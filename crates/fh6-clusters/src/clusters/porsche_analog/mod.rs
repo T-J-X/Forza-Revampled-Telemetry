@@ -41,8 +41,8 @@
 //! | Z1 | visor | 760 × 38 at (0, −300); 15 jewels Ø26, pitch 52 (728 px span); 23 px above the tach ring |
 //! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; bearing ring R 101, 4 px; gear cap 150 |
 //! | Z3 | centre tach | face R 226 at (0, −14); titanium bezel 18 px (outer R 244); needle R 104 → 208 |
-//! | Z2 | speed satellite | face R 160 at (−400, 24), bezel 14 px; tucked 16 px behind the tach ring; digits cap 100 |
-//! | Z4 | G / pedal satellite | face R 160 at (400, 24), bezel 14 px; G-ball R 70; pedal arcs R 138 |
+//! | Z2 | speed satellite | face R 176 at (−416, 24), bezel 14 px; tucked 16 px behind the tach ring; digits cap 100 |
+//! | Z4 | G / pedal satellite | face R 176 at (416, 24), bezel 14 px; G-ball R 76; pedal arcs R 152 |
 //! | Z5 | logo zone | crest square in the tach's dead quadrant (`NeedleDial::logo_zone`) |
 //!
 //! The hood view (not in the catalog for this cluster) draws the same table at 0.68 so a forced
@@ -126,6 +126,16 @@ const DYNO_THROTTLE: f32 = 0.95;
 const DYNO_MIN_RPM: f32 = 1500.0;
 /// Horizontal strips the tiled bezel is cut into.
 const BEZEL_STRIPS: usize = 10;
+/// The limiter cue ramps in and out over this (s).
+const CUE_RAMP_S: f32 = 0.10;
+/// The bearing ring at rest, as seen on screen.
+const RING_LEVEL: f32 = 0.35;
+/// The gear is clipped this far inside the lens (the 24 px entry slide never touches the ring).
+const GEAR_CLIP_INSET: f32 = 8.0;
+/// The crest: a square of this side at this radius in the middle of the dead quadrant.
+const CREST_SIDE: f32 = 56.0;
+/// See [`CREST_SIDE`].
+const CREST_RADIUS: f32 = 165.0;
 
 /// The layout (local 4K px around the anchor).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -164,13 +174,13 @@ const GEOM: Geom = Geom {
     ring_r: 101.0,
     ring_w: 4.0,
     gear_cap: 150.0,
-    sat_r: 160.0,
+    sat_r: 176.0,
     sat_bezel: 14.0,
-    speed: vec2(-400.0, 24.0),
+    speed: vec2(-416.0, 24.0),
     speed_cap: 100.0,
-    g: vec2(400.0, 24.0),
-    g_ball_r: 70.0,
-    pedal_r: 138.0,
+    g: vec2(416.0, 24.0),
+    g_ball_r: 76.0,
+    pedal_r: 152.0,
     pedal_w: 6.0,
 };
 
@@ -475,7 +485,7 @@ impl Cluster for PorscheAnalog {
         };
         self.shift
             .update(&jewel_sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.cue.update(self.shift.over_shift(), 0.25, dt);
+        self.cue.update(self.shift.over_shift(), CUE_RAMP_S, dt);
 
         self.gear.update(sig.gear, self.cue.held(), dt);
         if self.gear.since_change() == 0.0 {
@@ -537,7 +547,8 @@ impl PorscheAnalog {
         for c in [speed_c, g_c] {
             tiled_bezel(p, &sat_bezel, c, g.sat_r, &sat_metal, light);
             sat_bezel.fill_cavity(p, BezelForm::circle(c, g.sat_r), &pal);
-            sunburst(p, c, g.sat_r * 0.35, g.sat_r - 6.0, light, &pal);
+            // An outer spun band only, so the lobe never crosses the digits.
+            sunburst(p, c, g.sat_r * 0.80, g.sat_r - 6.0, light, &pal);
         }
         self.draw_speed(p, g, speed_c, &pal);
         self.draw_g(p, g, g_c, &pal);
@@ -555,8 +566,8 @@ impl PorscheAnalog {
 
         // Rank 5: the crest (or the brand / custom name) alone in the dead quadrant the needle
         // never crosses (a scale legend there crowded the needle at the limiter).
-        let crest = self.dial.logo_zone(g.tach, g.tach_r);
-        logo_zone(p, crest, &self.logo, self.faces.wide, LogoVariant::Dial, &pal);
+        let crest = self.crest_zone(g);
+        logo_zone(p, crest, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
 
         // 3. The needle, then its second light: the centre jewel's colour down the ridge.
         let needle = g.needle();
@@ -706,6 +717,13 @@ impl PorscheAnalog {
         );
     }
 
+    /// The crest: a small square in the middle of the dead quadrant, clear of the bearing ring
+    /// and the needle (the shared `NeedleDial::logo_zone` crest sits against this hub).
+    fn crest_zone(&self, g: &Geom) -> Rect {
+        let a = self.dial.scale().dead_zone_angle();
+        Rect::from_center_size(Vec2::polar(g.tach, CREST_RADIUS, a), Vec2::splat(CREST_SIDE))
+    }
+
     /// The centre jewel as a second light on the needle: its colour, and how strongly it runs
     /// down the ridge (lit jewel, needle near vertical). Steady: only the visor strobes.
     fn plumb_light(&self, angle: f32) -> Option<(Color, f32)> {
@@ -736,16 +754,14 @@ impl PorscheAnalog {
         p.shadow(&outer, Shadow::new(-l * 4.0, 4.0, roles.oled_black.with_alpha(0.7)));
         p.fill(&outer, roles.oled_black);
 
-        // Bearing ring: hairline at rest, warning from stage 3, the shift colour with a small
-        // steady glow on the limiter (the one steady cue; no bloom).
+        // Bearing ring: 35% steel at rest, warning from stage 3, and on the limiter a steady
+        // glow under 4 px (the one steady cue; no bloom, never white: the family shift role is
+        // white and reads as a flashbulb on the ring).
         let held = self.cue.level();
-        let ring_color = roles
-            .hairline
-            .lerp(roles.warning, self.dial.hub_heat())
-            .lerp(pal.shift, held);
+        let ring_color = at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, self.dial.hub_heat().max(held));
         let ring = Shape::ring(c, g.ring_r, g.ring_w);
         if held > 0.01 {
-            p.glow(&ring, pal.shift, Glow::new(5.0, 0.4 * held));
+            p.glow(&ring, roles.warning, Glow::new(3.0, 0.45 * held));
         }
         p.fill(&ring, ring_color);
         p.stroke(
@@ -762,8 +778,8 @@ impl PorscheAnalog {
         // Rank 1: the gear, clipped to the lens so the 1.12 / 24 px entry never reaches the ring.
         p.scoped(|p| {
             p.clip(
-                Rect::from_center_size(c, Vec2::splat(g.lens_r * 2.0 - 8.0)),
-                g.lens_r - 4.0,
+                Rect::from_center_size(c, Vec2::splat((g.lens_r - GEAR_CLIP_INSET) * 2.0)),
+                g.lens_r - GEAR_CLIP_INSET,
             );
             self.gear.draw(p, c, self.faces.gear, g.gear_cap, pal);
         });
@@ -1002,7 +1018,10 @@ mod tests {
         assert_eq!(j[CENTRE_JEWEL].x, 0.0, "the centre jewel stands on X = 1920");
         // The speed digits fit inside the satellite's tick ring.
         let cells = 3.0 * 0.6 * g.speed_cap / 0.7;
-        assert!(cells * 0.5 < g.sat_r - 8.0 - 18.0 + 6.0, "digits {cells}");
+        assert!(
+            cells * 0.5 + 20.0 <= g.sat_r - 8.0 - 18.0,
+            "digits {cells} need 20 px to the majors"
+        );
         // The G-ball readout stays inside its face.
         let base = GBall::readout_baseline(g.g + vec2(0.0, -20.0), g.g_ball_r, t.type_scale.metric_secondary);
         assert!(base.y - g.g.y < g.sat_r - 30.0);
@@ -1026,6 +1045,45 @@ mod tests {
         let s = DialScale::new(DialMode::Track, 8700.0, 8700.0 * 0.97);
         let a = s.angle(8700.0 * 0.97);
         assert!((a - deg(270.0)).abs() < 1e-3);
+    }
+
+    /// The crest stays in the dead quadrant: clear of the hub ring, inside the ticks, and
+    /// off the needle sweep (with the 2% overshoot) by a margin, for any shift point.
+    #[test]
+    fn the_crest_clears_the_hub_and_the_needle() {
+        let t = Tokens::default();
+        for pct in [0.85, 0.90, 0.97, 1.0] {
+            let mut c = PorscheAnalogState::new(&t);
+            let s = Signals {
+                shift_rpm: 8700.0 * pct,
+                ..sig(900.0)
+            };
+            c.dial.update(&s, 1.0 / 60.0);
+            let scale = c.dial.scale();
+            let a = scale.dead_zone_angle();
+            let zone = Rect::from_center_size(Vec2::polar(GEOM.tach, CREST_RADIUS, a), Vec2::splat(CREST_SIDE));
+            let end = scale.start + scale.sweep * 1.02;
+            for q in [
+                zone.min,
+                zone.max,
+                vec2(zone.min.x, zone.max.y),
+                vec2(zone.max.x, zone.min.y),
+            ] {
+                let d = q - GEOM.tach;
+                let r = d.length();
+                assert!(
+                    r > GEOM.ring_r + GEOM.ring_w + 20.0 && r < GEOM.tach_r - 8.0,
+                    "radius {r}"
+                );
+                // Angle past the end of the sweep, before the start (one turn later).
+                let ang = (d.y.atan2(d.x) - end).rem_euclid(TAU);
+                let gap = scale.start + TAU - end;
+                assert!(
+                    ang > deg(4.0) && ang < gap - deg(4.0),
+                    "corner at {ang} of {gap} ({pct})"
+                );
+            }
+        }
     }
 
     #[test]

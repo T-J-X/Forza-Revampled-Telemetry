@@ -5,7 +5,8 @@
 //! `common::NeedleDial` draws a lance needle from the pivot, which a hub lens of R 96 hides for
 //! almost half its length. This needle starts at the bearing ring with its full width, so the
 //! blade the driver sees is the whole needle; a short counterweight shows on the far side of the
-//! hub. It is the reference for a shared hollow-hub needle (see `HANDOVER.md`).
+//! hub (a short dark paddle, never a second pointer). It is the reference for a shared hollow-hub needle (see `HANDOVER.md`).
+use fh6_kit::color::srgb_to_linear;
 use fh6_kit::{deg, BlendMode, Cap, Color, Painter, Palette, Shadow, Shape, Vec2};
 
 /// Half width at the root, at the shoulder and the shoulder's distance from the root (px).
@@ -14,10 +15,13 @@ const ROOT_HALF: f32 = 7.0;
 const SHOULDER_HALF: f32 = 8.5;
 /// See [`ROOT_HALF`].
 const SHOULDER_AT: f32 = 22.0;
-/// Counterweight: length and half widths (px).
-const TAIL_LEN: f32 = 40.0;
+/// Counterweight: a short round paddle (length and half width, px), dark enough that it never
+/// reads as a second pointer, and kept inside R 130 (well inside the numerals).
+const TAIL_LEN: f32 = 18.0;
 /// See [`TAIL_LEN`].
-const TAIL_HALF: (f32, f32) = (5.0, 3.5);
+const TAIL_HALF: f32 = 6.5;
+/// The counterweight as seen on screen.
+const TAIL_LEVEL: f32 = 0.20;
 /// Lume insert: start after the root and end before the tip (px), widths, keyline (px).
 const LUME_FROM: f32 = 16.0;
 /// See [`LUME_FROM`].
@@ -111,14 +115,14 @@ impl Dauphine {
         let tail = Shape::Line {
             a: c - dir * (self.root - 2.0),
             b: c - dir * (self.root + TAIL_LEN),
-            width_a: TAIL_HALF.0 * 2.0,
-            width_b: TAIL_HALF.1 * 2.0,
+            width_a: TAIL_HALF * 2.0,
+            width_b: TAIL_HALF * 2.0,
             cap: Cap::Round,
         };
         let shadow = Shadow::new(-l * SHADOW.0, SHADOW.1, roles.oled_black.with_alpha(SHADOW.2));
         p.shadow(&tail, shadow);
         p.shadow(&Shape::Polygon { points: &out }, shadow);
-        p.fill(&tail, metal(plus.min(minus)));
+        p.fill(&tail, roles.oled_black.lerp(roles.ink, srgb_to_linear(TAIL_LEVEL)));
 
         // The two facets meet on the ridge (the axis).
         let root_axis = c + dir * self.root;
@@ -187,6 +191,12 @@ mod tests {
         assert!(p1 < m1 && p2 > m2, "({p1}, {m1}) ({p2}, {m2})");
         let (p3, m3) = facet_levels(light, light);
         assert!((p3 - m3).abs() < 1e-4, "equal when pointing at the light");
+    }
+
+    #[test]
+    fn the_counterweight_stays_inside_r130() {
+        let d = Dauphine::new(104.0, 208.0);
+        assert!(d.root() + TAIL_LEN + TAIL_HALF <= 130.0);
     }
 
     #[test]
