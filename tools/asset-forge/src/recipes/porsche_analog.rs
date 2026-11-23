@@ -43,7 +43,7 @@ pub const RING_INNER: f32 = 0.926;
 /// The hub collar's inner and outer radius (local px; must match the cluster's lens and collar).
 pub const COLLAR: (f32, f32) = (95.0, 108.0);
 /// The needle sprite's extent along the needle (from the root) and across it (local px).
-pub const NEEDLE_EXTENT: (f32, f32, f32) = (-4.0, 116.0, 16.0);
+pub const NEEDLE_EXTENT: (f32, f32, f32) = (-4.0, 120.0, 12.0);
 /// Every ring render covers `±RENDER_MARGIN` of the outer radius.
 pub const RENDER_MARGIN: f32 = 1.04;
 /// The Reinhard knee of the crystal map (fraction of the peak where it compresses).
@@ -57,6 +57,10 @@ const FACE_BAND_KNEE: f32 = 0.2;
 const FACE_BAND_SCATTER: (usize, f32) = (9, 0.6);
 /// The sunray face's knee: the brushing away from the flash lifts toward a third of the peak.
 const FACE_KNEE: f32 = 0.45;
+/// The sunray face's ComfyUI detail pass: denoise and seed, and the prompt.
+const FACE_DETAIL: (f32, u64) = (0.38, 7307);
+/// See [`FACE_DETAIL`].
+const FACE_DETAIL_PROMPT: &str = "macro photograph of a black anodised luxury watch dial with crisp fine radial sunray brushing radiating from the centre, sharp straight radial grain lines, satin metal, one soft studio light, dark, high detail";
 /// The leather tile's high-pass: box radius (texels of the 1024 tile) and grain deviation.
 const LEATHER_HIGH_PASS: (usize, f32) = (16, 0.13);
 
@@ -320,24 +324,30 @@ for side, ly in (('plus', -1.0), ('minus', 1.0)):
 done()
 "#;
 
-/// The flat cover glass of a flanking display: a black panel under glass, seen by a perspective
-/// camera, reflecting one large soft light above-left and a dim studio, so the glass shows a
-/// broad graded reflection across the panel. Params: `w`, `h`, `samples`, `seed`, `out`.
+/// The cover glass of a flanking display: a bevelled glass slab over a black TFT, seen by a perspective
+/// camera, reflecting one long soft strip above its top edge and a dim studio, so the glass shows a
+/// thin top-edge reflection and a lit bevel only. Params: `w`, `h`, `samples`, `seed`, `out`.
 pub const DISPLAY_GLASS: &str = r#"
 sx, sy = int(ARGS['w']), int(ARGS['h'])
 sc = reset()
 resolution(sc, sx, sy)
 aspect = sx / sy
-bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0, 0, 0))
+# A cover-glass slab with a bevelled edge (the bevel catches the studio as a bright rim).
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, -0.012))
 pane = bpy.context.active_object
-pane.scale = (aspect, 1.0, 1.0)
+pane.scale = (aspect, 1.0, 0.024)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bv = pane.modifiers.new('bevel', 'BEVEL')
+bv.width = 0.018
+bv.segments = 8
+bpy.ops.object.shade_smooth()
 m, nt = new_mat('glass')
 out = node(nt, 'ShaderNodeOutputMaterial')
 mix = node(nt, 'ShaderNodeMixShader')
 black = node(nt, 'ShaderNodeEmission')
 black.inputs['Strength'].default_value = 0.0
 gl = node(nt, 'ShaderNodeBsdfGlossy')
-gl.inputs['Roughness'].default_value = 0.32
+gl.inputs['Roughness'].default_value = 0.05
 fr = node(nt, 'ShaderNodeFresnel')
 fr.inputs['IOR'].default_value = 1.52
 lk(nt, fr.outputs[0], mix.inputs[0])
@@ -354,8 +364,10 @@ link(cam)
 sc.camera = cam
 gpu_cycles(sc, samples=int(ARGS.get('samples', 128)), denoise=True)
 view(sc, 'Standard')
-studio_world(sc, strength=0.5, hdri='studio.exr', rotation=0.9, visible=False)
-area_light('wind', (-1.9, 1.5, 1.5), (0, 0, 0), 1.2, 220.0, size_y=0.5)
+studio_world(sc, strength=0.06, hdri='studio.exr', rotation=0.9, visible=False)
+# One long soft strip above the top edge: a thin reflection along the glass's top only, the
+# same on both panes.
+area_light('strip', (0.0, 1.25, 0.55), (0, 0.35, 0), 2.6, 260.0, size_y=0.12)
 save(sc, os.path.join(OUT, 'display_glass_lit.png'), depth='16', mode='RGB')
 done()
 "#;
@@ -515,27 +527,23 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     surround(ctx)
 }
 
-/// The hood brow's bounds (local px round the cluster anchor), its shadow included: must match
-/// the cluster's `SURROUND`, which draws `surround_<trim>.png` 1:1 over it.
-pub const SURROUND: ([f32; 2], [f32; 2]) = ([-664.0, -320.0], [664.0, -150.0]);
-/// The hood brow over the cluster (local px): top edge at the centre and at the ends, lower lip
-/// at the centre (clear of the 12 o'clock shift segment) and over the displays, half width.
-const BROW: (f32, f32, f32, f32, f32) = (-320.0, -302.0, -290.0, -226.0, 658.0);
-/// The end caps: how far the lip drops round the panels' outer ends, and over which |x| (px).
-const BROW_CAP: (f32, f32, f32) = (44.0, 560.0, 650.0);
-/// The rolled front lip: its band above the lip edge (px) and its highlight on screen.
-const BROW_LIP: (f32, f32) = (4.0, 0.14);
-/// Where the lip drops from its centre height to its height over the displays (|x|, px).
-const BROW_DROP: (f32, f32) = (170.0, 420.0);
-/// The brow's shadow on the glass below its lip: opacity and falloff (px).
-const BROW_SHADOW: (f32, f32) = (0.65, 16.0);
+/// The pane surrounds' bounds (local px round the cluster anchor): must match the cluster's
+/// `SURROUND`, which draws `surround_<trim>.png` 1:1 over it.
+pub const SURROUND: ([f32; 2], [f32; 2]) = ([-636.0, -252.0], [636.0, 240.0]);
+/// The two display panes the trim surrounds (left pane; the right mirrors it): inner and outer
+/// x, top and bottom y, corner radius (the cluster's `GEOM.panel` and `PANEL_RADIUS`).
+const PANE: (f32, f32, f32, f32, f32) = (150.0, 616.0, -232.0, 222.0, 28.0);
+/// The surround's width round each pane (px).
+const FRAME_W: f32 = 16.0;
+/// The surround's shadow on the pane glass just inside it: opacity and falloff (px).
+const FRAME_SHADOW: (f32, f32) = (0.55, 6.0);
 /// The tokens' rest light azimuth (degrees).
 const REST_LIGHT_DEG: f32 = -135.0;
-/// The stitched seam along the lip: inset from the lip, stitch length and pitch (px), thread level.
-const STITCH: (f32, f32, f32, f32) = (11.0, 6.0, 10.0, 0.30);
+/// The stitched seam along the middle of the surround: stitch length and pitch (px), thread level.
+const STITCH: (f32, f32, f32) = (5.0, 9.0, 0.30);
 
-/// One trim of the hood: its ComfyUI tile, the tile's size on the panel (px) and a broad sheen
-/// toward the light (leather has one, suede is matte).
+/// One trim of the pane surrounds: its ComfyUI tile, the tile's size on the panel (px) and a
+/// broad sheen toward the light (leather has one, suede is matte).
 struct Trim {
     name: &'static str,
     tile: &'static str,
@@ -544,7 +552,7 @@ struct Trim {
     sheen: f32,
 }
 
-/// The hood trims (the cluster's `PorscheAnalogTrim` setting): Race-Tex by default, leather.
+/// The trims (the cluster's `PorscheAnalogTrim` setting): Race-Tex by default, leather.
 /// Tile sizes keep grain cells about 4-6 px at 4K, so the grain survives a 1080p downscale.
 const TRIMS: [Trim; 2] = [
     Trim {
@@ -563,29 +571,43 @@ const TRIMS: [Trim; 2] = [
     },
 ];
 
-/// The brow's top edge and lower lip at `x`.
-fn brow_edges(x: f32) -> (f32, f32) {
-    let (top_c, top_e, low_c, low_e, half) = BROW;
-    let u = (x.abs() / half).min(1.0);
-    let top = top_c + (top_e - top_c) * u * u;
-    let low = low_c
-        + (low_e - low_c) * img::smoothstep(BROW_DROP.0, BROW_DROP.1, x.abs())
-        + BROW_CAP.0 * img::smoothstep(BROW_CAP.1, BROW_CAP.2, x.abs());
-    (top, low)
+/// Signed distance to an axis-aligned rounded box (`min`, `max`, corner `r`).
+fn sd_box(px: f32, py: f32, min: [f32; 2], max: [f32; 2], r: f32) -> f32 {
+    let (cx, cy) = ((min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5);
+    let (bx, by) = ((max[0] - min[0]) * 0.5, (max[1] - min[1]) * 0.5);
+    let qx = (px - cx).abs() - (bx - r);
+    let qy = (py - cy).abs() - (by - r);
+    let (ox, oy) = (qx.max(0.0), qy.max(0.0));
+    (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - r
 }
 
-/// The brow's signed distance at a point (negative inside) and the distance up from its lip.
-fn brow(px: f32, py: f32) -> (f32, f32) {
-    let (top, low) = brow_edges(px);
-    let d = (top - py).max(py - low).max(px.abs() - BROW.4);
-    (d, low - py)
+/// The surrounds at a point: signed distance to the frame (negative inside it), signed distance
+/// to the nearest pane (negative inside the glass), and the stitch's position along the seam.
+fn frame(px: f32, py: f32) -> (f32, f32, f32) {
+    let (inner, outer, top, bottom, r) = PANE;
+    let x = px.abs();
+    let pane = sd_box(x, py, [inner, top], [outer, bottom], r);
+    let edge = sd_box(
+        x,
+        py,
+        [inner - FRAME_W, top - FRAME_W],
+        [outer + FRAME_W, bottom + FRAME_W],
+        r + FRAME_W,
+    );
+    let d = edge.max(-pane);
+    // Along the seam: x on the long edges, y on the short ones.
+    let along = if (py - top).abs().min((py - bottom).abs()) < (x - outer).abs() {
+        px
+    } else {
+        py
+    };
+    (d, pane, along)
 }
 
-/// Bakes the hood brow for each trim from its ComfyUI tile: the real 992's instrument hood as
-/// one overhang across the top of the cluster, the tile at its size, a cabin light from above,
-/// the trim's sheen, a rolled top edge catching the rest light, a stitched seam along the lip,
-/// and the lip's soft shadow on the display glass below. One straight-alpha image per trim, so
-/// the cluster pays one quad for the hood.
+/// Bakes the pane surrounds for each trim from its ComfyUI tile: a thin trimmed frame round each
+/// display pane (the trim the user picks), the tile at its size, a cabin light from above, the
+/// trim's sheen, rolled edges catching the rest light, a stitched seam along the middle, and the
+/// frame's soft shadow on the glass just inside it. One straight-alpha image per trim.
 fn surround(ctx: &mut Ctx) -> Result<()> {
     for trim in &TRIMS {
         surround_trim(ctx, trim)?;
@@ -597,10 +619,10 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
     let tile_path = ctx.abs(&format!("{OUT}/{}.png", trim.tile));
     let tile_bytes = crate::ctx::read(&tile_path)?;
     let fp = fingerprint(&[
-        b"porsche-brow-v2",
+        b"porsche-frames-v1",
         &tile_bytes,
         format!(
-            "{SURROUND:?}{}{}{BROW:?}{BROW_DROP:?}{BROW_CAP:?}{BROW_LIP:?}{BROW_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
+            "{SURROUND:?}{}{}{PANE:?}{FRAME_W}{FRAME_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
             trim.tile_px, trim.sheen
         )
         .as_bytes(),
@@ -611,59 +633,41 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
         let ([x0, y0], [x1, y1]) = SURROUND;
         let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
         let (ls, lc) = REST_LIGHT_DEG.to_radians().sin_cos();
-        let (shadow, shadow_px) = BROW_SHADOW;
-        let (inset, stitch_len, pitch, thread) = STITCH;
+        let (shadow, shadow_px) = FRAME_SHADOW;
+        let (stitch_len, pitch, thread) = STITCH;
         let map = Img::from_fn(w, h, 4, |x, y| {
             let (px, py) = (x0 + x as f32 + 0.5, y0 + y as f32 + 0.5);
-            let (d, up) = brow(px, py);
+            let (d, pane, along) = frame(px, py);
             let inside = (0.5 - d).clamp(0.0, 1.0);
-            // The lip's shadow on the glass below (black, under the trim's own coverage).
-            let below = if up < 0.0 && px.abs() < BROW.4 {
-                shadow * (up / shadow_px).exp()
-            } else {
-                0.0
-            };
+            // The frame's shadow on the glass just inside it.
+            let below = if pane < 0.0 { shadow * (pane / shadow_px).exp() } else { 0.0 };
             let alpha = inside + below * (1.0 - inside);
             if inside <= 0.0 {
                 return [0.0, 0.0, 0.0, alpha];
             }
             let mut v = tile.get_wrap(x as isize, y as isize, 0);
-            // Cabin light from above: the hood darkens toward its lip, with the trim's sheen
-            // toward the upper-left light.
-            let (top, low) = brow_edges(px);
-            let t = ((py - top) / (low - top).max(1.0)).clamp(0.0, 1.0);
-            v *= 1.0 - 0.45 * t;
+            let t = (py - y0) / (y1 - y0);
+            v *= 1.0 - 0.45 * img::smoothstep(0.3, 1.0, t);
             v += trim.sheen * (1.0 - img::smoothstep(0.0, 0.8, (px - x0) / (x1 - x0)));
-            // The rolled edge: a 3 px band lit where its normal faces the light, dark beyond.
+            // Rolled edges (outer and inner): lit where the normal faces the light.
             let e = 0.5;
-            let nx = brow(px + e, py).0 - brow(px - e, py).0;
-            let ny = brow(px, py + e).0 - brow(px, py - e).0;
+            let nx = frame(px + e, py).0 - frame(px - e, py).0;
+            let ny = frame(px, py + e).0 - frame(px, py - e).0;
             let n = (nx * nx + ny * ny).sqrt().max(1e-6);
             let facing = (nx * lc + ny * ls) / n;
             let band = 1.0 - img::smoothstep(0.0, 3.0, -d);
             v = v * (1.0 - 0.5 * band * (-facing).max(0.0)) + 0.16 * band * facing.max(0.0).powi(2);
-            // The rolled front lip: a lit roll just above the lip edge, the underside dark below it.
-            let lip = 1.0 - img::smoothstep(0.0, BROW_LIP.0, up);
-            v += BROW_LIP.1 * lip * (1.0 - img::smoothstep(0.0, 1.0, up / BROW_LIP.0 - 0.5).powi(2));
-            // The stitched seam along the lip: raised thread stitches in a dark groove. Each
-            // stitch has its own length, slant, offset and sheen (a hash of its index), so the
-            // seam reads as thread, not a dashed stroke; the thread pulls a dimple either side.
-            let along = px;
+            // The stitched seam along the middle of the frame. Each stitch has its own length,
+            // offset and sheen (a hash of its index), so it reads as thread.
+            let mid = (-d - FRAME_W * 0.5).abs();
             let k = (along / pitch).floor();
             let rnd = |salt: f32| ((k * 12.9898 + salt * 78.233).sin() * 43_758.547).rem_euclid(1.0);
             let len = stitch_len * (0.8 + 0.35 * rnd(1.0));
             let phase = along - k * pitch - 0.8 * (rnd(2.0) - 0.5);
-            let slant = 0.9 * (rnd(3.0) - 0.5) * (phase - len * 0.5) / len;
-            let s = (up - inset - 0.5 * (rnd(4.0) - 0.5) - slant).abs();
-            let groove = 1.0 - img::smoothstep(1.0, 2.5, (up - inset).abs());
-            let on = img::smoothstep(0.0, 1.2, phase) * (1.0 - img::smoothstep(len - 1.2, len, phase));
-            let body = 1.0 - (s / 1.5).min(1.0).powi(2);
-            let stitch = body * on * (1.0 - img::smoothstep(BROW.4 - 40.0, BROW.4 - 20.0, px.abs()));
-            let dimple = (1.0 - img::smoothstep(0.0, 1.5, phase.min(len - phase).abs())) * groove;
+            let on = img::smoothstep(0.0, 1.0, phase) * (1.0 - img::smoothstep(len - 1.0, len, phase));
+            let body = 1.0 - (mid / 1.2).min(1.0).powi(2);
             let sheen = 0.7 + 0.3 * rnd(5.0);
-            v = v * (1.0 - 0.6 * groove) * (1.0 - 0.3 * dimple)
-                + thread * sheen * stitch * (0.55 + 0.45 * facing.max(0.0));
-            // Premultiply the trim over its shadow, then return straight alpha.
+            v = v * (1.0 - 0.4 * (1.0 - img::smoothstep(0.8, 2.0, mid))) + thread * sheen * body * on;
             let v = (v.clamp(0.0, 1.0) * inside / alpha.max(1e-6)).clamp(0.0, 1.0);
             [v, v, v, alpha]
         });
@@ -671,14 +675,14 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
             "porsche_analog",
             "color",
             format!(
-                "derived:porsche_analog/{} (ComfyUI SDXL seed {}) baked onto the hood brow at {} px per tile",
+                "derived:porsche_analog/{} (ComfyUI SDXL seed {}) baked onto the display pane surrounds at {} px per tile",
                 trim.tile, trim.seed, trim.tile_px
             ),
             CLUSTERS,
         )
         .licence("CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)")
         .alpha("straight")
-        .qa("1:1 px over the 1432 × 170 hood; cabin light, trim sheen, rolled edge at the rest light, stitched lip and the lip's shadow on the glass baked; one quad in the cluster, drawn last");
+        .qa("1:1 px over the 1320 × 492 surround box; two 16 px trimmed frames round the display panes, cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked");
         ctx.image(&job, &format!("{OUT}/surround_{}.png", trim.name), &map, Format::Png8, spec)
     })
 }
@@ -723,14 +727,27 @@ fn face(ctx: &mut Ctx) -> Result<()> {
         recipes::PRELUDE.as_bytes(),
         SUNRAY_FACE.as_bytes(),
         params.to_string().as_bytes(),
-        b"post-v6",
+        b"post-v7-detail",
+        FACE_DETAIL_PROMPT.as_bytes(),
     ]);
     ctx.job("porsche_analog/sunray_face", &fp, |ctx| {
         let out = ctx.scratch("porsche_analog")?;
         let mut p = params.clone();
         p["out"] = json!(out.to_string_lossy());
         blender::run(&ctx.paths, "porsche_analog_face", SUNRAY_FACE, &p)?;
-        let lit = img::load(&out.join("sunray_face_lit.png"))?;
+        // ComfyUI detail pass (hero library: SDXL refiner over the Blender beauty) so the radial
+        // sunray grain reads at a glance in the full frame.
+        let (denoise, seed) = FACE_DETAIL;
+        let detailed = crate::hero::texture::detail_pass(
+            &ctx.paths,
+            &out.join("sunray_face_lit.png"),
+            None,
+            FACE_DETAIL_PROMPT,
+            denoise,
+            seed,
+            &out.join("sunray_face_detail.png"),
+        )?;
+        let lit = img::load(&detailed)?;
         // A knee lifts the brushing and grain across the whole face under the flash.
         let map = knee(&normalise(&lit, true, 1.0), FACE_KNEE);
         let spec = Spec::new(
@@ -748,13 +765,13 @@ fn face(ctx: &mut Ctx) -> Result<()> {
 fn needle(ctx: &mut Ctx) -> Result<()> {
     let (x0, x1, half) = NEEDLE_EXTENT;
     let params = json!({ "w": 1024, "h": (1024.0 * 2.0 * half / (x1 - x0)).round() as u32, "samples": 128, "seed": SEED,
-        "x0": x0, "x1": x1, "half": half, "root": 9.0, "shoulder": 11.0, "shoulder_at": 22.0 });
+        "x0": x0, "x1": x1, "half": half, "root": 5.5, "shoulder": 7.5, "shoulder_at": 22.0 });
     let fp = fingerprint(&[
         recipes::PRELUDE.as_bytes(),
         LATHE.as_bytes(),
         NEEDLE.as_bytes(),
         params.to_string().as_bytes(),
-        b"obj-v3",
+        b"obj-v4",
     ]);
     ctx.job("porsche_analog/needle", &fp, |ctx| {
         let out = ctx.scratch("porsche_analog")?;

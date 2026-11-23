@@ -154,17 +154,19 @@ const COLLAR: (f32, f32) = (95.0, 108.0);
 /// The crystal's window highlight on screen: tach and satellites.
 const CRYSTAL_LEVEL: f32 = 0.26;
 /// The needle tip stops this far inside the face edge: it reaches into the tick ring.
-const NEEDLE_TIP_INSET: f32 = 10.0;
+const NEEDLE_TIP_INSET: f32 = 6.0;
 /// The bezel's inner wall: width (px), opacity away from the light and toward it.
 const BEZEL_WALL: (f32, f32, f32) = (8.0, 0.75, 0.25);
 /// The trimmed cowl the dials are set into (local px; asset-forge `porsche_analog::SURROUND`
 /// bakes `surround_racetex.png` and `surround_leather.png` 1:1 over it, its shape and all).
 const SURROUND: Rect = Rect {
-    min: vec2(-716.0, -320.0),
-    max: vec2(716.0, -150.0),
+    min: vec2(-636.0, -252.0),
+    max: vec2(636.0, 240.0),
 };
-/// The procedural hood band's height when the trim render is missing (px).
-const HOOD_FALLBACK_H: f32 = 30.0;
+/// The trimmed surround's width round each display pane (px; asset-forge `FRAME_W`).
+const FRAME_W: f32 = 16.0;
+/// The polished boss where the needle leaves the hub: its distance from the pivot and radius.
+const NEEDLE_BOSS: (f32, f32) = (113.0, 8.5);
 /// The display panels' corner radius (px) and the cover glass reflection's peak on screen.
 const PANEL_RADIUS: f32 = 28.0;
 /// See [`PANEL_RADIUS`].
@@ -181,8 +183,6 @@ const BAND_SPILL: (f32, f32) = (206.0, 60.0);
 const FACE_BAND_SIZE: f32 = 500.0;
 /// The outer display dials' readout sits this far toward the panel's inner side (px).
 const OUTER_TEXT_DX: f32 = 40.0;
-/// The suspension bars: width, height and gap (px).
-const SUSPENSION_BARS: (f32, f32, f32) = (10.0, 30.0, 6.0);
 /// The display needles start this share of the dial out, clear of the digital readout.
 const NEEDLE_CLEAR: f32 = 0.62;
 /// The config key (`AppConfig` extra keys) that picks the cowl trim: "RaceTex" (default) or
@@ -266,9 +266,9 @@ struct Geom {
 const GEOM: Geom = Geom {
     led_r: 210.0,
     jewel_d: 12.0,
-    panel: (150.0, 640.0, -232.0, 222.0),
-    outer_x: 618.0,
-    outer_r: 96.0,
+    panel: (150.0, 616.0, -232.0, 222.0),
+    outer_x: 610.0,
+    outer_r: 88.0,
     tach: vec2(0.0, -10.0),
     tach_r: 226.0,
     tach_bezel: 18.0,
@@ -351,6 +351,18 @@ impl Dyno {
             return true;
         }
         false
+    }
+
+    /// The highest torque (N m) in the table (T = P / w per bin, above the noisy low rpm).
+    fn peak_torque(&self) -> f32 {
+        let mut best = 0.0f32;
+        for (i, &p) in self.power.iter().enumerate() {
+            let rpm = self.bin_rpm(i);
+            if p > 0.0 && rpm >= DYNO_MIN_RPM {
+                best = best.max(p / (rpm * TAU / 60.0));
+            }
+        }
+        best
     }
 
     /// The highest wide-open-throttle power seen (W).
@@ -509,8 +521,8 @@ pub struct PorscheAnalog {
     /// Engine power (W) and its display unit (config `power_unit`).
     power_w: f32,
     power_unit: PowerUnit,
-    /// Normalised suspension travel FL, FR, RL, RR.
-    suspension: [f32; 4],
+    /// Engine speed (rpm) for the torque dial (torque = power / angular speed).
+    rpm: f32,
     /// The rendered materials.
     mat: Materials,
 }
@@ -613,7 +625,7 @@ impl PorscheAnalog {
             trim: Trim::default(),
             power_w: 0.0,
             power_unit: PowerUnit::Kw,
-            suspension: [0.0; 4],
+            rpm: 0.0,
             mat,
         }
     }
@@ -678,12 +690,7 @@ impl Cluster for PorscheAnalog {
         self.power_unit = PowerUnit::parse(&input.config.power_unit);
         let tel = input.telemetry;
         self.power_w = tel.power_watts;
-        self.suspension = [
-            tel.normalized_suspension_travel_fl,
-            tel.normalized_suspension_travel_fr,
-            tel.normalized_suspension_travel_rl,
-            tel.normalized_suspension_travel_rr,
-        ];
+        self.rpm = sig.rpm;
         if input.fonts.display != self.faces.role_display {
             self.faces.gear = input.fonts.display;
             self.faces.speed = input.fonts.display;
@@ -714,9 +721,12 @@ impl Cluster for PorscheAnalog {
         }
 
         let (rpm, rate) = self.needle_target(&sig);
+        // Porsche's track layout puts 9,000 (the GT3's limit) at 12 o'clock: the dial's scale
+        // puts its top whole thousand at 12 o'clock; the rev band still ends at the shift point.
         let needle_sig = Signals {
             rpm,
             rpm_rate: rate,
+            shift_rpm: (finite_or(sig.max_rpm, 0.0) / 1000.0).ceil() * 1000.0,
             ..sig
         };
         self.dial.update(&needle_sig, dt);
@@ -830,7 +840,7 @@ impl PorscheAnalog {
                     self.draw_power(p, g, outer, &pal);
                     self.draw_speed(p, g, speed_c, &pal);
                 } else {
-                    self.draw_suspension(p, g, outer, &pal);
+                    self.draw_torque(p, g, outer, &pal);
                     self.draw_g(p, g, g_c, &pal);
                 }
             });
@@ -846,6 +856,21 @@ impl PorscheAnalog {
                             .tint(pal.roles.rim_specular.with_alpha(srgb_to_linear(GLASS_LEVEL))),
                     );
                 });
+            }
+        }
+        // The panes' trimmed surrounds (ComfyUI Race-Tex or leather, the user's trim), baked with
+        // their light, seam and shadow on the glass; else a procedural frame in the trim's tone.
+        match m.surround[self.trim as usize] {
+            Some(img) => p.fill(&Shape::rect(SURROUND), ImagePaint::new(img, SURROUND)),
+            None => {
+                for side in [-1.0f32, 1.0] {
+                    let frame = g.panel(side, sat_dx).expand(FRAME_W * 0.5);
+                    p.stroke(
+                        &Shape::round_rect(frame, PANEL_RADIUS + FRAME_W * 0.5),
+                        at_level(&pal, pal.roles.ink, self.trim.fallback_level()),
+                        Stroke::inner(FRAME_W),
+                    );
+                }
             }
         }
 
@@ -905,22 +930,14 @@ impl PorscheAnalog {
         //    over the whole dial.
         let hub = g.tach + vec2(PARALLAX_HUB * par, 0.0);
         self.draw_hub(p, g, hub, light, &pal);
+        // The polished boss where the needle leaves the hub.
+        if let Some(img) = m.collar {
+            let (at, r) = NEEDLE_BOSS;
+            let bc = g.tach + Vec2::from_angle(angle) * at;
+            draw_ring_image(p, img, bc, r * COLLAR.0 / COLLAR.1, r, light, 0.9, RingPlace::Turned);
+        }
         if let Some(img) = m.crystal {
             draw_crystal(p, img, g.tach, g.tach_r, &pal, CRYSTAL_LEVEL);
-        }
-
-        // 6. The instrument hood over the top, in the chosen trim (ComfyUI Race-Tex or leather,
-        //    baked with its light, seam and the lip's shadow on the glass: one quad), else a
-        //    procedural band in the trim's tone.
-        match m.surround[self.trim as usize] {
-            Some(img) => p.fill(&Shape::rect(SURROUND), ImagePaint::new(img, SURROUND)),
-            None => {
-                let band = Rect::from_points(SURROUND.min, vec2(SURROUND.max.x, SURROUND.min.y + HOOD_FALLBACK_H));
-                p.fill(
-                    &Shape::round_rect(band, HOOD_FALLBACK_H * 0.5),
-                    at_level(&pal, pal.roles.ink, self.trim.fallback_level()),
-                );
-            }
         }
     }
 
@@ -1333,30 +1350,54 @@ impl PorscheAnalog {
         p.text(at + vec2(0.0, g.outer_r * 0.24), unit, &label);
     }
 
-    /// The right display's outer dial (cropped by the panel edge): the four wheels' suspension
-    /// travel (Forza's normalised travel, 0 stretched → 1 compressed) as four bars.
-    fn draw_suspension(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
+    /// The right display's outer dial (cropped by the panel edge): the engine torque now, derived
+    /// from the verified power and rpm (T = P / w, as the dyno does), as a share of the peak seen.
+    fn draw_torque(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
         let roles = pal.roles;
+        let start = deg(135.0);
+        let sweep = deg(270.0);
+        let r = g.outer_r - 8.0;
         display_ring(p, c, g.outer_r, pal);
+        p.fill(
+            &Shape::Ticks(TickRing::new(c, r, start, sweep, 11).minor(12.0, 2.0)),
+            at_level(pal, roles.ink, LEVEL_MINOR),
+        );
+        let rpm = finite_or(self.rpm, 0.0);
+        let nm = if rpm >= DYNO_MIN_RPM * 0.5 {
+            finite_or(self.power_w, 0.0).max(0.0) / (rpm * TAU / 60.0)
+        } else {
+            0.0
+        };
+        let peak = self.dyno.peak_torque().max(nm).max(1.0);
+        display_needle(
+            p,
+            c,
+            start + sweep * (nm / peak).clamp(0.0, 1.0),
+            g.outer_r * NEEDLE_CLEAR,
+            r - 6.0,
+            pal,
+        );
+        let style = TextStyle::new(self.faces.metric, g.outer_r * 0.36)
+            .paint(at_level(pal, roles.ink, LEVEL_SCALE))
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
         let at = c + vec2(-OUTER_TEXT_DX, 0.0);
-        let (bw, bh, gap) = SUSPENSION_BARS;
-        for (i, travel) in self.suspension.iter().enumerate() {
-            let col = (i % 2) as f32 - 0.5;
-            let row = (i / 2) as f32 - 0.5;
-            let base = at + vec2(col * (bw + gap), row * (bh + gap) + bh * 0.5);
-            let track = Rect::from_points(base - vec2(bw * 0.5, bh), base + vec2(bw * 0.5, 0.0));
-            p.fill(&Shape::round_rect(track, 2.0), at_level(pal, roles.ink, 0.08));
-            let t = finite_or(*travel, 0.0).clamp(0.0, 1.0);
-            if t > 0.01 {
-                let fill = Rect::from_points(base - vec2(bw * 0.5, bh * t), base + vec2(bw * 0.5, 0.0));
-                p.fill(&Shape::round_rect(fill, 2.0), at_level(pal, roles.ink, 0.80));
-            }
-        }
+        let v = (nm.round() as i64).clamp(0, 9999);
+        let cells: u8 = if v >= 1000 {
+            4
+        } else if v >= 100 {
+            3
+        } else if v >= 10 {
+            2
+        } else {
+            1
+        };
+        p.number(at, v, cells, &style, None);
         let label = TextStyle::new(self.faces.label, self.nano_cap)
             .paint(roles.ink_label)
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapTop);
-        p.text(at + vec2(0.0, bh + gap + 10.0), "SUSP", &label);
+        p.text(at + vec2(0.0, g.outer_r * 0.24), "Nm", &label);
     }
 }
 
@@ -1597,8 +1638,8 @@ mod tests {
             FACE_BAND_SIZE >= 2.0 * (g.tach_r + g.tach_bezel),
             "render smaller than the tach"
         );
-        let s = DialScale::new(DialMode::Track, 8700.0, 8700.0 * 0.97);
-        assert!((s.angle(8700.0 * 0.97) - deg(270.0)).abs() < 1e-3);
+        let s = DialScale::new(DialMode::Track, 8700.0, 8700.0);
+        assert!((s.angle(8700.0) - deg(270.0)).abs() < 1e-3);
         // The speed digits fit inside the speed dial's tick ring.
         let cells = 3.0 * 0.6 * g.speed_cap / 0.7;
         assert!(
@@ -1608,9 +1649,9 @@ mod tests {
         // The G-ball readout stays inside its dial.
         let base = GBall::readout_baseline(g.g + vec2(0.0, -20.0), g.g_ball_r, t.type_scale.metric_secondary);
         assert!(base.y - g.g.y < g.sat_r - 30.0);
-        // The needle runs from outside the bearing ring to inside the tick ring.
+        // The needle runs from outside the bearing ring into the tick ring, short of the face edge.
         let n = g.needle();
-        assert!(n.root() > g.ring_r + g.ring_w * 0.5 && n.tip() < g.tach_r - 8.0);
+        assert!(n.root() > g.ring_r + g.ring_w * 0.5 && n.tip() <= g.tach_r - 4.0);
     }
 
     #[test]
@@ -1671,9 +1712,11 @@ mod tests {
     }
 
     #[test]
-    fn the_shift_rpm_stands_at_twelve() {
-        let s = DialScale::new(DialMode::Track, 8700.0, 8700.0 * 0.97);
-        let a = s.angle(8700.0 * 0.97);
+    fn nine_thousand_stands_at_twelve() {
+        // The cluster asks for the top whole thousand at 12 o'clock (9,000 for an 8,700 or a
+        // 9,000 rpm limiter).
+        let s = DialScale::new(DialMode::Track, 8700.0, (8700.0f32 / 1000.0).ceil() * 1000.0);
+        let a = s.angle(9000.0);
         assert!((a - deg(270.0)).abs() < 1e-3);
     }
 
@@ -1682,10 +1725,10 @@ mod tests {
     #[test]
     fn the_crest_clears_the_hub_and_the_needle() {
         let t = Tokens::default();
-        for pct in [0.85, 0.90, 0.97, 1.0] {
+        for pct in [0.85f32, 0.90, 0.97, 1.0] {
             let mut c = PorscheAnalogState::new(&t);
             let s = Signals {
-                shift_rpm: 8700.0 * pct,
+                shift_rpm: 8700.0 * pct.max(1.0),
                 ..sig(900.0)
             };
             c.dial.update(&s, 1.0 / 60.0);

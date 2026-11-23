@@ -9,9 +9,9 @@
 use fh6_kit::{deg, vec2, BlendMode, Cap, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shadow, Shape, Vec2};
 
 /// Half width at the root, at the shoulder and the shoulder's distance from the root (px).
-const ROOT_HALF: f32 = 9.0;
+const ROOT_HALF: f32 = 5.5;
 /// See [`ROOT_HALF`].
-const SHOULDER_HALF: f32 = 11.0;
+const SHOULDER_HALF: f32 = 7.5;
 /// See [`ROOT_HALF`].
 const SHOULDER_AT: f32 = 22.0;
 /// Lume insert: start after the root and end before the tip (px), widths, keyline (px).
@@ -19,9 +19,9 @@ const LUME_FROM: f32 = 10.0;
 /// See [`LUME_FROM`].
 const LUME_TO_TIP: f32 = 28.0;
 /// See [`LUME_FROM`].
-const LUME_W: (f32, f32) = (6.0, 3.0);
+const LUME_W: (f32, f32) = (4.0, 2.0);
 /// See [`LUME_FROM`].
-const KEYLINE: f32 = 2.0;
+const KEYLINE: f32 = 1.5;
 /// The share of the lume, from the root, in pale day lume; the rest (toward the tip) is `primary`,
 /// so the blade differs from the white ticks in colour, not only in shape (critique round 3).
 const LUME_PALE: f32 = 0.22;
@@ -38,10 +38,10 @@ const LIGHT_ELEVATION_DEG: f32 = 40.0;
 const FACET_TILT_DEG: f32 = 38.0;
 /// Drop shadow: offset away from the light, sigma, opacity. Deeper than the family's 3 px / 40%:
 /// the blade stands off the face, and its moving shadow is what makes it read as 3D.
-const SHADOW: (f32, f32, f32) = (7.0, 4.0, 0.75);
+const SHADOW: (f32, f32, f32) = (9.0, 5.0, 0.8);
 /// The rendered sprite's extent along the needle from the root and across it (px; asset-forge
 /// `porsche_analog::NEEDLE_EXTENT`, rendered with the same root, shoulder and length).
-const SPRITE_EXTENT: (f32, f32, f32) = (-4.0, 116.0, 16.0);
+const SPRITE_EXTENT: (f32, f32, f32) = (-4.0, 120.0, 12.0);
 /// The blade's floor under the rendered facets (linear coverage of `ink`), so the silhouette of
 /// a facet turned away from every light never drops into the black face.
 const SPRITE_FLOOR: f32 = 0.05;
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn the_lume_and_keyline_stay_inside_the_blade() {
-        let d = Dauphine::new(104.0, 216.0);
+        let d = Dauphine::new(104.0, 220.0);
         // Blade half width where the lume ends (linear taper from the shoulder to the tip).
         let s1 = d.tip() - LUME_TO_TIP;
         let span = d.tip() - (d.root() + SHOULDER_AT);
