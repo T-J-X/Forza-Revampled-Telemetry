@@ -12,7 +12,9 @@
 //!   strips receding to the vanishing point, and a
 //!   soft glow at the far end. Rendered in neutral cool light over black (the cluster tints it
 //!   with the palette's primary, the drive-program colour, and adds it), 2 px per local px,
-//!   box-downsampled, its edges and sky dissolved into black in the bake.
+//!   box-downsampled, its edges and sky dissolved into black in the bake. A ComfyUI detail pass
+//!   (SDXL img2img over the beauty at denoise 0.25, `hero::texture::detail_pass`) adds micro
+//!   detail to the floor weave and reflections before the bake.
 //! - **ComfyUI, `carbon.png` (build input):** a seamless SDXL macro of glossy 2×2 carbon twill,
 //!   reduced to luminance; it drives the floor's roughness and bump inside the tunnel render, so
 //!   the floor's reflections break up into a weave.
@@ -59,6 +61,11 @@ const CARBON_PROMPT: &str = "seamless macro photograph of glossy black carbon fi
 const CARBON_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, border, vignette, gradient, shadow, colour, car, people, lowres, blurry, jpeg artifacts, curved surface, perspective";
 const CARBON_SEED: u64 = 9112;
 const CARBON_SIZE: usize = 1024;
+
+/// The ComfyUI detail pass over the tunnel beauty (`hero::texture::detail_pass`).
+const DETAIL_PROMPT: &str = "glossy dark tunnel interior lit by soft cool light strips and arches, reflective clear-coated carbon fibre floor with a fine weave, soft reflections, cinematic product render, sharp micro detail";
+const DETAIL_DENOISE: f32 = 0.25;
+const DETAIL_SEED: u64 = 9113;
 
 /// The tunnel: a perspective scene of a glossy tunnel to a vanishing point. Params: `res`
 /// ([w, h] px), `vp` ([x, y] px of the vanishing point in the image), `samples`, `floor`
@@ -161,7 +168,9 @@ rib = emissive('rib', float(ARGS.get('rib_glow', 6.0)))
 strip = emissive('strip', float(ARGS.get('strip_glow', 4.0)))
 plane('floor', (0.0, L * 0.5, 0.0), (2.0 * W + 2.0, L + 4.0, 1.0), (0.0, 0.0, 0.0), floor)
 for side in (-1.0, 1.0):
-    plane('wall%d' % side, (side * W, L * 0.5, HW * 0.5), (L + 4.0, HW, 1.0), (math.radians(90.0), 0.0, math.radians(90.0)), wall)
+    plane('wall%d' % side, (side * W, L * 0.5, H * 0.5), (L + 4.0, H, 1.0), (math.radians(90.0), 0.0, math.radians(90.0)), wall)
+ceiling = glossy_black('ceiling', 0.3, 0.3, 0.0, 0.0, glow=ARGS.get('ceil_glow'))
+plane('ceiling', (0.0, L * 0.5, H + 0.01), (2.0 * W + 2.0, L + 4.0, 1.0), (math.pi, 0.0, 0.0), ceiling)
 # Floor light strips running to the vanishing point.
 for x in ARGS.get('strips', [-2.3, -1.15, 1.15, 2.3]):
     plane('strip%.2f' % x, (x, L * 0.5, 0.002), (0.035, L, 1.0), (0.0, 0.0, 0.0), strip)
@@ -262,18 +271,39 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "seed": BLENDER_SEED,
         "res": [w.round(), h.round()], "vp": vp, "samples": 256,
         "floor": carbon_path.to_string_lossy(),
-        "half_w": 5.5, "height": 2.4, "wall_h": 1.0, "length": 60.0, "ribs": 22, "rib_step": 2.4, "rib_r": 0.008,
-        "eye": 0.7, "lens": 16.0, "rib_glow": 1.0, "strip_glow": 1.4, "end_glow": 2.0, "floor_glow": [0.12, 0.9, 0.0, 1.0], "wall_glow": [0.02, 0.6, 0.2, 1.0],
+        "half_w": 5.5, "height": 2.4, "wall_h": 1.0, "length": 60.0, "ribs": 22, "rib_step": 2.4, "rib_r": 0.005,
+        "eye": 0.7, "lens": 16.0, "rib_glow": 0.4, "strip_glow": 1.2, "end_glow": 1.4, "floor_glow": [0.12, 0.9, 0.0, 1.0], "wall_glow": [0.25, 0.7, 0.0, 1.0], "ceil_glow": [0.08, 0.35, 0.0, 1.0],
         "strips": [-3.6, -2.4, -1.2, 1.2, 2.4, 3.6],
     });
     println!("  blender tunnel");
     blender::run(&ctx.paths, "amg_supersport_tunnel", TUNNEL_SCENE, &params)?;
-    let raw = img::load(&scratch.join("tunnel.png"))?.to_channels(4);
-    let mut tunnel = additive_light(&raw.half());
+    // ComfyUI detail pass over the Blender beauty (img2img at low denoise: micro detail in the
+    // floor weave and the reflections, no geometry moved), then back to neutral luminance so
+    // the cluster's tint stays exact.
+    let detail = crate::hero::texture::detail_pass(
+        &ctx.paths,
+        &scratch.join("tunnel.png"),
+        None,
+        DETAIL_PROMPT,
+        DETAIL_DENOISE,
+        DETAIL_SEED,
+        &scratch.join("tunnel_detail.png"),
+    )?;
+    let raw = img::load(&detail)?.to_channels(4);
+    let lit = additive_light(&raw.half());
+    // The detail pass may only add detail where the beauty already has light: its faint noise
+    // in the black sky would lift the OLED black.
+    let beauty = additive_light(&img::load(&scratch.join("tunnel.png"))?.to_channels(4).half());
+    let mut tunnel = Img::from_fn(lit.w, lit.h, 3, |x, y| {
+        let lum = |i: &Img| img::luma(i.get(x, y, 0), i.get(x, y, 1), i.get(x, y, 2));
+        let mask = img::smoothstep(0.004, 0.03, lum(&beauty));
+        let v = lum(&lit) * mask;
+        [v, v, v, 0.0]
+    });
     fade_scene(&mut tunnel);
     let bytes = img::save_png(&tunnel, &ctx.abs(&format!("{DIR}/tunnel.png")), false, true)?;
     rows.push(format!(
-        "| `tunnel.png` | additive light, opaque black, neutral (tinted by the palette) | {}x{} | {} KB | blender:amg_mbux_superscreen::TUNNEL_SCENE perspective (16 mm, eye 0.7 m) down an 11 m wide tunnel: clear-coated carbon floor (`carbon.png` roughness 0.05–0.30 + bump), low glossy walls, 22 emissive wide arches every 2.4 m (8 mm tubes, strength 1.0), 6 floor light strips (1.4), floor and walls glowing from within towards the throat (floor 0.12 → 0.9, walls 0.02 → 0.6, smoothstep along the length), a wide radial end glow (2.0, falloff to 0 at 40% of the plane); vanishing point at the horizon (local y {HORIZON_Y}); Cycles 256 spp + denoise, Standard view, {SCALE} px per local px, box-downsampled; post: premultiplied, crushed below {BLACK_FLOOR}, edges (110 px) and bottom (70 px) dissolved, sky dimmed to 15% at the top; seed {BLENDER_SEED} | MIT (asset-forge) | the Supersport tunnel behind every live element, tinted with the drive-program (primary) colour |",
+        "| `tunnel.png` | additive light, opaque black, neutral (tinted by the palette) | {}x{} | {} KB | blender:amg_mbux_superscreen::TUNNEL_SCENE perspective (16 mm, eye 0.7 m) down an 11 m wide tunnel: clear-coated carbon floor (`carbon.png` roughness 0.05–0.30 + bump), low glossy walls, 22 arched seams every 2.4 m (5 mm tubes, strength 0.4), 6 floor light strips (1.2), floor, full-height walls and ceiling glowing from within towards the throat (floor 0.12 → 0.9, walls 0.25 → 0.7, ceiling 0.08 → 0.35, smoothstep along the length), a wide radial end glow (1.4, falloff to 0 at 40% of the plane); ComfyUI detail pass over the beauty (`hero::texture::detail_pass`, SDXL img2img, denoise {DETAIL_DENOISE}, seed {DETAIL_SEED}, prompt \"{DETAIL_PROMPT}\"), back to neutral luminance, masked to where the beauty has light; vanishing point at the horizon (local y {HORIZON_Y}); Cycles 256 spp + denoise, Standard view, {SCALE} px per local px, box-downsampled; post: premultiplied, crushed below {BLACK_FLOOR}, edges (110 px) and bottom (70 px) dissolved, sky dimmed to 15% at the top; seed {BLENDER_SEED} | MIT (asset-forge) | the Supersport tunnel behind every live element, tinted with the drive-program (primary) colour |",
         tunnel.w,
         tunnel.h,
         bytes / 1024
