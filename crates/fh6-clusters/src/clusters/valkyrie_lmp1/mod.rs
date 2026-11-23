@@ -1,83 +1,91 @@
 //! Valkyrie LMP1 (`ClusterTheme::ValkyrieLmp1`), catalog row 13: Race Dash, cockpit+hood,
 //! build #16.
 //!
-//! The Aston Martin Valkyrie's wheel display, on the Valkyrie LM / Hypercar race wheel's face.
-//! The screen follows the road car's display as owners know it: a round rev dial of italic
-//! numerals and fine ticks with a red redline band and a red pointer, the speed big and italic
-//! inside a framed inner circle under `×1000RPM` and the unit, an `R N 1` gear strip in the dial's
-//! open bottom, curved bar stacks hugging the dial on both sides and hatched strips in the top
-//! corners. The hardware is the race wheel's: a carbon-twill face with an arc of fifteen round
-//! shift LEDs across the top, a column of push buttons down each side of the window, knurled
-//! rotaries in printed colour rings on the shoulders, and the car's logo under the window.
+//! A binnacle cluster built from the Aston Martin Valkyrie's display DNA. The real display is a
+//! screen on the steering wheel, so the cluster does not copy its shape (CLUSTER_PROMPT, TJX
+//! 2026-11-23); it takes its parts. The hero is the Valkyrie's own rev dial: italic numerals
+//! inside a ring of fine ticks, a red redline band on the outer edge, a short red pointer, a thin
+//! inner circle holding `×1000RPM`, the unit and a big italic speed between two frame lines with
+//! red end ticks, and the `R N 1` gear strip in the dial's open bottom. The dial sits in a
+//! machined carbon-twill bezel (the Valkyrie's exposed carbon) that carries the Valkyrie LM race
+//! wheel's fifteen round shift LEDs across its top half. The road car's curved bar stacks, its
+//! hatched corner strips and its corner values float detached on true black either side, with
+//! circled telltales in the Gran Turismo 7 meter's manner.
 //!
-//! The face is the Blender render (`assets/clusters/valkyrie_lmp1/face_l160.png` and
-//! `face_l110.png`, recipe `tools/asset-forge/src/recipes/valkyrie_lmp1.rs`), the carbon built on
-//! the ComfyUI fibre macro laid into a 2×2 twill (`carbon_twill.png`); one render per key-light
-//! azimuth, crossfaded by lateral G. A lit LED is the Blender lit-lens sprite (`led_on.png`)
-//! tinted with the live colour. Without the files the procedural face draws instead.
+//! The bezel is the Blender render (`assets/clusters/valkyrie_lmp1/bezel_l160.png` and
+//! `bezel_l110.png`, recipe `tools/asset-forge/src/recipes/valkyrie_lmp1.rs`): carbon built on
+//! the ComfyUI fibre macro laid into a 2×2 twill (`carbon_twill.png`), then an SDXL detail pass
+//! guided by the render's height; one render per key-light azimuth, crossfaded by lateral G. A lit
+//! LED is the Blender lit-lens sprite (`led_on.png`) tinted with the live colour, with a hot core.
+//! Without the files the procedural bezel draws instead.
 //!
 //! Glance ranks:
-//! 1. The LED arc (shift lights) and the gear strip.
-//! 2. The speed, italic and tabular, inside the dial.
-//! 3. The rev dial: ticks behind the pointer lit, ahead of it dimmed; the red pointer; the
-//!    redline band.
-//! 4. Throttle (left) and brake (right) as curved bar stacks; boost and body slip as the top
-//!    corner strips; longitudinal G and power in the bottom corners.
-//! 5. Labels, the handbrake and launch telltales (shown only when lit), the logo.
+//! 1. The gear (italic, cap 96) and the LED arc.
+//! 2. The speed, italic and tabular, centred in the inner circle.
+//! 3. The rev dial: ticks behind the pointer lit, ahead of it dimmed; the short red pointer in
+//!    the tick band; the redline band.
+//! 4. Throttle (left) and brake (right) as bar stacks curving round the bezel; boost and body slip
+//!    as the hatched strips above them; longitudinal G and power below them.
+//! 5. Labels, the circled handbrake and launch telltales (lit only when true), the logo engraved
+//!    on the bezel.
 //!
 //! Signature moments:
-//! - **Momentum arc:** below the first shift stage the LED arc is a signed longitudinal-G meter at
-//!   40% intensity, growing from the centre LED rightward in `go` while gaining speed and leftward
-//!   in `warning` while losing it (1 LED = 0.1 g, clamped ±0.7 g), a dim centre LED as its zero,
-//!   dark at a standstill. The frame the rpm reaches stage 1 it hard-switches to outside-in shift
-//!   lights at full intensity, and switches back only 120 rpm under the stage.
+//! - **Momentum arc:** below the first shift stage the LED arc is a signed longitudinal-G meter
+//!   in neutral white at 30%, growing from the centre LED rightward while gaining speed and
+//!   leftward while braking (1 LED = 0.1 g, clamped ±0.7 g), a dimmer centre LED as its zero, dark
+//!   at a standstill. Colour stays reserved for the shift stages. The frame the rpm reaches
+//!   stage 1 it hard-switches to outside-in shift lights at full intensity, and switches back only
+//!   120 rpm under the stage.
 //! - **Limiter:** at the shift point all fifteen take `shift` and only the arc strobes (10 Hz,
 //!   50%, `ShiftLights`); the dial's redline band ramps to a steady `shift` over 60 ms and holds
 //!   it, the one never-flashing cue.
 //! - **Gear strip:** on a change the strip slides one place on the `fast` spring, so the new gear
 //!   grows into the centre while the old one shrinks to its neighbour's place.
 //! - **Parallax:** lateral G swings the key light across the clear coat (the two renders crossfade)
-//!   and moves the face ±3 px; the screen stays.
+//!   and moves the bezel ±3 px; the dial face stays.
 //!
 //! Telemetry honesty: rpm (current, limiter, the shift point), gear, speed, longitudinal and
 //! lateral G, throttle, brake, handbrake, clutch, body slip (from velocity), power and boost are
 //! decoded and golden-tested. The road car's coolant and oil temperatures, range, ambient
-//! temperature, TC level and the brief's lap delta are not in the decoder, so their places show
+//! temperature and TC level and the brief's lap delta are not in the decoder, so their places show
 //! decoded values instead (see `HANDOVER.md`).
 //!
 //! Zone table (local 4K px around the cockpit anchor (1920, 1835), envelope x ±720,
-//! y −320..240; the hood draws the same zones at [`HOOD_SCALE`] round (1920, 1760)):
+//! y −320..240; the hood draws the same zones at [`HOOD_SCALE`] round (1920, 1760), its labels
+//! held at 18 px on screen):
 //!
 //! | Zone | Element | Geometry |
 //! |---|---|---|
-//! | Z5 | carbon face | x ±712, y −314..236 (render x ±716, y −318..240) |
-//! | Z1 | LED arc | 15 lenses d 24 at x = (i − 7) · 58, y = −288 + 14 (x / 406)² |
-//! | Z5 | window / glass | x ±330, y −244..196, r 18, 10 px chamfer |
-//! | Z3 | rev dial | centre (0, −36): ticks r 166..182, numerals r 150 cap 24, band r 186..196, sweep 125° → 415° |
-//! | Z2 | speed | inner circle r 118; speed (0, −34) cap 80; unit cap-top −112; `×1000RPM` cap-top −134 |
-//! | Z1 | gear strip | current (0, 140) cap 80; neighbours ±64, cap 48 |
-//! | Z4 | bar stacks | 14 bars y −148..76, from the circle r 208 out to x ±316 |
-//! | Z4 | corner strips | y −234..−222, x ±(214..318); labels cap-top −214 |
-//! | Z4 | corner values | baseline y 186 at x ±318, cap 28 |
-//! | Z5 | telltales | (±170, 168) |
-//! | Z5 | logo | x ±110, y 204..230 |
+//! | Z5 | carbon bezel | centre (0, −44), r 214..270 (render ±274) |
+//! | Z1 | LED arc | 15 lenses d 22 on r 246 from −160° every 10° |
+//! | Z3 | rev dial | ticks r 188..198 (major 180..198), numerals r 156 cap 30, band r 203..211, pointer r 176..200, sweep 130° → 410° |
+//! | Z2 | speed | inner circle r 106; speed (0, −49) cap 80; unit cap-top −122; `×1000RPM` cap-top −142 |
+//! | Z1 | gear strip | current (0, 118) cap 96; neighbours ±82, cap 50 |
+//! | Z4 | bar stacks | 14 bars y −196..96, from the circle r 292 out to x ±440 |
+//! | Z4 | hatched strips | y −236..−220, x ±(470..706); labels cap-top −258 |
+//! | Z4 | values | baseline y 160 at x ±700, cap 44 |
+//! | Z5 | telltales | circles r 16 at (−688, 206), (−640, 206) |
+//! | Z5 | logo | engraved on the bezel, centre (0, 202), 120 × 22 |
 use crate::common::bezel::{lit_rim, on_screen};
 use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::race::draw_fixed;
 use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::PI;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, ImageId,
-    ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring,
-    Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
+    ImageId, ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit,
+    Spring, Stroke, TextStyle, TickRing, Tokens, VAlign, Vec2, View,
 };
 
 /// LEDs in the arc (the FIA 15-LED strip).
 const LEDS: usize = 15;
-/// Scale of the whole cluster in the hood view (the plate fits the 400 px hood envelope).
-const HOOD_SCALE: f32 = 0.69;
+/// Scale of the whole cluster in the hood view (it fits the 400 px hood envelope).
+const HOOD_SCALE: f32 = 0.68;
+/// Labels never fall under this cap height on screen (ISO 15008 at about 1 m on the 55" C1).
+const LABEL_FLOOR_PX: f32 = 18.0;
 /// Momentum arc: one LED per this many g, at most [`MOMENTUM_LEDS`] each side.
 const MOMENTUM_G_PER_LED: f32 = 0.1;
 /// See [`MOMENTUM_G_PER_LED`].
@@ -86,30 +94,30 @@ const MOMENTUM_LEDS: usize = 7;
 const MOMENTUM_DEADBAND_G: f32 = 0.05;
 /// Below this speed (m/s) the momentum arc is dark.
 const MOMENTUM_MIN_SPEED: f32 = 1.0;
-/// The momentum arc's intensity as seen on screen (brief: 40%).
-const MOMENTUM_LEVEL: f32 = 0.4;
+/// The momentum arc's neutral white as seen on screen (colour is reserved for the shift stages).
+const MOMENTUM_LEVEL: f32 = 0.3;
 /// The momentum arc's zero (the centre LED) as seen on screen.
-const MOMENTUM_ZERO: f32 = 0.16;
+const MOMENTUM_ZERO: f32 = 0.15;
 /// The arc leaves shift mode only this far under the stage-1 rpm (brief: 120 rpm).
 const ARC_HYSTERESIS_RPM: f32 = 120.0;
 /// The redline band's steady limiter ramp (s).
 const BAND_LIMIT_RAMP_S: f32 = 0.06;
-/// Face parallax at full lateral G (px).
+/// Bezel parallax at full lateral G (px).
 const PARALLAX: f32 = 3.0;
-/// The face renders' brightness on screen as a linear share.
-const BAKED_GAIN: f32 = 0.85;
-/// The face renders' key-light azimuths (degrees).
+/// The bezel renders' brightness on screen as a linear share.
+const BAKED_GAIN: f32 = 0.9;
+/// The bezel renders' key-light azimuths (degrees).
 const BAKED_LIGHTS: [f32; 2] = [-160.0, -110.0];
 /// Lit LEDs' share of the tokens' bloom intensity (an LED behind a lens, not a halo).
 const LED_BLOOM: f32 = 0.35;
+/// A lit LED's hot core: its radius as a share of the lens and its pull toward white.
+const LED_CORE: [f32; 2] = [0.45, 0.6];
 /// Ticks and numerals ahead of the pointer, as seen on screen.
-const DIAL_AHEAD: f32 = 0.42;
-/// Unlit bars and strip segments as seen on screen.
-const BAR_UNLIT: f32 = 0.13;
-/// Lit bars and strip segments as seen on screen.
-const BAR_LIT: f32 = 0.92;
+const DIAL_AHEAD: f32 = 0.5;
+/// Bar stacks and strips as seen on screen: unlit, lit, the leading lit bar.
+const BAR_LEVELS: [f32; 3] = [0.13, 0.6, 0.94];
 /// Micro-label ink as seen on screen.
-const LABEL_LEVEL: f32 = 0.6;
+const LABEL_LEVEL: f32 = 0.62;
 /// The italic shear of the Valkyrie's numerals.
 const ITALIC: f32 = 0.18;
 /// The boost strip's full scale (psi) and the slip strip's (deg); slip past
@@ -119,6 +127,8 @@ const BOOST_FULL_PSI: f32 = 25.0;
 const SLIP_FULL_DEG: f32 = 20.0;
 /// See [`BOOST_FULL_PSI`].
 const SLIP_CAUTION_DEG: f32 = 10.0;
+/// Segments in a hatched strip.
+const STRIP_SEGS: usize = 12;
 /// Handbrake telltale threshold.
 const HANDBRAKE_ON: f32 = 0.1;
 /// Launch telltale: standing (m/s), in gear, throttle above this with the brake, handbrake or
@@ -134,29 +144,17 @@ const NUMERALS: [&str; 21] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
 ];
 
-/// The face outline's right half (local px, y down), from the top towards the bottom centre; it
-/// mirrors the Blender recipe's `OUTLINE` (whose corner radii the render rounds).
-const OUTLINE: [Vec2; 7] = [
-    vec2(220.0, -314.0),
-    vec2(470.0, -304.0),
-    vec2(620.0, -278.0),
-    vec2(712.0, -188.0),
-    vec2(712.0, 40.0),
-    vec2(560.0, 196.0),
-    vec2(330.0, 236.0),
-];
-
 /// Geometry (local 4K px around the anchor). See the zone table in the module docs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Geom {
-    baked: Rect,
-    glass: Rect,
-    glass_radius: f32,
-    led_pitch: f32,
-    led_y: f32,
-    led_sag: f32,
-    led_d: f32,
     dial: Vec2,
+    /// Bezel outer, inner (chamfer top) and face radii.
+    ring: [f32; 3],
+    baked_half: f32,
+    led_r: f32,
+    led_a0: f32,
+    led_step: f32,
+    led_d: f32,
     tick_r: f32,
     tick_len: [f32; 2],
     numeral_r: f32,
@@ -180,65 +178,62 @@ struct Geom {
     stack_y: [f32; 2],
     stack_out: f32,
     stack_n: usize,
+    stack_label_y: f32,
     strip: Rect,
     strip_label_y: f32,
-    corner_baseline: f32,
-    corner_x: f32,
-    corner_cap: f32,
-    telltale: Vec2,
+    value_baseline: f32,
+    value_x: f32,
+    value_cap: f32,
+    telltales: [Vec2; 2],
+    telltale_r: f32,
     logo: Rect,
 }
 
 const COCKPIT: Geom = Geom {
-    baked: Rect {
-        min: vec2(-716.0, -318.0),
-        max: vec2(716.0, 240.0),
-    },
-    glass: Rect {
-        min: vec2(-330.0, -244.0),
-        max: vec2(330.0, 196.0),
-    },
-    glass_radius: 18.0,
-    led_pitch: 58.0,
-    led_y: -288.0,
-    led_sag: 14.0,
-    led_d: 24.0,
-    dial: vec2(0.0, -36.0),
-    tick_r: 182.0,
-    tick_len: [7.0, 15.0],
-    numeral_r: 150.0,
-    numeral_cap: 24.0,
-    band: [186.0, 196.0],
-    start: 125.0 * PI / 180.0,
-    sweep: 290.0 * PI / 180.0,
-    inner_r: 118.0,
-    pointer: [122.0, 183.0],
-    speed: vec2(0.0, -34.0),
+    dial: vec2(0.0, -44.0),
+    ring: [270.0, 222.0, 214.0],
+    baked_half: 274.0,
+    led_r: 246.0,
+    led_a0: -160.0 * PI / 180.0,
+    led_step: 10.0 * PI / 180.0,
+    led_d: 22.0,
+    tick_r: 198.0,
+    tick_len: [10.0, 18.0],
+    numeral_r: 156.0,
+    numeral_cap: 30.0,
+    band: [203.0, 211.0],
+    start: 130.0 * PI / 180.0,
+    sweep: 280.0 * PI / 180.0,
+    inner_r: 106.0,
+    pointer: [176.0, 200.0],
+    speed: vec2(0.0, -49.0),
     speed_cap: 80.0,
-    unit_y: -112.0,
-    scale_y: -134.0,
-    frame_y: [-86.0, 18.0],
-    frame_half: 92.0,
-    gear: vec2(0.0, 140.0),
-    gear_cap: 80.0,
-    gear_pitch: 64.0,
-    gear_small: 48.0,
-    stack_r: 208.0,
-    stack_y: [-148.0, 76.0],
-    stack_out: 316.0,
+    unit_y: -122.0,
+    scale_y: -142.0,
+    frame_y: [-97.0, -1.0],
+    frame_half: 86.0,
+    gear: vec2(0.0, 118.0),
+    gear_cap: 96.0,
+    gear_pitch: 82.0,
+    gear_small: 50.0,
+    stack_r: 292.0,
+    stack_y: [-196.0, 96.0],
+    stack_out: 440.0,
     stack_n: 14,
+    stack_label_y: -212.0,
     strip: Rect {
-        min: vec2(214.0, -234.0),
-        max: vec2(318.0, -222.0),
+        min: vec2(470.0, -236.0),
+        max: vec2(706.0, -220.0),
     },
-    strip_label_y: -214.0,
-    corner_baseline: 186.0,
-    corner_x: 318.0,
-    corner_cap: 28.0,
-    telltale: vec2(170.0, 168.0),
+    strip_label_y: -258.0,
+    value_baseline: 160.0,
+    value_x: 700.0,
+    value_cap: 44.0,
+    telltales: [vec2(-688.0, 206.0), vec2(-640.0, 206.0)],
+    telltale_r: 16.0,
     logo: Rect {
-        min: vec2(-110.0, 204.0),
-        max: vec2(110.0, 230.0),
+        min: vec2(-60.0, 191.0),
+        max: vec2(60.0, 213.0),
     },
 };
 
@@ -246,13 +241,15 @@ impl Geom {
     /// The LED centres, left first.
     fn led_centers(&self) -> [Vec2; LEDS] {
         let mut out = [Vec2::ZERO; LEDS];
-        let half = (LEDS as f32 - 1.0) * 0.5;
         for (i, c) in out.iter_mut().enumerate() {
-            let x = (i as f32 - half) * self.led_pitch;
-            let k = x / (half * self.led_pitch);
-            *c = vec2(x, self.led_y + self.led_sag * k * k);
+            *c = self.dial + Vec2::from_angle(self.led_a0 + self.led_step * i as f32) * self.led_r;
         }
         out
+    }
+
+    /// The bezel render's rect.
+    fn baked(&self) -> Rect {
+        Rect::from_center_size(self.dial, Vec2::splat(self.baked_half * 2.0))
     }
 
     /// The dial angle of `fraction` (0..1 of the scale).
@@ -264,10 +261,10 @@ impl Geom {
     fn stack_bar(&self, sx: f32, i: usize) -> Rect {
         let n = self.stack_n as f32;
         let pitch = (self.stack_y[1] - self.stack_y[0]) / n;
-        let h = pitch * 0.68;
+        let h = pitch * 0.56;
         let y1 = self.stack_y[1] - pitch * i as f32;
         let y0 = y1 - h;
-        // The inner end follows the dial's circle at the bar's farther edge from the centre line.
+        // The inner end follows a circle round the bezel at the bar's farther edge from its centre.
         let dy = (y0 - self.dial.y).abs().max((y1 - self.dial.y).abs());
         let inner = (self.stack_r * self.stack_r - dy * dy).max(0.0).sqrt();
         let (a, b) = (inner, self.stack_out);
@@ -276,16 +273,6 @@ impl Geom {
         } else {
             Rect::from_points(vec2(a, y0), vec2(b, y1))
         }
-    }
-
-    /// The full face polygon (the procedural fallback).
-    fn polygon(&self) -> [Vec2; 14] {
-        let mut out = [Vec2::ZERO; 14];
-        for (i, v) in OUTLINE.iter().enumerate() {
-            out[i] = *v;
-            out[13 - i] = vec2(-v.x, v.y);
-        }
-        out
     }
 }
 
@@ -303,7 +290,7 @@ struct Faces {
 /// What the LED arc shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ArcMode {
-    /// Signed longitudinal G at 40% (below the first shift stage).
+    /// Signed longitudinal G in neutral white (below the first shift stage).
     Momentum,
     /// Outside-in shift lights at full intensity.
     Shift,
@@ -349,6 +336,17 @@ fn launch_armed(sig: &Signals) -> bool {
     sig.speed_ms < LAUNCH_SPEED_MS && matches!(sig.gear, Gear::Forward(_)) && sig.throttle > LAUNCH_THROTTLE && held
 }
 
+/// The digit count of a non-negative speed (the Valkyrie centres its speed on its own digits).
+fn speed_cells(v: i64) -> u8 {
+    if v >= 100 {
+        3
+    } else if v >= 10 {
+        2
+    } else {
+        1
+    }
+}
+
 /// The Valkyrie LMP1 cluster.
 #[derive(Debug, Clone)]
 pub struct ValkyrieLmp1 {
@@ -372,11 +370,11 @@ pub struct ValkyrieLmp1 {
     boost: Smoothed<f32>,
     slip: Smoothed<f32>,
     logo: Logo,
-    /// The Blender face renders (−160° and −110° key lights), when both load.
-    face: Option<[ImageId; 2]>,
+    /// The Blender bezel renders (−160° and −110° key lights), when both load.
+    bezel: Option<[ImageId; 2]>,
     /// The Blender lit LED.
     led_on: Option<ImageId>,
-    /// The ComfyUI twill (the procedural face's carbon when the renders are missing).
+    /// The ComfyUI twill (the procedural bezel's carbon when the renders are missing).
     twill: Option<ImageId>,
     micro_cap: f32,
     nano_cap: f32,
@@ -405,15 +403,15 @@ impl ValkyrieLmp1 {
                     .flatten()
             })
         };
-        let face = match (
-            load("clusters/valkyrie_lmp1/face_l160.png"),
-            load("clusters/valkyrie_lmp1/face_l110.png"),
+        let bezel = match (
+            load("clusters/valkyrie_lmp1/bezel_l160.png"),
+            load("clusters/valkyrie_lmp1/bezel_l110.png"),
         ) {
             (Some(a), Some(b)) => Some([a, b]),
             _ => None,
         };
         let led_on = load("clusters/valkyrie_lmp1/led_on.png");
-        let twill = if face.is_some() {
+        let twill = if bezel.is_some() {
             None
         } else {
             load("clusters/valkyrie_lmp1/carbon_twill.png")
@@ -438,7 +436,7 @@ impl ValkyrieLmp1 {
             boost: Smoothed::new(0.0, 0.08),
             slip: Smoothed::new(0.0, 0.08),
             logo: Logo::default(),
-            face,
+            bezel,
             led_on,
             twill,
             micro_cap: t.type_scale.micro_label,
@@ -447,7 +445,7 @@ impl ValkyrieLmp1 {
         }
     }
 
-    /// The face's parallax (−1..1) from the light's swing (lateral G on the light spring).
+    /// The bezel's parallax (−1..1) from the light's swing (lateral G on the light spring).
     fn parallax(&self) -> f32 {
         ((self.light.angle() - deg(-135.0)) / deg(25.0)).clamp(-1.0, 1.0)
     }
@@ -460,6 +458,20 @@ impl ValkyrieLmp1 {
             0.0
         };
         (max / 1000.0).ceil().clamp(4.0, (NUMERALS.len() - 1) as f32)
+    }
+
+    /// The view's scale (the hood draws everything smaller).
+    fn view_scale(&self) -> f32 {
+        if self.view == View::Hood {
+            HOOD_SCALE
+        } else {
+            1.0
+        }
+    }
+
+    /// A label cap height held at [`LABEL_FLOOR_PX`] on screen in either view.
+    fn label_cap(&self) -> f32 {
+        LABEL_FLOOR_PX / self.view_scale()
     }
 }
 
@@ -528,23 +540,18 @@ impl Cluster for ValkyrieLmp1 {
         let g = &COCKPIT;
         let pal = self.palette;
         p.scoped(|p| {
-            if self.view == View::Hood {
-                p.scale(HOOD_SCALE);
-            }
+            p.scale(self.view_scale());
             let light = self.light.angle();
             p.scoped(|p| {
                 p.translate(vec2((-self.parallax() * PARALLAX).round(), 0.0));
-                self.draw_face(p, g, &pal, light);
+                self.draw_bezel(p, g, &pal, light);
                 logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Dial, &pal);
             });
-            let screen = Shape::round_rect(g.glass, g.glass_radius);
-            p.fill(&screen, pal.roles.oled_black);
+            p.fill(&Shape::circle(g.dial, g.ring[2]), pal.roles.oled_black);
             self.draw_dial(p, g, &pal);
             self.draw_centre(p, g, &pal);
             self.draw_gear(p, g, &pal);
-            self.draw_bars(p, g, &pal);
-            self.draw_corners(p, g, &pal);
-            p.stroke(&screen, pal.glass_tint.with_alpha(0.07), Stroke::rim_px(1.0));
+            self.draw_wings(p, g, &pal);
             self.draw_leds(p, g, &pal);
         });
     }
@@ -559,57 +566,69 @@ impl Cluster for ValkyrieLmp1 {
 }
 
 impl ValkyrieLmp1 {
-    /// The face: the Blender render crossfaded by the light, or the procedural face.
-    fn draw_face(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, light: f32) {
-        let shape = Shape::rect(g.baked);
-        if let Some([a, b]) = self.face {
+    /// The bezel: a soft grounding shadow, then the Blender render crossfaded by the light, or
+    /// the procedural ring.
+    fn draw_bezel(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, light: f32) {
+        let roles = pal.roles;
+        let outer = g.ring[0];
+        // Grounding: a 24 px falloff outside the ring at 40%, so it sits on the scene.
+        p.fill(
+            &Shape::ring(g.dial, outer + 12.0, 24.0),
+            Gradient::radial(g.dial, outer + 24.0)
+                .stop((outer - 1.0) / (outer + 24.0), roles.oled_black.with_alpha(0.4))
+                .stop(1.0, roles.oled_black.with_alpha(0.0)),
+        );
+        if let Some([a, b]) = self.bezel {
+            let rect = g.baked();
+            let shape = Shape::circle(g.dial, g.baked_half);
             let t = ((light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[1] - BAKED_LIGHTS[0])).clamp(0.0, 1.0);
             let gain = Color::WHITE.fade(BAKED_GAIN);
-            p.fill(&shape, ImagePaint::new(a, g.baked).tint(gain.fade(1.0 - t)));
+            p.fill(&shape, ImagePaint::new(a, rect).tint(gain.fade(1.0 - t)));
             if t > 1e-3 {
                 p.set_blend(BlendMode::Add);
-                p.fill(&shape, ImagePaint::new(b, g.baked).tint(gain.fade(t)));
+                p.fill(&shape, ImagePaint::new(b, rect).tint(gain.fade(t)));
                 p.set_blend(BlendMode::Normal);
             }
             return;
         }
-        let roles = pal.roles;
         let ink = roles.ink;
-        let poly = g.polygon();
-        let plate = Shape::Polygon { points: &poly };
-        p.fill(&plate, roles.oled_black);
+        let band = outer - g.ring[2];
+        let mid = (outer + g.ring[2]) * 0.5;
+        let ring = Shape::ring(g.dial, mid, band);
+        p.fill(&ring, roles.oled_black);
         match self.twill {
             Some(img) => {
-                let tile = Rect::from_center_size(Vec2::ZERO, Vec2::splat(240.0));
+                let tile = Rect::from_center_size(Vec2::ZERO, Vec2::splat(160.0));
                 p.fill(
-                    &plate,
+                    &ring,
                     ImagePaint::new(img, tile).repeat().tint(ink.fade(on_screen(0.12))),
                 );
             }
-            None => p.fill(&plate, ink.with_alpha(on_screen(0.07))),
+            None => p.fill(&ring, ink.with_alpha(on_screen(0.07))),
         }
-        let c = vec2(0.0, -40.0);
         p.stroke(
-            &plate,
+            &Shape::circle(g.dial, outer),
             lit_rim(
-                c,
+                g.dial,
                 light,
-                roles.rim_specular.with_alpha(0.3),
+                roles.rim_specular.with_alpha(0.35),
                 roles.hairline.with_alpha(0.05),
             ),
             Stroke::rim_px(1.0),
         );
-        let l = Vec2::from_angle(light);
-        let outer = g.glass.expand(10.0);
-        p.fill(
-            &Shape::round_rect(outer, g.glass_radius + 10.0),
-            Gradient::linear(c + l * 400.0, c - l * 400.0)
-                .stop(0.0, ink.with_alpha(on_screen(0.16)))
-                .stop(1.0, ink.with_alpha(on_screen(0.05))),
+        p.stroke(
+            &Shape::circle(g.dial, g.ring[2] + 1.0),
+            lit_rim(
+                g.dial,
+                light + PI,
+                roles.rim_specular.with_alpha(0.5),
+                roles.hairline.with_alpha(0.1),
+            ),
+            Stroke::new(2.0),
         );
-        for lc in g.led_centers() {
-            p.fill(&Shape::circle(lc, g.led_d * 0.5 + 3.0), roles.oled_black);
-            p.fill(&Shape::circle(lc, g.led_d * 0.5), ink.with_alpha(on_screen(0.035)));
+        for c in g.led_centers() {
+            p.fill(&Shape::circle(c, g.led_d * 0.5 + 2.5), roles.oled_black);
+            p.fill(&Shape::circle(c, g.led_d * 0.5), ink.with_alpha(on_screen(0.035)));
         }
     }
 
@@ -622,8 +641,9 @@ impl ValkyrieLmp1 {
                     return None;
                 }
                 let centre = LEDS / 2;
+                let ink = pal.roles.ink;
                 if i == centre {
-                    return Some((pal.roles.ink.fade(on_screen(MOMENTUM_ZERO)), false));
+                    return Some((ink.fade(on_screen(MOMENTUM_ZERO)), false));
                 }
                 let (n, gaining) = momentum_leds(self.g_long.value(), self.sig.speed_ms);
                 let lit = if gaining {
@@ -631,42 +651,52 @@ impl ValkyrieLmp1 {
                 } else {
                     i < centre && i + n >= centre
                 };
-                let color = if gaining { pal.roles.go } else { pal.roles.warning };
-                lit.then(|| (color.fade(on_screen(MOMENTUM_LEVEL)), false))
+                lit.then(|| (ink.fade(on_screen(MOMENTUM_LEVEL)), false))
             }
         }
     }
 
-    /// The LED arc: a lit LED is the Blender lit lens tinted with its colour (the smoked unlit
-    /// lenses are in the face render). Shift LEDs take a tight glow and a reduced bloom; the
-    /// momentum arc never blooms.
+    /// The LED arc: a lit LED is the Blender lit lens tinted with its colour, with a hot core
+    /// pulled toward white (the smoked unlit lenses are in the bezel render). Shift LEDs take a
+    /// tight glow and a reduced bloom; the momentum arc never blooms.
     fn draw_leds(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let centers = g.led_centers();
-        // The lit lens sprite covers 32 × 32 local px round the 24 px lens (3 px per px).
-        let sprite = Vec2::splat(32.0);
+        // The lit lens sprite covers 32 × 32 local px round the 24 px lens it was rendered for.
         let r = g.led_d * 0.5;
-        let lens = |p: &mut Painter<'_>, c: Vec2, color: Color| match self.led_on {
-            Some(img) => {
-                let rect = Rect::from_center_size(c, sprite);
-                p.fill(&Shape::rect(rect), ImagePaint::new(img, rect).tint(color));
+        let sprite = Vec2::splat(32.0 * g.led_d / 24.0);
+        let lens = |p: &mut Painter<'_>, c: Vec2, color: Color, hot: bool| {
+            match self.led_on {
+                Some(img) => {
+                    let rect = Rect::from_center_size(c, sprite);
+                    p.fill(&Shape::rect(rect), ImagePaint::new(img, rect).tint(color));
+                }
+                None => p.fill(
+                    &Shape::circle(c, r),
+                    Gradient::radial(c, r)
+                        .stop(0.0, color)
+                        .stop(0.7, color)
+                        .stop(1.0, color.fade(0.8)),
+                ),
             }
-            None => p.fill(
-                &Shape::circle(c, r),
-                Gradient::radial(c, r)
-                    .stop(0.0, color.lerp(roles.ink.with_alpha(color.a), 0.5))
-                    .stop(0.6, color)
-                    .stop(1.0, color.fade(0.8)),
-            ),
+            if hot {
+                let core = color.lerp(roles.ink.with_alpha(color.a), LED_CORE[1]);
+                p.fill(
+                    &Shape::circle(c, r * LED_CORE[0]),
+                    Gradient::radial(c, r * LED_CORE[0])
+                        .stop(0.0, core)
+                        .stop(1.0, core.with_alpha(0.0)),
+                );
+            }
         };
         let mut hot = false;
         for (i, c) in centers.iter().enumerate() {
             match self.led(i, pal) {
                 Some((color, true)) => {
                     hot = true;
-                    p.glow(&Shape::circle(*c, r), color, Glow::new(5.0, 0.22));
+                    p.glow(&Shape::circle(*c, r), color, Glow::new(r * 0.35, 0.22));
                 }
-                Some((color, false)) => lens(p, *c, color),
+                Some((color, false)) => lens(p, *c, color, false),
                 None => {}
             }
         }
@@ -681,27 +711,28 @@ impl ValkyrieLmp1 {
             p.layer(bloom, |p| {
                 for (i, c) in centers.iter().enumerate() {
                     if let Some((color, true)) = self.led(i, pal) {
-                        lens(p, *c, color);
+                        lens(p, *c, color, true);
                     }
                 }
             });
         }
     }
 
-    /// The rev dial: half-thousand ticks (lit behind the pointer, dimmed ahead), italic numerals,
-    /// the redline band (steady `shift` at the limiter) and the red pointer.
+    /// The rev dial: quarter-thousand ticks (lit behind the pointer, dimmed ahead), italic
+    /// numerals, the redline band (steady `shift` at the limiter) and the short red pointer in the
+    /// tick band.
     fn draw_dial(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let top = self.scale_top();
-        let halves = (top * 2.0) as u32;
-        let step = g.sweep / halves as f32;
+        let quarters = (top * 4.0) as u32;
+        let step = g.sweep / quarters as f32;
         let frac = self.pointer.value().clamp(0.0, 1.0);
         let ahead = roles.ink.with_alpha(on_screen(DIAL_AHEAD));
-        let ring = TickRing::new(g.dial, g.tick_r, g.start, g.sweep, halves + 1)
+        let ring = TickRing::new(g.dial, g.tick_r, g.start, g.sweep, quarters + 1)
             .minor(g.tick_len[0], 2.0)
-            .major(2, g.tick_len[1], 3.0);
+            .major(4, g.tick_len[1], 3.0);
         p.fill(&Shape::Ticks(ring), ahead);
-        let lit = (frac * halves as f32 + 1e-3).floor() as u32;
+        let lit = (frac * quarters as f32 + 1e-3).floor() as u32;
         if frac > 0.0 {
             let behind = TickRing {
                 count: lit + 1,
@@ -728,7 +759,7 @@ impl ValkyrieLmp1 {
                 },
             );
         }
-        // The redline band from the last shift stage to the top of the scale.
+        // The redline band from the second shift stage to the top of the scale.
         let max = top * 1000.0;
         let red_from = (self.sig.shift_rpm * pal.stages[1] / max).clamp(0.0, 1.0);
         if self.sig.shift_rpm > 1.0 && red_from < 1.0 {
@@ -736,22 +767,14 @@ impl ValkyrieLmp1 {
             let a0 = g.angle(red_from);
             let color = roles.warning.lerp(pal.shift, self.band_limit.level());
             p.fill(
-                &Shape::arc(
-                    g.dial,
-                    mid,
-                    g.band[1] - g.band[0],
-                    a0,
-                    g.angle(1.0) - a0,
-                    fh6_kit::Cap::Butt,
-                ),
+                &Shape::arc(g.dial, mid, g.band[1] - g.band[0], a0, g.angle(1.0) - a0, Cap::Butt),
                 color,
             );
         }
-        // The red pointer.
-        let a = g.angle(frac);
-        let dir = Vec2::from_angle(a);
+        // The short red pointer, confined to the tick band so it never crosses a numeral.
+        let dir = Vec2::from_angle(g.angle(frac));
         p.fill(
-            &Shape::line(g.dial + dir * g.pointer[0], g.dial + dir * g.pointer[1], 5.0),
+            &Shape::line(g.dial + dir * g.pointer[0], g.dial + dir * g.pointer[1], 7.0),
             roles.warning,
         );
     }
@@ -760,17 +783,16 @@ impl ValkyrieLmp1 {
     /// and the italic speed.
     fn draw_centre(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        let label = roles.ink.with_alpha(on_screen(LABEL_LEVEL));
         p.stroke(
             &Shape::circle(g.dial, g.inner_r),
-            roles.ink.with_alpha(on_screen(0.38)),
+            roles.ink.with_alpha(on_screen(0.42)),
             Stroke::new(1.5),
         );
-        let small = TextStyle::new(self.faces.label, self.nano_cap)
-            .paint(label)
-            .tracking(self.tracking)
+        let scale = TextStyle::new(self.faces.label, self.nano_cap.max(14.0))
+            .paint(roles.ink.with_alpha(on_screen(LABEL_LEVEL)))
+            .tracking(0.04)
             .align(Align::Center, VAlign::CapTop);
-        p.text(vec2(g.dial.x, g.scale_y), "×1000RPM", &small);
+        p.text(vec2(g.dial.x, g.scale_y), "×1000RPM", &scale);
         let unit = match self.sig.unit {
             SpeedUnit::Mph => "MPH",
             SpeedUnit::Kmh => "KM/H",
@@ -778,7 +800,7 @@ impl ValkyrieLmp1 {
         p.text(
             vec2(g.dial.x, g.unit_y),
             unit,
-            &TextStyle::new(self.faces.label, self.micro_cap)
+            &TextStyle::new(self.faces.label, self.label_cap().max(self.micro_cap))
                 .paint(roles.ink_label)
                 .tracking(self.tracking)
                 .align(Align::Center, VAlign::CapTop),
@@ -791,7 +813,7 @@ impl ValkyrieLmp1 {
                 p.fill(&Shape::rect(tick), roles.warning);
             }
         }
-        // The speed: italic and tabular, no ghost figures (the Valkyrie shows none).
+        // The speed: italic and tabular, centred on its own digits, no ghost figures.
         let style = TextStyle {
             slant: ITALIC,
             ..TextStyle::new(self.faces.digits, g.speed_cap)
@@ -799,24 +821,16 @@ impl ValkyrieLmp1 {
                 .tabular()
                 .align(Align::Center, VAlign::CapMiddle)
         };
-        // Centred on its own digits, as the Valkyrie sets it (tabular cells, so the figure only
-        // moves when it gains or loses a digit).
         let v = self.speed.value().clamp(0, 999);
-        let cells = if v >= 100 {
-            3
-        } else if v >= 10 {
-            2
-        } else {
-            1
-        };
-        p.number(g.speed, v, cells, &style, None);
+        p.number(g.speed, v, speed_cells(v), &style, None);
     }
 
     /// The gear strip in the dial's open bottom: the current gear big and white, its neighbours
-    /// small and dim; it slides one place on a change.
+    /// small and grey; it slides one place on a change.
     fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let slide = self.slide.value();
+        let base = g.gear.y + g.gear_cap * 0.5;
         for k in -2..=2_i32 {
             let Some(glyph) = gear_glyph(self.gear + k) else {
                 continue;
@@ -828,10 +842,8 @@ impl ValkyrieLmp1 {
             }
             let t = d.min(1.0);
             let cap = g.gear_cap + (g.gear_small - g.gear_cap) * t;
-            let level = 1.0 + (0.35 - 1.0) * t;
+            let level = 1.0 + (0.38 - 1.0) * t;
             let fade = ((1.6 - d) / 0.6).clamp(0.0, 1.0);
-            // Bottoms aligned (the strip sits on one baseline).
-            let base = g.gear.y + g.gear_cap * 0.5;
             let style = TextStyle {
                 slant: ITALIC,
                 ..TextStyle::new(self.faces.digits, cap)
@@ -842,72 +854,62 @@ impl ValkyrieLmp1 {
         }
     }
 
-    /// Throttle (left) and brake (right) as bar stacks curving round the dial, filled from the
-    /// bottom.
-    fn draw_bars(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    /// Either side of the bezel, floating on black: throttle (left) and brake (right) as bar
+    /// stacks curving round the bezel, boost (left) and body slip (right) as hatched strips above
+    /// them, longitudinal G (left) and power (right) below them, and the circled telltales.
+    fn draw_wings(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        let unlit = roles.ink.with_alpha(on_screen(BAR_UNLIT));
-        let lit = roles.ink.with_alpha(on_screen(BAR_LIT));
+        let [unlit, lit, lead] = BAR_LEVELS.map(|l| roles.ink.with_alpha(on_screen(l)));
+        let label = TextStyle::new(self.faces.label, self.label_cap())
+            .paint(roles.ink.with_alpha(on_screen(LABEL_LEVEL)))
+            .tracking(self.tracking);
         for (sx, v, name) in [(-1.0, self.throttle.value(), "THR"), (1.0, self.brake.value(), "BRK")] {
             let n = (v * g.stack_n as f32).round() as usize;
             for i in 0..g.stack_n {
-                let r = g.stack_bar(sx, i);
-                // The outer end is cut at 30°, as the Valkyrie's stacks are.
-                let shape = Shape::round_rect(r, 1.5);
-                p.fill(&shape, if i < n { lit } else { unlit });
+                let color = if i + 1 == n {
+                    lead
+                } else if i < n {
+                    lit
+                } else {
+                    unlit
+                };
+                p.fill(&Shape::round_rect(g.stack_bar(sx, i), 2.0), color);
             }
-            let style = TextStyle::new(self.faces.label, self.nano_cap.max(13.0))
-                .paint(roles.ink.with_alpha(on_screen(LABEL_LEVEL)))
-                .tracking(self.tracking)
-                .align(if sx < 0.0 { Align::Left } else { Align::Right }, VAlign::Baseline);
-            p.text(vec2(sx * g.stack_out, g.stack_y[0] - 10.0), name, &style);
+            let align = if sx < 0.0 { Align::Left } else { Align::Right };
+            p.text(
+                vec2(sx * g.stack_out, g.stack_label_y),
+                name,
+                &label.align(align, VAlign::Baseline),
+            );
         }
-    }
 
-    /// The top corner strips (boost left, body slip right, hatched segments), the bottom corner
-    /// values (longitudinal G left, power right) and the handbrake and launch telltales.
-    fn draw_corners(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let roles = pal.roles;
-        let unlit = roles.ink.with_alpha(on_screen(BAR_UNLIT));
-        let label = TextStyle::new(self.faces.label, self.nano_cap.max(13.0))
-            .paint(roles.ink.with_alpha(on_screen(LABEL_LEVEL)))
-            .tracking(self.tracking);
         let slip = self.slip.value();
+        let slip_color = if slip > SLIP_CAUTION_DEG { roles.caution } else { lead };
         let strips = [
             (
                 -1.0,
                 (self.boost.value() / BOOST_FULL_PSI).clamp(0.0, 1.0),
-                roles.ink.with_alpha(on_screen(BAR_LIT)),
+                lead,
                 "BOOST",
             ),
-            (
-                1.0,
-                (slip / SLIP_FULL_DEG).clamp(0.0, 1.0),
-                if slip > SLIP_CAUTION_DEG {
-                    roles.caution
-                } else {
-                    roles.ink.with_alpha(on_screen(BAR_LIT))
-                },
-                "SLIP",
-            ),
+            (1.0, (slip / SLIP_FULL_DEG).clamp(0.0, 1.0), slip_color, "SLIP"),
         ];
-        const SEGS: usize = 10;
         for (sx, level, color, name) in strips {
             let r = g.strip;
-            let w = r.width() / SEGS as f32;
-            let lit = (level * SEGS as f32).round() as usize;
             let h = r.height();
-            for i in 0..SEGS {
-                // Segments fill from the screen's centre line outwards.
+            let w = (r.width() - h * 0.5) / STRIP_SEGS as f32;
+            let on = (level * STRIP_SEGS as f32).round() as usize;
+            for i in 0..STRIP_SEGS {
+                // Segments fill from the bezel outwards, slanted like the Valkyrie's hatching.
                 let x0 = r.min.x + w * i as f32;
-                let x1 = x0 + w * 0.72;
+                let x1 = x0 + w * 0.68;
                 let pts = [
                     vec2(sx * (x0 + h * 0.5), r.min.y),
                     vec2(sx * (x1 + h * 0.5), r.min.y),
                     vec2(sx * x1, r.max.y),
                     vec2(sx * x0, r.max.y),
                 ];
-                p.fill(&Shape::Polygon { points: &pts }, if i < lit { color } else { unlit });
+                p.fill(&Shape::Polygon { points: &pts }, if i < on { color } else { unlit });
             }
             let align = if sx < 0.0 { Align::Left } else { Align::Right };
             p.text(
@@ -916,64 +918,70 @@ impl ValkyrieLmp1 {
                 &label.align(align, VAlign::CapTop),
             );
         }
-        // The bottom corners: value (italic) and its unit, on one baseline.
+
+        // The values: italic and tabular, with a small unit, on one baseline.
         let value = TextStyle {
             slant: ITALIC,
-            ..TextStyle::new(self.faces.digits, g.corner_cap)
+            ..TextStyle::new(self.faces.digits, g.value_cap)
                 .paint(roles.ink)
                 .tabular()
         };
-        let unit = label;
         let gl = self.g_long.value();
         let gl = if gl.is_finite() { gl.clamp(-9.99, 9.99) } else { 0.0 };
-        let left = vec2(-g.corner_x, g.corner_baseline);
         let sign = if gl < -0.005 { "−" } else { "+" };
+        let left = vec2(-g.value_x, g.value_baseline);
         let sign_box = p.text(left, sign, &value.align(Align::Left, VAlign::Baseline));
-        let v = crate::common::race::draw_fixed(
+        let v = draw_fixed(
             p,
-            vec2(sign_box.max.x + 2.0, g.corner_baseline),
+            vec2(sign_box.max.x + 2.0, g.value_baseline),
             (gl.abs() * 100.0).round() as i64,
             2,
             &value.align(Align::Left, VAlign::Baseline),
         );
         p.text(
-            vec2(v.max.x + 8.0, g.corner_baseline),
+            vec2(v.max.x + 10.0, g.value_baseline),
             "G",
-            &unit.align(Align::Left, VAlign::Baseline),
+            &label.align(Align::Left, VAlign::Baseline),
         );
         let (power, power_unit) = match self.sig.unit {
             SpeedUnit::Mph => (self.power_w.value() / 745.7, "HP"),
             SpeedUnit::Kmh => (self.power_w.value() / 1000.0, "KW"),
         };
         let u = p.text(
-            vec2(g.corner_x, g.corner_baseline),
+            vec2(g.value_x, g.value_baseline),
             power_unit,
-            &unit.align(Align::Right, VAlign::Baseline),
+            &label.align(Align::Right, VAlign::Baseline),
         );
         p.number(
-            vec2(u.min.x - 8.0, g.corner_baseline),
+            vec2(u.min.x - 10.0, g.value_baseline),
             (power.round() as i64).clamp(0, 9999),
             4,
             &value.align(Align::Right, VAlign::Baseline),
             None,
         );
-        // Telltales, shown only when lit: the handbrake (red) and launch armed (go).
-        let tt = TextStyle::new(self.faces.label, 15.0)
-            .tracking(0.04)
+
+        // Circled telltales, lit only while true: the handbrake (red) and launch armed (go).
+        let tt = TextStyle::new(self.faces.label, self.label_cap() * 0.9)
+            .tracking(0.02)
             .align(Align::Center, VAlign::CapMiddle);
+        let rr = g.telltale_r;
         if self.sig.handbrake > HANDBRAKE_ON {
-            let c = vec2(-g.telltale.x, g.telltale.y);
-            p.stroke(&Shape::circle(c, 13.0), roles.warning, Stroke::new(2.0));
+            let c = g.telltales[0];
+            p.stroke(&Shape::circle(c, rr), roles.warning, Stroke::new(2.5));
             p.text(c, "P", &tt.paint(roles.warning));
         }
         if launch_armed(&self.sig) {
-            let c = g.telltale;
-            p.stroke(
-                &Shape::round_rect(Rect::from_center_size(c, vec2(40.0, 24.0)), 4.0),
-                roles.go,
-                Stroke::new(2.0),
+            let c = g.telltales[1];
+            p.stroke(&Shape::circle(c, rr), roles.go, Stroke::new(2.5));
+            p.text(
+                c,
+                "LC",
+                &TextStyle {
+                    cap: tt.cap * 0.8,
+                    ..tt
+                }
+                .paint(roles.go),
             );
-            p.text(c, "LC", &tt.paint(roles.go));
         }
     }
 }
@@ -991,57 +999,74 @@ mod tests {
     fn layout_stays_inside_the_envelopes_and_clear() {
         let t = Tokens::default();
         let g = &COCKPIT;
+        // Everything drawn: the bezel render, the strip labels, the stacks, the values and the
+        // telltales.
+        let label_top = g.strip_label_y;
+        let extent = Rect::from_points(
+            vec2(-g.strip.max.x - 8.0, label_top.min(g.baked().min.y)),
+            vec2(
+                g.strip.max.x + 8.0,
+                (g.telltales[0].y + g.telltale_r).max(g.baked().max.y),
+            ),
+        );
         for (env, s) in [(t.layout.cockpit_envelope, 1.0), (t.layout.hood_envelope, HOOD_SCALE)] {
             assert!(
-                env.contains(g.baked.min * s) && env.contains(g.baked.max * s),
-                "face render {:?} × {s} in {env:?}",
-                g.baked
+                env.contains(extent.min * s) && env.contains(extent.max * s),
+                "cluster {extent:?} × {s} in {env:?}"
             );
         }
-        for v in g.polygon() {
-            assert!(g.baked.contains(v), "outline inside the render");
-        }
-        // The LEDs sit on the carbon above the window's chamfer and under the top edge.
+        // The LEDs sit on the ring's band, the centre one on the centre line at the top.
         for c in g.led_centers() {
-            assert!(
-                c.y + g.led_d * 0.5 + 6.0 <= g.glass.min.y - 10.0,
-                "LED {c:?} above the chamfer"
-            );
-            assert!(
-                c.y - g.led_d * 0.5 >= OUTLINE[0].y + 6.0,
-                "LED {c:?} under the top edge"
-            );
+            let r = (c - g.dial).length();
+            assert!(r - g.led_d * 0.5 > g.ring[1] + 2.0 && r + g.led_d * 0.5 < g.ring[0] - 2.0);
         }
+        let mid = g.led_centers()[7];
+        assert!(mid.x.abs() < 1e-3 && mid.y < g.dial.y);
+        // Dial parts stay on the face.
+        assert!(g.band[1] < g.ring[2] - 2.0, "band on the face");
         assert!(
-            g.led_centers()[7].x.abs() < 1e-3,
-            "the centre LED is on the centre line"
+            g.pointer[0] > g.numeral_r + g.numeral_cap * 0.6,
+            "pointer clear of the numerals"
         );
-        // The dial, the stacks and the strips stay on the glass.
-        assert!(g.dial.y - g.band[1] >= g.glass.min.y + 6.0, "dial top on the glass");
+        assert!(g.pointer[1] <= g.tick_r + 2.0);
+        // The speed fits the inner circle (3 tabular cells of 0.6 em) between its frame lines.
+        let width = 3.0 * 0.6 * g.speed_cap / 0.7;
+        assert!(width < 2.0 * g.inner_r, "speed inside the inner circle");
+        assert!(g.frame_y[0] < g.speed.y - g.speed_cap * 0.5 && g.frame_y[1] > g.speed.y + g.speed_cap * 0.5);
+        // The gear strip sits under the inner circle, on the face, inside the dial's open bottom,
+        // its neighbours at least 24 px from the ends of the tick ring and the band.
+        assert!(
+            g.gear.y - g.gear_cap * 0.5 > g.dial.y + g.inner_r,
+            "gear under the inner circle"
+        );
+        assert!(g.gear.y + g.gear_cap * 0.5 < g.dial.y + g.ring[2], "gear on the face");
+        let half_w = g.gear_small * 0.4;
+        let neighbour = vec2(g.gear_pitch + half_w, g.gear.y + g.gear_cap * 0.5 - g.gear_small);
+        for end in [
+            g.dial + Vec2::from_angle(g.angle(1.0)) * g.tick_r,
+            g.dial + Vec2::from_angle(g.angle(1.0)) * g.band[1],
+        ] {
+            assert!((end - neighbour).length() >= 24.0, "neighbour clear of {end:?}");
+        }
+        assert!(g.gear_cap > g.speed_cap, "gear leads speed");
+        // The stacks clear the bezel and its shadow; the strips and values clear the stacks.
         for sx in [-1.0, 1.0] {
             for i in 0..g.stack_n {
                 let r = g.stack_bar(sx, i);
-                assert!(r.min.x >= g.glass.min.x + 10.0 && r.max.x <= g.glass.max.x - 10.0);
-                // Clear of the redline band.
                 let near = vec2(if sx < 0.0 { r.max.x } else { r.min.x }, (r.min.y + r.max.y) * 0.5);
-                assert!((near - g.dial).length() >= g.band[1] + 6.0, "bar {i} clear of the band");
+                assert!(
+                    (near - g.dial).length() >= g.ring[0] + 16.0,
+                    "bar {i} clear of the bezel"
+                );
             }
         }
-        // The strips sit outside the band's circle.
-        let corner = vec2(g.strip.min.x, g.strip.max.y);
-        assert!((corner - g.dial).length() > g.band[1] + 6.0, "strip clear of the dial");
-        // The gear strip sits in the dial's open bottom, below the ends of the tick ring.
-        let end = g.dial + Vec2::from_angle(g.start) * g.tick_r;
-        assert!(g.gear.y - g.gear_cap * 0.5 > end.y - 20.0);
-        assert!(g.gear.y + g.gear_cap * 0.5 <= g.glass.max.y - 6.0, "gear on the glass");
-        assert!(
-            g.gear_pitch + g.gear_small * 0.5 < end.x.abs(),
-            "neighbours inside the gap"
-        );
-        // The speed fits the inner circle (3 tabular cells of 0.6 em).
-        let width = 3.0 * 0.6 * g.speed_cap / 0.7;
-        assert!(width < 2.0 * g.inner_r, "speed inside the inner circle");
-        assert!(g.logo.max.y <= OUTLINE[6].y - 4.0 && g.logo.min.y >= g.glass.max.y + 6.0);
+        assert!(g.strip.max.y < g.stack_y[0] - 20.0);
+        assert!(g.value_baseline - g.value_cap > g.stack_y[1] + 8.0);
+        // The logo sits on the bezel's bottom band.
+        for y in [g.logo.min.y, g.logo.max.y] {
+            let r = y - g.dial.y;
+            assert!(r > g.ring[1] && r < g.ring[0]);
+        }
     }
 
     #[test]
@@ -1071,13 +1096,14 @@ mod tests {
     }
 
     #[test]
-    fn gear_strip_glyphs() {
+    fn gear_strip_glyphs_and_speed_cells() {
         assert_eq!(gear_glyph(gear_index(Gear::Reverse)), Some("R"));
         assert_eq!(gear_glyph(gear_index(Gear::Neutral)), Some("N"));
         assert_eq!(gear_glyph(gear_index(Gear::Forward(1))), Some("1"));
         assert_eq!(gear_glyph(gear_index(Gear::Forward(10))), Some("10"));
         assert_eq!(gear_glyph(-2), None);
         assert_eq!(gear_glyph(11), None);
+        assert_eq!((speed_cells(0), speed_cells(74), speed_cells(152)), (1, 2, 3));
     }
 
     #[test]
