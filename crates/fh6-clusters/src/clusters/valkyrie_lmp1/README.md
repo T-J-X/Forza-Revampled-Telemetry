@@ -2,7 +2,7 @@
 
 Catalog row 13 · `ClusterTheme::ValkyrieLmp1` (config value `"ValkyrieLmp1"`) · Race Dash · cockpit+hood · build #16.
 
-Status: **scaffold** (Phase 7 setup). `mod.rs` draws the shared under-construction frame from `common::scaffold` until the cluster chat replaces it.
+Status: **built** (Phase 7 cluster chat). The Aston Martin Valkyrie's wheel display (round italic rev dial, red pointer and redline band, framed italic speed, `R N 1` gear strip, curved bar stacks) on the Valkyrie LM race wheel's face: a Blender-rendered carbon-twill face (ComfyUI fibre laid into a 2×2 twill), an arc of 15 shift LEDs, button columns and knurled rotaries. See `HANDOVER.md`.
 
 ## Files this cluster owns
 - `crates/fh6-clusters/src/clusters/valkyrie_lmp1/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
