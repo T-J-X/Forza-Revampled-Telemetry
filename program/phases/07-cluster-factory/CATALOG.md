@@ -40,56 +40,58 @@ One chat per cluster, at most 6 at once, in this order: the pilot, then the othe
 
 The conductor starts the next ☐ row whenever a slot frees, marks it ◐, and marks the row after it `next`. A cluster chat sets only its own row to ✅ in its branch.
 
+**Hold (2026-11-23):** the Liquid Glass family rows (8 VisionSpatialGlass, 30 VernierLoupe, 37 DichroicLouvre, 43 LumenEtch, 48 FibreOpticCorona) wait until the kit's Liquid Glass optics upgrade (smooth-union SDF morphing, lensing of layers under the glass, dispersion, a moving specular light) is merged. The LiquidGlass pilot is then reworked on it to a clean pass. Skip held rows when filling slots.
+
 | Order | Theme | Wave | Family | View | Effort | Status |
 |---|---|---|---|---|---|---|
 | 1 | ★ `LiquidGlass` | pilot | Liquid Glass | cockpit+hood | xhigh | ✅ |
-| 2 | ★ `Gt7HoodPro` | pattern-setter | Modern Digital 2027 | hood | high | ◐ |
-| 3 | ★ `PorscheAnalog` | pattern-setter | Classic Analog | cockpit | high | ✅ |
+| 2 | ★ `Gt7HoodPro` | pattern-setter | Modern Digital 2027 | hood | high | ✅ |
+| 3 | ★ `PorscheAnalog` | pattern-setter | Classic Analog | cockpit | high | ◐ |
 | 4 | ★ `BoschDdu` | pattern-setter | Race Dash | cockpit | high | ◐ |
 | 5 | ★ `TeslaAdas` | pattern-setter | ADAS & HUD | cockpit+hood | high | ◐ |
-| 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ◐ |
+| 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ✅ |
 | 7 | ★ `KineticLiquidMetal` | pattern-setter | Fluid / Generative | cockpit | high | ◐ |
-| 8 | `VisionSpatialGlass` | rebuild | Liquid Glass | cockpit | medium | next |
-| 9 | `AmgMbuxSuperscreen` | rebuild | Modern Digital 2027 | cockpit | medium | ☐ |
-| 10 | `DriftGlass` | rebuild | Modern Digital 2027 | cockpit | medium | ☐ |
-| 11 | `GlyphDotMatrix` | rebuild | Modern Digital 2027 | cockpit | medium | ☐ |
-| 12 | `LfaV10Nurburgring` | rebuild | Classic Analog | cockpit | medium | ☐ |
-| 13 | `PaganiHorologerie` | rebuild | Classic Analog | cockpit | medium | ☐ |
-| 14 | `BugattiTourbillon` | rebuild | Classic Analog | cockpit | medium | ☐ |
-| 15 | `KoenigseggGyro` | rebuild | Classic Analog | cockpit | medium | ☐ |
-| 16 | `ValkyrieLmp1` | rebuild | Race Dash | cockpit+hood | medium | ☐ |
-| 17 | `Gt7ModularTripod` | rebuild | Race Dash | cockpit+hood | medium | ☐ |
-| 18 | `WindshieldHud` | rebuild | ADAS & HUD | raised HUD | medium | ☐ |
-| 19 | `F35HelmetHmd` | rebuild | ADAS & HUD | cockpit+hood | medium | ☐ |
-| 20 | `ArNavWayfinder` | rebuild | ADAS & HUD | cockpit+hood | medium | ☐ |
-| 21 | `SynthwaveOutrun` | rebuild | Sci-Fi | cockpit+hood | medium | ☐ |
-| 22 | `EvaBioSync` | rebuild | Sci-Fi | cockpit | medium | ☐ |
-| 23 | `NeuralCyberSynapse` | rebuild | Sci-Fi | cockpit | medium | ☐ |
-| 24 | `ShibuyaChromaticPrisma` | rebuild | Sci-Fi | cockpit | medium | ☐ |
-| 25 | `AeroPlasmaBlade` | rebuild | Sci-Fi | hood | medium | ☐ |
-| 26 | `SolarisWarpCore` | rebuild | Sci-Fi | cockpit | medium | ☐ |
-| 27 | `ChronoEventHorizon` | rebuild | Sci-Fi | cockpit | medium | ☐ |
-| 28 | `CymaticResonanceField` | rebuild | Fluid / Generative | cockpit+hood | medium | ☐ |
-| 29 | `ChronoMultiverse` | rebuild | Fluid / Generative | cockpit+hood | medium | ☐ |
-| 30 | `VernierLoupe` | new concept | Liquid Glass | cockpit+hood | medium | ☐ |
-| 31 | `ApertureNine` | new concept | Modern Digital 2027 | cockpit | medium | ☐ |
-| 32 | `RattrapanteSector` | new concept | Classic Analog | cockpit+hood | medium | ☐ |
-| 33 | `RackFocus` | new concept | Race Dash | cockpit+hood | medium | ☐ |
-| 34 | `GeodesicWell` | new concept | ADAS & HUD | cockpit+hood | medium | ☐ |
-| 35 | `StarSailOrigami` | new concept | Sci-Fi | cockpit+hood | medium | ☐ |
-| 36 | `IsochromaticLoadPath` | new concept | Fluid / Generative | cockpit | medium | ☐ |
-| 37 | `DichroicLouvre` | new concept | Liquid Glass | cockpit | medium | ☐ |
-| 38 | `SapphireMystery` | new concept | Classic Analog | cockpit | medium | ☐ |
-| 39 | `AeroSmokeTunnel` | new concept | Modern Digital 2027 | cockpit | medium | ☐ |
-| 40 | `Lightpainter` | new concept | ADAS & HUD | cockpit+hood | medium | ☐ |
-| 41 | `AuroraVeil` | new concept | Sci-Fi | cockpit | medium | ☐ |
-| 42 | `AbyssalShearBloom` | new concept | Fluid / Generative | cockpit | medium | ☐ |
-| 43 | `LumenEtch` | new concept | Liquid Glass | cockpit | medium | ☐ |
-| 44 | `BionicSpaceframe` | new concept | Race Dash | cockpit | medium | ☐ |
-| 45 | `TreadSeismograph` | new concept | ADAS & HUD | cockpit+hood | medium | ☐ |
-| 46 | `ArcLadderCascade` | new concept | Sci-Fi | cockpit | medium | ☐ |
-| 47 | `HarmonographDrive` | new concept | Fluid / Generative | cockpit | medium | ☐ |
-| 48 | `FibreOpticCorona` | new concept | Liquid Glass | cockpit | medium | ☐ |
+| 8 | `VisionSpatialGlass` | rebuild | Liquid Glass | cockpit | high | ☐ |
+| 9 | `AmgMbuxSuperscreen` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
+| 10 | `DriftGlass` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
+| 11 | `GlyphDotMatrix` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
+| 12 | `LfaV10Nurburgring` | rebuild | Classic Analog | cockpit | high | ☐ |
+| 13 | `PaganiHorologerie` | rebuild | Classic Analog | cockpit | high | ☐ |
+| 14 | `BugattiTourbillon` | rebuild | Classic Analog | cockpit | high | ☐ |
+| 15 | `KoenigseggGyro` | rebuild | Classic Analog | cockpit | high | ☐ |
+| 16 | `ValkyrieLmp1` | rebuild | Race Dash | cockpit+hood | high | ☐ |
+| 17 | `Gt7ModularTripod` | rebuild | Race Dash | cockpit+hood | high | ☐ |
+| 18 | `WindshieldHud` | rebuild | ADAS & HUD | raised HUD | high | ☐ |
+| 19 | `F35HelmetHmd` | rebuild | ADAS & HUD | cockpit+hood | high | ☐ |
+| 20 | `ArNavWayfinder` | rebuild | ADAS & HUD | cockpit+hood | high | ☐ |
+| 21 | `SynthwaveOutrun` | rebuild | Sci-Fi | cockpit+hood | high | ☐ |
+| 22 | `EvaBioSync` | rebuild | Sci-Fi | cockpit | high | ☐ |
+| 23 | `NeuralCyberSynapse` | rebuild | Sci-Fi | cockpit | high | ☐ |
+| 24 | `ShibuyaChromaticPrisma` | rebuild | Sci-Fi | cockpit | high | ☐ |
+| 25 | `AeroPlasmaBlade` | rebuild | Sci-Fi | hood | high | ☐ |
+| 26 | `SolarisWarpCore` | rebuild | Sci-Fi | cockpit | high | ☐ |
+| 27 | `ChronoEventHorizon` | rebuild | Sci-Fi | cockpit | high | ☐ |
+| 28 | `CymaticResonanceField` | rebuild | Fluid / Generative | cockpit+hood | high | ☐ |
+| 29 | `ChronoMultiverse` | rebuild | Fluid / Generative | cockpit+hood | high | ☐ |
+| 30 | `VernierLoupe` | new concept | Liquid Glass | cockpit+hood | high | ☐ |
+| 31 | `ApertureNine` | new concept | Modern Digital 2027 | cockpit | high | ☐ |
+| 32 | `RattrapanteSector` | new concept | Classic Analog | cockpit+hood | high | ☐ |
+| 33 | `RackFocus` | new concept | Race Dash | cockpit+hood | high | ☐ |
+| 34 | `GeodesicWell` | new concept | ADAS & HUD | cockpit+hood | high | ☐ |
+| 35 | `StarSailOrigami` | new concept | Sci-Fi | cockpit+hood | high | ☐ |
+| 36 | `IsochromaticLoadPath` | new concept | Fluid / Generative | cockpit | high | ☐ |
+| 37 | `DichroicLouvre` | new concept | Liquid Glass | cockpit | high | ☐ |
+| 38 | `SapphireMystery` | new concept | Classic Analog | cockpit | high | ☐ |
+| 39 | `AeroSmokeTunnel` | new concept | Modern Digital 2027 | cockpit | high | ☐ |
+| 40 | `Lightpainter` | new concept | ADAS & HUD | cockpit+hood | high | ☐ |
+| 41 | `AuroraVeil` | new concept | Sci-Fi | cockpit | high | ☐ |
+| 42 | `AbyssalShearBloom` | new concept | Fluid / Generative | cockpit | high | ☐ |
+| 43 | `LumenEtch` | new concept | Liquid Glass | cockpit | high | ☐ |
+| 44 | `BionicSpaceframe` | new concept | Race Dash | cockpit | high | ☐ |
+| 45 | `TreadSeismograph` | new concept | ADAS & HUD | cockpit+hood | high | ☐ |
+| 46 | `ArcLadderCascade` | new concept | Sci-Fi | cockpit | high | ☐ |
+| 47 | `HarmonographDrive` | new concept | Fluid / Generative | cockpit | high | ☐ |
+| 48 | `FibreOpticCorona` | new concept | Liquid Glass | cockpit | high | ☐ |
 
 The start prompt for row *n* is: *"You are the cluster chat for `<Name>` (catalog row `<n>`). Read `ONBOARDING.md`, then follow `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`."*
 
@@ -106,7 +108,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 |---|---|---|---|---|---|---|---|---|
 | 1 | ★ LiquidGlass | [`liquid_glass`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) | rebuild | Liquid Glass | cockpit+hood | 1 | `mockups/LiquidGlass/index.html` | ✅ |
 | 2 | VisionSpatialGlass | [`vision_spatial_glass`](../../../crates/fh6-clusters/src/clusters/vision_spatial_glass/) | rebuild | Liquid Glass | cockpit | 8 | `mockups/VisionSpatialGlass/index.html` | ☐ |
-| 3 | ★ Gt7HoodPro | [`gt7_hood_pro`](../../../crates/fh6-clusters/src/clusters/gt7_hood_pro/) | rebuild | Modern Digital 2027 | hood | 2 | `mockups/Gt7HoodPro/index.html` | next |
+| 3 | ★ Gt7HoodPro | [`gt7_hood_pro`](../../../crates/fh6-clusters/src/clusters/gt7_hood_pro/) | rebuild | Modern Digital 2027 | hood | 2 | Penpot `07 · Gt7HoodPro` (`6fe75c5e-bb22-8084-8008-fd908bb325c8`) · `mockups/Gt7HoodPro/index.html` | ✅ |
 | 4 | AmgMbuxSuperscreen | [`amg_mbux_superscreen`](../../../crates/fh6-clusters/src/clusters/amg_mbux_superscreen/) | rebuild | Modern Digital 2027 | cockpit | 9 | `mockups/AmgMbuxSuperscreen/index.html` | ☐ |
 | 5 | DriftGlass | [`drift_glass`](../../../crates/fh6-clusters/src/clusters/drift_glass/) | rebuild | Modern Digital 2027 | cockpit | 10 | `mockups/DriftGlass/index.html` | ☐ |
 | 6 | GlyphDotMatrix | [`glyph_dot_matrix`](../../../crates/fh6-clusters/src/clusters/glyph_dot_matrix/) | rebuild | Modern Digital 2027 | cockpit | 11 | `mockups/GlyphDotMatrix/index.html` | ☐ |
@@ -122,7 +124,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 | 16 | WindshieldHud | [`windshield_hud`](../../../crates/fh6-clusters/src/clusters/windshield_hud/) | rebuild | ADAS & HUD | raised HUD | 18 | `mockups/WindshieldHud/index.html` | ☐ |
 | 17 | ArNavWayfinder | [`ar_nav_wayfinder`](../../../crates/fh6-clusters/src/clusters/ar_nav_wayfinder/) | rebuild | ADAS & HUD | cockpit+hood | 20 | `mockups/ArNavWayfinder/index.html` | ☐ |
 | 18 | F35HelmetHmd | [`f35_helmet_hmd`](../../../crates/fh6-clusters/src/clusters/f35_helmet_hmd/) | rebuild | ADAS & HUD | cockpit+hood | 19 | `mockups/F35HelmetHmd/index.html` | ☐ |
-| 19 | ★ RetroCyber | [`retro_cyber`](../../../crates/fh6-clusters/src/clusters/retro_cyber/) | rebuild | Sci-Fi | cockpit+hood | 6 | `mockups/RetroCyber/index.html` | ☐ |
+| 19 | ★ RetroCyber | [`retro_cyber`](../../../crates/fh6-clusters/src/clusters/retro_cyber/) | rebuild | Sci-Fi | cockpit+hood | 6 | Penpot `07 · RetroCyber` (`6fe75c5e-bb22-8084-8008-fd924684ddca`) · `mockups/RetroCyber/index.html` | ✅ |
 | 20 | SynthwaveOutrun | [`synthwave_outrun`](../../../crates/fh6-clusters/src/clusters/synthwave_outrun/) | rebuild | Sci-Fi | cockpit+hood | 21 | `mockups/SynthwaveOutrun/index.html` | ☐ |
 | 21 | EvaBioSync | [`eva_bio_sync`](../../../crates/fh6-clusters/src/clusters/eva_bio_sync/) | rebuild | Sci-Fi | cockpit | 22 | `mockups/EvaBioSync/index.html` | ☐ |
 | 22 | ChronoEventHorizon | [`chrono_event_horizon`](../../../crates/fh6-clusters/src/clusters/chrono_event_horizon/) | rebuild | Sci-Fi | cockpit | 27 | `mockups/ChronoEventHorizon/index.html` | ☐ |

@@ -27,11 +27,27 @@ The conductor starts you with: *"You are the cluster chat for `<Name>` (catalog 
 
 ## Steps
 1. **Design first, on your board.**
-   - In Penpot (the `penpot` MCP, see `SKILLS.md`): create your page `07 · <Name>` in the Phase 7 Penpot file (`docs/design/PENPOT.md` has its ID; if there is none yet, the conductor schedules it) with a 3840×2160 board and the binnacle guide: cockpit anchor (1920, 1835), envelope 1440×560 from (1200, 1515); hood anchor (1920, 1760), envelope 1760×400 from (1040, 1540). Follow the family template and the tokens (Penpot tokens mirror `data/figma_tokens.json`, which stays the source of truth). Make the 4 states per view at 4K, plus the motion notes, and write the page and board IDs into your row of `CATALOG.md`.
+   - In Penpot (the `penpot` MCP, see `SKILLS.md`): create your page `07 · <Name>` in the Penpot master file "FH6 WheelDash v2 — Design System" (file ID `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, see `docs/design/PENPOT.md`) if it does not exist yet. Every write first checks `penpot.currentFile.id` equals that ID; if it doesn't, write nothing and ask TJX to reconnect the master file's tab. In one `execute_code` call, look for a page with exactly that name, create it only if it is missing, `openPage` it, check `penpot.currentPage.name`, then draw. Every chat shares one connected Penpot tab, so do every page switch and write in the same call, keep your shapes by stored ID, never touch other pages and never call `closePlugin`. Build it with a 3840×2160 board and the binnacle guide: cockpit anchor (1920, 1835), envelope 1440×560 from (1200, 1515); hood anchor (1920, 1760), envelope 1760×400 from (1040, 1540). Follow the family template and the tokens (Penpot tokens mirror `data/figma_tokens.json`, which stays the source of truth). Make the 4 states per view at 4K, plus the motion notes, and write the page and board IDs into your row of `CATALOG.md`.
    - Also write the layout as a zone table at the top of your `mod.rs` (zones, sizes and positions in local 4K px, as the pilot's `Geom`), then design in code against `mockups/<Name>/index.html`.
    - For Liquid Glass, fluid, abstract or sci-fi designs, plan the bespoke assets now.
    - Run `design:design-critique` on the frames, and iterate until it clears the bar above.
-2. **Bespoke assets** (Blender and ComfyUI via `cargo run -p asset-forge`).
+2. **Bespoke assets, mandatory** (Blender and ComfyUI via `cargo run -p asset-forge`). TJX's rule: every cluster ships **at least one bespoke Blender asset and at least one bespoke ComfyUI asset**, both visibly used in the final cluster, not token. Examples: machined bezels, dial faces, glass and caustic plates, normal and specular maps, fluid flipbooks (Blender); seamless SDXL + 4x textures, plates and detail maps (ComfyUI). Procedural-only clusters are not accepted. The bar is the best, not acceptable.
+   - **The materials must dominate, not garnish.** TJX rejected faint textures layered onto vector shapes: a subtle sunray, a light grain. Every physical part must read as a rendered physical object at a glance, in the full 4K frame and not only at 2× zoom: bezels, housings, dial faces, needles and hub caps, lenses, crystals, pods and LED caps. That means Blender-rendered 3D with real lighting, bevels, specular and reflections, at full strength. ComfyUI textures must be clearly visible surfaces: leather, alcantara, carbon, brushed metal, enamel, phosphor, plates. Vectors stay for live data (needles' motion, digits, ribbons, lights) on top of the rendered hardware.
+   - **Proof:** the handover's before and after pair must be full-frame cockpit renders where the difference is obvious without zooming, and the critique must answer "does it look physical and rendered, or like vector UI?". "Vector UI" fails.
+   - **Flat designs** use Blender for materials (normal, specular and roughness maps, machined or glass plates) and ComfyUI for detail textures, so even a 2D face has real depth and grain.
+   - **Liquid Glass family: the glass is maths, not PNGs.** Benchmark Apple's Liquid Glass (iOS 26, CarPlay Ultra, visionOS) and match it in real time:
+     - SDF geometry with smooth-union morphing, so pods merge and separate like liquid.
+     - Lensing and refraction of whatever sits under the glass: the content, the cockpit, or the cluster's own layers.
+     - Edge-weighted magnification, chromatic dispersion at the rim, a fresnel ramp, and a specular highlight from a virtual light that moves with G, steer and yaw.
+     - Adaptive tint, depending on what's behind the glass.
+     Blender and ComfyUI only add to this (environment and caustic maps, normal detail); they never replace the optics. If the kit lacks an optic you need, stop and report it in your handover, because the conductor schedules kit work.
+   - **Race Dash and motorsport family: pure professional.** Benchmark real motorsport displays: MoTeC C1xx, Bosch DDU 10/11, AiM MXS, Cosworth, F1 and LMP steering-wheel displays.
+     - Black, high contrast, exact data, strict grid alignment and tabular figures.
+     - The shift lights and limiter behave like the real hardware.
+     - No ornamental glow or sci-fi effects.
+     - Blender and ComfyUI serve material realism only: anti-glare LCD and matrix texture, the CNC housing, LED lens caps, carbon.
+   - **Designs with 3D elements** (cars, mechanisms, gyros and tourbillons, spaceframes, origami, prisms, liquid volumes, anything that turns or has parallax) get real 3D from Blender. That means glTF meshes drawn by the kit's mesh pass, or pre-rendered sprite and flipbook sequences with matching normal maps, lit to match the cluster. A flat texture standing in for a 3D object does not pass.
+   - One 8 GB GPU serves every chat: keep SDXL jobs small and sequential, and if a render fails out of memory, wait and retry.
    - Local tools on this machine (write them as `%USERPROFILE%` paths in any repo file):
      - Blender 5.3: `%USERPROFILE%\Documents\Dash_Tools\blender-5.3.0-windows-x64`
      - ComfyUI portable: `%USERPROFILE%\Documents\Dash_Tools\ComfyUI_windows_portable`
@@ -69,4 +85,7 @@ The conductor starts you with: *"You are the cluster chat for `<Name>` (catalog 
 - 4K renders plus the 60-frame sequence are in `mockups/<Name>/`.
 - Live demo verified, with the GPU time under 0.5 ms recorded.
 - The critique has passed, with its notes.
+- At least one bespoke Blender asset and one bespoke ComfyUI asset are in `assets/clusters/<snake_name>/`, used in the cluster, with ASSETS rows (recipe plus seed) and before and after crops in the handover.
+- The design board is the Penpot page `07 · <Name>` (its page ID is in the handover); the HTML board alone is not enough.
+- The critique is a clean pass that beats the references; a "conditional pass" does not count.
 - The handover is written.

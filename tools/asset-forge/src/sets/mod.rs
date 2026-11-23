@@ -23,6 +23,8 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "logos" => logos::build(ctx),
         "fonts" => fonts::build(ctx),
         "comfy" => comfyset::build(ctx),
+        "gt7_hood_pro" => crate::recipes::gt7_hood_pro::build(ctx),
+        "retro_cyber" => crate::recipes::retro_cyber::build(ctx),
         "porsche_analog" => crate::recipes::porsche_analog::build(ctx),
         _ => Ok(()),
     }
