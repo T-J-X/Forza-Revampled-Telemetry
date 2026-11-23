@@ -61,17 +61,25 @@ use fh6_kit::{
 // Geometry (local 4K px, anchor-relative, y down). `TUNNEL`, `HORIZON_Y` and `PANEL` must match
 // the asset-forge recipe (`tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`).
 
-/// The tunnel render's rect and the horizon (the vanishing point's y).
+/// The screen: one wide rounded-corner display the tunnel render fills, and the horizon (the
+/// vanishing point's y).
 const TUNNEL: Rect = Rect {
-    min: vec2(-700.0, -300.0),
-    max: vec2(700.0, 150.0),
+    min: vec2(-708.0, -312.0),
+    max: vec2(708.0, 234.0),
+};
+const SCREEN_R: f32 = 40.0;
+/// The whole envelope (the cover-glass render covers it).
+const ENVELOPE: Rect = Rect {
+    min: vec2(-720.0, -320.0),
+    max: vec2(720.0, 240.0),
 };
 const HORIZON_Y: f32 = -40.0;
-/// The gear zone in the tunnel throat (no panel: the gear floats on the throat glow).
+/// The centre panel on the horizon (Blender piano black, holding the gear) and its render margin.
 const PANEL: Rect = Rect {
     min: vec2(-150.0, -90.0),
     max: vec2(150.0, 10.0),
 };
+const PANEL_MARGIN: f32 = 10.0;
 const GEAR_CAP: f32 = 80.0;
 const PANEL_LABEL_Y: f32 = 24.0;
 /// The rev scale: inner and outer |x| (0 rpm and the limiter), numeral cap, label caps.
@@ -80,7 +88,7 @@ const NUMERAL_CAP: f32 = 26.0;
 const SMALL_CAP: f32 = 15.0;
 /// The rev light: wall height (above + below the line) and width (px).
 const WALL_H: f32 = 150.0;
-const WALL_W: f32 = 28.0;
+const WALL_W: f32 = 56.0;
 /// The "Gear" label's hairlines.
 const LABEL_RULE: f32 = 120.0;
 /// Speed (cap middle) and its unit (cap top).
@@ -90,6 +98,8 @@ const SPEED_CAP: f32 = 72.0;
 const RAIL_X: [f32; 2] = [90.0, 420.0];
 const UNIT_Y: f32 = -198.0;
 const UNIT_CAP: f32 = 18.0;
+/// The speed's synthetic oblique.
+const SPEED_SLANT: f32 = 0.14;
 /// The Shiftlight chevrons' centre, half width and pitch.
 const CHEVRON_C: Vec2 = vec2(0.0, -120.0);
 const CHEVRON_W: f32 = 55.0;
@@ -100,8 +110,8 @@ const ARC_X: f32 = 640.0;
 const ARC_BULGE: f32 = 28.0;
 const ARC_POINTS: usize = 25;
 /// The bottom band.
-const BAND_Y: f32 = 200.0;
-const BAND_STRIP_Y: f32 = 168.0;
+const BAND_Y: f32 = 210.0;
+const BAND_STRIP_Y: f32 = 172.0;
 const BAND_STRIP_HALF: f32 = 450.0;
 const BAND_LABEL_CAP: f32 = 16.0;
 const SEGMENTS: usize = 16;
@@ -109,8 +119,8 @@ const SEG_GAP: f32 = 2.0;
 const BOOST_X: [f32; 2] = [-640.0, -380.0];
 const PEDAL_X: [[f32; 2]; 2] = [[330.0, 470.0], [510.0, 640.0]];
 const LOGO: Rect = Rect {
-    min: vec2(-110.0, 168.0),
-    max: vec2(110.0, 208.0),
+    min: vec2(-110.0, 180.0),
+    max: vec2(110.0, 220.0),
 };
 /// The hood view draws the cockpit layout at this scale.
 const HOOD_SCALE: f32 = 0.7;
@@ -122,8 +132,10 @@ const ORBIT_S: [f32; 2] = [240.0, 170.0];
 // ---------------------------------------------------------------------------------------------
 // Look and motion.
 
-/// The tunnel light's gain (it is tinted with the primary).
-const TUNNEL_GAIN: f32 = 0.6;
+/// The tunnel light's gain (its electric blue is rendered in; full strength).
+const TUNNEL_GAIN: f32 = 0.85;
+/// Supersport's electric blue (sRGB) for the vector light on the tunnel.
+const BLUE: [u8; 3] = [64, 150, 255];
 /// Floor scan lines: eye height (m), focal length (local px), half width (m), spacing (m),
 /// nearest and farthest depth (m), scroll (tunnel m per road m).
 const EYE_M: f32 = 0.7;
@@ -163,6 +175,8 @@ struct Faces {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Art {
     tunnel: Option<ImageId>,
+    panel: Option<ImageId>,
+    glass: Option<ImageId>,
 }
 
 /// The AMG Supersport cluster.
@@ -206,7 +220,7 @@ impl AmgMbuxSuperscreen {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            speed: setup.fonts.find("Saira", 300, false).unwrap_or(display),
+            speed: setup.fonts.find("Exo 2", 700, false).unwrap_or(display),
             gear: setup.fonts.find("Saira", 500, false).unwrap_or(display),
             numeral: setup.fonts.find("Saira", 300, false).unwrap_or(text),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
@@ -216,6 +230,8 @@ impl AmgMbuxSuperscreen {
         };
         let art = Art {
             tunnel: load_asset(setup, "tunnel.png"),
+            panel: load_asset(setup, "centre_panel.png"),
+            glass: load_asset(setup, "cover_glass.png"),
         };
         Self {
             faces,
@@ -397,24 +413,33 @@ impl AmgMbuxSuperscreen {
             self.draw_gear_zone(p, &pal);
             self.draw_speed(p, &pal);
             self.draw_band(p, &pal);
+            self.draw_glass(p);
             logo_zone(p, LOGO, &self.logo, self.faces.logo, LogoVariant::Full, &pal);
             p.layer(LayerOptions::bloom(), |p| self.draw_bloom(p, &pal));
         });
     }
 
-    /// The Blender tunnel tinted with the drive-program colour, plus the floor scan lines.
-    fn draw_tunnel(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let tint = pal.primary;
+    /// The screen: the Blender tunnel (its electric blue rendered in) clipped to the rounded
+    /// screen, the floor scan lines and the lit bottom strip.
+    fn draw_tunnel(&self, p: &mut Painter<'_>, _pal: &Palette) {
+        let blue = Color::srgb8(BLUE[0], BLUE[1], BLUE[2], 255);
         p.scoped(|p| {
+            p.clip(TUNNEL, SCREEN_R);
             p.set_blend(BlendMode::Add);
             if let Some(tunnel) = self.art.tunnel {
                 p.fill(
                     &Shape::rect(TUNNEL),
-                    ImagePaint::new(tunnel, TUNNEL).tint(tint.fade(TUNNEL_GAIN)),
+                    ImagePaint::new(tunnel, TUNNEL).tint(Color::WHITE.with_alpha(TUNNEL_GAIN)),
                 );
             } else {
-                // Fallback: floor strips in perspective and a throat glow.
+                // Fallback: a blue room glow, floor strips in perspective.
                 let vp = vec2(0.0, HORIZON_Y);
+                p.fill(
+                    &Shape::rect(TUNNEL),
+                    Gradient::radial(vp, 760.0)
+                        .stop(0.0, blue.fade(0.6))
+                        .stop(1.0, blue.fade(0.12)),
+                );
                 for x in [-3.6f32, -2.4, -1.2, 1.2, 2.4, 3.6] {
                     let near = vec2(x * FOCAL_PX / SCAN_Z[0], HORIZON_Y + EYE_M * FOCAL_PX / SCAN_Z[0]);
                     p.fill(
@@ -425,28 +450,46 @@ impl AmgMbuxSuperscreen {
                             width_b: 0.5,
                             cap: Cap::Butt,
                         },
-                        tint.fade(0.35),
+                        blue.fade(0.6),
                     );
                 }
-                p.fill(
-                    &Shape::circle(vp, 220.0),
-                    Gradient::radial(vp, 220.0)
-                        .stop(0.0, tint.fade(0.35))
-                        .stop(1.0, tint.fade(0.0)),
-                );
             }
             // Floor scan lines scrolling towards the driver with the road speed.
             let mut z = SCAN_Z[0] + (SCAN_STEP_M - self.scan);
             while z < SCAN_Z[1] {
                 let y = HORIZON_Y + EYE_M * FOCAL_PX / z;
-                let hw = (HALF_W_M * FOCAL_PX / z).min(TUNNEL.max.x - 110.0);
+                let hw = (HALF_W_M * FOCAL_PX / z).min(TUNNEL.max.x);
                 let fade = (1.0 - (z - SCAN_Z[0]) / (SCAN_Z[1] - SCAN_Z[0])).clamp(0.0, 1.0);
-                if y < TUNNEL.max.y - 70.0 {
-                    p.fill(&Shape::line(vec2(-hw, y), vec2(hw, y), 1.5), tint.fade(0.18 * fade));
+                if y < BAND_STRIP_Y - 6.0 {
+                    p.fill(&Shape::line(vec2(-hw, y), vec2(hw, y), 1.5), blue.fade(0.3 * fade));
                 }
                 z += SCAN_STEP_M;
             }
         });
+        // The bottom strip the band sits on: a deep blue glass shelf (darkened under the text),
+        // its lit edge on top.
+        p.scoped(|p| {
+            p.clip(TUNNEL, SCREEN_R);
+            let strip = Rect::from_points(vec2(TUNNEL.min.x, BAND_STRIP_Y), TUNNEL.max);
+            p.fill(
+                &Shape::rect(strip),
+                Gradient::linear(vec2(0.0, strip.min.y), vec2(0.0, strip.max.y))
+                    .stop(0.0, Color::srgb8(4, 18, 52, 255).with_alpha(0.7))
+                    .stop(1.0, Color::srgb8(2, 10, 30, 255).with_alpha(0.85)),
+            );
+            p.set_blend(BlendMode::Add);
+            p.fill(
+                &Shape::line(vec2(TUNNEL.min.x, strip.min.y), vec2(TUNNEL.max.x, strip.min.y), 3.0),
+                blue.fade(0.7),
+            );
+        });
+    }
+
+    /// The Blender cover glass: the light-catching edge round the screen.
+    fn draw_glass(&self, p: &mut Painter<'_>) {
+        if let Some(glass) = self.art.glass {
+            p.fill(&Shape::rect(ENVELOPE), ImagePaint::new(glass, ENVELOPE));
+        }
     }
 
     /// The colour of the lit scale: 70% white, through amber to red over the last 15% before the
@@ -536,8 +579,9 @@ impl AmgMbuxSuperscreen {
         }
     }
 
-    /// The rev light on both sides: a crescent light wall standing on the scale at the engine
-    /// speed, leaning with the tunnel wall, and its reflection in the floor.
+    /// The rev light on both sides: a volumetric wall of light standing on the scale at the engine
+    /// speed, a fan of streaks leaning with the tunnel wall, and its bloom spilling onto the
+    /// floor. Amber, red from the shift rpm.
     fn draw_rev_lights(&self, p: &mut Painter<'_>, pal: &Palette) {
         let share = self.rev.value().clamp(0.0, 1.0);
         let col = self.rev_color(pal);
@@ -546,47 +590,103 @@ impl AmgMbuxSuperscreen {
             return;
         }
         p.scoped(|p| {
+            p.clip(TUNNEL, SCREEN_R);
+            // A dark pool first, so the amber reads as amber on the bright blue room.
+            for side in [-1.0f32, 1.0] {
+                let c = vec2(side * Self::scale_x(share), HORIZON_Y - 30.0);
+                p.fill(
+                    &Shape::circle(c, 110.0),
+                    Gradient::radial(c, 110.0)
+                        .stop(0.0, pal.roles.oled_black.with_alpha(0.5 * k))
+                        .stop(1.0, pal.roles.oled_black.with_alpha(0.0)),
+                );
+            }
             p.set_blend(BlendMode::Add);
             for side in [-1.0f32, 1.0] {
                 let bx = side * Self::scale_x(share);
                 let base = vec2(bx, HORIZON_Y);
-                // The wall above the line leans in towards the vanishing point; the floor
-                // reflection below leans out, at 30%.
-                let top = base + vec2(-side * WALL_H * 0.2, -WALL_H * 0.5);
-                let foot = base + vec2(side * WALL_H * 0.12, WALL_H * 0.5);
-                for (end, gain) in [(top, 1.0f32), (foot, 0.3)] {
+                // The light pooled on the floor in front of the wall (a flattened ellipse).
+                p.scoped(|p| {
+                    p.translate(vec2(bx, HORIZON_Y + 26.0));
+                    p.transform(&fh6_kit::math::Affine::scale_xy(1.0, 0.32));
+                    p.fill(
+                        &Shape::circle(Vec2::ZERO, 120.0),
+                        Gradient::radial(Vec2::ZERO, 120.0)
+                            .stop(0.0, col.fade(0.45 * k))
+                            .stop(0.5, col.fade(0.14 * k))
+                            .stop(1.0, col.fade(0.0)),
+                    );
+                });
+                // The wall: a broad soft body leaning in towards the vanishing point...
+                let top = base + vec2(-side * WALL_H * 0.22, -WALL_H * 0.62);
+                p.fill(
+                    &Shape::Line {
+                        a: base,
+                        b: top,
+                        width_a: WALL_W,
+                        width_b: WALL_W * 0.45,
+                        cap: Cap::Butt,
+                    },
+                    Gradient::linear(base, top)
+                        .stop(0.0, col.fade(0.6 * k))
+                        .stop(0.5, col.fade(0.22 * k))
+                        .stop(1.0, col.fade(0.0)),
+                );
+                // ...made of light streaks fanning up from the scale...
+                const STREAKS: usize = 9;
+                for i in 0..STREAKS {
+                    let u = i as f32 / (STREAKS - 1) as f32 - 0.5;
+                    let foot = base + vec2(u * WALL_W, 0.0);
+                    let h = WALL_H * (0.75 - 0.35 * (u * 2.0).abs());
+                    let tip = foot + vec2(-side * h * 0.3 + u * 18.0, -h);
                     p.fill(
                         &Shape::Line {
-                            a: base,
-                            b: end,
-                            width_a: WALL_W,
-                            width_b: WALL_W * 0.35,
+                            a: foot,
+                            b: tip,
+                            width_a: 3.0,
+                            width_b: 1.0,
                             cap: Cap::Butt,
                         },
-                        Gradient::linear(base, end)
-                            .stop(0.0, col.fade(0.75 * gain * k))
-                            .stop(0.6, col.fade(0.25 * gain * k))
+                        Gradient::linear(foot, tip)
+                            .stop(0.0, col.fade(0.85 * k))
                             .stop(1.0, col.fade(0.0)),
                     );
                 }
+                // ...and its reflection in the glossy floor.
+                let foot = base + vec2(side * WALL_H * 0.1, WALL_H * 0.32);
+                p.fill(
+                    &Shape::Line {
+                        a: base,
+                        b: foot,
+                        width_a: WALL_W * 0.8,
+                        width_b: WALL_W * 0.3,
+                        cap: Cap::Butt,
+                    },
+                    Gradient::linear(base, foot)
+                        .stop(0.0, col.fade(0.32 * k))
+                        .stop(1.0, col.fade(0.0)),
+                );
             }
         });
     }
 
-    /// The gear zone in the tunnel throat: a dark halo so the gear holds on the glow, and the
-    /// "Gear" label between two hairlines (the gear is a bloom core).
+    /// The Blender centre panel standing on the horizon, and the "Gear" label under it between two
+    /// hairlines (the gear is a bloom core).
     fn draw_gear_zone(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let c = PANEL.center();
-        p.fill(
-            &Shape::circle(c, 110.0),
-            Gradient::radial(c, 110.0)
-                .stop(0.0, roles.oled_black.with_alpha(0.6))
-                .stop(0.55, roles.oled_black.with_alpha(0.45))
-                .stop(1.0, roles.oled_black.with_alpha(0.0)),
-        );
+        let rect = PANEL.expand(PANEL_MARGIN);
+        if let Some(panel) = self.art.panel {
+            p.fill(&Shape::rect(rect), ImagePaint::new(panel, rect));
+        } else {
+            p.fill(&Shape::round_rect(PANEL, 22.0), roles.oled_black.with_alpha(0.92));
+            p.stroke(
+                &Shape::round_rect(PANEL, 22.0),
+                roles.rim_specular.with_alpha(0.45),
+                fh6_kit::Stroke::rim_px(1.0),
+            );
+        }
         let label = TextStyle::new(self.faces.label, SMALL_CAP)
-            .paint(roles.ink_label)
+            .paint(roles.ink.fade(0.85))
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
         let ly = PANEL_LABEL_Y + SMALL_CAP * 0.5;
@@ -601,10 +701,12 @@ impl AmgMbuxSuperscreen {
     /// Speed at the top centre between two hairline rails, its unit underneath.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let style = TextStyle::new(self.faces.speed, SPEED_CAP)
+        // AMG's speed: bold, wide, slightly oblique.
+        let mut style = TextStyle::new(self.faces.speed, SPEED_CAP)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
+        style.slant = SPEED_SLANT;
         let v = self.speed.value().clamp(0, 999);
         let cells = if v >= 100 {
             3
