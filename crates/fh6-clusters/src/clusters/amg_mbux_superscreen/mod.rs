@@ -162,7 +162,7 @@ const LIGHT_SPAN_DEG: f32 = 50.0;
 /// Sheen: peak opacity and how far it slides at 1.5 g (px).
 const SHEEN_ALPHA: f32 = 0.2;
 /// The lens renders' gain over the glyph.
-const LENS_GAIN: f32 = 0.55;
+const LENS_GAIN: f32 = 1.0;
 /// Peak of the glow kept inside the lens round the glyph.
 const GEAR_GLOW: f32 = 0.1;
 const SHEEN_SLIDE: f32 = 170.0;
@@ -1065,7 +1065,7 @@ impl AmgMbuxSuperscreen {
                     CURTAIN_LUM * (1.0 - 0.5 * (k as f32 / TRAIL_N as f32))
                 }
             };
-            let mut prev: Option<(Vec2, Vec2)> = None;
+            let mut prev: Option<(Vec2, Vec2, Color, f32)> = None;
             let mut slivers = 0usize;
             for k in (0..count).rev() {
                 let (pt, phase) = tr.get(k);
@@ -1078,7 +1078,7 @@ impl AmgMbuxSuperscreen {
                 };
                 let col = phase.color(pal);
                 let l = lum(k);
-                if let Some((qg, qt)) = prev {
+                if let Some((qg, qt, qcol, ql)) = prev {
                     // The curtain as butt-capped vertical slivers about 3 px apart, each with one
                     // vertical gradient: no polygon diagonals, so no facets on short histories.
                     let span = (pt2.x - qt.x).abs().max((pg.x - qg.x).abs());
@@ -1092,6 +1092,9 @@ impl AmgMbuxSuperscreen {
                         let u = (s as f32 + 0.5) / steps as f32;
                         let top = qt + (pt2 - qt) * u;
                         let ground = qg + (pg - qg) * u;
+                        // Colour and brightness interpolate between the samples (no bands).
+                        let c = qcol.lerp(col, u);
+                        let lu = ql + (l - ql) * u;
                         p.fill(
                             &Shape::Line {
                                 a: top,
@@ -1101,8 +1104,8 @@ impl AmgMbuxSuperscreen {
                                 cap: Cap::Butt,
                             },
                             Gradient::linear(top, ground)
-                                .stop(0.0, col.intensity(l * 0.6))
-                                .stop(1.0, col.intensity(l * 0.08)),
+                                .stop(0.0, c.intensity(lu * 0.6))
+                                .stop(1.0, c.intensity(lu * 0.08)),
                         );
                     }
                     p.fill(
@@ -1113,10 +1116,12 @@ impl AmgMbuxSuperscreen {
                             width_b: 2.0,
                             cap: Cap::Butt,
                         },
-                        col.intensity((l * 1.4).min(1.0)),
+                        Gradient::linear(qt, pt2)
+                            .stop(0.0, qcol.intensity((ql * 1.4).min(1.0)))
+                            .stop(1.0, col.intensity((l * 1.4).min(1.0))),
                     );
                 }
-                prev = Some((pg, pt2));
+                prev = Some((pg, pt2, col, l));
             }
 
             // The predicted arc: 1.5 s ahead along κ = ω / max(v, 3), from the slip direction.

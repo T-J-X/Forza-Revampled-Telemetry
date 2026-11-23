@@ -455,15 +455,11 @@ for f in lens.data.polygons:
 
 m, nt = new_mat('sapphire')
 bsdf = node(nt, 'ShaderNodeBsdfPrincipled')
-bsdf.inputs['Base Color'].default_value = (0.92, 0.96, 1.0, 1.0)
-bsdf.inputs['Roughness'].default_value = 0.05
+# Front-surface optics only: a polished sapphire dome over black shows one clean reflection per
+# light (no internal bounces ringing the rim).
+bsdf.inputs['Base Color'].default_value = (0.0, 0.0, 0.0, 1.0)
+bsdf.inputs['Roughness'].default_value = float(ARGS.get('rough', 0.035))
 bsdf.inputs['IOR'].default_value = 1.77
-for name, value in (('Transmission Weight', 1.0), ('Transmission', 1.0)):
-    try:
-        bsdf.inputs[name].default_value = value
-        break
-    except Exception:
-        pass
 out = node(nt, 'ShaderNodeOutputMaterial')
 lk(nt, bsdf.outputs[0], out.inputs['Surface'])
 lens.data.materials.append(m)
@@ -490,21 +486,53 @@ span = D + 2.0 * float(ARGS['margin'])
 S = float(ARGS['scale'])
 resolution(sc, round(span * S * 100.0), round(span * S * 100.0))
 ortho_cam(sc, span, z=20.0, clip_end=60.0)
+def soft_emitter(name, loc, w, h, strength, color):
+    # A soft-edged softbox (smoothstep radial falloff) facing the lens, invisible to the camera.
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=loc)
+    e = bpy.context.active_object
+    e.name = name
+    e.scale = (w, h, 1.0)
+    e.rotation_euler = (Vector((0.0, 0.0, 0.0)) - Vector(loc)).to_track_quat('Z', 'Y').to_euler()
+    try:
+        e.visible_camera = False
+        e.visible_shadow = False
+    except Exception as ex:
+        log('visibility', ex)
+    em_m, ent = new_mat(name)
+    rgb = node(ent, 'ShaderNodeRGB')
+    rgb.outputs[0].default_value = (color[0], color[1], color[2], 1.0)
+    em = emission_out(ent, rgb.outputs[0], strength=strength)
+    tc = node(ent, 'ShaderNodeTexCoord')
+    mp = node(ent, 'ShaderNodeMapping')
+    mp.inputs['Location'].default_value = (-1.0, -1.0, 0.0)
+    mp.inputs['Scale'].default_value = (2.0, 2.0, 0.0)
+    lk(ent, tc.outputs['Generated'], mp.inputs['Vector'])
+    ln = node(ent, 'ShaderNodeVectorMath', operation='LENGTH')
+    lk(ent, mp.outputs[0], ln.inputs[0])
+    fo = node(ent, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+    fo.inputs['To Min'].default_value = strength
+    fo.inputs['To Max'].default_value = 0.0
+    lk(ent, ln.outputs['Value'], fo.inputs['Value'])
+    lk(ent, fo.outputs['Result'], em.inputs['Strength'])
+    e.data.materials.append(em_m)
+    return e
+
 key = None
 rim = None
 for (name, az) in ARGS['lights']:
     for o in (key, rim):
         if o is not None:
             bpy.data.objects.remove(o, do_unlink=True)
-    # Screen azimuth (y down) -> Blender (y up). The key strip sits 38 deg above the plane on the
-    # light side; a cool, low rim light opposite it lights the fresnel edge.
+    # Screen azimuth (y down) -> Blender (y up). The key softbox sits high on the light side, so
+    # its reflection lands at about half the radius and crosses the glyph; a cool, low rim kick
+    # opposite it lights the fresnel edge.
     a = math.radians(az)
     dx, dy = math.cos(a), -math.sin(a)
     dist = 9.0
-    el = math.radians(38.0)
-    key = area_light('key', (dx * dist * math.cos(el), dy * dist * math.cos(el), dist * math.sin(el)), (0.0, 0.0, 0.0), 3.2, float(ARGS.get('key', 2600.0)), size_y=0.9)
-    el2 = math.radians(12.0)
-    rim = area_light('rim', (-dx * dist * math.cos(el2), -dy * dist * math.cos(el2), dist * math.sin(el2)), (0.0, 0.0, 0.0), 1.6, float(ARGS.get('rim', 900.0)), color=(0.62, 0.84, 1.0), size_y=1.6)
+    el = math.radians(float(ARGS.get('key_el', 55.0)))
+    key = soft_emitter('key', (dx * dist * math.cos(el), dy * dist * math.cos(el), dist * math.sin(el)), 4.0, 2.2, float(ARGS.get('key', 8.0)), (1.0, 1.0, 1.0))
+    el2 = math.radians(15.0)
+    rim = soft_emitter('rim', (-dx * dist * math.cos(el2), -dy * dist * math.cos(el2), dist * math.sin(el2)), 4.0, 1.2, float(ARGS.get('rim', 3.0)), (0.62, 0.84, 1.0))
     save(sc, os.path.join(OUT, 'gear_lens_%s.png' % name), depth='16', mode='RGBA')
 done()
 "#;
@@ -652,8 +680,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "cells": [CELLS.0, CELLS.1, CELLS.2, CELLS.3, CELLS.4],
         "diamonds": [DIAMONDS.0, DIAMONDS.1, DIAMONDS.2, DIAMONDS.3, DIAMONDS.4],
         "lens": LENS, "trail": TRAIL,
-        "brushed": brushed_path.to_string_lossy(), "frit": frit_path.to_string_lossy(), "frit_level": 0.035,
-        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.12, "key_el": 32.0, "top": 700.0,
+        "brushed": brushed_path.to_string_lossy(), "frit": frit_path.to_string_lossy(), "frit_level": 0.006,
+        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.12, "key_el": 32.0, "top": 250.0,
         "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
     });
     println!("  blender hardware");
@@ -664,7 +692,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let hw = hardware_plate(&raw);
         let bytes = img::save_png(&hw, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: a black glass pane (clear-coated 1.6 px bevel) with a 14 px ceramic frit band printed round it (`frit.png`), a brushed aluminium trim strip under it holding a frosted acrylic light guide, a dark brushed titanium bar extrusion with 40 glass cells, 11 gloss-black diamond caps in gunmetal bezels, a gunmetal lens bezel (Ø272/Ø260, 2.2 px bevels), a dark titanium trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW), a 0.7 kW strip light over the trim strip; orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
+            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: a black glass pane (clear-coated 1.6 px bevel) with a 14 px ceramic frit band printed round it (`frit.png`), a brushed aluminium trim strip under it holding a frosted acrylic light guide, a dark brushed titanium bar extrusion with 40 glass cells, 11 gloss-black diamond caps in gunmetal bezels, a gunmetal lens bezel (Ø272/Ø260, 2.2 px bevels), a dark titanium trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW), a 0.25 kW strip light over the trim strip; orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
             hw.w,
             hw.h,
             bytes / 1024
@@ -696,7 +724,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "seed": BLENDER_SEED,
         "d": LENS_D / 100.0, "sag": 0.42, "edge": 0.06,
         "margin": LENS_MARGIN / 100.0, "scale": LENS_SCALE,
-        "samples": 256, "key": 2600.0, "rim": 900.0, "world": 0.12,
+        "samples": 1024, "key": 8.0, "rim": 3.0, "key_el": 55.0, "rough": 0.035, "world": 0.0,
         "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
     });
     println!("  blender gear_lens");
@@ -707,7 +735,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let lens = lens_light(&raw);
         let bytes = img::save_png(&lens, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS plano-convex sapphire (IOR 1.77, roughness 0.05) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; key strip at {az}° 38° up (2600 W), cool rim strip opposite 12° up (900 W); orthographic top-down, Cycles 256 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: crescent, fresnel rim, refracted key ring); blended with the other light by lateral G |",
+            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS polished sapphire dome (IOR 1.77, roughness 0.035, front-surface reflection only) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; a soft-edged softbox emitter (4 × 2.2, smoothstep falloff, strength 8) at {az}° 55° up and a cool rim kick (4 × 1.2, strength 3) opposite 15° up, both invisible to the camera; orthographic top-down, Cycles 1024 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: one softbox highlight crossing the glyph and a rim kick); blended with the other light by lateral G |",
             lens.w,
             lens.h,
             bytes / 1024
