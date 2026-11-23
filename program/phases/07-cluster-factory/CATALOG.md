@@ -47,20 +47,20 @@ The conductor starts the next ☐ row whenever a slot frees, marks it ◐, and m
 | 1 | ★ `LiquidGlass` | pilot | Liquid Glass | cockpit+hood | xhigh | ✅ |
 | 2 | ★ `Gt7HoodPro` | pattern-setter | Modern Digital 2027 | hood | high | ✅ |
 | 3 | ★ `PorscheAnalog` | pattern-setter | Classic Analog | cockpit | high | ◐ |
-| 4 | ★ `BoschDdu` | pattern-setter | Race Dash | cockpit | high | ◐ |
-| 5 | ★ `TeslaAdas` | pattern-setter | ADAS & HUD | cockpit+hood | high | ◐ |
-| 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ◐ |
-| 7 | ★ `KineticLiquidMetal` | pattern-setter | Fluid / Generative | cockpit | high | ✅ |
+| 4 | ★ `BoschDdu` | pattern-setter | Race Dash | cockpit | high | ✅ |
+| 5 | ★ `TeslaAdas` | pattern-setter | ADAS & HUD | cockpit+hood | high | ✅ |
+| 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ✅ |
+| 7 | ★ `KineticLiquidMetal` | pattern-setter | Fluid / Generative | cockpit | high | ◐ |
 | 8 | `VisionSpatialGlass` | rebuild | Liquid Glass | cockpit | high | ☐ |
-| 9 | `AmgMbuxSuperscreen` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
-| 10 | `DriftGlass` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
-| 11 | `GlyphDotMatrix` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
+| 9 | `AmgMbuxSuperscreen` | rebuild | Modern Digital 2027 | cockpit | high | ◐ |
+| 10 | `DriftGlass` | rebuild | Modern Digital 2027 | cockpit | high | ◐ |
+| 11 | `GlyphDotMatrix` | rebuild | Modern Digital 2027 | cockpit | high | ◐ |
 | 12 | `LfaV10Nurburgring` | rebuild | Classic Analog | cockpit | high | ☐ |
 | 13 | `PaganiHorologerie` | rebuild | Classic Analog | cockpit | high | ☐ |
 | 14 | `BugattiTourbillon` | rebuild | Classic Analog | cockpit | high | ☐ |
 | 15 | `KoenigseggGyro` | rebuild | Classic Analog | cockpit | high | ☐ |
-| 16 | `ValkyrieLmp1` | rebuild | Race Dash | cockpit+hood | high | ☐ |
-| 17 | `Gt7ModularTripod` | rebuild | Race Dash | cockpit+hood | high | ☐ |
+| 16 | `ValkyrieLmp1` | rebuild | Race Dash | cockpit+hood | high | ◐ |
+| 17 | `Gt7ModularTripod` | rebuild | Race Dash | cockpit+hood | high | next |
 | 18 | `WindshieldHud` | rebuild | ADAS & HUD | raised HUD | high | ☐ |
 | 19 | `F35HelmetHmd` | rebuild | ADAS & HUD | cockpit+hood | high | ☐ |
 | 20 | `ArNavWayfinder` | rebuild | ADAS & HUD | cockpit+hood | high | ☐ |
@@ -117,14 +117,14 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 | 9 | BugattiTourbillon | [`bugatti_tourbillon`](../../../crates/fh6-clusters/src/clusters/bugatti_tourbillon/) | rebuild | Classic Analog | cockpit | 14 | `mockups/BugattiTourbillon/index.html` | ☐ |
 | 10 | LfaV10Nurburgring | [`lfa_v10_nurburgring`](../../../crates/fh6-clusters/src/clusters/lfa_v10_nurburgring/) | rebuild | Classic Analog | cockpit | 12 | `mockups/LfaV10Nurburgring/index.html` | ☐ |
 | 11 | KoenigseggGyro | [`koenigsegg_gyro`](../../../crates/fh6-clusters/src/clusters/koenigsegg_gyro/) | rebuild | Classic Analog | cockpit | 15 | `mockups/KoenigseggGyro/index.html` | ☐ |
-| 12 | ★ BoschDdu | [`bosch_ddu`](../../../crates/fh6-clusters/src/clusters/bosch_ddu/) | rebuild | Race Dash | cockpit | 4 | `mockups/BoschDdu/index.html` | next |
+| 12 | ★ BoschDdu | [`bosch_ddu`](../../../crates/fh6-clusters/src/clusters/bosch_ddu/) | rebuild | Race Dash | cockpit | 4 | Penpot `07 · BoschDdu` `b568ed3f-64cd-806f-8008-fd94834f5850` | ✅ |
 | 13 | ValkyrieLmp1 | [`valkyrie_lmp1`](../../../crates/fh6-clusters/src/clusters/valkyrie_lmp1/) | rebuild | Race Dash | cockpit+hood | 16 | `mockups/ValkyrieLmp1/index.html` | ☐ |
 | 14 | Gt7ModularTripod | [`gt7_modular_tripod`](../../../crates/fh6-clusters/src/clusters/gt7_modular_tripod/) | rebuild | Race Dash | cockpit+hood | 17 | `mockups/Gt7ModularTripod/index.html` | ☐ |
-| 15 | ★ TeslaAdas | [`tesla_adas`](../../../crates/fh6-clusters/src/clusters/tesla_adas/) | rebuild | ADAS & HUD | cockpit+hood | 5 | `mockups/TeslaAdas/index.html` | ☐ |
+| 15 | ★ TeslaAdas | [`tesla_adas`](../../../crates/fh6-clusters/src/clusters/tesla_adas/) | rebuild | ADAS & HUD | cockpit+hood | 5 | Penpot `07 · TeslaAdas` `b568ed3f-64cd-806f-8008-fd974581b17e` | ✅ |
 | 16 | WindshieldHud | [`windshield_hud`](../../../crates/fh6-clusters/src/clusters/windshield_hud/) | rebuild | ADAS & HUD | raised HUD | 18 | `mockups/WindshieldHud/index.html` | ☐ |
 | 17 | ArNavWayfinder | [`ar_nav_wayfinder`](../../../crates/fh6-clusters/src/clusters/ar_nav_wayfinder/) | rebuild | ADAS & HUD | cockpit+hood | 20 | `mockups/ArNavWayfinder/index.html` | ☐ |
 | 18 | F35HelmetHmd | [`f35_helmet_hmd`](../../../crates/fh6-clusters/src/clusters/f35_helmet_hmd/) | rebuild | ADAS & HUD | cockpit+hood | 19 | `mockups/F35HelmetHmd/index.html` | ☐ |
-| 19 | ★ RetroCyber | [`retro_cyber`](../../../crates/fh6-clusters/src/clusters/retro_cyber/) | rebuild | Sci-Fi | cockpit+hood | 6 | `mockups/RetroCyber/index.html` | ☐ |
+| 19 | ★ RetroCyber | [`retro_cyber`](../../../crates/fh6-clusters/src/clusters/retro_cyber/) | rebuild | Sci-Fi | cockpit+hood | 6 | Penpot `07 · RetroCyber` (`6fe75c5e-bb22-8084-8008-fd924684ddca`) · `mockups/RetroCyber/index.html` | ✅ |
 | 20 | SynthwaveOutrun | [`synthwave_outrun`](../../../crates/fh6-clusters/src/clusters/synthwave_outrun/) | rebuild | Sci-Fi | cockpit+hood | 21 | `mockups/SynthwaveOutrun/index.html` | ☐ |
 | 21 | EvaBioSync | [`eva_bio_sync`](../../../crates/fh6-clusters/src/clusters/eva_bio_sync/) | rebuild | Sci-Fi | cockpit | 22 | `mockups/EvaBioSync/index.html` | ☐ |
 | 22 | ChronoEventHorizon | [`chrono_event_horizon`](../../../crates/fh6-clusters/src/clusters/chrono_event_horizon/) | rebuild | Sci-Fi | cockpit | 27 | `mockups/ChronoEventHorizon/index.html` | ☐ |
@@ -132,7 +132,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 | 24 | SolarisWarpCore | [`solaris_warp_core`](../../../crates/fh6-clusters/src/clusters/solaris_warp_core/) | rebuild | Sci-Fi | cockpit | 26 | `mockups/SolarisWarpCore/index.html` | ☐ |
 | 25 | AeroPlasmaBlade | [`aero_plasma_blade`](../../../crates/fh6-clusters/src/clusters/aero_plasma_blade/) | rebuild | Sci-Fi | hood | 25 | `mockups/AeroPlasmaBlade/index.html` | ☐ |
 | 26 | ShibuyaChromaticPrisma | [`shibuya_chromatic_prisma`](../../../crates/fh6-clusters/src/clusters/shibuya_chromatic_prisma/) | rebuild | Sci-Fi | cockpit | 24 | `mockups/ShibuyaChromaticPrisma/index.html` | ☐ |
-| 27 | ★ KineticLiquidMetal | [`kinetic_liquid_metal`](../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/) | rebuild | Fluid / Generative | cockpit | 7 | Penpot `07 · KineticLiquidMetal` (`b568ed3f-64cd-806f-8008-fd9c036d02eb`) · `mockups/KineticLiquidMetal/index.html` | ✅ |
+| 27 | ★ KineticLiquidMetal | [`kinetic_liquid_metal`](../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/) | rebuild | Fluid / Generative | cockpit | 7 | Penpot `07 · KineticLiquidMetal` (`b568ed3f-64cd-806f-8008-fd9c036d02eb`) · `mockups/KineticLiquidMetal/index.html` | ◐ |
 | 28 | CymaticResonanceField | [`cymatic_resonance_field`](../../../crates/fh6-clusters/src/clusters/cymatic_resonance_field/) | rebuild | Fluid / Generative | cockpit+hood | 28 | `mockups/CymaticResonanceField/index.html` | ☐ |
 | 29 | ChronoMultiverse | [`chrono_multiverse`](../../../crates/fh6-clusters/src/clusters/chrono_multiverse/) | rebuild | Fluid / Generative | cockpit+hood | 29 | `mockups/ChronoMultiverse/index.html` | ☐ |
 | 30 | LumenEtch | [`lumen_etch`](../../../crates/fh6-clusters/src/clusters/lumen_etch/) | new | Liquid Glass | cockpit | 43 | `mockups/LumenEtch/index.html` | ☐ |
@@ -283,6 +283,8 @@ A hypercar endurance wheel face, not a panel: a 1440×420 forged-carbon yoke (ch
 - **Risk:** Design: delta-mode LEDs mistaken for shift lights. Avoid: 40% intensity, centre-out pattern only, a same-frame switch at stage 1 with 120 rpm hysteresis, an OSD toggle, and a dark crown in free roam. Perf: 240-point trace from a fixed ring buffer as one SDF strip ≈0.02 ms; forged carbon one textured pass ≈0.03 ms; bloom on crown, well tach and gear ≈0.12 ms; ≈0.22 ms total. Hood [4]: shoulders spread to the 1760×400 envelope and the trace shortens to 3 s. Needs distance, lap and slip-ratio fields added to the fh6-core decoder.
 
 #### Gt7ModularTripod — build #17 · cockpit+hood
+**TJX override (2026-11-23): build the real GT7 in-car multi-function meter, not the capsule/prism concept below.** Reference: `mockups/references/gt7_multifunction_meter.webp` (local only, gitignored; copyrighted, never commit it). It has detached floating elements over the scene with no backing panel: a left round speedometer (thin white scale, light numerals, inset fuel sub-gauge, odometer box); a right round tachometer (red arc from the shift zone, inset boost sub-gauge in ×100 kPa); a central trapezoid pod with a dense tick rev bar (one accent colour) over big squared speed and gear digits with an MT tag; under it a D-pad-paged centre panel (Brake Balance, Radar and other pages, page dots, ◀ ▶) flanked by slim vertical input bars; a tyre-diagram block at the far left; circled telltale icons along the bottom. Monochrome white and grey, one accent, translucent dark panels, thin precise lines. Pages show only decoded telemetry (no brake balance or radar data exists, so pick honest pages: G, inputs, power and torque, trail). The sections below are background only; where they conflict, the real GT7 meter wins.
+
 Three machined black-anodised aluminium capsules: a 600×480 centre module and two 360×280 satellites yawed 9° toward the driver by a homography and set one depth layer back. Each capsule is a thin spun-grain ring with a 3 px polished 45° chamfer lit by `light`, around a true-black cavity. Rank 1: one floating 36 px strip of 11 pods (3+5+3) bridging all three tops, plus the `race` 800 gear at cap 228 centre. Rank 2: speed, cap 112, beneath it. Rank 3: a 60-segment arch tach cresting over the gear. Rank 4: each satellite is a three-faced prism of pages (left TYRES / G / INPUTS, right LAP / POWER / TRIP), with two shy lamps on its outer edge.
 
 - **Signature moment:** Prism page turn: an event rolls a satellite's triangular prism 120° about its horizontal axis on the `default` spring (237 ms); the two visible faces foreshorten by cos θ and shade by dot(n, L) from the cluster light, like a trackside three-sided rotating billboard. Brake >0.5 with combined slip flips the left to TYRES; a completed lap flips the right to LAP; at most one turn per 2.5 s, never on the centre module. The outside-in fill jumps the two capsule gaps to land on the centre pod; at the limiter the strip strobes while the arch tach's last 6 segments hold a steady `shift`.
