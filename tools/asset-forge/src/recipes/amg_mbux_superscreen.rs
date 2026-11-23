@@ -724,7 +724,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "seed": BLENDER_SEED,
         "d": LENS_D / 100.0, "sag": 0.42, "edge": 0.06,
         "margin": LENS_MARGIN / 100.0, "scale": LENS_SCALE,
-        "samples": 1024, "key": 8.0, "rim": 3.0, "key_el": 55.0, "rough": 0.035, "world": 0.0,
+        "samples": 1024, "key": 8.0, "rim": 7.0, "key_el": 63.0, "rough": 0.035, "world": 0.0,
         "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
     });
     println!("  blender gear_lens");
@@ -735,7 +735,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let lens = lens_light(&raw);
         let bytes = img::save_png(&lens, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS polished sapphire dome (IOR 1.77, roughness 0.035, front-surface reflection only) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; a soft-edged softbox emitter (4 × 2.2, smoothstep falloff, strength 8) at {az}° 55° up and a cool rim kick (4 × 1.2, strength 3) opposite 15° up, both invisible to the camera; orthographic top-down, Cycles 1024 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: one softbox highlight crossing the glyph and a rim kick); blended with the other light by lateral G |",
+            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS polished sapphire dome (IOR 1.77, roughness 0.035, front-surface reflection only) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; a soft-edged softbox emitter (4 × 2.2, smoothstep falloff, strength 8) at {az}° 63° up and a cool rim kick (4 × 1.2, strength 7) opposite 15° up, both invisible to the camera; orthographic top-down, Cycles 1024 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: one softbox highlight crossing the glyph and a rim kick); blended with the other light by lateral G |",
             lens.w,
             lens.h,
             bytes / 1024

@@ -215,7 +215,7 @@ const CURTAIN_LUM: f32 = 0.3;
 const HEAD_POINTS: usize = 6;
 /// Curtain sliver spacing (px) and the most slivers drawn per frame.
 const CURTAIN_SLIVER: f32 = 3.0;
-const MAX_SLIVERS: usize = 260;
+const MAX_SLIVERS: usize = 420;
 /// Ego arrow length in map units (the glb is 4.4 m long).
 const EGO_UNITS: f32 = 2.4;
 const EGO_GLB_LEN: f32 = 4.4;
@@ -1085,13 +1085,17 @@ impl AmgMbuxSuperscreen {
                     let steps = ((span / CURTAIN_SLIVER).ceil() as usize).clamp(1, 24);
                     let w = (span / steps as f32 + 0.8).max(1.0);
                     for s in 0..steps {
+                        let u = (s as f32 + 0.5) / steps as f32;
+                        let top = qt + (pt2 - qt) * u;
+                        let ground = qg + (pg - qg) * u;
+                        // Slivers outside the window cost nothing and never count to the cap.
+                        if !sliver_visible(top, ground) {
+                            continue;
+                        }
                         if slivers >= MAX_SLIVERS {
                             break;
                         }
                         slivers += 1;
-                        let u = (s as f32 + 0.5) / steps as f32;
-                        let top = qt + (pt2 - qt) * u;
-                        let ground = qg + (pg - qg) * u;
                         // Colour and brightness interpolate between the samples (no bands).
                         let c = qcol.lerp(col, u);
                         let lu = ql + (l - ql) * u;
@@ -1232,6 +1236,13 @@ fn finite(x: f32) -> f32 {
 /// The x of the fill front at fraction `f`.
 fn bar_front(f: f32) -> f32 {
     BAR.min.x + 24.0 + (BAR.width() - 48.0) * f
+}
+
+/// True when a curtain sliver (top to ground) touches the trail window.
+fn sliver_visible(top: Vec2, ground: Vec2) -> bool {
+    let (x0, x1) = (top.x.min(ground.x), top.x.max(ground.x));
+    let (y0, y1) = (top.y.min(ground.y), top.y.max(ground.y));
+    x1 >= WINDOW.min.x && x0 <= WINDOW.max.x && y1 >= WINDOW.min.y && y0 <= WINDOW.max.y
 }
 
 /// Cell `i`'s rectangle.
