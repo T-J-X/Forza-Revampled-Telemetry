@@ -270,6 +270,111 @@ pub enum Refraction {
     World,
 }
 
+/// Real-time optics for [`Glass`] (spec card P8-1, the Apple Liquid Glass benchmark). Opt in
+/// with [`Glass::with_optics`]; without it glass keeps the original material exactly.
+///
+/// The surface is a thick lens: flat in the middle and rounded over a `bevel` band at the edge
+/// (a quarter-round profile, so the tilt `alpha` satisfies `sin(alpha) = 1 - e / bevel` at a depth
+/// `e` inside the edge). The normal comes from the shape's signed distance (finite differences on
+/// the GPU), so smooth-merged blobs ([`crate::Shape::Merge`]) lens along their liquid necks.
+/// - **Lensing:** each pixel looks through the surface by Snell's law: the view ray bends by
+///   `alpha - asin(sin(alpha) / ior)` and travels `thickness` to the content, so it samples
+///   `tan(deviation) x thickness` further inside. Edge pixels show content from deeper in
+///   (edge-weighted magnification); the middle is untouched apart from `magnify`.
+/// - **Dispersion:** red, green and blue refract with `ior - dn`, `ior`, `ior + dn`
+///   (`dn = 0.06 x dispersion`), so colour fringes appear only where the surface tilts: the rim.
+/// - **Fresnel:** Schlick with R0 = ((ior - 1) / (ior + 1))², shaped by `fresnel_power`, its
+///   colour ramping from `fresnel_tint` (normal incidence) to the rim colour (grazing).
+/// - **Rim by azimuth:** the 1 px rim and the fresnel band are 100% within `rim_spread` of the
+///   light azimuth and fall to `rim_floor` opposite.
+/// - **Specular:** Blinn-Phong of the 3D surface normal against a light at `light_angle`
+///   (azimuth) and `light_elevation`, so the highlight sits on the bevel facing the light and
+///   travels round the silhouette as the light moves ([`crate::glass::GlassLight`]).
+/// - **Adaptive tint:** the luminance behind the glass (a coarse blur of the backdrop, and of
+///   the captured game frame with [`Refraction::World`]) darkens the glass into a smoke over
+///   bright content, so what sits on it stays legible, and lifts the tint over OLED black so the
+///   volume still reads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlassOptics {
+    /// Optical depth of the slab in local units: a grazing view ray shifts about 1.15x this.
+    pub thickness: f32,
+    /// Width of the rounded rim band in local units.
+    pub bevel: f32,
+    /// Magnification of the content about the shape's centre (1 = none).
+    pub magnify: f32,
+    /// Index of refraction (1.52 crown glass, 1.77 sapphire).
+    pub ior: f32,
+    /// Chromatic dispersion, 0..=1 (`dn = 0.06 x dispersion` per channel).
+    pub dispersion: f32,
+    /// Fresnel colour at normal incidence (premultiplied); it ramps to the rim colour at grazing.
+    pub fresnel_tint: Color,
+    /// Exponent of the fresnel ramp (5 = Schlick; lower widens the band).
+    pub fresnel_power: f32,
+    /// Half angle (radians) round the light azimuth where the rim is at full strength.
+    pub rim_spread: f32,
+    /// Rim and fresnel strength opposite the light, 0..=1.
+    pub rim_floor: f32,
+    /// Specular highlight strength.
+    pub specular: f32,
+    /// Blinn-Phong exponent (higher = tighter highlight).
+    pub shininess: f32,
+    /// Light elevation above the glass plane (radians).
+    pub light_elevation: f32,
+    /// Light intensity multiplier (driven by [`crate::glass::GlassLight`]).
+    pub light_intensity: f32,
+    /// Adaptive tint and legibility strength, 0..=1.
+    pub adaptive: f32,
+}
+
+impl Default for GlassOptics {
+    /// The Liquid Glass preset: 26 px thick, 34 px bevel, crown glass, dispersion 0.6, a sky
+    /// fresnel tint, the rim at 100% within ±35° of the light and 6% opposite, a tight specular
+    /// from a light 38° high, adaptive tint on.
+    fn default() -> Self {
+        Self {
+            thickness: 26.0,
+            bevel: 34.0,
+            magnify: 1.0,
+            ior: 1.52,
+            dispersion: 0.6,
+            fresnel_tint: Color::rgb_u32(0x7DD3FC).with_alpha(0.55),
+            fresnel_power: 3.0,
+            rim_spread: crate::math::deg(35.0),
+            rim_floor: 0.06,
+            specular: 0.9,
+            shininess: 48.0,
+            light_elevation: crate::math::deg(38.0),
+            light_intensity: 1.0,
+            adaptive: 1.0,
+        }
+    }
+}
+
+impl GlassOptics {
+    /// Relative rim strength at a surface whose outward normal points `normal_angle` (radians,
+    /// screen convention) under a light at `light_angle`: 1 within `rim_spread`, `rim_floor`
+    /// opposite, a cubic ramp between (the CPU reference of the shader).
+    #[must_use]
+    pub fn rim_weight(&self, normal_angle: f32, light_angle: f32) -> f32 {
+        let c = (normal_angle - light_angle).cos();
+        let spread = finite_or(self.rim_spread, 0.0).clamp(0.0, std::f32::consts::PI);
+        let t = ((c + 1.0) / (spread.cos() + 1.0).max(1e-4)).clamp(0.0, 1.0);
+        let floor = finite_or(self.rim_floor, 0.0).clamp(0.0, 1.0);
+        floor + (1.0 - floor) * t * t * t
+    }
+
+    /// How far (local units) a view ray through the surface at depth `e` inside the edge is
+    /// displaced inwards for index `ior` (the CPU reference of the shader's thick-lens profile).
+    #[must_use]
+    pub fn displacement(&self, e: f32, ior: f32) -> f32 {
+        let s = (finite_or(e, 0.0) / finite_or(self.bevel, 1.0).max(1e-3)).clamp(0.0, 1.0);
+        let sin_a = 1.0 - s;
+        let sin_t = sin_a / finite_or(ior, 1.52).max(1.0);
+        let dev = sin_a.asin() - sin_t.asin();
+        finite_or(self.thickness, 0.0).max(0.0) * dev.tan()
+    }
+}
+
 /// The Liquid Glass material (tokens `glass`, spec card P8-1).
 ///
 /// Draw glass **first** in a layer whose [`crate::LayerOptions::backdrop`] is set: it samples
@@ -312,6 +417,9 @@ pub struct Glass {
     pub caustic_strength: f32,
     /// What the glass refracts.
     pub refraction: Refraction,
+    /// Real-time optics (thick-lens refraction, dispersion, fresnel ramp, azimuth rim,
+    /// specular, adaptive tint). `None` keeps the original material.
+    pub optics: Option<GlassOptics>,
 }
 
 impl Default for Glass {
@@ -337,11 +445,19 @@ impl Default for Glass {
             caustic: None,
             caustic_strength: 0.32,
             refraction: Refraction::OwnLayers,
+            optics: None,
         }
     }
 }
 
 impl Glass {
+    /// With real-time optics (see [`GlassOptics`]).
+    #[must_use]
+    pub fn with_optics(mut self, optics: GlassOptics) -> Self {
+        self.optics = Some(optics);
+        self
+    }
+
     /// Glass tinted with `color` (the palette's `glassTint` role) at `alpha` (0..=1).
     #[must_use]
     pub fn tinted(color: Color, alpha: f32) -> Self {

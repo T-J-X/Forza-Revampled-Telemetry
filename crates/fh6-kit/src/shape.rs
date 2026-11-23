@@ -190,9 +190,271 @@ impl Dome {
     }
 }
 
+/// Most parts one [`Shape::Merge`] evaluates; extra parts are ignored.
+pub const MAX_BLOB_PARTS: usize = 16;
+
+/// The primitive of one [`Blob`] part (analytic signed distances, local units).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BlobPrim {
+    /// A circle.
+    Circle {
+        /// Centre.
+        center: Vec2,
+        /// Radius.
+        radius: f32,
+    },
+    /// A rectangle with one corner radius.
+    RoundRect {
+        /// Bounds.
+        rect: Rect,
+        /// Corner radius (clamped to half the short side).
+        radius: f32,
+    },
+    /// A tapered round-capped segment from `a` (radius `ra`) to `b` (radius `rb`).
+    Capsule {
+        /// Start.
+        a: Vec2,
+        /// End.
+        b: Vec2,
+        /// Radius at `a`.
+        ra: f32,
+        /// Radius at `b`.
+        rb: f32,
+    },
+    /// A superellipse `|x/a|^n + |y/b|^n = 1` (Apple's squircle at n 4–5).
+    Squircle {
+        /// Centre.
+        center: Vec2,
+        /// Full size.
+        size: Vec2,
+        /// Exponent (clamped to 1.5..=8).
+        n: f32,
+    },
+}
+
+/// How a [`Blob`] part combines with the parts before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BlobOp {
+    /// Smooth union: the parts merge with a liquid neck of radius `k`.
+    #[default]
+    Union,
+    /// Smooth subtraction: the part carves a rounded hollow out of the result.
+    Subtract,
+    /// Smooth intersection: only the overlap stays, with rounded edges.
+    Intersect,
+}
+
+/// One part of a [`Shape::Merge`]: a primitive, the operation that folds it into the parts
+/// before it, and the blend radius `k` of that fold (0 = a hard union / cut).
+///
+/// The blend is the polynomial smooth minimum (`smin(a, b, k) = min(a, b) - h² k / 4`,
+/// `h = max(k - |a - b|, 0) / k`): two circles of radius r whose centres are `k / 2` further
+/// apart than touching still join with a neck, and the neck pinches off smoothly as they part.
+/// Animate `k` and the centres per frame to make pods merge, bulge and separate like liquid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Blob {
+    /// Geometry.
+    pub prim: BlobPrim,
+    /// Combination with the result so far (ignored for the first part).
+    pub op: BlobOp,
+    /// Blend radius in local units (0 = sharp).
+    pub k: f32,
+}
+
+impl Blob {
+    /// A circle part (union, sharp until [`Blob::smooth`]).
+    #[must_use]
+    pub const fn circle(center: Vec2, radius: f32) -> Self {
+        Self {
+            prim: BlobPrim::Circle { center, radius },
+            op: BlobOp::Union,
+            k: 0.0,
+        }
+    }
+
+    /// A rounded-rectangle part.
+    #[must_use]
+    pub const fn round_rect(rect: Rect, radius: f32) -> Self {
+        Self {
+            prim: BlobPrim::RoundRect { rect, radius },
+            op: BlobOp::Union,
+            k: 0.0,
+        }
+    }
+
+    /// A tapered capsule part (a needle, a liquid channel).
+    #[must_use]
+    pub const fn capsule(a: Vec2, b: Vec2, ra: f32, rb: f32) -> Self {
+        Self {
+            prim: BlobPrim::Capsule { a, b, ra, rb },
+            op: BlobOp::Union,
+            k: 0.0,
+        }
+    }
+
+    /// A squircle part (`size` is the full width and height).
+    #[must_use]
+    pub const fn squircle(center: Vec2, size: Vec2, n: f32) -> Self {
+        Self {
+            prim: BlobPrim::Squircle { center, size, n },
+            op: BlobOp::Union,
+            k: 0.0,
+        }
+    }
+
+    /// Merges with the parts before it over a liquid neck of radius `k`.
+    #[must_use]
+    pub const fn smooth(mut self, k: f32) -> Self {
+        self.k = k;
+        self
+    }
+
+    /// Carves this part out of the parts before it (rounded by `k`).
+    #[must_use]
+    pub const fn subtract(mut self) -> Self {
+        self.op = BlobOp::Subtract;
+        self
+    }
+
+    /// Keeps only the overlap with the parts before it (rounded by `k`).
+    #[must_use]
+    pub const fn intersect(mut self) -> Self {
+        self.op = BlobOp::Intersect;
+        self
+    }
+
+    /// The part's own bounds (before blending).
+    #[must_use]
+    pub fn bounds(&self) -> Rect {
+        match self.prim {
+            BlobPrim::Circle { center, radius } => Rect::from_center_size(center, Vec2::splat(radius.max(0.0) * 2.0)),
+            BlobPrim::RoundRect { rect, .. } => rect,
+            BlobPrim::Capsule { a, b, ra, rb } => Rect::from_points(a, b).expand(ra.max(rb).max(0.0)),
+            BlobPrim::Squircle { center, size, .. } => Rect::from_center_size(center, size),
+        }
+    }
+
+    /// Encodes the part as four `vec2` (the GPU point list): head (prim | op << 4, k), then
+    /// three parameter pairs.
+    pub(crate) fn encode(&self) -> [[f32; 2]; 4] {
+        let f = |v: f32| finite_or(v, 0.0);
+        let op = match self.op {
+            BlobOp::Union => 0u32,
+            BlobOp::Subtract => 1,
+            BlobOp::Intersect => 2,
+        };
+        let (prim, a, b, c) = match self.prim {
+            BlobPrim::Circle { center, radius } => {
+                (0u32, [f(center.x), f(center.y)], [f(radius).max(0.0), 0.0], [0.0; 2])
+            }
+            BlobPrim::RoundRect { rect, radius } => {
+                let c = rect.center();
+                let h = rect.size() * 0.5;
+                let r = f(radius).clamp(0.0, h.x.min(h.y).max(0.0));
+                (1, [f(c.x), f(c.y)], [f(h.x).max(0.0), f(h.y).max(0.0)], [r, 0.0])
+            }
+            BlobPrim::Capsule { a, b, ra, rb } => {
+                (2, [f(a.x), f(a.y)], [f(b.x), f(b.y)], [f(ra).max(0.0), f(rb).max(0.0)])
+            }
+            BlobPrim::Squircle { center, size, n } => (
+                3,
+                [f(center.x), f(center.y)],
+                [(f(size.x) * 0.5).max(0.5), (f(size.y) * 0.5).max(0.5)],
+                [f(n).clamp(1.5, 8.0), 0.0],
+            ),
+        };
+        [[(prim | (op << 4)) as f32, f(self.k).max(0.0)], a, b, c]
+    }
+
+    /// Signed distance of this part alone at `p` (CPU reference of the shader).
+    #[must_use]
+    pub fn distance(&self, p: Vec2) -> f32 {
+        match self.prim {
+            BlobPrim::Circle { center, radius } => (p - center).length() - radius,
+            BlobPrim::RoundRect { rect, radius } => {
+                let h = rect.size() * 0.5;
+                let r = radius.clamp(0.0, h.x.min(h.y).max(0.0));
+                let rel = p - rect.center();
+                let q = Vec2::new(rel.x.abs(), rel.y.abs()) - h + Vec2::splat(r);
+                q.max(Vec2::ZERO).length() + q.x.max(q.y).min(0.0) - r
+            }
+            BlobPrim::Capsule { a, b, ra, rb } => {
+                let ba = b - a;
+                let t = ((p - a).dot(ba) / ba.dot(ba).max(1e-12)).clamp(0.0, 1.0);
+                (p - (a + ba * t)).length() - (ra + (rb - ra) * t)
+            }
+            BlobPrim::Squircle { center, size, n } => {
+                let ab = (size * 0.5).max(Vec2::splat(0.5));
+                let n = n.clamp(1.5, 8.0);
+                let ux = ((p.x - center.x).abs() / ab.x).max(1e-6);
+                let uy = ((p.y - center.y).abs() / ab.y).max(1e-6);
+                let r = (ux.powf(n) + uy.powf(n)).powf(1.0 / n);
+                let k = r.powf(1.0 - n);
+                let gx = k * ux.powf(n - 1.0) / ab.x;
+                let gy = k * uy.powf(n - 1.0) / ab.y;
+                (r - 1.0) / (gx * gx + gy * gy).sqrt().max(1e-6)
+            }
+        }
+    }
+}
+
+/// Polynomial smooth minimum (blend radius `k`; `k <= 0` is a hard `min`).
+#[must_use]
+pub fn smin(a: f32, b: f32, k: f32) -> f32 {
+    if k <= 1e-6 {
+        return a.min(b);
+    }
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.min(b) - h * h * k * 0.25
+}
+
+/// The signed distance of a merged blob at `p` (CPU reference of the shader's `sd_merge`).
+#[must_use]
+pub fn merge_distance(parts: &[Blob], p: Vec2) -> f32 {
+    let mut d = f32::MAX;
+    for (i, part) in parts.iter().take(MAX_BLOB_PARTS).enumerate() {
+        let e = part.distance(p);
+        d = if i == 0 {
+            e
+        } else {
+            match part.op {
+                BlobOp::Union => smin(d, e, part.k),
+                BlobOp::Subtract => -smin(-d, e, part.k),
+                BlobOp::Intersect => -smin(-d, -e, part.k),
+            }
+        };
+    }
+    d
+}
+
+/// Bounds of a merged blob: the union of its union parts, grown by their blend radii (a smooth
+/// union can bulge up to `k / 4` past both parts).
+#[must_use]
+pub fn merge_bounds(parts: &[Blob]) -> Rect {
+    let mut r = Rect::EMPTY;
+    let mut k_max = 0.0_f32;
+    for (i, part) in parts.iter().take(MAX_BLOB_PARTS).enumerate() {
+        if i == 0 || part.op == BlobOp::Union {
+            r = r.union(&part.bounds());
+            if i > 0 {
+                k_max = k_max.max(finite_or(part.k, 0.0));
+            }
+        }
+    }
+    r.expand(k_max.max(0.0) * 0.25)
+}
+
 /// A shape to fill, stroke, glow or shadow.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Shape<'a> {
+    /// Smooth-merged primitives (liquid glass pods, bulges, droplets): one signed distance built
+    /// from up to [`MAX_BLOB_PARTS`] parts with smooth union, subtraction and intersection.
+    /// Works with fill, stroke, glow, shadow and the glass material (whose lensing follows the
+    /// merged surface's normal). Parts live in the frame's point list: no allocation.
+    Merge {
+        /// The parts, folded left to right.
+        parts: &'a [Blob],
+    },
     /// A rectangle with per-corner radii.
     Rect {
         /// Bounds.
@@ -386,7 +648,14 @@ impl<'a> Shape<'a> {
             Shape::Bar(b) => b.rect,
             Shape::Dome(d) => d.bounds(),
             Shape::SevenSeg { rect, .. } => rect,
+            Shape::Merge { parts } => merge_bounds(parts),
         }
+    }
+
+    /// Smooth-merged parts (see [`Shape::Merge`]).
+    #[must_use]
+    pub fn merge(parts: &'a [Blob]) -> Self {
+        Shape::Merge { parts }
     }
 }
 
@@ -533,6 +802,7 @@ pub(crate) mod kind {
     pub const SEVENSEG: u32 = 10;
     pub const NINESLICE: u32 = 11;
     pub const DOME: u32 = 12;
+    pub const MERGE: u32 = 13;
 }
 
 /// Coverage modes (must match `shape.wgsl`).
@@ -694,7 +964,7 @@ pub(crate) fn encode_simple(shape: &Shape<'_>) -> Option<Encoded> {
             ],
             ..Default::default()
         },
-        Shape::Polyline { .. } | Shape::Polygon { .. } => return None,
+        Shape::Polyline { .. } | Shape::Polygon { .. } | Shape::Merge { .. } => return None,
     };
     Some(e)
 }
@@ -750,6 +1020,41 @@ mod tests {
         assert_eq!(seven_seg_mask('8'), 0x7F);
         assert_eq!(seven_seg_mask('1'), 0x06);
         assert_eq!(seven_seg_mask(' '), 0);
+    }
+
+    #[test]
+    fn smooth_union_joins_and_pinches_off() {
+        let a = Blob::circle(vec2(-110.0, 0.0), 100.0);
+        let b = Blob::circle(vec2(110.0, 0.0), 100.0);
+        // Hard union: the 20 px gap stays open.
+        assert!(merge_distance(&[a, b], Vec2::ZERO) > 9.0);
+        // k 60: the neck closes the gap.
+        assert!(merge_distance(&[a, b.smooth(60.0)], Vec2::ZERO) < 0.0);
+        // Far apart, the blend has no effect.
+        let far = Blob::circle(vec2(400.0, 0.0), 100.0).smooth(60.0);
+        assert!((merge_distance(&[a, far], vec2(-110.0, 0.0)) + 100.0).abs() < 1e-3);
+        // Subtraction carves, intersection keeps the overlap.
+        let rect = Blob::round_rect(Rect::from_xywh(-200.0, -100.0, 400.0, 200.0), 30.0);
+        let hole = Blob::circle(Vec2::ZERO, 50.0);
+        assert!(merge_distance(&[rect, hole.subtract()], Vec2::ZERO) > 0.0);
+        assert!(merge_distance(&[rect, hole.intersect()], vec2(120.0, 0.0)) > 0.0);
+        // Bounds grow by k / 4 to hold the bulge.
+        let r = merge_bounds(&[a, b.smooth(60.0)]);
+        assert!(r.min.x <= -225.0 && r.max.x >= 225.0);
+    }
+
+    #[test]
+    fn blob_parts_encode_and_squircle_distance() {
+        let s = Blob::squircle(vec2(10.0, 0.0), vec2(200.0, 100.0), 5.0)
+            .smooth(8.0)
+            .subtract();
+        let e = s.encode();
+        assert_eq!(e[0], [(3 | (1 << 4)) as f32, 8.0]);
+        assert_eq!(e[2], [100.0, 50.0]);
+        // On the outline the distance is ~0, inside negative.
+        assert!(s.distance(vec2(110.0, 0.0)).abs() < 0.5);
+        assert!(s.distance(vec2(10.0, 0.0)) < -45.0);
+        assert!(smin(1.0, 2.0, 0.0) == 1.0 && smin(1.0, 1.0, 4.0) < 1.0);
     }
 
     #[test]

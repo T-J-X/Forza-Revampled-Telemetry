@@ -253,6 +253,8 @@ pub struct Signals {
     pub slip_deg: f32,
     /// Yaw rate in rad/s.
     pub yaw_rate: f32,
+    /// Steering input, -1 (full left) ..= 1 (full right) (`Steer`, byte 320, golden-tested).
+    pub steer: f32,
     /// World position (metres).
     pub position: [f32; 3],
     /// Car ordinal.
@@ -336,6 +338,7 @@ impl SignalSmoother {
             g_long: self.g_long.update(f(data.longitudinal_g()), dt),
             slip_deg: self.slip.update(f(data.car_slip_angle_rad()).to_degrees(), dt),
             yaw_rate: f(data.angular_velocity_y),
+            steer: (f32::from(data.steer) / 127.0).clamp(-1.0, 1.0),
             position: [f(data.position_x), f(data.position_y), f(data.position_z)],
             car_ordinal: data.car_ordinal,
         }

@@ -741,6 +741,14 @@ impl Tokens {
         }
     }
 
+    /// The tokens' glass with the real-time optics preset
+    /// ([`crate::GlassOptics::default`]).
+    #[must_use]
+    pub fn liquid_glass(&self, tint: Color) -> Glass {
+        let optics = crate::paint::GlassOptics::default();
+        self.glass(tint).with_optics(optics)
+    }
+
     /// The family default palette for `family` (e.g. "liquidGlass").
     #[must_use]
     pub fn family(&self, family: &str) -> Option<&FamilyPalette> {

@@ -23,6 +23,7 @@ mod clock;
 pub mod cluster;
 pub mod color;
 pub mod fluid;
+pub mod glass;
 pub mod images;
 mod kit;
 pub mod logo;
@@ -47,17 +48,22 @@ pub use cluster::{
     Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, Setup, SignalSmoother, Signals, SpeedUnit, View,
 };
 pub use color::Color;
+pub use glass::GlassLight;
 pub use images::Images;
 pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
-    BlendMode, Glass, Gradient, GradientKind, ImageId, ImagePaint, ImageWrap, Paint, Refraction, Spread, Stop,
+    BlendMode, Glass, GlassOptics, Gradient, GradientKind, ImageId, ImagePaint, ImageWrap, Paint, Refraction, Spread,
+    Stop,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
 pub use renderer::FrameStats;
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
-pub use shape::{Axis, Cap, Dome, Glow, Radii, SegmentedBar, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit, TickRing};
+pub use shape::{
+    Axis, Blob, BlobOp, BlobPrim, Cap, Dome, Glow, Radii, SegmentedBar, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit,
+    TickRing,
+};
 pub use text::{Align, Figures, FontId, FontRole, Fonts, TextStyle, VAlign};
 pub use tokens::Tokens;
 pub use wgpu;

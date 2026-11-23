@@ -13,7 +13,10 @@ use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
     MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
-use crate::shape::{encode_simple, flag, kind, mode, Encoded, Glow, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit};
+use crate::shape::{
+    encode_simple, flag, kind, mode, Blob, Encoded, Glow, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit,
+    MAX_BLOB_PARTS,
+};
 use crate::text::{Fonts, TextMetrics, TextStyle};
 use crate::tokens::Tokens;
 
@@ -470,6 +473,7 @@ impl<'f> Painter<'f> {
         let enc = match *shape {
             Shape::Polyline { points, width, closed } => self.encode_points(points, kind::POLYLINE, width, closed),
             Shape::Polygon { points } => self.encode_points(points, kind::POLYGON, 0.0, true),
+            Shape::Merge { parts } => self.encode_merge(parts),
             _ => encode_simple(shape),
         };
         let Some(mut enc) = enc else { return };
@@ -496,6 +500,29 @@ impl<'f> Painter<'f> {
             flags: if closed { flag::CLOSED } else { 0 },
             p0: [first as f32, points.len() as f32, 0.0, 0.0],
             p1: [finite_or(width, 0.0).max(0.0) * 0.5, 0.0, 0.0, 0.0],
+            p2: [0.0; 4],
+        })
+    }
+
+    /// Stores a merge's parts in the point list (4 `vec2` per part).
+    fn encode_merge(&mut self, parts: &[Blob]) -> Option<Encoded> {
+        let parts = &parts[..parts.len().min(MAX_BLOB_PARTS)];
+        if parts.is_empty() {
+            return None;
+        }
+        if self.scene.points.len() + parts.len() * 4 > MAX_POINTS {
+            self.scene.dropped += 1;
+            return None;
+        }
+        let first = self.scene.points.len();
+        for part in parts {
+            self.scene.points.extend_from_slice(&part.encode());
+        }
+        Some(Encoded {
+            kind: kind::MERGE,
+            flags: 0,
+            p0: [first as f32, parts.len() as f32, 0.0, 0.0],
+            p1: [0.0; 4],
             p2: [0.0; 4],
         })
     }
@@ -710,6 +737,31 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             g.colors[2] = gl.rim_mid.to_array();
             g.colors[3] = gl.rim_bottom.to_array();
             g.colors[4] = gl.inner_rim.to_array();
+            if let Some(o) = gl.optics {
+                // head.z = 1 selects the optics path (`glass_optics` in shape.wgsl).
+                g.head[2] = 1;
+                g.g3[2] = finite_or(o.light_elevation, 0.6).clamp(0.0, 1.5);
+                g.g3[3] = finite_or(o.adaptive, 0.0).clamp(0.0, 1.0);
+                g.colors[5] = o.fresnel_tint.to_array();
+                g.colors[6] = [
+                    finite_or(o.thickness, 0.0).max(0.0),
+                    finite_or(o.bevel, 1.0).max(1e-3),
+                    finite_or(o.magnify, 1.0).clamp(0.25, 4.0),
+                    finite_or(o.ior, 1.52).clamp(1.0, 3.0),
+                ];
+                g.colors[7] = [
+                    finite_or(o.dispersion, 0.0).clamp(0.0, 1.0),
+                    finite_or(o.rim_spread, 0.6).clamp(0.0, std::f32::consts::PI).cos(),
+                    finite_or(o.rim_floor, 0.0).clamp(0.0, 1.0),
+                    finite_or(o.specular, 0.0).max(0.0),
+                ];
+                g.offsets[0] = [
+                    finite_or(o.shininess, 1.0).clamp(1.0, 4096.0),
+                    finite_or(o.light_intensity, 1.0).max(0.0),
+                    finite_or(o.fresnel_power, 5.0).clamp(0.5, 8.0),
+                    0.0,
+                ];
+            }
         }
     }
     g

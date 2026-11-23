@@ -23,6 +23,7 @@ const K_GLYPH: u32 = 9u;
 const K_SEVENSEG: u32 = 10u;
 const K_NINESLICE: u32 = 11u;
 const K_DOME: u32 = 12u;
+const K_MERGE: u32 = 13u;
 
 // Coverage modes (shape.rs `mode`).
 const M_FILL: u32 = 0u;
@@ -431,6 +432,65 @@ fn sd_dome_void(p: vec2<f32>, p0: vec4<f32>, p2: vec4<f32>) -> f32 {
     return abs(dx) - hw;
 }
 
+// Superellipse |x/a|^n + |y/b|^n = 1, first-order signed distance (as the dome core).
+fn sd_superellipse(p: vec2<f32>, c: vec2<f32>, ab: vec2<f32>, n: f32) -> f32 {
+    let uv = max(abs(p - c) / ab, vec2<f32>(1e-6));
+    let r = pow(pow(uv.x, n) + pow(uv.y, n), 1.0 / n);
+    let k = pow(r, 1.0 - n);
+    let grad = vec2<f32>(k * pow(uv.x, n - 1.0) / ab.x, k * pow(uv.y, n - 1.0) / ab.y);
+    return (r - 1.0) / max(length(grad), 1e-6);
+}
+
+// Polynomial smooth minimum (k = blend radius; k <= 0 is a hard min). Mirrors shape::smin.
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    if (k <= 1e-6) {
+        return min(a, b);
+    }
+    let h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// One blob part: 4 points = head (prim | op << 4, k), then three parameter pairs.
+fn sd_blob_part(p: vec2<f32>, base: u32) -> f32 {
+    let prim = u32(points[base].x + 0.5) & 15u;
+    let a = points[base + 1u];
+    let b = points[base + 2u];
+    let c = points[base + 3u];
+    if (prim == 0u) {
+        return length(p - a) - b.x;
+    }
+    if (prim == 1u) {
+        return sd_round_box4(p - a, b, vec4<f32>(c.x));
+    }
+    if (prim == 2u) {
+        return sd_uneven_capsule(p, a, b, c.x, c.y);
+    }
+    return sd_superellipse(p, a, b, c.x);
+}
+
+// Smooth-merged parts folded left to right (union, subtraction, intersection). Mirrors
+// shape::merge_distance.
+fn sd_merge(p: vec2<f32>, first: u32, count: u32) -> f32 {
+    var d = 1e9;
+    for (var i = 0u; i < count; i = i + 1u) {
+        let base = first + i * 4u;
+        let head = points[base];
+        let e = sd_blob_part(p, base);
+        let op = (u32(head.x + 0.5) >> 4u) & 3u;
+        let k = head.y;
+        if (i == 0u) {
+            d = e;
+        } else if (op == 0u) {
+            d = smin(d, e, k);
+        } else if (op == 1u) {
+            d = -smin(-d, e, k);
+        } else {
+            d = -smin(-d, -e, k);
+        }
+    }
+    return d;
+}
+
 fn median3(v: vec3<f32>) -> f32 {
     return max(min(v.x, v.y), min(max(v.x, v.y), v.z));
 }
@@ -613,6 +673,175 @@ fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
     return col - here;
 }
 
+// ---------------------------------------------------------------- glass optics (GlassOptics)
+
+// Inward displacement (local units) of a view ray through a surface tilted by alpha
+// (sin_a), for index ior, after travelling `thick` through the slab: Snell's deviation
+// alpha - asin(sin(alpha) / ior), as a lateral shift tan(deviation) x thickness.
+fn lens_shift(sin_a: f32, ior: f32, thick: f32) -> f32 {
+    let a = asin(clamp(sin_a, 0.0, 1.0));
+    let t = asin(clamp(sin_a / ior, 0.0, 1.0));
+    return thick * tan(a - t);
+}
+
+fn luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// Backdrop (and world) under the glass at a target pixel, frosted.
+fn glass_under(at_px: vec2<f32>, frost: f32, world: bool) -> vec4<f32> {
+    var under = vec4<f32>(0.0);
+    if (g.backdrop_valid > 0.5) {
+        let uv = backdrop_uv(at_px);
+        let sharp = textureSampleLevel(backdrop, samp, uv, 0.0);
+        let blurred = textureSampleLevel(backdrop_blur, samp, uv, g.backdrop_lod);
+        under = mix(sharp, blurred, frost);
+    }
+    if (world && g.world_valid > 0.5) {
+        let wuv = clamp((at_px - g.world_origin) / g.world_size, vec2<f32>(0.0), vec2<f32>(1.0));
+        let wcol = textureSampleLevel(world_tex, samp, wuv, frost * 3.0);
+        under = under + vec4<f32>(wcol.rgb, 1.0) * (1.0 - under.a);
+    }
+    return under;
+}
+
+fn glass_optics(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
+    let pa = paints[in.ids.y];
+    let px = max(in.xlate.z, 1e-6);
+    let wp = frag + g.work_origin;
+    let world = pa.g2.w > 0.5;
+    let frost = pa.g0.x;
+    let thick = pa.colors[6].x;
+    let bevel = max(pa.colors[6].y, 1e-3);
+    let magnify = max(pa.colors[6].z, 1e-3);
+    let ior = max(pa.colors[6].w, 1.0);
+    let dispersion = pa.colors[7].x;
+    let cos_spread = pa.colors[7].y;
+    let rim_floor = pa.colors[7].z;
+    let specular = pa.colors[7].w;
+    let shininess = pa.offsets[0].x;
+    let intensity = pa.offsets[0].y;
+    let fres_pow = pa.offsets[0].z;
+    let elevation = pa.g3.z;
+    let adaptive = pa.g3.w;
+
+    // Surface normal from the signed distance (forward differences 0.75 device px apart),
+    // mapped to target space (the kit's transforms are similarities, so J n keeps direction).
+    let h = 0.75 / px;
+    let gx = shape_dist(in, kind, flags, p + vec2<f32>(h, 0.0)).d - d;
+    let gy = shape_dist(in, kind, flags, p + vec2<f32>(0.0, h)).d - d;
+    let nl = vec2<f32>(gx, gy) / max(length(vec2<f32>(gx, gy)), 1e-9);
+    let nw0 = vec2<f32>(in.xform.x * nl.x + in.xform.z * nl.y, in.xform.y * nl.x + in.xform.w * nl.y);
+    let n2 = nw0 / max(length(nw0), 1e-9);
+
+    // Thick-lens profile: flat middle, quarter-round bevel; sin(alpha) = 1 - e / bevel.
+    let e = max(-d, 0.0);
+    let e_px = e * px;
+    let s = clamp(e / bevel, 0.0, 1.0);
+    let sin_a = 1.0 - s;
+    let cos_a = sqrt(max(1.0 - sin_a * sin_a, 0.0));
+
+    // Where the view ray lands: magnified about the centre, then bent inwards per channel.
+    let c_local = (in.bbox.xy + in.bbox.zw) * 0.5;
+    let wc = vec2<f32>(
+        in.xform.x * c_local.x + in.xform.z * c_local.y + in.xlate.x,
+        in.xform.y * c_local.x + in.xform.w * c_local.y + in.xlate.y,
+    );
+    let jitter = (vec2<f32>(hash2(wp), hash2(wp + 17.0)) - 0.5) * pa.g0.y * px * frost;
+    let base_px = wc + (wp - wc) / magnify + jitter;
+    let dn = 0.06 * dispersion;
+    let shift_r = lens_shift(sin_a, ior - dn, thick) * px;
+    let shift_g = lens_shift(sin_a, ior, thick) * px;
+    let shift_b = lens_shift(sin_a, ior + dn, thick) * px;
+    let ur = glass_under(base_px - n2 * shift_r, frost, world);
+    let ug = glass_under(base_px - n2 * shift_g, frost, world);
+    let ub = glass_under(base_px - n2 * shift_b, frost, world);
+    var under = vec4<f32>(ur.r, ug.g, ub.b, ug.a);
+
+    // What is already in the scene at this pixel (the glass adds the difference).
+    var here = vec4<f32>(0.0);
+    if (g.backdrop_valid > 0.5) {
+        here = textureSampleLevel(backdrop, samp, backdrop_uv(wp), 0.0);
+    }
+
+    // Adaptive tint: the luminance behind, from the coarsest blur level (and the game frame).
+    var behind = 0.0;
+    if (g.backdrop_valid > 0.5) {
+        behind = luma(textureSampleLevel(backdrop_blur, samp, backdrop_uv(wp), g.backdrop_lod).rgb);
+    }
+    if (world && g.world_valid > 0.5) {
+        let wuv = clamp((wp - g.world_origin) / g.world_size, vec2<f32>(0.0), vec2<f32>(1.0));
+        behind = max(behind, luma(textureSampleLevel(world_tex, samp, wuv, 5.0).rgb));
+    }
+    let bright = smoothstep(0.03, 0.35, behind);
+    // Over bright content a black smoke deepens under the tint (legibility of what sits on
+    // the glass); over OLED black the tint lifts so the volume still reads.
+    let smoke = adaptive * bright * 0.72;
+    under = under * (1.0 - smoke) + vec4<f32>(0.0, 0.0, 0.0, smoke);
+    let lift = 1.0 + 0.6 * adaptive * (1.0 - bright);
+    let tint = vec4<f32>(pa.colors[0].rgb * lift, min(pa.colors[0].a * lift, 1.0));
+    var col = tint + under * (1.0 - tint.a);
+
+    // Light: azimuth (light_angle) and elevation; rim weight by azimuth.
+    let az = pa.g2.y;
+    let l2 = vec2<f32>(cos(az), sin(az));
+    let facing = dot(n2, l2);
+    let t = clamp((facing + 1.0) / max(cos_spread + 1.0, 1e-4), 0.0, 1.0);
+    let w_rim = rim_floor + (1.0 - rim_floor) * t * t * t;
+
+    // Fresnel ramp: R0 from the index, tinted at normal incidence, the rim colour at grazing.
+    let r0 = ((ior - 1.0) / (ior + 1.0)) * ((ior - 1.0) / (ior + 1.0));
+    let fres = r0 + (1.0 - r0) * pow(1.0 - cos_a, fres_pow);
+    let h_ = max(in.bbox.w - in.bbox.y, 1e-3);
+    let ty = clamp((p.y - in.bbox.y) / h_, 0.0, 1.0);
+    var rim_col = mix(pa.colors[1], pa.colors[2], clamp(ty / 0.4, 0.0, 1.0));
+    if (ty > 0.4) {
+        rim_col = mix(pa.colors[2], pa.colors[3], (ty - 0.4) / 0.6);
+    }
+    let fres_col = mix(pa.colors[5], rim_col, smoothstep(0.15, 0.85, fres));
+    let fres_amt = fres * pa.g1.x * mix(rim_floor, 1.0, t * t) * intensity;
+    col = col + fres_col * fres_amt;
+
+    // The 1 px specular rim and the inner rim, both lit by azimuth.
+    let rim = clamp(1.0 - abs(e_px - 0.5), 0.0, 1.0) * w_rim * intensity;
+    col = col + rim_col * rim;
+    let inset = pa.g1.y;
+    let inner = clamp(1.0 - abs(e_px - inset - 0.5), 0.0, 1.0) * w_rim;
+    col = col + pa.colors[4] * inner;
+
+    // Blinn-Phong specular of the 3D surface normal (screen x, y down, z to the viewer).
+    let l3 = normalize(vec3<f32>(l2 * cos(elevation), sin(elevation)));
+    let n3 = vec3<f32>(n2 * sin_a, cos_a);
+    let hv = normalize(l3 + vec3<f32>(0.0, 0.0, 1.0));
+    let spec = pow(max(dot(n3, hv), 0.0), shininess) * specular * intensity * smoothstep(0.0, 1.5, e_px);
+    let spec_col = pa.colors[1].rgb / max(pa.colors[1].a, 1e-4);
+    col = col + vec4<f32>(spec_col * spec, spec * 0.85);
+
+    // Arched crown sheen (as the base material), faded where the bevel already lights.
+    let pad = 1.5 / px;
+    let top = in.bbox.y + pad;
+    let hw = max((in.bbox.z - in.bbox.x) * 0.5 - pad, 1e-3);
+    let cx = c_local.x + cos(az + 2.356) * hw * 0.15;
+    let crest = top + pa.g2.x * ((p.x - cx) / hw) * ((p.x - cx) / hw);
+    let sh_h = max((h_ - 2.0 * pad) * pa.g1.w, 1e-3);
+    let st = (p.y - crest) / sh_h;
+    var sheen = 0.0;
+    if (st >= 0.0 && st <= 1.0) {
+        sheen = select(mix(0.342, 0.0, (st - 0.5) * 2.0), mix(1.0, 0.342, st * 2.0), st < 0.5);
+    }
+    sheen = sheen * pa.g1.z * smoothstep(0.0, 2.0, e_px) * intensity;
+    col = col + vec4<f32>(vec3<f32>(sheen), sheen);
+
+    // Caustic texture, screen-blended, sampled through the same lens.
+    if (pa.head.w == 1u) {
+        let lens_local = (base_px - n2 * shift_g - wp) / px;
+        let cuv = (p + lens_local - in.bbox.xy) / max(in.bbox.zw - in.bbox.xy, vec2<f32>(1e-3));
+        let caus = textureSampleLevel(image, samp_rep, cuv, 0.0) * pa.g2.z;
+        col = vec4<f32>(col.rgb + caus.rgb * (vec3<f32>(1.0) - min(col.rgb, vec3<f32>(1.0))), col.a);
+    }
+    return col - here;
+}
+
 // ---------------------------------------------------------------- main
 
 fn erf_approx(x: f32) -> f32 {
@@ -635,11 +864,70 @@ fn fs_main(in: VsOut) -> FsOut {
         p = p - in.style.xy;
     }
 
+    let sd = shape_dist(in, kind, flags, p);
+    let d = sd.d;
+    let lit = sd.lit;
+    let paint_pos = sd.paint_pos;
+    let nine_uv = sd.nine_uv;
+
+    // Coverage from distance.
+    var cov = 0.0;
+    if (mode == M_FILL && kind == K_DOME) {
+        // Feathered dome: opaque core, smoothstep fall-off across the feather (at least one
+        // device pixel), cut by the void, with +-0.5/255 triangular dither against banding.
+        let fw = max(dome_feather(p, in.p0, in.p1, in.p2), 1.0 / px);
+        let core = 1.0 - smoothstep(0.0, fw, sd_dome_core(p, in.p0, in.p1));
+        let vf = max(in.p2.w, 1.0 / px);
+        let open = smoothstep(-0.5 * vf, 0.5 * vf, sd_dome_void(p, in.p0, in.p2));
+        let wpd = in.pos.xy + g.work_origin;
+        let dither = (hash2(wpd) + hash2(wpd + 37.0) - 1.0) / 255.0;
+        cov = core * open;
+        if (cov > 0.0 && cov < 1.0) {
+            cov = clamp(cov + dither, 0.0, 1.0);
+        }
+    } else if (mode == M_FILL) {
+        cov = clamp(0.5 - d * px, 0.0, 1.0);
+    } else if (mode == M_STROKE) {
+        var w = in.style.x;
+        if ((flags & F_STROKE_PX) != 0u) {
+            w = w / px;
+        }
+        let wpx = w * px;
+        let we = max(wpx, 1.0) / px;
+        let dd = abs(d - in.style.y * we * 0.5) - we * 0.5;
+        cov = clamp(0.5 - dd * px, 0.0, 1.0) * min(wpx, 1.0);
+    } else if (mode == M_GLOW) {
+        let sigma = max(in.style.x, 1e-4);
+        let outside = exp(-0.5 * (max(d, 0.0) / sigma) * (max(d, 0.0) / sigma));
+        if ((flags & F_GLOW_FILL) != 0u) {
+            cov = in.style.y * outside;
+        } else {
+            cov = in.style.y * outside * clamp(0.5 + d * px, 0.0, 1.0);
+        }
+    } else {
+        let sigma = max(in.style.z, 1e-4);
+        cov = 0.5 * (1.0 - erf_approx((d - in.style.w) / (sigma * 1.41421356)));
+    }
+    return finish(in, kind, flags, p, d, cov, lit, paint_pos, nine_uv);
+}
+
+struct ShapeDist {
+    d: f32,
+    lit: f32,
+    paint_pos: vec2<f32>,
+    nine_uv: vec2<f32>,
+};
+
+// The signed distance of the instance's shape at local point p (plus the bar's lit fraction
+// and cell centre, and the 9-slice uv). Glass calls it again for the surface normal.
+fn shape_dist(in: VsOut, kind: u32, flags: u32, p: vec2<f32>) -> ShapeDist {
     var d = 1e9;
     var lit = 1.0;
     var paint_pos = in.local;
     var nine_uv = vec2<f32>(-1.0);
-    if (kind == K_RECT) {
+    if (kind == K_MERGE) {
+        d = sd_merge(p, u32(in.p0.x), u32(in.p0.y));
+    } else if (kind == K_RECT) {
         d = sd_round_box4(p - in.p0.xy, in.p0.zw, in.p1);
     } else if (kind == K_CIRCLE) {
         d = length(p - in.p0.xy) - in.p0.z;
@@ -701,46 +989,28 @@ fn fs_main(in: VsOut) -> FsOut {
         }
         nine_uv = clamp(vec2<f32>(u, v), vec2<f32>(0.0), vec2<f32>(1.0));
     }
+    var out: ShapeDist;
+    out.d = d;
+    out.lit = lit;
+    out.paint_pos = paint_pos;
+    out.nine_uv = nine_uv;
+    return out;
+}
 
-    // Coverage from distance.
-    var cov = 0.0;
-    if (mode == M_FILL && kind == K_DOME) {
-        // Feathered dome: opaque core, smoothstep fall-off across the feather (at least one
-        // device pixel), cut by the void, with +-0.5/255 triangular dither against banding.
-        let fw = max(dome_feather(p, in.p0, in.p1, in.p2), 1.0 / px);
-        let core = 1.0 - smoothstep(0.0, fw, sd_dome_core(p, in.p0, in.p1));
-        let vf = max(in.p2.w, 1.0 / px);
-        let open = smoothstep(-0.5 * vf, 0.5 * vf, sd_dome_void(p, in.p0, in.p2));
-        let wpd = in.pos.xy + g.work_origin;
-        let dither = (hash2(wpd) + hash2(wpd + 37.0) - 1.0) / 255.0;
-        cov = core * open;
-        if (cov > 0.0 && cov < 1.0) {
-            cov = clamp(cov + dither, 0.0, 1.0);
-        }
-    } else if (mode == M_FILL) {
-        cov = clamp(0.5 - d * px, 0.0, 1.0);
-    } else if (mode == M_STROKE) {
-        var w = in.style.x;
-        if ((flags & F_STROKE_PX) != 0u) {
-            w = w / px;
-        }
-        let wpx = w * px;
-        let we = max(wpx, 1.0) / px;
-        let dd = abs(d - in.style.y * we * 0.5) - we * 0.5;
-        cov = clamp(0.5 - dd * px, 0.0, 1.0) * min(wpx, 1.0);
-    } else if (mode == M_GLOW) {
-        let sigma = max(in.style.x, 1e-4);
-        let outside = exp(-0.5 * (max(d, 0.0) / sigma) * (max(d, 0.0) / sigma));
-        if ((flags & F_GLOW_FILL) != 0u) {
-            cov = in.style.y * outside;
-        } else {
-            cov = in.style.y * outside * clamp(0.5 + d * px, 0.0, 1.0);
-        }
-    } else {
-        let sigma = max(in.style.z, 1e-4);
-        cov = 0.5 * (1.0 - erf_approx((d - in.style.w) / (sigma * 1.41421356)));
-    }
-
+// Clip, opacity, then paint (glass, 9-slice, gradients, images) and the bloom write.
+fn finish(
+    in: VsOut,
+    kind: u32,
+    flags: u32,
+    p: vec2<f32>,
+    d: f32,
+    cov_in: f32,
+    lit: f32,
+    paint_pos: vec2<f32>,
+    nine_uv: vec2<f32>,
+) -> FsOut {
+    var cov = cov_in;
+    let px = max(in.xlate.z, 1e-6);
     // Clip (target pixels).
     let frag = in.pos.xy;
     let wp = frag + g.work_origin;
@@ -763,7 +1033,11 @@ fn fs_main(in: VsOut) -> FsOut {
 
     // Glass writes the change it makes to the scene (blended additively).
     if (in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
-        out.color = glass_delta(in, p, d, frag) * cov;
+        if (paints[in.ids.y].head.z == 1u) {
+            out.color = glass_optics(in, kind, flags, p, d, frag) * cov;
+        } else {
+            out.color = glass_delta(in, p, d, frag) * cov;
+        }
         return out;
     }
 

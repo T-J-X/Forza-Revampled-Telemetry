@@ -9,6 +9,7 @@ pub mod comfyset;
 pub mod fluid;
 pub mod fonts;
 pub mod glass;
+pub mod liquid_glass;
 pub mod logos;
 pub mod scifi;
 
@@ -23,6 +24,7 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "logos" => logos::build(ctx),
         "fonts" => fonts::build(ctx),
         "comfy" => comfyset::build(ctx),
+        "liquid_glass" => liquid_glass::build(ctx),
         _ => Ok(()),
     }
 }
