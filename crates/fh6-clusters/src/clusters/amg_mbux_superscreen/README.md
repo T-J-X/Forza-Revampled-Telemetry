@@ -5,11 +5,11 @@ Catalog row 4 · `ClusterTheme::AmgMbuxSuperscreen` (config value `"AmgMbuxSuper
 Status: **complete** (Phase 7 cluster chat). See `HANDOVER.md` for the exit criteria, critique and numbers, and the module docs in `mod.rs` for the zone table.
 
 ## What it is
-"Pillar-to-pillar black glass" as one physical object. The whole cockpit envelope is modelled in Blender to the cluster's layout and rendered in Cycles once per key light: a black glass slab with a clear-coated bevel, in a brushed aluminium trim; a brushed titanium performance-bar extrusion with 40 bevelled glass cells; 11 gloss-black diamond LED caps in chrome bezels; the brushed aluminium bezel of the gear lens; the polished rim of the trail window. The brushed metals get their grain from a ComfyUI SDXL brushed-aluminium plate. Lateral G blends the two key-light renders and slides a separately rendered glass sheen across the sheet.
+"Pillar-to-pillar black glass" as one physical object. The whole cockpit envelope is modelled in Blender to the cluster's layout and rendered in Cycles once per key light: a black glass pane with a clear-coated bevel and a ceramic frit band printed round it; a brushed aluminium trim strip under it holding a frosted acrylic light guide; a dark brushed-titanium performance-bar extrusion with 40 matte glass cells; 11 gloss-black diamond LED caps in gunmetal bezels; the gunmetal bezel of the gear lens; the dark titanium rim of the trail window. The metals get their grain from a ComfyUI SDXL brushed-aluminium plate and the frit its dots from a ComfyUI frit plate. Lateral G blends the two key-light renders and slides a separately rendered glass sheen across the pane.
 
 Every live value is light on that hardware:
-1. The gear (Saira Condensed 700, cap 200) under a Blender plano-convex sapphire lens (Ø280), and the 11 diamonds lit inside their caps.
-2. The light speed (Saira 200, cap 112).
+1. The gear (Saira Condensed 700, cap 180) under a Blender polished sapphire dome (Ø260), and the 11 diamonds lit inside their caps.
+2. The speed (Saira 300, cap 112, no bloom).
 3. The performance bar: the glass cells fill from idle to the car's shift rpm in `primary`, the light extracted dot by dot through the ComfyUI light-guide plate, led by an end cap in the live phase colour.
 4. The trail window: a phase-painted light curtain of the last 120 trail samples behind the Blender ego arrow, seen from an orbit camera pitched 55° on the car's right, plus a dashed 1.5 s predicted arc.
 5. Shy power / torque (derived) / boost tiles, and the logo zone.

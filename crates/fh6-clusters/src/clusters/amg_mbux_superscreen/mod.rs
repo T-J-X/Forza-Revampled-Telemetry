@@ -166,6 +166,11 @@ const LENS_GAIN: f32 = 1.0;
 /// Peak of the glow kept inside the lens round the glyph.
 const GEAR_GLOW: f32 = 0.1;
 const SHEEN_SLIDE: f32 = 170.0;
+/// The part of `sheen.png` its softbox lights (local px, before the slide).
+const SHEEN_BOX: Rect = Rect {
+    min: vec2(-370.0, -318.0),
+    max: vec2(310.0, -50.0),
+};
 /// The ambient light guide: level at rest and added at full pedal.
 const GUIDE_LEVEL: [f32; 2] = [0.25, 0.55];
 /// Bar: base light in a lit cell, the light-guide plate's share, its tile size (px).
@@ -758,15 +763,15 @@ impl AmgMbuxSuperscreen {
             p.clip(PANE, PANE_R);
             p.set_blend(BlendMode::Add);
             let rect = Rect::from_points(PANE.min + vec2(dx, 0.0), PANE.max + vec2(dx, 0.0));
+            // Only the region the softbox's reflection lights is filled (the rest is black).
+            let lit = Rect::from_points(SHEEN_BOX.min + vec2(dx, 0.0), SHEEN_BOX.max + vec2(dx, 0.0));
             p.fill(
-                &Shape::rect(PANE),
+                &Shape::rect(lit),
                 ImagePaint::new(sheen, rect).tint(Color::WHITE.with_alpha(SHEEN_ALPHA)),
             );
         });
     }
 
-    /// The ambient light guide in the trim strip: live data in the material itself. It glows in
-    /// the phase colour, brighter with the pedal that sets the phase.
     /// The light guide's level and colour: the phase colour, brighter with its pedal.
     fn guide_light(&self, pal: &Palette) -> (f32, Color) {
         let pedal = match self.phase_now {
@@ -778,6 +783,8 @@ impl AmgMbuxSuperscreen {
         (level, self.phase_now.color(pal))
     }
 
+    /// The ambient light guide in the trim strip: live data in the material itself. It glows in
+    /// the phase colour, brighter with the pedal that sets the phase.
     fn draw_guide(&self, p: &mut Painter<'_>, pal: &Palette) {
         let (level, col) = self.guide_light(pal);
         let shape = Shape::round_rect(GUIDE.expand(-1.0), 3.0);
