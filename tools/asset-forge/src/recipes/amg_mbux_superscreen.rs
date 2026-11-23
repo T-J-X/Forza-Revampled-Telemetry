@@ -3,34 +3,36 @@
 //! with the cluster's own ledger (`ASSETS.md` there; the shared ledger is not touched).
 //!
 //! - **Blender, `hardware_l160.png` / `hardware_l110.png`:** the whole cockpit envelope as one
-//!   physical object, modelled to the cluster's layout and rendered in Cycles: a black glass slab
-//!   with a clear-coated, bevelled edge, set in a brushed aluminium trim with a rounded edge; on
-//!   the glass a raised brushed-titanium performance-bar extrusion carrying 40 bevelled clear
-//!   glass cells, 11 smoked-glass diamond LED caps in polished chrome bezels, the brushed
-//!   aluminium bezel ring of the gear lens and the polished rim of the trail window. Top-down
-//!   and orthographic at 2 px per local px, downsampled 2:1, once per key-light azimuth; the
-//!   cluster blends the two with lateral G and draws every live value on top.
-//! - **Blender, `sheen.png`:** the glass slab's own reflection of a diagonal studio softbox and
-//!   strip (roughness-blurred, fresnel-weighted), rendered alone over black. The cluster adds it
-//!   clipped to the glass and slides it with lateral G, so the "curved" sheet catches the light.
+//!   physical object, modelled to the cluster's layout and rendered in Cycles: a black glass pane
+//!   with a clear-coated bevelled edge and a ceramic frit band printed round it; under it a
+//!   brushed aluminium trim strip holding a frosted acrylic light guide; on the glass a dark
+//!   brushed-titanium performance-bar extrusion carrying 40 bevelled glass cells, 11 gloss-black
+//!   diamond LED caps in gunmetal bezels, the gunmetal bezel of the gear lens and the rim of the
+//!   trail window. Top-down and orthographic at 2 px per local px, downsampled 2:1, once per
+//!   key-light azimuth; the cluster blends the two with lateral G and draws every live value on
+//!   top.
+//! - **Blender, `sheen.png`:** the pane's own reflection of one soft-edged studio softbox
+//!   (roughness-blurred, fresnel-weighted), rendered alone over black. The cluster adds it clipped
+//!   to the pane and slides it with lateral G.
 //! - **ComfyUI, brushed aluminium (`brushed_alu.png`, build input):** a seamless SDXL macro of
 //!   brushed aluminium, reduced to luminance and stretched; it drives the roughness and bump of
-//!   the trim, the bezel ring and the bar extrusion inside the hardware render, so the grain is
-//!   part of the rendered metal.
-//! - **Blender, `gear_lens_l160.png` / `gear_lens_l110.png`:** the Ø280 gear lens as a real
-//!   plano-convex sapphire lens (sagitta 42 px, a 6 px ground edge), Cycles, top-down and
-//!   orthographic over a matte black backing, once per key-light azimuth (−160° and −110°, the
-//!   virtual light's ±25° swing). What the camera sees through the dome is black, so each render
-//!   is the lens's own light only (specular crescent, fresnel rim, the refracted ring of the key
-//!   strip at the edge). The cluster adds it over the gear glyph and blends the two lights with
-//!   lateral G, so the gear sits *under* real glass.
+//!   the trim strip, the bezels and the bar extrusion inside the hardware render.
+//! - **ComfyUI, ceramic frit (`frit.png`, build input):** a seamless SDXL macro of a printed frit
+//!   dot pattern; thresholded to its brightest dots it drives the colour and roughness of the
+//!   frit band inside the hardware render.
+//! - **Blender, `gear_lens_l160.png` / `gear_lens_l110.png`:** the Ø260 gear lens as a real
+//!   plano-convex sapphire lens, Cycles, top-down and orthographic over a matte black backing,
+//!   once per key-light azimuth (−160° and −110°, the virtual light's ±25° swing). What the
+//!   camera sees through the dome is black, so each render is the lens's own light only
+//!   (softbox crescent, fresnel rim). The cluster adds it over the gear glyph and blends the two
+//!   lights with lateral G, so the gear sits *under* real glass.
 //! - **Blender, `ego_arrow.glb`:** the ego chevron of the trail map as a faceted, chamfered
 //!   delta arrowhead (4.4 × 2.6 × 0.55 m, nose to glTF +Z, Y up, ground at 0), drawn by the kit's
 //!   mesh pass in the map's orbit camera and tinted with the brand colour.
 //! - **ComfyUI, `lightguide.png`:** a seamless macro of an edge-lit acrylic light guide's
 //!   laser-etched extraction dots (SDXL base 1.0 + 4x-UltraSharp), reduced to luminance with the
-//!   blacks crushed. The cluster runs it through the lit cells of the performance bar, so the bar
-//!   reads as a Mercedes ambient light guide (light extracted dot by dot) instead of flat paint.
+//!   blacks crushed. The cluster runs it through the lit cells of the performance bar and the
+//!   trim strip's light guide, so both read as Mercedes ambient light (extracted dot by dot).
 use crate::blender;
 use crate::comfy::{self, Comfy};
 use crate::ctx::Ctx;
@@ -93,9 +95,9 @@ const TRAIL: [f32; 5] = [0.0, 134.0, 688.0, 92.0, 12.0];
 /// sRGB level of the hardware render taken back to black (the glass's faint world floor).
 const HW_BLACK_FLOOR: f32 = 0.035;
 /// The sheen emitters: angle (degrees) and per band (offset from the glass centre, width, strength).
-const SHEEN_ANGLE: f32 = -28.0;
+const SHEEN_ANGLE: f32 = -8.0;
 /// One soft softbox (offset x, width, strength, length, offset y from the pane centre; local px).
-const SHEEN_BANDS: [[f32; 5]; 1] = [[-60.0, 300.0, 2.0, 700.0, -170.0]];
+const SHEEN_BANDS: [[f32; 5]; 1] = [[-40.0, 640.0, 1.6, 150.0, -175.0]];
 
 /// The ceramic frit plate (build input of the hardware render).
 const FRIT_PROMPT: &str = "seamless macro photograph of a black ceramic frit dot pattern printed on automotive glass, regular halftone grid of small matte dots, flat even lighting, grey dots on black, crisp, ultra detailed";
@@ -273,7 +275,7 @@ def band(name, outer, inner, z, mat):
     ob.data.materials.append(mat)
     return ob
 
-alu = brushed('alu', (0.5, 0.51, 0.53), 0.16, 0.36, 240.0, 0.35)
+alu = brushed('alu', (0.32, 0.325, 0.34), 0.18, 0.38, 240.0, 0.35)
 gun = brushed('gunmetal', (0.2, 0.205, 0.215), 0.24, 0.42, 200.0, 0.3)
 ti = brushed('titanium', (0.025, 0.026, 0.03), 0.35, 0.6, 180.0, 0.25)
 black_glass, _, _ = principled('black_glass', (0.002, 0.002, 0.003), rough=0.05, ior=1.52, coat=1.0)
@@ -281,8 +283,8 @@ black_glass, _, _ = principled('black_glass', (0.002, 0.002, 0.003), rough=0.05,
 # so the sheet stays OLED black); its bevelled edge is clear-coated glass that catches the light.
 glass_face, _, _ = principled('glass_face', (0.0, 0.0, 0.0), rough=0.35, ior=1.52, spec=0.02)
 smoke, _, _ = principled('smoke', (0.004, 0.004, 0.005), rough=0.08, ior=1.52, spec=0.1)
-clear, _, _ = principled('clear', (0.12, 0.13, 0.15), rough=0.02, ior=1.5, trans=1.0, spec=0.1)
-acrylic, _, _ = principled('acrylic', (0.035, 0.04, 0.045), rough=0.35, ior=1.49, spec=0.35)
+clear, _, _ = principled('clear', (0.012, 0.013, 0.016), rough=0.45, ior=1.5, spec=0.04)
+acrylic, _, _ = principled('acrylic', (0.012, 0.013, 0.015), rough=0.35, ior=1.49, spec=0.2)
 matte, _, _ = principled('matte', (0.0, 0.0, 0.0), rough=1.0, spec=0.0)
 frit = frit_mat()
 
@@ -311,7 +313,7 @@ lx, ly, lri, lro = ARGS['lens']
 ring('lens_bezel', lx, ly, lro * P, lri * P, 0.07, 0.022, Z0, gun)
 plate('lens_well', [(X(lx) + x, Y(ly) + y) for (x, y) in outline('ellipse', 2.0 * lri * P, 2.0 * lri * P, segs=64)], 0.002, 0.0, Z0, matte, segs=1)
 TR = ARGS['trail']
-plate('trail_rim', rr(*TR, segs=12), 0.01, 0.005, Z0, gun, segs=4)
+plate('trail_rim', rr(*TR, segs=12), 0.01, 0.005, Z0, ti, segs=4)
 plate('trail_well', rr(TR[0], TR[1], TR[2] - 8.0, TR[3] - 8.0, max(TR[4] - 4.0, 1.0), segs=12), 0.012, 0.0, Z0, matte, segs=1)
 
 studio_world(sc, strength=float(ARGS.get('world', 0.08)), visible=False)
@@ -454,7 +456,7 @@ for f in lens.data.polygons:
 m, nt = new_mat('sapphire')
 bsdf = node(nt, 'ShaderNodeBsdfPrincipled')
 bsdf.inputs['Base Color'].default_value = (0.92, 0.96, 1.0, 1.0)
-bsdf.inputs['Roughness'].default_value = 0.015
+bsdf.inputs['Roughness'].default_value = 0.05
 bsdf.inputs['IOR'].default_value = 1.77
 for name, value in (('Transmission Weight', 1.0), ('Transmission', 1.0)):
     try:
@@ -650,8 +652,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "cells": [CELLS.0, CELLS.1, CELLS.2, CELLS.3, CELLS.4],
         "diamonds": [DIAMONDS.0, DIAMONDS.1, DIAMONDS.2, DIAMONDS.3, DIAMONDS.4],
         "lens": LENS, "trail": TRAIL,
-        "brushed": brushed_path.to_string_lossy(), "frit": frit_path.to_string_lossy(), "frit_level": 0.07,
-        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.12, "key_el": 32.0, "top": 1200.0,
+        "brushed": brushed_path.to_string_lossy(), "frit": frit_path.to_string_lossy(), "frit_level": 0.035,
+        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.12, "key_el": 32.0, "top": 700.0,
         "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
     });
     println!("  blender hardware");
@@ -662,7 +664,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let hw = hardware_plate(&raw);
         let bytes = img::save_png(&hw, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: a black glass pane (clear-coated 1.6 px bevel) with a 14 px ceramic frit band printed round it (`frit.png`), a brushed aluminium trim strip under it holding a frosted acrylic light guide, a dark brushed titanium bar extrusion with 40 glass cells, 11 gloss-black diamond caps in gunmetal bezels, a gunmetal lens bezel (Ø272/Ø260, 2.2 px bevels), a gunmetal trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW), a 1.2 kW strip light over the trim strip; orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
+            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: a black glass pane (clear-coated 1.6 px bevel) with a 14 px ceramic frit band printed round it (`frit.png`), a brushed aluminium trim strip under it holding a frosted acrylic light guide, a dark brushed titanium bar extrusion with 40 glass cells, 11 gloss-black diamond caps in gunmetal bezels, a gunmetal lens bezel (Ø272/Ø260, 2.2 px bevels), a dark titanium trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW), a 0.7 kW strip light over the trim strip; orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
             hw.w,
             hw.h,
             bytes / 1024
@@ -705,7 +707,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let lens = lens_light(&raw);
         let bytes = img::save_png(&lens, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS plano-convex sapphire (IOR 1.77, roughness 0.015) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; key strip at {az}° 38° up (2600 W), cool rim strip opposite 12° up (900 W); orthographic top-down, Cycles 256 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: crescent, fresnel rim, refracted key ring); blended with the other light by lateral G |",
+            "| `{file}` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::GEAR_LENS plano-convex sapphire (IOR 1.77, roughness 0.05) Ø{LENS_D} px, sagitta 42 px, 6 px edge, over a matte black backing; key strip at {az}° 38° up (2600 W), cool rim strip opposite 12° up (900 W); orthographic top-down, Cycles 256 spp + denoise, AgX, scale {LENS_SCALE} px per local px; post: alpha premultiplied, blacks below {LENS_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | added over the gear glyph (the lens's own light: crescent, fresnel rim, refracted key ring); blended with the other light by lateral G |",
             lens.w,
             lens.h,
             bytes / 1024

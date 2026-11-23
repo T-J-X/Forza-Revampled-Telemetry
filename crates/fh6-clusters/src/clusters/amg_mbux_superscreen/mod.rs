@@ -3,34 +3,43 @@
 //!
 //! "Pillar-to-pillar black glass": the cockpit envelope is one physical object, modelled to this
 //! layout in Blender and rendered in Cycles (`assets/clusters/amg_mbux_superscreen/`). A black,
-//! clear-coated glass slab sits in a brushed aluminium trim; on the glass stand a brushed titanium
-//! performance-bar extrusion with 40 bevelled clear glass cells, 11 smoked-glass diamond LED caps
-//! in chrome bezels, the brushed aluminium bezel of the gear lens and the polished rim of the
-//! trail window. The render exists once per key-light azimuth and the two are blended with
-//! lateral G (the virtual light); a separately rendered glass sheen slides across the sheet with
-//! lateral G. Every live value is light drawn on top of that hardware:
-//! - Rank 1: the gear (Saira Condensed 700, cap 200) under a real plano-convex sapphire lens
-//!   (Blender, Ø280, its crescent and fresnel rim added over the glyph), and the 11 diamonds lit
-//!   inside their smoked caps (converging fill; only they strobe at the limiter).
-//! - Rank 2: the light speed (Saira 200, cap 112) on the glass to the left of the lens.
+//! clear-coated glass pane carries a ceramic frit band printed round its edge (ComfyUI frit
+//! plate); under it sits a brushed aluminium trim strip (ComfyUI brushed plate) holding a frosted
+//! acrylic light guide. On the glass stand a dark brushed-titanium performance-bar extrusion with
+//! 40 bevelled glass cells, 11 gloss-black diamond LED caps in gunmetal bezels, the gunmetal bezel
+//! of the gear lens and the rim of the trail window. The render exists once per key-light azimuth
+//! and the two are blended with lateral G (the virtual light); a separately rendered glass sheen
+//! slides across the pane with lateral G. Every live value is light drawn on that hardware:
+//! - Rank 1: the gear (Saira Condensed 700, cap 180) under a real plano-convex sapphire lens
+//!   (Blender, Ø260, its crescent and fresnel rim added over the glyph, which darkens towards the
+//!   rim), and the 11 diamonds lit inside their caps (converging fill; only they strobe at the
+//!   limiter, white-hot cores).
+//! - Rank 2: the speed (Saira 300, cap 112, no bloom) to the left of the lens, its unit
+//!   right-aligned under the digit cells.
 //! - Rank 3: the performance bar: the glass cells fill left to right from idle to the car's shift
 //!   rpm in `primary`, light extracted through each cell by the ComfyUI light-guide plate, led by
 //!   a phase-coloured end cap.
 //! - Rank 4: the trail window: the last 120 trail samples rise as a light curtain behind the
 //!   Blender ego arrow, seen from an orbit camera pitched 55° down on the car's right side
-//!   (heading right: the window is 680 × 116, so the trail's length runs along its width). Each
-//!   sample keeps the phase recorded there (`primary` on power, `ink` coasting, `warning` under
-//!   braking); curtain height is elevation change. A dashed 1.5 s predicted arc leads ahead.
+//!   (heading right: the window is 680 × 84, so the trail's length runs along its width, like a
+//!   glider flight-recorder replay). Each sample keeps the phase recorded there (`primary` on
+//!   power, `ink` coasting, `warning` under braking); curtain height is elevation change. The map
+//!   holds about 8 s of travel; a dashed 1.5 s predicted arc leads ahead.
+//! - The ambient light guide in the trim strip glows in the live phase colour, brighter with the
+//!   pedal that sets it: the material itself carries data.
 //! - Shy tiles on the right: power, torque (derived: power / engine speed) and boost, in
 //!   Titillium Web; the logo zone sits at the lower right.
 //!
 //! Signature moments:
-//! - **Phase-painted contrail:** braking points of the last corner stay amber-red in the curtain,
-//!   power points stay in the primary, and the bar's end cap shows the same phase live.
+//! - **Phase-painted contrail:** braking points of the last corner stay red in the curtain, power
+//!   points stay in the primary, and the bar's end cap and the light guide show the phase live.
 //! - **Limiter:** only the diamonds strobe (10 Hz, 50% duty, after a 100 ms hold; a breath in
 //!   reduced-flash mode); the bar holds full and the lens rim holds a steady `shift`.
 //! - **Gear change:** the tokens' 1.12 → 1.0 glyph entry and a light sweep across the lens bezel
 //!   (left to right on an upshift).
+//!
+//! OLED care: the whole object orbits by at most 3 × 2 px over minutes; the pane is true black
+//! outside its rims, frit print and sheen.
 //!
 //! Telemetry honesty: the trail is dead-reckoned from verified signals only (speed, the velocity
 //! vector for body slip, lateral acceleration for the turn rate ω = a_lat / v, and the local
@@ -41,14 +50,15 @@
 //!
 //! | Zone | Element | Cockpit |
 //! |---|---|---|
-//! | — | trim · glass (Blender) | (−716, −318)–(716, 236) r 34 · (−704, −306)–(704, 224) r 24 |
-//! | Z1 | 11 diamonds | y −282, pitch 60, caps 28 px (lit core 22 px) |
-//! | Z3 | performance bar | housing 1152 × 32 at (0, −242), 40 cells 24 × 18, pitch 28 |
-//! | Z1 | gear lens | Ø280 at (0, −66), bezel Ø308, gear cap 200 |
-//! | Z2 | speed · unit | cap 112 at (−420, −110) · cap 22 at (−420, −24) |
-//! | Z4 | shy tiles | x 300..660, rows y −196 / −118 / −40 |
-//! | Z4 | trail window | interior (−340, 98)–(340, 214) r 8 |
-//! | Z5 | logo zone | (480, 174)–(690, 212) |
+//! | — | pane · frit (Blender) | (−716, −318)–(716, 204) r 28 · 14 px band |
+//! | — | trim strip · light guide | (−700, 212)–(700, 236) · (−640, 220)–(640, 228) |
+//! | Z1 | 11 diamonds | y −278, pitch 60, caps 28 px (lit core 22 px) |
+//! | Z3 | performance bar | housing 1152 × 26 at (0, −233), 40 cells 24 × 18, pitch 28 |
+//! | Z1 | gear lens | Ø260 at (0, −64), bezel Ø272, gear cap 180 |
+//! | Z2 | speed · unit | cap 112 at (−420, −100) · cap 22, top y −22, right-aligned |
+//! | Z4 | shy tiles | x 300..660, rows y −172 / −106 / −40 |
+//! | Z4 | trail window | interior (−340, 92)–(340, 176) r 8 |
+//! | Z5 | logo zone | (480, 138)–(690, 176) |
 //!
 //! The hood view (forced only; the hood default is `Gt7HoodPro`) draws the same object at 70%.
 use crate::common::hero_gear::HeroGear;
@@ -150,9 +160,11 @@ const ORBIT_S: [f32; 2] = [240.0, 170.0];
 const LIGHT_LO_DEG: f32 = -160.0;
 const LIGHT_SPAN_DEG: f32 = 50.0;
 /// Sheen: peak opacity and how far it slides at 1.5 g (px).
-const SHEEN_ALPHA: f32 = 0.3;
+const SHEEN_ALPHA: f32 = 0.2;
 /// The lens renders' gain over the glyph.
-const LENS_GAIN: f32 = 0.7;
+const LENS_GAIN: f32 = 0.55;
+/// Peak of the glow kept inside the lens round the glyph.
+const GEAR_GLOW: f32 = 0.1;
 const SHEEN_SLIDE: f32 = 170.0;
 /// The ambient light guide: level at rest and added at full pedal.
 const GUIDE_LEVEL: [f32; 2] = [0.25, 0.55];
@@ -160,8 +172,7 @@ const GUIDE_LEVEL: [f32; 2] = [0.25, 0.55];
 const CELL_BASE: f32 = 0.7;
 const CELL_GUIDE: f32 = 0.9;
 const GUIDE_TILE: f32 = 56.0;
-/// The diamonds' strobe: the off phase keeps 25% of `shift`; full `shift` is held this long.
-const STROBE_FLOOR: f32 = 0.25;
+/// The diamonds hold full `shift` this long before the strobe starts (s).
 const STROBE_HOLD_S: f32 = 0.1;
 /// The limiter cue ramps the lens rim in over this time (s).
 const LOCK_RAMP_S: f32 = 0.06;
@@ -202,6 +213,9 @@ const CURTAIN_MAX: f32 = 5.0;
 /// Curtain luminance (≤ 35%) and the head's ramp.
 const CURTAIN_LUM: f32 = 0.3;
 const HEAD_POINTS: usize = 6;
+/// Curtain sliver spacing (px) and the most slivers drawn per frame.
+const CURTAIN_SLIVER: f32 = 3.0;
+const MAX_SLIVERS: usize = 260;
 /// Ego arrow length in map units (the glb is 4.4 m long).
 const EGO_UNITS: f32 = 2.4;
 const EGO_GLB_LEN: f32 = 4.4;
@@ -507,7 +521,8 @@ impl AmgMbuxSuperscreen {
         }
         let t = self.lock.held() - STROBE_HOLD_S;
         let on = t < 0.0 || (t * 10.0).fract() < 0.5;
-        Some(if on { pal.shift } else { pal.shift.fade(STROBE_FLOOR) })
+        // The off phase is fully unlit, so the strobe has full depth.
+        on.then_some(pal.shift)
     }
 }
 
@@ -663,14 +678,15 @@ impl AmgMbuxSuperscreen {
                 self.phase_now.color(pal).lerp(roles.ink, 0.25),
             );
         }
-        self.gear.draw(p, LENS_C, self.faces.gear, GEAR_CAP, pal);
-        // The optical fall-off of the lens: the glyph darkens towards the rim.
+        // The light guide's core line, so the phase colour stays saturated.
+        let (level, col) = self.guide_light(pal);
         p.fill(
-            &Shape::circle(LENS_C, LENS_R),
-            Gradient::radial(LENS_C, LENS_R)
-                .stop(0.0, roles.oled_black.with_alpha(0.0))
-                .stop(0.8, roles.oled_black.with_alpha(0.0))
-                .stop(1.0, roles.oled_black.with_alpha(0.65)),
+            &Shape::line(
+                vec2(GUIDE.min.x + 6.0, GUIDE.center().y),
+                vec2(GUIDE.max.x - 6.0, GUIDE.center().y),
+                3.0,
+            ),
+            col.fade(0.5 * level),
         );
         let lock = self.lock.level();
         if lock > 0.002 {
@@ -751,14 +767,19 @@ impl AmgMbuxSuperscreen {
 
     /// The ambient light guide in the trim strip: live data in the material itself. It glows in
     /// the phase colour, brighter with the pedal that sets the phase.
-    fn draw_guide(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The light guide's level and colour: the phase colour, brighter with its pedal.
+    fn guide_light(&self, pal: &Palette) -> (f32, Color) {
         let pedal = match self.phase_now {
             Phase::Brake => self.sig.brake,
             Phase::Power => self.sig.throttle,
             Phase::Coast => 0.0,
         };
         let level = GUIDE_LEVEL[0] + GUIDE_LEVEL[1] * finite(pedal).clamp(0.0, 1.0);
-        let col = self.phase_now.color(pal);
+        (level, self.phase_now.color(pal))
+    }
+
+    fn draw_guide(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let (level, col) = self.guide_light(pal);
         let shape = Shape::round_rect(GUIDE.expand(-1.0), 3.0);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
@@ -844,6 +865,26 @@ impl AmgMbuxSuperscreen {
     /// bezel sweep on a gear change.
     fn draw_lens(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
+        // The glyph is not bloomed (light cannot leave a bezelled lens): a soft glow is kept
+        // inside the lens instead, then the optical fall-off darkens it towards the rim.
+        self.gear.draw(p, LENS_C, self.faces.gear, GEAR_CAP, pal);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            p.fill(
+                &Shape::circle(LENS_C, LENS_R),
+                Gradient::radial(LENS_C, LENS_R)
+                    .stop(0.0, self.gear.color(pal).fade(GEAR_GLOW))
+                    .stop(0.6, self.gear.color(pal).fade(GEAR_GLOW * 0.35))
+                    .stop(1.0, self.gear.color(pal).fade(0.0)),
+            );
+        });
+        p.fill(
+            &Shape::circle(LENS_C, LENS_R),
+            Gradient::radial(LENS_C, LENS_R)
+                .stop(0.0, roles.oled_black.with_alpha(0.0))
+                .stop(0.8, roles.oled_black.with_alpha(0.0))
+                .stop(1.0, roles.oled_black.with_alpha(0.65)),
+        );
         let half = LENS_R + LENS_MARGIN;
         let rect = Rect::from_center_size(LENS_C, Vec2::splat(half * 2.0));
         if let Some([a, b]) = self.art.lens {
@@ -1025,6 +1066,7 @@ impl AmgMbuxSuperscreen {
                 }
             };
             let mut prev: Option<(Vec2, Vec2)> = None;
+            let mut slivers = 0usize;
             for k in (0..count).rev() {
                 let (pt, phase) = tr.get(k);
                 let car = tr.car_frame(pt);
@@ -1037,13 +1079,32 @@ impl AmgMbuxSuperscreen {
                 let col = phase.color(pal);
                 let l = lum(k);
                 if let Some((qg, qt)) = prev {
-                    let quad = [qg, pg, pt2, qt];
-                    p.fill(
-                        &Shape::Polygon { points: &quad },
-                        Gradient::linear((qt + pt2) * 0.5, (qg + pg) * 0.5)
-                            .stop(0.0, col.intensity(l * 0.6))
-                            .stop(1.0, col.intensity(l * 0.08)),
-                    );
+                    // The curtain as butt-capped vertical slivers about 3 px apart, each with one
+                    // vertical gradient: no polygon diagonals, so no facets on short histories.
+                    let span = (pt2.x - qt.x).abs().max((pg.x - qg.x).abs());
+                    let steps = ((span / CURTAIN_SLIVER).ceil() as usize).clamp(1, 24);
+                    let w = (span / steps as f32 + 0.8).max(1.0);
+                    for s in 0..steps {
+                        if slivers >= MAX_SLIVERS {
+                            break;
+                        }
+                        slivers += 1;
+                        let u = (s as f32 + 0.5) / steps as f32;
+                        let top = qt + (pt2 - qt) * u;
+                        let ground = qg + (pg - qg) * u;
+                        p.fill(
+                            &Shape::Line {
+                                a: top,
+                                b: ground,
+                                width_a: w,
+                                width_b: w,
+                                cap: Cap::Butt,
+                            },
+                            Gradient::linear(top, ground)
+                                .stop(0.0, col.intensity(l * 0.6))
+                                .stop(1.0, col.intensity(l * 0.08)),
+                        );
+                    }
                     p.fill(
                         &Shape::Line {
                             a: qt,
