@@ -53,10 +53,10 @@ bsdf = node(nt, 'ShaderNodeBsdfPrincipled')
 lk(nt, bsdf.outputs[0], out.inputs['Surface'])
 bsdf.inputs['Base Color'].default_value = (0.035, 0.036, 0.040, 1.0)
 bsdf.inputs['Metallic'].default_value = 1.0
-bsdf.inputs['Roughness'].default_value = 0.30
+bsdf.inputs['Roughness'].default_value = 0.14
 for key in ('Anisotropic', 'Specular Anisotropic'):
     if key in bsdf.inputs:
-        bsdf.inputs[key].default_value = 0.92
+        bsdf.inputs[key].default_value = 0.97
 # Radial brushing: the tangent runs round the centre, so the grooves' highlight stands as a
 # radial bar toward the light (the sunray flash).
 tg = node(nt, 'ShaderNodeTangent')
@@ -73,8 +73,8 @@ lk(nt, sep.outputs['Y'], at.inputs[0])
 lk(nt, sep.outputs['X'], at.inputs[1])
 cx = math_node(nt, 'COSINE', at.outputs[0])
 sx = math_node(nt, 'SINE', at.outputs[0])
-cxs = math_node(nt, 'MULTIPLY', cx, None, vb=520.0)
-sxs = math_node(nt, 'MULTIPLY', sx, None, vb=520.0)
+cxs = math_node(nt, 'MULTIPLY', cx, None, vb=1400.0)
+sxs = math_node(nt, 'MULTIPLY', sx, None, vb=1400.0)
 cmb = node(nt, 'ShaderNodeCombineXYZ')
 lk(nt, cxs, cmb.inputs[0])
 lk(nt, sxs, cmb.inputs[1])
@@ -82,9 +82,9 @@ nz = node(nt, 'ShaderNodeTexNoise')
 nz.inputs['Scale'].default_value = 1.0
 nz.inputs['Detail'].default_value = 3.0
 lk(nt, cmb.outputs[0], nz.inputs['Vector'])
-rough = math_node(nt, 'MULTIPLY_ADD', nz.outputs['Fac'], None, vb=0.16)
+rough = math_node(nt, 'MULTIPLY_ADD', nz.outputs['Fac'], None, vb=0.30)
 rough_n = rough.node
-rough_n.inputs[2].default_value = 0.22
+rough_n.inputs[2].default_value = 0.02
 lk(nt, rough, bsdf.inputs['Roughness'])
 grain = node(nt, 'ShaderNodeTexNoise')
 grain.inputs['Scale'].default_value = 900.0
@@ -100,8 +100,9 @@ gpu_cycles(sc, samples=int(ARGS.get('samples', 256)), denoise=True)
 sc.render.film_transparent = True
 view(sc, 'Standard')
 studio_world(sc, strength=0.04, hdri='studio.exr', rotation=0.0, visible=False)
-# The key at the tokens' rest light: azimuth upper left, 40 deg elevation, a long softbox.
-area_light('key', (-1.35, 1.35, 1.6), (0, 0, 0), 0.6, 220.0, size_y=2.4)
+# The key at the tokens' rest light: azimuth upper left, 40 deg elevation, a small softbox so
+# the sunray flash stays a narrow bar (about +-12 deg).
+area_light('key', (-1.35, 1.35, 1.6), (0, 0, 0), 0.18, 120.0, size_y=0.35)
 save(sc, os.path.join(OUT, 'sunray_face_lit.png'), depth='16', mode='RGBA')
 done()
 "#;
@@ -145,7 +146,7 @@ fn face(ctx: &mut Ctx) -> Result<()> {
         recipes::PRELUDE.as_bytes(),
         SUNRAY_FACE.as_bytes(),
         params.to_string().as_bytes(),
-        b"post-v1",
+        b"post-v3",
     ]);
     ctx.job("porsche_analog/sunray_face", &fp, |ctx| {
         let out = ctx.scratch("porsche_analog")?;
@@ -157,7 +158,7 @@ fn face(ctx: &mut Ctx) -> Result<()> {
         let spec = Spec::new(
             "porsche_analog",
             "color",
-            format!("blender:porsche_analog::SUNRAY_FACE (Cycles, anisotropic radial brushing, key at the rest light) seed={FACE_SEED}"),
+            format!("blender:porsche_analog::SUNRAY_FACE (Cycles, anisotropic 0.97 radial brushing, roughness 0.02-0.32 striations at 1400 per turn, key at the rest light) seed={FACE_SEED}"),
             CLUSTERS,
         )
         .alpha("additive")

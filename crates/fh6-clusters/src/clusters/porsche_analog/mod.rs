@@ -127,6 +127,16 @@ const DYNO_THROTTLE: f32 = 0.95;
 const DYNO_MIN_RPM: f32 = 1500.0;
 /// A lit jewel's analytic glow (sigma, intensity): no bloom pass.
 const JEWEL_GLOW: (f32, f32) = (5.0, 0.55);
+/// The crescent band of the lens that shows the reflection plate (radii) and its half span.
+const REFLECTION_BAND: (f32, f32) = (66.0, 93.0);
+/// See [`REFLECTION_BAND`].
+const REFLECTION_HALF_DEG: f32 = 48.0;
+/// The crisp softbox highlight on the dome: size, distance from the centre and level on screen.
+const SOFTBOX: Vec2 = vec2(50.0, 16.0);
+/// See [`SOFTBOX`].
+const SOFTBOX_RADIUS: f32 = 82.0;
+/// See [`SOFTBOX`].
+const SOFTBOX_LEVEL: f32 = 0.10;
 /// The rest azimuth of the virtual light (tokens `light`), at which both assets were lit.
 const REST_LIGHT_DEG: f32 = -135.0;
 /// Peak of the Blender sunray face as seen on screen (family: <= 20%; critique: <= 12%).
@@ -832,18 +842,33 @@ impl PorscheAnalog {
                 .stop(1.0, roles.oled_black),
         );
 
-        // The ComfyUI studio reflection (asset) in the dome, turning with the light.
-        if let Some(img) = self.reflection {
-            p.scoped(|p| {
-                p.rotate_about(light - deg(REST_LIGHT_DEG), c);
-                p.set_blend(BlendMode::Add);
+        // The dome reflects a studio on its light side only, turning with the light, and never over
+        // the glyph: the ComfyUI plate (asset) in the crescent band, then one crisp softbox highlight.
+        p.scoped(|p| {
+            p.rotate_about(light - deg(REST_LIGHT_DEG), c);
+            p.set_blend(BlendMode::Add);
+            let (r0, r1) = REFLECTION_BAND;
+            if let Some(img) = self.reflection {
                 let rect = Rect::from_center_size(c, Vec2::splat(g.lens_r * 2.0));
                 p.fill(
-                    &Shape::circle(c, g.lens_r - 2.0),
+                    &Shape::arc(
+                        c,
+                        (r0 + r1) * 0.5,
+                        r1 - r0,
+                        deg(REST_LIGHT_DEG - REFLECTION_HALF_DEG),
+                        deg(REFLECTION_HALF_DEG * 2.0),
+                        Cap::Round,
+                    ),
                     ImagePaint::new(img, rect).tint(roles.ink.with_alpha(srgb_to_linear(REFLECTION_LEVEL))),
                 );
-            });
-        }
+            }
+            let at = Vec2::polar(c, SOFTBOX_RADIUS, deg(REST_LIGHT_DEG));
+            p.rotate_about(deg(REST_LIGHT_DEG + 90.0), at);
+            p.fill(
+                &Shape::round_rect(Rect::from_center_size(at, SOFTBOX), SOFTBOX.y * 0.5),
+                roles.rim_specular.with_alpha(srgb_to_linear(SOFTBOX_LEVEL)),
+            );
+        });
 
         // Domed sapphire: fresnel toward the lens edge (to 40/255), the 18/255 crescent toward
         // the light and a weak counter-crescent; a 1 px inverted inner rim.
@@ -1173,6 +1198,21 @@ mod tests {
                     "corner at {ang} of {gap} ({pct})"
                 );
             }
+        }
+    }
+
+    /// The softbox highlight stays inside the lens and above the gear glyph (cap 140, about
+    /// 100 px wide) at the rest light.
+    #[test]
+    fn the_softbox_clears_the_glyph_and_stays_in_the_lens() {
+        let at = Vec2::polar(Vec2::ZERO, SOFTBOX_RADIUS, deg(REST_LIGHT_DEG));
+        let t = Vec2::from_angle(deg(REST_LIGHT_DEG + 90.0));
+        let n = Vec2::from_angle(deg(REST_LIGHT_DEG));
+        for (a, b) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let q = at + t * (SOFTBOX.x * 0.5 * a) + n * (SOFTBOX.y * 0.5 * b);
+            assert!(q.length() < GEOM.lens_r - 1.0, "corner {q:?} outside the lens");
+            let glyph = Rect::from_center_size(Vec2::ZERO, vec2(100.0, GEOM.gear_cap));
+            assert!(!glyph.contains(q), "corner {q:?} on the glyph");
         }
     }
 
