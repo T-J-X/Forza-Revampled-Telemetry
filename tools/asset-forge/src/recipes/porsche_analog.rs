@@ -6,8 +6,8 @@
 //!   angular micro-striations, grain), one small key at the tokens' rest light plus a dim studio,
 //!   so the whole face shows grain and the flash is a narrow striated bar.
 //! - `bezel_ring.png`: the machined titanium ring, lathed in 3D: a polished 45° inner chamfer, a
-//!   concentric-brushed crown and a knurled outer band, under a studio HDRI and two softboxes.
-//!   One ring for the tach and both satellites (same inner / outer ratio).
+//!   concentric-brushed crown and a polished outer band (the 992's smooth ring), one directional key.
+//!   The tach's bezel.
 //! - `hub_collar.png`: the polished steel bearing collar round the sapphire hub lens.
 //! - `needle_plus.png` / `needle_minus.png`: the dauphine needle in 3D (two facets meeting on a
 //!   ridge, polished steel), lit from either side; the cluster cross-fades them by n·L so the
@@ -17,8 +17,9 @@
 //!
 //! ComfyUI (SDXL base 1.0 + 4x-UltraSharp):
 //! - `sapphire_reflection.png`: soft studio reflections for the hub lens's crescent.
-//! - `alcantara.png`: a seamless black Race-Tex (Alcantara) suede tile, baked onto the binnacle
-//!   cowl as `surround.png` with the cowl's light, seam and bezel shadows.
+//! - `alcantara.png` / `leather.png`: seamless black Race-Tex (Alcantara) suede and nappa leather
+//!   tiles (the two cowl trims), each baked onto the binnacle
+//!   cowl as `surround_racetex.png` / `surround_leather.png` with its light, seam and bezel shadows.
 //!
 //! Every file has a procedural fallback in the cluster when it is missing.
 use crate::comfy::{self, Comfy};
@@ -90,6 +91,17 @@ const PLATES: &[Plate] = &[
         gamma: 1.0,
         p99: Some(0.42),
         qa: "4096 px upscale resized to 1024, made seamless, high-passed to one grain deviation everywhere, 99th percentile at 42% on screen (the nap reads at 1080p, never a lifted panel)",
+    },
+    Plate {
+        name: "leather",
+        prompt: "flat top-down macro photograph of black Porsche interior nappa leather hide, very fine dense shallow grain like skin, tiny irregular creases, soft satin sheen, even diffuse light, uniform seamless material texture, sharp focus, monochrome",
+        negative: "stones, pebbles, gravel, rocks, beads, bubbles, droplets, scales, reptile, crocodile, large bumps, stitching, seam, wrinkles, fold, logo, text, watermark, frame, border, vignette, colour cast, lowres, blurry, jpeg artifacts",
+        seed: 7305,
+        size: 1024,
+        tile: true,
+        gamma: 1.0,
+        p99: Some(0.38),
+        qa: "4096 px upscale resized to 1024, made seamless, high-passed to one grain deviation everywhere, 99th percentile at 38% on screen (grain and creases read, never a lifted panel)",
     },
 ];
 
@@ -215,7 +227,7 @@ w = 1.0 - inner
 H = w * 0.55
 prof = []
 # Polished 45-degree inner chamfer (material 0), concentric-brushed crown (1), a small step and
-# a knurled outer band (2), rounded off at the outer edge.
+# a polished outer band (2), rounded off at the outer edge: the 992's smooth bright ring, no knurl.
 for i in range(9):
     t = i / 8.0
     prof.append((inner + w * 0.22 * t, H * (0.15 + 0.85 * t), 0))
@@ -226,8 +238,8 @@ prof.append((inner + w * 0.66, H * 0.86, 1))
 for i in range(1, 11):
     t = i / 10.0
     prof.append((inner + w * (0.66 + 0.34 * t), H * 0.86 * (1.0 - 0.55 * t ** 3), 2))
-mats = [metal('chamfer', (0.80, 0.80, 0.82), 0.06), metal('crown', (0.58, 0.59, 0.62), 0.30, aniso=0.85), metal('knurl', (0.42, 0.43, 0.45), 0.24)]
-lathe('bezel', prof, 1440, mats, teeth=400, knurl_from=inner + w * 0.67, amp=H * 0.06)
+mats = [metal('chamfer', (0.80, 0.80, 0.82), 0.06), metal('crown', (0.58, 0.59, 0.62), 0.30, aniso=0.85), metal('outer', (0.62, 0.63, 0.66), 0.08)]
+lathe('bezel', prof, 1440, mats)
 ortho_cam(sc, 2.0 * margin)
 gpu_cycles(sc, samples=int(ARGS.get('samples', 192)), denoise=True)
 sc.render.film_transparent = True
@@ -298,6 +310,46 @@ for side, ly in (('plus', -1.0), ('minus', 1.0)):
     # Screen +y (the cluster's +perp side) is Blender -Y in this top view.
     area_light('key', (L * 0.4, ly * 60.0, 50.0), (L * 0.4, 0.0, 0.0), 40.0, 9.0e4)
     save(sc, os.path.join(OUT, 'needle_' + side + '_lit.png'), depth='16', mode='RGBA')
+done()
+"#;
+
+/// The flat cover glass of a flanking display: a black panel under glass, seen by a perspective
+/// camera, reflecting one large soft light above-left and a dim studio, so the glass shows a
+/// broad graded reflection across the panel. Params: `w`, `h`, `samples`, `seed`, `out`.
+pub const DISPLAY_GLASS: &str = r#"
+sx, sy = int(ARGS['w']), int(ARGS['h'])
+sc = reset()
+resolution(sc, sx, sy)
+aspect = sx / sy
+bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0, 0, 0))
+pane = bpy.context.active_object
+pane.scale = (aspect, 1.0, 1.0)
+m, nt = new_mat('glass')
+out = node(nt, 'ShaderNodeOutputMaterial')
+mix = node(nt, 'ShaderNodeMixShader')
+black = node(nt, 'ShaderNodeEmission')
+black.inputs['Strength'].default_value = 0.0
+gl = node(nt, 'ShaderNodeBsdfGlossy')
+gl.inputs['Roughness'].default_value = 0.32
+fr = node(nt, 'ShaderNodeFresnel')
+fr.inputs['IOR'].default_value = 1.52
+lk(nt, fr.outputs[0], mix.inputs[0])
+lk(nt, black.outputs[0], mix.inputs[1])
+lk(nt, gl.outputs[0], mix.inputs[2])
+lk(nt, mix.outputs[0], out.inputs['Surface'])
+pane.data.materials.append(m)
+cd = bpy.data.cameras.new('cam')
+cd.sensor_fit = 'HORIZONTAL'
+cd.lens = 18.0 * 1.2 / (0.5 * aspect) * 1.0
+cam = bpy.data.objects.new('cam', cd)
+cam.location = (0.0, 0.0, 1.2)
+link(cam)
+sc.camera = cam
+gpu_cycles(sc, samples=int(ARGS.get('samples', 128)), denoise=True)
+view(sc, 'Standard')
+studio_world(sc, strength=0.5, hdri='studio.exr', rotation=0.9, visible=False)
+area_light('wind', (-1.9, 1.5, 1.5), (0, 0, 0), 1.2, 220.0, size_y=0.5)
+save(sc, os.path.join(OUT, 'display_glass_lit.png'), depth='16', mode='RGB')
 done()
 "#;
 
@@ -431,7 +483,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &format!("{LATHE}\n{BEZEL}"),
         ring,
         0.72,
-        "blender:porsche_analog::BEZEL (lathed titanium: polished 45° chamfer, concentric-brushed crown, 240-tooth knurl; studio HDRI + 2 softboxes)",
+        "blender:porsche_analog::BEZEL (lathed titanium: polished 45° chamfer, concentric-brushed crown, polished outer band; one directional key over a dim studio)",
         "straight alpha; 99th percentile at 72% on screen; tach and satellite rings (inner / outer 0.926)",
     )?;
     let collar =
@@ -448,151 +500,169 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     )?;
     needle(ctx)?;
     crystal(ctx)?;
+    display_glass(ctx)?;
     for p in PLATES {
         plate(ctx, p)?;
     }
     surround(ctx)
 }
 
-/// The surround's bounds (local px round the cluster anchor): must match the cluster's
-/// `SURROUND`, which draws `surround.png` 1:1 over it.
-pub const SURROUND: ([f32; 2], [f32; 2]) = ([-652.0, -320.0], [652.0, 240.0]);
-/// The leather tile's size on the panel (px): grain cells about 4-6 px at 4K, so the grain survives
-/// a 1080p downscale.
-const LEATHER_TILE_PX: usize = 600;
-/// The dials the cowl wraps: centre and bezel outer radius (the cluster's `GEOM`).
-const DIALS: [([f32; 2], f32); 3] = [([0.0, -14.0], 244.0), ([-416.0, 24.0], 190.0), ([416.0, 24.0], 190.0)];
-/// The band under the visor that the cowl carries (min, max): the jewel strip sits in it.
-const VISOR_BAND: ([f32; 2], [f32; 2]) = ([-396.0, -312.0], [396.0, -244.0]);
-/// The valley the cowl fills between the jewel strip and each satellite (no cut-out holes).
-const VALLEY: ([f32; 2], [f32; 2]) = ([-540.0, -312.0], [540.0, -150.0]);
-/// The cowl: margin of leather round each bezel, the smooth-union blend radius (px).
-const COWL: (f32, f32) = (36.0, 70.0);
-/// The tokens' rest light azimuth (degrees) and the bezel shadow: offset, sigma, opacity.
+/// The hood brow's bounds (local px round the cluster anchor), its shadow included: must match
+/// the cluster's `SURROUND`, which draws `surround_<trim>.png` 1:1 over it.
+pub const SURROUND: ([f32; 2], [f32; 2]) = ([-716.0, -320.0], [716.0, -150.0]);
+/// The hood brow over the cluster (local px): top edge at the centre and at the ends, lower lip
+/// at the centre (clear of the 12 o'clock shift segment) and over the displays, half width.
+const BROW: (f32, f32, f32, f32, f32) = (-320.0, -304.0, -290.0, -226.0, 712.0);
+/// Where the lip drops from its centre height to its height over the displays (|x|, px).
+const BROW_DROP: (f32, f32) = (170.0, 420.0);
+/// The brow's shadow on the glass below its lip: opacity and falloff (px).
+const BROW_SHADOW: (f32, f32) = (0.65, 16.0);
+/// The tokens' rest light azimuth (degrees).
 const REST_LIGHT_DEG: f32 = -135.0;
-/// See [`REST_LIGHT_DEG`].
-const DIAL_SHADOW: (f32, f32, f32) = (6.0, 7.0, 0.85);
-/// Ambient occlusion where each bezel meets the leather: opacity and falloff (px).
-const DIAL_AO: (f32, f32) = (0.7, 7.0);
-/// The stitched seam: inset from the cowl edge, stitch length and pitch (px), thread level.
-const STITCH: (f32, f32, f32, f32) = (13.0, 6.0, 10.0, 0.30);
+/// The stitched seam along the lip: inset from the lip, stitch length and pitch (px), thread level.
+const STITCH: (f32, f32, f32, f32) = (11.0, 6.0, 10.0, 0.30);
 
-/// Signed distance to an axis-aligned rounded box (`min`, `max`, corner `r`).
-fn sd_box(px: f32, py: f32, min: [f32; 2], max: [f32; 2], r: f32) -> f32 {
-    let (cx, cy) = ((min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5);
-    let (bx, by) = ((max[0] - min[0]) * 0.5, (max[1] - min[1]) * 0.5);
-    let qx = (px - cx).abs() - (bx - r);
-    let qy = (py - cy).abs() - (by - r);
-    let (ox, oy) = (qx.max(0.0), qy.max(0.0));
-    (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - r
+/// One trim of the hood: its ComfyUI tile, the tile's size on the panel (px) and a broad sheen
+/// toward the light (leather has one, suede is matte).
+struct Trim {
+    name: &'static str,
+    tile: &'static str,
+    seed: u64,
+    tile_px: usize,
+    sheen: f32,
 }
 
-/// Polynomial smooth minimum (blend radius `k`).
-fn smin(a: f32, b: f32, k: f32) -> f32 {
-    let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
-    b + (a - b) * h - k * h * (1.0 - h)
+/// The hood trims (the cluster's `PorscheAnalogTrim` setting): Race-Tex by default, leather.
+/// Tile sizes keep grain cells about 4-6 px at 4K, so the grain survives a 1080p downscale.
+const TRIMS: [Trim; 2] = [
+    Trim {
+        name: "racetex",
+        tile: "alcantara",
+        seed: 7306,
+        tile_px: 600,
+        sheen: 0.0,
+    },
+    Trim {
+        name: "leather",
+        tile: "leather",
+        seed: 7305,
+        tile_px: 420,
+        sheen: 0.06,
+    },
+];
+
+/// The brow's top edge and lower lip at `x`.
+fn brow_edges(x: f32) -> (f32, f32) {
+    let (top_c, top_e, low_c, low_e, half) = BROW;
+    let u = (x.abs() / half).min(1.0);
+    let top = top_c + (top_e - top_c) * u * u;
+    let low = low_c + (low_e - low_c) * img::smoothstep(BROW_DROP.0, BROW_DROP.1, x.abs());
+    (top, low)
 }
 
-/// The cowl's signed distance at a point, and the stitch's position along the seam there (px of
-/// arc round the nearest dial, or x along the visor band).
-fn cowl(px: f32, py: f32) -> (f32, f32) {
-    let (margin, blend) = COWL;
-    let mut d = f32::MAX;
-    let mut nearest = (f32::MAX, 0.0);
-    for ([cx, cy], r) in DIALS {
-        let rr = r + margin;
-        let dc = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() - rr;
-        d = if d == f32::MAX { dc } else { smin(d, dc, blend) };
-        if dc < nearest.0 {
-            nearest = (dc, (py - cy).atan2(px - cx) * (rr - STITCH.0));
-        }
-    }
-    let band = sd_box(px, py, VISOR_BAND.0, VISOR_BAND.1, 20.0);
-    d = smin(d, band, blend);
-    d = smin(d, sd_box(px, py, VALLEY.0, VALLEY.1, 80.0), blend);
-    if band < nearest.0 {
-        nearest = (band, px);
-    }
-    // Clipped to the surround's bounds.
-    let bounds = sd_box(px, py, SURROUND.0, SURROUND.1, 0.0);
-    (d.max(bounds), nearest.1)
+/// The brow's signed distance at a point (negative inside) and the distance up from its lip.
+fn brow(px: f32, py: f32) -> (f32, f32) {
+    let (top, low) = brow_edges(px);
+    let d = (top - py).max(py - low).max(px.abs() - BROW.4);
+    (d, low - py)
 }
 
-/// Bakes the suede cowl from the ComfyUI Race-Tex tile: a binnacle shape that wraps the three
-/// bezels and carries the jewel strip, the tile at 200 px, a cabin light from above (falling off
-/// toward the bottom), a rolled edge catching the rest light, a stitched seam inset from the edge,
-/// and each bezel's contact shadow and ambient occlusion. One straight-alpha image, so the
-/// cluster pays one quad for the whole surround.
+/// Bakes the hood brow for each trim from its ComfyUI tile: the real 992's instrument hood as
+/// one overhang across the top of the cluster, the tile at its size, a cabin light from above,
+/// the trim's sheen, a rolled top edge catching the rest light, a stitched seam along the lip,
+/// and the lip's soft shadow on the display glass below. One straight-alpha image per trim, so
+/// the cluster pays one quad for the hood.
 fn surround(ctx: &mut Ctx) -> Result<()> {
-    let leather_path = ctx.abs(&format!("{OUT}/alcantara.png"));
-    let leather_bytes = crate::ctx::read(&leather_path)?;
+    for trim in &TRIMS {
+        surround_trim(ctx, trim)?;
+    }
+    Ok(())
+}
+
+fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
+    let tile_path = ctx.abs(&format!("{OUT}/{}.png", trim.tile));
+    let tile_bytes = crate::ctx::read(&tile_path)?;
     let fp = fingerprint(&[
-        b"porsche-surround-v6",
-        &leather_bytes,
-        format!("{SURROUND:?}{LEATHER_TILE_PX}{DIALS:?}{VISOR_BAND:?}{VALLEY:?}{COWL:?}{REST_LIGHT_DEG}{DIAL_SHADOW:?}{DIAL_AO:?}{STITCH:?}")
-            .as_bytes(),
+        b"porsche-brow-v1",
+        &tile_bytes,
+        format!(
+            "{SURROUND:?}{}{}{BROW:?}{BROW_DROP:?}{BROW_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
+            trim.tile_px, trim.sheen
+        )
+        .as_bytes(),
     ]);
-    ctx.job("porsche_analog/surround", &fp, |ctx| {
-        let tile = img::load(&leather_path)?.resize(LEATHER_TILE_PX, LEATHER_TILE_PX, true);
+    let job = format!("porsche_analog/surround_{}", trim.name);
+    ctx.job(&job, &fp, |ctx| {
+        let tile = img::load(&tile_path)?.resize(trim.tile_px, trim.tile_px, true);
         let ([x0, y0], [x1, y1]) = SURROUND;
         let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
         let (ls, lc) = REST_LIGHT_DEG.to_radians().sin_cos();
-        let (off, sigma, opacity) = DIAL_SHADOW;
-        let (ao, ao_px) = DIAL_AO;
+        let (shadow, shadow_px) = BROW_SHADOW;
         let (inset, stitch_len, pitch, thread) = STITCH;
         let map = Img::from_fn(w, h, 4, |x, y| {
             let (px, py) = (x0 + x as f32 + 0.5, y0 + y as f32 + 0.5);
-            let (d, along) = cowl(px, py);
-            let alpha = (0.5 - d).clamp(0.0, 1.0);
-            let mut v = tile.get_wrap(x as isize, y as isize, 0);
-            // Cabin light from above, falling off toward the bottom.
-            let t = (py - y0) / (y1 - y0);
-            v *= 1.0 - 0.6 * img::smoothstep(0.45, 1.0, t);
-            for ([dx, dy], r) in DIALS {
-                // The contact shadow, cast away from the rest light, and the occlusion at the seam.
-                let (sx, sy) = (dx - lc * off, dy - ls * off);
-                let dist = ((px - sx).powi(2) + (py - sy).powi(2)).sqrt();
-                v *= 1.0 - opacity * (1.0 - img::smoothstep(-2.0 * sigma, 2.0 * sigma, dist - r));
-                let gap = (((px - dx).powi(2) + (py - dy).powi(2)).sqrt() - r).max(0.0);
-                v *= 1.0 - ao * (-gap / ao_px).exp();
+            let (d, up) = brow(px, py);
+            let inside = (0.5 - d).clamp(0.0, 1.0);
+            // The lip's shadow on the glass below (black, under the trim's own coverage).
+            let below = if up < 0.0 && px.abs() < BROW.4 {
+                shadow * (up / shadow_px).exp()
+            } else {
+                0.0
+            };
+            let alpha = inside + below * (1.0 - inside);
+            if inside <= 0.0 {
+                return [0.0, 0.0, 0.0, alpha];
             }
+            let mut v = tile.get_wrap(x as isize, y as isize, 0);
+            // Cabin light from above: the hood darkens toward its lip, with the trim's sheen
+            // toward the upper-left light.
+            let (top, low) = brow_edges(px);
+            let t = ((py - top) / (low - top).max(1.0)).clamp(0.0, 1.0);
+            v *= 1.0 - 0.45 * t;
+            v += trim.sheen * (1.0 - img::smoothstep(0.0, 0.8, (px - x0) / (x1 - x0)));
             // The rolled edge: a 3 px band lit where its normal faces the light, dark beyond.
             let e = 0.5;
-            let nx = cowl(px + e, py).0 - cowl(px - e, py).0;
-            let ny = cowl(px, py + e).0 - cowl(px, py - e).0;
+            let nx = brow(px + e, py).0 - brow(px - e, py).0;
+            let ny = brow(px, py + e).0 - brow(px, py - e).0;
             let n = (nx * nx + ny * ny).sqrt().max(1e-6);
             let facing = (nx * lc + ny * ls) / n;
             let band = 1.0 - img::smoothstep(0.0, 3.0, -d);
             v = v * (1.0 - 0.5 * band * (-facing).max(0.0)) + 0.16 * band * facing.max(0.0).powi(2);
-            // The stitched seam: raised thread stitches in a dark groove, inset from the edge. Each
+            // The stitched seam along the lip: raised thread stitches in a dark groove. Each
             // stitch has its own length, slant, offset and sheen (a hash of its index), so the
             // seam reads as thread, not a dashed stroke; the thread pulls a dimple either side.
+            let along = px;
             let k = (along / pitch).floor();
             let rnd = |salt: f32| ((k * 12.9898 + salt * 78.233).sin() * 43_758.547).rem_euclid(1.0);
             let len = stitch_len * (0.8 + 0.35 * rnd(1.0));
             let phase = along - k * pitch - 0.8 * (rnd(2.0) - 0.5);
             let slant = 0.9 * (rnd(3.0) - 0.5) * (phase - len * 0.5) / len;
-            let s = (-d - inset - 0.5 * (rnd(4.0) - 0.5) - slant).abs();
-            let groove = 1.0 - img::smoothstep(1.0, 2.5, (-d - inset).abs());
+            let s = (up - inset - 0.5 * (rnd(4.0) - 0.5) - slant).abs();
+            let groove = 1.0 - img::smoothstep(1.0, 2.5, (up - inset).abs());
             let on = img::smoothstep(0.0, 1.2, phase) * (1.0 - img::smoothstep(len - 1.2, len, phase));
             let body = 1.0 - (s / 1.5).min(1.0).powi(2);
-            let stitch = body * on;
+            let stitch = body * on * (1.0 - img::smoothstep(BROW.4 - 40.0, BROW.4 - 20.0, px.abs()));
             let dimple = (1.0 - img::smoothstep(0.0, 1.5, phase.min(len - phase).abs())) * groove;
             let sheen = 0.7 + 0.3 * rnd(5.0);
             v = v * (1.0 - 0.6 * groove) * (1.0 - 0.3 * dimple)
                 + thread * sheen * stitch * (0.55 + 0.45 * facing.max(0.0));
-            [v.clamp(0.0, 1.0), v.clamp(0.0, 1.0), v.clamp(0.0, 1.0), alpha]
+            // Premultiply the trim over its shadow, then return straight alpha.
+            let v = (v.clamp(0.0, 1.0) * inside / alpha.max(1e-6)).clamp(0.0, 1.0);
+            [v, v, v, alpha]
         });
         let spec = Spec::new(
             "porsche_analog",
             "color",
-            format!("derived:porsche_analog/alcantara (ComfyUI SDXL seed 7306) baked onto the binnacle cowl at {LEATHER_TILE_PX} px per tile"),
+            format!(
+                "derived:porsche_analog/{} (ComfyUI SDXL seed {}) baked onto the hood brow at {} px per tile",
+                trim.tile, trim.seed, trim.tile_px
+            ),
             CLUSTERS,
         )
         .licence("CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)")
         .alpha("straight")
-        .qa("1:1 px over the 1304 × 560 surround; cowl wraps the three bezels and the jewel strip; cabin light, rolled edge at the rest light, stitched seam, bezel contact shadows and occlusion baked; one quad in the cluster");
-        ctx.image("porsche_analog/surround", &format!("{OUT}/surround.png"), &map, Format::Png8, spec)
+        .qa("1:1 px over the 1432 × 170 hood; cabin light, trim sheen, rolled edge at the rest light, stitched lip and the lip's shadow on the glass baked; one quad in the cluster, drawn last");
+        ctx.image(&job, &format!("{OUT}/surround_{}.png", trim.name), &map, Format::Png8, spec)
     })
 }
 
@@ -694,6 +764,34 @@ fn needle(ctx: &mut Ctx) -> Result<()> {
             )?;
         }
         Ok(())
+    })
+}
+
+/// The flanking displays' cover glass (one image for both panels, mirrored by the cluster).
+fn display_glass(ctx: &mut Ctx) -> Result<()> {
+    let params = json!({ "w": 1124, "h": 908, "samples": 128, "seed": SEED });
+    let fp = fingerprint(&[
+        recipes::PRELUDE.as_bytes(),
+        DISPLAY_GLASS.as_bytes(),
+        params.to_string().as_bytes(),
+        b"post-v1",
+    ]);
+    ctx.job("porsche_analog/display_glass", &fp, |ctx| {
+        let out = ctx.scratch("porsche_analog")?;
+        let mut p = params.clone();
+        p["out"] = json!(out.to_string_lossy());
+        blender::run(&ctx.paths, "porsche_analog_display_glass", DISPLAY_GLASS, &p)?;
+        let lit = img::load(&out.join("display_glass_lit.png"))?;
+        let map = knee(&normalise(&lit, false, 1.0), CRYSTAL_KNEE);
+        let spec = Spec::new(
+            "porsche_analog",
+            "color",
+            format!("blender:porsche_analog::DISPLAY_GLASS (flat cover glass IOR 1.52 over a black panel, perspective camera, one soft light above-left + dim studio) seed={SEED}"),
+            CLUSTERS,
+        )
+        .alpha("additive")
+        .qa("reflection luminance, 99.9th percentile normalised, Reinhard knee; added over both flanking display panels");
+        ctx.image("porsche_analog/display_glass", &format!("{OUT}/display_glass.png"), &map, Format::Png8, spec)
     })
 }
 
