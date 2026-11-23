@@ -2,6 +2,21 @@
 //! `asset-forge build --set amg_mbux_superscreen`, written to `assets/clusters/amg_mbux_superscreen/`
 //! with the cluster's own ledger (`ASSETS.md` there; the shared ledger is not touched).
 //!
+//! - **Blender, `hardware_l160.png` / `hardware_l110.png`:** the whole cockpit envelope as one
+//!   physical object, modelled to the cluster's layout and rendered in Cycles: a black glass slab
+//!   with a clear-coated, bevelled edge, set in a brushed aluminium trim with a rounded edge; on
+//!   the glass a raised brushed-titanium performance-bar extrusion carrying 40 bevelled clear
+//!   glass cells, 11 smoked-glass diamond LED caps in polished chrome bezels, the brushed
+//!   aluminium bezel ring of the gear lens and the polished rim of the trail window. Top-down
+//!   and orthographic at 2 px per local px, downsampled 2:1, once per key-light azimuth; the
+//!   cluster blends the two with lateral G and draws every live value on top.
+//! - **Blender, `sheen.png`:** the glass slab's own reflection of a diagonal studio softbox and
+//!   strip (roughness-blurred, fresnel-weighted), rendered alone over black. The cluster adds it
+//!   clipped to the glass and slides it with lateral G, so the "curved" sheet catches the light.
+//! - **ComfyUI, brushed aluminium (`brushed_alu.png`, build input):** a seamless SDXL macro of
+//!   brushed aluminium, reduced to luminance and stretched; it drives the roughness and bump of
+//!   the trim, the bezel ring and the bar extrusion inside the hardware render, so the grain is
+//!   part of the rendered metal.
 //! - **Blender, `gear_lens_l160.png` / `gear_lens_l110.png`:** the Ø280 gear lens as a real
 //!   plano-convex sapphire lens (sagitta 42 px, a 6 px ground edge), Cycles, top-down and
 //!   orthographic over a matte black backing, once per key-light azimuth (−160° and −110°, the
@@ -46,6 +61,261 @@ const GUIDE_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, bo
 const GUIDE_SEED: u64 = 9102;
 /// Shipped plate size.
 const GUIDE_SIZE: usize = 512;
+
+/// The brushed aluminium (build input of the hardware render).
+const BRUSHED_PROMPT: &str = "seamless macro photograph of brushed aluminium sheet, fine straight horizontal brushing lines, satin finish, dense parallel micro scratches, even flat lighting, neutral grey metal surface texture, ultra detailed";
+const BRUSHED_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, border, vignette, gradient, shadow, reflection of objects, scratches in circles, rust, dents, colour, lowres, blurry, jpeg artifacts";
+const BRUSHED_SEED: u64 = 9103;
+const BRUSHED_SIZE: usize = 1024;
+
+/// The cockpit envelope (local px, anchor-relative, y down): x, y, w, h. Must match the
+/// cluster's `COCKPIT` envelope.
+const ENVELOPE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
+/// Hardware render scale before the 2:1 downsample.
+const HW_SCALE: f32 = 2.0;
+/// The physical layout (local px), shared with the cluster's `Geom`: centre x, centre y, w, h,
+/// corner radius.
+const TRIM: [f32; 5] = [0.0, -41.0, 1432.0, 554.0, 34.0];
+const GLASS: [f32; 5] = [0.0, -41.0, 1408.0, 530.0, 24.0];
+const BAR: [f32; 5] = [0.0, -242.0, 1152.0, 32.0, 10.0];
+/// Bar cells: count, pitch, w, h, radius (centred on `BAR`).
+const CELLS: (u32, f32, f32, f32, f32) = (40, 28.0, 24.0, 18.0, 4.0);
+/// Diamonds: count, pitch, centre y, bezel half-diagonal, cap half-diagonal.
+const DIAMONDS: (u32, f32, f32, f32, f32) = (11, 60.0, -282.0, 18.0, 14.0);
+/// Lens: centre x, centre y, inner radius, bezel outer radius.
+const LENS: [f32; 4] = [0.0, -66.0, 140.0, 154.0];
+/// The trail window (rim outer rect; the black interior is 6 px inside).
+const TRAIL: [f32; 5] = [0.0, 156.0, 692.0, 128.0, 14.0];
+/// sRGB level of the hardware render taken back to black (the glass's faint world floor).
+const HW_BLACK_FLOOR: f32 = 0.035;
+/// The sheen emitters: angle (degrees) and per band (offset from the glass centre, width, strength).
+const SHEEN_ANGLE: f32 = -28.0;
+const SHEEN_BANDS: [[f32; 3]; 2] = [[-150.0, 170.0, 2.2], [70.0, 22.0, 5.0]];
+
+/// The hardware: the envelope's physical parts, rendered per key light. Params: `extent`,
+/// `scale`, `trim`, `glass`, `bar`, `cells`, `diamonds`, `lens`, `trail`, `brushed` (texture
+/// path), `lights`, `samples`, `key`, `rim`, `world`, `key_el`.
+pub const HARDWARE: &str = r#"
+sc = reset()
+gpu_cycles(sc, samples=int(ARGS.get('samples', 128)), denoise=True, bounces=10)
+sc.render.film_transparent = True
+view(sc, 'AgX')
+P = 0.01
+S = float(ARGS['scale'])
+BR = ARGS.get('brushed', '')
+
+def X(v):
+    return v * P
+
+def Y(v):
+    return -v * P
+
+def rr(cx, cy, w, h, r, segs=16):
+    return [(X(cx) + x, Y(cy) + y) for (x, y) in outline('rrect', w * P, h * P, r * P, segs=segs)]
+
+def setin(b, names, value):
+    for nm in names:
+        if nm in b.inputs:
+            b.inputs[nm].default_value = value
+            return
+
+def principled(name, base, metal=0.0, rough=0.5, ior=1.5, trans=0.0, coat=0.0, spec=None):
+    m, nt = new_mat(name)
+    b = node(nt, 'ShaderNodeBsdfPrincipled')
+    b.inputs['Base Color'].default_value = (base[0], base[1], base[2], 1.0)
+    b.inputs['Metallic'].default_value = metal
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['IOR'].default_value = ior
+    setin(b, ('Transmission Weight', 'Transmission'), trans)
+    if coat > 0.0:
+        setin(b, ('Coat Weight', 'Clearcoat'), coat)
+        setin(b, ('Coat Roughness', 'Clearcoat Roughness'), 0.02)
+    if spec is not None:
+        setin(b, ('Specular IOR Level', 'Specular'), spec)
+    o = node(nt, 'ShaderNodeOutputMaterial')
+    lk(nt, b.outputs[0], o.inputs['Surface'])
+    return m, nt, b
+
+def brushed(name, base, r0, r1, tile_px, bump):
+    m, nt, b = principled(name, base, metal=1.0, rough=r0)
+    tc = node(nt, 'ShaderNodeTexCoord')
+    mp = node(nt, 'ShaderNodeMapping')
+    t = tile_px * P
+    mp.inputs['Scale'].default_value = (1.0 / t, 1.0 / t, 1.0)
+    lk(nt, tc.outputs['Object'], mp.inputs['Vector'])
+    if BR and os.path.isfile(BR):
+        tx = node(nt, 'ShaderNodeTexImage')
+        tx.image = bpy.data.images.load(BR, check_existing=True)
+        tx.image.colorspace_settings.name = 'Non-Color'
+        tx.extension = 'REPEAT'
+        tx.interpolation = 'Cubic'
+        lk(nt, mp.outputs[0], tx.inputs['Vector'])
+        fac = tx.outputs['Color']
+    else:
+        log('brushed texture missing, noise fallback')
+        mp.inputs['Scale'].default_value = (0.2 / t, 20.0 / t, 1.0)
+        nz = node(nt, 'ShaderNodeTexNoise')
+        nz.inputs['Scale'].default_value = 4.0
+        nz.inputs['Detail'].default_value = 10.0
+        lk(nt, mp.outputs[0], nz.inputs['Vector'])
+        fac = nz.outputs['Fac']
+    mr = node(nt, 'ShaderNodeMapRange')
+    mr.inputs['To Min'].default_value = r0
+    mr.inputs['To Max'].default_value = r1
+    lk(nt, fac, mr.inputs['Value'])
+    lk(nt, mr.outputs['Result'], b.inputs['Roughness'])
+    bp = node(nt, 'ShaderNodeBump')
+    bp.inputs['Strength'].default_value = bump
+    bp.inputs['Distance'].default_value = 0.003
+    lk(nt, fac, bp.inputs['Height'])
+    lk(nt, bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+def plate(name, pts, thick, bev, z, mat, segs=8):
+    ob = plate_mesh(name, pts, thick, bev, segs=segs)
+    ob.location.z = z
+    ob.data.materials.append(mat)
+    return ob
+
+def diamond(cx, cy, r):
+    return [(X(cx), Y(cy) - r * P), (X(cx) + r * P, Y(cy)), (X(cx), Y(cy) + r * P), (X(cx) - r * P, Y(cy))]
+
+def ring(name, cx, cy, ro, ri, thick, bev, z, mat, n=256):
+    bm = bmesh.new()
+    c = Vector((X(cx), Y(cy)))
+    def circ(r, h):
+        return [bm.verts.new((c.x + r * math.cos(2 * math.pi * i / n), c.y + r * math.sin(2 * math.pi * i / n), h)) for i in range(n)]
+    ob0, ot = circ(ro, 0.0), circ(ro, thick)
+    ib, it = circ(ri, 0.0), circ(ri, thick)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((ot[i], ot[j], it[j], it[i]))
+        bm.faces.new((ob0[i], ob0[j], ot[j], ot[i]))
+        bm.faces.new((it[i], it[j], ib[j], ib[i]))
+        bm.faces.new((ib[i], ib[j], ob0[j], ob0[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    def rad(v):
+        return (v.co.xy - c).length
+    top = [e for e in bm.edges if all(abs(v.co.z - thick) < 1e-6 for v in e.verts) and abs(rad(e.verts[0]) - rad(e.verts[1])) < 1e-6]
+    bmesh.ops.bevel(bm, geom=top, offset=bev, offset_type='OFFSET', segments=6, profile=0.5, affect='EDGES', clamp_overlap=True)
+    ob = mesh_obj(name, bm)
+    for f in ob.data.polygons:
+        f.use_smooth = True
+    ob.location.z = z
+    ob.data.materials.append(mat)
+    return ob
+
+alu = brushed('alu', (0.58, 0.59, 0.61), 0.14, 0.34, 240.0, 0.35)
+ti = brushed('titanium', (0.05, 0.052, 0.06), 0.3, 0.55, 180.0, 0.3)
+black_glass, _, _ = principled('black_glass', (0.002, 0.002, 0.003), rough=0.05, ior=1.52, coat=1.0)
+# The glass's flat face is a near-zero-specular black (the sheen render carries its reflection,
+# so the sheet stays OLED black); its bevelled edge is clear-coated glass that catches the light.
+glass_face, _, _ = principled('glass_face', (0.0, 0.0, 0.0), rough=0.35, ior=1.52, spec=0.02)
+smoke, _, _ = principled('smoke', (0.004, 0.004, 0.005), rough=0.08, ior=1.52, spec=0.1)
+clear, _, _ = principled('clear', (0.3, 0.32, 0.36), rough=0.02, ior=1.5, trans=1.0, spec=0.25)
+chrome, _, _ = principled('chrome', (0.8, 0.81, 0.83), metal=1.0, rough=0.06)
+matte, _, _ = principled('matte', (0.0, 0.0, 0.0), rough=1.0, spec=0.0)
+
+T, GL, B = ARGS['trim'], ARGS['glass'], ARGS['bar']
+plate('trim', rr(*T, segs=24), 0.08, 0.035, 0.0, alu, segs=10)
+gl = plate('glass', rr(*GL, segs=24), 0.05, 0.014, 0.08, glass_face, segs=8)
+gl.data.materials.append(black_glass)
+for poly in gl.data.polygons:
+    poly.material_index = 1 if poly.use_smooth else 0
+Z0 = 0.13
+plate('bar', rr(*B, segs=10), 0.045, 0.014, Z0, ti, segs=8)
+n, pitch, cw, ch, cr = ARGS['cells']
+for i in range(int(n)):
+    cx = B[0] - pitch * (n - 1) * 0.5 + pitch * i
+    plate('cell%02d' % i, rr(cx, B[1], cw, ch, cr, segs=6), 0.025, 0.009, Z0 + 0.045, clear, segs=4)
+dn, dp, dy, dbez, dcap = ARGS['diamonds']
+for i in range(int(dn)):
+    cx = -dp * (dn - 1) * 0.5 + dp * i
+    plate('bezel%02d' % i, diamond(cx, dy, dbez), 0.02, 0.007, Z0, chrome, segs=4)
+    plate('well%02d' % i, diamond(cx, dy, dcap + 0.5), 0.002, 0.0, Z0 + 0.02, matte, segs=1)
+    plate('cap%02d' % i, diamond(cx, dy, dcap), 0.035, 0.014, Z0 + 0.022, smoke, segs=6)
+lx, ly, lri, lro = ARGS['lens']
+ring('lens_bezel', lx, ly, lro * P, lri * P, 0.1, 0.032, Z0, alu)
+plate('lens_well', [(X(lx) + x, Y(ly) + y) for (x, y) in outline('ellipse', 2.0 * lri * P, 2.0 * lri * P, segs=64)], 0.002, 0.0, Z0, matte, segs=1)
+TR = ARGS['trail']
+plate('trail_rim', rr(*TR, segs=12), 0.014, 0.006, Z0, chrome, segs=4)
+plate('trail_well', rr(TR[0], TR[1], TR[2] - 12.0, TR[3] - 12.0, max(TR[4] - 6.0, 1.0), segs=12), 0.016, 0.0, Z0, matte, segs=1)
+
+studio_world(sc, strength=float(ARGS.get('world', 0.08)), visible=False)
+ex = ARGS['extent']
+cx, cy = X(ex[0] + ex[2] * 0.5), Y(ex[1] + ex[3] * 0.5)
+resolution(sc, round(ex[2] * S), round(ex[3] * S))
+ortho_cam(sc, ex[2] * P, center=(cx, cy), z=40.0, clip_end=100.0)
+key = None
+rim = None
+top = None
+for (name, az) in ARGS['lights']:
+    for o in (key, rim, top):
+        if o is not None:
+            bpy.data.objects.remove(o, do_unlink=True)
+    # Screen azimuth (y down) -> Blender (y up). A long softbox above the plane on the light side,
+    # a cool, low strip opposite it, and a wide overhead softbox leaning to the key side that the
+    # flat metal faces reflect (the brushed grain shows in its highlight).
+    a = math.radians(az)
+    dx, dy2 = math.cos(a), -math.sin(a)
+    top = area_light('top', (cx + dx * 3.0, cy + dy2 * 3.0, 12.0), (cx, cy, 0.0), 26.0, float(ARGS.get('top', 2500.0)), size_y=7.0)
+    d = 22.0
+    el = math.radians(float(ARGS.get('key_el', 32.0)))
+    key = area_light('key', (cx + dx * d * math.cos(el), cy + dy2 * d * math.cos(el), d * math.sin(el)), (cx, cy, 0.0), 14.0, float(ARGS.get('key', 16000.0)), size_y=1.6)
+    el2 = math.radians(12.0)
+    rim = area_light('rim', (cx - dx * d * math.cos(el2), cy - dy2 * d * math.cos(el2), d * math.sin(el2)), (cx, cy, 0.0), 10.0, float(ARGS.get('rim', 5000.0)), color=(0.62, 0.84, 1.0), size_y=0.8)
+    save(sc, os.path.join(OUT, 'hardware_%s.png' % name), depth='16', mode='RGBA')
+done()
+"#;
+
+/// The sheen: the glass slab alone reflecting a diagonal softbox and a thin strip held above
+/// it (invisible to the camera). Params: `glass`, `samples`, `angle`, `bands` (list of
+/// `[offset_px, width_px, strength]`), `height`, `rough`.
+pub const SHEEN: &str = r#"
+sc = reset()
+gpu_cycles(sc, samples=int(ARGS.get('samples', 128)), denoise=True, bounces=4)
+sc.render.film_transparent = True
+view(sc, 'Standard')
+P = 0.01
+GL = ARGS['glass']
+pts = [(GL[0] * P + x, -GL[1] * P + y) for (x, y) in outline('rrect', GL[2] * P, GL[3] * P, GL[4] * P, segs=24)]
+g = plate_mesh('glass', pts, 0.05, 0.014, segs=8)
+m, nt = new_mat('black_glass')
+b = node(nt, 'ShaderNodeBsdfPrincipled')
+b.inputs['Base Color'].default_value = (0.0, 0.0, 0.0, 1.0)
+b.inputs['Roughness'].default_value = float(ARGS.get('rough', 0.07))
+b.inputs['IOR'].default_value = 1.52
+for nm in ('Coat Weight', 'Clearcoat'):
+    if nm in b.inputs:
+        b.inputs[nm].default_value = 1.0
+        break
+o = node(nt, 'ShaderNodeOutputMaterial')
+lk(nt, b.outputs[0], o.inputs['Surface'])
+g.data.materials.append(m)
+cx, cy = GL[0] * P, -GL[1] * P
+ang = math.radians(float(ARGS['angle']))
+h = float(ARGS.get('height', 5.0))
+for (k, (off, wid, strength)) in enumerate(ARGS['bands']):
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(cx + off * P, cy, h))
+    e = bpy.context.active_object
+    e.scale = (wid * P, 20.0, 1.0)
+    e.rotation_euler = (0.0, 0.0, ang)
+    try:
+        e.visible_camera = False
+        e.visible_shadow = False
+    except Exception as ex:
+        log('visibility', ex)
+    em, ent = new_mat('band%d' % k)
+    rgb = node(ent, 'ShaderNodeRGB')
+    rgb.outputs[0].default_value = (1.0, 1.0, 1.0, 1.0)
+    emission_out(ent, rgb.outputs[0], strength=float(strength))
+    e.data.materials.append(em)
+studio_world(sc, strength=0.0, visible=False)
+resolution(sc, round(GL[2]), round(GL[3]))
+ortho_cam(sc, GL[2] * P, center=(cx, cy), z=40.0, clip_end=100.0)
+save(sc, os.path.join(OUT, 'sheen.png'), depth='16', mode='RGBA')
+done()
+"#;
 
 /// The lens: a plano-convex dome over a black backing, rendered per key light. Params: `d`
 /// (diameter, units of 100 local px), `sag`, `edge`, `margin`, `scale`, `lights`, `samples`.
@@ -203,12 +473,111 @@ log('ego_arrow tris', tris, 'dims', dims)
 done()
 "#;
 
-/// Builds the lens renders, the ego arrow and the light-guide plate, and writes the ledger.
+/// Builds the SDXL plates, the hardware and sheen renders, the lens renders and the ego arrow,
+/// and writes the cluster's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("amg_mbux_superscreen")?;
     let mut rows = Vec::new();
+
+    // ComfyUI first (sequential SDXL jobs), then free its VRAM for Cycles.
+    let wf_path = ctx.paths.forge_dir().join("workflows").join("sdxl_plate.json");
+    let workflow = String::from_utf8_lossy(&crate::ctx::read(&wf_path)?).to_string();
+    let mut comfy: Option<Comfy> = None;
+    let guide_raw = sdxl_cached(
+        ctx,
+        &mut comfy,
+        &workflow,
+        &scratch,
+        "lightguide",
+        GUIDE_PROMPT,
+        GUIDE_NEGATIVE,
+        GUIDE_SEED,
+    )?;
+    let brushed_raw = sdxl_cached(
+        ctx,
+        &mut comfy,
+        &workflow,
+        &scratch,
+        "brushed",
+        BRUSHED_PROMPT,
+        BRUSHED_NEGATIVE,
+        BRUSHED_SEED,
+    )?;
+    if comfy.is_some() {
+        let agent = crate::net::agent();
+        let url = format!("{}/free", ctx.paths.comfy_url.trim_end_matches('/'));
+        // Best effort: ComfyUI answers with an empty body, which post_json reports as an error.
+        let _ = crate::net::post_json(&agent, &url, &json!({ "unload_models": true, "free_memory": true }));
+        std::thread::sleep(Duration::from_secs(3));
+    }
+
+    let plate = guide_plate(&img::load(&guide_raw)?.to_channels(3));
+    let bytes = img::save_png(&plate, &ctx.abs(&format!("{DIR}/lightguide.png")), false, true)?;
+    rows.push(format!(
+        "| `lightguide.png` | luminance, tileable, additive | {s}x{s} | {} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={GUIDE_SEED} prompt=\"{GUIDE_PROMPT}\" → luminance, blacks below 6% crushed, seamless, {s} px, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the light extracted through every lit glass cell of the performance bar (tinted by the palette) |",
+        bytes / 1024,
+        img::tile_seam_score(&plate),
+        s = GUIDE_SIZE
+    ));
+    let brushed = brushed_plate(&img::load(&brushed_raw)?.to_channels(3));
+    let brushed_path = scratch.join("brushed_alu.png");
+    img::save_png(&brushed, &brushed_path, true, false)?;
+    let bytes = img::save_png(&brushed, &ctx.abs(&format!("{DIR}/brushed_alu.png")), false, false)?;
+    rows.push(format!(
+        "| `brushed_alu.png` | luminance, tileable (build input, not loaded at runtime) | {s}x{s} | {} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={BRUSHED_SEED} prompt=\"{BRUSHED_PROMPT}\" → luminance, seamless, stretched to 0..1, {s} px, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | roughness and bump of the brushed aluminium trim, lens bezel and titanium bar extrusion inside `hardware_*.png` |",
+        bytes / 1024,
+        img::tile_seam_score(&brushed),
+        s = BRUSHED_SIZE
+    ));
+
+    // Blender: the hardware, once per key light.
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": BLENDER_SEED,
+        "extent": ENVELOPE, "scale": HW_SCALE,
+        "trim": TRIM, "glass": GLASS, "bar": BAR,
+        "cells": [CELLS.0, CELLS.1, CELLS.2, CELLS.3, CELLS.4],
+        "diamonds": [DIAMONDS.0, DIAMONDS.1, DIAMONDS.2, DIAMONDS.3, DIAMONDS.4],
+        "lens": LENS, "trail": TRAIL,
+        "brushed": brushed_path.to_string_lossy(),
+        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.35, "key_el": 32.0, "top": 2500.0,
+        "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
+    });
+    println!("  blender hardware");
+    blender::run(&ctx.paths, "amg_mbux_hardware", HARDWARE, &params)?;
+    for (name, az) in LIGHTS {
+        let file = format!("hardware_{name}.png");
+        let raw = img::load(&scratch.join(&file))?.to_channels(4);
+        let hw = hardware_plate(&raw);
+        let bytes = img::save_png(&hw, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
+        rows.push(format!(
+            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: black glass slab (coat 1.0, 1.4 px bevel) in a brushed aluminium trim (rounded 3.5 px edge), brushed titanium bar extrusion with 40 clear glass cells, 11 smoked diamond caps in chrome bezels, brushed aluminium lens bezel (Ø308/Ø280, 3.2 px bevels), polished trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW); orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
+            hw.w,
+            hw.h,
+            bytes / 1024
+        ));
+    }
+
+    // Blender: the sheen.
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": BLENDER_SEED,
+        "glass": GLASS, "samples": 128, "angle": SHEEN_ANGLE, "height": 5.0, "rough": 0.07,
+        "bands": SHEEN_BANDS.iter().map(|b| json!(b)).collect::<Vec<_>>(),
+    });
+    println!("  blender sheen");
+    blender::run(&ctx.paths, "amg_mbux_sheen", SHEEN, &params)?;
+    let raw = img::load(&scratch.join("sheen.png"))?.to_channels(4);
+    let sheen = lens_light(&raw);
+    let bytes = img::save_png(&sheen, &ctx.abs(&format!("{DIR}/sheen.png")), false, true)?;
+    rows.push(format!(
+        "| `sheen.png` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::SHEEN the glass slab (coat 1.0, roughness 0.07) alone, reflecting emitters 5 units above it at {SHEEN_ANGLE}° (offset px, width px, strength: {SHEEN_BANDS:?}), invisible to the camera; Cycles 128 spp + denoise, Standard view; post: premultiplied, crushed below {LENS_BLACK_FLOOR}; seed {BLENDER_SEED} | MIT (asset-forge) | the reflection band, added clipped to the glass and slid with lateral G |",
+        sheen.w,
+        sheen.h,
+        bytes / 1024
+    ));
 
     // Blender: the gear lens, once per key light.
     let params = json!({
@@ -243,7 +612,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     println!("  blender ego_arrow");
     blender::run(&ctx.paths, "amg_mbux_ego_arrow", EGO_ARROW, &params)?;
     let glb = std::fs::read(scratch.join("ego_arrow.glb")).map_err(|e| io_err(&scratch, e))?;
-    let meta = String::from_utf8_lossy(&std::fs::read(scratch.join("ego_arrow.json")).map_err(|e| io_err(&scratch, e))?).to_string();
+    let meta =
+        String::from_utf8_lossy(&std::fs::read(scratch.join("ego_arrow.json")).map_err(|e| io_err(&scratch, e))?)
+            .to_string();
     let bytes = img::write_file(&ctx.abs(&format!("{DIR}/ego_arrow.glb")), &glb)?;
     rows.push(format!(
         "| `ego_arrow.glb` | glTF 2.0 binary mesh | {} | {} KB | blender:amg_mbux_superscreen::EGO_ARROW faceted delta arrowhead 4.4 × 2.6 × 0.55 m (ridge 0.55 m, edge 22%), 0.05 m two-segment chamfer on every edge, flat shaded, Y up, nose +Z, ground 0; seed {BLENDER_SEED} | MIT (asset-forge) | the ego chevron of the trail map (kit mesh pass, matcap, brand-tinted); fallback `MeshData::car_proxy` |",
@@ -251,58 +622,106 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         (bytes / 1024).max(1)
     ));
 
-    // ComfyUI: the light-guide plate.
-    let wf_path = ctx.paths.forge_dir().join("workflows").join("sdxl_plate.json");
-    let workflow = String::from_utf8_lossy(&crate::ctx::read(&wf_path)?).to_string();
-    let gen_fp = fingerprint(&[
-        workflow.as_bytes(),
-        GUIDE_PROMPT.as_bytes(),
-        GUIDE_NEGATIVE.as_bytes(),
-        &GUIDE_SEED.to_le_bytes(),
-    ]);
-    let raw_path = scratch.join("lightguide_raw.png");
-    let raw_fp_path = raw_path.with_extension("fp");
-    let cached = raw_path.exists()
-        && std::fs::read_to_string(&raw_fp_path)
-            .map(|s| s == gen_fp)
-            .unwrap_or(false);
-    if !cached {
-        println!("  comfyui light guide plate (SDXL)");
-        let c = Comfy::connect(&ctx.paths)?;
-        let mut params = Map::new();
-        params.insert("prompt".into(), json!(GUIDE_PROMPT));
-        params.insert("negative".into(), json!(GUIDE_NEGATIVE));
-        params.insert("seed".into(), json!(GUIDE_SEED));
-        params.insert("steps".into(), json!(32));
-        params.insert("cfg".into(), json!(6.5));
-        params.insert("width".into(), json!(1024));
-        params.insert("height".into(), json!(1024));
-        params.insert("prefix".into(), json!("fh6_amg_mbux_lightguide"));
-        let wf = comfy::patch(&workflow, &params)?;
-        let images = c.run(&wf, Duration::from_secs(900))?;
-        let bytes = images.first().ok_or_else(|| tool_err("comfyui", "no image"))?;
-        img::write_file(&raw_path, bytes)?;
-        img::write_file(&raw_fp_path, gen_fp.as_bytes())?;
-    }
-    let raw = img::load(&raw_path)?.to_channels(3);
-    let plate = guide_plate(&raw);
-    let bytes = img::save_png(&plate, &ctx.abs(&format!("{DIR}/lightguide.png")), false, true)?;
-    rows.push(format!(
-        "| `lightguide.png` | luminance, tileable, additive | {s}x{s} | {} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={GUIDE_SEED} prompt=\"{GUIDE_PROMPT}\" → luminance, blacks below 6% crushed, seamless, {s} px, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the light extracted through every lit cell of the performance bar (tinted by the palette, scrolling with the revs) |",
-        bytes / 1024,
-        img::tile_seam_score(&plate),
-        s = GUIDE_SIZE
-    ));
-
     let mut md = String::from(
-        "# AmgMbuxSuperscreen assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set amg_mbux_superscreen` (recipe `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`). Every asset is optional at runtime: the cluster draws a procedural lens, the kit's `car_proxy` mesh and a plain bar fill when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgMbuxSuperscreen assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set amg_mbux_superscreen` (recipe `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`). The SDXL plates are cached in the forge scratch by fingerprint; the Blender renders re-run on every build. Every asset is optional at runtime: without them the cluster draws procedural rims, a procedural lens, the kit's `car_proxy` mesh and a plain bar fill.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (4 files + ASSETS.md)");
+    println!("  wrote {DIR}/ (10 files + ASSETS.md)");
     Ok(())
+}
+
+/// One SDXL plate through `sdxl_plate.json`, cached in the scratch by its fingerprint. Returns
+/// the raw PNG's path.
+#[allow(clippy::too_many_arguments)]
+fn sdxl_cached(
+    ctx: &Ctx,
+    comfy: &mut Option<Comfy>,
+    workflow: &str,
+    scratch: &std::path::Path,
+    stem: &str,
+    prompt: &str,
+    negative: &str,
+    seed: u64,
+) -> Result<std::path::PathBuf> {
+    let fp = fingerprint(&[
+        workflow.as_bytes(),
+        prompt.as_bytes(),
+        negative.as_bytes(),
+        &seed.to_le_bytes(),
+    ]);
+    let raw_path = scratch.join(format!("{stem}_raw.png"));
+    let fp_path = raw_path.with_extension("fp");
+    let cached = raw_path.exists() && std::fs::read_to_string(&fp_path).map(|s| s == fp).unwrap_or(false);
+    if cached {
+        return Ok(raw_path);
+    }
+    println!("  comfyui {stem} (SDXL)");
+    if comfy.is_none() {
+        *comfy = Some(Comfy::connect(&ctx.paths)?);
+    }
+    let c = comfy.as_ref().ok_or_else(|| tool_err("comfyui", "not connected"))?;
+    let mut params = Map::new();
+    params.insert("prompt".into(), json!(prompt));
+    params.insert("negative".into(), json!(negative));
+    params.insert("seed".into(), json!(seed));
+    params.insert("steps".into(), json!(32));
+    params.insert("cfg".into(), json!(6.5));
+    params.insert("width".into(), json!(1024));
+    params.insert("height".into(), json!(1024));
+    params.insert("prefix".into(), json!(format!("fh6_amg_mbux_{stem}")));
+    let wf = comfy::patch(workflow, &params)?;
+    let images = c.run(&wf, Duration::from_secs(900))?;
+    let bytes = images.first().ok_or_else(|| tool_err("comfyui", "no image"))?;
+    img::write_file(&raw_path, bytes)?;
+    img::write_file(&fp_path, fp.as_bytes())?;
+    Ok(raw_path)
+}
+
+/// The hardware render: premultiplied, box-downsampled 2:1, un-premultiplied; the glass's faint
+/// world floor taken to true black.
+fn hardware_plate(raw: &Img) -> Img {
+    let pre = Img::from_fn(raw.w, raw.h, 4, |x, y| {
+        let a = raw.get(x, y, 3);
+        [raw.get(x, y, 0) * a, raw.get(x, y, 1) * a, raw.get(x, y, 2) * a, a]
+    });
+    let half = pre.half();
+    Img::from_fn(half.w, half.h, 4, |x, y| {
+        let a = half.get(x, y, 3);
+        if a <= 1e-4 {
+            return [0.0; 4];
+        }
+        let un = |c: usize| (((half.get(x, y, c) / a) - HW_BLACK_FLOOR) / (1.0 - HW_BLACK_FLOOR)).clamp(0.0, 1.0);
+        [un(0), un(1), un(2), a]
+    })
+}
+
+/// The brushed modulation from the SDXL macro: luma, seamless, stretched to 0..1, resized.
+fn brushed_plate(raw: &Img) -> Img {
+    let grey = Img::from_fn(raw.w, raw.h, 1, |x, y| {
+        [
+            img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)),
+            0.0,
+            0.0,
+            0.0,
+        ]
+    });
+    let tile = img::make_seamless(&grey, 0.2).resize(BRUSHED_SIZE, BRUSHED_SIZE, true);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for y in 0..tile.h {
+        for x in 0..tile.w {
+            let v = tile.get(x, y, 0);
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+    }
+    let span = (hi - lo).max(1e-3);
+    Img::from_fn(BRUSHED_SIZE, BRUSHED_SIZE, 3, |x, y| {
+        let v = (tile.get(x, y, 0) - lo) / span;
+        [v, v, v, 0.0]
+    })
 }
 
 /// The lens's own light over black: RGB premultiplied by the render's coverage, the dome's faint
@@ -319,7 +738,12 @@ fn lens_light(raw: &Img) -> Img {
 /// The light-guide modulation from the SDXL macro: luma, blacks crushed, seamless, resized.
 fn guide_plate(raw: &Img) -> Img {
     let grey = Img::from_fn(raw.w, raw.h, 1, |x, y| {
-        [img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)), 0.0, 0.0, 0.0]
+        [
+            img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)),
+            0.0,
+            0.0,
+            0.0,
+        ]
     });
     let mut tile = img::make_seamless(&grey, 0.2);
     img::crush_blacks(&mut tile, 0.06);
