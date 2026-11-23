@@ -40,6 +40,7 @@ const SETS: &[&str] = &[
     "gt7_hood_pro",
     "retro_cyber",
     "bosch_ddu",
+    "valkyrie_lmp1",
 ];
 
 fn main() -> ExitCode {

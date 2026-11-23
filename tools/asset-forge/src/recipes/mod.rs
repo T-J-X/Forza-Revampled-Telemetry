@@ -11,6 +11,7 @@ pub mod gt7_hood_pro;
 pub mod retro_cyber;
 pub mod scifi;
 pub mod tesla_adas;
+pub mod valkyrie_lmp1;
 
 /// Shared helpers: argument loading, scene reset, Cycles on the GPU, cameras, data passes
 /// (normal / height / AO written as emission into 32-bit EXR), studio lighting and saving.
