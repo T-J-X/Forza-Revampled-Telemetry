@@ -44,7 +44,7 @@ The conductor starts the next ☐ row whenever a slot frees, marks it ◐, and m
 |---|---|---|---|---|---|---|
 | 1 | ★ `LiquidGlass` | pilot | Liquid Glass | cockpit+hood | xhigh | ✅ |
 | 2 | ★ `Gt7HoodPro` | pattern-setter | Modern Digital 2027 | hood | high | ◐ |
-| 3 | ★ `PorscheAnalog` | pattern-setter | Classic Analog | cockpit | high | ◐ |
+| 3 | ★ `PorscheAnalog` | pattern-setter | Classic Analog | cockpit | high | ✅ |
 | 4 | ★ `BoschDdu` | pattern-setter | Race Dash | cockpit | high | ◐ |
 | 5 | ★ `TeslaAdas` | pattern-setter | ADAS & HUD | cockpit+hood | high | ◐ |
 | 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ◐ |
@@ -110,7 +110,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 | 4 | AmgMbuxSuperscreen | [`amg_mbux_superscreen`](../../../crates/fh6-clusters/src/clusters/amg_mbux_superscreen/) | rebuild | Modern Digital 2027 | cockpit | 9 | `mockups/AmgMbuxSuperscreen/index.html` | ☐ |
 | 5 | DriftGlass | [`drift_glass`](../../../crates/fh6-clusters/src/clusters/drift_glass/) | rebuild | Modern Digital 2027 | cockpit | 10 | `mockups/DriftGlass/index.html` | ☐ |
 | 6 | GlyphDotMatrix | [`glyph_dot_matrix`](../../../crates/fh6-clusters/src/clusters/glyph_dot_matrix/) | rebuild | Modern Digital 2027 | cockpit | 11 | `mockups/GlyphDotMatrix/index.html` | ☐ |
-| 7 | ★ PorscheAnalog | [`porsche_analog`](../../../crates/fh6-clusters/src/clusters/porsche_analog/) | rebuild | Classic Analog | cockpit | 3 | `mockups/PorscheAnalog/index.html` | next |
+| 7 | ★ PorscheAnalog | [`porsche_analog`](../../../crates/fh6-clusters/src/clusters/porsche_analog/) | rebuild | Classic Analog | cockpit | 3 | Penpot `07 · PorscheAnalog` (page `b568ed3f-64cd-806f-8008-fd946dce7013`) + `mockups/PorscheAnalog/index.html` | ✅ |
 | 8 | PaganiHorologerie | [`pagani_horologerie`](../../../crates/fh6-clusters/src/clusters/pagani_horologerie/) | rebuild | Classic Analog | cockpit | 13 | `mockups/PaganiHorologerie/index.html` | ☐ |
 | 9 | BugattiTourbillon | [`bugatti_tourbillon`](../../../crates/fh6-clusters/src/clusters/bugatti_tourbillon/) | rebuild | Classic Analog | cockpit | 14 | `mockups/BugattiTourbillon/index.html` | ☐ |
 | 10 | LfaV10Nurburgring | [`lfa_v10_nurburgring`](../../../crates/fh6-clusters/src/clusters/lfa_v10_nurburgring/) | rebuild | Classic Analog | cockpit | 12 | `mockups/LfaV10Nurburgring/index.html` | ☐ |
