@@ -53,8 +53,8 @@ use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gradient, ImageId, ImagePaint,
-    LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Stroke, TextStyle,
-    Tokens, VAlign, Vec2, View,
+    LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, TextStyle, Tokens,
+    VAlign, Vec2, View,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -67,30 +67,32 @@ const TUNNEL: Rect = Rect {
     max: vec2(700.0, 150.0),
 };
 const HORIZON_Y: f32 = -40.0;
-/// The centre panel, its corner radius, and the render margin round it.
+/// The gear zone in the tunnel throat (no panel: the gear floats on the throat glow).
 const PANEL: Rect = Rect {
     min: vec2(-150.0, -90.0),
     max: vec2(150.0, 10.0),
 };
-const PANEL_R: f32 = 18.0;
-const PANEL_MARGIN: f32 = 10.0;
-const GEAR_CAP: f32 = 76.0;
+const GEAR_CAP: f32 = 80.0;
 const PANEL_LABEL_Y: f32 = 24.0;
 /// The rev scale: inner and outer |x| (0 rpm and the limiter), numeral cap, label caps.
 const SCALE_X: [f32; 2] = [170.0, 585.0];
 const NUMERAL_CAP: f32 = 26.0;
 const SMALL_CAP: f32 = 15.0;
-/// The rev light: streak height and half spread (px).
+/// The rev light: wall height (above + below the line) and width (px).
 const WALL_H: f32 = 150.0;
-const WALL_SPREAD: f32 = 26.0;
+const WALL_W: f32 = 28.0;
+/// The "Gear" label's hairlines.
+const LABEL_RULE: f32 = 120.0;
 /// Speed (cap middle) and its unit (cap top).
 const SPEED_C: Vec2 = vec2(0.0, -250.0);
-const SPEED_CAP: f32 = 84.0;
+const SPEED_CAP: f32 = 72.0;
+/// The speed's hairline rails (|x| from, to).
+const RAIL_X: [f32; 2] = [90.0, 420.0];
 const UNIT_Y: f32 = -198.0;
 const UNIT_CAP: f32 = 18.0;
 /// The Shiftlight chevrons' centre, half width and pitch.
 const CHEVRON_C: Vec2 = vec2(0.0, -120.0);
-const CHEVRON_W: f32 = 30.0;
+const CHEVRON_W: f32 = 55.0;
 const CHEVRON_PITCH: f32 = 16.0;
 /// The side arcs: bottom and top y, the |x| at the ends and the bulge at mid height.
 const ARC_Y: [f32; 2] = [80.0, -230.0];
@@ -99,8 +101,13 @@ const ARC_BULGE: f32 = 28.0;
 const ARC_POINTS: usize = 25;
 /// The bottom band.
 const BAND_Y: f32 = 200.0;
+const BAND_STRIP_Y: f32 = 168.0;
+const BAND_STRIP_HALF: f32 = 450.0;
+const BAND_LABEL_CAP: f32 = 16.0;
+const SEGMENTS: usize = 16;
+const SEG_GAP: f32 = 2.0;
 const BOOST_X: [f32; 2] = [-640.0, -380.0];
-const PEDAL_X: [[f32; 2]; 2] = [[380.0, 500.0], [520.0, 640.0]];
+const PEDAL_X: [[f32; 2]; 2] = [[330.0, 470.0], [510.0, 640.0]];
 const LOGO: Rect = Rect {
     min: vec2(-110.0, 168.0),
     max: vec2(110.0, 208.0),
@@ -117,8 +124,6 @@ const ORBIT_S: [f32; 2] = [240.0, 170.0];
 
 /// The tunnel light's gain (it is tinted with the primary).
 const TUNNEL_GAIN: f32 = 0.6;
-/// How much the sky above the horizon is dimmed at the top edge.
-const SKY_DIM: f32 = 0.85;
 /// Floor scan lines: eye height (m), focal length (local px), half width (m), spacing (m),
 /// nearest and farthest depth (m), scroll (tunnel m per road m).
 const EYE_M: f32 = 0.7;
@@ -127,11 +132,15 @@ const HALF_W_M: f32 = 5.5;
 const SCAN_STEP_M: f32 = 2.4;
 const SCAN_Z: [f32; 2] = [2.4, 40.0];
 const SCAN_RATE: f32 = 0.35;
+/// The scan lines' drift when parked (tunnel m/s).
+const SCAN_IDLE: f32 = 0.05;
 /// The limiter: rpm share of the limiter that counts as "on it", strobe hold.
 const LIMITER_AT: f32 = 0.985;
 const STROBE_HOLD_S: f32 = 0.1;
 /// The redline colour blends in over this many rpm below the shift point.
 const HOT_BAND_RPM: f32 = 1500.0;
+/// The lit scale turns from white through amber to red over this share before the shift rpm.
+const SCALE_HOT: f32 = 0.15;
 /// Side-arc scales: smallest top, rounding step.
 const ARC_MIN_TOP: f32 = 300.0;
 const ARC_STEP: f32 = 50.0;
@@ -146,6 +155,7 @@ struct Faces {
     numeral: FontId,
     label: FontId,
     wide: FontId,
+    logo: FontId,
     role_display: FontId,
 }
 
@@ -153,7 +163,6 @@ struct Faces {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Art {
     tunnel: Option<ImageId>,
-    panel: Option<ImageId>,
 }
 
 /// The AMG Supersport cluster.
@@ -202,11 +211,11 @@ impl AmgMbuxSuperscreen {
             numeral: setup.fonts.find("Saira", 300, false).unwrap_or(text),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
+            logo: setup.fonts.find("Saira Condensed", 800, false).unwrap_or(display),
             role_display: display,
         };
         let art = Art {
             tunnel: load_asset(setup, "tunnel.png"),
-            panel: load_asset(setup, "centre_panel.png"),
         };
         Self {
             faces,
@@ -336,7 +345,8 @@ impl Cluster for AmgMbuxSuperscreen {
         self.peak_torque_nm = self.peak_torque_nm.max(self.torque_nm());
 
         let v = finite(sig.speed_ms).max(0.0);
-        self.scan = (self.scan + v * dt * SCAN_RATE).rem_euclid(SCAN_STEP_M);
+        // A slow drift even when parked, so no floor line ever sits still (OLED care).
+        self.scan = (self.scan + (v * SCAN_RATE + SCAN_IDLE) * dt).rem_euclid(SCAN_STEP_M);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -381,13 +391,13 @@ impl AmgMbuxSuperscreen {
         p.scoped(|p| {
             p.translate(self.orbit);
             self.draw_tunnel(p, &pal);
+            self.draw_arcs(p, &pal);
             self.draw_scale(p, &pal);
             self.draw_rev_lights(p, &pal);
-            self.draw_panel(p, &pal);
+            self.draw_gear_zone(p, &pal);
             self.draw_speed(p, &pal);
-            self.draw_arcs(p, &pal);
             self.draw_band(p, &pal);
-            logo_zone(p, LOGO, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+            logo_zone(p, LOGO, &self.logo, self.faces.logo, LogoVariant::Full, &pal);
             p.layer(LayerOptions::bloom(), |p| self.draw_bloom(p, &pal));
         });
     }
@@ -403,7 +413,7 @@ impl AmgMbuxSuperscreen {
                     ImagePaint::new(tunnel, TUNNEL).tint(tint.fade(TUNNEL_GAIN)),
                 );
             } else {
-                // Fallback: floor strips and a few ribs in perspective.
+                // Fallback: floor strips in perspective and a throat glow.
                 let vp = vec2(0.0, HORIZON_Y);
                 for x in [-3.6f32, -2.4, -1.2, 1.2, 2.4, 3.6] {
                     let near = vec2(x * FOCAL_PX / SCAN_Z[0], HORIZON_Y + EYE_M * FOCAL_PX / SCAN_Z[0]);
@@ -418,60 +428,38 @@ impl AmgMbuxSuperscreen {
                         tint.fade(0.35),
                     );
                 }
+                p.fill(
+                    &Shape::circle(vp, 220.0),
+                    Gradient::radial(vp, 220.0)
+                        .stop(0.0, tint.fade(0.35))
+                        .stop(1.0, tint.fade(0.0)),
+                );
             }
             // Floor scan lines scrolling towards the driver with the road speed.
             let mut z = SCAN_Z[0] + (SCAN_STEP_M - self.scan);
             while z < SCAN_Z[1] {
                 let y = HORIZON_Y + EYE_M * FOCAL_PX / z;
-                let hw = (HALF_W_M * FOCAL_PX / z).min(TUNNEL.max.x);
+                let hw = (HALF_W_M * FOCAL_PX / z).min(TUNNEL.max.x - 110.0);
                 let fade = (1.0 - (z - SCAN_Z[0]) / (SCAN_Z[1] - SCAN_Z[0])).clamp(0.0, 1.0);
-                if y < TUNNEL.max.y {
-                    p.fill(&Shape::line(vec2(-hw, y), vec2(hw, y), 1.5), tint.fade(0.22 * fade));
+                if y < TUNNEL.max.y - 70.0 {
+                    p.fill(&Shape::line(vec2(-hw, y), vec2(hw, y), 1.5), tint.fade(0.18 * fade));
                 }
                 z += SCAN_STEP_M;
             }
         });
-        // Feather the scene into the black: the edges and the bottom dissolve, and the sky above
-        // the horizon dims so the speed sits on near-black.
-        let black = pal.roles.oled_black;
-        let fades = [
-            (
-                Rect::from_points(TUNNEL.min, vec2(TUNNEL.min.x + 110.0, TUNNEL.max.y)),
-                vec2(1.0, 0.0),
-                1.0,
-            ),
-            (
-                Rect::from_points(vec2(TUNNEL.max.x - 110.0, TUNNEL.min.y), TUNNEL.max),
-                vec2(-1.0, 0.0),
-                1.0,
-            ),
-            (
-                Rect::from_points(vec2(TUNNEL.min.x, TUNNEL.max.y - 70.0), TUNNEL.max),
-                vec2(0.0, -1.0),
-                1.0,
-            ),
-            (
-                Rect::from_points(TUNNEL.min, vec2(TUNNEL.max.x, TUNNEL.min.y + 150.0)),
-                vec2(0.0, 1.0),
-                SKY_DIM,
-            ),
-        ];
-        for (r, dir, alpha) in fades {
-            let (a, b) = if dir.x > 0.0 {
-                (vec2(r.min.x, 0.0), vec2(r.max.x, 0.0))
-            } else if dir.x < 0.0 {
-                (vec2(r.max.x, 0.0), vec2(r.min.x, 0.0))
-            } else if dir.y > 0.0 {
-                (vec2(0.0, r.min.y), vec2(0.0, r.max.y))
-            } else {
-                (vec2(0.0, r.max.y), vec2(0.0, r.min.y))
-            };
-            p.fill(
-                &Shape::rect(r),
-                Gradient::linear(a, b)
-                    .stop(0.0, black.with_alpha(alpha))
-                    .stop(1.0, black.with_alpha(0.0)),
-            );
+    }
+
+    /// The colour of the lit scale: 70% white, through amber to red over the last 15% before the
+    /// shift rpm.
+    fn scale_color(&self, pal: &Palette) -> Color {
+        let shift = self.sig.shift_rpm.max(1.0);
+        let k = ((self.sig.rpm - shift * (1.0 - SCALE_HOT)) / (shift * SCALE_HOT)).clamp(0.0, 1.0);
+        let k = if k.is_finite() { k } else { 0.0 };
+        let white = pal.roles.ink.fade(0.7);
+        if k < 0.5 {
+            white.lerp(pal.roles.caution, k * 2.0)
+        } else {
+            pal.roles.caution.lerp(pal.roles.warning, (k - 0.5) * 2.0)
         }
     }
 
@@ -488,7 +476,7 @@ impl AmgMbuxSuperscreen {
         let red = roles.warning;
         let strobe = self.strobe();
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
-            .paint(roles.ink.fade(0.9))
+            .paint(roles.ink.fade(0.7))
             .align(Align::Center, VAlign::Baseline)
             .tabular();
         let red_numeral = numeral.paint(red);
@@ -497,43 +485,44 @@ impl AmgMbuxSuperscreen {
             .align(Align::Center, VAlign::CapTop);
         let y = HORIZON_Y;
         let fill = self.rev.value().clamp(0.0, 1.0);
-        let rev_col = self.rev_color(pal);
+        let lit = self.scale_color(pal);
         for side in [-1.0f32, 1.0] {
             let x = |share: f32| side * Self::scale_x(share);
-            // The base line, the red segment (flashing on the limiter) and the fill.
             p.fill(
                 &Shape::line(vec2(x(0.0), y), vec2(x(1.0), y), 2.0),
-                roles.ink.fade(0.55),
+                roles.ink.fade(0.45),
             );
             p.fill(
                 &Shape::line(vec2(x(shift / max), y), vec2(x(1.0), y), 4.0),
                 red.fade(0.5 + 0.5 * strobe),
             );
             if fill > 0.002 {
+                // The lit span: a 5 px core over a soft 12 px glow.
+                p.scoped(|p| {
+                    p.set_blend(BlendMode::Add);
+                    p.fill(
+                        &Shape::line(vec2(x(0.0), y), vec2(x(fill), y), 12.0),
+                        Gradient::linear(vec2(x(0.0), y), vec2(x(fill), y))
+                            .stop(0.0, lit.fade(0.0))
+                            .stop(1.0, lit.fade(0.3)),
+                    );
+                });
                 p.fill(
-                    &Shape::Line {
-                        a: vec2(x(0.0), y),
-                        b: vec2(x(fill), y),
-                        width_a: 2.0,
-                        width_b: 4.0,
-                        cap: Cap::Butt,
-                    },
+                    &Shape::line(vec2(x(0.0), y), vec2(x(fill), y), 5.0),
                     Gradient::linear(vec2(x(0.0), y), vec2(x(fill), y))
-                        .stop(0.0, roles.ink.fade(0.4))
-                        .stop(1.0, rev_col),
+                        .stop(0.0, roles.ink.fade(0.35))
+                        .stop(1.0, lit),
                 );
             }
-            // Ticks every 500 rpm (longer every 1000).
             let mut r = 500.0;
             while r <= max + 1.0 {
                 let tx = x(r / max);
                 let major = (r / 1000.0).fract().abs() < 1e-3;
                 let len = if major { 12.0 } else { 6.0 };
-                let col = if r >= shift { red } else { roles.ink.fade(0.6) };
+                let col = if r >= shift { red } else { roles.ink.fade(0.55) };
                 p.fill(&Shape::line(vec2(tx, y), vec2(tx, y + len), 1.5), col);
                 r += 500.0;
             }
-            // Numerals: 1, 2, then every 2000 rpm.
             let mut k = 1u32;
             while (k as f32) * 1000.0 <= max + 1.0 {
                 if k == 1 || k.is_multiple_of(2) {
@@ -547,7 +536,8 @@ impl AmgMbuxSuperscreen {
         }
     }
 
-    /// The rev light on both sides: a soft halo and a fan of streaks leaning into the tunnel.
+    /// The rev light on both sides: a crescent light wall standing on the scale at the engine
+    /// speed, leaning with the tunnel wall, and its reflection in the floor.
     fn draw_rev_lights(&self, p: &mut Painter<'_>, pal: &Palette) {
         let share = self.rev.value().clamp(0.0, 1.0);
         let col = self.rev_color(pal);
@@ -560,32 +550,22 @@ impl AmgMbuxSuperscreen {
             for side in [-1.0f32, 1.0] {
                 let bx = side * Self::scale_x(share);
                 let base = vec2(bx, HORIZON_Y);
-                let halo = vec2(bx, HORIZON_Y - 40.0);
-                p.fill(
-                    &Shape::circle(halo, 80.0),
-                    Gradient::radial(halo, 80.0)
-                        .stop(0.0, col.fade(0.28 * k))
-                        .stop(0.5, col.fade(0.08 * k))
-                        .stop(1.0, col.fade(0.0)),
-                );
-                const STREAKS: usize = 7;
-                for i in 0..STREAKS {
-                    let u = i as f32 / (STREAKS - 1) as f32 - 0.5;
-                    let foot = base + vec2(u * 2.0 * WALL_SPREAD, 0.0);
-                    // Each streak leans towards the vanishing point as it rises.
-                    let lean = -side * (0.18 + 0.1 * u.abs());
-                    let h = WALL_H * (1.0 - 0.45 * u.abs() * 2.0);
-                    let top = foot + vec2(lean * h, -h);
+                // The wall above the line leans in towards the vanishing point; the floor
+                // reflection below leans out, at 30%.
+                let top = base + vec2(-side * WALL_H * 0.2, -WALL_H * 0.5);
+                let foot = base + vec2(side * WALL_H * 0.12, WALL_H * 0.5);
+                for (end, gain) in [(top, 1.0f32), (foot, 0.3)] {
                     p.fill(
                         &Shape::Line {
-                            a: foot,
-                            b: top,
-                            width_a: 3.0,
-                            width_b: 1.0,
+                            a: base,
+                            b: end,
+                            width_a: WALL_W,
+                            width_b: WALL_W * 0.35,
                             cap: Cap::Butt,
                         },
-                        Gradient::linear(foot, top)
-                            .stop(0.0, col.fade(0.8 * k))
+                        Gradient::linear(base, end)
+                            .stop(0.0, col.fade(0.75 * gain * k))
+                            .stop(0.6, col.fade(0.25 * gain * k))
                             .stop(1.0, col.fade(0.0)),
                     );
                 }
@@ -593,35 +573,38 @@ impl AmgMbuxSuperscreen {
         });
     }
 
-    /// The Blender glass panel and its label (the gear itself is a bloom core).
-    fn draw_panel(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The gear zone in the tunnel throat: a dark halo so the gear holds on the glow, and the
+    /// "Gear" label between two hairlines (the gear is a bloom core).
+    fn draw_gear_zone(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let rect = PANEL.expand(PANEL_MARGIN);
-        if let Some(panel) = self.art.panel {
-            p.fill(&Shape::rect(rect), ImagePaint::new(panel, rect));
-        } else {
-            p.fill(&Shape::round_rect(PANEL, PANEL_R), roles.oled_black);
-            p.stroke(
-                &Shape::round_rect(PANEL, PANEL_R),
-                roles.rim_specular.with_alpha(0.4),
-                Stroke::rim_px(1.0),
-            );
-        }
+        let c = PANEL.center();
+        p.fill(
+            &Shape::circle(c, 110.0),
+            Gradient::radial(c, 110.0)
+                .stop(0.0, roles.oled_black.with_alpha(0.6))
+                .stop(0.55, roles.oled_black.with_alpha(0.45))
+                .stop(1.0, roles.oled_black.with_alpha(0.0)),
+        );
         let label = TextStyle::new(self.faces.label, SMALL_CAP)
             .paint(roles.ink_label)
             .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapTop);
-        p.text(vec2(0.0, PANEL_LABEL_Y), "Gear", &label);
+            .align(Align::Center, VAlign::CapMiddle);
+        let ly = PANEL_LABEL_Y + SMALL_CAP * 0.5;
+        p.text(vec2(0.0, ly), "Gear", &label);
+        for side in [-1.0f32, 1.0] {
+            let a = vec2(side * 40.0, ly);
+            let b = vec2(side * (40.0 + LABEL_RULE), ly);
+            p.fill(&Shape::line(a, b, 1.0), roles.ink.fade(0.4));
+        }
     }
 
-    /// Speed at the top centre and its unit.
+    /// Speed at the top centre between two hairline rails, its unit underneath.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let style = TextStyle::new(self.faces.speed, SPEED_CAP)
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        // No leading zero cells: the real readout is centred on its digits.
         let v = self.speed.value().clamp(0, 999);
         let cells = if v >= 100 {
             3
@@ -631,6 +614,15 @@ impl AmgMbuxSuperscreen {
             1
         };
         p.number(SPEED_C, v, cells, &style, None);
+        let base = SPEED_C.y + SPEED_CAP * 0.5;
+        for side in [-1.0f32, 1.0] {
+            p.fill(
+                &Shape::line(vec2(side * RAIL_X[0], base), vec2(side * RAIL_X[1], base), 1.0),
+                Gradient::linear(vec2(side * RAIL_X[0], base), vec2(side * RAIL_X[1], base))
+                    .stop(0.0, roles.ink.fade(0.5))
+                    .stop(1.0, roles.ink.fade(0.0)),
+            );
+        }
         let unit = TextStyle::new(self.faces.label, UNIT_CAP)
             .paint(roles.ink_label)
             .align(Align::Center, VAlign::CapTop);
@@ -641,7 +633,7 @@ impl AmgMbuxSuperscreen {
         p.text(vec2(0.0, UNIT_Y), label, &unit);
     }
 
-    /// Torque (left) and power (right) arcs on the tunnel walls.
+    /// Torque (left) and power (right) arcs on lit wall panels.
     fn draw_arcs(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let metric = self.sig.unit == SpeedUnit::Kmh;
@@ -659,11 +651,28 @@ impl AmgMbuxSuperscreen {
             .paint(roles.ink_label)
             .align(Align::Center, VAlign::Baseline)
             .tabular();
+        let value_style = TextStyle::new(self.faces.numeral, 24.0)
+            .paint(roles.caution)
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
         let unit_style = TextStyle::new(self.faces.label, SMALL_CAP)
             .paint(roles.ink_label)
             .align(Align::Center, VAlign::CapTop);
         for (side, value, peak, unit) in rows {
             let top = Self::arc_top(peak);
+            // The lit wall panel behind the gauge.
+            let mid = arc_point(side, 0.5);
+            let panel = Rect::from_points(vec2(mid.x - 25.0, ARC_Y[1] - 10.0), vec2(mid.x + 25.0, ARC_Y[0] + 10.0));
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.fill(
+                    &Shape::round_rect(panel, 12.0),
+                    Gradient::linear(vec2(panel.center().x, panel.min.y), vec2(panel.center().x, panel.max.y))
+                        .stop(0.0, pal.primary.fade(0.0))
+                        .stop(0.5, pal.primary.fade(0.07))
+                        .stop(1.0, pal.primary.fade(0.0)),
+                );
+            });
             let mut pts = [Vec2::ZERO; ARC_POINTS];
             for (i, q) in pts.iter_mut().enumerate() {
                 *q = arc_point(side, i as f32 / (ARC_POINTS - 1) as f32);
@@ -684,41 +693,60 @@ impl AmgMbuxSuperscreen {
             for k in 0..=8 {
                 let u = k as f32 / 8.0;
                 let a = arc_point(side, u);
-                p.fill(&Shape::line(a, a + vec2(side * -8.0, 0.0), 1.5), roles.ink.fade(0.5));
+                p.fill(&Shape::line(a, a + vec2(side * -8.0, 0.0), 1.5), roles.ink.fade(0.45));
             }
             let share = if top > 0.0 { (value / top).clamp(0.0, 1.0) } else { 0.0 };
             let n = ((share * (ARC_POINTS - 1) as f32).round() as usize).min(ARC_POINTS - 1);
-            if n > 0 {
-                let mut i = 0;
-                while i < n {
-                    let end = (i + 8).min(n);
-                    p.fill(
-                        &Shape::Polyline {
-                            points: &pts[i..=end],
-                            width: 4.0,
-                            closed: false,
-                        },
-                        pal.primary,
-                    );
-                    i = end;
-                }
+            let mut i = 0;
+            while i < n {
+                let end = (i + 8).min(n);
+                p.fill(
+                    &Shape::Polyline {
+                        points: &pts[i..=end],
+                        width: 4.0,
+                        closed: false,
+                    },
+                    pal.primary,
+                );
+                i = end;
             }
             let mark = arc_point(side, share);
             p.fill(
                 &Shape::line(mark + vec2(side * 10.0, 0.0), mark - vec2(side * 18.0, 0.0), 4.0),
                 roles.caution,
             );
+            let shown = value.round().clamp(0.0, 9999.0) as i64;
             let top_at = arc_point(side, 1.0) + vec2(side * 6.0, -14.0);
             p.number(top_at, top.round() as i64, 4, &top_style, None);
-            let bottom = arc_point(side, 0.0) + vec2(side * 6.0, 12.0);
-            p.text(bottom, unit, &unit_style);
+            // The live value in amber under the gauge, its unit beneath.
+            let bottom = arc_point(side, 0.0) + vec2(side * 6.0, 26.0);
+            p.number(bottom, shown, 4, &value_style, None);
+            p.text(bottom + vec2(0.0, 18.0), unit, &unit_style);
         }
     }
 
-    /// Boost (left), throttle and brake (right) in the bottom band.
+    /// The bottom band: a light strip, boost on the left, throttle and brake on the right, in
+    /// segmented bars with uppercase labels (the POWER / CHARGE pair's place).
     fn draw_band(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let label = TextStyle::new(self.faces.label, SMALL_CAP)
+        // The band's light strip.
+        let sy = BAND_STRIP_Y;
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for (a, b) in [
+                (vec2(0.0, sy), vec2(-BAND_STRIP_HALF, sy)),
+                (vec2(0.0, sy), vec2(BAND_STRIP_HALF, sy)),
+            ] {
+                p.fill(
+                    &Shape::line(a, b, 3.0),
+                    Gradient::linear(a, b)
+                        .stop(0.0, pal.primary.fade(0.6))
+                        .stop(0.7, pal.primary.fade(0.45))
+                        .stop(1.0, pal.primary.fade(0.0)),
+                );
+            }
+        });
+        let label = TextStyle::new(self.faces.label, BAND_LABEL_CAP)
             .paint(roles.ink_label)
             .tracking(self.tracking)
             .align(Align::Left, VAlign::Baseline);
@@ -729,63 +757,58 @@ impl AmgMbuxSuperscreen {
         let metric = self.sig.unit == SpeedUnit::Kmh;
         let boost = self.boost_psi.value();
         let (scaled, decimals, unit) = if metric {
-            ((boost / 14.503_774 * 100.0).round() as i64, 2u8, "Boost  bar")
+            ((boost / 14.503_774 * 100.0).round() as i64, 2u8, "BOOST  BAR")
         } else {
-            ((boost * 10.0).round() as i64, 1u8, "Boost  psi")
+            ((boost * 10.0).round() as i64, 1u8, "BOOST  PSI")
         };
         let bar = |p: &mut Painter<'_>, x: [f32; 2], share: f32, col: Color| {
-            let y = BAND_Y;
-            p.fill(
-                &Shape::round_rect(Rect::from_points(vec2(x[0], y - 3.0), vec2(x[1], y + 3.0)), 3.0),
-                roles.ink.fade(0.14),
-            );
-            let w = (x[1] - x[0]) * share.clamp(0.0, 1.0);
-            if w > 0.5 {
-                p.fill(
-                    &Shape::round_rect(Rect::from_points(vec2(x[0], y - 3.0), vec2(x[0] + w, y + 3.0)), 3.0),
-                    col,
-                );
+            let w = x[1] - x[0];
+            let seg = (w + SEG_GAP) / SEGMENTS as f32 - SEG_GAP;
+            let lit = share.clamp(0.0, 1.0) * SEGMENTS as f32;
+            for i in 0..SEGMENTS {
+                let x0 = x[0] + i as f32 * (seg + SEG_GAP);
+                let r = Rect::from_points(vec2(x0, BAND_Y - 2.0), vec2(x0 + seg, BAND_Y + 2.0));
+                let on = (lit - i as f32).clamp(0.0, 1.0);
+                p.fill(&Shape::rect(r), roles.ink.fade(0.14));
+                if on > 0.01 {
+                    p.fill(&Shape::rect(r), col.fade(on));
+                }
             }
         };
-        p.text(vec2(BOOST_X[0], BAND_Y - 14.0), unit, &label);
+        p.text(vec2(BOOST_X[0], BAND_Y - 12.0), unit, &label);
         draw_fixed(
             p,
-            vec2(BOOST_X[1], BAND_Y - 14.0),
+            vec2(BOOST_X[1], BAND_Y - 12.0),
             scaled.clamp(-999, 9999),
             decimals,
             &value,
         );
         bar(p, BOOST_X, boost.max(0.0) / BOOST_FULL_PSI, pal.primary);
         let pedals = [
-            ("Throttle", self.throttle.value(), pal.primary),
-            ("Brake", self.brake.value(), roles.warning),
+            ("THROTTLE", self.throttle.value(), pal.primary),
+            ("BRAKE", self.brake.value(), roles.warning),
         ];
         for (i, (name, v, col)) in pedals.iter().enumerate() {
             let x = PEDAL_X[i];
-            p.text(vec2(x[0], BAND_Y - 14.0), name, &label);
+            p.text(vec2(x[0], BAND_Y - 12.0), name, &label);
             bar(p, x, *v, *col);
         }
     }
 
-    /// The emissive cores: the gear in the panel, the rev-light cores and the Shiftlight chevrons.
+    /// The emissive cores: the gear, the rev-light cores and the Shiftlight chevrons.
     fn draw_bloom(&self, p: &mut Painter<'_>, pal: &Palette) {
-        self.gear.draw(
-            p,
-            vec2(0.0, (PANEL.min.y + PANEL.max.y) * 0.5),
-            self.faces.gear,
-            GEAR_CAP,
-            pal,
-        );
+        self.gear.draw(p, PANEL.center(), self.faces.gear, GEAR_CAP, pal);
         let k = self.strobe();
         let col = self.rev_color(pal);
         if k > 0.0 {
             let share = self.rev.value().clamp(0.0, 1.0);
             for side in [-1.0f32, 1.0] {
-                let bx = side * Self::scale_x(share);
+                let base = vec2(side * Self::scale_x(share), HORIZON_Y);
+                let top = base + vec2(-side * WALL_H * 0.12, -WALL_H * 0.32);
                 p.fill(
                     &Shape::Line {
-                        a: vec2(bx, HORIZON_Y + 2.0),
-                        b: vec2(bx - side * 12.0, HORIZON_Y - 70.0),
+                        a: base,
+                        b: top,
                         width_a: 5.0,
                         width_b: 1.0,
                         cap: Cap::Butt,
@@ -800,11 +823,15 @@ impl AmgMbuxSuperscreen {
             let red = pal.roles.warning;
             for i in 0..2 {
                 let c = CHEVRON_C + vec2(0.0, -(i as f32) * CHEVRON_PITCH);
-                let pts = [c + vec2(-CHEVRON_W, 8.0), c + vec2(0.0, -8.0), c + vec2(CHEVRON_W, 8.0)];
+                let pts = [
+                    c + vec2(-CHEVRON_W, 10.0),
+                    c + vec2(0.0, -10.0),
+                    c + vec2(CHEVRON_W, 10.0),
+                ];
                 p.fill(
                     &Shape::Polyline {
                         points: &pts,
-                        width: 5.0,
+                        width: 4.0,
                         closed: false,
                     },
                     red.fade(cue * if i == 0 { 1.0 } else { 0.65 }),
@@ -861,7 +888,7 @@ mod tests {
 
     #[test]
     fn layout_fits_the_cockpit_envelope() {
-        assert!(inside(TUNNEL) && inside(PANEL.expand(PANEL_MARGIN)) && inside(LOGO));
+        assert!(inside(TUNNEL) && inside(PANEL) && inside(LOGO));
         const { assert!(SPEED_C.y - SPEED_CAP * 0.5 >= ENVELOPE.min.y) };
         for side in [-1.0, 1.0] {
             for u in [0.0, 0.5, 1.0] {

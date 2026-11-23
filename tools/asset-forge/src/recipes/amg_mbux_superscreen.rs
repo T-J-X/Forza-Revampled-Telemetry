@@ -4,17 +4,15 @@
 //!
 //! The cluster is the Mercedes-AMG "Supersport" driver display (see the cluster's
 //! `REFERENCES.md`): a glossy 3D tunnel running to an artificial horizon, a mirrored horizontal
-//! rev scale on that horizon, a glass centre panel between the two rev lights.
+//! rev scale on that horizon, the gear floating in the tunnel throat between the two rev lights.
 //!
 //! - **Blender, `tunnel.png`:** the Supersport tunnel as a real perspective scene in Cycles: a
-//!   glossy, clear-coated carbon floor (its weave from the ComfyUI plate below), dark glossy side
-//!   walls, emissive arched ribs and floor light strips receding to the vanishing point, and a
+//!   glossy, clear-coated carbon floor (its weave from the ComfyUI plate below) and side walls that
+//!   glow from within, brighter towards the throat (a lit blue room), arched ribs and floor light
+//!   strips receding to the vanishing point, and a
 //!   soft glow at the far end. Rendered in neutral cool light over black (the cluster tints it
 //!   with the palette's primary, the drive-program colour, and adds it), 2 px per local px,
-//!   box-downsampled.
-//! - **Blender, `centre_panel.png`:** the rounded glass centre panel (gloss black with a clear coat
-//!   and a 2.5 px rounded edge), top-down and orthographic under an overhead sky softbox and a
-//!   key at the kit's rest azimuth, straight alpha, composited at full strength.
+//!   box-downsampled, its edges and sky dissolved into black in the bake.
 //! - **ComfyUI, `carbon.png` (build input):** a seamless SDXL macro of glossy 2×2 carbon twill,
 //!   reduced to luminance; it drives the floor's roughness and bump inside the tunnel render, so
 //!   the floor's reflections break up into a weave.
@@ -31,7 +29,7 @@ use std::time::Duration;
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/amg_mbux_superscreen";
 /// Files of the earlier "superscreen" concept, removed on every build.
-const RETIRED: [&str; 10] = [
+const RETIRED: [&str; 11] = [
     "hardware_l160.png",
     "hardware_l110.png",
     "sheen.png",
@@ -42,6 +40,7 @@ const RETIRED: [&str; 10] = [
     "brushed_alu.png",
     "lightguide.png",
     "ego_arrow.json",
+    "centre_panel.png",
 ];
 /// Blender seed.
 const BLENDER_SEED: u64 = 9111;
@@ -54,10 +53,6 @@ const SCALE: f32 = 2.0;
 /// Must match `TUNNEL` and `HORIZON_Y` in the cluster.
 const TUNNEL: [f32; 4] = [-700.0, -300.0, 1400.0, 450.0];
 const HORIZON_Y: f32 = -40.0;
-/// The centre panel: centre x, centre y, w, h, corner radius (must match `PANEL` in the cluster),
-/// and the render margin round it.
-const PANEL: [f32; 5] = [0.0, -40.0, 300.0, 100.0, 18.0];
-const PANEL_MARGIN: f32 = 10.0;
 
 /// The carbon floor plate.
 const CARBON_PROMPT: &str = "seamless macro photograph of glossy black carbon fibre, regular 2x2 twill weave, resin clear coat, even soft studio lighting, grey and black, crisp, ultra detailed, flat surface texture";
@@ -85,7 +80,7 @@ def emissive(name, strength):
     emission_out(nt, rgb.outputs[0], strength=strength)
     return m
 
-def glossy_black(name, rough0, rough1, tile, bump):
+def glossy_black(name, rough0, rough1, tile, bump, glow=None):
     m, nt = new_mat(name)
     b = node(nt, 'ShaderNodeBsdfPrincipled')
     b.inputs['Base Color'].default_value = (0.004, 0.004, 0.005, 1.0)
@@ -115,6 +110,23 @@ def glossy_black(name, rough0, rough1, tile, bump):
         lk(nt, bp.outputs['Normal'], b.inputs['Normal'])
     else:
         log('floor texture missing: plain gloss')
+    if glow is not None:
+        # The surface glows from within, brighter towards the far end (the lit room).
+        g0, g1, a0, a1 = glow
+        gc = node(nt, 'ShaderNodeTexCoord')
+        sep = node(nt, 'ShaderNodeSeparateXYZ')
+        lk(nt, gc.outputs['Generated'], sep.inputs[0])
+        gr = node(nt, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+        gr.inputs['From Min'].default_value = a0
+        gr.inputs['From Max'].default_value = a1
+        gr.inputs['To Min'].default_value = g0
+        gr.inputs['To Max'].default_value = g1
+        lk(nt, sep.outputs['Y'], gr.inputs['Value'])
+        for nm in ('Emission Color', 'Emission'):
+            if nm in b.inputs:
+                b.inputs[nm].default_value = COOL
+                break
+        lk(nt, gr.outputs['Result'], b.inputs['Emission Strength'])
     o = node(nt, 'ShaderNodeOutputMaterial')
     lk(nt, b.outputs[0], o.inputs['Surface'])
     return m
@@ -143,8 +155,8 @@ def tube(name, pts, radius, mat):
     ob.data.materials.append(mat)
     return ob
 
-floor = glossy_black('carbon_floor', 0.05, 0.3, 0.22, 0.35)
-wall = glossy_black('wall', 0.12, 0.12, 0.0, 0.0)
+floor = glossy_black('carbon_floor', 0.18, 0.38, 0.22, 0.35, glow=ARGS.get('floor_glow'))
+wall = glossy_black('wall', 0.2, 0.2, 0.0, 0.0, glow=ARGS.get('wall_glow'))
 rib = emissive('rib', float(ARGS.get('rib_glow', 6.0)))
 strip = emissive('strip', float(ARGS.get('strip_glow', 4.0)))
 plane('floor', (0.0, L * 0.5, 0.0), (2.0 * W + 2.0, L + 4.0, 1.0), (0.0, 0.0, 0.0), floor)
@@ -194,44 +206,6 @@ big = float(max(rw, rh))
 cam.data.shift_x = (rw * 0.5 - vx) / big * -1.0
 cam.data.shift_y = (vy - rh * 0.5) / big
 save(sc, os.path.join(OUT, 'tunnel.png'), depth='16', mode='RGBA')
-done()
-"#;
-
-/// The centre panel: a rounded gloss-black glass slab, top-down and orthographic. Params:
-/// `panel` ([cx, cy, w, h, r] local px), `margin`, `scale`, `samples`, `key_az`.
-pub const PANEL_SCENE: &str = r#"
-sc = reset()
-gpu_cycles(sc, samples=int(ARGS.get('samples', 256)), denoise=True, bounces=8)
-sc.render.film_transparent = True
-view(sc, 'Standard')
-P = 0.01
-cx, cy, w, h, r = ARGS['panel']
-pts = outline('rrect', w * P, h * P, r * P, segs=24)
-slab = plate_mesh('panel', pts, 0.08, 0.025, segs=10)
-m, nt = new_mat('gloss_glass')
-b = node(nt, 'ShaderNodeBsdfPrincipled')
-b.inputs['Base Color'].default_value = (0.006, 0.007, 0.009, 1.0)
-b.inputs['Roughness'].default_value = 0.18
-for nm, v in (('Coat Weight', 1.0), ('Coat Roughness', 0.02)):
-    if nm in b.inputs:
-        b.inputs[nm].default_value = v
-o = node(nt, 'ShaderNodeOutputMaterial')
-lk(nt, b.outputs[0], o.inputs['Surface'])
-slab.data.materials.append(m)
-studio_world(sc, strength=0.15, visible=False)
-mg = float(ARGS['margin'])
-S = float(ARGS['scale'])
-resolution(sc, round((w + 2 * mg) * S), round((h + 2 * mg) * S))
-ortho_cam(sc, (w + 2 * mg) * P, z=20.0, clip_end=60.0)
-# An overhead sky softbox leaning to the top edge (the flat face's gradient), a hard key at the
-# rest azimuth for the rounded edge, a cool low rim opposite.
-area_light('sky', (0.0, 2.4, 6.0), (0.0, 0.0, 0.0), w * P * 1.6, 180.0, size_y=1.0)
-a = math.radians(float(ARGS.get('key_az', -135.0)))
-dx, dy = math.cos(a), -math.sin(a)
-d = 8.0
-area_light('key', (dx * d * 0.79, dy * d * 0.79, d * 0.62), (0.0, 0.0, 0.0), 2.0, 2200.0, size_y=0.5)
-area_light('rim', (-dx * d * 0.97, -dy * d * 0.97, d * 0.22), (0.0, 0.0, 0.0), 3.0, 900.0, color=(0.62, 0.84, 1.0), size_y=0.3)
-save(sc, os.path.join(OUT, 'centre_panel.png'), depth='16', mode='RGBA')
 done()
 "#;
 
@@ -288,41 +262,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "seed": BLENDER_SEED,
         "res": [w.round(), h.round()], "vp": vp, "samples": 256,
         "floor": carbon_path.to_string_lossy(),
-        "half_w": 5.5, "height": 2.4, "wall_h": 0.2, "length": 60.0, "ribs": 22, "rib_step": 2.4, "rib_r": 0.008,
-        "eye": 0.7, "lens": 16.0, "rib_glow": 2.5, "strip_glow": 2.0, "end_glow": 1.6,
+        "half_w": 5.5, "height": 2.4, "wall_h": 1.0, "length": 60.0, "ribs": 22, "rib_step": 2.4, "rib_r": 0.008,
+        "eye": 0.7, "lens": 16.0, "rib_glow": 1.0, "strip_glow": 1.4, "end_glow": 2.0, "floor_glow": [0.12, 0.9, 0.0, 1.0], "wall_glow": [0.02, 0.6, 0.2, 1.0],
         "strips": [-3.6, -2.4, -1.2, 1.2, 2.4, 3.6],
     });
     println!("  blender tunnel");
     blender::run(&ctx.paths, "amg_supersport_tunnel", TUNNEL_SCENE, &params)?;
     let raw = img::load(&scratch.join("tunnel.png"))?.to_channels(4);
-    let tunnel = additive_light(&raw.half());
+    let mut tunnel = additive_light(&raw.half());
+    fade_scene(&mut tunnel);
     let bytes = img::save_png(&tunnel, &ctx.abs(&format!("{DIR}/tunnel.png")), false, true)?;
     rows.push(format!(
-        "| `tunnel.png` | additive light, opaque black, neutral (tinted by the palette) | {}x{} | {} KB | blender:amg_mbux_superscreen::TUNNEL_SCENE perspective (16 mm, eye 0.7 m) down an 11 m wide tunnel: clear-coated carbon floor (`carbon.png` roughness 0.05–0.30 + bump), low glossy black walls, 22 emissive wide arches every 2.4 m (8 mm tubes, strength 2.5), 6 floor light strips (2), a wide radial end glow (1.6, falloff to 0 at 40% of the plane); vanishing point at the horizon (local y {HORIZON_Y}); Cycles 256 spp + denoise, Standard view, {SCALE} px per local px, box-downsampled; post: premultiplied, crushed below {BLACK_FLOOR}; seed {BLENDER_SEED} | MIT (asset-forge) | the Supersport tunnel behind every live element, tinted with the drive-program (primary) colour |",
+        "| `tunnel.png` | additive light, opaque black, neutral (tinted by the palette) | {}x{} | {} KB | blender:amg_mbux_superscreen::TUNNEL_SCENE perspective (16 mm, eye 0.7 m) down an 11 m wide tunnel: clear-coated carbon floor (`carbon.png` roughness 0.05–0.30 + bump), low glossy walls, 22 emissive wide arches every 2.4 m (8 mm tubes, strength 1.0), 6 floor light strips (1.4), floor and walls glowing from within towards the throat (floor 0.12 → 0.9, walls 0.02 → 0.6, smoothstep along the length), a wide radial end glow (2.0, falloff to 0 at 40% of the plane); vanishing point at the horizon (local y {HORIZON_Y}); Cycles 256 spp + denoise, Standard view, {SCALE} px per local px, box-downsampled; post: premultiplied, crushed below {BLACK_FLOOR}, edges (110 px) and bottom (70 px) dissolved, sky dimmed to 15% at the top; seed {BLENDER_SEED} | MIT (asset-forge) | the Supersport tunnel behind every live element, tinted with the drive-program (primary) colour |",
         tunnel.w,
         tunnel.h,
         bytes / 1024
-    ));
-
-    // Blender: the centre panel.
-    let params = json!({
-        "out": scratch.to_string_lossy(),
-        "seed": BLENDER_SEED,
-        "panel": PANEL, "margin": PANEL_MARGIN, "scale": SCALE, "samples": 256, "key_az": -135.0,
-    });
-    println!("  blender centre panel");
-    blender::run(&ctx.paths, "amg_supersport_panel", PANEL_SCENE, &params)?;
-    let raw = img::load(&scratch.join("centre_panel.png"))?.to_channels(4);
-    let panel = straight_half(&raw);
-    let bytes = img::save_png(&panel, &ctx.abs(&format!("{DIR}/centre_panel.png")), false, true)?;
-    rows.push(format!(
-        "| `centre_panel.png` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::PANEL_SCENE rounded slab {}×{} px r {} (8 px thick, 2.5 px rounded edge), gloss black (roughness 0.18, clear coat 0.02); overhead sky softbox leaning to the top edge, key at −135° 38° up, cool rim opposite; orthographic top-down, Cycles 256 spp + denoise, Standard view, {SCALE} px per local px, box-downsampled; seed {BLENDER_SEED} | MIT (asset-forge) | the centre panel on the horizon, holding the gear display |",
-        panel.w,
-        panel.h,
-        bytes / 1024,
-        PANEL[2],
-        PANEL[3],
-        PANEL[4]
     ));
 
     let mut md = String::from(
@@ -332,7 +286,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let _ = writeln!(md, "{r}");
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (3 files + ASSETS.md)");
+    println!("  wrote {DIR}/ (2 files + ASSETS.md)");
     Ok(())
 }
 
@@ -394,23 +348,6 @@ fn additive_light(raw: &Img) -> Img {
     rgb
 }
 
-/// A straight-alpha render box-downsampled 2:1: premultiplied, halved, un-premultiplied.
-fn straight_half(raw: &Img) -> Img {
-    let pre = Img::from_fn(raw.w, raw.h, 4, |x, y| {
-        let a = raw.get(x, y, 3);
-        [raw.get(x, y, 0) * a, raw.get(x, y, 1) * a, raw.get(x, y, 2) * a, a]
-    });
-    let half = pre.half();
-    Img::from_fn(half.w, half.h, 4, |x, y| {
-        let a = half.get(x, y, 3);
-        if a <= 1e-4 {
-            return [0.0; 4];
-        }
-        let un = |c: usize| (half.get(x, y, c) / a).clamp(0.0, 1.0);
-        [un(0), un(1), un(2), a]
-    })
-}
-
 /// A material modulation from an SDXL macro: luma, seamless, stretched to 0..1, resized to `size`.
 fn tile_plate(raw: &Img, size: usize) -> Img {
     let grey = Img::from_fn(raw.w, raw.h, 1, |x, y| {
@@ -435,4 +372,28 @@ fn tile_plate(raw: &Img, size: usize) -> Img {
         let v = (tile.get(x, y, 0) - lo) / span;
         [v, v, v, 0.0]
     })
+}
+
+/// Dissolves the tunnel into black where the cluster has no backing: 110 px at each side, 70 px
+/// at the bottom, and the sky above the horizon dimmed to 15% at the top edge (so the speed sits
+/// on near-black). Baked here so the cluster never darkens what is behind it.
+fn fade_scene(img: &mut Img) {
+    let (w, h) = (img.w as f32, img.h as f32);
+    let smooth = |t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    for y in 0..img.h {
+        for x in 0..img.w {
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let side = smooth(fx.min(w - fx) / 110.0);
+            let bottom = smooth((h - fy) / 70.0);
+            let sky = 0.15 + 0.85 * smooth(fy / 150.0);
+            let k = side * bottom * sky;
+            for c in 0..img.c.min(3) {
+                let v = img.get(x, y, c) * k;
+                img.set(x, y, c, v);
+            }
+        }
+    }
 }
