@@ -25,6 +25,7 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "comfy" => comfyset::build(ctx),
         "gt7_hood_pro" => crate::recipes::gt7_hood_pro::build(ctx),
         "retro_cyber" => crate::recipes::retro_cyber::build(ctx),
+        "amg_mbux_superscreen" => crate::recipes::amg_mbux_superscreen::build(ctx),
         _ => Ok(()),
     }
 }
