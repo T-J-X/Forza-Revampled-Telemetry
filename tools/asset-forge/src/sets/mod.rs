@@ -24,6 +24,7 @@ pub fn build(ctx: &mut Ctx, set: &str) -> Result<()> {
         "fonts" => fonts::build(ctx),
         "comfy" => comfyset::build(ctx),
         "gt7_hood_pro" => crate::recipes::gt7_hood_pro::build(ctx),
+        "kinetic_liquid_metal" => crate::recipes::kinetic_liquid_metal::build(ctx),
         _ => Ok(()),
     }
 }

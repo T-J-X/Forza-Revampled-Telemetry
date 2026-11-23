@@ -50,7 +50,7 @@ The conductor starts the next ☐ row whenever a slot frees, marks it ◐, and m
 | 4 | ★ `BoschDdu` | pattern-setter | Race Dash | cockpit | high | ◐ |
 | 5 | ★ `TeslaAdas` | pattern-setter | ADAS & HUD | cockpit+hood | high | ◐ |
 | 6 | ★ `RetroCyber` | pattern-setter | Sci-Fi | cockpit+hood | high | ◐ |
-| 7 | ★ `KineticLiquidMetal` | pattern-setter | Fluid / Generative | cockpit | high | next |
+| 7 | ★ `KineticLiquidMetal` | pattern-setter | Fluid / Generative | cockpit | high | ✅ |
 | 8 | `VisionSpatialGlass` | rebuild | Liquid Glass | cockpit | high | ☐ |
 | 9 | `AmgMbuxSuperscreen` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
 | 10 | `DriftGlass` | rebuild | Modern Digital 2027 | cockpit | high | ☐ |
@@ -132,7 +132,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 | 24 | SolarisWarpCore | [`solaris_warp_core`](../../../crates/fh6-clusters/src/clusters/solaris_warp_core/) | rebuild | Sci-Fi | cockpit | 26 | `mockups/SolarisWarpCore/index.html` | ☐ |
 | 25 | AeroPlasmaBlade | [`aero_plasma_blade`](../../../crates/fh6-clusters/src/clusters/aero_plasma_blade/) | rebuild | Sci-Fi | hood | 25 | `mockups/AeroPlasmaBlade/index.html` | ☐ |
 | 26 | ShibuyaChromaticPrisma | [`shibuya_chromatic_prisma`](../../../crates/fh6-clusters/src/clusters/shibuya_chromatic_prisma/) | rebuild | Sci-Fi | cockpit | 24 | `mockups/ShibuyaChromaticPrisma/index.html` | ☐ |
-| 27 | ★ KineticLiquidMetal | [`kinetic_liquid_metal`](../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/) | rebuild | Fluid / Generative | cockpit | 7 | `mockups/KineticLiquidMetal/index.html` | ☐ |
+| 27 | ★ KineticLiquidMetal | [`kinetic_liquid_metal`](../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/) | rebuild | Fluid / Generative | cockpit | 7 | Penpot `07 · KineticLiquidMetal` (`b568ed3f-64cd-806f-8008-fd9c036d02eb`) · `mockups/KineticLiquidMetal/index.html` | ✅ |
 | 28 | CymaticResonanceField | [`cymatic_resonance_field`](../../../crates/fh6-clusters/src/clusters/cymatic_resonance_field/) | rebuild | Fluid / Generative | cockpit+hood | 28 | `mockups/CymaticResonanceField/index.html` | ☐ |
 | 29 | ChronoMultiverse | [`chrono_multiverse`](../../../crates/fh6-clusters/src/clusters/chrono_multiverse/) | rebuild | Fluid / Generative | cockpit+hood | 29 | `mockups/ChronoMultiverse/index.html` | ☐ |
 | 30 | LumenEtch | [`lumen_etch`](../../../crates/fh6-clusters/src/clusters/lumen_etch/) | new | Liquid Glass | cockpit | 43 | `mockups/LumenEtch/index.html` | ☐ |
