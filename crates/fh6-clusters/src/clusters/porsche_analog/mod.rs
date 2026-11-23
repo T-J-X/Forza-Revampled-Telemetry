@@ -57,7 +57,7 @@ use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::needle_dial::{
     Afterimage, DialConfig, DialMode, HubStyle, LimiterCue as DialCue, Lume, NeedleDial, OperatingBand,
 };
-use crate::common::shift::{LimiterCue, PodShape, PodStyle};
+use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::TAU;
@@ -65,9 +65,9 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::color::srgb_to_linear;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Layout, Logo,
-    Painter, Palette, Rect, Shadow, Shape, Signals, SpeedUnit, Spring, Stroke, TextStyle, TickRing, Tokens, VAlign,
-    Vec2, View,
+    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
+    ImagePaint, Layout, Logo, Painter, Palette, Rect, Shadow, Shape, Signals, SpeedUnit, Spring, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2, View,
 };
 use needle::Dauphine;
 
@@ -125,6 +125,14 @@ const DYNO_MIN_BINS: usize = 16;
 const DYNO_THROTTLE: f32 = 0.95;
 /// Below this rpm `P / ω` is too noisy to call a torque peak.
 const DYNO_MIN_RPM: f32 = 1500.0;
+/// A lit jewel's analytic glow (sigma, intensity): no bloom pass.
+const JEWEL_GLOW: (f32, f32) = (5.0, 0.55);
+/// The rest azimuth of the virtual light (tokens `light`), at which both assets were lit.
+const REST_LIGHT_DEG: f32 = -135.0;
+/// Peak of the Blender sunray face as seen on screen (family: <= 20%; critique: <= 12%).
+const SUNRAY_LEVEL: f32 = 0.12;
+/// Peak of the sapphire reflection inside the hub lens as seen on screen.
+const REFLECTION_LEVEL: f32 = 0.10;
 /// Horizontal strips the tiled bezel is cut into.
 const BEZEL_STRIPS: usize = 10;
 /// The limiter cue ramps in and out over this (s).
@@ -341,6 +349,10 @@ pub struct PorscheAnalog {
     micro_cap: f32,
     nano_cap: f32,
     tracking: f32,
+    /// The Blender sunray face (`assets/clusters/porsche_analog/sunray_face.png`), when present.
+    sunray: Option<ImageId>,
+    /// The ComfyUI sapphire reflection plate (`sapphire_reflection.png`), when present.
+    reflection: Option<ImageId>,
 }
 
 impl PorscheAnalog {
@@ -351,6 +363,16 @@ impl PorscheAnalog {
         let palette = Palette::family(t, "classicAnalog");
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
+        let mut load = |name: &str| {
+            setup.assets.and_then(|a| {
+                let path = a.join("clusters/porsche_analog").join(name);
+                path.is_file()
+                    .then(|| setup.images.load_file(setup.device, setup.queue, &path, None).ok())
+                    .flatten()
+            })
+        };
+        let sunray = load("sunray_face.png");
+        let reflection = load("sapphire_reflection.png");
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
@@ -389,6 +411,8 @@ impl PorscheAnalog {
             micro_cap: t.type_scale.micro_label,
             nano_cap: t.type_scale.nano,
             tracking: t.type_scale.label_tracking,
+            sunray,
+            reflection,
         }
     }
 
@@ -571,7 +595,11 @@ impl PorscheAnalog {
         face.roles.ink_muted = at_level(&pal, pal.roles.ink, LEVEL_MINOR);
         self.dial.draw_face(p, g.tach, g.tach_r, &face, light);
         self.draw_band(p, g, &pal);
-        sunburst(p, g.tach, g.lens_r + 12.0, g.tach_r - 46.0, light, &pal);
+        // The Blender sunray face (asset) rotated with the light, else the procedural lobe.
+        match self.sunray {
+            Some(img) => draw_sunray(p, img, g.tach, g.tach_r - 2.0, light, &pal),
+            None => sunburst(p, g.tach, g.lens_r + 12.0, g.tach_r - 46.0, light, &pal),
+        }
 
         // Rank 5: the crest (or the brand / custom name) alone in the dead quadrant the needle
         // never crosses (a scale legend there crowded the needle at the limiter).
@@ -804,6 +832,19 @@ impl PorscheAnalog {
                 .stop(1.0, roles.oled_black),
         );
 
+        // The ComfyUI studio reflection (asset) in the dome, turning with the light.
+        if let Some(img) = self.reflection {
+            p.scoped(|p| {
+                p.rotate_about(light - deg(REST_LIGHT_DEG), c);
+                p.set_blend(BlendMode::Add);
+                let rect = Rect::from_center_size(c, Vec2::splat(g.lens_r * 2.0));
+                p.fill(
+                    &Shape::circle(c, g.lens_r - 2.0),
+                    ImagePaint::new(img, rect).tint(roles.ink.with_alpha(srgb_to_linear(REFLECTION_LEVEL))),
+                );
+            });
+        }
+
         // Domed sapphire: fresnel toward the lens edge (to 40/255), the 18/255 crescent toward
         // the light and a weak counter-crescent; a 1 px inverted inner rim.
         p.fill(
@@ -873,19 +914,28 @@ impl PorscheAnalog {
             Stroke::rim_px(1.0),
         );
         let centers = g.jewel_centers();
-        self.shift.draw_at(
-            p,
-            &centers,
-            Vec2::splat(g.jewel_d),
-            pal,
-            &PodStyle {
-                glow_sigma: 4.0,
-                glow: 0.3,
-                unlit_alpha: 1.0 / 255.0,
-                unlit_rim: on_screen(0.06),
-                ..PodStyle::default().with_shape(PodShape::Jewel)
-            },
-        );
+        // The shared pod optics without the bloom pass: a lit jewel is a radial lens (core toward
+        // white), a 1 px inner rim and a tight analytic glow, so its halo stays under 8 px and the
+        // frame never pays for bloom (the strobe frames were the only ones over budget).
+        let jr = g.jewel_d * 0.5;
+        for (i, jc) in centers.iter().enumerate() {
+            let lens = Shape::circle(*jc, jr);
+            match self.shift.color_of(i, pal) {
+                Some(col) => {
+                    p.glow(&lens, col, Glow::new(JEWEL_GLOW.0, JEWEL_GLOW.1));
+                    let core = col.lerp(roles.ink.with_alpha(col.a), 0.4);
+                    p.fill(
+                        &lens,
+                        Gradient::radial(*jc, jr).stop(0.0, core).stop(0.55, col).stop(1.0, col),
+                    );
+                    p.stroke(&lens, roles.ink.with_alpha(0.5), Stroke::inner(1.0));
+                }
+                None => {
+                    p.fill(&lens, roles.ink.with_alpha(1.0 / 255.0));
+                    p.stroke(&lens, roles.ink.with_alpha(on_screen(0.06)), Stroke::rim_px(1.0));
+                }
+            }
+        }
         // Each jewel sits in a polished bezel ring that catches the light.
         for jc in centers {
             p.stroke(
@@ -900,6 +950,20 @@ impl PorscheAnalog {
             );
         }
     }
+}
+
+/// Adds the Blender sunray face over a dial of radius `r`, rotated so its anisotropic flash
+/// follows the virtual light (it was rendered with the key at the rest azimuth).
+fn draw_sunray(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, light: f32, pal: &Palette) {
+    p.scoped(|p| {
+        p.rotate_about(light - deg(REST_LIGHT_DEG), c);
+        p.set_blend(BlendMode::Add);
+        let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
+        p.fill(
+            &Shape::circle(c, r),
+            ImagePaint::new(img, rect).tint(pal.roles.ink.with_alpha(srgb_to_linear(SUNRAY_LEVEL))),
+        );
+    });
 }
 
 /// The face's sunburst finish: it shows only as a narrow anisotropic lobe along the light axis
@@ -950,8 +1014,14 @@ fn sunburst(p: &mut Painter<'_>, c: Vec2, r_in: f32, r_out: f32, light: f32, pal
 /// (0.21 → about 0.12 ms for the three rings at 4K). Tile edges sit on whole local px.
 fn tiled_bezel(p: &mut Painter<'_>, bezel: &Bezel, c: Vec2, r: f32, pal: &Palette, light: f32) {
     let form = BezelForm::circle(c, r);
-    let r_in = r - 2.0;
-    let r_out = r + bezel.width + 3.0;
+    tiled_annulus(p, c, r - 2.0, r + bezel.width + 3.0, |p| {
+        bezel.draw(p, form, pal, light)
+    });
+}
+
+/// Runs `draw` once per clip tile of a set that covers the annulus `r_in..r_out` around `c`
+/// (horizontal strips, split left and right where they cross the hole).
+fn tiled_annulus(p: &mut Painter<'_>, c: Vec2, r_in: f32, r_out: f32, draw: impl Fn(&mut Painter<'_>)) {
     let h = 2.0 * r_out / BEZEL_STRIPS as f32;
     for i in 0..BEZEL_STRIPS {
         let y0 = -r_out + h * i as f32;
@@ -972,7 +1042,7 @@ fn tiled_bezel(p: &mut Painter<'_>, bezel: &Bezel, c: Vec2, r: f32, pal: &Palett
         let mut tile = |x0: f32, x1: f32| {
             p.scoped(|p| {
                 p.clip(Rect::from_points(vec2(x0.round(), top), vec2(x1.round(), bottom)), 0.0);
-                bezel.draw(p, form, pal, light);
+                draw(p);
             });
         };
         if xi <= 1.0 {

@@ -9459,6 +9459,38 @@
       "thumb": "assets/_thumbs/logos__zenvo__svg.png"
     },
     {
+      "id": "porsche_analog/sapphire_reflection",
+      "path": "assets/clusters/porsche_analog/sapphire_reflection.png",
+      "set": "porsche_analog",
+      "kind": "color",
+      "colorspace": "srgb",
+      "alpha": "additive",
+      "tileable": false,
+      "dims": "1024x1024",
+      "bytes": 193169,
+      "generator": "comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed=7303 prompt=\"abstract defocused reflection of two soft white rectangular studio softbox lights curving across a glossy black surface, blurred highlights only, bokeh, pure black background, minimal, monochrome, photographic\"",
+      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+      "clusters": "PorscheAnalog (tach face sunray, hub lens reflection)",
+      "qa": "4096 px upscale resized to 1024, blacks below 3% crushed, luminance normalised, gamma 2.2, disc-masked; added at <= 10% inside the hub lens",
+      "thumb": "assets/_thumbs/porsche_analog__sapphire_reflection.png"
+    },
+    {
+      "id": "porsche_analog/sunray_face",
+      "path": "assets/clusters/porsche_analog/sunray_face.png",
+      "set": "porsche_analog",
+      "kind": "color",
+      "colorspace": "srgb",
+      "alpha": "additive",
+      "tileable": false,
+      "dims": "2048x2048",
+      "bytes": 1043359,
+      "generator": "blender:porsche_analog::SUNRAY_FACE (Cycles, anisotropic radial brushing, key at the rest light) seed=7301",
+      "licence": "MIT (asset-forge)",
+      "clusters": "PorscheAnalog (tach face sunray, hub lens reflection)",
+      "qa": "luminance over black, 99.9th percentile normalised to 1.0, disc-masked; added at <= 12% on screen",
+      "thumb": "assets/_thumbs/porsche_analog__sunray_face.png"
+    },
+    {
       "id": "scifi/holo_grid/plate",
       "path": "assets/scifi/holo_floor_grid.png",
       "set": "scifi",
