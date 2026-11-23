@@ -76,21 +76,27 @@ const ENVELOPE: Rect = Rect {
     min: vec2(-720.0, -320.0),
     max: vec2(720.0, 240.0),
 };
-/// The trim's outer edge and the glass slab inside it.
-const TRIM: Rect = Rect {
+/// The glass pane (its 14 px ceramic frit band is printed inside this edge).
+const PANE: Rect = Rect {
     min: vec2(-716.0, -318.0),
-    max: vec2(716.0, 236.0),
+    max: vec2(716.0, 204.0),
 };
-const TRIM_R: f32 = 34.0;
-const GLASS: Rect = Rect {
-    min: vec2(-704.0, -306.0),
-    max: vec2(704.0, 224.0),
+const PANE_R: f32 = 28.0;
+const FRIT_W: f32 = 14.0;
+/// The brushed aluminium trim strip under the pane and the acrylic light guide set in it.
+const STRIP: Rect = Rect {
+    min: vec2(-700.0, 212.0),
+    max: vec2(700.0, 236.0),
 };
-const GLASS_R: f32 = 24.0;
+const STRIP_R: f32 = 6.0;
+const GUIDE: Rect = Rect {
+    min: vec2(-640.0, 220.0),
+    max: vec2(640.0, 228.0),
+};
 /// The bar extrusion and its cells.
 const BAR: Rect = Rect {
-    min: vec2(-576.0, -258.0),
-    max: vec2(576.0, -226.0),
+    min: vec2(-576.0, -246.0),
+    max: vec2(576.0, -220.0),
 };
 const CELLS: usize = 40;
 const CELL_PITCH: f32 = 28.0;
@@ -99,40 +105,43 @@ const CELL_R: f32 = 4.0;
 /// The diamonds: count, pitch, centre y, the cap's half diagonal and the lit core's.
 const DIAMONDS: u32 = 11;
 const DIAMOND_PITCH: f32 = 60.0;
-const DIAMOND_Y: f32 = -282.0;
+const DIAMOND_Y: f32 = -278.0;
 const DIAMOND_CAP: f32 = 14.0;
 const DIAMOND_CORE: f32 = 11.0;
 /// The gear lens: centre, the lens radius and the bezel's outer radius.
-const LENS_C: Vec2 = vec2(0.0, -66.0);
-const LENS_R: f32 = 140.0;
-const BEZEL_R: f32 = 154.0;
+const LENS_C: Vec2 = vec2(0.0, -64.0);
+const LENS_R: f32 = 130.0;
+const BEZEL_R: f32 = 136.0;
 /// The Blender lens renders cover the lens plus this margin (the recipe's `LENS_MARGIN`).
 const LENS_MARGIN: f32 = 8.0;
-const GEAR_CAP: f32 = 200.0;
-/// Speed (cap middle) and its unit (cap top).
-const SPEED_C: Vec2 = vec2(-420.0, -110.0);
+const GEAR_CAP: f32 = 180.0;
+/// Speed (cap middle) and its unit (cap top, right-aligned under the digits).
+const SPEED_C: Vec2 = vec2(-420.0, -100.0);
 const SPEED_CAP: f32 = 112.0;
-const UNIT_C: Vec2 = vec2(-420.0, -24.0);
+const UNIT_Y: f32 = -22.0;
 const UNIT_CAP: f32 = 22.0;
 /// The tiles: label x (left), value x (right), row y (cap middle), caps.
 const TILE_X: [f32; 2] = [300.0, 660.0];
-const TILE_Y: [f32; 3] = [-196.0, -118.0, -40.0];
-const TILE_LABEL_CAP: f32 = 17.0;
-const TILE_VALUE_CAP: f32 = 38.0;
+const TILE_Y: [f32; 3] = [-172.0, -106.0, -40.0];
+const TILE_LABEL_CAP: f32 = 15.0;
+const TILE_VALUE_CAP: f32 = 32.0;
 /// The trail window's black interior.
 const WINDOW: Rect = Rect {
-    min: vec2(-340.0, 98.0),
-    max: vec2(340.0, 214.0),
+    min: vec2(-340.0, 92.0),
+    max: vec2(340.0, 176.0),
 };
 const WINDOW_R: f32 = 8.0;
 /// The logo zone (≤ 220 × 44).
 const LOGO: Rect = Rect {
-    min: vec2(480.0, 174.0),
-    max: vec2(690.0, 212.0),
+    min: vec2(480.0, 138.0),
+    max: vec2(690.0, 176.0),
 };
 /// The hood view draws the cockpit object at this scale, centred in the hood envelope.
 const HOOD_SCALE: f32 = 0.7;
 const HOOD_SHIFT: Vec2 = vec2(0.0, 8.0);
+/// OLED care: every layer orbits by at most this much (px) over minutes.
+const ORBIT_PX: Vec2 = vec2(3.0, 2.0);
+const ORBIT_S: [f32; 2] = [240.0, 170.0];
 
 // ---------------------------------------------------------------------------------------------
 // Look.
@@ -145,9 +154,11 @@ const SHEEN_ALPHA: f32 = 0.3;
 /// The lens renders' gain over the glyph.
 const LENS_GAIN: f32 = 0.7;
 const SHEEN_SLIDE: f32 = 170.0;
+/// The ambient light guide: level at rest and added at full pedal.
+const GUIDE_LEVEL: [f32; 2] = [0.25, 0.55];
 /// Bar: base light in a lit cell, the light-guide plate's share, its tile size (px).
-const CELL_BASE: f32 = 0.36;
-const CELL_GUIDE: f32 = 1.2;
+const CELL_BASE: f32 = 0.7;
+const CELL_GUIDE: f32 = 0.9;
 const GUIDE_TILE: f32 = 56.0;
 /// The diamonds' strobe: the off phase keeps 25% of `shift`; full `shift` is held this long.
 const STROBE_FLOOR: f32 = 0.25;
@@ -171,7 +182,7 @@ const SAMPLE_M: f32 = 2.0;
 /// Standard gravity (m/s²).
 const G: f32 = 9.806_65;
 /// The map shows this many seconds of the past (clamped by the trail's length and the range).
-const PAST_S: f32 = 4.0;
+const PAST_S: f32 = 8.0;
 const RANGE_M: [f32; 2] = [40.0, 240.0];
 /// Predicted arc: horizon (s) and dashes.
 const PREDICT_S: f32 = 1.5;
@@ -181,12 +192,12 @@ const CAM_H: f32 = 10.0;
 const CAM_PITCH: f32 = 0.959_931; // 55°
 const CAM_FX: f32 = 600.0;
 const CAM_FY: f32 = 300.0;
-const EGO: Vec2 = vec2(140.0, 170.0);
+const EGO: Vec2 = vec2(140.0, 150.0);
 /// Map units spanned by the past (from the ego to near the window's left edge).
 const PAST_UNITS: f32 = (EGO.x - (WINDOW.min.x + 20.0)) * (CAM_H / 0.819_152) / CAM_FX;
 /// Curtain height in map units: base and per metre of climb (exaggerated), clamped.
-const CURTAIN_BASE: f32 = 2.2;
-const CURTAIN_PER_M: f32 = 0.6;
+const CURTAIN_BASE: f32 = 1.9;
+const CURTAIN_PER_M: f32 = 0.15;
 const CURTAIN_MAX: f32 = 5.0;
 /// Curtain luminance (≤ 35%) and the head's ramp.
 const CURTAIN_LUM: f32 = 0.3;
@@ -402,6 +413,8 @@ pub struct AmgMbuxSuperscreen {
     sweep_up: bool,
     reduced_flash: bool,
     tracking: f32,
+    /// The OLED-care orbit offset (px).
+    orbit: Vec2,
 }
 
 impl AmgMbuxSuperscreen {
@@ -415,7 +428,7 @@ impl AmgMbuxSuperscreen {
         let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Saira", 200, false).unwrap_or(display),
+            speed: setup.fonts.find("Saira", 300, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             value: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide,
@@ -467,6 +480,7 @@ impl AmgMbuxSuperscreen {
             sweep_up: true,
             reduced_flash: false,
             tracking: t.type_scale.label_tracking,
+            orbit: Vec2::ZERO,
         }
     }
 
@@ -505,6 +519,12 @@ impl Cluster for AmgMbuxSuperscreen {
         self.palette = *input.palette;
         self.view = input.view;
         self.reduced_flash = input.reduced_flash;
+        let tau = core::f32::consts::TAU;
+        let t = finite(input.t);
+        self.orbit = vec2(
+            (t * tau / ORBIT_S[0]).sin() * ORBIT_PX.x,
+            (t * tau / ORBIT_S[1]).sin() * ORBIT_PX.y,
+        );
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
@@ -581,22 +601,26 @@ impl Cluster for AmgMbuxSuperscreen {
 }
 
 impl AmgMbuxSuperscreen {
-    /// The whole cluster in cockpit coordinates.
+    /// The whole cluster in cockpit coordinates, orbiting by a few px for OLED care.
     fn draw_object(&self, p: &mut Painter<'_>) {
         let pal = self.palette;
-        self.draw_hardware(p, &pal);
-        self.draw_sheen(p);
-        self.draw_trail(p, &pal);
-        self.draw_bar(p, &pal);
-        self.draw_diamonds(p, &pal);
-        self.draw_lens(p, &pal);
-        self.draw_speed(p, &pal);
-        self.draw_tiles(p, &pal);
-        logo_zone(p, LOGO, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
-        // One bloom layer for every emissive core (ranks 1–3): diamonds, the bar's end cap, the
-        // gear, the limiter rim and the speed. Additive light commutes, so the cores can follow
-        // the lens light.
-        p.layer(LayerOptions::bloom(), |p| self.draw_bloom(p, &pal));
+        p.scoped(|p| {
+            p.translate(self.orbit);
+            self.draw_hardware(p, &pal);
+            self.draw_sheen(p);
+            self.draw_guide(p, &pal);
+            self.draw_trail(p, &pal);
+            self.draw_bar(p, &pal);
+            self.draw_diamonds(p, &pal);
+            self.draw_lens(p, &pal);
+            self.draw_speed(p, &pal);
+            self.draw_tiles(p, &pal);
+            logo_zone(p, LOGO, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+            // One bloom layer for every emissive core (ranks 1 and 3): diamonds, the bar's end
+            // cap, the gear and the limiter rim. Additive light commutes, so the cores can follow
+            // the lens light.
+            p.layer(LayerOptions::bloom(), |p| self.draw_bloom(p, &pal));
+        });
     }
 
     /// The fill fraction the bar shows (full at the limiter).
@@ -611,13 +635,15 @@ impl AmgMbuxSuperscreen {
     /// The emissive cores, drawn inside the one bloom layer.
     fn draw_bloom(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
+        // At the limiter the cores run white-hot so the strip reads as "shift" in peripheral view.
+        let hot = if self.shift.over_shift() { 0.6 } else { 0.35 };
         for i in 0..DIAMONDS as usize {
             if let Some(c) = self.diamond_color(i, pal) {
                 let q = diamond_points(i, DIAMOND_CORE);
                 p.fill(
                     &Shape::Polygon { points: &q },
                     Gradient::radial(diamond_center(i), DIAMOND_CORE)
-                        .stop(0.0, c.lerp(roles.ink.with_alpha(c.a), 0.35))
+                        .stop(0.0, c.lerp(roles.ink.with_alpha(c.a), hot))
                         .stop(0.65, c)
                         .stop(1.0, c),
                 );
@@ -625,7 +651,7 @@ impl AmgMbuxSuperscreen {
         }
         let f = self.bar_shown();
         if f > 0.003 {
-            let x = BAR.min.x + 24.0 + (BAR.width() - 48.0) * f;
+            let x = bar_front(f);
             p.fill(
                 &Shape::Line {
                     a: vec2(x, BAR.min.y + 5.0),
@@ -638,12 +664,18 @@ impl AmgMbuxSuperscreen {
             );
         }
         self.gear.draw(p, LENS_C, self.faces.gear, GEAR_CAP, pal);
+        // The optical fall-off of the lens: the glyph darkens towards the rim.
+        p.fill(
+            &Shape::circle(LENS_C, LENS_R),
+            Gradient::radial(LENS_C, LENS_R)
+                .stop(0.0, roles.oled_black.with_alpha(0.0))
+                .stop(0.8, roles.oled_black.with_alpha(0.0))
+                .stop(1.0, roles.oled_black.with_alpha(0.65)),
+        );
         let lock = self.lock.level();
         if lock > 0.002 {
             p.fill(&Shape::ring(LENS_C, LENS_R + 1.5, 3.0), pal.shift.fade(lock));
         }
-        self.speed
-            .draw(p, SPEED_C, self.faces.speed, SPEED_CAP, roles.ink, None);
     }
 
     /// The Blender hardware, blended between its two key lights; procedural rims without it.
@@ -660,20 +692,27 @@ impl AmgMbuxSuperscreen {
             }
             return;
         }
-        // Fallback: the black sheet with a light-driven top rim and a 40% bottom rim, the bar
-        // housing, cell, cap, bezel and window outlines.
-        p.fill(&Shape::round_rect(TRIM, TRIM_R), roles.oled_black);
-        let l = Vec2::from_angle(self.light.angle());
-        let c = GLASS.center();
-        let ext = GLASS.size().length() * 0.5;
+        // Fallback: the black pane with a light-driven top rim, the frit edge, the trim strip,
+        // the bar housing, cell, cap, bezel and window outlines.
+        p.fill(&Shape::round_rect(PANE, PANE_R), roles.oled_black);
         p.stroke(
-            &Shape::round_rect(GLASS, GLASS_R),
+            &Shape::round_rect(PANE.expand(-FRIT_W * 0.5), PANE_R - FRIT_W * 0.5),
+            roles.hairline.fade(0.35),
+            Stroke::rim_px(FRIT_W),
+        );
+        let l = Vec2::from_angle(self.light.angle());
+        let c = PANE.center();
+        let ext = PANE.size().length() * 0.5;
+        p.stroke(
+            &Shape::round_rect(PANE, PANE_R),
             Gradient::linear(c + l * ext, c - l * ext)
-                .stop(0.0, roles.rim_specular.with_alpha(0.7))
-                .stop(1.0, roles.rim_specular.with_alpha(0.28)),
+                .stop(0.0, roles.rim_specular.with_alpha(0.5))
+                .stop(1.0, roles.rim_specular.with_alpha(0.1)),
             Stroke::rim_px(1.0),
         );
-        p.stroke(&Shape::round_rect(BAR, 10.0), roles.hairline, Stroke::rim_px(1.0));
+        p.fill(&Shape::round_rect(STRIP, STRIP_R), roles.ink.with_alpha(0.22));
+        p.fill(&Shape::round_rect(GUIDE, 4.0), roles.oled_black);
+        p.stroke(&Shape::round_rect(BAR, 9.0), roles.hairline, Stroke::rim_px(1.0));
         for i in 0..CELLS {
             p.stroke(
                 &Shape::round_rect(cell_rect(i), CELL_R),
@@ -687,31 +726,47 @@ impl AmgMbuxSuperscreen {
         }
         p.stroke(&Shape::circle(LENS_C, BEZEL_R), roles.hairline, Stroke::rim_px(1.0));
         p.stroke(
-            &Shape::circle(LENS_C, LENS_R),
-            roles.rim_specular.with_alpha(0.3),
-            Stroke::rim_px(1.0),
-        );
-        p.stroke(
             &Shape::round_rect(WINDOW, WINDOW_R),
             roles.hairline,
             Stroke::rim_px(1.0),
         );
     }
 
-    /// The glass sheen (Blender), added over the sheet and slid with lateral G.
+    /// The glass sheen (Blender), added over the pane and slid with lateral G.
     fn draw_sheen(&self, p: &mut Painter<'_>) {
         let Some(sheen) = self.art.sheen else {
             return;
         };
         let dx = self.sheen_x.value();
         p.scoped(|p| {
-            p.clip(GLASS, GLASS_R);
+            p.clip(PANE, PANE_R);
             p.set_blend(BlendMode::Add);
-            let rect = Rect::from_points(GLASS.min + vec2(dx, 0.0), GLASS.max + vec2(dx, 0.0));
+            let rect = Rect::from_points(PANE.min + vec2(dx, 0.0), PANE.max + vec2(dx, 0.0));
             p.fill(
-                &Shape::rect(GLASS),
+                &Shape::rect(PANE),
                 ImagePaint::new(sheen, rect).tint(Color::WHITE.with_alpha(SHEEN_ALPHA)),
             );
+        });
+    }
+
+    /// The ambient light guide in the trim strip: live data in the material itself. It glows in
+    /// the phase colour, brighter with the pedal that sets the phase.
+    fn draw_guide(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let pedal = match self.phase_now {
+            Phase::Brake => self.sig.brake,
+            Phase::Power => self.sig.throttle,
+            Phase::Coast => 0.0,
+        };
+        let level = GUIDE_LEVEL[0] + GUIDE_LEVEL[1] * finite(pedal).clamp(0.0, 1.0);
+        let col = self.phase_now.color(pal);
+        let shape = Shape::round_rect(GUIDE.expand(-1.0), 3.0);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            p.fill(&shape, col.fade(level * 0.5));
+            if let Some(guide) = self.art.guide {
+                let tile = Rect::from_xywh(0.0, GUIDE.min.y - 4.0, GUIDE_TILE, GUIDE_TILE);
+                p.fill(&shape, ImagePaint::new(guide, tile).repeat().tint(col.fade(level)));
+            }
         });
     }
 
@@ -748,7 +803,7 @@ impl AmgMbuxSuperscreen {
             return;
         }
         // The end cap: a bright meniscus at the fill front in the live phase colour.
-        let x = BAR.min.x + 24.0 + (BAR.width() - 48.0) * f;
+        let x = bar_front(f);
         let (y0, y1) = (BAR.min.y + 5.0, BAR.max.y - 5.0);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
@@ -859,28 +914,29 @@ impl AmgMbuxSuperscreen {
         }
     }
 
-    /// The speed's unit (the digits are bloom cores).
+    /// The speed (crisp, no bloom: rank 2) and its unit, right-aligned under the digit cells.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette) {
-        self.speed.draw_unit(
-            p,
-            UNIT_C,
-            self.sig.unit.label(),
-            self.faces.label,
-            UNIT_CAP,
-            self.tracking,
-            pal,
-        );
+        let roles = pal.roles;
+        self.speed
+            .draw(p, SPEED_C, self.faces.speed, SPEED_CAP, roles.ink, None);
+        let cells = TextStyle::new(self.faces.speed, SPEED_CAP).tabular();
+        let right = SPEED_C.x + p.measure("888", &cells).width * 0.5;
+        let unit = TextStyle::new(self.faces.label, UNIT_CAP)
+            .paint(roles.ink_label)
+            .tracking(self.tracking)
+            .align(Align::Right, VAlign::CapTop);
+        p.text(vec2(right, UNIT_Y), self.sig.unit.label(), &unit);
     }
 
     /// The shy tiles: power, torque (derived) and boost, with hairline separators.
     fn draw_tiles(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let label = TextStyle::new(self.faces.label, TILE_LABEL_CAP)
-            .paint(roles.ink_label)
+            .paint(roles.ink_label.fade(0.75))
             .tracking(self.tracking)
             .align(Align::Left, VAlign::CapMiddle);
         let value = TextStyle::new(self.faces.value, TILE_VALUE_CAP)
-            .paint(roles.ink_muted)
+            .paint(roles.ink_label)
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         let metric = self.sig.unit == SpeedUnit::Kmh;
@@ -913,7 +969,7 @@ impl AmgMbuxSuperscreen {
                 let sy = (TILE_Y[k] + TILE_Y[k + 1]) * 0.5;
                 p.fill(
                     &Shape::line(vec2(TILE_X[0], sy), vec2(TILE_X[1], sy), 1.0),
-                    roles.hairline.fade(0.7),
+                    roles.hairline.fade(0.35),
                 );
             }
         }
@@ -936,7 +992,7 @@ impl AmgMbuxSuperscreen {
             let half = range * 1.6;
             let base = vec2((tr.pos.x / step).floor() * step, (tr.pos.y / step).floor() * step);
             let n = (half / step).ceil() as i32;
-            let grid = roles.hairline.fade(0.55);
+            let grid = roles.hairline.fade(0.3);
             for axis in 0..2 {
                 for k in -n..=n {
                     let off = k as f32 * step;
@@ -959,7 +1015,7 @@ impl AmgMbuxSuperscreen {
             let count = tr.len;
             let height = |pt: TrailPt| {
                 let climb = (pt.y - tr.elev) * CURTAIN_PER_M;
-                (CURTAIN_BASE + climb).clamp(0.4, CURTAIN_MAX)
+                (CURTAIN_BASE + climb).clamp(0.8, CURTAIN_MAX)
             };
             let lum = |k: usize| -> f32 {
                 if k < HEAD_POINTS {
@@ -999,9 +1055,6 @@ impl AmgMbuxSuperscreen {
                         col.intensity((l * 1.4).min(1.0)),
                     );
                 }
-                if k % 4 == 0 {
-                    p.fill(&Shape::line(pg, pt2, 1.0), col.intensity(l * 0.7));
-                }
                 prev = Some((pg, pt2));
             }
 
@@ -1031,19 +1084,6 @@ impl AmgMbuxSuperscreen {
                         p.fill(&Shape::line(pa, pb, 2.0), roles.ink_label.fade(fade));
                     }
                 }
-            }
-
-            // A soft pool of the brand colour under the ego arrow.
-            if let Some(at) = cam.project(vec3(0.0, 0.0, 0.0)) {
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Add);
-                    p.fill(
-                        &Shape::circle(at, 28.0),
-                        Gradient::radial(at, 28.0)
-                            .stop(0.0, pal.primary.fade(0.14))
-                            .stop(1.0, pal.primary.fade(0.0)),
-                    );
-                });
             }
 
             // Edge dissolves (the window's black floor fades the map out).
@@ -1098,11 +1138,19 @@ impl AmgMbuxSuperscreen {
             shading: MeshShading::Matcap,
         });
 
+        // A black pad keeps the grid out of the label.
+        p.fill(
+            &Shape::round_rect(
+                Rect::from_xywh(WINDOW.max.x - 80.0, WINDOW.min.y + 6.0, 74.0, 26.0),
+                4.0,
+            ),
+            roles.oled_black,
+        );
         let style = TextStyle::new(self.faces.label, 15.0)
             .paint(roles.ink_label.fade(0.8))
             .tracking(self.tracking * 2.0)
-            .align(Align::Left, VAlign::CapTop);
-        p.text(vec2(WINDOW.min.x + 14.0, WINDOW.min.y + 12.0), "TRAIL", &style);
+            .align(Align::Right, VAlign::CapTop);
+        p.text(vec2(WINDOW.max.x - 14.0, WINDOW.min.y + 12.0), "TRAIL", &style);
     }
 }
 
@@ -1113,6 +1161,11 @@ fn finite(x: f32) -> f32 {
     } else {
         0.0
     }
+}
+
+/// The x of the fill front at fraction `f`.
+fn bar_front(f: f32) -> f32 {
+    BAR.min.x + 24.0 + (BAR.width() - 48.0) * f
 }
 
 /// Cell `i`'s rectangle.
@@ -1191,12 +1244,17 @@ mod tests {
     fn object_fills_the_cockpit_envelope() {
         let env = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
         assert_eq!(ENVELOPE, env);
-        for r in [TRIM, GLASS, BAR, WINDOW, LOGO] {
+        for r in [PANE, STRIP, BAR, WINDOW, LOGO] {
             assert!(r.min.x >= env.min.x && r.max.x <= env.max.x, "{r:?}");
             assert!(r.min.y >= env.min.y && r.max.y <= env.max.y, "{r:?}");
         }
         for r in [BAR, WINDOW, LOGO] {
-            assert!(r.min.x > GLASS.min.x && r.max.x < GLASS.max.x && r.min.y > GLASS.min.y && r.max.y < GLASS.max.y);
+            assert!(
+                r.min.x > PANE.min.x + FRIT_W
+                    && r.max.x < PANE.max.x - FRIT_W
+                    && r.min.y > PANE.min.y + FRIT_W
+                    && r.max.y < PANE.max.y - FRIT_W
+            );
         }
         // The logo zone is at most 220 × 44.
         assert!(LOGO.width() <= 220.0 && LOGO.height() <= 44.0);
@@ -1205,9 +1263,13 @@ mod tests {
     #[test]
     fn stack_clears_top_to_bottom() {
         // Diamond caps clear the bar, the bar clears the lens bezel, the bezel the window.
-        const { assert!(DIAMOND_Y + DIAMOND_CAP + 6.0 <= BAR.min.y) };
-        const { assert!(BAR.max.y + 4.0 <= LENS_C.y - BEZEL_R) };
-        const { assert!(LENS_C.y + BEZEL_R + 3.0 <= WINDOW.min.y - 6.0) };
+        const { assert!(DIAMOND_Y + DIAMOND_CAP + 16.0 <= BAR.min.y) };
+        const { assert!(DIAMOND_Y - DIAMOND_CAP - 8.0 >= PANE.min.y + FRIT_W) };
+        const { assert!(BAR.max.y + 18.0 <= LENS_C.y - BEZEL_R) };
+        const { assert!(LENS_C.y + BEZEL_R + 16.0 <= WINDOW.min.y - 4.0) };
+        // The window clears the frit, and the strip sits under the pane.
+        const { assert!(WINDOW.max.y + 4.0 + 8.0 <= PANE.max.y - FRIT_W) };
+        const { assert!(STRIP.min.y >= PANE.max.y + 4.0) };
         // Speed and tiles stay off the bezel.
         const { assert!(SPEED_C.x + 120.0 < LENS_C.x - BEZEL_R) };
         const { assert!(TILE_X[0] > LENS_C.x + BEZEL_R + 60.0) };

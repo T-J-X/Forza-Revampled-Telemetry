@@ -46,7 +46,7 @@ const DIR: &str = "assets/clusters/amg_mbux_superscreen";
 /// Lens render scale: image px per 4K local px.
 const LENS_SCALE: f32 = 2.0;
 /// The lens diameter and the render margin (local px; must match `LENS_D` in the cluster).
-const LENS_D: f32 = 280.0;
+const LENS_D: f32 = 260.0;
 const LENS_MARGIN: f32 = 8.0;
 /// Key-light azimuths (degrees, screen convention: clockwise from 3 o'clock, y down).
 const LIGHTS: [(&str, f32); 2] = [("l160", -160.0), ("l110", -110.0)];
@@ -75,22 +75,33 @@ const ENVELOPE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
 const HW_SCALE: f32 = 2.0;
 /// The physical layout (local px), shared with the cluster's `Geom`: centre x, centre y, w, h,
 /// corner radius.
-const TRIM: [f32; 5] = [0.0, -41.0, 1432.0, 554.0, 34.0];
-const GLASS: [f32; 5] = [0.0, -41.0, 1408.0, 530.0, 24.0];
-const BAR: [f32; 5] = [0.0, -242.0, 1152.0, 32.0, 10.0];
+const PANE: [f32; 5] = [0.0, -57.0, 1432.0, 522.0, 28.0];
+/// Width of the ceramic frit band printed round the pane (local px).
+const FRIT_W: f32 = 14.0;
+/// The brushed aluminium trim strip under the pane and the acrylic light guide set in it.
+const STRIP: [f32; 5] = [0.0, 224.0, 1400.0, 24.0, 6.0];
+const GUIDE: [f32; 5] = [0.0, 224.0, 1280.0, 8.0, 4.0];
+const BAR: [f32; 5] = [0.0, -233.0, 1152.0, 26.0, 9.0];
 /// Bar cells: count, pitch, w, h, radius (centred on `BAR`).
 const CELLS: (u32, f32, f32, f32, f32) = (40, 28.0, 24.0, 18.0, 4.0);
 /// Diamonds: count, pitch, centre y, bezel half-diagonal, cap half-diagonal.
-const DIAMONDS: (u32, f32, f32, f32, f32) = (11, 60.0, -282.0, 18.0, 14.0);
+const DIAMONDS: (u32, f32, f32, f32, f32) = (11, 60.0, -278.0, 17.0, 14.0);
 /// Lens: centre x, centre y, inner radius, bezel outer radius.
-const LENS: [f32; 4] = [0.0, -66.0, 140.0, 154.0];
-/// The trail window (rim outer rect; the black interior is 6 px inside).
-const TRAIL: [f32; 5] = [0.0, 156.0, 692.0, 128.0, 14.0];
+const LENS: [f32; 4] = [0.0, -64.0, 130.0, 136.0];
+/// The trail window (rim outer rect; the black interior is 4 px inside).
+const TRAIL: [f32; 5] = [0.0, 134.0, 688.0, 92.0, 12.0];
 /// sRGB level of the hardware render taken back to black (the glass's faint world floor).
 const HW_BLACK_FLOOR: f32 = 0.035;
 /// The sheen emitters: angle (degrees) and per band (offset from the glass centre, width, strength).
 const SHEEN_ANGLE: f32 = -28.0;
-const SHEEN_BANDS: [[f32; 3]; 2] = [[-150.0, 170.0, 2.2], [70.0, 22.0, 5.0]];
+/// One soft softbox (offset x, width, strength, length, offset y from the pane centre; local px).
+const SHEEN_BANDS: [[f32; 5]; 1] = [[-60.0, 300.0, 2.0, 700.0, -170.0]];
+
+/// The ceramic frit plate (build input of the hardware render).
+const FRIT_PROMPT: &str = "seamless macro photograph of a black ceramic frit dot pattern printed on automotive glass, regular halftone grid of small matte dots, flat even lighting, grey dots on black, crisp, ultra detailed";
+const FRIT_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, border, vignette, gradient, shadow, reflections, colour, lowres, blurry, jpeg artifacts, large circles";
+const FRIT_SEED: u64 = 9104;
+const FRIT_SIZE: usize = 512;
 
 /// The hardware: the envelope's physical parts, rendered per key light. Params: `extent`,
 /// `scale`, `trim`, `glass`, `bar`, `cells`, `diamonds`, `lens`, `trail`, `brushed` (texture
@@ -205,41 +216,103 @@ def ring(name, cx, cy, ro, ri, thick, bev, z, mat, n=256):
     ob.data.materials.append(mat)
     return ob
 
-alu = brushed('alu', (0.58, 0.59, 0.61), 0.14, 0.34, 240.0, 0.35)
-ti = brushed('titanium', (0.05, 0.052, 0.06), 0.3, 0.55, 180.0, 0.3)
+FR = ARGS.get('frit', '')
+
+def frit_mat():
+    # Ceramic frit printed on the glass: the SDXL dot plate drives a dark grey matte print over
+    # the glossy black glass, so the border reads as a printed halftone band.
+    m, nt, b = principled('frit', (0.0, 0.0, 0.0), rough=0.1, spec=0.3)
+    tc = node(nt, 'ShaderNodeTexCoord')
+    mp = node(nt, 'ShaderNodeMapping')
+    t = 44.0 * P
+    mp.inputs['Scale'].default_value = (1.0 / t, 1.0 / t, 1.0)
+    lk(nt, tc.outputs['Object'], mp.inputs['Vector'])
+    if FR and os.path.isfile(FR):
+        tx = node(nt, 'ShaderNodeTexImage')
+        tx.image = bpy.data.images.load(FR, check_existing=True)
+        tx.image.colorspace_settings.name = 'Non-Color'
+        tx.extension = 'REPEAT'
+        lk(nt, mp.outputs[0], tx.inputs['Vector'])
+        fac = tx.outputs['Color']
+    else:
+        log('frit texture missing, voronoi fallback')
+        vo = node(nt, 'ShaderNodeTexVoronoi')
+        vo.inputs['Scale'].default_value = 40.0
+        lk(nt, mp.outputs[0], vo.inputs['Vector'])
+        fac = vo.outputs['Distance']
+    col = node(nt, 'ShaderNodeMapRange')
+    col.inputs['From Min'].default_value = 0.62
+    col.inputs['From Max'].default_value = 0.85
+    col.inputs['To Min'].default_value = 0.0
+    col.inputs['To Max'].default_value = float(ARGS.get('frit_level', 0.1))
+    lk(nt, fac, col.inputs['Value'])
+    lk(nt, col.outputs['Result'], b.inputs['Base Color'])
+    ro = node(nt, 'ShaderNodeMapRange')
+    ro.inputs['From Min'].default_value = 0.62
+    ro.inputs['From Max'].default_value = 0.85
+    ro.inputs['To Min'].default_value = 0.08
+    ro.inputs['To Max'].default_value = 0.75
+    lk(nt, fac, ro.inputs['Value'])
+    lk(nt, ro.outputs['Result'], b.inputs['Roughness'])
+    return m
+
+def band(name, outer, inner, z, mat):
+    # A flat ring between two outlines with the same vertex count.
+    bm = bmesh.new()
+    vo = [bm.verts.new((x, y, z)) for (x, y) in outer]
+    vi = [bm.verts.new((x, y, z)) for (x, y) in inner]
+    n = min(len(vo), len(vi))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((vo[i], vo[j], vi[j], vi[i]))
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    ob = mesh_obj(name, bm)
+    ob.data.materials.append(mat)
+    return ob
+
+alu = brushed('alu', (0.5, 0.51, 0.53), 0.16, 0.36, 240.0, 0.35)
+gun = brushed('gunmetal', (0.2, 0.205, 0.215), 0.24, 0.42, 200.0, 0.3)
+ti = brushed('titanium', (0.025, 0.026, 0.03), 0.35, 0.6, 180.0, 0.25)
 black_glass, _, _ = principled('black_glass', (0.002, 0.002, 0.003), rough=0.05, ior=1.52, coat=1.0)
 # The glass's flat face is a near-zero-specular black (the sheen render carries its reflection,
 # so the sheet stays OLED black); its bevelled edge is clear-coated glass that catches the light.
 glass_face, _, _ = principled('glass_face', (0.0, 0.0, 0.0), rough=0.35, ior=1.52, spec=0.02)
 smoke, _, _ = principled('smoke', (0.004, 0.004, 0.005), rough=0.08, ior=1.52, spec=0.1)
-clear, _, _ = principled('clear', (0.3, 0.32, 0.36), rough=0.02, ior=1.5, trans=1.0, spec=0.25)
-chrome, _, _ = principled('chrome', (0.8, 0.81, 0.83), metal=1.0, rough=0.06)
+clear, _, _ = principled('clear', (0.12, 0.13, 0.15), rough=0.02, ior=1.5, trans=1.0, spec=0.1)
+acrylic, _, _ = principled('acrylic', (0.035, 0.04, 0.045), rough=0.35, ior=1.49, spec=0.35)
 matte, _, _ = principled('matte', (0.0, 0.0, 0.0), rough=1.0, spec=0.0)
+frit = frit_mat()
 
-T, GL, B = ARGS['trim'], ARGS['glass'], ARGS['bar']
-plate('trim', rr(*T, segs=24), 0.08, 0.035, 0.0, alu, segs=10)
-gl = plate('glass', rr(*GL, segs=24), 0.05, 0.014, 0.08, glass_face, segs=8)
+PN, FW, ST, GD, B = ARGS['pane'], float(ARGS['frit_w']), ARGS['strip'], ARGS['guide'], ARGS['bar']
+TH = 0.06
+gl = plate('glass', rr(*PN, segs=24), TH, 0.016, 0.0, glass_face, segs=8)
 gl.data.materials.append(black_glass)
 for poly in gl.data.polygons:
     poly.material_index = 1 if poly.use_smooth else 0
-Z0 = 0.13
+band('frit', rr(*PN, segs=24), rr(PN[0], PN[1], PN[2] - 2.0 * FW, PN[3] - 2.0 * FW, PN[4] - FW, segs=24), TH + 0.0005, frit)
+plate('trim_strip', rr(*ST, segs=12), TH, 0.022, 0.0, alu, segs=8)
+plate('light_guide', rr(*GD, segs=8), 0.004, 0.0015, TH, acrylic, segs=2)
+Z0 = TH
 plate('bar', rr(*B, segs=10), 0.045, 0.014, Z0, ti, segs=8)
 n, pitch, cw, ch, cr = ARGS['cells']
 for i in range(int(n)):
     cx = B[0] - pitch * (n - 1) * 0.5 + pitch * i
-    plate('cell%02d' % i, rr(cx, B[1], cw, ch, cr, segs=6), 0.025, 0.009, Z0 + 0.045, clear, segs=4)
+    plate('cell%02d' % i, rr(cx, B[1], cw, ch, cr, segs=6), 0.022, 0.008, Z0 + 0.045, clear, segs=4)
 dn, dp, dy, dbez, dcap = ARGS['diamonds']
 for i in range(int(dn)):
     cx = -dp * (dn - 1) * 0.5 + dp * i
-    plate('bezel%02d' % i, diamond(cx, dy, dbez), 0.02, 0.007, Z0, chrome, segs=4)
+    plate('bezel%02d' % i, diamond(cx, dy, dbez), 0.02, 0.007, Z0, gun, segs=4)
     plate('well%02d' % i, diamond(cx, dy, dcap + 0.5), 0.002, 0.0, Z0 + 0.02, matte, segs=1)
     plate('cap%02d' % i, diamond(cx, dy, dcap), 0.035, 0.014, Z0 + 0.022, smoke, segs=6)
 lx, ly, lri, lro = ARGS['lens']
-ring('lens_bezel', lx, ly, lro * P, lri * P, 0.1, 0.032, Z0, alu)
+ring('lens_bezel', lx, ly, lro * P, lri * P, 0.07, 0.022, Z0, gun)
 plate('lens_well', [(X(lx) + x, Y(ly) + y) for (x, y) in outline('ellipse', 2.0 * lri * P, 2.0 * lri * P, segs=64)], 0.002, 0.0, Z0, matte, segs=1)
 TR = ARGS['trail']
-plate('trail_rim', rr(*TR, segs=12), 0.014, 0.006, Z0, chrome, segs=4)
-plate('trail_well', rr(TR[0], TR[1], TR[2] - 12.0, TR[3] - 12.0, max(TR[4] - 6.0, 1.0), segs=12), 0.016, 0.0, Z0, matte, segs=1)
+plate('trail_rim', rr(*TR, segs=12), 0.01, 0.005, Z0, gun, segs=4)
+plate('trail_well', rr(TR[0], TR[1], TR[2] - 8.0, TR[3] - 8.0, max(TR[4] - 4.0, 1.0), segs=12), 0.012, 0.0, Z0, matte, segs=1)
 
 studio_world(sc, strength=float(ARGS.get('world', 0.08)), visible=False)
 ex = ARGS['extent']
@@ -258,7 +331,8 @@ for (name, az) in ARGS['lights']:
     # flat metal faces reflect (the brushed grain shows in its highlight).
     a = math.radians(az)
     dx, dy2 = math.cos(a), -math.sin(a)
-    top = area_light('top', (cx + dx * 3.0, cy + dy2 * 3.0, 12.0), (cx, cy, 0.0), 26.0, float(ARGS.get('top', 2500.0)), size_y=7.0)
+    sy = Y(ST[1])
+    top = area_light('top', (cx + dx * 2.0, sy - 0.6, 6.0), (cx, sy, 0.0), 24.0, float(ARGS.get('top', 1200.0)), size_y=1.2)
     d = 22.0
     el = math.radians(float(ARGS.get('key_el', 32.0)))
     key = area_light('key', (cx + dx * d * math.cos(el), cy + dy2 * d * math.cos(el), d * math.sin(el)), (cx, cy, 0.0), 14.0, float(ARGS.get('key', 16000.0)), size_y=1.6)
@@ -295,10 +369,10 @@ g.data.materials.append(m)
 cx, cy = GL[0] * P, -GL[1] * P
 ang = math.radians(float(ARGS['angle']))
 h = float(ARGS.get('height', 5.0))
-for (k, (off, wid, strength)) in enumerate(ARGS['bands']):
-    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(cx + off * P, cy, h))
+for (k, (off, wid, strength, length, yoff)) in enumerate(ARGS['bands']):
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(cx + off * P, cy - yoff * P, h))
     e = bpy.context.active_object
-    e.scale = (wid * P, 20.0, 1.0)
+    e.scale = (wid * P, length * P, 1.0)
     e.rotation_euler = (0.0, 0.0, ang)
     try:
         e.visible_camera = False
@@ -308,7 +382,22 @@ for (k, (off, wid, strength)) in enumerate(ARGS['bands']):
     em, ent = new_mat('band%d' % k)
     rgb = node(ent, 'ShaderNodeRGB')
     rgb.outputs[0].default_value = (1.0, 1.0, 1.0, 1.0)
-    emission_out(ent, rgb.outputs[0], strength=float(strength))
+    emn = emission_out(ent, rgb.outputs[0], strength=float(strength))
+    # A soft-edged softbox: emission falls off smoothly from the centre to the plane's edge.
+    tc = node(ent, 'ShaderNodeTexCoord')
+    mp = node(ent, 'ShaderNodeMapping')
+    mp.inputs['Location'].default_value = (-1.0, -1.0, 0.0)
+    mp.inputs['Scale'].default_value = (2.0, 2.0, 0.0)
+    lk(ent, tc.outputs['Generated'], mp.inputs['Vector'])
+    ln = node(ent, 'ShaderNodeVectorMath', operation='LENGTH')
+    lk(ent, mp.outputs[0], ln.inputs[0])
+    fo = node(ent, 'ShaderNodeMapRange', interpolation_type='SMOOTHSTEP')
+    fo.inputs['From Min'].default_value = 0.0
+    fo.inputs['From Max'].default_value = 1.0
+    fo.inputs['To Min'].default_value = float(strength)
+    fo.inputs['To Max'].default_value = 0.0
+    lk(ent, ln.outputs['Value'], fo.inputs['Value'])
+    lk(ent, fo.outputs['Result'], emn.inputs['Strength'])
     e.data.materials.append(em)
 studio_world(sc, strength=0.0, visible=False)
 resolution(sc, round(GL[2]), round(GL[3]))
@@ -411,9 +500,9 @@ for (name, az) in ARGS['lights']:
     dx, dy = math.cos(a), -math.sin(a)
     dist = 9.0
     el = math.radians(38.0)
-    key = area_light('key', (dx * dist * math.cos(el), dy * dist * math.cos(el), dist * math.sin(el)), (0.0, 0.0, 0.0), 6.0, float(ARGS.get('key', 2600.0)), size_y=0.6)
+    key = area_light('key', (dx * dist * math.cos(el), dy * dist * math.cos(el), dist * math.sin(el)), (0.0, 0.0, 0.0), 3.2, float(ARGS.get('key', 2600.0)), size_y=0.9)
     el2 = math.radians(12.0)
-    rim = area_light('rim', (-dx * dist * math.cos(el2), -dy * dist * math.cos(el2), dist * math.sin(el2)), (0.0, 0.0, 0.0), 6.0, float(ARGS.get('rim', 900.0)), color=(0.62, 0.84, 1.0), size_y=0.4)
+    rim = area_light('rim', (-dx * dist * math.cos(el2), -dy * dist * math.cos(el2), dist * math.sin(el2)), (0.0, 0.0, 0.0), 1.6, float(ARGS.get('rim', 900.0)), color=(0.62, 0.84, 1.0), size_y=1.6)
     save(sc, os.path.join(OUT, 'gear_lens_%s.png' % name), depth='16', mode='RGBA')
 done()
 "#;
@@ -505,6 +594,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         BRUSHED_NEGATIVE,
         BRUSHED_SEED,
     )?;
+    let frit_raw = sdxl_cached(
+        ctx,
+        &mut comfy,
+        &workflow,
+        &scratch,
+        "frit",
+        FRIT_PROMPT,
+        FRIT_NEGATIVE,
+        FRIT_SEED,
+    )?;
     if comfy.is_some() {
         let agent = crate::net::agent();
         let url = format!("{}/free", ctx.paths.comfy_url.trim_end_matches('/'));
@@ -521,7 +620,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         img::tile_seam_score(&plate),
         s = GUIDE_SIZE
     ));
-    let brushed = brushed_plate(&img::load(&brushed_raw)?.to_channels(3));
+    let brushed = tile_plate(&img::load(&brushed_raw)?.to_channels(3), BRUSHED_SIZE);
     let brushed_path = scratch.join("brushed_alu.png");
     img::save_png(&brushed, &brushed_path, true, false)?;
     let bytes = img::save_png(&brushed, &ctx.abs(&format!("{DIR}/brushed_alu.png")), false, false)?;
@@ -531,18 +630,28 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         img::tile_seam_score(&brushed),
         s = BRUSHED_SIZE
     ));
+    let frit = tile_plate(&img::load(&frit_raw)?.to_channels(3), FRIT_SIZE);
+    let frit_path = scratch.join("frit.png");
+    img::save_png(&frit, &frit_path, true, false)?;
+    let bytes = img::save_png(&frit, &ctx.abs(&format!("{DIR}/frit.png")), false, false)?;
+    rows.push(format!(
+        "| `frit.png` | luminance, tileable (build input, not loaded at runtime) | {s}x{s} | {} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={FRIT_SEED} prompt=\"{FRIT_PROMPT}\" → luminance, seamless, stretched to 0..1, {s} px, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the ceramic frit band printed round the pane inside `hardware_*.png` (dot colour and roughness, thresholded to its brightest dots, tiled at 44 px) |",
+        bytes / 1024,
+        img::tile_seam_score(&frit),
+        s = FRIT_SIZE
+    ));
 
     // Blender: the hardware, once per key light.
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": BLENDER_SEED,
         "extent": ENVELOPE, "scale": HW_SCALE,
-        "trim": TRIM, "glass": GLASS, "bar": BAR,
+        "pane": PANE, "frit_w": FRIT_W, "strip": STRIP, "guide": GUIDE, "bar": BAR,
         "cells": [CELLS.0, CELLS.1, CELLS.2, CELLS.3, CELLS.4],
         "diamonds": [DIAMONDS.0, DIAMONDS.1, DIAMONDS.2, DIAMONDS.3, DIAMONDS.4],
         "lens": LENS, "trail": TRAIL,
-        "brushed": brushed_path.to_string_lossy(),
-        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.35, "key_el": 32.0, "top": 2500.0,
+        "brushed": brushed_path.to_string_lossy(), "frit": frit_path.to_string_lossy(), "frit_level": 0.07,
+        "samples": 160, "key": 16000.0, "rim": 5000.0, "world": 0.12, "key_el": 32.0, "top": 1200.0,
         "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
     });
     println!("  blender hardware");
@@ -553,7 +662,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let hw = hardware_plate(&raw);
         let bytes = img::save_png(&hw, &ctx.abs(&format!("{DIR}/{file}")), false, true)?;
         rows.push(format!(
-            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: black glass slab (coat 1.0, 1.4 px bevel) in a brushed aluminium trim (rounded 3.5 px edge), brushed titanium bar extrusion with 40 clear glass cells, 11 smoked diamond caps in chrome bezels, brushed aluminium lens bezel (Ø308/Ø280, 3.2 px bevels), polished trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW); orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
+            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::HARDWARE the cockpit envelope modelled to the layout: a black glass pane (clear-coated 1.6 px bevel) with a 14 px ceramic frit band printed round it (`frit.png`), a brushed aluminium trim strip under it holding a frosted acrylic light guide, a dark brushed titanium bar extrusion with 40 glass cells, 11 gloss-black diamond caps in gunmetal bezels, a gunmetal lens bezel (Ø272/Ø260, 2.2 px bevels), a gunmetal trail-window rim; brushed metals driven by `brushed_alu.png`; key softbox at {az}° 32° up (16 kW), cool rim strip opposite 12° up (5 kW), a 1.2 kW strip light over the trim strip; orthographic top-down, Cycles 160 spp + denoise, AgX, rendered at {HW_SCALE} px per local px and box-downsampled 2:1; glass black floor below {HW_BLACK_FLOOR} crushed; seed {BLENDER_SEED} | MIT (asset-forge) | the whole physical cluster under the live data; blended with the other light by lateral G |",
             hw.w,
             hw.h,
             bytes / 1024
@@ -564,7 +673,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": BLENDER_SEED,
-        "glass": GLASS, "samples": 128, "angle": SHEEN_ANGLE, "height": 5.0, "rough": 0.07,
+        "glass": PANE, "samples": 128, "angle": SHEEN_ANGLE, "height": 4.0, "rough": 0.3,
         "bands": SHEEN_BANDS.iter().map(|b| json!(b)).collect::<Vec<_>>(),
     });
     println!("  blender sheen");
@@ -573,7 +682,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let sheen = lens_light(&raw);
     let bytes = img::save_png(&sheen, &ctx.abs(&format!("{DIR}/sheen.png")), false, true)?;
     rows.push(format!(
-        "| `sheen.png` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::SHEEN the glass slab (coat 1.0, roughness 0.07) alone, reflecting emitters 5 units above it at {SHEEN_ANGLE}° (offset px, width px, strength: {SHEEN_BANDS:?}), invisible to the camera; Cycles 128 spp + denoise, Standard view; post: premultiplied, crushed below {LENS_BLACK_FLOOR}; seed {BLENDER_SEED} | MIT (asset-forge) | the reflection band, added clipped to the glass and slid with lateral G |",
+        "| `sheen.png` | additive light, opaque black | {}x{} | {} KB | blender:amg_mbux_superscreen::SHEEN the glass pane (coat 1.0, roughness 0.3) alone, reflecting one soft-edged softbox (smoothstep radial falloff) 4 units above its upper half at {SHEEN_ANGLE}° (offset px, width px, strength: {SHEEN_BANDS:?}), invisible to the camera; Cycles 128 spp + denoise, Standard view; post: premultiplied, crushed below {LENS_BLACK_FLOOR}; seed {BLENDER_SEED} | MIT (asset-forge) | the reflection band, added clipped to the glass and slid with lateral G |",
         sheen.w,
         sheen.h,
         bytes / 1024
@@ -698,8 +807,8 @@ fn hardware_plate(raw: &Img) -> Img {
     })
 }
 
-/// The brushed modulation from the SDXL macro: luma, seamless, stretched to 0..1, resized.
-fn brushed_plate(raw: &Img) -> Img {
+/// A material modulation from an SDXL macro: luma, seamless, stretched to 0..1, resized to `size`.
+fn tile_plate(raw: &Img, size: usize) -> Img {
     let grey = Img::from_fn(raw.w, raw.h, 1, |x, y| {
         [
             img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)),
@@ -708,7 +817,7 @@ fn brushed_plate(raw: &Img) -> Img {
             0.0,
         ]
     });
-    let tile = img::make_seamless(&grey, 0.2).resize(BRUSHED_SIZE, BRUSHED_SIZE, true);
+    let tile = img::make_seamless(&grey, 0.2).resize(size, size, true);
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for y in 0..tile.h {
         for x in 0..tile.w {
@@ -718,7 +827,7 @@ fn brushed_plate(raw: &Img) -> Img {
         }
     }
     let span = (hi - lo).max(1e-3);
-    Img::from_fn(BRUSHED_SIZE, BRUSHED_SIZE, 3, |x, y| {
+    Img::from_fn(size, size, 3, |x, y| {
         let v = (tile.get(x, y, 0) - lo) / span;
         [v, v, v, 0.0]
     })
