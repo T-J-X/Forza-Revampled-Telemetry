@@ -48,6 +48,13 @@ pub const NEEDLE_EXTENT: (f32, f32, f32) = (-4.0, 116.0, 16.0);
 pub const RENDER_MARGIN: f32 = 1.04;
 /// The Reinhard knee of the crystal map (fraction of the peak where it compresses).
 const CRYSTAL_KNEE: f32 = 0.12;
+/// The rev band render: the tach centre and the square it covers (local px; the cluster draws
+/// `face_band.png` over the same square), and its knee.
+pub const FACE_BAND: ([f32; 2], f32) = ([0.0, -10.0], 500.0);
+/// See [`FACE_BAND`].
+const FACE_BAND_KNEE: f32 = 0.2;
+/// The band's scatter through the face: blur radius (px) and gain.
+const FACE_BAND_SCATTER: (usize, f32) = (9, 0.6);
 /// The sunray face's knee: the brushing away from the flash lifts toward a third of the peak.
 const FACE_KNEE: f32 = 0.45;
 /// The leather tile's high-pass: box radius (texels of the 1024 tile) and grain deviation.
@@ -501,6 +508,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     needle(ctx)?;
     crystal(ctx)?;
     display_glass(ctx)?;
+    face_band(ctx)?;
     for p in PLATES {
         plate(ctx, p)?;
     }
@@ -509,10 +517,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
 /// The hood brow's bounds (local px round the cluster anchor), its shadow included: must match
 /// the cluster's `SURROUND`, which draws `surround_<trim>.png` 1:1 over it.
-pub const SURROUND: ([f32; 2], [f32; 2]) = ([-716.0, -320.0], [716.0, -150.0]);
+pub const SURROUND: ([f32; 2], [f32; 2]) = ([-664.0, -320.0], [664.0, -150.0]);
 /// The hood brow over the cluster (local px): top edge at the centre and at the ends, lower lip
 /// at the centre (clear of the 12 o'clock shift segment) and over the displays, half width.
-const BROW: (f32, f32, f32, f32, f32) = (-320.0, -304.0, -290.0, -226.0, 712.0);
+const BROW: (f32, f32, f32, f32, f32) = (-320.0, -302.0, -290.0, -226.0, 658.0);
+/// The end caps: how far the lip drops round the panels' outer ends, and over which |x| (px).
+const BROW_CAP: (f32, f32, f32) = (44.0, 560.0, 650.0);
+/// The rolled front lip: its band above the lip edge (px) and its highlight on screen.
+const BROW_LIP: (f32, f32) = (4.0, 0.14);
 /// Where the lip drops from its centre height to its height over the displays (|x|, px).
 const BROW_DROP: (f32, f32) = (170.0, 420.0);
 /// The brow's shadow on the glass below its lip: opacity and falloff (px).
@@ -556,7 +568,9 @@ fn brow_edges(x: f32) -> (f32, f32) {
     let (top_c, top_e, low_c, low_e, half) = BROW;
     let u = (x.abs() / half).min(1.0);
     let top = top_c + (top_e - top_c) * u * u;
-    let low = low_c + (low_e - low_c) * img::smoothstep(BROW_DROP.0, BROW_DROP.1, x.abs());
+    let low = low_c
+        + (low_e - low_c) * img::smoothstep(BROW_DROP.0, BROW_DROP.1, x.abs())
+        + BROW_CAP.0 * img::smoothstep(BROW_CAP.1, BROW_CAP.2, x.abs());
     (top, low)
 }
 
@@ -583,10 +597,10 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
     let tile_path = ctx.abs(&format!("{OUT}/{}.png", trim.tile));
     let tile_bytes = crate::ctx::read(&tile_path)?;
     let fp = fingerprint(&[
-        b"porsche-brow-v1",
+        b"porsche-brow-v2",
         &tile_bytes,
         format!(
-            "{SURROUND:?}{}{}{BROW:?}{BROW_DROP:?}{BROW_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
+            "{SURROUND:?}{}{}{BROW:?}{BROW_DROP:?}{BROW_CAP:?}{BROW_LIP:?}{BROW_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
             trim.tile_px, trim.sheen
         )
         .as_bytes(),
@@ -628,6 +642,9 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
             let facing = (nx * lc + ny * ls) / n;
             let band = 1.0 - img::smoothstep(0.0, 3.0, -d);
             v = v * (1.0 - 0.5 * band * (-facing).max(0.0)) + 0.16 * band * facing.max(0.0).powi(2);
+            // The rolled front lip: a lit roll just above the lip edge, the underside dark below it.
+            let lip = 1.0 - img::smoothstep(0.0, BROW_LIP.0, up);
+            v += BROW_LIP.1 * lip * (1.0 - img::smoothstep(0.0, 1.0, up / BROW_LIP.0 - 0.5).powi(2));
             // The stitched seam along the lip: raised thread stitches in a dark groove. Each
             // stitch has its own length, slant, offset and sheen (a hash of its index), so the
             // seam reads as thread, not a dashed stroke; the thread pulls a dimple either side.
@@ -764,6 +781,99 @@ fn needle(ctx: &mut Ctx) -> Result<()> {
             )?;
         }
         Ok(())
+    })
+}
+
+/// The tach's back-lit rev band (hero library): the sunray face, a translucent band printed in
+/// the scale ring (R 204–216), the polished bezel and the hub collar, rendered as the emission
+/// pass only (lights off), so the map holds the lit band and how its light scatters across the
+/// brushed face, up the bezel's wall and onto the collar. The cluster tints it per cell from
+/// telemetry (green → amber → red → shift) with LED rise and fall.
+fn face_band(ctx: &mut Ctx) -> Result<()> {
+    use crate::hero::frame::Frame;
+    use crate::hero::geom::BezelSpec;
+    use crate::hero::mat::{self, metal};
+    use crate::hero::part::Part;
+    use crate::hero::{Passes, Scene};
+    let tach = FACE_BAND.0;
+    let mut s = Scene::new("porsche_face_band", Frame::square(tach[0], tach[1], FACE_BAND.1));
+    s.samples = 256;
+    s.passes = Passes {
+        beauty: false,
+        swing: false,
+        data: false,
+        ao: false,
+        rmh: false,
+        emission: true,
+    };
+    s.add(Part::face(
+        "tach_face",
+        tach,
+        0.0,
+        228.0,
+        mat::sunray([0.05, 0.05, 0.055]).named("face"),
+    ));
+    s.add(Part::ring(
+        "rev_band",
+        tach,
+        0.2,
+        204.0,
+        216.0,
+        0.3,
+        mat::emissive([1.0, 1.0, 1.0], 24.0).named("band"),
+    ));
+    s.add(Part::bezel(
+        "tach_bezel",
+        tach,
+        0.0,
+        BezelSpec::ring(226.0, 18.0),
+        [
+            mat::polished(metal::CHROME).named("bz_polished"),
+            mat::spun(metal::CHROME).named("bz_spun"),
+            mat::brushed(metal::TITANIUM).named("bz_wall"),
+            mat::polished(metal::CHROME).named("bz_outer"),
+        ],
+    ));
+    s.add(Part::ring(
+        "hub_collar",
+        tach,
+        0.4,
+        95.0,
+        108.0,
+        6.0,
+        mat::polished(metal::STEEL).named("collar"),
+    ));
+    let parts: Vec<Value> = s.parts.iter().map(|p| p.to_json()).collect();
+    let fp = fingerprint(&[
+        b"porsche-face-band-v2",
+        crate::hero::bpy::HERO.as_bytes(),
+        Value::Array(parts).to_string().as_bytes(),
+    ]);
+    ctx.job("porsche_analog/face_band", &fp, |ctx| {
+        let dir = ctx.scratch("porsche_analog")?.join("face_band");
+        let out = s.render(&ctx.paths, &dir)?;
+        let em = out.emission.ok_or_else(|| tool_err("blender", "no emission pass"))?;
+        let lit = img::load(&em)?;
+        // The back-light also scatters through the face material round the print: a wide blur of
+        // the emitters (two box passes, about a Gaussian) added under the render.
+        let (w, h) = (lit.w, lit.h);
+        let l: Vec<f32> = (0..w * h).map(|i| lum(&lit, i % w, i / w)).collect();
+        let (radius, gain) = FACE_BAND_SCATTER;
+        let blur = box_blur_wrap(&box_blur_wrap(&l, w, h, radius), w, h, radius);
+        let lit = Img::from_fn(w, h, 3, |x, y| {
+            let v = l[y * w + x] + gain * blur[y * w + x];
+            [v, v, v, 1.0]
+        });
+        let map = knee(&normalise(&lit, false, 1.0), FACE_BAND_KNEE);
+        let spec = Spec::new(
+            "porsche_analog",
+            "color",
+            format!("blender:hero::Scene porsche_face_band (sunray face, emissive band R 204-216 in the scale ring, polished bezel, collar; emission pass) seed={SEED}"),
+            CLUSTERS,
+        )
+        .alpha("additive")
+        .qa("emitter-only luminance (band + its scatter on face, bezel wall and collar), 99.9th percentile normalised, Reinhard knee; tinted per cell by the cluster");
+        ctx.image("porsche_analog/face_band", &format!("{OUT}/face_band.png"), &map, Format::Png8, spec)
     })
 }
 
