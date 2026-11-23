@@ -536,7 +536,7 @@ impl AmgMbuxSuperscreen {
             // Numerals: 1, 2, then every 2000 rpm.
             let mut k = 1u32;
             while (k as f32) * 1000.0 <= max + 1.0 {
-                if k == 1 || k % 2 == 0 {
+                if k == 1 || k.is_multiple_of(2) {
                     let rpm = k as f32 * 1000.0;
                     let style = if rpm >= shift { &red_numeral } else { &numeral };
                     p.number(vec2(x(rpm / max), y - 12.0), i64::from(k), 2, style, None);
@@ -862,7 +862,7 @@ mod tests {
     #[test]
     fn layout_fits_the_cockpit_envelope() {
         assert!(inside(TUNNEL) && inside(PANEL.expand(PANEL_MARGIN)) && inside(LOGO));
-        assert!(SPEED_C.y - SPEED_CAP * 0.5 >= ENVELOPE.min.y);
+        const { assert!(SPEED_C.y - SPEED_CAP * 0.5 >= ENVELOPE.min.y) };
         for side in [-1.0, 1.0] {
             for u in [0.0, 0.5, 1.0] {
                 let q = arc_point(side, u);
@@ -870,12 +870,12 @@ mod tests {
             }
         }
         // The horizon runs through the panel; the scale starts clear of it.
-        assert!(PANEL.min.y < HORIZON_Y && PANEL.max.y > HORIZON_Y);
-        assert!(SCALE_X[0] > PANEL.max.x + 10.0 && SCALE_X[1] < ARC_X - 20.0);
+        const { assert!(PANEL.min.y < HORIZON_Y && PANEL.max.y > HORIZON_Y) };
+        const { assert!(SCALE_X[0] > PANEL.max.x + 10.0 && SCALE_X[1] < ARC_X - 20.0) };
         // Speed sits above the chevrons, the chevrons above the panel.
-        assert!(UNIT_Y + UNIT_CAP < CHEVRON_C.y - CHEVRON_PITCH - 10.0);
-        assert!(CHEVRON_C.y + 8.0 < PANEL.min.y);
-        assert!(LOGO.width() <= 220.0 && LOGO.height() <= 44.0);
+        const { assert!(UNIT_Y + UNIT_CAP < CHEVRON_C.y - CHEVRON_PITCH - 10.0) };
+        const { assert!(CHEVRON_C.y + 8.0 < PANEL.min.y) };
+        const { assert!(LOGO.max.x - LOGO.min.x <= 220.0 && LOGO.max.y - LOGO.min.y <= 44.0) };
     }
 
     #[test]
