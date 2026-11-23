@@ -9,7 +9,7 @@
 //!   in the left satellite, 400 px from the gear, with a primary track pointer on its ticks.
 //! - Rank 3: the centre tach (`common::NeedleDial` face in track mode: the shift rpm stands at 12
 //!   o'clock) and a hollow-hub dauphine needle (`needle.rs`): two facets that swap brightness as
-//!   they cross the light, a 6 px primary lume insert in a black keyline, a counterweight.
+//!   they cross the light (a Blender render), a 6 px primary lume insert in a black keyline.
 //! - Rank 4: the right satellite: G-ball (felt force) with throttle and brake arcs.
 //! - Rank 5: titanium bezels, the sunburst lobe of each face, the crest or Michroma name in the
 //!   tach's dead quadrant.
@@ -69,7 +69,7 @@ use fh6_kit::{
     ImagePaint, Layout, Logo, Painter, Palette, Rect, Shadow, Shape, Signals, SpeedUnit, Spring, Stroke, TextStyle,
     TickRing, Tokens, VAlign, Vec2, View,
 };
-use needle::Dauphine;
+use needle::{Dauphine, Sprites};
 
 /// Jewels on the visor (catalog brief: 15, odd, so the last one is the centre jewel).
 const JEWELS: u32 = 15;
@@ -126,23 +126,58 @@ const DYNO_THROTTLE: f32 = 0.95;
 /// Below this rpm `P / ω` is too noisy to call a torque peak.
 const DYNO_MIN_RPM: f32 = 1500.0;
 /// A lit jewel's analytic glow (sigma, intensity): no bloom pass.
-const JEWEL_GLOW: (f32, f32) = (5.0, 0.55);
+const JEWEL_GLOW: (f32, f32) = (3.5, 0.5);
 /// The crescent band of the lens that shows the reflection plate (radii) and its half span.
-const REFLECTION_BAND: (f32, f32) = (66.0, 93.0);
+const REFLECTION_BAND: (f32, f32) = (88.0, 95.0);
 /// See [`REFLECTION_BAND`].
 const REFLECTION_HALF_DEG: f32 = 48.0;
-/// The crisp softbox highlight on the dome: size, distance from the centre and level on screen.
-const SOFTBOX: Vec2 = vec2(50.0, 16.0);
-/// See [`SOFTBOX`].
-const SOFTBOX_RADIUS: f32 = 82.0;
-/// See [`SOFTBOX`].
-const SOFTBOX_LEVEL: f32 = 0.10;
+/// The dome's rim glint: a feathered crescent along the inner rim on the light side (radius,
+/// width, half span in degrees, peak on screen), clear of the gear glyph (critique: a capsule
+/// highlight beside the digit read as a stroke of it).
+const RIM_GLINT: (f32, f32, f32, f32) = (91.5, 5.0, 40.0, 0.32);
+/// The dome's bounce reflection opposite the glint (half span in degrees, peak on screen).
+const RIM_BOUNCE: (f32, f32) = (34.0, 0.09);
+/// The bright line where the lens meets the collar (width px, peak and floor on screen).
+const LENS_EDGE: (f32, f32, f32) = (1.5, 0.55, 0.10);
 /// The rest azimuth of the virtual light (tokens `light`), at which both assets were lit.
 const REST_LIGHT_DEG: f32 = -135.0;
-/// Peak of the Blender sunray face as seen on screen (family: <= 20%; critique: <= 12%).
-const SUNRAY_LEVEL: f32 = 0.12;
+/// Peak of the Blender sunray face on the tach as seen on screen (materials pass: the brushing
+/// and grain read at full strength across the face, the flash is the brightest bar).
+const SUNRAY_LEVEL: f32 = 0.32;
+/// The satellites' faces, which carry the speed digits and the G-ball.
+const SUNRAY_LEVEL_SATELLITE: f32 = 0.24;
+/// The satellites' calm centre under the digits: radius (share of the face) and darkening.
+const SATELLITE_CALM: (f32, f32) = (0.84, 0.85);
+/// The Blender renders cover `±RENDER_MARGIN` of their outer radius (asset-forge
+/// `porsche_analog::RENDER_MARGIN`).
+const RENDER_MARGIN: f32 = 1.04;
+/// The light gain of the rendered titanium bezels (1.0 = as rendered, highlights at 72%).
+const BEZEL_GAIN: f32 = 1.0;
+/// The satellites' bezels sit behind the tach and catch less light.
+const BEZEL_GAIN_SATELLITE: f32 = 0.8;
+/// The polished bearing collar round the hub lens (inner and outer radius, asset-forge
+/// `porsche_analog::COLLAR`). The live bearing ring (R 101, 4 px) runs inside it.
+const COLLAR: (f32, f32) = (95.0, 108.0);
+/// The jewels' polished bezels: the collar render at this outer radius.
+const JEWEL_COLLAR_R: f32 = 15.4;
+/// The crystal's window highlight on screen: tach and satellites.
+const CRYSTAL_LEVEL: f32 = 0.26;
+/// The needle tip stops this far inside the face edge: it reaches into the tick ring.
+const NEEDLE_TIP_INSET: f32 = 10.0;
+/// The bezel's inner wall: width (px), opacity away from the light and toward it.
+const BEZEL_WALL: (f32, f32, f32) = (8.0, 0.75, 0.25);
+/// See [`CRYSTAL_LEVEL`].
+const CRYSTAL_LEVEL_SATELLITE: f32 = 0.28;
+/// The leather surround the dials are set into (local px; asset-forge `porsche_analog::SURROUND`
+/// bakes `surround.png` 1:1 over it, rounded corners and all).
+const SURROUND: Rect = Rect {
+    min: vec2(-652.0, -320.0),
+    max: vec2(652.0, 240.0),
+};
+/// The crystal reflects only in its outer band (inner radius as a share of the dial).
+const CRYSTAL_BAND: f32 = 0.5;
 /// Peak of the sapphire reflection inside the hub lens as seen on screen.
-const REFLECTION_LEVEL: f32 = 0.10;
+const REFLECTION_LEVEL: f32 = 0.22;
 /// Horizontal strips the tiled bezel is cut into.
 const BEZEL_STRIPS: usize = 10;
 /// The limiter cue ramps in and out over this (s).
@@ -217,9 +252,9 @@ impl Geom {
         out
     }
 
-    /// The needle: root just outside the bearing ring, tip at the tokens' 92% of the face.
+    /// The needle: root just outside the bearing ring, tip into the tick ring.
     fn needle(&self) -> Dauphine {
-        Dauphine::new(self.ring_r + self.ring_w * 0.5 + 1.0, self.tach_r * 0.92)
+        Dauphine::new(self.ring_r + self.ring_w * 0.5 + 1.0, self.tach_r - NEEDLE_TIP_INSET)
     }
 }
 
@@ -359,10 +394,28 @@ pub struct PorscheAnalog {
     micro_cap: f32,
     nano_cap: f32,
     tracking: f32,
-    /// The Blender sunray face (`assets/clusters/porsche_analog/sunray_face.png`), when present.
-    sunray: Option<ImageId>,
-    /// The ComfyUI sapphire reflection plate (`sapphire_reflection.png`), when present.
+    /// The rendered materials.
+    mat: Materials,
+}
+
+/// The rendered materials (`assets/clusters/porsche_analog/`, see `ASSETS.md`). Each is
+/// optional: a missing file falls back to the procedural look of that part.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Materials {
+    /// Blender: the black sunray dial face (all three dials).
+    face: Option<ImageId>,
+    /// Blender: the machined titanium bezel ring (all three dials).
+    bezel: Option<ImageId>,
+    /// Blender: the polished bearing collar (hub lens and jewels).
+    collar: Option<ImageId>,
+    /// Blender: the 3D dauphine needle lit from either side.
+    needle: Option<Sprites>,
+    /// Blender: the domed sapphire crystal's reflection (all three dials).
+    crystal: Option<ImageId>,
+    /// ComfyUI: the hub lens's studio reflection plate.
     reflection: Option<ImageId>,
+    /// ComfyUI: the black nappa leather, baked onto the surround panel.
+    surround: Option<ImageId>,
 }
 
 impl PorscheAnalog {
@@ -381,8 +434,19 @@ impl PorscheAnalog {
                     .flatten()
             })
         };
-        let sunray = load("sunray_face.png");
-        let reflection = load("sapphire_reflection.png");
+        let needle = match (load("needle_plus.png"), load("needle_minus.png")) {
+            (Some(plus), Some(minus)) => Some(Sprites { plus, minus }),
+            _ => None,
+        };
+        let mat = Materials {
+            face: load("sunray_face.png"),
+            bezel: load("bezel_ring.png"),
+            collar: load("hub_collar.png"),
+            needle,
+            crystal: load("crystal.png"),
+            reflection: load("sapphire_reflection.png"),
+            surround: load("surround.png"),
+        };
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
@@ -421,8 +485,7 @@ impl PorscheAnalog {
             micro_cap: t.type_scale.micro_label,
             nano_cap: t.type_scale.nano,
             tracking: t.type_scale.label_tracking,
-            sunray,
-            reflection,
+            mat,
         }
     }
 
@@ -582,33 +645,102 @@ impl PorscheAnalog {
         let par = self.parallax.value();
         let sat_dx = vec2(PARALLAX_SATELLITE * par, 0.0);
 
-        // 1. The satellites (behind the tach ring, on the -4 px layer).
+        let m = self.mat;
+
+        // 0. The leather surround the three dials are set into (ComfyUI leather, baked with its
+        //    cabin light and the bezels' contact shadows: one quad).
+        if let Some(img) = m.surround {
+            p.fill(&Shape::rect(SURROUND), ImagePaint::new(img, SURROUND));
+        }
+
+        // 1. The satellites (behind the tach ring, on the -4 px layer): the rendered titanium
+        //    bezel (else the shared ring), the rendered sunray face as the cavity (else a black
+        //    cavity with an outer spun band only, so the lobe never crosses the digits).
         let speed_c = g.speed + sat_dx;
         let g_c = g.g + sat_dx;
+        let sat_outer = g.sat_r + g.sat_bezel;
         let sat_bezel = Bezel::new(BezelVariant::TitaniumRing, g.sat_bezel);
         let sat_metal = dimmed_ink(&pal, TITANIUM_GAIN_SATELLITE);
         for c in [speed_c, g_c] {
-            tiled_bezel(p, &sat_bezel, c, g.sat_r, &sat_metal, light);
-            sat_bezel.fill_cavity(p, BezelForm::circle(c, g.sat_r), &pal);
-            // An outer spun band only, so the lobe never crosses the digits.
-            sunburst(p, c, g.sat_r * 0.80, g.sat_r - 6.0, light, &pal);
+            match m.bezel {
+                Some(img) => draw_ring_image(
+                    p,
+                    img,
+                    c,
+                    g.sat_r,
+                    sat_outer,
+                    light,
+                    BEZEL_GAIN_SATELLITE,
+                    RingPlace::Tiled,
+                ),
+                None => tiled_bezel(p, &sat_bezel, c, g.sat_r, &sat_metal, light),
+            }
+            match m.face {
+                Some(img) => {
+                    draw_face_image(p, img, c, g.sat_r, light, &pal, SUNRAY_LEVEL_SATELLITE);
+                    // The digits and the G-ball sit on a darker centre: the brushing flash
+                    // fades out before it reaches them (critique: the flash crossed "118").
+                    let (r0, k) = SATELLITE_CALM;
+                    p.fill(
+                        &Shape::circle(c, g.sat_r * r0),
+                        Gradient::radial(c, g.sat_r * r0)
+                            .stop(0.0, pal.roles.oled_black.with_alpha(k))
+                            .stop(0.7, pal.roles.oled_black.with_alpha(k * 0.8))
+                            .stop(1.0, pal.roles.oled_black.with_alpha(0.0)),
+                    );
+                }
+                None => {
+                    sat_bezel.fill_cavity(p, BezelForm::circle(c, g.sat_r), &pal);
+                    sunburst(p, c, g.sat_r * 0.80, g.sat_r - 6.0, light, &pal);
+                }
+            }
+            if m.bezel.is_some() {
+                bezel_wall(p, c, g.sat_r, light, &pal);
+            }
         }
         self.draw_speed(p, g, speed_c, &pal);
         self.draw_g(p, g, g_c, &pal);
+        if let Some(img) = m.crystal {
+            for c in [speed_c, g_c] {
+                draw_crystal(p, img, c, g.sat_r, &pal, CRYSTAL_LEVEL_SATELLITE);
+            }
+        }
 
-        // 2. The centre tach: titanium ring over the satellites, the dial face with its scale at
-        //    the numeral level, the lume operating band, the sunburst.
-        let ring = Bezel::new(BezelVariant::TitaniumRing, g.tach_bezel);
-        tiled_bezel(p, &ring, g.tach, g.tach_r, &dimmed_ink(&pal, TITANIUM_GAIN), light);
+        // 2. The centre tach: titanium ring over the satellites, the sunray face as the cavity
+        //    (else black; the dial's own cavity fill is skipped), the dial face with its scale at
+        //    the numeral level, the lume operating band.
+        let tach_outer = g.tach_r + g.tach_bezel;
+        match m.bezel {
+            Some(img) => draw_ring_image(
+                p,
+                img,
+                g.tach,
+                g.tach_r,
+                tach_outer,
+                light,
+                BEZEL_GAIN,
+                RingPlace::Tiled,
+            ),
+            None => {
+                let ring = Bezel::new(BezelVariant::TitaniumRing, g.tach_bezel);
+                tiled_bezel(p, &ring, g.tach, g.tach_r, &dimmed_ink(&pal, TITANIUM_GAIN), light);
+            }
+        }
+        match m.face {
+            Some(img) => draw_face_image(p, img, g.tach, g.tach_r, light, &pal, SUNRAY_LEVEL),
+            None => p.fill(&Shape::circle(g.tach, g.tach_r), pal.roles.oled_black),
+        }
+        if m.bezel.is_some() {
+            bezel_wall(p, g.tach, g.tach_r, light, &pal);
+        }
         let mut face = pal;
         face.roles.ink = at_level(&pal, pal.roles.ink, LEVEL_SCALE);
         face.roles.ink_muted = at_level(&pal, pal.roles.ink, LEVEL_MINOR);
+        face.roles.oled_black = Color::TRANSPARENT;
         self.dial.draw_face(p, g.tach, g.tach_r, &face, light);
         self.draw_band(p, g, &pal);
-        // The Blender sunray face (asset) rotated with the light, else the procedural lobe.
-        match self.sunray {
-            Some(img) => draw_sunray(p, img, g.tach, g.tach_r - 2.0, light, &pal),
-            None => sunburst(p, g.tach, g.lens_r + 12.0, g.tach_r - 46.0, light, &pal),
+        if m.face.is_none() {
+            sunburst(p, g.tach, g.lens_r + 12.0, g.tach_r - 46.0, light, &pal);
         }
 
         // Rank 5: the crest (or the brand / custom name) alone in the dead quadrant the needle
@@ -619,14 +751,18 @@ impl PorscheAnalog {
         // 3. The needle, then its second light: the centre jewel's colour down the ridge.
         let needle = g.needle();
         let angle = self.dial.needle_angle();
-        needle.draw(p, g.tach, angle, light, &pal);
+        needle.draw(p, g.tach, angle, light, &pal, m.needle);
         if let Some((color, k)) = self.plumb_light(angle) {
             needle.draw_ridge(p, g.tach, angle, color, k);
         }
 
-        // 4. The hub lens, bearing ring and gear (+2 px layer).
+        // 4. The hub lens, bearing ring and gear (+2 px layer), then the tach's domed crystal
+        //    over the whole dial.
         let hub = g.tach + vec2(PARALLAX_HUB * par, 0.0);
         self.draw_hub(p, g, hub, light, &pal);
+        if let Some(img) = m.crystal {
+            draw_crystal(p, img, g.tach, g.tach_r, &pal, CRYSTAL_LEVEL);
+        }
 
         // 5. The visor and its jewels (the only strobing element).
         self.draw_visor(p, g, light, &pal);
@@ -797,32 +933,46 @@ impl PorscheAnalog {
         let roles = pal.roles;
         let l = Vec2::from_angle(light);
         let lens = Shape::circle(c, g.lens_r);
-        let outer = Shape::circle(c, g.ring_r + g.ring_w * 0.5);
+        let collar = self.mat.collar;
+        let outer_r = if collar.is_some() {
+            COLLAR.1
+        } else {
+            g.ring_r + g.ring_w * 0.5
+        };
+        let outer = Shape::circle(c, outer_r);
         p.shadow(&outer, Shadow::new(-l * 4.0, 4.0, roles.oled_black.with_alpha(0.7)));
         p.fill(&outer, roles.oled_black);
 
-        // Bearing ring: 35% steel at rest, warning from stage 3, and on the limiter a steady
-        // glow under 4 px (the one steady cue; no bloom, never white: the family shift role is
-        // white and reads as a flashbulb on the ring).
+        // Bearing ring: the polished Blender collar (else 35% steel) at rest, warning from
+        // stage 3, and on the limiter a steady glow under 4 px (the one steady cue; no bloom,
+        // never white: the family shift role is white and reads as a flashbulb on the ring).
         // Keyed to the jewels in the same frame (no timer): red while they show stage 3 or more.
         let held = if self.shift.over_shift() { 1.0 } else { 0.0 };
-        let heat = if self.ring_hot { 1.0 } else { 0.0 };
-        let ring_color = at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, heat);
         let ring = Shape::ring(c, g.ring_r, g.ring_w);
+        if let Some(img) = collar {
+            draw_ring_image(p, img, c, COLLAR.0, COLLAR.1, light, 1.0, RingPlace::Turned);
+        }
         if held > 0.01 {
             p.glow(&ring, roles.warning, Glow::new(3.0, 0.45 * held));
         }
-        p.fill(&ring, ring_color);
-        p.stroke(
-            &outer,
-            lit_rim(
-                c,
-                light,
-                roles.rim_specular.with_alpha(0.6),
-                roles.hairline.with_alpha(0.04),
-            ),
-            Stroke::rim_px(1.0),
-        );
+        match (collar, self.ring_hot) {
+            (Some(_), false) => {}
+            (Some(_), true) => p.fill(&ring, roles.warning),
+            (None, hot) => {
+                let heat = if hot { 1.0 } else { 0.0 };
+                p.fill(&ring, at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, heat));
+                p.stroke(
+                    &outer,
+                    lit_rim(
+                        c,
+                        light,
+                        roles.rim_specular.with_alpha(0.6),
+                        roles.hairline.with_alpha(0.04),
+                    ),
+                    Stroke::rim_px(1.0),
+                );
+            }
+        }
 
         // Rank 1: the gear, clipped to the lens so the 1.12 / 24 px entry never reaches the ring.
         p.scoped(|p| {
@@ -843,12 +993,12 @@ impl PorscheAnalog {
         );
 
         // The dome reflects a studio on its light side only, turning with the light, and never over
-        // the glyph: the ComfyUI plate (asset) in the crescent band, then one crisp softbox highlight.
+        // the glyph: the ComfyUI plate (asset) in the rim band, then a feathered rim glint.
         p.scoped(|p| {
             p.rotate_about(light - deg(REST_LIGHT_DEG), c);
             p.set_blend(BlendMode::Add);
             let (r0, r1) = REFLECTION_BAND;
-            if let Some(img) = self.reflection {
+            if let Some(img) = self.mat.reflection {
                 let rect = Rect::from_center_size(c, Vec2::splat(g.lens_r * 2.0));
                 p.fill(
                     &Shape::arc(
@@ -862,13 +1012,35 @@ impl PorscheAnalog {
                     ImagePaint::new(img, rect).tint(roles.ink.with_alpha(srgb_to_linear(REFLECTION_LEVEL))),
                 );
             }
-            let at = Vec2::polar(c, SOFTBOX_RADIUS, deg(REST_LIGHT_DEG));
-            p.rotate_about(deg(REST_LIGHT_DEG + 90.0), at);
-            p.fill(
-                &Shape::round_rect(Rect::from_center_size(at, SOFTBOX), SOFTBOX.y * 0.5),
-                roles.rim_specular.with_alpha(srgb_to_linear(SOFTBOX_LEVEL)),
-            );
+            let (gr, gw, glint_half, glint) = RIM_GLINT;
+            let (bounce_half, bounce) = RIM_BOUNCE;
+            for (mid, half, level) in [
+                (REST_LIGHT_DEG, glint_half, glint),
+                (REST_LIGHT_DEG + 180.0, bounce_half, bounce),
+            ] {
+                let from = deg(mid - half);
+                let span = deg(half * 2.0);
+                let peak = roles.rim_specular.with_alpha(srgb_to_linear(level));
+                p.fill(
+                    &Shape::arc(c, gr, gw, from, span, Cap::Butt),
+                    Gradient::conic(c, from - 0.01)
+                        .stop(0.0, peak.with_alpha(0.0))
+                        .stop((span * 0.5 + 0.01) / TAU, peak)
+                        .stop((span + 0.01) / TAU, peak.with_alpha(0.0)),
+                );
+            }
         });
+        // The lens's edge where it meets the collar: a bright line, lit toward the light.
+        let (ew, epeak, efloor) = LENS_EDGE;
+        p.fill(
+            &Shape::ring(c, g.lens_r - ew * 0.5, ew),
+            lit_rim(
+                c,
+                light,
+                roles.rim_specular.with_alpha(on_screen(epeak)),
+                roles.rim_specular.with_alpha(on_screen(efloor)),
+            ),
+        );
 
         // Domed sapphire: fresnel toward the lens edge (to 40/255), the 18/255 crescent toward
         // the light and a weak counter-crescent; a 1 px inverted inner rim.
@@ -954,6 +1126,14 @@ impl PorscheAnalog {
                         Gradient::radial(*jc, jr).stop(0.0, core).stop(0.55, col).stop(1.0, col),
                     );
                     p.stroke(&lens, roles.ink.with_alpha(0.5), Stroke::inner(1.0));
+                    // A lens, not a disc: a small specular toward the light.
+                    let hc = *jc + l * (jr * 0.38);
+                    p.fill(
+                        &Shape::circle(hc, jr * 0.32),
+                        Gradient::radial(hc, jr * 0.32)
+                            .stop(0.0, roles.rim_specular.with_alpha(0.8))
+                            .stop(1.0, roles.rim_specular.with_alpha(0.0)),
+                    );
                 }
                 None => {
                     p.fill(&lens, roles.ink.with_alpha(1.0 / 255.0));
@@ -961,7 +1141,15 @@ impl PorscheAnalog {
                 }
             }
         }
-        // Each jewel sits in a polished bezel ring that catches the light.
+        // Each jewel sits in a polished bezel ring that catches the light: the collar render,
+        // else a lit 1 px rim.
+        if let Some(img) = self.mat.collar {
+            let inner = JEWEL_COLLAR_R * COLLAR.0 / COLLAR.1;
+            for jc in centers {
+                draw_ring_image(p, img, jc, inner, JEWEL_COLLAR_R, light, 0.8, RingPlace::Turned);
+            }
+            return;
+        }
         for jc in centers {
             p.stroke(
                 &Shape::circle(jc, g.jewel_d * 0.5 + 2.0),
@@ -977,18 +1165,80 @@ impl PorscheAnalog {
     }
 }
 
-/// Adds the Blender sunray face over a dial of radius `r`, rotated so its anisotropic flash
-/// follows the virtual light (it was rendered with the key at the rest azimuth).
-fn draw_sunray(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, light: f32, pal: &Palette) {
+/// The Blender sunray face as a dial's opaque cavity (radius `r`): the render (black ground,
+/// brushing, grain and flash) at `level` on screen for its peak, turned so the anisotropic flash
+/// follows the virtual light (it was rendered with the key at the rest azimuth). One pass
+/// replaces the black cavity fill.
+fn draw_face_image(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, light: f32, pal: &Palette, level: f32) {
     p.scoped(|p| {
         p.rotate_about(light - deg(REST_LIGHT_DEG), c);
-        p.set_blend(BlendMode::Add);
         let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
         p.fill(
             &Shape::circle(c, r),
-            ImagePaint::new(img, rect).tint(pal.roles.ink.with_alpha(srgb_to_linear(SUNRAY_LEVEL))),
+            ImagePaint::new(img, rect).tint(pal.roles.ink.intensity(srgb_to_linear(level))),
         );
     });
+}
+
+/// Adds the Blender crystal (the domed sapphire's reflection) over a dial of radius `r`, its
+/// window highlight at `level` on screen. A reflection is fixed to the dash (crystal, studio and
+/// eye move together), and its reflections live in the outer band, so it is drawn unrotated
+/// through annulus clip tiles from [`CRYSTAL_BAND`] of the radius (the kit trims axis-aligned
+/// quads to each tile, so it costs the band, not the disc).
+fn draw_crystal(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, pal: &Palette, level: f32) {
+    let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
+    let paint = ImagePaint::new(img, rect).tint(pal.roles.rim_specular.with_alpha(srgb_to_linear(level)));
+    tiled_annulus(p, c, r * CRYSTAL_BAND, r, |p| {
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            p.fill(&Shape::circle(c, r), paint);
+        });
+    });
+}
+
+/// The bezel's inner wall going down to a face of radius `r`: a shaded band inside the ring,
+/// darkest away from the light, so the face sits recessed in the bezel rather than flush.
+/// Drawn through annulus clip tiles (it is axis-aligned).
+fn bezel_wall(p: &mut Painter<'_>, c: Vec2, r: f32, light: f32, pal: &Palette) {
+    let (w, dark, lit) = BEZEL_WALL;
+    let black = pal.roles.oled_black;
+    let shape = Shape::ring(c, r - w * 0.5, w);
+    let paint = lit_rim(c, light + deg(180.0), black.with_alpha(dark), black.with_alpha(lit));
+    tiled_annulus(p, c, r - w - 1.0, r + 1.0, |p| p.fill(&shape, paint));
+}
+
+/// How a ring render is placed: fixed to the dash through annulus clip tiles (large rings: the
+/// kit trims axis-aligned quads to each tile, so the quad costs the annulus, not the disc), or
+/// turned with the light so its speculars follow lateral G (small rings, one quad).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RingPlace {
+    Tiled,
+    Turned,
+}
+
+/// Draws a Blender ring render (straight alpha, lit at the rest light) whose metal runs from
+/// `r_in` to `r_out` round `c`; `gain` scales its light.
+#[allow(clippy::too_many_arguments)]
+fn draw_ring_image(
+    p: &mut Painter<'_>,
+    img: ImageId,
+    c: Vec2,
+    r_in: f32,
+    r_out: f32,
+    light: f32,
+    gain: f32,
+    place: RingPlace,
+) {
+    let rect = Rect::from_center_size(c, Vec2::splat(r_out * RENDER_MARGIN * 2.0));
+    let paint = ImagePaint::new(img, rect).tint(Color::WHITE.intensity(gain));
+    let shape = Shape::ring(c, (r_in + r_out) * 0.5, r_out - r_in + 2.0);
+    match place {
+        RingPlace::Tiled => tiled_annulus(p, c, r_in - 2.0, r_out + 2.0, |p| p.fill(&shape, paint)),
+        RingPlace::Turned => p.scoped(|p| {
+            p.rotate_about(light - deg(REST_LIGHT_DEG), c);
+            p.fill(&shape, paint);
+        }),
+    }
 }
 
 /// The face's sunburst finish: it shows only as a narrow anisotropic lobe along the light axis
@@ -1155,6 +1405,30 @@ mod tests {
         assert!(env.contains(min) && env.contains(max), "{min:?} {max:?} in {env:?}");
     }
 
+    /// The leather surround stays inside both envelopes (the hood draws it at the hood scale)
+    /// and frames every dial, the visor and the satellites' parallax.
+    #[test]
+    fn the_surround_frames_the_dials_inside_the_envelopes() {
+        let t = Tokens::default();
+        let inside = |r: Rect, env: Rect| {
+            r.min.x >= env.min.x && r.min.y >= env.min.y && r.max.x <= env.max.x && r.max.y <= env.max.y
+        };
+        assert!(inside(SURROUND, t.layout.cockpit_envelope), "{SURROUND:?}");
+        let hood = Rect::from_points(SURROUND.min * HOOD_SCALE, SURROUND.max * HOOD_SCALE);
+        assert!(inside(hood, t.layout.hood_envelope), "{hood:?}");
+        let g = &GEOM;
+        let tach = Rect::from_center_size(g.tach, Vec2::splat((g.tach_r + g.tach_bezel) * 2.0));
+        assert!(inside(tach, SURROUND), "tach {tach:?}");
+        assert!(inside(g.visor, SURROUND), "visor");
+        for c in [g.speed, g.g] {
+            let r = g.sat_r + g.sat_bezel + PARALLAX_SATELLITE.abs();
+            assert!(
+                inside(Rect::from_center_size(c, Vec2::splat(r * 2.0)), SURROUND),
+                "satellite {c:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_shift_rpm_stands_at_twelve() {
         let s = DialScale::new(DialMode::Track, 8700.0, 8700.0 * 0.97);
@@ -1201,18 +1475,22 @@ mod tests {
         }
     }
 
-    /// The softbox highlight stays inside the lens and above the gear glyph (cap 140, about
-    /// 100 px wide) at the rest light.
+    /// The rim glint and the reflection band stay inside the lens and clear of the gear digit's
+    /// box (cap 140, 0.6 cap wide) by 4 px at the rest light: inside an R 96 lens round a cap-140
+    /// glyph they can only live on the outer rim.
     #[test]
-    fn the_softbox_clears_the_glyph_and_stays_in_the_lens() {
-        let at = Vec2::polar(Vec2::ZERO, SOFTBOX_RADIUS, deg(REST_LIGHT_DEG));
-        let t = Vec2::from_angle(deg(REST_LIGHT_DEG + 90.0));
-        let n = Vec2::from_angle(deg(REST_LIGHT_DEG));
-        for (a, b) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
-            let q = at + t * (SOFTBOX.x * 0.5 * a) + n * (SOFTBOX.y * 0.5 * b);
-            assert!(q.length() < GEOM.lens_r - 1.0, "corner {q:?} outside the lens");
-            let glyph = Rect::from_center_size(Vec2::ZERO, vec2(100.0, GEOM.gear_cap));
-            assert!(!glyph.contains(q), "corner {q:?} on the glyph");
+    fn the_dome_highlights_clear_the_glyph_and_stay_in_the_lens() {
+        let half_box = vec2(0.3 * GEOM.gear_cap, 0.5 * GEOM.gear_cap);
+        let clear = |q: Vec2| vec2((q.x.abs() - half_box.x).max(0.0), (q.y.abs() - half_box.y).max(0.0)).length();
+        let (gr, gw, half, _) = RIM_GLINT;
+        let (r0, r1) = REFLECTION_BAND;
+        for (inner, outer, half) in [(gr - gw * 0.5, gr + gw * 0.5, half), (r0, r1, REFLECTION_HALF_DEG)] {
+            assert!(outer < GEOM.lens_r, "outside the lens");
+            for i in 0..=16 {
+                let a = deg(REST_LIGHT_DEG - half + half * 2.0 * i as f32 / 16.0);
+                let q = Vec2::polar(Vec2::ZERO, inner, a);
+                assert!(clear(q) >= 4.0, "{q:?} {} px from the glyph", clear(q));
+            }
         }
     }
 
