@@ -21,7 +21,7 @@ const TAIL_LEN: f32 = 18.0;
 /// See [`TAIL_LEN`].
 const TAIL_HALF: f32 = 6.5;
 /// The counterweight as seen on screen.
-const TAIL_LEVEL: f32 = 0.20;
+const TAIL_LEVEL: f32 = 0.13;
 /// Lume insert: start after the root and end before the tip (px), widths, keyline (px).
 const LUME_FROM: f32 = 16.0;
 /// See [`LUME_FROM`].

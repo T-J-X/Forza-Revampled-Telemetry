@@ -4,7 +4,7 @@
 //! A Weissach chronograph for a transparent OLED: three true-black cavities under one moving
 //! light, ringed in brushed titanium, with depth from stacked layers, never a lifted face colour.
 //! - Rank 1: 15 lume jewels on a flat 38 × 760 px visor over the tach, and the gear (Saira
-//!   Condensed 700, cap 150) in a true-black sapphire hub lens that the needle orbits.
+//!   Condensed 700, cap 140) in a true-black sapphire hub lens that the needle orbits.
 //! - Rank 2: tabular speed (Saira Condensed 600, cap 100, 92% ink, no ghost 8s on an analog face)
 //!   in the left satellite, 400 px from the gear, with a primary track pointer on its ticks.
 //! - Rank 3: the centre tach (`common::NeedleDial` face in track mode: the shift rpm stands at 12
@@ -24,7 +24,8 @@
 //!   while the two facets keep their G-lit / shadow split. On the way down the jewels follow the
 //!   raw rpm, so an upshift clears them in the frame the rpm drops.
 //! - **Limiter:** only the visor strobes (10 Hz, 50%). The hub's bearing ring holds a steady
-//!   shift-colour glow (the one steady cue; it turns `warning` from rev stage 3).
+//!   warning-red glow (the one steady cue; it turns `warning` in the same frame the jewels show
+//!   stage 3).
 //! - **Gear change:** the token glyph motion plus one 60% rim flash, a 90° arc that runs once
 //!   round the bearing ring from 12 o'clock.
 //! - **Sweep:** on the first IsRaceOn 0 → 1, the needle sweeps to the limiter (350 ms) and back
@@ -39,7 +40,7 @@
 //! | Zone | Element | Geometry |
 //! |---|---|---|
 //! | Z1 | visor | 760 × 38 at (0, −300); 15 jewels Ø26, pitch 52 (728 px span); 23 px above the tach ring |
-//! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; bearing ring R 101, 4 px; gear cap 150 |
+//! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; bearing ring R 101, 4 px; gear cap 140, feathered from R 87 |
 //! | Z3 | centre tach | face R 226 at (0, −14); titanium bezel 18 px (outer R 244); needle R 104 → 208 |
 //! | Z2 | speed satellite | face R 176 at (−416, 24), bezel 14 px; tucked 16 px behind the tach ring; digits cap 100 |
 //! | Z4 | G / pedal satellite | face R 176 at (416, 24), bezel 14 px; G-ball R 76; pedal arcs R 152 |
@@ -131,7 +132,9 @@ const CUE_RAMP_S: f32 = 0.10;
 /// The bearing ring at rest, as seen on screen.
 const RING_LEVEL: f32 = 0.35;
 /// The gear is clipped this far inside the lens (the 24 px entry slide never touches the ring).
-const GEAR_CLIP_INSET: f32 = 8.0;
+const GEAR_CLIP_INSET: f32 = 1.0;
+/// The black feather at the lens edge that softens the gear as it slides in (px).
+const GEAR_FEATHER: (f32, f32) = (87.0, 95.0);
 /// The crest: a square of this side at this radius in the middle of the dead quadrant.
 const CREST_SIDE: f32 = 56.0;
 /// See [`CREST_SIDE`].
@@ -173,7 +176,7 @@ const GEOM: Geom = Geom {
     lens_r: 96.0,
     ring_r: 101.0,
     ring_w: 4.0,
-    gear_cap: 150.0,
+    gear_cap: 140.0,
     sat_r: 176.0,
     sat_bezel: 14.0,
     speed: vec2(-416.0, 24.0),
@@ -331,6 +334,9 @@ pub struct PorscheAnalog {
     swept: bool,
     /// Seconds into the gear-change rim flash (negative: none running).
     ring_t: f32,
+    /// The jewels show rev stage 3 or more this frame (the bearing ring follows them).
+    ring_hot: bool,
+    stage3: f32,
     logo: Logo,
     micro_cap: f32,
     nano_cap: f32,
@@ -377,6 +383,8 @@ impl PorscheAnalog {
             seen_off: false,
             swept: false,
             ring_t: -1.0,
+            ring_hot: false,
+            stage3: t.rev_stages.stage3,
             logo: Logo::default(),
             micro_cap: t.type_scale.micro_label,
             nano_cap: t.type_scale.nano,
@@ -485,6 +493,7 @@ impl Cluster for PorscheAnalog {
         };
         self.shift
             .update(&jewel_sig, &self.palette, input.t, dt, input.reduced_flash);
+        self.ring_hot = jewel_sig.shift_fraction >= self.stage3;
         self.cue.update(self.shift.over_shift(), CUE_RAMP_S, dt);
 
         self.gear.update(sig.gear, self.cue.held(), dt);
@@ -757,8 +766,10 @@ impl PorscheAnalog {
         // Bearing ring: 35% steel at rest, warning from stage 3, and on the limiter a steady
         // glow under 4 px (the one steady cue; no bloom, never white: the family shift role is
         // white and reads as a flashbulb on the ring).
-        let held = self.cue.level();
-        let ring_color = at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, self.dial.hub_heat().max(held));
+        // Keyed to the jewels in the same frame (no timer): red while they show stage 3 or more.
+        let held = if self.shift.over_shift() { 1.0 } else { 0.0 };
+        let heat = if self.ring_hot { 1.0 } else { 0.0 };
+        let ring_color = at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, heat);
         let ring = Shape::ring(c, g.ring_r, g.ring_w);
         if held > 0.01 {
             p.glow(&ring, roles.warning, Glow::new(3.0, 0.45 * held));
@@ -783,6 +794,15 @@ impl PorscheAnalog {
             );
             self.gear.draw(p, c, self.faces.gear, g.gear_cap, pal);
         });
+        // A feathered edge instead of a hard clip line: the entry slide fades into the black lens
+        // edge (the static glyph, cap 140, stays inside the feather).
+        let (f0, f1) = GEAR_FEATHER;
+        p.fill(
+            &Shape::ring(c, (f0 + f1) * 0.5, f1 - f0),
+            Gradient::radial(c, f1)
+                .stop(f0 / f1, roles.oled_black.with_alpha(0.0))
+                .stop(1.0, roles.oled_black),
+        );
 
         // Domed sapphire: fresnel toward the lens edge (to 40/255), the 18/255 crescent toward
         // the light and a weak counter-crescent; a 1 px inverted inner rim.
