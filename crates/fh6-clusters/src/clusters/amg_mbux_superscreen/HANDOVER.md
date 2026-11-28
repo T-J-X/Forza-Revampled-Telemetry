@@ -22,7 +22,7 @@ Rank order: (1) the engaged gear, and the ring rev counter's red zone with the h
 |---|---|---|---|
 | 3 | The rings light back to front with rpm | board v5 | lit count within one ring of round(12 · rpm/limiter) in each state; the nearest three red and steady; on the limiter only the 4 px horizon line strobes, 3 frames on and 3 off |
 | 11 | The clouds stay in every weather | TJS 09:16 | the sky plate visible above the horizon in all five states; in `05_rain_cruise` dimmed by a third at most, clouds still read without zoom |
-| 12 | Rain streaks fan from the physical source | RESEARCH "Rain from real physics" | in `05_rain_cruise` (96 mph) the fan's source within ±15 px of 42 px above the horizon; every streak inside the tunnel circle; no streak brighter than the speed digits |
+| 12 | Rain streaks fan from the physical source | RESEARCH "Rain from real physics" | in `05_rain_cruise` (96 mph) the fan's source within ±15 px of 47 px above the horizon (312 × 6.5 / 42.9 m/s); every streak inside the tunnel circle; no streak brighter than the speed digits |
 | 13 | The wet road mirrors the sky | RESEARCH Fresnel table | in rain the mirrored clouds visible just under the horizon, and the mirror's brightness falling by at least 4x from 5 px to 120 px below the horizon; none in the four dry states |
 | 14 | Beads on the near ribs | board v5 | in rain only, below the horizon, none over the rpm or speed digits |
 | 15 | The logo on the road | board v5, RESEARCH "Road logo perspective" | centred at y 150 ±6, squash 0.30 to 0.38, the car's own logo (never an AMG or Mercedes mark); `static` p95 under 20%; glossier (higher peak) in rain than dry |
