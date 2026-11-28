@@ -1,0 +1,224 @@
+# RackFocus: research note
+
+Build #58, catalog row 38, Motorsport category, Target `concept`, Race Dash family, views cockpit and hood, new dash. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
+
+Labels: **Cited** means read from the linked source on 2026-11-28. **Computed** means worked out here from cited or repo values with the inputs and numbers shown (`python3 -I` with numpy). **Our reading** is a conclusion drawn for this dash, open to the direction check. "Unconfirmed" marks what step 1 must still check. Telemetry fields marked "decoded, offset confirmed at check C" are read by the decoder since main 60c99c9 and wait only for the real-game check at the PC.
+
+## 1. The benchmark
+
+**Benchmark: a Cooke S4/i cine prime (the 50 mm at T2 is used for the numbers below) performing a rack focus.** The dash borrows a lens behaviour, not a car display, so the benchmark is the lens and what its image does while focus or iris moves. What makes it recognisable:
+1. **An eight-leaf iris.** The S4/i has "an eight-leaf linear module iris assembly" with a range of T2 to T22 (300 mm: T2.8) (**Cited**, [Cooke S4/i brochure 2017](https://www.afcinema.com/IMG/pdf/9/6/b/cooke_s4i-brochure-2017.pdf)). A slightly closed 8-blade diaphragm draws octagonal bokeh, and the same lens is "smooth" at full aperture (**Cited**, caption of the Canon 85 mm figure in [Wikipedia: Bokeh](https://en.wikipedia.org/wiki/Bokeh)). So the defocused highlight of a Cooke is an octagon while stopped down and close to a disc at T2 (**Our reading**; that the S4/i iris leaves the beam fully at T2 is unconfirmed).
+2. **The "Cooke Look".** Cooke's own words: "a smooth roundness and dimensionality to the picture" (**Cited**, brochure). In practice that means a gentle roll-off from sharp to soft rather than a hard cut between planes (**Our reading**; step 1 should compare frames on [cookeoptics.com/cooke-look](https://cookeoptics.com/cooke-look/)).
+3. **The focus scale.** "Two opposing focus scales, metric and footage", "Every index mark is labelled", more marks at close focus, and a focus rotation to the minimum-distance stop of 270 to 340 degrees by lens (**Cited**, brochure). The long throw is what lets a focus puller land a rack exactly.
+4. **Breathing.** Breathing is the change of field of view when focus changes; it "will noticeably change the composition of the shot" during a rack, and higher-quality cine lenses are designed to reduce it (**Cited**, [Wikipedia: Breathing (lens)](https://en.wikipedia.org/wiki/Breathing_(lens))). The brochure does not state the S4/i's breathing (**Cited** by absence); its value is unconfirmed.
+
+**The grammar it performs.** A rack focus shifts the focal plane between two subjects and with it the audience's attention; the speed is set by the action, the camera move and the tone; the best rack is "hidden inside the action" and lands when the action lands, never after it (**Cited**, [The Black and Blue, rack focus timing](https://www.theblackandblue.com/2012/09/12/rack-focus-timing/)). This is the dash's whole idea: the hard cornering is the action, and the rack is hidden inside it.
+
+**Better real target?** None found that beats a real cine lens. A specific film shot was considered (The Graduate, 1967, is often cited for its racks) but no source read here describes its timing, so a shot is a weaker, unmeasurable benchmark (**Our reading**).
+
+## 2. Reference photos
+
+No image bytes could be saved from the cloud session; every item is listed for the PC to fetch.
+
+| # | What it shows | Direct image URL | Source page |
+|---|---|---|---|
+| 1 | Ray diagram for the blur circle of a subject at S2 with focus at S1 | unknown (figure "Lens and ray diagram for calculating the circle of confusion diameter") | [Wikipedia: Circle of confusion](https://en.wikipedia.org/wiki/Circle_of_confusion) |
+| 2 | Point too close, in focus and too far | unknown (lead figure) | same |
+| 3 | Octagonal bokeh of a slightly closed 8-blade iris, smooth at full aperture | unknown (Canon 85 mm figure) | [Wikipedia: Bokeh](https://en.wikipedia.org/wiki/Bokeh) |
+| 4 | Heptagonal bokeh, 7-blade iris at f/2 | unknown | same |
+| 5 | Cooke S4/i barrels and the opposing metric and feet scales | unknown (brochure photos) | [Cooke S4/i brochure](https://www.afcinema.com/IMG/pdf/9/6/b/cooke_s4i-brochure-2017.pdf) |
+| 6 | S4/i specification table (T-stops, rotation, close focus) | none (table) | same |
+| 7 | Cooke Look example frames | unknown | [Cooke Look](https://cookeoptics.com/cooke-look/) |
+| 8 | Cooke depth-of-field chart | none (chart) | [Cooke DoF chart](https://www.afcinema.com/IMG/pdf/3/c/d/cooke-cinematography-lens-depth-of-field-chart.pdf) |
+| 9 | Video stills: a rack hidden in a door closing; a reveal rack on a dolly | unknown (video) | [The Black and Blue](https://www.theblackandblue.com/2012/09/12/rack-focus-timing/) |
+| 10 | Interactive thin-lens depth-of-field figure | none (applet) | [Stanford CS178](https://graphics.stanford.edu/courses/cs178/applets/dof.html) |
+| 11 | Post-process polygonal-aperture bokeh figures | unknown | [McIntosh, Riecke, DiPaola 2012](https://diglib.eg.org/handle/10.1111/v31i6pp1810-1822) |
+| 12 | The seven real clusters tested for speedometer reading time | unknown | [Ružić et al. 2025](https://www.mdpi.com/2076-3417/15/4/1879) |
+
+Drive `references` folder: [rack_focus/references](https://drive.google.com/drive/folders/1VvHH6-K0hvesUl8aMA7RZY8REDKMJOX9) (holds `SOURCES.md`).
+
+## 3. How the real thing behaves, with motion notes
+
+The lens's behaviour mapped to each dash state (**Our reading** unless marked):
+
+| State | Lens or crew behaviour | What the dash does |
+|---|---|---|
+| Start-up | The puller checks marks before the take | First `race_on` 0 to 1 only: plane 2 starts soft (σ 8 px) and racks in over 500 ms (`motion.durations.long`) while gear and speed are live from frame 1. A rack in, never a sweep of data |
+| Idle | Deep focus, everything readable | All planes sharp, σ 0; plane 2 at its 10% dimming step |
+| Cruise | Same | Same; the light azimuth and parallax follow g_lat |
+| Pull to the limiter | Focus is held on the subject | No rack is triggered by rpm; pods fill per car and per gear; ranks 1 to 3 never touched |
+| Limiter | Not a lens event | Only the shift strip strobes, 10 Hz at 50% duty (3 on / 3 off at 60 fps), 2 Hz sine breath in reduced-flash (**Cited**, repo `data/design_tokens.json` `motion.limiterStrobe`) |
+| Gear change | A quick rack between two subjects | The outgoing gear defocuses and shrinks (token motion: 50 ms to 0.92) while the incoming glyph is sharp from its first frame (scale from 1.12, 24 px slide, fast spring; **Cited**, tokens `motion.gearChange`) |
+| Braking | The action the rack hides in | Brake ≥ 0.35 starts the rack out: plane 2 σ 0 to 8 px over 300 ms on emphasized decelerate, Cubic(0.05, 0.7, 0.1, 1.0) (**Cited**, [Flutter Material easing](https://api.flutter.dev/flutter/material/Easing/emphasizedDecelerate-constant.html) and tokens) |
+| Drift, lateral G | Same | Combined G ≥ 0.85 g starts or holds the rack out; release below 0.5 g for 400 ms and never before 1.2 s after entry |
+| Reverse, neutral | No lens analogue | Gear shows R in `warning`, N in ink at reduced alpha (family practice); no rack |
+| Shut-down, pause | Cut | FH6 sends no data in menus, pauses, replays or rewinds (**Cited**, [FH6 Data Out](https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation)); the host hides the dash; on return the rack state resets to sharp |
+
+**Rack timing.** No source read here gives a number for a "typical" rack; the craft source sets the speed by the action and warns that a slow rack across empty depth leaves "excruciating few seconds or even half-seconds" with nothing in focus (**Cited**, The Black and Blue). So the brief's 300 ms is fast for cinema but right for this use, because it rides the braking onset, which is the action (**Our reading**). The rack back in on corner exit has no action to hide in; make it slower than the rack out, 500 ms (`long`), so the returning tiles do not pop into peripheral vision (**Our reading**). Step 1 can count frames on reference 9 to confirm.
+
+**Breathing during the rack.** See section 4: honest breathing for this geometry is under 1%, and an iris pull has none.
+
+## 4. The maths and physics
+
+**Thin-lens blur circle** (**Cited**, [Wikipedia: Circle of confusion](https://en.wikipedia.org/wiki/Circle_of_confusion)): c = A · |S2 − S1| ÷ S2 · f ÷ (S1 − f), with A = f ÷ N the aperture diameter, focus at S1 and the subject at S2; equivalently c = |S2 − S1| ÷ S2 · f² ÷ (N(S1 − f)). Exact for a paraxial thin or symmetric lens. Rewritten in diopters (D = 1/S) with the image distance v = f S1 ÷ (S1 − f): **c = A · v · |1/S1 − 1/S2|** (**Computed**, algebra of the same formula).
+
+**Catalog row check** (**Computed**): f = 50 mm, N = 2, S1 = 5 m, S2 = 2.5 m gives c = 2500 ÷ (2 × 4950) × 1 = **0.2525 mm**. The row is right.
+
+**Disc to Gaussian** (**Computed**): a uniform disc of radius R has per-axis variance R²/4 (Monte Carlo on a unit disc: 0.2498), so the Gaussian with the same second moment has σ = R/2 = **c/4**. The row's σ = c ÷ 4 is the second-moment match. Other conventions exist: a rule of thumb ties σ to half the pillbox size (**Cited**, [Columbia depth-from-defocus monograph](https://cave.cs.columbia.edu/Statics/monographs/Depth%20from%20Defocus%20FPCV-3-4.pdf); the extracted text garbles the symbol, so whether it means the radius or diameter is unconfirmed). Keep c/4 and say why.
+
+**Three planes, one camera** (**Computed**, 50 mm at T2, A = 25 mm, focus on plane 0 at S0 = 1.000 m, v = 52.63 mm):
+
+| Plane | Depth | Dioptric offset from plane 0 | c at T2 | σ = c/4 in 4K px | Parallax |
+|---|---|---|---|---|---|
+| 0 (gear, speed, pods) | 1.000 m | 0 | 0 | 0 | 0 |
+| 1 (60-segment bar) | 1.0909 m | 0.0833 D | 0.1096 mm | **4.00** | ±2 px |
+| 2 (tiles, lamps) | 1.200 m | 0.1667 D | 0.2193 mm | **8.00** | ±4 px |
+
+The scale is 0.006853 mm of sensor per 4K px, chosen so plane 2 lands on the brief's 8 px; it equals a 26.3 mm wide sensor across 3840 px, a Super 35 class format (**Computed**; the format class is **Our reading**).
+
+**The key identity** (**Computed**): a camera shift t moves a plane's image by t · v · |ΔD| relative to plane 0, and the blur diameter is A · v · |ΔD|. So **parallax ÷ blur diameter = t ÷ A** for every plane. The brief's parallax (plane 1 ±2 px, plane 2 ±4 px) therefore fixes plane 1 at half of plane 2's dioptric depth, and an honest lens gives plane 1 σ = 4 px whenever plane 2 has 8 px. The brief keeps plane 1 sharp. That is not optically consistent; see section 9, item 1. The ±4 px parallax equals a virtual camera shift of 25 × 4 ÷ 32 = 3.125 mm.
+
+**Which mechanism, honestly** (**Computed**): c is linear in |1/S_f − 1/S|, so a pure focus pull cannot keep plane 0 sharp in both states while plane 2 goes from 0 to 8 px; at best a split focus halves the blur. The mechanism that does exactly what the brief draws is an **iris pull with focus held on plane 0**: c ∝ A, so σ2 = 8 × 2 ÷ N px: T22 0.73 px, T16 1.0, T8 2.0, T4 4.0, T2 8.0. Rest is the pinhole limit (σ = 0). Animate A = A_max · e(t) with e the eased progress, which keeps σ linear in A and the ratio σ1 : σ2 = 1 : 2 at every frame. Cinema "racks" are named after focus, so the dash may keep the name; the maths is the iris pull (**Our reading**).
+
+**Breathing** (**Computed**): for a unit-focusing thin lens, the image scale is S ÷ (S − f). Refocusing from 1.2 m to 1.0 m enlarges the image by 1.0088, a 0.87% change; the brief's 0.97 would need a 50 mm racked from infinity to 1.67 m. Breathing also scales the whole frame, never one plane. An iris pull has no breathing at all. At 0.97 the corner of a 1400 px plane 2 moves 700 × 0.03 = 21 px; at 0.99 it moves 7 px. Peripheral vision is drawn by motion, which is the brief's own risk "the focus change itself drawing the eye" (**Our reading**). Recommend 0.99 labelled as a stylised breath, or none.
+
+**Defocus conserves light** (**Computed**): blur spreads energy and does not remove it, so the 35% dimming is a grade, not optics. Blur alone already lowers stroke peaks a lot. Peak of a stroke of width w under a Gaussian of σ = 8 px is erf(w ÷ (2√2 σ)):
+
+| Stroke width | Gaussian peak | Disc (c = 32 px) peak | Gaussian peak × 0.35 |
+|---|---|---|---|
+| 3 px | 0.149 | 0.119 | 0.052 |
+| 5 px | 0.245 | 0.198 | 0.086 |
+| 8 px | 0.383 | 0.315 | 0.134 |
+| 12 px | 0.547 | 0.466 | 0.191 |
+
+A 5 px tile numeral at 8.6% of its sharp luminance has effectively vanished, which is the brief's first risk. Recommend dimming to 70% (5 px stroke at 17%), or no extra dimming (**Our reading**).
+
+**Is a Gaussian a fair stand-in for the disc?** For text and thin strokes, yes: the peaks differ by about 20% (table) and the second moments match. A Gaussian defocus model fits within 1% MAE for small defocus, up to 10% depth variation at the focused depth (**Cited**, [Saadat 2026, arXiv 2601.04779](https://arxiv.org/abs/2601.04779)); plane 2 sits 20% deeper, outside that range, so the disc is the truer kernel here. The difference shows on small bright points: a point under the disc is a flat coin of peak 1/(πR²) = 0.00124 with a hard rim, under the Gaussian a blob of peak 1/(2πσ²) = 0.00249, twice as bright and rimless (**Computed**). The hard-rimmed coin is what reads as "lens". Recommendation: Gaussian for the tile layer, plus true octagon or disc coins only for the few bright point features of plane 2 (corner-tick ends, unlit lamp lenses), from a computed iris kernel (section 8). Polygonal-aperture bokeh can be done as a post-process at game cost (**Cited** by title, [McIntosh, Riecke, DiPaola 2012](https://diglib.eg.org/handle/10.1111/v31i6pp1810-1822); method details unconfirmed).
+
+**Brief correction, performance line** (**Computed**): "half-res 720×260, separable 9-tap Gaussian, σ 8 px" undersamples. σ 8 full-res px is σ 4 at half res; 9 taps reach ±4 texels, ±1σ, 68.3% of the mass, which renders a box-like blur with visible edges. ±3σ needs 99.7%: 25 taps at half res, or 13 taps (7 bilinear fetches) at quarter res (360×130, σ 2). Use the quarter-res target or the mip chain the brief already names. The catalog's perf line needs fixing.
+
+**Tests to assert without a GPU** (**Computed**): c(50 mm, N 2, 5 m, 2.5 m) = 0.2525 mm; σ = c/4; with the three-plane table, σ0 = 0, σ1 = 4.00, σ2 = 8.00 at full rack and 2.00, 4.00 at e = 0.5; parallax ÷ blur diameter = t/A for both planes; breathing 1.0 m against 1.2 m = 1.0088; the rack state machine: enter at |G| ≥ 0.85 or brake ≥ 0.35, leave only after |G| < 0.5 and brake < 0.35 for 400 ms continuously and at least 1.2 s after entry.
+
+## 5. Telemetry mapping
+
+| Visual part | Input (packet field) | Status | Transform |
+|---|---|---|---|
+| Rack trigger | `acceleration_x`, `acceleration_z` via `Signals::g_lat`, `g_long`; `brake` | verified | combined G = √(g_lat² + g_long²); state machine in section 4 |
+| Top rim light, 18/255 crescent | g_lat, g_long | verified | light azimuth on the light spring |
+| Plane parallax 0 / ±2 / ±4 px | g_lat | verified | identity of section 4 keeps blur and parallax consistent |
+| 10 slim pods, strobe | `current_engine_rpm`, `engine_max_rpm` | verified | `Signals::shift_rpm`, per-car, per-gear thresholds, 0 ms attack |
+| Gear | `gear` | verified | `Gear` enum; outgoing glyph defocuses, incoming never |
+| Speed | `speed_ms` | verified | `Signals::unit`, 0.6 hysteresis on the last digit |
+| 60-segment bar, per-car numerals | rpm, max, `engine_idle_rpm` | verified | numerals every 1000, 500 below 6000 max, 2000 above 16000 |
+| G-ball tile | g_lat, g_long | verified | ÷ 9.80665 |
+| Inputs tile | `accel`, `brake` verified; `clutch`, `hand_brake` | decoded, offset confirmed at check C | 0 to 255 to 0 to 1 |
+| Tyre quad: temperatures | `tire_temp_*` | decoded, offset confirmed at check C | unit not stated by FH6 (repo note: Forza titles have sent °F); bands set after check C reads a cold start |
+| Tyre quad: grip use | `tire_combined_slip_*` | decoded, offset confirmed at check C | normalised: 0 full grip, above 1.0 loss of grip (**Cited**, FH6 Data Out) |
+| Laps tile | `current_lap`, `last_lap`, `best_lap`, `lap_number`, `race_position` | decoded, offset confirmed at check C | seconds, 0.0 when not applicable (**Cited**); tile hidden in free roam; fallback timer from `timestamp_ms` |
+| Δ best | `current_lap`, `best_lap`, `distance_traveled` | decoded, offset confirmed at check C | best lap stored as time against lap distance in a fixed table; Δ = current − t_best(d). Exact game times; only the interpolation is ours |
+| LIM lamp | rpm, max | verified | rpm ≥ 0.99 × max |
+| FUEL lamp | `fuel` | decoded, offset confirmed at check C | 0 to 1 (**Cited**); lit below 0.10; hidden if the value never changes in a session (family rule: no lamp that can never light) |
+| SPIN lamp (MODEL) | `tire_slip_ratio_*` of the driven wheels by `drivetrain_type`, `accel` | decoded, offset confirmed at check C | any driven |ratio| > 1.0 with throttle > 0.2 for 100 ms |
+| LOCK lamp (MODEL) | `tire_slip_ratio_*`, `brake` | decoded, offset confirmed at check C | any |ratio| > 1.0 with brake > 0.2 for 100 ms; sign convention unconfirmed |
+| TYRE lamp | `tire_temp_*` | decoded, offset confirmed at check C | any tyre over the hot band once the unit is known |
+
+**Lamps that can now be real.** The brief "synthesises" TC and ABS. FH6 still sends no assist or intervention state, so a lamp named TC or ABS would claim an intervention the dash cannot see. The slip it would act on is now in the packet: the normalised slip ratio, where above 1.0 means loss of grip (**Cited**, FH6 Data Out). So draw **SPIN** and **LOCK** from driven-wheel and braked-wheel slip, labelled MODEL in the handover, never TC and ABS (**Our reading**). With the game's TC on, SPIN will rarely light, which is the truth. The family spec's TC threshold "rear slip > 0.15" reads as a raw ratio; in FH6's normalised units 0.15 is near full grip, so the spec needs about 1.0 (**Computed** from the cited definition; the lead should report it for `docs/design/families/race-dash.md`). The "synthesised distance-based delta" is no longer synthesised: it is the game's lap timer against its own distance.
+
+### What the game cannot send
+Each dropped part with its **bold replacement** (R = recommended). Nothing is faked; anything modelled carries MODEL.
+1. **TC and ABS intervention state.** **R: SPIN and LOCK lamps from slip (MODEL, above).** Second: per-wheel grip pips in the tyre quad that turn `warning` past 1.0, so lock and spin show where they happen.
+2. **Sector splits, track sections** (FH6 has no track ordinal and no sectors, **Cited**). **R: Δ best by distance** on the laps tile. Second: **focus-puller's marks**: each lap logs the distances where the rack fired (brake ≥ 0.35) as engraved ticks on a short distance scale in the laps tile; on the next lap the coming mark slides towards a witness line, like marks on a follow-focus disc. Exact from `distance_traveled` and the trigger.
+3. **Oil and water temperature and pressure, warnings and service messages.** **R: the tyre quad** (temperatures and grip use, decoded). Second: an engine LOAD readout, torque ÷ the car's learned peak torque (`torque`, decoded; fallback P × 60 ÷ (2π rpm)).
+4. **Lens metadata of the benchmark** (focus distance and T-stop, as smart cine lenses report them). **R: an engraved focus scale** along the slab's lower edge, metric numerals 1.0, 1.1, 1.2 m at the three plane depths, with a witness mark that travels from plane 2's mark to plane 0's as the rack runs; driven by the rack state, so by telemetry. Second: a T-stop readout ("T22" at rest to "T2" racked), honest to the iris-pull model.
+5. **Navigation, ADAS, media of the brief's references** (Lucid Gravity Zen, BMW Panoramic iDrive shy tech; not checked here, unconfirmed). **R: the shy idea itself**: plane 2 recedes and black OLED takes its place; no content is invented for the space. Second: `normalized_driving_line` (decoded, meaning unverified) as one hairline tick under the bar, showing which side of the line the car runs.
+
+**User-changeable parts** (**Our reading**): trigger G and brake thresholds and the hold (`config.extra`, per the brief's "user thresholds in the OSD"), the rack depth (σ max 4, 8 or 12 px), dimming (100%, 70%, 35%), breath scale on or off, bokeh shape (octagon or disc), the numeral font through `display` and `text`, and all colours through palette roles.
+
+## 6. Edge cases
+
+1. **Glance safety, the basis of the trigger.** NHTSA's guidelines ask that a task need glances away from the road of 2 s or less, 85% of them 2 s or less, and 12 s cumulative; glances over 2 s are correlated with higher crash and near-crash risk, and instrument gauges and telltales are out of scope as primary displays (**Cited**, [78 FR 24818](https://www.federalregister.gov/documents/2013/04/26/2013-09883/visual-manual-nhtsa-driver-distraction-guidelines-for-in-vehicle-electronic-devices), [US DOT summary](https://www.transportation.gov/briefing-room/us-dot-releases-guidelines-minimize-vehicle-distractions)). Reading an analog speedometer takes about 0.5 to 1.2 s, a bus driver's mean speedometer glance is 0.65 s, and ISO 15005 caps transport-information glances at 1.5 s (**Cited**, secondary, in [Ružić et al. 2025](https://www.mdpi.com/2076-3417/15/4/1879)). Our reading: in hard cornering and braking the eyes belong on the apex, the cluster is seen only peripherally, and only large, high-contrast items survive that; hence plane 0 stays sharp and plane 2 recedes. The 1.2 s hold is about one speedometer read, so at most one transition falls inside any glance. ISO 15008 sets legibility requirements for in-vehicle displays; its numbers were not read (paywalled, unconfirmed).
+2. **Lit alarms stay sharp.** A lit lamp is pulled to plane 0 depth for its lit time (σ 0, full luminance); it is the subject now.
+3. **Car-dependent G.** 0.85 g is hard for a road car and routine for a race car on slicks, which would keep plane 2 soft most of a lap (**Our reading**; per-car grip in FH6 unconfirmed). Recommend the threshold as 75% of the car's learned combined-G 95th percentile, floor 0.6 g, cap 1.2 g, with 0.85 g until 30 s of driving are learned; reset on `car_ordinal` change.
+4. **Max rpm 0 or tiny, idle near max.** Guard `shift_rpm.max(1.0)` and (max − idle) ≥ 1; hide pods and bar numerals, keep gear and speed.
+5. **12,000+ rpm and diesels at 4,500.** Numeral step from the max (section 5); the 60 segments stay.
+6. **EVs.** Single gear, no idle: the bar runs from 0; the rack is G-driven and works unchanged.
+7. **Reverse, neutral, gear above 10.** `Gear::from_raw` maps anything above 10 to N (repo, `crates/fh6-kit/src/cluster.rs`); note it in the handover.
+8. **Units.** Speed from `Signals::unit`; any power readout from `Signals::power_unit` (hp or kW).
+9. **Limiter bounce of about 50 rpm a frame.** Hysteresis on the bar's top segment and LIM lamp; the rack is not rpm-driven.
+10. **Spikes and crashes.** A combined G above 3 g for under 50 ms, or `smashable_vel_diff` > 0 (decoded, meaning unverified), is an impact: do not rack on it.
+11. **Airborne.** G falls near 0, the rack releases by the normal rule; the landing spike is gated by item 10.
+12. **Stale or paused stream.** The host hides the dash; the rack state resets to sharp, so it never resumes blurred.
+13. **Reduced-flash mode.** The rack is not a flash: with the 1.2 s hold it can change at most 0.83 times a second, below the 3 Hz rule (**Computed**). Still, in reduced-flash run the rack at 500 ms each way and dim only to 85%.
+14. **Palette extremes, random palettes.** A blurred bright `secondary` spreads over a large area; cap plane 2's blurred luminance so its mean never exceeds its sharp mean (defocus conserves light, section 4).
+15. **Font swap.** Blur is independent of the face; tabular figures keep tile widths fixed so the sharp and soft states align.
+16. **Cockpit and hood.** Hood: the slab widens to 1760×400 and the tiles move to the wings (brief); the wing tiles are furthest from the gaze, so they rack first, 50 ms ahead of the centre (**Our reading**).
+17. **Colour-only cues and colour vision.** SPIN, LOCK, FUEL, LIM and TYRE carry text; Δ best carries a sign and an arrow as well as the `go` and `warning` roles.
+
+## 7. Signature moments
+
+**Limiter.** Only the pod strip strobes, 10 Hz at 50% duty, 2 Hz breath in gentle mode (**Cited**, tokens).
+- **A (recommended): the strip is the subject.** At the limiter nothing else changes; the pods stay on plane 0, sharp, while plane 2 stays at whatever focus the corner set. Honest and quiet.
+- **B: lens flare discipline.** The strobing pods are point sources, so on plane 2 (if racked out) their reflection in the slab's crescent shows as eight-sided coins that hold steady and never flash. Risky: a second lit area near the strip; the flash audit must pass.
+
+**Gear change.**
+- **A (recommended): the rack between two subjects.** The outgoing glyph goes soft (σ 0 to 6 px) and shrinks to 0.92 in 50 ms as it fades; the incoming glyph is sharp from its first frame on the fast spring, from 1.12 with the 24 px slide (tokens). Exactly the puller's job: the new subject is never soft.
+- **B: the witness mark.** The focus scale's witness mark (section 5, item 4) ticks one detent per gear, like a follow-focus gear clicking.
+- **C: the breath.** Instead of the 0.92 scale, the outgoing glyph breathes by 0.99 while it defocuses (honest breathing, section 4); subtler, maybe too subtle at 250 cap.
+
+**The rack itself.** Rack out rides the braking onset (300 ms, emphasized decelerate); rack in on exit at 500 ms; the iris-pull maths keeps σ1 : σ2 = 1 : 2 if plane 1 is allowed to blur.
+
+## 8. What it needs from the 4K library
+
+The pre-build kit: none. PREBUILD.md on `origin/claude/project-thread-ib67x9` lists RackFocus among the dashes that are "procedural only by their briefs", `kits.rs` has no `rack_focus` entry, and no `assets/clusters/rack_focus/prebuild/manifest.json` exists (**Cited**, repo).
+
+Shared parts to reuse: `assets/glass/blue_noise_128.png` (dither for the blur and dim ramps, against banding on black); fonts `assets/fonts/saira-condensed` and `titillium-web` (MSDF atlases by the kit); SimPitWall's kit sprites `shift_led_32_off` and `shift_led_32_on` (40 px at 1:1, PR #18 branch) as a stand-in if the slim pods are round.
+
+CLUSTER_PROMPT requires at least one bespoke ComfyUI and one bespoke Blender asset in every dash, which the brief's "procedural only" does not meet, so:
+- LIBRARY GAP: obsidian volcanic-glass macro texture, 4096×4096 seamless, ComfyUI SDXL base plus refiner; the slab face seen only in its 18/255 crescent and the 1 px rim (organic glass surface, a fit for SDXL).
+- LIBRARY GAP: polished obsidian swatch, 4096×4096 seamless with normal and rough/metal/height passes, conchoidal micro-relief, Blender; the slab's rim and crescent highlight at the rest key and two G-swing azimuths.
+- LIBRARY GAP: eight-leaf iris aperture kernels, 256×256 each, at T2 (disc), T2.8, T4, T5.6 and T8 (octagons rounding as they open), CPU exact computed; the bokeh coins of section 4. The S4/i leaf curvature is unconfirmed, so the T2 kernel is a disc.
+- LIBRARY GAP: slim 34 px LED lens pod sprite, off and on, at the rest key and two swing keys, Blender; the brief's 10 slim pods, a size the brief states, unlike the 40 px round LED in the SimPitWall kit.
+
+Layout-dependent (not gaps): the slab outline and its dimensions, the tile frames and the focus-scale engraving, all sized by the board.
+
+## 9. Departures and open questions for the board
+
+1. **Plane 1 sharp is not optically honest.** With the brief's ±2 / ±4 px parallax, a real lens blurs plane 1 by half of plane 2. Options: (a) plane 1 blurs to 4 px (breaks "ranks 1 to 3 never touched" if the bar is rank 3); (b) plane 1 moves to plane 0's depth, parallax 0, and the slab has two depths, not three; (c) plane 1 keeps ±0.5 px parallax and blurs to 1 px, almost sharp. Recommend (c): three depths stay visible and the maths holds.
+2. **Iris pull, not focus pull.** Section 4 shows only an iris pull keeps plane 0 sharp while plane 2 goes 0 to 8 px. Keep the name, use the iris maths; say so on the product page.
+3. **Scale 0.97 is not breathing.** Recommend 0.99 or none (section 4).
+4. **Dim 35% makes tiles vanish.** Recommend 70% (section 4).
+5. **Blur kernel and taps.** Gaussian at quarter res with 13 taps, octagon coins for bright points; correct the catalog's perf line.
+6. **Trigger by car.** Learned threshold, section 6 item 3.
+7. **Lamps renamed SPIN and LOCK**, MODEL; family spec threshold to about 1.0 normalised.
+8. **Rack in slower than rack out** (500 against 300 ms), because the exit has no action to hide in.
+9. **Distinct from siblings.** SimPitWall owns the friction circle and the analysis table; Gt7ModularTripod owns translucent panels and thin lines; BoschDdu owns the arched display and machined housing. RackFocus owns depth: no frame, three optical planes, and the only dash where data recedes by defocus. It must not grow a G-envelope or panels. Δ best also appears on SimPitWall's table, so here it lives inside a tile, never as a row.
+10. **Anticipating the corner.** `normalized_ai_brake_difference` (decoded, meaning unverified) could start the rack before the driver brakes, as a puller watches rehearsals. Leave it out until check C explains the field.
+
+## 10. Sources
+
+Optics and lenses
+- https://en.wikipedia.org/wiki/Circle_of_confusion
+- https://en.wikipedia.org/wiki/Bokeh
+- https://en.wikipedia.org/wiki/Breathing_(lens)
+- https://www.afcinema.com/IMG/pdf/9/6/b/cooke_s4i-brochure-2017.pdf
+- https://cookeoptics.com/cooke-look/
+- https://www.afcinema.com/IMG/pdf/3/c/d/cooke-cinematography-lens-depth-of-field-chart.pdf
+- https://graphics.stanford.edu/courses/cs178/applets/dof.html
+- https://arxiv.org/abs/2601.04779
+- https://cave.cs.columbia.edu/Statics/monographs/Depth%20from%20Defocus%20FPCV-3-4.pdf
+- https://diglib.eg.org/handle/10.1111/v31i6pp1810-1822
+- Not read, for step 1: Kingslake, Optics in Photography, ch. 5 Depth of Field (https://www.spiedigitallibrary.org/ebooks/PM/Optics-in-Photography/5/Depth-of-Field/10.1117/3.43160.ch5); Ray, Applied Photographic Optics.
+
+Focus pulling
+- https://www.theblackandblue.com/2012/09/12/rack-focus-timing/
+
+Glance safety and HMI
+- https://www.federalregister.gov/documents/2013/04/26/2013-09883/visual-manual-nhtsa-driver-distraction-guidelines-for-in-vehicle-electronic-devices
+- https://www.transportation.gov/briefing-room/us-dot-releases-guidelines-minimize-vehicle-distractions
+- https://www.mdpi.com/2076-3417/15/4/1879
+- https://www.iso.org/standard/62784.html (ISO 15008, not read)
+
+Telemetry and motion
+- https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
+- https://api.flutter.dev/flutter/material/Easing/emphasizedDecelerate-constant.html
+- Repo: `program/phases/07-cluster-factory/CATALOG.md`, `data/design_tokens.json`, `docs/design/families/race-dash.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`.

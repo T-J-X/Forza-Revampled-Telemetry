@@ -1458,7 +1458,7 @@
   },
   "light": {
     "doc": "One virtual light per cluster drives every 1 px rim, facet and anisotropic finish (RESEARCH principle 5).",
-    "azimuthDeg": "135 + 25 * clamp(gLat / 1.5, -1, 1)",
+    "azimuthDeg": "-135 + 25 * clamp(gLat / 1.5, -1, 1)",
     "elevationDeg": 40,
     "spring": {
       "T": 0.15,

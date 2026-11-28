@@ -1670,9 +1670,17 @@ mod tests {
 
         let cfg = load(r#"{"Housing": {"ValkyrieLmp1": false, "AmgMbuxSuperscreen": "On", "LiquidGlass": 3}}"#);
         assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
-        assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "text on reads as on");
+        assert_eq!(
+            cfg.housing(ClusterTheme::AmgMbuxSuperscreen),
+            Some(true),
+            "text on reads as on"
+        );
         assert_eq!(cfg.housing(ClusterTheme::LiquidGlass), None, "a bad entry drops alone");
-        assert_eq!(load(r#"{"Housing": "off"}"#).housing, BTreeMap::new(), "not an object: no choices");
+        assert_eq!(
+            load(r#"{"Housing": "off"}"#).housing,
+            BTreeMap::new(),
+            "not an object: no choices"
+        );
 
         let mut cfg = AppConfig::default();
         cfg.set_housing(ClusterTheme::AmgMbuxClassic, true);
