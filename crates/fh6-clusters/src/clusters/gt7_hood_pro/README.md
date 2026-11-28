@@ -7,7 +7,7 @@ Status: **rebuilt as Gran Turismo 7's Bonnet View meter** (2026-11-28, thread "R
 ## What it is
 One low band of separate parts floating over the bonnet, with no panel behind it, laid out as GT7 lays out its compact meter: a straight rev bar of 95 LEDs on the centre line with the steering dot above it; under it the speed, a thin divider and the gear; a red key tile beside the gear that names the gear to take; a pedal bar either side; and on the left the tyre diagram, a small round gauge with the trip box under it. GT7 draws flat graphics. Here the parts are rendered hardware (one Blender plate, lit by the cluster's virtual light): a black-glass light bar on a black-chrome plinth, smoked LED lenses, a forged-carbon car chip, a polished boost scale, black-glass pedal slots and a red enamel key.
 
-The two signature moments are GT7's rev alert and the hand-over of the gear. Near the shift point the whole lit run takes the `shift` colour at once; at the shift point it strobes and the red tile pops up with the next gear. When the driver takes that gear, the tile brightens for one frame and folds shut towards the gear while the new gear rises into place.
+The two signature moments are GT7's rev alert and the hand-over of the gear. The bar is dark until the revs reach 93% of the shift point; from there it lights red from the left across the alert range, full at the shift point, where it strobes and the red tile pops up with the next gear. When the driver takes that gear, the tile brightens for one frame and folds shut towards the gear while the new gear rises into place.
 
 ## How the module is laid out
 | Part | Where | Notes |
@@ -19,14 +19,14 @@ The two signature moments are GT7's rev alert and the hand-over of the gear. Nea
 | `update` | `impl Cluster` | copies the signals, advances the run, the tile, the steering dot, the lamps and the trip; no allocation |
 | `draw` | `draw_rev`, `draw_steer`, `draw_pedals`, `draw_tyres`, `draw_boost`, `draw_trip`, `draw_lamps`, `draw_readout`, `draw_tile`, `draw_logo` | the plate first at full strength, then the live fills in its black-glass channels, then the readouts; every glyph, the divider and the logo carry a black keyline, and nothing sits on a box |
 
-Shared components it composes (`crate::common`): `HeroGear`, `TabularSpeed`, `VirtualLight` and `gball::felt_force`. Its own helpers: `RevBar` (GT7's alert: the whole run changes colour, and the strip strobes on its own clock from the shift point so it starts lit and keeps a fifth of its light in the dark phase), `Tile` (the suggested gear), `backlash` (the head LED holds still while the engine bounces on the limiter), `tyre_load` (weight transfer), `static_ink` (the static cap, by light and not by coverage) and the keyline helpers.
+Shared components it composes (`crate::common`): `HeroGear`, `TabularSpeed`, `VirtualLight` and `gball::felt_force`. Its own helpers: `RevBar` (GT7's alert: dark below it, lit red across it by `alert_progress`, and the strip strobes on its own clock from the shift point so it starts lit and keeps a fifth of its light in the dark phase), `Tile` (the suggested gear), `backlash` (the head LED rides out a packet's jitter), `tyre_load` (weight transfer), `static_ink` (the static cap, by light and not by coverage) and the keyline helpers.
 
 ## Files this cluster owns
 - `crates/fh6-clusters/src/clusters/gt7_hood_pro/`
 - `tests/golden/images/Gt7HoodPro_hood_*.png`
 - `assets/clusters/gt7_hood_pro/` and its ledger `ASSETS.md`: `plate_0.png` to `plate_2.png` and `suggest_0.png` to `suggest_2.png` (Blender, at the light's rest azimuth and its ±25° swing). The forged-carbon texture (ComfyUI) is rendered into the plate and has no runtime file. Without the files the cluster draws its procedural hardware.
 - `tools/asset-forge/src/recipes/gt7_hood_pro.rs` (builds all of them; the 4K masters go to the Drive folder `gt7_hood_pro\`)
-- Penpot page `07 · Gt7HoodPro` (`6fe75c5e-bb22-8084-8008-fd908bb325c8`): the v3 boards "Gt7HoodPro · <state>", hood 01 to 04, ids `347e5ae2-9e0b-80b1-8009-` + `03764221bdf2`, `03764325442f`, `0376442ccff0`, `0376456775b0` (the rail, thousand marks, live alert zone, tile chevron, BRK and THR, the speed unit, the trip and the closing spacing); the motion and material notes `347e5ae2-9e0b-80b1-8009-03626a7db219`; the v2 zone-table boards and the old design's five boards are kept as "superseded · …". (The ids live here and in HANDOVER.md, not in CATALOG.md.)
+- Penpot page `07 · Gt7HoodPro` (`6fe75c5e-bb22-8084-8008-fd908bb325c8`): the v3 boards "Gt7HoodPro · <state>", hood 01 to 04, ids `347e5ae2-9e0b-80b1-8009-` + `03764221bdf2`, `03764325442f`, `0376442ccff0`, `0376456775b0` (the rail, thousand marks and live alert zone (both removed from the code on 2026-11-28 with the rev strip fix; the boards catch up after LIBRARY DONE), tile chevron, BRK and THR, the speed unit, the trip and the closing spacing); the motion and material notes `347e5ae2-9e0b-80b1-8009-03626a7db219`; the v2 zone-table boards and the old design's five boards are kept as "superseded · …". (The ids live here and in HANDOVER.md, not in CATALOG.md.)
 
 ## Commands
 ```

@@ -28,17 +28,18 @@
 //! The cockpit and chase views draw the same band scaled to fit the cockpit envelope.
 //!
 //! Brightness follows the rank: the gear and the speed are the full ink, the lit LEDs burn at
-//! 78% of the `shift` colour with the head LED at full, the side groups sit below them, and the parts that never
-//! change (labels, the divider, the logo) are held at the tokens' cap for static parts
-//! ([`STATIC_LUMA`]), dimmed by their light and never by their coverage. Over a bright bonnet or
+//! 78% of the `warning` red with the head LED at full, the side groups sit below them, and the
+//! parts that never change (labels, the divider, the logo) are held at the tokens' cap for
+//! static parts ([`STATIC_LUMA`]), dimmed by their light and never by their coverage. Over a bright bonnet or
 //! sky every glyph, the divider and the logo carry a black keyline, as GT7's digits carry a dark
 //! edge; nothing sits on a box. The live fills run in the plate's black-glass channels.
 //!
 //! Signature moments:
 //! - **Shift point and limiter (GT7's rev alert):** the bar stays dark below the warning stage
-//!   (93% of the shift point, GT7's `MinAlertRPM`); from there it lights in the `shift` colour
-//!   from the left, its lit length the share of the way from the warning stage to the shift
-//!   point, so it is full at the shift point. There the whole bar strobes (10 Hz on the strip's
+//!   (93% of the shift point, GT7's `MinAlertRPM`); from there it lights from the left in the
+//!   `warning` red (GT7's strip is red whatever the car, so never the brand's shift colour),
+//!   its lit length the share of the way from the warning stage to the shift point, so it is
+//!   full at the shift point. There the whole bar strobes (10 Hz on the strip's
 //!   own clock, so it starts lit, with a fifth of the light kept in the dark phase) and the red
 //!   suggested-gear tile pops up naming the next gear. The tile itself never strobes.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear, the tile brightens
@@ -98,11 +99,11 @@ const MIN_LIMITER_RPM: f32 = 1000.0;
 const TABULAR_CELL_EM: f32 = 0.6;
 /// Keeps a strobe phase edge that falls on a frame from rounding either way (the pilot's).
 const STROBE_LEAD: f32 = 1e-4;
-/// Share of the shift colour's light the LEDs keep in the strobe's dark phase.
+/// Share of the warning red's light the LEDs keep in the strobe's dark phase.
 const STROBE_FLOOR: f32 = 0.2;
 /// Luminance cap of the parts that never change (labels, divider, scale mark, logo).
 const STATIC_LUMA: f32 = 0.19;
-/// The lit run's bloom: the shift colour is under the tokens' bloom threshold and would not
+/// The lit run's bloom: the warning red is under the tokens' bloom threshold and would not
 /// bloom at all, so the run takes its own threshold and keeps the glow round its LEDs.
 const ALERT_BLOOM: Bloom = Bloom {
     threshold: 0.2,
@@ -217,7 +218,7 @@ struct RevBar {
     /// LEDs lit (fractional while a release runs) and where the run is going.
     lit: f32,
     target: f32,
-    /// From the warning stage the bar lights, in the shift colour.
+    /// From the warning stage the bar lights, in the warning red.
     alert: bool,
     /// At the shift point the whole bar strobes.
     over: bool,
@@ -295,14 +296,16 @@ impl RevBar {
         }
     }
 
-    /// The colours of the lit run's body and its head LED: the shift colour, the only colour
-    /// the bar ever lights in (GT7's strip is red-pink or dark).
+    /// The colours of the lit run's body and its head LED, in the only colour the bar ever
+    /// lights in: GT7's strip is red or dark, whatever the car, so it takes the fixed `warning`
+    /// red (as the suggested-gear tile does), never the brand's shift colour.
     fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
+        let red = pal.roles.warning;
         if self.over {
-            let c = pal.shift.intensity(self.level(calm));
+            let c = red.intensity(self.level(calm));
             return (c, c);
         }
-        (pal.shift.intensity(TICK_BODY), pal.shift)
+        (red.intensity(TICK_BODY), red)
     }
 
     /// The hot core of every lit LED, which makes the run read as LEDs driven hard.
@@ -1168,13 +1171,13 @@ mod tests {
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, false);
         assert!(rev.alert && !rev.over && rev.count(95) > 0);
         let (body, head) = rev.colors(&pal, false);
-        assert_eq!(head, pal.shift);
-        assert_eq!(body, pal.shift.intensity(TICK_BODY));
+        assert_eq!(head, pal.roles.warning);
+        assert_eq!(body, pal.roles.warning.intensity(TICK_BODY));
         // The shift point: the strobe starts on its lit phase, three frames on, three off at 60 fps.
         let mut lit = Vec::new();
         for _ in 0..12 {
             rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-            lit.push(rev.colors(&pal, false).1 == pal.shift);
+            lit.push(rev.colors(&pal, false).1 == pal.roles.warning);
         }
         assert_eq!(
             lit,
@@ -1182,9 +1185,9 @@ mod tests {
         );
         // The dark phase keeps a fifth of the light, so a still never reads as idle.
         rev.since = Some(0.06);
-        assert_eq!(rev.colors(&pal, false).1, pal.shift.intensity(STROBE_FLOOR));
+        assert_eq!(rev.colors(&pal, false).1, pal.roles.warning.intensity(STROBE_FLOOR));
         // Reduced flash: a breath, never below the floor.
-        assert!(rev.colors(&pal, true).1.luminance() >= pal.shift.intensity(STROBE_FLOOR).luminance() * 0.99);
+        assert!(rev.colors(&pal, true).1.luminance() >= pal.roles.warning.intensity(STROBE_FLOOR).luminance() * 0.99);
     }
 
     #[test]
@@ -1346,7 +1349,7 @@ mod tests {
         let mut rev = RevBar::default();
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, true);
         let core = rev.core(&pal, false);
-        assert!(core.luminance() > pal.shift.intensity(TICK_BODY).luminance());
+        assert!(core.luminance() > pal.roles.warning.intensity(TICK_BODY).luminance());
         // On the strobe the core follows the run into its dark phase.
         rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
         rev.since = Some(0.06);
