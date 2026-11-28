@@ -262,7 +262,7 @@ impl SpeedReadout {
     }
 }
 
-/// The virtual light (tokens `light`): azimuth `135° + 25° x clamp(gLat / 1.5)` on the `light`
+/// The virtual light (tokens `light`): azimuth `-135° + 25° x clamp(gLat / 1.5)` on the `light`
 /// spring. Glass rims and specular highlights read it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VirtualLight {
