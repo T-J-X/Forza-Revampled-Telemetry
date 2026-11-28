@@ -205,6 +205,19 @@ From the benchmark and the category, these parts need data the packet does not s
 | **Formula Drift's "Decel Lights"** (brake lights for the chase car) [S8] | They are rear lights for the car behind. | The brake input warms the visor's lower lip, so a trail-braked entry shows on the visor. |
 | **"Steady engine sound"** (D1 judges) [S1] | No audio. | rpm steadiness in the slide (the RMS of rpm about its running mean) feeds the meniscus of the light pipe: a held throttle gives a calm meniscus, a bouncing limiter a ragged one. |
 
+### 7.1 Study: comparing the live slide with the ghost
+
+The Formula Drift 2026 live overlay compares two cars running together (P6). DriftGlass's ghost is the driver's own last slide, run at another time and usually on another corner, so the comparison has to be built. The trace (`/mnt/project-files/drift_glass/research/study_ghost_lead.png`, from a script kept outside the repo) puts a live slide (deeper entry at 44°, transition 0.2 s later) against a ghost (38°), compared at the same time since each run began.
+
+| Finding | What changes |
+|---|---|
+| G1: Compared by time, a transition only 0.2 s later than the ghost's reads as a 35° loss and then a 35° gain, and the match falls to zero for half a second, though both slides were clean. | The comparison is aligned by **phase**, not time: each run is cut into segments at its changes of side, segment k of the live run is compared with segment k of the ghost, and time inside a segment is scaled to the segment's length so far. Position cannot align them, since a free-roam slide rarely repeats the same corner. |
+| G2: The transition's timing is itself the useful news (earlier or later than last time). | It is shown on its own, once per transition, as a signed time (for example `+0.20 s`) beside the ghost's angle, the way the overlay shows a speed delta beside each car. |
+| G3: At the very start and end both angles are near zero, so the match reads full when nothing is happening. | The match only counts while both angles are over 8° (the wedge is open), and the mean match of a run is reported with its score. |
+| G4: The overlay's per-car speed-delta bar (green gaining, red losing) maps onto the speed difference at the same phase. | The bar keeps the overlay's form but not its red: gaining in the palette's positive role, losing in `caution`. |
+
+The ghost needs a fixed buffer made in `new()`: β and speed at 30 Hz for 20 s (1,200 values) plus up to 16 segment boundaries, so warm frames never allocate (closing review A4).
+
 ## 8. Departures from the brief, and why
 
 - **Tint by absorption, not alpha 56 to 64.** The category note and optics.md §11 rule out a flat alpha (§3).
@@ -252,7 +265,7 @@ Every input the dash reads, what it drives, and how it is held. "Verified" follo
 | Visor lower lip | `brake`; the limiter | warms with brake (the decel-light idea, §7); steady `shift` at the limiter (brief) | 100 ms fade | none | yes |
 | Slide score | the run's statistics (§6.4) | computed at the run's end | shown at the run's end | until the next run starts | yes (from β, speed) |
 | Chain total | consecutive runs (§7) | the sum of a chain's slide scores, one decimal | shown with the slide score | until a straight of over 1 s at under 4° | yes |
-| Ghost | the last run's β(t) | sampled at 30 Hz into a fixed buffer made in `new()` (20 s, 600 values) | replays from the next run's start | the last finished run | yes |
+| Ghost | the last run's β(t) and speed | sampled at 30 Hz into a fixed buffer made in `new()` (20 s, 1,200 values, 16 segment marks); compared by phase, not time (§7.1) | replays from the next run's start | the last finished run | yes |
 | SPIN | β, speed | §6.5 | appears at once | 1.5 s, and voids the run | yes |
 
 ## 11. Edge cases
