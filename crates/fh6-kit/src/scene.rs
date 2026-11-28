@@ -425,10 +425,13 @@ impl Scene {
             h.write_u32(i.ids[3]);
             let pi = i.ids[1] as usize;
             h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
-            // Optical glass with standing waves keeps them in the record after its own.
-            let waved = self.paints.get(pi).is_some_and(|p| {
-                p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & crate::painter::optic_flag::STANDING != 0
-            });
+            // Optical glass with standing waves or a ring light keeps them in the record after
+            // its own.
+            let extra = crate::painter::optic_flag::STANDING | crate::painter::optic_flag::RING;
+            let waved = self
+                .paints
+                .get(pi)
+                .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
             if waved {
                 h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
             }
@@ -674,7 +677,18 @@ mod tests {
             waved(0.5, false),
             waved(0.25, false),
             "an unflagged record is not drawn"
-        );
+        ); // A ring light alone rides in the same record: its arc follows rpm frame by frame.
+        let ringed = |arc: f32| {
+            let mut s = filled();
+            s.paints[1].head = [paint_kind::OPTIC, optic_flag::RING, 0, 0];
+            let mut extra = GpuPaint::zeroed();
+            extra.head = [paint_kind::WAVES, 0, 0, 0];
+            extra.colors[6] = [0.3, 0.02, 0.0, arc];
+            extra.colors[7] = [1.0, 1.0, 1.0, 0.0];
+            s.paints.push(extra);
+            s.fingerprint()
+        };
+        assert_ne!(ringed(1.0), ringed(2.0), "a ring light's lit arc");
     }
 
     #[test]

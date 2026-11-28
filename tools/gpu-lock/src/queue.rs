@@ -1,7 +1,8 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, `gpu-cloud.lock` and `gpu-cloud-2.lock` for the cloud pod. Their
+//! `gpu.lock` for the PC's card, and `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-6.lock`
+//! for the cloud pool (up to three pods, two jobs on each; asset-forge picks the pod). Their
 //! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
 //! `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`, and the holder touches the file
 //! every 10 s as its heartbeat.
@@ -52,7 +53,7 @@ pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
-    /// The rented cloud pod: two jobs at once.
+    /// The rented cloud pods: up to six jobs at once, two on each of up to three pods.
     Cloud,
 }
 
@@ -84,7 +85,14 @@ impl Lane {
     pub fn slots(self) -> &'static [&'static str] {
         match self {
             Self::Local => &["gpu.lock"],
-            Self::Cloud => &["gpu-cloud.lock", "gpu-cloud-2.lock"],
+            Self::Cloud => &[
+                "gpu-cloud.lock",
+                "gpu-cloud-2.lock",
+                "gpu-cloud-3.lock",
+                "gpu-cloud-4.lock",
+                "gpu-cloud-5.lock",
+                "gpu-cloud-6.lock",
+            ],
         }
     }
 }
@@ -995,7 +1003,8 @@ mod tests {
     #[test]
     fn the_lanes_have_the_lock_files_asset_forge_reads() {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
-        assert_eq!(Lane::Cloud.slots(), ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
+        assert_eq!(Lane::Cloud.slots().len(), 6);
+        assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
         assert_eq!(Lane::parse(" Cloud "), Some(Lane::Cloud));
         assert_eq!(Lane::parse("moon"), None);
     }
