@@ -48,7 +48,7 @@ pub mod testing;
 pub mod text;
 pub mod tokens;
 
-pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, Tween};
+pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
     Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, PowerUnit, Setup, SignalSmoother, Signals,
     SpeedUnit, View,
