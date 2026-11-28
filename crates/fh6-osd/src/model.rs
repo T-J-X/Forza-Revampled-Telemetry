@@ -1102,9 +1102,16 @@ mod tests {
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
         let has_row = |cfg: &AppConfig, edit: &EditState| {
-            rows(Tab::Cluster, Ctx { cfg, edit, fit: &ConfigOnlyFit })
-                .as_slice()
-                .contains(&RowId::Housing)
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Housing)
         };
         cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
         assert!(!has_row(&cfg, &edit), "no housing, no row");
@@ -1128,7 +1135,10 @@ mod tests {
         // The hood view edits its own dash.
         edit.view = View::Hood;
         cfg.bonnet_hud_style = ClusterTheme::ValkyrieLmp1;
-        assert!(toggle_value(RowId::Housing, &cfg, edit.view), "ValkyrieLmp1: on by default");
+        assert!(
+            toggle_value(RowId::Housing, &cfg, edit.view),
+            "ValkyrieLmp1: on by default"
+        );
         adjust(RowId::Housing, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
         assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
