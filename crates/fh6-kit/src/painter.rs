@@ -7,9 +7,7 @@ use crate::color::Color;
 use crate::images::Images;
 use crate::math::{finite_or, note_repair, vec2, Affine, Rect, Vec2};
 use crate::mesh::{MeshCmd, MeshDraw};
-use crate::paint::{
-    BlendMode, Environment, GradientKind, ImageId, ImageWrap, Paint, Refraction, Spread, StandingWaves,
-};
+use crate::paint::{BlendMode, Environment, GradientKind, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread};
 use crate::palette::Palette;
 use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
@@ -707,19 +705,18 @@ impl<'f> Painter<'f> {
                 return Some((idx, Color::WHITE));
             }
         }
-        // Optical glass with standing waves takes a second record right after its own.
-        let waves = match paint {
-            Paint::OpticalGlass(gl) => standing_record(&gl.standing),
-            _ => None,
+        // Optical glass with standing waves or a ring light takes a second record right after
+        // its own.
+        let (waves, flags) = match paint {
+            Paint::OpticalGlass(gl) => extra_record(gl),
+            _ => (None, 0),
         };
         let slots = 1 + usize::from(waves.is_some());
         if self.scene.paints.len() + slots > MAX_PAINTS {
             return None;
         }
         let mut gpu = gpu_paint(paint, self.images);
-        if waves.is_some() {
-            gpu.head[1] |= optic_flag::STANDING;
-        }
+        gpu.head[1] |= flags;
         self.scene.paints.push(gpu);
         let idx = (self.scene.paints.len() - 1) as u32;
         if let Some(w) = waves {
@@ -734,8 +731,10 @@ impl<'f> Painter<'f> {
 pub(crate) mod optic_flag {
     /// The piece is a metal: `g0.xyz` is `n` and `g2.xyz` is `k` per channel.
     pub const CONDUCTOR: u32 = 1;
-    /// The next record holds standing waves ([`super::standing_record`]).
+    /// The next record holds standing waves ([`super::extra_record`]).
     pub const STANDING: u32 = 2;
+    /// The next record holds a ring light ([`super::extra_record`]).
+    pub const RING: u32 = 4;
 }
 
 /// Largest wavenumber the shader takes (radians per local unit; a wavelength of 0.1 px), and
@@ -744,32 +743,60 @@ const MAX_WAVENUMBER: f32 = 64.0;
 /// See [`MAX_WAVENUMBER`].
 const MAX_WAVE_AMPLITUDE: f32 = 1.0e4;
 
-/// The record that follows an optical-glass record whose surface has standing waves, or `None`
-/// when it has none that move: `head` = [`paint_kind::WAVES`], the wave count; `g0` = centre,
-/// wavenumber, still radius; `g1.x` = still width; `colors[i]` = unit direction, amplitude and
-/// phase of wave `i`. The wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and
-/// [`MAX_WAVE_AMPLITUDE`].
-fn standing_record(s: &StandingWaves) -> Option<GpuPaint> {
-    if !s.is_active() {
-        return None;
+/// The record that follows an optical-glass record with standing waves or a ring light, and the
+/// flags that say which it holds, or `None` when it has neither: `head` = [`paint_kind::WAVES`],
+/// the wave count; `g0` = centre, wavenumber, still radius; `g1.x` = still width; `colors[i]` =
+/// unit direction, amplitude and phase of wave `i` (at most [`crate::MAX_STANDING_WAVES`], so
+/// `colors[6]` and `colors[7]` are free); `colors[6]` = the ring's angle off axis, half width,
+/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance. The
+/// wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and [`MAX_WAVE_AMPLITUDE`].
+fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
+    let standing = gl.standing.is_active();
+    let ring = gl.ring.is_active();
+    if !standing && !ring {
+        return (None, 0);
     }
-    let k = finite_or(s.wavenumber, 0.0).clamp(-MAX_WAVENUMBER, MAX_WAVENUMBER);
     let mut g: GpuPaint = bytemuck::Zeroable::zeroed();
-    let waves = s.waves();
-    g.head = [paint_kind::WAVES, waves.len() as u32, 0, 0];
-    g.g0 = [
-        finite_or(s.center.x, 0.0),
-        finite_or(s.center.y, 0.0),
-        k,
-        finite_or(s.still_radius, 0.0).max(0.0),
-    ];
-    g.g1 = [finite_or(s.still_width, 0.0).max(0.0), 0.0, 0.0, 0.0];
-    for (slot, w) in g.colors.iter_mut().zip(waves) {
-        let e = Vec2::new(finite_or(w.direction.x, 0.0), finite_or(w.direction.y, 0.0)).normalize_or_zero();
-        let a = finite_or(w.amplitude, 0.0).clamp(-MAX_WAVE_AMPLITUDE, MAX_WAVE_AMPLITUDE);
-        *slot = [e.x, e.y, a, finite_or(w.phase, 0.0)];
+    let mut flags = 0;
+    g.head = [paint_kind::WAVES, 0, 0, 0];
+    if standing {
+        flags |= optic_flag::STANDING;
+        let s = &gl.standing;
+        let k = finite_or(s.wavenumber, 0.0).clamp(-MAX_WAVENUMBER, MAX_WAVENUMBER);
+        let waves = s.waves();
+        g.head[1] = waves.len() as u32;
+        g.g0 = [
+            finite_or(s.center.x, 0.0),
+            finite_or(s.center.y, 0.0),
+            k,
+            finite_or(s.still_radius, 0.0).max(0.0),
+        ];
+        g.g1 = [finite_or(s.still_width, 0.0).max(0.0), 0.0, 0.0, 0.0];
+        for (slot, w) in g.colors.iter_mut().zip(waves) {
+            let e = Vec2::new(finite_or(w.direction.x, 0.0), finite_or(w.direction.y, 0.0)).normalize_or_zero();
+            let a = finite_or(w.amplitude, 0.0).clamp(-MAX_WAVE_AMPLITUDE, MAX_WAVE_AMPLITUDE);
+            *slot = [e.x, e.y, a, finite_or(w.phase, 0.0)];
+        }
     }
-    Some(g)
+    if ring {
+        flags |= optic_flag::RING;
+        let r = &gl.ring;
+        let from = finite_or(r.arc_from, 0.0);
+        let span = (finite_or(r.arc_to, 0.0) - from).clamp(0.0, core::f32::consts::TAU);
+        g.colors[6] = [
+            finite_or(r.angle_off_axis, 0.0).clamp(0.0, core::f32::consts::PI),
+            0.5 * finite_or(r.width, 0.0).clamp(0.0, core::f32::consts::PI),
+            from.rem_euclid(core::f32::consts::TAU),
+            span,
+        ];
+        g.colors[7] = [
+            finite_or(r.radiance[0], 0.0).max(0.0),
+            finite_or(r.radiance[1], 0.0).max(0.0),
+            finite_or(r.radiance[2], 0.0).max(0.0),
+            0.0,
+        ];
+    }
+    (Some(g), flags)
 }
 
 /// Converts a paint to its GPU record.
