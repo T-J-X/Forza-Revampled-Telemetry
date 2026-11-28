@@ -104,8 +104,9 @@ Dash scenarios (`DASH_SCENARIOS`):
 
 | Dash | Scenario | Makes reachable |
 |---|---|---|
+| Tesla ADAS | wet race on the kerb | No new input (each is reachable in the common scenarios). It draws the lap timer, the departure line, the wet patches, the grip glow and the braking cue together, so the warm-frame allocation gate runs those paths. |
 
-None today: every dash's inputs are reachable in the common scenarios.
+Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 

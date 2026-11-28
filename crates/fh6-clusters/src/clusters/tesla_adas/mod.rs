@@ -20,6 +20,7 @@
 //! | 4 | road scene ([`scene`]) | 720 × 492 from (−360, −252) | 660 × 362 from (−330, −182) |
 //! | 4 | G-meter with its peak history | r 96 at (−490, −22) | r 70 at (−470, −26) |
 //! | 5 | logo zone, card label, R · N · D row | left column top; right column foot | the same |
+//! | 5 | lap timer in a race, in the card label's place: time, then lap and position | caps 20 and 18 at y −178 and −147 | caps 18 and 18 at y −139 and −117.5 |
 //!
 //! The shift line is the only part that strobes (10 Hz at the shift point, 12 px tall). Below
 //! the first shift stage its pills fill dimly with the revs; the stage colours then replace them
@@ -31,11 +32,12 @@
 //! brake light, slow-down dashes, stop bar and 止まれ; lateral acceleration → the path's bend and
 //! the G-meter; velocity (body slip) → the ego car's yaw; power → power line and figure.
 //!
-//! From the full FH6 Data Out list (offsets and units confirmed at real-game check C): the
-//! driving line and the AI brake difference → where the path leads and its braking colour; the
-//! rumble-strip flags → the lane departure line; the puddle flags → wet patches on the road;
-//! combined tyre slip → a grip glow under each wheel; the lap data → Track Mode's lap timer,
-//! which replaces the card's label while a race runs. The traffic is a seeded ambient simulation:
+//! From the full FH6 Data Out list (offsets from the Data Out page; their signs and scales are
+//! not on it, so real-game check C must still confirm them): the driving line and the AI brake
+//! difference → where the path leads and its amber braking cue; the rumble-strip flags → the
+//! lane departure line; the puddle flags → wet patches on the road; combined tyre slip → a grip
+//! glow beside each wheel; the lap data → Track Mode's lap timer, which replaces the card's
+//! label while a race runs. The traffic is a seeded ambient simulation:
 //! the game sends nothing about other cars.
 mod scene;
 
@@ -82,8 +84,9 @@ const RPM_HOLD: f32 = 1.5;
 const POWER_HOLD: f32 = 4.0;
 /// Directions the G-meter's peak history keeps.
 const PEAK_BINS: usize = 24;
-/// The lap timer's cap height: a little over the label it replaces.
-const LAP_CAP: f32 = 20.0;
+/// The lap timer's second line (lap and position): a live readout, so at the readouts' floor
+/// (V8: 17.7 px) or over.
+const LAP_LINE_CAP: f32 = 18.0;
 
 /// Geometry of one view (local 4K px around the anchor).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,6 +113,9 @@ struct Geom {
     /// The Track Mode label's Japanese line, and the drop to its Latin line.
     card: Vec2,
     card_stack: f32,
+    /// The lap timer's two lines (y) and the lap time's cap height.
+    lap_y: [f32; 2],
+    lap_cap: f32,
     meter: Vec2,
     meter_r: f32,
     /// The two status cells' centres, and the y of their Japanese, Latin and value lines.
@@ -163,6 +169,8 @@ const COCKPIT: Geom = Geom {
     },
     card: vec2(-490.0, -174.0),
     card_stack: 24.0,
+    lap_y: [-178.0, -147.0],
+    lap_cap: 20.0,
     meter: vec2(-490.0, -22.0),
     meter_r: 96.0,
     status_x: [-560.0, -420.0],
@@ -207,6 +215,8 @@ const HOOD: Geom = Geom {
     },
     card: vec2(-470.0, -136.0),
     card_stack: 21.0,
+    lap_y: [-139.0, -117.5],
+    lap_cap: 18.0,
     meter: vec2(-470.0, -26.0),
     meter_r: 70.0,
     status_x: [-530.0, -410.0],
@@ -347,10 +357,13 @@ struct LapTimer {
 }
 
 impl LapTimer {
-    /// The timer for this packet, or none outside a race (every race field at zero). Times are
-    /// in seconds; the lap number counts from 0 on the first lap, as Forza's has (check C).
+    /// The timer for this packet, or none outside a race (no lap time, lap or position). Times
+    /// are in seconds. The Data Out page gives `LapNumber` as the laps completed, so the lap
+    /// being driven is one more. `CurrentRaceTime` is "seconds since driving started", so it
+    /// runs in free roam too and does not count as a race (check C confirms what the game
+    /// sends outside a race).
     fn read(t: &fh6_core::FH6TelemetryData) -> Option<Self> {
-        let racing = t.current_race_time > 0.0 || t.current_lap > 0.0 || t.lap_number > 0;
+        let racing = t.current_lap > 0.0 || t.lap_number > 0 || t.race_position > 0;
         if !racing {
             return None;
         }
@@ -659,19 +672,19 @@ impl TeslaAdas {
             .draw_readout(p, baseline, &figures, self.faces.figure, self.faces.label);
     }
 
-    /// Track Mode's lap timer in the label's place: the lap time in the figures' ink, the lap
-    /// and the position under it in the label's.
+    /// Track Mode's lap timer in the label's place: the lap time, then the lap and the position
+    /// under it, both in the figures' ink (live readouts, not labels).
     fn draw_lap(&self, p: &mut Painter<'_>, g: &Geom, lap: &LapTimer, pal: &Palette) {
-        let time = TextStyle::new(self.faces.figure, LAP_CAP)
+        let time = TextStyle::new(self.faces.figure, g.lap_cap)
             .paint(pal.roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        p.text(g.card, lap.time.as_str(), &time);
-        let line = TextStyle::new(self.faces.label, LATIN_CAP)
-            .paint(pal.roles.ink_label)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapMiddle);
-        p.text(g.card + vec2(0.0, g.card_stack), lap.line.as_str(), &line);
+        p.text(vec2(g.card.x, g.lap_y[0]), lap.time.as_str(), &time);
+        let line = TextStyle::new(self.faces.label, LAP_LINE_CAP)
+            .paint(pal.roles.ink)
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
+        p.text(vec2(g.card.x, g.lap_y[1]), lap.line.as_str(), &line);
     }
 
     /// The status row: rpm and power, each under its two-language label.
@@ -777,12 +790,24 @@ mod tests {
             // The left column, top to bottom: logo, label, meter (a ball at the limit reaches
             // 1.18 r), the G readout, then the status rows down to the envelope.
             assert!(g.card.y - JP_CAP * 0.5 >= g.logo.max.y + 8.0);
-            // The lap timer in the label's place still clears the logo and its own second line.
+            // The lap timer in the label's place clears the logo, its lines clear each other
+            // (caps with no descenders), and its second line clears the meter.
             assert!(
-                g.card.y - LAP_CAP * 0.5 >= g.logo.max.y + 4.0,
+                g.lap_y[0] - g.lap_cap * 0.5 >= g.logo.max.y + 4.0,
                 "lap timer under the logo"
             );
-            assert!(g.card_stack - (LAP_CAP + LATIN_CAP) * 0.5 >= 4.0, "lap lines apart");
+            assert!(
+                (g.lap_y[1] - LAP_LINE_CAP * 0.5) - (g.lap_y[0] + g.lap_cap * 0.5) >= 3.5,
+                "lap lines apart"
+            );
+            assert!(
+                g.meter.y - g.meter_r * 1.06 >= g.lap_y[1] + LAP_LINE_CAP * 0.5 + 8.0,
+                "meter under the lap line"
+            );
+            assert!(
+                LAP_LINE_CAP >= 17.7 && g.lap_cap >= LAP_LINE_CAP,
+                "lap readouts at V8's floor"
+            );
             let label_foot = g.card.y + g.card_stack + LATIN_CAP * 0.5;
             assert!(
                 g.meter.y - g.meter_r * 1.06 >= label_foot + 8.0,
@@ -860,6 +885,11 @@ mod tests {
         let lap = LapTimer::read(&t).expect("racing");
         assert_eq!(lap.time.as_str(), "99:59.9", "held at the buffer's width");
         assert_eq!(lap.line.as_str(), "LAP 3");
+        t = fh6_core::FH6TelemetryData {
+            current_race_time: 4.0,
+            ..Default::default()
+        };
+        assert!(LapTimer::read(&t).is_none(), "race time alone runs in free roam too");
         t = fh6_core::FH6TelemetryData {
             current_race_time: 4.0,
             lap_number: u16::MAX,
