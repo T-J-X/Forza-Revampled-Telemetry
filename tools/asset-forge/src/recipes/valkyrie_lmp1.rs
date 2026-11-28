@@ -1,12 +1,13 @@
 //! ValkyrieLmp1's bespoke assets (`assets/clusters/valkyrie_lmp1/`, ledger
 //! `assets/clusters/valkyrie_lmp1/ASSETS.md`):
 //!
-//! - **Forged carbon (ComfyUI, SDXL + 4x-UltraSharp, seamless 4096²):** the macro of resin-cast
-//!   chopped carbon that the pre-build made for this dash (`prebuild/kits.rs`, texture
-//!   `forged_carbon_marble`, seed 90002; seed 90001 was rejected for coal-like chunks). The
-//!   recipe asks for the same texture (same prompt, negative and seed) through the same cache, so
-//!   on the machine that ran the pre-build it is not generated again. It is the surface
-//!   of the Blender wheel face (colour, fibre sparkle and bump under the clear coat).
+//! - **Forged carbon (computed, seamless 4096²):** the pre-build library's
+//!   `forged_carbon_marble` (`prebuild::surf::Surf::ForgedMarble`, seed 90002): about 9,000
+//!   chopped tow flakes laid along a slow periodic flow under flat resin, each with fine fibre
+//!   striations. Both SDXL versions failed the library review (coal chunks, then liquid-metal
+//!   folds), so the library computes it; the recipe computes the same tile (same model and seed,
+//!   so the same pixels as the library master) and caches it. It is the surface of the Blender
+//!   wheel face (colour, fibre sparkle and a fine bump under the clear coat).
 //! - **Wheel face (Blender, Cycles, the hero library):** the Valkyrie's carbon steering-wheel face
 //!   as the cluster's hardware: the angled-shoulder yoke in forged carbon, the OLED window's
 //!   cover glass, the anodised partition of the eight centre shift lights and the two shoulder
@@ -23,26 +24,29 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::Outline;
 use crate::hero::mat::{self, metal};
 use crate::hero::part::Part;
-use crate::hero::{texture, Passes, Scene};
+use crate::hero::{Passes, Scene};
 use crate::img;
+use crate::prebuild::surf::{self, Surf};
 use std::fmt::Write as _;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/valkyrie_lmp1";
 /// Cycles samples.
 const SAMPLES: u32 = 256;
-/// The forged-carbon texture, exactly as the pre-build kit defines it (same prompt and seed, so
-/// the same cached master).
-const FORGED: texture::Recipe = texture::Recipe {
-    name: "forged_carbon_marble",
-    prompt: "macro photograph of a flat polished forged carbon fibre composite panel, smooth glossy clear resin surface, thin flattened black and dark grey carbon fibre strands in a swirling marbled pattern, satin sheen on the fibres, flat top-down view, even diffuse light, seamless tileable texture, material scan",
-    negative: "woven, twill, checker pattern, grid, rocks, stones, coal, crumpled, rough relief, cracks, beige, brown, white specks, objects, lighting falloff, perspective, seams, blur, cartoon",
-    seed: 90_002,
-};
-/// Texture master size, and one tile on the wheel face (local px at cockpit scale).
+/// The forged-carbon surface, exactly as the pre-build kit defines it (same model and seed, so the
+/// same pixels as the library master).
+const FORGED: Surf = Surf::ForgedMarble;
+/// See [`FORGED`].
+const FORGED_SEED: u32 = 90_002;
+/// See [`FORGED`].
+const FORGED_FILE: &str = "forged_carbon_marble_computed.png";
+/// Texture master size, and one tile on the wheel face (local px at cockpit scale). The flakes
+/// are 150 to 300 master px long; real forged-carbon chips are 25 to 50 mm on a wheel face about
+/// 320 mm wide (1400 px), so 110 to 220 px on screen: a 4096 px tile spans about 3000 px, and the
+/// 6 px striations land at about 4 px, still above the pixel.
 const TEX_SIZE: usize = 4096;
 /// See [`TEX_SIZE`].
-const TILE_PX: f32 = 900.0;
+const TILE_PX: f32 = 3000.0;
 
 /// The wheel face in local 4K px round the cockpit anchor (y down), as the cluster's `Geom`.
 mod g {
@@ -177,7 +181,7 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
             g::WINDOW_R * s,
             10,
         ),
-        -1.0 * s,
+        -s,
         1.5 * s,
         1.0 * s,
         mat::piano_black().named("cover_glass"),
@@ -260,6 +264,17 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
     sc
 }
 
+/// The computed forged-carbon tile in `dir`, made once (16-bit sRGB PNG) and reused after.
+fn forged_texture(dir: &std::path::Path) -> Result<std::path::PathBuf> {
+    let path = dir.join(FORGED_FILE);
+    if !path.is_file() {
+        println!("  computing the forged carbon ({TEX_SIZE}², seed {FORGED_SEED})");
+        let out = surf::surface(FORGED, TEX_SIZE, FORGED_SEED);
+        img::save_png(&out.color, &path, true, true)?;
+    }
+    Ok(path)
+}
+
 /// Builds the texture (cached) and the two views' wheel faces, and writes the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -272,7 +287,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         .join("prebuild")
         .join("valkyrie_lmp1")
         .join("textures");
-    let forged = match texture::make_texture(&ctx.paths, &FORGED, TEX_SIZE, &tex_dir) {
+    let forged = match forged_texture(&tex_dir) {
         Ok(p) => Some(p),
         Err(e) => {
             eprintln!("  forged carbon texture skipped (procedural twill instead): {e}");
@@ -283,10 +298,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         // The runtime copy: the master downsized to 1024² for the cluster's procedural fallback
         // is not shipped; the texture lives inside the Blender render. Record the master.
         rows.push(format!(
-            "| `forged_carbon_marble.png` (master only, `{}`) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | comfyui:hero::texture (SDXL base 1.0 + refiner + 4x-UltraSharp, seamless) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the forged carbon of the wheel face renders below, tiled at {TILE_PX} px |",
+            "| `{FORGED_FILE}` (master only, `{}`) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | computed: prebuild::surf {FORGED:?}, seed {FORGED_SEED} (chopped tow flakes along a periodic flow, flat under resin) | MIT (asset-forge) | the forged carbon of the wheel face renders below, tiled at {TILE_PX} px |",
             p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-            FORGED.seed,
-            FORGED.prompt,
         ));
     }
     let tex = forged.as_ref().map(|p| p.to_string_lossy().to_string());
