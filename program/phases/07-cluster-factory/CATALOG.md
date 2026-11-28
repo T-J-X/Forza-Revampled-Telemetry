@@ -208,28 +208,28 @@ TJS, 2026-11-28: "Do this more so also for dashes not made yet", "if each has it
 | 35 | `SapphireMystery` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/sapphire_mystery/RESEARCH.md) | [`sapphire_mystery\references\`](https://drive.google.com/drive/folders/1Q7HeX3RhUd_F1lHteVk5udoIBu-GRnNS) with `SOURCES.md` | written |
 | 36 | `ArNavWayfinder` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/ar_nav_wayfinder/RESEARCH.md) | [`ar_nav_wayfinder\references\`](https://drive.google.com/drive/folders/1Azk2Sdqnw5v4jZ5iPAUrvkY_6UX63sux) with `SOURCES.md` | written |
 | 37 | `NeuralCyberSynapse` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/neural_cyber_synapse/RESEARCH.md) | [`neural_cyber_synapse\references\`](https://drive.google.com/drive/folders/1ZP_zA8m5l6jDGq5_xlC_oy-wrhE9fjJq) with `SOURCES.md` | written |
-| 38 | `AmgMbuxClassic` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/amg_mbux_classic/RESEARCH.md) | `amg_mbux_classic\references\SOURCES.md` | researching |
+| 38 | `AmgMbuxClassic` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/amg_mbux_classic/RESEARCH.md) | [`amg_mbux_classic\references\`](https://drive.google.com/drive/folders/1gG2lpQ0wqqNRUHg69wk69zuNYiP3vE4M) with `SOURCES.md` | written |
 | 39 | `SynthwaveOutrun` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/synthwave_outrun/RESEARCH.md) | [`synthwave_outrun\references\`](https://drive.google.com/drive/folders/1Mbz05rTg0sT2wxTOWsjwoID9xZdMas1A) with `SOURCES.md` | written |
 | 40 | `Gt7ModularTripod` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/gt7_modular_tripod/RESEARCH.md) | [`gt7_modular_tripod\references\`](https://drive.google.com/drive/folders/1Px635W_CTbj-ij0kmPILJ1u_CcurElB7) with `SOURCES.md` | written |
-| 41 | `HarmonographDrive` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/harmonograph_drive/RESEARCH.md) | `harmonograph_drive\references\SOURCES.md` | queued |
-| 42 | `SuminagashiMarble` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/suminagashi_marble/RESEARCH.md) | `suminagashi_marble\references\SOURCES.md` | queued |
-| 43 | `T50Floodlit` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/t50_floodlit/RESEARCH.md) | `t50_floodlit\references\SOURCES.md` | queued |
-| 44 | `DichroicLouvre` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/dichroic_louvre/RESEARCH.md) | `dichroic_louvre\references\SOURCES.md` | queued |
-| 45 | `GeodesicWell` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/geodesic_well/RESEARCH.md) | `geodesic_well\references\SOURCES.md` | researching |
-| 46 | `SolarisWarpCore` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/solaris_warp_core/RESEARCH.md) | `solaris_warp_core\references\SOURCES.md` | researching |
-| 47 | `LfaV10Nurburgring` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lfa_v10_nurburgring/RESEARCH.md) | `lfa_v10_nurburgring\references\SOURCES.md` | researching |
-| 48 | `HakosukaS20` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hakosuka_s20/RESEARCH.md) | `hakosuka_s20\references\SOURCES.md` | queued |
-| 49 | `SimPitWall` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/sim_pit_wall/RESEARCH.md) | `sim_pit_wall\references\SOURCES.md` | queued |
-| 50 | `IsochromaticLoadPath` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/isochromatic_load_path/RESEARCH.md) | `isochromatic_load_path\references\SOURCES.md` | queued |
-| 51 | `KaleidoscopeMirror` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/kaleidoscope_mirror/RESEARCH.md) | `kaleidoscope_mirror\references\SOURCES.md` | queued |
-| 52 | `KoenigseggGyro` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/koenigsegg_gyro/RESEARCH.md) | `koenigsegg_gyro\references\SOURCES.md` | queued |
-| 53 | `ApertureNine` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aperture_nine/RESEARCH.md) | `aperture_nine\references\SOURCES.md` | queued |
-| 54 | `Lightpainter` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lightpainter/RESEARCH.md) | `lightpainter\references\SOURCES.md` | queued |
-| 55 | `AeroPlasmaBlade` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aero_plasma_blade/RESEARCH.md) | `aero_plasma_blade\references\SOURCES.md` | queued |
-| 56 | `RevueltoCorsa` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/revuelto_corsa/RESEARCH.md) | `revuelto_corsa\references\SOURCES.md` | queued |
-| 57 | `ZNismoSport` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/z_nismo_sport/RESEARCH.md) | `z_nismo_sport\references\SOURCES.md` | queued |
-| 58 | `RackFocus` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/rack_focus/RESEARCH.md) | `rack_focus\references\SOURCES.md` | queued |
-| 59 | `AeroSmokeTunnel` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aero_smoke_tunnel/RESEARCH.md) | `aero_smoke_tunnel\references\SOURCES.md` | queued |
+| 41 | `HarmonographDrive` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/harmonograph_drive/RESEARCH.md) | [`harmonograph_drive\references\`](https://drive.google.com/drive/folders/1zMZR4_ZD4xk8jBBjenTqfkBWMUaloqFA) with `SOURCES.md` | written |
+| 42 | `SuminagashiMarble` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/suminagashi_marble/RESEARCH.md) | [`suminagashi_marble\references\`](https://drive.google.com/drive/folders/1stlz9NvJzXwvzdReqcD9HP_6aZ5tBtTx) with `SOURCES.md` | written |
+| 43 | `T50Floodlit` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/t50_floodlit/RESEARCH.md) | [`t50_floodlit\references\`](https://drive.google.com/drive/folders/1U_fs0q1KfLRDz6GbkeK8kMc7nnVoRnz-) with `SOURCES.md` | written |
+| 44 | `DichroicLouvre` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/dichroic_louvre/RESEARCH.md) | [`dichroic_louvre\references\`](https://drive.google.com/drive/folders/1xlOlrt0TYI6QcpWXcj95Ob3O4BrY3pFK) with `SOURCES.md` | written |
+| 45 | `GeodesicWell` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/geodesic_well/RESEARCH.md) | [`geodesic_well\references\`](https://drive.google.com/drive/folders/1lpU3M_6lLG4yBLhhmPvnvCsY3QetZ0Fr) with `SOURCES.md` | written |
+| 46 | `SolarisWarpCore` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/solaris_warp_core/RESEARCH.md) | [`solaris_warp_core\references\`](https://drive.google.com/drive/folders/1sGShEu7ppHA5EhOiuFEJXRo7aFvwn52R) with `SOURCES.md` | written |
+| 47 | `LfaV10Nurburgring` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lfa_v10_nurburgring/RESEARCH.md) | [`lfa_v10_nurburgring\references\`](https://drive.google.com/drive/folders/1JYsJl8tuZbHnsDfay3TR6Me8idOUESN3) with `SOURCES.md` | written |
+| 48 | `HakosukaS20` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hakosuka_s20/RESEARCH.md) | [`hakosuka_s20\references\`](https://drive.google.com/drive/folders/1M2sTeOg-jVnK9joLyU7YXtaupuBkSXqd) with `SOURCES.md` | written |
+| 49 | `SimPitWall` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/sim_pit_wall/RESEARCH.md) | [`sim_pit_wall\references\`](https://drive.google.com/drive/folders/161rLc8pQxo1ORrXrISDn2gL-903v9Z0k) with `SOURCES.md` | written |
+| 50 | `IsochromaticLoadPath` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/isochromatic_load_path/RESEARCH.md) | `isochromatic_load_path\references\SOURCES.md` | researching |
+| 51 | `KaleidoscopeMirror` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/kaleidoscope_mirror/RESEARCH.md) | [`kaleidoscope_mirror\references\`](https://drive.google.com/drive/folders/1IPoBnzDUSJBR_SGWe4jt-JHpK5hiAINz) with `SOURCES.md` | written |
+| 52 | `KoenigseggGyro` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/koenigsegg_gyro/RESEARCH.md) | [`koenigsegg_gyro\references\`](https://drive.google.com/drive/folders/1CGp812eTQxdH2y-5j9qQFXhX_4Xf2mW8) with `SOURCES.md` | written |
+| 53 | `ApertureNine` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aperture_nine/RESEARCH.md) | `aperture_nine\references\SOURCES.md` | researching |
+| 54 | `Lightpainter` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lightpainter/RESEARCH.md) | `lightpainter\references\SOURCES.md` | researching |
+| 55 | `AeroPlasmaBlade` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aero_plasma_blade/RESEARCH.md) | `aero_plasma_blade\references\SOURCES.md` | researching |
+| 56 | `RevueltoCorsa` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/revuelto_corsa/RESEARCH.md) | `revuelto_corsa\references\SOURCES.md` | researching |
+| 57 | `ZNismoSport` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/z_nismo_sport/RESEARCH.md) | `z_nismo_sport\references\SOURCES.md` | researching |
+| 58 | `RackFocus` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/rack_focus/RESEARCH.md) | `rack_focus\references\SOURCES.md` | researching |
+| 59 | `AeroSmokeTunnel` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/aero_smoke_tunnel/RESEARCH.md) | `aero_smoke_tunnel\references\SOURCES.md` | researching |
 | 60 | `GoldenAngle` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/golden_angle/RESEARCH.md) | `golden_angle\references\SOURCES.md` | queued |
 | 61 | `RattrapanteSector` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/rattrapante_sector/RESEARCH.md) | `rattrapante_sector\references\SOURCES.md` | queued |
 | 62 | `LumenEtch` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lumen_etch/RESEARCH.md) | `lumen_etch\references\SOURCES.md` | queued |
