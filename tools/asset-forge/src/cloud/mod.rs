@@ -8,11 +8,20 @@
 //! - no pod may cost more than `max_usd_per_hour`;
 //! - every session goes into the spend log ([`spend`]);
 //! - the lane as a whole may cost `budget_usd` and no more: at that total no pod starts, and a
-//!   pod that starts near it is given only the lifetime the rest of the budget pays for.
+//!   pod that starts near it is given only the lifetime the rest of the budget pays for, after
+//!   the most the other pods that are up can still cost.
+//!
+//! Up to `max_pods` pods run at once (TJX, 2026-11-28: "we do more at a time"), each a member
+//! of the pool with two seats. A run takes a warm pod that nobody uses, else starts another pod
+//! while the pool has room and the budget pays for one, else shares the busy pod with the
+//! fewest runs ([`dispatch`]). The first member keeps the names a single pod always had
+//! (`state.json`, `start.lock`, `runs\`, the pod name `asset-forge-gpu`), so a build from
+//! before the pool still finds it and never takes another member's pod for a stray.
 //!
 //! Everything personal stays outside the repo, in `Dash_Tools\cloud\`: the API key
 //! (`runpod.key`, or the `RUNPOD_API_KEY` variable), the SSH key pair, the settings
-//! (`lane.json`), the running pod (`state.json`) and the spend log (`spend.jsonl`).
+//! (`lane.json`), the running pods (`state.json`, `state-2.json`, ...) and the spend log
+//! (`spend.jsonl`).
 //!
 //! ```text
 //! asset-forge cloud setup      # once: pick the data centre, create the disk, install everything
@@ -78,6 +87,12 @@ const MIN_SHARED_LEFT_SECS: u64 = 5 * 60;
 const START_TIMEOUT_SECS: u64 = 15 * 60;
 /// How long the pod's services may take to report ready.
 const READY_TIMEOUT_SECS: u64 = 8 * 60;
+/// The most pods the lane runs at once (TJX, 2026-11-28: "we do more at a time").
+pub const MAX_PODS: u32 = 3;
+/// How many runs share one pod: a ComfyUI job and a Blender render fit side by side in 24 GB.
+pub const SEATS_PER_POD: usize = 2;
+/// How long a run waits for a seat when every seat of every pod is taken.
+const SEAT_WAIT_SECS: u64 = 30 * 60;
 
 /// The lane's settings, kept in `lane.json`. `cloud setup` writes it; it is plain JSON and may
 /// be edited by hand.
@@ -106,6 +121,8 @@ pub struct Config {
     pub idle_minutes: u32,
     /// The pod deletes itself at this age, whatever it is doing.
     pub max_hours: u32,
+    /// How many pods may be up at once, 1 to [`MAX_PODS`].
+    pub max_pods: u32,
     /// The port on this PC that forwards to the pod's ComfyUI. The local ComfyUI keeps 8188.
     pub tunnel_port: u16,
     /// The most the lane may cost in total, in USD. At this total no pod starts, and every job
@@ -132,6 +149,7 @@ impl Default for Config {
             min_cuda: pod::MIN_CUDA.to_owned(),
             idle_minutes: 10,
             max_hours: 4,
+            max_pods: MAX_PODS,
             tunnel_port: 8189,
             budget_usd: DEFAULT_BUDGET_USD,
             budget_warn_usd: DEFAULT_BUDGET_WARN_USD,
@@ -158,6 +176,12 @@ impl Config {
 
     fn max_secs(&self) -> u64 {
         u64::from(self.max_hours.max(1)) * 3600
+    }
+
+    /// How many members the pool has: `max_pods`, kept between 1 and [`MAX_PODS`].
+    #[must_use]
+    pub fn pods(&self) -> u32 {
+        self.max_pods.clamp(1, MAX_PODS)
     }
 
     /// Where a total of `spent_usd` stands against the budget. A total that is not a number
@@ -201,6 +225,9 @@ pub struct Spent {
     /// Lines of the spend log that are not a session. While there are any, the budget cannot
     /// be counted and no pod starts.
     pub damaged: usize,
+    /// The most the other pods that are up can still cost before their own deadlines end them.
+    /// A new pod only gets the lifetime the rest of the budget pays for after this.
+    pub committed: f64,
 }
 
 impl Spent {
@@ -212,6 +239,7 @@ impl Spent {
             pods: (logged + running).max(billed_pods),
             storage: billed_storage,
             damaged: 0,
+            committed: 0.0,
         }
     }
 
@@ -268,19 +296,59 @@ impl State {
     }
 }
 
-/// The lane's folder next to the tools.
+/// The lane's folder next to the tools, seen from one member of the pod pool. The settings, the
+/// keys and the spend log are shared; each member has its own record, start lock, runs folder
+/// and pod name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Home {
     dir: PathBuf,
+    member: u32,
 }
 
 impl Home {
-    /// `Dash_Tools\cloud`.
+    /// `Dash_Tools\cloud`, as the first member of the pool.
     #[must_use]
     pub fn of(paths: &Paths) -> Self {
         Self {
             dir: paths.tools.join("cloud"),
+            member: 1,
         }
+    }
+
+    /// The same folder as member `member` of the pool (from 1).
+    #[must_use]
+    pub fn member(&self, member: u32) -> Self {
+        Self {
+            dir: self.dir.clone(),
+            member: member.max(1),
+        }
+    }
+
+    /// The pool's members under these settings.
+    fn members(&self, config: &Config) -> Vec<Self> {
+        (1..=config.pods()).map(|member| self.member(member)).collect()
+    }
+
+    /// Every member there can be, for counting what is up and what it costs, also after the
+    /// pool was made smaller.
+    fn every_member(&self) -> Vec<Self> {
+        (1..=MAX_PODS).map(|member| self.member(member)).collect()
+    }
+
+    /// `""` for the first member, `"-2"` and `"-3"` for the others.
+    fn suffix(&self) -> String {
+        if self.member <= 1 {
+            String::new()
+        } else {
+            format!("-{}", self.member)
+        }
+    }
+
+    /// The name this member's pods have on Runpod: `asset-forge-gpu`, then `asset-forge-gpu-2`
+    /// and `-3`. A build from before the pool knows only the first name.
+    #[must_use]
+    pub fn pod_name(&self) -> String {
+        format!("{}{}", pod::POD_NAME, self.suffix())
     }
 
     fn key_file(&self) -> PathBuf {
@@ -298,7 +366,7 @@ impl Home {
     }
 
     fn state_file(&self) -> PathBuf {
-        self.dir.join("state.json")
+        self.dir.join(format!("state{}.json", self.suffix()))
     }
 
     /// The spend log.
@@ -565,7 +633,7 @@ struct StartLock {
 
 impl StartLock {
     fn path(home: &Home) -> PathBuf {
-        home.dir.join("start.lock")
+        home.dir.join(format!("start{}.lock", home.suffix()))
     }
 
     /// Takes the lock now, or `None` while another run holds it.
@@ -610,12 +678,16 @@ struct UserLock {
 
 impl UserLock {
     fn folder(home: &Home) -> PathBuf {
-        home.dir.join("runs")
+        home.dir.join(format!("runs{}", home.suffix()))
     }
 
-    /// Marks this process as a run that uses the pod.
+    /// Marks this process as a run that uses the pod. Each mark has a name of its own (the
+    /// process id and a count), so a process that opens a second session never trips over its
+    /// first mark.
     fn take(home: &Home) -> Result<Self> {
-        let path = Self::folder(home).join(format!("{}.lock", std::process::id()));
+        static MARKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let mark = MARKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = Self::folder(home).join(format!("{}-{mark}.lock", std::process::id()));
         let file = open_exclusive(&path).map_err(|e| io_err(&path, e))?;
         Ok(Self { file: Some(file), path })
     }
@@ -649,6 +721,40 @@ impl Drop for UserLock {
         // The handle first: Windows refuses to delete a file that is still open this way.
         drop(self.file.take());
         let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// A short lock of the whole pool (`dispatch.lock`, or `provision.lock`), held while one run
+/// picks its member or installs the shared disk, so two runs never pick the same empty seat or
+/// install at the same time. Windows lets go of it when the run ends, also after a crash.
+#[derive(Debug)]
+struct PoolLock {
+    _file: std::fs::File,
+}
+
+impl PoolLock {
+    /// Takes the lock named `name`, waiting up to `wait_secs` while another run holds it.
+    fn take(home: &Home, name: &str, wait_secs: u64) -> Result<Self> {
+        let path = home.dir.join(name);
+        let deadline = clock::now() + wait_secs;
+        loop {
+            match open_exclusive(&path) {
+                Ok(file) => return Ok(Self { _file: file }),
+                Err(e) if held_elsewhere(&e) && clock::now() <= deadline => {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                Err(e) if held_elsewhere(&e) => {
+                    return Err(tool_err(
+                        "cloud",
+                        format!(
+                            "another asset-forge run has held {} for {wait_secs} s; try again",
+                            path.display()
+                        ),
+                    ))
+                }
+                Err(e) => return Err(io_err(&path, e)),
+            }
+        }
     }
 }
 
@@ -768,23 +874,62 @@ fn settle(api: &dyn Api, home: &Home, config: &Config) -> Result<Option<(State, 
     }
 }
 
-/// Adds up what the lane has cost: the spend log, the pod that is up now (`live`, which the
-/// caller has checked is still running), and Runpod's own billing. Runpod's figures are left
-/// out when they cannot be read; the log does not depend on them.
-fn spent(api: &dyn Api, home: &Home, live: Option<&State>, now: u64) -> Spent {
+/// What the pods on record of every member but `except` have cost so far, and the most they
+/// can still cost before their own deadlines end them. A record whose pod has already gone
+/// counts until its member books it, so the figure is never too low.
+fn elsewhere(home: &Home, config: &Config, now: u64, except: Option<u32>) -> (f64, f64) {
+    let mut so_far = 0.0;
+    let mut still = 0.0;
+    for other in home.every_member().into_iter().filter(|m| Some(m.member) != except) {
+        if let Some(state) = other.state() {
+            let age = now.saturating_sub(state.started);
+            let cap = state.cap(config);
+            so_far += spend::cost(state.usd_per_hour, age.min(cap));
+            // Its watchdog looks every half minute, and its delete may take up to a minute more.
+            let tail = pod::WATCHDOG_POLL_SECS + 90;
+            still += spend::cost(state.usd_per_hour, cap.saturating_sub(age) + tail);
+        }
+    }
+    (so_far, still)
+}
+
+/// Adds up what the lane has cost: the spend log, the pod of `home`'s member that is up now
+/// (`live`, which the caller has checked is still running), the other members' pods, and
+/// Runpod's own billing. Runpod's figures are left out when they cannot be read; the log does
+/// not depend on them.
+fn spent(api: &dyn Api, home: &Home, config: &Config, live: Option<&State>, now: u64) -> Spent {
+    spent_with(api, home, config, live, Some(home.member), now)
+}
+
+/// What the whole pool has cost, every member's pod on record included, and what its pods can
+/// still cost: for `cloud status`, the spend report and the dispatcher.
+fn pool_spent(api: &dyn Api, home: &Home, config: &Config, now: u64) -> Spent {
+    spent_with(api, home, config, None, None, now)
+}
+
+fn spent_with(
+    api: &dyn Api,
+    home: &Home,
+    config: &Config,
+    live: Option<&State>,
+    except: Option<u32>,
+    now: u64,
+) -> Spent {
     let (sessions, damaged) = spend::load_checked(&home.spend_log());
     let (logged, _) = spend::total(&sessions);
-    let running = live.map_or(0.0, |state| {
+    let own = live.map_or(0.0, |state| {
         spend::cost(state.usd_per_hour, now.saturating_sub(state.started))
     });
+    let (others, committed) = elsewhere(home, config, now, except);
     let window = Window::Months(BUDGET_MONTHS);
     let mut spent = Spent::from_parts(
         logged,
-        running,
+        own + others,
         api.pod_billing(window, None).unwrap_or(0.0),
         api.volume_billing(window).unwrap_or(0.0),
     );
     spent.damaged = damaged;
+    spent.committed = committed;
     spent
 }
 
@@ -905,7 +1050,18 @@ fn state_for(pod: &Pod, lock: &Lock, started: u64, max_secs: u64, usd_per_hour: 
 /// lifetime cap is what the rest of the budget pays for, when that is less than `max_hours`,
 /// and its deadline is set in its environment, so its own watchdog enforces both.
 fn create_pod(api: &dyn Api, home: &Home, config: &Config, lock: &Lock, spent: &Spent) -> Result<(State, Pod)> {
-    let Some(life) = config.pod_life_secs(spent.counted(config)) else {
+    // One pod is created at a time across the pool, and the budget is counted again under that
+    // lock: two runs that start pods on two members at once would otherwise each size their pod
+    // without the other's, and together could pass the budget. The lock lasts until the record
+    // is saved, so the next run sees this pod.
+    let _create = PoolLock::take(home, "create.lock", START_WAIT_SECS)?;
+    let recount = spent_with(api, home, config, None, Some(home.member), clock::now());
+    let spent = if recount.counted(config) + recount.committed > spent.counted(config) + spent.committed {
+        &recount
+    } else {
+        spent
+    };
+    let Some(life) = config.pod_life_secs(spent.counted(config) + spent.committed) else {
         return Err(tool_err(
             "cloud",
             format!(
@@ -928,7 +1084,7 @@ fn create_pod(api: &dyn Api, home: &Home, config: &Config, lock: &Lock, spent: &
     let mut last = String::from("the settings list no GPU type");
     for gpu in &config.gpus {
         let request = PodRequest {
-            name: pod::POD_NAME.to_owned(),
+            name: home.pod_name(),
             template_id: template_id.clone(),
             gpu_id: gpu.clone(),
             cloud: config.cloud.clone(),
@@ -962,8 +1118,8 @@ fn create_pod(api: &dyn Api, home: &Home, config: &Config, lock: &Lock, spent: &
                     return Err(e);
                 }
                 say(&format!(
-                    "started pod {} on {gpu} in {} at ${:.2} an hour (balance ${:.2})",
-                    pod.id, config.data_center, state.usd_per_hour, balance.balance_amount
+                    "started pod {} (pool member {}) on {gpu} in {} at ${:.2} an hour (balance ${:.2})",
+                    pod.id, home.member, config.data_center, state.usd_per_hour, balance.balance_amount
                 ));
                 return Ok((state, *pod));
             }
@@ -1004,7 +1160,7 @@ fn adopt_strays(
     let listed = api.pods()?;
     for id in listed
         .iter()
-        .filter(|p| p.name == pod::POD_NAME && Some(p.id.as_str()) != skip)
+        .filter(|p| p.name == home.pod_name() && Some(p.id.as_str()) != skip)
         .map(|p| p.id.as_str())
     {
         let Some(pod) = api.pod(id)? else { continue };
@@ -1028,7 +1184,7 @@ fn adopt_strays(
                 rate_of(&pod, config),
             );
             say(&format!(
-                "deleting pod {}: one pod at a time, within the price cap",
+                "deleting pod {}: one pod per member of the pool, within the price cap",
                 pod.id
             ));
             retire(api, home, &state, "deleted: an extra pod with no record")?;
@@ -1087,7 +1243,7 @@ fn ensure_pod(
 /// to its budget, and returns the pod to use, starting one when needed.
 fn prepare(api: &dyn Api, home: &Home, config: &Config, lock: &Lock, now: u64, others: usize) -> Result<(State, Pod)> {
     let live = settle(api, home, config)?;
-    let spent = spent(api, home, live.as_ref().map(|(state, _)| state), now);
+    let spent = spent(api, home, config, live.as_ref().map(|(state, _)| state), now);
     hold_to_budget(api, home, config, &spent, live.as_ref().map(|(state, _)| state), others)?;
     ensure_pod(api, home, config, lock, &spent, live, others)
 }
@@ -1141,12 +1297,32 @@ fn wait_for_ssh(api: &dyn Api, home: &Home, state: &State, mut pod: Pod) -> Resu
 
 /// Installs the pod's disk when it is new or its pins are out of date, then waits for ComfyUI
 /// and Blender to report ready.
-fn make_ready(ssh: &Ssh) -> Result<()> {
-    let have = ssh.check("cat /workspace/forge/provisioned 2>/dev/null || true")?;
-    if have.trim() != pod::stamp() {
-        say("installing ComfyUI, the models and Blender on the pod's disk (first use, or a pin changed)");
-        if !ssh.run_live(&pod::provision_script())? {
-            return Err(tool_err("cloud", "the pod's set-up failed; the lines above say where"));
+fn make_ready(home: &Home, ssh: &Ssh) -> Result<()> {
+    let stamp = "cat /workspace/forge/provisioned 2>/dev/null || true";
+    if ssh.check(stamp)?.trim() != pod::stamp() {
+        // The pods of the pool share one disk: one install at a time, and a pod that waited
+        // looks again, since the install it waited for may have been the one it needed.
+        let _install = PoolLock::take(home, "provision.lock", START_WAIT_SECS)?;
+        // An install rewrites /workspace, which the other pods' jobs run from: never under them.
+        let busy: Vec<u32> = home
+            .every_member()
+            .into_iter()
+            .filter(|m| m.member != home.member && (m.state().is_some() || UserLock::others(m, None) > 0))
+            .map(|m| m.member)
+            .collect();
+        if !busy.is_empty() && ssh.check(stamp)?.trim() != pod::stamp() {
+            return Err(tool_err(
+                "cloud",
+                format!(
+                    "the shared disk needs an install for this build, but the pods of pool member(s) {busy:?} are up and run from it. Wait until they end, or build asset-forge from the same commit as the runs on them"
+                ),
+            ));
+        }
+        if ssh.check(stamp)?.trim() != pod::stamp() {
+            say("installing ComfyUI, the models and Blender on the pod's disk (first use, or a pin changed)");
+            if !ssh.run_live(&pod::provision_script())? {
+                return Err(tool_err("cloud", "the pod's set-up failed; the lines above say where"));
+            }
         }
         return start_services(ssh);
     }
@@ -1172,7 +1348,7 @@ fn start_services(ssh: &Ssh) -> Result<()> {
     if ssh.run_live(&pod::services_script())? {
         return Ok(());
     }
-    let log = ssh.check("tail -n 20 /run/forge/apt.log /workspace/forge/comfyui.log 2>/dev/null || true")?;
+    let log = ssh.check("tail -n 20 /run/forge/apt.log /run/forge/comfyui.log 2>/dev/null || true")?;
     Err(tool_err("cloud", format!("the pod's services did not start\n{log}")))
 }
 
@@ -1203,18 +1379,109 @@ fn open_tunnel(ssh: &Ssh, preferred: u16) -> Result<(Tunnel, String)> {
     ))
 }
 
+/// A member of the pool as [`dispatch`] sees it: the pod on record, if any, and how many runs
+/// use it now.
+#[derive(Debug, Clone)]
+struct Seen {
+    home: Home,
+    pod: Option<State>,
+    runs: usize,
+}
+
+/// What a run does with the pool.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Pick {
+    /// Use this member: its pod is warm and free, or it has room for a new pod, or a seat.
+    Member(u32),
+    /// Every seat of every pod is taken: wait for one.
+    Wait,
+}
+
+/// The dispatcher's choice, from what it saw: a warm pod that nobody uses first (no start, a
+/// whole card); then an empty member, when `can_start` says the budget pays for another pod;
+/// then the busy pod with the fewest runs and a seat free. With no pod up at all the first
+/// member is used, so the budget's own refusal explains why nothing starts.
+fn choose(seen: &[Seen], can_start: impl FnOnce() -> bool) -> Pick {
+    if let Some(warm) = seen.iter().find(|m| m.pod.is_some() && m.runs == 0) {
+        return Pick::Member(warm.home.member);
+    }
+    let in_use = |m: &Seen| m.pod.is_some() || m.runs > 0;
+    let empty = seen.iter().find(|m| !in_use(m));
+    if let Some(empty) = empty {
+        if can_start() {
+            return Pick::Member(empty.home.member);
+        }
+    }
+    if let Some(busy) = seen
+        .iter()
+        .filter(|m| in_use(m))
+        .filter(|m| m.runs < SEATS_PER_POD)
+        .min_by_key(|m| m.runs)
+    {
+        return Pick::Member(busy.home.member);
+    }
+    if seen.iter().any(in_use) {
+        Pick::Wait
+    } else {
+        Pick::Member(seen.first().map_or(1, |m| m.home.member))
+    }
+}
+
+/// Picks the member of the pool this run uses and marks the run on it ([`choose`]). The marks
+/// are made under `dispatch.lock`, so two runs never take the same empty member, and that lock
+/// is let go before any pod starts.
+fn dispatch(api: &dyn Api, root: &Home, config: &Config, now: u64) -> Result<(Home, UserLock)> {
+    let deadline = clock::now() + SEAT_WAIT_SECS;
+    let mut told = false;
+    loop {
+        // Runpod's billing is read before the lock: it can be slow, and it needs no lock.
+        let pool = pool_spent(api, root, config, now);
+        let guard = PoolLock::take(root, "dispatch.lock", 180)?;
+        let seen: Vec<Seen> = root
+            .members(config)
+            .into_iter()
+            .map(|home| Seen {
+                pod: home.state(),
+                runs: UserLock::others(&home, None),
+                home,
+            })
+            .collect();
+        let pick = choose(&seen, || {
+            pool.damaged == 0 && config.pod_life_secs(pool.counted(config) + pool.committed).is_some()
+        });
+        if let Pick::Member(member) = pick {
+            let home = root.member(member);
+            let user = UserLock::take(&home)?;
+            drop(guard);
+            return Ok((home, user));
+        }
+        drop(guard);
+        if clock::now() > deadline {
+            return Err(tool_err(
+                "cloud",
+                "every seat of every pod has been taken for 30 minutes; `asset-forge cloud status` shows the pods",
+            ));
+        }
+        if !told {
+            say("every seat of every pod is taken; waiting for one");
+            told = true;
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
 fn open(paths: &Paths) -> Result<Session> {
-    let home = Home::of(paths);
-    let config = home.config()?;
+    let root = Home::of(paths);
+    let config = root.config()?;
     let lock = Lock::require(&paths.tools, Lane::Cloud)?;
-    let user = UserLock::take(&home)?;
-    let api = Runpod::new(&home.api_key()?);
+    let api = Runpod::new(&root.api_key()?);
     let began = clock::now();
+    let (home, user) = dispatch(&api, &root, &config, began)?;
     let start = StartLock::take(&home)?;
     let others = UserLock::others(&home, Some(&user));
     let (state, pod) = prepare(&api, &home, &config, &lock, began, others)?;
     let ssh = wait_for_ssh(&api, &home, &state, pod)?;
-    make_ready(&ssh)?;
+    make_ready(&home, &ssh)?;
     // The pod is ready: other runs may start using it from here.
     drop(start);
     let (tunnel, comfy_url) = open_tunnel(&ssh, config.tunnel_port)?;
@@ -1231,7 +1498,10 @@ fn open(paths: &Paths) -> Result<Session> {
     } else {
         String::new()
     };
-    say(&format!("pod {} is ready after {waited} ({how}{shared})", state.pod_id));
+    say(&format!(
+        "pod {} (pool member {}) is ready after {waited} ({how}{shared})",
+        state.pod_id, home.member
+    ));
     Ok(Session {
         ssh,
         comfy_url,
@@ -1259,7 +1529,7 @@ fn number<T: std::str::FromStr>(args: &[String], flag: &str) -> Result<Option<T>
     }
 }
 
-const USAGE: &str = "asset-forge cloud setup [--dry-run] [--region EUROPE]... [--data-center <id>] [--volume-gb 30 | --no-volume] [--max-usd-per-hour 0.90] [--idle-minutes 10] [--max-hours 4] [--image <ref>] [--keep] | key | up | down | status | spend | doctor";
+const USAGE: &str = "asset-forge cloud setup [--dry-run] [--region EUROPE]... [--data-center <id>] [--volume-gb 30 | --no-volume] [--max-usd-per-hour 0.90] [--idle-minutes 10] [--max-hours 4] [--max-pods 3] [--image <ref>] [--keep] | key | up | down | status | spend | doctor";
 
 /// The `cloud` commands.
 pub fn cli(paths: &Paths, args: &[String]) -> Result<()> {
@@ -1337,6 +1607,9 @@ fn setup(paths: &Paths, home: &Home, args: &[String]) -> Result<()> {
     }
     if let Some(minutes) = number::<u32>(args, "--idle-minutes")? {
         config.idle_minutes = minutes;
+    }
+    if let Some(pods) = number::<u32>(args, "--max-pods")? {
+        config.max_pods = pods;
     }
     if let Some(hours) = number::<u32>(args, "--max-hours")? {
         config.max_hours = hours;
@@ -1446,7 +1719,7 @@ fn setup(paths: &Paths, home: &Home, args: &[String]) -> Result<()> {
     // lane like any other job, and the budget must not be used up.
     Lock::require(&paths.tools, Lane::Cloud)?;
     let live = settle(&api, home, &config)?;
-    let spent_now = spent(&api, home, live.as_ref().map(|(state, _)| state), clock::now());
+    let spent_now = spent(&api, home, &config, live.as_ref().map(|(state, _)| state), clock::now());
     hold_to_budget(
         &api,
         home,
@@ -1476,7 +1749,17 @@ fn down(home: &Home) -> Result<()> {
     close();
     let config = home.config().unwrap_or_default();
     let api = Runpod::new(&home.api_key()?);
-    down_with(&api, home, &config, UserLock::others(home, None))
+    let mut deleted = 0;
+    for member in home.every_member() {
+        // Under the dispatch lock, so no run can pick this member between the count and the delete.
+        let _guard = PoolLock::take(home, "dispatch.lock", 180)?;
+        let others = UserLock::others(&member, None);
+        deleted += down_with(&api, &member, &config, others)?;
+    }
+    if deleted == 0 {
+        println!("cloud: no pod was deleted");
+    }
+    Ok(())
 }
 
 fn print_retired(session: &spend::Session) {
@@ -1489,16 +1772,17 @@ fn print_retired(session: &spend::Session) {
     );
 }
 
-/// Deletes the pod on record and every other pod of ours that is up, and books each one. A pod
-/// on record that has already ended is booked up to its estimated end, not up to now. While
-/// `others` runs still use the pod, nothing is deleted: the last run's idle clock ends it.
-fn down_with(api: &dyn Api, home: &Home, config: &Config, others: usize) -> Result<()> {
+/// Deletes `home`'s member's pod on record and every other pod with its name that is up, and
+/// books each one; returns how many it deleted. A pod on record that has already ended is booked
+/// up to its estimated end, not up to now. While `others` runs still use the pod, nothing is
+/// deleted: the last run's idle clock ends it.
+fn down_with(api: &dyn Api, home: &Home, config: &Config, others: usize) -> Result<usize> {
     if others > 0 {
         println!(
-            "cloud: {others} other run(s) still use the pod, so it stays up; it deletes itself {} minutes after the last run ends",
-            config.idle_minutes
+            "cloud: {others} run(s) still use the pod of pool member {}, so it stays up; it deletes itself {} minutes after the last run ends",
+            home.member, config.idle_minutes
         );
-        return Ok(());
+        return Ok(0);
     }
     let mut deleted = 0;
     let mut skip = None;
@@ -1510,7 +1794,7 @@ fn down_with(api: &dyn Api, home: &Home, config: &Config, others: usize) -> Resu
     let listed = api.pods()?;
     for id in listed
         .iter()
-        .filter(|p| p.name == pod::POD_NAME && Some(&p.id) != skip.as_ref())
+        .filter(|p| p.name == home.pod_name() && Some(&p.id) != skip.as_ref())
         .map(|p| p.id.as_str())
     {
         let Some(pod) = api.pod(id)? else { continue };
@@ -1534,10 +1818,7 @@ fn down_with(api: &dyn Api, home: &Home, config: &Config, others: usize) -> Resu
         )?);
         deleted += 1;
     }
-    if deleted == 0 {
-        println!("cloud: no pod was up");
-    }
-    Ok(())
+    Ok(deleted)
 }
 
 fn status(home: &Home) -> Result<()> {
@@ -1553,49 +1834,73 @@ fn status_with(api: &dyn Api, home: &Home, config: &Config) -> Result<()> {
         "limits: ${:.2} an hour at most; deleted after {} idle minutes or {} hours",
         config.max_usd_per_hour, config.idle_minutes, config.max_hours
     );
-    let live = settle(api, home, config)?;
-    match &live {
-        None => println!("pod: none up"),
-        Some((state, pod)) => {
-            let age = clock::now().saturating_sub(state.started);
-            println!(
-                "pod: {} {} on {} in {}, up {}, about ${:.3} so far at ${:.2} an hour",
-                pod.id,
-                pod.status,
-                state.gpu,
-                state.data_center,
-                clock::span(age),
-                spend::cost(state.usd_per_hour, age),
-                state.usd_per_hour
-            );
-            println!("     started for: {} / {}", state.thread, state.job);
-            println!("     runs using it from this PC: {}", UserLock::others(home, None));
+    println!(
+        "pool: up to {} pod(s) at once, {SEATS_PER_POD} runs on each",
+        config.pods()
+    );
+    let mut ours = Vec::new();
+    let mut up = 0;
+    for member in home.every_member() {
+        let live = settle(api, &member, config)?;
+        let runs = UserLock::others(&member, None);
+        match &live {
+            None if member.member <= config.pods() => {
+                println!("pod {}: none up{}", member.member, starting(runs));
+            }
+            None => {}
+            Some((state, pod)) => {
+                up += 1;
+                let age = clock::now().saturating_sub(state.started);
+                println!(
+                    "pod {}: {} {} on {} in {}, up {}, about ${:.3} so far at ${:.2} an hour",
+                    member.member,
+                    pod.id,
+                    pod.status,
+                    state.gpu,
+                    state.data_center,
+                    clock::span(age),
+                    spend::cost(state.usd_per_hour, age),
+                    state.usd_per_hour
+                );
+                println!("     started for: {} / {}", state.thread, state.job);
+                println!("     runs using it from this PC: {runs}");
+                ours.push(state.pod_id.clone());
+            }
         }
     }
-    let ours = live.as_ref().map(|(state, _)| state.pod_id.as_str());
     let strays = api
         .pods()?
         .into_iter()
-        .filter(|p| p.is_alive() && Some(p.id.as_str()) != ours)
+        .filter(|p| p.is_alive() && !ours.contains(&p.id))
         .count();
     if strays > 0 {
         println!("warning: {strays} other pod(s) are running on this account");
     }
-    print_budget(
-        config,
-        &spent(api, home, live.as_ref().map(|(state, _)| state), clock::now()),
-    );
+    if up > 1 {
+        println!("pods up: {up}");
+    }
+    print_budget(config, &pool_spent(api, home, config, clock::now()));
     Ok(())
+}
+
+/// `", starting for N run(s)"` while runs wait for a member's pod to come up.
+fn starting(runs: usize) -> String {
+    if runs > 0 {
+        format!(", starting for {runs} run(s)")
+    } else {
+        String::new()
+    }
 }
 
 fn spend_report(home: &Home) -> Result<()> {
     let api = Runpod::new(&home.api_key()?);
     let config = home.config().ok();
     // A pod on record that has ended is booked first, so the log below is complete.
-    let live = match &config {
-        Some(config) => settle(&api, home, config)?,
-        None => None,
-    };
+    if let Some(config) = &config {
+        for member in home.every_member() {
+            settle(&api, &member, config)?;
+        }
+    }
     let (sessions, damaged) = spend::load_checked(&home.spend_log());
     let (usd, seconds) = spend::total(&sessions);
     println!(
@@ -1625,10 +1930,7 @@ fn spend_report(home: &Home) -> Result<()> {
         api.volume_billing(window)?
     );
     if let Some(config) = &config {
-        print_budget(
-            config,
-            &spent(&api, home, live.as_ref().map(|(state, _)| state), clock::now()),
-        );
+        print_budget(config, &pool_spent(&api, home, config, clock::now()));
     }
     let balance = api.balance()?;
     println!("balance: ${:.2} ({})", balance.balance_amount, balance.billing_mode);
@@ -2302,6 +2604,7 @@ mod tests {
             let id = format!("new{}", self.created.borrow().len() + 1);
             self.created.borrow_mut().push(request.clone());
             let mut pod = fake_pod(&id, "RUNNING", self.price.get(), clock::now());
+            pod.name = request.name.clone();
             let env: serde_json::Map<String, serde_json::Value> = request
                 .env
                 .iter()
@@ -2343,7 +2646,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("id_ed25519.pub"), "ssh-ed25519 AAAA test\n").unwrap();
-        Home { dir }
+        Home { dir, member: 1 }
     }
 
     fn test_config() -> Config {
@@ -2418,7 +2721,7 @@ mod tests {
         let fake = Fake::with(vec![fake_pod("up1", "RUNNING", 0.89, now - 3600)]);
         home.save_state(Some(&record("up1", now - 3600, now - 60))).unwrap();
         let live = settle(&fake, &home, &test_config()).unwrap();
-        let counted = spent(&fake, &home, live.as_ref().map(|(s, _)| s), now);
+        let counted = spent(&fake, &home, &test_config(), live.as_ref().map(|(s, _)| s), now);
         assert!((counted.total() - 0.89).abs() < 0.001, "{}", counted.total());
         let (state, _) = prepare(&fake, &home, &test_config(), &test_lock(), now, 0).unwrap();
         assert_eq!(state.pod_id, "up1");
@@ -2632,7 +2935,7 @@ mod tests {
         let fake = Fake::with(Vec::new());
         booked(&home, "old", 3.0);
         fake.billed_all.set(4.5);
-        assert!((spent(&fake, &home, None, clock::now()).total() - 4.5).abs() < 1e-9);
+        assert!((spent(&fake, &home, &test_config(), None, clock::now()).total() - 4.5).abs() < 1e-9);
         cleanup(&home);
     }
 
@@ -2746,5 +3049,205 @@ mod tests {
         let port = free_port(busy).unwrap();
         assert_ne!(port, busy);
         assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_ok());
+    }
+
+    // The pod pool (TJX, 2026-11-28: "we do more at a time").
+
+    fn seen(home: &Home, member: u32, pod: bool, runs: usize) -> Seen {
+        Seen {
+            home: home.member(member),
+            pod: pod.then(|| record(&format!("p{member}"), clock::now(), clock::now())),
+            runs,
+        }
+    }
+
+    #[test]
+    fn the_first_member_keeps_the_names_a_single_pod_always_had() {
+        let home = test_home("pool_names");
+        assert!(home.state_file().ends_with("state.json"));
+        assert!(StartLock::path(&home).ends_with("start.lock"));
+        assert!(UserLock::folder(&home).ends_with("runs"));
+        assert_eq!(home.pod_name(), "asset-forge-gpu");
+        let second = home.member(2);
+        assert!(second.state_file().ends_with("state-2.json"));
+        assert!(StartLock::path(&second).ends_with("start-2.lock"));
+        assert!(UserLock::folder(&second).ends_with("runs-2"));
+        assert_eq!(second.pod_name(), "asset-forge-gpu-2");
+        assert_eq!(home.member(0), home, "members count from 1");
+        let config = Config {
+            max_pods: 9,
+            ..test_config()
+        };
+        assert_eq!(config.pods(), MAX_PODS);
+        assert_eq!(home.members(&config).len(), 3);
+        let single = Config {
+            max_pods: 0,
+            ..test_config()
+        };
+        assert_eq!(home.members(&single).len(), 1, "a pool of none is a single pod");
+        cleanup(&home);
+    }
+
+    #[test]
+    fn a_warm_pod_that_nobody_uses_comes_first() {
+        let home = test_home("pool_warm");
+        let pool = [
+            seen(&home, 1, true, 1),
+            seen(&home, 2, true, 0),
+            seen(&home, 3, false, 0),
+        ];
+        assert_eq!(
+            choose(&pool, || panic!("no new pod while a warm one is free")),
+            Pick::Member(2)
+        );
+        cleanup(&home);
+    }
+
+    #[test]
+    fn a_second_run_starts_another_pod_while_the_budget_pays_for_one() {
+        let home = test_home("pool_start");
+        let pool = [
+            seen(&home, 1, true, 1),
+            seen(&home, 2, false, 0),
+            seen(&home, 3, false, 0),
+        ];
+        assert_eq!(choose(&pool, || true), Pick::Member(2));
+        // A member whose pod is still starting for a run is in use, not empty.
+        let pool = [seen(&home, 1, false, 1), seen(&home, 2, false, 0)];
+        assert_eq!(choose(&pool, || true), Pick::Member(2));
+        cleanup(&home);
+    }
+
+    #[test]
+    fn without_room_in_the_budget_a_run_shares_the_least_busy_pod() {
+        let home = test_home("pool_share");
+        let pool = [seen(&home, 1, true, 1), seen(&home, 2, false, 0)];
+        assert_eq!(choose(&pool, || false), Pick::Member(1));
+        let pool = [
+            seen(&home, 1, true, 2),
+            seen(&home, 2, true, 1),
+            seen(&home, 3, false, 0),
+        ];
+        assert_eq!(choose(&pool, || false), Pick::Member(2));
+        // With every member in use, the fewest runs win, and a full pod is never picked.
+        let pool = [
+            seen(&home, 1, true, 2),
+            seen(&home, 2, true, 1),
+            seen(&home, 3, true, 1),
+        ];
+        assert_eq!(choose(&pool, || panic!("no member is empty")), Pick::Member(2));
+        cleanup(&home);
+    }
+
+    #[test]
+    fn a_run_waits_only_when_every_seat_of_every_pod_is_taken() {
+        let home = test_home("pool_full");
+        let pool = [
+            seen(&home, 1, true, 2),
+            seen(&home, 2, true, 2),
+            seen(&home, 3, false, 2),
+        ];
+        assert_eq!(choose(&pool, || true), Pick::Wait);
+        cleanup(&home);
+    }
+
+    #[test]
+    fn with_no_pod_up_and_no_budget_the_first_member_says_why() {
+        let home = test_home("pool_closed");
+        let pool = [seen(&home, 1, false, 0), seen(&home, 2, false, 0)];
+        assert_eq!(choose(&pool, || false), Pick::Member(1));
+        cleanup(&home);
+    }
+
+    #[test]
+    fn a_new_pod_gets_only_what_the_budget_leaves_after_the_other_pods() {
+        let home = test_home("pool_budget");
+        let now = clock::now();
+        let fake = Fake::with(vec![fake_pod("up1", "RUNNING", 0.89, now)]);
+        booked(&home, "old", 45.0);
+        // Member 1's pod has just started: it can still cost 4 hours at $0.89, $3.56.
+        home.save_state(Some(&record("up1", now, now))).unwrap();
+        let second = home.member(2);
+        let (state, _) = prepare(&fake, &second, &test_config(), &test_lock(), now, 0).unwrap();
+        // $50 - $45 - $3.56 (and two minutes of watchdog and delete time) pays for about 5,640 s at the $0.90 cap.
+        let life: u64 = fake.env_of(0, "FORGE_MAX_SECS").unwrap().parse().unwrap();
+        assert!((5_600..=5_700).contains(&life), "{life}");
+        assert_eq!(fake.created.borrow()[0].name, "asset-forge-gpu-2");
+        assert_eq!(second.state().unwrap().pod_id, state.pod_id);
+        assert_eq!(home.state().unwrap().pod_id, "up1", "member 1's record is untouched");
+        // The pool counts both pods that are up.
+        let pool = pool_spent(&fake, &home, &test_config(), now + 3600);
+        assert!(
+            (pool.pods - (45.0 + 0.89 + state.usd_per_hour)).abs() < 0.01,
+            "{}",
+            pool.pods
+        );
+        cleanup(&home);
+    }
+
+    #[test]
+    fn with_the_budget_tied_up_in_running_pods_no_new_pod_starts() {
+        let home = test_home("pool_tied");
+        let now = clock::now();
+        let fake = Fake::with(vec![fake_pod("up1", "RUNNING", 0.89, now)]);
+        // $50 - $46.50 - the $3.56 member 1's pod can still cost leaves nothing.
+        booked(&home, "old", 46.5);
+        home.save_state(Some(&record("up1", now, now))).unwrap();
+        let err = prepare(&fake, &home.member(2), &test_config(), &test_lock(), now, 0)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("too little of the budget is left to start a pod"), "{err}");
+        assert!(fake.created.borrow().is_empty());
+        cleanup(&home);
+    }
+
+    #[test]
+    fn each_member_leaves_the_other_members_pods_alone() {
+        let home = test_home("pool_strays");
+        let now = clock::now();
+        let mut theirs = fake_pod("theirs", "RUNNING", 0.89, now - 600);
+        theirs.name = "asset-forge-gpu-2".into();
+        let fake = Fake::with(vec![theirs]);
+        let (state, _) = prepare(&fake, &home, &test_config(), &test_lock(), now, 0).unwrap();
+        assert_ne!(state.pod_id, "theirs", "member 1 does not adopt member 2's pod");
+        assert!(fake.terminated.borrow().is_empty(), "nor delete it");
+        assert_eq!(fake.created.borrow()[0].name, "asset-forge-gpu");
+        cleanup(&home);
+    }
+
+    #[test]
+    fn cloud_down_deletes_each_pod_that_no_run_uses_and_keeps_the_others() {
+        let home = test_home("pool_down");
+        let now = clock::now();
+        let mut second = fake_pod("p2", "RUNNING", 0.89, now - 600);
+        second.name = "asset-forge-gpu-2".into();
+        let fake = Fake::with(vec![fake_pod("p1", "RUNNING", 0.89, now - 600), second]);
+        home.save_state(Some(&record("p1", now - 600, now - 60))).unwrap();
+        home.member(2)
+            .save_state(Some(&record("p2", now - 600, now - 60)))
+            .unwrap();
+        assert_eq!(down_with(&fake, &home, &test_config(), 0).unwrap(), 1);
+        assert_eq!(down_with(&fake, &home.member(2), &test_config(), 1).unwrap(), 0);
+        assert_eq!(*fake.terminated.borrow(), ["p1"]);
+        assert_eq!(home.state(), None);
+        assert_eq!(home.member(2).state().unwrap().pod_id, "p2");
+        cleanup(&home);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_dispatcher_spreads_runs_over_the_pool_and_then_doubles_up() {
+        let home = test_home("pool_dispatch");
+        let fake = Fake::with(Vec::new());
+        let config = test_config();
+        let now = clock::now();
+        // Each mark is held, as a running run holds it; no pod is up yet, as when they start.
+        let (first, _a) = dispatch(&fake, &home, &config, now).unwrap();
+        let (second, _b) = dispatch(&fake, &home, &config, now).unwrap();
+        let (third, _c) = dispatch(&fake, &home, &config, now).unwrap();
+        let (fourth, _d) = dispatch(&fake, &home, &config, now).unwrap();
+        let members: Vec<u32> = [&first, &second, &third, &fourth].iter().map(|h| h.member).collect();
+        assert_eq!(members, [1, 2, 3, 1]);
+        cleanup(&home);
     }
 }
