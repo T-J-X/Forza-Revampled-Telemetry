@@ -16,7 +16,9 @@ use crate::gallery::Badges;
 use crate::{Result, DT, H, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
-use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
+use fh6_clusters::review::{
+    self, sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+};
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
@@ -225,10 +227,15 @@ pub fn run(
             view,
             reduced_flash: false,
         };
-        for state in &STATES {
+        let wet = review::wet_states(cat.theme);
+        for state in STATES.iter().chain(wet) {
             let started = Instant::now();
             let mut cluster = sh.build(entry, assets);
-            Driver::new().settle(cluster.as_mut(), state, &ctx, frames, DT);
+            if wet.contains(state) {
+                Driver::new().settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
+            } else {
+                Driver::new().settle(cluster.as_mut(), state, &ctx, frames, DT);
+            }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}", state.name);
             let shown = shot.img.over([0, 0, 0]);

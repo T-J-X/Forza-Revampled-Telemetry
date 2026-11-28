@@ -97,7 +97,11 @@ impl Wetness {
             WeatherMode::Rain => true,
         };
         let step = dt / FADE_S;
-        self.shown = if target { (self.shown + step).min(1.0) } else { (self.shown - step).max(0.0) };
+        self.shown = if target {
+            (self.shown + step).min(1.0)
+        } else {
+            (self.shown - step).max(0.0)
+        };
         self.shown
     }
 
@@ -208,9 +212,16 @@ mod tests {
     #[test]
     fn the_setting_overrides_auto_and_fades() {
         let (mut w, mut clock) = (Wetness::default(), 0);
-        assert!(run(&mut w, &mut clock, 2.0, 0, WeatherMode::Rain) > 0.45, "Rain fades in");
+        assert!(
+            run(&mut w, &mut clock, 2.0, 0, WeatherMode::Rain) > 0.45,
+            "Rain fades in"
+        );
         assert_eq!(run(&mut w, &mut clock, 3.0, 0, WeatherMode::Rain), 1.0);
-        assert_eq!(run(&mut w, &mut clock, 4.2, 4, WeatherMode::Clear), 0.0, "Clear wins over puddles");
+        assert_eq!(
+            run(&mut w, &mut clock, 4.2, 4, WeatherMode::Clear),
+            0.0,
+            "Clear wins over puddles"
+        );
     }
 
     #[test]
@@ -238,7 +249,10 @@ mod tests {
         assert!(rain_source(0.0, -10.0).y < 0.0, "reverse: still above the horizon");
         let left = rain_source(-6.0, 26.0);
         let right = rain_source(6.0, 26.0);
-        assert!(left.x < 0.0 && right.x > 0.0, "the source sits on the side the car travels to");
+        assert!(
+            left.x < 0.0 && right.x > 0.0,
+            "the source sits on the side the car travels to"
+        );
         assert!((right.x + left.x).abs() < 1e-3, "mirrored");
         assert!(rain_source(f32::NAN, f32::INFINITY).is_finite());
     }
