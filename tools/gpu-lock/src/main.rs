@@ -21,32 +21,34 @@ use queue::{Hold, Home, Kind, Lane, Place, Slot, Tick, View, Wait, Who};
 const USAGE: &str = "\
 gpu-lock: the first-come-first-served queue for the GPU lock files (SKILLS.md section 5)
 
-  gpu-lock run --thread <name> --job <what> [--lane local|cloud] [--minutes N] [--wait-minutes N] -- <command> [args...]
+  gpu-lock run --thread <name> --job <what> [--lane local|cloud|penpot] [--minutes N] [--wait-minutes N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
       --minutes is the time limit (default 15, at most 240): at the limit the command and
       everything it started are stopped, and the lock is released. A run of a thread that holds
       the lane with `take` runs at once.
 
-  gpu-lock take --thread <name> --job <what> [--lane local|cloud] [--minutes N] [--wait-minutes N]
+  gpu-lock take --thread <name> --job <what> [--lane local|cloud|penpot] [--minutes N] [--wait-minutes N]
       Waits its turn, prints LOCKED, and holds the lock until `release` or the time limit
       (default 15 minutes, at most 240). For several commands, or the Blender MCP. It keeps
       running while it holds, so start it in the background, then use `wait`.
 
-  gpu-lock wait --thread <name> [--lane local|cloud] [--wait-minutes N]
+  gpu-lock wait --thread <name> [--lane local|cloud|penpot] [--wait-minutes N]
       Returns with LOCKED as soon as the thread's `take` holds the lock.
 
-  gpu-lock release --thread <name> [--lane local|cloud]
+  gpu-lock release --thread <name> [--lane local|cloud|penpot]
       Lets go of the thread's `take` (also one still waiting) and of a lock file it made by hand.
 
-  gpu-lock cancel --thread <name> [--lane local|cloud]
+  gpu-lock cancel --thread <name> [--lane local|cloud|penpot]
       Leaves the queue for every run and take of the thread, and stops its running jobs.
 
-  gpu-lock status [--lane local|cloud]
+  gpu-lock status [--lane local|cloud|penpot]
       Who holds each lock file, and who waits, in order.
 
 The local lane is the PC's card (gpu.lock); the cloud lane is the pod (gpu-cloud.lock and
-gpu-cloud-2.lock). The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
+gpu-cloud-2.lock); the penpot lane is the four local Penpot MCP copies (penpot-1.lock to
+penpot-4.lock: slot n is the MCP server penpot-n; docs/design/PENPOT.md). Without --lane, wait,
+release and cancel look at the GPU lanes only, and status shows every lane. The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
 and release is gpu-queue\\log.txt there.
 
 Exit codes: the command's own for `run`; 2 for a wrong command line; 3 when --wait-minutes ran
@@ -113,7 +115,13 @@ impl Opts {
         self.lane.unwrap_or(Lane::Local)
     }
 
+    /// The lanes `wait`, `release` and `cancel` look at: `--lane`, or else both GPU lanes.
     fn lanes(&self) -> Vec<Lane> {
+        self.lane.map_or_else(|| Lane::GPU.to_vec(), |lane| vec![lane])
+    }
+
+    /// The lanes `status` shows: `--lane`, or else every lane.
+    fn status_lanes(&self) -> Vec<Lane> {
         self.lane.map_or_else(|| Lane::ALL.to_vec(), |lane| vec![lane])
     }
 
@@ -198,7 +206,8 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
             "--lane" => {
                 let text = value()?;
                 opts.lane = Some(
-                    Lane::parse(&text).ok_or_else(|| Fail::usage(format!("--lane is local or cloud, not `{text}`")))?,
+                    Lane::parse(&text)
+                        .ok_or_else(|| Fail::usage(format!("--lane is local, cloud or penpot, not `{text}`")))?,
                 );
             }
             "--thread" => opts.thread = Some(value()?),
@@ -604,7 +613,7 @@ fn let_go(home: &Home, opts: &Opts, scope: Scope) -> Result<i32, Fail> {
 
 fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     let now = clock::now_secs();
-    for lane in opts.lanes() {
+    for lane in opts.status_lanes() {
         let view = queue::scan(home, lane, None);
         for (name, slot) in &view.slots {
             match slot {
@@ -742,9 +751,13 @@ mod tests {
     }
 
     #[test]
-    fn without_a_lane_status_and_release_look_at_both() {
+    fn without_a_lane_release_looks_at_the_gpus_and_status_at_every_lane() {
         let opts = parse(&args(&["--thread", "T"]), false).unwrap();
-        assert_eq!(opts.lanes(), Lane::ALL.to_vec());
+        assert_eq!(opts.lanes(), vec![Lane::Local, Lane::Cloud]);
+        assert_eq!(opts.status_lanes(), vec![Lane::Local, Lane::Cloud, Lane::Penpot]);
         assert_eq!(opts.lane(), Lane::Local);
+        let penpot = parse(&args(&["--thread", "T", "--lane", "penpot"]), false).unwrap();
+        assert_eq!(penpot.lanes(), vec![Lane::Penpot]);
+        assert_eq!(penpot.status_lanes(), vec![Lane::Penpot]);
     }
 }
