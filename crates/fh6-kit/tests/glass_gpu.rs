@@ -9,11 +9,13 @@
 
 use fh6_gpu::GpuContext;
 use fh6_kit::color::srgb_to_linear;
-use fh6_kit::optics::{fresnel_dielectric, ripple_slope, transmittance, view_through, Conductor, Dispersion, Profile};
+use fh6_kit::optics::{
+    contact_image_radius, fresnel_dielectric, ripple_slope, transmittance, view_through, Conductor, Dispersion, Profile,
+};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
     deg, vec2, Color, Environment, Gradient, Kit, LayerOptions, Layout, OpticalGlass, Painter, Piece, PlaneWave, Rect,
-    Ripple, Shape, StandingWaves, Tokens, Vec2,
+    RingLight, Ripple, Shape, StandingWaves, Tokens, Vec2,
 };
 
 const W: u32 = 640;
@@ -611,6 +613,125 @@ fn a_metal_reflects_by_its_complex_fresnel() {
         face_on[0] - face_on[2] > 0.2,
         "the tinted metal's channels differ: {face_on:?}"
     );
+}
+
+#[test]
+fn a_ring_light_shows_where_a_facet_mirrors_it() {
+    // optics.md §7, ring light. A mercury dome under the studio, with and without a ring 20° off
+    // axis lit from 10 o'clock round through 3 to 8 o'clock (−100° to 100°): the difference is
+    // the ring's radiance times the metal's Fresnel reflectance, exactly where the dome tilts
+    // 10° (half the ring's angle) towards a lit azimuth, and nothing elsewhere. A flat mirror
+    // never sees it, and the ring leaves the waves sharing its record untouched.
+    let (ctx, mut kit) = setup();
+    let radius = 200.0_f32;
+    let hg = Conductor::mercury();
+    let radiance = [0.6, 0.4, 0.2];
+    let ring = RingLight::new(deg(20.0), deg(3.0), radiance).arc(deg(-100.0), deg(100.0));
+    let mut shot = |name: &str, ring: RingLight, flat: bool| {
+        render(&mut kit, &ctx, name, |p| {
+            let mut metal = OpticalGlass::metal(hg);
+            metal.light = [0.0; 3];
+            metal.ring = ring;
+            p.layer(LayerOptions::glass(0.0), |p| {
+                if flat {
+                    p.fill(&Shape::circle(Vec2::ZERO, radius), metal);
+                } else {
+                    p.fill(
+                        &Shape::Blob {
+                            pieces: &[Piece::circle(Vec2::ZERO, radius).dome(radius, 0.0)],
+                            smooth: 0.0,
+                        },
+                        metal,
+                    );
+                }
+            });
+        })
+    };
+    let lit = shot("ring_light_dome", ring, false);
+    let unlit = shot("ring_light_dome_off", RingLight::default(), false);
+    let tilt_r = radius * ring.facet_tilt().sin();
+    for (pos, inside) in [
+        (vec2(tilt_r, 0.5), true),
+        (vec2(0.5, -tilt_r), true),
+        (vec2(0.5, tilt_r), true),
+        (vec2(-tilt_r, 0.5), false),
+        (vec2(tilt_r * 0.5, 0.5), false),
+        (vec2(tilt_r * 1.7, 0.5), false),
+    ] {
+        // The pixel's centre, which the shader shades.
+        let c = vec2(pos.x.floor() + 0.5, pos.y.floor() + 0.5);
+        let cos_t = (1.0 - (c.length() / radius).powi(2)).sqrt();
+        let fres = hg.reflectance(cos_t);
+        let (got, base) = (at(&lit, pos), at(&unlit, pos));
+        for ch in 0..3 {
+            let want = if inside { radiance[ch] * fres[ch] } else { 0.0 };
+            let diff = got[ch] - base[ch];
+            assert!(
+                (diff - want).abs() <= 0.01,
+                "{pos:?}, channel {ch}: ring adds {diff}, want {want}"
+            );
+        }
+    }
+    // A flat mirror looks straight back along the axis: no ring, pixel for pixel.
+    assert!(
+        shot("ring_light_flat", ring, true).pixels == shot("ring_light_flat_off", RingLight::default(), true).pixels,
+        "a flat mirror showed the ring"
+    );
+    // An empty arc is no light at all.
+    assert!(
+        shot("ring_light_empty", ring.arc(1.0, 1.0), false).pixels == unlit.pixels,
+        "an empty arc lit the dome"
+    );
+    // Under a uniform environment the ring is off, and the standing waves in the same record
+    // draw exactly as they do alone.
+    let mut waved = |name: &str, ring: RingLight| {
+        render(&mut kit, &ctx, name, |p| {
+            let mut metal = OpticalGlass::metal(hg);
+            metal.light = [0.0; 3];
+            metal.environment = Environment::Uniform;
+            metal.standing = StandingWaves::symmetric(Vec2::ZERO, 0.08, 3, 4.0, 0.3);
+            metal.ring = ring;
+            p.layer(LayerOptions::glass(0.0), |p| {
+                p.fill(&Shape::circle(Vec2::ZERO, radius), metal);
+            });
+        })
+    };
+    assert!(
+        waved("ring_light_waves", ring).pixels == waved("ring_light_waves_off", RingLight::default()).pixels,
+        "the ring changed the waves or lit a uniform environment"
+    );
+}
+
+#[test]
+fn a_contact_magnifier_magnifies_by_its_law() {
+    // optics.md §4, contact magnifier. A ×2.5 sapphire loupe (a hemisphere on a base) over a
+    // ramp: each pixel at radius r shows the ramp at the traced content radius x(r), dimmed by
+    // the Fresnel loss. Checked out to 0.7 R, where the surface tilts 44°; further out it also
+    // mirrors the plane around it (§7), which this check leaves to the CPU tests.
+    let (ctx, mut kit) = setup();
+    let radius = 100.0_f32;
+    let eta = Dispersion::SAPPHIRE.primaries()[1];
+    let profile = Profile::magnifier(radius, 2.5, eta).expect("×2.5 is reachable");
+    let img = render(&mut kit, &ctx, "contact_magnifier", |p| {
+        ramp_band(p, vec2(-radius, 0.0), vec2(radius, 0.0));
+        let glass = dark_sapphire().with_profile(profile);
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(&Shape::circle(Vec2::ZERO, radius), glass);
+        });
+    });
+    let ramp = |x: f32| ((x + radius) / (2.0 * radius)).clamp(0.0, 1.0);
+    for r in [0.5_f32, 10.5, 25.5, 40.5, 55.5, 65.5, 70.5] {
+        let x = contact_image_radius(&profile, radius, r, eta);
+        let loss = view_through(&profile, radius - r, vec2(1.0, 0.0), eta).reflectance;
+        let want = (1.0 - loss) * ramp(x);
+        let got = at(&img, vec2(r, 0.5))[1];
+        assert!(
+            (got - want).abs() <= 0.012,
+            "r = {r}: shader {got} vs traced {want} (x = {x})"
+        );
+    }
+    // The centre really magnifies: 40 px out shows the ramp only about 16 px out.
+    assert!(contact_image_radius(&profile, radius, 40.0, eta) < 17.0);
 }
 
 #[test]
