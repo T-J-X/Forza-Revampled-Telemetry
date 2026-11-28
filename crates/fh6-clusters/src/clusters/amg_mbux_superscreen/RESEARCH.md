@@ -227,6 +227,10 @@ So the wet road shows the clouds mirrored in the horizon, strong just under it a
 11. **Snow (winter, Alpine):** out of scope unless TJS asks. If snow sets the puddle flag, Auto would show rain in snow. Note that for the real-game check.
 12. **Drizzle versus downpour:** with a flag-only input the intensity can't be measured. Density follows the wetness level only.
 
+**Road logo perspective (28 Nov 11:45).** Chart: `research/road_logo_perspective.png`. The UK Traffic Signs Manual, chapter 5 (2018), section 1.6.4: "Because of the angle at which they are viewed, road markings appear heavily foreshortened. This effect is countered in the case of worded markings by elongating the legend." The US MUTCD 2003 Figure 3B-20 shows "ONLY" painted 2.4 m tall in elongated letters. (TSM section 11.7, with the UK letter heights, was not reached, so no heights are quoted from it.)
+
+On this dash's road (7 m wide, the lane mapping's 70 m of depth, `y = horizon + span·s²`), a logo painted at true proportions looks 0.12 to 0.15 times as tall as it is wide. Under the bezel that's a sliver. Board v5's squash of 0.34 at y 150 equals the logo painted **2.7 times longer along the road**, which is what real road legends do. So the decal is "painted" like a real road marking: elongated so it reads from the driver's eye. The squash eases from about 0.40 near the horizon to 0.33 at the road's foot, so in code it follows `squash(y) × 2.7` and is not a constant. The logo stays put (a painted mark on a moving road would scroll, but a scrolling logo would read as a glitch and break the static-luminance rule), so it's a fixed decal like a projected puddle light.
+
 **Rejected idea, 09:16.** TJS asked for the crescent mesh to change colour as the rev limiter, then withdrew it: "Actually no the portal is fine for that". The portal rings stay the rev counter and limiter.
 
 **Housing.** The OSD thread is adding `housing::shown(config, ClusterTheme::AmgMbuxSuperscreen)`, with MBUX dashes off by default. This dash draws an optional slab only when that returns true.

@@ -57,3 +57,18 @@ Feature inventory of the real display, with the tolerance the render must meet:
 Key frames of the sequence: the limiter is reached at frame 29 or 30, the strobe runs 30 to 41, the gear changes at 42.
 
 TJX's rejection patterns to check against named crops: (a) it looks nothing like the real car's display; (b) faint textures on vector shapes, or materials that show only at 2x zoom; (c) one slab with blobs stuck on, or a backing panel the real display does not have; (d) flat modern widgets instead of the "2027 future" bar; (e) murky, tinted or frosted glass (only the G-Force lens is glass here: dark smoked glass, like the real lens).
+
+
+## Real-game check C, this dash's list (written 28 Nov 11:45)
+
+At the PC with FH6 running, with UDP logging on (the packet logger, not the overlay alone):
+
+1. **Puddle flags in rain.** Drive 5 minutes on tarmac in rain, if FH6 has rain (unconfirmed; see RESEARCH "FH6's real weather"). Log `wheel_in_puddle_*` and count separate hits per minute. Auto expects one every 5 to 20 s. If it's rarer, lower the hit threshold or leave Auto off by default.
+2. **Ford test, dry day.** Cross one ford slowly and one fast, then splash through 2 to 3 puddles a minute apart. Wetness must stay under 0.35, so no rain shows.
+3. **Snow.** Drive the Alpine region and a winter off-road route. Does snow set the puddle flag? If it does, Auto would show rain in snow, which needs a rule.
+4. **Byte offsets.** On a capture, confirm the puddle flags at 132 to 147 read 0 or 1 (not garbage), and that the field list adds up (the official page sums to 323 of 324 bytes).
+5. **Slip angle sign.** In a left-hand drift, confirm `velocity_x` sign so the rain source slides to the side the car is travelling, not the opposite.
+6. **Speed units.** `speed_ms` is m/s (the sky drift and rain timing assume it). Check against the in-game speedo at a steady 60 mph (26.8 m/s).
+7. **Tyre temperatures.** Only if the warm-up idea goes ahead: log `TireTemp*` units (°F or °C) cold and after 3 hard laps.
+8. **Packets stop.** Pause, rewind and enter a menu while raining. Wetness must freeze, not decay or jump.
+9. **Look.** At 20, 60 and 120 mph in rain (or with the setting on Rain), confirm the streak fan, the beads, the wet road mirror and the logo sheen read from the seat, and that nothing flickers.
