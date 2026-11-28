@@ -8,8 +8,30 @@ This handover is written as the dash is built. The sections after the direction 
 - Board v2 (no slab) and its Blender plates: TJS, 07:41: "It looks nothing like how it should".
 - Board v3: measured from `w214_sport_full.jpg` and `w214_sport_tunnel.jpg`, imported into Penpot (page "07 · AmgMbuxSuperscreen", boards "v3 · <state>", 07:55), then the v3 plates and code (881a126). TJS, 08:17-08:19: "Okay so its still not 100% the same is it", "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter", "So many ideas you had when researching why am I doing this".
 - Board v4 (this build): the sky tunnel. The W214's signature parts stay (crescents, side scales, G-Force, Engine data, selector stack); the middle is TJS's idea plus the thread's own: a dusk sky with clouds inside the tunnel that drifts with the distance driven and leans with lateral G, twelve rings that light from the far end towards the driver as the rev counter (the nearest three red, strobing on the limiter), lane dashes, a sunset sky near the shift and a red wash under braking. The six shift segments, the disc and the rpm line on the crescents are gone. Penpot boards "v4 · <state>" (08:40), cloud plates d22a3f5 (SDXL sky, ring ribs, road), code 711db53. TJS on the first v4 render, 08:55: "It's so close to perfect".
+- Board v5 (planned, research done; code waits for the 4K library): TJS, 09:07: "The animated clouds should match the ingame weather so also rain would be cool as fuck or that I can turn on" and "And have the logo on the road"; 09:16: "Just don't lose the clouds they look sick and will animate nice" (the mesh-as-limiter idea of 09:16 was withdrawn: "Actually no the portal is fine for that"). Boards "v5 · <state>" are on Drive (five SVGs incl. `05_rain_cruise`), not yet in Penpot. Plan and physics: RESEARCH.md "Round v5".
 
 ## Direction check
+
+### Frozen expectations, round v5 (written 2026-11-28 12:12 UTC, before any v5 render exists)
+
+No v5 render has been made. The v5 board SVGs exist, and the v4 renders were seen. Rows 1, 2, 4, 5, 6, 8 and 10 carry over from round v4 unchanged. Row 3 is restated for the strobe that moved to the horizon line in v4's fixes. Nothing below is edited after this point.
+
+Rank order: (1) the engaged gear, and the ring rev counter's red zone with the horizon strobe on the limiter, (2) the speed, (3) the lit rings below the red zone and the rpm figure, (4) the torque and power scales, G-Force and boost, (5) the sky and its clouds, the rain, the crescents, the road, the road logo and labels.
+
+| # | Feature | Reference | Tolerance |
+|---|---|---|---|
+| 3 | The rings light back to front with rpm | board v5 | lit count within one ring of round(12 · rpm/limiter) in each state; the nearest three red and steady; on the limiter only the 4 px horizon line strobes, 3 frames on and 3 off |
+| 11 | The clouds stay in every weather | TJS 09:16 | the sky plate visible above the horizon in all five states; in `05_rain_cruise` dimmed by a third at most, clouds still read without zoom |
+| 12 | Rain streaks fan from the physical source | RESEARCH "Rain from real physics" | in `05_rain_cruise` (96 mph) the fan's source within ±15 px of 42 px above the horizon; every streak inside the tunnel circle; no streak brighter than the speed digits |
+| 13 | The wet road mirrors the sky | RESEARCH Fresnel table | in rain the mirrored clouds visible just under the horizon, and the mirror's brightness falling by at least 4x from 5 px to 120 px below the horizon; none in the four dry states |
+| 14 | Beads on the near ribs | board v5 | in rain only, below the horizon, none over the rpm or speed digits |
+| 15 | The logo on the road | board v5, RESEARCH "Road logo perspective" | centred at y 150 ±6, squash 0.30 to 0.38, the car's own logo (never an AMG or Mercedes mark); `static` p95 under 20%; glossier (higher peak) in rain than dry |
+| 16 | No bottom-left logo box | board v5 | nothing drawn in the old logo zone |
+| 17 | Housing off by default | `housing::shown` | default config: `stretch` shows no slab edge; with `Housing: {"AmgMbuxSuperscreen": true}` the slab draws, and nothing else moves |
+| 18 | The weather setting | RESEARCH "What follows for Auto" | Clear shows no rain at any wetness; Rain shows it at zero wetness; Auto follows wetness with hysteresis (unit tests, not renders) |
+| 19 | Rain never flashes | WCAG 2.3.1 | `flash` over a rain sequence lists no flashing area from streaks or beads (motion, not flashing) |
+
+Key frames: as round v4. A rain review sequence is new and needs a review state, so it's a shared change to `review.rs` scenarios: ask the coordinator. Without it, rows 12, 13, 14 and 19 are answered from a dash-local test render and marked as such. TJX's rejection patterns (a) to (f) as below, plus (g): losing or flattening the clouds.
 
 ### Frozen expectations, round v4 (written 2026-11-28 08:57 UTC)
 
