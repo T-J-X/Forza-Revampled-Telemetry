@@ -126,6 +126,8 @@ pub enum RowId {
     Cluster,
     /// The edited view's dash draws its housing (shown only for a dash that has one).
     Housing,
+    /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
+    Weather,
     /// mph / km/h.
     SpeedUnit,
     /// kW / hp.
@@ -448,8 +450,12 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
         Tab::Cluster => {
             r.push(RowId::EditView);
             r.push(RowId::Cluster);
-            if fh6_clusters::housing::has_housing(theme_for_view(ctx.cfg, ctx.edit.view)) {
+            let theme = theme_for_view(ctx.cfg, ctx.edit.view);
+            if fh6_clusters::housing::has_housing(theme) {
                 r.push(RowId::Housing);
+            }
+            if fh6_clusters::weather::supported(theme) {
+                r.push(RowId::Weather);
             }
             for id in [
                 RowId::SpeedUnit,
@@ -523,6 +529,7 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
 pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
     match row {
         RowId::EditView
+        | RowId::Weather
         | RowId::SpeedUnit
         | RowId::PowerUnit
         | RowId::LimiterStyle
@@ -564,6 +571,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::EditView => "Edit view",
         RowId::Cluster => "Cluster",
         RowId::Housing => "Housing",
+        RowId::Weather => "Weather",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
         RowId::ShiftPoint => "Shift point",
@@ -644,6 +652,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::EditView => "The live view follows the view you edit",
         RowId::Cluster => "Left and right browse every cluster",
         RowId::Housing => "Off: the dash floats on black",
+        RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Where the shift lights reach the last stage",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
         RowId::FactorySwatches => "From the car's brand colours",
@@ -801,6 +810,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         RowKind::Toggle => out.write_str(if toggle_value(row, cfg, edit.view) { "On" } else { "Off" }),
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
+            RowId::Weather => out.write_str(cfg.weather().name()),
             RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
             RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
                 SpeedUnit::Mph => "mph",
@@ -975,10 +985,15 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             set_theme_for_view(cfg, edit.view, next);
             Effect {
                 changed: true,
-                // The Housing row comes and goes with the dash.
-                rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next),
+                // The Housing and Weather rows come and go with the dash.
+                rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
+                    || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next),
                 ..Effect::default()
             }
+        }
+        RowId::Weather => {
+            cfg.weather = cfg.weather().step(d);
+            Effect::CHANGED
         }
         RowId::SpeedUnit => {
             cfg.speed_unit = match cfg.speed_unit {
@@ -1051,6 +1066,7 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
 mod tests {
     use super::*;
     use crate::fit::ConfigOnlyFit;
+    use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
@@ -1094,6 +1110,53 @@ mod tests {
         let mut line = Line::new();
         format_value(RowId::ClusterHeight, ctx(&cfg, &edit), &mut line);
         assert_eq!(line.as_str(), "-4 px");
+    }
+
+    #[test]
+    fn weather_row_shows_for_a_dash_with_weather_and_steps_the_global_choice() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Weather)
+        };
+        cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
+        assert!(!has_row(&cfg, &edit), "no weather, no row");
+
+        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.rows, "the row list changes with the dash");
+        assert!(has_row(&cfg, &edit));
+        let order = rows(Tab::Cluster, ctx(&cfg, &edit));
+        let at = |id| order.as_slice().iter().position(|r| *r == id);
+        assert_eq!(at(RowId::Weather), at(RowId::Housing).map(|i| i + 1), "after Housing");
+
+        let mut line = Line::new();
+        format_value(RowId::Weather, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Auto");
+        let e = adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && !e.rows);
+        assert_eq!(cfg.weather(), WeatherMode::Clear);
+        adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        format_value(RowId::Weather, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Rain");
+        adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.weather(), WeatherMode::Auto, "wraps");
+        adjust(RowId::Weather, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "left steps back");
+        assert_eq!(label(RowId::Weather, &fit), "Weather");
+        assert_eq!(kind(RowId::Weather, &fit), RowKind::Choice);
+        assert!(help(RowId::Weather, &edit).is_some());
     }
 
     #[test]
