@@ -6,7 +6,7 @@
 
 **Where the code is:**
 - `crates/fh6-kit/src/optics.rs` is the CPU reference: one pure function per equation, each with a unit test against a known value ([§13](#13-tests)).
-- `crates/fh6-kit/src/shaders/shape.wgsl` (`optic_glass`) evaluates the same equations per pixel.
+- `crates/fh6-kit/src/shaders/shape.wgsl` (`optic_glass`) evaluates the same equations per pixel, for glass and for metal (`OpticalGlass::metal`).
 - `crates/fh6-kit/tests/glass_gpu.rs` compares rendered pixels with the CPU reference and runs the conservation checks on the GPU.
 
 ---
@@ -43,6 +43,8 @@ A material known only by $n_d$ and $V_d$ uses the two-term Cauchy form $n(\lambd
 $$B = \frac{n_d - 1}{V_d\,(\lambda_F^{-2} - \lambda_C^{-2})}, \qquad A = n_d - \frac{B}{\lambda_d^2}$$
 
 Cauchy holds for normal dispersion in the visible range only [S6]. For N-BK7 it stays within 0.001 of the Sellmeier index from 440 to 660 nm (tested).
+
+**Borosilicate 3.3** (the tubes and the ampoule of `KineticLiquidMetal`, a lab instrument's glass) is known by its two catalogue lines only, so it uses the Cauchy fit above through `Dispersion::from_abbe(1.4714, 66.0)`. SCHOTT gives BOROFLOAT 33 an index $n_d$ = 1.47140 and a principal dispersion $n_F - n_C$ = 71.4 × 10⁻⁴, so $V_d$ = 0.47140 / 0.00714 = 66.0, and a density of 2.23 g cm⁻³ [S29]. Its $R_0$ is 3.6%.
 
 **Water** (the rippled surface that the liquid-light caustic of `tools/asset-forge` is traced through) is used at one index only, $n = 1.333$: the tabulated value at 550 and 575 nm for liquid water at 25 °C [S23]. The same table gives 1.339 at 400 nm and 1.331 at 700 nm; [§5](#5-dispersion) says why one index is enough there.
 
@@ -81,6 +83,16 @@ $$\eta(r) = A\,e^{-x^2}\cos(2\pi x), \qquad x = \frac{r - R}{\lambda}, \qquad \f
 
 with amplitude $A$, wavelength $\lambda$ and ring radius $R$ (animated outwards). The packet is a Gaussian-windowed cosine, a Gabor function [S26]. It is a shape chosen to look like the ring of waves that a drop sends across a liquid surface (the Cauchy–Poisson problem [S27]), not a solution of the capillary-wave equation, so its height and wavelength are design values held to the slope limit below. The surface is $h + \eta$, so the normal becomes $\mathbf n \propto (-\nabla h - \nabla\eta,\ 1)$ and everything after it (reflection, refraction, the highlight) follows without a special case. The steepest slope is about $2\pi A/\lambda$. Through a depth $D = H + b$ of glass a slope $\theta$ moves what lies under it by $D\tan(\theta - \theta_t)$ with $\sin\theta_t = \sin\theta / n$, so a wave over a numeral is kept under 5° (tested on the CPU and against the shader).
 
+**Standing waves.** A liquid shaken up and down at frequency $f$ breaks into Faraday waves: a standing pattern at $f/2$ whose surface is a sum of plane waves sharing one wavenumber [S33]. The kit adds that sum to the height (`StandingWaves`, beside the ripple), with up to six waves:
+
+$$\zeta(\mathbf p) = \sum_{i=1}^{N \le 6} A_i \cos\bigl(k\,\mathbf e_i \cdot (\mathbf p - \mathbf c) + \varphi_i\bigr), \qquad \nabla\zeta = -\sum_i k A_i\,\mathbf e_i \sin\bigl(k\,\mathbf e_i \cdot (\mathbf p - \mathbf c) + \varphi_i\bigr)$$
+
+with unit directions $\mathbf e_i$, amplitudes $A_i$, phases $\varphi_i$, one wavenumber $k = 2\pi/\lambda$ and a centre $\mathbf c$. The gradient is exact, one sine and cosine per wave per pixel, so no texture or flipbook is involved and $k$, $A_i$ and $\varphi_i$ may change every frame. Two waves 90° apart give squares, three 120° apart hexagons, and six 30° apart a twelve-fold quasi-pattern: the patterns Faraday waves select [S33]. Each is unchanged by a turn of 90°, 60° or 30° about $\mathbf c$ (tested). A post pinned at the centre holds the surface still around it, so the height is eased in from a still radius $R_s$ over a band $W$:
+
+$$\eta = w(r)\,\zeta, \qquad w = s^2(3 - 2s), \quad s = \mathrm{clamp}\Bigl(\frac{r - R_s}{W}, 0, 1\Bigr), \qquad \nabla\eta = w\,\nabla\zeta + \zeta\,w'(r)\,\hat{\mathbf r}$$
+
+$w$ is $C^1$, so neither the height nor the normal has a crease at the band's edges. The normal follows as for the ripple, $\mathbf n \propto (-\nabla h - \nabla\eta,\ 1)$. The waves also turn the normal inside a pixel, by the second derivatives $-k^2 \sum_i A_i \cos(\ldots)\,\mathbf e_i \mathbf e_i^{\mathsf T}$ (the ease is taken as constant across a pixel); the shader adds that change to the pixel footprint of [§7](#7-specular-light), so a short wavelength on a mirror widens its highlights instead of breaking them into flickering dots. The amplitude, like the ripple's, scales with materialise. Its steepest slope is at most $k \sum_i |A_i|$ outside the still band and $\sum_i |A_i|\,(k + 1.5/W)$ inside it ($w'$ peaks at $1.5/W$); over a numeral seen through glass, the same 5° limit as the ripple applies. The shader takes $|k| \le 64$ and $|A_i| \le 10^4$, so the second derivatives stay finite.
+
 **Materialise.** A piece appears by scaling $H$ and $b$ from 0 to their values. Lensing and highlights grow in; opacity is never ramped.
 
 ## 3. Fresnel reflectance
@@ -94,6 +106,27 @@ $$\cos\theta_t = \sqrt{1 - \frac{\sin^2\theta_i}{\eta^2}}, \quad r_\parallel = \
 - Sapphire reflects 7.7% face-on, the same at 45° to within a point, and everything at grazing incidence. That rise is what draws the rim of a piece.
 
 **Schlick's approximation** [S8], $F \approx R_0 + (1 - R_0)(1 - \cos\theta_i)^5$, is allowed only where the exact form is too costly. For the three materials above it is within 0.04 of the exact value, worst near 85° (tested). The glass shader uses the exact form.
+
+### Conductors: mercury
+
+A metal has a complex index $\tilde n = n + ik$, the square root of its permittivity $\varepsilon = \varepsilon_1 + i\varepsilon_2$. With $|\varepsilon| = \sqrt{\varepsilon_1^2 + \varepsilon_2^2}$ [S7]:
+
+$$n = \sqrt{\tfrac12\bigl(|\varepsilon| + \varepsilon_1\bigr)}, \qquad k = \sqrt{\tfrac12\bigl(|\varepsilon| - \varepsilon_1\bigr)}$$
+
+The Fresnel equations of the dielectric case hold with $\eta$ replaced by $\tilde n$ (complex arithmetic, unpolarised average of $|r_\parallel|^2$ and $|r_\perp|^2$); face-on they reduce to
+
+$$R_0 = \frac{(n - 1)^2 + k^2}{(n + 1)^2 + k^2}$$
+
+- Liquid mercury at 2.27 eV (546 nm, the green mercury line) has $\varepsilon = -18.46 + 13.50\,i$ [S30], so $n$ = 1.485, $k$ = 4.546 and $R_0$ = 0.779. The same paper's Drude fit gives 0.765 ± 0.008 there.
+- A conductor's reflectance dips only a little near its principal angle (no Brewster zero; mercury stays above 0.7) and reaches 1 at grazing incidence. A liquid-metal dash weights the studio its mercury mirrors by this curve (78% head-on, 100% at the edge), so the metal is a mirror of a measured strength, never a flat grey.
+- **Per channel.** Like a dielectric ([§5](#5-dispersion)), a metal is evaluated at the three channel wavelengths, 611, 549 and 464 nm, with $n$ and $k$ interpolated linearly in measured tables: liquid mercury [S31] and chromium [S32] (`optics::Metal`). Mercury there is $(n, k)$ = (1.86, 5.09), (1.55, 4.64), (1.13, 3.98) and reflects 0.781, 0.779 and 0.779 face-on: a neutral white, because $n$ and $k$ rise together with wavelength. Chromium reflects 0.55 to 0.56.
+- **The shader's form.** The shader evaluates the same reflectance without complex numbers [S7]: with $t = n^2 - k^2 - \sin^2\theta$, $a^2 + b^2 = \sqrt{t^2 + 4n^2k^2}$ and $a = \sqrt{(a^2 + b^2 + t)/2}$,
+
+$$R_s = \frac{a^2 + b^2 - 2a\cos\theta + \cos^2\theta}{a^2 + b^2 + 2a\cos\theta + \cos^2\theta}, \qquad R_p = R_s\,\frac{(a^2 + b^2)\cos^2\theta - 2a\cos\theta\sin^2\theta + \sin^4\theta}{(a^2 + b^2)\cos^2\theta + 2a\cos\theta\sin^2\theta + \sin^4\theta}, \qquad F = \tfrac12(R_s + R_p)$$
+
+  It agrees with the complex form within 1e-4 at every angle for $n$ from 0.05 to 3.2 (tested).
+- **What a metal pixel shows.** A metal transmits nothing; what it does not reflect it absorbs within nanometres. So [§8](#8-what-one-pixel-of-glass-shows) loses its transmitted term, $L_c = F_c\,E_c(\mathbf r) + S_c$, with the conductor's $F$ in the key light's lobe too, and the piece is opaque ($a = 1$): it shows black where it mirrors black, so off pixels stay off. Refraction, absorption and frost do not apply.
+- Code and tests: `crates/fh6-kit/src/optics.rs` (`Conductor`, `Metal`, `index_from_permittivity`, `fresnel_conductor`, `fresnel_conductor_real`); `OpticalGlass::metal` draws it.
 
 ## 4. Refraction through a piece
 
@@ -112,6 +145,19 @@ What follows from this, with no further tuning:
 - On the bevel the ray bends inwards, so the edge shows content from further inside the piece. At the rim the displacement is $b\sqrt{\eta^2 - 1}$: 1.46 $b$ for sapphire (tested).
 - A hemisphere magnifies what is under its centre by its index, 1.77× for sapphire (tested). This is the known behaviour of a hemispherical contact magnifier.
 - Radiance is not scaled by the magnification. Along a refracted path $L / n^2$ is conserved [S9], and the content plane is inside the glass on both ends of the comparison, so a magnified numeral is larger, not brighter.
+
+**Contact magnifier.** A lens resting on what it shows (a reading stone, a dome magnifier, a watch's date lens [S34]) is this contact model with a round outline. Its top is a sphere of radius $R$ at the vertex and the plane lies a depth $t$ below the vertex. One refracting surface with the object in the glass [S28], $n/t + 1/s' = (n - 1)/R$, gives the virtual image at $s' = tR / ((n - 1)t - nR)$ and the lateral magnification
+
+$$m = -\frac{n\,s'}{t} = \frac{n}{n - (n - 1)\,t/R}, \qquad t = R\,\frac{n\,(1 - 1/m)}{n - 1}$$
+
+- A hemisphere on the page ($t = R$) magnifies by $n$: 1.7682 for sapphire (the test above).
+- The aplanatic depth, $t = R(1 + 1/n)$, puts the object $R/n$ beyond the centre of the sphere, where it is imaged free of spherical aberration at $nR$ [S35], and magnifies by $n^2$: 3.1265 for sapphire.
+- Sapphire gives ×2.5 at $t/R$ = 1.3811. The image stays virtual while $t/R < n/(n - 1)$, 2.3018 for sapphire.
+- The kit builds such a lens as `Profile::magnifier(radius, m, n)`. From ×1 to ×$n$ it is an oblate dome with no base: for $k = 2$ the cross-section is an ellipse whose vertex radius is $w^2/H$, so $H = w\sqrt{n(1 - 1/m)/(n - 1)}$. From ×$n$ on it is a hemisphere ($H = w = R$) on a base $b = t - R$. The Liquid Glass pilot's gear dome ($w$ 160, $H$ 72, $b$ 24) gives 1.133 by this law, its measured "about 1.15".
+- **Only a round outline magnifies both ways.** The surface comes from the distance to the outline (§2), so along the straight middle of a capsule, rounded rectangle or ellipse it is a cylinder: it magnifies across the long axis and not along it.
+- **Away from the centre** the law is paraxial and the trace (`contact_image_radius`, Snell at the top and straight to the plane, as the shader does) takes over. At ×2.5 the radial magnification $dr/dx$ stays within 2.5% of the centre value out to $0.8R$, the most even field of any sapphire contact dome (×2.4: 6.9%). From ×2.75 on the view folds: the content radius $x(r)$ stops growing at some $r_f$, and from there to the rim the lens shows a thin mirrored band of what it already showed. ×2.8 folds at $0.98R$, inside the rim's own reflection; ×$n^2$ folds at $0.903R$ (`contact_fold_radius`). The rim still shows the plane $b\sqrt{n^2 - 1}$ in from the edge.
+
+**A moving lens.** Under a lens of magnification $m$ centred at $c$, a scale point $x$ is seen at $c + m(x - c)$. With $x$ fixed and the lens moving at $v$, the image moves at $(1 - m)\,v$: backwards through a magnifier, 1.5 times the lens's speed at ×2.5. Over an exposure $\Delta t$ (a frame, or the eye's integration time) a point draws a streak $|1 - m(r)|\,v\,\Delta t$ long along the direction of travel, shorter towards the rim where $m$ is lower. The kit draws one frame at a time and blurs nothing by itself; a dash that wants the streak draws it from this length (`moving_lens_image_velocity`, `moving_lens_smear`).
 
 ## 5. Dispersion
 
@@ -159,6 +205,16 @@ and reflects the environment radiance $E_c(\mathbf r)$ weighted by $F_c$. The en
 | Sky | above, soft | up to 0.1 | a faint lift on edges that face up |
 
 A face tilted $\theta$ mirrors the direction $2\theta$ off the view axis. The rendered map is black within 44° of the axis (fading in by 45°, short of the key's nearest edge at 45.4°), so every face tilted less than 22° mirrors black and the numerals under it keep their contrast; the analytic studio has only its faint sky there (radiance at most 0.1). Every light is a long strip: a short card shows as a card wherever a ripple holds a rim's tilt still for a few frames.
+
+**Ring light.** A Faraday-wave photograph is lit by a ring of lamps round the dish, with the camera on the axis: Edwards and Fauve used 30 lamps on a 14.5 cm radius with the camera 128 to 165 cm above, so the ring sat 5.0° to 6.5° off the axis; in Kudrolli and Gollub's rig the bright facets were those sloped 4.2°, which mirror a ring 8.4° off it [S33][S36]. The studio is dark there, so a gentle wave field would mirror black under it. `OpticalGlass::ring` (`RingLight`) adds that ring: a band of angular width $w$ on the cone $\alpha$ off the view axis, lit over the screen azimuths $\phi_0$ to $\phi_1$ (clockwise from 3 o'clock) with radiance $L_c$. Since a face tilted $\theta$ towards azimuth $\psi$ mirrors $\mathbf r$ at $2\theta$ off the axis and at the same azimuth $\psi$, the ring lights exactly the facets tilted
+
+$$\theta = \alpha/2 \pm w/4 \quad\text{towards}\quad \phi_0 \le \psi \le \phi_1,$$
+
+and the pixel shows $F_c\,L_c$ there. Both the band and the arc are box-filtered over the pixel's footprint $s$ (half the patch width on the environment, at least $5\times10^{-4}$ rad): with $x = \arccos r_z - \alpha$,
+
+$$\text{band} = \frac{\operatorname{clamp}(x + w/2,\,-s,\,s) - \operatorname{clamp}(x - w/2,\,-s,\,s)}{2s},$$
+
+and the arc the same in azimuth with half width $s/\sin\alpha$. The filter keeps the ring's light: across the ring the band integrates to $w$ at any footprint, and its peak is $\min(1, w/2s)$, so a ring thinner than the footprint dims rather than breaking into dots (tested). An arc of a whole turn or more is the full ring, one of 0 or less is dark. The ring is fixed to the screen (it does not turn with the environment), adds to the studio or the map, not the uniform field, and is scaled by the environment gain. It costs one record (shared with the standing waves) and per pixel an arccosine, plus an arctangent when the arc is not the full ring.
 
 **The plane under the piece.** A mirrored ray with $r_z < 0$ meets the screen itself, a distance $(h + b)\,\lVert\mathbf r_{xy}\rVert / (-r_z)$ away, and the surface mirrors what is drawn there. The studio behind the plane of the screen is never seen.
 
@@ -279,15 +335,19 @@ All in `crates/fh6-kit/src/optics.rs` unless a file is named.
 | §2 profile | `hemisphere_profile` | A radius-50 sphere: height 40 and normal (0.6, 0, 0.8) at 20 in |
 | §2 smooth union | `shape.rs`: `smooth_union_properties`, `two_outlines_touch_at_the_stated_blend_length` | Order independence, never above the plain union, bounded by $k \ln N$; two fronts meet at $k = g / (2 \ln 2)$ |
 | §2 surface waves | `a_ripple_is_a_packet_with_the_stated_slope`; `tests/glass_gpu.rs`: `a_ripple_bends_only_where_it_stands` | The slope is the derivative of the height; still three wavelengths away; the shader's displaced ramp against Snell's law within 0.012 |
+| §2 standing waves | `symmetric_waves_keep_their_rotational_symmetry`, `standing_wave_gradient_is_the_derivative_of_the_height`, `the_still_zone_pins_the_centre`, `zero_amplitude_is_a_still_surface`; `tests/glass_gpu.rs`: `standing_waves_bend_by_their_exact_slope`, `still_standing_waves_are_the_still_surface` | 2, 3 and 6 waves unchanged by 90°, 60° and 30° turns; gradient and second derivatives against central differences within 1e-4; zero height and slope inside the still radius, a $C^1$ ease; the shader's displaced ramp against Snell's law within 0.012; zero amplitude or a whole-piece still zone writes the flat piece's exact pixels, glass and metal |
 | §3 Fresnel | `fresnel_known_values`, `fresnel_matches_the_sine_tangent_form` | 4% at $n$ = 1.5; Brewster's angle; total internal reflection; the sine-tangent form |
 | §3 Schlick | `schlick_stays_within_its_stated_error` | Within 0.04 of exact |
+| §3 conductors | `mercury_from_its_permittivity`, `conductor_fresnel_limits_and_its_real_form`, `metal_tables_interpolate_and_clamp`; `tests/glass_gpu.rs`: `a_metal_reflects_by_its_complex_fresnel` | $n$ 1.485, $k$ 4.546 from $\varepsilon$; $R_0$ 0.779 from $\varepsilon$ and from the table; above 0.7 at every angle; $k = 0$ is the dielectric; 1 at grazing; the real form; the shader per channel within 0.01 on a dome, for mercury and for a metal whose three channels differ, opaque, nothing under it showing |
 | §4 Snell | `refraction_obeys_snell` | $\eta\sin\theta_t = \sin\theta_i$; reversibility; the critical angle |
 | §4 contact model | `a_hemisphere_on_a_page_magnifies_by_its_index`, `the_flat_top_shows_what_is_under_it_unbent` | 1.77× magnification; zero displacement under the flat top; $b\sqrt{\eta^2 - 1}$ at the rim |
+| §4 contact magnifier | `contact_magnifier_law_known_values`, `a_traced_magnifier_matches_the_law`, `the_flattest_field_and_the_fold`, `a_sliding_lens_runs_its_image_backwards`; `tests/glass_gpu.rs`: `a_contact_magnifier_magnifies_by_its_law` | $n$ at $t = R$, $n^2$ = 3.1265 at the aplanatic depth, ×2.5 at $t/R$ 1.3811, no virtual image past $n/(n-1)$; the pilot dome 1.133; the traced `Profile::magnifier` from ×1.15 to ×3 matches the law at the centre; ×2.5 within 2.5% to $0.8R$ and no fold, ×2.8 folds at 0.98 to 0.99 $R$, ×$n^2$ at 0.90 to 0.91 $R$; the rim rule; image velocity $(1 - m)v$; the shader's ×2.5 loupe against the trace within 0.012 out to $0.7R$ |
 | §5 dispersion | `index_falls_with_wavelength_in_the_visible`, `channel_wavelengths_are_the_srgb_dominant_wavelengths` | Blue > green > red; 611, 549 and 464 nm within 2 nm |
 | §5 colour | `colour_matching_fit_and_matrix` | Equal-energy white has $X = Y = Z$; D65 maps to (1, 1, 1) |
 | §6 absorption | `beer_lambert` | 0.5 at the reference depth, 0.25 at twice it |
 | §7 GGX | `ggx_is_normalised`, `ggx_lobe_never_reflects_more_than_arrives` | $\int D\cos\theta\,d\omega = 1$; albedo ≤ 1 |
 | §7 pixel footprint | `the_normal_turns_at_the_profile_curvature`, `the_footprint_filter_widens_and_clamps` | $-1/(Rs	heta)$ on a sphere and the finite difference of the normal on four profiles; $sigma^2 = 1/2pi$, the clamp at 0.18 |
+| §7 ring light | `paint.rs`: `a_ring_light_lights_its_cone_and_its_arc`, `a_ring_light_keeps_its_light_under_any_footprint`; `scene.rs`: `fingerprint_follows_the_standing_waves_record`; `tests/glass_gpu.rs`: `a_ring_light_shows_where_a_facet_mirrors_it` | Lit on the cone and inside the arc only, half lit at an arc's end, an arc through 3 o'clock, a whole turn is the full ring, an empty or reversed arc is dark; the band integrates to $w$ within 0.2% and peaks at $\min(1, w/2s)$ for footprints of 0° to 12°; the arc changes the frame; on a mercury dome the ring adds $F_c L_c$ within 0.01 where the dome tilts $\alpha/2$ towards a lit azimuth and nothing elsewhere; a flat mirror and an empty arc are unchanged pixel for pixel; the waves sharing its record draw unchanged |
 | §7 key light on the GPU | `tests/glass_gpu.rs`: `highlights_follow_the_light` | The highlight sits where the half vector meets the normal and moves with the light |
 | §8 conservation | `reflection_plus_transmission_is_one`; `tests/glass_gpu.rs` | $R + T = 1$ at every angle; invisible glass in a uniform field |
 | §9 thin film | `thin_film_known_values`, `a_quarter_wave_coating_reflects_purple_not_a_guessed_hex` | 0, 1.26% and the bare interface; the slab closed form; green is the minimum |
@@ -327,5 +387,17 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S26]** D. Gabor, "Theory of communication. Part 1: The analysis of information", Journal of the Institution of Electrical Engineers, Part III, 93(26), 429-441 (1946), https://doi.org/10.1049/ji-3-2.1946.0074 (harmonic oscillations modulated by a Gaussian "probability pulse").
 - **[S27]** H. Lamb, *Hydrodynamics*, 6th edition, Cambridge University Press (1932), chapter IX, "Surface waves" (pp. 363-475), which treats the waves that spread from a local disturbance (the Cauchy-Poisson problem).
 - **[S28]** E. Hecht, *Optics*, 5th edition, Pearson (2017), chapter 5, refraction at a spherical surface: a surface of radius $R$ from air into a medium of index $n$ brings parallel light to a focus $nR/(n - 1)$ behind it.
+
+- **[S29]** SCHOTT, "BOROFLOAT® technical details", optical data (reference values): refraction index $n_d$ (587.6 nm) 1.47140, dispersion $n_F - n_C$ 71.4 × 10⁻⁴; density 2.23 g/cm³ at 25 °C. https://www.schott.com/en-gb/products/borofloat/technical-details (read 2026-11-28).
+- **[S30]** H. Arakawa, T. Inagaki and M. W. Williams, "Optical properties of metals by spectroscopic ellipsometry", Surface Science 96, 248 (1980), quoting the liquid-mercury permittivity of R. S. Smith and R. R. Stromberg, J. Opt. Soc. Am. 56, 1539 (1966). https://www.osti.gov/servlets/purl/6018359 (read 2026-11-28).
+
+- **[S31]** T. Inagaki, E. T. Arakawa and M. W. Williams, "Optical properties of liquid mercury", Physical Review B 23, 5246 (1981), https://doi.org/10.1103/PhysRevB.23.5246; the $n$, $k$ table as published in the refractiveindex.info database (CC0), https://refractiveindex.info/?shelf=main&book=Hg&page=Inagaki (read 2026-11-28).
+- **[S32]** P. B. Johnson and R. W. Christy, "Optical constants of transition metals: Ti, V, Cr, Mn, Fe, Co, Ni, and Pd", Physical Review B 9, 5056 (1974), https://doi.org/10.1103/PhysRevB.9.5056; the $n$, $k$ table as published in the refractiveindex.info database (CC0), https://refractiveindex.info/?shelf=main&book=Cr&page=Johnson (read 2026-11-28).
+- **[S33]** M. Faraday, "On a peculiar class of acoustical figures; and on certain forms assumed by groups of particles upon vibrating elastic surfaces", Philosophical Transactions of the Royal Society 121, 299-340 (1831), https://doi.org/10.1098/rstl.1831.0018 (the waves at half the driving frequency); W. S. Edwards and S. Fauve, "Patterns and quasi-patterns in the Faraday experiment", Journal of Fluid Mechanics 278, 123-148 (1994), https://doi.org/10.1017/S0022112094003642 (squares, hexagons and the twelve-fold quasi-pattern as sums of standing plane waves of one wavenumber).
+
+- **[S34]** Wikipedia, "Dome magnifier" (a plano-convex lens whose flat face lies on the page, 1.8× to 6×), https://en.wikipedia.org/wiki/Dome_magnifier, and "Reading stone" (an approximately hemispherical lens placed over text), https://en.wikipedia.org/wiki/Reading_stone (read 2026-11-28 by the VernierLoupe research, `crates/fh6-clusters/src/clusters/vernier_loupe/RESEARCH.md`).
+- **[S35]** M. Born and E. Wolf, *Principles of Optics*, 7th edition, Cambridge University Press (1999), chapter 4, "Geometrical theory of optical imaging": the aplanatic points of a refracting sphere (an object $R/n$ beyond the centre is imaged free of spherical aberration at $nR$). Cited for the form of the result; the section number was not checked.
+
+- **[S36]** A. Kudrolli and J. P. Gollub, "Patterns of spatiotemporal chaos in parametrically forced surface waves: a systematic survey at large aspect ratio", Physica D 97, 133-154 (1996), §3 (the ring of lamps round the dish, the camera on its axis, bright where the surface slopes 4.2°), https://pdodds.w3.uvm.edu/files/papers/others/1996/kudrolli1996b.pdf (as read by the FaradayMandala research); Edwards and Fauve [S33] §3 for their ring of 30 lamps.
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).

@@ -311,16 +311,18 @@ if ! comfy_pid >/dev/null; then
   log "starting ComfyUI"
   cd /workspace/ComfyUI || fail "ComfyUI is not installed"
   # 9>&- : ComfyUI must not inherit the lock, or it would hold it for as long as it runs.
-  # It leaves part of the card free for Blender jobs of a run that shares the pod, and the
-  # files it writes stay on this pod's own disk.
-  mkdir -p /root/comfy/output /root/comfy/input
-  setsid nohup /workspace/venv/bin/python main.py --listen 127.0.0.1 --port __COMFY_PORT__ --reserve-vram __RESERVE_GB__ --output-directory /root/comfy/output --input-directory /root/comfy/input --temp-directory /root/comfy > /workspace/forge/comfyui.log 2>&1 < /dev/null 9>&- &
+  # It leaves part of the card free for Blender jobs of a run that shares the pod. Every file
+  # it writes stays on this pod's own disk: its outputs, its log, and its user folder with the
+  # settings and the database, since the pods of the pool share /workspace and two of them
+  # writing one file there would spoil it.
+  mkdir -p /root/comfy/output /root/comfy/input /root/comfy/user
+  setsid nohup /workspace/venv/bin/python main.py --listen 127.0.0.1 --port __COMFY_PORT__ --reserve-vram __RESERVE_GB__ --output-directory /root/comfy/output --input-directory /root/comfy/input --temp-directory /root/comfy --user-directory /root/comfy/user > /run/forge/comfyui.log 2>&1 < /dev/null 9>&- &
 fi
 n=0
 until curl -fsS -m 3 http://127.0.0.1:__COMFY_PORT__/system_stats >/dev/null 2>&1; do
   n=$((n + 1))
-  if [ "$n" -gt 180 ]; then fail "ComfyUI did not answer within 6 minutes (see /workspace/forge/comfyui.log)"; fi
-  if [ "$n" -gt 5 ] && ! comfy_pid >/dev/null; then fail "ComfyUI stopped while starting (see /workspace/forge/comfyui.log)"; fi
+  if [ "$n" -gt 180 ]; then fail "ComfyUI did not answer within 6 minutes (see /run/forge/comfyui.log)"; fi
+  if [ "$n" -gt 5 ] && ! comfy_pid >/dev/null; then fail "ComfyUI stopped while starting (see /run/forge/comfyui.log)"; fi
   sleep 2
 done
 find /workspace/cache -type f -mtime +14 -delete 2>/dev/null
@@ -810,7 +812,7 @@ mod tests {
         let lock = s.find("exec 9> /run/forge/services.lock\nflock 9\n").unwrap();
         assert!(lock < s.find("rm -f /run/forge/ready /run/forge/failed").unwrap());
         assert!(
-            s.contains("main.py --listen 127.0.0.1 --port 8188 --reserve-vram 6 --output-directory /root/comfy/output --input-directory /root/comfy/input --temp-directory /root/comfy > /workspace/forge/comfyui.log 2>&1 < /dev/null 9>&- &")
+            s.contains("main.py --listen 127.0.0.1 --port 8188 --reserve-vram 6 --output-directory /root/comfy/output --input-directory /root/comfy/input --temp-directory /root/comfy --user-directory /root/comfy/user > /run/forge/comfyui.log 2>&1 < /dev/null 9>&- &")
         );
         // A ComfyUI that is already starting is waited for, not started a second time.
         assert!(s.contains("if ! comfy_pid >/dev/null; then\n  log \"starting ComfyUI\""));
