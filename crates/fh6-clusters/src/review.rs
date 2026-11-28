@@ -209,6 +209,8 @@ fn race_fields(mut t: FH6TelemetryData, race: &RaceState, lap: u16, x: f32, time
         t.tire_combined_slip_rr,
     ] = race.combined_slip;
     t.race_position = race.position;
+    // A rear-driven race car, as a DDU is fitted to, so rear wheelspin drives the TC column.
+    t.drivetrain_type = 1;
     if race.grid {
         t.fuel = RACE_FUEL_LAP2 + RACE_FUEL_PER_LAP * 2.0;
         return t;

@@ -47,7 +47,7 @@ Every field the dash reads is covered by the golden packets or derived from them
 - **Read as they are (through `fh6_kit::Signals`):** rpm (current, limiter), gear, speed, throttle, brake, the race flag.
 - **Read from the packet:** power (W, shown in the user's power unit) and boost (psi, clamped to −15..60).
 - **Derived:** lateral and longitudinal G from acceleration (the kit's `GBall`); body slip from velocity (`Signals::slip_deg`, the right column, one lens per 2.5° up to five); the shift point from the limiter and `ShiftPointPct` (`Signals::shift_rpm`). The limiter is trusted only when `limiter_known`: otherwise the strip stays dark, the red zone, limiter tick and SHIFT figure are not drawn and the scale falls back to its default top.
-- **Not read:** clutch, handbrake, drivetrain, tyre temperatures and slip, fuel, laps and every other offset the golden packets do not cover. The v2 dash's derived TC, ABS, LNCH and HB lamps are gone with its alarm row (RESEARCH change F).
+- **Not read (at the first build):** clutch, handbrake, drivetrain, tyre temperatures and slip, fuel, laps and every other offset the golden packets do not cover. Since 2026-11-28 the race page reads drivetrain, tyre temperatures, slip ratios, combined slip, fuel and the lap fields: see "Race page (2026-11-28)" at the end. The v2 dash's derived TC, ABS, LNCH and HB lamps are gone with its alarm row (RESEARCH change F).
 - **Held beyond the kit springs (line 7):** the rpm digits and the band show the highest rpm of the last 0.35 s while the rpm sits near the limiter (`PEAK_HOLD_S`), so a limiter bounce (about 50 rpm a frame) neither flickers the digits nor jumps the needle; a gear change or a drop out of the band releases it at once. Speed by the kit's 0.6 rule; power, boost and G by display hysteresis (`G_HYST_CENTI` 3 hundredths). The brow keeps the tokens' 120 rpm shift hysteresis. Gear and speed reach the screen on the next frame.
 
 ## Verification output
@@ -270,7 +270,7 @@ Cloud spend: this thread's builds on the cloud lane, the bead-blast and housing 
 ## Changes from the real display and from the brief
 The changes from the real display are `RESEARCH.md` changes A to L: no Bosch marks (A), the gear leads and the family's size minimums are not met in a 7-inch layout (B), honest panels for data the packet carries (C), thresholds from the car (D), the side columns' sources (E), no alarm boxes (F), the 2027 step (G), larger lenses (H), the red zone (I), static print at the cap (J), the strobe from the shift point (K), Saira Semi Condensed 600 for the figures (L).
 
-From the brief (`spec.md`, the v2 brief): the event page (LAST / Δ BEST), the alarm lamp row and the tyre-load quad are gone, because the real DDU 10 driving page has none of them and the packet carries no lap or tyre data; the shift colour is the palette's, not the brief's `#2F6BFF`; the brief's carbon surround is replaced by the DDU 10's anodised body.
+From the brief (`spec.md`, the v2 brief): the event page (LAST / Δ BEST), the alarm lamp row and the tyre-load quad are gone, because the real DDU 10 driving page has none of them and the packet carries no lap or tyre data; the shift colour is the palette's, not the brief's `#2F6BFF`; the brief's carbon surround is replaced by the DDU 10's anodised body. (Superseded on 2026-11-28: the decoder now reads the lap, tyre and fuel fields, and the race page shows LAP TIMES with the live gap to the best lap; the alarm row and the tyre-load quad stay out, as the DDU 10 page has neither. "Race page (2026-11-28)".)
 
 ## Shared places touched
 - `docs/TELEMETRY_USAGE_MATRIX.md`: this dash's row; the four v2 `DASH_SCENARIOS` rows removed and the note that named them reworded.
@@ -349,3 +349,37 @@ Each review ran once at the closing review. Findings and what was done.
 - R8 `unwrap_or_default` on the fingerprint JSON → fixed (`41dce3f`): the error propagates.
 - R9 Geometry duplicated in the recipe and checked by source text → not fixed: asset-forge does not depend on fh6-clusters; request 13.
 - R10 Nits (`animating` by value, long doc lines) → fixed (`41dce3f`); the private bool parameters stay (within the tolerance for private helpers).
+
+## Race page (2026-11-28)
+
+The thread "Add real lap and tyre data to Bosch dash" (coordinator's brief: real lap times, deltas, tyre temperatures and fuel the way a real DDU does; bold ideas where the game sends nothing; the race-dash TC threshold corrected; goldens and the six-lead panel; inside 0.3 ms CPU and 0.5 ms GPU). Code and telemetry only: no new Penpot, ComfyUI or Blender work (those wait for LIBRARY DONE), so the housing and every asset are unchanged.
+
+### What changed
+- **Three quarters are the DDU 10 demo page's own** (`RESEARCH.md` row 8 and change C), each from the game's race fields, and each falls back to its earlier honest panel when the game sends nothing (`Content::resolve`): TYRES → PEDALS, FUEL → G-FORCE, LAP TIMES → ENGINE. The default `BoschDduPanels` is now `Tyres,Fuel,Laps,Speed`.
+  - **TYRES** (top left, where TEMP sits): the four tyre temperatures in plan, cap 22, in °F or °C by the user's unit; under each a 12-line hatched bar (40 to 130 °C) in its thermal step's colour from the tokens (`colorRoles.thermal`: cold under 70 °C `#3B82F6`, optimal under 100 `go`, hot under 112 `caution`, then overheated `warning`), cross-faded over the tokens' crossfade and latched with ±1.5 °C hysteresis; a cold tyre still lights the first line, so its colour shows on the grid. A tyre past the grip limit (combined slip over 1.0) shows a `caution` pip at its value's inner end.
+  - **FUEL** (bottom left): the ring is the tank, `warning` under 10 % (race-dash.md's FUEL alarm), the per cent inside, and the laps left on the header line from the last whole lap's use (tenths under 10, whole laps from 10). The ring shows only while 0 < fuel < 0.995: a full tank that never drains would be a static ring over the burn-in cap, so G-FORCE stays there instead.
+  - **LAP TIMES** (top right): ACTUAL is the running lap (cap 28; the finished lap held 5 s as LAST), with lap and position ("L3 P2") on its line; DIFF is the live gap to the best lap at the same distance, `go` ahead, `warning` behind, `-.--` without a reference; PREDICTED is the reference plus the gap, boxed (BEST, or `-:--.--`, before a reference lap exists or while the last lap is held). The gap comes from a distance trace: each lap's timer is logged every 8 m into two boxed 2048-step arrays allocated once and swapped, the fastest whole lap (seen from its start) becomes the reference, a rewind cuts the trace back, and a lap past 16.4 km sets no reference rather than a wrong one.
+- **Right side column is traction control** (`RESEARCH.md` change E): the larger driven wheel's |slip ratio| (FWD fronts, RWD rears, AWD all four) under throttle over `TC_THROTTLE`, one LED at 0.6 and one more every 0.2, so the third lights at the grip limit 1.0 and all five at 1.4; body slip as before when the game sends no slip ratios.
+- **The race-dash TC and ABS thresholds** (`common/race.rs`, `docs/design/families/race-dash.md`): `TC_REAR_SLIP` 0.15 → 1.0 and `ABS_FRONT_SLIP` 0.08 → 1.0, because FH6's slip ratio is normalised so that 1.0 is the grip limit (RackFocus pre-research). The component test's drift row was raised to match.
+
+### Telemetry and the constants for check C
+Fields read: `race_on, rpm, max_rpm, gear, speed, throttle, brake, g_lat, g_long, velocity, drivetrain, power, boost, tyre_slip_ratio, tyre_combined_slip, tyre_temp, fuel, race_progress` (the matrix row). Every unit the game's race fields arrive in that no golden packet confirms is a named constant in `race.rs`, for real-game check C:
+- `LAP_BASE` 0: the lap number on the first lap.
+- `TYRE_TEMP_IN_F` true: tyre temperatures in °F (Forza titles have sent °F; FH6's Data Out page states none).
+- Fuel 0 to 1 (`FUEL_FULL` 0.995, `FUEL_LOW` 0.10).
+- `GRIP_LIMIT` 1.0 and the TC steps (`SPIN_START` 0.6, `SPIN_STEP` 0.2 in `mod.rs`): slip ratio and combined slip normalised to 1.0 at the grip limit.
+- Times in seconds (`best_lap`, `last_lap`, `current_lap`), distance in metres (`distance_traveled`).
+
+### Review states
+`review::RACE_STATES` puts BoschDdu (`RACE_PAGE`) on lap 3 of a 3.2 km, 92.418 s lap in a rear-driven car: the grid (P6, 77 °F tyres), 0.42 of the lap 0.31 s up, 0.55 of the lap 0.12 s down, and 0.71 of the lap 0.84 s down on hot rears past the grip limit with 1.18 to 1.26 rear wheelspin. `Driver::settle_race` drives lap 2 whole, crosses the line and drives lap 3 to the state's point, so the gap, the prediction and the laps left are the dash's own results. `preview-export --cluster BoschDdu` writes `race_<state>` renders beside the free-roam ones, and `golden_images` checks `BoschDdu_race_<state>.png`.
+
+
+### Shared places touched
+- `crates/fh6-clusters/src/common/race.rs` and `docs/design/families/race-dash.md`: the TC and ABS slip thresholds; race-dash.md's "fields not decoded yet" sentence replaced by where the assumed units live.
+- `crates/fh6-clusters/tests/component_instruments.rs`: the drift row's slip ratios, so its TC and ABS lamps still light at 1.0.
+- `crates/fh6-clusters/tests/dash_gates.rs` and `docs/TELEMETRY_USAGE_MATRIX.md`: a BoschDdu scenario "race lap, rear wheelspin" in `DASH_SCENARIOS` (the race fields reach the dash only together), and this dash's row.
+- `crates/fh6-clusters/src/review.rs`, `tests/support/mod.rs`, `tests/golden_images.rs`, `tools/preview-export/src/cluster.rs`: `RACE_PAGE`, `RACE_STATES`, `ReviewState::race_telemetry` and `Driver::settle_race`, so a dash with a race page gets race goldens and renders. Other dashes can join `RACE_PAGE`.
+
+### Requests for shared code (race page)
+14. The component `tyre_slip`'s `SLIP_EDGES` (0.04, 0.08, 0.18) read like raw slip ratios too; on FH6's normalised scale they light at a twentieth of the grip limit. Worth the same correction as the TC threshold, in the thread that owns the component.
+15. A shared lap tracker in `common/` (`race.rs`'s `LapTracker` is generic: the live gap by distance, the prediction, the held last lap), for the other race dashes.

@@ -18,19 +18,22 @@
 //! |---|---|---|---|
 //! | H | housing | x ±405, y −316..232 (arch crest −316, corners −306), top corners R 120, bottom R 44 | anodised body, black glass face, light sensor (359, 24) R 8 |
 //! | L·T | top LEDs | 10 lenses 28 × 10, centres y −284 on the arch, x ±19, ±57, ±95 (6) and ±161, ±199 (2 + 2) | rank 1: shift lights, left to right from the first rev stage to the shift point (the tenth lights at it), two green, six amber, two red (the palette's stage colours), then all ten in the shift lamp (`shift`, lifted toward ink to at least the amber stage's light, so that state is the brow's brightest for any palette) with a hotter core; the middle six strobe at 10 Hz from the shift point |
-//! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: body slip (one per 2.5°, `caution`); a halo, no bloom |
+//! | L·S | side LEDs | 5 lenses 28 × 10 per side at x ±359, centres y −70 up to −222 (pitch 38) | left: brake (fifths, `warning`), on the brake bar's side; right: traction control as BMW's M4 GT3 column shows it, from the driven wheels' slip ratio under throttle (one LED at 0.6, one more every 0.2, the third at the grip limit 1.0), or body slip (one per 2.5°) when the game sends no slip ratios; `caution`; a halo, no bloom |
 //! | S | screen | x ±312, y −204..170 | true black |
 //! | Z | horizon | y 9, across both panel columns and the gauge's disc | a tinted line with a soft band of light over it: it splits the rows, cuts the disc flat and carries the beam's apex |
 //! | R | rev gauge | centre (0, −39), scale ring R 115 over 270° from 7:30, the lit band R 91..113 inside it, numerals outside at R 137 (cap 20) | rank 3: the rpm as a band in `primary` with a needle at its head (cross-faded to ink over the shift point, so only the LEDs carry `shift`); the limiter's tick wider than the others and reaching further in (its outer end where theirs is); the rpm digits (cap 36) and "rpm" in the disc |
 //! | G | gear beam | trapezoid y 9..170, ±32 at the horizon, ±120 at the foot | rank 1: the gear (cap 132, every gear in ink) in a beam of `primary` light, whose two edge lines turn `warning` in reverse |
-//! | Q1 | PEDALS | x −312..−156, y −204..−15 | throttle and brake bars: 28 fine lines, a marker at the value |
-//! | Q2 | G-FORCE | x −312..−156, y 9..170 | a full ring (R 54, band 14) at (−234, 108) on a dim track (half `ink_ghost`), filled clockwise from 12 o'clock by the felt force of the shared `GBall` (full at 1.5 g), a bead at the force's bearing, the total G (cap 26) and its unit inside |
-//! | Q3 | ENGINE | x 156..312, y −204..−15 | power (cap 28, `signals.power_unit`), boost (its label the panel's one accent line, the text-safe accent at the print's light; its value in ink with "psi" after it in print), the shift rpm boxed |
+//! | Q1 | TYRES | x −312..−156, y −204..−15 | the DDU's TEMP quarter with the four tyre temperatures in plan (cap 22, °F or °C by the user's unit), each over a 12-line bar in its thermal step's colour (cold, optimal, hot, overheated: `colorRoles.thermal`, cross-faded, ±1.5 °C hysteresis); a `caution` pip at a tyre's inner end past the grip limit. PEDALS (throttle and brake bars, 28 fine lines) when the game sends no tyre temperatures |
+//! | Q2 | FUEL | x −312..−156, y 9..170 | the DDU's FUEL ring (R 54, band 14) filled clockwise from 12 o'clock by the tank, `warning` under 10 %, the per cent inside and the laps left on the header's line (from the last whole lap's use). G-FORCE (the ring filled by the shared `GBall`'s felt force, full at 1.5 g) when the game sends no fuel or a full tank that never moves |
+//! | Q3 | LAP TIMES | x 156..312, y −204..−15 | the DDU's list: ACTUAL (cap 28; LAST for 5 s after the line) with lap and position, DIFF (the live gap to the best lap at the same distance, `go` ahead, `warning` behind) and PREDICTED boxed (best lap plus the gap; BEST before a reference lap exists). ENGINE (power, boost, the shift rpm boxed) when the game sends no lap data |
 //! | Q4 | SPEED | x 156..312, y 9..170 | rank 2: tabular speed (cap 58, no ghost 8s: at a glance they read as digits) and its unit |
 //! | C | chin | y 170..232 | the custom name (left zone), the car's logo zone (right); the hood view keeps a logo image only |
 //!
 //! The four quarter panels can be swapped or hidden with the config key `BoschDduPanels`: every
-//! panel fits every slot (the slots mirror about the gauge). A top panel's header stands on a
+//! panel fits every slot (the slots mirror about the gauge). A race panel the game sends nothing
+//! for (free roam) gives way to its fallback (`Content::resolve`), so a free-roam frame is the
+//! pre-race-page dash's frame to the bit. The units the game's race fields arrive in are
+//! assumptions in named constants in `race.rs`, confirmed at real-game check C. A top panel's header stands on a
 //! tinted rule that turns up at the gauge; a bottom panel's stands under the horizon. A panel
 //! uses three type sizes: its header and labels (cap 15: 16 arcminutes at the 0.9 m seat is
 //! 14.1 px), one big value and one small value; a row's unit follows its label in lower case,
@@ -302,7 +305,8 @@ const MARKER_OVER: f32 = 4.0;
 const BAR_LABEL: f32 = 12.5;
 /// A tyre bar: its fine lines (fewer than a pedal bar's, in a cell half as wide), the gap between
 /// the left and right cells (px), and the scale it fills over (°C): from well under the tokens'
-/// cold step to past their overheated edge, so every step has its stretch of the bar.
+/// cold step to past their overheated edge, so every step has its stretch of the bar. A tyre
+/// under the scale (cold, on the grid) still lights the first line, so its step's colour shows.
 const TYRE_HATCH: usize = 12;
 const TYRE_GAP: f32 = 12.0;
 const TYRE_BAR_MIN_C: f32 = 40.0;
@@ -1939,7 +1943,7 @@ impl BoschDdu {
                     pal.roles.caution,
                 );
             }
-            let share = (c - TYRE_BAR_MIN_C) / (TYRE_BAR_MAX_C - TYRE_BAR_MIN_C);
+            let share = ((c - TYRE_BAR_MIN_C) / (TYRE_BAR_MAX_C - TYRE_BAR_MIN_C)).max(1.0 / TYRE_HATCH as f32);
             Self::hatched(p, cell, y + g.tyre_bar_dy, g.tyre_bar_h, TYRE_HATCH, share, color, pal);
         }
     }
@@ -2070,8 +2074,15 @@ impl BoschDdu {
         let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
         let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
         p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
-        if let Some(time) = time {
-            p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
+        match time {
+            Some(time) => {
+                p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
+            }
+            // No whole lap yet: the DDU's dashes, as DIFF shows them.
+            None => {
+                let dashes = self.figures(g.value_cap, print, Align::Right);
+                p.text(vec2(x1 - LAP_PAD, cy), "-:--.--", &dashes);
+            }
         }
     }
 

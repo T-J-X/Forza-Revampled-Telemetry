@@ -70,7 +70,7 @@ const THERMAL_HYST_C: f32 = 1.5;
 const TEMP_HYST: f32 = 0.6;
 
 /// A tyre's combined slip over this is past the grip limit (normalised, 1.0 = the limit; cited,
-/// FH6 Data Out): the marker on its bar turns `caution`.
+/// FH6 Data Out): a `caution` pip shows at its value's inner end.
 pub(super) const GRIP_LIMIT: f32 = 1.0;
 
 /// One lap's times against the distance into it: `t[k]` is the lap timer at `k ×`
