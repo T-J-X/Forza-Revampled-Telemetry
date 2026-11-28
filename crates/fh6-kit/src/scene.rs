@@ -28,7 +28,8 @@ pub(crate) struct Instance {
     pub xform: [f32; 4],
     /// Translation `[tx, ty]`, device pixels per local unit, opacity.
     pub xlate: [f32; 4],
-    /// Local quad `[min.x, min.y, max.x, max.y]`, padded for AA and effects.
+    /// Local quad `[min.x, min.y, max.x, max.y]`, padded for AA and effects, trimmed to the clip
+    /// when the transform is axis-aligned.
     pub bbox: [f32; 4],
     /// Shape parameters.
     pub p0: [f32; 4],
@@ -38,7 +39,9 @@ pub(crate) struct Instance {
     pub p2: [f32; 4],
     /// Mode parameters: stroke (width, align), glow (sigma, intensity), shadow (dx, dy, sigma, spread).
     pub style: [f32; 4],
-    /// Solid colour (linear premultiplied) when `paint == 0`.
+    /// Solid colour (linear premultiplied) when `paint == 0`. A glass paint has no solid colour:
+    /// for it this is the shape's own local bounds, padded for AA but never trimmed, which its
+    /// optics are derived from (`shape.wgsl` `glass_frame`).
     pub color: [f32; 4],
     /// `kind | mode << 8 | flags << 16`, paint index, clip index, packed bloom (intensity, threshold).
     pub ids: [u32; 4],
@@ -420,7 +423,18 @@ impl Scene {
             }
             h.write_u32(i.ids[0]);
             h.write_u32(i.ids[3]);
-            h.write_u64(paints.get(i.ids[1] as usize).copied().unwrap_or(u64::MAX));
+            let pi = i.ids[1] as usize;
+            h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
+            // Optical glass with standing waves or a ring light keeps them in the record after
+            // its own.
+            let extra = crate::painter::optic_flag::STANDING | crate::painter::optic_flag::RING;
+            let waved = self
+                .paints
+                .get(pi)
+                .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
+            if waved {
+                h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
+            }
             h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
         }
         h.write_usize(self.points.len());
@@ -642,6 +656,39 @@ mod tests {
         let mut s = filled();
         s.clear();
         assert_eq!(s.fingerprint(), Scene::new().fingerprint(), "clear resets everything");
+    }
+
+    #[test]
+    fn fingerprint_follows_the_standing_waves_record() {
+        // Optical glass with standing waves keeps them in the record after its own; a dash that
+        // drives only their phases still changes the frame.
+        use crate::painter::{optic_flag, paint_kind};
+        let waved = |phase: f32, flagged: bool| {
+            let mut s = filled();
+            s.paints[1].head = [paint_kind::OPTIC, if flagged { optic_flag::STANDING } else { 0 }, 0, 0];
+            let mut waves = GpuPaint::zeroed();
+            waves.head = [paint_kind::WAVES, 1, 0, 0];
+            waves.colors[0] = [1.0, 0.0, 2.0, phase];
+            s.paints.push(waves);
+            s.fingerprint()
+        };
+        assert_ne!(waved(0.5, true), waved(0.25, true), "a wave's phase");
+        assert_eq!(
+            waved(0.5, false),
+            waved(0.25, false),
+            "an unflagged record is not drawn"
+        ); // A ring light alone rides in the same record: its arc follows rpm frame by frame.
+        let ringed = |arc: f32| {
+            let mut s = filled();
+            s.paints[1].head = [paint_kind::OPTIC, optic_flag::RING, 0, 0];
+            let mut extra = GpuPaint::zeroed();
+            extra.head = [paint_kind::WAVES, 0, 0, 0];
+            extra.colors[6] = [0.3, 0.02, 0.0, arc];
+            extra.colors[7] = [1.0, 1.0, 1.0, 0.0];
+            s.paints.push(extra);
+            s.fingerprint()
+        };
+        assert_ne!(ringed(1.0), ringed(2.0), "a ring light's lit arc");
     }
 
     #[test]
