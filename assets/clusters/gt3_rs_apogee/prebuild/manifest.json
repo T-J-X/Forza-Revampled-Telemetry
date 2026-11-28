@@ -30,7 +30,7 @@
     },
     {
       "dims": "516x516 at 1:1 (1032x1032 master)",
-      "fingerprint_fnv64": "179ecdfa50f9d0e0,26419fa079357fff,cca0daf8ab2544d7",
+      "fingerprint_fnv64": "63235c3bd7e02d5b,d693a2b1b723a2a6,c619583b8b2b05f9",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 516 local px at 2 px/px, hero rig, box-filtered to 1:1; parts ring",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -45,7 +45,7 @@
     },
     {
       "dims": "38x38 at 1:1 (76x76 master)",
-      "fingerprint_fnv64": "a2583dc16663f66d,c0fc4974049e0e51,211632a042dfe932",
+      "fingerprint_fnv64": "d9e5857a209a34bf,c0fc4974049e0e51,b1d46406551bb26e",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 38 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, cap",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -60,7 +60,7 @@
     },
     {
       "dims": "38x38 at 1:1 (76x76 master)",
-      "fingerprint_fnv64": "2d5226c3b0fbea7f",
+      "fingerprint_fnv64": "8f8c86367896d501",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 38 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, cap",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",

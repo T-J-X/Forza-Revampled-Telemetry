@@ -17,7 +17,7 @@
     },
     {
       "dims": "436x436 at 1:1 (872x872 master)",
-      "fingerprint_fnv64": "08148a6c31508b3c,fbf9880ee07879f7,abb0fc218b43f31a",
+      "fingerprint_fnv64": "76a826267c1531b3,805ea0cc3cc1fb70,83ad2887a7345645",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 436 local px at 2 px/px, hero rig, box-filtered to 1:1; parts well, ring",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -32,7 +32,7 @@
     },
     {
       "dims": "166x166 at 1:1 (332x332 master)",
-      "fingerprint_fnv64": "95b280d738ef091e,210472f26958c424,7ce274ee2412cc3f",
+      "fingerprint_fnv64": "05d70cad5e3e8198,a588ad63d29ff77f,fdc1d4f775397285",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 166 local px at 2 px/px, hero rig, box-filtered to 1:1; parts ring",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -47,7 +47,7 @@
     },
     {
       "dims": "36x36 at 1:1 (72x72 master)",
-      "fingerprint_fnv64": "123eba61d87b3cda,8a82ceca6f30cddd,14e27074733d8217",
+      "fingerprint_fnv64": "dc0831212c66a5ab,8a82ceca6f30cddd,b94cbd2cb55929ba",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 36 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, jewel",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -62,7 +62,7 @@
     },
     {
       "dims": "36x36 at 1:1 (72x72 master)",
-      "fingerprint_fnv64": "fbb6f1816c506dc7",
+      "fingerprint_fnv64": "24335c0a132b309e",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 36 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, jewel",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",

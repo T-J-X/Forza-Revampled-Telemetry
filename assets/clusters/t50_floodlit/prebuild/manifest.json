@@ -6,7 +6,7 @@
   "items": [
     {
       "dims": "4096x4096",
-      "fingerprint_fnv64": "1704089c3ac80afb",
+      "fingerprint_fnv64": "b97d5819ba815315",
       "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2048 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"aniso\":0.9,\"color\":[0.9129999876022339,0.921999990940094,0.9240000247955322],\"finish\":\"spun\",\"grain\":0.8,\"kind\":\"metal\",\"name\":\"spun_aluminium_chapter\",\"rough\":0.25999999046325684}",
       "kind": "swatch disc (Blender, 16-bit sRGB, straight alpha) + _normal + _rmh",
       "licence": "MIT (asset-forge)",
@@ -17,7 +17,7 @@
     },
     {
       "dims": "4096x4096",
-      "fingerprint_fnv64": "dccef03ff986459f",
+      "fingerprint_fnv64": "f43ea5a4b212b27e",
       "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2080 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"color\":[0.017999999225139618,0.017999999225139618,0.019999999552965164],\"kind\":\"carbon\",\"name\":\"carbon_twill_pane_frame\",\"rough\":0.3199999928474426,\"tow\":10.0}",
       "kind": "swatch tile (Blender, seamless, 16-bit sRGB) + _normal + _rmh",
       "licence": "MIT (asset-forge)",
@@ -28,7 +28,7 @@
     },
     {
       "dims": "496x496 at 1:1 (992x992 master)",
-      "fingerprint_fnv64": "460a7bb196ef024f,5b896182396da52f,0a9adf89a56a5220",
+      "fingerprint_fnv64": "415d7450fb586a2e,9d3d2c4610c111d7,4a743e64d63e7ba2",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 496 local px at 2 px/px, hero rig, box-filtered to 1:1; parts well, ring",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
@@ -43,7 +43,7 @@
     },
     {
       "dims": "212x212 at 1:1 (424x424 master)",
-      "fingerprint_fnv64": "5fd0feca4c2adfb3,aa1279696e2b6f80,99259af0d2e13953",
+      "fingerprint_fnv64": "08c645709a1c37f2,87dccb0232524062,fc50b786cabd874c",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 212 local px at 2 px/px, hero rig, box-filtered to 1:1; parts cap",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
