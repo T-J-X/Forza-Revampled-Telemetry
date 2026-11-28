@@ -485,7 +485,14 @@ Page `07 · Gt7HoodPro` (`6fe75c5e-bb22-8084-8008-fd908bb325c8`). v3 boards, hoo
 - **Unchanged by the fix:** the rest; their findings below are older than it.
 
 ### Verification of this head
-VERIFY_PLACEHOLDER
+On the merge of `origin/main` into the branch (`c57dae0`), cloud container, Rust 1.97, lavapipe for the goldens:
+- `cargo check -p fh6-clusters -p asset-forge --all-targets`: exit 0.
+- `cargo clippy -p fh6-clusters --all-targets`: no warning in any `gt7_hood_pro` file (read without `-D warnings`: the container's 1.97 flags shared files the PC's 1.100 does not, `pc-gates`).
+- `rustfmt --check --config newline_style=Native` on the module: clean.
+- `cargo test -p fh6-clusters --lib`: all 315 pass, the dash's 24 among them.
+- `cargo test -p fh6-clusters --test dash_gates`: all 10 pass.
+- `cargo test -p fh6-clusters --test golden_images gt7_hood_pro`: passes, twice in a row, without rewriting a golden.
+- Not run here: `cargo test --workspace` and the Windows-only crates (the container has no Windows target runtime and the other dashes' goldens are card-made). The PC gate will show this dash's goldens off by the near-black step (request 5).
 
 ### Review panel (six leads and the checker, 2026-11-28, on the fix)
 All six reviewers ran on head `125c053` and the 11:50Z renders; the checker ran on the working tree after the release change. Findings the checker confirmed and that this fix introduced were fixed or written down here; findings it confirmed that were already on `main` before the fix are listed for a later pass and not fixed in this thread (the asset ones need Blender or ComfyUI, which wait for LIBRARY DONE).
