@@ -7,14 +7,14 @@ The brief of the rebuild (thread "Rebuild Gt7HoodPro dash", 2026-11-28). It repl
 **The idea.** GT7 shows a compact meter in its Bonnet View, the view our hood camera matches: one low band across the bottom of the screen, floating over the bonnet with no panel. This dash is that band, part for part, rebuilt as 2027 production hardware: rendered black glass, black chrome, smoked lenses, forged carbon and red enamel, lit by the cluster's virtual light.
 
 **The parts** (each its own zone round the hood anchor; the numbers are `geom::HOOD`):
-- **Rank 1:** the gear (cap 88) right of a thin divider on the centre line; the rev bar's lit run (95 LEDs over 760 px) with GT7's rev alert; the red suggested-gear tile beside the gear.
+- **Rank 1:** the gear (cap 88) right of a thin divider on the centre line; the rev bar (95 LEDs over 760 px), dark until GT7's rev alert and lit red across it; the red suggested-gear tile beside the gear.
 - **Rank 2:** the tabular speed (cap 58), right-aligned to the divider, with its unit under it.
-- **Rank 3:** the rev bar as a tach: where the head LED is.
+- **Rank 3:** none since 2026-11-28: GT7's bar is no tach (RESEARCH.md point 10).
 - **Rank 4:** the steering dot above the bar, the brake and throttle bars either side, the tyre diagram (load, by weight transfer), the boost gauge with the trip box under it, and the slide and limiter telltales.
 - **Rank 5:** the unit, the label, the divider, and the car's logo or the custom name at the right end.
 
 **Signature moments.**
-- *The rev alert.* From the warning stage the whole lit run takes the `shift` colour at once. At the shift point the run strobes (the tokens' limiter strobe, on the strip only) and the red tile pops up naming the next gear.
+- *The rev alert.* The bar is dark below the warning stage (93% of the shift point). From there it lights red from the left, full at the shift point. There the whole bar strobes (the tokens' limiter strobe, on the strip only) and the red tile pops up naming the next gear.
 - *The hand-over.* When the driver takes the suggested gear, the tile brightens for one frame and folds shut towards the gear in 100 ms, while the new gear rises with the tokens' gear motion.
 
 **Telemetry.** rpm (current and limiter) and the tokens' shift point: the LED run, the alert, the strobe, the tile and the limiter lamp. Gear: the gear and the tile's digit. Speed: the tabular speed and the trip. Throttle and brake: the pedal bars. Steer: the dot. Acceleration: the tyre loads and the virtual light. Velocity: body slip, for the slide lamp. Boost: the gauge. Nothing GT7 shows that the verified telemetry lacks is invented: no tyre heat or wear, fuel, assists or braking suggestion.

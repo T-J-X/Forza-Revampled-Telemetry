@@ -1,8 +1,9 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, and `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-6.lock`
-//! for the cloud pool (up to three pods, two jobs on each; asset-forge picks the pod). Their
+//! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-6.lock`
+//! for the cloud pool (up to three pods, two jobs on each; asset-forge picks the pod), and
+//! `penpot-1.lock` to `penpot-4.lock` for the local Penpot MCP copies. Their
 //! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
 //! `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`, and the holder touches the file
 //! every 10 s as its heartbeat.
@@ -48,25 +49,34 @@ pub const NO_BEAT_STALE_SECS: u64 = 120;
 /// A holder this far past its time limit is taken to be hung, and the next in line takes over.
 pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 
-/// The two GPUs.
+/// The two GPUs, and the Penpot writers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
     /// The rented cloud pods: up to six jobs at once, two on each of up to three pods.
     Cloud,
+    /// The local Penpot MCP copies on the PC (`docs/design/PENPOT.md`, "Parallel writers"): one
+    /// thread per copy, so four threads write to Penpot at once. Slot `penpot-<n>.lock` is the
+    /// MCP server `penpot-<n>`.
+    Penpot,
 }
 
 impl Lane {
-    /// Both lanes, for `status` and `release`.
-    pub const ALL: [Self; 2] = [Self::Local, Self::Cloud];
+    /// Every lane, for `status`.
+    pub const ALL: [Self; 3] = [Self::Local, Self::Cloud, Self::Penpot];
 
-    /// `local` or `cloud`, in any case.
+    /// The GPU lanes: what `wait`, `release` and `cancel` look at without `--lane`, so letting go
+    /// of the GPU never drops a Penpot slot the thread still works in.
+    pub const GPU: [Self; 2] = [Self::Local, Self::Cloud];
+
+    /// `local`, `cloud` or `penpot`, in any case.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text.trim().to_ascii_lowercase().as_str() {
             "local" => Some(Self::Local),
             "cloud" => Some(Self::Cloud),
+            "penpot" => Some(Self::Penpot),
             _ => None,
         }
     }
@@ -77,6 +87,7 @@ impl Lane {
         match self {
             Self::Local => "local",
             Self::Cloud => "cloud",
+            Self::Penpot => "penpot",
         }
     }
 
@@ -93,6 +104,7 @@ impl Lane {
                 "gpu-cloud-5.lock",
                 "gpu-cloud-6.lock",
             ],
+            Self::Penpot => &["penpot-1.lock", "penpot-2.lock", "penpot-3.lock", "penpot-4.lock"],
         }
     }
 }
@@ -1005,6 +1017,11 @@ mod tests {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
         assert_eq!(Lane::Cloud.slots().len(), 6);
         assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
+        assert_eq!(
+            Lane::Penpot.slots(),
+            ["penpot-1.lock", "penpot-2.lock", "penpot-3.lock", "penpot-4.lock"]
+        );
+        assert_eq!(Lane::parse("PENPOT"), Some(Lane::Penpot));
         assert_eq!(Lane::parse(" Cloud "), Some(Lane::Cloud));
         assert_eq!(Lane::parse("moon"), None);
     }

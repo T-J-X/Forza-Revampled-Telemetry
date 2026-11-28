@@ -25,8 +25,6 @@ pub(super) struct Geom {
     pub bar_r: f32,
     /// The polished plinth shows this far round the light bar.
     pub plinth: f32,
-    /// The thousand-rpm marks under the plinth: top and bottom.
-    pub mark_y: [f32; 2],
     /// The steering dot: its height, radius and travel either side of the centre line.
     pub dot_y: f32,
     pub dot_r: f32,
@@ -116,7 +114,6 @@ pub(super) const HOOD: Geom = Geom {
     bar_size: vec2(788.0, 46.0),
     bar_r: 13.0,
     plinth: 8.0,
-    mark_y: [-12.0, -5.0],
     dot_y: -94.0,
     dot_r: 8.0,
     dot_travel: 340.0,
@@ -217,13 +214,6 @@ impl Geom {
     pub fn rail_rect(&self) -> Rect {
         let [half, y, h] = self.rail;
         Rect::from_xywh(-half, y - h * 0.5, 2.0 * half, h)
-    }
-
-    /// The x of `rpm` on the rev bar whose right end is `max_rpm`.
-    pub fn rev_x_at(&self, rpm: f32, max_rpm: f32) -> f32 {
-        let t = rpm / max_rpm.max(1.0);
-        let t = if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 };
-        self.rev_x[0] + t * (self.rev_x[1] - self.rev_x[0])
     }
 
     /// The label zone under pedal slot `i`, `width` wide.
@@ -570,15 +560,6 @@ mod tests {
         assert!((empty.max.y - full.max.y).abs() < 1e-4, "both sit on the floor");
         assert!(g.slot_rect(0).contains(full.min) && g.slot_rect(0).contains(full.max));
         assert_eq!(g.fill_rect(1, f32::NAN).height(), 0.0);
-    }
-
-    #[test]
-    fn the_marks_sit_under_the_plinth_and_follow_the_limiter() {
-        let g = &HOOD;
-        assert!(g.mark_y[0] >= g.plinth_rect().max.y + 3.0 && g.mark_y[1] <= g.speed_top - 6.0);
-        assert!((g.rev_x_at(4350.0, 8700.0)).abs() < 1e-3);
-        assert_eq!(g.rev_x_at(f32::NAN, 8700.0), g.rev_x[0]);
-        assert_eq!(g.rev_x_at(9000.0, 0.0), g.rev_x[1]);
     }
 
     #[test]

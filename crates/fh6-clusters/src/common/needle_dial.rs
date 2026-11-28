@@ -42,7 +42,7 @@ const WORDMARK_DROP_PCT: f32 = 0.62;
 /// (`|cos|` of its centre angle); a rotated track face gets the crest square, because the
 /// wordmark's upper corners clear the needle by only a few degrees.
 const WORDMARK_MAX_TILT: f32 = 0.01;
-/// Light azimuth used when the caller passes a non-finite angle (tokens `light`: 135° at rest).
+/// Light azimuth used when the caller passes a non-finite angle (tokens `light`: −135° at rest, clockwise from 3 o'clock).
 const REST_LIGHT_DEG: f32 = -135.0;
 /// Above this many thousands the numerals step by 2000 rpm (tight faces stay legible).
 const MAX_NUMERALS_AT_1000: u32 = 12;
