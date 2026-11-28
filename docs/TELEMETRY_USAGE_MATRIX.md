@@ -28,8 +28,8 @@ snapshot of 2026-11-19, which covered the v1 tiny-skia clusters.
   prints the observed row; copy it only after checking that each change is one the dash means
   to make (the module docs list the telemetry a dash claims).
 - An input the dash reads only together with another (a lamp with two conditions, a rate) needs
-  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test. No dash needs
-  one today (the earlier Bosch DDU's four alarm lamps were the first).
+  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test (the Bosch DDU's
+  race page has one: its TC column reads the drivetrain only while the wheels spin).
 - `car_ordinal` reaches every dash through the palette and the logo's brand name, which the host
   picks (`fh6-app` `render_loop.rs`, `ensure_palette` and `Logo.brand_name`); the gate gives each
   dash a fixed palette and the default logo, so a row lists `car_ordinal` only when the dash reads
@@ -104,8 +104,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 
 | Dash | Scenario | Makes reachable |
 |---|---|---|
-
-None today: every dash's inputs are reachable in the common scenarios.
+| Bosch DDU | race lap, rear wheelspin | `drivetrain` (the TC column: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre's grip pip past 1.0) |
 
 ## Dashes
 
@@ -127,7 +126,7 @@ limiter, gear and speed.
 | `BugattiTourbillon` | Bugatti Tourbillon | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
+| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power` |

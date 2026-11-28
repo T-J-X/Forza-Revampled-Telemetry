@@ -82,14 +82,16 @@
 //! value on the frame it moves, held by `fh6_kit::Hysteresis` (rpm by 30, power by 1 % and at
 //! least 3, boost by 0.3 psi, total G by 0.03).
 mod hardware;
+mod race;
 
 use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::race::{draw_fixed, saturate_to_cells};
+use crate::common::race::{draw_fixed, saturate_to_cells, TC_THROTTLE};
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
 use core::f32::consts::{PI, TAU};
+use core::fmt::Write as _;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
@@ -98,6 +100,7 @@ use fh6_kit::{
     TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 use hardware::Sprites;
+use race::{FuelUse, LapTracker, Tyres};
 
 /// The hood view draws the cockpit table's large parts at this scale (housing 548 px tall → 373,
 /// inside the hood's 400 px envelope); [`shows`] says what it leaves out.
@@ -112,6 +115,14 @@ const SIDE_LEDS: usize = 5;
 /// Body slip per side LED (degrees), and the fall back a lit LED needs before it goes out.
 const SLIP_STEP_DEG: f32 = 2.5;
 const SLIP_HYST_DEG: f32 = 0.5;
+/// The TC column with the game's slip ratios (normalised, 1.0 the grip limit): under throttle
+/// (over `common::race::TC_THROTTLE`), LED `k` (1 to 5) lights at a driven-wheel slip ratio of
+/// `SPIN_START + SPIN_STEP × (k − 1)`: 0.6, 0.8, 1.0 (the limit, the family's TC threshold
+/// `common::race::TC_REAR_SLIP`), 1.2 and 1.4, as the M4 GT3's column climbs with TC
+/// intervention. A lit LED goes out [`SPIN_HYST`] under its step.
+const SPIN_START: f32 = 0.6;
+const SPIN_STEP: f32 = 0.2;
+const SPIN_HYST: f32 = 0.05;
 /// Brake below this is off (pedal noise); a lit first LED goes out only [`BRAKE_HYST`] of this
 /// under it, so a trigger resting at the dead zone does not flicker it.
 const BRAKE_DEAD: f32 = 0.02;
@@ -257,6 +268,9 @@ const LIMIT_TICK_OUT: f32 = TICK_OUT - (LIMIT_TICK_W - TICK_W) * 0.5;
 /// unit.
 const SHIFT_PAD: f32 = 6.0;
 const ROW_GAP: f32 = 4.0;
+/// The lap time box's inner padding at each end (px): seven glyphs to the hundredth fill more of
+/// it than the shift point's five digits do.
+const LAP_PAD: f32 = 3.0;
 /// The gap (px) between the boost value and its unit after it: a thin space at the label cap,
 /// which leaves the value 7.5 px clear of the accent label at the widest value ("60.0").
 const UNIT_GAP: f32 = 2.0;
@@ -286,6 +300,17 @@ const HATCH: usize = 28;
 const HATCH_W: f32 = 2.0;
 const MARKER_OVER: f32 = 4.0;
 const BAR_LABEL: f32 = 12.5;
+/// A tyre bar: its fine lines (fewer than a pedal bar's, in a cell half as wide), the gap between
+/// the left and right cells (px), and the scale it fills over (°C): from well under the tokens'
+/// cold step to past their overheated edge, so every step has its stretch of the bar.
+const TYRE_HATCH: usize = 12;
+const TYRE_GAP: f32 = 12.0;
+const TYRE_BAR_MIN_C: f32 = 40.0;
+const TYRE_BAR_MAX_C: f32 = 130.0;
+/// A tyre past the grip limit shows a pip of this radius (px) at its value's inner end.
+const GRIP_PIP: f32 = 3.5;
+/// The fuel readout's hysteresis (per cent).
+const FUEL_HYST_PCT: f32 = 0.6;
 
 /// Numerals 0 to 20 (thousands), so drawing never formats a string.
 const NUMERALS: [&str; 21] = [
@@ -356,6 +381,13 @@ struct Geom {
     speed_dy: f32,
     speed_cap: f32,
     unit_dy: f32,
+    /// TYRES: the front and rear rows' value lines below the header, their cap, and each bar's
+    /// top below its value's line and height.
+    tyre_front_dy: f32,
+    tyre_rear_dy: f32,
+    tyre_cap: f32,
+    tyre_bar_dy: f32,
+    tyre_bar_h: f32,
     /// The chin's two zones: the custom name (left) and the car's logo (right).
     name: Rect,
     logo: Rect,
@@ -417,6 +449,11 @@ const GEOM: Geom = Geom {
     speed_dy: 81.0,
     speed_cap: 58.0,
     unit_dy: 128.0,
+    tyre_front_dy: 44.0,
+    tyre_rear_dy: 98.0,
+    tyre_cap: 22.0,
+    tyre_bar_dy: 18.0,
+    tyre_bar_h: 8.0,
     name: Rect {
         min: Vec2 { x: -330.0, y: 184.0 },
         max: Vec2 { x: -150.0, y: 220.0 },
@@ -527,9 +564,17 @@ impl Geom {
     }
 }
 
-/// What a quarter panel shows.
+/// What a quarter panel shows. The three race panels of the real DDU page (TEMP, FUEL, LAP
+/// TIMES) show the game's own data where it sends it and fall back to a panel of the same form
+/// with data it always sends ([`Content::resolve`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Content {
+    /// TYRES: the four tyre temperatures (the DDU's TEMP panel); PEDALS when none is sent.
+    Tyres,
+    /// FUEL: the fuel ring with the laps left; G-FORCE when the tank is full or not sent.
+    Fuel,
+    /// LAP TIMES: the lap timer, the live delta and the predicted lap; ENGINE in free roam.
+    Laps,
     Pedals,
     GForce,
     Engine,
@@ -541,6 +586,12 @@ impl Content {
     fn parse(value: &str) -> Option<Content> {
         let v = value.trim();
         [
+            ("tyres", Content::Tyres),
+            ("tires", Content::Tyres),
+            ("temp", Content::Tyres),
+            ("fuel", Content::Fuel),
+            ("laps", Content::Laps),
+            ("laptimes", Content::Laps),
             ("pedals", Content::Pedals),
             ("g", Content::GForce),
             ("gforce", Content::GForce),
@@ -552,13 +603,34 @@ impl Content {
         .into_iter()
         .find_map(|(name, content)| v.eq_ignore_ascii_case(name).then_some(content))
     }
+
+    /// The panel drawn for this content with what the game sends now: a race panel whose data
+    /// is not sent gives way to its fallback (the same form, data the packet always carries), so
+    /// no panel shows zeros or a full ring that never moves.
+    fn resolve(self, sent: Sent) -> Content {
+        match self {
+            Content::Tyres if !sent.tyres => Content::Pedals,
+            Content::Fuel if !sent.fuel => Content::GForce,
+            Content::Laps if !sent.laps => Content::Engine,
+            other => other,
+        }
+    }
+}
+
+/// Which race data the game sends on this frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Sent {
+    tyres: bool,
+    fuel: bool,
+    laps: bool,
 }
 
 /// The dash's own option, from the config's extra key `BoschDduPanels` (hot-reloaded; set by
 /// hand in `config.json` until the OSD and the configurator offer it): the four quarter panels'
 /// contents as a comma-separated list in the order left top, left bottom, right top, right
-/// bottom, each `Pedals`, `G`, `Engine`, `Speed` or `Off` (default `Pedals,G,Engine,Speed`). A
-/// missing or unknown entry keeps its default.
+/// bottom, each `Tyres`, `Fuel`, `Laps`, `Pedals`, `G`, `Engine`, `Speed` or `Off` (default
+/// `Tyres,Fuel,Laps,Speed`, the real DDU page's TEMP, FUEL, LAP TIMES and SPEED). A missing or
+/// unknown entry keeps its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Options {
     panels: [Content; PANELS],
@@ -567,7 +639,7 @@ struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            panels: [Content::Pedals, Content::GForce, Content::Engine, Content::Speed],
+            panels: [Content::Tyres, Content::Fuel, Content::Laps, Content::Speed],
         }
     }
 }
@@ -1016,6 +1088,16 @@ pub struct BoschDdu {
     g_shown: i64,
     power_shown: i64,
     boost_shown: i64,
+    /// The race page: the lap timer with its reference lap, the fuel used per lap, the fuel
+    /// level as shown, and the four tyres.
+    laps: LapTracker,
+    fuel: FuelUse,
+    fuel_level: f32,
+    fuel_pct: Hysteresis,
+    fuel_shown: i64,
+    tyres: Tyres,
+    /// The four panels as drawn on this frame (`Content::resolve`).
+    shown: [Content; PANELS],
     /// The custom name alone, for the chin's left zone (kept in step with the frame's logo).
     name: Logo,
     light: VirtualLight,
@@ -1068,6 +1150,13 @@ impl BoschDdu {
             g_shown: 0,
             power_shown: 0,
             boost_shown: 0,
+            laps: LapTracker::new(),
+            fuel: FuelUse::new(),
+            fuel_level: 0.0,
+            fuel_pct: Hysteresis::new(0.0, FUEL_HYST_PCT),
+            fuel_shown: 0,
+            tyres: Tyres::new(),
+            shown: Options::default().panels.map(|c| c.resolve(Sent::default())),
             name: Logo::default(),
             light: VirtualLight::new(t),
             light_moving: false,
@@ -1229,8 +1318,40 @@ impl Cluster for BoschDdu {
             self.slip_lit = 0;
             self.brake_lit = 0;
         }
-        self.slip_lit = latched(self.slip_lit, sig.slip_deg, SLIP_STEP_DEG, SLIP_HYST_DEG, SIDE_LEDS);
+        let tm = input.telemetry;
+        // The right column: the driven wheels' spin under throttle where the game sends slip
+        // ratios (the TC column), body slip (derived from the velocity) where it sends none.
+        self.slip_lit = match race::driven_slip(tm) {
+            Some(spin) => {
+                let under_power = if sig.throttle > TC_THROTTLE { spin } else { 0.0 };
+                let over = (under_power - (SPIN_START - SPIN_STEP)).max(0.0);
+                latched(self.slip_lit, over, SPIN_STEP, SPIN_HYST, SIDE_LEDS)
+            }
+            None => latched(self.slip_lit, sig.slip_deg, SLIP_STEP_DEG, SLIP_HYST_DEG, SIDE_LEDS),
+        };
         self.brake_lit = brake_latched(self.brake_lit, sig.brake);
+
+        // The race page. A paused or menu packet (racing off) changes nothing, so a pause keeps
+        // the lap, its reference and the fuel rate.
+        if sig.race_on {
+            self.laps.update(tm, dt);
+            self.fuel
+                .update(tm.fuel, self.laps.fields().in_race(), self.laps.rolled());
+            self.fuel_level = fh6_kit::math::finite_or(tm.fuel, 0.0).clamp(0.0, 1.0);
+        }
+        if snap {
+            self.fuel_pct = Hysteresis::new(self.fuel_level * 100.0, FUEL_HYST_PCT);
+        }
+        self.fuel_shown = self.fuel_pct.update(self.fuel_level * 100.0).clamp(0, 100);
+        let fahrenheit = sig.unit == SpeedUnit::Mph;
+        self.tyres
+            .update(tm, fahrenheit, input.tokens.durations.crossfade, dt, snap);
+        let sent = Sent {
+            tyres: self.tyres.sent(),
+            fuel: race::fuel_sent(self.fuel_level),
+            laps: self.laps.fields().in_race(),
+        };
+        self.shown = self.opts.panels.map(|c| c.resolve(sent));
 
         // Speed, G (the shared ball, on the tokens' spring), power and boost.
         self.speed.update(sig.speed);
@@ -1283,12 +1404,15 @@ impl Cluster for BoschDdu {
             Self::draw_horizon(p, g, pal);
             self.draw_rev(p, g, pal);
             self.draw_gear(p, g, pal);
-            for (i, &content) in self.opts.panels.iter().enumerate() {
+            for (i, &content) in self.shown.iter().enumerate() {
                 if !shows(self.view, Part::Panel(content)) {
                     continue;
                 }
                 let slot = g.slot(i);
                 match content {
+                    Content::Tyres => self.draw_tyres(p, g, slot, pal),
+                    Content::Fuel => self.draw_fuel(p, g, slot, pal),
+                    Content::Laps => self.draw_laps(p, g, slot, pal),
                     Content::Pedals => self.draw_pedals(p, g, slot, pal),
                     Content::GForce => self.draw_g(p, g, slot, pal),
                     Content::Engine => self.draw_engine(p, g, slot, pal),
@@ -1302,8 +1426,11 @@ impl Cluster for BoschDdu {
 
     fn animating(&self) -> bool {
         // The G ball counts only where it is drawn (its trail is never drawn here).
-        let ball_drawn = shows(self.view, Part::Panel(Content::GForce)) && self.opts.panels.contains(&Content::GForce);
+        let drawn = |c: Content| shows(self.view, Part::Panel(c)) && self.shown.contains(&c);
+        let ball_drawn = drawn(Content::GForce);
         self.rev.leds.animating()
+            || (drawn(Content::Tyres) && self.tyres.animating())
+            || (drawn(Content::Laps) && self.laps.holding())
             || self.rev.arc.animating(self.rev.leds.over)
             || self.gear.animating()
             || self.flare.running()
@@ -1722,15 +1849,36 @@ impl BoschDdu {
     /// A horizontal bar as the DDU draws it: a strip of fine lines between two hairlines, lit up
     /// to `value` (0..=1), with a taller ink marker at the value.
     fn bar(p: &mut Painter<'_>, x: (f32, f32), y: f32, h: f32, value: f32, lit: Color, pal: &Palette) {
+        Self::hatched(p, x, y, h, HATCH, value, lit, pal);
+    }
+
+    /// [`Self::bar`] with `lines` fine lines; the lines stand 3 px inside the two hairlines, or
+    /// fill the bar when it is too thin for that.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one bar's place, size, fill and paints; a struct would only rename them"
+    )]
+    fn hatched(
+        p: &mut Painter<'_>,
+        x: (f32, f32),
+        y: f32,
+        h: f32,
+        lines: usize,
+        value: f32,
+        lit: Color,
+        pal: &Palette,
+    ) {
         let rule = hairline(pal);
         let w = x.1 - x.0;
         p.fill(&Shape::rect(Rect::from_xywh(x.0, y, w, 1.0)), rule);
         p.fill(&Shape::rect(Rect::from_xywh(x.0, y + h - 1.0, w, 1.0)), rule);
         let v = value.clamp(0.0, 1.0);
-        let pitch = (w - HATCH_W) / (HATCH as f32 - 1.0);
-        for i in 0..HATCH {
-            let on = (i as f32 + 0.5) / HATCH as f32 <= v;
-            let line = Rect::from_xywh(x.0 + i as f32 * pitch, y + 3.0, HATCH_W, h - 6.0);
+        let lines = lines.max(2);
+        let pitch = (w - HATCH_W) / (lines as f32 - 1.0);
+        let inset = if h >= 12.0 { 3.0 } else { 2.0 };
+        for i in 0..lines {
+            let on = (i as f32 + 0.5) / lines as f32 <= v;
+            let line = Rect::from_xywh(x.0 + i as f32 * pitch, y + inset, HATCH_W, h - 2.0 * inset);
             p.fill(&Shape::rect(line), if on { lit } else { pal.roles.ink_ghost });
         }
         if v > 0.0 {
@@ -1741,6 +1889,189 @@ impl BoschDdu {
                 h + 2.0 * MARKER_OVER,
             );
             p.fill(&Shape::rect(marker), pal.roles.ink);
+        }
+    }
+
+    /// The end of a panel's header line away from its header (where the header is not), and the
+    /// alignment that keeps text there inside the panel: a second item on the header's line.
+    fn header_aside(s: Slot) -> (f32, Align) {
+        if s.right_side && s.top {
+            (s.x.0, Align::Left)
+        } else {
+            (s.x.1, Align::Right)
+        }
+    }
+
+    /// TYRES, in the place of the DDU's TEMP panel: the four tyres as a plan of the car (front
+    /// row over rear, left over right), each its temperature in the readout unit (°F with mph,
+    /// °C with km/h) over a short bar of the DDU's fine lines, filled over 40 to 130 °C in the
+    /// colour of its thermal step (the tokens' four steps, cross-faded), and a pip in `caution`
+    /// at its value's inner end while that tyre is past the grip limit (combined slip over 1.0).
+    fn draw_tyres(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        let header = if self.sig.unit == SpeedUnit::Mph {
+            "TYRES °F"
+        } else {
+            "TYRES °C"
+        };
+        self.header(p, g, s, header, pal);
+        let (x0, x1) = s.x;
+        let mid = (x0 + x1) * 0.5;
+        for w in 0..race::WHEELS {
+            let (shown, c, color, sliding) = self.tyres.wheel(w, &pal.roles);
+            let left = w % 2 == 0;
+            let y = s.head + if w < 2 { g.tyre_front_dy } else { g.tyre_rear_dy };
+            let cell = if left {
+                (x0, mid - TYRE_GAP * 0.5)
+            } else {
+                (mid + TYRE_GAP * 0.5, x1)
+            };
+            let (at, align, inner) = if left {
+                (cell.0, Align::Left, cell.1)
+            } else {
+                (cell.1, Align::Right, cell.0)
+            };
+            let style = self.figures(g.tyre_cap, pal.roles.ink, align);
+            draw_fixed(p, vec2(at, y), shown, 0, &style);
+            if sliding {
+                let side = if left { -1.0 } else { 1.0 };
+                p.fill(
+                    &Shape::circle(vec2(inner + side * GRIP_PIP, y), GRIP_PIP),
+                    pal.roles.caution,
+                );
+            }
+            let share = (c - TYRE_BAR_MIN_C) / (TYRE_BAR_MAX_C - TYRE_BAR_MIN_C);
+            Self::hatched(p, cell, y + g.tyre_bar_dy, g.tyre_bar_h, TYRE_HATCH, share, color, pal);
+        }
+    }
+
+    /// FUEL, as the DDU draws it: a full ring filled clockwise from 12 o'clock by the level the
+    /// game sends (in `primary`, in `warning` under 10 %: the family's FUEL alarm), the per cent
+    /// inside it, and on the header's line the laps left at the last whole lap's use.
+    fn draw_fuel(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        self.header(p, g, s, "FUEL", pal);
+        let c = vec2((s.x.0 + s.x.1) * 0.5, s.head + g.g_dy);
+        p.fill(&Shape::ring(c, g.g_r, G_BAND), g_track(pal));
+        let share = self.fuel_level.clamp(0.0, 1.0);
+        if share > 0.0 {
+            let lit = if share < race::FUEL_LOW {
+                pal.roles.warning
+            } else {
+                pal.primary
+            };
+            p.fill(&Shape::arc(c, g.g_r, G_BAND, G_START, TAU * share, Cap::Butt), lit);
+        }
+        let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
+        p.number(vec2(c.x, c.y - 4.0), self.fuel_shown, 3, &value, None);
+        let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
+        p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "%", &unit);
+        let Some(tenths) = self.fuel.laps_left_tenths() else {
+            return;
+        };
+        if !self.fine_print() {
+            return;
+        }
+        let (x, align) = Self::header_aside(s);
+        let y = s.head + LABEL_NUDGE;
+        let unit = self
+            .row_label(g.label_cap, print_ink(pal))
+            .align(align, VAlign::CapMiddle);
+        let digits = self.figures(g.value_cap, pal.roles.ink, align);
+        let unit_w = p.measure("laps", &unit).width;
+        // Tenths under ten laps, whole laps from ten (a fuel calculation needs no tenth there).
+        let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
+        if align == Align::Right {
+            p.text(vec2(x, y), "laps", &unit);
+            draw_fixed(p, vec2(x - unit_w - UNIT_GAP, s.head), value, decimals, &digits);
+        } else {
+            let r = draw_fixed(p, vec2(x, s.head), value, decimals, &digits);
+            p.text(vec2(r.max.x + UNIT_GAP, y), "laps", &unit);
+        }
+    }
+
+    /// LAP TIMES, as the DDU's page lists them: ACTUAL (the running lap, to the tenth; for
+    /// [`race::LAP_HOLD_S`] after the line LAST, the finished lap to the hundredth) with the lap
+    /// and the position on its label's line; DIFF, the live delta to the reference lap by
+    /// distance (its label the panel's one accent line, the value in `go` when gaining and
+    /// `warning` when losing; after the line the finished lap's gap); and PRED, the reference
+    /// plus the delta, boxed, or BEST, the game's best lap, until a reference is set.
+    fn draw_laps(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
+        let (x0, x1) = s.x;
+        let print = print_ink(pal);
+        let ink = pal.roles.ink;
+        self.header(p, g, s, "LAP TIMES", pal);
+        let f = self.laps.fields();
+        let held = self.laps.held();
+        let label = self.row_label(g.label_cap, print);
+        let row_y = s.head + g.row_dy + LABEL_NUDGE;
+        p.text(vec2(x0, row_y), if held.is_some() { "LAST" } else { "ACTUAL" }, &label);
+        let mut line = fh6_kit::StackStr::<24>::new();
+        let _ = write!(line, "L{}", f.lap_shown());
+        if f.position > 0 {
+            let _ = write!(line, " P{}", f.position);
+        }
+        p.text(
+            vec2(x1, row_y),
+            line.as_str(),
+            &label.align(Align::Right, VAlign::CapMiddle),
+        );
+        let big = self.figures(g.power_cap, ink, Align::Right);
+        let actual = match held {
+            Some((time, _)) => race::lap_text(time, 2),
+            None => race::lap_text(f.current_lap, 1),
+        };
+        p.text(vec2(x1, s.head + g.power_dy), actual.as_str(), &big);
+
+        // DIFF: the accent label, the gap in its sign's colour.
+        let diff_y = s.head + g.boost_dy;
+        p.text(
+            vec2(x0, diff_y + LABEL_NUDGE),
+            "DIFF",
+            &self.row_label(g.label_cap, accent_print(pal)),
+        );
+        let gap = match held {
+            Some((_, gap)) => gap.map(|v| (v * 100.0).round() as i64),
+            None => self.laps.delta_centi(),
+        };
+        match gap {
+            Some(centi) => {
+                let paint = match centi.signum() {
+                    -1 => pal.roles.go,
+                    1 => pal.roles.warning,
+                    _ => ink,
+                };
+                let text = race::gap_text(centi);
+                p.text(
+                    vec2(x1, diff_y),
+                    text.as_str(),
+                    &self.figures(g.value_cap, paint, Align::Right),
+                );
+            }
+            None => {
+                p.text(
+                    vec2(x1, diff_y),
+                    "-.--",
+                    &self.figures(g.value_cap, print, Align::Right),
+                );
+            }
+        }
+
+        // PRED (or BEST) boxed, as the DDU boxes its key value.
+        let (y0, y1) = g.shift_row(s);
+        let cy = (y0 + y1) * 0.5;
+        let (name, time) = match (held, self.laps.predicted()) {
+            (None, Some(pred)) => ("PRED", Some(pred)),
+            _ => (
+                "BEST",
+                self.laps.reference().or((f.best_lap > 0.0).then_some(f.best_lap)),
+            ),
+        };
+        p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
+        let small = self.figures(g.value_cap, ink, Align::Right);
+        let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
+        let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
+        p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
+        if let Some(time) = time {
+            p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
         }
     }
 
@@ -2062,6 +2393,7 @@ mod tests {
             g.power_cap,
             g.speed_cap,
             g.g_value_cap,
+            g.tyre_cap,
         ] {
             assert!(cap >= 17.7);
         }
@@ -2099,11 +2431,29 @@ mod tests {
         let inside = g.g_r - G_BAND * 0.5;
         let unit_foot = g.g_value_cap * 0.5 + 11.0 + g.unit_cap * 0.5;
         assert!(unit_foot + 6.0 <= inside, "the G unit inside the ring");
+        // TYRES: the front row's values under the rule, each bar clear of the value over it and
+        // of the row under it, the values' cap edges on whole pixels.
+        assert!(
+            g.tyre_front_dy - g.tyre_cap * 0.5 >= g.head_cap * 0.5 + RULE_DROP + 8.0,
+            "front tyres under the rule"
+        );
+        assert!(
+            g.tyre_bar_dy - MARKER_OVER >= g.tyre_cap * 0.5 + 2.0,
+            "a bar under its value"
+        );
+        assert!(
+            g.tyre_front_dy + g.tyre_bar_dy + g.tyre_bar_h + MARKER_OVER + 8.0 <= g.tyre_rear_dy - g.tyre_cap * 0.5,
+            "the front bars clear of the rear values"
+        );
+        for dy in [g.tyre_front_dy, g.tyre_rear_dy] {
+            assert_eq!((dy - g.tyre_cap * 0.5).fract(), 0.0);
+        }
         let lowest = [
             g.brk_dy + g.bar_h + MARKER_OVER,
             g.g_dy + reach,
             g.shift_dy + g.shift_h * 0.5,
             g.unit_dy + g.unit_cap,
+            g.tyre_rear_dy + g.tyre_bar_dy + g.tyre_bar_h + MARKER_OVER,
         ];
         for i in 0..PANELS {
             let s = g.slot(i);
@@ -2125,13 +2475,71 @@ mod tests {
     #[test]
     fn panels_option_swaps_and_hides() {
         assert_eq!(Options::parse(""), Options::default());
+        assert_eq!(
+            Options::default().panels,
+            [Content::Tyres, Content::Fuel, Content::Laps, Content::Speed],
+            "the real DDU page: TEMP, FUEL, LAP TIMES, SPEED"
+        );
         let o = Options::parse("speed, OFF, bogus");
         assert_eq!(
             o.panels,
-            [Content::Speed, Content::Off, Content::Engine, Content::Speed],
+            [Content::Speed, Content::Off, Content::Laps, Content::Speed],
             "unknown and missing entries keep their defaults"
         );
         assert_eq!(Options::parse("g,gforce,hidden,pedals").panels[2], Content::Off);
+        assert_eq!(
+            Options::parse("engine,tires,LapTimes,temp").panels,
+            [Content::Engine, Content::Tyres, Content::Laps, Content::Tyres]
+        );
+    }
+
+    #[test]
+    fn race_panels_give_way_to_their_fallbacks_when_the_game_sends_nothing() {
+        let none = Sent::default();
+        assert_eq!(Content::Tyres.resolve(none), Content::Pedals);
+        assert_eq!(Content::Fuel.resolve(none), Content::GForce);
+        assert_eq!(Content::Laps.resolve(none), Content::Engine);
+        let all = Sent {
+            tyres: true,
+            fuel: true,
+            laps: true,
+        };
+        for c in [Content::Tyres, Content::Fuel, Content::Laps] {
+            assert_eq!(c.resolve(all), c);
+        }
+        // A panel the user chose stays whatever the game sends.
+        for c in [
+            Content::Pedals,
+            Content::GForce,
+            Content::Engine,
+            Content::Speed,
+            Content::Off,
+        ] {
+            assert_eq!(c.resolve(none), c);
+            assert_eq!(c.resolve(all), c);
+        }
+    }
+
+    #[test]
+    fn the_tc_column_climbs_to_the_grip_limit_and_past_it() {
+        // LED 3 is the limit, the family's TC threshold.
+        assert_eq!(SPIN_START + 2.0 * SPIN_STEP, crate::common::race::TC_REAR_SLIP);
+        let lit = |prev: usize, spin: f32| {
+            latched(
+                prev,
+                (spin - (SPIN_START - SPIN_STEP)).max(0.0),
+                SPIN_STEP,
+                SPIN_HYST,
+                SIDE_LEDS,
+            )
+        };
+        assert_eq!(lit(0, 0.1), 0, "rolling");
+        assert_eq!(lit(0, 0.55), 0);
+        assert_eq!(lit(0, 0.65), 1);
+        assert_eq!(lit(0, 1.05), 3, "past the limit");
+        assert_eq!(lit(0, 3.0), 5, "at most five");
+        assert_eq!(lit(3, 0.98), 3, "held within the hysteresis");
+        assert_eq!(lit(3, 0.9), 2);
     }
 
     /// The signals of a car at `rpm` with this limiter and shift point, as `Signals` derives
@@ -2774,6 +3182,9 @@ mod tests {
         // SPEED panel (its digits) and leaves out the other panels and all fine print (headers,
         // labels, units, rev numerals and the chin's wordmarks).
         let contents = [
+            Content::Tyres,
+            Content::Fuel,
+            Content::Laps,
             Content::Pedals,
             Content::GForce,
             Content::Engine,
@@ -2805,7 +3216,7 @@ mod tests {
                 "cap {cap} is over its floor in the hood view: draw it there"
             );
         }
-        for cap in [g.num_cap, g.value_cap, g.g_value_cap] {
+        for cap in [g.num_cap, g.value_cap, g.g_value_cap, g.tyre_cap] {
             assert!(
                 cap * HOOD_SCALE < 17.7,
                 "cap {cap} is over its floor in the hood view: draw it there"
@@ -2849,7 +3260,16 @@ mod tests {
         let narrow = g.right.1 - g.right.0;
         let width = |text: &str, style: &TextStyle| fonts.measure(text, style).width;
         let head = TextStyle::new(label, g.head_cap).tracking(t.type_scale.label_tracking);
-        for text in ["PEDALS", "G-FORCE", "ENGINE", "SPEED"] {
+        for text in [
+            "PEDALS",
+            "G-FORCE",
+            "ENGINE",
+            "SPEED",
+            "TYRES °C",
+            "TYRES °F",
+            "FUEL",
+            "LAP TIMES",
+        ] {
             assert!(width(text, &head) <= narrow, "header {text}");
         }
         // A value keeps at least this much air from the label and unit before it.
@@ -2869,6 +3289,34 @@ mod tests {
         assert!(width("POWER", &row) + ROW_GAP + width("kW", &row) <= narrow);
         let speed = TextStyle::new(figures, g.speed_cap).tabular();
         assert!(3.0 * fonts.tabular_cell(&speed) <= narrow, "three speed cells");
+        // LAP TIMES: the lap and position after ACTUAL, a running lap of up to 59:59.9, the
+        // widest gap, and a boxed time to the hundredth after PRED or BEST.
+        let laps = width("ACTUAL", &row) + AIR + width("L99 P99", &row);
+        assert!(laps <= narrow, "ACTUAL row: {laps} px in {narrow}");
+        assert!(width("59:59.9", &power) <= narrow, "the running lap");
+        let diff = width("DIFF", &row) + AIR + width("+99.99", &small);
+        assert!(diff <= narrow, "DIFF row: {diff} px in {narrow}");
+        let boxed = width("0:00.00", &small) + 2.0 * LAP_PAD;
+        for name in ["PRED", "BEST"] {
+            let w = width(name, &row) + AIR + boxed;
+            assert!(w <= narrow, "{name} row: {w} px in {narrow}");
+        }
+        // Times under ten minutes keep to the box (tabular digits all have one width).
+        assert!(width("9:59.99", &small) <= width("0:00.00", &small) + 0.01);
+        // FUEL: the laps left on the header's line (tenths under ten laps, whole laps to 99).
+        let widest = width("9.9", &small).max(width("99", &small));
+        let fuel = width("FUEL", &head) + AIR + widest + UNIT_GAP + width("laps", &row);
+        assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
+        let pct = TextStyle::new(figures, g.g_value_cap).tabular();
+        assert!(
+            3.0 * fonts.tabular_cell(&pct) + 4.0 <= (g.g_r - G_BAND * 0.5) * 2.0,
+            "100 in the ring"
+        );
+        // TYRES: three digits and the grip pip in a cell.
+        let tyre = TextStyle::new(figures, g.tyre_cap).tabular();
+        let cell = (narrow - TYRE_GAP) * 0.5;
+        let w = width("888", &tyre) + AIR + 2.0 * GRIP_PIP;
+        assert!(w <= cell, "a tyre cell: {w} px in {cell}");
         // The G ring stays in the panel, and its value (0.00 to 9.99, bounded by `G_CELLS`)
         // inside the ring.
         assert!((g.g_r + G_BAND * 0.5) * 2.0 <= narrow);

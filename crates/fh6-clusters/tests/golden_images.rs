@@ -4,7 +4,9 @@
 //! Each cluster is settled on the four review states (`fh6_clusters::review::STATES`) in every view
 //! it is designed for (cockpit, and hood when the catalog says so), rendered on the GPU at
 //! 1920x1080, cropped to the view envelope and compared perceptually with
-//! `tests/golden/images/<Theme>[_hood]_<state>.png`.
+//! `tests/golden/images/<Theme>[_hood]_<state>.png`. A dash with a race page
+//! (`review::RACE_PAGE`) is also settled on the same states in a race (`review::RACE_STATES`),
+//! compared with `<Theme>[_hood]_race_<state>.png`.
 //!
 //! Run with `FH6_UPDATE_GOLDEN=1` to (re)write the goldens after an intended visual change; review
 //! the new PNGs before committing them. A cluster chat only ever rewrites its own goldens.
@@ -16,7 +18,10 @@
 
 mod support;
 
-use fh6_clusters::{catalog, registry, review::STATES};
+use fh6_clusters::{
+    catalog, registry,
+    review::{RACE_PAGE, STATES},
+};
 use fh6_core::ClusterTheme;
 use fh6_kit::View;
 
@@ -39,6 +44,15 @@ fn check(theme: ClusterTheme) {
             let name = format!("{theme}{suffix}_{}", state.name);
             if let Some(f) = support::check_golden(&name, &img) {
                 failures.push(f);
+            }
+        }
+        if RACE_PAGE.contains(&theme) {
+            for (i, state) in STATES.iter().enumerate() {
+                let img = gpu.render_cluster_race(entry, view, i);
+                let name = format!("{theme}{suffix}_race_{}", state.name);
+                if let Some(f) = support::check_golden(&name, &img) {
+                    failures.push(f);
+                }
             }
         }
     }

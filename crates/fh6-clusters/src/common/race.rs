@@ -36,12 +36,17 @@ const GLINT_ALPHA: f32 = 0.30;
 /// Lamps count as lit above this level.
 const LIT_LEVEL: f32 = 0.5;
 
-/// TC lamp: rear slip ratio above this with throttle (race-dash.md "Alarm lamps").
-pub const TC_REAR_SLIP: f32 = 0.15;
+/// TC lamp: rear slip ratio above this with throttle (race-dash.md "Alarm lamps"). FH6 sends
+/// the slip ratio normalised, 0 for full grip and above 1.0 past the grip limit (FH6 Data Out;
+/// RackFocus `RESEARCH.md` section 5), so the lamp's threshold is the limit itself; the 0.15 it
+/// had read as a raw ratio, which in these units is near full grip (corrected 2026-11-28).
+pub const TC_REAR_SLIP: f32 = 1.0;
 /// TC lamp: throttle above this fraction.
 pub const TC_THROTTLE: f32 = 0.20;
-/// ABS lamp: front slip ratio above this with the brake applied (the slip outline's caution edge).
-pub const ABS_FRONT_SLIP: f32 = 0.08;
+/// ABS lamp: front slip ratio above this with the brake applied: the grip limit in FH6's
+/// normalised slip ratio, as for [`TC_REAR_SLIP`] (it was 0.08, a raw ratio and the tyre quad's
+/// caution edge; corrected 2026-11-28).
+pub const ABS_FRONT_SLIP: f32 = 1.0;
 /// ABS lamp: brake above this fraction.
 pub const ABS_BRAKE: f32 = 0.20;
 /// TYRE lamp: any tyre at or above this temperature in °C (tokens `colorRoles.thermal`, overheated).

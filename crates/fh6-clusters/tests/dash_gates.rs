@@ -447,7 +447,43 @@ const COMMON: &[Scenario] = &[
 /// Scenarios for inputs a dash reads only in combination with others (a lamp that needs two
 /// conditions). A dash adds its own here when its matrix row lists such an input; its probes
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
-const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[];
+const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
+    // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
+    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
+    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
+    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    (
+        ClusterTheme::BoschDdu,
+        Scenario {
+            name: "race lap, rear wheelspin",
+            packet: |i| {
+                let mut t = base_packet();
+                let secs = i as f32 * SEQUENCE_DT;
+                t.tire_temp_fl = 184.0;
+                t.tire_temp_fr = 186.0;
+                t.tire_temp_rl = 197.0;
+                t.tire_temp_rr = 199.0;
+                t.tire_slip_ratio_fl = 0.3;
+                t.tire_slip_ratio_fr = 0.3;
+                t.tire_slip_ratio_rl = 1.3;
+                t.tire_slip_ratio_rr = 1.3;
+                t.tire_combined_slip_fl = 0.4;
+                t.tire_combined_slip_fr = 0.4;
+                t.tire_combined_slip_rl = 0.6;
+                t.tire_combined_slip_rr = 0.6;
+                t.fuel = 0.62;
+                t.lap_number = 2;
+                t.race_position = 3;
+                t.best_lap = 92.4;
+                t.last_lap = 93.1;
+                t.current_lap = 41.0 + secs;
+                t.current_race_time = 226.5 + secs;
+                t.distance_traveled = 7_350.0 + t.speed_ms * secs;
+                t
+            },
+        },
+    ),
+];
 
 // --- Field coverage --------------------------------------------------------------------------
 

@@ -62,7 +62,9 @@ const TYRES: [([f32; 4], [f32; 4]); 4] = [
     ([0.0, 0.0, 0.0, 0.0], [45.0, 46.0, 44.0, 45.0]),
     ([0.02, 0.02, 0.03, 0.03], [88.0, 90.0, 94.0, 95.0]),
     ([0.03, 0.03, 0.12, 0.11], [96.0, 97.0, 108.0, 109.0]),
-    ([0.06, 0.09, 0.24, 0.27], [98.0, 104.0, 118.0, 121.0]),
+    // Drift braking: past the grip limit (normalised slip ratio over 1.0, the TC and ABS
+    // lamps' threshold) at the rear under throttle and at the front right under the brake.
+    ([0.06, 1.09, 1.24, 1.27], [98.0, 104.0, 118.0, 121.0]),
 ];
 
 /// The family's variants of the instruments.

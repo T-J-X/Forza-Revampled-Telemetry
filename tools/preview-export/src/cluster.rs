@@ -16,7 +16,7 @@ use crate::gallery::Badges;
 use crate::{Result, DT, H, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
-use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
+use fh6_clusters::review::{sequence_frame, DriveContext, Driver, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
@@ -225,12 +225,18 @@ pub fn run(
             view,
             reduced_flash: false,
         };
-        for state in &STATES {
+        // The four states, then the same four in a race for a dash with a race page.
+        let race = if RACE_PAGE.contains(&cat.theme) { 2 } else { 1 };
+        for (i, state, in_race) in (0..race).flat_map(|r| STATES.iter().enumerate().map(move |(i, s)| (i, s, r == 1))) {
             let started = Instant::now();
             let mut cluster = sh.build(entry, assets);
-            Driver::new().settle(cluster.as_mut(), state, &ctx, frames, DT);
+            if in_race {
+                Driver::new().settle_race(cluster.as_mut(), i, &ctx, frames, DT);
+            } else {
+                Driver::new().settle(cluster.as_mut(), state, &ctx, frames, DT);
+            }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-            let stem = format!("{prefix}{}", state.name);
+            let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
             let shown = shot.img.over([0, 0, 0]);
             shown.save_png(&dir.join(format!("{stem}.png")))?;
             shown
@@ -271,8 +277,9 @@ pub fn run(
             }
             rows.push(Row {
                 label: format!(
-                    "{} · {}",
+                    "{} · {}{}",
                     if view == View::Hood { "hood" } else { "cockpit" },
+                    if in_race { "race · " } else { "" },
                     state.name
                 ),
                 full: format!("{stem}.png"),
