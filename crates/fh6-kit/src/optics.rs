@@ -355,6 +355,192 @@ pub fn thin_film_reflectance(n0: f32, n1: f32, n2: f32, thickness_nm: f32, wavel
     0.5 * (s + p)
 }
 
+// ------------------------------------------------------------------------ multilayer stack
+
+/// One homogeneous, lossless layer of a [`multilayer`] stack.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layer {
+    /// Its refractive index.
+    pub index: f64,
+    /// Its physical thickness (nm).
+    pub thickness_nm: f64,
+}
+
+impl Layer {
+    /// A layer of `order` quarter waves at `design_nm`: thickness `order · λ₀ / (4n)`. Order 1 is
+    /// a quarter-wave layer, 2 a half-wave (absentee) layer, 3 a third-order quarter wave.
+    #[must_use]
+    pub fn quarter_waves(index: f64, design_nm: f64, order: f64) -> Self {
+        Self {
+            index,
+            thickness_nm: order * design_nm / (4.0 * index),
+        }
+    }
+}
+
+/// `pairs` repeats of a high- then low-index layer, each `order` quarter waves thick at
+/// `design_nm`, with the high index next to the incident medium: the quarter-wave mirror
+/// `(H L)^N` of a dichroic or Bragg reflector (optics.md §9, multilayer stacks).
+#[must_use]
+pub fn quarter_wave_stack(high: f64, low: f64, pairs: usize, design_nm: f64, order: f64) -> Vec<Layer> {
+    let h = Layer::quarter_waves(high, design_nm, order);
+    let l = Layer::quarter_waves(low, design_nm, order);
+    (0..pairs).flat_map(|_| [h, l]).collect()
+}
+
+/// What a [`multilayer`] stack does to one wavelength at one angle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StackResponse {
+    /// Reflectance for s (TE) light.
+    pub rs: f64,
+    /// Reflectance for p (TM) light.
+    pub rp: f64,
+    /// Transmittance into the substrate for s light, computed from the matrix (not `1 − R`).
+    pub ts: f64,
+    /// Transmittance into the substrate for p light.
+    pub tp: f64,
+}
+
+impl StackResponse {
+    /// Reflectance for unpolarised light: the mean of s and p.
+    #[must_use]
+    pub fn reflectance(&self) -> f64 {
+        0.5 * (self.rs + self.rp)
+    }
+
+    /// Transmittance for unpolarised light: the mean of s and p.
+    #[must_use]
+    pub fn transmittance(&self) -> f64 {
+        0.5 * (self.ts + self.tp)
+    }
+}
+
+/// A complex number in `f64`, for the characteristic matrices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct C64 {
+    re: f64,
+    im: f64,
+}
+
+impl C64 {
+    const fn new(re: f64, im: f64) -> Self {
+        Self { re, im }
+    }
+    fn add(self, o: Self) -> Self {
+        Self::new(self.re + o.re, self.im + o.im)
+    }
+    fn sub(self, o: Self) -> Self {
+        Self::new(self.re - o.re, self.im - o.im)
+    }
+    fn mul(self, o: Self) -> Self {
+        Self::new(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+    }
+    fn scale(self, s: f64) -> Self {
+        Self::new(self.re * s, self.im * s)
+    }
+    fn norm2(self) -> f64 {
+        self.re * self.re + self.im * self.im
+    }
+    fn div(self, o: Self) -> Self {
+        let d = o.norm2().max(1e-300);
+        Self::new(
+            (self.re * o.re + self.im * o.im) / d,
+            (self.im * o.re - self.re * o.im) / d,
+        )
+    }
+    /// The root with a non-negative imaginary part (a decaying wave below the critical angle),
+    /// and a non-negative real part otherwise.
+    fn sqrt(self) -> Self {
+        let m = self.norm2().sqrt();
+        let re = (0.5 * (m + self.re)).max(0.0).sqrt();
+        let im = (0.5 * (m - self.re)).max(0.0).sqrt();
+        Self::new(re, if self.im < 0.0 { -im } else { im })
+    }
+    fn cos(self) -> Self {
+        Self::new(self.re.cos() * self.im.cosh(), -self.re.sin() * self.im.sinh())
+    }
+    fn sin(self) -> Self {
+        Self::new(self.re.sin() * self.im.cosh(), self.re.cos() * self.im.sinh())
+    }
+}
+
+/// Reflectance and transmittance of a stack of lossless `layers` (listed from the incident side)
+/// between an incident medium `n0` and a substrate `ns`, for `wavelength_nm` arriving at `cos0` to
+/// the normal (optics.md §9, multilayer stacks). Each layer's characteristic matrix
+/// `[[cos δ, i sin δ / η], [i η sin δ, cos δ]]`, with phase `δ = 2π n d cos θ / λ` and tilted
+/// admittance `η = n cos θ` (s) or `n / cos θ` (p), multiplies into `[B, C] = Π M · [1, ηs]`;
+/// then `r = (η₀B − C) / (η₀B + C)` and `T = 4 η₀ Re ηs / |η₀B + C|²`. Below a critical angle a
+/// layer carries a decaying wave (complex `cos θ`) and the matrix still holds; beyond the
+/// substrate's critical angle nothing is transmitted. One layer is [`thin_film_reflectance`].
+#[must_use]
+pub fn multilayer(n0: f64, layers: &[Layer], ns: f64, wavelength_nm: f64, cos0: f64) -> StackResponse {
+    let c0 = cos0.clamp(0.0, 1.0);
+    let s0 = n0 * (1.0 - c0 * c0).sqrt();
+    let lambda = wavelength_nm.max(1.0);
+    // cos θ in a medium of index n by Snell's law, n sin θ = n0 sin θ0.
+    let cos_in = |n: f64| C64::new(1.0 - (s0 / n) * (s0 / n), 0.0).sqrt();
+    let response = |p_pol: bool| {
+        let eta = |n: f64, c: C64| {
+            if p_pol {
+                C64::new(n, 0.0).div(c)
+            } else {
+                c.scale(n)
+            }
+        };
+        let eta0 = eta(n0, C64::new(c0, 0.0));
+        let eta_s = eta(ns, cos_in(ns));
+        // [B, C] = Π M · [1, ηs], multiplied from the substrate side outwards.
+        let mut b = C64::new(1.0, 0.0);
+        let mut c = eta_s;
+        for layer in layers.iter().rev() {
+            let cos_l = cos_in(layer.index);
+            let delta = cos_l.scale(2.0 * core::f64::consts::PI * layer.index * layer.thickness_nm.max(0.0) / lambda);
+            let eta_l = eta(layer.index, cos_l);
+            let (cd, sd) = (delta.cos(), delta.sin());
+            let i_sd = C64::new(-sd.im, sd.re);
+            let nb = cd.mul(b).add(i_sd.div(eta_l).mul(c));
+            let nc = i_sd.mul(eta_l).mul(b).add(cd.mul(c));
+            b = nb;
+            c = nc;
+        }
+        let num = eta0.mul(b).sub(c);
+        let den = eta0.mul(b).add(c);
+        let r = num.div(den).norm2().clamp(0.0, 1.0);
+        let t = (4.0 * eta0.re * eta_s.re / den.norm2().max(1e-300)).clamp(0.0, 1.0);
+        (r, t)
+    };
+    let (rs, ts) = response(false);
+    let (rp, tp) = response(true);
+    StackResponse { rs, rp, ts, tp }
+}
+
+/// The linear sRGB colours a stack reflects and transmits under white light at `cos0`
+/// ([`spectrum_to_linear_srgb`] of [`multilayer`], unpolarised). Because `R + T = 1` at every
+/// wavelength they sum to display white: the two colours are exact complements.
+#[must_use]
+pub fn multilayer_colours(n0: f64, layers: &[Layer], ns: f64, cos0: f64) -> ([f32; 3], [f32; 3]) {
+    let reflected = spectrum_to_linear_srgb(|nm| multilayer(n0, layers, ns, f64::from(nm), cos0).reflectance() as f32);
+    let transmitted =
+        spectrum_to_linear_srgb(|nm| multilayer(n0, layers, ns, f64::from(nm), cos0).transmittance() as f32);
+    (reflected, transmitted)
+}
+
+/// The effective index of a quarter-wave mirror for its angle shift, `√(2 / (n_H⁻² + n_L⁻²))`
+/// (optics.md §9). It is not `√(n_H n_L)`.
+#[must_use]
+pub fn stack_effective_index(high: f64, low: f64) -> f64 {
+    (2.0 / (high.powi(-2) + low.powi(-2))).sqrt()
+}
+
+/// Where a filter designed for `design_nm` face-on has its band at `cos0` from a medium `n0`:
+/// `λ_θ = λ₀ √(1 − (n₀ sin θ / n_eff)²)` (optics.md §9). Within a nanometre of the matrix to 60°
+/// for the DichroicLouvre stack.
+#[must_use]
+pub fn angle_shifted_wavelength(design_nm: f64, n0: f64, cos0: f64, n_eff: f64) -> f64 {
+    let s = n0 * (1.0 - cos0.clamp(0.0, 1.0).powi(2)).sqrt() / n_eff;
+    design_nm * (1.0 - s * s).max(0.0).sqrt()
+}
+
 // ----------------------------------------------------------------------------------- prism
 
 /// The angle (radians) by which a prism of apex angle `apex` and index `n` turns a ray that
@@ -1407,6 +1593,187 @@ mod tests {
             r < bare && g < bare && b < bare,
             "the coating lowers every channel below {bare}"
         );
+    }
+
+    /// The 50% points of a stack's reflection band, walking out from `from_nm` inside it in
+    /// 0.01 nm steps. `pick` takes the reflectance to follow (unpolarised, s or p).
+    fn band_edges(layers: &[Layer], cos0: f64, from_nm: f64, pick: impl Fn(StackResponse) -> f64) -> (f64, f64) {
+        let r = |nm: f64| pick(multilayer(1.0, layers, 1.52, nm, cos0));
+        assert!(r(from_nm) > 0.5, "{from_nm} nm is inside the band");
+        let walk = |step: f64| {
+            let mut nm = from_nm;
+            while r(nm + step) > 0.5 {
+                nm += step;
+            }
+            nm + 0.5 * step
+        };
+        (walk(-0.01), walk(0.01))
+    }
+
+    #[test]
+    fn a_quarter_wave_mirror_matches_its_closed_form() {
+        // optics.md §9, multilayer stacks. air | (H L)^N | glass at its design wavelength: each
+        // quarter wave turns an admittance Y into n²/Y, so R = ((1 − Y) / (1 + Y))² with
+        // Y = (n_H / n_L)^(2N) n_s. DichroicLouvre's catalog row: 0.998704 for N = 8.
+        let (high, low, glass) = (2.35_f64, 1.46_f64, 1.52_f64);
+        let want = [
+            0.353997, 0.674809, 0.859501, 0.943258, 0.977706, 0.991335, 0.996647, 0.998704, 0.999500, 0.999807,
+        ];
+        for (n, want) in (1..=10).zip(want) {
+            let y = (high / low).powi(2 * n as i32) * glass;
+            let closed = ((1.0 - y) / (1.0 + y)).powi(2);
+            let got = multilayer(1.0, &quarter_wave_stack(high, low, n, 550.0, 1.0), glass, 550.0, 1.0);
+            close64(got.reflectance(), closed, 1e-12, "the closed form");
+            close64(got.reflectance(), want, 5e-7, "DichroicLouvre's table");
+            close64(got.rs, got.rp, 1e-12, "s and p alike face-on");
+        }
+    }
+
+    #[test]
+    fn a_stack_conserves_energy_and_one_layer_is_the_airy_film() {
+        // R + T = 1 for lossless layers, with T from the matrix, not 1 − R. Checked over the
+        // visible, 0° to 85°, both polarisations, and past the substrate's critical angle from
+        // inside a denser medium, where everything reflects.
+        let mirror = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        for i in 0..=80 {
+            let nm = 380.0 + 5.0 * f64::from(i);
+            for deg in [0.0_f64, 30.0, 60.0, 85.0] {
+                let s = multilayer(1.0, &mirror, 1.52, nm, deg.to_radians().cos());
+                close64(s.rs + s.ts, 1.0, 1e-12, "s");
+                close64(s.rp + s.tp, 1.0, 1e-12, "p");
+            }
+        }
+        let trapped = multilayer(1.52, &mirror, 1.0, 550.0, 60.0_f64.to_radians().cos());
+        close64(trapped.reflectance(), 1.0, 1e-12, "beyond the critical angle");
+        close64(trapped.transmittance(), 0.0, 1e-12, "nothing gets out");
+        // One layer is the single film of thin_film_reflectance (the Airy sum), at any angle.
+        let film = [Layer {
+            index: 1.38,
+            thickness_nm: 137.0,
+        }];
+        for (nm, deg) in [(450.0_f64, 0.0_f64), (550.0, 40.0), (650.0, 70.0)] {
+            let c = deg.to_radians().cos();
+            close64(
+                multilayer(1.0, &film, 1.52, nm, c).reflectance(),
+                f64::from(thin_film_reflectance(1.0, 1.38, 1.52, 137.0, nm as f32, c as f32)),
+                1e-6,
+                "one layer",
+            );
+        }
+        // No layers is the bare interface.
+        close64(
+            multilayer(1.0, &[], 1.52, 550.0, 1.0).reflectance(),
+            f64::from(normal_reflectance(1.52)),
+            1e-7,
+            "no layers",
+        );
+    }
+
+    #[test]
+    fn anti_reflection_designs_reach_their_zeros() {
+        // Two quarter waves on glass present Y = n1² ns / n2², zero when n2 / n1 = √(ns / n0):
+        // the V-coat. A half-wave layer is absent at its design wavelength, so the
+        // quarter-half-quarter broadband coat reflects there exactly what its outer pair does,
+        // ((1 − Y) / (1 + Y))² = 0.24% for MgF2 / ZrO2 / CeF3-like 1.38 / 2.1 / 1.62 on 1.52, and
+        // stays below 1.2% from 430 to 670 nm (mean 0.17%), where one MgF2 layer leaves 1.26% at
+        // best: ApertureNine's multicoat.
+        let v = [
+            Layer::quarter_waves(1.38, 550.0, 1.0),
+            Layer::quarter_waves(1.38 * 1.52_f64.sqrt(), 550.0, 1.0),
+        ];
+        close64(
+            multilayer(1.0, &v, 1.52, 550.0, 1.0).reflectance(),
+            0.0,
+            1e-12,
+            "V-coat",
+        );
+        let qq = [
+            Layer::quarter_waves(1.38, 550.0, 1.0),
+            Layer::quarter_waves(1.62, 550.0, 1.0),
+        ];
+        let qhq = [qq[0], Layer::quarter_waves(2.1, 550.0, 2.0), qq[1]];
+        let y = 1.38_f64.powi(2) * 1.52 / 1.62_f64.powi(2);
+        let r0 = multilayer(1.0, &qhq, 1.52, 550.0, 1.0).reflectance();
+        close64(r0, ((1.0 - y) / (1.0 + y)).powi(2), 1e-12, "the absentee layer");
+        close64(
+            r0,
+            multilayer(1.0, &qq, 1.52, 550.0, 1.0).reflectance(),
+            1e-12,
+            "QHQ = QQ at λ0",
+        );
+        let (mut sum, mut worst, mut n) = (0.0, 0.0_f64, 0.0);
+        let mut nm = 430.0;
+        while nm <= 670.0 {
+            let r = multilayer(1.0, &qhq, 1.52, nm, 1.0).reflectance();
+            sum += r;
+            worst = worst.max(r);
+            n += 1.0;
+            nm += 5.0;
+        }
+        assert!(
+            worst < 0.012 && sum / n < 0.002,
+            "broadband: worst {worst}, mean {}",
+            sum / n
+        );
+    }
+
+    #[test]
+    fn a_dichroic_band_shifts_blue_with_angle() {
+        // DichroicLouvre's checks: the band centre (mean of the 50% points in frequency) of the
+        // first-order 8-pair mirror against λ0 √(1 − (sin θ / n_eff)²) with n_eff 1.7538, and
+        // the third-order band's width; at 45° the p band is the narrower.
+        let n_eff = stack_effective_index(2.35, 1.46);
+        close64(n_eff, 1.7538, 1e-4, "n_eff");
+        let first = quarter_wave_stack(2.35, 1.46, 8, 550.0, 1.0);
+        for (deg, want) in [(30.0_f64, 527.2), (45.0, 503.3)] {
+            let c = deg.to_radians().cos();
+            let formula = angle_shifted_wavelength(550.0, 1.0, c, n_eff);
+            close64(formula, want, 0.05, "the formula");
+            let (lo, hi) = band_edges(&first, c, formula, |s| s.reflectance());
+            let centre = 2.0 / (1.0 / lo + 1.0 / hi);
+            close64(centre, formula, 1.0, "the matrix's band centre");
+        }
+        let (lo, hi) = band_edges(&first, 1.0, 550.0, |s| s.reflectance());
+        close64(lo, 467.0, 1.0, "first-order blue edge");
+        close64(hi, 669.0, 1.0, "first-order red edge");
+        let third = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        // The third-order main band runs 519.2 to 584.7 nm. Its first side lobes peak just above
+        // one half (0.507 at 511.2 and 595.2 nm), which is where the research's "510.5 to 596.0"
+        // came from: those are the lobes' outer 50% points, not the band's.
+        let (lo, hi) = band_edges(&third, 1.0, 550.0, |s| s.reflectance());
+        close64(lo, 519.2, 0.1, "third-order blue edge");
+        close64(hi, 584.7, 0.1, "third-order red edge");
+        for (lobe, beyond) in [(511.19, 510.5), (595.19, 596.0)] {
+            let r = |nm: f64| multilayer(1.0, &third, 1.52, nm, 1.0).reflectance();
+            close64(r(lobe), 0.5067, 1e-3, "a side lobe's peak");
+            assert!(
+                (r(beyond) - 0.5).abs() < 0.01,
+                "the lobe crosses one half near {beyond}: {}",
+                r(beyond)
+            );
+        }
+        let c45 = 45.0_f64.to_radians().cos();
+        let (plo, phi) = band_edges(&first, c45, 503.3, |s| s.rp);
+        close64(plo, 436.4, 1.0, "p band at 45°, blue");
+        close64(phi, 593.8, 1.0, "p band at 45°, red");
+    }
+
+    #[test]
+    fn a_dichroic_reflects_and_transmits_complements() {
+        // The third-order stack at λ0 550 reflects lime (hue about 94°) and transmits violet
+        // (about 290°), and because R + T = 1 at every wavelength the two colours sum to the
+        // colour of a flat spectrum at every angle.
+        let third = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        let white = spectrum_to_linear_srgb(|_| 1.0);
+        for deg in [0.0_f64, 30.0, 60.0, 85.0] {
+            let (r, t) = multilayer_colours(1.0, &third, 1.52, deg.to_radians().cos());
+            for c in 0..3 {
+                close(r[c] + t[c], white[c], 1e-5, "complements");
+            }
+        }
+        let (r, t) = multilayer_colours(1.0, &third, 1.52, 1.0);
+        assert!(r[1] > 3.0 * r[0] && r[1] > 20.0 * r[2], "lime: {r:?}");
+        assert!(t[2] > t[0] && t[0] > 4.0 * t[1], "violet: {t:?}");
     }
 
     #[test]

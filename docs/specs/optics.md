@@ -270,6 +270,21 @@ Known values (all tested):
 
 **The colour of a coated sapphire.** One quarter-wave layer of magnesium fluoride tuned to 550 nm suppresses green most and leaves 0.1% in green, 0.4% in red and 1.2% in blue. Under white light that is a faint violet, hue `#9E51FF`, about a tenth as bright as the uncoated reflection. This replaces the guessed rim tint `#7B6CFF`.
 
+### Multilayer stacks
+
+For a dichroic filter or a multicoated lens (DichroicLouvre, ApertureNine). A stack of lossless layers $j$ of index $n_j$ and thickness $d_j$ between an incident medium $n_0$ and a substrate $n_s$ is solved by the characteristic (transfer) matrix [S15][S37]. In each layer Snell's law gives $\cos\theta_j$ (complex where the layer carries a decaying wave), the phase is $\delta_j = 2\pi n_j d_j \cos\theta_j / \lambda$, and the tilted admittance is $\eta_j = n_j\cos\theta_j$ for s light and $n_j / \cos\theta_j$ for p light. Then
+
+$$\begin{bmatrix} B \\ C \end{bmatrix} = \prod_j \begin{bmatrix} \cos\delta_j & i\sin\delta_j/\eta_j \\ i\eta_j\sin\delta_j & \cos\delta_j \end{bmatrix} \begin{bmatrix} 1 \\ \eta_s \end{bmatrix}, \qquad R = \left|\frac{\eta_0 B - C}{\eta_0 B + C}\right|^2, \qquad T = \frac{4\,\eta_0\,\mathrm{Re}\,\eta_s}{|\eta_0 B + C|^2},$$
+
+each polarisation separately, averaged for unpolarised light. $T$ comes from the matrix, not from $1 - R$, so $R + T = 1$ is a real check (tested to $10^{-12}$). One layer is the Airy film above (tested). The kit computes it in `f64` on the CPU (`optics::multilayer`, `Layer`, `quarter_wave_stack`, `multilayer_colours`): a dash bakes a table at load, there is no shader term. A 256-angle by 81-wavelength table of a 16-layer stack takes about 40 ms in a release build here.
+
+Known values (all tested):
+- **Quarter-wave mirror.** Each quarter-wave layer turns an admittance $Y$ into $n^2/Y$, so $\text{air}\,|\,(HL)^N\,|\,n_s$ presents $Y = (n_H/n_L)^{2N} n_s$ and $R = ((1 - Y)/(1 + Y))^2$ [S38]: 0.998704 for $N = 8$, $n_H$ 2.35, $n_L$ 1.46, $n_s$ 1.52 (DichroicLouvre's catalog row).
+- **Anti-reflection.** Two quarter waves present $n_1^2 n_s / n_2^2$, which is zero when $n_2/n_1 = \sqrt{n_s/n_0}$: the V-coat. A half-wave layer is absent at its design wavelength, so a quarter-half-quarter coat (1.38 / 2.1 / 1.62 on 1.52) reflects there what its outer pair does, 0.24%, and stays below 1.2% from 430 to 670 nm with a mean of 0.17%, where one magnesium fluoride layer leaves 1.26% at best. Seven or more layers reach 0.1% to 0.2% [S39].
+- **The angle shift.** A filter's band moves blue as it tilts, $\lambda_\theta = \lambda_0\sqrt{1 - (n_0\sin\theta / n_\text{eff})^2}$ [S38], with $n_\text{eff} = \sqrt{2/(n_H^{-2} + n_L^{-2})}$ = 1.7538 for the stack above, not $\sqrt{n_H n_L}$ (`stack_effective_index`, `angle_shifted_wavelength`): 527.2 nm at 30° and 503.3 nm at 45°, within a nanometre of the matrix's band centre. At 45° the p band (436.4 to 593.8 nm) is narrower than the s band.
+- **Band width.** The first-order 8-pair mirror reflects above one half from 467 to 669 nm: a near-white mirror. At third order (each layer $3\lambda_0/(4n)$) the main band narrows to 519.2 to 584.7 nm, and its first side lobes peak at 0.507, just above one half, at 511.2 and 595.2 nm; read a band's 50% points from the main band, not from where the lobes cross.
+- **Complements.** Since $R + T = 1$ at every wavelength and the colour integral is linear, the reflected and transmitted colours sum to the colour of a flat spectrum at every angle: the third-order stack at 550 nm reflects lime (hue about 94°) and transmits violet (about 290°).
+
 ## 10. Prism
 
 A prism of apex angle $A$ turns a ray that meets its first face at $\theta_1$ by
@@ -351,6 +366,7 @@ All in `crates/fh6-kit/src/optics.rs` unless a file is named.
 | §7 key light on the GPU | `tests/glass_gpu.rs`: `highlights_follow_the_light` | The highlight sits where the half vector meets the normal and moves with the light |
 | §8 conservation | `reflection_plus_transmission_is_one`; `tests/glass_gpu.rs` | $R + T = 1$ at every angle; invisible glass in a uniform field |
 | §9 thin film | `thin_film_known_values`, `a_quarter_wave_coating_reflects_purple_not_a_guessed_hex` | 0, 1.26% and the bare interface; the slab closed form; green is the minimum |
+| §9 multilayer stacks | `a_quarter_wave_mirror_matches_its_closed_form`, `a_stack_conserves_energy_and_one_layer_is_the_airy_film`, `anti_reflection_designs_reach_their_zeros`, `a_dichroic_band_shifts_blue_with_angle`, `a_dichroic_reflects_and_transmits_complements` | $R$ for $N$ = 1 to 10 against the closed form to $10^{-12}$ and 0.998704 at $N = 8$; $R + T = 1$ to $10^{-12}$ over 380 to 780 nm, 0° to 85° and both polarisations, total reflection past the critical angle; one layer is the Airy film; the bare interface; the V-coat's zero; the absentee half wave; the broadband coat below 1.2%; $n_\text{eff}$ 1.7538 and the band centre at 30° and 45° within 1 nm; first-order band 467 to 669 nm, third-order 519.2 to 584.7 nm and its lobes; the p band at 45°; complementary colours within $10^{-5}$ |
 | §10 prism | `prism_minimum_deviation` | 37.18° for 60° and $n$ = 1.5 |
 | §12.1 Doppler | `doppler_beaming_known_values` | $\sqrt3$, $1/\sqrt3$, 0.866; the 27:1 ratio |
 | §12.2 plates | `plate_modes` | 2.5 and 4 times the fundamental; no figure for $m = n$ |
@@ -399,5 +415,9 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S35]** M. Born and E. Wolf, *Principles of Optics*, 7th edition, Cambridge University Press (1999), chapter 4, "Geometrical theory of optical imaging": the aplanatic points of a refracting sphere (an object $R/n$ beyond the centre is imaged free of spherical aberration at $nR$). Cited for the form of the result; the section number was not checked.
 
 - **[S36]** A. Kudrolli and J. P. Gollub, "Patterns of spatiotemporal chaos in parametrically forced surface waves: a systematic survey at large aspect ratio", Physica D 97, 133-154 (1996), §3 (the ring of lamps round the dish, the camera on its axis, bright where the surface slopes 4.2°), https://pdodds.w3.uvm.edu/files/papers/others/1996/kudrolli1996b.pdf (as read by the FaradayMandala research); Edwards and Fauve [S33] §3 for their ring of 30 lamps.
+
+- **[S37]** H. A. Macleod, *Thin-Film Optical Filters*, 4th edition, CRC Press (2010), the characteristic matrix of a thin film and of an assembly of films, with tilted admittances for s and p light. Cited for the form of the method; the chapter number was not checked.
+- **[S38]** "Distributed Bragg reflector", https://en.wikipedia.org/wiki/Distributed_Bragg_reflector (the quarter-wave stack's reflectance, "approximately", and its band width, citing Sheppard 1995); Edmund Optics, "Optical Filter Orientation", https://www.edmundoptics.com/knowledge-center/application-notes/optics/optical-filter-orientation/ (equation 1, the angle shift). Both as read by the DichroicLouvre research, `crates/fh6-clusters/src/clusters/dichroic_louvre/RESEARCH.md` §4 (2026-11-28).
+- **[S39]** K. Blahnik and B. Voelker, "About the reduction of reflections for camera lenses", ZEISS (2016), https://lenspire.zeiss.com/photo/app/uploads/2022/02/technical-article-about-the-reduction-of-reflections-for-camera-lenses.pdf (a single MgF₂ layer leaves about 1.3% on BK7, seven or more layers 0.1% to 0.2%), as read by the ApertureNine research (2026-11-28).
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).
