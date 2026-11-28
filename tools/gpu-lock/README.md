@@ -27,7 +27,7 @@ One command, holding the lock for exactly as long as the command runs. Start it 
 gpu-lock.exe run --thread "<thread name>" --job "<what>" -- cargo run --release -p preview-export -- --cluster <Name>
 ```
 
-It prints its place in line while it waits, `LOCKED gpu.lock ...` when its turn comes, then the command's own output, and it exits with the command's exit code. `--lane cloud` queues for the cloud pod instead (`gpu-cloud.lock` or `gpu-cloud-2.lock`, whichever is free first), for asset-forge's `--lane cloud` jobs.
+It prints its place in line while it waits, `LOCKED gpu.lock ...` when its turn comes, then the command's own output, and it exits with the command's exit code. `--lane cloud` queues for the cloud pool instead (the first free of `gpu-cloud.lock` to `gpu-cloud-6.lock`: up to three pods with two jobs each, and asset-forge picks the pod), for asset-forge's `--lane cloud` jobs. The command learns which lock file it runs under from `GPU_LOCK_SLOT`.
 
 Several commands, or Blender through the `Blender` MCP:
 
@@ -61,7 +61,7 @@ Every take, release, time limit and takeover is a line in `Dash_Tools\gpu-queue\
 
 ## How it works
 
-- The lock files are where they always were, in `Dash_Tools\`: `gpu.lock` for the PC's card, `gpu-cloud.lock` and `gpu-cloud-2.lock` for the pod. Their first three lines (`thread`, `started`, `job`) are what asset-forge reads; the queue adds `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`.
+- The lock files are where they always were, in `Dash_Tools\`: `gpu.lock` for the PC's card, `gpu-cloud.lock` to `gpu-cloud-6.lock` for the cloud pool. Their first three lines (`thread`, `started`, `job`) are what asset-forge reads; the queue adds `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`.
 - Each lane has a queue folder, `Dash_Tools\gpu-queue\local\` and `...\cloud\`. A run that wants the lane writes a ticket there, `<id>.ticket` (who, what, since when), and keeps `<id>.live` locked for as long as its process lives. The id starts with the time it joined in nanoseconds, so the tickets sort in the order they came.
 - Every 0.2 s each waiting run looks at the queue. Tickets whose `.live` file nobody holds any more belong to dead processes, and are removed. Only the first waiting ticket may take a free lock file, which it creates with `create_new`, so two runs can never both get it.
 - The process that waits is the process that holds: `run` holds while its command runs, `take` until `release`. Nothing is left behind in the background. That matters on Windows, where a process started by another inherits its open handles: a leftover holder started from the Bash tool would keep the tool's output pipe open, and the tool call would never end.
