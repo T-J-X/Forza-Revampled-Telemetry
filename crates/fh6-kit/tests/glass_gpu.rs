@@ -71,6 +71,15 @@ fn at(img: &RgbaImage, local: Vec2) -> [f32; 4] {
     ]
 }
 
+/// The largest difference, in 8-bit steps of any channel, between two images at the pixel whose
+/// centre is nearest `local`.
+fn byte_steps(a: &RgbaImage, b: &RgbaImage, local: Vec2) -> u8 {
+    let x = (W as f32 * 0.5 + local.x).floor() as u32;
+    let y = (H as f32 * 0.5 + local.y).floor() as u32;
+    let (pa, pb) = (a.pixel(x, y).unwrap_or([0; 4]), b.pixel(x, y).unwrap_or([0; 4]));
+    pa.iter().zip(pb).map(|(p, q)| p.abs_diff(q)).max().unwrap_or(0)
+}
+
 /// Clear sapphire with no light of its own: only what the test adds is seen.
 fn dark_sapphire() -> OpticalGlass {
     let mut glass = OpticalGlass::new(&Dispersion::SAPPHIRE);
@@ -604,7 +613,11 @@ fn a_metal_reflects_by_its_complex_fresnel() {
                     );
                 }
                 assert!((got[3] - 1.0).abs() < 1e-6, "a metal is opaque: alpha {}", got[3]);
-                assert_eq!(at(&over_ramp, pos), got, "the ramp under the metal showed at {pos:?}");
+                // The metal writes its value over what is under it, which a GPU may round to
+                // either neighbouring 8-bit step (the Windows gate: 226 against 227, linear 0.7605
+                // against 0.7682); the ramp showing through would move it by up to 255 steps.
+                let steps = byte_steps(&over_ramp, &over_black, pos);
+                assert!(steps <= 1, "the ramp under the metal showed at {pos:?}: {steps} steps");
             }
         }
     }
