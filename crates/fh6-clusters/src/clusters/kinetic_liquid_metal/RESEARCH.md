@@ -233,3 +233,15 @@ Look at these before designing, by topic:
 - The edge and lip, and the puddle's height: Yim, Bouillant, Quéré and Gallaire, arXiv 2012.10408; MIT 18.357 lecture 11 (puddles and ℓ_c).
 - Thin-film colour on the metal: figure 02 in the project files, and the kit's `oil_on_mercury_film` table.
 - Figures from this research: `star_modes_study.png`, `film_and_ringdown.png`, `limiter_study.png`, `boss_lip.png` in the project files under kinetic_liquid_metal/research/.
+
+## The shift strip as real beads (research figure 05)
+
+Figure `beads.png` in the project files. Worked here: sessile galinstan beads on glass at θ 140°, from the axisymmetric Young–Laplace equation integrated from the apex (dφ/ds = 2/b + z/ℓ_c² − sin φ/x), with the volume taken from the profile.
+
+**Shape against size** (equivalent radius → width × height, mm): 0.6 → 1.2 × 1.1; 1.2 → 2.6 × 2.1; 1.8 → 3.9 × 2.8; 2.4 → 5.2 × 3.4; 3.0 → 6.7 × 4.0; 3.6 → 8.4 × 4.4. A small bead is a near-sphere (h/w 0.86, the sphere value at 140° is 0.88). It slumps towards the puddle limit, 2ℓ_c sin(θ/2) = 5.5 mm, once it is larger than ℓ_c (2.9 mm). At 3.6 mm h/w is down to 0.53.
+
+**What the strip takes from it.**
+- The 11 beads light in equal steps of radius, not volume. Equal volume steps would leave the first beads looking alike, because beads under ℓ_c stay round. The shape carries the reading: an early lit bead is a small, bright sphere with a point highlight; near the shift point a bead has slumped and mirrors a broad band of the studio. An unlit bead stays as the smallest bead, dark, with no studio in it.
+- At the shift point, neighbouring beads touch and coalesce. Inertial coalescence runs on τ = √(ρR³ ÷ σ): 3.5 ms at R 1 mm, 9.8 ms at 2 mm, 18 ms at 3 mm. Under one 60 Hz frame for the strip's beads, so the strip snaps into one chrome bar. That is the shift cue: an unmistakable change of shape, with no flash and no colour change, which fits the dash's no-flash rule.
+- After the shift, the bar breaks back into beads by the Rayleigh–Plateau instability, fastest at λ = 9.02 a for a free cylinder of radius a. The bead pitch is set from that, so 11 beads come from a bar 99 a long. This is an approximation: a rivulet lying on a non-wetted surface is not a free cylinder, and its exact break-up wavelength differs somewhat. The pitch keeps the free-cylinder value as a design rule.
+- Timings: the coalescence takes one frame; the break-up back into beads is drawn over about 150 ms, ending in the same 11 positions. Rapid shifts never stack: a new shift point while the bar is breaking simply re-merges it.
