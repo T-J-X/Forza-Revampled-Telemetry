@@ -45,8 +45,8 @@ gpu-lock: the first-come-first-served queue for the GPU lock files (SKILLS.md se
   gpu-lock status [--lane local|cloud]
       Who holds each lock file, and who waits, in order.
 
-The local lane is the PC's card (gpu.lock); the cloud lane is the pod (gpu-cloud.lock and
-gpu-cloud-2.lock). The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
+The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to three pods with
+two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-6.lock). The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
 and release is gpu-queue\\log.txt there.
 
 Exit codes: the command's own for `run`; 2 for a wrong command line; 3 when --wait-minutes ran
@@ -332,7 +332,7 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                 Slot::Held(lock) => lock.until,
                 Slot::Stale(..) | Slot::Free => None,
             });
-        let mut child = spawn(program, args)?;
+        let mut child = spawn(program, args, slot)?;
         return under_own_hold(&mut child, until);
     }
     let mut place =
@@ -353,7 +353,7 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         clock::span(limit),
         clock::hhmm(hold.until())
     );
-    let mut child = match spawn(program, args) {
+    let mut child = match spawn(program, args, hold.slot) {
         Ok(child) => child,
         Err(fail) => {
             hold.release(home, &place, "the command did not start");
@@ -647,11 +647,17 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     Ok(0)
 }
 
-fn spawn(program: &str, args: &[String]) -> Result<Child, Fail> {
-    Command::new(program).args(args).spawn().map_err(|error| Fail {
-        code: EXIT_FAILED,
-        message: format!("could not start `{program}`: {error}"),
-    })
+/// Starts the job. It learns which lock file it runs under from `GPU_LOCK_SLOT`, so asset-forge
+/// books a cloud pod to this run's own thread.
+fn spawn(program: &str, args: &[String], slot: &str) -> Result<Child, Fail> {
+    Command::new(program)
+        .args(args)
+        .env("GPU_LOCK_SLOT", slot)
+        .spawn()
+        .map_err(|error| Fail {
+            code: EXIT_FAILED,
+            message: format!("could not start `{program}`: {error}"),
+        })
 }
 
 fn code_of(status: ExitStatus) -> i32 {
