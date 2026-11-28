@@ -268,6 +268,53 @@ pub fn ggx_specular(cos_h: f32, cos_l: f32, cos_v: f32, alpha: f32) -> f32 {
     ggx_d(cos_h, alpha) * smith_g(cos_l, cos_v, alpha) / (4.0 * cos_l * cos_v)
 }
 
+/// The anisotropic GGX distribution (optics.md §7, brushed metal) for a half vector `h` in the
+/// surface's frame (x along the grooves, y across them, z the normal):
+/// `D = 1 / (π α_x α_y (h_x²/α_x² + h_y²/α_y² + h_z²)²)`. With `α_x = α_y` it is [`ggx_d`].
+#[must_use]
+pub fn ggx_d_aniso(h: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    if h.z <= 0.0 {
+        return 0.0;
+    }
+    let (ax, ay) = (alpha_x.max(1e-4), alpha_y.max(1e-4));
+    let q = (h.x / ax) * (h.x / ax) + (h.y / ay) * (h.y / ay) + h.z * h.z;
+    1.0 / (PI * ax * ay * q * q)
+}
+
+/// Smith's auxiliary function for anisotropic GGX, `Λ = (√(1 + (α_x² w_x² + α_y² w_y²) / w_z²) − 1) / 2`
+/// for a direction `w` in the surface's frame.
+#[must_use]
+pub fn smith_lambda_aniso(w: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    let z2 = (w.z * w.z).max(1e-8);
+    0.5 * ((1.0 + (alpha_x * alpha_x * w.x * w.x + alpha_y * alpha_y * w.y * w.y) / z2).sqrt() - 1.0)
+}
+
+/// The anisotropic Torrance-Sparrow term without Fresnel, `D G / (4 cos θ_l cos θ_v)`, for unit
+/// `l` and `v` in the surface's frame (x along the grooves, y across, z the normal). Multiply by
+/// the Fresnel reflectance at the half vector and by the light's irradiance times `cos θ_l`.
+#[must_use]
+pub fn ggx_specular_aniso(l: Vec3, v: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    if l.z <= 0.0 || v.z <= 0.0 {
+        return 0.0;
+    }
+    let h = (l + v).normalize_or_zero();
+    let g = 1.0 / (1.0 + smith_lambda_aniso(l, alpha_x, alpha_y) + smith_lambda_aniso(v, alpha_x, alpha_y));
+    ggx_d_aniso(h, alpha_x, alpha_y) * g / (4.0 * l.z * v.z)
+}
+
+/// The surface frame's grooves direction at a point: the screen-plane direction `along`
+/// projected onto the surface of normal `n` (both unit), and the direction across the grooves,
+/// `n × t`. `None` where the grooves would run along the normal.
+#[must_use]
+pub fn groove_frame(n: Vec3, along: Vec3) -> Option<(Vec3, Vec3)> {
+    let t = along - n * n.dot(along);
+    let len = t.length();
+    (len > 1e-4).then(|| {
+        let t = t * (1.0 / len);
+        (t, n.cross(t))
+    })
+}
+
 // ---------------------------------------------------------------------------------- colour
 
 /// The CIE 1931 2° colour matching functions `(x̄, ȳ, z̄)` at `wavelength_nm`, from the
@@ -1483,6 +1530,89 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn anisotropic_ggx_is_normalised_and_reduces_to_the_isotropic_lobe() {
+        // optics.md §7, brushed metal. ∫ D cos θ_h dω = 1 over the hemisphere for any pair of
+        // roughnesses, and equal roughnesses give the isotropic D and Λ exactly.
+        for (ax, ay) in [(0.1857_f32, 0.0436_f32), (0.3, 0.1), (0.05, 0.2)] {
+            let (nt, np) = (1500, 720);
+            let mut sum = 0.0_f64;
+            for it in 0..nt {
+                let th = (f64::from(it) + 0.5) / f64::from(nt) * core::f64::consts::FRAC_PI_2;
+                for ip in 0..np {
+                    let ph = (f64::from(ip) + 0.5) / f64::from(np) * core::f64::consts::TAU;
+                    let h = vec3(
+                        (th.sin() * ph.cos()) as f32,
+                        (th.sin() * ph.sin()) as f32,
+                        th.cos() as f32,
+                    );
+                    sum += f64::from(ggx_d_aniso(h, ax, ay)) * th.cos() * th.sin();
+                }
+            }
+            sum *= core::f64::consts::FRAC_PI_2 / f64::from(nt) * core::f64::consts::TAU / f64::from(np);
+            close(sum as f32, 1.0, 5e-3, "anisotropic normalisation");
+        }
+        for deg in [0.0_f32, 20.0, 50.0, 80.0] {
+            let (s, c) = deg.to_radians().sin_cos();
+            for ph in [0.0_f32, 0.7, 2.0] {
+                let w = vec3(s * ph.cos(), s * ph.sin(), c);
+                close(ggx_d_aniso(w, 0.3, 0.3), ggx_d(c, 0.3), 1e-4 * ggx_d(c, 0.3), "D");
+                close(smith_lambda_aniso(w, 0.3, 0.3), smith_lambda(c, 0.3), 1e-5, "Λ");
+            }
+        }
+    }
+
+    #[test]
+    fn a_brushed_lobe_stretches_across_the_grooves() {
+        // BionicSpaceframe's strut swatch: roughness 0.3, anisotropy 0.85 by Burley's mapping is
+        // α 0.1857 across the grooves and 0.0436 along them, and D falls to half its peak 6.98°
+        // from the normal across the grooves and 1.61° along them.
+        let aspect = (1.0_f32 - 0.9 * 0.85).sqrt();
+        let (along, across) = (0.09 * aspect, 0.09 / aspect);
+        close(across, 0.1857, 1e-4, "α across");
+        close(along, 0.0436, 1e-4, "α along");
+        let peak = ggx_d_aniso(vec3(0.0, 0.0, 1.0), along, across);
+        let half_at = |dir: Vec2| {
+            let mut deg = 0.0_f32;
+            loop {
+                deg += 0.001;
+                let (s, c) = deg.to_radians().sin_cos();
+                if ggx_d_aniso(vec3(s * dir.x, s * dir.y, c), along, across) < 0.5 * peak {
+                    return deg;
+                }
+            }
+        };
+        close(half_at(vec2(0.0, 1.0)), 6.98, 0.01, "across the grooves");
+        close(half_at(vec2(1.0, 0.0)), 1.61, 0.01, "along the grooves");
+        // Albedo with F = 1 stays at or below 1, at normal and at grazing view.
+        for view_deg in [0.0_f32, 60.0] {
+            for view_az in [0.0_f32, core::f32::consts::FRAC_PI_2] {
+                let (vs, vc) = view_deg.to_radians().sin_cos();
+                let v = vec3(vs * view_az.cos(), vs * view_az.sin(), vc);
+                let (nt, np) = (600, 600);
+                let mut sum = 0.0_f64;
+                for it in 0..nt {
+                    let th = (it as f32 + 0.5) / nt as f32 * core::f32::consts::FRAC_PI_2;
+                    for ip in 0..np {
+                        let ph = (ip as f32 + 0.5) / np as f32 * 2.0 * PI;
+                        let l = vec3(th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos());
+                        let f = ggx_specular_aniso(l, v, 0.3, 0.08);
+                        sum += f64::from(f * l.z * th.sin())
+                            * f64::from(core::f32::consts::FRAC_PI_2 / nt as f32 * 2.0 * PI / np as f32);
+                    }
+                }
+                assert!(sum <= 1.01 && sum > 0.3, "view {view_deg}° az {view_az}: albedo {sum}");
+            }
+        }
+        // The frame: grooves in the screen plane, projected onto a tilted surface.
+        let n = vec3(0.6, 0.0, 0.8);
+        let (t, b) = groove_frame(n, vec3(1.0, 0.0, 0.0)).expect("a frame");
+        close(t.dot(n), 0.0, 1e-6, "t on the surface");
+        close(t.x, 0.8, 1e-6, "t tilts with the surface");
+        close(b.y, 1.0, 1e-6, "b across");
+        assert!(groove_frame(vec3(1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0)).is_none());
     }
 
     #[test]

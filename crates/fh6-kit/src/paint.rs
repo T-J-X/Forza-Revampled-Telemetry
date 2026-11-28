@@ -423,6 +423,53 @@ impl StandingWaves {
     }
 }
 
+/// Which way the grooves of a [`Brushed`] finish run, in the shape's local frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Grooves {
+    /// Along the outline: parallel to the nearest edge. A strut drawn as a stroke or capsule is
+    /// brushed along its length, and a disc turns concentric. Costs four extra outline samples
+    /// per pixel inside the flat top, where the plain glass needs none.
+    AlongOutline,
+    /// One straight direction (radians, clockwise from 3 o'clock): a plate brushed one way.
+    Fixed(f32),
+    /// Circles round a centre: a lathe-turned or spun face.
+    Concentric(Vec2),
+    /// Straight out from a centre: a sunray finish.
+    Radial(Vec2),
+}
+
+/// A brushed or turned metal finish (`docs/specs/optics.md` §7, brushed metal): the key light's
+/// lobe becomes the anisotropic GGX lobe with roughness `across` the grooves and `along` them.
+/// The grooves spread the microfacet normals across their run, so `across > along`, and the
+/// highlight stretches across the grooves: a strut brushed along its length shows a soft band
+/// along it, a turned boss a crisp radial line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Brushed {
+    /// GGX roughness across the grooves (0.02 .. 1).
+    pub across: f32,
+    /// GGX roughness along the grooves (0.02 .. 1).
+    pub along: f32,
+    /// Which way the grooves run.
+    pub grooves: Grooves,
+}
+
+impl Brushed {
+    /// From a principled `roughness` and `anisotropy` (0 .. 1) as Blender and the asset kit
+    /// set them, by Burley's mapping (Disney 2012, read through the BionicSpaceframe research,
+    /// unconfirmed): `α = roughness²`, `aspect = √(1 − 0.9 anisotropy)`, across `α / aspect`,
+    /// along `α · aspect`. Roughness 0.3 and anisotropy 0.85 give 0.1857 across and 0.0436 along.
+    #[must_use]
+    pub fn from_principled(roughness: f32, anisotropy: f32, grooves: Grooves) -> Self {
+        let alpha = roughness * roughness;
+        let aspect = (1.0 - 0.9 * anisotropy.clamp(0.0, 1.0)).sqrt();
+        Self {
+            across: alpha / aspect,
+            along: alpha * aspect,
+            grooves,
+        }
+    }
+}
+
 /// A ring of lamps round the dish: an analytic light in the environment, a thin band on the
 /// cone `angle_off_axis` round the view axis (`docs/specs/optics.md` §7, ring light). A mirror
 /// facet tilted `angle_off_axis / 2` towards a screen azimuth inside the lit arc mirrors it, so
@@ -572,6 +619,9 @@ pub struct OpticalGlass {
     pub standing: StandingWaves,
     /// A ring light added to the environment (off by default).
     pub ring: RingLight,
+    /// `Some` brushes or turns the surface: the key light's lobe becomes anisotropic and
+    /// `roughness` is unused. `None` (the default) is the isotropic lobe.
+    pub brushed: Option<Brushed>,
     /// `Some` makes the piece a metal (`docs/specs/optics.md` §3, conductors): it reflects by the
     /// exact Fresnel of the complex index, transmits nothing and is opaque. `ior`,
     /// `absorption`, `frost` and `refraction` are then unused. `None` (the default) is glass.
@@ -605,6 +655,7 @@ impl OpticalGlass {
             ripple: Ripple::default(),
             standing: StandingWaves::default(),
             ring: RingLight::default(),
+            brushed: None,
             conductor: None,
         };
         glass.aim(LIGHT_REST_AZIMUTH, crate::math::deg(40.0), Vec2::ZERO);

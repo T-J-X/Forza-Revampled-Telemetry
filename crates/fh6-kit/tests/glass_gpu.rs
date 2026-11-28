@@ -9,13 +9,15 @@
 
 use fh6_gpu::GpuContext;
 use fh6_kit::color::srgb_to_linear;
+use fh6_kit::math::vec3;
 use fh6_kit::optics::{
-    contact_image_radius, fresnel_dielectric, ripple_slope, transmittance, view_through, Conductor, Dispersion, Profile,
+    contact_image_radius, fresnel_dielectric, ggx_specular_aniso, ripple_slope, transmittance, view_through, Conductor,
+    Dispersion, Profile,
 };
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Color, Environment, Gradient, Kit, LayerOptions, Layout, OpticalGlass, Painter, Piece, PlaneWave, Rect,
-    RingLight, Ripple, Shape, StandingWaves, Tokens, Vec2,
+    deg, vec2, Brushed, Color, Environment, Gradient, Grooves, Kit, LayerOptions, Layout, OpticalGlass, Painter, Piece,
+    PlaneWave, Rect, RingLight, Ripple, Shape, StandingWaves, Tokens, Vec2,
 };
 
 const W: u32 = 640;
@@ -712,6 +714,85 @@ fn a_ring_light_shows_where_a_facet_mirrors_it() {
     assert!(
         waved("ring_light_waves", ring).pixels == waved("ring_light_waves_off", RingLight::default()).pixels,
         "the ring changed the waves or lit a uniform environment"
+    );
+}
+
+#[test]
+fn a_brushed_metal_lobe_follows_its_grooves() {
+    // optics.md §7, brushed metal. Flat mercury lit only by the key light, 20° off the normal from
+    // 3 o'clock, so the half vector tilts 10° towards +x. Each pixel is the anisotropic lobe
+    // F(h.v) E D G / (4 cos θv): large where the grooves run across that tilt (the rough way),
+    // small where they run along it. Every groove mode is checked where its grooves run along x
+    // and where they run along y.
+    let (ctx, mut kit) = setup();
+    let brushed = |grooves: Grooves| Brushed::from_principled(0.3, 0.85, grooves);
+    let hg = Conductor::mercury();
+    let e = 0.3_f32;
+    let (sl, cl) = deg(20.0).sin_cos();
+    let light = vec3(sl, 0.0, cl);
+    let mut shot = |name: &str, grooves: Grooves, rect: bool| {
+        render(&mut kit, &ctx, name, |p| {
+            let mut metal = OpticalGlass::metal(hg);
+            metal.environment = Environment::Uniform;
+            metal.env_gain = [0.0; 3];
+            metal.light = [e; 3];
+            metal.light_dir = light;
+            metal.brushed = Some(brushed(grooves));
+            p.layer(LayerOptions::glass(0.0), |p| {
+                if rect {
+                    p.fill(&Shape::rect(Rect::from_xywh(-150.0, -100.0, 300.0, 200.0)), metal);
+                } else {
+                    p.fill(&Shape::circle(Vec2::ZERO, 150.0), metal);
+                }
+            });
+        })
+    };
+    let b = brushed(Grooves::Fixed(0.0));
+    let h = (light + vec3(0.0, 0.0, 1.0)).normalize_or_zero();
+    let fres = hg.reflectance(h.z);
+    // The lobe with the grooves along x, then along y (the surface frame is x along the grooves).
+    let along_x = e * cl * ggx_specular_aniso(vec3(light.x, light.y, cl), vec3(0.0, 0.0, 1.0), b.along, b.across);
+    let along_y = e * cl * ggx_specular_aniso(vec3(light.y, -light.x, cl), vec3(0.0, 0.0, 1.0), b.along, b.across);
+    assert!(
+        along_y > 20.0 * along_x,
+        "the rough way is far brighter: {along_y} vs {along_x}"
+    );
+    let check = |img: &RgbaImage, pos: Vec2, lobe: f32, what: &str| {
+        let got = at(img, pos);
+        for c in 0..3 {
+            let want = fres[c] * lobe;
+            assert!(
+                (got[c] - want).abs() <= 0.004 + 0.03 * want,
+                "{what} at {pos:?}, channel {c}: shader {} vs lobe {want}",
+                got[c]
+            );
+        }
+    };
+    let fixed_x = shot("brushed_fixed_x", Grooves::Fixed(0.0), false);
+    let fixed_y = shot("brushed_fixed_y", Grooves::Fixed(deg(90.0)), false);
+    for pos in [vec2(0.5, 0.5), vec2(-60.5, 40.5)] {
+        check(&fixed_x, pos, along_x, "fixed along x");
+        check(&fixed_y, pos, along_y, "fixed along y");
+    }
+    let turned = shot("brushed_concentric", Grooves::Concentric(Vec2::ZERO), false);
+    check(&turned, vec2(80.5, 0.5), along_y, "concentric, right of the centre");
+    check(&turned, vec2(0.5, 80.5), along_x, "concentric, below the centre");
+    let sunray = shot("brushed_radial", Grooves::Radial(Vec2::ZERO), false);
+    check(&sunray, vec2(80.5, 0.5), along_x, "radial, right of the centre");
+    check(&sunray, vec2(0.5, 80.5), along_y, "radial, below the centre");
+    let plate = shot("brushed_outline", Grooves::AlongOutline, true);
+    check(
+        &plate,
+        vec2(-140.5, 0.5),
+        along_y,
+        "along the outline, by the left edge",
+    );
+    check(&plate, vec2(0.5, -90.5), along_x, "along the outline, by the top edge");
+    check(
+        &plate,
+        vec2(0.5, 60.5),
+        along_x,
+        "along the outline, inside the level top",
     );
 }
 
