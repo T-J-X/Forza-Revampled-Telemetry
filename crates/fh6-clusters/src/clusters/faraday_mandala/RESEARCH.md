@@ -156,7 +156,7 @@ So a fixed 60 mm dish only works for a four-cylinder (and even then reaches 17.6
 | 03_redline_strobe | 8,680, 5, 1.0 | 144.7 Hz | 2.94 mm | 21.1 | 36 | 0.95 | 1.00 (limiter: phases drift, lamps strobe) | 0.05, 0.42 |
 | 04_drift_braking | 7,100, 3, 0.30 | 118.3 Hz | 3.38 mm | 18.4 | 41 | 0.25 | 0.51 | −0.96, −0.58 |
 
-With M1's bands over idle → max in thirds: idle and mid-cruise fall in the hexagon third (3,500–6,100 rpm), redline and drift-braking in the twelve-fold third. The board draws these four exactly.
+With M1's bands in thirds of idle → max (the brief says idle → shift; the review states carry no separate shift rpm): idle sits in the squares third (900–3,500 rpm, though flat at zero throttle), mid-cruise in the hexagon third (3,500–6,100), drift-braking and redline in the twelve-fold third (6,100–8,700). The board draws these four exactly.
 
 ## 5. Library parts (pre-build kit, PR #18)
 
