@@ -8,7 +8,7 @@
   "items": [
     {
       "dims": "200x200 at 1:1 (400x400 master)",
-      "fingerprint_fnv64": "4a979435f67d7bf4,92558517559ccc9e,9daf602cef2aaa27",
+      "fingerprint_fnv64": "ceaa3c428f80d88b,46d2df3a10d3b7a5,b0b7cd7f32700a19",
       "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 200 local px at 2 px/px, hero rig, box-filtered to 1:1; parts well, knurl, cap",
       "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
       "licence": "MIT (asset-forge)",
