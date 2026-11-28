@@ -22,7 +22,7 @@ pub mod tyre_slip;
 
 use fh6_kit::{
     vec2, Align, Color, FontId, Gear, LayerOptions, Painter, Palette, Rect, Shape, Signals, Spring, SpringSpec, Strobe,
-    TextStyle, Tokens, VAlign,
+    StrobeClock, TextStyle, Tokens, VAlign,
 };
 
 /// Sequential shift lights (tokens `colorRoles.revStages`, `motion.shiftLights`,
@@ -37,6 +37,8 @@ pub struct ShiftLights {
     over_shift: bool,
     strobe_on: bool,
     breath: f32,
+    /// Time on the limiter: the strobe starts lit the moment the limiter is reached.
+    strobe_clock: StrobeClock,
 }
 
 /// Release time constant of the shift lights (tokens: release <= 50 ms).
@@ -52,6 +54,7 @@ impl ShiftLights {
             over_shift: false,
             strobe_on: false,
             breath: 1.0,
+            strobe_clock: StrobeClock::default(),
         }
     }
 
@@ -66,7 +69,8 @@ impl ShiftLights {
             self.level += (target - self.level) * k;
         }
         self.over_shift = sig.shift_fraction >= 1.0;
-        self.strobe_on = Strobe::LIMITER.on(t);
+        self.strobe_clock.update(self.over_shift, dt);
+        self.strobe_on = Strobe::LIMITER.lit(&self.strobe_clock);
         self.breath = Strobe::breath(t);
         if reduced_flash {
             self.strobe_on = true;
