@@ -46,6 +46,8 @@ Cauchy holds for normal dispersion in the visible range only [S6]. For N-BK7 it 
 
 **Borosilicate 3.3** (the tubes and the ampoule of `KineticLiquidMetal`, a lab instrument's glass) is known by its two catalogue lines only, so it uses the Cauchy fit above through `Dispersion::from_abbe(1.4714, 66.0)`. SCHOTT gives BOROFLOAT 33 an index $n_d$ = 1.47140 and a principal dispersion $n_F - n_C$ = 71.4 × 10⁻⁴, so $V_d$ = 0.47140 / 0.00714 = 66.0, and a density of 2.23 g cm⁻³ [S29]. Its $R_0$ is 3.6%.
 
+**Polycarbonate** (the smoked visor of `DriftGlass`; helmet visors are polycarbonate, sold as Lexan for "visors in sporting helmets" [S40]) is known by its catalogue lines only, so it uses the Cauchy fit through `Dispersion::from_abbe(1.585, 30.0)`. Greivenkamp's materials table gives $n_d$ = 1.585, $n_F$ = 1.600, $n_C$ = 1.580 and $V_d$ = 30 [S39]; the three lines as printed give 29.3, and the table's rounded 30 is used. Its $R_0$ is 5.1%. Its tint is not part of the material: a smoked visor's dye is an absorption coefficient over the shell's thickness ([§6](#6-absorption)), set per dash.
+
 **Water** (the rippled surface that the liquid-light caustic of `tools/asset-forge` is traced through) is used at one index only, $n = 1.333$: the tabulated value at 550 and 575 nm for liquid water at 25 °C [S23]. The same table gives 1.339 at 400 nm and 1.331 at 700 nm; [§5](#5-dispersion) says why one index is enough there.
 
 ## 2. The surface comes from the outline
@@ -421,3 +423,6 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S39]** K. Blahnik and B. Voelker, "About the reduction of reflections for camera lenses", ZEISS (2016), https://lenspire.zeiss.com/photo/app/uploads/2022/02/technical-article-about-the-reduction-of-reflections-for-camera-lenses.pdf (a single MgF₂ layer leaves about 1.3% on BK7, seven or more layers 0.1% to 0.2%), as read by the ApertureNine research (2026-11-28).
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).
+
+- **[S39]** J. E. Greivenkamp, OPTI 502 "Materials" lecture notes, University of Arizona, the optical-plastics row for polycarbonate ($n_d$ 1.585, $n_F$ 1.600, $n_C$ 1.580, $V_d$ 30), https://wp.optics.arizona.edu/jgreivenkamp/wp-content/uploads/sites/11/2019/08/502-17-Materials.pdf (as read by the DriftGlass research, `crates/fh6-clusters/src/clusters/drift_glass/RESEARCH.md` §3.1, 2026-11-28).
+- **[S40]** "Polycarbonate", https://en.wikipedia.org/wiki/Polycarbonate (Lexan; uses include visors in sporting helmets), as read by the same research.
