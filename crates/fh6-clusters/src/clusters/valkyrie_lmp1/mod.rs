@@ -67,7 +67,7 @@
 //!
 //! Hood: the same layout at [`HOOD_SCALE`] around the hood anchor; the wheel face is rendered at
 //! that scale into the hood envelope.
-use crate::common::bezel::on_screen;
+use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
 use crate::common::speed::TabularSpeed;
@@ -1072,14 +1072,17 @@ impl ValkyrieLmp1 {
                 p.fill(&Shape::arc(c, r, g::ARC_W, start, sweep * f.min(1.0), Cap::Butt), color);
             }
         };
+        // The encoders sit on the wheel face; with the housing off they sit over clear pixels, so
+        // their static levels switch to the clear-pixel opacity and keep their brightness.
+        let level = |l: f32| level_alpha(l, self.face);
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
-            .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
+            .paint(roles.ink.with_alpha(level(LABEL_ALPHA)))
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapTop);
         for (i, c) in g::ENC.into_iter().enumerate() {
             p.fill(
                 &Shape::arc(c, g::ARC_R[0], g::ARC_W, start, sweep, Cap::Butt),
-                roles.ink.with_alpha(on_screen(0.1)),
+                roles.ink.with_alpha(level(0.1)),
             );
             if i == 0 {
                 arc(p, c, g::ARC_R[0], self.sig.throttle, roles.go);
