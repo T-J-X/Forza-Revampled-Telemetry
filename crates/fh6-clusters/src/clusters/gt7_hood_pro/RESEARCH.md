@@ -28,7 +28,7 @@ Measured in the Bonnet View picture of the manual (1920x1080) at 2.56x in the br
 
 ### The rev bar and the shift indicator
 10. The manual says the shift indicator **lights up as the revs get close to the red zone** (item 13). In the Bonnet View picture, near the top of second gear, **the whole lit run is red-pink**, not just its end. The first build read this as a white run from idle that changes colour all at once at the alert point. **Corrected 2026-11-28** from the Normal View pictures researched for `Gt7ModularTripod` ([its RESEARCH.md](../gt7_modular_tripod/RESEARCH.md), point 20, pictures 1 to 6 of the manual's race pages): the same strip is **dark until the alert range**, then lights red-pink from its left end. Pictures 1 and 2 (tach fill white, below the alert) show an unlit strip; pictures 3, 4 and 6 (tach fill red) show it lit red over 57%, about 45% and about 35%. The Bonnet View picture is one taken inside the alert, so it fits the same reading. **Our reading:** the lit length is the share of the way from `MinAlertRPM` to `MaxAlertRPM` (point 11).
-11. The packet carries a **minimum and maximum rpm for the rev alert** and a flag for **"rev limiter blink alert active"**: the indicator lights between the two and blinks at the limiter ([`SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs): `MinAlertRPM`, `MaxAlertRPM`, `SimulatorFlags.RevLimiterBlinkAlertActive`).
+11. The packet carries a **minimum and maximum rpm for the rev alert** and a flag for **"rev limiter blink alert active"** (the decode's words: "Minimum RPM to which the rev limiter shows an alert", "Maximum RPM to the rev limiter alert", "Rev Limiting is active"). **Our reading:** the indicator lights between the two and blinks at the limiter ([`SimulatorPacket.cs`](https://github.com/Nenkai/PDTools/blob/master/PDTools.SimulatorInterface/SimulatorPacket.cs): `MinAlertRPM`, `MaxAlertRPM`, `SimulatorFlags.RevLimiterBlinkAlertActive`).
 
 ### Colour, light and type
 12. **Monochrome white and grey with red accents**, sampled from the picture (a JPEG over the scene, so approximate): lit ticks red-pink about `#C84F70` (the Normal View pictures give about `#E0405A`), unlit ticks about `#333132`, the suggested-gear box pure red about `#E8090E`, digits warm white about `#F9F6F1`.
@@ -45,7 +45,7 @@ Measured in the Bonnet View picture of the manual (1920x1080) at 2.56x in the br
 | # | Real Bonnet View meter | This dash | Data |
 |---|---|---|---|
 | 1 | Tyre diagram, heat and wear | Forged-carbon car chip with four tyre lenses lit by **tyre load** (white only) | load from verified acceleration (weight transfer) |
-| 2 | Fuel semicircle and odometer box | **Boost** semicircle (x100 kPa, -1 to 2, like GT7's boost gauge) labelled `BOOST`, and a **trip** box (five digits and tenths) | verified boost; trip integrated from verified speed |
+| 2 | Fuel semicircle and odometer box | **Boost** semicircle (x100 kPa, -1 to 2, like GT7's boost gauge) labelled `BOOST`, and a **trip** box (up to 999.9 with the unit, no leading zeros, e.g. `0.0 mi`) | verified boost; trip integrated from verified speed |
 | 3 | Assist telltales, 2x2 | Two lamps where verified data exists: **slide** (left, amber: body slip over 8° at 8 m/s and more) and **rev limiter** (right, red: 98.5% of the limiter), grey when off | velocity (slip); rpm |
 | 4 | Brake and throttle bars, red for ABS or TC | Same bars in black-glass slots, white fill only | verified brake and throttle |
 | 5 | Rev bar of dense ticks, dark below the alert | Same bar: 95 LEDs behind smoked lenses in a black-glass light bar, dark (the plate's unlit lenses only) below the alert. No thousand-rpm marks and no tinted alert zone: GT7's strip has neither | rpm, shift point |
@@ -60,18 +60,33 @@ Measured in the Bonnet View picture of the manual (1920x1080) at 2.56x in the br
 
 ## Deliberate changes and why
 
+- **Parts GT7's band does not have (added in the build, 2026-11-28):** a chevron over the suggested gear's digit (it says "shift up", since the box here is an upshift prompt); a steering rail with end stops under the dot (GT7 shows the dot alone, with a small grey centre mark, `gt7_modular_tripod/RESEARCH.md` point 12: here the rail's notch is that mark); `BRK` and `THR` labels under the pedal slots (GT7's brackets carry three ticks and no label, the sibling note's point 16: the labels replace the ticks).
+- **The suggested-gear box hides when there is no suggestion.** GT7 keeps it as a dark empty slot (`gt7_modular_tripod/RESEARCH.md` point 11, picture 3). Here it shows only at the shift point and is otherwise gone, so the band has no dark box in cruise; a dark slot would be the GT7-true alternative.
 - **The strip lights in the fixed `warning` red, not the brand's shift colour** (2026-11-28). GT7's strip is red whatever the car; the first build lit the alert in the palette's `shift` colour, which is violet in the Modern Digital default and a brand colour in factory palettes, so the cold reviewer saw the bar "turned violet". A user's shift colour still drives every other dash.
 - **Suggested gear is an upshift prompt.** GT7's comes from its driving-line assist, which FH6 does not send. The box keeps its look and meaning ("this is the gear to select") and is derived honestly: at the car's shift point it names the next gear. No transmission tag under it, because the telemetry does not say manual or automatic. It names nothing in neutral, reverse or 10th, and stays away after a gear change until the revs drop below the shift point.
 - **The steering dot is not red.** It shows all the time, and the tokens keep red for the redline, braking and alarms (`colorRoles.budget`), so it takes the palette's primary colour.
 - **Telltales: slide and limiter only.** GT7's grid shows assists, which FH6 does not send. The golden packets carry the clutch and handbrake only at zero, so they are not verified (AGENTS.md directive 1) and get no lamp. Body slip comes from verified velocity and the limiter from rpm, so those two are the lamps, one on each side of the band.
 - **No red in the pedal bars, no tyre heat or wear, no fuel, no braking suggestion, no blind-spot lights.** None of that is in the verified telemetry (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`, telemetry honesty). Each slot is either dropped or shows the nearest verified quantity, and the table above names it.
 - **No tyre compound initials.** There is no compound data.
-- **The band is narrower.** GT7's band is about 1916 px wide at 4K without the multi-function display; the hood envelope is 1760 px, so the side groups sit closer to the centre, the telltales are single lamps, and the trip box holds five digits and tenths, one digit fewer than GT7's odometer.
+- **The band is narrower.** GT7's band is about 1916 px wide at 4K without the multi-function display; the hood envelope is 1760 px, so the side groups sit closer to the centre, the telltales are single lamps, and the trip box shows up to three digits and tenths with its unit and no leading zeros, where GT7's odometer shows six digits and a tenth.
 - **The car's logo or custom name** sits at the right end of the band, where GT7 shows the multi-function display's title (project rule: each dash uses the brand logos).
 - **The cockpit and chase views** draw the same band scaled into the cockpit envelope; the dash is made for the hood view.
-- **2027 production finish.** GT7 draws flat graphics. Here the static parts are one Blender plate lit by the cluster's virtual light (three azimuths cross-faded with lateral G): the black-glass light bar on a polished black-chrome plinth with 95 smoked LED lenses, the forged-carbon car chip (a ComfyUI texture rendered into it) with its canopy and tyre lenses, the boost gauge's polished aluminium scale, the black-glass pedal slots, the telltale rings, the graphite-glass trip face, and the red enamel suggested-gear tile as its own sprite. The layout, colours, type and behaviour stay GT7's.
+- **2027 production finish.** GT7 draws flat graphics. Here the static parts are one Blender plate lit by the cluster's virtual light (three azimuths cross-faded with lateral G): the black-glass light bar on a polished black-chrome plinth with 95 smoked LED lenses, the forged-carbon car chip (a ComfyUI texture rendered into it) with its canopy and tyre lenses, the boost gauge's polished gunmetal scale, the black-glass pedal slots, the telltale rings, the black-glass trip window, and the red enamel suggested-gear tile as its own sprite. The layout, colours, type and behaviour stay GT7's.
+
+## Reference pictures
+
+The manual pages draw their pictures by script, so here are the pictures' own addresses (copyrighted, kept out of git; the Drive folder `gt7_hood_pro\references\` holds `SOURCES.md`, and the PC fetches them, since the container's proxy refuses gran-turismo.com):
+
+| What | Picture | Page |
+|---|---|---|
+| Bonnet View band (this dash's target) | https://www.gran-turismo.com/images/c/i1vStJCga1tqJuB.jpg | [Racing Views](https://www.gran-turismo.com/gb/gt7/manual/race/03) |
+| Race screen, items numbered | https://www.gran-turismo.com/images/c/i16HBxihYqSTHO.jpeg | [The Race Screen](https://www.gran-turismo.com/gb/gt7/manual/race/02) |
+| Normal View, strip dark below the alert | https://www.gran-turismo.com/images/c/i1iYlkuZCwBxdz.jpg | [Racing Views](https://www.gran-turismo.com/gb/gt7/manual/race/03) |
+| MFD TCS page, strip lit red 57% | https://www.gran-turismo.com/images/c/i1p3rCOIZ7S1hG.jpg | [The Multi-Function Display](https://www.gran-turismo.com/gb/gt7/manual/race/04) |
 
 ## Gaps (not verified)
+
+- The dark-until-alert strip itself is read from the manual's still pictures (the sibling note labels it "our reading, step 1 confirms with a video"); a GT7 race or pull video would confirm it.
 
 - Colours and tick count come from one soft 1080p JPEG; the hues are estimates.
 - The blink rate at the limiter is not documented; the dash uses the project's limiter strobe (`data/design_tokens.json`, `motion.limiterStrobe`).
