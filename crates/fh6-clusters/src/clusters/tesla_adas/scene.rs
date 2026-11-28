@@ -6,11 +6,17 @@
 //! this same camera ([`EYE_HEIGHT`], [`EYE_BACK`], [`PITCH_DEG`] are the recipe's `CAM_H`, `CAM_D`
 //! and `PITCH_DEG`), so a sprite's ground centre lands on its projected point at any scale.
 //!
-//! **What is measured and what is scenery.** The path's bend is `a_lat / v²`, the ego car's yaw is
-//! the body slip angle, the brake light is the brake input, and the stop bar with 止まれ before it
-//! stands where the car stops at its measured deceleration. The lanes, the reflectors and the
-//! traffic are scenery: the packet has no map and no other cars, so the traffic is a seeded
-//! ambient simulation that carries no numbers and never changes colour.
+//! **What is measured and what is scenery.** The path's bend is `a_lat / v²`, and the path leads
+//! onto the game's own driving line (`NormalizedDrivingLine`) and turns caution amber, with crisp
+//! edges, where the game says the driver should be braking harder
+//! (`NormalizedAIBrakeDifference`). The ego car's yaw is the body slip angle, the brake light is
+//! the brake input, and the stop bar with 止まれ before it stands where the car stops at its
+//! measured deceleration. A wheel on a rumble strip lights the lane line on its side in the
+//! primary, as Tesla's Lane Departure Avoidance warns with a blue line; a wheel in a puddle leaves
+//! a wet film on the road that scrolls away with the road; a tyre past the edge of grip (its
+//! combined slip) glows beside its wheel. The
+//! lanes, the reflectors and the traffic are scenery: the packet has no map and no other cars, so
+//! the traffic is a seeded ambient simulation that carries no numbers and never changes colour.
 use crate::common::adas_road::{EGO_Z, LANE_WIDTH, MAX_DT, MIN_CURVE_SPEED};
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep, vec3};
@@ -130,6 +136,58 @@ const SLOW_INSET: f32 = 0.38;
 const SLOW_MAX: usize = 26;
 const SLOW_FULL_DECEL: f32 = 9.0;
 const SLOW_REACH: f32 = 60.0;
+
+/// The ego car's wheel contact points from its ground centre (m): half the track and half the
+/// wheelbase of a Model S (1.66 m and 2.96 m).
+const WHEEL_X: f32 = 0.83;
+const WHEEL_Z: f32 = 1.48;
+/// Forza's combined slip is normalised (the Data Out page: above 1 the tyre has lost grip). A
+/// tyre's glow starts there and is full at the second value; its radius on the road (m), how
+/// far out from the wheel it sits (m, so it shows beside the body, not under it), and its level
+/// at full.
+const GRIP_FROM: f32 = 1.0;
+const GRIP_FULL: f32 = 1.6;
+const GRIP_RADIUS_M: f32 = 0.62;
+const GRIP_OUT_M: f32 = 0.42;
+const GRIP_LEVEL: f32 = 0.80;
+/// The family's state crossfade (`docs/design/families/adas-hud.md`: 150 ms).
+const STATE_FADE_S: f32 = 0.15;
+/// Lane departure: the line lights from behind the tail to this far ahead (m), brightest from
+/// beside the car to this far ahead of its centre (m), in this many pieces of a smooth fall; it stays lit this long after the last wheel
+/// leaves the strip (s, so kerb hits in a row read as one warning). The painted line's level and
+/// the soft band of light round it.
+const DEPART_BACK: f32 = 2.0;
+const DEPART_FULL: f32 = 2.0;
+const DEPART_AHEAD: f32 = 26.0;
+const DEPART_PIECES: usize = 12;
+const DEPART_HOLD_S: f32 = 0.35;
+const DEPART_LINE: f32 = 0.85;
+const DEPART_BAND: f32 = 0.14;
+/// The game's driving line: a full-scale reading (127) sits this far (m) from the car. The page
+/// gives no scale; one lane is our display scale. The path merges onto the line over this
+/// distance ahead of the nose (m).
+const LINE_FULL_M: f32 = LANE_WIDTH;
+const LINE_MERGE_M: f32 = 18.0;
+/// The signs of the two driving-line fields, which the Data Out page does not state: a positive
+/// `NormalizedDrivingLine` is taken as the car right of the line (so the line lies to its left),
+/// a positive `NormalizedAIBrakeDifference` as the game braking harder than the driver. Real-game
+/// check C confirms them; a wrong sign is a flip here.
+const LINE_SIGN: f32 = -1.0;
+const BRAKE_CUE_SIGN: f32 = 1.0;
+/// The brake cue's reading (of 127) at which the path is fully caution amber.
+const BRAKE_CUE_FULL: f32 = 96.0;
+/// The path's edge lines while it follows the driving line or shows the brake cue: width (px),
+/// level at full, and how far their colour is lifted toward the ink (so a blue edge also clears
+/// 3:1 against the road).
+const PATH_EDGE_PX: f32 = 2.0;
+const PATH_EDGE_ALPHA: f32 = 0.85;
+const PATH_EDGE_LIFT: f32 = 0.30;
+/// Puddle patches kept on the road, each patch's half width (m), its sheen at the centre, and
+/// its height on screen as a share of its width at most (a film on the road, not a ball).
+const PUDDLES: usize = 8;
+const PUDDLE_HALF_W: f32 = 0.85;
+const PUDDLE_ALPHA: f32 = 0.26;
+const PUDDLE_FLAT: f32 = 0.35;
 
 /// The car stands still below the first speed and counts as moving again above the second (m/s).
 const PARK_ON: f32 = 0.5;
@@ -251,6 +309,53 @@ pub struct SceneInput {
     pub shift_level: f32,
     /// At or above the shift point.
     pub over_shift: bool,
+    /// Where the game's driving line lies from the car (m, positive to the right).
+    pub line_m: f32,
+    /// How much harder the game would be braking (0..1).
+    pub brake_cue: f32,
+    /// A wheel on a rumble strip on the left side, on the right side.
+    pub rumble: [bool; 2],
+    /// Each wheel in a puddle: front left, front right, rear left, rear right.
+    pub puddle: [bool; 4],
+    /// Each tyre's combined slip (normalised; 1 is the edge of grip), in the same order.
+    pub grip: [f32; 4],
+}
+
+/// The driving line's position from the car (m, positive right) for a `NormalizedDrivingLine`
+/// reading: one lane each way at full scale (the scene clamps its input to that).
+#[must_use]
+pub fn driving_line_offset(raw: i8) -> f32 {
+    LINE_SIGN * f32::from(raw) / 127.0 * LINE_FULL_M
+}
+
+/// The brake cue (0..1) for a `NormalizedAIBrakeDifference` reading: 0 when the driver brakes as
+/// hard as the game would or harder.
+#[must_use]
+pub fn brake_cue(raw: i8) -> f32 {
+    (BRAKE_CUE_SIGN * f32::from(raw) / BRAKE_CUE_FULL).clamp(0.0, 1.0)
+}
+
+/// A tyre's grip glow (0..1) for its combined slip.
+#[must_use]
+pub fn grip_level(combined_slip: f32) -> f32 {
+    smoothstep(GRIP_FROM, GRIP_FULL, finite_or(combined_slip, 0.0).abs())
+}
+
+/// A wet patch a wheel left on the road: its centre line (m from the path) and the depths it spans.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Puddle {
+    x: f32,
+    z0: f32,
+    z1: f32,
+    live: bool,
+}
+
+/// Eases `s` toward `target`, landing on it once within a hair so it settles.
+fn ease(s: &mut Smoothed<f32>, target: f32, dt: f32) {
+    let v = s.update(target, dt);
+    if (v - target).abs() < 2e-3 {
+        s.reset(target);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -504,6 +609,23 @@ impl Frame {
         pieces: usize,
         spacing: f32,
     ) {
+        self.paint_ramp(p, offset, z0, z1, width_m, color, pieces, spacing, |_| 1.0);
+    }
+
+    /// [`Frame::paint`] with the paint's level also following `ramp` (0..1) along the depth.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_ramp(
+        &self,
+        p: &mut Painter<'_>,
+        offset: f32,
+        z0: f32,
+        z1: f32,
+        width_m: f32,
+        color: Color,
+        pieces: usize,
+        spacing: f32,
+        ramp: impl Fn(f32) -> f32,
+    ) {
         let (z0, z1) = (z0.max(self.z_near), z1.min(self.z_far));
         if z1 <= z0 {
             return;
@@ -519,8 +641,8 @@ impl Frame {
             // shows no step where the scene dissolves.
             // The fade is not a straight ramp, so the middle of the piece gets its own stop.
             let zm = (za + zb) * 0.5;
-            let fm = self.ground(offset, zm).map_or(0.0, |m| self.fade(m, zm));
-            let (fa, fb) = (self.fade(a, za), self.fade(b, zb));
+            let fm = self.ground(offset, zm).map_or(0.0, |m| self.fade(m, zm)) * ramp(zm);
+            let (fa, fb) = (self.fade(a, za) * ramp(za), self.fade(b, zb) * ramp(zb));
             if fa.max(fb).max(fm) < 0.01 {
                 continue;
             }
@@ -576,6 +698,20 @@ pub struct Scene {
     is_parked: bool,
     glow: f32,
     over_shift: bool,
+    /// The driving line's offset (m) and the brake cue (0..1).
+    line: Smoothed<f32>,
+    cue: Smoothed<f32>,
+    /// Their last readings.
+    targets: [f32; 2],
+    /// The lane departure warning's light on the left and right, and how long each stays lit.
+    depart: [f32; 2],
+    depart_hold: [f32; 2],
+    /// Each tyre's grip glow (0..1).
+    grip: [f32; 4],
+    puddles: [Puddle; PUDDLES],
+    /// The patch each side's wheels are still making, and the next slot to fill.
+    wet: [Option<usize>; 2],
+    next_puddle: usize,
     started: bool,
 }
 
@@ -598,6 +734,15 @@ impl Scene {
             is_parked: true,
             glow: 0.0,
             over_shift: false,
+            line: Smoothed::new(0.0, 0.25),
+            cue: Smoothed::new(0.0, 0.10),
+            targets: [0.0; 2],
+            depart: [0.0; 2],
+            depart_hold: [0.0; 2],
+            grip: [0.0; 4],
+            puddles: [Puddle::default(); PUDDLES],
+            wet: [None; 2],
+            next_puddle: 0,
             started: false,
         }
     }
@@ -632,6 +777,18 @@ impl Scene {
             0.0
         };
         let parked = if self.is_parked { 1.0 } else { 0.0 };
+        let line = finite_or(input.line_m, 0.0).clamp(-LINE_FULL_M, LINE_FULL_M);
+        let cue = finite_or(input.brake_cue, 0.0).clamp(0.0, 1.0);
+        for (side, on) in input.rumble.into_iter().enumerate() {
+            self.depart_hold[side] = if on {
+                DEPART_HOLD_S
+            } else {
+                (self.depart_hold[side] - dt).max(0.0)
+            };
+        }
+        let depart = self.depart_hold.map(|h| if h > 0.0 { 1.0 } else { 0.0 });
+        let grip = input.grip.map(grip_level);
+        self.targets = [line, cue];
         if self.started {
             self.kappa.update(kappa, dt);
             self.yaw.update(yaw, dt);
@@ -640,6 +797,14 @@ impl Scene {
             self.braking = approach(self.braking, braking, dt, BRAKE_FADE_S);
             self.stop_level = approach(self.stop_level, stop_on, dt, STOP_FADE_S);
             self.parked = approach(self.parked, parked, dt, PARK_FADE_S);
+            ease(&mut self.line, line, dt);
+            ease(&mut self.cue, cue, dt);
+            for (level, target) in self.depart.iter_mut().zip(depart) {
+                *level = approach(*level, target, dt, STATE_FADE_S);
+            }
+            for (level, target) in self.grip.iter_mut().zip(grip) {
+                *level = approach(*level, target, dt, STATE_FADE_S);
+            }
         } else {
             self.kappa.reset(kappa);
             self.yaw.reset(yaw);
@@ -648,8 +813,13 @@ impl Scene {
             self.braking = braking;
             self.stop_level = stop_on;
             self.parked = parked;
+            self.line.reset(line);
+            self.cue.reset(cue);
+            self.depart = depart;
+            self.grip = grip;
             self.started = true;
         }
+        self.update_puddles(input.puddle, v * dt);
         self.speed = v;
         self.travelled = (self.travelled + v * dt).rem_euclid(ROAD_PERIOD);
         self.traffic.update(dt, v);
@@ -661,7 +831,62 @@ impl Scene {
     #[must_use]
     pub fn animating(&self) -> bool {
         let mid = |x: f32| x > 0.0 && x < 1.0;
-        self.speed > 0.05 || mid(self.braking) || mid(self.stop_level) || mid(self.parked)
+        self.speed > 0.05
+            || mid(self.braking)
+            || mid(self.stop_level)
+            || mid(self.parked)
+            || self.depart.into_iter().chain(self.grip).any(mid)
+            || self.depart_hold.iter().any(|h| *h > 0.0)
+            || self.line_moving()
+    }
+
+    /// True while the driving line or the brake cue is still easing toward its reading (`ease`
+    /// lands each on its target).
+    fn line_moving(&self) -> bool {
+        self.line.value() != self.targets[0] || self.cue.value() != self.targets[1]
+    }
+
+    /// Moves the wet patches back with the road (`step` m this frame) and lets each side's wheels
+    /// in a puddle start or lengthen the patch on that side.
+    fn update_puddles(&mut self, wet: [bool; 4], step: f32) {
+        let step = finite_or(step, 0.0).max(0.0);
+        for pd in self.puddles.iter_mut().filter(|pd| pd.live) {
+            pd.z0 -= step;
+            pd.z1 -= step;
+            if pd.z1 < WRAP_NEAR {
+                pd.live = false;
+            }
+        }
+        for side in 0..2 {
+            let (front, rear) = (wet[side], wet[2 + side]);
+            if !(front || rear) {
+                self.wet[side] = None;
+                continue;
+            }
+            let lead = EGO_Z + if front { WHEEL_Z } else { -WHEEL_Z };
+            match self.wet[side] {
+                Some(i) if self.puddles[i].live => {
+                    let pd = &mut self.puddles[i];
+                    pd.z1 = pd.z1.max(lead + 0.4);
+                }
+                _ => {
+                    let i = self.next_puddle;
+                    self.next_puddle = (i + 1) % PUDDLES;
+                    if self.wet[1 - side] == Some(i) {
+                        self.wet[1 - side] = None;
+                    }
+                    let tail = if rear { EGO_Z - WHEEL_Z } else { lead };
+                    let x = if side == 0 { -WHEEL_X } else { WHEEL_X };
+                    self.puddles[i] = Puddle {
+                        x,
+                        z0: tail - 0.4,
+                        z1: lead + 0.4,
+                        live: true,
+                    };
+                    self.wet[side] = Some(i);
+                }
+            }
+        }
     }
 
     /// Draws the scene into `g.viewport`. `kanji` is the Japanese face for the road text.
@@ -676,6 +901,7 @@ impl Scene {
                     self.draw_surface(p, &f, pal);
                     self.draw_lanes(p, &f, pal);
                     self.draw_reflectors(p, &f, pal);
+                    self.draw_puddles(p, &f, pal);
                     self.draw_path(p, &f, pal);
                     self.draw_braking(p, &f, pal, kanji);
                     self.draw_glow(p, &f, pal);
@@ -771,6 +997,72 @@ impl Scene {
                 );
             }
         }
+        self.draw_departure(p, f, pal);
+    }
+
+    /// Tesla's lane departure warning (Lane Assist, "Warning": a blue line on the side the car
+    /// is leaving): the ego lane's line on the side of a wheel on a rumble strip lights in the
+    /// primary beside the car, its light easing in behind the tail and falling away ahead. Not
+    /// red: red is the emergency version, and a kerb strike is normal racing.
+    fn draw_departure(&self, p: &mut Painter<'_>, f: &Frame, pal: &Palette) {
+        let blue = pal.primary;
+        let (z0, z1) = (EGO_Z - DEPART_BACK, EGO_Z + DEPART_AHEAD);
+        let full = EGO_Z + DEPART_FULL;
+        let ramp = |z: f32| {
+            let fall = 1.0 - smoothstep(full, z1, z);
+            smoothstep(z0, full, z) * fall * fall
+        };
+        for (side, level) in [-1.0f32, 1.0].into_iter().zip(self.depart) {
+            if level < 0.01 {
+                continue;
+            }
+            let x = side * 0.5 * LANE_WIDTH;
+            // A soft band of light on the road, then the painted line in it.
+            let band = blue.fade(DEPART_BAND * level);
+            f.paint_ramp(p, x, z0, z1, 0.5, band, DEPART_PIECES, 1.0, ramp);
+            let line = blue.fade(DEPART_LINE * level);
+            f.paint_ramp(p, x, z0, z1, LINE_M * 1.5, line, DEPART_PIECES, 1.0, ramp);
+        }
+    }
+
+    /// The wet patches the wheels left: a cool sheen on the road, scrolling away with the road.
+    /// Drawn only where the road surface is (not in the hood view, where a faint film over the
+    /// legibility halo would turn into a grey plate).
+    fn draw_puddles(&self, p: &mut Painter<'_>, f: &Frame, pal: &Palette) {
+        if f.surface <= 0.0 {
+            return;
+        }
+        let sheen = pal.roles.ink.lerp(pal.primary, 0.6);
+        for pd in self.puddles.iter().filter(|pd| pd.live) {
+            let (z0, z1) = (pd.z0.max(f.z_near), pd.z1.min(f.z_far));
+            if z1 <= z0 + 0.1 {
+                continue;
+            }
+            // A soft pool of light, not a plate: an ellipse across the patch whose sheen falls
+            // to nothing at its rim.
+            let zc = (z0 + z1) * 0.5;
+            let (Some(q), Some(near), Some(far)) = (f.ground(pd.x, zc), f.ground(pd.x, z0), f.ground(pd.x, z1)) else {
+                continue;
+            };
+            let alpha = f.fade(q, zc);
+            let rx = PUDDLE_HALF_W * f.scale(zc);
+            let ry = ((near.y - far.y) * 0.5).clamp(1.0, rx * PUDDLE_FLAT);
+            if alpha < 0.01 || rx < 1.0 {
+                continue;
+            }
+            let centre = vec2(q.x, (near.y + far.y) * 0.5);
+            let k = PUDDLE_ALPHA * alpha;
+            p.scoped(|p| {
+                p.transform(&squash(centre, vec2(rx, ry)));
+                p.fill(
+                    &Shape::circle(centre, rx),
+                    Gradient::radial(centre, rx)
+                        .stop(0.0, sheen.with_alpha(k))
+                        .stop(0.55, sheen.with_alpha(k * 0.7))
+                        .stop(1.0, sheen.with_alpha(0.0)),
+                );
+            });
+        }
     }
 
     /// The edge reflectors: a post and a round orange reflector every 50 m on both sides.
@@ -816,11 +1108,37 @@ impl Scene {
             return;
         };
         let c = pal.primary;
-        let end = if self.stop_level > 0.5 { 0.4 } else { 0.0 };
+        let end: f32 = if self.stop_level > 0.5 { 0.4 } else { 0.0 };
+        // The game's driving line: the band leaves the nose straight and merges onto the line.
+        let line = self.line.value();
+        let shift = |z: f32| {
+            if line == 0.0 {
+                0.0
+            } else {
+                line * smoothstep(near, near + LINE_MERGE_M, z)
+            }
+        };
+        // The brake cue: the whole band turns caution amber, the more the harder the game would
+        // brake. Amber, not red: the cue is advice on the racing line, not a collision warning.
+        let cue = self.cue.value();
+        let (near_c, mid_c) = if cue > 0.001 {
+            let amber = c.lerp(pal.roles.caution, smoothstep(0.0, 0.6, cue));
+            (amber, amber)
+        } else {
+            (c, c)
+        };
+        // The brake zone ahead is drawn brighter than the cruising band, so the cue reads.
+        let mid_alpha = PATH_ALPHA * (0.55 + 0.65 * cue);
+        let b = if line == 0.0 {
+            b
+        } else {
+            f.ground(shift(far), far).unwrap_or(b)
+        };
         let mut pts = [Vec2::ZERO; 2 * PATH_SAMPLES];
         for i in 0..PATH_SAMPLES {
             let z = near + (far - near) * (i as f32 / (PATH_SAMPLES - 1) as f32).powf(1.6);
-            let (Some(l), Some(r)) = (f.ground(-PATH_HALF, z), f.ground(PATH_HALF, z)) else {
+            let x = shift(z);
+            let (Some(l), Some(r)) = (f.ground(x - PATH_HALF, z), f.ground(x + PATH_HALF, z)) else {
                 return;
             };
             pts[i] = l;
@@ -830,14 +1148,28 @@ impl Scene {
         p.glow(
             &Shape::Polygon { points: &pts },
             Gradient::linear(a, b)
-                .stop(0.0, c.with_alpha(PATH_ALPHA))
-                .stop(0.55, c.with_alpha(PATH_ALPHA * 0.55))
-                .stop(1.0, c.with_alpha(PATH_ALPHA * end)),
+                .stop(0.0, near_c.with_alpha(PATH_ALPHA))
+                .stop(0.55, mid_c.with_alpha(mid_alpha))
+                .stop(1.0, mid_c.with_alpha(PATH_ALPHA * end)),
             Glow {
                 fill_inside: true,
                 ..Glow::new(PATH_SOFT_PX, 1.0)
             },
         );
+        // While the band follows the game's line or carries the cue, its edges are drawn as
+        // crisp lines, so the change reads at a glance (the band alone is a faint light).
+        let edge = cue.max((line / LINE_FULL_M).abs()).min(1.0);
+        if edge > 0.01 {
+            let ec = mid_c.lerp(pal.roles.ink, PATH_EDGE_LIFT).fade(PATH_EDGE_ALPHA * edge);
+            for i in 0..PATH_SAMPLES - 1 {
+                let t = i as f32 / (PATH_SAMPLES - 2) as f32;
+                // The edges fade out toward the far end, as the band does.
+                let k = 1.0 - smoothstep(0.45, 1.0, t);
+                for (u, v) in [(i, i + 1), (2 * PATH_SAMPLES - 1 - i, 2 * PATH_SAMPLES - 2 - i)] {
+                    p.fill(&Shape::line(pts[u], pts[v], PATH_EDGE_PX), ec.fade(k));
+                }
+            }
+        }
     }
 
     /// Braking, in Japanese road paint: the slow-down dashes inside the ego lane's lines (more
@@ -1104,6 +1436,7 @@ impl Scene {
         };
         let cell = ego_cell(self.yaw.value());
         let warning = pal.roles.warning;
+        self.draw_grip(p, f, pal);
         match self.sprites.ego {
             Some(img) => sprite(p, img, EGO_GRID, cell, false, rect, grey(CAR_LEVEL)),
             None => {
@@ -1134,6 +1467,54 @@ impl Scene {
                     sprite(p, img, EGO_GRID, cell, false, rect, warning.fade(self.braking));
                 });
             }
+        }
+    }
+
+    /// A tyre past the edge of grip glows on the road beside its wheel, caution turning to
+    /// warning, at the wheel's place on the car as the car yaws. Drawn under the car and pushed
+    /// out past the body's side, so every tyre's glow shows, the worst one too.
+    fn draw_grip(&self, p: &mut Painter<'_>, f: &Frame, pal: &Palette) {
+        let (s, c) = self.yaw.value().to_radians().sin_cos();
+        for (i, level) in self.grip.into_iter().enumerate() {
+            if level < 0.01 {
+                continue;
+            }
+            let (x, dz) = (
+                if i % 2 == 0 {
+                    -(WHEEL_X + GRIP_OUT_M)
+                } else {
+                    WHEEL_X + GRIP_OUT_M
+                },
+                if i < 2 { WHEEL_Z } else { -WHEEL_Z },
+            );
+            // Nose to the right turns the front wheels right.
+            let (x, z) = (x * c + dz * s, EGO_Z - x * s + dz * c);
+            let (Some(q), Some(near), Some(far)) = (
+                f.ground(x, z),
+                f.ground(x, z - GRIP_RADIUS_M),
+                f.ground(x, z + GRIP_RADIUS_M),
+            ) else {
+                continue;
+            };
+            let rx = GRIP_RADIUS_M * f.scale(z);
+            let ry = ((near.y - far.y) * 0.5).max(1.0);
+            if rx < 1.0 {
+                continue;
+            }
+            let centre = vec2(q.x, (near.y + far.y) * 0.5);
+            let color = pal.roles.caution.lerp(pal.roles.warning, smoothstep(0.5, 1.0, level));
+            let k = GRIP_LEVEL * level;
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.transform(&squash(centre, vec2(rx, ry)));
+                p.fill(
+                    &Shape::circle(centre, rx),
+                    Gradient::radial(centre, rx)
+                        .stop(0.0, color.fade(k))
+                        .stop(0.5, color.fade(k * 0.5))
+                        .stop(1.0, color.fade(0.0)),
+                );
+            });
         }
     }
 
@@ -1356,6 +1737,11 @@ mod tests {
             brake: 0.0,
             shift_level: 0.0,
             over_shift: false,
+            line_m: 0.0,
+            brake_cue: 0.0,
+            rumble: [false; 2],
+            puddle: [false; 4],
+            grip: [0.0; 4],
         };
         let mut s = Scene::new(Sprites::default());
         s.update(&input(30.0), 1.0 / 60.0);
@@ -1372,6 +1758,128 @@ mod tests {
         fresh.update(&input(0.0), 1.0 / 60.0);
         assert_eq!(fresh.parked, 1.0);
         assert!(!fresh.animating());
+    }
+
+    fn cruising() -> SceneInput {
+        SceneInput {
+            speed_ms: 20.0,
+            a_lat: 0.0,
+            a_long: 0.0,
+            slip_deg: 0.0,
+            brake: 0.0,
+            shift_level: 0.0,
+            over_shift: false,
+            line_m: 0.0,
+            brake_cue: 0.0,
+            rumble: [false; 2],
+            puddle: [false; 4],
+            grip: [0.0; 4],
+        }
+    }
+
+    #[test]
+    fn the_driving_line_fields_map_to_metres_and_a_one_sided_cue() {
+        assert_eq!(driving_line_offset(0), 0.0);
+        assert!((driving_line_offset(127) - LINE_SIGN * LINE_FULL_M).abs() < 1e-6);
+        assert!((driving_line_offset(-127) + LINE_SIGN * LINE_FULL_M).abs() < 1e-6);
+        // i8::MIN is a hair past full scale; the scene clamps it to one lane.
+        assert!(driving_line_offset(i8::MIN).abs() > LINE_FULL_M);
+        assert_eq!(brake_cue(0), 0.0);
+        assert_eq!(brake_cue(-90), 0.0, "the driver braking harder is no cue");
+        assert!((brake_cue(48) - 0.5).abs() < 1e-6);
+        assert_eq!(brake_cue(96), 1.0);
+        assert_eq!(brake_cue(i8::MAX), 1.0);
+        assert_eq!(grip_level(0.9), 0.0, "inside the grip limit");
+        assert_eq!(grip_level(GRIP_FULL), 1.0);
+        assert_eq!(grip_level(-2.0), 1.0, "either sign of slip");
+        assert_eq!(grip_level(f32::NAN), 0.0);
+        let mid = grip_level(1.3);
+        assert!(mid > 0.0 && mid < 1.0);
+    }
+
+    #[test]
+    fn a_kerb_strike_holds_the_departure_line_then_fades_it() {
+        let dt = 1.0 / 60.0;
+        let mut s = Scene::new(Sprites::default());
+        s.update(&cruising(), dt);
+        let kerb = SceneInput {
+            rumble: [true, false],
+            ..cruising()
+        };
+        s.update(&kerb, dt);
+        assert!(s.depart[0] > 0.0 && s.depart[0] < 1.0, "fades in");
+        assert_eq!(s.depart[1], 0.0, "only the side on the strip");
+        for _ in 0..10 {
+            s.update(&kerb, dt);
+        }
+        assert_eq!(s.depart[0], 1.0);
+        // Off the strip: still lit for the hold, then a fade, then settled.
+        for _ in 0..(DEPART_HOLD_S / dt) as usize - 1 {
+            s.update(&cruising(), dt);
+        }
+        assert_eq!(s.depart[0], 1.0, "held between kerb hits");
+        for _ in 0..30 {
+            s.update(&cruising(), dt);
+        }
+        assert_eq!(s.depart[0], 0.0);
+        assert!(s.depart_hold.iter().all(|h| *h == 0.0));
+    }
+
+    #[test]
+    fn the_line_and_cue_ease_and_settle_on_their_readings() {
+        let dt = 1.0 / 60.0;
+        let mut s = Scene::new(Sprites::default());
+        s.update(&cruising(), dt);
+        let on = SceneInput {
+            line_m: 99.0,
+            brake_cue: 0.7,
+            ..cruising()
+        };
+        s.update(&on, dt);
+        assert!(s.line_moving());
+        for _ in 0..240 {
+            s.update(&on, dt);
+        }
+        assert!(!s.line_moving(), "lands on its target");
+        assert_eq!(s.line.value(), LINE_FULL_M, "clamped to one lane");
+        assert_eq!(s.cue.value(), 0.7);
+    }
+
+    #[test]
+    fn wet_wheels_leave_patches_that_scroll_away() {
+        let dt = 1.0 / 60.0;
+        let mut s = Scene::new(Sprites::default());
+        let wet = SceneInput {
+            puddle: [true, false, true, false],
+            ..cruising()
+        };
+        for _ in 0..6 {
+            s.update(&wet, dt);
+        }
+        let live: Vec<Puddle> = s.puddles.iter().copied().filter(|p| p.live).collect();
+        assert_eq!(live.len(), 1, "one patch per side while its wheels stay wet");
+        assert_eq!(live[0].x, -WHEEL_X);
+        assert!(live[0].z1 > EGO_Z + WHEEL_Z, "reaches the front wheel");
+        assert!(live[0].z0 < EGO_Z - WHEEL_Z, "and back past the rear");
+        // Out of the puddle the patch scrolls back with the road and dies behind the camera.
+        let z1 = live[0].z1;
+        s.update(&cruising(), dt);
+        let pd = s.puddles.iter().find(|p| p.live).copied().expect("still live");
+        assert!((z1 - pd.z1 - 20.0 * dt).abs() < 1e-4, "moves back at road speed");
+        for _ in 0..240 {
+            s.update(&cruising(), dt);
+        }
+        assert!(s.puddles.iter().all(|p| !p.live));
+        // A wet wheel on each side makes two patches, and more than PUDDLES patches reuse slots.
+        for k in 0..(2 * PUDDLES) {
+            let side = SceneInput {
+                puddle: [k % 2 == 0, k % 2 == 1, false, false],
+                ..cruising()
+            };
+            s.update(&side, dt);
+            s.update(&cruising(), dt);
+        }
+        assert!(s.puddles.iter().filter(|p| p.live).count() <= PUDDLES);
     }
 
     #[test]

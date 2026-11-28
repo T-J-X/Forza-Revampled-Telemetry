@@ -13,7 +13,7 @@
 //!
 //! | Zone | Element | Place | Rank |
 //! |---|---|---|---|
-//! | Rev bar | 95 LEDs in a black-glass light bar, lit from the left with the revs | x −380..380, LEDs y −60..−34, bar 788 × 46 at y −47 | 1 (shift light) and 3 (tach) |
+//! | Rev bar | 95 LEDs in a black-glass light bar: dark until GT7's rev alert, then lit red from the left across the alert range | x −380..380, LEDs y −60..−34, bar 788 × 46 at y −47 | 1 (shift light) |
 //! | Steering dot | a dot that slides with the steering | y −94, r 8, ±340 | 4 |
 //! | Speed · gear | the tabular speed right-aligned to a thin divider on the centre line, the gear right of it | speed cap 58 ending at x −62, divider x 0, gear cap 88 from x 44 | 2 · 1 |
 //! | Unit | `mph` / `km/h` under the speed | cap 22 at y 82 | 5 |
@@ -27,17 +27,22 @@
 //!
 //! The cockpit and chase views draw the same band scaled to fit the cockpit envelope.
 //!
-//! Brightness follows the rank: the gear and the speed are the full ink, the lit LEDs burn at
-//! 78% with the head LED at full, the side groups sit below them, and the parts that never
-//! change (labels, the divider, the logo) are held at the tokens' cap for static parts
-//! ([`STATIC_LUMA`]), dimmed by their light and never by their coverage. Over a bright bonnet or
-//! sky every glyph, the divider and the logo carry a black keyline, as GT7's digits carry a dark
-//! edge; nothing sits on a box. The live fills run in the plate's black-glass channels.
+//! Brightness follows the rank: the gear and the speed are the full ink and the side groups sit
+//! below them. The lit LEDs burn at 78% of the `warning` red with the head LED at full: red
+//! cannot outshine white in luminance (GT7's does not either), so the alert leads by its
+//! saturated hue, its bloom and its motion on a bar that is dark until then. The parts that
+//! never change (labels, the divider, the logo) are held at the tokens' cap for static parts
+//! ([`STATIC_LUMA`]), dimmed by their light and never by their coverage. Over a bright bonnet
+//! or sky every glyph, the divider and the logo carry a black keyline, as GT7's digits carry a
+//! dark edge; nothing sits on a box. The live fills run in the plate's black-glass channels.
 //!
 //! Signature moments:
-//! - **Shift point and limiter (GT7's rev alert):** from the warning stage the whole lit run takes
-//!   the `shift` colour at once; at the shift point the run strobes (10 Hz on the strip's own
-//!   clock, so it starts lit, with a fifth of the light kept in the dark phase) and the red
+//! - **Shift point and limiter (GT7's rev alert):** the bar stays dark below the warning stage
+//!   (93% of the shift point, GT7's `MinAlertRPM`); from there it lights from the left in the
+//!   `warning` red (GT7's strip is red whatever the car, so never the brand's shift colour),
+//!   its lit length the share of the way from the warning stage to the shift point, so it is
+//!   full at the shift point. There the whole bar strobes (10 Hz on the strip's
+//!   own clock, so it starts lit, with a fifth of the light kept in the dark phase) and the red
 //!   suggested-gear tile pops up naming the next gear. The tile itself never strobes.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear, the tile brightens
 //!   for one frame and folds shut towards the gear in 100 ms, while the new gear rises into
@@ -75,12 +80,15 @@ use hardware::Sprites;
 const MICHROMA_TRACKING: f32 = 0.36;
 /// The lit LEDs' share of the light below the head LED, so the bar never outshines the gear.
 const TICK_BODY: f32 = 0.78;
-/// Release time constant of the LED run (tokens `motion.shiftLights`: release within 50 ms).
-const TICK_RELEASE_TAU: f32 = 0.025;
-/// Width of the LED run's backlash (rpm): wider than the engine's bounce on the limiter (about
-/// 50 rpm from one frame to the next), so the head LED holds still there; a pull is drawn at
-/// most 30 rpm behind, a third of one LED at the review car's span.
-const REV_BAND: f32 = 60.0;
+/// Release of the LED run (tokens `motion.shiftLights`: release within 50 ms). The time
+/// constant is set from the bar's length so that a whole bar falls under [`RELEASE_FLOOR`] LEDs
+/// in this time (clear of the half-LED rounding edge): after an upshift the revs drop out of the alert and the bar goes dark within 50 ms, as
+/// GT7's does.
+const TICK_RELEASE_S: f32 = 0.05;
+const RELEASE_FLOOR: f32 = 0.4;
+/// The alert range never starts below this share above idle (GT7 note, "idle near max"), so an
+/// engine that idles high does not light the bar at rest.
+const IDLE_MARGIN: f32 = 1.02;
 /// Off-hysteresis of the shift point and of the alert (tokens' shift hysteresis, rpm, as
 /// PorscheAnalog): an rpm hovering on a threshold neither flashes the tile nor restarts the
 /// strobe's clock.
@@ -92,34 +100,23 @@ const MIN_LIMITER_RPM: f32 = 1000.0;
 const TABULAR_CELL_EM: f32 = 0.6;
 /// Keeps a strobe phase edge that falls on a frame from rounding either way (the pilot's).
 const STROBE_LEAD: f32 = 1e-4;
-/// Share of the shift colour's light the LEDs keep in the strobe's dark phase.
+/// Share of the warning red's light the LEDs keep in the strobe's dark phase.
 const STROBE_FLOOR: f32 = 0.2;
 /// Luminance cap of the parts that never change (labels, divider, scale mark, logo).
 const STATIC_LUMA: f32 = 0.19;
-/// The alert run's bloom: the shift colour is under the tokens' bloom threshold and would not
-/// bloom at all, so the alert run glowed less than the white run it replaces. The white run
-/// keeps the tokens' bloom.
+/// The lit run's bloom: the warning red is under the tokens' bloom threshold and would not
+/// bloom at all, so the run takes its own threshold and keeps the glow round its LEDs.
 const ALERT_BLOOM: Bloom = Bloom {
     threshold: 0.2,
     intensity: 0.8,
 };
-/// An alert LED's hot core: its inset inside the LED (x, y) and its share of the ink. The core
-/// makes the alert run brighter than the white run it replaces, as an LED driven harder is.
+/// A lit LED's hot core: its inset inside the LED (x, y) and its share of the ink. The core
+/// makes the red run read as LEDs driven hard, and lifts GT7's red towards its red-pink.
 const CORE_INSET: [f32; 2] = [1.5, 4.0];
 const CORE_LIGHT: f32 = 0.9;
-/// The alert zone: the unlit lenses from where the run takes the shift colour are tinted the
-/// warning red at this share of its light (a static part, under the tokens' cap). The zone
-/// follows the driver's shift point, so it is drawn live, not baked into the plate.
-const ZONE_LIGHT: f32 = 0.22;
-/// The thousand-rpm marks: their width, and the limiter range they are drawn for.
-const MARK_W: f32 = 2.0;
-/// The thousand marks' light as a share of [`static_ink`]: at full static ink they measured 0.21
-/// on the PC (the plate under them adds its own light), just over the 0.20 static cap.
-const MARK_LIGHT: f32 = 0.8;
-const MARK_RPM: [f32; 2] = [1000.0, 20_000.0];
 /// The pedal fills' share of the ink (under the speed, so a full bar never outlasts it).
 const PEDAL_LIGHT: f32 = 0.7;
-/// The boost fill's share of the ink (under the lit run's, rank 4 below rank 3).
+/// The boost fill's share of the ink (rank 4: under the speed's full ink).
 const BOOST_LIGHT: f32 = 0.7;
 /// The trip digits' share of the ink (GT7's odometer is light grey, under the speed).
 const TRIP_LIGHT: f32 = 0.77;
@@ -213,47 +210,32 @@ struct Faces {
     tracking: Option<f32>,
 }
 
-/// The rev bar's state: the LED run, GT7's alert and the strobe's clock.
+/// The rev bar's state: GT7's rev alert and the strobe's clock. The bar is no tach: it is dark
+/// below the warning stage and lights across the alert range only.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RevBar {
-    /// The rpm the run shows: the raw rpm through a [`REV_BAND`] backlash.
+    /// The rpm the run shows (the raw rpm; not a number reads 0).
     rpm: f32,
     /// LEDs lit (fractional while a release runs) and where the run is going.
     lit: f32,
     target: f32,
-    /// From the warning stage the whole run takes the shift colour.
+    /// From the warning stage the bar lights, in the warning red.
     alert: bool,
-    /// At the shift point the run strobes.
+    /// At the shift point the whole bar strobes.
     over: bool,
     /// Seconds since the shift point (wrapped at 1 s, a whole number of strobe and breath
     /// periods); `None` below it.
     since: Option<f32>,
-    /// The first LED of the alert zone (the LED the head is on when the run takes the shift
-    /// colour); `None` while the limiter is unknown.
-    zone: Option<usize>,
 }
 
 impl RevBar {
     /// Advances one frame. The frame that reaches the shift point reads 0 on the strip's clock,
     /// so the strobe starts on its lit phase whatever the app's clock reads.
     fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
-        self.rpm = if fresh {
-            finite(sig.rpm)
-        } else {
-            backlash(self.rpm, sig.rpm, REV_BAND)
-        };
+        // No backlash: the limiter's bounce sits above the shift point, where the whole bar is
+        // lit, and inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
+        self.rpm = finite(sig.rpm);
         let known = finite(sig.max_rpm) >= MIN_LIMITER_RPM;
-        self.target = if known {
-            fraction(self.rpm, sig.max_rpm) * ticks as f32
-        } else {
-            0.0
-        };
-        if fresh || self.target >= self.lit {
-            self.lit = self.target;
-        } else {
-            let k = 1.0 - (-dt / TICK_RELEASE_TAU).exp();
-            self.lit += (self.target - self.lit) * k;
-        }
         let shift = finite(sig.shift_fraction);
         // Same-frame attack; a crossing back releases only 120 rpm below the threshold.
         let h = if known && !fresh {
@@ -264,7 +246,21 @@ impl RevBar {
         self.over = known && shift >= if self.over { 1.0 - h } else { 1.0 };
         let stage = palette.stages[2];
         self.alert = known && (self.over || shift >= if self.alert { stage - h } else { stage });
-        self.zone = known.then(|| alert_zone(stage, sig.shift_rpm, sig.max_rpm, ticks));
+        // GT7's strip: dark below the alert, lit across the alert range, full while it strobes.
+        self.target = if self.over {
+            ticks as f32
+        } else if self.alert {
+            alert_progress(self.rpm, stage, sig.shift_rpm, sig.idle_rpm) * ticks as f32
+        } else {
+            0.0
+        };
+        if fresh || self.target >= self.lit {
+            self.lit = self.target;
+        } else {
+            let tau = TICK_RELEASE_S / (ticks.max(1) as f32 / RELEASE_FLOOR).ln().max(1.0);
+            let k = 1.0 - (-dt / tau).exp();
+            self.lit += (self.target - self.lit) * k;
+        }
         self.since = match (self.over, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
@@ -300,19 +296,21 @@ impl RevBar {
         }
     }
 
-    /// The colours of the lit run's body and its head LED.
+    /// The colours of the lit run's body and its head LED, in the only colour the bar ever
+    /// lights in: GT7's strip is red or dark, whatever the car, so it takes the fixed `warning`
+    /// red (as the suggested-gear tile does), never the brand's shift colour.
     fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
+        let red = pal.roles.warning;
         if self.over {
-            let c = pal.shift.intensity(self.level(calm));
+            let c = red.intensity(self.level(calm));
             return (c, c);
         }
-        let base = if self.alert { pal.shift } else { pal.roles.ink };
-        (base.intensity(TICK_BODY), base)
+        (red.intensity(TICK_BODY), red)
     }
 
-    /// The hot core of every lit LED while the alert runs (`None` below it).
-    fn core(&self, pal: &Palette, calm: bool) -> Option<Color> {
-        (self.alert || self.over).then(|| pal.roles.ink.intensity(CORE_LIGHT * self.level(calm)))
+    /// The hot core of every lit LED, which makes the run read as LEDs driven hard.
+    fn core(&self, pal: &Palette, calm: bool) -> Color {
+        pal.roles.ink.intensity(CORE_LIGHT * self.level(calm))
     }
 
     fn animating(&self) -> bool {
@@ -583,9 +581,7 @@ impl Cluster for Gt7HoodPro {
             if !self.sprites.draw_plate(p, g, w) {
                 hardware::fallback_plate(p, g, &pal);
             }
-            self.draw_zone(p, g, &pal);
             self.draw_rev(p, g, &pal);
-            self.draw_marks(p, g, &pal);
             self.draw_steer(p, g, &pal);
             self.draw_pedals(p, g, &pal);
             self.draw_tyres(p, g, &pal);
@@ -634,7 +630,7 @@ impl Gt7HoodPro {
         let (body, head) = self.rev.colors(pal, self.calm);
         let core = self.rev.core(pal, self.calm);
         let opts = LayerOptions {
-            bloom: Some(if core.is_some() { ALERT_BLOOM } else { Bloom::default() }),
+            bloom: Some(ALERT_BLOOM),
             ..LayerOptions::default()
         };
         p.layer(opts, |p| {
@@ -642,45 +638,13 @@ impl Gt7HoodPro {
                 let r = g.tick_rect(i);
                 let color = if i + 1 == n { head } else { body };
                 p.fill(&Shape::round_rect(r, g.tick_r), color);
-                if let Some(core) = core {
-                    let hot = Rect::from_points(
-                        r.min + vec2(CORE_INSET[0], CORE_INSET[1]),
-                        r.max - vec2(CORE_INSET[0], CORE_INSET[1]),
-                    );
-                    p.fill(&Shape::round_rect(hot, 1.0), core);
-                }
+                let hot = Rect::from_points(
+                    r.min + vec2(CORE_INSET[0], CORE_INSET[1]),
+                    r.max - vec2(CORE_INSET[0], CORE_INSET[1]),
+                );
+                p.fill(&Shape::round_rect(hot, 1.0), core);
             }
         });
-    }
-
-    /// The alert zone's unlit lenses, tinted red, so the bar shows where the run will change
-    /// colour before it gets there.
-    fn draw_zone(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let Some(from) = self.rev.zone else { return };
-        let red = pal.roles.warning.intensity(ZONE_LIGHT);
-        for i in from.max(self.rev.count(g.ticks))..g.ticks {
-            p.fill(&Shape::round_rect(g.tick_rect(i), g.tick_r), red);
-        }
-    }
-
-    /// The thousand-rpm marks under the bar, placed by the car's limiter: they make the bar a
-    /// scale. A limiter the telemetry has not named yet draws none.
-    fn draw_marks(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let max = finite(self.sig.max_rpm);
-        if !(MARK_RPM[0]..=MARK_RPM[1]).contains(&max) {
-            return;
-        }
-        let ink = static_ink(pal.roles.ink).intensity(MARK_LIGHT);
-        let black = pal.roles.oled_black.with_alpha(KEYLINE_ALPHA);
-        let [top, bottom] = g.mark_y;
-        let mut rpm = MARK_RPM[0];
-        while rpm <= max {
-            let x = g.rev_x_at(rpm, max);
-            let mark = Rect::from_xywh(x - MARK_W * 0.5, top, MARK_W, bottom - top);
-            p.fill(&Shape::round_rect(mark.expand(2.0), 2.0), black);
-            p.fill(&Shape::rect(mark), ink);
-            rpm += MARK_RPM[0];
-        }
     }
 
     /// The steering dot over the rev bar's centre, with a black keyline.
@@ -996,15 +960,21 @@ fn finite(v: f32) -> f32 {
     }
 }
 
-/// The first LED of the alert zone: the LED the run's head is on when the revs reach the alert
-/// `stage` of the shift point.
-fn alert_zone(stage: f32, shift_rpm: f32, max_rpm: f32, ticks: usize) -> usize {
-    let onset = stage * finite(shift_rpm) / finite(max_rpm).max(1.0);
-    let lit = (onset * ticks as f32 + 0.5).floor();
-    if lit.is_finite() && lit >= 1.0 {
-        (lit as usize - 1).min(ticks)
+/// How far `rpm` is through GT7's rev alert (0..=1): from the warning `stage` of the shift point
+/// (GT7's `MinAlertRPM`, never under [`IDLE_MARGIN`] above idle) to the shift point (its
+/// `MaxAlertRPM`). An alert range that is empty or not a number gives 0.
+fn alert_progress(rpm: f32, stage: f32, shift_rpm: f32, idle_rpm: f32) -> f32 {
+    let hi = finite(shift_rpm);
+    let lo = (stage * hi).max(finite(idle_rpm) * IDLE_MARGIN);
+    let span = hi - lo;
+    if span.is_nan() || span <= 1.0 {
+        return 0.0;
+    }
+    let f = (finite(rpm) - lo) / span;
+    if f.is_finite() {
+        f.clamp(0.0, 1.0)
     } else {
-        0
+        0.0
     }
 }
 
@@ -1021,17 +991,6 @@ fn fraction(rpm: f32, max_rpm: f32) -> f32 {
     } else {
         0.0
     }
-}
-
-/// `held` moved just far enough to stay within `band / 2` of `raw`.
-fn backlash(held: f32, raw: f32, band: f32) -> f32 {
-    if !raw.is_finite() {
-        return finite(held);
-    }
-    if !held.is_finite() {
-        return raw;
-    }
-    held.clamp(raw - band * 0.5, raw + band * 0.5)
 }
 
 /// The load on tyre `i` (0..=1, a half at rest) from the felt force of the smoothed G.
@@ -1152,53 +1111,60 @@ mod tests {
         Palette::family(&Tokens::default(), "modernDigital")
     }
 
-    #[test]
-    fn the_led_run_follows_the_revs_and_holds_still_on_the_limiter() {
-        let pal = palette();
-        let mut rev = RevBar::default();
-        rev.update(&signals(900.0), &pal, 95, 1.0 / 60.0, true);
-        assert_eq!(rev.count(95), 10, "idle lights about a tenth of the bar");
-        // Same-frame attack, drawn half the backlash behind the revs.
-        rev.update(&signals(5200.0), &pal, 95, 1.0 / 60.0, false);
-        let pulled = ((5200.0 - REV_BAND * 0.5) / 8700.0 * 95.0 + 0.5).floor() as usize;
-        assert_eq!(rev.count(95), pulled);
-        // The engine bounces 50 rpm on the limiter: the head LED stays where it is.
-        rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-        let held = rev.count(95);
-        for k in 0..12 {
-            let rpm = if k % 2 == 0 { 8640.0 } else { 8690.0 };
-            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, false);
-            assert_eq!(rev.count(95), held, "frame {k}");
-        }
-        // A lift releases within 50 ms (two time constants: seven eighths of the drop).
-        let from = rev.lit;
-        for _ in 0..3 {
-            rev.update(&signals(2000.0), &pal, 95, 1.0 / 60.0, false);
-        }
-        assert!(
-            rev.lit - rev.target <= 0.14 * (from - rev.target),
-            "{} of {from}",
-            rev.lit
-        );
+    /// The review car's warning stage: 93% of its 8439 rpm shift point.
+    fn lo() -> f32 {
+        palette().stages[2] * 8439.0
     }
 
     #[test]
-    fn the_alert_colours_the_whole_run_and_the_strobe_starts_lit() {
+    fn the_bar_is_dark_until_the_alert_then_fills_across_it_and_holds_on_the_limiter() {
+        let pal = palette();
+        let mut rev = RevBar::default();
+        // GT7's strip is dark at idle, at cruise and right up to the alert.
+        for rpm in [900.0, 4000.0, 7000.0, lo() - 5.0] {
+            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, true);
+            assert_eq!(rev.count(95), 0, "{rpm} rpm");
+            assert!(!rev.alert);
+        }
+        // Inside the alert range: same-frame attack, at the revs.
+        rev.update(&signals(8150.0), &pal, 95, 1.0 / 60.0, false);
+        let f = (8150.0 - lo()) / (8439.0 - lo());
+        assert_eq!(rev.count(95), (f * 95.0 + 0.5).floor() as usize);
+        assert!(rev.alert && !rev.over);
+        // The shift point and the limiter: the whole bar, still through the engine's bounce.
+        for k in 0..12 {
+            let rpm = if k % 2 == 0 { 8640.0 } else { 8690.0 };
+            rev.update(&signals(rpm), &pal, 95, 1.0 / 60.0, false);
+            assert_eq!(rev.count(95), 95, "frame {k}");
+        }
+        // The gear change drops the revs under the alert: the whole bar is dark within 50 ms,
+        // three frames at 60 fps.
+        let mut counts = Vec::new();
+        for _ in 0..3 {
+            rev.update(&signals(6500.0), &pal, 95, 1.0 / 60.0, false);
+            counts.push(rev.count(95));
+        }
+        assert_eq!(counts[2], 0, "{counts:?}");
+        assert!(counts[0] < 95 / 2, "{counts:?}");
+    }
+
+    #[test]
+    fn the_bar_lights_only_in_the_warning_red_and_the_strobe_starts_lit() {
         let pal = palette();
         let mut rev = RevBar::default();
         rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, true);
-        let (body, head) = rev.colors(&pal, false);
-        assert_eq!(head, pal.roles.ink);
-        assert_eq!(body, pal.roles.ink.intensity(TICK_BODY));
-        // The warning stage: the whole run takes the shift colour at once, steady.
+        assert_eq!(rev.count(95), 0, "no white run below the alert");
+        // The warning stage: the run lights red-pink from the left, steady.
         rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, false);
-        assert!(rev.alert && !rev.over);
-        assert_eq!(rev.colors(&pal, false).1, pal.shift);
+        assert!(rev.alert && !rev.over && rev.count(95) > 0);
+        let (body, head) = rev.colors(&pal, false);
+        assert_eq!(head, pal.roles.warning);
+        assert_eq!(body, pal.roles.warning.intensity(TICK_BODY));
         // The shift point: the strobe starts on its lit phase, three frames on, three off at 60 fps.
         let mut lit = Vec::new();
         for _ in 0..12 {
             rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
-            lit.push(rev.colors(&pal, false).1 == pal.shift);
+            lit.push(rev.colors(&pal, false).1 == pal.roles.warning);
         }
         assert_eq!(
             lit,
@@ -1206,9 +1172,9 @@ mod tests {
         );
         // The dark phase keeps a fifth of the light, so a still never reads as idle.
         rev.since = Some(0.06);
-        assert_eq!(rev.colors(&pal, false).1, pal.shift.intensity(STROBE_FLOOR));
+        assert_eq!(rev.colors(&pal, false).1, pal.roles.warning.intensity(STROBE_FLOOR));
         // Reduced flash: a breath, never below the floor.
-        assert!(rev.colors(&pal, true).1.luminance() >= pal.shift.intensity(STROBE_FLOOR).luminance() * 0.99);
+        assert!(rev.colors(&pal, true).1.luminance() >= pal.roles.warning.intensity(STROBE_FLOOR).luminance() * 0.99);
     }
 
     #[test]
@@ -1319,26 +1285,23 @@ mod tests {
     }
 
     #[test]
-    fn the_alert_zone_follows_the_shift_point() {
-        let pal = palette();
-        let t = Tokens::default();
-        // The tokens' shift point (0.97 of the limiter): the zone starts at LED 85.
-        let shift = 8700.0 * t.rev_stages.shift_pct;
-        assert_eq!(alert_zone(pal.stages[2], shift, 8700.0, 95), 85);
-        // A driver who shifts earlier moves it left; an unknown limiter has none.
-        assert!(alert_zone(pal.stages[2], 7800.0, 8700.0, 95) < 85);
-        assert_eq!(alert_zone(pal.stages[2], f32::NAN, 8700.0, 95), 0);
-        let mut rev = RevBar::default();
-        rev.update(&signals(3000.0), &pal, 95, 1.0 / 60.0, true);
-        assert!(rev.zone.is_some());
-        let zero = Signals {
-            max_rpm: 1.0,
-            ..Signals::default()
-        };
-        rev.update(&zero, &pal, 95, 1.0 / 60.0, false);
-        assert_eq!(rev.zone, None);
-        // The zone is a static part: under the cap.
-        assert!(pal.roles.warning.intensity(ZONE_LIGHT).luminance() < STATIC_LUMA);
+    fn the_alert_progress_runs_from_the_warning_stage_to_the_shift_point() {
+        // RESEARCH.md (Gt7ModularTripod, section 4): limiter 8000, shift 7760, lo 7216.8.
+        let stage = 0.93;
+        let f = |rpm| alert_progress(rpm, stage, 7760.0, 800.0);
+        assert_eq!(f(7000.0), 0.0);
+        assert!((f(7300.0) - 0.153).abs() < 1e-3, "{}", f(7300.0));
+        assert!((f(7500.0) - 0.521).abs() < 1e-3, "{}", f(7500.0));
+        assert_eq!(f(7760.0), 1.0);
+        assert_eq!(f(9000.0), 1.0);
+        // An engine idling inside the range starts the alert 2% above its idle.
+        assert_eq!(alert_progress(7300.0, stage, 7760.0, 7200.0), 0.0);
+        assert!(alert_progress(7400.0, stage, 7760.0, 7200.0) > 0.0);
+        // No range, or numbers that are not numbers: dark.
+        assert_eq!(alert_progress(7500.0, stage, 7760.0, 7700.0), 0.0);
+        assert_eq!(alert_progress(f32::NAN, stage, 7760.0, 800.0), 0.0);
+        assert_eq!(alert_progress(7500.0, stage, f32::NAN, 800.0), 0.0);
+        assert_eq!(alert_progress(7500.0, f32::INFINITY, 7760.0, 800.0), 0.0);
     }
 
     #[test]
@@ -1351,10 +1314,14 @@ mod tests {
     }
 
     #[test]
-    fn the_side_groups_burn_below_the_lit_run() {
+    fn the_side_groups_stay_under_the_readouts() {
+        // A guard on the constants: rank 4 keeps at most 77% of the ink the gear and the speed
+        // burn at. (The red run is not compared: it leads by hue, bloom and motion, not by
+        // luminance; see the module doc.)
         for k in [PEDAL_LIGHT, BOOST_LIGHT, TRIP_LIGHT, PILL_LIGHT[1]] {
-            assert!(k < TICK_BODY, "{k}");
+            assert!(k <= TRIP_LIGHT, "{k}");
         }
+        const { assert!(TRIP_LIGHT < 0.8) };
     }
 
     #[test]
@@ -1368,26 +1335,20 @@ mod tests {
     }
 
     #[test]
-    fn the_alert_run_is_brighter_than_the_white_run() {
+    fn the_lit_run_has_a_hot_core_that_follows_the_strobe() {
         let pal = palette();
         let mut rev = RevBar::default();
-        rev.update(&signals(6000.0), &pal, 95, 1.0 / 60.0, true);
-        assert_eq!(rev.core(&pal, false), None, "no core below the alert");
-        rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, false);
-        let core = rev.core(&pal, false).expect("the alert run has a hot core");
-        assert!(core.luminance() > pal.roles.ink.intensity(TICK_BODY).luminance());
+        rev.update(&signals(8000.0), &pal, 95, 1.0 / 60.0, true);
+        let core = rev.core(&pal, false);
+        assert!(core.luminance() > pal.roles.warning.intensity(TICK_BODY).luminance());
         // On the strobe the core follows the run into its dark phase.
         rev.update(&signals(8690.0), &pal, 95, 1.0 / 60.0, false);
         rev.since = Some(0.06);
-        let dark = rev.core(&pal, false).expect("a core on the strobe");
-        assert!(dark.luminance() < core.luminance() * 0.3);
+        assert!(rev.core(&pal, false).luminance() < core.luminance() * 0.3);
     }
 
     #[test]
-    fn backlash_and_fraction_survive_bad_numbers() {
-        assert_eq!(backlash(100.0, f32::NAN, 60.0), 100.0);
-        assert_eq!(backlash(f32::NAN, 500.0, 60.0), 500.0);
-        assert_eq!(backlash(100.0, 200.0, 60.0), 170.0);
+    fn fraction_and_static_ink_survive_bad_numbers() {
         assert_eq!(fraction(5000.0, 0.0), 1.0);
         assert_eq!(fraction(f32::NAN, 8700.0), 0.0);
         assert_eq!(static_ink(Color::BLACK), Color::BLACK);

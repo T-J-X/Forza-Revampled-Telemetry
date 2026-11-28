@@ -1,6 +1,6 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
-//! `release`, `cancel`, `status`, and the cloud lane's two slots.
+//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's four.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -410,24 +410,68 @@ fn cancel_stops_a_running_job_and_frees_the_lock() {
 }
 
 #[test]
-fn the_cloud_lane_runs_two_jobs_at_once() {
+fn the_cloud_lane_runs_six_jobs_at_once() {
     let folder = Folder::new("cloud");
-    let mut a = folder.run("A", "cloud", 2500, &[]);
-    wait_until("A to hold a cloud lock", LONG, || {
-        folder.holder("gpu-cloud.lock").as_deref() == Some("A")
-    });
-    let mut b = folder.run("B", "cloud", 2500, &[]);
-    wait_until("B to hold the second cloud lock", LONG, || {
-        folder.holder("gpu-cloud-2.lock").as_deref() == Some("B")
-    });
-    let mut c = folder.run("C", "cloud", 100, &[]);
-    wait_until("C to wait", LONG, || folder.waiting("cloud", "C"));
+    let slots = [
+        "gpu-cloud.lock",
+        "gpu-cloud-2.lock",
+        "gpu-cloud-3.lock",
+        "gpu-cloud-4.lock",
+        "gpu-cloud-5.lock",
+        "gpu-cloud-6.lock",
+    ];
+    let mut running = Vec::new();
+    for (at, slot) in slots.iter().enumerate() {
+        let thread = format!("T{}", at + 1);
+        running.push(folder.run(&thread, "cloud", 3000, &[]));
+        wait_until("each run to hold the next cloud lock", LONG, || {
+            folder.holder(slot).as_deref() == Some(thread.as_str())
+        });
+    }
+    let mut seventh = folder.run("T7", "cloud", 100, &[]);
+    wait_until("the seventh to wait", LONG, || folder.waiting("cloud", "T7"));
     std::thread::sleep(Duration::from_millis(400));
-    assert!(folder.event("took", "C").is_none(), "both cloud locks are held");
-    for child in [&mut a, &mut b, &mut c] {
+    assert!(folder.event("took", "T7").is_none(), "all six cloud locks are held");
+    for child in &mut running {
         assert_eq!(finish(child, LONG), 0);
     }
-    assert!(folder.event("took", "C").is_some());
+    assert_eq!(finish(&mut seventh, LONG), 0);
+    assert!(folder.event("took", "T7").is_some());
+}
+
+#[test]
+fn the_penpot_lane_gives_four_threads_a_copy_each_and_a_gpu_release_keeps_them() {
+    let folder = Folder::new("penpot");
+    let mut takes = Vec::new();
+    for (at, thread) in ["P1", "P2", "P3", "P4"].into_iter().enumerate() {
+        takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "1"]));
+        let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "0.5"]);
+        assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        let slot = format!("penpot-{}.lock", at + 1);
+        assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("LOCKED {slot}")));
+        assert_eq!(folder.holder(&slot).as_deref(), Some(thread));
+    }
+    let mut fifth = folder.take("P5", &["--lane", "penpot", "--minutes", "1"]);
+    wait_until("P5 to wait", LONG, || folder.waiting("penpot", "P5"));
+    // A release without --lane looks at the GPU lanes only, so the Penpot slot stays held.
+    let out = folder.output(&["release", "--thread", "P2"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(folder.holder("penpot-2.lock").as_deref(), Some("P2"));
+    let out = folder.output(&["status"]);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(text.contains("penpot-3.lock: held by \"P3\""), "{text}");
+    assert!(text.contains("1. \"P5\""), "{text}");
+    let out = folder.output(&["release", "--thread", "P2", "--lane", "penpot"]);
+    assert_eq!(out.status.code(), Some(0));
+    let out = folder.output(&["wait", "--thread", "P5", "--lane", "penpot", "--wait-minutes", "0.5"]);
+    assert!(String::from_utf8_lossy(&out.stdout).contains("LOCKED penpot-2.lock"));
+    for thread in ["P1", "P3", "P4", "P5"] {
+        let out = folder.output(&["release", "--thread", thread, "--lane", "penpot"]);
+        assert_eq!(out.status.code(), Some(0));
+    }
+    for child in takes.iter_mut().chain(std::iter::once(&mut fifth)) {
+        assert_eq!(finish(child, LONG), 0);
+    }
 }
 
 #[test]
