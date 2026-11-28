@@ -143,6 +143,11 @@ const STATIC_LUMA: f32 = 0.19;
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 36.0;
+/// Glass thickness by size (WWDC25 "Meet Liquid Glass": larger shapes lens more): the pane
+/// (560 × 396) 28 px, the wings (about 450 × 230) 22 px, the puck (108 px) 16 px.
+const WING_THICK: f32 = 22.0;
+/// See `WING_THICK`.
+const PUCK_THICK: f32 = 16.0;
 /// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
 const NUMERAL_ADVANCE: f32 = 0.62;
 /// The least clear space between two wing numerals (px).
@@ -681,7 +686,7 @@ impl VisionSpatialGlass {
             g.wing_inner_r,
             (g.wing_outer_r + toe).max(g.wing_inner_r),
         )
-        .section(18.0, 30.0, 8.0)
+        .section(WING_THICK, 30.0, 8.0)
     }
 }
 
@@ -1192,7 +1197,7 @@ impl VisionSpatialGlass {
         let wings = [self.wing(g, -1.0), self.wing(g, 1.0)];
         let pane = self.pane(g);
         let pane = [Piece::round_rect(pane, g.pane_radius).section(28.0, 24.0, 14.0)];
-        let puck = [Piece::circle(g.puck + vec2(self.shear_px(Some(2)), 0.0), g.puck_r).dome(g.puck_r * 0.5, 8.0)];
+        let puck = [Piece::circle(g.puck + vec2(self.shear_px(Some(2)), 0.0), g.puck_r).dome(PUCK_THICK, 8.0)];
         let blade =
             [Piece::pill(g.blade.translate(vec2(self.shear_px(Some(3)), 0.0))).dome(g.blade.height() * 0.5, 4.0)];
         p.layer(LayerOptions::glass(0.0), |p| {
