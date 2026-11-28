@@ -131,6 +131,33 @@ The board picks among these; none is a layout.
 
 **Material (galinstan under electrolyte):** D3 and D4 mean an honest dish keeps the metal clean under an electrolyte or an inert gas, or the oxide skin stops the waves. **Idea S1:** a thin, clear cover layer over the metal (the house's optical glass, `docs/specs/optics.md`) that also gives a crisp rim. Optional; the board decides.
 
+### 4.1 Idea M3 worked through (computed)
+
+Pulses per crank revolution: cylinders ÷ 2 for a four-stroke, rotors for a Wankel, pole pairs for an EV (E1); idle and max rpm are typical values for each kind, not a named car. "M3 field of view" is the real width the dish shows when the 36 px wavelength lands on the car's max rpm.
+
+| Engine | pulses per rev | idle | max | fixed 60 mm: cells across idle → max | M3 field of view | M3: cells across idle → max |
+|---|---|---|---|---|---|---|
+| 4-cyl four-stroke | 2 | 800 | 7000 | 3.4 → 17.6 | 72.0 mm | 4.1 → 21.1 |
+| flat-6 | 3 | 850 | 9000 | 5.1 → 21.1 (frozen above 6100 rpm) | 46.1 mm | 3.9 → 21.1 |
+| V8 | 4 | 700 | 7500 | 5.5 → 21.1 (frozen above 4580 rpm) | 43.0 mm | 4.0 → 21.1 |
+| V10 | 5 | 900 | 8700 | 7.9 → 21.1 (frozen above 3660 rpm) | 33.5 mm | 4.4 → 21.1 |
+| V12 | 6 | 750 | 9000 | 7.9 → 21.1 (frozen above 3050 rpm) | 29.0 mm | 3.8 → 21.1 |
+| 2-rotor Wankel | 2 | 900 | 9000 | 3.8 → 20.9 | 60.7 mm | 3.9 → 21.1 |
+| EV, 4 pole pairs (E1) | 4 | 300 | 16000 | 2.6 → 21.1 (frozen above 4580 rpm) | 25.9 mm | 1.1 → 21.1 |
+
+So a fixed 60 mm dish only works for a four-cylinder (and even then reaches 17.6 cells, not 21, on a 7,000 rpm engine), while M3 gives every engine the same climb from about 4 cells to 21.1 over its own range. Figure: `/mnt/project-files/faraday_mandala/research_m3_zoom_per_car.png`.
+
+### 4.2 The four review states (from `crates/fh6-clusters/src/review.rs`: max 8,700, idle 900; four cylinders, the fallback, since the golden packets carry 0)
+
+| State | rpm, gear, throttle | response | λ | cells across (M3) | px per λ | ε | amplitude ÷ cap | lateral G, long G |
+|---|---|---|---|---|---|---|---|---|
+| 01_idle | 900, N, 0 | 15.0 Hz | 15.72 mm | 3.9 | 192 | −0.05 | 0 (flat mirror) | 0, 0 |
+| 02_mid_cruise | 5,200, 4, 0.42 | 86.7 Hz | 4.18 mm | 14.9 | 51 | 0.37 | 0.62 | 0.18, 0.08 |
+| 03_redline_strobe | 8,680, 5, 1.0 | 144.7 Hz | 2.94 mm | 21.1 | 36 | 0.95 | 1.00 (limiter: phases drift, lamps strobe) | 0.05, 0.42 |
+| 04_drift_braking | 7,100, 3, 0.30 | 118.3 Hz | 3.38 mm | 18.4 | 41 | 0.25 | 0.51 | −0.96, −0.58 |
+
+With M1's bands over idle → max in thirds: idle and mid-cruise fall in the hexagon third (3,500–6,100 rpm), redline and drift-braking in the twelve-fold third. The board draws these four exactly.
+
 ## 5. Library parts (pre-build kit, PR #18)
 
 From `assets/clusters/faraday_mandala/prebuild/manifest.json` (branch `claude/project-thread-ib67x9`), all computed on the CPU, masters on the Drive in `faraday_mandala/prebuild/`:
