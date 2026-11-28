@@ -916,7 +916,10 @@ mod tests {
         for level in [0.0, 0.18, 0.47, 0.55, 1.0] {
             for over_body in [true, false] {
                 let shown = shown_white(level_alpha(level, over_body), over_body);
-                assert!((shown - level).abs() < 1e-3, "level {level}, over body {over_body}: {shown}");
+                assert!(
+                    (shown - level).abs() < 1e-3,
+                    "level {level}, over body {over_body}: {shown}"
+                );
             }
         }
         // ValkyrieLmp1's measured case: on_screen over clear pixels shows 0.187 (48/255).
