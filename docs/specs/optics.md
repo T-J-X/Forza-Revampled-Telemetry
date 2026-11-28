@@ -206,6 +206,16 @@ and reflects the environment radiance $E_c(\mathbf r)$ weighted by $F_c$. The en
 
 A face tilted $\theta$ mirrors the direction $2\theta$ off the view axis. The rendered map is black within 44° of the axis (fading in by 45°, short of the key's nearest edge at 45.4°), so every face tilted less than 22° mirrors black and the numerals under it keep their contrast; the analytic studio has only its faint sky there (radiance at most 0.1). Every light is a long strip: a short card shows as a card wherever a ripple holds a rim's tilt still for a few frames.
 
+**Ring light.** A Faraday-wave photograph is lit by a ring of lamps round the dish, with the camera on the axis: Edwards and Fauve used 30 lamps on a 14.5 cm radius with the camera 128 to 165 cm above, so the ring sat 5.0° to 6.5° off the axis; in Kudrolli and Gollub's rig the bright facets were those sloped 4.2°, which mirror a ring 8.4° off it [S33][S36]. The studio is dark there, so a gentle wave field would mirror black under it. `OpticalGlass::ring` (`RingLight`) adds that ring: a band of angular width $w$ on the cone $\alpha$ off the view axis, lit over the screen azimuths $\phi_0$ to $\phi_1$ (clockwise from 3 o'clock) with radiance $L_c$. Since a face tilted $\theta$ towards azimuth $\psi$ mirrors $\mathbf r$ at $2\theta$ off the axis and at the same azimuth $\psi$, the ring lights exactly the facets tilted
+
+$$\theta = \alpha/2 \pm w/4 \quad\text{towards}\quad \phi_0 \le \psi \le \phi_1,$$
+
+and the pixel shows $F_c\,L_c$ there. Both the band and the arc are box-filtered over the pixel's footprint $s$ (half the patch width on the environment, at least $5\times10^{-4}$ rad): with $x = \arccos r_z - \alpha$,
+
+$$\text{band} = \frac{\operatorname{clamp}(x + w/2,\,-s,\,s) - \operatorname{clamp}(x - w/2,\,-s,\,s)}{2s},$$
+
+and the arc the same in azimuth with half width $s/\sin\alpha$. The filter keeps the ring's light: across the ring the band integrates to $w$ at any footprint, and its peak is $\min(1, w/2s)$, so a ring thinner than the footprint dims rather than breaking into dots (tested). An arc of a whole turn or more is the full ring, one of 0 or less is dark. The ring is fixed to the screen (it does not turn with the environment), adds to the studio or the map, not the uniform field, and is scaled by the environment gain. It costs one record (shared with the standing waves) and per pixel an arccosine, plus an arctangent when the arc is not the full ring.
+
 **The plane under the piece.** A mirrored ray with $r_z < 0$ meets the screen itself, a distance $(h + b)\,\lVert\mathbf r_{xy}\rVert / (-r_z)$ away, and the surface mirrors what is drawn there. The studio behind the plane of the screen is never seen.
 
 **Pixel footprint.** A rounded edge turns through many degrees inside a few pixels, so a pixel mirrors a patch of the environment, not a point. Along the slope the normal's tilt is $\theta = \arctan(G/U)$ with $G = \lVert\nabla h^k\rVert$ and $U = k\,h^{k-1}$ (§2), which turns at
@@ -337,6 +347,7 @@ All in `crates/fh6-kit/src/optics.rs` unless a file is named.
 | §6 absorption | `beer_lambert` | 0.5 at the reference depth, 0.25 at twice it |
 | §7 GGX | `ggx_is_normalised`, `ggx_lobe_never_reflects_more_than_arrives` | $\int D\cos\theta\,d\omega = 1$; albedo ≤ 1 |
 | §7 pixel footprint | `the_normal_turns_at_the_profile_curvature`, `the_footprint_filter_widens_and_clamps` | $-1/(Rs	heta)$ on a sphere and the finite difference of the normal on four profiles; $sigma^2 = 1/2pi$, the clamp at 0.18 |
+| §7 ring light | `paint.rs`: `a_ring_light_lights_its_cone_and_its_arc`, `a_ring_light_keeps_its_light_under_any_footprint`; `scene.rs`: `fingerprint_follows_the_standing_waves_record`; `tests/glass_gpu.rs`: `a_ring_light_shows_where_a_facet_mirrors_it` | Lit on the cone and inside the arc only, half lit at an arc's end, an arc through 3 o'clock, a whole turn is the full ring, an empty or reversed arc is dark; the band integrates to $w$ within 0.2% and peaks at $\min(1, w/2s)$ for footprints of 0° to 12°; the arc changes the frame; on a mercury dome the ring adds $F_c L_c$ within 0.01 where the dome tilts $\alpha/2$ towards a lit azimuth and nothing elsewhere; a flat mirror and an empty arc are unchanged pixel for pixel; the waves sharing its record draw unchanged |
 | §7 key light on the GPU | `tests/glass_gpu.rs`: `highlights_follow_the_light` | The highlight sits where the half vector meets the normal and moves with the light |
 | §8 conservation | `reflection_plus_transmission_is_one`; `tests/glass_gpu.rs` | $R + T = 1$ at every angle; invisible glass in a uniform field |
 | §9 thin film | `thin_film_known_values`, `a_quarter_wave_coating_reflects_purple_not_a_guessed_hex` | 0, 1.26% and the bare interface; the slab closed form; green is the minimum |
@@ -386,5 +397,7 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 
 - **[S34]** Wikipedia, "Dome magnifier" (a plano-convex lens whose flat face lies on the page, 1.8× to 6×), https://en.wikipedia.org/wiki/Dome_magnifier, and "Reading stone" (an approximately hemispherical lens placed over text), https://en.wikipedia.org/wiki/Reading_stone (read 2026-11-28 by the VernierLoupe research, `crates/fh6-clusters/src/clusters/vernier_loupe/RESEARCH.md`).
 - **[S35]** M. Born and E. Wolf, *Principles of Optics*, 7th edition, Cambridge University Press (1999), chapter 4, "Geometrical theory of optical imaging": the aplanatic points of a refracting sphere (an object $R/n$ beyond the centre is imaged free of spherical aberration at $nR$). Cited for the form of the result; the section number was not checked.
+
+- **[S36]** A. Kudrolli and J. P. Gollub, "Patterns of spatiotemporal chaos in parametrically forced surface waves: a systematic survey at large aspect ratio", Physica D 97, 133-154 (1996), §3 (the ring of lamps round the dish, the camera on its axis, bright where the surface slopes 4.2°), https://pdodds.w3.uvm.edu/files/papers/others/1996/kudrolli1996b.pdf (as read by the FaradayMandala research); Edwards and Fauve [S33] §3 for their ring of 30 lamps.
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).
