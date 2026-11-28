@@ -91,6 +91,7 @@ Penpot shape IDs are UUIDs (`shape.id`). Record board IDs, not names, in catalog
 | Page | ID | Contents |
 |---|---|---|
 | `00 · Cover` | `e7ca6b81-c0d3-8029-8008-fd87488aab90` | Cover board `6fe75c5e-bb22-8084-8008-fd8b18014b21` (1920×1080) |
+| `00 · Asset library` | `347e5ae2-9e0b-80b1-8009-03c208f4fc1f` | The 4K pre-build asset library: index board `347e5ae2-9e0b-80b1-8009-03c2125eaef7` (3840×2160), one `Kit · #<build> <Name>` board per kit (33, build order) with its contact sheet at 1:1 and item uses, and the sprites as components under `Library / <Name> /`; images from `assets/clusters/<snake>/prebuild/` at commit `7551d84`. Exports in `docs/handover-shots/asset-library/` |
 | `01 · Tokens` | `6fe75c5e-bb22-8084-8008-fd8a2bc86eb2` | Reference boards bound to the tokens (table below) |
 | `02 · Components` | `6fe75c5e-bb22-8084-8008-fd8a2bc96163` | The 16 components from [COMPONENTS.md](COMPONENTS.md), one black `§` section board each (table below) |
 | `03 · Family templates` | `6fe75c5e-bb22-8084-8008-fd8a2bca0c17` | 7 template boards, 3840×2160, with a `Guides · <view> (from tokens)` group: envelope, anchor and safe margins |
