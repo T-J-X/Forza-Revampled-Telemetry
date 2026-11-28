@@ -53,6 +53,8 @@
 //! (τ = P · 60 / (2π · rpm), rpm held at least at idle).
 mod geom;
 mod hardware;
+#[allow(dead_code)] // wired into the draw in the v5 visual pass
+mod weather;
 #[cfg(test)]
 mod tests;
 
