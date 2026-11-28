@@ -12,7 +12,7 @@ What makes those photographs recognisable (each **Cited**):
 
 | # | Feature | Source |
 |---|---|---|
-| B1 | Light comes from an axisymmetric **ring of lamps** round the dish with the camera on the axis looking down; Kudrolli and Gollub used 58 lamps with the camera at the centre, Edwards and Fauve a ring of 30 × 15 W lamps on a 14.5 cm radius with the camera 128 to 165 cm above. | Edwards & Fauve, JFM 278 (1994) §3, §3.5, [ifremer.fr](https://data-ww3.ifremer.fr/BIB/Edwards_Fauve_JFM1994.pdf); Kudrolli & Gollub, Physica D 97 (1996) §3, [uvm.edu](https://pdodds.w3.uvm.edu/files/papers/others/1996/kudrolli1996b.pdf) |
+| B1 | Light comes from an axisymmetric **ring of lamps** round the dish with the camera on the axis looking down; Kudrolli and Gollub used 58 lamps with the camera at the centre, Edwards and Fauve "an axisymmetric light ring centred above the container" with "a video or film camera mounted on axis, looking down" (p. 134, verbatim). Their lamp count, ring radius and camera height (30 × 15 W, 14.5 cm, 128 to 165 cm) come only from a summary of the PDF's later pages and are **not verified**. | Edwards & Fauve, JFM 278 (1994) §3, p. 134, [ifremer.fr](https://data-ww3.ifremer.fr/BIB/Edwards_Fauve_JFM1994.pdf); Kudrolli & Gollub, Physica D 97 (1996) §3, [uvm.edu](https://pdodds.w3.uvm.edu/files/papers/others/1996/kudrolli1996b.pdf) |
 | B2 | The image is **reflected light, not height**: a surface element is bright only where its slope sends a lamp's light into the camera. In Kudrolli and Gollub's rig, bright regions are where the surface slope is 4.2°. Everything else is dark. | Kudrolli & Gollub §3 |
 | B3 | Exposures are **phase-locked** to the forcing: Kudrolli and Gollub expose for one fluid period (two drive cycles); Douady used bicolour stroboscopy, alternating two colours each half period, because the waves oscillate at half the excitation frequency. | Kudrolli & Gollub §3; Douady, JFM 221 (1990) §3.2 and fig. 14, [utoronto.ca](https://www.physics.utoronto.ca/~phy326/far/Douady.pdf) |
 | B4 | The pattern is a **crystal of light**: squares, hexagons, stripes, superlattices and quasi-patterns of bright cells on black, with point defects and grain boundaries where the order breaks. | Kudrolli & Gollub table 1, §4.4, figs 6, 10; Edwards & Fauve abstract |
@@ -65,7 +65,7 @@ What makes those photographs recognisable (each **Cited**):
 | P1 | Single-frequency forcing, silicone oils 0.04–1.0 cm²/s, 0.3 cm deep: hexagons at all viscosities below 25 Hz drive; squares between 25 and 50 Hz for ν ≤ 0.5 cm²/s; above 50 Hz squares for ν ≤ 0.2 and stripes for ν ≥ 0.3. | **Cited**, Kudrolli & Gollub table 1, §4.1 |
 | P2 | High viscosity gives stripes; low viscosity gives squares in the capillary regime (large frequencies); at lower frequencies, in the mixed gravity-capillary regime, hexagons, eight-fold and other patterns are predicted. In Binks and van de Water's experiment the square-to-hexagon change came near 35 Hz and the hexagon-to-eight-fold change near 29 Hz (predicted 35.4 and 28.7 Hz). | **Cited**, Chen & Viñals abstract, fig. 1 and text |
 | P3 | Weakly damped capillary waves favour squares for damping γ < 0.2; near the crossover the full equations gave an eight-fold quasi-pattern. | **Cited**, Zhang & Viñals, [arXiv patt-sol/9603005](https://arxiv.org/pdf/patt-sol/9603005), eq. 7, figs 2, 3 |
-| P4 | The twelve-fold quasi-pattern of Edwards and Fauve needs **two-frequency** forcing, f(t) = a[cos χ cos(mωt) + sin χ cos(nωt + φ)] with m, n coprime and one of them odd; the quadratic terms that bring hexagons (three waves) and the twelve-fold pattern (six waves) arise only then. Single-frequency theory gives lines, squares and 2N-fold patterns. | **Cited**, Edwards & Fauve abstract, §2.4, §2.6, eq. 13; its twelve-fold field ζ = A sin(ωt) Σ₁⁶ e^{ik_j·x} + c.c. (eq. 23, read from the paper's summary, to check against the PDF) |
+| P4 | The twelve-fold quasi-pattern of Edwards and Fauve needs **two-frequency** forcing, f(t) = a[cos χ cos(mωt) + sin χ cos(nωt + φ)] with m, n coprime and one of them odd; the quadratic terms that bring hexagons (three waves) and the twelve-fold pattern (six waves) arise only then. Single-frequency theory gives lines, squares and 2N-fold patterns. | **Cited**, Edwards & Fauve abstract, §2.4, §2.6, eq. 13; its twelve-fold field ζ = A sin(ωt) Σ₁⁶ e^{ik_j·x} + c.c. (eq. 23, p. 146, known only from a summary; a full-text read on 28 Nov reached p. 135 and could not confirm it, so the dash relies on the plane-wave sum of §2.3, not on that equation's wording) |
 | P5 | Beyond stripes, squares and hexagons, experiments have shown quasipatterns, superlattices, oscillons and double hexagons. | **Cited**, Skeldon & Rucklidge, [arXiv 1504.01553](https://arxiv.org/pdf/1504.01553) §1 |
 | P6 | A pattern written as η(r) = Σ A_i cos(k_i · r + φ_i); superlattices of squares (√2 × √2) and hexagons (√3 × √3) were seen above the square onset at 9.5 Hz in a 0.7 mm silicone-oil layer. | **Cited**, Wagner, Müller & Knorr, [arXiv patt-sol/9911001](https://arxiv.org/pdf/patt-sol/9911001), eq. 1, figs 2, 4 |
 
@@ -234,7 +234,55 @@ Not used: slip, suspension, tyre temperatures, fuel, laps and `Torque` (not veri
 | Reduced flash | the limiter's phase drift halves and the lamp strobe follows the kit's reduced-flash rule | house rule |
 | No assets (`setup.assets` is `None`) | the kit's studio environment (`Environment::Studio`) instead of the kit map; the metal still reads | closing review line 16 |
 
-## 11. Not yet checked
+## 11. Board brief for the Penpot session (a checklist, no layout)
+
+For page `07 · FaradayMandala`, after LIBRARY DONE. Sizes and positions are decided on the board, not here.
+
+**Pieces to place**
+- [ ] The dish: liquid metal (`OpticalGlass::metal(Conductor::mercury())`), standing waves, the one hero piece. Its diameter sets the 36 px cap's meaning (§2, Ø760 px assumed in every figure so far).
+- [ ] The post at the centre and its still zone (1.6 × the gear numeral's cap height, `still(r, w)`), so the gear sits on a flat mirror.
+- [ ] The rim: chrome or brushed metal (library `chrome_matcap`; Blender rim after the board). Decide whether S1's clear cover glass sits over the metal.
+- [ ] The lamp ring (L1): the visible lamps round the rim plus the matching `RingLight`. The lit arc is the rpm. Decide the lamp count (Edwards and Fauve's count, reportedly 30, is unverified) and whether the unlit lamps show as dark glass.
+- [ ] The gear numeral on the post; the speed and its unit; R1's micro-label (response frequency in Hz and the pulse setting).
+- [ ] The shift cue: the lamp row strobes at the limiter, the metal never flashes (house rule).
+- [ ] Housing: Abstract asks for "clean on black", so the default is no slab and the rim belongs to the dish. If the board adds a slab, it gets a `housing::default_for` arm, off by default.
+- [ ] The Liquid Glass OSD: the dash's settings (pulses per rev for EV and rotary, M3 zoom on or off, reduced flash).
+
+**States to draw (values from §4.2, exact)**
+- [ ] 01_idle: flat mirror, ring dark below idle, 3.9 cells if any throttle.
+- [ ] 02_mid_cruise: hexagons, 14.9 cells, tilt 7.4° (just below the 8.25° catching tilt, so the first lit dots only).
+- [ ] 03_redline_strobe: twelve-fold, 21.1 cells, tilt 12°, contours split; phases drifting; lamps strobing.
+- [ ] 04_drift_braking: twelve-fold, 18.4 cells, tilt 6.2° (black metal, glints only), key light turned by −0.96 g lateral.
+- [ ] Extra frames: the gear change half-way (A = 0, flat mirror); G2's regrowth front half-way in from the rim; one EV car at 300 rpm (1.1 cells).
+
+**Motion checklist (for the board's notes and the code's tests)**
+- [ ] Strobed: drawn at the crest, never at the wave's own rate (§9).
+- [ ] Growth about 120 ms, decay about 250 ms, both faster at high revs.
+- [ ] k follows rpm every frame with no smoothing; M3 zoom set once per car.
+- [ ] Band crossfades 300 rpm wide, inside the same six waves (§5).
+- [ ] Gear change: G2 regrowth from the rim, with G1's sign flip over about 80 ms as the clutch bites.
+- [ ] Braking: K1's beat capped at 1 Hz, or K2's decay from the rim (board picks one).
+- [ ] Limiter: phase drift at most 0.6 rad/s per wave; halved under reduced flash.
+- [ ] Key light azimuth follows lateral G (L2), eased.
+- [ ] Flash audit (WCAG 2.3.1) on the redline and gear-change sequences.
+
+## 12. Speed budget estimate (to be measured at the PC)
+
+From the measured layer costs on the PC's RTX 3070 Ti Laptop at 4K (`docs/perf/render-kit.md`; RetroCyber and glass-trim threads): a glass layer's overhead (backdrop copy and segment) is 0.046 ms, and the optics over a flat 0.77 MP lens 0.083 ms, about 0.11 ms per megapixel. A full-panel fill costs about 0.05 ms per 0.77 MP.
+
+| Part | Pixels | Estimate | Basis |
+|---|---|---|---|
+| Glass layer overhead | — | 0.046 ms | measured |
+| Metal optics with 6 standing waves over the Ø760 px dish | 0.454 MP (clip to the disc's square: 0.578 MP rasterised) | 0.10–0.13 ms | flat optics × 2 for six sin/cos pairs per pixel and the conductor Fresnel; an assumption, not measured |
+| Ring light | same | +5% of the above, under 0.01 ms | kit's measurement |
+| Rim, post, lamps, numerals | small | 0.03–0.05 ms | fills scale with covered pixels |
+| No bloom layer | — | 0 | lamp glow as local halos (`Emission::SoftHalo`), as RetroCyber did |
+| **Total** | | **about 0.19–0.24 ms of 0.5** | |
+
+CPU per frame: the dispersion solve for k from ω (Newton, 3 to 4 steps, or a per-car table built when the car changes), six amplitudes and phases, the ring arc and radiance. Well under 10 µs; nothing is allocated per frame. The wave record is drawn only while a wave moves, so a flat mirror at idle costs only the glass layer. To confirm at the PC: `preview-export` GPU timings for the four review states.
+
+## 13. Not yet checked
 
 - Faraday 1831, paras 106–110, were not readable verbatim; nothing from them is cited.
-- Edwards and Fauve eq. 23 and their §5.1 (order above p = 0.01) were read from a summary of the PDF, not verbatim.
+- Edwards and Fauve eq. 23, their §5.1 and their apparatus figures (lamp count, ring radius, camera height) come only from a summary of the PDF's pp. 135–148; a full-text read on 28 Nov returned pp. 123–135 verbatim and no more. Nothing the dash computes depends on them. `docs/specs/optics.md` §7 repeats the lamp figures; noted for the kit's owner at handover.
+- **Verified verbatim on 28 Nov (pp. 123–135):** the dispersion relation, eq. 2 on p. 125, ω₀² = tanh(kh)(gk + (σ/ρ)k³), the form used in §2 (D1); the apparatus, p. 133, a cylinder of diameter 12 cm and depth 0.29 cm filled with 88% glycerol and 12% water (ν = 1.00 cm²/s, σ = 65 dyn/cm), chosen viscous and shallow to reduce sidewall effects (p. 124); the abstract, p. 123, "Parallel lines, squares, and hexagons are observed" and a twelvefold quasi-pattern "for some even/odd frequency ratios"; p. 130, Milner's single-frequency calculation "found that squares were the preferred pattern". These support F5, P4 and the departure of M1 as written.
