@@ -115,8 +115,17 @@ def mat_metal(d):
         a = b = None
         tang = None
     if a is not None:
-        h1 = noise(nt, vec3(nt, M(nt, 'DIVIDE', a, fine), M(nt, 'DIVIDE', b, fine * 160.0), 0.0), 1.0, 2.0)
-        h2 = noise(nt, vec3(nt, M(nt, 'DIVIDE', a, fine * 8.0), M(nt, 'DIVIDE', b, fine * 400.0), 3.7), 1.0, 2.0)
+        def grain_vec(sa, sb, w):
+            # The angle wraps at ±180°, so an angular coordinate goes in as a circle (cos, sin)
+            # of the same circumference, or the grain shows a seam at 9 o'clock (batch 3b).
+            if fin == 'linear':
+                return vec3(nt, M(nt, 'DIVIDE', a, sa), M(nt, 'DIVIDE', b, sb), w)
+            ang, lin, k, ls = (th, r, 200.0 / sa, sb) if fin == 'sunray' else (th, r, 200.0 / sb, sa)
+            c = M(nt, 'MULTIPLY', M(nt, 'COSINE', ang), k)
+            s_ = M(nt, 'MULTIPLY', M(nt, 'SINE', ang), k)
+            return vec3(nt, c, s_, M(nt, 'ADD', M(nt, 'DIVIDE', lin, ls), w))
+        h1 = noise(nt, grain_vec(fine, fine * 160.0, 0.0), 1.0, 2.0)
+        h2 = noise(nt, grain_vec(fine * 8.0, fine * 400.0, 3.7), 1.0, 2.0)
         h = M(nt, 'MULTIPLY_ADD', h1, 0.55, M(nt, 'MULTIPLY', h2, 0.45))
         # Streaks show as a little albedo and roughness variation, as on real brushed stock.
         base = d.get('color', (0.9, 0.9, 0.9))
