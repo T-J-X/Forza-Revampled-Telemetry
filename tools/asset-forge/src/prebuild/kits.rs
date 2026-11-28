@@ -336,7 +336,7 @@ pub fn kit(snake: &str) -> Option<Kit> {
         },
         "faraday_mandala" => Kit {
             key: "FaradayMandala",
-            build: 74,
+            build: 73,
             computed: [
                 studio_pair().to_vec(),
                 vec![

@@ -221,7 +221,7 @@ VisionSpatialGlass, DriftGlass, VernierLoupe, GlyphDotMatrix, WindshieldHud, F35
 - Sprite `disc_rim_ring_400` (Blender, 416 px): the 400 px thin machined rim (8 px width proposed); one render, mirrored for both discs
 - Computed `etched_glass_grain` (CPU, exact): labelled sparkle map on the two disc faces; the tiling is the dash's Poincaré maths
 
-### #74 `FaradayMandala` (`faraday_mandala`)
+### #73 `FaradayMandala` (`faraday_mandala`)
 
 - Computed `liquid_metal_studio_env` (CPU, exact): what the metal mirrors: the octahedral environment for the kit's reflection lookup (gain 16); turn it about the view axis with the G-light
 - Computed `liquid_metal_env_band` (CPU, exact): the 256x1 HDR env band for 2D SDF metal shading (the brief's env-band LUT): index by the mirror direction's angle in the key plane
