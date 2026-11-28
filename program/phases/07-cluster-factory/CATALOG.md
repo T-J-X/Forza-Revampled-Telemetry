@@ -233,16 +233,16 @@ TJS, 2026-11-28: "Do this more so also for dashes not made yet", "if each has it
 | 60 | `GoldenAngle` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/golden_angle/RESEARCH.md) | [`golden_angle\references\`](https://drive.google.com/drive/folders/19HQOEVuX284a686AzN6AR6MHwLEpPpOT) with `SOURCES.md` | written |
 | 61 | `RattrapanteSector` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/rattrapante_sector/RESEARCH.md) | [`rattrapante_sector\references\`](https://drive.google.com/drive/folders/17uNpeytfhkIBdv-BEbfTlcPjA6HRS3g9) with `SOURCES.md` | written |
 | 62 | `LumenEtch` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/lumen_etch/RESEARCH.md) | [`lumen_etch\references\`](https://drive.google.com/drive/folders/14ViEWQ5Aw5EjogepX3-y3emt1fc03YvT) with `SOURCES.md` | written |
-| 63 | `TreadSeismograph` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/tread_seismograph/RESEARCH.md) | `tread_seismograph\references\SOURCES.md` | researching |
-| 64 | `EvaBioSync` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/eva_bio_sync/RESEARCH.md) | `eva_bio_sync\references\SOURCES.md` | researching |
-| 65 | `MclarenSlimDisplay` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/mclaren_slim_display/RESEARCH.md) | `mclaren_slim_display\references\SOURCES.md` | researching |
+| 63 | `TreadSeismograph` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/tread_seismograph/RESEARCH.md) | [`tread_seismograph\references\`](https://drive.google.com/drive/folders/1SlbVGepOlqnlG5jA5ykaW3lalvkpQmli) with `SOURCES.md` | written |
+| 64 | `EvaBioSync` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/eva_bio_sync/RESEARCH.md) | [`eva_bio_sync\references\`](https://drive.google.com/drive/folders/1iwVWIgFFsnoPEciQIVZQf2NZlQDO3YaD) with `SOURCES.md` | written |
+| 65 | `MclarenSlimDisplay` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/mclaren_slim_display/RESEARCH.md) | [`mclaren_slim_display\references\`](https://drive.google.com/drive/folders/1QR8L290yx8DKxunRh-n108sanw2hVSNI) with `SOURCES.md` | written |
 | 66 | `AbyssalShearBloom` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/abyssal_shear_bloom/RESEARCH.md) | `abyssal_shear_bloom\references\SOURCES.md` | researching |
-| 67 | `HopfFibration` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hopf_fibration/RESEARCH.md) | `hopf_fibration\references\SOURCES.md` | researching |
-| 68 | `BionicSpaceframe` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/bionic_spaceframe/RESEARCH.md) | `bionic_spaceframe\references\SOURCES.md` | researching |
+| 67 | `HopfFibration` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hopf_fibration/RESEARCH.md) | [`hopf_fibration\references\`](https://drive.google.com/drive/folders/1ciYN60P1BwI8_iH9ffHdAJl-QlEfBc8d) with `SOURCES.md` | written |
+| 68 | `BionicSpaceframe` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/bionic_spaceframe/RESEARCH.md) | [`bionic_spaceframe\references\`](https://drive.google.com/drive/folders/1jna2urjPHjrKy97mtl1vd8UBFgWsdqzJ) with `SOURCES.md` | written |
 | 69 | `FibreOpticCorona` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/fibre_optic_corona/RESEARCH.md) | `fibre_optic_corona\references\SOURCES.md` | researching |
-| 70 | `StarSailOrigami` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/star_sail_origami/RESEARCH.md) | `star_sail_origami\references\SOURCES.md` | researching |
-| 71 | `ArcLadderCascade` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/arc_ladder_cascade/RESEARCH.md) | `arc_ladder_cascade\references\SOURCES.md` | queued |
-| 72 | `HyperbolicTiles` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hyperbolic_tiles/RESEARCH.md) | `hyperbolic_tiles\references\SOURCES.md` | queued |
+| 70 | `StarSailOrigami` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/star_sail_origami/RESEARCH.md) | [`star_sail_origami\references\`](https://drive.google.com/drive/folders/1cQJzGkElCVEbvtYuvofHBhCWJmbR2-OY) with `SOURCES.md` | written |
+| 71 | `ArcLadderCascade` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/arc_ladder_cascade/RESEARCH.md) | `arc_ladder_cascade\references\SOURCES.md` | researching |
+| 72 | `HyperbolicTiles` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hyperbolic_tiles/RESEARCH.md) | `hyperbolic_tiles\references\SOURCES.md` | researching |
 
 ## The auto-chain
 TJX, 2026-11-28: "when one is fully finished, reviewed, accepted by github, start the next in the chain". Up to 6 dashes are built at once (TJX, 2026-11-28, raised from 4), and a free slot is never left idle.
