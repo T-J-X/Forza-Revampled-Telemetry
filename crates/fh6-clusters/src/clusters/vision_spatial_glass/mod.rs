@@ -44,7 +44,7 @@ use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::{FRAC_PI_2, PI};
-use fh6_kit::cluster::Setup;
+use fh6_kit::cluster::{Gear, Setup};
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::math::Affine;
 use fh6_kit::optics::absorption_coefficient;
@@ -143,6 +143,10 @@ const STATIC_LUMA: f32 = 0.19;
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 36.0;
+/// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
+const NUMERAL_ADVANCE: f32 = 0.62;
+/// The least clear space between two wing numerals (px).
+const NUMERAL_GAP: f32 = 12.0;
 /// Width of the rpm backlash (as the Liquid Glass pilot): wider than the engine's bounce on the
 /// limiter, so the tunnel holds still there.
 const REV_BAND: f32 = 60.0;
@@ -328,6 +332,43 @@ impl Geom {
     /// True when a numeral centred at left-wing `x` sits on the wing and clear of the pane.
     fn numeral_fits(&self, x: f32) -> bool {
         x <= self.pane.min.x - NUMERAL_CAP && x >= self.wing_outer.x - self.wing_outer_r + NUMERAL_CAP
+    }
+
+    /// Left-wing x of the numeral for `n` thousand rpm on a car from `idle` to `max` rpm, or
+    /// `None` when it does not fit on the wing.
+    fn numeral_at(&self, n: i64, idle: f32, max: f32) -> Option<f32> {
+        let span = (max - idle).max(1.0);
+        let u = (n as f32 * 1000.0 - idle) / span * (RINGS - 1) as f32;
+        let x = self.numeral_x(u);
+        (u.is_finite() && self.numeral_fits(x)).then_some(x)
+    }
+
+    /// Every how many thousands the wings label (1, 2, 5 or 10): the smallest step whose
+    /// numerals keep `NUMERAL_GAP` between neighbours, so a high-revving car's two-digit
+    /// numerals never run into each other.
+    fn numeral_step(&self, idle: f32, max: f32) -> i64 {
+        let (first, last) = numeral_range(idle, max);
+        let width = |n: i64| if n >= 10 { 2.0 } else { 1.0 } * NUMERAL_ADVANCE * NUMERAL_CAP;
+        for step in [1, 2, 5, 10] {
+            let mut prev: Option<(i64, f32)> = None;
+            let mut clear = true;
+            for n in (first..=last).filter(|n| n % step == 0) {
+                let Some(x) = self.numeral_at(n, idle, max) else {
+                    continue;
+                };
+                if let Some((m, px)) = prev {
+                    if (x - px).abs() < (width(n) + width(m)) * 0.5 + NUMERAL_GAP {
+                        clear = false;
+                        break;
+                    }
+                }
+                prev = Some((n, x));
+            }
+            if clear {
+                return step;
+            }
+        }
+        10
     }
 }
 
@@ -719,9 +760,11 @@ impl Cluster for VisionSpatialGlass {
         } else {
             0.0
         };
-        if speed >= STREAK_MIN_SPEED {
-            self.flow = (self.flow + speed * STREAK_RATE * dt).rem_euclid(1.0);
-            self.cloud_px = (self.cloud_px + speed * CLOUD_DRIFT * dt).rem_euclid(1.0e4);
+        // In reverse the world runs back into the tunnel; paused (race off), it holds still.
+        let dir = if sig.gear == Gear::Reverse { -1.0 } else { 1.0 };
+        if speed >= STREAK_MIN_SPEED && sig.race_on {
+            self.flow = (self.flow + dir * speed * STREAK_RATE * dt).rem_euclid(1.0);
+            self.cloud_px = (self.cloud_px + dir * speed * CLOUD_DRIFT * dt).rem_euclid(1.0e4);
         }
 
         // One light on every rim: lateral G swings it, acceleration leans it.
@@ -1198,17 +1241,14 @@ impl VisionSpatialGlass {
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        let span = (self.sig.max_rpm - self.sig.idle_rpm).max(1.0);
-        let first = (self.sig.idle_rpm / 1000.0).floor().clamp(0.0, 99.0) as i64 + 1;
-        let last = (self.sig.max_rpm / 1000.0).floor().clamp(0.0, 99.0) as i64;
+        let (idle, max) = (self.sig.idle_rpm, self.sig.max_rpm);
+        let (first, last) = numeral_range(idle, max);
+        let step = g.numeral_step(idle, max);
         let y = g.vanish.y + g.numeral_dy;
-        for n in first..=last {
+        for n in (first..=last).filter(|n| n % step == 0) {
             let rpm = n as f32 * 1000.0;
-            let u = (rpm - self.sig.idle_rpm) / span * (RINGS - 1) as f32;
-            let x = g.numeral_x(u);
-            if !u.is_finite() || !g.numeral_fits(x) {
-                continue;
-            }
+            let Some(x) = g.numeral_at(n, idle, max) else { continue };
+            let u = (rpm - idle) / (max - idle).max(1.0) * (RINGS - 1) as f32;
             // Once the rpm passes it, a numeral lights in its ring's colour: the wings read as
             // the tunnel's scale.
             let over_shift = rpm >= self.sig.shift_rpm;
@@ -1361,6 +1401,19 @@ fn ring(p: &mut Painter<'_>, g: &Geom, v: Vec2, u: f32, color: Color, widen: f32
     }
 }
 
+/// The thousands the wings can label on a car from `idle` to `max` rpm: the first above idle to
+/// the last at or below the limiter.
+fn numeral_range(idle: f32, max: f32) -> (i64, i64) {
+    let k = |rpm: f32| {
+        if rpm.is_finite() {
+            (rpm / 1000.0).floor().clamp(0.0, 99.0) as i64
+        } else {
+            0
+        }
+    };
+    (k(idle) + 1, k(max))
+}
+
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(VisionSpatialGlass::new(setup))
@@ -1422,6 +1475,42 @@ mod tests {
         assert!((Geom::ring_scale((RINGS - 1) as f32) - 1.0).abs() < 1e-6);
         assert!(G.ring_hidden(0), "the farthest ring hides behind the pane");
         assert!(!G.ring_hidden(RINGS - 1));
+    }
+
+    #[test]
+    fn a_high_revving_cars_wing_numerals_never_touch() {
+        for (idle, max) in [(800.0, 8000.0), (1000.0, 18_000.0), (900.0, 12_500.0), (700.0, 4500.0)] {
+            let step = G.numeral_step(idle, max);
+            let (first, last) = numeral_range(idle, max);
+            let xs: Vec<(i64, f32)> = (first..=last)
+                .filter(|n| n % step == 0)
+                .filter_map(|n| G.numeral_at(n, idle, max).map(|x| (n, x)))
+                .collect();
+            assert!(!xs.is_empty(), "{max} rpm car: at least one numeral");
+            for w in xs.windows(2) {
+                let digits = |n: i64| if n >= 10 { 2.0 } else { 1.0 };
+                let need = (digits(w[0].0) + digits(w[1].0)) * 0.5 * NUMERAL_ADVANCE * NUMERAL_CAP;
+                assert!(
+                    (w[1].1 - w[0].1).abs() >= need + NUMERAL_GAP,
+                    "{max} rpm, step {step}: {w:?}"
+                );
+            }
+        }
+        assert_eq!(G.numeral_step(800.0, 8000.0), 1, "an everyday car keeps every thousand");
+        assert!(
+            G.numeral_step(1000.0, 18_000.0) > 1,
+            "an 18 000 rpm car thins its numerals"
+        );
+    }
+
+    #[test]
+    fn tenth_gear_and_kmh_fit_the_pane() {
+        let clear = G.pane.inset(24.0);
+        // Two tabular digits of the gear, and the speed's three cells with the unit after them.
+        let gear_half = 2.0 * NUMERAL_ADVANCE * G.gear_cap * 0.5;
+        assert!(gear_half <= clear.max.x, "\"10\" is {gear_half} px either side");
+        let speed_right = 1.5 * NUMERAL_ADVANCE * G.speed_cap + 12.0 + 4.0 * 0.75 * MIN_CAP * 1.2;
+        assert!(speed_right <= clear.max.x, "KM/H ends at {speed_right} px");
     }
 
     #[test]
