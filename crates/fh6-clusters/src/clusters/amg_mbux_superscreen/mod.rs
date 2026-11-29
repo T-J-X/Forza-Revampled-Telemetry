@@ -55,6 +55,8 @@ mod geom;
 mod hardware;
 #[allow(dead_code)] // wired into the draw in the v5 visual pass
 mod weather;
+#[allow(dead_code)] // wired into the draw in the v6 build
+mod rain;
 #[cfg(test)]
 mod tests;
 
