@@ -20,8 +20,8 @@ use fh6_kit::fluid::{Fluid, FluidConfig};
 use fh6_kit::optics::{Conductor, Profile};
 use fh6_kit::testing::{Offscreen, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Cluster, Color, Family, FrameInput, Glass, ImagePaint, Kit, LayerOptions, Layout, Logo, OpticalGlass,
-    Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
+    deg, vec2, Brushed, Cluster, Color, Family, FrameInput, Glass, Grooves, ImagePaint, Kit, LayerOptions, Layout,
+    Logo, OpticalGlass, Palette, Rect, Refraction, RingLight, Shape, SignalSmoother, StandingWaves, Tokens, View,
 };
 use std::error::Error;
 use std::fmt::Write as _;
@@ -84,6 +84,8 @@ enum Extra {
     MetalWaves,
     /// The waved disc lit by a ring light whose arc follows the revs.
     MetalRing,
+    /// The still disc brushed along its outline (the costliest groove mode).
+    MetalBrushed,
     /// The fluid solver stepping each frame, its dye drawn in a plate.
     Fluid,
     /// The OEM scrim (100%) and lip wash under the cluster.
@@ -240,6 +242,12 @@ fn main() -> Result<()> {
             extra: Extra::MetalRing,
         },
         Scenario {
+            name: "Liquid-metal disc 760 px, brushed along the outline",
+            theme: None,
+            bloom: true,
+            extra: Extra::MetalBrushed,
+        },
+        Scenario {
             name: "Porsche Analog scaffold + fluid (256x128, 20 Jacobi)",
             theme: Some(ClusterTheme::PorscheAnalog),
             bloom: true,
@@ -351,14 +359,14 @@ fn main() -> Result<()> {
                             );
                         });
                     }
-                    Extra::MetalFlat | Extra::MetalWaves | Extra::MetalRing => {
+                    Extra::MetalFlat | Extra::MetalWaves | Extra::MetalRing | Extra::MetalBrushed => {
                         let mut metal = OpticalGlass::metal(Conductor::mercury()).with_profile(Profile {
                             thickness: 14.0,
                             bevel: 60.0,
                             base: 0.0,
                             exponent: 2.0,
                         });
-                        if sc.extra != Extra::MetalFlat {
+                        if sc.extra == Extra::MetalWaves || sc.extra == Extra::MetalRing {
                             // A wavenumber that sweeps with the revs, as a Faraday dash drives it.
                             let a = f as f32 * 0.02;
                             let k = core::f32::consts::TAU / (38.0 + 12.0 * a.sin());
@@ -368,6 +376,9 @@ fn main() -> Result<()> {
                                 w.phase = a * (1.0 + 0.3 * i as f32);
                             }
                             metal.standing = waves;
+                        }
+                        if sc.extra == Extra::MetalBrushed {
+                            metal.brushed = Some(Brushed::from_principled(0.3, 0.85, Grooves::AlongOutline));
                         }
                         if sc.extra == Extra::MetalRing {
                             // The rpm ring: its lit arc grows from 12 o'clock with the revs.
