@@ -26,7 +26,7 @@
 //! | Z5 | power ring | (300, −100), r 62, 18 segments over 270°, arrow r 66..84 | rank 4: power as a share of this car's peak |
 //! | Z6 | floor | road edges from (±154, −104) to (±430, 104); crest from (±420, 104) through y 42; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
 //! | Z7 | pedal bars | BRK x −290..−110, THR x 110..290, scale y 112, track y 130 | rank 4 |
-//! | Z8 | logo plate, name | plate (−80, 121, 160 × 30); name (330, −314, 140 × 22) | rank 5: the car's brand, the driver's name |
+//! | Z8 | logo plate | plate (−80, 121, 160 × 30), logo zone inset 10 px | rank 5: the car's brand, the driver's name or both (`LogoZone`) |
 //!
 //! Signature moments:
 //! - **Shift lights:** the twelve lenses fill left to right from the palette's first rev stage
@@ -56,7 +56,6 @@ use crate::housing;
 use core::f32::consts::PI;
 use fh6_core::{ClusterTheme, ColorMode};
 use fh6_kit::cluster::Setup;
-use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
     ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
@@ -218,7 +217,7 @@ const PEDAL_LABEL_X: f32 = 330.0;
 const PEDAL_LABEL_Y: f32 = 131.0;
 const PEDAL_LABEL_CAP: f32 = 11.0;
 
-/// The AMG badge plate with the logo zone in it, and the driver's name plate.
+/// The AMG badge plate with the logo zone in it.
 const PLATE: Rect = Rect {
     min: Vec2 { x: -80.0, y: 121.0 },
     max: Vec2 { x: 80.0, y: 151.0 },
@@ -227,10 +226,6 @@ const PLATE_R: f32 = 5.0;
 const LOGO_ZONE: Rect = Rect {
     min: Vec2 { x: -70.0, y: 124.0 },
     max: Vec2 { x: 70.0, y: 148.0 },
-};
-const NAME_ZONE: Rect = Rect {
-    min: Vec2 { x: 330.0, y: -314.0 },
-    max: Vec2 { x: 470.0, y: -292.0 },
 };
 
 /// The housing (OSD option).
@@ -617,7 +612,6 @@ pub struct AmgOneF1 {
     fresh: bool,
     housing: bool,
     logo: Logo,
-    name: Logo,
     leds: Leds,
     rev: Spring,
     gear: HeroGear,
@@ -714,7 +708,6 @@ impl AmgOneF1 {
             fresh: true,
             housing: false,
             logo: Logo::default(),
-            name: Logo::default(),
             leds: Leds::new(),
             rev: Spring::new(t.springs.ribbon, 0.0),
             gear: HeroGear::new(t),
@@ -1196,23 +1189,12 @@ impl AmgOneF1 {
             at_level(pal.secondary, STRUCTURE_LEVEL),
             Stroke::rim_px(1.0),
         );
-        if self.logo.loading {
-            return;
-        }
-        // The plate shows the car's logo (or its brand); the name plate the driver's name.
-        // When the car has neither, the plate shows the name, so it is never drawn twice.
-        let zone_shows_name = self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
+        // The plate follows the OSD's logo zone choice (`LogoZone`): the car's brand, the
+        // driver's name, or both; the kit's logo drawing handles all three.
         p.scoped(|p| {
             p.set_opacity(LOGO_SHARE);
             logo_zone(p, LOGO_ZONE, &self.logo, self.faces.wide, LogoVariant::Full, pal);
         });
-        if !zone_shows_name && !self.name.custom_name.trim().is_empty() {
-            let style = LogoStyle {
-                text: at_level(pal.roles.ink_label, PRINT_LEVEL).into(),
-                ..LogoStyle::new(self.faces.wide)
-            };
-            fh6_kit::logo::draw(p, NAME_ZONE, &self.name, &style);
-        }
     }
 
     fn draw_bar(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -1292,7 +1274,6 @@ impl Cluster for AmgOneF1 {
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
-            self.name.custom_name.clone_from(&input.logo.custom_name);
         }
 
         // Gear first: a change drops the LEDs' falling hold.
@@ -1548,7 +1529,6 @@ mod tests {
             BAR,
             PLATE,
             LOGO_ZONE,
-            NAME_ZONE,
             Rect::from_points(vec2(SCALE_X0, PILL_TOP), vec2(SCALE_X1 + PILL_TAIL, PILL_BOTTOM)),
             Rect::from_center_size(RING_AT, vec2(2.0 * ARROW_BASE, 2.0 * ARROW_BASE)),
             Rect::from_center_size(GEAR_AT, vec2(2.0 * BRACKET_R + NEIGHBOUR_BACK.x, GEAR_CAP)),
