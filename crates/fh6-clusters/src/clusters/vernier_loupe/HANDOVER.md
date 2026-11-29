@@ -14,3 +14,8 @@ Draft, written as the thread works. Findings and yes/no answers only: no scores.
 - **Layout (local px, cockpit):** pods y −296; rail y −214 from x −600 to 600; loupe R 64 centred 8 px below the rail at the rpm; gear lens r 180 at (0, 55); speed pill 400 × 150 at (−470, 55); G zone 380 × 150 at (470, 55), G-lens R 60; logo (−470, 195); rpm readout (470, 195). Each within ±4 px of the table.
 - **Key frames:** shift point reached at sequence frame 29 or 30; strobe 30–41 on the pods only (3 frames on, 3 off at 60 fps); gear change at 42; the loupe swell visible over the last 300 rpm before the shift point; the whip smear only while the carriage moves fast (frames 42–46), sharp again after.
 - **TJX's rejection patterns to check:** (a) nothing like its benchmark (a lens over a scale must read at a glance); (b) faint textures on vector shapes; (c) one slab with blobs, or a backing panel; (d) flat modern widgets instead of 2027-future; (e) murky, tinted or frosted glass.
+
+## Work log
+- 2026-11-29: research §11, Penpot board, bespoke assets (cloud), module and 12 unit tests, before render (scaffold), frozen expectations, dash_gates (all pass but G2/G3 before the matrix row; row updated in 91350b0). Paused twice for usage pacing.
+- **Stopped at:** the first-build render was cancelled on the coordinator's pause before it ran; nothing is queued.
+- **Next step on resume:** `gpu-lock run` → `E:\fh6-targets\slot-12\release\preview-export.exe --cluster VernierLoupe`; re-run `dash_gates` to confirm the new row; then the direction check (fh6-visual-review steps 1–6, cold reviewer, review panel); update the Penpot hood boards (speed pill x −440, loupe R 52); commit `assets/clusters/vernier_loupe/` with the build.
