@@ -32,6 +32,7 @@
 //! ```
 
 pub mod clock;
+pub mod cpu;
 pub mod pod;
 pub mod remote;
 pub mod runpod;
@@ -335,12 +336,27 @@ impl Home {
         (1..=MAX_PODS).map(|member| self.member(member)).collect()
     }
 
-    /// `""` for the first member, `"-2"` and `"-3"` for the others.
+    /// The CPU pod of `cloud cpu`, which is no member of the GPU pool: it has a record and a
+    /// pod name of its own, and the pool never adopts, shares or deletes it.
+    #[must_use]
+    pub fn cpu(&self) -> Self {
+        Self {
+            dir: self.dir.clone(),
+            member: cpu::MEMBER,
+        }
+    }
+
+    /// True for the CPU pod's record.
+    fn is_cpu(&self) -> bool {
+        self.member == cpu::MEMBER
+    }
+
+    /// `""` for the first member, `"-2"` and `"-3"` for the others, `"-cpu"` for the CPU pod.
     fn suffix(&self) -> String {
-        if self.member <= 1 {
-            String::new()
-        } else {
-            format!("-{}", self.member)
+        match self.member {
+            cpu::MEMBER => "-cpu".to_owned(),
+            0 | 1 => String::new(),
+            member => format!("-{member}"),
         }
     }
 
@@ -348,6 +364,9 @@ impl Home {
     /// and `-3`. A build from before the pool knows only the first name.
     #[must_use]
     pub fn pod_name(&self) -> String {
+        if self.is_cpu() {
+            return cpu::POD_NAME.to_owned();
+        }
         format!("{}{}", pod::POD_NAME, self.suffix())
     }
 
@@ -880,7 +899,9 @@ fn settle(api: &dyn Api, home: &Home, config: &Config) -> Result<Option<(State, 
 fn elsewhere(home: &Home, config: &Config, now: u64, except: Option<u32>) -> (f64, f64) {
     let mut so_far = 0.0;
     let mut still = 0.0;
-    for other in home.every_member().into_iter().filter(|m| Some(m.member) != except) {
+    // The CPU pod counts too: Runpod bills it with the GPU pods, from the same budget.
+    let every = home.every_member().into_iter().chain(std::iter::once(home.cpu()));
+    for other in every.filter(|m| Some(m.member) != except) {
         if let Some(state) = other.state() {
             let age = now.saturating_sub(state.started);
             let cap = state.cap(config);
@@ -1529,7 +1550,7 @@ fn number<T: std::str::FromStr>(args: &[String], flag: &str) -> Result<Option<T>
     }
 }
 
-const USAGE: &str = "asset-forge cloud setup [--dry-run] [--region EUROPE]... [--data-center <id>] [--volume-gb 30 | --no-volume] [--max-usd-per-hour 0.90] [--idle-minutes 10] [--max-hours 4] [--max-pods 3] [--image <ref>] [--keep] | key | up | down | status | spend | doctor";
+const USAGE: &str = "asset-forge cloud setup [--dry-run] [--region EUROPE]... [--data-center <id>] [--volume-gb 30 | --no-volume] [--max-usd-per-hour 0.90] [--idle-minutes 10] [--max-hours 4] [--max-pods 3] [--image <ref>] [--keep] | key | up | down | status | spend | doctor | cpu up|down|status|ssh";
 
 /// The `cloud` commands.
 pub fn cli(paths: &Paths, args: &[String]) -> Result<()> {
@@ -1542,6 +1563,7 @@ pub fn cli(paths: &Paths, args: &[String]) -> Result<()> {
         Some("status") => status(&home),
         Some("spend") => spend_report(&home),
         Some("doctor") => doctor(paths),
+        Some("cpu") => cpu::cli(&home, &args[1..]),
         _ => Err(ForgeError::Usage(USAGE.to_owned())),
     }
 }
@@ -1867,6 +1889,21 @@ fn status_with(api: &dyn Api, home: &Home, config: &Config) -> Result<()> {
                 ours.push(state.pod_id.clone());
             }
         }
+    }
+    if let Some((state, pod)) = settle(api, &home.cpu(), config)? {
+        let age = clock::now().saturating_sub(state.started);
+        println!(
+            "cpu pod: {} {} ({}) in {}, up {}, about ${:.3} so far at ${:.2} an hour",
+            pod.id,
+            pod.status,
+            state.gpu,
+            state.data_center,
+            clock::span(age),
+            spend::cost(state.usd_per_hour, age),
+            state.usd_per_hour
+        );
+        println!("     started for: {} / {}", state.thread, state.job);
+        ours.push(state.pod_id.clone());
     }
     let strays = api
         .pods()?

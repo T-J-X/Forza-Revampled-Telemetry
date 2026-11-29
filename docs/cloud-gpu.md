@@ -66,6 +66,22 @@ All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's 
 
 `up`, `setup`, `doctor` and every `--lane cloud` job need one of the six cloud lock files (`gpu-cloud.lock` to `gpu-cloud-6.lock`): run them through `gpu-lock run --lane cloud` (SKILLS.md, section 5). `down`, `status`, `spend` and `key` do not.
 
+## The CPU pod (`cloud cpu`, since 2026-11-29)
+
+One pod without a card, for work that needs memory and cores rather than a GPU. Its first use is the pilot of the Penpot writers' browser on Runpod (TJX, 2026-11-29: "maybe have penpot on there also"), so that the PC's RAM goes to the dash chats.
+
+| Command | What it does |
+|---|---|
+| `asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>]` | Starts the CPU pod in the lane's data centre with the network volume, unless it is up already, waits for its sshd and prints its address. |
+| `asset-forge cloud cpu status` | The CPU pod, its cost so far, the time it has left, its SSH address and the budget. |
+| `asset-forge cloud cpu ssh [ssh options...] [-- command...]` | OpenSSH to the CPU pod with the lane's key and its own host-key file, for example `-N -R 1080` for a reverse SOCKS forward from the pod to this PC. |
+| `asset-forge cloud cpu down` | Deletes the CPU pod and books it in the spend log. |
+
+- **Prices** (Runpod's catalog, EU-RO-1, 2026-11-29, per vCPU-hour): `cpu3c` $0.03 (2 GB per vCPU), `cpu3g` $0.04 (4 GB), `cpu3m` $0.055 (8 GB), `cpu5c` $0.035, `cpu5g` $0.046, `cpu5m` $0.065. 2 to 32 vCPUs, in powers of two. The default, 4 vCPUs of `cpu3g` with 16 GB, costs $0.16 an hour.
+- **It is no member of the GPU pool.** It has its own record (`state-cpu.json`) and name (`asset-forge-cpu`), so `cloud down`, adoption and replacement never touch it, and it needs no cloud lock. `cloud status` shows it.
+- **It costs from the same $50.** Runpod bills CPU and GPU pods together, and the budget counts the CPU pod while it is up and books it in the spend log when it ends. A GPU pod that starts while it is up gets the shorter lifetime that leaves room for it.
+- **The same guards as a GPU pod:** the price cap; a lifetime of `--hours` (at most 24), or less when the rest of the budget pays for less, enforced by its own watchdog from a deadline set at creation; and it deletes itself after 20 minutes with no SSH connection open and no command from this PC.
+
 ## Measured on 2026-11-27
 
 Starting and stopping:
