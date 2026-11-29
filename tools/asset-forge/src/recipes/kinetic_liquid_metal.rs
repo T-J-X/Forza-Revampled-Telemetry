@@ -1,29 +1,29 @@
 //! KineticLiquidMetal's bespoke assets (`assets/clusters/kinetic_liquid_metal/`, ledger
-//! `assets/clusters/kinetic_liquid_metal/ASSETS.md`). The glass, the mercury and the spirit are
-//! maths in the kit and the cluster (`docs/specs/optics.md`, the cluster's `physics.rs`); the
-//! assets are the machined hardware the glass tube is sealed into.
+//! `assets/clusters/kinetic_liquid_metal/ASSETS.md`). The drop, its oil film and the shift beads
+//! are maths in the kit and the cluster (`docs/specs/optics.md`, the cluster's `physics.rs`);
+//! the assets are the machined hardware the liquid lies in.
 //!
 //! Order (ComfyUI first, Blender last):
-//! - **Cap grain (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of a bead-blasted
-//!   black anodised surface, made neutral (luminance only, a fixed mean and spread) before
-//!   Blender reads it. It is the colour and relief of the caps' recessed faces, so they read as a
-//!   matte blasted metal under the moving light and not as a flat black disc.
-//! - **End caps (Blender, Cycles):** the two machined caps that seal the ends of the lens-front
-//!   tube, seen end-on: a recessed blasted face (where the left cap carries the car's logo), a
-//!   diamond-cut bright chamfer, a lathe-turned black anodised land, and a reeded outer chamfer.
-//!   One sprite turned on the hero library's lathe, rendered orthographic at [`MASTER_SCALE`] px
-//!   per 4K px at the hero rig's rest key, then box-filtered to 1 px per 4K px.
+//! - **Track grain (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of a
+//!   bead-blasted black anodised surface, made neutral (luminance only, a fixed mean and spread)
+//!   before Blender reads it. It is the colour and relief of the track's top face, so the track
+//!   reads as matte blasted metal under the studio and not as a flat black band.
+//! - **Track and collar (Blender, Cycles):** the machined 240° track the tach thread runs on,
+//!   open at the bottom (an extruded arc with a bevelled edge that catches the studio), and the
+//!   collar the glass boss under the gear is set in (a lathe-turned ring with a diamond-cut
+//!   chamfer). One sprite over the drop's zone, rendered orthographic at [`MASTER_SCALE`] px per
+//!   4K px at the hero rig's rest key, then box-filtered to 1 px per 4K px.
 //!
 //! `cargo run --release -p asset-forge -- --masters kinetic_liquid_metal build --set kinetic_liquid_metal`
 //! (hold the GPU lock of the lane you run on). The SDXL texture and the Blender scene are cached
 //! by fingerprint, so a rebuild with nothing changed uses no GPU. With `--masters` the Blender
 //! outputs and the 4096 px texture are copied to the Drive masters folder; this recipe also
-//! writes a `*_preview.png` beside them for the tracker. The cluster draws its procedural caps
+//! writes a `*_preview.png` beside them for the tracker. The cluster draws a procedural track
 //! when the file is missing.
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::Profile;
+use crate::hero::geom::{Outline, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::texture::{self, Recipe};
@@ -43,32 +43,38 @@ const MASTER_SCALE: f32 = 4.0;
 /// Cycles samples.
 const SAMPLES: u32 = 384;
 
-/// Radius of a cap (local 4K px): the cluster's `Geom::cap_r`, which its tests pin.
-pub const CAP_R: f32 = 30.0;
-/// Radius of the recessed blasted face (holds the logo zone, 1.3 × the cap radius square).
-const FACE_R: f32 = 0.6 * CAP_R;
-/// Radius where the bright chamfer meets the turned land.
-const LAND_IN: f32 = 0.7 * CAP_R;
-/// Radius where the reeded outer chamfer starts.
-const LAND_OUT: f32 = 0.88 * CAP_R;
-/// Heights (px above the cap's base): the recessed face, the land, and the bottom of the wall.
-const FACE_Z: f32 = 6.0;
-/// See [`FACE_Z`].
-const LAND_Z: f32 = 9.0;
-/// See [`FACE_Z`].
-const WALL_Z: f32 = -4.0;
-/// Height of the outer chamfer (a 45° cut, as wide as it is tall).
-const OUTER_CHAMFER: f32 = CAP_R - LAND_OUT;
+/// Radius of the track's centre line (local 4K px round the drop's centre): the cluster's
+/// `TRACK_R`, which its tests pin.
+pub const TRACK_R: f32 = 232.0;
+/// Full width of the track's top face (the thread is 15 px wide and runs on it).
+pub const TRACK_W: f32 = 28.0;
+/// Where the track starts (degrees clockwise from 3 o'clock) and how far it sweeps: the
+/// cluster's `TRACK_START_DEG` and `TRACK_SWEEP_DEG`.
+pub const TRACK_START: f32 = 150.0;
+/// See [`TRACK_START`].
+pub const TRACK_SWEEP: f32 = 240.0;
+/// Height of the track above the plane and the width of its bevel (px).
+const TRACK_H: f32 = 6.0;
+/// See [`TRACK_H`].
+const TRACK_BEVEL: f32 = 2.0;
+/// Inner and outer radius of the boss collar: the cluster's `BOSS_R` and `COLLAR_R`.
+pub const COLLAR_IN: f32 = 84.0;
+/// See [`COLLAR_IN`].
+pub const COLLAR_OUT: f32 = 100.0;
+/// Heights of the collar (px above the plane): its inner wall's top, its land, and its foot.
+const COLLAR_TOP: f32 = 7.0;
+/// See [`COLLAR_TOP`].
+const COLLAR_LAND: f32 = 4.0;
+/// See [`COLLAR_TOP`].
+const COLLAR_FOOT: f32 = -3.0;
 /// Fillet on the machined edges (px): catches a thin highlight.
 const FILLET: f32 = 0.6;
-/// Pitch of the reeding on the outer chamfer (px).
-const REED_PITCH: f32 = 1.5;
+/// Size of the sprite (square, local px): the track's outer edge with a margin for its bevel.
+pub const SPRITE: f32 = 2.0 * (TRACK_R + 0.5 * TRACK_W + 6.0);
 
-// The radii run outward: face, chamfer, land, reeds.
-const _: () = assert!(FACE_R >= 0.6 * CAP_R && FACE_R < LAND_IN && LAND_IN < LAND_OUT && LAND_OUT < CAP_R);
-
-/// The blasted face.
-const CAP_GRAIN: Recipe = Recipe {
+/// The blasted track face. Raw material only (DESIGN_BAR §5.1): no instrument words, so SDXL
+/// draws no numerals into the grain. The name and seed are the cached grain of the first build.
+const TRACK_GRAIN: Recipe = Recipe {
     name: "kinetic_liquid_metal_cap_grain",
     prompt: "extreme macro photograph of bead blasted black anodised aluminium, a fine uniform \
              satin matte grain of tiny glass bead impacts, a completely flat metal surface filling \
@@ -81,9 +87,9 @@ const CAP_GRAIN: Recipe = Recipe {
 };
 /// Size of the grain texture (master and the one Blender reads).
 const GRAIN_SIZE: usize = 4096;
-/// One repeat of the grain on the face (local px): the bead impacts come out a fraction of a
-/// pixel across at 1:1, a fine sparkle at the master scale.
-const GRAIN_TILE: f32 = 256.0;
+/// One repeat of the grain on the track (local px): coarse enough that the blasting shows as a
+/// satin speckle at 1:1 on the 4K frame.
+const GRAIN_TILE: f32 = 96.0;
 /// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units).
 const GRAIN_SPREAD: f32 = 0.07;
 /// Colour the neutral grain multiplies (linear): black anodising, a touch blue as the dye is.
@@ -91,7 +97,7 @@ const FACE_TINT: [f32; 3] = [0.018, 0.019, 0.022];
 /// Relief of the grain (px): the bump distance the leather builder scales.
 const GRAIN_RELIEF: f32 = 0.5;
 
-/// Builds the grain and the cap sprite, writes the runtime file and the cluster's ledger, and
+/// Builds the grain and the track sprite, writes the runtime file and the cluster's ledger, and
 /// writes the previews.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -102,42 +108,42 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 1. ComfyUI: the blasted grain, made neutral so the face's darkness comes from the
     //    material's tint and not from how dark SDXL drew the metal.
-    let sdxl = texture::make_texture(&ctx.paths, &CAP_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
+    let sdxl = texture::make_texture(&ctx.paths, &TRACK_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
     let grain = neutral_grain(&sdxl, &scratch.join("textures"))?;
-    masters.push((sdxl.clone(), "cap grain (ComfyUI, seamless 4096 px)".into()));
+    masters.push((sdxl.clone(), "track grain (ComfyUI, seamless 4096 px)".into()));
     masters.push((
         grain.clone(),
-        "cap grain made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads".into(),
+        "track grain made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads".into(),
     ));
     rows.push(format!(
-        "| (no runtime file: rendered into `end_cap.png`) | seamless blasted-metal texture | {s}x{s} | master | comfyui:kinetic_liquid_metal::CAP_GRAIN (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of the caps' recessed faces (one repeat per {GRAIN_TILE} px). Master `{file}` |",
+        "| (no runtime file: rendered into `track.png`) | seamless blasted-metal texture | {s}x{s} | master | comfyui:kinetic_liquid_metal::TRACK_GRAIN (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of the track's top face (one repeat per {GRAIN_TILE} px). Master `{file}` |",
         s = GRAIN_SIZE,
-        seed = CAP_GRAIN.seed,
-        prompt = squash(CAP_GRAIN.prompt),
+        seed = TRACK_GRAIN.seed,
+        prompt = squash(TRACK_GRAIN.prompt),
         file = file_name(&grain),
     ));
 
-    // 2. Blender: the cap sprite at the rest key.
-    let scene = cap_scene(&grain);
-    let out = scene.render(&ctx.paths, &scratch.join("end_cap"))?;
+    // 2. Blender: the track and the collar at the rest key.
+    let scene = track_scene(&grain);
+    let out = scene.render(&ctx.paths, &scratch.join("track"))?;
     let (w, h) = scene.frame.resolution();
     let k = MASTER_SCALE.round().max(1.0) as u32;
     if let Some(beauty) = out.beauty.first() {
-        let name = "end_cap.png";
+        let name = "track.png";
         let bytes = runtime_png(beauty, &out_dir.join(name))?;
         rows.push(format!(
-            "| `{name}` | machined end cap seen end-on: blasted black face, diamond-cut chamfer, turned black anodised land, reeded outer chamfer (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (kinetic_liquid_metal::cap_scene, lathe r {CAP_R} px, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at its rest key) | MIT (asset-forge) | both end caps of the lens-front tube, drawn inside a circle of the cap's radius; the left one carries the logo zone. Master `end_cap/{master}` |",
+            "| `{name}` | machined 240° track (blasted black anodised top, bevelled edges) and the boss collar (diamond-cut chamfer, black land), seen from the front (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (kinetic_liquid_metal::track_scene, track r {TRACK_R} w {TRACK_W} from {TRACK_START}° over {TRACK_SWEEP}°, collar r {COLLAR_IN}..{COLLAR_OUT}, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at its rest key) | MIT (asset-forge) | the track under the tach thread and the collar round the glass boss, drawn centred on the drop's centre and dimmed to the static-luminance cap. Master `track/{master}` |",
             rw = w / k,
             rh = h / k,
             kb = bytes / 1024,
             master = file_name(beauty),
         ));
-        masters.push((beauty.clone(), "end cap, rest key".into()));
+        masters.push((beauty.clone(), "track and collar, rest key".into()));
     }
     for (p, what) in [
-        (&out.normal, "end cap, tangent-space normal (16-bit)"),
-        (&out.height, "end cap, height (16-bit)"),
-        (&out.ao, "end cap, ambient occlusion (16-bit)"),
+        (&out.normal, "track and collar, tangent-space normal (16-bit)"),
+        (&out.height, "track and collar, height (16-bit)"),
+        (&out.ao, "track and collar, ambient occlusion (16-bit)"),
     ] {
         if let Some(p) = p {
             masters.push((p.clone(), what.into()));
@@ -149,12 +155,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 4. The cluster's own ledger.
     let mut md = String::from(
-        "# KineticLiquidMetal assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters kinetic_liquid_metal build --set kinetic_liquid_metal` (recipe `tools/asset-forge/src/recipes/kinetic_liquid_metal.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws procedural caps when the file is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# KineticLiquidMetal assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters kinetic_liquid_metal build --set kinetic_liquid_metal` (recipe `tools/asset-forge/src/recipes/kinetic_liquid_metal.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural track when the file is missing. It also reads two files of the shared pre-built kit, `prebuild/computed/liquid_metal_studio_env.png` (what the metal mirrors) and `prebuild/computed/oil_on_mercury_film.png` (the oil film's colour), listed in `prebuild/manifest.json`.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/kinetic_liquid_metal/`)\n\nCopied by `--masters kinetic_liquid_metal`: the Blender outputs into `hero_kinetic_liquid_metal_end_cap/`, the ComfyUI master into `comfyui/`, and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/kinetic_liquid_metal/`)\n\nCopied by `--masters kinetic_liquid_metal`: the Blender outputs into `hero_kinetic_liquid_metal_track/`, the ComfyUI master into `comfyui/`, and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -164,41 +170,75 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-/// The cap's lathe profile, walked from the axis outward over the top and down the outer wall:
-/// the recessed face (slot 0), the bright chamfer up to the land (slot 1), the turned land
-/// (slot 2), the reeded outer chamfer (slot 3) and the wall (slot 2).
-fn cap_profile() -> Profile {
+/// The track's outline: a band of [`TRACK_W`] round [`TRACK_R`] from [`TRACK_START`] over
+/// [`TRACK_SWEEP`], with round ends, walked counter-clockwise (positive shoelace area in local
+/// px, y down, as the hero library's outlines are).
+fn track_outline() -> Outline {
+    let (ro, ri, rm, hw) = (
+        TRACK_R + 0.5 * TRACK_W,
+        TRACK_R - 0.5 * TRACK_W,
+        TRACK_R,
+        0.5 * TRACK_W,
+    );
+    let a0 = TRACK_START.to_radians();
+    let a1 = (TRACK_START + TRACK_SWEEP).to_radians();
+    let arc_steps = 240;
+    let cap_steps = 16;
+    let mut points = Vec::with_capacity(2 * (arc_steps + cap_steps + 2));
+    let at = |r: f32, a: f32| [r * a.cos(), r * a.sin()];
+    for i in 0..=arc_steps {
+        points.push(at(ro, a0 + (a1 - a0) * i as f32 / arc_steps as f32));
+    }
+    // The end cap round the end of the centre line, from the outer edge to the inner edge.
+    let e = at(rm, a1);
+    for i in 1..cap_steps {
+        let t = a1 + std::f32::consts::PI * i as f32 / cap_steps as f32;
+        points.push([e[0] + hw * t.cos(), e[1] + hw * t.sin()]);
+    }
+    for i in 0..=arc_steps {
+        points.push(at(ri, a1 - (a1 - a0) * i as f32 / arc_steps as f32));
+    }
+    let s = at(rm, a0);
+    for i in 1..cap_steps {
+        let t = a0 + std::f32::consts::PI + std::f32::consts::PI * i as f32 / cap_steps as f32;
+        points.push([s[0] + hw * t.cos(), s[1] + hw * t.sin()]);
+    }
+    let mut o = Outline { points };
+    if o.area() < 0.0 {
+        o.points.reverse();
+    }
+    o
+}
+
+/// The collar's lathe profile, walked from its inner wall outward: the inner wall up to its top
+/// (slot 1, polished), the diamond-cut chamfer down to the land (slot 1), the turned black land
+/// (slot 0) and the outer wall (slot 0).
+fn collar_profile() -> Profile {
     Profile::new()
-        .sharp(0.0, FACE_Z, 0)
-        .round(FACE_R, FACE_Z, 1, FILLET)
-        .round(LAND_IN, LAND_Z, 2, FILLET)
-        .round(LAND_OUT, LAND_Z, 3, FILLET)
-        .round(CAP_R, LAND_Z - OUTER_CHAMFER, 2, FILLET)
-        .sharp(CAP_R, WALL_Z, 2)
+        .sharp(COLLAR_IN, COLLAR_FOOT, 1)
+        .round(COLLAR_IN, COLLAR_TOP, 1, FILLET)
+        .round(COLLAR_IN + (COLLAR_TOP - COLLAR_LAND), COLLAR_LAND, 0, FILLET)
+        .round(COLLAR_OUT, COLLAR_LAND, 0, FILLET)
+        .sharp(COLLAR_OUT, COLLAR_FOOT, 0)
         .build()
 }
 
-/// The materials of the four slots.
-fn cap_mats(grain: &Path) -> Vec<Mat> {
-    vec![
-        mat::leather(FACE_TINT, GRAIN_RELIEF)
-            .named("klm_cap_face")
-            .set("texture", grain.to_string_lossy().to_string())
-            .set("tile_px", GRAIN_TILE)
-            .set("tint", serde_json::json!(FACE_TINT))
-            .set("sheen", 0.0)
-            .rough(0.55),
-        mat::polished(metal::ALUMINIUM).named("klm_cap_chamfer"),
-        mat::spun(metal::BLACK_CHROME).rough(0.3).named("klm_cap_land"),
-        mat::knurled(metal::BLACK_CHROME, REED_PITCH, true).named("klm_cap_reeds"),
-    ]
+/// The track's material: the neutral SDXL grain tinted black anodised.
+fn track_mat(grain: &Path) -> Mat {
+    mat::leather(FACE_TINT, GRAIN_RELIEF)
+        .named("klm_track_face")
+        .set("texture", grain.to_string_lossy().to_string())
+        .set("tile_px", GRAIN_TILE)
+        .set("tint", serde_json::json!(FACE_TINT))
+        .set("sheen", 0.0)
+        .rough(0.55)
 }
 
-/// The cap sprite: one square frame of the cap's diameter round its centre.
-fn cap_scene(grain: &Path) -> Scene {
+/// The track and collar sprite: one square frame of [`SPRITE`] round the drop's centre.
+fn track_scene(grain: &Path) -> Scene {
     let mut s = Scene::new(
-        "kinetic_liquid_metal_end_cap",
-        Frame::square(0.0, 0.0, 2.0 * CAP_R).scaled(MASTER_SCALE),
+        "kinetic_liquid_metal_track",
+        Frame::square(0.0, 0.0, SPRITE).scaled(MASTER_SCALE),
     );
     s.samples = SAMPLES;
     s.passes = Passes {
@@ -209,7 +249,17 @@ fn cap_scene(grain: &Path) -> Scene {
         rmh: false,
         emission: false,
     };
-    s.add(Part::lathe("end_cap", [0.0, 0.0], 0.0, cap_profile(), cap_mats(grain)));
+    s.add(Part::extrude("track", track_outline(), 0.0, TRACK_H, TRACK_BEVEL, track_mat(grain)));
+    s.add(Part::lathe(
+        "collar",
+        [0.0, 0.0],
+        0.0,
+        collar_profile(),
+        vec![
+            mat::spun(metal::BLACK_CHROME).rough(0.3).named("klm_collar_land"),
+            mat::polished(metal::ALUMINIUM).named("klm_collar_chamfer"),
+        ],
+    ));
     s
 }
 
@@ -350,33 +400,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_cap_is_turned_from_the_axis_to_the_cap_radius_and_fills_its_sprite() {
-        let p = cap_profile();
-        let (r_min, r_max, z_min, z_max) = p.extents();
-        assert_eq!(r_min, 0.0, "the face closes at the axis");
-        assert!((r_max - CAP_R).abs() < 1e-4, "outer radius {r_max}");
-        assert!(
-            z_min <= WALL_Z && (z_max - LAND_Z).abs() < 1e-3,
-            "heights {z_min}..{z_max}"
-        );
-        let s = cap_scene(Path::new("grain.png"));
-        assert!((s.frame.w - 2.0 * CAP_R).abs() < 1e-4 && (s.frame.h - 2.0 * CAP_R).abs() < 1e-4);
-        assert_eq!(s.frame.centre(), [0.0, 0.0]);
-        let (w, h) = s.frame.resolution();
-        assert_eq!((w, h), (240, 240), "4 px per 4K px over the 60 px cap");
+    fn the_track_is_a_240_degree_band_open_at_the_bottom() {
+        let o = track_outline();
+        assert!(o.area() > 0.0, "counter-clockwise");
+        let (x0, y0, x1, y1) = o.bounds();
+        let ro = TRACK_R + 0.5 * TRACK_W;
+        // The top of the band reaches the outer radius; the gap is at the bottom.
+        assert!((y0 + ro).abs() < 1.0, "top {y0}");
+        assert!((x0 + ro).abs() < 1.0 && (x1 - ro).abs() < 1.0, "sides {x0}..{x1}");
+        let end_y = TRACK_R * TRACK_START.to_radians().sin() + 0.5 * TRACK_W;
+        assert!((y1 - end_y).abs() < 1.0, "the band ends at 150° and 30°: bottom {y1}");
+        // Area of the band plus its two round ends.
+        let band = TRACK_SWEEP.to_radians() * TRACK_R * TRACK_W;
+        let ends = std::f32::consts::PI * (0.5 * TRACK_W).powi(2);
+        assert!((o.area() - (band + ends)).abs() / (band + ends) < 0.01);
     }
 
     #[test]
-    fn the_logo_zone_sits_on_the_recessed_face() {
-        // The cluster's logo zone is a square 1.3 × the cap radius wide: its half diagonal
-        // (0.92 R) reaches past the face, but its inscribed circle (0.65 R) is all but inside it,
-        // so the logo's ink lands on the blasted face, not on the bright chamfer.
-        let chamfer_rise = LAND_Z - FACE_Z;
-        let chamfer_run = LAND_IN - FACE_R;
-        assert!(
-            (chamfer_rise / chamfer_run - 1.0).abs() < 0.01,
-            "a 45° diamond-cut chamfer"
-        );
+    fn the_sprite_holds_the_track_and_the_collar_at_four_px_per_4k_px() {
+        let s = track_scene(Path::new("grain.png"));
+        assert!((s.frame.w - SPRITE).abs() < 1e-4 && (s.frame.h - SPRITE).abs() < 1e-4);
+        assert_eq!(s.frame.centre(), [0.0, 0.0]);
+        let (w, h) = s.frame.resolution();
+        assert_eq!((w, h), (2016, 2016), "4 px per 4K px over the 504 px sprite");
+        let (r_min, r_max, _, z_max) = collar_profile().extents();
+        assert!((r_min - COLLAR_IN).abs() < 1e-4 && (r_max - COLLAR_OUT).abs() < 1e-4);
+        assert!(z_max <= COLLAR_TOP && z_max > COLLAR_LAND + 1.0, "top {z_max}: the fillet rounds the wall's top");
+        assert!(COLLAR_OUT < TRACK_R - 0.5 * TRACK_W, "the collar sits inside the track");
     }
 
     #[test]
@@ -391,5 +441,13 @@ mod tests {
         assert!((mean - 0.5).abs() < 0.005, "mean {mean}");
         assert!((sd - GRAIN_SPREAD).abs() < 0.005, "spread {sd}");
         assert!(out.iter().all(|v| (0.0..=1.0).contains(v)));
+    }
+
+    #[test]
+    fn the_grain_prompt_names_only_the_raw_material() {
+        let p = TRACK_GRAIN.prompt.to_lowercase();
+        for word in ["gauge", "dial", "speedometer", "tachometer", "number", "digit"] {
+            assert!(!p.contains(word), "{word} in the prompt");
+        }
     }
 }

@@ -1,280 +1,232 @@
 //! Kinetic Liquid Metal (`ClusterTheme::KineticLiquidMetal`), catalog row 27: the pattern-setter
 //! of the Fluid / Generative family and the first Psychedelic dash (cockpit).
 //!
-//! A sealed borosilicate instrument, benchmarked on the lens-front mercury thermometer
-//! (`RESEARCH.md`): a 240° glass channel whose front is a cylinder lens holds a thread of mercury
-//! that is the tach, read at its meniscus; a domed ampoule holds a mercury pool under the gear;
-//! eleven mercury beads are the shift strip; a spirit-level vial under the speed shows the
-//! sideways pull. Every moving figure is the solution of the model in `physics` (the catalog's
-//! "Real geometry and maths" row): the pool's surface is the hydrostatic plane
-//! tan θ = a_lat ÷ (g + a_vert), reached through the swing of a U-tube column; its volume is
-//! kept in the spherical ampoule; the meniscus is the 140° cap of mercury on glass; on the
-//! limiter drops pinch off the thread by Rayleigh–Plateau break-up and fill the pool.
+//! The oil-slick chrome blob (catalog brief, TJX 2026-11-28 08:52): a puddle of liquid metal
+//! wearing a film of oil, set round a clear glass boss that holds the gear. Every moving figure
+//! is the solution of a model in `physics` (the catalog's "Real geometry and maths" row):
 //!
-//! Zone table (local 4K px round the cockpit anchor; `Geom`):
+//! - the drop answers the engine at half its firing frequency in the star mode whose Rayleigh
+//!   frequency is nearest, n(n² − 1) = 0.1067 f², f = rpm × cylinders ÷ 240 Hz, drawn
+//!   stroboscopically (still while the revs are steady); throttle deepens the points (the
+//!   tension falls), an upshift kicks every mode and each rings down with Lamb's τ;
+//! - it leans by tan θ = a_lat ÷ (g + a_vert) through a U-tube column's swing, and the brake
+//!   flattens it by the deceleration;
+//! - its oil film drains by Jeffreys' law h = √(μ s ÷ (ρ g_eff t)) down the felt gravity, so
+//!   its interference colours (the Airy sum on a metal, `docs/specs/optics.md` §9) are banded
+//!   across the drop in Newton's order; a throttle stab renews the film;
+//! - the tach is a thread of the same metal in a machined 240° track, its rounded tip (the
+//!   140° meniscus) the exact rpm; on the limiter the drop's points finger and pinch off
+//!   satellites of 1.89 × the neck (Rayleigh–Plateau), the thread drips into the drop, and
+//!   only the bead row strobes;
+//! - eleven sessile beads are the shift strip; at the shift point they coalesce into one bar.
+//!
+//! Zone table (local 4K px round the cockpit anchor; the Penpot page `07 · KineticLiquidMetal`,
+//! boards `Blob · Cockpit · 01..04`):
 //!
 //! | Zone | Element | Centre | Size | Rank |
 //! |---|---|---|---|---|
-//! | Beads | 11 mercury beads (shift strip) | x −320..320, y −300, 14 px sag | Ø 26, 40 px band | 1 |
-//! | Ampoule | domed borosilicate sphere, gear inside | (0, −40) | R 140 (wall 8), rise 40 | 1 |
-//! | Gear | Exo 2 at its heaviest instance (600) plus synthetic weight 0.5, for the brief's 800 | (0, −52) | cap 176 drawn, about 190 seen | 1 |
-//! | Pool | mercury under the gear | in the ampoule | rest plane 92 below the centre | 4 (figure) |
-//! | Channel | 240° lens-front tube, mercury thread | round (0, −40), 150° → 390° | r 212, glass 44 wide, thread 18 | 3 |
-//! | Scale | etched marks every 500 rpm, numerals every 1000 | marks on the outer glass, numerals at r 166 | cap 24 | 5 |
-//! | Caps | machined end caps; the lower-left one carries the logo | the channel's two ends | R 30 | 5 |
-//! | Capillary | 1 px glass line from the right cap into the ampoule | (184, 66) → (107, 50) | thread 4 | 4 |
-//! | Speed | Exo 2 300, tabular, no ghost 8s | (0, 162) | cap 92 | 2 |
-//! | Vial | spirit-level G vial | (0, 228) | 440 × 16, bent to R 260 | 4 |
-//! | Pedals | twin test tubes, dyed spirit | x −480 (throttle), −430 (brake) | 28 × 260 | 4 |
-//! | Readouts | body slip, longitudinal G | x 480, y −70 and 50 | cap 44 | 4 |
+//! | Beads | 11 sessile beads (shift strip), outside-in | x −300..300, y −296, 12 px sag | Ø 12 dark, 16–28 lit | 1 |
+//! | Boss | clear glass boss, gear on it | (0, −24) | R 84, collar to R 100 | 1 |
+//! | Gear | Exo 2 800 | (0, −24) | cap 120 | 1 |
+//! | Speed | Exo 2 300, tabular, right-aligned | right edge x 670, y −70 | cap 132 | 2 |
+//! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
+//! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
+//! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 136, tips ≤ R 186 | 4 (figure) |
+//! | G | lateral and longitudinal G in hundredths | x −560, y −60 and 50 | cap 50 | 4 |
+//! | Brake | a slim column of the metal | x −632, y −120..100 | 16 wide | 4 |
+//! | Slip | body slip, `caution` above 8° | right edge x 670, y 120 | cap 44 | 4 |
+//! | Logo | the car's logo or the custom name | (−560, 150) | 200 × 50 | 5 |
 //!
-//! Draw order: a black core in the ampoule (so a bright cabin never washes out the gear), the
-//! pool, the gear and its black keyline, the hot glow under the redline end, the thread with
-//! its meniscus and drops, the pedal spirit and the vial's liquid, then one glass layer with
-//! every glass piece (it bends all of that), then on top what no glass covers: the etched
-//! scale, the caps, the beads, the speed and the readouts.
+//! Draw order: the track and collar plate (dimmed under the static-luminance cap), the etched
+//! scale, then one glass layer with the liquid (drop, thread, drips, satellites) in liquid
+//! mercury mirroring the studio, the oil film multiplied over it, the boss (a black core, its
+//! lip and rim) with the gear, the beads, and the readouts.
 //!
-//! Signature moments:
-//! - **Limiter:** only the beads strobe (10 Hz, on the strip's own clock, outer beads steady in
-//!   the shift colour). The meniscus swells and warms steadily to `shift`; drops pinch off the
-//!   thread's tip at 5 Hz, run down the capillary and fill the pool, which rises the longer the
-//!   limiter is held and drains back over 300 ms after the shift.
-//! - **Upshift:** the old glyph sinks into the pool (0.92, out in 50 ms) while the new one
-//!   surfaces from 1.12 with the 24 px slide on the `fast` spring; the pool takes one knock and
-//!   swings once, under-damped, as the U-tube does.
-//! - **Idle is still:** nothing moves without an input; the surfaces settle on their planes.
-//!
-//! Telemetry: rpm (current, idle, limiter), the tokens' shift point, gear, speed, throttle,
-//! brake, lateral G, vertical acceleration (packet `acceleration_y`, verified), longitudinal G
-//! and body slip (from velocity). Nothing is synthesised.
+//! Telemetry: rpm (current, idle, limiter), the tokens' shift point, cylinders, gear, speed,
+//! throttle, brake, lateral G, vertical acceleration (packet `acceleration_y`, verified),
+//! longitudinal G and body slip (from velocity). Nothing is synthesised.
 mod physics;
 
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::liquid::LiquidMetal;
 use crate::common::shift::LimiterCue;
-use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
-use core::f32::consts::FRAC_PI_2;
+use core::f32::consts::{PI, TAU};
 use fh6_kit::cluster::Setup;
-use fh6_kit::optics::Dispersion;
+use fh6_kit::optics::Conductor;
 use fh6_kit::{
-    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis, ImageId, ImagePaint,
-    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Spring, StackStr, Strobe,
-    Stroke, TextStyle, Tokens, VAlign, Vec2,
+    vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gradient, Hysteresis,
+    ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Outline, Painter, Palette, Piece, Rect, Shape,
+    Signals, Spring, StackStr, Stroke, Strobe, TextStyle, Tokens, VAlign, Vec2,
 };
-use physics::{Drips, UTube};
+use physics::{Drips, ModeLadder, UTube};
 
-/// Shift beads (catalog brief: eleven).
+// ------------------------------------------------------------------------------- geometry
+
+/// The drop's and the track's centre (local px round the cockpit anchor).
+const CENTER: Vec2 = vec2(0.0, -24.0);
+/// The glass boss under the gear and the collar it is set in (the recipe's `COLLAR_IN` and
+/// `COLLAR_OUT`).
+const BOSS_R: f32 = 84.0;
+/// See [`BOSS_R`].
+const COLLAR_R: f32 = 100.0;
+/// The drop's body radius at rest.
+const DROP_R: f32 = 136.0;
+/// No point of the drop reaches further from the centre than this: it stays clear of the
+/// numerals (r 192 less half their cap).
+const TIP_MAX: f32 = 176.0;
+/// The track's centre line, the thread's width, where it starts and how far it sweeps (the
+/// recipe's `TRACK_R`, `TRACK_START` and `TRACK_SWEEP`).
+const TRACK_R: f32 = 232.0;
+/// See [`TRACK_R`].
+const THREAD_W: f32 = 15.0;
+/// See [`TRACK_R`].
+const TRACK_START_DEG: f32 = 150.0;
+/// See [`TRACK_R`].
+const TRACK_SWEEP_DEG: f32 = 240.0;
+/// Size of the track and collar plate (the recipe's `SPRITE`).
+const TRACK_SPRITE: f32 = 504.0;
+/// Tick radii and the numerals' radius and cap.
+const TICK_IN: f32 = 208.0;
+/// See [`TICK_IN`].
+const TICK_OUT: f32 = 219.0;
+/// See [`TICK_IN`].
+const NUMERAL_R: f32 = 192.0;
+/// See [`TICK_IN`].
+const NUMERAL_CAP: f32 = 24.0;
+/// The gear's cap height.
+const GEAR_CAP: f32 = 120.0;
+/// Shift beads (catalog brief: eleven), their row and sizes.
 const BEADS: usize = 11;
-/// Borosilicate 3.3 (Schott BOROFLOAT 33): n_d 1.47140, n_F − n_C 71.4 × 10⁻⁴, so
-/// V_d = 0.4714 ÷ 0.00714 = 66.0 (`RESEARCH.md`).
-const BOROSILICATE_ND: f64 = 1.4714;
-const BOROSILICATE_VD: f64 = 66.0;
-/// The capillary thread's radius (px): drops pinch off at 1.89 times this.
-const THREAD_R: f32 = 4.0;
-/// Drops a second on the limiter (catalog brief: 5 Hz), seconds a drop takes down the capillary,
-/// and the pool's drain time after the shift (brief: 300 ms).
-const DRIP_HZ: f32 = 5.0;
-const DRIP_TRAVEL_S: f32 = 0.32;
-const DRAIN_S: f32 = 0.3;
-/// Most extra volume the pool takes, as drops (the pool then stands 22 px higher at most).
-const POOL_DROPS: f32 = 36.0;
-/// Contact angle of mercury on glass (degrees): the meniscus's cap.
-const CONTACT_DEG: f32 = physics::MERCURY_CONTACT_DEG;
-/// How much the meniscus swells on the limiter (share of its height).
-const MENISCUS_SWELL: f32 = 0.6;
-/// Smooth-union blend of the pinching drop and the thread (px; catalog brief: k 10).
-const PINCH_K: f32 = 10.0;
-/// The pool's knock on an upshift (slope per second): one swing of about 6°.
-const UPSHIFT_KNOCK: f32 = 0.9;
-/// The old glyph's sink on an upshift: scale and seconds (catalog brief: 0.92, 50 ms).
-const SINK_SCALE: f32 = 0.92;
-const SINK_S: f32 = 0.05;
-/// Capillary length of the pool's edge meniscus (px): the surface drops towards the glass wall
-/// over about this distance, as mercury's real capillary length does at the ampoule's scale.
-const EDGE_LENGTH: f32 = 7.0;
-/// Width of the backlash on the thread's rpm: wider than the engine's bounce on the limiter
-/// (about 50 rpm a frame), so the meniscus holds still there.
-const REV_BAND: f32 = 60.0;
-/// Static parts (labels, numerals, marks) show at most this relative luminance on black (tokens
-/// `motion.idle.staticLumaMaxPct`); at 0.19 a label still stands at 4.8:1.
-const STATIC_LUMA: f32 = 0.19;
-/// Synthetic weight on the gear (the pack instances Exo 2 up to 600; the brief asks for 800). It
-/// also closes the seam the MTSDF leaves where the "4"'s bar and stem overlap in the font's
-/// outline (fdsm has no overlap support), so the glyph reads as one solid piece.
-const GEAR_WEIGHT: f32 = 0.5;
-/// Smallest cap of a label (px): about 16 arcmin from 1.5 m.
-const MIN_CAP: f32 = 22.0;
-/// Opacity of the black core in the ampoule.
-const CORE_ALPHA: f32 = 0.92;
-/// Share of the shift colour a bead keeps in the strobe's dark phase.
-const STROBE_FLOOR: f32 = 0.2;
-/// Added to the strip's clock so a phase edge on a frame lands the same way every time.
-const STROBE_LEAD: f32 = 1e-4;
-/// Hysteresis of the slip readout (degrees) and the G readout (hundredths of a g).
-const SLIP_HOLD: f32 = 0.8;
-const G_HOLD: f32 = 2.5;
-/// Brightness of the secondary readouts (share of the ink).
-const DATA_LEVEL: f32 = 0.86;
-/// Brightness of the pedal spirit (share of its role colour).
-const SPIRIT_LEVEL: f32 = 0.7;
-/// Brightness of the colour stripe the thread mirrors (share of `primary`): the tach (rank 3)
-/// reads clearly and stays under the gear and the speed.
-const STRIPE_LEVEL: f32 = 0.62;
-/// Share of the token environment the glass mirrors: the empty channel stays a quiet outline.
-const GLASS_ENV: f32 = 0.55;
-/// Pieces of the thread drawn with their own bands (the light falls on each from its own side).
-const THREAD_CHUNKS: usize = 8;
-/// Points on the pool's outline: its surface and its arc.
-const SURFACE_POINTS: usize = 13;
-const ARC_POINTS: usize = 15;
-/// Points on the meniscus cap.
-const CAP_POINTS: usize = 9;
-
-/// Geometry of the cockpit view (local 4K px round the anchor): the zone table above, as data.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Geom {
-    /// Centre of the ampoule and of the channel's circle.
-    center: Vec2,
-    ampoule_r: f32,
-    ampoule_wall: f32,
-    ampoule_rise: f32,
-    ampoule_base: f32,
-    gear: Vec2,
-    gear_cap: f32,
-    /// The pool's surface plane at rest, below the centre.
-    pool_rest: f32,
-    channel_r: f32,
-    /// Half the glass rod's width, and the mercury thread's radius in it.
-    channel_half: f32,
-    bore: f32,
-    channel_rise: f32,
-    channel_base: f32,
-    /// Channel start (rpm idle) and sweep, radians clockwise from 3 o'clock.
-    start: f32,
-    sweep: f32,
-    numeral_r: f32,
-    numeral_cap: f32,
-    cap_r: f32,
-    /// Where the capillary meets the ampoule's wall (angle from the centre).
-    capillary_in: f32,
-    bead_half_span: f32,
-    bead_y: f32,
-    bead_sag: f32,
-    bead_r: f32,
-    speed: Vec2,
-    speed_cap: f32,
-    vial: Vec2,
-    vial_size: Vec2,
-    vial_bend: f32,
-    bubble_len: f32,
-    tubes: [f32; 2],
-    tube_top: f32,
-    tube_bottom: f32,
-    tube_half: f32,
-    readout_x: f32,
-    slip_y: f32,
-    g_y: f32,
-    readout_cap: f32,
-}
-
-const COCKPIT: Geom = Geom {
-    center: vec2(0.0, -40.0),
-    ampoule_r: 140.0,
-    ampoule_wall: 8.0,
-    ampoule_rise: 40.0,
-    ampoule_base: 10.0,
-    gear: vec2(0.0, -52.0),
-    gear_cap: 176.0,
-    pool_rest: 92.0,
-    channel_r: 212.0,
-    channel_half: 22.0,
-    bore: 9.0,
-    channel_rise: 22.0,
-    channel_base: 6.0,
-    start: 150.0 * core::f32::consts::PI / 180.0,
-    sweep: 240.0 * core::f32::consts::PI / 180.0,
-    numeral_r: 166.0,
-    numeral_cap: 24.0,
-    cap_r: 30.0,
-    capillary_in: 40.0 * core::f32::consts::PI / 180.0,
-    bead_half_span: 320.0,
-    bead_y: -300.0,
-    bead_sag: 14.0,
-    bead_r: 13.0,
-    speed: vec2(0.0, 162.0),
-    speed_cap: 92.0,
-    vial: vec2(0.0, 228.0),
-    vial_size: vec2(440.0, 16.0),
-    vial_bend: 260.0,
-    bubble_len: 56.0,
-    tubes: [-480.0, -430.0],
-    tube_top: -150.0,
-    tube_bottom: 110.0,
-    tube_half: 14.0,
-    readout_x: 480.0,
-    slip_y: -70.0,
-    g_y: 50.0,
-    readout_cap: 44.0,
+/// See [`BEADS`].
+const BEAD_Y: f32 = -296.0;
+/// See [`BEADS`].
+const BEAD_PITCH: f32 = 60.0;
+/// See [`BEADS`].
+const BEAD_SAG: f32 = 12.0;
+/// See [`BEADS`].
+const BEAD_DARK_R: f32 = 6.0;
+/// See [`BEADS`]: a lit bead's radius is this plus [`BEAD_GROW`] per step out from the middle.
+const BEAD_LIT_R: f32 = 8.0;
+/// See [`BEAD_LIT_R`].
+const BEAD_GROW: f32 = 1.2;
+/// Speed: right edge, cap-middle line and cap height.
+const SPEED_RIGHT: f32 = 670.0;
+/// See [`SPEED_RIGHT`].
+const SPEED_Y: f32 = -70.0;
+/// See [`SPEED_RIGHT`].
+const SPEED_CAP: f32 = 132.0;
+/// The speed unit's baseline.
+const UNIT_Y: f32 = 58.0;
+/// Slip: cap-middle line and cap.
+const SLIP_Y: f32 = 128.0;
+/// See [`SLIP_Y`].
+const SLIP_CAP: f32 = 44.0;
+/// The G figures: left edge, lines and cap.
+const LEFT_X: f32 = -560.0;
+/// See [`LEFT_X`].
+const LAT_Y: f32 = -60.0;
+/// See [`LEFT_X`].
+const LONG_Y: f32 = 50.0;
+/// See [`LEFT_X`].
+const READOUT_CAP: f32 = 50.0;
+/// The brake column.
+const BRAKE_X: f32 = -632.0;
+/// See [`BRAKE_X`].
+const BRAKE_TOP: f32 = -120.0;
+/// See [`BRAKE_X`].
+const BRAKE_BOTTOM: f32 = 100.0;
+/// See [`BRAKE_X`].
+const BRAKE_W: f32 = 16.0;
+/// The logo zone.
+const LOGO_ZONE: Rect = Rect {
+    min: vec2(-560.0, 140.0),
+    max: vec2(-360.0, 190.0),
 };
 
-impl Geom {
-    /// The channel's centre line at `angle`.
-    fn on_channel(&self, angle: f32, dr: f32) -> Vec2 {
-        Vec2::polar(self.center, self.channel_r + dr, angle)
-    }
+// ------------------------------------------------------------------------------- behaviour
 
-    /// The angle of the thread's tip at rpm fraction `f` (0 idle .. 1 limiter).
-    fn angle_at(&self, f: f32) -> f32 {
-        self.start + self.sweep * f.clamp(0.0, 1.0)
-    }
+/// The rpm hysteresis of a change of star mode (the beads' 120 rpm off-hysteresis).
+const MODE_BAND: f32 = 120.0;
+/// A change of mode morphs over this long (s): the deliberate cap on Lamb's 0.3–7 s
+/// (`RESEARCH.md`, deliberate changes).
+const MORPH_S: f32 = 0.25;
+/// The points' depth (share of the body radius) at no throttle and how much full throttle adds
+/// (the electrocapillary tension falls under power), and what the limiter adds as the points
+/// finger.
+const AMP_IDLE: f32 = 0.05;
+/// See [`AMP_IDLE`].
+const AMP_THROTTLE: f32 = 0.13;
+/// See [`AMP_IDLE`].
+const AMP_LIMITER: f32 = 0.14;
+/// An upshift's kick to every mode (share of the body radius), and the most kicks can add.
+const RING_KICK: f32 = 0.07;
+/// See [`RING_KICK`].
+const RING_MAX: f32 = 0.12;
+/// Lamb's ring-down is real but capped at this (s), so a low-revving upshift still settles.
+const RING_TAU_MAX: f32 = 1.5;
+/// How far the drop bulges toward the felt side at a 45° lean (share of the radius) and how
+/// far its body slides (px): the metal stays round the boss (`RESEARCH.md`, the glass boss).
+const LEAN_BULGE: f32 = 0.22;
+/// See [`LEAN_BULGE`].
+const SLIDE_MAX: f32 = 16.0;
+/// How much the body gives as the points deepen (share of the points' depth): the body stays
+/// round the collar on every side, even at the deepest points and the largest slide.
+const BODY_GIVE: f32 = 0.2;
+/// How much the brake flattens the drop at 1 g of deceleration (share of its height below the
+/// centre).
+const FLAT_PER_G: f32 = 0.3;
+/// A throttle rise this large within [`RENEW_WINDOW`] s renews the film (catalog brief).
+const RENEW_RISE: f32 = 0.3;
+/// See [`RENEW_RISE`].
+const RENEW_WINDOW: f32 = 0.2;
+/// The limiter's satellites appear after this long on it and coalesce back over
+/// [`SAT_BACK_S`] after the shift; at most [`SATS`] of them.
+const SAT_AFTER_S: f32 = 0.12;
+/// See [`SAT_AFTER_S`].
+const SAT_BACK_S: f32 = 0.3;
+/// See [`SAT_AFTER_S`].
+const SATS: usize = 8;
+/// The thread's radius (half its width): drips are 1.89 × it.
+const THREAD_R: f32 = THREAD_W * 0.5;
+/// Drips a second on the limiter, their fall time and how long the drop takes them back.
+const DRIP_HZ: f32 = 5.0;
+/// See [`DRIP_HZ`].
+const DRIP_TRAVEL_S: f32 = 0.22;
+/// See [`DRIP_HZ`].
+const DRAIN_S: f32 = 0.3;
+/// Drops the reservoir holds.
+const DRIP_STORE: f32 = 12.0;
+/// Smooth-union blend of the liquid (family spec: k 8–12 px).
+const SMOOTH: f32 = 10.0;
+/// The puddle's cross-section: its flat top stands this high over a rounded edge this wide
+/// (a puddle is about 2 ℓ_c tall, `RESEARCH.md`).
+const PUDDLE_H: f32 = 22.0;
+/// See [`PUDDLE_H`].
+const PUDDLE_EDGE: f32 = 30.0;
+/// Radiance white stores in the studio environment map (`prebuild/README.md`).
+const ENV_WHITE: f32 = 16.0;
+/// Static parts (track, ticks, rims, labels) show at most this relative luminance on black
+/// (DESIGN_BAR §4).
+const STATIC_LUMA: f32 = 0.19;
+/// Light of the track plate (it is dimmed further by [`static_ink`] when brighter).
+const TRACK_LEVEL: f32 = 0.85;
+/// Readout digit level.
+const DATA_LEVEL: f32 = 0.86;
+/// Readout holds: slip in degrees, G in hundredths.
+const SLIP_HOLD: f32 = 0.8;
+/// See [`SLIP_HOLD`].
+const G_HOLD: f32 = 2.5;
+/// The smallest label cap.
+const MIN_CAP: f32 = 20.0;
+/// Columns of the film table read at load (thickness 0..[`FILM_NM`] nm).
+const FILM_COLS: usize = 512;
+/// See [`FILM_COLS`].
+const FILM_NM: f32 = 1200.0;
+/// Strip strobe lead, as the pilot's `Strip` (lit on the frame the limiter starts).
+const STROBE_LEAD: f32 = 1e-4;
 
-    /// The two end caps: (left, right), each a little past the channel's ends.
-    fn caps(&self) -> [Vec2; 2] {
-        let past = (self.cap_r * 0.55) / self.channel_r;
-        [
-            self.on_channel(self.start - past, 0.0),
-            self.on_channel(self.start + self.sweep + past, 0.0),
-        ]
-    }
-
-    /// The capillary: from the right cap to the ampoule's wall.
-    fn capillary(&self) -> (Vec2, Vec2) {
-        let from = self.caps()[1];
-        let to = Vec2::polar(self.center, self.ampoule_r - self.ampoule_wall * 0.5, self.capillary_in);
-        (from, to)
-    }
-
-    /// The bead centres: evenly spaced in x on a shallow parabola (sag at the ends).
-    fn bead_centers(&self) -> [Vec2; BEADS] {
-        let mut out = [Vec2::ZERO; BEADS];
-        let step = 2.0 * self.bead_half_span / (BEADS - 1) as f32;
-        for (i, c) in out.iter_mut().enumerate() {
-            let x = -self.bead_half_span + step * i as f32;
-            let u = x / self.bead_half_span.max(1.0);
-            *c = vec2(x, self.bead_y + self.bead_sag * u * u);
-        }
-        out
-    }
-
-    /// The inner radius of the ampoule (the pool's sphere).
-    fn pool_r(&self) -> f32 {
-        self.ampoule_r - self.ampoule_wall
-    }
-
-    /// The rect of the rank-4 figure: the ampoule.
-    fn figure(&self) -> Rect {
-        Rect::from_center_size(self.center, Vec2::splat(self.ampoule_r * 2.0))
-    }
-
-    /// The logo zone on the lower-left cap.
-    fn logo_zone(&self) -> Rect {
-        Rect::from_center_size(self.caps()[0], Vec2::splat(self.cap_r * 1.3))
-    }
-}
-
-/// The faces this cluster sets (resolved once; a user display font replaces the numerals).
+/// Faces resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
     gear: FontId,
@@ -305,7 +257,6 @@ impl Strip {
 
     fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
         let over = sig.shift_fraction >= 1.0;
-        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         self.since = match (over, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
@@ -327,23 +278,16 @@ impl Strip {
         self.lights.animating()
     }
 
-    /// The light of bead `i` this frame, or `None` when it is dark. Past the shift point the
-    /// two outer beads stay lit in the shift colour (a still frame of the limiter never reads
-    /// as "off"), the rest strobe and keep `STROBE_FLOOR` in the dark phase; in reduced-flash
-    /// mode the breath scales the light.
-    fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
-        }
-        let outer = i == 0 || i == BEADS - 1;
-        let level = if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if outer || self.lights.color_of(i, pal).is_some() {
+    /// The light of the coalesced bar past the shift point: the strobe on the strip's own
+    /// clock, or a slow breath in reduced-flash mode.
+    fn bar_level(&self, pal: &Palette) -> f32 {
+        if self.calm {
+            Strobe::breath(self.clock()).max(0.35)
+        } else if self.lights.color_of(BEADS / 2, pal).is_some() {
             1.0
         } else {
-            STROBE_FLOOR
-        };
-        Some(pal.shift.intensity(level))
+            0.25
+        }
     }
 }
 
@@ -356,8 +300,7 @@ fn backlash(held: f32, raw: f32, band: f32) -> f32 {
     }
 }
 
-/// `ink` dimmed so that it shows at [`STATIC_LUMA`] on black. Never brightens; scales the light
-/// and keeps the coverage (the overlay blends coverage in encoded space).
+/// `ink` dimmed so that it shows at [`STATIC_LUMA`] on black. Never brightens.
 fn static_ink(ink: Color) -> Color {
     let seen = ink.luminance() * ink.a.clamp(0.0, 1.0);
     if seen > STATIC_LUMA {
@@ -375,75 +318,44 @@ fn finite(v: f32) -> f32 {
     }
 }
 
-/// Loads one of this cluster's assets, when the assets folder is known and holds it.
-fn load_asset(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
-    let path = setup.assets?.join("clusters").join("kinetic_liquid_metal").join(name);
-    if !path.is_file() {
-        return None;
-    }
+/// The path of one of this cluster's files (its own, or its pre-built kit's).
+fn asset_path(setup: &Setup<'_>, rel: &str) -> Option<std::path::PathBuf> {
+    let path = setup.assets?.join("clusters").join("kinetic_liquid_metal").join(rel);
+    path.is_file().then_some(path)
+}
+
+/// Loads one of this cluster's images, when the assets folder holds it.
+fn load_image(setup: &mut Setup<'_>, rel: &str) -> Option<ImageId> {
+    let path = asset_path(setup, rel)?;
     match setup.images.load_file(setup.device, setup.queue, &path, None) {
         Ok(image) => Some(image),
         Err(error) => {
             // The dash still draws: every asset has a procedural fallback.
-            tracing::warn!(asset = name, %error, "a Kinetic Liquid Metal asset did not load");
+            tracing::warn!(asset = rel, %error, "a Kinetic Liquid Metal asset did not load");
             None
         }
     }
 }
 
-/// The light that the mercury mirrors at a point of a cylinder (the thread, or a bead's
-/// silhouette) whose surface turns `phi` from the view axis, on the side that faces the key
-/// light by `facing` (−1 away .. 1 towards): the studio's band in that direction times
-/// mercury's reflectance at that angle (`physics::mercury_reflectance`).
-///
-/// A face turned φ mirrors the direction 2φ off the view axis. The studio is dark within 44° of
-/// the axis (the floor), has a softbox strip round 64° on the key light's side and a far strip on
-/// the other, and its lit floor fills in towards grazing (`docs/specs/optics.md` §7, the
-/// family's `materials.liquidMetal` bands).
-fn mirrored(metal: &LiquidMetal, stripe: Color, phi: f32, facing: f32) -> Color {
-    let seen = (2.0 * phi.abs()).to_degrees();
-    let r = physics::mercury_reflectance(phi.cos());
-    let key = facing.clamp(0.0, 1.0);
-    let far = (-facing).clamp(0.0, 1.0);
-    let band = if seen < 44.0 {
-        // Straight back towards the viewer: the colour stripe behind the bore that a lens-front
-        // thermometer's mercury mirrors (US1819919), here in the palette's primary.
-        metal.floor.lerp(stripe, 1.0 - (seen / 44.0).powi(2))
-    } else if seen < 58.0 {
-        let t = (seen - 44.0) / 14.0;
-        metal.horizon.lerp(metal.falloff, t * (0.35 + 0.65 * key))
-    } else if seen < 70.0 {
-        // The softbox strip on the light's side, the far strip on the other.
-        metal
-            .falloff
-            .lerp(metal.softbox, key)
-            .lerp(metal.falloff, 1.0 - key.max(far * 0.5))
-    } else if seen < 120.0 {
-        metal.horizon.lerp(metal.falloff, 0.4)
-    } else {
-        metal.lower.lerp(metal.horizon, 0.55)
-    };
-    band.intensity(r).with_alpha(1.0)
-}
-
-/// Bands across a mercury thread running round `center` between `inner` and `outer`, lit from
-/// `facing_out` (how much the outer flank faces the key light, −1..1): a concentric gradient,
-/// so every piece of the thread and its meniscus joins without a seam.
-fn thread_bands(metal: &LiquidMetal, stripe: Color, center: Vec2, inner: f32, outer: f32, facing_out: f32) -> Gradient {
-    let outer = outer.max(inner + 1e-3);
-    let mid = 0.5 * (inner + outer);
-    let hw = 0.5 * (outer - inner);
-    let mut g = Gradient::radial(center, outer);
-    for k in 0..8 {
-        let u = -0.97 + 1.94 * k as f32 / 7.0;
-        let phi = u.clamp(-0.999, 0.999).asin();
-        let facing = facing_out * u.signum();
-        g = g.stop(
-            ((mid + u * hw) / outer).clamp(0.0, 1.0),
-            mirrored(metal, stripe, phi, facing),
-        );
+/// The head-on row of the pre-built film table (`prebuild/computed/oil_on_mercury_film.png`:
+/// x = thickness 0..1200 nm, top row cos θ = 1, linear reflectance), resampled to
+/// [`FILM_COLS`] columns, or `None` when it is missing or unreadable.
+fn load_film(setup: &Setup<'_>) -> Option<Vec<[f32; 3]>> {
+    let path = asset_path(setup, "prebuild/computed/oil_on_mercury_film.png")?;
+    let bytes = std::fs::read(&path).ok()?;
+    let (w, _h, rgba) = fh6_kit::images::decode_png(&bytes).ok()?;
+    if w < 2 {
+        return None;
     }
-    g
+    let row = |x: usize| {
+        let i = x.min(w as usize - 1) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2]].map(|v| f32::from(v) / 255.0)
+    };
+    let table: Vec<[f32; 3]> = (0..FILM_COLS)
+        .map(|c| row(((c as f32 / (FILM_COLS - 1) as f32) * (w - 1) as f32).round() as usize))
+        .collect();
+    // A table whose bare-metal column is black is not the film table.
+    (table[0].iter().all(|v| *v > 0.3)).then_some(table)
 }
 
 /// The Kinetic Liquid Metal cluster.
@@ -452,35 +364,54 @@ pub struct KineticLiquidMetal {
     faces: Faces,
     sig: Signals,
     palette: Palette,
-    metal: LiquidMetal,
-    glass: OpticalGlass,
     light: VirtualLight,
-    /// The thread: rpm from idle (0) to the limiter (1).
+    metal: OpticalGlass,
+    /// The track and collar plate (Blender), when present.
+    track: Option<ImageId>,
+    /// The film's head-on reflectance by thickness, from the pre-built table; `None` computes it.
+    film: Option<Vec<[f32; 3]>>,
+    /// The film's bare-metal reflectance (thickness 0), which the film's tint is relative to.
+    bare: [f32; 3],
+    /// The thread: rpm as a share of the limiter.
     rev: Spring,
     rev_target: f32,
     rev_rpm: f32,
     gear: HeroGear,
-    /// The glyph that sinks on an upshift, and how long it has been sinking.
-    sinking: Option<(Gear, f32)>,
-    speed: TabularSpeed,
+    speed: Hysteresis,
+    speed_shown: i64,
     strip: Strip,
     cue: LimiterCue,
-    /// The pool's surface: a U-tube column driven by the car's acceleration.
+    /// The star: its mode with hysteresis, the mode it is morphing from and how far.
+    ladder: ModeLadder,
+    from_n: u32,
+    morph: f32,
+    /// The points' depth (spring) and the upshift ring on top of it.
+    amp: Spring,
+    amp_target: f32,
+    ring: f32,
+    /// The lean: a U-tube column driven by the car's acceleration.
     slosh: UTube,
     a_lat: f32,
     a_vert: f32,
+    /// The brake's flattening (spring).
+    flat: Spring,
+    flat_target: f32,
+    /// The film's age (s) and the throttle low point it is renewed from.
+    film_t: f32,
+    throttle_low: f32,
+    low_age: f32,
+    /// The satellites: 0 none .. 1 pinched off, and how long the limiter has been held.
+    sat: f32,
+    limiter_s: f32,
     drips: Drips,
-    /// The pool's volume at rest (px³).
-    pool_volume: f32,
     slip: Hysteresis,
+    g_lat: Hysteresis,
     g_long: Hysteresis,
-    /// The readouts' digits: slip in degrees, longitudinal G in hundredths.
     slip_shown: i64,
-    g_shown: i64,
+    g_lat_shown: i64,
+    g_long_shown: i64,
     fresh: bool,
     logo: Logo,
-    /// Machined end-cap plate (Blender), when present.
-    cap_plate: Option<ImageId>,
     label_cap: f32,
     tracking: f32,
     calm: bool,
@@ -490,7 +421,9 @@ impl KineticLiquidMetal {
     /// Builds the cluster: faces, springs, the physics and its assets.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        let cap_plate = load_asset(setup, "end_cap.png");
+        let track = load_image(setup, "track.png");
+        let env = load_image(setup, "prebuild/computed/liquid_metal_studio_env.png");
+        let film = load_film(setup);
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "fluidGenerative");
         let display = setup.fonts.role(FontRole::Display);
@@ -499,56 +432,78 @@ impl KineticLiquidMetal {
         let faces = Faces {
             gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(fluid),
             speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(fluid),
-            metric: setup.fonts.find("Exo 2", 600, false).unwrap_or(fluid),
+            metric: setup.fonts.find("Exo 2", 400, false).unwrap_or(fluid),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
-        let g = &COCKPIT;
-        let drop = physics::drop_volume(physics::drop_radius(THREAD_R));
-        let mut glass = OpticalGlass::new(&Dispersion::from_abbe(BOROSILICATE_ND, BOROSILICATE_VD));
+        let mut metal = OpticalGlass::metal(Conductor::mercury());
         let op = &t.optics;
-        glass.profile.exponent = op.edge_exponent;
-        glass.light = [op.key_irradiance; 3];
-        glass.roughness = op.key_roughness;
-        glass.env_gain = [op.environment_gain * GLASS_ENV; 3];
+        metal.light = [op.key_irradiance; 3];
+        metal.roughness = 0.03;
+        if let Some(env) = env {
+            metal.environment = Environment::Map(env);
+            metal.env_gain = [ENV_WHITE; 3];
+        }
+        let bare = film.as_ref().map_or_else(|| physics::film_rgb(0.0, 1.0), |f| f[0]);
+        let slosh = t.springs.fluid_slosh;
         Self {
             faces,
             sig: Signals::default(),
             palette,
-            metal: LiquidMetal::from_palette(&palette),
-            glass,
             light: VirtualLight::new(t),
+            metal,
+            track,
+            film,
+            bare,
             rev: Spring::new(t.springs.ribbon, 0.0),
             rev_target: 0.0,
             rev_rpm: 0.0,
             gear: HeroGear::new(t),
-            sinking: None,
-            speed: TabularSpeed::new(),
+            speed: Hysteresis::new(0.0, 0.6),
+            speed_shown: 0,
             strip: Strip::new(),
             cue: LimiterCue::new(),
-            slosh: UTube::from_period(t.springs.fluid_slosh.period, t.springs.fluid_slosh.zeta),
+            ladder: ModeLadder::new(MODE_BAND),
+            from_n: 0,
+            morph: 1.0,
+            amp: Spring::new(t.springs.ribbon, AMP_IDLE),
+            amp_target: AMP_IDLE,
+            ring: 0.0,
+            slosh: UTube::from_period(slosh.period, slosh.zeta),
             a_lat: 0.0,
             a_vert: 0.0,
-            drips: Drips::new(THREAD_R, DRIP_HZ, DRIP_TRAVEL_S, DRAIN_S, POOL_DROPS * drop),
-            pool_volume: physics::cap_volume(g.pool_r(), g.pool_rest),
+            flat: Spring::new(slosh, 0.0),
+            flat_target: 0.0,
+            film_t: physics::FILM_T_MAX,
+            throttle_low: 0.0,
+            low_age: 0.0,
+            sat: 0.0,
+            limiter_s: 0.0,
+            drips: Drips::new(
+                THREAD_R,
+                DRIP_HZ,
+                DRIP_TRAVEL_S,
+                DRAIN_S,
+                DRIP_STORE * physics::drop_volume(physics::drop_radius(THREAD_R)),
+            ),
             slip: Hysteresis::new(0.0, SLIP_HOLD),
+            g_lat: Hysteresis::new(0.0, G_HOLD),
             g_long: Hysteresis::new(0.0, G_HOLD),
             slip_shown: 0,
-            g_shown: 0,
+            g_lat_shown: 0,
+            g_long_shown: 0,
             fresh: true,
             logo: Logo::default(),
-            cap_plate,
             label_cap: (t.type_scale.unit * 1.2).max(MIN_CAP),
             tracking: t.type_scale.label_tracking,
             calm: false,
         }
     }
 
-    /// Where `rpm` sits on the channel: idle is 0, the limiter is 1.
+    /// Where `rpm` sits on the track: 0 at rest, 1 at the limiter.
     fn rev_fraction(sig: &Signals, rpm: f32) -> f32 {
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
-        let f = (rpm - sig.idle_rpm) / span;
+        let f = rpm / sig.max_rpm.max(1.0);
         if f.is_finite() {
             f.clamp(0.0, 1.0)
         } else {
@@ -556,22 +511,146 @@ impl KineticLiquidMetal {
         }
     }
 
-    /// The pool's surface plane: its distance below the ampoule's centre along the effective
-    /// gravity, which holds the pool's volume plus the drops that have landed.
-    fn pool_plane(&self, g: &Geom) -> f32 {
-        physics::cap_distance(g.pool_r(), self.pool_volume + self.drips.pool())
+    /// The track's angle (radians) at a share `f` of its sweep.
+    fn track_angle(f: f32) -> f32 {
+        (TRACK_START_DEG + TRACK_SWEEP_DEG * f.clamp(0.0, 1.0)).to_radians()
     }
 
-    /// The colour stripe behind the thread that the mercury mirrors: the palette's primary at
-    /// `STRIPE_LEVEL`.
-    fn stripe(&self) -> Color {
-        self.palette.primary.intensity(STRIPE_LEVEL).with_alpha(1.0)
-    }
-
-    /// The effective gravity's direction on screen (unit, y down): the pool's "down".
+    /// The felt gravity's direction on screen (unit, y down): the way the drop leans and the
+    /// film drains.
     fn down(&self) -> Vec2 {
         let t = self.slosh.tilt();
         vec2(-t.sin(), t.cos())
+    }
+
+    /// The felt gravity's strength in g.
+    fn g_rel(&self) -> f32 {
+        vec2(self.a_lat, 1.0 + self.a_vert).length().max(physics::MIN_EFFECTIVE_G)
+    }
+
+    /// The film's head-on reflectance at `nm`, relative to the bare metal (its tint, at most 1).
+    fn film_tint(&self, nm: f32) -> Color {
+        let r = match &self.film {
+            Some(t) => {
+                let i = ((nm / FILM_NM).clamp(0.0, 1.0) * (FILM_COLS - 1) as f32).round() as usize;
+                t[i.min(FILM_COLS - 1)]
+            }
+            None => physics::film_rgb(nm, 1.0),
+        };
+        let k = |c: usize| (r[c] / self.bare[c].max(1e-3)).clamp(0.0, 1.0);
+        Color::linear(k(0), k(1), k(2), 1.0)
+    }
+
+    /// The drop as blob pieces into `out` (at most its length); returns how many. `with_thread`
+    /// adds the tach thread, its pinch and its drips.
+    fn pieces(&self, out: &mut [Piece], with_thread: bool) -> usize {
+        let mut n = 0;
+        let mut push = |p: Piece| {
+            if n < out.len() {
+                out[n] = p;
+                n += 1;
+            }
+        };
+        let down = self.down();
+        let lean = (self.slosh.tilt().abs() / 45f32.to_radians()).min(1.4);
+        let lean_dir = vec2(down.x, 0.0).normalize_or_zero();
+        let slide = lean_dir * (SLIDE_MAX * lean.min(1.0));
+        let flat = self.flat.value().clamp(0.0, 0.6);
+        let amp = (self.amp.value() + self.ring).clamp(0.0, 0.42);
+        let body_c = CENTER + slide;
+        let body_r = DROP_R * (1.0 - BODY_GIVE * amp);
+        push(Piece::circle(body_c, body_r).section(PUDDLE_H, PUDDLE_EDGE, 0.0));
+        // The star's points: tapered capsules from inside the body to each crest, the old mode
+        // fading as the new one grows from its crests.
+        let sets = [(self.from_n, 1.0 - self.morph), (self.ladder.n, self.morph)];
+        for (modes, share) in sets {
+            if modes < 2 || share <= 0.01 {
+                continue;
+            }
+            let count = modes.min(physics::MAX_MODE) as usize;
+            let pitch = TAU / count as f32;
+            let base_w = (0.42 * pitch * body_r).clamp(6.0, 44.0);
+            let fingers = self.cue.level();
+            for k in 0..count {
+                let a = -PI * 0.5 + pitch * k as f32;
+                let dir = Vec2::from_angle(a);
+                let bulge = 1.0 + LEAN_BULGE * lean * dir.dot(lean_dir);
+                let mut reach = DROP_R * (1.0 + amp * share) * bulge;
+                if dir.y > 0.0 {
+                    reach *= 1.0 - flat * dir.y;
+                }
+                let reach = reach.min(TIP_MAX - slide.length());
+                let tip = body_c + dir * reach;
+                let root = body_c + dir * (body_r * 0.55);
+                let tip_r = (base_w * (0.32 - 0.16 * fingers)).max(3.0);
+                push(
+                    Piece::new(Outline::Capsule {
+                        a: root,
+                        b: tip,
+                        radius_a: base_w * share.max(0.3),
+                        radius_b: tip_r,
+                    })
+                    .dome(PUDDLE_H * 0.8, 0.0),
+                );
+                // On the limiter each crest splits (tip-splitting of the oxidation fingers).
+                if fingers > 0.05 && share > 0.5 {
+                    for side in [-1.0_f32, 1.0] {
+                        let fa = a + side * pitch * 0.22;
+                        let fdir = Vec2::from_angle(fa);
+                        let freach = (reach * (0.86 + 0.08 * fingers)).min(TIP_MAX - slide.length());
+                        push(
+                            Piece::new(Outline::Capsule {
+                                a: body_c + fdir * (body_r * 0.8),
+                                b: body_c + fdir * freach,
+                                radius_a: base_w * 0.45 * fingers,
+                                radius_b: (tip_r * 0.6).max(2.5),
+                            })
+                            .dome(PUDDLE_H * 0.6, 0.0),
+                        );
+                    }
+                }
+            }
+        }
+        // Satellites: true circles (they bead up while apart), between the crests.
+        if self.sat > 0.01 && self.ladder.n >= 2 {
+            let r_sat = physics::drop_radius(THREAD_R * 0.5) * self.sat;
+            let count = (self.ladder.n as usize).min(SATS);
+            let pitch = TAU / count as f32;
+            for k in 0..count {
+                let a = -PI * 0.5 + pitch * (k as f32 + 0.5);
+                let at = body_c + Vec2::from_angle(a) * (body_r + (TIP_MAX - body_r) * (0.55 + 0.35 * self.sat));
+                push(Piece::circle(at, r_sat.max(1.0)).dome(r_sat.max(1.0), 0.0));
+            }
+        }
+        if with_thread {
+            let frac = self.rev.value().clamp(0.0, 1.0);
+            let a0 = Self::track_angle(0.0);
+            let a1 = Self::track_angle(frac);
+            if (a1 - a0) * TRACK_R >= 1.0 {
+                push(Piece::arc(CENTER, TRACK_R, THREAD_W, a0, a1 - a0).dome(THREAD_R, 0.0));
+                // The tip's meniscus swells on the limiter as the next drip pinches.
+                if self.strip.over_shift() {
+                    let neck = self.drips.neck();
+                    let inward = -Vec2::from_angle(a1);
+                    let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
+                    let at = Vec2::polar(CENTER, TRACK_R, a1) + inward * (rd * (0.4 + 1.2 * neck));
+                    push(Piece::circle(at, rd).dome(rd, 0.0));
+                }
+            }
+            // Drips falling from the thread's tip into the drop.
+            let rd = physics::drop_radius(THREAD_R);
+            for f in self.drips.drops() {
+                let r = TRACK_R + (body_r + 6.0 - TRACK_R) * f;
+                let at = Vec2::polar(CENTER, r, a1);
+                push(Piece::circle(at, rd).dome(rd, 0.0));
+            }
+        }
+        n
+    }
+
+    /// The figure's bounds (the drop at its largest), for `figure_zone`.
+    fn figure() -> Rect {
+        Rect::from_center_size(CENTER, Vec2::splat(2.0 * TIP_MAX))
     }
 }
 
@@ -586,7 +665,6 @@ impl Cluster for KineticLiquidMetal {
         self.sig = sig;
         if self.palette != *input.palette {
             self.palette = *input.palette;
-            self.metal = LiquidMetal::from_palette(&self.palette);
         }
         self.calm = input.reduced_flash;
         if input.fonts.display != self.faces.role_display {
@@ -605,469 +683,317 @@ impl Cluster for KineticLiquidMetal {
         self.rev_rpm = if self.fresh && sig.rpm.is_finite() {
             sig.rpm
         } else {
-            backlash(self.rev_rpm, sig.rpm, REV_BAND)
+            backlash(self.rev_rpm, sig.rpm, 60.0)
         };
         self.rev_target = Self::rev_fraction(&sig, self.rev_rpm);
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
         let rate = if self.rev_rpm == was_rpm {
             0.0
         } else {
             finite(sig.rpm_rate)
         };
-        self.rev.update_tracking(self.rev_target, rate / span, dt);
+        self.rev.update_tracking(self.rev_target, rate / sig.max_rpm.max(1.0), dt);
 
         self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        self.cue.update(self.strip.over_shift(), 0.25, dt);
+        let over = self.strip.over_shift();
+        self.cue.update(over, 0.08, dt);
 
         // The car's acceleration in g: lateral (smoothed, as every dash reads it) and vertical
         // (raw packet, verified field; gravity is not in it).
         self.a_lat = finite(sig.g_lat).clamp(-4.0, 4.0);
         self.a_vert = (finite(input.telemetry.acceleration_y) / physics::STANDARD_G).clamp(-4.0, 4.0);
+        let cylinders = input.telemetry.num_cylinders;
+        let throttle = finite(sig.throttle).clamp(0.0, 1.0);
 
         if self.fresh {
-            // Built mid-race: the gear, the thread and the pool are shown as they are.
+            // Built mid-race (or back from a menu): everything shown as it is, at rest.
             self.gear.snap(sig.gear);
             self.rev.reset(self.rev_target);
             self.slosh.reset(physics::surface_tilt(self.a_lat, self.a_vert).tan());
+            self.ladder.update(self.rev_rpm, sig.idle_rpm, cylinders);
+            self.from_n = self.ladder.n;
+            self.morph = 1.0;
+            self.throttle_low = throttle;
             self.fresh = false;
         }
-        let before = self.gear.gear();
+
+        // The star: a change of mode morphs from the old crests; an upshift kicks every mode.
+        let before = self.ladder.n;
+        if self.ladder.update(self.rev_rpm, sig.idle_rpm, cylinders) {
+            self.from_n = if self.morph >= 0.5 { before } else { self.from_n };
+            self.morph = 0.0;
+        }
+        self.morph = (self.morph + dt / MORPH_S).min(1.0);
         self.gear.update(sig.gear, self.cue.held(), dt);
-        if self.gear.since_change() == 0.0 {
-            if self.gear.was_upshift() {
-                self.sinking = Some((before, 0.0));
-                if !self.calm {
-                    self.slosh.kick(UPSHIFT_KNOCK);
-                }
-            } else {
-                self.sinking = None;
-            }
-        } else if let Some((old, t)) = self.sinking {
-            let t = t + dt;
-            self.sinking = (t < SINK_S).then_some((old, t));
+        if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
+            self.ring = (self.ring + RING_KICK).min(RING_MAX);
+        }
+        let tau = physics::lamb_tau(self.ladder.n).min(RING_TAU_MAX);
+        self.ring *= (-dt / tau.max(1e-3)).exp();
+        if self.ring < 1e-4 {
+            self.ring = 0.0;
+        }
+        self.amp_target = AMP_IDLE + AMP_THROTTLE * throttle + AMP_LIMITER * self.cue.level();
+        self.amp.update(self.amp_target, dt);
+
+        // Lean, slide and flatten.
+        self.slosh.step(self.a_lat, self.a_vert, dt);
+        self.flat_target = (-finite(sig.g_long)).clamp(0.0, 2.0) * FLAT_PER_G;
+        self.flat.update(self.flat_target, dt);
+
+        // The film: a throttle stab renews it, then it drains.
+        self.low_age += dt;
+        if throttle < self.throttle_low || self.low_age > RENEW_WINDOW {
+            self.throttle_low = throttle;
+            self.low_age = 0.0;
+        }
+        if throttle - self.throttle_low >= RENEW_RISE {
+            self.film_t = 0.0;
+            self.throttle_low = throttle;
+            self.low_age = 0.0;
+        } else {
+            self.film_t = (self.film_t + dt).min(physics::FILM_T_MAX);
         }
 
-        self.slosh.step(self.a_lat, self.a_vert, dt);
-        self.drips.step(self.strip.over_shift(), dt);
-        self.speed.update(sig.speed);
-        self.slip_shown = self.slip.update(finite(sig.slip_deg).abs());
-        self.g_shown = self.g_long.update(finite(sig.g_long) * 100.0);
+        // The limiter: satellites pinch off after a moment and coalesce back after the shift.
+        self.limiter_s = if over { self.limiter_s + dt } else { 0.0 };
+        self.sat = if over && self.limiter_s >= SAT_AFTER_S {
+            (self.sat + dt / SAT_AFTER_S).min(1.0)
+        } else {
+            (self.sat - dt / SAT_BACK_S).max(0.0)
+        };
+        self.drips.step(over, dt);
 
-        // The light: lateral G swings it; the glass and the mercury's bands follow.
+        self.speed_shown = self.speed.update(finite(sig.speed).max(0.0));
+        self.slip_shown = self.slip.update(finite(sig.slip_deg).abs());
+        self.g_lat_shown = self.g_lat.update(self.a_lat * 100.0);
+        self.g_long_shown = self.g_long.update(finite(sig.g_long) * 100.0);
+
+        // The light: lateral G swings it; the metal's studio turns with it.
         self.light.update(sig.g_lat, dt);
-        let op = &input.tokens.optics;
-        self.glass.aim(self.light.angle(), op.key_elevation, Vec2::ZERO);
+        self.metal.aim(self.light.angle(), input.tokens.optics.key_elevation, Vec2::ZERO);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
-        let g = &COCKPIT;
         let pal = self.palette;
-        self.draw_core(p, g, &pal);
-        self.draw_pool(p, g);
-        self.draw_gear(p, g, &pal);
-        self.draw_glow(p, g, &pal);
-        self.draw_thread(p, g, &pal);
-        self.draw_spirit(p, g, &pal);
-        self.draw_glass(p, g);
-        self.draw_scale(p, g, &pal);
-        self.draw_caps(p, g, &pal);
-        self.draw_beads(p, g, &pal);
-        self.draw_readouts(p, g, &pal);
+        self.draw_track(p, &pal);
+        self.draw_scale(p, &pal);
+        self.draw_liquid(p, &pal);
+        self.draw_boss(p, &pal);
+        self.draw_beads(p, &pal);
+        self.draw_readouts(p, &pal);
     }
 
     fn animating(&self) -> bool {
         self.strip.animating()
             || self.gear.animating()
             || self.cue.animating()
-            || self.sinking.is_some()
             || self.drips.busy()
+            || self.morph < 1.0
+            || self.ring > 0.0
+            || (self.sat > 0.0 && self.sat < 1.0)
+            || self.film_t < physics::FILM_T_MAX
             || !self.rev.settled(self.rev_target, 0.001)
+            || !self.amp.settled(self.amp_target, 0.001)
+            || !self.flat.settled(self.flat_target, 0.001)
             || !self.slosh.settled(self.a_lat, self.a_vert, 1e-4)
     }
 
     fn figure_zone(&self, _layout: &Layout) -> Option<Rect> {
-        Some(COCKPIT.figure())
+        Some(Self::figure())
     }
 }
 
 impl KineticLiquidMetal {
-    /// A black core inside the ampoule, soft towards the glass, so the gear keeps its contrast
-    /// over a bright cabin.
-    fn draw_core(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let r = g.pool_r();
-        p.fill(
-            &Shape::circle(g.center, r),
-            Gradient::radial(g.center, r)
-                .stop(0.0, pal.roles.oled_black.with_alpha(CORE_ALPHA))
-                .stop(0.8, pal.roles.oled_black.with_alpha(CORE_ALPHA))
-                .stop(1.0, pal.roles.oled_black.with_alpha(0.0)),
-        );
-    }
-
-    /// The mercury pool: the cap of the ampoule's sphere below the surface plane, its surface
-    /// dropping towards the glass over the capillary length (mercury does not wet glass), lit by
-    /// the studio's bands from the surface down.
-    fn draw_pool(&self, p: &mut Painter<'_>, g: &Geom) {
-        let r = g.pool_r();
-        let d = self.pool_plane(g);
-        if d >= r - 0.5 {
-            return;
-        }
-        let down = self.down();
-        let along = vec2(down.y, -down.x);
-        let half = (r * r - d * d).max(0.0).sqrt();
-        let surface_mid = g.center + down * d;
-        let edge_drop = physics::meniscus_height(EDGE_LENGTH, CONTACT_DEG);
-        let mut pts = [Vec2::ZERO; SURFACE_POINTS + ARC_POINTS];
-        // The surface, from the left end to the right end.
-        for (i, pt) in pts.iter_mut().take(SURFACE_POINTS).enumerate() {
-            let s = -half + 2.0 * half * i as f32 / (SURFACE_POINTS - 1) as f32;
-            let to_wall = (half - s.abs()).max(0.0);
-            let drop = edge_drop * (-to_wall / EDGE_LENGTH).exp();
-            *pt = surface_mid + along * s + down * drop;
-        }
-        // The arc of the sphere's section under the surface, right end round to the left.
-        let a_right = (surface_mid + along * half - g.center).angle();
-        let a_left = (surface_mid - along * half - g.center).angle();
-        let mut sweep = a_left - a_right;
-        if sweep < 0.0 {
-            sweep += core::f32::consts::TAU;
-        }
-        for (i, pt) in pts.iter_mut().skip(SURFACE_POINTS).enumerate() {
-            let k = (i + 1) as f32 / (ARC_POINTS + 1) as f32;
-            *pt = Vec2::polar(g.center, r, a_right + sweep * k);
-        }
-        let depth = (r - d).max(1.0);
-        p.fill(
-            &Shape::Polygon { points: &pts },
-            self.metal.depth_bands(surface_mid, down, depth),
-        );
-        // The surface's softbox line: the flat mercury mirrors the strip lying across the
-        // studio, brightest where it faces the key light.
-        let to_light = Vec2::from_angle(self.light.angle());
-        let level = 0.55 + 0.45 * to_light.dot(-down).clamp(0.0, 1.0);
-        p.fill(
-            &Shape::Polyline {
-                points: &pts[1..SURFACE_POINTS - 1],
-                width: 2.5,
-                closed: false,
-            },
-            self.metal.softbox.intensity(level * physics::mercury_reflectance(0.2)),
-        );
-    }
-
-    /// Rank 1: the gear, with a black keyline that knocks it out of the pool; on an upshift the
-    /// old glyph sinks into the pool while the new one surfaces.
-    fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let font = self.faces.gear;
-        let keyline = |p: &mut Painter<'_>, label: &str, pos: Vec2, scale: f32, alpha: f32| {
-            p.scoped(|p| {
-                p.translate(pos);
-                p.scale(scale);
-                let mut style = TextStyle::new(font, g.gear_cap)
-                    .paint(pal.roles.oled_black.with_alpha(alpha))
-                    .align(Align::Center, VAlign::CapMiddle);
-                style.weight = 1.0;
-                p.text(Vec2::ZERO, label, &style);
-            });
-        };
-        if let Some((old, t)) = self.sinking {
-            let k = (t / SINK_S).clamp(0.0, 1.0);
-            let scale = 1.0 + (SINK_SCALE - 1.0) * k;
-            let pos = g.gear + vec2(0.0, 24.0 * k);
-            let ink = pal.roles.ink.intensity(1.0 - k);
-            p.scoped(|p| {
-                p.translate(pos);
-                p.scale(scale);
-                let mut style = TextStyle::new(font, g.gear_cap)
-                    .paint(ink)
-                    .align(Align::Center, VAlign::CapMiddle);
-                style.weight = GEAR_WEIGHT;
-                p.text(Vec2::ZERO, old.label(), &style);
-            });
-        }
-        let (dy, scale) = self.gear.entry();
-        let pos = g.gear + vec2(0.0, dy);
-        keyline(p, self.gear.gear().label(), pos, scale, 0.95);
-        p.scoped(|p| {
-            p.translate(pos);
-            p.scale(scale);
-            let mut style = TextStyle::new(font, g.gear_cap)
-                .paint(self.gear.color(pal))
-                .align(Align::Center, VAlign::CapMiddle);
-            style.weight = GEAR_WEIGHT;
-            p.text(Vec2::ZERO, self.gear.gear().label(), &style);
-        });
-    }
-
-    /// The limiter's one steady cue besides the meniscus: a hot glow under the redline end of
-    /// the channel that ramps in and stays (never flashes).
-    fn draw_glow(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let heat = self.cue.level();
-        if heat <= 0.01 {
-            return;
-        }
-        let at = g.on_channel(g.angle_at(0.96), 0.0);
-        let r = 58.0;
-        p.fill(
-            &Shape::circle(at, r),
-            Gradient::radial(at, r)
-                .stop(0.0, pal.shift.intensity(0.42 * heat))
-                .stop(0.45, pal.shift.intensity(0.14 * heat))
-                .stop(1.0, pal.shift.with_alpha(0.0).intensity(0.0)),
-        );
-    }
-
-    /// Rank 3: the mercury thread from idle to the current rpm, its 140° meniscus (swelling and
-    /// warming on the limiter), and on the limiter the drop pinching off the tip and the drops
-    /// running down the capillary.
-    fn draw_thread(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let c = g.center;
-        let (inner, outer) = (g.channel_r - g.bore, g.channel_r + g.bore);
-        let frac = self.rev.value().clamp(0.0, 1.0);
-        let end = g.angle_at(frac);
-        let to_light = Vec2::from_angle(self.light.angle());
-        let heat = self.cue.level();
-        // The capillary itself: a hairline of glass from the right cap into the ampoule.
-        let (cap_from, cap_to) = g.capillary();
-        p.fill(&Shape::line(cap_from, cap_to, 1.0), static_ink(pal.roles.hairline));
-        let swept = end - g.start;
-        if swept * g.channel_r >= 1.0 {
-            // Opaque chunks, each with the bands of its own side of the light; concentric, so
-            // the joints do not show.
-            let step = swept / THREAD_CHUNKS as f32;
-            for i in 0..THREAD_CHUNKS {
-                let a0 = g.start + step * i as f32;
-                let mid = a0 + step * 0.5;
-                let facing = Vec2::from_angle(mid).dot(to_light);
+    /// Rank 5: the machined track and the boss collar (the Blender plate, dimmed under the
+    /// static cap), or a drawn track when the plate is missing.
+    fn draw_track(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let rect = Rect::from_center_size(CENTER, Vec2::splat(TRACK_SPRITE));
+        match self.track {
+            Some(img) => p.fill(
+                &Shape::round_rect(rect, 0.0),
+                ImagePaint::new(img, rect).tint(Color::WHITE.intensity(TRACK_LEVEL)),
+            ),
+            None => {
+                let a0 = Self::track_angle(0.0);
                 p.fill(
-                    &Shape::arc(c, g.channel_r, 2.0 * g.bore, a0, step, Cap::Butt),
-                    thread_bands(&self.metal, self.stripe(), c, inner, outer, facing),
+                    &Shape::arc(CENTER, TRACK_R, 28.0, a0, TRACK_SWEEP_DEG.to_radians(), Cap::Round),
+                    static_ink(pal.roles.hairline.intensity(0.35)),
                 );
-            }
-            // The rounded foot at idle: the thread comes out of the left cap.
-            // The meniscus: a spherical cap for mercury on glass, its height swelling on the
-            // limiter, in the tip's own tangent frame.
-            let tangent = Vec2::from_angle(end + FRAC_PI_2);
-            let radial = Vec2::from_angle(end);
-            let a = g.bore;
-            let rise = physics::meniscus_height(a, CONTACT_DEG) * (1.0 + MENISCUS_SWELL * heat);
-            let mut pts = [Vec2::ZERO; CAP_POINTS + 2];
-            let tip = Vec2::polar(c, g.channel_r, end);
-            for (i, pt) in pts.iter_mut().take(CAP_POINTS).enumerate() {
-                let u = -1.0 + 2.0 * i as f32 / (CAP_POINTS - 1) as f32;
-                // A circular cap through (±a, 0) and (0, rise).
-                let rc = (a * a + rise * rise) / (2.0 * rise).max(1e-3);
-                let h = (rc * rc - (u * a) * (u * a)).max(0.0).sqrt() - (rc - rise);
-                *pt = tip + radial * (u * a) + tangent * h.max(0.0);
-            }
-            pts[CAP_POINTS] = tip + radial * a - tangent;
-            pts[CAP_POINTS + 1] = tip - radial * a - tangent;
-            let facing = radial.dot(to_light);
-            let mut bands = thread_bands(&self.metal, self.stripe(), c, inner, outer, facing);
-            if heat > 0.01 {
-                // Warming: the cap's light leans to the shift colour, steadily.
-                let warm = pal.shift.intensity(0.55 * heat);
-                bands = Gradient::radial(c, outer)
-                    .stop(inner / outer, self.metal.horizon.lerp(warm, heat))
-                    .stop((g.channel_r) / outer, warm.lerp(self.metal.softbox, 0.25))
-                    .stop(1.0, self.metal.horizon.lerp(warm, heat));
-            }
-            p.fill(&Shape::Polygon { points: &pts }, bands);
-            // The pinch: on the limiter the next drop swells off the tip and joins the thread
-            // through a smooth-union neck that thins until it breaks.
-            if self.strip.over_shift() {
-                let neck = self.drips.neck();
-                let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
-                let out = tip + tangent * (rise + rd * (0.6 + 1.2 * neck));
-                let pieces = [
-                    Piece::circle(tip + tangent * (rise * 0.5), THREAD_R),
-                    Piece::circle(out, rd),
-                ];
-                p.fill(
-                    &Shape::Blob {
-                        pieces: &pieces,
-                        smooth: PINCH_K * (1.0 - neck * 0.8),
-                    },
-                    self.metal.bead(out, rd, to_light),
+                for r in [TRACK_R - 14.0, TRACK_R + 14.0] {
+                    p.fill(
+                        &Shape::arc(CENTER, r, 1.5, a0, TRACK_SWEEP_DEG.to_radians(), Cap::Butt),
+                        static_ink(pal.roles.rim_specular.intensity(0.4)),
+                    );
+                }
+                p.stroke(
+                    &Shape::circle(CENTER, 0.5 * (BOSS_R + COLLAR_R)),
+                    static_ink(pal.roles.hairline.intensity(0.6)),
+                    Stroke::rim_px(COLLAR_R - BOSS_R),
                 );
             }
         }
-        // Drops in flight down the capillary.
-        let rd = physics::drop_radius(THREAD_R);
-        for f in self.drips.drops() {
-            let pos = cap_from + (cap_to - cap_from) * f;
-            let r = rd * (1.0 - 0.6 * ((f - 0.85) / 0.15).clamp(0.0, 1.0));
-            p.fill(
-                &Shape::circle(pos, r.max(1.0)),
-                self.metal.bead(pos, r.max(1.0), to_light),
-            );
-        }
     }
 
-    /// The pedal tubes' dyed spirit (concave meniscus: spirit wets glass) and the vial's spirit
-    /// with its bubble at the highest point of the bent vial.
-    fn draw_spirit(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let levels = [finite(self.sig.throttle), finite(self.sig.brake)];
-        let colours = [pal.roles.go, pal.roles.warning];
-        let inner = g.tube_half - 4.0;
-        let height = g.tube_bottom - g.tube_top - inner * 2.0;
-        for ((x, level), colour) in g.tubes.iter().zip(levels).zip(colours) {
-            let level = level.clamp(0.0, 1.0);
-            if level <= 0.005 {
-                continue;
-            }
-            let top = g.tube_bottom - inner - height * level;
-            let body = Rect::from_xywh(x - inner, top, inner * 2.0, g.tube_bottom - top);
-            let ink = colour.intensity(SPIRIT_LEVEL);
-            p.fill(&Shape::round_rect(body, inner), ink);
-            // The concave meniscus: the spirit climbs the glass, so its surface dips in the
-            // middle (a cap for a contact angle near 0°: a half circle).
-            let dip = inner * 0.6;
-            p.fill(
-                &Shape::Circle {
-                    center: vec2(*x, top - inner + dip),
-                    radius: inner,
-                },
-                pal.roles.oled_black,
-            );
-        }
-        // The vial: spirit along its length, the bubble where the effective gravity's "up" is.
-        let vial = Rect::from_center_size(g.vial, g.vial_size);
-        let inner_v = vial.inset(4.0);
-        p.fill(
-            &Shape::round_rect(inner_v, inner_v.height() * 0.5),
-            pal.primary.intensity(0.10),
-        );
-        let travel = (inner_v.width() - g.bubble_len) * 0.5;
-        let x = physics::bubble_offset(g.vial_bend, self.slosh.tilt()).clamp(-travel, travel);
-        let bubble = Rect::from_center_size(vec2(g.vial.x + x, g.vial.y), vec2(g.bubble_len, inner_v.height()));
-        p.fill(&Shape::round_rect(bubble, bubble.height() * 0.5), pal.roles.oled_black);
-        p.stroke(
-            &Shape::round_rect(bubble, bubble.height() * 0.5),
-            pal.primary_text.intensity(0.55),
-            Stroke::rim_px(1.5),
-        );
-    }
-
-    /// One glass layer: the ampoule (a dome that magnifies the gear), the channel (a half rod
-    /// that magnifies the thread, as a lens-front thermometer does), the vial and the two
-    /// pedal tubes.
-    fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom) {
-        let glass = self.glass;
-        let ampoule = [Piece::circle(g.center, g.ampoule_r).dome(g.ampoule_rise, g.ampoule_base)];
-        let channel = [
-            Piece::arc(g.center, g.channel_r, g.channel_half * 2.0, g.start, g.sweep)
-                .dome(g.channel_rise, g.channel_base),
-        ];
-        let vial = [Piece::pill(Rect::from_center_size(g.vial, g.vial_size)).dome(g.vial_size.y * 0.5, 3.0)];
-        let tubes = [
-            Piece::pill(Rect::from_xywh(
-                g.tubes[0] - g.tube_half,
-                g.tube_top,
-                g.tube_half * 2.0,
-                g.tube_bottom - g.tube_top,
-            ))
-            .dome(g.tube_half, 3.0),
-            Piece::pill(Rect::from_xywh(
-                g.tubes[1] - g.tube_half,
-                g.tube_top,
-                g.tube_half * 2.0,
-                g.tube_bottom - g.tube_top,
-            ))
-            .dome(g.tube_half, 3.0),
-        ];
-        p.layer(LayerOptions::glass(0.0), |p| {
-            for pieces in [&ampoule[..], &channel[..], &vial[..], &tubes[..1], &tubes[1..]] {
-                p.fill(&Shape::Blob { pieces, smooth: 0.0 }, glass);
-            }
-        });
-    }
-
-    /// Rank 5: marks etched on the channel's outer glass every 500 rpm (longer every 1000), the
-    /// red zone from the shift point, and the numerals inboard.
-    fn draw_scale(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    /// Rank 5: ticks etched every 500 rpm (longer every 1000), numerals every 1000 (2000 for
+    /// a very high limiter), and the shift zone as a steady hairline outside the track.
+    fn draw_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
         let sig = &self.sig;
-        let span = (sig.max_rpm - sig.idle_rpm).max(1.0);
+        let max = sig.max_rpm.max(1000.0);
         let ink = static_ink(pal.roles.ink);
-        let outer = g.channel_r + g.channel_half - 3.0;
-        let redline = Self::rev_fraction(sig, sig.shift_rpm);
-        // The red zone: a band etched along the outer glass from the shift point.
-        let red_from = g.angle_at(redline);
-        let red_sweep = g.angle_at(1.0) - red_from;
-        if red_sweep * outer >= 1.0 {
-            p.fill(
-                &Shape::arc(g.center, outer - 4.0, 4.0, red_from, red_sweep, Cap::Butt),
-                pal.roles.warning.intensity(0.5),
-            );
-        }
-        let first = ((sig.idle_rpm / 500.0).floor() as i32 + 1).clamp(1, 60);
-        let label = TextStyle::new(self.faces.label, g.numeral_cap)
+        let step = if max > 12_000.0 { 2000 } else { 1000 };
+        let label = TextStyle::new(self.faces.label, NUMERAL_CAP)
             .paint(ink)
             .align(Align::Center, VAlign::CapMiddle);
-        for k in first..(first + 40) {
+        let shift_f = Self::rev_fraction(sig, sig.shift_rpm);
+        let hot = static_ink(pal.shift).lerp(pal.shift, self.cue.level());
+        let label_hot = TextStyle {
+            paint: static_ink(pal.shift).into(),
+            ..label
+        };
+        for k in 1..=80 {
             let rpm = k as f32 * 500.0;
-            let f = (rpm - sig.idle_rpm) / span;
-            if !f.is_finite() || f > 1.0001 {
+            let f = rpm / max;
+            if f > 1.0001 {
                 break;
             }
-            let a = g.angle_at(f);
-            let major = k % 2 == 0;
-            let len = if major { 14.0 } else { 7.0 };
+            let a = Self::track_angle(f);
+            let major = (k * 500) % step == 0;
+            let r0 = if major { TICK_IN } else { TICK_IN + 5.0 };
             p.fill(
-                &Shape::line(
-                    Vec2::polar(g.center, outer - len, a),
-                    Vec2::polar(g.center, outer, a),
-                    if major { 2.0 } else { 1.5 },
-                ),
+                &Shape::line(Vec2::polar(CENTER, r0, a), Vec2::polar(CENTER, TICK_OUT, a), if major { 2.5 } else { 1.5 }),
                 ink,
             );
             if major {
                 let mut s: StackStr<4> = StackStr::new();
-                if core::fmt::Write::write_fmt(&mut s, format_args!("{}", k / 2)).is_ok() {
-                    p.text(Vec2::polar(g.center, g.numeral_r, a), s.as_str(), &label);
+                if core::fmt::Write::write_fmt(&mut s, format_args!("{}", k * 500 / 1000)).is_ok() {
+                    let style = if f >= shift_f { &label_hot } else { &label };
+                    p.text(Vec2::polar(CENTER, NUMERAL_R, a), s.as_str(), style);
                 }
             }
         }
-    }
-
-    /// The end caps (the Blender plate when present, else drawn), the logo on the lower-left one.
-    fn draw_caps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let to_light = Vec2::from_angle(self.light.angle());
-        for (i, c) in g.caps().into_iter().enumerate() {
-            let rect = Rect::from_center_size(c, Vec2::splat(g.cap_r * 2.0));
-            match self.cap_plate {
-                Some(img) => p.fill(&Shape::circle(c, g.cap_r), ImagePaint::new(img, rect)),
-                None => {
-                    // Machined dark metal: a soft lit flank toward the light, a knurled ring.
-                    p.fill(
-                        &Shape::circle(c, g.cap_r),
-                        Gradient::radial(c + to_light * (g.cap_r * 0.35), g.cap_r * 1.4)
-                            .stop(0.0, self.metal.falloff)
-                            .stop(0.5, self.metal.horizon)
-                            .stop(1.0, self.metal.floor),
-                    );
-                    p.stroke(
-                        &Shape::circle(c, g.cap_r - 1.0),
-                        static_ink(pal.roles.rim_specular),
-                        Stroke::rim_px(1.0),
-                    );
-                }
-            }
-            if i == 0 {
-                logo_zone(p, g.logo_zone(), &self.logo, self.faces.wide, LogoVariant::Dial, pal);
-            }
+        let from = Self::track_angle(shift_f);
+        let sweep = Self::track_angle(1.0) - from;
+        if sweep * TRACK_R >= 1.0 {
+            p.fill(&Shape::arc(CENTER, TRACK_R + 17.0, 3.0, from, sweep, Cap::Butt), hot);
         }
     }
 
-    /// Rank 1: the eleven mercury beads. Dark mercury at rest; lit, each mirrors its stage
-    /// colour with a soft halo.
-    fn draw_beads(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    /// Ranks 3 and 4: the liquid in one glass layer (liquid mercury mirroring the studio), its
+    /// oil film multiplied over it, and the thread's steady shift colour past the shift point.
+    fn draw_liquid(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let mut buf = [Piece::circle(Vec2::ZERO, 1.0); fh6_kit::shape::MAX_BLOB_PIECES];
+        let n = self.pieces(&mut buf, true);
+        let pieces = &buf[..n];
+        let metal = self.metal;
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(&Shape::Blob { pieces, smooth: SMOOTH }, metal);
+        });
+        // The oil film: Newton's colours across the drop, down the felt gravity.
+        let down = self.down();
+        let span = TIP_MAX + 8.0;
+        let mut film = Gradient::linear(CENTER - down * span, CENTER + down * span);
+        let g = self.g_rel();
+        for i in 0..8 {
+            let s = i as f32 / 7.0;
+            let nm = physics::film_thickness(s, self.film_t, g);
+            film = film.stop(s, self.film_tint(nm));
+        }
+        p.set_blend(BlendMode::Multiply);
+        p.fill(&Shape::Blob { pieces, smooth: SMOOTH }, film);
+        // Past the shift point the thread's last stretch takes the shift colour, steadily.
+        let shift_f = Self::rev_fraction(&self.sig, self.sig.shift_rpm);
+        let frac = self.rev.value().clamp(0.0, 1.0);
+        if frac > shift_f {
+            let from = Self::track_angle(shift_f);
+            let to = Self::track_angle(frac);
+            p.fill(
+                &Shape::arc(CENTER, TRACK_R, THREAD_W + 2.0, from, to - from, Cap::Butt),
+                pal.shift.lerp(Color::WHITE, 0.2).with_alpha(1.0),
+            );
+        }
+        p.set_blend(BlendMode::Normal);
+    }
+
+    /// Rank 1: the glass boss: a black core where the metal stands back from the glass, the
+    /// lip's softbox line, the rim's highlight, and the gear on the boss.
+    fn draw_boss(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let to_light = self.light.angle();
+        p.fill(&Shape::circle(CENTER, COLLAR_R + 2.0), pal.roles.oled_black.with_alpha(1.0));
+        let plate = self.track.is_some();
+        if !plate {
+            p.stroke(
+                &Shape::circle(CENTER, 0.5 * (BOSS_R + COLLAR_R)),
+                static_ink(pal.roles.hairline.intensity(0.6)),
+                Stroke::rim_px(COLLAR_R - BOSS_R),
+            );
+        }
+        // The metal's lip against the boss: a thin dark ring, then the softbox line facing the
+        // light (RESEARCH.md, "what the lip looks like").
+        p.fill(
+            &Shape::arc(CENTER, COLLAR_R + 5.0, 3.0, to_light - 1.05, 2.1, Cap::Round),
+            pal.roles.ink.intensity(0.72),
+        );
+        p.fill(
+            &Shape::arc(CENTER, BOSS_R - 1.5, 2.0, to_light - 0.6, 1.2, Cap::Round),
+            pal.roles.rim_specular.intensity(0.9),
+        );
+        p.stroke(
+            &Shape::circle(CENTER, BOSS_R),
+            static_ink(pal.roles.rim_specular.intensity(0.7)),
+            Stroke::rim_px(1.5),
+        );
+        self.gear.draw(p, CENTER, self.faces.gear, GEAR_CAP, pal);
+    }
+
+    /// Rank 1: the eleven beads. Dark metal at rest; lit, each is a lit sessile bead that grows
+    /// outward from the middle; past the shift point they coalesce into one bar that strobes.
+    fn draw_beads(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let centre = |i: usize| {
+            let u = (i as f32 - 5.0) / 5.0;
+            vec2(u * 5.0 * BEAD_PITCH, BEAD_Y + BEAD_SAG * u * u)
+        };
+        if self.strip.over_shift() {
+            let level = self.strip.bar_level(pal);
+            let colour = pal.shift.intensity(level);
+            let mut pts = [Vec2::ZERO; BEADS];
+            for (i, pt) in pts.iter_mut().enumerate() {
+                *pt = centre(i);
+            }
+            p.fill(
+                &Shape::Polyline {
+                    points: &pts,
+                    width: 40.0,
+                    closed: false,
+                },
+                colour.intensity(0.18),
+            );
+            p.fill(
+                &Shape::Polyline {
+                    points: &pts,
+                    width: 22.0,
+                    closed: false,
+                },
+                colour,
+            );
+            let line = [pts[0] + vec2(6.0, -5.0), pts[5] + vec2(0.0, -5.0), pts[10] + vec2(-6.0, -5.0)];
+            p.fill(
+                &Shape::Polyline {
+                    points: &line,
+                    width: 3.0,
+                    closed: false,
+                },
+                colour.lerp(Color::WHITE, 0.7).intensity(level.max(0.4)),
+            );
+            return;
+        }
         let to_light = Vec2::from_angle(self.light.angle());
-        for (i, c) in g.bead_centers().into_iter().enumerate() {
-            match self.strip.light(i, pal) {
+        for i in 0..BEADS {
+            let c = centre(i);
+            match self.strip.lights.color_of(i, pal) {
                 Some(colour) => {
-                    let halo = g.bead_r * 2.0;
+                    let order = (i as f32 - 5.0).abs();
+                    let r = BEAD_LIT_R + BEAD_GROW * order;
+                    let halo = r * 2.2;
                     p.fill(
                         &Shape::circle(c, halo),
                         Gradient::radial(c, halo)
@@ -1076,24 +1002,34 @@ impl KineticLiquidMetal {
                             .stop(1.0, colour.with_alpha(0.0).intensity(0.0)),
                     );
                     p.fill(
-                        &Shape::circle(c, g.bead_r),
-                        Gradient::radial(c + to_light * (g.bead_r * 0.35), g.bead_r * 1.35)
-                            .stop(0.0, colour.lerp(pal.roles.ink, 0.35))
-                            .stop(0.45, colour)
-                            .stop(1.0, colour.intensity(0.55)),
+                        &Shape::circle(c, r),
+                        Gradient::radial(c + to_light * (r * 0.35), r * 1.35)
+                            .stop(0.0, colour.lerp(Color::WHITE, 0.6))
+                            .stop(0.35, colour)
+                            .stop(0.8, colour.intensity(0.35))
+                            .stop(1.0, colour.intensity(0.6)),
                     );
                 }
                 None => {
-                    p.fill(&Shape::circle(c, g.bead_r), self.metal.bead(c, g.bead_r, to_light));
+                    p.fill(
+                        &Shape::circle(c, BEAD_DARK_R),
+                        Gradient::radial(c + to_light * (BEAD_DARK_R * 0.4), BEAD_DARK_R * 1.4)
+                            .stop(0.0, static_ink(pal.roles.rim_specular.intensity(0.5)))
+                            .stop(0.6, pal.roles.oled_black.with_alpha(1.0))
+                            .stop(1.0, static_ink(pal.roles.hairline.intensity(0.6))),
+                    );
                 }
             }
         }
     }
 
-    /// Rank 2 and 4: the speed with its unit, the body slip and the longitudinal G.
-    fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        self.speed
-            .draw(p, g.speed, self.faces.speed, g.speed_cap, pal.roles.ink, None);
+    /// Ranks 2 and 4: the speed and its unit, slip, the G figures, the brake column and the logo.
+    fn draw_readouts(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let speed = TextStyle::new(self.faces.speed, SPEED_CAP)
+            .paint(pal.roles.ink)
+            .align(Align::Right, VAlign::CapMiddle)
+            .tabular();
+        p.number(vec2(SPEED_RIGHT, SPEED_Y), self.speed_shown.clamp(0, 999), 3, &speed, None);
         let unit = match self.sig.unit {
             fh6_kit::SpeedUnit::Mph => "MPH",
             fh6_kit::SpeedUnit::Kmh => "KM/H",
@@ -1101,47 +1037,88 @@ impl KineticLiquidMetal {
         let label = TextStyle::new(self.faces.label, self.label_cap)
             .paint(static_ink(pal.roles.ink_label))
             .tracking(self.tracking)
-            .align(Align::Left, VAlign::Baseline);
-        let baseline = g.speed.y + g.speed_cap * 0.5;
-        p.text(vec2(g.speed.x + g.speed_cap * 1.32, baseline), unit, &label);
+            .align(Align::Right, VAlign::Baseline);
+        p.text(vec2(SPEED_RIGHT, UNIT_Y), unit, &label);
 
         // Slip: steps to `caution` above 8°.
-        let slip = self.slip_shown;
+        let slip = self.slip_shown.clamp(0, 99);
         let slip_ink = if slip > 8 {
             pal.roles.caution
         } else {
             pal.roles.ink.intensity(DATA_LEVEL)
         };
-        let value = TextStyle::new(self.faces.metric, g.readout_cap)
+        let deg = TextStyle::new(self.faces.metric, SLIP_CAP * 0.5)
             .paint(slip_ink)
-            .align(Align::Left, VAlign::CapMiddle)
+            .align(Align::Right, VAlign::CapTop);
+        let deg_w = p.measure("°", &deg).width;
+        p.text(vec2(SPEED_RIGHT, SLIP_Y - SLIP_CAP * 0.5), "°", &deg);
+        let value = TextStyle::new(self.faces.metric, SLIP_CAP)
+            .paint(slip_ink)
+            .align(Align::Right, VAlign::CapMiddle)
             .tabular();
-        let r = p.number(vec2(g.readout_x, g.slip_y), slip.clamp(0, 99), 2, &value, None);
-        let deg_style = TextStyle {
-            valign: VAlign::CapTop,
-            cap: g.readout_cap * 0.5,
-            ..value
-        };
-        p.text(vec2(r.max.x + 4.0, g.slip_y - g.readout_cap * 0.5), "°", &deg_style);
-        let micro = TextStyle {
-            valign: VAlign::CapTop,
-            align: Align::Left,
+        let r = p.number(vec2(SPEED_RIGHT - deg_w - 4.0, SLIP_Y), slip, 2, &value, None);
+        let side = TextStyle {
+            valign: VAlign::CapMiddle,
             ..label
         };
-        p.text(vec2(g.readout_x, g.slip_y + g.readout_cap * 0.5 + 12.0), "SLIP", &micro);
+        p.text(vec2(r.min.x - 14.0, SLIP_Y + SLIP_CAP * 0.25), "SLIP", &side);
 
-        // Longitudinal G, signed, in hundredths.
-        let hundredths = self.g_shown.clamp(-399, 399);
-        let mut s: StackStr<8> = StackStr::new();
-        let sign = if hundredths < 0 { "−" } else { "+" };
-        let a = hundredths.unsigned_abs();
-        let _ = core::fmt::Write::write_fmt(&mut s, format_args!("{sign}{}.{:02}", a / 100, a % 100));
-        let gv = TextStyle {
-            paint: pal.roles.ink.intensity(DATA_LEVEL).into(),
-            ..value
+        // The G figures, signed, in hundredths.
+        let micro = TextStyle {
+            align: Align::Left,
+            valign: VAlign::Baseline,
+            ..label
         };
-        p.text(vec2(g.readout_x, g.g_y), s.as_str(), &gv);
-        p.text(vec2(g.readout_x, g.g_y + g.readout_cap * 0.5 + 12.0), "LONG G", &micro);
+        let figure = TextStyle::new(self.faces.metric, READOUT_CAP)
+            .paint(pal.roles.ink.intensity(DATA_LEVEL))
+            .align(Align::Left, VAlign::CapMiddle)
+            .tabular();
+        for (y, name, hundredths, plus) in [
+            (LAT_Y, "LAT G", self.g_lat_shown, false),
+            (LONG_Y, "LONG G", self.g_long_shown, true),
+        ] {
+            p.text(vec2(LEFT_X, y - READOUT_CAP * 0.5 - 14.0), name, &micro);
+            let h = hundredths.clamp(-399, 399);
+            let a = h.unsigned_abs();
+            let sign = if h < 0 {
+                "−"
+            } else if plus {
+                "+"
+            } else {
+                ""
+            };
+            let mut s: StackStr<8> = StackStr::new();
+            if core::fmt::Write::write_fmt(&mut s, format_args!("{sign}{}.{:02}", a / 100, a % 100)).is_ok() {
+                p.text(vec2(LEFT_X, y), s.as_str(), &figure);
+            }
+        }
+
+        // The brake: a slim glass column of the same metal.
+        let column = Rect::from_xywh(BRAKE_X - BRAKE_W * 0.5, BRAKE_TOP, BRAKE_W, BRAKE_BOTTOM - BRAKE_TOP);
+        p.stroke(
+            &Shape::round_rect(column, BRAKE_W * 0.5),
+            static_ink(pal.roles.hairline),
+            Stroke::rim_px(1.5),
+        );
+        let brake = finite(self.sig.brake).clamp(0.0, 1.0);
+        if brake > 0.005 {
+            let inner = column.inset(3.0);
+            let h = inner.height() * brake;
+            let fill = Rect::from_xywh(inner.min.x, inner.max.y - h, inner.width(), h);
+            p.fill(
+                &Shape::round_rect(fill, inner.width() * 0.5),
+                Gradient::linear(vec2(fill.min.x, 0.0), vec2(fill.max.x, 0.0))
+                    .stop(0.0, pal.roles.ink.intensity(0.3))
+                    .stop(0.35, pal.roles.ink)
+                    .stop(1.0, pal.roles.ink.intensity(0.12)),
+            );
+        }
+        let under = TextStyle {
+            align: Align::Center,
+            ..micro
+        };
+        p.text(vec2(BRAKE_X, BRAKE_BOTTOM + 30.0), "BRK", &under);
+        logo_zone(p, LOGO_ZONE, &self.logo, self.faces.wide, LogoVariant::Dial, pal);
     }
 }
 
@@ -1154,84 +1131,63 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 mod tests {
     use super::*;
 
+    fn envelope() -> Rect {
+        Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0)
+    }
+
+    fn inside(r: Rect) -> bool {
+        let env = envelope();
+        r.min.x >= env.min.x && r.min.y >= env.min.y && r.max.x <= env.max.x && r.max.y <= env.max.y
+    }
+
     #[test]
     fn the_zone_table_stays_inside_the_cockpit_envelope() {
-        let g = &COCKPIT;
-        let env = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
-        let inside =
-            |r: Rect| r.min.x >= env.min.x && r.min.y >= env.min.y && r.max.x <= env.max.x && r.max.y <= env.max.y;
-        let outer = g.channel_r + g.channel_half;
-        assert!(inside(Rect::from_center_size(g.center, Vec2::splat(outer * 2.0))));
-        for c in g.bead_centers() {
-            assert!(inside(Rect::from_center_size(c, Vec2::splat(g.bead_r * 2.0))));
+        let track = TRACK_R + 14.0 + 6.0;
+        assert!(inside(Rect::from_center_size(CENTER, Vec2::splat(2.0 * track))));
+        for i in 0..BEADS {
+            let u = (i as f32 - 5.0) / 5.0;
+            let c = vec2(u * 5.0 * BEAD_PITCH, BEAD_Y + BEAD_SAG * u * u);
+            let r = BEAD_LIT_R + BEAD_GROW * 5.0;
+            assert!(inside(Rect::from_center_size(c, Vec2::splat(2.0 * r))), "bead {i}");
         }
-        assert!(inside(Rect::from_center_size(g.vial, g.vial_size)));
-        assert!(inside(Rect::from_xywh(
-            g.tubes[0] - g.tube_half,
-            g.tube_top,
-            1.0,
-            g.tube_bottom - g.tube_top
-        )));
-        assert!(g.readout_x + 140.0 <= env.max.x);
-        // The bead strip is a 40 px band (≤ 42 px strobe strip).
-        assert!(g.bead_sag + 2.0 * g.bead_r <= 42.0);
+        // The coalesced bar is a 40 px band (≤ 42 px strobe strip).
+        const { assert!(BEAD_SAG + 22.0 <= 42.0) };
+        assert!(inside(Rect::from_xywh(BRAKE_X - BRAKE_W, BRAKE_TOP, BRAKE_W * 2.0, BRAKE_BOTTOM + 40.0 - BRAKE_TOP)));
+        assert!(inside(LOGO_ZONE));
+        assert!(SPEED_RIGHT <= envelope().max.x && SPEED_Y - SPEED_CAP * 0.5 >= envelope().min.y);
+        assert!(SLIP_Y + SLIP_CAP * 0.5 <= envelope().max.y);
+        // The track plate is the recipe's sprite.
+        assert!((TRACK_SPRITE - 2.0 * (TRACK_R + 14.0 + 6.0)).abs() < 1e-3);
     }
 
     #[test]
-    fn the_beads_clear_the_channel_and_the_speed_clears_the_ampoule() {
-        let g = &COCKPIT;
-        let outer = g.channel_r + g.channel_half;
-        for c in g.bead_centers() {
-            assert!((c - g.center).length() - g.bead_r > outer + 4.0, "{c:?}");
+    fn the_drop_never_reaches_the_numerals_or_uncovers_the_boss() {
+        const { assert!(TIP_MAX < NUMERAL_R - NUMERAL_CAP * 0.5 - 2.0) };
+        // At the deepest points the body still covers the collar on the far side of a slide.
+        let body = DROP_R * (1.0 - BODY_GIVE * 0.42);
+        assert!(body - SLIDE_MAX > COLLAR_R, "{body}");
+        // The beads clear the track.
+        const { assert!(-(BEAD_Y + BEAD_LIT_R + BEAD_GROW * 5.0) > -CENTER.y + TRACK_R + 14.0) };
+        // Speed and slip clear the track on the right.
+        const { assert!(SPEED_RIGHT - 3.0 * SPEED_CAP * 0.62 > CENTER.x + TRACK_R + 20.0) };
+    }
+
+    #[test]
+    fn the_track_starts_at_150_degrees_and_sweeps_240() {
+        assert!((KineticLiquidMetal::track_angle(0.0) - 150f32.to_radians()).abs() < 1e-6);
+        assert!((KineticLiquidMetal::track_angle(1.0) - 390f32.to_radians()).abs() < 1e-6);
+        // It opens at the bottom: both ends sit below the centre.
+        for f in [0.0, 1.0] {
+            assert!(Vec2::polar(CENTER, TRACK_R, KineticLiquidMetal::track_angle(f)).y > CENTER.y);
         }
-        let speed_top = g.speed.y - g.speed_cap * 0.5;
-        assert!(speed_top > g.center.y + g.ampoule_r + 4.0);
-        assert!(g.speed.y + g.speed_cap * 0.5 < g.vial.y - g.vial_size.y * 0.5);
     }
 
     #[test]
-    fn the_pool_rests_below_the_gear_glyph() {
-        let g = &COCKPIT;
-        let baseline = g.gear.y + g.gear_cap * 0.5;
-        assert!(
-            g.center.y + g.pool_rest > baseline,
-            "the pool surface stands below the glyph"
-        );
-        // Full of drops, the plane rises at most 26 px.
-        let drop = physics::drop_volume(physics::drop_radius(THREAD_R));
-        let full = physics::cap_distance(
-            g.pool_r(),
-            physics::cap_volume(g.pool_r(), g.pool_rest) + POOL_DROPS * drop,
-        );
-        assert!(g.pool_rest - full < 26.0, "{}", g.pool_rest - full);
-    }
-
-    #[test]
-    fn the_gear_sits_where_the_ampoule_dome_tilts_under_22_degrees() {
-        let g = &COCKPIT;
-        // A dome over radius R rising H: h(s) = H √(1 − (1 − s/R)²) along the inset s.
-        let r = g.ampoule_r;
-        let h = g.ampoule_rise;
-        let reach = g.gear_cap * 0.5 + (g.gear - g.center).length();
-        let s = r - reach;
-        let u = s / r;
-        let slope = h / r * (1.0 - u) / (1.0 - (1.0 - u) * (1.0 - u)).max(1e-6).sqrt();
-        assert!(slope.atan().to_degrees() < 22.0, "{}", slope.atan().to_degrees());
-    }
-
-    #[test]
-    fn mercury_mirrors_dark_head_on_and_light_towards_grazing() {
+    fn static_parts_stay_under_the_burn_in_cap() {
         let pal = Palette::family(&Tokens::default(), "fluidGenerative");
-        let metal = LiquidMetal::from_palette(&pal);
-        let black = pal.roles.oled_black.with_alpha(1.0);
-        let head_on = mirrored(&metal, black, 0.0, 1.0).luminance();
-        let strip = mirrored(&metal, black, 32.0f32.to_radians(), 1.0).luminance();
-        assert!(head_on < 0.02 && strip > 0.3, "{head_on} {strip}");
-        // The far side of the light carries no softbox.
-        assert!(mirrored(&metal, black, 32.0f32.to_radians(), -1.0).luminance() < strip * 0.5);
-        // With a stripe behind the bore, head-on mirrors it at mercury's 78%.
-        let stripe = pal.primary.with_alpha(1.0);
-        let seen = mirrored(&metal, stripe, 0.0, 1.0).luminance();
-        assert!((seen / stripe.luminance() - physics::mercury_reflectance(1.0)).abs() < 0.01);
+        for c in [pal.roles.ink, pal.shift, pal.roles.rim_specular, pal.roles.ink_label] {
+            let s = static_ink(c);
+            assert!(s.luminance() * s.a.clamp(0.0, 1.0) <= STATIC_LUMA + 1e-4);
+        }
     }
 }

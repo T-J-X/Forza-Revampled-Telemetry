@@ -178,7 +178,7 @@ A small three-cylinder idles as a slow oval and never gets past nine points. A V
 
 **Design consequences.**
 - Legibility cap: n ≤ 24. On a drop about 400 px across that leaves about 50 px per point, which still reads at 2 m. Only V12s above about 7700 rpm hit it. This is a deliberate change.
-- Lamb ring-down at the new top: n 18 lasts 0.15 s, n 24 lasts 0.084 s. A high-revving big engine settles almost instantly after an upshift, while a small engine wobbles. That is real, and it fits the car.
+- Lamb ring-down at the new top: n 18 lasts 0.15 s, n 24 lasts 0.088 s. A high-revving big engine settles almost instantly after an upshift, while a small engine wobbles. That is real, and it fits the car.
 - The gear void must stay readable at n 24: its radius stays under the inner radius of the crests (R × (1 − a)), the same rule as before.
 - The tach's meniscus is unchanged. It shows the exact rpm whatever n is.
 
@@ -245,3 +245,41 @@ Figure `beads.png` in the project files. Worked here: sessile galinstan beads on
 - At the shift point, neighbouring beads touch and coalesce. Inertial coalescence runs on τ = √(ρR³ ÷ σ): 3.5 ms at R 1 mm, 9.8 ms at 2 mm, 18 ms at 3 mm. Under one 60 Hz frame for the strip's beads, so the strip snaps into one chrome bar. That is the shift cue: an unmistakable change of shape, with no flash and no colour change, which fits the dash's no-flash rule.
 - After the shift, the bar breaks back into beads by the Rayleigh–Plateau instability, fastest at λ = 9.02 a for a free cylinder of radius a. The bead pitch is set from that, so 11 beads come from a bar 99 a long. This is an approximation: a rivulet lying on a non-wetted surface is not a free cylinder, and its exact break-up wavelength differs somewhat. The pitch keeps the free-cylinder value as a design rule.
 - Timings: the coalescence takes one frame; the break-up back into beads is drawn over about 150 ms, ending in the same 11 positions. Rapid shifts never stack: a new shift point while the bar is breaking simply re-merges it.
+
+## Resumed 2026-11-29: what carries over to the oil-slick blob
+
+The thread resumed after the pause of 28 November. The first build on the branch (`a3486a8`) and the Blender end caps (`855fb69`) belong to the retired mercury-thermometer direction. The oil-slick blob keeps this file's physics (hydrostatic tilt, U-tube swing, star modes from the engine's firing frequency, Lamb ring-down, Rayleigh–Plateau satellites, the glass boss, sessile beads, the film's colours) and `physics.rs` with its tests. The channel, ampoule, test tubes and end caps are dropped.
+
+## Five-golden benchmark inspection (DESIGN_BAR §1)
+
+Looked at the shipped goldens `LiquidGlass_02_mid_cruise`, `PorscheAnalog_02_mid_cruise`, `BoschDdu_03_redline_strobe`, `RetroCyber_02_mid_cruise` and `Gt7HoodPro_hood_04_drift_braking` on 2026-11-29, and the Drive `boards/` (the thermometer boards and the grey `blob_geometry` draft of 28 November).
+- **LiquidGlass:** the optics carry the look: clear lenses with thin bright rims on black, the gear magnified under a dome, the rev rod lit under the glass. Taken: the gear on a clear glass boss, light only from reflection and lit data, no fills.
+- **PorscheAnalog:** Blender hardware at full strength: every bezel reads as machined metal at 1:1. Taken: the dish rim and the boss collar must read as rendered objects, not outlines.
+- **BoschDdu:** strict tabular figures and one shift row whose state is unmistakable. Taken: speed in tabular figures, one row of shift beads, with the limiter as the only strobe.
+- **RetroCyber:** real period light sources (phosphor, filaments). Taken: the light in this dash comes from a real source too, the studio the metal mirrors and the interference of the oil film, never painted colour.
+- **Gt7HoodPro:** a strip that stays dark until its alert threshold, and compact detached pieces. Taken: the beads stay dark until their own thresholds; every element floats on its own.
+- **The grey blob draft:** a flat grey star with a separate straight chrome bar. It shows the layout idea (gear in the blob's heart), but it is flat-modern: no film colour, no mirror, and a tach that does not belong to the liquid. The new board replaces it.
+
+## Kit & Prebuild Reuse Gate (KPR1–KPR5, before Penpot)
+
+- `KPR1`: yes. `assets/clusters/kinetic_liquid_metal/prebuild/manifest.json` and `README.md` read; Drive `kinetic_liquid_metal/prebuild/computed/` holds the masters. Used: `liquid_metal_studio_env` (the octahedral environment the metal mirrors, `Environment::Map`), `oil_on_mercury_film` (the film's colour by thickness and cos θ, read on the CPU at load), `mercury_fresnel` (checked against the kit's `Conductor::mercury`, not drawn). Not used: `chrome_matcap`, `mercury_matcap` (the kit's optical metal mirrors the same studio with true normals, which a matcap on a star outline cannot), `liquid_metal_env_band` (for the shared `common::liquid` band shading, which this dash does not use), `chrome_fresnel` and `oil_on_chrome_film` (no chrome part: the tach thread is the same liquid metal).
+- `KPR2`: yes. Kit mapping:
+  - the blob, the tach thread, the satellites and the drips: one `Shape::Blob` (smooth union, at most `MAX_BLOB_PIECES` 64): a ring `Outline::Arc` round the boss, one tapered `Outline::Capsule` per star point, circles for satellites, an `Outline::Arc` for the thread;
+  - the metal: `OpticalGlass::metal(Conductor::mercury())` with `Environment::Map` (fallback `Environment::Studio`), aimed by the G light with `OpticalGlass::aim`; the upshift ring-down as `StandingWaves`;
+  - the oil film: a `Gradient` along the felt G, its stops from the film table, drawn with `BlendMode::Multiply` over the metal (`optics.md` §9 with a metal substrate, added there with its source);
+  - the boss: `OpticalGlass::new(&Dispersion::from_abbe(1.4714, 66.0))` on a dome `Piece`;
+  - the beads: small metal `Shape::Blob` pieces; a capsule bar when they coalesce at the shift point;
+  - springs and hysteresis: `anim::Spring` (tokens `ribbon`, `fluidSlosh`), `Hysteresis` for speed, slip and G figures; `StrobeClock` through `common::shift::LimiterCue` for the bead strobe;
+  - legibility: a `pool` dimming pad under the speed; the car's logo through `CarLogo` and `common::label::logo_zone`.
+- `KPR3`: yes. Reused: `common::hero_gear::HeroGear` (gear swap), `common::speed::TabularSpeed`, `common::label::{logo_zone, micro_label}`, `common::shift::LimiterCue`, `common::VirtualLight`, `review.rs` states and sequence. Not used: `common::liquid` (its tilt law puts longitudinal g under the tilt, see above, and it draws a channel tach this dash no longer has), `housing.rs` (no housing: the real object is a free drop), `glass_plate`, `needle_dial`, `tach.rs` (the tach is the liquid thread itself).
+- `KPR4`: planned (checked before the cloud jobs). Blender through the hero library (`Scene`, `Part::ring`, `Part::dome`, `mat::sapphire`/glass, the studio rig): a watch-glass dish rim and the boss collar. ComfyUI through `hero::sdxl`: one raw-material caustic plate for the black under the drop.
+- `KPR5`: yes. Departures: the thin film on a metal substrate is added to `docs/specs/optics.md` §9 with its source before use. No new kit primitive is needed.
+
+## The layout for the board (cockpit envelope 1440 × 560 from (1200, 1515), anchor (1920, 1835); local px, y down, origin at the anchor)
+
+The catalog's starting numbers (a 900 × 620 blob, a 260° arc of R 470) do not fit the 560 px envelope, so the board scales the same idea to fit and keeps its order:
+- Rank 1: gear on the glass boss at the drop's heart, (0, −24), boss R 84, numeral cap 120; 11 shift beads on a shallow arc above, y ≈ −296, pitch 60.
+- Rank 2: tabular speed at the right, (+470, −20), cap 132, unit below.
+- Rank 3: the tach, a thread of the same liquid metal in an etched 240° groove round the drop, centre (0, −24), R 232, width 16, open at the bottom; the thread's tip is the rpm; numerals 1–9 inside the groove at R 206; on the limiter its tip drips into the drop.
+- Rank 4: the drop, base R 136 at (0, −24), star points from the engine (n 2–24), tips at most R 180; the oil film's bands across it. Left, (−470, −20): longitudinal and lateral G in hundredths, and the brake as a slim liquid column; right under the speed: slip.
+- Rank 5: the dish rim (Blender), the groove's etched ticks, labels, the logo at lower left (−470, +170).
