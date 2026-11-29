@@ -20,11 +20,11 @@
 //!
 //! | Zone | Outline | Centre | Size | Glass (rise / edge / base) | Holds |
 //! |---|---|---|---|---|---|
-//! | Flower | N discs | d from (0, −10) | R 110 | section 14 / 22 / 4 | rank 4: the pool of light under it |
-//! | Core | disc | (0, −10) | r 92, black 0.92 | – | the base of rank 1 |
-//! | Gear lens | disc | (0, −10) | r 98 | dome 34 / whole / 12, second layer | rank 1: the gear, cap 112 (two characters 88), seen about 1.1 times larger |
+//! | Flower | N discs | d from (0, −10) | R 100 | dome 26 / whole / 10 (a shallow lens) | rank 4: the pool of light under it, its 1000 rpm rings |
+//! | Core | disc | (0, −10) | r 80, black 0.92 | – | the base of rank 1 |
+//! | Gear lens | disc | (0, −10) | r 86 | dome 30 / whole / 10, second layer | rank 1: the gear, cap 104 (two characters 80), seen about 1.1 times larger |
 //! | Beads | 10 discs | y −298, x −315..315, step 70 | r 13 | dome 13 / whole / 4 | rank 1: the shift lights, outside-in |
-//! | Limit ring | arc | r 246 round (0, −10), 150° to 390° | 6 wide | – | rank 3: rpm fill, redline, a tick per 1000 rpm, numerals at r 286 |
+//! | Limit ring | arc | r 250 round (0, −10), 150° to 390° | 6 wide | – | rank 3: the rpm fill from idle, the redline, a tick per 1000 rpm outside it, numerals at r 228 inside it, ×1000 at (0, 222) |
 //! | Speed | text | right edge x 600, y −10 | cap 96 | – | rank 2: tabular speed, its unit under it, the rpm readout |
 //! | G lens | disc | (−480, −10) | r 56 | dome 28 / whole / 12 | rank 4: the G light (felt force) |
 //! | Logo zone | rect | (−480, 124) | 240 × 48 | – | rank 5: the car's logo, else the brand or the custom name |
@@ -62,7 +62,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
+    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
     ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed, Spring,
     Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
@@ -92,10 +92,14 @@ const RING_KEEP: f32 = 0.45;
 const RING_PX: f32 = 2.0;
 /// The edge light under every petal's rim on the limiter: its radius inside the outline (px; the
 /// bevel bends it out to the rim), width and brightness.
-const EDGE_INSET: f32 = 5.0;
+const EDGE_INSET: f32 = 14.0;
 const EDGE_PX: f32 = 3.0;
 const EDGE_LEVEL: f32 = 0.85;
 /// Share of the shift colour's light the beads keep in the strobe's dark phase.
+/// The rank-1 lights' bloom: threshold and intensity (the tokens' are 0.7 and 0.8).
+const QUIET_BLOOM: (f32, f32) = (0.75, 0.35);
+/// Share of the key light the clear gear lens keeps: its glint stays off the numeral's strokes.
+const LENS_KEY_SHARE: f32 = 0.35;
 const STROBE_FLOOR: f32 = 0.2;
 /// Added to the strobe's clock (s), so a phase edge that falls on a frame lands the same way
 /// every time (the pilot's `STROBE_LEAD`).
@@ -119,9 +123,8 @@ const MIN_ARC_PX: f32 = 1.0;
 struct Geom {
     center: Vec2,
     petal_r: f32,
-    /// The petals' flat-topped cross-section: rise, bevel and glass under the rim.
+    /// Each petal is a shallow dome (a lens): its rise at the middle, and the glass under its rim.
     petal_rise: f32,
-    petal_bevel: f32,
     petal_base: f32,
     core_r: f32,
     lens_r: f32,
@@ -140,10 +143,11 @@ struct Geom {
     ring_sweep_deg: f32,
     tick_in: f32,
     tick_out: f32,
+    /// The numerals sit inside the ring, between it and the open flower.
     numeral_r: f32,
     numeral_cap: f32,
-    /// Numerals whose centre would sit above this y are left out: the bead row stands there.
-    numeral_top: f32,
+    /// The scale's unit (×1000) under the flower.
+    scale_label_y: f32,
     speed_right: f32,
     speed_y: f32,
     speed_cap: f32,
@@ -159,30 +163,29 @@ struct Geom {
 
 const COCKPIT: Geom = Geom {
     center: vec2(0.0, -10.0),
-    petal_r: 110.0,
-    petal_rise: 14.0,
-    petal_bevel: 22.0,
-    petal_base: 4.0,
-    core_r: 92.0,
-    lens_r: 98.0,
-    lens_rise: 34.0,
-    lens_base: 12.0,
-    gear_cap: 112.0,
-    gear_cap_two: 88.0,
+    petal_r: 100.0,
+    petal_rise: 26.0,
+    petal_base: 10.0,
+    core_r: 80.0,
+    lens_r: 86.0,
+    lens_rise: 30.0,
+    lens_base: 10.0,
+    gear_cap: 104.0,
+    gear_cap_two: 80.0,
     bead_y: -298.0,
     bead_x0: -315.0,
     bead_step: 70.0,
     bead_r: 13.0,
     bead_light_r: 9.5,
-    ring_r: 246.0,
+    ring_r: 250.0,
     ring_w: 6.0,
     ring_start_deg: 150.0,
     ring_sweep_deg: 240.0,
-    tick_in: 253.0,
-    tick_out: 263.0,
-    numeral_r: 286.0,
-    numeral_cap: 24.0,
-    numeral_top: -250.0,
+    tick_in: 257.0,
+    tick_out: 267.0,
+    numeral_r: 228.0,
+    numeral_cap: 22.0,
+    scale_label_y: 222.0,
     speed_right: 600.0,
     speed_y: -10.0,
     speed_cap: 96.0,
@@ -274,6 +277,18 @@ fn backlash(held: f32, raw: f32, band: f32) -> f32 {
         held.clamp(raw - band * 0.5, raw + band * 0.5)
     } else {
         held
+    }
+}
+
+/// A soft bloom for the rank-1 lights (the beads, the gear on the limiter): only their cores
+/// bloom, gently, so the halo stays inside the envelope.
+fn quiet_bloom() -> LayerOptions {
+    LayerOptions {
+        bloom: Some(Bloom {
+            threshold: QUIET_BLOOM.0,
+            intensity: QUIET_BLOOM.1,
+        }),
+        ..LayerOptions::default()
     }
 }
 
@@ -655,6 +670,7 @@ impl Cluster for VisionPetals {
         self.glass = glass;
         self.clear = glass;
         self.clear.absorption = [absorption_coefficient(op.clarity, op.tint_depth); 3];
+        self.clear.light = self.clear.light.map(|l| l * LENS_KEY_SHARE);
         self.underside = 1.0 - normal_reflectance(glass.ior[1]);
     }
 
@@ -713,8 +729,11 @@ impl VisionPetals {
         let start = deg(g.ring_start_deg);
         let sweep = deg(g.ring_sweep_deg);
         let red = (sig.shift_rpm / max).clamp(0.0, 1.0);
-        let rf = if sig.rpm.is_finite() {
-            (sig.rpm / max).clamp(0.0, 1.0)
+        // The rpm through the opening's backlash: the engine's bounce on the limiter leaves the
+        // fill still. The fill starts at idle, so nothing in it is lit at every rpm.
+        let rf = (self.rev_rpm / max).clamp(0.0, 1.0);
+        let idle = if sig.idle_rpm.is_finite() {
+            (sig.idle_rpm / max).clamp(0.0, red)
         } else {
             0.0
         };
@@ -730,10 +749,10 @@ impl VisionPetals {
             );
         }
         let cool = rf.min(red);
-        if long_enough(cool) {
-            let head = (0.06_f32).min(cool);
+        if long_enough(cool - idle) {
+            let head = (0.06_f32).min(cool - idle);
             p.fill(
-                &Shape::arc(g.center, g.ring_r, g.ring_w, start, sweep * (cool - head), Cap::Round),
+                &Shape::arc(g.center, g.ring_r, g.ring_w, start + sweep * idle, sweep * (cool - head - idle), Cap::Round),
                 pal.primary.intensity(0.5),
             );
             let (h0, h1) = (
@@ -753,8 +772,7 @@ impl VisionPetals {
                 roles.warning,
             );
         }
-        // A tick and a numeral every 1000 rpm. The numerals over the top are left out: the bead
-        // row stands there.
+        // A tick outside the ring and a numeral inside it every 1000 rpm.
         let label = static_ink(roles.ink);
         let numeral = TextStyle::new(self.faces.metric, g.numeral_cap)
             .paint(label)
@@ -782,10 +800,13 @@ impl VisionPetals {
                 ink,
             );
             let at = Vec2::polar(g.center, g.numeral_r, a);
-            if at.y >= g.numeral_top {
-                p.number(at, k as i64, 1 + u8::from(k >= 10), if over { &hot } else { &numeral }, None);
-            }
+            p.number(at, k as i64, 1 + u8::from(k >= 10), if over { &hot } else { &numeral }, None);
         }
+        let unit = TextStyle::new(self.faces.label, self.label_cap)
+            .paint(label)
+            .tracking(self.tracking)
+            .align(Align::Center, VAlign::CapMiddle);
+        p.text(vec2(g.center.x, g.scale_label_y), "{d7}1000", &unit);
     }
 
     /// Rank 4, under the glass: the pool of light (the union of the petal discs, brighter at the
@@ -795,8 +816,8 @@ impl VisionPetals {
         let level = self.pool.value().clamp(0.0, 1.0);
         let reach = 2.0 * g.petal_r + 8.0;
         let pool = Gradient::radial(g.center, reach)
-            .stop(0.0, pal.primary.intensity(level))
-            .stop(0.55, pal.primary.intensity(level * (0.5 + 0.5 * POOL_EDGE)))
+            .stop(0.0, pal.secondary.intensity(level))
+            .stop(0.5, pal.primary.intensity(level * (0.5 + 0.5 * POOL_EDGE)))
             .stop(1.0, pal.primary.intensity(level * POOL_EDGE));
         for c in petals {
             p.fill(&Shape::circle(*c, g.petal_r - 1.0), pool);
@@ -828,23 +849,22 @@ impl VisionPetals {
         });
         let heat = self.cue.level();
         if heat > 0.01 {
-            p.layer(LayerOptions::bloom(), |p| {
-                let edge = pal.shift.intensity(EDGE_LEVEL * heat);
-                for c in petals {
-                    p.stroke(
-                        &Shape::circle(*c, (g.petal_r - EDGE_INSET).max(1.0)),
-                        edge,
-                        Stroke::new(EDGE_PX),
-                    );
-                }
-            });
+            // Not bloomed: the rims carry it, and a bloom of five rings would spill past the envelope.
+            let edge = pal.shift.intensity(EDGE_LEVEL * heat);
+            for c in petals {
+                p.stroke(
+                    &Shape::circle(*c, (g.petal_r - EDGE_INSET).max(1.0)),
+                    edge,
+                    Stroke::new(EDGE_PX),
+                );
+            }
         }
     }
 
     /// Rank 1: the light under each bead (`common::ShiftLights` owns the stages, the fill order
     /// and the strobe). An unlit bead is clear glass over black.
     fn draw_beads(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        p.layer(LayerOptions::bloom(), |p| {
+        p.layer(quiet_bloom(), |p| {
             for i in 0..BEADS {
                 if let Some(color) = self.strip.light(i, pal) {
                     let c = g.bead_center(i);
@@ -897,7 +917,7 @@ impl VisionPetals {
         let glass = self.glass;
         let mut pieces = [Piece::circle(Vec2::ZERO, 1.0); MAX_PETALS];
         for (piece, c) in pieces.iter_mut().zip(petals) {
-            *piece = Piece::circle(*c, g.petal_r).section(g.petal_rise, g.petal_bevel, g.petal_base);
+            *piece = Piece::circle(*c, g.petal_r).dome(g.petal_rise, g.petal_base);
         }
         let mut beads = [Piece::circle(Vec2::ZERO, 1.0); BEADS];
         for (i, piece) in beads.iter_mut().enumerate() {
@@ -953,7 +973,7 @@ impl VisionPetals {
         self.gear.draw(p, g.center, self.faces.gear, cap, pal);
         let heat = self.cue.level();
         if heat > 0.01 {
-            p.layer(LayerOptions::bloom(), |p| {
+            p.layer(quiet_bloom(), |p| {
                 let c = self.gear.color(pal).fade(0.35 * heat);
                 self.gear.draw_with(p, g.center, self.faces.gear, cap, c);
             });
@@ -997,13 +1017,14 @@ impl VisionPetals {
             .paint(roles.ink.intensity(DATA_LEVEL))
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
-        p.number(
-            vec2(g.speed_right - label_w - 12.0, g.rpm_y),
-            self.rpm_shown,
-            5,
-            &rpm_style,
-            None,
-        );
+        // To the nearest 100 the last two figures are always 0: a static part, drawn in the static
+        // ink, so only the figures that change are bright.
+        let zeros_style = TextStyle { ..rpm_style }.paint(label_ink);
+        let zeros = p.text(vec2(g.speed_right - label_w - 12.0, g.rpm_y), "00", &zeros_style);
+        let hundreds = self.rpm_shown / 100;
+        if hundreds > 0 {
+            p.number(vec2(zeros.min.x, g.rpm_y), hundreds, 3, &rpm_style, None);
+        }
         let g_label = TextStyle::new(self.faces.label, self.label_cap)
             .paint(label_ink)
             .tracking(self.tracking)
@@ -1154,16 +1175,18 @@ mod tests {
         let r0 = normal_reflectance(Dispersion::SAPPHIRE.primaries()[1]);
         assert!((r0 - 0.0770).abs() < 5e-4, "{r0}");
         let sigma = absorption_coefficient(0.96, 80.0);
-        let top = (1.0 - r0) * (-sigma * 16.0).exp();
+        // The light under a petal crosses its dome at the middle: rise plus base.
+        let path = COCKPIT.petal_rise + COCKPIT.petal_base;
+        let top = (1.0 - r0) * (-sigma * path).exp();
         let t2 = (1.0 - r0) * top;
         // One petal is exactly both faces.
         assert!((stack_transmission(1, r0, top) - t2).abs() < 1e-6);
         // The undersides alone: two petals pass the square of one.
         assert!(((1.0 - r0).powi(2) - (1.0 - r0) * (1.0 - r0)).abs() < 1e-7);
-        // The drawn stack of two is within 0.7 points of T2², of three within 1.7.
-        assert!((stack_transmission(2, r0, top) - t2 * t2).abs() < 0.007);
-        assert!((stack_transmission(3, r0, top) - t2.powi(3)).abs() < 0.017);
-        for (k, want) in [(1, 0.845), (2, 0.708), (3, 0.587), (4, 0.480)] {
+        // The drawn stack of two is within 0.8 points of T2², of three within 2.1.
+        assert!((stack_transmission(2, r0, top) - t2 * t2).abs() < 0.008);
+        assert!((stack_transmission(3, r0, top) - t2.powi(3)).abs() < 0.021);
+        for (k, want) in [(1, 0.836), (2, 0.692), (3, 0.565), (4, 0.453)] {
             assert!((stack_transmission(k, r0, top) - want).abs() < 0.002, "k {k}");
         }
         // Every extra petal passes less light: the depths read.
@@ -1187,15 +1210,13 @@ mod tests {
         }
         inside(Rect::from_center_size(g.g_lens, Vec2::splat(2.0 * g.g_lens_r)), "G lens");
         inside(g.logo_zone(), "logo zone");
-        // The ring's ticks, and the numerals that are drawn.
+        // The ring's ticks and its numerals.
         for k in 0..=9 {
             let a = deg(g.ring_start_deg + g.ring_sweep_deg * k as f32 / 9.0);
             let tick = Vec2::polar(g.center, g.tick_out, a);
             assert!(env.contains(tick), "tick {tick:?}");
             let at = Vec2::polar(g.center, g.numeral_r, a);
-            if at.y >= g.numeral_top {
-                inside(Rect::from_center_size(at, Vec2::splat(g.numeral_cap * 1.6)), "numeral");
-            }
+            inside(Rect::from_center_size(at, Vec2::splat(g.numeral_cap * 1.6)), "numeral");
         }
         // Speed: three digits of cap 96 left of its right edge.
         inside(
@@ -1210,9 +1231,14 @@ mod tests {
         let ring_top = g.center.y - g.tick_out;
         assert!(g.bead_y + g.bead_r < ring_top, "beads overlap the ticks");
         assert!(2.0 * g.petal_r + SHEAR_PX_PER_G[1] * G_LIMIT < g.ring_r - g.ring_w, "flower reaches the ring");
-        // The speed and the G lens clear the drawn numerals.
-        assert!(g.speed_right - 3.0 * 0.6 * g.speed_cap / 0.7 > g.center.x + g.numeral_r + g.numeral_cap);
-        assert!(g.g_lens.x + g.g_lens_r < g.center.x - g.numeral_r - g.numeral_cap);
+        // The numerals sit between the open flower and the ring (a figure reaches 0.8 of its cap
+        // from its centre, corner to corner).
+        let open = 2.0 * g.petal_r + SHEAR_PX_PER_G[1] * G_LIMIT;
+        assert!(g.numeral_r - 0.8 * g.numeral_cap > open, "numerals under the open flower");
+        assert!(g.numeral_r + 0.8 * g.numeral_cap < g.ring_r - g.ring_w * 0.5, "numerals on the ring");
+        // The speed and the G lens clear the ring's ticks.
+        assert!(g.speed_right - 3.0 * 0.6 * g.speed_cap / 0.7 > g.center.x + g.tick_out);
+        assert!(g.g_lens.x + g.g_lens_r < g.center.x - g.tick_out);
     }
 
     #[test]
