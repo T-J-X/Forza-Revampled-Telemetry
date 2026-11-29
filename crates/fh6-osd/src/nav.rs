@@ -727,4 +727,40 @@ mod tests {
         assert!(o.changed);
         assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(before, 1));
     }
+
+    #[test]
+    fn weather_choice_steps_once_per_press_and_ignores_abxy() {
+        let mut r = Rig::new();
+        r.cfg.cockpit_hud_style = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::Weather, &r.cfg, &r.fit));
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Auto);
+
+        // Hold RIGHT well past REPEAT_DELAY: RowKind::Choice must step once (fire.first guard).
+        let o = r.frame(0, RIGHT, 0);
+        assert!(o.changed);
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        for t in (16..1000).step_by(16) {
+            let o = r.frame(t, 0, 0);
+            assert!(!o.changed, "held repeat at {t}ms must not step Choice");
+        }
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        r.frame(1016, 0, RIGHT);
+
+        // Manual-transmission lock bits (0xF000 = A/B/X/Y) never alter cfg.weather.
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000, 0xF000].into_iter().enumerate() {
+            let o = r.tap(1100 + i as u64 * 100, b);
+            assert!(!o.changed, "button {b:#06x} must not change weather");
+            assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        }
+
+        // ABXY held with RIGHT: only RIGHT counts, and still steps once without repeat.
+        let o = r.frame(2000, RIGHT | 0xF000, 0);
+        assert!(o.changed);
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Rain);
+        for t in (2016..2600).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed);
+        }
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Rain);
+    }
 }

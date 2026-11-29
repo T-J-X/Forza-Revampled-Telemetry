@@ -38,7 +38,7 @@ mod osd;
 mod states;
 
 use fh6_clusters::{catalog, registry};
-use fh6_core::{AppConfig, CarDatabase};
+use fh6_core::{AppConfig, CarDatabase, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -75,6 +75,8 @@ struct Args {
     no_timing: bool,
     car: i32,
     no_assets: bool,
+    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
+    logo_zone: LogoZone,
 }
 
 /// Reads the arguments after the program's name.
@@ -90,6 +92,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         no_timing: false,
         car: DEFAULT_CAR,
         no_assets: false,
+        logo_zone: LogoZone::Brand,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -109,9 +112,13 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--car needs an ordinal")?;
                 args.car = value.parse().map_err(|e| format!("--car {value:?}: {e}"))?;
             }
+            "--logo-zone" => {
+                let value = it.next().ok_or("--logo-zone needs Brand, Name or Both")?;
+                args.logo_zone = value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--no-assets]"
+                    "preview-export [--fit] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -195,7 +202,11 @@ fn run() -> Result<()> {
         None
     };
     let car = if args.no_assets { 0 } else { args.car };
-    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car);
+    // As the app hands it to the dashes (`CarLogo::show`): `Name` empties the brand.
+    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car).with_zone(args.logo_zone);
+    if args.logo_zone != LogoZone::Brand {
+        println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
+    }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
             &ctx,
@@ -505,6 +516,7 @@ fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDat
         brand_name: choice.brand_name,
         custom_name,
         loading: false,
+        zone: LogoZone::Brand,
     };
     if let Some(why) = why_not {
         println!("{}", no_logo_line(&choice.car, why, &logo));
@@ -623,6 +635,7 @@ mod tests {
             brand_name: choice.brand_name.clone(),
             custom_name: DRIVER_NAME.to_string(),
             loading: false,
+            zone: LogoZone::Brand,
         };
         no_logo_line(&choice.car, why, &names)
     }

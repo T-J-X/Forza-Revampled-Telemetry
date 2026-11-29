@@ -190,7 +190,7 @@ impl Gear {
     }
 }
 
-pub use fh6_core::config::{PowerUnit, SpeedUnit};
+pub use fh6_core::config::{LogoZone, PowerUnit, SpeedUnit};
 
 /// Telemetry decoded and smoothed for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -337,6 +337,29 @@ pub struct Logo {
     /// with its own code draws nothing in it while this is set; [`crate::logo::draw`] does so
     /// by itself.
     pub loading: bool,
+    /// What the zone shows (`LogoZone` in the config): the brand, the custom name, or the brand
+    /// with the name on a line under it. [`crate::logo::draw`] follows it. A host that fills the
+    /// logo with [`crate::logo::CarLogo`] (or [`Logo::with_zone`]) also empties the brand's
+    /// image and name for [`LogoZone::Name`], so a dash that draws its logo zone with its own
+    /// code shows the custom name through its usual fallback.
+    pub zone: LogoZone,
+}
+
+impl Logo {
+    /// The logo as a host hands it to the clusters for `zone`. For [`LogoZone::Name`] with a
+    /// custom name, the brand's image and name are emptied (no allocation) and nothing is
+    /// awaited, so every dash's fallback (image, else brand name, else custom name) reaches the
+    /// custom name. Without a custom name, or for the other options, only [`Logo::zone`] is set.
+    #[must_use]
+    pub fn with_zone(mut self, zone: LogoZone) -> Self {
+        self.zone = zone;
+        if zone == LogoZone::Name && !self.custom_name.trim().is_empty() {
+            self.image = None;
+            self.brand_name.clear();
+            self.loading = false;
+        }
+        self
+    }
 }
 
 /// Fonts chosen for this frame (tokens roles, or the user's choice for `display`).
