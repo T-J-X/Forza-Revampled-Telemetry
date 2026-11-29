@@ -104,8 +104,6 @@ const GHOST_8: f32 = 0.03;
 const UNLIT_LENS: f32 = 22.0 / 255.0;
 /// The lit pods' share of the tokens' bloom intensity (an LED behind a lens).
 const POD_BLOOM: f32 = 0.4;
-/// The gear's share of the tokens' bloom intensity.
-const GEAR_BLOOM: f32 = 0.5;
 /// Labels (RPM x1000, POWER, PEDALS) as seen on screen.
 const LABEL_ALPHA: f32 = 0.47;
 /// Units (KM/H, KW) as seen on screen.
@@ -944,8 +942,8 @@ impl ValkyrieLmp1 {
         let f = frac(sig.rpm).clamp(0.0, 1.0);
         if f > 1e-3 {
             let lit = if limiter { roles.ink } else { pal.primary };
+            // No halo: an OLED pixel does not bloom (Race Dash: no ornamental glow).
             let arc = Shape::arc(g::DIAL_C, g::DIAL_R, g::DIAL_W, start, sweep * f, Cap::Butt);
-            p.glow(&arc, lit, Glow::new(10.0, 0.3));
             p.fill(&arc, lit);
         }
         // Ticks every 500 rpm, majors every thousand.
@@ -975,18 +973,9 @@ impl ValkyrieLmp1 {
     /// Gear, speed and power.
     fn draw_readouts(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        // The gear blooms at a reduced share so its halo stays off the RPM label and the lamps
-        // (direction check: the full bloom washed over them).
-        let bloom = LayerOptions {
-            bloom: Some(Bloom {
-                threshold: p.tokens().glow.bloom_threshold,
-                intensity: p.tokens().glow.bloom_intensity * GEAR_BLOOM,
-            }),
-            ..LayerOptions::default()
-        };
-        p.layer(bloom, |p| {
-            self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
-        });
+        // The gear is plain pixels on the screen, without bloom: an OLED pixel does not bloom
+        // (Race Dash: no ornamental glow; the direction check's halo over the RPM label is gone).
+        self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
         self.speed.draw(
             p,
             g::SPEED,
