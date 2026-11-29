@@ -319,3 +319,9 @@ Two glass layers: the petals, beads and G lens in the first; then the black core
 - `KPR3`: yes. `common::{ShiftLights, VirtualLight}`, `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::shift::LimiterCue`; `review::sequence_frame` for the motion check. No housing (`housing.rs` has none for this dash). No race page: the dash shows no lap data.
 - `KPR4`: planned. The recipe calls the hero library and follows the `liquid_glass` recipe's pattern rather than reusing its plate: CLUSTER_PROMPT asks for a bespoke ComfyUI and a bespoke Blender asset, so this dash makes its own calm room (section 8's first two LIBRARY GAP lines) instead of reusing seed 77203.
 - `KPR5`: one departure, written up: the stacked-floating-pieces rule (section 12), added to `docs/specs/optics.md` with its source before use. The petal blank's normal and thickness bake (section 8, third LIBRARY GAP) is not needed: the petal is the kit's flat-topped section computed from its outline.
+
+### 13.1 Changes from the board while coding (2026-11-29)
+
+- **The ghost petal is dropped** (section 5, item 1 (a)). The new petal unfolds out of petal 0, its neighbour across the ring: the pitch moves from 360° ÷ (N − 1) to 360° ÷ N, and with the old pitch petal N − 1 sits exactly on petal 0 (unit test). At the shift point the flower has turned by one pitch, so the slot where a ghost of petal N + 1 would show is always under an existing petal; a ghost there cannot be seen. The shift point is shown by the held-still flower, the steady edge light in the `shift` colour under every rim and the beads.
+- **Gear lens:** r 98, a dome 44 high on a 15 px base (the pilot's ratios, about ×1.13), gear cap 112 (92 for "10"); the black core r 92 covers what the lens shows of the middle.
+- **The 1000 rpm rings** in the pool of light are multiplies (`BlendMode::Multiply` keeps 45%), so they show only where light lies, and the petal rims bend them: the lensing has detail to show.
