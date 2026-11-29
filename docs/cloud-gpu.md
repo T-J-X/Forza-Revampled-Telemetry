@@ -81,6 +81,13 @@ One pod without a card, for work that needs memory and cores rather than a GPU. 
 - **It is no member of the GPU pool.** It has its own record (`state-cpu.json`) and name (`asset-forge-cpu`), so `cloud down`, adoption and replacement never touch it, and it needs no cloud lock. `cloud status` shows it.
 - **It costs from the same $50.** Runpod bills CPU and GPU pods together, and the budget counts the CPU pod while it is up and books it in the spend log when it ends. A GPU pod that starts while it is up gets the shorter lifetime that leaves room for it.
 - **The same guards as a GPU pod:** the price cap; a lifetime of `--hours` (at most 24), or less when the rest of the budget pays for less, enforced by its own watchdog from a deadline set at creation; and it deletes itself after 20 minutes with no SSH connection open and no command from this PC.
+- **Container disk:** Runpod allows a CPU pod 10 GB per vCPU, so `cloud cpu up` asks for 30 GB or 10 GB per vCPU, whichever is less. `--no-volume` leaves the network volume off.
+
+Measured on 2026-11-29, 20:28 to 20:47 UTC (the writers' pilot):
+
+- Runpod's catalog listed `cpu3c`, `cpu3g` and `cpu3m` as in stock (HIGH or MEDIUM) in EU-RO-1, yet every pod of 4 or 8 vCPUs was refused ("There are no longer any instances available"), with the volume and without it. A 2 vCPU `cpu3c` pod (4 GB, $0.06 an hour) started each time, with the volume mounted at `/workspace` too.
+- From the command to sshd answering: under a minute. Installing Chrome, Xvfb and Node on it: 25 s.
+- The two pilot pods cost $0.008 and $0.001.
 
 ## Measured on 2026-11-27
 
