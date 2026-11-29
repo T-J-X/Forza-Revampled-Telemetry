@@ -46,8 +46,8 @@ gpu-lock: the first-come-first-served queue for the GPU lock files (SKILLS.md se
       Who holds each lock file, and who waits, in order.
 
 The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to three pods with
-two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-6.lock); the penpot lane is the four
-local Penpot MCP copies (penpot-1.lock to penpot-4.lock: slot n is the MCP server penpot-n;
+two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-6.lock); the penpot lane is the eight
+local Penpot MCP copies (penpot-1.lock to penpot-8.lock: slot n is the MCP server penpot-n;
 docs/design/PENPOT.md). Without --lane, wait, release and cancel look at the GPU lanes only, and
 status shows every lane. The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
 and release is gpu-queue\\log.txt there.
