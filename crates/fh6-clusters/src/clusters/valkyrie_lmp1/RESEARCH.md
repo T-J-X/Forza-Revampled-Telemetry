@@ -153,3 +153,18 @@ The decoder now reads all 88 fields, including `tyre_slip_ratio`, `tyre_temp`, `
 | `fuel` | Not used: FH6 has no fuel strategy in free roam, and the real screen shows none. | No. |
 
 The rev tunnel and the friction circle (the board v2 replacements for the dropped parts) stay: they are data-driven and they are on the board. The plan above adds to them; it does not bring back the lap-delta crown or the sector strip.
+
+## Fifth pass, 29 Nov: the reference photos, seen at last
+
+From the PC the replica review's images load (the earlier container's proxy refused them). Two of them settle points that stayed open. They were looked at in the browser and not copied into the repo.
+
+| Picture | What it shows | Source |
+|---|---|---|
+| The real car's cockpit (Aston Martin's press interior photo, reproduced in the review, image 13) | The wheel screen: a **large white gear "N" inside a round arc** that wraps about three quarters of the way round it, with red ticks, and a ghosted "R" under the N; two small round C–H gauges (oil and water) on the left; large outlined digits labelled mph and rpm on the right; segmented bars top right; a status strip, an odometer and a clock along the bottom. The wheel face round the screen is **marbled silver-grey forged carbon**; the **Start/Stop button, the paddles and the rotaries beside the screen are gold**. | https://www.tweaktown.com/reviews/11650/simagic-aston-martin-valkyrie-steering-wheel/index.html (image 13) |
+| The replica's "official Valkyrie dashboard" (image 40) | A round **blue** rev counter with a dark patterned dial face, numerals 0 to 12 inside the ring from lower left to lower right, a red end zone, speed in km/h at the centre and the gear in an "R N 1" strip at the dial's foot; temperature arc bars at both sides, ABS and TC status on the left. | same review (image 40) |
+
+What this changes, checked against the dash:
+- **Confirmed:** the gear at the centre of a round arc (the real car's screen), the round counter numbered to 12 and the blue colour (the replica and evo's "blue shift-lights"), the speed beside the gear (the real car's digits sit right of the arc; the dash's speed sits left, where the dial leaves room in a 940 px window; logged as a deliberate change), ABS and TC on the screen.
+- **Changed:** the encoder rings go from maroon to **gold anodised**, as the real wheel's rotaries (recipe `GOLD_ANODISE`, board v3 note "GOLD").
+- **Confirmed for the material:** the face is visibly marbled forged carbon, so F1 ("reads as carbon at full frame") is the right bar; the build-1 face, flat grey, failed it and was rebuilt.
+- **Not taken:** the ghosted neighbour gear (the real "R" under the "N", the replica's "R N 1" strip): next to a cap-168 gear it would add a second large glyph at rank 1; the dash keeps one gear. The two C–H gauges and the segmented bars: oil and water temperature, fuel and battery are not sent (temperature) or not used (fuel, RESEARCH.md fourth pass), so they stay dropped, as the board v2 replacements say. The replica's speed-in-the-centre layout: the real car's screen puts the gear there, and the house rank order agrees.

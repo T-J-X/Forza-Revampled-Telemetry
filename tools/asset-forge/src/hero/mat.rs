@@ -202,7 +202,9 @@ pub fn carbon(tow: f32) -> Mat {
 
 /// Forged (chopped-fibre) carbon under a mirror clear coat, from a seamless texture (the ComfyUI
 /// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
-/// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Without the file the
+/// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
+/// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
+/// (the base-colour range, default 0.006 to 0.06). Without the file the
 /// Blender side falls back to the procedural twill of [`carbon`].
 #[must_use]
 pub fn forged(texture: &str, tile_px: f32) -> Mat {

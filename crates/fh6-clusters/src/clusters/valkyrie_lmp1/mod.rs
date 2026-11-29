@@ -59,7 +59,7 @@
 //! | Z3 | rev tunnel | 7 rings round the dial centre, r 34..116 (power law 1.5) |
 //! | Z1 | gear | cap middle (0, 12), cap 168 |
 //! | Z2 | speed | cap middle (−337, 12), cap 104; unit cap top at y 74 |
-//! | Z4 | friction circle | centre (−337, 150), r 34 = 1.5 g |
+//! | Z4 | friction circle | centre (−337, 150), r 34 = 2.5 g, faint rings at 1 g and 2 g |
 //! | Z4 | power | right edge x 404, cap middle −64, cap 56 |
 //! | Z4 | trace | x 236..450, y 18..132 |
 //! | Z5 | lamps | 88 × 36 at (±58, 166) |
@@ -131,8 +131,14 @@ const TUNNEL_LIT: [f32; 2] = [0.14, 0.50];
 const TUNNEL_UNLIT: f32 = 0.06;
 /// See [`TUNNEL_LIT`].
 const TUNNEL_LIMITER: f32 = 0.42;
-/// Friction circle: full scale (g), the comet's samples and span (s).
-const FC_FULL_G: f32 = 1.5;
+/// Friction circle: full scale (g), the faint reference rings (g), the comet's samples and span
+/// (s). The Valkyrie pulls about 2 g on road tyres (RESEARCH.md, third pass), so the rim is 2.5 g
+/// and the dot pins only on a hard impact.
+const FC_FULL_G: f32 = 2.5;
+/// See [`FC_FULL_G`].
+const FC_RINGS_G: [f32; 2] = [1.0, 2.0];
+// The reference rings sit inside the rim, smallest first.
+const _: () = assert!(FC_RINGS_G[0] < FC_RINGS_G[1] && FC_RINGS_G[1] < FC_FULL_G);
 /// See [`FC_FULL_G`].
 const COMET: usize = 8;
 /// See [`FC_FULL_G`].
@@ -267,7 +273,7 @@ mod g {
     pub const TUNNEL_R: [f32; 2] = [34.0, 116.0];
     /// See [`TUNNEL_RINGS`].
     pub const TUNNEL_POW: f32 = 1.5;
-    /// The friction circle: centre, radius (1.5 g) and the label's left edge offset.
+    /// The friction circle: centre, radius (2.5 g) and the label's left edge offset.
     pub const FC: Vec2 = vec2(-337.0, 150.0);
     /// See [`FC`].
     pub const FC_R: f32 = 34.0;
@@ -821,10 +827,12 @@ impl ValkyrieLmp1 {
         let c = g::FC;
         let r = g::FC_R;
         p.fill(&Shape::ring(c, r, 1.5), roles.ink.with_alpha(on_screen(0.14)));
-        p.fill(
-            &Shape::ring(c, r / FC_FULL_G, 1.0),
-            roles.ink.with_alpha(on_screen(0.07)),
-        );
+        for ring_g in FC_RINGS_G {
+            p.fill(
+                &Shape::ring(c, r * ring_g / FC_FULL_G, 1.0),
+                roles.ink.with_alpha(on_screen(0.07)),
+            );
+        }
         p.fill(
             &Shape::line(c - vec2(r, 0.0), c + vec2(r, 0.0), 1.0),
             roles.ink.with_alpha(on_screen(0.07)),

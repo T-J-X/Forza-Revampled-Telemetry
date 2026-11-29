@@ -238,7 +238,7 @@ def mat_forged(d, tex):
     met = node(nt, 'ShaderNodeMapRange', clamp=True)
     lk(nt, bw.outputs[0], met.inputs['Value'])
     met.inputs['To Min'].default_value = 0.2
-    met.inputs['To Max'].default_value = 0.85
+    met.inputs['To Max'].default_value = d.get('sparkle', 0.85)
     lk(nt, met.outputs['Result'], bs.inputs['Metallic'])
     ro = node(nt, 'ShaderNodeMapRange', clamp=True)
     lk(nt, bw.outputs[0], ro.inputs['Value'])
@@ -246,7 +246,7 @@ def mat_forged(d, tex):
     ro.inputs['To Max'].default_value = d.get('rough', 0.42) * 0.55
     lk(nt, ro.outputs['Result'], bs.inputs['Roughness'])
     bump(nt, bs, bw.outputs[0], 0.25, 0.8)
-    setin(bs, 'Coat Weight', 1.0)
+    setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m
 

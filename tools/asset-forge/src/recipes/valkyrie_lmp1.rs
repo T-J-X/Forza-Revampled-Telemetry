@@ -11,7 +11,7 @@
 //! - **Wheel face (Blender, Cycles, the hero library):** the Valkyrie's carbon steering-wheel face
 //!   as the cluster's hardware: the angled-shoulder yoke in forged carbon, the OLED window's
 //!   cover glass, the anodised partition of the eight centre shift lights and the two shoulder
-//!   pods, ten unlit LED lens caps, and the two shoulder encoders (a diamond-knurled anodised ring
+//!   pods, ten unlit LED lens caps, and the two shoulder encoders (a diamond-knurled gold-anodised ring
 //!   round a machined cap, in a piano-black well). Rendered orthographic, 1:1 at the 4K frame,
 //!   over each view's envelope, at the rest key and the two G-swing keys; the cluster blends them
 //!   with lateral G.
@@ -24,7 +24,7 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::Outline;
 use crate::hero::mat::{self, metal};
 use crate::hero::part::Part;
-use crate::hero::{Passes, Scene};
+use crate::hero::{texture, Passes, Scene};
 use crate::img;
 use crate::prebuild::surf::{self, Surf};
 use std::fmt::Write as _;
@@ -40,6 +40,35 @@ const FORGED: Surf = Surf::ForgedMarble;
 const FORGED_SEED: u32 = 90_002;
 /// See [`FORGED`].
 const FORGED_FILE: &str = "forged_carbon_marble_computed.png";
+/// The ComfyUI restyle of the computed tile: SDXL img2img with ControlNet canny on the tile, so
+/// every chip stays where the computed layout put it and SDXL adds the filaments, the satin sheen
+/// and the resin depth. The prompt names only the raw material (DESIGN_BAR KPR9).
+const RESTYLE: texture::Recipe = texture::Recipe {
+    name: "valkyrie_forged_carbon_restyled",
+    prompt: "macro photograph of a flat polished forged carbon fibre composite panel, chopped carbon \
+             fibre tow flakes in a marbled swirl, each flake made of fine parallel black filaments \
+             with a silvery satin sheen, deep black glossy epoxy resin between the flakes, flat \
+             top-down view, even diffuse light, seamless tileable texture, material scan",
+    negative: "woven, twill, checker pattern, grid, rocks, stones, coal, liquid metal, chrome, folds, \
+               waves, rough relief, cracks, beige, brown, white specks, grass, hair, feathers, \
+               silver foil, aluminium, crumpled paper, white, bright, iridescent, rainbow, objects",
+    seed: 90_101,
+};
+/// The restyle's img2img denoise: high enough for SDXL to make the material photographic, low
+/// enough (with the canny guide) that the computed chip layout survives.
+const RESTYLE_DENOISE: f32 = 0.5;
+/// The sRGB levels the chips are shown to SDXL at (resin black to the brightest flake): charcoal,
+/// as forged carbon photographs; the result is stretched again before Blender uses it.
+const RESTYLE_LEVELS: [f32; 2] = [0.03, 0.34];
+/// The luminance percentiles the texture is stretched between before Blender uses it, so the
+/// chips span the material's whole colour, sparkle and roughness range (the computed tile's flakes
+/// sit at 1 to 5% linear, which left the first render's face a flat grey).
+const STRETCH: [f32; 2] = [0.01, 0.99];
+/// The forged carbon's clear-coat weight (the library default is 1.0, a mirror coat).
+const FORGED_COAT: f32 = 0.3;
+/// The encoder rings' anodised tint over bare aluminium: gold, as the real wheel's rotaries,
+/// paddles and Start/Stop (Aston Martin's press interior photo; RESEARCH.md, fifth pass).
+const GOLD_ANODISE: [f32; 3] = [0.80, 0.55, 0.18];
 /// Texture master size, and one tile on the wheel face (local px at cockpit scale). The flakes
 /// are 150 to 300 master px long; real forged-carbon chips are 25 to 50 mm on a wheel face about
 /// 320 mm wide (1400 px), so 110 to 220 px on screen: a 4096 px tile spans about 3000 px, and the
@@ -142,7 +171,12 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
         emission: false,
     };
     let carbon = match forged {
-        Some(t) => mat::forged(t, TILE_PX * s),
+        // A thinner coat than the library default: a full mirror coat reflected the studio as an
+        // even grey veil over the chips (build 1). The flakes carry the sparkle instead.
+        Some(t) => mat::forged(t, TILE_PX * s)
+            .set("coat", FORGED_COAT)
+            .set("sparkle", 1.0)
+            .set("light", 0.10),
         None => mat::carbon(10.0 * s).named("forged_carbon"),
     };
     // Yoke.
@@ -230,7 +264,7 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
             cap.clone(),
         ));
     }
-    // Encoders: a piano-black well, the knurled anodised ring, a machined cap.
+    // Encoders: a piano-black well, the knurled gold-anodised ring, a machined cap.
     for (i, c) in g::ENC.iter().enumerate() {
         let at = [c[0] * s, c[1] * s];
         sc.add(Part::face(
@@ -251,7 +285,7 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
                 .named("knurl_anodised")
                 .set("coat", 1.0)
                 .set("coat_rough", 0.18)
-                .set("coat_tint", serde_json::json!([0.30, 0.02, 0.02])),
+                .set("coat_tint", serde_json::json!(GOLD_ANODISE)),
         ));
         sc.add(Part::face(
             &format!("enc{i}_cap"),
@@ -275,6 +309,67 @@ fn forged_texture(dir: &std::path::Path) -> Result<std::path::PathBuf> {
     Ok(path)
 }
 
+/// `src` with its luminance stretched between the [`STRETCH`] percentiles to the full 0..1 range
+/// (grey, sRGB-encoded values as stored), so the Blender material's colour, sparkle and roughness
+/// ramps see the whole span.
+fn stretched(src: &img::Img) -> img::Img {
+    let lum = |x: usize, y: usize| img::luma(src.get(x, y, 0), src.get(x, y, 1), src.get(x, y, 2));
+    let mut hist = [0u32; 1024];
+    for y in 0..src.h {
+        for x in 0..src.w {
+            let b = (lum(x, y).clamp(0.0, 1.0) * 1023.0) as usize;
+            hist[b] += 1;
+        }
+    }
+    let total = (src.w * src.h) as f32;
+    let at = |p: f32| {
+        let mut acc = 0.0;
+        for (i, n) in hist.iter().enumerate() {
+            acc += *n as f32;
+            if acc >= p * total {
+                return i as f32 / 1023.0;
+            }
+        }
+        1.0
+    };
+    let (lo, hi) = (at(STRETCH[0]), at(STRETCH[1]));
+    let span = (hi - lo).max(1.0 / 1023.0);
+    img::Img::from_fn(src.w, src.h, 3, |x, y| {
+        let v = ((lum(x, y) - lo) / span).clamp(0.0, 1.0);
+        [v, v, v, 1.0]
+    })
+}
+
+/// The wheel face's forged carbon: the computed tile, stretched, restyled by ComfyUI (cached),
+/// and stretched again. Returns the file Blender reads and whether the ComfyUI pass made it;
+/// without ComfyUI the stretched computed tile stands in.
+fn forged_for_blender(ctx: &Ctx, tex_dir: &std::path::Path) -> Result<(std::path::PathBuf, bool)> {
+    let computed = img::load(&forged_texture(tex_dir)?)?;
+    let src = stretched(&computed);
+    // SDXL reads tone as material: a full-range grey source came back as silver foil, so the
+    // restyle sees the chips at charcoal levels, as forged carbon photographs.
+    let dark = img::Img::from_fn(src.w, src.h, 3, |x, y| {
+        let v = RESTYLE_LEVELS[0] + (RESTYLE_LEVELS[1] - RESTYLE_LEVELS[0]) * src.get(x, y, 0);
+        [v, v, v, 1.0]
+    });
+    let (tile, comfy) = match texture::restyle_texture(&ctx.paths, &dark, &RESTYLE, RESTYLE_DENOISE, TEX_SIZE, tex_dir)
+    {
+        Ok(p) => (stretched(&img::load(&p)?), true),
+        Err(e) => {
+            eprintln!("  forged carbon restyle skipped (the stretched computed tile instead): {e}");
+            (src, false)
+        }
+    };
+    let name = if comfy {
+        "forged_carbon_restyled_levels.png"
+    } else {
+        "forged_carbon_computed_levels.png"
+    };
+    let path = tex_dir.join(name);
+    img::save_png(&tile, &path, true, true)?;
+    Ok((path, comfy))
+}
+
 /// Builds the texture (cached) and the two views' wheel faces, and writes the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -287,22 +382,31 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         .join("prebuild")
         .join("valkyrie_lmp1")
         .join("textures");
-    let forged = match forged_texture(&tex_dir) {
+    let forged = match forged_for_blender(ctx, &tex_dir) {
         Ok(p) => Some(p),
         Err(e) => {
             eprintln!("  forged carbon texture skipped (procedural twill instead): {e}");
             None
         }
     };
-    if let Some(p) = &forged {
-        // The runtime copy: the master downsized to 1024² for the cluster's procedural fallback
-        // is not shipped; the texture lives inside the Blender render. Record the master.
+    if let Some((p, comfy)) = &forged {
+        // The texture lives inside the Blender render; no runtime copy ships. Record the masters.
         rows.push(format!(
-            "| `{FORGED_FILE}` (master only, `{}`) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | computed: prebuild::surf {FORGED:?}, seed {FORGED_SEED} (chopped tow flakes along a periodic flow, flat under resin) | MIT (asset-forge) | the forged carbon of the wheel face renders below, tiled at {TILE_PX} px |",
-            p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+            "| `{FORGED_FILE}` (master only) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | computed: prebuild::surf {FORGED:?}, seed {FORGED_SEED} (chopped tow flakes along a periodic flow, flat under resin) | MIT (asset-forge) | the chip layout: the source of the ComfyUI restyle below |",
         ));
+        if *comfy {
+            rows.push(format!(
+                "| `{}.png` (master only) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {RESTYLE_DENOISE} over the computed tile with ControlNet canny 0.55, seam pass, 4x-UltraSharp) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the forged carbon of the wheel face renders below, levels stretched to {:.0}..{:.0}% (`{}`), tiled at {TILE_PX} px |",
+                RESTYLE.name,
+                RESTYLE.seed,
+                RESTYLE.prompt,
+                STRETCH[0] * 100.0,
+                STRETCH[1] * 100.0,
+                p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+            ));
+        }
     }
-    let tex = forged.as_ref().map(|p| p.to_string_lossy().to_string());
+    let tex = forged.as_ref().map(|(p, _)| p.to_string_lossy().to_string());
     let scratch = ctx.scratch("valkyrie_lmp1")?;
     for (view, anchor, s) in [("cockpit", &frame::COCKPIT, 1.0), ("hood", &frame::HOOD, HOOD_SCALE)] {
         let fr = Frame::envelope(anchor);
