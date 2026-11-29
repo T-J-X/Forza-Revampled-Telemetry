@@ -2,7 +2,7 @@
 
 Catalog row 5 · `ClusterTheme::DriftGlass` (config value `"DriftGlass"`) · Motorsport category · target `concept` · Modern Digital 2027 family · cockpit.
 
-Status: **in progress** (v3 board "the judge's line" drawn 2026-11-29; the module is still the scaffold until the first build). Penpot page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; board IDs in [BOARD.md](BOARD.md).
+Status: **in progress**: first build of the v3 board "the judge's line" (2026-11-29): `mod.rs` with `drift.rs` (the drift model: β, runs, score, SPIN, path, trace), `geom.rs` (the zone table from the board) and `hardware.rs` (the Blender and ComfyUI assets and their fallbacks). Penpot page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; board IDs in [BOARD.md](BOARD.md).
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/drift_glass/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.

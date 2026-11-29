@@ -529,12 +529,6 @@ impl Drift {
         self.trace_peak_age.map(|a| TRACE_POINTS - 1 - a)
     }
 
-    /// The tyre smoke, 0 to 1.
-    #[must_use]
-    pub fn smoke(&self) -> f32 {
-        self.smoke
-    }
-
     /// The best run's body-line half width (m) at path point `k` (0 = the car), matched by the
     /// time since each run started, while a run is in progress and the best run lasted that long.
     #[must_use]
@@ -727,6 +721,8 @@ mod tests {
     fn smoke_follows_the_rear_slip() {
         let mut d = Drift::new();
         d.update(&Inputs { rear_slip: 1.5, speed: 10.0, vz: 10.0, ..Inputs::default() }, 1.0 / 60.0);
-        assert!((d.smoke() - 0.5).abs() < 1e-4);
+        let mut out = [PathPoint::default(); PATH_POINTS];
+        assert_eq!(d.path_rel(&mut out), 1);
+        assert!((out[0].smoke - 0.5).abs() < 1e-4);
     }
 }
