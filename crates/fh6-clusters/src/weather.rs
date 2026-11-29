@@ -56,8 +56,10 @@ mod tests {
 
     #[test]
     fn a_dash_without_weather_never_rains() {
-        let mut cfg = AppConfig::default();
-        cfg.weather = WeatherMode::Rain;
+        let cfg = AppConfig {
+            weather: WeatherMode::Rain,
+            ..AppConfig::default()
+        };
         for t in [ClusterTheme::BoschDdu, ClusterTheme::AmgMbuxClassic] {
             assert!(!supported(t));
             assert_eq!(mode(&cfg, t), None);

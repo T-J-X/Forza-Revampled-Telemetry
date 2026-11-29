@@ -1778,8 +1778,10 @@ mod tests {
         assert_eq!(cfg.weather(), WeatherMode::Auto, "an unknown weather takes the default");
         assert!(cfg.show_stats, "and the rest of the file still loads");
 
-        let mut cfg = AppConfig::default();
-        cfg.weather = WeatherMode::Clear;
+        let cfg = AppConfig {
+            weather: WeatherMode::Clear,
+            ..AppConfig::default()
+        };
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
