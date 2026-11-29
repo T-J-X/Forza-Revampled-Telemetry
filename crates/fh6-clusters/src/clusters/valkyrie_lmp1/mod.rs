@@ -78,9 +78,9 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
-    deg, vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke,
-    TextStyle, TickRing, Tokens, VAlign, Vec2, View,
+    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
+    ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle, TickRing,
+    Tokens, VAlign, Vec2, View,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
@@ -102,14 +102,16 @@ const RED_BAND_ALPHA: f32 = 0.55;
 const GHOST_8: f32 = 0.03;
 /// Unlit lenses as seen on screen (the procedural face only; the render carries its own caps).
 const UNLIT_LENS: f32 = 22.0 / 255.0;
-/// The lit pods' share of the tokens' bloom intensity (an LED behind a lens).
-const POD_BLOOM: f32 = 0.4;
 /// Labels (RPM x1000, POWER, PEDALS) as seen on screen.
-const LABEL_ALPHA: f32 = 0.47;
+const LABEL_ALPHA: f32 = 0.45;
 /// Units (KM/H, KW) as seen on screen.
-const UNIT_ALPHA: f32 = 0.62;
+const UNIT_ALPHA: f32 = PRINT_ALPHA;
 /// Rev numerals.
-const NUMERAL_ALPHA: f32 = 0.75;
+const NUMERAL_ALPHA: f32 = PRINT_ALPHA;
+/// The dial's printed scale (numerals, major ticks) and the units: the brightest level that keeps
+/// the static print at the OLED cap of 0.2 relative luminance (DESIGN_BAR §4; measured 0.19 with
+/// white ink), still 5:1 over black.
+const PRINT_ALPHA: f32 = 0.48;
 /// Unlit lamp labels.
 const LAMP_LABEL_ALPHA: f32 = 0.35;
 /// Trace samples (64 points, 63 segments over 4 s).
@@ -788,13 +790,6 @@ impl ValkyrieLmp1 {
     /// and above it, from `ShiftLights`' outside-in state.
     fn draw_pods(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
-        let bloom = LayerOptions {
-            bloom: Some(Bloom {
-                threshold: p.tokens().glow.bloom_threshold,
-                intensity: p.tokens().glow.bloom_intensity * POD_BLOOM,
-            }),
-            ..LayerOptions::default()
-        };
         let over = self.shift.over_shift();
         for (i, c) in g::pods().into_iter().enumerate() {
             let Some(stage) = self.shift.color_of(i, pal) else {
@@ -803,16 +798,16 @@ impl ValkyrieLmp1 {
             let color = if over { stage } else { pal.primary };
             let lens = Rect::from_center_size(c, g::POD);
             let shape = Shape::round_rect(lens, 7.0);
+            // A lit lens with a 6 px light spill and no bloom: a bloom halo spread over the face and
+            // into the screen (closing review, `stretch`).
             p.glow(&shape, color, Glow::new(6.0, 0.25));
-            p.layer(bloom, |p| {
-                p.fill(
-                    &shape,
-                    Gradient::radial(c, lens.width() * 0.5)
-                        .stop(0.0, color.lerp(roles.ink.with_alpha(color.a), 0.4))
-                        .stop(0.55, color)
-                        .stop(1.0, color.fade(0.8)),
-                );
-            });
+            p.fill(
+                &shape,
+                Gradient::radial(c, lens.width() * 0.5)
+                    .stop(0.0, color.lerp(roles.ink.with_alpha(color.a), 0.4))
+                    .stop(0.55, color)
+                    .stop(1.0, color.fade(0.8)),
+            );
             let glint = Rect::from_xywh(lens.min.x + 12.0, lens.min.y + 3.0, lens.width() - 24.0, 2.0);
             p.fill(&Shape::round_rect(glint, 1.0), roles.ink.with_alpha(0.3));
         }
@@ -953,7 +948,7 @@ impl ValkyrieLmp1 {
         );
         p.fill(
             &Shape::Ticks(TickRing::new(g::DIAL_C, g::TICK_R, start, sweep, top + 1).minor(g::TICK_MAJOR, 4.0)),
-            roles.ink.with_alpha(on_screen(0.8)),
+            roles.ink.with_alpha(on_screen(PRINT_ALPHA)),
         );
         let numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
