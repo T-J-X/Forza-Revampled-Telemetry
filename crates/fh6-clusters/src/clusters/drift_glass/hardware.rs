@@ -5,7 +5,7 @@
 //! is missing.
 use super::geom::{rect, Geom};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{BlendMode, Color, ImageId, ImagePaint, ImageWrap, Painter, Palette, Rect, Shape, Stroke, Vec2};
+use fh6_kit::{vec2, BlendMode, Color, ImageId, ImagePaint, ImageWrap, Painter, Palette, Rect, Shape, Stroke, Vec2};
 
 /// Key azimuths of each sprite: rest, then the light's swing to each side.
 pub(super) const AZIMUTHS: usize = 3;
@@ -21,9 +21,10 @@ const FALLBACK_TARMAC: f32 = 0.022;
 /// The fallback car's body and canopy: shares of the ink's light.
 const FALLBACK_BODY: f32 = 0.2;
 const FALLBACK_CANOPY: f32 = 0.03;
-/// The tarmac texture's size (px) and how many 4K px one of its pixels covers.
-const TARMAC_PX: f32 = 4096.0;
-const TARMAC_SCALE: f32 = 1.0;
+/// The fallback window rim's width (local px).
+const FRAME_RIM_W: f32 = 2.5;
+/// The local px one tile of the tarmac texture covers (its 4096 px at one texel per 4K px).
+pub(super) const TARMAC_SPAN_PX: f32 = 4096.0;
 
 /// The loaded sprites (`None` where a file is missing).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -78,8 +79,8 @@ impl Sprites {
         let shape = Shape::round_rect(win, g.win_r);
         match self.tarmac {
             Some(image) => {
-                // One texel per 4K px: the window shows a corner of the tile, sliding down it.
-                let span = TARMAC_PX * TARMAC_SCALE;
+                // The window shows a corner of the tile, sliding down it.
+                let span = TARMAC_SPAN_PX;
                 let v = (scroll_m * g.px_per_m / span).rem_euclid(1.0);
                 let paint = ImagePaint {
                     uv: Rect::from_xywh(0.0, -v, win.width() / span, win.height() / span),
@@ -97,26 +98,22 @@ impl Sprites {
         let frame = rect(g.win_frame);
         if !blend(p, &self.frame, frame, &w) {
             let rim = pal.roles.ink.intensity(FALLBACK_RIM);
-            p.stroke(&Shape::round_rect(rect(g.win), g.win_r), rim, Stroke::new(g.win_rim * 0.5));
+            p.stroke(&Shape::round_rect(rect(g.win), g.win_r), rim, Stroke::new(FRAME_RIM_W));
         }
         if !blend(p, &self.glass, frame, &w) {
             // The glass's one catchlight along its top edge.
             let win = rect(g.win);
-            let top = Rect::from_xywh(win.min.x + 12.0, win.min.y + g.win_rim + 1.0, win.width() - 24.0, 1.0);
+            let top = Rect::from_xywh(win.min.x + 12.0, win.min.y + FRAME_RIM_W + 2.0, win.width() - 24.0, 1.0);
             p.fill(&Shape::rect(top), pal.roles.ink.intensity(0.12));
         }
     }
 
-    /// The car at `c`, turned `angle` radians clockwise (nose up at 0).
-    pub fn draw_car(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Vec2, angle: f32, w: [f32; AZIMUTHS]) {
-        let half = g.car_sprite * 0.5;
-        p.scoped(|p| {
-            p.rotate_about(angle, c);
-            let r = Rect::from_center_size(c, Vec2::splat(g.car_sprite));
-            if !blend(p, &self.car, r, &w) {
-                fallback_car(p, g, pal, c, half);
-            }
-        });
+    /// The car centred on `c`, nose up (the caller turns it by the slip angle).
+    pub fn draw_car(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Vec2, w: [f32; AZIMUTHS]) {
+        let r = Rect::from_center_size(c, Vec2::splat(g.car_sprite));
+        if !blend(p, &self.car, r, &w) {
+            fallback_car(p, g, pal, c);
+        }
     }
 }
 
@@ -186,11 +183,11 @@ fn fallback_bar(p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
 }
 
 /// The procedural car: a rounded body with a dark canopy, nose up, round `c`.
-fn fallback_car(p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Vec2, _half: f32) {
+fn fallback_car(p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Vec2) {
     let (l, w) = (super::drift::CAR_L_M * g.px_per_m, super::drift::CAR_W_M * g.px_per_m);
-    let body = Rect::from_center_size(c, Vec2::new(w, l));
+    let body = Rect::from_center_size(c, vec2(w, l));
     p.fill(&Shape::round_rect(body, w * 0.32), hw(pal, FALLBACK_BODY));
-    let canopy = Rect::from_center_size(c + Vec2::new(0.0, l * 0.04), Vec2::new(w * 0.72, l * 0.36));
+    let canopy = Rect::from_center_size(c + vec2(0.0, l * 0.04), vec2(w * 0.72, l * 0.36));
     p.fill(&Shape::round_rect(canopy, w * 0.16), hw(pal, FALLBACK_CANOPY));
 }
 

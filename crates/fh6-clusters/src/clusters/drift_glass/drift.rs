@@ -55,6 +55,9 @@ const PAUSE_S: f32 = 0.5;
 /// The swept path: one point every [`PATH_DT`] seconds, [`PATH_POINTS`] of them (2.1 s).
 pub(super) const PATH_POINTS: usize = 64;
 const PATH_DT: f32 = 1.0 / 30.0;
+/// The ghost: the half width of a run's body line at every path sample, [`GHOST_POINTS`] of
+/// them (20 s at 30 Hz, RESEARCH §10), kept for the best run.
+pub(super) const GHOST_POINTS: usize = 600;
 /// The trace: one sample every [`TRACE_DT`] seconds, [`TRACE_POINTS`] of them (6 s).
 pub(super) const TRACE_POINTS: usize = 60;
 const TRACE_DT: f32 = 0.1;
@@ -83,15 +86,15 @@ pub(super) struct Inputs {
     pub reverse: bool,
     /// The rear tyres' largest combined slip or slip ratio (normalised, 1.0 = grip limit).
     pub rear_slip: f32,
-    /// True while a rear wheel is on a rumble strip.
-    pub kerb: bool,
+    /// The left and the right rear wheel on a rumble strip.
+    pub kerb: [bool; 2],
     /// Distance travelled (m).
     pub distance: f32,
 }
 
-/// A finished run as the result card shows it.
+/// A finished slide as the result card shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(super) struct Result {
+pub(super) struct Slide {
     /// Peak side slip (degrees, unsigned).
     pub peak_deg: f32,
     /// Duration (s).
@@ -112,8 +115,8 @@ pub(super) struct PathPoint {
     pub half_wb: f32,
     /// Tyre smoke, 0 to 1.
     pub smoke: f32,
-    /// A rear wheel on a kerb.
-    pub kerb: bool,
+    /// The left and the right rear wheel on a kerb.
+    pub kerb: [bool; 2],
 }
 
 /// The run in progress.
@@ -148,8 +151,8 @@ pub(super) struct Drift {
     shown: bool,
     shown_under: f32,
     run: Option<Run>,
-    last: Option<Result>,
-    best: Option<Result>,
+    last: Option<Slide>,
+    best: Option<Slide>,
     /// Seconds since the last run ended (the PEAK readout and the card time out).
     since_end: f32,
     last_peak_side: f32,
@@ -169,7 +172,12 @@ pub(super) struct Drift {
     /// Trace samples since the current run's peak (None when no run has a peak in the trace).
     trace_peak_age: Option<usize>,
     smoke: f32,
-    kerb: bool,
+    kerb: [bool; 2],
+    /// The current run's and the best run's body-line half widths, one per path sample.
+    run_half: [f32; GHOST_POINTS],
+    run_len: usize,
+    best_half: [f32; GHOST_POINTS],
+    best_len: usize,
     fresh: bool,
 }
 
@@ -217,7 +225,11 @@ impl Drift {
             trace_acc: 0.0,
             trace_peak_age: None,
             smoke: 0.0,
-            kerb: false,
+            kerb: [false; 2],
+            run_half: [0.0; GHOST_POINTS],
+            run_len: 0,
+            best_half: [0.0; GHOST_POINTS],
+            best_len: 0,
             fresh: true,
         }
     }
@@ -318,6 +330,7 @@ impl Drift {
         self.pos = [0.0; 2];
         self.trace = [0.0; TRACE_POINTS];
         self.trace_peak_age = None;
+        self.run_len = 0;
         self.rate = 0.0;
         self.fresh = true;
     }
@@ -336,6 +349,7 @@ impl Drift {
                         ..Run::default()
                     });
                     self.trace_peak_age = None;
+                    self.run_len = 0;
                 }
             }
             Some(run) => {
@@ -372,7 +386,7 @@ impl Drift {
         if run.peak_abs < SCORE_MIN_PEAK_DEG || run.n == 0 {
             return;
         }
-        let r = Result {
+        let r = Slide {
             peak_deg: run.peak_abs,
             time_s: run.time,
             len_m: (run.distance - run.start_distance).max(0.0),
@@ -381,6 +395,8 @@ impl Drift {
         self.last = Some(r);
         if self.best.is_none_or(|b| r.score > b.score) {
             self.best = Some(r);
+            self.best_half = self.run_half;
+            self.best_len = self.run_len;
         }
         self.last_peak_side = run.peak_side;
         self.since_end = 0.0;
@@ -415,6 +431,10 @@ impl Drift {
             self.path_head = (self.path_head + 1) % PATH_POINTS;
             self.path[self.path_head] = point;
             self.path_len = (self.path_len + 1).min(PATH_POINTS);
+            if self.run.is_some() && self.run_len < GHOST_POINTS {
+                self.run_half[self.run_len] = point.half_body;
+                self.run_len += 1;
+            }
         }
     }
 
@@ -465,11 +485,11 @@ impl Drift {
 
     /// The last and best runs.
     #[must_use]
-    pub fn last(&self) -> Option<Result> {
+    pub fn last(&self) -> Option<Slide> {
         self.last
     }
     #[must_use]
-    pub fn best(&self) -> Option<Result> {
+    pub fn best(&self) -> Option<Slide> {
         self.best
     }
 
@@ -509,14 +529,19 @@ impl Drift {
         self.trace_peak_age.map(|a| TRACE_POINTS - 1 - a)
     }
 
-    /// The tyre smoke, 0 to 1, and whether a rear wheel is on a kerb.
+    /// The tyre smoke, 0 to 1.
     #[must_use]
     pub fn smoke(&self) -> f32 {
         self.smoke
     }
+
+    /// The best run's body-line half width (m) at path point `k` (0 = the car), matched by the
+    /// time since each run started, while a run is in progress and the best run lasted that long.
     #[must_use]
-    pub fn kerb(&self) -> bool {
-        self.kerb
+    pub fn ghost(&self, k: usize) -> Option<f32> {
+        self.run?;
+        let i = self.run_len.checked_sub(1 + k)?;
+        (i < self.best_len).then(|| self.best_half[i])
     }
 
     /// True while something moves without new telemetry (the card timing out, SPIN).
@@ -678,6 +703,24 @@ mod tests {
         let mut t = [0.0; TRACE_POINTS];
         let _ = d.trace(&mut t);
         assert!(t.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn the_ghost_follows_the_best_run_by_run_time() {
+        let mut d = Drift::new();
+        assert_eq!(d.ghost(0), None, "no best run yet");
+        run_for(&mut d, sliding(14.0, -40.0, -1.0), 2.0);
+        run_for(&mut d, sliding(14.0, 0.0, 0.0), 0.6);
+        assert!(d.best().is_some());
+        assert_eq!(d.ghost(0), None, "no run in progress");
+        // A shallower run: the ghost is the best run's wider band at the same run time.
+        run_for(&mut d, sliding(14.0, -15.0, -0.4), 0.5);
+        let ghost = d.ghost(0).expect("the best run lasted longer than 0.5 s");
+        let mut out = [PathPoint::default(); PATH_POINTS];
+        let n = d.path_rel(&mut out);
+        assert!(n > 0 && ghost > out[0].half_body, "{ghost} vs {}", out[0].half_body);
+        // Past the best run's length there is no ghost.
+        assert_eq!(d.ghost(GHOST_POINTS), None);
     }
 
     #[test]

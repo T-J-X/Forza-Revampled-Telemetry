@@ -5,18 +5,22 @@
 //! bands, the trace).
 //!
 //! Order (ComfyUI first, Blender last):
-//! - **Tarmac (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of dark asphalt with
-//!   tyre-rubber deposits. The cluster scrolls it under the judge's window at the car's speed, so
-//!   the ground moves past the car. The runtime file is the same picture pressed down to the
-//!   dim range the window needs (p95 linear luminance about 0.04) and stored as 8-bit grey.
-//! - **The LED bar (Blender):** the black anodised housing with 15 black-chrome bezels and
-//!   smoked lens domes, three key azimuths.
-//! - **The window frame (Blender):** the anodised rim round the judge's window, three key
-//!   azimuths; and its **cover glass** (Blender, glass only: reflections over transparent),
-//!   drawn by the cluster after the window's content.
-//! - **The car (Blender):** a generic coupé seen from straight above (nose up), a graphite
-//!   metallic body with a black-glass canopy and four tyres, three key azimuths. The cluster
-//!   rotates it by the slip angle.
+//! - **Tarmac (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px aerial view of a drift
+//!   circuit's asphalt, blackened by tyre rubber in long marks. (A first macro of the aggregate
+//!   was about 500 times too large for a window where the car is 99 px long, and was rejected at
+//!   the 1:1 check.) The cluster scrolls it under the judge's window at the car's speed, so the
+//!   ground moves past the car. The runtime file is the same picture pressed down to the dim
+//!   range the window needs (mean linear luminance about 0.022) and stored as 8-bit grey.
+//! - **The LED bar (Blender):** a pillowed black-glass bar on a polished black-chrome plinth with
+//!   15 black-chrome bezels and smoked lens domes, three key azimuths.
+//! - **The window frame (Blender):** the polished black-chrome rim round the judge's window,
+//!   three key azimuths; and its **cover glass** (Blender, glass only, lit without the overhead
+//!   sky so that only its rounded edge reflects and its flat face stays clear), drawn by the
+//!   cluster after the window's content.
+//! - **The car (Blender):** a generic coupé seen from straight above (nose up): a graphite
+//!   body, a black-glass greenhouse under a body-colour roof panel (so the windscreen and the
+//!   rear window show), two headlamp lenses at the nose and four tyres, three key azimuths. The
+//!   cluster rotates it by the slip angle and draws its brake lights.
 //!
 //! The numbers below mirror the cluster's `Geom` (local px round the cockpit anchor
 //! (1920, 1835)).
@@ -65,11 +69,15 @@ const LED_PITCH: f32 = 62.0;
 const LENS_R: f32 = 11.0;
 const BEZEL_R: f32 = 14.0;
 /// Housing height and bevel (px), lens dome height.
-const BAR_H: f32 = 6.0;
-const BAR_BEVEL: f32 = 4.5;
+const BAR_H: f32 = 10.0;
+const BAR_BEVEL: f32 = 8.0;
 const LENS_H: f32 = 3.0;
-/// The bar's render frame (local px).
-const BAR_FRAME: [f32; 4] = [-512.0, -321.0, 1024.0, 60.0];
+/// The polished plinth under the bar shows this far round it; its height and chamfer.
+const PLINTH: f32 = 4.0;
+const PLINTH_H: f32 = 4.0;
+const PLINTH_BEVEL: f32 = 3.5;
+/// The bar's render frame (local px), inside the cockpit envelope's top edge (y -320).
+const BAR_FRAME: [f32; 4] = [-512.0, -320.0, 1024.0, 58.0];
 
 /// The judge's window: centre, size, corner radius, rim width; the frame's render frame.
 const WIN_C: [f32; 2] = [0.0, 122.0];
@@ -77,6 +85,9 @@ const WIN_WH: [f32; 2] = [580.0, 210.0];
 const WIN_R: f32 = 10.0;
 const WIN_RIM: f32 = 5.0;
 const WIN_FRAME: [f32; 4] = [-300.0, 7.0, 600.0, 230.0];
+/// The cover glass: its thickness and the radius of its rounded edge (px).
+const GLASS_H: f32 = 6.0;
+const GLASS_BEVEL: f32 = 5.0;
 
 /// The car: 22 px per metre, a 4.5 m by 1.9 m coupé; its sprite is a square centred on the car.
 const PX_PER_M: f32 = 22.0;
@@ -86,7 +97,9 @@ const CAR_SPRITE: f32 = 128.0;
 // Every LED fits the housing, the car fits its sprite.
 const _: () = {
     assert!((LEDS as f32 - 1.0) * LED_PITCH + 2.0 * BEZEL_R < BAR_WH[0]);
-    assert!(2.0 * BEZEL_R < BAR_WH[1]);
+    // The bezels sit on the bar's flat centre, and the plinth fits the frame.
+    assert!(2.0 * BEZEL_R <= BAR_WH[1] - 2.0 * BAR_BEVEL);
+    assert!(BAR_WH[1] + 2.0 * PLINTH < BAR_FRAME[3] && BAR_WH[0] + 2.0 * PLINTH < BAR_FRAME[2]);
     assert!(CAR_LW[0] < CAR_SPRITE && CAR_LW[1] < CAR_SPRITE);
     assert!(WIN_FRAME[2] > WIN_WH[0] && WIN_FRAME[3] > WIN_WH[1]);
 };
@@ -95,14 +108,17 @@ const _: () = {
 /// of its own design (no lines, arrows or lettering).
 const TARMAC: Recipe = Recipe {
     name: "drift_glass_tarmac",
-    prompt: "macro photograph of dark asphalt road surface seen from directly above, fine \
-             crushed stone aggregate in black bitumen, faint dark tyre rubber deposits, worn \
-             and dusty, flat top-down, filling the whole frame, even soft overcast light, \
-             seamless tileable texture, physically based material scan",
-    negative: "road markings, painted lines, white lines, yellow lines, arrows, cracks, \
-               puddles, leaves, manhole, car, wheel, logo, text, letters, numbers, frame, \
-               border, vignette, perspective, horizon, colour",
-    seed: 81_513,
+    prompt: "aerial drone photograph looking straight down from high above at a wide expanse \
+             of smooth dark grey asphalt, the surface blackened by many overlapping black \
+             tyre rubber skid marks in long sweeping curved streaks, fine even texture, flat \
+             top-down, filling the whole frame, even soft overcast light, no shadows, \
+             seamless tileable texture",
+    negative: "road markings, painted lines, white lines, yellow lines, arrows, kerbs, curbs, \
+               cones, barriers, grass, buildings, people, car, vehicle, wheel, close-up, \
+               macro, pebbles, stones, gravel, cobblestones, cracks, puddles, leaves, manhole, \
+               logo, text, letters, numbers, frame, border, vignette, perspective, horizon, \
+               colour",
+    seed: 81_529,
 };
 /// Size of the texture (master and runtime).
 const TARMAC_SIZE: usize = 4096;
@@ -122,12 +138,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let tarmac = texture::make_texture(&ctx.paths, &TARMAC, TARMAC_SIZE, &scratch.join("textures"))?;
     masters.push((
         tarmac.clone(),
-        "asphalt with tyre-rubber deposits (ComfyUI, seamless 4096 px)".into(),
+        "aerial drift-circuit asphalt with tyre-rubber marks (ComfyUI, seamless 4096 px)".into(),
     ));
     let runtime = dim_tarmac(&img::load(&tarmac)?);
     let bytes = img::save_png(&runtime, &out_dir.join("tarmac.png"), false, true)?;
     rows.push(format!(
-        "| `tarmac.png` | seamless asphalt, grey, pressed to mean linear luminance {TARMAC_MEAN} (cap {TARMAC_CAP}) | {s}x{s} | {kb} KB | comfyui:drift_glass::TARMAC (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the ground under the judge's window, scrolled at the car's speed ({PX_PER_M} px per metre). Master `{file}` |",
+        "| `tarmac.png` | seamless aerial asphalt with rubber marks, grey, pressed to mean linear luminance {TARMAC_MEAN} (cap {TARMAC_CAP}) | {s}x{s} | {kb} KB | comfyui:drift_glass::TARMAC (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the ground under the judge's window, scrolled at the car's speed ({PX_PER_M} px per metre). Master `{file}` |",
         s = TARMAC_SIZE,
         kb = bytes / 1024,
         seed = TARMAC.seed,
@@ -140,22 +156,22 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         (
             led_bar(),
             "bar",
-            "the shift-light bar: black anodised housing, 15 black-chrome bezels and smoked lens domes; covers x -512..512, y -321..-261",
+            "the shift-light bar: a pillowed black-glass bar on a polished black-chrome plinth, 15 black-chrome bezels and smoked lens domes; covers x -512..512, y -320..-262",
         ),
         (
             window_frame(),
             "frame",
-            "the judge's window rim: black anodised, 5 px wide, radius 10; covers x -300..300, y 7..237",
+            "the judge's window rim: polished black chrome, 5 px wide, radius 10; covers x -300..300, y 7..237",
         ),
         (
             cover_glass(),
             "glass",
-            "the window's smoked polycarbonate cover glass, reflections only; covers x -300..300, y 7..237",
+            "the window's lightly smoked polycarbonate cover glass with a rounded edge, edge reflections only; covers x -300..300, y 7..237",
         ),
         (
             car(),
             "car",
-            "the car seen from above, nose up: graphite metallic coupé, black-glass canopy, four tyres; a 128 px square centred on the car",
+            "the car seen from above, nose up: graphite coupé, black-glass greenhouse under a body-colour roof, headlamp lenses, four tyres; a 128 px square centred on the car",
         ),
     ];
     for (scene, stem, what) in &jobs {
@@ -224,9 +240,14 @@ fn black_chrome() -> Mat {
     mat::polished(metal::BLACK_CHROME).named("dg_black_chrome")
 }
 
-/// The housings: black anodised alloy with a bead-blast grain under a clear coat.
-fn black_anodised() -> Mat {
-    mat::anodised([0.012, 0.012, 0.014]).named("dg_black_anodised")
+/// The bar and the car's glass: black glass under a mirror coat.
+fn black_glass() -> Mat {
+    mat::piano_black().named("dg_black_glass")
+}
+
+/// The car's paint: graphite under a clear coat, light enough to read on the dim tarmac.
+fn graphite_paint() -> Mat {
+    mat::anodised([0.2, 0.21, 0.23]).named("dg_graphite_paint")
 }
 
 /// A smoked lens over an unlit LED: a touch lighter than the black round it, with a mirror coat
@@ -284,12 +305,27 @@ fn led_x(i: usize) -> f32 {
 fn led_bar() -> Scene {
     let mut s = scene("drift_glass_bar", BAR_FRAME);
     s.add(Part::extrude(
-        "bar_housing",
+        "bar_plinth",
+        Outline::rrect(
+            0.0,
+            BAR_CY,
+            BAR_WH[0] + 2.0 * PLINTH,
+            BAR_WH[1] + 2.0 * PLINTH,
+            BAR_R + PLINTH,
+            8,
+        ),
+        0.0,
+        PLINTH_H,
+        PLINTH_BEVEL,
+        black_chrome(),
+    ));
+    s.add(Part::extrude(
+        "bar_glass",
         Outline::rrect(0.0, BAR_CY, BAR_WH[0], BAR_WH[1], BAR_R, 8),
         0.0,
         BAR_H,
         BAR_BEVEL,
-        black_anodised(),
+        black_glass(),
     ));
     for i in 0..LEDS {
         let c = [led_x(i), BAR_CY];
@@ -332,17 +368,27 @@ fn window_frame() -> Scene {
         "window_rim",
         rrect_ring(WIN_C, WIN_WH, WIN_R, WIN_RIM, 10),
         0.0,
-        4.0,
-        2.0,
-        black_anodised(),
+        5.0,
+        2.4,
+        black_chrome(),
     ));
     s
 }
 
-/// The window's cover glass over [`WIN_FRAME`]: smoked polycarbonate, rendered over nothing so
-/// only its reflections land in the image.
+/// The window's cover glass over [`WIN_FRAME`]: lightly smoked polycarbonate with a rounded
+/// edge, rendered over nothing so only its reflections land in the image. The overhead sky and
+/// the studio world are off for this scene: seen from straight above a flat face mirrors only
+/// the zenith, and with the sky on the whole pane rendered as one grey veil with a hard wedge
+/// at the softbox's edge (the first build). Without them the flat face stays clear and the
+/// rounded edge carries the key and the strip.
 fn cover_glass() -> Scene {
     let mut s = scene("drift_glass_glass", WIN_FRAME);
+    for l in &mut s.rig.lights {
+        if l.name.starts_with("sky") {
+            l.power = 0.0;
+        }
+    }
+    s.rig.hdri = 0.0;
     s.add(Part::extrude(
         "cover_glass",
         Outline::rrect(
@@ -353,10 +399,10 @@ fn cover_glass() -> Scene {
             WIN_R - WIN_RIM,
             10,
         ),
-        3.0,
-        2.0,
         1.0,
-        mat::glass([0.55, 0.56, 0.58]).set("ior", 1.585).named("dg_polycarbonate"),
+        GLASS_H,
+        GLASS_BEVEL,
+        mat::glass([0.82, 0.83, 0.85]).set("ior", 1.585).named("dg_polycarbonate"),
     ));
     s
 }
@@ -403,18 +449,40 @@ fn car() -> Scene {
         "body",
         car_outline([0.0, 0.0], [w * 0.5, l * 0.5], 128),
         0.0,
-        9.0,
-        6.0,
-        mat::anodised([0.10, 0.105, 0.115]).named("dg_graphite_paint"),
+        8.0,
+        4.0,
+        graphite_paint(),
+    ));
+    // The greenhouse in black glass, and on it the roof panel in the body's paint: the glass that
+    // shows round the roof is the windscreen (the longer band, at the front), the rear window
+    // and the side glass.
+    s.add(Part::extrude(
+        "greenhouse",
+        car_outline([0.0, l * 0.05], [w * 0.4, l * 0.25], 96),
+        8.0,
+        3.0,
+        2.6,
+        black_glass(),
     ));
     s.add(Part::extrude(
-        "canopy",
-        car_outline([0.0, l * 0.04], [w * 0.36, l * 0.2], 96),
-        9.0,
-        3.0,
-        2.8,
-        mat::piano_black().named("dg_black_glass"),
+        "roof",
+        Outline::rrect(0.0, l * 0.085, w * 0.6, l * 0.21, w * 0.14, 8),
+        11.0,
+        1.6,
+        1.4,
+        graphite_paint(),
     ));
+    // Two headlamp lenses at the nose, so the car's front reads at a glance.
+    for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
+        s.add(Part::extrude(
+            &format!("headlamp_{i}"),
+            Outline::rrect(sx * w * 0.27, -l * 0.415, w * 0.2, l * 0.04, 1.6, 6),
+            7.0,
+            1.6,
+            1.2,
+            mat::enamel([0.62, 0.64, 0.68]).named("dg_headlamp"),
+        ));
+    }
     s
 }
 

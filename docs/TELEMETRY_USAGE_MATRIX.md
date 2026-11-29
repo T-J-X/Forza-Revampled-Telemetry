@@ -121,7 +121,7 @@ limiter, gear and speed.
 | `VisionSpatialGlass` | Vision Spatial Glass | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7HoodPro` | Bonnet Line | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `boost` |
 | `AmgMbuxSuperscreen` | AMG MBUX Superscreen | `rpm`, `max_rpm`, `gear`, `speed` |
-| `DriftGlass` | Drift Glass | `rpm`, `max_rpm`, `gear`, `speed` |
+| `DriftGlass` | Drift Glass | `rpm`, `max_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `tyre_slip_ratio`, `rumble_strip`, `tyre_combined_slip`, `race_progress` |
 | `GlyphDotMatrix` | Glyph Dot Matrix | `rpm`, `max_rpm`, `gear`, `speed` |
 | `PorscheAnalog` | Porsche Analog | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `PaganiHorologerie` | Pagani Horologerie | `rpm`, `max_rpm`, `gear`, `speed` |
