@@ -1,41 +1,635 @@
-//! Faraday Mandala (`ClusterTheme::FaradayMandala`), catalog row 73.
-//! Abstract category, Fluid / Generative family, cockpit.
+//! Faraday Mandala (`ClusterTheme::FaradayMandala`), catalog row 73: Abstract category,
+//! Fluid / Generative family, cockpit.
 //!
-//! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
-//! dash thread replaces this module with the dash described in `spec.md`
-//! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
-use crate::common::scaffold::Scaffold;
-use fh6_core::ClusterTheme;
-use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FrameInput, Layout, Painter};
+//! A dish of liquid metal shaken by the engine. A liquid shaken up and down does not answer at the
+//! shaking frequency: past a threshold its surface breaks into standing waves at half of it
+//! (Faraday 1831; Benjamin & Ursell 1954). Here the shaking is the engine's firing frequency, so
+//! the revs set the wavelength through the capillary-gravity dispersion relation of a 5 mm layer
+//! of galinstan, and the throttle sets how steeply the waves stand (`physics`). The dish is lit the
+//! way a Faraday-wave photograph is, by a ring of lamps round it: a mirror facet only shines where
+//! its tilt sends a lamp into the eye, so the pattern shows as thin contours of light on black
+//! metal, and the ring of lamps is the rev ring, so the metal mirrors only its lit arc. Research:
+//! `RESEARCH.md`. Board: Penpot page `07 · FaradayMandala`.
+//!
+//! Zone table (local 4K px round the cockpit anchor, y down):
+//!
+//! | Zone | Shape | Centre | Size | Holds |
+//! |---|---|---|---|---|
+//! | Shift lamps | 11 discs | x −350..350 (pitch 70), y −306 | Ø28 | rank 1: fill outside-in, strobe on the limiter |
+//! | Gear | text | (−500, −20) | cap 190 | rank 1: the gear (Exo 2 800) |
+//! | Speed | text | (500, −10) | cap 100 | rank 2: tabular speed (Exo 2 300), its unit under it |
+//! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm` |
+//! | Scale | text | R 266 | cap 22 | rank 5: thousands of rpm |
+//! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves |
+//! | Response | text | (−500, 132) | cap 20 | rank 5: the surface's response frequency and the cylinder count |
+//! | Logo | rect | (500, 172) | 320 × 36 | rank 5: the car's logo or the custom name |
+//!
+//! Signature moments:
+//! - **Limiter:** from the shift rpm the lamp band holds the steady `shift` colour, so every
+//!   contour the metal mirrors turns that colour too: the optics carry the cue into the figure.
+//!   On the limiter the six waves' phases drift apart at most 0.6 rad/s (half under reduced
+//!   flash) and the lattice melts into spatiotemporal chaos, as a Faraday surface does far above
+//!   its threshold; the mean slope, and so the light, stays put, so nothing flashes. Only the lamp
+//!   row strobes (`common::ShiftLights`, on its own clock).
+//! - **Gear change:** the new wavelength regrows from the rim inwards, as the meniscus at a wall
+//!   sends the first waves (G2), and the strobe slips half a response period as the clutch bites,
+//!   so the surface stands again as its own negative (G1): hexagons turn into their honeycomb.
+//!
+//! The waves are drawn as a stroboscope shows them, at the crest, never at their own 13 to
+//! 150 Hz: on screen only the wavelength, the height and the phases move. Telemetry: rpm, idle,
+//! max and shift rpm, the packet's cylinder count (`NumCylinders`, else the OSD setting
+//! `FaradayMandalaCylinders`, else 4), throttle, gear, speed, lateral G (the key light's azimuth)
+//! and longitudinal G (a slow lean of the metal's mirror on `fluidSlosh`).
+mod hardware;
+mod physics;
 
-/// Faraday Mandala (scaffold).
+use crate::common::hero_gear::HeroGear;
+use crate::common::shift::LimiterCue;
+use crate::common::speed::TabularSpeed;
+use crate::common::{ShiftLights, VirtualLight};
+use core::f32::consts::{PI, TAU};
+use fh6_kit::cluster::Setup;
+use fh6_kit::logo::{self, LogoStyle};
+use fh6_kit::optics::Conductor;
+use fh6_kit::{
+    deg, vec2, Align, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
+    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect, RingLight, Shape, Signals, Spring,
+    StandingWaves, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+};
+use hardware::Hardware;
+use physics::Mix;
+
+/// The layout (local 4K px round the cockpit anchor), as the board draws it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Geom {
+    /// The dish's centre.
+    dish: Vec2,
+    /// The metal's radius (inside the chrome lip).
+    metal_r: f32,
+    /// The lamp band's centre radius and width.
+    band_r: f32,
+    band_w: f32,
+    /// Where the scale's numerals sit.
+    scale_r: f32,
+    scale_cap: f32,
+    /// The rev arc: its start (screen azimuth, clockwise from 3 o'clock) and sweep.
+    arc_start: f32,
+    arc_sweep: f32,
+    /// The shift lamps: the row's y, pitch and the lit light's radius.
+    lamp_y: f32,
+    lamp_pitch: f32,
+    lamp_r: f32,
+    /// The gear and the speed.
+    gear: Vec2,
+    gear_cap: f32,
+    speed: Vec2,
+    speed_cap: f32,
+    /// The response label's centre and cap, and the logo zone.
+    response: Vec2,
+    label_cap: f32,
+    logo: Rect,
+}
+
+const COCKPIT: Geom = Geom {
+    dish: Vec2 { x: 0.0, y: 0.0 },
+    metal_r: hardware::METAL_R,
+    band_r: 230.0,
+    band_w: 16.0,
+    scale_r: 266.0,
+    scale_cap: 22.0,
+    arc_start: 0.75 * PI,
+    arc_sweep: 1.5 * PI,
+    lamp_y: -306.0,
+    lamp_pitch: 70.0,
+    lamp_r: 11.0,
+    gear: Vec2 { x: -500.0, y: -20.0 },
+    gear_cap: 190.0,
+    speed: Vec2 { x: 500.0, y: -10.0 },
+    speed_cap: 100.0,
+    response: Vec2 { x: -500.0, y: 132.0 },
+    label_cap: 20.0,
+    logo: Rect {
+        min: Vec2 { x: 340.0, y: 154.0 },
+        max: Vec2 { x: 660.0, y: 190.0 },
+    },
+};
+
+/// The hood view is not in this dash's catalog row; when the host asks for it the cockpit layout
+/// is drawn at this scale and offset so it stays inside the hood envelope (y −220..180).
+const HOOD_SCALE: f32 = 0.7;
+const HOOD_OFFSET: Vec2 = Vec2 { x: 0.0, y: -6.0 };
+
+/// The shift lamps.
+const LAMPS: usize = 11;
+/// The steepest tilt the waves reach at full throttle (`RESEARCH.md` §4 L1).
+const MAX_TILT_DEG: f32 = 12.0;
+/// The lamp ring: its angle off the view axis and angular width. It lights facets tilted half its
+/// angle (5°) towards the lit arc, so light grows out of black from about 20% throttle.
+const RING_ANGLE_DEG: f32 = 10.0;
+const RING_WIDTH_DEG: f32 = 3.0;
+/// Radiance of the lamp ring (linear) at full level: the mirrored contours sit under the gear.
+const RING_RADIANCE: f32 = 1.1;
+/// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
+const ONSET_ON: f32 = 0.07;
+const ONSET_OFF: f32 = 0.05;
+/// Growth and decay of the waves' height (s, to about 95%): a design time far faster than the
+/// real viscous time, faster still at high revs (`RESEARCH.md` §9).
+const GROW_S: f32 = 0.12;
+const DECAY_S: f32 = 0.25;
+/// The limiter's phase drift per wave (rad/s, signs alternate) and how fast the phases settle
+/// back once the revs leave the limiter (time constant, s).
+const DRIFT: [f32; physics::WAVES] = [0.60, -0.45, 0.52, -0.60, 0.38, -0.55];
+const SETTLE_S: f32 = 0.6;
+/// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
+/// `REGROW_S` (G2) behind a front `FRONT_W` wide.
+const FLIP_S: f32 = 0.08;
+const REGROW_S: f32 = 0.35;
+const FRONT_W: f32 = 60.0;
+/// The most the metal's mirror leans with longitudinal G (radians per g, and the limit in g).
+const LEAN_PER_G: f32 = 0.02;
+const G_LIMIT: f32 = 1.5;
+/// The static ink cap (relative luminance) for parts that never change.
+const STATIC_LUMA: f32 = 0.19;
+/// The lamp band's lit arc and the lit lamps, as a share of their colour.
+const BAND_LEVEL: f32 = 0.9;
+/// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
+const ENV_WHITE: f32 = 16.0;
+/// The response readout moves only when the raw value leaves this band (Hz), so its digits hold
+/// still through the limiter bounce.
+const HZ_BAND: f32 = 1.0;
+/// Highest numeral the scale shows (thousands of rpm), and the step above 12,000 rpm.
+const MAX_NUMERALS: usize = 20;
+
+/// The faces this cluster sets (resolved once; a user display font replaces the numerals).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Faces {
+    gear: FontId,
+    speed: FontId,
+    label: FontId,
+    wide: FontId,
+    role_display: FontId,
+}
+
+/// Faraday Mandala.
 #[derive(Debug, Clone)]
 pub struct FaradayMandala {
-    scaffold: Scaffold,
+    faces: Faces,
+    sig: Signals,
+    palette: Palette,
+    view: View,
+    hardware: Hardware,
+    environment: Option<ImageId>,
+    metal: OpticalGlass,
+    light: VirtualLight,
+    lean: Spring,
+    gear: HeroGear,
+    speed: TabularSpeed,
+    lights: ShiftLights,
+    cue: LimiterCue,
+    /// Seconds since the shift point was reached (wrapped at 1 s), `None` below it.
+    since_shift: Option<f32>,
+    /// The cylinder count in use and the OSD setting read from the config.
+    cylinders: u32,
+    /// The surface's wavenumber (rad/px) and the band mix this frame.
+    k: f32,
+    mix: Mix,
+    /// The waves' tilt (radians), following the throttle's slope law.
+    tilt: f32,
+    standing: bool,
+    /// The six waves' phases (limiter chaos).
+    phases: [f32; physics::WAVES],
+    /// The gear change: the sign the flip started from, and the two tweens.
+    flip_from: f32,
+    flip: Tween,
+    regrow: Tween,
+    /// The response frequency held for the readout (Hz).
+    hz_held: f32,
+    logo: Logo,
+    calm: bool,
+    fresh: bool,
 }
 
 impl FaradayMandala {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster: faces, springs, the hardware plates and the studio the metal mirrors.
+    /// Without the assets it draws the procedural hardware and the kit's analytic studio.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
+        let hardware = Hardware::load(setup);
+        let environment = hardware::load_environment(setup);
+        let t: &Tokens = setup.tokens;
+        let palette = Palette::family(t, "fluidGenerative");
+        let display = setup.fonts.role(FontRole::Display);
+        let text = setup.fonts.role(FontRole::Text);
+        let faces = Faces {
+            gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(display),
+            speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
+            label: setup.fonts.find("Exo 2", 500, false).unwrap_or(text),
+            wide: setup.fonts.role(FontRole::Wide),
+            role_display: display,
+        };
         Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::FaradayMandala),
+            faces,
+            sig: Signals::default(),
+            palette,
+            view: View::Cockpit,
+            hardware,
+            environment,
+            metal: OpticalGlass::metal(Conductor::mercury()),
+            light: VirtualLight::new(t),
+            lean: Spring::new(t.springs.fluid_slosh, 0.0),
+            gear: HeroGear::new(t),
+            speed: TabularSpeed::new(),
+            lights: ShiftLights::new(LAMPS as u32),
+            cue: LimiterCue::new(),
+            since_shift: None,
+            cylinders: physics::DEFAULT_CYLINDERS,
+            k: 0.0,
+            mix: Mix { hex: 0.0, twelve: 0.0 },
+            tilt: 0.0,
+            standing: false,
+            phases: [0.0; physics::WAVES],
+            flip_from: 1.0,
+            flip: Tween::new(FLIP_S),
+            regrow: Tween::new(REGROW_S),
+            hz_held: 0.0,
+            logo: Logo::default(),
+            calm: false,
+            fresh: true,
         }
+    }
+
+    /// The OSD setting `FaradayMandalaCylinders` (a number or a numeric string), if any.
+    fn setting(config: &fh6_core::AppConfig) -> Option<u32> {
+        let v = config.extra.get("FaradayMandalaCylinders")?;
+        v.as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+    }
+
+    /// Where `rpm` sits on the rev arc: 0 rpm is 0, the max rpm 1 (0 with no range).
+    fn arc_fraction(sig: &Signals, rpm: f32) -> f32 {
+        let f = rpm / sig.max_rpm;
+        if sig.max_rpm > 1.0 && f.is_finite() {
+            f.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// Where the revs sit between idle and max (0..=1), for the decay speed.
+    fn rev_fraction(sig: &Signals) -> f32 {
+        let f = (sig.rpm - sig.idle_rpm) / (sig.max_rpm - sig.idle_rpm).max(1.0);
+        if f.is_finite() {
+            f.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// The sign of the surface this frame: the flip eases from `flip_from` through 0 to its
+    /// negative (G1); half way the dish is a flat mirror for a frame.
+    fn sign(&self) -> f32 {
+        if self.flip.running() {
+            self.flip_from * (PI * self.flip.progress()).cos()
+        } else {
+            self.flip_from
+        }
+    }
+
+    /// The lamp colour: the palette's primary paled towards its accent, or the steady shift colour
+    /// from the shift point.
+    fn lamp_color(&self, pal: &Palette) -> Color {
+        if self.sig.shift_fraction >= 1.0 {
+            pal.shift
+        } else {
+            pal.primary.lerp(pal.accent, 0.55)
+        }
+    }
+
+    /// Light of shift lamp `i`: the kit's fill outside-in and limiter strobe; past the shift point
+    /// the strobe's dark phase keeps a fifth of the light.
+    fn lamp_light(&self, i: usize, pal: &Palette) -> Option<Color> {
+        if !self.lights.over_shift() {
+            return self.lights.color_of(i, pal);
+        }
+        let on = self.lights.color_of(i, pal).is_some();
+        Some(pal.shift.intensity(if on { 1.0 } else { 0.2 }))
+    }
+
+    /// Sets the metal's surface and its lights for this frame.
+    fn shape_metal(&mut self, g: &Geom, input: &FrameInput<'_>) {
+        let op = &input.tokens.optics;
+        let mut metal = OpticalGlass::metal(Conductor::mercury());
+        if let Some(env) = self.environment {
+            metal.environment = Environment::Map(env);
+            metal.env_gain = [ENV_WHITE * op.environment_gain; 3];
+        }
+        let lean = self.lean.value();
+        metal.aim(self.light.angle(), op.key_elevation, vec2(lean, 0.0));
+        metal.light = [op.key_irradiance * 0.6; 3];
+        // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
+        // and the band mix, the sign from the gear change's flip, the phases from the limiter.
+        let amp = physics::amplitude(self.tilt, self.k, self.mix) * self.sign();
+        let mut waves = StandingWaves::new(g.dish, self.k);
+        for (i, share) in self.mix.amplitudes().into_iter().enumerate() {
+            let (s, c) = physics::direction(i).sin_cos();
+            waves.push(PlaneWave {
+                direction: vec2(c, s),
+                amplitude: amp * share,
+                phase: self.phases[i],
+            });
+        }
+        // G2: the new pattern stands first at the rim and the front runs in to the centre.
+        if self.regrow.running() {
+            let k = 1.0 - self.regrow.progress();
+            waves = waves.still((g.metal_r + FRONT_W) * k * k, FRONT_W);
+        }
+        metal.standing = waves;
+        // The lamp ring: lit over the rpm arc, in the lamp colour.
+        let lit = Self::arc_fraction(&self.sig, self.sig.rpm);
+        if lit > 0.0 {
+            let c = self.lamp_color(&self.palette);
+            metal.ring = RingLight::new(
+                deg(RING_ANGLE_DEG),
+                deg(RING_WIDTH_DEG),
+                [c.r, c.g, c.b].map(|v| v * RING_RADIANCE),
+            )
+            .arc(g.arc_start, g.arc_start + g.arc_sweep * lit);
+        }
+        self.metal = metal;
     }
 }
 
 impl Cluster for FaradayMandala {
     fn update(&mut self, input: &FrameInput<'_>) {
-        self.scaffold.update(input);
+        let dt = if input.dt.is_finite() {
+            input.dt.clamp(0.0, 0.25)
+        } else {
+            0.0
+        };
+        let sig = *input.signals;
+        self.sig = sig;
+        self.palette = *input.palette;
+        self.calm = input.reduced_flash;
+        self.view = input.view;
+        if input.fonts.display != self.faces.role_display {
+            self.faces.gear = input.fonts.display;
+            self.faces.speed = input.fonts.display;
+            self.faces.role_display = input.fonts.display;
+        }
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
+        }
+        self.cylinders = physics::cylinders(input.telemetry.num_cylinders, Self::setting(input.config));
+
+        // The shift lamps, on their own clock from the frame the shift point is reached.
+        let over = sig.shift_fraction >= 1.0;
+        self.since_shift = match (over, self.since_shift) {
+            (false, _) => None,
+            (true, None) => Some(0.0),
+            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
+        };
+        self.lights
+            .update(&sig, &self.palette, self.since_shift.unwrap_or(0.0), dt, self.calm);
+        self.cue.update(self.lights.over_shift(), 0.25, dt);
+
+        // The gear and its change: a new gear restarts the flip and the regrowth (not on the
+        // first frame of a cluster built mid-race).
+        if self.fresh {
+            self.gear.snap(sig.gear);
+        }
+        self.gear.update(sig.gear, self.cue.held(), dt);
+        if !self.fresh && self.gear.since_change() == 0.0 {
+            self.flip_from = if self.flip.running() { -self.flip_from } else { self.flip_from };
+            if !self.calm {
+                self.flip.restart();
+            }
+            self.regrow.restart();
+        }
+        let flipping = self.flip.running();
+        self.flip.update(dt);
+        if flipping && !self.flip.running() {
+            self.flip_from = -self.flip_from;
+        }
+        self.regrow.update(dt);
+        self.speed.update(sig.speed);
+
+        // The surface: the wavenumber follows the rpm every frame, with no smoothing of its own;
+        // the band mix follows it too; the tilt follows the throttle at the design times.
+        let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
+        self.k = physics::screen_wavenumber(sig.rpm, max, self.cylinders);
+        self.mix = Mix::at(sig.rpm, sig.idle_rpm, max);
+        let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
+        self.standing = if self.standing {
+            throttle > ONSET_OFF
+        } else {
+            throttle > ONSET_ON
+        };
+        let target = if self.standing && self.k > 0.0 {
+            physics::target_tilt(throttle, deg(MAX_TILT_DEG))
+        } else {
+            0.0
+        };
+        let quick = 1.0 - 0.4 * Self::rev_fraction(&sig);
+        let span = if target > self.tilt { GROW_S } else { DECAY_S } * quick;
+        if self.fresh {
+            self.tilt = target;
+        } else {
+            self.tilt += (target - self.tilt) * (1.0 - (-3.0 * dt / span.max(1e-3)).exp());
+        }
+
+        // The limiter melts the lattice: the phases drift apart; off it they settle back.
+        let rate = if self.calm { 0.5 } else { 1.0 };
+        for (phase, drift) in self.phases.iter_mut().zip(DRIFT) {
+            if over {
+                *phase = (*phase + drift * rate * dt).rem_euclid(TAU);
+            } else {
+                let p = if *phase > PI { *phase - TAU } else { *phase };
+                *phase = p * (-dt / SETTLE_S).exp();
+                if phase.abs() < 1e-4 {
+                    *phase = 0.0;
+                }
+                *phase = phase.rem_euclid(TAU);
+            }
+        }
+
+        // The light rig: lateral G swings the key; longitudinal G leans the mirror on the slosh
+        // spring.
+        self.light.update(sig.g_lat, dt);
+        let g_long = if sig.g_long.is_finite() {
+            sig.g_long.clamp(-G_LIMIT, G_LIMIT)
+        } else {
+            0.0
+        };
+        self.lean.update(g_long * LEAN_PER_G, dt);
+
+        // The response readout holds within a 1 Hz band.
+        let hz = (0.5 * physics::forcing_hz(sig.rpm, self.cylinders)) as f32;
+        self.hz_held = if self.fresh || !self.hz_held.is_finite() {
+            hz
+        } else {
+            self.hz_held.clamp(hz - HZ_BAND * 0.5, hz + HZ_BAND * 0.5)
+        };
+
+        let g = COCKPIT;
+        self.shape_metal(&g, input);
+        self.fresh = false;
     }
 
-    fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
-        self.scaffold.draw(p, layout);
+    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+        let g = COCKPIT;
+        let pal = self.palette;
+        p.scoped(|p| {
+            if self.view == View::Hood {
+                p.translate(HOOD_OFFSET);
+                p.scale(HOOD_SCALE);
+            }
+            self.hardware.draw(p, self.light.angle(), &pal);
+            self.draw_band(p, &g, &pal);
+            self.draw_metal(p, &g);
+            self.draw_scale(p, &g, &pal);
+            self.draw_lamps(p, &g, &pal);
+            self.draw_readouts(p, &g, &pal);
+        });
     }
 
     fn animating(&self) -> bool {
-        self.scaffold.animating()
+        self.lights.animating()
+            || self.gear.animating()
+            || self.cue.animating()
+            || self.flip.running()
+            || self.regrow.running()
+            || self.since_shift.is_some()
+            || self.phases.iter().any(|&p| p != 0.0)
+            || (self.tilt - physics::target_tilt(self.sig.throttle, deg(MAX_TILT_DEG))).abs() > 1e-4
+            || !self.lean.settled(0.0, 1e-4)
+    }
+}
+
+impl FaradayMandala {
+    /// Rank 3: the lit arc of the lamp band, over the rendered diffuser, with a soft halo.
+    fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let lit = Self::arc_fraction(&self.sig, self.sig.rpm);
+        if g.band_r * g.arc_sweep * lit < 1.0 {
+            return;
+        }
+        let c = self.lamp_color(pal).intensity(BAND_LEVEL);
+        let arc = Shape::arc(g.dish, g.band_r, g.band_w, g.arc_start, g.arc_sweep * lit, Cap::Butt);
+        p.glow(
+            &arc,
+            c.fade(0.5),
+            Glow {
+                sigma: g.band_w * 0.6,
+                intensity: 0.6,
+                fill_inside: false,
+            },
+        );
+        p.fill(&arc, c);
+        // The diffuser's hot core along its middle.
+        p.fill(
+            &Shape::arc(g.dish, g.band_r, (g.band_w * 0.3).max(1.0), g.arc_start, g.arc_sweep * lit, Cap::Butt),
+            c.lerp(pal.roles.ink, 0.5),
+        );
+    }
+
+    /// Rank 4: the liquid metal, its standing waves lit by the ring of lamps.
+    fn draw_metal(&self, p: &mut Painter<'_>, g: &Geom) {
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(&Shape::circle(g.dish, g.metal_r), self.metal);
+        });
+    }
+
+    /// Rank 5: thousands of rpm round the band, 0 at the arc's start and the max rpm at its end.
+    fn draw_scale(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let max = self.sig.max_rpm;
+        if !(max.is_finite() && max > 1.0) {
+            return;
+        }
+        let step: i64 = if max > 12_000.0 { 2 } else { 1 };
+        let ink = static_ink(pal.roles.ink);
+        let style = TextStyle::new(self.faces.label, g.scale_cap)
+            .paint(ink)
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
+        for n in 0..=MAX_NUMERALS as i64 {
+            let rpm = (n * step * 1000) as f32;
+            if rpm > max + 1.0 {
+                break;
+            }
+            let a = g.arc_start + g.arc_sweep * (rpm / max);
+            let at = Vec2::polar(g.dish, g.scale_r, a);
+            p.number(at, n * step, if n * step >= 10 { 2 } else { 1 }, &style, None);
+        }
+    }
+
+    /// Rank 1: the lit shift lamps over their rendered caps.
+    fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let half = (LAMPS as f32 - 1.0) * 0.5;
+        p.layer(LayerOptions::bloom(), |p| {
+            for i in 0..LAMPS {
+                if let Some(c) = self.lamp_light(i, pal) {
+                    let at = vec2((i as f32 - half) * g.lamp_pitch, g.lamp_y);
+                    p.fill(
+                        &Shape::circle(at, g.lamp_r),
+                        Gradient::radial(at, g.lamp_r)
+                            .stop(0.0, c.lerp(pal.roles.ink, 0.35))
+                            .stop(0.55, c)
+                            .stop(1.0, c.intensity(0.7)),
+                    );
+                }
+            }
+        });
+    }
+
+    /// Ranks 1, 2 and 5: the gear, the speed and its unit, the response label and the logo.
+    fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let roles = pal.roles;
+        self.gear.draw(p, g.gear, self.faces.gear, g.gear_cap, pal);
+        let digits = TextStyle::new(self.faces.speed, g.speed_cap)
+            .paint(roles.ink)
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
+        p.number(g.speed, self.speed.value(), 3, &digits, None);
+        let ink = static_ink(roles.ink);
+        let label = TextStyle::new(self.faces.label, g.label_cap * 1.35)
+            .paint(ink)
+            .align(Align::Center, VAlign::CapMiddle);
+        p.text(g.speed + vec2(0.0, g.speed_cap * 0.5 + 52.0), self.sig.unit.label(), &label);
+        // The response: "<Hz> Hz · <n> CYL", from tabular cells (no allocation).
+        let small = TextStyle::new(self.faces.label, g.label_cap)
+            .paint(ink)
+            .align(Align::Right, VAlign::CapMiddle)
+            .tabular();
+        let words = TextStyle { align: Align::Left, ..small };
+        let hz = self.hz_held.round().clamp(0.0, 9999.0) as i64;
+        let x = g.response.x - g.label_cap * 0.6;
+        p.number(vec2(x, g.response.y), hz, 3, &small, None);
+        let after = p.text(vec2(x + g.label_cap * 0.3, g.response.y), "Hz ·", &words);
+        let cyl = p.number(
+            vec2(after.max.x + g.label_cap * 1.6, g.response.y),
+            i64::from(self.cylinders),
+            2,
+            &small,
+            None,
+        );
+        p.text(vec2(cyl.max.x + g.label_cap * 0.3, g.response.y), "CYL", &words);
+        let style = LogoStyle {
+            tint: ink,
+            text: ink.into(),
+            cap: g.label_cap,
+            ..LogoStyle::new(self.faces.wide)
+        };
+        logo::draw(p, g.logo, &self.logo, &style);
+    }
+}
+
+/// `ink` dimmed by its light (never its coverage) to the static cap.
+fn static_ink(ink: Color) -> Color {
+    let seen = ink.luminance() * ink.a.clamp(0.0, 1.0);
+    if seen > STATIC_LUMA {
+        ink.intensity(STATIC_LUMA / seen)
+    } else {
+        ink
     }
 }
 
@@ -43,3 +637,6 @@ impl Cluster for FaradayMandala {
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(FaradayMandala::new(setup))
 }
+
+#[cfg(test)]
+mod tests;
