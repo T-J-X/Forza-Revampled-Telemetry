@@ -669,7 +669,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files not made by asset-forge (42 files)
+## Files not made by asset-forge (53 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -678,9 +678,20 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/adas_traffic_suv.png` | 39 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/bosch_ddu_bezel.png` | 673 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/car_brands/car_brands.json` | 182 KB | Project data (brand palettes and car list) | MIT (repo) |
+| `assets/clusters/bosch_ddu/ASSETS.md` | 2 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/bosch_ddu/carbon_weave.png` | 199 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/bosch_ddu/housing_l110.png` | 711 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/bosch_ddu/housing_l160.png` | 749 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/gt7_hood_pro/ASSETS.md` | 2 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/gt7_hood_pro/pod_lens.png` | 37 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/gt7_hood_pro/ribbon_grain.png` | 85 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/ASSETS.md` | 5 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/column_reflection.png` | 499 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/glass_body.png` | 535 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/housing.png` | 480 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/housing_metal.png` | 186 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/mercury.png` | 200 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/kinetic_liquid_metal/pool.png` | 143 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/retro_cyber/ASSETS.md` | 3 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/retro_cyber/housing_cockpit_l110.png` | 466 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/clusters/retro_cyber/housing_cockpit_l160.png` | 476 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
