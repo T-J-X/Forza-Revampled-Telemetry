@@ -27,6 +27,7 @@ use crate::common::{bezel, VirtualLight};
 use crate::housing;
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
+use fh6_kit::color::Oklch;
 use fh6_kit::{
     deg, vec2, Align, Axis, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis,
     ImageId, ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PowerUnit, Rect, SegmentedBar, Shape, Signals,
@@ -234,6 +235,9 @@ pub struct AmgMbuxSupersport {
     boost_shown: i64,
     housing: bool,
     logo: Logo,
+    /// The palette's primary this frame, and the tunnel's deep wall colour derived from it.
+    primary: Color,
+    deep: Color,
 }
 
 impl AmgMbuxSupersport {
@@ -328,6 +332,8 @@ impl AmgMbuxSupersport {
             boost_shown: 0,
             housing: false,
             logo: Logo::default(),
+            primary: Color::TRANSPARENT,
+            deep: Color::TRANSPARENT,
         }
     }
 
@@ -403,6 +409,13 @@ impl AmgMbuxSupersport {
             };
         }
     }
+}
+
+/// The tunnel's deep wall colour for a primary: the real display's walls are a deeper, bluer
+/// shade of its light (royal blue under cyan), so the hue turns 45° and the lightness drops.
+fn deep_of(primary: Color) -> Color {
+    let p = primary.to_oklch();
+    Color::from_oklch(Oklch::new(p.l * 0.6, p.c * 1.3, p.h + 45.0))
 }
 
 /// The number of decimal digits of `v` (at least 1).
@@ -547,6 +560,10 @@ impl Cluster for AmgMbuxSupersport {
             self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSupersport);
             self.centre_check = 0.25;
         }
+        if input.palette.primary != self.primary {
+            self.primary = input.palette.primary;
+            self.deep = deep_of(self.primary);
+        }
         if *input.logo != self.logo {
             self.logo.clone_from(input.logo);
         }
@@ -615,7 +632,7 @@ impl AmgMbuxSupersport {
             } else {
                 (beauty[2], ((a + 135.0) / 25.0).clamp(0.0, 1.0))
             };
-            let tint = tunnel_light.intensity(PLATE_LEVEL);
+            let tint = self.deep.lerp(tunnel_light, 0.25).intensity(PLATE_LEVEL);
             p.fill(&Shape::rect(g.plate), ImagePaint::new(beauty[0], g.plate).tint(tint.fade(1.0 - k)));
             if k > 0.001 {
                 p.scoped(|p| {
@@ -653,8 +670,8 @@ impl AmgMbuxSupersport {
                 Gradient::radial(g.vp, g.r_frame)
                     .stop(0.0, Color::TRANSPARENT)
                     .stop(0.42, Color::TRANSPARENT)
-                    .stop(0.8, tunnel_light.intensity(0.05 * lift))
-                    .stop(1.0, tunnel_light.intensity(0.10 * lift)),
+                    .stop(0.8, self.deep.intensity(0.10 * lift))
+                    .stop(1.0, self.deep.lerp(tunnel_light, 0.3).intensity(0.20 * lift)),
             );
             // The fire's own glow fills the tunnel round tall walls (frame grabs, Video A).
             let rw = g.radius(self.wall.value());
