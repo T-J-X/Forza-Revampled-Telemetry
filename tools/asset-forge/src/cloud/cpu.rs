@@ -38,6 +38,9 @@ pub const MAX_HOURS: u64 = 24;
 pub const IDLE_SECS: u64 = 20 * 60;
 /// The container disk in GB: Chrome, its libraries and a browser profile.
 pub const DISK_GB: u32 = 30;
+/// GB of container disk Runpod allows a CPU pod per vCPU ("Container Disk must be less than or
+/// equal to 20" for 2 vCPUs, 2026-11-29).
+pub const DISK_GB_PER_VCPU: u32 = 10;
 
 /// Marks the pod as in use while any SSH connection to its sshd is open (port 22 is `0016` in
 /// `/proc/net/tcp`, state `01` is established), so a tunnel from this PC keeps it alive and a
@@ -70,6 +73,8 @@ pub struct Want {
     pub thread: String,
     /// What it is for, for the spend log.
     pub job: String,
+    /// Whether to mount the lane's network volume (`--no-volume` leaves it off).
+    pub volume: bool,
 }
 
 impl Want {
@@ -93,6 +98,7 @@ impl Want {
             life_secs: hours * 3600,
             thread: super::flag_value(args, "--thread").unwrap_or("cloud cpu").to_owned(),
             job: super::flag_value(args, "--job").unwrap_or("CPU pod").to_owned(),
+            volume: !args.iter().any(|a| a == "--no-volume"),
         })
     }
 
@@ -151,7 +157,7 @@ pub fn body(config: &Config, want: &Want, public_key: &str, life: u64, now: u64)
         "cloud": config.cloud,
         "cpu": { "id": want.flavor, "vcpuCount": want.vcpu },
         "dataCenterIds": [config.data_center],
-        "disk": DISK_GB,
+        "disk": DISK_GB.min(DISK_GB_PER_VCPU * want.vcpu),
         "ports": ["22/tcp"],
         "cmd": ["bash", "-c", start_command()],
         "env": {
@@ -161,7 +167,7 @@ pub fn body(config: &Config, want: &Want, public_key: &str, life: u64, now: u64)
             "FORGE_DEADLINE": (now + life).to_string(),
         },
     });
-    if let Some(volume) = &config.volume_id {
+    if let Some(volume) = config.volume_id.as_ref().filter(|_| want.volume) {
         body["mounts"] = json!({ "network": [{ "volumeId": volume, "path": pod::WORKSPACE }] });
     }
     body
@@ -181,7 +187,7 @@ pub fn cli(root: &Home, args: &[String]) -> Result<()> {
     }
 }
 
-const USAGE: &str = "asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>] | down | status | ssh [ssh options...] [-- remote command...]";
+const USAGE: &str = "asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>] [--no-volume] | down | status | ssh [ssh options...] [-- remote command...]";
 
 /// Starts the CPU pod, unless it is up already, and waits until its sshd answers.
 fn up(api: &Runpod, root: &Home, home: &Home, config: &Config, want: &Want) -> Result<()> {
@@ -492,6 +498,11 @@ mod tests {
             no_volume.get("mounts").is_none(),
             "a CPU pod may not have a persistent mount"
         );
+        assert_eq!(body["disk"], 30);
+        let small = Want::from_args(&args(&["--vcpu", "2", "--no-volume"])).unwrap();
+        let small_body = super::body(&config, &small, "k", 60, 0);
+        assert_eq!(small_body["disk"], 20, "10 GB per vCPU");
+        assert!(small_body.get("mounts").is_none(), "--no-volume leaves the volume off");
     }
 
     #[test]
