@@ -1,6 +1,6 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
-//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's four.
+//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's eight.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -440,10 +440,10 @@ fn the_cloud_lane_runs_six_jobs_at_once() {
 }
 
 #[test]
-fn the_penpot_lane_gives_four_threads_a_copy_each_and_a_gpu_release_keeps_them() {
+fn the_penpot_lane_gives_eight_threads_a_copy_each_and_a_gpu_release_keeps_them() {
     let folder = Folder::new("penpot");
     let mut takes = Vec::new();
-    for (at, thread) in ["P1", "P2", "P3", "P4"].into_iter().enumerate() {
+    for (at, thread) in ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"].into_iter().enumerate() {
         takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "1"]));
         let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "0.5"]);
         assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
@@ -451,8 +451,8 @@ fn the_penpot_lane_gives_four_threads_a_copy_each_and_a_gpu_release_keeps_them()
         assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("LOCKED {slot}")));
         assert_eq!(folder.holder(&slot).as_deref(), Some(thread));
     }
-    let mut fifth = folder.take("P5", &["--lane", "penpot", "--minutes", "1"]);
-    wait_until("P5 to wait", LONG, || folder.waiting("penpot", "P5"));
+    let mut ninth = folder.take("P9", &["--lane", "penpot", "--minutes", "1"]);
+    wait_until("P9 to wait", LONG, || folder.waiting("penpot", "P9"));
     // A release without --lane looks at the GPU lanes only, so the Penpot slot stays held.
     let out = folder.output(&["release", "--thread", "P2"]);
     assert_eq!(out.status.code(), Some(0));
@@ -460,16 +460,16 @@ fn the_penpot_lane_gives_four_threads_a_copy_each_and_a_gpu_release_keeps_them()
     let out = folder.output(&["status"]);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     assert!(text.contains("penpot-3.lock: held by \"P3\""), "{text}");
-    assert!(text.contains("1. \"P5\""), "{text}");
+    assert!(text.contains("1. \"P9\""), "{text}");
     let out = folder.output(&["release", "--thread", "P2", "--lane", "penpot"]);
     assert_eq!(out.status.code(), Some(0));
-    let out = folder.output(&["wait", "--thread", "P5", "--lane", "penpot", "--wait-minutes", "0.5"]);
+    let out = folder.output(&["wait", "--thread", "P9", "--lane", "penpot", "--wait-minutes", "0.5"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("LOCKED penpot-2.lock"));
-    for thread in ["P1", "P3", "P4", "P5"] {
+    for thread in ["P1", "P3", "P4", "P5", "P6", "P7", "P8", "P9"] {
         let out = folder.output(&["release", "--thread", thread, "--lane", "penpot"]);
         assert_eq!(out.status.code(), Some(0));
     }
-    for child in takes.iter_mut().chain(std::iter::once(&mut fifth)) {
+    for child in takes.iter_mut().chain(std::iter::once(&mut ninth)) {
         assert_eq!(finish(child, LONG), 0);
     }
 }

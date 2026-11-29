@@ -50,7 +50,7 @@ A Penpot master file plus repo docs that define:
      - sci-fi film and game UI (Oblivion, Tron Legacy, Blade Runner 2049, Cyberpunk 2077, The Expanse)
      - fluid, generative and motion work
    - Synthesise with `design:research-synthesis` into `docs/design/RESEARCH.md`: what makes each one feel premium, with specific techniques.
-3. **Design system** (`design:design-system`, `design-superpowers:ds-make`, the `penpot` MCP for token sets and library components).
+3. **Design system** (`design:design-system`, the `penpot` MCP for token sets and library components).
    - **Tokens:** colour roles, the type scale (including tabular hero digits), stroke and rim widths, radii, glow and bloom levels, glass material parameters, motion curves and durations.
    - Write them to `data/design_tokens.json`. Extend its schema, keep it valid JSON, and document it in `docs/design/TOKENS.md`.
    - **Components:** hero gear, tabular speed, tach (arc, bar, ribbon, needle-dial variants), shift-light rows, rev-limiter strobe, logo zone, micro-labels, glass plate, bezel, ADAS road, G-ball, tyre-slip quad.

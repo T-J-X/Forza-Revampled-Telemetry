@@ -425,9 +425,11 @@ impl Scene {
             h.write_u32(i.ids[3]);
             let pi = i.ids[1] as usize;
             h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
-            // Optical glass with standing waves or a ring light keeps them in the record after
-            // its own.
-            let extra = crate::painter::optic_flag::STANDING | crate::painter::optic_flag::RING;
+            // Optical glass with standing waves, a ring light or a brushed finish keeps them in
+            // the record after its own.
+            let extra = crate::painter::optic_flag::STANDING
+                | crate::painter::optic_flag::RING
+                | crate::painter::optic_flag::BRUSHED;
             let waved = self
                 .paints
                 .get(pi)

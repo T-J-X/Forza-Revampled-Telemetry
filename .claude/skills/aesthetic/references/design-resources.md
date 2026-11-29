@@ -4,7 +4,6 @@
 
 ### Design Galleries
 - **Dribbble**: High-quality UI/UX designs, trending styles
-- **Mobbin**: Mobile app design patterns, real-world examples
 - **Behance**: Creative portfolios, comprehensive projects
 - **Awwwards**: Award-winning web experiences
 - **21st.dev**: Component animations, micro-interactions
@@ -37,7 +36,7 @@ Include in prompts:
 ## MCP Integrations
 
 ### Available MCPs
-- **The built-in browser**: Research designs, analyze trends from Dribbble/Mobbin
+- **The built-in browser**: Research designs, analyze trends from Dribbble/Behance
 - **Penpot MCP**: Read and write the design file (`docs/design/PENPOT.md`)
 
 ### Usage
