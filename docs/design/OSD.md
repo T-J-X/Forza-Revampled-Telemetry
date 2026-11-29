@@ -83,9 +83,11 @@ Unchanged by the rebuild:
 |---|---|
 | Cluster | Edit view (Cockpit / Hood / Chase; the live view follows), Cluster (carousel of 5 live thumbnails, every dash in the catalog), Housing (on / off, only for a dash that has a housing: its slab, bezel or wheel face; stored per dash in the config key `Housing`, defaults in `fh6_clusters::housing`; AMG MBUX dashes off, ValkyrieLmp1 on), Weather (Auto / Clear / Rain, only for a dash that draws weather; one global choice in the config key `Weather`, Auto by default, where the dash follows the game; the list is `fh6_clusters::weather::supported`, AmgMbuxSuperscreen first), Speed units, Power units, Shift point (80–100%), Limiter light (10 Hz strobe / Gentle pulse) |
 | Colour | Colour mode (Factory / Custom / Random). Factory: brand swatches. Custom: Colour (primary, secondary, accent, shift light), Hue on a spectrum track, Saturation, Brightness, Preset (6). Random: Re-roll, Same palette on every car. Then Glass refraction |
-| Type & logo | Font (pack default plus every loaded family), Logo, Custom name (on-screen keyboard, 14 characters) |
+| Type & logo | Font (pack default plus every loaded family), Logo, Logo shows (Brand / Name / Brand + name, config key `LogoZone`; only while Logo is on), Custom name (on-screen keyboard, 14 characters) |
 | Fit & camera | Cockpit / Hood / Chase FOV (40–110°), Seat height (−100..+50 mm), Wheel offset (−80..+20 mm), Camera patch, Cluster height (±240 px, per view), Cluster scale (70–140%), the nine dash-blocker rows, Resync when the patcher offers it |
 | Controls | OSD button (remapper), Hold time (200–1000 ms), Pause game when open, Stats overlay |
+
+Logo shows (added 2026-11-29, TJX: "the user can add there name in the OSD"): the custom name could never show while a known car was driven, because the brand's dial or name always came first. The row steps with D-pad left and right, like every choice row, and the live view follows at once. Brand is the default and what every older config shows. Name shows the custom name as the logo zone's wordmark in every dash, and loads no dial. Brand + name shows the brand's logo with the custom name on a line under it, in every dash that draws its logo zone with the kit (`fh6_kit::logo::draw`; Bosch DDU already prints the name in a zone of its own beside the logo, and Porsche Analog engraves its image itself, so both show the brand there). With no custom name, Name and Brand + name show the brand. Review states: `preview-export --osd-state 19_type_logo_name` and `20_type_logo_both`.
 
 ## Input
 

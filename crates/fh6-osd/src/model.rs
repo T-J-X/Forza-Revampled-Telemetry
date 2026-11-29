@@ -6,7 +6,7 @@
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, ClusterTheme, ColorMode, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -160,6 +160,8 @@ pub enum RowId {
     Font,
     /// Logo zone.
     ShowLogo,
+    /// What the logo zone shows: brand, custom name, or both (shown while the logo is on).
+    LogoZone,
     /// Custom name (opens the keyboard).
     CustomName,
     /// Cockpit FOV.
@@ -491,6 +493,9 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
         Tab::Type => {
             r.push(RowId::Font);
             r.push(RowId::ShowLogo);
+            if ctx.cfg.show_logo {
+                r.push(RowId::LogoZone);
+            }
             r.push(RowId::CustomName);
         }
         Tab::Fit => {
@@ -536,7 +541,8 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::ColourMode
         | RowId::ColourRole
         | RowId::Preset
-        | RowId::Font => RowKind::Choice,
+        | RowId::Font
+        | RowId::LogoZone => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
         RowId::ShiftPoint => RowKind::Slider(SHIFT),
         RowId::Hue => RowKind::Slider(HUE),
@@ -588,6 +594,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::GlassRefraction => "Glass refraction",
         RowId::Font => "Font",
         RowId::ShowLogo => "Logo",
+        RowId::LogoZone => "Logo shows",
         RowId::CustomName => "Custom name",
         RowId::FovCockpit => "Cockpit FOV",
         RowId::FovHood => "Hood FOV",
@@ -659,6 +666,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
         RowId::GlassRefraction => "Lets the game show through glass clusters",
+        RowId::LogoZone => "Name and Brand + name show your custom name",
         RowId::CustomName => "Right opens the keyboard",
         RowId::CameraPatch => "Writes FOV and seat to the game's camera files",
         RowId::ClusterHeight => "Applies now, to the view you edit",
@@ -829,6 +837,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
             RowId::Font => out.write_str(cfg.cluster_font.as_deref().unwrap_or("Pack default")),
+            RowId::LogoZone => out.write_str(logo_zone_label(cfg.logo_zone)),
             RowId::CustomName => {
                 let n = cfg.custom_driver_name.trim();
                 out.write_str(if n.is_empty() { "None" } else { n })
@@ -843,6 +852,16 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             _ => Ok(()),
         },
     };
+}
+
+/// The label of a logo zone option (the Logo shows row).
+#[must_use]
+pub fn logo_zone_label(zone: LogoZone) -> &'static str {
+    match zone {
+        LogoZone::Brand => "Brand",
+        LogoZone::Name => "Name",
+        LogoZone::Both => "Brand + name",
+    }
 }
 
 /// The on/off state of a toggle row; `view` is the view the Cluster rows edit.
@@ -942,7 +961,11 @@ pub fn adjust(
                 RowId::Stats => cfg.show_stats = on,
                 _ => return Effect::default(),
             }
-            Effect::CHANGED
+            Effect {
+                // The Logo shows row comes and goes with the logo.
+                rows: row == RowId::ShowLogo,
+                ..Effect::CHANGED
+            }
         }
         RowKind::Action => match row {
             _ if d < 0 => Effect::default(),
@@ -1011,6 +1034,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         }
         RowId::LimiterStyle => {
             cfg.reduced_flash = !cfg.reduced_flash;
+            Effect::CHANGED
+        }
+        RowId::LogoZone => {
+            cfg.logo_zone = cfg.logo_zone.step(d);
             Effect::CHANGED
         }
         RowId::ColourMode => {
@@ -1394,6 +1421,48 @@ mod tests {
         assert_eq!(cfg.cluster_font.as_deref(), Some("Saira Condensed"));
         adjust(RowId::Font, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cluster_font, None);
+    }
+
+    #[test]
+    fn the_logo_shows_row_steps_brand_name_both_and_goes_with_the_logo() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let mut line = Line::new();
+        let type_rows = |cfg: &AppConfig, edit: &EditState| rows(Tab::Type, ctx(cfg, edit)).as_slice().to_vec();
+        assert_eq!(
+            type_rows(&cfg, &edit),
+            [RowId::Font, RowId::ShowLogo, RowId::LogoZone, RowId::CustomName],
+            "next to Custom name, under the Logo switch"
+        );
+        assert_eq!(kind(RowId::LogoZone, &fit), RowKind::Choice);
+        assert_eq!(label(RowId::LogoZone, &fit), "Logo shows");
+        assert!(help(RowId::LogoZone, &edit).is_some());
+        for (dir, zone, shown) in [
+            (1, LogoZone::Name, "Name"),
+            (1, LogoZone::Both, "Brand + name"),
+            (1, LogoZone::Brand, "Brand"),
+            (-1, LogoZone::Both, "Brand + name"),
+        ] {
+            let e = adjust(RowId::LogoZone, dir, 1, &mut cfg, &mut edit, &mut fit);
+            assert!(
+                e.changed && !e.rows && !e.keyboard,
+                "a config change the live view follows"
+            );
+            assert_eq!(cfg.logo_zone, zone);
+            format_value(RowId::LogoZone, ctx(&cfg, &edit), &mut line);
+            assert_eq!(line.as_str(), shown);
+        }
+        // Switching the logo off takes the row away (and back).
+        let e = adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && e.rows);
+        assert_eq!(
+            type_rows(&cfg, &edit),
+            [RowId::Font, RowId::ShowLogo, RowId::CustomName]
+        );
+        assert_eq!(cfg.logo_zone, LogoZone::Both, "the choice is kept");
+        assert!(adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
+        assert!(type_rows(&cfg, &edit).contains(&RowId::LogoZone));
     }
 
     #[test]
