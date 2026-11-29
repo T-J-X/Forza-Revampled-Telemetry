@@ -202,3 +202,53 @@ Leads not read this pass (unconfirmed)
 - RMG small craft precision sextant: https://www.rmg.co.uk/collections/objects/rmgc-object-43427
 - Lee Valley, Veritas rule magnifier: https://www.leevalley.com/en-us/shop/tools/hand-tools/marking-and-measuring/marking-accessories/45035-veritas-rule-magnifier
 - Wikipedia, Solid immersion lens (Weierstrass sphere; its formulas did not extract): https://en.wikipedia.org/wiki/Solid_immersion_lens
+
+## 11. Step 1 by the dash thread (2026-11-29)
+
+The dash thread checked §1 to §10 against their sources and the kit on main 7eab369 and extends them here. Where this section differs from the sections above, this section wins.
+
+### 11.1 Checks of the pre-research
+- **The law and its numbers hold.** `fh6_kit::optics::contact_magnification`, `contact_depth`, `aplanatic_depth`, `Profile::magnifier`, `contact_image_radius` and `contact_fold_radius` (main 1d456d2) implement §4 exactly, and optics.md §4 now has the contact magnifier and the moving lens (`moving_lens_image_velocity`, `moving_lens_smear`) with sources [S28], [S34], [S35]. Both LIBRARY GAP lines of §8 are closed: the dash adds nothing to optics.md.
+- **B5, the Cyclops's outline (was unconfirmed).** The Rolex and Monochrome photos now in the Drive folder (`ref_04_cyclops_close_up_over.jpg`, `ref_06_cyclops_detail_3.jpg`) show a cushion: a rounded rectangle, slightly wider than tall, with a thick, bright, polished bevel and a domed top; side on (ref_06) it is a low lens bubble on the flat crystal. A replacement-part listing gives 7 × 5.4 mm (**Cited**, a seller's figure, not a Rolex specification, found by search on 2026-11-29). Rolex dropped the "2.5x" from its site in late 2014 after low-magnification lenses were reported (**Cited**, [Luxury Bazaar, "Low Mag Cyclops"](https://www.luxurybazaar.com/grey-market/?p=40251)); a thicker crystal raises the lens and magnifies more (**Cited**, [Luxury Bazaar, Cyclops history](https://www.luxurybazaar.com/grey-market/?p=51299)), which is exactly the dependence on t/R in §4.
+- **Our reading:** the real Cyclops's top is ground spherical whatever its cushion outline; the kit derives the surface from the outline, so the dash's loupe stays round (§9.1) and keeps the Cyclops's power, its bright bevel and its "two sizes of the same print at once" (B4), which the photos confirm.
+
+### 11.2 New sources
+| Point | Label and source |
+|---|---|
+| Porsche 550 Spyder tachometer: black dial, light-green numerals 0 to 80 (×100 rpm); "between 4,000 and 6,000 revolutions" the needle shoots into the green section, a green-hatched area (the German text says "grün schraffierte Fläche"), with the red zone above it | **Cited**, [Porsche Newsroom, Racing DNA: the centrally positioned tachometer](https://newsroom.porsche.com/en/2026/history/porsche-icon-christophorus-417-tachometer-41697.html), [German version](https://newsroom.porsche.com/de/2026/historie/porsche-icon-christophorus-417-drehzahlmesser-41452.html) |
+| GMUNK's Oblivion screens hang every element on a dot grid, the film's consistent design language across the light table, the Bubbleship and the HUDs | **Cited**, [HUDs+GUIs, Oblivion interface design](https://www.hudsandguis.com/2013/05/02/oblivion-interface-design/); [gmunk.com, Oblivion GFX](https://gmunk.com/OBLIVION-GFX) (primary, images only) |
+| A magnifier built into a slide rule's runner, so the lens rides on the scale instead of an inch above it | **Cited**, [US2405720A, Slide rule](https://patents.google.com/patent/US2405720) |
+| A ruler whose cursor is a magnifying lens sliding along the scale | **Cited**, [US4757616A, Ruler with magnifying cursor](https://patents.google.com/patent/US4757616) |
+| Slide-rule cursor lenses: 8 dioptres for ×2; one lens's power changes with its height above the rule (×3.82 to ×2.5) | **Cited**, Koppany, [J. Oughtred Society 19.2](https://www.oughtred.org/jos/articles/V19.2_p28-31.pdf) (the article of §1, now read through search) |
+
+**Consequence for the band (Porsche 550).** The real band is hatched, not tinted, and it marks the engine's useful range. The dash draws the operating band as a hatch of fine diagonal lines under the rail, between the learned peak-torque and peak-power rpm (§5): the 550's own idiom, driven by the car's measured curve instead of a printed range. It shows only once a wide-open pull has taught it; until then it is not drawn at all.
+
+**Consequence for the lattice (Oblivion).** The dot lattice under the G-lens is the GMUNK idea used literally: a grid the instrument hangs on, at 24 px pitch, dimmer than any data.
+
+### 11.3 Five-golden inspection (DESIGN_BAR §1)
+All 28 goldens viewed; the notes that bind this dash:
+- **LiquidGlass (family benchmark).** Clear separate pieces over black; rim lines thin and two-fold (horizon ring plus key strip); the gear lens a big clear dome with the numeral crisp in its flat middle; 16 capsule cabochons strobe violet; a curved rod with a meniscus bead. Bar for this dash: rims as thin and crisp, zero frost, numerals as white. Must not look like it at thumbnail size: no capsules, no curved rod, no bead, no speed or info capsules of the same proportions.
+- **PorscheAnalog.** Rendered depth and a fine tick dial: the bar for the rail's tick quality.
+- **BoschDdu.** Strict alignment and tabular digits: the speed's ghost 8s and the vernier's tens sit on a grid.
+- **Gt7HoodPro.** Hood legibility with black keylines and no box; dark until alert: the pods stay dark until their stage.
+- **RetroCyber.** Ghost-segment speed: the brief's ghost 8s, kept far under the lit digits.
+
+### 11.4 Kit & Prebuild Reuse Gate (pre-Penpot)
+- `KPR1`: yes. `assets/clusters/vernier_loupe/prebuild/manifest.json` does not exist; `PREBUILD.md` and `tools/asset-forge/src/prebuild/kits.rs` list VernierLoupe among the dashes with nothing to pre-build ("procedural only by their briefs"). Drive `vernier_loupe\` holds only `references\`.
+- `KPR2`: yes. Optics: `OpticalGlass` with `Piece::circle(..).section(..)` from `Profile::magnifier` for the loupe, the gear lens and the G-lens, `Shape::Blob` and smooth union for the pods, `Ripple` for the gear lens, `Environment::Map` for the studio, and `optics::{contact_magnification, contact_fold_radius, moving_lens_smear, normal_reflectance, absorption_coefficient}`. Motion: `Spring` (ribbon, gBall, light and slosh tokens), `Hysteresis`, `Tween`, `Smoothed`, `Strobe`. Logo: `logo::draw` with `input.logo` (`CarLogo` belongs to the host). Fluid, particles, mesh, pools and scrim: not needed.
+- `KPR3`: yes. `common::{ShiftLights, VirtualLight}`, `common::hero_gear::HeroGear`, `common::shift::LimiterCue`, `common::speed::TabularSpeed`, `common::gball::felt_force`; `liquid_glass::{load_studio, studio_glass, aim_studio}`, so the studio and its tint are the family's own. `housing.rs`: no housing (the family has none). `review.rs`: `sequence_frame` and the four states through `preview-export`; no race page (the dash shows no lap data).
+- `KPR4`: planned. The shared studio `assets/clusters/liquid_glass/studio_env.png` is the glass's environment. Bespoke assets (the family's asset rule: environment, caustic and normal maps only; at least one ComfyUI and one Blender asset) are planned in §11.6.
+- `KPR5`: yes. No new kit helper or optical effect: every equation is in optics.md §2, §4 and §7.
+
+### 11.5 Sibling uniqueness (DGM11)
+Liquid Glass category: `LiquidGlass` (merged) is the only finished sibling. Told apart at thumbnail size by one straight hairline rail across the whole crown instead of a curved rod; one large round loupe riding it at ×2.5 instead of a small bead; 13 round pods instead of 16 capsules; the G-lens over a dot lattice on the right instead of an info capsule; no power or boost readouts. `SapphireMystery` (not built) also uses a contact dome, for a lume dial, not a scale; this dash's loupe moves, and its signatures are the vernier and the whip. Apple Vision siblings are layered panes, not lenses.
+
+### 11.6 Decisions for the board (my calls, from §9)
+1. **Loupe:** round, R 64 in cockpit (Ø128) and R 56 on the hood, `Profile::magnifier(R, 2.5, n_G)`: centre ×2.5, the flattest field (§4).
+2. **Swell:** over the last 300 rpm before the shift point the base grows until the loupe reaches the aplanatic depth, ×n² = ×3.13, exactly at the shift point. The fold at 0.90R shows as a thin mirrored band under the rim: a real optical event that marks the shift point (§7 option a). The brief's steady rim ring in `shift` stays.
+3. **Vernier:** main ticks hang below the hairline; a 10-over-9 vernier stands above it on the loupe's carriage, centred on the index, and its coincident line is lit (tens of rpm, least count 10 rpm, held by hysteresis). The two scales meet along one edge, as on a caliper.
+4. **Gear lens (the Cyclops):** a round contact magnifier at about ×1.18, sized so the glyph sits inside the 22° clean zone (unit-tested from the profile, as the pilot does).
+5. **G-lens:** R 60 over the dot lattice on the right; its centre magnification grows with |g| from ×1.25 at rest to ×2.0 at 1.5 g (`Profile::magnifier`), so load reads as dot size; its rim light steps with the largest of the four combined slips (fallback: body slip β).
+6. **Operating band:** the 550's hatch, learned from power and torque (§11.2).
+7. **Whip:** the image inside the loupe runs at (1 − m) v; the smear is a 3-tap exposure of the lensed ticks, `moving_lens_smear` long along the rail, gone when the spring settles (none in reduced flash).
+8. **Dropped parts and their replacements:** the Cyclops's date → the gear (the lens that magnifies one reading); the caliper's moving jaw → the loupe's carriage carries the vernier, driven by rpm.
