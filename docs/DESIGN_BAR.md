@@ -1,0 +1,65 @@
+# Design Bar (`docs/DESIGN_BAR.md`)
+
+Non-negotiable visual, behavioral, and reuse bar for every FH6 WheelDash cluster (`CLUSTER_PROMPT.md` & `CATALOG.md`). Every rule below is checked with findings and `yes` / `no` / `NOT ASSESSED` answers only — never numeric scores, grades, or critic loops (`AGENTS.md` rule 12).
+
+---
+
+## 1. Mandatory Visual Benchmark Inspection (Before Penpot)
+
+Before drawing a single shape in Penpot (Step 2) or running any asset job, every dash thread **must** inspect:
+
+1. **The five shipped golden benchmarks** (`tests/golden/images/<Theme>[_hood]_<state>.png`, 1920×1080 envelope+24 px crops; and `mockups/<Theme>/` if generated locally):
+   - **`LiquidGlass`** (`tests/golden/images/LiquidGlass_01_idle.png` .. `04_drift_braking.png` and `LiquidGlass_hood_01_idle.png` .. `04_drift_braking.png`) — optical glass refraction, dark-field rim lighting, true-black separation.
+   - **`PorscheAnalog`** (`tests/golden/images/PorscheAnalog_01_idle.png` .. `04_drift_braking.png`) — Blender-rendered hardware depth, anisotropic metal, dauphine needle, lume, period realism.
+   - **`BoschDdu`** (`tests/golden/images/BoschDdu_01_idle.png` .. `04_drift_braking.png`) — motorsport tabular discipline, strict grid, LED lens caps, clean race-tile hierarchy.
+   - **`Gt7HoodPro`** (`tests/golden/images/Gt7HoodPro_hood_01_idle.png` .. `04_drift_braking.png`) — hood-view daylight legibility (black keylines, no box), dark-until-alert shift strip, compact hardware plinth.
+   - **`RetroCyber`** (`tests/golden/images/RetroCyber_01_idle.png` .. `04_drift_braking.png` and `RetroCyber_hood_01_idle.png` .. `04_drift_braking.png`) — authentic period VFD hardware cavity, phosphor emission, scanlines, filament wires.
+2. **Its own reference packet**: `RESEARCH.md` and Drive `<snake_name>/references/` (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\references\SOURCES.md` and every reference photo beside it).
+3. **Reuse inventory (`kit-and-prebuild-reuse-gate`)**: `crates/fh6-kit` shaders/modules, `assets/clusters/<snake_name>/prebuild/manifest.json`, `tools/asset-forge/src/hero/`, and `crates/fh6-clusters/src/common/` (plus `housing.rs` and `review.rs`).
+
+---
+
+## 2. AMG MBUX Rule
+
+Applies to `AmgMbuxSuperscreen`, `AmgMbuxSupersport`, `AmgMbuxClassic`, `AmgMbuxTrackPace`, and `AmgOneF1` (`CATALOG.md` § "The five AMG dashes"):
+
+- **No housing slab by default:** Float detached elements directly on `#000000` OLED black (`crates/fh6-clusters/src/housing.rs`: `housing::default_for` is `Some(false)` for the four MBUX dashes; the slab is an optional OSD `Housing` toggle only).
+- **Default accent colour:** Red default across AMG MBUX dashes (`AmgMbuxSuperscreen`, `AmgMbuxClassic`, `AmgMbuxTrackPace`, `AmgOneF1`), **except `AmgMbuxSupersport`**, which defaults to **electric blue**. Palette roles remain swappable (`draw()` uses no literal colour constants), and red stays a steady ramp with only the shift strip strobing.
+- **Keep `AmgMbuxSuperscreen` dusk clouds:** Preserve the subtle ambient dusk clouds / horizon backdrop behind the Superscreen layout while staying honest on `#000000` OLED black (no opaque grey slab or full-canvas wash; keep ambient backdrop luminance low so rank-1..3 telemetry dominates).
+- **"MBUX but better" (original data-driven ideas):** Where the real MBUX screen shows slots Forza does not send (ADAS traffic, nav, fuel, range, media, temperatures, setup), drop them — never leave dead spacers or fake numbers — and replace them with original, telemetry-driven concepts suited to the car (e.g., dusk horizon/clouds, rev-driven depth tunnel, dynamic power/torque curves).
+
+---
+
+## 3. Retro Rule
+
+Applies to every dash in the **Retro** category (`CATALOG.md` § "Retro wish"):
+
+- **Faithful, realistic period hardware:** Build the actual meters, bezels, faces, needles, hubs, acrylic/glass reflections, and period light sources (backlit film, VFD phosphor + filaments, LCD segments, dot-matrix) through `docs/specs/optics.md`, Blender, and ComfyUI. Never ship flat or stylised modern UI posing as retro.
+- **Mandatory OSD customization:** Starting from the real period hardware colours as default, every Retro dash exposes OSD-customizable `config.extra` keys for:
+  1. **Needle colour** (rendered as painted or edge-lit period plastic/acrylic),
+  2. **Backlight / display colour** (where the dash has backlit film, VFD phosphor, or an LCD/dot-matrix display, rendered as a physical lamp/filter), and
+  3. **Dial face colour** (where the dash has physical dial faces, rendered as printed stock).
+- **Documentation & legibility:** List every Retro `config.extra` OSD key in the dash's `spec.md`, `mod.rs` options, and `HANDOVER.md`, and keep gear, speed, and shift lights readable across all colour choices.
+
+---
+
+## 4. Behavioral Fidelity Rule
+
+Applies to **every** dash across all 9 categories:
+
+- **Match real-world hardware state logic:** Shift strips, warning lamps, operating bands, and limiter cues follow the real hardware's activation thresholds and order (e.g., `Gt7HoodPro`'s shift strip stays completely dark below its 93% alert threshold and switches cleanly to red across the alert band; Motorsport shift LEDs fill in hardware order). Discrete state transitions engage on the exact threshold frame with zero artificial lag; digital readouts hold stable at the limiter via `fh6_kit::Hysteresis`.
+- **Clean free-roam fallback for race panels:** Race, lap, and sector panels fall back cleanly to verified street/free-roam telemetry (e.g., trip distance, boost, power, G, speed-derived metrics) when racing/lap context is inactive. Never show dead dash-filled boxes (`---`), stale zeroed timers, or fabricated telemetry.
+- **Zero static burn-in rings on OLED:** Static chrome, bezels, tracks, and rings — especially cyan or high-luminance static outlines — must never form bright burn-in rings. `visual-review static` across all 4 states and sequence frames `10..59` must keep unchanged pixels at or below `0.20` (20%) relative luminance and visibly dimmer than live data.
+
+---
+
+## 5. Quality-Bar Gate & Audit Skills
+
+All four skills live in `%USERPROFILE%\.agents\skills\` (mirrored in `.claude/skills/`) and return **findings and `yes` / `no` / `NOT ASSESSED` answers only** — never scores:
+
+| Skill | When | Audits |
+|---|---|---|
+| `kit-and-prebuild-reuse-gate` | Before Step 2 (Penpot), before Step 3/4 (ComfyUI/Blender), Step 10 | Mandatory inventory of `fh6-kit` shaders/modules, `assets/clusters/<snake>/prebuild/`, `asset-forge/src/hero/`, and `fh6-clusters::common` / `housing` / `review` |
+| `automotive-hardware-parity` | Step 5 (DC), Step 10, Panel (#1, #3, #4) | Side-by-side reference-vs-render (`R1..Rn` both orders) & before/after sheets; silhouette, materials, typography, AMG MBUX & Retro rules, real-world state logic |
+| `optical-oled-physics-audit` | Step 5 (DC), Step 7, Step 10, Panel (#1, #2, #4) | Linear luminance vs encoded-alpha dimming, studio specular softness, cyan/static burn-in `< 20%`, daylight white-bonnet hood contrast |
+| `driver-glance-and-motion-audit` | Step 2, Step 5 (DC), Step 7, Step 10, Panel (#2, #5, #6) | Glance hierarchy (`960x540` blur gate + 5-sec/blind read), zero-delay shift-point frame transition, `> 3 Hz` flash isolation on limiter digits, CVD redundancy |
