@@ -19,6 +19,9 @@ const CURVE_STEPS: usize = 12;
 /// Coverage samples per texel along each axis (odd, so one sample sits on each texel centre).
 const SUPER: usize = 5;
 
+/// One polygon edge: its two ends, its contour and its index in the contour.
+type Edge = ((f64, f64), (f64, f64), usize, usize);
+
 /// A flattened glyph outline: closed polygons in atlas texel space.
 #[derive(Debug, Default)]
 pub(crate) struct Outline {
@@ -62,7 +65,7 @@ impl Outline {
     /// that are not neighbours). Edges that only touch do not count. A few thousand segment
     /// tests per glyph, so it runs on every generated glyph.
     pub(crate) fn has_overlap(&self) -> bool {
-        let edges: Vec<((f64, f64), (f64, f64), usize, usize)> = self
+        let edges: Vec<Edge> = self
             .polys
             .iter()
             .enumerate()

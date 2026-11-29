@@ -1235,7 +1235,7 @@ fn render_one(face: &ttf_parser::Face<'_>, upm: f32, ch: char) -> Option<Rendere
         )
     });
     if outline.has_overlap() {
-        crate::glyph_overlap::repair(&outline, &mut *img, w, h, range);
+        crate::glyph_overlap::repair(&outline, &mut img, w, h, range);
     }
     let rgba: Vec<u8> = img
         .into_raw()
