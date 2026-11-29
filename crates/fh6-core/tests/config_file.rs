@@ -1,5 +1,5 @@
 //! Loads the real `data/config.json` and checks the values the overlay depends on.
-use fh6_core::config::{AppConfig, LogoZone, PowerUnit, SpeedUnit, CONFIG_VERSION, RETIRED_KEYS};
+use fh6_core::config::{AppConfig, LogoZone, PowerUnit, SpeedUnit, WeatherMode, CONFIG_VERSION, RETIRED_KEYS};
 use fh6_core::config_watch::ConfigWatcher;
 use fh6_core::ClusterTheme;
 use std::path::PathBuf;
@@ -28,6 +28,7 @@ fn data_config_loads_real_values() {
     assert_eq!(cfg.current_camera_index, 3);
     assert_eq!(cfg.cockpit_hud_style, ClusterTheme::BoschDdu);
     assert_eq!(cfg.bonnet_hud_style, ClusterTheme::Gt7HoodPro);
+    assert_eq!(cfg.weather(), WeatherMode::Auto);
     assert_eq!(cfg.oem_dash_opaque_pct, 100);
     assert_eq!((cfg.speed_unit, cfg.power_unit), (SpeedUnit::Mph, PowerUnit::Hp));
 

@@ -436,6 +436,82 @@ impl fmt::Display for LogoZone {
 
 serde_by_name!(LogoZone, "a logo zone (Brand, Name or Both)");
 
+/// The weather a dash that can draw it shows (`Weather`): the driver's choice, global to every
+/// dash. Which dashes draw weather is `fh6_clusters::weather`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum WeatherMode {
+    /// The dash decides from what the game sends, such as wheels in puddles (`"Auto"`).
+    #[default]
+    Auto,
+    /// Never rain (`"Clear"`).
+    Clear,
+    /// Always rain (`"Rain"`).
+    Rain,
+}
+
+impl WeatherMode {
+    /// Every mode, in the order the OSD steps through them.
+    pub const ALL: [WeatherMode; 3] = [WeatherMode::Auto, WeatherMode::Clear, WeatherMode::Rain];
+
+    /// The config name, which the OSD shows too (`"Auto"`, `"Clear"`, `"Rain"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            WeatherMode::Auto => "Auto",
+            WeatherMode::Clear => "Clear",
+            WeatherMode::Rain => "Rain",
+        }
+    }
+
+    /// The mode `steps` along [`WeatherMode::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> WeatherMode {
+        let idx: i64 = match self {
+            WeatherMode::Auto => 0,
+            WeatherMode::Clear => 1,
+            WeatherMode::Rain => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+
+    /// Whether it rains: the driver's choice, or `auto_rain` (the dash's own reading of the game)
+    /// in [`WeatherMode::Auto`].
+    #[must_use]
+    pub fn rain(self, auto_rain: bool) -> bool {
+        match self {
+            WeatherMode::Auto => auto_rain,
+            WeatherMode::Clear => false,
+            WeatherMode::Rain => true,
+        }
+    }
+}
+
+impl FromStr for WeatherMode {
+    type Err = ParseSettingError;
+
+    /// A mode's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        WeatherMode::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "weather" })
+    }
+}
+
+impl fmt::Display for WeatherMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(WeatherMode, "a weather (Auto, Clear or Rain)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -572,6 +648,9 @@ pub struct AppConfig {
     /// [`AppConfig::housing`].
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "housing_lenient")]
     pub housing: BTreeMap<String, bool>,
+    /// The weather for every dash that draws it (`"Weather": "Rain"`; Auto, Clear or Rain). Read
+    /// it with [`AppConfig::weather`]; which dashes draw weather is `fh6_clusters::weather`.
+    pub weather: WeatherMode,
 
     // OSD and controller.
     /// Pause the game while the OSD is open.
@@ -739,6 +818,7 @@ impl Default for AppConfig {
             camera_patch_auto: false,
             game_install_dir: String::new(),
             housing: BTreeMap::new(),
+            weather: WeatherMode::Auto,
             extra: Map::new(),
         }
     }
@@ -787,6 +867,12 @@ impl AppConfig {
     /// Records the driver's housing choice for `theme`.
     pub fn set_housing(&mut self, theme: ClusterTheme, on: bool) {
         self.housing.insert(theme.name().to_string(), on);
+    }
+
+    /// The driver's weather choice, the same for every dash (Auto by default).
+    #[must_use]
+    pub fn weather(&self) -> WeatherMode {
+        self.weather
     }
 
     /// The listening and forwarding ports, with invalid values replaced by the defaults.
@@ -1123,8 +1209,6 @@ fn migrate_key_spellings(raw: &mut Map<String, Value>) {
     }
 }
 
-/// Step 2 of a load: types every value. A value that does not fit its setting is dropped with a
-/// warning, so that it takes its default and the rest of the file still loads.
 /// The `Housing` map, keeping each entry that reads as on or off (`true`, `false`, or the text
 /// `on`, `off`, `true`, `false` in any case) and dropping any other, so one bad entry loses only
 /// itself. Anything but an object reads as no choices.
@@ -1147,6 +1231,8 @@ fn housing_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<St
         .collect())
 }
 
+/// Step 2 of a load: types every value. A value that does not fit its setting is dropped with a
+/// warning, so that it takes its default and the rest of the file still loads.
 fn deserialize_lenient(raw: Map<String, Value>) -> AppConfig {
     let err = match AppConfig::deserialize(&raw) {
         Ok(cfg) => return cfg,
@@ -1815,5 +1901,83 @@ mod tests {
         cfg.set_housing(ClusterTheme::AmgMbuxClassic, true);
         let back = load(&serde_json::to_string(&cfg).expect("serializes"));
         assert_eq!(back.housing(ClusterTheme::AmgMbuxClassic), Some(true));
+    }
+
+    #[test]
+    fn weather_defaults_to_auto_reads_any_case_and_a_bad_value_drops_alone() {
+        assert_eq!(AppConfig::default().weather(), WeatherMode::Auto);
+        assert_eq!(load(r#"{"Weather": "Rain"}"#).weather(), WeatherMode::Rain);
+        assert_eq!(load(r#"{"Weather": " clear "}"#).weather(), WeatherMode::Clear);
+        let cfg = load(r#"{"Weather": "Snow", "ShowStats": true}"#);
+        assert_eq!(cfg.weather(), WeatherMode::Auto, "an unknown weather takes the default");
+        assert!(cfg.show_stats, "and the rest of the file still loads");
+
+        let cfg = AppConfig {
+            weather: WeatherMode::Clear,
+            ..AppConfig::default()
+        };
+        let json = serde_json::to_string(&cfg).expect("serializes");
+        assert!(json.contains(r#""Weather":"Clear""#), "{json}");
+        assert_eq!(load(&json).weather(), WeatherMode::Clear);
+    }
+
+    #[test]
+    fn weather_lenient_load_handles_non_string_null_and_uppercase() {
+        assert_eq!(load(r#"{"Weather": "AUTO"}"#).weather(), WeatherMode::Auto);
+        assert_eq!(load(r#"{"Weather": "RAIN"}"#).weather(), WeatherMode::Rain);
+
+        for bad in [
+            r#"{"Weather": 123, "ShowStats": true, "UdpPort": 8100}"#,
+            r#"{"Weather": null, "ShowStats": true, "UdpPort": 8100}"#,
+        ] {
+            let cfg = load(bad);
+            assert_eq!(cfg.weather(), WeatherMode::Auto, "bad weather drops: {bad}");
+            assert!(cfg.show_stats, "sibling bool preserved: {bad}");
+            assert_eq!(cfg.udp_port, 8100, "sibling int preserved: {bad}");
+            assert!(
+                !cfg.extra.contains_key("Weather"),
+                "dropped value is not kept in extra: {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn weather_steps_wrap_and_auto_follows_the_dash() {
+        assert_eq!(WeatherMode::Auto.step(1), WeatherMode::Clear);
+        assert_eq!(WeatherMode::Rain.step(1), WeatherMode::Auto);
+        assert_eq!(WeatherMode::Auto.step(-1), WeatherMode::Rain);
+        assert!(WeatherMode::Auto.rain(true) && !WeatherMode::Auto.rain(false));
+        assert!(!WeatherMode::Clear.rain(true));
+        assert!(WeatherMode::Rain.rain(false));
+    }
+
+    #[test]
+    fn weather_step_handles_all_variants_and_extreme_deltas_without_overflow() {
+        let expected_for = |idx: usize, delta: i32| -> WeatherMode {
+            let shifted = (idx as i64 + i64::from(delta)).rem_euclid(3) as usize;
+            WeatherMode::ALL[shifted]
+        };
+        let deltas = [0, 1, -1, 3, -3, i32::MAX, i32::MAX - 1, i32::MIN, i32::MIN + 1];
+
+        for (idx, mode) in WeatherMode::ALL.into_iter().enumerate() {
+            for &delta in &deltas {
+                assert_eq!(mode.step(delta), expected_for(idx, delta), "{mode:?}.step({delta})");
+            }
+            assert_eq!(mode.step(0), mode);
+            assert_eq!(mode.step(3), mode);
+            assert_eq!(mode.step(-3), mode);
+            assert_eq!(mode.step(i32::MAX), mode.step(1));
+            assert_eq!(mode.step(i32::MAX - 1), mode);
+            assert_eq!(mode.step(i32::MIN), mode.step(1));
+            assert_eq!(mode.step(i32::MIN + 1), mode.step(-1));
+        }
+
+        // Explicit spot checks for the previously overflowing cases.
+        assert_eq!(WeatherMode::Auto.step(i32::MAX), WeatherMode::Clear);
+        assert_eq!(WeatherMode::Clear.step(i32::MAX), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX), WeatherMode::Auto);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX - 1), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Clear.step(i32::MIN), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MIN + 1), WeatherMode::Clear);
     }
 }

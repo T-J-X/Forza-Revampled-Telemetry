@@ -18,7 +18,9 @@ pub mod visibility;
 
 pub use camera_status::{CameraPatchHandle, CameraPatchState, CameraPatchStatus, CameraRequest};
 pub use cars::{BrandPalette, CarDatabase, CarDatabaseError, CarEntry};
-pub use config::{AppConfig, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit, TelemetryPorts};
+pub use config::{
+    AppConfig, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit, TelemetryPorts, WeatherMode,
+};
 pub use config_watch::{ConfigHandle, ConfigWatcher};
 pub use fit::{FitView, ScrimFit, ViewPlacement};
 pub use profiles::{CarProfile, CarProfilesFile, ProfilesHandle};

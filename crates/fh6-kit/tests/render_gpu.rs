@@ -785,7 +785,10 @@ fn the_logo_zone_draws_the_brand_the_name_or_both() {
             "{w}x{h} Both: inside the zone"
         );
         assert!(both.max.y <= zone.max.y + 0.5, "{w}x{h} Both: inside the zone");
-        assert!(dial.height() <= brand.height() + 1e-3, "{w}x{h} Both: the dial makes room");
+        assert!(
+            dial.height() <= brand.height() + 1e-3,
+            "{w}x{h} Both: the dial makes room"
+        );
         assert!(both_img.covered() > brand_img.covered() / 2);
 
         // A long name still fits the line.
