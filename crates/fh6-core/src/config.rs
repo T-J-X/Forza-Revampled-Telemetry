@@ -391,8 +391,13 @@ impl WeatherMode {
     /// The mode `steps` along [`WeatherMode::ALL`], wrapping.
     #[must_use]
     pub fn step(self, steps: i32) -> WeatherMode {
-        let i = Self::ALL.iter().position(|m| *m == self).unwrap_or(0) as i32;
-        Self::ALL[(i + steps).rem_euclid(Self::ALL.len() as i32) as usize]
+        let idx: i64 = match self {
+            WeatherMode::Auto => 0,
+            WeatherMode::Clear => 1,
+            WeatherMode::Rain => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
     }
 
     /// Whether it rains: the driver's choice, or `auto_rain` (the dash's own reading of the game)
@@ -1815,5 +1820,35 @@ mod tests {
         assert!(WeatherMode::Auto.rain(true) && !WeatherMode::Auto.rain(false));
         assert!(!WeatherMode::Clear.rain(true));
         assert!(WeatherMode::Rain.rain(false));
+    }
+
+    #[test]
+    fn weather_step_handles_all_variants_and_extreme_deltas_without_overflow() {
+        let expected_for = |idx: usize, delta: i32| -> WeatherMode {
+            let shifted = (idx as i64 + i64::from(delta)).rem_euclid(3) as usize;
+            WeatherMode::ALL[shifted]
+        };
+        let deltas = [0, 1, -1, 3, -3, i32::MAX, i32::MAX - 1, i32::MIN, i32::MIN + 1];
+
+        for (idx, mode) in WeatherMode::ALL.into_iter().enumerate() {
+            for &delta in &deltas {
+                assert_eq!(mode.step(delta), expected_for(idx, delta), "{mode:?}.step({delta})");
+            }
+            assert_eq!(mode.step(0), mode);
+            assert_eq!(mode.step(3), mode);
+            assert_eq!(mode.step(-3), mode);
+            assert_eq!(mode.step(i32::MAX), mode.step(1));
+            assert_eq!(mode.step(i32::MAX - 1), mode);
+            assert_eq!(mode.step(i32::MIN), mode.step(1));
+            assert_eq!(mode.step(i32::MIN + 1), mode.step(-1));
+        }
+
+        // Explicit spot checks for the previously overflowing cases.
+        assert_eq!(WeatherMode::Auto.step(i32::MAX), WeatherMode::Clear);
+        assert_eq!(WeatherMode::Clear.step(i32::MAX), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX), WeatherMode::Auto);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX - 1), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Clear.step(i32::MIN), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MIN + 1), WeatherMode::Clear);
     }
 }
