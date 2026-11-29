@@ -1,8 +1,8 @@
 # TOKENS: the FH6 WheelDash v2 design tokens
 
-`data/figma_tokens.json` is the single source of truth for colour, type, geometry, light, glass and motion. Penpot mirrors it as token sets (see [PENPOT.md](PENPOT.md)); the read-only legacy Figma master holds a v3.1 copy as variables and styles ([FIGMA.md](FIGMA.md)). `fh6-render::tokens` / `fh6-kit` read it at startup. No cluster hardcodes a hex value, a size or a timing that has a token.
+`data/design_tokens.json` is the single source of truth for colour, type, geometry, light, glass and motion. Penpot mirrors it as token sets (see [PENPOT.md](PENPOT.md)). `fh6-kit::tokens` reads it at startup. No cluster hardcodes a hex value, a size or a timing that has a token.
 
-- **Version:** 3.1.0 (schema v3, 2026-11-20). v1 keys are kept for the current tiny-skia code.
+- **Version:** 3.2.0 (schema v3, 2026-11-21). The v1 keys (`typography`, `sharedSemantics`, `clusters`) stay as reference; no code has read them since the v1 clusters were removed (Rust fix phase E, 2026-11-27).
 - **Units:** every size is in **4K pixels at cluster scale 1.0**. Multiply by the user scale (0.70–1.40). The one exception: specular rims are always exactly 1 px, snapped to the pixel grid.
 - **Alpha:** 0–255, unless a key ends in `Pct`, `Opacity` or is written as a 0–1 fraction in a gradient stop.
 - **Colour space:** hex values are sRGB. `fh6-kit` converts them to linear premultiplied RGBA before blending (SKILLS.md law 1).
@@ -12,9 +12,9 @@
 
 | Key | v | What it holds | Read by |
 |---|---|---|---|
-| `$schema`, `meta` | 1→3 | version, display, units, research basis; `figmaFileKey` is `null` here on purpose (see FIGMA.md) | tooling |
-| `typography` | 1 | **legacy** tier sizes in pt; font stacks updated to OFL faces | current tiny-skia code only |
-| `sharedSemantics` | 1 | **legacy** rev-stage and input colours | current code only |
+| `$schema`, `meta` | 1→3 | version, display, units, research basis; `penpotFileId` names the Penpot master file (see PENPOT.md) | tooling |
+| `typography` | 1 | **legacy** tier sizes in pt; font stacks updated to OFL faces | nothing (v1 reference) |
+| `sharedSemantics` | 1 | **legacy** rev-stage and input colours | nothing (v1 reference) |
 | `colorRoles` | 3 | the roles every cluster colours itself with, plus rev stages, inputs, thermal, proximity, assists, lume, ADAS colours and the colour budget | kit, clusters, OSD |
 | `paletteModes` | 3 | factory / custom / random palette rules and the 7 family default palettes | OSD, configurator, clusters |
 | `type` | 3 | OFL font roles, cap-height type scale, ratios, tabular rules, user-font rules | kit text, clusters |
@@ -29,9 +29,9 @@
 | `components` | 3 | shared component parameters (anatomy in [COMPONENTS.md](COMPONENTS.md)) | `fh6-clusters/src/common/` |
 | `families` | 3 | the 7 families, their spec file, pattern-setter and hero folder | Phase 7 |
 | `accessibility` | 3 | reduced flash, minimum text, colour independence, blur gate, flash audit | QA, OSD |
-| `clusters` | 1 | **legacy** per-cluster v1 layouts and palettes | current code; Phase 7 replaces each entry |
+| `clusters` | 1 | **legacy** per-cluster v1 layouts and palettes | nothing (v1 reference); each cluster's rebuild replaces its entry |
 
-The current Rust loader (`fh6-render::tokens::FigmaTokens`) reads only optional `colors` and `grid` keys and ignores the rest, so the extension is backward compatible. v3 deliberately does **not** use those two key names.
+The v1 loader (`fh6-render::tokens::DesignTokens`) read only optional `colors` and `grid` keys and ignored the rest; it went with `fh6-render` in Rust fix phase E. v3 deliberately does **not** use those two key names.
 
 ## Colour
 
@@ -69,7 +69,7 @@ Unlit pods are **neutral** (white at alpha 22 or less), never a dim version of t
 - `proximity`: 3 steps grey → amber → red. `assists`: on / off / intervening (GT7 code).
 - `lume`: Super-LumiNova night and day colours for analog markers.
 - `adas`: neutral object grey at 70%, in-path blue `#3BA7FF`, imminent red, cones; at most 2 saturated objects, 6 road users and 3 lanes.
-- `budget`: base hue ≥ 80% of lit pixels, white ≤ 15%, red ≤ 5% (except at the limiter); red is never structural. Checked with a lit-pixel histogram per mockup.
+- `budget`: base hue ≥ 80% of lit pixels, white ≤ 15%, red ≤ 5% (except at the limiter); red is never structural. Checked with a lit-pixel histogram per mockup. For a Psychedelic or Abstract dash the budget is measured outside its rank-4 figure, whose hue follows the colour law in `CATALOG.md` (2026-11-28).
 
 ### Palette modes (`paletteModes`)
 - **Factory:** `assets/car_brands/car_brands.json` → `BrandPalettes[brand]`: `PrimaryHex → primary`, `SecondaryHex → secondary`, `AccentHex → accent`, `ShiftFlashHex → shift`. Unknown brand → `DEFAULT`, then the family default.
@@ -106,7 +106,7 @@ Scale (cap px): gearHero 200, gearCompact 150, speedHero 112, speedCompact 84, m
 - `radius`: xs 6 … xl 64, pill, squircle exponent 4.0, chamfer 45° / 28 px.
 
 ## Light, glow and glass
-- **`light`:** one virtual light per cluster. Azimuth `135° + 25° × clamp(gLat / 1.5)`, elevation 40°, on a critical spring (T 0.15 s). It drives every 1 px rim (peak 60–80% white, exponent 24–48), every facet and every brushed finish. In a steady 1 g corner the highlight must move at least 15°.
+- **`light`:** one virtual light per cluster. Azimuth `−135° + 25° × clamp(gLat / 1.5)` (clockwise on the screen from 3 o'clock, so upper left at rest, as `common::VirtualLight` and `docs/specs/optics.md` §7), elevation 40°, on a critical spring (T 0.15 s). It drives every 1 px rim (peak 60–80% white, exponent 24–48), every facet and every brushed finish. In a steady 1 g corner the highlight must move at least 15°.
 - **`glow`:** levels `soft`, `medium`, `hot`, `phosphor` as Gaussian lobes (σ in px, intensity). **Bloom is earned:** only glance ranks 1–3 (shift lights, gear, speed, tach fill or needle) write to the emissive buffer. Labels, bezels, tyres and the G-ball never glow. Bloom chain: 8 levels from 256 px, threshold 0.7, knee 0.7, intensity 0.8; radius ≤ 96 px for the budget.
 - **`glass`:** tint alpha 28 / 44 / 64 (regular up to 44, tinted 56–64, one variant per cluster); frost noise (1.4 px, 3.5%); 1 px rim gradient `#FFFFFF 92% → #38BDF8 59% → #0284C7 27% → #0EA5E9 49%` top to bottom (accent may replace the cyan); 1 px inner rim inset 2 px at alpha 40; a crown sheen under the top edge (18% of the height, sag 44 px, alpha 76 → 26 → 0) that shifts with lateral G; caustic texture (Phase 6 asset, screen blend at 0.32, procedural fallback); fresnel (IOR 1.52, R0 0.0426); self-lensing of our own layers (24–40 px band); a dimming pad behind gear and speed (alpha ≤ 140 × (1 − scrim %)). Glass **materialises** over 200 ms by ramping lensing and rim, never opacity; hiding is 1 frame. Separation comes from rims and inner light, never from grey shadows.
 - **`materials`:** brushed titanium, guilloché (clous de Paris, barleycorn, wave, sunburst), enamel dial, carbon twill, VFD cavity (true black, mesh, 2 px scanlines inside the cavity only), liquid metal (environment bands + smooth-union surface + specular), sapphire.
@@ -166,6 +166,6 @@ G-ball convention: the ball shows the force the driver feels (a ball in a bowl),
 Reduced flash (nothing above 3 Hz), text floor 12 px cap, colour independence (every stage change is also a count or position change), a **blur gate** in CI (at 960×540 and σ 1.5 the gear keeps ≥ 7:1 and the speed ≥ 4.5:1), an automated WCAG 2.3.1 flash-area audit over `preview-export` frames, and a Tinted glass toggle.
 
 ## Changing tokens
-1. Edit `data/figma_tokens.json` (UTF-8, no BOM, valid JSON; `node -e` or `cargo test` must parse it).
-2. Mirror the change into the Penpot token sets with `execute_code` (PENPOT.md, "Tokens"). The legacy Figma variables are not updated.
+1. Edit `data/design_tokens.json` (UTF-8, no BOM, valid JSON; `node -e` or `cargo test` must parse it).
+2. Mirror the change into the Penpot token sets with `execute_code` (PENPOT.md, "Tokens").
 3. Log the change in `docs/PROGRESS.md` and, if it changes a rule, here.

@@ -1,0 +1,205 @@
+# RevueltoCorsa: research note
+
+Build #56, catalog row 67, category Supercar, Target `inspired`, family Modern Digital 2027, view cockpit, new dash. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE. Every fact carries one label: **Cited** (a source link that was opened and read, or a picture that was looked at), **Computed** (inputs and numbers shown), or **Our reading** (a judgement from the pictures or the brief, for step 1 to confirm). Where nothing could be confirmed the note says "unconfirmed" and what step 1 must check.
+
+The big finding: Lamborghini's own four teaser screens of March 2023 (one per drive mode, on motor1's CDN at 1920 x 1080) were opened and looked at. They settle most of what the catalog brief left open. The hexagon **is** inside the real display (a honeycomb mesh behind every layout), Strada, Sport and Città share a round rev dial and Corsa alone switches to a wide shallow arc, and the gear is an outlined, slanted glyph whose colour changes with the mode. Lamborghini's own pages (lamborghini.com and media.lamborghini.com) still redirect to the home page or answer 404, in the PC browser too.
+
+## 1. The real display: parts kept and departures
+
+### 1a. What the real 12.3-inch display is (the inventory)
+
+| # | Feature | What the sources show | Label |
+|---|---|---|---|
+| 1 | Screen | 12.3-inch driver display, one of three screens (8.4-inch portrait centre, 9.1-inch passenger) run by one computer, with a swipe of apps from the centre screen to either side | Cited (press release text, nationthailand; AIW; Top Gear) |
+| 2 | Aspect | The lit area in the Corsa teaser measures about 510 x 190 px in an 800 px wide view, aspect 2.68:1, which matches a 1920 x 720 panel (2.67:1) | Computed; the panel resolution is unconfirmed |
+| 3 | Background | A honeycomb (hexagon) mesh fills the whole screen behind the content, darker in the middle, visible in all four mode screens | Cited (teaser photos 1 to 5) |
+| 4 | Città, Strada, Sport layout | Three round instruments: a central round rev dial numbered 0 to 10 (thousands) with the last sector red, a combined temperature and oil-pressure dial on the left, a 0 to 100 % dial on the right with an electric range ("10 km") and a plug icon. Two thin curved 0 to 100 bars at the outer edges | Cited (photos 2, 3, 4) |
+| 5 | The frame lines | In those three modes two lit lines run from the screen's top corners down and inward to the central dial, the dial standing at the meeting point. Together with the dial's lower edge they read as a Y laid over the screen | Our reading (photos 2 to 5); not a stated design feature |
+| 6 | Corsa layout | The round dials go away. A wide shallow arc of numerals 0 to 10 sweeps across the top, rising from lower left to an apex near 7 and falling to 10 at the right, with a thin track above the numerals and a red sector from about 9.3 to 10. Measured on the 800 px view: the arc's chord is 73 % of the display width and its sagitta is 9 % of the chord. The low numerals 0 to 4 are small and dim, 5 to 10 larger | Cited (photo 1); Computed (chord 372 / 510 px, sagitta 34 / 372 px) |
+| 7 | Gear | A large outlined (stroke only) slanted glyph at the centre. Città: cyan outline. Strada: white outline with a small superscript "A" (automatic). Sport: red outline with a subscript "S". Corsa: red outline, about 37 % of the display height | Cited (photos 1 to 4) |
+| 8 | Neighbouring gears | In the Sport photo at 260 km/h the gear 7 has the small numerals 5, 6 and 8 set around it: a gear ribbon with the current gear large | Cited (photo 5) |
+| 9 | Speed | Tabular digits under the gear with "km/h" below; small in Corsa (under the arc), large in Sport at speed ("260") | Cited (photos 1, 5) |
+| 10 | Electric readouts | Around the Sport dial: an outer cyan arc and three small labels, "% RICARICA x10" (recharge), "RPM x1000" and "% E-POTENZA x10" (electric power). The cyan arc is the e-power and recharge scale beside the rev scale. Top Gear calls the battery reading "a minor bar chart" | Cited (photo 5; Top Gear interior page) |
+| 11 | Mode rotors on screen | Two half-dials at the bottom edge copy the wheel's two upper rotors: drive mode on the left (CITTÀ, STRADA, SPORT, CORSA, the active one lit red) and HYBRID on the right | Cited (photos 1 to 4) |
+| 12 | Corner gauges in Corsa | Slanted strip gauges in the two top corners: coolant 50 to 130 °C on the left; oil temperature and oil pressure (0 to 10 bar) on the right, red ends | Cited (photo 1); exact labels to check at full size |
+| 13 | Status line | Outside temperature and clock at the top, media title ("We are Lamborghini") lower left, odometer and range lower right | Cited (photos 1 to 4) |
+| 14 | Mode colour | Città cyan, Strada white and pale blue, Sport red, Corsa red. **No yellow Corsa was found** in any opened source | Cited (photos); "Corsa yellow" is unconfirmed |
+| 15 | Shift lights | None visible in the teasers: the rev scale's red sector is the only limit cue seen. No source describes LED shift lights on the Revuelto wheel or screen | Unconfirmed; step 1 checks an owner video at the limiter |
+| 16 | Typeface | A squared, slightly slanted sans for the gear and speed; condensed sans for the scale numerals. Lamborghini's typeface is not named in any source | Our reading; unconfirmed |
+| 17 | Start-up animation | No source describes it; no video was opened | Unconfirmed; step 1 finds an owner video of a cold start |
+
+### 1b. Around the display
+
+- **Drive and hybrid modes.** Città, Strada, Sport, Corsa on the left upper rotor; Recharge, Hybrid, Performance on the right upper rotor; 13 combinations; launch control on a button at the centre of the left rotor; "Corsa Recharge" maximises charging. Cited (motor1 cluster article). The car always starts in Città. Cited (motor1 2025 review; The Drive). Città gives about 180 hp electric only; Strada 874 hp, Sport 894 hp, Corsa about 1,000 hp. Cited (motor1 cluster article).
+- **The drive-mode rotor is red.** "Highlighted in cherry red" (motor1 2025 review) and "the bright red knob" (The Drive). Cited. This corrects the earlier web check, which could not confirm it. The teaser photo 1 shows it red, the EV rotor black.
+- **Fighter-jet controls.** "The red flip-up cover that hides the engine start button", and launch control named "Thrust Mode", armed and shown as "possible". Cited (The Drive, 2025). The press release names the philosophy "feel like a pilot". Cited (press release).
+- **Y and hexagon.** The head of design: Y shapes front, rear and side, "a signature of Lamborghini" used "in a very bold way", carried into the interior; the hexagon exhaust was the moment he chose the design. Cited (evo design story, Mitja Borkert). The press release: Y-shape daytime lights, a Y-shape dashboard and centre console, hexagonal exhausts and hexagonal air vents. Cited. The interior photo shows a hexagon pattern in the headliner too. Cited (photo 8).
+- **Engine.** 6,498 cc V12 (L545), 825 CV (607 kW) at 9,250 rpm, 725 Nm at 6,750 rpm; system 1,015 CV (747 kW); three 110 kW motors (two front, 350 Nm each; one rear, 150 Nm); 3.8 kWh battery; 65 L tank; 140 km/h electric top speed. Cited (CarExpert spec page). Injection cut at 9,500 rpm. Cited (GTspirit; The Drive "screams to 9,500 rpm").
+- **Passenger screen** shows speed, gear and powertrain temperatures. Cited (The Drive).
+
+### 1c. What this dash keeps, and what it changes
+
+| Real part | In this dash | Kept or departure |
+|---|---|---|
+| Honeycomb background | A hexagon mesh field under the content, quiet, darker at the centre | **Kept.** It is the most direct real hexagon; it should be shown once, as the ground, not as decoration on every part |
+| Corsa wide arc, 0 to 10, red end | The rev track. Recommendation for the board: draw it as the Corsa arc (chord 73 % of the content width, sagitta 9 % of the chord), not as the brief's hexagonal ring | **Kept, and a proposed change to the brief** (section 9, item 1) |
+| Round dial in Strada | The `RevueltoCorsaLook` Strada variant: a round dial, as the brief already planned | **Kept.** The brief's "calmer round variant of this dash's own" turns out to be what the real car does |
+| Outlined slanted gear, colour by mode | Gear drawn as an outline glyph in the `primary` or `shift` role; the look (Corsa, Strada) changes its role | **Kept** in spirit; colours come from palette roles |
+| Gear ribbon (5 6 [7] 8) | The previous and next gear as small numerals on two chamfers of the hexagon pod | **Kept**, derived from gear |
+| Frame lines meeting at the dial | The Y shift strip: two arms from the outer tips to the pod's crown, then the stem | **Departure.** The real lines are static framing; making them the shift light is our idea |
+| Hexagon gear pod (forged carbon) | As the brief | **Departure.** The real gear has no pod; the hexagon pod and its forged composite are our idea, drawn from the exhausts and vents |
+| Cyan e-power arc, "% E-POTENZA", "% RICARICA" | Replaced by modelled electric readouts (section 5) | **Departure**, labelled MODEL |
+| Mode half-dials | Replaced (section 5) | **Departure** |
+| Coolant, oil temperature, oil pressure | Replaced (section 5) | **Departure** |
+| Red only for the limit sector | Red stays reserved for the limit | **Kept** (house rule agrees) |
+
+## 2. Reference photos
+
+| # | What it shows | Direct image URL | Source page |
+|---|---|---|---|
+| 1 | Corsa screen (teaser, March 2023): wide arc 0 to 10, red outlined P, honeycomb ground, corner strip gauges, CORSA and HYBRID half-dials, red drive rotor | https://cdn.motor1.com/images/mgl/nAZe7x/s1/lamborghini-v12-2023-strumentazione-corsa.jpg | https://www.motor1.com/news/658228/lamborghini-lb744-instrument-cluster/ |
+| 2 | Strada screen: round dial, white outlined P with "A", left temp/oil dial, right battery % dial with "10 km" | https://cdn.motor1.com/images/mgl/wl2vmG/s1/lamborghini-v12-2023-strumentazione-strada.jpg | same |
+| 3 | Sport screen: as Strada, red P with "S" | https://cdn.motor1.com/images/mgl/L3vqOR/s1/lamborghini-v12-2023-strumentazione-sport.jpg | same |
+| 4 | Città screen: as Strada, cyan P and cyan frame lines | https://cdn.motor1.com/images/mgl/JOXn7M/s1/lamborghini-v12-2023-strumentazione-citta.jpg | GTPlanet thread (post 32) quoting motor1 |
+| 5 | Sport screen in motion inside the carbon binnacle with the wheel: gear 7 with 5, 6, 8 around it, 260 km/h, cyan e-power arc, "% RICARICA x10", "% E-POTENZA x10", the red drive rotor and black EV rotor | https://cdn.motor1.com/images/mgl/YAYyA0/s1/lamborghini-v12-strumentazione.jpg | motor1 cluster article |
+| 6 | Front: Y-shape daytime lights | https://www.designboom.com/wp-content/uploads/2023/03/lamborghini-revuelto-v12-hybrid-electric-sports-car-designboom-01.jpg | https://www.designboom.com/technology/lamborghini-revuelto-v12-high-performance-electric-super-sports-car-03-30-2023/ |
+| 7 | Rear view: hexagonal exhausts, Y tail lights | https://www.designboom.com/wp-content/uploads/2023/03/lamborghini-revuelto-v12-hybrid-electric-sports-car-designboom-03.jpg | same (not looked at; caption "rear view") |
+| 8 | Interior: Y-shape dashboard and console, hexagon headliner, cluster in situ | https://www.designboom.com/wp-content/uploads/2023/03/lamborghini-revuelto-v12-hybrid-electric-sports-car-designboom-06.jpg | same |
+| 9 | Dashboard photo (start button area, production car) | page only | https://www.carwale.com/lamborghini-cars/revuelto/images/revuelto-dashboard-555337/ |
+| 10 | Hand-painted start-button cover (Opera Unica), shows the flip cover's shape | page only | https://www.motor1.com/features/700310/lamborghini-revuelto-art-car-designer-interview/ |
+
+Drive `references` folder: https://drive.google.com/drive/folders/1HvT5gL4x2Ct5a0QLcqpMAbnK0xCsx-Dm (holds `SOURCES.md` with every URL above; no image bytes could be saved from here, the PC fetches them).
+
+## 3. How the real thing behaves, with motion notes
+
+Only the teaser stills were seen; nothing below about motion is cited unless marked.
+
+| State | Real car | This dash |
+|---|---|---|
+| Start-up | Start button under a red flip cover (Cited, The Drive); the car wakes in Città, electric, V12 off (Cited). Screen animation unconfirmed | Greeting (our idea): the honeycomb ground fades in from the centre cell outward (about 400 ms, ease-out), then the two Y arms draw from tip to crown once (300 ms) and empty, then the gear outline strokes on. Nothing flashes |
+| Idle | Strada/Sport: round dial at rest, gear P. Corsa: arc dark below the idle mark | Arc lit to idle rpm in the dim low-numeral style; Y dark; pod rim quiet |
+| Cruise | Sport photo: white fill sweeps the dial's scale up to the rpm; cyan outer arc for e-power (Cited, photo 5) | Arc fill to rpm with a lit marker at the exact rpm; Y arms start to burn from the tips only above the first stage |
+| Pull to the limiter | Red sector from about 9.3k (Cited, photo 1); no shift lights seen | Y arms fill outside-in by `shift_fraction`; they meet at the crown at the shift rpm and the stem drops into the pod; the rim takes a steady `shift` colour |
+| Limiter | Unconfirmed | Only the Y arms strobe: 10 Hz at 50 % duty, 2 Hz breath in gentle mode. The arc's red sector stays steady |
+| Gear change | Paddles on the column (Cited, The Drive); the gear ribbon in photo 5 suggests a roll | Gear ribbon rolls one step (the new gear slides in from the side it comes from, 180 ms spring) while the stem empties and the arms fall back outward on the `ribbon` spring |
+| Braking | Regeneration charges the battery (Cited, motor1) | The recharge flow (section 5) runs from the edges into the pod, cyan-free: `secondary` role |
+| Drift / lateral G | Not a feature of the real screen | Lateral G lights the pod's chamfer on the loaded side; body slip lights the honeycomb cells on the outside of the slide (small, capped) |
+| Reverse / neutral | Strada shows "P" with "A" (Cited); R and N not seen | R and N in the pod in the `text` role, ribbon hidden |
+| Launch | "Thrust Mode" armed and "possible" (Cited, The Drive) | Derived THRUST state (section 5) |
+| Shut-down | Unconfirmed | Reverse of the greeting, 300 ms; the host hides the dash when the stream stops |
+
+## 4. The maths
+
+The dash has no row in "Real geometry and maths". The modelled figures are small; their constants:
+
+- **Rev scale.** End = ceil(max_rpm / 1000): 9,500 rpm gives 10. Computed. The catalog's "the scale reaches 10 for the V12" holds.
+- **Shift point.** Default 0.97 x 9,500 = 9,215 rpm; the V12's peak power is at 9,250 rpm (0.974 of the cut). Computed. The default `ShiftPointPct` already sits within 35 rpm of the real power peak, so no change is needed.
+- **Torque fallback.** T = P x 60 / (2 pi n). At the real engine's peak, 607 kW at 9,250 rpm gives 626.6 Nm (Computed), below the 725 Nm peak at 6,750 rpm (Cited), as it should be. A unit test can assert torque(607,000 W, 9,250 rpm) = 626.6 Nm within 0.1.
+- **Corsa arc proportion.** Chord / width 0.73, sagitta / chord 0.091 (Computed from photo 1). The family's Z3 arch has 78 / 1180 = 0.066 (Computed): the real Corsa arc is about a third deeper. In the cockpit envelope (1440 px wide) a 0.73 chord is 1,050 px (Computed).
+- **Braking specific power (for the recharge MODEL).** p = a_long x g x v needs no mass: 0.8 g at 200 km/h gives 436 W/kg (Computed); at the Revuelto's 1,772 kg dry weight (3,907 lb, Cited, The Drive) that is 773 kW, far above what three 110 kW motors could take back (Computed). So the recharge figure must be capped, labelled MODEL.
+
+## 5. Telemetry mapping
+
+| Visual part | Input | Status | Transform |
+|---|---|---|---|
+| Corsa arc fill and exact marker | rpm, idle_rpm, max_rpm | verified | angle along the arc = rpm / scale end; numerals from max_rpm |
+| Red limit sector | max_rpm, shift_rpm | verified | from shift_rpm to max_rpm, steady |
+| Y arms, stem, pod rim | rpm, shift_rpm (`shift_fraction`) | verified | 2 x 6 cells fill outside-in by stage; stem and rim at 1.0 |
+| Gear outline and ribbon | gear | verified | current large; previous and next small on two chamfers |
+| Speed | speed, `unit` | verified | tabular, hysteresis on the last digit |
+| Right wing: power | power, `power_unit` | verified | bar against the learned peak; value in hp or kW |
+| Right wing: torque | torque | decoded, offset confirmed at check C | fallback P x 60 / (2 pi rpm) |
+| Left wing: pedals | throttle, brake | verified | two bars |
+| G dot | g_lat, g_long | verified | `gBall` spring |
+| Chamfer light | g_lat | verified | loaded side |
+| Honeycomb slide cells | velocity (beta = atan2(v_x, v_z)) | verified (derived) | cells light on the outside above 4 degrees |
+| Fuel bar (outer right) | fuel | decoded, offset confirmed at check C | 0 to 1 as 0 to 100 %, the real car's outer bar |
+| Tyre strips (top corners) | tyre_temp | decoded, offset confirmed at check C | four steps plus a count change |
+| Axle split rotor | tyre_slip_ratio, drivetrain | decoded, offset confirmed at check C | see below; MODEL |
+| THRUST state and launch timer | speed, throttle, brake, timestamp | verified (derived) | see below |
+
+### What the game cannot send, and what replaces it
+
+1. **Battery state of charge and electric range** (right dial "10 km", the left outer bar). No field. Replacement A, **recommended: "Ricarica" energy cell, MODEL.** A hexagonal cell inside the pod's lower chamfer fills with braking energy and drains under hard throttle: E += eta x min(m_est x a x v, 330 kW) x dt on the brakes, E -= share of power on the throttle, capacity scaled to 3.8 kWh, with m_est learned live as power / (a x v) at full throttle above 80 km/h. Labelled MODEL on the dash. Replacement B: "virtual Città" glide marker: when throttle is 0 and rpm is near idle while moving, the gear outline takes the cool look, showing when the real car would coast on electricity (derived, no model numbers).
+2. **E-axle torque split and torque vectoring** ("% E-POTENZA", the cyan arc). No e-motor field. Replacement A, **recommended: axle split rotor, MODEL.** A half-dial in the place of the real HYBRID rotor whose needle leans front or rear by (slip ratio front - slip ratio rear) on an AWD car (drivetrain decoded), and a small left/right tick by front-axle slip ratio difference, which is where the real front motors vectoring would act. Labelled MODEL. Replacement B: an "E-share" arc outside the Corsa arc showing measured torque against a learned per-rpm torque envelope of this car, so the arc shows how much of the available pull is in use (derived from torque or its fallback).
+3. **Drive-mode and hybrid-mode rotors.** Not in the telemetry (the brief already makes the look an OSD choice). Replacement A, **recommended: THRUST rotor.** The left half-dial shows the derived launch state: speed under 1 km/h, brake over 0.5 and throttle over 0.9 arms "THRUST", then a 0 to 100 km/h timer from speed and timestamp runs on release, as the real Thrust Mode. Replacement B: the look name (CORSA or STRADA) as a static plate, honestly a setting, not a reading.
+4. **Coolant, oil temperature, oil pressure** (Corsa corner strips). Not sent. Replacement A, **recommended:** the same slanted strips carry the four tyre temperatures (two per corner, front and rear), decoded, with step changes and a count so colour is never the only cue. Replacement B: torque (left) and power (right) as strips.
+5. **Media, clock, outside temperature, odometer, range.** Not sent. Replacement A, **recommended:** distance travelled this session and the current lap or race time (decoded) in the two status corners. Replacement B: leave the corners dark and let the honeycomb fade there.
+6. **ESC mode label** ("ESC SPORT"). Not sent. Replacement: a slip readout from beta that appears only while sliding (family Z5 rule).
+
+## 6. Edge cases
+
+- **max_rpm 0 or tiny:** the smoother clamps max_rpm to 1; the dash shows the arc dark and numerals hidden below 1,000 rpm of range.
+- **Idle near max:** arc starts at 0, not at idle, so the fill stays meaningful.
+- **12,000+ rpm engines:** scale end 12 or more; numerals thin out to every 2 above 12 so they never crowd the arc. **Diesels (4,500):** end 5; cells still fill by `shift_fraction`.
+- **EVs:** single gear, odd rpm: ribbon hidden when only one forward gear has been seen; Y still follows `shift_fraction`.
+- **Reverse, neutral:** R and N in the pod, ribbon hidden. **Gear above 10:** label falls back as `Gear::label` does; ribbon clamps.
+- **Units:** speed in mph or km/h by `unit`; power in hp or kW by `power_unit`; torque in N·m (the field's unit is unconfirmed: Forza Motorsport sends N·m).
+- **Limiter bounce (about 50 rpm a frame):** hysteresis on the stage thresholds and on digits; the strobe keys off a latched limiter state.
+- **Spikes and crashes:** G dot clamps at 3 g; the recharge MODEL ignores decelerations above 2.5 g (crashes are not regen).
+- **Airborne:** wheel-slip based split rotor holds its last value while all four slip ratios are unrealistic; the THRUST state never arms when speed > 1 km/h.
+- **Stale or paused stream:** the app hides the dash.
+- **Palettes:** honeycomb ground uses a low-alpha ink role so a random bright palette cannot light the screen; red stays the limit role.
+- **Font swap:** gear outline needs a font with an outline-friendly weight; fall back to a filled glyph with a keyline if the user's font has thin strokes.
+- **Cockpit only** in the catalog; no hood variant needed.
+- **Reduced flash:** the Y breathes at 2 Hz instead of strobing.
+- **Colour-vision:** stage meaning carried by cell count and position; tyre steps by count; split rotor by needle angle.
+
+## 7. Signature moments
+
+**Limiter (only the Y arms strobe):**
+1. **Recommended: Y ignition as the brief has it,** with the arc's red sector steady and the pod rim held in `shift`. Grounded in the real frame lines that meet at the dial.
+2. Honeycomb convergence: from 90 % of shift rpm the mesh cells light from the screen edges toward the pod in two wedges that follow the Y's arms; at the shift point they reach the pod; only the arms strobe. Grounded in the real honeycomb ground.
+3. Corsa sweep: the arc's track itself lights the last sector in steps to the apex shape, no extra parts. Grounded in photo 1; quieter.
+
+**Gear change:**
+1. **Recommended: the ribbon roll.** The real gear ribbon (photo 5) rolls one step on the pod's chamfers while the stem empties and the arms fall back outward.
+2. Outline restroke: the new gear's outline draws on in 150 ms along its path, echoing the real outlined glyph.
+
+## 8. What it needs from the 4K library
+
+Pre-build kit (PR #18 branch, `kits.rs` and `assets/clusters/revuelto_corsa/prebuild/`): one computed surface, `forged_composite_large_chips` (4096 x 4096 master with height, normal and direction maps, about 1,100 broad flakes 380 to 700 px long), for the hexagon pod body. Deferred by the kit, layout-dependent: the 300 px hexagon pod and the hex-mesh grille.
+
+Shared parts it can reuse: the Valkyrie's `forged_carbon_marble` must **not** be reused (sibling look); the kit's chips are already the deliberate larger, flatter variant. MSDF atlases for Saira Condensed and Titillium Web come from the shared font set.
+
+LIBRARY GAP: a seamless honeycomb mesh mask, 4096 x 4096, cell pitch about 48 px at 4K with a 3 px wall, alpha plus a height map, for the real display's hexagon ground under all content (computed in asset-forge, CPU, exact).
+LIBRARY GAP: an outline-glyph treatment for the gear (stroke-only MSDF pass with a 6 to 10 px stroke at cap 200), since the real gear is an outlined slanted glyph (asset-forge MSDF tooling).
+LIBRARY GAP: a slanted LED cell cap, 64 x 34 px at 4K, sheared about 17 degrees, three light azimuths, for the Y arms (Blender hero library).
+
+## 9. Departures and open questions for the board
+
+1. **Rev track shape.** The brief draws a hexagonal ring around the gear. The real Corsa draws a wide shallow arc across the top (chord 0.73, sagitta 0.091). Recommendation: take the arc; it is the recognisable real part and it reads better at a glance, which also removes the brief's own top risk (a hexagonal ring is hard to read). The hexagon lives in the pod and the honeycomb ground instead.
+2. **The Y as a shift strip** is our idea; the real Y lines are static framing. Keep it, and say so on the product page.
+3. **The hexagon pod** is our idea; the real gear stands free on the honeycomb. Keep it as the one full-size hexagon.
+4. **Colour.** Real modes are Città cyan, Strada white, Sport and Corsa red; no yellow was found. The default palette should take white ink, a red-family `shift`, and a cyan-family `secondary` for the electric replacements, through palette roles. Yellow (Giallo) can be an offered palette, not the default claim.
+5. **Mode look.** Real Strada is round and real Corsa is the arc, so `RevueltoCorsaLook` (Corsa, Strada) now mirrors the real car. A Città look (cyan, round) is possible later.
+6. **Start-up and shift lights** are unconfirmed; step 1 should find one owner video showing a cold start and the limiter on the screen.
+7. **Typeface:** unconfirmed; the motorsport default stays, with an outline treatment for the gear.
+
+Catalog corrections for the lead: the brief's line "neither the Y nor the hexagon is confirmed as a shape inside the real display" is out of date (the hexagon honeycomb is in every mode screen; Y-like frame lines in three of them), and "the shape of each screen's rev display is still to be read" can now say: round dial in Città, Strada and Sport, wide arc in Corsa. The drive-mode rotor is red (Cited twice).
+
+Siblings: `ValkyrieLmp1` is a blue round counter on a carbon wheel face with forged-carbon marble; `LfaV10Nurburgring` is a single titanium ring; `PaganiHorologerie` is watch machinery. This dash stays apart by the wide Corsa arc, the Y, one hexagon pod on a honeycomb ground, and red-white-cyan roles.
+
+## 10. Sources
+
+Real display and controls
+- motor1, LB744 instrument cluster, 21 Mar 2023: https://www.motor1.com/news/658228/lamborghini-lb744-instrument-cluster/ (and its four images, section 2)
+- GTPlanet thread, post 32 (Città image link): https://www.gtplanet.net/forum/threads/2023-lamborghini-revuelto-lb744.403003/page-2
+- The Drive, 2025 review (red flip cover, Thrust Mode, red knob, starts in Città, 9,500 rpm): https://www.thedrive.com/car-reviews/2025-lamborghini-revuelto-supercar-review
+- motor1, 2025 review (cherry red mode selector, starts in Città): https://www.motor1.com/reviews/728467/2025-lamborghini-revuelto-review/
+- Top Gear, interior page (three screens, rotors, "minor bar chart"): https://www.topgear.com/car-reviews/lamborghini/revuelto/interior
+- Automotive Interiors World: https://www.automotiveinteriorsworld.com/news/connectivity/lamborghini-reveals-details-of-all-new-v12-revuelto-hpev.html
+- GTspirit, 2023 drive (9,500 cut): https://gtspirit.com/2023/10/17/driving-the-2024-lamborghini-revuelto/
+
+Design and motifs
+- Press release text, 29 Mar 2023 (reprint): https://nationthailand.com/more/pr-news/40026173
+- evo, the design story, Mitja Borkert: https://www.evo.co.uk/lamborghini/205802/lamborghini-revuelto-the-design-story
+- designboom, launch gallery: https://www.designboom.com/technology/lamborghini-revuelto-v12-high-performance-electric-super-sports-car-03-30-2023/
+
+Specifications
+- CarExpert, powertrain and performance: https://www.carexpert.com.au/lamborghini/revuelto/powertrain-and-performance
+
+Tried and unreadable
+- https://www.lamborghini.com/en-en/news/the-new-human-machine-interface-of-lamborghini-revuelto (no content; fr-en locale 404)
+- https://media.lamborghini.com/english/latest-news/lamborghini-lb744--the-new-benchmark-for-hybrid-super-sports-cars/s/cf929f4f-da98-4f5f-9819-8398c0981776 (redirects to the home page)
+- https://www.lamborghini.com/en-en/news/lamborghini-lb744-absolute-driving-experience (redirects)

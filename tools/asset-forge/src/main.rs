@@ -8,8 +8,19 @@
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
+//!
+//! GPU jobs run on one of two lanes. `--lane cloud` (or `FH6_GPU_LANE=cloud`) before any command
+//! sends its ComfyUI and Blender work to the rented pod; `cloud` manages that pod. `--masters
+//! <snake_name>` also copies the 4K outputs to the dash's Google Drive masters folder.
+//!
+//! ```text
+//! cargo run --release -p asset-forge -- cloud setup|up|down|status|spend|doctor
+//! cargo run --release -p asset-forge -- --lane cloud --masters <snake_name> build --set <name>
+//! cargo run --release -p asset-forge -- [--lane cloud] selftest
+//! ```
 
 mod blender;
+mod cloud;
 mod comfy;
 mod ctx;
 mod error;
@@ -19,11 +30,14 @@ mod error;
 mod hero;
 mod img;
 mod ktx2w;
+mod lane;
 mod ledger;
 mod net;
 mod paths;
+mod prebuild;
 mod procedural;
 mod recipes;
+mod selftest;
 mod sets;
 mod sheet;
 mod svg;
@@ -44,7 +58,76 @@ const SETS: &[&str] = &[
     "gt7_hood_pro",
     "retro_cyber",
     "bosch_ddu",
+    "liquid_glass",
+    "porsche_analog",
+    "osd",
+    "vision_spatial_glass",
+    "amg_mbux_superscreen",
+    "drift_glass",
+    "glyph_dot_matrix",
+    "pagani_horologerie",
+    "bugatti_tourbillon",
+    "lfa_v10_nurburgring",
+    "koenigsegg_gyro",
     "valkyrie_lmp1",
+    "gt7_modular_tripod",
+    "windshield_hud",
+    "ar_nav_wayfinder",
+    "f35_helmet_hmd",
+    "synthwave_outrun",
+    "eva_bio_sync",
+    "chrono_event_horizon",
+    "neural_cyber_synapse",
+    "solaris_warp_core",
+    "aero_plasma_blade",
+    "shibuya_chromatic_prisma",
+    "kinetic_liquid_metal",
+    "cymatic_resonance_field",
+    "chrono_multiverse",
+    "lumen_etch",
+    "vernier_loupe",
+    "dichroic_louvre",
+    "fibre_optic_corona",
+    "aperture_nine",
+    "aero_smoke_tunnel",
+    "rattrapante_sector",
+    "sapphire_mystery",
+    "rack_focus",
+    "bionic_spaceframe",
+    "geodesic_well",
+    "lightpainter",
+    "tread_seismograph",
+    "star_sail_origami",
+    "arc_ladder_cascade",
+    "aurora_veil",
+    "isochromatic_load_path",
+    "abyssal_shear_bloom",
+    "harmonograph_drive",
+    "amg_mbux_supersport",
+    "skyline_r34_mfd",
+    "vision_petals",
+    "amg_one_f1",
+    "carplay_island",
+    "gt3_rs_apogee",
+    "gt7_cockpit_pro",
+    "liquid_morph",
+    "amg_mbux_track_pace",
+    "gtr_nismo_mfd",
+    "sim_input_trace",
+    "lorenz_butterfly",
+    "amg_mbux_classic",
+    "suminagashi_marble",
+    "t50_floodlit",
+    "hakosuka_s20",
+    "sim_pit_wall",
+    "kaleidoscope_mirror",
+    "revuelto_corsa",
+    "z_nismo_sport",
+    "golden_angle",
+    "mclaren_slim_display",
+    "hopf_fibration",
+    "hyperbolic_tiles",
+    "faraday_mandala",
 ];
 
 fn main() -> ExitCode {
@@ -58,10 +141,70 @@ fn main() -> ExitCode {
     }
 }
 
+/// Takes `--lane <local|cloud>` and `--masters <snake_name>` out of the arguments (they may
+/// stand anywhere) and applies them, or `FH6_GPU_LANE` and `FH6_MASTERS` when they are absent.
+fn globals(paths: &mut paths::Paths, args: &[String]) -> Result<Vec<String>> {
+    globals_from(
+        paths,
+        args,
+        std::env::var("FH6_GPU_LANE").ok(),
+        std::env::var("FH6_MASTERS").ok(),
+    )
+}
+
+/// [`globals`] with the two environment variables passed in, so tests do not depend on the
+/// environment they run in.
+fn globals_from(
+    paths: &mut paths::Paths,
+    args: &[String],
+    env_lane: Option<String>,
+    env_masters: Option<String>,
+) -> Result<Vec<String>> {
+    let mut lane = env_lane;
+    let mut masters = env_masters.filter(|m| !m.trim().is_empty());
+    let mut rest = Vec::with_capacity(args.len());
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            flag @ ("--lane" | "--masters") => {
+                let value = it
+                    .next()
+                    .cloned()
+                    .ok_or_else(|| ForgeError::Usage(format!("{flag} needs a value")))?;
+                if flag == "--lane" {
+                    lane = Some(value);
+                } else {
+                    masters = Some(value);
+                }
+            }
+            _ => rest.push(arg.clone()),
+        }
+    }
+    if let Some(lane) = lane {
+        paths.lane = lane::Lane::parse(&lane)?;
+    }
+    if let Some(name) = masters {
+        paths.masters = Some(lane::masters_dir(name.trim())?);
+    }
+    Ok(rest)
+}
+
 fn run(args: &[String]) -> Result<()> {
-    let paths = paths::Paths::discover();
+    let mut paths = paths::Paths::discover();
+    let args = globals(&mut paths, args)?;
+    let result = dispatch(&paths, &args);
+    // Closes the forward to the pod, if this run opened one. The pod's idle clock starts here.
+    cloud::close();
+    result
+}
+
+fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
+    let paths = paths.clone();
     match args.first().map(String::as_str) {
+        Some("doctor") if paths.lane == lane::Lane::Cloud => cloud::cli(&paths, &["doctor".to_owned()]),
         Some("doctor") => doctor(&paths),
+        Some("cloud") => cloud::cli(&paths, &args[1..]),
+        Some("selftest") => selftest::run(&paths),
         Some("build") => {
             let mut set: Option<String> = None;
             let mut force = false;
@@ -93,6 +236,7 @@ fn run(args: &[String]) -> Result<()> {
             println!("ledger and contact sheet updated");
             Ok(())
         }
+        Some("prebuild") => prebuild::cli(&paths, &args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
@@ -142,7 +286,7 @@ fn run(args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png]".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
@@ -210,5 +354,79 @@ fn doctor(paths: &paths::Paths) -> Result<()> {
         Ok(())
     } else {
         Err(error::tool_err("doctor", "one or more checks failed"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The code re-cut registered a set for every dash, so a dash thread never edits the three
+    /// lists: each module directory of `fh6-clusters` has its set here, and every set has its arm in
+    /// `sets::build`.
+    #[test]
+    fn every_dash_module_has_a_set() {
+        let clusters = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/fh6-clusters/src/clusters");
+        let mut seen = 0;
+        for dir in std::fs::read_dir(&clusters).expect("the clusters folder").flatten() {
+            if !dir.path().is_dir() {
+                continue;
+            }
+            let name = dir.file_name().to_string_lossy().into_owned();
+            assert!(SETS.contains(&name.as_str()), "{name} has no asset-forge set");
+            seen += 1;
+        }
+        assert_eq!(seen, 73);
+        // `sets::build` ignores an unknown name, so a set without its arm would build nothing.
+        let arms = include_str!("sets/mod.rs");
+        for set in SETS {
+            assert!(
+                arms.contains(&format!("\"{set}\" =>")),
+                "{set} has no arm in sets::build"
+            );
+        }
+    }
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|a| (*a).to_owned()).collect()
+    }
+
+    fn parse(list: &[&str]) -> (Result<Vec<String>>, paths::Paths) {
+        let mut paths = paths::Paths::discover();
+        let rest = globals_from(&mut paths, &args(list), None, None);
+        (rest, paths)
+    }
+
+    #[test]
+    fn the_lane_flag_is_taken_out_wherever_it_stands() {
+        let (rest, paths) = parse(&["build", "--lane", "cloud", "--set", "glass"]);
+        assert_eq!(rest.unwrap(), args(&["build", "--set", "glass"]));
+        assert_eq!(paths.lane, lane::Lane::Cloud);
+
+        let (rest, paths) = parse(&["--lane", "local", "doctor"]);
+        assert_eq!(rest.unwrap(), args(&["doctor"]));
+        assert_eq!(paths.lane, lane::Lane::Local);
+
+        // Without the flag, the environment decides, and the flag wins over it.
+        let mut paths = paths::Paths::discover();
+        globals_from(&mut paths, &args(&["doctor"]), Some("cloud".into()), None).unwrap();
+        assert_eq!(paths.lane, lane::Lane::Cloud);
+        let mut paths = paths::Paths::discover();
+        globals_from(
+            &mut paths,
+            &args(&["--lane", "local", "doctor"]),
+            Some("cloud".into()),
+            None,
+        )
+        .unwrap();
+        assert_eq!(paths.lane, lane::Lane::Local);
+    }
+
+    #[test]
+    fn a_wrong_or_missing_lane_or_masters_name_is_refused() {
+        assert!(parse(&["--lane", "moon", "doctor"]).0.is_err());
+        assert!(parse(&["doctor", "--lane"]).0.is_err());
+        assert!(parse(&["doctor", "--masters"]).0.is_err());
+        assert!(parse(&["--masters", "Not A Dash", "doctor"]).0.is_err());
     }
 }

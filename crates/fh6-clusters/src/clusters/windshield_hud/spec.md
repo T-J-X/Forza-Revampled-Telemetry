@@ -1,9 +1,11 @@
 # Windshield HUD (`WindshieldHud`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 16 (WindshieldHud — build #18 · raised HUD) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 16) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Apple Vision · **Target:** `concept` · **Kind:** rebuild · **View:** raised HUD
 - **Family:** ADAS & HUD (Design Council 3D), spec [docs/design/families/adas-hud.md](../../../../../docs/design/families/adas-hud.md), hero frames [docs/design/heroes/adas-hud/](../../../../../docs/design/heroes/adas-hud/)
-- **Kind:** rebuild · **View:** raised HUD · **Build order:** 18
+
+**Category note.** The category trait is the virtual image placed 10 m out in the world. The collimated strokes stay; no glass panes.
 
 Civil AR-HUD virtual image at (1920,1595), focused 10 m out: no plate, only a feathered #000 dimming pad (alpha ≤150, 48 px feather) hugging the symbology so it reads against bright sky. Vertical stack on X=1920: Z1 crown of 21 slender 8×22 px staves on a 16 px-sag arc spanning 960 px; beneath, a full-width 1 px horizon whose 3 px rpm core (rank 3) grows centre-out. Gear (Saira Condensed 700, cap 160) sits in a 1 px four-tick reticle, speed beneath in B612 Mono (cap 96), then Z4: a flat perspective map ribbon with the trail behind and a dashed κ prediction 3 s ahead, stepped accent/caution/warning braking zones and an ego chevron. Near symbols take ±4 px G parallax; the ribbon stays fixed.
 
@@ -12,3 +14,4 @@ Civil AR-HUD virtual image at (1920,1595), focused 10 m out: no plate, only a fe
 - **References:** BMW Neue Klasse Panoramic Vision plus 3D HUD (upper alert layer over a black band); Mercedes S-Class AR-HUD (10°×5° window, image at about 10 m); Garmin G1000 synthetic-vision flight-path symbology; F/A-18 collimated stroke HUD
 - **Phase 6 assets:** Procedural only (SDF staves, reticle and horizon, a ribbon triangle strip); MSDF atlases B612 Mono, Saira Condensed 700, Titillium Web 600; the shared blue-noise tile to dither the dimming-pad feather
 - **Risk:** It floats over the windscreen, so contrast against sky and road is the failure mode (v1 even drew an opaque white box). The dimming pad must let the gear pass 7:1 and the speed 4.5:1 in the blur gate at its alpha cap; lit area stays ≤8% of the 1280×480 window, nothing below y +230 so the sightline stays clear, and the user height offset is honoured. `fh6-core::trail` stores only x/z today, so it needs a brake byte per node in its fixed array (no allocation). Cost: a ≈400-triangle ribbon plus SDF strokes, <0.1 ms.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** at the brief's pad cap (alpha 150) a white gear reaches 7:1 only over backgrounds of luminance ≤ 0.243 (speed 4.5:1 up to 0.445); over white sky 2.27:1, and 7:1 there needs alpha ≥ 230 behind the glyph. Benchmark: Mercedes S-Class AR-HUD (10°×5° at 10 m checks as 77 in); recommended: the two planes of the VW and Audi AR-HUDs (near band 3 m, far plane 10 m). The working is in `RESEARCH.md` in this folder, sections 4 and 9.

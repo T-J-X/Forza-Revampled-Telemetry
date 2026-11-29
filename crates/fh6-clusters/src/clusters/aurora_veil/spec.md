@@ -1,9 +1,11 @@
 # Aurora Veil (`AuroraVeil`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 45 (AuroraVeil — build #41 · cockpit) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 45) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Psychedelic · **Target:** `concept` · **Kind:** new · **View:** cockpit
 - **Family:** Sci-Fi (Design Council 3C), spec [docs/design/families/sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [docs/design/heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/)
-- **Kind:** new · **View:** cockpit · **Build order:** 41
+
+**Category note.** Placed here by the category review of 2026-11-28: a living curtain computed from the physics of an aurora. Under the colour law its rays may take the colours of the real emission lines. The heading tape of this brief needs yaw, which is not verified: until it is, the tape is left out. Its family stays Sci-Fi.
 
 A polar-night sky over the binnacle. A 1 px field arc (1300 px span, 100 px sagitta) crosses the crown. From it, 64 vertical rays rise as the rank-3 tach: an aurora curtain whose ray heights grow with rpm from both ends inward, up to 160 px. Each ray is a primary-to-transparent gradient at alpha 64 or less, so the sky stays black. Rank 1: Saira 600 gear (cap 200) under the arc's apex, with a straight 34 px 16-pod strip just beneath the arc. Rank 2: Saira 300 speed (cap 96) beside the gear. Rank 4: an unglowing heading tape from Yaw under speed and gear, with ticks every 15 deg. Labels are Chakra Petch.
 
@@ -12,3 +14,4 @@ A polar-night sky over the binnacle. A 1 px field arc (1300 px span, 100 px sagi
 - **References:** All-sky auroral time-lapse photography (curtain and corona forms); magnetosphere field-line diagrams; Lucid Gravity's floating black-glass restraint; BMW Panoramic Vision's single dark band
 - **Phase 6 assets:** An optional 1x256 ray-noise texture baked at load (procedural fallback). Saira and Chakra Petch MSDF atlases. The curtain, arc and tape are procedural.
 - **Risk:** A large luminous curtain costs bloom, can pull the eye off the gear, and could turn into constant motion. Rays are gradients that fade to 0, only the lower 30% of each ray is emissive, and the curtain is capped at 1300x160. Sway comes only from G through the spring, and fold drift only from distance. Cost: one 1300x200 ray pass plus bloom, about 0.12 ms.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** both test values hold (integral = e; dip 76.876° at 65°). The row's colour route is wrong: `spectrum_to_linear_srgb` samples a 5 nm grid, so the 557.7 and 427.8 nm lines come out black; use `cie_xyz(λ)` and gamut-map. 427.8 nm peaks with the green near 114 km, not below it. 630.0 nm red is 1.4° of hue from `warning` and 427.8 nm violet 4.4° from the default `shift` colour. The colour law allows emission colours only on rank 4, but the brief makes the curtain the rank-3 tach (needs a ruling). The 12° lean equals the field tilt at 67° (11.98°). The working is in `RESEARCH.md` in this folder, sections 4 and 9.

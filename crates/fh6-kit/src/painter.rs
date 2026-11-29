@@ -5,29 +5,42 @@
 //! handful of draw calls whatever its shape count.
 use crate::color::Color;
 use crate::images::Images;
-use crate::math::{finite_or, vec2, Affine, Rect, Vec2};
+use crate::math::{finite_or, note_repair, vec2, Affine, Rect, Vec2};
 use crate::mesh::{MeshCmd, MeshDraw};
-use crate::paint::{BlendMode, GradientKind, ImageId, ImageWrap, Paint, Refraction, Spread};
+use crate::paint::{
+    BlendMode, Environment, GradientKind, Grooves, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread,
+};
 use crate::palette::Palette;
 use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
     MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
-use crate::shape::{encode_simple, flag, kind, mode, Encoded, Glow, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit};
+use crate::shape::{
+    encode_piece, encode_simple, flag, kind, mode, Encoded, Glow, Piece, Shadow, Shape, Stroke, StrokeAlign,
+    StrokeUnit, MAX_BLOB_PIECES, PIECE_RECORDS,
+};
 use crate::text::{Fonts, TextMetrics, TextStyle};
 use crate::tokens::Tokens;
 
 /// Most nested `save` levels.
 const MAX_DEPTH: usize = 32;
 
+/// How far (target pixels) a glass quad trimmed to a clip reaches past the clip's rectangle.
+/// The clip's coverage, `clamp(0.5 - distance)`, is zero from half a pixel out, so one pixel
+/// keeps every pixel the untrimmed draw wrote, with room for rounding.
+const GLASS_CLIP_SLACK_PX: f32 = 1.0;
+
 /// Paint kinds (must match `shape.wgsl`).
-mod paint_kind {
+pub(crate) mod paint_kind {
     pub const SOLID: u32 = 0;
     pub const LINEAR: u32 = 1;
     pub const RADIAL: u32 = 2;
     pub const CONIC: u32 = 3;
     pub const IMAGE: u32 = 4;
     pub const GLASS: u32 = 5;
+    pub const OPTIC: u32 = 6;
+    /// The standing waves of the optical-glass record before it (never drawn by itself).
+    pub const WAVES: u32 = 7;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,6 +60,8 @@ struct State {
     segment: SegmentKey,
     /// When false, `layer` ignores backdrop requests (glass draws tint, rim and sheen only).
     backdrops: bool,
+    /// Text whose cap height comes out smaller than this many target pixels is not drawn.
+    min_text_px: f32,
 }
 
 /// Records one frame of drawing. Created by [`crate::Kit::begin_frame`].
@@ -94,6 +109,7 @@ impl<'f> Painter<'f> {
                     backdrop_px: None,
                 },
                 backdrops: true,
+                min_text_px: 0.0,
             },
             stack: [None; MAX_DEPTH],
             depth: 0,
@@ -165,8 +181,11 @@ impl<'f> Painter<'f> {
 
     /// Applies `t` in local space (it runs before the current transform).
     pub fn transform(&mut self, t: &Affine) {
-        if t.is_finite() {
-            self.state.xf = t.then(&self.state.xf);
+        let xf = t.then(&self.state.xf);
+        if xf.is_finite() {
+            self.state.xf = xf;
+        } else {
+            note_repair();
         }
     }
 
@@ -190,6 +209,8 @@ impl<'f> Painter<'f> {
     pub fn set_transform(&mut self, xf: Affine) {
         if xf.is_finite() {
             self.state.xf = xf;
+        } else {
+            note_repair();
         }
     }
 
@@ -221,6 +242,14 @@ impl<'f> Painter<'f> {
     /// and thumbnails drawn inside another surface turn it off).
     pub fn set_backdrops(&mut self, on: bool) {
         self.state.backdrops = on;
+    }
+
+    /// Leaves out text whose cap height would come out under `px` target pixels, until the
+    /// matching restore. A cluster drawn as a small thumbnail sets its labels and footers at a
+    /// few pixels, where they read as grey bars; its gear, speed and shapes still draw. `text`
+    /// still returns the bounds the text would have had, so layouts built on them hold.
+    pub fn set_min_text_px(&mut self, px: f32) {
+        self.state.min_text_px = finite_or(px, 0.0).max(0.0);
     }
 
     /// Sets the blend mode until the matching restore.
@@ -361,7 +390,7 @@ impl<'f> Painter<'f> {
             return;
         }
         let viewport = self.state.xf.apply_rect(&draw.viewport);
-        self.scene.bounds = self.scene.bounds.union(&viewport);
+        self.mark_drawn(&viewport);
         self.scene.meshes.push(MeshCmd {
             draw: *draw,
             viewport,
@@ -384,6 +413,9 @@ impl<'f> Painter<'f> {
             return Rect::from_points(pos, pos);
         };
         let origin = run.origin(pos);
+        if style.cap * self.state.xf.scale_factor() < self.state.min_text_px {
+            return run.bounds(origin);
+        }
         let paint = style.paint;
         let mut xf_saved = None;
         if style.slant.abs() > 1e-4 {
@@ -470,6 +502,7 @@ impl<'f> Painter<'f> {
         let enc = match *shape {
             Shape::Polyline { points, width, closed } => self.encode_points(points, kind::POLYLINE, width, closed),
             Shape::Polygon { points } => self.encode_points(points, kind::POLYGON, 0.0, true),
+            Shape::Blob { pieces, smooth } => self.encode_blob(pieces, smooth),
             _ => encode_simple(shape),
         };
         let Some(mut enc) = enc else { return };
@@ -500,17 +533,39 @@ impl<'f> Painter<'f> {
         })
     }
 
+    /// Appends the pieces of a blob to the point list ([`PIECE_RECORDS`] records each).
+    fn encode_blob(&mut self, pieces: &[Piece], smooth: f32) -> Option<Encoded> {
+        let pieces = &pieces[..pieces.len().min(MAX_BLOB_PIECES)];
+        if pieces.is_empty() {
+            return None;
+        }
+        if self.scene.points.len() + pieces.len() * PIECE_RECORDS > MAX_POINTS {
+            self.scene.dropped += 1;
+            return None;
+        }
+        let first = self.scene.points.len();
+        for piece in pieces {
+            self.scene.points.extend_from_slice(&encode_piece(piece));
+        }
+        Some(Encoded {
+            kind: kind::BLOB,
+            flags: 0,
+            p0: [first as f32, pieces.len() as f32, finite_or(smooth, 0.0).max(0.0), 0.0],
+            p1: [0.0; 4],
+            p2: [0.0; 4],
+        })
+    }
+
     /// Opens a segment for the current layer options if none is open. False when full.
     fn ensure_segment(&mut self) -> bool {
         if self.segment_open {
             return true;
         }
         if self.scene.segments.len() >= MAX_SEGMENTS {
-            // Keep drawing into the last segment rather than dropping content.
+            // Keep drawing into the last segment rather than dropping content, but count it: the
+            // layer loses its own blur or backdrop.
+            self.scene.dropped += 1;
             self.segment_open = !self.scene.segments.is_empty();
-            if !self.segment_open {
-                self.scene.dropped += 1;
-            }
             return self.segment_open;
         }
         let at = self.scene.draws.len() as u32;
@@ -518,9 +573,22 @@ impl<'f> Painter<'f> {
             draws: at..at,
             blur_px: self.state.segment.blur_px,
             backdrop_px: self.state.segment.backdrop_px,
+            bounds: Rect::EMPTY,
         });
         self.segment_open = true;
         true
+    }
+
+    /// Adds what a draw over `world` (target pixels) reaches to the bounds of the frame and of
+    /// the open segment: the draw itself and, in a blurred layer, the three sigma its light
+    /// spreads to. The renderer blurs and composites a layer only inside these bounds
+    /// (`blur_region`), so every kind of draw must come through here.
+    fn mark_drawn(&mut self, world: &Rect) {
+        let drawn = world.expand(self.state.segment.blur_px * 3.0);
+        self.scene.bounds = self.scene.bounds.union(&drawn);
+        if let Some(seg) = self.scene.segments.last_mut() {
+            seg.bounds = seg.bounds.union(&drawn);
+        }
     }
 
     fn push(&mut self, enc: Encoded, bbox: Rect, paint: &Paint, coverage_mode: u32, style: [f32; 4]) {
@@ -530,6 +598,10 @@ impl<'f> Painter<'f> {
         }
         let xf = self.state.xf;
         let px_scale = xf.scale_factor();
+        if !(bbox.min.is_finite() && bbox.max.is_finite()) {
+            note_repair();
+            return;
+        }
         if px_scale <= 1e-6 || bbox.is_empty() && enc.kind != kind::GLYPH {
             return;
         }
@@ -540,19 +612,27 @@ impl<'f> Painter<'f> {
             self.scene.dropped += 1;
             return;
         };
-        let is_glass = matches!(paint, Paint::Glass(_));
+        let is_glass = paint.is_glass();
         let blend = if is_glass { BlendMode::Add } else { self.state.blend };
         let image = paint.image();
 
         // Anti-aliasing margin: 1.5 device pixels.
-        let mut bbox = bbox.expand(1.5 / px_scale);
+        let frame = bbox.expand(1.5 / px_scale);
+        let mut bbox = frame;
         // Trim the quad to the clip when the transform is axis-aligned: pixels outside the clip
-        // are discarded anyway, so a large clipped shape (a dome lip, a masked sweep) costs only
-        // the clipped area.
-        // Glass derives its optics from the full bounds, so it is never trimmed.
-        if let (Some(clip), false) = (self.state.clip_rect, is_glass) {
+        // are discarded anyway, so a large clipped shape (a dome lip, a masked sweep, a lens
+        // drawn band by band) costs only the clipped area.
+        if let Some(clip) = self.state.clip_rect {
             let [a, b, c, d, tx, ty] = xf.m;
             if b == 0.0 && c == 0.0 && a > 1e-6 && d > 1e-6 {
+                // The clip's anti-aliased edge covers pixel centres up to half a pixel outside
+                // its rectangle. Glass keeps those pixels, so its trimmed draw writes exactly what
+                // the untrimmed one did; other shapes keep the trim they always had.
+                let clip = if is_glass {
+                    clip.expand(GLASS_CLIP_SLACK_PX)
+                } else {
+                    clip
+                };
                 let local = Rect::from_points(
                     vec2((clip.min.x - tx) / a, (clip.min.y - ty) / d),
                     vec2((clip.max.x - tx) / a, (clip.max.y - ty) / d),
@@ -563,9 +643,13 @@ impl<'f> Painter<'f> {
                 }
             }
         }
-        let world = xf.apply_rect(&bbox);
-        let blur_margin = self.state.segment.blur_px * 3.0;
-        self.scene.bounds = self.scene.bounds.union(&world.expand(blur_margin));
+        // Glass derives its optics (centre, rim gradient, sheen, caustic, the fallback outline)
+        // from the shape's own bounds, never from the trimmed quad. A glass paint has no solid
+        // colour, so the instance colour carries those bounds (`shape.wgsl` `glass_frame`).
+        let color = if is_glass { frame.to_array() } else { color.to_array() };
+        // Glass keeps its whole shape in the work rectangle: its refraction and frost sample
+        // the backdrop beyond the trimmed quad, and must find the same cleared margin there.
+        self.mark_drawn(&xf.apply_rect(if is_glass { &frame } else { &bbox }));
         let bloom = if is_glass { 0 } else { pack_bloom(self.state.bloom) };
         if bloom != 0 {
             self.scene.bloom_used = true;
@@ -579,7 +663,7 @@ impl<'f> Painter<'f> {
             p1: enc.p1,
             p2: enc.p2,
             style,
-            color: color.to_array(),
+            color,
             ids: [
                 enc.kind | (coverage_mode << 8) | (enc.flags << 16),
                 paint_index,
@@ -623,15 +707,118 @@ impl<'f> Painter<'f> {
                 return Some((idx, Color::WHITE));
             }
         }
-        if self.scene.paints.len() >= MAX_PAINTS {
+        // Optical glass with standing waves or a ring light takes a second record right after
+        // its own.
+        let (waves, flags) = match paint {
+            Paint::OpticalGlass(gl) => extra_record(gl),
+            _ => (None, 0),
+        };
+        let slots = 1 + usize::from(waves.is_some());
+        if self.scene.paints.len() + slots > MAX_PAINTS {
             return None;
         }
-        let gpu = gpu_paint(paint, self.images);
+        let mut gpu = gpu_paint(paint, self.images);
+        gpu.head[1] |= flags;
         self.scene.paints.push(gpu);
         let idx = (self.scene.paints.len() - 1) as u32;
+        if let Some(w) = waves {
+            self.scene.paints.push(w);
+        }
         self.last_paint = Some((*paint, idx));
         Some((idx, Color::WHITE))
     }
+}
+
+/// Flags in `head[1]` of an optical-glass record (`shape.wgsl` `optic_glass`).
+pub(crate) mod optic_flag {
+    /// The piece is a metal: `g0.xyz` is `n` and `g2.xyz` is `k` per channel.
+    pub const CONDUCTOR: u32 = 1;
+    /// The next record holds standing waves ([`super::extra_record`]).
+    pub const STANDING: u32 = 2;
+    /// The next record holds a ring light ([`super::extra_record`]).
+    pub const RING: u32 = 4;
+    /// The next record holds a brushed finish ([`super::extra_record`]).
+    pub const BRUSHED: u32 = 8;
+}
+
+/// Largest wavenumber the shader takes (radians per local unit; a wavelength of 0.1 px), and
+/// largest amplitude, so the waves' second derivatives `k² A` stay finite in `f32`.
+const MAX_WAVENUMBER: f32 = 64.0;
+/// See [`MAX_WAVENUMBER`].
+const MAX_WAVE_AMPLITUDE: f32 = 1.0e4;
+
+/// The record that follows an optical-glass record with standing waves or a ring light, and the
+/// flags that say which it holds, or `None` when it has neither: `head` = [`paint_kind::WAVES`],
+/// the wave count; `g0` = centre, wavenumber, still radius; `g1.x` = still width; `colors[i]` =
+/// unit direction, amplitude and phase of wave `i` (at most [`crate::MAX_STANDING_WAVES`], so
+/// `colors[6]` and `colors[7]` are free); `colors[6]` = the ring's angle off axis, half width,
+/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance; `g2` = the
+/// brushed finish's roughness along and across the grooves, the grooves' mode (0 along the
+/// outline, 1 fixed, 2 concentric, 3 radial) and fixed angle, `g3.xy` its centre. The
+/// wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and [`MAX_WAVE_AMPLITUDE`].
+fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
+    let standing = gl.standing.is_active();
+    let ring = gl.ring.is_active();
+    if !standing && !ring && gl.brushed.is_none() {
+        return (None, 0);
+    }
+    let mut g: GpuPaint = bytemuck::Zeroable::zeroed();
+    let mut flags = 0;
+    g.head = [paint_kind::WAVES, 0, 0, 0];
+    if standing {
+        flags |= optic_flag::STANDING;
+        let s = &gl.standing;
+        let k = finite_or(s.wavenumber, 0.0).clamp(-MAX_WAVENUMBER, MAX_WAVENUMBER);
+        let waves = s.waves();
+        g.head[1] = waves.len() as u32;
+        g.g0 = [
+            finite_or(s.center.x, 0.0),
+            finite_or(s.center.y, 0.0),
+            k,
+            finite_or(s.still_radius, 0.0).max(0.0),
+        ];
+        g.g1 = [finite_or(s.still_width, 0.0).max(0.0), 0.0, 0.0, 0.0];
+        for (slot, w) in g.colors.iter_mut().zip(waves) {
+            let e = Vec2::new(finite_or(w.direction.x, 0.0), finite_or(w.direction.y, 0.0)).normalize_or_zero();
+            let a = finite_or(w.amplitude, 0.0).clamp(-MAX_WAVE_AMPLITUDE, MAX_WAVE_AMPLITUDE);
+            *slot = [e.x, e.y, a, finite_or(w.phase, 0.0)];
+        }
+    }
+    if ring {
+        flags |= optic_flag::RING;
+        let r = &gl.ring;
+        let from = finite_or(r.arc_from, 0.0);
+        let span = (finite_or(r.arc_to, 0.0) - from).clamp(0.0, core::f32::consts::TAU);
+        g.colors[6] = [
+            finite_or(r.angle_off_axis, 0.0).clamp(0.0, core::f32::consts::PI),
+            0.5 * finite_or(r.width, 0.0).clamp(0.0, core::f32::consts::PI),
+            from.rem_euclid(core::f32::consts::TAU),
+            span,
+        ];
+        g.colors[7] = [
+            finite_or(r.radiance[0], 0.0).max(0.0),
+            finite_or(r.radiance[1], 0.0).max(0.0),
+            finite_or(r.radiance[2], 0.0).max(0.0),
+            0.0,
+        ];
+    }
+    if let Some(b) = gl.brushed {
+        flags |= optic_flag::BRUSHED;
+        let (mode, angle, centre) = match b.grooves {
+            Grooves::AlongOutline => (0.0, 0.0, Vec2::ZERO),
+            Grooves::Fixed(a) => (1.0, finite_or(a, 0.0), Vec2::ZERO),
+            Grooves::Concentric(c) => (2.0, 0.0, c),
+            Grooves::Radial(c) => (3.0, 0.0, c),
+        };
+        g.g2 = [
+            finite_or(b.along, 0.06).clamp(0.02, 1.0),
+            finite_or(b.across, 0.06).clamp(0.02, 1.0),
+            mode,
+            angle,
+        ];
+        g.g3 = [finite_or(centre.x, 0.0), finite_or(centre.y, 0.0), 0.0, 0.0];
+    }
+    (Some(g), flags)
 }
 
 /// Converts a paint to its GPU record.
@@ -710,6 +897,80 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
             g.colors[2] = gl.rim_mid.to_array();
             g.colors[3] = gl.rim_bottom.to_array();
             g.colors[4] = gl.inner_rim.to_array();
+        }
+        Paint::OpticalGlass(gl) => {
+            let (env_kind, env_mips) = match gl.environment {
+                Environment::Studio => (0.0, 1.0),
+                Environment::Uniform => (1.0, 1.0),
+                Environment::Map(image) => (2.0, images.mip_count(image) as f32),
+            };
+            let unit = |v: f32, fallback: f32| finite_or(v, fallback);
+            g.head = [paint_kind::OPTIC, 0, 0, 0];
+            g.g0 = [
+                unit(gl.ior[0], 1.5).clamp(1.0001, 4.0),
+                unit(gl.ior[1], 1.5).clamp(1.0001, 4.0),
+                unit(gl.ior[2], 1.5).clamp(1.0001, 4.0),
+                unit(gl.frost, 0.0).clamp(0.0, 1.0),
+            ];
+            g.g1 = [
+                unit(gl.profile.thickness, 0.0).max(0.0),
+                unit(gl.profile.bevel, 1.0).max(1e-3),
+                unit(gl.profile.base, 0.0).max(0.0),
+                unit(gl.profile.exponent, 2.0).clamp(1.0, 8.0),
+            ];
+            g.g2 = [
+                unit(gl.absorption[0], 0.0).max(0.0),
+                unit(gl.absorption[1], 0.0).max(0.0),
+                unit(gl.absorption[2], 0.0).max(0.0),
+                unit(gl.roughness, 0.06).clamp(0.02, 1.0),
+            ];
+            let l = gl.light_dir.normalize_or_zero();
+            g.g3 = [unit(l.x, 0.0), unit(l.y, 0.0), unit(l.z, 1.0), env_kind];
+            g.colors[0] = [
+                unit(gl.light[0], 0.0).max(0.0),
+                unit(gl.light[1], 0.0).max(0.0),
+                unit(gl.light[2], 0.0).max(0.0),
+                match gl.refraction {
+                    Refraction::OwnLayers => 0.0,
+                    Refraction::World => 1.0,
+                },
+            ];
+            g.colors[1] = [
+                unit(gl.env_gain[0], 0.0).max(0.0),
+                unit(gl.env_gain[1], 0.0).max(0.0),
+                unit(gl.env_gain[2], 0.0).max(0.0),
+                env_mips,
+            ];
+            // The ripple rides in the spare lanes: amplitude and wavelength beside the first two
+            // rotation rows, its centre and radius beside the materialise level.
+            let wave = gl.ripple;
+            let spare = [unit(wave.amplitude, 0.0), unit(wave.wavelength, 0.0).max(0.0), 0.0];
+            for (row, v) in gl.env_rotation.iter().enumerate() {
+                g.colors[2 + row] = [unit(v.x, 0.0), unit(v.y, 0.0), unit(v.z, 0.0), spare[row]];
+            }
+            g.colors[5] = [
+                unit(gl.materialize, 1.0).clamp(0.0, 1.0),
+                unit(wave.center.x, 0.0),
+                unit(wave.center.y, 0.0),
+                unit(wave.radius, 0.0),
+            ];
+            // A metal transmits nothing, so its complex index takes the index and absorption
+            // lanes: n in g0.xyz (it may be below 1), k in g2.xyz.
+            if let Some(m) = gl.conductor {
+                g.head[1] |= optic_flag::CONDUCTOR;
+                g.g0 = [
+                    unit(m.n[0], 1.0).clamp(1e-3, 16.0),
+                    unit(m.n[1], 1.0).clamp(1e-3, 16.0),
+                    unit(m.n[2], 1.0).clamp(1e-3, 16.0),
+                    0.0,
+                ];
+                g.g2 = [
+                    unit(m.k[0], 0.0).clamp(0.0, 32.0),
+                    unit(m.k[1], 0.0).clamp(0.0, 32.0),
+                    unit(m.k[2], 0.0).clamp(0.0, 32.0),
+                    g.g2[3],
+                ];
+            }
         }
     }
     g
