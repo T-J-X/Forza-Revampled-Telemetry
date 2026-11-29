@@ -673,10 +673,11 @@ impl Loop {
         // read that hangs for `NAME_AFTER_FRAMES` shows the name meanwhile. The dial loads
         // whichever dash is active, so it is ready when the driver switches to one that draws
         // it or opens the OSD carousel, which draws other dashes with this frame's logo.
+        // `LogoZone` picks the brand, the custom name (no dial is loaded) or both.
         let brand = cfg
             .show_logo
             .then(|| self.resources.logos.car_brand(&self.resources.cars, car_ordinal));
-        self.logo.show(brand, &cfg.custom_driver_name);
+        self.logo.show(brand, &cfg.custom_driver_name, cfg.logo_zone);
         if let Some(kit) = self.gpu.as_mut().and_then(|g| g.kit.as_mut()) {
             kit.set_palette(self.palette);
             self.font_override = cfg

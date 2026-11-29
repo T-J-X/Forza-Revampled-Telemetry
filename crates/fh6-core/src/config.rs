@@ -361,6 +361,81 @@ impl fmt::Display for ColorMode {
 
 serde_by_name!(ColorMode, "a colour mode (AutoBrand, Brand, Custom or Random)");
 
+/// What a dash's logo zone shows (`LogoZone`), while [`AppConfig::show_logo`] is on.
+///
+/// A setting added in 7.0.0. A file without it, which is every file written before it, shows
+/// [`LogoZone::Brand`]: what the zone always showed. `Name` and `Both` with an empty
+/// [`AppConfig::custom_driver_name`] show the brand too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LogoZone {
+    /// The car's brand logo, else its brand name, else the custom name (`"Brand"`).
+    #[default]
+    Brand,
+    /// The custom driver name, set as the wordmark (`"Name"`).
+    Name,
+    /// The brand logo with the custom name on a line under it (`"Both"`).
+    Both,
+}
+
+impl LogoZone {
+    /// Every option, in the order the OSD steps through them.
+    pub const ALL: [LogoZone; 3] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both];
+
+    /// The config name (`"Brand"`, `"Name"`, `"Both"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LogoZone::Brand => "Brand",
+            LogoZone::Name => "Name",
+            LogoZone::Both => "Both",
+        }
+    }
+
+    /// The option `steps` along [`LogoZone::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> LogoZone {
+        let i = LogoZone::ALL.iter().position(|z| *z == self).unwrap_or(0) as i32;
+        LogoZone::ALL[(i + steps).rem_euclid(LogoZone::ALL.len() as i32) as usize]
+    }
+}
+
+impl FromStr for LogoZone {
+    type Err = ParseSettingError;
+
+    /// An option's config name, or `logo` for [`LogoZone::Brand`], `driver` for
+    /// [`LogoZone::Name`] and `brand+name` for [`LogoZone::Both`], in any case and with
+    /// surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        LogoZone::ALL
+            .into_iter()
+            .find(|z| z.name().eq_ignore_ascii_case(s))
+            .or_else(|| {
+                [
+                    ("logo", LogoZone::Brand),
+                    ("driver", LogoZone::Name),
+                    ("brand+name", LogoZone::Both),
+                ]
+                .into_iter()
+                .find(|(alias, _)| alias.eq_ignore_ascii_case(s))
+                .map(|(_, z)| z)
+            })
+            .ok_or(ParseSettingError { setting: "logo zone" })
+    }
+}
+
+impl fmt::Display for LogoZone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(LogoZone, "a logo zone (Brand, Name or Both)");
+
 /// The weather a dash that can draw it shows (`Weather`): the driver's choice, global to every
 /// dash. Which dashes draw weather is `fh6_clusters::weather`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -391,8 +466,13 @@ impl WeatherMode {
     /// The mode `steps` along [`WeatherMode::ALL`], wrapping.
     #[must_use]
     pub fn step(self, steps: i32) -> WeatherMode {
-        let i = Self::ALL.iter().position(|m| *m == self).unwrap_or(0) as i32;
-        Self::ALL[(i + steps).rem_euclid(Self::ALL.len() as i32) as usize]
+        let idx: i64 = match self {
+            WeatherMode::Auto => 0,
+            WeatherMode::Clear => 1,
+            WeatherMode::Rain => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
     }
 
     /// Whether it rains: the driver's choice, or `auto_rain` (the dash's own reading of the game)
@@ -548,6 +628,8 @@ pub struct AppConfig {
     pub custom_driver_name: String,
     /// Show the brand logo zone.
     pub show_logo: bool,
+    /// What the logo zone shows: the brand, the custom name, or both.
+    pub logo_zone: LogoZone,
     /// Show the frame-time overlay.
     pub show_stats: bool,
     /// The font family the dashes use; absent keeps each dash's own.
@@ -701,6 +783,7 @@ impl Default for AppConfig {
             palette_seed: None,
             custom_driver_name: String::new(),
             show_logo: true,
+            logo_zone: LogoZone::Brand,
             show_stats: false,
             cluster_font: None,
             shift_point_pct: None,
@@ -1709,6 +1792,57 @@ mod tests {
     }
 
     #[test]
+    fn the_logo_zone_is_typed_defaults_to_the_brand_and_drops_a_bad_value() {
+        assert_eq!(AppConfig::default().logo_zone, LogoZone::Brand);
+        // Every file written before the setting existed shows the brand, as it always did.
+        assert_eq!(
+            load(r#"{"Version":"6.0.0","ShowLogo":true}"#).logo_zone,
+            LogoZone::Brand
+        );
+        assert_eq!(load(r#"{"Version":"7.0.0"}"#).logo_zone, LogoZone::Brand);
+        assert_eq!(load(r#"{"LogoZone":"Name"}"#).logo_zone, LogoZone::Name);
+        assert_eq!(load(r#"{"LogoZone":" both "}"#).logo_zone, LogoZone::Both);
+        assert_eq!(load(r#"{"LogoZone":"driver"}"#).logo_zone, LogoZone::Name);
+        // A value that is no option takes the default and the rest of the file still loads.
+        let bad = load(r#"{"LogoZone":"Sticker","CustomDriverName":"TJX"}"#);
+        assert_eq!(
+            (bad.logo_zone, bad.custom_driver_name.as_str()),
+            (LogoZone::Brand, "TJX")
+        );
+        assert!(
+            !bad.extra.contains_key("LogoZone"),
+            "a dropped value is not kept as unknown"
+        );
+        let bad = load(r#"{"LogoZone":3}"#);
+        assert_eq!(bad.logo_zone, LogoZone::Brand);
+        // Saved by name, and loaded back.
+        let cfg = AppConfig {
+            logo_zone: LogoZone::Both,
+            ..AppConfig::default()
+        };
+        let saved = serde_json::to_value(&cfg).expect("serialises");
+        assert_eq!(saved.get("LogoZone"), Some(&Value::from("Both")));
+        assert_eq!(load(&saved.to_string()).logo_zone, LogoZone::Both);
+    }
+
+    #[test]
+    fn logo_zone_names_parse_print_and_step() {
+        for z in LogoZone::ALL {
+            assert_eq!(z.name().parse(), Ok(z));
+            assert_eq!(z.name().to_uppercase().parse(), Ok(z));
+            assert_eq!(z.to_string(), z.name());
+        }
+        assert_eq!("Logo".parse(), Ok(LogoZone::Brand));
+        assert_eq!("BRAND+NAME".parse(), Ok(LogoZone::Both));
+        let err = "sticker".parse::<LogoZone>().expect_err("not a zone");
+        assert_eq!(err.to_string(), "unknown logo zone");
+        assert_eq!(LogoZone::Brand.step(1), LogoZone::Name);
+        assert_eq!(LogoZone::Both.step(1), LogoZone::Brand, "wraps forward");
+        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Both, "wraps back");
+        assert_eq!(LogoZone::Name.step(3), LogoZone::Name);
+    }
+
+    #[test]
     fn a_load_save_load_cycle_is_stable() {
         let cfg = load(
             r#"{"Version":"6.0.0","CockpitHudStyle":"bosch","ChaseHudStyle":"RetroCyber","SpeedUnit":"kmh",
@@ -1778,8 +1912,10 @@ mod tests {
         assert_eq!(cfg.weather(), WeatherMode::Auto, "an unknown weather takes the default");
         assert!(cfg.show_stats, "and the rest of the file still loads");
 
-        let mut cfg = AppConfig::default();
-        cfg.weather = WeatherMode::Clear;
+        let cfg = AppConfig {
+            weather: WeatherMode::Clear,
+            ..AppConfig::default()
+        };
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
@@ -1813,5 +1949,35 @@ mod tests {
         assert!(WeatherMode::Auto.rain(true) && !WeatherMode::Auto.rain(false));
         assert!(!WeatherMode::Clear.rain(true));
         assert!(WeatherMode::Rain.rain(false));
+    }
+
+    #[test]
+    fn weather_step_handles_all_variants_and_extreme_deltas_without_overflow() {
+        let expected_for = |idx: usize, delta: i32| -> WeatherMode {
+            let shifted = (idx as i64 + i64::from(delta)).rem_euclid(3) as usize;
+            WeatherMode::ALL[shifted]
+        };
+        let deltas = [0, 1, -1, 3, -3, i32::MAX, i32::MAX - 1, i32::MIN, i32::MIN + 1];
+
+        for (idx, mode) in WeatherMode::ALL.into_iter().enumerate() {
+            for &delta in &deltas {
+                assert_eq!(mode.step(delta), expected_for(idx, delta), "{mode:?}.step({delta})");
+            }
+            assert_eq!(mode.step(0), mode);
+            assert_eq!(mode.step(3), mode);
+            assert_eq!(mode.step(-3), mode);
+            assert_eq!(mode.step(i32::MAX), mode.step(1));
+            assert_eq!(mode.step(i32::MAX - 1), mode);
+            assert_eq!(mode.step(i32::MIN), mode.step(1));
+            assert_eq!(mode.step(i32::MIN + 1), mode.step(-1));
+        }
+
+        // Explicit spot checks for the previously overflowing cases.
+        assert_eq!(WeatherMode::Auto.step(i32::MAX), WeatherMode::Clear);
+        assert_eq!(WeatherMode::Clear.step(i32::MAX), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX), WeatherMode::Auto);
+        assert_eq!(WeatherMode::Rain.step(i32::MAX - 1), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Clear.step(i32::MIN), WeatherMode::Rain);
+        assert_eq!(WeatherMode::Rain.step(i32::MIN + 1), WeatherMode::Clear);
     }
 }
