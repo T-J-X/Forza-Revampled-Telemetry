@@ -3,30 +3,24 @@
 //! outside of a slab ... what MBUX is but better") the dash has no housing: every part floats on
 //! OLED black as its own rendered object.
 //!
-//! - **Halftone dots (ComfyUI, SDXL + 4x-UltraSharp):** a macro of a micro-perforated grille,
-//!   made grey, seamless and high-passed, then used to modulate an exact hexagonal dot grid laid
-//!   out in Rust (SDXL draws organic variation well but not a regular screen). It is the dotted
-//!   halftone of the real W214 Sporty display, on the tunnel wall, the disc and the crescents.
 //! - **Brushed metal (ComfyUI):** a macro of brushed anodised aluminium, grey and seamless; it
-//!   drives the roughness of the tunnel's ring lines and the scale bands' rims.
+//!   drives the roughness of the tunnel's ring ribs.
 //! - **Sky (ComfyUI, SDXL + 4x-UltraSharp):** board v4, after TJS's note of 08:18 ("subtle
 //!   clouds and horizon tunnel background and the tunnel from the back to front being the rev
 //!   limiter"): a wide dusk sky with soft layered clouds, made seamless left to right (the cluster
 //!   scrolls it with the speed), darkened towards the top so the speed reads over it, with a pale
-//!   glow along its bottom edge where the horizon sits.
-//! - **Assembly (Blender, Cycles):** modelled at 1 Blender unit per 4K px: twelve thin
+//!   glow along its bottom edge where the horizon sits. TJS: "Just don't lose the clouds".
+//! - **Tunnel hardware (Blender, Cycles):** modelled at 1 Blender unit per 4K px: twelve thin
 //!   satin-graphite ring ribs from the far end of the tunnel to just inside the crescents (spaced
-//!   in perspective, nearly clear above the horizon so the sky shows through them; the cluster
-//!   lights them as the rev counter), the dark road lit from the horizon with fading edge lines,
-//!   and two dark plum-charcoal scale bands with a polished rim on the outer edge and a dim lip on
-//!   the inner one. The middle of the tunnel is left clear for the sky. Lit by a dim studio HDRI
-//!   and one key 38° up, rendered once per key azimuth (rest −115°, swung −65°); the cluster
-//!   cross-fades the two with lateral G.
-//! - **Crescents (Blender):** both crescent bodies, extruded and bevelled, a solid halftone a
-//!   little brighter at the outer edge; turned into a luminance plate (white, the light in alpha)
-//!   so the cluster tints it with the palette's primary (always lit, like the real display).
-//! - **Lens and gauge (Blender):** the G-Force lens (a dome of dark smoked glass in a polished
-//!   ring) and the boost gauge (a dark face in a chrome bezel), each per key azimuth.
+//!   in perspective, nearly clear above the horizon so the sky shows through them) and the dark
+//!   road lit from the horizon with fading edge lines. Board v6 dropped the scale bands (true
+//!   black between the parts) and the swung light.
+//! - **Lens (Blender):** the G-Force lens, a dome of dark smoked glass in a polished ring, over
+//!   the lit dish.
+//! - **Light plates (`plates.rs`, CPU):** board v6's light model, computed: the tunnel walls lit
+//!   and unlit (a halftone laid along the rings), the crescents' body, light pipe and glow (a
+//!   halftone laid along their arcs), the road's light near the limiter and the G-Force dish.
+//!   Luminance plates, so the palette tints them.
 //!
 //! `cargo run --release -p asset-forge -- --lane cloud build --set amg_mbux_superscreen`. The SDXL
 //! renders are cached in the forge scratch by their fingerprints; the Blender renders re-run on
@@ -44,6 +38,8 @@ use serde_json::{json, Map, Value};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
+
+mod plates;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/amg_mbux_superscreen";
@@ -76,17 +72,10 @@ const FLOOR: [f32; 4] = [HORIZON, 44.0, 200.0, 214.0];
 const BAND: [f32; 4] = [312.0, 392.0, 150.0, 216.0];
 /// The plate rects (local px): min x, min y, max x, max y.
 const ASSEMBLY_RECT: [f32; 4] = [-404.0, -280.0, 404.0, 208.0];
-/// See [`ASSEMBLY_RECT`].
-const CRESCENT_RECT: [f32; 4] = [-304.0, -262.0, 304.0, 190.0];
 /// The widgets' radius, and the margin each plate keeps round it (lens, gauge).
 const WIDGET_R: f32 = 76.0;
 /// See [`WIDGET_R`].
 const MARGINS: (f32, f32) = (12.0, 16.0);
-/// The halftone's tile on the wall (local px): 32 dots across, a 7 px pitch.
-const DOT_TILE: f32 = 224.0;
-/// The crescents' halftone is coarser than the wall's (bigger, brighter dots, as on the real
-/// display).
-const CRESCENT_DOT_SCALE: f32 = 1.6;
 /// The brushed metal's tile (local px).
 const METAL_TILE: f32 = 512.0;
 
@@ -94,13 +83,7 @@ const METAL_TILE: f32 = 512.0;
 const BLENDER_SEED: u64 = 1408;
 /// See [`BLENDER_SEED`].
 const SAMPLES: u32 = 160;
-/// The crescent plate's brightest light maps to this alpha.
-const PLATE_PEAK: f32 = 1.0;
 
-/// The halftone source macro.
-const DOT_PROMPT: &str = "extreme macro photograph of a micro-perforated black anodised aluminium grille, a dense regular field of tiny round holes lit softly from behind, flat even studio lighting, seamless surface texture, monochrome black and grey, ultra detailed, sharp focus";
-const DOT_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, border, vignette, perspective, people, lowres, blurry, jpeg artifacts, color, hexagon outlines, honeycomb walls, grid lines";
-const DOT_SEED: u64 = 1407;
 /// The brushed-metal source macro.
 const METAL_PROMPT: &str = "extreme macro photograph of brushed anodised aluminium, fine straight parallel brush lines running horizontally, flat even studio lighting, seamless surface texture, monochrome grey, ultra detailed, sharp focus";
 const METAL_NEGATIVE: &str = "text, letters, numbers, watermark, logo, frame, border, vignette, perspective, scratches, dents, rust, colour, lowres, blurry, jpeg artifacts";
@@ -114,12 +97,8 @@ const SKY_GEN: (u32, u32) = (1536, 640);
 /// The shipped sky (px, 2 per local px): it wraps left to right; the cluster shows a window of
 /// about 424 x 194 local px of it inside the tunnel and scrolls it with the speed.
 const SKY_SIZE: (usize, usize) = (2048, 448);
-/// Shipped texture size, halftone dots across and hex rows (even, so the offset rows tile).
+/// Shipped size of the metal grain texture.
 const DOT_SIZE: usize = 1024;
-/// See [`DOT_SIZE`].
-const DOTS_ACROSS: usize = 32;
-/// See [`DOT_SIZE`].
-const DOT_ROWS: usize = 36;
 
 /// The ring ribs, the road and the side scales. Params: `rect`, `scale`, `rings` (`[cx, cy, r]`
 /// from the far end out to the crescents), `horizon`, `depth`, `floor`, `band` (`[cx, cy, r_in,
@@ -288,7 +267,7 @@ bo = node(BNT, 'ShaderNodeOutputMaterial'); lk(BNT, bb.outputs[0], bo.inputs['Su
 rim_m = metal_mat('rim', (0.90, 0.92, 0.95), 0.08, 0.0)
 lip_m = metal_mat('lip', (0.22, 0.23, 0.26), 0.25, 0.0)
 NA = 160
-for side in (-1.0, 1.0):
+for side in ((-1.0, 1.0) if ARGS.get('bands', True) else ()):
     bm = bmesh.new()
     top, bot = [], []
     for i in range(NA + 1):
@@ -351,95 +330,6 @@ for i, az in enumerate(ARGS['lights']):
 done()
 "#;
 
-/// Both crescent bodies, emission only. Params: `rect`, `scale`, `crescent` (`[cx, cy, r, w,
-/// half_deg]`), `dots`, `dot_tile`, `samples`, `file`.
-pub const CRESCENT_BPY: &str = r#"
-sc = reset()
-gpu_cycles(sc, samples=ARGS.get('samples', 128), denoise=True, bounces=4)
-sc.render.film_transparent = True
-view(sc, 'Standard')
-S = float(ARGS['scale'])
-X0, Y0, X1, Y1 = [float(v) for v in ARGS['rect']]
-ccx, ccy, cr, cw, half = [float(v) for v in ARGS['crescent']]
-
-def P(x, y, z=0.0):
-    return (x, -y, z)
-
-# One crescent body per side: the outer arc, the tapered inner edge, extruded and bevelled so its
-# edges catch a little light. Emission: a solid halftone, a little brighter at the outer (front)
-# edge than at the inner edge, so the cluster can tint the plate with the
-# primary and light it bottom to top with the rpm.
-m, NT = new_mat('crescent')
-tc = node(NT, 'ShaderNodeTexCoord')
-mp = node(NT, 'ShaderNodeMapping')
-t = 1.0 / float(ARGS['dot_tile'])
-mp.inputs['Scale'].default_value = (t, t, 1.0)
-lk(NT, tc.outputs['Object'], mp.inputs['Vector'])
-tex = node(NT, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
-tex.image = bpy.data.images.load(ARGS['dots'], check_existing=True)
-tex.image.colorspace_settings.name = 'Non-Color'
-lk(NT, mp.outputs[0], tex.inputs['Vector'])
-geo = node(NT, 'ShaderNodeNewGeometry')
-sp = node(NT, 'ShaderNodeSeparateXYZ')
-lk(NT, geo.outputs['Position'], sp.inputs[0])
-dx = node(NT, 'ShaderNodeMath', operation='SUBTRACT'); lk(NT, sp.outputs['X'], dx.inputs[0]); dx.inputs[1].default_value = ccx
-dy = node(NT, 'ShaderNodeMath', operation='ADD'); lk(NT, sp.outputs['Y'], dy.inputs[0]); dy.inputs[1].default_value = ccy
-cv = node(NT, 'ShaderNodeCombineXYZ'); lk(NT, dx.outputs[0], cv.inputs[0]); lk(NT, dy.outputs[0], cv.inputs[1])
-ln = node(NT, 'ShaderNodeVectorMath', operation='LENGTH'); lk(NT, cv.outputs[0], ln.inputs[0])
-front = node(NT, 'ShaderNodeMapRange', clamp=True)
-front.inputs['From Min'].default_value = cr - cw
-front.inputs['From Max'].default_value = cr
-front.inputs['To Min'].default_value = 0.55
-front.inputs['To Max'].default_value = 1.0
-lk(NT, ln.outputs['Value'], front.inputs['Value'])
-pw = node(NT, 'ShaderNodeMath', operation='POWER'); lk(NT, front.outputs['Result'], pw.inputs[0]); pw.inputs[1].default_value = 1.4
-dm = node(NT, 'ShaderNodeMapRange', clamp=True)
-dm.inputs['To Min'].default_value = 0.45
-dm.inputs['To Max'].default_value = 1.0
-lk(NT, tex.outputs['Color'], dm.inputs['Value'])
-mul = node(NT, 'ShaderNodeMath', operation='MULTIPLY'); lk(NT, pw.outputs[0], mul.inputs[0]); lk(NT, dm.outputs['Result'], mul.inputs[1])
-em = node(NT, 'ShaderNodeEmission'); lk(NT, mul.outputs[0], em.inputs['Strength'])
-em.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
-out = node(NT, 'ShaderNodeOutputMaterial'); lk(NT, em.outputs[0], out.inputs['Surface'])
-
-NA = 220
-for side in (-1.0, 1.0):
-    bm = bmesh.new()
-    outer, inner = [], []
-    for i in range(NA + 1):
-        tt = i / NA
-        if side < 0:
-            a = math.radians(180.0 + half - 2.0 * half * tt)
-        else:
-            a = math.radians(-half + 2.0 * half * tt)
-        w = cw * max(math.sin(math.pi * tt), 0.0) ** 0.38
-        ox, oy = ccx + cr * math.cos(a), ccy - cr * math.sin(a)
-        ix, iy = ccx + (cr - w - 0.4) * math.cos(a), ccy - (cr - w - 0.4) * math.sin(a)
-        outer.append(bm.verts.new(P(ox, oy, 0.0)))
-        inner.append(bm.verts.new(P(ix, iy, 0.0)))
-    for i in range(NA):
-        bm.faces.new((outer[i], outer[i + 1], inner[i + 1], inner[i]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        if f.normal.z < 0:
-            f.normal_flip()
-    ext = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
-    moved = [e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)]
-    bmesh.ops.translate(bm, verts=moved, vec=(0.0, 0.0, -5.0))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = mesh_obj('crescent', bm)
-    bev = ob.modifiers.new('bev', 'BEVEL')
-    bev.width = 1.5
-    bev.segments = 3
-    ob.data.materials.append(m)
-
-studio_world(sc, strength=0.6, rotation=0.4, visible=False)
-span_x, span_y = X1 - X0, Y1 - Y0
-resolution(sc, round(span_x * S), round(span_y * S))
-ortho_cam(sc, span_x, center=((X0 + X1) * 0.5, -(Y0 + Y1) * 0.5), z=100.0, clip_end=400.0)
-save(sc, os.path.join(OUT, ARGS['file']), depth='16', mode='RGBA')
-done()
-"#;
 
 /// The G-Force lens (`kind` "lens") or the boost gauge (`kind` "gauge"), centred. Params: `kind`,
 /// `r`, `margin`, `scale`, `lights`, `samples`, `prefix`.
@@ -597,31 +487,80 @@ fn ship(ctx: &Ctx, scratch: &Path, file: &str, generator: &str, used: &str) -> R
     ))
 }
 
-/// Builds the two ComfyUI textures and the Blender plates, and writes the ledger.
+/// Builds the dash's assets and writes its ledger: the v6 light plates (CPU) always, and the
+/// ComfyUI textures and Blender renders unless the build runs with `--only plates`. A row of the
+/// old ledger whose file this build did not make is kept.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
+    let mut rows = build_plates(ctx)?;
+    if ctx.only.as_deref() != Some("plates") {
+        rows.extend(build_renders(ctx)?);
+    }
+    write_ledger(ctx, &rows)
+}
+
+/// The v6 light plates (board v6), computed on the CPU from the board's light model.
+fn build_plates(ctx: &Ctx) -> Result<Vec<String>> {
+    type Make = fn() -> Img;
+    let list: [(&str, Make, (f32, f32, usize, usize), &str); 7] = [
+        ("walls_lit.png", plates::walls_lit, plates::WALLS_RECT, "the tunnel walls lit: revealed far to near with the rpm, one circle per frame, tinted by the primary"),
+        ("walls_dim.png", plates::walls_dim, plates::WALLS_RECT, "the tunnel walls unlit: a dim halftone in the primary"),
+        ("crescent_body.png", plates::crescent_body, plates::CRESCENT_RECT, "the left crescent's lit body (mirrored for the right), tinted by the primary, its light following the throttle"),
+        ("crescent_pipe.png", plates::crescent_pipe, plates::CRESCENT_RECT, "the crescents' inner light pipe, hot near the shift point and white on the limiter"),
+        ("crescent_glow.png", plates::crescent_glow, plates::GLOW_RECT, "the crescents' soft glow into the black, in the primary"),
+        ("road_glow.png", plates::road_glow, plates::ROAD_RECT, "the road's light near the limiter, revealed from the horizon toward the driver"),
+        ("gforce_dish.png", plates::gforce_dish, plates::DISH_RECT, "the G-Force widget's lit dish, in the primary"),
+    ];
+    let mut rows = Vec::new();
+    for (file, make, rect, used) in list {
+        println!("  plate {file}");
+        let im = make();
+        let bytes = img::save_png(&im, &ctx.abs(&format!("{DIR}/{file}")), false, false)?;
+        rows.push(format!(
+            "| `{file}` | white, light in straight alpha | {}x{} | {} KB | asset-forge:amg_mbux_superscreen::plates (board v6 light model, CPU, deterministic) | MIT (asset-forge) | {used}; x {:.0} .. {:.0}, y {:.0} .. {:.0} at 1 px per local px |",
+            im.w,
+            im.h,
+            bytes / 1024,
+            rect.0,
+            rect.0 + rect.2 as f32,
+            rect.1,
+            rect.1 + rect.3 as f32,
+        ));
+    }
+    Ok(rows)
+}
+
+/// Writes the ledger: this build's rows, then the old ledger's rows for files it did not make.
+fn write_ledger(ctx: &Ctx, rows: &[String]) -> Result<()> {
+    let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
+    let name = |r: &str| r.split('`').nth(1).map(str::to_string);
+    let made: Vec<String> = rows.iter().filter_map(|r| name(r)).collect();
+    let old = std::fs::read_to_string(&ledger).unwrap_or_default();
+    let kept = old
+        .lines()
+        .filter(|l| l.starts_with("| `"))
+        .filter(|l| name(l).is_some_and(|n| !made.contains(&n) && ctx.abs(&format!("{DIR}/{n}")).is_file()))
+        .map(str::to_string);
+    let mut md = String::from(
+        "# AmgMbuxSuperscreen assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud build --set amg_mbux_superscreen` (recipe `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`; `--only plates` makes the CPU plates alone). The dash has no housing (TJS, 2026-11-28): every plate floats on black. The cluster draws procedural parts when files are missing. No maker's mark is in any file.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+    );
+    for r in rows.iter().cloned().chain(kept) {
+        let _ = writeln!(md, "{r}");
+    }
+    img::write_file(&ledger, md.as_bytes())?;
+    println!(
+        "  wrote {DIR}/ASSETS.md ({} rows)",
+        md.lines().filter(|l| l.starts_with("| `")).count()
+    );
+    Ok(())
+}
+
+/// The ComfyUI textures and the Blender renders; returns their ledger rows.
+fn build_renders(ctx: &mut Ctx) -> Result<Vec<String>> {
     let mut rows = Vec::new();
     let scratch = ctx.scratch("amg_mbux_superscreen")?;
     let sdxl = "comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5)";
-
-    // ComfyUI: the grille macro -> the halftone.
-    let raw = sdxl_macro(
-        ctx,
-        &scratch,
-        "grille",
-        (DOT_PROMPT, DOT_NEGATIVE, DOT_SEED),
-        (1024, 1024),
-    )?;
-    let dots = halftone_plate(&raw);
-    let dots_rel = format!("{DIR}/halftone_dots.png");
-    let bytes = img::save_png(&dots, &ctx.abs(&dots_rel), false, false)?;
-    rows.push(format!(
-        "| `halftone_dots.png` | grey mask, tileable | {s}x{s} | {} KB | {sdxl} seed={DOT_SEED} prompt=\"{DOT_PROMPT}\" → grey, seamless, high-pass; it modulates the radius of an exact hexagonal grid of {DOTS_ACROSS}×{DOT_ROWS} dots, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the halftone of the tunnel wall, the disc and the crescents (Blender input) |",
-        bytes / 1024,
-        img::tile_seam_score(&dots),
-        s = DOT_SIZE
-    ));
 
     // ComfyUI: the brushed-metal macro -> the metal grain.
     let raw = sdxl_macro(
@@ -653,7 +592,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         SKY_GEN.1,
         SKY_BAND * 100.0,
     ));
-    let dots_abs = ctx.abs(&dots_rel).to_string_lossy().to_string();
     let metal_abs = ctx.abs(&metal_rel).to_string_lossy().to_string();
 
     // Blender: the assembly per key light.
@@ -667,7 +605,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "depth": DEPTH,
         "floor": FLOOR,
         "band": [TUNNEL.0, TUNNEL.1, BAND[0], BAND[1], BAND[2], BAND[3]],
-        "lights": LIGHTS,
+        "bands": false,
+        "lights": [LIGHTS[0]],
         "samples": SAMPLES,
         "metal": metal_abs,
         "metal_tile": METAL_TILE,
@@ -676,56 +615,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     });
     println!("  blender assembly");
     blender::run(&ctx.paths, "amg_mbux_superscreen_assembly", ASSEMBLY_BPY, &params)?;
-    for (i, az) in LIGHTS.iter().enumerate() {
-        rows.push(ship(
-            ctx,
-            &scratch,
-            &format!("assembly_{i}.png"),
-            &format!("blender:amg_mbux_superscreen::ASSEMBLY_BPY {RINGS} satin-graphite ring ribs r={}..{} over {DEPTH} px of depth (clear above the horizon y={HORIZON}), the road lit from the horizon with fading edges, plum-charcoal scale bands r={}..{} with polished rims, studio 0.30 + key {az}° at 38°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}", RING_FAR.2, CRESCENT.0 - CRESCENT.1 - RING_INSET, BAND[0], BAND[1]),
-            &format!("the ring ribs, the road and the side scales, x {:.0} .. {:.0}, y {:.0} .. {:.0}; cross-faded with the other light by lateral G", ASSEMBLY_RECT[0], ASSEMBLY_RECT[2], ASSEMBLY_RECT[1], ASSEMBLY_RECT[3]),
-        )?);
-    }
+    let az = LIGHTS[0];
+    rows.push(ship(
+        ctx,
+        &scratch,
+        "assembly_0.png",
+        &format!("blender:amg_mbux_superscreen::ASSEMBLY_BPY {RINGS} satin-graphite ring ribs r={}..{} over {DEPTH} px of depth (clear above the horizon y={HORIZON}), the road lit from the horizon with fading edges, no scale bands (board v6), studio 0.30 + key {az}° at 38°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}", RING_FAR.2, CRESCENT.0 - CRESCENT.1 - RING_INSET),
+        &format!("the tunnel hardware: the ring ribs and the road, x {:.0} .. {:.0}, y {:.0} .. {:.0}", ASSEMBLY_RECT[0], ASSEMBLY_RECT[2], ASSEMBLY_RECT[1], ASSEMBLY_RECT[3]),
+    )?);
 
-    // Blender: the crescents, as a luminance plate.
-    let params = json!({
-        "out": scratch.to_string_lossy(),
-        "seed": BLENDER_SEED,
-        "rect": CRESCENT_RECT,
-        "scale": SCALE,
-        "crescent": [TUNNEL.0, TUNNEL.1, CRESCENT.0, CRESCENT.1, CRESCENT.2],
-        "dots": dots_abs,
-        "dot_tile": DOT_TILE * CRESCENT_DOT_SCALE,
-        "samples": SAMPLES,
-        "file": "crescents_render.png",
-    });
-    println!("  blender crescents");
-    blender::run(&ctx.paths, "amg_mbux_superscreen_crescents", CRESCENT_BPY, &params)?;
-    let render = img::load(&scratch.join("crescents_render.png"))?.to_channels(4);
-    let plate = luminance_plate(&render);
-    let bytes = img::save_png(&plate, &ctx.abs(&format!("{DIR}/crescents.png")), false, true)?;
-    rows.push(format!(
-        "| `crescents.png` | white, light in straight alpha | {}x{} | {} KB | blender:amg_mbux_superscreen::CRESCENT_BPY two extruded, bevelled crescents r={} w={} ±{}°, matte solid halftone emission (dots {CRESCENT_DOT_SCALE}x the wall's) a little brighter at the outer edge, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; luminance → alpha, peak at {PLATE_PEAK} | MIT (asset-forge) | the crescents, always lit and tinted by the primary (the rpm runs up their outer edge as a drawn line); x {:.0} .. {:.0}, y {:.0} .. {:.0} |",
-        plate.w,
-        plate.h,
-        bytes / 1024,
-        CRESCENT.0,
-        CRESCENT.1,
-        CRESCENT.2,
-        CRESCENT_RECT[0],
-        CRESCENT_RECT[2],
-        CRESCENT_RECT[1],
-        CRESCENT_RECT[3],
-    ));
-
-    // Blender: the lens and the gauge, per key light.
-    for (kind, margin, what) in [
-        (
-            "lens",
-            MARGINS.0,
-            "the G-Force lens: dark smoked glass dome, polished ring",
-        ),
-        ("gauge", MARGINS.1, "the boost gauge: dark face, chrome bezel"),
-    ] {
+    // Blender: the G-Force lens (board v6 dropped the gauge's chrome bezel: one material language).
+    for (kind, margin, what) in [(
+        "lens",
+        MARGINS.0,
+        "the G-Force lens: dark smoked glass dome over the lit dish, polished ring",
+    )] {
         let params: Value = json!({
             "out": scratch.to_string_lossy(),
             "seed": BLENDER_SEED,
@@ -733,84 +637,23 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "r": WIDGET_R,
             "margin": margin,
             "scale": SCALE,
-            "lights": LIGHTS,
+            "lights": [LIGHTS[0]],
             "samples": SAMPLES,
             "prefix": kind,
         });
         println!("  blender {kind}");
         blender::run(&ctx.paths, &format!("amg_mbux_superscreen_{kind}"), WIDGET_BPY, &params)?;
-        for (i, az) in LIGHTS.iter().enumerate() {
-            rows.push(ship(
-                ctx,
-                &scratch,
-                &format!("{kind}_{i}.png"),
-                &format!("blender:amg_mbux_superscreen::WIDGET_BPY kind={kind} r={WIDGET_R} margin={margin}, studio 0.10 + key {az}° at 40°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}"),
-                &format!("{what}; centred on the widget, cross-faded with the other light by lateral G"),
-            )?);
-        }
+        let az = LIGHTS[0];
+        rows.push(ship(
+            ctx,
+            &scratch,
+            &format!("{kind}_0.png"),
+            &format!("blender:amg_mbux_superscreen::WIDGET_BPY kind={kind} r={WIDGET_R} margin={margin}, studio 0.10 + key {az}° at 40°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}"),
+            &format!("{what}; centred on the widget"),
+        )?);
     }
 
-    let mut md = String::from(
-        "# AmgMbuxSuperscreen assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud build --set amg_mbux_superscreen` (recipe `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`). The dash has no housing (TJS, 2026-11-28): every plate floats on black. Plates are rendered at 2 px per local 4K px over the rect named in their row. The cluster draws procedural parts when files are missing. No maker's mark is in any file.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
-    );
-    for r in &rows {
-        let _ = writeln!(md, "{r}");
-    }
-    let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
-    img::write_file(&ledger, md.as_bytes())?;
-    println!("  wrote {DIR}/ ({} files + ASSETS.md)", rows.len());
-    Ok(())
-}
-
-/// The halftone mask: an exact hexagonal grid of round dots whose radius follows the SDXL
-/// macro (grey, seamless, high-passed, 2..98% stretched), so the screen is regular but each dot
-/// varies a little, like a printed halftone. Antialiased; seamless by construction.
-fn halftone_plate(raw: &Img) -> Img {
-    let n = DOT_SIZE;
-    let small = raw.resize(n, n, false);
-    let grey = Img::from_fn(n, n, 1, |x, y| {
-        let v = img::luma(small.get(x, y, 0), small.get(x, y, 1), small.get(x, y, 2));
-        [v, 0.0, 0.0, 0.0]
-    });
-    let tile = img::make_seamless(&grey, 0.2);
-    let low = tile.resize(n / 16, n / 16, true).resize(n, n, true);
-    let mut hp: Vec<f32> = (0..n * n).map(|i| tile.data[i] - low.data[i]).collect();
-    let mut sorted = hp.clone();
-    sorted.sort_by(f32::total_cmp);
-    let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
-    let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
-    let span = (hi - lo).max(1e-4);
-    for v in &mut hp {
-        *v = ((*v - lo) / span).clamp(0.0, 1.0);
-    }
-    let var = Img {
-        w: n,
-        h: n,
-        c: 1,
-        data: hp,
-    };
-    let pitch = n as f32 / DOTS_ACROSS as f32;
-    let row_h = n as f32 / DOT_ROWS as f32;
-    Img::from_fn(n, n, 3, |x, y| {
-        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-        let row = (py / row_h).floor();
-        let mut best = 0.0f32;
-        // The nearest dot centres in this row and the two next to it (wrapping).
-        for dr in [-1.0f32, 0.0, 1.0] {
-            let r = row + dr;
-            let cy = (r + 0.5) * row_h;
-            let offset = if (r.rem_euclid(2.0)) >= 1.0 { pitch * 0.5 } else { 0.0 };
-            let col = ((px - offset) / pitch).floor();
-            for dc in [-1.0f32, 0.0, 1.0] {
-                let cx = (col + dc + 0.5) * pitch + offset;
-                let v = var.sample(cx.rem_euclid(n as f32), cy.rem_euclid(n as f32), 0, true);
-                let radius = pitch * 0.5 * (0.32 + 0.4 * v);
-                let d = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
-                best = best.max((radius - d + 0.5).clamp(0.0, 1.0));
-            }
-        }
-        [best, best, best, 0.0]
-    })
+    Ok(rows)
 }
 
 /// The metal grain: the SDXL macro made grey and seamless, stretched 2..98% to full range.
@@ -887,30 +730,6 @@ fn sky_plate(raw: &Img) -> Img {
     })
 }
 
-/// Turns the emission-only crescent render into a white plate with its light in alpha: the 99.7th
-/// percentile of the light maps to [`PLATE_PEAK`], and the cluster tints it with the primary.
-fn luminance_plate(render: &Img) -> Img {
-    let (w, h) = (render.w, render.h);
-    let light: Vec<f32> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let a = render.get(x, y, 3);
-            img::luma(render.get(x, y, 0), render.get(x, y, 1), render.get(x, y, 2)) * a
-        })
-        .collect();
-    let mut sorted: Vec<f32> = light.iter().copied().filter(|v| *v > 1e-4).collect();
-    sorted.sort_by(f32::total_cmp);
-    let peak = sorted
-        .get((sorted.len() as f32 * 0.997) as usize)
-        .copied()
-        .unwrap_or(1.0)
-        .max(1e-4);
-    Img::from_fn(w, h, 4, |x, y| {
-        let a = (light[y * w + x] / peak * PLATE_PEAK).clamp(0.0, 1.0);
-        [1.0, 1.0, 1.0, a]
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -933,19 +752,14 @@ mod tests {
     }
 
     #[test]
-    fn the_textures_tile_and_the_plate_peaks_where_asked() {
+    fn the_textures_tile_and_the_sky_wraps() {
         let raw = Img::from_fn(64, 64, 3, |x, y| {
             let v = ((x * 7 + y * 13) % 17) as f32 / 17.0;
             [v, v, v, 0.0]
         });
-        let dots = halftone_plate(&raw);
-        assert_eq!((dots.w, dots.h), (DOT_SIZE, DOT_SIZE));
         let metal = metal_plate(&raw);
         assert_eq!((metal.w, metal.h), (DOT_SIZE, DOT_SIZE));
         assert!(metal.data.iter().all(|v| (0.0..=1.0).contains(v)));
-        let render = Img::from_fn(32, 32, 4, |x, _| {
-            [x as f32 / 31.0, x as f32 / 31.0, x as f32 / 31.0, 1.0]
-        });
         let sky = sky_plate(&raw);
         assert_eq!((sky.w, sky.h), SKY_SIZE);
         assert!(sky.data.iter().all(|v| (0.0..=1.0).contains(v)));
@@ -954,8 +768,5 @@ mod tests {
         assert!((col(0) - col(sky.w - 1)).abs() < 0.03, "{} {}", col(0), col(sky.w - 1));
         let row = |y: usize| (0..sky.w).map(|x| sky.get(x, y, 1)).sum::<f32>() / sky.w as f32;
         assert!(row(0) < row(sky.h - 1));
-        let plate = luminance_plate(&render);
-        let max = (0..32).map(|x| plate.get(x, 0, 3)).fold(0.0f32, f32::max);
-        assert!((max - PLATE_PEAK).abs() < 0.02, "{max}");
     }
 }

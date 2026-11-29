@@ -1,5 +1,5 @@
-use super::geom::{Geom, RINGS, SKY_SAMPLES};
-use super::hardware::{crescent_band, crescent_polygon};
+use super::geom::{Geom, CRESCENT_SAMPLES, RINGS, SKY_SAMPLES};
+use super::hardware::crescent_polygon;
 use super::*;
 use fh6_kit::Tokens;
 use std::path::Path;
@@ -38,11 +38,11 @@ fn every_part_floats_inside_the_cockpit_envelope() {
         g.assembly_rect,
         g.crescent_rect,
         g.widget_rect(g.g_widget, g.lens_margin),
-        g.widget_rect(g.boost_widget, g.gauge_margin),
-        g.logo,
+        g.widget_rect(g.boost_widget, g.lens_margin),
+        g.walls_rect,
+        g.road_rect,
+        g.dish_rect,
         circle_rect(g.gear, g.gear_cap * 0.6),
-        circle_rect(g.stack_row(-1.0), g.stack_cap),
-        circle_rect(g.stack_row(1.0), g.stack_cap),
         circle_rect(g.speed, g.speed_cap * 0.5),
     ];
     for z in zones {
@@ -51,15 +51,20 @@ fn every_part_floats_inside_the_cockpit_envelope() {
     // The widgets' titles above and their labels below stay inside too.
     for c in [g.g_widget, g.boost_widget] {
         assert!(c.y - g.widget_r - g.title_dy - g.label_cap > env.min.y);
-        assert!(c.y + g.widget_r + 29.0 + g.unit_cap < env.max.y);
+        assert!(c.y + g.widget_r + 26.0 + g.unit_cap < env.max.y);
     }
-    // The plates cover their parts: the crescents, the bands and the road.
-    for side in [-1.0, 1.0] {
-        for k in 0..=20 {
-            assert!(g.crescent_rect.contains(g.crescent_point(k as f32 / 20.0, 0.0, side)));
+    // The plates cover their parts: the left crescent (the right is its mirror), the walls and
+    // the road.
+    for k in 0..=20 {
+        for inset in [0.0, 1.0] {
+            assert!(g.crescent_rect.contains(g.crescent_point(k as f32 / 20.0, inset, -1.0)));
         }
     }
-    assert!(g.assembly_rect.max.y >= g.floor_bottom && g.assembly_rect.max.x >= g.band_out + 4.0);
+    assert!(g.crescent_glow_rect.contains(g.crescent_rect.min) && g.crescent_glow_rect.contains(g.crescent_rect.max));
+    let (c, r) = g.ring(RINGS - 1);
+    assert!(inside(g.walls_rect.expand(1.0), circle_rect(c, r)));
+    assert!(g.road_rect.max.y >= g.floor_bottom && g.road_rect.max.x >= g.floor_bottom_half);
+    assert!(inside(g.dish_rect.expand(1.0), circle_rect(g.g_widget, g.widget_r)));
 }
 
 #[test]
@@ -97,8 +102,8 @@ fn the_tunnel_bands_and_widgets_never_collide() {
     // The rpm sits on the road under the horizon, the speed above the speed line.
     assert!(g.rpm.y - g.rpm_cap * 0.5 > g.horizon + 40.0);
     assert!(g.speed.y + g.speed_cap * 0.5 < g.line_y - 4.0);
-    // The selector stack's column clears the engaged gear.
-    assert!(g.stack.x + g.stack_cap < g.gear.x - g.gear_cap * 0.5);
+    // The road logo lies on the road below the rpm unit.
+    assert!(g.logo_far > g.rpm_unit.y + 10.0 && g.logo_near < g.floor_bottom && g.logo_lat < 1.0);
 }
 
 #[test]
@@ -133,16 +138,22 @@ fn the_speed_line_sits_under_the_speed_inside_the_tunnel() {
 }
 
 #[test]
-fn the_crescents_fill_bottom_to_top_and_taper_to_their_tips() {
+fn the_crescents_are_lunes_with_pointed_tips() {
     let g = Geom::COCKPIT;
     let bottom = g.crescent_point(0.0, 0.0, -1.0);
     let top = g.crescent_point(1.0, 0.0, -1.0);
-    assert!(bottom.y > top.y, "fill runs upwards");
+    assert!(bottom.y > top.y, "t runs upwards");
     assert!(bottom.x < 0.0 && top.x < 0.0, "the left crescent is on the left");
-    assert!(g.crescent_width(0.0) < 1e-3 && g.crescent_width(1.0) < 1e-3);
-    assert!((g.crescent_width(0.5) - g.crescent_w).abs() < 1e-3);
-    // Flat in the middle: at a quarter it keeps most of its width.
-    assert!(g.crescent_width(0.25) > g.crescent_w * 0.85);
+    assert!(g.crescent_width(0.0) < 0.5 && g.crescent_width(1.0) < 0.5, "pointed tips");
+    assert!((g.crescent_width(0.5) - g.crescent_w).abs() < 0.5, "{}", g.crescent_width(0.5));
+    // The inner edge is one circular arc: every inner point is the same distance from the lune's
+    // inner centre.
+    let (d, r_in) = g.lune();
+    let centre = g.tunnel + vec2(d, 0.0);
+    for k in 1..20 {
+        let q = g.crescent_point(k as f32 / 20.0, 1.0, -1.0);
+        assert!(((q - centre).length() - r_in).abs() < 0.5, "{q:?}");
+    }
     // The right crescent mirrors the left one.
     for t in [0.0, 0.3, 0.7, 1.0] {
         let l = g.crescent_point(t, 0.5, -1.0);
@@ -150,21 +161,18 @@ fn the_crescents_fill_bottom_to_top_and_taper_to_their_tips() {
         assert!((l.x + r.x).abs() < 1e-3 && (l.y - r.y).abs() < 1e-3);
     }
     let mut pts = [Vec2::ZERO; CRESCENT_SAMPLES * 2];
-    assert_eq!(crescent_polygon(&g, 0.4, 0.4, -1.0, &mut pts), 0);
-    assert_eq!(crescent_band(&g, 0.0, 0.5, 0.1, 1.0, &mut pts), CRESCENT_SAMPLES * 2);
-    assert_eq!(crescent_polygon(&g, 0.0, 1.0, 1.0, &mut pts), CRESCENT_SAMPLES * 2);
+    assert_eq!(crescent_polygon(&g, 1.0, &mut pts), CRESCENT_SAMPLES * 2);
     assert!(pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()));
 }
 
 #[test]
-fn the_stack_shows_the_gears_either_side() {
-    assert_eq!(neighbours(Gear::Forward(4)), ("5", "3"));
-    assert_eq!(neighbours(Gear::Forward(1)), ("2", "N"));
-    assert_eq!(neighbours(Gear::Neutral), ("1", "R"));
-    assert_eq!(neighbours(Gear::Reverse), ("N", ""));
-    assert_eq!(neighbours(Gear::Forward(10)), ("", "9"));
-    // A raw byte past 10 never indexes out of the list.
-    assert_eq!(neighbours(Gear::Forward(200)), ("", "9"));
+fn the_dash_follows_the_global_weather_setting() {
+    use fh6_core::config::AppConfig;
+    let mut cfg = AppConfig::default();
+    let theme = fh6_core::theme::ClusterTheme::AmgMbuxSuperscreen;
+    assert_eq!(crate::weather::mode(&cfg, theme), Some(weather::WeatherMode::Auto));
+    cfg.weather = weather::WeatherMode::Rain;
+    assert_eq!(crate::weather::mode(&cfg, theme), Some(weather::WeatherMode::Rain));
 }
 
 #[test]
@@ -178,9 +186,9 @@ fn the_default_palette_is_the_amg_red_and_only_the_shift_is_white() {
 
 #[test]
 fn the_scales_grow_by_whole_steps_and_ignore_bad_values() {
-    assert_eq!(grown(SCALE_STEP, 100.0), SCALE_STEP);
-    assert_eq!(grown(SCALE_STEP, SCALE_STEP * 0.96), SCALE_STEP * 2.0);
-    assert_eq!(grown(SCALE_STEP * 2.0, SCALE_STEP * 3.5), SCALE_STEP * 4.0);
+    assert_eq!(grown(TORQUE_FULL, 100.0), TORQUE_FULL);
+    assert_eq!(grown(TORQUE_FULL, TORQUE_FULL * 0.96), TORQUE_FULL + SCALE_STEP);
+    assert_eq!(grown(POWER_FULL, POWER_FULL * 1.5), POWER_FULL + 2.0 * SCALE_STEP);
     assert_eq!(grown(SCALE_STEP, f32::NAN), SCALE_STEP);
     assert_eq!(grown(SCALE_STEP, f32::INFINITY), SCALE_STEP);
     // Bounded even for a huge value.

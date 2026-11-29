@@ -1,29 +1,23 @@
-//! The rendered plates: Blender renders from `assets/clusters/amg_mbux_superscreen/` (recipe
-//! `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`, board v4) and the procedural
-//! fallbacks drawn when a file is missing.
+//! The plates of board v6 (recipe `tools/asset-forge/src/recipes/amg_mbux_superscreen.rs`), and
+//! the procedural fallbacks drawn when a file is missing.
 //!
-//! - `sky.png`: the SDXL dusk sky seen through the tunnel. It wraps left to right; one turn
-//!   covers [`Geom::sky`], and the cluster scrolls it with the speed and leans it with lateral G.
-//! - `assembly_0.png`, `assembly_1.png`: the twelve ring ribs (nearly clear above the horizon),
-//!   the road and the two side-scale bands, with the key light at rest and swung; cross-faded by
-//!   lateral G. They cover [`Geom::assembly_rect`] 1:1.
-//! - `crescents.png`: both crescents' halftone as light in alpha (white), tinted by the
-//!   palette's primary at draw time, so a custom palette recolours it. It covers
-//!   [`Geom::crescent_rect`] 1:1.
-//! - `lens_0.png`, `lens_1.png` and `gauge_0.png`, `gauge_1.png`: the G-Force lens (dark smoked
-//!   glass in a polished ring) and the boost gauge (a dark face in a chrome bezel), per light.
+//! - `sky.png` (ComfyUI, SDXL): the dusk sky seen through the tunnel. It wraps left to right; one
+//!   turn covers [`Geom::sky`], and the cluster scrolls it with the speed and leans it with G.
+//! - `assembly_0.png` (Blender, Cycles): the tunnel hardware, twelve satin-graphite ring ribs and
+//!   the road, over [`Geom::assembly_rect`].
+//! - `lens_0.png` (Blender): the G-Force lens, a dark smoked dome in a polished ring.
+//! - The light plates (asset-forge, the board's light model), white with the light in alpha, so
+//!   the palette tints them: `walls_lit.png` and `walls_dim.png` (the tunnel walls lit and unlit),
+//!   `crescent_body.png`, `crescent_pipe.png` and `crescent_glow.png` (the left crescent; the
+//!   right is its mirror), `road_glow.png` (the road's light near the limiter) and
+//!   `gforce_dish.png` (the G-Force widget's lit dish).
 use super::geom::{Geom, CRESCENT_SAMPLES, RINGS};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{deg, vec2, Cap, Color, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Vec2};
+use fh6_kit::{vec2, Affine, Color, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Vec2};
 
-/// Light azimuths of the lit renders: rest, then the light swung by lateral G.
-pub(super) const AZIMUTHS: usize = 2;
 /// The asset folder of this dash.
 const FOLDER: &str = "amg_mbux_superscreen";
-/// The procedural fallbacks' colours (sRGB 8-bit, from boards v3 and v4).
-const BAND_BODY: [u8; 3] = [36, 35, 44];
-const BAND_RIM: [u8; 3] = [201, 208, 217];
-const BAND_LIP: [u8; 3] = [74, 80, 91];
+/// The procedural fallbacks' colours (sRGB 8-bit).
 const RING_LINE: [u8; 3] = [58, 64, 73];
 const SKY_TOP: [u8; 3] = [10, 14, 26];
 const SKY_MID: [u8; 3] = [34, 42, 62];
@@ -35,10 +29,15 @@ const ROAD_EDGE: [u8; 3] = [213, 220, 229];
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Plates {
     sky: Option<ImageId>,
-    assembly: [Option<ImageId>; AZIMUTHS],
-    crescents: Option<ImageId>,
-    lens: [Option<ImageId>; AZIMUTHS],
-    gauge: [Option<ImageId>; AZIMUTHS],
+    assembly: Option<ImageId>,
+    lens: Option<ImageId>,
+    walls_lit: Option<ImageId>,
+    walls_dim: Option<ImageId>,
+    crescent_body: Option<ImageId>,
+    crescent_pipe: Option<ImageId>,
+    crescent_glow: Option<ImageId>,
+    road_glow: Option<ImageId>,
+    dish: Option<ImageId>,
 }
 
 /// Loads one file of this dash's asset folder, when the assets folder is known and holds it.
@@ -61,22 +60,21 @@ fn rgb(c: [u8; 3]) -> Color {
     Color::srgb8(c[0], c[1], c[2], 255)
 }
 
-/// Draws a lit plate, cross-faded to the swung light by `swing` (0..1).
-fn lit_plate(p: &mut Painter<'_>, pair: [Option<ImageId>; AZIMUTHS], rect: Rect, swing: f32) -> bool {
-    let Some(base) = pair[0] else {
-        return false;
-    };
-    p.fill(&Shape::rect(rect), ImagePaint::new(base, rect));
-    if let Some(swung) = pair[1] {
-        let w = swing.clamp(0.0, 1.0);
-        if w > 0.003 {
-            p.scoped(|p| {
-                p.set_opacity(w);
-                p.fill(&Shape::rect(rect), ImagePaint::new(swung, rect));
-            });
-        }
-    }
-    true
+/// Draws `image` tinted by `tint` over `rect`, inside `shape`.
+fn tinted(p: &mut Painter<'_>, shape: &Shape<'_>, image: ImageId, rect: Rect, tint: Color) {
+    p.fill(shape, ImagePaint::new(image, rect).tint(tint));
+}
+
+/// The crescents' light this frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct CrescentLight {
+    /// The body's light (0..1 of the primary).
+    pub body: f32,
+    /// The inner light pipe's light (0..1, in the hot role) and its white share (the limiter).
+    pub pipe: f32,
+    pub pipe_white: f32,
+    /// The soft glow into the black (0..1 of the primary).
+    pub glow: f32,
 }
 
 impl Plates {
@@ -84,22 +82,27 @@ impl Plates {
     pub fn load(setup: &mut Setup<'_>) -> Self {
         Self {
             sky: load(setup, "sky.png"),
-            assembly: [load(setup, "assembly_0.png"), load(setup, "assembly_1.png")],
-            crescents: load(setup, "crescents.png"),
-            lens: [load(setup, "lens_0.png"), load(setup, "lens_1.png")],
-            gauge: [load(setup, "gauge_0.png"), load(setup, "gauge_1.png")],
+            assembly: load(setup, "assembly_0.png"),
+            lens: load(setup, "lens_0.png"),
+            walls_lit: load(setup, "walls_lit.png"),
+            walls_dim: load(setup, "walls_dim.png"),
+            crescent_body: load(setup, "crescent_body.png"),
+            crescent_pipe: load(setup, "crescent_pipe.png"),
+            crescent_glow: load(setup, "crescent_glow.png"),
+            road_glow: load(setup, "road_glow.png"),
+            dish: load(setup, "gforce_dish.png"),
         }
     }
 
     /// The sky inside the sky window (the caller has leaned the frame), scrolled left by
     /// `scroll` local px: the rendered plate, wrapping, or a procedural dusk gradient.
-    pub fn draw_sky(&self, p: &mut Painter<'_>, g: &Geom, window: &[Vec2], scroll: f32) {
+    pub fn draw_sky(&self, p: &mut Painter<'_>, g: &Geom, window: &[Vec2], scroll: f32, tint: Color) {
         let shape = Shape::Polygon { points: window };
         if let Some(image) = self.sky {
             let w = g.sky.width();
             let x = -scroll.rem_euclid(w.max(1.0));
             let rect = g.sky.translate(vec2(x, 0.0));
-            p.fill(&shape, ImagePaint::new(image, rect).repeat());
+            p.fill(&shape, ImagePaint::new(image, rect).repeat().tint(tint));
             return;
         }
         p.fill(
@@ -111,101 +114,140 @@ impl Plates {
         );
     }
 
-    /// The ring ribs, the road and the side-scale bands: the rendered pair, or the procedural
-    /// one.
-    pub fn draw_assembly(&self, p: &mut Painter<'_>, g: &Geom, swing: f32) {
-        if !lit_plate(p, self.assembly, g.assembly_rect, swing) {
-            fallback_bands(p, g);
-            fallback_tunnel(p, g);
+    /// The unlit tunnel walls (a dim halftone in `tint`). Without the plate, nothing: the ribs
+    /// carry the tunnel.
+    pub fn draw_walls_dim(&self, p: &mut Painter<'_>, g: &Geom, tint: Color) {
+        if let Some(image) = self.walls_dim {
+            tinted(p, &Shape::rect(g.walls_rect), image, g.walls_rect, tint);
         }
     }
 
-    /// The road again, over the lit rings (they light the walls, never the road): the plate's
-    /// own road pixels, or the procedural road.
-    pub fn draw_road(&self, p: &mut Painter<'_>, g: &Geom) {
-        let f = g.floor();
-        if let Some(base) = self.assembly[0] {
-            p.fill(&Shape::Polygon { points: &f }, ImagePaint::new(base, g.assembly_rect));
+    /// The lit tunnel walls inside `reveal` (a circle: everything from the far end out to it is
+    /// lit), in `tint`; then the shift zone (the annulus `hot`, inner and outer radius about the
+    /// tunnel centre) again in `hot_tint`. Returns false without the plate (the caller draws the
+    /// procedural rings).
+    pub fn draw_walls_lit(
+        &self,
+        p: &mut Painter<'_>,
+        g: &Geom,
+        reveal: (Vec2, f32),
+        tint: Color,
+        hot: Option<(f32, f32, Color)>,
+    ) -> bool {
+        let Some(image) = self.walls_lit else {
+            return false;
+        };
+        let (c, r) = reveal;
+        if r > 0.5 {
+            tinted(p, &Shape::circle(c, r), image, g.walls_rect, tint);
+        }
+        if let Some((r0, r1, hot_tint)) = hot {
+            if r1 > r0 + 0.5 {
+                let mid = (r0 + r1) * 0.5;
+                tinted(p, &Shape::ring(g.tunnel, mid, r1 - r0), image, g.walls_rect, hot_tint);
+            }
+        }
+        true
+    }
+
+    /// The tunnel hardware (the ring ribs and the road): the rendered plate, or the procedural
+    /// ribs and road.
+    pub fn draw_assembly(&self, p: &mut Painter<'_>, g: &Geom) {
+        if let Some(image) = self.assembly {
+            p.fill(&Shape::rect(g.assembly_rect), ImagePaint::new(image, g.assembly_rect));
             return;
         }
-        fallback_road(p, g);
+        fallback_tunnel(p, g);
     }
 
-    /// The crescents at `heat` of their light (dim at low revs, full near the shift point): the
-    /// rendered halftone tinted by the primary, or a procedural body with the same light
-    /// (brighter at the outer edge).
-    pub fn draw_crescents(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
-        let red = pal.primary.intensity(heat.clamp(0.0, 1.0));
-        if let Some(image) = self.crescents {
-            let rect = g.crescent_rect;
-            p.fill(&Shape::rect(rect), ImagePaint::new(image, rect).tint(red));
+    /// The road's light near the limiter, from the horizon down to `front` (local y), in `tint`:
+    /// the plate, or a gradient.
+    pub fn draw_road_glow(&self, p: &mut Painter<'_>, g: &Geom, front: f32, tint: Color) {
+        let front = front.clamp(g.horizon, g.floor_bottom);
+        if front <= g.horizon + 0.5 {
+            return;
+        }
+        let s = (front - g.horizon) / (g.floor_bottom - g.horizon);
+        let half = g.floor_top_half + (g.floor_bottom_half - g.floor_top_half) * s;
+        let pts = [
+            vec2(-g.floor_top_half, g.horizon),
+            vec2(g.floor_top_half, g.horizon),
+            vec2(half, front),
+            vec2(-half, front),
+        ];
+        let shape = Shape::Polygon { points: &pts };
+        if let Some(image) = self.road_glow {
+            tinted(p, &shape, image, g.road_rect, tint);
+            return;
+        }
+        p.fill(
+            &shape,
+            Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+                .stop(0.0, tint)
+                .stop(0.5, tint.fade(0.35))
+                .stop(1.0, Color::TRANSPARENT),
+        );
+    }
+
+    /// Both crescents: the body, the light pipe and the glow from the plates (the right is the
+    /// left mirrored about the tunnel's axis), or the procedural lune.
+    pub fn draw_crescents(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, light: CrescentLight) {
+        let primary = pal.primary;
+        let pipe = pal.primary_text.lerp(pal.shift, light.pipe_white.clamp(0.0, 1.0));
+        let have = self.crescent_body.is_some();
+        for side in [-1.0_f32, 1.0] {
+            p.scoped(|p| {
+                if side > 0.0 {
+                    p.transform(&Affine::scale_xy(-1.0, 1.0));
+                }
+                if let Some(image) = self.crescent_glow {
+                    tinted(p, &Shape::rect(g.crescent_glow_rect), image, g.crescent_glow_rect, primary.fade(light.glow));
+                }
+                if let Some(image) = self.crescent_body {
+                    tinted(p, &Shape::rect(g.crescent_rect), image, g.crescent_rect, primary.fade(light.body));
+                }
+                if let Some(image) = self.crescent_pipe {
+                    tinted(p, &Shape::rect(g.crescent_rect), image, g.crescent_rect, pipe.fade(light.pipe));
+                }
+            });
+        }
+        if have {
             return;
         }
         let inner = (g.crescent_r - g.crescent_w) / g.crescent_r;
+        let red = primary.fade(light.body);
         let paint = Gradient::radial(g.tunnel, g.crescent_r)
-            .stop(inner, red.intensity(0.45))
-            .stop(1.0 - (1.0 - inner) * 0.2, red.intensity(0.82))
+            .stop(inner, red.fade(0.25))
+            .stop(1.0 - (1.0 - inner) * 0.2, red.fade(0.8))
             .stop(1.0, red);
         for side in [-1.0, 1.0] {
             let mut pts = [Vec2::ZERO; CRESCENT_SAMPLES * 2];
-            let n = crescent_polygon(g, 0.0, 1.0, side, &mut pts);
+            let n = crescent_polygon(g, side, &mut pts);
             p.fill(&Shape::Polygon { points: &pts[..n] }, paint);
         }
     }
 
-    /// The G-Force lens body: the rendered pair, or a dark red disc.
-    pub fn draw_lens(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, swing: f32) {
-        let rect = g.widget_rect(g.g_widget, g.lens_margin);
-        if !lit_plate(p, self.lens, rect, swing) {
-            p.fill(
-                &Shape::circle(g.g_widget, g.widget_r),
-                Gradient::radial(g.g_widget, g.widget_r)
-                    .stop(0.0, pal.primary.intensity(0.06))
-                    .stop(0.7, pal.primary.intensity(0.16))
-                    .stop(1.0, pal.primary.intensity(0.42)),
-            );
-        }
-    }
-
-    /// The boost gauge body: the rendered pair, or a dark face with a grey bezel.
-    pub fn draw_gauge(&self, p: &mut Painter<'_>, g: &Geom, swing: f32) {
-        let rect = g.widget_rect(g.boost_widget, g.gauge_margin);
-        if !lit_plate(p, self.gauge, rect, swing) {
-            let c = g.boost_widget;
-            p.fill(
+    /// The G-Force widget's body: the lit dish in `tint` under the smoked lens, or a procedural
+    /// dish.
+    pub fn draw_dish(&self, p: &mut Painter<'_>, g: &Geom, tint: Color) {
+        let c = g.g_widget;
+        match self.dish {
+            Some(image) => tinted(p, &Shape::circle(c, g.widget_r), image, g.dish_rect, tint),
+            None => p.fill(
                 &Shape::circle(c, g.widget_r),
-                Gradient::radial(c - vec2(0.0, g.widget_r * 0.2), g.widget_r * 1.2)
-                    .stop(0.0, Color::srgb8(25, 27, 32, 255))
-                    .stop(1.0, Color::srgb8(10, 11, 13, 255)),
-            );
-            p.fill(
-                &Shape::ring(c, g.widget_r, 2.5),
-                rgb(RING_LINE).lerp(rgb(BAND_RIM), 0.6),
-            );
+                Gradient::radial(c, g.widget_r)
+                    .stop(0.0, tint.fade(0.03))
+                    .stop(0.75, tint.fade(0.18))
+                    .stop(1.0, tint.fade(0.45)),
+            ),
         }
-    }
-}
-
-/// The procedural side-scale bands: a dark plum-charcoal band, a silver rim on its outer edge
-/// and a dim lip on its inner edge.
-fn fallback_bands(p: &mut Painter<'_>, g: &Geom) {
-    let w = g.band_out - g.band_in;
-    let mid = (g.band_in + g.band_out) * 0.5;
-    for side in [-1.0, 1.0] {
-        let (start, sweep) = if side < 0.0 {
-            (g.scale_from, g.scale_to - g.scale_from)
-        } else {
-            (deg(180.0) - g.scale_from, -(g.scale_to - g.scale_from))
-        };
-        p.fill(&Shape::arc(g.tunnel, mid, w, start, sweep, Cap::Butt), rgb(BAND_BODY));
-        p.fill(
-            &Shape::arc(g.tunnel, g.band_out, 2.6, start, sweep, Cap::Butt),
-            rgb(BAND_RIM).intensity(0.9),
-        );
-        p.fill(
-            &Shape::arc(g.tunnel, g.band_in, 1.4, start, sweep, Cap::Butt),
-            rgb(BAND_LIP),
-        );
+        if let Some(image) = self.lens {
+            let rect = g.widget_rect(c, g.lens_margin);
+            p.scoped(|p| {
+                p.set_opacity(0.55);
+                p.fill(&Shape::rect(rect), ImagePaint::new(image, rect));
+            });
+        }
     }
 }
 
@@ -218,68 +260,56 @@ fn fallback_tunnel(p: &mut Painter<'_>, g: &Geom) {
         let u = (k as f32 + 1.0) / RINGS as f32;
         let line = rgb(RING_LINE).intensity(0.9 - 0.3 * u);
         p.fill(
-            &Shape::ring(c, r, 1.3 + 2.2 * u),
+            &Shape::ring(c, r, 1.0 + 1.6 * u),
             Gradient::linear(vec2(0.0, top), vec2(0.0, g.horizon))
                 .stop(0.0, line.fade(g.ceiling_floor))
                 .stop(1.0, line),
         );
     }
-    fallback_road(p, g);
-}
-
-/// The procedural road: lit from the horizon, with edge lines that fade towards the viewer.
-fn fallback_road(p: &mut Painter<'_>, g: &Geom) {
     let f = g.floor();
     p.fill(
         &Shape::Polygon { points: &f },
         Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
             .stop(0.0, rgb(ROAD_TOP))
-            .stop(0.25, Color::srgb8(18, 20, 24, 255))
-            .stop(1.0, Color::srgb8(5, 5, 6, 255)),
+            .stop(0.3, Color::srgb8(12, 13, 16, 255))
+            .stop(0.8, Color::srgb8(3, 3, 4, 255))
+            .stop(1.0, Color::TRANSPARENT),
     );
     let edge = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-        .stop(0.0, rgb(ROAD_EDGE))
-        .stop(1.0, rgb(ROAD_EDGE).intensity(0.2));
-    p.fill(&Shape::line(f[0], f[3], 2.0), edge);
-    p.fill(&Shape::line(f[1], f[2], 2.0), edge);
+        .stop(0.0, rgb(ROAD_EDGE).intensity(0.5))
+        .stop(1.0, Color::TRANSPARENT);
+    p.fill(&Shape::line(f[0], f[3], 1.6), edge);
+    p.fill(&Shape::line(f[1], f[2], 1.6), edge);
 }
 
-/// The outline of the left (`side` −1) or right crescent between fills `t0` and `t1`, at
-/// `w_scale` of its width from the outer edge, into `out`; returns the number of points (0 for an
-/// empty span).
-pub(super) fn crescent_band(
-    g: &Geom,
-    t0: f32,
-    t1: f32,
-    w_scale: f32,
-    side: f32,
-    out: &mut [Vec2; CRESCENT_SAMPLES * 2],
-) -> usize {
-    let (t0, t1) = (t0.clamp(0.0, 1.0), t1.clamp(0.0, 1.0));
-    if t1 - t0 < 1e-3 {
-        return 0;
-    }
+/// The outline of the left (`side` −1) or right crescent (a lune), into `out`; returns the
+/// number of points.
+pub(super) fn crescent_polygon(g: &Geom, side: f32, out: &mut [Vec2; CRESCENT_SAMPLES * 2]) -> usize {
     let n = CRESCENT_SAMPLES;
     for i in 0..n {
-        let t = t0 + (t1 - t0) * i as f32 / (n - 1) as f32;
+        let t = i as f32 / (n - 1) as f32;
         out[i] = g.crescent_point(t, 0.0, side);
-        out[2 * n - 1 - i] = g.crescent_point(t, w_scale, side);
+        out[2 * n - 1 - i] = g.crescent_point(t, 1.0, side);
     }
     2 * n
-}
-
-/// The whole outline of a crescent between fills `t0` and `t1`.
-pub(super) fn crescent_polygon(g: &Geom, t0: f32, t1: f32, side: f32, out: &mut [Vec2; CRESCENT_SAMPLES * 2]) -> usize {
-    crescent_band(g, t0, t1, 1.0, side, out)
 }
 
 /// True when every plate loaded (tests and the handover's asset check).
 #[cfg(test)]
 #[allow(dead_code)]
 pub(super) fn all_loaded(plates: &Plates) -> bool {
-    plates.sky.is_some()
-        && plates.assembly.iter().all(Option::is_some)
-        && plates.crescents.is_some()
-        && plates.lens.iter().all(Option::is_some)
-        && plates.gauge.iter().all(Option::is_some)
+    [
+        plates.sky,
+        plates.assembly,
+        plates.lens,
+        plates.walls_lit,
+        plates.walls_dim,
+        plates.crescent_body,
+        plates.crescent_pipe,
+        plates.crescent_glow,
+        plates.road_glow,
+        plates.dish,
+    ]
+    .iter()
+    .all(Option::is_some)
 }

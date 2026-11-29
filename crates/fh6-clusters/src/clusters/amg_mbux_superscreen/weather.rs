@@ -20,9 +20,11 @@ pub(super) const FOCAL: f32 = 312.0;
 /// Fall speed of steady rain, 2 mm drops (m/s; Foote and du Toit's fit to Gunn and Kinzer).
 pub(super) const FALL_SPEED: f32 = 6.5;
 /// Below this speed (m/s) the rain falls straight down: there is no forward source.
+#[cfg(test)]
 const PARKED: f32 = 0.5;
 /// The rain source never goes higher than this above the horizon (local px). Above it the streaks
 /// are as good as vertical, and the cap keeps the maths away from the division at v = 0.
+#[cfg(test)]
 pub(super) const SOURCE_MAX: f32 = 1200.0;
 /// Each new puddle (a rising edge on any wheel) adds this much wetness.
 const PUDDLE_HIT: f32 = 0.15;
@@ -38,18 +40,9 @@ const FADE_S: f32 = 4.0;
 /// Water's refractive index (visible light).
 const WATER_N: f32 = 1.333;
 
-/// How the dash decides whether it is raining. It becomes the global `Weather` setting when the
-/// OSD key lands. Until then the dash runs [`WeatherMode::Auto`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum WeatherMode {
-    /// From the puddle flags.
-    #[default]
-    Auto,
-    /// Never rain.
-    Clear,
-    /// Always rain.
-    Rain,
-}
+/// How the dash decides whether it is raining: the driver's global `Weather` choice
+/// (`crate::weather`, Auto by default).
+pub(super) use fh6_core::WeatherMode;
 
 /// The Auto weather state: the wetness level, whether rain is on, and the rain layer's fade.
 #[derive(Debug, Clone, Copy, Default)]
@@ -116,6 +109,7 @@ impl Wetness {
 /// negative is up): atan(fall speed / forward speed) above the horizon, and sideways by the slip
 /// angle (`vel_x`, `vel_z` in the car's frame, m/s). Reverse counts as slow forward travel, so the
 /// source never goes behind the camera. Parked, it sits at [`SOURCE_MAX`] straight up.
+#[cfg(test)]
 pub(super) fn rain_source(vel_x: f32, vel_z: f32) -> Vec2 {
     let vx = if vel_x.is_finite() { vel_x } else { 0.0 };
     let vz = if vel_z.is_finite() { vel_z.abs() } else { 0.0 };

@@ -1,46 +1,45 @@
 //! AMG MBUX Superscreen (`ClusterTheme::AmgMbuxSuperscreen`), catalog row 4: the driver display
 //! of the E-Class generation that carries the MBUX Superscreen (W214, 2023 on, and the
-//! Mercedes-AMG E 53), in its Sport (press: "Sporty") style, made "MBUX but better". Supercar
-//! category, Modern Digital 2027 family, cockpit. Research: `RESEARCH.md`. Board: Penpot board v4
-//! (page "07 · AmgMbuxSuperscreen", boards "v4 · <state>").
+//! Mercedes-AMG E 53), in its Sport (press: "Sporty") style, made "MBUX 1:1, but better" (TJX,
+//! 2026-11-29). Supercar category, Modern Digital 2027 family, cockpit. Research: `RESEARCH.md`.
+//! Board: Penpot board v6 (page "07 · AmgMbuxSuperscreen", boards "v6 · <state>").
 //!
-//! There is no housing (TJS, 2026-11-28: "can be outside of a slab ... what MBUX is but better"):
-//! every part floats on OLED black over a soft charcoal stage with no edge. The real display's
-//! signatures stay (the red crescents, the side scales, G-Force and Engine data, the selector
-//! stack); the middle is TJS's sky tunnel (08:18: "subtle clouds and horizon tunnel background and
-//! the tunnel from the back to front being the rev limiter"). Zone table (local 4K px round the
-//! cockpit anchor; `geom.rs` holds it as data):
+//! There is no housing by default (TJS, 2026-11-28: "can be outside of a slab"): every part floats
+//! on OLED black; the slab is the driver's option (`housing::shown`). The real display's
+//! signatures stay (the red crescents, the side scales, G-Force and Engine data, the selector's
+//! `M`); the middle is TJS's sky tunnel: a dusk sky seen through a tube whose halftone walls light
+//! from the far end towards the driver as the rev counter, and a road that starts to glow near the
+//! limiter (TJX, 2026-11-29: "the tunnel could be the rev limiter like the road starting to
+//! glow"). Zone table (local 4K px round the cockpit anchor; `geom.rs` holds it as data):
 //!
 //! | Zone | Where | Size | Holds |
 //! |---|---|---|---|
-//! | Stage | ellipse round (0, −36) | 760 × 300 | a soft charcoal glow that ties the parts together, no edge |
-//! | Crescents | round (0, −36), r 300 | 84 px at 9 and 3 o'clock, pointed tips, ±48° | halftone red, at half light at low revs and full near the shift point |
-//! | Sky | the near ring's circle above the horizon y −58 | r 202 | a dusk sky with soft clouds (SDXL plate) that drift with the distance driven, warming to sunset near the shift point; it leans with lateral G (5° a g) about the horizon's centre |
-//! | Rings | from (0, −60) r 64 out to the tunnel centre r 202 | 12, spaced in perspective | rank 1: the rev counter, lighting from the far end towards the driver; the nearest three red, the shift colour on the limiter; faint above the horizon so the sky shows through |
-//! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes that run with the distance driven, a red wash under braking, the horizon line on top; the rpm readout, cap 40, at (0, 56) |
-//! | Speed | (0, −190) | cap 58 | rank 2: the speed above the thin speed line (y −153, ±150), on a soft dark halo; its unit to the right of it |
-//! | Side scales | bands r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks inward from the rim, numerals at r 344 | rank 4: torque (left) and power (right), the live fill along the rim, each live value under its band |
-//! | G-Force | (−500, −52) | r 76 | rank 4: the felt force as a dot on red rings and a crosshair, over the rendered lens |
-//! | Engine data | (500, −52) | r 76 | rank 4: boost on a round gauge |
-//! | Gear | (660, 170), the selector stack at x 584 | cap 84; neighbours cap 18 | rank 1: the engaged gear, with the gears either side and a red `M` in a column, like the real selector |
-//! | Logo | x −686 .. −506, y 164 .. 208 | – | rank 5: the car's logo or the custom name |
+//! | Sky | the near ring's circle above the horizon y −58 | r 202 | the SDXL dusk sky, drifting with the distance driven, leaning with lateral G, warming near the shift point; brightest at the far end |
+//! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point and white-hot on the limiter |
+//! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
+//! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
+//! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it, a broken line beside it |
+//! | rpm | (0, 34) on the road | cap 39 | the rpm figure, held by 100 |
+//! | Side scales | r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks | rank 4: torque (left) and power (right), a live fill and a pointer, each value under its scale |
+//! | G-Force | (−500, −52) | r 76 | rank 4: the lit red dish under a smoked lens, the felt force as a hot dot with a short trail |
+//! | Engine data | (500, −52) | r 76 | rank 4: boost on a hairline dial with a needle |
+//! | Gear | (604, 121) | cap 112 | rank 1: the engaged gear with the selector's `M`; a strip under it lights in the shift window and strobes on the limiter |
 //!
-//! Brightness follows the rank: the lit rings bloom; the gear and the speed are the brightest
-//! type, in full ink without a glow; everything that never changes (labels, scale ticks and
-//! numerals, units, the speed line, the logo) stays at the tokens' cap for static parts
-//! (`STATIC_LUMA`), dimmed by its light and never by its alpha.
+//! Brightness follows the rank. Everything that never changes (labels, ticks, numerals, units,
+//! the speed line, the road logo) stays at the tokens' cap for static parts (`STATIC_LUMA`),
+//! dimmed by its light and never by its alpha.
 //!
 //! Signature moments:
-//! - **Limiter:** the three red rings turn the shift colour and hold steady (a still frame never
-//!   reads as "no shift"), and the horizon line strobes in the shift colour at 10 Hz on its own
-//!   clock, which starts lit; it is a 4 px line, so the flashing area stays under the tokens'
-//!   strip height. The sky glows sunset orange. Nothing else flashes.
+//! - **Limiter:** the tube's near rings and the crescents' inner edges flare white-hot and hold
+//!   steady, the road glows from the horizon to the driver, and only the horizon line and the
+//!   strip under the gear strobe (10 Hz on their own clock, starting lit; the tokens' 2 Hz breath
+//!   in reduced flash).
 //! - **Upshift:** the new gear enters on the tokens' motion (`common::HeroGear`) and a ring of
 //!   light runs once down the tunnel towards the driver, in 320 ms.
-//! - **Braking:** the horizon turns red and a red wash runs down the road, like brake lights
-//!   ahead.
-//! - **Reduced flash:** the strobe becomes the tokens' 2 Hz breath, and the upshift ring is left
-//!   out.
+//! - **Braking:** the road's edge lines light red from the driver's end and the horizon turns
+//!   red: a different shape and place from the limiter's glow.
+//! - **Rain:** streaks run from the physical rain source (`rain.rs`), beads sit on the tube's
+//!   glass, the sky dims (the clouds stay).
 //!
 //! Palette: the AMG MBUX dashes have their own default palette (tokens
 //! `paletteModes.familyDefaults.amgMbux`, red like the real display; TJX chose it on
@@ -48,24 +47,27 @@
 //! random palette replaces it.
 //!
 //! Telemetry is native or derived exactly: rpm (current and limiter), the tokens' shift point,
-//! gear, speed (and the distance driven from it), brake, power and boost, acceleration (G), and
-//! torque derived from power and rpm
-//! (τ = P · 60 / (2π · rpm), rpm held at least at idle).
+//! gear, speed (and the distance driven from it), throttle, brake, power and boost, acceleration
+//! (G), velocity (the rain's source), the wheels' puddle flags (the Auto weather), and torque
+//! derived from power and rpm (τ = P · 60 / (2π · rpm), rpm held at least at idle).
 mod geom;
 mod hardware;
-#[allow(dead_code)] // wired into the draw in the v5 visual pass
-mod weather;
-#[allow(dead_code)] // wired into the draw in the v6 build
 mod rain;
 #[cfg(test)]
 mod tests;
+mod weather;
 
+use crate::common::bezel;
 use crate::common::hero_gear::HeroGear;
-use crate::common::label::{logo_zone, LogoVariant};
-use geom::{Geom, CRESCENT_SAMPLES, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
-use hardware::{crescent_band, Plates};
+use crate::housing;
+use fh6_core::theme::ClusterTheme;
+use geom::{Geom, RED_RINGS, RINGS, SCALE_MAJOR_EVERY, SCALE_TICKS, SKY_SAMPLES};
+use hardware::{CrescentLight, Plates};
+use rain::{Rain, DROPS};
+use weather::{WeatherMode, Wetness};
 
 use fh6_kit::cluster::Setup;
+use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
     vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis, LayerOptions,
     Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, SpeedUnit, Spring, Strobe, TextStyle,
@@ -77,55 +79,54 @@ const PALETTE_KEY: &str = "amgMbux";
 /// The numeral face: a light, open grotesk close to the real display's corporate sans (OFL).
 const NUMERAL_FAMILY: &str = "Barlow Semi Condensed";
 /// Weights: the gear, the other numerals, the labels.
-const GEAR_WEIGHT: u16 = 500;
+const GEAR_WEIGHT: u16 = 400;
 const NUMERAL_WEIGHT: u16 = 400;
 const LABEL_WEIGHT: u16 = 500;
-/// The real display sets its speed and rpm in a slightly sloped light face (synthetic slant).
+/// The real display sets its figures in a slightly sloped face (synthetic slant).
 const NUMERAL_SLANT: f32 = 0.10;
 /// The brightest that a part which never changes may show on black, as relative luminance
 /// (tokens `motion.idle.staticLumaMaxPct`, 20%): labels, ticks, scale numerals, units, logo.
-const STATIC_LUMA: f32 = 0.19;
-/// The speed unit's light (relative luminance): over the sky it needs more than the static cap.
-const SPEED_UNIT_LUMA: f32 = 0.75;
+const STATIC_LUMA: f32 = 0.18;
 /// Relative luminance of the tokens' ink (#F4F7FB), to turn [`STATIC_LUMA`] into a light level.
 const INK_LUMA: f32 = 0.92;
-/// The crescents' light at rest and how it rises to full near the shift point (fill shares).
-const CRESCENT_REST: f32 = 0.5;
-const HEAT_FROM: f32 = 0.55;
-const HEAT_TO: f32 = 0.95;
 /// The sky: how far the clouds drift per metre driven (local px), and how far the horizon leans
 /// per g of lateral force (radians, 5°), at most [`TILT_MAX`].
 const SKY_DRIFT: f32 = 0.5;
 const TILT_PER_G: f32 = 0.087_266;
 const TILT_MAX: f32 = 0.14;
-/// The sky warms towards sunset from this fill share; the warm veil's strongest opacity.
+/// The sky's light, and how far rain dims it (the clouds stay); it warms from this fill share.
+const SKY_LEVEL: f32 = 0.9;
+const RAIN_SKY: f32 = 0.6;
 const WARM_FROM: f32 = 0.72;
-const WARM_LEVEL: f32 = 0.55;
+/// The tube's shading over the sky: darker toward the near rim and the top (the speed block).
+const TUBE_RIM: f32 = 0.55;
+/// The tunnel walls: the unlit halftone's level, the lit plate's level, and the shift zone's.
+const WALLS_DIM: f32 = 0.55;
+const WALLS_LIT: f32 = 1.0;
+const WALLS_HOT: f32 = 0.6;
 /// The road's lane dashes: how many on each side, the metres between two, and each dash's share
 /// of the gap.
-const LANE_DASHES: usize = 7;
+const LANE_DASHES: usize = 6;
 const LANE_SPACING_M: f32 = 10.0;
-const LANE_LEN: f32 = 0.45;
-/// The red wash on the road and the horizon under braking, at full brake.
-const BRAKE_WASH: f32 = 0.45;
-/// A lit ring's soft halo: widths (times the line) and opacities, widest first.
-const RING_HALO: [(f32, f32); 2] = [(6.0, 0.07), (3.0, 0.16)];
-/// The rings' light when lit, far to near (share of the ink).
-const RING_FAR_LIGHT: f32 = 0.55;
-const RING_NEAR_LIGHT: f32 = 0.95;
-/// The stage's light at its centre and at 60% of its radii (sRGB 8-bit).
-const STAGE_CORE: [u8; 3] = [30, 26, 40];
-const STAGE_MID: [u8; 3] = [17, 15, 25];
-/// How much of the crescents goes into the bloom layer (their soft glow).
-const CRESCENT_GLOW: f32 = 0.30;
-/// The lavender glow on the scale bands (alpha at the rim).
-const BAND_GLOW: f32 = 0.10;
-/// The horizon line on the limiter: its height (local px) while it strobes.
-const LIMITER_HORIZON: f32 = 4.0;
-/// Share of the shift colour's light the strobing horizon keeps in the strobe's dark phase.
+const LANE_LEN: f32 = 0.42;
+/// The road's light starts at this fill share and reaches the driver at the shift point.
+const ROAD_GLOW_FROM: f32 = 0.80;
+/// Braking lights the road's edge lines red, at most this strong.
+const BRAKE_EDGE: f32 = 0.9;
+/// The crescents' light when the throttle is closed and when it is wide open, and how fast it
+/// follows (s).
+const CRESCENT_LIFT: f32 = 0.45;
+const CRESCENT_FULL: f32 = 1.0;
+const CRESCENT_TAU: f32 = 0.25;
+/// The horizon line at rest (its light) and on the limiter (its height, local px).
+const HORIZON_REST: f32 = 0.22;
+const LIMITER_HORIZON: f32 = 3.0;
+/// Share of the shift colour's light the strobing lines keep in the strobe's dark phase.
 const STROBE_FLOOR: f32 = 0.2;
 /// Added to the strobe's clock (s), so a phase edge that falls on a frame lands the same way.
 const STROBE_LEAD: f32 = 1e-4;
+/// The shift window before the limiter in which the gear's strip lights steady (fill share).
+const SHIFT_WINDOW: f32 = 0.08;
 /// The upshift ring: how long it runs down the tunnel (s) and its peak light.
 const PULSE_S: f32 = 0.32;
 const PULSE_LEVEL: f32 = 0.55;
@@ -144,19 +145,25 @@ const SPEED_HOLD: f32 = 0.6;
 const WATTS_PER_HP: f32 = 745.7;
 const LBFT_PER_NM: f32 = 0.737_562;
 const PSI_PER_BAR: f32 = 14.503_77;
-/// The side scales' first full value and the step a scale grows by when a value passes 95% of
-/// it (its numerals are then quarters... thirds of a multiple of this step).
-const SCALE_STEP: f32 = 300.0;
+/// The side scales' first full values (torque, power in hp or kW) and the step a scale grows by
+/// when a value passes 95% of it.
+const TORQUE_FULL: f32 = 400.0;
+const POWER_FULL: f32 = 600.0;
+const SCALE_STEP: f32 = 200.0;
 const SCALE_GROW_AT: f32 = 0.95;
-/// Boost gauge range (bar) and sweep.
-const BOOST_MIN_BAR: f32 = -1.0;
-const BOOST_MAX_BAR: f32 = 2.0;
+/// Boost gauge range (psi) and sweep: −15 to 30 psi over 270°.
+const BOOST_MIN_PSI: f32 = -15.0;
+const BOOST_MAX_PSI: f32 = 30.0;
 const BOOST_START: f32 = 2.356_194_5; // 135°
 const BOOST_SWEEP: f32 = 4.712_389; // 270°
-/// G-force widget: the outer ring's G.
+/// Boost gauge ticks (a tick every 3 psi, major every fifth).
+const BOOST_TICKS: u32 = 16;
+/// G-Force widget: the outer ring's G, the dot's trail (samples, and seconds between them).
 const G_RING: f32 = 1.5;
-/// Boost gauge ticks (major every fourth).
-const BOOST_TICKS: u32 = 13;
+const TRAIL: usize = 3;
+const TRAIL_STEP_S: f32 = 0.06;
+/// Beads on the tube's glass in rain.
+const BEADS: usize = 24;
 
 /// Fonts resolved once.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -186,7 +193,7 @@ struct Readouts {
     /// The scales' full values (display units); they grow, never shrink, in one drive.
     torque_full: f32,
     power_full: f32,
-    boost_bar: f32,
+    boost_psi: f32,
 }
 
 impl Readouts {
@@ -202,9 +209,9 @@ impl Readouts {
             torque_shown: 0,
             power_shown: 0,
             boost_shown: 0,
-            torque_full: SCALE_STEP * 2.0,
-            power_full: SCALE_STEP,
-            boost_bar: 0.0,
+            torque_full: TORQUE_FULL,
+            power_full: POWER_FULL,
+            boost_psi: 0.0,
         }
     }
 }
@@ -218,7 +225,7 @@ struct Drive {
     /// Fill of the rings (0 = empty, 1 = the limiter).
     fill: f32,
     over_shift: bool,
-    /// Light of the strobing rings (1 on, the floor off; the breath in reduced flash).
+    /// Light of the strobing lines (1 on, the floor off; the breath in reduced flash).
     strobe_light: f32,
     /// How far the horizon leans (radians), the brake (0..1), and the sky's scroll (local px)
     /// and the lane dashes' phase (0..1).
@@ -228,10 +235,16 @@ struct Drive {
     lanes: f32,
     /// True while the car moves (the clouds and the dashes scroll).
     moving: bool,
-    /// The felt force (screen convention) on the G widget, in g.
+    /// The felt force (screen convention) on the G widget, in g, and its trail (oldest first).
     g: Vec2,
+    trail: [Vec2; TRAIL],
     /// 0..1 progress of the upshift ring, or `None`.
     pulse: Option<f32>,
+    /// The crescents' light (from the throttle), the rain layer (0..1) and the car's velocity
+    /// across and along (m/s; the rain's source).
+    crescent: f32,
+    rain: f32,
+    vel: Vec2,
 }
 
 /// The AMG MBUX Superscreen dash.
@@ -257,10 +270,17 @@ pub struct AmgMbuxSuperscreen {
     strobe_t: f32,
     g_x: Spring,
     g_y: Spring,
+    /// The G dot's trail and the time since its last sample.
+    trail: [Vec2; TRAIL],
+    trail_t: f32,
     /// Seconds since the last upshift (the tunnel ring), large when none runs.
     since_upshift: f32,
-    /// Light azimuth weight for the lit plates (0 = rest light, 1 = the swung light).
-    swing: f32,
+    /// The crescents' light, following the throttle.
+    crescent: f32,
+    /// The weather: the Auto wetness and the rain field.
+    wetness: Wetness,
+    rain: Rain,
+    housing: bool,
     drive: Drive,
     reduced_flash: bool,
 }
@@ -289,9 +309,8 @@ impl AmgMbuxSuperscreen {
             display_role,
         };
         let own_palette = Palette::family(t, PALETTE_KEY);
-        let geom = Geom::COCKPIT;
         Self {
-            geom,
+            geom: Geom::COCKPIT,
             faces,
             plates: Plates::load(setup),
             own_palette,
@@ -306,8 +325,13 @@ impl AmgMbuxSuperscreen {
             strobe_t: 0.0,
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
+            trail: [Vec2::ZERO; TRAIL],
+            trail_t: 0.0,
             since_upshift: PULSE_S * 2.0,
-            swing: 0.0,
+            crescent: CRESCENT_LIFT,
+            wetness: Wetness::default(),
+            rain: Rain::new(),
+            housing: false,
             drive: Drive {
                 power_unit: PowerUnit::default(),
                 speed_unit: SpeedUnit::default(),
@@ -321,7 +345,11 @@ impl AmgMbuxSuperscreen {
                 lanes: 0.0,
                 moving: false,
                 g: Vec2::ZERO,
+                trail: [Vec2::ZERO; TRAIL],
                 pulse: None,
+                crescent: CRESCENT_LIFT,
+                rain: 0.0,
+                vel: Vec2::ZERO,
             },
             reduced_flash: false,
         }
@@ -356,11 +384,10 @@ impl AmgMbuxSuperscreen {
         r.torque_shown = r.torque.update(torque).clamp(0, 9999);
         r.power_full = grown(r.power_full, power);
         r.torque_full = grown(r.torque_full, torque);
-        let bar = car.boost_psi / PSI_PER_BAR;
-        r.boost_bar = bar;
+        r.boost_psi = car.boost_psi;
         r.boost_shown = match s.unit {
             SpeedUnit::Mph => r.boost.update(car.boost_psi * 10.0),
-            SpeedUnit::Kmh => r.boost.update(bar * 100.0),
+            SpeedUnit::Kmh => r.boost.update(car.boost_psi / PSI_PER_BAR * 100.0),
         }
         .clamp(-9999, 9999);
     }
@@ -391,9 +418,15 @@ fn static_ink(ink: Color, luma: f32) -> Color {
     ink.intensity((luma / INK_LUMA).clamp(0.0, 1.0))
 }
 
+/// The weather the driver chose (the global `Weather` setting; this dash draws weather).
+fn weather_mode(input: &FrameInput<'_>) -> WeatherMode {
+    crate::weather::mode(input.config, ClusterTheme::AmgMbuxSuperscreen).unwrap_or_default()
+}
+
 impl Cluster for AmgMbuxSuperscreen {
     fn update(&mut self, input: &FrameInput<'_>) {
         let s = input.signals;
+        let car = input.telemetry;
         let dt = input.dt.max(0.0);
         self.palette = match input.palette.source {
             PaletteSource::Factory | PaletteSource::Family => self.own_palette,
@@ -401,6 +434,7 @@ impl Cluster for AmgMbuxSuperscreen {
         };
         self.logo.clone_from(input.logo);
         self.reduced_flash = input.reduced_flash;
+        self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSuperscreen);
 
         // The rings: rpm through a backlash, then the ribbon spring with feed-forward.
         let rpm = s.rpm.max(0.0);
@@ -416,7 +450,7 @@ impl Cluster for AmgMbuxSuperscreen {
             .update_tracking(target, s.rpm_rate / max_rpm, dt)
             .clamp(0.0, 1.0);
 
-        // The limiter: the near red rings strobe on their own clock while above the shift point.
+        // The limiter: the horizon line and the gear's strip strobe on their own clock.
         let over_shift = s.shift_fraction >= 1.0;
         self.strobe_t = if over_shift { self.strobe_t + dt } else { 0.0 };
         let strobe_light = if self.reduced_flash {
@@ -438,10 +472,15 @@ impl Cluster for AmgMbuxSuperscreen {
         }
         let pulse = (!self.reduced_flash && self.since_upshift < PULSE_S).then(|| self.since_upshift / PULSE_S);
 
-        // The G widget's dot: the felt force on the tokens' gBall spring.
+        // The G widget's dot: the felt force on the tokens' gBall spring, and its trail.
         let felt = crate::common::gball::felt_force(s.g_lat, s.g_long);
         let g = vec2(self.g_x.update(felt.x, dt), self.g_y.update(felt.y, dt));
-        self.swing = (s.g_lat.abs() / G_RING).clamp(0.0, 1.0);
+        self.trail_t += dt;
+        if self.trail_t >= TRAIL_STEP_S {
+            self.trail_t = 0.0;
+            self.trail.rotate_left(1);
+            self.trail[TRAIL - 1] = g;
+        }
 
         // The sky drifts and the dashes run with the distance driven; the horizon leans with the
         // felt lateral force.
@@ -450,6 +489,27 @@ impl Cluster for AmgMbuxSuperscreen {
         self.scroll = (self.scroll + metres * SKY_DRIFT).rem_euclid(turn);
         self.lanes = (self.lanes + metres / LANE_SPACING_M).rem_euclid(1.0);
         let tilt = (g.x * TILT_PER_G).clamp(-TILT_MAX, TILT_MAX);
+
+        // The crescents' light follows the throttle (they breathe with the load).
+        let k = 1.0 - (-dt / CRESCENT_TAU).exp();
+        let want = CRESCENT_LIFT + (CRESCENT_FULL - CRESCENT_LIFT) * s.throttle.clamp(0.0, 1.0);
+        self.crescent += (want - self.crescent) * k;
+
+        // The weather: the puddle flags feed Auto; the rain field moves with the car.
+        let wheels = [
+            car.wheel_in_puddle_fl,
+            car.wheel_in_puddle_fr,
+            car.wheel_in_puddle_rl,
+            car.wheel_in_puddle_rr,
+        ]
+        .iter()
+        .filter(|w| **w != 0)
+        .count() as u8;
+        let rain = self.wetness.step(dt, wheels, car.timestamp_ms, weather_mode(input));
+        let (vx, vz) = (car.velocity_x, car.velocity_z);
+        if rain > 0.0 {
+            self.rain.step(dt, vx, vz, self.geom.ring(RINGS - 1).1);
+        }
 
         self.update_readouts(input);
         self.drive = Drive {
@@ -465,7 +525,14 @@ impl Cluster for AmgMbuxSuperscreen {
             lanes: self.lanes,
             moving: s.speed_ms > 0.05,
             g,
+            trail: self.trail,
             pulse,
+            crescent: self.crescent.clamp(0.0, 1.0),
+            rain,
+            vel: vec2(
+                if vx.is_finite() { vx } else { 0.0 },
+                if vz.is_finite() { vz } else { 0.0 },
+            ),
         };
     }
 
@@ -480,38 +547,38 @@ impl Cluster for AmgMbuxSuperscreen {
             chosen
         };
 
-        self.draw_stage(p);
-        self.draw_sky(p, &pal);
-        self.plates.draw_assembly(p, g, self.swing);
-        self.plates.draw_crescents(p, g, &pal, self.heat());
+        if self.housing {
+            self.draw_housing(p);
+        }
+        self.draw_sky(p);
+        self.plates
+            .draw_walls_dim(p, g, pal.primary.fade(bezel::level_alpha(WALLS_DIM, self.housing)));
+        self.draw_walls_lit(p, &pal);
+        self.plates.draw_assembly(p, g);
+        self.draw_road(p, &pal);
+        self.draw_road_logo(p, &pal);
+        self.draw_horizon(p, &pal);
+        self.draw_rain(p, &pal);
+        self.plates.draw_crescents(p, g, &pal, self.crescent_light());
         self.draw_scales(p, &pal, numerals);
         self.draw_widgets(p, &pal, numerals);
-        self.draw_speed_line(p, &pal);
-        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
-        // The rev counter, outside the bloom layer: the bloom resolves over everything drawn
-        // after it, so the rings' glow would shine through the road. Each lit ring carries its
-        // own soft halo instead, and the road below covers both.
-        self.draw_rings(p, &pal);
 
-        // Rank 1 to 3 light, in one bloom layer: the crescents' soft red glow, the scales' live
-        // fills and the G dot.
+        // Rank 1 to 4 light, in one bloom layer: the scales' live fills, the G dot, the gear's
+        // strip and the limiter's horizon line.
         p.layer(LayerOptions::bloom(), |p| {
-            self.draw_crescent_glow(p, &pal);
             self.draw_scale_fills(p, &pal);
-            let dot = g.g_widget + self.drive.g * (g.widget_r / G_RING);
-            p.fill(&Shape::circle(dot, 7.0), pal.primary_text);
+            self.draw_g_dot(p, &pal);
+            self.draw_gear_strip(p, &pal);
+            if self.drive.over_shift {
+                self.draw_strobe_line(p, &pal);
+            }
         });
-        // The road over the rings (they light the tunnel walls, never the road), its dashes and
-        // the horizon.
-        self.plates.draw_road(p, g);
-        self.draw_lanes(p, &pal);
-        self.draw_horizon(p, &pal);
-        // The gear is the brightest type, outside the bloom: its glow would spill past the
-        // envelope's corner, and the real display's gear does not glow.
-        self.gear.draw_with(p, g.gear, gear_face, g.gear_cap, pal.roles.ink);
-        self.draw_stack(p, &pal);
         self.draw_speed(p, &pal, numerals);
         self.draw_rpm(p, &pal, numerals);
+        // The gear is the brightest type, outside the bloom: the real display's gear does not
+        // glow.
+        self.gear.draw_with(p, g.gear, gear_face, g.gear_cap, pal.roles.ink);
+        self.draw_m(p, &pal, gear_face);
     }
 
     fn animating(&self) -> bool {
@@ -520,39 +587,41 @@ impl Cluster for AmgMbuxSuperscreen {
             || self.drive.over_shift
             || self.drive.pulse.is_some()
             || self.drive.moving
+            || self.drive.rain > 0.0
             || !self.g_x.settled(self.g_x.value(), 1e-4)
             || !self.g_y.settled(self.g_y.value(), 1e-4)
     }
 }
 
 impl AmgMbuxSuperscreen {
-    /// The soft charcoal stage: an ellipse with a radial fall to nothing, so no edge shows.
-    fn draw_stage(&self, p: &mut Painter<'_>) {
-        let g = &self.geom;
-        let [r0, g0, b0] = STAGE_CORE;
-        let [r1, g1, b1] = STAGE_MID;
-        p.scoped(|p| {
-            p.translate(g.stage);
-            p.transform(&Affine::scale_xy(g.stage_r.x, g.stage_r.y));
-            p.fill(
-                &Shape::circle(Vec2::ZERO, 1.0),
-                Gradient::radial(Vec2::ZERO, 1.0)
-                    .stop(0.0, Color::srgb8(r0, g0, b0, 255))
-                    .stop(0.6, Color::srgb8(r1, g1, b1, 255))
-                    .stop(1.0, Color::TRANSPARENT),
-            );
-        });
+    /// The optional slab (the driver's choice): a near-black panel with a soft edge.
+    fn draw_housing(&self, p: &mut Painter<'_>) {
+        let rect = Rect::from_points(vec2(-718.0, -318.0), vec2(718.0, 238.0));
+        p.fill(&Shape::round_rect(rect, 18.0), Color::srgb8(6, 6, 8, 255));
+        p.fill(
+            &Shape::round_rect(rect.inset(1.0), 17.0),
+            Gradient::linear(vec2(0.0, rect.min.y), vec2(0.0, rect.max.y))
+                .stop(0.0, Color::srgb8(22, 22, 28, 255).fade(0.6))
+                .stop(0.08, Color::TRANSPARENT),
+        );
     }
 
-    /// The crescents' light: dim at low revs, full red near the shift point.
-    fn heat(&self) -> f32 {
-        let k = smoothstep(HEAT_FROM, HEAT_TO, self.drive.fill);
-        CRESCENT_REST + (1.0 - CRESCENT_REST) * k
+    /// The crescents' light this frame: the body follows the throttle, the light pipe heats over
+    /// the top of the rev range and turns white on the limiter, the glow follows the body.
+    fn crescent_light(&self) -> CrescentLight {
+        let d = &self.drive;
+        let heat = smoothstep(0.80, 0.97, d.fill);
+        CrescentLight {
+            body: d.crescent,
+            pipe: 0.30 + 0.70 * heat,
+            pipe_white: if d.over_shift { 0.85 } else { 0.0 },
+            glow: (0.10 + 0.22 * heat) * d.crescent,
+        }
     }
 
-    /// The sky through the tunnel, leaned with lateral G: the clouds, a warm veil near the shift
-    /// point and a vignette towards the tunnel's rim.
-    fn draw_sky(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The sky through the tunnel, leaned with lateral G: the clouds (dimmed in rain, warmed near
+    /// the shift point), then the tube's shading toward its rim and its top.
+    fn draw_sky(&self, p: &mut Painter<'_>) {
         let g = &self.geom;
         let d = &self.drive;
         let mut window = [Vec2::ZERO; SKY_SAMPLES];
@@ -562,158 +631,85 @@ impl AmgMbuxSuperscreen {
         }
         let window = &window[..n];
         let pivot = g.horizon_pivot();
+        let warm = smoothstep(WARM_FROM, 1.0, d.fill);
+        let level = SKY_LEVEL * (1.0 - (1.0 - RAIN_SKY) * d.rain);
+        let tint = Color::srgb8(255, 255, 255, 255)
+            .lerp(Color::srgb8(255, 196, 160, 255), warm * 0.7)
+            .intensity(level);
         p.scoped(|p| {
             p.rotate_about(d.tilt, pivot);
-            self.plates.draw_sky(p, g, window, d.scroll);
+            self.plates.draw_sky(p, g, window, d.scroll, tint);
             let shape = Shape::Polygon { points: window };
-            let warm = smoothstep(WARM_FROM, 1.0, d.fill) * WARM_LEVEL;
-            if warm > 1e-3 {
-                let top = g.horizon - g.ring(RINGS - 1).1 * 2.0;
-                p.fill(
-                    &shape,
-                    Gradient::linear(vec2(0.0, top), vec2(0.0, g.horizon))
-                        .stop(0.0, Color::TRANSPARENT)
-                        .stop(0.7, Color::srgb8(194, 50, 30, 255).with_alpha(0.7 * warm))
-                        .stop(1.0, Color::srgb8(255, 122, 58, 255).with_alpha(warm)),
-                );
-            }
             let (c, r) = g.ring(RINGS - 1);
             let c = pivot + (c - pivot).rotate(-d.tilt);
+            // Through a tube the far end is brightest: darker toward the near rim, and the top
+            // calm under the speed.
             p.fill(
                 &shape,
-                Gradient::radial(c + vec2(0.0, r * 0.24), r)
-                    .stop(0.45, Color::TRANSPARENT)
-                    .stop(0.85, Color::BLACK.with_alpha(0.55))
-                    .stop(1.0, Color::BLACK.with_alpha(0.9)),
+                Gradient::radial(c + vec2(0.0, r * 0.25), r)
+                    .stop(0.50, Color::TRANSPARENT)
+                    .stop(1.0, Color::BLACK.with_alpha(TUBE_RIM)),
+            );
+            p.fill(
+                &shape,
+                Gradient::linear(vec2(0.0, c.y - r), vec2(0.0, g.speed.y + g.speed_cap))
+                    .stop(0.0, Color::BLACK.with_alpha(0.55))
+                    .stop(1.0, Color::TRANSPARENT),
             );
         });
-        let _ = pal;
     }
 
-    /// The paint of a ring line in `color`: faint above the horizon, where the sky shows through.
-    fn ring_paint(&self, color: Color) -> Gradient {
+    /// The centre and radius of the ring at continuous index `k` (the far ring is 0).
+    fn ring_at(&self, k: f32) -> (Vec2, f32) {
         let g = &self.geom;
-        Gradient::linear(vec2(0.0, g.horizon - g.ceiling_fade), vec2(0.0, g.horizon))
-            .stop(0.0, color.fade(g.ceiling_floor))
-            .stop(1.0, color)
+        let e = ((k + 1.0) / RINGS as f32).max(0.0).powf(geom::RING_EASE);
+        let (c1, r1) = g.ring(RINGS - 1);
+        (g.ring_far + (c1 - g.ring_far) * e, g.ring_far_r + (r1 - g.ring_far_r) * e)
     }
 
-    /// The rev counter: the rings light from the far end towards the driver as the revs climb,
-    /// the nearest [`RED_RINGS`] red; on the limiter they hold steady in the shift colour (the
-    /// horizon line is the strobe).
-    fn draw_rings(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The rev counter: the lit walls revealed from the far end out to the fill; the shift zone
+    /// hot near the shift point and white-hot on the limiter; or the procedural rings.
+    fn draw_walls_lit(&self, p: &mut Painter<'_>, pal: &Palette) {
         let d = &self.drive;
+        let g = &self.geom;
         let lit = d.fill * RINGS as f32;
-        for k in 0..RINGS {
-            let red = k >= RINGS - RED_RINGS;
-            let share = (lit - k as f32 + 0.5).clamp(0.0, 1.0);
-            let u = (k as f32 + 1.0) / RINGS as f32;
-            let color = if d.over_shift && red {
-                pal.shift
-            } else if share > 1e-3 {
-                if red {
-                    pal.primary_text.intensity(share)
-                } else {
-                    pal.roles
-                        .ink
-                        .intensity(share * (RING_FAR_LIGHT + (RING_NEAR_LIGHT - RING_FAR_LIGHT) * u))
-                }
+        let reveal = self.ring_at(lit - 0.5);
+        let tint = pal.primary.fade(bezel::level_alpha(WALLS_LIT, self.housing));
+        let heat = smoothstep(0.80, 0.97, d.fill);
+        let hot = (heat > 1e-3).then(|| {
+            let r0 = self.ring_at((RINGS - RED_RINGS) as f32 - 1.0).1;
+            let r1 = reveal.1.min(g.ring(RINGS - 1).1);
+            let color = if d.over_shift {
+                pal.primary_text.lerp(pal.shift, 0.55)
             } else {
-                continue;
+                pal.primary_text
             };
-            let (c, r) = self.geom.ring(k);
-            let w = (1.3 + 2.2 * u) * if d.over_shift && red { 1.6 } else { 1.0 };
-            for (width, alpha) in RING_HALO {
-                p.fill(&Shape::ring(c, r, w * width), self.ring_paint(color.fade(alpha)));
-            }
-            p.fill(&Shape::ring(c, r, w), self.ring_paint(color));
+            (r0, r1, color.fade(WALLS_HOT * heat))
+        });
+        if !self.plates.draw_walls_lit(p, g, (reveal.0, if lit > 0.05 { reveal.1 } else { 0.0 }), tint, hot) {
+            self.draw_rings(p, pal);
         }
         self.draw_pulse(p, pal);
     }
 
-    /// The lane dashes on the road, in perspective, running towards the driver with the
-    /// distance driven.
-    fn draw_lanes(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let g = &self.geom;
-        let span = g.floor_bottom - g.horizon;
-        let half = |s: f32| g.floor_top_half + (g.floor_bottom_half - g.floor_top_half) * s * s;
-        for i in 0..LANE_DASHES {
-            let s0 = (i as f32 + self.drive.lanes) / LANE_DASHES as f32;
-            let s1 = (s0 + LANE_LEN / LANE_DASHES as f32).min(1.0);
-            if s1 <= s0 {
-                continue;
-            }
-            let (y0, y1) = (g.horizon + span * s0 * s0, g.horizon + span * s1 * s1);
-            // Fade in at the horizon and out at the bottom edge, so no dash pops.
-            let light = (0.75 - 0.5 * s0) * smoothstep(0.0, 0.08, s0) * (1.0 - smoothstep(0.9, 1.0, s1));
-            if light <= 1e-3 {
-                continue;
-            }
-            let color = Color::srgb8(174, 182, 192, 255).intensity(light);
-            for sx in [-1.0, 1.0] {
-                p.fill(
-                    &Shape::line(
-                        vec2(sx * half(s0) * 0.5, y0),
-                        vec2(sx * half(s1) * 0.5, y1),
-                        1.2 + 1.6 * s0,
-                    ),
-                    color,
-                );
-            }
-        }
-        // Under braking a red wash runs down the road from the horizon, like brake lights ahead.
-        let brake = self.drive.brake * BRAKE_WASH;
-        if brake > 1e-3 {
-            let f = g.floor();
-            p.fill(
-                &Shape::Polygon { points: &f },
-                Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-                    .stop(0.0, pal.primary_text.with_alpha(brake))
-                    .stop(0.4, pal.primary_text.with_alpha(brake * 0.18))
-                    .stop(1.0, Color::TRANSPARENT),
-            );
-        }
-    }
-
-    /// The horizon line, leaned with lateral G; it warms red under braking.
-    fn draw_horizon(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let g = &self.geom;
+    /// The procedural rev counter (no plate): lit ring lines far to near, the nearest red.
+    fn draw_rings(&self, p: &mut Painter<'_>, pal: &Palette) {
         let d = &self.drive;
-        let half = g.ring(RINGS - 1).1 - 4.0;
-        // On the limiter the horizon is the strobe: a thin line, so the flashing area stays
-        // under the tokens' strip height (the rings hold steady in the shift colour).
-        let (color, h) = if d.over_shift {
-            (pal.shift.intensity(d.strobe_light), LIMITER_HORIZON)
-        } else {
-            let calm = Color::srgb8(242, 248, 255, 255);
-            (calm.lerp(pal.primary_text.lerp(pal.roles.ink, 0.35), d.brake), 2.5)
-        };
-        p.scoped(|p| {
-            p.rotate_about(d.tilt, g.horizon_pivot());
-            p.fill(
-                &Shape::rect(Rect::from_points(
-                    vec2(-half, g.horizon - h * 0.5),
-                    vec2(half, g.horizon + h * 0.5),
-                )),
-                Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
-                    .stop(0.0, Color::TRANSPARENT)
-                    .stop(0.5, color)
-                    .stop(1.0, Color::TRANSPARENT),
-            );
-        });
-    }
-
-    /// A faint copy of the crescents in the bloom layer: their soft red glow into the black, as
-    /// the real display's crescents bleed light.
-    fn draw_crescent_glow(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let g = &self.geom;
-        let mut pts = [Vec2::ZERO; CRESCENT_SAMPLES * 2];
-        for side in [-1.0, 1.0] {
-            let n = crescent_band(g, 0.0, 1.0, 1.0, side, &mut pts);
-            p.fill(
-                &Shape::Polygon { points: &pts[..n] },
-                pal.primary.with_alpha(CRESCENT_GLOW * self.heat()),
-            );
+        let lit = d.fill * RINGS as f32;
+        for k in 0..RINGS {
+            let share = (lit - k as f32 + 0.5).clamp(0.0, 1.0);
+            if share <= 1e-3 {
+                continue;
+            }
+            let red = k >= RINGS - RED_RINGS;
+            let u = (k as f32 + 1.0) / RINGS as f32;
+            let color = if d.over_shift && red {
+                pal.shift
+            } else {
+                pal.primary.intensity(share * (0.45 + 0.5 * u))
+            };
+            let (c, r) = self.geom.ring(k);
+            p.fill(&Shape::ring(c, r, 1.2 + 2.0 * u), color);
         }
     }
 
@@ -723,40 +719,215 @@ impl AmgMbuxSuperscreen {
         let Some(t) = self.drive.pulse else {
             return;
         };
-        let g = &self.geom;
         let e = 1.0 - (1.0 - t).powi(3);
-        let (c1, r1) = g.ring(RINGS - 1);
-        let c = g.ring_far + (c1 - g.ring_far) * e;
-        let r = g.ring_far_r + (r1 - g.ring_far_r) * e;
+        let (c, r) = self.ring_at(-1.0 + (RINGS as f32) * e);
         let light = PULSE_LEVEL * (1.0 - t).powf(1.5);
         p.fill(
-            &Shape::ring(c, r, (5.0 * (1.0 - t) + 1.5).max(1.0)),
-            self.ring_paint(pal.primary.lerp(pal.roles.ink, 0.3).with_alpha(light)),
+            &Shape::ring(c, r.max(1.0), (5.0 * (1.0 - t) + 1.5).max(1.0)),
+            pal.primary.lerp(pal.roles.ink, 0.3).with_alpha(light),
         );
     }
 
-    /// The scales: ticks inward from the band's rim, numerals on the band and each live value
-    /// with its unit under its band (the bands themselves are on the assembly plate).
+    /// The road: its light near the limiter, the lane dashes and the edge lines (red from the
+    /// driver's end under braking).
+    fn draw_road(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let g = &self.geom;
+        let d = &self.drive;
+        let span = g.floor_bottom - g.horizon;
+        let glow = smoothstep(ROAD_GLOW_FROM, 1.0, d.fill);
+        if glow > 1e-3 {
+            let front = g.horizon + span * if d.over_shift { 1.0 } else { glow };
+            let tint = pal.primary.lerp(pal.shift, 0.15).fade(0.55 + 0.45 * glow);
+            self.plates.draw_road_glow(p, g, front, tint);
+        }
+        let half = |s: f32| g.floor_top_half + (g.floor_bottom_half - g.floor_top_half) * s * s;
+        let dash = Color::srgb8(200, 206, 214, 255);
+        for i in 0..LANE_DASHES {
+            let s0 = (i as f32 + 0.35 + d.lanes) / LANE_DASHES as f32;
+            let s1 = (s0 + LANE_LEN / LANE_DASHES as f32).min(1.0);
+            if s1 <= s0 {
+                continue;
+            }
+            let (y0, y1) = (g.horizon + span * s0 * s0, g.horizon + span * s1 * s1);
+            // The dashes keep clear of the rpm figure.
+            if y1 > g.rpm.y - g.rpm_cap && y0 < g.rpm_unit.y + 12.0 {
+                continue;
+            }
+            let light = (0.55 - 0.4 * s0) * smoothstep(0.0, 0.08, s0) * (1.0 - smoothstep(0.9, 1.0, s1));
+            if light <= 1e-3 {
+                continue;
+            }
+            let color = dash.intensity(light * (1.0 - 0.5 * glow));
+            for sx in [-1.0, 1.0] {
+                p.fill(
+                    &Shape::line(
+                        vec2(sx * half(s0) * 0.5, y0),
+                        vec2(sx * half(s1) * 0.5, y1),
+                        (1.0 + 1.8 * s0).max(1.0),
+                    ),
+                    color,
+                );
+            }
+        }
+        let f = g.floor();
+        if d.rain > 1e-3 {
+            // Wet: the horizon's light mirrored in the water film, by Fresnel (n 1.333): strong
+            // just under the horizon, almost nothing at the driver's feet.
+            let sheen = Color::srgb8(214, 210, 220, 255);
+            let mut wet = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom));
+            for (i, t) in [0.0_f32, 0.05, 0.15, 0.35, 0.6, 1.0].into_iter().enumerate() {
+                let r = weather::wet_reflectance(span * t);
+                wet = wet.stop(t, sheen.fade(0.45 * r * d.rain * if i == 0 { 0.8 } else { 1.0 }));
+            }
+            p.fill(&Shape::Polygon { points: &f }, wet);
+        }
+        let edge = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+            .stop(0.0, Color::srgb8(230, 236, 244, 255).intensity(0.5 * (1.0 - d.brake)))
+            .stop(1.0, Color::TRANSPARENT);
+        p.fill(&Shape::line(f[0], f[3], 1.4), edge);
+        p.fill(&Shape::line(f[1], f[2], 1.4), edge);
+        if d.brake > 1e-3 {
+            let red = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+                .stop(0.0, Color::TRANSPARENT)
+                .stop(0.7, pal.primary_text.fade(BRAKE_EDGE * d.brake))
+                .stop(1.0, pal.primary_text.fade(BRAKE_EDGE * d.brake * 0.6));
+            p.fill(&Shape::line(f[0], f[3], 3.0), red);
+            p.fill(&Shape::line(f[1], f[2], 3.0), red);
+        }
+    }
+
+    /// The car's logo painted on the road, elongated like a road legend: drawn in strips, each
+    /// scaled to the road's width at its depth, so it converges with the road (a keystone the
+    /// kit's affine transform cannot do in one piece). Static, so it stays at the static cap.
+    fn draw_road_logo(&self, p: &mut Painter<'_>, pal: &Palette) {
+        const STRIPS: usize = 6;
+        let g = &self.geom;
+        let wet = self.drive.rain;
+        let ink = static_ink(pal.roles.ink, STATIC_LUMA * (1.0 + 0.3 * wet));
+        let style = LogoStyle {
+            tint: ink,
+            text: ink.into(),
+            cap: 0.62,
+            tracking: 0.3,
+            ..LogoStyle::new(self.faces.wide)
+        };
+        // The logo's own frame: a 6:1 zone, 1 unit tall, centred on 0.
+        let zone = Rect::from_points(vec2(-3.0, -0.5), vec2(3.0, 0.5));
+        let road_half = |y: f32| {
+            let s = ((y - g.horizon) / (g.floor_bottom - g.horizon)).clamp(0.0, 1.0);
+            g.floor_top_half + (g.floor_bottom_half - g.floor_top_half) * s
+        };
+        // Depth is linear in 1 / (y − horizon): the far rows are squeezed, as paint on a road.
+        let (zf, zn) = (1.0 / (g.logo_far - g.horizon), 1.0 / (g.logo_near - g.horizon));
+        let y_of = |v: f32| g.horizon + 1.0 / (zf + (zn - zf) * v);
+        for i in 0..STRIPS {
+            let (v0, v1) = (i as f32 / STRIPS as f32, (i + 1) as f32 / STRIPS as f32);
+            let (y0, y1) = (y_of(v0), y_of(v1));
+            let ym = (y0 + y1) * 0.5;
+            let sx = road_half(ym) * g.logo_lat / 3.0;
+            // Map the zone's v0..v1 band onto y0..y1.
+            let sy = (y1 - y0) / (v1 - v0);
+            let oy = y0 - (v0 - 0.5) * sy;
+            p.scoped(|p| {
+                p.clip(Rect::from_points(vec2(-g.floor_bottom_half, y0), vec2(g.floor_bottom_half, y1 + 0.5)), 0.0);
+                p.translate(vec2(0.0, oy));
+                p.transform(&Affine::scale_xy(sx, sy));
+                logo::draw(p, zone, &self.logo, &style);
+            });
+        }
+    }
+
+    /// The horizon line, leaned with lateral G: dim at rest, red under braking (the limiter's
+    /// strobe is drawn in the bloom layer).
+    fn draw_horizon(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let g = &self.geom;
+        let d = &self.drive;
+        if d.over_shift {
+            return;
+        }
+        let half = g.ring(RINGS - 1).1 - 6.0;
+        let calm = Color::srgb8(255, 240, 228, 255).intensity(HORIZON_REST);
+        let color = calm.lerp(pal.primary_text, d.brake);
+        p.scoped(|p| {
+            p.rotate_about(d.tilt, g.horizon_pivot());
+            p.fill(
+                &Shape::rect(Rect::from_points(vec2(-half, g.horizon - 0.6), vec2(half, g.horizon + 0.6))),
+                Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
+                    .stop(0.0, Color::TRANSPARENT)
+                    .stop(0.5, color)
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+        });
+    }
+
+    /// The limiter's strobing horizon line (3 px, tapered), in the bloom layer.
+    fn draw_strobe_line(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let g = &self.geom;
+        let d = &self.drive;
+        let half = g.ring(RINGS - 1).1 - 6.0;
+        let color = pal.shift.intensity(d.strobe_light);
+        let h = LIMITER_HORIZON;
+        p.scoped(|p| {
+            p.rotate_about(d.tilt, g.horizon_pivot());
+            p.fill(
+                &Shape::rect(Rect::from_points(vec2(-half, g.horizon - h * 0.5), vec2(half, g.horizon + h * 0.5))),
+                Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
+                    .stop(0.0, Color::TRANSPARENT)
+                    .stop(0.5, color)
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+        });
+    }
+
+    /// Rain on the tube's glass: streaks from the physical rain source, and beads; both keep
+    /// clear of the speed and rpm figures.
+    fn draw_rain(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let d = &self.drive;
+        if d.rain <= 1e-3 {
+            return;
+        }
+        let g = &self.geom;
+        let (c, r) = g.ring(RINGS - 1);
+        let pivot = g.horizon_pivot();
+        let keep_out = [
+            Rect::from_center_size(g.speed + vec2(0.0, 22.0), vec2(200.0, 130.0)),
+            Rect::from_center_size(g.rpm + vec2(0.0, 14.0), vec2(170.0, 90.0)),
+        ];
+        let clear = |q: Vec2| keep_out.iter().any(|k| k.contains(q));
+        let ink = Color::srgb8(220, 230, 242, 255);
+        for i in 0..DROPS {
+            let Some(s) = self.rain.streak(i, d.vel.x, d.vel.y, r - 12.0) else {
+                continue;
+            };
+            let (a, b) = (pivot + s.tail, pivot + s.head);
+            if (a - c).length() > r - 12.0 || (b - c).length() > r - 12.0 || clear(a) || clear(b) {
+                continue;
+            }
+            p.fill(&Shape::line(a, b, s.width.max(1.0)), ink.intensity(s.light * d.rain));
+        }
+        let rim = Color::BLACK.with_alpha(0.3 * d.rain);
+        let glint = pal.roles.ink.intensity(0.7 * d.rain);
+        for i in 0..BEADS {
+            let (share, a, size) = rain::bead(i, BEADS);
+            let q = c + vec2(a.cos(), a.sin()) * (share * (r - 16.0));
+            if clear(q) {
+                continue;
+            }
+            p.fill(&Shape::ring(q, size, 1.0), rim);
+            p.fill(&Shape::circle(q - vec2(size * 0.35, size * 0.38), (size * 0.25).max(1.0)), glint);
+        }
+    }
+
+    /// The scales: the rim hairline, ticks inward from it, numerals inside the ticks and each
+    /// live value with its unit under its scale.
     fn draw_scales(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
-        // The real bands glow a faint lavender from their rim inwards.
-        let mid = (g.band_in + g.band_out) * 0.5;
-        for side in [-1.0_f32, 1.0] {
-            let a0 = g.band_angle(0.0, side);
-            let a1 = g.band_angle(1.0, side);
-            p.fill(
-                &Shape::arc(g.tunnel, mid, g.band_out - g.band_in, a0, a1 - a0, Cap::Butt),
-                Gradient::radial(g.tunnel, g.band_out)
-                    .stop(g.band_in / g.band_out, Color::TRANSPARENT)
-                    .stop(1.0, Color::srgb8(170, 150, 225, 255).with_alpha(BAND_GLOW)),
-            );
-        }
         let r = &self.readouts;
         let ink = static_ink(pal.roles.ink, STATIC_LUMA);
         let mut num_style = TextStyle::new(self.faces.labels, g.scale_cap).paint(ink).tabular();
         num_style.slant = NUMERAL_SLANT;
         let unit_style = TextStyle::new(self.faces.labels, g.unit_cap)
-            .paint(ink)
+            .paint(static_ink(pal.roles.ink, STATIC_LUMA * 0.8))
             .tracking(0.04)
             .align(Align::Center, VAlign::CapMiddle);
         let t0 = g.scale_t(0.0);
@@ -765,13 +936,22 @@ impl AmgMbuxSuperscreen {
             (-1.0_f32, r.torque_full, r.torque_shown),
             (1.0, r.power_full, r.power_shown),
         ] {
-            // The kit's ticks take a positive sweep: start at the band's lower end on the left
-            // and at its upper end on the right (the pattern is symmetric).
-            let (a0, a1) = (g.band_angle(t0, side), g.band_angle(t1, side));
+            let (a0, a1) = (g.band_angle(0.0, side), g.band_angle(1.0, side));
             let (start, sweep) = if a1 > a0 { (a0, a1 - a0) } else { (a1, a0 - a1) };
-            let ticks = TickRing::new(g.tunnel, g.band_out - 1.0, start, sweep, SCALE_TICKS as u32)
-                .minor(7.0, 1.2)
-                .major(SCALE_MAJOR_EVERY as u32, 14.0, 2.2);
+            // The polished rim: a hairline brightest mid-arc, fading at both ends.
+            let mid = start + sweep * 0.5;
+            let tip = vec2(mid.cos(), mid.sin()) * g.band_out + g.tunnel;
+            p.fill(
+                &Shape::arc(g.tunnel, g.band_out, 1.8, start, sweep, Cap::Butt),
+                Gradient::radial(tip, g.band_out * 0.6)
+                    .stop(0.0, ink)
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+            let (b0, b1) = (g.band_angle(t0, side), g.band_angle(t1, side));
+            let (start, sweep) = if b1 > b0 { (b0, b1 - b0) } else { (b1, b0 - b1) };
+            let ticks = TickRing::new(g.tunnel, g.band_out - 3.0, start, sweep, SCALE_TICKS as u32)
+                .minor(8.0, 1.4)
+                .major(SCALE_MAJOR_EVERY as u32, 17.0, 2.6);
             p.fill(&Shape::Ticks(ticks), ink);
             let majors = SCALE_TICKS / SCALE_MAJOR_EVERY;
             for m in 0..=majors {
@@ -793,7 +973,7 @@ impl AmgMbuxSuperscreen {
         }
     }
 
-    /// The scales' live fills along the bands' rims (inside the bloom layer).
+    /// The scales' live fills along the rims and a pointer at the value (in the bloom layer).
     fn draw_scale_fills(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let r = &self.readouts;
@@ -808,14 +988,19 @@ impl AmgMbuxSuperscreen {
             let a0 = g.band_angle(g.scale_t(0.0), side);
             let a1 = g.band_angle(g.scale_t(v), side);
             p.fill(
-                &Shape::arc(g.tunnel, g.band_out + 1.0, 6.0, a0, a1 - a0, Cap::Butt),
-                pal.roles.ink.intensity(0.9),
+                &Shape::arc(g.tunnel, g.band_out + 5.0, 4.5, a0, a1 - a0, Cap::Butt),
+                pal.roles.ink.intensity(0.6),
+            );
+            let dir = vec2(a1.cos(), a1.sin());
+            p.fill(
+                &Shape::line(g.tunnel + dir * (g.band_out - 24.0), g.tunnel + dir * (g.band_out + 9.0), 3.0),
+                pal.roles.ink,
             );
         }
     }
 
-    /// The G-Force widget (left, over the rendered lens) and the engine-data widget with boost
-    /// (right, over the rendered gauge).
+    /// The G-Force widget (left: the lit dish under the lens, red rings and a crosshair) and the
+    /// engine-data widget with boost (right: a hairline dial, a hot arc and a needle).
     fn draw_widgets(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
         let ink = static_ink(pal.roles.ink, STATIC_LUMA);
@@ -824,137 +1009,174 @@ impl AmgMbuxSuperscreen {
             .tracking(0.02)
             .align(Align::Center, VAlign::CapMiddle);
         let small = TextStyle::new(self.faces.labels, g.unit_cap)
-            .paint(ink)
+            .paint(static_ink(pal.roles.ink, STATIC_LUMA * 0.8))
             .tracking(0.04)
             .align(Align::Center, VAlign::CapMiddle);
         let rw = g.widget_r;
 
-        // G-Force: the lens, its red rim, rings at a third and two thirds, a crosshair; the dot
-        // is drawn in the bloom layer.
         let c = g.g_widget;
-        self.plates.draw_lens(p, g, pal, self.swing);
+        self.plates
+            .draw_dish(p, g, pal.primary.fade(bezel::level_alpha(1.0, self.housing)));
         p.text(c - vec2(0.0, rw + g.title_dy), "G-Force", &title);
-        p.fill(&Shape::ring(c, rw, 2.5), pal.primary_text);
-        for k in [0.66, 0.33] {
-            p.fill(&Shape::ring(c, rw * k, 1.6), pal.primary.intensity(0.85));
+        for (k, light) in [(0.33, 0.30), (0.66, 0.38), (1.0, 0.6)] {
+            p.fill(&Shape::ring(c, rw * k - 2.5, 1.2), pal.primary.intensity(light));
         }
-        let cross = pal.primary.intensity(0.6);
-        p.fill(&Shape::line(c - vec2(rw, 0.0), c + vec2(rw, 0.0), 1.1), cross);
-        p.fill(&Shape::line(c - vec2(0.0, rw), c + vec2(0.0, rw), 1.1), cross);
+        let cross = pal.primary_text.intensity(0.28);
+        p.fill(&Shape::line(c - vec2(rw - 10.0, 0.0), c + vec2(rw - 10.0, 0.0), 1.0), cross);
+        p.fill(&Shape::line(c - vec2(0.0, rw - 10.0), c + vec2(0.0, rw - 10.0), 1.0), cross);
 
-        // Engine data: boost on a 270° gauge, the value in the middle.
+        // Engine data: boost on a 270° dial, −15 to 30 psi.
         let c = g.boost_widget;
-        self.plates.draw_gauge(p, g, self.swing);
+        p.fill(
+            &Shape::circle(c, rw),
+            Gradient::radial(c, rw)
+                .stop(0.0, Color::srgb8(6, 6, 8, 255))
+                .stop(0.85, Color::srgb8(10, 10, 14, 255))
+                .stop(1.0, Color::srgb8(22, 22, 28, 255)),
+        );
+        p.fill(&Shape::ring(c, rw, 1.4), static_ink(pal.roles.ink, STATIC_LUMA * 0.7));
         p.text(c - vec2(0.0, rw + g.title_dy), "Engine data", &title);
-        let ticks = TickRing::new(c, rw - 4.0, BOOST_START, BOOST_SWEEP, BOOST_TICKS)
-            .minor(4.0, 1.1)
-            .major(4, 9.0, 2.0);
+        let ticks = TickRing::new(c, rw - 6.0, BOOST_START, BOOST_SWEEP, BOOST_TICKS)
+            .minor(5.0, 1.0)
+            .major(5, 11.0, 1.8);
         p.fill(&Shape::Ticks(ticks), ink);
-        let span = BOOST_MAX_BAR - BOOST_MIN_BAR;
-        let zero = -BOOST_MIN_BAR / span;
-        let t = ((self.readouts.boost_bar - BOOST_MIN_BAR) / span).clamp(0.0, 1.0);
+        let span = BOOST_MAX_PSI - BOOST_MIN_PSI;
+        let zero = -BOOST_MIN_PSI / span;
+        let t = ((self.readouts.boost_psi - BOOST_MIN_PSI) / span).clamp(0.0, 1.0);
         let (a0, sw) = if t >= zero {
             (BOOST_START + BOOST_SWEEP * zero, BOOST_SWEEP * (t - zero))
         } else {
             (BOOST_START + BOOST_SWEEP * t, BOOST_SWEEP * (zero - t))
         };
         if sw > 1e-3 {
-            p.fill(&Shape::arc(c, rw - 4.0, 5.0, a0, sw, Cap::Butt), pal.primary_text);
+            p.fill(&Shape::arc(c, rw - 3.0, 5.0, a0, sw, Cap::Butt), pal.primary_text);
         }
+        let na = BOOST_START + BOOST_SWEEP * t;
+        let dir = vec2(na.cos(), na.sin());
+        p.fill(&Shape::line(c + dir * 50.0, c + dir * (rw - 4.0), 2.0), pal.roles.ink.intensity(0.95));
         let (value, unit, decimals) = match self.drive.speed_unit {
             SpeedUnit::Mph => (self.readouts.boost_shown, "psi", 1),
             SpeedUnit::Kmh => (self.readouts.boost_shown, "bar", 2),
         };
         let mut style = TextStyle::new(numerals, g.value_cap).paint(pal.roles.ink).tabular();
         style.slant = NUMERAL_SLANT;
-        draw_fixed(p, c + vec2(0.0, -3.0), value, decimals, &style);
-        p.text(c + vec2(0.0, 27.0), unit, &small);
-        p.text(c + vec2(0.0, rw + 29.0), "Boost", &small);
+        draw_fixed(p, c + vec2(0.0, -4.0), value, decimals, &style);
+        p.text(c + vec2(0.0, 26.0), unit, &small);
     }
 
-    /// The thin speed line under the speed, fading out at its ends.
-    fn draw_speed_line(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The G dot: a hot core with a red halo and a short fading trail (in the bloom layer).
+    fn draw_g_dot(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
-        let ink = static_ink(pal.roles.ink, STATIC_LUMA * 0.9);
+        let scale = (g.widget_r - 8.0) / G_RING;
+        for (i, at) in self.drive.trail.iter().enumerate() {
+            let k = (i + 1) as f32 / (TRAIL + 1) as f32;
+            p.fill(&Shape::circle(g.g_widget + *at * scale, 3.0 + 4.0 * k), pal.primary_text.fade(0.25 * k));
+        }
+        let dot = g.g_widget + self.drive.g * scale;
+        p.fill(&Shape::circle(dot, 10.0), pal.primary.fade(0.6));
+        p.fill(&Shape::circle(dot, 6.5), pal.roles.ink.lerp(pal.primary_text, 0.25));
+    }
+
+    /// The strip under the gear: steady in the shift window, strobing on the limiter (in the
+    /// bloom layer).
+    fn draw_gear_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let g = &self.geom;
+        let d = &self.drive;
+        let window = d.fill >= 1.0 - SHIFT_WINDOW - 0.07;
+        if !(window || d.over_shift) {
+            return;
+        }
+        let half = g.gear_cap * 0.42;
+        let y = g.gear.y + g.gear_cap * 0.5 + 15.0;
+        let color = if d.over_shift {
+            pal.shift.lerp(pal.primary_text, 0.4).intensity(d.strobe_light)
+        } else {
+            pal.primary_text.intensity(0.9)
+        };
         p.fill(
-            &Shape::rect(Rect::from_points(
-                vec2(-g.line_half, g.line_y - 0.8),
-                vec2(g.line_half, g.line_y + 0.8),
-            )),
-            Gradient::linear(vec2(-g.line_half, 0.0), vec2(g.line_half, 0.0))
-                .stop(0.0, Color::TRANSPARENT)
-                .stop(0.5, ink)
-                .stop(1.0, Color::TRANSPARENT),
+            &Shape::rect(Rect::from_points(vec2(g.gear.x - half, y - 2.5), vec2(g.gear.x + half, y + 2.5))),
+            color,
         );
     }
 
-    /// The selector stack: the gears either side of the engaged one in a column, with a red `M`
-    /// between them (the engaged gear itself is drawn large beside it).
-    fn draw_stack(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The selector's `M` before the gear, on its baseline.
+    fn draw_m(&self, p: &mut Painter<'_>, pal: &Palette, face: FontId) {
         let g = &self.geom;
-        let style = TextStyle::new(self.faces.labels, g.stack_cap)
-            .paint(pal.roles.ink.intensity(0.55))
-            .align(Align::Center, VAlign::CapMiddle);
-        let (up, down) = neighbours(self.drive.gear);
-        p.text(g.stack_row(-1.0), up, &style);
-        p.text(g.stack_row(0.0), "M", &style.paint(pal.primary_text));
-        p.text(g.stack_row(1.0), down, &style);
+        let mut style = TextStyle::new(face, g.m_cap)
+            .paint(static_ink(pal.roles.ink, STATIC_LUMA))
+            .align(Align::Right, VAlign::CapMiddle);
+        style.slant = NUMERAL_SLANT;
+        let x = g.gear.x - g.gear_cap * 0.36 - g.m_gap;
+        let y = g.gear.y + (g.gear_cap - g.m_cap) * 0.5;
+        p.text(vec2(x, y), "M", &style);
     }
 
-    /// The speed and its unit.
+    /// The speed: a soft dark pool behind it, the digits, the unit under them and a broken line
+    /// either side.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
-        // A soft dark halo behind the digits keeps them clear of the rings and the sky.
         p.scoped(|p| {
-            p.translate(g.speed);
-            p.transform(&Affine::scale_xy(g.speed_cap * 3.6, g.speed_cap * 1.2));
+            p.translate(g.speed + vec2(0.0, 10.0));
+            p.transform(&Affine::scale_xy(g.speed_cap * 2.6, g.speed_cap * 1.3));
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),
                 Gradient::radial(Vec2::ZERO, 1.0)
-                    .stop(0.0, Color::srgb8(0, 0, 0, 240))
-                    .stop(0.62, Color::srgb8(0, 0, 0, 215))
+                    .stop(0.0, Color::BLACK.with_alpha(0.6))
+                    .stop(0.6, Color::BLACK.with_alpha(0.4))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
         let mut style = TextStyle::new(numerals, g.speed_cap).paint(pal.roles.ink).tabular();
         style.slant = NUMERAL_SLANT;
         let v = self.readouts.speed_shown;
-        p.number(g.speed, v, digits(v), &style, None);
-        // The unit sits over the sky and the rings, so it is brighter than the other static
-        // labels (the glance gate's 4.5:1 for a data label; a small area, named in the handover).
+        let box_ = p.number(g.speed, v, digits(v), &style, None);
         let unit = TextStyle::new(self.faces.labels, g.speed_unit_cap)
-            .paint(static_ink(pal.roles.ink, SPEED_UNIT_LUMA))
+            .paint(static_ink(pal.roles.ink, STATIC_LUMA))
             .tracking(0.04)
-            .align(Align::Left, VAlign::CapMiddle);
+            .align(Align::Center, VAlign::CapMiddle);
         p.text(g.speed_unit, speed_unit(self.drive.speed_unit), &unit);
+        let ink = static_ink(pal.roles.ink, STATIC_LUMA * 0.8);
+        let gap = (box_.width() * 0.5 + 22.0).max(60.0);
+        for sx in [-1.0_f32, 1.0] {
+            let (a, b) = (sx * gap, sx * g.line_half);
+            p.fill(
+                &Shape::rect(Rect::from_points(
+                    vec2(a.min(b), g.line_y - 0.9),
+                    vec2(a.max(b), g.line_y + 0.9),
+                )),
+                Gradient::linear(vec2(a, 0.0), vec2(b, 0.0))
+                    .stop(0.0, Color::TRANSPARENT)
+                    .stop(0.25, ink)
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+        }
     }
 
-    /// The rpm readout in the tunnel floor.
+    /// The rpm figure in the tunnel floor, held by 100, on a soft dark pool, its unit under it.
     fn draw_rpm(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
-        let mut style = TextStyle::new(numerals, g.rpm_cap).paint(pal.roles.ink).tabular();
+        p.scoped(|p| {
+            p.translate(g.rpm + vec2(0.0, 10.0));
+            p.transform(&Affine::scale_xy(g.rpm_cap * 2.8, g.rpm_cap * 1.3));
+            p.fill(
+                &Shape::circle(Vec2::ZERO, 1.0),
+                Gradient::radial(Vec2::ZERO, 1.0)
+                    .stop(0.0, Color::BLACK.with_alpha(0.55))
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+        });
+        let mut style = TextStyle::new(numerals, g.rpm_cap).paint(pal.roles.ink.intensity(0.9)).tabular();
         style.slant = NUMERAL_SLANT;
-        let v = (self.readouts.rpm_shown / 10) * 10;
+        let v = (self.readouts.rpm_shown / 100) * 100;
         let cells = if v >= 10_000 { 5 } else { 4 };
         p.number(g.rpm, v, cells, &style, None);
+        let glow = smoothstep(ROAD_GLOW_FROM, 1.0, self.drive.fill);
         let unit = TextStyle::new(self.faces.labels, g.unit_cap)
-            .paint(static_ink(pal.roles.ink, STATIC_LUMA))
-            .tracking(0.04);
+            .paint(static_ink(pal.roles.ink, STATIC_LUMA).lerp(pal.roles.ink, glow))
+            .tracking(0.04)
+            .align(Align::Center, VAlign::CapMiddle);
         p.text(g.rpm_unit, "rpm", &unit);
     }
-}
-
-/// The gears above and below `gear` in the selector stack (R, N, 1 to 10), blank past the ends.
-fn neighbours(gear: Gear) -> (&'static str, &'static str) {
-    const ORDER: [&str; 12] = ["R", "N", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-    let i = match gear {
-        Gear::Reverse => 0,
-        Gear::Neutral => 1,
-        Gear::Forward(n) => usize::from(n.clamp(1, 10)) + 1,
-    };
-    let up = ORDER.get(i + 1).copied().unwrap_or("");
-    let down = if i == 0 { "" } else { ORDER[i - 1] };
-    (up, down)
 }
 
 /// How many digit cells `value` needs (1 to 5; a minus sign is not counted).
