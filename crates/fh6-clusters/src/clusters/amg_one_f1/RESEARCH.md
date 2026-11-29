@@ -8,6 +8,63 @@ Labels: **Cited** means read on 2026-11-28 from the linked page. **Computed** me
 
 **The headline gap, read first.** No text source opened describes what the ONE's driver display draws, and no picture could be looked at: every image URL returned a server error to the fetch tool and the shared web-fetch budget (100 calls an hour across all agents) ran out mid-session. The display's layout, rev-band form, typeface, colours, the shift-light count, colours and firing order therefore all stay **unconfirmed**. Step 1 must take frame grabs from the videos in section 2 before any layout work, as the brief's Risk line already demands. What this note gives is everything the text sources do confirm, the questions the frames must answer, and the ideas for what the game cannot send.
 
+## Step 1 by the dash thread (2026-11-29): the frames answer the headline gap
+
+The pre-research could not see a picture. The dash thread looked at the press photos the pre-build thread fetched into the Drive (`references\ref_01`, `ref_02`, `ref_05`: official press photos 22C0211_054 and _047, and the Carscoops copy of _047) at 1:1 and up to 6x crops, and took frames of the game's own ONE cockpit from a gameplay video (ref 12; saved as `mockups/AmgOneF1/refs/frame_game_*`, not committed: third-party video frames). The YouTube embeds refused to play (error 153) and the Nordschleife documentary (ref 14) shows no driver display in the parts looked at. Each point below is **Seen** (read off a picture, with the picture named) unless marked.
+
+| # | Question | Answer | Source |
+|---|---|---|---|
+| F1 | Screen aspect, housing | About 1.75:1 inside a thin satin-metal frame with small corner radii; the frame is a few px wide at the photo's scale and the screen face is a dark navy-black. The display stands free on a stalk above the dash wing. | Seen, ref_02 (6x crop), ref_05 |
+| F2 | Gear | The screen's centre, white, the largest figure on the screen (P at rest), between two thin bracket arcs `(` `)`. Each arc carries a small neighbour letter at its middle: R on the left arc, D on the right. A small selector row `R N D` sits above the gear. In the game's cockpit the gear reads `3` / `4` the same way. | Seen, ref_02, ref_05; game frames |
+| F3 | Rev counter | A straight horizontal scale across the whole top of the screen, numbered 1 to 9 in white under fine ticks, then a boxed red zone with 10 and 11 in red. The fill (game frames) is a thin-to-thick wedge that grows from the left along the scale, yellow-white in the game; at rest (ref_02) the rail is a thin blue-white line with a small yellow pointer at its left end beside `OFF`. | Seen, ref_02; game frames |
+| F4 | Speed | Bottom centre, under a shallow blue horizon curve: `0 km/h` (game: `148 km/h`), white, smaller than the gear. | Seen, ref_02; game frames |
+| F5 | Hybrid area | Left: a stack of three label-over-value rows on a soft blue panel: "HV battery charge level 100 %", "Engine oil temperature 22 °C", "HV battery temperature 28 °C". Right: a round meter of dotted ticks with a yellow segment and a short readout. | Seen, ref_02 |
+| F6 | Drive programs | The steering-wheel rotary shows `R+` on its own round screen (ref_01); the driver display itself showed no program name in the photos. Unconfirmed further. | Seen, ref_01 |
+| F7 | DRS / aero | A gold `DRS` button on the wheel; no DRS lamp is visible on the driver display in the photos. A yellow-framed message box "Selected mode only in drive range R and during active braking" appears top-left in ref_01, so the display does show mode messages (R14). | Seen, ref_01 |
+| F8 | Typeface, colours | A condensed sans for figures, mixed-case labels. Navy-black ground, white figures, **red perspective lines** that run down from both upper sides and turn inward to the horizon like the edges of a road seen from the cockpit, a blue horizon curve, red for the limiter zone, yellow for the pointer and the right meter. | Seen, ref_02 |
+| F9 | Shift lights | **12 round LEDs** in a straight row, set into the flat carbon top bar of the wheel (the bar between the two alcantara grips), centred on the wheel. Unlit they are pale grey domed lenses. In the game's cockpit they fill **left to right, green first, then red** (4 green lit at mid revs). The real lit colours were not seen; the green-then-red order and the 12 count are the game's and the photo's. | Seen, ref_01 (12 counted on two crops), game frames |
+| F10 | Pre-heat | Not seen. | — |
+| F11 | Game copies the real screen | Yes: the game's ONE cockpit has the same top scale with the red 10–11 zone, the bracketed centre gear, the bottom speed, a round right meter and a left text block (a lap timer there). | Seen, game frames |
+
+**What this changes against the pre-research.**
+- 15 LEDs (the F1 benchmark) becomes **12**, the real count. The steps of section 4 are recomputed below.
+- The rim is **straight**, the flat top of the yoke, not an arc: the brief's "780 px arc" becomes a straight carbon bar. The brief's word "arc" was a guess; the real display leads.
+- The rev band is the real ONE's **straight top scale with a boxed red zone**, numbered from the car's own maximum, and its fill is the game's **tapered wedge**.
+- The left and right blocks keep the real forms (three label/value rows on the left, a round dotted meter on the right) and get telemetry the game sends (section 5 below).
+
+**Twelve LEDs, recomputed (Computed).** Spread evenly from stage 1 (0.75 of shift rpm) to the shift rpm, LED *k* (1..12) lights at `shift × (0.75 + 0.25 × k / 12)`. On the ONE (shift 10,670): 8,224, 8,447, 8,669, 8,891, 9,113, 9,336, 9,558, 9,780, 10,002, 10,225, 10,447, 10,670 rpm (step 222.3). On the diesel (shift 4,365): step 90.9 rpm, narrower than the 120 rpm off-hysteresis, so a falling pull may hold one LED more than a rising one, which is correct hysteresis (as section 4 already says for 15).
+
+**Groups (our reading, F1 convention plus the game's order).** LEDs 1–4 `go` (green), 5–8 the palette's `warning` (red), 9–12 `shift` (blue, the F1 "shift now" colour); at the shift rpm all twelve take `shift`; on the limiter only the row strobes. Colour is never the only cue: the count lit from the left carries the stage.
+
+**The dash's factory palette (my call).** The packet's car decides the host's factory palette (Mercedes-AMG teal for the ONE itself). The AMG rule wants red as this dash's default, so while the OSD colour mode is Factory (`AutoBrand`), and in the previews, the dash draws with its own palette: primary AMG red, secondary cool grey, accent white, shift F1 blue. Custom, Random and a chosen Brand palette replace it role for role. No shared code changes.
+
+### Original ideas for what the game cannot send (the AMG rule), as chosen for the board
+
+| Real slot (F5) | Replaced by (telemetry it reads) | Why it suits the ONE |
+|---|---|---|
+| HV battery charge / oil temp / HV battery temp (left text stack) | **Torque** (derived: P × 60 ÷ (2π × rpm), from verified power and rpm), **Boost** (verified), **0–100** time of the last run (derived from verified speed and the packet timestamp) | Same three-row form; torque is the number the four EFC modes reshape, boost is the turbo half of the hybrid, 0–100 is the ONE's headline figure (2.9 s) |
+| Round hybrid meter (right) | **Power ring**: current power as a share of the highest this car reached this session (learned live, reset on car change), value in kW or hp in the middle | The same dotted round meter; it reads as "how much of the push is in use", the job the hybrid meter does |
+| Bottom bars (left `100…0`, right `0…`) | **Brake** (left) and **throttle** (right) bars | Same two bars at the same place; pedal traces are in the brief |
+| Red perspective lines and blue horizon | Kept as the **road funnel**: the red lines stay steady and dim (burn-in cap); between them faint rungs stream toward the driver at the car's speed | The real screen's own motif made live, never a fake value |
+| Drive-program / DRS | Not drawn (no field). The `FLAT` marker idea (D1) is kept for a later round, not this build | Scope; nothing is invented |
+
+## Five-golden inspection (2026-11-29)
+
+Looked at `LiquidGlass_02_mid_cruise`, `PorscheAnalog_02_mid_cruise`, `BoschDdu_03_redline_strobe`, `Gt7HoodPro_hood_03_redline_strobe` and `RetroCyber_02_mid_cruise`:
+- **BoschDdu** (same family): the bar for this dash's discipline. Tabular figures on a strict grid, labels at 25–30% of value height, lamps lens-capped, one housing. What this dash must not copy: its hooded body and the outside LED columns; the ONE has no body around the LEDs, only the wheel bar.
+- **Gt7HoodPro**: dark-until-alert strip and the plain, boxless figures; the ONE's top scale should read as cleanly.
+- **PorscheAnalog**: hardware depth comes from Blender plates at full strength; the carbon bar with its lens cups must read as an object, not a stroke.
+- **LiquidGlass**: true-black separation between floating pieces; this dash's pieces (bar, scale, gear pod, blocks) float the same way.
+- **RetroCyber**: a period cavity done as hardware; not relevant to the look, relevant to the rule that a display reads as a device.
+
+## Kit and prebuild reuse gate (pre-Penpot, KPR1–KPR5)
+
+- `KPR1`: yes. `assets/clusters/amg_one_f1/prebuild/manifest.json` lists `carbon_twill_rim` (Blender swatch, 4096, + normal and rmh) and `antiglare_matte_grain` (computed, 4096 master); Drive `amg_one_f1\prebuild\` holds both masters and the sheet; `comfyui\hero_antiglare_matte_grain_seam_00001_.png` is also there. The kit leaves the housing, the bar and the LED caps to this thread.
+- `KPR2`: yes. Kit mapping: `fh6_kit::Hysteresis` (speed, torque, boost, power and timer digits), `StrobeClock` + `Strobe::LIMITER` / `Strobe::breath` (the row only), `Spring` (rev fill, power ring), `Shape::round_rect` / `arc` / `Polyline` in chunks of ≤ 8 segments (funnel lines), `Gradient` (lens optics, wedge), `TextStyle` tabular figures, `logo::CarLogo` through `input.logo`, `Images` for the Blender plates. No glass, fluid, particles or mesh: the Race Dash family has none.
+- `KPR3`: yes. Reused: `common::shift::draw_pod` (lens optics, round jewel shape), `common::hero_gear::HeroGear` (gear motion), `common::speed::TabularSpeed`, `common::label::{logo_zone, micro_label}`, `common::race::draw_fixed` (fixed-point figures), `common::bezel::level_alpha` with `housing::shown` (the optional housing), `review::sequence_frame` through the harness. Not reused: `ShiftLights`' outside-in fill, because the real ONE fills left to right in three colour groups (its own small fill logic over `draw_pod`, as `BoschDdu`'s `TopLeds` does).
+- `KPR4`: planned for steps 3–4: the hero library's `Scene` over `Frame::envelope(&frame::COCKPIT)`, `mat::carbon` with the prebuilt `carbon_twill_rim` swatch, `mat::alcantara` with this thread's ComfyUI alcantara tile, `Part::extrude` for the bar, LED cups as recessed `Part::dome` lenses, the housing as a `Part::bezel` in a bead-blasted aluminium (see LIBRARY GAP above).
+- `KPR5`: departures: (1) own left-to-right fill over `draw_pod`, as above; (2) the dash's own factory palette under `AutoBrand` (constants in `mod.rs`, documented); (3) one match arm added to the shared `housing::default_for` (`Some(false)`), the documented way a dash gets the OSD housing toggle (DESIGN_BAR §2).
+
 ## Deliberate changes (the AMG rule: read first)
 
 These hold whatever the frames show ([CATALOG.md, The five AMG dashes](../../../../../program/phases/07-cluster-factory/CATALOG.md#the-five-amg-dashes); shared notes in `amg_mbux_superscreen/RESEARCH.md`, branch `claude/project-thread-aig4a0`, "Shared AMG MBUX notes").
