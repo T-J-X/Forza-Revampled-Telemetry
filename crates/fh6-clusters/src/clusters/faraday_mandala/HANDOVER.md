@@ -66,3 +66,7 @@ Likeliest reason: the dish reads as a decorative pattern rather than a live inst
   9. Speed digits thin next to the heavy gear: the family's light speed face (contrast 9–10.5:1 at the glance gate); kept.
   10. The lone "0" sits right of centre over "MPH": the tabular three-cell field; kept.
   11. The lip reads as a plain drawn ring at composite scale: checked with the technical artist's seat.
+
+## Work log
+- **Paused (usage staggering, coordinator and design staffing).** Stopped after the cold reviewer's run at the direction check. Head ac39f6b. Nothing queued on any GPU lane; Penpot copy released; the six panel seats were stopped before answering, so the direction-check panel has not run.
+- **Next step on resume:** (1) check that the `redline arc (shift rpm to max)` shape landed on the 4 Penpot boards (sent through penpot-2 under load) and add a notes line; (2) the code fixes listed under "Cold reviewer" above: key light at 66° with `KEY_SHARE` 0.2 and a dimmer ring, the arc colour from the held rpm against `shift_rpm`, the redline arc R 247; (3) re-render under gpu-lock and re-measure; (4) run the six-lead panel and its checker at the direction check and post `DIRECTION CHECK FaradayMandala`. Cargo only in Group B windows (:10–:19, :40–:49 UTC), `CARGO_BUILD_JOBS=2`, target `E:\fh6-targets\slot-3`.
