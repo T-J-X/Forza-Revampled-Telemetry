@@ -81,7 +81,7 @@ const TILE_PX: f32 = 3000.0;
 mod g {
     /// Yoke: top edge half width and y, the shoulder line, the outer half width, the lower
     /// corner y, the bottom half width and y.
-    pub const YOKE: [f32; 7] = [560.0, -300.0, -196.0, 700.0, 120.0, 520.0, 212.0];
+    pub const YOKE: [f32; 7] = [560.0, -300.0, -196.0, 700.0, 120.0, 520.0, 238.0];
     /// Corner fillet of the yoke outline.
     pub const YOKE_FILLET: f32 = 26.0;
     /// The OLED window (x0, y0, x1, y1) and its corner radius.

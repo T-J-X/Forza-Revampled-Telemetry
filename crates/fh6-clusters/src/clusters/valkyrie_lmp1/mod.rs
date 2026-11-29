@@ -50,7 +50,8 @@
 //!
 //! | Zone | Element | Geometry |
 //! |---|---|---|
-//! | Z5 | wheel face | x ±560 at y −300, ±700 from −196 to 120, ±520 at 212 |
+//! | Z5 | wheel face | x ±560 at y −300, ±700 from −196 to 120, ±520 at 238 |
+//! | Z5 | chin | the car's logo zone x ±90, y 203..231; the custom name x −360..−120, y 205..229 (cockpit only) |
 //! | Z5 | window | x ±470, y −214..192, r 28; opaque black |
 //! | Z1 | partition + eight pods | x ±408, y −286..−240; pods 76 × 30 at x −350 + 100·i, y −263 |
 //! | Z1 | shoulder singles | (±560, −263), 76 × 30 |
@@ -69,15 +70,17 @@
 //! that scale into the hood envelope.
 use crate::common::bezel::{level_alpha, on_screen};
 use crate::common::hero_gear::HeroGear;
+use crate::common::label::{logo_zone, LogoVariant};
 use crate::common::race::{AlarmColumn, AlarmLamp, AlarmSide};
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
+use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, LayerOptions, Layout, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, View,
+    ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke,
+    TextStyle, TickRing, Tokens, VAlign, Vec2, View,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
@@ -178,11 +181,21 @@ mod g {
         vec2(560.0, -300.0),
         vec2(700.0, -196.0),
         vec2(700.0, 120.0),
-        vec2(520.0, 212.0),
-        vec2(-520.0, 212.0),
+        vec2(520.0, 238.0),
+        vec2(-520.0, 238.0),
         vec2(-700.0, 120.0),
         vec2(-700.0, -196.0),
     ];
+    /// The chin under the window: the car's logo zone, centred as the real wheel's badge.
+    pub const LOGO: Rect = Rect {
+        min: vec2(-90.0, 203.0),
+        max: vec2(90.0, 231.0),
+    };
+    /// The chin's custom-name zone, left of the logo (BoschDdu's chin order).
+    pub const NAME: Rect = Rect {
+        min: vec2(-360.0, 205.0),
+        max: vec2(-120.0, 229.0),
+    };
     /// The window and its corner radius.
     pub const WINDOW: Rect = Rect {
         min: vec2(-470.0, -214.0),
@@ -328,6 +341,8 @@ struct Faces {
     digits: FontId,
     label: FontId,
     role_display: FontId,
+    /// The wordmark face (the frame's `wide` role) for the chin.
+    wide: FontId,
 }
 
 /// The engineer trace: throttle, brake and steer (−1..1), sampled at a fixed rate into a ring.
@@ -497,6 +512,10 @@ pub struct ValkyrieLmp1 {
     /// The wheel face is drawn (the OSD's Housing row); off, the screen and the lights float on
     /// black.
     face: bool,
+    /// The frame's logo (the driven car's brand image or name, else the custom name).
+    logo: Logo,
+    /// The custom name alone, for the chin's name zone (kept in step with `logo`).
+    name: Logo,
 }
 
 impl ValkyrieLmp1 {
@@ -511,6 +530,7 @@ impl ValkyrieLmp1 {
             digits: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             role_display: display,
+            wide: setup.fonts.role(FontRole::Wide),
         };
         let mut load = |rel: &str| {
             setup.assets.and_then(|a| {
@@ -551,6 +571,8 @@ impl ValkyrieLmp1 {
             envelopes: [t.layout.cockpit_envelope, t.layout.hood_envelope],
             tracking: t.type_scale.label_tracking,
             face: true,
+            logo: Logo::default(),
+            name: Logo::default(),
         }
     }
 
@@ -590,6 +612,12 @@ impl Cluster for ValkyrieLmp1 {
             self.faces.digits = input.fonts.display;
             self.faces.role_display = input.fonts.display;
         }
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
+            // The host empties the logo when `ShowLogo` is off, so the name goes with it.
+            self.name.custom_name.clone_from(&input.logo.custom_name);
+        }
+        self.faces.wide = input.fonts.wide;
 
         self.light.update(sig.g_lat, dt);
         self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
@@ -664,6 +692,7 @@ impl Cluster for ValkyrieLmp1 {
             p.scoped(|p| {
                 p.translate(vec2(par / scale, 0.0));
                 self.draw_encoders(p, &pal);
+                self.draw_chin(p, &pal);
             });
         });
     }
@@ -1071,6 +1100,46 @@ impl ValkyrieLmp1 {
 
     /// The encoders' data arcs and labels: pedals (throttle outer, brake inner) on the left,
     /// power share on the right.
+    /// The chin under the window: the driven car's logo centred (image, else brand name, else
+    /// the custom name), and the custom name in its own zone on the left when the logo zone is
+    /// not already showing it. Both are printed at the labels' level, over the face or, with the
+    /// housing off, over clear pixels at the same brightness. Nothing shows in the logo zone while
+    /// the car's logo loads. The hood view keeps a logo image only: a wordmark at 0.7 scale would
+    /// be under the size floor.
+    fn draw_chin(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let level = level_alpha(LABEL_ALPHA, self.face);
+        if self.view == View::Hood {
+            if let Some(image) = self.logo.image {
+                // The image alone (empty names allocate nothing), so no wordmark stands in.
+                let only = Logo {
+                    image: Some(image),
+                    ..Logo::default()
+                };
+                p.scoped(|p| {
+                    p.set_opacity(level);
+                    logo_zone(p, g::LOGO, &only, self.faces.wide, LogoVariant::Full, pal);
+                });
+            }
+            return;
+        }
+        let loading = self.logo.loading;
+        // Without a logo image or brand the logo zone shows the custom name itself: never twice.
+        let zone_shows_name = !loading && self.logo.image.is_none() && self.logo.brand_name.trim().is_empty();
+        p.scoped(|p| {
+            p.set_opacity(level);
+            if !zone_shows_name {
+                let style = LogoStyle {
+                    text: pal.roles.ink_label.into(),
+                    ..LogoStyle::new(self.faces.wide)
+                };
+                fh6_kit::logo::draw(p, g::NAME, &self.name, &style);
+            }
+            if !loading {
+                logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
+            }
+        });
+    }
+
     fn draw_encoders(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let start = deg(g::ARC_START);
@@ -1191,6 +1260,24 @@ mod tests {
             fc.min.y > g::UNIT.y + g::UNIT_CAP + 4.0,
             "friction circle below the unit"
         );
+        // The chin's zones sit on the face under the window's bezel, inside the yoke's bottom
+        // edge and both envelopes, and never overlap.
+        let bottom = g::YOKE[4];
+        for z in [g::LOGO, g::NAME] {
+            assert!(z.min.y > g::WINDOW.max.y + g::BEZEL, "{z:?} under the bezel");
+            assert!(
+                z.max.y < bottom.y && z.max.x.abs().max(z.min.x.abs()) < bottom.x,
+                "{z:?} on the chin"
+            );
+            assert!(
+                env.contains(z.min) && env.contains(z.max),
+                "{z:?} in the cockpit envelope"
+            );
+            assert!(hood.contains(z.min * HOOD_SCALE) && hood.contains(z.max * HOOD_SCALE));
+        }
+        const { assert!(g::NAME.max.x < g::LOGO.min.x, "name zone left of the logo") };
+        // The wordmark in each zone stays over the 17.7 px reading floor in the cockpit view.
+        assert!(g::LOGO.height() >= 17.7 && g::NAME.height() >= 17.7);
     }
 
     #[test]
