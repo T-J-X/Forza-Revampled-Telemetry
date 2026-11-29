@@ -11,7 +11,7 @@ Create aesthetically beautiful interfaces by following proven design principles 
 
 Use when:
 - Building or designing user interfaces
-- Analyzing designs from inspiration websites (Dribbble, Mobbin, Behance)
+- Analyzing designs from inspiration websites (Dribbble, Behance)
 - Generating design images and evaluating aesthetic quality
 - Implementing visual hierarchy, typography, color theory
 - Adding micro-interactions and animations
@@ -47,7 +47,7 @@ Elevate with narrative elements—parallax effects, particle systems, thematic c
 **Purpose**: Extract design guidelines from inspiration websites.
 
 **Steps**:
-1. Browse inspiration sites (Dribbble, Mobbin, Behance, Awwwards)
+1. Browse inspiration sites (Dribbble, Behance, Awwwards)
 2. Use the built-in browser to capture full-screen screenshots (not full page)
 3. Analyze the screenshots yourself and extract:
    - Design style (Minimalism, Glassmorphism, Neo-brutalism, etc.)
