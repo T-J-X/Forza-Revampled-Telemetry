@@ -7,7 +7,9 @@ use crate::color::Color;
 use crate::images::Images;
 use crate::math::{finite_or, note_repair, vec2, Affine, Rect, Vec2};
 use crate::mesh::{MeshCmd, MeshDraw};
-use crate::paint::{BlendMode, Environment, GradientKind, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread};
+use crate::paint::{
+    BlendMode, Environment, GradientKind, Grooves, ImageId, ImageWrap, OpticalGlass, Paint, Refraction, Spread,
+};
 use crate::palette::Palette;
 use crate::scene::{
     pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
@@ -735,6 +737,8 @@ pub(crate) mod optic_flag {
     pub const STANDING: u32 = 2;
     /// The next record holds a ring light ([`super::extra_record`]).
     pub const RING: u32 = 4;
+    /// The next record holds a brushed finish ([`super::extra_record`]).
+    pub const BRUSHED: u32 = 8;
 }
 
 /// Largest wavenumber the shader takes (radians per local unit; a wavelength of 0.1 px), and
@@ -748,12 +752,14 @@ const MAX_WAVE_AMPLITUDE: f32 = 1.0e4;
 /// the wave count; `g0` = centre, wavenumber, still radius; `g1.x` = still width; `colors[i]` =
 /// unit direction, amplitude and phase of wave `i` (at most [`crate::MAX_STANDING_WAVES`], so
 /// `colors[6]` and `colors[7]` are free); `colors[6]` = the ring's angle off axis, half width,
-/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance. The
+/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance; `g2` = the
+/// brushed finish's roughness along and across the grooves, the grooves' mode (0 along the
+/// outline, 1 fixed, 2 concentric, 3 radial) and fixed angle, `g3.xy` its centre. The
 /// wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and [`MAX_WAVE_AMPLITUDE`].
 fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
     let standing = gl.standing.is_active();
     let ring = gl.ring.is_active();
-    if !standing && !ring {
+    if !standing && !ring && gl.brushed.is_none() {
         return (None, 0);
     }
     let mut g: GpuPaint = bytemuck::Zeroable::zeroed();
@@ -795,6 +801,22 @@ fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
             finite_or(r.radiance[2], 0.0).max(0.0),
             0.0,
         ];
+    }
+    if let Some(b) = gl.brushed {
+        flags |= optic_flag::BRUSHED;
+        let (mode, angle, centre) = match b.grooves {
+            Grooves::AlongOutline => (0.0, 0.0, Vec2::ZERO),
+            Grooves::Fixed(a) => (1.0, finite_or(a, 0.0), Vec2::ZERO),
+            Grooves::Concentric(c) => (2.0, 0.0, c),
+            Grooves::Radial(c) => (3.0, 0.0, c),
+        };
+        g.g2 = [
+            finite_or(b.along, 0.06).clamp(0.02, 1.0),
+            finite_or(b.across, 0.06).clamp(0.02, 1.0),
+            mode,
+            angle,
+        ];
+        g.g3 = [finite_or(centre.x, 0.0), finite_or(centre.y, 0.0), 0.0, 0.0];
     }
     (Some(g), flags)
 }
