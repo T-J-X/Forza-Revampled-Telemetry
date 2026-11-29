@@ -128,7 +128,7 @@ impl UTube {
     }
 
     /// Adds `impulse` to the slope's rate: a knock that sets the surface swinging.
-#[cfg(test)]
+    #[cfg(test)]
     pub fn kick(&mut self, impulse: f32) {
         self.rate += finite(impulse);
     }
@@ -316,7 +316,7 @@ impl Drips {
 
     /// Extra mercury in the pool (px³).
     #[must_use]
-#[cfg(test)]
+    #[cfg(test)]
     pub fn pool(&self) -> f32 {
         self.pool
     }
@@ -440,7 +440,11 @@ pub fn star_mode(rpm: f32, idle_rpm: f32, cylinders: i32) -> u32 {
         let f = drive_hz(rpm, cylinders);
         MODE_K * f * f
     } else {
-        let idle = if idle_rpm.is_finite() && idle_rpm >= 100.0 { idle_rpm } else { 800.0 };
+        let idle = if idle_rpm.is_finite() && idle_rpm >= 100.0 {
+            idle_rpm
+        } else {
+            800.0
+        };
         24.0 * (rpm / idle) * (rpm / idle)
     };
     let x = mode_root(c);
@@ -448,7 +452,11 @@ pub fn star_mode(rpm: f32, idle_rpm: f32, cylinders: i32) -> u32 {
     let freq = |n: f32| (n * (n * n - 1.0)).max(0.0).sqrt();
     let target = c.sqrt();
     // A tie (a three-cylinder at 900 rpm sits halfway) takes the lower mode.
-    let n = if (freq(hi) - target).abs() < (target - freq(lo)).abs() - 1e-3 { hi } else { lo };
+    let n = if (freq(hi) - target).abs() < (target - freq(lo)).abs() - 1e-3 {
+        hi
+    } else {
+        lo
+    };
     (n as u32).clamp(MIN_MODE, MAX_MODE)
 }
 
@@ -505,13 +513,15 @@ impl ModeLadder {
 /// The film's index (an oil, `RESEARCH.md`).
 pub const OIL_N: f32 = 1.47;
 /// Jeffreys' constant μ L ÷ ρ g of the drop's film (nm² s): with s the share of the way down the
-/// drop (0..1) and t in seconds, h = √(K s ÷ t) runs from 900 nm at t = 0.25 s to 100 nm at
-/// t = 20.25 s at the far side.
+/// drop (0..1) and t in seconds, h = √(K s ÷ t) runs from 900 nm at t = 0.25 s to 300 nm at
+/// t = 2.25 s at the far side.
 pub const JEFFREYS_K: f32 = 202_500.0;
 /// The film's age is never taken under this (s): a film just renewed is at its thickest.
 pub const FILM_T_MIN: f32 = 0.25;
-/// The film stops draining at this age (s): idle is still.
-pub const FILM_T_MAX: f32 = 20.25;
+/// The film stops draining at this age (s), so idle is still: the drop is never still enough
+/// for its film to drain past first-order colour (300 nm at the far side; under about 150 nm a
+/// film on a metal shows no colour, `docs/specs/optics.md` §9), as motion keeps renewing it.
+pub const FILM_T_MAX: f32 = 2.25;
 
 /// The film's thickness (nm) a share `s` of the way down the drop along the felt gravity, `t`
 /// seconds after it was renewed, under a felt gravity `g_rel` times g: Jeffreys,
@@ -546,7 +556,10 @@ impl Cx {
     }
     fn div(self, o: Self) -> Self {
         let d = (o.re * o.re + o.im * o.im).max(1e-20);
-        Self::new((self.re * o.re + self.im * o.im) / d, (self.im * o.re - self.re * o.im) / d)
+        Self::new(
+            (self.re * o.re + self.im * o.im) / d,
+            (self.im * o.re - self.re * o.im) / d,
+        )
     }
     fn norm2(self) -> f32 {
         self.re * self.re + self.im * self.im
@@ -764,7 +777,6 @@ mod tests {
         assert!(d.pool() < 1e-3, "{}", d.pool());
     }
 
-
     // ---------------------------------------------------------------- the catalog row's film
 
     #[test]
@@ -776,7 +788,11 @@ mod tests {
         }
         // And the 546 nm conductor Fresnel agrees with the film at zero thickness.
         let (n, k) = index_from_permittivity(MERCURY_EPS.0, MERCURY_EPS.1);
-        assert!(close(film_reflectance(OIL_N, 0.0, n, k, 1.0, 546.0), mercury_reflectance(1.0), 1e-4));
+        assert!(close(
+            film_reflectance(OIL_N, 0.0, n, k, 1.0, 546.0),
+            mercury_reflectance(1.0),
+            1e-4
+        ));
     }
 
     #[test]
@@ -786,9 +802,11 @@ mod tests {
         let r = |d: f32| film_reflectance(OIL_N, d, 1.333, 0.0, 1.0, 550.0);
         let quarter = 550.0 / (4.0 * OIL_N);
         assert!(close(quarter, 93.54, 0.01));
-        let peak = (0..=2000)
-            .map(|i| i as f32 * 0.1)
-            .fold((0.0_f32, 0.0_f32), |(bd, br), d| if r(d) > br { (d, r(d)) } else { (bd, br) });
+        let peak =
+            (0..=2000).map(|i| i as f32 * 0.1).fold(
+                (0.0_f32, 0.0_f32),
+                |(bd, br), d| if r(d) > br { (d, r(d)) } else { (bd, br) },
+            );
         assert!(close(peak.0, quarter, 0.15), "first peak at {}", peak.0);
     }
 
@@ -812,14 +830,33 @@ mod tests {
     fn jeffreys_film_halves_in_four_times_the_time_and_grows_root_two_down_twice_as_far() {
         let h = film_thickness(0.5, 2.0, 1.0);
         assert!(close(film_thickness(0.5, 8.0, 1.0), h * 0.5, 1e-3));
-        assert!(close(film_thickness(1.0, 2.0, 1.0), h * core::f32::consts::SQRT_2, 1e-3));
+        assert!(close(
+            film_thickness(1.0, 2.0, 1.0),
+            h * core::f32::consts::SQRT_2,
+            1e-3
+        ));
         // The constants: 900 nm just after a renewal and 100 nm 20 s later at the far side.
         assert!(close(film_thickness(1.0, FILM_T_MIN, 1.0), 900.0, 0.5));
-        assert!(close(film_thickness(1.0, FILM_T_MAX, 1.0), 100.0, 0.5));
+        assert!(close(film_thickness(1.0, FILM_T_MAX, 1.0), 300.0, 0.5));
         // A zero thickness at the top of the film, and stronger felt gravity drains it faster.
         assert_eq!(film_thickness(0.0, 1.0, 1.0), 0.0);
         assert!(film_thickness(1.0, 1.0, 2.0) < film_thickness(1.0, 1.0, 1.0));
         assert!(film_thickness(f32::NAN, f32::INFINITY, 0.0).is_finite());
+    }
+
+    #[test]
+    fn a_drained_film_still_shows_first_order_colour_across_the_drop() {
+        // At its stop age the film's tint (relative to the bare metal) still parts its channels
+        // by a fifth or more somewhere down the drop: the bands never fade to grey at idle.
+        let bare = film_rgb(0.0, 1.0);
+        let widest = (1..=7)
+            .map(|i| {
+                let r = film_rgb(film_thickness(i as f32 / 7.0, FILM_T_MAX, 1.0), 1.0);
+                let t: [f32; 3] = core::array::from_fn(|c| r[c] / bare[c]);
+                t.iter().copied().fold(f32::MIN, f32::max) - t.iter().copied().fold(f32::MAX, f32::min)
+            })
+            .fold(0.0, f32::max);
+        assert!(widest >= 0.2, "widest channel spread {widest}");
     }
 
     // ---------------------------------------------------------------- star modes

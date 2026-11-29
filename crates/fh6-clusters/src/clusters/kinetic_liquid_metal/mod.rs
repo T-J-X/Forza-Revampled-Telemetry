@@ -34,7 +34,7 @@
 //! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 136, tips ≤ R 186 | 4 (figure) |
 //! | G | lateral and longitudinal G in hundredths | x −560, y −60 and 50 | cap 50 | 4 |
 //! | Brake | a slim column of the metal | x −632, y −120..100 | 16 wide | 4 |
-//! | Slip | body slip, `caution` above 8° | right edge x 670, y 120 | cap 44 | 4 |
+//! | Slip | body slip, `caution` above 8° | right edge x 670, y 128 | cap 52 | 4 |
 //! | Logo | the car's logo or the custom name | (−560, 150) | 200 × 50 | 5 |
 //!
 //! Draw order: the track and collar plate (dimmed under the static-luminance cap), the etched
@@ -57,7 +57,7 @@ use fh6_kit::optics::Conductor;
 use fh6_kit::{
     vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gradient, Hysteresis,
     ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Outline, Painter, Palette, Piece, Rect, Shape,
-    Signals, Spring, StackStr, Stroke, Strobe, TextStyle, Tokens, VAlign, Vec2,
+    Signals, Spring, StackStr, Strobe, Stroke, TextStyle, Tokens, VAlign, Vec2,
 };
 use physics::{Drips, ModeLadder, UTube};
 
@@ -70,8 +70,11 @@ const CENTER: Vec2 = vec2(0.0, -24.0);
 const BOSS_R: f32 = 84.0;
 /// See [`BOSS_R`].
 const COLLAR_R: f32 = 100.0;
-/// The drop's body radius at rest.
+/// The radius of the drop's crests at rest with no depth (the points reach past it).
 const DROP_R: f32 = 136.0;
+/// The drop's body radius at rest: the bottom of the hollows between the points. It covers the
+/// collar on every side at the largest slide.
+const VALLEY_R: f32 = 118.0;
 /// No point of the drop reaches further from the centre than this: it stays clear of the
 /// numerals (r 192 less half their cap).
 const TIP_MAX: f32 = 176.0;
@@ -121,7 +124,7 @@ const UNIT_Y: f32 = 58.0;
 /// Slip: cap-middle line and cap.
 const SLIP_Y: f32 = 128.0;
 /// See [`SLIP_Y`].
-const SLIP_CAP: f32 = 44.0;
+const SLIP_CAP: f32 = 52.0;
 /// The G figures: left edge, lines and cap.
 const LEFT_X: f32 = -560.0;
 /// See [`LEFT_X`].
@@ -154,7 +157,7 @@ const MORPH_S: f32 = 0.25;
 /// The points' depth (share of the body radius) at no throttle and how much full throttle adds
 /// (the electrocapillary tension falls under power), and what the limiter adds as the points
 /// finger.
-const AMP_IDLE: f32 = 0.05;
+const AMP_IDLE: f32 = 0.10;
 /// See [`AMP_IDLE`].
 const AMP_THROTTLE: f32 = 0.13;
 /// See [`AMP_IDLE`].
@@ -202,9 +205,11 @@ const SMOOTH: f32 = 10.0;
 /// Smooth-union blend of the drop's body and points: wider than the family's 8–12 px, so the
 /// hollows between the points round off as a liquid's do and the star never reads as a cog.
 const SMOOTH_DROP: f32 = 26.0;
-/// The drop's dome: it rises this share of its radius at the middle (a galinstan puddle of
-/// R 6.08 mm stands about 2 ℓ_c, 5.5 mm, tall: `RESEARCH.md`).
-const DOME_RISE: f32 = 0.55;
+/// The drop's cross-section, shared by every piece: its top stands this high over a rounded
+/// edge this wide, so the visible ring between the collar and the crests is all curved edge.
+const PUDDLE_H: f32 = 40.0;
+/// See [`PUDDLE_H`].
+const PUDDLE_EDGE: f32 = 56.0;
 /// Radiance white stores in the studio environment map (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
 /// Static parts (track, ticks, rims, labels) show at most this relative luminance on black
@@ -526,7 +531,9 @@ impl KineticLiquidMetal {
 
     /// The felt gravity's strength in g.
     fn g_rel(&self) -> f32 {
-        vec2(self.a_lat, 1.0 + self.a_vert).length().max(physics::MIN_EFFECTIVE_G)
+        vec2(self.a_lat, 1.0 + self.a_vert)
+            .length()
+            .max(physics::MIN_EFFECTIVE_G)
     }
 
     /// The film's head-on reflectance at `nm`, relative to the bare metal (its tint, at most 1).
@@ -561,8 +568,15 @@ impl KineticLiquidMetal {
         let amp = (self.amp.value() + self.ring).clamp(0.0, 0.42);
         let fingers = self.cue.level();
         let body_c = CENTER + slide;
-        let body_r = DROP_R * (1.0 - BODY_GIVE * amp);
-        push(Piece::circle(body_c, body_r).dome(body_r * DOME_RISE, 0.0));
+        let body_r = VALLEY_R * (1.0 - BODY_GIVE * amp);
+        // Every piece of the drop shares one cross-section, so its height follows the merged
+        // outline alone and the surface has no crease where one piece takes over from another.
+        push(Piece::circle(body_c, body_r).section(PUDDLE_H, PUDDLE_EDGE, 0.0));
+        let depth = amp + 0.5 * AMP_LIMITER * fingers;
+        // The whole drop is scaled down together when its longest crest would pass TIP_MAX, so
+        // the lean's asymmetry survives the cap.
+        let longest = DROP_R * (1.0 + depth) * (1.0 + LEAN_BULGE * lean) + slide.length();
+        let fit = (TIP_MAX / longest).min(1.0);
         let sets = [(self.from_n, 1.0 - self.morph), (self.ladder.n, self.morph)];
         for (modes, share) in sets {
             if modes < 2 || share <= 0.01 {
@@ -570,28 +584,27 @@ impl KineticLiquidMetal {
             }
             let count = modes.min(physics::MAX_MODE) as usize;
             let pitch = TAU / count as f32;
-            // A point is as wide as its share of the rim allows; on the limiter it narrows into
-            // a finger.
-            let base_w = (0.5 * pitch * body_r).clamp(6.0, 52.0) * (1.0 - 0.35 * fingers);
-            let tip_r = (base_w * (0.55 - 0.25 * fingers)).max(4.0);
+            // A point takes about a third of its share of the rim, so the hollows between the
+            // points stay open; on the limiter it narrows into a finger.
+            let base_w = (0.36 * pitch * body_r).clamp(6.0, 44.0) * (1.0 - 0.35 * fingers);
+            let tip_r = (base_w * (0.5 - 0.2 * fingers)).max(4.0);
             for k in 0..count {
                 let a = -PI * 0.5 + pitch * k as f32;
                 let dir = Vec2::from_angle(a);
                 let bulge = 1.0 + LEAN_BULGE * lean * dir.dot(lean_dir);
-                let mut reach = DROP_R * (1.0 + (amp + 0.5 * AMP_LIMITER * fingers) * share) * bulge;
+                let mut crest = DROP_R * (1.0 + depth * share) * bulge;
                 if dir.y > 0.0 {
-                    reach *= 1.0 - flat * dir.y;
+                    crest *= 1.0 - flat * dir.y;
                 }
-                // The whole point, its round end included, stays inside TIP_MAX of the centre.
-                let reach = reach.min(TIP_MAX - slide.length() - tip_r);
+                let crest = (crest * fit).max(body_r + tip_r);
                 push(
                     Piece::new(Outline::Capsule {
-                        a: body_c + dir * (body_r * 0.45),
-                        b: body_c + dir * reach,
+                        a: body_c + dir * (body_r * 0.5),
+                        b: body_c + dir * (crest - tip_r),
                         radius_a: base_w * share.max(0.3),
                         radius_b: tip_r,
                     })
-                    .dome(body_r * DOME_RISE * 0.7, 0.0),
+                    .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
                 );
             }
         }
@@ -684,7 +697,8 @@ impl Cluster for KineticLiquidMetal {
         } else {
             finite(sig.rpm_rate)
         };
-        self.rev.update_tracking(self.rev_target, rate / sig.max_rpm.max(1.0), dt);
+        self.rev
+            .update_tracking(self.rev_target, rate / sig.max_rpm.max(1.0), dt);
 
         self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
         let over = self.strip.over_shift();
@@ -763,7 +777,8 @@ impl Cluster for KineticLiquidMetal {
 
         // The light: lateral G swings it; the metal's studio turns with it.
         self.light.update(sig.g_lat, dt);
-        self.metal.aim(self.light.angle(), input.tokens.optics.key_elevation, Vec2::ZERO);
+        self.metal
+            .aim(self.light.angle(), input.tokens.optics.key_elevation, Vec2::ZERO);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -853,7 +868,11 @@ impl KineticLiquidMetal {
             let major = (k * 500) % step == 0;
             let r0 = if major { TICK_IN } else { TICK_IN + 5.0 };
             p.fill(
-                &Shape::line(Vec2::polar(CENTER, r0, a), Vec2::polar(CENTER, TICK_OUT, a), if major { 2.5 } else { 1.5 }),
+                &Shape::line(
+                    Vec2::polar(CENTER, r0, a),
+                    Vec2::polar(CENTER, TICK_OUT, a),
+                    if major { 2.5 } else { 1.5 },
+                ),
                 ink,
             );
             if major {
@@ -884,9 +903,21 @@ impl KineticLiquidMetal {
         // The drop and the thread are separate blobs: each is evaluated only over its own
         // bounds (the thread's arc would otherwise make every pixel of it test every point).
         p.layer(LayerOptions::glass(0.0), |p| {
-            p.fill(&Shape::Blob { pieces, smooth: SMOOTH_DROP }, metal);
+            p.fill(
+                &Shape::Blob {
+                    pieces,
+                    smooth: SMOOTH_DROP,
+                },
+                metal,
+            );
             if !thread.is_empty() {
-                p.fill(&Shape::Blob { pieces: thread, smooth: SMOOTH }, metal);
+                p.fill(
+                    &Shape::Blob {
+                        pieces: thread,
+                        smooth: SMOOTH,
+                    },
+                    metal,
+                );
             }
         });
         // The oil film: Newton's colours across the drop, down the felt gravity.
@@ -899,8 +930,11 @@ impl KineticLiquidMetal {
             let nm = physics::film_thickness(s, self.film_t, g);
             film = film.stop(s, self.film_tint(nm));
         }
+        // A disc over the drop's whole reach, not the blob again: multiplying leaves the black
+        // round the drop black, and the disc costs one distance per pixel instead of every
+        // piece's (the numerals start outside TIP_MAX + 2).
         p.set_blend(BlendMode::Multiply);
-        p.fill(&Shape::Blob { pieces, smooth: SMOOTH_DROP }, film);
+        p.fill(&Shape::circle(CENTER, TIP_MAX + 2.0), film);
         // Past the shift point the thread's last stretch takes the shift colour, steadily.
         let shift_f = Self::rev_fraction(&self.sig, self.sig.shift_rpm);
         let frac = self.rev.value().clamp(0.0, 1.0);
@@ -919,7 +953,10 @@ impl KineticLiquidMetal {
     /// lip's softbox line, the rim's highlight, and the gear on the boss.
     fn draw_boss(&self, p: &mut Painter<'_>, pal: &Palette) {
         let to_light = self.light.angle();
-        p.fill(&Shape::circle(CENTER, COLLAR_R + 2.0), pal.roles.oled_black.with_alpha(1.0));
+        p.fill(
+            &Shape::circle(CENTER, COLLAR_R + 2.0),
+            pal.roles.oled_black.with_alpha(1.0),
+        );
         let plate = self.track.is_some();
         if !plate {
             p.stroke(
@@ -976,7 +1013,11 @@ impl KineticLiquidMetal {
                 },
                 colour,
             );
-            let line = [pts[0] + vec2(6.0, -5.0), pts[5] + vec2(0.0, -5.0), pts[10] + vec2(-6.0, -5.0)];
+            let line = [
+                pts[0] + vec2(6.0, -5.0),
+                pts[5] + vec2(0.0, -5.0),
+                pts[10] + vec2(-6.0, -5.0),
+            ];
             p.fill(
                 &Shape::Polyline {
                     points: &line,
@@ -1030,7 +1071,13 @@ impl KineticLiquidMetal {
             .paint(pal.roles.ink)
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
-        p.number(vec2(SPEED_RIGHT, SPEED_Y), self.speed_shown.clamp(0, 999), 3, &speed, None);
+        p.number(
+            vec2(SPEED_RIGHT, SPEED_Y),
+            self.speed_shown.clamp(0, 999),
+            3,
+            &speed,
+            None,
+        );
         let unit = match self.sig.unit {
             fh6_kit::SpeedUnit::Mph => "MPH",
             fh6_kit::SpeedUnit::Kmh => "KM/H",
@@ -1044,7 +1091,8 @@ impl KineticLiquidMetal {
         // Slip: steps to `caution` above 8°.
         let slip = self.slip_shown.clamp(0, 99);
         let slip_ink = if slip > 8 {
-            pal.roles.caution
+            // Lifted a little toward white: the amber alone falls under 4.5:1 at a glance.
+            pal.roles.caution.lerp(Color::WHITE, 0.2)
         } else {
             pal.roles.ink.intensity(DATA_LEVEL)
         };
@@ -1153,7 +1201,12 @@ mod tests {
         }
         // The coalesced bar is a 40 px band (≤ 42 px strobe strip).
         const { assert!(BEAD_SAG + 22.0 <= 42.0) };
-        assert!(inside(Rect::from_xywh(BRAKE_X - BRAKE_W, BRAKE_TOP, BRAKE_W * 2.0, BRAKE_BOTTOM + 40.0 - BRAKE_TOP)));
+        assert!(inside(Rect::from_xywh(
+            BRAKE_X - BRAKE_W,
+            BRAKE_TOP,
+            BRAKE_W * 2.0,
+            BRAKE_BOTTOM + 40.0 - BRAKE_TOP
+        )));
         assert!(inside(LOGO_ZONE));
         assert!(SPEED_RIGHT <= envelope().max.x && SPEED_Y - SPEED_CAP * 0.5 >= envelope().min.y);
         assert!(SLIP_Y + SLIP_CAP * 0.5 <= envelope().max.y);

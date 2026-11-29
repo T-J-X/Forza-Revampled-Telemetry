@@ -31,3 +31,32 @@ Key frames of the sequence: the limiter is reached at frame 29 or 30, the strobe
 Blur levels: the tool's defaults (glance 960x540 at sigma 1.5, squint at its default), the same at the closing review.
 
 TJX's rejection patterns to check against named crops: (a) it looks nothing like the benchmark (liquid metal, star drops); (b) faint textures on vector shapes, or materials that show only at 2x zoom; (c) one slab with blobs stuck on, or a backing panel; (d) flat modern widgets instead of the "2027 future" bar, or "boring" (TJX's word on the thermometer board, 28 November 08:13); (e) murky or tinted glass on the boss.
+
+### Builds before the direction check
+
+The first build's render was opened after the expectations above were frozen. Two fix rounds followed before the direction check proper, each on measurements, not on a reviewer's answer:
+
+| Build | Seen (1:1 crops, `probe`, preview-export timings) | Changed |
+|---|---|---|
+| v1 (7e07702) | The drop reads as a toothed cog: deep, regular, hard-edged points; flat top | domed puddle, rounder points, wider smooth union (26 px) for the drop; thread split into its own blob (a8c3ad1) |
+| v2 (a8c3ad1) | Points read as soft scallops (hollows filled by the union); in `04_drift_braking` the drop is round (every crest clamped at TIP_MAX, so the lean vanished); radial creases (each piece had its own cross-section); oil film: highlight C 0.009, because the drained film is 0–100 nm; GPU 0.78 ms in `03_redline_strobe`, sequence p99 2.0 ms (budget 0.5 ms) | one shared cross-section (40 px over a 56 px edge) for every piece; valley 118 px, points a third of their pitch wide, idle depth 0.10; the whole drop scaled under TIP_MAX so the lean survives; the film stops draining at 2.25 s (300 nm at the far side, first-order colour; test `a_drained_film_still_shows_first_order_colour_across_the_drop`); the film pass is one disc instead of the blob again |
+
+### Cold look (v3, `02_mid_cruise_cockpit.png`, its mirror `review/dc3_02_cockpit_mirror.png` and the luminance view `review/dc3_cvd/`; written before the notes, spec, board or references were reopened)
+
+1. Below the windscreen, in the black steering-column gap, a cluster about two fifths of the screen wide sits on true black with no frame or panel.
+2. The eye goes first to a large white "4" in the middle inside a thin grey ring, then to "118" on the right, then to the dark chrome star round the 4.
+3. The star has nine rounded points of dark mirror metal: white highlights on the upper-left points, thin pale-blue edge lines low on the right, a faint pink on the left point.
+4. Round it, a grey 240° track with numerals 1 to 8 inboard and ticks; a bright silver thread runs in the track from about 7 o'clock to just past the 5; a short orange mark sits at the track's end beyond 8.
+5. Above, eleven small dark grey dots in a gently sagging row.
+6. Left: LAT G 0.18 and LONG G +0.08 in white under grey labels, a thin empty vertical bar labelled BRK, a small white PORSCHE wordmark.
+7. Right: 118 in large white, MPH in grey under it, SLIP 1° below.
+8. Hues: only the orange mark, the pale-blue rim lines and the faint pink; everything else is white, grey and black.
+9. The star and the thread look like lit objects (shading and highlights); the digits, labels, dots and the track look flat at this scale.
+10. In the luminance view the 4 and 118 stay brightest; the star's highlights come next, beside the 4.
+
+**Premortem.** Likeliest rejection: the middle reads as a chrome knob or cog rather than a liquid, and around it is a plain row of numbers, so TJX's word for the thermometer, "boring", applies again. Against each recorded pattern, on named crops:
+- (a) nothing like the benchmark: the star drop is the benchmark's shape, but its points read as a machined knob in the 1:1 crop `review/v3_drops_1to1.png` (02): radial ridges on each point. A finding for the cold reviewer.
+- (b) materials only at 2x: the blasted track and collar read as a flat grey arc at full frame (`02_mid_cruise_cockpit.png`); the grain shows only on the crop. A finding.
+- (c) one slab with blobs: no slab or backing panel (`review/dc3_02_cockpit_mirror.png`). Not this pattern.
+- (d) flat modern widgets: the G figures, slip and speed are plain text on black (`02_mid_cruise_crop.png`); the signature is in the middle only. A risk.
+- (e) murky glass: the boss over the gear is clear with a thin ring (`review/v3_drops_1to1.png`). Not this pattern.
