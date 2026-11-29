@@ -254,3 +254,152 @@ Found by title only (step 1 reads them)
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, row 28, maths row), `docs/design/families/fluid-generative.md`, `data/design_tokens.json` (springs, limiter strobe), `crates/fh6-kit/src/cluster.rs` (`Signals`, `FrameInput`), `crates/fh6-core/src/telemetry.rs` (decoded offsets), `tests/golden/packets/*.bin`
 - PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`; FaradayMandala and KineticLiquidMetal notes on `origin/claude/project-thread-hqrmcu` and `-nrluim`
+
+---
+
+# Step 1: the dash thread's check and extension (2026-11-29)
+
+The pre-research above was kept section by section and each point checked. Where this part and the part above differ, this part wins.
+
+## 11. Points confirmed, corrected or newly sourced
+
+| Item above | Now | Label |
+|---|---|---|
+| §2 photos "no" | Rows 1, 2 and 4 to 10 are saved in the Drive `references\` folder with hashes (`FETCHED.md` there). Row 3 failed (4.5 kB error page). Row 11 is the Leissa PDF, linked. | **Cited**, Drive `FETCHED.md` |
+| B1, B2 dark plate, light sand | Row 10 (COMSOL sand photo) shows individual pale grains, sparse at the line edges, with a dense pile round the centre bolt. Row 1 (Toronto 10-spoke) shows spokes that are brightest near the rim and fade toward a quiet centre. Both shape the look: **dots, not strokes**, and a brighter outer half of each spoke. | **Cited**, photos |
+| §4.1 free-plate table | Re-solved with an independent script (scipy, `brentq` on the 2 × 2 free-edge determinant). All nine λ², C and nodal radii match to the printed digits. Added so the ladder above (6,0) is known: (3,1) 53.0078, (1,2) 59.8116, (7,0) 63.4552 and (8,0) 81.7043. | **Computed** |
+| §4.2 Rossing primary source | T. D. Rossing, "Chladni's law for vibrating plates", *Am. J. Phys.* 50 (3), 271–274 (1982). Volume, issue and pages are confirmed by three independent bibliographies; the text was not read. Fitted p over the n = 0 family, m = 2..8: **1.957**. | **Cited** (bibliographic), **Computed** |
+| §4.4 hop model "unconfirmed" | **Now sourced.** I. Grabec, "Vibration driven random walk in a Chladni experiment", *Phys. Lett. A* 381 (2), 59–64 (2017), first proposed that each grain is a random walker whose steps shrink near a nodal line. O. Devauchelle, P. Popović, P. Szymczak, A. Abramian and A. Lazarus, "Thermodynamics of bouncing grains", arXiv:2606.05930 (2026), restate it in their introduction: grains "gather where their diffusivity D is weak", with steady density ρ ∝ 1/D. They also write: "If the dimensionless acceleration is less than one, the grains do not leave the plate, and the diffusivity vanishes", with Γ = Aω²/g. Each jump is ballistic, and a grain takes off "in any direction with equal probability". Their plates ran at 29.8–40.6 Hz with Γ 0.8–2.9, and the jumps "typically last a few hundredths of a second". The model of §4.4 (a hop where Γ\|W\| > 1, with a step that grows with the excess) is this model. | **Cited**, arXiv 2606.05930 (HTML, read 2026-11-29); Grabec by reference only |
+| R3 re-form time | Still no measured settling time. The only figure found is a historical account in arXiv 2606.05913 (introduction, from a search snippet): the sand gathered on the nodal lines within a few seconds. The 300 ms re-form is therefore about **10× faster than real sand**. It is a design time and a listed departure in the handover. | **Cited** (qualitative) |
+| R4 inverse patterns | The reading above stands. Two sources could not be read here and nothing from them is used: the TU/e PDF (van Gerner et al.) returned binary, and Nature Communications ncomms12764 returned a sign-in wall. | unconfirmed, unused |
+| §4.6 centre clamp | **Decision: the free-plate modes, as the maths row binds** ("Modes of a thin free plate … with λ and C from the free-edge conditions"; the table wins over the brief and over §4.6's recommendation). The centre boss is a small machined nut drawn over the plate. This is a listed departure: a real centre-held plate has different ring modes, while its spoke modes m ≥ 3 are unchanged (§4.6). | decision |
+| §4.7 tilt | **Decision: 72° in the cockpit** (a 1200 px plate is 1200 × 371) and **78° in the hood** (a 1400 px plate is 1400 × 291). At 62° the plate is 516 px tall and cannot fit the 560 px envelope together with the gear, the strip and the rim numerals. | **Computed**, decision |
+| §5 road hops | **Decision: only long-verified fields drive hops.** Grains leave the plate when its downward acceleration exceeds g, so the honest trigger is the car's own vertical acceleration (`acceleration_y`, long-verified). Surface rumble and suspension travel are decoded but not yet confirmed at check C (the 97% rule), so they are not read. | decision |
+| §3 cruise and lift | **Correction: the sand does not un-gather on a lift.** Settled grains that are not thrown stay put (R2). So line sharpness follows the highest Γ reached since the last re-form, not the live throttle: a light-throttle re-form lands broad, a throttle stab sharpens it, and a lift keeps it sharp. This is the honest form of the brief's "soft on a lift, razor-thin at full throttle". | **Our reading**, from B2 and Devauchelle |
+
+## 12. Decisions for the board
+
+1. **Mapping: tune the plate to the car** (§4.3, the recommended mapping). (6,0) sounds at `shift_rpm`; the nearest mode is chosen by log distance, with 120 rpm hysteresis. M2 (equal log bands) is rejected because it breaks the plate's own frequency ladder.
+2. **Hops come only from the model.**
+   - A gear change is one forced throw (Γ above 1 everywhere).
+   - A band change is a re-form by migration, with no spray.
+   - The road throws a whole-plate hop when the felt vertical acceleration drops below +0.15 g (the base falls faster than about 0.85 g), at most once per 300 ms.
+   - At idle on flat tarmac nothing moves.
+3. **Figure angle θ₀.** On a real plate the bow fixes the angle when the figure forms (§4.5). So θ₀ is **latched at each re-form** from steer and gLat (±20°, `light` spring), and a settled figure does not turn. A rim mark (the "bow") shows the live θ₀ target, so the steer input stays visible between re-forms.
+4. **Logo zone off the plate.** On the tilted boss the crest would be foreshortened to 0.31× and fail `AHP11` for square emblems. The logo and custom-name zone is upright, to the left of the gear, mirroring the speed on the right.
+5. **No inverse layer** (Q6). It stays off, so the antinodes stay dark and FaradayMandala keeps its language.
+
+## 13. The render path (kit limits checked)
+
+Three kit limits rule out drawing the grains live:
+- `fh6_kit::scene::MAX_INSTANCES` is 16,384 per frame for everything, glyphs included, so 20k grains cannot be instances.
+- `Cluster::update` gets no encoder, so there is no per-frame compute pass without shared code.
+- `Fluid::step_submit` creates a command encoder per frame, which allocates and would fail `warm_frames_do_not_allocate`.
+
+The dash therefore uses route (b), plus a small route (a):
+
+- **(b) Settled sand computed at load.**
+  - For each of the nine modes, the model above runs at load on the CPU: 20k grains walk the Grabec random walk on a 1024-sample radial LUT of R(r) and R′(r).
+  - The grains are splatted 1:1 into three plate-space images per mode: `F_hi` (settled at Γ 20), `F_lo` (settled at Γ 2) and `E` (half way from a uniform scatter).
+  - |cos mθ| has period π/m, so each image holds one sector of that angle (π/3 for m = 0, π for m = 1). The sector is simulated with periodic angular boundaries so the copies join seamlessly.
+  - Each sector is drawn 2m times by rotation only. It is never mirrored: a mirror axis on a spoke would make every sand line bilaterally symmetric.
+  - The tilt and θ₀ are one affine per copy, `S(cos tilt) · R(θ₀ + kπ/m)`, which the painter supports.
+  - Images crossfade with `BlendMode::Add`, so a grain present in both images keeps exactly its light through the fade.
+- **(a) A live spray of about 600 ballistic grains**, drawn only during a gear-change throw. They are painter circles from a fixed pool, with no allocation. They take off from the old figure, peak at about 33 px on screen at 60 ms, and land on the new figure at 120 ms.
+- **Budget.** About 45 MB of RGBA8 for 9 modes × 3 images with mips, built once at load. Load time is estimated under 0.3 s on one core (9 × 20k grains × 200 steps over a LUT). It is measured at step 7; if it runs longer, the fallback is a worker thread.
+
+## 14. Maths pre-flight charts (DGM15)
+
+**Per-car zoom** (the recommended mapping; shift = 0.97 × max; band edges in rpm at the geometric mid-points):
+
+| Car | Idle / max | Idle figure | Band edges | Narrowest inner band | Figures seen |
+|---|---|---|---|---|---|
+| 4-cyl NA | 800 / 7000 | (2,0) | 995, 1517, 2287, 3030, 3876, 4925, 5276, 6116 | 351 | 9 |
+| V8 | 700 / 7500 | (2,0) | 1067, 1625, 2451, 3247, 4153, 5277, 5653, 6553 | 376 | 9 |
+| V12 | 1000 / 9250 | (2,0) | 1315, 2004, 3022, 4004, 5122, 6508, 6972, 8082 | 464 | 9 |
+| F1-like V10 | 2000 / 12500 | (0,1) | 1778, 2708, 4084, 5411, 6921, 8795, 9422, 10922 | 627 | 8 |
+| Diesel | 800 / 4500 | (0,1) | 640, 975, 1470, 1948, 2492, 3166, 3392, 3932 | 226 | 8 |
+| Rotary | 1000 / 9000 | (2,0) | 1280, 1950, 2941, 3896, 4983, 6332, 6784, 7864 | 452 | 9 |
+| EV | 0 / 16000 | (2,0) | 2275, 3467, 5228, 6926, 8859, 11258, 12061, 13980 | 803 | 9 |
+
+Every inner band is wider than the 120 rpm hysteresis plus the roughly 50 rpm limiter bounce; the diesel's 226 rpm is the tightest. The cylinder count never enters the mapping, so V12 freeze limits, EV pole pairs and rotaries need no special case. The optional Hz label is the only thing that would read `num_cylinders`, and it is not used (§11, the 97% rule).
+
+**Emitter aliasing (spoke spacing on screen).** Neighbouring nodal diameters come closer than 6 px only inside r/a < 0.044 for m = 6 in the cockpit (72°), and r/a < 0.057 in the hood (78°). That lies inside the quiet centre, where the sand is a uniform pile (resting fraction 0.35 at Γ 20 for (6,0)), and the centre nut covers r/a < 0.06. So no spoke moiré reaches the screen. Each grain is at least 2 px across before the tilt, and the tilt only shortens the vertical axis.
+
+**Resting fraction against Γ** (the share of the disc with Γ\|W\| ≤ 1, where sand can lie). At Γ 1.5 / 4 / 20:
+- (2,0): 0.851 / 0.449 / 0.130
+- (0,1): 0.801 / 0.291 / 0.058
+- (6,0): 0.919 / 0.651 / 0.348
+
+The unit tests re-assert these. Lines narrow as 1 ÷ (Γ\|∇W\|).
+
+**Slope law and GPU budget.** The figure costs at most 2 × 2m image sectors (two images crossfading; at most 24 quads for (6,0)), plus up to 600 spray circles for 120 ms. The rim, tach ribbon, tines and text come to under 200 instances. The estimate is well under 0.1 ms of GPU at 4K. It is measured per state in `preview-export` and in the parked state.
+
+## 15. Five-golden benchmark notes (DESIGN_BAR §1, inspected 2026-11-29)
+
+- **LiquidGlass:** pure OLED black between parts, thin crisp rims, and a gear lens that reads first. Taken: true black, and one bright thing at a time.
+- **PorscheAnalog:** the rendered bezels read as metal at a glance. Taken: the plate must be a Blender-rendered machined object with a real bevel catchlight, not a vector ellipse.
+- **BoschDdu:** strict tabular discipline, and a shift strip lit in hardware order. Taken: the tine strip fills outside-in with 0 ms attack and strobes only at the limiter.
+- **Gt7HoodPro (hood):** keylines and no box, with the strip dark until the alert threshold. Taken: the hood keeps the figure low and wide, and the readouts sit on dimming pads with no panel.
+- **RetroCyber:** a period cavity with emission inside it. Taken: nothing, since this dash has no VFD.
+- **Bar for this dash:** the sand is the only light on the plate, and it never outshines the gear (≤ 20% luminance when settled, per the brief).
+
+## 16. Sibling uniqueness (DGM11)
+
+| Sibling | Its figure | How this dash differs |
+|---|---|---|
+| FaradayMandala | Faraday standing waves on liquid metal; light from slope highlights; an idle Bessel mandala | Dry dots on a matte solid plate; light only where nothing moves (the zero set); no reflection draws the figure |
+| KineticLiquidMetal | Chrome blob with thin-film colour | No liquid, and no colour on the figure beyond the palette tint |
+| ChronoMultiverse | Ferrofluid spikes (hexagonal) | Straight spokes and rings, no 3D spikes |
+| SuminagashiMarble (Abstract) | Marbled rings | Rings here are sparse grain lines on a tilted disc, with spokes |
+| GoldenAngle (Abstract) | Phyllotaxis field of many parts | Grains gather on lines, not on a spiral lattice |
+
+At thumbnail size, a tilted black disc with pale spokes and rings is unique in the catalog. The direction check repeats this with `visual-review sheet`.
+
+## 17. Kit and prebuild reuse gate (KPR1–KPR5, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/cymatic_resonance_field/prebuild/manifest.json` is absent; `PREBUILD.md` line 25 says why (the rim is an optional profile strip; the brief's analytic bevel is the default). The Drive holds no `prebuild\` folder for this dash. Shared prebuilds are listed under `KPR4`.
+- `KPR2`: yes. Kit mapping:
+  - sand sectors: `Images::upload_mips`, drawn with `Painter::image` under an `Affine` per copy, crossfaded with `BlendMode::Add`;
+  - throw spray: `Shape::circle` from a fixed pool modelled on `particles::Emitter`;
+  - springs: `anim::Spring` (`ribbon`, `light`);
+  - readouts: `anim::Hysteresis`;
+  - limiter: `anim::StrobeClock`, on the strip's own clock;
+  - dimming pads: `pool.rs` legibility pools;
+  - logo: `logo::CarLogo` / `Logo`, through `common::label::logo_zone`;
+  - procedural fallback figure: `optics::chladni_square`, which the brief keeps.
+
+  No new kit paint is needed.
+- `KPR3`: yes. Shared components used:
+  - `common::HeroGear`: the gear glyph, its change in frame 1, and `since_change` for the throw;
+  - `common::speed::TabularSpeed`;
+  - `common::label::{logo_zone, micro_label}`;
+  - `common::glass_plate::dimming_pad`;
+  - `common::ribbon::PathRibbon`: the near-rim tach ribbon as an elliptical arc, drawn in chunks of at most 8 segments (the pilot's lesson);
+  - `common::VirtualLight`: the light azimuth for the plate's catchlight variants;
+  - `common::ShiftLights`: strip thresholds and strobe state. The tines are drawn with the dash's own geometry.
+
+  `housing.rs`: NOT ASSESSED, because there is no housing (a lab plate floats on black). `review.rs` provides `sequence_frame` and the states.
+- `KPR4` (pre-cloud): yes, planned.
+  - From `tools/asset-forge/src/hero/`: `Frame::persp(lens, tilt)` for the tilted plate camera; `Part::lathe`, `Part::face` and `Part::ring` for the disc, bevel and centre nut; `mat::anodised`, `mat::polished` and `mat::spun` for black anodised and lapped aluminium.
+  - Shared prebuild: `kinetic_liquid_metal/prebuild/computed/chrome_matcap.png` for the centre nut, optional.
+  - Bespoke ComfyUI: one texture, a lapped black-anodised aluminium surface (raw material only, `KPR9`), feeding the plate's Blender material.
+  - Bespoke Blender: renders of the plate, with its bevel and nut, at three G-swing light azimuths.
+- `KPR5`: yes. Departures, each with its reason:
+  - grain sectors computed at load instead of a GPU particle pass (§13: the kit's instance cap, and no encoder in `update`);
+  - the dash's own spray pool instead of `particles::Emitter`, for determinism: `Emitter` draws from its own random stream per burst, and the review sequence must be byte-stable.
+
+  No new optical effect: the plate is shaded only by Blender, and the grains are diffuse dots.
+
+## 18. Layout numbers carried to the board (local 4K px, anchor at the origin, y down)
+
+| Zone | Cockpit | Hood |
+|---|---|---|
+| Envelope | x ±720, y −320..+240 | x ±880, y −220..+180 |
+| Z1 tines (15 tuning forks) | 10 × 36 at pitch 40, centre y −288 | 8 × 28 at pitch 36, centre y −200 |
+| Z1 gear (`fluid` 800) | cap 200 at (0, −120), dimming pad R 150 | cap 150 at (0, −80), pad R 115 |
+| Z2 speed (`fluid` 300, tabular) | cap 112 at (+400, −110) | cap 96 at (+560, −80) |
+| Logo / custom name | 300 × 110 at (−400, −110) | 280 × 90 at (−560, −80) |
+| Z4 plate | a 600 (1200 wide) at (0, +50), tilt 72° (1200 × 371) | a 700 (1400 wide) at (0, +30), tilt 78° (1400 × 291) |
+| Z3 tach | 6 px lit ribbon on the near rim, 180° from 9 to 3 o'clock; Barlow Semi Condensed numerals inside the rim, upright | the same, 5 px |
+| Z5 micro-label | the live mode "(m, n)" at (+470, +200) | at (+620, +150) |
