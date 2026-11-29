@@ -150,14 +150,25 @@ impl Plates {
         true
     }
 
-    /// The tunnel hardware (the ring ribs and the road): the rendered plate, or the procedural
-    /// ribs and road.
+    /// The tunnel hardware (the ring ribs and the road) below the horizon (above it the sky is
+    /// clear; the lit walls carry the rings there): the rendered plate, or the procedural ribs
+    /// and road. The road then dissolves into the black before the tube's rim.
     pub fn draw_assembly(&self, p: &mut Painter<'_>, g: &Geom) {
-        if let Some(image) = self.assembly {
-            p.fill(&Shape::rect(g.assembly_rect), ImagePaint::new(image, g.assembly_rect));
-            return;
+        match self.assembly {
+            Some(image) => p.scoped(|p| {
+                let below = Rect::from_points(vec2(g.assembly_rect.min.x, g.horizon - 1.0), g.assembly_rect.max);
+                p.clip(below, 0.0);
+                p.fill(&Shape::rect(g.assembly_rect), ImagePaint::new(image, g.assembly_rect));
+            }),
+            None => fallback_tunnel(p, g),
         }
-        fallback_tunnel(p, g);
+        let f = g.floor();
+        p.fill(
+            &Shape::Polygon { points: &f },
+            Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+                .stop(0.55, Color::TRANSPARENT)
+                .stop(0.92, Color::BLACK.with_alpha(0.97)),
+        );
     }
 
     /// The road's light near the limiter, from the horizon down to `front` (local y), in `tint`:

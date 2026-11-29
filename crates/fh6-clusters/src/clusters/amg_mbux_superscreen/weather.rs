@@ -13,6 +13,7 @@
 //! - how much a water film on the road reflects (Fresnel, n 1.333);
 //! - how flat the painted road logo looks.
 
+#[cfg(test)]
 use fh6_kit::{vec2, Vec2};
 
 /// The tunnel's virtual focal length (local 4K px): the 180 px sky window spans about 30°.

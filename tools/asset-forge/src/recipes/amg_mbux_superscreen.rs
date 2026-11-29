@@ -494,8 +494,17 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let mut rows = build_plates(ctx)?;
-    if ctx.only.as_deref() != Some("plates") {
-        rows.extend(build_renders(ctx)?);
+    match ctx.only.as_deref() {
+        Some("plates") => {}
+        // The Blender renders alone, over the ComfyUI textures already in the folder (the sky
+        // TJS likes is not made again).
+        Some("blender") => {
+            let scratch = ctx.scratch("amg_mbux_superscreen")?;
+            let metal = ctx.abs(&format!("{DIR}/metal_brushed.png"));
+            let metal = if metal.is_file() { metal.to_string_lossy().to_string() } else { String::new() };
+            rows.extend(build_blender(ctx, &scratch, &metal)?);
+        }
+        _ => rows.extend(build_renders(ctx)?),
     }
     write_ledger(ctx, &rows)
 }
@@ -593,8 +602,15 @@ fn build_renders(ctx: &mut Ctx) -> Result<Vec<String>> {
         SKY_BAND * 100.0,
     ));
     let metal_abs = ctx.abs(&metal_rel).to_string_lossy().to_string();
+    rows.extend(build_blender(ctx, &scratch, &metal_abs)?);
+    Ok(rows)
+}
 
-    // Blender: the assembly per key light.
+/// The Blender renders (the tunnel hardware and the lens) with the metal grain at `metal_abs`
+/// ("" for the procedural grain); returns their ledger rows.
+fn build_blender(ctx: &Ctx, scratch: &Path, metal_abs: &str) -> Result<Vec<String>> {
+    let mut rows = Vec::new();
+    // Blender: the tunnel hardware, one key light.
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": BLENDER_SEED,
