@@ -50,6 +50,7 @@ const P_OPTIC: u32 = 6u;
 const OPTIC_CONDUCTOR: u32 = 1u;
 const OPTIC_STANDING: u32 = 2u;
 const OPTIC_RING: u32 = 4u;
+const OPTIC_BRUSHED: u32 = 8u;
 
 struct Globals {
     target_size: vec2<f32>,
@@ -895,6 +896,55 @@ fn unshown(l: vec3<f32>, a: f32) -> vec3<f32> {
     return select(vec3<f32>(a) + dec, dec * a, cover);
 }
 
+// Section 7, brushed metal: D G of the anisotropic GGX lobe, with roughness `grooves.x` along
+// the grooves and `grooves.y` across them, each widened by the pixel footprint `widen`. The
+// grooves run (by `grooves.z`) along the outline (square to the distance gradient `gd`), at the
+// fixed angle `grooves.w`, round `centre` or out from it, in the local frame; `rot` takes local
+// directions to the screen. Where they would run along the normal the lobe is isotropic.
+fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3<f32>, ci: f32,
+    grooves: vec4<f32>, centre: vec2<f32>, gd: vec2<f32>, widen: f32) -> f32 {
+    var dir = vec2<f32>(-gd.y, gd.x);
+    if (grooves.z > 2.5) {
+        dir = p - centre;
+    } else if (grooves.z > 1.5) {
+        let rel = p - centre;
+        dir = vec2<f32>(-rel.y, rel.x);
+    } else if (grooves.z > 0.5) {
+        dir = vec2<f32>(cos(grooves.w), sin(grooves.w));
+    }
+    let sd = vec2<f32>(rot.x * dir.x + rot.z * dir.y, rot.y * dir.x + rot.w * dir.y);
+    let ax2 = min(grooves.x * grooves.x + widen, 1.0);
+    let ay2 = min(grooves.y * grooves.y + widen, 1.0);
+    let t_raw = vec3<f32>(sd, 0.0) - n * dot(n, vec3<f32>(sd, 0.0));
+    let len = length(t_raw);
+    var t = vec3<f32>(1.0, 0.0, 0.0);
+    var b = vec3<f32>(0.0, 1.0, 0.0);
+    var bx2 = ax2;
+    var by2 = ay2;
+    if (len > 1e-4) {
+        t = t_raw / len;
+        b = cross(n, t);
+    } else {
+        bx2 = sqrt(ax2 * ay2);
+        by2 = bx2;
+        t = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), n) + vec3<f32>(1e-6, 0.0, 0.0));
+        b = cross(n, t);
+    }
+    let hx = dot(hv, t);
+    let hy = dot(hv, b);
+    let hz = max(dot(hv, n), 0.0);
+    let q = hx * hx / bx2 + hy * hy / by2 + hz * hz;
+    let d = 1.0 / (PI * sqrt(bx2 * by2) * q * q);
+    let nl = max(dot(n, l), 1e-4);
+    let lx = dot(l, t);
+    let ly = dot(l, b);
+    let vx = t.z;
+    let vy = b.z;
+    let lam_l = 0.5 * (sqrt(1.0 + (bx2 * lx * lx + by2 * ly * ly) / (nl * nl)) - 1.0);
+    let lam_v = 0.5 * (sqrt(1.0 + (bx2 * vx * vx + by2 * vy * vy) / (ci * ci)) - 1.0);
+    return d / (1.0 + lam_l + lam_v);
+}
+
 fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
     let pa = paints[in.ids.y];
     let px = max(in.xlate.z, 1e-6);
@@ -908,12 +958,20 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
     let ex = vec2<f32>(one_px, 0.0);
     let ey = vec2<f32>(0.0, one_px);
     let f0 = glass_field(in, kind, flags, p, section);
+    // Section 7, brushed metal: grooves along the outline need the outline's direction even
+    // on the level top.
+    let brushed = (pa.head.y & OPTIC_BRUSHED) != 0u;
+    var grooves = vec4<f32>(0.0);
+    if (brushed) {
+        grooves = paints[in.ids.y + 1u].g2;
+    }
+    let along_outline = brushed && grooves.z < 0.5;
     // Further in than the rounded edge the surface is level, so its neighbours are not needed.
     var fxp = f0;
     var fxm = f0;
     var fyp = f0;
     var fym = f0;
-    if (-f0.x < f0.z + 2.0 * one_px) {
+    if (-f0.x < f0.z + 2.0 * one_px || along_outline) {
         fxp = glass_field(in, kind, flags, p + ex, section);
         fxm = glass_field(in, kind, flags, p - ex, section);
         fyp = glass_field(in, kind, flags, p + ey, section);
@@ -1144,7 +1202,12 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         let dd = nh * nh * (a2 - 1.0) + 1.0;
         let lam_l = 0.5 * (sqrt(1.0 + a2 * (1.0 - nl * nl) / (nl * nl)) - 1.0);
         let lam_v = 0.5 * (sqrt(1.0 + a2 * (1.0 - ci * ci) / (ci * ci)) - 1.0);
-        let dg = a2 / (PI * dd * dd) / (1.0 + lam_l + lam_v);
+        var dg = a2 / (PI * dd * dd) / (1.0 + lam_l + lam_v);
+        if (brushed) {
+            dg = brushed_dg(p, rot, n, l, hv, ci, grooves, paints[in.ids.y + 1u].g3.xy,
+                vec2<f32>(fxp.x - fxm.x, fyp.x - fym.x),
+                min(0.3183099 * (dot(dn_s, dn_s) + dot(dn_c, dn_c)), 0.18));
+        }
         var f_h = fresnel3(hv.z, eta);
         if (metal) {
             f_h = fresnel_metal3(hv.z, eta, pa.g2.xyz);
