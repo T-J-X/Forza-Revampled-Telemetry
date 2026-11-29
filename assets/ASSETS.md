@@ -669,7 +669,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files not made by asset-forge (42 files)
+## Files without a record in this ledger (70 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -678,27 +678,55 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/adas_traffic_suv.png` | 39 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/bosch_ddu_bezel.png` | 673 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/car_brands/car_brands.json` | 182 KB | Project data (brand palettes and car list) | MIT (repo) |
-| `assets/clusters/gt7_hood_pro/ASSETS.md` | 2 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/gt7_hood_pro/pod_lens.png` | 37 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/gt7_hood_pro/ribbon_grain.png` | 85 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/ASSETS.md` | 3 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/housing_cockpit_l110.png` | 466 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/housing_cockpit_l160.png` | 476 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/housing_hood_l110.png` | 406 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/housing_hood_l160.png` | 409 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/retro_cyber/phosphor_grain.png` | 214 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/ASSETS.md` | 5 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/asphalt.png` | 350 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/ego_cockpit.png` | 907 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/ego_hood.png` | 849 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/ego_lamps_cockpit.png` | 5 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/ego_lamps_hood.png` | 4 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/led_caps.png` | 37 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/traffic_sedan.png` | 711 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/traffic_supercar.png` | 644 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/traffic_suv.png` | 791 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | 95 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
-| `assets/clusters/tesla_adas/underglow_pool_hood.png` | 70 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/bosch_ddu/ASSETS.md` | 2 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/bosch_ddu/carbon_weave.png` | 199 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/bosch_ddu/housing_l110.png` | 711 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/bosch_ddu/housing_l160.png` | 749 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_hood_pro/ASSETS.md` | 2 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/gt7_hood_pro/pod_lens.png` | 37 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_hood_pro/ribbon_grain.png` | 85 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/liquid_glass/ASSETS.md` | 4 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/liquid_glass/liquid_light.png` | 7.9 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/liquid_glass/studio_env.png` | 1.3 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/ASSETS.md` | 18 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/porsche_analog/far_0.png` | 42 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/far_1.png` | 43 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/far_2.png` | 42 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/hub_0.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/hub_1.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/hub_2.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_0.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_1.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_2.png` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_3.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_4.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_5.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_6.png` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/needle_7.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_0.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_1.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_2.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_3.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_4.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_5.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_6.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/pointer_7.png` | 1 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/side_0.png` | 94 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/side_1.png` | 95 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/side_2.png` | 93 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/tach_0.png` | 159 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/tach_1.png` | 162 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/tach_2.png` | 157 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/window_0.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/window_1.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/porsche_analog/window_2.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/retro_cyber/ASSETS.md` | 4 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/retro_cyber/phosphor_grain.png` | 215 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/retro_cyber/surround_cockpit_l110.png` | 628 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/retro_cyber/surround_cockpit_l160.png` | 663 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/retro_cyber/surround_hood_l110.png` | 533 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/retro_cyber/surround_hood_l160.png` | 555 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/tesla_adas/ASSETS.md` | 5 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
 | `assets/cyber_vfd_bezel.png` | 623 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/gt7_hood_pro_plate.png` | 171 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/gt7_stadium_glass.png` | 158 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
