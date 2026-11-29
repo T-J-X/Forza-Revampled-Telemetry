@@ -55,8 +55,9 @@ const RESTYLE: texture::Recipe = texture::Recipe {
     seed: 90_101,
 };
 /// The restyle's img2img denoise: high enough for SDXL to make the material photographic, low
-/// enough (with the canny guide) that the computed chip layout survives.
-const RESTYLE_DENOISE: f32 = 0.5;
+/// enough (with the canny guide) that the computed chips keep their cut edges (at 0.5 they melted
+/// into folds that the closing review's cold reviewer read as crushed foil).
+const RESTYLE_DENOISE: f32 = 0.35;
 /// The sRGB levels the chips are shown to SDXL at (resin black to the brightest flake): charcoal,
 /// as forged carbon photographs; the result is stretched again before Blender uses it.
 const RESTYLE_LEVELS: [f32; 2] = [0.03, 0.34];
@@ -71,11 +72,12 @@ const FORGED_COAT: f32 = 0.3;
 const GOLD_ANODISE: [f32; 3] = [0.80, 0.55, 0.18];
 /// Texture master size, and one tile on the wheel face (local px at cockpit scale). The flakes
 /// are 150 to 300 master px long; real forged-carbon chips are 25 to 50 mm on a wheel face about
-/// 320 mm wide (1400 px), so 110 to 220 px on screen: a 4096 px tile spans about 3000 px, and the
-/// 6 px striations land at about 4 px, still above the pixel.
+/// 320 mm wide (1400 px), so 110 to 220 px on screen. A 4096 px tile spans 2200 px, so the
+/// flakes land at 80 to 160 px, the fine marbling of the real wheel's face in the press photo
+/// (RESEARCH.md, fifth pass), and the 6 px striations at about 3 px, still above the pixel.
 const TEX_SIZE: usize = 4096;
 /// See [`TEX_SIZE`].
-const TILE_PX: f32 = 3000.0;
+const TILE_PX: f32 = 2200.0;
 
 /// The wheel face in local 4K px round the cockpit anchor (y down), as the cluster's `Geom`.
 mod g {
@@ -250,7 +252,9 @@ fn wheel_face(name: &str, fr: Frame, s: f32, forged: Option<&str>) -> Scene {
         ));
     }
     // Unlit LED lens caps (the kit lights them).
-    let cap = mat::led_cap([0.0, 0.25, 0.4], 0.0).named("led_cap");
+    // Smoked lenses: near-black when unlit, as the real wheel's, so the coat's highlight shows
+    // (the cold reviewer read the lighter grey-blue caps as flat slabs).
+    let cap = mat::led_cap([0.0, 0.06, 0.11], 0.0).named("led_cap");
     let mut pods: Vec<f32> = g::pods_x().to_vec();
     pods.push(-g::SINGLE_X);
     pods.push(g::SINGLE_X);

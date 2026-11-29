@@ -1,4 +1,4 @@
-# ValkyrieLmp1: handover (draft, in progress)
+# HANDOVER: Dash · ValkyrieLmp1 (catalog row 13)
 
 Build #9, catalog row 13 · Hypercar · target `recreation` · Race Dash family · cockpit and hood. Thread "Build ValkyrieLmp1 dash", branch `claude/project-thread-rck9qi`, draft PR #19.
 
@@ -90,12 +90,18 @@ DC lines:
 Decision: **go with changes**. The concept holds. Changes: the Blender wheel face (forged carbon, knurled encoders, LED caps) once the reworked texture lands, then V16 and V17 are walked again at the closing review.
 
 ## Work log
-- Step 1 research: `RESEARCH.md` (bdf9817).
-- Step 2 board: eight state boards drawn as SVG with text outlined from the repo's fonts (`/mnt/project-files/valkyrie_lmp1/board_v1/`), waiting for the shared Penpot tab.
-- Asset recipe written before the Penpot board (923eae1) and checked once on the container's CPU Blender with the procedural carbon (16 samples), to prove the pipeline; those renders were not committed. The real build (ComfyUI forged carbon from the pre-build, Cycles at 256 samples) runs on the cloud pod after the board is in Penpot.
+- Step 1 research: `RESEARCH.md` (bdf9817), passes 2 to 4 (28 Nov), pass 5 on 29 Nov with the two reference photos seen at last (the real car's press interior and the licensed replica's dashboard).
+- Step 2 board: v1 and v2 in Penpot (page `07 · ValkyrieLmp1`), v3 (friction circle at 2.5 g, the build scope, gold encoders, the no-glow and static-print notes, the cold-review fixes), v3.1 (the chin with the car's logo and the custom name). IDs in `README.md`.
+- Step 3 ComfyUI: the computed chip layout restyled by SDXL img2img with ControlNet canny (`hero::texture::restyle_texture`), seam pass, 4x-UltraSharp to 4096²; levels stretched before Blender.
+- Step 4 Blender: the wheel face (forged-carbon yoke, cover glass, anodised partition, 10 smoked LED caps, two gold-knurled encoders), Cycles 256 samples on the cloud pod, three key azimuths per view.
+- Steps 5 to 9: the direction check (above), then the closing renders on the PC's RTX 3070 Ti (`preview-export`, face on and face off), the measurements, the cold reviewer, and this handover.
+- Resumed on 29 Nov from a detached worktree: the 28 Nov cloud plates had never been committed; they were carried onto the branch, found flat grey (F1 failed) and rebuilt.
 
-## Shared code touched (allowed small changes)
-- `tools/asset-forge/src/hero/mat.rs`: `mat::forged(texture, tile_px)`, and in `hero/bpy.rs` the carbon builder takes a `texture` for forged (chopped-fibre) carbon under a clear coat; without the file it keeps the procedural twill. Any later dash with forged carbon can use it (RevueltoCorsa's brief names forged composite).
+## Shared places touched (allowed small changes)
+- `tools/asset-forge/src/hero/mat.rs`: `mat::forged(texture, tile_px)`, and in `hero/bpy.rs` the carbon builder takes a `texture` for forged (chopped-fibre) carbon under a clear coat; without the file it keeps the procedural twill. On 29 Nov the forged builder also takes optional `coat` (clear-coat weight) and `sparkle` (the brightest chip's metallic) keys; their defaults keep the old look for any other caller.
+- `tools/asset-forge/src/hero/texture.rs`: `restyle_texture(paths, src, recipe, denoise, size, dir)`, the ComfyUI img2img restyle of a seamless source tile under ControlNet canny, with the seam pass and the 4x upscale, cached by graph fingerprint. Any dash with a computed surface that needs a photographic finish can use it (KPR5: SDXL alone failed this material twice in the pre-build, coal chunks then liquid folds; the canny guide keeps the computed layout).
+- `tools/preview-export/src/cluster.rs`: not changed in git. The housing-off review renders came from a local, uncommitted build with `housing::set(&mut cfg, theme, false)`; a `--housing off` flag is a request below.
 
 ## Requests for shared code (not done here)
-- Lap, distance-travelled and timing fields in the `fh6-core` decoder, verified against real packets: they would let the brief's predictive lap-delta crown and sector strip come back.
+- Lap, distance-travelled, tyre-temperature and slip-ratio fields confirmed on a real capture (real-game check C): then board v3's tyre-temperature pips and lap delta come back, and the TC and ABS lamps stop being derived.
+- `preview-export --housing on|off`, so a dash with an optional housing renders both review sets without a local patch.

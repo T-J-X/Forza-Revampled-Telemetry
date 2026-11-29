@@ -112,6 +112,9 @@ const NUMERAL_ALPHA: f32 = PRINT_ALPHA;
 /// the static print at the OLED cap of 0.2 relative luminance (DESIGN_BAR §4; measured 0.19 with
 /// white ink), still 5:1 over black.
 const PRINT_ALPHA: f32 = 0.48;
+/// The major ticks: their 4 px strokes read brighter than the numerals at the same level, so they
+/// sit one step lower to stay under the static cap.
+const TICK_ALPHA: f32 = 0.44;
 /// Unlit lamp labels.
 const LAMP_LABEL_ALPHA: f32 = 0.35;
 /// Trace samples (64 points, 63 segments over 4 s).
@@ -273,8 +276,8 @@ mod g {
         min: vec2(236.0, 18.0),
         max: vec2(450.0, 132.0),
     };
-    /// The trace label (cap top).
-    pub const TRACE_LABEL: Vec2 = vec2(343.0, 146.0);
+    /// The trace label (its right end, cap top), on the trace's right edge.
+    pub const TRACE_LABEL: Vec2 = vec2(450.0, 146.0);
     /// Lamps (centres) and lens size.
     pub const LAMPS: [Vec2; 2] = [vec2(-58.0, 166.0), vec2(58.0, 166.0)];
     /// See [`LAMPS`].
@@ -948,7 +951,7 @@ impl ValkyrieLmp1 {
         );
         p.fill(
             &Shape::Ticks(TickRing::new(g::DIAL_C, g::TICK_R, start, sweep, top + 1).minor(g::TICK_MAJOR, 4.0)),
-            roles.ink.with_alpha(on_screen(PRINT_ALPHA)),
+            roles.ink.with_alpha(on_screen(TICK_ALPHA)),
         );
         let numeral = TextStyle::new(self.faces.digits, g::NUMERAL_CAP)
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
@@ -1049,11 +1052,13 @@ impl ValkyrieLmp1 {
         let label = TextStyle::new(self.faces.label, g::LABEL_CAP)
             .paint(roles.ink.with_alpha(on_screen(LABEL_ALPHA)))
             .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapTop);
+            .align(Align::Right, VAlign::CapTop);
+        // Right-aligned on the trace's right edge, so the caption ends inside the window
+        // (closing review: centred, it ran past the window's edge).
         let text = if vi == 1 {
-            "THR  BRK  STR · 3 S"
+            "THR BRK STR · 3 S"
         } else {
-            "THR  BRK  STR · 4 S"
+            "THR BRK STR · 4 S"
         };
         p.text(g::TRACE_LABEL, text, &label);
     }
