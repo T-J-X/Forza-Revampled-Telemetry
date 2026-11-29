@@ -287,10 +287,10 @@ Under k petals the light is B (1 − R₀)^k (1 − k(1 − T₁)) (**Computed**
 | kit pieces alone | 0.915 | 0.831 | 0.746 | 0.662 | 0.577 | 0.493 | 0.324 | 0.155 |
 | Stokes pile of plates (section 4) | 0.857 | 0.750 | 0.666 | 0.600 | 0.545 | 0.500 | 0.428 | 0.375 |
 
-- One petal is exact (0.845 = T₂). Two and three petals, which is every depth seen outside the core once the flower is a third open (lit-share check below), are within 0.6 and 1.6 points of T₂^k, and the step from one depth to the next is 12 to 14 points, so the depths read.
+- One petal is exact (0.845 = T₂). Two and three petals, which is every depth seen outside the core once the flower is a third open (lit-share check below), are within 0.7 and 1.7 points of T₂^k, and the step from one depth to the next is 12 to 14 points, so the depths read.
 - The kit alone would give steps of 8 points, too faint to read the rosette on OLED; that is why the underside multiply is there.
 - **Departure (D2): no cap at six.** Depth 7 to 10 is seen outside the core only while the flower is nearly closed in gears 7 to 10 (d < 0.35 R); there the stack is darker than the brief's capped T^6 (down to 0.07 at depth 10). The cap guarded against grey; on OLED black with no frost a deep stack is dark light, not grey, and it sits against the black core. The visual review checks the near-closed high-gear state for murk.
-- "Two petals pass the square of one" holds exactly for the underside multiply (unit test) and within 0.6 points for the whole drawn stack (unit test).
+- "Two petals pass the square of one" holds exactly for the underside multiply (unit test) and within 0.7 points for the whole drawn stack (unit test).
 
 Lit share by depth outside the core (r > 95), sampled on a 3 px grid (**Computed**): N = 6 at d = R: 57% one petal, 42% two, 0.6% three; N = 10 at d = R: 23%, 37%, 35%, 6% for 1 to 4; N = 10 at d = 0.1 R: depths 1 to 10, 15% at depth 10.
 
@@ -323,5 +323,5 @@ Two glass layers: the petals, beads and G lens in the first; then the black core
 ### 13.1 Changes from the board while coding (2026-11-29)
 
 - **The ghost petal is dropped** (section 5, item 1 (a)). The new petal unfolds out of petal 0, its neighbour across the ring: the pitch moves from 360° ÷ (N − 1) to 360° ÷ N, and with the old pitch petal N − 1 sits exactly on petal 0 (unit test). At the shift point the flower has turned by one pitch, so the slot where a ghost of petal N + 1 would show is always under an existing petal; a ghost there cannot be seen. The shift point is shown by the held-still flower, the steady edge light in the `shift` colour under every rim and the beads.
-- **Gear lens:** r 98, a dome 44 high on a 15 px base (the pilot's ratios, about ×1.13), gear cap 112 (92 for "10"); the black core r 92 covers what the lens shows of the middle.
+- **Gear lens:** r 98, a dome 34 high on a 12 px base (flatter than the pilot's, about ×1.1, so "10" fits the part that tilts under 22°), gear cap 112 (88 for "10"); the black core r 92 covers what the lens shows of the middle.
 - **The 1000 rpm rings** in the pool of light are multiplies (`BlendMode::Multiply` keeps 45%), so they show only where light lies, and the petal rims bend them: the lensing has detail to show.
