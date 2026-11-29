@@ -139,8 +139,9 @@ const CORE_ALPHA: f32 = 0.92;
 /// The dark channel under each wing's rpm ribbon: extra length at each end and half height (px).
 const RIBBON_CORE: (f32, f32) = (12.0, 20.0);
 /// The brightest a part that never changes may show on black (tokens
-/// `motion.idle.staticLumaMaxPct` is 20%): labels, units, numerals and the logo.
-const STATIC_LUMA: f32 = 0.19;
+/// `motion.idle.staticLumaMaxPct` is 20%): labels, units, numerals and the logo. 0.17 leaves room
+/// for the wing glass, whose reflection under the labels adds about 0.02 (`static`, 29 Nov).
+const STATIC_LUMA: f32 = 0.17;
 /// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
@@ -181,6 +182,9 @@ const CLOUDS: [(f32, f32, f32, f32); 4] = [
 const CLOUD_FLAT: f32 = 0.09;
 const CLOUD_WRAP: f32 = 260.0;
 const CLOUD_DRIFT: f32 = 0.4;
+/// Gap between the gear's clip and the top of the puck (px); the gear's foot rests 8 px above
+/// the puck.
+const GEAR_CLIP_GAP: f32 = 3.0;
 /// Gap between the pane's side and where the horizon line has faded out (px).
 const HORIZON_GAP: f32 = 16.0;
 /// Room a streak keeps from the envelope's ends (px): the horizon tilt (at most 6°) moves its tip
@@ -1114,13 +1118,22 @@ impl VisionSpatialGlass {
                 );
             });
         }
-        self.gear.draw(p, gear_at, self.faces.gear, g.gear_cap, pal);
-        if heat > 0.01 {
-            p.layer(LayerOptions::bloom(), |p| {
-                let c = self.gear.color(pal).fade(0.35 * heat);
-                self.gear.draw_with(p, gear_at, self.faces.gear, g.gear_cap, c);
-            });
-        }
+        // The gear stays inside the pane's core: an upshift's entry (`HeroGear::entry`) starts
+        // below the rest place, and the foot would otherwise run out past the rim and under the
+        // puck, whose lens magnified it; clipped above the puck (which overlaps the core's lower
+        // edge), the new gear rises into the window from below.
+        let mut core = self.pane(g).inset(g.core_inset);
+        core.max.y = core.max.y.min(g.puck.y - g.puck_r - GEAR_CLIP_GAP);
+        p.scoped(|p| {
+            p.clip(core, (g.pane_radius - g.core_inset).max(0.0));
+            self.gear.draw(p, gear_at, self.faces.gear, g.gear_cap, pal);
+            if heat > 0.01 {
+                p.layer(LayerOptions::bloom(), |p| {
+                    let c = self.gear.color(pal).fade(0.35 * heat);
+                    self.gear.draw_with(p, gear_at, self.faces.gear, g.gear_cap, c);
+                });
+            }
+        });
         let speed_at = vec2(dx, g.speed_baseline - g.speed_cap * 0.5);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(pal.roles.ink)
