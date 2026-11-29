@@ -13,8 +13,9 @@
 //!
 //! [`rain`] reads one config field and allocates nothing, cheap enough for every frame.
 
-use fh6_core::config::{AppConfig, WeatherMode};
+use fh6_core::config::AppConfig;
 use fh6_core::theme::ClusterTheme;
+pub use fh6_core::WeatherMode;
 
 /// True when `theme` draws weather (the OSD shows its Weather row).
 #[must_use]

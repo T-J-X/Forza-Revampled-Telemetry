@@ -1786,6 +1786,26 @@ mod tests {
     }
 
     #[test]
+    fn weather_lenient_load_handles_non_string_null_and_uppercase() {
+        assert_eq!(load(r#"{"Weather": "AUTO"}"#).weather(), WeatherMode::Auto);
+        assert_eq!(load(r#"{"Weather": "RAIN"}"#).weather(), WeatherMode::Rain);
+
+        for bad in [
+            r#"{"Weather": 123, "ShowStats": true, "UdpPort": 8100}"#,
+            r#"{"Weather": null, "ShowStats": true, "UdpPort": 8100}"#,
+        ] {
+            let cfg = load(bad);
+            assert_eq!(cfg.weather(), WeatherMode::Auto, "bad weather drops: {bad}");
+            assert!(cfg.show_stats, "sibling bool preserved: {bad}");
+            assert_eq!(cfg.udp_port, 8100, "sibling int preserved: {bad}");
+            assert!(
+                !cfg.extra.contains_key("Weather"),
+                "dropped value is not kept in extra: {bad}"
+            );
+        }
+    }
+
+    #[test]
     fn weather_steps_wrap_and_auto_follows_the_dash() {
         assert_eq!(WeatherMode::Auto.step(1), WeatherMode::Clear);
         assert_eq!(WeatherMode::Rain.step(1), WeatherMode::Auto);
