@@ -410,7 +410,7 @@ fn cancel_stops_a_running_job_and_frees_the_lock() {
 }
 
 #[test]
-fn the_cloud_lane_runs_six_jobs_at_once() {
+fn the_cloud_lane_runs_ten_jobs_at_once() {
     let folder = Folder::new("cloud");
     let slots = [
         "gpu-cloud.lock",
@@ -419,24 +419,28 @@ fn the_cloud_lane_runs_six_jobs_at_once() {
         "gpu-cloud-4.lock",
         "gpu-cloud-5.lock",
         "gpu-cloud-6.lock",
+        "gpu-cloud-7.lock",
+        "gpu-cloud-8.lock",
+        "gpu-cloud-9.lock",
+        "gpu-cloud-10.lock",
     ];
     let mut running = Vec::new();
     for (at, slot) in slots.iter().enumerate() {
         let thread = format!("T{}", at + 1);
-        running.push(folder.run(&thread, "cloud", 3000, &[]));
+        running.push(folder.run(&thread, "cloud", 10_000, &[]));
         wait_until("each run to hold the next cloud lock", LONG, || {
             folder.holder(slot).as_deref() == Some(thread.as_str())
         });
     }
-    let mut seventh = folder.run("T7", "cloud", 100, &[]);
-    wait_until("the seventh to wait", LONG, || folder.waiting("cloud", "T7"));
+    let mut eleventh = folder.run("T11", "cloud", 100, &[]);
+    wait_until("the eleventh to wait", LONG, || folder.waiting("cloud", "T11"));
     std::thread::sleep(Duration::from_millis(400));
-    assert!(folder.event("took", "T7").is_none(), "all six cloud locks are held");
+    assert!(folder.event("took", "T11").is_none(), "all ten cloud locks are held");
     for child in &mut running {
         assert_eq!(finish(child, LONG), 0);
     }
-    assert_eq!(finish(&mut seventh, LONG), 0);
-    assert!(folder.event("took", "T7").is_some());
+    assert_eq!(finish(&mut eleventh, LONG), 0);
+    assert!(folder.event("took", "T11").is_some());
 }
 
 #[test]

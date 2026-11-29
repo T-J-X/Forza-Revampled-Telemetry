@@ -11,7 +11,8 @@
 //!   pod that starts near it is given only the lifetime the rest of the budget pays for, after
 //!   the most the other pods that are up can still cost.
 //!
-//! Up to `max_pods` pods run at once (TJX, 2026-11-28: "we do more at a time"), each a member
+//! Up to `max_pods` pods run at once (TJX, 2026-11-28: "we do more at a time"; five since
+//! 2026-11-29: "open 1 or two more gpu lanes and pods"), each a member
 //! of the pool with two seats. A run takes a warm pod that nobody uses, else starts another pod
 //! while the pool has room and the budget pays for one, else shares the busy pod with the
 //! fewest runs ([`dispatch`]). The first member keeps the names a single pod always had
@@ -87,8 +88,10 @@ const MIN_SHARED_LEFT_SECS: u64 = 5 * 60;
 const START_TIMEOUT_SECS: u64 = 15 * 60;
 /// How long the pod's services may take to report ready.
 const READY_TIMEOUT_SECS: u64 = 8 * 60;
-/// The most pods the lane runs at once (TJX, 2026-11-28: "we do more at a time").
-pub const MAX_PODS: u32 = 3;
+/// The most pods the lane runs at once (TJX, 2026-11-28: "we do more at a time"; raised from
+/// three to five on 2026-11-29: "open 1 or two more gpu lanes and pods"). The budget is the
+/// same one: every pod that is up counts against it to its deadline.
+pub const MAX_PODS: u32 = 5;
 /// How many runs share one pod: a ComfyUI job and a Blender render fit side by side in 24 GB.
 pub const SEATS_PER_POD: usize = 2;
 /// How long a run waits for a seat when every seat of every pod is taken.
@@ -335,7 +338,7 @@ impl Home {
         (1..=MAX_PODS).map(|member| self.member(member)).collect()
     }
 
-    /// `""` for the first member, `"-2"` and `"-3"` for the others.
+    /// `""` for the first member, `"-2"` to `"-5"` for the others.
     fn suffix(&self) -> String {
         if self.member <= 1 {
             String::new()
@@ -345,7 +348,7 @@ impl Home {
     }
 
     /// The name this member's pods have on Runpod: `asset-forge-gpu`, then `asset-forge-gpu-2`
-    /// and `-3`. A build from before the pool knows only the first name.
+    /// to `-5`. A build from before the pool knows only the first name.
     #[must_use]
     pub fn pod_name(&self) -> String {
         format!("{}{}", pod::POD_NAME, self.suffix())
@@ -3079,7 +3082,13 @@ mod tests {
             ..test_config()
         };
         assert_eq!(config.pods(), MAX_PODS);
-        assert_eq!(home.members(&config).len(), 3);
+        assert_eq!(home.members(&config).len(), 5);
+        let fifth = home.member(5);
+        assert!(fifth.state_file().ends_with("state-5.json"));
+        assert!(StartLock::path(&fifth).ends_with("start-5.lock"));
+        assert!(UserLock::folder(&fifth).ends_with("runs-5"));
+        assert_eq!(fifth.pod_name(), "asset-forge-gpu-5");
+        assert_eq!(home.every_member().len(), 5, "the recount looks at all five members");
         let single = Config {
             max_pods: 0,
             ..test_config()
@@ -3246,8 +3255,13 @@ mod tests {
         let (second, _b) = dispatch(&fake, &home, &config, now).unwrap();
         let (third, _c) = dispatch(&fake, &home, &config, now).unwrap();
         let (fourth, _d) = dispatch(&fake, &home, &config, now).unwrap();
-        let members: Vec<u32> = [&first, &second, &third, &fourth].iter().map(|h| h.member).collect();
-        assert_eq!(members, [1, 2, 3, 1]);
+        let (fifth, _e) = dispatch(&fake, &home, &config, now).unwrap();
+        let (sixth, _f) = dispatch(&fake, &home, &config, now).unwrap();
+        let members: Vec<u32> = [&first, &second, &third, &fourth, &fifth, &sixth]
+            .iter()
+            .map(|h| h.member)
+            .collect();
+        assert_eq!(members, [1, 2, 3, 4, 5, 1]);
         cleanup(&home);
     }
 }

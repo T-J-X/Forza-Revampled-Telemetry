@@ -1,8 +1,8 @@
 //! The queue's files.
 //!
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
-//! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-6.lock`
-//! for the cloud pool (up to three pods, two jobs on each; asset-forge picks the pod), and
+//! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock`
+//! for the cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), and
 //! `penpot-1.lock` to `penpot-8.lock` for the local Penpot MCP copies. Their
 //! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
 //! `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`, and the holder touches the file
@@ -54,7 +54,7 @@ pub const PAST_LIMIT_GRACE_SECS: u64 = 120;
 pub enum Lane {
     /// The PC's card: one job at a time.
     Local,
-    /// The rented cloud pods: up to six jobs at once, two on each of up to three pods.
+    /// The rented cloud pods: up to ten jobs at once, two on each of up to five pods.
     Cloud,
     /// The local Penpot MCP copies on the PC (`docs/design/PENPOT.md`, "Parallel writers"): one
     /// thread per copy, so eight threads (the dash cap) write to Penpot at once. Slot `penpot-<n>.lock` is the
@@ -103,6 +103,10 @@ impl Lane {
                 "gpu-cloud-4.lock",
                 "gpu-cloud-5.lock",
                 "gpu-cloud-6.lock",
+                "gpu-cloud-7.lock",
+                "gpu-cloud-8.lock",
+                "gpu-cloud-9.lock",
+                "gpu-cloud-10.lock",
             ],
             Self::Penpot => &[
                 "penpot-1.lock",
@@ -1024,7 +1028,8 @@ mod tests {
     #[test]
     fn the_lanes_have_the_lock_files_asset_forge_reads() {
         assert_eq!(Lane::Local.slots(), ["gpu.lock"]);
-        assert_eq!(Lane::Cloud.slots().len(), 6);
+        assert_eq!(Lane::Cloud.slots().len(), 10);
+        assert_eq!(Lane::Cloud.slots()[9], "gpu-cloud-10.lock");
         assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
         assert_eq!(Lane::Penpot.slots().len(), 8);
         assert_eq!(Lane::Penpot.slots()[0], "penpot-1.lock");
