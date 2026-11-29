@@ -46,6 +46,11 @@ const P_CONIC: u32 = 3u;
 const P_IMAGE: u32 = 4u;
 const P_GLASS: u32 = 5u;
 const P_OPTIC: u32 = 6u;
+// Flags in head.y of an optical-glass record (painter.rs `optic_flag`).
+const OPTIC_CONDUCTOR: u32 = 1u;
+const OPTIC_STANDING: u32 = 2u;
+const OPTIC_RING: u32 = 4u;
+const OPTIC_BRUSHED: u32 = 8u;
 
 struct Globals {
     target_size: vec2<f32>,
@@ -726,6 +731,23 @@ fn height_pow(f: vec4<f32>, k: f32, grown: f32) -> f32 {
     return pow(max(f.y * grown, 0.0), k) * (1.0 - pow(1.0 - u, k));
 }
 
+// Exact Fresnel reflectance of a conductor of complex index n + ik for unpolarised light from
+// air, per channel (section 3, conductors), in its real form: with t = n^2 - k^2 - sin^2,
+// a^2 + b^2 = sqrt(t^2 + 4 n^2 k^2) and a = sqrt((a^2 + b^2 + t) / 2),
+// Rs = (a^2+b^2 - 2a cos + cos^2) / (a^2+b^2 + 2a cos + cos^2) and
+// Rp = Rs ((a^2+b^2) cos^2 - 2a cos sin^2 + sin^4) / ((a^2+b^2) cos^2 + 2a cos sin^2 + sin^4).
+fn fresnel_metal3(cos_i: f32, n: vec3<f32>, k: vec3<f32>) -> vec3<f32> {
+    let c = clamp(cos_i, 0.0, 1.0);
+    let s2 = 1.0 - c * c;
+    let t = n * n - k * k - vec3<f32>(s2);
+    let ab = sqrt(t * t + 4.0 * n * n * k * k);
+    let a = sqrt(max(0.5 * (ab + t), vec3<f32>(0.0)));
+    let rs = (ab - 2.0 * a * c + vec3<f32>(c * c)) / max(ab + 2.0 * a * c + vec3<f32>(c * c), vec3<f32>(1e-30));
+    let num = ab * (c * c) - 2.0 * a * (c * s2) + vec3<f32>(s2 * s2);
+    let den = ab * (c * c) + 2.0 * a * (c * s2) + vec3<f32>(s2 * s2);
+    return clamp(0.5 * (rs + rs * num / max(den, vec3<f32>(1e-30))), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // Exact Fresnel reflectance of a dielectric for unpolarised light, per channel (section 3).
 fn fresnel3(cos_i: f32, eta: vec3<f32>) -> vec3<f32> {
     let ci = clamp(cos_i, 0.0, 1.0);
@@ -782,6 +804,34 @@ fn studio(e: vec3<f32>, spread: f32) -> vec3<f32> {
     let to_far = pow(max(dot(side, vec2<f32>(0.7071, 0.7071)), 0.0), 6.0);
     let ring = band * (vec3<f32>(0.9) + vec3<f32>(5.0) * to_key + vec3<f32>(1.98, 2.2, 2.46) * to_far);
     return vec3<f32>(8.0) * key + vec3<f32>(4.2, 4.7, 5.2) * strip + vec3<f32>(sky) + ring;
+}
+
+// Section 7, ring light: a band `half` wide on each side of the cone `alpha` off the view
+// axis, lit over `span` radians clockwise from screen azimuth `from`, seen along the screen
+// direction `d`. The band and the arc are each box-filtered over the footprint `spread`
+// (paint.rs `ring_share`, line for line).
+fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
+    let alpha = ring.x;
+    let half = ring.y;
+    let span = ring.w;
+    if (span <= 0.0 || half <= 0.0) {
+        return 0.0;
+    }
+    let s = max(0.5 * spread, 5e-4);
+    let x = acos(clamp(d.z, -1.0, 1.0)) - alpha;
+    let band = (clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s);
+    if (band <= 0.0 || span >= TAU) {
+        return max(band, 0.0);
+    }
+    let sa = min(s / max(sin(alpha), 1e-3), PI);
+    let rel = atan2(d.y, d.x) - ring.z;
+    let t = rel - TAU * floor(rel / TAU);
+    var arc = 0.0;
+    for (var i = -1; i <= 1; i = i + 1) {
+        let c = f32(i) * TAU;
+        arc = arc + max(min(t + sa, c + span) - max(t - sa, c), 0.0);
+    }
+    return band * min(arc / (2.0 * sa), 1.0);
 }
 
 // Octahedral layout of the sphere: the hemisphere facing the viewer fills the inner diamond.
@@ -846,6 +896,55 @@ fn unshown(l: vec3<f32>, a: f32) -> vec3<f32> {
     return select(vec3<f32>(a) + dec, dec * a, cover);
 }
 
+// Section 7, brushed metal: D G of the anisotropic GGX lobe, with roughness `grooves.x` along
+// the grooves and `grooves.y` across them, each widened by the pixel footprint `widen`. The
+// grooves run (by `grooves.z`) along the outline (square to the distance gradient `gd`), at the
+// fixed angle `grooves.w`, round `centre` or out from it, in the local frame; `rot` takes local
+// directions to the screen. Where they would run along the normal the lobe is isotropic.
+fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3<f32>, ci: f32,
+    grooves: vec4<f32>, centre: vec2<f32>, gd: vec2<f32>, widen: f32) -> f32 {
+    var dir = vec2<f32>(-gd.y, gd.x);
+    if (grooves.z > 2.5) {
+        dir = p - centre;
+    } else if (grooves.z > 1.5) {
+        let rel = p - centre;
+        dir = vec2<f32>(-rel.y, rel.x);
+    } else if (grooves.z > 0.5) {
+        dir = vec2<f32>(cos(grooves.w), sin(grooves.w));
+    }
+    let sd = vec2<f32>(rot.x * dir.x + rot.z * dir.y, rot.y * dir.x + rot.w * dir.y);
+    let ax2 = min(grooves.x * grooves.x + widen, 1.0);
+    let ay2 = min(grooves.y * grooves.y + widen, 1.0);
+    let t_raw = vec3<f32>(sd, 0.0) - n * dot(n, vec3<f32>(sd, 0.0));
+    let len = length(t_raw);
+    var t = vec3<f32>(1.0, 0.0, 0.0);
+    var b = vec3<f32>(0.0, 1.0, 0.0);
+    var bx2 = ax2;
+    var by2 = ay2;
+    if (len > 1e-4) {
+        t = t_raw / len;
+        b = cross(n, t);
+    } else {
+        bx2 = sqrt(ax2 * ay2);
+        by2 = bx2;
+        t = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), n) + vec3<f32>(1e-6, 0.0, 0.0));
+        b = cross(n, t);
+    }
+    let hx = dot(hv, t);
+    let hy = dot(hv, b);
+    let hz = max(dot(hv, n), 0.0);
+    let q = hx * hx / bx2 + hy * hy / by2 + hz * hz;
+    let d = 1.0 / (PI * sqrt(bx2 * by2) * q * q);
+    let nl = max(dot(n, l), 1e-4);
+    let lx = dot(l, t);
+    let ly = dot(l, b);
+    let vx = t.z;
+    let vy = b.z;
+    let lam_l = 0.5 * (sqrt(1.0 + (bx2 * lx * lx + by2 * ly * ly) / (nl * nl)) - 1.0);
+    let lam_v = 0.5 * (sqrt(1.0 + (bx2 * vx * vx + by2 * vy * vy) / (ci * ci)) - 1.0);
+    return d / (1.0 + lam_l + lam_v);
+}
+
 fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
     let pa = paints[in.ids.y];
     let px = max(in.xlate.z, 1e-6);
@@ -859,12 +958,20 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
     let ex = vec2<f32>(one_px, 0.0);
     let ey = vec2<f32>(0.0, one_px);
     let f0 = glass_field(in, kind, flags, p, section);
+    // Section 7, brushed metal: grooves along the outline need the outline's direction even
+    // on the level top.
+    let brushed = (pa.head.y & OPTIC_BRUSHED) != 0u;
+    var grooves = vec4<f32>(0.0);
+    if (brushed) {
+        grooves = paints[in.ids.y + 1u].g2;
+    }
+    let along_outline = brushed && grooves.z < 0.5;
     // Further in than the rounded edge the surface is level, so its neighbours are not needed.
     var fxp = f0;
     var fxm = f0;
     var fyp = f0;
     var fym = f0;
-    if (-f0.x < f0.z + 2.0 * one_px) {
+    if (-f0.x < f0.z + 2.0 * one_px || along_outline) {
         fxp = glass_field(in, kind, flags, p + ex, section);
         fxm = glass_field(in, kind, flags, p - ex, section);
         fyp = glass_field(in, kind, flags, p + ey, section);
@@ -897,6 +1004,47 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
             waved = true;
         }
     }
+    // Section 2, standing waves (the record after this one): eta = w(r) zeta with
+    // zeta = sum A_i cos(k e_i.(p - c) + phi_i) and its exact gradient
+    // w sum -k A_i e_i sin(..) + zeta w'(r) r_hat; w eases the height in from the still zone.
+    // `hw` keeps the waves' second derivatives (xx, xy, yy) for the pixel footprint.
+    let metal = (pa.head.y & OPTIC_CONDUCTOR) != 0u;
+    var standing = false;
+    var hw = vec3<f32>(0.0);
+    if ((pa.head.y & OPTIC_STANDING) != 0u) {
+        let wi = in.ids.y + 1u;
+        let centre = paints[wi].g0.xy;
+        let kw = paints[wi].g0.z;
+        let rel = p - centre;
+        var zeta = 0.0;
+        var gz = vec2<f32>(0.0);
+        let count = min(paints[wi].head.y, 6u);
+        for (var i = 0u; i < count; i = i + 1u) {
+            let wave = paints[wi].colors[i];
+            let phase = kw * dot(wave.xy, rel) + wave.w;
+            let sn = sin(phase);
+            let cs = cos(phase);
+            zeta = zeta + wave.z * cs;
+            gz = gz - wave.xy * (kw * wave.z * sn);
+            hw = hw - (kw * kw * wave.z * cs) * vec3<f32>(wave.x * wave.x, wave.x * wave.y, wave.y * wave.y);
+        }
+        let rr = length(rel);
+        let still_r = paints[wi].g0.w;
+        let still_w = paints[wi].g1.x;
+        var ease = 1.0;
+        var d_ease = 0.0;
+        if (rr < still_r + still_w) {
+            let band = max(still_w, 1e-3);
+            let sv = clamp((rr - still_r) / band, 0.0, 1.0);
+            ease = sv * sv * (3.0 - 2.0 * sv);
+            d_ease = 6.0 * sv * (1.0 - sv) / band;
+        }
+        let ge = (gz * ease + rel / max(rr, 1e-6) * (zeta * d_ease)) * grown;
+        hw = hw * (ease * grown);
+        slope = slope + up * vec2<f32>(rot.x * ge.x + rot.z * ge.y, rot.y * ge.x + rot.w * ge.y);
+        standing = true;
+        waved = true;
+    }
     var n = vec3<f32>(0.0, 0.0, 1.0);
     let n_len = length(vec3<f32>(slope, up));
     if (n_len > 1e-12) {
@@ -922,11 +1070,39 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         dn_s = theta_s * vec3<f32>(downhill * n.z, -sin_t);
         dn_c = kappa * sin_t * vec3<f32>(-downhill.y, downhill.x, 0.0);
     }
+    // The standing waves turn the normal too: one device pixel along screen direction b moves
+    // the slope by U rot H rot^T b / px, H the waves' second derivatives (their ease is taken as
+    // constant across the pixel). It is added along the same two steps as above, so the two
+    // changes stay one Jacobian: dn_s is the step inwards (uphill, against `downhill`) and dn_c
+    // the step along (-downhill.y, downhill.x). On a level face any two axes do.
+    if (standing && n_len > 1e-12) {
+        var b_s = vec2<f32>(1.0, 0.0);
+        var b_c = vec2<f32>(0.0, 1.0);
+        if (big_g > 1e-9) {
+            let downhill = -vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y) / big_g;
+            b_s = -downhill;
+            b_c = vec2<f32>(-downhill.y, downhill.x);
+        }
+        let ls = vec2<f32>(rot.x * b_s.x + rot.y * b_s.y, rot.z * b_s.x + rot.w * b_s.y);
+        let lc = vec2<f32>(rot.x * b_c.x + rot.y * b_c.y, rot.z * b_c.x + rot.w * b_c.y);
+        let hs = vec2<f32>(hw.x * ls.x + hw.y * ls.y, hw.y * ls.x + hw.z * ls.y);
+        let hc = vec2<f32>(hw.x * lc.x + hw.y * lc.y, hw.y * lc.x + hw.z * lc.y);
+        let ds = up * one_px * vec2<f32>(rot.x * hs.x + rot.z * hs.y, rot.y * hs.x + rot.w * hs.y);
+        let dc = up * one_px * vec2<f32>(rot.x * hc.x + rot.z * hc.y, rot.y * hc.x + rot.w * hc.y);
+        let ms = vec3<f32>(-ds, 0.0) / n_len;
+        let mc = vec3<f32>(-dc, 0.0) / n_len;
+        dn_s = dn_s + ms - n * dot(n, ms);
+        dn_c = dn_c + mc - n * dot(n, mc);
+    }
 
-    // Sections 3 to 6: Fresnel, Snell and Beer-Lambert, one index per channel.
+    // Sections 3 to 6: Fresnel, Snell and Beer-Lambert, one index per channel. A metal (section
+    // 3, conductors) has n in these lanes and k in the absorption lanes, and transmits nothing.
     let eta = pa.g0.xyz;
     let ci = clamp(n.z, 0.0, 1.0);
-    let fres = fresnel3(ci, eta);
+    var fres = fresnel3(ci, eta);
+    if (metal) {
+        fres = fresnel_metal3(ci, eta, pa.g2.xyz);
+    }
     let ct = sqrt(max(vec3<f32>(1.0) - vec3<f32>(1.0 - ci * ci) / (eta * eta), vec3<f32>(0.0)));
     let bend = vec3<f32>(ci) / eta - ct;
     let wz = -vec3<f32>(1.0) / eta + bend * n.z;
@@ -942,6 +1118,9 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
     var veil = 0.0;
     var here = vec4<f32>(0.0);
     if (g.backdrop_valid > 0.5) {
+        here = textureSampleLevel(backdrop, samp, backdrop_uv(wp), 0.0);
+    }
+    if (!metal && g.backdrop_valid > 0.5) {
         let ur = backdrop_uv(wp + n.xy * reach.x);
         let ug = backdrop_uv(wp + n.xy * reach.y);
         let ub = backdrop_uv(wp + n.xy * reach.z);
@@ -960,9 +1139,8 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         }
         under = vec3<f32>(shown1(sr.r, sr.a), shown1(sg.g, sg.a), shown1(sb.b, sb.a));
         veil = clamp(sg.a, 0.0, 1.0);
-        here = textureSampleLevel(backdrop, samp, backdrop_uv(wp), 0.0);
     }
-    if (pa.colors[0].w > 0.5 && g.world_valid > 0.5) {
+    if (!metal && pa.colors[0].w > 0.5 && g.world_valid > 0.5) {
         // The captured game frame, bent like everything else. The compositor blends in encoded
         // space, so the layers above it pass the decoded value of their encoded transmission.
         let lod = frost * 3.0;
@@ -994,6 +1172,13 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         let uv_e = oct_uv(e);
         env = env * textureSampleGrad(image, samp_aniso, uv_e, oct_uv(e + de_s) - uv_e, oct_uv(e + de_c) - uv_e).rgb;
     }
+    // Section 7, ring light (the record after this one): fixed to the screen, so it is seen
+    // along r itself, not the turned e.
+    if ((pa.head.y & OPTIC_RING) != 0u && abs(env_kind - 1.0) > 0.5) {
+        let wi = in.ids.y + 1u;
+        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6]);
+        env = env + pa.colors[1].xyz * paints[wi].colors[7].xyz * lit;
+    }
     if (abs(env_kind - 1.0) > 0.5) {
         let below = smoothstep(0.0, 0.05, -r.z);
         var ground = vec3<f32>(0.0);
@@ -1017,8 +1202,22 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         let dd = nh * nh * (a2 - 1.0) + 1.0;
         let lam_l = 0.5 * (sqrt(1.0 + a2 * (1.0 - nl * nl) / (nl * nl)) - 1.0);
         let lam_v = 0.5 * (sqrt(1.0 + a2 * (1.0 - ci * ci) / (ci * ci)) - 1.0);
-        let dg = a2 / (PI * dd * dd) / (1.0 + lam_l + lam_v);
-        spec = fresnel3(hv.z, eta) * pa.colors[0].xyz * (dg / (4.0 * ci));
+        var dg = a2 / (PI * dd * dd) / (1.0 + lam_l + lam_v);
+        if (brushed) {
+            dg = brushed_dg(p, rot, n, l, hv, ci, grooves, paints[in.ids.y + 1u].g3.xy,
+                vec2<f32>(fxp.x - fxm.x, fyp.x - fym.x),
+                min(0.3183099 * (dot(dn_s, dn_s) + dot(dn_c, dn_c)), 0.18));
+        }
+        var f_h = fresnel3(hv.z, eta);
+        if (metal) {
+            f_h = fresnel_metal3(hv.z, eta, pa.g2.xyz);
+        }
+        spec = f_h * pa.colors[0].xyz * (dg / (4.0 * ci));
+    }
+
+    // Section 3, conductors: a metal is opaque and shows only what it reflects.
+    if (metal) {
+        return vec4<f32>(unshown(fres * env + spec, 1.0), 1.0) - here;
     }
 
     // Section 8: reflected plus transmitted, in linear light. The piece hides what it reflects

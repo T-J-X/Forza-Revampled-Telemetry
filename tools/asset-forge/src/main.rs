@@ -34,6 +34,7 @@ mod lane;
 mod ledger;
 mod net;
 mod paths;
+mod prebuild;
 mod procedural;
 mod recipes;
 mod selftest;
@@ -126,6 +127,7 @@ const SETS: &[&str] = &[
     "mclaren_slim_display",
     "hopf_fibration",
     "hyperbolic_tiles",
+    "faraday_mandala",
 ];
 
 fn main() -> ExitCode {
@@ -234,6 +236,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             println!("ledger and contact sheet updated");
             Ok(())
         }
+        Some("prebuild") => prebuild::cli(&paths, &args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
@@ -283,7 +286,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
@@ -373,7 +376,7 @@ mod tests {
             assert!(SETS.contains(&name.as_str()), "{name} has no asset-forge set");
             seen += 1;
         }
-        assert_eq!(seen, 72);
+        assert_eq!(seen, 73);
         // `sets::build` ignores an unknown name, so a set without its arm would build nothing.
         let arms = include_str!("sets/mod.rs");
         for set in SETS {

@@ -110,7 +110,7 @@ text in a prompt.
   start ComfyUI work while a Cycles render is running from the same recipe.
 - ComfyUI jobs run on the rented 24 GB pod by default (TJX, 2026-11-27: cloud first):
   `--lane cloud` before the asset-forge command runs the same graphs there, under
-  `gpu-cloud.lock` or `gpu-cloud-2.lock`, queued with `gpu-lock run --lane cloud` (root `SKILLS.md`, section 5;
+  one of the six cloud lock files, queued with `gpu-lock run --lane cloud` (root `SKILLS.md`, section 5;
   `docs/cloud-gpu.md`).
   Measured there on 2026-11-27: the same 4096² texture in 9 to 12 s once the checkpoint is
   loaded, against 27 s here. The 8 GB rules in this section apply when a job runs on this PC.

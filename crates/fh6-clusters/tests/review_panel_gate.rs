@@ -1,0 +1,255 @@
+//! The review-panel gate: a finished dash cannot pass `cargo test --workspace`, and so cannot
+//! merge (`AGENTS.md` rule 16 step 3), until its six-lead review panel is on record.
+//!
+//! A dash counts as finished by the Done rule of `program/phases/07-cluster-factory/CATALOG.md`:
+//! its folder holds `RESEARCH.md` and `HANDOVER.md`, and its `mod.rs` does not build a scaffold.
+//! Once its `HANDOVER.md` also has a "Closing review" heading (`##` or `###`), it must have a
+//! "Review panel" heading too, whose section names all six reviewers of `fh6-visual-review`'s
+//! `references/panel.md` and the checker (TJS, 2026-11-28: "where is the 6 review panel gone
+//! for every dash so I don't need to babysit").
+//!
+//! The gate keys on the closing review because the panel runs at the close (`CLUSTER_PROMPT.md`
+//! step 10): a thread writes its handover at the direction check, long before, and merges
+//! `origin/main` into its branch while it works, and the gate must not turn that red. The
+//! closing review and the panel are written together at step 10, and the gate stays red from
+//! the moment the closing review is written until the panel's section is, so a dash cannot pass
+//! the merge gate with one and not the other. (Closing line 40 and the QA seat check that a
+//! merged handover has its closing review at all.)
+//!
+//! The dashes in [`BEFORE_THE_PANEL`] merged before the panel rule existed and never had one.
+//! The list is closed: a dash is never added to it, and a dash that gets a panel later must be
+//! taken off it (the gate fails until it is), so the list only ever shrinks.
+#![allow(
+    clippy::panic,
+    clippy::expect_used,
+    reason = "test harness: a setup step that fails should stop the test with its message"
+)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// Finished dashes that merged before the review panel became mandatory on 2026-11-28.
+const BEFORE_THE_PANEL: [&str; 4] = ["bosch_ddu", "liquid_glass", "porsche_analog", "retro_cyber"];
+
+/// Each reviewer the section must name, as the alternative spellings handovers use. A spelling
+/// in [`Who::exact`] matches as a whole word with its case; one in [`Who::words`] matches
+/// anywhere, ignoring case.
+struct Who {
+    role: &'static str,
+    words: &'static [&'static str],
+    exact: &'static [&'static str],
+}
+
+const PANEL: [Who; 7] = [
+    Who {
+        role: "design director",
+        words: &["design director"],
+        exact: &[],
+    },
+    Who {
+        role: "HMI/UX",
+        words: &["hmi"],
+        exact: &[],
+    },
+    Who {
+        role: "research scout",
+        words: &["research scout", "scout"],
+        exact: &[],
+    },
+    Who {
+        role: "technical artist",
+        words: &["technical artist", "tech artist"],
+        exact: &["TA"],
+    },
+    Who {
+        role: "Rust systems",
+        words: &["rust"],
+        exact: &[],
+    },
+    Who {
+        role: "QA",
+        words: &[],
+        exact: &["QA"],
+    },
+    Who {
+        role: "checker",
+        words: &["checker"],
+        exact: &[],
+    },
+];
+
+fn clusters_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("clusters")
+}
+
+/// The snake names of the dashes the Done rule counts as finished, sorted.
+fn finished_dashes() -> Vec<String> {
+    let dir = clusters_dir();
+    let mut done = Vec::new();
+    for entry in fs::read_dir(&dir).expect("read the clusters folder") {
+        let path = entry.expect("read a clusters entry").path();
+        if !path.is_dir() {
+            continue;
+        }
+        let module = fs::read_to_string(path.join("mod.rs")).unwrap_or_default();
+        if path.join("RESEARCH.md").is_file()
+            && path.join("HANDOVER.md").is_file()
+            && !module.is_empty()
+            && !module.contains("Scaffold::new")
+        {
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                done.push(name.to_owned());
+            }
+        }
+    }
+    done.sort();
+    done
+}
+
+/// The text of the first "Review panel" section at heading level 2 or 3, up to the next
+/// heading of the same or a higher level.
+fn panel_section(handover: &str) -> Option<String> {
+    section(handover, "review panel")
+}
+
+/// Whether the handover has reached its close: it has a "Closing review" section.
+fn closed(handover: &str) -> bool {
+    section(handover, "closing review").is_some()
+}
+
+/// The text of the first section at heading level 2 or 3 whose title starts with `title`
+/// (lower case), up to the next heading of the same or a higher level.
+fn section(handover: &str, title: &str) -> Option<String> {
+    let mut lines = handover.lines();
+    let level = loop {
+        let line = lines.next()?.trim_end();
+        let hashes = line.chars().take_while(|&c| c == '#').count();
+        if (2..=3).contains(&hashes) && line[hashes..].trim_start().to_ascii_lowercase().starts_with(title) {
+            break hashes;
+        }
+    };
+    let mut section = String::new();
+    for line in lines {
+        let hashes = line.chars().take_while(|&c| c == '#').count();
+        if (1..=level).contains(&hashes) && line[hashes..].starts_with(' ') {
+            break;
+        }
+        section.push_str(line);
+        section.push('\n');
+    }
+    Some(section)
+}
+
+fn names(section: &str, who: &Who) -> bool {
+    let lower = section.to_ascii_lowercase();
+    who.words.iter().any(|w| lower.contains(w))
+        || who.exact.iter().any(|w| {
+            section
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|token| token == *w)
+        })
+}
+
+fn handover(name: &str) -> String {
+    fs::read_to_string(clusters_dir().join(name).join("HANDOVER.md")).expect("read HANDOVER.md")
+}
+
+/// What is missing from one finished dash's handover, if anything.
+fn missing(name: &str) -> Option<String> {
+    let handover = handover(name);
+    let Some(section) = panel_section(&handover) else {
+        return Some(format!(
+            "{name}: HANDOVER.md has no \"## Review panel\" section. Run the six-lead review \
+             panel on the final build (fh6-visual-review references/panel.md: the six reviewers \
+             and the checker), fix or report each confirmed finding, then write the section \
+             (CLUSTER_PROMPT.md step 10, closing line 40)."
+        ));
+    };
+    if section.trim().is_empty() {
+        return Some(format!("{name}: the \"Review panel\" section of HANDOVER.md is empty."));
+    }
+    let absent: Vec<&str> = PANEL
+        .iter()
+        .filter(|who| !names(&section, who))
+        .map(|who| who.role)
+        .collect();
+    if absent.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "{name}: the \"Review panel\" section of HANDOVER.md does not name: {}. Each of the \
+             six reviewers and the checker is recorded with its answers and findings.",
+            absent.join(", ")
+        ))
+    }
+}
+
+#[test]
+fn every_closed_dash_has_its_review_panel_on_record() {
+    let failures: Vec<String> = finished_dashes()
+        .iter()
+        .filter(|name| !BEFORE_THE_PANEL.contains(&name.as_str()))
+        .filter(|name| closed(&handover(name)))
+        .filter_map(|name| missing(name))
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "review panel missing for {} dash(es):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn the_list_of_dashes_before_the_panel_only_shrinks() {
+    let done = finished_dashes();
+    let mut stale = Vec::new();
+    for name in BEFORE_THE_PANEL {
+        let dir = clusters_dir().join(name);
+        if !dir.is_dir() {
+            stale.push(format!("{name}: no such dash folder"));
+        } else if !done.iter().any(|d| d == name) {
+            stale.push(format!(
+                "{name}: no longer finished by the Done rule, so it is rebuilt and needs a panel"
+            ));
+        } else if missing(name).is_none() {
+            stale.push(format!(
+                "{name}: now has its review panel on record; take it off BEFORE_THE_PANEL"
+            ));
+        }
+    }
+    assert!(stale.is_empty(), "{}", stale.join("\n"));
+}
+
+#[test]
+fn the_section_reader_finds_both_heading_levels_and_stops_at_the_next() {
+    let doc = "# T\n\n## Review panel\nDesign director, HMI, scout, TA, Rust, QA; the checker.\n\
+               ## Cloud spend\nRust QA";
+    let section = panel_section(doc).expect("level 2 section");
+    assert!(!section.contains("Cloud spend"));
+    assert!(PANEL.iter().all(|who| names(&section, who)));
+
+    let doc = "## Closing review\n### Review panel (six leads)\nQA only\n#### detail\nmore\n## Next";
+    let section = panel_section(doc).expect("level 3 section");
+    assert!(section.contains("more"));
+    assert!(!section.contains("Next"));
+    assert!(!names(&section, &PANEL[3]), "\"TA\" is a whole word with its case");
+
+    assert!(panel_section("## Review\n## Panel").is_none());
+}
+
+#[test]
+fn a_handover_before_its_close_is_not_checked_and_one_at_its_close_is() {
+    let direction_check = "# HANDOVER\n## Direction check\n### Decision: go\n## Work log\n";
+    assert!(!closed(direction_check));
+
+    let at_close = "# HANDOVER\n## Direction check\n## Closing review\n1. yes\n";
+    assert!(closed(at_close));
+    assert!(
+        panel_section(at_close).is_none(),
+        "closed without a panel fails the gate"
+    );
+
+    let nested = "## Verification\n### Closing review (step 10)\n";
+    assert!(closed(nested));
+}

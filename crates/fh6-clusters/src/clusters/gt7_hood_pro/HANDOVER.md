@@ -1,6 +1,6 @@
 # HANDOVER: Dash · Gt7HoodPro (catalog row 3)
 
-**Thread / branch:** "Rebuild Gt7HoodPro dash", `claude/project-thread-h7qahw`, draft pull request #10  **Date:** 2026-11-28  **Result:** ready for merge (closing review done; the v3 boards re-exported at 07:39Z)
+**Thread / branch:** "Rebuild Gt7HoodPro dash", `claude/project-thread-h7qahw`, draft pull request #10  **Date:** 2026-11-28  **Result:** merged at 8251cbb (PR #10). Since then: the rev strip fix (thread "Fix GT7 hood dash rev strip", `claude/project-thread-72niyb`, PR #38), section "Rev strip fix" below; the closing tables further down describe the build at their own commits, and that section says which lines it changes
 
 This replaces the handover of the 2026-11-23 build (the gull-wing ribbons; that file is in the git history). The dash is rebuilt from the ground up as Gran Turismo 7's Bonnet View meter. Findings and yes/no answers only; there are no scores in this file.
 
@@ -229,6 +229,7 @@ Re-measured on lavapipe at `b3f3039` (`hood_<state>.png`, the moved zones): gear
 2. **ComfyUI master copy (RC-2):** the Drive master of a ComfyUI texture is not copied under its ledger name; it should be, so the ledger and the masters folder agree.
 3. **Review telemetry steering:** `steer` is 0 in every review state and sequence frame, so a steering indicator (this dash's dot) can never be checked from renders. A small steer value in `04_drift_braking` and a sweep in the sequence would let siblings check it.
 4. **`common::VirtualLight` settled check:** a `settled()` accessor would let a dash's `animating()` keep the render loop drawing while the light's spring settles after a corner (rust-review finding 5).
+5. **Golden metric near black (shared `fh6_kit::testing::compare`):** a one-step difference at sRGB 0 to 2 counts as dE up to 6.7 in OKLab, so a dash with a wide faint glow passes on one backend only (here 0.54% and 0.62% between the card and lavapipe). A floor on the luminance before the comparison, or a looser threshold below a few levels of 255, would let the goldens pass on both.
 
 ## What sibling dashes must know
 - **A flat polished face in a top-down ortho render mirrors only the zenith.** A bright overhead sky turns every flat black-glass face uniform grey; keep the zenith dark and light the faces from low angles.
@@ -339,7 +340,7 @@ Renders on lavapipe in the cloud container at `b3f3039` (identical to `dae1263` 
 | V23 | yes | `review/spacing_handover.png` (frames 40 to 48): "4" from frame 42, never blank or doubled; the tile's slide and fade end within 6 frames |
 | V24 | yes | the `motion` spikes at frames 1 (the start-up), 10 (the pull begins), 25 (the alert run) and 27 (the strobe starts lit) are each the data's; idle frames 6 to 9 are still |
 | V25 | yes | `review/final_before_after.png`: the before's named failure (gull-wing ribbons that look nothing like GT7's meter) is gone; nothing the before did better is lost (checked on the sheet's crop pairs; TJX on the sheet: "the two befores are so bad") |
-| V26 | yes | the four goldens were rewritten on lavapipe at `b3f3039`, opened and compared with the previous ones (`review/final_goldens.png`): every difference is the rebuild (the old goldens showed the gull-wing design); they passed twice without the update variable (commit `dae1263`) |
+| V26 | yes | the four goldens were first written on lavapipe at `b3f3039` and compared with the old ones (`review/final_goldens.png`: every difference is the rebuild). The workspace gate on the PC then failed them on the card in `02` and `04` (0.54% and 0.62% of pixels over dE 3, max 6.7): a one-step difference in the faint glow round the lit run, at values 0 to 2 of 255, which the golden metric's OKLab cube root turns into dE 6.7. AGENTS.md rule 15 gives the goldens to the local card (TeslaAdas did the same), so they were rewritten on the card at `51f24a7` (`FH6_UPDATE_GOLDEN=1`, then twice without it, both pass), brought to the cloud through Drive (`gt7_hood_pro/goldens_card/`, SHA-256 checked: 23375efb…, badd2b6f…, 3c303fe6…, fbdb9838…) and each opened before commit. On lavapipe they differ by the same 0.54% and 0.62%, so the cloud check of this dash's goldens fails by that near-black step (request 5 below) |
 
 ### What the review set could not show (fh6-visual-review section 8)
 - The steering dot off centre: the review telemetry holds `steer` at 0 (tested in code; request 3 above).
@@ -350,7 +351,7 @@ Renders on lavapipe in the cloud container at `b3f3039` (identical to `dae1263` 
 ## Before and after pair
 
 - Before: `docs/handover-shots/cluster-gt7_hood_pro-before_02_mid_cruise.png` (the 2026-11-23 gull-wing build, full frame, kept before the work started).
-- After: `docs/handover-shots/cluster-gt7_hood_pro-after_02_mid_cruise.png` (full frame, `b3f3039`).
+- After: `docs/handover-shots/cluster-gt7_hood_pro-after_02_mid_cruise.png` (full frame; replaced with the rev strip fix's render on 2026-11-28, lavapipe: the bar is dark at cruise).
 - The four states at 1:1: `docs/handover-shots/cluster-gt7_hood_pro-0{1..4}_*.png`. The old build's shots of its parts were removed with it.
 
 ## Assets and masters
@@ -362,7 +363,7 @@ The runtime files, recipe, seeds, licences and master names are in [ASSETS.md](.
 
 ## Changes from the real display and from the brief
 
-[RESEARCH.md](RESEARCH.md), "Deliberate changes and why", lists each one with its reason. In short: the suggested gear is an upshift prompt from the shift point (FH6 sends no driving line); the steering dot takes the primary colour, not red; one telltale each side (slide and limiter), because FH6 sends no assists; no tyre heat or wear, fuel, compound or braking suggestion, because the verified telemetry carries none; a narrower band for the 1760 px hood envelope; the car's logo at the right end; and a 2027 production finish (a lit Blender plate and an enamel tile) over GT7's flat graphics. Against the brief: the redline board shows the alert LEDs with white hot cores in the dash's shift colour, because that is what the dash draws; the brief's "alert cores light red" is not followed.
+[RESEARCH.md](RESEARCH.md), "Deliberate changes and why", lists each one with its reason. In short: the suggested gear is an upshift prompt from the shift point (FH6 sends no driving line); the steering dot takes the primary colour, not red; one telltale each side (slide and limiter), because FH6 sends no assists; no tyre heat or wear, fuel, compound or braking suggestion, because the verified telemetry carries none; a narrower band for the 1760 px hood envelope; the car's logo at the right end; and a 2027 production finish (a lit Blender plate and an enamel tile) over GT7's flat graphics. Against the brief: since the rev strip fix the alert LEDs light in the fixed `warning` red with white hot cores, so the brief's "alert cores light red" holds for the LEDs; the v3 redline board still shows the old shift colour until the boards are updated after LIBRARY DONE.
 
 ## Verification (cloud container, `dae1263` plus this handover; Rust 1.97, the dash's crates per `-p`)
 
@@ -377,6 +378,8 @@ rustfmt --edition 2021 --check (module and recipe)                 exit 0
 FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images gt7_hood_pro, then twice without it (lavapipe)   ok, ok
 ```
 After merging `origin/main` (`c03f6ae`, then `f1f02a3` and `7a57273`; CATALOG.md kept as main has it): `cargo check -p fh6-clusters -p asset-forge` exit 0; `cargo test -p fh6-clusters --lib` 279 passed at the last merge (273 at the first); `cargo test -p fh6-kit --lib` 177 passed; asset-forge gt7_hood_pro 6 passed; `dash_gates` 10 passed (53.40 s); `cargo test -p fh6-osd` 64 passed; the Gt7HoodPro golden on lavapipe passed.
+
+**Workspace gate** (AGENTS.md rule 16 step 3), on the PC at `51f24a7`: `cargo fmt --all -- --check`, `cargo check --workspace --all-targets` and `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace` (through `gpu-lock`, `-j 2` after the PC's paging file ran out on the first build): 1171 passed, 2 ignored, 1 failed, this dash's goldens (lavapipe-made, see V26). With the goldens rewritten on the card, `cargo test -p fh6-clusters --test golden_images gt7_hood_pro` passed twice on the card; no other file changed.
 
 On the PC at `b3f3039` (rustc 1.100): lib tests, asset-forge tests, dash gates, `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` and fmt pass.
 
@@ -412,7 +415,7 @@ The dash's own CPU share: 0.601 − 0.604 = −0.003 ms p50, within run-to-run n
 | 4 | yes | the search finds `format!` and `tracing::warn!` only in `hardware.rs` `Sprites::load` (called from `new`), `Box::new` only in `make`, and `vec!`, `format!` and `collect` only in `geom.rs` tests; `warm_frames_do_not_allocate` passes in `dash_gates` |
 | 5 | yes | 0.190 to 0.257 ms per state, sequence p99 0.251 ms ("Performance") |
 | 6 | yes | −0.003 ms p50 (0.601 with the dash, 0.604 on the scaffold), both p99 under 0.78 ms; "Performance" |
-| 7 | yes | rpm, speed and gear go through the kit's `HeroGear` and `TabularSpeed` and the token springs only; the rev run follows rpm on the same frame. One hold: `backlash` keeps the head LED still while the engine bounces on the limiter (the run is full either way), which delays nothing outside that bounce |
+| 7 | yes | rpm, speed and gear go through the kit's `HeroGear` and `TabularSpeed` and the token springs only; the rev run follows rpm on the same frame. One hold: `backlash` keeps the head LED still while the engine bounces on the limiter (the run is full either way), which delays nothing outside that bounce. (Removed in the rev strip fix: the run now reads the raw rpm.) |
 | 8 | yes | the dash has no path of its own that draws; showing and hiding stay the app's |
 | 9 | yes | no non-Rust source added; bpy lives as Rust strings in the recipe |
 | 10 | yes | `git log origin/main..HEAD`: 24 commits, all by TJX, no co-author trailer; no real name, user path, personal email, legacy build or old design-tool name in the module, recipe or RESEARCH.md links |
@@ -435,7 +438,7 @@ The dash's own CPU share: 0.601 − 0.604 = −0.003 ms p50, within run-to-run n
 | 27 | yes | V17: the bar, plinth, domes, slots, carbon chip and enamel tile read as rendered objects at full frame; the ComfyUI carbon and the Blender plate and tile are visible surfaces |
 | 28 | yes | V22 (the strobe) and V23 (the gear change) in `mockups/Gt7HoodPro/sequence/` |
 | 29 | yes | palette roles, the user's font and the logo zone come from the frame input; no literal colour, font or brand name in `draw()` |
-| 30 | no, cannot be fixed afterwards | RESEARCH.md, then the Penpot page, then ComfyUI, then Blender held for the build and each materials pass; but the post-direction-check changes (`9b0a5e4`) and TJX's spacing pins (`b3f3039`) went into the code before the boards, which caught up with the v3 boards at 07:05Z ("The closing spacing"). Reported in the thread and to the coordinator |
+| 30 | no, cannot be fixed afterwards | RESEARCH.md, then the Penpot page, then ComfyUI, then Blender held for the build and each materials pass; but the post-direction-check changes (`9b0a5e4`) and TJX's spacing pins (`b3f3039`) went into the code before the boards, which caught up with the v3 boards at 07:05Z ("The closing spacing"). Reported in the thread and to the coordinator. Again with the rev strip fix (`a7aef74`): a code fix asked for by the coordinator while Penpot work waits for LIBRARY DONE; the boards follow after it |
 | 31 | yes | the page `07 · Gt7HoodPro` holds the four hood states (v3); ids in README.md and here |
 | 32 | yes | the ComfyUI carbon and the Blender plate and tile, each with an ASSETS.md row |
 | 33 | yes | rendered at 2 px per 4K px and box-filtered; runtime PNGs in git, masters in the Drive folder ("Assets and masters") |
@@ -445,6 +448,82 @@ The dash's own CPU share: 0.601 − 0.604 = −0.003 ms p50, within run-to-run n
 | 37 | yes | 60 s with `mock-udp` streaming, no error: 8286 frames, receive to present 0.610 / 1.317 ms, CPU per frame 0.601 / 0.778 ms; "Performance"; the sequence holds its digits (V9) and settles without a jump (V21, V24) |
 | 38 | yes | findings and yes/no answers only |
 | 39 | yes | V1 to V26 above, with V5 and V13 the reviewer's one-run noes that cannot be fixed afterwards, and V19 NOT ASSESSED (no clear glass) |
+
+## Rev strip fix (2026-11-28, thread "Fix GT7 hood dash rev strip")
+
+Branch `claude/project-thread-72niyb`, PR #38. The pre-research for `Gt7ModularTripod` ([its RESEARCH.md](../gt7_modular_tripod/RESEARCH.md), point 20, from the manual's Normal View pictures 1 to 6) found that GT7's strip is **dark until the rev alert** and then lights red-pink from the left. This dash lit a white run from idle and turned it the shift colour at the warning stage, read from one Bonnet View picture already in the alert. The closing tables above describe the build at their own commits; this section lists what the fix changes in them.
+
+### What changed
+- **Behaviour:** below 93% of the shift point (the tokens' warning stage, GT7's `MinAlertRPM` analogue) the bar shows only the plate's unlit lenses. From there it lights from the left: lit share f = clamp((rpm − 0.93 × shift) / (0.07 × shift), 0, 1), full at the shift point, where the whole bar strobes as before (10 Hz, 3 on / 3 off, a fifth of the light in the dark phase; the 2 Hz breath with reduced flash). The alert never starts below 2% above idle. `alert_progress` in `mod.rs` holds the maths; its test uses the research note's values (limiter 8000, shift 7760: 7300 → 0.153, 7500 → 0.521).
+- **Colour:** the lit LEDs take the fixed `warning` red (body 78%, head full, the white hot core kept), so they read GT7's red-pink. Before, the alert took the palette's `shift` colour, violet in the Modern Digital default ("turned violet", the first cold reviewer). Deliberate change in RESEARCH.md. **Token departure:** `components.limiterStrobe.colorRole` is `shift` and `motion.limiterStrobe.rule` says no large saturated-red area flashes; the strobe is now red. It stays inside WCAG 2.3.1's red-flash area limit the rule cites (below), and GT7 blinks its red strip at the limiter (`RevLimiterBlinkAlertActive`).
+- **Release:** the run falls to dark within 50 ms of the revs leaving the alert (tokens `motion.shiftLights` release), its time constant set from the bar's length so a full bar falls under 0.4 LED in 50 ms. In the sequence: 13 LEDs at frame 43 (7510 rpm), 1 at 44, dark from 45. (The first render of the fix, with the old 25 ms constant, kept a red stub to frame 49; the panel found it.)
+- **No backlash:** the run reads the raw rpm (`backlash` and `REV_BAND` removed). The limiter's bounce sits above the shift point, where the whole bar is lit, and inside the 590 rpm alert range a held rpm would draw a pull LEDs behind.
+- **Removed with the tach reading:** the thousand-rpm marks (`draw_marks`, `Geom::mark_y`, `Geom::rev_x_at`) and the red tint on the alert zone's lenses (`draw_zone`, `alert_zone`, `ZONE_LIGHT`). GT7's strip has neither.
+- **Matrix:** unchanged. `idle_rpm` is read only as the alert's floor, which changes nothing unless a car idles above 91% of its shift point; `dash_gates` G2 wants every listed input to change a common scenario's render, so it is not listed.
+- **Kept:** TJX's "beautiful" and "amazing" pins were on the lit run and its glow; the run keeps the same LEDs, hot core and bloom, now red and only inside the alert.
+
+### Frozen expectations changed (logged before the re-check)
+- F3 (lit LEDs per state) becomes: 0 in `01`, 0 in `02`, 95 in `03`, 0 in `04` (82% of the limiter is below the alert). Reason: GT7's strip is dark below the alert.
+- F11 becomes: the lit run is the `warning` red (no white LED anywhere, in any state); the tile's face is red; red otherwise only on a lit limiter lamp.
+- Key frames become: dark to frame 24 (7638 rpm), lit from 25 (7985 rpm, over 7848), full with the strobe and tile from 27 (8492 rpm), strobing 27 to 41, gear change at 42, dark from 45.
+- The thousand marks in V14 are gone.
+
+### Penpot
+Page `07 · Gt7HoodPro` (`6fe75c5e-bb22-8084-8008-fd908bb325c8`). v3 boards, hood 01 to 04: `347e5ae2-9e0b-80b1-8009-03764221bdf2`, `347e5ae2-9e0b-80b1-8009-03764325442f`, `347e5ae2-9e0b-80b1-8009-0376442ccff0`, `347e5ae2-9e0b-80b1-8009-0376456775b0`; motion and material notes `347e5ae2-9e0b-80b1-8009-03626a7db219`. They still show the thousand marks, the tinted zone, a lit run below the alert and the violet alert; updated after LIBRARY DONE.
+
+### Evidence (cloud container, lavapipe; renders in `mockups/Gt7HoodPro/`)
+- `review/strip_before_after.png` (also `docs/handover-shots/cluster-gt7_hood_pro-strip_before_after.png`) and `review/strip_sequence.png` (also in handover-shots); the four state crops and the after shot replaced in `docs/handover-shots/`.
+- **Flash, frames 30 to 41:** one area, the LED run (758 x 26 px), 10.0 Hz, 3 on / 3 off, worst 10-degree field 7294 of 21526 px2: yes; tallest 26 px against the 42 px strip: yes. The strobe now counts as a red flash (9624 px of saturated red), inside the same 25% area limit, so WCAG 2.3.1 still passes.
+- **Motion:** idle frames 6 to 9 still; spikes at 1 (start-up), 25 (the alert lights) and 26 (the run grows), each the data's; no stall.
+- **Budget:** draws and instances per state, before → after: 01 15 → 6 (237 → 201), 02 16 → 7 (328 → 245), 03 19 → 19 (457 → 441), 04 16 → 7 (331 → 227). No state draws more than before, so the last card measurement of the final build, 0.190 to 0.257 ms per state and sequence p99 0.251 ms (`b3f3039`, "Performance"), stays an upper bound. Not re-measured on the card (the PC was not linked to this thread); the product page in this container shows llvmpipe times, which do not count. CPU: `update` gains one division and loses the backlash; no allocation (`warm_frames_do_not_allocate` passes).
+- **Goldens:** the four hood goldens rewritten on lavapipe (AGENTS.md rule 16 step 3: `FH6_UPDATE_GOLDEN=1`, then twice without it, both pass), and again after the release change, which gave byte-identical files (the four states are steady frames). Each was opened against the old golden: the differences are the dark bar in 01, 02 and 04, the red run in 03, the removed marks and zone, and the near-black glow step round the labels (request 5). SHA-256 c8f15a97…, c3b383ca…, 08a610c3…, 539d2f21…. On the PC card they will differ by that near-black step.
+- **Spend:** none. The fix used no cloud lane and no PC GPU job.
+
+### Closing lines and V lines this fix changes
+- **Changed and re-answered:** line 5 (budget: upper bound only, see Budget), line 7 (no backlash now; the release is the tokens' 50 ms), line 13 (verification below), V9 and V22 (the flash above), V21 (the run follows the data and is dark within 50 ms after the change), V24 (the motion above), V26 (the goldens above).
+- **Now no, cannot be fixed in this thread:** V4 and V5. The cold reviewer's answers predate the fix (it saw the white run), and a new blind read is a new review point. Below the alert the bar no longer shows rpm, so the blind read's rpm zone can be read only as "below the alert", "in it" or "on the limiter": a deliberate loss, GT7's own behaviour. V25: nothing the before did better is lost except that rpm reading below the alert, which is listed here as deliberate. V14, V15 and V16: the frozen inventory is re-logged above, but the reference comparison and the boards were not re-made (no Penpot before LIBRARY DONE).
+- **Unchanged by the fix:** the rest; their findings below are older than it.
+
+### Verification of this head
+On the merge of `origin/main` into the branch (`c57dae0`), cloud container, Rust 1.97, lavapipe for the goldens:
+- `cargo check -p fh6-clusters -p asset-forge --all-targets`: exit 0.
+- `cargo clippy -p fh6-clusters --all-targets`: no warning in any `gt7_hood_pro` file (read without `-D warnings`: the container's 1.97 flags shared files the PC's 1.100 does not, `pc-gates`).
+- `rustfmt --check --config newline_style=Native` on the module: clean.
+- `cargo test -p fh6-clusters --lib`: all 315 pass, the dash's 24 among them.
+- `cargo test -p fh6-clusters --test dash_gates`: all 10 pass.
+- `cargo test -p fh6-clusters --test golden_images gt7_hood_pro`: passes, twice in a row, without rewriting a golden.
+- Not run here: `cargo test --workspace` and the Windows-only crates (the container has no Windows target runtime and the other dashes' goldens are card-made). The PC gate will show this dash's goldens off by the near-black step (request 5).
+
+### Review panel (six leads and the checker, 2026-11-28, on the fix)
+All six reviewers ran on head `125c053` and the 11:50Z renders; the checker ran on the working tree after the release change. Findings the checker confirmed and that this fix introduced were fixed or written down here; findings it confirmed that were already on `main` before the fix are listed for a later pass and not fixed in this thread (the asset ones need Blender or ComfyUI, which wait for LIBRARY DONE).
+
+**Fixed in this thread:**
+- The run stayed lit for about 8 frames after the upshift (QA, Rust, HMI, design director, scout): release rebuilt for 50 ms; dark from frame 45.
+- The backlash had no reason left (Rust): removed.
+- The rank test compared multipliers on different bases, then was rewritten into a tautology (Rust, checker): now a plain guard on the side groups' constants; the module doc says why the red run leads by hue, bloom and motion, not luminance.
+- Old white-run doc comments and a test name (Rust); the module doc's rank sentence (checker).
+- The release's half-LED rounding edge (checker): aims at 0.4 LED.
+- Perf line cited the first build's numbers (Rust, QA): now the final build's, as an upper bound.
+- The after shot was the old build (all but TA): replaced.
+- README grouped the rail with the removed parts, and still listed `backlash` (HMI, checker): corrected.
+- The Penpot ids were not in this file (design director): below. The order line 30 now names `a7aef74` (TA, design director).
+- Frozen expectations, V lines, spend, verification and the golden comparison were not recorded (QA, scout, design director, HMI): sections above.
+- The red strobe's token departure (checker): written under "What changed".
+- RESEARCH: point 11's inference labelled, the dark-until-alert reading added as a gap, the reference pictures linked, the materials words, the trip box, chevron, rail, BRK and THR labels, the hidden tile against GT7's empty slot, and the sibling's dot mark and pedal ticks listed (scout).
+- "N of M" tally in this section (QA): reworded.
+
+**Open, already on `main` before the fix (not fixed here):**
+- Materials at glance (TA, design director): the carbon chip is not nameable as carbon (no clear coat, `mat::leather`), the black-glass faces are an even lifted grey in all three plates, the tyre lenses read as grey pills, the rail reads as a printed line, doubled highlights when the light swings (L3), lit LEDs hide the lens glint, the boost marks are 1 to 2 px. Needs a Blender pass after LIBRARY DONE.
+- Asset ledger (TA, Rust): master names in ASSETS.md do not match the Drive folders; the Drive carbon master is the raw ComfyUI output, not the processed texture; preview sentence, build-log line and carbon row in ASSETS.md; the recipe duplicates `lane::write_previews` and drops the preview copy silently; data, AO, rmh and emission passes off.
+- Readability (HMI, design director): trip digits 3.7:1 (the closing table says 4.5:1), data labels about 2.3:1, the tile's white digit about 2:1 on its salmon face (#FF5C67 against GT7's #E8090E), the lit limiter lamp mostly a hue change, the steering dot always-on cyan.
+- Type (design director, HMI, Rust): keylines are stamped glyph copies (stepped halo over the bloom; the kit has no MSDF outline), speed and gear in two faces, speed/gear cap ratio 0.66 against the tokens' 0.40 to 0.56 (GT7's own is about 0.67).
+- Gear change (design director, QA, HMI): the fading tile "^4" sits beside and then under the new gear "4" in frames 42 to 47 and can read "44"; identical in the before render. It is TJX's approved hand-over, so it is left for TJX.
+- Product page: llvmpipe times in the headline; base-hue badge 0% in every state against V12's "within budget".
+- Structure (design director, Rust): one plate sprite, so parts cannot be moved apart; the rail and dot are not in the `zones()` test; the no-assets fallback draws opaque grey faces; no 1 px floor when `fit` scales down; token values copied into constants.
+- Family spec `docs/design/families/modern-digital.md` and its hero frames still describe the old design, and the AGENTS.md 3B brief (swept tach, tyre slip, G meter) differs from this GT7 recreation: a coordinator request.
+- Gate history (QA): the PC jobs before 07:02Z used a lock file, not `gpu-lock`; "N of M" tallies in the older tables.
+
+**Design question left open:** the alert window is 93% to 100% of the shift point (about 590 rpm; dark to full in 3 frames of the review pull). The research note takes it from the tokens' warning stage because FH6 sends no `MinAlertRPM`; GT7's real range may be wider (HMI suggests 85%). A race video would settle it.
 
 ## Cloud spend
 
