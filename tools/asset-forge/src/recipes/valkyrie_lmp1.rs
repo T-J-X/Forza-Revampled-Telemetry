@@ -11,7 +11,7 @@
 //! - **Bezel (Blender, Cycles):** the ring turned in 3D at 1 Blender unit per 4K px: a 16 px
 //!   carbon ring with a rounded outer edge, a 45° inner chamfer down to the dial face, a polished
 //!   titanium bead at the chamfer's foot, fifteen round LED pockets with smoked domed lenses on
-//!   the top half, four button-head screws. The carbon is the twill above (10 px tows) under a
+//!   the top half, four button-head screws. The carbon is the twill above (14 px tows) under a
 //!   mirror clear coat, its anisotropy switching with each tow's direction, so the weave flips
 //!   light and dark as the key moves. Lit by the hero rig's calibration (hard key 38°, a dim
 //!   overhead sky softbox, a cool low rim strip and a warm kicker), rendered top-down and
@@ -66,8 +66,8 @@ const POCKET_D: f32 = 27.0;
 const SCREWS: [f32; 4] = [0.0, 180.0, 50.0, 130.0];
 /// See [`SCREWS`].
 const SCREW_R: f32 = 6.0;
-/// One weave tile on the ring (local px): 16 tows of 10 px.
-const WEAVE_TILE: f32 = 160.0;
+/// One weave tile on the ring (local px): 16 tows of 14 px, legible at full frame.
+const WEAVE_TILE: f32 = 224.0;
 /// Blender seed and Cycles samples.
 const BLENDER_SEED: u64 = 1604;
 /// See [`BLENDER_SEED`].
@@ -126,7 +126,10 @@ def lathe(name, prof, segs=SEGS):
 # round onto the flat top, the rounded outer edge and the outer wall.
 ch = T - 3.0
 prof = [(R_FACE, 3.0), (R_IN - 0.8, T - 0.8), (R_IN, T - 0.25), (R_IN + 1.2, T)]
-prof += [(R_OUT - 4.0, T), (R_OUT - 2.2, T - 0.5), (R_OUT - 1.0, T - 1.6), (R_OUT - 0.3, T - 3.2), (R_OUT, T - 5.0), (R_OUT, -8.0)]
+# A 12 px round-over at the outer edge: seen from the front it is the ring's thickness, a band
+# running from the top face's light down into a dark flank.
+prof += [(R_OUT - 12.0 + 12.0 * math.sin(math.radians(a)), T - 12.0 + 12.0 * math.cos(math.radians(a))) for a in range(0, 91, 6)]
+prof += [(R_OUT, -8.0)]
 ring = lathe('ring', prof)
 for p in ring.data.polygons:
     p.use_smooth = True
@@ -176,7 +179,7 @@ sep = node(NT, 'ShaderNodeSeparateColor')
 lk(NT, tex.outputs['Color'], sep.inputs['Color'])
 col = node(NT, 'ShaderNodeMapRange')
 col.inputs['To Min'].default_value = 0.004
-col.inputs['To Max'].default_value = 0.04
+col.inputs['To Max'].default_value = 0.065
 lk(NT, sep.outputs[0], col.inputs['Value'])
 lk(NT, col.outputs['Result'], bsdf.inputs['Base Color'])
 rough = node(NT, 'ShaderNodeMapRange')
@@ -185,7 +188,7 @@ rough.inputs['To Max'].default_value = 0.22
 lk(NT, sep.outputs[2], rough.inputs['Value'])
 lk(NT, rough.outputs['Result'], bsdf.inputs['Roughness'])
 bsdf.inputs['Metallic'].default_value = 0.6
-bsdf.inputs['Anisotropic'].default_value = 0.8
+bsdf.inputs['Anisotropic'].default_value = 0.92
 inv = node(NT, 'ShaderNodeMath', operation='SUBTRACT')
 inv.inputs[0].default_value = 1.0
 lk(NT, sep.outputs[1], inv.inputs[1])
@@ -222,10 +225,28 @@ def principled_mat(name, base, metallic=0.0, rough=0.5, coat=0.0, coat_rough=0.0
 
 # The polished titanium bead at the chamfer's foot.
 ti_m, _, _ = principled_mat('titanium', (0.542, 0.497, 0.449), metallic=1.0, rough=0.07)
-bead = lathe('bead', [(R_FACE - 1.0, 2.2), (R_FACE - 0.2, 3.6), (R_FACE + 0.9, 4.4), (R_FACE + 2.2, 4.0), (R_FACE + 3.0, 3.0)])
+bead = lathe('bead', [(R_FACE - 1.0, 2.2), (R_FACE - 0.2, 3.8), (R_FACE + 1.2, 4.8), (R_FACE + 2.6, 4.4), (R_FACE + 3.4, 3.2)])
 for p in bead.data.polygons:
     p.use_smooth = True
 bead.data.materials.append(ti_m)
+# The machined inner lip: the 45° chamfer is a turned titanium ring (spun finish) laid over the
+# carbon's chamfer, so the carbon meets the screen through a bright polished edge.
+lip_m, lnt, lb = principled_mat('lip', (0.542, 0.497, 0.449), metallic=1.0, rough=0.12)
+lb.inputs['Anisotropic'].default_value = 0.85
+ltc = node(lnt, 'ShaderNodeTexCoord')
+lsep = node(lnt, 'ShaderNodeSeparateXYZ')
+lk(lnt, ltc.outputs['Object'], lsep.inputs[0])
+ltan = node(lnt, 'ShaderNodeCombineXYZ')
+lneg = node(lnt, 'ShaderNodeMath', operation='MULTIPLY')
+lneg.inputs[1].default_value = -1.0
+lk(lnt, lsep.outputs['Y'], lneg.inputs[0])
+lk(lnt, lneg.outputs[0], ltan.inputs['X'])
+lk(lnt, lsep.outputs['X'], ltan.inputs['Y'])
+lk(lnt, ltan.outputs['Vector'], lb.inputs['Tangent'])
+lip = lathe('lip', [(R_FACE + 2.8, 3.4), (R_IN - 0.4, T - 0.5), (R_IN + 1.0, T + 0.15), (R_IN + 2.2, T + 0.05)])
+for p in lip.data.polygons:
+    p.use_smooth = True
+lip.data.materials.append(lip_m)
 
 # The dial face: black, so the cluster's true-black face meets it without a seam.
 face_m, _, _ = principled_mat('face', (0.0, 0.0, 0.0), rough=0.9)
@@ -235,11 +256,29 @@ fc = mesh_obj('face', bm)
 fc.data.materials.append(face_m)
 
 # The smoked domed lenses (off), recessed under the ring's face, with a black pocket floor.
-lens_m, _, _ = principled_mat('lens', (0.008, 0.008, 0.009), rough=0.05, coat=1.0, coat_rough=0.02)
+# Each is a tall dome (the LM wheel's lens caps) in a polished chrome collar ring, so it catches
+# a pinpoint specular.
+lens_m, _, _ = principled_mat('lens', (0.012, 0.012, 0.014), rough=0.02, coat=1.0, coat_rough=0.0)
+chrome_m, _, _ = principled_mat('chrome', (0.549, 0.556, 0.554), metallic=1.0, rough=0.06)
 for (x, y) in leds:
-    ln = plate_mesh('lens', outline('ellipse', ld, ld, segs=24), 5.0, 2.4, segs=6, profile=0.6)
-    ln.location = (x, y, 6.0)
+    ln = plate_mesh('lens', outline('ellipse', ld, ld, segs=32), 7.0, 4.2, segs=8, profile=0.7)
+    ln.location = (x, y, T - 5.0)
     ln.data.materials.append(lens_m)
+    cb = bmesh.new()
+    segs = 96
+    rows = []
+    for (r, z) in [(ld * 0.5 - 0.2, T - 2.0), (ld * 0.5 + 0.6, T + 0.6), (pd * 0.5 - 0.6, T + 0.9), (pd * 0.5 + 0.4, T - 0.2)]:
+        rows.append([cb.verts.new((x + r * math.cos(2 * math.pi * k / segs), y + r * math.sin(2 * math.pi * k / segs), z)) for k in range(segs)])
+    for i in range(len(rows) - 1):
+        for k in range(segs):
+            cb.faces.new((rows[i][k], rows[i][(k + 1) % segs], rows[i + 1][(k + 1) % segs], rows[i + 1][k]))
+    cb.normal_update()
+    for f in cb.faces:
+        if f.normal.z < -1e-4:
+            f.normal_flip()
+        f.smooth = True
+    collar = mesh_obj('collar', cb)
+    collar.data.materials.append(chrome_m)
 
 # Button-head screws.
 steel_m, _, _ = principled_mat('steel', (0.30, 0.31, 0.33), metallic=1.0, rough=0.22)
@@ -277,7 +316,8 @@ for (name, az) in P['lights']:
     for ob in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         bpy.data.objects.remove(ob, do_unlink=True)
     soft('key', az, 38.0, s * 2.2, s * 0.35, 2.1, tint=(1.0, 0.97, 0.92))
-    soft('sky', az + 20.0, 76.0, s * 2.0, s * 1.6, 0.09)
+    # A narrower, brighter sky: a distinct clear-coat sweep across the ring, moving with the key.
+    soft('sky', az + 20.0, 70.0, s * 2.0, s * 0.45, 0.22)
     soft('sky2', az + 180.0, 64.0, s * 2.2, s * 0.6, 0.06, tint=(0.9, 0.95, 1.0))
     soft('rim', az + 180.0, 14.0, s * 1.8, s * 1.4, 1.2, size_y=s * 0.08, tint=(0.85, 0.93, 1.0))
     soft('kick', az + 95.0, 18.0, s * 1.8, s * 1.0, 0.6, size_y=s * 0.08, tint=(1.0, 0.9, 0.8))
@@ -296,7 +336,7 @@ gpu_cycles(sc, samples=int(P['samples']), denoise=True, bounces=10)
 sc.render.film_transparent = True
 studio_world(sc, strength=0.4, rotation=0.6, visible=False)
 d = float(P['d'])
-ln = plate_mesh('lens', outline('ellipse', d, d, segs=32), 5.0, 2.4, segs=6, profile=0.6)
+ln = plate_mesh('lens', outline('ellipse', d, d, segs=32), 7.0, 4.2, segs=8, profile=0.7)
 m, nt = new_mat('lit')
 b = node(nt, 'ShaderNodeBsdfPrincipled')
 b.inputs['Base Color'].default_value = (0.9, 0.9, 0.9, 1.0)
@@ -436,7 +476,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let rel = format!("{DIR}/{file}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:valkyrie_lmp1::BEZEL carbon ring r={RING:?} centred {CENTRE:?}, 45° inner chamfer, polished titanium bead, {LEDS} round LED pockets d={POCKET_D} on r={LED_R} from {LED_A0}° every {LED_STEP}° with smoked domed lenses, 4 button-head screws; hero-rig lighting with the key at {az}°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; carbon from `carbon_twill.png` tiled at {WEAVE_TILE} px (10 px tows), metallic 0.6, anisotropy 0.8 along each tow, mirror clear coat → comfyui hero::texture::detail_pass (SDXL img2img denoise {DETAIL_DENOISE}, depth ControlNet from the height pass, refiner when installed) seed={DETAIL_SEED} prompt=\"{DETAIL_PROMPT}\" | MIT (asset-forge); CreativeML Open RAIL++-M output (SDXL detail) | the dial bezel; blended with the other light by lateral G |",
+            "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:valkyrie_lmp1::BEZEL carbon ring r={RING:?} centred {CENTRE:?}, 45° inner chamfer, polished titanium bead, {LEDS} round LED pockets d={POCKET_D} on r={LED_R} from {LED_A0}° every {LED_STEP}° with smoked domed lenses, 4 button-head screws; hero-rig lighting with the key at {az}°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; carbon from `carbon_twill.png` tiled at {WEAVE_TILE} px (14 px tows), metallic 0.6, anisotropy 0.8 along each tow, mirror clear coat → comfyui hero::texture::detail_pass (SDXL img2img denoise {DETAIL_DENOISE}, depth ControlNet from the height pass, refiner when installed) seed={DETAIL_SEED} prompt=\"{DETAIL_PROMPT}\" | MIT (asset-forge); CreativeML Open RAIL++-M output (SDXL detail) | the dial bezel; blended with the other light by lateral G |",
             im.w,
             im.h,
             bytes / 1024,
