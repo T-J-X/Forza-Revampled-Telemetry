@@ -94,34 +94,43 @@ const _: () = {
 };
 
 /// ComfyUI: the dial print. Names only the material (no instrument words, or SDXL draws gauges).
+/// Rejected at 1:1 (KPR8): v1 ("extreme macro ... screen printed film", seed 120 101) came back as
+/// a reptile-scale cell pattern; v2 ("a featureless sheet", seed 120 111) as draped fabric folds
+/// with hard seam-repaint crosses. v3 takes the paint-macro wording that gave PorscheAnalog a
+/// clean, even grain: the R34's face is a matte printed surface of the same scale.
 const DIAL_PRINT: Recipe = Recipe {
-    name: "skyline_r34_mfd_dial_print",
-    prompt: "extreme macro photograph of matte black screen printed polycarbonate film, very fine \
-             uniform satin ink grain with faint soft mottling, a completely flat surface filling \
-             the whole frame, top-down, even soft diffuse light, seamless tileable texture, \
-             physically based material scan",
-    negative: "dial, gauge, instrument, clock, circle, ring, numerals, numbers, letters, text, \
-               ticks, needle, chrome, metal, bezel, scratches, dust, fingerprints, fabric, leather, \
-               carbon weave, glossy reflections",
-    seed: 120_101,
+    name: "skyline_r34_mfd_dial_print_v3",
+    prompt: "extreme macro photograph of matte black powder coat paint, fine uniform orange peel \
+             texture with tiny soft pigment flecks, a completely flat painted surface filling the \
+             whole frame, top-down, even soft diffuse light, seamless tileable texture, physically \
+             based material scan",
+    negative: "dial, gauge, instrument, clock, watch, speedometer, circle, ring, numerals, \
+               numbers, letters, ticks, needle, chrome, metal rim, bezel, scratches, dust, \
+               fingerprints, fabric, folds, drapery, cells, scales, leather pores, carbon weave, \
+               glossy reflections",
+    seed: 120_121,
 };
-/// ComfyUI: the moulded pod plastic (the MFD housing and the window frames).
+/// ComfyUI: the moulded pod plastic (the MFD housing and the window frames). Rejected at 1:1
+/// (KPR8): v1 (seed 120 102) came back as dune ridges and marbled streaks; v2 (seed 120 112) as
+/// sand patches with hard seam-repaint bars. v3 uses the same paint-macro wording, on a grey
+/// textured moulding.
 const POD_PLASTIC: Recipe = Recipe {
-    name: "skyline_r34_mfd_pod_plastic",
-    prompt: "extreme macro photograph of moulded dark charcoal ABS plastic with a fine sand \
-             stipple texture, injection moulded automotive interior trim surface, a completely \
-             flat surface filling the whole frame, top-down, even soft diffuse light, seamless \
-             tileable texture, physically based material scan",
+    name: "skyline_r34_mfd_pod_plastic_v3",
+    prompt: "extreme macro photograph of dark charcoal textured paint on moulded plastic, fine \
+             uniform sandblasted matte finish with tiny soft speckles, a completely flat surface \
+             filling the whole frame, top-down, even soft diffuse light, seamless tileable \
+             texture, physically based material scan",
     negative: "dial, gauge, instrument, screen, buttons, numerals, numbers, letters, text, logo, \
-               seams, edges, holes, leather, fabric, carbon weave, metal, scratches, dust, glossy \
-               reflections",
-    seed: 120_102,
+               waves, dunes, ridges, rocks, stones, pebbles, sand patches, cells, scales, cracks, \
+               marble, veins, stripes, folds, fabric, leather, carbon weave, metal, scratches, \
+               dust, glossy reflections",
+    seed: 120_122,
 };
 /// Size of both textures (master and the file Blender reads).
 const TEX_SIZE: usize = 4096;
 /// One repeat of the print grain and of the plastic stipple (local px).
-const PRINT_TILE: f32 = 768.0;
-const PLASTIC_TILE: f32 = 512.0;
+const PRINT_TILE: f32 = 512.0;
+const PLASTIC_TILE: f32 = 384.0;
 /// Spread of the neutral grain round mid grey (sRGB units) and the evening window.
 const PRINT_SPREAD: f32 = 0.07;
 const PLASTIC_SPREAD: f32 = 0.10;

@@ -1,0 +1,272 @@
+//! Unit tests without a GPU: the zone table against the envelope, the tachometer's scale for any
+//! car, the F-TORQUE dial's real scale, the ATTESA model's rules, the history, the options and
+//! the static cap on printed colours.
+use super::model::{self, Attesa, AttesaInput, Drive, History, TachScale};
+use super::*;
+use fh6_core::AppConfig;
+use fh6_kit::Rect;
+
+/// The cockpit envelope round the anchor (1440 × 560 from (1200, 1515)).
+fn envelope() -> Rect {
+    Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0)
+}
+
+fn inside(r: Rect) -> bool {
+    let e = envelope();
+    r.min.x >= e.min.x && r.min.y >= e.min.y && r.max.x <= e.max.x && r.max.y <= e.max.y
+}
+
+#[test]
+fn every_zone_stays_inside_the_cockpit_envelope() {
+    let g = &GEOM;
+    let lamps = Rect::from_center_size(vec2(0.0, g.lamp_y), vec2(g.lamp_span, 2.0 * (g.lamp_r + 7.0)));
+    let tach = Rect::from_center_size(g.tach, Vec2::splat(2.0 * g.ring_r));
+    let speed = Rect::from_center_size(g.speed, g.speed_size);
+    let mini = Rect::from_center_size(g.mini, Vec2::splat(2.0 * g.mini_outer));
+    let gpod = Rect::from_center_size(g.gpod, g.gpod_size);
+    let tl = Rect::from_center_size(g.tile_l, g.tile_size);
+    let tr = Rect::from_center_size(g.tile_r, g.tile_size);
+    for (name, r) in [
+        ("lamps", lamps),
+        ("tach", tach),
+        ("speed", speed),
+        ("mini", mini),
+        ("gpod", gpod),
+        ("tile_l", tl),
+        ("tile_r", tr),
+    ] {
+        assert!(inside(r), "{name} {r:?} leaves the envelope");
+    }
+    // The parts float apart: no two overlap.
+    let parts = [lamps, tach, speed, mini, gpod, tl, tr];
+    for (i, a) in parts.iter().enumerate() {
+        for b in &parts[i + 1..] {
+            let overlap = a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y;
+            assert!(!overlap, "{a:?} overlaps {b:?}");
+        }
+    }
+}
+
+#[test]
+fn the_gear_window_sits_in_the_dead_zone_and_holds_a_cap_of_150() {
+    let g = &GEOM;
+    // Its rounded bottom corners (radius 14, the recipe's) stay on the face, below the scale's
+    // ends (the dead zone is ±45° of 6).
+    let r = 14.0 * (1.0 - core::f32::consts::FRAC_1_SQRT_2);
+    let corner = vec2(g.win_half_bottom - r, g.win_bottom - r);
+    assert!(corner.length() < g.face_r, "the window's corner leaves the face");
+    let from_six = (corner.x / corner.y).atan().to_degrees();
+    assert!(from_six < 45.0, "the window reaches into the scale ({from_six}°)");
+    // Clear of the hub, and tall enough for the gear's cap with its padding.
+    assert!(g.win_top > g.hub_r + 8.0);
+    assert!(g.win_bottom - g.win_top - 2.0 * g.win_inset >= g.gear_cap);
+    // The needle's tip ends inside the ticks.
+    assert!(g.needle_tip < g.tick_out && g.needle_tip > g.tick_out - g.major.0);
+}
+
+#[test]
+fn the_tach_scale_follows_the_car() {
+    // The review car's 8,700 r/min limiter gets the R34's own 0 to 10 with red from 8.
+    let s = TachScale::for_max(8700.0);
+    assert_eq!(s.end, 10_000.0);
+    assert_eq!(s.red, 8000.0);
+    // 0 at 7:30 and the end at 4:30, 270° apart; 5,000 straight up on the 10,000 face.
+    assert!((s.angle(0.0).to_degrees() + 225.0).abs() < 1e-3);
+    assert!((s.angle(10_000.0).to_degrees() - 45.0).abs() < 1e-3);
+    assert!((s.angle(5000.0).to_degrees() + 90.0).abs() < 1e-3);
+    // A diesel, a race engine and nonsense.
+    assert_eq!(TachScale::for_max(4500.0).end, 6000.0);
+    assert_eq!(TachScale::for_max(12_000.0).end, 13_000.0);
+    let bad = TachScale::for_max(f32::NAN);
+    assert!(bad.end > 0.0 && bad.angle(f32::INFINITY).is_finite());
+    // The red line is never past the end, and the numerals fit the table.
+    for max in [3000.0, 6500.0, 8700.0, 9500.0, 11_000.0, 18_500.0] {
+        let s = TachScale::for_max(max);
+        assert!(s.red <= s.end && s.red < max + 1.0, "{max}");
+        assert!(s.thousands() as usize <= 20);
+    }
+}
+
+#[test]
+fn the_ftorque_dial_reads_the_real_scale() {
+    // The breakpoints read off the photo (RESEARCH.md 16.1).
+    assert_eq!(model::ftorque_deg(0.0), 0.0);
+    assert!((model::ftorque_deg(10.0) - 154.0).abs() < 1e-3);
+    assert!((model::ftorque_deg(15.0) - 174.0).abs() < 1e-3, "15 at 12 o'clock");
+    assert!((model::ftorque_deg(50.0) - 272.0).abs() < 1e-3);
+    assert_eq!(model::ftorque_deg(80.0), 272.0);
+    assert_eq!(model::ftorque_deg(f32::NAN), 0.0);
+    // Monotonic, and steep below 100 N·m, shallow above.
+    let mut last = -1.0;
+    for i in 0..=500 {
+        let d = model::ftorque_deg(i as f32 * 0.1);
+        assert!(d >= last);
+        last = d;
+    }
+    let low = model::ftorque_deg(10.0) - model::ftorque_deg(0.0);
+    let high = model::ftorque_deg(50.0) - model::ftorque_deg(40.0);
+    assert!(low > 8.0 * high, "{low} vs {high}");
+}
+
+fn drive(slip: f32, throttle: f32, brake: f32, g_long: f32, g_lat: f32) -> AttesaInput {
+    AttesaInput {
+        slip_deg: slip,
+        speed_ms: 30.0,
+        throttle,
+        brake,
+        g_long,
+        g_lat,
+    }
+}
+
+#[test]
+fn the_attesa_model_keeps_the_real_systems_rules() {
+    // A clean pull stays near the 10 % base (A1: 0:100 under acceleration, A2: the base).
+    let pull = Attesa::target(&drive(0.0, 1.0, 0.0, 0.42, 0.05));
+    assert!((0.09..=0.14).contains(&pull), "clean pull {pull}");
+    // The rear stepping out sends torque forward, never past 50:50 (A1, A4).
+    let slide = Attesa::target(&drive(25.0, 0.6, 0.0, 0.1, 0.3));
+    assert!(slide > 0.4 && slide <= 0.5, "slide {slide}");
+    assert_eq!(Attesa::target(&drive(90.0, 1.0, 0.0, 1.0, 0.0)), 0.5);
+    // Hard cornering reduces it (A5), the brake cuts it.
+    let corner = Attesa::target(&drive(0.0, 0.3, 0.0, 0.0, 1.2));
+    assert!(corner < 0.05, "cornering {corner}");
+    assert_eq!(Attesa::target(&drive(25.0, 0.0, 1.0, -1.0, 0.5)), 0.0);
+    // Parked, body slip is noise: the base share.
+    let parked = Attesa::target(&AttesaInput {
+        slip_deg: 80.0,
+        speed_ms: 0.5,
+        ..AttesaInput::default()
+    });
+    assert!((parked - model::ATTESA_FLOOR).abs() < 1e-6);
+    // Hostile input stays in range.
+    let nan = Attesa::target(&drive(f32::NAN, f32::INFINITY, f32::NAN, f32::NEG_INFINITY, f32::NAN));
+    assert!((0.0..=0.5).contains(&nan));
+    // The lag settles on the target, like the clutch's pressure ramp.
+    let mut a = Attesa::default();
+    let i = drive(25.0, 0.6, 0.0, 0.1, 0.3);
+    for _ in 0..120 {
+        a.update(&i, 1.0 / 60.0);
+    }
+    assert!((a.share() - Attesa::target(&i)).abs() < 1e-3);
+}
+
+#[test]
+fn front_torque_follows_the_drivetrain() {
+    assert_eq!(model::front_torque_x10(Drive::Rear, 0.5, 400.0), 0.0);
+    assert_eq!(model::front_torque_x10(Drive::Front, 0.1, 400.0), 40.0);
+    assert!((model::front_torque_x10(Drive::All, 0.25, 400.0) - 10.0).abs() < 1e-4);
+    assert_eq!(Drive::from_raw(2), Drive::All);
+    assert_eq!(Drive::from_raw(-7), Drive::Rear);
+    // Torque from verified power and rpm: 310 kW at 8,700 r/min is about 340 N·m.
+    let t = model::engine_torque(310_000.0, 8700.0);
+    assert!((t - 340.3).abs() < 0.5, "{t}");
+    assert_eq!(model::engine_torque(310_000.0, 0.0), 0.0);
+    assert_eq!(model::engine_torque(-5000.0, 6000.0), 0.0);
+}
+
+#[test]
+fn boost_reads_in_the_late_mfds_unit() {
+    // The review states: -2 psi idle, 16 psi on the limiter (RESEARCH.md 12).
+    assert!((model::boost_x100kpa(-2.0) + 0.138).abs() < 1e-3);
+    assert!((model::boost_x100kpa(16.0) - 1.103).abs() < 1e-3);
+    assert_eq!(model::boost_fraction(model::BOOST_MIN), 0.0);
+    assert_eq!(model::boost_fraction(model::BOOST_MAX), 1.0);
+    assert!(
+        (model::boost_fraction(0.0) - 0.294).abs() < 1e-3,
+        "the zero line a quarter in"
+    );
+}
+
+#[test]
+fn the_history_holds_thirty_seconds_and_keeps_its_peaks() {
+    let mut h = History::default();
+    assert!(h.is_empty());
+    h.update(0.2, 0.0);
+    assert_eq!(h.len(), 1);
+    // 40 s at 60 fps: the ring holds the last 600 samples (30 s at 20 Hz).
+    for i in 0..2400 {
+        let v = if i == 2390 { 0.9 } else { 0.3 };
+        h.update(v, 1.0 / 60.0);
+    }
+    assert_eq!(h.len(), model::HISTORY_LEN);
+    // A one-sample spike survives the graph's grouping.
+    let newest = (0..3).filter_map(|b| h.bucket_max(b, 4)).fold(0.0, f32::max);
+    assert!((newest - 0.9).abs() < 1e-6, "{newest}");
+    assert!(h.bucket_max(model::HISTORY_LEN, 4).is_none());
+    h.clear();
+    assert!(h.is_empty());
+}
+
+#[test]
+fn options_read_the_osd_keys_and_ignore_nonsense() {
+    let mut cfg = AppConfig::default();
+    assert_eq!(Options::from_config(&cfg), Options::default());
+    cfg.extra.insert("SkylineR34MfdPreset".into(), "NismoBlack".into());
+    cfg.extra.insert("SkylineR34MfdNeedle".into(), "#00FF00".into());
+    cfg.extra.insert("SkylineR34MfdFace".into(), "not a colour".into());
+    cfg.extra.insert("SkylineR34MfdRedBoost".into(), serde_json::json!(0.8));
+    cfg.extra.insert("SkylineR34MfdRedTorque".into(), "250".into());
+    cfg.extra.insert("SkylineR34MfdGraph".into(), "g".into());
+    let o = Options::from_config(&cfg);
+    assert_eq!(o.preset, Preset::NismoBlack);
+    assert!(o.needle.is_some());
+    assert!(o.face.is_none());
+    assert!((o.red_boost - 0.8).abs() < 1e-6);
+    assert_eq!(o.red_torque, 100.0);
+    assert_eq!(o.graph, GraphSource::GLong);
+}
+
+#[test]
+fn printed_parts_stay_under_the_static_cap_in_every_preset() {
+    let tokens = fh6_kit::Tokens::default();
+    let pal = Palette::family(&tokens, "classicAnalog");
+    for preset in [
+        Preset::StockNight,
+        Preset::StockDay,
+        Preset::NismoBlack,
+        Preset::NismoWhite,
+    ] {
+        let o = Options {
+            preset,
+            ..Options::default()
+        };
+        let look = Look::new(&o, &pal);
+        assert!(look.face.luminance() <= 0.181, "{preset:?} face");
+        assert!(look.print_red.luminance() <= 0.061, "{preset:?} red print");
+        if look.face.luminance() <= 0.1 {
+            assert!(look.print.luminance() <= 0.171, "{preset:?} print on a dark face");
+        }
+        // The live gear and speed stay brighter than any printed part.
+        assert!(look.lcd_ink.luminance() > look.print.luminance());
+    }
+    // A driver's white face is held under the cap too.
+    let o = Options {
+        face: model::parse_hex("#FFFFFF"),
+        ..Options::default()
+    };
+    assert!(Look::new(&o, &pal).face.luminance() <= 0.181);
+    let hw = Hardware::new();
+    for c in [hw.hair, hw.caption, hw.mfd_ring, hw.mfd_hub, hw.peak_top, hw.g_ring] {
+        assert!(c.luminance() <= 0.171);
+    }
+}
+
+#[test]
+fn numbers_format_without_allocating_and_without_minus_zero() {
+    assert_eq!(model::fixed(0.375, 2).as_str(), "0.38");
+    assert_eq!(model::fixed(-0.001, 2).as_str(), "0.00");
+    assert_eq!(model::fixed(42.0, 1).as_str(), "42.0");
+    assert_eq!(model::fixed(f32::NAN, 0).as_str(), "0");
+    assert!(model::parse_hex("#E0213A").is_some());
+    assert!(model::parse_hex("E0213A").is_some());
+    assert!(model::parse_hex("#E0213").is_none());
+    assert!(model::parse_hex("#ZZ213A").is_none());
+}
+
+#[test]
+fn an_upshift_is_told_from_a_downshift() {
+    assert!(gear_rank(Gear::from_raw(5)) > gear_rank(Gear::from_raw(4)));
+    assert!(gear_rank(Gear::Neutral) > gear_rank(Gear::Reverse));
+    assert!(gear_rank(Gear::from_raw(10)) > gear_rank(Gear::from_raw(9)));
+}
