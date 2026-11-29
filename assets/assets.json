@@ -9515,7 +9515,7 @@
       "alpha": "additive",
       "tileable": false,
       "dims": "1124x908",
-      "bytes": 6436,
+      "bytes": 10380,
       "generator": "blender:porsche_analog::DISPLAY_GLASS (flat cover glass IOR 1.52 over a black panel, perspective camera, one soft light above-left + dim studio) seed=7301",
       "licence": "MIT (asset-forge)",
       "clusters": "PorscheAnalog",
@@ -9643,11 +9643,11 @@
       "alpha": "straight",
       "tileable": false,
       "dims": "1272x492",
-      "bytes": 58668,
+      "bytes": 59132,
       "generator": "derived:porsche_analog/leather (ComfyUI SDXL seed 7305) baked onto the display pane surrounds at 420 px per tile",
       "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
       "clusters": "PorscheAnalog",
-      "qa": "1:1 px over the 1320 × 492 surround box; two 16 px trimmed frames round the display panes, cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
+      "qa": "1:1 px over the 1320 × 492 surround box; two 18 px trimmed frames round the display panes (lit roll, dark gap, glass bevel catch-light), cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
       "thumb": "assets/_thumbs/porsche_analog__surround_leather.png"
     },
     {
@@ -9659,11 +9659,11 @@
       "alpha": "straight",
       "tileable": false,
       "dims": "1272x492",
-      "bytes": 58969,
+      "bytes": 61169,
       "generator": "derived:porsche_analog/alcantara (ComfyUI SDXL seed 7306) baked onto the display pane surrounds at 600 px per tile",
       "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
       "clusters": "PorscheAnalog",
-      "qa": "1:1 px over the 1320 × 492 surround box; two 16 px trimmed frames round the display panes, cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
+      "qa": "1:1 px over the 1320 × 492 surround box; two 18 px trimmed frames round the display panes (lit roll, dark gap, glass bevel catch-light), cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
       "thumb": "assets/_thumbs/porsche_analog__surround_racetex.png"
     },
     {

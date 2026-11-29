@@ -1,50 +1,46 @@
 //! Porsche Analog (`ClusterTheme::PorscheAnalog`), catalog row 7: the Classic Analog family's
 //! pattern-setter (cockpit, build #3). Brief: `spec.md`; family: `docs/design/families/classic-analog.md`.
 //!
-//! A Weissach chronograph for a transparent OLED: three true-black cavities under one moving
-//! light, ringed in brushed titanium, with depth from stacked layers, never a lifted face colour.
-//! - Rank 1: 15 lume jewels on a flat 38 × 760 px visor over the tach, and the gear (Saira
-//!   Condensed 700, cap 140) in a true-black sapphire hub lens that the needle orbits.
-//! - Rank 2: tabular speed (Saira Condensed 600, cap 100, 92% ink, no ghost 8s on an analog face)
-//!   in the left satellite, 400 px from the gear, with a primary track pointer on its ticks.
-//! - Rank 3: the centre tach (`common::NeedleDial` face in track mode: the shift rpm stands at 12
-//!   o'clock) and a hollow-hub dauphine needle (`needle.rs`): two facets that swap brightness as
-//!   they cross the light (a Blender render), a 6 px primary lume insert in a black keyline.
-//! - Rank 4: the right satellite: G-ball (felt force) with throttle and brake arcs.
-//! - Rank 5: titanium bezels, the sunburst lobe of each face, the crest or Michroma name in the
-//!   tach's dead quadrant.
+//! The Porsche 992 GT3 instrument cluster, adapted to the binnacle: a physical analogue rev
+//! counter flanked by two flat displays that draw round dials (five dials in all), on true black.
+//! - Rank 1: the gear (Saira Condensed 700, cap 140) in a true-black sapphire hub lens, and the
+//!   shift lights built into the tach face: a band printed in the scale ring, back-lit cell by
+//!   cell in graded colour (the Blender emission render `face_band.png`, tinted per cell).
+//! - Rank 2: tabular speed (cap 58, 92% ink) inside the left display's speed dial, with a needle.
+//! - Rank 3: the tach (`common::NeedleDial` face in track mode with its top whole thousand, 9,000
+//!   on a GT3, at 12 o'clock) and the slim 3D dauphine needle (`needle.rs`, Blender sprites).
+//! - Rank 4: the right display's G-ball with throttle and brake arcs; the outer kW and Nm dials,
+//!   cropped by the glass edges.
+//! - Rank 5: the rendered hardware (polished bezel, sunray face, collar, crystal, cover glass)
+//!   and the user's trim (Race-Tex or leather) round the panes, the crest in the dead quadrant.
 //!
 //! Luminance ranks as seen on screen: gear 100%, speed 92%, numerals and major ticks 66%, minor
-//! ticks 35%, labels at the `inkLabel` role; titanium at half the shared bezel's levels.
+//! ticks 35%, labels at the `inkLabel` role.
 //!
 //! Signature moments:
-//! - **Plumb line:** the jewels fill outside-in from the needle's own rpm (0 ms attack), so the
-//!   centre jewel on X = 1920 lights in the frame the needle stands vertical beneath it. That
-//!   jewel is a second light for the needle only: its colour runs down the dauphine's ridge
-//!   while the two facets keep their G-lit / shadow split. On the way down the jewels follow the
-//!   raw rpm, so an upshift clears them in the frame the rpm drops.
-//! - **Limiter:** only the visor strobes (10 Hz, 50%). The hub's bearing ring holds a steady
-//!   warning-red glow (the one steady cue; it turns `warning` in the same frame the jewels show
-//!   stage 3).
-//! - **Gear change:** the token glyph motion plus one 60% rim flash, a 90° arc that runs once
-//!   round the bearing ring from 12 o'clock.
-//! - **Sweep:** on the first IsRaceOn 0 → 1, the needle sweeps to the limiter (350 ms) and back
-//!   (300 ms).
+//! - **Plumb line:** the band fills from the needle's own rpm (8 ms LED rise), so its last cell
+//!   lights in the frame the needle reaches the shift point; that light runs down the needle's
+//!   ridge. On the way down the band follows the raw rpm (40 ms fall), so an upshift clears it.
+//! - **Limiter:** every cell takes the last graded colour and pulses softly with the 10 Hz strobe
+//!   (never dark; steady with `ReducedFlash`); the hub's bearing ring holds a steady red glow.
+//! - **Gear change:** the token glyph motion plus one 60% rim flash round the bearing ring.
+//! - **Sweep:** on the first IsRaceOn 0 → 1, the needle sweeps to the limiter and back.
 //!
 //! Telemetry is native: rpm (current, idle, limiter, the shift point), gear, speed, throttle,
-//! brake, smoothed G (light azimuth, parallax, G-ball) and power. The operating band is learned
-//! from a fixed 64-bin wide-open-throttle power table; torque per bin is derived from that
-//! power and rpm (`P / ω`), so nothing unverified is read.
+//! brake, smoothed G (light azimuth, parallax, G-ball) and power. Torque (the Nm dial and the
+//! operating band) is derived from power and rpm (`P / ω`), so nothing unverified is read. The
+//! trim comes from the config extra key `PorscheAnalogTrim` (`RaceTex` default, `Leather`).
 //!
 //! ## Zone table (cockpit, local 4K px around the anchor (1920, 1835))
 //! | Zone | Element | Geometry |
 //! |---|---|---|
-//! | Z1 | visor | 760 × 38 at (0, −300); 15 jewels Ø26, pitch 52 (728 px span); 23 px above the tach ring |
-//! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; bearing ring R 101, 4 px; gear cap 140, feathered from R 87 |
-//! | Z3 | centre tach | face R 226 at (0, −14); titanium bezel 18 px (outer R 244); needle R 104 → 208 |
-//! | Z2 | speed satellite | face R 176 at (−416, 24), bezel 14 px; tucked 16 px behind the tach ring; digits cap 100 |
-//! | Z4 | G / pedal satellite | face R 176 at (416, 24), bezel 14 px; G-ball R 76; pedal arcs R 152 |
-//! | Z5 | logo zone | crest square in the tach's dead quadrant (`NeedleDial::logo_zone`) |
+//! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; collar R 95–108; gear cap 140 |
+//! | Z1 | rev / shift band | in the face, R 204–216, from the first rev stage to the shift point |
+//! | Z3 | centre tach | face R 226 at (0, −10); polished bezel 18 px (outer R 244); needle R 104 → 220 |
+//! | Z2 | left display | pane x −616 … −150, y −232 … 222; speed dial R 122 at (−396, 0); kW dial R 88 at (−610, 0), cropped |
+//! | Z4 | right display | mirrored; G dial R 122 at (396, 0) (G-ball R 50, pedal arcs R 104); Nm dial R 88 at (610, 0), cropped |
+//! | — | trim | 18 px frame round each pane (Race-Tex or leather) |
+//! | Z5 | logo zone | crest square in the tach's dead quadrant |
 //!
 //! The hood view (not in the catalog for this cluster) draws the same table at 0.68 so a forced
 //! hood stays inside its 1760 × 400 envelope.
@@ -71,9 +67,9 @@ use fh6_kit::{
 };
 use needle::{Dauphine, Sprites};
 
-/// Jewels on the visor (catalog brief: 15, odd, so the last one is the centre jewel).
+/// Cells of the rev / shift band in the face (catalog brief: 15, odd, so the last one is the centre).
 const JEWELS: u32 = 15;
-/// Index of the centre jewel.
+/// Index of the centre (last-lit) shift index of the shared `ShiftLights`.
 const CENTRE_JEWEL: usize = (JEWELS as usize - 1) / 2;
 /// Scale of the forced hood view (553 → 376 px tall inside the 400 px hood envelope).
 const HOOD_SCALE: f32 = 0.68;
@@ -85,7 +81,7 @@ const SWEEP_DOWN_S: f32 = 0.30;
 const RING_RUN_S: f32 = 0.26;
 /// See [`RING_RUN_S`].
 const RING_TAIL: f32 = core::f32::consts::FRAC_PI_2;
-/// Parallax at 1.5 g (px): the hub lens floats +2, the satellites sit −4 behind the tach.
+/// Parallax at 1.5 g (px): the hub lens floats +2, the display panes sit −4 behind the tach.
 const PARALLAX_HUB: f32 = 2.0;
 /// See [`PARALLAX_HUB`].
 const PARALLAX_SATELLITE: f32 = -4.0;
@@ -101,7 +97,7 @@ const STRIATION_LEVEL: f32 = 0.07;
 const LEVEL_SPEED: f32 = 0.92;
 /// Numerals and major ticks of the tach and the speed majors.
 const LEVEL_SCALE: f32 = 0.66;
-/// Speed satellite majors.
+/// Speed dial majors.
 const LEVEL_SPEED_MAJOR: f32 = 0.60;
 /// Minor ticks.
 const LEVEL_MINOR: f32 = 0.35;
@@ -151,26 +147,28 @@ const BEZEL_GAIN: f32 = 1.0;
 /// The polished bearing collar round the hub lens (inner and outer radius, asset-forge
 /// `porsche_analog::COLLAR`). The live bearing ring (R 101, 4 px) runs inside it.
 const COLLAR: (f32, f32) = (95.0, 108.0);
-/// The crystal's window highlight on screen: tach and satellites.
-const CRYSTAL_LEVEL: f32 = 0.26;
+/// The tach crystal's reflection peak on screen (kept low over the redline sector).
+const CRYSTAL_LEVEL: f32 = 0.18;
 /// The needle tip stops this far inside the face edge: it reaches into the tick ring.
 const NEEDLE_TIP_INSET: f32 = 6.0;
 /// The bezel's inner wall: width (px), opacity away from the light and toward it.
 const BEZEL_WALL: (f32, f32, f32) = (8.0, 0.75, 0.25);
-/// The trimmed cowl the dials are set into (local px; asset-forge `porsche_analog::SURROUND`
+/// The trimmed pane surrounds (local px; asset-forge `porsche_analog::SURROUND`
 /// bakes `surround_racetex.png` and `surround_leather.png` 1:1 over it, its shape and all).
 const SURROUND: Rect = Rect {
     min: vec2(-636.0, -252.0),
     max: vec2(636.0, 240.0),
 };
 /// The trimmed surround's width round each display pane (px; asset-forge `FRAME_W`).
-const FRAME_W: f32 = 16.0;
+const FRAME_W: f32 = 18.0;
+/// The tach's contact shadow on the panes: offset away from the light, sigma, opacity.
+const TACH_SHADOW: (f32, f32, f32) = (6.0, 10.0, 0.85);
 /// The polished boss where the needle leaves the hub: its distance from the pivot and radius.
 const NEEDLE_BOSS: (f32, f32) = (113.0, 8.5);
 /// The display panels' corner radius (px) and the cover glass reflection's peak on screen.
 const PANEL_RADIUS: f32 = 28.0;
 /// See [`PANEL_RADIUS`].
-const GLASS_LEVEL: f32 = 0.20;
+const GLASS_LEVEL: f32 = 0.50;
 /// The rev band's cells: the gap between them (degrees), the unlit print's level on screen,
 /// the wedge of the render each cell adds (mid radius, width: the band and its scatter) and
 /// the square the render covers (asset-forge `porsche_analog::FACE_BAND`).
@@ -185,11 +183,11 @@ const FACE_BAND_SIZE: f32 = 500.0;
 const OUTER_TEXT_DX: f32 = 40.0;
 /// The display needles start this share of the dial out, clear of the digital readout.
 const NEEDLE_CLEAR: f32 = 0.62;
-/// The config key (`AppConfig` extra keys) that picks the cowl trim: "RaceTex" (default) or
+/// The config key (`AppConfig` extra keys) that picks the pane trim: "RaceTex" (default) or
 /// "Leather".
 const TRIM_KEY: &str = "PorscheAnalogTrim";
 
-/// The cowl trim (the real 992 GT3 offers Race-Tex or leather on the instrument hood).
+/// The pane trim (the real 992 GT3 offers Race-Tex or leather trim round its instruments).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Trim {
     /// Race-Tex (Alcantara) suede: the GT3 default.
@@ -208,7 +206,7 @@ impl Trim {
         }
     }
 
-    /// The procedural cowl's tone on screen when the trim's render is missing.
+    /// The procedural trim's tone on screen when the trim's render is missing.
     fn fallback_level(self) -> f32 {
         match self {
             Self::RaceTex => 0.07,
@@ -287,7 +285,7 @@ const GEOM: Geom = Geom {
 };
 
 impl Geom {
-    /// A display panel: `side` -1 (left) or 1 (right), shifted by the satellites' parallax.
+    /// A display pane: `side` -1 (left) or 1 (right), shifted by the panes' parallax.
     fn panel(&self, side: f32, dx: Vec2) -> Rect {
         let (inner, outer, top, bottom) = self.panel;
         let (x0, x1) = if side < 0.0 { (-outer, -inner) } else { (inner, outer) };
@@ -505,7 +503,7 @@ pub struct PorscheAnalog {
     swept: bool,
     /// Seconds into the gear-change rim flash (negative: none running).
     ring_t: f32,
-    /// The jewels show rev stage 3 or more this frame (the bearing ring follows them).
+    /// The rev band shows stage 3 or more this frame (the bearing ring follows it).
     ring_hot: bool,
     /// Each LED's light (0..=1) after its rise and fall, and the colour it last showed.
     led: [f32; JEWELS as usize],
@@ -516,7 +514,7 @@ pub struct PorscheAnalog {
     micro_cap: f32,
     nano_cap: f32,
     tracking: f32,
-    /// The cowl trim (config `PorscheAnalogTrim`).
+    /// The pane trim (config `PorscheAnalogTrim`).
     trim: Trim,
     /// Engine power (W) and its display unit (config `power_unit`).
     power_w: f32,
@@ -535,7 +533,7 @@ struct Materials {
     face: Option<ImageId>,
     /// Blender: the machined titanium bezel ring (all three dials).
     bezel: Option<ImageId>,
-    /// Blender: the polished bearing collar (hub lens and jewels).
+    /// Blender: the polished bearing collar (hub lens and the needle boss).
     collar: Option<ImageId>,
     /// Blender: the 3D dauphine needle lit from either side.
     needle: Option<Sprites>,
@@ -547,7 +545,7 @@ struct Materials {
     band: Option<ImageId>,
     /// ComfyUI: the hub lens's studio reflection plate.
     reflection: Option<ImageId>,
-    /// ComfyUI: the cowl in each trim (Race-Tex suede, nappa leather), baked with its light.
+    /// ComfyUI: the pane surrounds in each trim (Race-Tex suede, nappa leather), baked with their light.
     surround: [Option<ImageId>; 2],
 }
 
@@ -644,7 +642,7 @@ impl PorscheAnalog {
         }
     }
 
-    /// Full scale of the speed satellite in the display unit, and its minor tick step.
+    /// Full scale of the speed dial in the display unit, and its minor tick step.
     fn speed_scale(unit: SpeedUnit) -> (f32, f32) {
         match unit {
             SpeedUnit::Mph => (240.0, 10.0),
@@ -667,7 +665,7 @@ impl PorscheAnalog {
         }
     }
 
-    /// The rpm the jewels show: the needle on the way up (the plumb line), the raw rpm on the
+    /// The rpm the rev band shows: the needle on the way up (the plumb line), the raw rpm on the
     /// way down (an upshift clears them in the frame the rpm drops), the needle in a sweep.
     fn jewel_rpm(&self, raw: f32) -> f32 {
         let shown = self.dial.needle_rpm();
@@ -874,10 +872,20 @@ impl PorscheAnalog {
             }
         }
 
-        // 2. The centre tach: titanium ring over the satellites, the sunray face as the cavity
+        // 2. The centre tach: the polished ring over the panes, the sunray face as the cavity
         //    (else black; the dial's own cavity fill is skipped), the dial face with its scale at
         //    the numeral level, the lume operating band.
         let tach_outer = g.tach_r + g.tach_bezel;
+        // The tach stands in front of the panes: its contact shadow falls on their inner edges.
+        let (off, sigma, alpha) = TACH_SHADOW;
+        p.shadow(
+            &Shape::circle(g.tach, tach_outer),
+            Shadow::new(
+                -Vec2::from_angle(light) * off,
+                sigma,
+                pal.roles.oled_black.with_alpha(alpha),
+            ),
+        );
         match m.bezel {
             Some(img) => draw_ring_image(
                 p,
@@ -918,7 +926,7 @@ impl PorscheAnalog {
         let crest = self.crest_zone(g);
         logo_zone(p, crest, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
 
-        // 3. The needle, then its second light: the centre jewel's colour down the ridge.
+        // 3. The needle, then its second light: the band's last cell's colour down the ridge.
         let needle = g.needle();
         let angle = self.dial.needle_angle();
         needle.draw(p, g.tach, angle, light, &pal, m.needle);
@@ -964,7 +972,7 @@ impl PorscheAnalog {
         );
     }
 
-    /// The speed satellite: ticks, the track pointer, tabular digits and the unit.
+    /// The speed dial: ticks, the needle, tabular digits and the unit.
     fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
         let roles = pal.roles;
         let (full, step) = Self::speed_scale(self.sig.unit);
@@ -1013,7 +1021,7 @@ impl PorscheAnalog {
         p.text(c + vec2(0.0, g.speed_cap * 0.5 + 14.0), self.sig.unit.label(), &unit);
     }
 
-    /// The G / pedal satellite: throttle (left) and brake (right) arcs round the G-ball.
+    /// The G / pedal dial: throttle (left) and brake (right) arcs round the G-ball.
     fn draw_g(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
         let roles = pal.roles;
         display_ring(p, c, g.sat_r, pal);
@@ -1069,8 +1077,8 @@ impl PorscheAnalog {
         Rect::from_center_size(Vec2::polar(g.tach, CREST_RADIUS, a), Vec2::splat(CREST_SIDE))
     }
 
-    /// The centre jewel as a second light on the needle: its colour, and how strongly it runs
-    /// down the ridge (lit jewel, needle near vertical). Steady: only the visor strobes.
+    /// The band's last cell as a second light on the needle: its colour, and how strongly it runs
+    /// down the ridge (lit band cell, needle near vertical). Steady: only the band pulses.
     fn plumb_light(&self, angle: f32) -> Option<(Color, f32)> {
         let lit = self.shift.over_shift() || self.shift.color_of(CENTRE_JEWEL, &self.palette).is_some();
         if !lit {
@@ -1108,7 +1116,7 @@ impl PorscheAnalog {
         // Bearing ring: the polished Blender collar (else 35% steel) at rest, warning from
         // stage 3, and on the limiter a steady glow under 4 px (the one steady cue; no bloom,
         // never white: the family shift role is white and reads as a flashbulb on the ring).
-        // Keyed to the jewels in the same frame (no timer): red while they show stage 3 or more.
+        // Keyed to the rev band in the same frame (no timer): red while it shows stage 3 or more.
         let held = if self.shift.over_shift() { 1.0 } else { 0.0 };
         let ring = Shape::ring(c, g.ring_r, g.ring_w);
         if let Some(img) = collar {

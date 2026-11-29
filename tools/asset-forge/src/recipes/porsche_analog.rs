@@ -368,6 +368,8 @@ studio_world(sc, strength=0.06, hdri='studio.exr', rotation=0.9, visible=False)
 # One long soft strip above the top edge: a thin reflection along the glass's top only, the
 # same on both panes.
 area_light('strip', (0.0, 1.25, 0.55), (0, 0.35, 0), 2.6, 260.0, size_y=0.12)
+# A broad, dim softbox above-left: a soft diagonal sheen across the upper third of the glass.
+area_light('sheen', (-2.2, 1.8, 1.6), (0, 0, 0), 4.0, 11.0, size_y=3.0)
 save(sc, os.path.join(OUT, 'display_glass_lit.png'), depth='16', mode='RGB')
 done()
 "#;
@@ -534,13 +536,20 @@ pub const SURROUND: ([f32; 2], [f32; 2]) = ([-636.0, -252.0], [636.0, 240.0]);
 /// x, top and bottom y, corner radius (the cluster's `GEOM.panel` and `PANEL_RADIUS`).
 const PANE: (f32, f32, f32, f32, f32) = (150.0, 616.0, -232.0, 222.0, 28.0);
 /// The surround's width round each pane (px).
-const FRAME_W: f32 = 16.0;
+const FRAME_W: f32 = 18.0;
+/// The trim's light: shade on the bars facing away from the light, lift on those facing it.
+const FRAME_LIGHT: (f32, f32) = (0.45, 1.1);
+/// The dark gap where the trim meets the glass (px).
+const FRAME_GAP: f32 = 2.5;
+/// The cover glass bevel's catch-light on its top and tach-side edges: peak and width (px).
+const GLASS_BEVEL: (f32, f32) = (0.55, 3.0);
 /// The surround's shadow on the pane glass just inside it: opacity and falloff (px).
 const FRAME_SHADOW: (f32, f32) = (0.55, 6.0);
 /// The tokens' rest light azimuth (degrees).
 const REST_LIGHT_DEG: f32 = -135.0;
-/// The stitched seam along the middle of the surround: stitch length and pitch (px), thread level.
-const STITCH: (f32, f32, f32) = (5.0, 9.0, 0.30);
+/// The seam along the middle of the surround: stitch length and pitch (px), thread level (0: at 8 px
+/// the stitches read as grit, so only the groove remains).
+const STITCH: (f32, f32, f32) = (5.0, 9.0, 0.0);
 
 /// One trim of the pane surrounds: its ComfyUI tile, the tile's size on the panel (px) and a
 /// broad sheen toward the light (leather has one, suede is matte).
@@ -619,10 +628,10 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
     let tile_path = ctx.abs(&format!("{OUT}/{}.png", trim.tile));
     let tile_bytes = crate::ctx::read(&tile_path)?;
     let fp = fingerprint(&[
-        b"porsche-frames-v1",
+        b"porsche-frames-v2",
         &tile_bytes,
         format!(
-            "{SURROUND:?}{}{}{PANE:?}{FRAME_W}{FRAME_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
+            "{SURROUND:?}{}{}{PANE:?}{FRAME_W}{FRAME_LIGHT:?}{FRAME_GAP}{GLASS_BEVEL:?}{FRAME_SHADOW:?}{REST_LIGHT_DEG}{STITCH:?}",
             trim.tile_px, trim.sheen
         )
         .as_bytes(),
@@ -639,26 +648,41 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
             let (px, py) = (x0 + x as f32 + 0.5, y0 + y as f32 + 0.5);
             let (d, pane, along) = frame(px, py);
             let inside = (0.5 - d).clamp(0.0, 1.0);
-            // The frame's shadow on the glass just inside it.
-            let below = if pane < 0.0 { shadow * (pane / shadow_px).exp() } else { 0.0 };
-            let alpha = inside + below * (1.0 - inside);
+            let e = 0.5;
+            // The glass side: the frame's soft shadow, and the bevel's catch-light along the edges
+            // that face up or toward the tach.
+            let (glass_rgb, glass_a) = if pane < 0.0 {
+                let gx = frame(px + e, py).1 - frame(px - e, py).1;
+                let gy = frame(px, py + e).1 - frame(px, py - e).1;
+                let g = (gx * gx + gy * gy).sqrt().max(1e-6);
+                let toward = ((-gy) / g).max(gx * -px.signum() / g).max(0.0);
+                let (peak, width) = GLASS_BEVEL;
+                let catch = peak * (1.0 - img::smoothstep(0.5, width, -pane)) * toward;
+                let below = shadow * (pane / shadow_px).exp();
+                (catch, catch + below * (1.0 - catch))
+            } else {
+                (0.0, 0.0)
+            };
+            let alpha = inside + glass_a * (1.0 - inside);
             if inside <= 0.0 {
-                return [0.0, 0.0, 0.0, alpha];
+                let v = (glass_rgb / alpha.max(1e-6)).clamp(0.0, 1.0);
+                return [v, v, v, alpha];
             }
             let mut v = tile.get_wrap(x as isize, y as isize, 0);
             let t = (py - y0) / (y1 - y0);
-            v *= 1.0 - 0.45 * img::smoothstep(0.3, 1.0, t);
+            v *= 1.0 - 0.35 * img::smoothstep(0.3, 1.0, t);
             v += trim.sheen * (1.0 - img::smoothstep(0.0, 0.8, (px - x0) / (x1 - x0)));
-            // Rolled edges (outer and inner): lit where the normal faces the light.
-            let e = 0.5;
+            // A cushioned roll lit from the upper left: the half of each bar whose normal faces
+            // the light is bright, the other half falls into shade.
             let nx = frame(px + e, py).0 - frame(px - e, py).0;
             let ny = frame(px, py + e).0 - frame(px, py - e).0;
             let n = (nx * nx + ny * ny).sqrt().max(1e-6);
             let facing = (nx * lc + ny * ls) / n;
-            let band = 1.0 - img::smoothstep(0.0, 3.0, -d);
-            v = v * (1.0 - 0.5 * band * (-facing).max(0.0)) + 0.16 * band * facing.max(0.0).powi(2);
-            // The stitched seam along the middle of the frame. Each stitch has its own length,
-            // offset and sheen (a hash of its index), so it reads as thread.
+            let (shade, lift) = FRAME_LIGHT;
+            v = v * (shade + lift * facing.max(0.0)) + 0.10 * facing.max(0.0).powi(3);
+            // The dark gap where the trim meets the glass.
+            v *= img::smoothstep(0.0, FRAME_GAP, pane);
+            // The seam groove along the middle of the trim.
             let mid = (-d - FRAME_W * 0.5).abs();
             let k = (along / pitch).floor();
             let rnd = |salt: f32| ((k * 12.9898 + salt * 78.233).sin() * 43_758.547).rem_euclid(1.0);
@@ -668,7 +692,8 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
             let body = 1.0 - (mid / 1.2).min(1.0).powi(2);
             let sheen = 0.7 + 0.3 * rnd(5.0);
             v = v * (1.0 - 0.4 * (1.0 - img::smoothstep(0.8, 2.0, mid))) + thread * sheen * body * on;
-            let v = (v.clamp(0.0, 1.0) * inside / alpha.max(1e-6)).clamp(0.0, 1.0);
+            // The trim over the glass, premultiplied, then straight alpha.
+            let v = ((v.clamp(0.0, 1.0) * inside + glass_rgb * (1.0 - inside)) / alpha.max(1e-6)).clamp(0.0, 1.0);
             [v, v, v, alpha]
         });
         let spec = Spec::new(
@@ -682,7 +707,7 @@ fn surround_trim(ctx: &mut Ctx, trim: &Trim) -> Result<()> {
         )
         .licence("CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)")
         .alpha("straight")
-        .qa("1:1 px over the 1320 × 492 surround box; two 16 px trimmed frames round the display panes, cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked");
+        .qa("1:1 px over the 1320 × 492 surround box; two 18 px trimmed frames round the display panes (lit roll, dark gap, glass bevel catch-light), cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked");
         ctx.image(&job, &format!("{OUT}/surround_{}.png", trim.name), &map, Format::Png8, spec)
     })
 }

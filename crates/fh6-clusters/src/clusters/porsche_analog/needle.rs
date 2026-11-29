@@ -6,7 +6,9 @@
 //! almost half its length. This needle starts at the bearing ring with its full width, so the
 //! blade the driver sees is the whole needle (no counterweight: past the bearing collar it read as
 //! a stray blob). It is the reference for a shared hollow-hub needle (see `HANDOVER.md`).
-use fh6_kit::{deg, vec2, BlendMode, Cap, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shadow, Shape, Vec2};
+use fh6_kit::{
+    deg, vec2, BlendMode, Cap, Color, Glow, ImageId, ImagePaint, Painter, Palette, Rect, Shadow, Shape, Vec2,
+};
 
 /// Half width at the root, at the shoulder and the shoulder's distance from the root (px).
 const ROOT_HALF: f32 = 5.5;
@@ -27,6 +29,11 @@ const KEYLINE: f32 = 1.5;
 const LUME_PALE: f32 = 0.22;
 /// The `go` tint of the pale day lume.
 const LUME_GREEN: f32 = 0.18;
+/// The lit tip: from and to (px back from the tip), width at both ends, and its glow (sigma,
+/// intensity).
+const LIT_TIP: (f32, f32, f32, f32) = (40.0, 3.0, 3.2, 1.4);
+/// See [`LIT_TIP`].
+const LIT_TIP_GLOW: (f32, f32) = (2.5, 0.6);
 /// Facet levels (linear coverage of `ink` over black): shadow facet about `#8C929C` on screen,
 /// lit facet near `ink`.
 const FACET_DARK: f32 = 0.28;
@@ -216,6 +223,21 @@ impl Dauphine {
                 pal.primary_text,
             );
         }
+        // The lit tip: a brighter primary line along the ridge, out across the inner tick ends, with
+        // a tight glow, so the needle's angle reads at a glance in the full frame.
+        let (from_tip, to_tip, w0, w1) = LIT_TIP;
+        let tip_line = Shape::Line {
+            a: c + dir * (self.tip - from_tip),
+            b: c + dir * (self.tip - to_tip),
+            width_a: w0,
+            width_b: w1,
+            cap: Cap::Round,
+        };
+        p.glow(&tip_line, pal.primary_text, Glow::new(LIT_TIP_GLOW.0, LIT_TIP_GLOW.1));
+        p.fill(
+            &tip_line,
+            pal.primary_text.lerp(roles.ink.with_alpha(pal.primary_text.a), 0.2),
+        );
     }
 
     /// A second light on the polished ridge: `color` at strength `k` (0..=1) along the axis.
