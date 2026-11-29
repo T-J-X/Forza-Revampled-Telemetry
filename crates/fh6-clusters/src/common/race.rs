@@ -9,6 +9,11 @@
 //!   value height, framed by a 1 px hairline (no fill) or left open above a fading divider.
 //! - [`format_fixed`] and [`draw_fixed`]: allocation-free fixed-point numbers for tiles and
 //!   readouts (`Painter::number` covers integers only).
+//! - [`LapTracker`], [`RaceFields`], [`lap_text`], [`gap_text`]: shared race lap timer and live
+//!   delta tracker, re-exported from [`crate::common::lap`].
+pub use crate::common::lap::{
+    gap_text, lap_text, LapTracker, RaceFields, LAP_BASE, LAP_HOLD_S, TRACE_LEN, TRACE_STEP_M,
+};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
     vec2, Align, Color, FontId, Glow, Gradient, Hysteresis, Painter, Palette, Rect, Shape, Signals, Stroke, TextStyle,
@@ -666,11 +671,12 @@ mod tests {
 
     #[test]
     fn alarm_conditions() {
-        assert!(tc_condition(0.2, 0.5));
-        assert!(!tc_condition(0.2, 0.1), "no TC without throttle");
-        assert!(!tc_condition(0.1, 0.9));
-        assert!(abs_condition(-0.09, 0.62), "slip sign is ignored");
-        assert!(!abs_condition(0.09, 0.1));
+        assert!(tc_condition(1.2, 0.5));
+        assert!(!tc_condition(1.2, 0.1), "no TC without throttle");
+        assert!(!tc_condition(0.9, 0.9));
+        assert!(abs_condition(-1.09, 0.62), "slip sign is ignored");
+        assert!(!abs_condition(1.09, 0.1));
+        assert!(!abs_condition(0.9, 0.8));
         assert!(tyre_condition(&[90.0, 95.0, 113.0, 99.0]));
         assert!(!tyre_condition(&[90.0, f32::NAN, 111.0, 99.0]));
         let sig = Signals {
