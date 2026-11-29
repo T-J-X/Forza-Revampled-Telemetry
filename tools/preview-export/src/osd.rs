@@ -249,6 +249,18 @@ const STATES: &[OsdState] = &[
             Duration::ZERO
         },
     },
+    OsdState {
+        name: "18_cluster_weather",
+        caption: "Cluster tab · the AMG MBUX Superscreen: its Weather row (Auto, Clear or Rain), set to Rain",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+            c.weather = fh6_core::WeatherMode::Rain;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::Weather);
+            Duration::ZERO
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
