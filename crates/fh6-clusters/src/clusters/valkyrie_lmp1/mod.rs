@@ -79,8 +79,8 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle, TickRing,
-    Tokens, VAlign, Vec2, View,
+    ImagePaint, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2, View,
 };
 
 /// Shift lights: one on each shoulder and eight in the centre partition.
@@ -615,8 +615,22 @@ impl Cluster for ValkyrieLmp1 {
             self.faces.digits = input.fonts.display;
             self.faces.role_display = input.fonts.display;
         }
-        if self.logo != *input.logo {
+        // The chin prints the custom name in a zone of its own beside the logo, which is already
+        // the brand and the name (`LogoZone::Both`): the logo zone keeps the brand alone so that
+        // the name never shows twice. `Name` comes with the brand emptied, so the logo zone shows
+        // the name and the name zone stays empty (BoschDdu's chin does the same).
+        let zone = match input.logo.zone {
+            LogoZone::Both => LogoZone::Brand,
+            zone => zone,
+        };
+        let logo_changed = self.logo.zone != zone
+            || self.logo.image != input.logo.image
+            || self.logo.loading != input.logo.loading
+            || self.logo.brand_name != input.logo.brand_name
+            || self.logo.custom_name != input.logo.custom_name;
+        if logo_changed {
             self.logo.clone_from(input.logo);
+            self.logo.zone = zone;
             // The host empties the logo when `ShowLogo` is off, so the name goes with it.
             self.name.custom_name.clone_from(&input.logo.custom_name);
         }
