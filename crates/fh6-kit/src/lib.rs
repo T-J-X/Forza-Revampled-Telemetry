@@ -50,8 +50,8 @@ pub mod tokens;
 
 pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
-    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, PowerUnit, Setup, SignalSmoother, Signals,
-    SpeedUnit, View,
+    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, LogoZone, PowerUnit, Setup, SignalSmoother,
+    Signals, SpeedUnit, View,
 };
 pub use color::Color;
 pub use family::Family;
@@ -59,8 +59,9 @@ pub use images::Images;
 pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
-    BlendMode, Environment, Glass, Gradient, GradientKind, ImageId, ImagePaint, ImageWrap, OpticalGlass, Paint,
-    Brushed, Grooves, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH, MAX_STANDING_WAVES,
+    BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
+    OpticalGlass, Paint, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH,
+    MAX_STANDING_WAVES,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};

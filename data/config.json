@@ -57,6 +57,7 @@
   "ShiftFlashHex": "#FFFFFF",
   "CustomDriverName": "",
   "ShowLogo": true,
+  "LogoZone": "Brand",
   "ShowStats": false,
   "ReducedFlash": false,
   "GlassRefraction": false,

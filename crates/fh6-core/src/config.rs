@@ -361,6 +361,81 @@ impl fmt::Display for ColorMode {
 
 serde_by_name!(ColorMode, "a colour mode (AutoBrand, Brand, Custom or Random)");
 
+/// What a dash's logo zone shows (`LogoZone`), while [`AppConfig::show_logo`] is on.
+///
+/// A setting added in 7.0.0. A file without it, which is every file written before it, shows
+/// [`LogoZone::Brand`]: what the zone always showed. `Name` and `Both` with an empty
+/// [`AppConfig::custom_driver_name`] show the brand too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LogoZone {
+    /// The car's brand logo, else its brand name, else the custom name (`"Brand"`).
+    #[default]
+    Brand,
+    /// The custom driver name, set as the wordmark (`"Name"`).
+    Name,
+    /// The brand logo with the custom name on a line under it (`"Both"`).
+    Both,
+}
+
+impl LogoZone {
+    /// Every option, in the order the OSD steps through them.
+    pub const ALL: [LogoZone; 3] = [LogoZone::Brand, LogoZone::Name, LogoZone::Both];
+
+    /// The config name (`"Brand"`, `"Name"`, `"Both"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LogoZone::Brand => "Brand",
+            LogoZone::Name => "Name",
+            LogoZone::Both => "Both",
+        }
+    }
+
+    /// The option `steps` along [`LogoZone::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> LogoZone {
+        let i = LogoZone::ALL.iter().position(|z| *z == self).unwrap_or(0) as i32;
+        LogoZone::ALL[(i + steps).rem_euclid(LogoZone::ALL.len() as i32) as usize]
+    }
+}
+
+impl FromStr for LogoZone {
+    type Err = ParseSettingError;
+
+    /// An option's config name, or `logo` for [`LogoZone::Brand`], `driver` for
+    /// [`LogoZone::Name`] and `brand+name` for [`LogoZone::Both`], in any case and with
+    /// surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        LogoZone::ALL
+            .into_iter()
+            .find(|z| z.name().eq_ignore_ascii_case(s))
+            .or_else(|| {
+                [
+                    ("logo", LogoZone::Brand),
+                    ("driver", LogoZone::Name),
+                    ("brand+name", LogoZone::Both),
+                ]
+                .into_iter()
+                .find(|(alias, _)| alias.eq_ignore_ascii_case(s))
+                .map(|(_, z)| z)
+            })
+            .ok_or(ParseSettingError { setting: "logo zone" })
+    }
+}
+
+impl fmt::Display for LogoZone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(LogoZone, "a logo zone (Brand, Name or Both)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -477,6 +552,8 @@ pub struct AppConfig {
     pub custom_driver_name: String,
     /// Show the brand logo zone.
     pub show_logo: bool,
+    /// What the logo zone shows: the brand, the custom name, or both.
+    pub logo_zone: LogoZone,
     /// Show the frame-time overlay.
     pub show_stats: bool,
     /// The font family the dashes use; absent keeps each dash's own.
@@ -627,6 +704,7 @@ impl Default for AppConfig {
             palette_seed: None,
             custom_driver_name: String::new(),
             show_logo: true,
+            logo_zone: LogoZone::Brand,
             show_stats: false,
             cluster_font: None,
             shift_point_pct: None,
@@ -1625,6 +1703,57 @@ mod tests {
         let err = "furlongs".parse::<SpeedUnit>().expect_err("not a unit");
         assert_eq!(err.setting(), "speed unit");
         assert_eq!(err.to_string(), "unknown speed unit");
+    }
+
+    #[test]
+    fn the_logo_zone_is_typed_defaults_to_the_brand_and_drops_a_bad_value() {
+        assert_eq!(AppConfig::default().logo_zone, LogoZone::Brand);
+        // Every file written before the setting existed shows the brand, as it always did.
+        assert_eq!(
+            load(r#"{"Version":"6.0.0","ShowLogo":true}"#).logo_zone,
+            LogoZone::Brand
+        );
+        assert_eq!(load(r#"{"Version":"7.0.0"}"#).logo_zone, LogoZone::Brand);
+        assert_eq!(load(r#"{"LogoZone":"Name"}"#).logo_zone, LogoZone::Name);
+        assert_eq!(load(r#"{"LogoZone":" both "}"#).logo_zone, LogoZone::Both);
+        assert_eq!(load(r#"{"LogoZone":"driver"}"#).logo_zone, LogoZone::Name);
+        // A value that is no option takes the default and the rest of the file still loads.
+        let bad = load(r#"{"LogoZone":"Sticker","CustomDriverName":"TJX"}"#);
+        assert_eq!(
+            (bad.logo_zone, bad.custom_driver_name.as_str()),
+            (LogoZone::Brand, "TJX")
+        );
+        assert!(
+            !bad.extra.contains_key("LogoZone"),
+            "a dropped value is not kept as unknown"
+        );
+        let bad = load(r#"{"LogoZone":3}"#);
+        assert_eq!(bad.logo_zone, LogoZone::Brand);
+        // Saved by name, and loaded back.
+        let cfg = AppConfig {
+            logo_zone: LogoZone::Both,
+            ..AppConfig::default()
+        };
+        let saved = serde_json::to_value(&cfg).expect("serialises");
+        assert_eq!(saved.get("LogoZone"), Some(&Value::from("Both")));
+        assert_eq!(load(&saved.to_string()).logo_zone, LogoZone::Both);
+    }
+
+    #[test]
+    fn logo_zone_names_parse_print_and_step() {
+        for z in LogoZone::ALL {
+            assert_eq!(z.name().parse(), Ok(z));
+            assert_eq!(z.name().to_uppercase().parse(), Ok(z));
+            assert_eq!(z.to_string(), z.name());
+        }
+        assert_eq!("Logo".parse(), Ok(LogoZone::Brand));
+        assert_eq!("BRAND+NAME".parse(), Ok(LogoZone::Both));
+        let err = "sticker".parse::<LogoZone>().expect_err("not a zone");
+        assert_eq!(err.to_string(), "unknown logo zone");
+        assert_eq!(LogoZone::Brand.step(1), LogoZone::Name);
+        assert_eq!(LogoZone::Both.step(1), LogoZone::Brand, "wraps forward");
+        assert_eq!(LogoZone::Brand.step(-1), LogoZone::Both, "wraps back");
+        assert_eq!(LogoZone::Name.step(3), LogoZone::Name);
     }
 
     #[test]
