@@ -18,6 +18,10 @@ use ttf_parser::OutlineBuilder;
 const CURVE_STEPS: usize = 12;
 /// Coverage samples per texel along each axis (odd, so one sample sits on each texel centre).
 const SUPER: usize = 5;
+/// How far (texels) a reading may be from the true distance before the texels are rewritten. A sharp
+/// outer corner of 45 degrees or more reads within 0.46 texel of the truth in the band the repair
+/// checks (inside, and 0.75 texel outside), so it keeps its MSDF values.
+const TOLERANCE: f64 = 0.5;
 
 /// One polygon edge: its two ends, its contour and its index in the contour.
 type Edge = ((f64, f64), (f64, f64), usize, usize);
@@ -318,9 +322,13 @@ fn edt_2d(seed: &[bool], w: usize, h: usize) -> Vec<f64> {
 }
 
 /// Rewrites the cracked texels of a glyph's MTSDF (`rgba`: `w x h` texels of 4 floats, value
-/// `0.5 + distance / range`, positive inside): every texel at least one texel inside the filled
-/// shape whose median reads closer to an edge than the shape's true outline gets the true
-/// distance in all four channels. Returns how many texels changed.
+/// `0.5 + distance / range`, positive inside) with the true signed distance in all four
+/// channels: every texel inside the filled shape, or within 0.75 texel outside it, whose median
+/// reads more than [`TOLERANCE`] from the true distance, at its centre or anywhere the GPU
+/// interpolates it with its neighbours (measured on a 5x supersampled coverage
+/// mask, clamped to the field's `range / 2`). The hidden edges of overlapping contours make
+/// such texels both deep inside a stroke and where a hidden edge meets the true outline; texels
+/// that read right keep their MSDF values, so corners stay sharp. Returns how many changed.
 pub(crate) fn repair(outline: &Outline, rgba: &mut [f32], w: u32, h: u32, range: f64) -> usize {
     let (w, h) = (w as usize, h as usize);
     if rgba.len() < w * h * 4 || w == 0 || h == 0 {
@@ -330,32 +338,109 @@ pub(crate) fn repair(outline: &Outline, rgba: &mut [f32], w: u32, h: u32, range:
     let s = SUPER as f64;
     let inside = outline.coverage(sw, sh, s);
     let outside: Vec<bool> = inside.iter().map(|b| !b).collect();
-    // Distance from an inside sample to the nearest outside sample, minus half a sample: the
+    // Distance from a sample to the nearest sample on the other side, minus half a sample: the
     // boundary lies between the two.
     let to_outside = edt_2d(&outside, sw, sh);
-    let mut changed = 0;
+    let to_inside = edt_2d(&inside, sw, sh);
+    let half = range * 0.5;
+    // True signed distance (texels, positive inside, clamped to the field's range) of every
+    // supersample.
+    let truth: Vec<f64> = (0..sw * sh)
+        .map(|k| {
+            let d = if inside[k] {
+                (to_outside[k].sqrt() - 0.5) / s
+            } else {
+                -(to_inside[k].sqrt() - 0.5) / s
+            };
+            d.clamp(-half, half)
+        })
+        .collect();
     let centre = SUPER / 2;
+    let truth_at = |x: usize, y: usize| truth[(y * SUPER + centre) * sw + x * SUPER + centre];
+    let mut fixed = vec![false; w * h];
+    let mut recent = vec![false; w * h];
+    let mut changed = 0;
+    // Pass 1: texel centres that read wrong.
+    let mut marks = vec![false; w * h];
     for y in 0..h {
         for x in 0..w {
-            let k = (y * SUPER + centre) * sw + x * SUPER + centre;
-            if !inside[k] {
+            let t = truth_at(x, y);
+            if t < -0.75 {
                 continue;
             }
-            let d = (to_outside[k].sqrt() - 0.5) / s;
-            if d < 1.0 {
-                continue;
+            let read = (f64::from(median(&rgba[(y * w + x) * 4..])) - 0.5) * range;
+            if (read - t).abs() > TOLERANCE {
+                marks[y * w + x] = true;
             }
-            let px = &mut rgba[(y * w + x) * 4..(y * w + x) * 4 + 4];
-            let median = px[0].max(px[1]).min(px[0].min(px[1]).max(px[2]));
-            let read = (f64::from(median) - 0.5) * range;
-            if read < d - 0.75 {
-                let v = (0.5 + d / range).clamp(0.0, 1.0) as f32;
-                px.copy_from_slice(&[v, v, v, v]);
+        }
+    }
+    // Pass 2, repeated while it finds more: the GPU interpolates each channel between texels,
+    // so neighbours whose channels disagree can read wrong between their centres (the hairlines
+    // where a hidden edge meets the outline). Supersamples are read the way the GPU reads them,
+    // and the four texels around a wrong reading are marked. The first round reads every
+    // supersample; later rounds only those next to a texel the round before rewrote.
+    for round in 0..32 {
+        let mut fresh = 0;
+        for (i, mark) in marks.iter_mut().enumerate() {
+            recent[i] = false;
+            if std::mem::take(mark) && !fixed[i] {
+                let v = (0.5 + truth_at(i % w, i / w) / range).clamp(0.0, 1.0) as f32;
+                rgba[i * 4..i * 4 + 4].copy_from_slice(&[v, v, v, v]);
+                fixed[i] = true;
+                recent[i] = true;
                 changed += 1;
+                fresh += 1;
+            }
+        }
+        if fresh == 0 && round > 0 {
+            break;
+        }
+        for j in 0..sh {
+            let (y0, y1, ty) = span((j as f64 + 0.5) / s - 0.5, h);
+            for i in 0..sw {
+                let (x0, x1, tx) = span((i as f64 + 0.5) / s - 0.5, w);
+                let quad = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)];
+                if round > 0 && !quad.iter().any(|&(x, y)| recent[y * w + x]) {
+                    continue;
+                }
+                let d = truth[j * sw + i];
+                if d < -0.75 {
+                    continue;
+                }
+                let mut c = [0.0f64; 3];
+                for (ch, slot) in c.iter_mut().enumerate() {
+                    let at = |x: usize, y: usize| f64::from(rgba[(y * w + x) * 4 + ch]);
+                    let top = at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx;
+                    let bottom = at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx;
+                    *slot = top * (1.0 - ty) + bottom * ty;
+                }
+                let m = c[0].max(c[1]).min(c[0].min(c[1]).max(c[2]));
+                if ((m - 0.5) * range - d).abs() > TOLERANCE {
+                    for (x, y) in quad {
+                        marks[y * w + x] = true;
+                    }
+                }
             }
         }
     }
     changed
+}
+
+/// Median of the first three channels of an RGBA texel.
+fn median(px: &[f32]) -> f32 {
+    px[0].max(px[1]).min(px[0].min(px[1]).max(px[2]))
+}
+
+/// The two texels around sample coordinate `p` (texel centres at `n + 0.5`, so `p` is already
+/// shifted by half a texel) and the weight of the second, clamped at the edges.
+fn span(p: f64, n: usize) -> (usize, usize, f64) {
+    let last = n.saturating_sub(1);
+    if p <= 0.0 {
+        return (0, 0, 0.0);
+    }
+    let a = (p.floor() as usize).min(last);
+    let b = (a + 1).min(last);
+    (a, b, (p - p.floor()).clamp(0.0, 1.0))
 }
 
 #[cfg(test)]

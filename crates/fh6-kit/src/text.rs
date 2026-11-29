@@ -1406,12 +1406,24 @@ mod tests {
     /// cracked along the hidden edges before the overlap repair (2026-11-29).
     #[test]
     fn overlapping_contours_render_without_cracks() {
-        let bytes = pack_font("exo-2/Exo2[wght].ttf");
+        for (file, weight, ch) in [
+            ("exo-2/Exo2[wght].ttf", 500.0, '4'),
+            ("unbounded/Unbounded[wght].ttf", 600.0, '4'),
+            ("jost/Jost[wght].ttf", 500.0, '4'),
+        ] {
+            assert_no_cracks(file, weight, ch);
+        }
+    }
+
+    /// Renders `ch` of the pack face `file` at `weight` and checks that its overlapping contours
+    /// left no crack.
+    fn assert_no_cracks(file: &str, weight: f32, ch: char) {
+        let bytes = pack_font(file);
         let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
-        face.set_variation(Tag::from_bytes(b"wght"), 500.0);
+        face.set_variation(Tag::from_bytes(b"wght"), weight);
         let upm = f32::from(face.units_per_em());
-        let gid = face.glyph_index('4').unwrap();
-        let r = render_one(&face, upm, '4').unwrap();
+        let gid = face.glyph_index(ch).unwrap();
+        let r = render_one(&face, upm, ch).unwrap();
         // The same transform as `render_one`.
         let bbox = face.glyph_bounding_box(gid).unwrap();
         let scale = f64::from(ATLAS_EM / upm);
@@ -1423,36 +1435,51 @@ mod tests {
                 (y_max - f64::from(y)) * scale + range,
             )
         });
-        assert!(outline.has_overlap(), "Exo 2's 4 has overlapping contours");
-        // Every texel centre at least 1.5 texels inside the outline reads inside, by at least a
-        // texel: no crack.
+        assert!(outline.has_overlap(), "{file} {ch} has overlapping contours");
+        // No crack: no point 0.6 texel inside the outline (checked on a ring) reads outside it, which
+        // would show as a hairline where a hidden edge meets the outline, and every point 1.5 texels
+        // inside reads at least 0.75 texel inside.
+        let within = |cx: f64, cy: f64, radius: f64| {
+            (0..16).all(|i| {
+                let a = f64::from(i) * std::f64::consts::TAU / 16.0;
+                crate::glyph_overlap::inside(&outline, cx + radius * a.cos(), cy + radius * a.sin())
+            })
+        };
+        // Read the field as the GPU does: each channel interpolated between texel centres, then
+        // the median, at quarter-texel steps.
+        let channel = |x: usize, y: usize, c: usize| f64::from(r.rgba[(y * r.w as usize + x) * 4 + c]) / 255.0;
+        let span = |p: f64, n: u32| {
+            let last = n as usize - 1;
+            if p <= 0.0 {
+                return (0, 0, 0.0);
+            }
+            let a = (p.floor() as usize).min(last);
+            (a, (a + 1).min(last), (p - p.floor()).clamp(0.0, 1.0))
+        };
         let mut checked = 0;
-        for y in 0..r.h {
-            for x in 0..r.w {
-                let (cx, cy) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
-                let deep = [
-                    (-1.5, 0.0),
-                    (1.5, 0.0),
-                    (0.0, -1.5),
-                    (0.0, 1.5),
-                    (-1.1, -1.1),
-                    (1.1, 1.1),
-                    (-1.1, 1.1),
-                    (1.1, -1.1),
-                ]
-                .iter()
-                .all(|(dx, dy)| crate::glyph_overlap::inside(&outline, cx + dx, cy + dy));
-                if !deep || !crate::glyph_overlap::inside(&outline, cx, cy) {
+        for j in 0..r.h * 4 {
+            for i in 0..r.w * 4 {
+                let (sx, sy) = ((f64::from(i) + 0.5) / 4.0, (f64::from(j) + 0.5) / 4.0);
+                if !crate::glyph_overlap::inside(&outline, sx, sy) || !within(sx, sy, 0.6) {
                     continue;
                 }
-                let px = &r.rgba[((y * r.w + x) * 4) as usize..((y * r.w + x) * 4 + 3) as usize];
-                let median = px[0].max(px[1]).min(px[0].min(px[1]).max(px[2]));
-                let read = (f64::from(median) / 255.0 - 0.5) * range;
-                assert!(read > 0.9, "crack at texel ({x}, {y}): reads {read:.2} texels inside");
+                let (depth, least) = if within(sx, sy, 1.5) { (1.5, 0.75) } else { (0.6, 0.0) };
+                let ((x0, x1, tx), (y0, y1, ty)) = (span(sx - 0.5, r.w), span(sy - 0.5, r.h));
+                let mut v = [0.0f64; 3];
+                for (c, slot) in v.iter_mut().enumerate() {
+                    let top = channel(x0, y0, c) * (1.0 - tx) + channel(x1, y0, c) * tx;
+                    let bottom = channel(x0, y1, c) * (1.0 - tx) + channel(x1, y1, c) * tx;
+                    *slot = top * (1.0 - ty) + bottom * ty;
+                }
+                let read = (v[0].max(v[1]).min(v[0].min(v[1]).max(v[2])) - 0.5) * range;
+                assert!(
+                    read > least,
+                    "{file} {ch}: crack at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, more than {least} expected"
+                );
                 checked += 1;
             }
         }
-        assert!(checked > 100, "checked {checked} texels");
+        assert!(checked > 1000, "checked {checked} samples");
     }
 
     #[test]
@@ -1461,11 +1488,12 @@ mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         let uploads_before = f.atlas.dirty.len();
         let loaded = f.load_dir(&dir).unwrap();
-        // 58 static files, plus 6 variable fonts at the weights their axes cover.
-        assert!(loaded.len() >= 58 + 6, "loaded {}", loaded.len());
+        // 46 families (2026-11-29): the static files, plus each variable font at the `wght`
+        // instances its `fonts.json` entry lists (300 / 400 / 500 / 600 when it lists none).
+        assert_eq!(loaded.len(), 175, "loaded {}", loaded.len());
         assert!(loaded.len() < MAX_FACES);
         assert_eq!(f.atlas.dirty.len(), uploads_before, "no glyph is rasterised at load");
-        assert_eq!(f.families().len(), 17, "{:?}", f.families());
+        assert_eq!(f.families().len(), 46, "{:?}", f.families());
 
         // Every token role's family is there at (or next to) the weight the role asks for.
         for (family, weight) in [
