@@ -121,7 +121,11 @@ fn fallback(p: &mut Painter<'_>, pal: &Palette) {
             .stop(0.45, tone(0.12))
             .stop(1.0, tone(0.05)),
     );
-    p.stroke(&Shape::circle(Vec2::ZERO, METAL_R + 1.0), ink.intensity(0.45), Stroke::rim_px(1.5));
+    p.stroke(
+        &Shape::circle(Vec2::ZERO, METAL_R + 1.0),
+        ink.intensity(0.45),
+        Stroke::rim_px(1.5),
+    );
     let ch = (CHANNEL.0 + CHANNEL.1) * 0.5;
     p.fill(&Shape::ring(Vec2::ZERO, ch, CHANNEL.1 - CHANNEL.0), tone(0.025));
     let band = (BAND.0 + BAND.1) * 0.5;

@@ -21,7 +21,10 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
     let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
     assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
     assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
-    assert!(inside(hardware::FRAME) || hardware::FRAME.min.y >= -330.0, "plate frame");
+    assert!(
+        inside(hardware::FRAME) || hardware::FRAME.min.y >= -330.0,
+        "plate frame"
+    );
     assert!(g.lamp_y - 14.0 >= ENVELOPE.min.y, "lamps");
     let gear = Rect::from_center_size(g.gear, vec2(g.gear_cap * 1.4, g.gear_cap * 1.2));
     let speed = Rect::from_center_size(g.speed, vec2(g.speed_cap * 2.4, g.speed_cap * 1.2));

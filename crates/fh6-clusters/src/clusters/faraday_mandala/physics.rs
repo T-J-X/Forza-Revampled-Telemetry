@@ -209,7 +209,11 @@ pub(super) fn direction(i: usize) -> f32 {
 /// below the onset.
 #[must_use]
 pub(super) fn target_tilt(throttle: f32, max_tilt: f32) -> f32 {
-    let eps = if throttle.is_finite() { throttle.clamp(0.0, 1.0) - 0.05 } else { 0.0 };
+    let eps = if throttle.is_finite() {
+        throttle.clamp(0.0, 1.0) - 0.05
+    } else {
+        0.0
+    };
     if eps <= 0.0 {
         0.0
     } else {
@@ -296,7 +300,12 @@ mod tests {
     fn m3_zoom_lands_the_cap_on_each_cars_max_rpm() {
         // RESEARCH.md §4.1: every engine climbs to 406 / 36 = 11.3 cells at its own max rpm, and
         // the four-cylinder review car (max 8,700) shows 192 px waves at its 900 rpm idle.
-        for (cyl, idle, max) in [(4, 800.0, 7000.0), (6, 850.0, 9000.0), (8, 700.0, 7500.0), (12, 750.0, 9000.0)] {
+        for (cyl, idle, max) in [
+            (4, 800.0, 7000.0),
+            (6, 850.0, 9000.0),
+            (8, 700.0, 7500.0),
+            (12, 750.0, 9000.0),
+        ] {
             let k = screen_wavenumber(max, max, cyl);
             assert!((core::f32::consts::TAU / k - CAP_PX).abs() < 0.01, "{cyl} cyl at max");
             let k_idle = screen_wavenumber(idle, max, cyl);
@@ -374,9 +383,20 @@ mod tests {
             let w = k as f32 / 10.0;
             let sh = Mix { hex: w, twelve: 0.0 };
             let ht = Mix { hex: 1.0, twelve: w };
-            let (a, b) = (sample_g99(sh.amplitudes(), 200_000), sample_g99(ht.amplitudes(), 200_000));
-            assert!((a / G99_SQ_HEX[k] - 1.0).abs() < 0.015, "sq→hex {w}: {a} vs {}", G99_SQ_HEX[k]);
-            assert!((b / G99_HEX_12[k] - 1.0).abs() < 0.015, "hex→12 {w}: {b} vs {}", G99_HEX_12[k]);
+            let (a, b) = (
+                sample_g99(sh.amplitudes(), 200_000),
+                sample_g99(ht.amplitudes(), 200_000),
+            );
+            assert!(
+                (a / G99_SQ_HEX[k] - 1.0).abs() < 0.015,
+                "sq→hex {w}: {a} vs {}",
+                G99_SQ_HEX[k]
+            );
+            assert!(
+                (b / G99_HEX_12[k] - 1.0).abs() < 0.015,
+                "hex→12 {w}: {b} vs {}",
+                G99_HEX_12[k]
+            );
         }
     }
 
@@ -387,7 +407,11 @@ mod tests {
             let row: Vec<String> = (0..=10)
                 .map(|k| {
                     let w = k as f32 / 10.0;
-                    let m = if upper { Mix { hex: 1.0, twelve: w } } else { Mix { hex: w, twelve: 0.0 } };
+                    let m = if upper {
+                        Mix { hex: 1.0, twelve: w }
+                    } else {
+                        Mix { hex: w, twelve: 0.0 }
+                    };
                     format!("{:.4}", sample_g99(m.amplitudes(), 4_000_000))
                 })
                 .collect();
@@ -406,7 +430,12 @@ mod tests {
         let a = amplitude(tilt, k, mix);
         let unit = sample_g99(mix.amplitudes(), 200_000);
         let got = (a * k * unit).atan();
-        assert!((got - tilt).abs().to_degrees() < 0.2, "p99 tilt {} vs {}", got.to_degrees(), tilt.to_degrees());
+        assert!(
+            (got - tilt).abs().to_degrees() < 0.2,
+            "p99 tilt {} vs {}",
+            got.to_degrees(),
+            tilt.to_degrees()
+        );
     }
 
     #[test]

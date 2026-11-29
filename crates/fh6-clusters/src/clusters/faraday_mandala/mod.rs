@@ -400,7 +400,11 @@ impl Cluster for FaradayMandala {
         }
         self.gear.update(sig.gear, self.cue.held(), dt);
         if !self.fresh && self.gear.since_change() == 0.0 {
-            self.flip_from = if self.flip.running() { -self.flip_from } else { self.flip_from };
+            self.flip_from = if self.flip.running() {
+                -self.flip_from
+            } else {
+                self.flip_from
+            };
             if !self.calm {
                 self.flip.restart();
             }
@@ -527,7 +531,14 @@ impl FaradayMandala {
         p.fill(&arc, c);
         // The diffuser's hot core along its middle.
         p.fill(
-            &Shape::arc(g.dish, g.band_r, (g.band_w * 0.3).max(1.0), g.arc_start, g.arc_sweep * lit, Cap::Butt),
+            &Shape::arc(
+                g.dish,
+                g.band_r,
+                (g.band_w * 0.3).max(1.0),
+                g.arc_start,
+                g.arc_sweep * lit,
+                Cap::Butt,
+            ),
             c.lerp(pal.roles.ink, 0.5),
         );
     }
@@ -594,13 +605,20 @@ impl FaradayMandala {
         let label = TextStyle::new(self.faces.label, g.label_cap * 1.35)
             .paint(ink)
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(g.speed + vec2(0.0, g.speed_cap * 0.5 + 52.0), self.sig.unit.label(), &label);
+        p.text(
+            g.speed + vec2(0.0, g.speed_cap * 0.5 + 52.0),
+            self.sig.unit.label(),
+            &label,
+        );
         // The response: "<Hz> Hz · <n> CYL", from tabular cells (no allocation).
         let small = TextStyle::new(self.faces.label, g.label_cap)
             .paint(ink)
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
-        let words = TextStyle { align: Align::Left, ..small };
+        let words = TextStyle {
+            align: Align::Left,
+            ..small
+        };
         let hz = self.hz_held.round().clamp(0.0, 9999.0) as i64;
         let x = g.response.x - g.label_cap * 0.6;
         p.number(vec2(x, g.response.y), hz, 3, &small, None);
