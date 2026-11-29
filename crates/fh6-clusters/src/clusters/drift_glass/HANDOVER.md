@@ -44,3 +44,11 @@ Written before `preview-export` had ever rendered this module (the first build h
 **TJX's rejection patterns to check against named crops.** (a) nothing like the real displays it follows (DriftBox, UDSM, race-dash LED bars); (b) faint textures on vector shapes, or materials that show only at 2×; (c) one slab with blobs stuck on, or a backing panel the real displays lack; (d) flat modern widgets instead of the "2027 future" bar; (e) murky, tinted or frosted glass (the window's cover glass must stay clear); and the v2 verdict "too ai": no glossy visor, no hexagon, no neon cyan with lime at hero size, no light pipe, no symmetric everything-on layout. Then TV1 to TV6 of `tjx-verdicts.md`.
 
 **What the review states cannot show, logged now.** The result card (F8) needs a finished run, which no review state has: it is checked on a render driven through a scored slide, or NOT ASSESSED at the direction check with that reason. The kerb hatch and the smoke need the rumble and tyre-slip fields, which the review packets leave at zero: the same.
+
+## Work log
+
+- 2026-11-29, paused for usage staggering (coordinator: "Pace, 3 at once"; TJX: "stagger them").
+  - **Where it stopped:** first build committed (25 `drift_glass` tests pass). The release builds of `preview-export` and `visual-review` are done, copied to `E:\fh6-scratch\slot-8-drift\bin\`.
+  - **Not run yet:** no render; the local GPU job was cancelled before its turn.
+  - **`dash_gates`:** was still running at the pause, so its result is partial (the lines so far pass). The output is in `E:\fh6-scratch\slot-8-drift\dash_gates.txt`; rerun it to confirm the DriftGlass matrix row.
+  - **Next step:** in the Group C cargo window (minutes :20–:29 and :50–:59 UTC), finish `cargo test -p fh6-clusters --test dash_gates`. Then render: `gpu-lock run --thread "Build DriftGlass dash" --job "preview-export DriftGlass first build" --minutes 20 -- E:/fh6-scratch/slot-8-drift/bin/preview-export.exe --cluster DriftGlass`. Then the direction check from the frozen expectations above (the full step list is in PR 24's description).
