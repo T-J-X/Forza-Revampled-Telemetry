@@ -1,1575 +1,1278 @@
 //! Porsche Analog (`ClusterTheme::PorscheAnalog`), catalog row 7: the Classic Analog family's
-//! pattern-setter (cockpit, build #3). Brief: `spec.md`; family: `docs/design/families/classic-analog.md`.
+//! pattern-setter (cockpit, build #3) and the reference for rendered physical hardware.
 //!
-//! The Porsche 992 GT3 instrument cluster, adapted to the binnacle: a physical analogue rev
-//! counter flanked by two flat displays that draw round dials (five dials in all), on true black.
-//! - Rank 1: the gear (Saira Condensed 700, cap 140) in a true-black sapphire hub lens, and the
-//!   shift lights built into the tach face: a band printed in the scale ring, back-lit cell by
-//!   cell in graded colour (the Blender emission render `face_band.png`, tinted per cell).
-//! - Rank 2: tabular speed (cap 58, 92% ink) inside the left display's speed dial, with a needle.
-//! - Rank 3: the tach (`common::NeedleDial` face in track mode with its top whole thousand, 9,000
-//!   on a GT3, at 12 o'clock) and the slim 3D dauphine needle (`needle.rs`, Blender sprites).
-//! - Rank 4: the right display's G-ball with throttle and brake arcs; the outer kW and Nm dials,
-//!   cropped by the glass edges.
-//! - Rank 5: the rendered hardware (polished bezel, sunray face, collar, crystal, cover glass)
-//!   and the user's trim (Race-Tex or leather) round the panes, the crest in the dead quadrant.
+//! The Porsche 911 (992) five-tube cluster (`RESEARCH.md`): the rev counter in the middle, the
+//! speed and G tubes tucked behind it, the power and boost tubes tucked behind those, as on the
+//! 992.2's Classic view. Every tube is Blender-rendered hardware (`hardware.rs`, recipe
+//! `tools/asset-forge/src/recipes/porsche_analog.rs`) drawn at full strength, the live data is
+//! drawn on top, and the crystals and the gear's magnifier are optical glass
+//! (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`). Board: Penpot page `07 · PorscheAnalog`.
 //!
-//! Luminance ranks as seen on screen: gear 100%, speed 92%, numerals and major ticks 66%, minor
-//! ticks 35%, labels at the `inkLabel` role.
+//! Zone table (local 4K px round the cockpit anchor; the hood draws the same table at
+//! [`HOOD_SCALE`]):
+//!
+//! | Zone | Part | Centre | Size | Holds |
+//! |---|---|---|---|---|
+//! | T | rev counter | (0, −40) | bezel R 248, dial R 214, raised scale ring R 150–214, hub cap R 20 | ranks 1 and 3: the shift ring (11 lenses at R 231 in the bezel, from 205° over 130°, so only the approach to the shift point and the red zone carry lenses), the scale (240°, ticks to R 204, numerals tucked 5 px inside the bars, cap 32), the needle (tail 26, tip 200), the logo zone on the hub's vertical (160 × 20, 100 below the hub when that clears the window; else 120 × 18, 104 below; else 160 × 20, 84 above; a logo narrower than the Porsche wordmark keeps the wordmark's area and stands up to 40 tall on its line) and "1/min × 1000" under it |
+//! | T·W | gear window | the middle of the scale's dead zone, 116 from the hub, reaching across the numeral-free part of the scale ring | porthole R 70, rim R 76 | rank 1: the gear (cap 96, "10" at 0.76 of it, magnified about 5 % by the low sapphire cyclops) and, from the shift point, the "+" upshift cue beside it in the same window, as on the Carrera |
+//! | L | left tube | (−396, −8), 36 px behind the rev counter's bezel | bezel R 184, dial R 160, scale ring R 112–160 | rank 2 by default: speed (pointer R 126–156, numerals cap 17 tucked inside the bars, digits cap 66) |
+//! | R | right tube | (396, −8) | as L | rank 4 by default: G (felt force), throttle and brake; the driver greeting while parked |
+//! | FL / FR | outer tubes | (∓612, 16) | bezel R 108, dial R 92 | power and boost by default, read on the visible outer crescent |
+//!
+//! Every tube's content can be swapped or hidden from the config (see [`Options`]).
 //!
 //! Signature moments:
-//! - **Plumb line:** the band fills from the needle's own rpm (8 ms LED rise), so its last cell
-//!   lights in the frame the needle reaches the shift point; that light runs down the needle's
-//!   ridge. On the way down the band follows the raw rpm (40 ms fall), so an upshift clears it.
-//! - **Limiter:** every cell takes the last graded colour and pulses softly with the 10 Hz strobe
-//!   (never dark; steady with `ReducedFlash`); the hub's bearing ring holds a steady red glow.
-//! - **Gear change:** the token glyph motion plus one 60% rim flash round the bearing ring.
-//! - **Sweep:** on the first IsRaceOn 0 → 1, the needle sweeps to the limiter and back.
+//! - **Plumb line:** the shift ring fills from both sides up to 12 o'clock, driven by the
+//!   needle's own rpm while it rises, so in the track face the last lens lights in the frame the
+//!   needle stands vertical under it. On the limiter every flank lens turns steady white and
+//!   only the three lenses at 12 strobe (10 Hz, a band 22 px tall); "+" lights beside the gear
+//!   window. A bounce off the limiter holds the needle at its peak, as a damped needle does.
+//! - **The scale turns:** when a car with a different shift point arrives, the scale (and the
+//!   needle with it) turns on the tokens' slow spring to put the new shift rpm at 12 o'clock.
+//! - **Gear change:** the token glyph motion under the magnifier, and the porthole's rim flashes
+//!   once; after an upshift the shift ring stays dark until the rpm has fallen, so a new gear
+//!   never shows under a "shift again" strobe.
+//! - **Light:** lateral G swings one key light 25° per 1.5 g across every bezel, needle and
+//!   crystal (the hardware is rendered at three azimuths and cross-faded).
 //!
-//! Telemetry is native: rpm (current, idle, limiter, the shift point), gear, speed, throttle,
-//! brake, smoothed G (light azimuth, parallax, G-ball) and power. Torque (the Nm dial and the
-//! operating band) is derived from power and rpm (`P / ω`), so nothing unverified is read. The
-//! trim comes from the config extra key `PorscheAnalogTrim` (`RaceTex` default, `Leather`).
+//! The host builds the cluster again on every view change, and the OSD's dyno frames, menus and
+//! pauses interrupt it, so the first frame of a cluster, of a race-flag change and after a gap
+//! takes the car's state as it is (needle, pointers, gear, greeting, scale, readouts) instead of
+//! animating into it.
 //!
-//! ## Zone table (cockpit, local 4K px around the anchor (1920, 1835))
-//! | Zone | Element | Geometry |
-//! |---|---|---|
-//! | Z1 | hub lens + gear | sapphire R 96 at the tach centre; collar R 95–108; gear cap 140 |
-//! | Z1 | rev / shift band | in the face, R 204–216, from the first rev stage to the shift point |
-//! | Z3 | centre tach | face R 226 at (0, −10); polished bezel 18 px (outer R 244); needle R 104 → 220 |
-//! | Z2 | left display | pane x −616 … −150, y −232 … 222; speed dial R 122 at (−396, 0); kW dial R 88 at (−610, 0), cropped |
-//! | Z4 | right display | mirrored; G dial R 122 at (396, 0) (G-ball R 50, pedal arcs R 104); Nm dial R 88 at (610, 0), cropped |
-//! | — | trim | 18 px frame round each pane (Race-Tex or leather) |
-//! | Z5 | logo zone | crest square in the tach's dead quadrant |
-//!
-//! The hood view (not in the catalog for this cluster) draws the same table at 0.68 so a forced
-//! hood stays inside its 1760 × 400 envelope.
-mod needle;
+//! Telemetry is native: rpm (current, limiter), the shift point, gear, speed, throttle, brake
+//! and smoothed G from `Signals`, and power and boost from the packet. Nothing is synthesised.
+//! The small digital readouts (power, boost, G) refresh at a few hertz with hysteresis, as a
+//! car's display does (`readout.rs`).
+mod hardware;
+mod readout;
+mod scale;
+mod tubes;
 
-use crate::common::bezel::{lit_rim, on_screen, Bezel, BezelForm, BezelVariant};
-use crate::common::gball::GBall;
 use crate::common::hero_gear::HeroGear;
 use crate::common::label::{logo_zone, LogoVariant};
-use crate::common::needle_dial::{
-    Afterimage, DialConfig, DialMode, HubStyle, LimiterCue as DialCue, Lume, NeedleDial, OperatingBand,
-};
-use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
-use core::f32::consts::TAU;
+use core::f32::consts::{FRAC_PI_2, PI, TAU};
+use fh6_core::AppConfig;
 use fh6_kit::cluster::Setup;
-use fh6_kit::color::srgb_to_linear;
-use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
-    ImagePaint, Layout, Logo, Painter, Palette, Rect, Shadow, Shape, Signals, SpeedUnit, Spring, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, View,
+    vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, ImageId, ImagePaint,
+    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shadow, Shape, Signals, Smoothed,
+    SpeedUnit, Spring, SpringSpec, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
-use needle::{Dauphine, Sprites};
+use hardware::{Kind, Sprites};
+use readout::{LimiterHold, Readout};
+use scale::{DialScale, Mode};
 
-/// Cells of the rev / shift band in the face (catalog brief: 15, odd, so the last one is the centre).
-const JEWELS: u32 = 15;
-/// Index of the centre (last-lit) shift index of the shared `ShiftLights`.
-const CENTRE_JEWEL: usize = (JEWELS as usize - 1) / 2;
-/// Scale of the forced hood view (553 → 376 px tall inside the 400 px hood envelope).
-const HOOD_SCALE: f32 = 0.68;
-/// The first-launch sweep: up and down (s).
-const SWEEP_UP_S: f32 = 0.35;
-/// See [`SWEEP_UP_S`].
-const SWEEP_DOWN_S: f32 = 0.30;
-/// The gear-change rim flash: one lap of the bearing ring (s) and its arc (radians).
-const RING_RUN_S: f32 = 0.26;
-/// See [`RING_RUN_S`].
-const RING_TAIL: f32 = core::f32::consts::FRAC_PI_2;
-/// Parallax at 1.5 g (px): the hub lens floats +2, the display panes sit −4 behind the tach.
-const PARALLAX_HUB: f32 = 2.0;
-/// See [`PARALLAX_HUB`].
-const PARALLAX_SATELLITE: f32 = -4.0;
-/// Peak of each face's sunburst lobe as seen on screen (family: ≤ 20%; critique: ≤ 12%).
-const SUNBURST_LEVEL: f32 = 0.11;
-/// Half width of the sunburst lobe.
-const SUNBURST_HALF_DEG: f32 = 9.0;
-/// Fine radial striations inside each lobe (spun finish), and their peak level on screen.
-const STRIATIONS: u32 = 24;
-/// See [`STRIATIONS`].
-const STRIATION_LEVEL: f32 = 0.07;
-/// On-screen levels of the luminance ranks (critique round 1).
-const LEVEL_SPEED: f32 = 0.92;
-/// Numerals and major ticks of the tach and the speed majors.
-const LEVEL_SCALE: f32 = 0.66;
-/// Speed dial majors.
-const LEVEL_SPEED_MAJOR: f32 = 0.60;
-/// Minor ticks.
-const LEVEL_MINOR: f32 = 0.35;
-/// Titanium: the shared ring's `ink` coverage is scaled by this (linear), halving its levels.
-const TITANIUM_GAIN: f32 = 0.5;
-/// The G-ball's reticle lines, scaled (linear) so the meter reads as a scale, not a gunsight.
-const RETICLE_GAIN: f32 = 0.45;
-/// Operating band: lume (day) at 35% on screen, 5 px on the chapter ring outside the ticks.
-const BAND_LEVEL: f32 = 0.35;
-/// See [`BAND_LEVEL`].
-const BAND_WIDTH: f32 = 5.0;
-/// How much of the `go` role tints the lume (tokens `lume.dayGreen` is a pale green-white).
-const LUME_GREEN: f32 = 0.18;
-/// Dyno bins of the learned operating band (rpm → max power at wide-open throttle).
-const DYNO_BINS: usize = 64;
-/// Bins that must hold a wide-open-throttle sample before a band is shown.
-const DYNO_MIN_BINS: usize = 16;
-/// Wide-open throttle for the dyno.
-const DYNO_THROTTLE: f32 = 0.95;
-/// Below this rpm `P / ω` is too noisy to call a torque peak.
-const DYNO_MIN_RPM: f32 = 1500.0;
-/// An LED's rise and fall time constants (s): lit through a diffusing lens, it rises within a
-/// frame and falls over about 0.1 s, so the 10 Hz limiter strobe pulses instead of flickering.
-const LED_TAU: (f32, f32) = (0.008, 0.040);
-/// The crescent band of the lens that shows the reflection plate (radii) and its half span.
-const REFLECTION_BAND: (f32, f32) = (88.0, 95.0);
-/// See [`REFLECTION_BAND`].
-const REFLECTION_HALF_DEG: f32 = 48.0;
-/// The dome's rim glint: a feathered crescent along the inner rim on the light side (radius,
-/// width, half span in degrees, peak on screen), clear of the gear glyph (critique: a capsule
-/// highlight beside the digit read as a stroke of it).
-const RIM_GLINT: (f32, f32, f32, f32) = (91.5, 5.0, 40.0, 0.32);
-/// The dome's bounce reflection opposite the glint (half span in degrees, peak on screen).
-const RIM_BOUNCE: (f32, f32) = (34.0, 0.09);
-/// The bright line where the lens meets the collar (width px, peak and floor on screen).
-const LENS_EDGE: (f32, f32, f32) = (1.5, 0.55, 0.10);
-/// The rest azimuth of the virtual light (tokens `light`), at which both assets were lit.
-const REST_LIGHT_DEG: f32 = -135.0;
-/// Peak of the Blender sunray face on the tach as seen on screen (materials pass: the brushing
-/// and grain read at full strength across the face, the flash is the brightest bar).
-const SUNRAY_LEVEL: f32 = 0.32;
-/// The Blender renders cover `±RENDER_MARGIN` of their outer radius (asset-forge
-/// `porsche_analog::RENDER_MARGIN`).
-const RENDER_MARGIN: f32 = 1.04;
-/// The light gain of the rendered titanium bezels (1.0 = as rendered, highlights at 72%).
-const BEZEL_GAIN: f32 = 1.0;
-/// The polished bearing collar round the hub lens (inner and outer radius, asset-forge
-/// `porsche_analog::COLLAR`). The live bearing ring (R 101, 4 px) runs inside it.
-const COLLAR: (f32, f32) = (95.0, 108.0);
-/// The tach crystal's reflection peak on screen (kept low over the redline sector).
-const CRYSTAL_LEVEL: f32 = 0.18;
-/// The needle tip stops this far inside the face edge: it reaches into the tick ring.
-const NEEDLE_TIP_INSET: f32 = 6.0;
-/// The bezel's inner wall: width (px), opacity away from the light and toward it.
-const BEZEL_WALL: (f32, f32, f32) = (8.0, 0.75, 0.25);
-/// The trimmed pane surrounds (local px; asset-forge `porsche_analog::SURROUND`
-/// bakes `surround_racetex.png` and `surround_leather.png` 1:1 over it, its shape and all).
-const SURROUND: Rect = Rect {
-    min: vec2(-636.0, -252.0),
-    max: vec2(636.0, 240.0),
-};
-/// The trimmed surround's width round each display pane (px; asset-forge `FRAME_W`).
-const FRAME_W: f32 = 18.0;
-/// The tach's contact shadow on the panes: offset away from the light, sigma, opacity.
-const TACH_SHADOW: (f32, f32, f32) = (6.0, 10.0, 0.85);
-/// The polished boss where the needle leaves the hub: its distance from the pivot and radius.
-const NEEDLE_BOSS: (f32, f32) = (113.0, 8.5);
-/// The display panels' corner radius (px) and the cover glass reflection's peak on screen.
-const PANEL_RADIUS: f32 = 28.0;
-/// See [`PANEL_RADIUS`].
-const GLASS_LEVEL: f32 = 0.50;
-/// The rev band's cells: the gap between them (degrees), the unlit print's level on screen,
-/// the wedge of the render each cell adds (mid radius, width: the band and its scatter) and
-/// the square the render covers (asset-forge `porsche_analog::FACE_BAND`).
-const BAND_CELL_GAP_DEG: f32 = 1.2;
-/// See [`BAND_CELL_GAP_DEG`].
-const BAND_PRINT_LEVEL: f32 = 0.07;
-/// See [`BAND_CELL_GAP_DEG`].
-const BAND_SPILL: (f32, f32) = (206.0, 60.0);
-/// See [`BAND_CELL_GAP_DEG`].
-const FACE_BAND_SIZE: f32 = 500.0;
-/// The outer display dials' readout sits this far toward the panel's inner side (px).
-const OUTER_TEXT_DX: f32 = 40.0;
-/// The display needles start this share of the dial out, clear of the digital readout.
-const NEEDLE_CLEAR: f32 = 0.62;
-/// The config key (`AppConfig` extra keys) that picks the pane trim: "RaceTex" (default) or
-/// "Leather".
-const TRIM_KEY: &str = "PorscheAnalogTrim";
+/// The shift ring's lenses (odd, so the last one lit is the one at 12 o'clock).
+const LEDS: usize = 11;
+/// Lenses within this angle of 12 o'clock strobe on the limiter: the middle three, a band 22 px
+/// tall (the strobe rule: at most 42 px).
+const CREST_DEG: f32 = 16.0;
+/// While the needle holds a limiter bounce, within this many rpm of the held peak it rests on
+/// it (under a degree on the scale).
+const HOLD_SNAP: f32 = 30.0;
+/// Clear space between a numeral and the inner end of the bars (px).
+const NUM_GAP: f32 = 5.0;
+/// The hood view draws the cockpit table at this scale (496 px tall → 357 px, inside the hood's
+/// 400 px envelope).
+pub const HOOD_SCALE: f32 = 0.72;
+/// After an upshift the shift ring stays dark for this long (s), unless the rpm has fallen below
+/// the shift point sooner.
+const UPSHIFT_QUIET_S: f32 = 0.3;
+/// For this long after any gear change (s) the needle follows the rpm on its spring alone: the
+/// rpm steps on a shift, and the kit's rpm rate (smoothed over 40 ms) still carries the old
+/// slope, so its feed-forward would push the needle past the new rpm.
+const SHIFT_LEAD_OFF_S: f32 = 0.15;
+/// Once the shift ring is over the shift point it stays over until the rpm falls this far
+/// under it (the tokens' `hysteresisRpm`, COMPONENTS.md), so an rpm hovering at the shift point
+/// never flashes the whole ring.
+const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+/// A frame at least this long (s) follows a gap in the dash's updates (the host caps `dt` at
+/// 0.1 s and skips updates while the dash is hidden for a menu or a pause): the dash takes the
+/// car's state as it is, as on its first frame.
+const RESUME_DT: f32 = 0.09;
+/// A two-character gear ("10") is drawn at this share of the gear cap, so it stays inside the
+/// magnifier's view and clear of the "+".
+const TWO_DIGIT_GEAR: f32 = 0.76;
+/// A cluster built mid-race settles the gear glyph's entry motion in this many steps of this
+/// length (s) before its first draw.
+const GEAR_SETTLE_STEPS: u32 = 30;
+const GEAR_SETTLE_DT: f32 = 1.0 / 60.0;
+/// Below this throttle the driver has lifted, and the power and boost scales may re-range.
+const RANGE_LIFT: f32 = 0.2;
+/// The window rim's flash on a gear change (s, linear fade).
+const RIM_FLASH_S: f32 = 0.22;
+/// Period of the spring that turns the scale when the shift point changes (s; no overshoot).
+const TURN_PERIOD_S: f32 = 0.9;
+/// Lateral or longitudinal G at which the G dot reaches the outer ring.
+const G_LIMIT: f32 = 1.5;
+/// Speed (display units) and gear that count as parked: the right tube greets the driver.
+const PARKED_SPEED: f32 = 1.0;
+/// On-screen levels of the static marks (linear coverage over black): numerals and major ticks,
+/// half ticks, minor ticks.
+const LEVEL_NUMERAL: f32 = 0.86;
+const LEVEL_HALF: f32 = 0.62;
+const LEVEL_MINOR: f32 = 0.42;
+/// How far the Heritage numerals lean from the `go` role to `ink` (a pale 356 green).
+const HERITAGE_INK: f32 = 0.42;
+/// The glow of a lit shift lens (sigma, intensity): tight, so the strobe never spills far.
+const LENS_GLOW: (f32, f32) = (6.0, 0.4);
+/// The magnifier's share of the studio's key light and reflections: its glint stays under the
+/// gear's ink, so the brightest thing in the window is the gear and not the glass over it.
+const CYCLOPS_LIGHT: f32 = 0.45;
+/// The logo zone and its legend keep this far from the window's rim (px).
+const LOGO_CLEAR: f32 = 4.0;
+/// The light round the hub cap's edge (sigma, intensity): a thin ring in the needle's colour.
+const HUB_GLOW: (f32, f32) = (4.0, 0.3);
 
-/// The pane trim (the real 992 GT3 offers Race-Tex or leather trim round its instruments).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Trim {
-    /// Race-Tex (Alcantara) suede: the GT3 default.
-    #[default]
-    RaceTex = 0,
-    /// Black nappa leather.
-    Leather = 1,
-}
+/// Numerals 0 to 20 (thousands), so drawing never formats a string.
+const NUMERALS: [&str; 21] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+];
 
-impl Trim {
-    /// The trim named by `value` (case-insensitive), Race-Tex for anything else.
-    fn parse(value: Option<&str>) -> Self {
-        match value {
-            Some(v) if v.eq_ignore_ascii_case("leather") => Self::Leather,
-            _ => Self::RaceTex,
-        }
-    }
-
-    /// The procedural trim's tone on screen when the trim's render is missing.
-    fn fallback_level(self) -> f32 {
-        match self {
-            Self::RaceTex => 0.07,
-            Self::Leather => 0.09,
-        }
-    }
-}
-/// The crystal reflects only in its outer band (inner radius as a share of the dial).
-const CRYSTAL_BAND: f32 = 0.5;
-/// Peak of the sapphire reflection inside the hub lens as seen on screen.
-const REFLECTION_LEVEL: f32 = 0.22;
-/// Horizontal strips the tiled bezel is cut into.
-const BEZEL_STRIPS: usize = 10;
-/// The limiter cue ramps in and out over this (s).
-const CUE_RAMP_S: f32 = 0.10;
-/// The bearing ring at rest, as seen on screen.
-const RING_LEVEL: f32 = 0.35;
-/// The gear is clipped this far inside the lens (the 24 px entry slide never touches the ring).
-const GEAR_CLIP_INSET: f32 = 1.0;
-/// The black feather at the lens edge that softens the gear as it slides in (px).
-const GEAR_FEATHER: (f32, f32) = (87.0, 95.0);
-/// The crest: a square of this side at this radius in the middle of the dead quadrant.
-const CREST_SIDE: f32 = 56.0;
-/// See [`CREST_SIDE`].
-const CREST_RADIUS: f32 = 165.0;
-
-/// The layout (local 4K px around the anchor).
+/// The zone table as data (cockpit, local 4K px round the anchor).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Geom {
-    /// The back-lit rev band in the tach face (mid radius, width).
-    led_r: f32,
-    jewel_d: f32,
-    /// The left display panel (the right one mirrors it): inner and outer x, top and bottom y.
-    panel: (f32, f32, f32, f32),
-    /// The outer (cropped) display dial: centre |x| and radius.
-    outer_x: f32,
-    outer_r: f32,
     tach: Vec2,
-    tach_r: f32,
-    tach_bezel: f32,
-    lens_r: f32,
-    ring_r: f32,
-    ring_w: f32,
+    tach_open: f32,
+    tach_outer: f32,
+    /// Inner edge of the raised scale ring.
+    scale_in: f32,
+    tick_out: f32,
+    /// Tick (length, width): every 1,000, every 500 and every 100 rpm.
+    major: (f32, f32),
+    half: (f32, f32),
+    minor: (f32, f32),
+    /// The red band on the outer edge of the scale: radius and width.
+    red_band: (f32, f32),
+    /// The numerals' cap (each sits tucked inside the bars by its own width).
+    num_cap: f32,
+    hub_r: f32,
+    needle_tail: f32,
+    needle_tip: f32,
+    needle_half_w: f32,
+    /// The shift ring: radius, lens size (along × across), first angle and sweep (degrees).
+    led_r: f32,
+    led_size: Vec2,
+    led_start_deg: f32,
+    led_sweep_deg: f32,
+    /// The gear window: a round porthole in the dead zone (distance of its centre from the hub,
+    /// its radius, and the outer radius of its rendered rim).
+    window_r: f32,
+    porthole: f32,
+    porthole_rim: f32,
     gear_cap: f32,
-    sat_r: f32,
-    sat_bezel: f32,
-    speed: Vec2,
+    /// The "+" upshift cue beside the gear, inside the window: its offset from the window's
+    /// centre in porthole radii, and its cap.
+    plus_at: Vec2,
+    plus_cap: f32,
+    /// The logo zone on the hub's vertical: the distance of its centre from the hub below the
+    /// hub (where it sits when that is clear of the window) and above it, its size, a narrower
+    /// zone a little lower that clears a window lower down, and the legend's drop below it.
+    logo_below: f32,
+    logo_above: f32,
+    logo_size: Vec2,
+    logo_below_narrow: f32,
+    logo_narrow: Vec2,
+    /// The tallest a logo narrower than the wordmark is drawn: the hub cap's width.
+    logo_emblem_max: f32,
+    legend_drop: f32,
+    /// Tube centres: far left, left, right, far right.
+    tubes: [Vec2; 4],
+    side_open: f32,
+    side_outer: f32,
+    side_scale_in: f32,
+    side_tick_out: f32,
+    side_num_cap: f32,
     speed_cap: f32,
-    g: Vec2,
-    g_ball_r: f32,
-    pedal_r: f32,
-    pedal_w: f32,
+    pointer: (f32, f32),
+    far_open: f32,
+    far_outer: f32,
+    far_arc_r: f32,
+    far_pointer: (f32, f32),
+    /// Crystal cross-sections (rise, rounded edge, glass below the rim): rev counter, side tubes.
+    tach_crystal: (f32, f32, f32),
+    side_crystal: (f32, f32, f32),
+    /// The magnifier over the gear window: rise and glass below its rim.
+    cyclops: (f32, f32),
 }
 
 const GEOM: Geom = Geom {
-    led_r: 210.0,
-    jewel_d: 12.0,
-    panel: (150.0, 616.0, -232.0, 222.0),
-    outer_x: 610.0,
-    outer_r: 88.0,
-    tach: vec2(0.0, -10.0),
-    tach_r: 226.0,
-    tach_bezel: 18.0,
-    lens_r: 96.0,
-    ring_r: 101.0,
-    ring_w: 4.0,
-    gear_cap: 140.0,
-    sat_r: 122.0,
-    sat_bezel: 0.0,
-    speed: vec2(-396.0, 0.0),
-    speed_cap: 58.0,
-    g: vec2(396.0, 0.0),
-    g_ball_r: 50.0,
-    pedal_r: 104.0,
-    pedal_w: 5.0,
+    tach: vec2(0.0, -40.0),
+    tach_open: 214.0,
+    tach_outer: 248.0,
+    scale_in: 150.0,
+    tick_out: 204.0,
+    major: (20.0, 6.0),
+    half: (13.0, 3.0),
+    minor: (8.0, 2.0),
+    red_band: (198.0, 5.0),
+    num_cap: 32.0,
+    hub_r: 20.0,
+    needle_tail: 26.0,
+    needle_tip: 200.0,
+    needle_half_w: 4.5,
+    led_r: 231.0,
+    led_size: vec2(36.0, 12.0),
+    led_start_deg: 205.0,
+    led_sweep_deg: 130.0,
+    window_r: 116.0,
+    porthole: 70.0,
+    porthole_rim: 76.0,
+    gear_cap: 96.0,
+    plus_at: vec2(0.74, -0.30),
+    plus_cap: 24.0,
+    logo_below: 100.0,
+    logo_above: 84.0,
+    logo_size: vec2(160.0, 20.0),
+    logo_below_narrow: 104.0,
+    logo_narrow: vec2(120.0, 18.0),
+    logo_emblem_max: 40.0,
+    legend_drop: 24.0,
+    tubes: [
+        vec2(-612.0, 16.0),
+        vec2(-396.0, -8.0),
+        vec2(396.0, -8.0),
+        vec2(612.0, 16.0),
+    ],
+    side_open: 160.0,
+    side_outer: 184.0,
+    side_scale_in: 112.0,
+    side_tick_out: 152.0,
+    side_num_cap: 17.0,
+    speed_cap: 66.0,
+    pointer: (126.0, 156.0),
+    far_open: 92.0,
+    far_outer: 108.0,
+    far_arc_r: 76.0,
+    far_pointer: (68.0, 88.0),
+    tach_crystal: (8.0, 9.0, 6.0),
+    side_crystal: (6.0, 8.0, 5.0),
+    cyclops: (21.0, 6.0),
 };
 
 impl Geom {
-    /// A display pane: `side` -1 (left) or 1 (right), shifted by the panes' parallax.
-    fn panel(&self, side: f32, dx: Vec2) -> Rect {
-        let (inner, outer, top, bottom) = self.panel;
-        let (x0, x1) = if side < 0.0 { (-outer, -inner) } else { (inner, outer) };
-        Rect::from_points(vec2(x0, top) + dx, vec2(x1, bottom) + dx)
+    /// Angle of shift lens `i` (radians).
+    fn led_angle(&self, i: usize) -> f32 {
+        (self.led_start_deg + self.led_sweep_deg * i as f32 / (LEDS - 1) as f32).to_radians()
     }
 
-    /// The needle: root just outside the bearing ring, tip into the tick ring.
-    fn needle(&self) -> Dauphine {
-        Dauphine::new(self.ring_r + self.ring_w * 0.5 + 1.0, self.tach_r - NEEDLE_TIP_INSET)
+    /// True for the lenses that strobe on the limiter.
+    fn crest(&self, i: usize) -> bool {
+        (self.led_angle(i) + FRAC_PI_2 - TAU)
+            .abs()
+            .min((self.led_angle(i) + FRAC_PI_2).abs())
+            <= CREST_DEG.to_radians()
+    }
+
+    /// The gear window's centre for a scale: in the middle of the dead zone, where Porsche puts
+    /// its readout, so the needle never crosses it.
+    fn window_centre(&self, scale: &DialScale) -> Vec2 {
+        Vec2::polar(self.tach, self.window_r, scale.dead_centre())
+    }
+
+    /// The "+" cue's centre: beside the gear, inside the window.
+    fn plus_centre(&self, scale: &DialScale) -> Vec2 {
+        self.window_centre(scale) + self.plus_at * self.porthole
+    }
+
+    /// The logo zone, drawn upright on the hub's vertical: below the hub when it and its legend
+    /// clear the window there (full width, else a narrower zone a little lower), else above it
+    /// (the classic face, as on the real dial, and a track face whose window sits low). Below,
+    /// the needle crosses it only near idle; above, on the track face, it stands under the
+    /// needle at the shift point, where the 992.2 puts its model badge.
+    fn logo_zone(&self, scale: &DialScale) -> Rect {
+        let window = self.window_centre(scale);
+        let clear = |zone: Rect| {
+            distance_to_rect(window, zone).min(distance_to_rect(window, self.legend_box(zone)))
+                > self.porthole_rim + LOGO_CLEAR
+        };
+        let below = Rect::from_center_size(self.tach + vec2(0.0, self.logo_below), self.logo_size);
+        let narrow = Rect::from_center_size(self.tach + vec2(0.0, self.logo_below_narrow), self.logo_narrow);
+        if clear(below) {
+            below
+        } else if clear(narrow) {
+            narrow
+        } else {
+            Rect::from_center_size(self.tach - vec2(0.0, self.logo_above), self.logo_size)
+        }
+    }
+
+    /// The box "1/min × 1000" takes under the logo `zone` (its text measures under 110 × 14).
+    fn legend_box(&self, zone: Rect) -> Rect {
+        Rect::from_center_size(zone.center() + vec2(0.0, self.legend_drop), LEGEND_SIZE)
+    }
+
+    /// Where a logo image of `size` (its file's pixels) is drawn in the logo `zone`. A logo at
+    /// least as wide as the Porsche wordmark fits the zone as before ([`fh6_kit::logo::fit`]).
+    /// A narrower one keeps the box area the wordmark has there, and stands at most the hub
+    /// cap's width tall: in the full zone Toyota's dial is about 37 px tall instead of the
+    /// slot's 15 (where its lettering did not read), and a square emblem 40. It stands on the
+    /// wordmark's line, centred on the hub's vertical, so its gap to the legend is the
+    /// wordmark's, and the zone, the legend and the window's clearance never depend on the
+    /// car's logo.
+    fn logo_art(&self, zone: Rect, size: (u32, u32)) -> Rect {
+        let fitted = fh6_kit::logo::fit(zone, size);
+        let aspect = size.0.max(1) as f32 / size.1.max(1) as f32;
+        if aspect >= MAKER_ASPECT || fitted.height() <= 0.0 {
+            return fitted;
+        }
+        // Narrower than the wordmark, the fitted logo fills the zone's inner height, which is
+        // the wordmark's height there.
+        let line = fitted.height();
+        let height = (line * (MAKER_ASPECT / aspect).sqrt())
+            .min(self.logo_emblem_max)
+            .max(line);
+        let half = height * aspect * 0.5;
+        let x = fitted.center().x;
+        Rect::from_points(vec2(x - half, fitted.max.y - height), vec2(x + half, fitted.max.y))
     }
 }
 
-/// The faces this cluster sets (resolved once; a user display font replaces gear and speed).
+/// The most room "1/min × 1000" takes at the tokens' nano cap (px).
+const LEGEND_SIZE: Vec2 = vec2(110.0, 14.0);
+
+/// The Porsche wordmark's shape (`assets/logos/porsche_dial.png`, 1024 × 128): a logo narrower
+/// than this is drawn with the wordmark's area ([`Geom::logo_art`]).
+const MAKER_ASPECT: f32 = 8.0;
+
+/// The shortest distance from `p` to the rectangle `r` (0 inside it).
+fn distance_to_rect(p: Vec2, r: Rect) -> f32 {
+    let q = vec2(p.x.clamp(r.min.x, r.max.x), p.y.clamp(r.min.y, r.max.y));
+    (q - p).length()
+}
+
+/// Where numeral `label` sits at `angle` so that its box stays [`NUM_GAP`] inside radius `inner`
+/// round `c`. Its width is measured in tabular cells (no shaping; a little wide for a "1", so
+/// the gap only grows), its height is the style's cap.
+fn tucked(p: &Painter<'_>, c: Vec2, inner: f32, angle: f32, label: &str, style: &TextStyle) -> Vec2 {
+    let width = p.fonts().tabular_cell(style) * label.len() as f32;
+    let reach = angle.cos().abs() * width * 0.5 + angle.sin().abs() * style.cap * 0.5;
+    Vec2::polar(c, inner - NUM_GAP - reach, angle)
+}
+
+/// Every numeral (1) or every other one (2): two-digit numerals `spacing` px apart along their
+/// arc need about one and a half tabular cells of ink each and two gaps between them.
+fn numeral_step(spacing: f32, cell: f32) -> usize {
+    if spacing < cell * 1.5 + NUM_GAP * 2.0 {
+        2
+    } else {
+        1
+    }
+}
+
+/// What a tube shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Content {
+    Speed,
+    GForce,
+    Power,
+    Boost,
+    Off,
+}
+
+impl Content {
+    fn parse(value: Option<&str>, default: Content) -> Content {
+        match value.map(str::trim) {
+            Some(v) if v.eq_ignore_ascii_case("speed") => Content::Speed,
+            Some(v) if v.eq_ignore_ascii_case("g") || v.eq_ignore_ascii_case("gforce") => Content::GForce,
+            Some(v) if v.eq_ignore_ascii_case("power") => Content::Power,
+            Some(v) if v.eq_ignore_ascii_case("boost") => Content::Boost,
+            Some(v) if v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("hidden") => Content::Off,
+            _ => default,
+        }
+    }
+}
+
+/// The dash's own options, from the config's extra keys (hot-reloaded; the configurator and the
+/// OSD set them):
+/// - `PorscheAnalogScale`: `Track` (default, the shift rpm at 12) or `Classic`.
+/// - `PorscheAnalogFarLeft`, `PorscheAnalogLeft`, `PorscheAnalogRight`, `PorscheAnalogFarRight`:
+///   `Speed`, `G`, `Power`, `Boost` or `Off` (defaults Power, Speed, G, Boost).
+/// - `PorscheAnalogNumerals`: `White` (default) or `Heritage` (the 356 green).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Options {
+    mode: Mode,
+    tubes: [Content; 4],
+    heritage: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            mode: Mode::Track,
+            tubes: [Content::Power, Content::Speed, Content::GForce, Content::Boost],
+            heritage: false,
+        }
+    }
+}
+
+impl Options {
+    fn from_config(cfg: &AppConfig) -> Self {
+        let get = |k: &str| cfg.extra.get(k).and_then(|v| v.as_str());
+        let d = Self::default();
+        Self {
+            mode: match get("PorscheAnalogScale").map(str::trim) {
+                Some(v) if v.eq_ignore_ascii_case("classic") => Mode::Classic,
+                _ => Mode::Track,
+            },
+            tubes: [
+                Content::parse(get("PorscheAnalogFarLeft"), d.tubes[0]),
+                Content::parse(get("PorscheAnalogLeft"), d.tubes[1]),
+                Content::parse(get("PorscheAnalogRight"), d.tubes[2]),
+                Content::parse(get("PorscheAnalogFarRight"), d.tubes[3]),
+            ],
+            heritage: get("PorscheAnalogNumerals").is_some_and(|v| v.trim().eq_ignore_ascii_case("heritage")),
+        }
+    }
+}
+
+/// The faces this cluster sets (resolved once; a user display font replaces the numerals).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
+    dial: FontId,
     gear: FontId,
     speed: FontId,
-    metric: FontId,
     label: FontId,
     wide: FontId,
+    /// The display role at creation, to notice a user font override.
     role_display: FontId,
 }
 
-/// The learned dyno: max wide-open-throttle power per rpm bin, reset when the car changes.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Dyno {
-    power: [f32; DYNO_BINS],
-    full_rpm: f32,
-    ordinal: i32,
-}
-
-impl Dyno {
-    fn new() -> Self {
-        Self {
-            power: [0.0; DYNO_BINS],
-            full_rpm: 0.0,
-            ordinal: i32::MIN,
-        }
-    }
-
-    /// Records one sample; returns true when the table changed.
-    fn update(&mut self, sig: &Signals, power_w: f32) -> bool {
-        let full = finite_or(sig.max_rpm, 0.0);
-        if sig.car_ordinal != self.ordinal || (full > 0.0 && (full - self.full_rpm).abs() > 1.0) {
-            self.power = [0.0; DYNO_BINS];
-            self.ordinal = sig.car_ordinal;
-            self.full_rpm = full.max(0.0);
-        }
-        let power = finite_or(power_w, 0.0);
-        if self.full_rpm <= 0.0 || sig.throttle < DYNO_THROTTLE || power <= 0.0 {
-            return false;
-        }
-        let rpm = finite_or(sig.rpm, 0.0);
-        if rpm <= 0.0 || rpm > self.full_rpm {
-            return false;
-        }
-        let bin = ((rpm / self.full_rpm) * DYNO_BINS as f32).floor() as usize;
-        let bin = bin.min(DYNO_BINS - 1);
-        if power > self.power[bin] {
-            self.power[bin] = power;
-            return true;
-        }
-        false
-    }
-
-    /// The highest torque (N m) in the table (T = P / w per bin, above the noisy low rpm).
-    fn peak_torque(&self) -> f32 {
-        let mut best = 0.0f32;
-        for (i, &p) in self.power.iter().enumerate() {
-            let rpm = self.bin_rpm(i);
-            if p > 0.0 && rpm >= DYNO_MIN_RPM {
-                best = best.max(p / (rpm * TAU / 60.0));
-            }
-        }
-        best
-    }
-
-    /// The highest wide-open-throttle power seen (W).
-    fn peak_power(&self) -> f32 {
-        self.power.iter().fold(0.0f32, |a, b| a.max(*b))
-    }
-
-    /// The rpm at the centre of bin `i`.
-    fn bin_rpm(&self, i: usize) -> f32 {
-        (i as f32 + 0.5) / DYNO_BINS as f32 * self.full_rpm
-    }
-
-    /// Peak torque to peak power as limiter fractions, once enough of the curve is known.
-    fn band(&self) -> Option<OperatingBand> {
-        if self.full_rpm <= 0.0 || self.power.iter().filter(|p| **p > 0.0).count() < DYNO_MIN_BINS {
-            return None;
-        }
-        let (mut best_p, mut best_t) = ((0usize, 0.0f32), (0usize, 0.0f32));
-        for (i, &p) in self.power.iter().enumerate() {
-            if p <= 0.0 {
-                continue;
-            }
-            if p > best_p.1 {
-                best_p = (i, p);
-            }
-            let rpm = self.bin_rpm(i);
-            if rpm >= DYNO_MIN_RPM {
-                // Torque from power and engine speed: T = P / ω.
-                let torque = p / (rpm * TAU / 60.0);
-                if torque > best_t.1 {
-                    best_t = (i, torque);
-                }
-            }
-        }
-        (best_p.0 >= best_t.0 + 2).then(|| {
-            OperatingBand::new(
-                self.bin_rpm(best_t.0) / self.full_rpm,
-                self.bin_rpm(best_p.0) / self.full_rpm,
-            )
-        })
-    }
-}
-
-/// The configured power unit (config `power_unit`: "kW", "hp" or "PS").
+/// What the logo zone shows ([`zone_art`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PowerUnit {
-    Kw,
-    Hp,
-    Ps,
+enum ZoneArt<I> {
+    /// Nothing: the logo is turned off, or the car's dial is still loading and the dash has no
+    /// wordmark of its own for the car.
+    Nothing,
+    /// An image, engraved on the dial: the car's logo, else this dash's maker wordmark.
+    Image(I),
+    /// The brand or custom name ([`logo_zone`]).
+    Names,
 }
 
-impl PowerUnit {
-    fn parse(s: &str) -> Self {
-        if s.eq_ignore_ascii_case("hp") || s.eq_ignore_ascii_case("bhp") {
-            Self::Hp
-        } else if s.eq_ignore_ascii_case("ps") {
-            Self::Ps
-        } else {
-            Self::Kw
-        }
+/// What the logo zone shows: `image` (the car's logo, [`Logo::image`]), else `maker` (the
+/// maker's wordmark when the car is one of theirs), else the names in `logo`. While the car's
+/// dial is loading ([`Logo::loading`]) the zone shows nothing of the car's own, its image
+/// included, as the kit's `logo::draw` does: a maker car shows the maker's wordmark at once (the
+/// same file as the car's dial, drawn the same way, so the change to the dial cannot be seen)
+/// and any other car shows nothing, so a name never shows first and a dial a moment later. The
+/// images are any handle, so tests need no kit.
+fn zone_art<I>(image: Option<I>, maker: Option<I>, logo: &Logo) -> ZoneArt<I> {
+    let off = image.is_none() && logo.brand_name.trim().is_empty() && logo.custom_name.trim().is_empty();
+    if off {
+        return ZoneArt::Nothing;
+    }
+    let car = if logo.loading { None } else { image };
+    match car.or(maker) {
+        Some(image) => ZoneArt::Image(image),
+        None if logo.loading => ZoneArt::Nothing,
+        None => ZoneArt::Names,
     }
 }
 
-/// `watts` in `unit`, rounded, and the unit's label.
-fn power_in(watts: f32, unit: &PowerUnit) -> (i32, &'static str) {
-    let w = finite_or(watts, 0.0).max(0.0);
-    match unit {
-        PowerUnit::Kw => ((w / 1000.0).round() as i32, "kW"),
-        PowerUnit::Hp => ((w / 745.7).round() as i32, "HP"),
-        PowerUnit::Ps => ((w / 735.5).round() as i32, "PS"),
-    }
-}
-
-/// A display dial's closed rim (a screen graphic, so a plain ring at the minor level).
-fn display_ring(p: &mut Painter<'_>, c: Vec2, r: f32, pal: &Palette) {
-    p.fill(&Shape::ring(c, r - 1.5, 3.0), at_level(pal, pal.roles.ink, LEVEL_MINOR));
-}
-
-/// A display dial's needle at angle `a` (`primary`), from `from` to `len` px off the pivot, so
-/// the digital readout in the middle stays clear.
-fn display_needle(p: &mut Painter<'_>, c: Vec2, a: f32, from: f32, len: f32, pal: &Palette) {
-    let dir = Vec2::from_angle(a);
-    p.fill(
-        &Shape::Line {
-            a: c + dir * from,
-            b: c + dir * len,
-            width_a: 6.0,
-            width_b: 3.0,
-            cap: Cap::Round,
-        },
-        pal.primary_text,
-    );
-}
-
-/// One frame of an LED's light toward `target` (0 or 1): it rises with the short and falls with
-/// the long time constant of [`LED_TAU`], never overshooting.
-fn led_step(v: f32, target: f32, dt: f32) -> f32 {
-    let (rise, fall) = LED_TAU;
-    let tau = if target > v { rise } else { fall };
-    v + (target - v) * (1.0 - (-finite_or(dt, 0.0).max(0.0) / tau).exp())
-}
-
-/// An opaque neutral (or tint) of `c` over `oled_black` that shows `level` on screen.
-fn at_level(pal: &Palette, c: Color, level: f32) -> Color {
-    pal.roles.oled_black.lerp(c, srgb_to_linear(level.clamp(0.0, 1.0)))
-}
-
-/// `pal` with its `ink` scaled by `gain` in linear light (for the shared titanium ring).
-fn dimmed_ink(pal: &Palette, gain: f32) -> Palette {
-    let mut out = *pal;
-    out.roles.ink = pal.roles.oled_black.lerp(pal.roles.ink, gain);
-    out
-}
+/// The maker whose wordmark (`assets/logos/porsche_dial.png`) this dial carries when the car is
+/// one of theirs (compared with the car's brand name in `update`, never in `draw`).
+const MAKER: &str = "Porsche";
 
 /// The Porsche Analog cluster.
 #[derive(Debug, Clone)]
 pub struct PorscheAnalog {
     faces: Faces,
+    /// The faces chosen at creation, put back when a user's display font is cleared.
+    own_faces: Faces,
+    sprites: Sprites,
+    /// The dash maker's wordmark, printed in the logo zone when the car is the maker's and the
+    /// host sends no logo image of its own.
+    maker: Option<ImageId>,
+    /// True when the car's brand is the dash's maker.
+    maker_car: bool,
+    /// True until the first update: the first frame takes the car's state as it is.
+    fresh: bool,
     sig: Signals,
     palette: Palette,
     view: View,
-    dial: NeedleDial,
-    light: VirtualLight,
-    parallax: Spring,
-    parallax_target: f32,
-    shift: ShiftLights,
-    cue: LimiterCue,
-    gear: HeroGear,
-    speed: TabularSpeed,
-    speed_pointer: Spring,
-    speed_target: f32,
-    ball: GBall,
-    throttle: Spring,
-    brake: Spring,
-    dyno: Dyno,
-    band: Option<OperatingBand>,
-    /// Seconds into the first-launch sweep (negative: none running).
-    sweep_t: f32,
-    seen_off: bool,
-    swept: bool,
-    /// Seconds into the gear-change rim flash (negative: none running).
-    ring_t: f32,
-    /// The rev band shows stage 3 or more this frame (the bearing ring follows it).
-    ring_hot: bool,
-    /// Each LED's light (0..=1) after its rise and fall, and the colour it last showed.
-    led: [f32; JEWELS as usize],
-    /// See [`Self::led`].
-    led_color: [Color; JEWELS as usize],
-    stage3: f32,
+    opts: Options,
+    calm: bool,
     logo: Logo,
+    /// The driver's name from the config, for the greeting (it shows whether or not the logo
+    /// does; copied only when it changes).
+    driver: String,
+    /// The scale this car should have, the animated start angle (radians, unwrapped) and where
+    /// it is turning to.
+    scale: DialScale,
+    turn: Spring,
+    scale_goal: f32,
+    turn_ready: bool,
+    /// The needle (rpm), with feed-forward, and what it is fed (the peak of a bounce off the
+    /// limiter, else the rpm).
+    needle: Spring,
+    hold: LimiterHold,
+    shift: ShiftLights,
+    /// The strobe's own clock (s): from the frame the shift point is reached, so that frame and
+    /// the next two are lit; and whether the ring is over the shift point (latched, with
+    /// [`SHIFT_HYSTERESIS_RPM`]).
+    strobe_t: f32,
+    was_over: bool,
+    /// True while the rpm is over the ring's first stage (or the ring is over the shift point):
+    /// below it every lens is dark at once, whatever tail the shared ring's release leaves.
+    ring_lit: bool,
+    /// Set by an upshift, cleared once the rpm falls below the shift point (`upshift_quiet`).
+    quiet: bool,
+    gear: HeroGear,
+    rim_flash: Tween,
+    speed: TabularSpeed,
+    speed_needle: Spring,
+    g: [Spring; 2],
+    g_target: [f32; 2],
+    power_hp: Smoothed<f32>,
+    power_peak: f32,
+    boost_psi: Smoothed<f32>,
+    boost_peak: f32,
+    /// The printed tops of the power (hp) and boost (psi) scales: they follow the peaks only
+    /// while the driver is off the throttle, so a scale never re-ranges mid-pull.
+    power_top: f32,
+    boost_top: f32,
+    /// The digits on show for power (hp), boost (psi) and the G magnitude (g).
+    power_digits: Readout,
+    boost_digits: Readout,
+    g_digits: Readout,
+    car: i32,
+    /// 1 while parked (the greeting shows), 0 while driving.
+    greet: Spring,
+    greet_target: f32,
+    light: VirtualLight,
+    glass: OpticalGlass,
+    show: Tween,
     micro_cap: f32,
+    unit_cap: f32,
+    /// The smallest text the tokens allow (cap px).
     nano_cap: f32,
     tracking: f32,
-    /// The pane trim (config `PorscheAnalogTrim`).
-    trim: Trim,
-    /// Engine power (W) and its display unit (config `power_unit`).
-    power_w: f32,
-    power_unit: PowerUnit,
-    /// Engine speed (rpm) for the torque dial (torque = power / angular speed).
-    rpm: f32,
-    /// The rendered materials.
-    mat: Materials,
-}
-
-/// The rendered materials (`assets/clusters/porsche_analog/`, see `ASSETS.md`). Each is
-/// optional: a missing file falls back to the procedural look of that part.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Materials {
-    /// Blender: the black sunray dial face (all three dials).
-    face: Option<ImageId>,
-    /// Blender: the machined titanium bezel ring (all three dials).
-    bezel: Option<ImageId>,
-    /// Blender: the polished bearing collar (hub lens and the needle boss).
-    collar: Option<ImageId>,
-    /// Blender: the 3D dauphine needle lit from either side.
-    needle: Option<Sprites>,
-    /// Blender: the domed sapphire crystal's reflection (all three dials).
-    crystal: Option<ImageId>,
-    /// Blender: the flanking displays' flat cover glass.
-    glass: Option<ImageId>,
-    /// Blender: the tach face's back-lit rev band and its scatter (hero emission pass).
-    band: Option<ImageId>,
-    /// ComfyUI: the hub lens's studio reflection plate.
-    reflection: Option<ImageId>,
-    /// ComfyUI: the pane surrounds in each trim (Race-Tex suede, nappa leather), baked with their light.
-    surround: [Option<ImageId>; 2],
 }
 
 impl PorscheAnalog {
-    /// Builds the cluster: faces and the dial in track mode.
+    /// Builds the cluster: faces, springs, the rendered hardware and the maker's wordmark.
+    /// Every missing file has a procedural fallback.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
+        let sprites = Sprites::load(setup);
+        let maker = hardware::load(setup, &["logos", "porsche_dial.png"]);
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "classicAnalog");
         let display = setup.fonts.role(FontRole::Display);
+        let dial_role = setup.fonts.role(FontRole::Dial);
         let text = setup.fonts.role(FontRole::Text);
-        let mut load = |name: &str| {
-            setup.assets.and_then(|a| {
-                let path = a.join("clusters/porsche_analog").join(name);
-                path.is_file()
-                    .then(|| setup.images.load_file(setup.device, setup.queue, &path, None).ok())
-                    .flatten()
-            })
-        };
-        let needle = match (load("needle_plus.png"), load("needle_minus.png")) {
-            (Some(plus), Some(minus)) => Some(Sprites { plus, minus }),
-            _ => None,
-        };
-        let mat = Materials {
-            face: load("sunray_face.png"),
-            bezel: load("bezel_ring.png"),
-            collar: load("hub_collar.png"),
-            needle,
-            crystal: load("crystal.png"),
-            glass: load("display_glass.png"),
-            band: load("face_band.png"),
-            reflection: load("sapphire_reflection.png"),
-            surround: [load("surround_racetex.png"), load("surround_leather.png")],
-        };
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            speed: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
-            metric: setup.fonts.find("Saira Condensed", 500, false).unwrap_or(display),
+            dial: setup
+                .fonts
+                .find("Barlow Semi Condensed", 600, false)
+                .unwrap_or(dial_role),
+            gear: setup.fonts.find("Barlow Semi Condensed", 700, false).unwrap_or(display),
+            speed: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
+        let opts = Options::default();
+        let scale = DialScale::new(opts.mode, 0.0, 0.0);
+        let mut show = Tween::new(t.durations.materialize);
+        show.restart();
+        let turn_spec = SpringSpec {
+            period: TURN_PERIOD_S,
+            zeta: 1.0,
+        };
         Self {
             faces,
+            own_faces: faces,
+            sprites,
+            maker,
+            maker_car: false,
+            fresh: true,
             sig: Signals::default(),
             palette,
             view: View::Cockpit,
-            dial: NeedleDial::new(t, Self::dial_config()),
-            light: VirtualLight::new(t),
-            parallax: Spring::new(t.springs.light, 0.0),
-            parallax_target: 0.0,
-            shift: ShiftLights::new(JEWELS),
-            cue: LimiterCue::new(),
-            gear: HeroGear::new(t),
-            speed: TabularSpeed::new(),
-            speed_pointer: Spring::new(t.springs.needle, 0.0),
-            speed_target: 0.0,
-            ball: GBall::new(t),
-            throttle: Spring::new(t.springs.snap, 0.0),
-            brake: Spring::new(t.springs.snap, 0.0),
-            dyno: Dyno::new(),
-            band: None,
-            sweep_t: -1.0,
-            seen_off: false,
-            swept: false,
-            ring_t: -1.0,
-            ring_hot: false,
-            led: [0.0; JEWELS as usize],
-            led_color: [Color::TRANSPARENT; JEWELS as usize],
-            stage3: t.rev_stages.stage3,
+            opts,
+            calm: false,
             logo: Logo::default(),
+            driver: String::new(),
+            scale,
+            turn: Spring::new(turn_spec, scale.start),
+            scale_goal: scale.start,
+            turn_ready: false,
+            needle: Spring::new(t.springs.needle, 0.0),
+            hold: LimiterHold::default(),
+            shift: ShiftLights::new(LEDS as u32),
+            strobe_t: 0.0,
+            was_over: false,
+            ring_lit: false,
+            quiet: false,
+            gear: HeroGear::new(t),
+            rim_flash: Tween::new(RIM_FLASH_S),
+            speed: TabularSpeed::new(),
+            speed_needle: Spring::new(t.springs.needle, 0.0),
+            g: [Spring::new(t.springs.g_ball, 0.0), Spring::new(t.springs.g_ball, 0.0)],
+            g_target: [0.0; 2],
+            power_hp: Smoothed::new(0.0, 0.10),
+            power_peak: 0.0,
+            boost_psi: Smoothed::new(0.0, 0.10),
+            boost_peak: 0.0,
+            power_top: 0.0,
+            boost_top: 0.0,
+            power_digits: Readout::new(),
+            boost_digits: Readout::new(),
+            g_digits: Readout::new(),
+            car: i32::MIN,
+            greet: Spring::new(t.springs.default, 0.0),
+            greet_target: 0.0,
+            light: VirtualLight::new(t),
+            glass: t.optical_glass(&palette),
+            show,
             micro_cap: t.type_scale.micro_label,
+            unit_cap: t.type_scale.unit,
             nano_cap: t.type_scale.nano,
             tracking: t.type_scale.label_tracking,
-            trim: Trim::default(),
-            power_w: 0.0,
-            power_unit: PowerUnit::Kw,
-            rpm: 0.0,
-            mat,
         }
     }
 
-    /// The dial: track mode, the cluster's own hub and needle, no face wash (the bearing ring is
-    /// the steady cue) and no shared band (this cluster draws its lume band on the chapter ring).
-    fn dial_config() -> DialConfig {
-        DialConfig {
-            mode: DialMode::Track,
-            band: None,
-            afterimage: Afterimage::Off,
-            lume: Lume::Primary,
-            limiter_cue: DialCue::None,
-            hub: HubStyle::External,
-            ..DialConfig::default()
-        }
+    /// The scale as drawn this frame (turned by the animation).
+    fn shown_scale(&self) -> DialScale {
+        self.scale.turned(self.turn.value())
     }
 
-    /// Full scale of the speed dial in the display unit, and its minor tick step.
-    fn speed_scale(unit: SpeedUnit) -> (f32, f32) {
-        match unit {
-            SpeedUnit::Mph => (240.0, 10.0),
-            SpeedUnit::Kmh => (400.0, 20.0),
-        }
+    /// The rpm the needle shows this frame.
+    fn needle_rpm(&self) -> f32 {
+        self.needle.value()
     }
 
-    /// The rpm the needle is asked to show: telemetry, or the first-launch sweep.
-    fn needle_target(&self, sig: &Signals) -> (f32, f32) {
-        if self.sweep_t < 0.0 {
-            return (sig.rpm, sig.rpm_rate);
-        }
-        let top = sig.max_rpm.max(1.0);
-        if self.sweep_t < SWEEP_UP_S {
-            let k = self.sweep_t / SWEEP_UP_S;
-            (top * k, top / SWEEP_UP_S)
+    /// True from an upshift until the rpm first falls below the shift point (at most
+    /// [`UPSHIFT_QUIET_S`]): the shift ring and the "+" stay dark so the new gear never shows
+    /// under a "shift again" cue, and light again as soon as the rpm says so.
+    fn upshift_quiet(&self) -> bool {
+        self.quiet
+    }
+
+    /// How far the parts have materialised (0..=1, eased out).
+    fn shown(&self) -> f32 {
+        let k = 1.0 - self.show.progress();
+        1.0 - k * k * k
+    }
+
+    /// The numeral ink: white, or the Heritage green (from the palette roles).
+    fn numeral_ink(&self, pal: &Palette) -> Color {
+        if self.opts.heritage {
+            pal.roles.go.lerp(pal.roles.ink, HERITAGE_INK)
         } else {
-            let k = ((self.sweep_t - SWEEP_UP_S) / SWEEP_DOWN_S).clamp(0.0, 1.0);
-            (top + (sig.rpm - top) * k, (sig.rpm - top) / SWEEP_DOWN_S)
+            pal.roles.ink
         }
     }
 
-    /// The rpm the rev band shows: the needle on the way up (the plumb line), the raw rpm on the
-    /// way down (an upshift clears them in the frame the rpm drops), the needle in a sweep.
-    fn jewel_rpm(&self, raw: f32) -> f32 {
-        let shown = self.dial.needle_rpm();
-        if self.sweep_t >= 0.0 {
-            shown
+    /// The needles' lacquer: the palette's primary, or white with the Heritage numerals, as on
+    /// the 356-style dials.
+    fn needle_ink(&self, pal: &Palette) -> Color {
+        if self.opts.heritage {
+            pal.roles.ink
         } else {
-            shown.min(finite_or(raw, 0.0))
+            pal.primary_text
+        }
+    }
+
+    /// The colour of shift lens `i` this frame. On the limiter only the crest strobes; the flanks
+    /// turn steady to the shift colour, so the limiter differs from "nearly there" in every frame,
+    /// the strobe's dark phase included.
+    fn lens_color(&self, g: &Geom, i: usize, pal: &Palette) -> Option<Color> {
+        if !self.ring_lit {
+            return None;
+        }
+        if self.shift.over_shift() && !g.crest(i) {
+            return Some(pal.shift);
+        }
+        self.shift.color_of(i, pal)
+    }
+
+    /// Feeds the needle: the rpm with its feed-forward, or the held peak of a bounce off the
+    /// limiter (`readout::LimiterHold`). Just after a gear change the feed-forward is off
+    /// ([`SHIFT_LEAD_OFF_S`]).
+    fn feed_needle(&mut self, sig: &Signals, dt: f32) {
+        let (target, rate) = self.hold.feed(sig.rpm, sig.rpm_rate, sig.max_rpm, dt);
+        let after_shift = self.gear.since_change() < SHIFT_LEAD_OFF_S;
+        let rate = if after_shift { 0.0 } else { rate };
+        if self.hold.holding() && (self.needle.value() - target).abs() < HOLD_SNAP {
+            // Against the stop the needle comes to rest on the held peak at once, instead of
+            // ringing round it for a few frames (a 15 Hz flicker on the limiter).
+            self.needle.reset(target);
+        } else {
+            let before = self.needle.value() - target;
+            self.needle.update_tracking(target, rate, dt);
+            // Chasing the step of a shift, the needle comes to rest on the rpm rather than
+            // swinging past it (the spring's ring after a 2,000 rpm drop is about 55 rpm).
+            if after_shift && before * (self.needle.value() - target) < 0.0 {
+                self.needle.reset(target);
+            }
         }
     }
 }
 
 impl Cluster for PorscheAnalog {
     fn update(&mut self, input: &FrameInput<'_>) {
-        let dt = finite_or(input.dt, 0.0).max(0.0);
+        let dt = input.dt.max(0.0);
         let sig = *input.signals;
+        // The dash takes the car's state as it is, instead of animating into it from where it
+        // was, on its first frame, on a change of the race flag (the OSD's dyno frames are the
+        // only race-off frames it sees: menus and pauses hide it and skip its updates) and on
+        // the first frame after such a gap.
+        let race_edge = sig.race_on != self.sig.race_on;
+        let snap = self.fresh || race_edge || input.dt >= RESUME_DT;
+        self.fresh = false;
+        let unit_edge = sig.unit != self.sig.unit;
+        // Back from the OSD's dyno frames: the glass grows in once more.
+        if race_edge && sig.race_on && !self.show.running() {
+            self.show.restart();
+        }
         self.sig = sig;
         self.palette = *input.palette;
+        self.calm = input.reduced_flash;
         self.view = input.view;
-        self.trim = Trim::parse(input.config.extra.get(TRIM_KEY).and_then(|v| v.as_str()));
-        self.power_unit = PowerUnit::parse(&input.config.power_unit);
-        let tel = input.telemetry;
-        self.power_w = tel.power_watts;
-        self.rpm = sig.rpm;
+        self.opts = Options::from_config(input.config);
         if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.speed = input.fonts.display;
-            self.faces.metric = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+            // The user's display font replaces every numeral (the gear, the speed and the
+            // dials); clearing it brings back this dash's own faces.
+            self.faces = if input.fonts.display == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: input.fonts.display,
+                    speed: input.fonts.display,
+                    dial: input.fonts.display,
+                    role_display: input.fonts.display,
+                    ..self.own_faces
+                }
+            };
         }
+        // Copied only when they change (a car of another brand, or an edited name).
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
+            self.maker_car = self.logo.brand_name.trim().eq_ignore_ascii_case(MAKER);
+        }
+        if self.driver != input.config.custom_driver_name {
+            self.driver.clone_from(&input.config.custom_driver_name);
         }
 
-        // First launch: IsRaceOn 0 -> 1 plays the sweep once.
-        if !sig.race_on {
-            self.seen_off = true;
-        } else if self.seen_off && !self.swept {
-            self.swept = true;
-            self.sweep_t = 0.0;
+        // The scale for this car; when it changes mid-race the scale turns to the new shift point.
+        let target = DialScale::new(self.opts.mode, sig.max_rpm, sig.shift_rpm);
+        if !self.turn_ready || snap {
+            self.turn.reset(target.start);
+            self.scale_goal = target.start;
+            self.turn_ready = true;
+        } else if target != self.scale {
+            let from = self.turn.value();
+            self.scale_goal = from + scale::shortest_turn(from, target.start);
         }
-        if self.sweep_t >= 0.0 {
-            self.sweep_t += dt;
-            if self.sweep_t > SWEEP_UP_S + SWEEP_DOWN_S {
-                self.sweep_t = -1.0;
+        self.scale = target;
+        self.turn.update(self.scale_goal, dt);
+
+        // The gear first: a gear change ends any limiter hold and, for a moment, the needle's
+        // feed-forward. Snapped frames show the engaged gear at rest, with no entry motion, no
+        // rim flash and no upshift quiet: the glyph's motion is settled before the first draw.
+        let rpm = if sig.rpm.is_finite() { sig.rpm.max(0.0) } else { 0.0 };
+        if snap {
+            for _ in 0..GEAR_SETTLE_STEPS {
+                self.gear.update(sig.gear, 0.0, GEAR_SETTLE_DT);
+            }
+        } else {
+            let changed = sig.gear != self.gear.gear();
+            // No limiter pulse: on this dash the limiter is the lenses' job.
+            self.gear.update(sig.gear, 0.0, dt);
+            if changed {
+                self.quiet = self.gear.was_upshift();
+                self.hold.release();
+                if !self.calm {
+                    self.rim_flash.restart();
+                }
             }
         }
-
-        // The operating band, learned at wide-open throttle.
-        if self.dyno.update(&sig, input.telemetry.power_watts) {
-            self.band = self.dyno.band();
+        if snap || rpm < sig.shift_rpm || self.gear.since_change() >= UPSHIFT_QUIET_S {
+            self.quiet = false;
         }
 
-        let (rpm, rate) = self.needle_target(&sig);
-        // Porsche's track layout puts 9,000 (the GT3's limit) at 12 o'clock: the dial's scale
-        // puts its top whole thousand at 12 o'clock; the rev band still ends at the shift point.
-        let needle_sig = Signals {
-            rpm,
-            rpm_rate: rate,
-            shift_rpm: (finite_or(sig.max_rpm, 0.0) / 1000.0).ceil() * 1000.0,
-            ..sig
-        };
-        self.dial.update(&needle_sig, dt);
+        // The needle: rpm on the tokens' needle spring with feed-forward (held through a bounce
+        // off the limiter).
+        if snap {
+            self.hold = LimiterHold::default();
+            self.needle.reset(rpm);
+        }
+        self.feed_needle(&sig, dt);
 
-        let shown = self.jewel_rpm(sig.rpm);
-        let jewel_sig = Signals {
-            rpm: shown,
-            shift_fraction: shown / sig.shift_rpm.max(1.0),
+        // The shift ring follows the needle while it rises (the plumb line) and the raw rpm when
+        // it falls, so an upshift clears it at once. It needs a known limiter (a car that sends
+        // none leaves it dark), it stays over the shift point until the rpm falls
+        // [`SHIFT_HYSTERESIS_RPM`] under it, and its strobe runs on its own clock from the frame
+        // the shift point is reached.
+        let shown = self.needle_rpm();
+        let feed = if rpm >= shown { shown } else { rpm };
+        let known = sig.max_rpm.is_finite()
+            && sig.max_rpm > readout::LIMITER_BAND
+            && sig.shift_rpm.is_finite()
+            && sig.shift_rpm > 0.0;
+        let frac = if known { feed / sig.shift_rpm } else { 0.0 };
+        let over = known
+            && if self.was_over {
+                feed >= sig.shift_rpm - SHIFT_HYSTERESIS_RPM
+            } else {
+                frac >= 1.0
+            };
+        self.strobe_t = if over && self.was_over { self.strobe_t + dt } else { 0.0 };
+        self.was_over = over;
+        self.ring_lit = over || frac > self.palette.stages[0];
+        let ring = Signals {
+            rpm,
+            shift_fraction: if over { frac.max(1.0) } else { frac },
             ..sig
         };
         self.shift
-            .update(&jewel_sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.ring_hot = jewel_sig.shift_fraction >= self.stage3;
-        // The rev band in the face: its cells fill along the shift zone (first stage to the shift
-        // point at 12 o'clock) with the needle's rpm, each in its graded colour; at the limiter
-        // every cell takes the last graded colour (stage 3; the family's shift role is white) and pulses softly with the strobe (steady with
-        // ReducedFlash). Each cell follows its state with a real LED rise and fall.
-        let start = self.palette.stages[0];
-        let shift_rpm = finite_or(sig.shift_rpm, 0.0).max(1.0);
-        let s0 = shift_rpm * start;
-        let frac = ((shown - s0) / (shift_rpm - s0).max(1.0)).clamp(0.0, 1.0);
-        let over = self.shift.over_shift();
-        let strobe_on = self.shift.color_of(CENTRE_JEWEL, &self.palette).is_some();
-        let cells = JEWELS as usize;
-        for i in 0..cells {
-            let rank = i as f32 / (cells - 1) as f32;
-            let (target, color) = if over {
-                (if strobe_on { 1.0 } else { 0.0 }, self.palette.rev_stage(self.stage3))
-            } else {
-                let lit = frac * cells as f32 >= i as f32 + 1.0 - 1e-3;
-                (
-                    if lit { 1.0 } else { 0.0 },
-                    self.palette.rev_stage(start + rank * (self.stage3 - start)),
-                )
-            };
-            if target > 0.0 {
-                self.led_color[i] = color;
-            }
-            self.led[i] = led_step(self.led[i], target, dt);
-        }
-        self.cue.update(self.shift.over_shift(), CUE_RAMP_S, dt);
+            .update(&ring, &self.palette, self.strobe_t, dt, input.reduced_flash);
+        self.rim_flash.update(dt);
+        self.show.update(dt);
 
-        self.gear.update(sig.gear, self.cue.held(), dt);
-        if self.gear.since_change() == 0.0 {
-            self.ring_t = 0.0;
-        } else if self.ring_t >= 0.0 {
-            self.ring_t += dt;
-            if self.ring_t > RING_RUN_S {
-                self.ring_t = -1.0;
-            }
-        }
-
-        self.light.update(sig.g_lat, dt);
-        self.parallax_target = (finite_or(sig.g_lat, 0.0) / 1.5).clamp(-1.0, 1.0);
-        self.parallax.update(self.parallax_target, dt);
-
+        // Speed, its pointer, G (felt force, at most 1.5 g in any direction), power and boost.
         self.speed.update(sig.speed);
-        let (full, _) = Self::speed_scale(sig.unit);
-        self.speed_target = finite_or(sig.speed, 0.0).clamp(0.0, full * 1.02);
-        self.speed_pointer.update(self.speed_target, dt);
-        self.ball.update(&sig, dt);
-        self.throttle.update(finite_or(sig.throttle, 0.0).clamp(0.0, 1.0), dt);
-        self.brake.update(finite_or(sig.brake, 0.0).clamp(0.0, 1.0), dt);
+        if snap || unit_edge {
+            // A unit change switches the face at once, so the pointer does too.
+            self.speed_needle.reset(sig.speed);
+        }
+        self.speed_needle.update(sig.speed, dt);
+        let finite = |g: f32| if g.is_finite() { g } else { 0.0 };
+        // Clamped by length, so a combined load never pushes the dot past the outer ring.
+        let felt = vec2(-finite(sig.g_lat), finite(sig.g_long)) * (1.0 / G_LIMIT);
+        let reach = felt.length();
+        let felt = if reach > 1.0 { felt * (1.0 / reach) } else { felt };
+        self.g_target = [felt.x, felt.y];
+        for (axis, target) in self.g.iter_mut().zip(self.g_target) {
+            if snap {
+                axis.reset(target);
+            }
+            axis.update(target, dt);
+        }
+        let car_change = sig.car_ordinal != self.car;
+        if car_change {
+            self.car = sig.car_ordinal;
+            self.power_peak = 0.0;
+            self.boost_peak = 0.0;
+            self.power_top = 0.0;
+            self.boost_top = 0.0;
+        }
+        let power = input.telemetry.power_watts;
+        let hp = if power.is_finite() {
+            (power / 745.7).max(0.0)
+        } else {
+            0.0
+        };
+        let boost = input.telemetry.boost_psi;
+        let psi = if boost.is_finite() {
+            boost.clamp(-15.0, 60.0)
+        } else {
+            0.0
+        };
+        if snap || car_change {
+            // Nothing of the last car's (or the dyno's) power carries over into this one's peak.
+            self.power_hp.reset(hp);
+            self.boost_psi.reset(psi);
+            self.power_digits = Readout::new();
+            self.boost_digits = Readout::new();
+            self.g_digits = Readout::new();
+        }
+        let hp = self.power_hp.update(hp, dt);
+        let psi = self.boost_psi.update(psi, dt);
+        // The peaks are learned only in a race (the OSD's dyno frames would teach them its own
+        // car), and the printed scale tops follow them only off the throttle, so a scale never
+        // re-ranges mid-pull: on the first pull after a build or a car change the gauge pegs at
+        // its end, as a real one does, and the scale is printed for the car at the first lift.
+        if sig.race_on {
+            self.power_peak = self.power_peak.max(hp);
+            self.boost_peak = self.boost_peak.max(psi);
+        }
+        if snap || unit_edge || self.power_top == 0.0 || sig.throttle < RANGE_LIFT {
+            self.power_top = tubes::power_top(self.power_peak, sig.unit);
+            self.boost_top = tubes::boost_top(self.boost_peak, sig.unit);
+        }
+        // The digits refresh at a few hertz, one step of the last shown digit at a time.
+        let (power_step, boost_step) = match sig.unit {
+            SpeedUnit::Mph => (1.0, 0.1),
+            SpeedUnit::Kmh => (1.0 / tubes::HP_TO_KW, 0.1 / tubes::PSI_TO_BAR),
+        };
+        self.power_digits.update(self.power_hp.value(), power_step, dt);
+        self.boost_digits.update(self.boost_psi.value(), boost_step, dt);
+        let (g_mag, _) = self.g_reading();
+        self.g_digits.update(g_mag, 0.01, dt);
+
+        // Parked in neutral: the right tube greets the driver. Once the car moves the greeting
+        // goes at once (the spring jumps to the half-way point, where the greeting has gone and
+        // the live content starts to fade in), as the real car drops it when you drive off.
+        self.greet_target = if sig.speed.abs() < PARKED_SPEED && sig.gear == Gear::Neutral {
+            1.0
+        } else {
+            0.0
+        };
+        if snap {
+            self.greet.reset(self.greet_target);
+        } else if self.greet_target == 0.0 && self.greet.value() > 0.5 {
+            self.greet.reset(0.5);
+        }
+        self.greet.update(self.greet_target, dt);
+
+        // The light rig and the glass.
+        self.light.update(sig.g_lat, dt);
+        let op = &input.tokens.optics;
+        let mut glass = input.tokens.optical_glass(&self.palette);
+        glass.aim(self.light.angle(), op.key_elevation, Vec2::ZERO);
+        glass.materialize = self.shown();
+        self.glass = glass;
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
-        p.scoped(|p| {
-            if self.view == View::Hood {
-                p.scale(HOOD_SCALE);
-            }
-            self.draw_cluster(p, &GEOM);
-        });
+        let g = &GEOM;
+        let pal = self.palette;
+        let w = hardware::light_weights(self.light.angle());
+        let hood = self.view == View::Hood;
+        p.save();
+        if hood {
+            p.scale(HOOD_SCALE);
+        }
+        // Back to front: the outer tubes, the side tubes and their crystals, then the rev
+        // counter over them (its bezel covers the side crystals' inner edges) and its glass.
+        for slot in [0usize, 3, 1, 2] {
+            self.draw_tube(p, g, slot, &pal, w);
+        }
+        self.draw_side_glass(p, g);
+        self.draw_tach(p, g, &pal, w);
+        self.draw_tach_glass(p, g);
+        p.restore();
     }
 
     fn animating(&self) -> bool {
-        self.dial.animating()
-            || self.shift.animating()
-            || self.cue.animating()
+        self.show.running()
+            || self.rim_flash.running()
+            || (self.ring_lit && self.shift.animating())
             || self.gear.animating()
-            || self.ball.animating()
-            || self.sweep_t >= 0.0
-            || self.ring_t >= 0.0
-            || self.led.iter().any(|v| *v > 0.002 && *v < 0.998)
-            || !self.parallax.settled(self.parallax_target, 1e-3)
-            || !self.speed_pointer.settled(self.speed_target, 0.05)
+            || !self.turn.settled(self.scale_goal, 1e-4)
+            || !self.needle.settled(self.sig.rpm, 1.0)
+            || !self.speed_needle.settled(self.sig.speed, 0.05)
+            || !self.g[0].settled(self.g_target[0], 0.002)
+            || !self.g[1].settled(self.g_target[1], 0.002)
+            || !self.greet.settled(self.greet_target, 0.002)
     }
 }
 
 impl PorscheAnalog {
-    fn draw_cluster(&self, p: &mut Painter<'_>, g: &Geom) {
-        let pal = self.palette;
-        let light = self.light.angle();
-        let par = self.parallax.value();
-        let sat_dx = vec2(PARALLAX_SATELLITE * par, 0.0);
-
-        let m = self.mat;
-        let speed_c = g.speed + sat_dx;
-        let g_c = g.g + sat_dx;
-
-        // 1. The two flanking displays (the 992's rev counter is flanked by flat displays that
-        //    draw round dials): black panels, each with two display dials, the outer one cropped
-        //    by the panel edge, under flat cover glass (the Blender render). The dials are
-        //    display graphics, so they are drawn as vectors.
-        for side in [-1.0f32, 1.0] {
-            let panel = g.panel(side, sat_dx);
-            p.fill(&Shape::round_rect(panel, PANEL_RADIUS), pal.roles.oled_black);
-            p.scoped(|p| {
-                p.clip(panel, PANEL_RADIUS);
-                let outer = vec2(side * g.outer_x, g.speed.y) + sat_dx;
-                if side < 0.0 {
-                    self.draw_power(p, g, outer, &pal);
-                    self.draw_speed(p, g, speed_c, &pal);
-                } else {
-                    self.draw_torque(p, g, outer, &pal);
-                    self.draw_g(p, g, g_c, &pal);
-                }
-            });
-        }
-        if let Some(img) = m.glass {
-            for side in [-1.0f32, 1.0] {
-                let panel = g.panel(side, sat_dx);
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Add);
-                    p.fill(
-                        &Shape::round_rect(panel, PANEL_RADIUS),
-                        ImagePaint::new(img, panel)
-                            .tint(pal.roles.rim_specular.with_alpha(srgb_to_linear(GLASS_LEVEL))),
-                    );
-                });
-            }
-        }
-        // The panes' trimmed surrounds (ComfyUI Race-Tex or leather, the user's trim), baked with
-        // their light, seam and shadow on the glass; else a procedural frame in the trim's tone.
-        match m.surround[self.trim as usize] {
-            Some(img) => p.fill(&Shape::rect(SURROUND), ImagePaint::new(img, SURROUND)),
-            None => {
-                for side in [-1.0f32, 1.0] {
-                    let frame = g.panel(side, sat_dx).expand(FRAME_W * 0.5);
-                    p.stroke(
-                        &Shape::round_rect(frame, PANEL_RADIUS + FRAME_W * 0.5),
-                        at_level(&pal, pal.roles.ink, self.trim.fallback_level()),
-                        Stroke::inner(FRAME_W),
-                    );
-                }
-            }
-        }
-
-        // 2. The centre tach: the polished ring over the panes, the sunray face as the cavity
-        //    (else black; the dial's own cavity fill is skipped), the dial face with its scale at
-        //    the numeral level, the lume operating band.
-        let tach_outer = g.tach_r + g.tach_bezel;
-        // The tach stands in front of the panes: its contact shadow falls on their inner edges.
-        let (off, sigma, alpha) = TACH_SHADOW;
+    /// The rev counter: hardware, scale, logo zone, gear window, shift ring, needle and hub cap.
+    fn draw_tach(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, w: [f32; 3]) {
+        let c = g.tach;
+        let scale = self.shown_scale();
+        // A soft contact shadow where the rev counter's bezel overhangs the side tubes.
         p.shadow(
-            &Shape::circle(g.tach, tach_outer),
-            Shadow::new(
-                -Vec2::from_angle(light) * off,
-                sigma,
-                pal.roles.oled_black.with_alpha(alpha),
-            ),
+            &Shape::circle(c, g.tach_outer - 2.0),
+            Shadow::new(vec2(0.0, 6.0), 12.0, pal.roles.oled_black.with_alpha(0.8)),
         );
-        match m.bezel {
-            Some(img) => draw_ring_image(
-                p,
-                img,
-                g.tach,
-                g.tach_r,
-                tach_outer,
-                light,
-                BEZEL_GAIN,
-                RingPlace::Tiled,
-            ),
-            None => {
-                let ring = Bezel::new(BezelVariant::TitaniumRing, g.tach_bezel);
-                tiled_bezel(p, &ring, g.tach, g.tach_r, &dimmed_ink(&pal, TITANIUM_GAIN), light);
-            }
+        if !self.sprites.draw(p, Kind::Tach, c, w) {
+            hardware::fallback_tube(p, c, g.tach_open, g.tach_outer, g.scale_in, pal);
         }
-        match m.face {
-            Some(img) => draw_face_image(p, img, g.tach, g.tach_r, light, &pal, SUNRAY_LEVEL),
-            None => p.fill(&Shape::circle(g.tach, g.tach_r), pal.roles.oled_black),
-        }
-        // The back-lit rev band in the face, under the printed scale.
-        self.draw_rev_band(p, g, &pal);
-        if m.bezel.is_some() {
-            bezel_wall(p, g.tach, g.tach_r, light, &pal);
-        }
-        let mut face = pal;
-        face.roles.ink = at_level(&pal, pal.roles.ink, LEVEL_SCALE);
-        face.roles.ink_muted = at_level(&pal, pal.roles.ink, LEVEL_MINOR);
-        face.roles.oled_black = Color::TRANSPARENT;
-        self.dial.draw_face(p, g.tach, g.tach_r, &face, light);
-        self.draw_band(p, g, &pal);
-        if m.face.is_none() {
-            sunburst(p, g.tach, g.lens_r + 12.0, g.tach_r - 46.0, light, &pal);
-        }
-
-        // Rank 5: the crest (or the brand / custom name) alone in the dead quadrant the needle
-        // never crosses (a scale legend there crowded the needle at the limiter).
-        let crest = self.crest_zone(g);
-        logo_zone(p, crest, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
-
-        // 3. The needle, then its second light: the band's last cell's colour down the ridge.
-        let needle = g.needle();
-        let angle = self.dial.needle_angle();
-        needle.draw(p, g.tach, angle, light, &pal, m.needle);
-        if let Some((color, k)) = self.plumb_light(angle) {
-            needle.draw_ridge(p, g.tach, angle, color, k);
-        }
-
-        // 4. The hub lens, bearing ring and gear (+2 px layer), then the tach's domed crystal
-        //    over the whole dial.
-        let hub = g.tach + vec2(PARALLAX_HUB * par, 0.0);
-        self.draw_hub(p, g, hub, light, &pal);
-        // The polished boss where the needle leaves the hub.
-        if let Some(img) = m.collar {
-            let (at, r) = NEEDLE_BOSS;
-            let bc = g.tach + Vec2::from_angle(angle) * at;
-            draw_ring_image(p, img, bc, r * COLLAR.0 / COLLAR.1, r, light, 0.9, RingPlace::Turned);
-        }
-        if let Some(img) = m.crystal {
-            draw_crystal(p, img, g.tach, g.tach_r, &pal, CRYSTAL_LEVEL);
-        }
+        // Printed parts are always there at full strength: only the glass materialises.
+        self.draw_scale(p, g, &scale, pal);
+        self.draw_logo(p, g, pal);
+        self.draw_window(p, g, &scale, pal, w);
+        self.draw_leds(p, g, pal);
+        self.draw_needle(p, g, &scale, pal, w);
     }
 
-    /// The operating band (peak torque to peak power), once the dyno has learned it: lume at
-    /// 35% on the chapter ring, outside the tick ends.
-    fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let Some(band) = self.band else {
-            return;
-        };
-        let scale = self.dial.scale();
-        let limiter = finite_or(self.sig.max_rpm, 0.0);
-        if limiter <= 0.0 {
-            return;
-        }
-        let a0 = scale.angle(band.from * limiter);
-        let a1 = scale.angle(band.to * limiter);
-        if a1 <= a0 {
-            return;
-        }
-        let lume = pal.roles.ink.lerp(pal.roles.go, LUME_GREEN);
-        p.fill(
-            &Shape::arc(g.tach, g.tach_r - 3.5, BAND_WIDTH, a0, a1 - a0, Cap::Butt),
-            at_level(pal, lume, BAND_LEVEL),
-        );
-    }
-
-    /// The speed dial: ticks, the needle, tabular digits and the unit.
-    fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
-        let roles = pal.roles;
-        let (full, step) = Self::speed_scale(self.sig.unit);
-        let start = deg(135.0);
-        let sweep = deg(270.0);
-        let tick_outer = g.sat_r - 8.0;
-        let count = (full / step).round() as u32 + 1;
-        p.fill(
-            &Shape::Ticks(TickRing::new(c, tick_outer, start, sweep, count).minor(10.0, 2.0)),
-            at_level(pal, roles.ink, LEVEL_MINOR),
-        );
-        let majors = (full / (step * 2.0)).round() as u32 + 1;
-        p.fill(
-            &Shape::Ticks(TickRing::new(c, tick_outer, start, sweep, majors).minor(18.0, 3.0)),
-            at_level(pal, roles.ink, LEVEL_SPEED_MAJOR),
-        );
-        p.fill(
-            &Shape::arc(c, tick_outer + 2.0, p.device_px(), start, sweep, Cap::Butt),
-            roles.hairline,
-        );
-
-        // A closed round display dial with a needle (the 992's screen dials).
-        display_ring(p, c, g.sat_r, pal);
-        let a = start + sweep * (self.speed_pointer.value() / full).clamp(0.0, 1.02);
-        display_needle(p, c, a, g.sat_r * NEEDLE_CLEAR, tick_outer - 6.0, pal);
-
-        // Rank 2: tabular digits centred on the face by their count (no ghost 8s on an analog
-        // face), the unit under them.
-        let v = self.speed.value().clamp(0, 999);
-        let cells: u8 = if v >= 100 {
-            3
-        } else if v >= 10 {
-            2
+    /// Ticks every 100 rpm (a bar every 1,000, a half tick every 500), the red band and red
+    /// ticks from the limiter, and the numerals.
+    fn draw_scale(&self, p: &mut Painter<'_>, g: &Geom, scale: &DialScale, pal: &Palette) {
+        let c = g.tach;
+        let ink = pal.roles.ink;
+        let red = pal.roles.warning;
+        // No limiter known (a menu, or a car that sends none): no red band, as the hold does.
+        let limit = if self.sig.max_rpm.is_finite() && self.sig.max_rpm > readout::LIMITER_BAND {
+            self.sig.max_rpm
         } else {
-            1
+            scale.top
         };
-        let style = TextStyle::new(self.faces.speed, g.speed_cap)
-            .paint(at_level(pal, roles.ink, LEVEL_SPEED))
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        p.number(c + vec2(0.0, -10.0), v, cells, &style, None);
-        let unit = TextStyle::new(self.faces.label, self.micro_cap)
-            .paint(roles.ink_label)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapTop);
-        p.text(c + vec2(0.0, g.speed_cap * 0.5 + 14.0), self.sig.unit.label(), &unit);
-    }
-
-    /// The G / pedal dial: throttle (left) and brake (right) arcs round the G-ball.
-    fn draw_g(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
-        let roles = pal.roles;
-        display_ring(p, c, g.sat_r, pal);
-        // Arcs rise from 7:30 to 10:30 (throttle) and 4:30 to 1:30 (brake).
-        let span = deg(90.0);
-        let thr = (deg(135.0), span);
-        let brk = (deg(45.0), -span);
-        for (start, sweep) in [thr, brk] {
+        let hundreds = (scale.top / 100.0).round().clamp(0.0, 200.0) as u32;
+        for k in 0..=hundreds {
+            let rpm = k as f32 * 100.0;
+            let a = scale.angle(rpm);
+            let (len, width, level) = if k % 10 == 0 {
+                (g.major.0, g.major.1, LEVEL_NUMERAL)
+            } else if k % 5 == 0 {
+                (g.half.0, g.half.1, LEVEL_HALF)
+            } else {
+                (g.minor.0, g.minor.1, LEVEL_MINOR)
+            };
+            let color = if rpm >= limit - 1.0 { red } else { ink.with_alpha(level) };
             p.fill(
-                &Shape::arc(c, g.pedal_r, g.pedal_w, start, sweep, Cap::Round),
-                at_level(pal, roles.ink, 0.08),
+                &Shape::Line {
+                    a: Vec2::polar(c, g.tick_out - len, a),
+                    b: Vec2::polar(c, g.tick_out, a),
+                    width_a: width.max(1.0),
+                    width_b: width.max(1.0),
+                    cap: Cap::Butt,
+                },
+                color,
             );
         }
-        let t = self.throttle.value();
-        if t > 0.005 {
+        // The red band from the limiter to the top, on the outer edge inside the ticks' ends.
+        if limit < scale.top {
+            let a0 = scale.angle(limit);
             p.fill(
-                &Shape::arc(c, g.pedal_r, g.pedal_w, thr.0, thr.1 * t, Cap::Round),
-                at_level(pal, roles.ink, 0.80),
+                &Shape::arc(
+                    c,
+                    g.red_band.0,
+                    g.red_band.1,
+                    a0,
+                    scale.angle(scale.top) - a0,
+                    Cap::Butt,
+                ),
+                red,
             );
         }
-        let b = self.brake.value();
-        if b > 0.005 {
-            p.fill(
-                &Shape::arc(c, g.pedal_r, g.pedal_w, brk.0, brk.1 * b, Cap::Round),
-                roles.warning,
-            );
-        }
-        let label = TextStyle::new(self.faces.label, self.nano_cap)
-            .paint(roles.ink_label)
-            .tracking(self.tracking)
+        let style = TextStyle::new(self.faces.dial, g.num_cap)
+            .paint(self.numeral_ink(pal).with_alpha(LEVEL_NUMERAL))
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(c + vec2(-g.pedal_r + 30.0, 0.0), "THR", &label);
-        p.text(c + vec2(g.pedal_r - 30.0, 0.0), "BRK", &label);
-        // The reticle at a scale's level: hairlines and the 1 g ring dimmed.
-        let mut meter = *pal;
-        meter.roles.hairline = roles.hairline.fade(RETICLE_GAIN);
-        meter.roles.ink_label = roles.ink_label.fade(RETICLE_GAIN + 0.15);
-        meter.roles.ink_muted = at_level(pal, roles.ink, 0.70);
-        self.ball.draw(
-            p,
-            c + vec2(0.0, -20.0),
-            g.g_ball_r,
-            &meter,
-            self.faces.metric,
-            self.faces.label,
-        );
-    }
-
-    /// The crest: a small square in the middle of the dead quadrant, clear of the bearing ring
-    /// and the needle (the shared `NeedleDial::logo_zone` crest sits against this hub).
-    fn crest_zone(&self, g: &Geom) -> Rect {
-        let a = self.dial.scale().dead_zone_angle();
-        Rect::from_center_size(Vec2::polar(g.tach, CREST_RADIUS, a), Vec2::splat(CREST_SIDE))
-    }
-
-    /// The band's last cell as a second light on the needle: its colour, and how strongly it runs
-    /// down the ridge (lit band cell, needle near vertical). Steady: only the band pulses.
-    fn plumb_light(&self, angle: f32) -> Option<(Color, f32)> {
-        let lit = self.shift.over_shift() || self.shift.color_of(CENTRE_JEWEL, &self.palette).is_some();
-        if !lit {
-            return None;
+        let inner = g.tick_out - g.major.0;
+        // Every thousand, or every other one where two-digit numerals would run together (a
+        // face to 14,000 or more).
+        let spacing = (inner - NUM_GAP - g.num_cap * 0.5) * scale.per_rpm() * 1000.0;
+        let step = numeral_step(spacing, p.fonts().tabular_cell(&style));
+        for k in (0..=scale.thousands()).step_by(step) {
+            let Some(label) = NUMERALS.get(k as usize) else {
+                break;
+            };
+            let a = scale.angle(k as f32 * 1000.0);
+            let at = tucked(p, c, inner, a, label, &style);
+            p.text(at, label, &style);
         }
-        let off = (angle - deg(270.0)).rem_euclid(TAU);
-        let off = off.min(TAU - off);
-        let k = (-(off / deg(7.0)).powi(2)).exp();
-        let color = if self.shift.over_shift() {
-            self.palette.shift
-        } else {
-            self.shift
-                .color_of(CENTRE_JEWEL, &self.palette)
-                .unwrap_or(self.palette.shift)
+    }
+
+    /// The logo zone (the host's logo image, else this dash's maker wordmark on the maker's own
+    /// cars, else the brand or custom name; nothing when the logo is turned off, and nothing of
+    /// the car's own while its dial is loading, [`zone_art`]) and "1/min × 1000" under it. An
+    /// emblem stands taller than the wordmark slot ([`Geom::logo_art`]). Its side of the hub
+    /// follows the car's scale, not the turning one, so it never jumps in the middle of a turn.
+    fn draw_logo(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let zone = g.logo_zone(&self.scale);
+        let maker = if self.maker_car { self.maker } else { None };
+        match zone_art(self.logo.image, maker, &self.logo) {
+            ZoneArt::Nothing => {}
+            ZoneArt::Image(image) => {
+                // Laid out by the picture's size, not the texture's: a dial uploaded from 512 px
+                // down keeps its shape (an image the store does not know draws nothing).
+                if let Some(size) = p.images().source_size(image) {
+                    // Printed on the dial: engraved (a dark copy 1 px below-right first).
+                    let art = g.logo_art(zone, size);
+                    let off = Rect::from_points(art.min + vec2(1.0, 1.0), art.max + vec2(1.0, 1.0));
+                    let shadow = pal.roles.oled_black.with_alpha(0.8);
+                    p.fill(&Shape::rect(off), ImagePaint::new(image, off).tint(shadow));
+                    let ink = pal.roles.ink.with_alpha(215.0 / 255.0);
+                    p.fill(&Shape::rect(art), ImagePaint::new(image, art).tint(ink));
+                }
+            }
+            ZoneArt::Names => logo_zone(p, zone, &self.logo, self.faces.wide, LogoVariant::Dial, pal),
+        }
+        let legend = TextStyle::new(self.faces.label, self.nano_cap)
+            .paint(pal.roles.ink_label)
+            .tracking(self.tracking * 0.5)
+            .align(Align::Center, VAlign::CapMiddle);
+        p.text(zone.center() + vec2(0.0, g.legend_drop), "1/min × 1000", &legend);
+    }
+
+    /// The gear window in the dead zone: a black porthole, the gear, the "+" cue from the shift
+    /// point, and the porthole's rendered rim (flashing once on a gear change).
+    fn draw_window(&self, p: &mut Painter<'_>, g: &Geom, scale: &DialScale, pal: &Palette, w: [f32; 3]) {
+        let c = g.window_centre(scale);
+        // The porthole is black; its depth is the rendered rim and the magnifier over it.
+        p.fill(&Shape::circle(c, g.porthole), pal.roles.oled_black);
+        // Printed under the magnifier, not glowing (bloom fringed the glyph through the glass),
+        // and held inside the porthole while it slides in on a gear change.
+        // Neutral at full ink here (the shared glyph dims it): parked, the gear still leads.
+        let gear = self.gear.gear();
+        let ink = match gear {
+            Gear::Neutral => pal.roles.ink,
+            _ => self.gear.color(pal),
         };
-        (k >= 0.01).then_some((color, k))
-    }
-
-    /// The hollow hub: a true-black sapphire lens over the pivot, its bearing ring (stage 3 and
-    /// limiter cue), the gear and the gear-change rim flash.
-    fn draw_hub(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, light: f32, pal: &Palette) {
-        let roles = pal.roles;
-        let l = Vec2::from_angle(light);
-        let lens = Shape::circle(c, g.lens_r);
-        let collar = self.mat.collar;
-        let outer_r = if collar.is_some() {
-            COLLAR.1
+        let cap = if gear.label().len() > 1 {
+            g.gear_cap * TWO_DIGIT_GEAR
         } else {
-            g.ring_r + g.ring_w * 0.5
+            g.gear_cap
         };
-        let outer = Shape::circle(c, outer_r);
-        p.shadow(&outer, Shadow::new(-l * 4.0, 4.0, roles.oled_black.with_alpha(0.7)));
-        p.fill(&outer, roles.oled_black);
-
-        // Bearing ring: the polished Blender collar (else 35% steel) at rest, warning from
-        // stage 3, and on the limiter a steady glow under 4 px (the one steady cue; no bloom,
-        // never white: the family shift role is white and reads as a flashbulb on the ring).
-        // Keyed to the rev band in the same frame (no timer): red while it shows stage 3 or more.
-        let held = if self.shift.over_shift() { 1.0 } else { 0.0 };
-        let ring = Shape::ring(c, g.ring_r, g.ring_w);
-        if let Some(img) = collar {
-            draw_ring_image(p, img, c, COLLAR.0, COLLAR.1, light, 1.0, RingPlace::Turned);
-        }
-        if held > 0.01 {
-            p.glow(&ring, roles.warning, Glow::new(3.0, 0.45 * held));
-        }
-        match (collar, self.ring_hot) {
-            (Some(_), false) => {}
-            (Some(_), true) => p.fill(&ring, roles.warning),
-            (None, hot) => {
-                let heat = if hot { 1.0 } else { 0.0 };
-                p.fill(&ring, at_level(pal, roles.ink, RING_LEVEL).lerp(roles.warning, heat));
-                p.stroke(
-                    &outer,
-                    lit_rim(
-                        c,
-                        light,
-                        roles.rim_specular.with_alpha(0.6),
-                        roles.hairline.with_alpha(0.04),
-                    ),
-                    Stroke::rim_px(1.0),
-                );
-            }
-        }
-
-        // Rank 1: the gear, clipped to the lens so the 1.12 / 24 px entry never reaches the ring.
         p.scoped(|p| {
-            p.clip(
-                Rect::from_center_size(c, Vec2::splat((g.lens_r - GEAR_CLIP_INSET) * 2.0)),
-                g.lens_r - GEAR_CLIP_INSET,
-            );
-            self.gear.draw(p, c, self.faces.gear, g.gear_cap, pal);
+            p.clip(Rect::from_center_size(c, Vec2::splat(g.porthole * 2.0)), g.porthole);
+            self.gear.draw_with(p, c, self.faces.gear, cap, ink);
         });
-        // A feathered edge instead of a hard clip line: the entry slide fades into the black lens
-        // edge (the static glyph, cap 140, stays inside the feather).
-        let (f0, f1) = GEAR_FEATHER;
-        p.fill(
-            &Shape::ring(c, (f0 + f1) * 0.5, f1 - f0),
-            Gradient::radial(c, f1)
-                .stop(f0 / f1, roles.oled_black.with_alpha(0.0))
-                .stop(1.0, roles.oled_black),
-        );
-
-        // The dome reflects a studio on its light side only, turning with the light, and never over
-        // the glyph: the ComfyUI plate (asset) in the rim band, then a feathered rim glint.
-        p.scoped(|p| {
-            p.rotate_about(light - deg(REST_LIGHT_DEG), c);
-            p.set_blend(BlendMode::Add);
-            let (r0, r1) = REFLECTION_BAND;
-            if let Some(img) = self.mat.reflection {
-                let rect = Rect::from_center_size(c, Vec2::splat(g.lens_r * 2.0));
-                p.fill(
-                    &Shape::arc(
-                        c,
-                        (r0 + r1) * 0.5,
-                        r1 - r0,
-                        deg(REST_LIGHT_DEG - REFLECTION_HALF_DEG),
-                        deg(REFLECTION_HALF_DEG * 2.0),
-                        Cap::Round,
-                    ),
-                    ImagePaint::new(img, rect).tint(roles.ink.with_alpha(srgb_to_linear(REFLECTION_LEVEL))),
-                );
-            }
-            let (gr, gw, glint_half, glint) = RIM_GLINT;
-            let (bounce_half, bounce) = RIM_BOUNCE;
-            for (mid, half, level) in [
-                (REST_LIGHT_DEG, glint_half, glint),
-                (REST_LIGHT_DEG + 180.0, bounce_half, bounce),
-            ] {
-                let from = deg(mid - half);
-                let span = deg(half * 2.0);
-                let peak = roles.rim_specular.with_alpha(srgb_to_linear(level));
-                p.fill(
-                    &Shape::arc(c, gr, gw, from, span, Cap::Butt),
-                    Gradient::conic(c, from - 0.01)
-                        .stop(0.0, peak.with_alpha(0.0))
-                        .stop((span * 0.5 + 0.01) / TAU, peak)
-                        .stop((span + 0.01) / TAU, peak.with_alpha(0.0)),
-                );
-            }
-        });
-        // The lens's edge where it meets the collar: a bright line, lit toward the light.
-        let (ew, epeak, efloor) = LENS_EDGE;
-        p.fill(
-            &Shape::ring(c, g.lens_r - ew * 0.5, ew),
-            lit_rim(
-                c,
-                light,
-                roles.rim_specular.with_alpha(on_screen(epeak)),
-                roles.rim_specular.with_alpha(on_screen(efloor)),
-            ),
-        );
-
-        // Domed sapphire: fresnel toward the lens edge (to 40/255), the 18/255 crescent toward
-        // the light and a weak counter-crescent; a 1 px inverted inner rim.
-        p.fill(
-            &lens,
-            Gradient::radial(c, g.lens_r)
-                .stop(0.0, roles.ink.with_alpha(0.0))
-                .stop(0.78, roles.ink.with_alpha(0.0))
-                .stop(1.0, roles.ink.with_alpha(on_screen(40.0 / 255.0))),
-        );
-        for (mid, level) in [(light, 18.0 / 255.0), (light + deg(180.0), 7.0 / 255.0)] {
-            let half = deg(32.0);
-            let alpha = on_screen(level * 2.2);
-            let paint = Gradient::conic(c, mid - half - 0.01)
-                .stop(0.0, roles.rim_specular.with_alpha(0.0))
-                .stop((half + 0.01) / TAU, roles.rim_specular.with_alpha(alpha))
-                .stop((2.0 * half + 0.01) / TAU, roles.rim_specular.with_alpha(0.0));
-            p.fill(
-                &Shape::arc(c, g.lens_r - 8.0, 4.0, mid - half, 2.0 * half, Cap::Butt),
-                paint,
+        // Porsche's upshift cue (manual gearbox: "+" beside the gear once every segment is red),
+        // never over a gear just shifted into.
+        if self.shift.over_shift() && !self.upshift_quiet() {
+            let style = TextStyle::new(self.faces.gear, g.plus_cap)
+                .paint(pal.shift)
+                .align(Align::Center, VAlign::CapMiddle);
+            p.text(g.plus_centre(scale), "+", &style);
+        }
+        if !self.sprites.draw_window(p, c, w) {
+            p.stroke(
+                &Shape::circle(c, g.porthole + 2.0),
+                pal.roles.rim_specular.with_alpha(0.45),
+                Stroke::rim_px(1.5),
             );
         }
-        p.stroke(
-            &lens,
-            lit_rim(
-                c,
-                light + deg(180.0),
-                roles.rim_specular.with_alpha(0.35),
-                roles.hairline.with_alpha(0.0),
-            ),
-            Stroke::rim_px(1.0),
-        );
+        if self.rim_flash.running() {
+            let k = 1.0 - self.rim_flash.progress();
+            p.stroke(
+                &Shape::circle(c, g.porthole + 2.0),
+                pal.roles.ink.with_alpha(0.6 * k),
+                Stroke::new(2.5),
+            );
+        }
+    }
 
-        // Gear change: one 60% flash, a 90° arc that runs once round the bearing ring.
-        if self.ring_t >= 0.0 {
-            let k = (self.ring_t / RING_RUN_S).clamp(0.0, 1.0);
-            let head = deg(-90.0) + TAU * k;
-            let tail = RING_TAIL.min(TAU * k + 0.05);
-            let fade = 1.0 - smoothstep(0.8, 1.0, k);
+    /// The shift ring's lit lenses (the rendered plate holds the unlit smoked lenses). Each lens
+    /// glows tightly and feeds no bloom, so no haze hangs over an unlit lens and the strobe stays
+    /// inside its band.
+    fn draw_leds(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let c = g.tach;
+        let fallback = !self.sprites.has(Kind::Tach);
+        // Dark for the moment after an upshift while the rpm is still over the shift point.
+        let quiet = self.upshift_quiet();
+        for i in 0..LEDS {
+            let a = g.led_angle(i);
+            let at = Vec2::polar(c, g.led_r, a);
+            let lens = Rect::from_center_size(Vec2::ZERO, g.led_size);
+            let color = if quiet { None } else { self.lens_color(g, i, pal) };
+            if color.is_none() && !fallback {
+                continue;
+            }
             p.scoped(|p| {
-                p.set_blend(BlendMode::Add);
-                p.fill(
-                    &Shape::arc(c, g.ring_r, g.ring_w + 1.0, head - tail, tail, Cap::Butt),
-                    Gradient::conic(c, head - tail)
-                        .stop(0.0, roles.ink.with_alpha(0.0))
-                        .stop(tail / TAU, roles.ink.with_alpha(0.6 * fade)),
-                );
+                p.translate(at);
+                p.rotate_about(a + FRAC_PI_2, Vec2::ZERO);
+                let shape = Shape::round_rect(lens, g.led_size.y * 0.5);
+                match color {
+                    Some(col) => {
+                        p.glow(&shape, col, Glow::new(LENS_GLOW.0, LENS_GLOW.1));
+                        p.fill(&shape, col);
+                    }
+                    None => p.fill(&shape, pal.roles.ink.with_alpha(6.0 / 255.0)),
+                }
             });
         }
     }
 
-    /// The rev and shift lights, built into the tach face (TJX: "rev lights built into the face
-    /// changing colour"): a translucent band printed in the scale ring along the shift zone,
-    /// back-lit cell by cell. The Blender emission render (`face_band.png`) carries the lit
-    /// print and how its light scatters through the face, up the bezel wall and onto the
-    /// collar; each cell's wedge of it is added in the cell's graded colour at its LED level.
-    /// Unlit, the band is a dark print in the face.
-    fn draw_rev_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let roles = pal.roles;
-        let scale = self.dial.scale();
-        let shift = finite_or(self.sig.shift_rpm, 0.0).max(1.0);
-        let a0 = scale.angle(shift * pal.stages[0]);
-        let a1 = scale.angle(shift);
-        if a1 <= a0 {
+    /// The needle (rendered lacquer tinted with the palette, or a vector blade) with its shadow,
+    /// then the polished hub cap over its root.
+    fn draw_needle(&self, p: &mut Painter<'_>, g: &Geom, scale: &DialScale, pal: &Palette, w: [f32; 3]) {
+        let c = g.tach;
+        let a = scale.angle(self.needle_rpm());
+        let dir = Vec2::polar(Vec2::ZERO, 1.0, a);
+        let tail = c - dir * g.needle_tail;
+        let tip = c + dir * g.needle_tip;
+        let blade = Shape::Line {
+            a: tail,
+            b: tip,
+            width_a: g.needle_half_w * 2.0,
+            width_b: 1.5,
+            cap: Cap::Round,
+        };
+        // The needle floats above the dial: its shadow falls away from the light.
+        let away = Vec2::polar(Vec2::ZERO, 6.0, self.light.angle() + PI);
+        p.shadow(&blade, Shadow::new(away, 3.0, pal.roles.oled_black.with_alpha(0.75)));
+        let tint = self.needle_ink(pal);
+        if !self.sprites.draw_needle(p, c, a, self.light.angle(), tint) {
+            p.fill(&blade, tint);
+            // A lit ridge down the middle.
+            p.fill(
+                &Shape::Line {
+                    a: c,
+                    b: c + dir * (g.needle_tip - 6.0),
+                    width_a: 1.4,
+                    width_b: 1.0,
+                    cap: Cap::Round,
+                },
+                pal.roles.ink.with_alpha(0.55),
+            );
+        }
+        // The illuminated hub: the needle's light leaks round the cap's edge.
+        p.glow(
+            &Shape::circle(c, g.hub_r + 1.0),
+            tint,
+            Glow::new(HUB_GLOW.0, HUB_GLOW.1),
+        );
+        if !self.sprites.draw(p, Kind::Hub, c, w) {
+            p.fill(
+                &Shape::circle(c, g.hub_r),
+                Gradient::radial(c + vec2(-6.0, -7.0), g.hub_r * 1.4)
+                    .stop(0.0, pal.roles.ink.with_alpha(0.9))
+                    .stop(0.6, pal.roles.ink.with_alpha(0.35))
+                    .stop(1.0, pal.roles.ink.with_alpha(0.12)),
+            );
+        }
+    }
+
+    /// The side tubes' crystals, drawn before the rev counter so its bezel covers their inner
+    /// edges where the tubes tuck behind it.
+    fn draw_side_glass(&self, p: &mut Painter<'_>, g: &Geom) {
+        let (sr, sb, sbase) = g.side_crystal;
+        let mut crystals = [Piece::circle(g.tubes[1], g.side_open).section(sr, sb, sbase); 2];
+        let mut n = 0;
+        for slot in [1usize, 2] {
+            if self.opts.tubes[slot] != Content::Off {
+                crystals[n] = Piece::circle(g.tubes[slot], g.side_open).section(sr, sb, sbase);
+                n += 1;
+            }
+        }
+        if n == 0 {
             return;
         }
-        let cells = JEWELS as usize;
-        let step = (a1 - a0) / cells as f32;
-        let gap = deg(BAND_CELL_GAP_DEG);
-        let (r_mid, width) = (g.led_r, g.jewel_d);
-        p.fill(
-            &Shape::arc(g.tach, r_mid, width, a0, a1 - a0, Cap::Butt),
-            at_level(pal, roles.ink, BAND_PRINT_LEVEL),
-        );
-        let rect = Rect::from_center_size(g.tach, Vec2::splat(FACE_BAND_SIZE));
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            for i in 0..cells {
-                let k = self.led[i];
-                if k < 0.01 {
-                    continue;
-                }
-                let col = self.led_color[i].fade(k);
-                let from = a0 + step * i as f32 + gap * 0.5;
-                let span = (step - gap).max(0.0);
-                match self.mat.band {
-                    // The cell's wedge of the render: the lit print plus its scatter.
-                    Some(img) => p.fill(
-                        &Shape::arc(g.tach, BAND_SPILL.0, BAND_SPILL.1, from, span, Cap::Butt),
-                        ImagePaint::new(img, rect).tint(col),
-                    ),
-                    None => p.fill(&Shape::arc(g.tach, r_mid, width, from, span, Cap::Butt), col),
-                }
+        let glass = self.glass;
+        p.layer(LayerOptions::glass(0.0), |p| {
+            for piece in &crystals[..n] {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: core::slice::from_ref(piece),
+                        smooth: 0.0,
+                    },
+                    glass,
+                );
             }
         });
     }
 
-    /// The left display's outer dial (cropped by the panel edge): the engine's power now, as a
-    /// share of the peak the dyno has seen, in the configured unit.
-    fn draw_power(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
-        let roles = pal.roles;
-        let start = deg(135.0);
-        let sweep = deg(270.0);
-        let r = g.outer_r - 8.0;
-        p.fill(
-            &Shape::Ticks(TickRing::new(c, r, start, sweep, 11).minor(12.0, 2.0)),
-            at_level(pal, roles.ink, LEVEL_MINOR),
-        );
-        p.fill(
-            &Shape::arc(c, r - 20.0, 4.0, start, sweep, Cap::Butt),
-            at_level(pal, roles.ink, 0.08),
-        );
-        let watts = finite_or(self.power_w, 0.0).max(0.0);
-        let peak = self.dyno.peak_power().max(watts).max(1.0);
-        display_ring(p, c, g.outer_r, pal);
-        let k = (watts / peak).clamp(0.0, 1.0);
-        display_needle(p, c, start + sweep * k, g.outer_r * NEEDLE_CLEAR, r - 6.0, pal);
-        if k > 0.005 {
+    /// The rev counter's crystal with the sapphire magnifier set into it over the gear window:
+    /// one glass layer, the magnifier drawn last so it takes the crystal's place in its
+    /// footprint (a lens set into the cover glass, never glass stacked on glass), lit more
+    /// softly than the crystal so its glint never outshines the gear.
+    fn draw_tach_glass(&self, p: &mut Painter<'_>, g: &Geom) {
+        let glass = self.glass;
+        let (tr, tb, tbase) = g.tach_crystal;
+        let crystal = [Piece::circle(g.tach, g.tach_open).section(tr, tb, tbase)];
+        let mut lens = glass;
+        lens.light = lens.light.map(|l| l * CYCLOPS_LIGHT);
+        lens.env_gain = lens.env_gain.map(|e| e * CYCLOPS_LIGHT);
+        let window = g.window_centre(&self.shown_scale());
+        let cyclops = [Piece::circle(window, g.porthole).dome(g.cyclops.0, g.cyclops.1)];
+        p.layer(LayerOptions::glass(0.0), |p| {
             p.fill(
-                &Shape::arc(c, r - 20.0, 4.0, start, sweep * k, Cap::Butt),
-                at_level(pal, roles.ink, 0.80),
+                &Shape::Blob {
+                    pieces: &crystal,
+                    smooth: 0.0,
+                },
+                glass,
             );
-        }
-        let (value, unit) = power_in(watts, &self.power_unit);
-        let style = TextStyle::new(self.faces.metric, g.outer_r * 0.36)
-            .paint(at_level(pal, roles.ink, LEVEL_SCALE))
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let at = c + vec2(OUTER_TEXT_DX, 0.0);
-        let v = i64::from(value.clamp(0, 9999));
-        let cells: u8 = if v >= 1000 {
-            4
-        } else if v >= 100 {
-            3
-        } else if v >= 10 {
-            2
-        } else {
-            1
-        };
-        p.number(at, v, cells, &style, None);
-        let label = TextStyle::new(self.faces.label, self.nano_cap)
-            .paint(roles.ink_label)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapTop);
-        p.text(at + vec2(0.0, g.outer_r * 0.24), unit, &label);
-    }
-
-    /// The right display's outer dial (cropped by the panel edge): the engine torque now, derived
-    /// from the verified power and rpm (T = P / w, as the dyno does), as a share of the peak seen.
-    fn draw_torque(&self, p: &mut Painter<'_>, g: &Geom, c: Vec2, pal: &Palette) {
-        let roles = pal.roles;
-        let start = deg(135.0);
-        let sweep = deg(270.0);
-        let r = g.outer_r - 8.0;
-        display_ring(p, c, g.outer_r, pal);
-        p.fill(
-            &Shape::Ticks(TickRing::new(c, r, start, sweep, 11).minor(12.0, 2.0)),
-            at_level(pal, roles.ink, LEVEL_MINOR),
-        );
-        let rpm = finite_or(self.rpm, 0.0);
-        let nm = if rpm >= DYNO_MIN_RPM * 0.5 {
-            finite_or(self.power_w, 0.0).max(0.0) / (rpm * TAU / 60.0)
-        } else {
-            0.0
-        };
-        let peak = self.dyno.peak_torque().max(nm).max(1.0);
-        display_needle(
-            p,
-            c,
-            start + sweep * (nm / peak).clamp(0.0, 1.0),
-            g.outer_r * NEEDLE_CLEAR,
-            r - 6.0,
-            pal,
-        );
-        let style = TextStyle::new(self.faces.metric, g.outer_r * 0.36)
-            .paint(at_level(pal, roles.ink, LEVEL_SCALE))
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
-        let at = c + vec2(-OUTER_TEXT_DX, 0.0);
-        let v = (nm.round() as i64).clamp(0, 9999);
-        let cells: u8 = if v >= 1000 {
-            4
-        } else if v >= 100 {
-            3
-        } else if v >= 10 {
-            2
-        } else {
-            1
-        };
-        p.number(at, v, cells, &style, None);
-        let label = TextStyle::new(self.faces.label, self.nano_cap)
-            .paint(roles.ink_label)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapTop);
-        p.text(at + vec2(0.0, g.outer_r * 0.24), "Nm", &label);
-    }
-}
-
-/// The Blender sunray face as a dial's opaque cavity (radius `r`): the render (black ground,
-/// brushing, grain and flash) at `level` on screen for its peak, turned so the anisotropic flash
-/// follows the virtual light (it was rendered with the key at the rest azimuth). One pass
-/// replaces the black cavity fill.
-fn draw_face_image(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, light: f32, pal: &Palette, level: f32) {
-    p.scoped(|p| {
-        p.rotate_about(light - deg(REST_LIGHT_DEG), c);
-        let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
-        p.fill(
-            &Shape::circle(c, r),
-            ImagePaint::new(img, rect).tint(pal.roles.ink.intensity(srgb_to_linear(level))),
-        );
-    });
-}
-
-/// Adds the Blender crystal (the domed sapphire's reflection) over a dial of radius `r`, its
-/// window highlight at `level` on screen. A reflection is fixed to the dash (crystal, studio and
-/// eye move together), and its reflections live in the outer band, so it is drawn unrotated
-/// through annulus clip tiles from [`CRYSTAL_BAND`] of the radius (the kit trims axis-aligned
-/// quads to each tile, so it costs the band, not the disc).
-fn draw_crystal(p: &mut Painter<'_>, img: ImageId, c: Vec2, r: f32, pal: &Palette, level: f32) {
-    let rect = Rect::from_center_size(c, Vec2::splat(r * 2.0));
-    let paint = ImagePaint::new(img, rect).tint(pal.roles.rim_specular.with_alpha(srgb_to_linear(level)));
-    tiled_annulus(p, c, r * CRYSTAL_BAND, r, |p| {
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            p.fill(&Shape::circle(c, r), paint);
-        });
-    });
-}
-
-/// The bezel's inner wall going down to a face of radius `r`: a shaded band inside the ring,
-/// darkest away from the light, so the face sits recessed in the bezel rather than flush.
-/// Drawn through annulus clip tiles (it is axis-aligned).
-fn bezel_wall(p: &mut Painter<'_>, c: Vec2, r: f32, light: f32, pal: &Palette) {
-    let (w, dark, lit) = BEZEL_WALL;
-    let black = pal.roles.oled_black;
-    let shape = Shape::ring(c, r - w * 0.5, w);
-    let paint = lit_rim(c, light + deg(180.0), black.with_alpha(dark), black.with_alpha(lit));
-    tiled_annulus(p, c, r - w - 1.0, r + 1.0, |p| p.fill(&shape, paint));
-}
-
-/// How a ring render is placed: fixed to the dash through annulus clip tiles (large rings: the
-/// kit trims axis-aligned quads to each tile, so the quad costs the annulus, not the disc), or
-/// turned with the light so its speculars follow lateral G (small rings, one quad).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RingPlace {
-    Tiled,
-    Turned,
-}
-
-/// Draws a Blender ring render (straight alpha, lit at the rest light) whose metal runs from
-/// `r_in` to `r_out` round `c`; `gain` scales its light.
-#[allow(clippy::too_many_arguments)]
-fn draw_ring_image(
-    p: &mut Painter<'_>,
-    img: ImageId,
-    c: Vec2,
-    r_in: f32,
-    r_out: f32,
-    light: f32,
-    gain: f32,
-    place: RingPlace,
-) {
-    let rect = Rect::from_center_size(c, Vec2::splat(r_out * RENDER_MARGIN * 2.0));
-    let paint = ImagePaint::new(img, rect).tint(Color::WHITE.intensity(gain));
-    let shape = Shape::ring(c, (r_in + r_out) * 0.5, r_out - r_in + 2.0);
-    match place {
-        RingPlace::Tiled => tiled_annulus(p, c, r_in - 2.0, r_out + 2.0, |p| p.fill(&shape, paint)),
-        RingPlace::Turned => p.scoped(|p| {
-            p.rotate_about(light - deg(REST_LIGHT_DEG), c);
-            p.fill(&shape, paint);
-        }),
-    }
-}
-
-/// The face's sunburst finish: it shows only as a narrow anisotropic lobe along the light axis
-/// (and a weaker one opposite) with fine radial striations, at most [`SUNBURST_LEVEL`] on screen,
-/// swinging with lateral G. Two wedges, not a full annulus, keep it cheap.
-fn sunburst(p: &mut Painter<'_>, c: Vec2, r_in: f32, r_out: f32, light: f32, pal: &Palette) {
-    let ink = pal.roles.ink;
-    let w = (r_out - r_in).max(0.0);
-    let r = r_in + w * 0.5;
-    let half = deg(SUNBURST_HALF_DEG);
-    for (axis, gain) in [(light, 1.0), (light + deg(180.0), 0.45)] {
-        let from = axis - half;
-        let mid = half / TAU;
-        let lobe = |level: f32| {
-            let peak = on_screen(level * gain);
-            Gradient::conic(c, from)
-                .stop(0.0, ink.with_alpha(0.0))
-                .stop(mid * 0.5, ink.with_alpha(peak * 0.25))
-                .stop(mid, ink.with_alpha(peak))
-                .stop(mid * 1.5, ink.with_alpha(peak * 0.25))
-                .stop(mid * 2.0, ink.with_alpha(0.0))
-        };
-        // Clip to the wedge's bounds: the kit trims every quad to the clip, so the tick ring
-        // costs the wedge, not its whole disc.
-        let mut lo = Vec2::splat(f32::MAX);
-        let mut hi = Vec2::splat(f32::MIN);
-        for a in [from, axis, from + half * 2.0] {
-            for rr in [r_in, r_out] {
-                let q = Vec2::polar(c, rr, a);
-                lo = lo.min(q);
-                hi = hi.max(q);
-            }
-        }
-        p.scoped(|p| {
-            p.clip(Rect::from_points(lo, hi).expand(2.0), 0.0);
-            p.fill(&Shape::arc(c, r, w, from, half * 2.0, Cap::Butt), lobe(SUNBURST_LEVEL));
-            // Spun striations: hairline radial ticks across the lobe only.
             p.fill(
-                &Shape::Ticks(TickRing::new(c, r_out, from, half * 2.0, STRIATIONS).minor(w, 1.0)),
-                lobe(STRIATION_LEVEL),
+                &Shape::Blob {
+                    pieces: &cyclops,
+                    smooth: 0.0,
+                },
+                lens,
             );
         });
-    }
-}
-
-/// Draws a titanium ring through clip tiles that cover only its annulus. The kit trims each
-/// quad to the clip, so the ring's full-disc passes cost the annulus instead of the whole disc
-/// (0.21 → about 0.12 ms for the three rings at 4K). Tile edges sit on whole local px.
-fn tiled_bezel(p: &mut Painter<'_>, bezel: &Bezel, c: Vec2, r: f32, pal: &Palette, light: f32) {
-    let form = BezelForm::circle(c, r);
-    tiled_annulus(p, c, r - 2.0, r + bezel.width + 3.0, |p| {
-        bezel.draw(p, form, pal, light)
-    });
-}
-
-/// Runs `draw` once per clip tile of a set that covers the annulus `r_in..r_out` around `c`
-/// (horizontal strips, split left and right where they cross the hole).
-fn tiled_annulus(p: &mut Painter<'_>, c: Vec2, r_in: f32, r_out: f32, draw: impl Fn(&mut Painter<'_>)) {
-    let h = 2.0 * r_out / BEZEL_STRIPS as f32;
-    for i in 0..BEZEL_STRIPS {
-        let y0 = -r_out + h * i as f32;
-        let y1 = y0 + h;
-        let near = if y0 <= 0.0 && y1 >= 0.0 {
-            0.0
-        } else {
-            y0.abs().min(y1.abs())
-        };
-        let far = y0.abs().max(y1.abs());
-        let xo = (r_out * r_out - near * near).max(0.0).sqrt() + 1.0;
-        let xi = if far < r_in {
-            (r_in * r_in - far * far).sqrt()
-        } else {
-            0.0
-        };
-        let (top, bottom) = ((c.y + y0).round(), (c.y + y1).round());
-        let mut tile = |x0: f32, x1: f32| {
-            p.scoped(|p| {
-                p.clip(Rect::from_points(vec2(x0.round(), top), vec2(x1.round(), bottom)), 0.0);
-                draw(p);
-            });
-        };
-        if xi <= 1.0 {
-            tile(c.x - xo, c.x + xo);
-        } else {
-            tile(c.x - xo, c.x - xi);
-            tile(c.x + xi, c.x + xo);
-        }
     }
 }
 
@@ -1579,284 +1282,4 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::common::needle_dial::DialScale;
-
-    fn sig(rpm: f32) -> Signals {
-        Signals {
-            race_on: true,
-            rpm,
-            max_rpm: 8700.0,
-            idle_rpm: 900.0,
-            shift_rpm: 8700.0 * 0.97,
-            shift_fraction: rpm / (8700.0 * 0.97),
-            ..Signals::default()
-        }
-    }
-
-    #[test]
-    fn layout_stays_inside_the_cockpit_envelope() {
-        let t = Tokens::default();
-        let env = t.layout.cockpit_envelope;
-        let g = &GEOM;
-        let inside =
-            |r: Rect, e: Rect| r.min.x >= e.min.x && r.min.y >= e.min.y && r.max.x <= e.max.x && r.max.y <= e.max.y;
-        let outer = g.tach_r + g.tach_bezel;
-        let tach = Rect::from_center_size(g.tach, Vec2::splat(outer * 2.0));
-        assert!(inside(tach, env), "tach {tach:?}");
-        let par = vec2(PARALLAX_SATELLITE.abs(), 0.0);
-        for (side, inner_dial) in [(-1.0f32, g.speed), (1.0, g.g)] {
-            // The display panel, with its parallax either way, stays in the envelope.
-            for dx in [par, -par] {
-                let panel = g.panel(side, dx);
-                assert!(inside(panel, env), "panel {panel:?}");
-            }
-            let panel = g.panel(side, Vec2::ZERO);
-            // The inner dial sits whole on its panel, clear of the tach bezel.
-            let dial = Rect::from_center_size(inner_dial, Vec2::splat(g.sat_r * 2.0));
-            assert!(inside(dial, panel), "inner dial {dial:?}");
-            assert!(
-                (inner_dial - g.tach).length() >= g.sat_r + outer + 4.0,
-                "inner dial on the tach"
-            );
-            // The outer dial is cropped by the panel edge, and clear of the inner dial.
-            let oc = vec2(side * g.outer_x, inner_dial.y);
-            assert!(panel.contains(oc), "outer dial centre off its panel");
-            assert!(
-                oc.x.abs() + g.outer_r > panel.min.x.abs().max(panel.max.x.abs()),
-                "outer dial not cropped"
-            );
-            assert!(
-                (oc - inner_dial).length() >= g.sat_r + g.outer_r + 4.0,
-                "outer dial on the inner dial"
-            );
-        }
-        // Z2: the speed digits sit at most 420 px from the gear.
-        assert!((g.speed - g.tach).length() <= 420.0);
-        // The rev band sits in the face: inside the tick ring's outer edge, outside the numerals
-        // and clear of the needle root; its last cell ends at the shift point (12 o'clock).
-        let (r_in, r_out) = (g.led_r - g.jewel_d * 0.5, g.led_r + g.jewel_d * 0.5);
-        assert!(r_out <= g.tach_r - 8.0 && r_in > g.tach_r * 0.8, "band {r_in}..{r_out}");
-        assert!(
-            BAND_SPILL.0 + BAND_SPILL.1 * 0.5 <= g.tach_r + g.tach_bezel,
-            "scatter past the bezel"
-        );
-        assert!(
-            FACE_BAND_SIZE >= 2.0 * (g.tach_r + g.tach_bezel),
-            "render smaller than the tach"
-        );
-        let s = DialScale::new(DialMode::Track, 8700.0, 8700.0);
-        assert!((s.angle(8700.0) - deg(270.0)).abs() < 1e-3);
-        // The speed digits fit inside the speed dial's tick ring.
-        let cells = 3.0 * 0.6 * g.speed_cap / 0.7;
-        assert!(
-            cells * 0.5 + 20.0 <= g.sat_r - 8.0 - 18.0,
-            "digits {cells} need 20 px to the majors"
-        );
-        // The G-ball readout stays inside its dial.
-        let base = GBall::readout_baseline(g.g + vec2(0.0, -20.0), g.g_ball_r, t.type_scale.metric_secondary);
-        assert!(base.y - g.g.y < g.sat_r - 30.0);
-        // The needle runs from outside the bearing ring into the tick ring, short of the face edge.
-        let n = g.needle();
-        assert!(n.root() > g.ring_r + g.ring_w * 0.5 && n.tip() <= g.tach_r - 4.0);
-    }
-
-    #[test]
-    fn the_hood_scale_fits_the_hood_envelope() {
-        let t = Tokens::default();
-        let env = t.layout.hood_envelope;
-        let panel = GEOM.panel(1.0, vec2(PARALLAX_SATELLITE.abs(), 0.0));
-        let min = vec2(-panel.max.x, SURROUND.min.y) * HOOD_SCALE;
-        let max = vec2(panel.max.x, GEOM.tach.y + GEOM.tach_r + GEOM.tach_bezel) * HOOD_SCALE;
-        assert!(env.contains(min) && env.contains(max), "{min:?} {max:?} in {env:?}");
-    }
-
-    /// The hood stays inside both envelopes (the hood view draws it at the hood scale) and
-    /// spans both display panels.
-    #[test]
-    fn the_hood_spans_the_displays_inside_the_envelopes() {
-        let t = Tokens::default();
-        let inside = |r: Rect, env: Rect| {
-            r.min.x >= env.min.x && r.min.y >= env.min.y && r.max.x <= env.max.x && r.max.y <= env.max.y
-        };
-        assert!(inside(SURROUND, t.layout.cockpit_envelope), "{SURROUND:?}");
-        let hood = Rect::from_points(SURROUND.min * HOOD_SCALE, SURROUND.max * HOOD_SCALE);
-        assert!(inside(hood, t.layout.hood_envelope), "{hood:?}");
-        let (_, outer_x, _, _) = GEOM.panel;
-        assert!(
-            SURROUND.min.x <= -outer_x && SURROUND.max.x >= outer_x,
-            "the hood spans the displays"
-        );
-    }
-
-    #[test]
-    fn the_trim_defaults_to_race_tex() {
-        assert_eq!(Trim::parse(None), Trim::RaceTex);
-        assert_eq!(Trim::parse(Some("RaceTex")), Trim::RaceTex);
-        assert_eq!(Trim::parse(Some("Leather")), Trim::Leather);
-        assert_eq!(Trim::parse(Some("leather")), Trim::Leather);
-        assert_eq!(Trim::parse(Some("vinyl")), Trim::RaceTex);
-    }
-
-    /// An LED is lit within the frame it is switched on, and the 10 Hz limiter strobe (three
-    /// 60 Hz frames on, three off) pulses between a floor and full instead of flickering.
-    #[test]
-    fn leds_rise_in_a_frame_and_the_strobe_never_goes_dark() {
-        let dt = 1.0 / 60.0;
-        assert!(led_step(0.0, 1.0, dt) > 0.85, "rise within the frame");
-        let mut v = 0.0;
-        let (mut lo, mut hi) = (1.0f32, 0.0f32);
-        for frame in 0..120 {
-            let on = (frame / 3) % 2 == 0;
-            v = led_step(v, if on { 1.0 } else { 0.0 }, dt);
-            assert!((0.0..=1.0).contains(&v));
-            if frame >= 60 {
-                lo = lo.min(v);
-                hi = hi.max(v);
-            }
-        }
-        assert!(hi > 0.95 && lo > 0.2 && lo < 0.5, "strobe pulses {lo}..{hi}");
-    }
-
-    #[test]
-    fn nine_thousand_stands_at_twelve() {
-        // The cluster asks for the top whole thousand at 12 o'clock (9,000 for an 8,700 or a
-        // 9,000 rpm limiter).
-        let s = DialScale::new(DialMode::Track, 8700.0, (8700.0f32 / 1000.0).ceil() * 1000.0);
-        let a = s.angle(9000.0);
-        assert!((a - deg(270.0)).abs() < 1e-3);
-    }
-
-    /// The crest stays in the dead quadrant: clear of the hub ring, inside the ticks, and
-    /// off the needle sweep (with the 2% overshoot) by a margin, for any shift point.
-    #[test]
-    fn the_crest_clears_the_hub_and_the_needle() {
-        let t = Tokens::default();
-        for pct in [0.85f32, 0.90, 0.97, 1.0] {
-            let mut c = PorscheAnalogState::new(&t);
-            let s = Signals {
-                shift_rpm: 8700.0 * pct.max(1.0),
-                ..sig(900.0)
-            };
-            c.dial.update(&s, 1.0 / 60.0);
-            let scale = c.dial.scale();
-            let a = scale.dead_zone_angle();
-            let zone = Rect::from_center_size(Vec2::polar(GEOM.tach, CREST_RADIUS, a), Vec2::splat(CREST_SIDE));
-            let end = scale.start + scale.sweep * 1.02;
-            for q in [
-                zone.min,
-                zone.max,
-                vec2(zone.min.x, zone.max.y),
-                vec2(zone.max.x, zone.min.y),
-            ] {
-                let d = q - GEOM.tach;
-                let r = d.length();
-                assert!(
-                    r > GEOM.ring_r + GEOM.ring_w + 20.0 && r < GEOM.tach_r - 8.0,
-                    "radius {r}"
-                );
-                // Angle past the end of the sweep, before the start (one turn later).
-                let ang = (d.y.atan2(d.x) - end).rem_euclid(TAU);
-                let gap = scale.start + TAU - end;
-                assert!(
-                    ang > deg(4.0) && ang < gap - deg(4.0),
-                    "corner at {ang} of {gap} ({pct})"
-                );
-            }
-        }
-    }
-
-    /// The rim glint and the reflection band stay inside the lens and clear of the gear digit's
-    /// box (cap 140, 0.6 cap wide) by 4 px at the rest light: inside an R 96 lens round a cap-140
-    /// glyph they can only live on the outer rim.
-    #[test]
-    fn the_dome_highlights_clear_the_glyph_and_stay_in_the_lens() {
-        let half_box = vec2(0.3 * GEOM.gear_cap, 0.5 * GEOM.gear_cap);
-        let clear = |q: Vec2| vec2((q.x.abs() - half_box.x).max(0.0), (q.y.abs() - half_box.y).max(0.0)).length();
-        let (gr, gw, half, _) = RIM_GLINT;
-        let (r0, r1) = REFLECTION_BAND;
-        for (inner, outer, half) in [(gr - gw * 0.5, gr + gw * 0.5, half), (r0, r1, REFLECTION_HALF_DEG)] {
-            assert!(outer < GEOM.lens_r, "outside the lens");
-            for i in 0..=16 {
-                let a = deg(REST_LIGHT_DEG - half + half * 2.0 * i as f32 / 16.0);
-                let q = Vec2::polar(Vec2::ZERO, inner, a);
-                assert!(clear(q) >= 4.0, "{q:?} {} px from the glyph", clear(q));
-            }
-        }
-    }
-
-    #[test]
-    fn jewels_clear_on_the_rpm_drop() {
-        let t = Tokens::default();
-        let mut c = PorscheAnalogState::new(&t);
-        for _ in 0..60 {
-            c.dial.update(&sig(8600.0), 1.0 / 60.0);
-        }
-        // The upshift: the raw rpm falls below the needle, which is still high.
-        c.dial.update(&sig(6400.0), 1.0 / 60.0);
-        let shown = c.dial.needle_rpm();
-        assert!(shown > 6400.0);
-        assert_eq!(shown.min(6400.0), 6400.0, "the jewels take the raw rpm on the way down");
-    }
-
-    /// The test needs only the dial; this keeps it free of a GPU setup.
-    struct PorscheAnalogState {
-        dial: NeedleDial,
-    }
-
-    impl PorscheAnalogState {
-        fn new(t: &Tokens) -> Self {
-            Self {
-                dial: NeedleDial::new(t, PorscheAnalog::dial_config()),
-            }
-        }
-    }
-
-    #[test]
-    fn dyno_learns_peak_torque_below_peak_power() {
-        let mut d = Dyno::new();
-        let mut rpm: f32 = 1000.0;
-        while rpm < 8600.0 {
-            // A curve with peak torque near 5000 rpm and peak power near 7200 rpm.
-            let x = rpm / 8700.0;
-            let torque = 520.0 * (1.0 - (x - 0.57).powi(2) * 2.2);
-            let power = torque * rpm * TAU / 60.0;
-            let s = Signals {
-                throttle: 1.0,
-                car_ordinal: 7,
-                ..sig(rpm)
-            };
-            d.update(&s, power);
-            rpm += 60.0;
-        }
-        let band = d.band().expect("a band after a full pull");
-        assert!((0.5..0.65).contains(&band.from), "{band:?}");
-        assert!(band.to > band.from + 0.1, "{band:?}");
-        // A new car resets the table.
-        let other = Signals {
-            throttle: 1.0,
-            car_ordinal: 8,
-            ..sig(3000.0)
-        };
-        d.update(&other, 100_000.0);
-        assert!(d.band().is_none());
-    }
-
-    #[test]
-    fn dyno_ignores_part_throttle_and_bad_values() {
-        let mut d = Dyno::new();
-        let s = Signals {
-            throttle: 0.5,
-            ..sig(5000.0)
-        };
-        assert!(!d.update(&s, 200_000.0));
-        let wot = Signals {
-            throttle: 1.0,
-            ..sig(5000.0)
-        };
-        assert!(!d.update(&wot, f32::NAN));
-        assert!(!d.update(&wot, -5.0));
-        assert!(d.update(&wot, 200_000.0));
-    }
-}
+mod tests;

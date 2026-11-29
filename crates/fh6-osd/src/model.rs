@@ -5,82 +5,13 @@
 //! [`Line`], so nothing here allocates per frame.
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
-use fh6_core::{AppConfig, ClusterTheme};
+use fh6_core::config::FOV_RANGE;
+use fh6_core::{AppConfig, ClusterTheme, ColorMode, PowerUnit, SpeedUnit};
 use fh6_kit::View;
-use serde_json::Value;
 use std::fmt::{self, Write as _};
 
-// ----- config keys kept in `extra` -------------------------------------------------------
-
-/// Gentle limiter pulse instead of the 10 Hz strobe.
-pub const KEY_REDUCED_FLASH: &str = "ReducedFlash";
-/// Optional world refraction behind glass.
-pub const KEY_REFRACTION: &str = "GlassRefraction";
-/// Random palette seed; present = the same palette on every car.
-pub const KEY_SEED: &str = "PaletteSeed";
-/// Display font family for the clusters (absent = the pack's default).
-pub const KEY_FONT: &str = "ClusterFont";
-/// Logo zone on or off (absent = on).
-pub const KEY_LOGO: &str = "ShowLogo";
-/// The stats overlay (absent = off; `--stats` also turns it on).
-pub const KEY_STATS: &str = "ShowStats";
-/// Shift point as a fraction of the redline (absent = the tokens' value).
-pub const KEY_SHIFT: &str = "ShiftPointPct";
-
 /// The shift point shown when `ShiftPointPct` is absent (tokens `revStages.shiftPct`).
-pub const DEFAULT_SHIFT_PCT: f64 = 0.97;
-
-fn extra_bool(cfg: &AppConfig, key: &str, default: bool) -> bool {
-    cfg.extra.get(key).and_then(Value::as_bool).unwrap_or(default)
-}
-
-fn extra_f64(cfg: &AppConfig, key: &str, default: f64) -> f64 {
-    cfg.extra.get(key).and_then(Value::as_f64).unwrap_or(default)
-}
-
-fn extra_str<'a>(cfg: &'a AppConfig, key: &str) -> Option<&'a str> {
-    cfg.extra
-        .get(key)
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-}
-
-fn set_extra(cfg: &mut AppConfig, key: &str, value: Value) {
-    cfg.extra.insert(key.to_string(), value);
-}
-
-/// `ShowLogo` (default on).
-#[must_use]
-pub fn show_logo(cfg: &AppConfig) -> bool {
-    extra_bool(cfg, KEY_LOGO, true)
-}
-
-/// `ShowStats` (default off).
-#[must_use]
-pub fn show_stats(cfg: &AppConfig) -> bool {
-    extra_bool(cfg, KEY_STATS, false)
-}
-
-/// `ReducedFlash` (default off).
-#[must_use]
-pub fn reduced_flash(cfg: &AppConfig) -> bool {
-    extra_bool(cfg, KEY_REDUCED_FLASH, false)
-}
-
-/// `ClusterFont`, when set.
-#[must_use]
-pub fn cluster_font(cfg: &AppConfig) -> Option<&str> {
-    extra_str(cfg, KEY_FONT)
-}
-
-/// `ShiftPointPct` (0.80..1.00), when set.
-#[must_use]
-pub fn shift_point(cfg: &AppConfig) -> Option<f32> {
-    cfg.extra
-        .get(KEY_SHIFT)
-        .and_then(Value::as_f64)
-        .map(|v| (v as f32).clamp(0.80, 1.0))
-}
+pub const DEFAULT_SHIFT_PCT: f32 = 0.97;
 
 // ----- a stack string ----------------------------------------------------------------------
 
@@ -193,6 +124,8 @@ pub enum RowId {
     EditView,
     /// The cluster carousel for the edited view.
     Cluster,
+    /// The edited view's dash draws its housing (shown only for a dash that has one).
+    Housing,
     /// mph / km/h.
     SpeedUnit,
     /// kW / hp.
@@ -315,13 +248,13 @@ pub enum RowKind {
     Info,
 }
 
-const FOV: SliderSpec = SliderSpec::new(40.0, 110.0, 1.0, 0, "°");
+const FOV: SliderSpec = SliderSpec::new(FOV_RANGE.0, FOV_RANGE.1, 1.0, 0, "°");
 const SHIFT: SliderSpec = SliderSpec::new(80.0, 100.0, 1.0, 0, "%");
 const HUE: SliderSpec = SliderSpec::new(0.0, 358.0, 2.0, 0, "°");
 const SAT: SliderSpec = SliderSpec::new(0.0, 100.0, 2.0, 0, "%");
 const VAL: SliderSpec = SliderSpec::new(10.0, 100.0, 2.0, 0, "%");
-const SEAT: SliderSpec = SliderSpec::new(-100.0, 50.0, 1.0, 0, " mm");
-const WHEEL: SliderSpec = SliderSpec::new(-80.0, 20.0, 1.0, 0, " mm");
+pub(crate) const SEAT: SliderSpec = SliderSpec::new(-100.0, 50.0, 1.0, 0, " mm");
+pub(crate) const WHEEL: SliderSpec = SliderSpec::new(-80.0, 20.0, 1.0, 0, " mm");
 const HEIGHT: SliderSpec = SliderSpec::new(-240.0, 240.0, 4.0, 0, " px");
 const SCALE: SliderSpec = SliderSpec::new(70.0, 140.0, 1.0, 0, "%");
 const HOLD: SliderSpec = SliderSpec::new(200.0, 1000.0, 50.0, 0, " ms");
@@ -376,10 +309,11 @@ impl RowList {
     }
 }
 
-/// The colour modes, in row order.
+/// The colour modes the OSD offers, in row order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColourMode {
-    /// The car's brand palette.
+    /// The car's brand palette ([`ColorMode::AutoBrand`]; a config in [`ColorMode::Brand`] shows
+    /// as Factory too).
     Factory,
     /// The four hex colours.
     Custom,
@@ -391,13 +325,10 @@ impl ColourMode {
     /// The mode `cfg` is in.
     #[must_use]
     pub fn of(cfg: &AppConfig) -> Self {
-        let m = cfg.color_mode.trim();
-        if m.eq_ignore_ascii_case("custom") {
-            ColourMode::Custom
-        } else if m.eq_ignore_ascii_case("random") {
-            ColourMode::Random
-        } else {
-            ColourMode::Factory
+        match cfg.color_mode {
+            ColorMode::Custom => ColourMode::Custom,
+            ColorMode::Random => ColourMode::Random,
+            ColorMode::AutoBrand | ColorMode::Brand => ColourMode::Factory,
         }
     }
 
@@ -409,11 +340,11 @@ impl ColourMode {
         }
     }
 
-    fn value(self) -> &'static str {
+    fn value(self) -> ColorMode {
         match self {
-            ColourMode::Factory => "AutoBrand",
-            ColourMode::Custom => "Custom",
-            ColourMode::Random => "Random",
+            ColourMode::Factory => ColorMode::AutoBrand,
+            ColourMode::Custom => ColorMode::Custom,
+            ColourMode::Random => ColorMode::Random,
         }
     }
 
@@ -515,9 +446,12 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
     let mut r = RowList::new();
     match tab {
         Tab::Cluster => {
+            r.push(RowId::EditView);
+            r.push(RowId::Cluster);
+            if fh6_clusters::housing::has_housing(theme_for_view(ctx.cfg, ctx.edit.view)) {
+                r.push(RowId::Housing);
+            }
             for id in [
-                RowId::EditView,
-                RowId::Cluster,
                 RowId::SpeedUnit,
                 RowId::PowerUnit,
                 RowId::ShiftPoint,
@@ -614,6 +548,7 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         RowId::PaletteLock
         | RowId::GlassRefraction
         | RowId::ShowLogo
+        | RowId::Housing
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
@@ -628,6 +563,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     match row {
         RowId::EditView => "Edit view",
         RowId::Cluster => "Cluster",
+        RowId::Housing => "Housing",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
         RowId::ShiftPoint => "Shift point",
@@ -653,7 +589,10 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
-        RowId::Scrim(i) => fit.scrim_rows().get(usize::from(i)).map_or("Dash blocker", |f| f.label),
+        RowId::Scrim(i) => fit
+            .scrim_rows()
+            .get(usize::from(i))
+            .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
@@ -662,21 +601,20 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     }
 }
 
-/// The section heading a row starts, if any (caps, drawn above it).
+/// The section heading a row starts, if any (drawn above it, in sentence case as shown).
 #[must_use]
 pub fn section(row: RowId) -> Option<&'static str> {
     Some(match row {
-        RowId::EditView => "CLUSTER",
-        RowId::SpeedUnit => "READOUTS",
-        RowId::ColourMode => "PALETTE",
-        RowId::GlassRefraction => "MATERIAL",
-        RowId::Font => "TYPE",
-        RowId::FovCockpit => "FIELD OF VIEW",
-        RowId::SeatHeight => "DRIVING POSITION",
-        RowId::ClusterHeight => "CLUSTER",
-        RowId::Scrim(0) => "DASH BLOCKER",
+        RowId::SpeedUnit => "Readouts",
+        RowId::ColourMode => "Palette",
+        RowId::GlassRefraction => "Material",
+        RowId::Font => "Type",
+        RowId::FovCockpit => "Field of view",
+        RowId::SeatHeight => "Driving position",
+        RowId::ClusterHeight => "Cluster",
+        RowId::Scrim(0) => "Dash blocker",
         RowId::OsdButton => "OSD",
-        RowId::Stats => "OVERLAY",
+        RowId::Stats => "Overlay",
         _ => return None,
     })
 }
@@ -704,7 +642,8 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
     }
     Some(match row {
         RowId::EditView => "The live view follows the view you edit",
-        RowId::Cluster => "Left and right browse all 29 clusters",
+        RowId::Cluster => "Left and right browse every cluster",
+        RowId::Housing => "Off: the dash floats on black",
         RowId::ShiftPoint => "Where the shift lights reach the last stage",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
         RowId::FactorySwatches => "From the car's brand colours",
@@ -716,6 +655,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::ClusterHeight => "Applies now, to the view you edit",
         RowId::ClusterScale => "Applies now",
         RowId::OsdButton => "Right, then hold the new button for 1 second",
+        RowId::HoldTime => "How long to hold the OSD button to open the menu",
         RowId::AutoPause => "Sends Esc when the OSD opens mid-race",
         _ => return None,
     })
@@ -723,46 +663,16 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
 
 // ----- clusters per view ---------------------------------------------------------------------
 
-/// The theme `cfg` selects for `view`: hood uses `BonnetHudStyle`; chase uses `ChaseHudStyle`
-/// when set, else the cockpit cluster; cockpit uses `CockpitHudStyle`, then `HudStyle`.
+/// The theme `cfg` selects for `view`: `CockpitHudStyle`, `BonnetHudStyle`, or for the chase
+/// cameras `ChaseHudStyle` when set, else the cockpit cluster ([`AppConfig::theme`]).
 #[must_use]
 pub fn theme_for_view(cfg: &AppConfig, view: View) -> ClusterTheme {
-    let cockpit = || {
-        if !cfg.cockpit_hud_style.trim().is_empty() {
-            cfg.cockpit_hud_style.as_str()
-        } else if !cfg.hud_style.trim().is_empty() {
-            cfg.hud_style.as_str()
-        } else {
-            "LiquidGlass"
-        }
-    };
-    let style = match view {
-        View::Hood if !cfg.bonnet_hud_style.trim().is_empty() => cfg.bonnet_hud_style.as_str(),
-        View::Hood => "Gt7HoodPro",
-        View::Chase if !cfg.chase_hud_style.trim().is_empty() => cfg.chase_hud_style.as_str(),
-        View::Chase => cockpit(),
-        View::Cockpit => cockpit(),
-    };
-    fh6_render::dispatch::style_to_theme(style)
+    cfg.theme(view.fit_view())
 }
 
-/// Writes `theme` as the cluster for `view` (string and typed fields).
+/// Writes `theme` as the cluster for `view`.
 pub fn set_theme_for_view(cfg: &mut AppConfig, view: View, theme: ClusterTheme) {
-    let name = theme.to_string();
-    match view {
-        View::Cockpit => {
-            cfg.cockpit_hud_style = name;
-            cfg.cockpit_hud_style_typed = theme;
-        }
-        View::Hood => {
-            cfg.bonnet_hud_style = name;
-            cfg.bonnet_hud_style_typed = theme;
-        }
-        View::Chase => {
-            cfg.chase_hud_style = name;
-            cfg.chase_hud_style_typed = theme;
-        }
-    }
+    cfg.set_theme(view.fit_view(), theme);
 }
 
 /// The theme `steps` along [`ClusterTheme::all`], wrapping.
@@ -773,59 +683,10 @@ pub fn theme_step(theme: ClusterTheme, steps: i32) -> ClusterTheme {
     all[(i + steps).rem_euclid(all.len() as i32) as usize]
 }
 
-/// The display name of a cluster.
+/// The display name of a cluster: its catalog row's (`fh6_clusters::catalog`, the only copy).
 #[must_use]
 pub fn theme_label(theme: ClusterTheme) -> &'static str {
-    match theme {
-        ClusterTheme::BoschDdu => "Bosch DDU",
-        ClusterTheme::DriftGlass => "Drift Glass",
-        ClusterTheme::PorscheAnalog => "Porsche Analog",
-        ClusterTheme::LiquidGlass => "Liquid Glass",
-        ClusterTheme::WindshieldHud => "Windshield HUD",
-        ClusterTheme::TeslaAdas => "Tesla ADAS",
-        ClusterTheme::RetroCyber => "Retro Cyber",
-        ClusterTheme::Gt7HoodPro => "GT7 Hood Pro",
-        ClusterTheme::AmgMbuxSuperscreen => "AMG MBUX",
-        ClusterTheme::LfaV10Nurburgring => "LFA V10",
-        ClusterTheme::PaganiHorologerie => "Pagani Horologerie",
-        ClusterTheme::F35HelmetHmd => "F-35 Helmet",
-        ClusterTheme::BugattiTourbillon => "Bugatti Tourbillon",
-        ClusterTheme::EvaBioSync => "EVA Bio-Sync",
-        ClusterTheme::KoenigseggGyro => "Koenigsegg Gyro",
-        ClusterTheme::ValkyrieLmp1 => "Valkyrie LMP1",
-        ClusterTheme::SynthwaveOutrun => "Synthwave Outrun",
-        ClusterTheme::ChronoMultiverse => "Chrono Multiverse",
-        ClusterTheme::ChronoEventHorizon => "Event Horizon",
-        ClusterTheme::NeuralCyberSynapse => "Neural Synapse",
-        ClusterTheme::Gt7ModularTripod => "GT7 Tripod",
-        ClusterTheme::ArNavWayfinder => "AR Wayfinder",
-        ClusterTheme::SolarisWarpCore => "Solaris Warp Core",
-        ClusterTheme::VisionSpatialGlass => "Vision Spatial",
-        ClusterTheme::GlyphDotMatrix => "Glyph Dot Matrix",
-        ClusterTheme::AeroPlasmaBlade => "Aero Plasma Blade",
-        ClusterTheme::CymaticResonanceField => "Cymatic Field",
-        ClusterTheme::KineticLiquidMetal => "Kinetic Liquid Metal",
-        ClusterTheme::ShibuyaChromaticPrisma => "Shibuya Prisma",
-        ClusterTheme::LumenEtch => "Lumen Etch",
-        ClusterTheme::VernierLoupe => "Vernier Loupe",
-        ClusterTheme::DichroicLouvre => "Dichroic Louvre",
-        ClusterTheme::FibreOpticCorona => "Fibre-Optic Corona",
-        ClusterTheme::ApertureNine => "Aperture Nine",
-        ClusterTheme::AeroSmokeTunnel => "Aero Smoke Tunnel",
-        ClusterTheme::RattrapanteSector => "Rattrapante Sector",
-        ClusterTheme::SapphireMystery => "Sapphire Mystery",
-        ClusterTheme::RackFocus => "Rack Focus",
-        ClusterTheme::BionicSpaceframe => "Bionic Spaceframe",
-        ClusterTheme::GeodesicWell => "Geodesic Well",
-        ClusterTheme::Lightpainter => "Lightpainter",
-        ClusterTheme::TreadSeismograph => "Tread Seismograph",
-        ClusterTheme::StarSailOrigami => "Star Sail Origami",
-        ClusterTheme::ArcLadderCascade => "Arc Ladder Cascade",
-        ClusterTheme::AuroraVeil => "Aurora Veil",
-        ClusterTheme::IsochromaticLoadPath => "Isochromatic Load Path",
-        ClusterTheme::AbyssalShearBloom => "Abyssal Shear Bloom",
-        ClusterTheme::HarmonographDrive => "Harmonograph Drive",
-    }
+    fh6_clusters::catalog::display_name(theme)
 }
 
 /// The label of a view.
@@ -846,21 +707,13 @@ fn view_step(view: View, d: i32) -> View {
 
 // ----- values ----------------------------------------------------------------------------------
 
-fn kmh(cfg: &AppConfig) -> bool {
-    cfg.speed_unit.eq_ignore_ascii_case("KMH") || cfg.speed_unit.eq_ignore_ascii_case("KPH")
-}
-
-fn hp(cfg: &AppConfig) -> bool {
-    cfg.power_unit.eq_ignore_ascii_case("HP")
-}
-
 /// The numeric value of a slider row.
 #[must_use]
 pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
     let cfg = ctx.cfg;
     let hsv = ctx.edit.hsv[ctx.edit.target_index()];
     match row {
-        RowId::ShiftPoint => (extra_f64(cfg, KEY_SHIFT, DEFAULT_SHIFT_PCT) * 100.0) as f32,
+        RowId::ShiftPoint => cfg.shift_point_pct.unwrap_or(DEFAULT_SHIFT_PCT) * 100.0,
         RowId::Hue => hsv.h,
         RowId::Saturation => hsv.s * 100.0,
         RowId::Brightness => hsv.v * 100.0,
@@ -885,11 +738,7 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
 fn set_slider(row: RowId, v: f32, cfg: &mut AppConfig, edit: &mut EditState, fit: &dyn CockpitFit) {
     let ti = edit.target_index();
     match row {
-        RowId::ShiftPoint => set_extra(
-            cfg,
-            KEY_SHIFT,
-            Value::from(f64::from((v / 100.0 * 1000.0).round() / 1000.0)),
-        ),
+        RowId::ShiftPoint => cfg.shift_point_pct = Some((v / 100.0 * 1000.0).round() / 1000.0),
         RowId::Hue | RowId::Saturation | RowId::Brightness => {
             let hsv = &mut edit.hsv[ti];
             match row {
@@ -949,13 +798,19 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 spec.unit
             )
         }
-        RowKind::Toggle => out.write_str(if toggle_value(row, cfg) { "On" } else { "Off" }),
+        RowKind::Toggle => out.write_str(if toggle_value(row, cfg, edit.view) { "On" } else { "Off" }),
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
-            RowId::SpeedUnit => out.write_str(if kmh(cfg) { "km/h" } else { "mph" }),
-            RowId::PowerUnit => out.write_str(if hp(cfg) { "hp" } else { "kW" }),
-            RowId::LimiterStyle => out.write_str(if reduced_flash(cfg) {
+            RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
+                SpeedUnit::Mph => "mph",
+                SpeedUnit::Kmh => "km/h",
+            }),
+            RowId::PowerUnit => out.write_str(match cfg.power_unit {
+                PowerUnit::Hp => "hp",
+                PowerUnit::Kw => "kW",
+            }),
+            RowId::LimiterStyle => out.write_str(if cfg.reduced_flash {
                 "Gentle pulse"
             } else {
                 "10 Hz strobe"
@@ -963,7 +818,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             RowId::ColourMode => out.write_str(ColourMode::of(cfg).label()),
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
-            RowId::Font => out.write_str(cluster_font(cfg).unwrap_or("Pack default")),
+            RowId::Font => out.write_str(cfg.cluster_font.as_deref().unwrap_or("Pack default")),
             RowId::CustomName => {
                 let n = cfg.custom_driver_name.trim();
                 out.write_str(if n.is_empty() { "None" } else { n })
@@ -980,16 +835,17 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
     };
 }
 
-/// The on/off state of a toggle row.
+/// The on/off state of a toggle row; `view` is the view the Cluster rows edit.
 #[must_use]
-pub fn toggle_value(row: RowId, cfg: &AppConfig) -> bool {
+pub fn toggle_value(row: RowId, cfg: &AppConfig, view: View) -> bool {
     match row {
-        RowId::PaletteLock => cfg.extra.get(KEY_SEED).is_some_and(|v| v.as_u64().is_some()),
-        RowId::GlassRefraction => extra_bool(cfg, KEY_REFRACTION, false),
-        RowId::ShowLogo => show_logo(cfg),
+        RowId::Housing => fh6_clusters::housing::shown(cfg, theme_for_view(cfg, view)),
+        RowId::PaletteLock => cfg.palette_seed.is_some(),
+        RowId::GlassRefraction => cfg.glass_refraction,
+        RowId::ShowLogo => cfg.show_logo,
         RowId::CameraPatch => cfg.camera_patch_auto,
         RowId::AutoPause => cfg.osd_auto_pause_game,
-        RowId::Stats => show_stats(cfg),
+        RowId::Stats => cfg.show_stats,
         _ => false,
     }
 }
@@ -1061,24 +917,19 @@ pub fn adjust(
             e
         }
         RowKind::Toggle => {
-            let on = !toggle_value(row, cfg);
+            let on = !toggle_value(row, cfg, edit.view);
             match row {
-                RowId::PaletteLock => {
-                    if on {
-                        set_extra(cfg, KEY_SEED, Value::from(new_seed(0)));
-                    } else {
-                        cfg.extra.remove(KEY_SEED);
-                    }
-                }
-                RowId::GlassRefraction => set_extra(cfg, KEY_REFRACTION, Value::Bool(on)),
-                RowId::ShowLogo => set_extra(cfg, KEY_LOGO, Value::Bool(on)),
+                RowId::Housing => fh6_clusters::housing::set(cfg, theme_for_view(cfg, edit.view), on),
+                RowId::PaletteLock => cfg.palette_seed = on.then(|| new_seed(0)),
+                RowId::GlassRefraction => cfg.glass_refraction = on,
+                RowId::ShowLogo => cfg.show_logo = on,
                 RowId::CameraPatch => {
                     cfg.camera_patch_auto = on;
                     // The camera rows' notice follows the patch state.
                     edit.camera = fit.camera_changed(cfg);
                 }
                 RowId::AutoPause => cfg.osd_auto_pause_game = on,
-                RowId::Stats => set_extra(cfg, KEY_STATS, Value::Bool(on)),
+                RowId::Stats => cfg.show_stats = on,
                 _ => return Effect::default(),
             }
             Effect::CHANGED
@@ -1094,8 +945,7 @@ pub fn adjust(
                 ..Effect::default()
             },
             RowId::Reroll => {
-                let old = cfg.extra.get(KEY_SEED).and_then(Value::as_u64).unwrap_or(1);
-                set_extra(cfg, KEY_SEED, Value::from(new_seed(old)));
+                cfg.palette_seed = Some(new_seed(cfg.palette_seed.unwrap_or(1)));
                 Effect::CHANGED
             }
             RowId::Resync => {
@@ -1120,26 +970,37 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             }
         }
         RowId::Cluster => {
-            let next = theme_step(theme_for_view(cfg, edit.view), d);
+            let before = theme_for_view(cfg, edit.view);
+            let next = theme_step(before, d);
             set_theme_for_view(cfg, edit.view, next);
-            Effect::CHANGED
+            Effect {
+                changed: true,
+                // The Housing row comes and goes with the dash.
+                rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next),
+                ..Effect::default()
+            }
         }
         RowId::SpeedUnit => {
-            cfg.speed_unit = if kmh(cfg) { "MPH" } else { "KMH" }.to_string();
+            cfg.speed_unit = match cfg.speed_unit {
+                SpeedUnit::Mph => SpeedUnit::Kmh,
+                SpeedUnit::Kmh => SpeedUnit::Mph,
+            };
             Effect::CHANGED
         }
         RowId::PowerUnit => {
-            cfg.power_unit = if hp(cfg) { "kW" } else { "HP" }.to_string();
+            cfg.power_unit = match cfg.power_unit {
+                PowerUnit::Hp => PowerUnit::Kw,
+                PowerUnit::Kw => PowerUnit::Hp,
+            };
             Effect::CHANGED
         }
         RowId::LimiterStyle => {
-            let gentle = !reduced_flash(cfg);
-            set_extra(cfg, KEY_REDUCED_FLASH, Value::Bool(gentle));
+            cfg.reduced_flash = !cfg.reduced_flash;
             Effect::CHANGED
         }
         RowId::ColourMode => {
             let next = ColourMode::of(cfg).step(d);
-            cfg.color_mode = next.value().to_string();
+            cfg.color_mode = next.value();
             if next == ColourMode::Custom {
                 // Make the four hex values coherent with what the editor shows.
                 for (i, t) in ColourTarget::ALL.into_iter().enumerate() {
@@ -1169,14 +1030,16 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         }
         RowId::Font => {
             let n = edit.fonts.len() as i32 + 1;
-            let cur = cluster_font(cfg)
+            let cur = cfg
+                .cluster_font
+                .as_deref()
                 .and_then(|f| edit.fonts.iter().position(|x| x.eq_ignore_ascii_case(f)))
                 .map_or(0, |i| i as i32 + 1);
             let next = (cur + d).rem_euclid(n);
             if next == 0 {
-                cfg.extra.remove(KEY_FONT);
+                cfg.cluster_font = None;
             } else if let Some(name) = edit.fonts.get((next - 1) as usize) {
-                set_extra(cfg, KEY_FONT, Value::String(name.clone()));
+                cfg.cluster_font = Some(name.clone());
             }
             Effect::CHANGED
         }
@@ -1234,14 +1097,63 @@ mod tests {
     }
 
     #[test]
+    fn housing_row_follows_the_edited_dash_and_toggles_its_choice() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Housing)
+        };
+        cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
+        assert!(!has_row(&cfg, &edit), "no housing, no row");
+
+        // Gt7HoodPro (index 7) steps to AmgMbuxSuperscreen (index 8): the row appears.
+        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.changed && e.rows, "the row list changes with the dash");
+        assert!(has_row(&cfg, &edit));
+        assert!(!toggle_value(RowId::Housing, &cfg, edit.view), "MBUX: off by default");
+        let mut line = Line::new();
+        format_value(RowId::Housing, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Off");
+
+        let e = adjust(RowId::Housing, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed);
+        assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true));
+        assert!(toggle_value(RowId::Housing, &cfg, edit.view));
+
+        // The hood view edits its own dash.
+        edit.view = View::Hood;
+        cfg.bonnet_hud_style = ClusterTheme::ValkyrieLmp1;
+        assert!(
+            toggle_value(RowId::Housing, &cfg, edit.view),
+            "ValkyrieLmp1: on by default"
+        );
+        adjust(RowId::Housing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
+        assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
+        assert_eq!(label(RowId::Housing, &fit), "Housing");
+        assert_eq!(kind(RowId::Housing, &fit), RowKind::Toggle);
+    }
+
+    #[test]
     fn cluster_carousel_writes_the_edited_view() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
-        cfg.cockpit_hud_style = "LiquidGlass".into();
+        cfg.cockpit_hud_style = ClusterTheme::LiquidGlass;
         adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cfg.cockpit_hud_style, "WindshieldHud");
-        assert_eq!(cfg.cockpit_hud_style_typed, ClusterTheme::WindshieldHud);
+        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::WindshieldHud);
         edit.view = View::Chase;
         assert_eq!(
             theme_for_view(&cfg, View::Chase),
@@ -1251,7 +1163,7 @@ mod tests {
         adjust(RowId::Cluster, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(theme_for_view(&cfg, View::Chase), ClusterTheme::LiquidGlass);
         assert_eq!(theme_for_view(&cfg, View::Cockpit), ClusterTheme::WindshieldHud);
-        // Every theme round-trips through its config name.
+        // Every theme can be set and read back.
         for t in ClusterTheme::all() {
             set_theme_for_view(&mut cfg, View::Hood, *t);
             assert_eq!(theme_for_view(&cfg, View::Hood), *t);
@@ -1291,18 +1203,14 @@ mod tests {
         edit.view = View::Chase;
         adjust(RowId::ClusterHeight, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.chase_height_offset_px, -4.0);
-        assert!(
-            !cfg.extra.contains_key("ClusterHeightOffsetPx"),
-            "the old free-form key is gone"
-        );
 
-        // The chase cluster goes to the typed key the render loop reads.
+        // The chase cluster goes to the typed key the render loop reads, and survives a save.
         set_theme_for_view(&mut cfg, View::Chase, ClusterTheme::RetroCyber);
-        assert_eq!(cfg.chase_hud_style, "RetroCyber");
-        assert!(!cfg.extra.contains_key("ChaseHudStyle"));
+        assert_eq!(cfg.chase_hud_style, Some(ClusterTheme::RetroCyber));
+        assert_eq!(saved_and_loaded(&cfg), cfg);
 
         // The camera patch switch drives the notice under the camera rows.
-        assert!(!toggle_value(RowId::CameraPatch, &cfg), "off by default");
+        assert!(!toggle_value(RowId::CameraPatch, &cfg, View::Cockpit), "off by default");
         adjust(RowId::FovCockpit, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(help(RowId::FovCockpit, &edit), Some(CameraApply::PatchOff.notice()));
         assert!(adjust(RowId::CameraPatch, 1, 1, &mut cfg, &mut edit, &mut fit).changed);
@@ -1348,20 +1256,25 @@ mod tests {
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
         edit.load_colours(&cfg);
-        cfg.color_mode = "AutoBrand".into();
+        cfg.color_mode = ColorMode::AutoBrand;
         adjust(RowId::ColourMode, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cfg.color_mode, "Custom");
+        assert_eq!(cfg.color_mode, ColorMode::Custom);
         assert!(rows(Tab::Colour, ctx(&cfg, &edit)).as_slice().contains(&RowId::Hue));
         adjust(RowId::Preset, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.primary_hex, PRESETS[1].hex[0]);
         adjust(RowId::Hue, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_ne!(cfg.primary_hex, PRESETS[1].hex[0]);
         adjust(RowId::ColourMode, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cfg.color_mode, "Random");
+        assert_eq!(cfg.color_mode, ColorMode::Random);
         adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(toggle_value(RowId::PaletteLock, &cfg));
+        assert!(toggle_value(RowId::PaletteLock, &cfg, View::Cockpit));
         adjust(RowId::PaletteLock, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(cfg.extra.get(KEY_SEED).is_none());
+        assert_eq!(cfg.palette_seed, None);
+        // A config in Brand mode shows as Factory, and stepping from it leaves Brand.
+        cfg.color_mode = ColorMode::Brand;
+        assert_eq!(ColourMode::of(&cfg), ColourMode::Factory);
+        adjust(RowId::ColourMode, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.color_mode, ColorMode::Custom);
     }
 
     #[test]
@@ -1369,17 +1282,52 @@ mod tests {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
-        assert!(show_logo(&cfg));
+        assert!(cfg.show_logo);
         adjust(RowId::ShowLogo, -1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(!show_logo(&cfg));
+        assert!(!cfg.show_logo);
         assert!(adjust(RowId::CustomName, 1, 1, &mut cfg, &mut edit, &mut fit).keyboard);
         assert!(!adjust(RowId::CustomName, -1, 1, &mut cfg, &mut edit, &mut fit).keyboard);
         assert!(adjust(RowId::OsdButton, 1, 1, &mut cfg, &mut edit, &mut fit).remap);
         edit.fonts = vec!["Saira Condensed".into(), "Michroma".into()];
         adjust(RowId::Font, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cluster_font(&cfg), Some("Saira Condensed"));
+        assert_eq!(cfg.cluster_font.as_deref(), Some("Saira Condensed"));
         adjust(RowId::Font, -1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cluster_font(&cfg), None);
+        assert_eq!(cfg.cluster_font, None);
+    }
+
+    #[test]
+    fn units_shift_point_and_limiter_rows_edit_typed_fields() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let mut line = Line::new();
+        adjust(RowId::SpeedUnit, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.speed_unit, SpeedUnit::Kmh);
+        format_value(RowId::SpeedUnit, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "km/h");
+        assert_eq!(cfg.power_unit, PowerUnit::Hp, "the power unit is its own setting");
+        adjust(RowId::PowerUnit, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.power_unit, PowerUnit::Kw);
+        adjust(RowId::LimiterStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(cfg.reduced_flash);
+
+        assert_eq!(cfg.shift_point_pct, None);
+        assert!((slider_value(RowId::ShiftPoint, ctx(&cfg, &edit)) - 97.0).abs() < 1e-3);
+        adjust(RowId::ShiftPoint, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.shift_point_pct, Some(0.96), "one step down from 97%");
+        assert!(
+            cfg.extra.is_empty(),
+            "nothing lands in the untyped keys: {:?}",
+            cfg.extra
+        );
+        // What the rows wrote is what a save and a load give back.
+        assert_eq!(saved_and_loaded(&cfg), cfg);
+    }
+
+    /// `cfg` written as the saver writes it and loaded again.
+    fn saved_and_loaded(cfg: &AppConfig) -> AppConfig {
+        let text = serde_json::to_string_pretty(cfg).expect("serialises");
+        AppConfig::from_json_str(&text).expect("loads")
     }
 
     #[test]

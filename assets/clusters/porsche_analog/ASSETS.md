@@ -1,19 +1,99 @@
 # PorscheAnalog assets
 
-Built by `cargo run --release -p asset-forge -- build --set porsche_analog` (recipe: `tools/asset-forge/src/recipes/porsche_analog.rs`; the face band uses the asset pipeline v2 hero library). The shared ledger (`assets/ASSETS.md`, `assets/assets.json`) carries the same rows. Every physical part of the cluster is one of these renders; vectors carry only live data (needle motion and lume, digits, ticks and numerals, the screen dials, which are display graphics on the real car too). Each file has a procedural fallback when it is missing.
+Built by `cargo run --release -p asset-forge -- --masters porsche_analog build --set porsche_analog` (recipe `tools/asset-forge/src/recipes/porsche_analog.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural fallback for every file that is missing.
 
-| File | Tool | Recipe + seed | Size | Used for | Fallback |
-|---|---|---|---|---|---|
-| `bezel_ring.png` | Blender 5.3 Cycles | `LATHE` + `BEZEL`: lathed ring (polished 45° inner chamfer, concentric-brushed crown, polished outer band: the 992's smooth ring), one directional key at the rest light over a dim studio, seed 7301; post: straight alpha, 99th percentile at 72% | 1024² | The tach bezel, through annulus clip tiles | the shared `Bezel::TitaniumRing` |
-| `sunray_face.png` | Blender 5.3 Cycles + ComfyUI detail pass | `SUNRAY_FACE` (black-anodised metal, anisotropic radial brushing, micro-striations, grain bump, key at the rest light), seed 7301, then `hero::texture::detail_pass` (SDXL refiner over the beauty, denoise 0.38, seed 7307, prompt in the recipe); post: normalised, Reinhard knee 0.45 | 2048² | The tach's opaque cavity (peak 32% on screen), turned with the virtual light so the flash swings with lateral G | black cavity + `sunburst()` wedges |
-| `face_band.png` | Blender 5.3 Cycles (hero library) | `face_band`: `hero::Scene` with the sunray face, an emissive band R 204–216 in the scale ring, the polished bezel and the collar, emission pass only (lights off); post: the band's scatter through the face (two wide box blurs, gain 0.6), normalised, knee 0.2 | 500² | The rev / shift lights back-lit in the face: each of 15 cells adds its wedge (band + scatter) in its graded colour at its LED level | flat vector arcs in the cell colours |
-| `hub_collar.png` | Blender 5.3 Cycles | `LATHE` + `COLLAR_RENDER`: lathed polished-steel collar, half-round profile, seed 7301; post: straight alpha, 99th percentile at 80% | 512² | The collar round the R 96 hub lens, and the needle's boss where it leaves the hub | 35% steel bearing ring + lit rim |
-| `needle_plus.png`, `needle_minus.png` | Blender 5.3 Cycles | `NEEDLE`: the slim dauphine blade in 3D (root 5.5, shoulder 7.5 at 22, length 116 px), lit from either side, seed 7301; post: straight alpha, 99th percentile at 95% | 1024 × 197 | The tach needle, cross-faded by the facets' n·L, under the live lume, lit tip and a 9 px shadow | two flat vector facets |
-| `crystal.png` | Blender 5.3 Cycles | `CRYSTAL`: domed sapphire (IOR 1.77) over a black dial, one soft windscreen light, seed 7301; post: normalised, disc mask, knee 0.12 | 1024² | The tach crystal (26%), added in its outer band | none |
-| `display_glass.png` | Blender 5.3 Cycles | `DISPLAY_GLASS`: a bevelled cover-glass slab (IOR 1.52) over a black TFT, perspective camera, one long soft strip above the top edge, dim studio, seed 7301; post: normalised, knee 0.12 | 1124 × 908 | Both flanking panes' cover glass (50%): a thin top-edge reflection and a lit bevel, the TFT stays black | none (black panes) |
-| `sapphire_reflection.png` | ComfyUI (SDXL base 1.0 + 4x-UltraSharp) | `workflows/sdxl_plate.json`, seed 7303, prompt in the recipe; post: blacks crushed, normalised, γ 2.2, disc mask | 1024² | The studio the hub dome reflects, in its rim band (R 88–95), under the rim glint | rim glint and crescents only |
-| `alcantara.png` | ComfyUI (SDXL base 1.0 + 4x-UltraSharp) | `workflows/sdxl_plate.json`, seed 7306 (black Race-Tex suede, prompt in the recipe); post: seamless, wrap-around high-pass to one grain deviation, 99th percentile at 42% | 1024², tiled | Source of the Race-Tex trim | — |
-| `leather.png` | ComfyUI (SDXL base 1.0 + 4x-UltraSharp) | `workflows/sdxl_plate.json`, seed 7305 (black nappa, prompt in the recipe); post: seamless, high-pass, 99th percentile at 38% | 1024², tiled | Source of the leather trim | — |
-| `surround_racetex.png`, `surround_leather.png` | asset-forge bake from the tiles above | `surround`: an 8 px trimmed edge round each display pane, cabin light, sheen (leather), rolled edges at the rest light, a seam groove and the edge's shadow on the glass | 1272 × 492 | The panes' surround in the user's trim (config `PorscheAnalogTrim`: `RaceTex` default, `Leather`) | a procedural edge in the trim's tone |
+## Runtime files (in git)
 
-Licences: Blender renders and the bakes are MIT (asset-forge); the SDXL outputs are CreativeML Open RAIL++-M (SDXL), MIT for the recipe.
+| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |
+|---|---|---|---|---|---|---|
+| (no runtime file: rendered into the tube sprites) | seamless dial texture | 4096x4096 | master | comfyui:porsche_analog::DIAL_GRAIN (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=70701 prompt="extreme macro photograph of matte black powder coat paint, fine uniform orange peel texture with tiny soft pigment flecks, a completely flat painted surface filling the whole frame, top-down, even soft diffuse light, seamless tileable texture, physically based material scan" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of every dial face in the Blender scenes (one repeat per 768 px). Master `porsche_analog_dial_grain_neutral_580672d04e70.png` |
+| `tach_0.png` | rev counter: graphite-titanium bezel with the shift ring's 11 smoked lenses, raised scale ring, darker spun inner zone; key at -135° (sRGB, straight alpha) | 512x512 | 158 KB | blender:hero (porsche_analog::tach, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `tach/beauty_0.png` |
+| `tach_1.png` | rev counter: graphite-titanium bezel with the shift ring's 11 smoked lenses, raised scale ring, darker spun inner zone; key at -160° (sRGB, straight alpha) | 512x512 | 161 KB | blender:hero (porsche_analog::tach, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `tach/beauty_1.png` |
+| `tach_2.png` | rev counter: graphite-titanium bezel with the shift ring's 11 smoked lenses, raised scale ring, darker spun inner zone; key at -110° (sRGB, straight alpha) | 512x512 | 156 KB | blender:hero (porsche_analog::tach, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `tach/beauty_2.png` |
+| `side_0.png` | side tube (speed and G): graphite-titanium bezel, raised scale ring, dial well; key at -135° (sRGB, straight alpha) | 384x384 | 93 KB | blender:hero (porsche_analog::side, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `side/beauty_0.png` |
+| `side_1.png` | side tube (speed and G): graphite-titanium bezel, raised scale ring, dial well; key at -160° (sRGB, straight alpha) | 384x384 | 94 KB | blender:hero (porsche_analog::side, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `side/beauty_1.png` |
+| `side_2.png` | side tube (speed and G): graphite-titanium bezel, raised scale ring, dial well; key at -110° (sRGB, straight alpha) | 384x384 | 92 KB | blender:hero (porsche_analog::side, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `side/beauty_2.png` |
+| `far_0.png` | outer tube (power and boost): graphite-titanium bezel and dial; key at -135° (sRGB, straight alpha) | 232x232 | 41 KB | blender:hero (porsche_analog::far, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `far/beauty_0.png` |
+| `far_1.png` | outer tube (power and boost): graphite-titanium bezel and dial; key at -160° (sRGB, straight alpha) | 232x232 | 42 KB | blender:hero (porsche_analog::far, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `far/beauty_1.png` |
+| `far_2.png` | outer tube (power and boost): graphite-titanium bezel and dial; key at -110° (sRGB, straight alpha) | 232x232 | 41 KB | blender:hero (porsche_analog::far, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `far/beauty_2.png` |
+| `hub_0.png` | the satin black-chrome domed hub cap over the needle's pivot; 48 px square; key at -135° (sRGB, straight alpha) | 48x48 | 3 KB | blender:hero (porsche_analog::hub, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `hub/beauty_0.png` |
+| `hub_1.png` | the satin black-chrome domed hub cap over the needle's pivot; 48 px square; key at -160° (sRGB, straight alpha) | 48x48 | 3 KB | blender:hero (porsche_analog::hub, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `hub/beauty_1.png` |
+| `hub_2.png` | the satin black-chrome domed hub cap over the needle's pivot; 48 px square; key at -110° (sRGB, straight alpha) | 48x48 | 3 KB | blender:hero (porsche_analog::hub, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `hub/beauty_2.png` |
+| `window_0.png` | the gear window's machined graphite-titanium rim; 164 px square; key at -135° (sRGB, straight alpha) | 164x164 | 11 KB | blender:hero (porsche_analog::window, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `window/beauty_0.png` |
+| `window_1.png` | the gear window's machined graphite-titanium rim; 164 px square; key at -160° (sRGB, straight alpha) | 164x164 | 11 KB | blender:hero (porsche_analog::window, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `window/beauty_1.png` |
+| `window_2.png` | the gear window's machined graphite-titanium rim; 164 px square; key at -110° (sRGB, straight alpha) | 164x164 | 11 KB | blender:hero (porsche_analog::window, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `window/beauty_2.png` |
+| `needle_0.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at -135° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_0.png` |
+| `needle_1.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at -90° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_1.png` |
+| `needle_2.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at -45° (sRGB, straight alpha) | 24x236 | 2 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_2.png` |
+| `needle_3.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at 0° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_3.png` |
+| `needle_4.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at 45° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_4.png` |
+| `needle_5.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at 90° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_5.png` |
+| `needle_6.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at 135° (sRGB, straight alpha) | 24x236 | 2 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_6.png` |
+| `needle_7.png` | rev counter needle, white lacquer (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -206..30 round the pivot; key at 180° (sRGB, straight alpha) | 24x236 | 1 KB | blender:hero (porsche_analog::needle, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `needle/beauty_7.png` |
+| `pointer_0.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at -135° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_0.png` |
+| `pointer_1.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at -90° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_1.png` |
+| `pointer_2.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at -45° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_2.png` |
+| `pointer_3.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at 0° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_3.png` |
+| `pointer_4.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at 45° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_4.png` |
+| `pointer_5.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at 90° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_5.png` |
+| `pointer_6.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at 135° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_6.png` |
+| `pointer_7.png` | side-tube pointer, white lacquer (tinted), pointing up from the pivot; frame x -8..8, y -160..-122 round the pivot; key at 180° (sRGB, straight alpha) | 16x38 | 0 KB | blender:hero (porsche_analog::pointer, Cycles 192 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light (and, for a needle, with its angle). Master `pointer/beauty_7.png` |
+
+## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/porsche_analog/`)
+
+Copied by `--masters porsche_analog`: the Blender outputs into one sub-folder per job (`hero_porsche_analog_<stem>`), the ComfyUI master into `comfyui/`, and a `*_preview.png` beside each for the tracker.
+
+| Master | What it is |
+|---|---|
+| `porsche_analog_dial_grain.png` | dial grain (ComfyUI, seamless 4096 px) |
+| `porsche_analog_dial_grain_neutral_580672d04e70.png` | dial grain made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads |
+| `beauty_0.png` | tach, key -135° |
+| `beauty_1.png` | tach, key -160° |
+| `beauty_2.png` | tach, key -110° |
+| `normal.png` | tach, tangent-space normal (16-bit) |
+| `height.png` | tach, height (16-bit) |
+| `ao.png` | tach, ambient occlusion (16-bit) |
+| `beauty_0.png` | side, key -135° |
+| `beauty_1.png` | side, key -160° |
+| `beauty_2.png` | side, key -110° |
+| `normal.png` | side, tangent-space normal (16-bit) |
+| `height.png` | side, height (16-bit) |
+| `ao.png` | side, ambient occlusion (16-bit) |
+| `beauty_0.png` | far, key -135° |
+| `beauty_1.png` | far, key -160° |
+| `beauty_2.png` | far, key -110° |
+| `normal.png` | far, tangent-space normal (16-bit) |
+| `height.png` | far, height (16-bit) |
+| `ao.png` | far, ambient occlusion (16-bit) |
+| `beauty_0.png` | hub, key -135° |
+| `beauty_1.png` | hub, key -160° |
+| `beauty_2.png` | hub, key -110° |
+| `normal.png` | hub, tangent-space normal (16-bit) |
+| `height.png` | hub, height (16-bit) |
+| `beauty_0.png` | window, key -135° |
+| `beauty_1.png` | window, key -160° |
+| `beauty_2.png` | window, key -110° |
+| `normal.png` | window, tangent-space normal (16-bit) |
+| `height.png` | window, height (16-bit) |
+| `beauty_0.png` | needle, key -135° |
+| `beauty_1.png` | needle, key -90° |
+| `beauty_2.png` | needle, key -45° |
+| `beauty_3.png` | needle, key 0° |
+| `beauty_4.png` | needle, key 45° |
+| `beauty_5.png` | needle, key 90° |
+| `beauty_6.png` | needle, key 135° |
+| `beauty_7.png` | needle, key 180° |
+| `normal.png` | needle, tangent-space normal (16-bit) |
+| `height.png` | needle, height (16-bit) |
+| `beauty_0.png` | pointer, key -135° |
+| `beauty_1.png` | pointer, key -90° |
+| `beauty_2.png` | pointer, key -45° |
+| `beauty_3.png` | pointer, key 0° |
+| `beauty_4.png` | pointer, key 45° |
+| `beauty_5.png` | pointer, key 90° |
+| `beauty_6.png` | pointer, key 135° |
+| `beauty_7.png` | pointer, key 180° |
+| `normal.png` | pointer, tangent-space normal (16-bit) |
+| `height.png` | pointer, height (16-bit) |
+
+50 preview(s) written.

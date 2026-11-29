@@ -1,9 +1,11 @@
 //! The GPU side of the kit: pipelines, work targets and the frame graph.
 //!
 //! A frame is: one upload (every instance, paint, clip, point and uniform packed into a single
-//! buffer write), then per layer segment an optional backdrop snapshot and blur, the instanced
-//! shape pass (scene + emissive targets, depth for meshes), an optional layer blur and
-//! composite, then bloom (dual-filter Kawase) and the resolve into the caller's target.
+//! buffer write), the pool pass when the frame has pools (`Kit::set_pools`: soft black written
+//! into the scene before anything is drawn over it), then per layer segment an optional backdrop
+//! snapshot and blur, the instanced shape pass (scene + emissive targets, depth for meshes), an
+//! optional layer blur and composite, then bloom (dual-filter Kawase, one compute pass) and the
+//! resolve into the caller's target.
 //!
 //! All work targets are sized to the **work rectangle** (the union of what was drawn, plus the
 //! bloom margin), not the screen, so a cluster costs what it covers.
@@ -12,6 +14,7 @@ use crate::images::Images;
 use crate::math::Rect;
 use crate::mesh::Meshes;
 use crate::paint::BlendMode;
+use crate::pool::{Pool, PoolBlock, MAX_POOLS};
 use crate::scene::{
     DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
 };
@@ -19,6 +22,8 @@ use crate::text::{Fonts, ATLAS_WIDTH};
 use bytemuck::{Pod, Zeroable};
 use std::collections::HashMap;
 use std::mem::size_of;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Format of the linear scene, emissive and layer targets.
@@ -41,10 +46,15 @@ pub(crate) const ADD_BLEND: wgpu::BlendState = wgpu::BlendState {
 
 /// Pyramid levels for blur and bloom (1/2 .. 1/32 resolution).
 const PYRAMID_LEVELS: u32 = 5;
+/// Texels past a bloom dispatch's viewport that it writes as zero: as far as a bilinear tap
+/// clamped to `src_max` reaches past the viewport, with the pyramid's rounding (see `bloom`).
+const BLOOM_MARGIN: u32 = 2;
 /// Uniform slot stride (WebGPU's minimum dynamic offset alignment).
 const SLOT: u64 = 256;
 /// Most post passes per frame.
 const MAX_POST: usize = 96;
+/// Backdrop frost below this sigma (device px) skips the blurred copy: glass in that layer is clear.
+const MIN_FROST_PX: f32 = 0.25;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
@@ -86,6 +96,7 @@ struct Offsets {
     paints: u64,
     clips: u64,
     points: u64,
+    pools: u64,
 }
 
 fn align(v: u64) -> u64 {
@@ -98,8 +109,57 @@ const INSTANCES_CAP: u64 = (size_of::<Instance>() * MAX_INSTANCES) as u64;
 const PAINTS_CAP: u64 = (size_of::<GpuPaint>() * MAX_PAINTS) as u64;
 const CLIPS_CAP: u64 = (size_of::<GpuClip>() * MAX_CLIPS) as u64;
 const POINTS_CAP: u64 = (8 * MAX_POINTS) as u64;
+/// The pool pass's uniform block takes one slot.
+const POOLS_CAP: u64 = SLOT;
 /// Upload buffer size: every region at capacity, aligned (the worst-case offsets plus sizes).
-const UPLOAD_SIZE: u64 = GLOBALS_CAP + POST_CAP + INSTANCES_CAP + PAINTS_CAP + CLIPS_CAP + POINTS_CAP + 8 * SLOT;
+const UPLOAD_SIZE: u64 =
+    GLOBALS_CAP + POST_CAP + INSTANCES_CAP + PAINTS_CAP + CLIPS_CAP + POINTS_CAP + POOLS_CAP + 8 * SLOT;
+
+/// Host-visible staging buffers for the frame upload, reused frame after frame. `Queue::write_buffer`
+/// creates (and later frees) a staging buffer on every call and submits it in a command list of its
+/// own; a ring slot is mapped once, written, unmapped, copied into the upload buffer at the start of
+/// the frame's own command buffer, and mapped again after the frame is submitted.
+const STAGING_SLOTS: usize = 3;
+
+/// A slot is mapped and free to write.
+const SLOT_READY: u8 = 0;
+/// A slot was written and unmapped for this frame; it waits for [`Renderer::frame_submitted`].
+const SLOT_WRITTEN: u8 = 1;
+/// A slot's `map_async` is pending (its frame is on the GPU).
+const SLOT_MAPPING: u8 = 2;
+/// A slot's map failed (device lost); it is never used again.
+const SLOT_LOST: u8 = 3;
+
+#[derive(Debug)]
+struct StagingSlot {
+    buffer: wgpu::Buffer,
+    /// One of the `SLOT_*` states. The map callback sets it from the thread that polls the device.
+    state: Arc<AtomicU8>,
+}
+
+impl StagingSlot {
+    fn new(device: &wgpu::Device) -> Self {
+        Self {
+            buffer: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("fh6-kit upload staging"),
+                size: UPLOAD_SIZE,
+                usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: true,
+            }),
+            state: Arc::new(AtomicU8::new(SLOT_READY)),
+        }
+    }
+
+    fn state(&self) -> u8 {
+        self.state.load(Ordering::Acquire)
+    }
+}
+
+/// The bytes a frame copies from its staging slot: everything before the post parameters, and the
+/// post parameters at capacity (they are pushed while passes are recorded, after the copy).
+fn staged_len(post_offset: u64) -> u64 {
+    (post_offset + POST_CAP).min(UPLOAD_SIZE)
+}
 
 /// A texture with views of each mip and of the whole chain.
 #[derive(Debug)]
@@ -203,8 +263,23 @@ impl Targets {
                 rt | U::COPY_DST,
             ),
             depth: Tex::new(device, "fh6-kit depth", cap, DEPTH_FORMAT, 1, U::RENDER_ATTACHMENT),
-            pyr: Tex::new(device, "fh6-kit pyramid", half, SCENE_FORMAT, PYRAMID_LEVELS, rt),
-            tmp: Tex::new(device, "fh6-kit pyramid tmp", half, SCENE_FORMAT, PYRAMID_LEVELS, rt),
+            // STORAGE_BINDING: the bloom chain writes these from compute (`shaders/bloom.wgsl`).
+            pyr: Tex::new(
+                device,
+                "fh6-kit pyramid",
+                half,
+                SCENE_FORMAT,
+                PYRAMID_LEVELS,
+                rt | U::STORAGE_BINDING,
+            ),
+            tmp: Tex::new(
+                device,
+                "fh6-kit pyramid tmp",
+                half,
+                SCENE_FORMAT,
+                PYRAMID_LEVELS,
+                rt | U::STORAGE_BINDING,
+            ),
             bpyr: Tex::new(
                 device,
                 "fh6-kit backdrop pyramid",
@@ -249,9 +324,9 @@ pub struct FrameStats {
     pub cpu: Duration,
     /// Shape instances drawn.
     pub instances: u32,
-    /// Draw calls issued (shapes + meshes + post passes).
+    /// Draw calls issued (shapes + meshes + post passes), counting each bloom dispatch as one.
     pub draw_calls: u32,
-    /// Render passes recorded.
+    /// Render and compute passes recorded (bloom is one compute pass).
     pub passes: u32,
     /// Work rectangle area in pixels.
     pub work_pixels: u64,
@@ -259,12 +334,66 @@ pub struct FrameStats {
     pub dropped: u32,
 }
 
+/// What a timed pass drew.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum GpuPassKind {
+    /// A layer segment's shapes.
+    Shapes,
+    /// A layer segment that samples a backdrop: copied before the pass, or cleared when nothing
+    /// was drawn before it.
+    GlassShapes,
+    /// The resolve into the caller's target.
+    Resolve,
+}
+
+impl GpuPassKind {
+    /// A short name for reports.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Shapes => "shapes",
+            Self::GlassShapes => "glass shapes",
+            Self::Resolve => "resolve",
+        }
+    }
+}
+
+/// One pass of the last frame on the GPU, from the pass timeline ([`crate::Kit::set_gpu_timeline`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct GpuPassTime {
+    /// What ran.
+    pub kind: GpuPassKind,
+    /// The layer segment a shapes pass drew (0 for the resolve).
+    pub segment: u32,
+    /// When the pass began, from the start of the frame's first pass.
+    pub start: Duration,
+    /// When the pass ended, from the start of the frame's first pass. The gap to the next pass's
+    /// start holds what ran between them: barriers, a backdrop copy, blur or bloom passes.
+    pub end: Duration,
+}
+
+/// Timestamps one frame can write: the frame's begin (the first pass) and end (the resolve), and
+/// with the pass timeline on, the first pass's end, a begin and an end for every later shapes pass
+/// and the resolve's begin (at most 2 + 2 x segments).
+const TIMER_QUERIES: u32 = 2 + 2 * MAX_SEGMENTS as u32;
+
 #[derive(Debug)]
 struct GpuTimer {
     set: wgpu::QuerySet,
     resolve: wgpu::Buffer,
     readback: wgpu::Buffer,
     period_ns: f32,
+}
+
+/// A pass of the pass timeline: its name, segment and timestamp indices.
+#[derive(Debug, Clone, Copy)]
+struct TimelineMark {
+    kind: GpuPassKind,
+    segment: u32,
+    begin: u32,
+    end: u32,
 }
 
 #[derive(Debug)]
@@ -282,14 +411,23 @@ pub(crate) struct Renderer {
     post_layout: wgpu::PipelineLayout,
     post_module: wgpu::ShaderModule,
     down: wgpu::RenderPipeline,
-    up: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
+    /// The bloom chain as compute (`shaders/bloom.wgsl`): one pass, one dispatch per level.
+    bloom_bgl: wgpu::BindGroupLayout,
+    bloom_down: wgpu::ComputePipeline,
+    bloom_up: wgpu::ComputePipeline,
     composite: wgpu::RenderPipeline,
     resolve: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
+    /// The pool pass (`shaders/pool.wgsl`): its pipeline and its one bind group, on `upload`.
+    pool_pipeline: wgpu::RenderPipeline,
+    pool_group: wgpu::BindGroup,
     upload: wgpu::Buffer,
     staging: Vec<u8>,
+    /// Reused staging buffers for `upload` (see [`STAGING_SLOTS`]).
+    staging_ring: [StagingSlot; STAGING_SLOTS],
     sampler: wgpu::Sampler,
     sampler_rep: wgpu::Sampler,
+    sampler_aniso: wgpu::Sampler,
     atlas: Tex,
     atlas_generation: u32,
     world_dummy: Tex,
@@ -297,12 +435,23 @@ pub(crate) struct Renderer {
     targets: Option<Targets>,
     shape_group: Option<wgpu::BindGroup>,
     post_groups: HashMap<(V, V), wgpu::BindGroup>,
+    /// Bloom dispatch groups by (source, base, destination).
+    bloom_groups: HashMap<(V, V, V), wgpu::BindGroup>,
     pub(crate) meshes: Meshes,
     timer: Option<GpuTimer>,
     timing_enabled: bool,
+    /// Every pass is timed, not only the whole frame (benches).
+    timeline_enabled: bool,
+    /// The passes the last frame timed, and how many timestamps it wrote.
+    timeline: Vec<TimelineMark>,
+    queries_used: u32,
     bloom_enabled: bool,
     /// Premultiplied black floor under the whole target (0 = none), see `Kit::set_underlay`.
     underlay: f32,
+    /// The frame's pools (`Kit::set_pools`): the first `pool_count` are set, and all of them
+    /// are visible.
+    pools: [Pool; MAX_POOLS],
+    pool_count: usize,
     globals: Vec<Globals>,
     post: Vec<PostParams>,
     started: Stamp,
@@ -387,6 +536,7 @@ impl Renderer {
                 tex_entry(7),
                 sampler_entry(8),
                 sampler_entry(9),
+                sampler_entry(10),
             ],
         });
         let shape_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -516,7 +666,7 @@ impl Renderer {
         let post_pipe =
             |entry: &str, format, blend| make_post(device, &post_layout, &post_module, entry, format, blend);
         let down = post_pipe("fs_down", SCENE_FORMAT, None);
-        let up = post_pipe("fs_up", SCENE_FORMAT, None);
+        let (bloom_bgl, bloom_down, bloom_up) = make_bloom(device);
         let blur = post_pipe("fs_blur", SCENE_FORMAT, None);
         let composite = post_pipe(
             "fs_composite",
@@ -533,6 +683,7 @@ impl Renderer {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let (pool_pipeline, pool_group) = make_pools(device, &upload);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("fh6-kit linear clamp"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -547,6 +698,15 @@ impl Renderer {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..Default::default()
+        });
+        // Environment maps are minified very unevenly across a bevel (`shape.wgsl`, section 7).
+        let sampler_aniso = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("fh6-kit anisotropic clamp"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
             ..Default::default()
         });
         let atlas = Tex::new(
@@ -591,17 +751,17 @@ impl Renderer {
                 set: device.create_query_set(&wgpu::QuerySetDescriptor {
                     label: Some("fh6-kit gpu timer"),
                     ty: wgpu::QueryType::Timestamp,
-                    count: 2,
+                    count: TIMER_QUERIES,
                 }),
                 resolve: device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("fh6-kit timer resolve"),
-                    size: 16,
+                    size: u64::from(TIMER_QUERIES) * 8,
                     usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
                     mapped_at_creation: false,
                 }),
                 readback: device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("fh6-kit timer readback"),
-                    size: 16,
+                    size: u64::from(TIMER_QUERIES) * 8,
                     usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 }),
@@ -614,14 +774,20 @@ impl Renderer {
             post_layout,
             post_module,
             down,
-            up,
             blur,
+            bloom_bgl,
+            bloom_down,
+            bloom_up,
             composite,
             resolve: Vec::with_capacity(2),
+            pool_pipeline,
+            pool_group,
             upload,
             staging: Vec::with_capacity(UPLOAD_SIZE as usize),
+            staging_ring: std::array::from_fn(|_| StagingSlot::new(device)),
             sampler,
             sampler_rep,
+            sampler_aniso,
             atlas,
             atlas_generation: 0,
             world_dummy,
@@ -629,11 +795,17 @@ impl Renderer {
             targets: None,
             shape_group: None,
             post_groups: HashMap::with_capacity(64),
+            bloom_groups: HashMap::with_capacity(2 * PYRAMID_LEVELS as usize),
             meshes: Meshes::new(device, DEPTH_FORMAT),
             timer,
             timing_enabled: false,
+            timeline_enabled: false,
+            timeline: Vec::with_capacity(MAX_SEGMENTS + 1),
+            queries_used: 2,
             bloom_enabled: true,
             underlay: 0.0,
+            pools: [NO_POOL; MAX_POOLS],
+            pool_count: 0,
             globals: Vec::with_capacity(MAX_SEGMENTS),
             post: Vec::with_capacity(MAX_POST),
             started: Stamp::now(),
@@ -647,13 +819,37 @@ impl Renderer {
         self.underlay = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
     }
 
+    /// Sets the frame's pools (see `Kit::set_pools`): the visible ones, up to `MAX_POOLS`.
+    pub(crate) fn set_pools(&mut self, pools: &[Pool]) {
+        self.pool_count = 0;
+        for pool in pools.iter().filter(|p| p.is_visible()).take(MAX_POOLS) {
+            if let Some(slot) = self.pools.get_mut(self.pool_count) {
+                *slot = *pool;
+                self.pool_count += 1;
+            }
+        }
+    }
+
+    /// The frame's pools.
+    fn frame_pools(&self) -> &[Pool] {
+        self.pools.get(..self.pool_count).unwrap_or(&[])
+    }
+
     pub(crate) fn set_bloom(&mut self, on: bool) {
         self.bloom_enabled = on;
     }
 
     pub(crate) fn set_timing(&mut self, on: bool) -> bool {
         self.timing_enabled = on && self.timer.is_some();
+        self.timeline_enabled &= self.timing_enabled;
         self.timing_enabled
+    }
+
+    /// Times every pass, not only the whole frame (turns frame timing on with it).
+    pub(crate) fn set_timeline(&mut self, on: bool) -> bool {
+        let timing = self.set_timing(on || self.timing_enabled);
+        self.timeline_enabled = on && timing;
+        self.timeline_enabled
     }
 
     /// Sets (or clears) the refraction source: a view of the captured game frame and the target
@@ -661,6 +857,25 @@ impl Renderer {
     pub(crate) fn set_world(&mut self, world: Option<(wgpu::TextureView, Rect)>) {
         self.world = world.map(|(view, rect)| World { view, rect });
         self.shape_group = None;
+    }
+
+    /// Tells the renderer that the command buffer of its last [`Renderer::render`] was submitted
+    /// (or dropped), so the staging slot it used can be mapped again. Mapping a buffer that a
+    /// recorded but unsubmitted command buffer reads would fail that submit, so slots are only
+    /// recycled through this call; without it the renderer falls back to `Queue::write_buffer`
+    /// once every slot has been used.
+    pub(crate) fn frame_submitted(&mut self) {
+        for slot in &self.staging_ring {
+            if slot.state() != SLOT_WRITTEN {
+                continue;
+            }
+            slot.state.store(SLOT_MAPPING, Ordering::Release);
+            let state = Arc::clone(&slot.state);
+            slot.buffer.slice(..).map_async(wgpu::MapMode::Write, move |result| {
+                let next = if result.is_ok() { SLOT_READY } else { SLOT_LOST };
+                state.store(next, Ordering::Release);
+            });
+        }
     }
 
     pub(crate) fn has_world(&self) -> bool {
@@ -691,6 +906,7 @@ impl Renderer {
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
         self.post_groups.clear();
+        self.bloom_groups.clear();
     }
 
     fn upload_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, fonts: &mut Fonts) {
@@ -796,6 +1012,10 @@ impl Renderer {
                         binding: 9,
                         resource: wgpu::BindingResource::Sampler(&self.sampler_rep),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 10,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler_aniso),
+                    },
                 ],
             }));
         }
@@ -861,6 +1081,7 @@ impl Renderer {
         clear: bool,
         params: PostParams,
         post_base: u64,
+        scissor: Option<[u32; 4]>,
     ) {
         let Some(offset) = self.push_post(post_base, params) else {
             return;
@@ -871,7 +1092,6 @@ impl Renderer {
         };
         let pipeline = match pipe {
             PostPipe::Down => &self.down,
-            PostPipe::Up => &self.up,
             PostPipe::Blur => &self.blur,
             PostPipe::Composite => &self.composite,
         };
@@ -885,6 +1105,11 @@ impl Renderer {
         });
         let (vw, vh) = viewport;
         pass.set_viewport(0.0, 0.0, vw.max(1) as f32, vh.max(1) as f32, 0.0, 1.0);
+        // The clear above still covers the whole target, so texels outside the scissor read
+        // as zero in the next pass.
+        if let Some([x, y, w, h]) = scissor {
+            pass.set_scissor_rect(x, y, w, h);
+        }
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, group, &[offset]);
         pass.draw(0..3, 0..1);
@@ -899,7 +1124,8 @@ impl Renderer {
 
     /// Downsamples `src` (full resolution) to pyramid `level` of `chain`, then Gaussian-blurs it
     /// there with `sigma_px` (in full-resolution pixels). The result is in `chain` mip
-    /// `level - 1`.
+    /// `level - 1`. With `region` (work pixels, see [`blur_region`]) every pass writes only
+    /// that part of its mip; the rest of each mip is cleared to zero.
     #[allow(clippy::too_many_arguments)]
     fn blur_chain(
         &mut self,
@@ -913,6 +1139,7 @@ impl Renderer {
         work: (u32, u32),
         uv_max: [f32; 2],
         post_base: u64,
+        region: Option<[u32; 4]>,
     ) {
         let at = |m: u32| match chain {
             Chain::Pyr => V::Pyr(m),
@@ -940,10 +1167,12 @@ impl Renderer {
                 true,
                 params,
                 post_base,
+                region.map(|r| scissor_at(r, 2 << m, vp)),
             );
         }
         let m = level - 1;
         let vp = (work.0.div_ceil(2 << m), work.1.div_ceil(2 << m));
+        let clip = region.map(|r| scissor_at(r, 2 << m, vp));
         let sigma = (sigma_px / (1u32 << level) as f32).max(0.3);
         for (from, to, dir) in [(at(m), V::Tmp(m), [1.0, 0.0]), (V::Tmp(m), at(m), [0.0, 1.0])] {
             let params = PostParams {
@@ -966,11 +1195,53 @@ impl Renderer {
                 true,
                 params,
                 post_base,
+                clip,
             );
         }
     }
 
-    /// Dual-filter bloom of the emissive target: result in `Tmp(0)` (half resolution).
+    /// The bind group of one bloom dispatch: `src` and `base` sampled, `dst` written.
+    fn bloom_group(&mut self, device: &wgpu::Device, src: V, base: V, dst: V) {
+        if self.bloom_groups.contains_key(&(src, base, dst)) {
+            return;
+        }
+        let Some(t) = self.targets.as_ref() else { return };
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("fh6-kit bloom group"),
+            layout: &self.bloom_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.upload,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(size_of::<PostParams>() as u64),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(t.view(src)),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(t.view(base)),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(t.view(dst)),
+                },
+            ],
+        });
+        self.bloom_groups.insert((src, base, dst), group);
+    }
+
+    /// Dual-filter bloom of the emissive target: result in `Tmp(0)` (half resolution). One
+    /// compute pass: `PYRAMID_LEVELS` down dispatches, then `PYRAMID_LEVELS - 1` up dispatches,
+    /// each the same maths as the former render pass of that level (`shaders/bloom.wgsl`).
     fn bloom(
         &mut self,
         device: &wgpu::Device,
@@ -980,55 +1251,58 @@ impl Renderer {
         uv_max: [f32; 2],
         post_base: u64,
     ) {
-        for m in 0..PYRAMID_LEVELS {
+        const STEPS: usize = 2 * PYRAMID_LEVELS as usize - 1;
+        /// One dispatch: up (or down), its parameter offset, (src, base, dst) and the texels it
+        /// covers (the viewport and its zeroed margin).
+        type Step = (bool, u32, (V, V, V), (u32, u32));
+        let mut steps: [Option<Step>; STEPS] = [None; STEPS];
+        let downs = (0..PYRAMID_LEVELS).map(|m| {
             let from = if m == 0 { V::Emissive } else { V::Pyr(m - 1) };
-            let vp = (work.0.div_ceil(2 << m), work.1.div_ceil(2 << m));
-            let params = PostParams {
-                src_texel: self.texel(from),
-                src_max: uv_max,
-                dst_texel: self.texel(V::Pyr(m)),
-                ..zero_params()
-            };
-            self.post_pass(
-                device,
-                encoder,
-                stats,
-                PostPipe::Down,
-                from,
-                from,
-                V::Pyr(m),
-                vp,
-                true,
-                params,
-                post_base,
-            );
-        }
-        for m in (0..PYRAMID_LEVELS - 1).rev() {
+            (false, m, (from, from, V::Pyr(m)))
+        });
+        let ups = (0..PYRAMID_LEVELS - 1).rev().map(|m| {
             let from = if m == PYRAMID_LEVELS - 2 {
                 V::Pyr(m + 1)
             } else {
                 V::Tmp(m + 1)
             };
+            (true, m, (from, V::Pyr(m), V::Tmp(m)))
+        });
+        for (slot, (up, m, views)) in steps.iter_mut().zip(downs.chain(ups)) {
             let vp = (work.0.div_ceil(2 << m), work.1.div_ceil(2 << m));
             let params = PostParams {
-                src_texel: self.texel(from),
+                src_texel: self.texel(views.0),
                 src_max: uv_max,
-                dst_texel: self.texel(V::Tmp(m)),
+                dst_texel: self.texel(views.2),
+                // The bloom shaders read `origin` as the viewport, in destination texels.
+                origin: [vp.0 as f32, vp.1 as f32],
                 ..zero_params()
             };
-            self.post_pass(
-                device,
-                encoder,
-                stats,
-                PostPipe::Up,
-                from,
-                V::Pyr(m),
-                V::Tmp(m),
-                vp,
-                true,
-                params,
-                post_base,
-            );
+            let Some(offset) = self.push_post(post_base, params) else {
+                return;
+            };
+            self.bloom_group(device, views.0, views.1, views.2);
+            // The render passes cleared their whole target; the dispatch zeroes a margin of
+            // `BLOOM_MARGIN` texels round the viewport instead. Bilinear taps clamped to `src_max`
+            // reach at most that far past it, so stale texels of an earlier, larger work
+            // rectangle never bleed in.
+            let size = self.targets.as_ref().map_or(vp, |t| t.size(views.2));
+            let grid = ((vp.0 + BLOOM_MARGIN).min(size.0), (vp.1 + BLOOM_MARGIN).min(size.1));
+            *slot = Some((up, offset, views, grid));
+        }
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("fh6-kit bloom"),
+            timestamp_writes: None,
+        });
+        stats.passes += 1;
+        for (up, offset, views, grid) in steps.into_iter().flatten() {
+            let Some(group) = self.bloom_groups.get(&views) else {
+                continue;
+            };
+            pass.set_pipeline(if up { &self.bloom_up } else { &self.bloom_down });
+            pass.set_bind_group(0, group, &[offset]);
+            pass.dispatch_workgroups(grid.0.max(1).div_ceil(8), grid.1.max(1).div_ceil(8), 1);
+            stats.draw_calls += 1;
         }
     }
 
@@ -1060,14 +1334,25 @@ impl Renderer {
         let resolve_index = self.ensure_resolve(device, output_format);
         let (tw, th) = (target_size.0.max(1), target_size.1.max(1));
         let timer_on = self.timing_enabled && self.timer.is_some();
+        let timeline_on = timer_on && self.timeline_enabled;
+        self.timeline.clear();
+        // Indices 0 and 1 are the frame's begin and end; the timeline's own start at 2.
+        let mut next_query = 2_u32;
 
-        // Work rectangle: what was drawn (+ bloom margin), snapped to 16 px, inside the target.
+        // Work rectangle: what was drawn (+ bloom margin) and the pools, snapped to 16 px, inside
+        // the target.
         let mut bounds = scene.bounds;
         if bloom_on {
             bounds = bounds.expand(bloom_margin_px);
         }
+        if scene.draws.is_empty() {
+            bounds = Rect::EMPTY;
+        }
+        for pool in self.frame_pools() {
+            bounds = bounds.union(&pool.bounds());
+        }
         let b = bounds.intersect(&Rect::from_xywh(0.0, 0.0, tw as f32, th as f32));
-        let work = if b.is_empty() || scene.draws.is_empty() || opacity <= 0.0 {
+        let work = if b.is_empty() || opacity <= 0.0 {
             None
         } else {
             let x0 = ((b.min.x / 16.0).floor() * 16.0).max(0.0) as u32;
@@ -1094,6 +1379,7 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             }));
+            self.queries_used = 2;
             self.finish_timer(encoder);
             stats.passes = 1;
             stats.cpu = t0.elapsed();
@@ -1129,7 +1415,12 @@ impl Renderer {
             let mut g = base_globals;
             if let Some(s) = seg.backdrop_px {
                 g.backdrop_valid = 1.0;
-                g.backdrop_lod = (blur_level(s) - 1) as f32;
+                // A layer with no frost keeps only the sharp snapshot (lod -1 = no blurred copy).
+                g.backdrop_lod = if s >= MIN_FROST_PX {
+                    (blur_level(s) - 1) as f32
+                } else {
+                    -1.0
+                };
             }
             self.globals.push(g);
         }
@@ -1148,15 +1439,72 @@ impl Renderer {
             // The point list binding needs at least one element.
             self.staging.extend_from_slice(&[0u8; 8]);
         }
+        if self.pool_count > 0 {
+            let mut block = PoolBlock {
+                origin: [wx as f32, wy as f32],
+                count: self.pool_count as u32,
+                ..PoolBlock::zeroed()
+            };
+            for (slot, pool) in block.pools.iter_mut().zip(self.frame_pools()) {
+                *slot = pool.gpu();
+            }
+            offs.pools = push_region(&mut self.staging, bytemuck::bytes_of(&block));
+        }
         offs.post = align(self.staging.len() as u64);
         if !scene.meshes.is_empty() {
             self.meshes
                 .prepare(queue, &scene.meshes, [wx as f32, wy as f32], [ww as f32, wh as f32]);
         }
 
+        // The upload's copy goes first in the command buffer, before any pass reads it; the bytes
+        // land in the mapped slot at the end of the frame, before the buffer is submitted.
+        let staged = self.staging_ring.iter().position(|slot| slot.state() == SLOT_READY);
+        if let Some(i) = staged {
+            encoder.copy_buffer_to_buffer(&self.staging_ring[i].buffer, 0, &self.upload, 0, staged_len(offs.post));
+        }
+
         // ----- record -----------------------------------------------------------------------
-        let mut scene_cleared = false;
         let mut first_pass = true;
+        // The pools are the scene's first layer. Their pass clears the scene and writes them
+        // without blending, so the first shape pass loads the scene instead of clearing it.
+        let mut scene_cleared = false;
+        if self.pool_count > 0 {
+            if let Some(t) = self.targets.as_ref() {
+                let ts = self
+                    .timer
+                    .as_ref()
+                    .filter(|_| timer_on)
+                    .map(|tm| wgpu::RenderPassTimestampWrites {
+                        query_set: &tm.set,
+                        beginning_of_pass_write_index: Some(0),
+                        end_of_pass_write_index: None,
+                    });
+                first_pass = false;
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fh6-kit pools"),
+                    color_attachments: &[Some(color_attachment(&t.scene.full, true))],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: ts,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                stats.passes += 1;
+                pass.set_viewport(0.0, 0.0, ww as f32, wh as f32, 0.0, 1.0);
+                pass.set_pipeline(&self.pool_pipeline);
+                pass.set_bind_group(0, &self.pool_group, &[offs.pools as u32]);
+                for pool in self.frame_pools() {
+                    let Some([x, y, w, h]) = pool_scissor(pool.bounds(), (wx, wy), (ww, wh)) else {
+                        continue;
+                    };
+                    pass.set_scissor_rect(x, y, w, h);
+                    pass.draw(0..3, 0..1);
+                    stats.draw_calls += 1;
+                }
+                scene_cleared = true;
+            }
+        }
+        // The emissive target has no pools: the first shape pass clears it.
+        let mut emissive_cleared = false;
         for (si, seg) in scene.segments.iter().enumerate() {
             if let Some(sigma) = seg.backdrop_px {
                 let level = blur_level(sigma);
@@ -1172,23 +1520,31 @@ impl Renderer {
                             },
                         );
                     }
-                    self.blur_chain(
-                        device,
-                        encoder,
-                        &mut stats,
-                        V::Backdrop,
-                        Chain::Backdrop,
-                        level,
-                        sigma,
-                        (ww, wh),
-                        uv_max,
-                        offs.post,
-                    );
+                    if sigma >= MIN_FROST_PX {
+                        self.blur_chain(
+                            device,
+                            encoder,
+                            &mut stats,
+                            V::Backdrop,
+                            Chain::Backdrop,
+                            level,
+                            sigma,
+                            (ww, wh),
+                            uv_max,
+                            offs.post,
+                            None,
+                        );
+                    }
                 } else if let Some(t) = self.targets.as_ref() {
                     // Nothing is drawn yet, so the backdrop is empty. Cleared with render passes:
                     // `clear_texture` needs the optional CLEAR_TEXTURE feature (absent on WebGPU),
                     // which made a cluster whose first draw is its glass fail validation.
-                    for view in std::iter::once(&t.backdrop.full).chain(t.bpyr.mips.iter()) {
+                    let frosted = if sigma >= MIN_FROST_PX {
+                        t.bpyr.mips.as_slice()
+                    } else {
+                        &[]
+                    };
+                    for view in std::iter::once(&t.backdrop.full).chain(frosted) {
                         drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("fh6-kit clear backdrop"),
                             color_attachments: &[Some(color_attachment(view, true))],
@@ -1206,14 +1562,31 @@ impl Renderer {
                 break;
             };
             let Some(t) = self.targets.as_ref() else { break };
+            let (begin, end) = if timeline_on {
+                let begin = if first_pass { 0 } else { take_query(&mut next_query) };
+                let end = take_query(&mut next_query);
+                self.timeline.push(TimelineMark {
+                    kind: if seg.backdrop_px.is_some() {
+                        GpuPassKind::GlassShapes
+                    } else {
+                        GpuPassKind::Shapes
+                    },
+                    segment: si as u32,
+                    begin,
+                    end,
+                });
+                (Some(begin), Some(end))
+            } else {
+                (first_pass.then_some(0), None)
+            };
             let ts = self
                 .timer
                 .as_ref()
-                .filter(|_| timer_on && first_pass)
+                .filter(|_| timer_on && (first_pass || timeline_on))
                 .map(|tm| wgpu::RenderPassTimestampWrites {
                     query_set: &tm.set,
-                    beginning_of_pass_write_index: Some(0),
-                    end_of_pass_write_index: None,
+                    beginning_of_pass_write_index: begin,
+                    end_of_pass_write_index: end,
                 });
             first_pass = false;
             let dyn_offsets = [
@@ -1228,7 +1601,7 @@ impl Renderer {
                     label: Some("fh6-kit shapes"),
                     color_attachments: &[
                         Some(color_attachment(color_view, into_layer || !scene_cleared)),
-                        Some(color_attachment(&t.emissive.full, !scene_cleared)),
+                        Some(color_attachment(&t.emissive.full, !emissive_cleared)),
                     ],
                     depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                         view: &t.depth.full,
@@ -1301,8 +1674,16 @@ impl Renderer {
                 }
             }
             scene_cleared = true;
-            if into_layer {
-                let level = blur_level(seg.blur_px);
+            emissive_cleared = true;
+            // A blurred layer is blurred and composited only round what it drew (nothing when
+            // it drew nothing), not over the whole work rectangle.
+            let level = blur_level(seg.blur_px);
+            let region = if into_layer {
+                blur_region(seg.bounds, seg.blur_px, level, (wx, wy), (ww, wh))
+            } else {
+                None
+            };
+            if let Some(region) = region {
                 self.blur_chain(
                     device,
                     encoder,
@@ -1314,6 +1695,7 @@ impl Renderer {
                     (ww, wh),
                     uv_max,
                     offs.post,
+                    Some(region),
                 );
                 let src = V::Pyr(level - 1);
                 let params = PostParams {
@@ -1335,6 +1717,7 @@ impl Renderer {
                     false,
                     params,
                     offs.post,
+                    Some(scissor_at(region, 1, (ww, wh))),
                 );
             }
         }
@@ -1361,13 +1744,23 @@ impl Renderer {
         if let Some(offset) = self.push_post(offs.post, params) {
             self.post_group(device, V::Scene, base);
             if let Some(group) = self.post_groups.get(&(V::Scene, base)) {
+                let begin = timeline_on.then(|| {
+                    let begin = take_query(&mut next_query);
+                    self.timeline.push(TimelineMark {
+                        kind: GpuPassKind::Resolve,
+                        segment: 0,
+                        begin,
+                        end: 1,
+                    });
+                    begin
+                });
                 let ts = self
                     .timer
                     .as_ref()
                     .filter(|_| timer_on)
                     .map(|tm| wgpu::RenderPassTimestampWrites {
                         query_set: &tm.set,
-                        beginning_of_pass_write_index: None,
+                        beginning_of_pass_write_index: begin,
                         end_of_pass_write_index: Some(1),
                     });
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1388,6 +1781,8 @@ impl Renderer {
                 stats.draw_calls += 1;
             }
         }
+        debug_assert!(next_query <= TIMER_QUERIES, "{next_query} timestamps");
+        self.queries_used = next_query;
         self.finish_timer(encoder);
 
         // ----- the single upload ------------------------------------------------------------
@@ -1397,20 +1792,83 @@ impl Renderer {
             self.staging.extend_from_slice(bytemuck::bytes_of(p));
             self.staging.resize(at + SLOT as usize, 0);
         }
-        queue.write_buffer(&self.upload, 0, &self.staging);
+        match staged.and_then(|i| self.staging_ring.get(i)) {
+            Some(slot) => {
+                // The post parameters are capped at MAX_POST, so the bytes always fit the copy.
+                let len = self.staging.len().min(staged_len(offs.post) as usize);
+                let written = match slot.buffer.slice(..).get_mapped_range_mut() {
+                    Ok(mut mapped) => {
+                        mapped.slice(..len).copy_from_slice(&self.staging[..len]);
+                        true
+                    }
+                    Err(err) => {
+                        // A ready slot is mapped, so this does not happen. The copy is already
+                        // recorded and the buffer is not mapped, so the submit stays valid; this
+                        // one frame shows the slot's previous bytes, and the slot is retired.
+                        tracing::warn!(error = %err, "fh6-kit upload staging slot was not mapped; slot retired");
+                        false
+                    }
+                };
+                if written {
+                    slot.buffer.unmap();
+                    slot.state.store(SLOT_WRITTEN, Ordering::Release);
+                } else {
+                    slot.state.store(SLOT_LOST, Ordering::Release);
+                }
+            }
+            None => queue.write_buffer(&self.upload, 0, &self.staging),
+        }
         stats.cpu = t0.elapsed();
         stats
     }
 
     fn finish_timer(&self, encoder: &mut wgpu::CommandEncoder) {
         if let Some(t) = self.timer.as_ref().filter(|_| self.timing_enabled) {
-            encoder.resolve_query_set(&t.set, 0..2, &t.resolve, 0);
-            encoder.copy_buffer_to_buffer(&t.resolve, 0, &t.readback, 0, 16);
+            let used = self.queries_used.clamp(2, TIMER_QUERIES);
+            encoder.resolve_query_set(&t.set, 0..used, &t.resolve, 0);
+            encoder.copy_buffer_to_buffer(&t.resolve, 0, &t.readback, 0, u64::from(used) * 8);
         }
     }
 
     /// Reads the GPU time of the last submitted frame (blocks; benches and tests only).
     pub(crate) fn read_gpu_time(&self, device: &wgpu::Device) -> Option<Duration> {
+        self.read_timestamps(device, |ticks, to_time| {
+            let (a, b) = (*ticks.first()?, *ticks.get(1)?);
+            Some(to_time(b.saturating_sub(a)))
+        })
+    }
+
+    /// Reads every pass of the last frame when the pass timeline is on (blocks; benches only).
+    /// Times run from the start of the frame's first pass. The passes are those of the last
+    /// [`Renderer::render`], so read once after each render and its submit.
+    pub(crate) fn read_gpu_timeline(&self, device: &wgpu::Device) -> Option<Vec<GpuPassTime>> {
+        if !self.timeline_enabled {
+            return None;
+        }
+        self.read_timestamps(device, |ticks, to_time| {
+            let origin = *ticks.first()?;
+            let at = |i: u32| ticks.get(i as usize).map(|t| to_time(t.saturating_sub(origin)));
+            self.timeline
+                .iter()
+                .map(|m| {
+                    Some(GpuPassTime {
+                        kind: m.kind,
+                        segment: m.segment,
+                        start: at(m.begin)?,
+                        end: at(m.end)?,
+                    })
+                })
+                .collect()
+        })
+    }
+
+    /// Maps the timestamp readback of the last submitted frame and hands `f` its raw ticks and a
+    /// tick-to-time conversion.
+    fn read_timestamps<T>(
+        &self,
+        device: &wgpu::Device,
+        f: impl FnOnce(&[u64], &dyn Fn(u64) -> Duration) -> Option<T>,
+    ) -> Option<T> {
         let t = self.timer.as_ref().filter(|_| self.timing_enabled)?;
         let (tx, rx) = std::sync::mpsc::channel();
         t.readback.map_async(wgpu::MapMode::Read, .., move |r| {
@@ -1423,15 +1881,18 @@ impl Renderer {
             })
             .ok()?;
         rx.recv_timeout(Duration::from_secs(5)).ok()?.ok()?;
-        let ticks = {
+        let used = self.queries_used.clamp(2, TIMER_QUERIES) as usize;
+        let ticks: Vec<u64> = {
             let view = t.readback.get_mapped_range(..).ok()?;
-            let bytes: [u8; 16] = view.get(..16)?.try_into().ok()?;
-            let a = u64::from_le_bytes(bytes[..8].try_into().ok()?);
-            let b = u64::from_le_bytes(bytes[8..].try_into().ok()?);
-            b.saturating_sub(a)
+            view.get(..used * 8)?
+                .chunks_exact(8)
+                .map(|c| c.try_into().map_or(0, u64::from_le_bytes))
+                .collect()
         };
         t.readback.unmap();
-        Some(Duration::from_nanos((ticks as f64 * f64::from(t.period_ns)) as u64))
+        let period = f64::from(t.period_ns);
+        let to_time = |ticks: u64| Duration::from_nanos((ticks as f64 * period) as u64);
+        f(&ticks, &to_time)
     }
 }
 
@@ -1444,9 +1905,15 @@ enum Chain {
 #[derive(Debug, Clone, Copy)]
 enum PostPipe {
     Down,
-    Up,
     Blur,
     Composite,
+}
+
+/// The next free timestamp index, which it then takes.
+fn take_query(next: &mut u32) -> u32 {
+    let index = *next;
+    *next += 1;
+    index
 }
 
 fn zero_params() -> PostParams {
@@ -1476,6 +1943,90 @@ fn blur_level(sigma_px: f32) -> u32 {
     let s = sigma_px.max(0.5);
     ((s / 2.0).log2().ceil().max(1.0) as u32).min(PYRAMID_LEVELS)
 }
+
+/// The part of the work rectangle a blurred layer needs, in work pixels `[x0, y0, x1, y1]`:
+/// what it drew (`bounds`, target pixels, which already carry a 3 sigma spread) plus one more
+/// sigma and the reach of the pyramid's taps at `level`. `None` when it drew nothing inside the
+/// work rectangle at `origin` of size `work`.
+fn blur_region(bounds: Rect, sigma_px: f32, level: u32, origin: (u32, u32), work: (u32, u32)) -> Option<[u32; 4]> {
+    let reach = sigma_px.max(0.0) + 3.0 * (1u32 << level) as f32;
+    let r = bounds.expand(reach);
+    let x0 = (r.min.x - origin.0 as f32).floor().max(0.0);
+    let y0 = (r.min.y - origin.1 as f32).floor().max(0.0);
+    let x1 = (r.max.x - origin.0 as f32).ceil().min(work.0 as f32);
+    let y1 = (r.max.y - origin.1 as f32).ceil().min(work.1 as f32);
+    (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, x1 as u32, y1 as u32])
+}
+
+/// `region` (work pixels) in the texels of a mip at `scale` (1 = full resolution, 2 = half),
+/// rounded outward and kept inside `size`: `[x, y, width, height]` for a scissor rectangle.
+fn scissor_at(region: [u32; 4], scale: u32, size: (u32, u32)) -> [u32; 4] {
+    let scale = scale.max(1);
+    let x0 = (region[0] / scale).min(size.0);
+    let y0 = (region[1] / scale).min(size.1);
+    let x1 = region[2].div_ceil(scale).min(size.0);
+    let y1 = region[3].div_ceil(scale).min(size.1);
+    [x0, y0, x1.saturating_sub(x0), y1.saturating_sub(y0)]
+}
+
+/// A pool's bounds (target pixels) as a scissor rectangle `[x, y, width, height]` in the work
+/// rectangle at `origin` of size `work`, rounded outward. `None` when it lies outside.
+fn pool_scissor(bounds: Rect, origin: (u32, u32), work: (u32, u32)) -> Option<[u32; 4]> {
+    let x0 = (bounds.min.x - origin.0 as f32).floor().max(0.0);
+    let y0 = (bounds.min.y - origin.1 as f32).floor().max(0.0);
+    let x1 = (bounds.max.x - origin.0 as f32).ceil().min(work.0 as f32);
+    let y1 = (bounds.max.y - origin.1 as f32).ceil().min(work.1 as f32);
+    (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32])
+}
+
+/// The pool pass: its pipeline (no blending, the scene format) and its bind group, the pool
+/// block in `upload` at a dynamic offset (`shaders/pool.wgsl`).
+fn make_pools(device: &wgpu::Device, upload: &wgpu::Buffer) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fh6-kit pools"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("shaders/pool.wgsl").into()),
+    });
+    let size = wgpu::BufferSize::new(size_of::<PoolBlock>() as u64);
+    let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("fh6-kit pool layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: true,
+                min_binding_size: size,
+            },
+            count: None,
+        }],
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("fh6-kit pool pipeline layout"),
+        bind_group_layouts: &[Some(&bgl)],
+        immediate_size: 0,
+    });
+    let pipeline = make_post(device, &layout, &module, "fs_pools", SCENE_FORMAT, None);
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("fh6-kit pool group"),
+        layout: &bgl,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                buffer: upload,
+                offset: 0,
+                size,
+            }),
+        }],
+    });
+    (pipeline, group)
+}
+
+/// A pool slot that holds nothing.
+const NO_POOL: Pool = Pool::Ellipse {
+    center: crate::math::Vec2::ZERO,
+    radii: crate::math::Vec2::ZERO,
+    alpha: 0.0,
+};
 
 /// The caller's target, cleared to the premultiplied black underlay (`alpha` 0 = transparent).
 fn output_attachment(view: &wgpu::TextureView, alpha: f32) -> wgpu::RenderPassColorAttachment<'_> {
@@ -1509,6 +2060,75 @@ fn color_attachment(view: &wgpu::TextureView, clear: bool) -> wgpu::RenderPassCo
             store: wgpu::StoreOp::Store,
         },
     }
+}
+
+/// The bloom chain's layout and its two compute pipelines (`shaders/bloom.wgsl`).
+fn make_bloom(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::ComputePipeline, wgpu::ComputePipeline) {
+    let sampled = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("fh6-kit bloom layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(size_of::<PostParams>() as u64),
+                },
+                count: None,
+            },
+            sampled(1),
+            sampled(2),
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::StorageTexture {
+                    access: wgpu::StorageTextureAccess::WriteOnly,
+                    format: SCENE_FORMAT,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                },
+                count: None,
+            },
+        ],
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("fh6-kit bloom pipeline layout"),
+        bind_group_layouts: &[Some(&bgl)],
+        immediate_size: 0,
+    });
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("fh6-kit bloom shaders"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("shaders/bloom.wgsl").into()),
+    });
+    let pipe = |entry: &str| {
+        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: Some(&layout),
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        })
+    };
+    let down = pipe("cs_down");
+    let up = pipe("cs_up");
+    (bgl, down, up)
 }
 
 fn make_post(
@@ -1565,6 +2185,45 @@ mod tests {
         assert_eq!(blur_level(8.0), 2);
         assert_eq!(blur_level(30.0), 4);
         assert_eq!(blur_level(1000.0), PYRAMID_LEVELS);
+    }
+
+    #[test]
+    fn a_blur_region_covers_the_spread_inside_the_work_rectangle() {
+        // A 100 px square blurred by sigma 4: its bounds carry 3 sigma, the region adds one more
+        // sigma and three texels of the level-1 pyramid, in work pixels (origin 16, 32).
+        let drawn = Rect::from_xywh(1000.0, 500.0, 100.0, 100.0).expand(12.0);
+        let level = blur_level(4.0);
+        assert_eq!(
+            blur_region(drawn, 4.0, level, (16, 32), (3800, 2100)),
+            Some([962, 446, 1106, 590])
+        );
+        // Clamped to the work rectangle at both ends.
+        let corner = Rect::from_xywh(-50.0, -50.0, 80.0, 80.0);
+        assert_eq!(blur_region(corner, 4.0, level, (0, 0), (20, 20)), Some([0, 0, 20, 20]));
+        // Nothing drawn, or drawn outside the work rectangle: no blur at all.
+        assert_eq!(blur_region(Rect::EMPTY, 4.0, level, (0, 0), (100, 100)), None);
+        let away = Rect::from_xywh(500.0, 500.0, 10.0, 10.0);
+        assert_eq!(blur_region(away, 4.0, level, (0, 0), (100, 100)), None);
+    }
+
+    #[test]
+    fn a_scissor_rounds_outward_and_stays_inside_its_mip() {
+        assert_eq!(scissor_at([962, 446, 1106, 590], 1, (3800, 2100)), [962, 446, 144, 144]);
+        assert_eq!(scissor_at([962, 446, 1106, 590], 2, (1900, 1050)), [481, 223, 72, 72]);
+        assert_eq!(scissor_at([3, 5, 9, 11], 4, (100, 100)), [0, 1, 3, 2]);
+        assert_eq!(scissor_at([90, 90, 100, 100], 2, (48, 48)), [45, 45, 3, 3]);
+    }
+
+    #[test]
+    fn a_staged_copy_covers_every_post_slot_and_stays_inside_the_upload() {
+        // The copy is recorded before the post parameters are known, so it covers all of them.
+        let post = align(GLOBALS_CAP + INSTANCES_CAP);
+        assert_eq!(staged_len(post), post + POST_CAP);
+        assert!(post + POST_CAP <= UPLOAD_SIZE);
+        // Never past the end, and a multiple of the 4-byte copy alignment.
+        assert_eq!(staged_len(UPLOAD_SIZE), UPLOAD_SIZE);
+        assert_eq!(staged_len(post) % wgpu::COPY_BUFFER_ALIGNMENT, 0);
+        assert_eq!(UPLOAD_SIZE % wgpu::COPY_BUFFER_ALIGNMENT, 0);
     }
 
     #[test]

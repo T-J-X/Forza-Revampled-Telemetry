@@ -22,7 +22,7 @@ pub mod tyre_slip;
 
 use fh6_kit::{
     vec2, Align, Color, FontId, Gear, LayerOptions, Painter, Palette, Rect, Shape, Signals, Spring, SpringSpec, Strobe,
-    TextStyle, Tokens, VAlign,
+    StrobeClock, TextStyle, Tokens, VAlign,
 };
 
 /// Sequential shift lights (tokens `colorRoles.revStages`, `motion.shiftLights`,
@@ -37,6 +37,8 @@ pub struct ShiftLights {
     over_shift: bool,
     strobe_on: bool,
     breath: f32,
+    /// Time on the limiter: the strobe starts lit the moment the limiter is reached.
+    strobe_clock: StrobeClock,
 }
 
 /// Release time constant of the shift lights (tokens: release <= 50 ms).
@@ -52,6 +54,7 @@ impl ShiftLights {
             over_shift: false,
             strobe_on: false,
             breath: 1.0,
+            strobe_clock: StrobeClock::default(),
         }
     }
 
@@ -66,7 +69,8 @@ impl ShiftLights {
             self.level += (target - self.level) * k;
         }
         self.over_shift = sig.shift_fraction >= 1.0;
-        self.strobe_on = Strobe::LIMITER.on(t);
+        self.strobe_clock.update(self.over_shift, dt);
+        self.strobe_on = Strobe::LIMITER.lit(&self.strobe_clock);
         self.breath = Strobe::breath(t);
         if reduced_flash {
             self.strobe_on = true;
@@ -178,17 +182,30 @@ impl GearGlyph {
         self.slide.update(0.0, dt);
     }
 
+    /// Shows `gear` at rest, with no entry motion (a cluster built while the car is in gear).
+    pub fn snap(&mut self, gear: Gear) {
+        self.gear = gear;
+        self.slide.reset(0.0);
+    }
+
     /// True while the entry motion runs.
     #[must_use]
     pub fn animating(&self) -> bool {
         !self.slide.settled(0.0, 1e-3)
     }
 
+    /// The entry motion now: how far below its rest place the glyph sits (px, negative above)
+    /// and its scale. Both are 0 and 1 once it has settled.
+    #[must_use]
+    pub fn entry(&self) -> (f32, f32) {
+        let s = self.slide.value();
+        (24.0 * s, 1.0 + 0.12 * s.abs())
+    }
+
     /// Draws the gear centred at `center` with cap height `cap`.
     pub fn draw(&self, p: &mut Painter<'_>, center: fh6_kit::Vec2, font: FontId, cap: f32, color: Color) {
-        let s = self.slide.value();
-        let scale = 1.0 + 0.12 * s.abs();
-        let pos = vec2(center.x, center.y + 24.0 * s);
+        let (dy, scale) = self.entry();
+        let pos = vec2(center.x, center.y + dy);
         p.scoped(|p| {
             p.translate(pos);
             p.scale(scale);
@@ -245,7 +262,7 @@ impl SpeedReadout {
     }
 }
 
-/// The virtual light (tokens `light`): azimuth `135° + 25° x clamp(gLat / 1.5)` on the `light`
+/// The virtual light (tokens `light`): azimuth `-135° + 25° x clamp(gLat / 1.5)` on the `light`
 /// spring. Glass rims and specular highlights read it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VirtualLight {

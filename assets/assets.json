@@ -1918,7 +1918,7 @@
       "bytes": 139456,
       "generator": "B612 Mono: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/b612mono",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/b612-mono/B612Mono-Regular",
@@ -1932,7 +1932,7 @@
       "bytes": 140292,
       "generator": "B612 Mono: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/b612mono",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__b612-mono__B612Mono-Regular.png"
     },
     {
@@ -1947,7 +1947,7 @@
       "bytes": 4470,
       "generator": "B612 Mono: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/b612mono",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Black",
@@ -1961,7 +1961,7 @@
       "bytes": 110828,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Bold",
@@ -1975,7 +1975,7 @@
       "bytes": 109912,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-ExtraBold",
@@ -1989,7 +1989,7 @@
       "bytes": 110296,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-ExtraLight",
@@ -2003,7 +2003,7 @@
       "bytes": 101172,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Light",
@@ -2017,7 +2017,7 @@
       "bytes": 101996,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Medium",
@@ -2031,7 +2031,7 @@
       "bytes": 103360,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Regular",
@@ -2045,7 +2045,7 @@
       "bytes": 102480,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__barlow-condensed__BarlowCondensed-Regular.png"
     },
     {
@@ -2060,7 +2060,7 @@
       "bytes": 109428,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/BarlowCondensed-Thin",
@@ -2074,7 +2074,7 @@
       "bytes": 100364,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-condensed/licence",
@@ -2088,7 +2088,7 @@
       "bytes": 4377,
       "generator": "Barlow Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowcondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Black",
@@ -2102,7 +2102,7 @@
       "bytes": 113212,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Bold",
@@ -2116,7 +2116,7 @@
       "bytes": 111772,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-ExtraBold",
@@ -2130,7 +2130,7 @@
       "bytes": 112096,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-ExtraLight",
@@ -2144,7 +2144,7 @@
       "bytes": 103908,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Light",
@@ -2158,7 +2158,7 @@
       "bytes": 104704,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Medium",
@@ -2172,7 +2172,7 @@
       "bytes": 105560,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Regular",
@@ -2186,7 +2186,7 @@
       "bytes": 105776,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__barlow-semi-condensed__BarlowSemiCondensed-Regular.png"
     },
     {
@@ -2201,7 +2201,7 @@
       "bytes": 109772,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/BarlowSemiCondensed-Thin",
@@ -2215,7 +2215,7 @@
       "bytes": 103072,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/barlow-semi-condensed/licence",
@@ -2229,7 +2229,7 @@
       "bytes": 4377,
       "generator": "Barlow Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/barlowsemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/ChakraPetch-Bold",
@@ -2243,7 +2243,7 @@
       "bytes": 78384,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/ChakraPetch-ExtraLight",
@@ -2257,7 +2257,7 @@
       "bytes": 79000,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/ChakraPetch-Light",
@@ -2271,7 +2271,7 @@
       "bytes": 78936,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/ChakraPetch-Medium",
@@ -2285,7 +2285,7 @@
       "bytes": 78600,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/ChakraPetch-Regular",
@@ -2299,7 +2299,7 @@
       "bytes": 78488,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__chakra-petch__ChakraPetch-Regular.png"
     },
     {
@@ -2314,7 +2314,7 @@
       "bytes": 78604,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/chakra-petch/licence",
@@ -2328,7 +2328,7 @@
       "bytes": 4396,
       "generator": "Chakra Petch: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/chakrapetch",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/exo-2/Exo2[wght]",
@@ -2342,7 +2342,7 @@
       "bytes": 303940,
       "generator": "Exo 2: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/exo2",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__exo-2__Exo2[wght].png"
     },
     {
@@ -2357,7 +2357,7 @@
       "bytes": 4386,
       "generator": "Exo 2: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/exo2",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/fonts_json",
@@ -2371,7 +2371,7 @@
       "bytes": 21360,
       "generator": "all: asset-forge",
       "licence": "MIT (asset-forge)",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/michroma/Michroma-Regular",
@@ -2385,7 +2385,7 @@
       "bytes": 64344,
       "generator": "Michroma: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/michroma",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__michroma__Michroma-Regular.png"
     },
     {
@@ -2400,7 +2400,7 @@
       "bytes": 4395,
       "generator": "Michroma: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/michroma",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/noto-sans/NotoSans[wdth,wght]",
@@ -2414,7 +2414,7 @@
       "bytes": 2049096,
       "generator": "Noto Sans: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/notosans",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__noto-sans__NotoSans[wdth,wght].png"
     },
     {
@@ -2429,7 +2429,7 @@
       "bytes": 4396,
       "generator": "Noto Sans: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/notosans",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/orbitron/Orbitron[wght]",
@@ -2443,7 +2443,7 @@
       "bytes": 38576,
       "generator": "Orbitron: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/orbitron",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__orbitron__Orbitron[wght].png"
     },
     {
@@ -2458,7 +2458,7 @@
       "bytes": 4426,
       "generator": "Orbitron: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/orbitron",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/oxanium/Oxanium[wght]",
@@ -2472,7 +2472,7 @@
       "bytes": 43536,
       "generator": "Oxanium: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/oxanium",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__oxanium__Oxanium[wght].png"
     },
     {
@@ -2487,7 +2487,7 @@
       "bytes": 4384,
       "generator": "Oxanium: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/oxanium",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/rajdhani/Rajdhani-Bold",
@@ -2501,7 +2501,7 @@
       "bytes": 400680,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/rajdhani/Rajdhani-Light",
@@ -2515,7 +2515,7 @@
       "bytes": 383928,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/rajdhani/Rajdhani-Medium",
@@ -2529,7 +2529,7 @@
       "bytes": 384348,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/rajdhani/Rajdhani-Regular",
@@ -2543,7 +2543,7 @@
       "bytes": 377860,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__rajdhani__Rajdhani-Regular.png"
     },
     {
@@ -2558,7 +2558,7 @@
       "bytes": 390340,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/rajdhani/licence",
@@ -2572,7 +2572,7 @@
       "bytes": 4373,
       "generator": "Rajdhani: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/rajdhani",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/russo-one/RussoOne-Regular",
@@ -2586,7 +2586,7 @@
       "bytes": 39124,
       "generator": "Russo One: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/russoone",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__russo-one__RussoOne-Regular.png"
     },
     {
@@ -2601,7 +2601,7 @@
       "bytes": 4390,
       "generator": "Russo One: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/russoone",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Black",
@@ -2615,7 +2615,7 @@
       "bytes": 96880,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Bold",
@@ -2629,7 +2629,7 @@
       "bytes": 96428,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-ExtraBold",
@@ -2643,7 +2643,7 @@
       "bytes": 96580,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-ExtraLight",
@@ -2657,7 +2657,7 @@
       "bytes": 92824,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Light",
@@ -2671,7 +2671,7 @@
       "bytes": 95044,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Medium",
@@ -2685,7 +2685,7 @@
       "bytes": 96240,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Regular",
@@ -2699,7 +2699,7 @@
       "bytes": 95068,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__saira-condensed__SairaCondensed-Regular.png"
     },
     {
@@ -2714,7 +2714,7 @@
       "bytes": 96028,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/SairaCondensed-Thin",
@@ -2728,7 +2728,7 @@
       "bytes": 92424,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-condensed/licence",
@@ -2742,7 +2742,7 @@
       "bytes": 4403,
       "generator": "Saira Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairacondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Black",
@@ -2756,7 +2756,7 @@
       "bytes": 97020,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Bold",
@@ -2770,7 +2770,7 @@
       "bytes": 96500,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-ExtraBold",
@@ -2784,7 +2784,7 @@
       "bytes": 97340,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-ExtraLight",
@@ -2798,7 +2798,7 @@
       "bytes": 93336,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Light",
@@ -2812,7 +2812,7 @@
       "bytes": 95612,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Medium",
@@ -2826,7 +2826,7 @@
       "bytes": 95548,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Regular",
@@ -2840,7 +2840,7 @@
       "bytes": 95184,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__saira-semi-condensed__SairaSemiCondensed-Regular.png"
     },
     {
@@ -2855,7 +2855,7 @@
       "bytes": 96160,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/SairaSemiCondensed-Thin",
@@ -2869,7 +2869,7 @@
       "bytes": 92828,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira-semi-condensed/licence",
@@ -2883,7 +2883,7 @@
       "bytes": 4403,
       "generator": "Saira Semi Condensed: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sairasemicondensed",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/saira/Saira[wdth,wght]",
@@ -2897,7 +2897,7 @@
       "bytes": 483700,
       "generator": "Saira: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/saira",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__saira__Saira[wdth,wght].png"
     },
     {
@@ -2912,7 +2912,7 @@
       "bytes": 4386,
       "generator": "Saira: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/saira",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/share-tech-mono/ShareTechMono-Regular",
@@ -2926,7 +2926,7 @@
       "bytes": 43272,
       "generator": "Share Tech Mono: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sharetechmono",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__share-tech-mono__ShareTechMono-Regular.png"
     },
     {
@@ -2941,7 +2941,7 @@
       "bytes": 4429,
       "generator": "Share Tech Mono: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sharetechmono",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/teko/Teko[wght]",
@@ -2955,7 +2955,7 @@
       "bytes": 292108,
       "generator": "Teko: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/teko",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__teko__Teko[wght].png"
     },
     {
@@ -2970,7 +2970,7 @@
       "bytes": 4385,
       "generator": "Teko: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/teko",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/TitilliumWeb-Black",
@@ -2984,7 +2984,7 @@
       "bytes": 49328,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/TitilliumWeb-Bold",
@@ -2998,7 +2998,7 @@
       "bytes": 59884,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/TitilliumWeb-ExtraLight",
@@ -3012,7 +3012,7 @@
       "bytes": 63172,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/TitilliumWeb-Light",
@@ -3026,7 +3026,7 @@
       "bytes": 64004,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/TitilliumWeb-Regular",
@@ -3040,7 +3040,7 @@
       "bytes": 63660,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator",
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator",
       "thumb": "assets/_thumbs/fonts__pack__titillium-web__TitilliumWeb-Regular.png"
     },
     {
@@ -3055,7 +3055,7 @@
       "bytes": 63008,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "fonts/pack/titillium-web/licence",
@@ -3069,7 +3069,7 @@
       "bytes": 4523,
       "generator": "Titillium Web: https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/titilliumweb",
       "licence": "OFL-1.1",
-      "clusters": "all clusters (type roles in data/figma_tokens.json), OSD, configurator"
+      "clusters": "all clusters (type roles in data/design_tokens.json), OSD, configurator"
     },
     {
       "id": "glass/caustic_lens/caustic_lens_circle",
@@ -9457,214 +9457,6 @@
       "clusters": "every cluster's logo zone (fh6-kit logo.rs), OSD, configurator",
       "qa": "official SVG, unmodified",
       "thumb": "assets/_thumbs/logos__zenvo__svg.png"
-    },
-    {
-      "id": "porsche_analog/alcantara",
-      "path": "assets/clusters/porsche_analog/alcantara.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "none",
-      "tileable": true,
-      "dims": "1024x1024",
-      "bytes": 687305,
-      "generator": "comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed=7306 prompt=\"flat top-down macro photograph of black Alcantara Race-Tex suede microfibre upholstery, dense soft short nap, fine isotropic fibre texture with no direction, matte, even diffuse light, uniform seamless material texture, sharp focus, monochrome\"",
-      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "4096 px upscale resized to 1024, made seamless, high-passed to one grain deviation everywhere, 99th percentile at 42% on screen (the nap reads at 1080p, never a lifted panel); tile seam score 1.06",
-      "thumb": "assets/_thumbs/porsche_analog__alcantara.png"
-    },
-    {
-      "id": "porsche_analog/bezel_ring",
-      "path": "assets/clusters/porsche_analog/bezel_ring.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "1024x1024",
-      "bytes": 203593,
-      "generator": "blender:porsche_analog::BEZEL (lathed titanium: polished 45° chamfer, concentric-brushed crown, polished outer band; one directional key over a dim studio) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "straight alpha; 99th percentile at 72% on screen; tach and satellite rings (inner / outer 0.926)",
-      "thumb": "assets/_thumbs/porsche_analog__bezel_ring.png"
-    },
-    {
-      "id": "porsche_analog/crystal",
-      "path": "assets/clusters/porsche_analog/crystal.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "additive",
-      "tileable": false,
-      "dims": "1024x1024",
-      "bytes": 45696,
-      "generator": "blender:porsche_analog::CRYSTAL (domed sapphire IOR 1.77 over a black dial: fresnel rim, 2 softboxes, a window strip) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "reflection luminance, 99.9th percentile normalised, disc-masked; added over all three dials, turning with the light",
-      "thumb": "assets/_thumbs/porsche_analog__crystal.png"
-    },
-    {
-      "id": "porsche_analog/display_glass",
-      "path": "assets/clusters/porsche_analog/display_glass.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "additive",
-      "tileable": false,
-      "dims": "1124x908",
-      "bytes": 10380,
-      "generator": "blender:porsche_analog::DISPLAY_GLASS (flat cover glass IOR 1.52 over a black panel, perspective camera, one soft light above-left + dim studio) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "reflection luminance, 99.9th percentile normalised, Reinhard knee; added over both flanking display panels",
-      "thumb": "assets/_thumbs/porsche_analog__display_glass.png"
-    },
-    {
-      "id": "porsche_analog/face_band",
-      "path": "assets/clusters/porsche_analog/face_band.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "additive",
-      "tileable": false,
-      "dims": "500x500",
-      "bytes": 26787,
-      "generator": "blender:hero::Scene porsche_face_band (sunray face, emissive band R 204-216 in the scale ring, polished bezel, collar; emission pass) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "emitter-only luminance (band + its scatter on face, bezel wall and collar), 99.9th percentile normalised, Reinhard knee; tinted per cell by the cluster",
-      "thumb": "assets/_thumbs/porsche_analog__face_band.png"
-    },
-    {
-      "id": "porsche_analog/hub_collar",
-      "path": "assets/clusters/porsche_analog/hub_collar.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "512x512",
-      "bytes": 91209,
-      "generator": "blender:porsche_analog::COLLAR_RENDER (lathed polished steel bearing collar, half-round profile) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "straight alpha; 99th percentile at 80%; R 95 → 108 round the hub lens",
-      "thumb": "assets/_thumbs/porsche_analog__hub_collar.png"
-    },
-    {
-      "id": "porsche_analog/leather",
-      "path": "assets/clusters/porsche_analog/leather.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "none",
-      "tileable": true,
-      "dims": "1024x1024",
-      "bytes": 577757,
-      "generator": "comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed=7305 prompt=\"flat top-down macro photograph of black Porsche interior nappa leather hide, very fine dense shallow grain like skin, tiny irregular creases, soft satin sheen, even diffuse light, uniform seamless material texture, sharp focus, monochrome\"",
-      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "4096 px upscale resized to 1024, made seamless, high-passed to one grain deviation everywhere, 99th percentile at 38% on screen (grain and creases read, never a lifted panel); tile seam score 0.95",
-      "thumb": "assets/_thumbs/porsche_analog__leather.png"
-    },
-    {
-      "id": "porsche_analog/needle/minus",
-      "path": "assets/clusters/porsche_analog/needle_minus.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "1024x198",
-      "bytes": 26486,
-      "generator": "blender:porsche_analog::NEEDLE (3D dauphine, two facets on a ridge, polished steel, key on the minus side) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "straight alpha; 99th percentile at 95%; cross-faded with its pair by n·L; the lume stays a live palette vector",
-      "thumb": "assets/_thumbs/porsche_analog__needle__minus.png"
-    },
-    {
-      "id": "porsche_analog/needle/plus",
-      "path": "assets/clusters/porsche_analog/needle_plus.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "1024x198",
-      "bytes": 38025,
-      "generator": "blender:porsche_analog::NEEDLE (3D dauphine, two facets on a ridge, polished steel, key on the plus side) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "straight alpha; 99th percentile at 95%; cross-faded with its pair by n·L; the lume stays a live palette vector",
-      "thumb": "assets/_thumbs/porsche_analog__needle__plus.png"
-    },
-    {
-      "id": "porsche_analog/sapphire_reflection",
-      "path": "assets/clusters/porsche_analog/sapphire_reflection.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "additive",
-      "tileable": false,
-      "dims": "1024x1024",
-      "bytes": 193169,
-      "generator": "comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed=7303 prompt=\"abstract defocused reflection of two soft white rectangular studio softbox lights curving across a glossy black surface, blurred highlights only, bokeh, pure black background, minimal, monochrome, photographic\"",
-      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "4096 px upscale resized to 1024, blacks below 3% crushed, luminance normalised, gamma 2.2, disc-masked; added at <= 10% in the hub lens crescent",
-      "thumb": "assets/_thumbs/porsche_analog__sapphire_reflection.png"
-    },
-    {
-      "id": "porsche_analog/sunray_face",
-      "path": "assets/clusters/porsche_analog/sunray_face.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "additive",
-      "tileable": false,
-      "dims": "2048x2048",
-      "bytes": 751639,
-      "generator": "blender:porsche_analog::SUNRAY_FACE (Cycles, anisotropic 0.97 radial brushing, roughness 0.02-0.32 striations at 1400 per turn, dim studio + small key at the rest light) seed=7301",
-      "licence": "MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "luminance over black, 99.9th percentile normalised to 1.0, disc-masked; added over the tach face at the cluster's level",
-      "thumb": "assets/_thumbs/porsche_analog__sunray_face.png"
-    },
-    {
-      "id": "porsche_analog/surround_leather",
-      "path": "assets/clusters/porsche_analog/surround_leather.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "1272x492",
-      "bytes": 59132,
-      "generator": "derived:porsche_analog/leather (ComfyUI SDXL seed 7305) baked onto the display pane surrounds at 420 px per tile",
-      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "1:1 px over the 1320 × 492 surround box; two 18 px trimmed frames round the display panes (lit roll, dark gap, glass bevel catch-light), cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
-      "thumb": "assets/_thumbs/porsche_analog__surround_leather.png"
-    },
-    {
-      "id": "porsche_analog/surround_racetex",
-      "path": "assets/clusters/porsche_analog/surround_racetex.png",
-      "set": "porsche_analog",
-      "kind": "color",
-      "colorspace": "srgb",
-      "alpha": "straight",
-      "tileable": false,
-      "dims": "1272x492",
-      "bytes": 61169,
-      "generator": "derived:porsche_analog/alcantara (ComfyUI SDXL seed 7306) baked onto the display pane surrounds at 600 px per tile",
-      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
-      "clusters": "PorscheAnalog",
-      "qa": "1:1 px over the 1320 × 492 surround box; two 18 px trimmed frames round the display panes (lit roll, dark gap, glass bevel catch-light), cabin light, sheen, rolled edges, stitched seam and the frame's shadow on the glass baked",
-      "thumb": "assets/_thumbs/porsche_analog__surround_racetex.png"
     },
     {
       "id": "scifi/holo_grid/plate",

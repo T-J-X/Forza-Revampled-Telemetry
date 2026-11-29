@@ -1,6 +1,6 @@
 # ONBOARDING: read this first in every chat
 
-You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as a chain of chats: one chat per phase, and one per cluster in the cluster factory. A conductor chat starts each one, verifies what it delivers, and merges it. This page is everything a new chat needs before touching the repo.
+You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. A coordinator starts each one, and merges its work into `main` when the job is finished and its checks pass. Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
 
 ## 1. What we are building
 **The overlay:**
@@ -19,19 +19,22 @@ You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work r
 
 ## 2. Repo map
 ```
-crates/fh6-core      telemetry decoder (golden-tested), UDP engine, config, car/brand data, rev limiter, trail
-crates/fh6-render    render layer (moving to wgpu in Phase 5), scrim and ambient wash, tokens
-crates/fh6-clusters  one module per cluster
+crates/fh6-core      telemetry decoder (golden-tested), UDP engine, config, car/brand data, cockpit fit model
+crates/fh6-gpu       wgpu DX12 device and the premultiplied overlay surface
+crates/fh6-kit       the GPU render kit every v2 dash draws with: shapes, glass, text, springs, tokens, scrim and wash
+crates/fh6-clusters  the catalog (73 rows, 9 categories) and one module per dash
 crates/fh6-osd       OSD model and rendering
 crates/fh6-input     XInput (ABXY lock)
 crates/fh6-win       window and Win32, camera patcher
 crates/fh6-app       binaries FH6_WheelDash and FH6_SteamLauncher
-tools/               preview-export (4K mockups -> mockups/), mock-udp, parity-dump, bench-render
-tests/golden/packets 20 telemetry captures with expected JSON. Never edit them to make a test pass.
-assets/              textures, car_brands/, reference/ photos; logos/ and fonts/ arrive in Phase 6
-data/                config.json, car profiles, ordinals, figma_tokens.json, game camera files
-docs/                PROGRESS.md (status), specs/, design/ (from Phase 3)
-program/             this build program: roadmap, per-phase MASTER_PROMPT / AGENTS / SKILLS, handovers
+tools/               preview-export (4K renders -> mockups/), visual-review (review images of those renders, CPU only),
+                     asset-forge (Blender and ComfyUI assets), mock-udp, parity-dump, bench-render, web-preview,
+                     wgc-bench, screen-capture, stand-in-game
+tests/golden/packets 20 golden telemetry packets with expected JSON. Never edit them to make a test pass.
+assets/              textures, logos/, fonts/, car_brands/, clusters/<snake_name>/, reference/ photos
+data/                config.json, car profiles, ordinals, design_tokens.json, game camera files
+docs/                PROGRESS.md (status), specs/, design/, kit/ (the kit guide), adr/
+program/             the build program: roadmap, per-phase MASTER_PROMPT / AGENTS / SKILLS, handovers
 ```
 
 ## 3. Rules that are never broken
@@ -42,7 +45,7 @@ program/             this build program: roadmap, per-phase MASTER_PROMPT / AGEN
    - **Add no `Co-Authored-By` trailer.**
    - Never put a real name, a `C:\Users\<name>` path or a personal email in a file. Use `%USERPROFILE%`.
 4. **Verify with real output.** Show the real output of `cargo check`, `cargo test` and `cargo clippy` before calling anything done.
-5. **97% rule.** When unsure about an offset, bitmask, coordinate or crate API, look it up (context7 for crates, the golden packets for telemetry). Ask only if it truly blocks.
+5. **97% rule.** When unsure about an offset, bitmask, coordinate or crate API, look it up (context7 for crates, the golden packets for telemetry). The golden packets are synthetic and cover only the fields `mock-udp` writes; any other offset is unverified until it is checked against the real game. Ask only if it truly blocks.
 6. **No placeholders.** Never present a stub, a hardcoded stand-in for live telemetry, or an opaque full-screen fill as finished work.
 7. **No mention of the legacy C# build** in repo files.
 8. **Rust only.** The repo contains no C, C++, C#, Python, JS, TS, PowerShell or shell source files.
@@ -56,19 +59,23 @@ program/             this build program: roadmap, per-phase MASTER_PROMPT / AGEN
 - Windows 11, rustc and cargo 1.100 (MSVC), GPU RTX 3070 Ti Laptop (8 GB).
 - Display: LG C1 55" 4K OLED at 3840x2160.
 - **Blender 5.3:** `%USERPROFILE%\Documents\Dash_Tools\blender-5.3.0-windows-x64\blender.exe`. Run headless with `blender.exe -b -P script.py`.
-- **ComfyUI portable:** `%USERPROFILE%\Documents\Dash_Tools\ComfyUI_windows_portable\`. Start it with `run_nvidia_gpu.bat`; the API is on `127.0.0.1:8188`. It has no models until Phase 6 installs them.
+- **ComfyUI portable:** `%USERPROFILE%\Documents\Dash_Tools\ComfyUI_windows_portable\`. asset-forge starts it when it is not running (`run_nvidia_gpu.bat` starts it by hand); the API is on `127.0.0.1:8188`, and every thread shares it, so never stop it. Installed models: SDXL base 1.0 and refiner, the depth and canny ControlNets and 4x-UltraSharp (`cargo run --release -p asset-forge -- doctor` lists them). A 4096×4096 texture fits the 8 GB card.
+- **Two GPU lanes, cloud first:** a pool of up to three rented 24 GB pods, two jobs on each (`gpu-cloud.lock` to `gpu-cloud-6.lock`), runs every asset-forge ComfyUI and Blender job (`--lane cloud`), and the local card (`gpu.lock`, one job at a time) keeps `preview-export`, the goldens and the live bench. Every GPU job queues with `gpu-lock` for a lock file in `%USERPROFILE%\Documents\Dash_Tools\` and holds it while it runs; the next job in line gets it the moment it is released. `SKILLS.md` section 5 lists the GPU jobs (any `cargo test` that renders is one), gives the `gpu-lock` commands, and has the rules and the $50 budget of the paid lane. `docs/cloud-gpu.md` is the guide.
+- **4K masters:** the Google Drive desktop app mounts the folder `FH6 WheelDash v2 - 4K Masters` at `G:\My Drive\FH6 WheelDash v2 - 4K Masters\` (check the drive letter). Write masters there, one subfolder per dash plus `shared\`, and it syncs. Git keeps only the compressed runtime assets. The Drive connector can't upload files over about 7 MB.
 - **Penpot** (the design tool since 2026-11-23): Penpot's hosted MCP is registered at user scope as the `penpot` server (`execute_code`, `high_level_overview`, `penpot_api_info`, `export_shape`). It only reaches the design file while that file is **open in a browser tab and connected** (main menu ⋮ → MCP server → Connect; a green ● MCP badge shows in the toolbar), so the tab must stay open. Call `high_level_overview` once before the first `execute_code`. Setup, limits and the master file are in `docs/design/PENPOT.md`. Never ask for the MCP key or write it into a file. HTML boards are the fallback.
-- **Figma** is the read-only legacy master (`docs/design/FIGMA.md`): read it for history, never write to it. Its Starter plan and View seat block writes.
-- **context7 MCP** for crate docs; the **built-in browser** for viewing `mockups/index.html` and HTML boards.
+- **context7 MCP** for crate docs (it needs no API key); the **built-in browser** for viewing `mockups/index.html` and HTML boards, served over loopback (a `file://` page loads without its images; see `SKILLS.md` section 2).
 
-## 5. How a chat works
-1. Read in this order: this file → root `AGENTS.md` → root `SKILLS.md` → your `program/phases/<phase>/MASTER_PROMPT.md`, `AGENTS.md` and `SKILLS.md` → `docs/PROGRESS.md` → the `HANDOVER.md` of every phase you depend on.
-2. Load the skills your phase's SKILLS.md lists, in order, at the moment it says.
-3. Work autonomously. TJX pre-approved the whole program on 2026-11-20, including the downloads listed in `program/README.md`. Don't stop to ask unless the 97% rule truly blocks you; record decisions as "my call" in your handover.
-4. Commit early and often on your branch, as TJX.
-5. **Finish:**
-   1. Fill in `program/phases/<phase>/HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`.
-   2. Update `docs/PROGRESS.md`.
-   3. Commit.
-   4. End with a short report.
-   The conductor verifies, merges and starts the next chat.
+## 5. How a thread works (TJX, 2026-11-27)
+1. Read in this order: the approved plan (the coordinator gives you the link) → this file → root `AGENTS.md` → root `SKILLS.md` → `docs/DESIGN_BAR.md` → your phase's files in `program/phases/<phase>/` (`MASTER_PROMPT.md`, `AGENTS.md`, `SKILLS.md`; a dash thread follows `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`) → `docs/PROGRESS.md` → the `HANDOVER.md` of every phase you depend on.
+2. **Open with an introduction** to TJX in your thread: the task, the rule files that apply, and what done looks like.
+3. Load the skills your phase's `SKILLS.md` lists, at the step it names. Root `SKILLS.md` says how to call a skill or an MCP tool.
+4. Work without check-in questions. Stop for TJX only where the rules ask for TJX: a sign-in, a paid service, a deploy, and anything that cannot be undone. TJX is hands-off on reviews (AGENTS.md rule 12): you run the direction check on design work and the closing review yourself with the review skills, post the results, and carry on. Record your other decisions as "my call" in your handover. The downloads TJX pre-approved are listed in `program/README.md`.
+5. Queue with `gpu-lock` for the lock of its lane for every GPU job, and hold it only while the job runs (`SKILLS.md` section 5). Threads can share one checkout: commit as TJX with explicit paths, and never switch its branch. If you push a branch of your own, open a draft pull request with its first push (AGENTS.md rule 17).
+6. **Review with a fixed checklist,** line by line against `AGENTS.md`, `SKILLS.md`, and `docs/DESIGN_BAR.md`, with yes/no answers (`NOT ASSESSED` with reason where a part does not apply). No scores and no critic loops. A dash uses the checklist in `CLUSTER_PROMPT.md` plus `kit-and-prebuild-reuse-gate`, `automotive-hardware-parity`, `optical-oled-physics-audit`, and `driver-glance-and-motion-audit`. Every render, board and motion sequence is reviewed with the `fh6-visual-review` skill and its `visual-review` tool: Claude sees a 4K frame only at about 0.4x, so judge detail on 1:1 tiles, and measure what eyes get wrong.
+   Post a short update with a screenshot at each milestone and at least every 20 to 30 minutes (TJX, 2026-11-27); `visual-review annotate` makes it.
+7. **Finish:**
+   1. Fill in your `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`.
+   2. Update `docs/PROGRESS.md`. A dash thread only appends decision-log rows there (a new dependency or token); the coordinator keeps the status table.
+   3. Commit, and report the finished job to the coordinator. Once its checks pass, the coordinator merges it into `main` and pushes.
+   4. Post the result and the completed checklist in your thread. Your self-review stands in for TJX's sign-off (AGENTS.md rule 12); where TJX answers later, apply what TJX asks. The thread is never archived.
+   5. Last, if your thread pushed a branch, once the coordinator has told you your work is in `main` and pushed: make sure your pull request shows as merged (if it still shows open, follow AGENTS.md rule 17 before closing it; never merge it yourself), then check with `git ls-remote origin` whether your thread's branch is still on GitHub. Do not delete it yourself. Say in your closing post and to the coordinator whether it is still there, with its name and head (AGENTS.md rule 17).
