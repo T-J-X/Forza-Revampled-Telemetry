@@ -235,6 +235,35 @@ On this dash's road (7 m wide, the lane mapping's 70 m of depth, `y = horizon + 
 
 **Housing.** The OSD thread is adding `housing::shown(config, ClusterTheme::AmgMbuxSuperscreen)`, with MBUX dashes off by default. This dash draws an optional slab only when that returns true.
 
+## Round v6: "MBUX 1:1, but better" (29 Nov)
+
+TJX on the v4/v5 render and boards: "this looks like the temu version", "speak to your orchestrator design review over and over until even beter than mercedes", "the tunnel could be the rev limiter like the road starting to glow etc and justvery clean beating mbux", "just looks so shit mbus 1 to 1 but beter man", "just olock in in penpot".
+
+**Second real reference, engine running.** AutoGuide's tour of the second-generation MBUX driver displays (GLC 300, the same step as the W214; [AutoGuide, 24 Oct 2023](https://cdn-fastly.autoguide.com/auto/manufacturers/mercedes-benz/2023-mercedes-benz-glc-300-exploring-the-mbux-driver-displays-44607835)) shows the Sport style at 1400 rpm and says it "features a large dial in the center with red elements to give it a 3D shape". With the engine running, the tunnel is not grey: its rings are **luminous red halftone bands**, brightest on the left and right walls, fading towards the top and hidden by the floor at the bottom, with a grey-white glow at the far end. This closes part of gap 1: the tunnel lights red when the engine runs (how it changes with revs is still not shown).
+
+**Design review round 1** (three fresh reviewers against the W214 and GLC photos, findings only). What read cheap in v4:
+- equal white ring strokes ("a slinky");
+- flat red crescents with a coarse 11 px dot grid ("a speaker grille");
+- grey plastic scale slabs;
+- a hard pasted horizon and a flat grey road with a hard bottom edge;
+- a G-Force disc and a chrome gauge in two material languages;
+- a unit at a fixed x and a small, cornered gear.
+
+**v6 answers, as built in the light prototype** (board v6, Penpot boards "v6 · <state>"):
+- **Tunnel walls:** red halftone bands (4.2 px screen) lit far to near with rpm. Each band is brightest at its far lip. The flanks are full, the upper walls at a third (the clouds show through), and the floor is covered by the road. Unlit walls keep a dim wine halftone, as the real display at idle.
+- **Ribs:** hairlines lit from the vanishing point. They darken the sky a little, so the tube reads as solid.
+- **Sky:** seen through the tube, brightest at the far end (the real display's glowing disc becomes the dusk sky) and dimmer through the near walls.
+- **Crescents:** emitters, not a fill. A hot rim on the outer edge, a body falling from bright to crimson inwards, a fine 3.6 px halftone, tips fading over their last 16%, a soft glow into the black.
+- **Side scales:** a hairline polished rim, fine ticks and numerals on black, with a faint violet band (the real display's dark band), the live fill along the rim.
+- **G-Force:** the real red disc, done as light: dark centre, glowing red rings, a hot dot.
+- **Engine data:** a hairline dial with fine ticks and a hot red arc, no chrome.
+- **Type:** speed light and slanted at 104 px with its unit under it (as the real display), rpm 50 px quieter, gear 160 px with the selector column.
+- **The limiter (TJX's idea):** in the last part of the shift window, light flows down the road from the horizon towards the driver. On the limiter the road and the near rings hold lit (steady) and only the 4 px horizon line strobes.
+- **Rain:** streaks from the physical source, the sky mirrored in the wet road by Fresnel, beads on the near ribs.
+- **The car's logo:** painted on the road, glossier when wet.
+
+**Cost (GPU probe on the 3070 Ti, sequence p50 0.72 ms for v4):** bloom with the crescent-glow polygons 0.17 ms, sky window 0.13, stage 0.09, rings 0.09, scales and widgets 0.09, assembly ×2 0.08, crescents 0.03. v6 bakes the walls and the crescents' glow into luminance plates. It reveals the lit-wall plate with one circle per rpm instead of 36 ring quads, drops the light-swing copies, and bakes the stage.
+
 ## Gaps (not guessed)
 
 1. **Motion of the Sporty display while driving.** Whether the crescents fill, pulse or stay static is not described by any source read, and no driving video was opened. The dash's fill is an interpretation (change 7).
