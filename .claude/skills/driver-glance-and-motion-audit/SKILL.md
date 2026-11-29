@@ -12,8 +12,8 @@ Audits driver glance hierarchy, shift-point frame timing, `> 3 Hz` flash safety,
 | Moment | Scope | Output |
 |---|---|---|
 | Penpot board check (`CLUSTER_PROMPT.md` step 2) | Layout hierarchy & CVD redundancy on board exports | Notes before code |
-| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`DGM1`, `DGM2`, `DGM8`, `DGM10`) | `## Direction check` in `HANDOVER.md` |
-| Verify & Closing review (`CLUSTER_PROMPT.md` steps 7, 10) | All lines (`DGM1`–`DGM13`) | `## Review findings` in `HANDOVER.md` |
+| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`) | `## Direction check` in `HANDOVER.md` |
+| Verify & Closing review (`CLUSTER_PROMPT.md` steps 7, 10) | All lines (`DGM1`–`DGM15`) | `## Review findings` in `HANDOVER.md` |
 | Six-lead review panel (`references/panel.md`) | Leads #2 (HMI/UX), #5 (Rust systems), #6 (QA) | `## Review panel` in `HANDOVER.md` |
 
 ## 2. Rules
@@ -70,6 +70,8 @@ git status --short tests/golden/images
 | `DGM11` | — | **Extreme car-spec math & sibling uniqueness (`RESEARCH.md`):** Fluid, generative, and procedural math is unit-tested across extreme car specs (`EngineMaxRpm` / `engine_max_rpm`, `NumCylinders` / `num_cylinders`, V12 high-RPM freeze limits, EV pole pairs, rotary engines) with zero NaN/Inf/freeze/overflow; and `RESEARCH.md` includes a sibling-uniqueness check against neighbouring catalog dashes so concepts never overlap. | Unit tests in `mod.rs` + `RESEARCH.md` sibling-uniqueness section |
 | `DGM12` | — | **Cockpit ↔ hood view-switch memory stability:** Repeated cockpit ↔ hood view switches keep memory usage stable with zero leaked allocations, unbounded per-switch buffers, or redundant 4K texture re-uploads. | `mod.rs` setup/asset caching inspection + view-switch test / bench notes |
 | `DGM13` | — | **Card-golden discipline (Verification Gate):** Committed Windows RTX card goldens (`tests/golden/images/*.png`) are never overwritten with Linux software-GPU (`lavapipe`) renders (which drift `0.5–0.8%` on near-black steps), and zero `tests/golden/images/*.actual.png` files remain before staging commits. | Adapter log (Windows DX12 RTX) + `git status --short tests/golden/images` showing zero `*.actual.png` |
+| `DGM14` | — | **Edge state-transition hygiene:** Closing the OSD never replays a gear-shift animation/ripple (cluster state settles cleanly on show/re-entry); shift lights stay dark over a newly shifted gear (zero stale strobe bleed across upshift frames `39..50`); and double-digit gear `10` fits its gear window without clipping or overlapping neighbours. | `mod.rs` gear-change/show state logic + `frames 39..50` shift-light crop + gear `10` unit/render check |
+| `DGM15` | **DC** | **Fluid/generative pre-flight charts & 20–30 min visual progress cadence:** For fluid/generative dashes (else mark the pre-flight chart sub-check `NOT ASSESSED`), `RESEARCH.md` includes maths/optics pre-flight charts before coding (per-car zoom across 4-cyl, V8, V12, and EV; emitter aliasing; slope-law + GPU budget); and across every dash (including during research), visual progress updates were posted every 20–30 minutes (`visual-review annotate`, pre-flight plots, or boards). | `RESEARCH.md` pre-flight charts (fluid/generative) + thread progress post timestamps/screenshots |
 
 ## 5. Output Format
 
