@@ -377,3 +377,57 @@ Findings: none of the five has a tinted absorbing shell over live data; DriftGla
 - `KPR3`: yes. `common::ShiftLights` (15 pods, stages and strobe), `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::label::{shy, micro_label}`, `common::gball::GBall` (the comet's spring), `common::VirtualLight`, `common::ribbon::PathRibbon` (the light pipe along the visor's arc, chunked), `common::bezel::level_alpha` for translucent parts over clear pixels, and `housing::shown` (the visor is the housing: one `default_for` arm, `Some(true)`, noted in the handover as a shared one-line edit, as `ValkyrieLmp1` did). `review.rs` states are used as they are; no race page (a drift run has no laps).
 - `KPR4`: planned for steps 3 and 4: the recipe builds on `hero::Scene` over `Frame::envelope(&frame::COCKPIT)`, `Part::extrude` for the visor shell and the lozenge, `mat::glass` (smoked tint) and `mat::carbon` / `mat::machined_alu` for the pivot plates and screws; no hand-rolled bpy. Shared prebuilds checked: the `kinetic_liquid_metal` studio and matcaps are chrome-liquid looks and do not fit a smoked shell; the library's carbon twill swatches may serve the pivot plates.
 - `KPR5`: yes. One departure: the visor's dyed top band (a varying absorption coefficient, §2.3 P9) is Beer-Lambert with a position-dependent coefficient, which optics.md §6 already covers per point; no new effect. If the board needs the iridium thin-film top band (§3 V4) it uses optics.md §9 as written.
+
+## 15. Redesign after "too AI" (TJX, 2026-11-29)
+
+TJX on the v2 board (smoked visor, hexagon gear lozenge, cyan/lime, light pipe with comet heads, 180° fan): **"no do reesarch this design is too ai"**. TJX's words win over the catalog brief, so the helmet visor housing, the hexagon lozenge and the light pipe are dropped (a departure from the category note, listed in §8 and the handover). Photos 22 to 41 were saved to the Drive `references\` folder with TJX's yes ("Yes, save photos"), each with its source in `sources.md`. Three research passes ran the same day; this section keeps what they found and what the board now does with it.
+
+### 15.1 Why v2 read as AI-made
+
+| v2 part | The tell it is | Source |
+|---|---|---|
+| Glossy curved visor with soft white reflections | Fake or translucent glass and skeuomorphic gloss, the most-cited fictional-UI failure | Mark Coleran interview, https://pushing-pixels.org/coleran/interviews/scifiinterfaces/index.html ; Car Design News, https://www.cardesignnews.com/ux/technology-focus-in-ux-is-less-more/500427 |
+| Hexagon frame round the gear | The dated "high-tech hexagon" trope | https://tvtropes.org/pmwiki/pmwiki.php/Main/HighTechHexagons ; https://aesthetics.fandom.com/wiki/Hexatron |
+| Neon cyan with lime at hero size | Neon on dark as the default AI accent; "vivid, gamified screens" | https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list ; Polestar, https://www.polestar.com/global/news/eye-tracking-and-proximity/ |
+| Light pipe with white comet heads | "Fuigetry": an element that carries no channel of its own (it repeated the pills) | https://scifiinterfaces.com/scifiinterfaces-glossary/ |
+| Symmetric, equal-weight layout; everything on at once | No hierarchy; no progressive disclosure | https://world.hey.com/kostac/spot-the-slop-a-ui-designer-s-guide-to-fixing-ai-defaults-4c448c9c |
+| 15 pills in an arc | Real shift lights are a straight row of discrete LEDs in their own housing above the display | Mercedes-AMG F1 (15 LEDs above the display), https://mercedesamgf1.com/news/how-does-an-f1-steering-wheel-work ; Haltech iC-7 (14 LEDs across the top), https://www.manualslib.com/manual/2106650/Haltech-Ic-7.html?page=3 |
+
+The same day's `tjx-verdicts.md` names the closest rejected pattern: the old `Gt7HoodPro` (a glass gear pod and swept ribbons, "shit"). v2 had both.
+
+### 15.2 What real drift displays actually are
+
+| # | Finding | Source |
+|---|---|---|
+| R1 | **DriftBox (the DOSS benchmark) is plain boxed numbers**: a label bar over each value; live screen SPEED · ANGLE (largest, centre) · PEAK; the results page PEAK Δ° · @SPEED · PEAK G · SCORE; the sectors page SECTOR, running total in brackets, SCORE; SPIN! with a skid icon. Black on a monochrome LCD, condensed bold figures. | photos 22–25; Racelogic guide (S9) |
+| R2 | **Formula Drift 2026 (Race Data Labs UDSM) draws measured geometry**: the car top-down on the track with its swept **body drift line** (bumper to bumper) and **wheelbase drift line** as a band behind it, 200 mm tolerance; a clipping zone with a hatched No-Go zone beside it; the review tool plots speed, acceleration, **angle** and angle rate as thin traces beside the course map. | photos 26–29; https://www.racedatalabs.com/udsm ; https://news.formulad.com/?p=56122 |
+| R3 | **BMW M Drift Analyser** (M2, M3, M4): the cluster and HUD show only small status symbols during a drift (star rating, best-drift, active, "apply accelerator less"); the results go to a card: **Next drift / Best drift**, stars (up to 5, capped by the M Traction Control setting), duration, distance, angle. | photos 34–35; BMW M3 manual p.220–221, https://www.manualslib.com/manual/2017370/Bmw-M3-Sedan.html?page=221 ; https://www.topspeed.com/cars/car-news/care-to-know-how-the-drift-analyzer-in-the-new-bmw-m3-and-m4-works |
+| R4 | **Hyundai Ioniq 5 N**: G-force is a plain circle gauge with four 0.00 readouts and a dot; the cluster keeps fixed slots (temps left, speed dial centre, G right). | photos 38–39; https://ownersmanual.hyundai.com/full_webhelp/NE1N/2026/en_US/id08838f91e1d.html |
+| R5 | **Pro drift cars run off-the-shelf race dashes** (MoTeC C125/C127, AiM, Haltech iC-7, AEM CD-7): user-built tiles (label, value, unit), the gear the one oversized figure, a physical LED bar above the screen with a per-LED rpm step and colour, the whole bar flashing at the shift point, warnings taking over the same LEDs and screen. | photo 31; MoTeC C127 (16 RGB LEDs), https://www.prospeedracing.com.au/motec-c127-racing-dash ; AiM MXS, https://aim-sportline.com/us/products/mx-tft-series/shift-lights-and-alarms.htm ; AEM CD-7 (the alarm page takes over and names the channel) |
+| R6 | **Track modes remove, they don't add**: BMW TRACK turns off the centre screen and assist displays; the Porsche 992 GT3 Track Screen keeps only temps, pressures and fuel. | https://newsroom.bmwgroup.com/global/unbridled-performance-and-a-customised-driving-experience-bmw-m-gmbh-develops-new-display-and-control-system-for-its-high-performance-sports-cars ; https://media.porsche.com/mediakit/911-gt3/en/the-new-911-gt3/interior-and-equipment |
+| R7 | **Credible numerals are steady and tabular** (Rivian's monospace speedometer cut, Pentagram); humanist or grotesk faces read faster than square "sci-fi" faces (Monotype / MIT AgeLab). | https://www.pentagram.com/work/rivian/story ; https://www.monotype.com/resources/expertise/do-sci-fi-fonts-work-real-world-future |
+| R8 | **Film-prop credibility comes from real system data**: every graphic has a purpose and a data source (Jayse Hansen; Territory on The Martian). | https://www.pushing-pixels.org/?p=7447 ; https://www.pushing-pixels.org/?p=11034 |
+
+### 15.3 The new direction: "the judge's line"
+
+**Our reading**, to be drawn on the board and checked at the direction check. One idea of our own, built from R2: the dash shows the slide the way the 2026 judging system sees it, top-down on the car's own swept line, live. Everything else is real race-dash practice (R1, R5) and production restraint (R3, R6).
+
+| Zone | Part | What it is, and its source | Data |
+|---|---|---|---|
+| Z1 | **Shift-light bar** | A straight bar of 15 discrete LEDs in a black anodised housing above everything, physical hardware (Blender: housing, smoked lens caps); unlit lenses dark, lit LEDs emissive. Per-LED rpm steps green → amber → red; at the shift rpm the whole bar takes one colour; at the limiter the bar flashes on its own clock with the outer LEDs steady. LEDs 1 and 15 are warning lamps (SPIN, over-rotation) that win over shift stages (MoTeC SLM-C). R5, §2.2. | rpm, shift fraction, β |
+| Z2 | **Gear** | The one oversized figure, plain, no frame, centred on X 1920. R5. | gear |
+| Z3 | **Speed** and **live angle** | DriftBox's triad as label-bar tiles: SPEED (right), ANGLE (left, signed, the palette's primary while sliding, ink otherwise), PEAK under the angle. Tabular figures. R1, R7. | speed, β, run peak |
+| Z4 | **The judge's line (signature)** | Under the gear, a window onto a dark tarmac plane seen from above. A top-down car model (Blender: a generic coupé shell, studio-lit, rendered at three light azimuths) sits rotated by β against the travel direction, which always points up the window. Behind it the car's own **body drift line** and **wheelbase drift line** (R2) sweep back as two bands, drawn from the last ~2 s of the car's path integrated from local velocity and yaw rate (§6.2 sign check). Rear combined slip fills the band with a soft tyre-smoke tone (§6.8). Rumble strips show as a short hatched mark at the band's edge (the No-Go hatch, R2). The tarmac is a ComfyUI asphalt texture with rubber marks, kept very dim (p95 luminance about 0.04, the loved Gt7HoodPro rule). The window has a bonded smoked cover glass (polycarbonate, optics.md §1), the one piece of glass in the dash and where the name comes from. | v_x, v_z, yaw rate, β, combined slip, rumble flags |
+| Z5 | **Angle trace** | A thin β trace over the last 6 s on a quiet ±45° / ±90° grid, as the UDSM review tool plots it; the run's peak marked. R2. | β history |
+| Z6 | **Result card** | When a slide ends: LAST and BEST rows, as BMW's M Drift Analyser lays them out (R3): peak angle, duration, length, score. Shown for 4 s, then it folds to a single line; empty at idle (no `---`). SPIN shows as the word, in caution, with the run voided. | run statistics, distance travelled |
+| Z7 | Shy labels and logo | Titillium Web caps labels; the car's logo or the custom name in a small zone (follows `input.logo`). | logo |
+
+**Kept from §1–§14:** the β maths, the run rule, the score (two decimals, D1GP), SPIN, the over-rotation warning, the ghost comparison (now the BEST row and a faint ghost line in Z4 instead of a ghost wedge), the chain total (the LAST row's Σ), the edge cases and the springs. **Dropped:** the helmet visor and its facets, the hexagon lozenge, the light pipe and meniscus, the 180° fan and its wedge (the wedge's job moves to the car rotating against its own line in Z4), the frost on the visor (moves to the smoke in the band).
+
+**Colour:** white figures on black; the palette's primary only for the live angle and the line; caution for SPIN and the over-rotation lamp; red only for the limiter stage. No gradients or glow except the LEDs' own emission.
+
+### 15.4 Sibling uniqueness for the new direction (DGM11)
+
+- `TeslaAdas` draws a perspective road ahead of an ego car with traffic; Z4 is a judge's top-down view of the car's own swept line, behind it, with no road and no traffic.
+- `Lightpainter` (build #54) draws long-exposure light trails of the axles over a scene; Z4 draws the measured UDSM drift-line bands and the car body, no light painting.
+- `Gt7HoodPro` and `BoschDdu` share the race-dash grammar (LED bar, tiles); DriftGlass's LED bar is a straight 15-LED housing with warning ends, and its signature is the drift line, not a rev strip or tiles.
