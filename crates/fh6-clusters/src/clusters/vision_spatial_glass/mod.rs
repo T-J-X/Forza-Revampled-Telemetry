@@ -136,6 +136,8 @@ const RECEDE_S: f32 = 0.2;
 /// faintly through, so the tunnel's vanishing point and its first rings stay readable (board
 /// 02), while the digits keep their contrast.
 const CORE_ALPHA: f32 = 0.92;
+/// The dark channel under each wing's rpm ribbon: extra length at each end and half height (px).
+const RIBBON_CORE: (f32, f32) = (12.0, 20.0);
 /// The brightest a part that never changes may show on black (tokens
 /// `motion.idle.staticLumaMaxPct` is 20%): labels, units, numerals and the logo.
 const STATIC_LUMA: f32 = 0.19;
@@ -179,6 +181,11 @@ const CLOUDS: [(f32, f32, f32, f32); 4] = [
 const CLOUD_FLAT: f32 = 0.09;
 const CLOUD_WRAP: f32 = 260.0;
 const CLOUD_DRIFT: f32 = 0.4;
+/// Gap between the pane's side and where the horizon line has faded out (px).
+const HORIZON_GAP: f32 = 16.0;
+/// Room a streak keeps from the envelope's ends (px): the horizon tilt (at most 6°) moves its tip
+/// by up to about 20 px.
+const CLOUD_MARGIN: f32 = 24.0;
 /// Speed streaks: light dashes that run along the tunnel's four corner rails towards the driver.
 /// `STREAKS` per rail, each `STREAK_LEN` of the rail long; they cover the rail once in
 /// `1 / (speed_ms * STREAK_RATE)` seconds (about 1.3 s at 40 m/s), so the tunnel flows with
@@ -865,9 +872,16 @@ impl VisionSpatialGlass {
                         // Only as deep as the gradient reaches (its radius), so no fill is spent past its end.
                         max: vec2(v.x + reach, v.y + reach.min((env.max.y - v.y) / squash)),
                     }),
+                    // The sky is light, not a surface: `fade` lowers its coverage with its light,
+                    // so over the game it adds a glow instead of laying a dark band.
+                    // Dark under the pane and brightest just beyond its sides (its half width is
+                    // 0.54 of the reach): under the pane the floor's top edge showed through the
+                    // black core as a seam across the gear (the cold reviewer's finding, 29 Nov).
                     Gradient::radial(v, reach)
-                        .stop(0.0, floor.intensity(SKY_LEVEL * 1.6))
-                        .stop(0.45, floor.intensity(SKY_LEVEL * 0.5))
+                        .stop(0.0, floor.with_alpha(0.0))
+                        .stop(0.42, floor.with_alpha(0.0))
+                        .stop(0.62, floor.fade(SKY_LEVEL * 1.6))
+                        .stop(0.8, floor.fade(SKY_LEVEL * 0.5))
                         .stop(1.0, floor.with_alpha(0.0)),
                 );
             });
@@ -878,11 +892,13 @@ impl VisionSpatialGlass {
                 let span = env.width() + 2.0 * CLOUD_WRAP;
                 let drift = (x - self.cloud_px * (0.6 + 0.2 * i as f32) - env.min.x + CLOUD_WRAP).rem_euclid(span);
                 let cx = env.min.x - CLOUD_WRAP + drift;
-                // Fade out towards the envelope's ends, so a streak never pops as it wraps.
-                let edge = ((env.max.x - cx.abs()) / CLOUD_WRAP).clamp(0.0, 1.0);
-                if edge <= 0.0 {
+                // Near the envelope's ends a streak shrinks and dims to fit inside, so its light
+                // ends before the clip: no hard edge, and no pop as it wraps.
+                let half = half.min(env.max.x - cx.abs() - CLOUD_MARGIN);
+                if half <= 1.0 {
                     continue;
                 }
+                let edge = half / CLOUDS[i].2;
                 let at = vec2(cx, v.y + y);
                 p.scoped(|p| {
                     p.transform(
@@ -893,20 +909,28 @@ impl VisionSpatialGlass {
                     p.fill(
                         &Shape::circle(at, half),
                         Gradient::radial(at, half)
-                            .stop(0.0, cloud.intensity(SKY_LEVEL * k * edge))
-                            .stop(0.45, cloud.intensity(SKY_LEVEL * 0.4 * k * edge))
+                            .stop(0.0, cloud.fade(SKY_LEVEL * k * edge))
+                            .stop(0.45, cloud.fade(SKY_LEVEL * 0.4 * k * edge))
                             .stop(1.0, cloud.with_alpha(0.0)),
                     );
                 });
             }
             let line = roles.ink.lerp(pal.primary, 0.5);
-            p.fill(
-                &Shape::line(vec2(env.min.x, v.y), vec2(env.max.x, v.y), 2.0),
-                Gradient::linear(vec2(env.min.x, v.y), vec2(env.max.x, v.y))
-                    .stop(0.0, line.with_alpha(0.0))
-                    .stop(0.5, line.intensity(0.18))
-                    .stop(1.0, line.with_alpha(0.0)),
-            );
+            // The horizon line runs out either side of the pane and fades before it, so it never
+            // crosses the gear as a seam in the glass (the cold reviewer's finding, 29 Nov).
+            let half = self.pane(g).width() * 0.5 + HORIZON_GAP;
+            for (a, b) in [(env.min.x, v.x - half), (env.max.x, v.x + half)] {
+                if (b - a).abs() < 1.0 {
+                    continue;
+                }
+                p.fill(
+                    &Shape::line(vec2(a, v.y), vec2(b, v.y), 2.0),
+                    Gradient::linear(vec2(a, v.y), vec2(b, v.y))
+                        .stop(0.0, line.with_alpha(0.0))
+                        .stop(0.6, line.fade(0.18))
+                        .stop(1.0, line.with_alpha(0.0)),
+                );
+            }
         });
     }
 
@@ -1052,6 +1076,20 @@ impl VisionSpatialGlass {
         );
         let puck = g.puck + vec2(self.shear_px(Some(2)), 0.0);
         p.glow(&Shape::circle(puck, g.puck_r - 10.0), black, soft);
+        // The blade and the wings' rpm ribbons float over the tunnel's outer rings, which take
+        // the same shift colour on the limiter: a core under each keeps the lit pods and the
+        // ribbon apart from the rings behind them (3:1 for a graphic).
+        let blade = g.blade.translate(vec2(self.shear_px(Some(3)), 0.0));
+        p.glow(&Shape::round_rect(blade, blade.height() * 0.5), black, soft);
+        let dx = self.shear_px(Some(0));
+        for sign in [-1.0_f32, 1.0] {
+            let (x0, x1) = (g.ribbon_in * -sign + dx, g.ribbon_out * -sign + dx);
+            let track = Rect {
+                min: vec2(x0.min(x1) - RIBBON_CORE.0, g.ribbon_y - RIBBON_CORE.1),
+                max: vec2(x0.max(x1) + RIBBON_CORE.0, g.ribbon_y + RIBBON_CORE.1),
+            };
+            p.glow(&Shape::round_rect(track, RIBBON_CORE.1), black, soft);
+        }
     }
 
     /// Rank 1 and 2 on the untilted pane: the gear above the speed. The gear blooms softly only
