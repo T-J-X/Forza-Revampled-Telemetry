@@ -246,9 +246,11 @@ TJX on the v4 render, 29 Nov: "back to the drawing board (penpt i say) not bad b
 | Unlit rings as grey outlines | Nested grey frames read as wireframe, the "This is ass" failure, and cost a full set of strokes | Unlit rings are four corner nodes on the rails: a calm lattice that keeps the perspective |
 | Wings with sparse ring numerals, both labelled "RPM ×1000" | The cold reviewer: the wings "give no reading" | Each wing holds an rpm light ribbon under its glass (the glass bends it), filling outward from the pane, shift colour past the shift point, a white bead at its head; numerals 1 to 8 over it on a linear scale |
 | Wings 95/120 px half height | Large glass area (the glass pass is per pixel) | Wings 60/84, about half the glass area |
-| Halo strokes under every lit ring | Doubled the bloom's own glow on inner rings and overdrew where rings crowd | Drawn halo only where a ring is too near the envelope's ends to bloom; hot cores only on the nearest third |
+| Halo strokes under every lit ring | Doubled the bloom's own glow on inner rings and overdrew where rings crowd | No drawn halo: the bloom carries the glow; hot cores only on the nearest third |
 
 Kept: the pane, gear and speed, puck, blade, sky and horizon tilt, streaks, the Z-hop glints, the warp ring and the blade-only strobe.
+
+GPU after v5 (PC RTX card, 29 Nov, `03_redline_strobe`, the dearest state, each part switched off in turn, two runs each): everything on 0.503–0.510 ms; without the glass 0.31; without the sky 0.44; without the tunnel 0.41; without the outer rings' drawn halo 0.46; without the hot cores 0.49; without the streaks 0.49; drawing the blooming rings plain saves nothing measurable. The sequence p99 jumped to 0.75–1.3 ms in most runs whose frames cost over about 0.45 ms, and never in runs below that. So the drawn halo went (the bloom carries the glow) and the floor glow reaches 0.72 of the envelope's half width, not all of it. The pane keeps its glass over its flat middle: its 7.7% Fresnel reflection of the studio is what makes it read as glass.
 
 Logo zone: TJX, 29 Nov: "car brands do have to change when you change car or the user can add there name in the OSD". The dash draws `input.logo` (the brand follows the car; the custom name shows for a car with no brand). Showing the custom name beside a known brand is a shared kit/OSD setting the coordinator is scheduling (shared fix pending), so the dash adds no name line of its own.
 

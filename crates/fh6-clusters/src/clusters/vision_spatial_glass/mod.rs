@@ -80,10 +80,8 @@ const HEAD_WHITE: f32 = 0.3;
 const HEAD_WIDEN: f32 = 2.0;
 /// Light of a wing numeral the rpm has passed, as a share of its ring's colour leaned to white.
 const NUMERAL_LIT: f32 = 0.9;
-/// Board v3's tubes of light: the halo under each lit ring (light share and extra width), the
-/// hot core on the rings nearer than `CORE_FROM` of the depth, the depth fog's share at the far end.
-const RING_HALO_LEVEL: f32 = 0.18;
-const RING_HALO_WIDEN: f32 = 10.0;
+/// Board v3's tubes of light: the hot core on the rings nearer than `CORE_FROM` of the depth, and
+/// the depth fog's share at the far end.
 const RING_CORE_LEVEL: f32 = 0.55;
 const CORE_FROM: f32 = 0.65;
 const FOG_FAR: f32 = 0.55;
@@ -113,9 +111,10 @@ const SHEAR_PERIOD: f32 = 2.0 * PI / 12.0;
 const G_LIMIT: f32 = 1.5;
 /// Horizon tilt per g of felt lateral force (degrees).
 const HORIZON_TILT: f32 = 4.0;
-/// Reach of the puck's bead per g (px) and its limit.
+/// Reach of the puck's bead per g (px) and its limit: the bead's glow (0.36 of the puck radius) and
+/// its slip halo stay inside the 54 px rim.
 const BEAD_PER_G: f32 = 40.0;
-const BEAD_REACH: f32 = 40.0;
+const BEAD_REACH: f32 = 32.0;
 /// Wing toe from the derived yaw rate: ±2° at `YAW_FULL` rad/s, as the change it makes to the
 /// outer half height (px per degree at the wing's 260 px length).
 const YAW_FULL: f32 = 0.6;
@@ -197,6 +196,8 @@ const FLOOR_THROTTLE: f32 = 0.9;
 const FLOOR_BRAKE: f32 = 0.6;
 /// Vertical squash of the floor glow: the floor seen at a grazing angle.
 const FLOOR_SQUASH: f32 = 0.24;
+/// Reach of the floor glow sideways, as a share of the envelope's half width.
+const FLOOR_REACH: f32 = 0.72;
 
 /// The cockpit geometry: the zone table above, as data.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -851,6 +852,7 @@ impl VisionSpatialGlass {
             // The floor glow: brightest at the horizon under the vanishing point, fading out
             // sideways and down (a radial gradient squashed to the floor's perspective).
             let squash = FLOOR_SQUASH;
+            let reach = env.max.x * FLOOR_REACH;
             p.scoped(|p| {
                 p.transform(
                     &Affine::translate(-v)
@@ -859,11 +861,11 @@ impl VisionSpatialGlass {
                 );
                 p.fill(
                     &Shape::rect(Rect {
-                        min: vec2(env.min.x, v.y),
+                        min: vec2(v.x - reach, v.y),
                         // Only as deep as the gradient reaches (its radius), so no fill is spent past its end.
-                        max: vec2(env.max.x, v.y + env.max.x.min((env.max.y - v.y) / squash)),
+                        max: vec2(v.x + reach, v.y + reach.min((env.max.y - v.y) / squash)),
                     }),
-                    Gradient::radial(v, env.max.x)
+                    Gradient::radial(v, reach)
                         .stop(0.0, floor.intensity(SKY_LEVEL * 1.6))
                         .stop(0.45, floor.intensity(SKY_LEVEL * 0.5))
                         .stop(1.0, floor.with_alpha(0.0)),
@@ -947,21 +949,8 @@ impl VisionSpatialGlass {
             }
         }
         let head = lit.iter().rposition(Option::is_some);
-        // Tubes of light (board v3): a soft wide halo under each lit ring, then the ring, then a
-        // thin hot core on the nearest rings. A ring in the bloom layer already glows, so only
-        // the rings too near the envelope's ends to bloom get the drawn halo.
-        for (i, color) in lit.iter().enumerate() {
-            if let Some(c) = color.filter(|_| !g.ring_blooms(i as f32)) {
-                ring(
-                    p,
-                    g,
-                    v,
-                    i as f32,
-                    c.intensity(RING_HALO_LEVEL).fade(0.6),
-                    RING_HALO_WIDEN,
-                );
-            }
-        }
+        // Tubes of light (board v3): the ring, then a thin hot core on the nearest rings. The glow
+        // is the bloom's alone: the drawn halo under the outer rings went for the GPU budget.
         // Each lit ring, then the warp: in the bloom layer where its glow stays inside the
         // envelope, plain where it does not.
         let warp = self.warp.running().then(|| {
@@ -1154,7 +1143,7 @@ impl VisionSpatialGlass {
                     .stop(1.0, pal.primary.with_alpha(0.0)),
             );
             if d > 0.01 {
-                let ring_r = g.puck_r * (0.18 + 0.3 * d);
+                let ring_r = g.puck_r * (0.18 + 0.12 * d);
                 p.fill(
                     &Shape::ring(at, ring_r, (ring_r * 0.3).max(1.0)),
                     Gradient::radial(at, ring_r * 1.2)
