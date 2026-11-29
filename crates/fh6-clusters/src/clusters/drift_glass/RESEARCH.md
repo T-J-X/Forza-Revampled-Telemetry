@@ -340,3 +340,40 @@ Read 2026-11-28.
 - [S25] Meijer, Bertipaglia, Shyrokau, NMPC drifting of a BMW M3 Competition (2024): https://arxiv.org/pdf/2405.10859
 - [S26] Righetti et al., phase-plane analysis of MARTY drift data: https://www.iris.unina.it/retrieve/4f72239f-ac09-49e0-9d9d-f219bc8842a1/paper_062.pdf
 - [S27] Goh and Gerdes, "Simultaneous stabilization and tracking of basic automobile drifting trajectories" (IV 2016): https://ddl.stanford.edu/publications/conference-proceeding/simultaneous-stabilization-and-tracking-basic-automobile
+
+## 14. Five-golden benchmark inspection and the reuse gate (2026-11-29, before the board)
+
+### 14.1 The five shipped benchmarks, `04_drift_braking`
+
+Read from `tests/golden/images/<Theme>[_hood]_04_drift_braking.png` (the state nearest this dash), and the family hero `docs/design/heroes/modern-digital/04_drift_braking.png`.
+
+| Benchmark | What it sets for DriftGlass |
+|---|---|
+| `LiquidGlass` | Optical glass reads by its rims and what it bends, never by a grey fill; true black between the floating pieces. The visor must read the same way: dark-field rims and absorption, a crisp top edge, no slab. |
+| `PorscheAnalog` | Rendered hardware depth at full strength (bezels with real specular). The visor's pivot plates and the lozenge rim must be as physical as these bezels, not a vector outline. |
+| `BoschDdu` | Motorsport discipline: strict grid, tabular figures, lamps lit only on data, labels shy. DriftGlass's readouts sit on one baseline grid and its end-pill warning lamps follow the alarm-by-exception rule. |
+| `Gt7HoodPro` | Dark-until-alert shift strip, a frameless layout. It already shows a small `DRIFT 27°` readout (as does the family hero): DriftGlass must make the drift angle the instrument, not a footnote, which the fan and wedge do. |
+| `RetroCyber` | Period hardware cavity: not this family's look; taken only as the reminder that a housing must read as a real object (here, a smoked polycarbonate shell). |
+
+Findings: none of the five has a tinted absorbing shell over live data; DriftGlass's visor is the first. The `LiquidGlass` gear lens and the family hero's squircle pod are the nearest siblings for the gear lozenge: the lozenge stays a hexagon (the brief) so it does not copy either.
+
+### 14.2 Sibling uniqueness (DGM11)
+
+- `Gt7HoodPro` and the family hero show a numeric drift angle above the strip; DriftGlass owns the drift angle as a world-direction wedge with a peak scribe, a slide score and a ghost. No other catalog row has a wedge, a score or a visor (searched `CATALOG.md` for visor, slip wedge, drift fan, drift angle on 2026-11-29).
+- `Lightpainter` (build #54) shows drift as an axle-split light trail: a trail in the world, not an angle gauge, so the two do not overlap.
+- `LiquidGlass` is clear sapphire drops; DriftGlass is one tinted polycarbonate shell: different material, different job (contrast, not magnification).
+
+### 14.3 Kit & Prebuild Reuse Gate (pre-Penpot)
+
+- `KPR1`: yes. `PREBUILD.md` line 25 lists DriftGlass as "procedural only by their briefs": no `assets/clusters/drift_glass/prebuild/manifest.json` exists and the Drive `drift_glass\` folder holds `references\` only (checked 2026-11-29).
+- `KPR2`: yes. Kit mapping:
+  - visor smoke: `fh6_kit::OpticalGlass` with absorption (optics.md §6, polycarbonate in §1 from 24b4937), Fresnel by §3; no flat alpha.
+  - visor and lozenge outlines: `Shape` paths / `Outline` and SDF polygons (`sd_polygon`); the fan and wedge: analytic arcs and sectors in `shape.wgsl`.
+  - frost: `noise::fbm2` / blue-noise dither, clipped to the visor.
+  - motion: `Spring` with the tokens' `snap`, `fast`, `ribbon`, `light`, `gBall`; `Hysteresis` for speed, angle and score digits; `StrobeClock` for the strip.
+  - light: `LIGHT_REST_AZIMUTH` and the shared virtual light.
+  - logo: `logo::CarLogo` through the frame input (a shy zone).
+  - no fluid, particles, mesh pass or pools needed.
+- `KPR3`: yes. `common::ShiftLights` (15 pods, stages and strobe), `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::label::{shy, micro_label}`, `common::gball::GBall` (the comet's spring), `common::VirtualLight`, `common::ribbon::PathRibbon` (the light pipe along the visor's arc, chunked), `common::bezel::level_alpha` for translucent parts over clear pixels, and `housing::shown` (the visor is the housing: one `default_for` arm, `Some(true)`, noted in the handover as a shared one-line edit, as `ValkyrieLmp1` did). `review.rs` states are used as they are; no race page (a drift run has no laps).
+- `KPR4`: planned for steps 3 and 4: the recipe builds on `hero::Scene` over `Frame::envelope(&frame::COCKPIT)`, `Part::extrude` for the visor shell and the lozenge, `mat::glass` (smoked tint) and `mat::carbon` / `mat::machined_alu` for the pivot plates and screws; no hand-rolled bpy. Shared prebuilds checked: the `kinetic_liquid_metal` studio and matcaps are chrome-liquid looks and do not fit a smoked shell; the library's carbon twill swatches may serve the pivot plates.
+- `KPR5`: yes. One departure: the visor's dyed top band (a varying absorption coefficient, §2.3 P9) is Beer-Lambert with a position-dependent coefficient, which optics.md §6 already covers per point; no new effect. If the board needs the iridium thin-film top band (§3 V4) it uses optics.md §9 as written.
