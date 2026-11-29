@@ -65,6 +65,11 @@ Four shared places are yours to touch in a small way, each noted in your handove
   - All colours come from palette roles: factory, custom or random.
   - The font is swappable, with a motorsport default.
   - Each dash uses its car's real logo (every brand's 4K logo is in the repo since Phase 6), or the custom name.
+  - TJX, 2026-11-29: "Constantly update the OSD when you add a new dash, dont forget also car brands do have to change when you change car or the user can add there name in the OSD". So:
+    - the dash shows in the OSD carousel with its own thumbnail and its options rows, in the same branch as the dash;
+    - its logo zone follows the driven car's brand on every car change (`input.logo`, `fh6_kit::logo::CarLogo`), never a fixed brand;
+    - it shows the user's custom name from the OSD when one is set.
+    Check all three in the OSD's live view (`preview-export --osd`) before the closing review.
 - **All assets are 4K.** A plate or sprite is drawn 1:1 at the 3840×2160 frame and is never scaled up at run time; a tileable texture is 4096×4096. This holds for the runtime file in git as well as for the master: the runtime file is the same picture, compressed. It replaces the 2048 px plates of Phase 6 (TJX, 2026-11-27).
 - **Never:** an opaque full-screen fill, flat rectangles posing as glow, hardcoded telemetry, block digits, or anything over budget.
 
