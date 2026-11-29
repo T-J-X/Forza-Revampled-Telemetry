@@ -23,7 +23,7 @@ const K_GLYPH: u32 = 9u;
 const K_SEVENSEG: u32 = 10u;
 const K_NINESLICE: u32 = 11u;
 const K_DOME: u32 = 12u;
-const K_MERGE: u32 = 13u;
+const K_BLOB: u32 = 13u;
 
 // Coverage modes (shape.rs `mode`).
 const M_FILL: u32 = 0u;
@@ -45,6 +45,12 @@ const P_RADIAL: u32 = 2u;
 const P_CONIC: u32 = 3u;
 const P_IMAGE: u32 = 4u;
 const P_GLASS: u32 = 5u;
+const P_OPTIC: u32 = 6u;
+// Flags in head.y of an optical-glass record (painter.rs `optic_flag`).
+const OPTIC_CONDUCTOR: u32 = 1u;
+const OPTIC_STANDING: u32 = 2u;
+const OPTIC_RING: u32 = 4u;
+const OPTIC_BRUSHED: u32 = 8u;
 
 struct Globals {
     target_size: vec2<f32>,
@@ -84,6 +90,7 @@ struct Clip {
 @group(0) @binding(7) var world_tex: texture_2d<f32>;
 @group(0) @binding(8) var samp: sampler;
 @group(0) @binding(9) var samp_rep: sampler;
+@group(0) @binding(10) var samp_aniso: sampler;
 @group(1) @binding(0) var image: texture_2d<f32>;
 
 struct InstanceIn {
@@ -432,67 +439,56 @@ fn sd_dome_void(p: vec2<f32>, p0: vec4<f32>, p2: vec4<f32>) -> f32 {
     return abs(dx) - hw;
 }
 
-// Superellipse |x/a|^n + |y/b|^n = 1, first-order signed distance (as the dome core).
-fn sd_superellipse(p: vec2<f32>, c: vec2<f32>, ab: vec2<f32>, n: f32) -> f32 {
-    let uv = max(abs(p - c) / ab, vec2<f32>(1e-6));
-    let r = pow(pow(uv.x, n) + pow(uv.y, n), 1.0 / n);
-    let k = pow(r, 1.0 - n);
-    let grad = vec2<f32>(k * pow(uv.x, n - 1.0) / ab.x, k * pow(uv.y, n - 1.0) / ab.y);
-    return (r - 1.0) / max(length(grad), 1e-6);
-}
-
-// Polynomial smooth minimum (k = blend radius; k <= 0 is a hard min). Mirrors shape::smin.
-fn smin(a: f32, b: f32, k: f32) -> f32 {
-    if (k <= 1e-6) {
-        return min(a, b);
-    }
-    let h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * 0.25;
-}
-
-// One blob part: 4 points = head (prim | op << 4, k), then three parameter pairs.
-fn sd_blob_part(p: vec2<f32>, base: u32) -> f32 {
-    let prim = u32(points[base].x + 0.5) & 15u;
-    let a = points[base + 1u];
-    let b = points[base + 2u];
-    let c = points[base + 3u];
-    if (prim == 0u) {
-        return length(p - a) - b.x;
-    }
-    if (prim == 1u) {
-        return sd_round_box4(p - a, b, vec4<f32>(c.x));
-    }
-    if (prim == 2u) {
-        return sd_uneven_capsule(p, a, b, c.x, c.y);
-    }
-    return sd_superellipse(p, a, b, c.x);
-}
-
-// Smooth-merged parts folded left to right (union, subtraction, intersection). Mirrors
-// shape::merge_distance.
-fn sd_merge(p: vec2<f32>, first: u32, count: u32) -> f32 {
-    var d = 1e9;
-    for (var i = 0u; i < count; i = i + 1u) {
-        let base = first + i * 4u;
-        let head = points[base];
-        let e = sd_blob_part(p, base);
-        let op = (u32(head.x + 0.5) >> 4u) & 3u;
-        let k = head.y;
-        if (i == 0u) {
-            d = e;
-        } else if (op == 0u) {
-            d = smin(d, e, k);
-        } else if (op == 1u) {
-            d = -smin(-d, e, k);
-        } else {
-            d = -smin(-d, -e, k);
-        }
-    }
-    return d;
-}
-
 fn median3(v: vec3<f32>) -> f32 {
     return max(min(v.x, v.y), min(max(v.x, v.y), v.z));
+}
+
+// ---------------------------------------------------------------- liquid groups (K_BLOB)
+//
+// A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
+// three outline vectors, (thickness, bevel), (base, 0).
+
+fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
+    let head = points[i];
+    let v1 = points[i + 1u];
+    let v2 = points[i + 2u];
+    let v3 = points[i + 3u];
+    let k = u32(head.x + 0.5);
+    if (k == 0u) {
+        return length(p - v1) - head.y;
+    }
+    if (k == 1u) {
+        return sd_round_box4(p - v1, v2, vec4<f32>(head.y));
+    }
+    if (k == 2u) {
+        return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
+}
+
+// The merged field of a blob at p: (distance, thickness, bevel, base). The distance is the
+// smooth union min(a, b) - k ln(1 + exp(-|a - b| / k)) of the pieces (optics.md section 2); the
+// cross-section is blended with the same weights, so it changes smoothly where pieces bridge.
+fn blob_field(p: vec2<f32>, first: u32, count: u32, k: f32) -> vec4<f32> {
+    var acc = vec4<f32>(1e9, 0.0, 1.0, 0.0);
+    for (var j = 0u; j < count; j = j + 1u) {
+        let i = first + j * 6u;
+        let d = sd_piece(p, i);
+        let sec = vec3<f32>(points[i + 4u], points[i + 5u].x);
+        if (j == 0u) {
+            acc = vec4<f32>(d, sec);
+        } else if (k <= 1e-3) {
+            if (d < acc.x) {
+                acc = vec4<f32>(d, sec);
+            }
+        } else {
+            let e = exp(-abs(d - acc.x) / k);
+            let nearer = 1.0 / (1.0 + e);
+            let w_new = select(1.0 - nearer, nearer, d < acc.x);
+            acc = vec4<f32>(min(d, acc.x) - k * log(1.0 + e), mix(acc.yzw, sec, w_new));
+        }
+    }
+    return acc;
 }
 
 // ---------------------------------------------------------------- paint
@@ -594,11 +590,19 @@ fn backdrop_uv(world_px: vec2<f32>) -> vec2<f32> {
     return clamp((world_px - g.work_origin) / g.cap_size, vec2<f32>(0.0), (g.work_size - 0.5) / g.cap_size);
 }
 
+// A glass instance's own bounds (local, padded for anti-aliasing). Its optics come from these,
+// never from the quad, which the painter trims to a clip. Glass paints have no solid colour, so the
+// painter stores the bounds in the instance's colour lane.
+fn glass_frame(in: VsOut) -> vec4<f32> {
+    return in.color;
+}
+
 fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
     let pa = paints[in.ids.y];
+    let fr = glass_frame(in);
     let px = in.xlate.z;
     let wp = frag + g.work_origin;
-    let c_local = (in.bbox.xy + in.bbox.zw) * 0.5;
+    let c_local = (fr.xy + fr.zw) * 0.5;
     let wc = vec2<f32>(
         in.xform.x * c_local.x + in.xform.z * c_local.y + in.xlate.x,
         in.xform.y * c_local.x + in.xform.w * c_local.y + in.xlate.y,
@@ -617,7 +621,10 @@ fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
     if (g.backdrop_valid > 0.5) {
         let uv = backdrop_uv(sample_px);
         let sharp = textureSampleLevel(backdrop, samp, uv, 0.0);
-        let blurred = textureSampleLevel(backdrop_blur, samp, uv, g.backdrop_lod);
+        var blurred = sharp;
+        if (g.backdrop_lod >= 0.0) {
+            blurred = textureSampleLevel(backdrop_blur, samp, uv, g.backdrop_lod);
+        }
         under = mix(sharp, blurred, frost);
         here = textureSampleLevel(backdrop, samp, backdrop_uv(wp), 0.0);
     }
@@ -637,8 +644,8 @@ fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
     col = col + vec4<f32>(vec3<f32>(fres * 0.35 * facing), fres * 0.35 * facing);
 
     // 1 px specular rim, coloured top to bottom.
-    let h = max(in.bbox.w - in.bbox.y, 1e-3);
-    let ty = clamp((p.y - in.bbox.y) / h, 0.0, 1.0);
+    let h = max(fr.w - fr.y, 1e-3);
+    let ty = clamp((p.y - fr.y) / h, 0.0, 1.0);
     var rim_col = mix(pa.colors[1], pa.colors[2], clamp(ty / 0.4, 0.0, 1.0));
     if (ty > 0.4) {
         rim_col = mix(pa.colors[2], pa.colors[3], (ty - 0.4) / 0.6);
@@ -651,8 +658,8 @@ fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
 
     // Arched crown sheen under the top edge.
     let pad = 1.5 / px;
-    let top = in.bbox.y + pad;
-    let hw = max((in.bbox.z - in.bbox.x) * 0.5 - pad, 1e-3);
+    let top = fr.y + pad;
+    let hw = max((fr.z - fr.x) * 0.5 - pad, 1e-3);
     let cx = c_local.x + cos(pa.g2.y + 2.356) * hw * 0.15;
     let crest = top + pa.g2.x * ((p.x - cx) / hw) * ((p.x - cx) / hw);
     let sh_h = max((h - 2.0 * pad) * pa.g1.w, 1e-3);
@@ -666,201 +673,561 @@ fn glass_delta(in: VsOut, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
 
     // Caustic texture, screen-blended.
     if (pa.head.w == 1u) {
-        let cuv = (p - in.bbox.xy) / max(in.bbox.zw - in.bbox.xy, vec2<f32>(1e-3));
+        let cuv = (p - fr.xy) / max(fr.zw - fr.xy, vec2<f32>(1e-3));
         let caus = textureSampleLevel(image, samp_rep, cuv, 0.0) * pa.g2.z;
         col = vec4<f32>(col.rgb + caus.rgb * (vec3<f32>(1.0) - min(col.rgb, vec3<f32>(1.0))), col.a);
     }
     return col - here;
 }
 
-// ---------------------------------------------------------------- glass optics (GlassOptics)
+// ---------------------------------------------------------------- optical glass
+//
+// Every step is an equation of docs/specs/optics.md; crates/fh6-kit/src/optics.rs is the CPU
+// reference with the unit tests, and tests/glass_gpu.rs compares this shader with it.
 
-// Inward displacement (local units) of a view ray through a surface tilted by alpha
-// (sin_a), for index ior, after travelling `thick` through the slab: Snell's deviation
-// alpha - asin(sin(alpha) / ior), as a lateral shift tan(deviation) x thickness.
-fn lens_shift(sin_a: f32, ior: f32, thick: f32) -> f32 {
-    let a = asin(clamp(sin_a, 0.0, 1.0));
-    let t = asin(clamp(sin_a / ior, 0.0, 1.0));
-    return thick * tan(a - t);
-}
-
-fn luma(c: vec3<f32>) -> f32 {
-    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-}
-
-// Backdrop (and world) under the glass at a target pixel, frosted.
-fn glass_under(at_px: vec2<f32>, frost: f32, world: bool) -> vec4<f32> {
-    var under = vec4<f32>(0.0);
-    if (g.backdrop_valid > 0.5) {
-        let uv = backdrop_uv(at_px);
-        let sharp = textureSampleLevel(backdrop, samp, uv, 0.0);
-        let blurred = textureSampleLevel(backdrop_blur, samp, uv, g.backdrop_lod);
-        under = mix(sharp, blurred, frost);
+// Distance of the kinds whose outline is a pure function of p (glass needs it at five points).
+fn sd_basic(in: VsOut, kind: u32, flags: u32, p: vec2<f32>) -> f32 {
+    if (kind == K_RECT) {
+        return sd_round_box4(p - in.p0.xy, in.p0.zw, in.p1);
     }
-    if (world && g.world_valid > 0.5) {
-        let wuv = clamp((at_px - g.world_origin) / g.world_size, vec2<f32>(0.0), vec2<f32>(1.0));
-        let wcol = textureSampleLevel(world_tex, samp, wuv, frost * 3.0);
-        under = under + vec4<f32>(wcol.rgb, 1.0) * (1.0 - under.a);
+    if (kind == K_CIRCLE) {
+        return length(p - in.p0.xy) - in.p0.z;
     }
-    return under;
+    if (kind == K_ARC) {
+        return sd_arc(p, in.p0.xy, in.p0.z, in.p0.w, in.p1.x, in.p1.y, (flags & F_ROUND_CAP) != 0u);
+    }
+    if (kind == K_LINE) {
+        if ((flags & F_ROUND_CAP) != 0u) {
+            return sd_uneven_capsule(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
+        }
+        return sd_trapezoid(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
+    }
+    if (kind == K_DOME) {
+        return max(sd_dome_core(p, in.p0, in.p1), -sd_dome_void(p, in.p0, in.p2));
+    }
+    if (kind == K_POLYGON) {
+        return sd_polygon(p, u32(in.p0.x), u32(in.p0.y));
+    }
+    if (kind == K_POLYLINE) {
+        return sd_polyline(p, u32(in.p0.x), u32(in.p0.y), (flags & F_CLOSED) != 0u, in.p1.x);
+    }
+    let fr = glass_frame(in);
+    return sd_box(p - (fr.xy + fr.zw) * 0.5, (fr.zw - fr.xy) * 0.5);
 }
 
-fn glass_optics(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, d: f32, frag: vec2<f32>) -> vec4<f32> {
+// (distance, thickness, bevel, base) of a glass shape at p: a blob's pieces carry their own
+// cross-sections, every other shape takes the paint's.
+fn glass_field(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, section: vec3<f32>) -> vec4<f32> {
+    if (kind == K_BLOB) {
+        return blob_field(p, u32(in.p0.x + 0.5), u32(in.p0.y + 0.5), in.p0.z);
+    }
+    return vec4<f32>(sd_basic(in, kind, flags, p), section);
+}
+
+// h^k of the profile h = H (1 - (1 - u)^k)^(1/k), u = clamp(-d / w, 0, 1) (section 2). h has an
+// infinite slope at the rim; h^k is smooth there, so its finite differences are accurate.
+fn height_pow(f: vec4<f32>, k: f32, grown: f32) -> f32 {
+    let u = clamp(-f.x / max(f.z, 1e-3), 0.0, 1.0);
+    return pow(max(f.y * grown, 0.0), k) * (1.0 - pow(1.0 - u, k));
+}
+
+// Exact Fresnel reflectance of a conductor of complex index n + ik for unpolarised light from
+// air, per channel (section 3, conductors), in its real form: with t = n^2 - k^2 - sin^2,
+// a^2 + b^2 = sqrt(t^2 + 4 n^2 k^2) and a = sqrt((a^2 + b^2 + t) / 2),
+// Rs = (a^2+b^2 - 2a cos + cos^2) / (a^2+b^2 + 2a cos + cos^2) and
+// Rp = Rs ((a^2+b^2) cos^2 - 2a cos sin^2 + sin^4) / ((a^2+b^2) cos^2 + 2a cos sin^2 + sin^4).
+fn fresnel_metal3(cos_i: f32, n: vec3<f32>, k: vec3<f32>) -> vec3<f32> {
+    let c = clamp(cos_i, 0.0, 1.0);
+    let s2 = 1.0 - c * c;
+    let t = n * n - k * k - vec3<f32>(s2);
+    let ab = sqrt(t * t + 4.0 * n * n * k * k);
+    let a = sqrt(max(0.5 * (ab + t), vec3<f32>(0.0)));
+    let rs = (ab - 2.0 * a * c + vec3<f32>(c * c)) / max(ab + 2.0 * a * c + vec3<f32>(c * c), vec3<f32>(1e-30));
+    let num = ab * (c * c) - 2.0 * a * (c * s2) + vec3<f32>(s2 * s2);
+    let den = ab * (c * c) + 2.0 * a * (c * s2) + vec3<f32>(s2 * s2);
+    return clamp(0.5 * (rs + rs * num / max(den, vec3<f32>(1e-30))), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// Exact Fresnel reflectance of a dielectric for unpolarised light, per channel (section 3).
+fn fresnel3(cos_i: f32, eta: vec3<f32>) -> vec3<f32> {
+    let ci = clamp(cos_i, 0.0, 1.0);
+    let ct = sqrt(max(vec3<f32>(1.0) - vec3<f32>(1.0 - ci * ci) / (eta * eta), vec3<f32>(0.0)));
+    let r_par = (eta * ci - ct) / (eta * ci + ct);
+    let r_perp = (vec3<f32>(ci) - eta * ct) / (vec3<f32>(ci) + eta * ct);
+    return 0.5 * (r_par * r_par + r_perp * r_perp);
+}
+
+// A soft-edged rectangular light centred on direction c, with tangent axes tx and ty. `half`
+// is its half size in tangent units (the tangents of its half angles).
+fn softbox(e: vec3<f32>, c: vec3<f32>, tx: vec3<f32>, ty: vec3<f32>, half: vec2<f32>, soft: f32) -> f32 {
+    let cz = dot(e, c);
+    if (cz <= 0.02) {
+        return 0.0;
+    }
+    let q = vec2<f32>(dot(e, tx), dot(e, ty)) / cz;
+    return 1.0 - smoothstep(-soft, soft, sd_box(q, half));
+}
+
+// The analytic studio, in the environment frame (x right, y down, z at the viewer):
+// - a horizon ring: a band of light from the plane of the screen to 9 deg above it, all the
+//   way round, brightest towards the key (azimuth -135 deg) and, cooler, opposite it. A rounded
+//   edge mirrors it as one thin line along the outline: the white line of dark-field glass
+//   photography;
+// - a key strip up and to the left (azimuth -135 deg, 40 deg above the screen, 74 x 9 deg);
+// - a long thin strip opposite and lower (azimuth 45 deg, 25 deg up, 105 x 7 deg);
+// - a faint sky from above.
+// `spread` is the width of one pixel's footprint on the environment (radians): the lights'
+// edges are softened by it, which is the pixel filter applied to the reflection.
+fn studio(e: vec3<f32>, spread: f32) -> vec3<f32> {
+    let soft = 0.5 * spread;
+    let key = softbox(
+        e,
+        vec3<f32>(-0.5417, -0.5417, 0.6428),
+        vec3<f32>(0.7071, -0.7071, 0.0),
+        vec3<f32>(0.4545, 0.4545, 0.7660),
+        vec2<f32>(0.75, 0.08),
+        0.02 + soft,
+    );
+    let strip = softbox(
+        e,
+        vec3<f32>(0.6409, 0.6409, 0.4226),
+        vec3<f32>(-0.7071, 0.7071, 0.0),
+        vec3<f32>(-0.2988, -0.2988, 0.9063),
+        vec2<f32>(1.30, 0.06),
+        0.02 + soft,
+    );
+    let sky = 0.10 * smoothstep(0.0, 1.0, -e.y) * smoothstep(-0.1, 0.4, e.z);
+    let band = smoothstep(-0.01 - soft, 0.01 + soft, e.z)
+        * (1.0 - smoothstep(0.1464 - soft, 0.1664 + soft, e.z));
+    let side = e.xy / max(length(e.xy), 1e-4);
+    let to_key = pow(max(dot(side, vec2<f32>(-0.7071, -0.7071)), 0.0), 6.0);
+    let to_far = pow(max(dot(side, vec2<f32>(0.7071, 0.7071)), 0.0), 6.0);
+    let ring = band * (vec3<f32>(0.9) + vec3<f32>(5.0) * to_key + vec3<f32>(1.98, 2.2, 2.46) * to_far);
+    return vec3<f32>(8.0) * key + vec3<f32>(4.2, 4.7, 5.2) * strip + vec3<f32>(sky) + ring;
+}
+
+// Section 7, ring light: a band `half` wide on each side of the cone `alpha` off the view
+// axis, lit over `span` radians clockwise from screen azimuth `from`, seen along the screen
+// direction `d`. The band and the arc are each box-filtered over the footprint `spread`
+// (paint.rs `ring_share`, line for line).
+fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
+    let alpha = ring.x;
+    let half = ring.y;
+    let span = ring.w;
+    if (span <= 0.0 || half <= 0.0) {
+        return 0.0;
+    }
+    let s = max(0.5 * spread, 5e-4);
+    let x = acos(clamp(d.z, -1.0, 1.0)) - alpha;
+    let band = (clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s);
+    if (band <= 0.0 || span >= TAU) {
+        return max(band, 0.0);
+    }
+    let sa = min(s / max(sin(alpha), 1e-3), PI);
+    let rel = atan2(d.y, d.x) - ring.z;
+    let t = rel - TAU * floor(rel / TAU);
+    var arc = 0.0;
+    for (var i = -1; i <= 1; i = i + 1) {
+        let c = f32(i) * TAU;
+        arc = arc + max(min(t + sa, c + span) - max(t - sa, c), 0.0);
+    }
+    return band * min(arc / (2.0 * sa), 1.0);
+}
+
+// Octahedral layout of the sphere: the hemisphere facing the viewer fills the inner diamond.
+fn oct_uv(d: vec3<f32>) -> vec2<f32> {
+    let n = d / max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6);
+    var o = n.xy;
+    if (n.z < 0.0) {
+        let s = vec2<f32>(select(-1.0, 1.0, n.x >= 0.0), select(-1.0, 1.0, n.y >= 0.0));
+        o = (vec2<f32>(1.0) - abs(n.yx)) * s;
+    }
+    return o * 0.5 + vec2<f32>(0.5);
+}
+
+fn world_uv(world_px: vec2<f32>) -> vec2<f32> {
+    return clamp((world_px - g.world_origin) / g.world_size, vec2<f32>(0.0), vec2<f32>(1.0));
+}
+
+fn srgb_encode(c: vec3<f32>) -> vec3<f32> {
+    let x = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(1.055 * pow(x, vec3<f32>(1.0 / 2.4)) - 0.055, x * 12.92, x <= vec3<f32>(0.0031308));
+}
+
+fn srgb_decode(c: vec3<f32>) -> vec3<f32> {
+    let x = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(pow((x + 0.055) / 1.055, vec3<f32>(2.4)), x / 12.92, x <= vec3<f32>(0.04045));
+}
+
+fn enc1(c: f32) -> f32 {
+    let x = clamp(c, 0.0, 1.0);
+    return select(1.055 * pow(x, 1.0 / 2.4) - 0.055, x * 12.92, x <= 0.0031308);
+}
+
+fn dec1(c: f32) -> f32 {
+    let x = clamp(c, 0.0, 1.0);
+    return select(pow((x + 0.055) / 1.055, 2.4), x / 12.92, x <= 0.04045);
+}
+
+// The linear light one channel of a scene value shows over black once resolved (mirrors
+// fs_resolve in post.wgsl: colour up to the alpha is encoded as coverage, light beyond it as
+// emission). With no coverage or full coverage the two encodings cancel.
+fn shown1(c: f32, alpha: f32) -> f32 {
+    let a = clamp(alpha, 0.0, 1.0);
+    if (a < 1e-4 || a > 0.9999) {
+        return clamp(c, 0.0, 1.0);
+    }
+    let covered = min(c, a);
+    return dec1(enc1(max(c - covered, 0.0)) * (1.0 - a) + enc1(covered / a) * a);
+}
+
+fn shown(s: vec4<f32>) -> vec3<f32> {
+    return vec3<f32>(shown1(s.r, s.a), shown1(s.g, s.a), shown1(s.b, s.a));
+}
+
+// The scene value that shows linear light `l` over black at alpha `a` (the inverse of `shown`).
+fn unshown(l: vec3<f32>, a: f32) -> vec3<f32> {
+    if (a > 0.9999) {
+        return clamp(l, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    let t = srgb_encode(l);
+    let cover = t <= vec3<f32>(a);
+    let dec = srgb_decode(select((t - vec3<f32>(a)) / max(1.0 - a, 1e-4), t / max(a, 1e-4), cover));
+    return select(vec3<f32>(a) + dec, dec * a, cover);
+}
+
+// Section 7, brushed metal: D G of the anisotropic GGX lobe, with roughness `grooves.x` along
+// the grooves and `grooves.y` across them, each widened by the pixel footprint `widen`. The
+// grooves run (by `grooves.z`) along the outline (square to the distance gradient `gd`), at the
+// fixed angle `grooves.w`, round `centre` or out from it, in the local frame; `rot` takes local
+// directions to the screen. Where they would run along the normal the lobe is isotropic.
+fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3<f32>, ci: f32,
+    grooves: vec4<f32>, centre: vec2<f32>, gd: vec2<f32>, widen: f32) -> f32 {
+    var dir = vec2<f32>(-gd.y, gd.x);
+    if (grooves.z > 2.5) {
+        dir = p - centre;
+    } else if (grooves.z > 1.5) {
+        let rel = p - centre;
+        dir = vec2<f32>(-rel.y, rel.x);
+    } else if (grooves.z > 0.5) {
+        dir = vec2<f32>(cos(grooves.w), sin(grooves.w));
+    }
+    let sd = vec2<f32>(rot.x * dir.x + rot.z * dir.y, rot.y * dir.x + rot.w * dir.y);
+    let ax2 = min(grooves.x * grooves.x + widen, 1.0);
+    let ay2 = min(grooves.y * grooves.y + widen, 1.0);
+    let t_raw = vec3<f32>(sd, 0.0) - n * dot(n, vec3<f32>(sd, 0.0));
+    let len = length(t_raw);
+    var t = vec3<f32>(1.0, 0.0, 0.0);
+    var b = vec3<f32>(0.0, 1.0, 0.0);
+    var bx2 = ax2;
+    var by2 = ay2;
+    if (len > 1e-4) {
+        t = t_raw / len;
+        b = cross(n, t);
+    } else {
+        bx2 = sqrt(ax2 * ay2);
+        by2 = bx2;
+        t = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), n) + vec3<f32>(1e-6, 0.0, 0.0));
+        b = cross(n, t);
+    }
+    let hx = dot(hv, t);
+    let hy = dot(hv, b);
+    let hz = max(dot(hv, n), 0.0);
+    let q = hx * hx / bx2 + hy * hy / by2 + hz * hz;
+    let d = 1.0 / (PI * sqrt(bx2 * by2) * q * q);
+    let nl = max(dot(n, l), 1e-4);
+    let lx = dot(l, t);
+    let ly = dot(l, b);
+    let vx = t.z;
+    let vy = b.z;
+    let lam_l = 0.5 * (sqrt(1.0 + (bx2 * lx * lx + by2 * ly * ly) / (nl * nl)) - 1.0);
+    let lam_v = 0.5 * (sqrt(1.0 + (bx2 * vx * vx + by2 * vy * vy) / (ci * ci)) - 1.0);
+    return d / (1.0 + lam_l + lam_v);
+}
+
+fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
     let pa = paints[in.ids.y];
     let px = max(in.xlate.z, 1e-6);
     let wp = frag + g.work_origin;
-    let world = pa.g2.w > 0.5;
-    let frost = pa.g0.x;
-    let thick = pa.colors[6].x;
-    let bevel = max(pa.colors[6].y, 1e-3);
-    let magnify = max(pa.colors[6].z, 1e-3);
-    let ior = max(pa.colors[6].w, 1.0);
-    let dispersion = pa.colors[7].x;
-    let cos_spread = pa.colors[7].y;
-    let rim_floor = pa.colors[7].z;
-    let specular = pa.colors[7].w;
-    let shininess = pa.offsets[0].x;
-    let intensity = pa.offsets[0].y;
-    let fres_pow = pa.offsets[0].z;
-    let elevation = pa.g3.z;
-    let adaptive = pa.g3.w;
+    let section = pa.g1.xyz;
+    let k = clamp(pa.g1.w, 1.0, 8.0);
+    let grown = pa.colors[5].x;
 
-    // Surface normal from the signed distance (forward differences 0.75 device px apart),
-    // mapped to target space (the kit's transforms are similarities, so J n keeps direction).
-    // Deep in the flat middle the normal only weights the faint base reflectance (no lensing,
-    // rim or specular there), so the two extra distance evaluations are skipped and a radial
-    // direction from the shape's centre stands in, cross-faded over a band past the bevel.
-    let c_mid = (in.bbox.xy + in.bbox.zw) * 0.5;
-    let radial = (p - c_mid) / max(length(p - c_mid), 1e-6);
-    let deep = smoothstep(bevel * 1.25, bevel * 1.6, max(-d, 0.0));
-    var nl = radial;
-    if (deep < 1.0) {
-        let h = 0.75 / px;
-        let gx = shape_dist(in, kind, flags, p + vec2<f32>(h, 0.0)).d - d;
-        let gy = shape_dist(in, kind, flags, p + vec2<f32>(0.0, h)).d - d;
-        let nt = vec2<f32>(gx, gy) / max(length(vec2<f32>(gx, gy)), 1e-9);
-        let nm = mix(nt, radial, deep);
-        nl = nm / max(length(nm), 1e-6);
+    // Section 2: the surface height and its normal, from the outline's distance field.
+    let one_px = 1.0 / px;
+    let ex = vec2<f32>(one_px, 0.0);
+    let ey = vec2<f32>(0.0, one_px);
+    let f0 = glass_field(in, kind, flags, p, section);
+    // Section 7, brushed metal: grooves along the outline need the outline's direction even
+    // on the level top.
+    let brushed = (pa.head.y & OPTIC_BRUSHED) != 0u;
+    var grooves = vec4<f32>(0.0);
+    if (brushed) {
+        grooves = paints[in.ids.y + 1u].g2;
     }
-    let nw0 = vec2<f32>(in.xform.x * nl.x + in.xform.z * nl.y, in.xform.y * nl.x + in.xform.w * nl.y);
-    let n2 = nw0 / max(length(nw0), 1e-9);
-
-    // Thick-lens profile: flat middle, quarter-round bevel; sin(alpha) = 1 - e / bevel.
-    let e = max(-d, 0.0);
-    let e_px = e * px;
-    let s = clamp(e / bevel, 0.0, 1.0);
-    let sin_a = 1.0 - s;
-    let cos_a = sqrt(max(1.0 - sin_a * sin_a, 0.0));
-
-    // Where the view ray lands: magnified about the centre, then bent inwards per channel.
-    let c_local = (in.bbox.xy + in.bbox.zw) * 0.5;
-    let wc = vec2<f32>(
-        in.xform.x * c_local.x + in.xform.z * c_local.y + in.xlate.x,
-        in.xform.y * c_local.x + in.xform.w * c_local.y + in.xlate.y,
-    );
-    let jitter = (vec2<f32>(hash2(wp), hash2(wp + 17.0)) - 0.5) * pa.g0.y * px * frost;
-    let base_px = wc + (wp - wc) / magnify + jitter;
-    // The flat middle (past the bevel) bends nothing: one sample serves all three channels.
-    var under: vec4<f32>;
-    var shift_g = 0.0;
-    if (s >= 1.0) {
-        under = glass_under(base_px, frost, world);
-    } else {
-        let dn = 0.06 * dispersion;
-        let shift_r = lens_shift(sin_a, ior - dn, thick) * px;
-        shift_g = lens_shift(sin_a, ior, thick) * px;
-        let shift_b = lens_shift(sin_a, ior + dn, thick) * px;
-        let ur = glass_under(base_px - n2 * shift_r, frost, world);
-        let ug = glass_under(base_px - n2 * shift_g, frost, world);
-        let ub = glass_under(base_px - n2 * shift_b, frost, world);
-        under = vec4<f32>(ur.r, ug.g, ub.b, ug.a);
+    let along_outline = brushed && grooves.z < 0.5;
+    // Further in than the rounded edge the surface is level, so its neighbours are not needed.
+    var fxp = f0;
+    var fxm = f0;
+    var fyp = f0;
+    var fym = f0;
+    if (-f0.x < f0.z + 2.0 * one_px || along_outline) {
+        fxp = glass_field(in, kind, flags, p + ex, section);
+        fxm = glass_field(in, kind, flags, p - ex, section);
+        fyp = glass_field(in, kind, flags, p + ey, section);
+        fym = glass_field(in, kind, flags, p - ey, section);
+    }
+    let hk = height_pow(f0, k, grown);
+    let gq = vec2<f32>(
+        height_pow(fxp, k, grown) - height_pow(fxm, k, grown),
+        height_pow(fyp, k, grown) - height_pow(fym, k, grown),
+    ) / (2.0 * one_px);
+    let h = pow(hk, 1.0 / k);
+    // n is proportional to (-grad h, 1) = (-grad(h^k), k h^(k-1)); the second form has no
+    // division, so it reaches the horizontal rim normal without a singularity.
+    let rot = in.xform / px;
+    var slope = vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y);
+    let up = k * pow(max(h, 1e-5), k - 1.0);
+    // Section 2, surface waves: a ring packet eta(r) = A e^(-x^2) cos(2 pi x), x = (r - R) / L,
+    // adds its own slope. With q = h^k the normal is (-grad q - U grad eta, U), U = k h^(k-1).
+    var waved = false;
+    let wave_a = pa.colors[2].w * grown;
+    let wave_l = pa.colors[3].w;
+    if (abs(wave_a) > 1e-4 && wave_l > 1e-3) {
+        let rel = p - pa.colors[5].yz;
+        let rr = max(length(rel), 1e-4);
+        let x = (rr - pa.colors[5].w) / wave_l;
+        if (abs(x) < 3.0) {
+            let d_eta = wave_a * exp(-x * x) * (-2.0 * x * cos(TAU * x) - TAU * sin(TAU * x)) / wave_l;
+            let ge = rel / rr * d_eta;
+            slope = slope + up * vec2<f32>(rot.x * ge.x + rot.z * ge.y, rot.y * ge.x + rot.w * ge.y);
+            waved = true;
+        }
+    }
+    // Section 2, standing waves (the record after this one): eta = w(r) zeta with
+    // zeta = sum A_i cos(k e_i.(p - c) + phi_i) and its exact gradient
+    // w sum -k A_i e_i sin(..) + zeta w'(r) r_hat; w eases the height in from the still zone.
+    // `hw` keeps the waves' second derivatives (xx, xy, yy) for the pixel footprint.
+    let metal = (pa.head.y & OPTIC_CONDUCTOR) != 0u;
+    var standing = false;
+    var hw = vec3<f32>(0.0);
+    if ((pa.head.y & OPTIC_STANDING) != 0u) {
+        let wi = in.ids.y + 1u;
+        let centre = paints[wi].g0.xy;
+        let kw = paints[wi].g0.z;
+        let rel = p - centre;
+        var zeta = 0.0;
+        var gz = vec2<f32>(0.0);
+        let count = min(paints[wi].head.y, 6u);
+        for (var i = 0u; i < count; i = i + 1u) {
+            let wave = paints[wi].colors[i];
+            let phase = kw * dot(wave.xy, rel) + wave.w;
+            let sn = sin(phase);
+            let cs = cos(phase);
+            zeta = zeta + wave.z * cs;
+            gz = gz - wave.xy * (kw * wave.z * sn);
+            hw = hw - (kw * kw * wave.z * cs) * vec3<f32>(wave.x * wave.x, wave.x * wave.y, wave.y * wave.y);
+        }
+        let rr = length(rel);
+        let still_r = paints[wi].g0.w;
+        let still_w = paints[wi].g1.x;
+        var ease = 1.0;
+        var d_ease = 0.0;
+        if (rr < still_r + still_w) {
+            let band = max(still_w, 1e-3);
+            let sv = clamp((rr - still_r) / band, 0.0, 1.0);
+            ease = sv * sv * (3.0 - 2.0 * sv);
+            d_ease = 6.0 * sv * (1.0 - sv) / band;
+        }
+        let ge = (gz * ease + rel / max(rr, 1e-6) * (zeta * d_ease)) * grown;
+        hw = hw * (ease * grown);
+        slope = slope + up * vec2<f32>(rot.x * ge.x + rot.z * ge.y, rot.y * ge.x + rot.w * ge.y);
+        standing = true;
+        waved = true;
+    }
+    var n = vec3<f32>(0.0, 0.0, 1.0);
+    let n_len = length(vec3<f32>(slope, up));
+    if (n_len > 1e-12) {
+        n = vec3<f32>(-slope, up) / n_len;
     }
 
-    // What is already in the scene at this pixel (the glass adds the difference).
+    // Section 7, pixel footprint: how far the normal turns across one device pixel. Along the slope it turns
+    // at the profile's curvature, d(theta)/ds = (G' U - G U') / (G^2 + U^2) with
+    // G = |grad(h^k)| and U = k h^(k-1); across the slope it turns with the outline, whose
+    // curvature is the Laplacian of the distance. dn_s and dn_c are those two changes of n.
+    let big_g = length(gq);
+    var dn_s = vec3<f32>(0.0);
+    var dn_c = vec3<f32>(0.0);
+    if (big_g > 1e-9 && n_len > 1e-12) {
+        let w = max(f0.z, 1e-3);
+        let tt = clamp(1.0 + f0.x / w, 1e-4, 1.0);
+        let g_s = -pow(max(f0.y * grown, 0.0), k) * k * (k - 1.0) * pow(tt, k - 2.0) / (w * w);
+        let u_s = (k - 1.0) * big_g / max(h, 1e-5);
+        let theta_s = (g_s * up - big_g * u_s) / (n_len * n_len) * one_px;
+        let kappa = (fxp.x + fxm.x + fyp.x + fym.x - 4.0 * f0.x) / one_px;
+        let sin_t = big_g / n_len;
+        let downhill = -vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y) / big_g;
+        dn_s = theta_s * vec3<f32>(downhill * n.z, -sin_t);
+        dn_c = kappa * sin_t * vec3<f32>(-downhill.y, downhill.x, 0.0);
+    }
+    // The standing waves turn the normal too: one device pixel along screen direction b moves
+    // the slope by U rot H rot^T b / px, H the waves' second derivatives (their ease is taken as
+    // constant across the pixel). It is added along the same two steps as above, so the two
+    // changes stay one Jacobian: dn_s is the step inwards (uphill, against `downhill`) and dn_c
+    // the step along (-downhill.y, downhill.x). On a level face any two axes do.
+    if (standing && n_len > 1e-12) {
+        var b_s = vec2<f32>(1.0, 0.0);
+        var b_c = vec2<f32>(0.0, 1.0);
+        if (big_g > 1e-9) {
+            let downhill = -vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y) / big_g;
+            b_s = -downhill;
+            b_c = vec2<f32>(-downhill.y, downhill.x);
+        }
+        let ls = vec2<f32>(rot.x * b_s.x + rot.y * b_s.y, rot.z * b_s.x + rot.w * b_s.y);
+        let lc = vec2<f32>(rot.x * b_c.x + rot.y * b_c.y, rot.z * b_c.x + rot.w * b_c.y);
+        let hs = vec2<f32>(hw.x * ls.x + hw.y * ls.y, hw.y * ls.x + hw.z * ls.y);
+        let hc = vec2<f32>(hw.x * lc.x + hw.y * lc.y, hw.y * lc.x + hw.z * lc.y);
+        let ds = up * one_px * vec2<f32>(rot.x * hs.x + rot.z * hs.y, rot.y * hs.x + rot.w * hs.y);
+        let dc = up * one_px * vec2<f32>(rot.x * hc.x + rot.z * hc.y, rot.y * hc.x + rot.w * hc.y);
+        let ms = vec3<f32>(-ds, 0.0) / n_len;
+        let mc = vec3<f32>(-dc, 0.0) / n_len;
+        dn_s = dn_s + ms - n * dot(n, ms);
+        dn_c = dn_c + mc - n * dot(n, mc);
+    }
+
+    // Sections 3 to 6: Fresnel, Snell and Beer-Lambert, one index per channel. A metal (section
+    // 3, conductors) has n in these lanes and k in the absorption lanes, and transmits nothing.
+    let eta = pa.g0.xyz;
+    let ci = clamp(n.z, 0.0, 1.0);
+    var fres = fresnel3(ci, eta);
+    if (metal) {
+        fres = fresnel_metal3(ci, eta, pa.g2.xyz);
+    }
+    let ct = sqrt(max(vec3<f32>(1.0) - vec3<f32>(1.0 - ci * ci) / (eta * eta), vec3<f32>(0.0)));
+    let bend = vec3<f32>(ci) / eta - ct;
+    let wz = -vec3<f32>(1.0) / eta + bend * n.z;
+    let depth = h + f0.w * grown;
+    let path = vec3<f32>(depth) / max(-wz, vec3<f32>(1e-3));
+    let reach = bend * path * px;
+    let keep = exp(-pa.g2.xyz * path);
+
+    // What lies under the piece, seen along the refracted ray of each channel, as the linear
+    // light it shows on screen. `veil` is how much of the game the kit's own layers cover there.
+    let frost = pa.g0.w;
+    var under = vec3<f32>(0.0);
+    var veil = 0.0;
     var here = vec4<f32>(0.0);
     if (g.backdrop_valid > 0.5) {
         here = textureSampleLevel(backdrop, samp, backdrop_uv(wp), 0.0);
     }
-
-    // Adaptive tint: the luminance behind, from the coarsest blur level (and the game frame).
-    var behind = 0.0;
-    if (g.backdrop_valid > 0.5) {
-        behind = luma(textureSampleLevel(backdrop_blur, samp, backdrop_uv(wp), g.backdrop_lod).rgb);
+    if (!metal && g.backdrop_valid > 0.5) {
+        let ur = backdrop_uv(wp + n.xy * reach.x);
+        let ug = backdrop_uv(wp + n.xy * reach.y);
+        let ub = backdrop_uv(wp + n.xy * reach.z);
+        var sg = textureSampleLevel(backdrop, samp, ug, 0.0);
+        var sr = sg;
+        var sb = sg;
+        if (big_g > 1e-9 || waved) {
+            // Only a sloped surface sends the three colours to different places.
+            sr = textureSampleLevel(backdrop, samp, ur, 0.0);
+            sb = textureSampleLevel(backdrop, samp, ub, 0.0);
+        }
+        if (frost > 0.001 && g.backdrop_lod >= 0.0) {
+            sr = mix(sr, textureSampleLevel(backdrop_blur, samp, ur, g.backdrop_lod), frost);
+            sg = mix(sg, textureSampleLevel(backdrop_blur, samp, ug, g.backdrop_lod), frost);
+            sb = mix(sb, textureSampleLevel(backdrop_blur, samp, ub, g.backdrop_lod), frost);
+        }
+        under = vec3<f32>(shown1(sr.r, sr.a), shown1(sg.g, sg.a), shown1(sb.b, sb.a));
+        veil = clamp(sg.a, 0.0, 1.0);
     }
-    if (world && g.world_valid > 0.5) {
-        let wuv = clamp((wp - g.world_origin) / g.world_size, vec2<f32>(0.0), vec2<f32>(1.0));
-        behind = max(behind, luma(textureSampleLevel(world_tex, samp, wuv, 5.0).rgb));
+    if (!metal && pa.colors[0].w > 0.5 && g.world_valid > 0.5) {
+        // The captured game frame, bent like everything else. The compositor blends in encoded
+        // space, so the layers above it pass the decoded value of their encoded transmission.
+        let lod = frost * 3.0;
+        let world = vec3<f32>(
+            textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.x), lod).r,
+            textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.y), lod).g,
+            textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.z), lod).b,
+        );
+        under = under + world * srgb_decode(vec3<f32>(1.0 - veil));
+        veil = 1.0;
     }
-    let bright = smoothstep(0.03, 0.35, behind);
-    // Over bright content a black smoke deepens under the tint (legibility of what sits on
-    // the glass); over OLED black the tint lifts so the volume still reads.
-    let smoke = adaptive * bright * 0.72;
-    under = under * (1.0 - smoke) + vec4<f32>(0.0, 0.0, 0.0, smoke);
-    let lift = 1.0 + 0.6 * adaptive * (1.0 - bright);
-    let tint = vec4<f32>(pa.colors[0].rgb * lift, min(pa.colors[0].a * lift, 1.0));
-    var col = tint + under * (1.0 - tint.a);
 
-    // Light: azimuth (light_angle) and elevation; rim weight by azimuth.
-    let az = pa.g2.y;
-    let l2 = vec2<f32>(cos(az), sin(az));
-    let facing = dot(n2, l2);
-    let t = clamp((facing + 1.0) / max(cos_spread + 1.0, 1e-4), 0.0, 1.0);
-    let w_rim = rim_floor + (1.0 - rim_floor) * t * t * t;
-
-    // Fresnel ramp: the fresnel tint where the bevel starts to turn, the rim colour at grazing.
-    // Schlick's grazing ramp only: the flat face mirrors the dark cabin above it (its base
-    // reflectance, R0 = ((n - 1) / (n + 1))^2, adds a grey veil over OLED black), and fixed
-    // environment reflections belong to the cluster (e.g. a studio plate).
-    let r0 = ((ior - 1.0) / (ior + 1.0)) * ((ior - 1.0) / (ior + 1.0));
-    let fres = (1.0 - r0) * pow(1.0 - cos_a, fres_pow);
-    let h_ = max(in.bbox.w - in.bbox.y, 1e-3);
-    let ty = clamp((p.y - in.bbox.y) / h_, 0.0, 1.0);
-    var rim_col = mix(pa.colors[1], pa.colors[2], clamp(ty / 0.4, 0.0, 1.0));
-    if (ty > 0.4) {
-        rim_col = mix(pa.colors[2], pa.colors[3], (ty - 0.4) / 0.6);
+    // Section 7: the mirrored environment. Below the horizon the surface mirrors the plane it
+    // sits on, so a rim picks up the light of its neighbours.
+    let r = vec3<f32>(2.0 * n.z * n.xy, 2.0 * n.z * n.z - 1.0);
+    let e = vec3<f32>(dot(pa.colors[2].xyz, r), dot(pa.colors[3].xyz, r), dot(pa.colors[4].xyz, r));
+    // Section 7, pixel footprint: its extent on the environment, from r = 2 (n.v) n - v.
+    let dr_s = vec3<f32>(2.0 * (dn_s.z * n.xy + n.z * dn_s.xy), 4.0 * n.z * dn_s.z);
+    let dr_c = vec3<f32>(2.0 * (dn_c.z * n.xy + n.z * dn_c.xy), 4.0 * n.z * dn_c.z);
+    var de_s = vec3<f32>(dot(pa.colors[2].xyz, dr_s), dot(pa.colors[3].xyz, dr_s), dot(pa.colors[4].xyz, dr_s));
+    var de_c = vec3<f32>(dot(pa.colors[2].xyz, dr_c), dot(pa.colors[3].xyz, dr_c), dot(pa.colors[4].xyz, dr_c));
+    de_s = de_s * min(1.0, 0.5 / max(length(de_s), 1e-6));
+    de_c = de_c * min(1.0, 0.5 / max(length(de_c), 1e-6));
+    let env_kind = pa.g3.w;
+    var env = pa.colors[1].xyz;
+    if (env_kind < 0.5) {
+        env = env * studio(e, max(length(de_s), length(de_c)));
+    } else if (env_kind > 1.5) {
+        let uv_e = oct_uv(e);
+        env = env * textureSampleGrad(image, samp_aniso, uv_e, oct_uv(e + de_s) - uv_e, oct_uv(e + de_c) - uv_e).rgb;
     }
-    let fres_col = mix(pa.colors[5], rim_col, smoothstep(0.15, 0.85, fres));
-    let fres_amt = fres * pa.g1.x * mix(rim_floor, 1.0, t * t) * intensity;
-    col = col + fres_col * fres_amt;
-
-    // The 1 px specular rim and the inner rim, both lit by azimuth.
-    let rim = clamp(1.0 - abs(e_px - 0.5), 0.0, 1.0) * w_rim * intensity;
-    col = col + rim_col * rim;
-    let inset = pa.g1.y;
-    let inner = clamp(1.0 - abs(e_px - inset - 0.5), 0.0, 1.0) * w_rim;
-    col = col + pa.colors[4] * inner;
-
-    // Blinn-Phong specular of the 3D surface normal (screen x, y down, z to the viewer).
-    let l3 = normalize(vec3<f32>(l2 * cos(elevation), sin(elevation)));
-    let n3 = vec3<f32>(n2 * sin_a, cos_a);
-    let hv = normalize(l3 + vec3<f32>(0.0, 0.0, 1.0));
-    let spec = pow(max(dot(n3, hv), 0.0), shininess) * specular * intensity * smoothstep(0.0, 1.5, e_px);
-    let spec_col = pa.colors[1].rgb / max(pa.colors[1].a, 1e-4);
-    col = col + vec4<f32>(spec_col * spec, spec * 0.85);
-
-    // Arched crown sheen (as the base material), faded where the bevel already lights.
-    let pad = 1.5 / px;
-    let top = in.bbox.y + pad;
-    let hw = max((in.bbox.z - in.bbox.x) * 0.5 - pad, 1e-3);
-    let cx = c_local.x + cos(az + 2.356) * hw * 0.15;
-    let crest = top + pa.g2.x * ((p.x - cx) / hw) * ((p.x - cx) / hw);
-    let sh_h = max((h_ - 2.0 * pad) * pa.g1.w, 1e-3);
-    let st = (p.y - crest) / sh_h;
-    var sheen = 0.0;
-    if (st >= 0.0 && st <= 1.0) {
-        sheen = select(mix(0.342, 0.0, (st - 0.5) * 2.0), mix(1.0, 0.342, st * 2.0), st < 0.5);
+    // Section 7, ring light (the record after this one): fixed to the screen, so it is seen
+    // along r itself, not the turned e.
+    if ((pa.head.y & OPTIC_RING) != 0u && abs(env_kind - 1.0) > 0.5) {
+        let wi = in.ids.y + 1u;
+        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6]);
+        env = env + pa.colors[1].xyz * paints[wi].colors[7].xyz * lit;
     }
-    sheen = sheen * pa.g1.z * smoothstep(0.0, 2.0, e_px) * intensity;
-    col = col + vec4<f32>(vec3<f32>(sheen), sheen);
-
-    // Caustic texture, screen-blended, sampled through the same lens.
-    if (pa.head.w == 1u) {
-        let lens_local = (base_px - n2 * shift_g - wp) / px;
-        let cuv = (p + lens_local - in.bbox.xy) / max(in.bbox.zw - in.bbox.xy, vec2<f32>(1e-3));
-        let caus = textureSampleLevel(image, samp_rep, cuv, 0.0) * pa.g2.z;
-        col = vec4<f32>(col.rgb + caus.rgb * (vec3<f32>(1.0) - min(col.rgb, vec3<f32>(1.0))), col.a);
+    if (abs(env_kind - 1.0) > 0.5) {
+        let below = smoothstep(0.0, 0.05, -r.z);
+        var ground = vec3<f32>(0.0);
+        if (below > 0.0 && g.backdrop_valid > 0.5) {
+            let far = depth / max(-r.z, 0.25);
+            ground = shown(textureSampleLevel(backdrop, samp, backdrop_uv(wp + r.xy * far * px), 0.0));
+        }
+        env = mix(env, ground, below);
     }
-    return col - here;
+
+    // Section 7: the key light's GGX lobe, D G F / (4 (n.l)(n.v)) times E (n.l).
+    let l = pa.g3.xyz;
+    let nl = dot(n, l);
+    var spec = vec3<f32>(0.0);
+    if (nl > 1e-3 && ci > 1e-3) {
+        let hv = normalize(l + vec3<f32>(0.0, 0.0, 1.0001));
+        let nh = max(dot(n, hv), 0.0);
+        // Section 7, pixel footprint: the lobe is widened by the spread of normals inside the
+        // pixel, alpha^2 + min(2 sigma^2 (|dn/dx|^2 + |dn/dy|^2), 0.18) with sigma^2 = 1 / (2 pi).
+        let a2 = min(pa.g2.w * pa.g2.w + min(0.3183099 * (dot(dn_s, dn_s) + dot(dn_c, dn_c)), 0.18), 1.0);
+        let dd = nh * nh * (a2 - 1.0) + 1.0;
+        let lam_l = 0.5 * (sqrt(1.0 + a2 * (1.0 - nl * nl) / (nl * nl)) - 1.0);
+        let lam_v = 0.5 * (sqrt(1.0 + a2 * (1.0 - ci * ci) / (ci * ci)) - 1.0);
+        var dg = a2 / (PI * dd * dd) / (1.0 + lam_l + lam_v);
+        if (brushed) {
+            dg = brushed_dg(p, rot, n, l, hv, ci, grooves, paints[in.ids.y + 1u].g3.xy,
+                vec2<f32>(fxp.x - fxm.x, fyp.x - fym.x),
+                min(0.3183099 * (dot(dn_s, dn_s) + dot(dn_c, dn_c)), 0.18));
+        }
+        var f_h = fresnel3(hv.z, eta);
+        if (metal) {
+            f_h = fresnel_metal3(hv.z, eta, pa.g2.xyz);
+        }
+        spec = f_h * pa.colors[0].xyz * (dg / (4.0 * ci));
+    }
+
+    // Section 3, conductors: a metal is opaque and shows only what it reflects.
+    if (metal) {
+        return vec4<f32>(unshown(fres * env + spec, 1.0), 1.0) - here;
+    }
+
+    // Section 8: reflected plus transmitted, in linear light. The piece hides what it reflects
+    // or absorbs: the compositor blends in encoded space, so the game behind is attenuated by
+    // the encoded value of the glass's linear transmission.
+    let passed = (vec3<f32>(1.0) - fres) * keep;
+    let light = fres * env + spec + passed * under;
+    let through = srgb_encode(vec3<f32>((passed.x + passed.y + passed.z) / 3.0)).x;
+    let alpha = 1.0 - through * (1.0 - veil);
+    return vec4<f32>(unshown(light, alpha), alpha) - here;
 }
 
 // ---------------------------------------------------------------- main
@@ -885,11 +1252,74 @@ fn fs_main(in: VsOut) -> FsOut {
         p = p - in.style.xy;
     }
 
-    let sd = shape_dist(in, kind, flags, p);
-    let d = sd.d;
-    let lit = sd.lit;
-    let paint_pos = sd.paint_pos;
-    let nine_uv = sd.nine_uv;
+    var d = 1e9;
+    var lit = 1.0;
+    var paint_pos = in.local;
+    var nine_uv = vec2<f32>(-1.0);
+    if (kind == K_RECT) {
+        d = sd_round_box4(p - in.p0.xy, in.p0.zw, in.p1);
+    } else if (kind == K_CIRCLE) {
+        d = length(p - in.p0.xy) - in.p0.z;
+    } else if (kind == K_ARC) {
+        d = sd_arc(p, in.p0.xy, in.p0.z, in.p0.w, in.p1.x, in.p1.y, (flags & F_ROUND_CAP) != 0u);
+    } else if (kind == K_LINE) {
+        if ((flags & F_ROUND_CAP) != 0u) {
+            d = sd_uneven_capsule(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
+        } else {
+            d = sd_trapezoid(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
+        }
+    } else if (kind == K_POLYLINE) {
+        d = sd_polyline(p, u32(in.p0.x), u32(in.p0.y), (flags & F_CLOSED) != 0u, in.p1.x);
+    } else if (kind == K_POLYGON) {
+        d = sd_polygon(p, u32(in.p0.x), u32(in.p0.y));
+    } else if (kind == K_TICKS) {
+        d = sd_ticks(p, in.p0, in.p1, in.p2);
+    } else if (kind == K_CHEVRON) {
+        d = sd_chevron(p, in.p0, in.p1);
+    } else if (kind == K_BAR) {
+        let b = sd_bar(p, in.p0, in.p1, (flags & F_VERTICAL) != 0u);
+        d = b.x;
+        lit = b.y;
+        paint_pos = b.zw;
+    } else if (kind == K_SEVENSEG) {
+        d = sd_seven(p - in.p0.xy, in.p0.zw, in.p1.x, u32(in.p1.y + 0.5));
+    } else if (kind == K_DOME) {
+        d = max(sd_dome_core(p, in.p0, in.p1), -sd_dome_void(p, in.p0, in.p2));
+    } else if (kind == K_BLOB) {
+        d = blob_field(p, u32(in.p0.x + 0.5), u32(in.p0.y + 0.5), in.p0.z).x;
+    } else if (kind == K_GLYPH) {
+        let r = in.p2;
+        let t = (p - r.xy) / max(r.zw - r.xy, vec2<f32>(1e-6));
+        let uv = mix(in.p0.xy, in.p0.zw, t);
+        let s = textureSampleLevel(atlas, samp, uv, 0.0);
+        let inside = all(t >= vec2<f32>(0.0)) && all(t <= vec2<f32>(1.0));
+        let dist_texels = select(-0.5 * in.p1.y, (median3(s.rgb) - 0.5) * in.p1.y, inside);
+        d = -dist_texels * in.p1.x - in.p1.z * 2.0 * in.p1.x;
+    } else if (kind == K_NINESLICE) {
+        let o = in.p0.xy;
+        let sz = in.p0.zw;
+        let l = p - o;
+        d = sd_box(l - sz * 0.5, sz * 0.5);
+        let ins = in.p1;
+        let uvi = in.p2;
+        var u: f32;
+        if (l.x < ins.x) {
+            u = l.x / max(ins.x, 1e-6) * uvi.x;
+        } else if (l.x > sz.x - ins.z) {
+            u = 1.0 - uvi.z + (l.x - (sz.x - ins.z)) / max(ins.z, 1e-6) * uvi.z;
+        } else {
+            u = uvi.x + (l.x - ins.x) / max(sz.x - ins.x - ins.z, 1e-6) * (1.0 - uvi.x - uvi.z);
+        }
+        var v: f32;
+        if (l.y < ins.y) {
+            v = l.y / max(ins.y, 1e-6) * uvi.y;
+        } else if (l.y > sz.y - ins.w) {
+            v = 1.0 - uvi.w + (l.y - (sz.y - ins.w)) / max(ins.w, 1e-6) * uvi.w;
+        } else {
+            v = uvi.y + (l.y - ins.y) / max(sz.y - ins.y - ins.w, 1e-6) * (1.0 - uvi.y - uvi.w);
+        }
+        nine_uv = clamp(vec2<f32>(u, v), vec2<f32>(0.0), vec2<f32>(1.0));
+    }
 
     // Coverage from distance.
     var cov = 0.0;
@@ -929,109 +1359,7 @@ fn fs_main(in: VsOut) -> FsOut {
         let sigma = max(in.style.z, 1e-4);
         cov = 0.5 * (1.0 - erf_approx((d - in.style.w) / (sigma * 1.41421356)));
     }
-    return finish(in, kind, flags, p, d, cov, lit, paint_pos, nine_uv);
-}
 
-struct ShapeDist {
-    d: f32,
-    lit: f32,
-    paint_pos: vec2<f32>,
-    nine_uv: vec2<f32>,
-};
-
-// The signed distance of the instance's shape at local point p (plus the bar's lit fraction
-// and cell centre, and the 9-slice uv). Glass calls it again for the surface normal.
-fn shape_dist(in: VsOut, kind: u32, flags: u32, p: vec2<f32>) -> ShapeDist {
-    var d = 1e9;
-    var lit = 1.0;
-    var paint_pos = in.local;
-    var nine_uv = vec2<f32>(-1.0);
-    if (kind == K_MERGE) {
-        d = sd_merge(p, u32(in.p0.x), u32(in.p0.y));
-    } else if (kind == K_RECT) {
-        d = sd_round_box4(p - in.p0.xy, in.p0.zw, in.p1);
-    } else if (kind == K_CIRCLE) {
-        d = length(p - in.p0.xy) - in.p0.z;
-    } else if (kind == K_ARC) {
-        d = sd_arc(p, in.p0.xy, in.p0.z, in.p0.w, in.p1.x, in.p1.y, (flags & F_ROUND_CAP) != 0u);
-    } else if (kind == K_LINE) {
-        if ((flags & F_ROUND_CAP) != 0u) {
-            d = sd_uneven_capsule(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
-        } else {
-            d = sd_trapezoid(p, in.p0.xy, in.p0.zw, in.p1.x, in.p1.y);
-        }
-    } else if (kind == K_POLYLINE) {
-        d = sd_polyline(p, u32(in.p0.x), u32(in.p0.y), (flags & F_CLOSED) != 0u, in.p1.x);
-    } else if (kind == K_POLYGON) {
-        d = sd_polygon(p, u32(in.p0.x), u32(in.p0.y));
-    } else if (kind == K_TICKS) {
-        d = sd_ticks(p, in.p0, in.p1, in.p2);
-    } else if (kind == K_CHEVRON) {
-        d = sd_chevron(p, in.p0, in.p1);
-    } else if (kind == K_BAR) {
-        let b = sd_bar(p, in.p0, in.p1, (flags & F_VERTICAL) != 0u);
-        d = b.x;
-        lit = b.y;
-        paint_pos = b.zw;
-    } else if (kind == K_SEVENSEG) {
-        d = sd_seven(p - in.p0.xy, in.p0.zw, in.p1.x, u32(in.p1.y + 0.5));
-    } else if (kind == K_DOME) {
-        d = max(sd_dome_core(p, in.p0, in.p1), -sd_dome_void(p, in.p0, in.p2));
-    } else if (kind == K_GLYPH) {
-        let r = in.p2;
-        let t = (p - r.xy) / max(r.zw - r.xy, vec2<f32>(1e-6));
-        let uv = mix(in.p0.xy, in.p0.zw, t);
-        let s = textureSampleLevel(atlas, samp, uv, 0.0);
-        let inside = all(t >= vec2<f32>(0.0)) && all(t <= vec2<f32>(1.0));
-        let dist_texels = select(-0.5 * in.p1.y, (median3(s.rgb) - 0.5) * in.p1.y, inside);
-        d = -dist_texels * in.p1.x - in.p1.z * 2.0 * in.p1.x;
-    } else if (kind == K_NINESLICE) {
-        let o = in.p0.xy;
-        let sz = in.p0.zw;
-        let l = p - o;
-        d = sd_box(l - sz * 0.5, sz * 0.5);
-        let ins = in.p1;
-        let uvi = in.p2;
-        var u: f32;
-        if (l.x < ins.x) {
-            u = l.x / max(ins.x, 1e-6) * uvi.x;
-        } else if (l.x > sz.x - ins.z) {
-            u = 1.0 - uvi.z + (l.x - (sz.x - ins.z)) / max(ins.z, 1e-6) * uvi.z;
-        } else {
-            u = uvi.x + (l.x - ins.x) / max(sz.x - ins.x - ins.z, 1e-6) * (1.0 - uvi.x - uvi.z);
-        }
-        var v: f32;
-        if (l.y < ins.y) {
-            v = l.y / max(ins.y, 1e-6) * uvi.y;
-        } else if (l.y > sz.y - ins.w) {
-            v = 1.0 - uvi.w + (l.y - (sz.y - ins.w)) / max(ins.w, 1e-6) * uvi.w;
-        } else {
-            v = uvi.y + (l.y - ins.y) / max(sz.y - ins.y - ins.w, 1e-6) * (1.0 - uvi.y - uvi.w);
-        }
-        nine_uv = clamp(vec2<f32>(u, v), vec2<f32>(0.0), vec2<f32>(1.0));
-    }
-    var out: ShapeDist;
-    out.d = d;
-    out.lit = lit;
-    out.paint_pos = paint_pos;
-    out.nine_uv = nine_uv;
-    return out;
-}
-
-// Clip, opacity, then paint (glass, 9-slice, gradients, images) and the bloom write.
-fn finish(
-    in: VsOut,
-    kind: u32,
-    flags: u32,
-    p: vec2<f32>,
-    d: f32,
-    cov_in: f32,
-    lit: f32,
-    paint_pos: vec2<f32>,
-    nine_uv: vec2<f32>,
-) -> FsOut {
-    var cov = cov_in;
-    let px = max(in.xlate.z, 1e-6);
     // Clip (target pixels).
     let frag = in.pos.xy;
     let wp = frag + g.work_origin;
@@ -1054,11 +1382,11 @@ fn finish(
 
     // Glass writes the change it makes to the scene (blended additively).
     if (in.ids.y != 0u && paints[in.ids.y].head.x == P_GLASS) {
-        if (paints[in.ids.y].head.z == 1u) {
-            out.color = glass_optics(in, kind, flags, p, d, frag) * cov;
-        } else {
-            out.color = glass_delta(in, p, d, frag) * cov;
-        }
+        out.color = glass_delta(in, p, d, frag) * cov;
+        return out;
+    }
+    if (in.ids.y != 0u && paints[in.ids.y].head.x == P_OPTIC) {
+        out.color = optic_glass(in, p, frag, kind, flags) * cov;
         return out;
     }
 

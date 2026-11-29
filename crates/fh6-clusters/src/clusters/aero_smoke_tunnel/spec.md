@@ -1,9 +1,11 @@
 # Aero Smoke Tunnel (`AeroSmokeTunnel`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 35 (AeroSmokeTunnel — build #39 · cockpit) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 35) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Psychedelic · **Target:** `concept` · **Kind:** new · **View:** cockpit
 - **Family:** Modern Digital 2027 (Design Council 3B), spec [docs/design/families/modern-digital.md](../../../../../docs/design/families/modern-digital.md), hero frames [docs/design/heroes/modern-digital/](../../../../../docs/design/heroes/modern-digital/)
-- **Kind:** new · **View:** cockpit · **Build order:** 39
+
+**Category note.** Psychedelic through a closed-form flow. Its family stays Modern Digital 2027.
 
 A calm top-down wind tunnel sits under the gear and speed. A brand-tinted 1 px plan silhouette (sedan, SUV or supercar by class, 180 px, heading up) sits in a 900×200 flow window with mask-dissolved edges. Smoke streamlines wrap it, drawn as contour lines of an analytic stream function: Joukowski potential flow round an ellipse, rotated by slip β, plus a yaw-rate vortex. They are 2 px, ink at ≤22% luminance, with dashes that drift with distance travelled. Above: Saira Condensed 800 gear, cap 200, at X 1920; Saira Condensed 600 speed, cap 112, at +320; a thin 1100 px crown ribbon tach (7→14 px) under modern11 diamonds. Titillium labels and a shy FLOW · MODEL tag.
 
@@ -12,3 +14,4 @@ A calm top-down wind tunnel sits under the gear and speed. A brand-tinted 1 px p
 - **References:** F1 wind-tunnel smoke-rake visualisation; Joukowski potential-flow plots from classic aerodynamics texts; Tesla FSD ego state shown on the ego model; Lucid Gravity Zen-theme restraint
 - **Phase 6 assets:** Three plan-view car silhouettes as SVG (sedan, SUV, supercar), rasterised once through resvg, with a procedural capsule fallback; shared MSDF Saira Condensed 600/800 and Titillium Web 600.
 - **Risk:** Design: constantly flowing dashes in peripheral vision can pull attention from ranks 1–3 and be mistaken for real aero data. Fix: ≤22% luminance and no emissive; contours stay still at constant β (only the dashes move, and they stop at rest); hidden in the race and zen density tiers; an explicit MODEL tag. Perf: one analytic fragment pass (a complex sqrt and log per pixel) over 900×200 ≈0.03 ms, with no particles and no simulation.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** maths values hold (1.400000 U; ψ constant to 1e-13). "Line spacing as 1/U" is a mapping, not physics, and needs a clamp; the row should say α = −β and that positive Γ is clockwise. The yaw-rate vortex is physically negligible (1.15° stagnation shift); the exact replacement is the rotating-frame term. The Föppl pair's strength is fixed by its position, not by yaw rate. The 900 × 200 window has no room for a 180 px car heading up. Forza's yaw sign needs check C. PR #18 kit not read (no git). The working is in `RESEARCH.md` in this folder, sections 4 and 9.

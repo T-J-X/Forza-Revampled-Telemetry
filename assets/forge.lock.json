@@ -4,9 +4,6 @@
   "classic/bezels": "7d51eefc8b9e00d1",
   "classic/dials": "f424a47fb2fd4eff",
   "classic/materials": "af636e2908777301",
-  "clusters/liquid_glass/caustic": "c949a4eb85673223",
-  "clusters/liquid_glass/env": "17f33280a545de66",
-  "clusters/liquid_glass/reflect": "a70cfae713bd8546",
   "comfy/accretion_disk": "fece1f97aafc6f68",
   "comfy/caustic_prism": "516aaebc39c03886",
   "comfy/caustic_water": "af2c53b93efc8ded",
@@ -127,5 +124,10 @@
   "scifi/holo_grid": "046a3aa5e2f0ec15",
   "scifi/masks": "01cf4162ae71c374",
   "scifi/reticles": "f966c2659714e404",
-  "scifi/warp": "b188da6dbd6c981b"
+  "scifi/warp": "b188da6dbd6c981b",
+  "tesla_adas/asphalt": "5692e371e1f8c435",
+  "tesla_adas/car_sprites": "8efe4da56f5629fc",
+  "tesla_adas/horizon_haze": "b3be181c532e8761",
+  "tesla_adas/led_caps": "95a5806f961ebaae",
+  "tesla_adas/underglow_pools": "153d3fb9d451ba98"
 }

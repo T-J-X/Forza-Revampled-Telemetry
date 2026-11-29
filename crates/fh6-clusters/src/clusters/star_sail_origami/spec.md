@@ -1,9 +1,11 @@
 # Star Sail Origami (`StarSailOrigami`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 43 (StarSailOrigami — build #35 · cockpit+hood) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 43) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Apple Vision · **Target:** `concept` · **Kind:** new · **View:** cockpit+hood
 - **Family:** Sci-Fi (Design Council 3C), spec [docs/design/families/sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [docs/design/heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/)
-- **Kind:** new · **View:** cockpit+hood · **Build order:** 35
+
+**Category note.** Placed here by the category review of 2026-11-28: the sail's panels tilt at real depths behind a glass capsule, with parallax, in both views. The capsule is the kit's clear optical glass, and the fold follows its row in [Real geometry and maths](../../../../../program/phases/07-cluster-factory/CATALOG.md#real-geometry-and-maths). Its family stays Sci-Fi.
 
 A deployable light-sail. Behind the gear, a pleated parallelogram-fold sheet (2 rows x 24 panels) extends symmetrically from a 180 px folded stack to 1360 px wide. Its span is the rank-3 tach, over a hairline rpm scale. Each facet is a 1 px-rimmed quad shaded only by the G-driven light, so panels swap brightness as they open (fill at 35% luminance or less, rims up to 70% white). Rank 1: Saira 600 gear (cap 200) on the spacecraft bus, a squircle glass capsule (alpha 44, 1 px rim, crescent), under a 36 px 16-pod strip. Rank 2: Saira 300 tabular speed (cap 96) under the bus. Rank 4: an unglowing four-quadrant sun-sensor G meter under the speed.
 
@@ -12,3 +14,4 @@ A deployable light-sail. Behind the gear, a pleated parallelogram-fold sheet (2 
 - **References:** Origami-folded deployable solar arrays and the IKAROS solar-sail demonstrator (Miura-ori fold); spacecraft quadrant sun sensors; Apple Liquid Glass 'highlights follow geometry' (WWDC25); the dauphine facet swap from the research's horology section
 - **Phase 6 assets:** Procedural only: 48 quads with analytic normals. An optional 1K brushed-film anisotropic normal map for facet sheen (procedural anisotropic fallback). Saira MSDF atlas.
 - **Risk:** A wide reflective sheet could break the colour budget and make rank 3 glow everywhere. Facet fill stays at 35% luminance or less, only the sail's two outer edges and the leading lit facet are emissive, and panels stay within glass alpha 64. Span and fold come straight from rpm through the ribbon spring with feed-forward, so the sail never lags. Cost: 48 quads plus the bus glass, about 0.1 ms.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** IKAROS was wrapped round its body and spin-deployed, not Miura-folded; the Miura reference is SFU's 2D Array (1995), now the benchmark. The Telemetry line's linear 0 to 90° fold angle runs backwards (θ = 0 is flat) and makes the span non-linear (868 px instead of 340 at 25% rpm): make the span linear and take θ from arccos(s / (tan γ √(1 − s²))). Maths values correct (H, S, L, Poisson −1.76047); add that S and L are half the unit cell. Light azimuth: the brief and tokens say 135, the code says −135 (told to the coordinator). The working is in `RESEARCH.md` in this folder, sections 4 and 9.
