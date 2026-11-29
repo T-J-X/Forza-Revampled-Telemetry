@@ -72,6 +72,7 @@ p.fill(&orb, pal.roles.ink);
 | `Shape::Ticks(TickRing)` | one instance for the whole ring |
 | `Shape::Chevron`, `Shape::Bar(SegmentedBar)` | a bar's lit cells take the paint **at each cell centre**, so a hard-stop gradient gives per-LED stage colours |
 | `Shape::SevenSeg { rect, thickness, mask }` | `shape::seven_seg_mask('8')`; VFD digits |
+| `Shape::merge(&parts)` with `[Blob]` | up to `MAX_BLOB_PARTS` (16) primitives (`Blob::circle`, `round_rect`, `capsule`, `squircle`) folded left to right: `.smooth(k)` blends a part into the shape so far over a neck about `k / 4` px deep (`smin`), `.subtract()` carves it, `.intersect()` keeps the overlap. `k` is per frame, so a spring on it pinches a droplet off. `shape::merge_distance` evaluates the same field on the CPU for layout. |
 
 Strokes: `Stroke::new(w)` (centred), `inner(w)`, `outer(w)` in local units, `Stroke::rim_px(px)` in device pixels. `p.glow(shape, paint, Glow { sigma, intensity, fill_inside })` is a Gaussian of the distance (no extra pass). `p.shadow` uses an erf edge; draw it before the shape. Use the tokens' glow lobes: `p.tokens().glow.hot.lobes()`.
 
@@ -132,6 +133,39 @@ p.layer(LayerOptions::blurred(12.0), |p| {
 
 - **Bloom** (`LayerOptions::bloom()` or `Bloom { threshold, intensity }`): everything in the layer writes light into the emissive buffer, bloomed once per frame by a 5-level dual-filter (Kawase) pyramid. Tokens: only shift lights, gear, speed and the tach fill or needle bloom; labels, bezels, tyres and the G-ball never do. Bloom adds about 0.05–0.1 ms of GPU.
 - **Glass** (`Glass`, start from `tokens.glass(palette.glass_tint)`): tint, frost (blurred backdrop + noise), self-lensing near the edge, fresnel (IOR 1.52), the 1 px rim gradient (`glass.rim.stops`), the inner rim (2 px inset), the arched crown sheen and an optional caustic image. Set `light_angle` from the virtual light (`common::VirtualLight`) so the rim follows lateral G. Glass samples the scene **as it was when its layer began**: draw it first in a `LayerOptions::glass(frost_sigma)` layer, then draw content on top. `refraction: Refraction::World` also refracts the captured game frame when the user enables it (`"GlassRefraction": true`); otherwise it falls back to your own layers.
+### 4b. Liquid Glass optics
+
+```rust
+let pal = *p.palette();
+// The cluster's own layers under the glass: the glass lenses them (draw them first).
+p.fill(
+    &Shape::round_rect(Rect::from_xywh(-380.0, -40.0, 760.0, 80.0), 40.0),
+    Gradient::linear(vec2(-380.0, 0.0), vec2(380.0, 0.0)).stop(0.0, pal.primary).stop(1.0, pal.accent),
+);
+// A capsule and a droplet merged by a liquid neck (animate `neck` to pinch it off).
+let parts = [
+    Blob::squircle(vec2(-60.0, 0.0), vec2(700.0, 220.0), 5.0),
+    Blob::circle(vec2(360.0, 0.0), 70.0).smooth(neck),
+    Blob::circle(vec2(-60.0, 0.0), 60.0).subtract().smooth(24.0),
+];
+// `light` is a `GlassLight` you keep in your cluster: `light.target(&input.signals); light.update(dt)`.
+let glass = light.apply(p.tokens().liquid_glass(pal.glass_tint));
+p.layer(LayerOptions::glass(18.0), |p| {
+    p.fill(&Shape::merge(&parts), glass);
+});
+```
+
+`Glass::with_optics(GlassOptics)` (or `tokens.liquid_glass(tint)`) switches a glass fill from the legacy rim-and-sheen look to a thick-lens model. `Glass.optics` defaults to `None`, so existing clusters render exactly as before.
+
+- **Lensing.** The surface normal comes from the SDF gradient, so it works on any shape, `Merge` included. Inside the `bevel` band the slab's profile tilts the surface (`sin α = 1 − e / bevel`); Snell's law at `ior` gives the deviation and `tan(dev) · thickness` the shift, so the edges magnify what is under them and the flat middle stays still (`magnify` scales it). What is under the glass is the layer's backdrop: everything drawn before the glass layer began, the cluster's own layers included.
+- **Dispersion.** Red, green and blue use `ior ∓ 0.06 · dispersion`, so colour fringes appear only where the surface tilts: the rim. `dispersion: 0.0` turns them off.
+- **Fresnel.** Schlick's grazing term (R0 from `ior`) raised to `fresnel_power`, tinted from `fresnel_tint` (default `#7DD3FC` at 0.55) toward the rim colour. The flat face adds no base reflectance: over OLED black it would be a grey veil, and fixed environment reflections are the cluster's to draw (the pilot uses a Cycles studio plate).
+- **Directional rim.** The rim is lit by azimuth: full within `rim_spread` (default ±35°) of the light, falling to `rim_floor` (default 6%) opposite. `paint::GlassOptics::rim_weight` is the same curve on the CPU.
+- **Specular.** Blinn-Phong on the 3D bevel normal from a light at `light_elevation` (`specular`, `shininess`, `light_intensity`).
+- **Adaptive legibility.** With `adaptive: 1.0` the glass reads the blurred backdrop's luminance: over bright content it smokes down (up to 72%) so ink on top keeps its contrast; over black it lifts slightly so the body still reads.
+- **The light.** `fh6_kit::GlassLight` holds azimuth, elevation and intensity on the tokens' `light` spring. `target(&Signals)` aims it from lateral G, `Signals::steer` (−1..1, the packet's steer byte / 127) and yaw rate (azimuth −135° ± 40°), longitudinal G (elevation) and total load (intensity); `apply(glass)` writes it into a `Glass`. `GlassLight::dir()` gives the same direction for your own highlights.
+- **Cost.** About 0.1 ms more than legacy glass for a full 1240 × 320 body at 4K: the normal is four extra SDF evaluations, the backdrop is sampled three times for dispersion. Keep `Merge` parts few (each costs one SDF per evaluation).
+
 - **Blur** (`LayerOptions::blurred(sigma)`): the layer is Gaussian-blurred (on a downsampled pyramid level) and composited.
 - Layers nest. Opacity on a layer multiplies its draws.
 
@@ -306,8 +340,8 @@ Every family composes these instead of re-drawing the same instrument. Each keep
 | Module | Main types | Use it for |
 |---|---|---|
 | `scaffold` | `Scaffold` | the placeholder every unbuilt catalog cluster draws (title, family, shift strip, gear, speed, rpm) |
-| `glass_plate` | `squircle`, `squircle_point`, `GlassPlate` (`Regular` / `Clear` / `Tinted`), `dimming_pad`, `legibility_halo` | a Liquid Glass slab with the virtual light, the 200 ms materialise ramp, palette-driven rims; the pad under a hero glyph; the hood halo over a bright bonnet |
-| `ribbon` | `PathRibbon`, `RibbonStyle` | a tapered light ribbon along an arch or a squircle rim, drawn in chunks (cheap), with a meniscus bead |
+| `glass_plate` | `squircle`, `squircle_point`, `GlassPlate` (`Regular` / `Clear` / `Tinted`), `dimming_pad`, `legibility_halo` | a Liquid Glass slab with the virtual light, the 200 ms materialise ramp, palette-driven rims; the pad under a hero glyph; the hood halo over a bright bonnet. `GlassPlate::with_optics(GlassOptics)` turns on the real-time optics; then `update_signals(&signals, dt, tokens, palette)` drives its `GlassLight` and the materialise ramp grows thickness and specular with the plate |
+| `ribbon` | `PathRibbon`, `RibbonStyle` | a tapered light ribbon along an arch or a squircle rim, drawn in chunks (cheap), with a meniscus bead; `PathRibbon::along(tokens, style, f)` follows any curve `f(t)`, resampled by arc length (for example a contour of a `Merge` body) |
 | `shift` + `mod.rs` | `ShiftLights`, `PodShape`, `PodStyle`, `draw_pod`, `LimiterCue`, `draw_rail` | outside-in shift lights (odd or even counts) as a strip, at arbitrary centres (`draw_at`) or on an arc; the 10 Hz limiter strobe; a steady limiter ramp for the non-strobing cue |
 | `hero_gear` | `HeroGear` (+ `GearGlyph`) | the rank-1 gear with state colours, the 1.12 / 24 px entry, the 1-frame flash and the limiter pulse |
 | `speed` | `TabularSpeed` (+ `SpeedReadout`) | 3 fixed cells, the 0.6 hysteresis, optional ghost 8s, the unit label |
@@ -333,7 +367,9 @@ The Liquid Glass pilot (`clusters/liquid_glass/`, its `README.md` and `HANDOVER.
 - **Clips are rectangles with an optional corner radius.** A circle is a square clip with radius = half its side (the pilot clips the gear to its lens that way). Keep content inside other curves by geometry.
 - **Bloom is for ranks 1–3, and less is more.** A Gaussian halo outside a glass body reads as a game HUD on OLED black. The critique pushed the pilot to: pipe out of the bloom, the gear blooming only on the limiter, a bead whose size follows the orb intensity law, pill glow sigma 6.
 - **One hue per job.** The limiter belongs to the pill strip alone. The pipe stays in the primary hue at the limiter; only the bead goes hot.
-- **Glass first means no refraction of the scene behind it.** The capsule opens the frame, so its backdrop is black and the lensing has nothing to bend. Glass reads from the rim, the fresnel band and a thin sheen, so tune those (`Glass::sheen`, `sheen_height`, `fresnel`) per cluster rather than relying on the token defaults.
+- **Give the glass something to lens.** Glass drawn first over OLED black has nothing to bend, and reads only from its rim and sheen. The optics rework draws a quiet under-layer first (an environment plate at low opacity, a caustic, the rim pipe), then the glass layer, then the content: the bevel magnifies and fringes the under-layer, which is what makes it read as a thick lens rather than an outline. Content that must stay sharp (gear, speed, pills) goes after the glass.
+- **Measure optics in linear light.** The rim falloff (100% to the light, ≤8% opposite) holds in linear luminance; sRGB values compress it, and a rim that clips to white hides its own falloff. Tests in `guide_examples.rs` read back linear values.
+- **Lay out against the merged field, not the parts.** `shape::merge_distance` is the exact field the GPU draws; place rim-following paths with its contour (the pilot bisects along rays), and allow 2–3 px for chord sag on a coarse polyline.
 - **Alphas are linear.** The kit blends in linear light, so a 3% ink fill shows as about 19% grey on screen and a 50% black overlay barely darkens. Pick small alphas for faint fills (1/255 for an unlit lens) and 0.9+ for a backing that must read black.
 - **Faces rasterise on first use.** The pack has static weights plus variable Saira at 300 / 400 / 500 / 600 only (`find` returns the nearest). Resolve faces once with `setup.fonts.find(family, weight, italic).unwrap_or(role)`; a new glyph can appear a frame late (the review tools repeat the frame until no glyph is missing). If `input.fonts.display` differs from the display role seen in `new()`, the user chose a font: use it for numerals.
 - **Telemetry honesty.** Tyre slip, suspension, pitch / roll, fuel, laps and torque are not verified against `tests/golden/packets`. The pilot uses body slip (`Signals::slip_deg`, from velocity) for grip and integrates speed for distance.

@@ -727,10 +727,21 @@ fn glass_optics(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, d: f32, frag: ve
 
     // Surface normal from the signed distance (forward differences 0.75 device px apart),
     // mapped to target space (the kit's transforms are similarities, so J n keeps direction).
-    let h = 0.75 / px;
-    let gx = shape_dist(in, kind, flags, p + vec2<f32>(h, 0.0)).d - d;
-    let gy = shape_dist(in, kind, flags, p + vec2<f32>(0.0, h)).d - d;
-    let nl = vec2<f32>(gx, gy) / max(length(vec2<f32>(gx, gy)), 1e-9);
+    // Deep in the flat middle the normal only weights the faint base reflectance (no lensing,
+    // rim or specular there), so the two extra distance evaluations are skipped and a radial
+    // direction from the shape's centre stands in, cross-faded over a band past the bevel.
+    let c_mid = (in.bbox.xy + in.bbox.zw) * 0.5;
+    let radial = (p - c_mid) / max(length(p - c_mid), 1e-6);
+    let deep = smoothstep(bevel * 1.25, bevel * 1.6, max(-d, 0.0));
+    var nl = radial;
+    if (deep < 1.0) {
+        let h = 0.75 / px;
+        let gx = shape_dist(in, kind, flags, p + vec2<f32>(h, 0.0)).d - d;
+        let gy = shape_dist(in, kind, flags, p + vec2<f32>(0.0, h)).d - d;
+        let nt = vec2<f32>(gx, gy) / max(length(vec2<f32>(gx, gy)), 1e-9);
+        let nm = mix(nt, radial, deep);
+        nl = nm / max(length(nm), 1e-6);
+    }
     let nw0 = vec2<f32>(in.xform.x * nl.x + in.xform.z * nl.y, in.xform.y * nl.x + in.xform.w * nl.y);
     let n2 = nw0 / max(length(nw0), 1e-9);
 
@@ -749,14 +760,21 @@ fn glass_optics(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, d: f32, frag: ve
     );
     let jitter = (vec2<f32>(hash2(wp), hash2(wp + 17.0)) - 0.5) * pa.g0.y * px * frost;
     let base_px = wc + (wp - wc) / magnify + jitter;
-    let dn = 0.06 * dispersion;
-    let shift_r = lens_shift(sin_a, ior - dn, thick) * px;
-    let shift_g = lens_shift(sin_a, ior, thick) * px;
-    let shift_b = lens_shift(sin_a, ior + dn, thick) * px;
-    let ur = glass_under(base_px - n2 * shift_r, frost, world);
-    let ug = glass_under(base_px - n2 * shift_g, frost, world);
-    let ub = glass_under(base_px - n2 * shift_b, frost, world);
-    var under = vec4<f32>(ur.r, ug.g, ub.b, ug.a);
+    // The flat middle (past the bevel) bends nothing: one sample serves all three channels.
+    var under: vec4<f32>;
+    var shift_g = 0.0;
+    if (s >= 1.0) {
+        under = glass_under(base_px, frost, world);
+    } else {
+        let dn = 0.06 * dispersion;
+        let shift_r = lens_shift(sin_a, ior - dn, thick) * px;
+        shift_g = lens_shift(sin_a, ior, thick) * px;
+        let shift_b = lens_shift(sin_a, ior + dn, thick) * px;
+        let ur = glass_under(base_px - n2 * shift_r, frost, world);
+        let ug = glass_under(base_px - n2 * shift_g, frost, world);
+        let ub = glass_under(base_px - n2 * shift_b, frost, world);
+        under = vec4<f32>(ur.r, ug.g, ub.b, ug.a);
+    }
 
     // What is already in the scene at this pixel (the glass adds the difference).
     var here = vec4<f32>(0.0);
@@ -789,9 +807,12 @@ fn glass_optics(in: VsOut, kind: u32, flags: u32, p: vec2<f32>, d: f32, frag: ve
     let t = clamp((facing + 1.0) / max(cos_spread + 1.0, 1e-4), 0.0, 1.0);
     let w_rim = rim_floor + (1.0 - rim_floor) * t * t * t;
 
-    // Fresnel ramp: R0 from the index, tinted at normal incidence, the rim colour at grazing.
+    // Fresnel ramp: the fresnel tint where the bevel starts to turn, the rim colour at grazing.
+    // Schlick's grazing ramp only: the flat face mirrors the dark cabin above it (its base
+    // reflectance, R0 = ((n - 1) / (n + 1))^2, adds a grey veil over OLED black), and fixed
+    // environment reflections belong to the cluster (e.g. a studio plate).
     let r0 = ((ior - 1.0) / (ior + 1.0)) * ((ior - 1.0) / (ior + 1.0));
-    let fres = r0 + (1.0 - r0) * pow(1.0 - cos_a, fres_pow);
+    let fres = (1.0 - r0) * pow(1.0 - cos_a, fres_pow);
     let h_ = max(in.bbox.w - in.bbox.y, 1e-3);
     let ty = clamp((p.y - in.bbox.y) / h_, 0.0, 1.0);
     var rim_col = mix(pa.colors[1], pa.colors[2], clamp(ty / 0.4, 0.0, 1.0));

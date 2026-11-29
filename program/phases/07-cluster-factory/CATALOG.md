@@ -106,7 +106,7 @@ On 2026-11-23 TJX switched the design tool from Figma to **Penpot** (unlimited p
 ## Index
 | # | Theme | Module | Kind | Family | View | Build order | Design board | Status |
 |---|---|---|---|---|---|---|---|---|
-| 1 | ★ LiquidGlass | [`liquid_glass`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) | rebuild | Liquid Glass | cockpit+hood | 1 | `mockups/LiquidGlass/index.html` | ✅ |
+| 1 | ★ LiquidGlass | [`liquid_glass`](../../../crates/fh6-clusters/src/clusters/liquid_glass/) | rebuild | Liquid Glass | cockpit+hood | 1 | Penpot `07 · LiquidGlass` (page `b568ed3f-64cd-806f-8008-fd9deaa27e48`), `mockups/LiquidGlass/index.html` | ✅ |
 | 2 | VisionSpatialGlass | [`vision_spatial_glass`](../../../crates/fh6-clusters/src/clusters/vision_spatial_glass/) | rebuild | Liquid Glass | cockpit | 8 | `mockups/VisionSpatialGlass/index.html` | ☐ |
 | 3 | ★ Gt7HoodPro | [`gt7_hood_pro`](../../../crates/fh6-clusters/src/clusters/gt7_hood_pro/) | rebuild | Modern Digital 2027 | hood | 2 | `mockups/Gt7HoodPro/index.html` | next |
 | 4 | AmgMbuxSuperscreen | [`amg_mbux_superscreen`](../../../crates/fh6-clusters/src/clusters/amg_mbux_superscreen/) | rebuild | Modern Digital 2027 | cockpit | 9 | `mockups/AmgMbuxSuperscreen/index.html` | ☐ |

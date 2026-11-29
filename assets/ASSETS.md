@@ -650,7 +650,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/scifi/hud_reticles_4x4.svg` | vector | srgb / straight | 4096x4096 units | 15 KB | rust:sets::scifi::reticle_svg (16 vector HUD symbols: gear reticle, FSD lock box, chevrons, range rings, pitch ladder, waterline, hex target, 24-seg arc, crosshair, radar sector, diamond lock, brackets, compass tape, carets, octagon gear bay, dot ring) | MIT (asset-forge) | sci-fi family (RetroCyber, SynthwaveOutrun, FUI concepts), WindshieldHud, TeslaAdas |  |
 | `assets/scifi/warp_tunnel_8x4.png` | flipbook, flipbook 8x4 (32 f @ 30 fps, 512 px) | srgb / additive | 4096x2048 | 9.1 MB | blender:scifi::WARP_TUNNEL (emissive tube, torus-periodic streaks scrolled one period) seed=82 | MIT (asset-forge) | sci-fi family (RetroCyber, SynthwaveOutrun, FUI concepts), WindshieldHud, TeslaAdas | loop seam score 0.94 |
 
-## Files not made by asset-forge (21 files)
+## Files not made by asset-forge (25 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -659,6 +659,10 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/adas_traffic_suv.png` | 39 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/bosch_ddu_bezel.png` | 673 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/car_brands/car_brands.json` | 182 KB | Project data (brand palettes and car list) | MIT (repo) |
+| `assets/clusters/liquid_glass/ASSETS.md` | 3 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/liquid_glass/env_sapphire.png` | 100 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/liquid_glass/reflect_cockpit.png` | 34 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
+| `assets/clusters/liquid_glass/reflect_hood.png` | 22 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/cyber_vfd_bezel.png` | 623 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/gt7_hood_pro_plate.png` | 171 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |
 | `assets/gt7_stadium_glass.png` | 158 KB | v1 project texture from the initial import, superseded by the asset-forge sets | MIT (repo) |

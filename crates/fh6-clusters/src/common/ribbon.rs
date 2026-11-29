@@ -119,6 +119,44 @@ impl PathRibbon {
         })
     }
 
+    /// A ribbon along any path `f(t)`, `t` 0..1 (e.g. an inset of a smooth-merged glass
+    /// outline). The samples are spread by arc length plus turning (a full turn weighs as much
+    /// as the whole length), so tight ends get dense samples and long straights sparse ones:
+    /// no facets at the ends of a wide capsule. Fractions (`point_at`, the fill) still follow
+    /// arc length. `f` is called a fixed number of times; nothing is kept from it.
+    #[must_use]
+    pub fn along(tokens: &Tokens, style: RibbonStyle, f: impl Fn(f32) -> Vec2) -> Self {
+        let mut dense = [Vec2::ZERO; 16 * RIBBON_POINTS];
+        let m = dense.len();
+        for (i, p) in dense.iter_mut().enumerate() {
+            *p = f(i as f32 / (m - 1) as f32);
+        }
+        let mut len = 0.0f32;
+        for i in 1..m {
+            len += (dense[i] - dense[i - 1]).length();
+        }
+        let k = len / core::f32::consts::TAU;
+        let mut dcum = [0.0f32; 16 * RIBBON_POINTS];
+        for i in 1..m {
+            let d = dense[i] - dense[i - 1];
+            let turn = if i >= 2 {
+                let prev = (dense[i - 1] - dense[i - 2]).normalize_or_zero();
+                let cur = d.normalize_or_zero();
+                (prev.x * cur.y - prev.y * cur.x).atan2(prev.dot(cur)).abs()
+            } else {
+                0.0
+            };
+            dcum[i] = dcum[i - 1] + d.length() + k * turn;
+        }
+        let total = dcum[m - 1].max(1e-3);
+        Self::from_fn(tokens, style, |t| {
+            let s = t * total;
+            let i = dcum.partition_point(|&c| c < s).clamp(1, m - 1);
+            let seg = (dcum[i] - dcum[i - 1]).max(1e-6);
+            dense[i - 1].lerp(dense[i], ((s - dcum[i - 1]) / seg).clamp(0.0, 1.0))
+        })
+    }
+
     /// Total path length (local px).
     #[must_use]
     pub fn length(&self) -> f32 {

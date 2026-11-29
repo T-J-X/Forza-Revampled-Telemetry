@@ -283,8 +283,9 @@ pub enum Refraction {
 ///   (edge-weighted magnification); the middle is untouched apart from `magnify`.
 /// - **Dispersion:** red, green and blue refract with `ior - dn`, `ior`, `ior + dn`
 ///   (`dn = 0.06 x dispersion`), so colour fringes appear only where the surface tilts: the rim.
-/// - **Fresnel:** Schlick with R0 = ((ior - 1) / (ior + 1))², shaped by `fresnel_power`, its
-///   colour ramping from `fresnel_tint` (normal incidence) to the rim colour (grazing).
+/// - **Fresnel:** Schlick's grazing term `(1 - R0)(1 - cos)^p`, R0 = ((ior - 1) / (ior + 1))²; the
+///   flat face adds no base reflectance (it mirrors the dark cabin; fixed environment
+///   reflections are the cluster's). Its colour ramps from `fresnel_tint` to the rim colour (grazing).
 /// - **Rim by azimuth:** the 1 px rim and the fresnel band are 100% within `rim_spread` of the
 ///   light azimuth and fall to `rim_floor` opposite.
 /// - **Specular:** Blinn-Phong of the 3D surface normal against a light at `light_angle`

@@ -5,9 +5,15 @@
 //! band, the 1 px gradient rim and 1 px inner rim, and the crown sheen. The rim's light comes
 //! from the virtual light, so the crescent and sheen swing with lateral G. It materialises in
 //! 200 ms by ramping lensing, fresnel and rim (never opacity); hiding is the host's 1-frame job.
+//!
+//! With [`GlassPlate::with_optics`] it uses the kit's real-time optics ([`fh6_kit::GlassOptics`]):
+//! thick-lens refraction of the layers drawn before it, dispersion, the fresnel ramp, the rim by
+//! azimuth and a specular lit by [`fh6_kit::GlassLight`] (lateral G, steer, yaw rate,
+//! longitudinal G); feed it with [`GlassPlate::update_signals`].
 use crate::common::VirtualLight;
 use fh6_kit::{
-    Color, Dome, Glass, Gradient, LayerOptions, Painter, Palette, Rect, Refraction, Shape, Tokens, Tween, Vec2,
+    Color, Dome, Glass, GlassLight, GlassOptics, Gradient, LayerOptions, Painter, Palette, Rect, Refraction, Shape,
+    Signals, Tokens, Tween, Vec2,
 };
 
 /// A squircle (superellipse) centred on `center` with full `size` and exponent `n` (2 = ellipse,
@@ -66,6 +72,8 @@ pub enum GlassVariant {
 pub struct GlassPlate {
     variant: GlassVariant,
     light: VirtualLight,
+    /// The telemetry light that drives the optics (used when the glass has optics).
+    optic_light: GlassLight,
     materialize: Tween,
     glass: Glass,
     frost_sigma: f32,
@@ -80,6 +88,7 @@ impl GlassPlate {
         let mut plate = Self {
             variant,
             light: VirtualLight::new(tokens),
+            optic_light: GlassLight::new(tokens),
             materialize,
             glass: tokens.glass(palette.glass_tint),
             frost_sigma: 18.0,
@@ -95,8 +104,37 @@ impl GlassPlate {
         self
     }
 
+    /// Uses the kit's real-time optics (refraction of the layers drawn before the plate,
+    /// dispersion, fresnel ramp, rim by azimuth, specular, adaptive tint). Drive the light with
+    /// [`GlassPlate::update_signals`].
+    #[must_use]
+    pub fn with_optics(mut self, optics: GlassOptics) -> Self {
+        self.glass.optics = Some(optics);
+        self
+    }
+
+    /// The optics, when the plate has them.
+    #[must_use]
+    pub fn optics(&self) -> Option<GlassOptics> {
+        self.glass.optics
+    }
+
+    /// Replaces the optics (e.g. per view), keeping the light and ramp.
+    pub fn set_optics(&mut self, optics: Option<GlassOptics>) {
+        self.glass.optics = optics;
+    }
+
+    /// [`GlassPlate::update`] plus the optics light from every signal it reads (lateral and
+    /// longitudinal G, steer, yaw rate).
+    pub fn update_signals(&mut self, signals: &Signals, dt: f32, tokens: &Tokens, palette: &Palette) {
+        self.update(signals.g_lat, dt, tokens, palette);
+        self.optic_light.update(signals, dt);
+    }
+
     fn retint(&mut self, tokens: &Tokens, palette: &Palette) {
+        let optics = self.glass.optics;
         let mut g = tokens.glass(palette.glass_tint);
+        g.optics = optics;
         let alpha = match self.variant {
             GlassVariant::Regular => tokens.glass.tint_alpha[1],
             GlassVariant::Clear => tokens.glass.tint_alpha[0],
@@ -143,20 +181,30 @@ impl GlassPlate {
     /// The light azimuth (radians), for rims, sheens and speculars drawn outside the glass.
     #[must_use]
     pub fn light_angle(&self) -> f32 {
-        self.light.angle()
+        if self.glass.optics.is_some() {
+            self.optic_light.azimuth()
+        } else {
+            self.light.angle()
+        }
     }
 
     /// The light direction as a unit vector pointing *towards* the light (screen space, y down).
     #[must_use]
     pub fn light_dir(&self) -> Vec2 {
-        let a = self.light.angle();
+        let a = self.light_angle();
         Vec2::new(a.cos(), a.sin())
     }
 
-    /// True while the materialise ramp runs.
+    /// The optics light (azimuth, elevation, intensity).
+    #[must_use]
+    pub fn optic_light(&self) -> &GlassLight {
+        &self.optic_light
+    }
+
+    /// True while the materialise ramp runs (or the optics light still moves).
     #[must_use]
     pub fn animating(&self) -> bool {
-        self.materialize.running()
+        self.materialize.running() || self.glass.optics.is_some() && self.optic_light.animating()
     }
 
     /// The material for this frame: lensing, fresnel and rim ramped by the materialise
@@ -167,7 +215,7 @@ impl GlassPlate {
         let m = self.materialize.progress();
         let k = 1.0 + 0.35 * rim_boost.clamp(0.0, 1.0);
         let fade = |c: Color| c.with_alpha((c.a * m * k).min(0.95));
-        Glass {
+        let glass = Glass {
             lens: self.glass.lens * m,
             fresnel: self.glass.fresnel * m,
             rim_top: fade(self.glass.rim_top),
@@ -176,7 +224,18 @@ impl GlassPlate {
             inner_rim: fade(self.glass.inner_rim),
             sheen: self.glass.sheen * m,
             light_angle: self.light.angle(),
+            optics: self.glass.optics.map(|o| GlassOptics {
+                // Materialise: the lens thickens and the specular arrives with the rim.
+                thickness: o.thickness * m,
+                specular: o.specular * m,
+                ..o
+            }),
             ..self.glass
+        };
+        if glass.optics.is_some() {
+            self.optic_light.apply(glass)
+        } else {
+            glass
         }
     }
 
