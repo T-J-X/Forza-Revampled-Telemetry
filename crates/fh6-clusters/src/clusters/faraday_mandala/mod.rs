@@ -160,6 +160,9 @@ const STATIC_LUMA: f32 = 0.19;
 const BAND_LEVEL: f32 = 0.9;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
+/// The rpm band the surface holds still through (the limiter bounces about 50 rpm a frame), as the
+/// pilot's rev ribbon does.
+const REV_BAND: f32 = 60.0;
 /// The response readout moves only when the raw value leaves this band (Hz), so its digits hold
 /// still through the limiter bounce.
 const HZ_BAND: f32 = 1.0;
@@ -210,6 +213,9 @@ pub struct FaradayMandala {
     regrow: Tween,
     /// The response frequency held for the readout (Hz).
     hz_held: f32,
+    /// The rpm the surface, the lamp band and the readout follow: the raw rpm through a
+    /// `REV_BAND` backlash, so a pull moves it every frame and the limiter bounce leaves it still.
+    rpm_held: f32,
     logo: Logo,
     calm: bool,
     fresh: bool,
@@ -260,6 +266,7 @@ impl FaradayMandala {
             flip: Tween::new(FLIP_S),
             regrow: Tween::new(REGROW_S),
             hz_held: 0.0,
+            rpm_held: 0.0,
             logo: Logo::default(),
             calm: false,
             fresh: true,
@@ -304,14 +311,11 @@ impl FaradayMandala {
         }
     }
 
-    /// The lamp colour: the palette's primary paled towards its accent, or the steady shift colour
-    /// from the shift point.
+    /// The lamp colour: the palette's primary paled towards its accent, turning to the steady shift
+    /// colour from the shift point on the limiter cue's ease, so the limiter's rpm bounce across
+    /// the shift point never flips it frame to frame.
     fn lamp_color(&self, pal: &Palette) -> Color {
-        if self.sig.shift_fraction >= 1.0 {
-            pal.shift
-        } else {
-            pal.primary.lerp(pal.accent, 0.55)
-        }
+        pal.primary.lerp(pal.accent, 0.55).lerp(pal.shift, self.cue.level())
     }
 
     /// Light of shift lamp `i`: the kit's fill outside-in and limiter strobe; past the shift point
@@ -357,7 +361,7 @@ impl FaradayMandala {
         }
         metal.standing = waves;
         // The lamp ring: lit over the rpm arc, in the lamp colour.
-        let lit = Self::arc_fraction(&self.sig, self.sig.rpm);
+        let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if lit > 0.0 {
             let c = self.lamp_color(&self.palette);
             metal.ring = RingLight::new(
@@ -429,11 +433,23 @@ impl Cluster for FaradayMandala {
         self.regrow.update(dt);
         self.speed.update(sig.speed);
 
-        // The surface: the wavenumber follows the rpm every frame, with no smoothing of its own;
-        // the band mix follows it too; the tilt follows the throttle at the design times.
+        // The surface: the wavenumber follows the held rpm every frame, with no smoothing of its
+        // own (a backlash, not a filter: a pull moves it at once); the band mix follows it too;
+        // the tilt follows the throttle at the design times.
+        self.rpm_held = if self.fresh || !self.rpm_held.is_finite() {
+            if sig.rpm.is_finite() {
+                sig.rpm
+            } else {
+                0.0
+            }
+        } else if sig.rpm.is_finite() {
+            self.rpm_held.clamp(sig.rpm - REV_BAND * 0.5, sig.rpm + REV_BAND * 0.5)
+        } else {
+            self.rpm_held
+        };
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
-        self.k = physics::screen_wavenumber(sig.rpm, max, self.cylinders);
-        self.mix = Mix::at(sig.rpm, sig.idle_rpm, max);
+        self.k = physics::screen_wavenumber(self.rpm_held, max, self.cylinders);
+        self.mix = Mix::at(self.rpm_held, sig.idle_rpm, max);
         let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
         self.standing = if self.standing {
             throttle > ONSET_OFF
@@ -479,7 +495,7 @@ impl Cluster for FaradayMandala {
         self.lean.update(g_long * LEAN_PER_G, dt);
 
         // The response readout holds within a 1 Hz band.
-        let hz = (0.5 * physics::forcing_hz(sig.rpm, self.cylinders)) as f32;
+        let hz = (0.5 * physics::forcing_hz(self.rpm_held, self.cylinders)) as f32;
         self.hz_held = if self.fresh || !self.hz_held.is_finite() {
             hz
         } else {
@@ -524,7 +540,7 @@ impl Cluster for FaradayMandala {
 impl FaradayMandala {
     /// Rank 3: the lit arc of the lamp band, over the rendered diffuser, with a soft halo.
     fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let lit = Self::arc_fraction(&self.sig, self.sig.rpm);
+        let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
         }
@@ -586,11 +602,22 @@ impl FaradayMandala {
 
     /// Rank 1: the lit shift lamps over their rendered caps.
     fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        // No bloom layer: its wide halo made the strobing area taller than the strip. A tight glow
+        // keeps the light within the lamp caps' own height.
         let half = (LAMPS as f32 - 1.0) * 0.5;
-        p.layer(LayerOptions::bloom(), |p| {
+        p.scoped(|p| {
             for i in 0..LAMPS {
                 if let Some(c) = self.lamp_light(i, pal) {
                     let at = vec2((i as f32 - half) * g.lamp_pitch, g.lamp_y);
+                    p.glow(
+                        &Shape::circle(at, g.lamp_r),
+                        c.fade(0.6),
+                        Glow {
+                            sigma: 2.5,
+                            intensity: 0.8,
+                            fill_inside: false,
+                        },
+                    );
                     p.fill(
                         &Shape::circle(at, g.lamp_r),
                         Gradient::radial(at, g.lamp_r)
