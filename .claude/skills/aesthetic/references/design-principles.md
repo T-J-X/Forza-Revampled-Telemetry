@@ -3,7 +3,7 @@
 ## BEAUTIFUL: Understanding Aesthetic Principles
 
 ### Study Process
-Analyze high-quality designs on Dribbble, Mobbin, Behance. Ask AI to identify:
+Analyze high-quality designs on Dribbble, Behance. Ask AI to identify:
 - Design styles (Memphis, Flat Design, Glassmorphism, Neo-brutalism, Minimalism)
 - Layout structures & applications
 - Typography systems (font pairing, hierarchy, scaling)
