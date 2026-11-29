@@ -1,45 +1,1323 @@
-//! AMG MBUX Supersport (`ClusterTheme::AmgMbuxSupersport`), catalog row 49.
-//! Supercar category, Modern Digital 2027 family, cockpit.
+//! AMG MBUX Supersport (`ClusterTheme::AmgMbuxSupersport`), catalog row 49. Supercar category,
+//! Modern Digital 2027 family, cockpit.
 //!
-//! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
-//! dash thread replaces this module with the dash described in `spec.md`
-//! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
-use crate::common::scaffold::Scaffold;
+//! The AMG-only Supersport menu of the second-generation MBUX driver display (AMG GT C192,
+//! SL R232) in its blue colourway, rebuilt 1:1 from the real screen (`RESEARCH.md`, board v4 on
+//! the Penpot page `07 · AmgMbuxSupersport`): a perspective tunnel seen from inside, two mirrored
+//! rev scales numbered outwards from the vanishing point, orange fire walls standing on them at
+//! the current rpm with dotted jets between the scale line and the floor edge, a lit lane floor,
+//! a glowing horizon, hills in the side walls, thin torque and power arcs outside, the speed at
+//! the top and a large orange gear at the centre.
+//!
+//! Original, telemetry-driven parts ("MBUX but better"): a smooth plasma ribbon that swells and
+//! travels along each lit scale (speed from rpm, bulge from throttle, a burst on a throttle stab),
+//! sparks whose rate follows the throttle and whose drift follows lateral g, hills lit by load,
+//! a horizon that rolls with lateral g and lifts with longitudinal g, lane dashes that scroll
+//! with the distance driven, and an upshift that sends light rings out through the tunnel while
+//! the three-gear strip rolls to the new gear (the real display's own strip, small–big–small).
+//!
+//! Nothing strobes: there is no shift strip (TJS, 2026-11-28 09:52), the red gate burns steady.
+//!
+//! Option: `config.extra["AmgMbuxSupersportCentre"]` = `"gear"` (default), `"gforce"` or
+//! `"engine"` picks the centre content, as the real vertical menu does.
+mod geom;
+
+use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::{bezel, VirtualLight};
+use crate::housing;
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FrameInput, Layout, Painter};
+use fh6_kit::{
+    deg, vec2, Align, Axis, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis,
+    ImageId, ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PowerUnit, Rect, SegmentedBar, Shape, Signals,
+    Smoothed, SpeedUnit, Spring, Stroke, TextStyle, VAlign, Vec2, View,
+};
+use geom::{clean_top, torque_from_power, Geom, RevScale, COCKPIT, MIN_SANE_MAX, VALUE_LOW_DEG};
 
-/// AMG MBUX Supersport (scaffold).
+/// The config key of the centre content.
+const CENTRE_KEY: &str = "AmgMbuxSupersportCentre";
+/// Watts per mechanical horsepower.
+const W_PER_HP: f32 = 745.7;
+/// Pound-feet per newton-metre.
+const LBFT_PER_NM: f32 = 0.737_56;
+/// First guesses for the arc tops before the car shows its peaks (`RESEARCH.md`): 400 kW, 700 N·m.
+const GUESS_POWER_W: f32 = 400_000.0;
+const GUESS_TORQUE_NM: f32 = 700.0;
+/// A peak counts only after it has held this long (s), so a load spike never sets the top.
+const PEAK_HOLD: f32 = 0.15;
+/// Upshift light rings: how long they run (s).
+const RUSH: f32 = 0.18;
+/// Downshift flare at the wall fronts (s).
+const FLARE: f32 = 0.12;
+/// The gear strip: roll time, then how long it stays, then its fade (s).
+const STRIP_ROLL: f32 = 0.22;
+const STRIP_SHOW: f32 = 0.9;
+const STRIP_FADE: f32 = 0.25;
+/// A gap between frames longer than this (s: a pause, the OSD) shows a gear change without its
+/// animation, so closing the OSD never replays a shift.
+const STALE_GAP: f32 = 0.25;
+/// Light of the parts that never move (OLED burn-in cap 0.20 relative luminance, DESIGN_BAR §4).
+const STATIC_INK: f32 = 0.17;
+/// The tunnel plate's tint level (the Blender relief is neutral grey).
+const PLATE_LEVEL: f32 = 0.42;
+/// Samples along the plasma ribbon.
+const RIBBON_N: usize = 40;
+/// Segments of a wall crescent's outline.
+const WALL_N: usize = 24;
+/// Spark pool.
+const SPARKS: usize = 24;
+/// Points of the tunnel outline (frame arc + the vanishing point).
+const TUNNEL_N: usize = 72;
+
+/// The centre content (the real vertical menu's pages the packet can drive).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Centre {
+    /// The gear (the manual's example).
+    #[default]
+    Gear,
+    /// The G-force target round the gear.
+    GForce,
+    /// Engine data: boost under the gear.
+    Engine,
+}
+
+impl Centre {
+    fn from_config(cfg: &fh6_core::AppConfig) -> Self {
+        match cfg.extra.get(CENTRE_KEY).and_then(|v| v.as_str()) {
+            Some(s) if s.eq_ignore_ascii_case("gforce") || s.eq_ignore_ascii_case("g-force") => Self::GForce,
+            Some(s) if s.eq_ignore_ascii_case("engine") => Self::Engine,
+            _ => Self::Gear,
+        }
+    }
+}
+
+/// Faces resolved once.
+#[derive(Debug, Clone, Copy)]
+struct Faces {
+    /// Numerals by default: the AMG family's Barlow Semi Condensed (shared AMG MBUX notes).
+    numerals: FontId,
+    /// Light labels.
+    light: FontId,
+    /// Labels.
+    label: FontId,
+    /// Wordmarks.
+    wide: FontId,
+    /// The display role seen in `new()`: a different `input.fonts.display` is the user's font.
+    role_display: FontId,
+}
+
+/// One spark off the burning line.
+#[derive(Debug, Clone, Copy, Default)]
+struct Spark {
+    /// Side (−1 left, +1 right); 0 = dead.
+    side: f32,
+    /// Where it left the line (0 at the mesh, 1 at the wall).
+    t: f32,
+    /// Velocity (local px/s).
+    vx: f32,
+    vy: f32,
+    age: f32,
+    life: f32,
+}
+
+/// Samples kept for the peak's hold window (covers [`PEAK_HOLD`] down to 200 Hz).
+const PEAK_SAMPLES: usize = 32;
+
+/// The session's peak of one quantity: the highest level it has held for [`PEAK_HOLD`] (the
+/// maximum over time of the minimum over the trailing window), so a load spike never counts.
+#[derive(Debug, Clone, Copy)]
+struct Peak {
+    value: f32,
+    /// Recent samples (value, dt), newest at `head`.
+    ring: [(f32, f32); PEAK_SAMPLES],
+    head: usize,
+    len: usize,
+}
+
+impl Default for Peak {
+    fn default() -> Self {
+        Self {
+            value: 0.0,
+            ring: [(0.0, 0.0); PEAK_SAMPLES],
+            head: 0,
+            len: 0,
+        }
+    }
+}
+
+impl Peak {
+    fn update(&mut self, v: f32, dt: f32) {
+        let v = if v.is_finite() { v.max(0.0) } else { 0.0 };
+        self.head = (self.head + 1) % PEAK_SAMPLES;
+        self.ring[self.head] = (v, dt.max(0.0));
+        self.len = (self.len + 1).min(PEAK_SAMPLES);
+        // The minimum over the newest samples that span the hold window.
+        let (mut low, mut span) = (f32::MAX, 0.0);
+        for i in 0..self.len {
+            let (sv, sdt) = self.ring[(self.head + PEAK_SAMPLES - i) % PEAK_SAMPLES];
+            low = low.min(sv);
+            span += sdt;
+            if span >= PEAK_HOLD {
+                self.value = self.value.max(low);
+                return;
+            }
+        }
+    }
+}
+
+/// Assets (each optional: every look has a procedural fallback).
+#[derive(Debug, Clone, Copy, Default)]
+struct Art {
+    /// The Blender tunnel relief at key azimuths −135°, −160°, −110°.
+    tunnel: Option<[ImageId; 3]>,
+    /// The ComfyUI hills: silhouette and ridge light, left and right.
+    hills: Option<[ImageId; 2]>,
+    rim: Option<[ImageId; 2]>,
+    /// Prebuilt: the soft jet body and the horizon haze.
+    jet: Option<ImageId>,
+    haze: Option<ImageId>,
+}
+
+/// The AMG MBUX Supersport cluster.
 #[derive(Debug, Clone)]
 pub struct AmgMbuxSupersport {
-    scaffold: Scaffold,
+    faces: Faces,
+    display: FontId,
+    art: Art,
+    sig: Signals,
+    view: View,
+    first: bool,
+    t: f32,
+    scale: RevScale,
+    scale_max: f32,
+    /// The walls' scale fraction.
+    wall: Spring,
+    light: VirtualLight,
+    load: Smoothed<f32>,
+    heat: Smoothed<f32>,
+    /// The ribbon's travel (turns of its pattern).
+    phase: f32,
+    /// A throttle stab's burst of bulges (1 → 0).
+    burst: f32,
+    last_throttle: f32,
+    /// Distance driven (m), for the lane dashes.
+    travel: f32,
+    speed: Hysteresis,
+    speed_shown: i64,
+    power: Hysteresis,
+    power_shown: i64,
+    torque: Hysteresis,
+    torque_shown: i64,
+    torque_derived: bool,
+    power_peak: Peak,
+    torque_peak: Peak,
+    power_top: f32,
+    torque_top: f32,
+    power_fill: Spring,
+    torque_fill: Spring,
+    unit: PowerUnit,
+    ordinal: i32,
+    gear: Gear,
+    gear_prev: Gear,
+    /// +1 upshift, −1 downshift.
+    gear_dir: f32,
+    since_shift: f32,
+    rush: f32,
+    flare: f32,
+    sparks: [Spark; SPARKS],
+    spawn: f32,
+    rng: u32,
+    next_side: f32,
+    centre: Centre,
+    centre_check: f32,
+    boost: Hysteresis,
+    boost_shown: i64,
+    housing: bool,
+    logo: Logo,
 }
 
 impl AmgMbuxSupersport {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster: faces, and the optional Blender, ComfyUI and prebuilt assets.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
+        let t = setup.tokens;
+        let text = setup.fonts.role(FontRole::Text);
+        let role_display = setup.fonts.role(FontRole::Display);
+        let faces = Faces {
+            numerals: setup.fonts.find("Barlow Semi Condensed", 600, false).unwrap_or(role_display),
+            light: setup.fonts.find("Barlow Semi Condensed", 300, false).unwrap_or(text),
+            label: setup.fonts.find("Barlow Semi Condensed", 500, false).unwrap_or(text),
+            wide: setup.fonts.role(FontRole::Wide),
+            role_display,
+        };
+        let mut load = |rel: &str| -> Option<ImageId> {
+            let path = setup.assets?.join(rel);
+            path.is_file()
+                .then(|| setup.images.load_file(setup.device, setup.queue, &path, None).ok())
+                .flatten()
+        };
+        const DIR: &str = "clusters/amg_mbux_supersport";
+        let tunnel = (|| {
+            Some([
+                load(&format!("{DIR}/tunnel_0.png"))?,
+                load(&format!("{DIR}/tunnel_1.png"))?,
+                load(&format!("{DIR}/tunnel_2.png"))?,
+            ])
+        })();
+        let hills = (|| Some([load(&format!("{DIR}/hills_left.png"))?, load(&format!("{DIR}/hills_right.png"))?]))();
+        let rim = (|| {
+            Some([
+                load(&format!("{DIR}/hills_rim_left.png"))?,
+                load(&format!("{DIR}/hills_rim_right.png"))?,
+            ])
+        })();
+        let art = Art {
+            tunnel,
+            hills,
+            rim,
+            jet: load(&format!("{DIR}/prebuild/computed/fire_jet_band.png")),
+            haze: load(&format!("{DIR}/prebuild/computed/horizon_haze.png")),
+        };
+        let scale = RevScale::new(8000.0);
         Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::AmgMbuxSupersport),
+            faces,
+            display: faces.numerals,
+            art,
+            sig: Signals::default(),
+            view: View::Cockpit,
+            first: true,
+            t: 0.0,
+            scale,
+            scale_max: 8000.0,
+            wall: Spring::new(t.springs.needle, 0.0),
+            light: VirtualLight::new(t),
+            load: Smoothed::new(0.0, 0.4),
+            heat: Smoothed::new(0.0, 0.15),
+            phase: 0.0,
+            burst: 0.0,
+            last_throttle: 0.0,
+            travel: 0.0,
+            speed: Hysteresis::new(0.0, 0.6),
+            speed_shown: 0,
+            power: Hysteresis::new(0.0, 3.0),
+            power_shown: 0,
+            torque: Hysteresis::new(0.0, 3.0),
+            torque_shown: 0,
+            torque_derived: false,
+            power_peak: Peak::default(),
+            torque_peak: Peak::default(),
+            power_top: 600.0,
+            torque_top: 600.0,
+            power_fill: Spring::new(t.springs.ribbon, 0.0),
+            torque_fill: Spring::new(t.springs.ribbon, 0.0),
+            unit: PowerUnit::Hp,
+            ordinal: i32::MIN,
+            gear: Gear::Neutral,
+            gear_prev: Gear::Neutral,
+            gear_dir: 0.0,
+            since_shift: 10.0,
+            rush: 10.0,
+            flare: 0.0,
+            sparks: [Spark::default(); SPARKS],
+            spawn: 0.0,
+            rng: 0x2545_F491,
+            next_side: -1.0,
+            centre: Centre::Gear,
+            centre_check: 0.0,
+            boost: Hysteresis::new(0.0, 0.5),
+            boost_shown: 0,
+            housing: false,
+            logo: Logo::default(),
         }
+    }
+
+    fn geom(&self) -> Geom {
+        COCKPIT
+    }
+
+    fn rand(&mut self) -> f32 {
+        // xorshift32: deterministic for the goldens, no allocation.
+        let mut x = self.rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.rng = x;
+        (x >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    /// The power in the user's unit and the torque in the matching unit (lb ft with hp, N·m with
+    /// kW), and whether the torque is derived from power (the packet's torque reads 0).
+    fn engine(&self, input: &FrameInput<'_>) -> (f32, f32, bool) {
+        let s = input.signals;
+        let w = input.telemetry.power_watts.max(0.0);
+        let w = if w.is_finite() { w } else { 0.0 };
+        let raw = input.telemetry.torque;
+        let (nm, derived) = if raw.is_finite() && raw > 0.0 {
+            (raw, false)
+        } else if w > 0.0 {
+            (torque_from_power(w, s.rpm, s.idle_rpm.min(s.max_rpm)), true)
+        } else {
+            (0.0, false)
+        };
+        match s.power_unit {
+            PowerUnit::Hp => (w / W_PER_HP, nm * LBFT_PER_NM, derived),
+            PowerUnit::Kw => (w / 1000.0, nm, derived),
+        }
+    }
+
+    fn update_sparks(&mut self, dt: f32, reduced_flash: bool) {
+        let s = self.sig;
+        for sp in &mut self.sparks {
+            if sp.side != 0.0 {
+                sp.age += dt;
+                if sp.age >= sp.life {
+                    sp.side = 0.0;
+                }
+            }
+        }
+        let alive = s.race_on && s.rpm > 1.0 && self.wall.value() > 0.02;
+        if !alive || s.throttle < 0.02 {
+            self.spawn = 0.0;
+            return;
+        }
+        let rate = (6.0 + 40.0 * s.throttle) * if reduced_flash { 0.5 } else { 1.0 };
+        self.spawn += dt * rate;
+        while self.spawn >= 1.0 {
+            self.spawn -= 1.0;
+            let Some(i) = self.sparks.iter().position(|sp| sp.side == 0.0) else {
+                break;
+            };
+            let side = self.next_side;
+            self.next_side = -side;
+            let t = 0.35 + 0.6 * self.rand();
+            let vx = (self.rand() - 0.5) * 30.0 + s.g_lat * 28.0;
+            let vy = -(30.0 + 70.0 * self.rand());
+            let life = 0.35 + 0.35 * self.rand();
+            self.sparks[i] = Spark {
+                side,
+                t,
+                vx,
+                vy,
+                age: 0.0,
+                life,
+            };
+        }
+    }
+}
+
+/// The number of decimal digits of `v` (at least 1).
+fn digits(v: i64) -> u8 {
+    let mut n = v.unsigned_abs();
+    let mut d = 1;
+    while n >= 10 {
+        n /= 10;
+        d += 1;
+    }
+    d
+}
+
+/// A gear's number for ordering (R −1, N 0).
+fn gear_num(g: Gear) -> i32 {
+    match g {
+        Gear::Reverse => -1,
+        Gear::Neutral => 0,
+        Gear::Forward(n) => i32::from(n),
+    }
+}
+
+/// Ease out (cubic).
+fn ease_out(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    1.0 - (1.0 - x).powi(3)
+}
+
+/// The tunnel's outline: the frame arc from the left floor ray over the top (held at the clip
+/// line) to the right floor ray, closed at the vanishing point.
+fn tunnel_outline(g: &Geom, r: f32, out: &mut [Vec2; TUNNEL_N]) {
+    let f = g.floor_deg.to_radians();
+    let span = std::f32::consts::PI + 2.0 * f;
+    let n = TUNNEL_N - 1;
+    for (i, p) in out.iter_mut().take(n).enumerate() {
+        let a = f - span * i as f32 / (n - 1) as f32;
+        let y = (g.vp.y + r * a.sin()).max(g.clip_top);
+        *p = vec2(g.vp.x + r * a.cos(), y);
+    }
+    out[n] = g.vp;
+}
+
+/// The screen angle (radians, clockwise from 3 o'clock) of geometry angle `deg` on side `sgn`.
+fn screen_angle(deg_: f32, sgn: f32) -> f32 {
+    if sgn < 0.0 {
+        deg(180.0 - deg_)
+    } else {
+        deg(deg_)
     }
 }
 
 impl Cluster for AmgMbuxSupersport {
     fn update(&mut self, input: &FrameInput<'_>) {
-        self.scaffold.update(input);
+        let raw_dt = if input.dt.is_finite() { input.dt.max(0.0) } else { 0.0 };
+        let stale = raw_dt > STALE_GAP;
+        let dt = raw_dt.min(0.05);
+        let s = *input.signals;
+        self.view = input.view;
+        self.t += dt;
+        // The user's font for the numerals, else the AMG family face.
+        self.display = if input.fonts.display == self.faces.role_display {
+            self.faces.numerals
+        } else {
+            input.fonts.display
+        };
+        if (s.max_rpm - self.scale_max).abs() > 1.0 {
+            self.scale = RevScale::new(s.max_rpm);
+            self.scale_max = s.max_rpm;
+        }
+        if s.car_ordinal != self.ordinal {
+            self.ordinal = s.car_ordinal;
+            self.power_peak = Peak::default();
+            self.torque_peak = Peak::default();
+        }
+        // Walls: the rpm through the measured scale map; parked at the mesh with no engine or a
+        // corrupt maximum.
+        let sane = s.max_rpm >= MIN_SANE_MAX;
+        let target = if sane && s.rpm > 1.0 { self.scale.fraction(s.rpm) } else { 0.0 };
+        let ahead = if sane { self.scale.fraction(s.rpm + s.rpm_rate * 0.01) } else { 0.0 };
+        let rate = ((ahead - target) / 0.01).clamp(-50.0, 50.0);
+        if self.first {
+            self.wall.reset(target);
+        } else {
+            self.wall.update_tracking(target, rate, dt);
+        }
+        self.light.update(s.g_lat, dt);
+        self.load.update((s.throttle * s.rpm_fraction).clamp(0.0, 1.0), dt);
+        self.heat.update(s.throttle.clamp(0.0, 1.0), dt);
+        self.phase = (self.phase + dt * (0.25 + 1.6 * s.rpm_fraction)).rem_euclid(1000.0);
+        if dt > 1e-4 && (s.throttle - self.last_throttle) / dt > 4.0 {
+            self.burst = 1.0;
+        }
+        self.burst = (self.burst - dt * 2.5).max(0.0);
+        self.last_throttle = s.throttle;
+        self.travel = (self.travel + s.speed_ms.max(0.0) * dt).rem_euclid(10_000.0);
+        // Readouts, held against flicker on the limiter.
+        self.speed_shown = self.speed.update(s.speed.clamp(0.0, 999.0));
+        let (power, torque, derived) = self.engine(input);
+        self.unit = s.power_unit;
+        self.power_shown = self.power.update(power.min(9999.0));
+        self.torque_shown = self.torque.update(torque.min(9999.0));
+        self.torque_derived = derived;
+        self.power_peak.update(power, dt);
+        self.torque_peak.update(torque, dt);
+        let (gp, gt) = match s.power_unit {
+            PowerUnit::Hp => (GUESS_POWER_W / W_PER_HP, GUESS_TORQUE_NM * LBFT_PER_NM),
+            PowerUnit::Kw => (GUESS_POWER_W / 1000.0, GUESS_TORQUE_NM),
+        };
+        self.power_top = clean_top(gp.max(self.power_peak.value));
+        self.torque_top = clean_top(gt.max(self.torque_peak.value));
+        self.power_fill.update((power / self.power_top).clamp(0.0, 1.0), dt);
+        self.torque_fill.update((torque / self.torque_top).clamp(0.0, 1.0), dt);
+        self.boost_shown = self.boost.update(input.telemetry.boost_psi.clamp(-99.0, 99.0));
+        // Gear changes: the strip rolls, an upshift sends the rings, a downshift flares.
+        if s.gear != self.gear {
+            if self.first || stale {
+                self.since_shift = 10.0;
+            } else {
+                self.gear_prev = self.gear;
+                self.gear_dir = if gear_num(s.gear) >= gear_num(self.gear) { 1.0 } else { -1.0 };
+                self.since_shift = 0.0;
+                if self.gear_dir > 0.0 {
+                    self.rush = 0.0;
+                    // The sparks are drawn back into the mesh with the jet.
+                    for sp in &mut self.sparks {
+                        sp.side = 0.0;
+                    }
+                } else {
+                    self.flare = FLARE;
+                }
+            }
+            self.gear = s.gear;
+        }
+        self.since_shift = (self.since_shift + dt).min(10.0);
+        self.rush = (self.rush + dt).min(10.0);
+        self.flare = (self.flare - dt).max(0.0);
+        self.sig = s;
+        self.update_sparks(dt, input.reduced_flash);
+        self.centre_check -= dt;
+        if self.centre_check <= 0.0 || self.first {
+            self.centre = Centre::from_config(input.config);
+            self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSupersport);
+            self.centre_check = 0.25;
+        }
+        if *input.logo != self.logo {
+            self.logo.clone_from(input.logo);
+        }
+        self.first = false;
     }
 
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
-        self.scaffold.draw(p, layout);
+        let g = self.geom();
+        p.save();
+        if layout.view == View::Hood {
+            // Hood is not a catalog view for this dash; fit the cockpit table into its envelope.
+            let k = layout.envelope.height() / g.plate.height();
+            p.translate(layout.envelope.center());
+            p.scale(k);
+            p.translate(-g.plate.center());
+        }
+        let pal = *p.palette();
+        if self.housing {
+            self.draw_housing(p, &g, &pal);
+        }
+        self.draw_tunnel(p, &g, &pal);
+        self.draw_floor(p, &g, &pal);
+        self.draw_scales(p, &g, &pal);
+        self.draw_fire(p, &g, &pal);
+        self.draw_arcs(p, &g, &pal);
+        self.draw_centre(p, &g, &pal);
+        logo_zone(p, g.logo, &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+        p.restore();
     }
 
     fn animating(&self) -> bool {
-        self.scaffold.animating()
+        let wall_moving = !self.wall.settled(self.scale.fraction(self.sig.rpm), 1e-4);
+        self.sig.rpm > 1.0
+            || wall_moving
+            || self.since_shift < STRIP_SHOW + STRIP_FADE
+            || self.rush < RUSH
+            || self.sparks.iter().any(|s| s.side != 0.0)
+    }
+}
+
+impl AmgMbuxSupersport {
+    /// The optional 12.3-inch screen slab (OSD `Housing`, off by default for AMG MBUX).
+    fn draw_housing(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let r = g.plate.expand(-8.0);
+        p.fill(&Shape::round_rect(r, 36.0), pal.roles.oled_black.with_alpha(0.92));
+        p.stroke(
+            &Shape::round_rect(r, 36.0),
+            pal.roles.rim_specular.with_alpha(bezel::level_alpha(0.5, true)),
+            Stroke::rim_px(1.0),
+        );
+    }
+
+    /// The tunnel: the Blender relief tinted by the palette (or a procedural one), its light, the
+    /// hills, the haze and the horizon.
+    fn draw_tunnel(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let tunnel_light = pal.primary;
+        let load = self.load.value();
+        let mut outline = [Vec2::ZERO; TUNNEL_N];
+        tunnel_outline(g, g.r_frame, &mut outline);
+        let shape = Shape::Polygon { points: &outline };
+        if let Some(beauty) = self.art.tunnel {
+            // Crossfade the key lights by the virtual light's azimuth (−135° rest, −160°, −110°).
+            let a = self.light.angle().to_degrees();
+            let (other, k) = if a < -135.0 {
+                (beauty[1], ((-135.0 - a) / 25.0).clamp(0.0, 1.0))
+            } else {
+                (beauty[2], ((a + 135.0) / 25.0).clamp(0.0, 1.0))
+            };
+            let tint = tunnel_light.intensity(PLATE_LEVEL);
+            p.fill(&Shape::rect(g.plate), ImagePaint::new(beauty[0], g.plate).tint(tint.fade(1.0 - k)));
+            if k > 0.001 {
+                p.scoped(|p| {
+                    p.set_blend(BlendMode::Add);
+                    p.fill(&Shape::rect(g.plate), ImagePaint::new(other, g.plate).tint(tint.fade(k)));
+                });
+            }
+        } else {
+            p.fill(
+                &shape,
+                Gradient::radial(g.vp, g.r_frame)
+                    .stop(0.0, tunnel_light.intensity(0.0))
+                    .stop(0.4, tunnel_light.intensity(0.01))
+                    .stop(0.9, tunnel_light.intensity(0.08))
+                    .stop(1.0, tunnel_light.intensity(0.12)),
+            );
+            for i in 0..=12 {
+                let r = g.r_mesh + (g.r_frame - g.r_mesh) * i as f32 / 12.0;
+                let top = g.top_deg(r);
+                for sgn in [-1.0, 1.0] {
+                    let (a0, a1) = (screen_angle(g.floor_deg, sgn), screen_angle(top, sgn));
+                    p.fill(
+                        &Shape::arc(g.vp, r, 1.5, a0.min(a1), (a1 - a0).abs(), Cap::Butt),
+                        tunnel_light.intensity(0.05 + 0.08 * i as f32 / 12.0),
+                    );
+                }
+            }
+        }
+        // The light inside the tunnel: brightest towards the frame, rising a little with load.
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            let lift = 0.85 + 0.3 * load;
+            p.fill(
+                &shape,
+                Gradient::radial(g.vp, g.r_frame)
+                    .stop(0.0, Color::TRANSPARENT)
+                    .stop(0.42, Color::TRANSPARENT)
+                    .stop(0.8, tunnel_light.intensity(0.05 * lift))
+                    .stop(1.0, tunnel_light.intensity(0.10 * lift)),
+            );
+            // The fire's own glow fills the tunnel round tall walls (frame grabs, Video A).
+            let rw = g.radius(self.wall.value());
+            let fire = pal.roles.caution.lerp(pal.roles.warning, 0.5);
+            let glow = 0.10 * self.heat.value() * self.wall.value();
+            if glow > 0.002 {
+                p.fill(
+                    &shape,
+                    Gradient::radial(g.vp, rw * 1.08)
+                        .stop(0.0, Color::TRANSPARENT)
+                        .stop(g.r_mesh / (rw * 1.08), Color::TRANSPARENT)
+                        .stop(0.9, fire.intensity(glow))
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+            }
+        });
+        // The top of the tunnel falls into shadow.
+        p.fill(
+            &shape,
+            Gradient::linear(vec2(0.0, g.clip_top), vec2(0.0, g.vp.y + 60.0))
+                .stop(0.0, pal.roles.oled_black.with_alpha(0.6))
+                .stop(0.55, pal.roles.oled_black.with_alpha(0.15))
+                .stop(1.0, Color::TRANSPARENT),
+        );
+        // Hills: dark silhouettes over the lit wall, their ridges lit by load.
+        let right = Rect::from_xywh(-g.hills.max.x, g.hills.min.y, g.hills.width(), g.hills.height());
+        if let (Some(mass), Some(rim)) = (self.art.hills, self.art.rim) {
+            for (rect, i) in [(g.hills, 0), (right, 1)] {
+                p.fill(
+                    &Shape::rect(rect),
+                    ImagePaint::new(mass[i], rect).tint(tunnel_light.intensity(0.02).with_alpha(0.85)),
+                );
+            }
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                for (rect, i) in [(g.hills, 0), (right, 1)] {
+                    p.fill(
+                        &Shape::rect(rect),
+                        ImagePaint::new(rim[i], rect).tint(tunnel_light.intensity(0.10 + 0.35 * load)),
+                    );
+                }
+            });
+        } else {
+            // Procedural ridges.
+            for sgn in [-1.0_f32, 1.0] {
+                let mut pts = [Vec2::ZERO; 26];
+                for (i, q) in pts.iter_mut().take(24).enumerate() {
+                    let t = i as f32 / 23.0;
+                    let x = g.hills.max.x.abs() + t * g.hills.width();
+                    let env = (std::f32::consts::PI * (t * 1.25).min(1.0)).sin().max(0.0).powf(0.8);
+                    let h = env * (46.0 + 28.0 * (t * 5.1).sin() + 14.0 * (t * 13.0 + 0.9).sin() + 26.0 * t);
+                    *q = vec2(sgn * x, g.vp.y - 6.0 - h);
+                }
+                pts[24] = vec2(sgn * g.hills.min.x.abs(), g.vp.y + 40.0);
+                pts[25] = vec2(sgn * g.hills.max.x.abs(), g.vp.y + 16.0);
+                p.fill(&Shape::Polygon { points: &pts }, tunnel_light.intensity(0.02).with_alpha(0.8));
+            }
+        }
+        // The horizon: the light at the end of the tunnel, rolling with lateral g and lifting
+        // with longitudinal g.
+        let s = self.sig;
+        let tilt = deg((-2.2 * s.g_lat).clamp(-4.0, 4.0));
+        let hy = g.vp.y - (6.0 * s.g_long).clamp(-10.0, 10.0);
+        let hc = vec2(g.vp.x, hy);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            p.rotate_about(tilt, hc);
+            if let Some(haze) = self.art.haze {
+                let r = Rect::from_xywh(-g.r_mesh * 1.15, hy - 96.0, g.r_mesh * 2.3, 150.0);
+                p.fill(&Shape::rect(r), ImagePaint::new(haze, r).tint(tunnel_light.intensity(0.10)));
+            }
+            let band = Rect::from_xywh(-g.r_mesh * 1.05, hy - 22.0, g.r_mesh * 2.1, 44.0);
+            p.fill(
+                &Shape::round_rect(band, 22.0),
+                Gradient::radial(hc, g.r_mesh * 1.05)
+                    .stop(0.0, tunnel_light.lerp(pal.roles.ink, 0.45).intensity(0.55))
+                    .stop(0.35, tunnel_light.intensity(0.22))
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+            p.fill(
+                &Shape::line(vec2(-g.r_mesh * 0.95, hy), vec2(g.r_mesh * 0.95, hy), 1.5),
+                tunnel_light.lerp(pal.roles.ink, 0.4).intensity(0.45),
+            );
+        });
+        // Upshift: light rings run out through the tunnel (a pass through it).
+        if self.rush < RUSH {
+            let k = self.rush / RUSH;
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.clip(Rect::from_points(vec2(-720.0, g.clip_top), vec2(720.0, 240.0)), 0.0);
+                for i in 0..3 {
+                    let f = (k + i as f32 / 3.0).fract();
+                    let r = g.r_mesh + f * (g.r_frame - g.r_mesh);
+                    let fade = (1.0 - k) * (1.0 - f) * 0.6;
+                    let a0 = screen_angle(g.floor_deg, -1.0);
+                    let sweep = deg(180.0 + 2.0 * g.floor_deg);
+                    p.fill(
+                        &Shape::arc(g.vp, r, 3.0, a0, sweep, Cap::Butt),
+                        tunnel_light.lerp(pal.roles.ink, 0.4).intensity(fade),
+                    );
+                }
+            });
+        }
+    }
+
+    /// The lit lane floor with dashes that scroll with the distance driven.
+    fn draw_floor(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let light = pal.primary;
+        let fx = g.floor_half();
+        let ml = g.at(g.r_mesh, g.floor_deg, -1.0);
+        let mr = g.at(g.r_mesh, g.floor_deg, 1.0);
+        let mut floor = [Vec2::ZERO; 14];
+        floor[0] = ml;
+        floor[1] = mr;
+        for (i, q) in floor.iter_mut().skip(2).enumerate() {
+            let t = i as f32 / 11.0;
+            let x = fx - 2.0 * fx * t;
+            *q = vec2(x, g.floor_front + g.floor_sag * (1.0 - (x / fx).powi(2)));
+        }
+        let shape = Shape::Polygon { points: &floor };
+        if self.art.tunnel.is_none() {
+            p.fill(
+                &shape,
+                Gradient::linear(vec2(0.0, ml.y), vec2(0.0, g.floor_front))
+                    .stop(0.0, light.intensity(0.02))
+                    .stop(1.0, light.intensity(0.14)),
+            );
+        }
+        let speed = (self.sig.speed_ms / 60.0).clamp(0.0, 1.0);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            p.fill(
+                &shape,
+                Gradient::radial(vec2(0.0, g.floor_front), fx * 0.8)
+                    .stop(0.0, light.lerp(pal.roles.ink, 0.35).intensity(0.22 + 0.08 * speed))
+                    .stop(0.6, light.intensity(0.06))
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+            // Lane dashes: perspective spacing, scrolling 1 dash period per 6 m.
+            let phase = (self.travel / 6.0).fract();
+            for lane in [-2.5_f32, -1.5, 1.5, 2.5] {
+                let xf = lane / 3.5 * fx;
+                let xm = xf / fx * mr.x;
+                for j in 0..6 {
+                    let t0 = ((j as f32 + phase) / 6.0).powf(1.6);
+                    let t1 = ((j as f32 + phase + 0.45) / 6.0).min(1.0).powf(1.6);
+                    let a = vec2(xm + (xf - xm) * t0, ml.y + (g.floor_front - ml.y) * t0);
+                    let b = vec2(xm + (xf - xm) * t1, ml.y + (g.floor_front - ml.y) * t1);
+                    p.fill(
+                        &Shape::line(a, b, (1.0 + 3.0 * t1).max(1.0)),
+                        light.lerp(pal.roles.ink, 0.6).intensity(0.08 + 0.3 * t1),
+                    );
+                }
+            }
+            p.stroke(&shape, light.intensity(0.06), Stroke::rim_px(1.0));
+        });
+    }
+
+    /// The mirrored rev scales: line, ticks, red gate, numerals; what the fire has passed glows.
+    fn draw_scales(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let rw = g.radius(self.wall.value());
+        let static_ink = pal.roles.ink.intensity(STATIC_INK);
+        let hot = pal.roles.caution.lerp(pal.roles.ink, 0.55);
+        let gate = pal.roles.warning;
+        let red_rpm = self.scale.red_rpm();
+        let r_red = g.radius(self.scale.fraction(red_rpm));
+        let gate_lit = rw >= r_red - 0.5;
+        let end_rpm = self.scale.end as f32 * 1000.0;
+        for sgn in [-1.0_f32, 1.0] {
+            let a = g.at(g.r_mesh, g.scale_deg, sgn);
+            let b = g.at(g.r_end, g.scale_deg, sgn);
+            p.fill(&Shape::line(a, b, 2.0), static_ink);
+            let gs = g.at(r_red, g.scale_deg, sgn);
+            p.fill(
+                &Shape::line(gs, b, 5.0),
+                if gate_lit { gate } else { gate.intensity(0.45) },
+            );
+            let mut rpm = 0.0;
+            while rpm <= end_rpm + 1.0 {
+                let r = g.radius(self.scale.fraction(rpm));
+                let q = g.at(r, g.scale_deg, sgn);
+                let major = (rpm % 1000.0).abs() < 1.0;
+                let len = (if major { 12.0 } else { 6.0 }) * (r / g.r_end + 0.4);
+                let c = if rpm >= red_rpm - 1.0 {
+                    if gate_lit { gate } else { gate.intensity(0.45) }
+                } else if r <= rw {
+                    hot.intensity(0.7)
+                } else {
+                    static_ink
+                };
+                p.fill(&Shape::line(q, q + vec2(0.0, len), if major { 2.4 } else { 1.6 }), c);
+                rpm += self.scale.minor;
+            }
+            for &v in self.scale.labels() {
+                let rpm = v as f32 * 1000.0;
+                let r = g.radius(self.scale.fraction(rpm));
+                let q = g.at(r, g.scale_deg, sgn);
+                let cap = if v <= 1 { 17.0 } else { 22.0 + 10.0 * (r / g.r_end) };
+                let c = if rpm >= red_rpm - 1.0 {
+                    if gate_lit { gate } else { gate.intensity(0.55) }
+                } else if r <= rw {
+                    hot
+                } else {
+                    static_ink
+                };
+                let style = TextStyle::new(self.faces.light, cap).paint(c).align(Align::Center, VAlign::Baseline);
+                p.number(q - vec2(0.0, 10.0), i64::from(v), digits(i64::from(v)), &style, None);
+            }
+            let u = g.at(g.r_end - 52.0, g.scale_deg + 3.4, sgn);
+            let mut style = TextStyle::new(self.faces.light, 13.0)
+                .paint(pal.roles.ink.intensity(STATIC_INK))
+                .align(Align::Center, VAlign::CapTop);
+            style.slant = 0.18;
+            p.text(u + vec2(0.0, 8.0), "x1000/min", &style);
+        }
+    }
+
+    /// The fire: jets, walls, the plasma ribbons and sparks.
+    fn draw_fire(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let frac = self.wall.value();
+        if frac < 0.002 {
+            return;
+        }
+        let s = self.sig;
+        let rw = g.radius(frac);
+        let heat = (0.35 + 0.65 * self.heat.value()) * if s.rpm >= self.scale.red_rpm() { 1.15 } else { 1.0 };
+        let caution = pal.roles.caution;
+        let deep = caution.lerp(pal.roles.warning, 0.55);
+        let hot = caution.lerp(pal.roles.ink, 0.65);
+        for sgn in [-1.0_f32, 1.0] {
+            let jet = [
+                g.at(g.r_mesh, g.scale_deg, sgn),
+                g.at(rw, g.scale_deg, sgn),
+                g.at(rw, g.floor_deg, sgn),
+                g.at(g.r_mesh, g.floor_deg, sgn),
+            ];
+            let near = vec2(g.vp.x + sgn * g.r_mesh, 0.0);
+            let far = vec2(g.vp.x + sgn * rw, 0.0);
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.fill(
+                    &Shape::Polygon { points: &jet },
+                    Gradient::linear(near, far)
+                        .stop(0.0, Color::TRANSPARENT)
+                        .stop(0.7, deep.intensity(0.22 * heat))
+                        .stop(1.0, caution.intensity(0.4 * heat)),
+                );
+                if let Some(band) = self.art.jet {
+                    let (x0, x1) = (jet[0].x.min(jet[1].x), jet[0].x.max(jet[1].x));
+                    let r = Rect::from_points(vec2(x0, jet[0].y.min(jet[1].y) - 4.0), vec2(x1, jet[2].y + 4.0));
+                    p.fill(
+                        &Shape::Polygon { points: &jet },
+                        ImagePaint::new(band, r).tint(deep.intensity(0.25 * heat)),
+                    );
+                }
+                // Halftone below the line: rows of dots clipped to the jet wedge, densest and
+                // hottest at the wall.
+                self.dot_rows(p, g, sgn, rw, (g.scale_deg + 0.6, g.floor_deg - 0.3), 6.0, (2.0, 4.2), |t| {
+                    let c = if t > 0.85 { caution } else { deep };
+                    c.intensity((0.18 + 0.82 * t) * heat)
+                });
+                // The fainter fan above the line, up to the wall's top tip.
+                self.dot_rows(p, g, sgn, rw, (-g.wall_top_deg + 2.0, g.scale_deg - 0.6), 7.0, (1.4, 2.8), |t| {
+                    deep.intensity((0.06 + 0.5 * t * t) * heat)
+                });
+            });
+            // The floor-edge flame: the ribbon's calmer echo.
+            self.ribbon(p, g, sgn, g.floor_deg - 0.4, rw, 0.45, 1.3, (deep, caution, hot));
+        }
+        p.layer(LayerOptions::bloom(), |p| {
+            for sgn in [-1.0_f32, 1.0] {
+                // The wall: a tapered crescent, saturated orange, white where the ribbon meets it.
+                let mut pts = [Vec2::ZERO; 2 * WALL_N + 2];
+                let (lo, hi) = (-g.wall_top_deg, g.floor_deg);
+                for i in 0..=WALL_N {
+                    let a = lo + (hi - lo) * i as f32 / WALL_N as f32;
+                    let taper = (std::f32::consts::PI * i as f32 / WALL_N as f32).sin().max(0.0);
+                    let w = (0.042 * rw * taper.powf(0.8)).max(1.2);
+                    pts[i] = g.at(rw + 1.0, a, sgn);
+                    pts[2 * WALL_N + 1 - i] = g.at(rw - w, a, sgn);
+                }
+                let top = g.vp.y - rw * g.wall_top_deg.to_radians().sin();
+                let bottom = g.vp.y + rw * g.floor_deg.to_radians().sin();
+                let scale_y = (g.vp.y + rw * g.scale_deg.to_radians().sin() - top) / (bottom - top).max(1.0);
+                p.fill(
+                    &Shape::Polygon { points: &pts },
+                    Gradient::linear(vec2(0.0, top), vec2(0.0, bottom))
+                        .stop(0.0, pal.roles.warning.intensity(0.8 * heat))
+                        .stop(scale_y * 0.55, deep.intensity(heat))
+                        .stop(scale_y * 0.92, caution.intensity(heat))
+                        .stop(scale_y, hot.intensity(heat))
+                        .stop((scale_y + 0.12).min(0.99), caution.intensity(heat))
+                        .stop(1.0, pal.roles.warning.intensity(0.8 * heat)),
+                );
+                // The front edge: a hot rim, brighter on a downshift's flare.
+                let flare = if self.flare > 0.0 { 1.0 + 1.5 * self.flare / FLARE } else { 1.0 };
+                let (a0, a1) = (
+                    screen_angle(-g.wall_top_deg * 0.7, sgn),
+                    screen_angle(g.floor_deg * 0.8, sgn),
+                );
+                p.fill(
+                    &Shape::arc(g.vp, rw + 0.5, 2.2 * flare.min(1.6), a0.min(a1), (a1 - a0).abs(), Cap::Round),
+                    hot.intensity(((0.55 + 0.4 * heat) * flare).min(1.0)),
+                );
+                // The plasma ribbon on the scale line.
+                self.ribbon(p, g, sgn, g.scale_deg, rw, 1.0, 1.0, (deep, caution, hot));
+            }
+        });
+        // Sparks spitting off the line.
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for sp in self.sparks.iter().filter(|sp| sp.side != 0.0) {
+                let base = g.at(g.r_mesh + sp.t * (rw - g.r_mesh), g.scale_deg, sp.side);
+                let age = sp.age;
+                let pos = base + vec2(sp.vx * age, sp.vy * age + 60.0 * age * age);
+                let tail = pos - vec2(sp.vx, sp.vy + 120.0 * age) * 0.03;
+                let k = (1.0 - age / sp.life.max(1e-3)).clamp(0.0, 1.0);
+                p.fill(&Shape::line(tail, pos, 1.4), caution.intensity(0.5 * k));
+                p.fill(&Shape::circle(pos, 1.8), hot.intensity(k));
+            }
+        });
+    }
+
+    /// Rows of dots (`SegmentedBar`s) filling the wedge between the angles `ang` from the mesh to
+    /// the wall at `rw` on side `sgn`; `pitch` between rows, dot size growing with the row's
+    /// distance from the scale line, colour by `paint` of the dot's place (0 mesh .. 1 wall).
+    #[allow(clippy::too_many_arguments)]
+    fn dot_rows(
+        &self,
+        p: &mut Painter<'_>,
+        g: &Geom,
+        sgn: f32,
+        rw: f32,
+        ang: (f32, f32),
+        pitch: f32,
+        size: (f32, f32),
+        paint: impl Fn(f32) -> Color,
+    ) {
+        let (lo, hi) = ang;
+        let top = rw * lo.to_radians().sin();
+        let bottom = rw * hi.to_radians().sin();
+        let rows = (((bottom - top) / pitch).floor() as i32).clamp(0, 40);
+        for i in 0..=rows {
+            let dy = top + i as f32 * pitch;
+            let Some((a, b)) = Geom::wedge_row(dy, lo, hi, g.r_mesh + 2.0, rw - 3.0) else {
+                continue;
+            };
+            let t_row = i as f32 / rows.max(1) as f32;
+            let d = (size.0 + (size.1 - size.0) * t_row).max(1.0);
+            let gap = d * 0.9;
+            let count = (((b - a) + gap) / (d + gap)).floor() as u32;
+            if count == 0 {
+                continue;
+            }
+            let w = count as f32 * (d + gap) - gap;
+            let (x0, x1) = if sgn < 0.0 { (g.vp.x - b, g.vp.x - b + w) } else { (g.vp.x + b - w, g.vp.x + b) };
+            let rect = Rect::from_points(vec2(x0, g.vp.y + dy - d * 0.5), vec2(x1, g.vp.y + dy + d * 0.5));
+            let wall_end = vec2(g.vp.x + sgn * b, 0.0);
+            let mesh_end = vec2(g.vp.x + sgn * a, 0.0);
+            let ta = ((a - g.r_mesh) / (rw - g.r_mesh).max(1.0)).clamp(0.0, 1.0);
+            let tb = ((b - g.r_mesh) / (rw - g.r_mesh).max(1.0)).clamp(0.0, 1.0);
+            p.fill(
+                &Shape::Bar(SegmentedBar {
+                    rect,
+                    count,
+                    gap,
+                    lit: count as f32,
+                    radius: d * 0.5,
+                    unlit: Color::TRANSPARENT,
+                    axis: Axis::Horizontal,
+                }),
+                Gradient::linear(mesh_end, wall_end).stop(0.0, paint(ta)).stop(1.0, paint(tb)),
+            );
+        }
+    }
+
+    /// A smooth plasma ribbon along the ray at `ang` from the mesh to the wall at `rw`: its
+    /// half-width swells and pinches in uneven bulges travelling outwards, a hairline at the mesh
+    /// and thickest at the wall.
+    #[allow(clippy::too_many_arguments)]
+    fn ribbon(
+        &self,
+        p: &mut Painter<'_>,
+        g: &Geom,
+        sgn: f32,
+        ang: f32,
+        rw: f32,
+        strength: f32,
+        calm: f32,
+        colours: (Color, Color, Color),
+    ) {
+        let (deep, caution, hot) = colours;
+        let ph = self.phase * std::f32::consts::TAU + if sgn > 0.0 { 0.6 } else { 0.0 };
+        let throttle = self.heat.value();
+        let mut pts = [Vec2::ZERO; 2 * RIBBON_N + 2];
+        for i in 0..=RIBBON_N {
+            let t = i as f32 / RIBBON_N as f32;
+            let r = g.r_mesh + t * (rw - g.r_mesh);
+            let bulge = 0.55 + 0.45 * (t * 17.0 / calm - ph).sin() * (t * 6.3 + 1.1).sin() + 0.25 * (t * 29.0 - ph * 1.5).sin();
+            let burst = self.burst * (-((t - (1.0 - self.burst)) * 6.0).powi(2)).exp() * 1.6;
+            let hw = strength * (0.8 + (3.2 + 5.2 * throttle) * t.powf(1.1) * (bulge.max(0.3) + burst));
+            let wav = 1.2 * (t * 23.0 - ph * 1.2).sin() * t;
+            let q = g.at(r, ang, sgn);
+            pts[i] = q + vec2(0.0, -hw + wav);
+            pts[2 * RIBBON_N + 1 - i] = q + vec2(0.0, hw + wav);
+        }
+        let near = g.at(g.r_mesh, ang, sgn);
+        let far = g.at(rw, ang, sgn);
+        p.fill(
+            &Shape::Polygon { points: &pts },
+            Gradient::linear(near, far)
+                .stop(0.0, deep.intensity(0.35 * strength))
+                .stop(0.5, caution.intensity(strength))
+                .stop(1.0, hot.intensity(strength)),
+        );
+    }
+
+    /// The torque (left) and power (right) arcs: fill, hold tick, scale ends and live values.
+    fn draw_arcs(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let fire = pal.roles.caution.lerp(pal.roles.warning, 0.35);
+        let static_ink = pal.roles.ink.intensity(STATIC_INK);
+        let (unit_t, unit_p) = match self.unit {
+            PowerUnit::Hp => ("lb ft", "hp"),
+            PowerUnit::Kw => ("Nm", "kW"),
+        };
+        let span = g.arc_zero_deg - g.arc_top_deg;
+        for (sgn, fill, peak, top, shown, unit) in [
+            (
+                -1.0_f32,
+                self.torque_fill.value(),
+                self.torque_peak.value / self.torque_top,
+                self.torque_top,
+                self.torque_shown,
+                unit_t,
+            ),
+            (
+                1.0,
+                self.power_fill.value(),
+                self.power_peak.value / self.power_top,
+                self.power_top,
+                self.power_shown,
+                unit_p,
+            ),
+        ] {
+            if self.art.tunnel.is_none() {
+                let (a0, a1) = (screen_angle(g.arc_zero_deg, sgn), screen_angle(g.arc_top_deg, sgn));
+                p.fill(&Shape::arc(g.vp, g.r_arc, 5.0, a0.min(a1), (a1 - a0).abs(), Cap::Butt), pal.roles.ink.intensity(0.05));
+            }
+            for i in 0..=10 {
+                let d = g.arc_zero_deg - span * i as f32 / 10.0;
+                let a = g.at(g.r_arc + 5.0, d, sgn);
+                let b = g.at(g.r_arc + if i % 5 == 0 { 18.0 } else { 11.0 }, d, sgn);
+                p.fill(&Shape::line(a, b, 1.6), static_ink);
+            }
+            let fill = fill.clamp(0.0, 1.0);
+            let end_deg = g.arc_zero_deg - span * fill;
+            if fill > 0.002 {
+                let (a0, a1) = (screen_angle(g.arc_zero_deg, sgn), screen_angle(end_deg, sgn));
+                let (start, sweep) = (a0.min(a1), (a1 - a0).abs());
+                p.fill(&Shape::arc(g.vp, g.r_arc, 14.0, start, sweep, Cap::Butt), fire.intensity(0.18));
+                p.fill(&Shape::arc(g.vp, g.r_arc, 5.0, start, sweep, Cap::Butt), fire);
+            }
+            if peak > 0.002 {
+                let d = g.arc_zero_deg - span * peak.clamp(0.0, 1.0);
+                p.fill(&Shape::line(g.at(g.r_arc - 10.0, d, sgn), g.at(g.r_arc + 10.0, d, sgn), 3.0), pal.roles.ink);
+            }
+            let z0 = g.at(g.r_arc - 2.0, g.arc_zero_deg, sgn);
+            let z1 = g.at(g.r_arc + 30.0, g.arc_zero_deg, sgn);
+            p.fill(&Shape::line(z0, z1, 3.0), pal.roles.ink.intensity(0.6));
+            let outward = if sgn < 0.0 { Align::Right } else { Align::Left };
+            let mut small = TextStyle::new(self.faces.light, 17.0).paint(static_ink).align(outward, VAlign::CapMiddle);
+            small.slant = 0.15;
+            p.number(g.at(g.r_arc + 24.0, g.arc_top_deg, sgn), top as i64, digits(top as i64), &small, None);
+            p.text(g.at(g.r_arc + 38.0, g.arc_zero_deg, sgn), "0", &small);
+            let unit_style = TextStyle::new(self.faces.label, 18.0)
+                .paint(pal.roles.ink.intensity(STATIC_INK * 1.15))
+                .align(Align::Center, VAlign::CapTop);
+            let up = g.at(g.r_arc + 16.0, g.arc_zero_deg + 6.5, sgn);
+            p.text(up, unit, &unit_style);
+            if sgn < 0.0 && self.torque_derived {
+                let model = TextStyle::new(self.faces.label, 11.0)
+                    .paint(pal.roles.ink.intensity(STATIC_INK))
+                    .align(Align::Center, VAlign::CapTop)
+                    .tracking(0.12);
+                p.text(up + vec2(0.0, 26.0), "MODEL", &model);
+            }
+            // The live value rides the fill's end, down to where four digits still fit.
+            let value_deg = end_deg.clamp(g.arc_top_deg, VALUE_LOW_DEG);
+            let mut value = TextStyle::new(self.display, g.value_cap).paint(fire).align(outward, VAlign::CapMiddle).tabular();
+            value.slant = 0.12;
+            p.number(g.at(g.r_arc + g.value_off, value_deg, sgn), shown, digits(shown), &value, None);
+        }
+    }
+
+    /// The speed at the top, and the centre content at the vanishing point: the gear (with its
+    /// rolling strip on a change), the G-force target or the engine data.
+    fn draw_centre(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let ink = pal.roles.ink;
+        let fire = pal.roles.caution;
+        // Speed: in front of the tunnel, with a cast shadow and its shelf of hairlines.
+        let sc = g.speed;
+        p.fill(
+            &Shape::circle(sc + vec2(6.0, 12.0), 96.0),
+            Gradient::radial(sc + vec2(6.0, 12.0), 96.0)
+                .stop(0.0, pal.roles.oled_black.with_alpha(0.8))
+                .stop(1.0, Color::TRANSPARENT),
+        );
+        for sgn in [-1.0_f32, 1.0] {
+            let a = vec2(sgn * 72.0, sc.y + 64.0);
+            let b = vec2(sgn * 330.0, sc.y + 68.0);
+            p.fill(
+                &Shape::line(a, b, 2.0),
+                Gradient::linear(a, b).stop(0.0, ink.intensity(STATIC_INK * 1.6)).stop(1.0, Color::TRANSPARENT),
+            );
+        }
+        let mut unit = TextStyle::new(self.faces.label, 17.0).paint(ink.intensity(0.55)).align(Align::Center, VAlign::CapMiddle);
+        unit.slant = 0.15;
+        let unit_text = match self.sig.unit {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        };
+        p.text(vec2(sc.x, sc.y + 66.0), unit_text, &unit);
+        // Gear shadow: the numeral floats in front of the mesh.
+        p.fill(
+            &Shape::circle(g.vp + vec2(5.0, 12.0), 128.0),
+            Gradient::radial(g.vp + vec2(5.0, 12.0), 128.0)
+                .stop(0.0, pal.roles.oled_black.with_alpha(0.85))
+                .stop(1.0, Color::TRANSPARENT),
+        );
+        if self.centre == Centre::GForce {
+            self.draw_g_target(p, g, pal);
+        }
+        p.layer(LayerOptions::bloom(), |p| {
+            let mut speed = TextStyle::new(self.display, g.speed_cap).paint(ink).align(Align::Center, VAlign::CapMiddle).tabular();
+            speed.slant = 0.14;
+            speed.weight = 0.25;
+            p.number(sc, self.speed_shown, digits(self.speed_shown), &speed, None);
+            self.draw_gear(p, g, pal, fire);
+        });
+        if self.centre == Centre::Engine {
+            let style = TextStyle::new(self.display, 30.0).paint(fire.intensity(0.85)).align(Align::Right, VAlign::CapMiddle).tabular();
+            let at = g.vp + vec2(-10.0, g.gear_cap * 0.5 + 44.0);
+            p.number(at, self.boost_shown, digits(self.boost_shown) + u8::from(self.boost_shown < 0), &style, None);
+            let label = TextStyle::new(self.faces.label, 15.0).paint(ink.intensity(0.4)).align(Align::Left, VAlign::CapMiddle).tracking(0.08);
+            p.text(at + vec2(10.0, 0.0), "BOOST psi", &label);
+        }
+    }
+
+    fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, fire: Color) {
+        let c = g.vp + vec2(0.0, 6.0);
+        let label = self.gear.label();
+        let since = self.since_shift;
+        // Arrival: from the horizon on an upshift (0.62 → 1), 1.12 → 1 on a downshift.
+        let k = ease_out(since / STRIP_ROLL);
+        let grow = if since < STRIP_ROLL {
+            if self.gear_dir > 0.0 { 0.62 + 0.38 * k } else { 1.12 - 0.12 * k }
+        } else {
+            1.0
+        };
+        let gear_paint = fire.lerp(pal.roles.ink, 0.12);
+        let gear_style = TextStyle::new(self.display, g.gear_cap).paint(gear_paint).align(Align::Center, VAlign::CapMiddle);
+        p.scoped(|p| {
+            p.translate(c);
+            p.scale(grow);
+            p.translate(-c);
+            p.text(c, label, &gear_style);
+        });
+        // The three-gear strip, small–big–small, rolling to the new gear.
+        if let Gear::Forward(n) = self.gear {
+            if since < STRIP_SHOW + STRIP_FADE && self.gear_dir != 0.0 {
+                let fade_in = (since / 0.08).clamp(0.0, 1.0);
+                let fade_out = 1.0 - ((since - STRIP_SHOW) / STRIP_FADE).clamp(0.0, 1.0);
+                let a = fade_in * fade_out;
+                let roll = self.gear_dir * g.gear_strip * (1.0 - k);
+                let side = TextStyle::new(self.display, g.gear_cap * 0.42)
+                    .paint(fire.intensity(0.55 * a))
+                    .align(Align::Center, VAlign::CapMiddle);
+                for (dn, dx) in [(-1_i32, -1.0_f32), (1, 1.0)] {
+                    let v = i32::from(n) + dn;
+                    if (1..=10).contains(&v) {
+                        let x = c.x + dx * g.gear_strip + roll;
+                        p.number(vec2(x, c.y + g.gear_cap * 0.12), i64::from(v), digits(i64::from(v)), &side, None);
+                    }
+                }
+            }
+        }
+        // Manual mode: the M tag (TJX drives manual), in the palette's primary.
+        let tag = TextStyle::new(self.faces.label, 26.0).paint(pal.primary_text).align(Align::Left, VAlign::CapTop);
+        p.text(c + vec2(g.gear_cap * 0.42 + 8.0, -g.gear_cap * 0.5), "M", &tag);
+    }
+
+    /// The G-force centre page: rings at 0.5, 1.0 and 1.5 g round the gear and the live dot.
+    fn draw_g_target(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let c = g.vp;
+        let per_g = (g.r_mesh * 0.92) / 1.5;
+        for i in 1..=3 {
+            p.stroke(&Shape::circle(c, per_g * 0.5 * i as f32), pal.primary.intensity(0.12), Stroke::rim_px(1.0));
+        }
+        p.fill(&Shape::line(c - vec2(g.r_mesh * 0.92, 0.0), c + vec2(g.r_mesh * 0.92, 0.0), 1.0), pal.primary.intensity(0.10));
+        p.fill(&Shape::line(c - vec2(0.0, g.r_mesh * 0.92), c + vec2(0.0, g.r_mesh * 0.92), 1.0), pal.primary.intensity(0.10));
+        let s = self.sig;
+        let dot = c + vec2(s.g_lat.clamp(-1.5, 1.5), -s.g_long.clamp(-1.5, 1.5)) * per_g;
+        p.fill(&Shape::circle(dot, 7.0), pal.roles.warning);
     }
 }
 
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(AmgMbuxSupersport::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn peaks_ignore_spikes_shorter_than_the_hold() {
+        let mut pk = Peak::default();
+        for _ in 0..5 {
+            pk.update(500.0, 1.0 / 60.0);
+        }
+        pk.update(100.0, 1.0 / 60.0);
+        assert_eq!(pk.value, 0.0, "an 83 ms spike set the peak");
+        for _ in 0..12 {
+            pk.update(300.0, 1.0 / 60.0);
+        }
+        assert!((pk.value - 300.0).abs() < 1e-3, "{}", pk.value);
+    }
+
+    #[test]
+    fn tunnel_outline_is_held_below_the_clip_and_closed_at_the_vanishing_point() {
+        let mut pts = [Vec2::ZERO; TUNNEL_N];
+        tunnel_outline(&COCKPIT, COCKPIT.r_frame, &mut pts);
+        assert!(pts.iter().all(|p| p.y >= COCKPIT.clip_top - 1e-3));
+        assert_eq!(pts[TUNNEL_N - 1], COCKPIT.vp);
+        assert!(pts.iter().all(|p| p.x.abs() <= 720.0));
+    }
+
+    #[test]
+    fn screen_angles_mirror_the_two_sides() {
+        let a = screen_angle(10.0, 1.0);
+        let b = screen_angle(10.0, -1.0);
+        assert!((a.cos() + b.cos()).abs() < 1e-5);
+        assert!((a.sin() - b.sin()).abs() < 1e-5);
+    }
+
+    #[test]
+    fn centre_page_comes_from_the_config() {
+        let mut cfg = fh6_core::AppConfig::default();
+        assert_eq!(Centre::from_config(&cfg), Centre::Gear);
+        cfg.extra.insert(CENTRE_KEY.into(), "GForce".into());
+        assert_eq!(Centre::from_config(&cfg), Centre::GForce);
+        cfg.extra.insert(CENTRE_KEY.into(), "engine".into());
+        assert_eq!(Centre::from_config(&cfg), Centre::Engine);
+        cfg.extra.insert(CENTRE_KEY.into(), 3.into());
+        assert_eq!(Centre::from_config(&cfg), Centre::Gear);
+    }
+
+    #[test]
+    fn digits_counts_tabular_cells() {
+        assert_eq!(digits(0), 1);
+        assert_eq!(digits(118), 3);
+        assert_eq!(digits(1012), 4);
+        assert_eq!(digits(-5), 1);
+    }
 }

@@ -2,11 +2,11 @@
 
 Catalog row 49 · `ClusterTheme::AmgMbuxSupersport` (config value `"AmgMbuxSupersport"`) · Supercar category · target `recreation` · Modern Digital 2027 family · cockpit.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **built** (board v4, 2026-11-29): the 1:1 Supersport tunnel with the Blender relief, ComfyUI hills, plasma ribbons, fire walls and the rolling gear strip. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
-- `crates/fh6-clusters/src/clusters/amg_mbux_supersport/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/amg_mbux_supersport/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/amg_mbux_supersport.rs` (registered, empty until the dash needs bespoke assets).
+- `crates/fh6-clusters/src/clusters/amg_mbux_supersport/`: `mod.rs` (the `Cluster` impl and `make`), `geom.rs` (the zone table, the rev scale map, torque from power), `spec.md` (the brief), `RESEARCH.md`, this README and `HANDOVER.md`.
+- `assets/clusters/amg_mbux_supersport/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/amg_mbux_supersport.rs` (ComfyUI hills, Blender tunnel relief).
 - `tests/golden/images/AmgMbuxSupersport_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
@@ -50,3 +50,16 @@ Board v3 (2026-11-28 09:55, current): no upshift strip, flame edges on the rev l
 | v3 · 04 drift braking | `347e5ae2-9e0b-80b1-8009-03a8ff2f2124` |
 
 Exports (PNG and SVG) are in the Drive masters folder `amg_mbux_supersport/board_v1/`, `board_v2/` and `board_v3/`.
+
+Board v4 (2026-11-29, current): regenerated 1:1 from the real display (geometry measured on the frontal SL 55 photo at scale 0.92, the same numbers as `geom.rs`). TJX on 2026-11-29: "the design is close but research more yesterday you had it 1 for 1 but even better", then "you are so close genius". It brings back the vivid blue tunnel, the lit floor, the horn-shaped walls and the halftone jets, and adds the plasma ribbon, sparks, load-lit hills, a g-driven horizon, the large orange gear with its rolling three-gear strip (from the driving frames), and the motion board.
+
+| Board | ID |
+|---|---|
+| v4 · 01 idle | `10456061-031e-800e-8009-04d5feb30265` |
+| v4 · 02 mid cruise | `10456061-031e-800e-8009-04d605004fda` |
+| v4 · 03 redline | `10456061-031e-800e-8009-04d60ff30bbb` |
+| v4 · 04 drift braking | `10456061-031e-800e-8009-04d61b2b1971` |
+| v4 · 05 motion and signature moments | `10456061-031e-800e-8009-04d6ceaee8d1` |
+
+## Option
+`config.extra["AmgMbuxSupersportCentre"]`: `"gear"` (default), `"gforce"` (the G-force rings round the gear) or `"engine"` (boost under the gear), the real vertical menu's pages that the packet can drive.

@@ -16,6 +16,9 @@ The catalog's AMG rules ask every AMG `RESEARCH.md` to open with these (`program
 6. **No housing slab.** The real 12.3-inch screen sits in a cowl or visor (SL: "integrated into a three-dimensional visor", NVIDIA; "recessed and surrounded by a shroud", DriveLife). The dash draws no screen rectangle or bezel: the display's parts float on OLED black, "what MBUX is but better" (TJS, 2026-11-28 07:07, all MBUX dashes). Build note: every translucent part drawn over the overlay's clear pixels uses `bezel::over_clear(level)` (main 9c2eb1c); `bezel::on_screen` is only right over an opaque body and comes out about 2.5 times too dim here. Any part that sits on the switchable housing uses `bezel::level_alpha(level, housing::shown(...))`.
 7. **What the telemetry cannot drive is dropped, and its space gets a bold idea of our own.** Temperatures, set-up, consumption, trip, audio, navigation and the status rows have no telemetry, so they go. The centre pages kept are the ones the packet can drive: gear, G-force, engine data (power, torque, boost). The freed space is filled with a telemetry-driven idea drawn on the Penpot board (TJS, 2026-11-28 08:18: "You just drop them and fill with something else like imagine subtle clouds and horizon tunnel background and the tunnel from the back to front being the rev limiter"; `CLUSTER_PROMPT.md`, "The bar", 09940b2). Candidate ideas, for the board to decide, are under "Ideas for the board" below.
 
+8. **No upshift strip, so nothing strobes** (TJS, 2026-11-28 09:52: "We don't need the top rev limiter"). The shift cue is the real display's: the fire walls entering the red gate, the gate burning steady and the walls' fronts whitening. The house rule allows less flashing, never more; the limiter is a steady state. The catalog brief's 12-cell bar is dropped.
+9. **Electric blue default** (`docs/DESIGN_BAR.md` §2, CATALOG "The five AMG dashes"): this is the one AMG dash whose default accent is not red. It uses the `modernDigital` family palette (primary `#00D2FF`), whose primary is the blue the real Comfort/Sport colourway shows; the fire is the `caution` → `warning` roles, the red gate the `warning` role.
+
 ## What this dash recreates
 
 **The AMG-only "Supersport" menu of the second-generation MBUX driver display**: the 12.3-inch landscape screen of the Mercedes-AMG GT (C192, 2024 on), SL (R232, 2022 on), C 43 / C 63 S E Performance (W206), S 63 E Performance and the W214-step CLE 53 / E 53.
@@ -203,6 +206,86 @@ Leads for step 2, each driven by verified telemetry. None is a design yet; the b
 - **The dyno in the wings** (catalog brief): torque rises, peaks and falls while power keeps climbing, each leaving a hold tick at its maximum. Both are real curves from `power` and `rpm`.
 - **G-force as the horizon's tilt and pitch**: lateral acceleration rolls the horizon line, longitudinal moves it, so the G page lives in the whole scene and not only in a small widget.
 - **Gear change as a pass through the tunnel**: on an upshift the rings rush past and the new gear arrives from the horizon.
+
+## Driving frames (third pass, 2026-11-29)
+
+Frame grabs from owner videos, read in the built-in browser (the cluster is about 300 px tall in a 1080p frame, so small text and the dots are not readable; readings marked "about" are uncertain):
+
+- [GT 63 PRO C192, 1080p POV in manual mode](https://www.youtube.com/watch?v=Bb456sb9Hck):
+  - **The walls follow rpm, back to front:** far out and tall at 1:45.6 (106 km/h, 4th), back near the vanishing point at 1:46.7 (88 km/h).
+  - **The floor stays blue while driving.** The tunnel round tall walls fills with an orange glow.
+  - **A rev-match blip (2:29.0–2:29.5)** swells the walls and turns the inside of the tunnel orange-red for about half a second.
+  - **The gear is a large orange numeral at the tunnel's centre, under the speed.** Around a shift, a three-gear strip shows small–big–small ("4 5 6", "3 4 5", "2 3 4" at 1:36–1:37) and rolls to the new gear with a bloom on the numeral (3:59.6).
+- [GT 63 C192 launch, split-screen short](https://www.youtube.com/watch?v=kIPnCrZpRJE):
+  - **The torque and power arcs fill red-orange under load (0:15–0:18).** A small live value moves with the fill (about 352, then 431 on the right). The scale tops read about 800 and 430.
+  - At full throttle the walls are tall orange crescents, and the floor and side walls behind them stay blue.
+- **Not found:** the limiter and the red end in motion, and the ripple's timing. The dash keeps its decisions from changes 1 and 8 (nothing flashes; the gate burns steady).
+
+What board v4 and the code take from this: the gear is a large numeral in the fire colour (the `caution` role), the three-gear strip rolls on a change, the arcs fill in the fire colour with the live value riding the fill's end (down to the lowest angle at which four digits still fit in the envelope), and an orange glow fills the tunnel in proportion to the walls' height and the throttle.
+
+## Five-golden benchmark inspection (2026-11-29, before board v4)
+
+The `02_mid_cruise` golden of each shipped benchmark (`tests/golden/images/`), read for what Supersport takes:
+
+| Benchmark | What it teaches | What Supersport takes |
+|---|---|---|
+| `LiquidGlass` | dark-field rims, light under the glass, a big white gear that carries the frame | gear and speed stay pure white and large enough to carry the frame; the tunnel is light under them, never over them |
+| `PorscheAnalog` | rendered hardware with real bevels and specular, a lit needle hub | the tunnel ribs and floor are a Blender plate with real depth, not flat vector arcs |
+| `BoschDdu` | strict tabular grid, one accent, thin precise labels | tabular speed and torque/power figures, one accent (electric blue) plus the fire, thin grey micro-labels |
+| `Gt7HoodPro` | dark until the alert, keylines instead of boxes | the red gate on the rev scales stays dark red until the walls reach it; no box behind any figure |
+| `RetroCyber` | a real period cavity with phosphor and scanlines | the dotted halftone is the screen's own texture: it belongs on every lit surface, the way the scanlines belong to the VFD |
+
+## Kit & Prebuild Reuse Gate (pre-Penpot, 2026-11-29)
+
+- `KPR1`: yes. `assets/clusters/amg_mbux_supersport/prebuild/manifest.json` and Drive `amg_mbux_supersport/prebuild/` read. Six items: `fire_jet_band` (+ `_flow`), `flame_front_loop`, `fuse_line`, `fuse_sparks`, `horizon_haze`, `blue_perforated_panel` (master only).
+- `KPR2`: yes. The kit's parts mapped to the design:
+  - tunnel ribs, fire-wall arcs and the torque/power arcs: `Shape::arc` with gradients (tight bounds, cheap);
+  - jets: `Shape::Polygon` wedges from the mesh to the walls, filled with an `ImagePaint` dot tile (`ImageWrap::Repeat`) tinted by the palette, then a radial `Gradient` falloff;
+  - the plasma ribbon on the scale line: `Shape::Polyline` in chunks of at most 8 segments (pilot lesson), its half-width from `noise::fbm2`, travelling outwards;
+  - sparks: `particles::Emitter` (fixed pool, seeded), drawn with the `fuse_sparks` sprites;
+  - floor lanes: lines to the vanishing point, their dashes scrolling with speed;
+  - springs: `anim::Spring::update_tracking` for the walls; `Hysteresis` for speed, power, torque and rpm; `Tween` for the upshift rush;
+  - bloom: one `LayerOptions::bloom()` layer for the walls, the ribbon, the gear and the speed (ranks 1 to 3);
+  - logo: `logo::draw` through `common::label::logo_zone`;
+  - no optical glass (the real display has none), no fluid, no mesh pass.
+- `KPR3`: yes. `housing::default_for` is already `Some(false)` for this dash; the dash reads `housing::shown` and has no slab to draw, so the toggle shows nothing extra (deliberate change 6). Also used: `common::VirtualLight` (the plate crossfade by light azimuth), `common::speed::TabularSpeed` (the 0.6 hysteresis speed), `common::label::{micro_label, logo_zone}`, and `review::sequence_frame` for the motion check. Not used, and why: `HeroGear` (its 1.12 entry is kept, but the gear here arrives from the horizon, a different motion), `ShiftLights` (no strip, change 8 below), `TachArc` (the rev counter is two linear depth scales, not an arc), `GBall` (the G page is the horizon itself).
+- `KPR4`: planned. The Blender tunnel plate is built in `tools/asset-forge/src/recipes/amg_mbux_supersport.rs` from the hero library (`Scene`, `Frame::envelope(&frame::COCKPIT)`, `Rig`, `mat`, `Part`), with `blue_perforated_panel` as the rib and floor material; no hand-rolled bpy. ComfyUI makes one plate through `hero::sdxl` graphs; the shared liquid-metal studio is not needed (no reflective metal).
+- `KPR5`: departures, each justified:
+  - **`fuse_line` rejected** (1:1 at 2x, `mockups/AmgMbuxSupersport/review/kpr/fuse_line_2x.png`): a thin line with a crackling jitter. The real rev line is a smooth plasma ribbon that swells and pinches (board v3 notes, item 2), so the ribbon is procedural (fbm-driven half-width), not this strip.
+  - **`flame_front_loop` rejected** (sheet): jagged vertical strips. The real wall is a smooth, saturated arc that whitens only where the ribbon meets it; a gradient arc draws it exactly and animates by rpm.
+  - **`fire_jet_band` kept** (1:1, `fire_jet_band_edge.png`): a soft, smooth core with faint wisps, no seams. It is the glow body under the dotted jet, at low strength.
+  - **`fuse_sparks` kept** (2x, straight alpha, `sparks_2x.png`): clean tapered streaks, no fringes.
+  - **`horizon_haze` kept**: smooth fog band, faded edges, periodic by construction. It is the fog at the tunnel's end.
+- `KPR8`: yes for the prebuild items above (1:1 crops in `mockups/AmgMbuxSupersport/review/kpr/`). ComfyUI and Blender outputs are vetted at 1:1 when they come back.
+- `KPR9`: planned. The SDXL prompt describes only the raw subject (a low mountain ridgeline at blue hour, below), with no dial, gauge or display words.
+
+### Bespoke assets planned (steps 3 and 4)
+
+- **ComfyUI:** a 4K panorama of low, distant mountain ridges at blue hour (raw landscape only). The recipe screens it into the display's dotted halftone and keeps only the ridges, for the hills that sit behind both rev scales (photo items 1 and 8 of the second pass). Lit live by load, as "Ideas for the board" proposes. It is the hills, not a sky of clouds: dusk clouds belong to `AmgMbuxSuperscreen` (DESIGN_BAR §2).
+- **Blender:** the tunnel as real 3D. Arched ribs receding to the vanishing point and a floor plane with lane grooves, in the blue perforated panel material, are rendered from a camera matched to the cockpit envelope, as beauty at three key azimuths plus emission. This is the static hardware plate; everything live (walls, jets, ribbon, scales, figures, floor dashes) is drawn on top.
+
+## Sibling uniqueness (DGM11)
+
+| Sibling | Its look | How Supersport differs |
+|---|---|---|
+| `AmgMbuxSuperscreen` | red sky tunnel, red halftone crescents, grey round rings lit back to front, dusk clouds, a G widget and a boost gauge | blue tunnel, horizontal mirrored rev scales with orange fire walls, a lit lane floor, hills instead of clouds, thin outer torque/power arcs |
+| `AmgMbuxClassic` | two tube dials with light needles | no dial and no needle: the rpm is a position in depth |
+| `AmgMbuxTrackPace` | G-meter, a large gear, a timing column, the driven-line map | no timing, no map; G shows only as the horizon's roll and pitch |
+| `AmgOneF1` | a floating screen under an arc of wheel-rim shift lights | no shift lights at all (change 8) |
+
+## Scale across car specs (DGM11 pre-flight)
+
+The scale end is `e = ceil(max_rpm / 1000)`, the red gate is from `0.85·e`, and the 0 to 2,000 band is stretched by `k = 1.4`. The unit tests assert these rows.
+
+| Car | max rpm | end | labels | red from | wall share at idle |
+|---|---|---|---|---|---|
+| diesel or EV-like low rev | 5,000 | 5 | 0 1 2 4 5 (end always labelled) | 4,250 | idle 800: 0.20 |
+| V8 turbo (GT 63) | 7,000 | 7 | 0 1 2 4 6 7 | 5,950 | idle 750: 0.15 |
+| flat-plane V8 | 9,000 | 9 | 0 1 2 4 6 8 9 | 7,650 | idle 900: 0.15 |
+| rotary / F1-like | 12,000 | 12 | 0 1 2 4 6 8 10 12 | 10,200 | idle 1,000: 0.12 |
+| V12 high-rev | 13,500 | 14 | 0 1 2 6 10 14 (step 4) | 11,900 | idle 1,000: 0.11 |
+| EV | 20,000 | 20 | 0 1 2 6 10 14 18 20 (step 4) | 17,000 | 0 rpm parked: 0 |
+| corrupt (`max_rpm` 1) | → 8 | 8 | 0 1 2 4 6 8 | 6,800 | walls parked at 0 |
 
 ## Gaps (not guessed)
 
