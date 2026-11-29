@@ -1,9 +1,9 @@
 # Rack Focus (`RackFocus`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 38 (RackFocus — build #33 · cockpit+hood) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 38) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Motorsport · **Target:** `concept` · **Kind:** new · **View:** cockpit+hood
 - **Family:** Race Dash (Design Council 3B), spec [docs/design/families/race-dash.md](../../../../../docs/design/families/race-dash.md), hero frames [docs/design/heroes/race-dash/](../../../../../docs/design/heroes/race-dash/)
-- **Kind:** new · **View:** cockpit+hood · **Build order:** 33
 
 An obsidian monolith with three focal planes and no frame: a 1400×500 slab implied only by a 1 px `light`-driven top rim and an 18/255 crescent along its upper edge. Plane 0 (sharp, no parallax): 10 slim 34 px pods, the `race` 800 gear at cap 250, speed in `display` 600 at cap 112 beside it. Plane 1 (±2 px): a 60-segment bar with per-car numerals. Plane 2 (±4 px): corner-ticked Titillium Web tiles for laps, tyres, G-ball and inputs, plus shy alarm lamps. Depth is optical, not boxed: planes separate by parallax and a 10% dimming step, never by plates. Only ranks 1–3 glow.
 
@@ -12,3 +12,4 @@ An obsidian monolith with three focal planes and no frame: a 1400×500 slab impl
 - **References:** Cinema rack-focus / follow-focus grammar; Lucid Gravity Zen theme; BMW Panoramic iDrive shy-tech; GT7 'Race Info Only' HUD density setting
 - **Phase 6 assets:** procedural only (shared blue-noise dither tile; MSDF Saira Condensed and Titillium Web)
 - **Risk:** Design: data vanishing when wanted (mid-corner tyre temps), and the focus change itself drawing the eye. Avoid: user thresholds in the OSD, critical alarms exempt, at most one transition per 1.2 s, ranks 1–3 never touched. Perf: plane 2 renders to a half-res 720×260 target, a separable 9-tap Gaussian with σ animated by mip blend ≈0.04 ms, composite ≈0.01 ms, bloom on ranks 1–3 ≈0.12 ms; ≈0.2 ms total. Hood [4]: the slab widens to 1760×400 and plane 2 tiles move to the wings.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** maths row holds (0.2525 mm, σ = c/4). The brief's perf line is wrong: 9 taps at half resolution cover only ±1σ; use 13 taps at quarter resolution. `race-dash.md`'s TC threshold 0.15 should be about 1.0 in FH6's normalised slip. Optics allow only an iris pull, and plane 1 must blur half as much as plane 2. The 0.97 scale is not breathing (honest value 0.99). A 35% dim hides the tiles; use 70%. TC/ABS lamps become SPIN/LOCK (MODEL). Benchmark: Cooke S4/i 50 mm at T2. The working is in `RESEARCH.md` in this folder, sections 4 and 9.

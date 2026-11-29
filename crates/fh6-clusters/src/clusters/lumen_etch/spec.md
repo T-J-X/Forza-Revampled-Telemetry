@@ -1,9 +1,9 @@
 # Lumen Etch (`LumenEtch`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 30 (LumenEtch — build #43 · cockpit) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 30) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Liquid Glass · **Target:** `concept` · **Kind:** new · **View:** cockpit
 - **Family:** Liquid Glass (Design Council 3A), spec [docs/design/families/liquid-glass.md](../../../../../docs/design/families/liquid-glass.md), hero frames [docs/design/heroes/liquid-glass/](../../../../../docs/design/heroes/liquid-glass/)
-- **Kind:** new · **View:** cockpit · **Build order:** 43
 
 A frameless, untinted 1200×500 crystal slab, seen only through two 1 px polished face edges offset 6 px to show its thickness. Every graphic is laser-etched frost lit by a virtual LED bar in the bottom edge. Etch brightness therefore falls with height, I = exp(−h/λ), with a 70% floor inside the gear and speed. Rank 1: the gear (Saira Condensed 800, cap 210) as solid frosted etch with a crisp 1 px cut line, plus a 40 px strip of 17 etched dots fed by a top-edge LED bar. Rank 2: speed on the left, Saira 300 cap 112, ghost 8s. Rank 3: 40 radial etched lines on a 200° arch, one LED each. Rank 4: an etched tyre plan under the gear. Titillium Web labels.
 
@@ -12,3 +12,4 @@ A frameless, untinted 1200×500 crystal slab, seen only through two 1 px polishe
 - **References:** Edge-lit laser-engraved acrylic signage and awards; Oblivion (2013) Bubbleship UI as a hologram embedded in a glass cockpit (GMUNK); Lucid Gravity's bezel-free floating OLED; Tron: Legacy's layered relief light.
 - **Phase 6 assets:** Procedural only. Etch masks are SDF/MSDF (Saira Condensed, Saira and Titillium Web atlases), and the frost uses the shared 128² blue-noise tile at ≤4% amplitude. No plate or bezel textures.
 - **Risk:** Design risk: the exponential falloff dims the top of the gear below the blur gate, and dense etched lines moiré on the WRGB subpixels. To avoid it: a 70% floor inside the rank 1–2 masks, etched lines ≥3 px with SDF AA, frost amplitude ≤4%, and nothing lit outside the etch, so off pixels stay black. Performance: one SDF pass over the 1200×500 clip, plus bloom on the gear, arch and strip only. Estimate ≈0.15 ms.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** B = Φ0/L (0.002 Φ0 per px). κ = 1/(L − h) diverges at the top edge, so it needs a cap. θ_c 42.16° holds for n 1.49; cast acrylic gives 42.14°. For the board: rule on "no frost" against etched frost, the slab against "no slab", and "procedural only" against the bespoke-asset rule. The working is in `RESEARCH.md` in this folder, sections 4 and 9.

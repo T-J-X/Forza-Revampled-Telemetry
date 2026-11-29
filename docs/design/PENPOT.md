@@ -1,11 +1,10 @@
 # PENPOT: the design tool (since 2026-11-23)
 
-New design work goes to **Penpot**, through Penpot's official hosted MCP: Phase 7 cluster pages, the Phase 10 configurator, the Phase 11 showcase and any redesign. **Figma is the read-only legacy master** ([FIGMA.md](FIGMA.md)): read it for history, never write to it. The HTML boards in `docs/design/boards/` stay the source of the Phase 3 and 9 pixels; the [master file](#master-file) holds their renders, the token mirror and the component library.
+All design work goes to **Penpot**, through Penpot's official hosted MCP: the design system, Phase 7 cluster pages, the OSD, the Phase 10 configurator, the Phase 11 showcase and any redesign. Penpot is the only design tool. The HTML boards in `docs/design/boards/` ([BOARDS.md](BOARDS.md)) stay the source of the Phase 3 and 9 pixels; the [master file](#master-file) holds their renders, the token mirror and the component library.
 
-## Why we moved
-- The Figma account has a **View seat on a Starter team**. The remote Figma MCP stops at the Starter tool-call cap, and the desktop Dev Mode MCP (`figma-desktop`, `127.0.0.1:3845`) needs a Dev or Full seat, so it always fails ([FIGMA.md](FIGMA.md), "Blocked").
-- A third-party Figma "MCP Bridge" plugin was looked at and dropped.
-- TJX has an **unlimited Penpot plan**, and Penpot's hosted MCP writes to the open file through the Penpot plugin API (`execute_code`). None of the Figma Starter workarounds carry over: no 3-page limit, no one-Section-per-cluster layout, no single variable mode, no MCP call cap.
+## Why Penpot
+- TJX has an **unlimited Penpot plan**, and Penpot's hosted MCP writes to the open file through the Penpot plugin API (`execute_code`).
+- There is no page limit, no limit on token themes and no MCP call cap, so every cluster gets its own page and every family its own theme.
 
 ## Setup (TJX, once per machine)
 1. In Penpot, open **Your account → Integrations → MCP Server** and create a key.
@@ -19,6 +18,8 @@ New design work goes to **Penpot**, through Penpot's official hosted MCP: Phase 
 **The key is a secret.** A chat never asks for it, and it never goes into a file in this repo or into the repo's `.mcp.json`. User scope keeps it in TJX's own Claude config. If it leaks, revoke it under Integrations and create a new one.
 
 ## Using it in a chat
+Design threads take one of the eight local copies first ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)); the steps below then apply to that copy's tools, `mcp__penpot-<n>__*`.
+
 1. `ToolSearch` with `penpot` must list `execute_code`, `high_level_overview`, `penpot_api_info` and `export_shape`. If they are missing, stop and point TJX to the setup above.
 2. Call `high_level_overview` **once per chat**, before the first `execute_code`. Look up types and members with `penpot_api_info` rather than assuming an API exists.
 3. Write with `execute_code`: JavaScript against the Penpot plugin API, run inside the open tab. It is tool input, not a repo file; never commit these snippets (Rust-only rule).
@@ -35,11 +36,44 @@ New design work goes to **Penpot**, through Penpot's official hosted MCP: Phase 
    - `export_shape` PNGs flatten alpha in the chat preview, so a low-alpha white (an unlit pod, `rev.unlit`) looks solid white on a transparent board. Export the black section board behind it, or the SVG, to judge alpha.
    - `File.name` is read-only in the plugin API; rename the file in the Penpot UI.
 
+## Parallel writers: eight local copies (since 2026-11-28)
+TJS, 2026-11-28: "how can we make pen pot write more than once at a time also that would speed up so much", then "do 1" for this plan. The hosted MCP drives one tab per key (below), so every design thread used to wait for one tab and the coordinator relayed "PENPOT FREE". Now eight copies of Penpot's open-source **local** MCP server run on the PC (four at first, eight from the same day to match the cap of eight dashes at once), each with its own browser tab on the master file and its own MCP entry, so up to eight threads write at once and no dash queues. Penpot already merges edits from several tabs on one file, and each tab has its own active page.
+
+| Copy | MCP entry (user scope) | MCP endpoint | Plugin web / WebSocket | Lock file |
+|---|---|---|---|---|
+| 1 | `penpot-1` | `http://localhost:4411/mcp` | 4410 / 4412 | `penpot-1.lock` |
+| 2 | `penpot-2` | `http://localhost:4421/mcp` | 4420 / 4422 | `penpot-2.lock` |
+| 3 | `penpot-3` | `http://localhost:4431/mcp` | 4430 / 4432 | `penpot-3.lock` |
+| 4 | `penpot-4` | `http://localhost:4441/mcp` | 4440 / 4442 | `penpot-4.lock` |
+| 5 | `penpot-5` | `http://localhost:4451/mcp` | 4450 / 4452 | `penpot-5.lock` |
+| 6 | `penpot-6` | `http://localhost:4461/mcp` | 4460 / 4462 | `penpot-6.lock` |
+| 7 | `penpot-7` | `http://localhost:4471/mcp` | 4470 / 4472 | `penpot-7.lock` |
+| 8 | `penpot-8` | `http://localhost:4481/mcp` | 4480 / 4482 | `penpot-8.lock` |
+
+**How a thread gets its copy** (a PC session, since the tabs and servers are on the PC):
+1. `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" take --lane penpot --thread "<thread name>" --job "Penpot <Name>" --minutes 240`, in the background (`run_in_background`).
+2. `gpu-lock.exe wait --thread "<thread name>" --lane penpot` returns `LOCKED penpot-<n>.lock`. Copy *n* is yours: use only the tools `mcp__penpot-<n>__*` (load them with ToolSearch `select:mcp__penpot-<n>__execute_code,mcp__penpot-<n>__high_level_overview,mcp__penpot-<n>__penpot_api_info,mcp__penpot-<n>__export_shape,mcp__penpot-<n>__import_image`). Never call another copy's tools, and never the hosted `penpot` entry unless the coordinator gave you that tab.
+3. When the design work ends (or before a long pause), `gpu-lock.exe release --thread "<thread name>" --lane penpot`. Without `--lane penpot`, a release lets go of the GPU lanes only and keeps your Penpot slot. A ninth thread waits in line and gets the first copy freed, within 0.2 s. `gpu-lock.exe status --lane penpot` shows who holds which copy. A take ends at its time limit (at most 240 minutes); take again if the board needs longer.
+
+No coordinator relay is needed: the lock is the hand-off. Say in your thread which copy you hold.
+
+**Rules for every writer**
+- Work only on your own page (`07 · <Name>`, or the page your task names): the first lines of every `execute_code` call `await penpot.openPage(<your page>)` and the call touches nothing outside it. Other copies write to other pages of the same file at the same moment.
+- Build a whole board, or a whole section of one, in each `execute_code` call rather than one shape per call: each call waits for layout and the save (up to about 90 s), so fewer, larger calls are much faster.
+- Local copies have `import_image` from a local path on the PC, which the hosted server lacks.
+- Other tabs see your changes after about 15 to 40 s (measured 2026-11-28), so another writer's work does not show at once. Never wait for it inside a call.
+- Delete a page only from the tab that has it open, which for your own page is your own copy. A page deleted from another tab while it was open came back until its own tab deleted it.
+- If a call answers that no plugin is connected, run `%USERPROFILE%\Documents\Dash_Tools\penpot-writers\status.cmd`, then `start.cmd` (it restarts whatever is down and reconnects the tabs; a second start says "already running"). MCP entries load when a Claude session starts, so a copy that was down when your session started needs a new session.
+
+**The setup on the PC** (outside the repo, which is Rust-only; built 2026-11-28, notes in its `README.md`): `%USERPROFILE%\Documents\Dash_Tools\penpot-writers\`. It holds the Penpot MCP source at tag `2.19.3-RC2`, the version design.penpot.app served that day (its `mcp/` folder equals 2.19.5's; MCP package 2.19.1), and one plugin build per copy: its WebSocket URL is fixed at build time through `WS_URI`, its manifest is named "Penpot MCP *n*", and it connects as soon as it loads. The eight plugins are installed on the account. A supervisor (`%USERPROFILE%\Documents\Dash_Tools\penpot-writers\supervisor.mjs`, launched by `%USERPROFILE%\Documents\Dash_Tools\penpot-writers\start.cmd`) runs the eight servers and their plugin web servers, and opens **Chrome** (never Firefox, whose background tabs slept mid-board) on a dedicated profile (`browser-profile`, signed in to Penpot by TJS once) with background throttling and tab sleeping disabled (`--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=LocalNetworkAccessChecks,IntensiveWakeUpThrottling,CalculateNativeWinOcclusion,HighEfficiencyMode,FreezingOnBatterySaver`, plus Chrome Memory Saver `performance_tuning.high_efficiency_mode.state = 0`) and eight tabs on the master file, plugin *n* in tab *n*. `start.cmd` / `status.cmd` / `stop.cmd`; logs in `logs\`. The eight MCP entries are in `%USERPROFILE%\.claude.json` (Claude Code) and `%USERPROFILE%\.gemini\config\mcp_config.json` (Antigravity). `start.cmd` runs at logon (a minimised "Penpot writers" shortcut in the Startup folder, made by TJS on 2026-11-28). If it did not (`status.cmd` shows a copy down), run `%USERPROFILE%\Documents\Dash_Tools\penpot-writers\start.cmd` before starting a session that writes to Penpot. Measured on 2026-11-28 over plain MCP HTTP: two writers at once took 257 ms wall (167 and 193 ms each), four at once 379 ms (185 to 322 ms each), eight at once 626 ms (470 to 525 ms each), and every write landed. Eight copies use about 6.4 GB in the writers' Chrome and 0.85 GB for the servers, leaving about 10.8 GB of the PC's 32 GB free; a new copy is one line in the folder's `copies.mjs` plus a gpu-lock slot. The writers' browser profile blocks the hosted MCP's WebSocket (`wss://design.penpot.app/mcp/ws`), and nobody opens Penpot file tabs for the writers in TJS's own browser: when MCP is on for the account, every new workspace tab starts the built-in MCP plugin and tells the other tabs of its profile to disconnect (Penpot 2.19 `mcp.cljs`), which would take the hosted connection away from whoever uses it. After a Penpot update on design.penpot.app, rebuild the copies at the new tag (the plugin warns on a major.minor mismatch).
+
+**The hosted `penpot` entry stays** as it was, for TJS's own tab. From Penpot 2.20 (in RC on 2026-11-28) the hosted and local servers both route by session ID, so several tabs can share one server; this section is then due for a rewrite.
+
 ## Limits of the hosted MCP
 | Limit | Work-around |
 |---|---|
 | **The tab must stay open.** The MCP only reaches the file while it is open in a browser tab and connected. Closing or reloading the tab, or the machine sleeping, drops the connection. | Keep the tab open for the whole design session; reconnect with ⋮ → MCP server → Connect. |
-| **One live tab per key.** Every chat that uses the key drives the same connected tab, and so shares its active page. | Prefer one Penpot design chat at a time. When chats run in parallel, each `execute_code` call first opens the chat's own page (`await penpot.openPage(...)`) and touches nothing outside it; never assume the active page. |
+| **One live tab per key.** Every chat that uses the key drives the same connected tab, and so shares its active page. | Design threads use the eight local copies instead ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)), one per thread through `gpu-lock --lane penpot`. A chat that does use the hosted tab opens its own page first in each `execute_code` call (`await penpot.openPage(...)`) and touches nothing outside it; never assume the active page. |
 | **No image import from a local path.** The hosted server has no `import_image` tool, and `fetch()` inside `execute_code` is blocked (NetworkError), so a local file or `localhost` URL can't reach Penpot. | **Committed and pushed PNGs import automatically:** `await penpot.uploadMediaUrl(name, url)` fetches on Penpot's server, so a raw GitHub URL of this public repo pinned to a commit works, for example `https://raw.githubusercontent.com/T-J-X/Forza-Revampled-Telemetry/<sha>/docs/design/osd/09_controls.png`. Put the returned `ImageData` in a fill (`{ fillOpacity: 1, fillImage }`). Every render in the master file came in this way. Only uncommitted files (fresh `mockups/` renders) still need TJX to drag them in by hand. |
 | **Limited export.** `export_shape` takes one shape ID (or `selection` / `page`) and returns a PNG or SVG to the chat for review, or a shape's raw image fill as PNG. It has no PDF, no scale setting and no batch. | Use it to look at a board. For files kept in the repo, export from the Penpot UI, or keep using `preview-export` and the HTML boards. |
 
@@ -57,14 +91,15 @@ Penpot shape IDs are UUIDs (`shape.id`). Record board IDs, not names, in catalog
 | Page | ID | Contents |
 |---|---|---|
 | `00 · Cover` | `e7ca6b81-c0d3-8029-8008-fd87488aab90` | Cover board `6fe75c5e-bb22-8084-8008-fd8b18014b21` (1920×1080) |
+| `00 · Asset library` | `347e5ae2-9e0b-80b1-8009-03c208f4fc1f` | The 4K pre-build asset library: index board `347e5ae2-9e0b-80b1-8009-03c2125eaef7` (3840×2160), one `Kit · #<build> <Name>` board per kit (33, build order) with its contact sheet at 1:1 and item uses, and the sprites as components under `Library / <Name> /`; images from `assets/clusters/<snake>/prebuild/` at commit `7551d84`. Exports in `docs/handover-shots/asset-library/` |
 | `01 · Tokens` | `6fe75c5e-bb22-8084-8008-fd8a2bc86eb2` | Reference boards bound to the tokens (table below) |
 | `02 · Components` | `6fe75c5e-bb22-8084-8008-fd8a2bc96163` | The 16 components from [COMPONENTS.md](COMPONENTS.md), one black `§` section board each (table below) |
 | `03 · Family templates` | `6fe75c5e-bb22-8084-8008-fd8a2bca0c17` | 7 template boards, 3840×2160, with a `Guides · <view> (from tokens)` group: envelope, anchor and safe margins |
 | `04 · Heroes` | `6fe75c5e-bb22-8084-8008-fd8a2bcb3427` | 28 hero boards, 3840×2160 (7 families × 4 review states) |
 | `08 · Scrim fit` | `6fe75c5e-bb22-8084-8008-fd8a2bcc057a` | 3 scrim-fit boards with the dome core outline (`fh6-core::fit` defaults) and a spec table |
-| `09 · OSD` | `6fe75c5e-bb22-8084-8008-fd8a2bcd3335` | 11 OSD states with a `Grid · OSD.md (4K units)` group (shown on OSD 09, hidden on the rest), the Phase 3 OSD direction, and the grid/type and navigation tables |
+| `09 · OSD` | `6fe75c5e-bb22-8084-8008-fd8a2bcd3335` | 17 OSD states (the Liquid Glass rebuild's final renders from eef705d, and OSD 17, the Housing toggle, from 97db1ed; 2026-11-28) with a `Grid · OSD.md (4K units)` group (shown on OSD 09, hidden on the rest), the Phase 3 OSD direction, and the grid/type and navigation tables |
 | `10 · Configurator` | `6fe75c5e-bb22-8084-8008-fd8a2bce3f4e` | The Phase 3 configurator direction (1920×1080); Phase 10 builds here |
-| `07 · <Name>` | not created | Phase 7 cluster pages, one per cluster, made by each cluster chat (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`); board IDs go in `CATALOG.md` |
+| `07 · <Name>` | one per cluster; 11 exist as of 2026-11-27 (list them with `penpotUtils.getPages()`) | Phase 7 cluster pages, made by each cluster thread in step 2 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`; page and board IDs go in `CATALOG.md` |
 | `11 · Showcase` | not created | Phase 11 |
 
 ### `01 · Tokens` boards
@@ -99,7 +134,7 @@ Each component's main lives inside its `§` section board; the components sit un
 | DataTile | 5 | 1 | `6fe75c5e-bb22-8084-8008-fd8f5fafde24` | `6fe75c5e-bb22-8084-8008-fd8f5708b9e0` |
 | LiquidSurface | 4 | 1 | `6fe75c5e-bb22-8084-8008-fd8f6144c288` | `6fe75c5e-bb22-8084-8008-fd8f5708b9e0` |
 
-Where the sources disagree, the library follows `data/figma_tokens.json` and the difference is open for the owner of COMPONENTS.md:
+Where the sources disagree, the library follows `data/design_tokens.json` and the difference is open for the owner of COMPONENTS.md:
 - HeroGear `N` uses `role.inkMuted` (`components.heroGear.neutral`); COMPONENTS.md says ink at 72%.
 - ShiftLights uses the COMPONENTS.md variant names; `components.shiftLights.variants` in the JSON still lists the older `linear16`, `outsideIn15`, `converging5Pairs`, `arcJewels`, `ribbonPills16`.
 - The AdasRoad camera uses the JSON's raised chase eye (0, 3.4, −6) m, pitch 8°, FOV 33°; COMPONENTS.md still quotes (0, 1.85, −3.4), 15°, 35°.
@@ -149,6 +184,12 @@ Where the sources disagree, the library follows `data/figma_tokens.json` and the
 | OSD 09 · Controls | `6fe75c5e-bb22-8084-8008-fd8aeefb62ed` |
 | OSD 10 · On-screen keyboard | `6fe75c5e-bb22-8084-8008-fd8aeeff0834` |
 | OSD 11 · Remapper | `6fe75c5e-bb22-8084-8008-fd8aef02ce42` |
+| OSD 12 · Fit & camera · seat height | `347e5ae2-9e0b-80b1-8009-039932ddaebe` |
+| OSD 13 · Fit & camera · wheel offset | `347e5ae2-9e0b-80b1-8009-0399339dd4cb` |
+| OSD 14 · Accent · navy palette | `347e5ae2-9e0b-80b1-8009-03993439fd02` |
+| OSD 15 · Accent · violet palette | `347e5ae2-9e0b-80b1-8009-039934d498e8` |
+| OSD 16 · Accent · pale palette | `347e5ae2-9e0b-80b1-8009-0399358c001d` |
+| OSD 17 · Cluster · Housing toggle | `347e5ae2-9e0b-80b1-8009-03a1d265f0cf` |
 | OSD direction (Phase 3, OSD_DIRECTION.md) | `6fe75c5e-bb22-8084-8008-fd8af204c0ef` |
 | OSD · grid and type (4K units) | `6fe75c5e-bb22-8084-8008-fd8b0755efba` |
 | OSD · navigation | `6fe75c5e-bb22-8084-8008-fd8b088f2686` |
@@ -159,11 +200,11 @@ Where the sources disagree, the library follows `data/figma_tokens.json` and the
 | Configurator direction (Phase 3, CONFIGURATOR_DIRECTION.md) | `6fe75c5e-bb22-8084-8008-fd8b17357b40` |
 
 ## Tokens
-`data/figma_tokens.json` stays the single source of truth ([TOKENS.md](TOKENS.md)). The file name and the `FigmaTokens` loader name are historical and stay unchanged. Never edit a token in Penpot first.
+`data/design_tokens.json` stays the single source of truth ([TOKENS.md](TOKENS.md)). Never edit a token in Penpot first.
 
 Penpot has native design tokens (`penpot.library.local.tokens`, a `TokenCatalog`; checked with `penpot_api_info` on 2026-11-23):
 - **Token sets** hold the tokens; only active sets affect shapes.
-- **Token themes** activate a list of sets. Themes sit in groups, and only one theme per group is active at a time. So the per-family palettes become one set per family, switched by the `Family` theme group, instead of the separate Figma variables the 1-mode Starter limit forced.
+- **Token themes** activate a list of sets. Themes sit in groups, and only one theme per group is active at a time. So the per-family palettes become one set per family, switched by the `Family` theme group.
 
 Mirror the JSON into these sets and themes with `execute_code` after every token change.
 
@@ -181,7 +222,7 @@ Mirror the JSON into these sets and themes with `execute_code` after every token
 | `family/<key>` × 7 | 9 each | `palette.primary / secondary / accent / shift`, `palette.glassTint` (= mix(primary, #0A1220, 0.72)) and the shadow tokens `glow.soft / medium / hot / phosphor` in the family's primary (blur = 2σ, alpha = intensity) |
 | `glass/regular` · `glass/tinted` | 1 each | `glass.tint.opacity` 0.17 (44/255) or 0.25 (64/255) |
 
-Each token's description names its `figma_tokens.json` path. Strings with no Penpot token type (easing curves, rules, docs) are on the `01 · Tokens` boards instead.
+Each token's description names its `design_tokens.json` path. Strings with no Penpot token type (easing curves, rules, docs) are on the `01 · Tokens` boards instead.
 
 | Theme group | Theme | ID | Activates |
 |---|---|---|---|
@@ -197,10 +238,10 @@ Each token's description names its `figma_tokens.json` path. Strings with no Pen
 
 The local library also holds **95 colours** (`FH6/<group>/…` for the literal core colours, `FH6/Families/<family>/…` for the palettes) and **17 typographies** (`FH6/<step>`, the same set as the `type.*` tokens) for the Assets panel.
 
-**After a token change:** edit `data/figma_tokens.json` first, then in Penpot update the token of the same name (`penpotUtils.findTokenByName(name)`, then set its value) or add it to the set named above, following these rules: font size = cap / capRatio, tracking in px = trackingEm × font size, alpha 0–255 → `#RRGGBBAA`, glow lobes → shadow layers with blur 2σ. Re-check the `01 · Tokens` boards with `export_shape`.
+**After a token change:** edit `data/design_tokens.json` first, then in Penpot update the token of the same name (`penpotUtils.findTokenByName(name)`, then set its value) or add it to the set named above, following these rules: font size = cap / capRatio, tracking in px = trackingEm × font size, alpha 0–255 → `#RRGGBBAA`, glow lobes → shadow layers with blur 2σ. Re-check the `01 · Tokens` boards with `export_shape`.
 
-## Carried over from Figma: done
-The to-do list that Figma's cap blocked ([FIGMA.md](FIGMA.md), "Blocked") was finished in the master file on 2026-11-23:
+## Master build: done
+The Phase 3 design-system build was finished in the master file on 2026-11-23:
 1. Tokens **v3.2** mirrored into 22 token sets and 2 theme groups (above). The v3.2 critique colours (shift `#978DFC`, Classic primary `#FF7A1A`, Race Dash shift `#B27CFF`) are in.
 2. The component library from [COMPONENTS.md](COMPONENTS.md), bound to those tokens, on `02 · Components`.
 3. The 28 hero renders and the 7 template renders placed automatically (`uploadMediaUrl`, see the limits table), on `04 · Heroes` and `03 · Family templates`.

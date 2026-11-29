@@ -1,9 +1,9 @@
 # Chrono Event Horizon (`ChronoEventHorizon`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 22 (ChronoEventHorizon — build #27 · cockpit) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 22) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Sci-Fi · **Target:** `concept` · **Kind:** rebuild · **View:** cockpit
 - **Family:** Sci-Fi (Design Council 3C), spec [docs/design/families/sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [docs/design/heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/)
-- **Kind:** rebuild · **View:** cockpit · **Build order:** 27
 
 A miniature black hole in the binnacle. The gear (Saira Condensed 700, cap 200, ink) floats in a 230 px shadow that is a feathered dimming pad (alpha up to 140 x (1 - scrim)), not paint. Rank 3: an accretion disk inclined 78 deg (an 1100x190 ellipse) whose lit arc grows clockwise from 7 o'clock with rpm. Its far side is lensed up over the shadow as a thin second arc, and a 1 px photon ring hugs the shadow. Doppler beaming changes intensity, never hue: the approaching side is primary lifted to white, the receding side 60%. Rank 1: a gently curved 34 px 15-pod strip along the lensed arc. Rank 2: Saira 200 tabular speed (cap 100) to the right. Rank 4: an embedding-funnel G meter under the speed.
 
@@ -12,3 +12,4 @@ A miniature black hole in the binnacle. The gear (Saira Condensed 700, cap 200, 
 - **References:** DNEG's lensed accretion-disk renders and their 2015 Classical and Quantum Gravity paper on spinning black holes; the Event Horizon Telescope image of M87* (2019); Flamm's paraboloid embedding diagrams; Tron: Legacy's three-term light
 - **Phase 6 assets:** A 512x512 tileable disk turbulence (FBM baked at load is the procedural fallback; optionally a Blender render with a matching flow map). Saira Light and Saira Condensed MSDF atlases. The shadow, lensing and funnel are analytic.
 - **Risk:** True black is transparent on this overlay, so the shadow reads only through the scrim or the dimming pad. At 0% scrim the pad must keep the gear at 7:1 or better (blur gate). Lensing must not ray-march: it uses the analytic two-image approximation (primary ellipse plus a warped secondary arc) in one 1200x520 pass, about 0.15 ms. There are no red or blue Doppler hues, so red stays reserved.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** the maths row checks (b_c 2.598076, α(100 r_s) 0.020300). The brief's 78° gives about 1100×220, not 1100×190 (that is 80.05°). At m = 1.15 the lensed arch tops at 316 px, near the 320 px envelope top, so the 1200×520 pass is too short; the disc's near side crosses the gear numeral. The working is in `RESEARCH.md` in this folder, sections 4 and 9.

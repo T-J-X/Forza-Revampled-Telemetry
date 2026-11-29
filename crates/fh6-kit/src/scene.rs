@@ -28,7 +28,8 @@ pub(crate) struct Instance {
     pub xform: [f32; 4],
     /// Translation `[tx, ty]`, device pixels per local unit, opacity.
     pub xlate: [f32; 4],
-    /// Local quad `[min.x, min.y, max.x, max.y]`, padded for AA and effects.
+    /// Local quad `[min.x, min.y, max.x, max.y]`, padded for AA and effects, trimmed to the clip
+    /// when the transform is axis-aligned.
     pub bbox: [f32; 4],
     /// Shape parameters.
     pub p0: [f32; 4],
@@ -38,7 +39,9 @@ pub(crate) struct Instance {
     pub p2: [f32; 4],
     /// Mode parameters: stroke (width, align), glow (sigma, intensity), shadow (dx, dy, sigma, spread).
     pub style: [f32; 4],
-    /// Solid colour (linear premultiplied) when `paint == 0`.
+    /// Solid colour (linear premultiplied) when `paint == 0`. A glass paint has no solid colour:
+    /// for it this is the shape's own local bounds, padded for AA but never trimmed, which its
+    /// optics are derived from (`shape.wgsl` `glass_frame`).
     pub color: [f32; 4],
     /// `kind | mode << 8 | flags << 16`, paint index, clip index, packed bloom (intensity, threshold).
     pub ids: [u32; 4],
@@ -180,6 +183,10 @@ pub(crate) struct Segment {
     pub blur_px: f32,
     /// Backdrop frost sigma in device pixels, when the segment snapshots the backdrop.
     pub backdrop_px: Option<f32>,
+    /// Union of this segment's draws in target pixels (a blurred layer's spread included). A
+    /// blurred layer is blurred and composited only inside it, so a small blurred layer stays
+    /// cheap when something else (the OSD) makes the work rectangle the whole screen.
+    pub bounds: Rect,
 }
 
 /// Packs bloom (intensity, threshold) into one `u32` as two f16 halves.
@@ -231,7 +238,8 @@ pub struct Scene {
     pub(crate) meshes: Vec<MeshCmd>,
     /// Union of all draws in target pixels.
     pub(crate) bounds: Rect,
-    /// Items dropped this frame because a fixed capacity was reached.
+    /// Items dropped (or layers merged into the last segment) this frame because a fixed
+    /// capacity was reached.
     pub(crate) dropped: u32,
     /// Glyphs asked for that the atlas does not hold yet: `(font index, char)`.
     pub(crate) missing_glyphs: Vec<(u16, char)>,
@@ -314,7 +322,8 @@ impl Scene {
         self.missing_glyphs.len()
     }
 
-    /// Items dropped because a fixed capacity was reached (0 in a healthy frame).
+    /// Items dropped, or layers merged into the last segment, because a fixed capacity was
+    /// reached (0 in a healthy frame).
     #[must_use]
     pub fn dropped(&self) -> u32 {
         self.dropped
@@ -341,6 +350,208 @@ impl Scene {
             0,
         ]
     }
+
+    /// A hash of what this frame draws, so a test can tell whether an input reached the frame
+    /// without a GPU readback. It covers every visible instance with the paint and clip it uses,
+    /// the point lists, the draw runs, the layer segments and the mesh draws, bit for bit, with
+    /// three normalisations: instances and meshes at zero opacity are left out (they draw
+    /// nothing), mesh handles count by first use (a rebuilt cluster uploads its meshes again
+    /// under new handles), and `-0.0` hashes as `0.0`. Images and meshes hash by handle, so a
+    /// texture whose pixels change under the same handle (`Kit::register_view`) does not show;
+    /// glyph UVs depend on the atlas size, so compare frames recorded at the same
+    /// [`crate::Fonts::atlas_generation`]. Stable within one build, not across builds. Test
+    /// tooling: it allocates.
+    #[must_use]
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        fn floats(h: &mut DefaultHasher, vs: &[f32]) {
+            for v in vs {
+                h.write_u32((v + 0.0).to_bits());
+            }
+        }
+        /// Running counts of `shown` items: `ranks[i]` is how many items before `i` are shown.
+        fn ranks(shown: impl Iterator<Item = bool>) -> Vec<u32> {
+            let mut out = vec![0];
+            let mut n = 0;
+            for s in shown {
+                n += u32::from(s);
+                out.push(n);
+            }
+            out
+        }
+        fn at(ranks: &[u32], i: u32) -> u32 {
+            ranks.get(i as usize).copied().unwrap_or(u32::MAX)
+        }
+        let item_hash = |write: &dyn Fn(&mut DefaultHasher)| {
+            let mut h = DefaultHasher::new();
+            write(&mut h);
+            h.finish()
+        };
+        let paints: Vec<u64> = self
+            .paints
+            .iter()
+            .map(|p| {
+                item_hash(&|h| {
+                    h.write(bytemuck::bytes_of(&p.head));
+                    for v in [p.g0, p.g1, p.g2, p.g3] {
+                        floats(h, &v);
+                    }
+                    floats(h, bytemuck::cast_slice(&p.colors));
+                    floats(h, bytemuck::cast_slice(&p.offsets));
+                })
+            })
+            .collect();
+        let clips: Vec<u64> = self
+            .clips
+            .iter()
+            .map(|c| {
+                item_hash(&|h| {
+                    floats(h, &c.rect);
+                    floats(h, &c.params);
+                })
+            })
+            .collect();
+        let shown = |i: &Instance| i.xlate[3] != 0.0;
+        let instance_ranks = ranks(self.instances.iter().map(shown));
+        let mesh_ranks = ranks(self.meshes.iter().map(|m| m.opacity != 0.0));
+
+        let mut h = DefaultHasher::new();
+        h.write_u32(instance_ranks.last().copied().unwrap_or(0));
+        for i in self.instances.iter().filter(|i| shown(i)) {
+            for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
+                floats(&mut h, &v);
+            }
+            h.write_u32(i.ids[0]);
+            h.write_u32(i.ids[3]);
+            let pi = i.ids[1] as usize;
+            h.write_u64(paints.get(pi).copied().unwrap_or(u64::MAX));
+            // Optical glass with standing waves, a ring light or a brushed finish keeps them in
+            // the record after its own.
+            let extra = crate::painter::optic_flag::STANDING
+                | crate::painter::optic_flag::RING
+                | crate::painter::optic_flag::BRUSHED;
+            let waved = self
+                .paints
+                .get(pi)
+                .is_some_and(|p| p.head[0] == crate::painter::paint_kind::OPTIC && p.head[1] & extra != 0);
+            if waved {
+                h.write_u64(paints.get(pi + 1).copied().unwrap_or(u64::MAX));
+            }
+            h.write_u64(clips.get(i.ids[2] as usize).copied().unwrap_or(u64::MAX));
+        }
+        h.write_usize(self.points.len());
+        floats(&mut h, bytemuck::cast_slice(&self.points));
+        h.write_usize(self.draws.len());
+        for d in &self.draws {
+            match d {
+                DrawCmd::Shapes {
+                    instances,
+                    blend,
+                    image,
+                } => {
+                    h.write_u8(0);
+                    h.write_u32(at(&instance_ranks, instances.start));
+                    h.write_u32(at(&instance_ranks, instances.end));
+                    blend.hash(&mut h);
+                    image.hash(&mut h);
+                }
+                DrawCmd::Mesh(index) => {
+                    h.write_u8(1);
+                    h.write_u32(at(&mesh_ranks, *index));
+                }
+            }
+        }
+        h.write_usize(self.segments.len());
+        for s in &self.segments {
+            h.write_u32(s.draws.start);
+            h.write_u32(s.draws.end);
+            floats(&mut h, &[s.blur_px]);
+            match s.backdrop_px {
+                Some(px) => {
+                    h.write_u8(1);
+                    floats(&mut h, &[px]);
+                }
+                None => h.write_u8(0),
+            }
+        }
+        let mut handles: Vec<u32> = Vec::new();
+        h.write_u32(mesh_ranks.last().copied().unwrap_or(0));
+        for m in self.meshes.iter().filter(|m| m.opacity != 0.0) {
+            let d = &m.draw;
+            let first_use = handles.iter().position(|&id| id == d.mesh.0).unwrap_or_else(|| {
+                handles.push(d.mesh.0);
+                handles.len() - 1
+            });
+            h.write_usize(first_use);
+            h.write_u8(d.shading as u8);
+            h.write_u32(m.bloom);
+            floats(&mut h, bytemuck::cast_slice(&d.model.cols));
+            floats(&mut h, bytemuck::cast_slice(&d.view_proj.cols));
+            floats(&mut h, &[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
+            for r in [d.viewport, m.viewport] {
+                floats(&mut h, &[r.min.x, r.min.y, r.max.x, r.max.y]);
+            }
+            for c in [d.color, d.rim] {
+                floats(&mut h, &[c.r, c.g, c.b, c.a]);
+            }
+            floats(&mut h, &[m.opacity]);
+        }
+        h.write_u32(self.dropped);
+        h.finish()
+    }
+
+    /// How many values the GPU would read this frame are NaN or infinite (0 in a healthy frame):
+    /// every float, and both half floats of each packed bloom. The robustness gate (G5) drives
+    /// every dash with hostile telemetry and asserts this is 0.
+    #[must_use]
+    pub fn non_finite_count(&self) -> usize {
+        fn halves(packed: u32) -> usize {
+            usize::from(packed & 0x7C00 == 0x7C00) + usize::from((packed >> 16) & 0x7C00 == 0x7C00)
+        }
+        let mut n = 0;
+        self.for_each_float(|v| n += usize::from(!v.is_finite()));
+        n + self.instances.iter().map(|i| halves(i.ids[3])).sum::<usize>()
+            + self.meshes.iter().map(|m| halves(m.bloom)).sum::<usize>()
+    }
+
+    /// Calls `f` with every float the GPU reads: instance, paint, clip and point data, layer
+    /// blur and frost sigmas, and the mesh draws.
+    fn for_each_float(&self, mut f: impl FnMut(f32)) {
+        let mut all = |vs: &[f32]| vs.iter().copied().for_each(&mut f);
+        for i in &self.instances {
+            for v in [i.xform, i.xlate, i.bbox, i.p0, i.p1, i.p2, i.style, i.color] {
+                all(&v);
+            }
+        }
+        for p in &self.paints {
+            for v in [p.g0, p.g1, p.g2, p.g3] {
+                all(&v);
+            }
+            all(bytemuck::cast_slice(&p.colors));
+            all(bytemuck::cast_slice(&p.offsets));
+        }
+        for c in &self.clips {
+            all(&c.rect);
+            all(&c.params);
+        }
+        all(bytemuck::cast_slice(&self.points));
+        for s in &self.segments {
+            all(&[s.blur_px, s.backdrop_px.unwrap_or(0.0)]);
+        }
+        for m in &self.meshes {
+            let d = &m.draw;
+            all(bytemuck::cast_slice(&d.model.cols));
+            all(bytemuck::cast_slice(&d.view_proj.cols));
+            all(&[d.eye.x, d.eye.y, d.eye.z, d.light.x, d.light.y, d.light.z]);
+            for r in [d.viewport, m.viewport] {
+                all(&[r.min.x, r.min.y, r.max.x, r.max.y]);
+            }
+            for c in [d.color, d.rim] {
+                all(&[c.r, c.g, c.b, c.a]);
+            }
+            all(&[m.opacity]);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -353,6 +564,208 @@ mod tests {
         assert_eq!(size_of::<Instance>(), 144);
         assert_eq!(size_of::<GpuPaint>(), 240);
         assert_eq!(size_of::<GpuClip>(), 32);
+    }
+
+    fn instance(x: f32) -> Instance {
+        Instance {
+            xform: [1.0, 0.0, 0.0, 1.0],
+            xlate: [x, 0.0, 1.0, 1.0],
+            ..Instance::zeroed()
+        }
+    }
+
+    fn mesh(id: u32) -> MeshCmd {
+        use crate::math::{Mat4, Vec3};
+        let r = Rect::from_points(crate::math::vec2(0.0, 0.0), crate::math::vec2(10.0, 10.0));
+        MeshCmd {
+            draw: crate::mesh::MeshDraw {
+                mesh: crate::mesh::MeshId(id),
+                model: Mat4::IDENTITY,
+                view_proj: Mat4::IDENTITY,
+                eye: Vec3::default(),
+                viewport: r,
+                color: crate::color::Color::WHITE,
+                rim: crate::color::Color::WHITE,
+                light: Vec3::default(),
+                shading: crate::mesh::MeshShading::default(),
+            },
+            viewport: r,
+            opacity: 1.0,
+            bloom: 0,
+        }
+    }
+
+    /// A scene with one of each list filled, for the fingerprint tests.
+    fn filled() -> Scene {
+        let mut s = Scene::new();
+        s.instances.push(instance(10.0));
+        s.instances[0].ids[1] = 1;
+        s.instances[0].ids[2] = 1;
+        let mut paint = GpuPaint::zeroed();
+        paint.colors[0] = [1.0, 0.5, 0.25, 1.0];
+        s.paints.push(paint);
+        s.clips.push(GpuClip::zeroed());
+        s.points.push([1.0, 2.0]);
+        s.draws.push(DrawCmd::Shapes {
+            instances: 0..1,
+            blend: BlendMode::Normal,
+            image: None,
+        });
+        s.draws.push(DrawCmd::Mesh(0));
+        s.segments.push(Segment {
+            draws: 0..2,
+            blur_px: 0.0,
+            backdrop_px: None,
+            bounds: Rect::EMPTY,
+        });
+        s.meshes.push(mesh(7));
+        s
+    }
+
+    #[test]
+    fn fingerprint_follows_every_drawn_value() {
+        let base = filled().fingerprint();
+        assert_eq!(filled().fingerprint(), base, "the same frame twice");
+        type Edit = fn(&mut Scene);
+        let changes: [(&str, Edit); 14] = [
+            ("a moved instance", |s| s.instances[0].xlate[0] = 10.5),
+            ("another shape kind", |s| s.instances[0].ids[0] = 2),
+            ("another bloom", |s| s.instances[0].ids[3] = 0x3C00),
+            // Paints and clips hash by content: index 0 differs from index 1.
+            ("another paint", |s| s.instances[0].ids[1] = 0),
+            ("a paint's colour", |s| s.paints[1].colors[3][1] = 0.5),
+            ("another clip", |s| s.instances[0].ids[2] = 0),
+            ("a clip's radius", |s| s.clips[1].params[0] = 4.0),
+            ("a point", |s| s.points[0][1] = 2.5),
+            ("another blend mode", |s| {
+                s.draws[0] = DrawCmd::Shapes {
+                    instances: 0..1,
+                    blend: BlendMode::Add,
+                    image: None,
+                };
+            }),
+            ("a layer blur", |s| s.segments[0].blur_px = 3.0),
+            ("a backdrop", |s| s.segments[0].backdrop_px = Some(0.0)),
+            ("a mesh moved", |s| s.meshes[0].draw.eye.x = 1.0),
+            ("a mesh's opacity", |s| s.meshes[0].opacity = 0.5),
+            ("a dropped item", |s| s.dropped = 1),
+        ];
+        for (what, change) in changes {
+            let mut s = filled();
+            change(&mut s);
+            assert_ne!(s.fingerprint(), base, "{what}");
+        }
+        let mut s = filled();
+        s.clear();
+        assert_eq!(s.fingerprint(), Scene::new().fingerprint(), "clear resets everything");
+    }
+
+    #[test]
+    fn fingerprint_follows_the_standing_waves_record() {
+        // Optical glass with standing waves keeps them in the record after its own; a dash that
+        // drives only their phases still changes the frame.
+        use crate::painter::{optic_flag, paint_kind};
+        let waved = |phase: f32, flagged: bool| {
+            let mut s = filled();
+            s.paints[1].head = [paint_kind::OPTIC, if flagged { optic_flag::STANDING } else { 0 }, 0, 0];
+            let mut waves = GpuPaint::zeroed();
+            waves.head = [paint_kind::WAVES, 1, 0, 0];
+            waves.colors[0] = [1.0, 0.0, 2.0, phase];
+            s.paints.push(waves);
+            s.fingerprint()
+        };
+        assert_ne!(waved(0.5, true), waved(0.25, true), "a wave's phase");
+        assert_eq!(
+            waved(0.5, false),
+            waved(0.25, false),
+            "an unflagged record is not drawn"
+        ); // A ring light alone rides in the same record: its arc follows rpm frame by frame.
+        let ringed = |arc: f32| {
+            let mut s = filled();
+            s.paints[1].head = [paint_kind::OPTIC, optic_flag::RING, 0, 0];
+            let mut extra = GpuPaint::zeroed();
+            extra.head = [paint_kind::WAVES, 0, 0, 0];
+            extra.colors[6] = [0.3, 0.02, 0.0, arc];
+            extra.colors[7] = [1.0, 1.0, 1.0, 0.0];
+            s.paints.push(extra);
+            s.fingerprint()
+        };
+        assert_ne!(ringed(1.0), ringed(2.0), "a ring light's lit arc");
+    }
+
+    #[test]
+    fn fingerprint_ignores_what_does_not_draw() {
+        let base = filled().fingerprint();
+        // A hidden instance before the visible one, with its own paint and clip.
+        let mut s = filled();
+        let mut hidden = instance(99.0);
+        hidden.xlate[3] = 0.0;
+        s.instances.insert(0, hidden);
+        s.draws[0] = DrawCmd::Shapes {
+            instances: 0..2,
+            blend: BlendMode::Normal,
+            image: None,
+        };
+        assert_eq!(s.fingerprint(), base, "an instance at zero opacity");
+        // A hidden mesh draw.
+        let mut s = filled();
+        let mut hidden = mesh(3);
+        hidden.opacity = 0.0;
+        s.meshes.insert(0, hidden);
+        s.draws[1] = DrawCmd::Mesh(1);
+        assert_eq!(s.fingerprint(), base, "a mesh at zero opacity");
+        // The same mesh uploaded again under a new handle.
+        let mut s = filled();
+        s.meshes[0].draw.mesh = crate::mesh::MeshId(41);
+        assert_eq!(s.fingerprint(), base, "a mesh handle");
+        let mut two = filled();
+        two.meshes.push(mesh(7));
+        let mut other = filled();
+        other.meshes.push(mesh(8));
+        assert_ne!(
+            two.fingerprint(),
+            other.fingerprint(),
+            "one mesh twice is not two meshes"
+        );
+        // Signed zero.
+        let mut s = filled();
+        s.instances[0].xlate[1] = -0.0;
+        assert_eq!(s.fingerprint(), base, "-0.0");
+    }
+
+    #[test]
+    fn non_finite_count_sees_every_value_list() {
+        let mut s = Scene::new();
+        assert_eq!(s.non_finite_count(), 0, "a cleared scene is finite");
+        s.instances.push(instance(f32::NAN));
+        assert_eq!(s.non_finite_count(), 1);
+        s.instances[0].color[3] = f32::INFINITY;
+        assert_eq!(s.non_finite_count(), 2);
+        s.paints[0].colors[7][0] = f32::NEG_INFINITY;
+        s.paints[0].offsets[1][3] = f32::NAN;
+        assert_eq!(s.non_finite_count(), 4);
+        s.clips[0].params[0] = f32::NAN;
+        s.points.push([f32::NAN, 0.0]);
+        s.segments.push(Segment {
+            draws: 0..0,
+            blur_px: f32::NAN,
+            backdrop_px: Some(f32::INFINITY),
+            bounds: Rect::EMPTY,
+        });
+        assert_eq!(s.non_finite_count(), 8);
+        let mut m = mesh(0);
+        m.draw.eye.y = f32::NAN;
+        m.opacity = f32::INFINITY;
+        s.meshes.push(m);
+        assert_eq!(s.non_finite_count(), 10);
+        // Kind, paint and clip are integers: bits that would read as NaN do not count.
+        s.instances[0].ids[..3].copy_from_slice(&[u32::MAX; 3]);
+        assert_eq!(s.non_finite_count(), 10);
+        // The packed bloom holds two half floats: an infinite and a NaN half both count.
+        s.instances[0].ids[3] = 0x7C00 | (0x7E00 << 16);
+        assert_eq!(s.non_finite_count(), 12);
+        s.meshes[0].bloom = 0x3C00 | (0x7C00 << 16);
+        assert_eq!(s.non_finite_count(), 13);
     }
 
     #[test]

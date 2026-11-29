@@ -1,15 +1,15 @@
 # Kinetic Liquid Metal
 
-Catalog row 27 · `ClusterTheme::KineticLiquidMetal` (config value `"KineticLiquidMetal"`) · Fluid / Generative · cockpit · build #7 · ★ pattern-setter.
+Catalog row 27 · `ClusterTheme::KineticLiquidMetal` (config value `"KineticLiquidMetal"`) · Psychedelic category · target `concept` · Fluid / Generative family · cockpit.
 
-Status: **✅ built** (build #7). It is a physical instrument: a Blender-rendered titanium housing, a glass channel and dome, and mercury, with a live GPU fluid in the pool. Vectors are used only for live data. Penpot page `07 · KineticLiquidMetal` (`b568ed3f-64cd-806f-8008-fd9c036d02eb`). Decisions, measurements and the `common::liquid` review are in [HANDOVER.md](HANDOVER.md); the assets are listed in [`assets/clusters/kinetic_liquid_metal/ASSETS.md`](../../../../../assets/clusters/kinetic_liquid_metal/ASSETS.md).
+Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
-## Files this cluster owns
+## Files this dash owns
 - `crates/fh6-clusters/src/clusters/kinetic_liquid_metal/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/kinetic_liquid_metal/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/kinetic_liquid_metal.rs`, if it needs bespoke assets.
-- `tests/golden/images/KineticLiquidMetal_*.png` (its goldens).
+- `assets/clusters/kinetic_liquid_metal/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/kinetic_liquid_metal.rs` (registered, empty until the dash needs bespoke assets).
+- `tests/golden/images/KineticLiquidMetal_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
-Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the conductor in your handover.
+Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
 
 ## Commands
 ```
