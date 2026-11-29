@@ -53,13 +53,33 @@ Applies to **every** dash across all 9 categories:
 
 ---
 
-## 5. Quality-Bar Gate & Audit Skills
+## 5. Concrete Project Failure Modes & Verification Gates
+
+Every failure mode below was hit in real FH6 WheelDash builds and is enforced as an explicit `yes` / `no` / `NOT ASSESSED` check across the four skills and `CLUSTER_PROMPT.md`:
+
+1. **Asset Vetting (`kit-and-prebuild-reuse-gate` — `KPR8`):** Never ship a prebuilt or ComfyUI texture on trust. Inspect seamless tiling, edge smoothness, and alpha fringes at 1:1 before shipping — reject defective assets (e.g., jagged ribbons like `fuse_line`, non-tiling SDXL caustics, or streaky rev textures) and replace them with procedural or ray-traced `fh6-kit` shaders.
+2. **Envelope, Scaling & Emblem Sizing (`automotive-hardware-parity` — `AHP11`):** Check every layout against the actual cluster envelope before Penpot export (never overflow the `1440×560` cockpit or `1760×400` hood envelope), verify 4-digit power (`1000+ HP`) fits without clipping, and test fine-lettering square brand emblems (e.g., Toyota) in the logo zone so they stay legible rather than collapsing to `~15 px`.
+3. **Parked/Dimmed & Free-Roam Edge Cases (`optical-oled-physics-audit` — `OOP9`–`OOP11`):**
+   - Measure GPU cost in the **parked/dimmed OLED burn-in state** (`mock-udp --scenario parked` / dimmed bench) as well as active states to catch regressions that spike past `0.5 ms` GPU (e.g., `BoschDdu` spiking past `0.5 ms` on 3–10% of frames while dimmed).
+   - Guard static indicators that never drain in free roam (e.g., hide fuel rings at `fuel >= 0.995` and fall back race panels cleanly) so nothing trips the `20%` static burn-in luminance cap.
+   - Require `bezel::over_clear` / `bezel::level_alpha` (never `bezel::on_screen`) for translucent parts over transparent pixels, and respect `fh6_clusters::housing::shown(input.config, ClusterTheme::<Name>)`.
+4. **Physics, Telemetry & Sibling Checks (`driver-glance-and-motion-audit` — `DGM10`–`DGM12` + `RESEARCH.md`):**
+   - Verify optical and physics constants against primary sources in `RESEARCH.md` (and `docs/specs/optics.md`) before coding — no mislabeled glass IORs or unverified textbook figures.
+   - Test fluid/generative math across extreme car specs (`EngineMaxRpm`, `NumCylinders`, V12 high-RPM freeze limits, EV pole pairs, rotary) and run a sibling-uniqueness check against neighbouring catalog dashes in `RESEARCH.md` so concepts never overlap.
+   - Verify memory stability across repeated cockpit ↔ hood view switches (no leaks or redundant 4K texture re-uploads).
+5. **Card-Golden Discipline (Verification Gate — `DGM13` & `CLUSTER_PROMPT.md` Step 7):**
+   - Never overwrite Windows RTX card goldens (`tests/golden/images/*.png`) with Linux software-GPU (`lavapipe`) renders, which drift `0.5–0.8%` on near-black steps.
+   - Always delete `tests/golden/images/*.actual.png` before staging commits.
+
+---
+
+## 6. Quality-Bar Gate & Audit Skills
 
 All four skills live in `%USERPROFILE%\.agents\skills\` (mirrored in `.claude/skills/`) and return **findings and `yes` / `no` / `NOT ASSESSED` answers only** — never scores:
 
 | Skill | When | Audits |
 |---|---|---|
-| `kit-and-prebuild-reuse-gate` | Before Step 2 (Penpot), before Step 3/4 (ComfyUI/Blender), Step 10 | Mandatory inventory of `fh6-kit` shaders/modules, `assets/clusters/<snake>/prebuild/`, `asset-forge/src/hero/`, and `fh6-clusters::common` / `housing` / `review` |
-| `automotive-hardware-parity` | Step 5 (DC), Step 10, Panel (#1, #3, #4) | Side-by-side reference-vs-render (`R1..Rn` both orders) & before/after sheets; silhouette, materials, typography, AMG MBUX & Retro rules, real-world state logic |
-| `optical-oled-physics-audit` | Step 5 (DC), Step 7, Step 10, Panel (#1, #2, #4) | Linear luminance vs encoded-alpha dimming, studio specular softness, cyan/static burn-in `< 20%`, daylight white-bonnet hood contrast |
-| `driver-glance-and-motion-audit` | Step 2, Step 5 (DC), Step 7, Step 10, Panel (#2, #5, #6) | Glance hierarchy (`960x540` blur gate + 5-sec/blind read), zero-delay shift-point frame transition, `> 3 Hz` flash isolation on limiter digits, CVD redundancy |
+| `kit-and-prebuild-reuse-gate` | Before Step 2 (Penpot), before Step 3/4 (ComfyUI/Blender), Step 10 | Mandatory inventory of `fh6-kit` shaders/modules, `assets/clusters/<snake>/prebuild/`, `asset-forge/src/hero/`, `fh6-clusters::common` / `housing` / `review`, and 1:1 asset vetting (`KPR1`–`KPR8`) |
+| `automotive-hardware-parity` | Step 5 (DC), Step 10, Panel (#1, #3, #4) | Side-by-side reference-vs-render (`R1..Rn` both orders) & before/after sheets; silhouette, materials, typography, AMG MBUX & Retro rules, real-world state logic, envelope bounds, `1000+ HP` scaling, and square emblem sizing (`AHP1`–`AHP11`) |
+| `optical-oled-physics-audit` | Step 5 (DC), Step 7, Step 10, Panel (#1, #2, #4) | Linear luminance vs encoded-alpha dimming (`bezel::over_clear` / `bezel::level_alpha` + `housing::shown`), studio specular softness, cyan/static burn-in `< 20%` (including free-roam `fuel >= 0.995` guards), parked/dimmed GPU cost `<= 0.5 ms`, and daylight white-bonnet hood contrast (`OOP1`–`OOP11`) |
+| `driver-glance-and-motion-audit` | Step 2, Step 5 (DC), Step 7, Step 10, Panel (#2, #5, #6) | Glance hierarchy (`960x540` blur gate + 5-sec/blind read), zero-delay shift-point frame transition, `> 3 Hz` flash isolation on limiter digits, CVD redundancy, primary-source physics constants, extreme car-spec math & sibling uniqueness, view-switch memory stability, and Windows RTX card-golden discipline (`DGM1`–`DGM13`) |

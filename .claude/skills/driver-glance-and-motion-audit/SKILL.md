@@ -1,19 +1,19 @@
 ---
 name: driver-glance-and-motion-audit
-description: Audits an FH6 WheelDash cluster for driver glanceability and motion integrity: 960x540 blur-gate hierarchy, zero-delay shift-point frame transitions, > 3 Hz flash isolation on limiter digits via Hysteresis and WCAG 2.3.1, and colour-vision redundancy across protanopia, deuteranopia, tritanopia, and luminance-only views. Use at Step 2 (board check), Step 5 (direction check), Step 7 (verify), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
+description: Audits an FH6 WheelDash cluster for driver glanceability, motion integrity, and verification discipline: 960x540 blur-gate hierarchy, zero-delay shift-point frame transitions, > 3 Hz flash isolation on limiter digits via Hysteresis and WCAG 2.3.1, colour-vision redundancy, primary-source physics constants, extreme car-spec math & sibling uniqueness, cockpit/hood view-switch memory stability, and Windows RTX card-golden discipline. Use at Step 2 (board check), Step 5 (direction check), Step 7 (verify), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
 ---
 
 # Driver Glance & Motion Audit
 
-Audits driver glance hierarchy, shift-point frame timing, `> 3 Hz` flash safety, and colour-vision redundancy against `docs/DESIGN_BAR.md`, `fh6-hmi-design-rules`, `data/design_tokens.json`, and `crates/fh6-clusters/src/review.rs`. Keeps `AGENTS.md` rule 12: findings and `yes` / `no` / `NOT ASSESSED` answers only — never scores, grades, severity labels, or verdict panels.
+Audits driver glance hierarchy, shift-point frame timing, `> 3 Hz` flash safety, colour-vision redundancy, physics/telemetry robustness, view-switch memory stability, and card-golden verification discipline against `docs/DESIGN_BAR.md`, `fh6-hmi-design-rules`, `data/design_tokens.json`, and `crates/fh6-clusters/src/review.rs`. Keeps `AGENTS.md` rule 12: findings and `yes` / `no` / `NOT ASSESSED` answers only — never scores, grades, severity labels, or verdict panels.
 
 ## 1. When
 
 | Moment | Scope | Output |
 |---|---|---|
 | Penpot board check (`CLUSTER_PROMPT.md` step 2) | Layout hierarchy & CVD redundancy on board exports | Notes before code |
-| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`DGM1`, `DGM2`, `DGM8`) | `## Direction check` in `HANDOVER.md` |
-| Verify & Closing review (`CLUSTER_PROMPT.md` steps 7, 10) | All lines (`DGM1`–`DGM9`) | `## Review findings` in `HANDOVER.md` |
+| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`DGM1`, `DGM2`, `DGM8`, `DGM10`) | `## Direction check` in `HANDOVER.md` |
+| Verify & Closing review (`CLUSTER_PROMPT.md` steps 7, 10) | All lines (`DGM1`–`DGM13`) | `## Review findings` in `HANDOVER.md` |
 | Six-lead review panel (`references/panel.md`) | Leads #2 (HMI/UX), #5 (Rust systems), #6 (QA) | `## Review panel` in `HANDOVER.md` |
 
 ## 2. Rules
@@ -46,6 +46,11 @@ $VR tiles mockups/<Name>/sequence/frame_42.png --view cockpit --out mockups/<Nam
 # 4. Colour-vision deficiency & luminance-only views
 $VR cvd mockups/<Name>/02_mid_cruise.png --view cockpit --out mockups/<Name>/review/dgm_cvd_02
 $VR cvd mockups/<Name>/03_redline_strobe.png --view cockpit --out mockups/<Name>/review/dgm_cvd_03
+
+# 5. Extreme car-spec math tests, view-switch memory stability & clean golden workspace
+cargo test -p fh6-clusters <snake_name>
+cargo test -p fh6-clusters --test dash_gates
+git status --short tests/golden/images
 ```
 
 ## 4. Fixed Checklist
@@ -61,6 +66,10 @@ $VR cvd mockups/<Name>/03_redline_strobe.png --view cockpit --out mockups/<Name>
 | `DGM7` | — | **3–6 Hz band & reduced-flash coverage:** `Strobe` / `ShiftLights` / `reduced_flash` code and `motion` confirm zero un-isolated 3–6 Hz flicker across arcs, panels, or digits (compensating for the 12-frame `30-41` sequence bound), and `reduced_flash` cleanly switches the strobe to the 2 Hz breath. | `mod.rs` strobe/`reduced_flash` path + `dgm_motion/` |
 | `DGM8` | **DC** | **Colour-vision redundancy:** Across all four `visual-review cvd` panels (protanopia, deuteranopia, tritanopia, luminance-only), every shift stage, limiter state, warning lamp, brake/throttle cue, and delta remains readable via brightness, position, shape, chevron, size, or sign/label — never hue alone. | `dgm_cvd_02/`, `dgm_cvd_03/` |
 | `DGM9` | — | **Temporal cleanliness:** `visual-review motion` and `diff` on consecutive frames confirm every pixel change is telemetry-driven — zero shimmer, crawling aliasing, bloom popping, or lazy-font late glyphs. | `dgm_motion/` + `diff` of any flagged pair |
+| `DGM10` | **DC** | **Optical & physics primary-source verification (`RESEARCH.md`):** Every optical, refractive, or physics constant (e.g., glass IORs, dispersion coefficients, mechanical/fluid equations) is verified against primary sources in `RESEARCH.md` (and `docs/specs/optics.md` when optical) before coding — zero mislabeled glass IORs or unverified textbook figures. | `RESEARCH.md` primary-source citations + `docs/specs/optics.md` & `mod.rs` constants |
+| `DGM11` | — | **Extreme car-spec math & sibling uniqueness (`RESEARCH.md`):** Fluid, generative, and procedural math is unit-tested across extreme car specs (`EngineMaxRpm` / `engine_max_rpm`, `NumCylinders` / `num_cylinders`, V12 high-RPM freeze limits, EV pole pairs, rotary engines) with zero NaN/Inf/freeze/overflow; and `RESEARCH.md` includes a sibling-uniqueness check against neighbouring catalog dashes so concepts never overlap. | Unit tests in `mod.rs` + `RESEARCH.md` sibling-uniqueness section |
+| `DGM12` | — | **Cockpit ↔ hood view-switch memory stability:** Repeated cockpit ↔ hood view switches keep memory usage stable with zero leaked allocations, unbounded per-switch buffers, or redundant 4K texture re-uploads. | `mod.rs` setup/asset caching inspection + view-switch test / bench notes |
+| `DGM13` | — | **Card-golden discipline (Verification Gate):** Committed Windows RTX card goldens (`tests/golden/images/*.png`) are never overwritten with Linux software-GPU (`lavapipe`) renders (which drift `0.5–0.8%` on near-black steps), and zero `tests/golden/images/*.actual.png` files remain before staging commits. | Adapter log (Windows DX12 RTX) + `git status --short tests/golden/images` showing zero `*.actual.png` |
 
 ## 5. Output Format
 

@@ -1,6 +1,6 @@
 ---
 name: kit-and-prebuild-reuse-gate
-description: Mandatory pre-Penpot and pre-cloud asset-forge inventory gate for FH6 WheelDash clusters. Inventories existing crates/fh6-kit shaders and modules, assets/clusters/<snake_name>/prebuild/ maps and sprites, tools/asset-forge/src/hero/ parts and materials, and shared fh6-clusters components (common/, housing.rs, review.rs including RACE_PAGE/LapTracker when present on main) before drawing boards or generating assets. Findings and yes/no only, never scores.
+description: Mandatory pre-Penpot and pre-cloud asset-forge inventory and asset-vetting gate for FH6 WheelDash clusters. Inventories existing crates/fh6-kit shaders and modules, assets/clusters/<snake_name>/prebuild/ maps and sprites, tools/asset-forge/src/hero/ parts and materials, and shared fh6-clusters components (common/, housing.rs, review.rs including RACE_PAGE/LapTracker when present on main), and vets prebuilt/ComfyUI textures at 1:1 for tiling, edges, and alpha fringes before shipping. Findings and yes/no only, never scores.
 ---
 
 # Kit & Prebuild Reuse Gate
@@ -12,14 +12,15 @@ Mandatory reuse inventory gate run **before** Penpot design (Step 2) and **befor
 | Moment | Gate | Output |
 |---|---|---|
 | Pre-Penpot (`CLUSTER_PROMPT.md` step 2, after `RESEARCH.md` & 5-golden inspection) | `KPR1`–`KPR5` | Reuse inventory section in `RESEARCH.md` |
-| Pre-cloud (`CLUSTER_PROMPT.md` steps 3–4, before `asset-forge`) | `KPR1`, `KPR4`, `KPR5` | `ASSETS.md` plan & `recipes/<snake_name>.rs` |
-| Closing review (`CLUSTER_PROMPT.md` step 10) & Panel (#4, #5) | `KPR1`–`KPR7` | `## Review findings` / `## Review panel` in `HANDOVER.md` |
+| Pre-cloud (`CLUSTER_PROMPT.md` steps 3–4, before `asset-forge`) | `KPR1`, `KPR4`, `KPR5`, `KPR8` | `ASSETS.md` plan & `recipes/<snake_name>.rs` |
+| Closing review (`CLUSTER_PROMPT.md` step 10) & Panel (#4, #5) | `KPR1`–`KPR8` | `## Review findings` / `## Review panel` in `HANDOVER.md` |
 
 ## 2. Rules
 
 1. **No Penpot or cloud asset generation until inventoried.** A thread must check every table below and record what applies before drawing boards or queuing `--lane cloud` jobs.
 2. **Reuse before building.** Never hand-roll WGSL approximations, duplicate `common/` widgets, or re-render prebuilt hardware/computed maps when the kit, `hero/`, or `prebuild/` already provides them. Any custom replacement requires a written technical justification (`KPR5`).
-3. **No scores or verdicts.** Answer each line `yes`, `no`, or `NOT ASSESSED` with exact file/module citations.
+3. **Never ship an asset on trust (`KPR8`).** Inspect every prebuilt or ComfyUI texture/sprite at 1:1 for seamless tiling, edge smoothness, and alpha fringes before shipping. Reject defective assets (e.g., jagged ribbons like `fuse_line`, non-tiling SDXL caustics, or streaky rev textures) and replace them with procedural or ray-traced `fh6-kit` shaders.
+4. **No scores or verdicts.** Answer each line `yes`, `no`, or `NOT ASSESSED` with exact file/module citations.
 
 ## 3. Canonical Repo Inventory
 
@@ -50,7 +51,7 @@ Check `crates/fh6-kit/src/lib.rs` and `crates/fh6-kit/src/shaders/` before propo
   - `hero_gear.rs` (`HeroGear`), `speed.rs` (`TabularSpeed`), `label.rs` (`micro_label`, `shy`, `logo_zone`, `metric`)
   - `tach.rs` (`TachArc`, `TachBar`, `TachChevron`, `LimiterCue`, `ChevronZones`)
   - `needle_dial.rs` (`NeedleDial`, `DialConfig`, `DialScale`, `DialMode`, `Afterimage`, `Lume`, `OperatingBand`)
-  - `bezel.rs` (`Bezel`, `BezelForm`, `BezelVariant`, `lit_rim`, `chamfer_level`, `level_alpha`, `octagon`)
+  - `bezel.rs` (`Bezel`, `BezelForm`, `BezelVariant`, `lit_rim`, `chamfer_level`, `on_screen`, `over_clear`, `level_alpha`, `octagon`)
   - `glass_plate.rs` (`GlassPlate`, `GlassVariant`, `squircle`, `dimming_pad`, `legibility_halo`)
   - `ribbon.rs` (`PathRibbon`, `RibbonStyle`, `arch_270`)
   - `seg7.rs` (`Seg7Digit`, `Seg7Number`, `Seg7Geometry`, `draw_speed`, `draw_scanlines`)
@@ -70,6 +71,7 @@ Check `crates/fh6-kit/src/lib.rs` and `crates/fh6-kit/src/shaders/` before propo
 | `KPR5` | Both | **Justified departures only:** Any new hero part/material, custom helper, or optical effect outside the existing inventory has a written technical justification in `RESEARCH.md` / `HANDOVER.md` (and new optical effects added to `docs/specs/optics.md` with source first). | `HANDOVER.md` + `docs/specs/optics.md` diff if touched |
 | `KPR6` | Closing | **Procedural fallback intact:** Every prebuild/recipe asset loaded in `mod.rs` has a clean fallback when `setup.assets` is `None`, and `cargo test -p fh6-clusters --test dash_gates` passes. | `mod.rs` fallback branches + `dash_gates` output |
 | `KPR7` | Closing | **Final code matches reuse plan:** Final `mod.rs` and `recipes/<snake_name>.rs` match the recorded inventory with zero orphaned helpers or unused prebuild files. | `mod.rs`, `recipes/<snake_name>.rs`, `ASSETS.md` |
+| `KPR8` | Pre-Cloud / Closing | **Asset quality vetting (never ship on trust):** Every prebuilt or ComfyUI texture/sprite is inspected at 1:1 for seamless tiling, edge smoothness, and alpha fringes before shipping; defective assets (e.g., jagged ribbons like `fuse_line`, non-tiling SDXL caustics, or streaky rev textures) are rejected and replaced with procedural or ray-traced `fh6-kit` shaders. | 1:1 asset tiles/inspection notes + `ASSETS.md` / `mod.rs` shader replacement |
 
 ## 5. Output Format
 

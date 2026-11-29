@@ -1,6 +1,6 @@
 ---
 name: automotive-hardware-parity
-description: Audits an FH6 WheelDash cluster against real-world automotive hardware, the five shipped golden benchmarks, and Drive reference photos. Requires side-by-side reference-vs-render and before/after sheets; checks silhouette, proportions, physical materials, typography, AMG MBUX and Retro house rules, and real-world state behavior. Use at Step 5 (direction check), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
+description: Audits an FH6 WheelDash cluster against real-world automotive hardware, the five shipped golden benchmarks, and Drive reference photos. Requires side-by-side reference-vs-render and before/after sheets; checks silhouette, proportions, envelope bounds, 4-digit power scaling, square emblem sizing, physical materials, typography, AMG MBUX and Retro house rules, and real-world state behavior. Use at Step 5 (direction check), Step 10 (closing review), and in the six-lead panel. Findings and yes/no only, never scores.
 ---
 
 # Automotive Hardware Parity
@@ -11,8 +11,8 @@ Audits hardware fidelity of an FH6 WheelDash cluster against `docs/DESIGN_BAR.md
 
 | Moment | Scope | Output |
 |---|---|---|
-| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`AHP1`–`AHP7`) | `## Direction check` in `HANDOVER.md` |
-| Closing review (`CLUSTER_PROMPT.md` step 10) | All lines (`AHP1`–`AHP10`) | `## Review findings` in `HANDOVER.md` |
+| Direction check (`CLUSTER_PROMPT.md` step 5) | Lines marked **DC** (`AHP1`–`AHP7`, `AHP11`) | `## Direction check` in `HANDOVER.md` |
+| Closing review (`CLUSTER_PROMPT.md` step 10) | All lines (`AHP1`–`AHP11`) | `## Review findings` in `HANDOVER.md` |
 | Six-lead review panel (`references/panel.md`) | Leads #1 (Design director), #3 (Research scout), #4 (Technical artist) | `## Review panel` in `HANDOVER.md` |
 
 ## 2. Rules
@@ -39,10 +39,14 @@ $VR sheet mockups/<Name>/02_mid_cruise_crop.png <sibling_crops...> --labels "<Na
 $VR sheet mockups/_before/<Name>/02_mid_cruise.png mockups/<Name>/02_mid_cruise.png --labels "Before|After" --out mockups/<Name>/review/ahp_before_after.png
 $VR diff mockups/_before/<Name>/02_mid_cruise.png mockups/<Name>/02_mid_cruise.png --labels "Before|After" --out mockups/<Name>/review/ahp_diff
 
-# 4. Geometry, tick, and colour measurements
+# 4. Geometry, tick, emblem, and colour measurements
 $VR tiles mockups/<Name>/02_mid_cruise.png --view cockpit --out mockups/<Name>/review/ahp_tiles
 $VR unwrap mockups/<Name>/02_mid_cruise.png --center <CX,CY> --radius <IN,OUT> --anchor cockpit --out mockups/<Name>/review/ahp_unwrap.png
 $VR probe mockups/<Name>/02_mid_cruise.png --view cockpit
+
+# 5. Square fine-lettering emblem sizing check (e.g. Toyota ordinal via --car)
+cargo run --release -p preview-export -- --cluster <Name> --car <TOYOTA_ORDINAL>
+$VR tiles mockups/<Name>/02_mid_cruise.png --view cockpit --zoom 3 --out mockups/<Name>/review/ahp_emblem_3x
 ```
 
 Also collect the single `cold-reviewer` pass (`fh6-visual-review` §5 step 3) with neutral `R1..Rn` reference photos beside `A.png` (logo masked) in both left/right orders.
@@ -61,6 +65,7 @@ Also collect the single `cold-reviewer` pass (`fh6-visual-review` §5 step 3) wi
 | `AHP8` | — | **Real-world state behavior:** Shift strips, operating bands, warning lamps, and limiter states match real hardware thresholds and sequencing (e.g., GT7 shift strip stays dark until the 93% alert threshold then switches cleanly to red; Motorsport LEDs fill in hardware order). | Sequence frames (`00..59`) + `01..04` crops + `mod.rs` state logic |
 | `AHP9` | — | **Clean free-roam & missing-telemetry fallback:** Race, lap, or unverified slots fall back cleanly in free roam to verified telemetry (trip, boost, power, G, derived ratios labelled `MODEL`) — zero dash-filled dead boxes (`---`), stale zeroed timers, or hardcoded fake numbers. | `01..04` crops + `crates/fh6-clusters/tests/dash_gates.rs` / `mod.rs` audit |
 | `AHP10` | — | **Before/after regression check:** Side-by-side `visual-review sheet` and `diff` against `mockups/_before/<Name>/` confirm the before render's named main failure is gone and nothing the before did better was lost. | `ahp_before_after.png`, `ahp_diff/`, named before failure |
+| `AHP11` | **DC** | **Envelope bounds, 4-digit power scaling & square emblem sizing:** Every layout element stays strictly inside the actual cluster envelope before Penpot export (never overflows the `1440×560` cockpit or `1760×400` hood envelope); 4-digit power (`1000+ HP`) fits cleanly without clipping or overlapping neighbours; fine-lettering square brand emblems (e.g., Toyota) tested in the logo zone remain legible rather than collapsing to `~15 px` tall. | Penpot / `Geom` envelope unit test + `1000+ HP` readout crop + `ahp_emblem_3x/` Toyota emblem crop |
 
 ## 5. Output Format
 
