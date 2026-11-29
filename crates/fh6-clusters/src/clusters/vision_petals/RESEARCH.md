@@ -31,22 +31,22 @@ What makes the benchmark recognisable:
 
 ## 2. Reference photos
 
-No image bytes came back: WebFetch returned a server error for each of the five direct image URLs tried (rows 1, 3, 4, 5, 9), so the folder holds `SOURCES.md` only. Step 1 should save rows 1, 4, 5, 7 and 9 from a browser.
+Pre-research saved no image bytes. A later fetch pass (Drive `FETCHED.md`, 2026-11-28) saved rows 1, 3, 4, 5, 10 and 12; the dash thread checked all six on 2026-11-29 (section 11). Rows 7 and 8 are pages of a PDF and row 9 an SVG: still by URL only.
 
 | # | What it shows | URL | Saved to Drive |
 |---|---|---|---|
-| 1 | Apple press image of the Breathe screen, watchOS 3 | https://www.apple.com/newsroom/images/product/os/watchos/standard/watchos3_breathe_inline.jpg.large.jpg | no (fetch failed) |
+| 1 | Apple press image of the Breathe screen, watchOS 3 | https://www.apple.com/newsroom/images/product/os/watchos/standard/watchos3_breathe_inline.jpg.large.jpg | yes, `ref_01_apple_press_image_breathe.jpg` |
 | 2 | Apple's downloadable Breathe press assets (zip) | https://www.apple.com/newsroom/images/product/os/watchos/standard/WatchOS3-Breathe.zip | no (archive) |
-| 3 | MacRumors photo of the Breathe flower on the Watch | https://images.macrumors.com/t/j6OrSh9Q5m5owepU_0-BGprVTvE=/1600x/article-new/2016/06/watchos3_breathe.jpg | no (fetch failed) |
-| 4 | The six-circle rebuild animated (open and close, turn) | https://css-tricks.com/wp-content/uploads/2017/11/apple-watch-breathe.gif | no (fetch failed) |
-| 5 | Screen recording of Vision Pro Mindfulness, credited to Apple | https://techcrunch.com/wp-content/uploads/2024/01/RPReplay_Final1706721157.gif | no (fetch failed) |
+| 3 | MacRumors photo of the Breathe flower on the Watch | https://images.macrumors.com/t/j6OrSh9Q5m5owepU_0-BGprVTvE=/1600x/article-new/2016/06/watchos3_breathe.jpg | yes, `ref_03_macrumors_photo_breathe_flower.jpg` |
+| 4 | The six-circle rebuild animated (open and close, turn) | https://css-tricks.com/wp-content/uploads/2017/11/apple-watch-breathe.gif | yes, `ref_04_six_circle_rebuild_animated.gif` |
+| 5 | Screen recording of Vision Pro Mindfulness, credited to Apple | https://techcrunch.com/wp-content/uploads/2024/01/RPReplay_Final1706721157.gif | yes, `ref_05_vision_pro_mindfulness_screen.webp` |
 | 6 | Video of the visionOS 2 petals following the breath | https://cdn.macstories.net/mindfunless-1726496477336.mp4 | no (video) |
 | 7 | Patent FIG. 3: indicator 318a to 318c and elements 320 (six and eight elements) | https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11069255 | no (PDF page) |
 | 8 | Patent FIG. 4: the grow and shrink sequence, indicators 424a to 424e | same PDF | no (PDF page) |
 | 9 | Seed of Life line figure | https://mathworld.wolfram.com/images/eps-svg/SeedofLife.svg | no (fetch failed) |
-| 10 | A six-petal rosette in a real mosaic floor (Herod's palace) | https://commons.wikimedia.org/wiki/File:Mosaic_floor_from_a_bathhouse_in_Herod%27s_palace_-_Google_Art_Project.jpg | no |
+| 10 | A six-petal rosette in a real mosaic floor (Herod's palace) | https://commons.wikimedia.org/wiki/File:Mosaic_floor_from_a_bathhouse_in_Herod%27s_palace_-_Google_Art_Project.jpg | yes, `ref_10_six_petal_rosette_mosaic.jpg` |
 | 11 | Overlapping circles grid figures (rosette families) | https://en.wikipedia.org/wiki/Overlapping_circles_grid | no |
-| 12 | YouTube still of the watchOS 3 Breathe demo | https://i.ytimg.com/vi/fHIIxZ0PW9w/maxresdefault.jpg | no |
+| 12 | YouTube still of the watchOS 3 Breathe demo | https://i.ytimg.com/vi/fHIIxZ0PW9w/maxresdefault.jpg | yes, `ref_12_youtube_still_watchos_3.jpg` |
 
 Drive `references` folder: https://drive.google.com/drive/folders/1amdBgHG9WRPwdpXzqlIZ-6ZpEvr9vV0M (inside `vision_petals`, https://drive.google.com/drive/folders/1uigH3qoNBQw13OJ66xyohICsWYAf7KXb).
 
@@ -211,3 +211,111 @@ LIBRARY GAP: a Blender bake of one petal blank's normal and thickness maps, 4096
 - Wolfram MathWorld, "Seed of Life": https://mathworld.wolfram.com/SeedofLife.html ; Wikipedia, "Overlapping circles grid": https://en.wikipedia.org/wiki/Overlapping_circles_grid
 - Y. Lu, C. Miniatura and B.-G. Englert, "Average transmission probability of a random stack", arXiv 0907.5557 (2009), eq. 4: https://ar5iv.labs.arxiv.org/html/0907.5557 ; G. G. Stokes, "On the intensity of the light reflected from or transmitted through a pile of plates", Proc. R. Soc. 11, 545 (1862): https://scilit.net/publications/e67bf003068afab513ba74795814ef16
 - `docs/specs/optics.md` §1 (sapphire R₀ 0.0770), §2 (smooth union), §4 and §8 (contact model, one face), §6 (Beer-Lambert)
+
+## 11. Step 1 by the dash thread (2026-11-29)
+
+The dash thread read sections 1 to 10 against their sources and the six saved photos, and extends them here. Sections 1 to 10 are kept as written; where this section differs, this section wins.
+
+### 11.1 What the photos settle
+
+| Point | Finding | Label and source |
+|---|---|---|
+| B2, circle count | The shipped watchOS 3 flower shows **8** circles in Apple's own press stills (ref 1, ref 12) and in the MacRumors photo (ref 3). The rebuild's 6 is the rebuild's. | **Cited**, Drive `ref_01`, `ref_03`, `ref_12` |
+| B5 / B7, overlap light | On the shipped Watch the overlaps are **lighter**, and the middle is lightest. Probe of `ref_12` (sRGB decoded to relative luminance): a single circle at the outer edge 0.55 to 0.70, a double overlap 0.75, a triple 0.83, the middle 0.86. So the Watch adds light where circles overlap (the rebuild's screen blend is faithful to it), and the patent's "darker where they overlap" is the patent's alternative embodiment. | **Computed** from `ref_12` (Pillow, `python -I`, scratch only); the patent text as cited in B5 |
+| B9, Vision Pro | The flower is a sphere of many thin petals (ref 5: well over a hundred), coloured blue to yellow across it, over a dimmed landscape. Apple's WWDC24 session "Design great visionOS apps" uses it as its example of a key moment: a gentle pulse that asks you to breathe, and an expansion that gives a sense of life to the scene. | **Cited**, Drive `ref_05`; Apple WWDC24 session 10086, https://developer.apple.com/videos/play/wwdc2024/10086/ |
+| B4, turn amount | Still unconfirmed from Apple: stills cannot show it and Apple's video was not reachable. The rebuild turns 180° for 6 circles (ref 4), which is the brief's 360° ÷ N law at N = 2, not at N = 6. Our law (a turn of one petal pitch, so the figure ends on its own symmetry) stays **Our reading**. | Drive `ref_04` |
+| Watch circles as glass | Nothing in the Watch is glass: its circles are flat light. The glass, a petal per gear, and darker overlaps are this dash's own (B5's patent wording happens to match glass). | Our reading |
+
+**Departure (D1): darker overlaps, not lighter.** The petals are clear sapphire over a light, so stacked petals pass less of it (section 12). The Watch's lighter overlaps would need the petals to be light sources, which breaks the family's "light lives under the glass". The visual review checks that the figure still reads as Apple's flower by its outline (one disc closed, a ring of equal circles open, turning as it opens), not by the sign of its overlaps.
+
+### 11.2 Five-golden inspection (DESIGN_BAR §1)
+
+Read on 2026-11-29 from `tests/golden/images/`.
+- `LiquidGlass` (02, 03): the bar for this family. Clear domes show only their rims (one thin line plus a shorter inner one) on black; numerals sit in black cores under clear domes and read white; the strip strobe is the only flash; static labels are dim. Take: black core under the gear, thin rims, light under glass, one strobing strip. Avoid: its rod-and-cabochon row and its two capsules (sibling look).
+- `PorscheAnalog` (02): rendered hardware depth carries the realism. Take: every physical part must read as an object, here as optics rather than metal.
+- `BoschDdu` (03): tabular figures, strict alignment, a strip that fills in hardware order. Take: speed in fixed cells, beads that fill outside-in on exact thresholds.
+- `Gt7HoodPro` (hood 02): dark until alert, keyline legibility, no box. Take: beads dark below the alert band, no backing panel.
+- `RetroCyber` (02): a real light source with ghosting. Take: the lesson that a light source must read as a source (our light under the petals must read as light passing through glass, not as paint).
+- `VisionSpatialGlass` on main is still the scaffold, so there is no merged Apple Vision or Abstract sibling to hold against yet.
+
+### 11.3 Sibling uniqueness (DGM11)
+
+| Sibling | What it is | How VisionPetals differs at thumbnail size |
+|---|---|---|
+| `LiquidGlass` | drops over a rev rod, two capsules, a gear dome | no rod and no capsules: one round flower of N equal circles round the gear, a tach arc round it |
+| `ApertureNine` | blades round a centre | full overlapping circles, not blades; the count is the gear, not fixed |
+| `KaleidoscopeMirror` | mirrored sectors, twice the gear | no mirror wedges; circles whose overlaps show depth |
+| `LiquidMorph` | drops that merge by smooth union | petals never share a blob group, so they never merge; each keeps its full round outline |
+| `VisionSpatialGlass` | stacked panes with parallax | one flat rosette, parallax only 2 and 4 px per g |
+| `GoldenAngle`, `FaradayMandala`, `CymaticResonanceField` | phyllotaxis dots, a liquid-metal mandala, Chladni figures | glass circles with rims and darker overlaps, not dots, metal or nodal lines |
+
+### 11.4 Pre-flight charts (DGM15): the opening across engines
+
+d ÷ R = clamp((rpm − idle) ÷ (shift − idle), 0, 1), shift = 0.97 × max (**Computed**, scratch script, inputs in the table):
+
+| Engine (idle, max) | 1500 rpm | 2500 | 4000 | half way | shift | upshift at rpm ratio 0.65 / 0.75 / 0.85 |
+|---|---|---|---|---|---|---|
+| 4-cyl (800, 7000) | 0.12 | 0.28 | 0.53 | 3795 rpm | 6790 | 0.60 / 0.72 / 0.83 |
+| V8 (700, 7500) | 0.12 | 0.27 | 0.50 | 3988 | 7275 | 0.61 / 0.72 / 0.83 |
+| V12 (900, 9000) | 0.08 | 0.20 | 0.40 | 4815 | 8730 | 0.61 / 0.72 / 0.83 |
+| Rotary (1000, 9000) | 0.06 | 0.19 | 0.39 | 4865 | 8730 | 0.60 / 0.72 / 0.83 |
+| Diesel (750, 4500) | 0.21 | 0.48 | 0.90 | 2558 | 4365 | 0.58 / 0.70 / 0.82 |
+| EV (0, 16000, one gear) | 0.10 | 0.16 | 0.26 | 7760 | 15520 | no gear change |
+
+- The opening is the car's own scale for every engine, and an upshift closes the flower by 15 to 42%, never to idle, so the new petal unfolds into a half-open flower.
+- **Cruise in a high gear is nearly closed:** an eighth gear at 1500 rpm on the V8 is d = 0.12 R, so eight petals lie within 13 px of each other. That state shows a tight ring of rims round the core, and the visual review must look at it (an extra state, section 13).
+- No emitter, particle or fluid is drawn, so there is no aliasing chart: the figure is N analytic circles. GPU budget: section 13.
+
+### 11.5 Telemetry check
+
+Every input is a verified field of `fh6_kit::Signals`: `rpm`, `idle_rpm`, `max_rpm`, `shift_rpm`, `rpm_rate`, `rpm_fraction`, `shift_fraction`, `gear`, `throttle`, `speed`, `unit`, `g_lat`, `g_long`. The undecoded options of section 5 (cylinders for the EV test, the lap summary, rumble glints) are not used: the EV is known by its one gear and idle 0 (section 6), and the lap and rumble options are dropped (they move the figure for reasons other than the revs).
+
+## 12. The light through the petals, as the kit draws it
+
+The kit's glass layer adds each piece's change of the scene: a pixel under k pieces of one layer shows B + Σ (L_i − B), where L_i is what piece i alone would show over B (`shape.wgsl`, `optic_glass` returns `value − here`, blended additively; read 2026-11-29). So every petal's rim shows wherever it lies (the petals stay separate pieces), but the light the stack passes is first order in each petal's loss, 1 − k(1 − T₁), not T₁^k.
+
+The dash therefore splits a petal's two faces between two exact tools (**Our reading**, added to `docs/specs/optics.md` as "Stacked floating pieces" before it is used):
+- **The underside**, the face towards the light across an air gap, is a multiply by (1 − R₀) per petal, drawn under the glass. Multiplies compound exactly, so this face passes (1 − R₀)^k under k petals.
+- **The top face**, with the bend, the absorption and the rims, is the kit's optical glass, one face per piece (the contact model, optics §4 and §8): T₁ = (1 − R₀) e^(−σℓ).
+
+Under k petals the light is B (1 − R₀)^k (1 − k(1 − T₁)) (**Computed**, R₀ = 0.0770 for sapphire from optics §1 [S1], σ = 5.10 × 10⁻⁴ px⁻¹ from the token clarity 0.96 over 80 px, ℓ = 16 px):
+
+| k | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| this dash | 0.845 | 0.708 | 0.587 | 0.480 | 0.387 | 0.305 | 0.171 | 0.069 |
+| exact two faces, T₂^k (no interreflection) | 0.845 | 0.714 | 0.603 | 0.510 | 0.431 | 0.364 | 0.260 | 0.186 |
+| kit pieces alone | 0.915 | 0.831 | 0.746 | 0.662 | 0.577 | 0.493 | 0.324 | 0.155 |
+| Stokes pile of plates (section 4) | 0.857 | 0.750 | 0.666 | 0.600 | 0.545 | 0.500 | 0.428 | 0.375 |
+
+- One petal is exact (0.845 = T₂). Two and three petals, which is every depth seen outside the core once the flower is a third open (lit-share check below), are within 0.6 and 1.6 points of T₂^k, and the step from one depth to the next is 12 to 14 points, so the depths read.
+- The kit alone would give steps of 8 points, too faint to read the rosette on OLED; that is why the underside multiply is there.
+- **Departure (D2): no cap at six.** Depth 7 to 10 is seen outside the core only while the flower is nearly closed in gears 7 to 10 (d < 0.35 R); there the stack is darker than the brief's capped T^6 (down to 0.07 at depth 10). The cap guarded against grey; on OLED black with no frost a deep stack is dark light, not grey, and it sits against the black core. The visual review checks the near-closed high-gear state for murk.
+- "Two petals pass the square of one" holds exactly for the underside multiply (unit test) and within 0.6 points for the whole drawn stack (unit test).
+
+Lit share by depth outside the core (r > 95), sampled on a 3 px grid (**Computed**): N = 6 at d = R: 57% one petal, 42% two, 0.6% three; N = 10 at d = R: 23%, 37%, 35%, 6% for 1 to 4; N = 10 at d = 0.1 R: depths 1 to 10, 15% at depth 10.
+
+## 13. Plan for the board (the board decides; the zone table in `mod.rs` follows it)
+
+Local 4K px round the anchor, y down, kit angles clockwise from 3 o'clock. Cockpit envelope x −720..720, y −320..240.
+
+| Zone | Where | Size | Glass | Holds |
+|---|---|---|---|---|
+| Light under the flower | union of the petal discs | – | – | the palette's primary, floor plus throttle |
+| Petals (rank 4) | centres d from (0, −20), petal i at −90° − 360° i ÷ N plus the turn ψ | R 110 | flat-topped section: rise 14, bevel 22, base 4 | nothing: the light under them |
+| Core (rank 1 base) | (0, −20) | r 96, black at 0.92 | – | covers the petals' middles |
+| Gear lens (rank 1) | (0, −20) | r 100 | dome, second glass layer | the gear, Saira Condensed 700 |
+| Beads (rank 1) | y −298, x −366..366 | 10 domes, r 14 | dome, first layer | the shift lights, outside-in |
+| Tach arc (rank 3) | r 248 round (0, −20), 150° to 390° | 6 wide | – | rpm fill and redline; numerals at r 282 outside the bead row |
+| Speed (rank 2) | (440, −20) | cap 96 | – | Saira 500 tabular (the family weight; the brief's 300 is too thin for the glance gate) |
+| G lens (rank 4) | (−440, −20) | r 56 | dome | the G-dot |
+| Logo zone (rank 5) | (−440, 110) | 240 × 48 | – | the car's logo or the custom name |
+
+Two glass layers: the petals, beads and G lens in the first; then the black core and the gear; then the gear lens alone in the second. Petal rims would otherwise cross the gear numeral at d = R, where every petal passes through the middle. States for the board and the review: the four review states, plus gears 1, 2, 3, 6 and 10 at d = R, and the near-closed eighth gear (d = 0.12 R).
+
+## 14. Kit & Prebuild Reuse Gate (pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/vision_petals/prebuild/manifest.json` does not exist; `PREBUILD.md` (line 25) says this dash reuses the `liquid_glass` studio plate (seed 77203) and that its petal lens is optical glass computed from the outline. The Drive `vision_petals\` folder holds only `references\`.
+- `KPR2`: yes. Kit mapping: `OpticalGlass` with `Piece::circle(..).section(..)` (petals), `Piece::circle(..).dome(..)` (gear lens, beads, G lens), `LayerOptions::glass(0.0)` twice, `BlendMode::Multiply` (the underside face, section 12), `LayerOptions::bloom()` (beads, gear on the limiter), `Shape::arc` and `TickRing` (tach), `Spring`, `Hysteresis`, `Tween` and `Strobe` (motion), `logo::draw` (logo zone), `optics::{normal_reflectance, absorption_coefficient, Profile}` (unit tests and the multiply's factor). No fluid, particles, mesh, pool or scrim.
+- `KPR3`: yes. `common::{ShiftLights, VirtualLight}`, `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::shift::LimiterCue`; `review::sequence_frame` for the motion check. No housing (`housing.rs` has none for this dash). No race page: the dash shows no lap data.
+- `KPR4`: planned. The recipe calls the hero library and follows the `liquid_glass` recipe's pattern rather than reusing its plate: CLUSTER_PROMPT asks for a bespoke ComfyUI and a bespoke Blender asset, so this dash makes its own calm room (section 8's first two LIBRARY GAP lines) instead of reusing seed 77203.
+- `KPR5`: one departure, written up: the stacked-floating-pieces rule (section 12), added to `docs/specs/optics.md` with its source before use. The petal blank's normal and thickness bake (section 8, third LIBRARY GAP) is not needed: the petal is the kit's flat-topped section computed from its outline.
