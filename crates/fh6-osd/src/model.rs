@@ -1160,6 +1160,44 @@ mod tests {
     }
 
     #[test]
+    fn weather_row_hides_when_cluster_or_view_lacks_weather_while_choice_persists() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Weather)
+        };
+
+        cfg.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+        cfg.weather = WeatherMode::Rain;
+        assert!(has_row(&cfg, &edit));
+
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_ne!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.rows, "stepping away from Superscreen removes the Weather row");
+        assert!(!has_row(&cfg, &edit));
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice is unchanged");
+
+        cfg.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+        assert!(has_row(&cfg, &edit));
+
+        let e = adjust(RowId::EditView, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(edit.view, View::Hood);
+        assert!(e.rows, "switching to Hood view updates rows");
+        assert!(!has_row(&cfg, &edit), "Hood dash lacks weather, row hidden");
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice remains unchanged");
+    }
+
+    #[test]
     fn housing_row_follows_the_edited_dash_and_toggles_its_choice() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
