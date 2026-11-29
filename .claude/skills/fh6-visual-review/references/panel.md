@@ -1,6 +1,8 @@
 # The six-lead review panel
 
-TJS, 2026-11-28: "where is the 6 review panel gone for every dash so I don't need to babysit". Every dash runs this panel at its closing review (`CLUSTER_PROMPT.md` step 10), on the final build and after the handover draft, before it merges (`AGENTS.md` rule 16). At the direction check it may run too (pre-approved), on the first build.
+TJS, 2026-11-28: "where is the 6 review panel gone for every dash so I don't need to babysit". Every dash runs this panel at its closing review (`CLUSTER_PROMPT.md` step 10), on the final build and after the handover draft, before it merges (`AGENTS.md` rule 16). It also runs at the direction check, on the first build (TJX, 2026-11-29: "a review panel with all the skills it needs so i dont need to intervene, check past clusters for the quality i aexpect"). Between those two points the dash orchestra sends milestone reviews (see "Milestone reviews" below).
+
+**Past clusters are the bar.** Every reviewer reads [tjx-verdicts.md](tjx-verdicts.md), TJX's own words on the renders TJX loved and rejected, and answers its lines TV1 to TV6 after the lines of its role.
 
 ## Who
 
@@ -21,7 +23,8 @@ Give each reviewer this, with the brackets filled in and nothing else changed:
 
 > You are the [reviewer] on a six-reviewer panel for the dash [Name] (catalog row [n], family [family]) in the FH6 WheelDash repo at [repo root]. Read `AGENTS.md`, `SKILLS.md`, `docs/DESIGN_BAR.md`, `program/phases/07-cluster-factory/CLUSTER_PROMPT.md` and `program/phases/07-cluster-factory/AGENTS.md`, and your lead's section of `AGENTS.md`. Load the skills listed for your role (`Loads`). Review only your lead's mandate: [mandate from the table above].
 > Look at: the module `crates/fh6-clusters/src/clusters/[snake_name]/` (`RESEARCH.md`, `spec.md`, `README.md`, the `HANDOVER.md` draft), `mockups/[Name]/` (the states, the cockpit composites, the crops, `sequence/`, `review/`), `assets/clusters/[snake_name]/`, `tools/asset-forge/src/recipes/[snake_name].rs` and `docs/handover-shots/cluster-[snake_name]-*.png`.
-> 1. Answer each of these lines yes, no, or NOT ASSESSED (with reason), with its evidence (a file and line, an image path and the place in it, or a command and its output): [closing lines, V lines, and skill checklist lines from the table].
+> Hold it against the past clusters: the five shipped goldens of `docs/DESIGN_BAR.md` §1 and TJX's verdicts in `.claude/skills/fh6-visual-review/references/tjx-verdicts.md`.
+> 1. Answer each of these lines yes, no, or NOT ASSESSED (with reason), with its evidence (a file and line, an image path and the place in it, or a command and its output): [closing lines, V lines, and skill checklist lines from the table], then TV1 to TV6 of `tjx-verdicts.md`.
 > 2. Then list every other finding in your mandate: what is wrong, where, the evidence, and the smallest fix.
 > Findings and yes/no answers only: no scores, ratings, grades, severity labels and no overall verdict. Look once; you will not be asked again. Judge detail on 1:1 crops (`cargo run --release -p visual-review -- tiles` or `crop`), never on a downscaled 4K frame. Read-only: edit, stage and commit nothing, and run no GPU job (no `preview-export`, goldens or app); `visual-review`, `cargo check`, `cargo clippy` and `cargo test -p fh6-clusters --test dash_gates` are allowed. If you find nothing, say "nothing found".
 
@@ -35,3 +38,11 @@ When all six have answered, start one more fresh agent with every finding and an
 - Never run the panel again to get a different answer, and never reword a brief: that is the critic loop `AGENTS.md` rule 12 forbids. A redesign after a no-go is a new review point, with a new panel.
 - Write `## Review panel` in the handover: for each reviewer, its yes/no answers and findings (short), the checker's answer to each, and what was done.
 - Post `REVIEW PANEL <Name>` in your thread: how many findings, how many confirmed, and whether each was fixed or reported. Then merge (`AGENTS.md` rule 16).
+
+## Milestone reviews
+
+TJX, 2026-11-29: "create an orchestra for them so they never stop". The dash orchestra (a scheduled task on the PC, every 30 minutes; its ledger and notes are in `%USERPROFILE%\Documents\Dash_Tools\dash-chain\`) keeps every dash thread moving. When a dash has a new render, board export or sequence since its last review, at most once every 90 minutes per dash, it runs a two-reviewer milestone review:
+- the `cold-reviewer` agent, with the neutral, logo-masked packet of `method.md`;
+- one fresh **quality reviewer**. It loads `fh6-hmi-design-rules`, `fh6-visual-review`, `design:design-critique`, `automotive-hardware-parity`, `optical-oled-physics-audit` and `driver-glance-and-motion-audit`, compares the work at 1:1 with the five goldens and `tjx-verdicts.md`, and answers TV1 to TV6 with findings.
+
+It sends the findings to the dash's thread as `ORCHESTRA REVIEW <Name>`. The thread fixes each finding it accepts, or writes why not, in its next update and in its handover. Each milestone is a new review point with the same fixed briefs, so this is not the critic loop `AGENTS.md` rule 12 forbids. It never replaces the dash's own direction check or the full panel at the direction check and the close.
