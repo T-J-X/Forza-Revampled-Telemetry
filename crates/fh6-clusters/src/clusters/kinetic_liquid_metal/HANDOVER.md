@@ -2,37 +2,32 @@
 
 Draft: filled in as the thread works. Sections still to come are listed at the end.
 
+The thread resumed on 2026-11-29 after the pause of 28 November. The direction moved on 28 November (08:52) from the mercury-in-glass thermometer to the oil-slick chrome blob, so the thermometer's first build, its end caps and its frozen expectations (written 06:55 UTC on 28 November) are retired: the code was rewritten from the new Penpot boards, and this direction check is the blob's.
+
 ## Direction check
 
-### Frozen expectations (written 2026-11-28 06:55 UTC, before the round's render, the first one on the PC's GPU with the Blender end caps, was opened)
+### Frozen expectations (written 2026-11-29 08:50 UTC, before any render of the blob build was opened)
 
-The first build's lavapipe renders (v1, posted 06:45 UTC) were already looked at while fixing the gear's crack, so they are not the round's render. The direction check reviews the next render: the same code on the PC's card with `end_cap.png`.
+Rank order (fh6-hmi-design-rules 3): (1) the gear on the glass boss and the eleven shift beads, (2) the speed digits at the right, (3) the tach thread in its track and its tip, (4) the drop of liquid metal with its oil film, the G figures, slip and the brake column, (5) the track plate, the collar, the etched ticks and numerals, the labels and the logo.
 
-Rank order (fh6-hmi-design-rules 3): (1) the gear inside the ampoule and the eleven shift beads, (2) the speed digits, (3) the mercury thread and its meniscus (the tach), (4) the mercury pool, the test-tube pedals, the G vial, slip and longitudinal G, (5) the glass, the etched scale and numerals, the end caps, the labels and the logo.
-
-Feature inventory of the real instrument (from `RESEARCH.md`), each with the tolerance the render must meet:
+Feature inventory of the benchmark (the real objects in `RESEARCH.md`), each with the tolerance the render must meet:
 
 | # | Feature | Reference | Tolerance |
 |---|---|---|---|
-| 1 | A thin bright mercury thread in a sealed glass bore; the reading is the end of the thread | lens-front thermometer (US1819919) | the thread is a continuous bright line from idle to the current rpm; its end within 1° of the rpm's angle on the scale |
-| 2 | The reading face of the tube is a lens that magnifies the thread | US1819919, US1590613 | the channel's glass visibly widens the thread compared with the bare capillary (its seen width at least 1.3× the 18 px bore) |
-| 3 | A colour stripe behind the bore, reflected by the mercury so the thread looks coloured | US1819919 | the thread's bands carry the palette primary, never pure grey; `probe` hue of the thread within 30° of the primary's hue |
-| 4 | Etched graduations, longer every tenth, numbered beside the tube | the lab instrument; OIML R 7 | a mark every 500 rpm, the 1,000 rpm marks longer, numerals 1 to 8 inboard of the channel, upright |
-| 5 | A convex mercury meniscus | contact angle 140° | the thread's end is a rounded cap, not a flat cut or a point; cap height about 0.47 of the bore's half width |
-| 6 | Mercury is a mirror of measured strength | R₀ 0.779, rising to 1 at grazing | the thread, the beads and the pool show light and dark bands of a studio, never a flat grey fill; brightest at the edges of the thread |
-| 7 | A spirit-level vial whose bubble sits at the highest point | spirit level | the bubble moves toward the side the free surface rises; in `04_drift_braking` (−0.96 g) visibly off centre, in `02_mid_cruise` near centre |
-| 8 | The free surface tilts by atan(a_lat ÷ (g + a_vert)) | hydrostatics | `04_drift_braking`: pool surface at 44° ± 5° (rising on the side away from the turn), `02_mid_cruise` within 5° of level |
-| 9 | Borosilicate glass, clear | DURAN / BOROFLOAT, n_d 1.47 | no tint, frost or fill inside the glass; thin rims only; the gear under the dome magnified a little, not distorted past reading |
-| 10 | Machined end caps where the tube is sealed | lab manometers | two caps at the channel's ends with a recessed dark face, a bright chamfer ring and a darker outer ring, visible without zoom |
+| 1 | A star-shaped drop whose point count is the mode the engine drives | Dong et al. (star modes), Ma and Burton (star-shaped Leidenfrost drops) | the review car has no cylinder count, so the virtual-four ladder applies: 3 points at `01_idle` (900 rpm), 9 at `02_mid_cruise` (5200), 13 at `03_redline_strobe` (8680), 11 at `04_drift_braking` (7100), counted on the outline |
+| 2 | Liquid metal is a mirror of measured strength, not grey paint | conductor Fresnel, mercury R₀ 0.78 → 1 at grazing | the drop shows light and dark bands of a studio, a bright softbox reflection and dark reflections, never a flat fill; its edge is brighter than its centre on the lit side |
+| 3 | An oil film on the metal shows interference colour, pastel by physics | Airy sum on mercury (optics.md §9): R 0.60–0.79 per channel | `probe` on the drop finds hues that vary across it (bands), with low saturation; no saturated rainbow; colour only on the drop and thread |
+| 4 | The film drains down the felt gravity (Jeffreys) | h = √(μ s ÷ (ρ g t)) | in `04_drift_braking` the bands run across the drop sideways (felt gravity leans 44°); in `02_mid_cruise` they run mostly top to bottom |
+| 5 | The drop leans with the hydrostatic tilt | tan θ = a_lat ÷ (g + a_vert) | `04_drift_braking` (−0.96 g): the drop bulges toward one side visibly; `02_mid_cruise` (0.18 g): nearly symmetric |
+| 6 | The metal stays round the glass boss (non-wetting, 140°) | Young–Laplace lip | metal touches the collar on every side in every state; no black gap between drop and collar |
+| 7 | The limiter: tension falls, points finger and pinch off satellites | Eaker et al. fingering, Rayleigh–Plateau | `03_redline_strobe` (held from the start): longer, split points and round satellites beyond the crests; drips between the thread's tip and the drop |
+| 8 | The tach is a thread of the same metal in a track | the lab instrument's reading at the thread's end | the thread starts at 150° and ends at the rpm's angle within 1°: `02_mid_cruise` at 150 + 240 × 5200 ÷ 8700 = 293.4°; tip rounded |
+| 9 | Etched graduations, longer every 1000 rpm, numerals inboard | lab instrument; OIML R 7 | a tick every 500 rpm, numerals 1 to 8 at r 192, upright; from the shift point on, numerals and a hairline in the shift colour |
+| 10 | Sessile beads, dark until their thresholds, coalescing at the shift point | sessile Young–Laplace; inertial coalescence | `01_idle`, `02_mid_cruise`: all dark (small, dark); `04_drift_braking`: some lit outside-in; `03_redline_strobe`: one bar in the shift colour |
+| 11 | The machined track and collar read as hardware | Blender plate | a blasted dark track with lit bevel edges and a collar with a bright chamfer, visible in the full frame without zoom, under 0.20 luminance |
 
 Key frames of the sequence: the limiter is reached at frame 29 or 30, the strobe runs 30 to 41, the gear changes at 42.
 
 Blur levels: the tool's defaults (glance 960x540 at sigma 1.5, squint at its default), the same at the closing review.
 
-TJX's rejection patterns to check against named crops: (a) it looks nothing like the real instrument (for a concept dash, the benchmark); (b) faint textures on vector shapes, or materials that show only at 2x zoom; (c) one slab with blobs stuck on, or a backing panel the real instrument does not have; (d) flat modern widgets instead of the "2027 future" bar; (e) murky, tinted or frosted glass.
-
-### Pre-board look (written 2026-11-28 07:20 UTC from the lavapipe `02_mid_cruise_cockpit.png` with `end_cap.png`, its mirror `review/dc_02_mirrored.png` and its luminance view `review/dc_cvd/02_mid_cruise_cockpit_luminance.png`)
-
-TJS restated on 28 Nov at 07:08 that Penpot comes before code. This dash's code was written before its board, so the direction check proper waits for the Penpot page, and the render it reviews is the one after the code is brought into line with the board. This look was written before then and is kept as a note, not as the round's cold look (the board SVGs had been drawn by then).
-
-In the cockpit view the cluster sits in the black scrim under the windscreen, between the left mirror and the centre screen. The eye goes first to the large white "4" in the middle, inside a dark sphere with a white crescent highlight at its upper left, then to "118" below it, then to the row of eleven small dark spheres across the top. Around the sphere runs a near-semicircular tube from lower left to lower right with numerals 1 to 8 inside it; a blue-grey band fills it from 1 to just past 5 and ends in a rounded tip. Two small round caps with a bright ring sit at the tube's ends; the left one carries a tiny logo. At the far left two thin vertical tubes stand side by side, the left holding a green column to about 60%, the right empty. At the far right "1°" over "SLIP" and "+0.08" over "LONG G" stand in white and grey. Under "118" a thin horizontal pill holds a short outlined slug in its middle. Under the gear a grey wedge of liquid with a light edge lies across the bottom of the sphere. In the mirror the arrangement holds with the tubes on the other side; the luminance view keeps the gear, the speed and the figures as the brightest parts and the blue band as mid grey. The sphere, the beads, the caps and the test tubes read as lit round objects; the readouts at the right and the vial read as flat.
+TJX's rejection patterns to check against named crops: (a) it looks nothing like the benchmark (liquid metal, star drops); (b) faint textures on vector shapes, or materials that show only at 2x zoom; (c) one slab with blobs stuck on, or a backing panel; (d) flat modern widgets instead of the "2027 future" bar, or "boring" (TJX's word on the thermometer board, 28 November 08:13); (e) murky or tinted glass on the boss.

@@ -197,13 +197,14 @@ const DRIP_TRAVEL_S: f32 = 0.22;
 const DRAIN_S: f32 = 0.3;
 /// Drops the reservoir holds.
 const DRIP_STORE: f32 = 12.0;
-/// Smooth-union blend of the liquid (family spec: k 8–12 px).
+/// Smooth-union blend of the thread and its drips (family spec: k 8–12 px).
 const SMOOTH: f32 = 10.0;
-/// The puddle's cross-section: its flat top stands this high over a rounded edge this wide
-/// (a puddle is about 2 ℓ_c tall, `RESEARCH.md`).
-const PUDDLE_H: f32 = 22.0;
-/// See [`PUDDLE_H`].
-const PUDDLE_EDGE: f32 = 30.0;
+/// Smooth-union blend of the drop's body and points: wider than the family's 8–12 px, so the
+/// hollows between the points round off as a liquid's do and the star never reads as a cog.
+const SMOOTH_DROP: f32 = 26.0;
+/// The drop's dome: it rises this share of its radius at the middle (a galinstan puddle of
+/// R 6.08 mm stands about 2 ℓ_c, 5.5 mm, tall: `RESEARCH.md`).
+const DOME_RISE: f32 = 0.55;
 /// Radiance white stores in the studio environment map (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
 /// Static parts (track, ticks, rims, labels) show at most this relative luminance on black
@@ -541,9 +542,10 @@ impl KineticLiquidMetal {
         Color::linear(k(0), k(1), k(2), 1.0)
     }
 
-    /// The drop as blob pieces into `out` (at most its length); returns how many. `with_thread`
-    /// adds the tach thread, its pinch and its drips.
-    fn pieces(&self, out: &mut [Piece], with_thread: bool) -> usize {
+    /// The drop as blob pieces into `out` (at most its length); returns how many. A domed body
+    /// round the boss, one tapered point per crest of the star (the old mode fading as the new
+    /// one grows from its crests), and on the limiter the satellites.
+    fn drop_pieces(&self, out: &mut [Piece]) -> usize {
         let mut n = 0;
         let mut push = |p: Piece| {
             if n < out.len() {
@@ -557,11 +559,10 @@ impl KineticLiquidMetal {
         let slide = lean_dir * (SLIDE_MAX * lean.min(1.0));
         let flat = self.flat.value().clamp(0.0, 0.6);
         let amp = (self.amp.value() + self.ring).clamp(0.0, 0.42);
+        let fingers = self.cue.level();
         let body_c = CENTER + slide;
         let body_r = DROP_R * (1.0 - BODY_GIVE * amp);
-        push(Piece::circle(body_c, body_r).section(PUDDLE_H, PUDDLE_EDGE, 0.0));
-        // The star's points: tapered capsules from inside the body to each crest, the old mode
-        // fading as the new one grows from its crests.
+        push(Piece::circle(body_c, body_r).dome(body_r * DOME_RISE, 0.0));
         let sets = [(self.from_n, 1.0 - self.morph), (self.ladder.n, self.morph)];
         for (modes, share) in sets {
             if modes < 2 || share <= 0.01 {
@@ -569,81 +570,73 @@ impl KineticLiquidMetal {
             }
             let count = modes.min(physics::MAX_MODE) as usize;
             let pitch = TAU / count as f32;
-            let base_w = (0.42 * pitch * body_r).clamp(6.0, 44.0);
-            let fingers = self.cue.level();
+            // A point is as wide as its share of the rim allows; on the limiter it narrows into
+            // a finger.
+            let base_w = (0.5 * pitch * body_r).clamp(6.0, 52.0) * (1.0 - 0.35 * fingers);
+            let tip_r = (base_w * (0.55 - 0.25 * fingers)).max(4.0);
             for k in 0..count {
                 let a = -PI * 0.5 + pitch * k as f32;
                 let dir = Vec2::from_angle(a);
                 let bulge = 1.0 + LEAN_BULGE * lean * dir.dot(lean_dir);
-                let mut reach = DROP_R * (1.0 + amp * share) * bulge;
+                let mut reach = DROP_R * (1.0 + (amp + 0.5 * AMP_LIMITER * fingers) * share) * bulge;
                 if dir.y > 0.0 {
                     reach *= 1.0 - flat * dir.y;
                 }
-                let reach = reach.min(TIP_MAX - slide.length());
-                let tip = body_c + dir * reach;
-                let root = body_c + dir * (body_r * 0.55);
-                let tip_r = (base_w * (0.32 - 0.16 * fingers)).max(3.0);
+                // The whole point, its round end included, stays inside TIP_MAX of the centre.
+                let reach = reach.min(TIP_MAX - slide.length() - tip_r);
                 push(
                     Piece::new(Outline::Capsule {
-                        a: root,
-                        b: tip,
+                        a: body_c + dir * (body_r * 0.45),
+                        b: body_c + dir * reach,
                         radius_a: base_w * share.max(0.3),
                         radius_b: tip_r,
                     })
-                    .dome(PUDDLE_H * 0.8, 0.0),
+                    .dome(body_r * DOME_RISE * 0.7, 0.0),
                 );
-                // On the limiter each crest splits (tip-splitting of the oxidation fingers).
-                if fingers > 0.05 && share > 0.5 {
-                    for side in [-1.0_f32, 1.0] {
-                        let fa = a + side * pitch * 0.22;
-                        let fdir = Vec2::from_angle(fa);
-                        let freach = (reach * (0.86 + 0.08 * fingers)).min(TIP_MAX - slide.length());
-                        push(
-                            Piece::new(Outline::Capsule {
-                                a: body_c + fdir * (body_r * 0.8),
-                                b: body_c + fdir * freach,
-                                radius_a: base_w * 0.45 * fingers,
-                                radius_b: (tip_r * 0.6).max(2.5),
-                            })
-                            .dome(PUDDLE_H * 0.6, 0.0),
-                        );
-                    }
-                }
             }
         }
-        // Satellites: true circles (they bead up while apart), between the crests.
+        // Satellites: true circles (they bead up while apart), off the crests.
         if self.sat > 0.01 && self.ladder.n >= 2 {
-            let r_sat = physics::drop_radius(THREAD_R * 0.5) * self.sat;
+            let r_sat = physics::drop_radius(THREAD_R) * self.sat;
             let count = (self.ladder.n as usize).min(SATS);
             let pitch = TAU / count as f32;
             for k in 0..count {
                 let a = -PI * 0.5 + pitch * (k as f32 + 0.5);
-                let at = body_c + Vec2::from_angle(a) * (body_r + (TIP_MAX - body_r) * (0.55 + 0.35 * self.sat));
+                let r = body_r + (TIP_MAX - r_sat - body_r) * (0.4 + 0.6 * self.sat);
+                let at = body_c + Vec2::from_angle(a) * r;
                 push(Piece::circle(at, r_sat.max(1.0)).dome(r_sat.max(1.0), 0.0));
             }
         }
-        if with_thread {
-            let frac = self.rev.value().clamp(0.0, 1.0);
-            let a0 = Self::track_angle(0.0);
-            let a1 = Self::track_angle(frac);
-            if (a1 - a0) * TRACK_R >= 1.0 {
-                push(Piece::arc(CENTER, TRACK_R, THREAD_W, a0, a1 - a0).dome(THREAD_R, 0.0));
-                // The tip's meniscus swells on the limiter as the next drip pinches.
-                if self.strip.over_shift() {
-                    let neck = self.drips.neck();
-                    let inward = -Vec2::from_angle(a1);
-                    let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
-                    let at = Vec2::polar(CENTER, TRACK_R, a1) + inward * (rd * (0.4 + 1.2 * neck));
-                    push(Piece::circle(at, rd).dome(rd, 0.0));
-                }
+        n
+    }
+
+    /// The tach thread as blob pieces into `out`: the thread in its track, on the limiter the
+    /// next drip pinching off its tip, and the drips falling into the drop.
+    fn thread_pieces(&self, out: &mut [Piece]) -> usize {
+        let mut n = 0;
+        let mut push = |p: Piece| {
+            if n < out.len() {
+                out[n] = p;
+                n += 1;
             }
-            // Drips falling from the thread's tip into the drop.
-            let rd = physics::drop_radius(THREAD_R);
-            for f in self.drips.drops() {
-                let r = TRACK_R + (body_r + 6.0 - TRACK_R) * f;
-                let at = Vec2::polar(CENTER, r, a1);
+        };
+        let frac = self.rev.value().clamp(0.0, 1.0);
+        let a0 = Self::track_angle(0.0);
+        let a1 = Self::track_angle(frac);
+        if (a1 - a0) * TRACK_R >= 1.0 {
+            push(Piece::arc(CENTER, TRACK_R, THREAD_W, a0, a1 - a0).dome(THREAD_R, 0.0));
+            if self.strip.over_shift() {
+                let neck = self.drips.neck();
+                let inward = -Vec2::from_angle(a1);
+                let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
+                let at = Vec2::polar(CENTER, TRACK_R, a1) + inward * (rd * (0.4 + 1.2 * neck));
                 push(Piece::circle(at, rd).dome(rd, 0.0));
             }
+        }
+        let rd = physics::drop_radius(THREAD_R);
+        for f in self.drips.drops() {
+            let r = TRACK_R + (DROP_R - TRACK_R) * f;
+            push(Piece::circle(Vec2::polar(CENTER, r, a1), rd).dome(rd, 0.0));
         }
         n
     }
@@ -881,12 +874,20 @@ impl KineticLiquidMetal {
     /// Ranks 3 and 4: the liquid in one glass layer (liquid mercury mirroring the studio), its
     /// oil film multiplied over it, and the thread's steady shift colour past the shift point.
     fn draw_liquid(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let mut buf = [Piece::circle(Vec2::ZERO, 1.0); fh6_kit::shape::MAX_BLOB_PIECES];
-        let n = self.pieces(&mut buf, true);
-        let pieces = &buf[..n];
+        let mut drop_buf = [Piece::circle(Vec2::ZERO, 1.0); fh6_kit::shape::MAX_BLOB_PIECES];
+        let n = self.drop_pieces(&mut drop_buf);
+        let pieces = &drop_buf[..n];
+        let mut thread_buf = [Piece::circle(Vec2::ZERO, 1.0); 2 + physics::MAX_DROPS];
+        let m = self.thread_pieces(&mut thread_buf);
+        let thread = &thread_buf[..m];
         let metal = self.metal;
+        // The drop and the thread are separate blobs: each is evaluated only over its own
+        // bounds (the thread's arc would otherwise make every pixel of it test every point).
         p.layer(LayerOptions::glass(0.0), |p| {
-            p.fill(&Shape::Blob { pieces, smooth: SMOOTH }, metal);
+            p.fill(&Shape::Blob { pieces, smooth: SMOOTH_DROP }, metal);
+            if !thread.is_empty() {
+                p.fill(&Shape::Blob { pieces: thread, smooth: SMOOTH }, metal);
+            }
         });
         // The oil film: Newton's colours across the drop, down the felt gravity.
         let down = self.down();
@@ -899,7 +900,7 @@ impl KineticLiquidMetal {
             film = film.stop(s, self.film_tint(nm));
         }
         p.set_blend(BlendMode::Multiply);
-        p.fill(&Shape::Blob { pieces, smooth: SMOOTH }, film);
+        p.fill(&Shape::Blob { pieces, smooth: SMOOTH_DROP }, film);
         // Past the shift point the thread's last stretch takes the shift colour, steadily.
         let shift_f = Self::rev_fraction(&self.sig, self.sig.shift_rpm);
         let frac = self.rev.value().clamp(0.0, 1.0);
