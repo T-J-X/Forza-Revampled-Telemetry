@@ -236,6 +236,22 @@ The decoder now reads all 88 FH6 fields. None is confirmed until real-game check
 
 Note for the merge: main's matrix row for this dash still lists only `rpm`, `max_rpm`, `gear`, `speed`; this branch's row (with `race_on`, `idle_rpm`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`) replaces it, and `dash_gates` decides the final list.
 
+## 11. Board v5 "spatial portal" (29 Nov, after TJX's word on the v4 render)
+
+TJX on the v4 render, 29 Nov: "back to the drawing board (penpt i say) not bad but could be so much better". The v4 render was measured first (PC RTX pass timeline on `02_mid_cruise`: base shapes 0.18–0.35 ms, glass layer 0.17–0.18 ms, bloom 0.08–0.11 ms; total 0.51–0.56 ms, over budget). What held it back, and what v5 changes (Penpot page `07 · VisionSpatialGlass`, row 2: `v5 · 01 idle` to `v5 · 05 what changed from v4`):
+
+| v4 | Why it fell short | v5 |
+|---|---|---|
+| Rings from scale 0.18: 7 to 11 of the 16 sat behind the pane's black core | At mid cruise only two lit rings showed; the tunnel TJX loved was mostly hidden | Rings from scale 0.42 (exponent 1.25): the farthest frames the pane, so every ring of the rev range shows round the window |
+| Unlit rings as grey outlines | Nested grey frames read as wireframe, the "This is ass" failure, and cost a full set of strokes | Unlit rings are four corner nodes on the rails: a calm lattice that keeps the perspective |
+| Wings with sparse ring numerals, both labelled "RPM ×1000" | The cold reviewer: the wings "give no reading" | Each wing holds an rpm light ribbon under its glass (the glass bends it), filling outward from the pane, shift colour past the shift point, a white bead at its head; numerals 1 to 8 over it on a linear scale |
+| Wings 95/120 px half height | Large glass area (the glass pass is per pixel) | Wings 60/84, about half the glass area |
+| Halo strokes under every lit ring | Doubled the bloom's own glow on inner rings and overdrew where rings crowd | Drawn halo only where a ring is too near the envelope's ends to bloom; hot cores only on the nearest third |
+
+Kept: the pane, gear and speed, puck, blade, sky and horizon tilt, streaks, the Z-hop glints, the warp ring and the blade-only strobe.
+
+Logo zone: TJX, 29 Nov: "car brands do have to change when you change car or the user can add there name in the OSD". The dash draws `input.logo` (the brand follows the car; the custom name shows for a car with no brand). Showing the custom name beside a known brand is a shared kit/OSD setting the coordinator is scheduling (shared fix pending), so the dash adds no name line of its own.
+
 ## 8. Sources
 
 Apple:

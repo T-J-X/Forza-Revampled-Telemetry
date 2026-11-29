@@ -76,6 +76,14 @@ V13 and V15 are no for the concept itself, which the rule calls a no-go. TJS's o
 
 ## Visual review
 
+### Frozen expectations, closing round (written 29 Nov 07:35 UTC, before the closing renders at the merged head were opened)
+The direction-check list above stands, with the board v4 changes and the logged tolerance changes applied:
+- Rank order: 1 gear (white, cap 236, centred on the vanishing point in the pane's lower half) and the 15-pod blade; 2 speed (cap 64, in the pane's upper half, unit beside it); 3 the lit tunnel with its brighter head ring; 4 the puck and the lit wing numerals; 5 labels, logo, unlit rings, rails, sky.
+- F1, F4, F5, F6, F8, F9, F10, F11 as frozen above. F2: no glass on glass between the wings and the pane (the puck meets the pane's bottom rim, 34 px, as on the board). F3: every digit inside the pane's core (inset 22). F7 as above. F12: one numeral per 1000 rpm (every 2nd, 5th or 10th when two-digit numerals would touch), none within 36 px of the pane.
+- New since the direction check (board v4): F13 the gear-change warp, one ring of light running from the vanishing point to the driver over 220 ms from frame 42; F14 speed streaks on the four corner rails, flowing towards the driver with speed, backwards in R, still while `race_on` is false; F15 glass thickness by size (pane 28, wings 22, puck 16 px): the pane lenses most.
+- Key frames: limiter at frame 29 or 30, blade strobe 30 to 41 (3 on / 3 off, 10 Hz) with the tunnel steady in the shift colour, gear 3 → 4 at frame 42 with the glints (wings 42, pane ~44, blade ~47) and the warp ring.
+- TJX rejection patterns (a) to (e) as above, and "This is ass" (flat, no depth).
+
 ## Before and after pair
 Before: the scaffold, `/mnt/project-files/vision_spatial_glass/before_02_mid_cruise_cockpit.png` (lavapipe, kept at the start).
 

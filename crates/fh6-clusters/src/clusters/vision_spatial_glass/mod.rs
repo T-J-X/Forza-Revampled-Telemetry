@@ -6,21 +6,22 @@
 //! hovering under it, and a glass blade of 15 shift pods frontmost. Behind them all runs the rev
 //! tunnel: 16 rounded rings receding to a vanishing point behind the pane, which fill from the
 //! back to the front as the engine winds up, so the limiter is the ring nearest the driver.
-//! Research: `RESEARCH.md`. Board: Penpot page `07 · VisionSpatialGlass` (boards 01 to 06).
+//! Research: `RESEARCH.md`. Board: Penpot page `07 · VisionSpatialGlass`, the v5 row ("spatial
+//! portal", 29 Nov: boards `v5 · 01 idle` to `v5 · 05 what changed from v4`).
 //!
 //! Zone table (local 4K px round the anchor, y down; the envelope is x −720..720, y −320..240):
 //!
 //! | Zone | Outline | Where | Glass (rise / edge / base) | Holds |
 //! |---|---|---|---|---|
 //! | Sky | horizon and floor glow | horizon through the vanishing point (0, −45) | – | ambient: tilts with felt G |
-//! | Rev tunnel | 16 rounded-rect rings | centred on (0, −45); nearest 700 × 270 half size, radius 90 | – | rank 3: rpm, back to front |
-//! | Wings | tapered capsules, toed in 14° | x ±296..±700, half height 95 inside, 120 outside | 18 / 30 / 8 | rank 4–5: the rpm numerals, labels and the logo zone |
-//! | Front pane | rounded rect | x −280..280, y −246..150, radius 72 | 28 / 24 / 14 | rank 1: the gear (cap 176), centred on the vanishing point, so the tunnel runs into it; rank 2: the speed (cap 74) |
+//! | Rev tunnel | 16 rounded-rect rings framing the pane | centred on (0, −45); scale 0.42 to 1, nearest 700 × 270 half size, radius 90 | – | rank 3: rpm, back to front; unlit rings are corner nodes only |
+//! | Wings | tapered capsules, toed in | x ±296..±700 at y 24, half height 60 inside, 84 outside | 20 / 30 / 8 | rank 3–5: the rpm ribbon under the glass (x ±330..±650, y 30), numerals over it, "RPM ×1000" (left), the logo zone (right) |
+//! | Front pane | rounded rect | x −280..280, y −246..150, radius 72 | 28 / 24 / 14 | rank 1: the gear (cap 236) in the lower half; rank 2: the speed (cap 64) over it, the unit beside it |
 //! | Puck | disc | (0, 170), r 54 | dome 27 / whole / 8 | rank 4: felt G bead, brake caution arcs, slip halo |
 //! | Blade | pill | x −520..520, y −312..−268 | dome 22 / whole / 4 | rank 1: 15 shift pods, outside-in |
 //!
 //! Draw order: sky, tunnel, black cores under the pane and the puck, lights (gear, speed, puck
-//! bead, pods), all the glass in one layer (glass cannot bend glass), then the wing labels and
+//! bead, wing ribbons, pods), all the glass in one layer (glass cannot bend glass), then the wing labels and
 //! numerals and the rims' glints over the glass, crisp, where no rim bends them.
 //!
 //! Signature moments:
@@ -59,18 +60,17 @@ use fh6_kit::{
 const RINGS: usize = 16;
 /// Shift pods on the blade (catalog brief).
 const PODS: usize = 15;
-/// Scale of the farthest ring against the nearest, and the exponent that spaces them: rings
-/// crowd towards the vanishing point as in a real perspective.
-const RING_FAR: f32 = 0.18;
-const RING_POW: f32 = 1.6;
+/// Scale of the farthest ring against the nearest, and the exponent that spaces them (board
+/// v5): the farthest ring sits just outside the pane, so all 16 frame it and the whole rev range
+/// shows; the tunnel's deeper part runs on, unseen, behind the pane to the vanishing point.
+const RING_FAR: f32 = 0.42;
+const RING_POW: f32 = 1.25;
 /// Stroke of the farthest and the nearest ring (px).
 const RING_STROKE: (f32, f32) = (2.0, 6.0);
-/// Light of an unlit ring: white at 4.5% coverage, a touch under the board's 6% so the wing
-/// numerals stand clear of the rings.
-const RING_IDLE: f32 = 0.045;
-/// Share of `RING_IDLE` the nearest unlit ring loses: the unlit tunnel fades towards the driver,
-/// so its outermost ring never reads as a frame round the whole stack.
-const RING_IDLE_FADE: f32 = 0.7;
+/// An unlit ring is no outline (board v5), only a node of light at each of its four corners on
+/// the rails: light share of the farthest and the nearest node, and their radii (px).
+const NODE_LEVEL: (f32, f32) = (0.10, 0.18);
+const NODE_R: (f32, f32) = (1.2, 2.8);
 /// Brightness of the lit tunnel (rank 3) as a share of its colour, so the gear outshines it.
 const TUNNEL_LEVEL: f32 = 0.75;
 /// The ring the rpm is reaching (the head of the fill) burns brighter than the rest, leaning this
@@ -81,10 +81,11 @@ const HEAD_WIDEN: f32 = 2.0;
 /// Light of a wing numeral the rpm has passed, as a share of its ring's colour leaned to white.
 const NUMERAL_LIT: f32 = 0.9;
 /// Board v3's tubes of light: the halo under each lit ring (light share and extra width), the
-/// hot core on the near half, the depth fog's share at the far end.
+/// hot core on the rings nearer than `CORE_FROM` of the depth, the depth fog's share at the far end.
 const RING_HALO_LEVEL: f32 = 0.18;
-const RING_HALO_WIDEN: f32 = 14.0;
+const RING_HALO_WIDEN: f32 = 10.0;
 const RING_CORE_LEVEL: f32 = 0.55;
+const CORE_FROM: f32 = 0.65;
 const FOG_FAR: f32 = 0.55;
 /// The gear-change warp: one ring of light from the vanishing point to the driver over
 /// `WARP_S`, at `WARP_LEVEL`, widening by `WARP_WIDEN` px as it nears.
@@ -98,7 +99,7 @@ const BLOOM_REACH: f32 = 160.0;
 /// The gear's wide glow in the tunnel's colour (board v3), as a share of that colour, and its
 /// radius as a share of the gear's cap.
 const GEAR_GLOW: f32 = 0.1;
-const GEAR_GLOW_R: f32 = 0.95;
+const GEAR_GLOW_R: f32 = 0.7;
 /// The nearest lit rings lean to this pale sky blue (board: primary at the back, #C7E9FF at the
 /// front).
 const NEAR_TINT: u32 = 0xC7_E9_FF;
@@ -116,10 +117,10 @@ const HORIZON_TILT: f32 = 4.0;
 const BEAD_PER_G: f32 = 40.0;
 const BEAD_REACH: f32 = 40.0;
 /// Wing toe from the derived yaw rate: ±2° at `YAW_FULL` rad/s, as the change it makes to the
-/// outer half height (px per degree at the wing's 450 px length).
+/// outer half height (px per degree at the wing's 260 px length).
 const YAW_FULL: f32 = 0.6;
 const TOE_DEG: f32 = 2.0;
-const TOE_PX_PER_DEG: f32 = 450.0 * PI / 180.0 * 0.5;
+const TOE_PX_PER_DEG: f32 = 260.0 * PI / 180.0 * 0.5;
 /// Speed under which the yaw rate is not derived (m/s): lateral G over a crawl is noise.
 const YAW_MIN_SPEED: f32 = 3.0;
 /// Standard gravity (m/s²).
@@ -142,16 +143,23 @@ const STATIC_LUMA: f32 = 0.19;
 /// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
-const NUMERAL_CAP: f32 = 36.0;
+const NUMERAL_CAP: f32 = 28.0;
 /// Glass thickness by size (WWDC25 "Meet Liquid Glass": larger shapes lens more): the pane
-/// (560 × 396) 28 px, the wings (about 450 × 230) 22 px, the puck (108 px) 16 px.
-const WING_THICK: f32 = 22.0;
+/// (560 × 396) 28 px, the wings (about 400 × 150) 20 px, the puck (108 px) 16 px.
+const WING_THICK: f32 = 20.0;
 /// See `WING_THICK`.
 const PUCK_THICK: f32 = 16.0;
 /// A tabular digit's advance, as a fraction of the cap height (the display face's figures).
 const NUMERAL_ADVANCE: f32 = 0.62;
 /// The least clear space between two wing numerals (px).
 const NUMERAL_GAP: f32 = 12.0;
+/// The wings' rpm ribbons (board v5): light under the glass, filling outward from the pane. The
+/// unlit track's light, the lit ribbon's light, its drawn halo (light share and extra height; the
+/// ribbon runs too near the envelope's ends to bloom), and the radius of the white bead at its head.
+const TRACK_LEVEL: f32 = 0.07;
+const RIBBON_LEVEL: f32 = 0.9;
+const RIBBON_HALO: (f32, f32) = (0.22, 14.0);
+const BEAD_R: f32 = 8.0;
 /// Width of the rpm backlash (as the Liquid Glass pilot): wider than the engine's bounce on the
 /// limiter, so the tunnel holds still there.
 const REV_BAND: f32 = 60.0;
@@ -163,12 +171,10 @@ const SKY_LEVEL: f32 = 0.05;
 /// The stratus streaks over the horizon: x, height above the horizon (negative is up), half
 /// length and brightness. They are flattened by `CLOUD_FLAT` and wrap `CLOUD_WRAP` px past the
 /// envelope's ends, drifting `CLOUD_DRIFT` px per second per m/s of speed.
-const CLOUDS: [(f32, f32, f32, f32); 6] = [
+const CLOUDS: [(f32, f32, f32, f32); 4] = [
     (-520.0, -120.0, 300.0, 1.0),
     (-80.0, -160.0, 360.0, 0.8),
     (420.0, -110.0, 280.0, 1.0),
-    (-300.0, -205.0, 260.0, 0.6),
-    (250.0, -230.0, 320.0, 0.55),
     (640.0, -175.0, 240.0, 0.7),
 ];
 const CLOUD_FLAT: f32 = 0.09;
@@ -190,7 +196,7 @@ const STREAK_MIN_SPEED: f32 = 0.5;
 const FLOOR_THROTTLE: f32 = 0.9;
 const FLOOR_BRAKE: f32 = 0.6;
 /// Vertical squash of the floor glow: the floor seen at a grazing angle.
-const FLOOR_SQUASH: f32 = 0.38;
+const FLOOR_SQUASH: f32 = 0.24;
 
 /// The cockpit geometry: the zone table above, as data.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -218,9 +224,17 @@ struct Geom {
     pod: Vec2,
     pod_first_x: f32,
     pod_pitch: f32,
-    /// Label rows on the wings (cap middle) and the logo zone's centre (right wing).
+    /// The rpm ribbon on each wing (left shown; the right is mirrored): its centre line's y, the
+    /// x of its inner (idle) and outer (limiter) ends, its height.
+    ribbon_y: f32,
+    ribbon_in: f32,
+    ribbon_out: f32,
+    ribbon_h: f32,
+    /// Cap middles of the numeral row (over the ribbon) and the label row (under it).
+    numeral_y: f32,
     label_y: f32,
-    numeral_dy: f32,
+    /// Centres of the left wing's "RPM ×1000" and of the right wing's logo zone.
+    label_x: f32,
     logo: Vec2,
     envelope: Rect,
 }
@@ -229,10 +243,10 @@ const COCKPIT: Geom = Geom {
     vanish: vec2(0.0, -45.0),
     ring_half: vec2(700.0, 270.0),
     ring_radius: 90.0,
-    wing_inner: vec2(-391.0, 0.0),
-    wing_outer: vec2(-580.0, 0.0),
-    wing_inner_r: 95.0,
-    wing_outer_r: 120.0,
+    wing_inner: vec2(-356.0, 24.0),
+    wing_outer: vec2(-616.0, 24.0),
+    wing_inner_r: 60.0,
+    wing_outer_r: 84.0,
     pane: Rect {
         min: vec2(-280.0, -246.0),
         max: vec2(280.0, 150.0),
@@ -252,9 +266,14 @@ const COCKPIT: Geom = Geom {
     pod: vec2(54.0, 24.0),
     pod_first_x: -485.0,
     pod_pitch: 69.3,
+    ribbon_y: 30.0,
+    ribbon_in: -330.0,
+    ribbon_out: -650.0,
+    ribbon_h: 10.0,
+    numeral_y: -2.0,
     label_y: 70.0,
-    numeral_dy: 36.0,
-    logo: vec2(475.0, -78.0),
+    label_x: -480.0,
+    logo: vec2(480.0, 70.0),
     envelope: Rect {
         min: vec2(-720.0, -320.0),
         max: vec2(720.0, 240.0),
@@ -293,20 +312,6 @@ impl Geom {
         self.ring_half - Vec2::splat(inset)
     }
 
-    /// The black core under the pane's clear middle.
-    fn core(&self) -> Rect {
-        self.pane.inset(self.core_inset)
-    }
-
-    /// True when ring `i` lies wholly behind the pane's core, so it is not drawn while unlit.
-    fn ring_hidden(&self, i: usize) -> bool {
-        let (half, _) = self.ring(i as f32);
-        let w = Self::ring_stroke(i) * 0.5;
-        let outer = Rect::from_center_size(self.vanish, (half + Vec2::splat(w)) * 2.0);
-        let core = self.core();
-        outer.min.x >= core.min.x && outer.max.x <= core.max.x && outer.min.y >= core.min.y && outer.max.y <= core.max.y
-    }
-
     /// True when ring position `u` can sit in a bloom layer: the bloom's reach round its outer
     /// edge, at the furthest backdrop shear, stays inside the envelope plus 40 px.
     fn ring_blooms(&self, u: f32) -> bool {
@@ -327,25 +332,18 @@ impl Geom {
         core::array::from_fn(|i| vec2(self.pod_first_x + self.pod_pitch * i as f32, y))
     }
 
-    /// The x at which the tunnel's numeral for ring position `u` sits on the left wing: just
-    /// inside the ring's left edge.
-    fn numeral_x(&self, u: f32) -> f32 {
-        let (half, _) = self.ring(u);
-        -half.x + 24.0
+    /// The left-wing x of the ribbon at rev fraction `f` (0 idle at the inner end, 1 the limiter
+    /// at the outer end).
+    fn ribbon_x(&self, f: f32) -> f32 {
+        self.ribbon_in + (self.ribbon_out - self.ribbon_in) * f.clamp(0.0, 1.0)
     }
 
-    /// True when a numeral centred at left-wing `x` sits on the wing and clear of the pane.
-    fn numeral_fits(&self, x: f32) -> bool {
-        x <= self.pane.min.x - NUMERAL_CAP && x >= self.wing_outer.x - self.wing_outer_r + NUMERAL_CAP
-    }
-
-    /// Left-wing x of the numeral for `n` thousand rpm on a car from `idle` to `max` rpm, or
-    /// `None` when it does not fit on the wing.
+    /// Left-wing x of the numeral for `n` thousand rpm on a car from `idle` to `max` rpm (over
+    /// its place on the ribbon), or `None` when that rpm is off the ribbon.
     fn numeral_at(&self, n: i64, idle: f32, max: f32) -> Option<f32> {
         let span = (max - idle).max(1.0);
-        let u = (n as f32 * 1000.0 - idle) / span * (RINGS - 1) as f32;
-        let x = self.numeral_x(u);
-        (u.is_finite() && self.numeral_fits(x)).then_some(x)
+        let f = (n as f32 * 1000.0 - idle) / span;
+        (f.is_finite() && (0.0..=1.0).contains(&f)).then(|| self.ribbon_x(f))
     }
 
     /// Every how many thousands the wings label (1, 2, 5 or 10): the smallest step whose
@@ -808,6 +806,7 @@ impl Cluster for VisionSpatialGlass {
         self.draw_cores(p, g, &pal);
         self.draw_pane_lights(p, g, &pal, heat);
         self.draw_puck(p, g, &pal);
+        self.draw_ribbons(p, g, &pal, heat);
         self.draw_pods(p, g, &pal);
         self.draw_glass(p, g);
         self.draw_wing_text(p, g, &pal);
@@ -861,7 +860,8 @@ impl VisionSpatialGlass {
                 p.fill(
                     &Shape::rect(Rect {
                         min: vec2(env.min.x, v.y),
-                        max: vec2(env.max.x, v.y + (env.max.y - v.y) / squash),
+                        // Only as deep as the gradient reaches (its radius), so no fill is spent past its end.
+                        max: vec2(env.max.x, v.y + env.max.x.min((env.max.y - v.y) / squash)),
                     }),
                     Gradient::radial(v, env.max.x)
                         .stop(0.0, floor.intensity(SKY_LEVEL * 1.6))
@@ -932,16 +932,26 @@ impl VisionSpatialGlass {
             };
             *slot = Some(hue.lerp(pal.shift, heat).intensity(TUNNEL_LEVEL * on * fog(i)));
         }
+        // Unlit rings: a node of light at each corner, on the rails; the tunnel reads as a calm
+        // lattice until the rpm lights it.
+        let corner = g.rail_corner();
         for (i, _) in lit.iter().enumerate().filter(|(_, c)| c.is_none()) {
-            if !g.ring_hidden(i) {
-                ring(p, g, v, i as f32, roles.ink.with_alpha(idle_ring(i)), 0.0);
+            let depth = i as f32 / (RINGS - 1) as f32;
+            let s = Geom::ring_scale(i as f32);
+            let r = NODE_R.0 + (NODE_R.1 - NODE_R.0) * depth;
+            let color = roles
+                .ink
+                .intensity(NODE_LEVEL.0 + (NODE_LEVEL.1 - NODE_LEVEL.0) * depth);
+            for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                p.fill(&Shape::circle(v + vec2(corner.x * sx, corner.y * sy) * s, r), color);
             }
         }
         let head = lit.iter().rposition(Option::is_some);
         // Tubes of light (board v3): a soft wide halo under each lit ring, then the ring, then a
-        // thin hot core on the nearer half of the tunnel.
+        // thin hot core on the nearest rings. A ring in the bloom layer already glows, so only
+        // the rings too near the envelope's ends to bloom get the drawn halo.
         for (i, color) in lit.iter().enumerate() {
-            if let Some(c) = color {
+            if let Some(c) = color.filter(|_| !g.ring_blooms(i as f32)) {
                 ring(
                     p,
                     g,
@@ -986,11 +996,13 @@ impl VisionSpatialGlass {
         };
         p.layer(LayerOptions::bloom(), |p| strokes(p, true));
         strokes(p, false);
-        // Thin hot cores on the nearer half, without bloom.
+        // Thin hot cores on the nearest rings, without bloom.
         for (i, _) in lit.iter().enumerate().filter(|(_, c)| c.is_some()) {
             let depth = i as f32 / (RINGS - 1) as f32;
-            if depth > 0.5 {
-                let core = roles.ink.intensity(RING_CORE_LEVEL * (depth - 0.5) * 2.0);
+            if depth > CORE_FROM {
+                let core = roles
+                    .ink
+                    .intensity(RING_CORE_LEVEL * (depth - CORE_FROM) / (1.0 - CORE_FROM));
                 ring(p, g, v, i as f32, core, 1.2 - Geom::ring_stroke(i));
             }
         }
@@ -1234,8 +1246,56 @@ impl VisionSpatialGlass {
         });
     }
 
-    /// Over the glass, on the wings: the tunnel's rpm numerals (one per 1000 rpm, just inside
-    /// their ring, red from the shift point), the labels and the logo zone.
+    /// Under the wings' glass (board v5): each wing's rpm ribbon, a faint track that fills
+    /// outward from the pane with the rpm, in the shift colour past the shift point, a white
+    /// bead at its head. The glass over it bends it.
+    fn draw_ribbons(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
+        let roles = pal.roles;
+        let dx = self.shear_px(Some(0));
+        let near = Color::rgb_u32(NEAR_TINT);
+        let fill = self.rev.value().clamp(0.0, 1.0);
+        let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
+        let h = g.ribbon_h;
+        let lit = pal.primary.lerp(near, fill).lerp(pal.shift, heat);
+        // Left wing span from a to b (a nearer the pane); the right wing mirrors it.
+        let bar = |a: f32, b: f32, sign: f32, extra: f32| {
+            let (x0, x1) = (a * -sign + dx, b * -sign + dx);
+            let r = Rect {
+                min: vec2(x0.min(x1) - extra * 0.5, g.ribbon_y - (h + extra) * 0.5),
+                max: vec2(x0.max(x1) + extra * 0.5, g.ribbon_y + (h + extra) * 0.5),
+            };
+            (r, r.height() * 0.5)
+        };
+        for sign in [-1.0, 1.0] {
+            let (track, r) = bar(g.ribbon_in, g.ribbon_out, sign, 0.0);
+            p.fill(&Shape::round_rect(track, r), roles.ink.intensity(TRACK_LEVEL));
+            if fill <= 0.002 {
+                continue;
+            }
+            let head = g.ribbon_x(fill);
+            let split = g.ribbon_x(shift_at.min(fill));
+            let mut segment = |a: f32, b: f32, color: Color| {
+                if (b - a).abs() < 0.5 {
+                    return;
+                }
+                let (halo, hr) = bar(a, b, sign, RIBBON_HALO.1);
+                p.fill(&Shape::round_rect(halo, hr), color.intensity(RIBBON_HALO.0).fade(0.6));
+                let (core, cr) = bar(a, b, sign, 0.0);
+                p.fill(&Shape::round_rect(core, cr), color.intensity(RIBBON_LEVEL));
+            };
+            segment(g.ribbon_in, split, lit);
+            segment(split, head, pal.shift);
+            p.fill(
+                &Shape::circle(vec2(head * -sign + dx, g.ribbon_y), BEAD_R),
+                roles.ink.intensity(0.95),
+            );
+        }
+    }
+
+    /// Over the glass, on the wings: the numerals over the ribbons (one per 1000 rpm on a linear
+    /// scale, thinned on high-revving cars, lit once the rpm passes them, red from the shift
+    /// point), "RPM ×1000" on the left wing, and the car's logo (`input.logo`: the brand, or the OSD
+    /// custom name for a car with no brand) on the right.
     fn draw_wing_text(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         // Drawn over the glass, so nothing dims them on the way to the eye.
@@ -1249,19 +1309,15 @@ impl VisionSpatialGlass {
         let (idle, max) = (self.sig.idle_rpm, self.sig.max_rpm);
         let (first, last) = numeral_range(idle, max);
         let step = g.numeral_step(idle, max);
-        let y = g.vanish.y + g.numeral_dy;
         for n in (first..=last).filter(|n| n % step == 0) {
             let rpm = n as f32 * 1000.0;
             let Some(x) = g.numeral_at(n, idle, max) else { continue };
-            let u = (rpm - idle) / (max - idle).max(1.0) * (RINGS - 1) as f32;
-            // Once the rpm passes it, a numeral lights in its ring's colour: the wings read as
-            // the tunnel's scale.
             let over_shift = rpm >= self.sig.shift_rpm;
             let paint = if self.rev_rpm >= rpm {
                 let hue = if over_shift {
                     pal.shift
                 } else {
-                    pal.primary.lerp(near, u / (RINGS - 1) as f32)
+                    pal.primary.lerp(near, rev_fraction(&self.sig, rpm))
                 };
                 hue.lerp(roles.ink, 0.5).intensity(NUMERAL_LIT)
             } else if over_shift {
@@ -1271,16 +1327,14 @@ impl VisionSpatialGlass {
             };
             let style = numeral.paint(paint);
             for sign in [-1.0, 1.0] {
-                p.number(vec2(x * -sign + dx, y), n, 1, &style, None);
+                p.number(vec2(x * -sign + dx, g.numeral_y), n, 1, &style, None);
             }
         }
         let label = TextStyle::new(self.faces.label, self.label_cap)
             .paint(ink)
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
-        let wing_mid = (g.wing_inner.x + g.wing_outer.x) * 0.5;
-        p.text(vec2(wing_mid + dx, g.label_y), "RPM \u{d7}1000", &label);
-        p.text(vec2(-wing_mid + dx, g.label_y), "RPM \u{d7}1000", &label);
+        p.text(vec2(g.label_x + dx, g.label_y), "RPM \u{d7}1000", &label);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
@@ -1365,12 +1419,6 @@ fn fog(i: usize) -> f32 {
     FOG_FAR + (1.0 - FOG_FAR) * depth
 }
 
-/// Coverage of unlit ring `i`: brightest at the vanishing point, fading towards the driver.
-fn idle_ring(i: usize) -> f32 {
-    let depth = i as f32 / (RINGS - 1) as f32;
-    RING_IDLE * (1.0 - RING_IDLE_FADE * depth)
-}
-
 /// How many of the puck's 3 caution arcs the brake lights: one from 10%, two from 40%, three
 /// from 70%.
 fn caution_steps(brake: f32) -> usize {
@@ -1446,8 +1494,8 @@ mod tests {
         )));
         let toe_r = G.wing_outer_r + TOE_DEG * TOE_PX_PER_DEG;
         let wing = Rect {
-            min: vec2(G.wing_outer.x - toe_r, -toe_r),
-            max: vec2(G.wing_inner.x + G.wing_inner_r, toe_r),
+            min: vec2(G.wing_outer.x - toe_r, G.wing_outer.y - toe_r),
+            max: vec2(G.wing_inner.x + G.wing_inner_r, G.wing_outer.y + toe_r),
         };
         assert!(inside(wing), "wing {wing:?} with toe and shear");
     }
@@ -1478,8 +1526,13 @@ mod tests {
             last = s;
         }
         assert!((Geom::ring_scale((RINGS - 1) as f32) - 1.0).abs() < 1e-6);
-        assert!(G.ring_hidden(0), "the farthest ring hides behind the pane");
-        assert!(!G.ring_hidden(RINGS - 1));
+        // Board v5: even the farthest ring frames the pane, so every ring of the rev range shows.
+        let (far, _) = G.ring(0.0);
+        assert!(
+            G.vanish.x - far.x < G.pane.min.x + G.core_inset,
+            "ring 0's sides ({} px) clear the pane's core",
+            far.x
+        );
     }
 
     #[test]
@@ -1543,14 +1596,34 @@ mod tests {
     }
 
     #[test]
-    fn the_wing_numerals_land_on_the_wings_clear_of_the_pane() {
-        // A 800 to 8000 rpm car: 5, 6 and 7 fit; 8 sits on the outer rim and is left out.
-        let span = 7200.0;
-        let x = |rpm: f32| G.numeral_x((rpm - 800.0) / span * (RINGS - 1) as f32);
-        assert!(!G.numeral_fits(x(4000.0)), "4 would sit under the pane");
-        for rpm in [5000.0, 6000.0, 7000.0] {
-            assert!(G.numeral_fits(x(rpm)), "{rpm} at {}", x(rpm));
+    fn the_wing_numerals_and_ribbon_land_on_the_wings_clear_of_the_pane() {
+        // A 800 to 8000 rpm car shows 1 to 8, each over its place on the ribbon.
+        for n in 1..=8 {
+            let x = G.numeral_at(n, 800.0, 8000.0).expect("on the ribbon");
+            let half = 0.5 * NUMERAL_ADVANCE * NUMERAL_CAP;
+            assert!(
+                x + half <= G.pane.min.x - 30.0,
+                "{n} at {x} is within 30 px of the pane"
+            );
+            assert!(
+                x - half >= G.wing_outer.x - G.wing_outer_r + 8.0,
+                "{n} at {x} leaves the wing"
+            );
         }
+        assert!(G.numeral_at(9, 800.0, 8000.0).is_none(), "past the limiter");
+        // The ribbon runs inside the wing's glass, from the pane side outward.
+        let wing_top_at = |x: f32| {
+            let k = (x - G.wing_inner.x) / (G.wing_outer.x - G.wing_inner.x);
+            G.wing_inner.y - (G.wing_inner_r + (G.wing_outer_r - G.wing_inner_r) * k.clamp(0.0, 1.0))
+        };
+        for x in [G.ribbon_in, G.ribbon_out] {
+            assert!(x < G.wing_inner.x + G.wing_inner_r && x > G.wing_outer.x - G.wing_outer_r);
+            assert!(
+                G.numeral_y - NUMERAL_CAP * 0.5 > wing_top_at(x),
+                "numerals inside the wing at {x}"
+            );
+        }
+        assert!(G.ribbon_x(0.0) == G.ribbon_in && G.ribbon_x(1.0) == G.ribbon_out);
     }
 
     #[test]
