@@ -127,6 +127,12 @@ const MAX_TILT_DEG: f32 = 12.0;
 /// angle (5°) towards the lit arc, so light grows out of black from about 20% throttle.
 const RING_ANGLE_DEG: f32 = 10.0;
 const RING_WIDTH_DEG: f32 = 3.0;
+/// The key light stands high over the dish, so its glints land on wave flanks tilted
+/// (90° − elevation) / 2 = 9° towards it: the sparkle of liquid metal, on the steeper waves only,
+/// swinging with lateral G. At `KEY_SHARE` of the tokens' key the silver of the waves stays under
+/// the gear (rank 4 under rank 1).
+const KEY_ELEVATION_DEG: f32 = 72.0;
+const KEY_SHARE: f32 = 0.3;
 /// Radiance of the lamp ring (linear) at full level: the mirrored contours sit under the gear.
 const RING_RADIANCE: f32 = 1.1;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
@@ -221,7 +227,9 @@ impl FaradayMandala {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(display),
+            // The kit loads only the default (400) instance of the variable Exo 2, so the heavy gear
+            // takes the house display face.
+            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
             label: setup.fonts.find("Exo 2", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
@@ -325,8 +333,11 @@ impl FaradayMandala {
             metal.env_gain = [ENV_WHITE * op.environment_gain; 3];
         }
         let lean = self.lean.value();
-        metal.aim(self.light.angle(), op.key_elevation, vec2(lean, 0.0));
-        metal.light = [op.key_irradiance * 0.6; 3];
+        metal.aim(self.light.angle(), deg(KEY_ELEVATION_DEG), vec2(lean, 0.0));
+        // The key lamp is the stroboscope: it fires only while a pattern stands to lock to, so a
+        // still dish is a black mirror and the glints grow with the waves.
+        let armed = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0).sqrt();
+        metal.light = [op.key_irradiance * KEY_SHARE * armed; 3];
         // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
         // and the band mix, the sign from the gear change's flip, the phases from the limiter.
         let amp = physics::amplitude(self.tilt, self.k, self.mix) * self.sign();
