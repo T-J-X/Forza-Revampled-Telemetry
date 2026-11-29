@@ -1,11 +1,327 @@
-//! VernierLoupe bespoke assets (`assets/clusters/vernier_loupe/`), set `vernier_loupe`: none yet.
+//! VernierLoupe's bespoke assets (`assets/clusters/vernier_loupe/`, ledger
+//! `assets/clusters/vernier_loupe/ASSETS.md`). The loupe, the gear lens, the pods and the G-lens
+//! are maths in the kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md` §2, §4, §7); the family's
+//! asset rule allows only what the glass reflects and bends, never a texture inside the glass.
 //!
-//! Registered by the code re-cut so the dash thread never edits the three shared asset-forge
-//! lists. The thread replaces this body with its recipe (see `recipes/bosch_ddu.rs`).
+//! Order (ComfyUI first, Blender last):
+//! - **Optics bench panorama (ComfyUI, SDXL + 4x-UltraSharp):** a 4096 × 2048 seamless panorama
+//!   of a dark optical laboratory (black velvet, a long bench in shadow, one far warm lamp). It
+//!   is the picture on the cyclorama of the Blender studio, so it is what the lens rims mirror
+//!   between the lights.
+//! - **Loupe studio (Blender, Cycles):** the family's studio (the key strip upper left and the
+//!   cool far strip, in exactly the directions of the kit's analytic studio, and the horizon
+//!   ring) plus this dash's own light: a jeweller's ring lamp, a closed ring of 48 emissive
+//!   panels at 14° above the screen. A round lens mirrors it as one thin closed circle inside
+//!   its rim (faces tilted 38°), the catchlight of a loupe under a ring lamp, so the loupe, the
+//!   gear lens and the G-lens read as precision optics. Rendered as six 4096 px cube faces and
+//!   resampled into the octahedral map the kit reads, black within 44° of the viewer.
+//!
+//! `cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe` (hold a cloud
+//! lock with `gpu-lock run --lane cloud`; a build that finds every step fresh uses no GPU).
+use crate::blender;
 use crate::ctx::Ctx;
-use crate::error::Result;
+use crate::error::{io_err, Result};
+use crate::hero::studio::{self, Panorama, FACES};
+use crate::img;
+use crate::ledger::fingerprint;
+use crate::recipes::liquid_glass::STUDIO;
+use serde_json::json;
+use std::f32::consts::{FRAC_1_SQRT_2, PI};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
-/// Builds the set (nothing yet).
-pub fn build(_ctx: &mut Ctx) -> Result<()> {
+/// Output folder (repo-relative).
+const DIR: &str = "assets/clusters/vernier_loupe";
+/// The Drive masters folder (override with `FH6_MASTERS`), and this dash's subfolder.
+const MASTERS: &str = r"G:\My Drive\FH6 WheelDash v2 - 4K Masters";
+const MASTERS_SUB: &str = "vernier_loupe";
+
+/// The panorama: the room only (no instrument, dial, scale or text, which SDXL would turn into
+/// ghost numerals on the rims).
+const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark precision optics laboratory at night, \
+    matte black velvet walls, a long black workbench in deep shadow, a single small warm lamp far away, \
+    faint cool light from a distant doorway, thin haze, polished black floor with faint reflections, \
+    low key, cinematic, photographic, wide equirectangular panorama";
+const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, clock, watch, dial, gauge, ruler, \
+    scale, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
+const PLATE_SEED: u64 = 31_017;
+const PLATE_SIZE: (usize, usize) = (4096, 2048);
+/// Radiance of the plate's white on the cyclorama, and its softening (Gaussian sigma, plate px)
+/// before it goes there: the family's values (`recipes/liquid_glass.rs`).
+const PLATE_RADIANCE: f32 = 0.30;
+const PLATE_SOFTEN_PX: f32 = 6.0;
+
+/// Octahedral map size, cube face size and field of view (wider than 90° so bilinear taps never
+/// leave a face).
+const ENV_SIZE: usize = 4096;
+const FACE_SIZE: usize = 4096;
+const FACE_FOV_DEG: f32 = 94.0;
+/// Radiance that 8-bit white stores (the family's `ENV_RANGE`; the cluster's env gain).
+pub const ENV_RANGE: f32 = 16.0;
+/// Directions within 44° of the viewer are black, fading in by 45°: every face tilted under 22°
+/// mirrors black, the numerals' clear zone.
+const VIEWER_CLEAR: (f32, f32) = (44.0, 45.0);
+const BLENDER_SEED: u64 = 31_301;
+const STUDIO_SAMPLES: u32 = 256;
+
+/// The family's horizon ring (`recipes/liquid_glass.rs`): 0..9° above the screen, radiance 0.9
+/// plus lobes towards the key (−135°) and the far strip (45°).
+const RING_ELEV_DEG: f32 = 9.0;
+const RING_BASE: f32 = 0.9;
+const RING_KEY: [f32; 3] = [5.0, 5.0, 5.0];
+const RING_FAR: [f32; 3] = [1.98, 2.2, 2.46];
+const RING_KEY_AZ_DEG: f32 = -135.0;
+const RING_FAR_AZ_DEG: f32 = 45.0;
+const RING_POWER: f32 = 6.0;
+
+/// The jeweller's ring lamp: `LAMP_SEGMENTS` panels round the view axis at `LAMP_ELEV_DEG` above
+/// the screen, `LAMP_WIDTH_DEG` wide, warm white. A face tilted θ mirrors the direction 90° − 2θ
+/// above the screen, so the lamp draws a closed circle where a lens tilts 38°: on a hemisphere of
+/// radius R at 0.62 R, outside the 22° clear zone (0.375 R) that holds the numerals and the
+/// loupe's index.
+pub const LAMP_ELEV_DEG: f32 = 14.0;
+const LAMP_WIDTH_DEG: f32 = 2.5;
+const LAMP_SEGMENTS: usize = 48;
+const LAMP_RADIANCE: [f32; 3] = [2.6, 2.4, 2.1];
+/// Each lamp panel is this much wider than its share of the circle: the overlap is wider than the
+/// soft fade at the panel ends, so the ring shows no dark notch between panels.
+const LAMP_OVERLAP: f32 = 1.15;
+
+/// One emissive panel in the kit's environment frame (x right, y down, z at the viewer), in the
+/// parameter shape `STUDIO` takes.
+#[derive(Debug, Clone, Copy)]
+struct Panel {
+    c: [f32; 3],
+    tx: [f32; 3],
+    ty: [f32; 3],
+    half: [f32; 2],
+    radiance: [f32; 3],
+    soft: f32,
+}
+
+/// The family's two strips, as the pilot's studio and the kit's analytic studio place them.
+const KEY: Panel = Panel {
+    c: [-0.5417, -0.5417, 0.6428],
+    tx: [FRAC_1_SQRT_2, -FRAC_1_SQRT_2, 0.0],
+    ty: [0.4545, 0.4545, 0.7660],
+    half: [0.75, 0.08],
+    radiance: [8.0, 8.0, 8.0],
+    soft: 0.02,
+};
+const STRIP: Panel = Panel {
+    c: [0.6409, 0.6409, 0.4226],
+    tx: [-FRAC_1_SQRT_2, FRAC_1_SQRT_2, 0.0],
+    ty: [-0.2988, -0.2988, 0.9063],
+    half: [1.30, 0.06],
+    radiance: [4.2, 4.7, 5.2],
+    soft: 0.02,
+};
+
+/// The ring lamp's panels: segment `i` centred at azimuth `2π i / n` (clockwise on the screen
+/// from 3 o'clock), each just wider than its share of the circle so neighbours overlap.
+fn lamp_panels() -> Vec<Panel> {
+    let e = LAMP_ELEV_DEG.to_radians();
+    let (se, ce) = e.sin_cos();
+    let half_w = ce * (PI / LAMP_SEGMENTS as f32).tan() * LAMP_OVERLAP;
+    let half_h = (LAMP_WIDTH_DEG.to_radians() * 0.5).tan();
+    (0..LAMP_SEGMENTS)
+        .map(|i| {
+            let a = 2.0 * PI * i as f32 / LAMP_SEGMENTS as f32;
+            let (sa, ca) = a.sin_cos();
+            Panel {
+                c: [ce * ca, ce * sa, se],
+                tx: [-sa, ca, 0.0],
+                ty: [-se * ca, -se * sa, ce],
+                half: [half_w, half_h],
+                radiance: LAMP_RADIANCE,
+                soft: 0.15 * half_h,
+            }
+        })
+        .collect()
+}
+
+/// Builds the panorama, the Blender studio and the environment map, copies the masters to
+/// Drive and writes the dash's ledger.
+pub fn build(ctx: &mut Ctx) -> Result<()> {
+    let out_dir = ctx.abs(DIR);
+    std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
+    let scratch = ctx.scratch("vernier_loupe")?;
+    let masters = masters_dir();
+    let mut master_rows = Vec::new();
+
+    // 1. ComfyUI: the optics bench panorama.
+    let plate = studio::panorama(
+        ctx,
+        &scratch,
+        &Panorama {
+            prompt: PLATE_PROMPT,
+            negative: PLATE_NEGATIVE,
+            seed: PLATE_SEED,
+            size: PLATE_SIZE,
+            name: "vernier_loupe_plate",
+        },
+    )?;
+    copy_master(masters.as_deref(), &plate, "optics_bench_plate_master.png", &mut master_rows);
+    let soft = studio::soften(&plate, &scratch, PLATE_SOFTEN_PX)?;
+
+    // 2. Blender: the loupe studio as six cube faces (the family's bpy, this dash's lights).
+    let panel_json = |name: String, p: &Panel| {
+        json!({"name": name, "c": p.c, "tx": p.tx, "ty": p.ty, "half": p.half,
+               "radiance": p.radiance, "soft": p.soft, "grid": false})
+    };
+    let mut panels = vec![panel_json("key".into(), &KEY), panel_json("strip".into(), &STRIP)];
+    for (i, p) in lamp_panels().iter().enumerate() {
+        panels.push(panel_json(format!("lamp{i:02}"), p));
+    }
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": BLENDER_SEED,
+        "size": FACE_SIZE,
+        "fov": FACE_FOV_DEG,
+        "samples": STUDIO_SAMPLES,
+        "plate": soft.to_string_lossy(),
+        "plate_radiance": PLATE_RADIANCE,
+        "panels": panels,
+        "ring": json!({
+            "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
+            "key_az": RING_KEY_AZ_DEG, "far_az": RING_FAR_AZ_DEG, "power": RING_POWER,
+        }),
+        "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
+    });
+    let plate_bytes = crate::ctx::read(&soft)?;
+    let fp = fingerprint(&[STUDIO.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
+    let fp_path = scratch.join("studio.fp");
+    let faces_exist = FACES
+        .iter()
+        .all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
+    if faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
+        println!("  = blender loupe studio (fresh)");
+    } else {
+        println!("  blender loupe studio ({FACE_SIZE} px x 6 faces, ring lamp of {LAMP_SEGMENTS})");
+        blender::run(&ctx.paths, "vernier_loupe_studio", STUDIO, &params)?;
+        img::write_file(&fp_path, fp.as_bytes())?;
+    }
+
+    // 3. The octahedral environment map and its 16-bit master (the same picture).
+    let env_out = ctx.abs(&format!("{DIR}/loupe_studio_env.png"));
+    let env_master = scratch.join("loupe_studio_env_master.png");
+    let env_fp = fingerprint(&[
+        fp.as_bytes(),
+        format!("env v1 {ENV_SIZE} {ENV_RANGE} {VIEWER_CLEAR:?} {FACE_FOV_DEG}").as_bytes(),
+    ]);
+    let env_fp_path = scratch.join("loupe_studio_env.fp");
+    let env_fresh = env_out.is_file()
+        && env_master.is_file()
+        && std::fs::read_to_string(&env_fp_path).is_ok_and(|s| s == env_fp);
+    let mut faces = Vec::with_capacity(FACES.len());
+    for (name, _, _) in FACES {
+        let file = format!("studio_{name}.exr");
+        let path = scratch.join(&file);
+        if !env_fresh {
+            faces.push(img::load_exr(&path)?.to_channels(3));
+        }
+        copy_master(masters.as_deref(), &path, &format!("loupe_{file}"), &mut master_rows);
+    }
+    if env_fresh {
+        println!("  = environment map (fresh)");
+    } else {
+        println!("  environment map ({ENV_SIZE} px octahedral)");
+        let env = studio::environment(&faces, FACE_FOV_DEG, ENV_SIZE, ENV_RANGE, VIEWER_CLEAR);
+        img::save_png(&studio::encode_env(&env), &env_out, false, true)?;
+        img::save_png(&env, &env_master, true, false)?;
+        img::write_file(&env_fp_path, env_fp.as_bytes())?;
+    }
+    copy_master(masters.as_deref(), &env_master, "loupe_studio_env_master.png", &mut master_rows);
+    let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
+
+    // The dash's own ledger.
+    let mut md = String::from(
+        "# VernierLoupe assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe` (recipe `tools/asset-forge/src/recipes/vernier_loupe.rs`, studio helpers `tools/asset-forge/src/hero/studio.rs`). The glass is computed by the kit (`docs/specs/optics.md`); this file is what it reflects. Without it the cluster uses the kit's analytic studio plus `OpticalGlass::ring` for the ring lamp.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+    );
+    let _ = writeln!(
+        md,
+        "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, radiance {LAMP_RADIANCE:?}; cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp circle inside every round rim |",
+        PLATE_SIZE.0, PLATE_SIZE.1, VIEWER_CLEAR.0
+    );
+    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/vernier_loupe/`)\n\n| File | What it is |\n|---|---|\n");
+    for r in master_rows {
+        let _ = writeln!(md, "{r}");
+    }
+    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
+    println!("  wrote {DIR}/ (1 file + ASSETS.md)");
     Ok(())
+}
+
+/// The masters folder for this dash, when the Drive folder is mounted.
+fn masters_dir() -> Option<PathBuf> {
+    let root = std::env::var_os("FH6_MASTERS").map_or_else(|| PathBuf::from(MASTERS), PathBuf::from);
+    if !root.is_dir() {
+        println!("  masters folder {} is not mounted; masters stay in the forge scratch", root.display());
+        return None;
+    }
+    let dir = root.join(MASTERS_SUB);
+    std::fs::create_dir_all(&dir).ok().map(|()| dir)
+}
+
+/// Copies a master to Drive (when mounted) and notes it for the ledger.
+fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<String>) {
+    let what = if name.starts_with("optics_bench_plate") {
+        "the ComfyUI optics bench panorama on the Blender cyclorama (sRGB, 4096 x 2048)"
+    } else if name == "loupe_studio_env_master.png" {
+        "`loupe_studio_env.png` as 16-bit linear radiance (white = radiance 16): the same octahedral picture"
+    } else {
+        "one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance"
+    };
+    let state = match masters {
+        Some(dir) => match std::fs::copy(src, dir.join(name)) {
+            Ok(_) => "",
+            Err(e) => {
+                eprintln!("  master {name} not copied: {e}");
+                " (not copied: see the build log)"
+            }
+        },
+        None => " (not copied: Drive folder not mounted)",
+    };
+    rows.push(format!("| `{name}` | {what}{state} |"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    #[test]
+    fn lamp_panels_are_orthonormal_frames_on_the_ring() {
+        let e = LAMP_ELEV_DEG.to_radians();
+        for p in lamp_panels() {
+            for v in [p.c, p.tx, p.ty] {
+                assert!((dot(v, v) - 1.0).abs() < 1e-5);
+            }
+            assert!(dot(p.c, p.tx).abs() < 1e-5 && dot(p.c, p.ty).abs() < 1e-5 && dot(p.tx, p.ty).abs() < 1e-5);
+            // Every centre sits at the lamp's elevation above the screen.
+            assert!((p.c[2] - e.sin()).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn the_lamp_lights_faces_outside_the_numerals_clear_zone() {
+        // A face tilted θ mirrors 90° − 2θ above the screen: the lamp's band of faces must lie
+        // beyond the 22° clear zone and the lamp itself outside the cleared cone round the viewer.
+        let lowest = LAMP_ELEV_DEG + LAMP_WIDTH_DEG * 0.5;
+        let tilt = (90.0 - lowest) * 0.5;
+        assert!(tilt > 22.0, "lamp lights faces tilted {tilt}°");
+        assert!(90.0 - lowest > VIEWER_CLEAR.1);
+    }
+
+    #[test]
+    fn neighbouring_lamp_panels_overlap() {
+        let panels = lamp_panels();
+        let (a, b) = (panels[0], panels[1]);
+        // Chord between neighbouring centres against the two half widths.
+        let d = [b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]];
+        assert!(dot(d, d).sqrt() < a.half[0] + b.half[0]);
+    }
 }

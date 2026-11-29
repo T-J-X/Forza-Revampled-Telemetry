@@ -1,21 +1,36 @@
 # Vernier Loupe
 
-Catalog row 31 · `ClusterTheme::VernierLoupe` (config value `"VernierLoupe"`) · Liquid Glass category · target `concept` · Liquid Glass family · cockpit+hood.
+Catalog row 31 · `ClusterTheme::VernierLoupe` (config value `"VernierLoupe"`) · Liquid Glass category · target `concept` · Liquid Glass family · cockpit+hood. Build #17.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+A straight hairline rev rail across the crown, read through a round sapphire contact magnifier: the loupe glides to the rpm and magnifies the scale ×2.5, a 10-over-9 vernier on its carriage gives the tens of rpm, and over the last 300 rpm before the shift point the loupe swells to the aplanatic ×n² (×3.13). The gear sits under a fixed round lens (the dash's Cyclops), the speed under a flat-topped pill, and a G-lens roves a dot lattice, magnifying it more under load. Benchmark: the Rolex Cyclops lens (`RESEARCH.md`). The module docs (`mod.rs`) hold the zone table, the signature moments and the telemetry.
+
+## Design board (Penpot)
+Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · VernierLoupe` (`93a2be9b-27c0-8018-8009-04e040aecffd`). Boards (1:1 at 4K px, each the view's envelope plus a 20 px margin):
+
+| Board | ID |
+|---|---|
+| Cockpit · 01 idle | `10456061-031e-800e-8009-04f796be305a` |
+| Cockpit · 02 mid cruise | `10456061-031e-800e-8009-04f7a185823f` |
+| Cockpit · 03 redline strobe | `10456061-031e-800e-8009-04f7b31a9c77` |
+| Cockpit · 04 drift braking | `10456061-031e-800e-8009-04f7cb4c8d98` |
+| Hood · 01 idle | `10456061-031e-800e-8009-04f7e6d604a6` |
+| Hood · 02 mid cruise | `10456061-031e-800e-8009-04f801735a59` |
+| Hood · 03 redline strobe | `10456061-031e-800e-8009-04f8225218c6` |
+| Hood · 04 drift braking | `10456061-031e-800e-8009-04f84a01b597` |
+| 4K frame · cockpit 02 in the binnacle (3840×2160, guides) | `e49e5e49-ddfa-80ee-8009-053a8973e91f` |
+| Motion notes and signature moments | `e49e5e49-ddfa-80ee-8009-053abc568d66` |
 
 ## Files this dash owns
-- `crates/fh6-clusters/src/clusters/vernier_loupe/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/vernier_loupe/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/vernier_loupe.rs` (registered, empty until the dash needs bespoke assets).
+- `crates/fh6-clusters/src/clusters/vernier_loupe/`: `mod.rs` (the `Cluster` impl and `make`), `tests.rs` (the maths row and the zone table, no GPU), `spec.md` (the brief), `RESEARCH.md`, this README and `HANDOVER.md`.
+- `assets/clusters/vernier_loupe/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/vernier_loupe.rs`.
 - `tests/golden/images/VernierLoupe_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
-
-Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
+- Shared, added by this thread: `tools/asset-forge/src/hero/studio.rs` (parameterized glass-family studio helpers in the hero library).
 
 ## Commands
 ```
+cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe
 cargo run --release -p preview-export -- --cluster VernierLoupe
 cargo test -p fh6-clusters vernier_loupe
-FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters vernier_loupe
-cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster VernierLoupe --stats
+cargo test -p fh6-clusters --test dash_gates
+cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster VernierLoupe --stats
 ```
-`preview-export --cluster` writes `mockups/VernierLoupe/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.

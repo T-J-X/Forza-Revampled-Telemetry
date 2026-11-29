@@ -25,6 +25,7 @@ pub mod mat;
 pub mod part;
 pub mod rig;
 pub mod sdxl;
+pub mod studio;
 pub mod texture;
 
 use crate::error::{io_err, Result};
