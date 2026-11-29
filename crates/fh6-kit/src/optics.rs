@@ -74,6 +74,14 @@ impl Dispersion {
         ],
     };
 
+    /// Cast PMMA (acrylic), 20 °C, one-term Sellmeier (Sultanova, Kasarova and Nikolov 2009):
+    /// `n² − 1 = 1.1819 λ² / (λ² − 0.011313)`. `n_d` = 1.4906, `V_d` = 53.2. The edge-lit slab of
+    /// LumenEtch and the core of plastic optical fibre.
+    pub const PMMA: Self = Self::Sellmeier {
+        b: [1.1819, 0.0, 0.0],
+        c: [0.011_313, 0.0, 0.0],
+    };
+
     /// A Cauchy model through `n_d` with the dispersion of Abbe number `v_d`, for materials
     /// specified by those two numbers only: `B = (n_d − 1) / (V_d (λ_F⁻² − λ_C⁻²))`.
     #[must_use]
@@ -268,6 +276,53 @@ pub fn ggx_specular(cos_h: f32, cos_l: f32, cos_v: f32, alpha: f32) -> f32 {
     ggx_d(cos_h, alpha) * smith_g(cos_l, cos_v, alpha) / (4.0 * cos_l * cos_v)
 }
 
+/// The anisotropic GGX distribution (optics.md §7, brushed metal) for a half vector `h` in the
+/// surface's frame (x along the grooves, y across them, z the normal):
+/// `D = 1 / (π α_x α_y (h_x²/α_x² + h_y²/α_y² + h_z²)²)`. With `α_x = α_y` it is [`ggx_d`].
+#[must_use]
+pub fn ggx_d_aniso(h: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    if h.z <= 0.0 {
+        return 0.0;
+    }
+    let (ax, ay) = (alpha_x.max(1e-4), alpha_y.max(1e-4));
+    let q = (h.x / ax) * (h.x / ax) + (h.y / ay) * (h.y / ay) + h.z * h.z;
+    1.0 / (PI * ax * ay * q * q)
+}
+
+/// Smith's auxiliary function for anisotropic GGX, `Λ = (√(1 + (α_x² w_x² + α_y² w_y²) / w_z²) − 1) / 2`
+/// for a direction `w` in the surface's frame.
+#[must_use]
+pub fn smith_lambda_aniso(w: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    let z2 = (w.z * w.z).max(1e-8);
+    0.5 * ((1.0 + (alpha_x * alpha_x * w.x * w.x + alpha_y * alpha_y * w.y * w.y) / z2).sqrt() - 1.0)
+}
+
+/// The anisotropic Torrance-Sparrow term without Fresnel, `D G / (4 cos θ_l cos θ_v)`, for unit
+/// `l` and `v` in the surface's frame (x along the grooves, y across, z the normal). Multiply by
+/// the Fresnel reflectance at the half vector and by the light's irradiance times `cos θ_l`.
+#[must_use]
+pub fn ggx_specular_aniso(l: Vec3, v: Vec3, alpha_x: f32, alpha_y: f32) -> f32 {
+    if l.z <= 0.0 || v.z <= 0.0 {
+        return 0.0;
+    }
+    let h = (l + v).normalize_or_zero();
+    let g = 1.0 / (1.0 + smith_lambda_aniso(l, alpha_x, alpha_y) + smith_lambda_aniso(v, alpha_x, alpha_y));
+    ggx_d_aniso(h, alpha_x, alpha_y) * g / (4.0 * l.z * v.z)
+}
+
+/// The surface frame's grooves direction at a point: the screen-plane direction `along`
+/// projected onto the surface of normal `n` (both unit), and the direction across the grooves,
+/// `n × t`. `None` where the grooves would run along the normal.
+#[must_use]
+pub fn groove_frame(n: Vec3, along: Vec3) -> Option<(Vec3, Vec3)> {
+    let t = along - n * n.dot(along);
+    let len = t.length();
+    (len > 1e-4).then(|| {
+        let t = t * (1.0 / len);
+        (t, n.cross(t))
+    })
+}
+
 // ---------------------------------------------------------------------------------- colour
 
 /// The CIE 1931 2° colour matching functions `(x̄, ȳ, z̄)` at `wavelength_nm`, from the
@@ -353,6 +408,344 @@ pub fn thin_film_reflectance(n0: f32, n1: f32, n2: f32, thickness_nm: f32, wavel
         (n2 * cos1 - n1 * cos2) / (n2 * cos1 + n1 * cos2),
     );
     0.5 * (s + p)
+}
+
+// ------------------------------------------------------------------------ multilayer stack
+
+/// One homogeneous, lossless layer of a [`multilayer`] stack.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layer {
+    /// Its refractive index.
+    pub index: f64,
+    /// Its physical thickness (nm).
+    pub thickness_nm: f64,
+}
+
+impl Layer {
+    /// A layer of `order` quarter waves at `design_nm`: thickness `order · λ₀ / (4n)`. Order 1 is
+    /// a quarter-wave layer, 2 a half-wave (absentee) layer, 3 a third-order quarter wave.
+    #[must_use]
+    pub fn quarter_waves(index: f64, design_nm: f64, order: f64) -> Self {
+        Self {
+            index,
+            thickness_nm: order * design_nm / (4.0 * index),
+        }
+    }
+}
+
+/// `pairs` repeats of a high- then low-index layer, each `order` quarter waves thick at
+/// `design_nm`, with the high index next to the incident medium: the quarter-wave mirror
+/// `(H L)^N` of a dichroic or Bragg reflector (optics.md §9, multilayer stacks).
+#[must_use]
+pub fn quarter_wave_stack(high: f64, low: f64, pairs: usize, design_nm: f64, order: f64) -> Vec<Layer> {
+    let h = Layer::quarter_waves(high, design_nm, order);
+    let l = Layer::quarter_waves(low, design_nm, order);
+    (0..pairs).flat_map(|_| [h, l]).collect()
+}
+
+/// What a [`multilayer`] stack does to one wavelength at one angle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StackResponse {
+    /// Reflectance for s (TE) light.
+    pub rs: f64,
+    /// Reflectance for p (TM) light.
+    pub rp: f64,
+    /// Transmittance into the substrate for s light, computed from the matrix (not `1 − R`).
+    pub ts: f64,
+    /// Transmittance into the substrate for p light.
+    pub tp: f64,
+}
+
+impl StackResponse {
+    /// Reflectance for unpolarised light: the mean of s and p.
+    #[must_use]
+    pub fn reflectance(&self) -> f64 {
+        0.5 * (self.rs + self.rp)
+    }
+
+    /// Transmittance for unpolarised light: the mean of s and p.
+    #[must_use]
+    pub fn transmittance(&self) -> f64 {
+        0.5 * (self.ts + self.tp)
+    }
+}
+
+/// A complex number in `f64`, for the characteristic matrices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct C64 {
+    re: f64,
+    im: f64,
+}
+
+impl C64 {
+    const fn new(re: f64, im: f64) -> Self {
+        Self { re, im }
+    }
+    fn add(self, o: Self) -> Self {
+        Self::new(self.re + o.re, self.im + o.im)
+    }
+    fn sub(self, o: Self) -> Self {
+        Self::new(self.re - o.re, self.im - o.im)
+    }
+    fn mul(self, o: Self) -> Self {
+        Self::new(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+    }
+    fn scale(self, s: f64) -> Self {
+        Self::new(self.re * s, self.im * s)
+    }
+    fn norm2(self) -> f64 {
+        self.re * self.re + self.im * self.im
+    }
+    fn div(self, o: Self) -> Self {
+        let d = o.norm2().max(1e-300);
+        Self::new(
+            (self.re * o.re + self.im * o.im) / d,
+            (self.im * o.re - self.re * o.im) / d,
+        )
+    }
+    /// The root with a non-negative imaginary part (a decaying wave below the critical angle),
+    /// and a non-negative real part otherwise.
+    fn sqrt(self) -> Self {
+        let m = self.norm2().sqrt();
+        let re = (0.5 * (m + self.re)).max(0.0).sqrt();
+        let im = (0.5 * (m - self.re)).max(0.0).sqrt();
+        Self::new(re, if self.im < 0.0 { -im } else { im })
+    }
+    fn cos(self) -> Self {
+        Self::new(self.re.cos() * self.im.cosh(), -self.re.sin() * self.im.sinh())
+    }
+    fn sin(self) -> Self {
+        Self::new(self.re.sin() * self.im.cosh(), self.re.cos() * self.im.sinh())
+    }
+}
+
+/// Reflectance and transmittance of a stack of lossless `layers` (listed from the incident side)
+/// between an incident medium `n0` and a substrate `ns`, for `wavelength_nm` arriving at `cos0` to
+/// the normal (optics.md §9, multilayer stacks). Each layer's characteristic matrix
+/// `[[cos δ, i sin δ / η], [i η sin δ, cos δ]]`, with phase `δ = 2π n d cos θ / λ` and tilted
+/// admittance `η = n cos θ` (s) or `n / cos θ` (p), multiplies into `[B, C] = Π M · [1, ηs]`;
+/// then `r = (η₀B − C) / (η₀B + C)` and `T = 4 η₀ Re ηs / |η₀B + C|²`. Below a critical angle a
+/// layer carries a decaying wave (complex `cos θ`) and the matrix still holds; beyond the
+/// substrate's critical angle nothing is transmitted. One layer is [`thin_film_reflectance`].
+#[must_use]
+pub fn multilayer(n0: f64, layers: &[Layer], ns: f64, wavelength_nm: f64, cos0: f64) -> StackResponse {
+    let c0 = cos0.clamp(0.0, 1.0);
+    let s0 = n0 * (1.0 - c0 * c0).sqrt();
+    let lambda = wavelength_nm.max(1.0);
+    // cos θ in a medium of index n by Snell's law, n sin θ = n0 sin θ0.
+    let cos_in = |n: f64| C64::new(1.0 - (s0 / n) * (s0 / n), 0.0).sqrt();
+    let response = |p_pol: bool| {
+        let eta = |n: f64, c: C64| {
+            if p_pol {
+                C64::new(n, 0.0).div(c)
+            } else {
+                c.scale(n)
+            }
+        };
+        let eta0 = eta(n0, C64::new(c0, 0.0));
+        let eta_s = eta(ns, cos_in(ns));
+        // [B, C] = Π M · [1, ηs], multiplied from the substrate side outwards.
+        let mut b = C64::new(1.0, 0.0);
+        let mut c = eta_s;
+        for layer in layers.iter().rev() {
+            let cos_l = cos_in(layer.index);
+            let delta = cos_l.scale(2.0 * core::f64::consts::PI * layer.index * layer.thickness_nm.max(0.0) / lambda);
+            let eta_l = eta(layer.index, cos_l);
+            let (cd, sd) = (delta.cos(), delta.sin());
+            let i_sd = C64::new(-sd.im, sd.re);
+            let nb = cd.mul(b).add(i_sd.div(eta_l).mul(c));
+            let nc = i_sd.mul(eta_l).mul(b).add(cd.mul(c));
+            b = nb;
+            c = nc;
+        }
+        let num = eta0.mul(b).sub(c);
+        let den = eta0.mul(b).add(c);
+        let r = num.div(den).norm2().clamp(0.0, 1.0);
+        let t = (4.0 * eta0.re * eta_s.re / den.norm2().max(1e-300)).clamp(0.0, 1.0);
+        (r, t)
+    };
+    let (rs, ts) = response(false);
+    let (rp, tp) = response(true);
+    StackResponse { rs, rp, ts, tp }
+}
+
+/// The linear sRGB colours a stack reflects and transmits under white light at `cos0`
+/// ([`spectrum_to_linear_srgb`] of [`multilayer`], unpolarised). Because `R + T = 1` at every
+/// wavelength they sum to display white: the two colours are exact complements.
+#[must_use]
+pub fn multilayer_colours(n0: f64, layers: &[Layer], ns: f64, cos0: f64) -> ([f32; 3], [f32; 3]) {
+    let reflected = spectrum_to_linear_srgb(|nm| multilayer(n0, layers, ns, f64::from(nm), cos0).reflectance() as f32);
+    let transmitted =
+        spectrum_to_linear_srgb(|nm| multilayer(n0, layers, ns, f64::from(nm), cos0).transmittance() as f32);
+    (reflected, transmitted)
+}
+
+/// The effective index of a quarter-wave mirror for its angle shift, `√(2 / (n_H⁻² + n_L⁻²))`
+/// (optics.md §9). It is not `√(n_H n_L)`.
+#[must_use]
+pub fn stack_effective_index(high: f64, low: f64) -> f64 {
+    (2.0 / (high.powi(-2) + low.powi(-2))).sqrt()
+}
+
+/// Where a filter designed for `design_nm` face-on has its band at `cos0` from a medium `n0`:
+/// `λ_θ = λ₀ √(1 − (n₀ sin θ / n_eff)²)` (optics.md §9). Within a nanometre of the matrix to 60°
+/// for the DichroicLouvre stack.
+#[must_use]
+pub fn angle_shifted_wavelength(design_nm: f64, n0: f64, cos0: f64, n_eff: f64) -> f64 {
+    let s = n0 * (1.0 - cos0.clamp(0.0, 1.0).powi(2)).sqrt() / n_eff;
+    design_nm * (1.0 - s * s).max(0.0).sqrt()
+}
+
+// ------------------------------------------------------------------ light guides and fibres
+
+/// The critical angle (radians, from the normal) for light inside `n_inside` meeting a face
+/// to `n_outside`, `arcsin(n_outside / n_inside)`; `None` when no angle totally reflects.
+#[must_use]
+pub fn critical_angle(n_inside: f32, n_outside: f32) -> Option<f32> {
+    (n_inside > n_outside && n_outside > 0.0).then(|| (n_outside / n_inside).asin())
+}
+
+/// Whether a slab of index `n` in air traps every ray that enters through one edge (optics.md
+/// §4, light guides): rays enter within the critical angle of the edge normal, so they meet the
+/// faces at `90° − θc` or more, which totally reflects when `n > √2`.
+#[must_use]
+pub fn edge_light_is_trapped(n: f32) -> bool {
+    critical_angle(n, 1.0).is_some_and(|tc| core::f32::consts::FRAC_PI_2 - tc > tc)
+}
+
+/// One step of guided light past an etch that scatters out the fraction `kappa` per unit length
+/// (optics.md §4, `dΦ/dh = −κΦ`), exact for a constant `kappa` over the step `dh`: returns the flux
+/// that goes on and the flux the etch sends out, which sum to `flux`.
+#[must_use]
+pub fn etch_step(flux: f32, kappa: f32, dh: f32) -> (f32, f32) {
+    let kept = flux * (-kappa.max(0.0) * dh.max(0.0)).exp();
+    (kept, flux - kept)
+}
+
+/// Guided flux and etch brightness `(Φ, B = κΦ)` at height `h` above the lit edge under a uniform
+/// etch of decay length `lambda` (`κ = 1/λ`): `Φ = Φ₀ e^(−h/λ)`.
+#[must_use]
+pub fn uniform_etch(flux0: f32, lambda: f32, h: f32) -> (f32, f32) {
+    let lambda = lambda.max(1e-6);
+    let phi = flux0 * (-h.max(0.0) / lambda).exp();
+    (phi, phi / lambda)
+}
+
+/// Guided flux and etch brightness `(Φ, B)` at height `h` in a slab `height` tall under the capped
+/// graded etch `κ = 1/(L + ε − h)`: `Φ = Φ₀ (L + ε − h)/(L + ε)` and `B = Φ₀/(L + ε)` at every
+/// height, so the etch glows evenly; `Φ₀ ε/(L + ε)` is left to leave through the top edge
+/// ([`graded_etch_top_escape`]). `cap` is ε (0 is the uncapped etch, which a real etch cannot
+/// make: its last pixel would take everything).
+#[must_use]
+pub fn graded_etch(flux0: f32, height: f32, cap: f32, h: f32) -> (f32, f32) {
+    let span = (height + cap.max(0.0)).max(1e-6);
+    let h = h.clamp(0.0, height.max(0.0));
+    (flux0 * (span - h) / span, flux0 / span)
+}
+
+/// The share of the edge flux the capped graded etch leaves for the top edge, `ε/(L + ε)`.
+#[must_use]
+pub fn graded_etch_top_escape(height: f32, cap: f32) -> f32 {
+    let cap = cap.max(0.0);
+    cap / (height + cap).max(1e-6)
+}
+
+/// How far into a slab of index `n` the light cones of neighbouring LEDs `pitch` apart meet,
+/// `p / (2 tan θc)`: nearer the edge each LED shows as its own hot spot.
+#[must_use]
+pub fn led_mixing_distance(pitch: f32, n: f32) -> f32 {
+    critical_angle(n, 1.0).map_or(0.0, |tc| pitch / (2.0 * tc.tan()))
+}
+
+/// The share of light guided from a Lambertian source through one edge of a slab of index `n`
+/// that leaves through the opposite, parallel edge: each ray crosses both faces at the same
+/// angle, so it passes `T(θ)²` of the unpolarised Fresnel transmission, weighted by what entered,
+/// `∫ cos θ sin θ T² dθ / ∫ cos θ sin θ T dθ` over the source's hemisphere. Head-on it is
+/// `1 − R₀`; for PMMA 0.921.
+#[must_use]
+pub fn opposite_edge_exit(n: f32) -> f32 {
+    let steps = 2000;
+    let (mut out, mut inside) = (0.0_f64, 0.0_f64);
+    for i in 0..steps {
+        let th = (f64::from(i) + 0.5) / f64::from(steps) * core::f64::consts::FRAC_PI_2;
+        let t = 1.0 - f64::from(fresnel_dielectric(th.cos() as f32, n));
+        let w = th.cos() * th.sin();
+        inside += w * t;
+        out += w * t * t;
+    }
+    (out / inside.max(1e-30)) as f32
+}
+
+/// The numerical aperture of a step-index fibre, `√(n_core² − n_clad²)`.
+#[must_use]
+pub fn numerical_aperture(n_core: f32, n_clad: f32) -> f32 {
+    (n_core * n_core - n_clad * n_clad).max(0.0).sqrt()
+}
+
+/// The half-angle (radians) of the cone a fibre accepts from, and throws into, a medium of index
+/// `n_outside`: `arcsin(NA / n₀)` (a right angle when NA reaches `n₀`).
+#[must_use]
+pub fn acceptance_half_angle(n_core: f32, n_clad: f32, n_outside: f32) -> f32 {
+    (numerical_aperture(n_core, n_clad) / n_outside.max(1e-6))
+        .min(1.0)
+        .asin()
+}
+
+/// The steepest angle (radians, to the fibre's axis) at which a ray is still guided inside the
+/// core, `arccos(n_clad / n_core)`: it meets the wall at the critical angle.
+#[must_use]
+pub fn guided_internal_angle(n_core: f32, n_clad: f32) -> f32 {
+    (n_clad / n_core).clamp(-1.0, 1.0).acos()
+}
+
+/// The bend radius, in core radii, from which a ray running along the axis next to the inner
+/// wall stays trapped: `R/a ≥ (n₁ + n₂)/(n₁ − n₂)`. Steeper rays leak at any finite radius.
+#[must_use]
+pub fn bend_leak_free_ratio(n_core: f32, n_clad: f32) -> f32 {
+    (n_core + n_clad) / (n_core - n_clad).max(1e-6)
+}
+
+/// The share of guided light lost at the first bend of radius `bend_over_core` core radii, in the
+/// 2D meridional model of the FibreOpticCorona research: rays enter uniformly across the core and
+/// uniformly in angle within the guided range, keep `b = r cos ψ` round the bend, and leave
+/// where they meet the outer wall at `b/(R + a)` below `n₂/n₁`. A model for the look (no skew
+/// rays), integrated exactly on a fine grid.
+#[must_use]
+pub fn bend_loss(n_core: f32, n_clad: f32, bend_over_core: f32) -> f32 {
+    let (n1, n2, ratio) = (f64::from(n_core), f64::from(n_clad), f64::from(bend_over_core.max(1.0)));
+    let psi_max = (n2 / n1).clamp(-1.0, 1.0).acos();
+    let critical = n2 / n1;
+    let steps = 1000;
+    let mut lost = 0.0_f64;
+    for i in 0..steps {
+        // Entry radius across the core, from the inner wall (R − a) to the outer (R + a).
+        let r0 = ratio - 1.0 + 2.0 * (f64::from(i) + 0.5) / f64::from(steps);
+        // b/(R + a) < critical  ⇔  cos ψ < critical (R + a)/r0.
+        let limit = critical * (ratio + 1.0) / r0;
+        let share = if limit >= 1.0 {
+            1.0
+        } else {
+            let psi_escape = limit.acos();
+            ((psi_max - psi_escape) / psi_max).clamp(0.0, 1.0)
+        };
+        lost += share;
+    }
+    (lost / f64::from(steps)) as f32
+}
+
+/// How much longer the steepest guided path is than the axial one, `n₁/n₂ − 1`: the spread a
+/// pulse gains per unit of fibre length (multipath dispersion).
+#[must_use]
+pub fn modal_spread(n_core: f32, n_clad: f32) -> f32 {
+    n_core / n_clad.max(1e-6) - 1.0
+}
+
+/// The side-glow attenuation per unit length that leaves the share `tip_share` of the light at
+/// the tip of a fibre `length` long, `α = ln(1/share)/L`. With it the guided flux is
+/// [`uniform_etch`]`(Φ₀, 1/α, s)` and the side radiance is proportional to `αΦ`.
+#[must_use]
+pub fn side_glow_attenuation(tip_share: f32, length: f32) -> f32 {
+    (1.0 / tip_share.clamp(1e-6, 1.0)).ln() / length.max(1e-6)
 }
 
 // ----------------------------------------------------------------------------------- prism
@@ -1300,6 +1693,89 @@ mod tests {
     }
 
     #[test]
+    fn anisotropic_ggx_is_normalised_and_reduces_to_the_isotropic_lobe() {
+        // optics.md §7, brushed metal. ∫ D cos θ_h dω = 1 over the hemisphere for any pair of
+        // roughnesses, and equal roughnesses give the isotropic D and Λ exactly.
+        for (ax, ay) in [(0.1857_f32, 0.0436_f32), (0.3, 0.1), (0.05, 0.2)] {
+            let (nt, np) = (1500, 720);
+            let mut sum = 0.0_f64;
+            for it in 0..nt {
+                let th = (f64::from(it) + 0.5) / f64::from(nt) * core::f64::consts::FRAC_PI_2;
+                for ip in 0..np {
+                    let ph = (f64::from(ip) + 0.5) / f64::from(np) * core::f64::consts::TAU;
+                    let h = vec3(
+                        (th.sin() * ph.cos()) as f32,
+                        (th.sin() * ph.sin()) as f32,
+                        th.cos() as f32,
+                    );
+                    sum += f64::from(ggx_d_aniso(h, ax, ay)) * th.cos() * th.sin();
+                }
+            }
+            sum *= core::f64::consts::FRAC_PI_2 / f64::from(nt) * core::f64::consts::TAU / f64::from(np);
+            close(sum as f32, 1.0, 5e-3, "anisotropic normalisation");
+        }
+        for deg in [0.0_f32, 20.0, 50.0, 80.0] {
+            let (s, c) = deg.to_radians().sin_cos();
+            for ph in [0.0_f32, 0.7, 2.0] {
+                let w = vec3(s * ph.cos(), s * ph.sin(), c);
+                close(ggx_d_aniso(w, 0.3, 0.3), ggx_d(c, 0.3), 1e-4 * ggx_d(c, 0.3), "D");
+                close(smith_lambda_aniso(w, 0.3, 0.3), smith_lambda(c, 0.3), 1e-5, "Λ");
+            }
+        }
+    }
+
+    #[test]
+    fn a_brushed_lobe_stretches_across_the_grooves() {
+        // BionicSpaceframe's strut swatch: roughness 0.3, anisotropy 0.85 by Burley's mapping is
+        // α 0.1857 across the grooves and 0.0436 along them, and D falls to half its peak 6.98°
+        // from the normal across the grooves and 1.61° along them.
+        let aspect = (1.0_f32 - 0.9 * 0.85).sqrt();
+        let (along, across) = (0.09 * aspect, 0.09 / aspect);
+        close(across, 0.1857, 1e-4, "α across");
+        close(along, 0.0436, 1e-4, "α along");
+        let peak = ggx_d_aniso(vec3(0.0, 0.0, 1.0), along, across);
+        let half_at = |dir: Vec2| {
+            let mut deg = 0.0_f32;
+            loop {
+                deg += 0.001;
+                let (s, c) = deg.to_radians().sin_cos();
+                if ggx_d_aniso(vec3(s * dir.x, s * dir.y, c), along, across) < 0.5 * peak {
+                    return deg;
+                }
+            }
+        };
+        close(half_at(vec2(0.0, 1.0)), 6.98, 0.01, "across the grooves");
+        close(half_at(vec2(1.0, 0.0)), 1.61, 0.01, "along the grooves");
+        // Albedo with F = 1 stays at or below 1, at normal and at grazing view.
+        for view_deg in [0.0_f32, 60.0] {
+            for view_az in [0.0_f32, core::f32::consts::FRAC_PI_2] {
+                let (vs, vc) = view_deg.to_radians().sin_cos();
+                let v = vec3(vs * view_az.cos(), vs * view_az.sin(), vc);
+                let (nt, np) = (600, 600);
+                let mut sum = 0.0_f64;
+                for it in 0..nt {
+                    let th = (it as f32 + 0.5) / nt as f32 * core::f32::consts::FRAC_PI_2;
+                    for ip in 0..np {
+                        let ph = (ip as f32 + 0.5) / np as f32 * 2.0 * PI;
+                        let l = vec3(th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos());
+                        let f = ggx_specular_aniso(l, v, 0.3, 0.08);
+                        sum += f64::from(f * l.z * th.sin())
+                            * f64::from(core::f32::consts::FRAC_PI_2 / nt as f32 * 2.0 * PI / np as f32);
+                    }
+                }
+                assert!(sum <= 1.01 && sum > 0.3, "view {view_deg}° az {view_az}: albedo {sum}");
+            }
+        }
+        // The frame: grooves in the screen plane, projected onto a tilted surface.
+        let n = vec3(0.6, 0.0, 0.8);
+        let (t, b) = groove_frame(n, vec3(1.0, 0.0, 0.0)).expect("a frame");
+        close(t.dot(n), 0.0, 1e-6, "t on the surface");
+        close(t.x, 0.8, 1e-6, "t tilts with the surface");
+        close(b.y, 1.0, 1e-6, "b across");
+        assert!(groove_frame(vec3(1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0)).is_none());
+    }
+
+    #[test]
     fn colour_matching_fit_and_matrix() {
         close(cie_xyz(555.0)[1], 1.0, 0.01, "photopic peak");
         let mut sums = [0.0_f32; 3];
@@ -1406,6 +1882,319 @@ mod tests {
         assert!(
             r < bare && g < bare && b < bare,
             "the coating lowers every channel below {bare}"
+        );
+    }
+
+    /// The 50% points of a stack's reflection band, walking out from `from_nm` inside it in
+    /// 0.01 nm steps. `pick` takes the reflectance to follow (unpolarised, s or p).
+    fn band_edges(layers: &[Layer], cos0: f64, from_nm: f64, pick: impl Fn(StackResponse) -> f64) -> (f64, f64) {
+        let r = |nm: f64| pick(multilayer(1.0, layers, 1.52, nm, cos0));
+        assert!(r(from_nm) > 0.5, "{from_nm} nm is inside the band");
+        let walk = |step: f64| {
+            let mut nm = from_nm;
+            while r(nm + step) > 0.5 {
+                nm += step;
+            }
+            nm + 0.5 * step
+        };
+        (walk(-0.01), walk(0.01))
+    }
+
+    #[test]
+    fn a_quarter_wave_mirror_matches_its_closed_form() {
+        // optics.md §9, multilayer stacks. air | (H L)^N | glass at its design wavelength: each
+        // quarter wave turns an admittance Y into n²/Y, so R = ((1 − Y) / (1 + Y))² with
+        // Y = (n_H / n_L)^(2N) n_s. DichroicLouvre's catalog row: 0.998704 for N = 8.
+        let (high, low, glass) = (2.35_f64, 1.46_f64, 1.52_f64);
+        let want = [
+            0.353997, 0.674809, 0.859501, 0.943258, 0.977706, 0.991335, 0.996647, 0.998704, 0.999500, 0.999807,
+        ];
+        for (n, want) in (1..=10).zip(want) {
+            let y = (high / low).powi(2 * n as i32) * glass;
+            let closed = ((1.0 - y) / (1.0 + y)).powi(2);
+            let got = multilayer(1.0, &quarter_wave_stack(high, low, n, 550.0, 1.0), glass, 550.0, 1.0);
+            close64(got.reflectance(), closed, 1e-12, "the closed form");
+            close64(got.reflectance(), want, 5e-7, "DichroicLouvre's table");
+            close64(got.rs, got.rp, 1e-12, "s and p alike face-on");
+        }
+    }
+
+    #[test]
+    fn a_stack_conserves_energy_and_one_layer_is_the_airy_film() {
+        // R + T = 1 for lossless layers, with T from the matrix, not 1 − R. Checked over the
+        // visible, 0° to 85°, both polarisations, and past the substrate's critical angle from
+        // inside a denser medium, where everything reflects.
+        let mirror = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        for i in 0..=80 {
+            let nm = 380.0 + 5.0 * f64::from(i);
+            for deg in [0.0_f64, 30.0, 60.0, 85.0] {
+                let s = multilayer(1.0, &mirror, 1.52, nm, deg.to_radians().cos());
+                close64(s.rs + s.ts, 1.0, 1e-12, "s");
+                close64(s.rp + s.tp, 1.0, 1e-12, "p");
+            }
+        }
+        let trapped = multilayer(1.52, &mirror, 1.0, 550.0, 60.0_f64.to_radians().cos());
+        close64(trapped.reflectance(), 1.0, 1e-12, "beyond the critical angle");
+        close64(trapped.transmittance(), 0.0, 1e-12, "nothing gets out");
+        // One layer is the single film of thin_film_reflectance (the Airy sum), at any angle.
+        let film = [Layer {
+            index: 1.38,
+            thickness_nm: 137.0,
+        }];
+        for (nm, deg) in [(450.0_f64, 0.0_f64), (550.0, 40.0), (650.0, 70.0)] {
+            let c = deg.to_radians().cos();
+            close64(
+                multilayer(1.0, &film, 1.52, nm, c).reflectance(),
+                f64::from(thin_film_reflectance(1.0, 1.38, 1.52, 137.0, nm as f32, c as f32)),
+                1e-6,
+                "one layer",
+            );
+        }
+        // No layers is the bare interface.
+        close64(
+            multilayer(1.0, &[], 1.52, 550.0, 1.0).reflectance(),
+            f64::from(normal_reflectance(1.52)),
+            1e-7,
+            "no layers",
+        );
+    }
+
+    #[test]
+    fn anti_reflection_designs_reach_their_zeros() {
+        // Two quarter waves on glass present Y = n1² ns / n2², zero when n2 / n1 = √(ns / n0):
+        // the V-coat. A half-wave layer is absent at its design wavelength, so the
+        // quarter-half-quarter broadband coat reflects there exactly what its outer pair does,
+        // ((1 − Y) / (1 + Y))² = 0.24% for MgF2 / ZrO2 / CeF3-like 1.38 / 2.1 / 1.62 on 1.52, and
+        // stays below 1.2% from 430 to 670 nm (mean 0.17%), where one MgF2 layer leaves 1.26% at
+        // best: ApertureNine's multicoat.
+        let v = [
+            Layer::quarter_waves(1.38, 550.0, 1.0),
+            Layer::quarter_waves(1.38 * 1.52_f64.sqrt(), 550.0, 1.0),
+        ];
+        close64(
+            multilayer(1.0, &v, 1.52, 550.0, 1.0).reflectance(),
+            0.0,
+            1e-12,
+            "V-coat",
+        );
+        let qq = [
+            Layer::quarter_waves(1.38, 550.0, 1.0),
+            Layer::quarter_waves(1.62, 550.0, 1.0),
+        ];
+        let qhq = [qq[0], Layer::quarter_waves(2.1, 550.0, 2.0), qq[1]];
+        let y = 1.38_f64.powi(2) * 1.52 / 1.62_f64.powi(2);
+        let r0 = multilayer(1.0, &qhq, 1.52, 550.0, 1.0).reflectance();
+        close64(r0, ((1.0 - y) / (1.0 + y)).powi(2), 1e-12, "the absentee layer");
+        close64(
+            r0,
+            multilayer(1.0, &qq, 1.52, 550.0, 1.0).reflectance(),
+            1e-12,
+            "QHQ = QQ at λ0",
+        );
+        let (mut sum, mut worst, mut n) = (0.0, 0.0_f64, 0.0);
+        let mut nm = 430.0;
+        while nm <= 670.0 {
+            let r = multilayer(1.0, &qhq, 1.52, nm, 1.0).reflectance();
+            sum += r;
+            worst = worst.max(r);
+            n += 1.0;
+            nm += 5.0;
+        }
+        assert!(
+            worst < 0.012 && sum / n < 0.002,
+            "broadband: worst {worst}, mean {}",
+            sum / n
+        );
+    }
+
+    #[test]
+    fn a_dichroic_band_shifts_blue_with_angle() {
+        // DichroicLouvre's checks: the band centre (mean of the 50% points in frequency) of the
+        // first-order 8-pair mirror against λ0 √(1 − (sin θ / n_eff)²) with n_eff 1.7538, and
+        // the third-order band's width; at 45° the p band is the narrower.
+        let n_eff = stack_effective_index(2.35, 1.46);
+        close64(n_eff, 1.7538, 1e-4, "n_eff");
+        let first = quarter_wave_stack(2.35, 1.46, 8, 550.0, 1.0);
+        for (deg, want) in [(30.0_f64, 527.2), (45.0, 503.3)] {
+            let c = deg.to_radians().cos();
+            let formula = angle_shifted_wavelength(550.0, 1.0, c, n_eff);
+            close64(formula, want, 0.05, "the formula");
+            let (lo, hi) = band_edges(&first, c, formula, |s| s.reflectance());
+            let centre = 2.0 / (1.0 / lo + 1.0 / hi);
+            close64(centre, formula, 1.0, "the matrix's band centre");
+        }
+        let (lo, hi) = band_edges(&first, 1.0, 550.0, |s| s.reflectance());
+        close64(lo, 467.0, 1.0, "first-order blue edge");
+        close64(hi, 669.0, 1.0, "first-order red edge");
+        let third = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        // The third-order main band runs 519.2 to 584.7 nm. Its first side lobes peak just above
+        // one half (0.507 at 511.2 and 595.2 nm), which is where the research's "510.5 to 596.0"
+        // came from: those are the lobes' outer 50% points, not the band's.
+        let (lo, hi) = band_edges(&third, 1.0, 550.0, |s| s.reflectance());
+        close64(lo, 519.2, 0.1, "third-order blue edge");
+        close64(hi, 584.7, 0.1, "third-order red edge");
+        for (lobe, beyond) in [(511.19, 510.5), (595.19, 596.0)] {
+            let r = |nm: f64| multilayer(1.0, &third, 1.52, nm, 1.0).reflectance();
+            close64(r(lobe), 0.5067, 1e-3, "a side lobe's peak");
+            assert!(
+                (r(beyond) - 0.5).abs() < 0.01,
+                "the lobe crosses one half near {beyond}: {}",
+                r(beyond)
+            );
+        }
+        let c45 = 45.0_f64.to_radians().cos();
+        let (plo, phi) = band_edges(&first, c45, 503.3, |s| s.rp);
+        close64(plo, 436.4, 1.0, "p band at 45°, blue");
+        close64(phi, 593.8, 1.0, "p band at 45°, red");
+    }
+
+    #[test]
+    fn a_dichroic_reflects_and_transmits_complements() {
+        // The third-order stack at λ0 550 reflects lime (hue about 94°) and transmits violet
+        // (about 290°), and because R + T = 1 at every wavelength the two colours sum to the
+        // colour of a flat spectrum at every angle.
+        let third = quarter_wave_stack(2.35, 1.46, 8, 550.0, 3.0);
+        let white = spectrum_to_linear_srgb(|_| 1.0);
+        for deg in [0.0_f64, 30.0, 60.0, 85.0] {
+            let (r, t) = multilayer_colours(1.0, &third, 1.52, deg.to_radians().cos());
+            for c in 0..3 {
+                close(r[c] + t[c], white[c], 1e-5, "complements");
+            }
+        }
+        let (r, t) = multilayer_colours(1.0, &third, 1.52, 1.0);
+        assert!(r[1] > 3.0 * r[0] && r[1] > 20.0 * r[2], "lime: {r:?}");
+        assert!(t[2] > t[0] && t[0] > 4.0 * t[1], "violet: {t:?}");
+    }
+
+    #[test]
+    fn pmma_is_the_catalogued_acrylic() {
+        // Sultanova et al. 2009 via refractiveindex.info: n_d 1.4906, V_d 53.2; LumenEtch computed
+        // n(589.3) 1.4905, n_F 1.4971, n_C 1.4879 and 1.4896 / 1.4926 / 1.4991 at the channels.
+        let pmma = Dispersion::PMMA;
+        close64(pmma.n_d(), 1.4906, 5e-5, "n_d");
+        close64(pmma.abbe(), 53.15, 0.05, "V_d");
+        close64(pmma.index(LINE_F_NM), 1.4971, 5e-5, "n_F");
+        close64(pmma.index(LINE_C_NM), 1.4879, 5e-5, "n_C");
+        for (got, want) in pmma.primaries().iter().zip([1.4896_f32, 1.4926, 1.4991]) {
+            close(*got, want, 5e-5, "channel index");
+        }
+        close(normal_reflectance(1.4905), 0.0388, 5e-5, "R0");
+    }
+
+    #[test]
+    fn an_edge_lit_slab_traps_its_light_and_lets_the_etch_take_it() {
+        // optics.md §4, light guides, with LumenEtch's values.
+        close(
+            critical_angle(1.49, 1.0).unwrap().to_degrees(),
+            42.155,
+            0.002,
+            "θc at 1.49",
+        );
+        close(
+            critical_angle(1.4905, 1.0).unwrap().to_degrees(),
+            42.14,
+            0.01,
+            "θc at 1.4905",
+        );
+        assert!(critical_angle(1.0, 1.5).is_none());
+        assert!(edge_light_is_trapped(1.4905) && edge_light_is_trapped(1.4143));
+        assert!(!edge_light_is_trapped(1.4141), "√2 is the limit");
+        // Uniform etch over a 500 px slab.
+        for (lambda, top) in [(480.0_f32, 0.353_f32), (600.0, 0.435), (640.0, 0.458)] {
+            let (phi, _) = uniform_etch(1.0, lambda, 500.0);
+            close(phi, top, 5e-4, "flux at the top");
+            close(uniform_etch(1.0, lambda, 0.0).1, 1.0 / lambda, 1e-7, "B(0) = 1/λ");
+        }
+        close(600.0 * (1.0_f32 / 0.7).ln(), 214.0, 0.05, "the 70% floor at λ 600");
+        // Graded etch: even brightness, the flux falls linearly.
+        for (h, want) in [
+            (0.0_f32, 1.0_f32),
+            (100.0, 0.8),
+            (250.0, 0.5),
+            (400.0, 0.2),
+            (499.0, 0.002),
+        ] {
+            let (phi, b) = graded_etch(1.0, 500.0, 0.0, h);
+            close(phi, want, 1e-6, "graded flux");
+            close(b, 0.002, 1e-9, "graded brightness");
+        }
+        let (_, b) = graded_etch(1.0, 500.0, 25.0, 300.0);
+        close(b, 0.001_905, 1e-6, "capped brightness");
+        close(graded_etch_top_escape(500.0, 25.0), 0.0476, 1e-4, "top escape, ε 25");
+        close(graded_etch_top_escape(500.0, 5.0), 0.0099, 1e-4, "top escape, ε 5");
+        // Stepping the law pixel by pixel conserves the light exactly and reproduces both
+        // closed forms: B = Φ₀/(L + ε) everywhere under the capped graded etch.
+        let (mut flux, mut out) = (1.0_f32, 0.0_f32);
+        for px in 0..500 {
+            let kappa = 1.0 / (525.0 - (px as f32 + 0.5));
+            let (kept, emitted) = etch_step(flux, kappa, 1.0);
+            close(emitted, 1.0 / 525.0, 2e-6, "even glow");
+            out += emitted;
+            flux = kept;
+        }
+        close(flux + out, 1.0, 1e-5, "nothing lost");
+        close(flux, 25.0 / 525.0, 1e-4, "the top edge gets the rest");
+        // Hot spots and the top edge.
+        close(led_mixing_distance(10.0, 1.4905), 5.53, 0.01, "mixing at 10 px pitch");
+        close(led_mixing_distance(40.0, 1.4905), 22.1, 0.05, "mixing at 40 px pitch");
+        close(opposite_edge_exit(1.4905), 0.921, 1e-3, "top-edge exit");
+        close(1.0 - normal_reflectance(1.4905), 0.961, 1e-3, "head-on");
+    }
+
+    #[test]
+    fn a_fibre_accepts_its_cone_and_leaks_at_tight_bends() {
+        // optics.md §4, fibres, with FibreOpticCorona's values for the catalog's glass pair and
+        // the PMMA pair.
+        close(numerical_aperture(1.48, 1.46), 0.242_49, 1e-5, "NA glass");
+        close(
+            acceptance_half_angle(1.48, 1.46, 1.0).to_degrees(),
+            14.033,
+            0.002,
+            "half-angle glass",
+        );
+        close(
+            guided_internal_angle(1.48, 1.46).to_degrees(),
+            9.430,
+            0.002,
+            "internal angle",
+        );
+        close(
+            90.0 - guided_internal_angle(1.48, 1.46).to_degrees(),
+            critical_angle(1.48, 1.46).unwrap().to_degrees(),
+            1e-3,
+            "it meets the wall at the critical angle",
+        );
+        close(numerical_aperture(1.49, 1.40), 0.5100, 1e-4, "NA PMMA");
+        close(
+            acceptance_half_angle(1.49, 1.40, 1.0).to_degrees(),
+            30.66,
+            0.01,
+            "half-angle PMMA",
+        );
+        close(bend_leak_free_ratio(1.48, 1.46), 147.0, 0.01, "glass bend");
+        close(bend_leak_free_ratio(1.49, 1.40), 32.11, 0.01, "PMMA bend");
+        close(modal_spread(1.48, 1.46), 0.0137, 1e-4, "glass smear");
+        close(modal_spread(1.49, 1.40), 0.0643, 1e-4, "PMMA smear");
+        close(
+            side_glow_attenuation(0.8, 481.0),
+            4.64e-4,
+            1e-6,
+            "side glow for 80% at the tip",
+        );
+        // The 2D bend-loss model against the research's 400,000-ray Monte Carlo table.
+        for (ratio, glass, pmma) in [
+            (20.0_f32, 0.905_f32, 0.573_f32),
+            (32.7, 0.848, 0.315),
+            (64.0, 0.706, 0.135),
+            (147.0, 0.332, 0.056),
+            (1000.0, 0.038, 0.008),
+        ] {
+            close(bend_loss(1.48, 1.46, ratio), glass, 0.004, "glass bend loss");
+            close(bend_loss(1.49, 1.40, ratio), pmma, 0.004, "PMMA bend loss");
+        }
+        assert!(
+            bend_loss(1.49, 1.40, 300.0) < bend_loss(1.49, 1.40, 100.0),
+            "gentler bends lose less"
         );
     }
 

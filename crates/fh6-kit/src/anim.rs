@@ -324,6 +324,58 @@ impl Strobe {
     pub fn breath(t: f32) -> f32 {
         0.675 + 0.325 * (finite_or(t, 0.0) * TAU * 2.0).sin()
     }
+
+    /// True when the strobe is lit for `clock`: never while the clock is idle, and from the
+    /// first frame it runs in the on phase, so a strobe never starts dark. A phase edge that
+    /// falls on a frame (3 frames at 60 fps is exactly half a 10 Hz period) lands the same way
+    /// every time ([`StrobeClock::LEAD`]).
+    #[must_use]
+    pub fn lit(&self, clock: &StrobeClock) -> bool {
+        clock.running() && self.on(clock.t() + StrobeClock::LEAD)
+    }
+}
+
+/// The time since a strobe's condition (the limiter) was met, so the strobe starts in its on
+/// phase rather than wherever the wall clock happens to be. Call [`StrobeClock::update`] once a
+/// frame and read the strobe with [`Strobe::lit`] (or [`Strobe::on`] of [`StrobeClock::t`]).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct StrobeClock {
+    t: f32,
+    running: bool,
+}
+
+impl StrobeClock {
+    /// Added to the clock when [`Strobe::lit`] reads it (s): a tenth of a millisecond, so a
+    /// phase edge that falls exactly on a frame rounds the same way every time.
+    pub const LEAD: f32 = 1e-4;
+    /// The clock wraps here (s): a whole number of periods of the 10 Hz strobe and the 2 Hz
+    /// breath, so a long stay on the limiter keeps a whole phase in f32.
+    pub const WRAP: f32 = 1.0;
+
+    /// Advances by `dt` while `active`; restarts from 0 on the frame `active` turns true, and
+    /// holds at 0 while it is false. Returns the time since it started, wrapped at
+    /// [`StrobeClock::WRAP`].
+    pub fn update(&mut self, active: bool, dt: f32) -> f32 {
+        self.t = if active && self.running {
+            (self.t + finite_or(dt, 0.0).max(0.0)).rem_euclid(Self::WRAP)
+        } else {
+            0.0
+        };
+        self.running = active;
+        self.t
+    }
+
+    /// Seconds since the condition was met, wrapped at [`StrobeClock::WRAP`] (0 while it is not).
+    #[must_use]
+    pub fn t(&self) -> f32 {
+        self.t
+    }
+
+    /// True while the condition holds.
+    #[must_use]
+    pub fn running(&self) -> bool {
+        self.running
+    }
 }
 
 /// A one-shot timeline from 0 to 1 over `duration` seconds.
@@ -451,6 +503,39 @@ mod tests {
         assert!(e.eval(0.0).abs() < 1e-4 && (e.eval(1.0) - 1.0).abs() < 1e-4);
         assert!(e.eval(0.5) > 0.5, "emphasized is front-loaded");
         assert!(Easing::parse("ease").is_none());
+    }
+
+    #[test]
+    fn a_strobe_starts_lit_whenever_its_condition_is_met() {
+        let s = Strobe::LIMITER;
+        let mut clock = StrobeClock::default();
+        // An arbitrary wall-clock moment that would be in the dark phase (0.37 s at 10 Hz).
+        assert!(!s.on(0.37));
+        assert!(!s.lit(&clock), "idle: dark");
+        clock.update(false, 0.016);
+        assert!(!s.lit(&clock));
+        clock.update(true, 0.016);
+        assert!(s.lit(&clock), "the first frame on the limiter is lit");
+        assert_eq!(clock.t(), 0.0);
+        for _ in 0..4 {
+            clock.update(true, 0.016);
+        }
+        assert!(!s.lit(&clock), "dark after half a period (64 ms in)");
+        clock.update(false, 0.016);
+        clock.update(true, 0.016);
+        assert!(s.lit(&clock), "re-entering restarts lit");
+        clock.update(true, f32::NAN);
+        assert_eq!(clock.t(), 0.0, "a bad dt adds nothing");
+        // Twenty seconds at 60 fps: the clock stays inside one wrap and the phase stays whole.
+        for _ in 0..1200 {
+            clock.update(true, 1.0 / 60.0);
+        }
+        assert!(clock.t() < StrobeClock::WRAP);
+        assert!(s.lit(&clock), "20 s in, on a period start: lit");
+        for _ in 0..3 {
+            clock.update(true, 1.0 / 60.0);
+        }
+        assert!(!s.lit(&clock), "half a period later: dark");
     }
 
     #[test]

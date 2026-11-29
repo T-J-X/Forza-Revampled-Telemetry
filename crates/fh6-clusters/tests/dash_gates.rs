@@ -483,6 +483,32 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    (
+        ClusterTheme::TeslaAdas,
+        Scenario {
+            name: "wet race on the kerb",
+            // A race lap off the game's line with a braking cue, the left wheels on a kerb and in a
+            // puddle, and the rear tyres past the grip limit: every part the full Data Out list
+            // drives is drawn, so the warm-frame gate measures those paths too.
+            packet: |i| FH6TelemetryData {
+                current_lap: 41.5 + i as f32 * SEQUENCE_DT,
+                current_race_time: 214.0,
+                best_lap: 91.5,
+                last_lap: 92.25,
+                lap_number: 2,
+                race_position: 2,
+                normalized_driving_line: 70,
+                normalized_ai_brake_difference: 80,
+                wheel_on_rumble_strip_fl: 1,
+                wheel_on_rumble_strip_rl: 1,
+                wheel_in_puddle_fl: 1,
+                wheel_in_puddle_rl: i32::from(i % 2 == 0),
+                tire_combined_slip_rl: 1.4,
+                tire_combined_slip_rr: 1.8,
+                ..base_packet()
+            },
+        },
+    ),
 ];
 
 // --- Field coverage --------------------------------------------------------------------------
