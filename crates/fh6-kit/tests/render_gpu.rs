@@ -15,8 +15,8 @@ use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, Painter, Pool, Rect,
-    SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, LogoZone, Painter, Pool,
+    Rect, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
 };
 
 const W: u32 = 960;
@@ -710,6 +710,7 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         brand_name: "Porsche".into(),
         custom_name: "TJX".into(),
         loading: false,
+        zone: LogoZone::Brand,
     };
     let mut used = Rect::from_center_size(vec2(0.0, 0.0), Vec2::ZERO);
     let img = render_named(&mut kit, &ctx, "brand_logo", |p| {
@@ -721,6 +722,96 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         .filter(|&(x, y)| img.pixel(x, y).is_some_and(|px| px[3] > 128))
         .count();
     assert!(lit > 500, "the logo puts pixels on screen ({lit})");
+}
+
+/// The logo zone in each `LogoZone`: Brand draws the dial alone; Name draws the custom name and
+/// never the dial; Both draws the dial in the top part of the zone and the name on a line under
+/// it, all inside the zone. An empty custom name falls back to the brand in Name and Both, and a
+/// loading logo draws nothing in any of them. Set `FH6_KIT_DUMP` to see the renders.
+#[test]
+fn the_logo_zone_draws_the_brand_the_name_or_both() {
+    let (ctx, mut kit) = setup();
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let index = LogoIndex::load(&assets).expect("assets/logos/logos.json");
+    let cars = CarDatabase::load(assets.join("car_brands/car_brands.json")).expect("car_brands.json");
+    let porsche = index.car_brand(&cars, 3667).logo.expect("the GT3 has a brand logo");
+    let image = index
+        .load_dial(kit.images_mut(), &ctx.device, &ctx.queue, porsche)
+        .expect("the dial loads");
+    let source = kit.images().source_size(image).expect("its picture's size");
+    let style = LogoStyle::new(kit.font_choice(None).wide);
+    let logo_in = |zone: LogoZone, custom: &str| Logo {
+        image: Some(image),
+        brand_name: "Porsche".into(),
+        custom_name: custom.into(),
+        loading: false,
+        zone,
+    };
+    // Liquid Glass's wide 240 x 48 zone and a squarer one, in local units.
+    for (w, h) in [(480.0_f32, 96.0_f32), (300.0, 200.0)] {
+        let zone = Rect::from_center_size(vec2(0.0, 0.0), vec2(w, h));
+        let mut drawn = |name: &str, logo: &Logo| {
+            let mut used = Rect::from_center_size(vec2(0.0, 0.0), Vec2::ZERO);
+            let img = render_named(&mut kit, &ctx, &format!("logo_zone_{name}_{w}"), |p| {
+                used = logo::draw(p, zone, logo, &style);
+            });
+            (used, img)
+        };
+        let (brand, brand_img) = drawn("brand", &logo_in(LogoZone::Brand, "TJX"));
+        assert_eq!(brand, logo::fit(zone, source), "{w}x{h} Brand: the dial alone");
+
+        let (name, name_img) = drawn("name", &logo_in(LogoZone::Name, "TJX"));
+        assert_ne!(name, brand, "{w}x{h} Name: the wordmark, not the dial");
+        assert!(
+            name.width() > 0.0 && name_img.covered() > 50,
+            "{w}x{h} Name: the name shows"
+        );
+        assert!(name_img.pixels != brand_img.pixels);
+        // The host's form of Name (`with_zone` empties the brand) draws the same.
+        let (_, hosted) = drawn("name_hosted", &logo_in(LogoZone::Name, "TJX").with_zone(LogoZone::Name));
+        assert!(
+            hosted.pixels == name_img.pixels,
+            "{w}x{h}: the hosted Name draws the same"
+        );
+
+        let (both, both_img) = drawn("both", &logo_in(LogoZone::Both, "TJX"));
+        let (dial, line) = logo::fit_both(zone, source);
+        assert!(
+            both.min.y <= dial.min.y + 0.5 && both.max.y >= line.min.y,
+            "{w}x{h} Both: the dial over the name line ({both:?})"
+        );
+        assert!(
+            both.min.x >= zone.min.x - 0.5 && both.max.x <= zone.max.x + 0.5,
+            "{w}x{h} Both: inside the zone"
+        );
+        assert!(both.max.y <= zone.max.y + 0.5, "{w}x{h} Both: inside the zone");
+        assert!(
+            dial.height() <= brand.height() + 1e-3,
+            "{w}x{h} Both: the dial makes room"
+        );
+        assert!(both_img.covered() > brand_img.covered() / 2);
+
+        // A long name still fits the line.
+        let (long, _) = drawn("both_long", &logo_in(LogoZone::Both, "Night Shift Racing Club"));
+        assert!(long.max.x <= zone.max.x + 0.5 && long.min.x >= zone.min.x - 0.5);
+
+        // No custom name: Name and Both show the brand as Brand does.
+        for zone_mode in [LogoZone::Name, LogoZone::Both] {
+            let (used, img) = drawn("empty_name", &logo_in(zone_mode, "  "));
+            assert_eq!(used, brand, "{w}x{h} {zone_mode} with no name: the brand");
+            assert!(img.pixels == brand_img.pixels);
+        }
+        // Loading: nothing in any mode.
+        for zone_mode in [LogoZone::Brand, LogoZone::Name, LogoZone::Both] {
+            let loading = Logo {
+                loading: true,
+                image: None,
+                ..logo_in(zone_mode, "TJX")
+            };
+            let (_, img) = drawn("loading", &loading);
+            assert_eq!(img.covered(), 0, "{w}x{h} {zone_mode}: nothing while loading");
+        }
+    }
 }
 
 /// A dial uploaded from 512 px down, a slice at a time, draws within 1 of 255 per channel of its
@@ -818,7 +909,7 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
         let id = brand.logo.expect("a branded car");
         let name = brand.name.clone();
         let before = kit.images().len();
-        logo.show(Some(brand), "TJX");
+        logo.show(Some(brand), "TJX", LogoZone::Brand);
         assert!(logo.busy(), "{name}: the dial is on its way");
         // The worker is decoding. This thread does the same work before it polls, so that the
         // polls counted below are the upload's and not the wait for the decode.
@@ -828,6 +919,7 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
             brand_name: name.clone(),
             custom_name: "TJX".into(),
             loading: true,
+            zone: LogoZone::Brand,
         };
         assert_eq!(*logo.logo(), waiting, "{name}: the names, marked loading");
         // With the names set and the dial on its way, the zone draws nothing: not the name
@@ -882,7 +974,7 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
         );
         assert!(a.covered() > 500, "{name} puts pixels on screen");
         // The next car of the brand has it at once, with no new image.
-        logo.show(Some(index.car_brand(&cars, ordinal)), "TJX");
+        logo.show(Some(index.car_brand(&cars, ordinal)), "TJX", LogoZone::Brand);
         assert_eq!(logo.logo().image, Some(image));
         assert!(!logo.busy());
     }
