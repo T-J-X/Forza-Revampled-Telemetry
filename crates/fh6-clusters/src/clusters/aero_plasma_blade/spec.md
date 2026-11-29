@@ -1,9 +1,9 @@
 # Aero Plasma Blade (`AeroPlasmaBlade`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 25 (AeroPlasmaBlade — build #25 · hood) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 25) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Sci-Fi · **Target:** `concept` · **Kind:** rebuild · **View:** hood
 - **Family:** Sci-Fi (Design Council 3C), spec [docs/design/families/sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [docs/design/heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/)
-- **Kind:** rebuild · **View:** hood · **Build order:** 25
 
 A delta-wing planform seen from above, 1700x380 on the hood: apex up at X=1920, 55 deg leading-edge sweep, tips low on both sides. The skin is never filled; 1 px rims and three spar hairlines draw it, lit by the G light. Rank 3: both leading edges carry a dielectric-discharge line (6 px core, neon halo) that ignites from the apex to the tips in 20 steps per side, with 1000-rpm ticks along the edge. Rank 1: Saira Condensed 800 gear (cap 190) in the fuselage under the apex, with a 34 px 16-pod crown strip. Rank 2: B612 Mono speed (cap 96) on the spine below. Rank 4: nine unglowing hairline streamlines across the chord.
 
@@ -12,3 +12,4 @@ A delta-wing planform seen from above, 1700x380 on the hood: apex up at X=1920, 
 - **References:** Dielectric-barrier-discharge plasma-actuator flow-control research footage; wind-tunnel smoke-streamline photography; 1960s ogival-delta supersonic planform drawings; aviation HUD stroke conventions (2 px core, 1 px AA)
 - **Phase 6 assets:** Procedural only: planform, discharge, streamlines and vortex spirals are SDF. B612 Mono and Saira Condensed MSDF atlases.
 - **Risk:** A wide planform can read as decoration, and a diagonal tach is slower to read than an arc. The gear stays on X=1920, the skin is never filled, the discharge steps are discrete, and 1000-rpm ticks sit on each edge. Hood-only placement keeps the planform from crowding the cockpit binnacle. Cost: up to 60 SDF segments plus 9 polylines, with bloom on the discharge, gear and strip only, about 0.1 ms.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** a top-down 55° delta cannot fit 1700 × 380 (root chord 1214 px; the box gives a 24.1° sweep); fix: the 55° delta seen from 18.24° above. In the maths row the lituus is "a dye line released along a radius", not "a streak". AR 2.801 and 1.1209 are right. K_p 2.81 and K_v 3.33 are estimates (step 1 reads Polhamus Figs 6 and 9). PREBUILD lists no kit. Overlap: AeroSmokeTunnel also swings streamlines to β; keep them distinct. Benchmark: Werlé's ONERA water-tunnel delta-wing vortex photograph. The working is in `RESEARCH.md` in this folder, sections 4 and 9.

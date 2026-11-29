@@ -1,12 +1,18 @@
 //! ClusterTheme enum. Keep the existing numeric values stable; add new themes at the end.
-use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::str::FromStr;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+use crate::serde_str::serde_by_name;
+
+/// A cluster design. In `config.json` it is stored by [`ClusterTheme::name`] and read with
+/// [`FromStr`], so the short aliases load too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[repr(u8)]
 pub enum ClusterTheme {
     BoschDdu = 0,
     DriftGlass = 1,
     PorscheAnalog = 2,
+    #[default]
     LiquidGlass = 3,
     WindshieldHud = 4,
     TeslaAdas = 5,
@@ -53,13 +59,34 @@ pub enum ClusterTheme {
     IsochromaticLoadPath = 45,
     AbyssalShearBloom = 46,
     HarmonographDrive = 47,
-}
-
-#[allow(clippy::derivable_impls)]
-impl Default for ClusterTheme {
-    fn default() -> Self {
-        ClusterTheme::LiquidGlass
-    }
+    // The 24 dashes of the 2026-11-28 re-cut (catalog rows 49-72), in the order of their catalog
+    // rows. Append only; never renumber.
+    AmgMbuxSupersport = 48,
+    SkylineR34Mfd = 49,
+    VisionPetals = 50,
+    AmgOneF1 = 51,
+    CarplayIsland = 52,
+    Gt3RsApogee = 53,
+    Gt7CockpitPro = 54,
+    LiquidMorph = 55,
+    AmgMbuxTrackPace = 56,
+    GtrNismoMfd = 57,
+    SimInputTrace = 58,
+    LorenzButterfly = 59,
+    AmgMbuxClassic = 60,
+    SuminagashiMarble = 61,
+    T50Floodlit = 62,
+    HakosukaS20 = 63,
+    SimPitWall = 64,
+    KaleidoscopeMirror = 65,
+    RevueltoCorsa = 66,
+    ZNismoSport = 67,
+    GoldenAngle = 68,
+    MclarenSlimDisplay = 69,
+    HopfFibration = 70,
+    HyperbolicTiles = 71,
+    // The liquid-metal dash added later on 2026-11-28 (catalog row 73).
+    FaradayMandala = 72,
 }
 
 impl ClusterTheme {
@@ -115,12 +142,37 @@ impl ClusterTheme {
             ClusterTheme::IsochromaticLoadPath => "IsochromaticLoadPath",
             ClusterTheme::AbyssalShearBloom => "AbyssalShearBloom",
             ClusterTheme::HarmonographDrive => "HarmonographDrive",
+            ClusterTheme::AmgMbuxSupersport => "AmgMbuxSupersport",
+            ClusterTheme::SkylineR34Mfd => "SkylineR34Mfd",
+            ClusterTheme::VisionPetals => "VisionPetals",
+            ClusterTheme::AmgOneF1 => "AmgOneF1",
+            ClusterTheme::CarplayIsland => "CarplayIsland",
+            ClusterTheme::Gt3RsApogee => "Gt3RsApogee",
+            ClusterTheme::Gt7CockpitPro => "Gt7CockpitPro",
+            ClusterTheme::LiquidMorph => "LiquidMorph",
+            ClusterTheme::AmgMbuxTrackPace => "AmgMbuxTrackPace",
+            ClusterTheme::GtrNismoMfd => "GtrNismoMfd",
+            ClusterTheme::SimInputTrace => "SimInputTrace",
+            ClusterTheme::LorenzButterfly => "LorenzButterfly",
+            ClusterTheme::AmgMbuxClassic => "AmgMbuxClassic",
+            ClusterTheme::SuminagashiMarble => "SuminagashiMarble",
+            ClusterTheme::T50Floodlit => "T50Floodlit",
+            ClusterTheme::HakosukaS20 => "HakosukaS20",
+            ClusterTheme::SimPitWall => "SimPitWall",
+            ClusterTheme::KaleidoscopeMirror => "KaleidoscopeMirror",
+            ClusterTheme::RevueltoCorsa => "RevueltoCorsa",
+            ClusterTheme::ZNismoSport => "ZNismoSport",
+            ClusterTheme::GoldenAngle => "GoldenAngle",
+            ClusterTheme::MclarenSlimDisplay => "MclarenSlimDisplay",
+            ClusterTheme::HopfFibration => "HopfFibration",
+            ClusterTheme::HyperbolicTiles => "HyperbolicTiles",
+            ClusterTheme::FaradayMandala => "FaradayMandala",
         }
     }
 }
 
-impl std::fmt::Display for ClusterTheme {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ClusterTheme {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
 }
@@ -177,6 +229,32 @@ impl ClusterTheme {
             ClusterTheme::IsochromaticLoadPath => (154, 216, 255),
             ClusterTheme::AbyssalShearBloom => (154, 216, 255),
             ClusterTheme::HarmonographDrive => (154, 216, 255),
+            // The re-cut's dashes: their family default primary, as for the concepts above.
+            ClusterTheme::AmgMbuxSupersport => (0, 210, 255),
+            ClusterTheme::SkylineR34Mfd => (255, 122, 26),
+            ClusterTheme::VisionPetals => (56, 189, 248),
+            ClusterTheme::AmgOneF1 => (0, 180, 255),
+            ClusterTheme::CarplayIsland => (56, 189, 248),
+            ClusterTheme::Gt3RsApogee => (255, 122, 26),
+            ClusterTheme::Gt7CockpitPro => (0, 210, 255),
+            ClusterTheme::LiquidMorph => (56, 189, 248),
+            ClusterTheme::AmgMbuxTrackPace => (0, 210, 255),
+            ClusterTheme::GtrNismoMfd => (0, 210, 255),
+            ClusterTheme::SimInputTrace => (0, 180, 255),
+            ClusterTheme::LorenzButterfly => (154, 216, 255),
+            ClusterTheme::AmgMbuxClassic => (0, 210, 255),
+            ClusterTheme::SuminagashiMarble => (154, 216, 255),
+            ClusterTheme::T50Floodlit => (255, 122, 26),
+            ClusterTheme::HakosukaS20 => (255, 122, 26),
+            ClusterTheme::SimPitWall => (0, 180, 255),
+            ClusterTheme::KaleidoscopeMirror => (154, 216, 255),
+            ClusterTheme::RevueltoCorsa => (0, 210, 255),
+            ClusterTheme::ZNismoSport => (0, 210, 255),
+            ClusterTheme::GoldenAngle => (154, 216, 255),
+            ClusterTheme::MclarenSlimDisplay => (0, 210, 255),
+            ClusterTheme::HopfFibration => (154, 216, 255),
+            ClusterTheme::HyperbolicTiles => (154, 216, 255),
+            ClusterTheme::FaradayMandala => (154, 216, 255),
         }
     }
 
@@ -230,13 +308,38 @@ impl ClusterTheme {
             ClusterTheme::IsochromaticLoadPath,
             ClusterTheme::AbyssalShearBloom,
             ClusterTheme::HarmonographDrive,
+            ClusterTheme::AmgMbuxSupersport,
+            ClusterTheme::SkylineR34Mfd,
+            ClusterTheme::VisionPetals,
+            ClusterTheme::AmgOneF1,
+            ClusterTheme::CarplayIsland,
+            ClusterTheme::Gt3RsApogee,
+            ClusterTheme::Gt7CockpitPro,
+            ClusterTheme::LiquidMorph,
+            ClusterTheme::AmgMbuxTrackPace,
+            ClusterTheme::GtrNismoMfd,
+            ClusterTheme::SimInputTrace,
+            ClusterTheme::LorenzButterfly,
+            ClusterTheme::AmgMbuxClassic,
+            ClusterTheme::SuminagashiMarble,
+            ClusterTheme::T50Floodlit,
+            ClusterTheme::HakosukaS20,
+            ClusterTheme::SimPitWall,
+            ClusterTheme::KaleidoscopeMirror,
+            ClusterTheme::RevueltoCorsa,
+            ClusterTheme::ZNismoSport,
+            ClusterTheme::GoldenAngle,
+            ClusterTheme::MclarenSlimDisplay,
+            ClusterTheme::HopfFibration,
+            ClusterTheme::HyperbolicTiles,
+            ClusterTheme::FaradayMandala,
         ]
     }
 }
 
 impl ClusterTheme {
     /// The theme whose config name is `name` (case-insensitive, surrounding spaces ignored).
-    /// Unlike the config dispatch, an unknown name is `None`, so command-line tools can reject it.
+    /// Only the theme's own name matches; [`str::parse`] also accepts the short aliases.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         let name = name.trim();
@@ -247,9 +350,77 @@ impl ClusterTheme {
     }
 }
 
+/// Short and legacy style names accepted besides each theme's own name. No alias equals a
+/// theme's own name, so the order of the two lookups never matters (a test checks this).
+const ALIASES: &[(&str, ClusterTheme)] = &[
+    ("bosch", ClusterTheme::BoschDdu),
+    ("drift", ClusterTheme::DriftGlass),
+    ("porsche", ClusterTheme::PorscheAnalog),
+    ("analog", ClusterTheme::PorscheAnalog),
+    ("windshield", ClusterTheme::WindshieldHud),
+    ("tesla", ClusterTheme::TeslaAdas),
+    ("retro", ClusterTheme::RetroCyber),
+    ("gt7hood", ClusterTheme::Gt7HoodPro),
+    ("hood", ClusterTheme::Gt7HoodPro),
+    ("amg", ClusterTheme::AmgMbuxSuperscreen),
+    ("mbux", ClusterTheme::AmgMbuxSuperscreen),
+    ("lfa", ClusterTheme::LfaV10Nurburgring),
+    ("pagani horologerie", ClusterTheme::PaganiHorologerie),
+    ("pagani", ClusterTheme::PaganiHorologerie),
+    ("f35helmet hmd", ClusterTheme::F35HelmetHmd),
+    ("f35", ClusterTheme::F35HelmetHmd),
+    ("helmet", ClusterTheme::F35HelmetHmd),
+    ("bugatti", ClusterTheme::BugattiTourbillon),
+    ("eva", ClusterTheme::EvaBioSync),
+    ("koenigsegg", ClusterTheme::KoenigseggGyro),
+    ("valkyrie", ClusterTheme::ValkyrieLmp1),
+    ("synthwave", ClusterTheme::SynthwaveOutrun),
+    ("outrun", ClusterTheme::SynthwaveOutrun),
+    ("chrono", ClusterTheme::ChronoMultiverse),
+];
+
+/// The error [`ClusterTheme`]'s [`FromStr`] returns for a style name that is neither a theme's
+/// own name nor one of the short aliases. It holds no copy of the input, so a failed parse never
+/// allocates; callers that log the failure log the input themselves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[must_use]
+pub struct ParseClusterThemeError(());
+
+impl fmt::Display for ParseClusterThemeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("unknown cluster style name")
+    }
+}
+
+impl std::error::Error for ParseClusterThemeError {}
+
+impl FromStr for ClusterTheme {
+    type Err = ParseClusterThemeError;
+
+    /// Parses a config style name: any theme's own name or a short alias (`"bosch"`, `"hood"`,
+    /// `"mbux"`), case-insensitive with surrounding spaces ignored. Allocation-free.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseClusterThemeError`] when `s` names no theme.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let name = s.trim();
+        Self::from_name(name)
+            .or_else(|| {
+                ALIASES
+                    .iter()
+                    .find(|(alias, _)| alias.eq_ignore_ascii_case(name))
+                    .map(|&(_, theme)| theme)
+            })
+            .ok_or(ParseClusterThemeError(()))
+    }
+}
+
+serde_by_name!(ClusterTheme, "a cluster style name");
+
 #[cfg(test)]
 mod tests {
-    use super::ClusterTheme;
+    use super::{ClusterTheme, ParseClusterThemeError, ALIASES};
 
     #[test]
     fn numbering_is_dense_and_stable() {
@@ -260,7 +431,10 @@ mod tests {
         assert_eq!(ClusterTheme::ShibuyaChromaticPrisma as u8, 28);
         assert_eq!(ClusterTheme::LumenEtch as u8, 29);
         assert_eq!(ClusterTheme::HarmonographDrive as u8, 47);
-        assert_eq!(ClusterTheme::all().len(), 48);
+        assert_eq!(ClusterTheme::AmgMbuxSupersport as u8, 48);
+        assert_eq!(ClusterTheme::HyperbolicTiles as u8, 71);
+        assert_eq!(ClusterTheme::FaradayMandala as u8, 72);
+        assert_eq!(ClusterTheme::all().len(), 73);
     }
 
     #[test]
@@ -273,8 +447,66 @@ mod tests {
     }
 
     #[test]
-    fn serde_uses_the_variant_name() {
-        let json = serde_json::to_string(&ClusterTheme::VernierLoupe).unwrap_or_default();
-        assert_eq!(json, "\"VernierLoupe\"");
+    fn serde_uses_the_config_name_and_reads_aliases() {
+        for t in ClusterTheme::all() {
+            let json = serde_json::to_string(t).unwrap_or_default();
+            assert_eq!(json, format!("\"{}\"", t.name()));
+            assert_eq!(serde_json::from_str::<ClusterTheme>(&json).ok(), Some(*t));
+        }
+        assert_eq!(
+            serde_json::from_str::<ClusterTheme>("\"mbux\"").ok(),
+            Some(ClusterTheme::AmgMbuxSuperscreen)
+        );
+        // The four later AMG dashes never take the short aliases.
+        assert_eq!("amg".parse::<ClusterTheme>(), Ok(ClusterTheme::AmgMbuxSuperscreen));
+        let err = serde_json::from_str::<ClusterTheme>("\"NoSuchDash\"").map(|_| ());
+        assert!(err.is_err(), "an unknown name is an error, never a silent default");
+    }
+
+    #[test]
+    fn parse_accepts_every_own_name_in_any_case() {
+        for t in ClusterTheme::all() {
+            assert_eq!(t.name().parse::<ClusterTheme>(), Ok(*t));
+            let shouty = format!("  {}  ", t.name().to_uppercase());
+            assert_eq!(shouty.parse::<ClusterTheme>(), Ok(*t), "{shouty:?}");
+        }
+    }
+
+    #[test]
+    fn parse_accepts_the_short_aliases() {
+        let cases = [
+            ("bosch", ClusterTheme::BoschDdu),
+            ("Hood", ClusterTheme::Gt7HoodPro),
+            (" mbux ", ClusterTheme::AmgMbuxSuperscreen),
+            ("Pagani Horologerie", ClusterTheme::PaganiHorologerie),
+            ("F35Helmet HMD", ClusterTheme::F35HelmetHmd),
+            ("analog", ClusterTheme::PorscheAnalog),
+            ("CHRONO", ClusterTheme::ChronoMultiverse),
+        ];
+        for (s, want) in cases {
+            assert_eq!(s.parse::<ClusterTheme>(), Ok(want), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn parse_rejects_unknown_names() {
+        for s in ["", "   ", "nope", "Bosch Ddu", "LiquidGlass2"] {
+            assert_eq!(s.parse::<ClusterTheme>(), Err(ParseClusterThemeError(())), "{s:?}");
+        }
+        assert_eq!(ParseClusterThemeError(()).to_string(), "unknown cluster style name");
+    }
+
+    #[test]
+    fn aliases_are_distinct_and_never_shadow_a_name() {
+        for (i, (alias, _)) in ALIASES.iter().enumerate() {
+            assert_eq!(ClusterTheme::from_name(alias), None, "{alias} is a theme's own name");
+            assert_eq!(
+                *alias,
+                alias.trim().to_ascii_lowercase(),
+                "{alias} is not trimmed lowercase"
+            );
+            let later = &ALIASES[i + 1..];
+            assert!(later.iter().all(|(other, _)| other != alias), "{alias} is listed twice");
+        }
     }
 }

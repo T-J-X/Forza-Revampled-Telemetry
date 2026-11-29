@@ -1,9 +1,11 @@
 # Bionic Spaceframe (`BionicSpaceframe`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 39 (BionicSpaceframe — build #44 · cockpit) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
+Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 39) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
 
+- **Category:** Hypercar · **Target:** `inspired` · **Kind:** new · **View:** cockpit
 - **Family:** Race Dash (Design Council 3B), spec [docs/design/families/race-dash.md](../../../../../docs/design/families/race-dash.md), hero frames [docs/design/heroes/race-dash/](../../../../../docs/design/heroes/race-dash/)
-- **Kind:** new · **View:** cockpit · **Build order:** 44
+
+**Category note.** Inspired by the Czinger 21C's printed node chassis: the frame is the dash. The 21C is not in the game.
 
 No panel, no bezel ring: the cluster hangs in a generative titanium spaceframe grown along stress lines from two column mounts (±420, +210) to a top beam and a central hub ring. At most 48 brushed struts (tangent-aligned anisotropic GGX, base ≤12% luminance) hold every module in a machined node boss: 10 pods in beam nodes, the `race` 800 gear at cap 240 inside the hub, speed (`race` 700, cap 112) in a left sub-node, corner-ticked lap tiles between right struts, four tyre nodes where the lower struts meet. Rank 3 is a 12 px LED channel milled along the beam. One `light` slides highlights along every strut through a corner; rims 1 px; only ranks 1–3 glow.
 
@@ -12,3 +14,4 @@ No panel, no bezel ring: the cluster hangs in a generative titanium spaceframe g
 - **References:** Czinger 21C additively manufactured node chassis; topology-optimised (generative-design) aerospace brackets; Bugatti Tourbillon skeleton stack (depth without boxes); Apple Liquid Glass highlights that travel with geometry
 - **Phase 6 assets:** Seeded lattice from tools/asset-forge (Blender geometry-nodes stress-line recipe) as a ≤20k-tri glTF plus a baked 1440×560 RG16F distance+tangent field; brushed-titanium anisotropy/normal tile; procedural fallback: ≤48 SDF capsules from the same seed, baked to the same field at load.
 - **Risk:** Design: the lattice turns into greeble and pulls the eye from ranks 1–3. Avoid: every strut must carry a module (stress-line recipe, ≤48 struts), static luminance ≤12%, the zen tier fades everything but beam and hub. Perf: one pass over the envelope sampling the baked field plus anisotropic specular ≈0.03 ms; the glint is a 1D parameter along precomputed strut arc length (no extra pass); bloom on beam, pods and gear ≈0.12 ms; ≈0.2 ms total.
+- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** the maths row says "round a point load"; the 45° spirals come from a torque on a hub, so it should say "a couple (torque) at a hub". Formula and test are right. The family spec's TC threshold needs about 1.0 (as RackFocus found). The 21C Spyder's NeuralNode is the brief's idea built for real. The working is in `RESEARCH.md` in this folder, sections 4 and 9.

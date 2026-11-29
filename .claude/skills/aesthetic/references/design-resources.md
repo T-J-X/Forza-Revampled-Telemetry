@@ -4,14 +4,13 @@
 
 ### Design Galleries
 - **Dribbble**: High-quality UI/UX designs, trending styles
-- **Mobbin**: Mobile app design patterns, real-world examples
 - **Behance**: Creative portfolios, comprehensive projects
 - **Awwwards**: Award-winning web experiences
 - **21st.dev**: Component animations, micro-interactions
 - **CSS Design Awards**: Cutting-edge web designs
 
 ### Design Systems
-Search pattern: "Figma Design System + [style name]"
+Search pattern: "design system + [style name]"
 - Material Design (Google)
 - Human Interface Guidelines (Apple)
 - Carbon Design System (IBM)
@@ -22,7 +21,7 @@ Search pattern: "Figma Design System + [style name]"
 ## AI Tools for Design
 
 ### Generation
-- **Gemini**: Image generation via ai-multimodal skill
+- **ComfyUI (SDXL)**: Image generation through the `comfyui-hero-textures` skill
 - **Claude**: Design variations, component code
 
 ### Prompt Structure
@@ -37,11 +36,8 @@ Include in prompts:
 ## MCP Integrations
 
 ### Available MCPs
-- **Chrome MCP**: Research designs, analyze trends from Dribbble/Mobbin
-- **Figma MCP**: Code based on community designs
-- **Freepik MCP**: Access stock imagery
-- **ChatGPT-Image MCP**: Image resources
-- **gallery-dl**: Download reference images via bash
+- **The built-in browser**: Research designs, analyze trends from Dribbble/Behance
+- **Penpot MCP**: Read and write the design file (`docs/design/PENPOT.md`)
 
 ### Usage
 Connect MCPs for enhanced capabilities when researching, analyzing, or implementing designs.

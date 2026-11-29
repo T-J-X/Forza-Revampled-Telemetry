@@ -6,12 +6,16 @@ license.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 fh6-core = { path = "../fh6-core" }
-fh6-render = { path = "../fh6-render" }
 fh6-kit = { path = "../fh6-kit" }
-tiny-skia.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 fh6-gpu = { path = "../fh6-gpu" }
+wgpu = { workspace = true, features = ["noop"] }
+allocation-counter = "0.8.1"
+serde_json.workspace = true

@@ -10,7 +10,7 @@ The scrim is the domed, OLED-black shape that hides the game's own instrument bi
 | [`scrim/scrim-fit-stock-cockpit.png`](scrim/scrim-fit-stock-cockpit.png) | The final look: scrim at 100% and the Liquid Glass hero (mid cruise) at the default anchor |
 | [`scrim/scrim-fit-low-seat.png`](scrim/scrim-fit-low-seat.png) | The same scrim and cluster over `target_wide_cockpit_fov.jpg` (low seat, wide FOV) with a −170 px user height offset |
 
-Sources: `docs/design/boards/scrim/*.html` (pure SVG over the reference photo; render command in [FIGMA.md](FIGMA.md)). The reference photos are 1024×576, upscaled ×3.75 to 4K, so measurements are good to about ±8 px.
+Sources: `docs/design/boards/scrim/*.html` (pure SVG over the reference photo; render command in [BOARDS.md](BOARDS.md)). The reference photos are 1024×576, upscaled ×3.75 to 4K, so measurements are good to about ±8 px.
 
 ## 1. What the reference shows (4K coordinates)
 Measured on `cockpit_with_wheel.jpg` with a 50 px grid:
@@ -48,7 +48,7 @@ Shape test at the envelope: at y 1515 the core half-width is 592 px; at y 1760 i
 ## 3. Layering
 1. The game frame.
 2. **Scrim** (core plus feather), alpha × `OemDashOpaquePct`.
-3. **Binnacle ambient wash** (optional, existing `fh6-render` wash): a 1–2 px arc along the dome's top edge in the cluster's `primary` at alpha 12–35, brighter at night, like light spilling from the cluster onto the cowl lip. Never a fill.
+3. **Binnacle ambient wash** (optional, the kit's wash, `fh6_kit::scrim::Wash`): a 1–2 px arc along the dome's top edge in the cluster's `primary` at alpha 12–35, brighter at night, like light spilling from the cluster onto the cowl lip. Never a fill.
 4. The cluster (its glass at alpha 28–64 sits over the scrim's black, so glass reads as glass, not as a grey box).
 5. The OSD, when open.
 

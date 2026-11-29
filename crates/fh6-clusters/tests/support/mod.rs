@@ -1,6 +1,12 @@
 //! Shared GPU harness for the integration tests (goldens and component shots): one headless
 //! device and kit per test binary, bound to the repo tokens and the Phase 6 font pack.
 #![allow(dead_code)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test harness: a GPU setup, readback or golden that fails should stop the test with its message"
+)]
 
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
 use fh6_core::AppConfig;
@@ -47,7 +53,7 @@ pub fn gpu() -> MutexGuard<'static, Gpu> {
     let cell = GPU.get_or_init(|| {
         let ctx = GpuContext::headless().expect("a DX12 adapter or WARP");
         // The goldens bind to the repo tokens, so a token edit shows up as a visual diff.
-        let tokens = Tokens::load(&repo_root().join("data/figma_tokens.json")).expect("data/figma_tokens.json");
+        let tokens = Tokens::load(&repo_root().join("data/design_tokens.json")).expect("data/design_tokens.json");
         let mut kit = Kit::new(&ctx.device, &ctx.queue, tokens.clone()).expect("kit");
         let assets = repo_root().join("assets");
         let fonts = assets.join("fonts");
@@ -101,9 +107,13 @@ impl Gpu {
     /// Builds `entry`'s cluster, settles it on `state` in `view` and renders it at `W` x `H`,
     /// cropped to the view envelope plus a margin.
     pub fn render_cluster(&mut self, entry: &ClusterEntry, view: View, state: &ReviewState) -> RgbaImage {
-        let cfg = AppConfig::default();
+        // A set driver name, so PorscheAnalog's parked greeting does not follow the default.
+        let cfg = AppConfig {
+            custom_driver_name: "TJX".into(),
+            ..AppConfig::default()
+        };
         let layout = Layout::from_config(&cfg, &self.tokens, view, (W, H));
-        let palette = Palette::family(&self.tokens, entry.family);
+        let palette = Palette::family(&self.tokens, entry.family.key());
         self.kit.set_palette(palette);
         let assets = self.assets.clone();
         let mut cluster = {
