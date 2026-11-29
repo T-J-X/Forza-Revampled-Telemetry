@@ -44,3 +44,24 @@ Written 2026-11-28 after LIBRARY DONE, from `RESEARCH.md` and TJX's direction (s
 **Customisation (TJX 10:55):** OSD presets Stock night (default), Stock day, Nismo black, Nismo white (RESEARCH.md 17), plus needle colour, numeral and backlight colour and face colour through palette roles; MFD green is `primary`, red zones `warning`, needles a dash role defaulting to crimson.
 
 **Dropped and replaced** (departures for the handover): injector duty → torque load; oil, water, intake and exhaust temperatures → not shown (the history graph and G page take the space); oil-pressure sub-dial → the gear window; front torque → modelled from wheel speeds (RESEARCH.md 9, 15, 16.1); 12 lamps for the single LED; floating tiles for the dash-top MFD.
+
+## Penpot board (built 2026-11-29)
+
+Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · SkylineR34Mfd` (`3e0af569-b4a5-8015-8009-03d1b1794066`), drawn through the local writer copy penpot-3:
+
+| Board | ID | Position |
+|---|---|---|
+| State 01 idle · 4K | `e49e5e49-ddfa-80ee-8009-04d6ea371489` | (0, 0) |
+| State 02 mid cruise · 4K | `e49e5e49-ddfa-80ee-8009-04d6484d5de6` | (4000, 0) |
+| State 03 redline strobe · 4K | `e49e5e49-ddfa-80ee-8009-04d6f3ee1fa9` | (0, 2400) |
+| State 04 drift braking · 4K | `e49e5e49-ddfa-80ee-8009-04d6ff129845` | (4000, 2400) |
+| Motion · signature · presets | `e49e5e49-ddfa-80ee-8009-04d784079796` | (8000, 0) |
+
+Each state board is 3840 × 2160 on `#000000` with the cockpit envelope and anchor guides, and one layer group per zone (Z1 lamps, Z2 gear window, Z3 tach dial and needle, Z4 speed window, Z5 left tile, Z6 right tile and F-TORQUE dial, Z7 fuel dial and G page, Z9 logo zone). Changes from the plan above, made on the board:
+
+- **Tachometer at (1920, 1800), R 220**, 270° sweep from −135° (0) to +135° (scale end), as the stock night meter (straight photo, 27° per 1000 r/min on the 10,000 face). Scale end = ⌈max/1000⌉ + 1 thousand (8,700 → 10), red from max × 0.92 rounded to 250 (8,700 → 8,000), which gives the R34's own 10 and 8 for the review car.
+- **Gear window** in the oil-pressure slot, a rounded trapezoid 172 wide at the top, 152 at the bottom, y 1848 to 1996; gear cap about 150 (the brief's risk line: 150 or more), "10" at cap 112.
+- **Gear and speed windows are negative MFD-style panels** (lit numerals on the navy-black LCD), not the odometer's positive lavender LCD: a lit window background is a static bright area and would break the 0.20 static cap (`docs/DESIGN_BAR.md` §4). The lavender becomes the `SkylineR34MfdBacklight` option.
+- **Printed ink at or under 0.20 luminance** (numerals #767B82, hairlines #6A7080, red print #8E1222): every static part stays under the cap, so live data (gear, speed, needles, bars) leads.
+- **Logo zone** 100 × 50 above the hub, under the 5 and 6 numerals; `x1000r/min` between it and the hub.
+- Fuel dial (Z7) is the stock meter's small dial; the G page is a small MFD pod (Nismo MFD G page).
