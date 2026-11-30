@@ -572,14 +572,16 @@ impl ValkyrieLmp1 {
             setup.assets.and_then(|a| {
                 let path = a.join(rel);
                 path.is_file()
-                    .then(|| match setup.images.load_file(setup.device, setup.queue, &path, None) {
-                        Ok(id) => Some(id),
-                        Err(e) => {
-                            // A corrupt plate falls back to the procedural face; say so once.
-                            tracing::warn!("ValkyrieLmp1: {} not loaded: {e}", path.display());
-                            None
-                        }
-                    })
+                    .then(
+                        || match setup.images.load_file(setup.device, setup.queue, &path, None) {
+                            Ok(id) => Some(id),
+                            Err(e) => {
+                                // A corrupt plate falls back to the procedural face; say so once.
+                                tracing::warn!("ValkyrieLmp1: {} not loaded: {e}", path.display());
+                                None
+                            }
+                        },
+                    )
                     .flatten()
             })
         };
@@ -665,8 +667,8 @@ impl Cluster for ValkyrieLmp1 {
         let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
         self.fresh = false;
         self.sig = sig;
-        self.limiter = sig.max_rpm > 1.0
-            && sig.rpm >= sig.max_rpm * if self.limiter { LIMITER_EXIT_PCT } else { LIMITER_PCT };
+        self.limiter =
+            sig.max_rpm > 1.0 && sig.rpm >= sig.max_rpm * if self.limiter { LIMITER_EXIT_PCT } else { LIMITER_PCT };
         self.palette = *input.palette;
         self.view = input.view;
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
@@ -1260,10 +1262,22 @@ impl ValkyrieLmp1 {
             );
             if i == 0 {
                 arc(p, c, g::ARC_R[0], self.sig.throttle, roles.go.intensity(ENCODER_LIGHT));
-                arc(p, c, g::ARC_R[1], self.sig.brake, roles.warning.intensity(ENCODER_LIGHT));
+                arc(
+                    p,
+                    c,
+                    g::ARC_R[1],
+                    self.sig.brake,
+                    roles.warning.intensity(ENCODER_LIGHT),
+                );
                 p.text(c + vec2(0.0, g::ENC_LABEL_DY), "PEDALS", &label);
             } else {
-                arc(p, c, g::ARC_R[0], self.power_share(), pal.primary.intensity(ENCODER_LIGHT));
+                arc(
+                    p,
+                    c,
+                    g::ARC_R[0],
+                    self.power_share(),
+                    pal.primary.intensity(ENCODER_LIGHT),
+                );
                 p.text(c + vec2(0.0, g::ENC_LABEL_DY), "POWER %", &label);
             }
         }
