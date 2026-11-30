@@ -45,7 +45,7 @@ The brief's car references were checked as well (§4). One of them does not say 
 | V12 bigger is thicker | **Matched.** The front pane is the thickest piece, the wings thinner, the blade and puck thinnest. |
 | V13 lights from within | **Matched** by the Z-hop upshift glint (§5). |
 | V14 materialise | **Matched.** Panes materialise back to front over 200 ms by growing thickness, never opacity. |
-| A visionOS window is a rectangle seen face-on | **Changed.** The wings are toed in 14° and drawn through a true homography (far edge 12% shorter), as the brief asks. This is the dash's one departure from Apple's face-on windows, and it is what makes it a binnacle and not a floating app. |
+| A visionOS window is a rectangle seen face-on | **Changed.** The wings are toed in 14° and drawn as tapered glass capsules (far edge shorter; the homography the brief asks for became tapered capsules, section 9). This is the dash's one departure from Apple's face-on windows, and it is what makes it a binnacle and not a floating app. |
 
 ## 3. The material
 
@@ -101,10 +101,10 @@ TJS rejected the first flat outline sheet ("This is ass") and set the rule now i
 | Pitch and roll → puck tilt | Puck tilt from felt G (a gimbal ring rolled by lateral force and foreshortened by longitudinal force) | Pitch and roll are unverified in the golden packets (section 6) |
 | Yaw rate → wing toe ±2° | Yaw derived as lateral G over speed (a = vω), from 3 m/s | `angular_velocity_y` is unverified |
 | Tyre combined slip → bead halo | Body slip (`Signals::slip_deg`) | Per-tyre slip is unverified |
-| Front pane 480 × 330, gear cap 180, speed cap 96 | Pane 560 × 396, gear cap 200, speed cap 88 (Saira 400, no ghost 8s) | The board's proportions; the pane carries every digit, untilted |
-| Wings 420 × 200 by homography | Tapered glass capsules from x ±250 to ±700, half height 95 inside and 120 outside | The kit has no quad glass outline; a tapered capsule is one SDF piece |
+| Front pane 480 × 330, gear cap 180, speed cap 96 | Pane 560 × 396, gear cap 236, speed cap 64 (Saira 400, no ghost 8s; board v4) | The board's proportions; the pane carries every digit, untilted |
+| Wings 420 × 200 by homography | Tapered glass capsules from x ±296 to ±700, half height 60 inside and 84 outside (board v5) | The kit has no quad glass outline; a tapered capsule is one SDF piece |
 | Parallax 0/2/4/6 px per g | 0/6/12/18 px per g (wings, pane, puck, blade), tunnel and sky −6 | Section 5: 2 px is below a glance |
-| Wings carry only nano labels | The tunnel's rpm numerals (one per 1000 rpm, just inside their ring, red from the shift point) sit on both wings over the glass, with "RPM ×1000", the speed unit and the logo zone | The numerals name the rings; drawn over the glass, no rim bends them |
+| Wings carry only nano labels | Each wing holds an rpm ribbon under its glass with the numerals 1 to 8 over it (red from the shift point while unlit), "RPM ×1000" under the left wing and the logo zone under the right; the speed unit sits beside the speed on the pane (board v5) | The ribbon gives the reading the cold reviewer missed on v4; drawn over the glass, no rim bends the numerals |
 | Tint 36, 1.5 px chromatic split | Clear sapphire, dispersion sub-pixel | `docs/specs/optics.md` |
 
 Board and code coordinates: the zone table in `mod.rs`.
@@ -251,6 +251,8 @@ TJX on the v4 render, 29 Nov: "back to the drawing board (penpt i say) not bad b
 Kept: the pane, gear and speed, puck, blade, sky and horizon tilt, streaks, the Z-hop glints, the warp ring and the blade-only strobe.
 
 GPU after v5 (PC RTX card, 29 Nov, `03_redline_strobe`, the dearest state, each part switched off in turn, two runs each): everything on 0.503–0.510 ms; without the glass 0.31; without the sky 0.44; without the tunnel 0.41; without the outer rings' drawn halo 0.46; without the hot cores 0.49; without the streaks 0.49; drawing the blooming rings plain saves nothing measurable. The sequence p99 jumped to 0.75–1.3 ms in most runs whose frames cost over about 0.45 ms, and never in runs below that. So the drawn halo went (the bloom carries the glow) and the floor glow reaches 0.72 of the envelope's half width, not all of it. The pane keeps its glass over its flat middle: its 7.7% Fresnel reflection of the studio is what makes it read as glass.
+
+Beyond the brief (boards v3 to v5, recorded here at the code review, 30 Nov): the speed streaks on the four rails, the floor glow lifted by the throttle and warmed by the brake, and the gear-change warp ring. The streaks and the warp sit in the bloom layer although the spec says bloom covers ranks 1 to 3 only: they are the tunnel's own light, rank 3. The pane's recede on an upshift is a half-sine tween over the hop, not a spring: it must end where it started, at rest.
 
 Logo zone: TJX, 29 Nov: "car brands do have to change when you change car or the user can add there name in the OSD". The dash draws `input.logo` (the brand follows the car; the custom name shows for a car with no brand). Showing the custom name beside a known brand is a shared kit/OSD setting the coordinator is scheduling (shared fix pending), so the dash adds no name line of its own.
 
