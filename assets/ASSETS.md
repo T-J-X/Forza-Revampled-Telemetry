@@ -735,7 +735,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files without a record in this ledger (283 files)
+## Files without a record in this ledger (285 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -991,6 +991,8 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/valkyrie_lmp1/wheel_hood_k0.png` | 168 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/valkyrie_lmp1/wheel_hood_k1.png` | 167 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/valkyrie_lmp1/wheel_hood_k2.png` | 169 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/vision_spatial_glass/ASSETS.md` | 4 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/vision_spatial_glass/cabin_env.png` | 1.0 MB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/z_nismo_sport/prebuild/README.md` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/z_nismo_sport/prebuild/manifest.json` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/z_nismo_sport/prebuild/sheet.png` | 359 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
