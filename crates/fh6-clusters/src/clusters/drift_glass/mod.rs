@@ -58,7 +58,7 @@ use drift::{Drift, Inputs, PathPoint, PATH_POINTS, TRACE_POINTS};
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, Paint, Painter, Palette,
+    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, LogoZone, Paint, Painter, Palette,
     Rect, Shape, Signals, SpeedUnit, StackStr, Strobe, StrobeClock, Stroke, TextStyle, VAlign, Vec2,
 };
 use geom::{rect, Geom, COCKPIT};
@@ -231,6 +231,10 @@ pub struct DriftGlass {
     /// True until the first frame: a cluster built mid-race shows what it finds.
     fresh: bool,
     logo: Logo,
+    /// The same logo held to [`LogoZone::Brand`]: with [`LogoZone::Both`] the zone beside the bar
+    /// keeps the brand and the custom name gets its own line over the card (the zone is too
+    /// low for two lines), as Bosch DDU prints it on its chin.
+    brand_logo: Logo,
     light: VirtualLight,
     gear: HeroGear,
     speed: TabularSpeed,
@@ -270,6 +274,7 @@ impl DriftGlass {
             calm: false,
             fresh: true,
             logo: Logo::default(),
+            brand_logo: Logo::default(),
             light: VirtualLight::new(t),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
@@ -310,6 +315,8 @@ impl Cluster for DriftGlass {
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
+            self.brand_logo.clone_from(input.logo);
+            self.brand_logo.zone = LogoZone::Brand;
         }
 
         self.bar.update(&sig, input.palette, input.t, dt, input.reduced_flash);
@@ -451,9 +458,16 @@ impl DriftGlass {
         }
     }
 
-    /// Z7: the car's logo, or its brand name, right-aligned to the speed tile's edge.
+    /// Z7: the logo zone as the OSD's "Logo shows" sets it (the brand, or the custom name; the
+    /// brand for Both, whose name line is over the card), right-aligned to the speed tile's edge.
     fn draw_logo(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let zone = rect(g.logo);
+        let shown = if self.logo.zone == LogoZone::Both {
+            &self.brand_logo
+        } else {
+            &self.logo
+        };
+        let name_mode = shown.zone == LogoZone::Name && !shown.custom_name.trim().is_empty();
         let color = static_ink(pal.roles.ink.intensity(SCALE_LIGHT));
         let style = LogoStyle {
             tint: color,
@@ -463,11 +477,12 @@ impl DriftGlass {
             tracking: LOGO_TRACKING,
         };
         // The width logo::draw will use, so the mark ends on the zone's right edge.
-        let used = match self.logo.image.and_then(|i| p.images().source_size(i)) {
+        let image = if name_mode { None } else { shown.image };
+        let used = match image.and_then(|i| p.images().source_size(i)) {
             Some(size) => logo::fit(zone, size).width(),
             None => {
                 let mut buf = [0u8; 64];
-                let text = logo::wordmark(&self.logo, &mut buf);
+                let text = logo::wordmark(shown, &mut buf);
                 let ts = TextStyle::new(style.font, style.cap).tracking(style.tracking);
                 let inner = zone.width() - 2.0 * zone.width().min(zone.height()) * logo::SAFE_PADDING;
                 p.measure(text, &ts).width.min(inner)
@@ -478,7 +493,7 @@ impl DriftGlass {
         } else {
             0.0
         };
-        logo::draw(p, zone.translate(vec2(dx, 0.0)), &self.logo, &style);
+        logo::draw(p, zone.translate(vec2(dx, 0.0)), shown, &style);
     }
 
     /// Z2: the gear, with the tokens' gear motion; a two-digit gear is set smaller to fit.
@@ -787,9 +802,10 @@ impl DriftGlass {
             .paint(label_ink)
             .tracking(ROW_TRACKING)
             .align(Align::Left, VAlign::Baseline);
-        // The custom name, when the logo zone shows the brand rather than the name itself.
+        // The custom name for "Logo shows: Both", when there is a brand to keep beside the bar
+        // (otherwise the zone shows the name itself).
         let shows_brand = self.logo.image.is_some() || !self.logo.brand_name.trim().is_empty();
-        if shows_brand {
+        if self.logo.zone == LogoZone::Both && shows_brand {
             let mut buf = [0u8; 64];
             let name = upper_name(&self.logo.custom_name, &mut buf);
             if !name.is_empty() {
