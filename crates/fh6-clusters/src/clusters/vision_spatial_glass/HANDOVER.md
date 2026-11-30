@@ -258,16 +258,19 @@ Answers (findings only):
 The dash's own share: 0.673 − 0.633 = 0.040 ms p50, under 0.3. Its one extra kit pass is the tunnel's bloom layer (the streaks share it since 093b005; the gear's limiter bloom adds a pass only on the limiter). The first bench (01:03 to 01:07 UTC, before 842b510) ran with 12 dash threads on the PC and measured 1.246 / 13.105 ms, all of the p99 in the `present` call: the host's load, not this dash.
 
 ## Closing review
-Walked line by line on 30 Nov at 7e272d4 (the code under review; the handover commits after it change no code). Evidence for the gate lines, real output on the PC (target on E:, `CARGO_BUILD_JOBS=2`):
+Walked line by line on 30 Nov, last at 093b005 (the panel fixes); the rule 16 gate ran on f705747, the merge of `origin/main` (b9e65d5) with this dash's lavapipe goldens; the handover commit after it changes no code. Real output on the PC (target on E:, `CARGO_BUILD_JOBS=2`, every cargo command under the gpu-lock `build` lane, the test run under `gpu.lock`):
 ```
-preview-export --cluster VisionSpatialGlass (RTX 3070 Ti, gpu-lock)
-  01_idle 0.280 ms GPU · 02_mid_cruise 0.396 · 03_redline_strobe 0.438 · 04_drift_braking 0.414
-  sequence: 60 frames, GPU p50 0.417 ms, p99 0.438 ms
-cargo check -p fh6-clusters -p asset-forge          Finished `dev` profile
-cargo test -p fh6-clusters --lib vision_spatial_glass  test result: ok. 11 passed; 0 failed
-cargo test -p fh6-clusters --test dash_gates           test result: ok. 10 passed; 0 failed (104.48 s)
-cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings   Finished, no warnings
-rustfmt --edition 2021 --check (the module and the recipe)   ok
+preview-export --cluster VisionSpatialGlass at 093b005 (RTX 3070 Ti, gpu-lock)
+  01_idle 0.279 ms GPU · 02_mid_cruise 0.396 · 03_redline_strobe 0.435 · 04_drift_braking 0.415
+  sequence: 60 frames, GPU p50 0.418 ms, p99 0.438 ms
+head f705747 (09:49 to 09:57 UTC)
+cargo check --workspace --all-targets                        Finished `dev` profile, exit 0
+cargo test --workspace (built under build, run under gpu.lock) every suite "test result: ok", 0 failed, exit 0
+  incl. fh6-clusters lib 340 passed (vision_spatial_glass 12), dash_gates 10 passed,
+  golden_images 75 passed (renders only on the card, PR #76), review_panel_gate passed
+cargo clippy --workspace --all-targets -- -D warnings        Finished, no warnings, exit 0
+cargo fmt --all -- --check                                   ok
+golden_images vision_spatial_glass on WSL lavapipe            see "Goldens": written once, checked twice, byte-identical
 ```
 
 ### Goldens
