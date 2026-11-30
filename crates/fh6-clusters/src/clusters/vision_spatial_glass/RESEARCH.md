@@ -77,7 +77,7 @@ The golden packets cover only the race flag, timestamp, the three RPMs, accelera
 |---|---|---|
 | rpm, idle and max rpm, car-profile shift point → ribbon and the 15 blade pods | Yes | `Signals::rpm`, `rpm_fraction`, `shift_fraction` |
 | gear, speed → front pane | Yes | `Signals::gear`, `speed`, `unit` |
-| acceleration x/z (felt force) → parallax, light azimuth, bead on the puck | Yes | `Signals::g_lat`, `g_long` (smoothed acceleration), as `common::gball::felt_force` |
+| acceleration x/z (felt force) → parallax, light azimuth, bead on the puck | Yes | `Signals::g_lat`, `g_long` (smoothed acceleration), as a share of 1.5 g per axis (the module's `felt`, not `common::gball::felt_force`, which returns a clamped G vector for a G ball) |
 | pitch and roll → puck tilt | **No** (not in the golden packets) | The brief's fallback: tilt from smoothed felt force. Nothing reads pitch or roll. |
 | yaw rate → wing toe-in ±2° | **No** (`Signals::yaw_rate` is `angular_velocity_y`, not in the golden packets) | Derived from verified fields: in a steady turn a_lat = v ω, so ω = a_lat / max(v, 3 m/s). |
 | brake → caution step on the puck rim | Yes | `Signals::brake` |

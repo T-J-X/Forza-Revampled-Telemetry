@@ -145,6 +145,9 @@ const STATIC_LUMA: f32 = 0.178;
 const LIMITER_TUNNEL_DIM: f32 = 0.35;
 /// A step in an eased value smaller than any pixel shows (`animating`).
 const SOFT_EPS: f32 = 1e-4;
+/// A frame step this long (s) means the dash was hidden and the host skipped its updates
+/// (PorscheAnalog's rule): it resumes as on its first frame.
+const RESUME_DT: f32 = 0.09;
 /// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
@@ -736,6 +739,10 @@ impl Cluster for VisionSpatialGlass {
             0.0
         };
         let sig = *input.signals;
+        // Back after a gap (the host skips `update` while the dash is hidden for a menu, a pause
+        // or the OSD), or across a race edge: take the car as it is, as on the first frame, so a
+        // gear changed while hidden does not replay the upshift hop, warp and gear entry.
+        let resume = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
         }
@@ -743,7 +750,7 @@ impl Cluster for VisionSpatialGlass {
         self.palette = *input.palette;
         self.calm = input.reduced_flash;
         let was_rpm = self.rev_rpm;
-        self.rev_rpm = if self.fresh && sig.rpm.is_finite() {
+        self.rev_rpm = if resume && sig.rpm.is_finite() {
             sig.rpm
         } else {
             backlash(self.rev_rpm, sig.rpm, REV_BAND)
@@ -773,7 +780,7 @@ impl Cluster for VisionSpatialGlass {
         self.rev.update_tracking(self.rev_target, rate / span, dt);
         self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
         self.cue.update(self.strip.over_shift(), 0.25, dt);
-        if self.fresh {
+        if resume {
             self.gear.snap(sig.gear);
             self.rev.reset(self.rev_target);
             self.fresh = false;
