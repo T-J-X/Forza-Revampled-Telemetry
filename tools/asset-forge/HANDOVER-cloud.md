@@ -258,6 +258,16 @@ Checked:
 
 Spend for this part: $0.19.
 
+## 2026-11-29: the pool grows to five pods
+
+TJX: "open 1 or two more gpu lanes and pods", with 12 dash chats running at once. What changed:
+
+- `MAX_PODS` is 5 (it was 3), so the pool has members 1 to 5 with two runs on each. Members four and five follow the same names as two and three: `state-4.json`, `start-4.lock`, `runs-4\`, the pod `asset-forge-gpu-4`, and the same with `-5`. Nothing else in the dispatcher, the budget recount, `create.lock`, `provision.lock`, `dispatch.lock` or `cloud status`, `down` and `spend` names a member: they all walk `1..=MAX_PODS`.
+- Ten cloud lock files (`gpu-cloud.lock` to `gpu-cloud-10.lock`) in gpu-lock and in asset-forge's lane check; a test ties their count to `MAX_PODS` times `SEATS_PER_POD`.
+- The budget is the same $50 with the $40 warning. Five pods at the cap of $0.90 an hour and `max_hours` of 4 can commit at most $18 at once; a pod is still sized by what the budget leaves after the others.
+- `lane.json` has no `max_pods` key on the PC, so the default of 5 applies. A value there still lowers the pool.
+- A build from before this change knows three members and six lock files: it never uses the fourth and fifth pods, does not count their cost, and under `gpu-cloud-7.lock` to `-10.lock` it reads every holder of the first six as its lock. Every thread merges `main` before its next cloud job.
+
 ## Code review
 
 A second agent reviewed the change against the requirements (the `requesting-code-review` skill; findings only, no score). It was still running when the lane was first committed (`d24ab34`, 16:40 UTC), because the pilot thread was waiting for the shared rule files. Its verdict was "with fixes". Every finding and what was done with it:
