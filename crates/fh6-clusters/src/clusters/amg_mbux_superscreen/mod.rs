@@ -18,8 +18,8 @@
 //! | Tunnel walls | from (0, −60) r 64 out to (0, −36) r 202 | 12 ring bands | rank 3: the rev counter, a red halftone lit far to near; the near three hot near the shift point and white-hot on the limiter |
 //! | Road | trapezoid y −58 .. 200, half widths 44 .. 214 | – | the road out of the tunnel with lane dashes, the car's logo painted on it; near the limiter its light runs from the horizon to the driver |
 //! | Crescents | round (0, −36), r 300 | lunes 76 px wide, ±60° | rank 5: emissive red halftone, their light following the throttle |
-//! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it, a broken line beside it |
-//! | rpm | (0, 34) on the road | cap 39 | the rpm figure, held by 100 |
+//! | Speed | (0, −192) | cap 62 | rank 2: the speed, its unit under it |
+//! | rpm | (0, 30) on the road | cap 50 | the rpm figure, held by 100 |
 //! | Side scales | r 312 .. 392 round the tunnel centre, 150° .. 216° (mirrored right) | 21 ticks | rank 4: torque (left) and power (right), a live fill and a pointer, each value under its scale |
 //! | G-Force | (−500, −52) | r 76 | rank 4: the lit red dish under a smoked lens, the felt force as a hot dot with a short trail |
 //! | Engine data | (500, −52) | r 76 | rank 4: boost on a hairline dial with a needle |
@@ -68,6 +68,7 @@ use weather::{WeatherMode, Wetness};
 
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
+use fh6_kit::math::smoothstep;
 use fh6_kit::{
     vec2, Affine, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis, LayerOptions,
     Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, SpeedUnit, Spring, Strobe, TextStyle,
@@ -315,6 +316,12 @@ pub struct AmgMbuxSuperscreen {
     /// dot).
     felt: Vec2,
     felt2: Vec2,
+    /// The first frame, or the first after the dash was hidden: take the car as it is.
+    fresh: bool,
+    /// After an upshift between forward gears, how long the gear strip stays off (s).
+    strip_hold: f32,
+    /// The display font the host gives this frame (`input.fonts.display`).
+    display: FontId,
     /// The G dot's trail (oldest first).
     trail: [Vec2; TRAIL],
     /// Seconds since the last upshift (the tunnel ring), large when none runs.
@@ -375,6 +382,9 @@ impl AmgMbuxSuperscreen {
             g_y: Spring::new(t.springs.g_ball, 0.0),
             felt: Vec2::ZERO,
             felt2: Vec2::ZERO,
+            fresh: true,
+            strip_hold: 0.0,
+            display: display_role,
             trail: [Vec2::ZERO; TRAIL],
             since_upshift: PULSE_S * 2.0,
             crescent: CRESCENT_LIFT,
@@ -456,12 +466,6 @@ fn grown(full: f32, value: f32) -> f32 {
     full
 }
 
-/// Hermite smoothstep of `x` between `e0` and `e1`.
-fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
-    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 /// A light level that keeps `color`'s coverage and puts it at relative luminance `luma`.
 fn static_ink(ink: Color, luma: f32) -> Color {
     ink.intensity((luma / INK_LUMA).clamp(0.0, 1.0))
@@ -481,7 +485,14 @@ impl Cluster for AmgMbuxSuperscreen {
             PaletteSource::Factory | PaletteSource::Family => self.own_palette,
             PaletteSource::Custom | PaletteSource::Random(_) => *input.palette,
         };
-        self.logo.clone_from(input.logo);
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
+        }
+        self.display = input.fonts.display;
+        // Back after a gap (the host skips `update` while the dash is hidden), or the first
+        // frame: take the car as it is, so nothing replays (no ring sweep, gear entry or ring).
+        let resume = self.fresh || dt >= RESUME_DT;
+        self.fresh = false;
         self.reduced_flash = input.reduced_flash;
         self.housing = housing::shown(input.config, ClusterTheme::AmgMbuxSuperscreen);
 
@@ -492,8 +503,14 @@ impl Cluster for AmgMbuxSuperscreen {
         } else if rpm < self.rev - REV_BAND * 0.5 {
             self.rev = rpm + REV_BAND * 0.5;
         }
+        if resume {
+            self.rev = rpm;
+        }
         let max_rpm = s.max_rpm.max(1.0);
         let target = (self.rev / max_rpm).clamp(0.0, 1.0);
+        if resume {
+            self.fill.reset(target);
+        }
         let fill = self
             .fill
             .update_tracking(target, s.rpm_rate / max_rpm, dt)
@@ -511,11 +528,19 @@ impl Cluster for AmgMbuxSuperscreen {
         };
 
         // Gear and the upshift ring.
+        if resume {
+            self.gear.snap(s.gear);
+        }
         let before = self.gear.gear();
         self.gear
             .update(s.gear, if over_shift { self.strobe_t } else { 0.0 }, dt);
-        if s.gear != before && self.gear.was_upshift() && dt < RESUME_DT {
+        self.strip_hold = (self.strip_hold - dt).max(0.0);
+        if s.gear != before && self.gear.was_upshift() && !resume {
             self.since_upshift = 0.0;
+            // Only a shift between forward gears hides the strip: leaving N or R does not.
+            if matches!(before, Gear::Forward(_)) && matches!(s.gear, Gear::Forward(_)) {
+                self.strip_hold = STRIP_QUIET_S;
+            }
         } else {
             self.since_upshift = (self.since_upshift + dt).min(PULSE_S * 2.0);
         }
@@ -593,7 +618,7 @@ impl Cluster for AmgMbuxSuperscreen {
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
         let pal = self.palette;
         let g = &self.geom;
-        let chosen = p.fonts().role(FontRole::Display);
+        let chosen = self.display;
         let numerals = self.numeral_face(chosen);
         let gear_face = if chosen == self.faces.display_role {
             self.faces.gear
@@ -1134,7 +1159,7 @@ impl AmgMbuxSuperscreen {
 
         let c = g.g_widget;
         self.plates
-            .draw_dish(p, g, pal.primary.fade(0.3 * bezel::level_alpha(1.0, self.housing)));
+            .draw_dish(p, g, pal.primary.fade(bezel::level_alpha(0.3, self.housing)));
         p.text(c - vec2(0.0, rw + g.title_dy), "G-Force", &title);
         for (k, light) in [(0.33, 0.30), (0.66, 0.38), (1.0, 0.6)] {
             p.fill(&Shape::ring(c, rw * k - 2.5, 1.2), pal.primary.intensity(light));
@@ -1213,7 +1238,7 @@ impl AmgMbuxSuperscreen {
         let g = &self.geom;
         let d = &self.drive;
         let window = d.fill >= 1.0 - SHIFT_WINDOW - 0.07;
-        if !(window || d.over_shift) || self.since_upshift < STRIP_QUIET_S {
+        if !(window || d.over_shift) || self.strip_hold > 0.0 {
             return;
         }
         let half = g.gear_cap * 0.42;
@@ -1248,17 +1273,22 @@ impl AmgMbuxSuperscreen {
     /// The selector's `M` before the gear, on its baseline.
     fn draw_m(&self, p: &mut Painter<'_>, pal: &Palette, face: FontId) {
         let g = &self.geom;
+        // The selector's M belongs to the forward gears; N and R stand alone.
+        let Gear::Forward(n) = self.drive.gear else {
+            return;
+        };
         // Upright, like the gear beside it: one posture in the gear block.
         let style = TextStyle::new(face, g.m_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA))
             .align(Align::Right, VAlign::CapMiddle);
-        let x = g.gear.x - g.gear_cap * 0.36 - g.m_gap;
+        // Half the gear's width: one digit, or two for the 10th gear.
+        let half = g.gear_cap * if n >= 10 { 0.66 } else { 0.36 };
+        let x = g.gear.x - half - g.m_gap;
         let y = g.gear.y + (g.gear_cap - g.m_cap) * 0.5;
         p.text(vec2(x, y), "M", &style);
     }
 
-    /// The speed: a soft dark pool behind it, the digits, the unit under them and a broken line
-    /// either side.
+    /// The speed: a soft dark pool behind it, the digits, and the unit under them on its own pool.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
         // Deeper as the sky warms toward the limiter, so the digits keep 4.5:1 over the pink sky.
@@ -1281,11 +1311,12 @@ impl AmgMbuxSuperscreen {
         // The unit sits over the clouds: a tight dark pool keeps it legible at the static cap.
         p.scoped(|p| {
             p.translate(g.speed_unit);
-            p.transform(&Affine::scale_xy(g.speed_unit_cap * 2.4, g.speed_unit_cap * 1.1));
+            p.transform(&Affine::scale_xy(g.speed_unit_cap * 3.4, g.speed_unit_cap * 1.7));
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),
                 Gradient::radial(Vec2::ZERO, 1.0)
-                    .stop(0.0, Color::BLACK.with_alpha(0.85))
+                    .stop(0.0, Color::BLACK.with_alpha(0.96))
+                    .stop(0.6, Color::BLACK.with_alpha(0.8))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
