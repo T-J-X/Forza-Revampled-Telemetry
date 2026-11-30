@@ -247,7 +247,23 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 rustfmt --edition 2021 --check <the dash's files>
 (no output)
 ```
-The rule 16 gate on the merged head follows below.
+The rule 16 gate on the merged head aa517f6 (origin/main merged in; on the PC, `cargo test` under `gpu-lock`):
+```
+cargo check --workspace --all-targets
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 52s
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 46.74s
+cargo fmt --all -- --check
+(exit 0)
+cargo test --workspace
+passed 1332, failed 0 (every "test result: ok"; includes dash_gates, review_panel_gate and golden_images)
+cargo test -p fh6-clusters --test golden_images valkyrie_lmp1   (twice)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out
+git status --short tests/golden/images
+(clean)
+```
+Under PR #76 `golden_images` renders on the card without comparing; this dash's goldens come with main's lavapipe regeneration (TJX: "Merge PR #76 now").
 
 ## Before and after pair
 Before: main's scaffold golden for 02 (`docs/handover-shots/cluster-valkyrie_lmp1-before_02_mid_cruise_scaffold.png`; the thread's first build of 28 Nov rendered in a cloud container whose output is gone). After: `cluster-valkyrie_lmp1-after_02_mid_cruise_cockpit.png`, `…after_03_redline_strobe_cockpit.png` and `…after_hood_02_mid_cruise.png`, with the face off `…housing_off_03_redline_strobe.png` and the chin's modes `…chin_logo_zone_modes.png`.
