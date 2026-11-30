@@ -17,7 +17,7 @@
 //! | Rev tunnel | 16 rounded-rect rings framing the pane | centred on (0, −45); scale 0.42 to 1, nearest 700 × 270 half size, radius 90 | – | rank 3: rpm, back to front; unlit rings are corner nodes only |
 //! | Wings | tapered capsules, toed in | x ±296..±700 at y 24, half height 60 inside, 84 outside | 20 / 30 / 8 | rank 3–5: the rpm ribbon under the glass (x ±330..±650, y 30), numerals over it, "RPM ×1000" (left), the logo zone (right) |
 //! | Front pane | rounded rect | x −280..280, y −246..150, radius 72 | 28 / 24 / 14 | rank 1: the gear (cap 236) in the lower half; rank 2: the speed (cap 64) over it, the unit beside it |
-//! | Puck | disc | (0, 170), r 54 | dome 27 / whole / 8 | rank 4: felt G bead, brake caution arcs, slip halo |
+//! | Puck | disc | (0, 170), r 54 | dome 16 / whole / 8 | rank 4: felt G bead, brake caution arcs, slip halo |
 //! | Blade | pill | x −520..520, y −312..−268 | dome 22 / whole / 4 | rank 1: 15 shift pods, outside-in |
 //!
 //! Draw order: sky, tunnel, black cores under the pane and the puck, lights (gear, speed, puck
@@ -143,12 +143,16 @@ const STATIC_LUMA: f32 = 0.178;
 /// On the limiter the lit tunnel steps this share dimmer than the pods, so the alarm outshines
 /// the decoration of its own hue (the design critique and V10, 30 Nov).
 const LIMITER_TUNNEL_DIM: f32 = 0.35;
+/// How much the near rings' white hot cores dim on the limiter, so their peak stays under the
+/// lit pods' light (rank 1).
+const LIMITER_CORE_DIM: f32 = 0.6;
 /// A step in an eased value smaller than any pixel shows (`animating`).
 const SOFT_EPS: f32 = 1e-4;
 /// A frame step this long (s) means the dash was hidden and the host skipped its updates
 /// (PorscheAnalog's rule): it resumes as on its first frame.
 const RESUME_DT: f32 = 0.09;
-/// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
+/// Smallest cap height of a label (px): 7 mm on the 55-inch panel (0.317 mm per px), about 27
+/// arcmin at 0.9 m and 40 at 0.6 m.
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
 const NUMERAL_CAP: f32 = 28.0;
@@ -206,6 +210,15 @@ const STREAK_RATE: f32 = 0.019;
 const STREAK_LEVEL: f32 = 0.55;
 /// Light of the faint rails the streaks run on.
 const RAIL_IDLE: f32 = 0.035;
+/// The four corner rails, as signs of the rail corner.
+const RAIL_QUADS: [(f32, f32); 4] = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+/// Light of an unlit pod: a near-black slit (board v5's #151515), dimmed by light, not coverage.
+const POD_UNLIT: f32 = 0.012;
+/// How far the ribbon past the shift point leans to white on the limiter, so the thin band keeps
+/// 3:1 against the dark wing in the blur gate.
+const RIBBON_HOT_INK: f32 = 0.45;
+/// The ribbon bead's warning halo on the limiter (light, radius as a multiple of `BEAD_R`).
+const BEAD_WARN: (f32, f32) = (0.45, 2.2);
 /// Speed under which the streaks stop (m/s).
 const STREAK_MIN_SPEED: f32 = 0.5;
 /// How much throttle lifts the floor glow, and how far the brake warms it to the warning red.
@@ -742,7 +755,7 @@ impl Cluster for VisionSpatialGlass {
         // Back after a gap (the host skips `update` while the dash is hidden for a menu, a pause
         // or the OSD), or across a race edge: take the car as it is, as on the first frame, so a
         // gear changed while hidden does not replay the upshift hop, warp and gear entry.
-        let resume = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
+        let resume = resumes(self.fresh, self.sig.race_on, sig.race_on, input.dt);
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
         }
@@ -831,7 +844,8 @@ impl Cluster for VisionSpatialGlass {
         };
         // In reverse the world runs back into the tunnel; paused (race off), it holds still.
         let dir = if sig.gear == Gear::Reverse { -1.0 } else { 1.0 };
-        if speed >= STREAK_MIN_SPEED && sig.race_on {
+        // Reduced flash (`calm`) holds the streaks and the clouds still.
+        if speed >= STREAK_MIN_SPEED && sig.race_on && !self.calm {
             self.flow = (self.flow + dir * speed * STREAK_RATE * dt).rem_euclid(1.0);
             self.cloud_px = (self.cloud_px + dir * speed * CLOUD_DRIFT * dt).rem_euclid(1.0e4);
         }
@@ -872,9 +886,9 @@ impl Cluster for VisionSpatialGlass {
         let g = &COCKPIT;
         let pal = self.palette;
         let heat = self.cue.level();
-        self.draw_sky(p, g, &pal);
+        self.draw_sky(p, g, &pal, heat);
         self.draw_tunnel(p, g, &pal, heat);
-        self.draw_streaks(p, g, &pal);
+        self.draw_rails(p, g, &pal);
         self.draw_cores(p, g, &pal);
         self.draw_pane_lights(p, g, &pal, heat);
         self.draw_puck(p, g, &pal);
@@ -887,7 +901,7 @@ impl Cluster for VisionSpatialGlass {
 
     fn animating(&self) -> bool {
         self.show.running()
-            || self.sig.speed_ms >= STREAK_MIN_SPEED
+            || (self.sig.speed_ms >= STREAK_MIN_SPEED && !self.calm)
             || self.hop.running()
             || self.warp.running()
             || self.recede.running()
@@ -907,16 +921,17 @@ impl Cluster for VisionSpatialGlass {
 impl VisionSpatialGlass {
     /// The dim visionOS sky: a floor glow under the horizon and soft clouds over it, all tilted
     /// by felt lateral G about the vanishing point, then the horizon line itself.
-    fn draw_sky(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    fn draw_sky(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let roles = pal.roles;
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
         let tilt = deg(self.shear.value() * G_LIMIT * HORIZON_TILT);
         let env = g.envelope;
-        // Throttle lifts the floor glow; the brake warms it towards the warning red.
+        // Throttle lifts the floor glow; the brake warms it towards the warning red. On the limiter
+        // it goes out, so no navy field sits beside the pane while the tunnel holds its colour.
         let floor = pal
             .primary
             .lerp(roles.warning, FLOOR_BRAKE * self.floor_brake.value())
-            .intensity(0.6 + FLOOR_THROTTLE * self.floor_throttle.value());
+            .intensity((0.6 + FLOOR_THROTTLE * self.floor_throttle.value()) * (1.0 - heat));
         p.scoped(|p| {
             // The sky never leaves the envelope, whatever the tilt or the drift.
             p.clip(env, 0.0);
@@ -1047,7 +1062,12 @@ impl VisionSpatialGlass {
         // envelope, plain where it does not.
         let warp = self.warp.running().then(|| {
             let k = self.warp.progress();
-            let u = k * k * (RINGS - 1) as f32;
+            // It starts at the first ring whose top and bottom sides clear the pane, so it never
+            // crosses the gear while the new numeral settles.
+            let pane = self.pane(g);
+            let clear = (pane.max.y - v.y).max(v.y - pane.min.y);
+            let first = (0..RINGS).find(|&i| g.ring(i as f32).0.y >= clear).unwrap_or(RINGS - 1) as f32;
+            let u = first + k * k * ((RINGS - 1) as f32 - first);
             let color = roles.ink.lerp(pal.primary, 0.25).intensity(WARP_LEVEL * (1.0 - k));
             (u, color, WARP_WIDEN * k)
         });
@@ -1062,7 +1082,11 @@ impl VisionSpatialGlass {
                 if Some(i) == head {
                     let on = (fill - u).clamp(0.0, 1.0);
                     let full = c.intensity(HEAD_LEVEL / (TUNNEL_LEVEL * on * fog(i)).max(1e-3));
-                    ring(p, g, v, u, full.lerp(roles.ink, HEAD_WHITE).fade(on), HEAD_WIDEN);
+                    // On the limiter the head holds the tunnel's steady colour, neither whiter
+                    // nor wider, so the strobing pods stay the brightest thing (rank 1).
+                    let white = HEAD_WHITE * (1.0 - heat);
+                    let widen = HEAD_WIDEN * (1.0 - heat);
+                    ring(p, g, v, u, full.lerp(roles.ink, white).fade(on), widen);
                 } else {
                     ring(p, g, v, u, *c, 0.0);
                 }
@@ -1075,56 +1099,66 @@ impl VisionSpatialGlass {
                 }
             }
         };
-        p.layer(LayerOptions::bloom(), |p| strokes(p, true));
+        // The streaks share the tunnel's bloom layer: one layer pass, not two.
+        p.layer(LayerOptions::bloom(), |p| {
+            strokes(p, true);
+            self.draw_streak_lights(p, g, pal);
+        });
         strokes(p, false);
         // Thin hot cores on the nearest rings, without bloom.
         for (i, _) in lit.iter().enumerate().filter(|(_, c)| c.is_some()) {
             let depth = i as f32 / (RINGS - 1) as f32;
             if depth > CORE_FROM {
-                let core = roles
-                    .ink
-                    .intensity(RING_CORE_LEVEL * (depth - CORE_FROM) / (1.0 - CORE_FROM));
+                let core = roles.ink.intensity(
+                    RING_CORE_LEVEL * (depth - CORE_FROM) / (1.0 - CORE_FROM) * (1.0 - LIMITER_CORE_DIM * heat),
+                );
                 ring(p, g, v, i as f32, core, 1.2 - Geom::ring_stroke(i));
             }
         }
     }
 
-    /// The tunnel's four corner rails, from the vanishing point to the nearest ring's corners, with
-    /// light streaks running along them towards the driver at the car's speed. Each streak brightens
-    /// and lengthens as it nears, as a light passing a camera does.
-    fn draw_streaks(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let roles = pal.roles;
+    /// A point on the corner rail `(sx, sy)` at depth `u` (0 the vanishing point, 1 the nearest
+    /// ring's corner).
+    fn rail_at(&self, g: &Geom, u: f32, sx: f32, sy: f32) -> Vec2 {
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
-        let near = pal.secondary;
         let corner = g.rail_corner();
-        let at = |u: f32, sx: f32, sy: f32| {
-            v + vec2(corner.x * sx, corner.y * sy) * Geom::ring_scale(u * (RINGS - 1) as f32)
-        };
-        let quads = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
-        for (sx, sy) in quads {
+        v + vec2(corner.x * sx, corner.y * sy) * Geom::ring_scale(u * (RINGS - 1) as f32)
+    }
+
+    /// The tunnel's four corner rails, from the vanishing point to the nearest ring's corners.
+    fn draw_rails(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        for (sx, sy) in RAIL_QUADS {
             p.fill(
-                &Shape::line(at(0.0, sx, sy), at(1.0, sx, sy), 1.5),
-                roles.ink.with_alpha(RAIL_IDLE),
+                &Shape::line(self.rail_at(g, 0.0, sx, sy), self.rail_at(g, 1.0, sx, sy), 1.5),
+                pal.roles.ink.intensity(RAIL_IDLE),
             );
         }
-        if self.sig.speed_ms < STREAK_MIN_SPEED || !self.sig.speed_ms.is_finite() {
+    }
+
+    /// Light streaks running along the rails towards the driver at the car's speed (inside the
+    /// tunnel's bloom layer). Each streak brightens and lengthens as it nears, as a light passing a
+    /// camera does. Reduced flash (`calm`) leaves them out: on the rails they flicker at 12–15 Hz.
+    fn draw_streak_lights(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        if self.calm || self.sig.speed_ms < STREAK_MIN_SPEED || !self.sig.speed_ms.is_finite() {
             return;
         }
-        p.layer(LayerOptions::bloom(), |p| {
-            for k in 0..STREAKS {
-                let u = (self.flow + k as f32 / STREAKS as f32).rem_euclid(1.0);
-                let tail = (u - STREAK_LEN).max(0.0);
-                // Fade in from the vanishing point and out at the near end, so no streak pops.
-                let level = STREAK_LEVEL * (u / 0.25).min(1.0) * ((1.0 - u) / 0.12).min(1.0);
-                if level <= 0.005 || u - tail < 1e-3 {
-                    continue;
-                }
-                let color = pal.primary.lerp(near, u).intensity(level);
-                for (sx, sy) in quads {
-                    p.fill(&Shape::line(at(tail, sx, sy), at(u, sx, sy), 1.5 + 2.5 * u), color);
-                }
+        let near = pal.secondary;
+        for k in 0..STREAKS {
+            let u = (self.flow + k as f32 / STREAKS as f32).rem_euclid(1.0);
+            let tail = (u - STREAK_LEN).max(0.0);
+            // Fade in from the vanishing point and out at the near end, so no streak pops.
+            let level = STREAK_LEVEL * (u / 0.25).min(1.0) * ((1.0 - u) / 0.12).min(1.0);
+            if level <= 0.005 || u - tail < 1e-3 {
+                continue;
             }
-        });
+            let color = pal.primary.lerp(near, u).intensity(level);
+            for (sx, sy) in RAIL_QUADS {
+                p.fill(
+                    &Shape::line(self.rail_at(g, tail, sx, sy), self.rail_at(g, u, sx, sy), 1.5 + 2.5 * u),
+                    color,
+                );
+            }
+        }
     }
 
     /// Black cores under the pane and the puck, soft at the rim, so the numerals and the bead
@@ -1160,7 +1194,7 @@ impl VisionSpatialGlass {
         }
     }
 
-    /// Rank 1 and 2 on the untilted pane: the gear above the speed. The gear blooms softly only
+    /// Rank 1 and 2 on the untilted pane: the speed above the gear. The gear blooms softly only
     /// on the limiter.
     fn draw_pane_lights(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let dx = self.shear_px(Some(1));
@@ -1231,12 +1265,12 @@ impl VisionSpatialGlass {
             );
             p.stroke(
                 &Shape::circle(c, g.puck_r * 0.62),
-                roles.ink.with_alpha(0.22),
+                roles.ink.intensity(0.22),
                 Stroke::new(2.0),
             );
             p.fill(
                 &Shape::line(c - vec2(g.puck_r * 0.62, 0.0), c + vec2(g.puck_r * 0.62, 0.0), 1.5),
-                roles.ink.with_alpha(0.16),
+                roles.ink.intensity(0.16),
             );
         });
         let mut reach = vec2(bx, by) * (G_LIMIT * BEAD_PER_G);
@@ -1280,20 +1314,23 @@ impl VisionSpatialGlass {
             let color = if k < steps {
                 roles.caution
             } else {
-                roles.ink.with_alpha(0.08)
+                roles.ink.intensity(0.08)
             };
             p.fill(&Shape::arc(c, rim, 4.0, a, deg(28.0), Cap::Round), color);
         }
     }
 
-    /// Rank 1: the light under each pod (`common::ShiftLights`). Unlit pods are a faint outline
-    /// of glass over black.
+    /// Rank 1: the light under each pod (`common::ShiftLights`). Unlit pods are near-black slits
+    /// under the blade glass.
     fn draw_pods(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let dx = self.shear_px(Some(3));
         let lit = g.pod - Vec2::splat(6.0);
         for c in g.pod_centers() {
             let r = Rect::from_center_size(c + vec2(dx, 0.0), lit);
-            p.fill(&Shape::round_rect(r, r.height() * 0.5), pal.roles.ink.with_alpha(0.05));
+            p.fill(
+                &Shape::round_rect(r, r.height() * 0.5),
+                pal.roles.ink.intensity(POD_UNLIT),
+            );
         }
         for (i, c) in g.pod_centers().iter().enumerate() {
             if let Some(color) = self.strip.light(i, pal) {
@@ -1388,11 +1425,20 @@ impl VisionSpatialGlass {
                 p.fill(&Shape::round_rect(core, cr), color.intensity(RIBBON_LEVEL));
             };
             segment(g.ribbon_in, split, lit);
-            segment(split, head, pal.shift);
-            p.fill(
-                &Shape::circle(vec2(head * -sign + dx, g.ribbon_y), BEAD_R),
-                roles.ink.intensity(0.95),
-            );
+            segment(split, head, pal.shift.lerp(roles.ink, RIBBON_HOT_INK * heat));
+            let bead = vec2(head * -sign + dx, g.ribbon_y);
+            if heat > 0.01 {
+                // The bead's warning halo on the limiter (family spec): a soft disc of the shift
+                // colour round the white bead.
+                let r = BEAD_R * BEAD_WARN.1;
+                p.fill(
+                    &Shape::circle(bead, r),
+                    Gradient::radial(bead, r)
+                        .stop(0.0, pal.shift.fade(BEAD_WARN.0 * heat))
+                        .stop(1.0, pal.shift.with_alpha(0.0)),
+                );
+            }
+            p.fill(&Shape::circle(bead, BEAD_R), roles.ink.intensity(0.95));
         }
     }
 
@@ -1454,10 +1500,10 @@ impl VisionSpatialGlass {
     }
 
     /// The rims' moments over the glass: the wings' outer slab edges (a steady shift-colour line
-    /// on the limiter) and the Z-hop glints, wing to pane to blade.
+    /// on the limiter only; at rest the glass's own rim is the edge) and the Z-hop glints, wing to
+    /// pane to blade.
     fn draw_rims(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let roles = pal.roles;
-        let edge = static_ink(roles.ink, 1.0).intensity(0.5);
         let wings = [self.wing(g, -1.0), self.wing(g, 1.0)];
         let sliver = |p: &mut Painter<'_>, w: &Piece, color: Color| {
             if let Outline::Capsule { b, radius_b, .. } = w.outline {
@@ -1465,9 +1511,6 @@ impl VisionSpatialGlass {
                 p.fill(&Shape::arc(b, radius_b - 4.0, 3.0, start, 1.1, Cap::Round), color);
             }
         };
-        for w in &wings {
-            sliver(p, w, edge);
-        }
         // The rims sit at the envelope's edge, where a bloom would spread light past it, so their
         // heat and glints get a drawn halo instead: a wide faint stroke under the bright one.
         if heat > 0.01 {
@@ -1517,6 +1560,12 @@ impl VisionSpatialGlass {
     }
 }
 
+/// Whether this frame resumes as the first one: the first frame, a race edge, or a frame step of
+/// `RESUME_DT` or more (the host skipped `update` while the dash was hidden). A NaN step is no gap.
+fn resumes(fresh: bool, was_race_on: bool, race_on: bool, dt: f32) -> bool {
+    fresh || was_race_on != race_on || dt >= RESUME_DT
+}
+
 /// Depth fog on lit ring `i` (board v3): far rings fainter, near rings brighter.
 fn fog(i: usize) -> f32 {
     let depth = i as f32 / (RINGS - 1) as f32;
@@ -1533,7 +1582,7 @@ fn caution_steps(brake: f32) -> usize {
 /// four corner arcs, so each draw covers only its own band and not the whole ring's box.
 fn ring(p: &mut Painter<'_>, g: &Geom, v: Vec2, u: f32, color: Color, widen: f32) {
     let (half, r) = g.ring(u);
-    let w = (Geom::ring_stroke_at(u) + widen).max(0.5);
+    let w = (Geom::ring_stroke_at(u) + widen).max(1.0);
     let (hx, hy) = (half.x, half.y);
     let r = r.min(hx).min(hy);
     for (a, b) in [
@@ -1590,11 +1639,19 @@ mod tests {
         let (half, _) = G.ring((RINGS - 1) as f32);
         let w = Geom::ring_stroke(RINGS - 1) * 0.5;
         assert!(inside(Rect::from_center_size(G.vanish, (half + Vec2::splat(w)) * 2.0)));
-        assert!(inside(G.pane));
-        assert!(inside(G.blade));
-        assert!(inside(Rect::from_center_size(
-            G.puck,
-            Vec2::splat(2.0 * (G.puck_r + 12.0))
+        // Each layer at its full shear either way (felt G at the limit).
+        let sheared = |r: Rect, layer: usize| {
+            let s = SHEAR[layer] * G_LIMIT;
+            Rect {
+                min: r.min - vec2(s, 0.0),
+                max: r.max + vec2(s, 0.0),
+            }
+        };
+        assert!(inside(sheared(G.pane, 1)));
+        assert!(inside(sheared(G.blade, 3)));
+        assert!(inside(sheared(
+            Rect::from_center_size(G.puck, Vec2::splat(2.0 * (G.puck_r + 12.0))),
+            2
         )));
         let toe_r = G.wing_outer_r + TOE_DEG * TOE_PX_PER_DEG;
         let wing = Rect {
@@ -1602,6 +1659,21 @@ mod tests {
             max: vec2(G.wing_inner.x + G.wing_inner_r, G.wing_outer.y + toe_r),
         };
         assert!(inside(wing), "wing {wing:?} with toe and shear");
+    }
+
+    #[test]
+    fn a_hidden_gap_resumes_and_a_slow_frame_does_not() {
+        // Steady frames down to 20 fps run on: the upshift hop and the gear entry play.
+        for dt in [1.0 / 144.0, 1.0 / 60.0, 1.0 / 30.0, 0.05, f32::NAN] {
+            assert!(!resumes(false, true, true, dt), "dt {dt}");
+        }
+        // A gap the host skipped while the dash was hidden: back as on the first frame.
+        for dt in [RESUME_DT, 0.25, 3.0, f32::INFINITY] {
+            assert!(resumes(false, true, true, dt), "dt {dt}");
+        }
+        assert!(resumes(true, true, true, 1.0 / 60.0), "the first frame");
+        assert!(resumes(false, false, true, 1.0 / 60.0), "the race starts");
+        assert!(resumes(false, true, false, 1.0 / 60.0), "the race stops");
     }
 
     #[test]
