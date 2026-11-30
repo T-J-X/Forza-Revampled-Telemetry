@@ -98,9 +98,6 @@ const BLOOM_REACH: f32 = 160.0;
 /// radius as a share of the gear's cap.
 const GEAR_GLOW: f32 = 0.1;
 const GEAR_GLOW_R: f32 = 0.7;
-/// The nearest lit rings lean to this pale sky blue (board: primary at the back, #C7E9FF at the
-/// front).
-const NEAR_TINT: u32 = 0xC7_E9_FF;
 /// Lateral parallax per g of felt force (px): wings, pane, puck, blade; the tunnel and the sky
 /// move the other way by `BACK_SHEAR`.
 const SHEAR: [f32; 4] = [0.0, 6.0, 12.0, 18.0];
@@ -139,9 +136,15 @@ const CORE_ALPHA: f32 = 0.92;
 /// The dark channel under each wing's rpm ribbon: extra length at each end and half height (px).
 const RIBBON_CORE: (f32, f32) = (12.0, 20.0);
 /// The brightest a part that never changes may show on black (tokens
-/// `motion.idle.staticLumaMaxPct` is 20%): labels, units, numerals and the logo. 0.17 leaves room
-/// for the wing glass, whose reflection under the labels adds about 0.02 (`static`, 29 Nov).
-const STATIC_LUMA: f32 = 0.17;
+/// `motion.idle.staticLumaMaxPct` is 20%): labels, units, numerals and the logo. 0.178 keeps 4.5:1
+/// on black ((0.178 + 0.05) / 0.05) and leaves room for the wing glass, whose reflection under the
+/// labels adds about 0.02 (`static`, 29 Nov).
+const STATIC_LUMA: f32 = 0.178;
+/// On the limiter the lit tunnel steps this share dimmer than the pods, so the alarm outshines
+/// the decoration of its own hue (the design critique and V10, 30 Nov).
+const LIMITER_TUNNEL_DIM: f32 = 0.35;
+/// A step in an eased value smaller than any pixel shows (`animating`).
+const SOFT_EPS: f32 = 1e-4;
 /// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
 const MIN_CAP: f32 = 22.0;
 /// Cap height of the tunnel's rpm numerals on the wings (px).
@@ -569,6 +572,12 @@ pub struct VisionSpatialGlass {
     warp: Tween,
     recede: Tween,
     show: Tween,
+    /// Where the Z-hop was before this frame (s; −1 before it starts), for `glint`.
+    hop_prev: f32,
+    /// True while the toe, halo, floor glow or rim light still eased this frame.
+    soft_moving: bool,
+    /// The faces found at start-up, used again when the user's font goes back to the default.
+    own_faces: Faces,
     fresh: bool,
     logo: Logo,
     environment: Option<ImageId>,
@@ -628,6 +637,9 @@ impl VisionSpatialGlass {
             warp: Tween::new(WARP_S),
             recede: Tween::new(RECEDE_S),
             show,
+            hop_prev: -1.0,
+            soft_moving: false,
+            own_faces: faces,
             fresh: true,
             logo: Logo::default(),
             environment,
@@ -655,13 +667,29 @@ impl VisionSpatialGlass {
         self.shear.value() * G_LIMIT * k
     }
 
-    /// The glint level on depth `layer` (0 wings, 1 pane, 2 blade) during the Z-hop.
+    /// The eased values `animating` watches besides the springs: the wing toe, the slip halo,
+    /// the floor glow's throttle and brake, and the rim light's angle.
+    fn soft_values(&self) -> [f32; 5] {
+        [
+            self.toe.value(),
+            self.halo.value(),
+            self.floor_throttle.value(),
+            self.floor_brake.value(),
+            self.light.angle(),
+        ]
+    }
+
+    /// The glint level on depth `layer` (0 wings, 1 pane, 2 blade) during the Z-hop: lit while
+    /// the hop is inside the layer's window, and on the frame that crosses the window's start,
+    /// so a long frame (below 50 fps) never skips a layer.
     fn glint(&self, layer: usize) -> f32 {
         if !self.hop.running() {
             return 0.0;
         }
-        let t = self.hop.progress() * HOP_S - HOP_STEP * layer as f32;
-        if (0.0..GLINT_S).contains(&t) {
+        let start = HOP_STEP * layer as f32;
+        let now = self.hop.progress() * HOP_S;
+        let crossed = self.hop_prev < start && start <= now;
+        if crossed || (start..start + GLINT_S).contains(&now) {
             GLINT_LEVEL
         } else {
             0.0
@@ -721,11 +749,21 @@ impl Cluster for VisionSpatialGlass {
             backlash(self.rev_rpm, sig.rpm, REV_BAND)
         };
         self.rev_target = rev_fraction(&sig, self.rev_rpm);
-        if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.speed = input.fonts.display;
-            self.faces.numeral = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+        // A user font replaces the numerals; going back to the default brings back this dash's
+        // own faces, not the role's display font.
+        let display = input.fonts.display;
+        if display != self.faces.role_display {
+            self.faces = if display == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: display,
+                    speed: display,
+                    numeral: display,
+                    role_display: display,
+                    ..self.own_faces
+                }
+            };
         }
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
@@ -741,11 +779,19 @@ impl Cluster for VisionSpatialGlass {
             self.fresh = false;
         }
         self.gear.update(sig.gear, self.cue.held(), dt);
-        if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
+        let hop_starts = self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm;
+        if hop_starts {
             self.hop.restart();
             self.warp.restart();
             self.recede.restart();
         }
+        // Where the hop was before this frame's step (`glint`); before its start on the frame it
+        // starts, so the wings' glint shows whatever the frame time.
+        self.hop_prev = if hop_starts || !self.hop.running() {
+            -1.0
+        } else {
+            self.hop.progress() * HOP_S
+        };
         self.hop.update(dt);
         self.warp.update(dt);
         self.recede.update(dt);
@@ -759,6 +805,7 @@ impl Cluster for VisionSpatialGlass {
         for (s, t) in self.bead.iter_mut().zip(self.bead_target) {
             s.update(t, dt);
         }
+        let soft_before = self.soft_values();
         self.toe
             .update((derived_yaw(sig.g_lat, sig.speed_ms) / YAW_FULL).clamp(-1.0, 1.0), dt);
         let slip = if sig.slip_deg.is_finite() {
@@ -785,6 +832,12 @@ impl Cluster for VisionSpatialGlass {
         // One light on every rim: lateral G swings it, acceleration leans it.
         let op = &input.tokens.optics;
         self.light.update(sig.g_lat, dt);
+        // Still easing (`animating`): a step this frame larger than one that no pixel shows.
+        self.soft_moving = self
+            .soft_values()
+            .iter()
+            .zip(soft_before)
+            .any(|(a, b)| (a - b).abs() > SOFT_EPS);
         self.lean_target = [
             felt(sig.g_long) * G_LIMIT * op.tilt_per_g,
             felt(sig.g_lat) * G_LIMIT * op.tilt_per_g,
@@ -840,6 +893,7 @@ impl Cluster for VisionSpatialGlass {
             || !self.lean[1].settled(self.lean_target[1], 0.001)
             || !self.bead[0].settled(self.bead_target[0], 0.002)
             || !self.bead[1].settled(self.bead_target[1], 0.002)
+            || self.soft_moving
     }
 }
 
@@ -947,7 +1001,7 @@ impl VisionSpatialGlass {
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
         let fill = self.rev.value().clamp(0.0, 1.0) * RINGS as f32;
         let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm) * RINGS as f32;
-        let near = Color::rgb_u32(NEAR_TINT);
+        let near = pal.secondary;
         let mut lit: [Option<Color>; RINGS] = [None; RINGS];
         for (i, slot) in lit.iter_mut().enumerate() {
             let on = (fill - i as f32).clamp(0.0, 1.0);
@@ -960,7 +1014,10 @@ impl VisionSpatialGlass {
             } else {
                 pal.primary.lerp(near, depth)
             };
-            *slot = Some(hue.lerp(pal.shift, heat).intensity(TUNNEL_LEVEL * on * fog(i)));
+            *slot = Some(
+                hue.lerp(pal.shift, heat)
+                    .intensity(TUNNEL_LEVEL * on * fog(i) * (1.0 - LIMITER_TUNNEL_DIM * heat)),
+            );
         }
         // Unlit rings: a node of light at each corner, on the rails; the tunnel reads as a calm
         // lattice until the rpm lights it.
@@ -1031,7 +1088,7 @@ impl VisionSpatialGlass {
     fn draw_streaks(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let v = g.vanish + vec2(self.shear_px(None), 0.0);
-        let near = Color::rgb_u32(NEAR_TINT);
+        let near = pal.secondary;
         let corner = g.rail_corner();
         let at = |u: f32, sx: f32, sy: f32| {
             v + vec2(corner.x * sx, corner.y * sy) * Geom::ring_scale(u * (RINGS - 1) as f32)
@@ -1105,7 +1162,7 @@ impl VisionSpatialGlass {
         // lit tunnel, under the white numeral.
         let fill = self.rev.value().clamp(0.0, 1.0);
         if fill > 0.01 {
-            let near = Color::rgb_u32(NEAR_TINT);
+            let near = pal.secondary;
             let tint = pal.primary.lerp(near, fill).lerp(pal.shift, heat);
             let r = g.gear_cap * GEAR_GLOW_R;
             p.scoped(|p| {
@@ -1292,7 +1349,7 @@ impl VisionSpatialGlass {
     fn draw_ribbons(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, heat: f32) {
         let roles = pal.roles;
         let dx = self.shear_px(Some(0));
-        let near = Color::rgb_u32(NEAR_TINT);
+        let near = pal.secondary;
         let fill = self.rev.value().clamp(0.0, 1.0);
         let shift_at = rev_fraction(&self.sig, self.sig.shift_rpm);
         let h = g.ribbon_h;
@@ -1341,7 +1398,7 @@ impl VisionSpatialGlass {
         // Drawn over the glass, so nothing dims them on the way to the eye.
         let ink = static_ink(roles.ink, 1.0);
         let red = static_ink(roles.warning, 1.0);
-        let near = Color::rgb_u32(NEAR_TINT);
+        let near = pal.secondary;
         let dx = self.shear_px(Some(0));
         let numeral = TextStyle::new(self.faces.numeral, NUMERAL_CAP)
             .align(Align::Center, VAlign::CapMiddle)
