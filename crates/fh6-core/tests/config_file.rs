@@ -1,5 +1,5 @@
 //! Loads the real `data/config.json` and checks the values the overlay depends on.
-use fh6_core::config::{AppConfig, PowerUnit, SpeedUnit, CONFIG_VERSION, RETIRED_KEYS};
+use fh6_core::config::{AppConfig, LogoZone, PowerUnit, SpeedUnit, WeatherMode, CONFIG_VERSION, RETIRED_KEYS};
 use fh6_core::config_watch::ConfigWatcher;
 use fh6_core::ClusterTheme;
 use std::path::PathBuf;
@@ -28,6 +28,7 @@ fn data_config_loads_real_values() {
     assert_eq!(cfg.current_camera_index, 3);
     assert_eq!(cfg.cockpit_hud_style, ClusterTheme::BoschDdu);
     assert_eq!(cfg.bonnet_hud_style, ClusterTheme::Gt7HoodPro);
+    assert_eq!(cfg.weather(), WeatherMode::Auto);
     assert_eq!(cfg.oem_dash_opaque_pct, 100);
     assert_eq!((cfg.speed_unit, cfg.power_unit), (SpeedUnit::Mph, PowerUnit::Hp));
 
@@ -109,6 +110,31 @@ fn save_round_trips_without_bom() {
     let again = AppConfig::try_load(&out).expect("reload");
     assert_eq!(again, cfg);
     std::fs::remove_file(out).ok();
+}
+
+#[test]
+fn the_logo_zone_ships_as_the_brand_and_a_choice_survives_a_save() {
+    let shipped = AppConfig::try_load(data_config()).expect("data/config.json parses");
+    assert_eq!(shipped.logo_zone, LogoZone::Brand, "the shipped file shows the brand");
+    // The files written before the setting existed load with it at the brand.
+    for old in [SHIPPED_6_0_0, SAVED_BY_RUST_6_0_0] {
+        let cfg = AppConfig::from_json_str(old).expect("the old file parses");
+        assert_eq!(cfg.logo_zone, LogoZone::Brand);
+    }
+    for zone in [LogoZone::Name, LogoZone::Both, LogoZone::Brand] {
+        let cfg = AppConfig {
+            logo_zone: zone,
+            custom_driver_name: "TJX".into(),
+            ..AppConfig::default()
+        };
+        let out = std::env::temp_dir().join(format!("fh6_cfg_logo_zone_{}_{}.json", zone, std::process::id()));
+        cfg.save(&out).expect("save");
+        let raw: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&out).expect("read back")).expect("json");
+        assert_eq!(raw["LogoZone"], zone.name(), "saved by name");
+        assert_eq!(AppConfig::try_load(&out).expect("reload"), cfg);
+        std::fs::remove_file(out).ok();
+    }
 }
 
 #[test]

@@ -18,6 +18,7 @@ pub mod shift;
 pub mod signed_bar;
 pub mod speed;
 pub mod tach;
+pub mod type_sets;
 pub mod tyre_slip;
 
 use fh6_kit::{

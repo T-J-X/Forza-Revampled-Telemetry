@@ -1717,12 +1717,9 @@ impl RetroCyber {
             ..LogoStyle::new(self.faces.wide)
         };
         match self.logo.image.or(maker) {
+            // The image in the logo's own mode (`LogoZone`: Both puts the name under it).
             Some(image) => {
-                let only = Logo {
-                    image: Some(image),
-                    ..Logo::default()
-                };
-                fh6_kit::logo::draw(p, g.logo, &only, &style);
+                fh6_kit::logo::draw_image(p, g.logo, image, &self.logo, &style);
             }
             None => {
                 fh6_kit::logo::draw(p, g.logo, &self.logo, &style);
