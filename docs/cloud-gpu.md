@@ -1,6 +1,6 @@
 # The cloud GPU lane
 
-A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export`, the goldens and the live bench (TJX, 2026-11-27: cloud first). TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
+A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export` and the live bench (TJX, 2026-11-27: cloud first). The image goldens are written and checked on lavapipe in a Claude cloud session only (TJX, 2026-11-29: "Cloud lavapipe only"), never on a pod or the card. TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
 
 ## In one minute
 
@@ -16,7 +16,7 @@ cargo run --release -p asset-forge -- cloud down      # when your batch is done 
 - `--masters <snake_name>` also copies the files in each Blender job's output folder (not its sub-folders) and each ComfyUI image of 2048 px or more to `G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\`. It works on both lanes.
 - The pod starts by itself when a job needs it, and is ready about 3 minutes later (measured below). It is deleted by `cloud down` when no other run uses it, or by itself 10 minutes after the last run ends.
 - Two runs can use the pod at once, for example two dash threads: the second joins the pod the first one started. Only one run at a time starts or installs a pod; a second one waits for it.
-- Only `asset-forge` jobs can run there. `preview-export`, the golden tests and everything else that draws with the kit need the local card.
+- Only `asset-forge` jobs can run there. `preview-export` and everything else that draws with the kit need the local card.
 
 ## What it costs
 
@@ -65,6 +65,29 @@ All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's 
 | `asset-forge [--lane cloud] selftest` | Three fixed jobs with timings, on either lane: an SDXL texture with the 4x upscale, base and refiner with the canny ControlNet, and a 3840x2160 glass render. |
 
 `up`, `setup`, `doctor` and every `--lane cloud` job need one of the ten cloud lock files (`gpu-cloud.lock` to `gpu-cloud-10.lock`): run them through `gpu-lock run --lane cloud` (SKILLS.md, section 5). `down`, `status`, `spend` and `key` do not.
+
+## The CPU pod (`cloud cpu`, since 2026-11-29)
+
+One pod without a card, for work that needs memory and cores rather than a GPU. Its first use is the pilot of the Penpot writers' browser on Runpod (TJX, 2026-11-29: "maybe have penpot on there also"), so that the PC's RAM goes to the dash chats.
+
+| Command | What it does |
+|---|---|
+| `asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>]` | Starts the CPU pod in the lane's data centre with the network volume, unless it is up already, waits for its sshd and prints its address. |
+| `asset-forge cloud cpu status` | The CPU pod, its cost so far, the time it has left, its SSH address and the budget. |
+| `asset-forge cloud cpu ssh [ssh options...] [-- command...]` | OpenSSH to the CPU pod with the lane's key and its own host-key file, for example `-N -R 1080` for a reverse SOCKS forward from the pod to this PC. |
+| `asset-forge cloud cpu down` | Deletes the CPU pod and books it in the spend log. |
+
+- **Prices** (Runpod's catalog, EU-RO-1, 2026-11-29, per vCPU-hour): `cpu3c` $0.03 (2 GB per vCPU), `cpu3g` $0.04 (4 GB), `cpu3m` $0.055 (8 GB), `cpu5c` $0.035, `cpu5g` $0.046, `cpu5m` $0.065. 2 to 32 vCPUs, in powers of two. The default, 4 vCPUs of `cpu3g` with 16 GB, costs $0.16 an hour.
+- **It is no member of the GPU pool.** It has its own record (`state-cpu.json`) and name (`asset-forge-cpu`), so `cloud down`, adoption and replacement never touch it, and it needs no cloud lock. `cloud status` shows it.
+- **It costs from the same $50.** Runpod bills CPU and GPU pods together, and the budget counts the CPU pod while it is up and books it in the spend log when it ends. A GPU pod that starts while it is up gets the shorter lifetime that leaves room for it.
+- **The same guards as a GPU pod:** the price cap; a lifetime of `--hours` (at most 24), or less when the rest of the budget pays for less, enforced by its own watchdog from a deadline set at creation; and it deletes itself after 20 minutes with no SSH connection open and no command from this PC.
+- **Container disk:** Runpod allows a CPU pod 10 GB per vCPU, so `cloud cpu up` asks for 30 GB or 10 GB per vCPU, whichever is less. `--no-volume` leaves the network volume off.
+
+Measured on 2026-11-29, 20:28 to 20:47 UTC (the writers' pilot):
+
+- Runpod's catalog listed `cpu3c`, `cpu3g` and `cpu3m` as in stock (HIGH or MEDIUM) in EU-RO-1, yet every pod of 4 or 8 vCPUs was refused ("There are no longer any instances available"), with the volume and without it. A 2 vCPU `cpu3c` pod (4 GB, $0.06 an hour) started each time, with the volume mounted at `/workspace` too.
+- From the command to sshd answering: under a minute. Installing Chrome, Xvfb and Node on it: 25 s.
+- The two pilot pods cost $0.008 and $0.001.
 
 ## Measured on 2026-11-27
 

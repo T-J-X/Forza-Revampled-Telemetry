@@ -41,6 +41,35 @@ pub struct Price {
     pub community: f64,
 }
 
+/// A CPU pod type from the catalog (`GET /v2/catalog/cpus`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CpuType {
+    /// The id pod creation takes, such as `cpu3g`.
+    pub id: String,
+    /// The display name (`Compute-Optimized`, `General Purpose`, `Memory-Optimized`).
+    #[serde(default)]
+    pub name: String,
+    /// GB of memory per vCPU.
+    #[serde(default)]
+    pub ram_gb_per_vcpu: u32,
+    /// Prices per vCPU-hour.
+    #[serde(default)]
+    pub price: CpuPrice,
+    /// Stock per data centre, when asked for.
+    #[serde(default)]
+    pub data_centers: Vec<DcStock>,
+}
+
+/// A CPU type's prices per vCPU-hour.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CpuPrice {
+    /// Secure cloud pods.
+    #[serde(default)]
+    pub secure_per_vcpu: f64,
+}
+
 /// One data centre's stock of a GPU type.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct DcStock {
@@ -461,6 +490,11 @@ impl Runpod {
         )
     }
 
+    /// CPU pod types with prices and, per data centre, current stock on the secure cloud.
+    pub fn cpus(&self) -> Result<Vec<CpuType>> {
+        self.list("/catalog/cpus?include=AVAILABILITY&product=POD&cloud=SECURE", "cpus")
+    }
+
     /// Every data centre.
     pub fn data_centers(&self) -> Result<Vec<DataCenter>> {
         self.list("/catalog/datacenters", "dataCenters")
@@ -532,8 +566,14 @@ impl Runpod {
     /// Asks for one pod on one GPU type in one data centre. A lack of room is an answer, not an
     /// error, so the caller can try its next candidate.
     pub fn create_pod(&self, request: &PodRequest) -> Result<Created> {
+        self.create_pod_from(&request.body())
+    }
+
+    /// [`Runpod::create_pod`] with a finished `POST /v2/pods` body, for a pod that needs no
+    /// template (the CPU pod of `cloud cpu`).
+    pub fn create_pod_from(&self, body: &Value) -> Result<Created> {
         let path = "/pods";
-        let reply = self.send(Method::Post, path, Some(&request.body()))?;
+        let reply = self.send(Method::Post, path, Some(body))?;
         let fail = |message: String| ForgeError::Http {
             url: format!("{BASE}{path}"),
             message,
