@@ -105,13 +105,16 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Dash | Scenario | Makes reachable |
 |---|---|---|
 | Tesla ADAS | wet race on the kerb | No new input (each is reachable in the common scenarios). It draws the lap timer, the departure line, the wet patches, the grip glow and the braking cue together, so the warm-frame allocation gate runs those paths. |
+| Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
+| Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
+| Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
 
 Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Six dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber). The other 67 (42 from the first catalog, the 24 added on 2026-11-28
+Seven dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1). The other 66 (41 from the first catalog, the 24 added on 2026-11-28
 and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
@@ -129,7 +132,7 @@ limiter, gear and speed.
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
 | `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
-| `ValkyrieLmp1` | Valkyrie LMP1 | `rpm`, `max_rpm`, `gear`, `speed` |
+| `ValkyrieLmp1` | Valkyrie LMP1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
 | `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
 | `WindshieldHud` | Windshield HUD | `rpm`, `max_rpm`, `gear`, `speed` |

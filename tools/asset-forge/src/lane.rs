@@ -1,8 +1,8 @@
 //! GPU lanes, each with its lock files next to the tools (`SKILLS.md`, section 5). `local` is
 //! this PC's card and runs one job at a time (`gpu.lock`). `cloud` is the pool of rented pods
-//! driven by [`crate::cloud`]: up to three pods with two seats each, so up to six jobs at a time,
+//! driven by [`crate::cloud`]: up to five pods with two seats each, so up to ten jobs at a time,
 //! one for each of its lock files (`gpu-cloud.lock`, then `gpu-cloud-2.lock` to
-//! `gpu-cloud-6.lock`). This module also finds the Google Drive masters folder
+//! `gpu-cloud-10.lock`). This module also finds the Google Drive masters folder
 //! and copies a job's 4K outputs into it when a run asks for that with `--masters`.
 use crate::error::{io_err, tool_err, ForgeError, Result};
 use std::path::{Path, PathBuf};
@@ -57,6 +57,10 @@ impl Lane {
                 "gpu-cloud-4.lock",
                 "gpu-cloud-5.lock",
                 "gpu-cloud-6.lock",
+                "gpu-cloud-7.lock",
+                "gpu-cloud-8.lock",
+                "gpu-cloud-9.lock",
+                "gpu-cloud-10.lock",
             ],
         }
     }
@@ -332,9 +336,15 @@ mod tests {
     #[test]
     fn each_lane_has_its_own_lock_files() {
         assert_eq!(Lane::Local.lock_names(), ["gpu.lock"]);
-        assert_eq!(Lane::Cloud.lock_names().len(), 6);
+        assert_eq!(Lane::Cloud.lock_names().len(), 10);
         assert_eq!(Lane::Cloud.lock_names()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
         assert_eq!(Lane::Cloud.lock_names()[5], "gpu-cloud-6.lock");
+        assert_eq!(Lane::Cloud.lock_names()[9], "gpu-cloud-10.lock");
+        // Two lock files for each pod the pool may run.
+        assert_eq!(
+            Lane::Cloud.lock_names().len(),
+            crate::cloud::MAX_PODS as usize * crate::cloud::SEATS_PER_POD
+        );
     }
 
     #[test]
@@ -363,7 +373,7 @@ job: b
         // A slot of another lane, or one that is not held, falls back to every holder.
         let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu.lock")).unwrap();
         assert_eq!(all.thread, "A + B");
-        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-6.lock")).unwrap();
+        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-10.lock")).unwrap();
         assert_eq!(all.thread, "A + B");
         let _ = std::fs::remove_dir_all(&dir);
     }
