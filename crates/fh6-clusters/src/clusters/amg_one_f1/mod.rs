@@ -457,9 +457,7 @@ impl Leds {
     fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, gear_changed: bool) {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
         let shift = sig.shift_rpm.max(1.0);
-        let up = (0..LEDS)
-            .filter(|&i| sig.rpm >= led_threshold(i, shift, first))
-            .count();
+        let up = (0..LEDS).filter(|&i| sig.rpm >= led_threshold(i, shift, first)).count();
         let down = (0..LEDS)
             .filter(|&i| sig.rpm >= led_threshold(i, shift, first) - LED_HYST_RPM)
             .count();
@@ -587,7 +585,11 @@ impl PowerRing {
         } else {
             self.pending = 0.0;
         }
-        let share = if self.peak > 0.0 { (w / self.peak).clamp(0.0, 1.0) } else { 0.0 };
+        let share = if self.peak > 0.0 {
+            (w / self.peak).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         if snap {
             self.fill.reset(share);
         } else {
@@ -789,7 +791,10 @@ impl AmgOneF1 {
     }
 
     fn figure_style(&self, cap: f32, align: Align, valign: VAlign, ink: Color) -> TextStyle {
-        TextStyle::new(self.faces.figures, cap).paint(ink).align(align, valign).tabular()
+        TextStyle::new(self.faces.figures, cap)
+            .paint(ink)
+            .align(align, valign)
+            .tabular()
     }
 
     /// A value and its unit as one centred pair on a shared baseline.
@@ -828,7 +833,10 @@ impl AmgOneF1 {
             HOUSING.min + vec2(HOUSING_WALL, HOUSING_WALL),
             HOUSING.max - vec2(HOUSING_WALL, HOUSING_WALL),
         );
-        p.fill(&Shape::round_rect(face, HOUSING_R - HOUSING_WALL * 0.5), pal.roles.oled_black);
+        p.fill(
+            &Shape::round_rect(face, HOUSING_R - HOUSING_WALL * 0.5),
+            pal.roles.oled_black,
+        );
     }
 
     fn draw_floor(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -940,7 +948,11 @@ impl AmgOneF1 {
                 at_level(ice, if major { STRUCTURE_LEVEL } else { FAINT_LEVEL })
             };
             p.fill(
-                &Shape::line(vec2(x, RAIL_Y - 2.0), vec2(x + lean, RAIL_Y - len), if major { 2.0 } else { 1.4 }),
+                &Shape::line(
+                    vec2(x, RAIL_Y - 2.0),
+                    vec2(x + lean, RAIL_Y - len),
+                    if major { 2.0 } else { 1.4 },
+                ),
                 color,
             );
             if (r as u32).is_multiple_of(step) {
@@ -1029,7 +1041,10 @@ impl AmgOneF1 {
             let (fill, ink) = if current {
                 (at_level(pal.roles.ink, PRINT_LEVEL), pal.roles.oled_black)
             } else {
-                (at_level(pal.roles.ink, FAINT_LEVEL), at_level(pal.roles.ink, ARC_LEVEL * 0.7))
+                (
+                    at_level(pal.roles.ink, FAINT_LEVEL),
+                    at_level(pal.roles.ink, ARC_LEVEL * 0.7),
+                )
             };
             p.fill(&Shape::round_rect(boxr, 4.0), fill);
             let style = TextStyle::new(self.faces.figures, SELECTOR_CAP)
@@ -1161,7 +1176,12 @@ impl AmgOneF1 {
             }
             let w = x1 - x0;
             p.fill(
-                &Shape::rect(Rect::from_xywh(x0, PEDAL_TRACK_Y - PEDAL_TRACK_H * 0.5, w, PEDAL_TRACK_H)),
+                &Shape::rect(Rect::from_xywh(
+                    x0,
+                    PEDAL_TRACK_Y - PEDAL_TRACK_H * 0.5,
+                    w,
+                    PEDAL_TRACK_H,
+                )),
                 track,
             );
             let v = value.clamp(0.0, 1.0);
@@ -1170,7 +1190,12 @@ impl AmgOneF1 {
                 // The brake fills from its inner end (0) outwards, the throttle the same way.
                 let fx = if x0 < 0.0 { x1 - fw } else { x0 };
                 p.fill(
-                    &Shape::rect(Rect::from_xywh(fx, PEDAL_TRACK_Y - PEDAL_FILL_H * 0.5, fw, PEDAL_FILL_H)),
+                    &Shape::rect(Rect::from_xywh(
+                        fx,
+                        PEDAL_TRACK_Y - PEDAL_FILL_H * 0.5,
+                        fw,
+                        PEDAL_FILL_H,
+                    )),
                     fill,
                 );
             }
@@ -1416,16 +1441,34 @@ mod tests {
         let pal = factory_palette(&Tokens::default());
         let mut l = Leds::new();
         let shift = 11_000.0 * 0.97;
-        l.update(&signals(led_threshold(5, shift, 0.75) + 1.0, 11_000.0), 0.75, 0.016, false, false);
+        l.update(
+            &signals(led_threshold(5, shift, 0.75) + 1.0, 11_000.0),
+            0.75,
+            0.016,
+            false,
+            false,
+        );
         assert_eq!(l.lit, 6);
         assert_eq!(l.color_of(0, &pal), Some(pal.roles.go));
         assert_eq!(l.color_of(4, &pal), Some(pal.roles.warning));
         assert_eq!(l.color_of(6, &pal), None, "dark beyond the fill");
         // 60 rpm under LED 6's threshold: held by the 120 rpm off-hysteresis.
-        l.update(&signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0), 0.75, 0.016, false, false);
+        l.update(
+            &signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0),
+            0.75,
+            0.016,
+            false,
+            false,
+        );
         assert_eq!(l.lit, 6);
         // A gear change drops the hold.
-        l.update(&signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0), 0.75, 0.016, false, true);
+        l.update(
+            &signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0),
+            0.75,
+            0.016,
+            false,
+            true,
+        );
         assert_eq!(l.lit, 5);
     }
 
@@ -1496,7 +1539,10 @@ mod tests {
             }
         }
         let last = t.last.unwrap_or(0.0);
-        assert!((last - 2.73).abs() < 0.1, "1 g from rest reaches 100 km/h in about 2.8 s: {last}");
+        assert!(
+            (last - 2.73).abs() < 0.1,
+            "1 g from rest reaches 100 km/h in about 2.8 s: {last}"
+        );
     }
 
     #[test]
@@ -1537,7 +1583,10 @@ mod tests {
             Rect::from_points(vec2(-CREST_HW, CREST_CTRL_Y), vec2(CREST_HW, UNDER_FOOT)),
             Rect::from_points(ROAD[3], vec2(-ROAD[3].x, ROAD[0].y)),
         ];
-        assert!(PLATE.min.x <= LOGO_ZONE.min.x && PLATE.max.y >= LOGO_ZONE.max.y, "the logo sits on its plate");
+        assert!(
+            PLATE.min.x <= LOGO_ZONE.min.x && PLATE.max.y >= LOGO_ZONE.max.y,
+            "the logo sits on its plate"
+        );
         assert!(HOUSING.max.y < BAR.min.y, "the screen ends above the wheel bar");
         for z in zones {
             assert!(
@@ -1572,7 +1621,10 @@ mod tests {
     #[test]
     fn neighbours_follow_the_box() {
         assert_eq!(neighbours(Gear::Neutral), (Some(Gear::Reverse), Some(Gear::Forward(1))));
-        assert_eq!(neighbours(Gear::Forward(4)), (Some(Gear::Forward(3)), Some(Gear::Forward(5))));
+        assert_eq!(
+            neighbours(Gear::Forward(4)),
+            (Some(Gear::Forward(3)), Some(Gear::Forward(5)))
+        );
         assert_eq!(neighbours(Gear::Forward(10)), (Some(Gear::Forward(9)), None));
         assert_eq!(neighbours(Gear::Reverse), (None, Some(Gear::Neutral)));
     }

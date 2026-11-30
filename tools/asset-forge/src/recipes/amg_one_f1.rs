@@ -162,7 +162,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 /// The bar scene over [`FRAME`], the shoulders in the suede `texture`.
 fn bar_scene(texture: &Path) -> Scene {
     let [x0, y0, x1, y1] = FRAME;
-    let mut s = Scene::new("amg_one_f1_wheel_bar", Frame::rect(x0, y0, x1 - x0, y1 - y0).scaled(MASTER_SCALE));
+    let mut s = Scene::new(
+        "amg_one_f1_wheel_bar",
+        Frame::rect(x0, y0, x1 - x0, y1 - y0).scaled(MASTER_SCALE),
+    );
     s.rig = s.rig.clone().power(BAR_LIGHT);
     s.samples = SAMPLES;
     s.passes = Passes {
@@ -204,7 +207,15 @@ fn bar_scene(texture: &Path) -> Scene {
     let lens = mat::led_cap([0.36, 0.37, 0.39], 0.0).named("amg_one_lens");
     for i in 0..LEDS {
         let at = led_centre(i);
-        s.add(Part::ring(&format!("cup_{i:02}"), at, BAR_THICK - 1.0, LED_R, CUP_R, 1.5, cup.clone()));
+        s.add(Part::ring(
+            &format!("cup_{i:02}"),
+            at,
+            BAR_THICK - 1.0,
+            LED_R,
+            CUP_R,
+            1.5,
+            cup.clone(),
+        ));
         s.add(Part::dome(
             &format!("lens_{i:02}"),
             at,
@@ -278,7 +289,9 @@ fn copy_into(dir: &Path, path: &Path) -> Result<()> {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn squash(s: &str) -> String {
