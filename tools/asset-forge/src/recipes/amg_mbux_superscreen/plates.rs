@@ -330,7 +330,10 @@ fn lune(x: f32, y: f32) -> (f32, f32, f32, f32) {
     (cm, (CR - rr).max(0.0), (d2 - r_in).max(0.0), t)
 }
 
-/// The crescent's lit body: an outer rim and a halftone that dissolves toward the tunnel.
+/// The crescent's lit body as a glossy volume: a halftone shaded like a rounded red lens lit from
+/// the tunnel (dark at the outer edge, full toward the inner side), and a smooth hot core a third
+/// of the way in from the inner edge, its specular highlight (round 7: "glossy volumes with a hot
+/// inner-edge highlight", like the real W214's).
 #[must_use]
 pub(super) fn crescent_body() -> Img {
     plate(CRESCENT_RECT, 1.0, |x, y| {
@@ -338,16 +341,22 @@ pub(super) fn crescent_body() -> Img {
         if cm <= 0.0 {
             return 0.0;
         }
-        let across = d_out / (d_out + d_in).max(1e-3);
+        let w = (d_out + d_in).max(1e-3);
+        // 0 at the outer edge, 1 at the inner edge.
+        let u = d_out / w;
         let along = 0.22 + 0.78 * (std::f32::consts::PI * t).sin().max(0.0).powf(0.9);
-        let tone = 1.0 - 0.97 * sstep(0.26, 1.0, across).powf(0.85);
-        let bevel = 0.40 + 0.60 * sstep(0.0, 9.0, d_out);
-        let cov = (tone * along).clamp(0.0, 1.0);
+        // A rounded section, lit from the tunnel's side.
+        let dome = (1.0 - (2.0 * u - 1.0).powi(2)).max(0.0).sqrt();
+        let shade = (0.04 + 0.96 * dome * (0.25 + 0.75 * u)).clamp(0.0, 1.0);
+        let cov = (shade * along).clamp(0.0, 1.0);
         let p = CRESCENT_PITCH;
-        let r = (p * p * (0.18 + 0.82 * cov).clamp(0.0, 1.0) / std::f32::consts::PI).sqrt() * 1.12;
+        let r = (p * p * (0.12 + 0.88 * cov).clamp(0.0, 1.0) / std::f32::consts::PI).sqrt() * 1.12;
         let dots = crescent_screen(x, y, r);
-        let rim = (-(d_out / 1.6).powi(2)).exp() * along * 0.55;
-        (dots * (0.55 + 0.45 * tone) * along * bevel + rim) * cm
+        // The highlight: 6 to 8 px wide where the crescent is wide, fading out toward the tips.
+        let core = (-((d_in - 0.3 * w) / 3.2).powi(2)).exp() * sstep(8.0, 30.0, w);
+        // A faint edge where the outer surface turns away.
+        let rim = (-(d_out / 1.4).powi(2)).exp() * 0.12;
+        ((dots * (0.08 + 0.62 * shade) + core * 0.95) * along + rim * along) * cm
     })
 }
 
