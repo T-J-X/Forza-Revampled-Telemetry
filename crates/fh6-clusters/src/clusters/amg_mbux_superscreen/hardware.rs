@@ -38,6 +38,7 @@ pub(super) struct Plates {
     crescent_glow: Option<ImageId>,
     road_glow: Option<ImageId>,
     dish: Option<ImageId>,
+    beads: Option<ImageId>,
 }
 
 /// Loads one file of this dash's asset folder, when the assets folder is known and holds it.
@@ -91,6 +92,7 @@ impl Plates {
             crescent_glow: load(setup, "crescent_glow.png"),
             road_glow: load(setup, "road_glow.png"),
             dish: load(setup, "gforce_dish.png"),
+            beads: load(setup, "prebuild/computed/water_beads.png"),
         }
     }
 
@@ -162,12 +164,19 @@ impl Plates {
             }),
             None => fallback_tunnel(p, g),
         }
-        let f = g.floor();
+        // A little wider than the road, so the plate's own edge strips dissolve with it.
+        // The asphalt darkens toward the driver (the horizon keeps its light), and the plate's
+        // road, which runs a little past the floor, dissolves before its end.
+        let f = g.floor().map(|q| {
+            let y = if q.y > g.horizon { g.assembly_rect.max.y + 2.0 } else { q.y };
+            vec2(q.x * 1.08 + q.x.signum() * 4.0, y)
+        });
         p.fill(
             &Shape::Polygon { points: &f },
             Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-                .stop(0.55, Color::TRANSPARENT)
-                .stop(0.92, Color::BLACK.with_alpha(0.97)),
+                .stop(0.0, Color::BLACK.with_alpha(0.15))
+                .stop(0.35, Color::BLACK.with_alpha(0.5))
+                .stop(0.8, Color::BLACK.with_alpha(0.98)),
         );
     }
 
@@ -236,6 +245,20 @@ impl Plates {
             let n = crescent_polygon(g, side, &mut pts);
             p.fill(&Shape::Polygon { points: &pts[..n] }, paint);
         }
+    }
+
+    /// Water bead `i` (of the prebuild's 4 x 4 sheet of 32 px cells: a refraction rim and a
+    /// highlight) centred on `at`, `size` px across, at `light`. Returns false without the sheet.
+    pub fn draw_bead(&self, p: &mut Painter<'_>, at: Vec2, i: usize, size: f32, light: f32) -> bool {
+        let Some(image) = self.beads else {
+            return false;
+        };
+        let (col, row) = ((i % 4) as f32, ((i / 4) % 4) as f32);
+        let rect = Rect::from_center_size(at, Vec2::splat(size.max(2.0)));
+        let mut paint = ImagePaint::new(image, rect).tint(Color::srgb8(255, 255, 255, 255).fade(light));
+        paint.uv = Rect::from_points(vec2(col * 0.25, row * 0.25), vec2(col * 0.25 + 0.25, row * 0.25 + 0.25));
+        p.fill(&Shape::rect(rect), paint);
+        true
     }
 
     /// The G-Force widget's body: the lit dish in `tint` under the smoked lens, or a procedural

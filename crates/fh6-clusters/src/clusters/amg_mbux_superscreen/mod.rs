@@ -924,8 +924,10 @@ impl AmgMbuxSuperscreen {
             if clear(q) {
                 continue;
             }
-            p.fill(&Shape::ring(q, size, 1.0), rim);
-            p.fill(&Shape::circle(q - vec2(size * 0.35, size * 0.38), (size * 0.25).max(1.0)), glint);
+            if !self.plates.draw_bead(p, q, i, size * 5.0, d.rain) {
+                p.fill(&Shape::ring(q, size, 1.0), rim);
+                p.fill(&Shape::circle(q - vec2(size * 0.35, size * 0.38), (size * 0.25).max(1.0)), glint);
+            }
         }
     }
 

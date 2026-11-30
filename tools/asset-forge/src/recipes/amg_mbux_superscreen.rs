@@ -221,7 +221,44 @@ fe[0].position = 0.0; fe[0].color = (0.075, 0.085, 0.105, 1.0)
 fe[1].position = 1.0; fe[1].color = (0.0004, 0.0004, 0.0005, 1.0)
 e = fe.new(0.28); e.color = (0.010, 0.011, 0.014, 1.0)
 lk(NT, rl, rr.inputs['Fac'])
-emission_out(NT, rr.outputs['Color'], strength=1.0)
+alb = ARGS.get('asphalt_albedo', '')
+if alb and os.path.exists(alb):
+    # Asphalt (the prebuild kit's seamless wet asphalt): its albedo modulates the horizon's light,
+    # and its normal and roughness catch the key light, so the road reads as a surface.
+    tc = node(NT, 'ShaderNodeTexCoord')
+    mp = node(NT, 'ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = (1.0 / 180.0, 1.0 / 180.0, 1.0)
+    lk(NT, tc.outputs['Object'], mp.inputs['Vector'])
+    def asphalt_tex(path, colour):
+        t = node(NT, 'ShaderNodeTexImage')
+        t.image = bpy.data.images.load(path)
+        if not colour:
+            t.image.colorspace_settings.name = 'Non-Color'
+        lk(NT, mp.outputs[0], t.inputs['Vector'])
+        return t
+    ta = asphalt_tex(alb, True)
+    mul = node(NT, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
+    mul.inputs[0].default_value = 0.85
+    lk(NT, rr.outputs['Color'], mul.inputs[6])
+    lk(NT, ta.outputs['Color'], mul.inputs[7])
+    rb = node(NT, 'ShaderNodeBsdfPrincipled')
+    rb.inputs['Base Color'].default_value = (0.02, 0.02, 0.022, 1.0)
+    rb.inputs['Roughness'].default_value = 0.55
+    lk(NT, mul.outputs[2], rb.inputs['Emission Color'])
+    rb.inputs['Emission Strength'].default_value = float(ARGS.get('asphalt_gain', 3.0))
+    rough = ARGS.get('asphalt_rough', '')
+    if rough and os.path.exists(rough):
+        lk(NT, asphalt_tex(rough, False).outputs['Color'], rb.inputs['Roughness'])
+    nrm = ARGS.get('asphalt_normal', '')
+    if nrm and os.path.exists(nrm):
+        nm = node(NT, 'ShaderNodeNormalMap')
+        nm.inputs['Strength'].default_value = 0.6
+        lk(NT, asphalt_tex(nrm, False).outputs['Color'], nm.inputs['Color'])
+        lk(NT, nm.outputs[0], rb.inputs['Normal'])
+    ro = node(NT, 'ShaderNodeOutputMaterial')
+    lk(NT, rb.outputs[0], ro.inputs['Surface'])
+else:
+    emission_out(NT, rr.outputs['Color'], strength=1.0)
 flat('road', [(-fth, ft), (fth, ft), (fbh, fb), (-fbh, fb)], 3.0, m)
 
 def strip(name, a, b, width, z, mat):
@@ -610,6 +647,23 @@ fn build_renders(ctx: &mut Ctx) -> Result<Vec<String>> {
 /// ("" for the procedural grain); returns their ledger rows.
 fn build_blender(ctx: &Ctx, scratch: &Path, metal_abs: &str) -> Result<Vec<String>> {
     let mut rows = Vec::new();
+    // The prebuild kit's wet asphalt (its 2048 masters from the Drive's
+    // `amg_mbux_superscreen\prebuild\computed\`, kept in the git-ignored masters folder), when
+    // it is on this PC; else the road keeps its plain light ramp.
+    let kit = ctx.abs("assets/_masters/amg_mbux_superscreen");
+    let found = |name: &str| {
+        let f = kit.join(name);
+        if f.is_file() {
+            f.to_string_lossy().to_string()
+        } else {
+            String::new()
+        }
+    };
+    let asphalt = (
+        found("wet_asphalt_2048_master.png"),
+        found("wet_asphalt_2048_normal_master.png"),
+        found("wet_asphalt_2048_rough_master.png"),
+    );
     // Blender: the tunnel hardware, one key light.
     let params = json!({
         "out": scratch.to_string_lossy(),
@@ -622,6 +676,10 @@ fn build_blender(ctx: &Ctx, scratch: &Path, metal_abs: &str) -> Result<Vec<Strin
         "floor": FLOOR,
         "band": [TUNNEL.0, TUNNEL.1, BAND[0], BAND[1], BAND[2], BAND[3]],
         "bands": false,
+        "asphalt_albedo": asphalt.0,
+        "asphalt_normal": asphalt.1,
+        "asphalt_rough": asphalt.2,
+        "asphalt_gain": 3.0,
         "lights": [LIGHTS[0]],
         "samples": SAMPLES,
         "metal": metal_abs,
