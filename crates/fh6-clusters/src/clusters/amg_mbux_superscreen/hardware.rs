@@ -255,7 +255,7 @@ impl Plates {
         if let Some(image) = self.lens {
             let rect = g.widget_rect(c, g.lens_margin);
             p.scoped(|p| {
-                p.set_opacity(0.55);
+                p.set_opacity(0.3);
                 p.fill(&Shape::rect(rect), ImagePaint::new(image, rect));
             });
         }

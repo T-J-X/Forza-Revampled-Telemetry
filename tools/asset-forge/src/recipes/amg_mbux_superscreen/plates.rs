@@ -171,7 +171,7 @@ fn wall(x: f32, y: f32) -> (f32, f32) {
         let prof = if el < 0.0 {
             ((el + 0.14) / 1.15).clamp(-1.5, 1.5).cos().powi(2)
         } else {
-            (1.0 - el / 0.70).clamp(0.0, 1.0).powf(1.6)
+            (1.0 - el / 0.42).clamp(0.0, 1.0).powf(1.6)
         };
         let prof = prof.clamp(0.0, 1.0) * (0.18 + 0.82 * (x.abs() / (rad_e + 1.0)).clamp(0.0, 1.0).powf(0.6));
         let across = 0.35 + 0.65 * (1.0 - frac).powf(1.6);

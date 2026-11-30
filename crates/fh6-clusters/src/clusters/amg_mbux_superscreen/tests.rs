@@ -99,9 +99,10 @@ fn the_tunnel_bands_and_widgets_never_collide() {
     // The sky plate's turn covers the window above the horizon.
     assert!(g.sky.max.y == g.horizon && g.sky.min.y < g.tunnel.y - r1 - 10.0);
     assert!(g.sky.width() > 2.0 * r1 + 40.0);
-    // The rpm sits on the road under the horizon, the speed above the speed line.
+    // The rpm sits on the road under the horizon; the speed and its unit stay inside the tube.
     assert!(g.rpm.y - g.rpm_cap * 0.5 > g.horizon + 40.0);
-    assert!(g.speed.y + g.speed_cap * 0.5 < g.line_y - 4.0);
+    let (c, r) = g.ring(RINGS - 1);
+    assert!((g.speed - c).length() + g.speed_cap < r + 20.0);
     // The road logo lies on the road below the rpm unit.
     assert!(g.logo_far > g.rpm_unit.y + 10.0 && g.logo_near < g.floor_bottom && g.logo_lat < 1.0);
 }
@@ -126,15 +127,6 @@ fn the_sky_window_is_the_tunnel_above_the_horizon_and_leans_about_it() {
         let top = pts.iter().map(|p| p.y).fold(f32::MAX, f32::min);
         assert!(top < g.horizon - r * 0.8);
     }
-}
-
-#[test]
-fn the_speed_line_sits_under_the_speed_inside_the_tunnel() {
-    let g = Geom::COCKPIT;
-    let (c, r) = g.ring(RINGS - 1);
-    let dy = g.line_y - c.y;
-    assert!(g.line_half < (r * r - dy * dy).sqrt());
-    assert!(g.speed.y + g.speed_cap * 0.5 < g.line_y - 4.0);
 }
 
 #[test]

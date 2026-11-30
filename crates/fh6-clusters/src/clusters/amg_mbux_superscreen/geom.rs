@@ -17,7 +17,7 @@ pub(super) const RED_RINGS: usize = 3;
 /// The rings' perspective ease: the near ones spread further apart.
 pub(super) const RING_EASE: f32 = 1.7;
 /// Points of the sky window's outline (the tunnel's circle above the horizon).
-pub(super) const SKY_SAMPLES: usize = 17;
+pub(super) const SKY_SAMPLES: usize = 48;
 /// Ticks on a side scale (major every `SCALE_MAJOR_EVERY`).
 pub(super) const SCALE_TICKS: usize = 21;
 /// See [`SCALE_TICKS`].
@@ -69,10 +69,6 @@ pub(super) struct Geom {
     pub speed_unit: Vec2,
     /// The speed unit's cap height (larger than the other units: it sits over the sky).
     pub speed_unit_cap: f32,
-    /// The thin speed line under the speed: its y and half length.
-    pub line_y: f32,
-    /// See [`Geom::line_y`].
-    pub line_half: f32,
     /// The rpm readout on the road (cap middle) and its cap height; its unit below.
     pub rpm: Vec2,
     /// See [`Geom::rpm`].
@@ -173,8 +169,6 @@ impl Geom {
         speed_cap: 62.0,
         speed_unit: Vec2 { x: 0.0, y: -134.0 },
         speed_unit_cap: 15.0,
-        line_y: -150.0,
-        line_half: 190.0,
         rpm: Vec2 { x: 0.0, y: 34.0 },
         rpm_cap: 39.0,
         rpm_unit: Vec2 { x: 0.0, y: 70.0 },
@@ -183,7 +177,7 @@ impl Geom {
         scale_from: 2.617_994, // 150°
         scale_to: 3.769_911,   // 216°
         scale_span: Vec2 { x: 0.08, y: 0.92 },
-        scale_numeral_r: 344.0,
+        scale_numeral_r: 338.0,
         scale_cap: 25.0,
         torque_value: Vec2 { x: -400.0, y: 163.0 },
         power_value: Vec2 { x: 400.0, y: 163.0 },

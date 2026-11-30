@@ -12,7 +12,7 @@ use super::weather::{FALL_SPEED, FOCAL};
 use fh6_kit::{vec2, Vec2};
 
 /// Drops in flight (a fixed array).
-pub(super) const DROPS: usize = 96;
+pub(super) const DROPS: usize = 140;
 /// How long a streak's light lasts (s): three frames at 60 Hz.
 pub(super) const PERSIST_S: f32 = 3.0 / 60.0;
 /// Longest streak (local px).
@@ -25,8 +25,8 @@ const BELOW: f32 = 1.2;
 const Z_NEAR: f32 = 0.6;
 const Z_FAR: f32 = 30.0;
 /// The streaks' light: a near streak is brighter than a far one (share of the ink).
-const NEAR_LIGHT: f32 = 0.55;
-const FAR_LIGHT: f32 = 0.12;
+const NEAR_LIGHT: f32 = 0.9;
+const FAR_LIGHT: f32 = 0.25;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Drop {
