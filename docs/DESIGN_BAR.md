@@ -70,7 +70,7 @@ Every failure mode below was hit in real FH6 WheelDash builds and is enforced as
    - Verify edge state transitions: OSD close never replays a gear shift, shift lights stay dark over a newly shifted gear, and double-digit gear `10` fits its window without clipping (`DGM14`).
    - For fluid/generative dashes, require maths/optics pre-flight charts in `RESEARCH.md` (per-car zoom across 4-cyl/V8/V12/EV, emitter aliasing, slope-law + GPU budget) before coding, and post visual progress updates every 20–30 minutes even during research (`DGM15`).
 5. **Lavapipe-Golden Discipline (Verification Gate — `DGM13` & `CLUSTER_PROMPT.md` Step 7):**
-   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) in a cloud session only (TJX, 2026-11-29: "Cloud lavapipe only"). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
+   - Goldens (`tests/golden/images/*.png`) are written and checked on lavapipe (Mesa's software Vulkan driver) in WSL on the PC only (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30, choosing "WSL lavapipe here" when no cloud session could start). Card goldens are no longer the reference: never write or overwrite a golden with a Windows RTX card (DX12) render, which differs from lavapipe by `0.5–0.8%` on near-black steps. On the card `golden_images` renders without comparing and refuses `FH6_UPDATE_GOLDEN` (unless `FH6_GOLDEN_STRICT=1`).
    - Always delete `tests/golden/images/*.actual.png` before staging commits.
 
 ---

@@ -6,8 +6,9 @@
 //! 1920x1080, cropped to the view envelope and compared perceptually with
 //! `tests/golden/images/<Theme>[_hood]_<state>.png`.
 //!
-//! The goldens are lavapipe's (Mesa's software Vulkan driver) in a cloud session, and only there
-//! are they compared or written (TJX, 2026-11-29: "Cloud lavapipe only"). On any other adapter (the
+//! The goldens are lavapipe's (Mesa's software Vulkan driver) in WSL on the PC, and only there are
+//! they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and
+//! 2026-11-30: "WSL lavapipe here"). On any other adapter (the
 //! PC's card, WARP) each cluster is still rendered, so a wgpu error or a panic fails, but nothing is
 //! compared unless `FH6_GOLDEN_STRICT=1`, and `FH6_UPDATE_GOLDEN` fails there rather than overwrite
 //! a lavapipe golden with a card render (`support::GoldenMode`).

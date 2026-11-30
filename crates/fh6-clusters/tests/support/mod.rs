@@ -156,8 +156,9 @@ pub fn envelope_crop(layout: &Layout, margin: f32) -> (u32, u32, u32, u32) {
 
 /// What the image goldens do on the adapter a test binary runs on.
 ///
-/// The goldens are written and checked on Mesa's software Vulkan driver, lavapipe, in a cloud
-/// session only (TJX, 2026-11-29: "Cloud lavapipe only"). Any other adapter (the PC's card, WARP)
+/// The goldens are written and checked on Mesa's software Vulkan driver, lavapipe, in WSL on the PC
+/// only (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe
+/// here"). Any other adapter (the PC's card, WARP)
 /// draws near-black steps a level apart, so there the clusters are still rendered (a wgpu error or
 /// a panic still fails the test) but nothing is compared or written, unless `FH6_GOLDEN_STRICT=1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
