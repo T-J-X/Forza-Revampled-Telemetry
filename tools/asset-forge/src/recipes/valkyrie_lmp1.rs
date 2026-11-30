@@ -396,11 +396,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     if let Some((p, comfy)) = &forged {
         // The texture lives inside the Blender render; no runtime copy ships. Record the masters.
         rows.push(format!(
-            "| `{FORGED_FILE}` (master only) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | computed: prebuild::surf {FORGED:?}, seed {FORGED_SEED} (chopped tow flakes along a periodic flow, flat under resin) | MIT (asset-forge) | the chip layout: the source of the ComfyUI restyle below |",
+            "| `{FORGED_FILE}` (master only: Drive `valkyrie_lmp1/build1/{FORGED_FILE}`) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | computed: prebuild::surf {FORGED:?}, seed {FORGED_SEED} (chopped tow flakes along a periodic flow, flat under resin) | MIT (asset-forge) | the chip layout: the source of the ComfyUI restyle below |",
         ));
         if *comfy {
             rows.push(format!(
-                "| `{}.png` (master only) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {RESTYLE_DENOISE} over the computed tile with ControlNet canny 0.55, seam pass, 4x-UltraSharp) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the forged carbon of the wheel face renders below, levels stretched to {:.0}..{:.0}% (`{}`), tiled at {TILE_PX} px |",
+                "| `{}.png` (master only: Drive `valkyrie_lmp1/comfyui/`) | colour, seamless | {TEX_SIZE}x{TEX_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {RESTYLE_DENOISE} over the computed tile with ControlNet canny 0.55, seam pass, 4x-UltraSharp) seed={} prompt=\"{}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the forged carbon of the wheel face renders below, levels stretched to {:.0}..{:.0}% (`{}`), tiled at {TILE_PX} px |",
                 RESTYLE.name,
                 RESTYLE.seed,
                 RESTYLE.prompt,
@@ -426,7 +426,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let rel = format!("{DIR}/{file}");
             let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
             rows.push(format!(
-                "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, ortho 1:1 over the {view} envelope) wheel face: forged-carbon yoke, cover glass, anodised partition, 10 LED caps, 2 knurled encoders; key azimuth {:.0}° | MIT (asset-forge) | the {view} wheel face; blended with the other keys by lateral G |",
+                "| `{file}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0 (Blender's default), master Drive `valkyrie_lmp1/hero_valkyrie_{view}/beauty_{i}.png`, ortho 1:1 over the {view} envelope) wheel face: forged-carbon yoke, cover glass, anodised partition, 10 LED caps, 2 knurled encoders; key azimuth {:.0}° | MIT (asset-forge) | the {view} wheel face; blended with the other keys by lateral G |",
                 im.w,
                 im.h,
                 bytes / 1024,

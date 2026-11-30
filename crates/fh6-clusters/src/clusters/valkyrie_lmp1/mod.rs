@@ -94,8 +94,17 @@ const BAKED_LIGHTS: [f32; 3] = [-135.0, -160.0, -110.0];
 /// The renders' brightness on screen as a linear share (the studio render is lit for a
 /// monitor; in the cockpit the static structure stays under 20% on screen).
 const BAKED_GAIN: f32 = 0.55;
-/// The rpm at or above this share of the limiter counts as on the limiter.
+/// The rpm at or above this share of the limiter enters the limiter state.
 const LIMITER_PCT: f32 = 0.985;
+/// The share below which the limiter state is left again (hysteresis, so an rpm bouncing on the
+/// limiter never flickers the dial between its two states).
+const LIMITER_EXIT_PCT: f32 = 0.96;
+/// The encoder arcs' share of their role's light, so the rank-4 encoders sit under the rank-3
+/// rev arc in the squint view (panel finding).
+const ENCODER_LIGHT: f32 = 0.55;
+/// A gap in `dt` longer than this (s) means the stream paused (the host caps `dt` at 0.1 s), so
+/// the next frame shows the engaged gear at rest instead of replaying an entry (as BoschDdu).
+const RESUME_DT: f32 = 0.09;
 /// The red band's opacity below the limiter.
 const RED_BAND_ALPHA: f32 = 0.55;
 /// The speed's ghost 8s as seen on screen.
@@ -103,7 +112,7 @@ const GHOST_8: f32 = 0.03;
 /// Unlit lenses as seen on screen (the procedural face only; the render carries its own caps).
 const UNLIT_LENS: f32 = 22.0 / 255.0;
 /// Labels (RPM x1000, POWER, PEDALS) as seen on screen.
-const LABEL_ALPHA: f32 = 0.45;
+const LABEL_ALPHA: f32 = PRINT_ALPHA;
 /// Units (KM/H, KW) as seen on screen.
 const UNIT_ALPHA: f32 = PRINT_ALPHA;
 /// Rev numerals.
@@ -114,7 +123,9 @@ const NUMERAL_ALPHA: f32 = PRINT_ALPHA;
 const PRINT_ALPHA: f32 = 0.48;
 /// The major ticks: their 4 px strokes read brighter than the numerals at the same level, so they
 /// sit one step lower to stay under the static cap.
-const TICK_ALPHA: f32 = 0.44;
+const TICK_ALPHA: f32 = 0.40;
+/// The smoked filter over an unlit rendered lens cap (black's opacity).
+const SMOKED_LENS: f32 = 0.6;
 /// Unlit lamp labels.
 const LAMP_LABEL_ALPHA: f32 = 0.35;
 /// Trace samples (64 points, 63 segments over 4 s).
@@ -332,7 +343,7 @@ mod g {
     pub fn yoke_bounds() -> Rect {
         Rect {
             min: vec2(-700.0, -300.0),
-            max: vec2(700.0, 212.0),
+            max: vec2(700.0, 238.0),
         }
     }
 }
@@ -487,10 +498,23 @@ fn dial_angle(t: f32) -> f32 {
     deg(g::DIAL_START + g::DIAL_SWEEP * t.clamp(0.0, 1.0))
 }
 
+/// The clear distance (px) between neighbouring numeral centres on the dial: a two-digit tabular
+/// numeral (about 1.42 caps wide) and a 6 px gap.
+const NUMERAL_PITCH: f32 = g::NUMERAL_CAP * 1.42 + 6.0;
+
+/// Every how many thousands a numeral is printed, so neighbours never touch: 1 up to the
+/// Valkyrie's 12, then 2 or 5 for very high-revving cars (a 20,000 rpm scale prints 0, 2 .. 20).
+fn numeral_step(top: u32) -> usize {
+    let chord = |step: u32| 2.0 * g::NUMERAL_R * (deg(g::DIAL_SWEEP) * step as f32 / top.max(1) as f32 * 0.5).sin();
+    [1, 2, 5].into_iter().find(|s| chord(*s) >= NUMERAL_PITCH).unwrap_or(5) as usize
+}
+
 /// The Valkyrie LMP1 cluster.
 #[derive(Debug, Clone)]
 pub struct ValkyrieLmp1 {
     faces: Faces,
+    /// The dash's own faces, restored when the user goes back to the default display font.
+    own_faces: Faces,
     sig: Signals,
     palette: Palette,
     view: View,
@@ -515,6 +539,15 @@ pub struct ValkyrieLmp1 {
     /// The wheel face is drawn (the OSD's Housing row); off, the screen and the lights float on
     /// black.
     face: bool,
+    /// True until the first update: a freshly built cluster (a view switch rebuilds it) snaps the
+    /// gear instead of animating an entry for a shift that did not happen.
+    fresh: bool,
+    /// The limiter state, latched with hysteresis ([`LIMITER_PCT`], [`LIMITER_EXIT_PCT`]).
+    limiter: bool,
+    /// True while the virtual light's spring moved on the last update (the face crossfades).
+    light_moving: bool,
+    /// True while the smoothed power is still settling on the packet value (the share arc).
+    power_settling: bool,
     /// The frame's logo (the driven car's brand image or name, else the custom name).
     logo: Logo,
     /// The custom name alone, for the chin's name zone (kept in step with `logo`).
@@ -539,7 +572,14 @@ impl ValkyrieLmp1 {
             setup.assets.and_then(|a| {
                 let path = a.join(rel);
                 path.is_file()
-                    .then(|| setup.images.load_file(setup.device, setup.queue, &path, None).ok())
+                    .then(|| match setup.images.load_file(setup.device, setup.queue, &path, None) {
+                        Ok(id) => Some(id),
+                        Err(e) => {
+                            // A corrupt plate falls back to the procedural face; say so once.
+                            tracing::warn!("ValkyrieLmp1: {} not loaded: {e}", path.display());
+                            None
+                        }
+                    })
                     .flatten()
             })
         };
@@ -554,6 +594,7 @@ impl ValkyrieLmp1 {
         let plates = [plate("cockpit"), plate("hood")];
         Self {
             faces,
+            own_faces: faces,
             sig: Signals::default(),
             palette: Palette::family(t, "raceDash"),
             view: View::Cockpit,
@@ -574,6 +615,10 @@ impl ValkyrieLmp1 {
             envelopes: [t.layout.cockpit_envelope, t.layout.hood_envelope],
             tracking: t.type_scale.label_tracking,
             face: true,
+            fresh: true,
+            limiter: false,
+            light_moving: false,
+            power_settling: false,
             logo: Logo::default(),
             name: Logo::default(),
         }
@@ -589,7 +634,16 @@ impl ValkyrieLmp1 {
     }
 
     fn on_limiter(&self) -> bool {
-        self.sig.max_rpm > 1.0 && self.sig.rpm >= self.sig.max_rpm * LIMITER_PCT
+        self.limiter
+    }
+
+    /// A 1 px stroke in layout units: the hood view draws at [`HOOD_SCALE`].
+    fn hairline(&self) -> f32 {
+        if self.view == View::Hood {
+            1.0 / HOOD_SCALE
+        } else {
+            1.0
+        }
     }
 
     /// The power share of the car's highest power seen (0..1).
@@ -606,14 +660,29 @@ impl Cluster for ValkyrieLmp1 {
     fn update(&mut self, input: &FrameInput<'_>) {
         let dt = input.dt.max(0.0);
         let sig = *input.signals;
+        // A fresh build, a race edge (the OSD closing, a menu) or a gap in the stream shows the
+        // engaged gear at rest.
+        let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
+        self.fresh = false;
         self.sig = sig;
+        self.limiter = sig.max_rpm > 1.0
+            && sig.rpm >= sig.max_rpm * if self.limiter { LIMITER_EXIT_PCT } else { LIMITER_PCT };
         self.palette = *input.palette;
         self.view = input.view;
         self.face = crate::housing::shown(input.config, ClusterTheme::ValkyrieLmp1);
         if input.fonts.display != self.faces.role_display {
-            self.faces.gear = input.fonts.display;
-            self.faces.digits = input.fonts.display;
-            self.faces.role_display = input.fonts.display;
+            // A picked font drives the numerals; going back to the default restores the dash's
+            // own Saira Condensed faces.
+            self.faces = if input.fonts.display == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: input.fonts.display,
+                    digits: input.fonts.display,
+                    role_display: input.fonts.display,
+                    ..self.own_faces
+                }
+            };
         }
         // The chin prints the custom name in a zone of its own beside the logo, which is already
         // the brand and the name (`LogoZone::Both`): the logo zone keeps the brand alone so that
@@ -636,9 +705,15 @@ impl Cluster for ValkyrieLmp1 {
         }
         self.faces.wide = input.fonts.wide;
 
+        let light_before = self.light.angle();
         self.light.update(sig.g_lat, dt);
+        self.light_moving = (self.light.angle() - light_before).abs() > 1e-5;
         self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.gear.update(sig.gear, 0.0, dt);
+        if snap {
+            self.gear.snap(sig.gear);
+        } else {
+            self.gear.update(sig.gear, 0.0, dt);
+        }
         self.speed.update(sig.speed);
 
         // A new car starts a new power peak.
@@ -649,6 +724,7 @@ impl Cluster for ValkyrieLmp1 {
         let watts = input.telemetry.power_watts;
         let raw = if watts.is_finite() { watts.max(0.0) } else { 0.0 };
         let w = self.power_w.update(raw, dt);
+        self.power_settling = (w - raw).abs() > 1.0;
         self.power_peak_w = self.power_peak_w.max(w);
         // The readout takes the packet value through the hysteresis (no smoothing lag, so it
         // stands still on the limiter); the share arc takes the smoothed value.
@@ -720,6 +796,8 @@ impl Cluster for ValkyrieLmp1 {
             || self.lamps.animating()
             || self.trace.moving()
             || self.comet.moving()
+            || self.light_moving
+            || self.power_settling
     }
 }
 
@@ -744,8 +822,9 @@ impl ValkyrieLmp1 {
         let k = BAKED_GAIN;
         p.fill(&shape, ImagePaint::new(keys[0], rect).tint(Color::linear(k, k, k, 1.0)));
         if t > 1e-3 {
-            let kt = k * t;
-            p.fill(&shape, ImagePaint::new(other, rect).tint(Color::linear(kt, kt, kt, t)));
+            // `Color::linear` premultiplies, so the tint is (k t, k t, k t, t): the swing key lands
+            // at weight t over the rest key, and the face keeps its level mid-swing.
+            p.fill(&shape, ImagePaint::new(other, rect).tint(Color::linear(k, k, k, t)));
         }
     }
 
@@ -809,24 +888,29 @@ impl ValkyrieLmp1 {
         let roles = pal.roles;
         let over = self.shift.over_shift();
         for (i, c) in g::pods().into_iter().enumerate() {
+            let lens = Rect::from_center_size(c, g::POD);
+            let shape = Shape::round_rect(lens, 7.0);
             let Some(stage) = self.shift.color_of(i, pal) else {
+                // An unlit lens is smoked: over the rendered cap (which the studio light lifts to a
+                // mid grey) a black filter takes it under the face's level, so only the cap's own
+                // rim highlight shows (panel finding: the caps read as grey keycaps).
+                if self.face {
+                    p.fill(&shape, roles.oled_black.with_alpha(SMOKED_LENS));
+                }
                 continue;
             };
             let color = if over { stage } else { pal.primary };
-            let lens = Rect::from_center_size(c, g::POD);
-            let shape = Shape::round_rect(lens, 7.0);
             // A lit lens with a 6 px light spill and no bloom: a bloom halo spread over the face and
-            // into the screen (closing review, `stretch`).
+            // into the screen (closing review, `stretch`). The LED's colour fills the lens and falls
+            // off to its rim; no painted glint (the rendered cap carries its own highlight).
             p.glow(&shape, color, Glow::new(6.0, 0.25));
             p.fill(
                 &shape,
                 Gradient::radial(c, lens.width() * 0.5)
-                    .stop(0.0, color.lerp(roles.ink.with_alpha(color.a), 0.4))
+                    .stop(0.0, color)
                     .stop(0.55, color)
                     .stop(1.0, color.fade(0.8)),
             );
-            let glint = Rect::from_xywh(lens.min.x + 12.0, lens.min.y + 3.0, lens.width() - 24.0, 2.0);
-            p.fill(&Shape::round_rect(glint, 1.0), roles.ink.with_alpha(0.3));
         }
     }
 
@@ -848,7 +932,7 @@ impl ValkyrieLmp1 {
             let width = 2.0 + 2.0 * depth;
             let lit = limiter || frac * n > k as f32 + 0.5;
             let color = if limiter {
-                pal.shift.with_alpha(on_screen(TUNNEL_LIMITER))
+                pal.primary.with_alpha(on_screen(TUNNEL_LIMITER))
             } else if lit {
                 pal.primary
                     .with_alpha(on_screen(TUNNEL_LIT[0] + (TUNNEL_LIT[1] - TUNNEL_LIT[0]) * depth))
@@ -865,23 +949,27 @@ impl ValkyrieLmp1 {
         let roles = pal.roles;
         let c = g::FC;
         let r = g::FC_R;
+        // 1 px on screen in both views (the hood view draws at 0.7).
+        let hair = self.hairline();
         p.fill(&Shape::ring(c, r, 1.5), roles.ink.with_alpha(on_screen(0.14)));
         for ring_g in FC_RINGS_G {
             p.fill(
-                &Shape::ring(c, r * ring_g / FC_FULL_G, 1.0),
+                &Shape::ring(c, r * ring_g / FC_FULL_G, hair),
                 roles.ink.with_alpha(on_screen(0.07)),
             );
         }
         p.fill(
-            &Shape::line(c - vec2(r, 0.0), c + vec2(r, 0.0), 1.0),
+            &Shape::line(c - vec2(r, 0.0), c + vec2(r, 0.0), hair),
             roles.ink.with_alpha(on_screen(0.07)),
         );
         p.fill(
-            &Shape::line(c - vec2(0.0, r), c + vec2(0.0, r), 1.0),
+            &Shape::line(c - vec2(0.0, r), c + vec2(0.0, r), hair),
             roles.ink.with_alpha(on_screen(0.07)),
         );
         let at = |gv: Vec2| {
-            let v = vec2(gv.x, -gv.y) * (1.0 / FC_FULL_G);
+            // The felt force, as the house G-ball (`common::gball::felt_force`): braking moves the
+            // dot up, a right turn moves it left.
+            let v = vec2(-gv.x, gv.y) * (1.0 / FC_FULL_G);
             let len = v.length();
             let v = if len > 1.0 { v * (1.0 / len) } else { v };
             c + v * r
@@ -913,7 +1001,7 @@ impl ValkyrieLmp1 {
         let limiter = self.on_limiter();
         p.fill(
             &Shape::arc(g::DIAL_C, g::DIAL_R, g::DIAL_W, start, sweep, Cap::Butt),
-            Color::srgb8(14, 20, 26, 255),
+            roles.ink.with_alpha(on_screen(TUNNEL_UNLIT)),
         );
         // The caution band from rev stage 2 to the shift point, then the red band to the scale
         // top, so the approach to the limiter reads on the dial (direction check).
@@ -935,7 +1023,7 @@ impl ValkyrieLmp1 {
         }
         if f0 < 1.0 {
             let band = if limiter {
-                pal.shift
+                roles.warning
             } else {
                 roles.warning.with_alpha(on_screen(RED_BAND_ALPHA))
             };
@@ -951,9 +1039,11 @@ impl ValkyrieLmp1 {
                 band,
             );
         }
-        let f = frac(sig.rpm).clamp(0.0, 1.0);
+        // On the limiter the arc holds at the limiter (the rpm bouncing on it would flicker its
+        // head) and keeps its colour: only the LED strip changes state there.
+        let f = frac(if limiter { sig.max_rpm } else { sig.rpm }).clamp(0.0, 1.0);
         if f > 1e-3 {
-            let lit = if limiter { roles.ink } else { pal.primary };
+            let lit = pal.primary;
             // No halo: an OLED pixel does not bloom (Race Dash: no ornamental glow).
             let arc = Shape::arc(g::DIAL_C, g::DIAL_R, g::DIAL_W, start, sweep * f, Cap::Butt);
             p.fill(&arc, lit);
@@ -971,7 +1061,8 @@ impl ValkyrieLmp1 {
             .paint(roles.ink.with_alpha(on_screen(NUMERAL_ALPHA)))
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        for (k, s) in NUMERALS.iter().enumerate().take(top as usize + 1) {
+        let step = numeral_step(top);
+        for (k, s) in NUMERALS.iter().enumerate().take(top as usize + 1).step_by(step) {
             let at = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(k as f32 / top as f32));
             p.text(at, s, &numeral);
         }
@@ -1027,17 +1118,18 @@ impl ValkyrieLmp1 {
     fn draw_trace(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let b = g::TRACE;
-        p.stroke(
-            &Shape::rect(b),
+        // A baseline, not a box (race-dash rule: align data instead of boxing it).
+        p.fill(
+            &Shape::line(vec2(b.min.x, b.max.y), vec2(b.max.x, b.max.y), self.hairline()),
             roles.ink.with_alpha(on_screen(0.12)),
-            Stroke::rim_px(1.0),
         );
         let vi = self.view_index();
         // Segments shown: the span over the sampling period.
         let segs = ((TRACE_S[vi] / Trace::period()).round() as usize).clamp(1, TRACE_POINTS - 1);
         let mut pts = [Vec2::ZERO; TRACE_POINTS];
         let channels: [(usize, Color, f32); 3] = [
-            (2, roles.ink.with_alpha(on_screen(0.45)), 2.0),
+            // Opaque dim ink: translucent chunks would brighten where they overlap at the joints.
+            (2, roles.ink.intensity(on_screen(0.45)), 2.0),
             (0, roles.go, 3.0),
             (1, roles.warning, 3.0),
         ];
@@ -1052,6 +1144,13 @@ impl ValkyrieLmp1 {
             let mut i = 0;
             while i < segs {
                 let end = (i + TRACE_CHUNK).min(segs);
+                // A pedal at rest draws nothing: a red brake line along the baseline would be red
+                // with no braking, and a static line under the OLED cap (panel finding).
+                let resting = ch != 2 && pts[i..=end].iter().all(|q| q.y >= b.max.y - 0.5);
+                if resting {
+                    i = end;
+                    continue;
+                }
                 p.fill(
                     &Shape::Polyline {
                         points: &pts[i..=end],
@@ -1084,15 +1183,14 @@ impl ValkyrieLmp1 {
             let lens = Rect::from_center_size(c, g::LAMP);
             let shape = Shape::round_rect(lens, 9.0);
             let on = self.lamps.is_lit(i);
-            let (fill, ink) = if on {
-                (lamp.tone.color(pal), roles.oled_black)
+            // Unlit, a lamp is its dim legend alone, with no filled pill (a dark pill read as a
+            // disabled button: panel finding; the family's "Is not" list).
+            let ink = if on {
+                p.fill(&shape, lamp.tone.color(pal));
+                roles.oled_black
             } else {
-                (
-                    Color::srgb8(11, 12, 14, 255),
-                    roles.ink.with_alpha(on_screen(LAMP_LABEL_ALPHA)),
-                )
+                roles.ink.with_alpha(on_screen(LAMP_LABEL_ALPHA))
             };
-            p.fill(&shape, fill);
             let style = TextStyle::new(self.faces.label, 18.0)
                 .paint(ink)
                 .tracking(self.tracking)
@@ -1101,26 +1199,19 @@ impl ValkyrieLmp1 {
         }
     }
 
-    /// The encoders' data arcs and labels: pedals (throttle outer, brake inner) on the left,
-    /// power share on the right.
     /// The chin under the window: the driven car's logo centred (image, else brand name, else
     /// the custom name), and the custom name in its own zone on the left when the logo zone is
     /// not already showing it. Both are printed at the labels' level, over the face or, with the
     /// housing off, over clear pixels at the same brightness. Nothing shows in the logo zone while
-    /// the car's logo loads. The hood view keeps a logo image only: a wordmark at 0.7 scale would
-    /// be under the size floor.
+    /// the car's logo loads. The hood view has room for the logo zone only: the car's image, or
+    /// the name it falls back to (TJX, 2026-11-29: the custom name must be able to show).
     fn draw_chin(&self, p: &mut Painter<'_>, pal: &Palette) {
         let level = level_alpha(LABEL_ALPHA, self.face);
         if self.view == View::Hood {
-            if let Some(image) = self.logo.image {
-                // The image alone (empty names allocate nothing), so no wordmark stands in.
-                let only = Logo {
-                    image: Some(image),
-                    ..Logo::default()
-                };
+            if !self.logo.loading {
                 p.scoped(|p| {
                     p.set_opacity(level);
-                    logo_zone(p, g::LOGO, &only, self.faces.wide, LogoVariant::Full, pal);
+                    logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
                 });
             }
             return;
@@ -1143,6 +1234,9 @@ impl ValkyrieLmp1 {
         });
     }
 
+    /// The encoders' data arcs and labels: pedals (throttle outer, brake inner) on the left,
+    /// power share on the right. The arcs carry [`ENCODER_LIGHT`] of their role's light, so they
+    /// sit under the rev arc.
     fn draw_encoders(&self, p: &mut Painter<'_>, pal: &Palette) {
         let roles = pal.roles;
         let start = deg(g::ARC_START);
@@ -1165,11 +1259,11 @@ impl ValkyrieLmp1 {
                 roles.ink.with_alpha(level(0.1)),
             );
             if i == 0 {
-                arc(p, c, g::ARC_R[0], self.sig.throttle, roles.go);
-                arc(p, c, g::ARC_R[1], self.sig.brake, roles.warning);
+                arc(p, c, g::ARC_R[0], self.sig.throttle, roles.go.intensity(ENCODER_LIGHT));
+                arc(p, c, g::ARC_R[1], self.sig.brake, roles.warning.intensity(ENCODER_LIGHT));
                 p.text(c + vec2(0.0, g::ENC_LABEL_DY), "PEDALS", &label);
             } else {
-                arc(p, c, g::ARC_R[0], self.power_share(), pal.primary);
+                arc(p, c, g::ARC_R[0], self.power_share(), pal.primary.intensity(ENCODER_LIGHT));
                 p.text(c + vec2(0.0, g::ENC_LABEL_DY), "POWER %", &label);
             }
         }
@@ -1290,6 +1384,19 @@ mod tests {
         assert_eq!(scale_top(f32::NAN), 8);
         assert_eq!(scale_top(1_000.0), 4);
         assert_eq!(scale_top(90_000.0), 20);
+    }
+
+    #[test]
+    fn numerals_never_crowd_at_any_scale_top() {
+        for top in 4..=20 {
+            let step = numeral_step(top);
+            let a = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(0.0));
+            let b = Vec2::polar(g::DIAL_C, g::NUMERAL_R, dial_angle(step as f32 / top as f32));
+            assert!((b - a).length() >= NUMERAL_PITCH, "top {top}: step {step} crowds");
+        }
+        // The Valkyrie's own 12 keeps every thousand.
+        assert_eq!(numeral_step(12), 1);
+        assert!(numeral_step(20) > 1);
     }
 
     #[test]
