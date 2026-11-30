@@ -6,7 +6,7 @@
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, THUMB_FACTOR, W};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, CarDatabase, ClusterTheme, ColorMode, ScrimFit};
+use fh6_core::{AppConfig, CarDatabase, ClusterTheme, ColorMode, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -249,6 +249,38 @@ const STATES: &[OsdState] = &[
             Duration::ZERO
         },
     },
+    OsdState {
+        name: "18_cluster_weather",
+        caption: "Cluster tab · the AMG MBUX Superscreen: its Weather row (Auto, Clear or Rain), set to Rain",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+            c.weather = fh6_core::WeatherMode::Rain;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            focus(h, c, Tab::Cluster, RowId::Weather);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "19_type_logo_name",
+        caption: "Type & logo tab · Logo shows: Name (the custom name replaces the brand in the live dash)",
+        drive: false,
+        setup: |h, c| {
+            c.logo_zone = LogoZone::Name;
+            focus(h, c, Tab::Type, RowId::LogoZone);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "20_type_logo_both",
+        caption: "Type & logo tab · Logo shows: Brand + name (the brand logo with the custom name under it)",
+        drive: false,
+        setup: |h, c| {
+            c.logo_zone = LogoZone::Both;
+            focus(h, c, Tab::Type, RowId::LogoZone);
+            Duration::ZERO
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -360,7 +392,8 @@ impl Live {
         Self {
             cluster,
             palette,
-            logo: logo.clone(),
+            // As the app hands it to the dashes for the config's `LogoZone` (`CarLogo::show`).
+            logo: logo.clone().with_zone(cfg.logo_zone),
             fonts: kit.font_choice(None),
             smoother: SignalSmoother::new(),
             dyno,
