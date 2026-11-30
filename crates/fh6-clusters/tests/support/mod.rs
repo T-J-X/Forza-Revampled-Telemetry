@@ -10,7 +10,7 @@
 
 use fh6_clusters::review::{DriveContext, Driver, ReviewState};
 use fh6_core::AppConfig;
-use fh6_gpu::GpuContext;
+use fh6_gpu::{AdapterSummary, GpuContext};
 use fh6_kit::cluster::ClusterEntry;
 use fh6_kit::testing::{compare, Offscreen, RgbaImage, Tolerance, OFFSCREEN_FORMAT};
 use fh6_kit::{Kit, Layout, Logo, Painter, Palette, Rect, Tokens, View};
@@ -154,16 +154,75 @@ pub fn envelope_crop(layout: &Layout, margin: f32) -> (u32, u32, u32, u32) {
     (x0, y0, x1.saturating_sub(x0).max(1), y1.saturating_sub(y0).max(1))
 }
 
-/// Compares `img` with `tests/golden/images/<name>.png`; with `FH6_UPDATE_GOLDEN` set (or no
-/// golden yet while updating) it writes the golden instead. Returns the failure text, if any.
-pub fn check_golden(name: &str, img: &RgbaImage) -> Option<String> {
-    let path = golden_dir().join(format!("{name}.png"));
+/// What the image goldens do on the adapter a test binary runs on.
+///
+/// The goldens are written and checked on Mesa's software Vulkan driver, lavapipe, in a cloud
+/// session only (TJX, 2026-11-29: "Cloud lavapipe only"). Any other adapter (the PC's card, WARP)
+/// draws near-black steps a level apart, so there the clusters are still rendered (a wgpu error or
+/// a panic still fails the test) but nothing is compared or written, unless `FH6_GOLDEN_STRICT=1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoldenMode {
+    /// Compare with `tests/golden/images/` (lavapipe, or any adapter under `FH6_GOLDEN_STRICT=1`).
+    Check,
+    /// Write `tests/golden/images/` (`FH6_UPDATE_GOLDEN` on lavapipe, or under `FH6_GOLDEN_STRICT=1`).
+    Write,
+    /// Render only: not the reference adapter, so the goldens are neither compared nor written.
+    RenderOnly,
+    /// `FH6_UPDATE_GOLDEN` on another adapter: refused, so card renders never overwrite lavapipe's.
+    WriteRefused,
+}
+
+/// Whether `adapter` is the golden reference renderer: lavapipe, which names itself llvmpipe, on
+/// wgpu's Vulkan backend as a CPU device.
+pub fn is_reference_adapter(adapter: &AdapterSummary) -> bool {
+    let named = |s: &str| {
+        let s = s.to_ascii_lowercase();
+        s.contains("llvmpipe") || s.contains("lavapipe")
+    };
+    adapter.backend == "Vulkan" && adapter.device_type == "Cpu" && (named(&adapter.name) || named(&adapter.driver))
+}
+
+/// The [`GoldenMode`] for `adapter` and the environment (`FH6_UPDATE_GOLDEN`, `FH6_GOLDEN_STRICT`).
+pub fn golden_mode(adapter: &AdapterSummary) -> GoldenMode {
     let update = std::env::var_os("FH6_UPDATE_GOLDEN").is_some();
-    if update {
-        return img
-            .save_png(&path)
-            .err()
-            .map(|e| format!("{name}: writing the golden failed: {e}"));
+    let strict = std::env::var("FH6_GOLDEN_STRICT").is_ok_and(|v| v == "1");
+    let mode = match (is_reference_adapter(adapter) || strict, update) {
+        (true, true) => GoldenMode::Write,
+        (true, false) => GoldenMode::Check,
+        (false, true) => GoldenMode::WriteRefused,
+        (false, false) => GoldenMode::RenderOnly,
+    };
+    // One line per test binary: the adapter is the evidence a golden run quotes (DGM13).
+    static NOTE: std::sync::Once = std::sync::Once::new();
+    NOTE.call_once(|| match mode {
+        GoldenMode::RenderOnly => println!(
+            "image goldens are checked on lavapipe only (TJX, 2026-11-29: \"Cloud lavapipe only\"); \
+             rendered on {adapter} without comparing (FH6_GOLDEN_STRICT=1 compares anyway)"
+        ),
+        _ => println!("image goldens: {mode:?} on {adapter}"),
+    });
+    mode
+}
+
+/// Compares `img` with `tests/golden/images/<name>.png`, or writes it there, as `mode` says.
+/// Returns the failure text, if any.
+pub fn check_golden(name: &str, img: &RgbaImage, mode: GoldenMode) -> Option<String> {
+    let path = golden_dir().join(format!("{name}.png"));
+    match mode {
+        GoldenMode::Check => {}
+        GoldenMode::RenderOnly => return None,
+        GoldenMode::WriteRefused => {
+            return Some(format!(
+                "{name}: goldens are written on lavapipe only (TJX, 2026-11-29: \"Cloud lavapipe only\"), \
+                 not on this adapter; FH6_GOLDEN_STRICT=1 writes anyway"
+            ))
+        }
+        GoldenMode::Write => {
+            return img
+                .save_png(&path)
+                .err()
+                .map(|e| format!("{name}: writing the golden failed: {e}"));
+        }
     }
     if !path.exists() {
         return Some(format!("{name}: golden missing (run with FH6_UPDATE_GOLDEN=1)"));
