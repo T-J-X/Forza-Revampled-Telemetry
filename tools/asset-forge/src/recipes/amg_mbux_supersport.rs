@@ -153,12 +153,20 @@ fn lane_rail(k: f32) -> Outline {
     let (x0, y0) = (k * mesh[0], mesh[1]);
     let x1 = k * fx;
     let y1 = FLOOR_FRONT + FLOOR_SAG * (1.0 - k * k);
-    outline(vec![[x0 - 0.6, y0], [x0 + 0.6, y0], [x1 + 2.2, y1 - 1.0], [x1 - 2.2, y1 - 1.0]])
+    outline(vec![
+        [x0 - 0.6, y0],
+        [x0 + 0.6, y0],
+        [x1 + 2.2, y1 - 1.0],
+        [x1 - 2.2, y1 - 1.0],
+    ])
 }
 
 /// The tunnel relief scene (neutral grey; the cluster tints it).
 fn tunnel_scene() -> Scene {
-    let mut s = Scene::new("amg_mbux_supersport_tunnel", Frame::envelope(&frame::COCKPIT).scaled(MASTER_SCALE));
+    let mut s = Scene::new(
+        "amg_mbux_supersport_tunnel",
+        Frame::envelope(&frame::COCKPIT).scaled(MASTER_SCALE),
+    );
     s.samples = SAMPLES;
     s.passes = Passes {
         beauty: true,
@@ -175,7 +183,14 @@ fn tunnel_scene() -> Scene {
     let rail = mat::polished(metal::NICKEL).named("sss_rail");
     let arc_rail = mat::anodised([0.08, 0.08, 0.085]).named("sss_arc_rail");
     for (side, sgn) in [("l", -1.0_f32), ("r", 1.0_f32)] {
-        s.add(Part::extrude(&format!("wall_{side}"), wall_panel(sgn), 0.0, 2.0, 1.2, panel.clone()));
+        s.add(Part::extrude(
+            &format!("wall_{side}"),
+            wall_panel(sgn),
+            0.0,
+            2.0,
+            1.2,
+            panel.clone(),
+        ));
         for i in 0..=RIBS {
             let r = R_MESH + (R_FRAME - R_MESH) * i as f32 / RIBS as f32;
             let hw = if i == 0 || i == RIBS { 2.4 } else { 1.5 };
@@ -208,7 +223,14 @@ fn tunnel_scene() -> Scene {
     s.add(Part::extrude("floor", floor_panel(), 0.0, 2.2, 1.0, floor));
     for i in -LANES..=LANES {
         let k = i as f32 / (LANES as f32 + 0.5);
-        s.add(Part::extrude(&format!("lane_{i}"), lane_rail(k), 2.2, 1.2, 0.5, rail.clone()));
+        s.add(Part::extrude(
+            &format!("lane_{i}"),
+            lane_rail(k),
+            2.2,
+            1.2,
+            0.5,
+            rail.clone(),
+        ));
     }
     s
 }
@@ -255,7 +277,12 @@ fn sdxl_cached(ctx: &Ctx, scratch: &Path) -> Result<Img> {
 fn darkness(raw: &Img) -> Img {
     let (w, h) = (raw.w, raw.h);
     let lum = Img::from_fn(w, h, 1, |x, y| {
-        [img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)), 0.0, 0.0, 0.0]
+        [
+            img::luma(raw.get(x, y, 0), raw.get(x, y, 1), raw.get(x, y, 2)),
+            0.0,
+            0.0,
+            0.0,
+        ]
     });
     let soft = lum.resize(w / 4, h / 4, false).resize(w, h, false);
     let mut sorted = soft.data.clone();
@@ -263,7 +290,9 @@ fn darkness(raw: &Img) -> Img {
     let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
     let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
     let span = (hi - lo).max(1e-4);
-    Img::from_fn(w, h, 1, |x, y| [(1.0 - (soft.get(x, y, 0) - lo) / span).clamp(0.0, 1.0), 0.0, 0.0, 0.0])
+    Img::from_fn(w, h, 1, |x, y| {
+        [(1.0 - (soft.get(x, y, 0) - lo) / span).clamp(0.0, 1.0), 0.0, 0.0, 0.0]
+    })
 }
 
 /// Where the ridge band starts in the panorama (fraction of its height): just above the middle
@@ -292,13 +321,23 @@ fn hills_sprites(dark: &Img, u0: f32, mirror: bool) -> (Img, Img) {
         let sy = (y_off + ly * k).clamp(0.0, dark.h as f32 - 1.0);
         img::smoothstep(0.18, 0.75, dark.sample(sx, sy, 0, false))
     };
+    // Faded on every side, so no edge of the sprite's rectangle ever shows on the wall.
     let fade = |lx: f32, ly: f32| -> f32 {
-        img::smoothstep(0.0, 0.22, lx / sw as f32) * (1.0 - img::smoothstep(0.80, 1.0, ly / sh as f32))
+        let (u, v) = (lx / sw as f32, ly / sh as f32);
+        img::smoothstep(0.0, 0.22, u)
+            * (1.0 - img::smoothstep(0.86, 1.0, u))
+            * img::smoothstep(0.0, 0.12, v)
+            * (1.0 - img::smoothstep(0.80, 1.0, v))
     };
     let col = |x: usize| if mirror { sw - 1 - x } else { x } as f32 + 0.5;
     let mass = Img::from_fn(sw, sh, 4, |x, y| {
         let (lx, ly) = (col(x), y as f32 + 0.5);
-        [1.0, 1.0, 1.0, (src(lx, ly) * fade(lx, ly) * img::smoothstep(0.02, 0.16, ly / sh as f32)).clamp(0.0, 1.0)]
+        [
+            1.0,
+            1.0,
+            1.0,
+            (src(lx, ly) * fade(lx, ly) * img::smoothstep(0.02, 0.16, ly / sh as f32)).clamp(0.0, 1.0),
+        ]
     });
     let rim = Img::from_fn(sw, sh, 4, |x, y| {
         let (lx, ly) = (col(x), y as f32 + 0.5);
@@ -309,7 +348,8 @@ fn hills_sprites(dark: &Img, u0: f32, mirror: bool) -> (Img, Img) {
         let dd = src(cx, cy);
         let r = pitch * 0.30 * dd.sqrt();
         let dist = ((lx - cx).powi(2) + (ly - cy).powi(2)).sqrt();
-        let dot = (r - dist + 0.5).clamp(0.0, 1.0) * 0.35 * dd;
+        // Dots only inside the ridges' mass, never over the haze between them.
+        let dot = (r - dist + 0.5).clamp(0.0, 1.0) * 0.35 * dd * img::smoothstep(0.35, 0.7, dd);
         [1.0, 1.0, 1.0, (edge.max(dot) * fade(lx, ly)).clamp(0.0, 1.0)]
     });
     (mass, rim)
@@ -328,8 +368,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for (side, u0, mirror) in [("left", 0.04_f32, false), ("right", 0.54_f32, true)] {
         let (mass, rim) = hills_sprites(&dark, u0, mirror);
         for (kind, sprite, use_) in [
-            ("hills", &mass, "the hills' dark silhouette over the lit wall, tinted near black by the palette"),
-            ("hills_rim", &rim, "the light on the ridge edges and the halftone dots, added in the palette's light and lit by load"),
+            (
+                "hills",
+                &mass,
+                "the hills' dark silhouette over the lit wall, tinted near black by the palette",
+            ),
+            (
+                "hills_rim",
+                &rim,
+                "the light on the ridge edges and the halftone dots, added in the palette's light and lit by load",
+            ),
         ] {
             let name = format!("{kind}_{side}.png");
             let rel = format!("{DIR}/{name}");
@@ -360,7 +408,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let name = format!("tunnel_{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&runtime, &ctx.abs(&rel), false, true)?;
-        let az = if i == 0 { -135.0 } else { scene.swing.get(i - 1).copied().unwrap_or(-135.0) };
+        let az = if i == 0 {
+            -135.0
+        } else {
+            scene.swing.get(i - 1).copied().unwrap_or(-135.0)
+        };
         rows.push(format!(
             "| `{name}` | neutral grey, straight alpha, 1:1 cockpit envelope | {rw}x{rh} | {kb} KB | blender:hero (amg_mbux_supersport::tunnel_scene: anodised wall panels, {ribs} brushed ribs + 2 end ribs, polished rim, anodised floor, {lanes} polished lane rails, torque/power arc rails; vp={vp:?} r_mesh={R_MESH} r_frame={R_FRAME} r_arc={R_ARC} floor={FLOOR_DEG}° clip={CLIP_TOP}) key {az}° samples={SAMPLES} at {MASTER_SCALE}x, resized to 1:1 | MIT (asset-forge) | the tunnel hardware, tinted by the palette's tunnel colour, crossfaded by lateral G; master `beauty_{i}.png` at {MASTER_SCALE}x (Drive) |",
             kb = bytes / 1024,

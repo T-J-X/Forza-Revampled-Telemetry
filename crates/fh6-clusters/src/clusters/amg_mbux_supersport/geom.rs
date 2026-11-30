@@ -199,7 +199,11 @@ impl RevScale {
     /// real display's 8.
     #[must_use]
     pub fn new(max_rpm: f32) -> Self {
-        let max = if max_rpm.is_finite() && max_rpm >= MIN_SANE_MAX { max_rpm } else { 8000.0 };
+        let max = if max_rpm.is_finite() && max_rpm >= MIN_SANE_MAX {
+            max_rpm
+        } else {
+            8000.0
+        };
         let end = ((max / 1000.0).ceil() as u32).clamp(2, 30);
         let step = match end {
             0..=12 => 2,
@@ -228,7 +232,12 @@ impl RevScale {
             push(end);
         }
         let minor = if end <= 12 { 500.0 } else { 1000.0 };
-        Self { end, labels, count, minor }
+        Self {
+            end,
+            labels,
+            count,
+            minor,
+        }
     }
 
     /// The labels in use.
@@ -338,7 +347,10 @@ mod tests {
             assert_eq!(s.labels(), labels, "max {max}");
             for w in s.labels().windows(2) {
                 let gap = s.fraction(w[1] as f32 * 1000.0) - s.fraction(w[0] as f32 * 1000.0);
-                assert!(gap * (COCKPIT.r_end - COCKPIT.r_mesh) > 24.0, "labels {w:?} crowd for max {max}");
+                assert!(
+                    gap * (COCKPIT.r_end - COCKPIT.r_mesh) > 24.0,
+                    "labels {w:?} crowd for max {max}"
+                );
             }
             for rpm in [0.0, 800.0, max, max * 1.1, f32::INFINITY] {
                 let f = s.fraction(rpm);
@@ -363,7 +375,10 @@ mod tests {
             if let Some((a, b)) = Geom::wedge_row(dy, -g.wall_top_deg, g.scale_deg, g.r_mesh, 420.0) {
                 for x in [a, b] {
                     let ang = (dy / x).atan().to_degrees();
-                    assert!(ang >= -g.wall_top_deg - 0.01 && ang <= g.scale_deg + 0.01, "dy {dy} x {x} at {ang}°");
+                    assert!(
+                        ang >= -g.wall_top_deg - 0.01 && ang <= g.scale_deg + 0.01,
+                        "dy {dy} x {x} at {ang}°"
+                    );
                     let r = (x * x + dy * dy).sqrt();
                     assert!(r >= g.r_mesh - 0.01 && r <= 420.01);
                 }
