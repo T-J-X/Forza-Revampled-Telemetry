@@ -168,18 +168,32 @@ impl Plates {
         // The asphalt darkens toward the driver (the horizon keeps its light), and the plate's
         // road, which runs a little past the floor, dissolves before its end.
         let f = g.floor().map(|q| {
-            let y = if q.y > g.horizon { g.assembly_rect.max.y + 2.0 } else { q.y };
+            let y = if q.y > g.horizon {
+                g.assembly_rect.max.y + 2.0
+            } else {
+                q.y
+            };
             vec2(q.x * 1.08 + q.x.signum() * 4.0, y)
         });
-        p.fill(
-            &Shape::Polygon { points: &f },
-            Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-                .stop(0.0, Color::BLACK.with_alpha(0.15))
-                .stop(0.35, Color::BLACK.with_alpha(0.5))
-                .stop(0.8, Color::BLACK.with_alpha(0.98))
-                // Fully black at the plate's end, so no faint edge of the plate shows (OLED).
-                .stop(0.95, Color::BLACK),
-        );
+        // The fade stays inside the tube (the plate is clear outside it, `trim_to_tube` in
+        // asset-forge): an opaque black pixel under the crescents' glow would show the glow
+        // several times too bright, with this polygon's straight edges (`bezel::over_clear`).
+        let tube = g.ring(RINGS - 1).1 + 8.0;
+        p.scoped(|p| {
+            p.clip(
+                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
+                tube,
+            );
+            p.fill(
+                &Shape::Polygon { points: &f },
+                Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+                    .stop(0.0, Color::BLACK.with_alpha(0.15))
+                    .stop(0.35, Color::BLACK.with_alpha(0.5))
+                    .stop(0.8, Color::BLACK.with_alpha(0.98))
+                    // Fully black at the plate's end, so no faint edge of the plate shows (OLED).
+                    .stop(0.95, Color::BLACK),
+            );
+        });
     }
 
     /// The road's light near the limiter, from the horizon down to `front` (local y), in `tint`:
@@ -223,13 +237,31 @@ impl Plates {
                     p.transform(&Affine::scale_xy(-1.0, 1.0));
                 }
                 if let Some(image) = self.crescent_glow {
-                    tinted(p, &Shape::rect(g.crescent_glow_rect), image, g.crescent_glow_rect, primary.fade(light.glow));
+                    tinted(
+                        p,
+                        &Shape::rect(g.crescent_glow_rect),
+                        image,
+                        g.crescent_glow_rect,
+                        primary.fade(light.glow),
+                    );
                 }
                 if let Some(image) = self.crescent_body {
-                    tinted(p, &Shape::rect(g.crescent_rect), image, g.crescent_rect, primary.fade(light.body));
+                    tinted(
+                        p,
+                        &Shape::rect(g.crescent_rect),
+                        image,
+                        g.crescent_rect,
+                        primary.fade(light.body),
+                    );
                 }
                 if let Some(image) = self.crescent_pipe {
-                    tinted(p, &Shape::rect(g.crescent_rect), image, g.crescent_rect, pipe.fade(light.pipe));
+                    tinted(
+                        p,
+                        &Shape::rect(g.crescent_rect),
+                        image,
+                        g.crescent_rect,
+                        pipe.fade(light.pipe),
+                    );
                 }
             });
         }

@@ -60,7 +60,11 @@ fn sstep(a: f32, b: f32, x: f32) -> f32 {
 fn halftone(x: f32, y: f32, pitch: f32, row_pitch: f32, radius: f32) -> f32 {
     let (xi, yi) = (x - 0.5, y - 0.5);
     let row = (yi / row_pitch).floor();
-    let off = if row.rem_euclid(2.0) >= 1.0 { (pitch / 2.0).floor() } else { 0.0 };
+    let off = if row.rem_euclid(2.0) >= 1.0 {
+        (pitch / 2.0).floor()
+    } else {
+        0.0
+    };
     let cx = ((xi - off) / pitch).floor() * pitch + off + (pitch / 2.0).floor() + 0.5;
     let cy = row * row_pitch + (row_pitch / 2.0).floor() + 0.5;
     aa(((x - cx).powi(2) + (y - cy).powi(2)).sqrt() - radius)
@@ -140,7 +144,11 @@ fn tunnel(x: f32, y: f32) -> (f32, f32) {
     let c = qx * qx + qy * qy - FAR.2 * FAR.2;
     let disc = (b * b - 4.0 * a * c).max(0.0).sqrt();
     let e1 = (-b - disc) / (2.0 * a);
-    let e = if (-1.0..=1.2).contains(&e1) { e1 } else { (-b + disc) / (2.0 * a) };
+    let e = if (-1.0..=1.2).contains(&e1) {
+        e1
+    } else {
+        (-b + disc) / (2.0 * a)
+    };
     (e, RINGS * e.max(0.0).powf(1.0 / EASE) - 1.0)
 }
 
@@ -234,6 +242,30 @@ fn feather_edges(mut img: Img, px: f32) -> Img {
         }
     }
     img
+}
+
+/// Clears the rendered tunnel hardware (`rect`: min x, min y, max x, max y in local px) outside
+/// the tube's near ring, so no opaque pixel of the plate lies under the crescents' glow: over an
+/// opaque pixel the overlay blends in linear light and a faint glow shows several times too
+/// bright, with the plate's straight edges (`bezel::over_clear`). Alpha becomes the smaller of
+/// itself and the tube's mask, so running it again changes nothing.
+pub(super) fn trim_to_tube(img: &mut Img, rect: [f32; 4]) {
+    let sx = img.w as f32 / (rect[2] - rect[0]);
+    let sy = img.h as f32 / (rect[3] - rect[1]);
+    let c = img.c;
+    if c < 4 || sx <= 0.0 || sy <= 0.0 {
+        return;
+    }
+    for j in 0..img.h {
+        for i in 0..img.w {
+            let x = rect[0] + (i as f32 + 0.5) / sx;
+            let y = rect[1] + (j as f32 + 0.5) / sy;
+            let rn = (x - TUN.0).hypot(y - TUN.1);
+            let mask = sstep(NEAR_R + 8.0, NEAR_R + 3.0, rn);
+            let a = &mut img.data[(j * img.w + i) * c + 3];
+            *a = a.min(mask);
+        }
+    }
 }
 
 /// A separable box blur (three passes, about a Gaussian of `sigma`) on the alpha of a plate.
@@ -404,10 +436,14 @@ mod tests {
     fn the_crescent_is_a_lune_with_pointed_tips() {
         let body = crescent_body();
         // The widest light at 9 o'clock, nothing past the outer circle, nothing at the tip's end.
-        let mid: f32 = (0..60).map(|i| alpha(&body, -298.0 + i as f32, -36.0, CRESCENT_RECT)).sum();
+        let mid: f32 = (0..60)
+            .map(|i| alpha(&body, -298.0 + i as f32, -36.0, CRESCENT_RECT))
+            .sum();
         assert!(mid > 10.0, "{mid}");
         assert_eq!(alpha(&body, -303.0, -36.0, CRESCENT_RECT), 0.0);
-        let near_tip: f32 = (0..60).map(|i| alpha(&body, -200.0 + i as f32, -290.0, CRESCENT_RECT)).sum();
+        let near_tip: f32 = (0..60)
+            .map(|i| alpha(&body, -200.0 + i as f32, -290.0, CRESCENT_RECT))
+            .sum();
         assert!(near_tip < mid * 0.1, "near the tip {near_tip} against the middle {mid}");
     }
 
@@ -415,9 +451,25 @@ mod tests {
     fn the_road_glow_is_hot_at_the_horizon_and_dots_toward_the_driver() {
         let road = road_glow();
         let far = alpha(&road, 0.0, HOR + 3.0, ROAD_RECT);
-        let near: f32 = (0..40).map(|i| alpha(&road, -20.0 + i as f32, 150.0, ROAD_RECT)).sum::<f32>() / 40.0;
+        let near: f32 = (0..40)
+            .map(|i| alpha(&road, -20.0 + i as f32, 150.0, ROAD_RECT))
+            .sum::<f32>()
+            / 40.0;
         assert!(far > 0.9 && near < 0.8 && near < far, "far {far} near {near}");
         assert_eq!(alpha(&road, -215.0, -59.0, ROAD_RECT), 0.0, "off the road");
+    }
+
+    #[test]
+    fn the_hardware_is_cleared_outside_the_tube_and_trimming_twice_is_trimming_once() {
+        let rect = [-404.0, -280.0, 404.0, 208.0];
+        let mut im = Img::from_fn(808, 488, 4, |_, _| [0.3, 0.3, 0.3, 1.0]);
+        trim_to_tube(&mut im, rect);
+        let at = |im: &Img, x: f32, y: f32| im.get((x - rect[0]) as usize, (y - rect[1]) as usize, 3);
+        assert_eq!(at(&im, 0.0, 100.0), 1.0, "inside the tube");
+        assert_eq!(at(&im, -180.0, 150.0), 0.0, "beside the road, outside the tube");
+        let once = im.data.clone();
+        trim_to_tube(&mut im, rect);
+        assert_eq!(once, im.data);
     }
 
     #[test]

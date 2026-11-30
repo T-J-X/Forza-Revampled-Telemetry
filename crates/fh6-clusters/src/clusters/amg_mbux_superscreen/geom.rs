@@ -169,9 +169,9 @@ impl Geom {
         speed_cap: 62.0,
         speed_unit: Vec2 { x: 0.0, y: -134.0 },
         speed_unit_cap: 15.0,
-        rpm: Vec2 { x: 0.0, y: 34.0 },
-        rpm_cap: 39.0,
-        rpm_unit: Vec2 { x: 0.0, y: 70.0 },
+        rpm: Vec2 { x: 0.0, y: 30.0 },
+        rpm_cap: 50.0,
+        rpm_unit: Vec2 { x: 0.0, y: 76.0 },
         band_in: 312.0,
         band_out: 392.0,
         scale_from: 2.617_994, // 150°
@@ -336,5 +336,4 @@ impl Geom {
     pub(super) fn widget_rect(&self, center: Vec2, margin: f32) -> Rect {
         Rect::from_center_size(center, Vec2::splat((self.widget_r + margin) * 2.0))
     }
-
 }

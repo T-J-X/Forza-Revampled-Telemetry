@@ -81,6 +81,8 @@ const NUMERAL_FAMILY: &str = "Barlow Semi Condensed";
 /// Weights: the gear, the other numerals, the labels.
 const GEAR_WEIGHT: u16 = 400;
 const NUMERAL_WEIGHT: u16 = 400;
+/// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
+const RPM_WEIGHT: u16 = 600;
 const LABEL_WEIGHT: u16 = 500;
 /// The real display sets its figures in a slightly sloped face (synthetic slant).
 const NUMERAL_SLANT: f32 = 0.10;
@@ -171,6 +173,7 @@ const BEADS: usize = 24;
 struct Faces {
     gear: FontId,
     numerals: FontId,
+    rpm: FontId,
     labels: FontId,
     wide: FontId,
     /// The host's display role at build time: a different one later means the user chose a
@@ -300,6 +303,10 @@ impl AmgMbuxSuperscreen {
             numerals: setup
                 .fonts
                 .find(NUMERAL_FAMILY, NUMERAL_WEIGHT, false)
+                .unwrap_or(display_role),
+            rpm: setup
+                .fonts
+                .find(NUMERAL_FAMILY, RPM_WEIGHT, false)
                 .unwrap_or(display_role),
             labels: setup
                 .fonts
@@ -662,7 +669,10 @@ impl AmgMbuxSuperscreen {
         let g = &self.geom;
         let e = ((k + 1.0) / RINGS as f32).max(0.0).powf(geom::RING_EASE);
         let (c1, r1) = g.ring(RINGS - 1);
-        (g.ring_far + (c1 - g.ring_far) * e, g.ring_far_r + (r1 - g.ring_far_r) * e)
+        (
+            g.ring_far + (c1 - g.ring_far) * e,
+            g.ring_far_r + (r1 - g.ring_far_r) * e,
+        )
     }
 
     /// The rev counter: the lit walls revealed from the far end out to the fill; the shift zone
@@ -684,7 +694,10 @@ impl AmgMbuxSuperscreen {
             };
             (r0, r1, color.fade(WALLS_HOT * heat))
         });
-        if !self.plates.draw_walls_lit(p, g, (reveal.0, if lit > 0.05 { reveal.1 } else { 0.0 }), tint, hot) {
+        if !self
+            .plates
+            .draw_walls_lit(p, g, (reveal.0, if lit > 0.05 { reveal.1 } else { 0.0 }), tint, hot)
+        {
             self.draw_rings(p, pal);
         }
         self.draw_pulse(p, pal);
@@ -828,7 +841,10 @@ impl AmgMbuxSuperscreen {
             let sy = (y1 - y0) / (v1 - v0);
             let oy = y0 - (v0 - 0.5) * sy;
             p.scoped(|p| {
-                p.clip(Rect::from_points(vec2(-g.floor_bottom_half, y0), vec2(g.floor_bottom_half, y1 + 0.5)), 0.0);
+                p.clip(
+                    Rect::from_points(vec2(-g.floor_bottom_half, y0), vec2(g.floor_bottom_half, y1 + 0.5)),
+                    0.0,
+                );
                 p.translate(vec2(0.0, oy));
                 p.transform(&Affine::scale_xy(sx, sy));
                 logo::draw(p, zone, &self.logo, &style);
@@ -850,10 +866,16 @@ impl AmgMbuxSuperscreen {
         // a tilted band never ends square at the side.
         let tube = g.ring(RINGS - 1).1;
         p.scoped(|p| {
-            p.clip(Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)), tube);
+            p.clip(
+                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
+                tube,
+            );
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
-                &Shape::rect(Rect::from_points(vec2(-half, g.horizon - 14.0), vec2(half, g.horizon + 10.0))),
+                &Shape::rect(Rect::from_points(
+                    vec2(-half, g.horizon - 14.0),
+                    vec2(half, g.horizon + 10.0),
+                )),
                 Gradient::linear(vec2(0.0, g.horizon - 14.0), vec2(0.0, g.horizon + 10.0))
                     .stop(0.0, Color::TRANSPARENT)
                     .stop(0.6, Color::srgb8(255, 226, 206, 255).intensity(0.12))
@@ -865,7 +887,10 @@ impl AmgMbuxSuperscreen {
         p.scoped(|p| {
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
-                &Shape::rect(Rect::from_points(vec2(-half, g.horizon - 0.6), vec2(half, g.horizon + 0.6))),
+                &Shape::rect(Rect::from_points(
+                    vec2(-half, g.horizon - 0.6),
+                    vec2(half, g.horizon + 0.6),
+                )),
                 Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
                     .stop(0.0, Color::TRANSPARENT)
                     .stop(0.5, color)
@@ -884,7 +909,10 @@ impl AmgMbuxSuperscreen {
         p.scoped(|p| {
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
-                &Shape::rect(Rect::from_points(vec2(-half, g.horizon - h * 0.5), vec2(half, g.horizon + h * 0.5))),
+                &Shape::rect(Rect::from_points(
+                    vec2(-half, g.horizon - h * 0.5),
+                    vec2(half, g.horizon + h * 0.5),
+                )),
                 Gradient::linear(vec2(-half, 0.0), vec2(half, 0.0))
                     .stop(0.0, Color::TRANSPARENT)
                     .stop(0.5, color)
@@ -929,7 +957,10 @@ impl AmgMbuxSuperscreen {
             }
             if !self.plates.draw_bead(p, q, i, size * 5.0, d.rain) {
                 p.fill(&Shape::ring(q, size, 1.0), rim);
-                p.fill(&Shape::circle(q - vec2(size * 0.35, size * 0.38), (size * 0.25).max(1.0)), glint);
+                p.fill(
+                    &Shape::circle(q - vec2(size * 0.35, size * 0.38), (size * 0.25).max(1.0)),
+                    glint,
+                );
             }
         }
     }
@@ -1009,7 +1040,11 @@ impl AmgMbuxSuperscreen {
             );
             let dir = vec2(a1.cos(), a1.sin());
             p.fill(
-                &Shape::line(g.tunnel + dir * (g.band_out - 24.0), g.tunnel + dir * (g.band_out + 9.0), 3.0),
+                &Shape::line(
+                    g.tunnel + dir * (g.band_out - 24.0),
+                    g.tunnel + dir * (g.band_out + 9.0),
+                    3.0,
+                ),
                 pal.roles.ink,
             );
         }
@@ -1038,8 +1073,14 @@ impl AmgMbuxSuperscreen {
             p.fill(&Shape::ring(c, rw * k - 2.5, 1.2), pal.primary.intensity(light));
         }
         let cross = pal.primary_text.intensity(0.28);
-        p.fill(&Shape::line(c - vec2(rw - 10.0, 0.0), c + vec2(rw - 10.0, 0.0), 1.0), cross);
-        p.fill(&Shape::line(c - vec2(0.0, rw - 10.0), c + vec2(0.0, rw - 10.0), 1.0), cross);
+        p.fill(
+            &Shape::line(c - vec2(rw - 10.0, 0.0), c + vec2(rw - 10.0, 0.0), 1.0),
+            cross,
+        );
+        p.fill(
+            &Shape::line(c - vec2(0.0, rw - 10.0), c + vec2(0.0, rw - 10.0), 1.0),
+            cross,
+        );
 
         // Engine data: boost on a 270° dial, −15 to 30 psi.
         let c = g.boost_widget;
@@ -1069,7 +1110,10 @@ impl AmgMbuxSuperscreen {
         }
         let na = BOOST_START + BOOST_SWEEP * t;
         let dir = vec2(na.cos(), na.sin());
-        p.fill(&Shape::line(c + dir * 50.0, c + dir * (rw - 4.0), 2.0), pal.roles.ink.intensity(0.95));
+        p.fill(
+            &Shape::line(c + dir * 50.0, c + dir * (rw - 4.0), 2.0),
+            pal.roles.ink.intensity(0.95),
+        );
         let (value, unit, decimals) = match self.drive.speed_unit {
             SpeedUnit::Mph => (self.readouts.boost_shown, "psi", 1),
             SpeedUnit::Kmh => (self.readouts.boost_shown, "bar", 2),
@@ -1086,7 +1130,10 @@ impl AmgMbuxSuperscreen {
         let scale = (g.widget_r - 8.0) / G_RING;
         for (i, at) in self.drive.trail.iter().enumerate() {
             let k = (i + 1) as f32 / (TRAIL + 1) as f32;
-            p.fill(&Shape::circle(g.g_widget + *at * scale, 3.0 + 4.0 * k), pal.primary_text.fade(0.25 * k));
+            p.fill(
+                &Shape::circle(g.g_widget + *at * scale, 3.0 + 4.0 * k),
+                pal.primary_text.fade(0.25 * k),
+            );
         }
         let dot = g.g_widget + self.drive.g * scale;
         p.fill(&Shape::circle(dot, 10.0), pal.primary.fade(0.6));
@@ -1110,7 +1157,10 @@ impl AmgMbuxSuperscreen {
             pal.primary_text.intensity(0.9)
         };
         p.fill(
-            &Shape::rect(Rect::from_points(vec2(g.gear.x - half, y - 2.5), vec2(g.gear.x + half, y + 2.5))),
+            &Shape::rect(Rect::from_points(
+                vec2(g.gear.x - half, y - 2.5),
+                vec2(g.gear.x + half, y + 2.5),
+            )),
             color,
         );
     }
@@ -1170,7 +1220,7 @@ impl AmgMbuxSuperscreen {
         let glow = smoothstep(ROAD_GLOW_FROM, 1.0, self.drive.fill);
         p.scoped(|p| {
             p.translate(g.rpm + vec2(0.0, 10.0));
-            p.transform(&Affine::scale_xy(g.rpm_cap * 3.2, g.rpm_cap * 1.5));
+            p.transform(&Affine::scale_xy(g.rpm_cap * 3.6, g.rpm_cap * 1.8));
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),
                 Gradient::radial(Vec2::ZERO, 1.0)
@@ -1180,16 +1230,27 @@ impl AmgMbuxSuperscreen {
             );
         });
         // The live digits stay in full white light, also on the glowing road; on the limiter a
-        // steady hot underline says so (a thin strip, no flash).
+        // steady hot underline under the unit says so (a thin strip, no flash).
         if self.drive.over_shift {
-            let w = g.rpm_cap * 1.9;
-            let y = g.rpm.y + g.rpm_cap * 0.72;
+            let w = g.rpm_cap * 1.6;
+            let y = g.rpm_unit.y + g.unit_cap * 0.5 + 5.0;
             p.fill(
-                &Shape::round_rect(Rect::from_points(vec2(g.rpm.x - w * 0.5, y), vec2(g.rpm.x + w * 0.5, y + 3.0)), 1.5),
+                &Shape::round_rect(
+                    Rect::from_points(vec2(g.rpm.x - w * 0.5, y), vec2(g.rpm.x + w * 0.5, y + 3.0)),
+                    1.5,
+                ),
                 pal.shift,
             );
         }
-        let mut style = TextStyle::new(numerals, g.rpm_cap).paint(pal.roles.ink.intensity(1.0)).tabular();
+        // The heavier rpm face, unless the user chose a font of their own.
+        let face = if numerals == self.faces.numerals {
+            self.faces.rpm
+        } else {
+            numerals
+        };
+        let mut style = TextStyle::new(face, g.rpm_cap)
+            .paint(pal.roles.ink.intensity(1.0))
+            .tabular();
         style.slant = NUMERAL_SLANT;
         let v = (self.readouts.rpm_shown / 100) * 100;
         if v < 10_000 {

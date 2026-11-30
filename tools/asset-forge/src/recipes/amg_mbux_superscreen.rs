@@ -367,7 +367,6 @@ for i, az in enumerate(ARGS['lights']):
 done()
 "#;
 
-
 /// The G-Force lens (`kind` "lens") or the boost gauge (`kind` "gauge"), centred. Params: `kind`,
 /// `r`, `margin`, `scale`, `lights`, `samples`, `prefix`.
 pub const WIDGET_BPY: &str = r#"
@@ -524,6 +523,19 @@ fn ship(ctx: &Ctx, scratch: &Path, file: &str, generator: &str, used: &str) -> R
     ))
 }
 
+/// Clears the shipped tunnel hardware outside the tube (`plates::trim_to_tube`); a build without
+/// the Blender render trims the file already in the folder, which a second run leaves as it is.
+fn trim_assembly(ctx: &Ctx) -> Result<()> {
+    let path = ctx.abs(&format!("{DIR}/assembly_0.png"));
+    if !path.is_file() {
+        return Ok(());
+    }
+    let mut im = img::load(&path)?.to_channels(4);
+    plates::trim_to_tube(&mut im, ASSEMBLY_RECT);
+    img::save_png(&im, &path, false, true)?;
+    Ok(())
+}
+
 /// Builds the dash's assets and writes its ledger: the v6 light plates (CPU) always, and the
 /// ComfyUI textures and Blender renders unless the build runs with `--only plates`. A row of the
 /// old ledger whose file this build did not make is kept.
@@ -538,11 +550,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         Some("blender") => {
             let scratch = ctx.scratch("amg_mbux_superscreen")?;
             let metal = ctx.abs(&format!("{DIR}/metal_brushed.png"));
-            let metal = if metal.is_file() { metal.to_string_lossy().to_string() } else { String::new() };
+            let metal = if metal.is_file() {
+                metal.to_string_lossy().to_string()
+            } else {
+                String::new()
+            };
             rows.extend(build_blender(ctx, &scratch, &metal)?);
         }
         _ => rows.extend(build_renders(ctx)?),
     }
+    trim_assembly(ctx)?;
     write_ledger(ctx, &rows)
 }
 

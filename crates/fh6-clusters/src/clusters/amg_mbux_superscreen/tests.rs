@@ -136,8 +136,15 @@ fn the_crescents_are_lunes_with_pointed_tips() {
     let top = g.crescent_point(1.0, 0.0, -1.0);
     assert!(bottom.y > top.y, "t runs upwards");
     assert!(bottom.x < 0.0 && top.x < 0.0, "the left crescent is on the left");
-    assert!(g.crescent_width(0.0) < 0.5 && g.crescent_width(1.0) < 0.5, "pointed tips");
-    assert!((g.crescent_width(0.5) - g.crescent_w).abs() < 0.5, "{}", g.crescent_width(0.5));
+    assert!(
+        g.crescent_width(0.0) < 0.5 && g.crescent_width(1.0) < 0.5,
+        "pointed tips"
+    );
+    assert!(
+        (g.crescent_width(0.5) - g.crescent_w).abs() < 0.5,
+        "{}",
+        g.crescent_width(0.5)
+    );
     // The inner edge is one circular arc: every inner point is the same distance from the lune's
     // inner centre.
     let (d, r_in) = g.lune();
