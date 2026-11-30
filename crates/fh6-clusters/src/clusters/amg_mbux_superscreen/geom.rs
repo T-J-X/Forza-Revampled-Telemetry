@@ -151,7 +151,7 @@ impl Geom {
         tunnel: Vec2 { x: 0.0, y: -36.0 },
         crescent_r: 300.0,
         crescent_w: 76.0,
-        crescent_half: 1.047_198, // 60°
+        crescent_half: std::f32::consts::FRAC_PI_3, // 60°
         ring_far: Vec2 { x: 0.0, y: -60.0 },
         ring_far_r: 64.0,
         ring_inset: 22.0,

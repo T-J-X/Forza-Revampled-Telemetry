@@ -30,7 +30,7 @@ const ROAD: (f32, f32, f32) = (44.0, 200.0, 214.0);
 /// The crescents: outer radius, width at 9 o'clock, half span (radians, 60°).
 const CR: f32 = 300.0;
 const CW: f32 = 76.0;
-const CH: f32 = 1.047_197_6;
+const CH: f32 = std::f32::consts::FRAC_PI_3;
 /// The G-Force widget's centre and radius.
 const G: (f32, f32, f32) = (-500.0, -52.0, 76.0);
 

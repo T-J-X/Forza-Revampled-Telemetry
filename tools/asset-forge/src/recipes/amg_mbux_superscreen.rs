@@ -566,7 +566,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 /// The v6 light plates (board v6), computed on the CPU from the board's light model.
 fn build_plates(ctx: &Ctx) -> Result<Vec<String>> {
     type Make = fn() -> Img;
-    let list: [(&str, Make, (f32, f32, usize, usize), &str); 8] = [
+    type Plate = (&'static str, Make, (f32, f32, usize, usize), &'static str);
+    let list: [Plate; 8] = [
         ("walls_lit.png", plates::walls_lit, plates::WALLS_RECT, "the tunnel walls lit: revealed far to near with the rpm, one circle per frame, tinted by the primary"),
         ("walls_dim.png", plates::walls_dim, plates::WALLS_RECT, "the tunnel walls unlit: a dim halftone in the primary"),
         ("crescent_body.png", plates::crescent_body, plates::CRESCENT_RECT, "the left crescent's lit body (mirrored for the right), tinted by the primary, its light following the throttle"),
@@ -710,18 +711,19 @@ fn build_blender(ctx: &Ctx, scratch: &Path, metal_abs: &str) -> Result<Vec<Strin
     let az = LIGHTS[0];
     rows.push(ship(
         ctx,
-        &scratch,
+        scratch,
         "assembly_0.png",
         &format!("blender:amg_mbux_superscreen::ASSEMBLY_BPY {RINGS} satin-graphite ring ribs r={}..{} over {DEPTH} px of depth (clear above the horizon y={HORIZON}), the road lit from the horizon with fading edges, no scale bands (board v6), studio 0.30 + key {az}° at 38°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}", RING_FAR.2, CRESCENT.0 - CRESCENT.1 - RING_INSET),
         &format!("the tunnel hardware: the ring ribs and the road, x {:.0} .. {:.0}, y {:.0} .. {:.0}", ASSEMBLY_RECT[0], ASSEMBLY_RECT[2], ASSEMBLY_RECT[1], ASSEMBLY_RECT[3]),
     )?);
 
     // Blender: the G-Force lens (board v6 dropped the gauge's chrome bezel: one material language).
-    for (kind, margin, what) in [(
-        "lens",
-        MARGINS.0,
-        "the G-Force lens: dark smoked glass dome over the lit dish, polished ring",
-    )] {
+    {
+        let (kind, margin, what) = (
+            "lens",
+            MARGINS.0,
+            "the G-Force lens: dark smoked glass dome over the lit dish, polished ring",
+        );
         let params: Value = json!({
             "out": scratch.to_string_lossy(),
             "seed": BLENDER_SEED,
@@ -738,7 +740,7 @@ fn build_blender(ctx: &Ctx, scratch: &Path, metal_abs: &str) -> Result<Vec<Strin
         let az = LIGHTS[0];
         rows.push(ship(
             ctx,
-            &scratch,
+            scratch,
             &format!("{kind}_0.png"),
             &format!("blender:amg_mbux_superscreen::WIDGET_BPY kind={kind} r={WIDGET_R} margin={margin}, studio 0.10 + key {az}° at 40°, scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}"),
             &format!("{what}; centred on the widget"),

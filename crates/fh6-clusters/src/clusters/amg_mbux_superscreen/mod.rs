@@ -80,7 +80,7 @@ const PALETTE_KEY: &str = "amgMbux";
 const NUMERAL_FAMILY: &str = "Barlow Semi Condensed";
 /// Weights: the gear, the other numerals, the labels.
 const GEAR_WEIGHT: u16 = 400;
-const NUMERAL_WEIGHT: u16 = 400;
+const NUMERAL_WEIGHT: u16 = 500;
 /// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
 const RPM_WEIGHT: u16 = 500;
 const LABEL_WEIGHT: u16 = 500;
