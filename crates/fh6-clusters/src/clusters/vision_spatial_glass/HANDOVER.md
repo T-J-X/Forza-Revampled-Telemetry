@@ -1,16 +1,31 @@
 # HANDOVER: Phase 7 · Vision Spatial Glass (catalog row 2, build #10)
 
-Thread "Build VisionSpatialGlass dash", branch `claude/project-thread-cx5bbu`, PR #20. Draft in progress: sections fill as the steps finish.
+Thread "Build VisionSpatialGlass dash", branch `claude/project-thread-cx5bbu`, PR #20. Finished: the closing review and the six-lead panel ran on the v5 build, the panel's confirmed findings are fixed or reported below, and the thread merges by rule 16.
 
 Penpot: page `07 · VisionSpatialGlass` (id `347e5ae2-9e0b-80b1-8009-03925c3ac4cb`). The build follows board v5: 01 idle `832d0cea-d688-8052-8009-04d6a323fca1`, 02 mid cruise `…04d6bf308168`, 03 redline strobe `…04d71b33a4d1`, 04 drift braking `…04d73fdb2901`, 05 what changed from v4 `…04d86174e27c` (ids start `832d0cea-d688-8052-8009-`; exports in `mockups/VisionSpatialGlass/board/`). Earlier boards: 01 idle `…0395f8a50672`, 02 mid cruise `…0395fb624082`, 03 redline strobe `…0395fe127365`, 04 drift braking `…039600f1a577`, 05 motion notes `…03951ba3137e`, 06 ideas `…0396040b493e` (every id starts `347e5ae2-9e0b-80b1-8009-`). Exports on Drive `vision_spatial_glass/penpot_v2/`.
 
 ## Exit criteria
+| Criterion (CLUSTER_PROMPT.md) | Met? | Evidence |
+|---|---|---|
+| Introduction posted, thread not archived | yes | the thread's introduction (28 Nov); the thread stays open |
+| `RESEARCH.md` with sources | yes | sections 1 to 11, sources in section 8; panel corrections (R1, R2, R6 to R8, R10, R12) on 30 Nov |
+| Penpot page with 4 states, IDs in README and here | yes | page `07 · VisionSpatialGlass`, board v5 ids above and in `README.md` |
+| A bespoke ComfyUI and a bespoke Blender asset used, `ASSETS.md` row; before/after pair; masters on Drive | yes | `cabin_env.png` ("Assets and masters"); the plate is a weak one (T3, reported under "Review panel") |
+| Module complete, no TODOs, goldens pass | yes | module complete; goldens written and checked twice on WSL lavapipe ("Goldens") |
+| 4K renders, 60-frame sequence, product page | yes | `mockups/VisionSpatialGlass/` (on E:, behind the worktree's `mockups` junction) |
+| Live bench report and GPU time < 0.5 ms | yes | "Live bench" and the closing GPU line (p99 0.438 ms) |
+| Direction check posted and self-reviewed to a go | yes | "Direction check" (go with changes) |
+| Every closing-review line yes, or reported | yes | "Closing review"; each no is reported there or under "Review panel" |
+| Visual review V1 to V26 | yes | "Visual review" |
+| Six-lead review panel before the merge | yes | "Review panel" |
+| Handover written, merged by this thread, MERGED posted | yes | rule 16 gate under "Closing review" |
+| Draft PR since the first push | yes | T-J-X/Forza-Revampled-Telemetry#20 |
 
 ## What was built
 A frameless spatial stack in a dim visionOS sky (`mod.rs` zone table): a 16-ring rev tunnel that fills back to front, a tilting horizon with a floor glow and clouds, two toed-in glass wings carrying the rpm numerals and labels, a clear front pane with the gear and speed, a glass attitude puck and a 15-pod glass blade. What the board changed from the brief: `RESEARCH.md` section 9.
 
 ## Telemetry
-`race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity` (the matrix row; `dash_gates` G2/G3 pass at e794797). Pitch, roll, angular velocity and tyre slip are not read (unverified); yaw is derived as lateral G over speed.
+`race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity` (the matrix row; `dash_gates` G2/G3 pass on the merged head, "Closing review"). Pitch, roll, angular velocity and tyre slip are not read (unverified); yaw is derived as lateral G over speed.
 
 ## Direction check
 
@@ -81,7 +96,7 @@ V13 and V15 are no for the concept itself, which the rule calls a no-go. TJS's o
 The direction-check list above stands, with the board v4 changes and the logged tolerance changes applied:
 - Rank order: 1 gear (white, cap 236, centred on the vanishing point in the pane's lower half) and the 15-pod blade; 2 speed (cap 64, in the pane's upper half, unit beside it); 3 the lit tunnel with its brighter head ring; 4 the puck and the lit wing numerals; 5 labels, logo, unlit rings, rails, sky.
 - F1, F4, F5, F6, F8, F9, F10, F11 as frozen above. F2: no glass on glass between the wings and the pane (the puck meets the pane's bottom rim, 34 px, as on the board). F3: every digit inside the pane's core (inset 22). F7 as above. F12: one numeral per 1000 rpm (every 2nd, 5th or 10th when two-digit numerals would touch), none within 36 px of the pane.
-- New since the direction check (board v4): F13 the gear-change warp, one ring of light running from the vanishing point to the driver over 220 ms from frame 42; F14 speed streaks on the four corner rails, flowing towards the driver with speed, backwards in R, still while `race_on` is false; F15 glass thickness by size (pane 28, wings 22, puck 16 px): the pane lenses most.
+- New since the direction check (board v4): F13 the gear-change warp, one ring of light running from the vanishing point to the driver over 220 ms from frame 42; F14 speed streaks on the four corner rails, flowing towards the driver with speed, backwards in R, still while `race_on` is false; F15 glass thickness by size (pane 28, wings 20, puck 16 px; the blade 22): the pane lenses most.
 - Key frames: limiter at frame 29 or 30, blade strobe 30 to 41 (3 on / 3 off, 10 Hz) with the tunnel steady in the shift colour, gear 3 → 4 at frame 42 with the glints (wings 42, pane ~44, blade ~47) and the warp ring.
 - TJX rejection patterns (a) to (e) as above, and "This is ass" (flat, no depth).
 
@@ -129,36 +144,48 @@ Failure first. Likeliest rejection: the band, a straight-edged haze laid across 
 - Colour: lit pods OKLCH h 284 and the lit outer ring h 286 on the limiter (`probe`), the palette's shift colour.
 - GPU: 0.282 / 0.398 / 0.439 / 0.425 ms per state, sequence p50 0.426 and p99 0.439 ms (under 0.5).
 
+### Re-check after the panel fixes (30 Nov 09:30 to 09:45 UTC, PC RTX card under `gpu-lock`, renders at 093b005; images under `mockups/VisionSpatialGlass/review/final/`)
+Only what the fixes touched was measured again (the fixed checklist's rule); these values replace the ones above where they differ.
+- GPU: 0.279 / 0.396 / 0.435 / 0.415 ms per state, sequence p50 0.418 and p99 0.438 ms.
+- `glance` (same zones as above): gear 12.6 / 15.0 / 17.4 / 14.6:1, speed 6.3 / 8.3 / 8.8 / 8.4:1, lit pods 4.6:1 on the limiter and 9.9:1 in the drift. The ribbon against the wing round it (zone 325,12 350x36): 6.9:1 cruise, 3.4:1 limiter. The ribbon band alone (325,21 330x18) is 1.9:1 on the limiter: fully lit, its only dark is its own halo. Labels (−580,52 200x40) 2.0 to 2.6:1, under 4.5:1.
+- `probe` on the limiter: the head ring's peak (p95) 0.20 against the lit pods' 0.29 (before: 0.47 against 0.29); unlit pods #1B1C1E, luminance 0.012 (before #36383A, 0.039; board v5 0.0075); beside the pane at the limiter the floor glow is out (median #181D26 where the navy block was).
+- `flash --frames 30-41`: the 15 pod areas only, each 3 on / 3 off at 10 Hz; worst field 7991 of 21526 px², yes; tallest 35 px against 42, yes; no red. 5 px at the pods' edges show 1 or 2 on / 3 off (antialiased edge pixels under the bloom). The rail areas (streaks, now still in calm and inside the tunnel's bloom layer) and the 1 px puck-rim area no longer flash.
+- `motion`: no stalls; the idle frames settle (frame 9 1.2% changed); the spike at frame 10 is the idle-to-pull data change.
+- `static` (the four crops and frames 10 to 59): static p95 0.190, yes. Over the cap: 11 px of the right wing's "1" (4K 2230,1821), lit with the rpm, which passes 1000 in every review frame; 16 px near the left wing's inner tip under its ribbon (1598,1883), not identified, reported; 8 px of a speed stroke every value shares; 1 px at a pane corner. None is static structure.
+- `stretch`: 0 px not off outside the envelope plus 40 px in all four states.
+- Gear change (`review/final/upshift.png`, frames 41 to 45): "4" from frame 42, no blank or doubled frame, and the warp no longer crosses the gear (it starts at the first ring whose sides clear the pane).
+- Squint (`review/final/glance_03b/03_redline_strobe_cockpit_squint.png`): gear and pods last; the lit tunnel still outlasts the speed (V10, reported).
+
 ### Checklist V1 to V26 (closing review)
 - V1 yes: frozen at 07:35 UTC before the closing renders; the board v5 changes logged at 20:30 UTC before the re-check (they come from the board, drawn before the v5 code).
 - V2 yes, with a caveat: the description and the failure-first check above were written before the board, references and notes were opened this round, but the v5 renders had been opened earlier for the progress post and the GPU work, so this was not a first sight. Each rejection pattern was checked on a named crop.
 - V3 yes: one `cold-reviewer` run on the neutral, logo-masked packet; every finding recorded as fixed or not fixed.
 - V4 yes: "First: the big gear "4"."
 - V5 no: gear, speed (within 1) and shift lights right on every frame (frames 23, 44 and 46 checked on `review/pods.png`: 4, 3 and 2 per side lit); the rpm zone right on every frame but glance_04 (74%, read "high, close to the mid/high line"). It cannot be asked again. The wing ribbons give the zone, but a reading 6 points from a zone boundary is within what a glance at a 1-to-8 scale resolves.
-- V6 yes: gear and speed in all four states; the lit pods and the ribbon at 3:1 or more wherever lit (measurements above).
+- V6 no: gear and speed pass in all four states; the lit pods and the ribbon against the wing pass wherever lit (re-check above); the labels ("MPH", "RPM ×1000") and the wing numerals stay under 4.5:1 in the blur gate (2.0 to 2.6:1), bounded by the 0.2 static cap (the panel's H5, reported).
 - V7 yes: in `review/pods.png` and the squint views, idle (grey), the stages (green, amber), the strobe's bright and dim violet phases are plainly different.
 - V8 yes: gear cap 236 px, speed cap 64 px (`Geom`), both over 40 and 17.7 px; wing numerals 28 px; every stroke that carries information is at least 2 px.
 - V9 yes: the limiter flash map marks the pods only, no digits.
 - V10 no for one pair: in the squint views (`review/<state>_cockpit_squint.png`) labels, nodes and the sky go first, and the gear and the lit pods last, but the lit tunnel (rank 3), a light about 1400 px wide, outlasts the speed (rank 2, 64 px digits); on the limiter it reads as one violet mass round the pane. The same order was found and accepted at the direction check ("then the tunnel and the speed"). The speed passes the blur gate in every state (6.3 to 8.6:1), so it reads at a glance; the order is reported, not changed, because the tunnel is the concept TJX chose.
 - V11 yes: `static` above.
-- V12 yes: red appears in the shared `ShiftLights`' last stage before the limiter (two red pods on sequence frame 26, at the redline) and on the unlit wing numerals past the shift point (the redline zone, at the static cap; the review car's shift point is too high for any review state to show it), never as a state cue by itself; the caution arcs are the tokens' caution colour on braking only; `cvd` above.
+- V12 no: red is used only at the redline and for the caution arcs' braking, and every `cvd` panel keeps the states by count, but the product page's base-hue badges read "bad" in all four states (6, 19, 4 and 21% of the lit pixels against the tokens' 80%): the tunnel, sky and pods are the palette's primary-to-secondary blend and its shift colour, not the base hue (the panel's V12 finding, reported).
 - V13 no: "don't know", as at the direction check: a car cluster built on a visionOS window is not one real display (V13 reported, not fixable afterwards).
 - V14 yes: F1 no backing panel (black between the pieces, `stretch`); F2 no glass on glass between the wings and the pane (unit test `the_wing_numerals_and_ribbon_land_on_the_wings_clear_of_the_pane`), the puck overlapping the pane's lower edge by 34 px as on the board (see V19); F3 every digit in the pane's core (`every_digit_on_the_pane_sits_in_its_flat_clear_middle`, `tenth_gear_and_kmh_fit_the_pane`); F4 wings 60 / 84 (`the_wings_toe_in_their_far_edges_shorter`); F5 15 pods on 69.3 px centres (`the_pods_sit_on_the_blade_evenly`); F6 rings to (0, −45) from 0.42 (`the_rings_recede_to_the_vanishing_point`); F7 shift hue h 284 to 286; F8 the sky under 10% with no edge (`stretch`); F9 clear glass (V19); F10 bead and arcs (`the_brake_steps_the_caution_arcs`; bead inside the rim since 15:04 UTC); F11 highlights move between `02` and `04`; F12 numerals clear of the pane (`a_high_revving_cars_wing_numerals_never_touch`); F13 the warp at 42; F14 the streaks flow (the motion profile); F15 the pane lenses most. Every piece inside the envelope: `every_piece_stays_inside_the_envelope`.
 - V15 no: as at the direction check, the reference is a visionOS window, not a car display; the cold reviewer: "different" in both orders, "rounded glass-like panels floating over a background" in common. A concept decision TJX confirmed ("on path to being insane", 28 Nov).
-- V16 yes: `review/board_before_after.png`: every board zone in place and size; the render is clearly richer than the board and the scaffold. One departure: the board lights two pods at mid cruise; the render keeps the shared `ShiftLights` thresholds (dark at 60%). The board's red numerals past the shift point are in the code too, but the review car's shift point is above 8000 rpm, so no review state shows them.
+- V16 yes: `review/board_before_after.png`: every board zone in place and size; the render is clearly richer than the board and the scaffold. One departure: the board lights two pods at mid cruise; the render keeps the shared `ShiftLights` thresholds (dark at 60%). The board's red numerals past the shift point are in the code too, but the review car's shift point is above 8000 rpm, so no review state shows them. The sheet `review/board_before_after.png` is from 29 Nov 21:20 UTC (the panel's R9); the fixes since change no board zone.
 - V17 yes: the pane, wings, puck and blade read as clear glass in the full frame (the cold reviewer named "glass pane" and "glass pills" unprompted); one key light at the upper left.
 - V18 yes for the glass checks that apply (G1, G2, G4, G5, G11, G14, G19; metal, carbon and LED-cap checks do not apply to a glass-only dash), except G18: see V19.
 - V19 no for one part: the glass bends the tunnel behind it, stays clear over black (`01_idle_crop.png`), has crisp rims by size and moving highlights, but the puck sits over the pane's lower edge (34 px), glass on glass. Kept: it is the board's ornament overlapping its window's edge, as visionOS ornaments do, and the envelope leaves no room to drop it 34 px (its caution arcs would leave the envelope). Reported.
 - V20 yes: `stretch` above.
 - V21 yes: the gear changes on frame 42; every pod lights on frame 27, the first frame the data reaches 98% of the limiter (the shared `ShiftLights`' limiter threshold; the frozen key frames said 29 or 30, which counted the limiter itself), and the strobe runs 3 on / 3 off from there; digits change with the data; no stalls.
-- V22 yes: the strip's 15 areas all 3 on / 3 off; the 1 px puck-rim area explained above, a finding left as it is.
+- V22 yes: at 093b005 only the 15 pod areas flash, each 3 on / 3 off; the rail-streak areas the panel found (16 to 21 at 719825c) are gone (the streaks moved into the tunnel's bloom layer and rest in calm), and so is the 1 px puck-rim area; 5 edge pixels of the pods show 1 or 2 on / 3 off (antialiasing), a finding left as it is. Rates of 3 to 6 Hz and the one-second count NOT ASSESSED (12-frame hold).
 - V23 yes: after the gear clip (719825c), `review/gear_foot.png`: no blank or doubled frame, the entry ends within 6 frames, and the foot stays inside the pane.
 - V24 yes: the one spike is the idle-to-pull data change; no shimmer or popping in the motion profile.
-- V25 yes: before, the shared scaffold frame (the original lavapipe before render was lost with the cloud container, so `mockups/_before/VisionSpatialGlass/` is the same frame drawn for a dash still on its scaffold, ChronoEventHorizon, which differs only in its name and palette). Its main failure, an under-construction placeholder with flat digits and no instrument, is gone. What it did better: a numeric rpm readout ("5200 RPM"); the dash shows the rpm by the ribbons, the numerals and the tunnel instead (a deliberate change, RESEARCH section 9).
-- V26 NOT ASSESSED until the goldens exist: TJX chose "Cloud lavapipe only" for goldens (relayed by the coordinator, 30 Nov), so none are written on the PC card; a cloud lavapipe run makes them, and each is opened and checked before it is accepted.
+- V25 yes: before, this dash's own scaffold (`git show 4912480:tests/golden/images/VisionSpatialGlass_02_mid_cruise.png`, copied to `mockups/_before/VisionSpatialGlass/own_scaffold/`; the panel's Q7). Its main failure, an under-construction placeholder with flat digits and no instrument, is gone. What it did better: a numeric rpm readout; the dash shows the rpm by the ribbons, the numerals and the tunnel instead (RESEARCH section 9).
+- V26 yes: the goldens were written on WSL lavapipe, opened and checked like renders, and pass twice without rewriting ("Goldens" under "Closing review").
 
 ## Before and after pair
-Before: the shared scaffold frame, `mockups/_before/VisionSpatialGlass/02_mid_cruise.png` (rendered on the PC card on 29 Nov from ChronoEventHorizon, still on its scaffold; the lavapipe before render kept at the start was lost with the cloud container). After: `mockups/VisionSpatialGlass/02_mid_cruise.png` at 719825c. Sheet with board v5: `review/board_before_after.png`.
+Before: this dash's own scaffold, `git show 4912480:tests/golden/images/VisionSpatialGlass_02_mid_cruise.png` (the golden crop of its "under construction" frame; copies in `mockups/_before/VisionSpatialGlass/own_scaffold/`). After: `mockups/VisionSpatialGlass/02_mid_cruise.png` at 093b005, and `docs/handover-shots/cluster-vision_spatial_glass-*.png` (1:1 crops). Sheet with board v5: `review/board_before_after.png` (29 Nov).
 
 ## Assets and masters
 `assets/clusters/vision_spatial_glass/cabin_env.png` from `tools/asset-forge/src/recipes/vision_spatial_glass.rs` (ComfyUI cabin panorama, seed 102_203; Blender studio, seed 102_301), committed in e61bb5d; its row is in `assets/clusters/vision_spatial_glass/ASSETS.md`. Without it the dash uses the Liquid Glass studio. The raw SDXL master on Drive (`cabin_plate_master.png`) has made-up lettering on the door sill and gauges and an emblem on the wheel (KPR9); the runtime map blurs it 6 px, lights it at 0.30 and clears the 44° round the viewer, so none of it reads in the glass rims.
@@ -218,17 +245,17 @@ Spec findings: the stale RESEARCH lines (caps, wing sizes, the homography, the n
 Answers (findings only):
 - KPR1 no, KPR2 no, KPR3 no: no prebuild inventory, kit mapping or inventory list was written before the board (the dash is "procedural only by its brief" in `PREBUILD.md`); the code reuses `HeroGear`, `TabularSpeed`, `ShiftLights`, `LimiterCue`, `VirtualLight` and the family's `studio_glass`, `aim_studio` and `load_studio`. These are lines about the order of work and cannot be fixed afterwards: reported. KPR4 yes (the hero library and the family's Blender script). KPR5 no: the bespoke cabin plate was justified only in the recipe's doc comment; it is now in "Assets and masters". KPR6 yes (procedural fallback; `dash_gates` without assets). KPR7 no: helpers copied from the pilot and its recipe (under "Requests for shared code"); README brought up to date. KPR8 yes (`cabin_env.png` checked at 1:1). KPR9 no: the raw SDXL master has made-up lettering and an emblem; softened out of the runtime map (under "Assets and masters").
 - AHP1 no: RESEARCH cites no five-golden benchmark notes and Drive has no `SOURCES.md` (the sources are in RESEARCH section 8). AHP2 no (a concept: V13, V15). AHP3, AHP4, AHP5, AHP8, AHP9, AHP10 yes. AHP6, AHP7 NOT ASSESSED (not AMG or Retro). AHP11 NOT ASSESSED (no power readout; no square emblem rendered in the logo zone). AHP12 no: the puck over the pane (V19), and the pane's outer bevel aliases to a stipple with single green pixels at 6x (`audit/oop_bevel_04/`): the kit's glass sampling at a steep bevel, a shared-kit finding, reported to the coordinator.
-- OOP1 yes. OOP2 yes, with a finding: on the limiter the floor glow under the horizon is a navy band whose top edge is the horizon itself, with 8-bit contour steps visible only in the stretched view; not fixed, the horizon is meant to be a line. OOP3 yes. OOP4 no (the puck over the pane, V19). OOP5 yes. OOP6 NOT ASSESSED (cockpit only). OOP7, OOP8 yes. OOP9: the parked bench ran after the audit (live bench below): dimmed frames CPU p50 1.040 ms; the idle state's GPU, the nearest to parked, is 0.281 ms. OOP10, OOP11 yes.
+- OOP1 yes. OOP2 no at 719825c, yes at 093b005: on the limiter the floor glow under the horizon was a navy band whose top edge is the horizon itself (the panel's D7); it now goes out on the limiter. OOP3 yes. OOP4 no (the puck over the pane, V19). OOP5 yes. OOP6 NOT ASSESSED (cockpit only). OOP7, OOP8 yes. OOP9 no: the parked bench gives the dimmed frames' CPU (live bench below), but no tool here times the dimmed frame's GPU; reported. OOP10, OOP11 yes.
 - DGM1 no and DGM3 no: V10 and V5. DGM2 no: the wing numerals (2.2:1 idle, 4.3:1 limiter in the blurred view) and "RPM ×1000" under 4.5:1; static ink raised to 4.56:1 on black (842b510), still under 4.5:1 over the lit tunnel; reported. DGM4 to DGM8 yes. DGM9 yes (whether the bevel stipple crawls in motion is not checked). DGM10 yes. DGM11 no: no sibling-uniqueness section in RESEARCH (VisionPetals, CarplayIsland, LiquidGlass); written below. DGM12 yes. DGM13 NOT ASSESSED (the goldens: cloud lavapipe, TJX). DGM14 no, fixed: a gear changed while the dash was hidden replayed the hop, warp and gear entry on the first visible frame; it now resumes as on its first frame after a step of 0.09 s or more or across a race edge (PorscheAnalog's `RESUME_DT`). DGM15 NOT ASSESSED (not fluid or generative).
-- Sibling uniqueness (DGM11): VisionPetals and CarplayIsland are Apple Vision rows too. This dash alone builds the cluster as a spatial window: a rev tunnel receding behind a clear pane, wings toed in round it and an ornament bar over it; the Liquid Glass pilot floats separate drops over black, with no window, tunnel or sky.
+- Sibling uniqueness (DGM11): VisionPetals and CarplayIsland are Apple Vision rows too. AmgMbuxSuperscreen (Supercar) also has a rev tunnel, clouds and a horizon: TJX, 30 Nov, "Keep both tunnels"; this one is a back-to-front rev tunnel framing a glass window, the AMG's a sky-and-road tunnel. This dash alone builds the cluster as a spatial window: a rev tunnel receding behind a clear pane, wings toed in round it and an ornament bar over it; the Liquid Glass pilot floats separate drops over black, with no window, tunnel or sky.
 
-### Live bench (30 Nov 00:50 UTC, RTX card under `gpu-lock`, 60 s each, `mock-udp` at 60 Hz; reports in `mockups/VisionSpatialGlass/live_bench*.md`)
-| Run | Frames | CPU per frame p50 / p99 (ms) | of which `present` p99 | Receive → present p50 / p99 (ms) |
-|---|---|---|---|---|
-| VisionSpatialGlass, `bmw_m4_cs` | 4792 (2694 new packets) | 1.246 / 13.105 | 12.220 | 1.296 / 8.329 (met) |
-| Scaffold (ChronoEventHorizon), `bmw_m4_cs` | 4618 (2190) | 1.156 / 3.315 | 2.629 | 1.211 / 3.673 |
-| VisionSpatialGlass, `parked` | 3322; 1145 dimmed | 1.082 / 1.700 (dimmed 1.040 / 1.606) | 0.896 | 1.112 / 1.809 |
-The dash's own share: 1.246 − 1.156 = 0.090 ms p50, under 0.3. The app total is over 1 ms at p50 on the scaffold too, with 12 dash threads on the PC: a host matter, reported to the coordinator. The dash's p99 is almost all the `present` call waiting (12.2 of 13.1 ms), not its own work (its GPU p99 is 0.438 ms).
+### Live bench (30 Nov 09:38 to 09:42 UTC, at 093b005, RTX card under `gpu-lock` (job "live bench x3 at 093b005"), 60 s each, `mock-udp` at 60 Hz; reports in `mockups/VisionSpatialGlass/live_bench*.md`, gitignored, so the numbers are copied here)
+| Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | of which `present` p99 | Receive → present p50 / p99 (ms) |
+|---|---|---|---|---|---|
+| VisionSpatialGlass, `bmw_m4_cs` (09:38:38 to 09:39:48) | 5724 | 4.0 / 18.9 | 0.673 / 0.995 | 0.360 | 0.721 / 2.797 (met) |
+| Scaffold (ChronoEventHorizon), `bmw_m4_cs` (09:39:50 to 09:41:00) | 5531 | 3.0 / 11.0 | 0.633 / 1.036 | 0.394 | 0.671 / 2.107 |
+| VisionSpatialGlass, `parked` (09:41:02 to 09:42:11) | 3505; 1870 dimmed | 3.0 / 8.5 | 0.636 / 1.058 (dimmed 0.633 / 1.059) | 0.419 | 0.671 / 1.102 |
+The dash's own share: 0.673 − 0.633 = 0.040 ms p50, under 0.3. Its one extra kit pass is the tunnel's bloom layer (the streaks share it since 093b005; the gear's limiter bloom adds a pass only on the limiter). The first bench (01:03 to 01:07 UTC, before 842b510) ran with 12 dash threads on the PC and measured 1.246 / 13.105 ms, all of the p99 in the `present` call: the host's load, not this dash.
 
 ## Closing review
 Walked line by line on 30 Nov at 7e272d4 (the code under review; the handover commits after it change no code). Evidence for the gate lines, real output on the PC (target on E:, `CARGO_BUILD_JOBS=2`):
@@ -250,7 +277,7 @@ rustfmt --edition 2021 --check (the module and the recipe)   ok
 | 3 | yes | no `unwrap`, `expect`, `panic!` or `unsafe` outside tests (code review, clippy) |
 | 4 | yes | `warm_frames_do_not_allocate` passes; the code review found no allocation, logging, locking or I/O in `update()` or `draw()` |
 | 5 | yes | 0.280 to 0.438 ms per state, sequence p99 0.438 ms; cockpit is the only view |
-| 6 | yes, host matter reported | dash share 0.090 ms p50 ("Live bench"); the app total is over 1 ms on the scaffold too, reported to the coordinator |
+| 6 | yes | the dash's own share 0.040 ms p50, app total 0.673 / 0.995 ms p50 / p99 ("Live bench", 093b005) |
 | 7 | yes | only the kit springs and `SignalSmoother`; the 60 rpm backlash is a deadband, named under the code review |
 | 8 | yes | no draw path of its own while hidden; resumes as on its first frame after a gap (DGM14 fix) |
 | 9 | yes | Rust only; the recipe uses the family's Blender script |
@@ -263,10 +290,10 @@ rustfmt --edition 2021 --check (the module and the recipe)   ok
 | 16 | yes | `cabin_env.png` loads once in `new()`, falling back to the family studio, then the analytic one; `dashes_build_and_draw_without_assets` passes |
 | 17 | yes | MTSDF text; speed through `TabularSpeed`; numerals follow `input.fonts.display`, and the dash's own faces come back after a user font (842b510) |
 | 18 | yes | `stretch`: 0 px outside the envelope plus 40 px; no full-canvas fill; the black cores sit under the pane, puck, blade and ribbons only |
-| 19 | yes for the clock; goldens NOT ASSESSED | no wall clock (code review); the goldens are made on cloud lavapipe by TJX's choice and run twice there |
+| 19 | yes | no wall clock (code review); the goldens are lavapipe's in WSL, written once and passing twice without a rewrite ("Goldens") |
 | 20 | yes | palette roles and tokens; the last literal tint replaced by `pal.secondary` (842b510) |
 | 21 | yes | `OpticalGlass` and `optics.md` only; no new optical effect |
-| 22 | yes with V10 reported | gear and pods first; the lit tunnel outlasts the speed in the squint view (V10) |
+| 22 | no, reported | gear and pods fade last, but the lit tunnel outlasts the speed in the squint view (V10, the panel's D1); the head ring and hot cores now sit under the pods on the limiter (093b005) |
 | 23 | yes | V6 |
 | 24 | yes | `every_piece_stays_inside_the_envelope`; anchor (1920, 1835) |
 | 25 | yes | RESEARCH names the visionOS window it is benchmarked against (sections 1, 2, 8) |
@@ -278,14 +305,78 @@ rustfmt --edition 2021 --check (the module and the recipe)   ok
 | 31 | yes | Penpot page and v5 board ids in README and at the top of this handover |
 | 32 | yes | one asset carries both: the ComfyUI cabin panorama lit in the Blender studio (`cabin_env.png`, row in `ASSETS.md`); it shows in every glass rim |
 | 33 | yes | 4K masters on Drive `vision_spatial_glass/` (`cabin_env_master.png`, `cabin_plate_master.png`, `cabin_px` to `cabin_nz.exr`); the compressed runtime map in git |
-| 34 | partly NOT ASSESSED | every local GPU job of this round ran under `gpu-lock` (named jobs); the cabin assets came from the cloud lane (e61bb5d, 28 Nov); that run's `cloud down` and this thread's spend are not recorded in this checkout |
+| 34 | no, reported | every local GPU job of this round ran under `gpu-lock` (named jobs); the cabin assets came from the cloud lane (e61bb5d, 28 Nov), but `Dash_Toolsoudspend.jsonl` has no line for this dash and that run's `cloud down` is not recorded (the panel's Q8) |
 | 35 | yes | `## Direction check` above, with TJS's words |
 | 36 | yes | `mockups/VisionSpatialGlass/index.html` from `preview-export` |
-| 37 | yes | "Live bench": 4792 frames, receive-to-present p99 8.329 ms, CPU per frame rows; the sequence shows no jitter (V21, V24) |
+| 37 | yes | "Live bench" at 093b005: 5724 frames, receive-to-present p99 2.797 ms, the CPU per frame rows; the sequence shows no jitter (V21, V24) |
 | 38 | yes | findings and yes/no only; measurements against fixed thresholds |
-| 39 | yes | V1 to V26 under `## Visual review`; V5, V13 reported; V10, V19 reported; V26 waits for the cloud goldens |
-| 40 | (after the panel) | `## Review panel` below |
+| 39 | yes | V1 to V26 under `## Visual review`, re-checked after the panel fixes; V5, V13 reported; V6, V10, V12, V15, V19 reported |
+| 40 | yes | `## Review panel` below: six seats and the checker, each confirmed finding fixed or reported |
 | 41 | no, reported | KPR1 to KPR3, KPR5, KPR7, KPR9 (review findings) |
 | 42 | no, reported | AHP1, AHP2 (concept), AHP12 |
-| 43 | no, reported | OOP4 (the puck over the pane); OOP9 measured after the audit |
+| 43 | no, reported | OOP4 (the puck over the pane); OOP9 (no GPU time for the dimmed frame); OOP2 now yes (093b005) |
 | 44 | no, reported | DGM1, DGM2, DGM3, DGM11 (now written); DGM14 fixed |
+
+## Review panel (30 Nov, on head 78c80b4, code as at 7e272d4)
+Six seats at once, each a fresh project agent with the same brief: the design director (`hmi-design-director`, the 3A Liquid Glass and spatial glass hat), HMI/UX (`hmi-ux-lead`), the research scout (`research-scout-lead`), the technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`) and QA (`qa-release-lead`); then the checker (`review-panel-checker`) once over every finding. All findings, for the checker, are in `mockups/VisionSpatialGlass/review/panel/findings.md`; the seats' crops are under `review/panel/<seat>/` and the checker's under `review/panel/checker/`. Some seats stopped on the plan's usage limit mid-review and were resumed with the same brief once it reset; none was rerun or re-briefed. Findings and yes/no only.
+
+**The lines each seat answered no or NOT ASSESSED** (from its findings):
+- Design director: 22 and V10 (D1); V19, G18, OOP4, AHP12 (D6); OOP2 (D7); OOP3 (D4).
+- HMI/UX: V5 (H2); V6 and DGM2 (H5); V12 (the product page's badges); V8 (the pods' 35 px, if the shift-symbol rule covers a strip); V22 (H7).
+- Research scout: TV5, DGM11 (R3); DGM10 (R2); AHP1 (R4); V14, V16 (R9).
+- Technical artist: 27, V17, E1, TV1, TV6 (T1); 32, KPR4 (T3); KPR8, KPR9 (T4); 30, KPR1, KPR7.
+- Rust systems: 6 (S2); KPR2, KPR3, KPR7, KPR9; DGM11; OOP9 NOT ASSESSED.
+- QA: 13 and V26 (Q1); 6 (Q3); OOP9 (Q4); 34 (Q8); 19, 22, 34 and OOP9 not answered with one permitted word (Q12).
+
+**Findings, the checker's answer, and what was done.** Fixed at 093b005 and rendered again on the PC's card unless the line says otherwise; the measurements are under "Re-check after the panel fixes".
+- D1, with 22 and V10 (head ring brighter than the lit pods on the limiter): confirmed in part (the cause was the head's lean to the undimmed ink and its 2 px widening, not `HEAD_LEVEL`). **Fixed:** on the limiter the head ring keeps the tunnel's colour at its own width, and the near rings' hot cores dim by 60% (`LIMITER_CORE_DIM`): head peak 0.20 against the pods' 0.29. V10 itself stays no: the lit tunnel still outlasts the speed in the squint view (reported; the tunnel is TJX's chosen concept).
+- D2, D3 and H3 (speed weak, 16 px above the gear; idle "0" on the N's shoulder): confirmed. **Not fixed:** a layout change of the pane, which by TJX's rule goes to a Penpot board first ("Penpot first, even small moves"); reported for a board v6.
+- D4 with OOP3 (Z-hop glints are painted strokes): confirmed. **Not fixed:** the kit has no per-piece rim-light gain for a glint through the glass; the strokes are the stand-in, reported against the family spec.
+- D5 (wing sliver drawn every frame): confirmed. **Fixed:** the slab-edge line draws only on the limiter.
+- D6 and T2, with V19, G18, OOP4, AHP12 (drift bead cut at the pane's lower edge, where the puck overlaps it): confirmed. **Not fixed:** it is board v5's puck-over-pane overlap (V19); moving the puck is a board change. Reported.
+- D7 and T9, with OOP2 (hard-edged navy floor block beside the pane on the limiter): confirmed. **Fixed:** the floor glow goes out on the limiter. OOP2 is now yes.
+- D8, T1 and T8, with 27, V17, E1, TV1, TV6 (unlit pods a lifted grey; the dashes along the pane's top bevel are those pods seen through it): confirmed. **Fixed:** unlit pods are near-black slits by light (`POD_UNLIT` 0.012; #1B1C1E against board v5's #151515).
+- D9 (lit pods have no lens of their own): confirmed. **Not fixed:** the blade's one dome lenses all 15 (board v5); reported.
+- D10 (no liquid fusion; every Blob has smooth 0): confirmed. **Not fixed:** reported as a departure from the family spec; fusing pieces of different glass needs kit support for one material across a smooth union.
+- D11 (no warning halo on the ribbon bead on the limiter): confirmed in part. **Fixed:** a soft shift-colour halo round the bead on the limiter.
+- D12 and R11 ("RPM ×1000" crossed by tunnel rings and the wing's lower rim): confirmed. **Not fixed:** the label's place is board v5's; reported with H5.
+- D13 (the logo's wordmark breaks up): confirmed in part (the letters are intact at 5x; the rings crossing it are D12's cause). Not changed.
+- D14 (toe-in by outline only): confirmed. **Not fixed:** reported (RESEARCH now marks the homography superseded).
+- D15 and R5 (references weak; the "wanted" frames never fetched): confirmed. **Not fixed:** reported.
+- D16 (warp ring crosses the gear on frames 42 to 44): confirmed. **Fixed:** the warp starts at the first ring whose sides clear the pane (`review/final/upshift.png`).
+- D17 and S7 (dimming by alpha): confirmed in part (two of the four parts sit over a black core). **Fixed:** the pods, the puck ring, the caution arcs and the rails dim by `intensity`.
+- D19 (dotted rails a dated trope): confirmed in part (a taste call board v5 made on purpose). Not changed.
+- H1 (the ribbon at the limiter under 3:1): confirmed. **Fixed in part:** past the shift point the ribbon leans 45% to white on the limiter; against the wing round it, 3.4:1 (yes); the fully lit band alone stays 1.9:1 against its own halo.
+- H2 with V5 (the strip shows higher stages for 3 frames after an upshift): confirmed; the cause is the shared `ShiftLights` release. **Not fixed here:** a shared-code request to the coordinator. V5 stays no (it cannot be asked again).
+- H4 (wing tips and ring 15 reach ±700, past the scrim core's ±640): confirmed. **Not fixed:** the envelope is board v5's; reported.
+- H5 with V6 and DGM2 (labels under 4.5:1 in the blur gate): confirmed. **Not fixed:** bounded by the 0.2 static cap; V6 is now no, reported.
+- H6 (two rpm scales show one value): confirmed. Not changed (board v5's symmetry).
+- H7, S11 and Q5 (rail-streak flash areas missing from V22): confirmed in part (16 to 21; area 22 was explained). **Fixed:** the streaks rest in calm and share the tunnel's bloom layer; at 093b005 no rail area flashes. V22 rewritten.
+- V12 (product page badges "bad"): confirmed. **Not fixed:** V12 is now no, reported.
+- V8 (pods 35 px under 40): confirmed in part (the size is right; whether the shift-symbol rule covers a strip is unsettled). Not changed.
+- R1 (dead wwdcnotes link): confirmed. **Fixed.** R2 with DGM10 (1.5 m and "0.8 mm"): confirmed. **Fixed** in RESEARCH and the `MIN_CAP` comment (0.317 mm per px, 0.6 to 0.9 m).
+- R3 with TV5 and DGM11 (overlap with AmgMbuxSuperscreen; TJS's words from the AMG board credited to this dash): confirmed in part. TJX answered the overlap on 30 Nov: "Keep both tunnels" (this dash keeps its back-to-front rev tunnel framing the glass window; AmgMbuxSuperscreen keeps its sky-and-road tunnel). **Fixed:** RESEARCH credits those words to the AMG board and quotes TJX; the sibling note names AmgMbuxSuperscreen.
+- R4 (no five-golden notes; no Drive `SOURCES.md`): confirmed. **Not fixed:** AHP1 stays no, reported.
+- R6, R7, R8, R10, R12 (thickness texts, "thicker" marked cited, stale rows, the speed-above-gear swap, the Porsche years): confirmed, with the checker's additions. **Fixed** in RESEARCH and the zone table (puck dome 16, blade 1040 over a 560 pane, every core named, blade 44 px, bead 32 px, superseded rows marked, a departures row for the swap, both Porsche sources).
+- R9 (V14 cites tests; V16's sheet predates the final render): confirmed. **Fixed in part:** the re-check gives measured values; V16 states the sheet's time.
+- T3 with 32 and KPR4 (the cabin plate is a token; the family studio dominates): confirmed. **Not fixed:** a new plate is a cloud job under TJX's fixed budget; reported.
+- T4 with KPR8, KPR9 (the SDXL master has an invented emblem and gauges): confirmed in part (the negative has "text" and "logo", not gauges or emblem). **Not fixed:** reported for the next recipe change.
+- T5 and S10 (the plate's cache key is partial and can be empty): confirmed. **Not fixed:** reported (code review finding 5).
+- T6 (plate row in the runtime table): confirmed. **Not fixed:** the shared ledger is the coordinator's after a `MERGED`; reported.
+- T7 (bevel stipple with green pixels): confirmed; the kit's glass sampling, reported to the coordinator. T10: confirmed, no fix asked.
+- S1 and Q1 with 13 and V26 (stale scaffold goldens): confirmed. **Fixed:** goldens written on WSL lavapipe and checked twice ("Goldens").
+- S2, Q3 and Q13 with 6 (bench before the final code; wrong time; reports not in git): confirmed in part. **Fixed:** benched again at 093b005 with the times ("Live bench"); the reports stay in the gitignored `mockups/`, their numbers are copied here.
+- S3 with KPR7 (copied helpers): confirmed. **Not fixed:** under "Requests for shared code".
+- S4 (three bloom layers): confirmed. **Fixed in part:** the streaks moved into the tunnel's layer; the gear's limiter bloom stays its own (it sits inside the pane's clip).
+- S5 (tests weaker than their names): confirmed in part. **Fixed:** the envelope test shears the pane, blade and puck to their limits. The km/h test is stricter than `label_cap` today, and the recipe test stays as it is (reported).
+- S6 (numeral step per draw): confirmed, no allocation. Not changed.
+- S8 (streaks and cloud drift ignore calm): confirmed. **Fixed.**
+- S9 (ring clamp 0.5 px): confirmed in part. **Fixed:** 1 px.
+- KPR8 doubt (notch at `cabin_env.png` 790,2040): not confirmed (the family studio has the same notch at the octahedral fold).
+- Q2 (the goldens rule against CLUSTER_PROMPT line 133 and DGM13): confirmed. TJX settled it: "Cloud lavapipe only" (29 Nov), then "WSL lavapipe here" and "Yes, restart it" (30 Nov), and "Merge PR #76 now" (relayed by the coordinator); `docs/goldens.md` is the recipe. The prompt line is the coordinator's to update.
+- Q4 with OOP9 (no parked GPU number): confirmed. **Not fixed:** no tool here times the GPU of the host's idle-dimmed frame (the live bench times the CPU; `preview-export` has no dimmed state). The parked bench's CPU numbers are under "Live bench"; OOP9 answers no, reported.
+- Q6, Q11, Q12 (stale e794797; "Draft in progress"; empty Exit criteria; answers that are not one word): confirmed. **Fixed.**
+- Q7 (V25 used another dash's scaffold): confirmed. **Fixed:** V25 uses this dash's own.
+- Q8 with 34 (cloud spend not recorded): confirmed. **Fixed:** line 34 answers no, reported.
+- Q9 (behind main): confirmed. **Fixed:** main merged before the gate.
+- Q10 (no resume test): confirmed. **Fixed:** `a_hidden_gap_resumes_and_a_slow_frame_does_not`.
