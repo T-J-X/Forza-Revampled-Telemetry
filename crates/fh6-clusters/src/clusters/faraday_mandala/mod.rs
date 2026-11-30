@@ -128,13 +128,19 @@ const MAX_TILT_DEG: f32 = 12.0;
 const RING_ANGLE_DEG: f32 = 10.0;
 const RING_WIDTH_DEG: f32 = 3.0;
 /// The key light stands high over the dish, so its glints land on wave flanks tilted
-/// (90° − elevation) / 2 = 9° towards it: the sparkle of liquid metal, on the steeper waves only,
-/// swinging with lateral G. At `KEY_SHARE` of the tokens' key the silver of the waves stays under
-/// the gear (rank 4 under rank 1).
-const KEY_ELEVATION_DEG: f32 = 72.0;
-const KEY_SHARE: f32 = 0.3;
+/// (90° − elevation) / 2 = 12° towards it: the sparkle of liquid metal on the steepest waves only,
+/// swinging with lateral G. Any higher and its GGX tail lights the flat metal grey (seen at 72°:
+/// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
+/// waves stays under the gear (rank 4 under rank 1).
+const KEY_ELEVATION_DEG: f32 = 66.0;
+const KEY_SHARE: f32 = 0.2;
 /// Radiance of the lamp ring (linear) at full level: the mirrored contours sit under the gear.
-const RING_RADIANCE: f32 = 1.1;
+const RING_RADIANCE: f32 = 0.8;
+/// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
+/// light: a static part, under the static cap.
+const REDLINE_R: f32 = 247.0;
+const REDLINE_W: f32 = 4.0;
+const REDLINE_LEVEL: f32 = 0.45;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
 const ONSET_ON: f32 = 0.07;
 const ONSET_OFF: f32 = 0.05;
@@ -311,11 +317,15 @@ impl FaradayMandala {
         }
     }
 
-    /// The lamp colour: the palette's primary paled towards its accent, turning to the steady shift
-    /// colour from the shift point on the limiter cue's ease, so the limiter's rpm bounce across
-    /// the shift point never flips it frame to frame.
+    /// The lamp colour: the palette's primary paled towards its accent, or the steady shift colour
+    /// from the frame the held rpm reaches the shift rpm. The held rpm (a 60 rpm backlash) does not
+    /// follow the limiter's bounce, so the colour neither flickers there nor lingers after it.
     fn lamp_color(&self, pal: &Palette) -> Color {
-        pal.primary.lerp(pal.accent, 0.55).lerp(pal.shift, self.cue.level())
+        if self.sig.shift_rpm > 1.0 && self.rpm_held >= self.sig.shift_rpm {
+            pal.shift
+        } else {
+            pal.primary.lerp(pal.accent, 0.55)
+        }
     }
 
     /// Light of shift lamp `i`: the kit's fill outside-in and limiter strobe; past the shift point
@@ -540,6 +550,21 @@ impl Cluster for FaradayMandala {
 impl FaradayMandala {
     /// Rank 3: the lit arc of the lamp band, over the rendered diffuser, with a soft halo.
     fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        // The redline: a thin static arc outside the band, from the shift rpm to the max.
+        let red = Self::arc_fraction(&self.sig, self.sig.shift_rpm);
+        if red > 0.0 && REDLINE_R * g.arc_sweep * (1.0 - red) >= 1.0 {
+            p.fill(
+                &Shape::arc(
+                    g.dish,
+                    REDLINE_R,
+                    REDLINE_W,
+                    g.arc_start + g.arc_sweep * red,
+                    g.arc_sweep * (1.0 - red),
+                    Cap::Butt,
+                ),
+                static_ink(pal.shift.intensity(REDLINE_LEVEL)),
+            );
+        }
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
