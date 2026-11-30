@@ -369,24 +369,3 @@ pub(super) fn crescent_polygon(g: &Geom, side: f32, out: &mut [Vec2; CRESCENT_SA
     }
     2 * n
 }
-
-/// True when every plate loaded (tests and the handover's asset check).
-#[cfg(test)]
-#[allow(dead_code)]
-pub(super) fn all_loaded(plates: &Plates) -> bool {
-    [
-        plates.sky,
-        plates.assembly,
-        plates.lens,
-        plates.walls_lit,
-        plates.walls_dim,
-        plates.crescent_body,
-        plates.crescent_pipe,
-        plates.crescent_hot,
-        plates.crescent_glow,
-        plates.road_glow,
-        plates.dish,
-    ]
-    .iter()
-    .all(Option::is_some)
-}

@@ -171,6 +171,37 @@ const TRAIL_TAU: f32 = 0.05;
 const G_SMOOTH: f32 = 0.06;
 /// Beads on the tube's glass in rain.
 const BEADS: usize = 24;
+
+// Physical light, not palette roles: what the sky, the asphalt's paint, the water and the slab
+// are made of. The palette's roles tint the instruments; these stay as the world looks.
+/// The sky plate's daylight and its warm light near the limiter.
+const SKY_DAY: [u8; 3] = [255, 255, 255];
+const SKY_WARM: [u8; 3] = [255, 196, 160];
+/// The road's lane paint and edge paint.
+const LANE_PAINT: [u8; 3] = [200, 206, 214];
+const EDGE_PAINT: [u8; 3] = [230, 236, 244];
+/// The wet road's mirrored horizon light.
+const WET_SHEEN: [u8; 3] = [214, 210, 220];
+/// The horizon's haze and its line at rest.
+const HAZE: [u8; 3] = [255, 226, 206];
+const HORIZON_CALM: [u8; 3] = [255, 240, 228];
+/// Rain streaks: water lit by the sky.
+const RAIN_LIGHT: [u8; 3] = [220, 230, 242];
+/// The slab (the driver's option) and the Engine data dial's dark glass: near-black surfaces.
+const SLAB: [u8; 3] = [6, 6, 8];
+const SLAB_RIM: [u8; 3] = [22, 22, 28];
+const DIAL_MID: [u8; 3] = [10, 10, 14];
+/// How long after an upshift the gear strip stays off, so it never crosses the entering gear
+/// (the gear's own change, `PULSE_S`).
+const STRIP_QUIET_S: f32 = PULSE_S;
+/// A frame gap this long (s) means the host skipped `update` while the dash was hidden: a gear
+/// changed meanwhile does not replay the tunnel ring on show.
+const RESUME_DT: f32 = 0.09;
+
+/// An opaque colour from one of the physical-light constants.
+fn light(c: [u8; 3]) -> Color {
+    Color::srgb8(c[0], c[1], c[2], 255)
+}
 /// The scale numerals' light (relative luminance).
 const SCALE_LUMA: f32 = 0.15;
 
@@ -483,7 +514,7 @@ impl Cluster for AmgMbuxSuperscreen {
         let before = self.gear.gear();
         self.gear
             .update(s.gear, if over_shift { self.strobe_t } else { 0.0 }, dt);
-        if s.gear != before && self.gear.was_upshift() {
+        if s.gear != before && self.gear.was_upshift() && dt < RESUME_DT {
             self.since_upshift = 0.0;
         } else {
             self.since_upshift = (self.since_upshift + dt).min(PULSE_S * 2.0);
@@ -622,6 +653,8 @@ impl Cluster for AmgMbuxSuperscreen {
             || self.drive.rain > 0.0
             || !self.g_x.settled(self.g_x.value(), 1e-4)
             || !self.g_y.settled(self.g_y.value(), 1e-4)
+            || (self.felt - self.felt2).length() > 1e-4
+            || self.drive.trail.iter().any(|t| (*t - self.drive.g).length() > 1e-3)
     }
 }
 
@@ -629,11 +662,11 @@ impl AmgMbuxSuperscreen {
     /// The optional slab (the driver's choice): a near-black panel with a soft edge.
     fn draw_housing(&self, p: &mut Painter<'_>) {
         let rect = Rect::from_points(vec2(-718.0, -318.0), vec2(718.0, 238.0));
-        p.fill(&Shape::round_rect(rect, 18.0), Color::srgb8(6, 6, 8, 255));
+        p.fill(&Shape::round_rect(rect, 18.0), light(SLAB));
         p.fill(
             &Shape::round_rect(rect.inset(1.0), 17.0),
             Gradient::linear(vec2(0.0, rect.min.y), vec2(0.0, rect.max.y))
-                .stop(0.0, Color::srgb8(22, 22, 28, 255).fade(0.6))
+                .stop(0.0, light(SLAB_RIM).fade(0.6))
                 .stop(0.08, Color::TRANSPARENT),
         );
     }
@@ -666,9 +699,7 @@ impl AmgMbuxSuperscreen {
         let pivot = g.horizon_pivot();
         let warm = smoothstep(WARM_FROM, 1.0, d.fill);
         let level = SKY_LEVEL * (1.0 - (1.0 - RAIN_SKY) * d.rain);
-        let tint = Color::srgb8(255, 255, 255, 255)
-            .lerp(Color::srgb8(255, 196, 160, 255), warm * 0.7)
-            .intensity(level);
+        let tint = light(SKY_DAY).lerp(light(SKY_WARM), warm * 0.7).intensity(level);
         p.scoped(|p| {
             p.rotate_about(d.tilt, pivot);
             self.plates.draw_sky(p, g, window, d.scroll, tint);
@@ -772,7 +803,8 @@ impl AmgMbuxSuperscreen {
     /// Clips to the tube's circle (in the unrotated frame: call it before a lean).
     fn clip_tube(&self, p: &mut Painter<'_>) {
         let g = &self.geom;
-        let r = g.ring(RINGS - 1).1 + 2.0;
+        // The sky window's own radius, so the tube's content and the sky end on one circle.
+        let r = g.ring(RINGS - 1).1;
         p.clip(Rect::from_points(g.tunnel - vec2(r, r), g.tunnel + vec2(r, r)), r);
     }
 
@@ -787,7 +819,7 @@ impl AmgMbuxSuperscreen {
             self.plates.draw_road_glow(p, g, front, tint);
         }
         let half = |s: f32| g.floor_top_half + (g.floor_bottom_half - g.floor_top_half) * s * s;
-        let dash = Color::srgb8(200, 206, 214, 255);
+        let dash = light(LANE_PAINT);
         for i in 0..LANE_DASHES {
             let s0 = (i as f32 + 0.35 + d.lanes) / LANE_DASHES as f32;
             let s1 = (s0 + LANE_LEN / LANE_DASHES as f32).min(1.0);
@@ -819,7 +851,7 @@ impl AmgMbuxSuperscreen {
         if d.rain > 1e-3 {
             // Wet: the horizon's light mirrored in the water film, by Fresnel (n 1.333): strong
             // just under the horizon, almost nothing at the driver's feet.
-            let sheen = Color::srgb8(214, 210, 220, 255);
+            let sheen = light(WET_SHEEN);
             let mut wet = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom));
             for (i, t) in [0.0_f32, 0.05, 0.15, 0.35].into_iter().enumerate() {
                 let r = weather::wet_reflectance(span * t);
@@ -829,7 +861,7 @@ impl AmgMbuxSuperscreen {
             p.fill(&Shape::Polygon { points: &f }, wet);
         }
         let edge = Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-            .stop(0.0, Color::srgb8(230, 236, 244, 255).intensity(0.5 * (1.0 - d.brake)))
+            .stop(0.0, light(EDGE_PAINT).intensity(0.5 * (1.0 - d.brake)))
             .stop(0.62, Color::TRANSPARENT);
         p.fill(&Shape::line(f[0], f[3], 1.4), edge);
         p.fill(&Shape::line(f[1], f[2], 1.4), edge);
@@ -910,11 +942,11 @@ impl AmgMbuxSuperscreen {
                 )),
                 Gradient::linear(vec2(0.0, g.horizon - 14.0), vec2(0.0, g.horizon + 10.0))
                     .stop(0.0, Color::TRANSPARENT)
-                    .stop(0.6, Color::srgb8(255, 226, 206, 255).intensity(0.12))
+                    .stop(0.6, light(HAZE).intensity(0.12))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
-        let calm = Color::srgb8(255, 240, 228, 255).intensity(HORIZON_REST);
+        let calm = light(HORIZON_CALM).intensity(HORIZON_REST);
         let color = calm.lerp(pal.primary_text, d.brake);
         p.scoped(|p| {
             self.clip_tube(p);
@@ -970,7 +1002,7 @@ impl AmgMbuxSuperscreen {
             Rect::from_center_size(g.rpm + vec2(0.0, 14.0), vec2(170.0, 90.0)),
         ];
         let clear = |q: Vec2| keep_out.iter().any(|k| k.contains(q));
-        let ink = Color::srgb8(220, 230, 242, 255);
+        let ink = light(RAIN_LIGHT);
         for i in 0..DROPS {
             let Some(s) = self.rain.streak(i, d.vel.x, d.vel.y, r - 12.0) else {
                 continue;
@@ -1122,9 +1154,9 @@ impl AmgMbuxSuperscreen {
         p.fill(
             &Shape::circle(c, rw),
             Gradient::radial(c, rw)
-                .stop(0.0, Color::srgb8(6, 6, 8, 255))
-                .stop(0.85, Color::srgb8(10, 10, 14, 255))
-                .stop(1.0, Color::srgb8(22, 22, 28, 255)),
+                .stop(0.0, light(SLAB))
+                .stop(0.85, light(DIAL_MID))
+                .stop(1.0, light(SLAB_RIM)),
         );
         p.fill(&Shape::ring(c, rw, 1.4), static_ink(pal.roles.ink, STATIC_LUMA * 0.7));
         p.text(c - vec2(0.0, rw + g.title_dy), "Engine data", &title);
@@ -1181,7 +1213,7 @@ impl AmgMbuxSuperscreen {
         let g = &self.geom;
         let d = &self.drive;
         let window = d.fill >= 1.0 - SHIFT_WINDOW - 0.07;
-        if !(window || d.over_shift) {
+        if !(window || d.over_shift) || self.since_upshift < STRIP_QUIET_S {
             return;
         }
         let half = g.gear_cap * 0.42;

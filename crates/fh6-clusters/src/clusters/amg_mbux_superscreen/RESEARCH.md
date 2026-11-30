@@ -155,7 +155,7 @@ This is the dash's own data-driven idea for the rain. When you pull away the rai
 
 What follows for the draw plan:
 - A one-frame streak is too short to read as rain below about 60 mph. The eye and a camera both integrate over more than one frame, so the dash draws each streak over **3 frames of persistence** (1/20 s). That's 6 to 43 px median, and the 60 px cap only bites on the longest outliers above about 100 mph.
-- A drop lives 0.13 to 0.5 s, so to keep about 70 streaks on screen the fixed 72-slot array recycles a slot as soon as its streak leaves the circle. That spawns about 140 per second at 10 mph and about 550 per second at 200 mph. No allocation: it's the same array with a new seed per slot.
+- A drop lives 0.13 to 0.5 s, so to keep about 70 streaks on screen the fixed slot array (72 in this plan; 140 as built, `rain::DROPS`) recycles a slot as soon as its streak leaves the circle. That spawns about 140 per second at 10 mph and about 550 per second at 200 mph. No allocation: it's the same array with a new seed per slot.
 - Each slot's phase advances by real projection (z falls by v·dt, the head is at f·(x, y)/z). It is not a fixed screen speed, so near-edge streaks accelerate the way real ones do, and the fan matches the source-elevation table above.
 
 **Wet road: darker, and a mirror near the horizon.**
@@ -263,6 +263,34 @@ TJX on the v4/v5 render and boards: "this looks like the temu version", "speak t
 - **The car's logo:** painted on the road, glossier when wet.
 
 **Cost (GPU probe on the 3070 Ti, sequence p50 0.72 ms for v4):** bloom with the crescent-glow polygons 0.17 ms, sky window 0.13, stage 0.09, rings 0.09, scales and widgets 0.09, assembly ×2 0.08, crescents 0.03. v6 bakes the walls and the crescents' glow into luminance plates. It reveals the lit-wall plate with one circle per rpm instead of 36 ring quads, drops the light-swing copies, and bakes the stage.
+
+## As shipped (v6 final, 30 Nov): the changes and the match table brought up to date
+
+The numbered changes above and the match table describe the v3 build. The shipped v6 (review rounds 5 to 11, TJX's "Keep refining", "Crescent depth pass" and "Go to merge") differs as follows; where this list and an earlier line disagree, this list holds.
+
+- **Change 1 (flashing):** there is no 14-segment strip. The limiter cue is TJX's: the rings lit far to near as the rev counter, the road glowing from the horizon toward the driver near the limiter and steady on it, and only two thin strips strobe (the 4 px horizon line in the tube, the 6 px strip under the gear), at 10 Hz on the strobe's own clock, a 2 Hz breath in reduced flash. The rpm figure stays white on the limiter with a steady red underline.
+- **Change 6 (gear):** the gear stays where the real selector is, bottom right, large (cap 112 at (604, 121)) with the upright `M` before it; the tunnel's vanishing disc shows the sky.
+- **Change 7 (crescents):** the crescents do not fill. They are glossy red lenses (a halftone body shaded like a rounded section lit from the tunnel, a soft core and a lit 2 px outer rim, `crescent_hot`) whose light follows the throttle from 0.8 to 1.0; the tunnel's 12 rings are the rev counter (TJX, 29 Nov: "the tunnel could be the rev limiter").
+- **Change 8 (type):** speed at the top, cap 62; rpm in the road, cap 50, held by 100 with a dim static "00"; both Barlow Semi Condensed 500, slanted; gear cap 112.
+
+| # | Feature of the real display | As shipped | Match |
+|---|---|---|---|
+| 1 | Three zones | G-Force at x −500, the tube at the centre, Engine data at x 500 | matched |
+| 2 | Two tapered red crescents | r 300 round (0, −36), 76 px at 9 and 3 o'clock, lunes to points over ±60°, glossy halftone lenses | matched, lit by throttle (change 7) |
+| 3 | Luminous red halftone tunnel to a glowing far disc | 12 Blender ribs and halftone wall plates to the near ring r 202, lit far to near with rpm; the far disc is the dusk sky (TJS: "Just don't lose the clouds") | matched, the disc changed |
+| 4 | Dark floor holding the rpm | The Blender road in the prebuild's wet asphalt, its fade to black inside the tube, the rpm on a dark pool, the car's logo painted on the road | matched |
+| 5 | Torque and power arcs | Arcs outside the crescents, rim hairline and ticks, numerals inside, the scales' full value grows with the car (400 and 600 to start, steps of 200) | close: zero at the bottom (no recuperation in the telemetry) |
+| 6 | Thin speed at the top | Speed at the top of the tube on a dark pool, its unit under it | matched |
+| 7 | Bottom row, selector | The logo on the road; bottom right `M` and the gear | changed (changes 3, 6, 9) |
+| 8 | G-Force, Engine data | G-Force dish with rings, crosshair and the felt-force dot (two 60 ms poles, then the gBall spring); Engine data a 270° boost dial −15 to 30 psi | matched; boost replaces oil (change 9) |
+| 9 | One red on black | The `amgMbux` palette; static parts at or under 0.20 luminance | matched |
+| 10 | Light slanted grotesque | Barlow Semi Condensed 500 slanted for speed and rpm, the gear upright | close (change 5) |
+
+**Five shipped goldens (benchmark notes).** Gt7HoodPro and BoschDdu set the bar for rendered hardware under live data, kept dim so the data leads; LiquidGlass for light living under a material; PorscheAnalog for a physical rim and ticks; RetroCyber for a single accent on black. This dash takes the first: Blender hardware (ribs, road, lens) and CPU light plates under vector data, with the red as light, not paint.
+
+**Reuse inventory (KPR).** Kit: `Painter` shapes and gradients, `ImagePaint` tints, `LayerOptions::bloom`, `HeroGear`, `Hysteresis`, `Spring` (tokens' gBall), `Strobe`, `logo::draw`. Shared clusters code: `bezel::level_alpha` and `over_clear`, `housing::shown`, `common::gball::felt_force`, `common::race::format_fixed`, `crate::weather::mode`. Prebuild: the wet-asphalt albedo, normal and roughness masters, the water-bead sprites. Bespoke: the SDXL sky, the Blender assembly and lens (bpy as Rust strings in the recipe), seven CPU light plates (`plates.rs`).
+
+**Sibling uniqueness ("keep both tunnels").** VisionSpatialGlass also has a tunnel: a glass tube of light rings over OLED black, read through sapphire. This one is a sky seen through a red halftone tube with a road, painted logo and weather. AmgMbuxSupersport (electric blue, its own layout) and AmgOneF1 (the F1 wheel display) share the AMG notes above but no part of this layout.
 
 ## Gaps (not guessed)
 
