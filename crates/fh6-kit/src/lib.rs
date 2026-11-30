@@ -26,6 +26,7 @@ pub mod cluster;
 pub mod color;
 mod family;
 pub mod fluid;
+pub(crate) mod glyph_overlap;
 pub mod images;
 mod kit;
 pub mod logo;
@@ -38,6 +39,7 @@ mod painter;
 pub mod palette;
 pub mod particles;
 pub mod perspective;
+mod pool;
 mod renderer;
 mod scene;
 pub mod scrim;
@@ -47,10 +49,10 @@ pub mod testing;
 pub mod text;
 pub mod tokens;
 
-pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, Tween};
+pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
-    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, PowerUnit, Setup, SignalSmoother, Signals,
-    SpeedUnit, View,
+    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, LogoZone, PowerUnit, Setup, SignalSmoother,
+    Signals, SpeedUnit, View,
 };
 pub use color::Color;
 pub use family::Family;
@@ -58,12 +60,14 @@ pub use images::Images;
 pub use kit::{Kit, KitError};
 pub use math::{deg, vec2, Affine, Rect, Vec2};
 pub use paint::{
-    BlendMode, Environment, Glass, Gradient, GradientKind, ImageId, ImagePaint, ImageWrap, OpticalGlass, Paint,
-    Refraction, Ripple, Spread, Stop, LIGHT_REST_AZIMUTH,
+    BlendMode, Brushed, Environment, Glass, Gradient, GradientKind, Grooves, ImageId, ImagePaint, ImageWrap,
+    OpticalGlass, Paint, PlaneWave, Refraction, RingLight, Ripple, Spread, StandingWaves, Stop, LIGHT_REST_AZIMUTH,
+    MAX_STANDING_WAVES,
 };
 pub use painter::Painter;
 pub use palette::{Palette, PaletteSource};
-pub use renderer::FrameStats;
+pub use pool::{Pool, MAX_POOLS};
+pub use renderer::{FrameStats, GpuPassKind, GpuPassTime};
 pub use scene::{Backdrop, Bloom, LayerOptions, Scene};
 pub use shape::{
     Axis, Cap, Dome, Glow, Outline, Piece, Radii, SegmentedBar, Shadow, Shape, Stroke, StrokeAlign, StrokeUnit,

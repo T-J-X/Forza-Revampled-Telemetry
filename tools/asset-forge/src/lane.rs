@@ -1,7 +1,8 @@
 //! GPU lanes, each with its lock files next to the tools (`SKILLS.md`, section 5). `local` is
-//! this PC's card and runs one job at a time (`gpu.lock`). `cloud` is the rented pod driven by
-//! [`crate::cloud`] and runs up to two at a time, one for each of its lock files
-//! (`gpu-cloud.lock`, `gpu-cloud-2.lock`). This module also finds the Google Drive masters folder
+//! this PC's card and runs one job at a time (`gpu.lock`). `cloud` is the pool of rented pods
+//! driven by [`crate::cloud`]: up to five pods with two seats each, so up to ten jobs at a time,
+//! one for each of its lock files (`gpu-cloud.lock`, then `gpu-cloud-2.lock` to
+//! `gpu-cloud-10.lock`). This module also finds the Google Drive masters folder
 //! and copies a job's 4K outputs into it when a run asks for that with `--masters`.
 use crate::error::{io_err, tool_err, ForgeError, Result};
 use std::path::{Path, PathBuf};
@@ -49,9 +50,26 @@ impl Lane {
     pub fn lock_names(self) -> &'static [&'static str] {
         match self {
             Self::Local => &["gpu.lock"],
-            Self::Cloud => &["gpu-cloud.lock", "gpu-cloud-2.lock"],
+            Self::Cloud => &[
+                "gpu-cloud.lock",
+                "gpu-cloud-2.lock",
+                "gpu-cloud-3.lock",
+                "gpu-cloud-4.lock",
+                "gpu-cloud-5.lock",
+                "gpu-cloud-6.lock",
+                "gpu-cloud-7.lock",
+                "gpu-cloud-8.lock",
+                "gpu-cloud-9.lock",
+                "gpu-cloud-10.lock",
+            ],
         }
     }
+}
+
+/// The lock file `gpu-lock` holds for this run: it names it in `GPU_LOCK_SLOT` for the command it
+/// runs. `None` for a lock taken by hand, or by `take`.
+fn own_slot() -> Option<String> {
+    std::env::var("GPU_LOCK_SLOT").ok().map(|slot| slot.trim().to_owned())
 }
 
 /// A lane's lock file as the threads write it: `thread:`, `started:` and `job:` lines.
@@ -85,10 +103,21 @@ impl Lock {
         lock
     }
 
-    /// The lane's lock, or `None` when nobody holds it. When two threads hold the cloud lane's
-    /// two lock files, their names are joined with ` + `.
+    /// The lane's lock, or `None` when nobody holds it. A run that `gpu-lock` started reads the
+    /// one lock file it holds; otherwise, when several threads hold the lane's lock files, their
+    /// names are joined with ` + `.
     #[must_use]
     pub fn read(tools: &Path, lane: Lane) -> Option<Self> {
+        Self::read_with(tools, lane, own_slot().as_deref())
+    }
+
+    /// [`Lock::read`] with this run's own lock file (`own`) passed in.
+    fn read_with(tools: &Path, lane: Lane, own: Option<&str>) -> Option<Self> {
+        if let Some(name) = own.filter(|own| lane.lock_names().contains(own)) {
+            if let Ok(text) = std::fs::read_to_string(tools.join(name)) {
+                return Some(Self::parse(&text));
+            }
+        }
         let held: Vec<Self> = lane
             .lock_names()
             .iter()
@@ -120,9 +149,10 @@ impl Lock {
             tool_err(
                 lane.name(),
                 format!(
-                    "the {} lane is not locked. Take {} first (SKILLS.md, section 5), and release it when the job ends",
+                    "the {} lane is not locked: no {} is held. Queue the job with gpu-lock, which holds the lock while it runs: `gpu-lock run --lane {} --thread <name> --job <what> -- <this command>` (SKILLS.md, section 5)",
                     lane.name(),
-                    files.join(" or ")
+                    files.join(" or "),
+                    lane.name()
                 ),
             )
         })
@@ -242,6 +272,55 @@ pub fn sink_images(masters: &Path, names: &[String], images: &[Vec<u8>]) -> Resu
     Ok(written)
 }
 
+/// Writes a `<job>_<stem>_preview.png` (at most 1024 px wide, flattened on black) for every
+/// master into `dir`, and into the Drive masters folder `sub` when it is mounted (the tracker
+/// shows them). `<job>` is the master's folder name. Returns how many were written.
+pub fn write_previews(masters: &[(PathBuf, String)], dir: &Path, sub: &str) -> Result<usize> {
+    use crate::img::{self, Img};
+    let drive = masters_dir(sub).ok();
+    let mut n = 0;
+    for (path, _) in masters {
+        let src = match img::load(path) {
+            Ok(src) => src,
+            Err(e) => {
+                eprintln!("  preview of {} skipped: {e}", path.display());
+                continue;
+            }
+        };
+        let scale = (1024.0 / src.w.max(1) as f32).min(1.0);
+        let (w, h) = (
+            ((src.w as f32 * scale).round() as usize).max(1),
+            ((src.h as f32 * scale).round() as usize).max(1),
+        );
+        let small = src.resize(w, h, false);
+        let flat = Img::from_fn(w, h, 3, |x, y| {
+            let a = if small.c > 3 { small.get(x, y, 3) } else { 1.0 };
+            [
+                small.get(x, y, 0) * a,
+                small.get(x, y, 1) * a,
+                small.get(x, y, 2) * a,
+                1.0,
+            ]
+        });
+        let stem = path
+            .file_stem()
+            .map_or_else(|| "master".into(), |s| s.to_string_lossy().to_string());
+        let job = path
+            .parent()
+            .and_then(Path::file_name)
+            .map_or_else(String::new, |s| format!("{}_", s.to_string_lossy()));
+        let name = format!("{job}{stem}_preview.png");
+        img::save_png(&flat, &dir.join(&name), false, true)?;
+        if let Some(d) = &drive {
+            if let Err(e) = std::fs::copy(dir.join(&name), d.join(&name)) {
+                eprintln!("  preview {name} not copied to Drive: {e}");
+            }
+        }
+        n += 1;
+    }
+    Ok(n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,7 +336,46 @@ mod tests {
     #[test]
     fn each_lane_has_its_own_lock_files() {
         assert_eq!(Lane::Local.lock_names(), ["gpu.lock"]);
-        assert_eq!(Lane::Cloud.lock_names(), ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
+        assert_eq!(Lane::Cloud.lock_names().len(), 10);
+        assert_eq!(Lane::Cloud.lock_names()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
+        assert_eq!(Lane::Cloud.lock_names()[5], "gpu-cloud-6.lock");
+        assert_eq!(Lane::Cloud.lock_names()[9], "gpu-cloud-10.lock");
+        // Two lock files for each pod the pool may run.
+        assert_eq!(
+            Lane::Cloud.lock_names().len(),
+            crate::cloud::MAX_PODS as usize * crate::cloud::SEATS_PER_POD
+        );
+    }
+
+    #[test]
+    fn a_run_that_gpu_lock_started_reads_its_own_lock_file() {
+        let dir = std::env::temp_dir().join(format!("forge_lane_own_slot_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("gpu-cloud.lock"),
+            "thread: A
+started: t1
+job: a
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("gpu-cloud-4.lock"),
+            "thread: B
+started: t2
+job: b
+",
+        )
+        .unwrap();
+        let own = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-4.lock")).unwrap();
+        assert_eq!((own.thread.as_str(), own.job.as_str()), ("B", "b"));
+        // A slot of another lane, or one that is not held, falls back to every holder.
+        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu.lock")).unwrap();
+        assert_eq!(all.thread, "A + B");
+        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-10.lock")).unwrap();
+        assert_eq!(all.thread, "A + B");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

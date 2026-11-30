@@ -6,7 +6,7 @@
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, ClusterTheme, ColorMode, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -124,6 +124,10 @@ pub enum RowId {
     EditView,
     /// The cluster carousel for the edited view.
     Cluster,
+    /// The edited view's dash draws its housing (shown only for a dash that has one).
+    Housing,
+    /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
+    Weather,
     /// mph / km/h.
     SpeedUnit,
     /// kW / hp.
@@ -156,6 +160,8 @@ pub enum RowId {
     Font,
     /// Logo zone.
     ShowLogo,
+    /// What the logo zone shows: brand, custom name, or both (shown while the logo is on).
+    LogoZone,
     /// Custom name (opens the keyboard).
     CustomName,
     /// Cockpit FOV.
@@ -251,8 +257,8 @@ const SHIFT: SliderSpec = SliderSpec::new(80.0, 100.0, 1.0, 0, "%");
 const HUE: SliderSpec = SliderSpec::new(0.0, 358.0, 2.0, 0, "°");
 const SAT: SliderSpec = SliderSpec::new(0.0, 100.0, 2.0, 0, "%");
 const VAL: SliderSpec = SliderSpec::new(10.0, 100.0, 2.0, 0, "%");
-const SEAT: SliderSpec = SliderSpec::new(-100.0, 50.0, 1.0, 0, " mm");
-const WHEEL: SliderSpec = SliderSpec::new(-80.0, 20.0, 1.0, 0, " mm");
+pub(crate) const SEAT: SliderSpec = SliderSpec::new(-100.0, 50.0, 1.0, 0, " mm");
+pub(crate) const WHEEL: SliderSpec = SliderSpec::new(-80.0, 20.0, 1.0, 0, " mm");
 const HEIGHT: SliderSpec = SliderSpec::new(-240.0, 240.0, 4.0, 0, " px");
 const SCALE: SliderSpec = SliderSpec::new(70.0, 140.0, 1.0, 0, "%");
 const HOLD: SliderSpec = SliderSpec::new(200.0, 1000.0, 50.0, 0, " ms");
@@ -444,9 +450,16 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
     let mut r = RowList::new();
     match tab {
         Tab::Cluster => {
+            r.push(RowId::EditView);
+            r.push(RowId::Cluster);
+            let theme = theme_for_view(ctx.cfg, ctx.edit.view);
+            if fh6_clusters::housing::has_housing(theme) {
+                r.push(RowId::Housing);
+            }
+            if fh6_clusters::weather::supported(theme) {
+                r.push(RowId::Weather);
+            }
             for id in [
-                RowId::EditView,
-                RowId::Cluster,
                 RowId::SpeedUnit,
                 RowId::PowerUnit,
                 RowId::ShiftPoint,
@@ -480,6 +493,9 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
         Tab::Type => {
             r.push(RowId::Font);
             r.push(RowId::ShowLogo);
+            if ctx.cfg.show_logo {
+                r.push(RowId::LogoZone);
+            }
             r.push(RowId::CustomName);
         }
         Tab::Fit => {
@@ -518,13 +534,15 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
 pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
     match row {
         RowId::EditView
+        | RowId::Weather
         | RowId::SpeedUnit
         | RowId::PowerUnit
         | RowId::LimiterStyle
         | RowId::ColourMode
         | RowId::ColourRole
         | RowId::Preset
-        | RowId::Font => RowKind::Choice,
+        | RowId::Font
+        | RowId::LogoZone => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
         RowId::ShiftPoint => RowKind::Slider(SHIFT),
         RowId::Hue => RowKind::Slider(HUE),
@@ -543,6 +561,7 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         RowId::PaletteLock
         | RowId::GlassRefraction
         | RowId::ShowLogo
+        | RowId::Housing
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
@@ -557,6 +576,8 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     match row {
         RowId::EditView => "Edit view",
         RowId::Cluster => "Cluster",
+        RowId::Housing => "Housing",
+        RowId::Weather => "Weather",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
         RowId::ShiftPoint => "Shift point",
@@ -573,6 +594,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::GlassRefraction => "Glass refraction",
         RowId::Font => "Font",
         RowId::ShowLogo => "Logo",
+        RowId::LogoZone => "Logo shows",
         RowId::CustomName => "Custom name",
         RowId::FovCockpit => "Cockpit FOV",
         RowId::FovHood => "Hood FOV",
@@ -582,7 +604,10 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
-        RowId::Scrim(i) => fit.scrim_rows().get(usize::from(i)).map_or("Dash blocker", |f| f.label),
+        RowId::Scrim(i) => fit
+            .scrim_rows()
+            .get(usize::from(i))
+            .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
@@ -591,21 +616,20 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     }
 }
 
-/// The section heading a row starts, if any (caps, drawn above it).
+/// The section heading a row starts, if any (drawn above it, in sentence case as shown).
 #[must_use]
 pub fn section(row: RowId) -> Option<&'static str> {
     Some(match row {
-        RowId::EditView => "CLUSTER",
-        RowId::SpeedUnit => "READOUTS",
-        RowId::ColourMode => "PALETTE",
-        RowId::GlassRefraction => "MATERIAL",
-        RowId::Font => "TYPE",
-        RowId::FovCockpit => "FIELD OF VIEW",
-        RowId::SeatHeight => "DRIVING POSITION",
-        RowId::ClusterHeight => "CLUSTER",
-        RowId::Scrim(0) => "DASH BLOCKER",
+        RowId::SpeedUnit => "Readouts",
+        RowId::ColourMode => "Palette",
+        RowId::GlassRefraction => "Material",
+        RowId::Font => "Type",
+        RowId::FovCockpit => "Field of view",
+        RowId::SeatHeight => "Driving position",
+        RowId::ClusterHeight => "Cluster",
+        RowId::Scrim(0) => "Dash blocker",
         RowId::OsdButton => "OSD",
-        RowId::Stats => "OVERLAY",
+        RowId::Stats => "Overlay",
         _ => return None,
     })
 }
@@ -634,17 +658,21 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
     Some(match row {
         RowId::EditView => "The live view follows the view you edit",
         RowId::Cluster => "Left and right browse every cluster",
+        RowId::Housing => "Off: the dash floats on black",
+        RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Where the shift lights reach the last stage",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
         RowId::GlassRefraction => "Lets the game show through glass clusters",
+        RowId::LogoZone => "Name and Brand + name show your custom name",
         RowId::CustomName => "Right opens the keyboard",
         RowId::CameraPatch => "Writes FOV and seat to the game's camera files",
         RowId::ClusterHeight => "Applies now, to the view you edit",
         RowId::ClusterScale => "Applies now",
         RowId::OsdButton => "Right, then hold the new button for 1 second",
+        RowId::HoldTime => "How long to hold the OSD button to open the menu",
         RowId::AutoPause => "Sends Esc when the OSD opens mid-race",
         _ => return None,
     })
@@ -787,9 +815,10 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 spec.unit
             )
         }
-        RowKind::Toggle => out.write_str(if toggle_value(row, cfg) { "On" } else { "Off" }),
+        RowKind::Toggle => out.write_str(if toggle_value(row, cfg, edit.view) { "On" } else { "Off" }),
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
+            RowId::Weather => out.write_str(cfg.weather().name()),
             RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
             RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
                 SpeedUnit::Mph => "mph",
@@ -808,6 +837,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             RowId::ColourRole => out.write_str(edit.colour_target.label()),
             RowId::Preset => out.write_str(PRESETS[edit.preset % PRESETS.len()].name),
             RowId::Font => out.write_str(cfg.cluster_font.as_deref().unwrap_or("Pack default")),
+            RowId::LogoZone => out.write_str(logo_zone_label(cfg.logo_zone)),
             RowId::CustomName => {
                 let n = cfg.custom_driver_name.trim();
                 out.write_str(if n.is_empty() { "None" } else { n })
@@ -824,10 +854,21 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
     };
 }
 
-/// The on/off state of a toggle row.
+/// The label of a logo zone option (the Logo shows row).
 #[must_use]
-pub fn toggle_value(row: RowId, cfg: &AppConfig) -> bool {
+pub fn logo_zone_label(zone: LogoZone) -> &'static str {
+    match zone {
+        LogoZone::Brand => "Brand",
+        LogoZone::Name => "Name",
+        LogoZone::Both => "Brand + name",
+    }
+}
+
+/// The on/off state of a toggle row; `view` is the view the Cluster rows edit.
+#[must_use]
+pub fn toggle_value(row: RowId, cfg: &AppConfig, view: View) -> bool {
     match row {
+        RowId::Housing => fh6_clusters::housing::shown(cfg, theme_for_view(cfg, view)),
         RowId::PaletteLock => cfg.palette_seed.is_some(),
         RowId::GlassRefraction => cfg.glass_refraction,
         RowId::ShowLogo => cfg.show_logo,
@@ -905,8 +946,9 @@ pub fn adjust(
             e
         }
         RowKind::Toggle => {
-            let on = !toggle_value(row, cfg);
+            let on = !toggle_value(row, cfg, edit.view);
             match row {
+                RowId::Housing => fh6_clusters::housing::set(cfg, theme_for_view(cfg, edit.view), on),
                 RowId::PaletteLock => cfg.palette_seed = on.then(|| new_seed(0)),
                 RowId::GlassRefraction => cfg.glass_refraction = on,
                 RowId::ShowLogo => cfg.show_logo = on,
@@ -919,7 +961,11 @@ pub fn adjust(
                 RowId::Stats => cfg.show_stats = on,
                 _ => return Effect::default(),
             }
-            Effect::CHANGED
+            Effect {
+                // The Logo shows row comes and goes with the logo.
+                rows: row == RowId::ShowLogo,
+                ..Effect::CHANGED
+            }
         }
         RowKind::Action => match row {
             _ if d < 0 => Effect::default(),
@@ -957,8 +1003,19 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             }
         }
         RowId::Cluster => {
-            let next = theme_step(theme_for_view(cfg, edit.view), d);
+            let before = theme_for_view(cfg, edit.view);
+            let next = theme_step(before, d);
             set_theme_for_view(cfg, edit.view, next);
+            Effect {
+                changed: true,
+                // The Housing and Weather rows come and go with the dash.
+                rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
+                    || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next),
+                ..Effect::default()
+            }
+        }
+        RowId::Weather => {
+            cfg.weather = cfg.weather().step(d);
             Effect::CHANGED
         }
         RowId::SpeedUnit => {
@@ -977,6 +1034,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         }
         RowId::LimiterStyle => {
             cfg.reduced_flash = !cfg.reduced_flash;
+            Effect::CHANGED
+        }
+        RowId::LogoZone => {
+            cfg.logo_zone = cfg.logo_zone.step(d);
             Effect::CHANGED
         }
         RowId::ColourMode => {
@@ -1032,6 +1093,7 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
 mod tests {
     use super::*;
     use crate::fit::ConfigOnlyFit;
+    use fh6_core::WeatherMode;
 
     fn ctx<'a>(cfg: &'a AppConfig, edit: &'a EditState) -> Ctx<'a> {
         Ctx {
@@ -1075,6 +1137,141 @@ mod tests {
         let mut line = Line::new();
         format_value(RowId::ClusterHeight, ctx(&cfg, &edit), &mut line);
         assert_eq!(line.as_str(), "-4 px");
+    }
+
+    #[test]
+    fn weather_row_shows_for_a_dash_with_weather_and_steps_the_global_choice() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Weather)
+        };
+        cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
+        assert!(!has_row(&cfg, &edit), "no weather, no row");
+
+        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.rows, "the row list changes with the dash");
+        assert!(has_row(&cfg, &edit));
+        let order = rows(Tab::Cluster, ctx(&cfg, &edit));
+        let at = |id| order.as_slice().iter().position(|r| *r == id);
+        assert_eq!(at(RowId::Weather), at(RowId::Housing).map(|i| i + 1), "after Housing");
+
+        let mut line = Line::new();
+        format_value(RowId::Weather, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Auto");
+        let e = adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && !e.rows);
+        assert_eq!(cfg.weather(), WeatherMode::Clear);
+        adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        format_value(RowId::Weather, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Rain");
+        adjust(RowId::Weather, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.weather(), WeatherMode::Auto, "wraps");
+        adjust(RowId::Weather, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "left steps back");
+        assert_eq!(label(RowId::Weather, &fit), "Weather");
+        assert_eq!(kind(RowId::Weather, &fit), RowKind::Choice);
+        assert!(help(RowId::Weather, &edit).is_some());
+    }
+
+    #[test]
+    fn weather_row_hides_when_cluster_or_view_lacks_weather_while_choice_persists() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Weather)
+        };
+
+        cfg.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+        cfg.weather = WeatherMode::Rain;
+        assert!(has_row(&cfg, &edit));
+
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_ne!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.rows, "stepping away from Superscreen removes the Weather row");
+        assert!(!has_row(&cfg, &edit));
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice is unchanged");
+
+        cfg.cockpit_hud_style = ClusterTheme::AmgMbuxSuperscreen;
+        assert!(has_row(&cfg, &edit));
+
+        let e = adjust(RowId::EditView, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(edit.view, View::Hood);
+        assert!(e.rows, "switching to Hood view updates rows");
+        assert!(!has_row(&cfg, &edit), "Hood dash lacks weather, row hidden");
+        assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice remains unchanged");
+    }
+
+    #[test]
+    fn housing_row_follows_the_edited_dash_and_toggles_its_choice() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let has_row = |cfg: &AppConfig, edit: &EditState| {
+            rows(
+                Tab::Cluster,
+                Ctx {
+                    cfg,
+                    edit,
+                    fit: &ConfigOnlyFit,
+                },
+            )
+            .as_slice()
+            .contains(&RowId::Housing)
+        };
+        cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
+        assert!(!has_row(&cfg, &edit), "no housing, no row");
+
+        // Gt7HoodPro (index 7) steps to AmgMbuxSuperscreen (index 8): the row appears.
+        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
+        assert!(e.changed && e.rows, "the row list changes with the dash");
+        assert!(has_row(&cfg, &edit));
+        assert!(!toggle_value(RowId::Housing, &cfg, edit.view), "MBUX: off by default");
+        let mut line = Line::new();
+        format_value(RowId::Housing, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Off");
+
+        let e = adjust(RowId::Housing, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed);
+        assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true));
+        assert!(toggle_value(RowId::Housing, &cfg, edit.view));
+
+        // The hood view edits its own dash.
+        edit.view = View::Hood;
+        cfg.bonnet_hud_style = ClusterTheme::ValkyrieLmp1;
+        assert!(
+            toggle_value(RowId::Housing, &cfg, edit.view),
+            "ValkyrieLmp1: on by default"
+        );
+        adjust(RowId::Housing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
+        assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
+        assert_eq!(label(RowId::Housing, &fit), "Housing");
+        assert_eq!(kind(RowId::Housing, &fit), RowKind::Toggle);
     }
 
     #[test]
@@ -1141,7 +1338,7 @@ mod tests {
         assert_eq!(saved_and_loaded(&cfg), cfg);
 
         // The camera patch switch drives the notice under the camera rows.
-        assert!(!toggle_value(RowId::CameraPatch, &cfg), "off by default");
+        assert!(!toggle_value(RowId::CameraPatch, &cfg, View::Cockpit), "off by default");
         adjust(RowId::FovCockpit, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(help(RowId::FovCockpit, &edit), Some(CameraApply::PatchOff.notice()));
         assert!(adjust(RowId::CameraPatch, 1, 1, &mut cfg, &mut edit, &mut fit).changed);
@@ -1198,7 +1395,7 @@ mod tests {
         adjust(RowId::ColourMode, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.color_mode, ColorMode::Random);
         adjust(RowId::Reroll, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert!(toggle_value(RowId::PaletteLock, &cfg));
+        assert!(toggle_value(RowId::PaletteLock, &cfg, View::Cockpit));
         adjust(RowId::PaletteLock, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.palette_seed, None);
         // A config in Brand mode shows as Factory, and stepping from it leaves Brand.
@@ -1224,6 +1421,48 @@ mod tests {
         assert_eq!(cfg.cluster_font.as_deref(), Some("Saira Condensed"));
         adjust(RowId::Font, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cluster_font, None);
+    }
+
+    #[test]
+    fn the_logo_shows_row_steps_brand_name_both_and_goes_with_the_logo() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let mut line = Line::new();
+        let type_rows = |cfg: &AppConfig, edit: &EditState| rows(Tab::Type, ctx(cfg, edit)).as_slice().to_vec();
+        assert_eq!(
+            type_rows(&cfg, &edit),
+            [RowId::Font, RowId::ShowLogo, RowId::LogoZone, RowId::CustomName],
+            "next to Custom name, under the Logo switch"
+        );
+        assert_eq!(kind(RowId::LogoZone, &fit), RowKind::Choice);
+        assert_eq!(label(RowId::LogoZone, &fit), "Logo shows");
+        assert!(help(RowId::LogoZone, &edit).is_some());
+        for (dir, zone, shown) in [
+            (1, LogoZone::Name, "Name"),
+            (1, LogoZone::Both, "Brand + name"),
+            (1, LogoZone::Brand, "Brand"),
+            (-1, LogoZone::Both, "Brand + name"),
+        ] {
+            let e = adjust(RowId::LogoZone, dir, 1, &mut cfg, &mut edit, &mut fit);
+            assert!(
+                e.changed && !e.rows && !e.keyboard,
+                "a config change the live view follows"
+            );
+            assert_eq!(cfg.logo_zone, zone);
+            format_value(RowId::LogoZone, ctx(&cfg, &edit), &mut line);
+            assert_eq!(line.as_str(), shown);
+        }
+        // Switching the logo off takes the row away (and back).
+        let e = adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && e.rows);
+        assert_eq!(
+            type_rows(&cfg, &edit),
+            [RowId::Font, RowId::ShowLogo, RowId::CustomName]
+        );
+        assert_eq!(cfg.logo_zone, LogoZone::Both, "the choice is kept");
+        assert!(adjust(RowId::ShowLogo, 1, 1, &mut cfg, &mut edit, &mut fit).rows);
+        assert!(type_rows(&cfg, &edit).contains(&RowId::LogoZone));
     }
 
     #[test]
