@@ -1078,7 +1078,7 @@ mod tests {
         // The turn: half a pitch (30°) anticlockwise from straight up.
         let a = (c0 - COCKPIT.center).y.atan2((c0 - COCKPIT.center).x).to_degrees();
         assert!((a - (-120.0)).abs() < 1e-3, "{a}");
-        for (f, want) in [(0.0, 110.0), (0.5, 165.0), (1.0, 220.0)] {
+        for (f, want) in [(0.0, R), (0.5, 1.5 * R), (1.0, 2.0 * R)] {
             let reach = centers(6, f)
                 .iter()
                 .map(|c| (*c - COCKPIT.center).length() + R)
