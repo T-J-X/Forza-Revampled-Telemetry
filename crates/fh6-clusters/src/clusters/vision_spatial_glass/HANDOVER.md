@@ -270,6 +270,19 @@ cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings   Finis
 rustfmt --edition 2021 --check (the module and the recipe)   ok
 ```
 
+### Goldens
+TJX chose where goldens are made: "Cloud lavapipe only" (29 Nov), then, when no cloud session could start from the PC, "WSL lavapipe here" and "Yes, restart it" (30 Nov), and "Merge PR #76 now" (each relayed by the coordinator). None is written on the RTX card, where `golden_images` only renders. This dash's four goldens replace its scaffold set (4912480) and were made with `docs/goldens.md`'s recipe, under the gpu-lock `build` lane (job "lavapipe goldens vision_spatial_glass"), with the local Vulkan switch undone before the commit:
+```
+write 1 (09:43 UTC)  image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))
+                     test result: ok. 1 passed; 0 failed
+check 1 (09:46 UTC)  image goldens: Check on llvmpipe ...  test result: ok. 1 passed; 0 failed
+check 2 (09:47 UTC)  image goldens: Check on llvmpipe ...  test result: ok. 1 passed; 0 failed
+no *.actual.png left
+write 2 (09:48 UTC)  sha256sum -c against write 1: all four OK (byte-identical)
+```
+Each golden was opened (`review/final/goldens.png`): the four states read as the renders do (idle, cruise with the ribbons, the limiter with every pod lit, the drift with the bead and caution arcs).
+
+
 | Line | Answer | Evidence |
 |---|---|---|
 | 1 | yes | the module reads no buttons (code review) |
