@@ -35,6 +35,7 @@ pub(super) struct Plates {
     walls_dim: Option<ImageId>,
     crescent_body: Option<ImageId>,
     crescent_pipe: Option<ImageId>,
+    crescent_hot: Option<ImageId>,
     crescent_glow: Option<ImageId>,
     road_glow: Option<ImageId>,
     dish: Option<ImageId>,
@@ -74,6 +75,8 @@ pub(super) struct CrescentLight {
     /// The inner light pipe's light (0..1, in the hot role) and its white share (the limiter).
     pub pipe: f32,
     pub pipe_white: f32,
+    /// The hot highlights' light (the outer rim and the core, in a light tint of the primary).
+    pub hot: f32,
     /// The soft glow into the black (0..1 of the primary).
     pub glow: f32,
 }
@@ -89,6 +92,7 @@ impl Plates {
             walls_dim: load(setup, "walls_dim.png"),
             crescent_body: load(setup, "crescent_body.png"),
             crescent_pipe: load(setup, "crescent_pipe.png"),
+            crescent_hot: load(setup, "crescent_hot.png"),
             crescent_glow: load(setup, "crescent_glow.png"),
             road_glow: load(setup, "road_glow.png"),
             dish: load(setup, "gforce_dish.png"),
@@ -263,6 +267,15 @@ impl Plates {
                         pipe.fade(light.pipe),
                     );
                 }
+                if let Some(image) = self.crescent_hot {
+                    tinted(
+                        p,
+                        &Shape::rect(g.crescent_rect),
+                        image,
+                        g.crescent_rect,
+                        primary.lerp(pal.roles.ink, 0.45).fade(light.hot),
+                    );
+                }
             });
         }
         if have {
@@ -374,6 +387,7 @@ pub(super) fn all_loaded(plates: &Plates) -> bool {
         plates.walls_dim,
         plates.crescent_body,
         plates.crescent_pipe,
+        plates.crescent_hot,
         plates.crescent_glow,
         plates.road_glow,
         plates.dish,

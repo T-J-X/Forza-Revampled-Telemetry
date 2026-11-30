@@ -566,11 +566,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 /// The v6 light plates (board v6), computed on the CPU from the board's light model.
 fn build_plates(ctx: &Ctx) -> Result<Vec<String>> {
     type Make = fn() -> Img;
-    let list: [(&str, Make, (f32, f32, usize, usize), &str); 7] = [
+    let list: [(&str, Make, (f32, f32, usize, usize), &str); 8] = [
         ("walls_lit.png", plates::walls_lit, plates::WALLS_RECT, "the tunnel walls lit: revealed far to near with the rpm, one circle per frame, tinted by the primary"),
         ("walls_dim.png", plates::walls_dim, plates::WALLS_RECT, "the tunnel walls unlit: a dim halftone in the primary"),
         ("crescent_body.png", plates::crescent_body, plates::CRESCENT_RECT, "the left crescent's lit body (mirrored for the right), tinted by the primary, its light following the throttle"),
         ("crescent_pipe.png", plates::crescent_pipe, plates::CRESCENT_RECT, "the crescents' inner light pipe, hot near the shift point and white on the limiter"),
+        ("crescent_hot.png", plates::crescent_hot, plates::CRESCENT_RECT, "the crescents' hot highlights: the lit outer rim and the core's peak, in a light tint of the primary"),
         ("crescent_glow.png", plates::crescent_glow, plates::GLOW_RECT, "the crescents' soft glow into the black, in the primary"),
         ("road_glow.png", plates::road_glow, plates::ROAD_RECT, "the road's light near the limiter, revealed from the horizon toward the driver"),
         ("gforce_dish.png", plates::gforce_dish, plates::DISH_RECT, "the G-Force widget's lit dish, in the primary"),

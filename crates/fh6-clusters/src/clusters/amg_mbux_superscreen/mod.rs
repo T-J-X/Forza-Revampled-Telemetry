@@ -120,6 +120,8 @@ const BRAKE_EDGE: f32 = 0.9;
 const CRESCENT_LIFT: f32 = 0.8;
 const CRESCENT_FULL: f32 = 1.0;
 const CRESCENT_TAU: f32 = 0.25;
+/// The crescents' hot highlights (outer rim and core) at full light.
+const CRESCENT_HOT: f32 = 0.85;
 /// The horizon line at rest (its light) and on the limiter (its height, local px).
 const HORIZON_REST: f32 = 0.22;
 const LIMITER_HORIZON: f32 = 3.0;
@@ -165,10 +167,12 @@ const BOOST_TICKS: u32 = 16;
 const G_RING: f32 = 1.5;
 const TRAIL: usize = 3;
 const TRAIL_TAU: f32 = 0.05;
-/// The felt force's smoothing before the G dot's spring (s).
-const G_SMOOTH: f32 = 0.08;
+/// The felt force's smoothing before the G dot's spring: two poles of this time constant (s).
+const G_SMOOTH: f32 = 0.06;
 /// Beads on the tube's glass in rain.
 const BEADS: usize = 24;
+/// The scale numerals' light (relative luminance).
+const SCALE_LUMA: f32 = 0.15;
 
 /// Fonts resolved once.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -279,6 +283,7 @@ pub struct AmgMbuxSuperscreen {
     /// The felt force, smoothed before the spring (a limiter cut's 10 Hz bumps never reach the
     /// dot).
     felt: Vec2,
+    felt2: Vec2,
     /// The G dot's trail (oldest first).
     trail: [Vec2; TRAIL],
     /// Seconds since the last upshift (the tunnel ring), large when none runs.
@@ -338,6 +343,7 @@ impl AmgMbuxSuperscreen {
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
             felt: Vec2::ZERO,
+            felt2: Vec2::ZERO,
             trail: [Vec2::ZERO; TRAIL],
             since_upshift: PULSE_S * 2.0,
             crescent: CRESCENT_LIFT,
@@ -489,8 +495,9 @@ impl Cluster for AmgMbuxSuperscreen {
         let kf = 1.0 - (-dt / G_SMOOTH).exp();
         if felt.is_finite() {
             self.felt += (felt - self.felt) * kf;
+            self.felt2 += (self.felt - self.felt2) * kf;
         }
-        let g = vec2(self.g_x.update(self.felt.x, dt), self.g_y.update(self.felt.y, dt));
+        let g = vec2(self.g_x.update(self.felt2.x, dt), self.g_y.update(self.felt2.y, dt));
         let k = 1.0 - (-dt / TRAIL_TAU).exp();
         let mut lead = g;
         for at in self.trail.iter_mut().rev() {
@@ -570,6 +577,8 @@ impl Cluster for AmgMbuxSuperscreen {
         // The tunnel and the road lean with the horizon (lateral G), so the sky and the road
         // never part in a wedge.
         p.scoped(|p| {
+            // Clipped to the tube before the lean, so nothing tilted ever crosses its rim.
+            self.clip_tube(p);
             p.rotate_about(self.drive.tilt, g.horizon_pivot());
             self.plates
                 .draw_walls_dim(p, g, pal.primary.fade(bezel::level_alpha(WALLS_DIM, self.housing)));
@@ -638,6 +647,7 @@ impl AmgMbuxSuperscreen {
             body: d.crescent,
             pipe: 0.30 + 0.70 * heat,
             pipe_white: if d.over_shift { 0.85 } else { 0.0 },
+            hot: CRESCENT_HOT * d.crescent,
             glow: (0.10 + 0.22 * heat) * d.crescent,
         }
     }
@@ -756,15 +766,14 @@ impl AmgMbuxSuperscreen {
     fn draw_road(&self, p: &mut Painter<'_>, pal: &Palette) {
         // Everything on the road stays inside the tube: no dash or edge stroke floats on the
         // black past its rim.
+        self.draw_road_inside(p, pal);
+    }
+
+    /// Clips to the tube's circle (in the unrotated frame: call it before a lean).
+    fn clip_tube(&self, p: &mut Painter<'_>) {
         let g = &self.geom;
-        let tube = g.ring(RINGS - 1).1;
-        p.scoped(|p| {
-            p.clip(
-                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
-                tube,
-            );
-            self.draw_road_inside(p, pal);
-        });
+        let r = g.ring(RINGS - 1).1 + 2.0;
+        p.clip(Rect::from_points(g.tunnel - vec2(r, r), g.tunnel + vec2(r, r)), r);
     }
 
     fn draw_road_inside(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -886,16 +895,13 @@ impl AmgMbuxSuperscreen {
         if d.over_shift {
             return;
         }
-        let half = g.ring(RINGS - 1).1 - 6.0;
+        // Wider than the tube, so a tilted band never ends square inside it.
+        let half = g.ring(RINGS - 1).1 + 60.0;
         // A soft haze along the horizon (no hard cut between the sky and the road), held low:
         // it never moves, so it stays under the static cap. It stays inside the tube's circle, so
         // a tilted band never ends square at the side.
-        let tube = g.ring(RINGS - 1).1;
         p.scoped(|p| {
-            p.clip(
-                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
-                tube,
-            );
+            self.clip_tube(p);
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
                 &Shape::rect(Rect::from_points(
@@ -911,6 +917,7 @@ impl AmgMbuxSuperscreen {
         let calm = Color::srgb8(255, 240, 228, 255).intensity(HORIZON_REST);
         let color = calm.lerp(pal.primary_text, d.brake);
         p.scoped(|p| {
+            self.clip_tube(p);
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
                 &Shape::rect(Rect::from_points(
@@ -929,10 +936,11 @@ impl AmgMbuxSuperscreen {
     fn draw_strobe_line(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
-        let half = g.ring(RINGS - 1).1 - 6.0;
+        let half = g.ring(RINGS - 1).1 + 60.0;
         let color = pal.shift.intensity(d.strobe_light);
         let h = LIMITER_HORIZON;
         p.scoped(|p| {
+            self.clip_tube(p);
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
                 &Shape::rect(Rect::from_points(
@@ -996,7 +1004,8 @@ impl AmgMbuxSuperscreen {
     fn draw_scales(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
         let r = &self.readouts;
-        let ink = static_ink(pal.roles.ink, STATIC_LUMA);
+        // The scale numerals sit a step under the other static type (well clear of the cap).
+        let ink = static_ink(pal.roles.ink, SCALE_LUMA);
         let mut num_style = TextStyle::new(self.faces.labels, g.scale_cap).paint(ink).tabular();
         num_style.slant = NUMERAL_SLANT;
         let unit_style = TextStyle::new(self.faces.labels, g.unit_cap)

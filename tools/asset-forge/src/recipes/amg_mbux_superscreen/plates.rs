@@ -357,9 +357,26 @@ pub(super) fn crescent_body() -> Img {
         // The highlight: a soft gradient about 14 px wide a third in from the inner edge, where
         // the crescent is wide, fading out toward the tips.
         let core = (-((d_in - 0.3 * w) / 8.5).powi(2)).exp() * sstep(8.0, 30.0, w);
-        // A thin bright edge (about 2 px) where the outer surface turns away.
-        let rim = (-(d_out / 1.2).powi(2)).exp() * 0.5;
-        ((body + core * 0.75 + rim) * along * cm).min(1.0)
+        // Peaks under 1 (no clamp, no flat top); the hot rim and the core's peak are their own
+        // plate in a lighter tint (`crescent_hot`).
+        ((body + core * 0.4) * along * cm).min(1.0)
+    })
+}
+
+/// The crescent's hot highlights: a 2 px light along the outer edge (the real display's lit rim)
+/// and the core's peak, a Gaussian a third in from the inner edge.
+#[must_use]
+pub(super) fn crescent_hot() -> Img {
+    plate(CRESCENT_RECT, 1.0, |x, y| {
+        let (cm, d_out, d_in, t) = lune(x, y);
+        if cm <= 0.0 {
+            return 0.0;
+        }
+        let w = (d_out + d_in).max(1e-3);
+        let along = 0.22 + 0.78 * (std::f32::consts::PI * t).sin().max(0.0).powf(0.9);
+        let rim = (-(d_out / 1.3).powi(2)).exp();
+        let core = (-((d_in - 0.3 * w) / 5.0).powi(2)).exp() * sstep(8.0, 30.0, w) * 0.18;
+        (rim.max(core) * along * cm).min(1.0)
     })
 }
 
