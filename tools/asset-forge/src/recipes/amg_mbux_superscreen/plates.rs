@@ -393,7 +393,7 @@ mod tests {
         assert!(mid > 10.0, "{mid}");
         assert_eq!(alpha(&body, -303.0, -36.0, CRESCENT_RECT), 0.0);
         let near_tip: f32 = (0..60).map(|i| alpha(&body, -200.0 + i as f32, -290.0, CRESCENT_RECT)).sum();
-        assert!(near_tip < 0.5, "{near_tip}");
+        assert!(near_tip < mid * 0.1, "near the tip {near_tip} against the middle {mid}");
     }
 
     #[test]

@@ -154,7 +154,7 @@ impl Geom {
         crescent_half: 1.047_198, // 60°
         ring_far: Vec2 { x: 0.0, y: -60.0 },
         ring_far_r: 64.0,
-        ring_inset: 14.0,
+        ring_inset: 22.0,
         horizon: -58.0,
         ceiling_fade: 90.0,
         ceiling_floor: 0.08,
