@@ -82,7 +82,7 @@ const NUMERAL_FAMILY: &str = "Barlow Semi Condensed";
 const GEAR_WEIGHT: u16 = 400;
 const NUMERAL_WEIGHT: u16 = 400;
 /// The rpm figure on the glowing road is heavier than the speed, so its strokes hold 4.5:1.
-const RPM_WEIGHT: u16 = 600;
+const RPM_WEIGHT: u16 = 500;
 const LABEL_WEIGHT: u16 = 500;
 /// The real display sets its figures in a slightly sloped face (synthetic slant).
 const NUMERAL_SLANT: f32 = 0.10;
@@ -121,7 +121,7 @@ const CRESCENT_LIFT: f32 = 0.8;
 const CRESCENT_FULL: f32 = 1.0;
 const CRESCENT_TAU: f32 = 0.25;
 /// The crescents' hot highlights (outer rim and core) at full light.
-const CRESCENT_HOT: f32 = 0.85;
+const CRESCENT_HOT: f32 = 0.80;
 /// The horizon line at rest (its light) and on the limiter (its height, local px).
 const HORIZON_REST: f32 = 0.22;
 const LIMITER_HORIZON: f32 = 3.0;

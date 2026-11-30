@@ -161,11 +161,12 @@ impl Plates {
     /// and road. The road then dissolves into the black before the tube's rim.
     pub fn draw_assembly(&self, p: &mut Painter<'_>, g: &Geom) {
         match self.assembly {
-            Some(image) => p.scoped(|p| {
-                let below = Rect::from_points(vec2(g.assembly_rect.min.x, g.horizon - 1.0), g.assembly_rect.max);
-                p.clip(below, 0.0);
-                p.fill(&Shape::rect(g.assembly_rect), ImagePaint::new(image, g.assembly_rect));
-            }),
+            // The plate is filled only below the horizon (a shape, not a clip: a clip inside the
+            // lean would stay level and drop the tube's circle).
+            Some(image) => {
+                let below = Rect::from_points(vec2(g.assembly_rect.min.x, g.horizon + 1.0), g.assembly_rect.max);
+                p.fill(&Shape::rect(below), ImagePaint::new(image, g.assembly_rect));
+            }
             None => fallback_tunnel(p, g),
         }
         // A little wider than the road, so the plate's own edge strips dissolve with it.
@@ -179,25 +180,19 @@ impl Plates {
             };
             vec2(q.x * 1.08 + q.x.signum() * 4.0, y)
         });
-        // The fade stays inside the tube (the plate is clear outside it, `trim_to_tube` in
-        // asset-forge): an opaque black pixel under the crescents' glow would show the glow
-        // several times too bright, with this polygon's straight edges (`bezel::over_clear`).
-        let tube = g.ring(RINGS - 1).1 + 8.0;
-        p.scoped(|p| {
-            p.clip(
-                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
-                tube,
-            );
-            p.fill(
-                &Shape::Polygon { points: &f },
-                Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
-                    .stop(0.0, Color::BLACK.with_alpha(0.15))
-                    .stop(0.35, Color::BLACK.with_alpha(0.5))
-                    .stop(0.8, Color::BLACK.with_alpha(0.98))
-                    // Fully black at the plate's end, so no faint edge of the plate shows (OLED).
-                    .stop(0.95, Color::BLACK),
-            );
-        });
+        // The caller clips to the tube before the lean (the plate is clear outside it too,
+        // `trim_to_tube` in asset-forge): an opaque black pixel under the crescents' glow would
+        // show the glow several times too bright, with this polygon's straight edges
+        // (`bezel::over_clear`).
+        p.fill(
+            &Shape::Polygon { points: &f },
+            Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
+                .stop(0.0, Color::BLACK.with_alpha(0.15))
+                .stop(0.35, Color::BLACK.with_alpha(0.5))
+                .stop(0.8, Color::BLACK.with_alpha(0.98))
+                // Fully black at the plate's end, so no faint edge of the plate shows (OLED).
+                .stop(0.95, Color::BLACK),
+        );
     }
 
     /// The road's light near the limiter, from the horizon down to `front` (local y), in `tint`:
