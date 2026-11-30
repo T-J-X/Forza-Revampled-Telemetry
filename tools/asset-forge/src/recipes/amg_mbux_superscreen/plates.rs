@@ -204,7 +204,9 @@ fn wall(x: f32, y: f32) -> (f32, f32) {
                 * (0.55 + 0.45 * (prof * 2.0).min(1.0))
                 * (1.0 - 0.72 * above * sstep(0.05, 0.45, el_r))
                 * 1.05
-                * sstep(NEAR_R + 4.0, NEAR_R - 22.0, rn);
+                * sstep(NEAR_R + 4.0, NEAR_R - 22.0, rn)
+                // No short stubs standing on the horizon: just above it the lit ribs fade in.
+                * (1.0 - above * (1.0 - sstep(HOR - 4.0, HOR - 18.0, y)));
         }
     }
     (lit, dim)
@@ -320,7 +322,7 @@ pub(super) fn crescent_glow() -> Img {
     let body = plate(GLOW_RECT, 1.0, |x, y| {
         let (cm, d_out, _, t) = lune(x, y);
         let along = 0.22 + 0.78 * (std::f32::consts::PI * t).sin().max(0.0).powf(0.9);
-        cm * along * (0.6 + 0.4 * sstep(0.0, 9.0, d_out))
+        cm * along * along * (0.6 + 0.4 * sstep(0.0, 9.0, d_out))
     });
     blur_alpha(&body, 9.0)
 }
