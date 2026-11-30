@@ -165,6 +165,8 @@ const BOOST_TICKS: u32 = 16;
 const G_RING: f32 = 1.5;
 const TRAIL: usize = 3;
 const TRAIL_TAU: f32 = 0.05;
+/// The felt force's smoothing before the G dot's spring (s).
+const G_SMOOTH: f32 = 0.08;
 /// Beads on the tube's glass in rain.
 const BEADS: usize = 24;
 
@@ -274,6 +276,9 @@ pub struct AmgMbuxSuperscreen {
     strobe_t: f32,
     g_x: Spring,
     g_y: Spring,
+    /// The felt force, smoothed before the spring (a limiter cut's 10 Hz bumps never reach the
+    /// dot).
+    felt: Vec2,
     /// The G dot's trail (oldest first).
     trail: [Vec2; TRAIL],
     /// Seconds since the last upshift (the tunnel ring), large when none runs.
@@ -332,6 +337,7 @@ impl AmgMbuxSuperscreen {
             strobe_t: 0.0,
             g_x: Spring::new(t.springs.g_ball, 0.0),
             g_y: Spring::new(t.springs.g_ball, 0.0),
+            felt: Vec2::ZERO,
             trail: [Vec2::ZERO; TRAIL],
             since_upshift: PULSE_S * 2.0,
             crescent: CRESCENT_LIFT,
@@ -480,7 +486,11 @@ impl Cluster for AmgMbuxSuperscreen {
 
         // The G widget's dot: the felt force on the tokens' gBall spring, and its trail.
         let felt = crate::common::gball::felt_force(s.g_lat, s.g_long);
-        let g = vec2(self.g_x.update(felt.x, dt), self.g_y.update(felt.y, dt));
+        let kf = 1.0 - (-dt / G_SMOOTH).exp();
+        if felt.is_finite() {
+            self.felt += (felt - self.felt) * kf;
+        }
+        let g = vec2(self.g_x.update(self.felt.x, dt), self.g_y.update(self.felt.y, dt));
         let k = 1.0 - (-dt / TRAIL_TAU).exp();
         let mut lead = g;
         for at in self.trail.iter_mut().rev() {
@@ -579,11 +589,13 @@ impl Cluster for AmgMbuxSuperscreen {
         p.layer(LayerOptions::bloom(), |p| {
             self.draw_scale_fills(p, &pal);
             self.draw_g_dot(p, &pal);
-            self.draw_gear_strip(p, &pal);
             if self.drive.over_shift {
                 self.draw_strobe_line(p, &pal);
             }
         });
+        // The gear strip is outside the bloom: its halo would light pixels past the envelope's
+        // bottom on the limiter. It carries its own short halo.
+        self.draw_gear_strip(p, &pal);
         self.draw_speed(p, &pal, numerals);
         self.draw_rpm(p, &pal, numerals);
         // The gear is the brightest type, outside the bloom: the real display's gear does not
@@ -742,6 +754,20 @@ impl AmgMbuxSuperscreen {
     /// The road: its light near the limiter, the lane dashes and the edge lines (red from the
     /// driver's end under braking).
     fn draw_road(&self, p: &mut Painter<'_>, pal: &Palette) {
+        // Everything on the road stays inside the tube: no dash or edge stroke floats on the
+        // black past its rim.
+        let g = &self.geom;
+        let tube = g.ring(RINGS - 1).1;
+        p.scoped(|p| {
+            p.clip(
+                Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)),
+                tube,
+            );
+            self.draw_road_inside(p, pal);
+        });
+    }
+
+    fn draw_road_inside(&self, p: &mut Painter<'_>, pal: &Palette) {
         let g = &self.geom;
         let d = &self.drive;
         let span = g.floor_bottom - g.horizon;
@@ -764,7 +790,7 @@ impl AmgMbuxSuperscreen {
             if y1 > g.rpm.y - g.rpm_cap && y0 < g.rpm_unit.y + 12.0 {
                 continue;
             }
-            let light = (0.55 - 0.4 * s0) * smoothstep(0.0, 0.08, s0) * (1.0 - smoothstep(0.9, 1.0, s1));
+            let light = (0.55 - 0.4 * s0) * smoothstep(0.0, 0.08, s0) * (1.0 - smoothstep(0.62, 0.86, s0)); // the dashes fade with the road toward the driver
             if light <= 1e-3 {
                 continue;
             }
@@ -1157,6 +1183,19 @@ impl AmgMbuxSuperscreen {
             pal.primary_text.intensity(0.9)
         };
         p.fill(
+            &Shape::round_rect(
+                Rect::from_points(
+                    vec2(g.gear.x - half - 6.0, y - 8.0),
+                    vec2(g.gear.x + half + 6.0, y + 8.0),
+                ),
+                8.0,
+            ),
+            Gradient::linear(vec2(0.0, y - 8.0), vec2(0.0, y + 8.0))
+                .stop(0.0, Color::TRANSPARENT)
+                .stop(0.5, color.fade(0.25))
+                .stop(1.0, Color::TRANSPARENT),
+        );
+        p.fill(
             &Shape::rect(Rect::from_points(
                 vec2(g.gear.x - half, y - 2.5),
                 vec2(g.gear.x + half, y + 2.5),
@@ -1181,14 +1220,16 @@ impl AmgMbuxSuperscreen {
     /// either side.
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette, numerals: FontId) {
         let g = &self.geom;
+        // Deeper as the sky warms toward the limiter, so the digits keep 4.5:1 over the pink sky.
+        let warm = smoothstep(WARM_FROM, 1.0, self.drive.fill);
         p.scoped(|p| {
             p.translate(g.speed + vec2(0.0, 10.0));
             p.transform(&Affine::scale_xy(g.speed_cap * 2.6, g.speed_cap * 1.3));
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),
                 Gradient::radial(Vec2::ZERO, 1.0)
-                    .stop(0.0, Color::BLACK.with_alpha(0.6))
-                    .stop(0.6, Color::BLACK.with_alpha(0.4))
+                    .stop(0.0, Color::BLACK.with_alpha(0.6 + 0.15 * warm))
+                    .stop(0.6, Color::BLACK.with_alpha(0.4 + 0.12 * warm))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
