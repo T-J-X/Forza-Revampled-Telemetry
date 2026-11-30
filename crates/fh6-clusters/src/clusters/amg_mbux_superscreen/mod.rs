@@ -846,8 +846,11 @@ impl AmgMbuxSuperscreen {
         }
         let half = g.ring(RINGS - 1).1 - 6.0;
         // A soft haze along the horizon (no hard cut between the sky and the road), held low:
-        // it never moves, so it stays under the static cap.
+        // it never moves, so it stays under the static cap. It stays inside the tube's circle, so
+        // a tilted band never ends square at the side.
+        let tube = g.ring(RINGS - 1).1;
         p.scoped(|p| {
+            p.clip(Rect::from_points(g.tunnel - vec2(tube, tube), g.tunnel + vec2(tube, tube)), tube);
             p.rotate_about(d.tilt, g.horizon_pivot());
             p.fill(
                 &Shape::rect(Rect::from_points(vec2(-half, g.horizon - 14.0), vec2(half, g.horizon + 10.0))),
@@ -1029,7 +1032,7 @@ impl AmgMbuxSuperscreen {
 
         let c = g.g_widget;
         self.plates
-            .draw_dish(p, g, pal.primary.fade(bezel::level_alpha(1.0, self.housing)));
+            .draw_dish(p, g, pal.primary.fade(0.3 * bezel::level_alpha(1.0, self.housing)));
         p.text(c - vec2(0.0, rw + g.title_dy), "G-Force", &title);
         for (k, light) in [(0.33, 0.30), (0.66, 0.38), (1.0, 0.6)] {
             p.fill(&Shape::ring(c, rw * k - 2.5, 1.2), pal.primary.intensity(light));
@@ -1115,10 +1118,10 @@ impl AmgMbuxSuperscreen {
     /// The selector's `M` before the gear, on its baseline.
     fn draw_m(&self, p: &mut Painter<'_>, pal: &Palette, face: FontId) {
         let g = &self.geom;
-        let mut style = TextStyle::new(face, g.m_cap)
+        // Upright, like the gear beside it: one posture in the gear block.
+        let style = TextStyle::new(face, g.m_cap)
             .paint(static_ink(pal.roles.ink, STATIC_LUMA))
             .align(Align::Right, VAlign::CapMiddle);
-        style.slant = NUMERAL_SLANT;
         let x = g.gear.x - g.gear_cap * 0.36 - g.m_gap;
         let y = g.gear.y + (g.gear_cap - g.m_cap) * 0.5;
         p.text(vec2(x, y), "M", &style);
@@ -1167,21 +1170,26 @@ impl AmgMbuxSuperscreen {
         let glow = smoothstep(ROAD_GLOW_FROM, 1.0, self.drive.fill);
         p.scoped(|p| {
             p.translate(g.rpm + vec2(0.0, 10.0));
-            p.transform(&Affine::scale_xy(g.rpm_cap * 2.8, g.rpm_cap * 1.3));
+            p.transform(&Affine::scale_xy(g.rpm_cap * 3.2, g.rpm_cap * 1.5));
             p.fill(
                 &Shape::circle(Vec2::ZERO, 1.0),
                 Gradient::radial(Vec2::ZERO, 1.0)
-                    .stop(0.0, Color::BLACK.with_alpha(0.55 + 0.35 * glow))
+                    .stop(0.0, Color::BLACK.with_alpha(0.7 + 0.25 * glow))
+                    .stop(0.55, Color::BLACK.with_alpha((0.7 + 0.25 * glow) * 0.8))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
-        // On the limiter the figure turns the hot shift colour and holds (a steady cue, no flash).
-        let hot = if self.drive.over_shift {
-            pal.primary_text.lerp(pal.shift, 0.35)
-        } else {
-            pal.roles.ink.intensity(0.9)
-        };
-        let mut style = TextStyle::new(numerals, g.rpm_cap).paint(hot).tabular();
+        // The live digits stay in full white light, also on the glowing road; on the limiter a
+        // steady hot underline says so (a thin strip, no flash).
+        if self.drive.over_shift {
+            let w = g.rpm_cap * 1.9;
+            let y = g.rpm.y + g.rpm_cap * 0.72;
+            p.fill(
+                &Shape::round_rect(Rect::from_points(vec2(g.rpm.x - w * 0.5, y), vec2(g.rpm.x + w * 0.5, y + 3.0)), 1.5),
+                pal.shift,
+            );
+        }
+        let mut style = TextStyle::new(numerals, g.rpm_cap).paint(pal.roles.ink.intensity(1.0)).tabular();
         style.slant = NUMERAL_SLANT;
         let v = (self.readouts.rpm_shown / 100) * 100;
         if v < 10_000 {

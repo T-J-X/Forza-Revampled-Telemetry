@@ -176,7 +176,9 @@ impl Plates {
             Gradient::linear(vec2(0.0, g.horizon), vec2(0.0, g.floor_bottom))
                 .stop(0.0, Color::BLACK.with_alpha(0.15))
                 .stop(0.35, Color::BLACK.with_alpha(0.5))
-                .stop(0.8, Color::BLACK.with_alpha(0.98)),
+                .stop(0.8, Color::BLACK.with_alpha(0.98))
+                // Fully black at the plate's end, so no faint edge of the plate shows (OLED).
+                .stop(0.95, Color::BLACK),
         );
     }
 

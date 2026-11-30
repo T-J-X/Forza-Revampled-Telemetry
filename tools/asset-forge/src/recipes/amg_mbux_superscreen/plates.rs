@@ -223,6 +223,19 @@ fn plate(rect: (f32, f32, usize, usize), peak: f32, mut f: impl FnMut(f32, f32) 
     })
 }
 
+/// Fades a plate's alpha to 0 over the last `px` pixels of each edge, so no soft light ever
+/// ends on the plate's straight border.
+fn feather_edges(mut img: Img, px: f32) -> Img {
+    let (w, h) = (img.w, img.h);
+    for j in 0..h {
+        for i in 0..w {
+            let d = (i.min(w - 1 - i).min(j).min(h - 1 - j)) as f32 + 0.5;
+            img.data[(j * w + i) * 4 + 3] *= sstep(0.0, px, d);
+        }
+    }
+    img
+}
+
 /// A separable box blur (three passes, about a Gaussian of `sigma`) on the alpha of a plate.
 fn blur_alpha(src: &Img, sigma: f32) -> Img {
     let (w, h) = (src.w, src.h);
@@ -324,7 +337,7 @@ pub(super) fn crescent_glow() -> Img {
         let along = 0.22 + 0.78 * (std::f32::consts::PI * t).sin().max(0.0).powf(0.9);
         cm * along * along * (0.6 + 0.4 * sstep(0.0, 9.0, d_out))
     });
-    blur_alpha(&body, 9.0)
+    feather_edges(blur_alpha(&body, 9.0), 28.0)
 }
 
 /// The road's light at the limiter, through a halftone laid in the road's perspective.

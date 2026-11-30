@@ -16,7 +16,7 @@ pub(super) const DROPS: usize = 140;
 /// How long a streak's light lasts (s): three frames at 60 Hz.
 pub(super) const PERSIST_S: f32 = 3.0 / 60.0;
 /// Longest streak (local px).
-pub(super) const STREAK_MAX: f32 = 60.0;
+pub(super) const STREAK_MAX: f32 = 40.0;
 /// The volume drops live in (m): half its width, its height above and below the eye, and its
 /// near and far depth.
 const HALF_W: f32 = 7.0;
