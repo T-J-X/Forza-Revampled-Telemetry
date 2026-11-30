@@ -1,0 +1,22 @@
+# VernierLoupe assets
+
+Built by `cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe` (recipe `tools/asset-forge/src/recipes/vernier_loupe.rs`, studio helpers `tools/asset-forge/src/hero/studio.rs`). The glass is computed by the kit (`docs/specs/optics.md`); this file is what it reflects. Without it the cluster uses the kit's analytic studio plus `OpticalGlass::ring` for the ring lamp.
+
+## Runtime files (in git)
+
+| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |
+|---|---|---|---|---|---|---|
+| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance 16 | 4096x4096 | 1432 KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces 4096 px, fov 94°, 256 samples, seed=31301): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..9°, jeweller's ring lamp of 48 panels at 14° elevation, 2.5° wide, radiance [2.6, 2.4, 2.1]; cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, 4096x2048, seed=31017, prompt "360 degree panorama of the inside of a dark precision optics laboratory at night, matte black velvet walls, a long black workbench in deep shadow, a single small warm lamp far away, faint cool light from a distant doorway, thin haze, polished black floor with faint reflections, low key, cinematic, photographic, wide equirectangular panorama", softened 6 px) at radiance 0.3; resampled to octahedral, black within 44° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain 16): the family's two strips and this dash's ring-lamp circle inside every round rim |
+
+## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/vernier_loupe/`)
+
+| File | What it is |
+|---|---|
+| `optics_bench_plate_master.png` | the ComfyUI optics bench panorama on the Blender cyclorama (sRGB, 4096 x 2048) |
+| `loupe_studio_px.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_nx.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_py.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_ny.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_pz.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_nz.exr` | one cube face of the Blender loupe studio, 32-bit float EXR, scene-linear radiance |
+| `loupe_studio_env_master.png` | `loupe_studio_env.png` as 16-bit linear radiance (white = radiance 16): the same octahedral picture |
