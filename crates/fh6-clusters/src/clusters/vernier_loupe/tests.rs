@@ -106,7 +106,9 @@ fn every_zone_stays_inside_its_view_envelope() {
         };
         for i in 0..PODS {
             let c = g.pod_center(i);
-            inside(Rect::from_center_size(c, Vec2::splat(g.pod_r * 2.0)), "pod");
+            // Fused on the limiter the bar grows at most the blend's k ln 2 past a pod.
+            let half = g.pod_r + FUSE_SMOOTH * core::f32::consts::LN_2;
+            inside(Rect::from_center_size(c, Vec2::splat(half * 2.0)), "pod, fused");
         }
         inside(
             Rect::from_xywh(-g.rail_half, g.rail_y - g.ticks[1] - 8.0, 2.0 * g.rail_half, g.ticks[2] + 30.0),
@@ -117,7 +119,7 @@ fn every_zone_stays_inside_its_view_envelope() {
             inside(Rect::from_center_size(c, Vec2::splat(g.loupe_r * 2.0)), "loupe at an end");
         }
         inside(Rect::from_center_size(g.gear, Vec2::splat(g.gear_r * 2.0)), "gear lens");
-        inside(g.speed_rect(), "speed pill");
+        inside(g.speed_rect(), "speed bar");
         inside(g.g_rect(), "G zone");
         inside(g.logo_zone(), "logo zone");
         inside(Rect::from_center_size(g.rpm_at, vec2(240.0, 48.0)), "rpm readout");
@@ -252,5 +254,104 @@ fn the_rail_maps_zero_to_max_and_survives_odd_cars() {
             assert!(g.rail_x(5000.0, max).is_finite());
             assert!(g.division(max).is_finite());
         }
+    }
+}
+
+#[test]
+fn the_speed_sits_inside_its_rod_clear_zone() {
+    // The bar magnifier is a half rod: across it, the contact-magnifier section of its half
+    // height. The digits (cap, magnified SPEED_M vertically) stay where its faces tilt under
+    // 22°, and the field and unit stay off the rounded ends (one half height from each end).
+    let n = n();
+    for g in VIEWS {
+        let half = g.speed_size.y * 0.5;
+        let profile = Profile::magnifier(half, SPEED_M, n).unwrap_or(FLAT);
+        assert!((rod_rise(half, SPEED_M, n) - profile.thickness).abs() < 1e-4);
+        let clear = clear_radius(&profile, half);
+        let seen = g.speed_cap * 0.5 * SPEED_M;
+        assert!(seen <= clear, "digits {seen} beyond the clear {clear}");
+        // Three tabular cells (about 0.89 cap each), the gap and a 60 px unit.
+        let text = 3.0 * 0.89 * g.speed_cap + 0.09 * g.speed_cap + 60.0;
+        assert!(text <= g.speed_size.x - 2.0 * half, "{text} px on the flat of {}", g.speed_size.x);
+    }
+}
+
+#[test]
+fn on_the_limiter_the_loupe_and_its_reading_hold_still() {
+    // The review sequence's limiter bounces 8690 / 8640 every frame (review.rs).
+    let max = 8700.0;
+    let mut held = 8500.0;
+    let mut seen = Vec::new();
+    for k in 0..12 {
+        let raw = if k % 2 == 0 { 8690.0 } else { 8640.0 };
+        held = held_rpm(held, raw, max);
+        seen.push(held);
+    }
+    assert!(seen[2..].windows(2).all(|w| w[0] == w[1]), "{seen:?}");
+    assert!(seen.iter().all(|v| *v <= max));
+    // Below the limiter zone the loupe reads the packet exactly.
+    assert_eq!(held_rpm(5000.0, 5237.0, max), 5237.0);
+    assert_eq!(vernier_line(5237.0), 4);
+    assert!(held_rpm(1.0, f32::NAN, max).is_finite());
+}
+
+#[test]
+fn the_carriage_follows_a_pull_exactly_and_whips_back_without_overshoot() {
+    let t = Tokens::default();
+    let mut carriage = Spring::new(t.springs.ribbon, 3000.0);
+    let mut whipping = false;
+    let dt = 1.0 / 60.0;
+    // A pull: on the data every frame, no lead and no lag.
+    for k in 0..30 {
+        let rpm = 3000.0 + k as f32 * 180.0;
+        step_carriage(&mut carriage, &mut whipping, rpm, dt);
+        assert_eq!(carriage.value(), rpm);
+        assert!(!whipping);
+    }
+    // An upshift: the rpm falls 2400 at once; the loupe whips back and never passes the data.
+    let target = carriage.value() - 2400.0;
+    let mut frames = 0;
+    loop {
+        step_carriage(&mut carriage, &mut whipping, target, dt);
+        assert!(carriage.value() >= target - 1e-3, "past the data at {}", carriage.value());
+        frames += 1;
+        if !whipping || frames > 120 {
+            break;
+        }
+    }
+    assert!(frames > 2, "a whip, not a snap");
+    assert!(!whipping && carriage.value() == target, "settled on the data in {frames} frames");
+}
+
+#[test]
+fn the_vernier_plate_stays_on_the_rail_and_off_the_loupe() {
+    for g in VIEWS {
+        for max in [4500.0, 7000.0, 8700.0, 12_000.0, 20_000.0] {
+            let s = g.division(max);
+            for k in 0..=100 {
+                let c = g.rail_x(max * k as f32 / 100.0, max);
+                let x0 = vernier_start(c, s, g.rail_half, g.loupe_r);
+                // The plate clears the lens's footprint.
+                assert!(x0 > c + g.loupe_r || x0 + 9.0 * s < c - g.loupe_r, "plate under the loupe at {max} {c}");
+                // Where the rail is long enough, the whole plate lies on it.
+                if 2.0 * ((g.loupe_r + VERNIER_CLEAR) / s).ceil() * s + 18.0 * s <= 2.0 * g.rail_half {
+                    assert!(x0 >= -g.rail_half - 1e-3 && x0 + 9.0 * s <= g.rail_half + 1e-3, "{max} {c} {x0}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_loupe_field_shows_the_micro_print_at_rest() {
+    // At ×2.5 the field holds at least two hundreds digits beside the index: the micro print
+    // under the rail lies inside it, and its digits read at cap 17.5 px or more.
+    for g in VIEWS {
+        let rho = field_radius(g.loupe_r, LOUPE_M);
+        let dy = (g.rail_y + MICRO_DY) - (g.rail_y + g.loupe_dy);
+        let reach = (rho * rho - (dy.abs() + MICRO_CAP * 0.5).powi(2)).max(0.0).sqrt();
+        let s = g.division(8700.0);
+        assert!(2.0 * reach >= s, "{} px of micro print against a division of {s}", 2.0 * reach);
+        assert!(MICRO_CAP * LOUPE_M >= 17.5);
     }
 }

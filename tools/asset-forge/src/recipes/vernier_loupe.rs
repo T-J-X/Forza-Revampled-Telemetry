@@ -42,13 +42,14 @@ const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark precisio
     matte black velvet walls, a long black workbench in deep shadow, a single small warm lamp far away, \
     faint cool light from a distant doorway, thin haze, polished black floor with faint reflections, \
     low key, cinematic, photographic, wide equirectangular panorama";
-const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, clock, watch, dial, gauge, ruler, \
-    scale, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
-const PLATE_SEED: u64 = 31_017;
+const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, sign, signage, placard, poster, \
+    label, exit sign, clock, watch, dial, gauge, ruler, scale, ceiling panel, fluorescent tube, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
+const PLATE_SEED: u64 = 31_019;
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama, and its softening (Gaussian sigma, plate px)
-/// before it goes there: the family's values (`recipes/liquid_glass.rs`).
-const PLATE_RADIANCE: f32 = 0.30;
+/// before it goes there. The family's radiance is 0.30 (`recipes/liquid_glass.rs`); at 0.30 this
+/// plate's ceiling panels lifted every lens body (direction-check panel), so it runs at 0.12.
+const PLATE_RADIANCE: f32 = 0.12;
 const PLATE_SOFTEN_PX: f32 = 6.0;
 
 /// Octahedral map size, cube face size and field of view (wider than 90° so bilinear taps never
@@ -67,7 +68,9 @@ const STUDIO_SAMPLES: u32 = 256;
 /// The family's horizon ring (`recipes/liquid_glass.rs`): 0..9° above the screen, radiance 0.9
 /// plus lobes towards the key (−135°) and the far strip (45°).
 const RING_ELEV_DEG: f32 = 9.0;
-const RING_BASE: f32 = 0.9;
+/// This dash runs the base at 0.4 (the family 0.9): a fixed lens's rim mirrors it all round, so
+/// at 0.9 the gear lens's rim was a static band over the 0.2 cap (direction check, V11).
+const RING_BASE: f32 = 0.4;
 const RING_KEY: [f32; 3] = [5.0, 5.0, 5.0];
 const RING_FAR: [f32; 3] = [1.98, 2.2, 2.46];
 const RING_KEY_AZ_DEG: f32 = -135.0;
@@ -82,7 +85,7 @@ const RING_POWER: f32 = 6.0;
 pub const LAMP_ELEV_DEG: f32 = 14.0;
 const LAMP_WIDTH_DEG: f32 = 2.5;
 const LAMP_SEGMENTS: usize = 48;
-const LAMP_RADIANCE: [f32; 3] = [2.6, 2.4, 2.1];
+const LAMP_RADIANCE: [f32; 3] = [1.3, 1.2, 1.05];
 /// Each lamp panel is this much wider than its share of the circle: the overlap is wider than the
 /// soft fade at the panel ends, so the ring shows no dark notch between panels.
 const LAMP_OVERLAP: f32 = 1.15;
