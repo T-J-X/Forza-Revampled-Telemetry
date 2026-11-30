@@ -352,11 +352,14 @@ pub(super) fn crescent_body() -> Img {
         let p = CRESCENT_PITCH;
         let r = (p * p * (0.12 + 0.88 * cov).clamp(0.0, 1.0) / std::f32::consts::PI).sqrt() * 1.12;
         let dots = crescent_screen(x, y, r);
-        // The highlight: 6 to 8 px wide where the crescent is wide, fading out toward the tips.
-        let core = (-((d_in - 0.3 * w) / 3.2).powi(2)).exp() * sstep(8.0, 30.0, w);
-        // A faint edge where the outer surface turns away.
-        let rim = (-(d_out / 1.4).powi(2)).exp() * 0.12;
-        ((dots * (0.08 + 0.62 * shade) + core * 0.95) * along + rim * along) * cm
+        // The body reads solid: the gaps between the dots hold 40% of the dots' light.
+        let body = (0.10 + 0.62 * shade) * (0.4 + 0.6 * dots);
+        // The highlight: a soft gradient about 14 px wide a third in from the inner edge, where
+        // the crescent is wide, fading out toward the tips.
+        let core = (-((d_in - 0.3 * w) / 8.5).powi(2)).exp() * sstep(8.0, 30.0, w);
+        // A thin bright edge (about 2 px) where the outer surface turns away.
+        let rim = (-(d_out / 1.2).powi(2)).exp() * 0.5;
+        ((body + core * 0.75 + rim) * along * cm).min(1.0)
     })
 }
 

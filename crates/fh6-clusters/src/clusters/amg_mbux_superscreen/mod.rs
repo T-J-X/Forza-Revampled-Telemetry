@@ -117,7 +117,7 @@ const ROAD_GLOW_FROM: f32 = 0.80;
 const BRAKE_EDGE: f32 = 0.9;
 /// The crescents' light when the throttle is closed and when it is wide open, and how fast it
 /// follows (s).
-const CRESCENT_LIFT: f32 = 0.6;
+const CRESCENT_LIFT: f32 = 0.8;
 const CRESCENT_FULL: f32 = 1.0;
 const CRESCENT_TAU: f32 = 0.25;
 /// The horizon line at rest (its light) and on the limiter (its height, local px).
