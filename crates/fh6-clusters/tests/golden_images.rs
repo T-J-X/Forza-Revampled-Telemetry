@@ -6,8 +6,16 @@
 //! 1920x1080, cropped to the view envelope and compared perceptually with
 //! `tests/golden/images/<Theme>[_hood]_<state>.png`.
 //!
-//! Run with `FH6_UPDATE_GOLDEN=1` to (re)write the goldens after an intended visual change; review
-//! the new PNGs before committing them. A cluster chat only ever rewrites its own goldens.
+//! The goldens are lavapipe's (Mesa's software Vulkan driver) in WSL on the PC, and only there are
+//! they compared or written (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and
+//! 2026-11-30: "WSL lavapipe here"). On any other adapter (the
+//! PC's card, WARP) each cluster is still rendered, so a wgpu error or a panic fails, but nothing is
+//! compared unless `FH6_GOLDEN_STRICT=1`, and `FH6_UPDATE_GOLDEN` fails there rather than overwrite
+//! a lavapipe golden with a card render (`support::GoldenMode`).
+//!
+//! Run with `FH6_UPDATE_GOLDEN=1` on lavapipe to (re)write the goldens after an intended visual
+//! change; review the new PNGs before committing them. A cluster chat only ever rewrites its own
+//! goldens.
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
     clippy::expect_used,
@@ -26,6 +34,7 @@ fn check(theme: ClusterTheme) {
     let views = catalog::entry(theme).expect("in the catalog").views;
     let mut failures = Vec::new();
     let mut gpu = support::gpu();
+    let mode = support::golden_mode(gpu.ctx.adapter_summary());
     for (view, suffix) in [(View::Cockpit, ""), (View::Hood, "_hood")] {
         let wanted = match view {
             View::Hood => views.hood,
@@ -37,7 +46,7 @@ fn check(theme: ClusterTheme) {
         for state in &STATES {
             let img = gpu.render_cluster(entry, view, state);
             let name = format!("{theme}{suffix}_{}", state.name);
-            if let Some(f) = support::check_golden(&name, &img) {
+            if let Some(f) = support::check_golden(&name, &img, mode) {
                 failures.push(f);
             }
         }
@@ -142,4 +151,28 @@ goldens! {
     hopf_fibration => HopfFibration,
     hyperbolic_tiles => HyperbolicTiles,
     faraday_mandala => FaradayMandala,
+}
+
+/// Only lavapipe on Vulkan is the reference: not the card, not WARP, not llvmpipe through GL.
+#[test]
+fn only_lavapipe_is_the_golden_reference() {
+    let adapter = |name: &str, backend: &str, device_type: &str, driver: &str| fh6_gpu::AdapterSummary {
+        name: name.into(),
+        backend: backend.into(),
+        device_type: device_type.into(),
+        driver: driver.into(),
+    };
+    let lavapipe = adapter(
+        "llvmpipe (LLVM 19.1.1, 256 bits)",
+        "Vulkan",
+        "Cpu",
+        "llvmpipe Mesa 25.0.7",
+    );
+    assert!(support::is_reference_adapter(&lavapipe));
+    let card = adapter("NVIDIA GeForce RTX 3070 Ti Laptop GPU", "Dx12", "DiscreteGpu", "");
+    assert!(!support::is_reference_adapter(&card));
+    let warp = adapter("Microsoft Basic Render Driver", "Dx12", "Cpu", "");
+    assert!(!support::is_reference_adapter(&warp));
+    let gl = adapter("llvmpipe (LLVM 19.1.1, 256 bits)", "Gl", "Cpu", "");
+    assert!(!support::is_reference_adapter(&gl));
 }

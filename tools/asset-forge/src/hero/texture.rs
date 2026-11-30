@@ -212,6 +212,80 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     Ok(out)
 }
 
+/// Restyles a seamless, computed source tile with SDXL so it reads as a photographed material
+/// while every feature stays where the source put it: img2img at `denoise` over the source
+/// (downsized to SDXL's 1024²), guided by ControlNet canny on the same source when a canny model
+/// is installed, then the seam pass of [`make_texture`] and the 4x upscale, resized to `size`.
+/// A computed layout keeps SDXL from inventing the structure (the failure of a free txt2img on
+/// chopped carbon: coal chunks, liquid folds); SDXL adds the sheen, filaments and resin depth.
+/// Cached by the graph and the source pixels (sRGB PNG in `dir`).
+pub fn restyle_texture(paths: &Paths, src: &Img, r: &Recipe, denoise: f32, size: usize, dir: &Path) -> Result<PathBuf> {
+    let out = dir.join(format!("{}.png", r.name));
+    let small = src.to_channels(3).resize(1024, 1024, true);
+    let src_png = img::encode_png(&small, false, true)?;
+    let src_fp = crate::ledger::fingerprint(&[&src_png]);
+    let src_name = format!("{}_src_{}.png", r.name, &src_fp[..src_fp.len().min(12)]);
+    let c = Comfy::connect(paths)?;
+    let models = Models::probe(&c);
+    let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
+    job.prefix = format!("hero_{}", r.name);
+    job.init = Some((src_name.clone(), denoise));
+    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
+    if let Some(model) = models.canny.clone() {
+        job.control = Some(Control {
+            model,
+            image: src_name.clone(),
+            canny: true,
+            strength: 0.55,
+            end: 0.8,
+        });
+    }
+    let (fresh, fp) = cached(&out, &job);
+    if fresh {
+        return Ok(out);
+    }
+    let name = c.upload_image(&src_name, &src_png)?;
+    job.init = Some((name.clone(), denoise));
+    if let Some(ctl) = job.control.as_mut() {
+        ctl.image = name;
+    }
+    println!(
+        "  restyle {}: denoise {denoise}, refiner {}, controlnet canny {}",
+        r.name,
+        job.refiner.is_some(),
+        job.control.is_some()
+    );
+    let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
+    // Seam pass: roll by half, repaint the centre cross, keep everything else.
+    let rolled = half_offset(&base.to_channels(3));
+    let up = c.upload_image(
+        &format!("{}_rolled.png", r.name),
+        &img::encode_png(&rolled, false, true)?,
+    )?;
+    let mk = c.upload_image(
+        &format!("{}_seam.png", r.name),
+        &img::encode_png(&seam_mask(rolled.w, rolled.h, 0.08), false, false)?,
+    )?;
+    let mut seam = job.clone();
+    seam.control = None;
+    seam.init = Some((up, 0.55));
+    seam.mask = Some(mk);
+    seam.upscale = Some(crate::paths::UPSCALER.into());
+    seam.prefix = format!("hero_{}_seam", r.name);
+    let tiled = first_image(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, r.name)?;
+    c.free();
+    let mut t = tiled.to_channels(3);
+    if t.w != size || t.h != size {
+        t = t.resize(size, size, true);
+    }
+    let t = img::make_seamless(&t, 0.04);
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    img::save_png(&t, &out, false, true)?;
+    stamp(&out, &fp)?;
+    println!("  texture {} (seam score {:.4})", r.name, img::tile_seam_score(&t));
+    Ok(out)
+}
+
 /// The detail pass: SDXL img2img over a Blender beauty (flattened on OLED black) at low
 /// `denoise`, guided by the depth pass through ControlNet when a depth model is installed.
 /// The beauty's alpha is kept, so the result drops into the same `ImagePaint` rect.

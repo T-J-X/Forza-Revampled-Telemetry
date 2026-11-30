@@ -31,8 +31,11 @@
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
 //! name. The reference backdrops still load. Its output goes to `mockups/no-assets/` unless
 //! `--out` says otherwise, so the normal renders are not overwritten.
+//! `--fonts` renders only the category type-set specimen sheets into `mockups/fonts/` (see
+//! `fonts.rs` and `docs/design/fonts.md`).
 mod cluster;
 mod fit;
+mod fonts;
 mod gallery;
 mod osd;
 mod states;
@@ -77,6 +80,7 @@ struct Args {
     no_assets: bool,
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
     logo_zone: LogoZone,
+    fonts: bool,
 }
 
 /// Reads the arguments after the program's name.
@@ -93,10 +97,12 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         car: DEFAULT_CAR,
         no_assets: false,
         logo_zone: LogoZone::Brand,
+        fonts: false,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
             "--fit" => args.fit = true,
+            "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
             "--out" => args.out = Some(PathBuf::from(it.next().ok_or("--out needs a value")?)),
@@ -118,7 +124,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -173,6 +179,15 @@ fn run() -> Result<()> {
     // `--no-timing` renders two frames per OSD state instead of 120 (software adapters).
     let timing = !args.no_timing && kit.set_gpu_timing(true);
     let asset_dir = root.join("assets");
+    if args.fonts {
+        let sheets = fonts::run(&ctx, &tokens, &asset_dir, &out)?;
+        println!(
+            "Type-set specimens: {} sheets in {}",
+            sheets.len(),
+            out.join("fonts").display()
+        );
+        return Ok(());
+    }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
     if args.no_assets {
