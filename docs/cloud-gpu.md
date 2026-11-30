@@ -1,6 +1,6 @@
 # The cloud GPU lane
 
-A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export`, the goldens and the live bench (TJX, 2026-11-27: cloud first). TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
+A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export` and the live bench (TJX, 2026-11-27: cloud first). The image goldens are written and checked on lavapipe in a Claude cloud session only (TJX, 2026-11-29: "Cloud lavapipe only"), never on a pod or the card. TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
 
 ## In one minute
 
@@ -16,7 +16,7 @@ cargo run --release -p asset-forge -- cloud down      # when your batch is done 
 - `--masters <snake_name>` also copies the files in each Blender job's output folder (not its sub-folders) and each ComfyUI image of 2048 px or more to `G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\`. It works on both lanes.
 - The pod starts by itself when a job needs it, and is ready about 3 minutes later (measured below). It is deleted by `cloud down` when no other run uses it, or by itself 10 minutes after the last run ends.
 - Two runs can use the pod at once, for example two dash threads: the second joins the pod the first one started. Only one run at a time starts or installs a pod; a second one waits for it.
-- Only `asset-forge` jobs can run there. `preview-export`, the golden tests and everything else that draws with the kit need the local card.
+- Only `asset-forge` jobs can run there. `preview-export` and everything else that draws with the kit need the local card.
 
 ## What it costs
 
