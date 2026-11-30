@@ -239,6 +239,25 @@ At 03:43 UTC TJX wrote "yeah i threw in another 50". Runpod's balance was $47.73
 
 Checked in a clean copy of `main` (4a6838f) with its own target folder: `cargo fmt --all -- --check` passes; `cargo clippy -p asset-forge --all-targets -- -D warnings` passes; `cargo test -p asset-forge` passes 162 tests, one of them new (`with_under_ten_minutes_of_budget_left_the_job_is_sent_to_the_local_lane`), and the budget-stop test now also checks that the refusal names the way to the local lane; `cargo check --workspace` passes. No pod was started, so this part cost nothing.
 
+## 2026-11-28: a pool of up to three pods
+
+TJX, in the pre-build thread: "we could do that for the dash clusters ... we do more at a time". The coordinator asked for 2 or 3 pods at once, with the same $50 cap and $40 warning. What changed:
+
+- **The pool.** `max_pods` in `lane.json` (default 3) pods run at once, two runs on each. Each pod belongs to a member of the pool with its own record (`state.json`, `state-2.json`, `state-3.json`), start lock, runs folder and pod name (`asset-forge-gpu`, `-2`, `-3`). The first member keeps the names of the single pod, so older builds still work with it, and their stray handling (an exact name match) leaves the other members' pods alone.
+- **The dispatcher** (`dispatch`, `choose`, under `dispatch.lock`): a warm pod that nobody uses first, else an empty member while the budget pays for a new pod, else the busy pod with the fewest runs; a run waits only when every seat is taken.
+- **One budget for the pool.** Every member's pod on record counts, and a new pod gets only the lifetime the rest of the $50 pays for after the most the other pods can still cost (their time to their deadlines, plus two minutes for the watchdog's look and the delete). Pods are created one at a time (`create.lock`), and the budget is counted again under that lock.
+- **The shared volume.** ComfyUI's log and its user folder (settings and its SQLite database) moved to each pod's own disk; an install of the shared disk takes `provision.lock` and never runs while another member's pod is up.
+- **Six cloud lock files** (`gpu-cloud.lock` to `gpu-cloud-6.lock`) in gpu-lock and in asset-forge's lane check; gpu-lock passes `GPU_LOCK_SLOT`, so a run reads its own lock and its pod is booked to its own thread.
+- `cloud status`, `cloud spend` and `cloud down` cover every member; `cloud down` counts and deletes each member's pod under `dispatch.lock`.
+
+Checked:
+
+- `cargo test -p asset-forge`: 206 passed, 11 of them new for the pool (names, the dispatcher's choices, the budget across pods, strays per member, `cloud down` per member, and on Windows four real dispatches spread over members 1, 2, 3 and back to 1). `cargo test -p gpu-lock`: 18 + 15 passed (six cloud slots held and a seventh queued). Clippy with `-D warnings` and fmt pass.
+- On real pods (11:54 to 12:01 UTC): three `cloud doctor` runs at once while the pre-build thread's older build held the first pod. They took the second and third members (two new pods, each ready in about 3 minutes 37 seconds) and a seat on the first pod; a fourth run took the warm second pod in 5 seconds. All four doctors passed, ComfyUI started with the new flags, `cloud status` showed the three pods and the pool's budget ($5.90 of $50), and `cloud down` deleted the two test pods while it left the pre-build thread's pod up for its two runs. The sessions were booked to "Set up cloud GPU lane". The test cost $0.19.
+- A code review by a second agent: one critical finding (two pods started together could pass the budget; fixed with `create.lock`), and important ones fixed (no install under live pods, the billing read moved out of the dispatch lock, `cloud down` under the dispatch lock, the watchdog's tail counted). Left as known: an asset-forge built before the pool uses only the first member, has no seat limit and does not count the other pods against the budget, so threads merge `main` before their next cloud job (SKILLS.md section 5); that only matters within about $11 of the cap. A run that holds one of the six slots while every seat is taken waits up to 30 minutes for one.
+
+Spend for this part: $0.19.
+
 ## Code review
 
 A second agent reviewed the change against the requirements (the `requesting-code-review` skill; findings only, no score). It was still running when the lane was first committed (`d24ab34`, 16:40 UTC), because the pilot thread was waiting for the shared rule files. Its verdict was "with fixes". Every finding and what was done with it:

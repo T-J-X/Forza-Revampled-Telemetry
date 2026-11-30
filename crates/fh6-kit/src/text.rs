@@ -278,6 +278,8 @@ struct Face {
     units_per_em: f32,
     /// Cap height / em, clamped to 0.60..=0.78 (tokens: user-font rule).
     cap_ratio: f32,
+    /// Advance of the widest digit `0-9`, in em (0 when the face has no digits).
+    digit_em: f32,
     glyphs: HashMap<char, Glyph>,
     kerning: HashMap<(u16, u16), f32>,
     /// Whether [`PRELOAD`] has been rasterised (folder loads defer it until the face is used).
@@ -422,12 +424,12 @@ pub struct Fonts {
     pub(crate) atlas: Atlas,
 }
 
-/// Most faces that can be loaded (the font pack is about 80 with its variable instances, plus
+/// Most faces that can be loaded (the font pack is about 180 with its variable instances, plus
 /// the fallback and user fonts).
-pub const MAX_FACES: usize = 160;
+pub const MAX_FACES: usize = 256;
 
-/// The `wght` instances loaded from each variable font of the pack: the weights the token roles
-/// and the user font choice ask for.
+/// The `wght` instances loaded from a variable font of the pack whose family lists no
+/// `instances`: the weights the token roles and the user font choice ask for.
 const PACK_WEIGHTS: [u16; 4] = [300, 400, 500, 600];
 
 /// `fonts.json` of the font pack (asset-forge): only the fields the loader needs.
@@ -443,6 +445,10 @@ struct PackFamily {
     /// The family folder, relative to `assets/` (`fonts/saira-condensed`).
     dir: String,
     files: Vec<PackFile>,
+    /// The `wght` instances to load from its variable file (the category type sets ship 700 and
+    /// 800 for hero numerals); empty or missing: [`PACK_WEIGHTS`].
+    #[serde(default)]
+    instances: Vec<u16>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -471,6 +477,61 @@ fn is_font_file(path: &Path) -> bool {
 /// family name when a manifest gives it.
 type FaceSource = (std::path::PathBuf, Option<u16>, Option<String>);
 
+/// Kerning of a face: glyph pair -> adjustment in em.
+type Kerning = HashMap<(u16, u16), f32>;
+
+/// The kerning of each source (its bytes and requested `wght` instance), measured on up to 8
+/// worker threads. `None` for a source whose worker failed (or on wasm32, which has no threads):
+/// [`Fonts::add_face`] then measures it itself, so the faces come out the same either way.
+fn kerning_in_parallel<P, F>(sources: &[(P, Option<u16>, F, Vec<u8>)]) -> Vec<Option<Kerning>>
+where
+    P: Sync,
+    F: Sync,
+{
+    let mut out: Vec<Option<Kerning>> = (0..sources.len()).map(|_| None).collect();
+    if cfg!(target_arch = "wasm32") || sources.len() < 2 {
+        return out;
+    }
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .clamp(1, 8)
+        .min(sources.len());
+    let measure = |(_, weight, _, bytes): &(P, Option<u16>, F, Vec<u8>)| {
+        let variable = ttf_parser::Face::parse(bytes, 0).is_ok_and(|f| f.is_variable());
+        let wght = if variable { weight.map(f32::from) } else { None };
+        measure_kerning(bytes, 0, wght)
+    };
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|w| {
+                let measure = &measure;
+                scope.spawn(move || {
+                    sources
+                        .iter()
+                        .enumerate()
+                        .skip(w)
+                        .step_by(workers)
+                        .map(|(i, s)| (i, measure(s)))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for handle in handles {
+            match handle.join() {
+                Ok(done) => {
+                    for (i, kerning) in done {
+                        if let Some(slot) = out.get_mut(i) {
+                            *slot = Some(kerning);
+                        }
+                    }
+                }
+                Err(_) => tracing::warn!("a font kerning worker failed; measuring its faces on this thread"),
+            }
+        }
+    });
+    out
+}
+
 /// The faces of a pack manifest, in manifest order. Only the last component of each manifest
 /// path is used, so a manifest cannot point outside `dir`.
 fn manifest_faces(dir: &Path, manifest: &PackManifest) -> Vec<FaceSource> {
@@ -486,13 +547,19 @@ fn manifest_faces(dir: &Path, manifest: &PackManifest) -> Vec<FaceSource> {
             let path = dir.join(folder).join(name);
             match file.axes.iter().find(|a| a.tag == "wght").filter(|_| file.variable) {
                 Some(axis) => {
-                    let mut last = None;
-                    for w in PACK_WEIGHTS {
-                        let w = f32::from(w).clamp(axis.min.min(axis.max), axis.max.max(axis.min)) as u16;
-                        if last != Some(w) {
-                            out.push((path.clone(), Some(w), Some(family.family.clone())));
-                            last = Some(w);
-                        }
+                    let wanted: &[u16] = if family.instances.is_empty() {
+                        &PACK_WEIGHTS
+                    } else {
+                        &family.instances
+                    };
+                    let mut weights: Vec<u16> = wanted
+                        .iter()
+                        .map(|&w| f32::from(w).clamp(axis.min.min(axis.max), axis.max.max(axis.min)) as u16)
+                        .collect();
+                    weights.sort_unstable();
+                    weights.dedup();
+                    for w in weights {
+                        out.push((path.clone(), Some(w), Some(family.family.clone())));
                     }
                 }
                 None => out.push((path, None, Some(family.family.clone()))),
@@ -523,6 +590,7 @@ impl Fonts {
                 italic: false,
             },
             true,
+            None,
         )?;
         Ok(fonts)
     }
@@ -533,7 +601,7 @@ impl Fonts {
     /// # Errors
     /// [`FontError`] when the bytes are not a font or too many faces are loaded.
     pub fn load(&mut self, bytes: Vec<u8>, weight: Option<u16>) -> Result<FontId, FontError> {
-        self.load_with(bytes, weight, true, None)
+        self.load_with(bytes, weight, true, None, None)
     }
 
     /// [`Fonts::load`], with the glyph preload now (`preload`) or deferred until the face is
@@ -549,6 +617,7 @@ impl Fonts {
         weight: Option<u16>,
         preload: bool,
         family: Option<&str>,
+        kerning: Option<Kerning>,
     ) -> Result<FontId, FontError> {
         let face = ttf_parser::Face::parse(&bytes, 0).map_err(|e| FontError::Parse(e.to_string()))?;
         let named = |id: u16| {
@@ -580,6 +649,7 @@ impl Fonts {
                 italic,
             },
             preload,
+            kerning,
         )
     }
 
@@ -628,13 +698,21 @@ impl Fonts {
                 paths.into_iter().map(|p| (p, None, None)).collect()
             }
         };
-        let mut loaded = Vec::new();
+        let mut sources = Vec::with_capacity(faces.len());
         for (path, weight, family) in faces {
             match std::fs::read(&path) {
-                Ok(bytes) => match self.load_with(bytes, weight, false, family.as_deref()) {
-                    Ok(id) => loaded.push(id),
-                    Err(err) => tracing::warn!(path = %path.display(), error = %err, "skipping font"),
-                },
+                Ok(bytes) => sources.push((path, weight, family, bytes)),
+                Err(err) => tracing::warn!(path = %path.display(), error = %err, "skipping font"),
+            }
+        }
+        // Kerning is the slow part of a load (a two-letter shape per pair): measure every face's
+        // on worker threads first, then add the faces in order, so the result is the same.
+        let mut kernings = kerning_in_parallel(&sources).into_iter();
+        let mut loaded = Vec::new();
+        for (path, weight, family, bytes) in sources {
+            let kerning = kernings.next().flatten();
+            match self.load_with(bytes, weight, false, family.as_deref(), kerning) {
+                Ok(id) => loaded.push(id),
                 Err(err) => tracing::warn!(path = %path.display(), error = %err, "skipping font"),
             }
         }
@@ -653,6 +731,14 @@ impl Fonts {
         }
     }
 
+    /// Rasterises every character of `text` for `font` now, on top of its preload set, so a face
+    /// for a script outside [`PRELOAD`] (a Japanese label face) is complete on its first frame
+    /// instead of one frame late. Call it when the cluster is built, not while drawing.
+    pub fn preload_text(&mut self, font: FontId, text: &str) {
+        self.ensure_preloaded(font);
+        self.generate(font.0, text.chars());
+    }
+
     fn add_face(
         &mut self,
         data: Cow<'static, [u8]>,
@@ -660,6 +746,7 @@ impl Fonts {
         wght: Option<f32>,
         desc: FontDesc,
         preload: bool,
+        kerning: Option<Kerning>,
     ) -> Result<FontId, FontError> {
         if self.faces.len() >= MAX_FACES {
             return Err(FontError::TooMany(MAX_FACES));
@@ -680,7 +767,12 @@ impl Fonts {
             })
             .unwrap_or(upm * 0.7);
         let cap_ratio = (cap / upm).clamp(0.60, 0.78);
-        let kerning = measure_kerning(&data, index, wght);
+        let digit_em = ('0'..='9')
+            .filter_map(|c| face.glyph_index(c).and_then(|g| face.glyph_hor_advance(g)))
+            .map(f32::from)
+            .fold(0.0_f32, f32::max)
+            / upm;
+        let kerning = kerning.unwrap_or_else(|| measure_kerning(&data, index, wght));
 
         let id = FontId(self.faces.len() as u16);
         self.faces.push(Face {
@@ -690,6 +782,7 @@ impl Fonts {
             wght,
             units_per_em: upm,
             cap_ratio,
+            digit_em,
             glyphs: HashMap::with_capacity(if preload { 160 } else { 0 }),
             kerning,
             preloaded: false,
@@ -793,6 +886,16 @@ impl Fonts {
     #[must_use]
     pub fn cap_ratio(&self, font: FontId) -> f32 {
         self.faces.get(usize::from(font.0)).map_or(0.7, |f| f.cap_ratio)
+    }
+
+    /// The tracking (em) that makes the fixed [`TABULAR_CELL_EM`] cell fit the widest digit of
+    /// `font`, plus `air` em between digits: 0 for faces whose digits fit 0.60 em, more for wide
+    /// faces (Michroma, Unbounded, Syne), whose tabular digits would otherwise touch. Pass it to
+    /// [`TextStyle::tracking`] on tabular runs. Faces with no digits get `air` alone.
+    #[must_use]
+    pub fn tabular_fit_tracking(&self, font: FontId, air: f32) -> f32 {
+        let widest = self.faces.get(usize::from(font.0)).map_or(0.0, |f| f.digit_em);
+        (widest - TABULAR_CELL_EM).max(0.0) + air.max(0.0)
     }
 
     /// Width of one tabular digit cell for `style`, in local units.
@@ -1123,6 +1226,17 @@ fn render_one(face: &ttf_parser::Face<'_>, upm: f32, ch: char) -> Option<Rendere
     generate_mtsdf(&prepared, range, &mut img);
     correct_error_mtsdf(&mut img, &colored, &prepared, range, &ErrorCorrectionConfig::default());
     correct_sign_mtsdf(&mut img, &prepared, FillRule::Nonzero);
+    // Overlapping contours (kept by many variable fonts) leave edges inside the filled glyph,
+    // which read as hairline cracks: repair those texels from the true outline.
+    let outline = crate::glyph_overlap::Outline::of(face, gid, |x, y| {
+        (
+            (f64::from(x) - x_min) * scale + range,
+            (y_max - f64::from(y)) * scale + range,
+        )
+    });
+    if outline.has_overlap() {
+        crate::glyph_overlap::repair(&outline, &mut img, w, h, range);
+    }
     let rgba: Vec<u8> = img
         .into_raw()
         .into_iter()
@@ -1288,17 +1402,98 @@ mod tests {
         std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     }
 
+    /// Exo 2's variable "4" draws its stem across its bar as two overlapping contours, which
+    /// cracked along the hidden edges before the overlap repair (2026-11-29).
+    #[test]
+    fn overlapping_contours_render_without_cracks() {
+        for (file, weight, ch) in [
+            ("exo-2/Exo2[wght].ttf", 500.0, '4'),
+            ("unbounded/Unbounded[wght].ttf", 600.0, '4'),
+            ("jost/Jost[wght].ttf", 500.0, '4'),
+        ] {
+            assert_no_cracks(file, weight, ch);
+        }
+    }
+
+    /// Renders `ch` of the pack face `file` at `weight` and checks that its overlapping contours
+    /// left no crack.
+    fn assert_no_cracks(file: &str, weight: f32, ch: char) {
+        let bytes = pack_font(file);
+        let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
+        face.set_variation(Tag::from_bytes(b"wght"), weight);
+        let upm = f32::from(face.units_per_em());
+        let gid = face.glyph_index(ch).unwrap();
+        let r = render_one(&face, upm, ch).unwrap();
+        // The same transform as `render_one`.
+        let bbox = face.glyph_bounding_box(gid).unwrap();
+        let scale = f64::from(ATLAS_EM / upm);
+        let range = f64::from(PX_RANGE);
+        let (x_min, y_max) = (f64::from(bbox.x_min), f64::from(bbox.y_max));
+        let outline = crate::glyph_overlap::Outline::of(&face, gid, |x, y| {
+            (
+                (f64::from(x) - x_min) * scale + range,
+                (y_max - f64::from(y)) * scale + range,
+            )
+        });
+        assert!(outline.has_overlap(), "{file} {ch} has overlapping contours");
+        // No crack: no point 0.6 texel inside the outline (checked on a ring) reads outside it, which
+        // would show as a hairline where a hidden edge meets the outline, and every point 1.5 texels
+        // inside reads at least 0.75 texel inside.
+        let within = |cx: f64, cy: f64, radius: f64| {
+            (0..16).all(|i| {
+                let a = f64::from(i) * std::f64::consts::TAU / 16.0;
+                crate::glyph_overlap::inside(&outline, cx + radius * a.cos(), cy + radius * a.sin())
+            })
+        };
+        // Read the field as the GPU does: each channel interpolated between texel centres, then
+        // the median, at quarter-texel steps.
+        let channel = |x: usize, y: usize, c: usize| f64::from(r.rgba[(y * r.w as usize + x) * 4 + c]) / 255.0;
+        let span = |p: f64, n: u32| {
+            let last = n as usize - 1;
+            if p <= 0.0 {
+                return (0, 0, 0.0);
+            }
+            let a = (p.floor() as usize).min(last);
+            (a, (a + 1).min(last), (p - p.floor()).clamp(0.0, 1.0))
+        };
+        let mut checked = 0;
+        for j in 0..r.h * 4 {
+            for i in 0..r.w * 4 {
+                let (sx, sy) = ((f64::from(i) + 0.5) / 4.0, (f64::from(j) + 0.5) / 4.0);
+                if !crate::glyph_overlap::inside(&outline, sx, sy) || !within(sx, sy, 0.6) {
+                    continue;
+                }
+                let (depth, least) = if within(sx, sy, 1.5) { (1.5, 0.75) } else { (0.6, 0.0) };
+                let ((x0, x1, tx), (y0, y1, ty)) = (span(sx - 0.5, r.w), span(sy - 0.5, r.h));
+                let mut v = [0.0f64; 3];
+                for (c, slot) in v.iter_mut().enumerate() {
+                    let top = channel(x0, y0, c) * (1.0 - tx) + channel(x1, y0, c) * tx;
+                    let bottom = channel(x0, y1, c) * (1.0 - tx) + channel(x1, y1, c) * tx;
+                    *slot = top * (1.0 - ty) + bottom * ty;
+                }
+                let read = (v[0].max(v[1]).min(v[0].min(v[1]).max(v[2])) - 0.5) * range;
+                assert!(
+                    read > least,
+                    "{file} {ch}: crack at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, more than {least} expected"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 1000, "checked {checked} samples");
+    }
+
     #[test]
     fn load_dir_reads_the_font_pack_with_a_deferred_preload() {
         let mut f = fonts();
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
         let uploads_before = f.atlas.dirty.len();
         let loaded = f.load_dir(&dir).unwrap();
-        // 58 static files, plus 6 variable fonts at the weights their axes cover.
-        assert!(loaded.len() >= 58 + 6, "loaded {}", loaded.len());
+        // 46 families (2026-11-29): the static files, plus each variable font at the `wght`
+        // instances its `fonts.json` entry lists (300 / 400 / 500 / 600 when it lists none).
+        assert_eq!(loaded.len(), 175, "loaded {}", loaded.len());
         assert!(loaded.len() < MAX_FACES);
         assert_eq!(f.atlas.dirty.len(), uploads_before, "no glyph is rasterised at load");
-        assert_eq!(f.families().len(), 17, "{:?}", f.families());
+        assert_eq!(f.families().len(), 46, "{:?}", f.families());
 
         // Every token role's family is there at (or next to) the weight the role asks for.
         for (family, weight) in [
@@ -1485,6 +1680,20 @@ mod tests {
         assert!((w8 - cell * 3.0).abs() < 1e-3);
         let prop = TextStyle::new(FontId::FALLBACK, 100.0);
         assert!(f.measure("III", &prop).width < f.measure("WWW", &prop).width);
+    }
+
+    #[test]
+    fn tabular_fit_tracking_widens_cells_only_for_wide_digits() {
+        let f = fonts();
+        // Noto Sans digits are 0.572 em: the 0.60 em cell fits, so only the air is added.
+        assert!((f.tabular_fit_tracking(FontId::FALLBACK, 0.0)).abs() < 1e-6);
+        assert!((f.tabular_fit_tracking(FontId::FALLBACK, 0.04) - 0.04).abs() < 1e-6);
+        assert!(
+            (f.tabular_fit_tracking(FontId::FALLBACK, -1.0)).abs() < 1e-6,
+            "negative air is ignored"
+        );
+        // A face that is not loaded has no digits to fit.
+        assert!((f.tabular_fit_tracking(FontId(u16::MAX), 0.0)).abs() < 1e-6);
     }
 
     #[test]

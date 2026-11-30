@@ -349,7 +349,13 @@ impl OsdController {
                 RemapOutcome::Cancelled => {
                     self.mode = Mode::Browse;
                     self.release_guard = true;
-                    self.say("No change: nothing was held for 1 second", now);
+                    self.say("No change: the OSD button is as it was", now);
+                    out.moved = true;
+                }
+                RemapOutcome::TimedOut => {
+                    self.mode = Mode::Browse;
+                    self.release_guard = true;
+                    self.say("No change: time ran out", now);
                     out.moved = true;
                 }
             },
@@ -687,6 +693,30 @@ mod tests {
     }
 
     #[test]
+    fn a_cancelled_remap_and_a_timed_out_one_say_different_things() {
+        let mut r = Rig::new();
+        let mask = r.cfg.osd_toggle_mask;
+        r.ctl.set_tab(Tab::Controls);
+        r.tap(0, RIGHT);
+        assert_eq!(r.ctl.mode(), Mode::Remap);
+        r.frame(200, LEFT, 0);
+        assert_eq!(r.ctl.mode(), Mode::Browse);
+        assert_eq!(r.ctl.notice(MS(216)), Some("No change: the OSD button is as it was"));
+        assert_eq!(r.cfg.osd_toggle_mask, mask);
+
+        let mut r = Rig::new();
+        r.ctl.set_tab(Tab::Controls);
+        r.tap(0, RIGHT);
+        // A lone bumper is refused, so nothing commits and the capture runs out.
+        r.frame(100, RB, 0);
+        r.frame(30_000, 0, 0);
+        r.frame(60_100, 0, 0);
+        assert_eq!(r.ctl.mode(), Mode::Browse);
+        assert_eq!(r.ctl.notice(MS(60_116)), Some("No change: time ran out"));
+        assert_eq!(r.cfg.osd_toggle_mask, mask);
+    }
+
+    #[test]
     fn edit_view_and_carousel_follow_each_other() {
         let mut r = Rig::new();
         r.tap(0, RIGHT); // Edit view: Hood
@@ -696,5 +726,41 @@ mod tests {
         let o = r.tap(200, RIGHT);
         assert!(o.changed);
         assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(before, 1));
+    }
+
+    #[test]
+    fn weather_choice_steps_once_per_press_and_ignores_abxy() {
+        let mut r = Rig::new();
+        r.cfg.cockpit_hud_style = fh6_core::ClusterTheme::AmgMbuxSuperscreen;
+        r.ctl.open(&r.cfg, View::Cockpit);
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::Weather, &r.cfg, &r.fit));
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Auto);
+
+        // Hold RIGHT well past REPEAT_DELAY: RowKind::Choice must step once (fire.first guard).
+        let o = r.frame(0, RIGHT, 0);
+        assert!(o.changed);
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        for t in (16..1000).step_by(16) {
+            let o = r.frame(t, 0, 0);
+            assert!(!o.changed, "held repeat at {t}ms must not step Choice");
+        }
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        r.frame(1016, 0, RIGHT);
+
+        // Manual-transmission lock bits (0xF000 = A/B/X/Y) never alter cfg.weather.
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000, 0xF000].into_iter().enumerate() {
+            let o = r.tap(1100 + i as u64 * 100, b);
+            assert!(!o.changed, "button {b:#06x} must not change weather");
+            assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Clear);
+        }
+
+        // ABXY held with RIGHT: only RIGHT counts, and still steps once without repeat.
+        let o = r.frame(2000, RIGHT | 0xF000, 0);
+        assert!(o.changed);
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Rain);
+        for t in (2016..2600).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed);
+        }
+        assert_eq!(r.cfg.weather(), fh6_core::WeatherMode::Rain);
     }
 }

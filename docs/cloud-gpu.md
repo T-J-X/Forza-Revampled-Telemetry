@@ -5,10 +5,11 @@ A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. 
 ## In one minute
 
 ```
-# take a cloud lock file first: gpu-cloud.lock, or gpu-cloud-2.lock when it is taken (SKILLS.md, section 5), then:
-cargo run --release -p asset-forge -- --lane cloud build --set <snake_name>
-cargo run --release -p asset-forge -- --lane cloud --masters <snake_name> build --set <snake_name>
-cargo run --release -p asset-forge -- cloud down      # when your batch is done; then release the lock
+# queue for a cloud lock with gpu-lock (SKILLS.md, section 5): it holds one of gpu-cloud.lock to gpu-cloud-6.lock
+# while the job runs. gpu-lock.exe is "$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"; start it in the background.
+gpu-lock.exe run --lane cloud --thread "<thread name>" --job "<set>" -- cargo run --release -p asset-forge -- --lane cloud build --set <snake_name>
+gpu-lock.exe run --lane cloud --thread "<thread name>" --job "<set>" -- cargo run --release -p asset-forge -- --lane cloud --masters <snake_name> build --set <snake_name>
+cargo run --release -p asset-forge -- cloud down      # when your batch is done (it needs no lock)
 ```
 
 - `--lane cloud` sends the run's ComfyUI and Blender work to the pod. Everything else stays on this PC, and the results land in the same folders as a local run. A recipe needs no change.
@@ -37,16 +38,16 @@ Five things keep the cost down, and none of them depends on a thread remembering
 1. **A budget for the whole lane: $50 of GPU time** (TJX, 2026-11-27: "all clusters should cost under $50"). It is `budget_usd` in `lane.json`.
    - From $40 (`budget_warn_usd`) every cloud job prints how much is spent.
    - At $50 no pod starts. A pod that is still up then is deleted by the next cloud job, `cloud up` or `cloud down`.
-   - A pod that starts close to $50 gets only the lifetime the rest of the budget pays for at the price cap. Its own watchdog enforces that, from a deadline set when the pod is created. So pod time cannot take the total past $50 even if this PC is off. When the rest pays for less than 10 minutes, no pod starts.
+   - A pod that starts close to $50 gets only the lifetime the rest of the budget pays for at the price cap. Its own watchdog enforces that, from a deadline set when the pod is created. So pod time cannot take the total past $50 even if this PC is off. With several pods up, the rest is what is left after the most the other pods can still cost before their own deadlines, so the pool as a whole cannot pass $50 either. When the rest pays for less than 10 minutes, no pod starts.
    - What counts: pod time, that is the spend log plus the pod that is up now, or Runpod's own billing for pods when that is higher. The volume's storage is shown beside it and not counted: TJX chose that on 2026-11-27, after growing the volume to 400 GB (`budget_counts_storage` in `lane.json`).
    - The volume keeps costing $28 a month, also after the lane closes, until it is deleted.
    - If a line of the spend log is damaged, the budget cannot be counted, and no pod starts until the line is fixed or removed.
    - Only TJX raises the budget. A thread never edits `budget_usd`.
-   - TJX will not raise it (2026-11-28: "when we run out we will work here instead only"). Once it is spent, the lane stays closed and every job runs on the local lane: take `gpu.lock` and run the same command without `--lane cloud`.
+   - TJX will not raise it (2026-11-28: "when we run out we will work here instead only"). Once it is spent, the lane stays closed and every job runs on the local lane: queue for `gpu.lock` with `gpu-lock run` and run the same command without `--lane cloud`.
 2. **No pod over the price cap.** `max_usd_per_hour` in `lane.json` is $0.90. `cloud setup` lists only GPU types at or under it, and a pod that comes back dearer is deleted at once and booked. A pod whose answer gives no price is booked at the cap.
 3. **Idle shut-off.** A watchdog inside the pod deletes it after `idle_minutes` (10) without use. "Use" is a command from this PC, a beat from an open asset-forge run, a running Blender, or a busy GPU. The run sends a beat every 15 seconds, and the pod stops counting them a minute after the last one. So a PC that sleeps, crashes or loses its network frees the pod about 11 minutes later. The watchdog is part of the pod's start command, so it works with this PC off.
 4. **Lifetime cap.** The same watchdog deletes the pod at `max_hours` (4), whatever it is doing, or earlier when the budget is nearly used up. A second loop that needs nothing but the clock enforces this too, in case the first one hangs. Nothing in the watchdog waits without a time limit. asset-forge replaces a pod that is within 30 minutes of the cap before it starts a job on it.
-5. **One pod, shared.** Up to two runs on this PC use the same pod at once; each marks itself in `runs\` for as long as it uses the pod. Only one run at a time starts, installs or replaces a pod (`start.lock`), and the others wait for it. A pod another run uses is never deleted or replaced under it. A run adopts a pod of its own that it finds running with no record, and deletes and books any other one.
+5. **A pool of pods** (TJX, 2026-11-28: "we do more at a time"). Up to `max_pods` (3) pods run at once, each a member of the pool with two seats. A run takes a warm pod that nobody uses, else starts another pod while the pool has room and the budget pays for one, else shares the busy pod with the fewest runs; `dispatch.lock` makes that choice one run at a time. Each member has its own record (`state.json`, `state-2.json`, `state-3.json`), start lock (`start.lock`, `start-2.lock`, ...) and runs folder (`runs\`, `runs-2\`, ...), and its pods its own name (`asset-forge-gpu`, `asset-forge-gpu-2`, `asset-forge-gpu-3`). The first member keeps the names a single pod always had, so a build from before the pool still works with it and never deletes another member's pod. Only one run at a time starts a member's pod, and the others wait for it; only one install of the shared disk runs at a time (`provision.lock`). A pod another run uses is never deleted or replaced under it. A member adopts a pod with its name that it finds running with no record, and deletes and books any other one. The pods share the network volume (Runpod lets several pods use one volume); everything a pod writes, ComfyUI's outputs, log, settings and database included, stays on its own disk. One pod is created at a time across the pool (`create.lock`), and the budget is counted again under that lock, so two runs that start pods together never each size theirs without the other. An install of the shared disk never runs while another member's pod is up. An asset-forge built before the pool (2026-11-28) still works, but only with the first member, with no seat limit and without counting the other pods against the budget, so every thread merges `main` before its next cloud job.
 
 All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's account (enabled 2026-11-27) can start pods too, through Runpod's CLI and MCP tools. Such a pod has no watchdog and no price cap, and it reaches the budget only when Runpod bills it, hours later. So the plugin is for looking things up, and pods are started through asset-forge only (SKILLS.md, section 5).
 
@@ -63,7 +64,7 @@ All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's 
 | `asset-forge cloud key` | Asks for a new Runpod API key (paste it and press Enter) and saves it once Runpod has accepted it. The key never goes on the command line, where the shell's history and `cargo run` would keep it. |
 | `asset-forge [--lane cloud] selftest` | Three fixed jobs with timings, on either lane: an SDXL texture with the 4x upscale, base and refiner with the canny ControlNet, and a 3840x2160 glass render. |
 
-`up`, `setup`, `doctor` and every `--lane cloud` job need a cloud lock file (`gpu-cloud.lock` or `gpu-cloud-2.lock`). `down`, `status`, `spend` and `key` do not.
+`up`, `setup`, `doctor` and every `--lane cloud` job need one of the six cloud lock files (`gpu-cloud.lock` to `gpu-cloud-6.lock`): run them through `gpu-lock run --lane cloud` (SKILLS.md, section 5). `down`, `status`, `spend` and `key` do not.
 
 ## Measured on 2026-11-27
 
@@ -125,9 +126,11 @@ Everything personal is outside the repo, in `%USERPROFILE%\Documents\Dash_Tools\
 | `runpod.key` | The API key. `RUNPOD_API_KEY` in the environment takes precedence. Never copy it into the repo, a message or a log. |
 | `id_ed25519`, `id_ed25519.pub` | The SSH key pair for pods, made by `cloud setup`. |
 | `lane.json` | The settings: data centre, volume, GPU types in order, price cap, idle minutes, lifetime hours, image, and the budget. Plain JSON. The budget is TJX's to change. |
-| `state.json` | The pod that is up, until its session is booked. |
-| `start.lock` | Held by the run that is starting, installing or replacing the pod; the others wait for it. Windows releases it when that run ends, also after a crash. |
-| `runs\<process id>.lock` | One for each run that uses the pod, held while it does. A file whose run has ended is removed by the next count. |
+| `state.json`, `state-2.json`, `state-3.json` | The pod of each member of the pool that is up, until its session is booked. |
+| `start.lock`, `start-2.lock`, `start-3.lock` | Held by the run that is starting, installing or replacing that member's pod; the others wait for it. Windows releases it when that run ends, also after a crash. |
+| `runs\`, `runs-2\`, `runs-3\` | One file for each run that uses that member's pod, held while it does. A file whose run has ended is removed by the next count. |
+| `dispatch.lock` | Held for a moment by the run that is picking its member, so two runs never take the same empty one. |
+| `provision.lock` | Held by the run that installs the shared disk, so two pods never install at once. |
 | `spend.jsonl` | One line per finished session: thread, job, GPU, start, end, seconds and dollars. |
 
 The spend log is also written as `shared\cloud-gpu-spend.csv` in the Drive masters folder, so it can be read from another machine.
@@ -147,7 +150,7 @@ Two things about the numbers in the spend log:
 - **Runpod's base image** (`runpod/base:2.1.1-ubuntu2404`, 0.7 GB) rather than its PyTorch image (14 GB): the Python environment is on the volume, so the image only needs sshd, and a small image starts faster on a host that has not cached it.
 - **Names sent to Runpod are neutral** (`asset-forge`, `asset-forge-gpu`), and so is the client name in requests.
 - **The budget counts every pod session**, the set-up included, not only the dash threads' jobs.
-- **One shared pod rather than a second pod** for two runs at once: a second pod would add its own start (about 3 minutes) and idle tail (10 minutes, about $0.15) to every batch, and one 24 GB card has room for a ComfyUI job and a Blender render side by side. A second pod can follow if two heavy renders keep waiting for each other.
+- **A pool of up to three pods** (TJX, 2026-11-28: "we do more at a time"), filled with one run per pod first and two per pod after that, so jobs that run at the same time each get a whole card while the pool has room. Each extra pod adds its own start (about 1 to 3 minutes) and its idle tail to a batch; the GPU time of the work itself does not change.
 
 TJX's own choices on 2026-11-27: the volume was created at 30 GB, grown to 100 GB at TJX's request ("100"), and then grown to 400 GB by TJX in Runpod's console. The budget counts GPU time only, and storage is shown beside it. Every ComfyUI and Blender job runs on the pod ("we have 400gb and £50 in the cloud on a 4090").
 
@@ -155,8 +158,8 @@ TJX's own choices on 2026-11-27: the volume was created at 30 GB, grown to 100 G
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `the cloud lane is not locked` | The lock file is missing. | Take `gpu-cloud.lock` (SKILLS.md, section 5). |
-| `the cloud lane is closed: ... of the ... budget is spent` | The budget is used up. | Run this job and every later one on the local lane (take `gpu.lock`, drop `--lane cloud`), and say in your thread that the lane is closed. TJX keeps the budget as it is (2026-11-28). |
+| `the cloud lane is not locked` | No cloud lock file is held. | Run the job through `gpu-lock run --lane cloud` (SKILLS.md, section 5). |
+| `the cloud lane is closed: ... of the ... budget is spent` | The budget is used up. | Run this job and every later one on the local lane (queue for `gpu.lock` with `gpu-lock run`, and drop `--lane cloud`), and say in your thread that the lane is closed. TJX keeps the budget as it is (2026-11-28). |
 | `too little of the budget is left to start a pod` | The rest of the budget pays for less than 10 minutes. | The same. |
 | `no pod could be started in EU-RO-1` | None of the GPU types has room right now. | Run the job on the local lane, or try again later. |
 | `the Runpod balance is too low` | The credit ran out and auto-pay did not refill it. | Tell TJX. |
