@@ -192,8 +192,10 @@ const UNDER_FOOT: f32 = 160.0;
 /// The haze on the floor and the glow under the left stack.
 const HAZE_AT: Vec2 = Vec2 { x: 0.0, y: 10.0 };
 const HAZE_R: f32 = 330.0;
-const STACK_GLOW_AT: Vec2 = Vec2 { x: -400.0, y: 50.0 };
-const STACK_GLOW_R: f32 = 190.0;
+const STACK_GLOW_AT: Vec2 = Vec2 { x: -320.0, y: 10.0 };
+const STACK_GLOW_R: f32 = 140.0;
+/// The band under the crest fades out radially from the crest's apex over this radius.
+const UNDER_R: f32 = 420.0;
 /// The far end's sideways shift per g of lateral acceleration (px), and its limit.
 const BEND_PER_G: f32 = 60.0;
 const BEND_MAX: f32 = 80.0;
@@ -847,7 +849,7 @@ impl AmgOneF1 {
         let apex = (CREST_END_Y + CREST_CTRL_Y) * 0.5;
         p.fill(
             &Shape::Polygon { points: &self.under },
-            Gradient::linear(vec2(0.0, apex), vec2(0.0, UNDER_FOOT))
+            Gradient::radial(vec2(0.0, apex), UNDER_R)
                 .stop(0.0, at_level(ice, UNDER_LEVEL))
                 .stop(1.0, clear),
         );
