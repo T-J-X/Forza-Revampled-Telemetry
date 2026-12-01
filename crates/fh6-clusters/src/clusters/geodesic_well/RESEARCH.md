@@ -234,3 +234,125 @@ Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, Apple Vision maths row, Gt3RsApogee and ChronoEventHorizon briefs); `docs/design/families/adas-hud.md`; `docs/design/TOKENS.md`; `crates/fh6-core/src/telemetry.rs`; `crates/fh6-kit/src/cluster.rs`; `docs/TELEMETRY_USAGE_MATRIX.md`; sibling notes `ar_nav_wayfinder/RESEARCH.md`, `chrono_event_horizon/RESEARCH.md`, `vision_spatial_glass/RESEARCH.md` (branch `origin/claude/project-thread-cx5bbu`); PREBUILD.md and kits.rs on `origin/claude/project-thread-ib67x9`.
 
 Leads not opened: Inigo Quilez, filterable procedurals (box-filtered grid), https://iquilezles.org/articles/filterableprocedurals; NASA's original GP-B image page (the Commons source link, nasa.gov mission_pages/gpb); a printed do Carmo for the Monge formula; studies of moving ground grids specifically (none found; the rules above extrapolate from random-dot optical flow).
+
+## 11. Ahead of the build (orch-apple-vision, 2026-12-01)
+
+Step 1 done ahead of the build thread by the Apple Vision orchestrator's research subagent. Same labels as above: **Cited** (page read on 2026-12-01, URL in the line), **Computed** (worked out with a small Node.js script in the session scratchpad, not in the repo; inputs shown), **Our reading** (a proposal, open to the direction check). Nothing was built, rendered or committed.
+
+### 11.1 Facts checked, corrected or filled
+
+**Maths: every number of section 4 re-derived, all hold (Computed).** z(ρ) = −60 e^(−ρ²/(2·150²)): K(0) = 7.111111e−6 per square floor unit; K(50) = 5.4805e−6; K(100) = 2.3170e−6; K(150) = 0 exactly; K minimum −8.84930e−7 at ρ = 214.416; steepest slope 0.242612 (13.6372°) at ρ = s; total curvature inside ρ < s = 0.177134. The RK4 flyby (start (−800, b), heading +x, path 1600, 64 steps, h = 25, plan derivatives per surface arc length) reproduces the table: b = 90 ends at (791.3023, 43.6842), heading −3.36095°; b = 30 ends at (789.6007, 8.6573), heading −1.54911°. Gaussian curvature formula of a graph and Clairaut's relation stay Cited as in section 4.
+
+**Benchmark B1 corrected (Our reading of `ref_01`, now on the PC).** The GP-B concept art does **not** use a square lattice: its sheet is a **polar** wireframe, concentric rings plus radial meridians, seen obliquely; the rings crowd on the far wall and spread on the near wall (B4 holds), the bottom is rounded (B2 holds). The square (Cartesian) rubber-sheet lattice is the look of three other freely licensed pictures fetched today: `ref_06` (Johnstone, CC BY-SA 3.0), `ref_07` (Mysid, CC BY-SA 3.0: thin uniform white lines on true black, the dent flattens within about three cells) and `ref_08` (BenRG, public domain: a Cartesian grid in one-point perspective with a well, lines bunching on the far wall, the near lip hiding part of the bottom). **Recommended benchmark pair:** GP-B (`ref_01`) for the Gaussian profile and the crowded far wall; BenRG's plot (`ref_08`) for the floor itself, because it is a square grid seen by the same kind of camera the dash uses. The square lattice stays (it has to flow world-locked under the car, which a polar grid centred on a sliding well cannot do); the one polar element is the ring at ρ = s, which echoes GP-B's rings.
+
+**Benchmark B5 corrected (Our reading of `ref_02`).** The GP-B logo draws a funnel of meridians and tilted orbit ellipses converging to a point under the Earth, and a small inset of a flat square grid with field lines. No swirl of the grid is visible at the size viewed. So the "yaw swirl" idea (section 5 item 4a) has no benchmark behind it; recommended now: **drop it** (one fewer moving field, N2/N3).
+
+**Occlusion of the well (Computed, new).** The near wall hides part of the bottom when the sightline's elevation at the well is below the wall's steepest slope, 13.637° (`ref_08` shows that hidden-line look). With the cameras of 11.5: cockpit sightline elevation 21.86° at rest, 19.60° with the well slid 150 u ahead (2 g braking); hood 16.07° at rest, 14.01° slid 150 u ahead. Both stay above 13.64°, so **no hidden-line removal is needed** as long as the hood camera's near-edge depression is at least 23° (at 22° the hood dips to 13.45° under hard braking and the near wall would cut the bottom).
+
+**The "fade beyond 1.5 s of travel" rule against the cell LOD (Computed, new).** N5 picks the cell so lines pass at no more than 10 Hz, so 1.5 s of travel is always between 7.5 and 15 cells (180 to 360 u of 24 u cells) whatever the speed, and **0 at a standstill**, which would erase the floor when parked. Recommended (Our reading): reach = max(1.5 s of travel, 15 cells) = a constant 360 u beyond the puck, then the brief's 120 px dissolve. That puts the far edge of the lattice at y 1813 (cockpit) and y 1739 (hood), dissolving to 1693 and 1619, so the on-screen pitch never drops below about 13 px and the 6 px moiré limit (M2) is never reached.
+
+**Ring size (Computed, new).** At the brief's s = 150 u and the cameras below, the rank-3 ring is a 208 × 91 px ellipse (cockpit) and 204 × 68 px (hood). That is small for rank 3 in a 1440 px envelope; open item 11.7-2.
+
+**visionOS spatial rules (Cited).** Apple HIG, Ornaments (https://developer.apple.com/design/human-interface-guidelines/ornaments): an ornament "floats in a plane that's parallel to its associated window and slightly in front of it along the z-axis", stays put when the window's content scrolls, and should be no wider than its window. Apple HIG, Spatial layout (https://developer.apple.com/design/human-interface-guidelines/spatial-layout): people read depth from "distance, occlusion, and shadow"; "Use depth to communicate hierarchy"; "In general, avoid adding depth to text", since text that hovers above its background is hard to read; anchor content in the world rather than to the head; a volume is "similar to a window, but without a visible frame". **Our reading for this dash:** the floor is the frameless volume, world-locked; the gear, speed, readouts and pods are ornaments in one flat plane in front of it; the gear glyph itself gets no extrusion or bevel; the depth between the two planes is shown by parallax (flow), occlusion (the gear's legibility pool parts the lattice under it, a contact shadow) and scale (the lattice shrinks with distance, the ornaments do not).
+
+**Telemetry, field by field against `crates/fh6-core/src/telemetry.rs`, `fh6_kit::Signals` (`crates/fh6-kit/src/cluster.rs`) and `docs/TELEMETRY_USAGE_MATRIX.md` (Cited from the repo):**
+
+| Brief input | Field(s) | Where the dash gets it | Matrix key | Status |
+|---|---|---|---|---|
+| rpm, idle, max, shift | `current_engine_rpm`, `engine_idle_rpm`, `engine_max_rpm` | `Signals::rpm`, `idle_rpm`, `max_rpm`, `shift_rpm`, `shift_fraction` | `rpm`, `idle_rpm`, `max_rpm` | golden-verified |
+| gear, speed | `gear`, `speed_ms` | `Signals::gear`, `speed`, `speed_ms` | `gear`, `speed` | golden-verified |
+| felt force | `acceleration_x`, `acceleration_z` | `Signals::g_lat`, `g_long` (60 ms smoothed) | `g_lat`, `g_long` | golden-verified |
+| β notch | `velocity_x`, `velocity_z` | `Signals::slip_deg` (80 ms smoothed, ramped in 1 to 3 m/s by `car_slip_angle_rad`) | `velocity` | golden-verified |
+| path curvature | `angular_velocity_y` | `Signals::yaw_rate` | `yaw_rate` | decoded at the documented offset; not among the fields `mock-udp` writes (AGENTS rule 1), so unverified until check C; fallback κ = a_lat ÷ v² from verified fields (section 5) |
+| rim tear | `tire_combined_slip_fl/fr/rl/rr` (bytes 180 to 192) | `input.telemetry` (not in `Signals`) | `tyre_combined_slip` | decoded by documented field order, the golden packets hold 0; meaning of 1.0 **unconfirmed** |
+| tear side | `tire_slip_angle_*` sign, or β sign | `input.telemetry` / `Signals::slip_deg` | `tyre_slip` / `velocity` | decoded; TreadSeismograph's note found the slip angle normalised, not an angle: use only its sign |
+| puck tilt, airborne | `normalized_suspension_travel_*` | `input.telemetry` | `suspension` | decoded; which end is 0 (full stretch or full compression) **unconfirmed**: support.forza.net returned 403 to this fetch; check C on a capture |
+| boost | `boost_psi` | `input.telemetry` | `boost` | golden-verified |
+| lap | `current_lap`, `lap_number` | `input.telemetry` | `race_progress` | decoded, golden packets hold 0 |
+| rumble ripples (optional) | `surface_rumble_*`, `wheel_on_rumble_strip_*` | `input.telemetry` | `surface_rumble`, `rumble_strip` | decoded, unverified |
+
+- **Section 5 says "offset confirmed at check C (main 60c99c9)".** Not confirmed from the repo: `telemetry.rs` lines 59 to 62 still say the added fields "follow the documented field order only; real-game check C confirms them on a capture", and `60c99c94` is only a merge commit. Treat combined slip, suspension, lap and rumble as **decoded, unverified** (97% rule), each with the fallback section 5 already gives.
+- **Matrix row today:** `GeodesicWell` lists `rpm`, `max_rpm`, `gear`, `speed` (the scaffold). The build commit must list what the dash reads: at least `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `yaw_rate`, `tyre_combined_slip`, `tyre_slip` (if the sign is used), `suspension`, `boost`, `race_progress`, plus `surface_rumble` / `rumble_strip` only if the ripples ship.
+- **Stand-ins for telemetry (AGENTS rule 2).** No hardcoded value replaces live telemetry in the brief. Two derived fallbacks need care: (1) the lap readout's "session timer from the timestamp" would show a number the game did not send as a lap; Our reading: in free roam (`lap_number` 0 and `current_lap` 0) hide the lap slot instead; (2) the EV fallback "power ÷ peak power seen this session" is derived from live power and must be labelled MODEL, as section 6 says. The yaw swirl was MODEL and is now dropped (above).
+- **Curvature guard.** Do not use `FH6TelemetryData::yaw_curvature` (2 m/s guard); `fh6_clusters::common::adas_road::curvature(yaw_rate, speed_ms)` is exactly the family's ω ÷ max(v, 3 m/s), clamped to the kit's 8 m radius (Cited, `adas_road.rs` line 619 onward).
+- **Felt-force clamp.** `common::gball::felt_force` clamps at 1.65 g (`MAX_G`, `gball.rs` line 25), not the 2 g of section 6. Reusing it caps the slide at 124 u, inside the ring (Computed: 1.65 × 75). Recommended: reuse it. Its screen convention is (−g_lat, g_long), y down; on the floor (x right, z forward) the well offset is (ff.x, −ff.y) × 75 u, so braking slides the well ahead.
+
+### 11.2 Photos fetched
+
+Nine image files in `D:\FH6\dashes\geodesic_well\references\` with `SOURCES.md` (URL, what it shows, author, licence from the Commons API, SHA-256). Rows 01, 02 and 05 are the 2026-11-28 pass-3 files copied from `..\research\references\`; 03, 04 and 06 to 09 are new.
+
+| File | Shows | Licence |
+|---|---|---|
+| `ref_01_benchmark_nasa_artist_concept.jpg` | GP-B concept art: polar wireframe well under the Earth | NASA, public domain |
+| `ref_02_gravity_probe_b_mission.jpg` | GP-B logo: meridian funnel, orbit ellipses | NASA, public domain |
+| `ref_03_flamm_paraboloid_wireframe.png` | Flamm's paraboloid wireframe (contrast) | Cronholm144, CC BY-SA 3.0 |
+| `ref_04_flamm_side_view.png` | Flamm's paraboloid, side view (contrast) | Mrmw, CC0 |
+| `ref_05_flamm_paraboloid_rendered_older.jpg` | Older Flamm render (contrast) | ARG, public domain |
+| `ref_06_rubber_sheet_lattice_earth.png` | Cartesian rubber-sheet lattice, white on black | Johnstone, CC BY-SA 3.0 |
+| `ref_07_spacetime_lattice_analogy.png` | Same, vector: thin uniform lines, local dent | Mysid, CC BY-SA 3.0 |
+| `ref_08_gravity_well_plot.png` | Cartesian grid in one-point perspective with a well; near-lip occlusion | BenRG, public domain |
+| `ref_09_gaussian_curvature_signs.png` | Negative, zero and positive curvature surfaces | Nicoguaro, CC0 |
+
+Not fetched: Apple visionOS screenshots (Apple copyright; the HIG pages are cited instead), the Oblivion stills (studio copyright; the pages stay cited in section 2).
+
+### 11.3 5-golden benchmark inspection (`docs/DESIGN_BAR.md` §1)
+
+Inspected `tests/golden/images/` `LiquidGlass_03_redline_strobe`, `PorscheAnalog_02_mid_cruise`, `BoschDdu_03_redline_strobe`, `Gt7HoodPro_hood_02_mid_cruise`, `RetroCyber_02_mid_cruise`, plus the family pattern-setter `TeslaAdas_02_mid_cruise`, at the size the image viewer gave (whole envelope crops, not 1:1). Findings and yes/no only.
+
+- Golden lesson that applies, LiquidGlass: true-black field, one bright hero centred, everything else dimmer: yes (the gear is the one bright glyph; lattice at alpha 46).
+- PorscheAnalog: a lit focal hub at the centre of the instrument: yes, as the 28 px puck (the only lit point on the floor); its metal hardware: no (procedural strokes only).
+- BoschDdu: a strict grid that everything hangs on, tabular figures: yes (GMUNK's lattice discipline, section 1; tabular speed).
+- Gt7HoodPro: hood legibility from black keylines, no boxes, a shift strip dark until it stages: yes (hood readouts get a 1 px dark keyline; pods `inkGhost` until lit).
+- RetroCyber: phosphor, scanlines, cavity: no (does not apply; only the ghosted unlit pod idea carries).
+- TeslaAdas (family): one saturated hue for what is in the path: yes (the path and ring fill in primary); road, lanes, cars, chase camera: no, by design (sibling separation).
+- Every golden shows a logo zone (`TJX`): yes, so this dash needs one (memory note "OSD and logo zone rule", `common::label::logo_zone`).
+- Detail at 1:1 (keylines, AA, near-black steps): NOT ASSESSED (no 1:1 crops made; the build thread's `visual-review` does that at its direction check).
+
+### 11.4 Kit & Prebuild Reuse Gate (pre-Penpot)
+
+- `KPR1`: yes. No `assets/clusters/geodesic_well/` folder and no `prebuild/manifest.json` on this head; `program/phases/07-cluster-factory/PREBUILD.md` line 25 lists GeodesicWell as "procedural only by their briefs"; `tools/asset-forge/src/prebuild/kits.rs` names it only in the doc comment; `tools/asset-forge/src/recipes/geodesic_well.rs` says "none yet". The Drive `geodesic_well/prebuild/` folder was not opened (NOT ASSESSED; nothing is expected there).
+- `KPR2`: yes. Mapping: lattice, ring, path and pod strip → `Painter` + `Shape::Polyline` in chunks of at most 8 segments (`docs/kit/README.md` line 374; per frame `MAX_POINTS` 16,384 and `MAX_INSTANCES` 16,384 in `crates/fh6-kit/src/scene.rs`; about 512 lattice chunks, about 2,600 points, fit); ring arcs → `Shape::arc` with tight bounds, per-chunk width for the 6 → 3 px taper; camera → `fh6_kit::perspective::Camera25` with `pitch = 0` (its `project` is exactly the level-horizon pinhole of 11.5: y = horizon_y + fy (eye.y − p.y) ÷ z) and `NEAR_Z`; legibility under gear and speed → `fh6_kit::pool` (`Pool`, at most 6) or `common::glass_plate::dimming_pad` / `legibility_halo`; springs → `anim::Spring` on tokens `gBall` and `fast`, `Hysteresis` for speed and the pods; strobe → `StrobeClock` through `ShiftLights`; far-fade dither → `assets/glass/blue_noise_128.png`; noise (`noise.rs`), particles, fluid, optics, `OpticalGlass`, mesh pass (`mesh.rs`, glTF and triangle meshes only, no line primitive) and scrim: not needed. Not used on purpose: a mesh grid (the mesh pass draws shaded triangles, not hairlines, so it cannot give 2 px AA lines).
+- `KPR3`: yes. Reuse: `common::ShiftLights::new(12)` (outside-in, 0 ms attack, 10 Hz limiter strobe, reduced-flash breath) with `shift::PodStyle` and `PodShape::Pill` at 20 × 20 (a round pod); `common::hero_gear::HeroGear` (TOKENS gear change); `common::speed::TabularSpeed`; `common::label::{micro_label, metric, logo_zone}`; `common::gball::felt_force` and `GBall`'s spring idea (the dash springs the well centre, not a ball); `common::adas_road::curvature`; `common::tyre_slip::TyreSlipQuad::from_slip` steps only if a slip colour scale is wanted (not required). `housing.rs`: no housing (frameless volume), so `housing::shown` returns nothing to draw. `review.rs`: `ReviewState`, `STATES`, `sequence_frame`, `Driver` drive the review renders; `RACE_PAGE` / `LapTracker`: not needed (one lap readout from the packet).
+- `KPR4`: yes (no `hero/` part, Blender or ComfyUI job is needed; none to queue).
+- `KPR5`: yes. Departures written down: the lattice projector and RK4 path are dash-private (no kit equivalent; the kit has `RoadCurve` for a road, not a height field), justified in section 4; no new optical effect, so `docs/specs/optics.md` is untouched. If the bench shows the chunked lattice over the 0.3 ms dash CPU share, the request for a kit lattice paint (route d) goes to the coordinator, not into a hand-rolled WGSL.
+- `KPR6` to `KPR9`: NOT ASSESSED (closing-review checks; no assets exist to vet).
+- Finding: section 8's "MSDF atlases from the dash's own font step" is out of date: `assets/fonts/` already holds `saira`, `saira-condensed` and `titillium-web`.
+- Finding: the category type set (`common::type_sets::APPLE_VISION`: Nunito 700, Outfit 500, Lexend 400, Inter 500) differs from the brief's Saira Condensed 800 / Saira Light / Titillium Web 600; both are OFL and on disk. Open item 11.7-4.
+
+### 11.5 Camera and layout numbers for the board (Computed)
+
+Level-horizon pinhole over the floor, floor units = px at the near edge, local coordinates relative to the view anchor:
+
+| | Cockpit (anchor 1920, 1835) | Hood (anchor 1920, 1760) |
+|---|---|---|
+| Horizon y | 1560 (local −275) | 1600 (local −160) |
+| Near edge (24 px pitch) y | 2035 | 1880 |
+| Camera: eye height, near-edge depth, f | 475 u, 823 u, 823 | 280 u, 660 u, 660 |
+| Depression to the near edge | 30° | 23° |
+| Puck (well centre at rest) | (1920, 1890), plan depth 1184 u, 0.695 px/u, sightline 21.86° | (1920, 1790), 972 u, 0.679 px/u, 16.07° |
+| Well bottom at D = 40 / 60 | y 1918 / 1932 (drop 42 px at 60, inside the 60 px cap) | y 1817 / 1831 (41 px) |
+| Ring at ρ = 150 on the surface (z = −36.4 u) | near (1920, 1967), far (1920, 1875), sides x 1816 / 2024 at y 1915 | near (1920, 1854), far (1920, 1786), sides x 1818 / 2022 at y 1815 |
+| 12 / 6 px cell pitch at y | 1798 / 1679 | 1740 / 1670 |
+| Lattice reach 360 u past the puck, then 120 px dissolve | 1813 → 1693 | 1739 → 1619 |
+| Dent edge (3σ) | near y 2092 (beyond the envelope), far y 1799, half-width 313 px | near 1954, far 1730, half-width 305 px |
+| 1 g slide (75 u) | 52 px sideways; centre y 1870 (braking) / 1912 (accelerating) | 51 px; 1776 / 1806 |
+
+Parallax proof (Computed): at 30 m/s on 4 m cells the lattice passes at 7.5 cells/s, 180 px/s at the near edge, 125 px/s at the puck and 96 px/s at the far reach, while the ornament plane moves 0 px/s.
+
+### 11.6 The build thread can skip
+
+- Re-deriving section 4 (all numbers reproduced above); the unit tests can take the section 4 list as written.
+- Fetching references (nine images with licences are on `D:`; `SOURCES.md` beside them).
+- The 5-golden inspection at composition level and the pre-Penpot reuse gate (11.3, 11.4); it still does the 1:1 crops at the direction check.
+- Choosing a camera: 11.5 gives both views, checked for occlusion and moiré.
+- Searching the kit and `common/` for the lattice, pods, gear, speed, curvature and felt force (11.4 lists what to import).
+- Fonts: the three brief faces are already in `assets/fonts/`.
+
+### 11.7 Open
+
+1. Check C still has to confirm combined slip (what 1.0 means), suspension travel (which end is 0), lap fields and rumble on a real capture; until then each uses its section 5 fallback. support.forza.net answered 403 to this run.
+2. Rank-3 ring size: 208 × 91 px (cockpit) at the catalog's s = 150. If the panel finds it too small, either move the puck nearer (scale 0.8 gives 240 px) or raise s, which changes the catalog's maths row (lead's call).
+3. The lattice reach rule (11.1): constant 15 cells past the puck, in place of the literal "1.5 s of travel" that empties the floor when parked. Lead to confirm.
+4. Type: brief faces (Saira Condensed 800, Saira Light, Titillium Web 600) or the Apple Vision type set (Nunito 700 / Outfit 500 / Lexend 400). The brief wins unless the coordinator says otherwise.
+5. Lap readout in free roam: hide (recommended) rather than the session-timer fallback.
+6. Section 9's questions 1, 3, 4, 7 and 8 stand; question 9 is answered for the swirl (dropped) and still open for the rumble ripples.
