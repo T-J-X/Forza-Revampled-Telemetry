@@ -1,0 +1,29 @@
+# LfaV10Nurburgring: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-22 · Scaffold in the Phase 7 setup
+The Phase 7 setup scaffolded the dash among the 48 dashes of the Phase 3 catalog (catalog row 10). Evidence: commit `33dcc78a`.
+
+### 2026-11-27 · v1 module removed
+Root AGENTS.md records that the v1 tiny-skia clusters were removed in Rust fix phase E on this date; this dash's v1 module can be read at commit `21e8a06` (`crates/fh6-clusters/src/legacy/lfa_v10_nurburgring.rs`). The brief's Risk line describes it: "an opaque panel of text lists with an off-palette yellow arc".
+
+### 2026-11-28 · Code re-cut
+The re-cut placed the dash in the Supercar category (build #47, shelf 4), target `recreation`, and kept its scaffold module and an empty registered recipe. Evidence: commit `2d1f114a`; [mod.rs](mod.rs) draws `common::scaffold`.
+
+### 2026-11-28 · Pre-build kit
+Kit made: `spun_titanium` and `titanium_ring_480`. Evidence: commits `f8f65dde` (batch 2), `e59abb14` (batch 3), `ecc75e5e` (batch 3b) and `7551d84f` (batch 3c, seamless spun and sunray grain), made on the branch `claude/project-thread-ib67x9` (PR #18), whose history is in `main`; [manifest.json](../../../../../assets/clusters/lfa_v10_nurburgring/prebuild/manifest.json).
+
+### 2026-11-28 · Pre-research
+The thread "Research the upcoming dashes ahead" wrote [RESEARCH.md](RESEARCH.md): the real LFA meter from the press release, the owner's manual, Commons photos and the Yazaki booth video; the two real scales measured; the Rev Peak ghost, Rev Indicator, red band and right-hand menu slide; the brief's inventions named. Drive references folder with `SOURCES.md`. Evidence: commit `af2f8b84`.
+
+### 2026-11-28 · No pre-research line in the brief
+The catalog sweep of the pre-research corrections (`f21404ad`) did not change this dash: its brief carries no "Checked by pre-research" line, so RESEARCH.md §9 holds the corrections.
+
+### 2026-12-01 · Quality audit
+The audit (`D:\FH6\audit\2026-12-01\findings.md`) has no section for this dash. It records TJX's verdict on the family's pattern-setter `PorscheAnalog`: "amater hour".
+
+### 2026-12-01 · These four files written
+Written by the thread "Dash docs + FH6 drive" (TJX, 2026-12-01, recorded in `D:\FH6\INDEX.md`: "we are storing all assets and work on the external fh6 hardrie i auth this"). No thread, branch, board, render or review exists for this dash yet. Nothing local to copy: no local work was found on the PC. `D:\FH6\dashes\lfa_v10_nurburgring\renders\goldens-main\` holds copies of the four scaffold goldens from `origin/main`.

@@ -1,0 +1,36 @@
+# PorscheAnalog: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-21 · Pattern-setter of the Classic Analog family
+The Phase 3 catalog names `PorscheAnalog` a pattern-setter. Evidence: `docs/PROGRESS.md` decision log, 2026-11-21.
+
+### 2026-11-22 · Scaffold
+Phase 7 setup scaffolds every catalog dash. Evidence: commit `33dcc78a`.
+
+### 2026-11-23 · Queued after the pilot
+The Phase 7 setup closes with "cluster chats next (Gt7HoodPro, PorscheAnalog, BoschDdu)". The dash on `main` before the rebuild was a flat vector dial with a jewel visor (HANDOVER.md, "Before and after pair"). Evidence: `docs/PROGRESS.md` phase table.
+
+### 2026-11-27 · Rebuild as rendered 992 hardware
+Thread "Rebuild PorscheAnalog hardware dash" (its handover's name; the session is titled "Rebuild the PorscheAnalog dash"), branch `claude/project-thread-urfb8s`.
+- [RESEARCH.md](RESEARCH.md) written from Porsche's newsroom, press kits, model pages and the 992 manual: 17 features, changes A to L (M later), gaps.
+- Penpot page `07 · PorscheAnalog`, boards 01 to 04. Six asset builds; builds 3 to 6 on the cloud lane, 4 sessions, 29 min, $0.431.
+- 17:22Z frozen expectations; 17:33Z to 17:39Z four reference screenshots collected; 17:42Z cold look; 17:53Z to 18:02Z cold reviewer ("Porsche 911, probably the 992 GT3"); 18:03Z `DIRECTION CHECK PorscheAnalog` posted; decision go with changes (12 fixes).
+- 18:46Z closing expectations; 19:18Z to 19:26Z closing cold reviewer (gear read third: V4 no); 20:20Z to 20:23Z live bench (−0.023 ms CPU share); 20:42Z to 21:22Z final independent check (43 read-only agents, 39 findings, 37 survived, fixed or kept with reasons); 21:36Z goldens; 21:39Z final `preview-export` (0.308 to 0.393 ms GPU per state).
+- Closing review: lines 30 and 34 no about past work (boards redrawn after builds 5 and 6; one golden run of about 8 s without the GPU lock); line 39 no (V4, V6, V8, V15). No TJX answer arrived in the thread.
+- Commits `7a058503` (the rebuild) and `2f85973a` (handover). The pilot's close `a40b019` carried this thread's two CATALOG.md status lines to `main` 46 minutes early. The golden `PorscheAnalog_01_idle.png` was re-rendered when the golden harness set `CustomDriverName` to "TJX" (`docs/PROGRESS.md`, 2026-11-27).
+- No six-lead review panel: the rule came on 2026-11-28; the dash is listed in `BEFORE_THE_PANEL` of `crates/fh6-clusters/tests/review_panel_gate.rs`.
+
+### 2026-11-28 · Fix phase F and the emblem logos
+- Fix phase F: a car greets its brand while the dial loads, and a Porsche shows the dash's wordmark meanwhile. Evidence: commits `f71ca144`, `d1b28767`.
+- Emblem logos stand taller than the wordmark slot (Toyota 37 × 50 px instead of 15 × 21), on a "go" from TJS relayed by the coordinator. Evidence: commit `ea47b9ce`; merges `3f697d49`, `0467d3d1` (branch `claude/project-thread-czxgs6`); [HANDOVER.md](HANDOVER.md) "After fix F"; `docs/PROGRESS.md` known issue struck through as done.
+- The session reported the fix merged into `main` and pushed as `6b08236` and resolved its thread (the session's last message).
+
+### 2026-12-01 · Quality audit and TJX's verdict
+- TJX, in the "Design sign-off board" thread: "yes because i looked back at the porshe cluster and thats amater hour".
+- The audit (4K crop, mid cruise): dials overlap like stacked coasters; glossy plastic bezels; flat grey faces; the gear lens a black ball over the scale; the speed shown twice; a G dial of rings with hard-to-see BRK and THR arcs; GPU p50 0.396 ms, p99 0.399 ms. "Rework first." Evidence: `D:\FH6\audit\2026-12-01\findings.md`.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive". Copied to `D:\FH6\dashes\porsche_analog\`: `research\` (HANDOVER.md, README.md, RESEARCH.md, spec.md, and `references\` with `SOURCES.txt` and four reference photos from the main checkout's `mockups\references\PorscheAnalog\`); `renders\` (the main checkout's `mockups\PorscheAnalog`, goldens from `main`, handover shots); `review\`. `boards\` and `masters\` are empty: no board export was found locally, and the Google Drive folder was not mounted.

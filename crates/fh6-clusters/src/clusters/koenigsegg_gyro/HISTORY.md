@@ -1,0 +1,23 @@
+# KoenigseggGyro: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words); nobody rewrites an entry.
+
+## Log
+
+### 2026-11-22 · Catalog row and scaffold
+Phase 7 setup put the dash in the catalog as row 11 (a rebuild of a v1 cluster) and added its scaffold module, registry entry and per-cluster tooling. Evidence: commit `33dcc78a`.
+
+### 2026-11-28 · Code re-cut
+The re-cut placed the dash in the Hypercar category, build #52, Classic Analog family, cockpit, and registered its empty recipe `tools/asset-forge/src/recipes/koenigsegg_gyro.rs`. Evidence: commit `2d1f114a`.
+
+### 2026-11-28 · Pre-build kit
+The pre-build batches (pull request #18) made the kit: the `carbon_twill_12` and `brushed_titanium` swatches and the `instrument_ring_540` sprite (three light keys), with `manifest.json`, `README.md` and `sheet.png` in `assets/clusters/koenigsegg_gyro/prebuild/`. Evidence: commits `f8f65dde` (batch 2), `e59abb14` (batch 3), `ecc75e5e` (batch 3b re-render).
+
+### 2026-11-28 · Pre-research
+The thread "Research the upcoming dashes ahead" wrote `RESEARCH.md`: the Jesko SmartCluster feature inventory (R1 to R21), the brief checked against the real car, the steering and envelope maths, the pendulum G-meter, replacements for what the game cannot send, and three LIBRARY GAP lines. It found roll and pitch at 0 in all 20 golden packets. Evidence: commit `af2f8b84`.
+
+### 2026-11-28 · Pre-research corrections swept into the brief
+The catalog brief and `spec.md` gained the "Checked by pre-research" paragraph (±522°, the invented ring, horizon, W symbol and chevron pods, the 5:3 screen, roll unverifiable on the goldens). Evidence: commit `f21404ad`.
+
+### 2026-12-01 · These four files written
+The thread "Dash docs + FH6 drive" wrote `AGENTS.md`, `SKILLS.md`, `HISTORY.md` and `TASK.md`. Nothing local to copy: no thread, branch, board, master or render existed for this dash. `D:\FH6\dashes\koenigsegg_gyro\` holds `research\` (copies of `README.md`, `RESEARCH.md`, `spec.md`), `renders\goldens-main\` (the four scaffold goldens from `main`), and empty `boards\` and `masters\`.

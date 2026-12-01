@@ -1,0 +1,29 @@
+# AmgMbuxTrackPace: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-27 · Scaffold goldens for the code re-cut
+Commit `49124801` wrote scaffold goldens for the 64 scaffold dashes, this one included, in both views.
+
+### 2026-11-28 · Code re-cut: a new dash
+Commit `2d1f114a` (72 dashes in 9 categories, 24 new scaffold modules) added this dash: Supercar category, Modern Digital 2027 family, build #29, catalog row 57, cockpit and hood. The brief records TJX's request of 2026-11-28 for each AMG MBUX version "as close as possible".
+
+### 2026-11-28 · Pre-research
+Commit `016a9617` added `RESEARCH.md`, written by the thread "Research the upcoming dashes ahead". It opens with seven deliberate changes, finds no photo of the gen-2 TRACK PACE cluster and lists frames F1 to F11 to grab, corrects the brief (the game's lap fields are now decoded; there are no sector fields; `normalized_driving_line` is not the driven-line map), asks for a kit hook for the delta-tinted wash, and lists three LIBRARY GAP lines. PREBUILD.md made no kit: the dash waits for its frame grabs.
+
+### 2026-11-28 · Brief and spec corrected
+Commit `f21404ad` swept the pre-research corrections into the catalog brief and `spec.md`.
+
+### 2026-11-30 · Goldens on lavapipe
+Commit `b9e65d5f` regenerated every golden on lavapipe in WSL, these eight scaffold goldens included (TJX, 2026-11-30: "WSL lavapipe here").
+
+### 2026-12-01 · Shared AMG notes on main
+The fact packet's `origin/main` (`5fbe5a14`) holds `AmgMbuxSuperscreen` as done (MERGED `421334e3`), so its "Shared AMG MBUX notes" are on `main`.
+
+### 2026-12-01 · Audit
+`D:\FH6\audit\2026-12-01\findings.md` has no section for this dash. It notes `AmgMbuxSupersport`, the sibling whose parts and palette this dash shares, as in progress.
+
+### 2026-12-01 · These four files written
+Written by the thread "Dash docs + FH6 drive" from the fact packet, `RESEARCH.md`, `spec.md`, `README.md`, the audit and the shared rule files. No thread, branch, pull request, board, render, asset or TJX verdict of its own exists yet. The fact packet's "Local work found" section lists nothing local to copy. The FH6 drive folder `D:\FH6\dashes\amg_mbux_track_pace\` holds `research\` (copies of `RESEARCH.md`, `README.md`, `spec.md`) and `renders\goldens-main\` (the eight scaffold goldens); `boards\` and `masters\` are empty.

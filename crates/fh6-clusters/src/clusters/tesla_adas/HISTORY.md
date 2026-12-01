@@ -1,0 +1,47 @@
+# TeslaAdas: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-21 · Named a pattern-setter
+The catalog names TeslaAdas one of the pattern-setters (`docs/PROGRESS.md` decision log, 2026-11-21).
+
+### 2026-11-22 · Catalog row and scaffold
+Commit `33dcc78a` (Phase 7 setup WIP: catalog, 48 scaffolds, registry, review harness).
+
+### 2026-11-23 · The old build
+Commit `0c6269ee` "clay-and-light ADAS cluster (glTF scene, brake dive, upshift wake, rolling gear pill)", then critique rounds and a materials pass: `c5f7b621` (kit mesh-rebind guard, handover), `ef43f6d1` (Blender underglow pools, ComfyUI horizon haze), `f39c9e43` (yaw-atlas pools, ComfyUI asphalt plate, contact shadows), `3480a8af` (Blender car sprites and LED caps), `49244d00` (lit LED caps, feathered road, haze), `0de430ff` (clean pass, catalog ✅). Built before the 2026-11-27 rules; its handover is in git history.
+
+### 2026-11-28 · Rebuild thread "Rebuild the Tesla ADAS dash" opens
+Branch `claude/project-thread-r828zb`, draft PR #7 (opened 03:20 UTC). The board on Penpot page `07 · TeslaAdas` came before any code of this build (`HANDOVER.md`, "Board and code").
+
+### 2026-11-28 · Research and the first build
+`f3f14966` (step 1: research on the Model S/X driver display), `bf8efc38` (step 2: the dash from the ground up, Japan-inspired), `cb4a828c` (step 3: first-render fixes and the tunnel lights plate), `faab38f1` (darker lead car, research matched to the build, frozen expectations), `3f7e93e6` (fallback car turns with body slip; README).
+
+### 2026-11-28 · TJX: Japan-inspired
+"make it japan inspired as we are in horizon 6" (TJX, 2026-11-28; `RESEARCH.md` change M; also in the transcript of a PC-side helper session of this thread). Taken as Tesla's display on a Japan-market car on the Bayshore Route at night: NEXCO lane lines, orange delineators, keep-left traffic with a kei box, two-language labels, 止まれ on the road.
+
+### 2026-11-28 · First cloud asset run
+Run on the RTX 4090 lane: font, night (ComfyUI tunnel plate), ego, parked and traffic jobs all passed (`37464868`); $0.129.
+
+### 2026-11-28 · Direction check
+Expectations frozen 04:58 UTC. Cold look 05:19 UTC (round t7); premortem "a toy car on a grey slab". Cold reviewer (packet `mockups/blind/15/`): gear and speed first; "Don't know" on maker (V13 no). Fixes in round t8: the road as a pool of light, contact shadows, softer path, short parked fade, centred figures, full-ink figures, rev grey, figure hysteresis (`702cbd10`, `2367f8d5`). Decision go with changes. Handover entries `5ce152ae`, `041d979c`.
+
+### 2026-11-28 · Second and third cloud runs
+`355c97cf` (recipe: shut lines on every car, dimmer tunnel card), `09ae6da4` (second run's car images), `c0cbd134` (neutral tunnel reflections: the closing cold reviewer read the orange streaks as wood grain), `8bbd3826` (third run's car images, goldens and handover shots). Lane spend for the thread $0.391; lane total $2.64 of $50.
+
+### 2026-11-28 · Closing review and merge
+Round t9 reviewed 06:05 to 06:40 UTC; second cold reviewer run ("Don't know", V13 stays no); `design:design-critique`, `design:accessibility-review`, `rust-review`. GPU 0.081 to 0.434 ms (hood drift the highest). Live bench share 0.147 ms p50, then a repeat bench under 1 ms app p99 (`9e70dd7c`, `7a572731`). Goldens made on the card (`goldens_v4`). PR #7 merged 07:39 UTC (merge `7a57273`).
+
+### 2026-11-28 · Telemetry rework thread "Rework Tesla ADAS dash for real telemetry"
+"Yeah that can be reweworked ASAP to be accurate" (TJS, 10:52). Branch `claude/project-thread-23rvzt`, draft PR #33 (opened 11:10 UTC). `e6047015` drives the scene from the full FH6 Data Out list (driving line, AI brake difference, rumble and puddle flags, combined slip, lap data); every new drawing is off at zero and the frame at zero is bit-identical to the merged build. Code only, on the existing look; no board, ComfyUI or Blender work (new visual work waited for LIBRARY DONE). `80063641` (handover).
+
+### 2026-11-28 · Review panel and merge of the rework
+Six-lead panel once on `8006364`, then the checker: 59 items, 55 confirmed (8 in part), one not confirmed. Fixes in `b29a57b9` (blue departure line, amber brake cue with edge lines, wet film cockpit-only, grip glow outside the body, lap line 18 px, race gate, 150 ms fades, unit tests, the gate scenario); record `1504c5f9`. Reported, not fixed: no live delta, the new fields unverified against goldens (check C), no board for the new states, no card GPU figure with the features on, and the pre-existing items in `HANDOVER.md`. Cloud spend $0. PR #33 merged 12:12 UTC.
+
+### 2026-12-01 · Audit
+`D:\FH6\audit\2026-12-01\findings.md`, section TeslaAdas: an untextured white ego box with striped glass and toy traffic; a black road with no surface or horizon; a pill row whose dark middle reads as a fault; Japanese labels "have no reason on this dash"; GPU p50 0.317 ms. TJX: "Seriously make sure all threads are correct alot of work looks like shit" (the audit's header).
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive". Copied to `D:\FH6\dashes\tesla_adas\`: the main checkout's `mockups\tesla_adas-handoff` and from the worktree `%USERPROFILE%\Documents\fh6-worktrees\tesla_adas`; `research\` holds the research note, handover, README, spec and the branch copy; `masters\` holds the branch's runtime files; `renders\` holds the renders, the main goldens and the handover shots; `boards\` is empty.

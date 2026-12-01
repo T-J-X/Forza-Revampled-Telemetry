@@ -1,0 +1,29 @@
+# AmgMbuxClassic: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-28 · Added to the catalog and scaffolded
+TJX, 2026-11-28: "multi versions of AMG MBUX i love this", "each version i want as close as possible" ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The five AMG dashes"). Commit `2d1f114a` ("Code re-cut: 72 dashes in 9 categories, 24 new scaffold modules") added this dash as one of the 24: catalog row 61, build #38, Supercar category, family Modern Digital 2027, cockpit, target `recreation`, with a scaffold `mod.rs` and an empty recipe.
+
+### 2026-11-28 · Pre-build: no kit
+PREBUILD.md on the pre-build branch (PR #18) says AmgMbuxTrackPace and AmgMbuxClassic "wait for their frame grabs"; no kit was made.
+
+### 2026-11-28 · Pre-research
+Commit `c840ac0c` ("Pre-research: AmgMbuxClassic, HarmonographDrive, SuminagashiMarble, T50Floodlit, DichroicLouvre, GeodesicWell") by the thread "Research the upcoming dashes ahead": `RESEARCH.md` opens with seven deliberate changes, studies the GT 63 Pro photo R1 at 1:1 (red light needles with no hub, about 260° sweeps, red area 7 to 8), lists frames F1 to F12 for step 1, corrects the brief (fuel, torque and handbrake are decoded; the nine-item legend is the plug-in hybrid's) and lists five `LIBRARY GAP` lines. Drive references folder with `SOURCES.md`.
+
+### 2026-11-28 · Catalog sweep
+Commit `f21404ad` added the "Checked by pre-research" line to the brief and to `spec.md`.
+
+### 2026-11-28 · Library done
+The coordinator relayed "LIBRARY DONE" at 12:42 UTC ([CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md)).
+
+### 2026-12-01 · Shared AMG notes on main
+`AmgMbuxSuperscreen` merged at `421334e3` (catalog marked done in `9ab2155a`), so its `Shared AMG MBUX notes` are on `main` in [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md).
+
+### 2026-12-01 · Quality audit
+`D:\FH6\audit\2026-12-01\findings.md` has no section for this dash. No thread, branch, pull request, board, render or TJX verdict exists for it on this date.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive": `AGENTS.md`, `SKILLS.md`, `HISTORY.md` and `TASK.md`. Local work on the PC: none found, nothing local to copy. `D:\FH6\dashes\amg_mbux_classic\` holds `research\` (copies of `RESEARCH.md`, `README.md`, `spec.md`), `renders\goldens-main\` (copies of the four scaffold goldens on `main`), empty `boards\` and `masters\`, and a copy of these four files.

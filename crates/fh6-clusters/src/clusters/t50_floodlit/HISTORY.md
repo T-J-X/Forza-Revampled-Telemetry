@@ -1,0 +1,23 @@
+# T50Floodlit: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-28 · Catalog row and scaffold
+The code re-cut added the dash as one of 24 new scaffold modules: catalog row 63, Hypercar category, Classic Analog family, target `inspired`, cockpit. TJX asked for the Hypercar inspiration dashes the same day: "some hypercars and supercars inspiration clusters" (CATALOG brief). Evidence: commit `2d1f114a`; [mod.rs](mod.rs) draws `common::scaffold`.
+
+### 2026-11-28 · Pre-build kit
+Kit made: `spun_aluminium_chapter`, `carbon_twill_pane_frame`, `dial_ring_480`, `centre_cap_200`, `leather_binnacle_black`. Evidence: commits `f8f65dde` (batch 2), `e59abb14` (batch 3), `ecc75e5e` (batch 3b re-render) and `7551d84f` (batch 3c, seamless spun and sunray grain), made on the branch `claude/project-thread-ib67x9` (PR #18), whose history, with its merges `796a0c62` and `77339b13`, is in `main`; [manifest.json](../../../../../assets/clusters/t50_floodlit/prebuild/manifest.json).
+
+### 2026-11-28 · Pre-research
+The thread "Research the upcoming dashes ahead" wrote [RESEARCH.md](RESEARCH.md): the T.50's instrument from GMA, Top Gear, evo, Hagerty and CarExpert; the shadow maths row checked correct; the lamp-height trade computed; ideas for what the game cannot send. No photo was viewed. Drive references folder with `SOURCES.md`. Evidence: commit `c840ac0c`.
+
+### 2026-11-28 · Catalog brief swept with the pre-research
+The brief gained its "Checked by pre-research" line (power figures by date, the dark lower dial with low lamps, the 2.7 px penumbra, photo still unviewed). Evidence: commit `f21404ad`.
+
+### 2026-12-01 · Quality audit
+The audit (`D:\FH6\audit\2026-12-01\findings.md`) has no section for this dash. It records TJX's verdict on the family's pattern-setter `PorscheAnalog`: "amater hour".
+
+### 2026-12-01 · These four files written
+Written by the thread "Dash docs + FH6 drive" (TJX, 2026-12-01, recorded in `D:\FH6\INDEX.md`: "we are storing all assets and work on the external fh6 hardrie i auth this"). No thread, branch, board, render or review exists for this dash yet. Nothing local to copy: no local work was found on the PC. `D:\FH6\dashes\t50_floodlit\renders\goldens-main\` holds copies of the four scaffold goldens from `origin/main`.

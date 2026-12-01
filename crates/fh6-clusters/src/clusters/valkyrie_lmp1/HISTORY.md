@@ -1,0 +1,41 @@
+# ValkyrieLmp1: history
+
+This log is append-only, dated and oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry. Dates are the commit dates `git log` prints and the times the handover records (UTC).
+
+## Log
+
+### 2026-11-22 · Scaffold in the Phase 7 setup
+Commit `33dcc78a` (catalog, 48 scaffolds, registry, review harness). CATALOG later noted that this dash was shown as in progress by the older table and had no thread.
+
+### 2026-11-28 · Code re-cut
+Commit `2d1f114a`: build #9, catalog row 13, Hypercar, `recreation`, Race Dash, cockpit and hood.
+
+### 2026-11-28 · Thread "Build ValkyrieLmp1 dash" starts; step 1 research
+Branch `claude/project-thread-rck9qi`, draft PR #19; introduction `DASH ValkyrieLmp1`. Research `bdf98171` (the Valkyrie's wheel OLED, a round rev counter to 12, ten blue shift lights). Recipe and a forged-carbon material in the hero library `923eae10`. Handover draft with frozen expectations `661030ea` (F1 to F11, written before the first render).
+
+### 2026-11-28 · Boards v1 and v2, first build, direction check
+`31694e36`: the dash from the v1 Penpot board. `7fa56c5c`: board v2 (rev tunnel, friction circle, wider window, speed cap 104), replacing what the game does not send. Direction check on the procedural face (renders on lavapipe, cold reviewer seed 913): "don't know" for the source, every gear and speed right in the blind read, the face flat grey. Decision **go with changes** (the Blender face). Fixes `21b37037` (a caution band, gear cap 168 and gear bloom cut, steady power readout). README with board ids `6c09d17c`.
+
+### 2026-11-28 · Research passes 2 to 4, housing switch, pre-build kit
+Research `33b6af41` (pass 2, texture plan), `8476f90f` (pass 3: real behaviour, motion, telemetry, edge cases), `d511a558` (the cause of the dim labels with the housing off), `ac65d72a` (pass 4: the full FH6 packet). Housing switch `f4168d55`, then the shared Housing row `a4a6f1f9`; `8ab8855e` (encoder labels through `bezel::level_alpha`). Pre-build batches `f8f65dde`, `e59abb14`, `ecc75e5e`, `7551d84f`; recipe on the library's computed forged carbon `b6603c59` (seed 90002). Merge of `origin/main` `11c7d870`. Cloud spend that day $0.069.
+
+### 2026-11-29 · Resume, the face rebuilt, board v3 and v3.1
+Resumed from a detached worktree: the 28 Nov cloud plates had never been committed; they were carried onto the branch, found flat grey (F1 failed) and rebuilt. TJX on resume: "remember we also have a version of this without the slab"; on disk space: "use disk e for all for now" (HANDOVER). Research pass 5 with the two reference photos (R1 the real car's press interior, R2 the replica's dashboard); `1a1b2224` (forged carbon restyled by ComfyUI over the computed chips, gold encoders from the real wheel, friction circle at 2.5 g, board v3). `ed1bf6a6`: the chin (board v3.1) with the car's logo and the custom name. `e9848138` (no halo or bloom on the screen), `1acaa279` (printed scale at the 0.2 cap, no bloom on the pods), `eb3b36d7` (cold-review fixes: trace caption, restyle at denoise 0.35 tiled at 2200 px, smoked LED caps), `3fdffc80` (the chin follows LogoZone). Cloud spend that day $0.510; the thread's total $0.579. TJX on goldens: "Cloud lavapipe only".
+
+### 2026-11-29 · Closing review
+Closing renders on the PC's RTX 3070 Ti into `E:\fh6-scratch\valkyrie\final\` (Brand, Name, Both, face off). Cold reviewer seed 2911: gear first, speed second, the gold knobs third, source "don't know"; the face "reads as crushed foil or a plastic bag" (fixed). V13 and V15 no (not recognised; masses differ from R1 by the deliberate change of shape), V17 and V18 no (knurl, spun caps). Handover draft `3618ff4` (exit criteria, V1 to V26, closing checklist). Paused 21:16 UTC for usage staggering.
+
+### 2026-11-30 · Six-lead review panel and fixes
+Resumed 01:00 UTC. Panel on head `3618ff4`: `hmi-design-director` (3B), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker`; four seats stopped on the usage limit and were resumed with the same brief. Findings in `E:\fh6-scratch\valkyrie\panel\findings.md`. Fixes `3d4ea10f` (limiter latch, arc and tunnel steady, encoder arcs at 55%, no resting brake line or trace box, smoked unlit lenses, gear snap, felt-force friction circle, hood name, font restore, numeral step, research pass 6) and `c4e0bb23` (rustfmt). Reported, not fixed: the asset round (knurl, spun caps, finer marble), a hood layout of its own, gear 10, the real car's red C-arc as an alternative not taken. Matrix row gains `race_on`. Coordinator: PR #76 on main (091386d), TJX "Merge PR #76 now".
+
+### 2026-11-30 · Merged
+Rule 16 gate on the merged head `aa517f6`, then again on `fbbd50a` after `main` moved: 1,341 passed, 0 failed, check, clippy and fmt clean (`5a323d16` records it). `READY FOR MERGE ValkyrieLmp1 · PR #19 · head fbbd50a`, then `main` fast-forwarded to `fbbd50a`; PR #19 merged. A follow-up push re-created the branch at `fbbd50a` (nothing `main` lacks). Coordinator commits `59dc9efa` (catalog ✅; stamped 2026-11-29 18:44 −08:00) and `6ff3127d` (ledgers). The thread wrote no goldens: under PR #76 the card renders without comparing.
+
+### 2026-11-30 · Goldens regenerated on WSL lavapipe
+`b9e65d5f` (TJX, 2026-11-30: "WSL lavapipe here"): every golden of `main` rewritten on lavapipe in WSL, this dash's eight (cockpit and hood) included.
+
+### 2026-12-01 · Quality audit
+`D:\FH6\audit\2026-12-01\findings.md`: the forged carbon reads as blurred grey camouflage; the gold knurled rings look pasted on; the eight top and two corner buttons are flat grey lozenges; the screen is a generic arc tach with TC and ABS as plain text and needs a side-by-side with the real wheel; the trace panel is small and its title longer than the trace; GPU p50 0.255, p99 0.260 ms. The design sign-off board plans a rework of every built dash on a `claude/rework-*` branch; this dash is merged, not accepted.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive" (TJX, 2026-12-01: "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this"). Copied to `D:\FH6\dashes\valkyrie_lmp1\`: the worktree `%USERPROFILE%\Documents\fh6-worktrees\valkyrie`, `E:\fh6-scratch\valkyrie` (logs, blind packets and key, final renders, panel and gate notes) and `E:\fh6-scratch\valkyrie$2`, into `research\`, `masters\`, `renders\` and `review\`; `boards\` is empty.
