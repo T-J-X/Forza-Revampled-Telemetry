@@ -171,7 +171,7 @@ limiter, gear and speed.
 | `AmgMbuxSupersport` | AMG MBUX Supersport | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed` |

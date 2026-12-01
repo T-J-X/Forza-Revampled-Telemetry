@@ -316,7 +316,7 @@ mod tests {
         let last = led_centre(LEDS - 1)[0];
         assert!((first + last).abs() < 1e-3, "symmetric about x 0");
         assert!(first - CUP_R > BAR[0] - BAR[2] / 2.0 + BAR[4]);
-        assert!(LED_PITCH > 2.0 * CUP_R, "cups do not touch");
+        const _: () = assert!(LED_PITCH > 2.0 * CUP_R, "cups do not touch");
     }
 
     #[test]

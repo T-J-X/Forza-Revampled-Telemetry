@@ -333,6 +333,10 @@ const PEAK_MIN_W: f32 = 10_000.0;
 const RESUME_DT: f32 = 0.09;
 /// Under this limiter rpm the scale and the LEDs are hidden (no engine data).
 const MIN_LIMITER_RPM: f32 = 500.0;
+/// The scale is drawn up to this limiter at most (rpm): the highest a road or race engine in
+/// the game reaches, with room; a hostile or broken packet's limiter never makes the scale
+/// draw thousands of dots.
+const MAX_SCALE_RPM: f32 = 25_000.0;
 
 /// Numerals of the rev scale (thousands).
 const NUMERALS: [&str; 21] = [
@@ -914,7 +918,7 @@ impl AmgOneF1 {
         if sig.max_rpm < MIN_LIMITER_RPM {
             return;
         }
-        let max = sig.max_rpm;
+        let max = sig.max_rpm.min(MAX_SCALE_RPM);
         let zone = red_zone_start(sig.shift_rpm).min(max);
         let zx = scale_x(zone, max);
         let red = at_level(pal.primary, BLOCK_LEVEL);
@@ -1497,6 +1501,7 @@ mod tests {
         assert!((scale_x(3000.0, 6000.0) - (SCALE_X0 + SCALE_X1) * 0.5).abs() < 1e-3);
         assert_eq!(red_zone_start(10_670.0), 10_000.0);
         assert_eq!(scale_x(5000.0, 0.0), SCALE_X1, "a zero limiter never divides by zero");
+        const _: () = assert!(MAX_SCALE_RPM / 500.0 < 60.0, "the dot loop stays short at the clamp");
     }
 
     #[test]
@@ -1562,11 +1567,11 @@ mod tests {
             Rect::from_points(vec2(-CREST_HW, CREST_CTRL_Y), vec2(CREST_HW, UNDER_FOOT)),
             Rect::from_points(ROAD[3], vec2(-ROAD[3].x, ROAD[0].y)),
         ];
-        assert!(
+        const _: () = assert!(
             PLATE.min.x <= LOGO_ZONE.min.x && PLATE.max.y >= LOGO_ZONE.max.y,
             "the logo sits on its plate"
         );
-        assert!(HOUSING.max.y < BAR.min.y, "the screen ends above the wheel bar");
+        const _: () = assert!(HOUSING.max.y < BAR.min.y, "the screen ends above the wheel bar");
         for z in zones {
             assert!(
                 z.min.x >= env.min.x && z.max.x <= env.max.x && z.min.y >= env.min.y && z.max.y <= env.max.y,
@@ -1578,7 +1583,7 @@ mod tests {
             assert!(c.x - LED_R > BAR.min.x + BAR_R && c.x + LED_R < BAR.max.x - BAR_R);
         }
         // Hood: the scaled cluster fits the hood envelope (y −220..180, x ±880).
-        assert!(-320.0 * HOOD_SCALE >= -220.0 && 240.0 * HOOD_SCALE <= 180.0);
+        const _: () = assert!(-320.0 * HOOD_SCALE >= -220.0 && 240.0 * HOOD_SCALE <= 180.0);
     }
 
     #[test]
