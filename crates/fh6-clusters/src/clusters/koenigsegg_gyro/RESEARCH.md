@@ -208,3 +208,116 @@ LIBRARY GAP: an engraved-line normal strip, 2048 × 64, for the polished bezel's
 **Photos:** section 2 and `SOURCES.md` in the Drive folder.
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, Flash and telemetry); `CLUSTER_PROMPT.md` (envelope); `docs/design/families/classic-analog.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-core/src/telemetry.rs`; `crates/fh6-kit/src/cluster.rs`; `tests/golden/packets/`; `assets/car_brands/car_brands.json`; PREBUILD.md, `kits.rs` and the manifest on `origin/claude/project-thread-ib67x9`.
+
+## Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done by the Hypercar orchestration ahead of the dash thread: no build, no Penpot, no GPU, nothing committed. The dash thread checks this section at its own step 1 and may skip what is listed as settled.
+
+### Photos viewed
+
+All copied from the Drive `references` folder to `D:\FH6\dashes\koenigsegg_gyro\references\`, opened with the Read tool, and the screen areas of photos 1, 2, 3 and 13 cropped and upscaled 2x to 5x for reading (crops are scratch only).
+
+| File | What it shows | Use |
+|---|---|---|
+| `ref_01_01_jesko_smartcluster_closeup.jpg` | Wheel straight, grey theme, oblique from the left, glare on the right half | Left-side layout, grey look, bezel and post |
+| `ref_02_02_jesko_wheel_turned.jpg` | Wheel turned about 35° clockwise, violet theme, strong perspective | **The only rotation evidence**: what turns and what stays level |
+| `ref_03_03_jesko_wheel_front.jpg` | Whole wheel straight on, screen 225 px wide, lower edge hidden by the hub | **The proportion source**: symmetric layout, all four corner gauges, both arrows |
+| `ref_04_04_regera_smartcluster_jpg.jpg` | Regera first-generation cluster | Sister display only; not the target |
+| `ref_09`, `ref_10` | Jesko exterior, Zurich 2024 | Carbon context only |
+| `ref_11_11_jesko_zurich_2024.jpg` | **A Regera**, not a Jesko (correction to section 2 row 11) | Carbon context only |
+| `ref_12_qt_jesko_front_exterior.jpg` | New, from the Qt case-study page: the car's front, not the display | None |
+| `ref_13_qt_jesko1.jpg` | New, from the Qt case-study page: press render of the wheel with the screen on, gear D, a "JESKO" script in the circle, grey-green theme | Third look; confirms the layout |
+
+Not found: any photo with the engine running (rpm above 0). Top Gear's gallery returns HTTP 403. The Motor1 video could not be played here. Every lit-state behaviour below is therefore Our reading.
+
+### Answers to the open questions
+
+**The screen's layout (R6, R8, R12; Cited: photo 3, checked on photos 1, 2, 13).** It is three layers, not one ring:
+1. **Level core.** Inside a thin lime circle: the gear at 12 in a dark square notch, two lime headlamp tell-tales under it (dipped and main beam; the render shows a "JESKO" script there instead), a lighter horizontal band across the centre with the 4-digit rpm and a small "rpm", a lime arrow at each end of the band, then under the band the underlined Koenigsegg wordmark, the "000 000" pair and the 3-digit speed with "km/h" under it.
+2. **Inner segment ring** just inside the lime circle: thick rectangular segments over the top from 9 to 3 o'clock, broken at 12 by the gear notch; below the band two fans in two rows, POWER (kW) lower left and BOOST (bar) lower right, with curved labels inside them.
+3. **Four corner gauges outside the lime circle**, two per side, each an arc of about 8 segments with a numeral at each end and an icon in a thin lime circle in the screen corner: coolant 40 to 120 (top left), oil pressure 0 to 6 (bottom left), fuel E to F (top right), and a second 0 to 6 bar gauge (bottom right).
+
+So the pre-research's "two rows deep on the left" was two different gauges (corner arc plus inner ring), and the "edge scales" are arcs concentric with the circle, not straight bars along the screen edge. Segment counts are about 20 over the top and about 8 per corner arc, ±2 (Our reading at this resolution).
+
+**Two lozenge pointers (new; Cited: photos 1, 2, 3).** At the frame's 9 and 3 o'clock a violet-grey lozenge sits on the lime circle with a double lime rule running out to the screen edge. With the wheel straight they line up with the ends of the rpm band (photo 3). With the wheel turned they leave the band and point along the tilted frame (photo 2). They are the frame's own horizontal axis, so the angle between them and the level band shows how far the wheel is turned. This is the real display's own "gyro" read and should be its signature.
+
+**What turns and what stays level (R13; Cited: photo 2 against photo 3).** Level: the gear, tell-tales, band with arrows and digits, wordmark, number pair, speed and the inner segment ring. Turning with the frame: the bezel, the two lozenge pointers with their rules, the four corner arcs with their numerals, and the corner icons' positions. Whether the icon glyphs counter-rotate (The Drive's claim) cannot be read through photo 2's perspective; Our reading: they turn with the frame, which matches Qt's "central zone" wording and keeps one rule (inside the lime circle is level, outside turns).
+
+**What the inner ring shows (R8).** No running photo. Our reading: the top arc is the rev bar (it is the only unassigned scale, sits where a rev arc would, and the gear sits in its 12 o'clock notch). Lit state: the coolant arc's current value is a single white segment at 40 (photos 1, 2, 3), so lit segments are white or near white and unlit ones carry the theme tint. The rev bar would fill clockwise from 9 o'clock.
+
+**Fourth corner gauge (R12).** Its icon has "bar" under it and looks like a fuel pump in photos 2 and 3. Our reading: fuel pressure 0 to 6 bar. Unconfirmed.
+
+**Arrows (R9).** Lit lime in photos 2, 3 and 13, absent in photo 1. Our reading: turn indicators; both lit on a parked show car means hazards.
+
+**Scale numerals (new; Cited: photo 3).** The high end of every corner scale is lime (120, F, 6, 6), the low end white (40, E, 0, 0).
+
+**Colour (R14; Our reading from photo pixels, compressed JPEGs, ±10% each channel).** Three looks exist: grey (photos 1, 3), violet (photo 2) and grey-green (render 13). Violet: ground `#0B0A1E`, unlit segment `#5B45B8`, band `#7A68D0`. Grey: ground `#14191C`, unlit segment `#59606B`, band `#5E6470`. All: lime `#B8E840`, digits `#F2EEF8`, lit segment `#F4ECF2`. Themes are confirmed as at least three looks; whether the driver picks them is still unconfirmed.
+
+**Typography (R15; Our reading).** The digits are heavy, wide and rounded-square (zeros are rounded rectangles), closer to Russo One than to Michroma, which is too light for them. Labels (POWER, BOOST, units) are small spaced caps in a wide face: Michroma fits. The gear "N" is a heavy wide sans. All three faces are in `assets/fonts/`.
+
+**Bezel (R5; Cited: photos 1, 2, 3).** Polished chrome, sides about 6% of the screen width, the top band about 9% and carrying the engraved model script, top corner radius about 5% of the width. It stands on a polished post over a gloss carbon-twill hub. Steel or plated: still unconfirmed.
+
+**Shape of the turning part (section 9 Q1; Computed with PowerShell, height = w·|sin θ| + 0.6·w·|cos θ| ≤ 560).** The largest 5:3 outer frame that can turn freely is 480 × 288. With the real mapping (±522°) the frame passes 59° at steer 14 of 127, so any clamp worth having is above 59°, and a larger frame does not fit. Larger frames fit only to a limit: 549 × 330 to ±30°, 668 × 401 to ±15°. At 0.317 mm per px on the 55" C1, 480 px is 152 mm, about 1.2 times the real 125 mm bezel, so the free-turning size is close to life size. The real proportions give the gear about 14% of the screen height (about 35 px cap inside a 480 × 288 frame), speed about 11% and rpm about 9%. That is far below the family's gear cap 150 and speed cap 100. This conflict is real and is the board's first decision (see "What is still open").
+
+**Rotation range (Q2).** The real mapping is settled as fact (2.9 turns lock to lock, section 4.1). Which mapping ships is a board and TJX decision.
+
+**Horizon, pitch ladder, W symbol, 13 chevron pods (Q3, Q4).** None are on the car (all photos). Confirmed as inventions; drop them for a recreation.
+
+**Family fit (Q5).** The real display is a digital screen. The Classic Analog bridge is material, not layout: the polished bezel and carbon post under the one moving light, and the pendulum G-meter as an optional satellite (R17). The screen's content should be copied as it is.
+
+**Fonts (Q7)** and **colour (Q8)**: answered above. Palette mapping (Our reading): unlit segments and band `secondary`-tinted ground; lime `accent`; lit segments and digits ink; the family `primary` orange only on the optional G-meter.
+
+**Corrections to the pre-research.** Row 11 of section 2 is a Regera. R6's "two rows deep on the left" and R12's "bar scale along the screen edge" are corrected above. R13 is settled. The pre-research did not record the lozenge pointers, the lime/white numeral ends, the third look, or that the wordmark sits on its own lighter pill in photo 3.
+
+### 5-golden benchmark inspection
+
+- `LiquidGlass_02_mid_cruise.png`: take the true-black separation and the clean digit hierarchy; avoid any glass lens or blue ribbon, which the Jesko screen does not have.
+- `PorscheAnalog_02_mid_cruise.png`: take the Blender-rendered polished bezel depth for the 5:3 frame; avoid five round dials, which belong to the analogue siblings.
+- `BoschDdu_02_mid_cruise.png`: take the strict grid and segment discipline for the corner arcs; avoid its LED caps and race tiles.
+- `RetroCyber_02_mid_cruise.png`: take segment-bar rhythm (lit vs unlit cells with the unlit still visible); avoid ghost 8s, scanlines and VFD green-cyan.
+- `Gt7HoodPro_hood_02_mid_cruise.png`: take the dark-until-alert strip logic for the arrows; avoid the frameless wide layout, since this dash is one small framed object.
+
+### Reuse gate (kit-and-prebuild-reuse-gate, yes/no)
+
+| Item | Reuse? | Note |
+|---|---|---|
+| `fh6-kit` `Painter::save` / `rotate_about` / `restore` | yes | Turns the frame layer; the level core is drawn without the rotation |
+| `fh6-kit` `Painter::clip` | no for the turned frame | It clips to the axis-aligned bounds of a turned rectangle, not the rectangle; lay the frame layer out so nothing needs clipping, or ask for a kit change |
+| `fh6-kit` `Shape::arc`, `ring`, `round_rect` | yes | Segments, lime circle, band pill, bezel |
+| `fh6-kit` text (MSDF), `logo` | yes | Digits, labels; the logo zone replaces the Koenigsegg wordmark |
+| `fh6-kit` anim springs | yes | Frame angle spring and the rev fill |
+| `fh6-kit` `optics` | no | The real cover glass is a flat glossy TFT, not a lens |
+| `common/label.rs` `logo_zone`, `micro_label` | yes | Wordmark position (Brand/Name), POWER, BOOST, units |
+| `common/ribbon.rs`, `tach.rs` | no | A segmented ring, not a continuous ribbon or needle |
+| `common/seg7.rs` | no | The real digits are a font, not 7-segment |
+| `common/gball.rs` (`felt_force`) | yes, if the G-meter satellite is kept | The pendulum angle comes from it with section 4.3 |
+| `common/bezel.rs` (`lit_rim`, `chamfer_level`) | yes | Polished bezel lit by the one light |
+| `common/shift.rs` | no | No shift pods on the car; the arrows are the strip |
+| `common/hero_gear.rs`, `needle_dial.rs`, `glass_plate.rs` | no | Not on the real screen |
+| `housing.rs`, `review.rs` | yes | Standard OSD switch and review sequence |
+| Prebuild `carbon_twill_12` | yes | The post and hub under the screen |
+| Prebuild `brushed_titanium` | no | Nothing on the real wheel is brushed; keep only for a G-meter case |
+| Prebuild `instrument_ring_540` | no | The real turning part is a 5:3 rectangle |
+| `chrome_matcap`, `chrome_fresnel` (kinetic_liquid_metal) | yes | Polished bezel and post |
+| `alcantara` (mclaren_slim_display) | optional | Only if the board draws a rim hint at 12 o'clock |
+| `hero/mat.rs` `polished`, `carbon`, `enamel` | yes | Bezel render, hub, G-meter face |
+| `assets/logos/koenigsegg_dial.png` | yes | Through the logo zone only |
+| Fonts Russo One, Michroma | yes | Already in `assets/fonts/` |
+
+LIBRARY GAP lines: the **lacquered G-meter face** stays a gap only if the satellite is kept; `hero/mat.rs` `enamel` can make it, so it is a recipe, not new library work. The **glossy cover-glass reflection map** is confirmed (the screens in photos 1 and 2 carry a sharp window reflection). The **engraved-line strip** is confirmed (the script on the top band is engraved, photo 3). New gap: a **polished 5:3 bezel sprite** with post, three light keys, to replace `instrument_ring_540`.
+
+### What the build thread can skip
+
+- Fetching and viewing the reference photos (done; all in the D: folder, logged in `FETCHED.md`).
+- Working out the screen's layout, which parts turn, the scale ranges, the numeral colours and the three looks (above).
+- The envelope fit maths for a turning 5:3 frame (above).
+- The 5-golden inspection and the reuse gate (above), unless main changes the kit or `common/` first.
+
+### What is still open
+
+- **Size against legibility.** The real proportions in a free-turning 480 × 288 frame give a gear of about 35 px cap. The board must pick: real size with real rotation; a larger frame with a clamp (an invention); or a larger frame whose corners may leave the envelope. TJX's "nothing like the real life version" argues for the real layout; the glance rules argue for size.
+- **Lit behaviour.** How the rev ring, POWER and BOOST fill with the engine running. No photo or video has been seen. The Motor1 video from 5 min 36 s should be watched at the PC.
+- **Icon glyph rotation** in the corners (The Drive says level; photo 2 cannot tell).
+- **Fourth gauge** quantity (fuel pressure is Our reading).
+- **What the "000 000" pair shows** (trip and odometer is Our reading).
+- **Telemetry stand-ins** for coolant, oil pressure and fuel pressure (section 5 lists options; the board picks).
