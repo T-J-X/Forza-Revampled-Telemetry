@@ -305,7 +305,7 @@ impl Plates {
 
     /// The G-Force widget's body: the lit dish in `tint` under the smoked lens, or a procedural
     /// dish.
-    pub fn draw_dish(&self, p: &mut Painter<'_>, g: &Geom, tint: Color) {
+    pub fn draw_dish(&self, p: &mut Painter<'_>, g: &Geom, tint: Color, lens: f32) {
         let c = g.g_widget;
         match self.dish {
             Some(image) => tinted(p, &Shape::circle(c, g.widget_r), image, g.dish_rect, tint),
@@ -320,7 +320,7 @@ impl Plates {
         if let Some(image) = self.lens {
             let rect = g.widget_rect(c, g.lens_margin);
             p.scoped(|p| {
-                p.set_opacity(0.12);
+                p.set_opacity(lens);
                 p.fill(&Shape::rect(rect), ImagePaint::new(image, rect));
             });
         }

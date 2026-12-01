@@ -701,12 +701,14 @@ impl AmgMbuxSuperscreen {
     fn crescent_light(&self) -> CrescentLight {
         let d = &self.drive;
         let heat = smoothstep(0.80, 0.97, d.fill);
+        // Each level through `level_alpha`, so the crescents keep their light over the slab.
+        let level = |v: f32| bezel::level_alpha(v, self.housing);
         CrescentLight {
-            body: d.crescent,
-            pipe: 0.30 + 0.70 * heat,
+            body: level(d.crescent),
+            pipe: level(0.30 + 0.70 * heat),
             pipe_white: if d.over_shift { 0.85 } else { 0.0 },
-            hot: CRESCENT_HOT * d.crescent,
-            glow: (0.10 + 0.22 * heat) * d.crescent,
+            hot: level(CRESCENT_HOT * d.crescent),
+            glow: level((0.10 + 0.22 * heat) * d.crescent),
         }
     }
 
@@ -1158,8 +1160,12 @@ impl AmgMbuxSuperscreen {
         let rw = g.widget_r;
 
         let c = g.g_widget;
-        self.plates
-            .draw_dish(p, g, pal.primary.fade(bezel::level_alpha(0.3, self.housing)));
+        self.plates.draw_dish(
+            p,
+            g,
+            pal.primary.fade(bezel::level_alpha(0.3, self.housing)),
+            bezel::level_alpha(0.12, self.housing),
+        );
         p.text(c - vec2(0.0, rw + g.title_dy), "G-Force", &title);
         for (k, light) in [(0.33, 0.30), (0.66, 0.38), (1.0, 0.6)] {
             p.fill(&Shape::ring(c, rw * k - 2.5, 1.2), pal.primary.intensity(light));
@@ -1224,11 +1230,14 @@ impl AmgMbuxSuperscreen {
             let k = (i + 1) as f32 / (TRAIL + 1) as f32;
             p.fill(
                 &Shape::circle(g.g_widget + *at * scale, 3.0 + 4.0 * k),
-                pal.primary_text.fade(0.25 * k),
+                pal.primary_text.fade(bezel::level_alpha(0.25 * k, self.housing)),
             );
         }
         let dot = g.g_widget + self.drive.g * scale;
-        p.fill(&Shape::circle(dot, 10.0), pal.primary.fade(0.6));
+        p.fill(
+            &Shape::circle(dot, 10.0),
+            pal.primary.fade(bezel::level_alpha(0.6, self.housing)),
+        );
         p.fill(&Shape::circle(dot, 6.5), pal.roles.ink.lerp(pal.primary_text, 0.25));
     }
 
@@ -1258,7 +1267,7 @@ impl AmgMbuxSuperscreen {
             ),
             Gradient::linear(vec2(0.0, y - 8.0), vec2(0.0, y + 8.0))
                 .stop(0.0, Color::TRANSPARENT)
-                .stop(0.5, color.fade(0.25))
+                .stop(0.5, color.fade(bezel::level_alpha(0.25, self.housing)))
                 .stop(1.0, Color::TRANSPARENT),
         );
         p.fill(
