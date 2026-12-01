@@ -18,7 +18,7 @@ All design work goes to **Penpot**, through Penpot's official hosted MCP: the de
 **The key is a secret.** A chat never asks for it, and it never goes into a file in this repo or into the repo's `.mcp.json`. User scope keeps it in TJX's own Claude config. If it leaks, revoke it under Integrations and create a new one.
 
 ## Using it in a chat
-Design threads take one of the eight local copies first ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)); the steps below then apply to that copy's tools, `mcp__penpot-<n>__*`.
+Design threads take one of the ten local copies first ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)); the steps below then apply to that copy's tools, `mcp__penpot-<n>__*`.
 
 1. `ToolSearch` with `penpot` must list `execute_code`, `high_level_overview`, `penpot_api_info` and `export_shape`. If they are missing, stop and point TJX to the setup above.
 2. Call `high_level_overview` **once per chat**, before the first `execute_code`. Look up types and members with `penpot_api_info` rather than assuming an API exists.
@@ -37,7 +37,7 @@ Design threads take one of the eight local copies first ([Parallel writers](#par
    - `File.name` is read-only in the plugin API; rename the file in the Penpot UI.
 
 ## Parallel writers: eight local copies (since 2026-11-28)
-TJS, 2026-11-28: "how can we make pen pot write more than once at a time also that would speed up so much", then "do 1" for this plan. The hosted MCP drives one tab per key (below), so every design thread used to wait for one tab and the coordinator relayed "PENPOT FREE". Now eight copies of Penpot's open-source **local** MCP server run on the PC (four at first, eight from the same day to match the cap of eight dashes at once), each with its own browser tab on the master file and its own MCP entry, so up to eight threads write at once and no dash queues. Penpot already merges edits from several tabs on one file, and each tab has its own active page.
+TJS, 2026-11-28: "how can we make pen pot write more than once at a time also that would speed up so much", then "do 1" for this plan. The hosted MCP drives one tab per key (below), so every design thread used to wait for one tab and the coordinator relayed "PENPOT FREE". Now eight copies of Penpot's open-source **local** MCP server run on the PC (four at first, eight from the same day to match the cap of eight dashes at once), each with its own browser tab on the master file and its own MCP entry, so up to eight threads write at once and no dash queues. Penpot already merges edits from several tabs on one file, and each tab has its own active page. Copies 9 and 10 were added on 2026-12-01 for the nine category orchestrators (TJX: "Add 2 more"; each open tab costs 0.7-1.0 GB of RAM, so the lazy tabs keep three warm and park the rest).
 
 | Copy | MCP entry (user scope) | MCP endpoint | Plugin web / WebSocket | Lock file |
 |---|---|---|---|---|
@@ -49,6 +49,8 @@ TJS, 2026-11-28: "how can we make pen pot write more than once at a time also th
 | 6 | `penpot-6` | `http://localhost:4461/mcp` | 4460 / 4462 | `penpot-6.lock` |
 | 7 | `penpot-7` | `http://localhost:4471/mcp` | 4470 / 4472 | `penpot-7.lock` |
 | 8 | `penpot-8` | `http://localhost:4481/mcp` | 4480 / 4482 | `penpot-8.lock` |
+| 9 | `penpot-9` | `http://localhost:4491/mcp` | 4490 / 4492 | `penpot-9.lock` |
+| 10 | `penpot-10` | `http://localhost:4501/mcp` | 4500 / 4502 | `penpot-10.lock` |
 
 **How a thread gets its copy** (a PC session, since the tabs and servers are on the PC):
 1. `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe" take --lane penpot --thread "<thread name>" --job "Penpot <Name>" --minutes 240`, in the background (`run_in_background`).
@@ -75,7 +77,7 @@ No coordinator relay is needed: the lock is the hand-off. Say in your thread whi
 | Limit | Work-around |
 |---|---|
 | **The tab must stay open.** The MCP only reaches the file while it is open in a browser tab and connected. Closing or reloading the tab, or the machine sleeping, drops the connection. | Keep the tab open for the whole design session; reconnect with ⋮ → MCP server → Connect. |
-| **One live tab per key.** Every chat that uses the key drives the same connected tab, and so shares its active page. | Design threads use the eight local copies instead ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)), one per thread through `gpu-lock --lane penpot`. A chat that does use the hosted tab opens its own page first in each `execute_code` call (`await penpot.openPage(...)`) and touches nothing outside it; never assume the active page. |
+| **One live tab per key.** Every chat that uses the key drives the same connected tab, and so shares its active page. | Design threads use the ten local copies instead ([Parallel writers](#parallel-writers-eight-local-copies-since-2026-11-28)), one per thread through `gpu-lock --lane penpot`. A chat that does use the hosted tab opens its own page first in each `execute_code` call (`await penpot.openPage(...)`) and touches nothing outside it; never assume the active page. |
 | **No image import from a local path.** The hosted server has no `import_image` tool, and `fetch()` inside `execute_code` is blocked (NetworkError), so a local file or `localhost` URL can't reach Penpot. | **Committed and pushed PNGs import automatically:** `await penpot.uploadMediaUrl(name, url)` fetches on Penpot's server, so a raw GitHub URL of this public repo pinned to a commit works, for example `https://raw.githubusercontent.com/T-J-X/Forza-Revampled-Telemetry/<sha>/docs/design/osd/09_controls.png`. Put the returned `ImageData` in a fill (`{ fillOpacity: 1, fillImage }`). Every render in the master file came in this way. Only uncommitted files (fresh `mockups/` renders) still need TJX to drag them in by hand. |
 | **Limited export.** `export_shape` takes one shape ID (or `selection` / `page`) and returns a PNG or SVG to the chat for review, or a shape's raw image fill as PNG. It has no PDF, no scale setting and no batch. | Use it to look at a board. For files kept in the repo, export from the Penpot UI, or keep using `preview-export` and the HTML boards. |
 
