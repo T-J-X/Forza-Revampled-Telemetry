@@ -20,7 +20,7 @@ The recipe built the ComfyUI alcantara tile (seed 52016) and the Blender wheel b
 The first build (the photos' layout drawn flat grey on black) was rendered on the RTX card. TJX, in the dash thread: "okay this looks nothing like the real life version".
 
 ### 2026-11-29 · Board v3 and recode
-Board v3 redrawn in Penpot from a 6× crop of press photo 22C0211_047 and posted beside the photo and the rejected build. TJX, in the dash thread: "Yes, recode it". Recode to board v3 with the 12-LED bar and the housing toggle off by default (`a010c063`). Paused for usage staggering (`1c6be5e3`).
+Board v3 redrawn in Penpot from a 6× crop of press photo 22C0211_047 and posted beside the photo and the rejected build. TJX, in the dash thread: "Yes, recode it". Recode to board v3 with the 12-LED bar and the housing toggle off by default (`a010c064`). Paused for usage staggering (`1c6be5e3`).
 
 ### 2026-11-29 · Logo zone
 Merged `main`'s logo-zone fix (`4354009`); the badge plate follows `LogoZone` (brand, name or both) (`69778354`).
@@ -42,3 +42,6 @@ Local commits, not pushed on 2026-12-01: rev scale capped at 25,000 rpm after `d
 
 ### 2026-12-01 · These four files written
 The thread "Dash docs + FH6 drive" wrote AGENTS.md, SKILLS.md, HISTORY.md and TASK.md from the sources named in them, on TJX's request: "im saying make a thread for skills.md, agents.md history.md task.md for each dash with all research and assets we are storing all assets and work on the external fh6 hardrie i auth this". Copied to `D:\FH6\dashes\amg_one_f1\` from the local work found: the dash worktree `%USERPROFILE%\Documents\fh6-worktrees\amg_one_f1` (research, runtime assets, masters, renders under `mockups/`) and `E:\fh6-scratch\amg_one_f1` (before render, `final_render_gpu.txt`, `golden_sha_1.txt`, `measure.txt`, mockups), into `research\`, `masters\`, `renders\` and `review\`. Nothing was copied from Google Drive (not mounted).
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\amg_one_f1\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\amg_one_f1\research\references\`, and everything else to `D:\FH6\dashes\amg_one_f1\masters\google-drive\`. On Drive the folder held: `comfyui`, `hero_amg_one_f1_wheel_bar`, `hero_prebuild_amg_one_f1_carbon_twill_rim`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
