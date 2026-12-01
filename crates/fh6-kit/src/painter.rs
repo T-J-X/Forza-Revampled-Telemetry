@@ -573,6 +573,7 @@ impl<'f> Painter<'f> {
             draws: at..at,
             blur_px: self.state.segment.blur_px,
             backdrop_px: self.state.segment.backdrop_px,
+            mirror: false,
             bounds: Rect::EMPTY,
         });
         self.segment_open = true;
@@ -613,6 +614,13 @@ impl<'f> Painter<'f> {
             return;
         };
         let is_glass = paint.is_glass();
+        // Optical glass under a studio or a map mirrors the plane round it (`docs/specs/optics.md`
+        // §7), which it averages over a pixel's footprint from the backdrop's mip chain.
+        if matches!(paint, Paint::OpticalGlass(gl) if !matches!(gl.environment, Environment::Uniform)) {
+            if let Some(seg) = self.scene.segments.last_mut() {
+                seg.mirror = true;
+            }
+        }
         let blend = if is_glass { BlendMode::Add } else { self.state.blend };
         let image = paint.image();
 
