@@ -1037,17 +1037,17 @@ fn hold_to_budget(
     }
 }
 
-/// Copies the spend log as CSV into the Drive masters folder (`shared\cloud-gpu-spend.csv`), so
-/// it can be read from another machine. Skipped when the Drive folder is not mounted.
+/// Copies the spend log as CSV into the shared folder of the masters store
+/// (`shared\cloud-gpu-spend.csv` on the FH6 drive, else in the Drive masters folder), so it can
+/// be read from another machine. Skipped when neither store is present.
 fn mirror_spend(home: &Home) {
     // The tests book sessions in folders of their own; they must never write the real copy.
     if cfg!(test) {
         return;
     }
-    let Some(root) = crate::lane::masters_root() else {
+    let Some(shared) = crate::lane::shared_dir() else {
         return;
     };
-    let shared = root.join("shared");
     if std::fs::create_dir_all(&shared).is_ok() {
         let _ = std::fs::write(
             shared.join("cloud-gpu-spend.csv"),
