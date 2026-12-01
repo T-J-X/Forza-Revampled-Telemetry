@@ -1,0 +1,54 @@
+# EvaBioSync: skills, tools and reuse
+
+Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+
+## By step
+
+| Step | Load | What it means for EvaBioSync |
+|---|---|---|
+| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold's `02_mid_cruise` as the "before". |
+| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch the 14 references. Read what was not read: the Biostat B brochure (before SP and PV labels), Hexcel HexWeb (doubled node walls), Gillespie pp. 195–230 or Milliken for K_us, Rajamani for the grip bound. Plan check C reads: yaw sign, steer lock with speed. |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | Vet `cell_nucleus_grain` at 1:1; list the shared pieces below and the hexagon set shared with RevueltoCorsa. |
+| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · EvaBioSync`: the wings fitted to 1440×560 (cell size decided), capsule, strip, speed, the scope with erase bar, phase-lock fused and split, braking barrier rims, the upshift ripple, the limiter; four cockpit states. AHP11 checks. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | `confluent_culture_defocus_4096`: an out-of-focus phase-contrast cell monolayer, seamless, ≤6% luminance after tint (LIBRARY GAP). Raw material words only. |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | `honeycomb_cell_44` off and lit, `hex_capsule_300` (shared with RevueltoCorsa), `hex_pod_cap_36` off and on; the hero library needs a hexagon primitive (add it there; it is shared). |
+| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold it against the IntelliVue photos; sibling sheet against `RetroCyber`, `TeslaAdas` and the finished Sci-Fi dashes; confirm nothing reads as a borrowed UI. |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | The bicycle model, grip cap, SYNC and the scope buffers as plain Rust with tests; `steer` and the combined slips from `ctx.telemetry`. |
+| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); low-speed blend under 3–6 m/s; reverse. |
+| 8. Product page | — | `mockups/EvaBioSync/index.html`; read Penpot `10 · Configurator` first. |
+| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); every MODEL value (L, ratio, θ_hw, K_us, grip cap) and the departures of RESEARCH.md §9. |
+| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3C), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers priority by asterisk count and line style as well as colour. |
+
+## Reuse from the kit and common/
+
+- Pre-build kit: `cell_nucleus_grain` (computed, seamless 4096², seed 640001), optional modulation of the lit-cell gradient.
+- Shared kit sprites (RESEARCH.md §8): `shift_led_32_off` / `_on` (SimInputTrace, SimPitWall) as a stand-in for the 36 px pods; `antiglare_matte_grain` as a 4% micro-grain over the scope window.
+- `common::shift` (`ShiftLights`) for the 14 pods; `common::hero_gear` in the capsule; `common::speed` (`TabularSpeed`); `common::ribbon` (`PathRibbon`) for the two 256-point traces (long paths in chunks); `common::VirtualLight` for the capsule rim; `common::label` (Chakra Petch micro type, `LogoZone`); `common::type_sets`.
+- `fh6_kit::Hysteresis` (100 rpm on cells and pods), `fh6_kit::anim`.
+- `housing.rs`, `review.rs`.
+- LIBRARY GAP lines (RESEARCH.md §8): `honeycomb_cell_44`, `hex_capsule_300`, `hex_pod_cap_36` (Blender), `confluent_culture_defocus_4096` (ComfyUI).
+
+## Assets
+
+- Pre-build kit: `cell_nucleus_grain`. Command: `cargo run --release -p asset-forge -- --lane cloud prebuild eva_bio_sync`.
+- Recipe: `tools/asset-forge/src/recipes/eva_bio_sync.rs`, registered, empty body.
+- Build: `cargo run --release -p asset-forge -- --lane cloud --masters eva_bio_sync build --set eva_bio_sync` under `gpu-lock run --lane cloud`.
+- ComfyUI: the culture plate. Blender: the cell, capsule and pod caps. Each visibly used, each with an `ASSETS.md` row.
+- Masters: `D:\FH6\dashes\eva_bio_sync\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\eva_bio_sync\` is the fallback.
+
+## Penpot
+
+Page `07 · EvaBioSync` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\eva_bio_sync\boards\`.
+
+## Review commands
+
+| Command | Lock lane |
+|---|---|
+| `cargo run --release -p preview-export -- --cluster EvaBioSync` (cockpit) | build lane to compile, then `gpu.lock` |
+| `cargo test -p fh6-clusters eva_bio_sync` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
+| `cargo test -p fh6-clusters --test dash_gates` (the matrix row gains steer, yaw rate, combined slip, G, pedals, idle) | build lane (no GPU) |
+| `VR="cargo run --release -p visual-review --"`; `$VR glance mockups/EvaBioSync/<state>_cockpit.png --anchor cockpit --zone gear:... --zone speed:...` | none (CPU) |
+| `$VR flash mockups/EvaBioSync/sequence --frames 30-41` (only the strip), `$VR motion` (barrier rims and ripple as motion, not flashes) | none |
+| `$VR static` over the four states plus `sequence` (unlit cell rims, capsule rim) | none |
+| `$VR cvd mockups/EvaBioSync/04_drift_braking.png` (demand and response, gap shading), `$VR tiles ... --zoom 3` on cells and capsule, `$VR blind ... --mask <logo zone>` | none |
+| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster EvaBioSync --stats --bench-seconds 60 --bench-out mockups/EvaBioSync/live_bench.md` | `gpu.lock` (tell TJX first) |
