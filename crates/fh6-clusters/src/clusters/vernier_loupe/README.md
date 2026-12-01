@@ -27,7 +27,7 @@ Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · VernierLoupe` (`
 - `crates/fh6-clusters/src/clusters/vernier_loupe/`: `mod.rs` (the `Cluster` impl and `make`), `tests.rs` (the maths row and the zone table, no GPU), `spec.md` (the brief), `RESEARCH.md`, this README and `HANDOVER.md`.
 - `assets/clusters/vernier_loupe/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/vernier_loupe.rs`.
 - `tests/golden/images/VernierLoupe_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
-- Shared, added by this thread: `tools/asset-forge/src/hero/studio.rs` (parameterized glass-family studio helpers in the hero library).
+- Shared, added by this thread: `tools/asset-forge/src/hero/studio.rs` (parameterized glass-family studio helpers in the hero library); `VirtualLight::snap(g_lat)` in `crates/fh6-clusters/src/common/mod.rs` (jumps the shared light to where lateral G puts it, for a dash showing again after a gap).
 
 ## Commands
 ```
