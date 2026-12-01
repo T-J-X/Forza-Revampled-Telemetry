@@ -214,3 +214,139 @@ LIBRARY GAP: safety-wired fastener sprite (the brief's flight-hardware ring), ab
 **Spaceflight and orbits:** [Shirriff, Inside the Apollo FDAI](https://www.righto.com/2025/06/inside-apollo-fdai.html) · [SPACE1 FDAI](https://space1.com/Artifacts/Apollo_Artifacts/FDAI/fdai.html) · [SPACE1 Shuttle ADI](https://space1.com/Artifacts/Space_Shuttle_Artifacts/Controls_-_Displays/Space_Shuttle_ADI/space_shuttle_adi.html) · [NASSP CSM FDAI](https://nassp.space/index.php/CSM_FDAI) · [SpaceX docking simulator](https://iss-sim.spacex.com) · [FAA, Describing Orbits](https://www.faa.gov/sites/faa.gov/files/about/office_org/headquarters_offices/avs/III.4.1.4_Describing_Orbits.pdf) · [Wikipedia, Hohmann transfer orbit](https://en.wikipedia.com/wiki/Hohmann_Orbit) (not opened) · [ASU MMAE 441 lecture 20](https://control.asu.edu/Classes/MMAE441/Spacecraft/441Lecture20.pdf) (not opened)
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row) · `crates/fh6-clusters/src/clusters/porsche_analog/RESEARCH.md` · `docs/design/families/classic-analog.md` · `data/design_tokens.json` · `crates/fh6-kit/src/cluster.rs` (`Signals`) · `crates/fh6-kit/src/anim.rs` (springs) · PR #18 `PREBUILD.md`, `kits.rs`, `assets/clusters/gt3_rs_apogee/prebuild/manifest.json`
+
+## 11. Step 1 check (orch-supercar, 2026-12-01)
+
+Done ahead of the build thread by the Supercar orchestrator's step-1 pass, so the thread can start at the Penpot board. Sections 1 to 10 above are untouched; where this section differs from them, this section wins. Labels as above: **Cited** means read on 2026-12-01 at the link given, **Computed** gives its inputs, **Our reading** is a conclusion from the photos or the sources. Reference photos are in `D:\FH6\dashes\gt3_rs_apogee\research\references\` (the drive layout of 2026-12-01; the Drive folder of section 2 is the off-site mirror), with `SOURCES.md` beside them.
+
+### 11.1 Facts re-checked
+
+| Fact | Old status (2026-11-28) | New status (2026-12-01) | Source |
+|---|---|---|---|
+| Has the 992.2 GT3 RS been shown? | Prototype only | **Still not shown.** Porsche's 911 newsroom page lists 2026 items up to 25 November (911 GT3 Tribute to 911 GT1, GT3 Bergsport, GT3 S/C, a GT3 Nürburgring edition) and no GT3 RS premiere. Press pieces of April and June 2026 forecast an August or second-half 2026 reveal that has not come. The target stays the 992.1 car. | **Cited**, [newsroom 911 page](https://newsroom.porsche.com/en/products/911.html); [51gt3 reveal forecast](https://51gt3.com/en/article/102083/porsche-911-gt3-rs-facelift-992-2-scheduled-for-unveiling-in-august-2026) (forecast only) |
+| K2: 5,000 rpm at 12 o'clock on the RS dial | Cited (evo text) | **Confirmed by photos** 01, 02, 03: 5 stands at 12. | Photos 01 to 03 |
+| K3: scale 0 to 10, 24° per 1,000 rpm, 240° sweep | Cited via PorscheAnalog; the RS face *unconfirmed* | **Confirmed.** In photo 01 the 0 bar sits near 8 o'clock, 10 near 4 o'clock, and the 1 and 9 bars just below the horizontal, as ±96° from 12 predicts (**Computed**: 4 × 24°). The face is described in 11.3. | Photo 01 |
+| K4: 386 kW (525 PS) at 8,500 rpm, 9,000 rpm limit | Cited (press kit, verify pass) | **Cited** from Porsche's technical data sheet: 386 kW at 8,500 1/min, 465 Nm at 6,300 1/min, maximum engine speed 9,000 1/min, top speed 296 km/h. | [GT3 RS technical data, MY P 08/2022](https://newsroom.porsche.com/dam/jcr:1d390f77-93c3-49c0-89c7-634f5f02b26a/S22_3515_en.pdf) |
+| GT3 RS gear ratios | *Unconfirmed* | **Cited**: 1st 3.75, 2nd 2.38, 3rd 1.72, 4th 1.34, 5th 1.11, 6th 0.96, 7th 0.84, reverse 3.42, rear axle 4.27. The seven gear ratios are the 992 GT3 PDK's; the RS is shorter through its final drive (the GT3 Touring PDK sheet gives 4.19, seen only as a search snippet, not opened). Worked numbers in 11.1a. | Technical data sheet above |
+| K7: shift assistant bars, shape and count | *Unconfirmed* in every source | **Partly resolved.** The 992.2 GT3 press image (photo 07) shows the bars on the curved display: two segmented arcs outside the scale ring, about seven segments each, left from about 8 to 10 o'clock and right from about 2 to 4 o'clock, grey when unlit (**Our reading**, 3870 px image). The 992.1 RS premiere page says the "gearshift indicators to the left and right of the analogue tachometer" are taken from the GT3. No photo of the 992.1 bars lit was found. One owner describes the 992 track display as tiles going grey → yellow → red past 6,000 rpm with a flashing blue end (forum, anecdotal). | **Cited**, [RS premiere page](https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html); photo 07; [Rennlist owner post](https://rennlist.com/forums/992/1258312-gear-shift-assist-not-working-2.html) |
+| K9: turned scale on the 992.2 | Cited from the verify pass | **Cited, re-read**: "Depending on the display mode, the 9,000-rpm rev limit can be found in the traditional position or at the 12 o'clock mark." The 2026 911 GT3 S/C kit adds that the 9,000 rpm limit "is positioned at the 12 o'clock mark" and that "shift lights" give the moment to change up. Photo 09 shows a turned face (Carrera GTS): 0 near 5 o'clock, red band across 12. | [992.2 GT3 cockpit kit](https://newsroom.porsche.com/en/press-kits/911-GT3/Cockpit-and-interior.html); [GT3 S/C interior kit](https://newsroom.porsche.com/en/press-kits/911-GT3-s-c/Interior.html); photo 09 |
+| K8: Track Screen content | Cited | **Confirmed for the 992.2 GT3** by photo 08 (tyre pressure and temperature round a top-view car; coolant 95 °C, oil 93 °C, oil pressure). The 992.1 RS list (tyre pressure, oil pressure and temperature, water temperature, fuel) was not re-opened. | Photo 08 |
+| K10: wheel dials | Cited; colours from text | **Confirmed by photo 04**: PASM red ring, PTV+ blue ring, ESC/TC yellow ring, Drive Mode white dashed ring. Jalopnik, re-read, gives "eight different phases" for PASM and "eight steps" for PTV+ (Porsche's −4 to +4 is nine; the gap stays as noted). Photos 01 and 03 show the damping pages these dials open. | **Cited**, [Jalopnik features](https://jalopnik.com/2023-porsche-911-gt3-rs-performance-features-explained-1849612711); photos 01, 03, 04 |
+| K11: DRS conditions | Cited | **Cited, re-read**: above 62 mph, revs above 5,500 rpm, accelerator nearly flat; out above 0.9 g of cornering; a wheel button too. Photo 02 shows the state as words on the speedometer page: "Aerodynamics / Low Downforce". | Jalopnik above; photo 02 |
+| K5 and K12: red zone and yellow wheel marker | Cited | **Confirmed by photos**: the 9 and 10 bars are red with a solid red outer arc and red fine ticks between them (01, 02); the yellow 12 o'clock band is on the wheel (03, 04, 05). | Photos 01 to 05 |
+| S1: FDAI rate scales and needles | Cited (article) | **Extended from the LM Systems Handbook drawing 10.4.3** (photo 10): pitch, yaw and roll rate meters ±20 °/s; three error pointers ±5° (roll the upper vertical, pitch the horizontal, yaw the lower vertical). The LM panel (ref_01) prints ROLL RATE above, PITCH RATE at the right and YAW RATE below each ball, with a RATE SCALE switch marked 25°/SEC and 5°/SEC; the article also gives 25 or 5 °/s. The drawing and the switch disagree (±20 against 25); the dash's scale is our own choice anyway. | **Cited**, [righto.com FDAI article](https://www.righto.com/2025/06/inside-apollo-fdai.html) and its images; photo 10, ref_01 |
+| S2: ball graduations and colours | Not in any source | **Our reading** from photo 10 (drawing inset), ref_01 and ref_02: numerals every 30° written in tens (0, 3, 33 for 0°, 30°, 330°), meridians and parallels as fine lines, short ticks between; in the level attitude the upper half is light (sky) and the lower half black. The ref_02 unit probably carries Shuttle hemispheres (the article says so), so its markings are not taken as Apollo's. Red pole patches show at the ball's left edge in ref_01. The exact line spacing between numerals stays open. | Photo 10, ref_01, ref_02; article |
+| S3: Crew Dragon docking screen | Cited via earlier notes | **Cited, re-read**: "Green numbers are corrections necessary to reach the ISS"; "Blue numbers are the rates"; docking succeeds "when all numbers are below 0.2"; the target is "the Green Diamond that is overlayed on top of the Docking Adapter". Photo 11 shows the look (11.3). | [SpaceX docking simulator](https://iss-sim.spacex.com/); photo 11 |
+| S5: Hohmann transfer citation | *Unconfirmed* (not opened) | **Cited**: "an elliptical transfer orbit that is tangential to both the initial and target orbits", one burn at each apsis; vis-viva v² = μ(2/r − 1/a). The section 4 maths stands. | [Wikipedia, Hohmann transfer orbit](https://en.wikipedia.org/wiki/Hohmann_transfer_orbit) |
+| Told apart from `PorscheAnalog` | Our reading | **Correction.** `PorscheAnalog`'s golden (`tests/golden/images/PorscheAnalog_02_mid_cruise.png`) already shows the turned scale with the shift rpm at 12 as its default face (its `DialMode::Track`). So the turned scale is shared and cannot be what tells Apogee apart. What does: no tubes and no hub, the craft on a hubless ring, the docking strip, the attitude ball, the transfer plot, the flight-hardware materials and the 992.1 RS face details of 11.3 (yellow 100-rpm ticks, charcoal numeral band, lemon-yellow pointer, navy speed window), which `PorscheAnalog` does not draw. | Golden image; section 1.3 |
+
+#### 11.1a The real car's numbers (Computed)
+
+Inputs: the ratios above, rear axle 4.27, rear tyre 335/30 ZR 21 (diameter 21 × 25.4 + 2 × 0.30 × 335 = 734.4 mm, rolling circumference 2.3072 m, no tyre growth or slip), shift at the 9,000 rpm limit, idle 900 rpm.
+
+| Gear | Speed at 9,000 rpm | Step to next q | e = (q − 1) ÷ (q + 1) | Landing rpm after the upshift | Old θ at landing (idle-based) | Gap between circles at r₂ = 140 px |
+|---|---|---|---|---|---|---|
+| 1 | 77.8 km/h | 1.5756 | 0.2235 | 5,712 | 0.594π | 51.1 px |
+| 2 | 122.6 km/h | 1.3837 | 0.1610 | 6,504 | 0.692π | 38.8 px |
+| 3 | 169.6 km/h | 1.2836 | 0.1242 | 7,012 | 0.755π | 30.9 px |
+| 4 | 217.7 km/h | 1.2072 | 0.0939 | 7,455 | 0.809π | 24.0 px |
+| 5 | 262.9 km/h | 1.1563 | 0.0725 | 7,784 | 0.850π | 18.9 px |
+| 6 | 303.9 km/h | 1.1429 | 0.0667 | 7,875 | 0.861π | 17.5 px |
+| 7 | 347.4 km/h (not reached) | none | none | none | none | none |
+
+What this changes (**Our reading**): the landing-rpm θ of section 4 is confirmed with the real car (the idle-based θ would restart at 0.59π to 0.86π). The top two steps leave only 17 to 19 px between the circles at r₂ = 140 px, so the plot needs r₂ of at least 140 px or a drawn gap floor. The top speed of 296 km/h is reached in 7th at about 7,670 rpm (296 ÷ 347.4 × 9,000), so in top gear the craft never reaches apogee: the plot shows the 7th circle alone, as section 6 already does for the last learned gear.
+
+### 11.2 Reference photos
+
+Files in `D:\FH6\dashes\gt3_rs_apogee\research\references\` (URLs, licence notes and sha256 in `SOURCES.md`). Five or more show a display lit and legible (01, 02, 03, 07, 08, 09, 11).
+
+| File | What it shows |
+|---|---|
+| `01_gt3rs_992_1_rev_counter_lit_press.jpg` | Porsche press image, 4000 px: the 992.1 GT3 RS cluster lit and straight on, the best view of the dial face; damping pages on both screens |
+| `02_gt3rs_992_1_dial_aero_page_evo.jpg` | Magazine photo: the RS dial at an angle; "Aerodynamics / Low Downforce" over a 0 to 350 km/h speedometer; torque-curve page |
+| `03_gt3rs_992_1_cluster_damping_pages_ae.jpg` | Magazine photo through the wheel in daylight: damping pages, the yellow wheel marker |
+| `04_gt3rs_992_1_cockpit_wheel_dials_ae.jpg` | The four wheel dials and their ring colours; aero and torque pages |
+| `05_gt3rs_992_1_cockpit_press.jpg` | Press image, driver's view: five tubes with car-silhouette and GT3RS logo pages |
+| `06_gt3rs_992_1_console_badge_press.jpg` | Press image: the yellow-gold GT3RS script badge |
+| `07_gt3_992_2_cockpit_shift_bars_press.jpg` | Press image, 992.2 GT3: segmented shift-assist arcs (unlit), gear in a yellow box, filled red sector, Track Screen |
+| `08_gt3_992_2_track_screen_model_page.jpg` | Porsche model page, 992.2 GT3 Track Screen close-up |
+| `09_carrera_gts_992_2_turned_scale_model_page.jpg` | Porsche model page: the turned face (0 near 5 o'clock, red at 12) |
+| `10_apollo_lm_handbook_fdai_drawing.jpg` | NASA LM Systems Handbook FDAI drawing with rate and error ranges and an artwork inset |
+| `11_crew_dragon_docking_sim_interface.jpg` | SpaceX docking simulator screen |
+| `ref_01` to `ref_05` (2026-11-28) | Apollo LM panel; FDAI front with the case off; ball and ring close-up; three-quarter view; gimbal mechanism |
+
+### 11.3 What the photos show
+
+Colours are estimated from the photos (5 × 5 px averages or the most saturated pixel in a small window, sRGB); a photo's exposure shifts them, so they set hue and contrast, not literal tokens.
+
+**The 992.1 GT3 RS rev counter (photo 01, checked against 02 and 03).** Proportions are measured on the 4000 px image, with R the outer radius of the tick track (**Our reading**):
+- Outer track, 0.87R to 1.0R: near-black (#0F0E0E). A thick white bar at every 1,000 (#FAF9F9, about 0.13R long), and short warm-yellow fine ticks between them (#DBBE49 at their brightest), about nine per thousand, so one per 100 rpm. From 9 to 10 the two bars are red (#B92136), a solid red arc runs along the outer edge and the fine ticks turn red.
+- Numeral band, 0.64R to 0.87R: satin charcoal (#3A3A38 in the press light, lighter by day in 02). Numerals 0 to 10 in white, upright, a heavy low-contrast grotesque, cap height about 0.10R, centred at 0.76R. "10" sits at about 4 o'clock and the 0 is hidden by the pointer at rest.
+- Inner zone, inside 0.64R: near-black (#161516). Unlit telltales (park brake, ABS, indicators, engine) show only as ghosts. "GT3RS" in a silver-grey italic script (#555150), "GT3" solid and "RS" outlined, centred 0.24R above the centre and about 0.68R wide.
+- Pointer: lemon yellow (#F2EA65) with a white tip, reaching about 0.86R; a cyan-teal light runs along its upper edge. It sits under a flat spun-aluminium cap of radius about 0.10R, with a short tail carrying a yellow segment and a dark tip.
+- Speed window: a navy-black chord (#0C1019) across the bottom of the inner zone, from about 0.25R to 0.55R below the centre and ±0.51R wide. A large white speed figure with "km/h" under it, and PRND stacked vertically at its right, P in red.
+- Under the window, fine concentric grooves on the face; under the dial, "1/min × 1000" in small white type on the housing. The dial sits in a matte black cylindrical pod with a lighter satin bevel, on a black stand between the two screens.
+
+**Side screens of the RS (01, 02, 03, 05).** Porsche's UI type (Porsche Next, not OFL): sentence case labels ("Compression", "Front", "Rebound", "Aerodynamics", "Low Downforce"), uppercase only for modes ("TRACK", "NORMAL"). The damping pages are open arcs with the value in the centre ("+2") and a coloured rim that matches the wheel dial (red, blue, yellow, white). The speedometer page has yellow fine ticks like the rev counter. The resting pages show a white car silhouette or the GT3RS logo inside a thin grey circle.
+
+**The family's yellow.** The same yellow runs through the pointer (lemon, hue about 56°), the fine ticks (warmer, about 48°), the GT3RS console badge (06), the 12 o'clock wheel marker and the ESC/TC ring (04). Red is used only for the limit zone and P. **Our reading:** yellow is the GT3 RS's own signal colour, and it should be one palette role (open question 4) rather than two.
+
+**992.2 GT3 digital face (07, 08).** The same anatomy drawn on a screen: grey numeral band, yellow fine ticks, the red zone as a filled wedge from 9 to 10, the engaged gear in a small yellow-outlined box right of the centre, speed in the centre, a range readout under it, and the segmented shift arcs outside the scale (unlit grey).
+
+**Turned face (09).** 0 near 5 o'clock; the figures climb clockwise through the bottom and up the left, 8 near 1 o'clock; a short red band across 12; the sector from about 1 to 5 o'clock is free of figures and holds the speed; white pointer, "GTS" script above the centre.
+
+**Apollo FDAI (ref_01, ref_02, ref_03, photo 10).** An octagonal black bezel with slotted screws, deep enough to read as a box in ref_04. Three rate scales outside the ball: light blue-grey strips (#B9CCD0 under workshop light) with white tick ladders and black triangle pointers. Three yellow needles (#E9BF1F) cross the ball: one from the top, two meeting from the sides. The ball: a warm light-grey half (#AFAB9F by daylight in ref_03) and a black half, white or black numerals and lines. Around it, a dark charcoal roll ring (#3A3D42) with white ticks, two-digit figures every 30° (03, 06, 12, 15) and white diamond index marks at the quarters. Gold-amber arcs on the ring mark the error scales. A red flag (#ED4A40) with white "OFF". The LM panel round it is a mid blue-grey.
+
+**Crew Dragon docking screen (11).** True black space with faint stars. One thin light-grey ring (#CDCDCD, about 2 px at 1264 px) with notches at the top (ROLL), right (PITCH, letters stacked), bottom (YAW) and left (X, Y, Z), and a fainter inner ring. A small circular reticle with a cross and a dot in the centre. The target is a green diamond outline with a green dot. Errors are green (#27FF00) with one decimal ("51.2°", "157.1 m"); rates are cyan (#21D4FF, "−0.4 °/s") and turn orange (#FFA400) when too fast. Error arcs sit inside the ring at each notch: cyan when the rate is fine, orange when it is not. Labels are small grey capitals in a thin sans. A small grey navball floats top right.
+
+### 11.4 Five-golden inspection
+
+| Golden | Take from it | Must not copy |
+|---|---|---|
+| `LiquidGlass_02_mid_cruise.png` | True-black separation between detached parts, and a straight shift row above the hero, as the docking strip is | The sapphire lens over the gear and the pill readouts: Apogee is metal and ceramic flight hardware, not glass drops |
+| `PorscheAnalog_02_mid_cruise.png` | The rendered-hardware method (real depth in the ring) and the turned-scale maths (`DialScale` in `DialMode::Track`) | The five tubes, the hub cap, the gear porthole right of the hub, the orange lacquer needle and the bezel lenses. It already owns the turned face, so the turned face is not Apogee's signature (11.1) |
+| `BoschDdu_02_mid_cruise.png` | Tabular discipline for every changing figure (Δv, mission time, lap delta) and a strict micro-label grid | The housing slab, the LED columns in the bezel and the boxed race tiles |
+| `RetroCyber_02_mid_cruise.png` | Honest light sources: a lit lamp looks lit and an unlit one stays a physical cap (the docking lights) | The VFD cavity, scanlines, segment digits and cyan phosphor |
+| `Gt7HoodPro_hood_02_mid_cruise.png` | A shift strip that stays dark until it has something to say and switches on the exact threshold frame | The flat bar layout and the hood plinth (Apogee is cockpit only) |
+
+### 11.5 Reuse gate (`kit-and-prebuild-reuse-gate`)
+
+- `KPR1`: yes. `assets/clusters/gt3_rs_apogee/prebuild/manifest.json` on `origin/main` (5fbe5a14) has the same content as this worktree's (only line endings differ). Six items: `rev_counter_ring_500` (runtime sprites `_0`, `_1`, `_2`), `docking_light_off` (`_0` to `_2`), `docking_light_on` (`_0`), and three masters with no runtime file yet: `mli_foil_crinkle_height`, `star_field_tile`, `heat_shield_tile_coating`. Deferred: the attitude ball and its cage. Masters are in `D:\FH6\dashes\gt3_rs_apogee\masters\prebuild-worktree\`. The gold matcap and gold Fresnel LUT asked for by the section 8 LIBRARY GAP exist as masters there (`computed\gold_matcap_master.png`, `gold_fresnel_lut_master.png`) and on branch `claude/prebuild-followup-batch-a` (WIP commit 36df44d6), but not on `main`.
+- `KPR2`: yes (mapping). Ring, red band, shift arcs and orbit circles: `sd_arc` and `shape::TickRing`; the transfer ellipse: `sd_polyline` in chunks; docking strip: `shape::SegmentedBar` or `common::ShiftLights`; springs, `Hysteresis`, `Strobe` and `StrobeClock` from `anim.rs`; dial grooves and brushed titanium: `paint::Grooves`, `paint::Brushed`; star tile: `paint::ImagePaint`; crest: `logo::CarLogo`; type: `text.rs` MSDF. Two gaps: `optics::Metal` has only Mercury and Chromium (no gold or titanium n, k), and `mesh.wgsl` shades each draw with one flat colour (no texture sampling), so the textured attitude ball cannot run on the mesh pass as it stands.
+- `KPR3`: yes. `common::needle_dial::DialScale` (`DialMode::Track`) for the turned-scale angles (reuse the maths, not `NeedleDial`'s drawing); `common::gball::GBall` and `felt_force` for the ball's pitch and roll; `common::shift` (`ShiftLights`, `draw_pod`, `LimiterCue`) for the docking strip; `hero_gear::HeroGear`, `speed::TabularSpeed`, `label::micro_label` and `label::logo_zone`. `housing::default_for` returns `None` for this theme, which fits detached parts on black. `review.rs` states as usual. `LapTracker` is not in `common/` on `main`, so the lap readout of section 5 needs its own small timer or waits for that promotion.
+- `KPR4`: NOT ASSESSED. No recipe yet (`tools/asset-forge/src/recipes/gt3_rs_apogee.rs` builds nothing). `hero::mat::metal::GOLD` exists on `main` for the Blender side.
+- `KPR5`: findings for the thread to justify before building. (a) The attitude ball needs either a kit change (a textured mesh draw) or an analytic ray-sphere paint with an equirectangular lookup in `shape.wgsl`; either one is new kit code and goes to `docs/specs/optics.md` or the kit guide first. (b) Shading the gold foil live needs gold's n, k in `optics::Metal`, or else the baked gold matcap from the batch-A branch once it merges.
+- `KPR8`: NOT ASSESSED at 1:1 (step 1 did not open the tiles). From `sheet.png` at 2048 px: the unlit docking cap shows a faint square highlight on its dome, worth a 1:1 look; the heat-shield coating reads as flat grey at sheet size.
+- `KPR9`: yes for the two SDXL prompts in the manifest: both name only the raw material (crumpled foil, star field) and no instrument words.
+
+### 11.6 Three directions
+
+**A. Apogee Track Face (recommended).** The 992.1 RS dial as the photos show it, rebuilt as flight hardware and turned so the shift rpm stands at 12. Kept from the car: the near-black outer track with a white bar per 1,000 and warm-yellow 100-rpm ticks, the charcoal numeral band, the lemon-yellow pointer colour (now the craft and its short plume), the script zone (the logo zone), the navy-black speed window with the gear. Driving job: the yellow fine ticks become the shift assistant. From each gear's landing rpm to the shift rpm they light one by one, dark until useful, so the car's two yellow bars fold into the scale; at the shift rpm the docking strip above the dial captures and the apogee mark holds `shift`. Left, the attitude ball shows felt G, a yaw-rate pointer and the slip prograde marker; right, the transfer plot coaches the shift with "speed at shift" and Δv. Apart from `PorscheAnalog`: one hubless dial, no tubes, the RS's own tick colours, the craft, the strip, the ball and the plot. Apart from `LfaV10Nurburgring`'s single ring: Apogee's ring never moves and its centre holds the gear. Apart from `AmgMbuxSupersport`: the side parts are round instruments with depth, not perspective wings.
+
+**B. Docking capture.** The rev counter becomes a Crew Dragon docking ring: a thin light ring with ROLL, PITCH and YAW notches, the gear in the central reticle and a diamond target on the ring at the shift rpm. Driving job: RANGE reads the rpm left to the shift point and RATE the rpm per second, so the driver sees both how far and how fast; error arcs inside the ring carry yaw rate (top), slip (right) and longitudinal G (bottom), in the palette's calm colour and turning to `warning` when large. No other dash uses a docking reticle. Risk: it can end as flat modern UI, which TJX has said is not enough ("2027 future, not anything less"), and it keeps little of the GT3 RS an owner would recognise.
+
+**C. Flight director.** A large attitude ball becomes the hero in an octagonal LM-style bezel, with the gear and speed on its horizon line. The roll ring round the ball carries the rpm scale with the craft as its index, the top rate scale becomes the docking strip, the right scale longitudinal G and the bottom scale yaw rate. Driving job: every force the car feels is in one instrument. Risk: the GT3 RS's round rev counter is gone, which weakens a Supercar dash named after a car, and a large moving ball pulls the eye from the gear.
+
+**Ranking and recommendation:** A, then B, then C. Build A. Borrow from B only its graphic grammar for the micro details (thin notched rings, the diamond target at the shift rpm, figures with one decimal), never its flat look.
+
+### 11.7 What the build thread can skip, and what is still open
+
+**Skip (done here):**
+- Checking whether a 992.2 GT3 RS exists: it does not on 2026-12-01; the target stays the 992.1 car.
+- Finding the RS dial face: photo 01 at 4000 px gives the layout, the proportions and the colours (11.3).
+- Looking up the gear ratios and working the orbit numbers: 11.1a.
+- Finding the turned-face and Track Screen looks: photos 07, 08, 09.
+- Re-opening the FDAI and docking-screen sources: 11.1 and 11.3, photos 10, 11 and ref_01 to ref_05.
+- Fetching reference images: sixteen are in the folder with `SOURCES.md` and hashes.
+- The five-golden inspection (11.4) and the reuse inventory (11.5, `KPR1` to `KPR3`, `KPR9`).
+- Choosing a direction: 11.6 recommends A.
+
+**Still open:**
+- The 992.1 RS shift-assist bars lit: no photo found. Shape and count are taken from the 992.2 GT3 (about seven segments a side, **Our reading**). Direction A folds them into the scale, which needs no count.
+- The fine-tick count (about nine per thousand) is read from one photo; a second close-up would settle it.
+- The Apollo ball's exact line spacing between the 30° figures and the size of the red pole patches: the prebuild ball texture can start with 30° figures and 10° lines and be checked against ref_01.
+- The ball's render path (`KPR5` a): a kit change or an analytic sphere; the thread decides and justifies it.
+- The gold matcap and Fresnel LUT wait on `claude/prebuild-followup-batch-a` merging to `main`.
+- Check C in the real game for the angular velocities, tyre temperature units and lap fields that section 5 uses.
+- Open questions 1 to 9 of section 9 stand, with two updates: question 4 (yellow role) now has the family yellow measured in 11.3, and question 5 (classic face) is settled by photo 01: the classic RS face has 5 at 12, so an option for it means a 5-at-12 scale, not `PorscheAnalog`'s turned one.
+- The copy of this note in `D:\FH6\dashes\gt3_rs_apogee\research\RESEARCH.md` is older than this section; whoever syncs the drive refreshes it.
