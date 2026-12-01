@@ -19,3 +19,15 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters chrono_event_horizon
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ChronoEventHorizon --stats
 ```
 `preview-export --cluster` writes `mockups/ChronoEventHorizon/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (ahead of the build thread, orch-sci-fi, 2026-12-01)
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · ChronoEventHorizon` `e6c95bd1-6edc-80d6-8009-07e27403bf4a`, round 2 (78°, 1100 × 220 disk; round 3 follows the review and `RESEARCH.md` §11's 84° geometry):
+
+| Board | ID |
+|---|---|
+| 01 idle | `e6c95bd1-6edc-80d6-8009-07e846515508` |
+| 02 mid cruise | `e6c95bd1-6edc-80d6-8009-07e6da59fdeb` |
+| 03 redline | `e6c95bd1-6edc-80d6-8009-07e84bce9e9b` |
+| 04 drift + braking | `e6c95bd1-6edc-80d6-8009-07e852585344` |
+
+The 3840 × 2160 exports and the 1:1 envelope crops are in `D:\FH6\dashes\chrono_event_horizon\boards\`; the reference photos are in `D:\FH6\dashes\chrono_event_horizon\references\`.
