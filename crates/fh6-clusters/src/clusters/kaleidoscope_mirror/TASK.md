@@ -18,7 +18,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ## What is left, in order
 
 ### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Read Brewster's treatise (Gutenberg or the archive.org scan) for light loss and the polyangular scope; find a photo taken through a Bush eyepiece; check a protected-aluminium reflectance curve at grazing angles. Re-run the copy count, R^n table and pendulum frequencies of §4. Check whether FH6 reports N mid-shift (§6). Fetch the 14 reference images to `D:\FH6\dashes\kaleidoscope_mirror\research\`. Add the `DGM15` pre-flight charts and the five-golden notes.
+Read `RESEARCH.md` in full and check each point against its source. Read the 1819 kaleidoscope treatise (Gutenberg or the archive.org scan) for light loss and the polyangular scope; find a photo taken through a Bush eyepiece; check a protected-aluminium reflectance curve at grazing angles. Re-run the copy count, R^n table and pendulum frequencies of §4. Check whether FH6 reports N mid-shift (§6). Fetch the 14 reference images to `D:\FH6\dashes\kaleidoscope_mirror\research\`. Add the `DGM15` pre-flight charts and the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each pre-research point kept or corrected, with the charts and golden notes; the photos are on the FH6 drive.
 - Done: no
 

@@ -21,7 +21,7 @@
 
 ## Reuse from the kit and common/
 
-- `common::needle_dial`: the horology-grade tach (true-black cavity, needle, hub) under the rendered ring and face.
+- `common::needle_dial`: the horology-style tach (true-black cavity, needle, hub) under the rendered ring and face.
 - `common::seg7`: the gear pod's segmented LCD glyph with ghost segments, if the board takes segments (RESEARCH.md section 9, item 4).
 - `common::shift`: the 12-lamp row with the real AUTO and MANUAL upshift logic and the strobe on the strip's own clock.
 - `common::hero_gear`, `common::speed`: the gear and tabular speed in the LCD quadrant.

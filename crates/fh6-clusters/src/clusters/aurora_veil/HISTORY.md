@@ -1,0 +1,29 @@
+# AuroraVeil: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-22 · First scaffold
+Commit `33dcc78a` (Phase 7 setup WIP: catalog, 48 scaffolds, registry, review harness) touched this module. Scaffold goldens followed on 2026-11-23 (`be26a4fa`).
+
+### 2026-11-27 · Scaffold goldens for the code re-cut
+Commit `49124801` wrote scaffold goldens for the 64 scaffold dashes, this one included.
+
+### 2026-11-28 · Code re-cut and category review
+Commit `2d1f114a` (72 dashes in 9 categories) placed the dash at build #32, catalog row 45. The category review of 2026-11-28 moved it to Psychedelic (CATALOG, "How this catalog was made", "Membership"); its family stays Sci-Fi.
+
+### 2026-11-28 · Pre-research
+Commit `016a9617` added `RESEARCH.md`, written by the thread "Research the upcoming dashes ahead". It names the Eielson aurora photograph as the benchmark, confirms both maths-row test values, finds that `spectrum_to_linear_srgb` turns the 557.7 and 427.8 nm lines black, corrects the blue line's height, flags the red and violet lines' closeness to `warning` and `shift`, asks for a ruling on which layer is the rank-4 figure, and lists three LIBRARY GAP lines. PREBUILD.md made no kit: the dash draws its figure from the model.
+
+### 2026-11-28 · Brief and spec corrected
+Commit `f21404ad` swept the pre-research corrections into the catalog brief and `spec.md`.
+
+### 2026-11-30 · Goldens on lavapipe
+Commit `b9e65d5f` regenerated every golden on lavapipe in WSL, these four scaffold goldens included (TJX, 2026-11-30: "WSL lavapipe here").
+
+### 2026-12-01 · Audit
+`D:\FH6\audit\2026-12-01\findings.md` has no section for this dash.
+
+### 2026-12-01 · These four files written
+Written by the thread "Dash docs + FH6 drive" from the fact packet, `RESEARCH.md`, `spec.md`, `README.md`, the audit and the shared rule files. No thread, branch, pull request, board, render, asset or TJX verdict of its own exists yet. The fact packet's "Local work found" section lists nothing local to copy. The FH6 drive folder `D:\FH6\dashes\aurora_veil\` holds `research\` (copies of `RESEARCH.md`, `README.md`, `spec.md`) and `renders\goldens-main\` (the four scaffold goldens); `boards\` and `masters\` are empty.

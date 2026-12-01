@@ -45,7 +45,7 @@ On its family, Modern Digital 2027 ([tjx-verdicts.md](../../../../../.claude/ski
 
 On its category, Psychedelic (CATALOG.md, "Psychedelic and Abstract", 2026-11-28): "the fluid ones i want real geomatry and maths going on"; the psychedelic and abstract ones "will be insane", with "very complex geomatry on some". On the Psychedelic pattern-setter's first board (CATALOG.md, `KineticLiquidMetal` brief, 2026-11-28 08:13): "looks not abstract enough it's boring".
 
-On every concept dash (CATALOG.md, Target, 2026-11-28): "it doesnt need a real car target take inspiration from my catagories". On every dash (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
+On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "Seriously make sure all threads are correct alot of work looks like shit". On every concept dash (CATALOG.md, Target, 2026-11-28): "it doesnt need a real car target take inspiration from my catagories". On every dash (tjx-verdicts.md): "exactly we want 2027 future not anything less just modern in all fairness" (2026-11-27); "force it to use blender and comfyui, we want the best not subpar" (2026-11-23).
 
 ## What it must never look like
 

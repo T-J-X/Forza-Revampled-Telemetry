@@ -12,7 +12,7 @@ The build-order table of [CATALOG.md](../../../../../program/phases/07-cluster-f
 | Build # and catalog row | build #55, catalog row 25 (a rebuild) |
 | Category and shelf | Sci-Fi, shelf 7 of 8 (`catalog.rs`) |
 | Family | Sci-Fi (FUI / film dialect), spec [sci-fi.md](../../../../../docs/design/families/sci-fi.md) |
-| Target | `concept`: no real car. `RESEARCH.md` names the benchmark: Henri Werlé's ONERA water-tunnel photograph of leading-edge vortices over a slender delta wing; the edge glow is measured against DBD plasma-actuator photographs |
+| Target | `concept`: no real car. `RESEARCH.md` names the benchmark: the ONERA water-tunnel photograph (1974) of leading-edge vortices over a slender delta wing; the edge glow is measured against DBD plasma-actuator photographs |
 | Views | hood only (anchor (1920, 1760), envelope 1760×400); no cockpit view |
 | Pattern-setter | no (the family's is `RetroCyber`) |
 | Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the shared scaffold |
@@ -28,7 +28,7 @@ Design Council hat **3C** (sci-fi, retro, synthwave and abstract). Root AGENTS.m
 - DESIGN_BAR §5: the hood envelope (400 px tall; the planform leaves 30 px a side and 20 px in height), `1000+ HP` and square emblems (`AHP11`); daylight white-bonnet contrast (`optical-oled-physics-audit`); constants from primary sources (`DGM10`); gear `10` fits the fuselage (`DGM14`); goldens on lavapipe in WSL only.
 - Family spec (FUI dialect): hairline structure, a three-term neon light (core, 6 px halo, 24 px bloom at 0.12), glitch only as an 80 to 120 ms event and never on the gear; no glow on ranks 4 and 5; no flat framed rectangle.
 - Category line ("A render must show"): a piece of future or film hardware that still reads as a dash first: gear, speed and shift lights at a glance.
-- Target rule (`concept`): Werlé's photograph is the reference of the visual review.
+- Target rule (`concept`): The ONERA water-tunnel photograph is the reference of the visual review.
 - Maths row: Polhamus vortex lift C_L = K_p sin α cos²α + K_v cos α sin²α; the wound dye line r = √(Γt ÷ (2πθ)); sweep 55° gives AR 2.801; the Lamb-Oseen speed peaks at r = 1.1209 √(4νt).
 - Brief Risk line: the gear stays on X 1920; the skin is never filled; the discharge steps are discrete; 1000-rpm ticks on each edge; bloom only on the discharge, gear and strip; about 0.1 ms.
 - Pre-research corrections that win over the brief: a top-down 55° delta cannot fit 1700 × 380 (the box gives a 24.1° sweep), so the fix is the 55° delta seen from 18.24° above; the lituus is "a dye line released along a radius"; K_p 2.81 and K_v 3.33 are estimates until Polhamus Figs 6 and 9 are read.

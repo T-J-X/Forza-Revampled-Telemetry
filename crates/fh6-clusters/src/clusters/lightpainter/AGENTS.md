@@ -56,7 +56,7 @@ On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\find
 - A flat wireframe (tjx-verdicts: "This is ass"). The trail has true elevation and depth; a flat 2D line on black fails the category.
 - Procedural-only (tjx-verdicts, "Early previews"): the brief says procedural only, but the cluster prompt asks for a bespoke ComfyUI and a bespoke Blender asset, visibly used (RESEARCH.md §8 proposes the dark-frame grain and the shutter blade sprite).
 - A white blob where the streak crosses itself (brief Risk line).
-- A blinking area: no Fujifilm-style highlight blink; Ikeda's flicker is out (RESEARCH.md §9 item 8).
+- A blinking area: no Fujifilm-style highlight blink; the data-light installation's flicker is out (RESEARCH.md §9 item 8).
 - What the audit found on the family pattern-setter `TeslaAdas`: a road of only black with white dashes and no depth cue, a shift row of grey pills with a gap that reads as a fault (`D:\FH6\audit\2026-12-01\findings.md`).
 - A map, a road ahead or sensor data the game does not send (family honesty rule).
 - A sibling: `ArNavWayfinder` (first-person road ahead from a road memory), `GeodesicWell` (lattice well), `VisionSpatialGlass` (glass panes, rev tunnel), `AmgMbuxTrackPace` (top-down driven-line map), `ApertureNine` (a nine-blade iris; here the blades are a straight strip of nine pods), `WindshieldHud` (map ribbon). Tell: a high orbit on the past only, width = speed, exposure = throttle (RESEARCH.md §5).

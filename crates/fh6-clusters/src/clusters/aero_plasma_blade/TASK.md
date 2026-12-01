@@ -5,7 +5,7 @@ The dash's thread keeps this file current; each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Werlé delta-wing benchmark); not yet checked by a dash thread. Five reference images are on the FH6 drive.
+- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (ONERA water-tunnel delta-wing benchmark); not yet checked by a dash thread. Five reference images are on the FH6 drive.
 - Assets: none (no pre-build kit). Board and code: none. Goldens: four hood scaffold goldens.
 - No thread, no branch, no pull request.
 
@@ -18,7 +18,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ## What is left, in order
 
 ### 1. Check and extend the research
-Read `RESEARCH.md` in full and check each point against its source. Read Polhamus TN D-3767 Figs 6 and 9 and replace K_p 2.81 and K_v 3.33 if they differ by more than 0.05; search delta-wing sideslip vortex asymmetry; cite a source for the starting vortex and for 343 m/s; confirm which Wikipedia file shows the plasma glow; check B612 Mono is in `assets/fonts/`. Fetch the page-only references (Werlé HW009, ONERA, DVIDS, Corke, Portugal) into `D:\FH6\dashes\aero_plasma_blade\research\references\`. Add the five-golden notes.
+Read `RESEARCH.md` in full and check each point against its source. Read NASA TN D-3767 Figs 6 and 9 and replace K_p 2.81 and K_v 3.33 if they differ by more than 0.05; search delta-wing sideslip vortex asymmetry; cite a source for the starting vortex and for 343 m/s; confirm which Wikipedia file shows the plasma glow; check B612 Mono is in `assets/fonts/`. Fetch the page-only references (eFluids HW009, ONERA, DVIDS, and the two DBD papers) into `D:\FH6\dashes\aero_plasma_blade\research\references\`. Add the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each point kept or corrected, with the chart values.
 - Done: no
 
@@ -48,7 +48,7 @@ Add a polyimide material to the hero library and render `delta_planform_kapton_s
 - Done: no
 
 ### 7. First build and direction check
-Replace the scaffold: the Kapton strip at full strength, the planform, discharge, strip, gear and speed roughed in. Render with `preview-export --cluster AeroPlasmaBlade`, post the first-build update, then run the DC review once against Werlé's photograph, with the daylight hood contrast check.
+Replace the scaffold: the Kapton strip at full strength, the planform, discharge, strip, gear and speed roughed in. Render with `preview-export --cluster AeroPlasmaBlade`, post the first-build update, then run the DC review once against the ONERA water-tunnel photograph, with the daylight hood contrast check.
 - Done when: `DIRECTION CHECK AeroPlasmaBlade` is posted with its decision and the findings are in the handover.
 - Done: no
 
