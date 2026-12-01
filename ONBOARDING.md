@@ -54,6 +54,7 @@ program/             the build program: roadmap, per-phase MASTER_PROMPT / AGENT
    - **ComfyUI:** driven over HTTP from Rust. Workflow JSON is data, not code.
    - **Web pages:** their logic is Rust compiled to WASM. The JS loader that `wasm-bindgen` generates is a build artefact and is never committed.
    - **Dependencies:** a crate that compiles C internally is allowed only with a decision-log entry. Prefer pure-Rust crates.
+9. **Disks (TJX, 2026-12-01).** Big files that git doesn't track (renders, 4K masters, references, board exports, ComfyUI and Blender outputs, backups) go on the external drive `D:\FH6\`, laid out in [docs/storage.md](docs/storage.md). Render with `preview-export --out D:\FH6\dashes\<snake_name>\renders\<YYYY-MM-DD>_<label>\`. Cargo targets stay on `E:\fh6-targets\<worktree folder>`, and git worktrees stay on `C:` or `E:`. Nothing heavy goes on `C:`. Check `Test-Path D:\FH6\LAYOUT.md` before you write; if the drive is missing, use `E:\fh6-scratch\<thread>\`.
 
 ## 4. Machine and tools
 - Windows 11, rustc and cargo 1.100 (MSVC), GPU RTX 3070 Ti Laptop (8 GB).

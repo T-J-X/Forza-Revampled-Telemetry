@@ -78,6 +78,8 @@ Notes (checked 2026-11-27):
 
 Token flow: `data/design_tokens.json` (the source of truth) → `fh6-kit::tokens` (the loader) → every cluster, and mirrored into Penpot token sets for design work. Don't hardcode a hex colour or a typography value when a token exists. Add any missing token to `data/design_tokens.json` and log it in `docs/PROGRESS.md`.
 
+Where files go (TJX, 2026-12-01): renders, masters, references, board exports and ComfyUI or Blender outputs go on the external drive `D:\FH6\` (`dashes\<snake_name>\{research,boards,masters,renders}`, or `shared\`), as [docs/storage.md](docs/storage.md) lays out. `D:` is the masters' working home and the Google Drive folder is their mirror. Cargo targets stay on `E:\fh6-targets\`, and worktrees never go on `D:`.
+
 ## 3. Rust rendering and input laws (v2 GPU renderer)
 
 1. **Premultiplied, linear colour end to end.**
