@@ -198,3 +198,48 @@ Light of discharges
 
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, Flash and telemetry, siblings), `CLUSTER_PROMPT.md` (the bar, asset rules), `docs/design/families/sci-fi.md`, `data/design_tokens.json` (motion.limiterStrobe, gearChange, ignitionSweep), `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-core/src/profiles.rs`, `data/car_profiles.json`, `crates/fh6-kit/src/cluster.rs`, PR #18 `PREBUILD.md`, sibling notes `solaris_warp_core`, `neural_cyber_synapse`, `aero_plasma_blade`, `eva_bio_sync` and `rattrapante_sector` `RESEARCH.md`.
+
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+
+**Partial, paused 2026-12-01 (pace rule).** Step 1 was started ahead of the dash thread by the orch-sci-fi conductor's research pass and stopped by the coordinator before it finished. Nothing was committed by that pass. Labels as in the header.
+
+### 11.1 Done, and what the build thread can skip
+
+| Item | State | The build thread |
+|---|---|---|
+| Fact check of sections 1, 3 and 4.1 (11.2) | partly done | skips the rows in 11.2; still checks Prestwich and Johnson (scanned PDF, no text layer here), Kuffel ch. 2, AiM and MoTeC primary manuals |
+| Reference photos on `D:\FH6\dashes\arc_ladder_cascade\references\` | 3 saved (`ref_01` Zap!, `ref_06`, `ref_08`) with `SOURCES.md`; 13 more listed there with checked URL, licence and author, not saved (Wikimedia HTTP 429) | fetches the 13 listed rows, one every 10 s or more |
+| 5-golden inspection | goldens viewed (LiquidGlass 03, PorscheAnalog 02, BoschDdu 03, Gt7HoodPro hood 03, RetroCyber 02); table not written | writes the take/avoid table |
+| Kit and prebuild reuse gate | not run | runs `KPR1` to `KPR5`. Seen so far: no `assets/clusters/arc_ladder_cascade/`; `D:\FH6\dashes\arc_ladder_cascade\` has empty `boards\` and `masters\`, four scaffold goldens in `renders\goldens-main\`, a `research\` copy of this file |
+| Board geometry, sibling separation | not done | does it |
+
+### 11.2 Fact check (2026-12-01)
+
+| Fact | Label | Source or working |
+|---|---|---|
+| Zap!.jpg: ten round capacitors, nine ball gaps all sparking at once, long spark at left, Maker Faire 2009 San Mateo; author Steve Jurvetson, CC BY 2.0, taken 2009-05-31; 499 × 481 px | Cited | Commons file page and API. **New:** the same description says the machine makes "six hundred thousand volts", so 600 kV is also the benchmark's own figure |
+| "If the generator is allowed to charge long enough, all capacitors will attain the same voltage"; "about 2VC across the second spark gap"; "amplified and steepened"; "in practice the value is less"; Rc never above the charging voltage; Marx 1924 | Cited | Wikipedia, Marx generator |
+| "The traditional Marx generator operating in air has all the gaps in a line", UV from the bottom gap lowers the upper gaps' jitter | Cited | **Lux 1998 only.** Wikipedia does not have this sentence; it says gaps are placed close "for maximum UV light exchange" (coaxial section). Fix in B3 |
+| "Several seconds" charging time constant; "at least 20 seconds" for the 1 MV example (10 stages of 100 kV, 1 µF, 50 mA); erected C = stage C ÷ n | Cited | Lux 1998 (3 May 1998) |
+| Z: 36 Marx, sixty 2.6 µF, 43 nF erected, 85 kV → 5.1 MV, 20 MJ (90 kV → 5.4 MV, 23 MJ) | Cited | Sandia, How Z works |
+| Z Marx banks under oil | Cited, other source | Not on the Sandia page cited in section 1; Sandia/OSTI reports found by search say the Marxes sit in a circular oil tank. Keep as cited only once the build thread opens one of them |
+| Lockwood et al. 1987: switch closing seen by fibre optics; jitter 2.6 ns, 3.2 MV, 16-stage PBFA-I Marx | Cited | OSTI 6488646 |
+| Schneider 1983: 6 MV, 390 kJ DEMON prototype, "sub-10 ns Marx jitter" | Cited | OSTI 6078674 |
+| Haefely SGVA: "20 kV to 10'000 kV", "20 kJ or 30 kJ as per stage energy", resistor bins at each stage | Cited | Pfiffner page; note the page title says 400 kV to 10,000 kV (inconsistent lower bound) |
+| Deutsches Museum: "almost one million volts in two millionths of a second", impulses "50 millionths of a second", fine-wire evaporation; running since 1953 | Cited | museum page |
+| Air discharge "blue–purple–violet"; dry-air spectrum "dominated by the emission lines of nitrogen" | Cited | Wikipedia, Ionized-air glow. Precision: the nitrogen sentence is about lightning, not sparks |
+| Paschen: V_B = B p d ÷ ln(A p d ÷ ln(1 + 1/γ)); air A = 112.50 (kPa·cm)⁻¹, B = 2737.50 V/(kPa·cm); minimum 327 V at 7.5 µm; a 1 m gap about 3.4 MV; fails for large gaps (streamers, Meek) | Cited | Wikipedia, Paschen's law. Use: a 50 kV stage gap is centimetres long; gap length on the board is stylised |
+| Erection time of an air test generator | Unconfirmed | one patent found by search gives about 10 ns for full erection of its design; Kuffel not read |
+| 1.2/50 µs tolerances ±30% front, ±20% tail, ±3% peak | Unconfirmed | textbook via search, not IEC 60060-1 itself |
+| AiM: LED colour and the rpm that turns each LED on or off, "also depending on the gear number"; the Shift Light Module has ten RGB LEDs | Cited | aim-sportline.com Shift Light Module page |
+| MoTeC: gear-dependent shift-light tables (gear as an axis, rpm thresholds per stage) | Unconfirmed | search summary of CTN0031; the PDF text could not be read here |
+| `Signals.shift_rpm` = max rpm × `ShiftPointPct` (OSD, clamped 0.80 to 1.00), else tokens `revStages.shiftPct` (0.97 in code default) | Cited (code) | `crates/fh6-kit/src/cluster.rs` lines 288 to 309; `crates/fh6-core/src/config.rs` `SHIFT_POINT_MIN`/`MAX`; `crates/fh6-osd/src/model.rs` `RowId::ShiftPoint` |
+| Prestwich and Johnson 1969 quotes (triggered plus overvolted gaps, last seven simultaneous, Hermes I resistors, Hermes II 1 MJ) | Cited 2026-11-28, not re-read | scanned PDF, no text layer |
+
+### 11.3 Left to do
+
+1. Fetch the 13 listed photos (11.1).
+2. Write the 5-golden take/avoid table.
+3. Run `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`).
+4. Board geometry: 220° horseshoe, 12 stages at radius 260, sphere at the gear, 36 px 15-pod strip, speed, 12-tick log, arc area under 3,000 px²; fit under y −320 and the 90 px gear clearance; sibling separation at thumbnail size.
+5. Fix B3's citation (Lux only) in section 1.
