@@ -451,14 +451,14 @@ fn the_penpot_lane_gives_ten_threads_a_copy_each_and_a_gpu_release_keeps_them() 
         .into_iter()
         .enumerate()
     {
-        takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "1"]));
+        takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "5"]));
         let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "2"]);
         assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
         let slot = format!("penpot-{}.lock", at + 1);
         assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("LOCKED {slot}")));
         assert_eq!(folder.holder(&slot).as_deref(), Some(thread));
     }
-    let mut eleventh = folder.take("P11", &["--lane", "penpot", "--minutes", "1"]);
+    let mut eleventh = folder.take("P11", &["--lane", "penpot", "--minutes", "5"]);
     wait_until("P11 to wait", LONG, || folder.waiting("penpot", "P11"));
     // A release without --lane looks at the GPU lanes only, so the Penpot slot stays held.
     let out = folder.output(&["release", "--thread", "P2"]);
