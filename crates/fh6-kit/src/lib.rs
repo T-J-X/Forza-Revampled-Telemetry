@@ -27,6 +27,7 @@ pub mod color;
 mod family;
 pub mod fluid;
 pub(crate) mod glyph_overlap;
+mod glyph_union;
 pub mod images;
 mod kit;
 pub mod logo;
