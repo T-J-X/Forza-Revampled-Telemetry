@@ -15,7 +15,7 @@
 //! - **The lamp band's diffuser:** a frosted opal ring R 222..238 over the lamps: a rough, milky
 //!   dielectric with subsurface depth under a satin coat. Unlit it reads as dark frosted glass;
 //!   the cluster lights its rpm arc on top of it.
-//! - **The shift lamps:** 11 smoked PMMA lenses (Ø28, pitch 70) on a line at y −306, each in a
+//! - **The shift lamps:** 11 smoked PMMA lenses (Ø28, pitch 70) on a line at y −302, each in a
 //!   black chrome collar, unlit: near black under a clear coat that carries the key's catchlight.
 //!   The cluster draws the lit ones on top.
 //!
@@ -58,7 +58,7 @@ const SAMPLES: u32 = 384;
 
 /// The plate's frame (local 4K px round the cockpit anchor, y down): `x0, y0, x1, y1`, as
 /// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. It is the
-/// cockpit envelope's height: the lamp caps' tops at y −320 and the channel's bottom at y 240.
+/// cockpit envelope's height: the lamp caps' tops at y −316 (their glow inside −320) and the channel's bottom at y 240.
 pub const FRAME: [f32; 4] = [-380.0, -320.0, 380.0, 240.0];
 
 /// The metal's radius, where the lip begins, and the lip's width.
@@ -72,7 +72,7 @@ const BAND_H: f32 = 3.2;
 /// The shift lamps: count, pitch, the row's y and the cap's radius, height and collar.
 pub const LAMPS: usize = 11;
 pub const LAMP_PITCH: f32 = 70.0;
-pub const LAMP_Y: f32 = -306.0;
+pub const LAMP_Y: f32 = -302.0;
 pub const LAMP_R: f32 = 14.0;
 const LAMP_H: f32 = 4.5;
 const LAMP_COLLAR: f32 = 1.6;

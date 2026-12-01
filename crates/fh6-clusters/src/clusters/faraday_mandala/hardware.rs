@@ -18,7 +18,7 @@ const BAND: (f32, f32) = (222.0, 238.0);
 /// The shift lamps' caps: count, pitch, row and radius.
 const LAMPS: usize = 11;
 const LAMP_PITCH: f32 = 70.0;
-const LAMP_Y: f32 = -306.0;
+const LAMP_Y: f32 = -302.0;
 const LAMP_R: f32 = 14.0;
 
 /// Key azimuths of the renders: rest, then the virtual light's swing either way.
@@ -30,7 +30,7 @@ const SWING_DEG: f32 = 25.0;
 /// A swing render under this weight is not drawn (under one 8-bit step).
 const MIN_WEIGHT: f32 = 0.003;
 
-/// The plates' frame (local px): the lamp row (x ±364, y −320..−292) and the dish to R 240, the
+/// The plates' frame (local px): the lamp row (x ±364, y −316..−288) and the dish to R 240, the
 /// cockpit envelope's full height.
 pub(super) const FRAME: Rect = Rect {
     min: Vec2 { x: -380.0, y: -320.0 },
