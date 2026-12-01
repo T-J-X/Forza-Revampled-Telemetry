@@ -26,6 +26,7 @@ pub mod cluster;
 pub mod color;
 mod family;
 pub mod fluid;
+pub(crate) mod glyph_overlap;
 pub mod images;
 mod kit;
 pub mod logo;
@@ -50,8 +51,8 @@ pub mod tokens;
 
 pub use anim::{Easing, Hysteresis, Smoothed, Spring, SpringSpec, Strobe, StrobeClock, Tween};
 pub use cluster::{
-    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, PowerUnit, Setup, SignalSmoother, Signals,
-    SpeedUnit, View,
+    Cluster, ClusterEntry, FontChoice, FrameInput, Gear, Layout, Logo, LogoZone, PowerUnit, Setup, SignalSmoother,
+    Signals, SpeedUnit, View,
 };
 pub use color::Color;
 pub use family::Family;
