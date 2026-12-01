@@ -208,7 +208,7 @@ Goldens on `origin/main` 5fbe5a14, 02 mid cruise unless named.
 | Speed | 2 | right edge at x 658 (62 px left of centre), top 132, cap 79 (hood cap 58 x 1.36) | Michroma, tabular, ink; unit `mph` Titillium Web 600, cap 24, inkMuted |
 | Divider | 5 | 2 x 112 at x 719, top 132 | ink at 35% |
 | Gear | 1 | left x 780, top 132, cap 120 (hood cap 88 x 1.36) | Orbitron 600, ink; N at 72%, R in `warning` |
-| Suggestion tile | 1 at the shift point | 120 x 110 centred (1101, 199), radius 15, digit cap 57 | red enamel tile, black digit; `AT`/`MT` tag under it, cap 22 |
+| Suggestion tile | 1 at the shift point | 120 x 110 centred (1101, 199), radius 15, digit cap 57 | red enamel tile, black digit; `AT`/`MT` tag under it, cap 22. **Correction (Gt7ModularTripod §11):** GT7's box names a downshift, not gear + 1; the hood dash's upshift tile is a departure. This dash follows whatever the sign-off board settles for the hood dash, so RB never changes the tile's meaning |
 | Pod (GT7 trapezoid) | 5 | top 820 wide at y 108, bottom 640 wide at y 300, 60 px chamfers | invisible at rest (1 px ink at 8%); braking: warm `warning` tint at 22%, steady |
 | Brake / throttle slots | 4 | 24 x 158 at x 290 and x 1150 (centres), top 200 | white fill; red share above it for LOCK / SPIN (MODEL) |
 | Lap line | 5 | centred, top 318, cap 26 | Titillium Web 600 tabular, inkMuted; only when lap > 0 |
