@@ -306,3 +306,12 @@ Read on 2026-12-01 at the golden size (1920 × 1080 crops, `tests/golden/images/
 4. Auto Express's "six layouts" and the thumb-pad swipe behaviour (Top Gear returned 403 on 2026-12-01).
 5. Fuel arc and tyre-temperature unit checks at check C stay as §5 says.
 6. `KPR4`, `KPR8`, `KPR9` at the asset steps; Drive prebuild folder.
+
+### 10.x Board round 3 and its departures from the brief (orch-apple-vision, 2026-12-01)
+Board round 3 (`07 · CarplayIsland`, ids in `README.md`) follows the real cluster, not the brief's starting layout, after orch-reviewers' round-2 findings (`D:\FH6\dashes\carplay_island\boards\R2\review_orch-reviewers\FINDINGS.md`). Departures from the CATALOG brief, for the coordinator to carry into `CATALOG.md`:
+- Dials R 223 at ±473.5 px (the real Ø336 at 713 px ×1.328), not Ø400 at ±390. Computed.
+- The gear sits in the tach centre (Saira Condensed 700, cap ~160), as on the real cluster (WWDC24 10112 "transmission state"; every twin-dial photo). The brief put it in the pane.
+- One clear card 446 × 352 (rx 38) between the dials, 28 px from each ring, holding pages (tyres in °C with the G dot; trip; toasts). The brief's two widgets under the pane and its activity rings are dropped.
+- The card does not overlap the dials, so depth is proven by parallax (dials 0, card 2, island 4 px per g) and by the island fusing down to the card on the limiter (idea L2), not by ghost dials under the card.
+- Limiter: gear white, arcs primary, the ten lamps strobe in the shift colour. Shift point: all ten lit and a chevron between the centre seats (idea L3).
+- Odometer replaced by TRIP (session distance; the packet has no odometer); fuel shown as the rim arc only, no range figure until a fuel model exists.
