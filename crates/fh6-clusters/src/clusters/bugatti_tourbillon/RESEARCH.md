@@ -322,3 +322,16 @@ Section 8 LIBRARY GAP lines, checked:
 - **Right dial units:** 0 to 1000 is probably PS for the V16 (1,000 PS engine); the EV inner scale reads 0 to 10 ×100, unit not printed in any photo.
 - **House additions** for the board to decide: the jewel shift strip (none on the car), any cage, and the stand-ins for battery charge and electric power.
 - **Housing holes:** the hero `Outline` has no holes yet (11.5); the library addition is still to be made.
+
+### 11.x Departures logged for board v2 (orch-hypercar, 2026-12-01, after orch-reviewers' board review)
+| Departure from the real car | Why | Reviewers on v1.1 |
+|---|---|---|
+| Gear at cap ≈ 60 px leading the 6 o'clock window (real: a small gear letter beside a large speed) | The family puts the gear first at a glance; the real window has room for it | larger gear: no at v1.1 (it was still ≈ 20 px); v2 answers it |
+| Seven jewel stones in the rev track at 7–9k as the shift strip (the real car has no shift lights) | The category needs a shift cue; jewels are real bearing parts of this cluster (R8) | idea yes, execution no at v1.1; v2 moves them into the track, 16 px, smoked until lit |
+| Strip thresholds on `Signals.shift_rpm` with 150 rpm hysteresis; the 9,000–9,250 gap before the red arc stays | Scales follow the driven car (CATALOG, "Rev scales follow the car"); the real red arc starts at 9,250 | logged as asked |
+| Dark brushed flats with the silver read from chamfers and bezel edges (real: bright polished aluminium) | OLED static-part rule: unchanged pixels ≤ 0.20 relative luminance | asked for at build |
+| Tyre temperatures front and rear for the real oil and coolant pair; boost for CHARGE (battery); torque for EV power on its own 0–10 ×100 Nm scale | The game sends no battery, EV power or engine temperatures (section 5) | tyre temps and boost yes; torque no at v1.1 (no scale); v2 gives it a scale and unit |
+| CHARGE (regen) arc dropped | Nothing in the packet drives it | asked for |
+| Light swing −135° + 25° × gLat | The kit's `VirtualLight` rule (CATALOG, Rules for every dash) | source asked for |
+
+Telemetry status, corrected: `torque`, `tyre_temp` and `fuel` are decoded but not covered by the 20 golden packets, so they are unverified against the real game until check C; the tyre-temperature unit on the 50–130 scale is unverified too.
