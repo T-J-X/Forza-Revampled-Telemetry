@@ -99,7 +99,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::LogoStyle;
 use fh6_kit::{
     vec2, Align, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
-    LayerOptions, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit, Strobe, Stroke,
+    LayerOptions, Layout, Logo, LogoZone, Painter, Palette, PowerUnit, Rect, Shape, Signals, SpeedUnit, Strobe, Stroke,
     TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 use hardware::Sprites;
@@ -1289,8 +1289,21 @@ impl Cluster for BoschDdu {
                 }
             };
         }
-        if self.logo != *input.logo {
+        // The chin prints the custom name in a zone of its own beside the logo, which is already
+        // the brand and the name (`LogoZone::Both`): the logo zone keeps the brand alone so that
+        // the name never shows twice. `Name` comes with the brand emptied.
+        let zone = match input.logo.zone {
+            LogoZone::Both => LogoZone::Brand,
+            zone => zone,
+        };
+        let logo_changed = self.logo.zone != zone
+            || self.logo.image != input.logo.image
+            || self.logo.loading != input.logo.loading
+            || self.logo.brand_name != input.logo.brand_name
+            || self.logo.custom_name != input.logo.custom_name;
+        if logo_changed {
             self.logo.clone_from(input.logo);
+            self.logo.zone = zone;
             // The host empties the logo when `ShowLogo` is off, so the name goes with it.
             self.name.custom_name.clone_from(&input.logo.custom_name);
         }
