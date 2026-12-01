@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters z_nismo_sport
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ZNismoSport --stats
 ```
 `preview-export --cluster` writes `mockups/ZNismoSport/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (drawn ahead by orch-retro, 2026-12-01)
+Penpot master file, page `07 · ZNismoSport` (`e6c95bd1-6edc-80d6-8009-07f56f8a72c2`), round 1: `01_idle` `79212c1a-4bd1-807e-8009-07f6d6dbbf41`, `02_mid_cruise` `79212c1a-4bd1-807e-8009-07f6d6ec3361`, `03_redline_strobe` `79212c1a-4bd1-807e-8009-07f6d6fbc878`, `04_drift_braking` `79212c1a-4bd1-807e-8009-07f6d709f3e1`. The 4K exports, SVG sources and the real-vs-board sheet are in `D:\FH6\dashes\z_nismo_sport\boards\r1\`; the layout follows `RESEARCH.md` §11.7. Reviews come back in `D:\FH6\orchestrators\reviewers\out\ZNismoSport\`.
