@@ -242,7 +242,7 @@ Done before the dash thread starts, so the thread can begin at the board and the
 
 ### 11.2 Photos
 
-Saved on the PC in `D:\FH6\dashes\sim_pit_wall\references\` (bytes and SHA-256 in `FETCHED.md`, pass 3). Copyrighted: never in the repo.
+Saved on the PC in `D:\FH6\dashes\sim_pit_wall\research\references\` (bytes and SHA-256 in `FETCHED.md`, pass 3). Copyrighted: never in the repo.
 - `ref_09_f1_1984_gg_diagram.jpg`: Race Car Vehicle Dynamics figure via F1technical (row 9).
 - `ref_10_motec_m1_live_scatter_plot.png`: MoTeC's own live Scatter Plot example (row 10).
 - `ref_11_motec_interpreter_xy_by_gear.png`: Interpreter manual p. 31, rpm against speed coloured by gear (row 11).

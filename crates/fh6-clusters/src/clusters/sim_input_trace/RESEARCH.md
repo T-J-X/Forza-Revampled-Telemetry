@@ -247,7 +247,7 @@ Question 11 of section 9 (RaceLab): RaceLab publishes no geometry and no owner c
 
 ### 11.2 Reference photos
 
-All in `D:\FH6\dashes\sim_input_trace\references\`. Hashes are in `FETCHED.md`. Every file below was opened and looked at.
+All in `D:\FH6\dashes\sim_input_trace\research\references\`. Hashes are in `FETCHED.md`. Every file below was opened and looked at.
 
 | File | Source | What it shows that the board needs |
 |---|---|---|

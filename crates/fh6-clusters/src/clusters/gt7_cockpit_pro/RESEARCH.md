@@ -182,7 +182,7 @@ Done by the Motorsport orchestrator before this dash's thread exists, so the thr
 ### 11.1 Checks and corrections
 - The manual's four view pictures were viewed again at 3x (`visual-review crop --zoom 3`). K1 to K5 hold: the readout sits on the screen's centre line in the Cockpit, Bonnet and Normal View pictures, and the rev strip bows in all three (ends lower than the middle).
 - **Correction to section 3, "Cruise".** "White run grows with rpm" is not shown by the pictures. Normal View (67 mph, 2nd, a downshift suggested) shows every tick the same mid grey; lit and unlit cannot be told apart. Bonnet View (81 mph, 2nd) shows a lit run in red-pink to about 65% of the strip and dark ticks after it; no white run is visible in any picture. Our reading: GT7 lights its strip only in the alert colour, which is what the merged hood dash does (PR #38, "dark until GT7's rev alert"). The quality audit of 2026-12-01 calls that dark strip a fault. Neither is proven: a GT7 video frame at mid rpm with no alert settles it. Until then the board shows both behaviours (11.5) and the direction check picks.
-- Reference photos 1 to 9 are in `D:\FH6\dashes\gt7_cockpit_pro\references\` (copied from Drive, hashes in `FETCHED.md`). Rows 10 to 12 are pages, not images; nothing on them changes this note.
+- Reference photos 1 to 9 are in `D:\FH6\dashes\gt7_cockpit_pro\research\references\` (copied from Drive, hashes in `FETCHED.md`). Rows 10 to 12 are pages, not images; nothing on them changes this note.
 
 ### 11.2 Five-golden benchmark inspection (`docs/DESIGN_BAR.md` §1)
 Goldens on `origin/main` 5fbe5a14, 02 mid cruise unless named.
