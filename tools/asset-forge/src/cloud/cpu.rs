@@ -75,10 +75,16 @@ pub struct Want {
     pub job: String,
     /// Whether to mount the lane's network volume (`--no-volume` leaves it off).
     pub volume: bool,
+    /// The data centre to start in (`--data-center`), when it is not the lane's own. A CPU type
+    /// can be out of stock in the lane's data centre and in stock elsewhere (2026-12-01: 4 vCPU
+    /// pods only in EUR-IS-1, US-CA-2 and US-MD-1). The network volume lives in the lane's data
+    /// centre, so a pod elsewhere starts without it.
+    pub data_center: Option<String>,
 }
 
 impl Want {
-    /// Reads `--flavor`, `--vcpu`, `--hours`, `--thread` and `--job`.
+    /// Reads `--flavor`, `--vcpu`, `--hours`, `--thread`, `--job`, `--no-volume` and
+    /// `--data-center`.
     pub fn from_args(args: &[String]) -> Result<Self> {
         let vcpu = super::number::<u32>(args, "--vcpu")?.unwrap_or(DEFAULT_VCPU);
         if !(2..=32).contains(&vcpu) || !vcpu.is_power_of_two() {
@@ -99,7 +105,24 @@ impl Want {
             thread: super::flag_value(args, "--thread").unwrap_or("cloud cpu").to_owned(),
             job: super::flag_value(args, "--job").unwrap_or("CPU pod").to_owned(),
             volume: !args.iter().any(|a| a == "--no-volume"),
+            data_center: super::flag_value(args, "--data-center")
+                .map(str::trim)
+                .filter(|d| !d.is_empty())
+                .map(str::to_owned),
         })
+    }
+
+    /// The data centre the pod starts in: `--data-center`, or the lane's own.
+    #[must_use]
+    pub fn data_center<'a>(&'a self, config: &'a Config) -> &'a str {
+        self.data_center.as_deref().unwrap_or(&config.data_center)
+    }
+
+    /// Whether the pod mounts the lane's network volume: asked for, and in the volume's own data
+    /// centre.
+    #[must_use]
+    pub fn mounts_volume(&self, config: &Config) -> bool {
+        self.volume && self.data_center(config) == config.data_center
     }
 
     /// The label booked as the pod's "GPU" in the record and the spend log.
@@ -156,7 +179,7 @@ pub fn body(config: &Config, want: &Want, public_key: &str, life: u64, now: u64)
         "image": config.image,
         "cloud": config.cloud,
         "cpu": { "id": want.flavor, "vcpuCount": want.vcpu },
-        "dataCenterIds": [config.data_center],
+        "dataCenterIds": [want.data_center(config)],
         "disk": DISK_GB.min(DISK_GB_PER_VCPU * want.vcpu),
         "ports": ["22/tcp"],
         "cmd": ["bash", "-c", start_command()],
@@ -167,7 +190,7 @@ pub fn body(config: &Config, want: &Want, public_key: &str, life: u64, now: u64)
             "FORGE_DEADLINE": (now + life).to_string(),
         },
     });
-    if let Some(volume) = config.volume_id.as_ref().filter(|_| want.volume) {
+    if let Some(volume) = config.volume_id.as_ref().filter(|_| want.mounts_volume(config)) {
         body["mounts"] = json!({ "network": [{ "volumeId": volume, "path": pod::WORKSPACE }] });
     }
     body
@@ -187,7 +210,7 @@ pub fn cli(root: &Home, args: &[String]) -> Result<()> {
     }
 }
 
-const USAGE: &str = "asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>] [--no-volume] | down | status | ssh [ssh options...] [-- remote command...]";
+const USAGE: &str = "asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>] [--no-volume] [--data-center <id>] | down | status | ssh [ssh options...] [-- remote command...]";
 
 /// Starts the CPU pod, unless it is up already, and waits until its sshd answers.
 fn up(api: &Runpod, root: &Home, home: &Home, config: &Config, want: &Want) -> Result<()> {
@@ -212,10 +235,17 @@ fn up(api: &Runpod, root: &Home, home: &Home, config: &Config, want: &Want) -> R
             ),
         ));
     }
-    if !in_stock(&catalog, &want.flavor, &config.data_center) {
+    let data_center = want.data_center(config);
+    if !in_stock(&catalog, &want.flavor, data_center) {
         return Err(tool_err(
             "cloud",
-            format!("{} has no stock in {} right now", want.flavor, config.data_center),
+            format!("{} has no stock in {data_center} right now", want.flavor),
+        ));
+    }
+    if want.volume && !want.mounts_volume(config) {
+        say(&format!(
+            "the network volume is in {}, so the pod in {data_center} starts without it",
+            config.data_center
         ));
     }
     // One pod is created at a time across the lane, and the budget is counted under that lock,
@@ -255,11 +285,7 @@ fn up(api: &Runpod, root: &Home, home: &Home, config: &Config, want: &Want) -> R
         Created::Unavailable(why) => {
             return Err(tool_err(
                 "cloud",
-                format!(
-                    "no {} pod could be started in {} ({why})",
-                    want.label(),
-                    config.data_center
-                ),
+                format!("no {} pod could be started in {data_center} ({why})", want.label()),
             ))
         }
     };
@@ -290,7 +316,7 @@ fn up(api: &Runpod, root: &Home, home: &Home, config: &Config, want: &Want) -> R
         "started CPU pod {} ({}) in {} at ${:.3} an hour; it deletes itself after {} or {} idle",
         pod.id,
         state.gpu,
-        config.data_center,
+        data_center,
         state.usd_per_hour,
         clock::span(life),
         clock::span(IDLE_SECS)
@@ -503,6 +529,31 @@ mod tests {
         let small_body = super::body(&config, &small, "k", 60, 0);
         assert_eq!(small_body["disk"], 20, "10 GB per vCPU");
         assert!(small_body.get("mounts").is_none(), "--no-volume leaves the volume off");
+    }
+
+    #[test]
+    fn another_data_center_starts_there_without_the_volume() {
+        let config = Config {
+            data_center: "EU-RO-1".into(),
+            volume_id: Some("vol1".into()),
+            ..Config::default()
+        };
+        let away = Want::from_args(&args(&["--data-center", "EUR-IS-1", "--flavor", "cpu3m"])).unwrap();
+        assert_eq!(away.data_center(&config), "EUR-IS-1");
+        assert!(!away.mounts_volume(&config), "the volume lives in EU-RO-1");
+        let body = body(&config, &away, "k", 60, 0);
+        assert_eq!(body["dataCenterIds"], json!(["EUR-IS-1"]));
+        assert!(body.get("mounts").is_none());
+        let home = Want::from_args(&args(&["--data-center", "EU-RO-1"])).unwrap();
+        assert!(
+            home.mounts_volume(&config),
+            "the lane's own data centre keeps the volume"
+        );
+        let plain = Want::from_args(&[]).unwrap();
+        assert_eq!(plain.data_center(&config), "EU-RO-1");
+        assert_eq!(plain.data_center, None);
+        let blank = Want::from_args(&args(&["--data-center", " "])).unwrap();
+        assert_eq!(blank.data_center, None, "a blank --data-center means the lane's own");
     }
 
     #[test]
