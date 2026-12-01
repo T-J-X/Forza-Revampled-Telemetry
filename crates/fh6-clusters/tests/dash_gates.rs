@@ -447,32 +447,80 @@ const COMMON: &[Scenario] = &[
 /// Scenarios for inputs a dash reads only in combination with others (a lamp that needs two
 /// conditions). A dash adds its own here when its matrix row lists such an input; its probes
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
-const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[(
-    ClusterTheme::TeslaAdas,
-    Scenario {
-        name: "wet race on the kerb",
-        // A race lap off the game's line with a braking cue, the left wheels on a kerb and in a
-        // puddle, and the rear tyres past the grip limit: every part the full Data Out list
-        // drives is drawn, so the warm-frame gate measures those paths too.
-        packet: |i| FH6TelemetryData {
-            current_lap: 41.5 + i as f32 * SEQUENCE_DT,
-            current_race_time: 214.0,
-            best_lap: 91.5,
-            last_lap: 92.25,
-            lap_number: 2,
-            race_position: 2,
-            normalized_driving_line: 70,
-            normalized_ai_brake_difference: 80,
-            wheel_on_rumble_strip_fl: 1,
-            wheel_on_rumble_strip_rl: 1,
-            wheel_in_puddle_fl: 1,
-            wheel_in_puddle_rl: i32::from(i % 2 == 0),
-            tire_combined_slip_rl: 1.4,
-            tire_combined_slip_rr: 1.8,
-            ..base_packet()
+const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
+    (
+        ClusterTheme::TeslaAdas,
+        Scenario {
+            name: "wet race on the kerb",
+            // A race lap off the game's line with a braking cue, the left wheels on a kerb and in a
+            // puddle, and the rear tyres past the grip limit: every part the full Data Out list
+            // drives is drawn, so the warm-frame gate measures those paths too.
+            packet: |i| FH6TelemetryData {
+                current_lap: 41.5 + i as f32 * SEQUENCE_DT,
+                current_race_time: 214.0,
+                best_lap: 91.5,
+                last_lap: 92.25,
+                lap_number: 2,
+                race_position: 2,
+                normalized_driving_line: 70,
+                normalized_ai_brake_difference: 80,
+                wheel_on_rumble_strip_fl: 1,
+                wheel_on_rumble_strip_rl: 1,
+                wheel_in_puddle_fl: 1,
+                wheel_in_puddle_rl: i32::from(i % 2 == 0),
+                tire_combined_slip_rl: 1.4,
+                tire_combined_slip_rr: 1.8,
+                ..base_packet()
+            },
         },
-    },
-)];
+    ),
+    // ValkyrieLmp1's derived ABS lamp: braking harder than 30% while decelerating at 0.85 g or more.
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "threshold braking, brake off",
+            packet: |_| {
+                let mut t = base_packet();
+                t.acceleration_z = -0.95 * 9.806_65;
+                t.accel = 0;
+                t
+            },
+        },
+    ),
+    // Its derived TC lamp: throttle with the body slip growing faster than 8 deg/s, unless
+    // front-wheel drive.
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "power oversteer, front drive",
+            packet: |i| {
+                let mut t = base_packet();
+                t.speed_ms = 25.0;
+                t.accel = 230;
+                t.drivetrain_type = 0;
+                let (s, c) = (2.0 + 0.6 * i as f32).to_radians().sin_cos();
+                t.velocity_x = t.speed_ms * s;
+                t.velocity_z = t.speed_ms * c;
+                t
+            },
+        },
+    ),
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "power on, rear drive, straight",
+            packet: |_| {
+                let mut t = base_packet();
+                t.speed_ms = 25.0;
+                t.accel = 230;
+                t.drivetrain_type = 1;
+                t.velocity_x = 0.0;
+                t.velocity_z = t.speed_ms;
+                t
+            },
+        },
+    ),
+];
 
 // --- Field coverage --------------------------------------------------------------------------
 

@@ -1,11 +1,11 @@
 # The cloud GPU lane
 
-A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export`, the goldens and the live bench (TJX, 2026-11-27: cloud first). TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
+A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export` and the live bench (TJX, 2026-11-27: cloud first). The image goldens are written and checked on lavapipe in WSL on the PC only (`goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe here"), never on a pod or the card. TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
 
 ## In one minute
 
 ```
-# queue for a cloud lock with gpu-lock (SKILLS.md, section 5): it holds one of gpu-cloud.lock to gpu-cloud-6.lock
+# queue for a cloud lock with gpu-lock (SKILLS.md, section 5): it holds one of gpu-cloud.lock to gpu-cloud-10.lock
 # while the job runs. gpu-lock.exe is "$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"; start it in the background.
 gpu-lock.exe run --lane cloud --thread "<thread name>" --job "<set>" -- cargo run --release -p asset-forge -- --lane cloud build --set <snake_name>
 gpu-lock.exe run --lane cloud --thread "<thread name>" --job "<set>" -- cargo run --release -p asset-forge -- --lane cloud --masters <snake_name> build --set <snake_name>
@@ -16,7 +16,7 @@ cargo run --release -p asset-forge -- cloud down      # when your batch is done 
 - `--masters <snake_name>` also copies the files in each Blender job's output folder (not its sub-folders) and each ComfyUI image of 2048 px or more to `G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\`. It works on both lanes.
 - The pod starts by itself when a job needs it, and is ready about 3 minutes later (measured below). It is deleted by `cloud down` when no other run uses it, or by itself 10 minutes after the last run ends.
 - Two runs can use the pod at once, for example two dash threads: the second joins the pod the first one started. Only one run at a time starts or installs a pod; a second one waits for it.
-- Only `asset-forge` jobs can run there. `preview-export`, the golden tests and everything else that draws with the kit need the local card.
+- Only `asset-forge` jobs can run there. `preview-export` and everything else that draws with the kit need the local card.
 
 ## What it costs
 
@@ -47,7 +47,7 @@ Five things keep the cost down, and none of them depends on a thread remembering
 2. **No pod over the price cap.** `max_usd_per_hour` in `lane.json` is $0.90. `cloud setup` lists only GPU types at or under it, and a pod that comes back dearer is deleted at once and booked. A pod whose answer gives no price is booked at the cap.
 3. **Idle shut-off.** A watchdog inside the pod deletes it after `idle_minutes` (10) without use. "Use" is a command from this PC, a beat from an open asset-forge run, a running Blender, or a busy GPU. The run sends a beat every 15 seconds, and the pod stops counting them a minute after the last one. So a PC that sleeps, crashes or loses its network frees the pod about 11 minutes later. The watchdog is part of the pod's start command, so it works with this PC off.
 4. **Lifetime cap.** The same watchdog deletes the pod at `max_hours` (4), whatever it is doing, or earlier when the budget is nearly used up. A second loop that needs nothing but the clock enforces this too, in case the first one hangs. Nothing in the watchdog waits without a time limit. asset-forge replaces a pod that is within 30 minutes of the cap before it starts a job on it.
-5. **A pool of pods** (TJX, 2026-11-28: "we do more at a time"). Up to `max_pods` (3) pods run at once, each a member of the pool with two seats. A run takes a warm pod that nobody uses, else starts another pod while the pool has room and the budget pays for one, else shares the busy pod with the fewest runs; `dispatch.lock` makes that choice one run at a time. Each member has its own record (`state.json`, `state-2.json`, `state-3.json`), start lock (`start.lock`, `start-2.lock`, ...) and runs folder (`runs\`, `runs-2\`, ...), and its pods its own name (`asset-forge-gpu`, `asset-forge-gpu-2`, `asset-forge-gpu-3`). The first member keeps the names a single pod always had, so a build from before the pool still works with it and never deletes another member's pod. Only one run at a time starts a member's pod, and the others wait for it; only one install of the shared disk runs at a time (`provision.lock`). A pod another run uses is never deleted or replaced under it. A member adopts a pod with its name that it finds running with no record, and deletes and books any other one. The pods share the network volume (Runpod lets several pods use one volume); everything a pod writes, ComfyUI's outputs, log, settings and database included, stays on its own disk. One pod is created at a time across the pool (`create.lock`), and the budget is counted again under that lock, so two runs that start pods together never each size theirs without the other. An install of the shared disk never runs while another member's pod is up. An asset-forge built before the pool (2026-11-28) still works, but only with the first member, with no seat limit and without counting the other pods against the budget, so every thread merges `main` before its next cloud job.
+5. **A pool of pods** (TJX, 2026-11-28: "we do more at a time"; five pods since 2026-11-29: "open 1 or two more gpu lanes and pods"). Up to `max_pods` (5) pods run at once, each a member of the pool with two seats. A run takes a warm pod that nobody uses, else starts another pod while the pool has room and the budget pays for one, else shares the busy pod with the fewest runs; `dispatch.lock` makes that choice one run at a time. Each member has its own record (`state.json`, `state-2.json` to `state-5.json`), start lock (`start.lock`, `start-2.lock`, ...) and runs folder (`runs\`, `runs-2\`, ...), and its pods its own name (`asset-forge-gpu`, `asset-forge-gpu-2` to `asset-forge-gpu-5`). The first member keeps the names a single pod always had, so a build from before the pool still works with it and never deletes another member's pod. Only one run at a time starts a member's pod, and the others wait for it; only one install of the shared disk runs at a time (`provision.lock`). A pod another run uses is never deleted or replaced under it. A member adopts a pod with its name that it finds running with no record, and deletes and books any other one. The pods share the network volume (Runpod lets several pods use one volume); everything a pod writes, ComfyUI's outputs, log, settings and database included, stays on its own disk. One pod is created at a time across the pool (`create.lock`), and the budget is counted again under that lock, so two runs that start pods together never each size theirs without the other. An install of the shared disk never runs while another member's pod is up. An asset-forge built before the pool (2026-11-28) still works, but only with the first member, with no seat limit and without counting the other pods against the budget, so every thread merges `main` before its next cloud job. A build from before 2026-11-29 knows three members only: it never uses the fourth and fifth pods and does not count what they cost against the budget, so the same holds for it.
 
 All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's account (enabled 2026-11-27) can start pods too, through Runpod's CLI and MCP tools. Such a pod has no watchdog and no price cap, and it reaches the budget only when Runpod bills it, hours later. So the plugin is for looking things up, and pods are started through asset-forge only (SKILLS.md, section 5).
 
@@ -64,7 +64,30 @@ All five hold only for pods that asset-forge starts. The Runpod plugin on TJX's 
 | `asset-forge cloud key` | Asks for a new Runpod API key (paste it and press Enter) and saves it once Runpod has accepted it. The key never goes on the command line, where the shell's history and `cargo run` would keep it. |
 | `asset-forge [--lane cloud] selftest` | Three fixed jobs with timings, on either lane: an SDXL texture with the 4x upscale, base and refiner with the canny ControlNet, and a 3840x2160 glass render. |
 
-`up`, `setup`, `doctor` and every `--lane cloud` job need one of the six cloud lock files (`gpu-cloud.lock` to `gpu-cloud-6.lock`): run them through `gpu-lock run --lane cloud` (SKILLS.md, section 5). `down`, `status`, `spend` and `key` do not.
+`up`, `setup`, `doctor` and every `--lane cloud` job need one of the ten cloud lock files (`gpu-cloud.lock` to `gpu-cloud-10.lock`): run them through `gpu-lock run --lane cloud` (SKILLS.md, section 5). `down`, `status`, `spend` and `key` do not.
+
+## The CPU pod (`cloud cpu`, since 2026-11-29)
+
+One pod without a card, for work that needs memory and cores rather than a GPU. Its first use is the pilot of the Penpot writers' browser on Runpod (TJX, 2026-11-29: "maybe have penpot on there also"), so that the PC's RAM goes to the dash chats.
+
+| Command | What it does |
+|---|---|
+| `asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>]` | Starts the CPU pod in the lane's data centre with the network volume, unless it is up already, waits for its sshd and prints its address. |
+| `asset-forge cloud cpu status` | The CPU pod, its cost so far, the time it has left, its SSH address and the budget. |
+| `asset-forge cloud cpu ssh [ssh options...] [-- command...]` | OpenSSH to the CPU pod with the lane's key and its own host-key file, for example `-N -R 1080` for a reverse SOCKS forward from the pod to this PC. |
+| `asset-forge cloud cpu down` | Deletes the CPU pod and books it in the spend log. |
+
+- **Prices** (Runpod's catalog, EU-RO-1, 2026-11-29, per vCPU-hour): `cpu3c` $0.03 (2 GB per vCPU), `cpu3g` $0.04 (4 GB), `cpu3m` $0.055 (8 GB), `cpu5c` $0.035, `cpu5g` $0.046, `cpu5m` $0.065. 2 to 32 vCPUs, in powers of two. The default, 4 vCPUs of `cpu3g` with 16 GB, costs $0.16 an hour.
+- **It is no member of the GPU pool.** It has its own record (`state-cpu.json`) and name (`asset-forge-cpu`), so `cloud down`, adoption and replacement never touch it, and it needs no cloud lock. `cloud status` shows it.
+- **It costs from the same $50.** Runpod bills CPU and GPU pods together, and the budget counts the CPU pod while it is up and books it in the spend log when it ends. A GPU pod that starts while it is up gets the shorter lifetime that leaves room for it.
+- **The same guards as a GPU pod:** the price cap; a lifetime of `--hours` (at most 24), or less when the rest of the budget pays for less, enforced by its own watchdog from a deadline set at creation; and it deletes itself after 20 minutes with no SSH connection open and no command from this PC.
+- **Container disk:** Runpod allows a CPU pod 10 GB per vCPU, so `cloud cpu up` asks for 30 GB or 10 GB per vCPU, whichever is less. `--no-volume` leaves the network volume off.
+
+Measured on 2026-11-29, 20:28 to 20:47 UTC (the writers' pilot):
+
+- Runpod's catalog listed `cpu3c`, `cpu3g` and `cpu3m` as in stock (HIGH or MEDIUM) in EU-RO-1, yet every pod of 4 or 8 vCPUs was refused ("There are no longer any instances available"), with the volume and without it. A 2 vCPU `cpu3c` pod (4 GB, $0.06 an hour) started each time, with the volume mounted at `/workspace` too.
+- From the command to sshd answering: under a minute. Installing Chrome, Xvfb and Node on it: 25 s.
+- The two pilot pods cost $0.008 and $0.001.
 
 ## Measured on 2026-11-27
 
@@ -126,9 +149,9 @@ Everything personal is outside the repo, in `%USERPROFILE%\Documents\Dash_Tools\
 | `runpod.key` | The API key. `RUNPOD_API_KEY` in the environment takes precedence. Never copy it into the repo, a message or a log. |
 | `id_ed25519`, `id_ed25519.pub` | The SSH key pair for pods, made by `cloud setup`. |
 | `lane.json` | The settings: data centre, volume, GPU types in order, price cap, idle minutes, lifetime hours, image, and the budget. Plain JSON. The budget is TJX's to change. |
-| `state.json`, `state-2.json`, `state-3.json` | The pod of each member of the pool that is up, until its session is booked. |
-| `start.lock`, `start-2.lock`, `start-3.lock` | Held by the run that is starting, installing or replacing that member's pod; the others wait for it. Windows releases it when that run ends, also after a crash. |
-| `runs\`, `runs-2\`, `runs-3\` | One file for each run that uses that member's pod, held while it does. A file whose run has ended is removed by the next count. |
+| `state.json`, `state-2.json` to `state-5.json` | The pod of each member of the pool that is up, until its session is booked. |
+| `start.lock`, `start-2.lock` to `start-5.lock` | Held by the run that is starting, installing or replacing that member's pod; the others wait for it. Windows releases it when that run ends, also after a crash. |
+| `runs\`, `runs-2\` to `runs-5\` | One file for each run that uses that member's pod, held while it does. A file whose run has ended is removed by the next count. |
 | `dispatch.lock` | Held for a moment by the run that is picking its member, so two runs never take the same empty one. |
 | `provision.lock` | Held by the run that installs the shared disk, so two pods never install at once. |
 | `spend.jsonl` | One line per finished session: thread, job, GPU, start, end, seconds and dollars. |
@@ -150,7 +173,7 @@ Two things about the numbers in the spend log:
 - **Runpod's base image** (`runpod/base:2.1.1-ubuntu2404`, 0.7 GB) rather than its PyTorch image (14 GB): the Python environment is on the volume, so the image only needs sshd, and a small image starts faster on a host that has not cached it.
 - **Names sent to Runpod are neutral** (`asset-forge`, `asset-forge-gpu`), and so is the client name in requests.
 - **The budget counts every pod session**, the set-up included, not only the dash threads' jobs.
-- **A pool of up to three pods** (TJX, 2026-11-28: "we do more at a time"), filled with one run per pod first and two per pod after that, so jobs that run at the same time each get a whole card while the pool has room. Each extra pod adds its own start (about 1 to 3 minutes) and its idle tail to a batch; the GPU time of the work itself does not change.
+- **A pool of up to five pods** (TJX, 2026-11-28: "we do more at a time"; three until 2026-11-29, then five: "open 1 or two more gpu lanes and pods"), filled with one run per pod first and two per pod after that, so jobs that run at the same time each get a whole card while the pool has room. Each extra pod adds its own start (about 1 to 3 minutes) and its idle tail to a batch; the GPU time of the work itself does not change.
 
 TJX's own choices on 2026-11-27: the volume was created at 30 GB, grown to 100 GB at TJX's request ("100"), and then grown to 400 GB by TJX in Runpod's console. The budget counts GPU time only, and storage is shown beside it. Every ComfyUI and Blender job runs on the pod ("we have 400gb and £50 in the cloud on a 4090").
 

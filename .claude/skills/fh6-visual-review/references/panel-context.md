@@ -33,7 +33,7 @@ Each is a yes/no line in the quality-bar skills; the full list is `docs/DESIGN_B
 - Layouts that overflow the envelope, 4-digit power (`1000+ HP`) that clips, square brand emblems collapsing to about 15 px, joinery that falls apart at a 3x macro crop (`AHP11`, `AHP12`).
 - GPU cost measured only in the active state: the parked and dimmed OLED state spiked past 0.5 ms (`OOP9`); static rings that never drain in free roam (`fuel >= 0.995`); `bezel::on_screen` used over transparent pixels instead of `bezel::over_clear` or `bezel::level_alpha` (`OOP10`, `OOP11`).
 - Physics constants from memory instead of a primary source in `RESEARCH.md`; maths that breaks on extreme cars (V12, EV, rotary); concepts that overlap a sibling dash; texture re-uploads on view switches; the OSD close replaying a gear shift; gear `10` clipping (`DGM10` to `DGM15`).
-- Card goldens overwritten with lavapipe renders; `*.actual.png` files committed (`DGM13`).
+- Goldens written or overwritten with a card render instead of on lavapipe in WSL on the PC (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe here"; card goldens are no longer the reference); `*.actual.png` files committed (`DGM13`).
 - Handovers that cite numbers from an earlier build, evidence that does not open, or answers of "yes" with no evidence.
 
 ## How a seat works

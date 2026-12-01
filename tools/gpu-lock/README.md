@@ -1,6 +1,6 @@
 # gpu-lock
 
-The first-come-first-served queue for the GPU lock files that the threads share (rule: `SKILLS.md` section 5).
+The first-come-first-served queue for the GPU lock files that the threads share, and with the same rules for the local Penpot copies and for the threads' cargo builds (rule: `SKILLS.md` section 5).
 
 TJX, 2026-11-28: "as soon as gpu lock is off the next task that needs the gpu uses it". Before this tool, a thread that found a lock taken tried again later, so the card sat idle between jobs, and a lock left behind by a thread that crashed blocked everyone until somebody asked about it (the coordinator saw that happen around midnight before this tool).
 
@@ -27,7 +27,13 @@ One command, holding the lock for exactly as long as the command runs. Start it 
 gpu-lock.exe run --thread "<thread name>" --job "<what>" -- cargo run --release -p preview-export -- --cluster <Name>
 ```
 
-It prints its place in line while it waits, `LOCKED gpu.lock ...` when its turn comes, then the command's own output, and it exits with the command's exit code. `--lane cloud` queues for the cloud pool instead (the first free of `gpu-cloud.lock` to `gpu-cloud-6.lock`: up to three pods with two jobs each, and asset-forge picks the pod), for asset-forge's `--lane cloud` jobs. The command learns which lock file it runs under from `GPU_LOCK_SLOT`. `--lane penpot` queues for one of the eight local Penpot MCP copies (`penpot-1.lock` to `penpot-8.lock`; slot *n* is the MCP server `penpot-<n>`; `docs/design/PENPOT.md`, "Parallel writers"), with `take`, `wait` and `release`. Without `--lane`, `wait`, `release` and `cancel` look at the GPU lanes only, so letting go of the GPU never drops a Penpot slot; `status` shows every lane.
+It prints its place in line while it waits, `LOCKED gpu.lock ...` when its turn comes, then the command's own output, and it exits with the command's exit code. `--lane cloud` queues for the cloud pool instead (the first free of `gpu-cloud.lock` to `gpu-cloud-10.lock`: up to five pods with two jobs each, and asset-forge picks the pod), for asset-forge's `--lane cloud` jobs. The command learns which lock file it runs under from `GPU_LOCK_SLOT`. `--lane penpot` queues for one of the eight local Penpot MCP copies (`penpot-1.lock` to `penpot-8.lock`; slot *n* is the MCP server `penpot-<n>`; `docs/design/PENPOT.md`, "Parallel writers"), with `take`, `wait` and `release`. Without `--lane`, `wait`, `release` and `cancel` look at the GPU lanes only, so letting go of the GPU never drops a Penpot slot; `status` shows every lane.
+
+`--lane build` queues for one of three build slots (`build-1.lock` to `build-3.lock`), so that at most three cargo builds run on the PC at once: with 12 dash chats compiling together it ran out of memory (2026-11-29). Every `cargo build`, `check`, `test`, `clippy` and `run` of a dash thread goes through it; `cargo fmt` and an exe that is already built do not. Its time limit is 30 minutes by default. A command that also renders is built first under the build lane (`--no-run`, or `cargo build`), then run under `gpu.lock`, so no thread waits for the card while it holds a build slot:
+
+```
+gpu-lock.exe run --lane build --thread "<thread name>" --job "<what>" -- cargo clippy --workspace --all-targets -- -D warnings
+```
 
 Several commands, or Blender through the `Blender` MCP:
 
@@ -61,8 +67,8 @@ Every take, release, time limit and takeover is a line in `Dash_Tools\gpu-queue\
 
 ## How it works
 
-- The lock files are where they always were, in `Dash_Tools\`: `gpu.lock` for the PC's card, `gpu-cloud.lock` to `gpu-cloud-6.lock` for the cloud pool, `penpot-1.lock` to `penpot-8.lock` for the Penpot copies. Their first three lines (`thread`, `started`, `job`) are what asset-forge reads; the queue adds `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`.
-- Each lane has a queue folder, `Dash_Tools\gpu-queue\local\`, `...\cloud\` and `...\penpot\`. A run that wants the lane writes a ticket there, `<id>.ticket` (who, what, since when), and keeps `<id>.live` locked for as long as its process lives. The id starts with the time it joined in nanoseconds, so the tickets sort in the order they came.
+- The lock files are where they always were, in `Dash_Tools\`: `gpu.lock` for the PC's card, `gpu-cloud.lock` to `gpu-cloud-10.lock` for the cloud pool, `penpot-1.lock` to `penpot-8.lock` for the Penpot copies, `build-1.lock` to `build-3.lock` for the cargo builds. Their first three lines (`thread`, `started`, `job`) are what asset-forge reads; the queue adds `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`.
+- Each lane has a queue folder, `Dash_Tools\gpu-queue\local\`, `...\cloud\`, `...\penpot\` and `...\build\`. A run that wants the lane writes a ticket there, `<id>.ticket` (who, what, since when), and keeps `<id>.live` locked for as long as its process lives. The id starts with the time it joined in nanoseconds, so the tickets sort in the order they came.
 - Every 0.2 s each waiting run looks at the queue. Tickets whose `.live` file nobody holds any more belong to dead processes, and are removed. Only the first waiting ticket may take a free lock file, which it creates with `create_new`, so two runs can never both get it.
 - The process that waits is the process that holds: `run` holds while its command runs, `take` until `release`. Nothing is left behind in the background. That matters on Windows, where a process started by another inherits its open handles: a leftover holder started from the Bash tool would keep the tool's output pipe open, and the tool call would never end.
 - `release` and `cancel` ask a run to let go by writing `<id>.release`; the run sees it within 0.2 s.
@@ -72,4 +78,4 @@ Never delete the `gpu-queue` folder or a lock file by hand: the tool repairs bot
 
 ## Tests
 
-`cargo test -p gpu-lock`: 18 unit tests (one is the heartbeat rule), and 16 tests that start real `gpu-lock` processes on a folder of their own (`GPU_LOCK_DIR`): the order of the queue and the hand-over gap (under a second; about 25 to 50 ms measured), holders and waiters whose process dies, a job whose supervisor alone was killed, a hand-made lock young and old, both time limits, `take`, `wait`, `release` and `cancel`, `status`, a command that cannot start, the cloud lane's six locks held at once, and the penpot lane's eight. They need no GPU and take about 5 seconds.
+`cargo test -p gpu-lock`: 19 unit tests (one is the heartbeat rule), and 17 tests that start real `gpu-lock` processes on a folder of their own (`GPU_LOCK_DIR`): the order of the queue and the hand-over gap (under a second; about 25 to 50 ms measured), holders and waiters whose process dies, a job whose supervisor alone was killed, a hand-made lock young and old, both time limits, `take`, `wait`, `release` and `cancel`, `status`, a command that cannot start, the cloud lane's ten locks held at once, the penpot lane's eight, and the build lane's three with two more in line. They need no GPU and take about 20 seconds.
