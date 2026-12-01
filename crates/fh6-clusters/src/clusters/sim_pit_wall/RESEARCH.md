@@ -217,3 +217,137 @@ Telemetry:
 - Forza Horizon 6 Data Out documentation: https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, Motorsport row, Flash and telemetry, Tell it apart), `CLUSTER_PROMPT.md` ("The bar"), `docs/design/families/race-dash.md`, `data/design_tokens.json` (`revStages`, `limiterStrobe`), `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs` (`Signals`, `SignalSmoother`), `docs/TELEMETRY_USAGE_MATRIX.md` (Inputs), `crates/fh6-clusters/src/clusters/sim_input_trace/RESEARCH.md`, PR #18 `PREBUILD.md`, `kits.rs` and the sim_pit_wall manifest.
+
+## 11. Step 1 finished ahead (orch-motorsport, 2026-12-01)
+
+Done before the dash thread starts, so the thread can begin at the board and the assets. Same labels as above: **Cited** (read on 2026-12-01 unless marked), **Measured** (pixel values read from the saved reference images on the PC), **Computed**, **Our reading**. No cargo was run and no other repo file was changed.
+
+### 11.1 Checks and corrections
+
+| Point | Result |
+|---|---|
+| B2, HP Academy GG Diagram | **Cited, holds:** "With braking at the bottom, drive at the top and cornering horizontally". **Correction:** the page does not say "almost a straight line"; its words are "really a perfectly straight line" between peak braking and peak lateral, for the novice's trace. Fix the quote in B2. |
+| B3, colour by speed | **Cited, holds:** "high speeds are shown in orange and red with low speeds in blue". The Interpreter manual's XY graph: "the color of the trace being the gear selected" (p. 31, ref 11). |
+| B4, overlay colours | **Cited, holds:** "everything that's shown in colour is for the faster lap and everything that's shown in white is for the slower lap". |
+| B9, live scatter | **Cited, holds:** 50 Hz, and "Each plotted value will stay displayed on the screen for a configurable length of time" (MoTeC M1 Tune help, ref 10). |
+| B11, ATLAS Scatterplot | **Cited, holds:** grid sizes Fine, Normal, Coarse, Custom; grid lines None, Vertical, Horizontal, All; "Zero Axes: Optional reference lines at X=0 and Y=0"; a colour bar for the Z axis; draw styles include Line Forward Only. |
+| Section 4, g-g history | **Cited, holds:** "The first published reference to the g-g diagram was in 1970", and the "vehicle friction circle" sentence (F1technical). |
+| Sign convention | **New finding.** The 1984 Formula 1 g-g of Race Car Vehicle Dynamics (ref 9) puts **braking at the top** and accelerating at the bottom; HP Academy, i2 and the ATLAS figure (ref 12, braking to −4 g at the bottom) put braking at the bottom. Both are real conventions. Keep section 4's choice (drive up, braking down, as i2 and ATLAS) and label the axes `ACC` and `BRK` so no driver has to know which. |
+| B1, B5, B6, B7 (MoTeC i2 page), FH6 Data Out page, OverTake ACC blog | **Not re-read:** the i2 page returned only its title to the fetcher, and support.forza.net and overtake.gg answered HTTP 403. The 2026-11-28 citations stand; the build thread re-reads them in a browser if it quotes them again. The decoder's own comments agree with the Data Out lines used here (`torque` "states no unit", `tire_temp_*` "states no unit", offsets 236 to 314). |
+| i2 Feature Guide, i2 brochure, AiM Q&A, Pi Toolbox product sheet (PDFs) | **Not re-read:** the PDFs are compressed and no PDF text tool is on the PC. Their 2026-11-28 citations stand unchanged. |
+| B7, "dark scheme selectable" | **Our reading, now from pictures:** refs 1, 2, 4 and 5 all show i2 with black plot areas, so the dark look is real and common in sim workspaces; whether it is a named "scheme" or per-component colours is still unconfirmed (the brochure is a PDF, above). |
+| Section 4, power learning gate | **Correction:** `clutch` is a `u8` in the packet; `Signals::clutch` is the 0 to 1 value (`clutch_pct`). The gate "clutch ≤ 0.1" must read `Signals::clutch`, not the raw byte (raw ≤ 25). |
+| Section 8, recipe | `tools/asset-forge/src/recipes/sim_pit_wall.rs` exists as an empty stub from the code re-cut; the thread fills it and never edits the shared lists. |
+| LED hardware | **Cited (search excerpts; MoTeC's Zendesk page itself answered 403):** the MoTeC SLM has 8 RGB LEDs set in five engine-speed stages, each stage with an rpm per gear and a colour and intensity per LED; warnings can override shift lights by priority. The SLM-C (club) has fixed colours and uses LED 1 and 8 as warning lights and LEDs 2 to 7 as shift lights (MoTeC CTN0030, M1 Tune guide). No source names the exact default colour order. |
+
+### 11.2 Photos
+
+Saved on the PC in `D:\FH6\dashes\sim_pit_wall\references\` (bytes and SHA-256 in `FETCHED.md`, pass 3). Copyrighted: never in the repo.
+- `ref_09_f1_1984_gg_diagram.jpg`: Race Car Vehicle Dynamics figure via F1technical (row 9).
+- `ref_10_motec_m1_live_scatter_plot.png`: MoTeC's own live Scatter Plot example (row 10).
+- `ref_11_motec_interpreter_xy_by_gear.png`: Interpreter manual p. 31, rpm against speed coloured by gear (row 11).
+- `ref_12_atlas_scatterplot_display.png`: McLaren ATLAS Scatterplot, g-lat against g-long, coloured by vCar (row 12).
+- Still none for rows 7 and 8 (video frames) and 13 (figures inside a PDF). Ref 6 is a photo of a team's data desk, not a screen; it adds nothing to the look.
+
+### 11.3 The benchmark's confirmed look
+
+**Measured** from refs 1, 5, 10 (MoTeC i2 and M1, dark plot areas) and 12 (ATLAS). Hex values are the most frequent pixel values in the named areas.
+
+| Part | MoTeC i2 / M1 | ATLAS (cross-check) |
+|---|---|---|
+| Plot area | `#000000` | `#000000` |
+| Grid | 1 px dotted, about 2 px on and 2 px off, `#4A4A4A` (relative luminance 0.068) | 1 px solid, dark navy `#0D233F` |
+| Region outside the current lap (time graph) | `#323232` (0.032) | none seen |
+| Plot border and tick marks | thin light grey; axis figures `#F0F0F0` | 1 px light cursor lines `#7D8375` |
+| Scatter marks | hollow circles about 7 px across at 1 px stroke, coloured by a third channel on a blue → cyan → green → yellow → orange → red ramp, with a binned key (value and count per bin) at the right | small `+` crosses on a yellow → orange → red ramp, with a colour bar |
+| Channel colours | speed `#2F97FF`; G lat `#40FF40`; G long `#2BFFFF`; G combined `#FF6ADA`; ramp stops `#40FFA9`, `#6BFF40`, `#C1FF40`, `#FFEC40` | channel name in light blue |
+| Channel legend | a box `#272727` at the plot's top left: name and unit left (`G Lat [G]`), live value right, in the channel's colour | name and live value beside the axis |
+| Component title bar | grey gradient `#767676` to `#8E8E8E` (i2); orange `#DF4800` (M1, also the active-panel edge in ref 1) | `#38373C` |
+| Type | a Windows UI sans (Tahoma-like) at about 11 to 12 px, proportional figures, no bold; units in square brackets | Windows UI sans, axis figures with two decimals |
+| Density | figures are small and right-aligned against the value column; no glow, no gradient fills, no shadows | same |
+
+**Our reading:** the recognisable core is now confirmed and matches section 1's guess: a black square, a fine dotted grey grid, light zero axes, a cloud of hollow marks wider than tall, a channel key in the top-left corner with the name in the channel's colour and the live figure right-aligned, and units in square brackets (`[G]`). Take the grammar, not the fonts: the dash keeps its OFL type (Titillium Web labels, Chakra Petch 500 table figures in tabular mode), and the hue ramp is replaced by the two-role trail of section 5, item 5. The `[G]` bracket units and the top-left channel key are the cheapest true quotes of i2 and are kept. The i2 grid luminance (0.068) sits well under the 20% static cap, so the dotted grid can be copied at that level.
+
+### 11.4 Five-golden inspection
+
+Viewed `tests/golden/images/` BoschDdu 01 to 04, Gt7HoodPro_hood_02, LiquidGlass_02, PorscheAnalog_02, RetroCyber_02, and SimInputTrace_02 (still the scaffold).
+
+| Golden | Must match or beat | Yes/no | Finding |
+|---|---|---|---|
+| BoschDdu | Tabular figures on a strict grid, one giant gear, data aligned not boxed | match: yes | Its right column (POWER, BOOST, SHIFT) is the model for the table: label left, figure right, unit small. |
+| BoschDdu | Housing and LEDs | beat: yes, required | The housing is a grey outline with no carbon or bevel, and unlit LED pods read as flat grey lozenges (visible in 01 and 02). SimPitWall has no housing slab; its LED caps sit in the rendered carbon carrier and unlit caps stay at `revStages.unlitAlpha` 22 or below. |
+| BoschDdu | Decoration | beat: yes | The blue wedge under the gear and the G-force ring are decoration and a dial; here nothing sits behind the gear, and G is a real two-axis plot. |
+| BoschDdu | Real LED colour stages | match: yes | 04 shows green then amber stages and 03 the violet shift strobe; the same token stages are used here (11.5). |
+| Gt7HoodPro (hood 02) | No box around data, shift strip dark until its threshold | match: yes | The table and the g-g sit on black with no tiles; LEDs dark below stage 1. |
+| LiquidGlass 02 | True-black separation, nothing lit between elements | match: yes | Between the three columns only `#000000`; no pools or washes behind rank 4. |
+| PorscheAnalog 02 | Rendered hardware depth | match: partly | Its rendered bezels set the bar for the LED carrier and the frame edges only. TJX called the merged dash "amater hour" on 2026-12-01, so a golden is not proof of acceptance; copy nothing else from it. |
+| RetroCyber 02 | Honest emissive figures | match: yes | Lit figures, nothing glowing that is not data. Its thick bright static outline frame is the burn-in pattern to avoid: SimPitWall frame edges stay under 20% luminance. |
+| SimInputTrace 02 | Sibling | NOT ASSESSED | Still a scaffold golden; the skeleton check below uses its catalog brief. |
+
+### 11.5 Kit and prebuild reuse gate
+
+- `KPR1`: yes. `assets/clusters/sim_pit_wall/prebuild/manifest.json` read: `carbon_twill_carrier` (4096² swatch, master on Drive only), `shift_led_32_off` (keys 0, 1, 2) and `shift_led_32_on` (key 0), 40 px at 1:1, `antiglare_matte_grain` (4096² computed master). `sheet.png` viewed.
+- `KPR2`: yes. Kit mapping: `Painter` SDF circles, rings and `sd_polyline` for the grid, rings, axes and trail; `sd_polygon` for the 24-point envelope; `anim::Hysteresis` for live digits, `Strobe` and `StrobeClock` for the limiter, `Smoothed` where needed; `Signals` (`g_lat`, `g_long`, `shift_rpm`, `power_unit`, `clutch`) and `SignalSmoother`; `TextStyle::tabular` and `tabular_cell` for every figure; `logo::CarLogo` through the host. No optics, fluid, particles, mesh, pools or bloom are needed.
+- `KPR3`: yes. Reuse: `common::ShiftLights` and `shift::draw_pod` / `PodStyle` (14 pods); `hero_gear::HeroGear`; `speed::TabularSpeed`; `race::draw_fixed` and `format_fixed` for table figures with no allocation; `race::DataTile` only if its frameless mode fits the 3-column row (check before writing a new row type); `label::micro_label`, `metric`, `logo_zone`; `ribbon::PathRibbon` for the 48-point curve (129-point limit); `bezel::over_clear` / `level_alpha` for the frame edges; `housing::shown`; `review::STATES`. `review::RACE_PAGE` and `LapTracker` are not on `main` (no match anywhere under `crates/`), so Δ BEST keeps its own distance-indexed buffer (section 4).
+- `KPR4`: yes for the plan. Recipes call `hero::mat::anodised` for the frame-edge strip and `hero/sdxl.rs` for the anti-glare macro; the carrier reuses the prebuilt carbon swatch, not a new render.
+- `KPR5`: yes, two departures justified. `common::GBall` is not reused for the dot: it plots felt force (`felt_force`, −a) on springs, and this dash plots acceleration with no extra lag (section 4). `common::tyre_slip::TyreSlipQuad` is not reused for the corner circles: it draws a car's four tyres, not four friction circles in a plot's corners.
+- `KPR6`, `KPR7`, `KPR9`: NOT ASSESSED (closing review).
+- `KPR8`: no, one finding. On `sheet.png` the unlit cap `shift_led_32_off_0` is a mid-grey lens (about 50% grey with bright specular nicks on the collar): drawn as is, 14 static caps would break the 20% static cap and repeat BoschDdu's grey lozenges. Tint it to `inkGhost` at `unlitAlpha` 22 or below, or use the lit sprite's lens over a dark tint. Collar nicks and alpha fringes still need the 1:1 check with `visual-review`.
+- Findings: the `shiftLights` tokens allow a linear (left to right) fill only for the `linear16` variant, and `common::ShiftLights` fills outside-in only (`common/mod.rs`, "pods light outside-in"). A 14-pod left-to-right row needs either a fill mode added to the shared `ShiftLights` (a shared-code request to the coordinator) or the level computed in the dash and the pods drawn with `draw_pod`, with the departure written down (11.6).
+
+### 11.6 Board spec (cockpit envelope 1440 × 560)
+
+Origin at the envelope centre, x right, y down, layout px. Every number is **Computed** from the brief's sizes; **Our reading** for the board, open to the direction check.
+
+**Skeleton: three columns on one 300 px band.** Left the g-g square, centre the gear stack, right the table; the LED row and the power-curve rev bar run across the top. Nothing scrolls and nothing spans the bottom.
+
+| Element | Rank | Box (x0, y0 to x1, y1) or centre | Detail |
+|---|---|---|---|
+| LED row | 1 | (−380, −272) to (380, −240) | 14 caps Ø32, centres x = −364 + 56 i, gap 24; carbon carrier 792 × 44 behind, (−396, −278) to (396, −234), 1 px lit rim under 20% |
+| Power-curve band | 3 | (−520, −232) to (520, −186) | 48 bands over 0 to max rpm; curve 1.5 px line, area under it at 12% of `primary`; plain bar until 3 bands hold data |
+| Rev bar fill | 3 | (−520, −192) to (520, −186) | 6 px, 72% of `primary` (family rule); upshift marker 1 px tick to the band top, `91%` tag cap 12 |
+| Rev numerals | 5 | baseline y −166, cap 14 | every 1,000 rpm (2,000 above 12,000), Titillium Web 600, 25% |
+| Gear | 1 | centre (0, −60), cap 200 | Saira Condensed 800 (brief); spans y −160 to 40 |
+| Speed | 2 | centre (0, 120), cap 100 | Saira Condensed 600, tabular, 3 cells ≈ 258 px; spans y 70 to 170 |
+| Speed unit | 5 | baseline y 202, cap 16 | `KM/H` or `MPH` |
+| Logo zone | 5 | (−80, 222) to (80, 262) | 160 × 40 so a square emblem is 40 px, not 15 |
+| g-g square | 4 | (−670, −110) to (−370, 190), centre (−520, 40) | Ø300 at 2.0 g full scale, 75 px per g; rings at 37.5, 75, 112.5, 150 px, 1 px; dotted i2 grid every 0.5 g; zero axes 1 px; 24 sectors of 15° |
+| g-g dot and trail | 4 | inside the square | dot Ø10 filled; trail 32 points over 500 ms, 1.5 px, fading to 0; odd gears `primary`, even `secondary` |
+| Envelope | 4 | inside the square | closed 24-point polygon, 1.5 px; growth edge 2 px `accent` for 1.5 s, tag `+0.04 g` cap 14 just outside the rim at the sector angle |
+| Corner tyre circles (after check C) | 5 | r 24 at (±124.3, ±124.3) from the square's centre | 1 px rings, no fill (section 4: max r 25.74) |
+| g-g key and axis labels | 5 | key at the square's top left, cap 12; `ACC` top, `BRK` bottom, `L` and `R` at the sides | `G LAT [G]` style units, as i2 |
+| Table header | 5 | y −128 to −117, x 370 to 690 | `CHANNEL`, `LIVE`, `MAX`, cap 11; one 1 px rule under it at 15% |
+| Table rows | 4 | 7 rows from y −110 to 190, pitch 42.86 (300 ÷ 7), so the table's height equals the square's | label left at x 370 (Titillium Web 600 caps, cap 13); live right-aligned at x 600 (Chakra Petch 500 tabular, cap 24); MAX right-aligned at x 690 (cap 15) |
+| Rows | | | `LAT G L`, `LAT G R`, `BRK G`, `ACC G`, `TOP SPD`, `PEAK PWR`, then `Δ BEST` in a race or `BOOST` in free roam |
+
+Checks (**Computed**): left margin 50 and right margin 30 inside ±720; top margin 6 above the carrier, bottom margin 18 under the logo. `PEAK PWR` at 1,000 hp: live 4 cells of 20.6 px = 82 px fits between x 510 and 600; MAX 4 cells of 12.9 px = 52 px fits in its 90 px column. Gear `10` at cap 200 is about 250 px wide, inside the centre column (x −350 to 350).
+
+**LED behaviour (from 11.1 and the tokens):** fill left to right, as a single strip like the SLM's shift LEDs 2 to 7, in the token stages `go` `#2BE37A` from 0.75, `caution` `#FFB020` from 0.85, `warning` `#FF2D3A` from 0.93 of shift rpm, the whole row `shift` (`#978DFC` default) at shift rpm, strobe at 10 Hz on the limiter; 0 ms attack, ≤ 50 ms release, 120 rpm hysteresis. With the learned curve (section 7, L-A) the same three stages are spread from 90% of peak power to the optimal upshift. The colour order is the repo's token order; no source names MoTeC's default order. This left-to-right fill is the dash's own; BoschDdu fills outside-in and SimInputTrace's brief asks for a green, red, blue sim-wheel order.
+
+**Luminance caps** (relative luminance on the C1, `visual-review`):
+- Rank 1 and 2 (gear, speed, lit LEDs): full.
+- Rank 3 (rev fill 72% of `primary`; curve line at most 35%; curve area at most 12%).
+- Rank 4 (g-g dot, trail, envelope, table live figures): at most 35%; table MAX figures at most 20%; the growth highlight in `accent` at most 35%, steady.
+- Rank 5 and everything static (grid, rings, axes, frame edges, labels, unlit caps): at most 20%, the i2 grid near 7%.
+- Zen tier hides the table; the g-g keeps only the dot and envelope.
+
+**Told apart (skeleton):**
+- Against `SimInputTrace`: its brief puts gear at (0, −110) with speed to its right, 16 LEDs on 780, and a 1000 × 170 scrolling trace window across the bottom at (0, 110). Here the gear is at (0, −60) with speed under it, 14 LEDs on 760, a 300 × 300 square on the left and a table on the right, and nothing scrolls or spans the bottom.
+- Against `BoschDdu`: no housing slab, no wedge behind the gear, no G ring, no alarm-lamp columns; a two-axis plot and a 7-row table instead of tiles; LEDs fill left to right, not outside-in.
+- Against `Gt7HoodPro` and `Gt7CockpitPro`: acceleration on labelled axes, not a felt-force puck.
+
+### 11.7 What the build thread can skip
+
+- The benchmark choice and the reading of refs 1 to 5, 10 and 12 (11.3); the colour and grid values are measured.
+- Fetching the reference images (rows 1 to 6 and 9 to 12 are saved).
+- Re-checking the HP Academy, M1 Tune, ATLAS and F1technical citations (11.1).
+- The five-golden inspection (11.4) and `KPR1` to `KPR5` of the reuse gate (11.5).
+- The starting numbers for the Penpot board (11.6) and the maths of section 4.
+
+### 11.8 What it still must do
+
+- Fix the B2 quote and the clutch gate (11.1) where they are used.
+- Decide the token question for a 14-pod linear fill (a `linear14` note, or a justified departure), and tint the unlit LED sprite (`KPR8`).
+- Draw the Penpot board first, from 11.6, and post it; then the two library gaps of section 8 (anodised frame-edge strip on Blender, anti-glare macro on ComfyUI with a raw-material prompt, `KPR9`) through `asset-forge` and the GPU lock.
+- Wait for check C before the corner tyre circles, Δ BEST, torque and the airborne gate leave their fallbacks.
+- Run `KPR6` to `KPR9`, the visual review, the panel and the merge gate as usual.
