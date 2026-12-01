@@ -2,7 +2,7 @@
 
 Build #50, catalog row 46, category Psychedelic, Target `concept`, family Fluid / Generative, view cockpit, new. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
-Labels: **Cited** means read from the linked source on 2026-11-28. **Computed** means worked out here with `python3 -I` and numpy (Jones calculus for the polariscope, the Flamant field, a load-transfer model and the kit's own CIE fit for white-light colour); the inputs and results are given so step 1 can re-run them. **Our reading** is a conclusion or proposal for this dash, open to the board and the direction check. "Unconfirmed" marks what step 1 must still check. Frocht's *Photoelasticity* and Dally and Riley's *Experimental Stress Analysis* were not readable online; where this note leans on them it says so and cites a source that quotes them.
+Labels: **Cited** means read from the linked source on 2026-11-28. **Computed** means worked out here with `python3 -I` and numpy (Jones calculus for the polariscope, the Flamant field, a load-transfer model and the kit's own CIE fit for white-light colour); the inputs and results are given so step 1 can re-run them. **Our reading** is a conclusion or proposal for this dash, open to the board and the direction check. "Unconfirmed" marks what step 1 must still check. The orch-psychedelic pre-build check of 2026-12-01 re-read the sources, re-ran the numbers (Jones calculus, the row values and the load model, in a scratch script outside the repo) and corrected §4.4, §4.5 and the telemetry status; its findings are in §11. Frocht's *Photoelasticity* and Dally and Riley's *Experimental Stress Analysis* were not readable online; where this note leans on them it says so and cites a source that quotes them.
 
 ## 1. The benchmark
 
@@ -73,7 +73,9 @@ The benchmark is a lab instrument, so its "states" are loading states. Each maps
 | M3 | Plane polariscope: I = I0 sin²2α sin²(πN), α the angle of a principal stress to the polariser. Dark isoclinics wherever α = 0 or 90°. | **Cited** (dark where a principal direction meets the polariser axis), DoITPoMS TLP 13.4; formula **Computed** by Jones calculus to 1e-16 |
 | M4 | Flamant, half-plane: σ_rr = −2(F1 cos θ + F2 sin θ) ÷ (πr), σ_rθ = σ_θθ = 0, F1 normal and F2 tangential, per unit thickness. | **Cited**, Wikipedia, Flamant solution (Flamant 1892; Sadd) |
 | M5 | Several contacts: σ_rr summed over contacts i, the field rotated into Cartesian before adding. | **Cited**, Daniels et al. eqs 15, 16 |
-| M6 | Polycarbonate: Brewster constant C ≈ 84 (84 × 10⁻¹² Pa⁻¹). | **Cited**, Covestro, "Photoelastic Stress Analysis of Polycarbonate Medical Parts" (2016) |
+| M6 | Polycarbonate: Brewster constant C ≈ 84 (84 × 10⁻¹² Pa⁻¹). Other sources give about 78; grade and temperature move it. | **Cited**, Covestro, "Photoelastic Stress Analysis of Polycarbonate Medical Parts" (2016; its PDF refused a fetch on 2026-12-01, the value read from the search extract). The 78 is from a search extract of a DoITPoMS page that, fetched, gave no number: unconfirmed |
+| M7 | Polycarbonate fringe value f_σ = λ ÷ C: 6.87 kN/m per fringe at C = 84 and 577 nm, 7.40 kN/m at C = 78. A US Army report (DTIC ADA088538, 1980) gives 36 psi·in for a 0.12 in Lexan sheet, which is 6.30 kN/m. "About 7 kN/m per fringe" holds. | **Computed** (λ ÷ C; 36 lbf/in × 4.448 N/lbf ÷ 0.0254 m/in). The 36 psi·in is from a search extract (the PDF refused a fetch): unconfirmed |
+| M8 | History. Brewster reported stress birefringence in glass in *Phil. Trans.* 106 (1816), pp. 156 to 178, "On the communication of the structure of doubly refracting crystals to glass ... by mechanical compression and dilatation" (read 29 February 1816; DOI 10.1098/rstl.1816.0011); Wikipedia also lists a Brewster paper of 1815. Flamant's half-plane solution is A. Flamant (1892), *Sur la répartition des pressions dans un solide rectangulaire chargé transversalement*. Frocht's *Photoelasticity* is two volumes, Wiley, vol. I 1941 and vol. II 1948. | **Cited**, Royal Society Making Science record PT/10/10 and Scilit; Wikipedia, Flamant solution; TAMU library catalogue and a Springer reference list |
 
 ### 4.2 The catalog row, recomputed
 
@@ -101,13 +103,15 @@ Linear steady-state transfer with mass cancelled: F_i ÷ (mg/4) from g_long and 
 |---|---|---|---|---|---|
 | Static | 1.040 | 1.040 | 0.960 | 0.960 | 1.000000 |
 | Braking 1.0 g | 1.425 | 1.425 | 0.575 | 0.575 | 1.000000 |
-| Right turn 1.0 g | 1.384 | 0.696 | 1.241 | 0.679 | 1.000000 |
-| Trail-brake 0.8 g + 0.8 g right | 1.623 | 1.073 | 0.877 | 0.427 | 1.000000 |
+| Right turn 1.0 g | 1.728 | 0.353 | 1.522 | 0.398 | 1.000000 |
+| Trail-brake 0.8 g + 0.8 g right | 1.898 | 0.798 | 1.102 | 0.202 | 1.000000 |
 | Full throttle 0.5 g | 0.848 | 0.848 | 1.152 | 1.152 | 1.000000 |
+
+**Corrected 2026-12-01 (Computed).** The 2026-11-28 table moved only half the lateral transfer. The total lateral transfer is m·g_lat·h ÷ T = 0.3125 mg at 1 g; the front axle takes 55% of it (0.172 mg), and the outside front gains that whole amount while the inside front loses it. In units of mg/4 that is ±0.6875 at the front and ±0.5625 at the rear per g. The longitudinal rows were right (0.1923 mg per g moves between axles, ±0.385 per wheel). With these defaults the inside front lifts at 1.51 g of pure lateral G and the inside rear at 1.71 g, so lifted wheels are in reach of a grippy car in the game: the clamp at zero of §4.2 is needed in normal driving, not only in crashes.
 
 ### 4.5 How many loops a patch can show (Computed)
 
-The spacing between orders n and n + 1 along the load axis is d_1 ÷ (n(n + 1)). With the brief's rule "fade fringes thinner than 3 px", the resolvable orders are floor((−1 + √(1 + 4 d_1 ÷ 3)) ÷ 2): d_1 = 36 px gives 3, 60 gives 4, 90 gives 5, 126 gives 6, 180 gives 7, 216 gives 8. With d_1 = 90 px at static load and d_1 ∝ load: static 5 loops, braking 1.0 g 6 (128 px), trail-brake outside front 6 (146 px), inside rear 3 tiny loops in a 38 px knot. Lit area goes as d_1², so the outside front carries about 14 times the light of the unloaded rear. **Our reading:** linear load is enough to read; no exaggeration of the physics is needed. The brief's "6 to 8 loops" needs d_1 of 126 to 216 px.
+The spacing between orders n and n + 1 along the load axis is d_1 ÷ (n(n + 1)). With the brief's rule "fade fringes thinner than 3 px", the resolvable orders are floor((−1 + √(1 + 4 d_1 ÷ 3)) ÷ 2): d_1 = 36 px gives 3, 60 gives 4, 90 gives 5, 126 gives 6, 180 gives 7, 216 gives 8. With d_1 = 90 px at a load of mg/4 and d_1 ∝ load (loads from the corrected table of §4.4): static front 94 px, 5 loops; braking 1.0 g outside front 128 px, 6 loops; trail-brake outside front 171 px, 7 loops; trail-brake inside rear 18 px, 2 orders in a dot. Lit area goes as d_1², so in the trail-brake case the outside front carries about 88 times the light of the inside rear (14 times in the uncorrected 2026-11-28 figures). **Our reading:** linear load is enough to read; no exaggeration of the physics is needed, and the brief's "6 to 8 loops at the outside front while the inside rear all but goes black" is what the physics gives. The patches need room for d_1 up to about 200 px (2.2 × static) before the clamp.
 
 ### 4.6 White-light colour (Computed, with the kit's CIE fit)
 
@@ -132,22 +136,22 @@ I(λ) = sin²(πR ÷ λ) for retardation R, summed over 380 to 780 nm in 5 nm st
 
 ## 5. Telemetry mapping
 
-All fields from the FH6 Data Out list (**Cited**, Forza Support). "Decoded, offset confirmed at check C" means the decoder reads it since main 60c99c9 and the real-game check at the PC confirms the offset.
+All fields from the FH6 Data Out list (**Cited**, Forza Support). "Decoded, check C open" means the decoder reads it since main 60c99c9 at the offset of the official field order, and the real-game check (C) at the PC has not yet confirmed it (CATALOG "Flash and telemetry" still lists tyre slip, suspension and torque as not verified; corrected 2026-12-01, the older wording said "confirmed").
 
 | Visual part | Input | Status | Transform |
 |---|---|---|---|
 | Contact-patch load F_i (four) | `g_long`, `g_lat` | Verified | §4.4 transfer model, normalised to mg/4, clamped ≥ 0 (MODEL); `fast` spring, 2% deadband |
-| Load detail (kerbs, bumps, aero squat) | `suspension` (0 = full stretch, 1 = full compression) | Decoded, offset confirmed at check C | deviation from a rest value learned at \|G\| < 0.05 g, ±15% of F_i at most (MODEL); fallback: none, the G model alone |
+| Load detail (kerbs, bumps, aero squat) | `suspension` (0 = full stretch, 1 = full compression) | Decoded, check C open | deviation from a rest value learned at \|G\| < 0.05 g, ±15% of F_i at most (MODEL); fallback: none, the G model alone |
 | Patch loop size d_1 | F_i | Derived | d_1 = 90 px × F_i (§4.5), loops via sin²(πN) |
-| Patch tilt (contact force angle) | `g_long`, `g_lat`, `drivetrain` (0 FWD, 1 RWD, 2 AWD) | Verified G; drivetrain decoded, offset confirmed at check C | circle family rotated about the contact by ψ = atan(F_t ÷ F_n), F_t from the wheel's share of m·a (driven axle under throttle, all four under braking with 60/40 bias, MODEL); ψ ≤ atan μ (μ = 1.2 MODEL). Flamant with F2 ≠ 0 (M4) |
-| Patch caution / warning outline | `tyre_combined_slip` per wheel | Decoded, offset confirmed at check C | normalised: \|slip\| > 1 means loss of grip (Cited, Forza Support). Steps at 0.8 and 1.0, not the brief's 0.08 and 0.18; fallback: body slip β = atan2(v_x, v_z) on all four |
-| Patch smear direction | `tyre_slip` (slip angle) per wheel | Decoded, offset confirmed at check C | sign of slip angle picks the side the tilt leans to; fallback: sign of β |
+| Patch tilt (contact force angle) | `g_long`, `g_lat`, `drivetrain` (0 FWD, 1 RWD, 2 AWD) | Verified G; drivetrain decoded, check C open | circle family rotated about the contact by ψ = atan(F_t ÷ F_n), F_t from the wheel's share of m·a (driven axle under throttle, all four under braking with 60/40 bias, MODEL); ψ ≤ atan μ (μ = 1.2 MODEL). Flamant with F2 ≠ 0 (M4) |
+| Patch caution / warning outline | `tyre_combined_slip` per wheel | Decoded, check C open | normalised: \|slip\| > 1 means loss of grip (Cited, Forza Support). Steps at 0.8 and 1.0, not the brief's 0.08 and 0.18; fallback: body slip β = atan2(v_x, v_z) on all four |
+| Patch smear direction | `tyre_slip` (slip angle) per wheel | Decoded, check C open | sign of slip angle picks the side the tilt leans to; fallback: sign of β |
 | Isoclinic sweep | `g_lat` | Verified | ε = 45° × clamp(g_lat ÷ 1.2, −1, 1), `light` spring (§4.3) |
 | Wing point load (tach puck) | `rpm`, `max_rpm`, shift rpm | Verified | puck x from rpm ÷ max_rpm on `ribbon` with feed-forward from `rpm_rate`; wing load P ∝ rpm ÷ shift_rpm, cap order 6 |
 | Pills (13) | rpm, per-gear thresholds | Verified | outside-in; strobe 10 Hz at 50% at the limiter, 2 Hz breath in gentle mode |
 | Gear glyph | `gear` | Verified | R, N, 1 to 10+ |
 | Speed | `speed` | Verified | tabular, unit from `Signals::unit` |
-| Torque reaction scale (option) | `torque` (N·m) | Decoded, offset confirmed at check C | normalises driven-axle F_t; fallback torque = power × 60 ÷ (2π rpm) |
+| Torque reaction scale (option) | `torque` (N·m) | Decoded, check C open | normalises driven-axle F_t; fallback torque = power × 60 ÷ (2π rpm) |
 
 ### What the game cannot send
 
@@ -183,7 +187,7 @@ All fields from the FH6 Data Out list (**Cited**, Forza Support). "Decoded, offs
 - G1 ★ **Release and reload** (the brief's idea, kept): the puck jumps at once; the wing load drops to zero on `snap` so every loop shrinks into the contact point, then grows out again at the new rpm. Exactly the unloading film of §3.
 - G2 **Torque gap shows at the driven axle:** the real dip in g_long during the shift relaxes the driven patches' tilt ψ toward zero and back. Nothing is added; it is drawn from G.
 
-**Load transfer (the brief's main moment), kept and corrected:** trail-braking grows the outside-front loops to 6 (§4.5) while the inside-rear shrinks to a dim 3-loop knot; it does not go fully black, because a loaded tyre always shows some fringes (B2). In the corner the corrected isoclinic rays of §4.3 fade in and lean.
+**Load transfer (the brief's main moment), kept and corrected:** trail-braking grows the outside-front loops to 7 (§4.5, corrected 2026-12-01) while the inside-rear shrinks to a dim dot of 2 orders about 18 px across; it does not go fully black, because a loaded tyre always shows some fringes (B2). In the corner the corrected isoclinic rays of §4.3 fade in and lean.
 
 ## 8. What it needs from the 4K library
 
@@ -239,3 +243,68 @@ LIBRARY GAP: polycarbonate surface wear, 4096² seamless (hairline scratches and
 
 **Images**
 - Wikimedia Commons, Category:Photoelasticity: https://commons.wikimedia.org/wiki/Category:Photoelasticity (R1 to R7)
+- Andrew Davidhazy, "Stress patterns in a glass disk caused by pressure of jaws of a C clamp" (CC BY-SA 4.0): https://commons.wikimedia.org/wiki/File:Polarization-clamp-9917.jpg (added 2026-12-01; the new reference list is `D:\FH6\dashes\isochromatic_load_path\references\SOURCES.md`)
+
+**Added 2026-12-01**
+- Royal Society Making Science, PT/10/10 (Brewster 1816): https://makingscience.royalsociety.org/items/PT_10_10
+- DTIC ADA088538 (US Army, 1980, polycarbonate fringe value; refused a fetch, search extract only): https://apps.dtic.mil/sti/pdfs/ADA088538.pdf
+
+## 11. Pre-build check (orch-psychedelic, 2026-12-01)
+
+### 11.1 Facts checked
+
+| Claim | Result | Label |
+|---|---|---|
+| σ1 − σ2 on circles of diameter 1, 1/2, 1/3 is 0.636620, 1.273240, 1.909859 × P | Holds: 2 ÷ (πd). Seven points on d = 0.5 all give 1.273240 | **Computed** |
+| N = 0.5 gives I = I0 in the dark field | Holds: sin²(π ÷ 2) = 1 | **Computed** |
+| Wheel loads sum to m·g | Holds only while no wheel lifts (−5 g braking gives −0.963 at the rear). With the corrected lateral transfer the inside front lifts at 1.51 g lateral, so the clamp matters in normal driving | **Computed** |
+| Lateral load transfer in the §4.4 table | Was half the right value; corrected in §4.4 and §4.5 | **Computed** |
+| Flamant (1892) | Holds; σ_rr = −2(F1 cos θ + F2 sin θ) ÷ (πr), the other stresses zero | **Cited**, Wikipedia, Flamant solution |
+| Brewster (1816) | Holds: *Phil. Trans.* 106, 156 to 178, read 29 February 1816. A 1815 Brewster paper also exists | **Cited**, Royal Society record; Wikipedia, Photoelasticity |
+| Frocht, *Photoelasticity* (1941) | Holds for vol. I; vol. II is 1948 (Wiley) | **Cited**, library catalogues |
+| Polycarbonate f_σ about 7 kN/m per fringe | Holds as an order: 6.87 (C = 84) to 7.40 (C = 78) kN/m at 577 nm; 6.30 kN/m from a 1980 Lexan calibration | **Computed** from cited C; the 78 and the Lexan value are search extracts, unconfirmed |
+| White-light colour order | Holds: black 0, grey 160, white 260, pale yellow 345, orange 460, dull red 520, purple (tint of passage) 575, deep blue 620, blue-green 700, green-yellow 800 nm, and on | **Cited**, Model 081 table (Marquette) |
+| A circular polariscope shows no isoclinics | Holds: the quarter-wave plates "remove the isoclinic lines, leaving the isochromatics unchanged". Jones check: spread over α is 1e-15 at δ = 0.6, π and 2.0 | **Cited**, Marquette; **Computed** |
+| Rotating the analyser 10° greys the black | Holds: background 0.030154 = sin²10°. Tardy compensation (rotation ÷ 180° = fractional order) is what an analyser turn is for | **Computed**; **Cited**, Marquette |
+| Turning both quarter-wave plates by ε gives a correct sweep that keeps black | Holds: I = sin²(πN)[1 − sin²2ε sin²2(α − ε)] to 4e-16 for ε = 0, 5, 10, 30, 45°; background 5e-32. At ε = 45° the device is a plane polariscope, as Wikipedia's caption says | **Computed**; **Cited**, Wikipedia |
+| Suspension, combined slip, slip angle, torque "offset confirmed at check C" | Wrong: decoded since 60c99c9 from the official field order, but check C has not run. Corrected in §5 | **Cited**, `docs/PROGRESS.md` decision log; CATALOG "Flash and telemetry" |
+
+### 11.2 Five-golden benchmark inspection (DESIGN_BAR §1)
+
+Read at `tests/golden/images/*_02_mid_cruise.png`.
+- **LiquidGlass:** pure black between parts, light only where there is an object, and thin bright rims. This dash must match its true-black separation: no grey anywhere between the patches and the 1 px chassis.
+- **PorscheAnalog:** hardware depth and fine tick work at 1:1. The wing's fringe fan and any Tardy scale must be as finely drawn as these ticks, not a soft glow.
+- **BoschDdu:** a strict grid and a clear rank order (gear, speed, rpm). The tub gear and cover speed must still read first though they sit inside a car outline.
+- **Gt7HoodPro:** dark until alert, and a small plan-view car chip with four tyre lenses. Our car must be far larger and drawn only as rims and fringes, so it is not read as GT7's tyre diagram grown big.
+- **RetroCyber:** emission from a black cavity with no slab. The fringes are emitted light in a black plate in the same way; the plate itself is never a filled shape.
+
+### 11.3 Kit and prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. No `assets/clusters/isochromatic_load_path/` folder and no prebuild manifest; `PREBUILD.md` line 25 and `tools/asset-forge/src/prebuild/kits.rs` list it among the dashes that "draw their figure from the model".
+- `KPR2`: yes. `fh6_kit::Paint` is `Solid`, `Gradient`, `Image`, `Glass` or `OpticalGlass` only; no paint evaluates a stress field. Route (a), CPU into shapes: no for the fringe field (four tensor sums per pixel over about 0.25 MP is a field, not shapes), yes for the wing fan if drawn as Flamant circles (each isochromatic is an exact circle, so a fan of up to 8 circles is `Shape` work). Route (b), a texture at load: yes for the white-light colour table (1024 × 1) only. Route (c), the dash's own compute pass writing a texture registered with `Images::register_view`, as `fh6_kit::Fluid` and `common::liquid` do: yes, the recommended route for the four patches (four tensor sums, then N, then sin²(πN) or a table lookup). Route (d), a new kit paint: no, not needed. Also from the kit: `anim::Spring`, `Hysteresis` and `Strobe` for loads, limiter and pills; `optics::spectrum_to_linear_srgb` for the white-light table; `palette` roles; MSDF text.
+- `KPR3`: yes. `common/mod.rs` `GearGlyph`, `SpeedReadout` and `ShiftLights` (or `shift.rs` `draw_pod`) for gear, speed and the 13 pills; `glass_plate::dimming_pad` behind the gear; `label::logo_zone` and `micro_label`; `tyre_slip::TyreSlipQuad` only for its slip steps (its drawing is not used); `VirtualLight` for the rim glints; `review.rs` states and sequence. `housing.rs`: no housing. `scaffold.rs` is what `mod.rs` holds today and goes.
+- `KPR4`: NOT ASSESSED (pre-cloud; no recipe yet). The hero library is in `tools/asset-forge/src/hero/` (`geom`, `mat`, `part`, `rig`, `sdxl`, `texture`); there is no plan-view car part in it.
+- `KPR5`: yes, with one departure to justify: a per-dash compute pass (route c). Justification: the field is a closed-form sum per pixel that no paint draws, and the Fluid precedent keeps it inside the dash.
+- Plan-view car assets: no single-seater anywhere. `assets/adas/*.glb` and `*_sprite.png` are road cars seen from behind (coupe, sedan, supercar, hypercar, SUV); `assets/clusters/tesla_adas/ego*.png` is a rear view; Gt7HoodPro's car chip is baked into its plate. LIBRARY GAP of §8 stands: a single-seater plan outline (Blender ortho line-art, or SVG built in asset-forge), with the SDF capsule-and-box fallback of the brief.
+- Shared parts in the repo: `assets/glass/blue_noise_128.png` (yes); `assets/fonts/exo-2/` (yes).
+
+### 11.4 Siblings
+
+The other Psychedelic dashes each have one central figure: KineticLiquidMetal a liquid blob, CymaticResonanceField nodal lines on a plate, ChronoMultiverse a ferrofluid crown, AuroraVeil curtains, HarmonographDrive a pendulum line drawing, AbyssalShearBloom two wake wings and AeroSmokeTunnel streamlines round a small car. IsochromaticLoadPath has no central figure: its light sits at four corner pinch points and one wing fan, on a dim 1 px car. Against the plan-view cars: AeroSmokeTunnel's car is a small (180 px), brand-tinted silhouette that the air flows round; Gt7HoodPro's is a carbon chip about 70 px tall with four tyre lenses; TeslaAdas shows a rear 3D view. Ours is the whole layout (about 1,100 px wide), with no fill and no tint, and the light is inside its material. Its readouts live in the car: the tach on the front wing, the gear in the tub, the speed on the engine cover. That avoids the audit's repeated skeleton (centre lens, plain speed on the right, a row of beads above, a wordmark below), with one caution: the 13 pills on the wing's leading edge are still a row of lights above the gear. They are the shift strip every dash needs, but the board should keep them part of the wing (on its edge, curved with it), not a free-floating row.
+
+### 11.5 Open questions
+
+1. White light or monochrome as the default (§9 item 3). The maths row still needs the line that allows white-light colours; the coordinator adds it if the board picks white light.
+2. The maths row's "every G" needs "while no wheel lifts" (§4.2). Still not in CATALOG's row on 2026-12-01.
+3. The patch size: d_1 = 90 px at static means up to about 200 px at the outside front in a hard trail-brake. Patches at (±400, −170) and (±400, +175) have room only if the loops may cross the chassis rims; the board confirms.
+4. Wing fan room: order 6 needs d_1 of at least 126 px below the wing, and about 105 px are free above the gear (§9 item 5).
+5. Check C: suspension, combined slip, slip angle and torque are decoded but not confirmed on a real capture. Until it runs the dash uses the G model alone, which is verified.
+6. The base direction of each patch's in-plane load (§9 item 6).
+
+### 11.6 What the build thread can skip
+
+- Re-checking the row values, the Jones results (circular, analyser-only, both plates), Flamant, Brewster, Frocht and the colour order: done above with sources.
+- Re-deriving the load model: §4.4 is corrected; use it as is (MODEL label).
+- Looking for a kit paint or a plan-view car in the repo: neither exists (11.3).
+- Searching for reference photos: `D:\FH6\dashes\isochromatic_load_path\references\SOURCES.md` lists 12 with licences; only fetching them at the PC is left.
+- The isoclinic question: the both-plates sweep is the physically correct one; the board only chooses it or the plane-polariscope view.
