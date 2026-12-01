@@ -10,12 +10,12 @@ A `concept` dash names one real object for the visual review. **Ours is the Gas 
 
 What makes it recognisable:
 - B1. **One straight cylinder of plasma, 7 m long and 28 cm across, inside a row of circular coils** (**Cited**, Wikipedia "Gas Dynamic Trap", specifications). Its aspect is 25 : 1; the brief's column is 380 × 90 px, 4.2 : 1 (**Computed**). The board keeps the brief's proportions; the long-tube read comes from the evenly spaced hoops.
-- B2. **Weak field in the middle, very strong field at the two ends.** At most 0.35 T in the centre, up to 15 T at the ends (**Cited**, same page), a mirror ratio R_m = 15 ÷ 0.35 = 42.9 (**Computed**). The end coils are the big, heavy ones; the structure figure on the same page draws the magnets in red with the field profile under them (reference 1).
+- B2. **Weak field in the middle, very strong field at the two ends.** At most 0.35 T in the centre, up to 15 T at the ends (**Cited**, same page), a mirror ratio R_m = 15 ÷ 0.35 = 42.9 (**Computed**). The Ivanov and Prikhodko review (2017, Table 3 and §2.3) gives a 7 m mirror-to-mirror distance, up to 0.35 T in the centre, a mirror field adjustable up to 16 T, R_m 12.5 to 100, and a vessel about 1 m across (**Cited**, checked 2026-12-01, 11.2). The end coils are the big, heavy ones; the structure figure on the same page draws the magnets in red with the field profile under them (reference 1).
 - B3. **Leaky ends.** "The machine loses material out of the ends of the mirror" and is refuelled to hold its density (**Cited**, same page). Mirrors are "inherently leaky" because particles inside a cone of angles escape (**Cited**, Wikipedia "Magnetic mirror"). The loss cone is the dash's own physics (section 4), so the column ends are where the figure shows loss.
 - B4. **The first mirror was a Pyrex tube with small magnets spaced evenly along it and a pair of much larger magnets at each end** (**Cited**, Wikipedia "Magnetic mirror", Early work, describing the 1952 Livermore device). That is almost exactly the brief's column: ten hoops, with the end pair heavier. **Our reading:** draw the two end hoops of each column visibly thicker than the eight central-cell hoops.
-- B5. **The colour is hydrogen's.** No visible-light photograph of GDT plasma was found today (unconfirmed; step 1 searches the Budker Institute and the PPCF overview by Ivanov and Prikhodko 2013). The colour reference is therefore physics plus other hydrogen and deuterium machines (section 4.4): a pink to violet glow from the Balmer lines, brightest at the cool edge, with the hottest core dark in visible light (**Cited**, EUROfusion FAQ; Zap Energy blog).
+- B5. **The colour is hydrogen's.** No visible-light photograph of GDT plasma was found (searched again 2026-12-01: Wikipedia, Commons, the Physics-Uspekhi review of 2017 and the JPP overview of 2024; none shows the plasma in visible light; 11.2). The colour reference is therefore physics plus other hydrogen and deuterium machines (section 4.4): a pink to violet glow from the Balmer lines, brightest at the cool edge, with the hottest core dark in visible light (**Cited**, EUROfusion FAQ; Zap Energy blog).
 
-A better-known alternative, the Wisconsin HTS Axisymmetric Mirror (WHAM, first plasma 16 July 2024, 17 T HTS end magnets; **Cited**, UW Physics news and the ANS headline), is compact and its public photos show the machine, not the plasma (the ANS article is behind a login). It goes in the references as a second real mirror for the coil look, not as the benchmark.
+A better-known alternative, the Wisconsin HTS Axisymmetric Mirror (WHAM, first plasma 15 July 2024 (corrected 2026-12-01 from the UW-Madison release; 11.2), 17 T HTS end magnets; **Cited**, UW Physics news and the ANS headline), is compact and its public photos show the machine, not the plasma (the ANS article is behind a login). It goes in the references as a second real mirror for the coil look, not as the benchmark.
 
 **Why not the brief's D-shaped hoops.** D-shaped coils are a tokamak's toroidal-field coils, which wrap a torus in a ring; a straight bottle is made with circular coils (**Our reading**, from B4 and Fitzpatrick's mirror figure, "two Helmholtz coils"). Circular hoops seen from slightly above read as flat ellipses. Departure 1 asks the board.
 
@@ -24,7 +24,7 @@ A better-known alternative, the Wisconsin HTS Axisymmetric Mirror (WHAM, first p
 | # | What it shows | Direct image URL | Source page |
 |---|---|---|---|
 | 1 | Benchmark: GDT structure with the magnets in red, heating systems, and the field profile along the machine | https://upload.wikimedia.org/wikipedia/commons/9/99/The_Gas_Dynamic_Trap%2C_Structure_and_B-Fields.gif (computed from the file name; PC checks) | https://en.wikipedia.org/wiki/Gas_Dynamic_Trap |
-| 2 | Benchmark: GDT seen from above, the long row of coils | not known (second figure on the page) | https://en.wikipedia.org/wiki/Gas_Dynamic_Trap |
+| 2 | Benchmark: GDT seen from above, the long row of coils | https://upload.wikimedia.org/wikipedia/commons/5/52/Gas_Dynamic_Trap_Overhead.jpg (fetched 2026-12-01) | https://en.wikipedia.org/wiki/Gas_Dynamic_Trap |
 | 3 | GDT diagnostic layout along the vessel | https://upload.wikimedia.org/wikipedia/commons/1/1a/Gas_Dynamic_Trap_-_Diagnostics.png (computed; PC checks) | https://commons.wikimedia.org/wiki/File:Gas_Dynamic_Trap_-_Diagnostics.png |
 | 4 | MAST plasma in visible light: the pink-violet hydrogen glow, bright edge, filaments | https://upload.wikimedia.org/wikipedia/commons/b/b2/MAST_plasma_image.jpg (computed; PC checks) | https://commons.wikimedia.org/wiki/File:MAST_plasma_image.jpg |
 | 5 | ST25 spherical tokamak RF discharge, pink glow | https://upload.wikimedia.org/wikipedia/commons/9/91/Tokamak_ST25_rf_discharge.jpg (computed; PC checks) | https://commons.wikimedia.org/wiki/File:Tokamak_ST25_rf_discharge.jpg |
@@ -33,8 +33,8 @@ A better-known alternative, the Wisconsin HTS Axisymmetric Mirror (WHAM, first p
 | 8 | Visible hydrogen spectrum: H-alpha red, H-beta cyan, H-gamma and H-delta violet | https://upload.wikimedia.org/wikipedia/commons/2/21/Visible_spectrum_of_hydrogen.jpg (computed; PC checks) | https://en.wikipedia.org/wiki/Balmer_series |
 | 9 | Wendelstein 7-X coils with plasma (the brief's coil-hall reference) | https://upload.wikimedia.org/wikipedia/commons/b/b3/W7X-Spulen_Plasma_blau_gelb.jpg (computed; PC checks) | https://commons.wikimedia.org/wiki/File:W7X-Spulen_Plasma_blau_gelb.jpg |
 | 10 | W7-X experimental field-line visualisation: glowing lines threading the coils | https://upload.wikimedia.org/wikipedia/commons/9/9b/Wendelstein_7-X_experimental_field_line_visualization.jpg (computed; PC checks) | https://commons.wikimedia.org/wiki/File:Wendelstein_7-X_experimental_field_line_visualization.jpg |
-| 11 | Zap FuZE-Q Z-pinch in visible light (pink, purple or blue) and the side and end-on high-speed frames | not known (blog figures 1 and 2) | https://www.zapenergy.com/blog/fusions-cool-glow |
-| 12 | Sandia Z machine discharge, for the arc-bridge look (the arcs are not the pinch; unconfirmed caption) | https://upload.wikimedia.org/wikipedia/en/0/0b/Z-machine480.jpg (computed, path uncertain: en or commons; PC checks) | https://en.wikipedia.org/wiki/File:Z-machine480.jpg |
+| 11 | Zap FuZE-Q in visible light (the saved figure shows the vessel with plasma light in two viewports; the side and end-on frames have no image URL) | https://cdn.prod.website-files.com/6500cc19ec1dfde111607ce2/67b4d1a8637f2720f73f9cad_fuzeq.jpg (fetched 2026-12-01) | https://legacy.zapenergy.com/blog/fusions-cool-glow |
+| 12 | Sandia Z machine discharge, for the arc-bridge look (the arcs are flashover in the room, not the pinch: Cited, the file page, 2026-12-01; the file is non-free, so ref_17 is the public-domain alternative) | https://upload.wikimedia.org/wikipedia/en/0/0b/Z-machine480.jpg (computed, path uncertain: en or commons; PC checks) | https://en.wikipedia.org/wiki/File:Z-machine480.jpg |
 | 13 | WHAM on the lab floor, the second real mirror machine | not known | https://www.physics.wisc.edu/2024/07/18/first-plasma-marks-major-milestone-in-uw-madison-fusion-energy-research |
 
 Drive `references` folder: https://drive.google.com/drive/folders/1sGShEu7ppHA5EhOiuFEJXRo7aFvwn52R (holds `SOURCES.md`; no image bytes saved here, the PC fetches each URL listed).
@@ -66,7 +66,7 @@ Catalog row: "Trapped fraction √(1 − 1 ÷ R_m). Bennett relation μ₀I² = 
 
 - **Model (Cited, Fitzpatrick, "Magnetic Mirrors", eqs. 2.87 to 2.90).** The magnetic moment is conserved, so a particle at the midplane is trapped when its pitch angle θ satisfies sin²θ > B_min ÷ B_max = 1 ÷ R_m. The rest lie in a loss cone of half-angle θ_m, sin²θ_m = 1 ÷ R_m, and escape along the field. The same page says collisions keep scattering trapped particles into the cone and that loss-cone distributions drive velocity-space instabilities.
 - **Trapped fraction (Computed).** For an **isotropic** midplane distribution the escaping fraction is the solid angle of the two cones over 4π, 2 × 2π(1 − cos θ_m) ÷ 4π = 1 − cos θ_m, so trapped = cos θ_m = √(1 − 1 ÷ R_m). It does not depend on the speed distribution, only on its isotropy. A Monte Carlo of 2,000,000 isotropic Gaussian velocities at R_m = 4 gives 0.86607, against 0.866025 exact.
-- **Values (Computed).** R_m = 4: θ_m = 30.0000°, trapped 0.866025, lost 0.133975 (**the catalog row holds**). R_m = 2: 45.00°, 0.707107. R_m = 8: 20.70°, 0.935414. GDT, R_m = 42.9: 8.77°, 0.988304.
+- **Values (Computed).** R_m = 4: θ_m = 30.0000°, trapped 0.866025, lost 0.133975 (**the catalog row holds**). R_m = 2: 45.00°, 0.707107. R_m = 8: 20.70°, 0.935414. GDT, R_m = 15 ÷ 0.35 = 42.857: 8.79°, 0.98826 (corrected 2026-12-01; the earlier 8.77° and 0.988304 were off in the last digits).
 - **The isotropy assumption, stated.** The formula holds at one instant for a plasma that was isotropic at the midplane when the mirror closed, with no electrostatic potential and no collisions. Three things break it in a real machine, and the dash should label the figure MODEL: (a) the loss cone empties within a bounce time, so the trapped plasma is a loss-cone distribution, not an isotropic one; (b) collisions refill the cone, a slow leak (Fitzpatrick); (c) the ambipolar potential in a real mirror changes the cone into a hyperboloid in velocity space that depends on energy (Our reading; the GDT literature measures this potential, arXiv 2111.10573, not read today). The fraction away from the midplane is √(1 − B(z) ÷ B_max), smaller toward the throats.
 - **A computed field for the column (Computed).** Ten circular loops of radius 45 px (half the column width), evenly spaced over 380 px, on-axis Biot-Savart B = μ₀IR² ÷ (2(R² + z²)^(3/2)) per loop. With equal currents the ripple is only 1.0168, so it is no mirror. Giving the end pair 8.4009 × the current of the central eight makes R_m = 4.000, with B_max at 188.6 px from the centre. Local trapped fraction along the column: 0.8660 at the centre, 0.8609 at ±50 px, 0.8335 at ±100, 0.6621 at ±150, 0.4151 at ±170, 0 at the throat. This is the physical case for heavier end coils (B4) and for a column whose brightness tapers to nothing at both caps.
 
@@ -78,10 +78,10 @@ Catalog row: "Trapped fraction √(1 − 1 ÷ R_m). Bennett relation μ₀I² = 
   2. Density: n = N ÷ (πa²) ∝ a⁻².
   3. Adiabatic law p ∝ n^γ with p = nk_BT gives T ∝ n^(γ−1) ∝ a^(−2(γ−1)).
   4. Equate: I² ∝ a^(−2(γ−1)), so **a ∝ I^(−1 ÷ (γ−1))**.
-- **The exponent (Computed).** γ = 5/3: a ∝ I^(−3/2). **The catalog's −3/2 is right for γ = 5/3.** It needs its assumption written down: γ = 1 + 2 ÷ f (**Cited**, Wikipedia "Heat capacity ratio"), and 5/3 means three degrees of freedom shared by collisions. A purely radial compression of a collisionless plasma heats only the two perpendicular degrees of freedom, f = 2, γ = 2, which gives **a ∝ I^(−1)**. For reference f = 1 (γ = 3) gives a ∝ I^(−1/2). Doubling I shrinks the radius to 0.35355 (γ = 5/3), 0.5 (γ = 2) or 0.70711 (γ = 3). Haines' review, read today, does not state the −3/2 law itself, so it is our derivation from his eq. 2.7; Chen and Bellan were not read today (unconfirmed; step 1 checks Chen's section on the adiabatic equation of state, where γ = (2 + N) ÷ N appears in our memory, which is not a source).
+- **The exponent (Computed).** γ = 5/3: a ∝ I^(−3/2). **The catalog's −3/2 is right for γ = 5/3.** It needs its assumption written down: γ = 1 + 2 ÷ f (**Cited**, Wikipedia "Heat capacity ratio"), and 5/3 means three degrees of freedom shared by collisions. A purely radial compression of a collisionless plasma heats only the two perpendicular degrees of freedom, f = 2, γ = 2, which gives **a ∝ I^(−1)**. For reference f = 1 (γ = 3) gives a ∝ I^(−1/2). Doubling I shrinks the radius to 0.35355 (γ = 5/3), 0.5 (γ = 2) or 0.70711 (γ = 3). Haines' review, read today, does not state the −3/2 law itself, so it is our derivation from his eq. 2.7; Chen and Bellan were not read. The scaling itself is now **Cited**: Khairi, Lian and Shumlak (arXiv 2510.03414, 2025) eqs. 7 to 9 give T₂/T₁ = (I₂/I₁)²(N₁/N₂) and a₂/a₁ = (I₁/I₂)^(1/(γ−1)) (N₂/N₁)^(γ/(2(γ−1))) for an adiabatically compressed sharp pinch; at fixed N this is our a ∝ I^(−1/(γ−1)) (11.2).
 - **Recommended catalog wording:** "Under adiabatic compression at fixed line density (γ = 5/3, collisional) the column radius goes as I^(−3/2); a collisionless radial compression (γ = 2) gives I^(−1)." Tests could assert a(2I) ÷ a(I) = 0.35355 and T(2I) ÷ T(I) = 4.
 - **The brief's pinch mapped (Computed).** The brief compresses the filament from 40 to 22 px with boost. With a ∝ I^(−3/2) that needs I ÷ I₀ = (22 ÷ 40)^(−2/3) = 1.48968, so the dash maps I ÷ I₀ = 1 + 0.48968 × boost⁺ and draws a = 40 × (I ÷ I₀)^(−3/2) px. The temperature rises by 1.48968² = 2.2191 over the same squeeze.
-- **Core brightness from the same model (Computed).** Bremsstrahlung power per unit volume goes as n²√T (standard scaling; unconfirmed source, step 1 cites a text). Per unit length, with N fixed, P_L ∝ n²√T × a² ∝ a^(−(γ+1)) = a^(−8/3): ×4.9245 from 40 to 22 px. Per unit drawn width (÷ 2a), surface brightness ∝ a^(−11/3): ×8.9537. The brief says boost drives "core brightness"; this is the physical curve to drive it, tone-mapped into the brief's 70% luminance cap (a log or Reinhard curve), labelled MODEL.
+- **Core brightness from the same model (Computed).** Bremsstrahlung power per unit volume goes as n²√T (standard scaling, the NRL Plasma Formulary form P_br ≈ 1.69 × 10⁻³⁸ Z² n_e n_i √T_e W m⁻³ with T_e in eV; read through secondary sources 2026-12-01, 11.2). Per unit length, with N fixed, P_L ∝ n²√T × a² ∝ a^(−(γ+1)) = a^(−8/3): ×4.9245 from 40 to 22 px. Per unit drawn width (÷ 2a), surface brightness ∝ a^(−11/3): ×8.9537. The brief says boost drives "core brightness"; this is the physical curve to drive it, tone-mapped into the brief's 70% luminance cap (a log or Reinhard curve), labelled MODEL.
 
 ### 4.3 What the fallback must be
 
@@ -218,3 +218,139 @@ Colour:
 Reference images (section 2): the Commons and Wikipedia file pages listed there.
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, Sci-Fi row, maths row), `CLUSTER_PROMPT.md`, this module's `spec.md` and `README.md`, `docs/design/families/sci-fi.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, `data/design_tokens.json` (thermal steps), and on `origin/claude/project-thread-ib67x9` `PREBUILD.md` and `tools/asset-forge/src/prebuild/kits.rs`.
+
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+
+Step 1 (R&D) was finished ahead of the dash thread by the orch-sci-fi conductor's research pass. Nothing was committed by that pass; the build thread commits this file with its first commit. Small corrections were also made in place in sections 1, 2, 4.1, 4.2 and 4.4; each says "2026-12-01" or points here.
+
+### 11.1 Done, and what the build thread can now skip
+
+| Item | State | The build thread |
+|---|---|---|
+| Fact check of sections 1 and 4 against sources (11.2) | done | skips; reads 11.2 |
+| Reference photos: the ten Drive files copied, nine more fetched to `D:\FH6\dashes\solaris_warp_core\references\` (19 images, `SOURCES.md` with URL, licence, content and hash) | done | skips; copies the new files (rows 02, 11, 14 to 20) to the Drive folder if wanted |
+| 5-golden benchmark inspection (11.3) | done | skips |
+| Kit and prebuild reuse gate, pre-Penpot lines `KPR1` to `KPR5` (11.4) | done | skips; still owes `KPR8` and `KPR9` before any SDXL plate is used |
+| Unit-test values (section 4) | re-computed with node from the same equations (11.2) | writes the tests |
+| Board geometry (11.5) | done | starts the Penpot board from these coordinates instead of a blank page |
+| `LIBRARY GAP:` lines (section 8) | narrowed (11.4): two of the four need no asset | sends the two that remain to the pre-build thread, or makes them as its own bespoke assets |
+| Penpot board, direction check, assets, code | not started | does them |
+
+Do not use `D:\FH6\dashes\solaris_warp_core\research\RESEARCH.md`: it is a copy of 2026-11-30, older than this file.
+
+### 11.2 Fact check (2026-12-01)
+
+| Fact | Label | Source or working |
+|---|---|---|
+| GDT: plasma cylinder about 7 m long and 28 cm across; at most 0.35 T in the centre, up to 15 T at the ends; "loses material out of the ends"; beta 0.6 for 5 ms | Cited | Wikipedia "Gas Dynamic Trap", re-read |
+| GDT: 7 m mirror-to-mirror; central field up to 0.35 T (0.1 to 0.35 adjustable); mirror field adjustable up to 16 T; R_m 12.5 to 100; central vacuum chamber about 1 m across; end expander tanks 2.6 m | Cited | Ivanov and Prikhodko, Phys. Usp. 60, 509 (2017), §2.3 and Table 3 (PDF text) |
+| GDT plasma radius: Table 3 gives 6 to 7 cm in the central cross-section (the start-up plasma's Gaussian width is also 6 to 7 cm), against Wikipedia's 28 cm diameter | Cited, conflicting | same review, Table 3 and §3.1; the table's columns are misaligned in the PDF text, so the pairing is our reading of a 13-row table with 13 values. Either way the plasma is a thin filament in a much wider vessel (0.13 to 0.28 m in about 1 m): the brief's 40 px filament in a 90 px column is the same idea |
+| GDT mirrors "are formed by external large-radius coils serially connected to the solenoid magnetic system and internal coils fed from an independent power supply" | Cited | same review, §2.3. Supports heavier end coils (B4, departure 2) |
+| GDT mirror ratio 35, 7 m between mirrors | Cited (abstract only) | Bagryansky, J. Plasma Phys. 90, 905900218 (2024), through a search summary; the paper is paywalled. The machine runs at several ratios, so the board shows R_m 4, its own model value |
+| GDT coil currents | Unconfirmed | not given in any source read; the dash does not need them (it uses its own 10-loop model, 4.1) |
+| No visible-light photograph of GDT plasma is public in the sources searched | Our reading | searched Wikipedia, Commons, the two reviews and the JET/Zap colour pages. The colour reference stays physics plus other hydrogen machines (ref_04, 05, 18) |
+| 1952 Livermore mirror: "a linear pyrex tube with magnets around the outside" in two sets, small magnets evenly spaced, "another pair of much larger magnets at either end"; mirrors "inherently leaky" | Cited | Wikipedia "Magnetic mirror", re-read |
+| The same page: central rings "are not strictly needed and are absent in many mirror machines" | Cited | Wikipedia "Magnetic mirror". So the eight central hoops are a choice (a long central cell, as the GDT and Q-cumber have), not a physical need |
+| Loss cone: sin²θ_m = B₀/B_m = 1/R_m; "the opening angle of the loss cone is not dependent on mass or charge"; Coulomb collisions scatter particles into the cone; the distribution becomes anisotropic as particles leave | Cited | Gallagher, TCD PY5012 Lecture 5 (after Chen), PDF text. Fitzpatrick's page could not be read (TLS certificate error); its content is the same |
+| Trapped fraction √(1 − 1/R_m) for an isotropic midplane distribution | Computed | solid angle of the two cones, 1 − cos θ_m; re-run: R_m 4 gives 30.0000°, 0.866025 (the catalog row holds); R_m 2: 45°, 0.707107; R_m 8: 20.7048°, 0.935414 |
+| GDT at R_m = 15/0.35 = 42.857: 8.79°, 0.98826 | Computed | corrects 8.77° and 0.988304 in 4.1. At R_m 35: 9.73°, 0.98561 |
+| Ten loops of radius 45 px over 380 px: equal currents give a ripple of 1.0168 (no mirror); the end pair at 8.4009 × the central current gives R_m 4.0000 with B_max at 188.55 px | Computed | on-axis Biot-Savart, node, 0.01 px steps. Local trapped fraction 0.8660 (centre), 0.8609 (50), 0.8335 (100), 0.6621 (150), 0.4151 (170), 0.2105 (180), 0 at the throat: 4.1 holds |
+| Denser ends instead: coils at ±190, ±170 and six at ±25.2, ±75.6, ±126 with equal currents give only R_m 1.31; R_m 4 then needs the four end coils at 3.8695 × the central current | Computed | node. So "denser" alone does not make a mirror of 4 in a column this short; the end coils must also be stronger |
+| Flux-tube radius along the column a(z) = a₀ √(B₀/B(z)) (flux B πa² conserved): 40 px at the centre, 36.2 at ±100, 26.7 at ±150, 22.0 at ±170, 20.0 at the throat | Computed | ∇·B = 0 on the 8.4009 profile. New: the filament necks to half its width at both caps, the shape of ref_14's converging field lines |
+| End-coil size for the same current density: cross-section ∝ ampere-turns, so a square section grows by √8.4009 = 2.898; a 6 px central band gives a 17.4 px end band | Computed / Our reading | the physical case for drawing the end pair heavier |
+| Bennett relation 2Nk(Z_iT_e + T_i) = μ₀I²/4π, N ions per unit length | Cited | Wikipedia "Pinch (plasma physics)", re-read. Also (1 + Z)N_i k_B T = μ₀I²/8π for T_e = T_i: Khairi, Lian and Shumlak, arXiv 2510.03414 (2025), eq. 6. The catalog form holds for Z = 1 |
+| I² = 3.2044 × 10⁻¹² N (T_e + T_i in eV); N = 10¹⁹ m⁻¹ at 1 MA gives 31.2 keV (3.62 × 10⁸ K); N = 10¹⁸ at 100 kA gives 3.12 keV | Computed | node, CODATA e and μ₀: 4.2 holds |
+| Adiabatic sharp-pinch scaling: T₂/T₁ = (I₂/I₁)²(N₁/N₂) (eq. 7); a₂/a₁ = (I₁/I₂)^(1/(γ−1)) (N₂/N₁)^(γ/(2(γ−1))) (eq. 9) | Cited | Khairi, Lian and Shumlak 2025, eqs. 7 to 9 (the exponents' γ glyphs are lost in the PDF text; the form agrees with the search summary and with our derivation) |
+| At fixed N: a ∝ I^(−3/2) for γ = 5/3, I^(−1) for γ = 2, I^(−1/2) for γ = 3; a(2I)/a(I) = 0.35355, 0.5, 0.70711 | Computed | from eq. 9; 4.2 holds. The catalog row's wording fix (state γ = 5/3, Z = 1) stands |
+| γ = 5/3 for monatomic ions; the Kadomtsev-pinch paper works both γ = 2 and γ = 5/3 | Cited | Crews, Datta, Meier and Shumlak, arXiv 2404.06636 (2024), §III and Fig. 7 (no radius-current law stated there) |
+| Pinch map 40 → 22 px: I/I₀ = 1.48968, T ratio 2.2191; P_L ×4.9245, surface brightness ×8.9537 | Computed | node; 4.2 holds |
+| Bremsstrahlung P ∝ Z² n_e n_i √T_e (NRL form 1.69 × 10⁻³⁸ W m⁻³ with T_e in eV) | Cited (secondary) | arXiv 2506.06177 says its Gaunt-factor result is the one in the NRL Plasma Formulary; the formulary itself was not opened |
+| m = 0 "sausage" and m = 1 "kink" instabilities of the Z-pinch | Cited | Wikipedia "Pinch (plasma physics)" |
+| Hydrogen glow is pink from red and aqua-blue lines; the hot centre emits less light; impurities tint it (beryllium blue-green) | Cited | EUROfusion FAQ through a search summary (the page itself failed a TLS check today); ITER "Colour me a plasma" calls the core transparent |
+| Hydrogen plasma "can radiate light that looks anywhere from pink to purple to blue. Or it may not emit visible light at all"; fusion happens in the "hot, dense middle ... invisible to our eyes and the cameras" | Cited | Zap Energy blog, now at legacy.zapenergy.com |
+| Hydrogen emits "primarily" at 486 and 656 nm; the glow "generally happens at the edges"; "in the center of the plasma, the atoms are fully ionized, and the plasma is invisible" | Cited | Helion, "Why is fusion plasma pink?" (read 2026-12-01). Confirms 4.4's hollow profile. No line intensity ratios given, so `balmer_glow_ramp` stays unsourced |
+| D lines 656.100, 486.003, 433.929 nm | Computed | reduced-mass ratio, node; 4.4 holds |
+| JET ICRF image: a thin vertical pink-white filament in a pink haze, H₂ with 8 to 9% D at 3.3 T | Cited | Litaudon et al., Nucl. Fusion 57, 102001 (2017), Fig. 2 (ref_18, CC BY 3.0). The best real look for the filament |
+| D-shaped coils are a tokamak's toroidal-field coils (the "Princeton D", a shape in pure tension in a 1/R field); ITER has eighteen | Cited | search summary of OSTI 6703419 and ITER newsline. A straight mirror's coils are circular (ref_02, ref_14, ref_15): departure 1 holds |
+| WHAM first plasma 15 July 2024, 17 T HTS mirror coils with a 55 mm bore, made by Commonwealth Fusion Systems | Cited | UW-Madison release; APS DPP 2024 abstract (through a search summary). Corrects "16 July" in section 1 |
+| Sandia Z-machine photo: arcs and sparks round conductors in the room, not the pinch | Cited | en.wikipedia file page of `Z-machine480.jpg` (non-free) |
+
+### 11.3 Five-golden inspection (`tests/golden/images/`, read 2026-12-01)
+
+| Golden | This dash takes | This dash avoids |
+|---|---|---|
+| `LiquidGlass` (02, cockpit) | Detached pieces on true black; the gear centred and largest; secondary data in micro type at the sides | Glass lenses, pill capsules round speed and data, grey shift pods visible at rest, the long rod across the crown |
+| `PorscheAnalog` (02) | Rendered metal depth on the few physical parts (the hoops), whose rims catch the light; gear first, speed second | Dials, ticks, numerals, bezels, needles; the five-pod row |
+| `BoschDdu` (03, redline) | Shift lights as LED caps that read as objects; only the strip changes at the limiter; tracked micro labels ("POWER hp") | The housing, tile grid, section headers and blue fills |
+| `Gt7HoodPro` (hood 02) | Dark-until-alert strip; nothing boxed | Its BRK and THR bars are thin outlined vertical columns: the plasma columns must not read as bar gauges, so they have no outline, only the hoops, and the fill is a soft filament, not a block. The plinth bar and the tyre-quad car icon. Hood view is out of scope (cockpit only) |
+| `RetroCyber` (03, family pattern-setter) | Accent kept for the strip and the limiter only; the gear stays steady at the limiter; rank 4 unglowing; idle is still | The VFD cavity, chamfer bezel, scanlines, 7-segment and ghost-888 digits, the stepped POWER and BOOST bargraph columns (the plasma is continuous, never stepped) |
+
+### 11.4 Kit and prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/solaris_warp_core/` does not exist (no `prebuild/manifest.json`); `tools/asset-forge/src/prebuild/kits.rs` has no entry; `PREBUILD.md` line 25 says the coil hoops "are optional profile strips, and the brief's analytic bevel is the default". Drive `solaris_warp_core\` holds only `references\`. `D:\FH6\dashes\solaris_warp_core\` has empty `boards\` and `masters\`, four scaffold goldens in `renders\goldens-main\`, a stale `research\` copy, and now `references\`. `tools/asset-forge/src/recipes/solaris_warp_core.rs` is the empty stub.
+- `KPR2`: yes. Hoops: the kit has no ellipse primitive, so each 1 px rim is a closed `Shape::Polyline` from a fixed point array computed at load (or the Blender sprite as `ImagePaint`). Filament: `Shape::Polygon` (the necked outline of 11.2, fixed array) filled with a horizontal `GradientKind::Linear` across the width (soft edge, edge sheath, palette core); striation dressing as `ImagePaint` whose `uv` offset advects by distance (wrap repeat), absent without assets. Arc bridge: one `Shape::Arc` (centre, radius, 6 px thickness, start, sweep); the frozen m = 1 kink, if adopted, is a `Shape::Polyline` over a fixed array. Strip: `common::ShiftLights`. Springs, hysteresis, strobe: `anim::Spring`, `Hysteresis`, `Strobe`, `StrobeClock`; kink growth from `shift::LimiterCue::held()`. Gear legibility: `pool.rs` `Pool`. Bloom on plasma, arc and gear only. Text: MTSDF Saira Condensed, Chakra Petch. Spark events: `particles::Emitter` (fixed capacity). Optical glass, fluid, mesh pass and scrim: not used.
+- `KPR3`: yes. `common::HeroGear`, `common::TabularSpeed`, `common::ShiftLights` with `draw_at` and `shift::PodStyle`, `shift::LimiterCue`, `common::VirtualLight` (G light for the rims), `label::micro_label`, `label::metric` and `label::logo_zone`, `glass_plate::dimming_pad` for the gear pad, `tyre_slip::TyreStep::from_celsius` and `TyreStep::color` (the four thermal steps from the tokens), `gball::felt_force` (felt lateral G). `housing.rs`: no housing (a concept on black). `review.rs`: `ReviewState`, `STATES`, `Driver`, `sequence_frame`; `RACE_PAGE` and `LapTracker` are not on this head.
+- `KPR4`: yes. No cloud job queued. The `mirror_coil_hoop` gap is covered by existing hero parts: `Part::ring` (flat annulus with rounded edges) or `Part::lathe` with a `geom::profile` case section, turned with `Part::rotated` to a 10° view from above, in `mat::brushed(metal::TITANIUM)` (`brushed_titanium` in the cookbook) or `mat::anodised`; two section sizes (6 and 17.4 px at 1:1). The striation plate goes through `hero::sdxl`. Shared swatches `spun_titanium` (LfaV10Nurburgring), `brushed_titanium` (KoenigseggGyro), `brushed_titanium_strut` (BionicSpaceframe) exist in their manifests; `shift_led_32_off`/`_on` (SimInputTrace) exist.
+- `KPR5`: yes, with two departures written down. (1) `mirror_field_profile` needs no asset: it is 1024 floats from a closed-form sum over ten loops, computed once in `new()` into a fixed array, cheaper than loading a file and exact (the tests of 11.2 check it). (2) The thermal cells cannot use `TyreSlipQuad::draw` (it draws a car-shaped quad); the dash reuses `TyreStep` and does its own 150 ms crossfade with `anim::Tween`, or asks the coordinator for a `draw_at` on `TyreSlipQuad` (shared code). No new optical effect.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing review).
+- `KPR8`, `KPR9`: NOT ASSESSED (no prebuilt or SDXL asset exists for this dash yet).
+- Findings:
+  - `LIBRARY GAP: mirror_coil_hoop`: no new hero part needed (`KPR4`); it remains this dash's bespoke Blender asset.
+  - `LIBRARY GAP: mirror_field_profile`: drop (`KPR5`, computed at load).
+  - `LIBRARY GAP: plasma_striation_luma_4096`: still open (the bespoke ComfyUI asset). Prompt only the raw look (glowing gas, long-exposure striations), never "gauge" or "dial" (`KPR9`).
+  - `LIBRARY GAP: balmer_glow_ramp`: still blocked on a cited line-intensity ratio; the optional true-colour mode can wait.
+  - `shift_led_32_*` is 32 px; the brief's pods are 36 px tall and 48 px wide in 11.5. Use `PodStyle` (procedural) unless the board picks the sprite at its own size.
+
+### 11.5 Board geometry (cockpit)
+
+Local 4K px around the anchor; up is negative y. 4K screen = (1920 + x, 1835 + y). Envelope (kit `Layout`, `data/design_tokens.json`): x −720 to 720, y −320 to 240; on screen (1200, 1515) to (2640, 2075).
+
+**"520 px apart" (Our reading).** Read as the clear gap between the inner walls, so the column centres are at ±305. Reasons: the gear gets 520 px clear for a two-digit "10" in Saira Condensed 800 at cap 220 (about 350 px wide, an estimate from the face's proportions, not measured); the plasma's bloom stays further from the gear; and the columns sit outside ArcLadderCascade's ladder radius of 260. Reading it centre to centre moves every column x below 45 px inwards (strip ±305, pitch 50.833, pods 42; arc chord ±215, R 975.02, length 433.56). Open question 1.
+
+**Vertical budget (Computed).** End hoops at the caps reach 18.25 px above and below the cap line (half the 19.10 px ellipse at a 10° view, plus half the 17.4 px band), so the columns sit 8 px under the strip and the cells start under the bottom hoop.
+
+| Element | Local | 4K screen | Notes |
+|---|---|---|---|
+| 12-pod strip | y −318 to −282 (36 tall); x −350 to 350; 12 pods 48 × 36, pitch 58.333, centres x ±29.167, ±87.500, ±145.833, ±204.167, ±262.500, ±320.833 | y 1517 to 1553; x 1570 to 2270 | spans both column caps outer wall to outer wall; fills outside-in; dark until it fills |
+| Columns (vessel, not drawn) | x −350 to −260 and 260 to 350 (90 wide), y −256 to 124 (380 tall), centres (±305, −66) | x 1570 to 1660 and 2180 to 2270; y 1579 to 1959 | space between hoops stays black; no outline (11.3, Gt7HoodPro) |
+| Hoop centre lines, both columns | y −256.00, −213.78, −171.56, −129.33, −87.11, −44.89, −2.67, 39.56, 81.78, 124.00 (pitch 42.222) | y 1579.00, 1621.22, 1663.44, 1705.67, 1747.89, 1790.11, 1832.33, 1874.56, 1916.78, 1959.00 | each an ellipse 110 × 19.10 (10° view from above) on x = ±305 |
+| Central eight hoops | band 6 px, 1 px titanium rim lit by the G light, face ≤ 20% luminance | | black gaps of 17.1 px between hoops |
+| End pair (y −256 and 124) | band 17.4 px (6 × √8.4009, 11.2), current 8.4009 × | | heavier, as the 1952 device and ref_15; ref_14 draws them with a smaller bore instead (open question 3) |
+| Plasma filament | width w = w_boost × √(B₀/B(z)): 40 → 22 px with boost at the centre, half that at the throats; height h = 380 × clamp((rpm − idle) ÷ (shift − idle)) up from y 124; lateral push ≤ 18 px (40/2 + 2 px sheath + 18 = 40 ≤ 45, stays inside the wall) | | brightness × local trapped fraction (4.1), ≤ 70% luminance |
+| Arc bridge (at shift) | circle through (−260, −244), (0, −268), (260, −244): centre (0, 1152.33), R 1420.33, half-angle 10.548°, length 522.95; 6 px core | apex at (1920, 1567) | 11 px from the core's top to the strip; 78 px above the gear's cap top; one `Shape::Arc` |
+| Gear | Saira Condensed 800, cap 220, centred x 0; cap top −190, baseline 30 | y 1645 to 1865 | on a dimming pad; gear centre y −80 lies 14 px above the column centre |
+| Speed | Saira Condensed 700, cap 96, centred x 0; cap top 56, baseline 152; unit micro label cap 14 at y 164 to 178 | y 1891 to 1987 | under the gear, between the cells |
+| Thermal cells | left base (FL, RL), right base (FR, RR): front y 148 to 164, rear y 168 to 184, each 90 × 16 under its column | y 1983 to 1999 and 2003 to 2019 | unglowing; front above rear reads as the car; a fill of one to four bars for colour vision (section 6) |
+| Fuel tick | 1 px vertical tick at x = −350 + 90 × fuel, y 186 to 191 | | open question 4 |
+| Torque (left), power (right) | Chakra Petch micro labels cap 16, centred x ∓305, cap top 194, baseline 210 | y 2029 to 2045 | "1000+ HP" in four digits fits 90 px only at cap 16 or with the unit under; check on the board |
+| Logo zone (OSD and logo rule) | left flank, centred (−535, −66); crest ≤ 96, wordmark ≤ 220 × 44, or the custom name | (1385, 1769) | the flanks x ±350 to ±720 are otherwise black |
+| MODEL readouts (vacuum or pinch "×2.22", shot clock) | right flank, centred (535, −66), micro type | (2455, 1769) | labelled MODEL (section 5, items 3, 6, 7) |
+
+Lowest ink at y 210 plus descenders, highest at −318: inside −320 to 240.
+
+**Sibling separation (Our reading).** At thumbnail size this dash is two straight parallel pillars ringed by horizontal hoops, an arch at shift, and the gear between: "‖ 4 ‖". `ChronoEventHorizon`: one central shadow with an 1100 × 190 inclined disk and a curved strip, no verticals. `NeuralCyberSynapse`: one soma with an upward tree to a 1300 px crown of 16 boutons, all curves. `EvaBioSync`: two honeycomb wings sweeping up from a hexagonal capsule, closed cells. `ArcLadderCascade` is closest: a 220° horseshoe of radius 260 round the gear with a straight 15-pod crown, whose sides are near-vertical at x ±260. Keep apart by: columns straight and parallel, never curved; rungs (hoops) horizontal ellipses, not radial plates; the light is a continuous filament inside the column, not stage-by-stage charges; the arc appears only at shift; centres at ±305 (outside its radius). The direction check's thumbnail sheet against all four is the test.
+
+### 11.6 Open questions
+
+1. "520 px apart": the gap (centres ±305, recommended) or centre to centre (±260)?
+2. The column uses 700 of the envelope's 1440 px; the flanks carry only the logo and MODEL readouts. Accept, or widen the spacing?
+3. End hoops heavier (same bore, 17.4 px band) or smaller-bore and dense like ref_14 and the GDT's internal mirror coils? Both are physical; the bore choice changes the silhouette at the caps.
+4. Fuel: a 1 px tick moving along the left base (11.5), or a level tick on the left column's outer wall (risks reading as the tach)?
+5. The flux-tube neck (11.2) halves the filament at both caps. Adopt it as the column's shape, or keep a straight filament with the brightness taper only?
+6. Loss-cone jets (section 5, item 1) would leave the top caps into the strip's 8 px gap and the bottom caps into the cells. Bottom only, sideways at the caps, or drop them?
+7. GDT plasma radius: 6 to 7 cm (review table, misaligned in the PDF text) against 28 cm diameter (Wikipedia). It does not change the dash; note it if the panel asks.
+8. Balmer line intensity ratios for the optional true-colour mode: no source yet.
+
+### 11.7 Sources added 2026-12-01
+
+- Ivanov and Prikhodko, "Gas dynamic trap: experimental results and future prospects", Phys. Usp. 60, 509 (2017): https://ufn.ru/en/articles/2017/5/d/ (PDF https://ufn.ru/ufn17/ufn17_5/ufn175d.pdf)
+- Bagryansky, "Progress of open systems at Budker Institute of Nuclear Physics", J. Plasma Phys. 90, 905900218 (2024), doi 10.1017/S0022377824000473
+- Gallagher, TCD PY5012 Lecture 5, magnetic mirroring: https://homepages.dias.ie/gallagpt/lectures/PlasmaPhysics/Lecture5_single_particle.pdf
+- Khairi, Lian and Shumlak, ZaP-HD electrode erosion, arXiv 2510.03414 (2025), eqs. 6 to 9: https://arxiv.org/pdf/2510.03414
+- Bremsstrahlung, NRL formulary form, via arXiv 2506.06177: https://arxiv.org/pdf/2506.06177
+- Helion, "Why is fusion plasma pink?": https://www.helionenergy.com/blog/why-is-fusion-plasma-pink
+- Zap Energy blog (moved): https://legacy.zapenergy.com/blog/fusions-cool-glow
+- ITER, "Colour me a plasma": https://www.iter.org/node/17141
+- D-shaped toroidal-field coils: https://www.osti.gov/biblio/6703419 ; ITER TF coils: https://iter.org/node/15574
+- WHAM: https://news.wisc.edu/first-plasma-marks-major-milestone-in-uw-madison-fusion-energy-research/ ; APS DPP 2024: https://meetings-archive.aps.org/dpp/2024/zi03/1/
+- New reference files (Commons): `Gas_Dynamic_Trap_Overhead.jpg`, `Basic_Magnetic_Mirror.jpg`, `Q-cumber_magnetic_mirror_in_1955.jpg`, `A_picture_of_the_2XII_Magnetic_Bottle.jpg`, `The_Z_Machine_(8056998596).jpg`, `Joint_European_Torus_ICRF_discharge_and_magnetic_flux.jpg`, `A_non-planar_coil_from_the_Wendelstein_7-X_stellarator.jpg`, `Wendelstein_7-X_schematic_view_of_magnets_system.jpg`; licences and hashes in `D:\FH6\dashes\solaris_warp_core\references\SOURCES.md`

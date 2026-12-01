@@ -19,3 +19,16 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters f35_helmet_hmd
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster F35HelmetHmd --stats
 ```
 `preview-export --cluster` writes `mockups/F35HelmetHmd/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (ahead of the build thread, orch-sci-fi, 2026-12-01)
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · F35HelmetHmd`, round 2, drawn from `RESEARCH.md` §11.2 (the measured real HMD page):
+
+| Board | ID |
+|---|---|
+| 01 idle | `e6c95bd1-6edc-80d6-8009-07eae116caf4` |
+| 02 mid cruise | `e6c95bd1-6edc-80d6-8009-07ead3e9ad1f` |
+| 03 redline | `e6c95bd1-6edc-80d6-8009-07eae326ec68` |
+| 04 drift + braking | `e6c95bd1-6edc-80d6-8009-07eae5a5f21c` |
+| hood 02 mid cruise | `e6c95bd1-6edc-80d6-8009-07eae878ab93` |
+
+The 3840 × 2160 exports and the 1:1 crops are in `D:\FH6\dashes\f35_helmet_hmd\boards\`; the reference photos are in `D:\FH6\dashes\f35_helmet_hmd\references\`.
