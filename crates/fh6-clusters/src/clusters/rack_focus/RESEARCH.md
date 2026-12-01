@@ -255,7 +255,7 @@ Started ahead of the dash thread by the Motorsport orchestrator and paused by th
 
 ### 11.3 Photos (saved, not yet viewed)
 
-Saved in `D:\FH6\dashes\rack_focus\references\`, bytes and SHA-256 in `FETCHED.md` pass 3. Copyrighted: never in the repo. None has been opened with Read yet.
+Saved in `D:\FH6\dashes\rack_focus\research\references\`, bytes and SHA-256 in `FETCHED.md` pass 3. Copyrighted: never in the repo. None has been opened with Read yet.
 - `ref_03_bokeh_8_blade_canon85.jpg`, `ref_04_bokeh_7_blade_heptagon.jpg` (Wikimedia, rows 3 and 4).
 - `ref_05` to `ref_08_cooke_look_00N.png` (Cooke Look example frames, row 7).
 - `ref_09` to `ref_12_bmw_…jpg` (BMW press: Panoramic iDrive, Panoramic Vision personalisation and configuration, 3D head-up display).
