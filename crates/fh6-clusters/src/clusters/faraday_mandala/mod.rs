@@ -134,7 +134,10 @@ const RING_WIDTH_DEG: f32 = 3.0;
 /// waves stays under the gear (rank 4 under rank 1).
 const KEY_ELEVATION_DEG: f32 = 66.0;
 const KEY_SHARE: f32 = 0.2;
-/// Radiance of the lamp ring (linear) at full level: the mirrored contours sit under the gear.
+/// Radiance of the lamp ring (linear) at full level, as the metal shows it: the mirrored contours
+/// sit under the gear. The kit scales a ring by the metal's `env_gain` like the rest of the
+/// environment (16 with the studio map), so [`FaradayMandala::shape_metal`] divides that out:
+/// at the gain itself the ring clipped to white, and the shift colour to yellow.
 const RING_RADIANCE: f32 = 0.8;
 /// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
 /// light: a static part, under the static cap.
@@ -374,10 +377,11 @@ impl FaradayMandala {
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if lit > 0.0 {
             let c = self.lamp_color(&self.palette);
+            let [gr, gg, gb] = metal.env_gain.map(|v| RING_RADIANCE / v.max(1e-3));
             metal.ring = RingLight::new(
                 deg(RING_ANGLE_DEG),
                 deg(RING_WIDTH_DEG),
-                [c.r, c.g, c.b].map(|v| v * RING_RADIANCE),
+                [c.r * gr, c.g * gg, c.b * gb],
             )
             .arc(g.arc_start, g.arc_start + g.arc_sweep * lit);
         }
