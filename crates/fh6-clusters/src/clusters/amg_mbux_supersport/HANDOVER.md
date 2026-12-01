@@ -148,3 +148,51 @@ TJX was told first that it draws on the main display. Reports: `mockups/AmgMbuxS
 - Receive to present is under one display frame in every run.
 - The app's total CPU p99 is over 1 ms in every run, the scaffold's included (1.536 ms): a host regression on the PC as it was (other dash threads' builds and renders running), reported to the coordinator; no shared code was edited for it.
 - Parked (OOP9): the idle-dimmed frames cost 0.736 ms CPU p50; the GPU cost of the parked look is the `01_idle` state's (0.355 ms on the card), under 0.5 ms.
+
+## Closing review (fixed checklist, CLUSTER_PROMPT.md, on 2f8a4d6)
+Gate outputs on 2f8a4d6 (Windows, `E:/fh6-targets/slot-2-supersport`): `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` clean; `cargo test -p fh6-clusters -p asset-forge amg_mbux_supersport`: 2 + 10 + 1 passed; `cargo test -p fh6-clusters --test dash_gates`: 10 passed; `rustfmt --check` on the dash's files clean. The workspace gate and the goldens' two checks run again on the merge head (rule 16 step 3).
+
+1. yes: no pad state is read (rust-review, line 1).
+2. yes: no placeholder; the torque is the model's from power (the packet's torque is unverified and not read), named in "Telemetry".
+3. yes: no `unwrap`, `expect`, `panic!` or `unsafe` in non-test code.
+4. yes: `format!` only in `new()` (asset paths); `warm_frames_do_not_allocate` passes in dash_gates.
+5. yes: 0.355 / 0.446 / 0.476 / 0.461 ms, sequence p99 0.482 ms (cockpit, the catalog's only view).
+6. yes: dash share 0.156 ms CPU p50 (live bench); the app's p99 over 1 ms also on the scaffold, reported.
+7. yes: the walls ride a kit spring with tracking; the only hold is the 120 rpm deadband inside the red gate (display hysteresis like the digits'); rpm, speed and gear reach the screen within one frame.
+8. yes: `draw()` has no path of its own around the host's hide.
+9. yes: Rust only; bpy is Rust strings in the recipe.
+10. no, reported: the dash's commits are TJX's with no trailer, but three merge commits on this branch (bd4336e, 2515e3c, ca7e36d) were authored by Claude before the identity was set; they cannot be rewritten without a force-push. No tracked file holds a real name or a personal path.
+11. yes: nothing was copied to the game folder or the mirror.
+12. yes: no new dependency.
+13. yes: the gate outputs above.
+14. yes: premultiplied colours; pure light is alpha 0 (`glow`); multiply masks are opaque greys.
+15. yes: every band is at least one device pixel; the G5 gate passes in dash_gates.
+16. yes: every asset has a procedural fallback (tunnel, hills, haze); assets load once in `new()`, with a warning when one fails.
+17. yes: MSDF text, tabular speed and values; the numerals and the scale figures follow the user's font.
+18. yes: off pixels are black; no slab (housing off); 0 px outside the envelope.
+19. yes: no wall clock; deterministic sparks (xorshift); the goldens pass twice.
+20. yes: palette roles and the primary; `Color::WHITE` replaced by `ink`; the greys are multiply masks.
+21. NOT ASSESSED: no glass or optical effect.
+22. yes: gear and speed lead in every state; walls third (glance and squint).
+23. yes: gear 9.4 to 12.1:1, speed 12.5 to 13.8:1 at 100% in the cockpit composites.
+24. yes: drawn round (1920, 1835), inside the envelope (stretch 0 px outside); the cockpit is the only catalog view (the hood fit is a scaled copy).
+25. yes: RESEARCH.md names the second-generation MBUX Supersport menu with sources; each recognisable feature matched or logged (changes 1 to 13).
+26. yes: separate pieces in the `Geom` table, no backing panel, no housing.
+27. no, reported: the tunnel's Blender materials cannot be named at glance scale (V17); the ComfyUI hills are used as filled silhouettes.
+28. yes: nothing strobes by design; the limiter is the gate's steady burn; the gear change shows on frame 42; static parts within 0.20.
+29. yes: palette roles, the user's font, the logo zone from the frame; `housing::default_for` is off; electric blue default.
+30. no, reported: the reuse gate ran after boards v1 to v3, and 6b1ad61 changed the look before a board; every later change went to board v5 first.
+31. yes: Penpot page `07 · AmgMbuxSupersport`, boards v4 and v5 with 4 states each; IDs in README.md and above.
+32. yes: the ComfyUI hills and the Blender tunnel relief are used, each with an ASSETS.md row.
+33. no, reported: the runtime files are in git; the masters are on Drive and on `D:\FH6\dashes\amg_mbux_supersport\`; the tunnel masters are 2x the envelope (2880x1120), under the 4K the rule asks (RESEARCH change 13).
+34. yes: every GPU job queued through gpu-lock; the ComfyUI and Blender jobs of 2026-11-29 ran before this record and their spend was not written down (reported); no cloud job ran since.
+35. yes: the direction check was posted with its render, its findings and the decision ("Direction check" above).
+36. yes: `mockups/AmgMbuxSupersport/index.html` from preview-export.
+37. yes: the live bench above; the sequence shows no jitter (motion: no stall, no unexplained spike).
+38. yes: no scores anywhere.
+39. yes: V1 to V26 above, with the noes reported.
+40. see "Review panel" below (runs on this head).
+41. no, reported: the five-golden inspection and KPR1 to KPR9 came after boards v1 to v3; the 1:1 vetting is the orchestrator's (tunnel no: a seam under the speed and stair-stepped rib highlights; hills yes).
+42. no, reported: AHP walked (review/closing/skill_ahp.md); materials (AHP4) no, the gforce and engine pages have no render.
+43. yes except OOP3/OOP7 materials as V17; OOP9 parked 0.355 ms GPU, 0.736 ms CPU p50 idle-dimmed.
+44. yes except the noes reported under V5, V6 and V17; physics constants cited (DGM10); gear "10" not rendered (F40, reported).
