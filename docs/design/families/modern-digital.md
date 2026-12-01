@@ -33,7 +33,7 @@ Hood is primary (`layout.hood`, scrim 0%). Cockpit members (`AmgMbuxSuperscreen`
 
 ## Do / Don't
 - Do map every scale to the car profile (shift, redline).
-- Don't use red for structure; don't light tyres when nothing is wrong (alarm by exception).
+- Don't use red for structure, except in the AMG MBUX dashes, whose default accent is red (`CATALOG.md`, The five AMG dashes; `AmgMbuxSupersport` defaults to electric blue); don't light tyres when nothing is wrong (alarm by exception).
 
 ## Phase 6 assets
 Mostly procedural. Blue-noise dither, glass pod normal map, MSDF atlases with an outer distance band wide enough for keylines.
