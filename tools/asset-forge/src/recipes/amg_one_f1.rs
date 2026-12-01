@@ -57,6 +57,9 @@ pub const LED_Y: f32 = 208.0;
 /// Lens radius, dome height and the black cup's outer radius (px).
 pub const LED_R: f32 = 17.0;
 const LED_DOME: f32 = 2.5;
+/// The lens's base height (px): its frosted dome rises just above the bar's face (top at
+/// `LENS_Z + LED_DOME`), nearly flush, as on the real yoke.
+const LENS_Z: f32 = BAR_THICK - 0.5;
 const CUP_R: f32 = 21.0;
 /// Shoulder thickness and bevel (px); the shoulders sit a little behind the bar.
 const SHOULDER_THICK: f32 = 22.0;
@@ -220,7 +223,7 @@ fn bar_scene(texture: &Path) -> Scene {
         s.add(Part::dome(
             &format!("lens_{i:02}"),
             at,
-            BAR_THICK - 3.0,
+            LENS_Z,
             LED_R,
             LED_DOME,
             1.0,
@@ -323,6 +326,13 @@ mod tests {
         assert!((first + last).abs() < 1e-3, "symmetric about x 0");
         assert!(first - CUP_R > BAR[0] - BAR[2] / 2.0 + BAR[4]);
         const _: () = assert!(LED_PITCH > 2.0 * CUP_R, "cups do not touch");
+    }
+
+    #[test]
+    fn the_lenses_stand_just_proud_of_the_bar() {
+        let top = LENS_Z + LED_DOME;
+        const _: () = assert!(LENS_Z + LED_DOME > BAR_THICK, "a lens below the face is hidden");
+        assert!(top - BAR_THICK <= 3.0, "nearly flush: {top}");
     }
 
     #[test]

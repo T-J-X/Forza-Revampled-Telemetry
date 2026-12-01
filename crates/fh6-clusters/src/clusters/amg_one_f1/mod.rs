@@ -59,8 +59,8 @@ use fh6_core::{ClusterTheme, ColorMode};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, SpeedUnit, Spring,
-    Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
+    ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit,
+    Spring, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 
 // ---- the dash's factory palette ----
@@ -324,7 +324,9 @@ const BOOST_HOLD_TENTHS: f32 = 3.0;
 const RPM_HOLD: f32 = 100.0;
 const POWER_HOLD_SHARE: f32 = 0.01;
 const POWER_HOLD_MIN: f32 = 3.0;
-const G_HOLD_CENTI: f32 = 8.0;
+const G_HOLD_CENTI: f32 = 5.0;
+/// The total G figure's smoothing time constant (s): a limiter bounce swings G frame by frame.
+const G_SMOOTH_S: f32 = 0.25;
 const TIMER_HOLD_CENTI: f32 = 1.0;
 /// Torque shows only above this rpm (below it P/ω is meaningless).
 const TORQUE_MIN_RPM: f32 = 500.0;
@@ -714,6 +716,7 @@ pub struct AmgOneF1 {
     timer: LaunchTimer,
     timer_hold: Hysteresis,
     g_hold: Hysteresis,
+    g_total: Smoothed<f32>,
     timer_row: TimerRow,
     car: i32,
     since_shift: f32,
@@ -810,6 +813,7 @@ impl AmgOneF1 {
             timer: LaunchTimer::default(),
             timer_hold: Hysteresis::new(0.0, TIMER_HOLD_CENTI),
             g_hold: Hysteresis::new(0.0, G_HOLD_CENTI),
+            g_total: Smoothed::new(0.0, G_SMOOTH_S),
             timer_row: TimerRow::G(0),
             car: i32::MIN,
             since_shift: SHIFT_SETTLE_S,
@@ -1436,7 +1440,13 @@ impl Cluster for AmgOneF1 {
         self.boost_shown = self.boost_hold.update(tenths.max(0.0)).clamp(0, 999);
         self.rpm_shown = self.rpm_hold.update(sig.rpm).clamp(0, 99_999);
 
-        // The launch timer, or total G until the first run.
+        // The launch timer, or total G (smoothed, so a limiter bounce never flickers its digits).
+        let g = sig.g_lat.hypot(sig.g_long);
+        if snap {
+            self.g_total.reset(g);
+        } else {
+            self.g_total.update(g, dt);
+        }
         let target = match sig.unit {
             SpeedUnit::Kmh => KMH_100_MS,
             SpeedUnit::Mph => MPH_60_MS,
@@ -1447,7 +1457,7 @@ impl Cluster for AmgOneF1 {
         } else if let Some(last) = self.timer.recent() {
             TimerRow::Last((last * 100.0).round() as i64)
         } else {
-            TimerRow::G(self.g_hold.update(sig.g_lat.hypot(sig.g_long) * 100.0).clamp(0, 999))
+            TimerRow::G(self.g_hold.update(self.g_total.value() * 100.0).clamp(0, 999))
         };
 
         // The virtual light for the bar renders.
