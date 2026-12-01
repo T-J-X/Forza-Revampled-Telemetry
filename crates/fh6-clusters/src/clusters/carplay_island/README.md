@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters carplay_island
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster CarplayIsland --stats
 ```
 `preview-export --cluster` writes `mockups/CarplayIsland/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-apple-vision, 2026-12-01)
+Master file page `07 · CarplayIsland` (`30cd9ce6-ec0a-8053-8009-07e1ce192195`). Round 2, the real CarPlay Ultra twin-dial layout (gear in the tach centre, one clear card between the dials) plus the island: `R2_A_idle` `30cd9ce6-ec0a-8053-8009-07e49244aef4`, `R2_B_cruise` `30cd9ce6-ec0a-8053-8009-07e49426fb1f`, `R2_C_shift_window` `30cd9ce6-ec0a-8053-8009-07e4952db4e4`, `R2_D_limiter_lateral` `30cd9ce6-ec0a-8053-8009-07e4960f84bf`. Round 1 (the brief's gear-in-pane layout) stays on the page as "[R1 option B, superseded]". Each board is the cockpit envelope 1440x560 at 1:1 of the 4K frame (x 1200..2640, y 1515..2075). PNGs and the real-vs-board sheet: `D:\FH6\dashes\carplay_island\boards\R2\`. Reviews: `D:\FH6\orchestrators\reviewers\out\CarplayIsland\`.
