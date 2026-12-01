@@ -56,7 +56,7 @@ pub const LED_PITCH: f32 = 50.0;
 pub const LED_Y: f32 = 208.0;
 /// Lens radius, dome height and the black cup's outer radius (px).
 pub const LED_R: f32 = 17.0;
-const LED_DOME: f32 = 6.0;
+const LED_DOME: f32 = 2.5;
 const CUP_R: f32 = 21.0;
 /// Shoulder thickness and bevel (px); the shoulders sit a little behind the bar.
 const SHOULDER_THICK: f32 = 22.0;
@@ -204,7 +204,8 @@ fn bar_scene(texture: &Path) -> Scene {
         mat::carbon(TOW).color([0.018, 0.018, 0.02]).rough(0.32),
     ));
     let cup = mat::matte([0.006, 0.006, 0.007]).named("amg_one_cup");
-    let lens = mat::led_cap([0.36, 0.37, 0.39], 0.0).named("amg_one_lens");
+    // Frosted, nearly flush lenses, pale grey when off (22C0211_054 at 4x).
+    let lens = mat::led_cap([0.42, 0.43, 0.45], 0.0).rough(0.35).named("amg_one_lens");
     for i in 0..LEDS {
         let at = led_centre(i);
         s.add(Part::ring(

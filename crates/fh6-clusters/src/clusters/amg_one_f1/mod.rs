@@ -306,7 +306,7 @@ const RUNG_LEVEL: f32 = 0.08;
 /// under the stack, the band under the crest, the plate's body, the unlit ring segments.
 const SCREEN_LEVEL: f32 = 0.008;
 const SCREEN_EDGE_LEVEL: f32 = 0.002;
-const POOL_LEVEL: f32 = 0.12;
+const POOL_LEVEL: f32 = 0.08;
 const STACK_GLOW_LEVEL: f32 = 0.04;
 const UNDER_LEVEL: f32 = 0.03;
 const PLATE_LEVEL: f32 = 0.02;
@@ -324,7 +324,7 @@ const BOOST_HOLD_TENTHS: f32 = 3.0;
 const RPM_HOLD: f32 = 100.0;
 const POWER_HOLD_SHARE: f32 = 0.01;
 const POWER_HOLD_MIN: f32 = 3.0;
-const G_HOLD_CENTI: f32 = 3.0;
+const G_HOLD_CENTI: f32 = 8.0;
 const TIMER_HOLD_CENTI: f32 = 1.0;
 /// Torque shows only above this rpm (below it P/ω is meaningless).
 const TORQUE_MIN_RPM: f32 = 500.0;
@@ -1090,27 +1090,32 @@ impl AmgOneF1 {
                 p.text(at, g.label(), &n_style);
             }
         }
-        // The selector row: the gear lit between its neighbours.
-        for (k, g) in [(-1.0_f32, prev), (0.0, Some(gear)), (1.0, next)] {
-            let Some(g) = g else {
-                continue;
-            };
+        // The selector row, as on the real screen: R N D with the box of the gear's range lit
+        // (the neighbour gears are on the arcs, so no number is shown twice).
+        for (k, label, current) in [
+            (-1.0_f32, "R", gear == Gear::Reverse),
+            (0.0, "N", gear == Gear::Neutral),
+            (1.0, "D", matches!(gear, Gear::Forward(_))),
+        ] {
             let at = vec2(GEAR_AT.x + k * SELECTOR_PITCH, SELECTOR_Y);
-            let current = k == 0.0;
             let boxr = Rect::from_center_size(at, vec2(SELECTOR_BOX, SELECTOR_BOX));
-            let (fill, ink) = if current {
-                (at_level(pal.roles.ink, PRINT_LEVEL), pal.roles.oled_black)
+            // The lit box is a light plate with a black letter; the others are an outline with
+            // the letter at the print level, so both read at 4.5:1.
+            let ink = if current {
+                p.fill(&Shape::round_rect(boxr, 4.0), at_level(pal.roles.ink, PRINT_LEVEL));
+                pal.roles.oled_black
             } else {
-                (
+                p.stroke(
+                    &Shape::round_rect(boxr, 4.0),
                     at_level(pal.roles.ink, FAINT_LEVEL),
-                    at_level(pal.roles.ink, ARC_LEVEL * 0.7),
-                )
+                    Stroke::rim_px(1.0),
+                );
+                at_level(pal.roles.ink, PRINT_LEVEL)
             };
-            p.fill(&Shape::round_rect(boxr, 4.0), fill);
             let style = TextStyle::new(self.faces.figures, SELECTOR_CAP)
                 .paint(ink)
                 .align(Align::Center, VAlign::CapMiddle);
-            p.text(at, g.label(), &style);
+            p.text(at, label, &style);
         }
         let ink = if gear == Gear::Reverse {
             pal.roles.warning
@@ -1267,15 +1272,10 @@ impl AmgOneF1 {
     }
 
     fn draw_logo(&self, p: &mut Painter<'_>, pal: &Palette) {
-        // The AMG badge plate: a dark blue body with a faint ice rim.
+        // The AMG badge plate: a flat dark blue body, in the screen's flat style.
         p.fill(
             &Shape::round_rect(PLATE, PLATE_R),
             at_level(pal.secondary.lerp(pal.roles.oled_black, 0.5), PLATE_LEVEL),
-        );
-        p.stroke(
-            &Shape::round_rect(PLATE, PLATE_R),
-            at_level(pal.secondary, STRUCTURE_LEVEL),
-            Stroke::rim_px(1.0),
         );
         // The plate follows the OSD's logo zone choice (`LogoZone`): the car's brand, the
         // driver's name, or both; the kit's logo drawing handles all three.
