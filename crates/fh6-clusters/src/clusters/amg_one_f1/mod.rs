@@ -21,10 +21,10 @@
 //! | Z1 | gear | (0, −90), cap 120; bracket arcs r 118 (140..220°, −40..40°); neighbours on the arcs, cap 22; selector row y −185 | rank 1 |
 //! | Z9 | wheel bar | plate x −660..660, y 126..240; 12 lenses r 17 at x −275 + 50 i, y 208 | rank 1: the shift LEDs |
 //! | Z2 | speed | (0, 76), cap 56, unit beside it | rank 2 |
-//! | Z3 | rev scale | x −430 (OFF) .. 303 (limiter), rail y −250, numerals y −225 cap 22, red pill y −268..−234 | rank 3 |
+//! | Z3 | rev scale | x −430 (0 rpm) .. 303 (limiter), rail y −250 with white dots, amber fill 6 px, red block 10 px over the zone, italic numerals y −225 cap 20, READY/OFF at x −440 | rank 3 |
 //! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 12, value cap 24 27 px under it | rank 4: torque, boost (or rpm), 0–100 |
 //! | Z5 | power ring | (300, −100), r 62, 18 segments over 270°, arrow r 66..84 | rank 4: power as a share of this car's peak |
-//! | Z6 | floor | road edges from (±154, −104) to (±430, 104); crest from (±420, 104) through y 42; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
+//! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); thick red cubic road edges from (±150, −112) to (±440, 104); crest from (±420, 104) through y 42; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
 //! | Z7 | pedal bars | BRK x −290..−110, THR x 110..290, scale y 112, track y 130 | rank 4 |
 //! | Z8 | logo plate | plate (−80, 121, 160 × 30), logo zone inset 10 px | rank 5: the car's brand, the driver's name or both (`LogoZone`) |
 //!
@@ -78,34 +78,32 @@ const F1_BLUE: u32 = 0x2F_6B_FF;
 /// The perspective's vanishing point: the floor lines run to it, the rev ticks lean from it.
 const VP: Vec2 = Vec2 { x: 0.0, y: -170.0 };
 
-/// The rev scale: `OFF` (0 rpm) and the limiter's x, the rail.
+/// The rev scale: `OFF` / `READY` and 0 rpm at the left, the limiter's x, the rail.
 const SCALE_X0: f32 = -430.0;
 const SCALE_X1: f32 = 303.0;
 const RAIL_Y: f32 = -250.0;
-const RAIL_W: f32 = 2.5;
-const RED_RAIL_W: f32 = 4.0;
-/// Tick lengths and how far each leans per px of its distance from the vanishing point.
-const MAJOR_TICK: f32 = 40.0;
-const MINOR_TICK: f32 = 20.0;
-const TICK_LEAN: f32 = 0.06;
+const RAIL_W: f32 = 2.0;
+/// The white dots on the rail: every 1000 and every 500 rpm.
+const DOT_MAJOR: f32 = 3.2;
+const DOT_MINOR: f32 = 1.8;
 const NUMERAL_Y: f32 = -225.0;
-const NUMERAL_CAP: f32 = 22.0;
-const OFF_CAP: f32 = 12.0;
-/// The red zone's numeral boxes and their figures.
-const ZONE_BOX: Vec2 = Vec2 { x: 26.0, y: 24.0 };
-const ZONE_NUMERAL_CAP: f32 = 15.0;
-/// The red pill: top, bottom, how far it starts before the zone and runs past the limiter.
-const PILL_TOP: f32 = -268.0;
-const PILL_BOTTOM: f32 = -234.0;
-const PILL_LEAD: f32 = 20.0;
-const PILL_TAIL: f32 = 40.0;
-/// The rev wedge's height at the limiter, and at least.
-const WEDGE_MAX: f32 = 12.0;
-const WEDGE_MIN: f32 = 2.0;
-/// The pointer at the wedge's head: width, reach above and below the rail.
-const POINTER_W: f32 = 3.0;
-const POINTER_UP: f32 = 26.0;
-const POINTER_DOWN: f32 = 4.0;
+const NUMERAL_CAP: f32 = 20.0;
+/// `OFF` / `READY` left of the numerals.
+const STATE_X: f32 = -440.0;
+const STATE_CAP: f32 = 13.0;
+/// Italic scale figures, as on the real screen (a synthetic slant: the font pack has no
+/// italic Saira).
+const SCALE_SLANT: f32 = 0.2;
+/// The amber fill along the rail and its glow.
+const FILL_W: f32 = 6.0;
+const FILL_GLOW: Glow = Glow {
+    sigma: 9.0,
+    intensity: 0.5,
+    fill_inside: false,
+};
+/// The red block over the zone: its thickness and how far past the limiter it runs.
+const BLOCK_W: f32 = 10.0;
+const BLOCK_TAIL: f32 = 30.0;
 
 /// The gear, its bracket arcs and neighbours, and the selector row over it.
 const GEAR_AT: Vec2 = Vec2 { x: 0.0, y: -90.0 };
@@ -152,21 +150,22 @@ const RING_UNIT_CAP: f32 = 12.0;
 const RING_UNIT_DROP: f32 = 24.0;
 const RING_LABEL_DROP: f32 = 92.0;
 
-/// The floor. The left road edge from beside the gear to the lower corner (the right one
-/// mirrors it), and the faint outer line beside it.
+/// The floor. The left red road edge is a cubic from beside the gear to the lower corner (the
+/// right one mirrors it): start, two control points, end.
 const ROAD: [Vec2; 4] = [
-    Vec2 { x: -154.0, y: -104.0 },
-    Vec2 { x: -201.0, y: 2.0 },
-    Vec2 { x: -312.0, y: 44.0 },
-    Vec2 { x: -430.0, y: 104.0 },
+    Vec2 { x: -150.0, y: -112.0 },
+    Vec2 { x: -170.0, y: -30.0 },
+    Vec2 { x: -230.0, y: 25.0 },
+    Vec2 { x: -440.0, y: 104.0 },
 ];
-const ROAD_OUTER: [Vec2; 3] = [
-    Vec2 { x: -230.0, y: -40.0 },
-    Vec2 { x: -262.0, y: 14.0 },
-    Vec2 { x: -430.0, y: 74.0 },
-];
-const ROAD_W: f32 = 3.0;
-const ROAD_OUTER_W: f32 = 2.0;
+/// Points along each edge, its core width and its soft wide glow.
+const ROAD_POINTS: usize = 17;
+const ROAD_W: f32 = 6.0;
+const ROAD_GLOW: Glow = Glow {
+    sigma: 12.0,
+    intensity: 0.55,
+    fill_inside: false,
+};
 /// The floor's fan lines: where each meets the crest line, where it starts (a share of the
 /// way from the vanishing point) and how far its foot is drawn in.
 const FAN_X: [f32; 9] = [-330.0, -220.0, -130.0, -60.0, 0.0, 60.0, 130.0, 220.0, 330.0];
@@ -177,9 +176,9 @@ const FAN_FOOT: f32 = 0.8;
 /// edge and its widening per px down, and the road length one rung spacing stands for (m).
 const RUNGS: usize = 5;
 const RUNG_FAR_Y: f32 = -80.0;
-const RUNG_NEAR_Y: f32 = 34.0;
-const RUNG_HW0: f32 = 178.0;
-const RUNG_HW_SLOPE: f32 = 0.52;
+const RUNG_NEAR_Y: f32 = 48.0;
+const RUNG_HW0: f32 = 150.0;
+const RUNG_HW_SLOPE: f32 = 1.0;
 const RUNG_M: f32 = 6.0;
 /// The crest: its half-width, end y and the quadratic's control y; the band under it ends at
 /// [`UNDER_FOOT`].
@@ -189,9 +188,19 @@ const CREST_CTRL_Y: f32 = -20.0;
 const CREST_POINTS: usize = 13;
 const CREST_W: f32 = 3.5;
 const UNDER_FOOT: f32 = 160.0;
-/// The haze on the floor and the glow under the left stack.
-const HAZE_AT: Vec2 = Vec2 { x: 0.0, y: 10.0 };
-const HAZE_R: f32 = 330.0;
+/// The screen's navy cast: its rect and corner, and the centre and radius of its light.
+const SCREEN: Rect = Rect {
+    min: Vec2 { x: -460.0, y: -312.0 },
+    max: Vec2 { x: 460.0, y: 162.0 },
+};
+const SCREEN_R: f32 = 14.0;
+const SCREEN_GLOW_AT: Vec2 = Vec2 { x: 0.0, y: -60.0 };
+const SCREEN_GLOW_R: f32 = 560.0;
+/// The floor's teal pool under the gear, and the glow under the left stack. The teal is the
+/// ice blue mixed this far towards the palette's `go` green.
+const POOL_AT: Vec2 = Vec2 { x: 0.0, y: -20.0 };
+const POOL_R: f32 = 300.0;
+const TEAL_MIX: f32 = 0.5;
 const STACK_GLOW_AT: Vec2 = Vec2 { x: -320.0, y: 10.0 };
 const STACK_GLOW_R: f32 = 140.0;
 /// The band under the crest fades out radially from the crest's apex over this radius.
@@ -270,22 +279,25 @@ const PRINT_LEVEL: f32 = 0.16;
 const RAIL_LEVEL: f32 = 0.19;
 /// The bracket arcs and the neighbour gears on them.
 const ARC_LEVEL: f32 = 0.17;
-/// The red road edges and the red zone's ticks.
-const ROAD_LEVEL: f32 = 0.15;
+/// The red road edges.
+const ROAD_LEVEL: f32 = 0.19;
+/// The red block over the rev zone and its numerals.
+const BLOCK_LEVEL: f32 = 0.19;
 /// Dim structure: major ticks, bar scale ticks, the plate's rim.
 const STRUCTURE_LEVEL: f32 = 0.07;
-/// Minor ticks and the faint outer road lines.
+/// Faint parts: the selector's unlit boxes, the pedal tracks.
 const FAINT_LEVEL: f32 = 0.04;
 /// The floor's fan lines.
-const FAN_LEVEL: f32 = 0.03;
+const FAN_LEVEL: f32 = 0.05;
 /// The rungs at their nearest.
 const RUNG_LEVEL: f32 = 0.08;
-/// Ambient glows: the floor haze, the glow under the stack, the band under the crest, the red
-/// pill's body, the plate's body, the unlit ring segments.
-const HAZE_LEVEL: f32 = 0.05;
+/// Ambient light: the screen's navy cast (centre and edge), the floor's teal pool, the glow
+/// under the stack, the band under the crest, the plate's body, the unlit ring segments.
+const SCREEN_LEVEL: f32 = 0.008;
+const SCREEN_EDGE_LEVEL: f32 = 0.002;
+const POOL_LEVEL: f32 = 0.12;
 const STACK_GLOW_LEVEL: f32 = 0.04;
 const UNDER_LEVEL: f32 = 0.03;
-const PILL_LEVEL: f32 = 0.03;
 const PLATE_LEVEL: f32 = 0.02;
 const RING_UNLIT_LEVEL: f32 = 0.04;
 /// The lit ring segments (live).
@@ -624,9 +636,7 @@ pub struct AmgOneF1 {
     light_moving: bool,
     bend: Spring,
     rung_phase: f32,
-    road: [[Vec2; 4]; 2],
-    road_outer: [[Vec2; 3]; 2],
-    haze: [Vec2; 8],
+    road: [[Vec2; ROAD_POINTS]; 2],
     crest: [Vec2; CREST_POINTS],
     under: [Vec2; CREST_POINTS + 2],
     power: PowerRing,
@@ -720,9 +730,7 @@ impl AmgOneF1 {
             light_moving: false,
             bend: Spring::new(t.springs.default, 0.0),
             rung_phase: 0.0,
-            road: [[Vec2::ZERO; 4]; 2],
-            road_outer: [[Vec2::ZERO; 3]; 2],
-            haze: [Vec2::ZERO; 8],
+            road: [[Vec2::ZERO; ROAD_POINTS]; 2],
             crest: [Vec2::ZERO; CREST_POINTS],
             under: [Vec2::ZERO; CREST_POINTS + 2],
             power: PowerRing::new(t),
@@ -745,27 +753,17 @@ impl AmgOneF1 {
         s
     }
 
-    /// The road edges for a far-end shift of `bend` px (the far point moves the whole shift, the
-    /// knee 40% of it, the run to the corner stays put), the outer lines and the floor's haze.
+    /// The red road edges for a far-end shift of `bend` px: the start moves the whole shift, the
+    /// controls 60% and 20% of it, the lower corner stays put.
     fn build_road(&mut self, bend: f32) {
         for (edge, side) in [(0, 1.0_f32), (1, -1.0)] {
-            for (k, pt) in ROAD.iter().enumerate() {
-                let shift = match k {
-                    0 => bend,
-                    1 => bend * 0.4,
-                    _ => 0.0,
-                };
-                self.road[edge][k] = vec2(side * pt.x + shift, pt.y);
+            let c = |k: usize, shift: f32| vec2(side * ROAD[k].x + shift, ROAD[k].y);
+            let (p0, p1, p2, p3) = (c(0, bend), c(1, bend * 0.6), c(2, bend * 0.2), c(3, 0.0));
+            for (k, pt) in self.road[edge].iter_mut().enumerate() {
+                let t = k as f32 / (ROAD_POINTS - 1) as f32;
+                let u = 1.0 - t;
+                *pt = p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t);
             }
-            for (k, pt) in ROAD_OUTER.iter().enumerate() {
-                let shift = if k == 0 { bend * 0.6 } else { 0.0 };
-                self.road_outer[edge][k] = vec2(side * pt.x + shift, pt.y);
-            }
-        }
-        // The haze: down the left edge, back up the right one.
-        for k in 0..ROAD.len() {
-            self.haze[k] = self.road[0][k];
-            self.haze[2 * ROAD.len() - 1 - k] = self.road[1][k];
         }
     }
 
@@ -841,17 +839,29 @@ impl AmgOneF1 {
 
     fn draw_floor(&self, p: &mut Painter<'_>, pal: &Palette) {
         let ice = pal.secondary;
+        let teal = ice.lerp(pal.roles.go, TEAL_MIX);
         let clear = ice.with_alpha(0.0);
-        // Ambient light: the haze on the floor, the glow under the stack, the band under the crest.
-        let haze_ink = at_level(ice.lerp(pal.roles.ink, 0.5), HAZE_LEVEL);
+        // The screen's navy cast, a little lighter towards the gear.
         p.fill(
-            &Shape::Polygon { points: &self.haze },
-            Gradient::radial(HAZE_AT, HAZE_R).stop(0.0, haze_ink).stop(1.0, clear),
+            &Shape::round_rect(SCREEN, SCREEN_R),
+            Gradient::radial(SCREEN_GLOW_AT, SCREEN_GLOW_R)
+                .stop(0.0, at_level(ice, SCREEN_LEVEL))
+                .stop(1.0, at_level(ice, SCREEN_EDGE_LEVEL)),
+        );
+        // The teal pool on the floor under the gear, the glow under the stack, the band under
+        // the crest.
+        p.fill(
+            &Shape::circle(POOL_AT, POOL_R),
+            Gradient::radial(POOL_AT, POOL_R)
+                .stop(0.0, at_level(teal, POOL_LEVEL))
+                .stop(0.35, at_level(teal, POOL_LEVEL * 0.4))
+                .stop(0.7, at_level(ice, POOL_LEVEL * 0.1))
+                .stop(1.0, clear),
         );
         p.fill(
             &Shape::circle(STACK_GLOW_AT, STACK_GLOW_R),
             Gradient::radial(STACK_GLOW_AT, STACK_GLOW_R)
-                .stop(0.0, at_level(ice, STACK_GLOW_LEVEL))
+                .stop(0.0, at_level(teal, STACK_GLOW_LEVEL))
                 .stop(1.0, clear),
         );
         let apex = (CREST_END_Y + CREST_CTRL_Y) * 0.5;
@@ -861,12 +871,12 @@ impl AmgOneF1 {
                 .stop(0.0, at_level(ice, UNDER_LEVEL))
                 .stop(1.0, clear),
         );
-        // The fan to the vanishing point and the rungs that run with speed.
-        let fan = at_level(pal.roles.ink, FAN_LEVEL);
+        // The teal grid: the fan to the vanishing point and the rungs that run with speed.
+        let fan = at_level(teal, FAN_LEVEL);
         for x in FAN_X {
             let end = vec2(x, FAN_END_Y);
             let start = VP + (end - VP) * FAN_START;
-            p.fill(&Shape::line(start, vec2(x * FAN_FOOT, FAN_END_Y), 1.5), fan);
+            p.fill(&Shape::line(start, vec2(x * FAN_FOOT, FAN_END_Y), 1.4), fan);
         }
         let bend = self.bend.value();
         for i in 0..RUNGS {
@@ -875,37 +885,28 @@ impl AmgOneF1 {
             let hw = RUNG_HW0 + (y - ROAD[0].y) * RUNG_HW_SLOPE;
             let shift = bend * (1.0 - u) * (1.0 - u);
             p.fill(
-                &Shape::line(vec2(-hw + shift, y), vec2(hw + shift, y), 1.0 + 0.8 * u),
-                at_level(pal.roles.ink, RUNG_LEVEL * (0.25 + 0.75 * u)),
+                &Shape::line(vec2(-hw + shift, y), vec2(hw + shift, y), 1.0 + 0.6 * u),
+                at_level(teal, RUNG_LEVEL * (0.25 + 0.75 * u)),
             );
         }
-        // The red road edges and their faint outer lines.
-        let red = pal.primary;
-        for edge in &self.road_outer {
-            p.fill(
-                &Shape::Polyline {
-                    points: edge,
-                    width: ROAD_OUTER_W,
-                    closed: false,
-                },
-                at_level(red, FAINT_LEVEL),
-            );
-        }
+        // The thick red road edges with their wide glow.
+        let red = at_level(pal.primary, ROAD_LEVEL);
         for edge in &self.road {
             let shape = Shape::Polyline {
                 points: edge,
                 width: ROAD_W,
                 closed: false,
             };
-            glow_line(p, &shape, at_level(red, ROAD_LEVEL));
+            p.glow(&shape, red, ROAD_GLOW);
+            p.fill(&shape, red);
         }
-        // The crest.
+        // The crest, between the ice blue and the floor's teal.
         let crest = Shape::Polyline {
             points: &self.crest,
             width: CREST_W,
             closed: false,
         };
-        glow_line(p, &crest, at_level(ice, RAIL_LEVEL));
+        glow_line(p, &crest, at_level(ice.lerp(teal, 0.5), RAIL_LEVEL));
     }
 
     fn draw_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -916,89 +917,63 @@ impl AmgOneF1 {
         let max = sig.max_rpm;
         let zone = red_zone_start(sig.shift_rpm).min(max);
         let zx = scale_x(zone, max);
-        let ice = pal.secondary;
-        let red = pal.primary;
-        // The red pill, its rail, and the ice rail up to it.
-        let pill = Rect::from_points(vec2(zx - PILL_LEAD, PILL_TOP), vec2(SCALE_X1 + PILL_TAIL, PILL_BOTTOM));
-        p.fill(
-            &Shape::round_rect(pill, (PILL_BOTTOM - PILL_TOP) * 0.5),
-            at_level(red, PILL_LEVEL),
-        );
-        let red_rail = Shape::line(
-            vec2(zx - PILL_LEAD * 0.5, RAIL_Y),
-            vec2(SCALE_X1 + PILL_TAIL * 0.6, RAIL_Y),
-            RED_RAIL_W,
-        );
-        glow_line(p, &red_rail, at_level(red, ROAD_LEVEL));
-        let rail = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(zx - PILL_LEAD * 0.5, RAIL_Y), RAIL_W);
-        glow_line(p, &rail, at_level(ice, RAIL_LEVEL));
-        // Ticks leaning away from the vanishing point, and the numerals (boxed in the red zone).
+        let red = at_level(pal.primary, BLOCK_LEVEL);
+        let end = SCALE_X1 + BLOCK_TAIL;
+        // The thin ice rail, then the amber fill from the left (live), then the red block.
+        let rail = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(end, RAIL_Y), RAIL_W);
+        glow_line(p, &rail, at_level(pal.secondary, RAIL_LEVEL));
+        let rpm = self.rev.value().clamp(0.0, max);
+        if rpm > 1.0 {
+            let fill = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(scale_x(rpm, max), RAIL_Y), FILL_W);
+            p.glow(&fill, pal.accent, FILL_GLOW);
+            p.fill(&fill, pal.accent);
+        }
+        let block = Shape::line(vec2(zx, RAIL_Y), vec2(end, RAIL_Y), BLOCK_W);
+        glow_line(p, &block, red);
+        // White dots up to the zone, and the italic numerals (red in the zone).
+        let dot = at_level(pal.roles.ink, PRINT_LEVEL);
         let step = numeral_step(max);
-        let label = self.label_style(OFF_CAP, Align::Center, VAlign::CapMiddle);
-        p.text(vec2(SCALE_X0, NUMERAL_Y), "OFF", &label);
+        let base = TextStyle::new(self.faces.figures, NUMERAL_CAP).align(Align::Center, VAlign::CapMiddle);
         let mut r = 500.0_f32;
         while r <= max + 0.5 {
             let x = scale_x(r, max);
             let major = (r as u32).is_multiple_of(1000);
-            let len = if major { MAJOR_TICK } else { MINOR_TICK };
-            let lean = (x - VP.x) * TICK_LEAN;
-            let color = if r >= zone {
-                at_level(red, ROAD_LEVEL)
-            } else {
-                at_level(ice, if major { STRUCTURE_LEVEL } else { FAINT_LEVEL })
-            };
-            p.fill(
-                &Shape::line(
-                    vec2(x, RAIL_Y - 2.0),
-                    vec2(x + lean, RAIL_Y - len),
-                    if major { 2.0 } else { 1.4 },
-                ),
-                color,
-            );
+            if r < zone {
+                p.fill(
+                    &Shape::circle(vec2(x, RAIL_Y), if major { DOT_MAJOR } else { DOT_MINOR }),
+                    dot,
+                );
+            }
             if (r as u32).is_multiple_of(step) {
                 let n = (r / 1000.0).round() as usize;
                 if let Some(text) = NUMERALS.get(n) {
-                    let at = vec2(x, NUMERAL_Y);
-                    if r >= zone {
-                        p.fill(
-                            &Shape::round_rect(Rect::from_center_size(at, ZONE_BOX), 3.0),
-                            at_level(red, ROAD_LEVEL),
-                        );
-                        let style = TextStyle::new(self.faces.figures, ZONE_NUMERAL_CAP)
-                            .paint(at_level(pal.roles.ink, PRINT_LEVEL))
-                            .align(Align::Center, VAlign::CapMiddle);
-                        p.text(at, text, &style);
+                    let ink = if r >= zone {
+                        red
                     } else {
-                        let style = TextStyle::new(self.faces.figures, NUMERAL_CAP)
-                            .paint(at_level(pal.roles.ink, PRINT_LEVEL))
-                            .align(Align::Center, VAlign::CapMiddle);
-                        p.text(at, text, &style);
-                    }
+                        at_level(pal.roles.ink, PRINT_LEVEL)
+                    };
+                    let style = TextStyle {
+                        slant: SCALE_SLANT,
+                        ..base.paint(ink)
+                    };
+                    p.text(vec2(x, NUMERAL_Y), text, &style);
                 }
             }
             r += 500.0;
         }
-        // The yellow wedge from OFF to the rpm (red in the zone) and its pointer.
-        let rpm = self.rev.value().clamp(0.0, max);
-        if rpm > 1.0 {
-            let xr = scale_x(rpm, max);
-            let height = |x: f32| (WEDGE_MAX * (x - SCALE_X0) / (SCALE_X1 - SCALE_X0)).max(WEDGE_MIN);
-            let xa = xr.min(zx);
-            let base = RAIL_Y;
-            let yellow = [vec2(SCALE_X0, base), vec2(xa, base), vec2(xa, base - height(xa))];
-            p.fill(&Shape::Polygon { points: &yellow }, pal.accent);
-            if xr > zx {
-                let hot = [
-                    vec2(xa, base),
-                    vec2(xr, base),
-                    vec2(xr, base - height(xr)),
-                    vec2(xa, base - height(xa)),
-                ];
-                p.fill(&Shape::Polygon { points: &hot }, red);
-            }
-            let pointer = Shape::line(vec2(xr, base + POINTER_DOWN), vec2(xr, base - POINTER_UP), POINTER_W);
-            glow_line(p, &pointer, pal.accent);
-        }
+        // READY in green while the engine turns, else OFF.
+        let (state, ink) = if sig.rpm > 1.0 {
+            ("READY", at_level(pal.roles.go, PRINT_LEVEL))
+        } else {
+            ("OFF", at_level(pal.roles.ink_label, PRINT_LEVEL))
+        };
+        let style = TextStyle {
+            slant: SCALE_SLANT,
+            ..TextStyle::new(self.faces.figures, STATE_CAP)
+                .paint(ink)
+                .align(Align::Left, VAlign::CapMiddle)
+        };
+        p.text(vec2(STATE_X, NUMERAL_Y), state, &style);
     }
 
     fn draw_gear(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -1577,7 +1552,11 @@ mod tests {
             BAR,
             PLATE,
             LOGO_ZONE,
-            Rect::from_points(vec2(SCALE_X0, PILL_TOP), vec2(SCALE_X1 + PILL_TAIL, PILL_BOTTOM)),
+            SCREEN,
+            Rect::from_points(
+                vec2(STATE_X, RAIL_Y - BLOCK_W),
+                vec2(SCALE_X1 + BLOCK_TAIL + BLOCK_W, NUMERAL_Y + NUMERAL_CAP),
+            ),
             Rect::from_center_size(RING_AT, vec2(2.0 * ARROW_BASE, 2.0 * ARROW_BASE)),
             Rect::from_center_size(GEAR_AT, vec2(2.0 * BRACKET_R + NEIGHBOUR_BACK.x, GEAR_CAP)),
             Rect::from_points(vec2(-CREST_HW, CREST_CTRL_Y), vec2(CREST_HW, UNDER_FOOT)),
@@ -1642,7 +1621,9 @@ mod tests {
                 FAINT_LEVEL,
                 FAN_LEVEL,
                 RUNG_LEVEL,
-                HAZE_LEVEL,
+                POOL_LEVEL,
+                BLOCK_LEVEL,
+                SCREEN_LEVEL,
             ] {
                 assert!(at_level(c, level).luminance() <= 0.2 + 1e-4);
             }

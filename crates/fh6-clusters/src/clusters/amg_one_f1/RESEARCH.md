@@ -270,3 +270,16 @@ Formula 1 benchmark: [Top Gear, 2019 Mercedes F1 wheel](https://www.topgear.com/
 Videos for frame grabs: section 2, refs 9 to 15. Earlier leads: `/mnt/project-files/dash-research/amg-trackpace-one-superscreen.json`, item "Mercedes-AMG ONE displays".
 
 Repo: `docs/design/TOKENS.md` (rev stages, strobe), `docs/design/families/race-dash.md`, `crates/fh6-kit/src/cluster.rs` (`Signals`), `docs/TELEMETRY_USAGE_MATRIX.md`.
+
+## The most modern screen (research of 2026-12-01, board v4)
+
+TJX on the v3.1 render: "do research so it looks like the most moder version", plus a navy screen glow and smooth thick red edges. A research workflow (four search angles, each finding re-opened by a fact-checker) found:
+
+- **No redesign since 2022.** Customer cars filmed in 2024 (Shmee150 delivery, Race), 2025 (Top Gear owner car) and 2026 (Adrian Portelli, Race on Monaco roads, 12:05) show the 2022 layout. The sharpest recent still is the RM Sotheby's May 2026 lot (a 2024 car, 185 km, Park, car on): `https://cdn.rmsothebys.com/c/7/6/2/5/9/c762590b6074099d7cb6dd7a88c5b9707a87e96f.webp`.
+- **Race mode on customer cars:** a thin ice-blue rail with white dots, a glowing amber fill from the left (about #F7BD4F), a red block at the far right (about #EF3A4F), italic scale numerals, a teal floor and the round right meter with a yellow mark.
+- **Background:** near-black with a faint blue cast (about #01050E), not a navy slab; the light is in a teal floor pool brightest under the gear (about #17A1A5 to #21B3B4, falling through #12838E to #03293F) with a perspective grid and a fine dot mesh.
+- **READY** in green italic replaces **OFF** at the scale's start once the car is ready.
+- **Red road edges** show in Race Plus and Strat 2 (and with the manual bar panel), soft-glowing red (about #E02030); no source gives their width.
+- Unconfirmed: light rays; whether the edges turn red at speed in Race on newer cars; the typeface (judged a wide italic sans; Saira is the closest OFL face); the lit colours of the wheel LEDs.
+
+What board v4 and the code take from it: the dotted ice rail, the amber fill with its glow, the red block, italic numerals, READY/OFF, the teal floor pool and grid, a faint navy cast over the screen (TJX's "navy screen glow", kept under the OLED static cap), and thick, smoothly curved glowing red edges (TJX's "smooth thick red edges"; Race Plus look).
