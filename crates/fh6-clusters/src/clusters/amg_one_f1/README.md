@@ -2,7 +2,9 @@
 
 Catalog row 52 · `ClusterTheme::AmgOneF1` (config value `"AmgOneF1"`) · Hypercar category · target `recreation` · Race Dash family · cockpit.
 
-Status: **scaffold**. `mod.rs` draws the shared under-construction frame from `common::scaffold` until the dash thread replaces it. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **built** (thread `Build AmgOneF1 dash`, branch `claude/dash-amg_one_f1`). The Mercedes-AMG ONE's driver display in its Race look on the newest customer cars (research of 2026-12-01), under the twelve shift LEDs of the yoke's carbon top bar. Design: Penpot page `07 · AmgOneF1` (page id `05a6efaa-c835-805e-8009-04e1aeb21e67`), board `AmgOneF1 · v4 modern screen · 02 mid cruise` (id `3eee7194-b75b-8003-8009-0652ab82de81`), the board TJX approved for the recode (v3, `93a2be9b-27c0-8018-8009-057ea7442ff1`) and the four state boards of the first pass. Research: [RESEARCH.md](RESEARCH.md); handover: [HANDOVER.md](HANDOVER.md).
+
+What it draws (zone table in `mod.rs`): a thin ice-blue rev rail with white dots, a glowing amber fill and a red block over the zone, italic numerals and READY/OFF; the gear between blue bracket arcs with its neighbours and a selector row; thick, smoothly curved red road edges over a teal floor pool and grid on a faint navy screen cast; the speed under a blue-teal crest; a centred torque / boost (or rpm) / 0–100 stack; a segmented blue power ring with a yellow arrow; brake and throttle bars with 100/50/0 scales; the AMG badge plate with the logo zone (`LogoZone`: brand, name or both); and the rendered carbon bar with twelve LED lenses (asset-forge recipe `amg_one_f1`, three key-light azimuths cross-faded with lateral G, procedural fallback). The OSD's Housing toggle adds a thin metal frame (off by default, DESIGN_BAR §2).
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/amg_one_f1/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
