@@ -72,7 +72,7 @@ One pod without a card, for work that needs memory and cores rather than a GPU. 
 
 | Command | What it does |
 |---|---|
-| `asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>]` | Starts the CPU pod in the lane's data centre with the network volume, unless it is up already, waits for its sshd and prints its address. |
+| `asset-forge cloud cpu up [--flavor cpu3g] [--vcpu 4] [--hours 2] [--thread <name>] [--job <what>] [--no-volume] [--data-center <id>]` | Starts the CPU pod in the lane's data centre with the network volume (or in `--data-center`, without it), unless it is up already, waits for its sshd and prints its address. |
 | `asset-forge cloud cpu status` | The CPU pod, its cost so far, the time it has left, its SSH address and the budget. |
 | `asset-forge cloud cpu ssh [ssh options...] [-- command...]` | OpenSSH to the CPU pod with the lane's key and its own host-key file, for example `-N -R 1080` for a reverse SOCKS forward from the pod to this PC. |
 | `asset-forge cloud cpu down` | Deletes the CPU pod and books it in the spend log. |
@@ -82,6 +82,7 @@ One pod without a card, for work that needs memory and cores rather than a GPU. 
 - **It costs from the same $50.** Runpod bills CPU and GPU pods together, and the budget counts the CPU pod while it is up and books it in the spend log when it ends. A GPU pod that starts while it is up gets the shorter lifetime that leaves room for it.
 - **The same guards as a GPU pod:** the price cap; a lifetime of `--hours` (at most 24), or less when the rest of the budget pays for less, enforced by its own watchdog from a deadline set at creation; and it deletes itself after 20 minutes with no SSH connection open and no command from this PC.
 - **Container disk:** Runpod allows a CPU pod 10 GB per vCPU, so `cloud cpu up` asks for 30 GB or 10 GB per vCPU, whichever is less. `--no-volume` leaves the network volume off.
+- **Another data centre (since 2026-12-01):** `--data-center <id>` starts the CPU pod outside the lane's data centre, for a size that is out of stock there. On 2026-12-01 Runpod's catalog listed 4 vCPU pods only in EUR-IS-1, US-CA-2 and US-MD-1, not in EU-RO-1. The network volume lives in the lane's data centre, so a pod elsewhere starts without it. Its first use is the Penpot writers' browser (TJX, 2026-12-01: "Build it, 10 h/day"): `--data-center EUR-IS-1 --flavor cpu3m --vcpu 4` (32 GB, $0.22 an hour).
 
 Measured on 2026-11-29, 20:28 to 20:47 UTC (the writers' pilot):
 
