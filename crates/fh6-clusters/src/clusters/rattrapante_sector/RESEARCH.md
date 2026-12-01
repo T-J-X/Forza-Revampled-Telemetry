@@ -228,3 +228,125 @@ Not needed: any glass texture for the lens (the kit computes it, optics.md).
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 
 **Repo**: `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules); `docs/design/families/classic-analog.md`; `docs/design/TOKENS.md` and `data/design_tokens.json` (springs, lume, layout envelopes); `docs/specs/optics.md` §4, §6, §8, §9, §11; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear::from_raw`); the SapphireMystery, VernierLoupe, PaganiHorologerie and KoenigseggGyro notes; PR #18 branch `claude/project-thread-ib67x9` (`PREBUILD.md`, the kit manifest).
+
+## Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done by the Hypercar orchestration thread before this dash's own thread opens, so the thread can start at the Penpot board. Labels as in the header. "Cited (ref_NN)" means the fact was seen in that photo file. No cargo build, no Penpot, no GPU.
+
+### Photos viewed
+
+Folder: `D:\FH6\dashes\rattrapante_sector\references\` (the 13 photos, `SOURCES.md` and `FETCHED.md` copied from the Drive `references` folder; six more fetched from Wikimedia Commons on 2026-12-01 and logged in `FETCHED.md`, "Pass 3"; those six are not on Drive yet). Every file below was opened.
+
+| File | What it shows |
+|---|---|
+| ref_01_lange_hne_double_split.png | Double Split, pink gold, silver dial: pink-gold batons, a blued split hand over a pink-gold chronograph hand near 1 o'clock, tachymeter numerals on the flange |
+| ref_02_double_split_product_view.png | Double Split, platinum, black dial with Roman XII, VI, III, IX, silver counters, blued hands |
+| ref_03_close_up_movement_l001.jpg | L001.1 macro: fine-toothed steel wheel, gold chatons with rubies held by three blued screws, German-silver bridge with gold-filled engraving, gold wheels |
+| ref_04_movement_l001_1_double.jpg | L001.1 whole: German-silver plates and bridges, many blued screws, rubies in gold chatons |
+| ref_05_rattrapante_mechanism_teaser_image.jpg | 90 px teaser of a dial corner with blued hands; too small to read anything else |
+| ref_06_triple_split_2021_blue.jpg | Triple Split macro: faceted pink-gold batons, a double baton at 12, railway minute track, serif inscriptions ("BASE 400"), lance hands with lume fill in pink-gold frames, needle seconds hands with hollow lozenge counterweights, a hub stack topped by a rhodium cap over a pink-gold cannon |
+| ref_07_triple_split_front.jpg | Triple Split front: blue dial, rhodium split hands over gold, silver counters, red 12 and 30, AB/AUF reserve at 6 |
+| ref_08_patek_philippe_ref_5370p.jpg | 5370P: black enamel, Breguet numerals, white leaf hands, tachymeter ("BASE 1000") |
+| ref_09_5370p_dial_close_up.jpg | 5370P: Breguet numerals, railway track with square markers, sans-serif tachymeter numerals |
+| ref_10_5370p_leaf_hands_twin.jpg | 5370P: leaf hands with lume, polished hub, counter with railway track |
+| ref_11_chr_29_535_ps.jpg | CHR 29-535 PS: a gold wheel with a ruby under a polished lever with bevelled edges, a thin swan-neck spring arcing over (SJX's caption: the isolator, split-seconds wheel and one clamp arm) |
+| ref_12_chr_29_535_ps.jpg | CHR 29-535 PS: a polished, bevelled bridge with one ruby and four screws over a fine-toothed gold wheel, a thin curved spring under it |
+| ref_13_patek_philippe_ref_130.jpg | Ref. 130 (1937): silver dial, gilt Arabic 12 and 6, batons, two thin blued centre hands |
+| ref_14_piguet_1186_rattrapante_movement.jpg | Calibre 1186 (Commons, CC BY-SA 4.0): spun/circular-grained bridges with gold-filled engraving, gold rotor |
+| ref_15_gallet_multichron_rattrapante.jpg | Gallet Multichron rattrapante (Commons, public domain): one seconds hand with a hollow ring counterweight, gilt batons, sector-style chapter track |
+| ref_16_girard_perregaux_rattrapante_9014.jpg | Girard-Perregaux 9014 (Commons, CC BY-SA 4.0): blued split hand, gold lance hands, gold batons, red chapter numerals |
+| ref_17_omega_321_column_wheel_detail.jpg | Omega 321 (Commons, CC BY-SA 2.0): copper-gilt bridges, rubies, polished steel levers, a fine-toothed wheel |
+| ref_18_pressure_gauge_detail.jpg | Bourdon pressure gauge (Commons, public domain): the "sector" is a toothed quadrant (7) driving a pinion (8) |
+| ref_19_patek_rattrapante_1960s.jpg | Patek rattrapante, 1960s (Commons, CC BY-SA 4.0): two thin seconds hands split apart, tachymeter and pulsometer tracks |
+
+### Answers to the open questions (section 9)
+
+1. **Lens.** Settled by optics.md, as 4.6 said: about 9/255 uncoated, crescent from the key light. Our reading: keep it flat-topped (Δ = 0) and unmagnified, so it is neither SapphireMystery's cabochon nor VernierLoupe's loupe.
+2. **Hood.** Computed: keep ±55° and use R 844 with the pivot 644 px below the hood anchor. Arc top at y −200 (20 px under the envelope top), sagitta 359.9, tips at (±691.4, +159.9), chord 1382.7. The angles are the cockpit's, so the coach reads the same in both views; only the radius shrinks to 0.96.
+3. **12 o'clock.** Our reading: 12 o'clock = shift rpm; the opened-out top runs from shift rpm to the limiter. Backing: the family spec's Track mode puts the shift rpm at 12 (`classic-analog.md`), and MoTeC's CTN0031 sets shift stages as engine-speed values, with gear as an optional table axis (Cited, https://cdn.shopify.com/s/files/1/0798/0249/files/CTN0031_Configuring_an_SLM_in_M1_Tune_2.pdf, read in search excerpts).
+4. **Density.** Accepted as computed in 4.2: about 11 px per 100 rpm on a 9,000 rpm car.
+5. **Catch-up spring.** Accepted: `snap`. No slow-motion source was found; the real snap time stays unconfirmed.
+6. **Split hand on top.** Cited (ref_06): the hub stack ends in a rhodium cap above the pink-gold cannon, so the split hand is the upper one; ref_01 shows the blued hand over the gold one. Superposed, the watch shows one hand (ref_06, ref_07). Our reading: draw the 2 px split hairline exactly on the main hand's centre line; at idle it reads as the main hand's polished ridge, and it becomes a second hand only when it parts. That is how the watch looks, so no off-centre lume is needed.
+7. **Two metals.** Cited: blued over pink gold (ref_01), rhodium over pink gold (ref_06, ref_07), blued split hand with gold hour hands (ref_16). Our reading: the main hand's frame is pink gold and its lume insert takes `primary` (what `classic-analog.md` already gives `primary`); the split hand takes `accent`, whose dash default is temper blue; a "Triple Split" preset swaps it for rhodium. This keeps the brief's roles and the benchmark's metals.
+8. **Lume on the main hand.** Cited (ref_06): the chronograph seconds hands are bare needles with hollow lozenge counterweights; only the hour and minute lance hands carry lume, in pink-gold frames. Our reading: the main hand takes the lance-with-lume shape of the hour hand (a listed departure), the split hand the bare needle. Counterweights (ref_06 lozenge, ref_15 ring) sit on the tails, which lie below the envelope, so they are not drawn.
+9. **Clutch in automatic.** Still open (check C).
+10. **Unreached late band.** Still open; the board chooses.
+11. **References not researched.** Sector dials, Cited (search excerpts on 2026-12-01 of https://monochrome-watches.com/the-abcs-of-time-guide-and-history-of-sector-dials/ and https://revolutionwatch.com/the-watch-face-sector-dials): concentric rings, simple Arabic numerals with batons or dots, minimalist, popular in the 1930s, aimed at instrument legibility. Our reading: chapter numerals in Jost 500 (the Hypercar set's watch-dial numeral, `docs/design/fonts.md`), thousands only, small cap, on a railway track. Fan gauges: ref_18 shows the word's origin in a gauge, a toothed quadrant on a pinion; not drawn (a meshing train belongs to BugattiTourbillon). Porsche 992.2: covered by the family Track mode. AiM, Daniels and *Theory of Horology*: not read.
+
+### The mechanism, with what the photos add
+
+- Cited (Lange page, 1.2): one press advances the rattrapante column wheel one step and the clamp closes on the rattrapante wheel; the next press advances it again, the clamp opens and the hammer drops on the heart cam.
+- Cited (ref_11, ref_12 with SJX's captions): the split-seconds wheel is a fine-toothed gold wheel jewelled with a ruby, under polished steel levers with bevelled (angled) edges; the isolator is a thin swan-neck spring.
+- Our reading for the dash: the isolator is why a held hand never creeps, so the frozen split hand holds to the pixel through the 1.2 s (no spring jitter). The column wheel steps twice per shift: at the capture and at the catch-up. Its column count on the L001.1 is unconfirmed; the board picks one and labels it.
+
+### Materials seen
+
+German silver bridges, untreated, with gold-filled engraving (ref_03, ref_04); gold chatons with rubies and three blued screws (ref_03); polished steel levers with bright bevels (ref_11, ref_12); fine-toothed gold and steel wheels, some spun or circular-grained (ref_03, ref_14); faceted (pitched-top) applied pink-gold batons (ref_06, ref_16); a rhodium hub cap over a pink-gold cannon (ref_06); blued needle hands (ref_01, ref_16).
+
+### Corrections to the earlier sections
+
+- 4.1 cockpit: R 878 at ±55° gives a chord of 1438.4 px (inside 1440), arc top at −238, tips at (±719.2, +136.4) (Computed).
+- 4.1 hood: R 844, pivot +644 below the hood anchor (answer 2).
+- B3: the double baton at 12 is confirmed (ref_06, ref_07); at 6 the Triple Split has its power-reserve counter, and ref_01 is too small to confirm the Double Split's 6.
+- Section 7 A and section 8 "lume batons": the benchmark's batons are solid faceted pink gold with no lume (ref_06). Our reading: faceted gold batons whose top facet carries a lit inlay in the stage colour; the unlit state is the gold lit only by the virtual light.
+- 1.3 "free of gear trains": one rattrapante wheel segment, two clamp jaws and one column wheel are the complication itself and are allowed; no meshing train, no guilloché, no portholes, no tourbillon.
+- Section 8: the pink-gold matcap is not a library gap (asset-forge's `hero::mat::polished(base)` with a pink-gold base makes it).
+
+### Five-golden inspection
+
+- `LiquidGlass_02_mid_cruise`: take the true black and the quiet unlit strip above the gear; avoid the glass pills, rim light round lenses and any frost (another family).
+- `PorscheAnalog_02_mid_cruise`: take the lit hub and a lens beside the needle; avoid the grey knurled bezels, the full round dials and the satellite row (TJX on 2026-12-01 called the merged dash amateur work, so it is no target).
+- `BoschDdu_02_mid_cruise`: take the discipline (one tabular speed, labels in one ink, nothing decorative); avoid frames and tile boxes.
+- `RetroCyber_02_mid_cruise`: take nothing but the rule that unlit parts stay faintly visible; ghost segments, scanlines and the VFD cavity are another family.
+- `Gt7HoodPro_hood_02_mid_cruise`: take the hood's low, wide, frameless line and the dark-until-alert shift cue; avoid the boxed plinth bar.
+
+### Reuse gate (kit-and-prebuild-reuse-gate, yes/no)
+
+`crates/fh6-kit/src`
+- `Painter` with `shape::Shape::needle` (pivot, angle, length, tail, widths) for both hands: yes.
+- SDF arcs, rings and polygons for the chapter arc, coach bands, batons, clamp jaws and column wheel: yes.
+- `optics.rs` `OpticalGlass` for the flat sapphire lens: yes.
+- `optics::thin_film_reflectance` for the blued-steel colour: yes for the maths; `optics::Metal` has only Mercury and Chromium, so iron constants are missing.
+- `anim.rs` springs `needle` and `snap`; `text.rs` MSDF; `palette.rs`; `logo.rs`: yes.
+- `fluid.rs`, `particles.rs`, `mesh.rs`, `perspective.rs`, `noise.rs`, `scrim.rs`: no.
+
+`crates/fh6-clusters/src/common/`
+- `ShiftLights` logic (outside-in, 0 ms attack, ≤ 50 ms release, 10 Hz limiter strobe, reduced-flash breath): yes. Its `analog15` jewel optics: no (straight chord of faceted batons, own draw).
+- `VirtualLight`, `GearGlyph` and `hero_gear.rs`, `SpeedReadout` and `speed.rs`, `label.rs` (MicroLabel, LogoZone): yes.
+- `race::format_fixed` for shot-group deltas if they are ever shown as figures: yes.
+- `tach.rs` limiter hysteresis pattern (on at shift, off 120 rpm below): yes, as a pattern for the baton stages.
+- `needle_dial.rs`: no for the dial; its facet-swap needle (`draw_needle`) only if it can take an off-screen pivot (the build thread checks).
+- `bezel.rs`, `glass_plate.rs`, `liquid.rs`, `ribbon.rs`, `seg7.rs`, `gball.rs`, `tyre_slip.rs`, `adas_road.rs`, `signed_bar.rs`, `scaffold.rs`: no.
+
+`assets/clusters/rattrapante_sector/prebuild/`
+- `spun_titanium_arc_rail` (4096², `_normal`, `_rmh`): yes, for the rail and the wheel face. The sheet and two 512² crops of the Drive master were viewed at 1:1: clean grain, no banding or seams in those crops. The disc edge and alpha fringe were not inspected.
+
+`tools/asset-forge/src/hero/`
+- `mat::polished` (pink-gold hand frame, baton facets, clamp jaws), `mat::spun` (wheel), `mat::jewel` (ruby), `mat::sapphire`, `mat::lume`: yes. No blued-steel material: gap.
+
+Other dashes' swatches: `polished_steel_matcap` (PaganiHorologerie) for the clamp jaws and screw heads: yes. `brushed_titanium` (KoenigseggGyro), `brushed_steel_linear` (BugattiTourbillon): no.
+
+LIBRARY GAP lines, checked:
+- Blued-steel hand material: confirmed, smaller. The thin-film maths is in the kit; iron n, k for the substrate (or a Blender thin-film recipe) is what is missing.
+- Lume baton sprite: corrected to a faceted pink-gold baton (unlit and lit-inlay keys, 30 px, 1:1). Procedural SDF facets lit by `VirtualLight` may be enough; the sprite is optional.
+- Pink-gold polished matcap: withdrawn (covered by `mat::polished`).
+
+### What the build thread can skip
+
+- Fetching and viewing references (19 photos, above).
+- The fan geometry for both views (answer 2, corrections).
+- Answers 3 to 8.
+- The five-golden inspection and the reuse gate (rerun only if `main` changed the kit or `common/`).
+- A first design brief: `D:\FH6\dashes\rattrapante_sector\research\DESIGN_INPUT.md` (layout in proportions, colours, type, hands, mechanism parts, signature moment, sibling distinctness).
+
+### What is still open
+
+- Whether `clutch` moves during an automatic shift (check C).
+- The unreachable late band with the fallback shift rpm (board).
+- How long a real catch-up takes (no slow-motion source found).
+- The L001.1's column count; the Double Split's 6 o'clock baton.
+- Iron optical constants for the blued-steel swatch.
+- The swatch's disc edge and alpha fringe at 1:1.
+- Copying ref_14 to ref_19 to the Drive `references` folder.
+- AiM thresholds, Daniels and *Theory of Horology*, not read.
+- The board confirms the flat gear lens does not read as VernierLoupe's or SapphireMystery's lens.

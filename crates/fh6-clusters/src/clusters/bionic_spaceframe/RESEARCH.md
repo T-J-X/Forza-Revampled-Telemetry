@@ -221,3 +221,88 @@ Shading
 Telemetry
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation (via the RackFocus note, not re-read)
 - Repo: `program/phases/07-cluster-factory/CATALOG.md`, `CLUSTER_PROMPT.md`, `docs/design/families/race-dash.md`, `docs/specs/optics.md`, `data/design_tokens.json`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-clusters/src/common/bezel.rs`, sibling notes in `crates/fh6-clusters/src/clusters/`; PREBUILD.md and the kit manifest on branch `claude/project-thread-ib67x9`.
+
+## Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done ahead of the dash thread by the Hypercar orchestrator: photos fetched and viewed, open questions settled where a photo can settle them, the maths rechecked, the 5-golden inspection and the reuse gate. No Penpot, no GPU, no cargo. The design brief for the board is `D:\FH6\dashes\bionic_spaceframe\research\DESIGN_INPUT.md`.
+
+### Photos viewed
+All in `D:\FH6\dashes\bionic_spaceframe\references\` (copied from the Drive `references` folder, plus a fourth fetch pass logged in `FETCHED.md` there). Each was opened with the image reader; the display and node details were read from 1:1 and 3x crops.
+- `ref_01` bare chassis, `ref_02` front structure, `ref_03` rear structure, `ref_04` rear suspension and the show placard, `ref_05` front suspension, `ref_07` brake upright (Commons, Quail 2023, CC BY-SA 4.0).
+- `ref_06` Blackbird interior with the display on (Commons, CC BY-SA 4.0). The key photo for the display.
+- `ref_15` rolling chassis, `ref_16` Blackbird engine bay (Commons, CC BY-SA 4.0).
+- `ref_17` V Max front: the printed dash support seen through the windscreen; `ref_18` V Max cockpit and display; `ref_19` V Max engine bay; `ref_20` rolling chassis with the cowl lattice under the display hood (Commons Flickr imports, CC BY 2.0).
+- `ref_22` blue 21C (Commons, CC0).
+- `ref_23` Spyder hero, `ref_24` V Max seats, `ref_25` node close-up (czinger.com press images).
+- `ref_26` Spyder NeuralNode cockpit with the display lit, `ref_27` Spyder (maker's press images through Jalopnik; `ref_26` is only 780 x 438).
+- Not fetched: Commons `DSCF1451` (HTTP 429), and rows 8 to 14 of Section 2 (figures inside articles, a patent and papers).
+
+### Answers
+**The structure behind the display (Section 1.3, open question 3).**
+- Cited (`ref_20`, `ref_17`): the 21C coupe already holds its display this way. Under the carbon display hood sits a printed cross-member: branching members that cross in X shapes, bolted with two bolts at each end to the carbon tub sides. The brief's "cluster hung in a spaceframe from two mounts" is on the coupe, not only on the Spyder.
+- Cited (`ref_26`): the Spyder's NeuralNode is a dark satin metal exoskeleton that wraps the display and sends arms toward the driver, carrying the red start button and the control pods.
+- Our reading: lead the board with both. The coupe's cowl lattice gives the two end mounts; the NeuralNode gives the dark metal and the arms.
+
+**Node material and finish (S7, departure 1).**
+- Cited (`ref_02`, `ref_04`, `ref_05`, `ref_25`): show chassis nodes are matte, bead-blasted pale grey with a fine granular skin, not brushed and not shiny. Machined spot faces round the bolt holes are flat, smoother and slightly brighter. Bolts are hex flange heads with some socket heads (`ref_02` top node). Letters are raised and polished on the matte body ("CZINGER" on a bracket, the emblem inlaid, `ref_25`); part numbers are engraved; small 2 x 2 dot marks appear on many nodes.
+- Cited (`ref_16`, `ref_26`): fitted to a finished car the printed parts look darker, satin silver-grey in the Blackbird engine bay and dark satin gunmetal on the Spyder NeuralNode.
+- Cited (`ref_02`, `ref_04`, `ref_05`): every tube-to-node joint shows a thin orange-red bond line where the adhesive meets the spigot (the patent's bond, S6).
+- Cited (`ref_04` placard): material "Patented aluminum based superalloy"; manufacturing "Additive Manufacturing"; assembly "Fixtureless robotic assembly"; chassis mass 281 lbs.
+- Our reading: dark satin metal for the struts, as on the Spyder, fits the ≤12% base rule better than the pale show-chassis grey. Keep brushed titanium for the struts (brief, kit swatch), give node bodies a satin bead-blast skin, give boss spot faces a turned finish, and render the bond line as a 1 px dark groove, not orange-red (colour only by exception).
+
+**The 21C driver display (D1 to D7, open question 4).** Read from `ref_06` (Blackbird, 3x crop), `ref_18` (V Max) and `ref_26` (Spyder).
+- D1 confirmed: one landscape screen in a carbon hood with chamfered sides, on a satin-silver printed bracket (`ref_06`, `ref_20`).
+- D2 corrected: the upper band of the lens is a broad gold gradient arc under the "0 RPM" readout (Our reading: the rev bar's track at 0 rpm). The end pieces are thin white arcs, not amber bars. The fuel-pump icon is at the right end, not the left; the left icon is a small amber symbol that looks like a temperature glyph (unconfirmed). Nothing reads as a battery.
+- D3 corrected: the speed "0" is a wide rounded-square digit with "MPH" under it; there is no hexagon frame round the speed.
+- New, Cited (`ref_26`): on the Spyder the gear is centred, "P" inside a glowing red double hexagon, under a tick-marked arc with a red zone at its right end, with amber segment arcs at both sides and rpm digits top left. The hexagon belongs to the gear, which matches the family rule (giant centred gear).
+- D4 confirmed: "AUTO N GEAR" with amber words and a white gear letter, the gold "21C" script under it (`ref_06`).
+- D5 confirmed: media, clock and outside temperature left; "TOUR" in a box and cabin temperature right; TRIP bottom left, ODO bottom right (`ref_06`).
+- D6 settled: the accent colour follows the edition. Blackbird gold and amber (`ref_06`, sampled band about #D3AE7A in sunlight, ground about #0F121B); V Max blue (`ref_18`); Spyder red and amber (`ref_26`). Our reading: the accent is the palette's `primary`, not a fixed gold.
+- Typography, Our reading: the numerals and caps are a squared, extended sans (Eurostile-like). Michroma, already shipped in `assets/fonts/michroma`, is the closest OFL face for micro labels and the engraved build plate; values stay Saira Condensed (`race`) by the family rule.
+- D7 still open: no still shows shift lights or a rev bar in motion.
+
+**Maths (Section 4).** Cited ([Wikipedia: Michell structures](https://en.wikipedia.org/wiki/Michell_structures), read 2026-12-01): the orthogonal families are "systems of intersecting logarithmic spirals" (or tangents and involutes), and discrete versions are called Prager trusses. Computed again with node: the polar torque field gives θ_p − polar angle = 45.000000° at all five test points; mount radius 469.57 px; arc 451.95 px over 65.39°; 112.99 ms at 4000 px/s; crossing rings 222.1, 329.0 and 487.2 px for n = 8. All match Section 4. The catalog wording correction ("a couple (torque) at a hub", not "a point load") stands.
+
+**Node placement, Computed.** With n = 8 and both families starting at hub angles m·45°, ring k crossings sit at angles kπ/8 + m·π/4: ring 1 (r 222) at 22.5° + m·45°, ring 2 (r 329) at 0° + m·45°. So the hub carries 8 start bosses, the speed node fits on ring 2 at 180° (−329, 0), the lap tiles hang from ring 2 at 0° (+329, 0), and four tyre nodes fit on ring 1 below the hub at (±205, +85) and (±85, +205). Ring 2 at 90° (y −329) leaves the envelope, so the top of the net ends on the beam by chords (Section 4.2).
+
+### Corrections to this note
+- D2: fuel pump on the right; white end arcs, not amber bars; no battery icon seen.
+- D3: no hexagon round the speed. The hexagon is the Spyder's gear frame (`ref_26`).
+- Section 9 item 4: the "rounded-hexagon speed frame" cue moves to the gear: a 1 px rounded-hexagon window inside the hub ring.
+- S7: nodes are bead-blasted matte pale grey on show chassis, darker satin on finished cars; add raised polished lettering, engraved part numbers, 2 x 2 dot marks and the bond line.
+- Section 1.3: the coupe's cowl lattice (`ref_20`) is a closer match to the brief's two-mount frame than first thought.
+- FETCHED.md pass 3: the files were never missing; the titles needed spaces.
+
+### 5-golden benchmark inspection (`*_02_mid_cruise`)
+- `LiquidGlass`: take the true-black field and hairline rim light on objects that float with no panel; avoid any glass drop or refraction (that is `SapphireMystery` and the Liquid Glass family).
+- `PorscheAnalog`: take rendered hardware depth and metal that still reads as metal at glance size; avoid round bezels and dials, because this dash has no dial.
+- `BoschDdu`: take the giant centred gear, tabular right-aligned figures and lens-cap pods; avoid the hooded housing and the boxed screen (brief: no panel, no bezel).
+- `RetroCyber`: take only the rule that lit things glow and structure does not; avoid scanlines, phosphor, 7-segment digits and chamfered bezels.
+- `Gt7HoodPro`: take the dark-until-alert shift strip and frameless legibility over the game scene; avoid the hood plinth and bar (this dash is cockpit only).
+
+### Kit & Prebuild Reuse Gate (step 1, pre-Penpot)
+- `KPR1`: yes. `assets/clusters/bionic_spaceframe/prebuild/manifest.json` holds one item, `brushed_titanium_strut` (4096 swatch with `_normal` and `_rmh`, no runtime copy); Drive `bionic_spaceframe/prebuild/` and `hero_prebuild_bionic_spaceframe_brushed_titanium_strut/` exist.
+- `KPR2`: yes. Struts: `paint::Brushed::from_principled(0.3, 0.85, …)` (its doc already gives 0.1857 and 0.0436 for this swatch) and `brushed_dg` in `shape.wgsl`; `optics::ggx_d_aniso` and `ggx_specular_aniso` exist, so Section 4.3's "optics.md has no anisotropic form yet" is out of date. Strut fallback: `shape::Piece::capsule`; polylines `sd_polyline`. Hub hexagon window: `sd_polygon`. Mesh pass for the lattice glTF: `mesh.rs` (`Meshes`, `MeshData::from_glb`). Light swing and parallax: `anim::Spring`; LIM hysteresis: `anim::Hysteresis`; strobe: `anim::Strobe` / `StrobeClock`; bloom: `bloom.wgsl`; legibility under the gear: `pool.rs`.
+- `KPR3`: yes. `common::shift` (`PodStyle`, `draw_pod`, `LimiterCue`), `common::hero_gear::HeroGear` (its `was_upshift` drives the glint direction), `common::speed::TabularSpeed`, `common::race` (`AlarmLamp`, `AlarmColumn`, `DataTile`, `TileFormat`, `draw_fixed`, `rev_condition`, `tyre_condition`), `common::label` (`micro_label`, `metric`), `common::type_sets`. `review::RACE_PAGE` and `LapTracker` are not on this checkout (grep found none): check `main` again at the build.
+- `KPR4`: yes for the plan. `hero::mat::machined_alu()` already has `finish "bead"`: the node skin (gap 1) is a recolour of it, not a new material. `mat::spun` for turned boss faces, `mat::led_cap` for pods. Shared prebuilds confirmed on disk: `liquid_metal_studio_env` and `liquid_metal_env_band` (kinetic_liquid_metal), `brushed_titanium` and `carbon_twill_12` (koenigsegg_gyro), `spun_titanium` (lfa_v10_nurburgring), `polished_steel_matcap` (pagani_horologerie), `shift_led_32_off` / `_on` (sim_input_trace, sim_pit_wall). `recipes/bionic_spaceframe.rs` is still empty.
+- `KPR5`: yes, two departures to justify at build. `hero::part::Shape` has `Lathe`, `Extrude` and `Mesh` but no tube sweep, so the spiral struts need a tube mesh built in the recipe (or a shared `geom::tube`, which is shared code: ask the coordinator). The 1440 x 560 distance and tangent field bake has no kit helper.
+- `KPR6` to `KPR9`: NOT ASSESSED (closing and pre-cloud checks).
+- LIBRARY GAP lines, checked:
+  - Gap 1 (as-printed node skin): confirmed as a need, corrected as a recolour of `hero::mat::machined_alu()` (bead finish) with faint layer lines; satin pale grey on show chassis (`ref_25`), darkened for OLED.
+  - Gap 2 (trabecular bone height map, ComfyUI): kept. The photos show organic webs and, in the Spyder and engine bay, Voronoi-like cell lattices (`ref_19`). The SDXL prompt must name only the raw material (KPR9).
+  - Gap 3 (LED lens pod in a turned boss): kept; `shift_led_32_*` stays the stand-in.
+  - Gap 4 (bolt and boss sprite): kept as optional; the photos show hex flange heads more often than socket heads, so make the sprite a hex flange bolt on a spot face.
+
+### What the build thread can skip
+- Fetching photos: 20 are on D: and viewed. Drive holds only the first three; copy the rest up with the 4K masters.
+- Re-deriving the truss maths and the node rings: rechecked above.
+- The display questions D1 to D6.
+- The 5-golden inspection and the step-1 reuse inventory.
+
+### What is still open
+- D7: the 21C display in motion (shift lights, rev bar, start-up). Needs an onboard video frame-stepped; no still shows it.
+- `ref_26` is 780 px wide: the Spyder display's tick arc and amber segments are read at low resolution.
+- The left end-arc icon on the Blackbird display.
+- Whether FH6 sends negative `power_watts` (Section 5 item 4) and the tyre temperature unit: check C.
+- Rows 8 to 14 of Section 2 (article figures, patent drawings) and Commons `DSCF1451`.
+- The hub as a round 8-boss ring with a hexagon window, or a rounded hexagon outright: a board choice.
