@@ -192,4 +192,4 @@ limiter, gear and speed.
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
-| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
+| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |

@@ -5,8 +5,8 @@ Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps 
 ## State on 2026-12-01
 
 - On `main`: the scaffold `mod.rs`, [spec.md](spec.md), [README.md](README.md), the computed prebuild kit and the scaffold's four goldens; no `RESEARCH.md`. Status ◐.
-- On the branch `claude/project-thread-hqrmcu` (draft PR #25, pushed head `cc2c1e05`): `RESEARCH.md`, `physics.rs`, `hardware.rs`, `tests.rs`, the built dash at v7, the Blender hardware plates, the Penpot board IDs in `README.md` and a `HANDOVER.md` draft through v7.
-- The direction check is not finished: the cold reviewer ran on v5, its fixes are in v7, but the six-lead panel at the check has not run and `DIRECTION CHECK FaradayMandala` is not posted. No goldens for the built dash; nothing merged. The recipe has an uncommitted edit in the dash worktree.
+- On the branch `claude/project-thread-hqrmcu` (draft PR #25): `RESEARCH.md`, `physics.rs`, `hardware.rs`, `tests.rs`, the built dash at v10 (`49784557`, merged with `main` at `5c60bdbe`), the re-rendered Blender hardware plates, the Penpot board IDs in `README.md` and a `HANDOVER.md` draft through the direction check and fix round 1.
+- The direction check is done: the six-lead panel and the checker ran on v7, decision **go with changes**, `DIRECTION CHECK FaradayMandala` posted (handover, `3e0beac8`). Fix round 1 is built (v8 code, v9 assets, v10 levels). No goldens for the built dash yet; nothing merged. The recipe edit is committed.
 - No TJX verdict on the dash's look yet.
 
 ## Audit 2026-12-01
@@ -23,37 +23,41 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. The dish under the gear and readable as a gauge
 The audit's crop predates v7. Check v7 against each audit line at 1:1: no clipped white, no jagged dark shapes, the dish dimmer than the gear, and the pattern reading as liquid-metal contours that carry the revs (the cell size and the pattern band). Keep near-white under 15% of lit pixels (family rule).
 - Done when: `visual-review probe` puts the dish's p95 under the gear's in all four states, a 3× tile shows thin contours on black with no clipping, and a fresh cold read names the pattern's change with the revs.
+- Progress 2026-12-01: v10 dish p95 0.52 (cruise and drift) and 0.10 (limiter) against the gear 0.92; flat metal median 0.0033; the limiter glints still reach 1.0 as pinpoints; no fresh cold read yet.
 - Done: no
 
 ### 2. Gear and speed as instruments
 The audit found gear and speed unstyled text either side of the dish, and the shared concept-dash skeleton. Design them on the board as parts of the rig (the dish's hardware, the lamp band), from the research's own ideas, then code.
 - Done when: the board shows the change first, and a `visual-review sheet` beside `KineticLiquidMetal`, `VernierLoupe`, `VisionPetals` and `CymaticResonanceField` reads as this dash alone at thumbnail size.
+- Progress 2026-12-01: gear and speed brought in to x −430 / 440 and the logo zone to 320 × 56 (board first); their instrument treatment is still open.
 - Done: no
 
 ### 3. Direction-check panel and post
 Run the six-lead panel (design director with the 3C hat) and the checker on the current build, decide go, go with changes or no-go, write it into the handover, and post `DIRECTION CHECK FaradayMandala`.
 - Done when: the handover's direction check holds the panel's answers, the checker's confirmations and the decision.
-- Done: no
+- Done: yes (2026-12-01; see HANDOVER.md, Direction check)
 
 ### 4. Cold-reviewer items still open
 Recognition was "don't know" (V13 no); the lip read as a plain drawn ring at composite scale (checked with the technical artist's seat, not yet recorded); the response label is small (kept by design as rank 5). Record each with its outcome.
 - Done when: each item has a line in the handover.
-- Done: no
+- Done: yes (2026-12-01; see HANDOVER.md, Direction check)
 
 ### 5. Maths across cars
 Assert in `tests.rs` the maths row's wavelengths (with the 800 rpm correction), the 90°, 60° and 30° symmetry turns, the cell cap at 36 px, the onset at throttle 0.05 with its 2% guard, and the cylinder fallback; run the pre-flight cases for 4-cylinder, V8, V12, EV and rotary (`DGM11`).
 - Done when: `cargo test -p fh6-clusters faraday_mandala` passes with those tests named.
+- Progress 2026-12-01: tests for the count source, the layout against measured glyph widths, the hood envelope and the gear-change state (flip, regrowth, resume, reduced flash); the per-engine and onset tests are still open.
 - Done: no
 
 ### 6. Assets vetted and complete
 Vet the opal frost and the hardware plates at 1:1 (`KPR8`) and in a 3× macro (`AHP12`); decide on the brief's brushed rim finish; commit the recipe edit; masters to `D:\FH6\dashes\faraday_mandala\masters\`.
 - Done when: the branch's `ASSETS.md` holds a 1:1 vetting line per asset and the recipe is committed.
+- Progress 2026-12-01: the ComfyUI frost failed its 1:1 check (seam cross, fabric folds) and is retired; the plate is re-rendered (smoked lenses, spun chrome lip under a strip light, procedural opal), p95 0.185-0.188; the 1:1 vetting line in ASSETS.md is still to write.
 - Done: no
 
 ### 7. Verify
 Render on the RTX card under `gpu.lock`; `glance`, `flash --frames 30-41`, `motion`, `static`, `stretch`; goldens on lavapipe in WSL, checked twice; live bench against a scaffold dash and parked and dimmed; `dash_gates`.
 - Done when: GPU p99 under 0.5 ms active and dimmed, only the lamps flash, idle still, static parts at or under 0.20, goldens byte-identical twice, the dash adds at most 0.3 ms CPU p50.
-- Done: no
+- Done: no (2026-12-01, in part: render, glance, flash, motion, static, stretch, goldens twice and the live bench done (HANDOVER.md, "Live bench"); `dash_gates` passed after the merge; the final workspace gate runs at the merge)
 
 ### 8. Product page and handover
 `mockups/FaradayMandala/index.html`; the handover from the template with the before and after pair, perf, assets, masters, the departures (RESEARCH.md §6, the board's Ø406 dish and flanking gear, the Saira gear) and "my calls".
