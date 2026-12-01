@@ -350,3 +350,10 @@ Colours are estimated from the photos (5 × 5 px averages or the most saturated 
 - Check C in the real game for the angular velocities, tyre temperature units and lap fields that section 5 uses.
 - Open questions 1 to 9 of section 9 stand, with two updates: question 4 (yellow role) now has the family yellow measured in 11.3, and question 5 (classic face) is settled by photo 01: the classic RS face has 5 at 12, so an option for it means a 5-at-12 scale, not `PorscheAnalog`'s turned one.
 - The copy of this note in `D:\FH6\dashes\gt3_rs_apogee\research\RESEARCH.md` is older than this section; whoever syncs the drive refreshes it.
+
+#### 11.8 Corrections after the board v2 review (orch-reviewers, 2026-12-01)
+- **K7:** the premiere release does not contain the words "yellow bars … flash blue". It says only that the "gearshift indicators to the left and right of the analogue tachometer" come from the GT3. The yellow fill and the blue flash rest on the press kit's wording and on one owner's forum post, so they are **unconfirmed** for the 992.1 RS. The board's blue capture at the shift point follows the GT3's documented blue flash and is logged as Our reading.
+- **Section 2:** the Drive folder line "no image files yet" is stale. The photos are in `D:\FH6\dashes\gt3_rs_apogee\research\references\` (11.2), and the Drive copy is the mirror.
+- **Major bars:** the car's are about 0.13R long. Board v3 uses R 217 to 249 (0.128R).
+- **The face:** board v3 uses the 992.1 RS face as the default (5 at 12, 0 at −120°, red bars at 9 and 10 at the lower right), because `PorscheAnalog`'s golden already owns the turned face (11.1). The apogee of the pull is the shift index on the pod at the shift rpm, not 12 o'clock. A turned face stays a possible OSD option only if the thread can tell it apart from `PorscheAnalog`.
+- **Yaw rate** on the ball's lower needle and scale comes from `angular_velocity_y`, which is decoded but not in the golden packets (check C). The fallback is a_lat ÷ v, labelled MODEL.
