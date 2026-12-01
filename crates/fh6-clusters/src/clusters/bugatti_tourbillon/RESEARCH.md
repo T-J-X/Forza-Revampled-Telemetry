@@ -335,3 +335,9 @@ Section 8 LIBRARY GAP lines, checked:
 | Light swing −135° + 25° × gLat | The kit's `VirtualLight` rule (CATALOG, Rules for every dash) | source asked for |
 
 Telemetry status, corrected: `torque`, `tyre_temp` and `fuel` are decoded but not covered by the 20 golden packets, so they are unverified against the real game until check C; the tyre-temperature unit on the 50–130 scale is unverified too.
+
+### 11.y Board v2.1 and what Blender must show at build (orch-hypercar, 2026-12-01, after the v2 re-check)
+- v2.1 answers the re-check: the housing top sits inside y 1515; the rpm hand has a 7 px accent tip over 0.40–0.60R and the speed stem has no hairline; each strip stone sits at the rpm where it lights (7.2–9.0k for a 9,000 shift point), in a thin dark setting with a smoked-ruby table; the logo zone is 52 px at the 9 o'clock EB cut-out (the fourth wheel gives way to it, as on the real skeleton); fuel 1/4 and 3/4, mirrored temperature scales, icons, and the `1 / 250` and `HYBRIDE RECHARGEABLE` engravings are drawn; the painted crystal band is gone.
+- Departure added: a steady red wash over the red arc from 92% of max rpm (the Classic Analog family rule); the real car shows only its red arc.
+- The power scale's end follows the driven car's peak power (section 5), so the board's 0–1000 hp is the Bugatti case, not a cap.
+- **Blender must show at build** (orch-reviewers' design director, item 9): one machined aluminium housing with anglage and depth; stepped polished bezels; a raised rev ring; a brushed titanium X bridge; involute wheels, pinions and racks visibly driving the hands at their ratios; ruby cabochons in gold chatons; Côtes de Genève on the bridges; polished baton hands; a sapphire crystal that reflects the studio (the kit's `OpticalGlass`, not a painted band).

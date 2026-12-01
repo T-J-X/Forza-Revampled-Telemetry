@@ -29,8 +29,8 @@ Page `07 · BugattiTourbillon` (`1f56c9c2-6544-80e9-8009-07e252a738b7`) in the m
 | Render v1.1, cockpit, 02 mid cruise | `ea1f2d55-c4b9-8054-8009-07ebc850577c` |
 | Render v1.1, cockpit, 03 redline strobe | `ea1f2d55-c4b9-8054-8009-07ebe33d7e6a` |
 | Render v1.1, cockpit, 04 drift braking | `ea1f2d55-c4b9-8054-8009-07ebecb98a29` |
-| Render v2, cockpit, 01–04 (fix round) | `a02f9124-ff44-8029-8009-07fc86225407`, `…07fc8e697efa`, `…07fc9591be35`, `…07fca51dfb5e` |
-| Notes v2 | `a02f9124-ff44-8029-8009-07fcb5028afd` |
+| Render v2.1, cockpit, 01–04 (two fix rounds) | `a02f9124-ff44-8029-8009-07fc86225407`, `…07fc8e697efa`, `…07fc9591be35`, `…07fca51dfb5e` |
+| Notes v2.1 | `a02f9124-ff44-8029-8009-07fcb5028afd` |
 | Notes (layout, mapping, departures, motion) | `ea1f2d55-c4b9-8054-8009-07ebfc995778` |
 | Vector, 01 / 03 / 04 (SVG import; 02 did not land) | `1f56c9c2-6544-80e9-8009-07e845a40428`, `…07e84b2b2491`, `…07e850ec6fd1` |
 
