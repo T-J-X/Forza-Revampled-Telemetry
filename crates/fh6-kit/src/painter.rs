@@ -573,7 +573,7 @@ impl<'f> Painter<'f> {
             draws: at..at,
             blur_px: self.state.segment.blur_px,
             backdrop_px: self.state.segment.backdrop_px,
-            mirror: false,
+            mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
         });
         self.segment_open = true;
@@ -614,13 +614,6 @@ impl<'f> Painter<'f> {
             return;
         };
         let is_glass = paint.is_glass();
-        // Optical glass under a studio or a map mirrors the plane round it (`docs/specs/optics.md`
-        // §7), which it averages over a pixel's footprint from the backdrop's mip chain.
-        if matches!(paint, Paint::OpticalGlass(gl) if !matches!(gl.environment, Environment::Uniform)) {
-            if let Some(seg) = self.scene.segments.last_mut() {
-                seg.mirror = true;
-            }
-        }
         let blend = if is_glass { BlendMode::Add } else { self.state.blend };
         let image = paint.image();
 
@@ -658,6 +651,15 @@ impl<'f> Painter<'f> {
         // Glass keeps its whole shape in the work rectangle: its refraction and frost sample
         // the backdrop beyond the trimmed quad, and must find the same cleared margin there.
         self.mark_drawn(&xf.apply_rect(if is_glass { &frame } else { &bbox }));
+        // Optical glass under a studio or a map mirrors the plane round it (`docs/specs/optics.md`
+        // §7), which it averages over a pixel's footprint from the backdrop's mip chain: the
+        // renderer builds that chain round these bounds.
+        if matches!(paint, Paint::OpticalGlass(gl) if !matches!(gl.environment, Environment::Uniform)) {
+            let world = xf.apply_rect(&frame);
+            if let Some(seg) = self.scene.segments.last_mut() {
+                seg.mirror = seg.mirror.union(&world);
+            }
+        }
         let bloom = if is_glass { 0 } else { pack_bloom(self.state.bloom) };
         if bloom != 0 {
             self.scene.bloom_used = true;

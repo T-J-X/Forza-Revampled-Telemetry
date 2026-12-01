@@ -46,10 +46,19 @@ pub(crate) const ADD_BLEND: wgpu::BlendState = wgpu::BlendState {
 
 /// Pyramid levels for blur and bloom (1/2 .. 1/32 resolution).
 const PYRAMID_LEVELS: u32 = 5;
-/// Mip levels of the glass backdrop (full .. 1/64 resolution): optical glass averages the plane
+/// Mip levels of the glass backdrop (full .. 1/16 resolution): optical glass averages the plane
 /// it mirrors over a pixel's footprint from them (`docs/specs/optics.md` §7, the plane under the
-/// piece; `shape.wgsl` `plane_filtered`, whose `BACKDROP_TOP_LOD` is this less one).
-const BACKDROP_MIPS: u32 = 7;
+/// piece; `shape.wgsl` `plane_filtered`).
+const BACKDROP_MIPS: u32 = 5;
+/// Texels written round the region at every backdrop level, and pixels copied past the work
+/// rectangle at the full level: the anisotropic read of `plane_filtered` reaches up to 8 texels
+/// (half of its 16 samples) and a bilinear texel past its clamped centre.
+const MIRROR_MARGIN: u32 = 10;
+/// How far (target pixels) round a layer's optical glass the backdrop's mips are built. The
+/// plane further out shows only in the sliver of a bevel just past 45°, where a pixel mirrors
+/// hundreds of pixels of it; there the region's nearest edge stands in for it. Building the
+/// mips over a whole 4K work rectangle cost the OSD 0.15 to 0.2 ms a layer.
+const MIRROR_REACH: f32 = 256.0;
 /// Texels past a bloom dispatch's viewport that it writes as zero: as far as a bilinear tap
 /// clamped to `src_max` reaches past the viewport, with the pyramid's rounding (see `bloom`).
 const BLOOM_MARGIN: u32 = 2;
@@ -73,6 +82,10 @@ struct Globals {
     world_valid: f32,
     world_origin: [f32; 2],
     world_size: [f32; 2],
+    /// Where the backdrop's mips hold the plane a glass layer mirrors (work pixels, min and
+    /// max): its optical glass and `MIRROR_REACH` round it (`backdrop_mips`).
+    mirror_min: [f32; 2],
+    mirror_max: [f32; 2],
 }
 
 #[repr(C)]
@@ -89,6 +102,10 @@ struct PostParams {
     opacity: f32,
     bloom_on: f32,
     origin: [f32; 2],
+    /// Smallest valid source UV (`post.wgsl` `tap`): 0 except for the backdrop's mips.
+    src_min: [f32; 2],
+    /// Padding to 16 bytes.
+    pad: [f32; 2],
 }
 
 /// Byte offsets of this frame's regions inside the upload buffer.
@@ -266,8 +283,8 @@ impl Targets {
                 cap,
                 SCENE_FORMAT,
                 BACKDROP_MIPS,
-                // RENDER_ATTACHMENT: cleared by a pass when a glass layer is drawn first, and its
-                // mips written by downsample passes.
+                // RENDER_ATTACHMENT: cleared by a pass when a glass layer is drawn first.
+                // Its mips are written by downsample passes (`backdrop_mips`).
                 rt | U::COPY_DST,
             ),
             depth: Tex::new(device, "fh6-kit depth", cap, DEPTH_FORMAT, 1, U::RENDER_ATTACHMENT),
@@ -1212,35 +1229,65 @@ impl Renderer {
 
     /// Downsamples the backdrop snapshot into its mip chain, each level from the one before, so
     /// optical glass can average the plane it mirrors over a pixel's footprint
-    /// (`docs/specs/optics.md` §7, the plane under the piece). Each pass writes the work
-    /// rectangle's part of its level and clears the rest to zero, so a level never holds a texel
-    /// from an earlier frame.
+    /// (`docs/specs/optics.md` §7, the plane under the piece). Each pass writes only `region`
+    /// (work pixels: the layer's glass and `MIRROR_REACH` round it, see [`mirror_region`]) and
+    /// `MIRROR_MARGIN` texels round it, and leaves the rest of its level as it was: clearing whole
+    /// cap-sized levels, or drawing a whole 4K work rectangle, cost more than the glass it serves
+    /// (and the same chain as compute dispatches cost more than these six small passes). Nothing
+    /// reads past the written part (the downsample's taps clamp to the span written last, and
+    /// `plane_filtered` keeps its read inside `region` and the margin), so a texel left from an
+    /// earlier frame is never seen.
+    #[allow(clippy::too_many_arguments)]
     fn backdrop_mips(
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         stats: &mut FrameStats,
         work: (u32, u32),
+        region: Rect,
         post_base: u64,
     ) {
         let Some(t) = self.targets.as_ref() else { return };
         let sizes: [(u32, u32); BACKDROP_MIPS as usize] = std::array::from_fn(|m| t.size(V::BMip(m as u32)));
+        // The texels `[x0, y0, x1, y1)` of level m that hold `region` (work pixels), with
+        // `MIRROR_MARGIN` more on each side for the footprint of the glass's anisotropic read,
+        // within the level's part of the work rectangle and the zeros copied past it.
+        let margin = MIRROR_MARGIN as f32;
+        let span = |m: u32| -> [u32; 4] {
+            let s = (1u32 << m) as f32;
+            let (size_x, size_y) = sizes[m as usize];
+            let hx = ((work.0 + MIRROR_MARGIN).div_ceil(1 << m) + MIRROR_MARGIN).min(size_x);
+            let hy = ((work.1 + MIRROR_MARGIN).div_ceil(1 << m) + MIRROR_MARGIN).min(size_y);
+            let x1 = (((region.max.x / s).ceil() + margin).max(0.0) as u32).min(hx);
+            let y1 = (((region.max.y / s).ceil() + margin).max(0.0) as u32).min(hy);
+            let x0 = (((region.min.x / s).floor() - margin).max(0.0) as u32).min(x1);
+            let y0 = (((region.min.y / s).floor() - margin).max(0.0) as u32).min(y1);
+            [x0, y0, x1, y1]
+        };
         for m in 1..BACKDROP_MIPS {
             let from = if m == 1 { V::Backdrop } else { V::BMip(m - 1) };
-            let to = V::BMip(m);
             let (src, dst) = (sizes[m as usize - 1], sizes[m as usize]);
-            // The source level's written texels, and this level's (never past its own size).
-            let valid = (
-                work.0.div_ceil(1 << (m - 1)).min(src.0),
-                work.1.div_ceil(1 << (m - 1)).min(src.1),
-            );
-            let vp = (work.0.div_ceil(1 << m).min(dst.0), work.1.div_ceil(1 << m).min(dst.1));
+            // The source texels this pass may read: the full level's work rectangle and the zeros
+            // copied past it, a mip's span written last.
+            let [sx0, sy0, sx1, sy1] = if m == 1 {
+                [
+                    0,
+                    0,
+                    (work.0 + MIRROR_MARGIN).min(src.0),
+                    (work.1 + MIRROR_MARGIN).min(src.1),
+                ]
+            } else {
+                span(m - 1)
+            };
+            let [x0, y0, x1, y1] = span(m);
+            if x1 <= x0 || y1 <= y0 || sx1 <= sx0 || sy1 <= sy0 {
+                break;
+            }
+            let (src_w, src_h) = (src.0.max(1) as f32, src.1.max(1) as f32);
             let params = PostParams {
-                src_texel: [1.0 / src.0.max(1) as f32, 1.0 / src.1.max(1) as f32],
-                src_max: [
-                    (valid.0 as f32 - 0.5) / src.0.max(1) as f32,
-                    (valid.1 as f32 - 0.5) / src.1.max(1) as f32,
-                ],
+                src_texel: [1.0 / src_w, 1.0 / src_h],
+                src_min: [(sx0 as f32 + 0.5) / src_w, (sy0 as f32 + 0.5) / src_h],
+                src_max: [(sx1 as f32 - 0.5) / src_w, (sy1 as f32 - 0.5) / src_h],
                 dst_texel: [1.0 / dst.0.max(1) as f32, 1.0 / dst.1.max(1) as f32],
                 ..zero_params()
             };
@@ -1251,12 +1298,12 @@ impl Renderer {
                 PostPipe::Down,
                 from,
                 from,
-                to,
-                vp,
-                true,
+                V::BMip(m),
+                dst,
+                false,
                 params,
                 post_base,
-                None,
+                Some([x0, y0, x1 - x0, y1 - y0]),
             );
         }
     }
@@ -1469,6 +1516,8 @@ impl Renderer {
             world_valid: if self.world.is_some() { 1.0 } else { 0.0 },
             world_origin: [world_rect.min.x, world_rect.min.y],
             world_size: [world_rect.width().max(1.0), world_rect.height().max(1.0)],
+            mirror_min: [0.0; 2],
+            mirror_max: [0.0; 2],
         };
         self.globals.clear();
         self.post.clear();
@@ -1482,6 +1531,10 @@ impl Renderer {
                 } else {
                     -1.0
                 };
+                if let Some(r) = mirror_region(seg.mirror, (wx, wy), (ww, wh)) {
+                    g.mirror_min = [r.min.x, r.min.y];
+                    g.mirror_max = [r.max.x, r.max.y];
+                }
             }
             self.globals.push(g);
         }
@@ -1570,19 +1623,24 @@ impl Renderer {
             if let Some(sigma) = seg.backdrop_px {
                 let level = blur_level(sigma);
                 if scene_cleared {
+                    let mirror = mirror_region(seg.mirror, (wx, wy), (ww, wh));
                     if let Some(t) = self.targets.as_ref() {
+                        // Glass that mirrors the plane reads a little past the work rectangle
+                        // (`MIRROR_MARGIN`): copy the scene's cleared texels there too, so it reads
+                        // zeros, never a texel left from an earlier frame.
+                        let past = if mirror.is_some() { MIRROR_MARGIN } else { 0 };
                         encoder.copy_texture_to_texture(
                             texel_copy(&t.scene.texture_ref),
                             texel_copy(&t.backdrop.texture_ref),
                             wgpu::Extent3d {
-                                width: ww,
-                                height: wh,
+                                width: (ww + past).min(t.cap.0),
+                                height: (wh + past).min(t.cap.1),
                                 depth_or_array_layers: 1,
                             },
                         );
                     }
-                    if seg.mirror {
-                        self.backdrop_mips(device, encoder, &mut stats, (ww, wh), offs.post);
+                    if let Some(region) = mirror {
+                        self.backdrop_mips(device, encoder, &mut stats, (ww, wh), region, offs.post);
                     }
                     if sigma >= MIN_FROST_PX {
                         self.blur_chain(
@@ -1609,7 +1667,11 @@ impl Renderer {
                         &[]
                     };
                     // The full level always; the mips too when this layer's glass mirrors them.
-                    let levels = if seg.mirror { t.backdrop.mips.len() } else { 1 };
+                    let levels = if seg.mirror.is_empty() {
+                        1
+                    } else {
+                        t.backdrop.mips.len()
+                    };
                     for view in t.backdrop.mips.iter().take(levels).chain(frosted) {
                         drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("fh6-kit clear backdrop"),
@@ -2003,6 +2065,21 @@ fn texel_copy(texture: &wgpu::Texture) -> wgpu::TexelCopyTextureInfo<'_> {
     }
 }
 
+/// Where the backdrop's mips are built for a glass layer, in work pixels: the layer's optical
+/// glass `mirror` (target pixels) and `MIRROR_REACH` round it, within the work rectangle at
+/// `origin` of size `work`. `None` when the layer has no such glass there.
+fn mirror_region(mirror: Rect, origin: (u32, u32), work: (u32, u32)) -> Option<Rect> {
+    if mirror.is_empty() {
+        return None;
+    }
+    let (ox, oy) = (origin.0 as f32, origin.1 as f32);
+    let local = Rect::from_xywh(mirror.min.x - ox, mirror.min.y - oy, mirror.width(), mirror.height());
+    let r = local
+        .expand(MIRROR_REACH)
+        .intersect(&Rect::from_xywh(0.0, 0.0, work.0 as f32, work.1 as f32));
+    (!r.is_empty()).then_some(r)
+}
+
 /// Pyramid level (1 = half resolution) at which a Gaussian of `sigma_px` is blurred with a
 /// sigma of at most ~2 texels.
 fn blur_level(sigma_px: f32) -> u32 {
@@ -2251,16 +2328,6 @@ mod tests {
         assert_eq!(blur_level(8.0), 2);
         assert_eq!(blur_level(30.0), 4);
         assert_eq!(blur_level(1000.0), PYRAMID_LEVELS);
-    }
-
-    #[test]
-    fn the_shader_reads_every_backdrop_mip_and_no_more() {
-        // `plane_filtered` in shape.wgsl clamps its level to the backdrop's top mip.
-        let line = format!("const BACKDROP_TOP_LOD: f32 = {}.0;", BACKDROP_MIPS - 1);
-        assert!(
-            include_str!("shaders/shape.wgsl").contains(&line),
-            "shape.wgsl must declare `{line}` to match BACKDROP_MIPS"
-        );
     }
 
     #[test]

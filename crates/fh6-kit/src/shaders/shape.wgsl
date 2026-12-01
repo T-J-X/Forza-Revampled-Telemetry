@@ -63,6 +63,10 @@ struct Globals {
     world_valid: f32,
     world_origin: vec2<f32>,
     world_size: vec2<f32>,
+    // Where the backdrop's mips hold the plane a glass layer mirrors (work pixels): its optical
+    // glass and 256 px round it (renderer.rs `mirror_region`).
+    mirror_min: vec2<f32>,
+    mirror_max: vec2<f32>,
 };
 
 struct Paint {
@@ -945,10 +949,6 @@ fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3
     return d / (1.0 + lam_l + lam_v);
 }
 
-// The backdrop's mip levels above the first (renderer.rs `BACKDROP_MIPS` - 1; a unit test there
-// keeps the two equal).
-const BACKDROP_TOP_LOD: f32 = 6.0;
-
 // Section 7, the plane under the piece: how far out (device pixels) the view ray mirrored at
 // inset `s` (local units) meets the plane, D = (h + b) px |r_xy| / -r_z, on the profile of
 // section 2 with rise `rise`, bevel `bevel`, base `base` and exponent `k` (no waves; optics.rs
@@ -965,25 +965,29 @@ fn plane_reach(s: f32, rise: f32, bevel: f32, base: f32, k: f32, px: f32) -> f32
 }
 
 // Section 7, the plane under the piece: the backdrop averaged over a pixel's footprint there,
-// the parallelogram with edges `fa` and `fb` (device pixels) round `hit` (target pixels). Eight
-// taps along the longer edge, each a trilinear read of the backdrop's mip chain at the level
-// that the shorter edge, or an eighth of the longer, needs. Nothing is drawn outside the work
-// rectangle, so a tap there reads zero; inside, a tap is kept on texels its levels have written.
+// the parallelogram with edges `fa` and `fb` (device pixels) round `hit` (target pixels): one
+// anisotropic read of the backdrop's mip chain, which takes up to 16 trilinear samples along the
+// longer edge at the level the shorter edge needs (a hand-written loop of taps cost more, and its
+// registers slowed every shape the shader draws). Nothing is drawn outside the work rectangle, so
+// a hit there reads zero. The mips hold only the layer's glass and 256 px round it
+// (`g.mirror_min`, `g.mirror_max`, with a margin for the footprint): a hit further out reads the
+// region's nearest edge, which only the sliver of a bevel just past 45 deg reaches, where a pixel
+// mirrors hundreds of pixels. There each edge is capped at 256 px and the shorter at 16 px, so
+// the read stays on the chain's five levels with no gaps between its samples: the 256 px round
+// the hit stand for the rest of the strip.
 fn plane_filtered(hit: vec2<f32>, fa: vec2<f32>, fb: vec2<f32>) -> vec4<f32> {
+    let at = hit - g.work_origin;
+    if (any(at < vec2<f32>(0.0)) || any(at > g.work_size)) {
+        return vec4<f32>(0.0);
+    }
+    let c = clamp(at, g.mirror_min, max(g.mirror_max, g.mirror_min));
     let la = length(fa);
     let lb = length(fb);
-    let major = select(fb, fa, la >= lb);
-    let lod = clamp(log2(max(max(min(la, lb), max(la, lb) * 0.125), 1.0)), 0.0, BACKDROP_TOP_LOD);
-    let edge = vec2<f32>(0.5 * exp2(ceil(lod)));
-    let hi = max(g.work_size - edge, edge);
-    var sum = vec4<f32>(0.0);
-    for (var i = 0; i < 8; i = i + 1) {
-        let at = hit - g.work_origin + major * ((f32(i) + 0.5) * 0.125 - 0.5);
-        if (all(at >= vec2<f32>(0.0)) && all(at <= g.work_size)) {
-            sum = sum + textureSampleLevel(backdrop, samp, clamp(at, edge, hi) / g.cap_size, lod);
-        }
-    }
-    return sum * 0.125;
+    let ca = min(la, select(256.0, 16.0, la < lb));
+    let cb = min(lb, select(256.0, 16.0, lb <= la));
+    let ga = fa * (ca / max(la, 1e-6));
+    let gb = fb * (cb / max(lb, 1e-6));
+    return textureSampleGrad(backdrop, samp_aniso, c / g.cap_size, ga / g.cap_size, gb / g.cap_size);
 }
 
 fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
