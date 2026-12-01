@@ -19,3 +19,16 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters rattrapante_sector
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster RattrapanteSector --stats
 ```
 `preview-export --cluster` writes `mockups/RattrapanteSector/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-hypercar, 2026-12-01)
+Page `07 · RattrapanteSector` (`aafb1b1d-d2ca-802d-8009-07f44fed709f`) in the master file. Board v1 follows the step-1 design input (`RESEARCH.md`, "Step 1 completed ahead"): the 110° fan, coaxial main and split hands, and the clamp-and-column-wheel band.
+
+| Board | Cockpit | Hood |
+|---|---|---|
+| 01 idle | `aafb1b1d-d2ca-802d-8009-07f451d10bf9` | `aafb1b1d-d2ca-802d-8009-07f466c865bc` |
+| 02 mid cruise | `aafb1b1d-d2ca-802d-8009-07f4538124d5` | `aafb1b1d-d2ca-802d-8009-07f467f8462e` |
+| 03 redline strobe | `aafb1b1d-d2ca-802d-8009-07f455108968` | `aafb1b1d-d2ca-802d-8009-07f4695d0990` |
+| 04 catch-up after an upshift (drift-braking slot) | `aafb1b1d-d2ca-802d-8009-07f456a27bdc` | `aafb1b1d-d2ca-802d-8009-07f46a758322` |
+| Notes | `aafb1b1d-d2ca-802d-8009-07f46a8ad2ec` | |
+
+The board's vector source (`gen.mjs`), its 4K renders and 1:1 envelope crops are in `D:\FH6\dashes\rattrapante_sector\boards\v1\`.

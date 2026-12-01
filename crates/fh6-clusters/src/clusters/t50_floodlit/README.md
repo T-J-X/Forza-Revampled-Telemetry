@@ -19,3 +19,16 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters t50_floodlit
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster T50Floodlit --stats
 ```
 `preview-export --cluster` writes `mockups/T50Floodlit/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-hypercar, 2026-12-01)
+Page `07 · T50Floodlit` (`aafb1b1d-d2ca-802d-8009-07f1f044fdf7`) in the master file. Board v1: one floodlit tube rev counter between two low panes, after the T.50's real dial (step 1 is in `RESEARCH.md`, "Step 1 completed ahead").
+
+| Board | ID |
+|---|---|
+| Render, cockpit, 01 idle | `aafb1b1d-d2ca-802d-8009-07f1f1ee6144` |
+| Render, cockpit, 02 mid cruise | `aafb1b1d-d2ca-802d-8009-07f1f318c6b8` |
+| Render, cockpit, 03 redline strobe | `aafb1b1d-d2ca-802d-8009-07f1f4847281` |
+| Render, cockpit, 04 drift braking | `aafb1b1d-d2ca-802d-8009-07f1f6450d21` |
+| Notes (layout, light and shadow, departures) | `aafb1b1d-d2ca-802d-8009-07f1f659cd98` |
+
+The board's vector source (`gen.mjs`), its 4K renders and 1:1 envelope crops are in `D:\FH6\dashes\t50_floodlit\boards\v1\`.
