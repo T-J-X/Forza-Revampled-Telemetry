@@ -31,7 +31,10 @@ pub const fn default_for(theme: ClusterTheme) -> Option<bool> {
         ClusterTheme::AmgMbuxSuperscreen
         | ClusterTheme::AmgMbuxSupersport
         | ClusterTheme::AmgMbuxTrackPace
-        | ClusterTheme::AmgMbuxClassic => Some(false),
+        | ClusterTheme::AmgMbuxClassic
+        // The AMG ONE's free-standing display has a thin metal frame; the dash floats on
+        // black by default like every AMG dash (docs/DESIGN_BAR.md §2).
+        | ClusterTheme::AmgOneF1 => Some(false),
         // The carbon wheel face round the screen.
         ClusterTheme::ValkyrieLmp1 => Some(true),
         _ => None,
