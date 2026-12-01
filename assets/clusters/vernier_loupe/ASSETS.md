@@ -10,7 +10,7 @@ Built by `cargo run --release -p asset-forge -- --lane cloud build --set vernier
 
 ## 1:1 vetting (seed 31019, 2026-11-30)
 
-- Plate, `visual-review crop` at 1x and 2x: the centre seam (u = 0.5) and the wrap show no seam; the old sign region and both bench walls carry no readable lettering, sign or placard (SDXL leaves glyph-like box textures on the benches, unreadable at 1:1, and the map shows the plate at radiance 0.12 behind a 6 px soften). The ceiling panels stay bright in the plate itself; at 0.12 they read as dim reflections only.
+- Plate, `visual-review crop` at 1x and 2x: the wrap shows no seam; the centre (u = 0.5) shows a straight vertical break in the floor tones and the bright bottom band (plate x 2048, y 1340 to 2048; found by the closing audit, 2026-12-01: the seam repaint does not reach the floor; at radiance 0.12 behind a 6 px soften it was not seen in the renders, and a wider repaint mask is a recipe follow-up); the old sign region and both bench walls carry no readable lettering, sign or placard (SDXL leaves glyph-like box textures on the benches, unreadable at 1:1, and the map shows the plate at radiance 0.12 behind a 6 px soften). The ceiling panels stay bright in the plate itself; at 0.12 they read as dim reflections only.
 - Environment map: no seam at the octahedral folds; the ring lamp is one closed even circle at radiance [1.3, 1.2, 1.05]; black within 44° of the viewer.
 - Not recorded by the build: whether the SDXL refiner was installed on the pod (the job uses it when present), and a tile seam score (`studio::panorama` prints none).
 

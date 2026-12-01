@@ -23,7 +23,7 @@
 //! | Vernier | 11 lines on the loupe's carriage | the first whole division clear of the rim, right (left near the end), above the rail | 9 main divisions | – | rank 4: the tens of rpm (the lit coincident line) |
 //! | Loupe | disc | (rpm, −206) [(rpm, −126)] | R 64 [52] | `Profile::magnifier(R, 2.5)`, swelling to ×n² at the shift point | rank 3: the fine reading, lit only within its field |
 //! | Gear lens | disc | (0, 55) [(0, 60)] | r 180 [118] | `Profile::magnifier(r, 1.18 [1.12])` | rank 1: the gear, cap 146 [112] |
-//! | Speed bar | rounded rect, corner 16 | (−460, 55) [(−440, 50)] | 440 × 150 [360 × 120] | half rod, ×1.15 vertical | rank 2: speed, cap 76 [60] (read 87 [69] tall), ghost 8s, and its unit |
+//! | Speed bar | rounded rect, corner 16 | (−460, 55) [(−440, 50)] | 440 × 150 [360 × 120] | half rod, ×1.15 vertical | rank 2: speed, cap 76 [60] (read 87 [69] tall) and its unit, no ghost cells |
 //! | G zone | lattice | (470, 55) [(460, 50)] | 380 × 150 [340 × 130], pitch 24 | – | rank 4: the dots, ≤ 20% luminance; the "G" label |
 //! | G-lens | disc | over the lattice, at the felt force | R 60 [50] | `Profile::magnifier(R, 1.25..2.0)` by load | rank 4: load as dot size; its rim light steps with tyre slip |
 //! | Foot row | text | y 195 [50, outside the speed and G zones] | – | – | rank 4: the rpm to the nearest 10; rank 5: the logo or custom name |
@@ -60,11 +60,11 @@ use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::TAU;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
-use fh6_kit::optics::{absorption_coefficient, moving_lens_smear, Profile};
+use fh6_kit::optics::{absorption_coefficient, moving_lens_smear, normal_reflectance, Profile};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Hysteresis, ImageId,
-    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, RingLight, Shape, Signals, Spring, Strobe,
-    TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Hysteresis, ImageId, LayerOptions,
+    Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, RingLight, Shape, Signals, Spring, Strobe, TextStyle,
+    Tokens, Tween, VAlign, Vec2, View,
 };
 
 /// The 13 cabochon pods (catalog brief).
@@ -102,27 +102,35 @@ const WHIP_RPM: f32 = 400.0;
 /// Air (px) between the loupe's rim and the vernier plate, which starts a whole number of main
 /// divisions from the index (a shift by whole divisions leaves the coincident line unchanged).
 const VERNIER_CLEAR: f32 = 6.0;
-/// Micro print: the hundreds digit under every 100 rpm tick, too fine to read at 1× (cap 7 px,
-/// at `MICRO_LUMA`), legible through the loupe (×2.5: cap 17.5 px), whose window frames the
-/// current one. `MICRO_DY` below the rail.
-const MICRO_CAP: f32 = 7.0;
+/// Micro print: rpm / 100 under every 100 rpm tick ("50 51 52", like a caliper's main scale),
+/// too fine to read at 1× (cap 7 px, at `MICRO_LUMA`), legible through the loupe (×2.5: cap
+/// 17.5 px), whose window frames the current reading. `MICRO_DY` below the rail. Where the
+/// divisions are closer than `MICRO_PAIR_PX` (a limiter above about 9,500 rpm) only the hundreds
+/// digit is printed, so neighbours never touch.
+const MICRO_CAP: f32 = 7.1;
 const MICRO_DY: f32 = 16.0;
 const MICRO_LUMA: f32 = 0.10;
+const MICRO_PAIR_PX: f32 = 12.5;
+/// Where the loupe's limiter ring and upshift glint land through the glass, as a share of R.
+const RING_IMAGE: f32 = 0.80;
+/// Air (px) between the G-lens's outline and its slip ring (caution 3 px, warning 6 px).
+const SLIP_RING_GAP: f32 = 4.0;
 /// The share of a lens's radius its lit window fills: the image of the lit content ends at
 /// 0.70 R, just inside the ring lamp's circle (0.72 R on the loupe), which frames it like the
 /// Cyclops's rim frames the date; the edge beyond mirrors the black behind the screen.
 const FIELD_SHARE: f32 = 0.70;
-/// The bar magnifier over the speed: a half rod that magnifies the vertical only, as low as
-/// keeps the digits inside its 22° clear zone (`the_speed_sits_inside_its_rod_clear_zone`).
-const SPEED_M: f32 = 1.15;
-const SPEED_CORNER: f32 = 16.0;
-/// The ghost 8s of the speed's empty cells (luminance on black).
-const GHOST_LUMA: f32 = 0.05;
+/// The speed's glass bar: a rounded rectangle (corner `SPEED_CORNER` of its height) with a flat
+/// top and a rounded bevel (`SPEED_BEVEL` of its height) no wider than the corner, so the
+/// bevel is one smooth band all round and the outline's mitre lines (its medial axis, where
+/// the slope would fold) lie on the flat top, where they cannot show. The first build's
+/// half-rod dome (×1.15 vertical) folded along those lines into four mitred facets that read
+/// as a bevelled frame (closing review: cold reviewer, design critique, category orchestrator).
+const SPEED_CORNER: f32 = 0.27;
+const SPEED_BEVEL: f32 = 0.24;
+const SPEED_RISE: f32 = 0.16;
 /// The shift colour's level on the pods: the violet is darker than the stage colours, so it
 /// is driven harder to stay the brightest state of the strip.
 const SHIFT_GAIN: f32 = 1.5;
-/// The pods' bloom (threshold, intensity), shorter than the tokens' 0.7 / 0.8.
-const POD_BLOOM: (f32, f32) = (0.8, 0.3);
 /// A pause of more than this (s) between two updates means the dash was hidden (menu, pause,
 /// OSD): it comes back with the gear and the loupe snapped to the data.
 const REAPPEAR_S: f32 = 0.25;
@@ -397,8 +405,31 @@ fn vernier_start(c_x: f32, s: f32, rail_half: f32, r: f32) -> f32 {
 
 /// The rise of a half rod `half` wide (its half height) that magnifies the vertical `m` times:
 /// the contact-magnifier law across the rod (`Profile::magnifier`).
-fn rod_rise(half: f32, m: f32, n: f32) -> f32 {
-    Profile::magnifier(half.max(1.0), m, n).map_or(half * 0.5, |p| p.thickness)
+/// The micro print's three styles in `ink`: the thousands ending at the tick, the hundreds
+/// starting at it, and the hundreds alone centred on it.
+fn micro_styles(micro: &TextStyle, ink: Color) -> [TextStyle; 3] {
+    [
+        micro.paint(ink).align(Align::Right, VAlign::CapMiddle),
+        micro.paint(ink).align(Align::Left, VAlign::CapMiddle),
+        micro.paint(ink).align(Align::Center, VAlign::CapMiddle),
+    ]
+}
+
+/// One micro print label at `at` for `rpm`: rpm / 100 ("52") when `pair`, else its hundreds
+/// digit alone. Strings come from `NUMERALS` (no allocation).
+fn micro_print(p: &mut Painter<'_>, at: Vec2, rpm: u32, pair: bool, styles: &[TextStyle; 3]) {
+    let hundreds = NUMERALS.get(((rpm / 100) % 10) as usize).copied();
+    let thousands = NUMERALS.get((rpm / 1000) as usize).copied();
+    match (pair, thousands, hundreds) {
+        (true, Some(t), Some(h)) => {
+            p.text(at, t, &styles[0]);
+            p.text(at, h, &styles[1]);
+        }
+        (_, _, Some(h)) => {
+            p.text(at, h, &styles[2]);
+        }
+        _ => {}
+    }
 }
 
 /// `ink` dimmed by its light so it shows at most `luma` on black, coverage kept.
@@ -631,8 +662,15 @@ fn load_environment(setup: &mut Setup<'_>) -> Option<ImageId> {
 
 /// The ring lamp of the baked studio, for the analytic fallback: 14° above the screen (76° off
 /// the view axis), 2.5° wide, warm white (`recipes/vernier_loupe.rs`).
+/// The recipe's jeweller's ring lamp (`tools/asset-forge/src/recipes/vernier_loupe.rs`:
+/// `LAMP_ELEV_DEG` 14° above the screen, so 76° off the view axis, `LAMP_WIDTH_DEG` 2.5° wide,
+/// `LAMP_RADIANCE`): keep both in step.
+const LAMP_OFF_AXIS_DEG: f32 = 90.0 - 14.0;
+const LAMP_WIDTH_DEG: f32 = 2.5;
+const LAMP_RADIANCE: [f32; 3] = [1.3, 1.2, 1.05];
+
 fn ring_lamp() -> RingLight {
-    RingLight::new(deg(76.0), deg(2.5), [1.3, 1.2, 1.05])
+    RingLight::new(deg(LAMP_OFF_AXIS_DEG), deg(LAMP_WIDTH_DEG), LAMP_RADIANCE)
 }
 
 impl VernierLoupe {
@@ -943,10 +981,18 @@ impl VernierLoupe {
     fn draw_rail(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let max = self.sig.max_rpm.max(1.0);
+        let c = self.loupe_center(g);
         let scale_ink = dim_to(roles.ink, SCALE_LUMA);
         let y = g.rail_y;
+        // The hairline runs on one loupe radius past the limiter, as a caliper's beam runs past
+        // its last graduation: on the limiter the loupe still sits on the rail, not off its end.
         p.fill(
-            &Shape::rect(Rect::from_xywh(-g.rail_half, y - 1.0, 2.0 * g.rail_half, 2.0)),
+            &Shape::rect(Rect::from_xywh(
+                -g.rail_half,
+                y - 1.0,
+                2.0 * g.rail_half + g.loupe_r,
+                2.0,
+            )),
             scale_ink,
         );
         let s = g.division(max);
@@ -973,7 +1019,10 @@ impl VernierLoupe {
             };
             p.fill(&Shape::rect(Rect::from_xywh(x - w * 0.5, y, w, len)), scale_ink);
             let k = (rpm / MAJOR_RPM) as usize;
-            if major && rpm > 0 && k.is_multiple_of(label_every) {
+            // A numeral the loupe's black core would cut is left out: under the lens the micro
+            // print carries the reading ("52"), never a sliver of the "5".
+            let under_loupe = (x - c.x).abs() < g.loupe_r + MIN_CAP * 0.7;
+            if major && rpm > 0 && k.is_multiple_of(label_every) && !under_loupe {
                 if let Some(text) = NUMERALS.get(k) {
                     p.text(vec2(x, g.numeral_y), text, &numeral);
                 }
@@ -1000,7 +1049,6 @@ impl VernierLoupe {
         }
         // The fill: the coarse reading, up to the loupe's outline (inside it the lens shows the
         // lit scale instead, so the step at the rim is clean).
-        let c = self.loupe_center(g);
         let fx = (c.x - g.loupe_r).min(g.rail_half);
         if fx + g.rail_half >= 1.0 {
             let over = self.strip.over_shift();
@@ -1068,20 +1116,25 @@ impl VernierLoupe {
         // The micro print exists only under the loupe's footprint: at 1x it is too fine to read
         // (cap 7 px at `MICRO_LUMA`), so it is drawn only where the lens can image it.
         let micro = TextStyle::new(self.faces.scale, MICRO_CAP).align(Align::Center, VAlign::CapMiddle);
-        let micro_dim = micro.paint(dim_to(pal.roles.ink, MICRO_LUMA));
         let first = (((c.x - r) + g.rail_half) / s).floor().max(0.0) as u32;
         let last = (((c.x + r) + g.rail_half) / s).ceil().max(0.0) as u32;
-        let digit = |rpm: u32| NUMERALS.get(((rpm / 100) % 10) as usize).copied();
+        // rpm / 100 as the thousands (right-aligned) and the hundreds (left-aligned) about the
+        // tick, or the hundreds alone where the divisions are too close for two digits.
+        let pair = s >= MICRO_PAIR_PX;
+        // Read like a caliper: the main-scale label at or below the index is the reading
+        // ("86" at 8,680, with the vernier giving the 80), so only that one is lit; its
+        // neighbours stay at the dim print, off the fold where they would blur and double.
+        let reading = ((self.carriage.value().max(0.0) / TICK_RPM).floor() as u32) * TICK_RPM as u32;
+        let dim_ink = dim_to(pal.roles.ink, MICRO_LUMA);
+        let dim_styles = micro_styles(&micro, dim_ink);
         for i in first..=last.min(MAX_TICKS) {
             let rpm = i * TICK_RPM as u32;
             if rpm as f32 > max {
                 break;
             }
             let x = g.rail_x(rpm as f32, max);
-            if !rpm.is_multiple_of(MAJOR_RPM) && (x - c.x).abs() <= r {
-                if let Some(d) = digit(rpm) {
-                    p.text(vec2(x, micro_y), d, &micro_dim);
-                }
+            if (x - c.x).abs() <= r {
+                micro_print(p, vec2(x, micro_y), rpm, pair, &dim_styles);
             }
         }
         p.scoped(|p| {
@@ -1093,7 +1146,7 @@ impl VernierLoupe {
                     (tap as f32 - 1.0) * content * 0.5
                 };
                 let ink = primary.intensity(level);
-                let micro_lit = micro.paint(ink);
+                let lit_styles = micro_styles(&micro, ink);
                 // The rail line within the field.
                 let hw = half_at(g.rail_y - c.y);
                 if hw >= 1.0 {
@@ -1129,10 +1182,8 @@ impl VernierLoupe {
                         );
                     }
                     let reach = vec2(ox, (micro_y - c.y).abs() + MICRO_CAP * 0.5).length();
-                    if !rpm.is_multiple_of(MAJOR_RPM) && reach < rho {
-                        if let Some(d) = digit(rpm) {
-                            p.text(vec2(x, micro_y), d, &micro_lit);
-                        }
+                    if reach < rho && rpm == reading {
+                        micro_print(p, vec2(x, micro_y), rpm, pair, &lit_styles);
                     }
                 }
             }
@@ -1142,22 +1193,14 @@ impl VernierLoupe {
     /// Rank 1: the light under each pod (`common::ShiftLights` owns the stages, the order and
     /// the strobe). An unlit pod is clear glass over black.
     fn draw_pods(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        // A short bloom: the row sits 24 px under the envelope's top, so its glow must die within
-        // the 40 px margin above it.
-        let short = LayerOptions {
-            bloom: Some(Bloom {
-                threshold: POD_BLOOM.0,
-                intensity: POD_BLOOM.1,
-            }),
-            ..LayerOptions::default()
-        };
-        p.layer(short, |p| {
-            for i in 0..PODS {
-                if let Some(color) = self.strip.light(i, pal) {
-                    p.fill(&Shape::circle(g.pod_center(i), (g.pod_r - 1.0).max(1.0)), color);
-                }
+        // No bloom: the row sits 24 px under the envelope's top, and even a short glow left
+        // faint light past the envelope's 40 px margin (stretch, closing review). The glass's
+        // own caustic and rim carry the light.
+        for i in 0..PODS {
+            if let Some(color) = self.strip.light(i, pal) {
+                p.fill(&Shape::circle(g.pod_center(i), (g.pod_r - 1.0).max(1.0)), color);
             }
-        });
+        }
     }
 
     /// Light under the rims, which the glass bends: the loupe's steady shift ring on the
@@ -1165,14 +1208,15 @@ impl VernierLoupe {
     /// at each step, so the step is not told by colour alone).
     fn draw_rim_lights(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let c = self.loupe_center(g);
-        // Drawn in the content plane at the radius whose image lands just under the rim (0.86 R
-        // through the glass, before the swell's fold at 0.90 R), 1 px: a thin line, not a cap.
-        let ring_r = g.loupe_r * 0.86 / self.loupe_m().max(1.0);
+        // Drawn in the content plane at the radius whose image lands at `RING_IMAGE` R through
+        // the glass, in the even part of the field well inside the swell's fold at 0.90 R (nearer
+        // the fold a 1 px line breaks into dots), 1 px: a thin line, not a cap.
+        let ring_r = g.loupe_r * RING_IMAGE / self.loupe_m().max(1.0);
         let heat = self.cue.level();
         if heat > 0.01 {
-            p.layer(LayerOptions::bloom(), |p| {
-                p.fill(&Shape::ring(c, ring_r, 1.0), pal.shift.intensity(heat));
-            });
+            // No bloom: at the rail's end on the hood its halo reached past the envelope's
+            // margin (stretch, closing review); the lens spreads the line enough.
+            p.fill(&Shape::ring(c, ring_r, 1.0), pal.shift.intensity(heat));
         }
         if self.glint.running() {
             let k = self.glint.progress();
@@ -1191,13 +1235,15 @@ impl VernierLoupe {
             } else {
                 (pal.roles.caution, 3.0)
             };
-            p.fill(&Shape::ring(gc, g.g_r * 0.88, width), color);
+            // Just outside the G-lens, on black: under the glass the lens would image the ring
+            // as a 1 px line and lose the width that tells caution from warning (colour alone).
+            p.fill(&Shape::ring(gc, g.g_r + SLIP_RING_GAP + width * 0.5, width), color);
         }
     }
 
     /// Rank 1 and 2: the gear under its Cyclops lens (a two-character gear is drawn smaller so
     /// it stays in the clear zone) and the speed with its unit under the bar magnifier, centred on
-    /// the bar with ghost 8s in its empty cells.
+    /// the bar (no ghost cells: at a glance they read as digits).
     fn draw_gear_and_speed(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let two = self.gear.gear().label().len() > 1;
@@ -1210,7 +1256,11 @@ impl VernierLoupe {
                 self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
             });
         }
-        let label_ink = dim_to(roles.ink, STATIC_LUMA);
+        // The unit sits under the bar's glass, whose top face passes (1 − R₀) of its light (the
+        // pilot's `static_ink`): drawn that much brighter, it shows at the static cap, not 4.4:1
+        // under it. (Two faces, (1 − R₀)², measured 0.202, just over the cap.)
+        let through = (1.0 - normal_reflectance(self.clear.ior[1])).max(0.5);
+        let label_ink = dim_to(roles.ink, STATIC_LUMA / through);
         let sc = g.speed_rect().center();
         let unit = TextStyle::new(self.faces.label, self.label_cap)
             .paint(label_ink)
@@ -1227,7 +1277,7 @@ impl VernierLoupe {
             self.speed.value(),
             3,
             &digits,
-            Some(dim_to(roles.ink, GHOST_LUMA).into()),
+            None,
         );
         p.text(
             vec2(field.max.x + gap, sc.y + g.speed_cap * 0.5),
@@ -1248,11 +1298,11 @@ impl VernierLoupe {
         let rows = ((zone.height() / PITCH).floor() as i32).max(1);
         let x0 = zone.center().x - (cols - 1) as f32 * PITCH * 0.5;
         let y0 = zone.center().y - (rows - 1) as f32 * PITCH * 0.5;
+        let field = field_radius(g.g_r, self.g_m());
         for j in 0..rows {
             for i in 0..cols {
                 let at = vec2(x0 + i as f32 * PITCH, y0 + j as f32 * PITCH);
                 // Lit by how deep the dot sits in the lens's field (no on/off step as it moves).
-                let field = field_radius(g.g_r, self.g_m());
                 let d = (at - gc).length();
                 let w = ((field + 4.0 - d) / 8.0).clamp(0.0, 1.0);
                 let w = w * w * (3.0 - 2.0 * w);
@@ -1286,8 +1336,8 @@ impl VernierLoupe {
         let pods = if fused { &pods[..] } else { &pods[..PODS] };
         let loupe = [lens(self.loupe_center(g), g.loupe_r, self.loupe_m(), n)];
         let gear = [lens(g.gear, g.gear_r, g.gear_m, n)];
-        let half = g.speed_size.y * 0.5;
-        let speed = [Piece::round_rect(g.speed_rect(), SPEED_CORNER).dome(rod_rise(half, SPEED_M, n), 0.0)];
+        let h = g.speed_size.y;
+        let speed = [Piece::round_rect(g.speed_rect(), h * SPEED_CORNER).section(h * SPEED_RISE, h * SPEED_BEVEL, 0.0)];
         let g_lens = [lens(self.g_center(g), g.g_r, self.g_m(), n)];
         p.layer(LayerOptions::glass(0.0), |p| {
             p.fill(
@@ -1330,7 +1380,10 @@ impl VernierLoupe {
         let units = rpm_style
             .paint(dim_to(roles.ink, STATIC_LUMA))
             .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(right - cell * 0.5, g.rpm_at.y), "0", &units);
+        // Under 10 rpm the tens cell already shows the one "0"; a second would read "00".
+        if self.rpm_shown >= 10 {
+            p.text(vec2(right - cell * 0.5, g.rpm_at.y), "0", &units);
+        }
         p.text(vec2(right + 10.0, g.rpm_at.y + self.rpm_cap * 0.5), "RPM", &label);
         let style = LogoStyle {
             tint: open_ink,

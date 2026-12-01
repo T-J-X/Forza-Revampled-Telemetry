@@ -279,25 +279,23 @@ fn the_rail_maps_zero_to_max_and_survives_odd_cars() {
 }
 
 #[test]
-fn the_speed_sits_inside_its_rod_clear_zone() {
-    // The bar magnifier is a half rod: across it, the contact-magnifier section of its half
-    // height. The digits (cap, magnified SPEED_M vertically) stay where its faces tilt under
-    // 22°, and the field and unit stay off the rounded ends (one half height from each end).
-    let n = n();
+fn the_speed_sits_on_its_bar_flat_top() {
+    // The bar's bevel is no wider than its corner, so the outline's mitre lines lie on the flat
+    // top and the bevel is one smooth band (no facets). The digits and the unit sit on the flat
+    // top, off the bevel all round.
+    const { assert!(SPEED_BEVEL <= SPEED_CORNER) };
     for g in VIEWS {
-        let half = g.speed_size.y * 0.5;
-        let profile = Profile::magnifier(half, SPEED_M, n).unwrap_or(FLAT);
-        assert!((rod_rise(half, SPEED_M, n) - profile.thickness).abs() < 1e-4);
-        let clear = clear_radius(&profile, half);
-        let seen = g.speed_cap * 0.5 * SPEED_M;
-        assert!(seen <= clear, "digits {seen} beyond the clear {clear}");
+        let h = g.speed_size.y;
+        let flat_half = h * 0.5 - h * SPEED_BEVEL;
+        assert!(
+            g.speed_cap * 0.5 <= flat_half,
+            "digits {} past the flat {flat_half}",
+            g.speed_cap * 0.5
+        );
         // Three tabular cells (about 0.89 cap each), the gap and a 60 px unit.
         let text = 3.0 * 0.89 * g.speed_cap + 0.09 * g.speed_cap + 60.0;
-        assert!(
-            text <= g.speed_size.x - 2.0 * half,
-            "{text} px on the flat of {}",
-            g.speed_size.x
-        );
+        let flat_w = g.speed_size.x - 2.0 * h * SPEED_BEVEL;
+        assert!(text <= flat_w, "{text} px on a flat of {flat_w}");
     }
 }
 
@@ -383,7 +381,7 @@ fn the_vernier_plate_stays_on_the_rail_and_off_the_loupe() {
 #[test]
 fn the_loupe_field_shows_the_micro_print_at_rest() {
     // At ×2.5 the field holds at least two hundreds digits beside the index: the micro print
-    // under the rail lies inside it, and its digits read at cap 17.5 px or more.
+    // under the rail lies inside it, and its digits read at cap 17.7 px or more (ISO 15008 at 0.9 m).
     for g in VIEWS {
         let rho = field_radius(g.loupe_r, LOUPE_M);
         let dy = (g.rail_y + MICRO_DY) - (g.rail_y + g.loupe_dy);
@@ -397,23 +395,19 @@ fn the_loupe_field_shows_the_micro_print_at_rest() {
     }
 }
 
-// Through the loupe at rest the micro print reads at cap 17.5 px or more.
-const _: () = assert!(MICRO_CAP * LOUPE_M >= 17.5);
+// Through the loupe at rest the micro print reads at cap 17.7 px or more (ISO 15008 at 0.9 m).
+const _: () = assert!(MICRO_CAP * LOUPE_M >= 17.7);
 
 #[test]
 fn the_parts_that_never_change_stay_under_the_static_cap() {
     // Labels, units, the rail numerals, the readout's units digit: at most 20% relative
     // luminance on black (tokens motion.idle.staticLumaMaxPct) and still 4.5:1 against black
-    // (WCAG 1.4.3). The micro print and the speed's ghost 8s sit lower still. The light is
+    // (WCAG 1.4.3). The micro print sits lower still. The light is
     // dimmed, not the coverage, so what the OLED shows is the luminance as it is.
     let t = Tokens::default();
     let pal = Palette::family(&t, "liquidGlass");
     let ink = pal.roles.ink;
-    for (luma, place) in [
-        (STATIC_LUMA, "labels"),
-        (MICRO_LUMA, "micro print"),
-        (GHOST_LUMA, "ghost 8s"),
-    ] {
+    for (luma, place) in [(STATIC_LUMA, "labels"), (MICRO_LUMA, "micro print")] {
         let dim = dim_to(ink, luma);
         assert_eq!(dim.a, ink.a, "{place}: the coverage is kept");
         let seen = dim.luminance() * dim.a.clamp(0.0, 1.0);

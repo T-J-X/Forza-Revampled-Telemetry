@@ -47,7 +47,7 @@ const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, s
 const PLATE_SEED: u64 = 31_019;
 /// The 1:1 look at the plate and the map this recipe last made (seed 31019), written into the
 /// ledger. A new seed or prompt needs a new look and a new note.
-const VETTING: &str = "\n## 1:1 vetting (seed 31019, 2026-11-30)\n\n- Plate, `visual-review crop` at 1x and 2x: the centre seam (u = 0.5) and the wrap show no seam; the old sign region and both bench walls carry no readable lettering, sign or placard (SDXL leaves glyph-like box textures on the benches, unreadable at 1:1, and the map shows the plate at radiance 0.12 behind a 6 px soften). The ceiling panels stay bright in the plate itself; at 0.12 they read as dim reflections only.\n- Environment map: no seam at the octahedral folds; the ring lamp is one closed even circle at radiance [1.3, 1.2, 1.05]; black within 44° of the viewer.\n- Not recorded by the build: whether the SDXL refiner was installed on the pod (the job uses it when present), and a tile seam score (`studio::panorama` prints none).\n";
+const VETTING: &str = "\n## 1:1 vetting (seed 31019, 2026-11-30)\n\n- Plate, `visual-review crop` at 1x and 2x: the wrap shows no seam; the centre (u = 0.5) shows a straight vertical break in the floor tones and the bright bottom band (plate x 2048, y 1340 to 2048; found by the closing audit, 2026-12-01: the seam repaint does not reach the floor; at radiance 0.12 behind a 6 px soften it was not seen in the renders, and a wider repaint mask is a recipe follow-up); the old sign region and both bench walls carry no readable lettering, sign or placard (SDXL leaves glyph-like box textures on the benches, unreadable at 1:1, and the map shows the plate at radiance 0.12 behind a 6 px soften). The ceiling panels stay bright in the plate itself; at 0.12 they read as dim reflections only.\n- Environment map: no seam at the octahedral folds; the ring lamp is one closed even circle at radiance [1.3, 1.2, 1.05]; black within 44° of the viewer.\n- Not recorded by the build: whether the SDXL refiner was installed on the pod (the job uses it when present), and a tile seam score (`studio::panorama` prints none).\n";
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama, and its softening (Gaussian sigma, plate px)
 /// before it goes there. The family's radiance is 0.30 (`recipes/liquid_glass.rs`); at 0.30 this
@@ -61,7 +61,7 @@ const ENV_SIZE: usize = 4096;
 const FACE_SIZE: usize = 4096;
 const FACE_FOV_DEG: f32 = 94.0;
 /// Radiance that 8-bit white stores (the family's `ENV_RANGE`; the cluster's env gain).
-pub const ENV_RANGE: f32 = 16.0;
+const ENV_RANGE: f32 = 16.0;
 /// Directions within 44° of the viewer are black, fading in by 45°: every face tilted under 22°
 /// mirrors black, the numerals' clear zone.
 const VIEWER_CLEAR: (f32, f32) = (44.0, 45.0);
@@ -85,10 +85,16 @@ const RING_POWER: f32 = 6.0;
 /// above the screen, so the lamp draws a closed circle where a lens tilts 38°: on a hemisphere of
 /// radius R at 0.62 R, outside the 22° clear zone (0.375 R) that holds the numerals and the
 /// loupe's index.
-pub const LAMP_ELEV_DEG: f32 = 14.0;
+const LAMP_ELEV_DEG: f32 = 14.0;
 const LAMP_WIDTH_DEG: f32 = 2.5;
 const LAMP_SEGMENTS: usize = 48;
 const LAMP_RADIANCE: [f32; 3] = [1.3, 1.2, 1.05];
+/// The lamp is brightest towards the key strip (`RING_KEY_AZ_DEG`) and falls as
+/// `cos^LAMP_POWER` of the azimuth from it to `LAMP_FLOOR` of the peak: a lit arc on the key's
+/// side, which moves with the studio as lateral G swings it, not an even closed circle that
+/// reads as a painted second rim (closing review: category orchestrator; direction check: TA).
+const LAMP_POWER: f32 = 2.0;
+const LAMP_FLOOR: f32 = 0.08;
 /// Each lamp panel is this much wider than its share of the circle: the overlap is wider than the
 /// soft fade at the panel ends, so the ring shows no dark notch between panels.
 const LAMP_OVERLAP: f32 = 1.15;
@@ -134,12 +140,14 @@ fn lamp_panels() -> Vec<Panel> {
         .map(|i| {
             let a = 2.0 * PI * i as f32 / LAMP_SEGMENTS as f32;
             let (sa, ca) = a.sin_cos();
+            let toward_key = (a - RING_KEY_AZ_DEG.to_radians()).cos().max(0.0).powf(LAMP_POWER);
+            let level = LAMP_FLOOR + (1.0 - LAMP_FLOOR) * toward_key;
             Panel {
                 c: [ce * ca, ce * sa, se],
                 tx: [-sa, ca, 0.0],
                 ty: [-se * ca, -se * sa, ce],
                 half: [half_w, half_h],
-                radiance: LAMP_RADIANCE,
+                radiance: LAMP_RADIANCE.map(|v| v * level),
                 soft: 0.15 * half_h,
             }
         })
@@ -255,7 +263,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, radiance {LAMP_RADIANCE:?}; cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp circle inside every round rim |",
+        "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, peak radiance {LAMP_RADIANCE:?} towards the key ({RING_KEY_AZ_DEG}°), falling as cos^{LAMP_POWER} of the azimuth from it to {LAMP_FLOOR} of the peak (a lit arc, not a drawn circle); cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp arc inside every round rim, brightest towards the key |",
         PLATE_SIZE.0, PLATE_SIZE.1, VIEWER_CLEAR.0
     );
     let _ = write!(md, "{VETTING}");
@@ -279,7 +287,13 @@ fn masters_dir() -> Option<PathBuf> {
         return None;
     }
     let dir = root.join(MASTERS_SUB);
-    std::fs::create_dir_all(&dir).ok().map(|()| dir)
+    match std::fs::create_dir_all(&dir) {
+        Ok(()) => Some(dir),
+        Err(e) => {
+            eprintln!("  masters folder {} not created: {e}", dir.display());
+            None
+        }
+    }
 }
 
 /// Copies a master to Drive (when mounted) and notes it for the ledger.
