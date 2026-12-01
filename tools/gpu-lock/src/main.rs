@@ -5,7 +5,8 @@
 //! TJX, 2026-11-28: "as soon as gpu lock is off the next task that needs the gpu uses it". Every
 //! GPU job waits in its lane's queue, and the lock goes to the first in line within one poll
 //! (0.2 s) of its release. A holder whose process dies frees the lock at once, and every hold has
-//! a time limit, so a crashed or forgotten holder cannot block the others.
+//! a time limit, so a crashed or forgotten holder cannot block the others. The same queue also
+//! hands out the Penpot copies and, three at a time, the threads' cargo builds.
 
 mod clock;
 mod queue;
@@ -19,37 +20,39 @@ use std::time::Duration;
 use queue::{Hold, Home, Kind, Lane, Place, Slot, Tick, View, Wait, Who};
 
 const USAGE: &str = "\
-gpu-lock: the first-come-first-served queue for the GPU lock files (SKILLS.md section 5)
+gpu-lock: the first-come-first-served queue for the GPU, Penpot and build lock files (SKILLS.md section 5)
 
-  gpu-lock run --thread <name> --job <what> [--lane local|cloud|penpot] [--minutes N] [--wait-minutes N] -- <command> [args...]
+  gpu-lock run --thread <name> --job <what> [--lane local|cloud|penpot|build] [--minutes N] [--wait-minutes N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
-      --minutes is the time limit (default 15, at most 240): at the limit the command and
+      --minutes is the time limit (default 15, or 30 on the build lane; at most 240): at the limit the command and
       everything it started are stopped, and the lock is released. A run of a thread that holds
       the lane with `take` runs at once.
 
-  gpu-lock take --thread <name> --job <what> [--lane local|cloud|penpot] [--minutes N] [--wait-minutes N]
+  gpu-lock take --thread <name> --job <what> [--lane local|cloud|penpot|build] [--minutes N] [--wait-minutes N]
       Waits its turn, prints LOCKED, and holds the lock until `release` or the time limit
-      (default 15 minutes, at most 240). For several commands, or the Blender MCP. It keeps
+      (default 15 minutes, or 30 on the build lane; at most 240). For several commands, or the Blender MCP. It keeps
       running while it holds, so start it in the background, then use `wait`.
 
-  gpu-lock wait --thread <name> [--lane local|cloud|penpot] [--wait-minutes N]
+  gpu-lock wait --thread <name> [--lane local|cloud|penpot|build] [--wait-minutes N]
       Returns with LOCKED as soon as the thread's `take` holds the lock.
 
-  gpu-lock release --thread <name> [--lane local|cloud|penpot]
+  gpu-lock release --thread <name> [--lane local|cloud|penpot|build]
       Lets go of the thread's `take` (also one still waiting) and of a lock file it made by hand.
 
-  gpu-lock cancel --thread <name> [--lane local|cloud|penpot]
+  gpu-lock cancel --thread <name> [--lane local|cloud|penpot|build]
       Leaves the queue for every run and take of the thread, and stops its running jobs.
 
-  gpu-lock status [--lane local|cloud|penpot]
+  gpu-lock status [--lane local|cloud|penpot|build]
       Who holds each lock file, and who waits, in order.
 
-The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to three pods with
-two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-6.lock); the penpot lane is the eight
+The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to five pods with
+two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the eight
 local Penpot MCP copies (penpot-1.lock to penpot-8.lock: slot n is the MCP server penpot-n;
-docs/design/PENPOT.md). Without --lane, wait, release and cancel look at the GPU lanes only, and
-status shows every lane. The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
+docs/design/PENPOT.md); the build lane is three cargo builds at a time (build-1.lock to
+build-3.lock), so that the threads' compiles do not run the PC out of memory:
+  gpu-lock run --lane build --thread <name> --job <what> -- cargo test -p <crate>
+Without --lane, wait, release and cancel look at the GPU lanes only, and status shows every lane. The files are in %USERPROFILE%\\Documents\\Dash_Tools\\, and the log of every take
 and release is gpu-queue\\log.txt there.
 
 Exit codes: the command's own for `run`; 2 for a wrong command line; 3 when --wait-minutes ran
@@ -66,7 +69,16 @@ const EXIT_LOST: i32 = 6;
 
 const RUN_MINUTES: f64 = 15.0;
 const TAKE_MINUTES: f64 = 15.0;
+/// The build lane's default for both: a cold workspace build takes longer than a render.
+const BUILD_MINUTES: f64 = 30.0;
 const MAX_MINUTES: f64 = 240.0;
+
+/// The time limit of a hold in seconds: `--minutes`, or the lane's default (`other` for every
+/// lane but the build lane).
+fn limit_secs(opts: &Opts, lane: Lane, other: f64) -> u64 {
+    let default = if lane == Lane::Build { BUILD_MINUTES } else { other };
+    secs(opts.minutes.unwrap_or(default))
+}
 
 /// How long `wait` looks for a `take` that was started a moment before it.
 const WAIT_FOR_TAKE_TO_JOIN: Duration = Duration::from_secs(5);
@@ -206,10 +218,10 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
         match arg.as_str() {
             "--lane" => {
                 let text = value()?;
-                opts.lane = Some(
-                    Lane::parse(&text)
-                        .ok_or_else(|| Fail::usage(format!("--lane is local, cloud or penpot, not `{text}`")))?,
-                );
+                opts.lane =
+                    Some(Lane::parse(&text).ok_or_else(|| {
+                        Fail::usage(format!("--lane is local, cloud, penpot or build, not `{text}`"))
+                    })?);
             }
             "--thread" => opts.thread = Some(value()?),
             "--job" => opts.job = Some(value()?),
@@ -331,7 +343,7 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     let Some((program, args)) = opts.command.split_first() else {
         return Err(Fail::usage("run needs the command after `--`"));
     };
-    let limit = secs(opts.minutes.unwrap_or(RUN_MINUTES));
+    let limit = limit_secs(opts, lane, RUN_MINUTES);
     if let Some(slot) = queue::scan(home, lane, None).held_by_hand_or_take(&who.thread) {
         println!("gpu-lock: \"{}\" already holds {slot}; running at once", who.thread);
         let until = queue::scan(home, lane, None)
@@ -424,7 +436,7 @@ fn supervise(home: &Home, place: &mut Place, hold: &Hold, child: &mut Child, lim
 fn take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     let who = opts.who()?;
     let lane = opts.lane();
-    let limit = secs(opts.minutes.unwrap_or(TAKE_MINUTES));
+    let limit = limit_secs(opts, lane, TAKE_MINUTES);
     if let Some(slot) = queue::scan(home, lane, None).held_by_hand_or_take(&who.thread) {
         println!("LOCKED {slot} (\"{}\" already holds it)", who.thread);
         return Ok(0);
@@ -758,10 +770,29 @@ mod tests {
     }
 
     #[test]
+    fn the_build_lane_parses_and_holds_for_thirty_minutes_unless_told() {
+        let build = parse(&args(&["--thread", "T", "--lane", "build"]), false).unwrap();
+        assert_eq!(build.lane(), Lane::Build);
+        assert_eq!(build.lanes(), vec![Lane::Build]);
+        assert_eq!(limit_secs(&build, Lane::Build, RUN_MINUTES), 30 * 60);
+        assert_eq!(limit_secs(&build, Lane::Build, TAKE_MINUTES), 30 * 60);
+        let told = parse(&args(&["--lane", "build", "--minutes", "45"]), false).unwrap();
+        assert_eq!(limit_secs(&told, Lane::Build, RUN_MINUTES), 45 * 60);
+        // The other lanes keep their own defaults.
+        let gpu = parse(&args(&["--thread", "T"]), false).unwrap();
+        assert_eq!(limit_secs(&gpu, Lane::Local, RUN_MINUTES), 15 * 60);
+        assert_eq!(limit_secs(&gpu, Lane::Cloud, TAKE_MINUTES), 15 * 60);
+        assert_eq!(limit_secs(&gpu, Lane::Penpot, TAKE_MINUTES), 15 * 60);
+    }
+
+    #[test]
     fn without_a_lane_release_looks_at_the_gpus_and_status_at_every_lane() {
         let opts = parse(&args(&["--thread", "T"]), false).unwrap();
         assert_eq!(opts.lanes(), vec![Lane::Local, Lane::Cloud]);
-        assert_eq!(opts.status_lanes(), vec![Lane::Local, Lane::Cloud, Lane::Penpot]);
+        assert_eq!(
+            opts.status_lanes(),
+            vec![Lane::Local, Lane::Cloud, Lane::Penpot, Lane::Build]
+        );
         assert_eq!(opts.lane(), Lane::Local);
         let penpot = parse(&args(&["--thread", "T", "--lane", "penpot"]), false).unwrap();
         assert_eq!(penpot.lanes(), vec![Lane::Penpot]);

@@ -1,6 +1,7 @@
-//! Font pack: OFL motorsport faces from github.com/google/fonts, pinned to one commit, with each
-//! family's `OFL.txt`, and `assets/fonts/fonts.json` describing files, weights, variable axes,
-//! roles, defaults, cap ratios and tabular-figure support (read from the font tables).
+//! Font pack: OFL faces from github.com/google/fonts, pinned to one commit, with each family's
+//! `OFL.txt`, and `assets/fonts/fonts.json` describing files, weights, variable axes, the `wght`
+//! instances the kit loads, roles, defaults, cap ratios and tabular-figure support (read from the
+//! font tables). The token roles' faces plus the category type sets of `docs/design/fonts.md`.
 use crate::ctx::{Ctx, Spec};
 use crate::error::{io_err, tool_err, ForgeError, Result};
 use crate::img::{self, Img};
@@ -8,25 +9,99 @@ use crate::ledger::fingerprint;
 use crate::{net, svg};
 use serde::Serialize;
 
-/// (google/fonts dir, family, token roles, is default for a role)
-const FAMILIES: &[(&str, &str, &[&str])] = &[
-    ("sairacondensed", "Saira Condensed", &["display", "race"]),
-    ("titilliumweb", "Titillium Web", &["text"]),
-    ("saira", "Saira", &["light"]),
-    ("barlowsemicondensed", "Barlow Semi Condensed", &["dial"]),
-    ("michroma", "Michroma", &["wide"]),
-    ("chakrapetch", "Chakra Petch", &["tech"]),
-    ("exo2", "Exo 2", &["fluid"]),
-    ("b612mono", "B612 Mono", &["aviation"]),
-    ("notosans", "Noto Sans", &["fallback"]),
-    ("sairasemicondensed", "Saira Semi Condensed", &[]),
-    ("barlowcondensed", "Barlow Condensed", &[]),
-    ("orbitron", "Orbitron", &[]),
-    ("rajdhani", "Rajdhani", &[]),
-    ("oxanium", "Oxanium", &[]),
-    ("teko", "Teko", &[]),
-    ("sharetechmono", "Share Tech Mono", &[]),
-    ("russoone", "Russo One", &[]),
+/// The google/fonts commit every family is fetched from. Pinned, so a rebuild is byte-identical
+/// and adding a family never moves the others to a newer upstream revision.
+const GOOGLE_FONTS_SHA: &str = "06bfe0d62a98375cb09c942fa18e68bd32cff057";
+
+/// One family of the pack.
+struct Pick {
+    /// Folder under `ofl/` in google/fonts.
+    dir: &'static str,
+    /// Family name.
+    family: &'static str,
+    /// Token roles (`data/design_tokens.json` `type.fonts`) this family is the face of.
+    roles: &'static [&'static str],
+    /// The weights shipped: a static family keeps only these files, a variable family lists them
+    /// as the `wght` instances the kit loads (`instances` in `fonts.json`). Empty: every static
+    /// file, and the kit's default instances (300, 400, 500, 600).
+    weights: &'static [u16],
+}
+
+const fn pick(
+    dir: &'static str,
+    family: &'static str,
+    roles: &'static [&'static str],
+    weights: &'static [u16],
+) -> Pick {
+    Pick {
+        dir,
+        family,
+        roles,
+        weights,
+    }
+}
+
+/// The pack. The first 17 are the Phase 6 pack; the rest are the category type sets
+/// (`docs/design/fonts.md`, `fh6_clusters::common::type_sets`). New families go at the end, so
+/// the faces already loaded keep their order.
+const FAMILIES: &[Pick] = &[
+    pick("sairacondensed", "Saira Condensed", &["display", "race"], &[]),
+    pick("titilliumweb", "Titillium Web", &["text"], &[]),
+    pick("saira", "Saira", &["light"], &[]),
+    pick("barlowsemicondensed", "Barlow Semi Condensed", &["dial"], &[]),
+    pick("michroma", "Michroma", &["wide"], &[]),
+    pick("chakrapetch", "Chakra Petch", &["tech"], &[]),
+    pick("exo2", "Exo 2", &["fluid"], &[]),
+    pick("b612mono", "B612 Mono", &["aviation"], &[]),
+    pick("notosans", "Noto Sans", &["fallback"], &[]),
+    pick("sairasemicondensed", "Saira Semi Condensed", &[], &[]),
+    pick("barlowcondensed", "Barlow Condensed", &[], &[]),
+    pick("orbitron", "Orbitron", &[], &[]),
+    pick("rajdhani", "Rajdhani", &[], &[]),
+    pick("oxanium", "Oxanium", &[], &[]),
+    pick("teko", "Teko", &[], &[]),
+    pick("sharetechmono", "Share Tech Mono", &[], &[]),
+    pick("russoone", "Russo One", &[], &[]),
+    // Category type sets (2026-11-29, docs/design/fonts.md).
+    pick("intertight", "Inter Tight", &[], &[400, 600, 700, 800]),
+    pick("inter", "Inter", &[], &[400, 500, 600, 700]),
+    pick("archivonarrow", "Archivo Narrow", &[], &[400, 500, 600, 700]),
+    pick("manrope", "Manrope", &[], &[400, 500, 600, 700]),
+    pick("jost", "Jost", &[], &[300, 400, 500, 600]),
+    pick("bodonimoda", "Bodoni Moda", &[], &[500, 700]),
+    pick("cinzel", "Cinzel", &[], &[400, 600]),
+    pick("josefinsans", "Josefin Sans", &[], &[300, 400, 600]),
+    pick(
+        "sofiasansextracondensed",
+        "Sofia Sans Extra Condensed",
+        &[],
+        &[500, 600, 700, 800],
+    ),
+    pick("robotocondensed", "Roboto Condensed", &[], &[400, 500, 600, 700]),
+    pick("robotomono", "Roboto Mono", &[], &[400, 500, 600]),
+    pick("doto", "Doto", &[], &[400, 600, 800]),
+    pick("dotgothic16", "DotGothic16", &[], &[]),
+    pick("audiowide", "Audiowide", &[], &[]),
+    pick("monoton", "Monoton", &[], &[]),
+    pick("geist", "Geist", &[], &[300, 400, 500, 600]),
+    pick("albertsans", "Albert Sans", &[], &[300, 400, 500, 600]),
+    pick("nunito", "Nunito", &[], &[400, 600, 700, 800]),
+    pick("outfit", "Outfit", &[], &[300, 400, 500, 600]),
+    pick("lexend", "Lexend", &[], &[300, 400, 500, 600]),
+    pick("unbounded", "Unbounded", &[], &[400, 600, 800]),
+    pick("syne", "Syne", &[], &[400, 600, 800]),
+    pick("fraunces", "Fraunces", &[], &[300, 500, 700]),
+    pick("bricolagegrotesque", "Bricolage Grotesque", &[], &[400, 600, 800]),
+    pick("tomorrow", "Tomorrow", &[], &[400, 500, 600, 700]),
+    pick("spacegrotesk", "Space Grotesk", &[], &[300, 400, 500, 600]),
+    pick(
+        "ibmplexsanscondensed",
+        "IBM Plex Sans Condensed",
+        &[],
+        &[400, 500, 600, 700],
+    ),
+    pick("ibmplexmono", "IBM Plex Mono", &[], &[400, 500, 600]),
+    pick("stixtwotext", "STIX Two Text", &[], &[400, 500, 600]),
 ];
 
 #[derive(Serialize)]
@@ -67,19 +142,26 @@ struct Family {
     licence: &'static str,
     licence_file: String,
     source: String,
+    /// The `wght` instances the kit loads from a variable file (empty: its default set).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    instances: Vec<u16>,
 }
 
 /// Builds the font pack.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
-    let list: Vec<&str> = FAMILIES.iter().map(|f| f.0).collect();
-    let fp = fingerprint(&[b"fonts-v1", list.join(",").as_bytes(), include_bytes!("fonts.rs")]);
+    let list: Vec<&str> = FAMILIES.iter().map(|f| f.dir).collect();
+    let fp = fingerprint(&[
+        b"fonts-v2",
+        GOOGLE_FONTS_SHA.as_bytes(),
+        list.join(",").as_bytes(),
+        include_bytes!("fonts.rs"),
+    ]);
     ctx.job("fonts/pack", &fp, |ctx| {
         let agent = ctx.agent();
-        let head = net::get_json(&agent, "https://api.github.com/repos/google/fonts/commits/main")?;
-        let sha = head["sha"].as_str().ok_or_else(|| tool_err("github", "no commit sha"))?.to_owned();
+        let sha = GOOGLE_FONTS_SHA;
         println!("    google/fonts @ {sha}");
         let mut families = Vec::new();
-        for (dir, family, roles) in FAMILIES {
+        for Pick { dir, family, roles, weights } in FAMILIES {
             let listing = net::get_json(&agent, &format!("https://api.github.com/repos/google/fonts/contents/ofl/{dir}?ref={sha}"))?;
             let entries = listing.as_array().ok_or_else(|| tool_err("github", format!("no listing for {dir}")))?;
             let id = family.to_lowercase().replace(' ', "-");
@@ -102,13 +184,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 let url = format!("https://raw.githubusercontent.com/google/fonts/{sha}/ofl/{dir}/{}", net::encode(name).replace("%5B", "[").replace("%5D", "]").replace("%2C", ","));
                 let bytes = net::get_bytes(&agent, &url)?;
                 let rel = format!("{rel_dir}/{name}");
-                img::write_file(&ctx.abs(&rel), &bytes)?;
                 if want_licence {
+                    img::write_file(&ctx.abs(&rel), &bytes)?;
                     licence_file = rel.clone();
                     ctx.file(&format!("fonts/pack/{id}/licence"), &rel, "text".into(), font_spec(family, &source, "licence"), None)?;
                     continue;
                 }
                 let face = ttf_parser::Face::parse(&bytes, 0).map_err(|e| ForgeError::Image { path: rel.clone(), message: e.to_string() })?;
+                // A static file outside the family's weights is not shipped.
+                if !face.is_variable() && !weights.is_empty() && !weights.contains(&face.weight().to_number()) {
+                    continue;
+                }
+                img::write_file(&ctx.abs(&rel), &bytes)?;
                 let axes: Vec<Axis> = face
                     .variation_axes()
                     .into_iter()
@@ -144,6 +231,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 ctx.file(&file_id, &rel, dims, font_spec(family, &source, "font"), Some(&thumb))?;
             }
             let is_default = roles.contains(&"display") || roles.contains(&"text");
+            let instances = if files.iter().any(|f| f.variable) { weights.to_vec() } else { Vec::new() };
             families.push(Family {
                 id,
                 family: (*family).to_owned(),
@@ -156,6 +244,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 licence: "OFL-1.1",
                 licence_file: licence_file.trim_start_matches("assets/").to_owned(),
                 source,
+                instances,
             });
         }
         let doc = serde_json::json!({
