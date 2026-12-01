@@ -386,6 +386,18 @@ the workspace gate on the head with origin/main merged: see "Merge gate" below
 ```
 On 30 Nov at the merged head 11a960e and 78c2196: `cargo test --workspace` every suite ok (fh6-clusters lib 365, dash_gates 10, golden_images 75 rendering only on the card, review_panel_gate 4, asset-forge 242, fh6-kit 213, fh6-core 123, fh6-osd 69, visual-review 54); `cargo clippy --workspace --all-targets -D warnings` found 5 lints in the recipe and `plates.rs` and 1 in `geom.rs`, fixed in 78c2196, then clean; `cargo fmt --all -- --check` clean.
 
+### Merge gate (rule 16 step 3)
+On 40fb1fb4 (origin/main 977d478 already merged; `git rev-list --count HEAD..origin/main` 0), 1 Dec 14:38 to 14:45 UTC, PC, target on E:, builds under the gpu-lock build lane and the test run under `gpu.lock`; the handover commit after it changes no code:
+```
+cargo check --workspace --all-targets                  Finished dev profile, no warnings
+cargo clippy --workspace --all-targets -- -D warnings  Finished dev profile, no warnings
+cargo fmt --all -- --check                             ok
+cargo test --workspace                                 every suite "test result: ok", 0 failed
+  fh6-clusters lib 365 passed, dash_gates 10 passed, golden_images 75 passed (render only on the card),
+  review_panel_gate 4 passed, asset-forge 242, fh6-kit 213, fh6-core 123, fh6-osd 69, visual-review 54
+goldens (WSL lavapipe, at 4b77a70, the same code)       written once, checked twice, a second write byte-identical
+```
+
 ### Goldens
 Written and checked on lavapipe in WSL on the PC (`docs/goldens.md`), 1 Dec 15:00 UTC, at 4b77a70, under the gpu-lock build lane, with the local Vulkan switch undone before staging: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, `test result: ok. 1 passed`; then twice `image goldens: Check on llvmpipe ...`, `test result: ok. 1 passed` each; a second write gave byte-identical PNGs (SHA-256 02 `7296b7ad…`, 03 `e11611ea…`); no `*.actual.png` left. The four PNGs (`tests/golden/images/AmgMbuxSuperscreen_0[1-4]_*.png`) replace main's renders of the old dash and were opened and checked like renders.
 
