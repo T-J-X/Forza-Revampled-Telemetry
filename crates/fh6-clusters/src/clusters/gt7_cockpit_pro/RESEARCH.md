@@ -175,3 +175,51 @@ LIBRARY GAP: MSDF atlases for Michroma and Orbitron 600 if the cockpit follows t
 
 **Repo**
 - `crates/fh6-clusters/src/clusters/gt7_hood_pro/` (RESEARCH.md, HANDOVER.md, mod.rs, geom.rs); `assets/clusters/gt7_hood_pro/ASSETS.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `crates/fh6-core/src/telemetry.rs`; `data/design_tokens.json`; PR #18 branch `tools/asset-forge/src/prebuild/kits.rs` and `program/phases/07-cluster-factory/PREBUILD.md`.
+
+## 11. Step 1 finished ahead (orch-motorsport, 2026-12-01)
+Done by the Motorsport orchestrator before this dash's thread exists, so the thread can start at the board's direction check and then assets and code. Findings and yes/no only.
+
+### 11.1 Checks and corrections
+- The manual's four view pictures were viewed again at 3x (`visual-review crop --zoom 3`). K1 to K5 hold: the readout sits on the screen's centre line in the Cockpit, Bonnet and Normal View pictures, and the rev strip bows in all three (ends lower than the middle).
+- **Correction to section 3, "Cruise".** "White run grows with rpm" is not shown by the pictures. Normal View (67 mph, 2nd, a downshift suggested) shows every tick the same mid grey; lit and unlit cannot be told apart. Bonnet View (81 mph, 2nd) shows a lit run in red-pink to about 65% of the strip and dark ticks after it; no white run is visible in any picture. Our reading: GT7 lights its strip only in the alert colour, which is what the merged hood dash does (PR #38, "dark until GT7's rev alert"). The quality audit of 2026-12-01 calls that dark strip a fault. Neither is proven: a GT7 video frame at mid rpm with no alert settles it. Until then the board shows both behaviours (11.5) and the direction check picks.
+- Reference photos 1 to 9 are in `D:\FH6\dashes\gt7_cockpit_pro\research\references\` (copied from Drive, hashes in `FETCHED.md`). Rows 10 to 12 are pages, not images; nothing on them changes this note.
+
+### 11.2 Five-golden benchmark inspection (`docs/DESIGN_BAR.md` §1)
+Goldens on `origin/main` 5fbe5a14, 02 mid cruise unless named.
+- **Gt7HoodPro (hood 02, 03).** Readout proportions (speed right-aligned to a 2 px divider, gear left of it, red tile right) are GT7's and carry over: yes. Its rev bar is straight; GT7's bows: this dash draws the bow (K4). Its car chip reads as a dark mottled shape at 1:1 and the BOOST arc has no scale: do not copy either. Match: yes, with those two left out.
+- **BoschDdu (03).** LED caps read as lit lenses with a dark gap between them: the arch's ticks must read the same at 1:1 (cap, not a flat bar). Its housing is a grey outline with no material: this dash has no housing at all (frameless, as GT7). Beat: yes.
+- **LiquidGlass.** A rev run on a shallow arc with a lit head and a dark tail reads at a glance; the arch here is the same idea in GT7's LED language, not glass. Tell apart at thumbnail: yes (no glass pills, no lens dome over the gear).
+- **PorscheAnalog.** Hardware depth from rendered parts; here only the arch's two feet and the tile are hardware. Nothing to copy.
+- **RetroCyber.** A tick arc that rises left to right; this dash's arch is symmetric and crowns over the gear. Tell apart: yes.
+
+### 11.3 Kit and prebuild reuse gate
+- `KPR1`: yes. No `assets/clusters/gt7_cockpit_pro/` and no `prebuild/` manifest; `PREBUILD.md` line 25: "Gt7CockpitPro shares Gt7HoodPro's parts". Drive `gt7_cockpit_pro/` holds `comfyui/`, `prebuild/` and `references/`.
+- `KPR2`: yes. Arch ticks: `fh6_kit::shape::TickRing` (instanced ticks on an arc) or `Piece::arc`; strobe and spring: `anim::{StrobeClock, Spring, Hysteresis}`; bloom on the lit run only (kit `Bloom`, as the hood dash's `ALERT_BLOOM`); logo: `logo::CarLogo` through `common::label::logo_zone`.
+- `KPR3`: yes. `common::shift` (`LimiterCue`), `common::speed::TabularSpeed` and `common::hero_gear::HeroGear` only if they take Michroma and Orbitron 600 (the hood dash draws its own readout in `gt7_hood_pro/mod.rs`; the thread asks the coordinator to lift that readout, the suggestion tile and the lamp icons into `common/` rather than copy them, brief "never copy its module"); `common::gball::GBall` if the G trace is kept; `housing.rs`: no housing (frameless). `review::RACE_PAGE` / `LapTracker` arrive with PR #47; the lap line uses them when they are on `main`.
+- `KPR4`: NOT ASSESSED (pre-cloud; no recipe yet). Reuse: the hood recipe's materials (black glass, black chrome, smoked LED lens, red enamel tile) in `tools/asset-forge/src/recipes/gt7_hood_pro.rs` and the suggest tile `assets/clusters/gt7_hood_pro/suggest_0..2.png` (110 x 102) if the board keeps the hood's tile size; the 1760 x 240 plate cannot be reused.
+- `KPR5`: yes. One departure: the LED lens cap sprite (section 8, LIBRARY GAP), because the arch is a different radius from the hood's straight bar; justified there.
+- Findings: the hood dash's readout, tile and lamp icons live in its own module; a second dash that needs them is the reason to move them to `common/`.
+
+### 11.4 Board spec (cockpit envelope 1440 x 560, origin at its top-left; anchor (1920, 1835) at 4K)
+| Part | Rank | Geometry | Type / colour |
+|---|---|---|---|
+| Arch | 3 (1 at the alert) | 95 LED ticks, 6 x 30 px, radial, on a circle of outer radius 1126 px centred (720, 1166); chord 1240 at the feet, rise 186 (rise/chord 0.15, between GT7's 0.027 and the brief's 0.319, section 9 Q4); half-angle 33.4°; pitch 13.4 px on the arc | unlit: ink at 9%; lit run: `warning` #FF2D3A at 78% with the head tick at 100% (hood rule); cruise variant B: ink lit run |
+| Steering dot | 4 | Ø 14 on a 2 px rail, 400 px long, 18 px above the crest's outer edge | primary |
+| Speed | 2 | right edge at x 658 (62 px left of centre), top 132, cap 79 (hood cap 58 x 1.36) | Michroma, tabular, ink; unit `mph` Titillium Web 600, cap 24, inkMuted |
+| Divider | 5 | 2 x 112 at x 719, top 132 | ink at 35% |
+| Gear | 1 | left x 780, top 132, cap 120 (hood cap 88 x 1.36) | Orbitron 600, ink; N at 72%, R in `warning` |
+| Suggestion tile | 1 at the shift point | 120 x 110 centred (1101, 199), radius 15, digit cap 57 | red enamel tile, black digit; `AT`/`MT` tag under it, cap 22. **Correction (Gt7ModularTripod §11):** GT7's box names a downshift, not gear + 1; the hood dash's upshift tile is a departure. This dash follows whatever the sign-off board settles for the hood dash, so RB never changes the tile's meaning |
+| Pod (GT7 trapezoid) | 5 | top 820 wide at y 108, bottom 640 wide at y 300, 60 px chamfers | invisible at rest (1 px ink at 8%); braking: warm `warning` tint at 22%, steady |
+| Brake / throttle slots | 4 | 24 x 158 at x 290 and x 1150 (centres), top 200 | white fill; red share above it for LOCK / SPIN (MODEL) |
+| Lap line | 5 | centred, top 318, cap 26 | Titillium Web 600 tabular, inkMuted; only when lap > 0 |
+| Tyre chip | 4 | 70 x 160 at (100, 300) with four 22 x 58 pills | outline only, thermal step off-optimal |
+| Fuel arc + odometer | 4 | arc Ø 120 at (250, 380); odometer 200 x 36 at (250, 470) | ink at 60%; no bevel (hood odometer bevel left out) |
+| Grip lamps LOCK / SPIN / SLIDE | 4 | three Ø 48 circles at x 1110, 1180, 1250, y 400 | grey when quiet, `caution` when lit; letters inside |
+| Power / torque | 5 | right-aligned at x 1360, y 380 and 420, cap 26 | Titillium Web 600 tabular, inkMuted |
+| Logo zone | 5 | 320 x 60 centred (720, 500) | brand logo / driver name (OSD rule) |
+
+Clearances: 60 px of true black between the arch's inner edge (y 70 at the crest) and the readout (y 132): yes. Gear and speed within 420 px of each other: yes.
+
+### 11.5 What the build thread can skip, and what it still must do
+- Skip: step 1 research and the photo fetch; the 5-golden inspection; the pre-Penpot reuse gate; the first board (page `07 · Gt7CockpitPro`, ids in this dash's `README.md`).
+- Still must do: confirm "dark until alert" against a GT7 video frame (11.1) and pick board A (dark until alert) or B (ink run at cruise); answer section 9 Q2 and Q3 at the direction check (the board takes Michroma / Orbitron 600 and 1.36x the hood caps); ask the coordinator to lift the hood readout, tile and lamps into `common/`; the LED lens cap sprite (section 8); assets, code, goldens, review and panel.
