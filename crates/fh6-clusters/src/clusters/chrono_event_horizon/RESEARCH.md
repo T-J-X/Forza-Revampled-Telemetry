@@ -347,3 +347,16 @@ These answer orch-reviewers' round 2 findings (`D:\FH6\dashes\chrono_event_horiz
 | 16 | The start of the lit arc ramps from 40% to 100% over its first 25°, so the always-lit origin stays under the 0.20 static cap | Static check: 0.227 at the 7 o'clock origin |
 | 17 | The G funnel is a shaded surface, not a wireframe, raised 25 px into the envelope; MPH and G labels at an intensity of at most 0.18; the logo zone mirrors the speed on the left | Reviewers: "0.36 G" ended at y 2091 against the 2075 envelope; labels at 0.262 |
 | 18 | Yaw fallback: until a real capture verifies the sign of AngularVelocityY, the approaching (bright) side is fixed on the left and does not flip; board 04 shows the flip as the verified behaviour | Scout: the golden packets do not cover the yaw sign or rear slip |
+
+### 12.1 Round 4 changes (after orch-reviewers' round 3 re-check, `boards\R3_review_orch-reviewers\FINDINGS.md`)
+These replace the rows of section 12 they name.
+- **#2, #3:** m = 0.90 + 0.25 f (shadow Ø 207 to 265 px); gear cap 160 (Saira Condensed 700). Idle cleared the photon ring by only 1 to 2 px at cap 170 and m 0.85.
+- **#5 (rpm mapping, restated):** the lit fraction is s ≤ f, where s is the normalised arc length along each annulus's outline. The outline runs from u = −0.8 on the near band's left, out to the left tip, over the arch, to the right tip, and back to u = +0.8. The 0 and 8 marks therefore sit near the disk tips. The near band between u = ±0.8 is not part of the tach. The old "300° clockwise from 7 o'clock" no longer applies.
+- **#8 (near band):** the near band is drawn at disk intensity everywhere (static intensity ≤ 0.52 of primary, under the 0.20 luminance cap). The gear cuts it with a 6 px black keyline (a black copy of the glyph with a 12 px stroke behind it). The 15% gear-box dimming and its stubs are gone.
+- **#7 (underside image):** one continuous band for r = 3 to 6 r_s, faded at its ends.
+- **#9 (strip):** the angle range widens until the strip's chord is at least 730 px: 13° to 167° on the fixed m = 1.15 arch. The token `shiftRowSpanMinPx` is read as the chord.
+- **#10:** lit shift pods and the closed Einstein ring use #FF6BB5, the shift colour lifted to 7:1 on black (the palette's #FF2E97 measured 6.1:1). This is a palette proposal for the build thread.
+- **#12 (scale):** each numeral sits on a black 38 × 40 pad on the band's outer rim (the pad is the keyline). Passed numerals are ink 0.95 and the others ink 0.47. The 8 sits outside the outer rim. Tick 0 is never lit.
+- **#14 (lit edge):** a 28 px cut along the rim's inward normal plus a 11 px bead on the outer rim. Never a line across the whole band, which near the tips is about 330 px and read as a needle.
+- **#15 (finish):** unlit disk intensity 0.10 to 0.16, so the whole disk shows. The lit intensity floor is 0.35, the inner two annuli are white-hot, and the approaching side lifts to near white.
+- **#17 (funnel):** shells shaded black to primary, the rim lit from the G side. Under braking (felt −0.3 g or harder) the rim and trail turn caution yellow and the G value shows `BRK` (board 04). The G value is live data, at ink 0.85.
