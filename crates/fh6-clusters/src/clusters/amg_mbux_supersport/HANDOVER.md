@@ -8,7 +8,7 @@ The AMG-only Supersport menu of the second-generation MBUX driver display (AMG G
 - **Research:** [RESEARCH.md](RESEARCH.md): the deliberate changes, what the photos and the owner-video frames show (the tunnel, the mirrored inside-to-outside rev scales, the fire walls, the jets, the outer torque and power arcs, the orange gear with its rolling strip), the five-golden inspection, the kit and prebuild reuse gate, the sibling check and the scale pre-flight across car specs.
 - **Board:** Penpot page `07 · AmgMbuxSupersport`, board v4 (4 states and the motion board; IDs in [README.md](README.md)). Its artwork is generated from the same geometry model as `geom.rs`.
 - **Dash:** `geom.rs` (the zone table, the measured rev-scale map `RevScale`, torque from power, the wedge-row maths for the halftone) and `mod.rs` (the `Cluster`).
-- **Asset recipe:** `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`: an SDXL panorama of layered ridges screened into halftone hills (silhouette and ridge light), then a Blender relief of the tunnel through the hero library (anodised wall panels, raised ribs, polished frame rim, floor with lane rails, the arc rails) at the three key azimuths.
+- **Asset recipe:** `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`: an SDXL panorama of layered ridges screened into filled hill silhouettes (the ridge-line sprite was dropped at the closing review: it read as a line trace), then a Blender relief of the tunnel through the hero library (anodised wall panels, raised ribs, polished frame rim, floor with lane rails, the arc rails) at the three key azimuths.
 - **Matrix:** the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 ## Telemetry

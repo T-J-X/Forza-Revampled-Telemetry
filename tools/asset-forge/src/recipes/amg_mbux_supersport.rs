@@ -76,8 +76,6 @@ const HILLS_SEED: u64 = 4908;
 const HILLS_GEN: (u32, u32) = (1536, 640);
 /// One side's hills sprite: local rect (x0, y0, w, h) on the left; the right is its mirror.
 pub const HILLS_RECT: (f32, f32, f32, f32) = (-596.0, -152.0, 372.0, 170.0);
-/// Halftone pitch of the hills (local px) and the dot radius range.
-const HILLS_PITCH: f32 = 6.0;
 
 /// A point at radius `r`, angle `deg` (0 = horizontal outwards, + = below) on side `sgn`.
 fn at(r: f32, deg: f32, sgn: f32) -> [f32; 2] {
@@ -303,20 +301,16 @@ const HILLS_WINDOW_TOP: f32 = 0.22;
 const HILLS_WINDOW_W: f32 = 0.42;
 
 /// One side's hills at 1:1 (`HILLS_RECT`), from the window of `dark` that starts at fraction
-/// `u0` of its width, as two sprites (white RGB, the picture in the alpha):
-/// - the **mass**: the ridges' smooth silhouette (darkness), which the cluster draws as a dark
-///   tint over the lit tunnel wall, as the real display's hills stand dark against its light;
-/// - the **rim**: the light on each ridge's top edge (where darkness rises downwards) plus the
-///   display's halftone dots inside the mass on a `HILLS_PITCH` grid, which the cluster adds in
-///   the palette's light, lit by load.
+/// `u0` of its width, as one sprite (white RGB, the picture in the alpha): the ridges' smooth
+/// silhouette (darkness), which the cluster fills in the palette's light, lifted by load (the real
+/// display's hills are filled shapes; a ridge-line sprite read as a line trace and was dropped).
 ///
-/// Both fade in from the inner end (towards the vanishing point) and out at the bottom.
-fn hills_sprites(dark: &Img, u0: f32, mirror: bool) -> (Img, Img) {
+/// It fades in from the inner end (towards the vanishing point) and out at the bottom.
+fn hills_sprite(dark: &Img, u0: f32, mirror: bool) -> Img {
     let (sw, sh) = (HILLS_RECT.2.round() as usize, HILLS_RECT.3.round() as usize);
     let k = dark.w as f32 * HILLS_WINDOW_W / sw as f32;
     let x_off = u0 * dark.w as f32;
     let y_off = HILLS_WINDOW_TOP * dark.h as f32;
-    let pitch = HILLS_PITCH;
     let src = |lx: f32, ly: f32| -> f32 {
         let sx = (x_off + lx * k).clamp(0.0, dark.w as f32 - 1.0);
         let sy = (y_off + ly * k).clamp(0.0, dark.h as f32 - 1.0);
@@ -331,7 +325,7 @@ fn hills_sprites(dark: &Img, u0: f32, mirror: bool) -> (Img, Img) {
             * (1.0 - img::smoothstep(0.80, 1.0, v))
     };
     let col = |x: usize| if mirror { sw - 1 - x } else { x } as f32 + 0.5;
-    let mass = Img::from_fn(sw, sh, 4, |x, y| {
+    Img::from_fn(sw, sh, 4, |x, y| {
         let (lx, ly) = (col(x), y as f32 + 0.5);
         [
             1.0,
@@ -339,21 +333,7 @@ fn hills_sprites(dark: &Img, u0: f32, mirror: bool) -> (Img, Img) {
             1.0,
             (src(lx, ly) * fade(lx, ly) * img::smoothstep(0.02, 0.16, ly / sh as f32)).clamp(0.0, 1.0),
         ]
-    });
-    let rim = Img::from_fn(sw, sh, 4, |x, y| {
-        let (lx, ly) = (col(x), y as f32 + 0.5);
-        let d = src(lx, ly);
-        let edge = ((d - src(lx, ly - 2.5)) * 3.0).clamp(0.0, 1.0);
-        let cx = (lx / pitch).floor() * pitch + pitch * 0.5;
-        let cy = (ly / pitch).floor() * pitch + pitch * 0.5;
-        let dd = src(cx, cy);
-        let r = pitch * 0.30 * dd.sqrt();
-        let dist = ((lx - cx).powi(2) + (ly - cy).powi(2)).sqrt();
-        // Dots only inside the ridges' mass, never over the haze between them.
-        let dot = (r - dist + 0.5).clamp(0.0, 1.0) * 0.35 * dd * img::smoothstep(0.35, 0.7, dd);
-        [1.0, 1.0, 1.0, (edge.max(dot) * fade(lx, ly)).clamp(0.0, 1.0)]
-    });
-    (mass, rim)
+    })
 }
 
 /// Builds the ComfyUI hills first, then the Blender tunnel relief, and writes the cluster's ledger.
@@ -363,35 +343,22 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let scratch = ctx.scratch("amg_mbux_supersport")?;
     let mut rows = Vec::new();
 
-    // ComfyUI: the hills panorama, screened into halftone ridge sprites.
+    // ComfyUI: the hills panorama, screened into filled ridge silhouettes.
     let raw = sdxl_cached(ctx, &scratch)?;
     let dark = darkness(&raw);
     for (side, u0, mirror) in [("left", 0.04_f32, false), ("right", 0.54_f32, true)] {
-        let (mass, rim) = hills_sprites(&dark, u0, mirror);
-        for (kind, sprite, use_) in [
-            (
-                "hills",
-                &mass,
-                "the hills' dark silhouette over the lit wall, tinted near black by the palette",
-            ),
-            (
-                "hills_rim",
-                &rim,
-                "the light on the ridge edges and the halftone dots, added in the palette's light and lit by load",
-            ),
-        ] {
-            let name = format!("{kind}_{side}.png");
-            let rel = format!("{DIR}/{name}");
-            let bytes = img::save_png(sprite, &ctx.abs(&rel), false, true)?;
-            rows.push(format!(
-                "| `{name}` | white RGB, picture in alpha, 1:1 | {w}x{h} | {kb} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.0, {gw}x{gh}) seed={HILLS_SEED} prompt=\"{HILLS_PROMPT}\" → darkness (luma, 2..98th percentile), window x from {u0:.2} y from {HILLS_WINDOW_TOP} width {HILLS_WINDOW_W}, mirrored={mirror}, halftone pitch {HILLS_PITCH} px | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | {use_}; master `hills_raw.png` (Drive `amg_mbux_supersport/`) |",
-                w = sprite.w,
-                h = sprite.h,
-                kb = bytes / 1024,
-                gw = HILLS_GEN.0,
-                gh = HILLS_GEN.1,
-            ));
-        }
+        let sprite = hills_sprite(&dark, u0, mirror);
+        let name = format!("hills_{side}.png");
+        let rel = format!("{DIR}/{name}");
+        let bytes = img::save_png(&sprite, &ctx.abs(&rel), false, true)?;
+        rows.push(format!(
+            "| `{name}` | white RGB, picture in alpha, 1:1 | {w}x{h} | {kb} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.0, {gw}x{gh}) seed={HILLS_SEED} prompt=\"{HILLS_PROMPT}\" → darkness (luma, 2..98th percentile), window x from {u0:.2} y from {HILLS_WINDOW_TOP} width {HILLS_WINDOW_W}, mirrored={mirror} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the hills' filled silhouettes in the lit wall, in the palette's light and lifted by load; master `hills_raw.png` (Drive `amg_mbux_supersport/`) |",
+            w = sprite.w,
+            h = sprite.h,
+            kb = bytes / 1024,
+            gw = HILLS_GEN.0,
+            gh = HILLS_GEN.1,
+        ));
     }
     if let Some(masters) = &ctx.paths.masters {
         let dst = masters.join("hills_raw.png");

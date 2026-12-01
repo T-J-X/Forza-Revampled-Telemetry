@@ -62,6 +62,8 @@ const STALE_GAP: f32 = 0.09;
 const GATE_HYSTERESIS_RPM: f32 = 150.0;
 /// The red gate's level while the rpm is below it.
 const GATE_REST: f32 = 0.8;
+/// Inside the red gate the walls ignore rpm dips smaller than this (the limiter's bounce).
+const WALL_DEADBAND_RPM: f32 = 120.0;
 /// Light of the parts that never move (OLED burn-in cap 0.20 relative luminance, DESIGN_BAR §4).
 const STATIC_INK: f32 = 0.17;
 /// The tunnel plate's tint level (the Blender relief is neutral grey).
@@ -174,9 +176,8 @@ impl Peak {
 struct Art {
     /// The Blender tunnel relief at key azimuths −135°, −160°, −110°.
     tunnel: Option<[ImageId; 3]>,
-    /// The ComfyUI hills: silhouette and ridge light, left and right.
+    /// The ComfyUI hills: the ridges' silhouettes, left and right.
     hills: Option<[ImageId; 2]>,
-    rim: Option<[ImageId; 2]>,
     /// Prebuilt: the soft jet body and the horizon haze.
     jet: Option<ImageId>,
     haze: Option<ImageId>,
@@ -212,7 +213,6 @@ pub struct AmgMbuxSupersport {
     power_shown: i64,
     torque: Hysteresis,
     torque_shown: i64,
-    torque_derived: bool,
     power_peak: Peak,
     torque_peak: Peak,
     power_top: f32,
@@ -243,6 +243,8 @@ pub struct AmgMbuxSupersport {
     deep: Color,
     /// The rpm is in the red gate (with hysteresis).
     in_gate: bool,
+    /// The rpm the walls show (the live rpm, held through small dips inside the red gate).
+    wall_rpm: f32,
 }
 
 impl AmgMbuxSupersport {
@@ -290,16 +292,9 @@ impl AmgMbuxSupersport {
                 load(&format!("{DIR}/hills_right.png"))?,
             ])
         })();
-        let rim = (|| {
-            Some([
-                load(&format!("{DIR}/hills_rim_left.png"))?,
-                load(&format!("{DIR}/hills_rim_right.png"))?,
-            ])
-        })();
         let art = Art {
             tunnel,
             hills,
-            rim,
             jet: load(&format!("{DIR}/prebuild/computed/fire_jet_band.png")),
             haze: load(&format!("{DIR}/prebuild/computed/horizon_haze.png")),
         };
@@ -328,7 +323,6 @@ impl AmgMbuxSupersport {
             power_shown: 0,
             torque: Hysteresis::new(0.0, 3.0),
             torque_shown: 0,
-            torque_derived: false,
             power_peak: Peak::default(),
             torque_peak: Peak::default(),
             power_top: 600.0,
@@ -356,6 +350,7 @@ impl AmgMbuxSupersport {
             primary: Color::TRANSPARENT,
             deep: Color::TRANSPARENT,
             in_gate: false,
+            wall_rpm: 0.0,
         }
     }
 
@@ -374,21 +369,21 @@ impl AmgMbuxSupersport {
     }
 
     /// The power in the user's unit and the torque in the matching unit (lb ft with hp, N·m with
-    /// kW), and whether the torque is derived from power (the packet's torque reads 0).
-    fn engine(&self, input: &FrameInput<'_>) -> (f32, f32, bool) {
+    /// kW), the torque always from the power model.
+    fn engine(&self, input: &FrameInput<'_>) -> (f32, f32) {
         let s = input.signals;
         let w = input.telemetry.power_watts.max(0.0);
         let w = if w.is_finite() { w } else { 0.0 };
         // The packet's torque field is not verified against the game yet (no golden packet
         // carries it, and its unit is not stated), so the torque is always the model's.
-        let (nm, derived) = if w > 0.0 {
-            (torque_from_power(w, s.rpm, s.idle_rpm.min(s.max_rpm)), true)
+        let nm = if w > 0.0 {
+            torque_from_power(w, s.rpm, s.idle_rpm.min(s.max_rpm))
         } else {
-            (0.0, false)
+            0.0
         };
         match s.power_unit {
-            PowerUnit::Hp => (w / W_PER_HP, nm * LBFT_PER_NM, derived),
-            PowerUnit::Kw => (w / 1000.0, nm, derived),
+            PowerUnit::Hp => (w / W_PER_HP, nm * LBFT_PER_NM),
+            PowerUnit::Kw => (w / 1000.0, nm),
         }
     }
 
@@ -407,7 +402,12 @@ impl AmgMbuxSupersport {
             self.spawn = 0.0;
             return;
         }
-        let rate = (6.0 + 40.0 * s.throttle) * if reduced_flash { 0.5 } else { 1.0 };
+        // No sparks with reduced flash on.
+        if reduced_flash {
+            self.spawn = 0.0;
+            return;
+        }
+        let rate = 6.0 + 40.0 * s.throttle;
         self.spawn += dt * rate;
         while self.spawn >= 1.0 {
             self.spawn -= 1.0;
@@ -416,7 +416,8 @@ impl AmgMbuxSupersport {
             };
             let side = self.next_side;
             self.next_side = -side;
-            let t = 0.35 + 0.6 * self.rand();
+            // From near the wall, so they never sit beside the scale numerals as punctuation.
+            let t = 0.82 + 0.16 * self.rand();
             let vx = (self.rand() - 0.5) * 30.0 + s.g_lat * 28.0;
             let vy = -(30.0 + 70.0 * self.rand());
             let life = 0.35 + 0.35 * self.rand();
@@ -536,15 +537,25 @@ impl Cluster for AmgMbuxSupersport {
         // Walls: the rpm through the measured scale map; parked at the mesh with no engine or a
         // corrupt maximum.
         let sane = s.max_rpm >= MIN_SANE_MAX;
-        let target = if sane && s.rpm > 1.0 {
-            self.scale.fraction(s.rpm)
+        // Inside the red gate the rpm the walls show ignores dips of under
+        // `WALL_DEADBAND_RPM`: a limiter's bounce would otherwise swing the tall wall fronts at
+        // its rate (a 30 Hz shimmer in the review sequence). Rising rpm and real falls pass at
+        // once; outside the gate the walls follow every rpm.
+        let red = self.scale.red_rpm();
+        let held =
+            s.rpm >= red && self.wall_rpm >= red && s.rpm < self.wall_rpm && self.wall_rpm - s.rpm < WALL_DEADBAND_RPM;
+        if !held {
+            self.wall_rpm = s.rpm;
+        }
+        let target = if sane && self.wall_rpm > 1.0 {
+            self.scale.fraction(self.wall_rpm)
         } else {
             0.0
         };
-        let ahead = if sane {
+        let ahead = if sane && !held {
             self.scale.fraction(s.rpm + s.rpm_rate * 0.01)
         } else {
-            0.0
+            target
         };
         let rate = ((ahead - target) / 0.01).clamp(-50.0, 50.0);
         if self.first {
@@ -560,7 +571,6 @@ impl Cluster for AmgMbuxSupersport {
         }
         // The red gate's state, from the rpm itself with a little hysteresis, so it never lights
         // early from the wall's position or flickers on the limiter's bounce.
-        let red = self.scale.red_rpm();
         if s.rpm >= red {
             self.in_gate = true;
         } else if s.rpm < red - GATE_HYSTERESIS_RPM {
@@ -569,7 +579,11 @@ impl Cluster for AmgMbuxSupersport {
         self.light.update(s.g_lat, dt);
         self.load.update((s.throttle * s.rpm_fraction).clamp(0.0, 1.0), dt);
         self.heat.update(s.throttle.clamp(0.0, 1.0), dt);
-        self.phase = (self.phase + dt * (0.25 + 1.6 * s.rpm_fraction)).rem_euclid(1000.0);
+        // The ribbon travels with the engine; with reduced flash on it holds still (no motion
+        // that no data drives).
+        if !input.reduced_flash {
+            self.phase = (self.phase + dt * (0.25 + 1.6 * s.rpm_fraction)).rem_euclid(1000.0);
+        }
         if dt > 1e-4 && (s.throttle - self.last_throttle) / dt > 4.0 {
             self.burst = 1.0;
         }
@@ -578,7 +592,7 @@ impl Cluster for AmgMbuxSupersport {
         self.travel = (self.travel + s.speed_ms.max(0.0) * dt).rem_euclid(10_000.0);
         // Readouts, held against flicker on the limiter.
         self.speed_shown = self.speed.update(s.speed.clamp(0.0, 999.0));
-        let (power, torque, derived) = self.engine(input);
+        let (power, torque) = self.engine(input);
         if s.power_unit != self.unit {
             // The peaks are in the old unit.
             self.power_peak = Peak::default();
@@ -587,7 +601,6 @@ impl Cluster for AmgMbuxSupersport {
         self.unit = s.power_unit;
         self.power_shown = self.power.update(power.min(9999.0));
         self.torque_shown = self.torque.update(torque.min(9999.0));
-        self.torque_derived = derived;
         self.power_peak.update(power, dt);
         self.torque_peak.update(torque, dt);
         let (gp, gt) = match s.power_unit {
@@ -818,7 +831,7 @@ impl AmgMbuxSupersport {
                 tunnel_light.lerp(pal.roles.ink, 0.2).intensity(0.3),
             );
         }
-        self.draw_wall_dots(p, g, tunnel_light);
+        self.draw_wall_dots(p, g, tunnel_light, pal.roles.ink);
         // The cut at the top clip fades into black over a few rows, so the arch never reads as a
         // clipped rectangle (the same coverage-keeping darkening).
         let feather = Rect::from_points(
@@ -834,24 +847,18 @@ impl AmgMbuxSupersport {
                     .stop(1.0, grey(1.0)),
             );
         });
-        // Hills: dark silhouettes over the lit wall, their ridges lit by load.
+        // Hills: filled silhouettes in the lit wall, lifted by load. No ridge line: it read as a
+        // line trace, and the real display's hills are filled shapes.
         let right = Rect::from_xywh(-g.hills.max.x, g.hills.min.y, g.hills.width(), g.hills.height());
-        if let (Some(mass), Some(rim)) = (self.art.hills, self.art.rim) {
+        if let Some(mass) = self.art.hills {
             for (rect, i) in [(g.hills, 0), (right, 1)] {
                 p.fill(
                     &Shape::rect(rect),
-                    ImagePaint::new(mass[i], rect).tint(tunnel_light.intensity(0.015).with_alpha(0.7)),
+                    // Filled silhouettes a step lighter than the walls, lifted by load (the real
+                    // display's hills are filled shapes, not ridge lines).
+                    ImagePaint::new(mass[i], rect).tint(tunnel_light.intensity(0.05 + 0.06 * load).with_alpha(0.6)),
                 );
             }
-            p.scoped(|p| {
-                p.set_blend(BlendMode::Add);
-                for (rect, i) in [(g.hills, 0), (right, 1)] {
-                    p.fill(
-                        &Shape::rect(rect),
-                        ImagePaint::new(rim[i], rect).tint(tunnel_light.intensity(0.03 + 0.12 * load)),
-                    );
-                }
-            });
         } else {
             // Procedural ridges.
             for sgn in [-1.0_f32, 1.0] {
@@ -970,7 +977,7 @@ impl AmgMbuxSupersport {
                 )),
                 Gradient::radial(vec2(0.0, g.floor_front), fx * 0.8)
                     // The real display's brightest mass is the floor's front: it rises with speed.
-                    .stop(0.0, light.lerp(pal.roles.ink, 0.35).intensity(0.2 + 0.25 * speed))
+                    .stop(0.0, light.lerp(pal.roles.ink, 0.15).intensity(0.2 + 0.25 * speed))
                     .stop(0.6, light.intensity(0.06 + 0.06 * speed))
                     .stop(1.0, Color::TRANSPARENT),
             );
@@ -1001,6 +1008,25 @@ impl AmgMbuxSupersport {
                         axis: Axis::Horizontal,
                     }),
                     dots,
+                );
+            }
+            // The lane lines: faint, converging on the vanishing point (the real display's floor;
+            // they never change, so at the static level).
+            for i in -3_i32..=3 {
+                let xf = i as f32 / 3.5 * fx;
+                let a = vec2(xf / fx * mr.x, ml.y);
+                let b = vec2(xf, g.floor_front + g.floor_sag * (1.0 - (xf / fx).powi(2)));
+                p.fill(
+                    &Shape::Line {
+                        a,
+                        b,
+                        width_a: 1.0,
+                        width_b: 2.0,
+                        cap: Cap::Butt,
+                    },
+                    Gradient::linear(a, b)
+                        .stop(0.0, Color::TRANSPARENT)
+                        .stop(1.0, glow(light.intensity(0.16))),
                 );
             }
             // Lane dashes: perspective spacing, scrolling 1 dash period per 6 m.
@@ -1059,7 +1085,19 @@ impl AmgMbuxSupersport {
                 // Always lit, as on the real car; full only once the rpm is in it (the rest level
                 // keeps the never-changing red under the OLED static cap).
                 let lit = if self.in_gate { gate } else { gate.intensity(GATE_REST) };
-                p.fill(&Shape::line(g.at(r_red, g.scale_deg, sgn), b, 5.0), lit);
+                if self.in_gate {
+                    // In the gate it burns: a wide steady glow along the red end, the cue that
+                    // replaces the shift strip (deliberate change 8). Steady, never strobing.
+                    p.fill(
+                        &Shape::line(g.at(r_red, g.scale_deg, sgn), b, 22.0),
+                        glow(gate.intensity(0.35)),
+                    );
+                    p.fill(
+                        &Shape::line(g.at(r_red, g.scale_deg, sgn), b, 10.0),
+                        glow(gate.intensity(0.6)),
+                    );
+                }
+                p.fill(&Shape::line(g.at(r_red, g.scale_deg, sgn), b, 8.0), lit);
                 let mut rpm = 0.0;
                 while rpm <= end_rpm + 1.0 {
                     if rpm >= red_rpm - 1.0 {
@@ -1082,12 +1120,14 @@ impl AmgMbuxSupersport {
                         p.number(q, i64::from(v), digits(i64::from(v)), &style, None);
                     }
                 }
-                let u = g.at(g.r_end - 52.0, g.scale_deg + 3.4, sgn);
-                let mut style = TextStyle::new(face, 13.0)
-                    .paint(pal.roles.ink.intensity(STATIC_INK))
+                // The unit sits just below the floor's corner, on black and out of the jet's
+                // sweep (on the lit halftone it could not be read).
+                let u = g.at(g.r_end - 20.0, g.floor_deg + 5.0, sgn);
+                let mut style = TextStyle::new(face, 16.0)
+                    .paint(pal.roles.ink.intensity(STATIC_INK * 1.15))
                     .align(Align::Center, VAlign::CapTop);
                 style.slant = 0.18;
-                p.text(u + vec2(0.0, 8.0), "x1000/min", &style);
+                p.text(u, "x1000/min", &style);
                 continue;
             }
             p.fill(&Shape::line(g.at(g.r_mesh, g.scale_deg, sgn), b, 2.0), static_ink);
@@ -1127,7 +1167,7 @@ impl AmgMbuxSupersport {
     /// the frame's radius out to the frame and above the floor ray. Its light grows towards the
     /// frame and stays at the static level (it never changes; OLED care). One bar per row and
     /// side, each costing only its own thin strip.
-    fn draw_wall_dots(&self, p: &mut Painter<'_>, g: &Geom, tunnel_light: Color) {
+    fn draw_wall_dots(&self, p: &mut Painter<'_>, g: &Geom, tunnel_light: Color, ink: Color) {
         const PITCH: f32 = 9.0;
         const DOT: f32 = 2.4;
         let (r_in, r_out) = (0.6 * g.r_frame, g.r_frame - 6.0);
@@ -1135,7 +1175,7 @@ impl AmgMbuxSupersport {
         let paint = Gradient::radial(g.vp, g.r_frame)
             .stop(0.0, Color::TRANSPARENT)
             .stop(0.6, glow(tunnel_light.intensity(0.03)))
-            .stop(1.0, glow(tunnel_light.lerp(Color::WHITE, 0.2).intensity(0.2)));
+            .stop(1.0, glow(tunnel_light.lerp(ink, 0.2).intensity(0.2)));
         let first = ((g.clip_top + 4.0 - g.vp.y) / PITCH).ceil() as i32;
         let last = ((r_out * g.floor_deg.to_radians().sin()) / PITCH).floor() as i32;
         p.scoped(|p| {
@@ -1545,17 +1585,18 @@ impl AmgMbuxSupersport {
                 None,
             );
             p.text(g.at(g.r_arc + 38.0, g.arc_zero_deg, sgn), "0", &small);
-            let unit_style = TextStyle::new(self.faces.label, 18.0)
+            // Big enough to hold at a glance at the static ink level (OLED care).
+            let unit_style = TextStyle::new(self.faces.label, 24.0)
                 .paint(pal.roles.ink.intensity(STATIC_INK * 1.15))
                 .align(Align::Center, VAlign::CapTop);
             let up = g.at(g.r_arc + 16.0, g.arc_zero_deg + 6.5, sgn);
             p.text(up, unit, &unit_style);
-            if sgn < 0.0 && self.torque_derived {
-                let model = TextStyle::new(self.faces.label, 12.0)
+            if sgn < 0.0 {
+                let model = TextStyle::new(self.faces.label, 14.0)
                     .paint(pal.roles.ink.intensity(STATIC_INK))
                     .align(Align::Center, VAlign::CapTop)
                     .tracking(0.12);
-                p.text(up + vec2(0.0, 26.0), "MODEL", &model);
+                p.text(up + vec2(0.0, 32.0), "MODEL", &model);
             }
             // The live value rides the fill's end, down to where its digits still fit.
             let low = if digits(shown) >= 4 {
@@ -1563,7 +1604,10 @@ impl AmgMbuxSupersport {
             } else {
                 VALUE_LOW_DEG_3
             };
-            let value_deg = end_deg.clamp(g.arc_top_deg, low);
+            // Placed by the held value, not the live fill, so it sits still while its number holds
+            // (the fill follows every flicker of the power on the limiter).
+            let held_deg = g.arc_zero_deg - span * (shown as f32 / top.max(1.0)).clamp(0.0, 1.0);
+            let value_deg = held_deg.clamp(g.arc_top_deg, low);
             // Lifted towards white and a touch heavier, so it holds 4.5:1 at a glance.
             let mut value = TextStyle::new(self.display, g.value_cap)
                 .paint(fire.lerp(pal.roles.ink, 0.45))
@@ -1592,7 +1636,8 @@ impl AmgMbuxSupersport {
             // Kept inside the tunnel's top clip, so no half-disc shows above it.
             p.clip(Rect::from_points(vec2(-g.plate.max.x, g.clip_top), g.plate.max), 0.0);
             p.fill(
-                &Shape::circle(sc + vec2(6.0, 12.0), 96.0),
+                // A rect carrying the radial gradient: a circle's edge left a faint ring.
+                &Shape::rect(Rect::from_xywh(sc.x + 6.0 - 96.0, sc.y + 12.0 - 96.0, 192.0, 192.0)),
                 Gradient::radial(sc + vec2(6.0, 12.0), 96.0)
                     .stop(0.0, pal.roles.oled_black.with_alpha(0.8))
                     .stop(1.0, Color::TRANSPARENT),
@@ -1609,7 +1654,7 @@ impl AmgMbuxSupersport {
                     .stop(1.0, Color::TRANSPARENT),
             );
         }
-        let mut unit = TextStyle::new(self.faces.label, 18.0)
+        let mut unit = TextStyle::new(self.faces.label, 22.0)
             .paint(ink.intensity(STATIC_INK * 1.15))
             .align(Align::Center, VAlign::CapMiddle);
         unit.slant = 0.15;
@@ -1620,7 +1665,13 @@ impl AmgMbuxSupersport {
         p.text(vec2(sc.x, sc.y + 66.0), unit_text, &unit);
         // Gear shadow: the numeral floats in front of the mesh.
         p.fill(
-            &Shape::circle(g.vp + vec2(5.0, 12.0), 128.0),
+            // A rect carrying the radial gradient: a circle's edge left a faint ring.
+            &Shape::rect(Rect::from_xywh(
+                g.vp.x + 5.0 - 128.0,
+                g.vp.y + 12.0 - 128.0,
+                256.0,
+                256.0,
+            )),
             Gradient::radial(g.vp + vec2(5.0, 12.0), 128.0)
                 .stop(0.0, pal.roles.oled_black.with_alpha(0.85))
                 .stop(1.0, Color::TRANSPARENT),
