@@ -16,8 +16,8 @@ What makes it, and a sunflower head in general, recognisable:
 | B2 | One family is usually more obvious than the other; the counts step up from core to rim, and counters prefer the rim because it is "developmentally the oldest part". | **Cited**, Swinton et al. 2016 §2.2 |
 | B3 | Every seed in an annulus lies on exactly one member of each family ("the family foliates the seedhead"). | **Cited**, Swinton et al. 2016 §2.2 |
 | B4 | Even packing with no gaps and no rays: the divergence angle is constant "with accuracy of less than a degree" in real heads, and apparent scatter is mostly a mis-placed centre or later deformation. | **Cited**, Okabe 2012 abstract |
-| B5 | Real heads are not all perfect: of 768 photo-reviewed counts, 565 were Fibonacci and 632 had Fibonacci structure (Lucas, double Fibonacci, F4); Fibonacci minus one (49) beat plus one (17); some heads were "quasi-regular" with no countable number. | **Cited**, Swinton et al. 2016 abstract and table 1 |
-| B6 | Seeds near the core are small and young, outer seeds older; in the dried benchmark the seeds are packed edge to edge with dark shells. | Age order **Cited**, Marshall et al. 2023 digest; look **Our reading** from the file pages, to confirm on the photo at step 1 |
+| B5 | Real heads are not all perfect: of 768 parastichy counts in the most reliable subset (from 657 sunflowers; corrected 2026-12-01), 565 were Fibonacci and 632 had Fibonacci structure (Lucas, double Fibonacci, F4); Fibonacci minus one (49) beat plus one (17); some heads were "quasi-regular" with no countable number. | **Cited**, Swinton et al. 2016 abstract and table 1 |
+| B6 | Seeds near the core are small and young, outer seeds older; in the dried benchmark the seeds are packed edge to edge, grey-green with a pale tip or streak on each, the core small-seeded and brown, and a ring of dried cream ray florets round the rim. | Age order **Cited**, Marshall et al. 2023 digest; look checked on ref_01 at full size 2026-12-01 (was "dark shells") |
 
 Two figure benchmarks support it: ABOP figure 4.2, "three patterns [that] differ only by the value of the divergence angle α": 137.3°, 137.5° ("the correct value") and 137.6° (**Cited**, ABOP ch. 4), which is this dash's signature in three frames; and the Commons render "Sunflower seed head model, 1000 seeds at the golden angle". **Our reading:** a Romanesco or a pine cone is a 3D spiral on a cone or fractal, harder to read at a glance; the flat seed head stays the benchmark. No better real target was found.
 
@@ -155,13 +155,13 @@ The brief allows hue by n mod 21. **Computed:** at 8/21 (−1.46 g) every ray ho
 | Brightness of lit seeds | `throttle` (accel) | verified | 20% to 35% of the gear's luminance |
 | Divergence angle α | `g_lat` (acceleration_x; Signals: positive = acceleration to the right, smoothed τ 0.06 s) | verified | α = α₀ + 0.25° × clamp(g, −3, 3), deadband ±0.03 g, low-pass then spring |
 | Spacing c | `g_long` (acceleration_z) | verified | c = 20 × (1 + 0.06 × clamp(g_long, −1, 1)) |
-| Optional: bead highlight direction | `orientation` yaw | decoded, offset confirmed at check C | the "sun" idea below; fallback: the G-light the kit already uses |
-| Optional: torque instead of power | `torque` | decoded, offset confirmed at check C | fallback torque = power × 60/(2π rpm) |
+| Optional: bead highlight direction | `orientation` yaw | **unverified** (not among AGENTS.md rule 1's verified fields; 2026-12-01) | replacement: the G-light the kit already uses, from lateral and longitudinal acceleration (verified) |
+| Optional: torque instead of power | `torque` | **unverified** (2026-12-01) | replacement: show power (verified) only; no torque figure |
 
 **Sign check for step 1:** Signals documents g_lat positive as acceleration to the right, which is a right-hand corner, when the driver feels pushed left. The brief's "positive when the car is pushed to the right" agrees if "pushed" means the car's acceleration. Step 1 confirms the sign on a recorded right-hand corner before fixing which side shows 34 rays.
 
 **What the game cannot send.** The benchmark is a plant, so the "dropped parts" are the parts of a living head the telemetry has no field for:
-- **Ray florets (the yellow petals; about 21 on average, Cited, Majumder and Chakravarti via Swinton et al.).** Recommended: **21 thin rays of light at the ellipse rim, one per 8/21 ray angle, that light only as the field approaches the 21-ray state** (|α − 360·8/21| small), so the "petals" are the model's own spokes, not decoration. Second: the ten lamps drawn as ten short petals in a straight row (keeps the brief's lamp line).
+- **Ray florets (the yellow petals; a distribution centred on 21 over 1,002 heads, Cited, Majumder and Chakravarti via Swinton et al.; the count of ray florets is itself often a Fibonacci number, Cited, Prusinkiewicz 2026 fig. 1).** Recommended: **21 thin rays of light at the ellipse rim, one per 8/21 ray angle, that light only as the field approaches the 21-ray state** (|α − 360·8/21| small), so the "petals" are the model's own spokes, not decoration. Second: the ten lamps drawn as ten short petals in a straight row (keeps the brief's lamp line).
 - **The sun the head tracks (heliotropism).** Recommended: **a fixed "sun" in world yaw lights the beads' highlight**, so as the car turns through a corner the glint on every bead swings, the way a young head follows the sun (orientation yaw, decoded, offset confirmed at check C; fallback the kit's G-light). Second: the sun's direction from the car's heading drawn as one warm spot on the core's rim.
 - **The daily anthesis rings.** Recommended: **one ring per gear change** (section 7). Second: one ring per kilometre of `distance_traveled` (decoded, offset confirmed at check C), a slow living pulse on long drives.
 - **Ripening (green disc to black seeds over weeks).** Recommended: **unlit seeds darken from a faint green-tinted primary to neutral over the first minutes of a session as the tyres warm** (tyre_temp, decoded, offset confirmed at check C; fallback distance driven), labelled MODEL. Second: no ripening; keep the field neutral.
@@ -250,3 +250,192 @@ Photos:
 - https://commons.wikimedia.org/wiki/Category:Fibonacci_numbers_in_nature
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, categories), `CLUSTER_PROMPT.md`, this module's `spec.md` and `README.md`, `docs/design/families/fluid-generative.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs` (`Signals`), `crates/fh6-core/src/telemetry.rs`, PR #18 branch `PREBUILD.md`, `kits.rs` and `assets/clusters/golden_angle/prebuild/manifest.json`; sibling notes `kaleidoscope_mirror`, `lorenz_butterfly`, `harmonograph_drive`; earlier lead `/mnt/project-files/dash-research/webcheck/GoldenAngle.md`.
+
+## Research-ahead check (orch-abstract, 2026-12-01)
+
+Step 1 finished ahead of the dash thread by the Abstract orchestrator's research agent. Sources were re-read on 2026-12-01. Computations were re-run in a scratch Node script outside the repo: exact Vogel positions, an exhaustive search over 3,001 angles in ±3 g, and brute-force nearest neighbours. Nothing was built, no GPU was used, and Penpot was not touched.
+
+### What changed and why
+
+1. **Benchmark checked** (section 1). The Commons file page confirms the details: 2,500 × 2,200 px, CC BY 2.0 DE, photographer Josef Gräf, Canon 350D, 8 July 2006. The head was picked in autumn 2001, dried, and its back coated with resin. Seeds of spirals 1, 11, ..., 81 were marked black for the 89 clockwise count. The 144 anticlockwise spirals were marked and counted afterwards, and the numbers were added digitally (**Cited**). The photo at full size corrects B6: the seeds are grey-green with a pale tip or streak, not dark. The core is small-seeded and brown, and a ring of dried cream ray florets surrounds the head (**Our reading**, ref_01).
+2. **Swinton et al. 2016** (B5). The 768 is the number of parastichy counts in the most reliable subset, taken from 657 sunflowers, not 768 heads. 565 were Fibonacci, 632 had Fibonacci structure (565 + 25 double + 41 Lucas + 1 F4), and 49 were F − 1 against 17 that were F + 1 (p = 3.3 × 10⁻⁵). The "foliates" and "developmentally the oldest part" statements and the fig. 1 caption (sunflower 167, (68, 42)) **check** (**Cited**). Majumder and Chakravarti's ray-floret counts form a distribution *centred on* 21 over 1,002 heads; it is not an average (corrected in section 5).
+3. **Marshall et al. 2023** (section 3), read through PMC9977281 because elifesciences.org did not render to a fetcher. Under 16:8 light, a new pseudowhorl reached anthesis every 24 h. Anthesis of all florets typically takes 5 to 10 days, running from the rim inward. The daily rhythm held under 12:12, 16:8 and 19.5:4.5 photoperiods and in constant dark (temperature-compensated, at least 4 days). **Constant light breaks it**: florets then mature continuously along parastichies (**Cited**). So "whatever the day length" holds, with that one exception. **Our reading:** the second mode is a real precedent for lighting seeds *along a parastichy* instead of in a ring.
+4. **ABOP ch. 4** (text extracted from the PDF): formula 4.1, φ = n × 137.5°, r = c√n; "the reverse of floret age in a real plant"; fig. 4.2 at 137.3°, 137.5° ("the correct value") and 137.6°; "21 and 34 for a small capitulum, up to 89 and 144 or even 144 and 233"; r ∝ √n from disc area. **All check** (**Cited**).
+5. **MathWorld:** r_n = c√n, θ_n = nα. Delone if and only if α/2π is badly approximable, after Akiyama 2020. **Checks** (**Cited**). **Okabe 2012:** "accuracy of less than a degree", with apparent scatter mostly systematic (a mis-placed centre, secondary deformation), J. Theor. Biol. 313:20-41, doi 10.1016/j.jtbi.2012.08.007. **Checks** (**Cited**).
+6. **Prusinkiewicz 2026** is real: Amer. Math. Monthly 133, April 2026, 303-314, doi 10.1080/00029890.2025.2600904, CC BY 4.0. New facts from it (**Cited**):
+   - In heads, patterning runs centripetally, from the rim inward, and rim primordia are inserted in bursts, so a divergence angle is hard to define there.
+   - The golden angle appears through an indexing that follows the Fibonacci substitution L → LS, S → L.
+   - The count of ray florets is often itself a Fibonacci number (fig. 1: a daisy with 21 ray florets, and gaillardias with 21 and 13).
+   - **Our reading:** Vogel's model stays the dash's geometry (a model of the result, not of development). The ray florets support petals on the rim (layout below).
+7. **Wikipedia, "Common sunflower":** "typically 34 ... and 55", up to 89 and 144. Heliotropism: young heads face east at dawn, follow the sun west and turn back overnight; mature heads stay facing east. **Checks** (**Cited**).
+8. **Telemetry** (section 5).
+   - Now marked **unverified** (AGENTS.md rule 1), each with its replacement: `orientation` yaw (the G-light), `torque` (dropped), `distance_traveled` (the one-ring-per-gear-change option stays) and `tyre_temp` (no ripening; the field stays neutral).
+   - Every input the layout below uses is verified: rpm, idle rpm, max rpm, gear, speed, power, throttle, lateral and longitudinal acceleration.
+   - `Signals::g_lat` is `acceleration_x / 9.80665`, smoothed τ 0.06 s, documented "positive = acceleration to the right" (`crates/fh6-kit/src/cluster.rs`, `crates/fh6-core/src/telemetry.rs`). The golden packets are synthetic, so the sign in the real game stays open (open question 1).
+9. **Not re-read:** Vogel 1979 (the publisher page was not reachable; the model is confirmed through ABOP and MathWorld), Swinton 2024 (arXiv 2407.05857) and the Dryad data. Their points stay Cited by the 2026-11-28 pass.
+
+Re-computed values (all **Computed** 2026-12-01; each matches the note unless a correction is stated):
+- α₀ = 360/φ² = 360 − 360/φ = 137.5077640500°.
+- Convergents (angle, offset, g at 0.25°/g, rays beyond c·q/(2√π) at c = 20, beads touching along a ray beyond c²q/52):
+
+  | p/q | Angle | Offset | g | Rays beyond | Beads touch beyond |
+  |---|---|---|---|---|---|
+  | 8/21 | 137.142857° | −0.364907° | −1.460 | 118 px | 162 px |
+  | 13/34 | 137.647059° | +0.139295° | +0.557 | 192 px | 262 px |
+  | 21/55 | 137.454545° | −0.053219° | −0.213 | 310 px | 423 px |
+  | 34/89 | 137.528090° | +0.020326° | +0.081 | 502 px | |
+  | 18/47 | | | +1.458 | 265 px | |
+  | 29/76 | | | −0.557 | 429 px | |
+  | 47/123 | | | +0.213 | 694 px | |
+
+  The bead-touch radii are 162 = 400 × 21/52 and 262 = 400 × 34/52.
+- Count within ρ is ⌊(ρ/20)²⌋, giving 25, 100, 225, 756 and 1,406 for ρ = 100, 200, 300, 550 and 750. For example, 27.5² = 756.25.
+- Nearest neighbour for n = 25 to 756: min 33.4, median 33.7, max 34.9 px. Over seeds 50 to 500 the neighbour's index difference is always 21 (76 seeds), 34 (203) or 55 (172).
+- The brief's layout re-checked:
+  - Cockpit: 275 seeds inside (outermost 754). At c 18.8, 312 inside (outermost 843). At c 21.2, 246 (outermost 627). Over ±3 g at c 18.8 the outermost is 855.
+  - Hood: 279 inside (outermost 1,364). At c 18.8, 316 (outermost 1,525). Over ±3 g, 1,591.
+  - The 856 / 1,592 build counts **check**.
+- Rim: r₇₅₄ = 549.2 px. The rim seed turns 754 × 0.25 = 188.5° per g. Noise of 0.02 g moves it 549.2 × 0.02 × 188.5 × π/180 = 36.1 px, and the rim moves 7,227 px per degree of α. ±1/2/3 g give α from 137.2578° to 137.7578°, from 137.0078° to 138.0078°, and from 136.7578° to 138.2578°.
+
+### 5-golden benchmark lines
+
+Read from `tests/golden/images/` at their stored size (each golden is itself a reduced frame, e.g. 768 × 329).
+- **LiquidGlass** (`_03_redline_strobe`): the gear lens is the brightest object, and every pod sits on clean black with a soft halo. GoldenAngle must match that separation with a field of hundreds of points: unlit seeds at 6%, lit seeds at no more than 35% of the gear, and a true-black keyhole round gear and speed, so the gear still wins the first glance.
+- **PorscheAnalog** (`_02_mid_cruise`): honest machined bezels and real depth, with the tach numerals on a true scale. Match it with mathematical honesty: every seed is exactly at c√n, n·α. The tach ticks sit on the head's own rim at true rpm. The bead is the only material, and it must read as crystal, not as an opaque ball (see the KPR8 finding).
+- **BoschDdu** (`_03_redline_strobe`): LED caps with a clear on/off state, a fixed grid and numerals that never move. Match it: the ten petals are discrete caps with an unmistakable off state, and the tach numerals and the speed never move, even while the field swirls.
+- **Gt7HoodPro** (`hood_03_redline_strobe`): the strip stays dark until alert, the hood reads in daylight, and gear and speed sit on one line. Beat it in the hood: the petals stay dark until the shift window and only they strobe; gear and speed sit in a black keyhole the field can never enter.
+- **RetroCyber** (`_02_mid_cruise`): emissive segments with ghost "off" states that read as a real light source. Match it: unlit seeds are the ghost state (6%), and lit seeds are emissive with a short 80 ms rise, like phosphor, never a flat fill.
+
+### Kit & Prebuild Reuse Gate (read-only, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/golden_angle/prebuild/manifest.json` (build 60) lists two items:
+  - `seed_bead_26`: a Blender sprite, 38 × 38 at 1:1 from a 76 px master, with rest key `_0` at −135° and swing keys `_1`/`_2` at −160° and −110°. Runtime files are `prebuild/sprites/seed_bead_26_{0,1,2}.png`.
+  - `bead_inner_sparkle`: computed Sparkle, seed 600001, a 4096² master on Drive only (no runtime file).
+
+  `PREBUILD.md` #60 and `tools/asset-forge/src/prebuild/kits.rs` (`"golden_angle" => Kit`, bead material `mat::jewel([0.6, 0.42, 0.16], 0.0, 13.0)` over `mat::piano_black()`) agree.
+- `KPR2`: yes. The kit already has what the dash needs:
+
+  | Need | Kit part |
+  |---|---|
+  | Seeds | `Painter::image` / `ImagePaint` with `tint` (multiply). `scene.rs` `MAX_INSTANCES = 16_384` covers 889 positions culled to about 280 sprites. |
+  | True-black keyhole | `Shape` circle plus stadium (`Outline::Capsule`), or `pool.rs` `Pool` (max 6) |
+  | Petals | `Outline::Capsule` |
+  | Springs, lit edge, limiter | `Spring`, `Smoothed`, `Hysteresis`, `Strobe` / `StrobeClock` (`anim.rs`) |
+  | mod-21 hue ramp | `palette.rs` / `color.rs` (`Oklch`) |
+  | Glow on lit seeds | `bloom.wgsl` |
+  | Logo | `logo.rs` (`CarLogo`) |
+
+  Not needed: fluid, mesh, optics, particles or scrim.
+- `KPR3`: yes.
+  - `common/hero_gear.rs` (`HeroGear`) and `common/speed.rs` (`TabularSpeed`).
+  - `common/label.rs` (`logo_zone`, `micro_label`, `metric`) for power and the logo.
+  - `common/ribbon.rs` `PathRibbon` for the rim tach. It has `arch` (circular) and `squircle_rim`, and its constructor `from_fn` (129 points) is private. An elliptical rim needs a small public constructor or a local copy (open question 4).
+  - `common/shift.rs` (`draw_pod`, `PodStyle`, `LimiterCue`) for the petal caps, and `common/mod.rs` `ShiftLights` for per-lamp state. Its `draw` is a straight row and `draw_arc` a circular arc; neither places lamps on an ellipse's normals.
+  - `common/type_sets.rs` `ABSTRACT`.
+  - `housing.rs` (no housing expected) and `review.rs` (`ReviewState`, `STATES`, `sequence_frame`, `Driver`).
+- `KPR4`: no. `tools/asset-forge/src/recipes/golden_angle.rs` is the empty re-cut stub (`build` returns `Ok(())`). The hero library (`hero/rig.rs`, `mat.rs`, `part.rs`, `geom.rs`, `sdxl.rs`, `texture.rs`) is available for the gaps in section 8: the neutral bead and the achene-shell macro. The `liquid_glass` studio plate is the reflection source PREBUILD names.
+- `KPR5`: NOT ASSESSED. Nothing is built yet. The custom helpers this dash will need are the Vogel field with its α spring and slew cap, rank-of-visible-seed lighting, an ellipse-normal petal placement and an ellipse ribbon; none has a kit equivalent.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing checks; the module is still the scaffold).
+- `KPR8`: no (findings only; the sheet was viewed at 1024 × 512, so this is not a full 1:1 vet). In `prebuild/sheet.png` the bead reads as an opaque, satin amber ball with square softbox reflections, not as a clear domed crystal, and no faceted underside shows. The baked amber cannot be recoloured by a multiply tint. This confirms the section 8 gap: a neutral, clear bead is needed before shipping.
+- `KPR9`: NOT ASSESSED. No SDXL prompt exists yet in the recipe. When the achene-shell macro is prompted, describe only the striped seed shell as a raw material.
+- Findings:
+  - `common/type_sets.rs` `ABSTRACT` lists Jost (described there as matching "golden-angle figures"), IBM Plex Sans Condensed, IBM Plex Mono, STIX Two Text and Syne. The brief names Exo 2 and Barlow Semi Condensed (open question 5).
+  - `hakosuka_s20/prebuild/` `jewel_lamp_28_off`/`_on` are round lenses. The petal layout below needs elongated caps, so they fit only if the board keeps round lamps.
+
+### Layout that is not the shared skeleton
+
+The brief's starting layout is the audit's skeleton: a centred core with the gear, speed and power pads either side at ±330, a straight bead row at −296, and a bar below. **Our reading:** the sunflower head carries every reading on its own anatomy.
+- The gear sits in the head's centre, the Vogel origin.
+- Speed sits in the head's stem, a black slot that joins the core into one keyhole.
+- The ten shift lights are ray florets standing on the head's upper rim.
+- The tach is the head's lower rim.
+- Nothing stands beside the gear, and there is no straight row.
+
+**Cockpit** (local 4K px about the anchor (1920, 1835); frame position in brackets; envelope ±720 × −320 to +240):
+- **Gear = the head's centre** (rank 1). The Vogel origin O is at (0, −40) [(1920, 1795)]. The true-black core is Ø200 round O [y 1695 to 1895], with the gear at cap 160 [y 1675 to 1835 for the numeral, −120 to +40 local].
+- **Speed = the stem** (rank 2). Tabular speed, cap 84, at (0, +118) [(1920, 1953)]. It sits in a true-black stadium 280 × 104 (y +66 to +170 [1901 to 2005]), drawn as one union with the core, so the clearing is a keyhole. The numeral spans +76 to +160, 36 px under the gear's baseline. Neither has a pad edge: the seeds stop 17 px from the keyhole.
+- **Field** (rank 4).
+  - The seeds are centred on O and cut to the ellipse centred (0, −20), 1120 × 400 (x ±560, y −220 to +180 [x 1360 to 2480, y 1615 to 2015]).
+  - At c = 20: 281 seed centres inside (outermost n = 771), 218 of them beads fully clear of the keyhole. At c 18.8: 318 (outermost 860); at c 21.2: 246 (682).
+  - Over ±3 g at c 18.8 the outermost is n = 888, the bound ⌊(560.41/18.8)²⌋, with 560.41 px the farthest rim point from O. **So this layout builds 889 seeds (n = 0 to 888).**
+  - Because O sits 20 px above the ellipse centre, the head shows 150 px of field above the core and 250 px below it. The keyhole stem takes the lower middle. The field reads as a head on a stem.
+- **Shift lights = ray florets on the upper rim** (rank 1).
+  - Ten capsule petals, 44 × 18, sit on the ellipse's outward normal, their inner ends 14 px outside the rim, spaced evenly in arc length over the upper rim (parametric 200° to 340°; arc 1,105 px; pitch 122.8 px).
+  - Petal centres (left half; the right half mirrors in x), with each petal's tilt from vertical:
+
+    | Petal | Local | Frame | Tilt |
+    |---|---|---|---|
+    | 1 | (−551, −114) | (1369, 1721) | 44.5° |
+    | 2 | (−435, −185) | (1485, 1650) | 22.2° |
+    | 3 | (−313, −223) | (1607, 1612) | 13.0° |
+    | 4 | (−188, −245) | (1732, 1590) | 7.1° |
+    | 5 | (−63, −255) | (1857, 1580) | 2.2° |
+
+  - The highest petal tip is at −277 [1558], 43 px inside the envelope.
+  - They fill from the ends inward (outside-in) and meet over the gear at the shift point. Only they strobe.
+  - With the lit seeds already blooming out to the tips at high revs, the light travels out through the seeds and then up the petals.
+- **Tach = the lower rim** (rank 3).
+  - The ribbon follows the ellipse offset 16 px (semi-axes 576 × 216) from parametric 160° to 20° through the bottom. That is 1,142 px, from (−541, +54) through (0, +196) to (+541, +54) [x 1379 to 2461, bottom y 2031]. It is lit from the left.
+  - The ticks point outward. The Barlow numerals sit outside the ribbon, cap 28, centred 26 px out along the normal (bottom numeral centre (0, +222) [2057], extent 2043 to 2071 against the envelope's 2075).
+  - The lit seeds echo it, never replace it: rank among visible seeds = round(f × 218).
+- **Power and logo at the head's two tips** (rank 5).
+  - Power: tabular, cap 40, at (+650, −20) [(2570, 1815)], with its unit below at +20.
+  - The `logo_zone` is mirrored at (−650, −20) [(1270, 1815)]. Petal 1's tip at (±567, −130) and the ribbon end at (±541, +54) both clear them.
+
+**Hood** (anchor (1920, 1760); envelope ±880 × −220 to +180):
+- **Gear and core.** O is at (0, −45) [(1920, 1715)], with the core Ø160 [y 1635 to 1795] and the gear at cap 128 (the same ratio as the cockpit).
+- **Speed.** Speed is at cap 64 in a stadium 240 × 84 at (0, +76) [(1920, 1836)], joined to the core as a keyhole.
+- **Field.**
+  - The ellipse is centred (0, −20), 1500 × 300 [x 1170 to 2670, y 1590 to 1890].
+  - At c = 20: 287 inside (outermost 1,381), 221 clear of the keyhole. At c 18.8: 313 (outermost 1,525).
+  - Over ±3 g the outermost is 1,593 (bound ⌊(750.43/18.8)²⌋). **Build 1,594 seeds (n = 0 to 1,593).**
+- **Petals.** The petals are 34 × 16, 12 px outside the rim, over parametric 197° to 343° (arc 1,462 px, pitch 162.4).
+
+  | Petal | Local | Frame | Tilt |
+  |---|---|---|---|
+  | 1 | (−733, −88) | (1187, 1672) | 33.2° |
+  | 2 | (−571, −147) | | 12.9° |
+  | 3 | (−409, −175) | | 7.3° |
+  | 4 | (−245, −191) | | 3.9° |
+  | 5 | (−82, −198) | | 1.2° |
+
+  The highest tip is at −216 [1544], 4 px inside the envelope (open question 6).
+- **Tach.** The tach ribbon is offset 14 px (764 × 164), from parametric 165° to 15° (1,512 px), bottom at +144 [1904], with cap-24 numerals centred +164 [1924].
+- **Power and logo.** Power is at cap 32 at (+820, −20) [(2740, 1740)], and the logo zone at (−820, −20) [(1100, 1740)].
+
+**How it differs from each Abstract sibling** (from their briefs in CATALOG.md and the layout sections of the sibling notes written 2026-12-01):
+- `VisionPetals`: its glass flower is centred round a core, with a straight bead row at −296 and an arc tach. Here the lamps are petals on an ellipse's rim, the tach is the head's lower rim, the figure is hundreds of opaque points, not overlapping glass, and speed is in a stem below the gear, not beside it.
+- `LiquidMorph`: a straight strand of ten drops across the top, with three hanging drops. Here there is no strand, the lamps form an arch that is highest in the middle, and the only black shape is a keyhole.
+- `LorenzButterfly`: a V of lamps over two open loops, with speed *above* the gear. Here the lamps form an arch (∩; the centre petals are highest, the reverse of the V), speed is below the gear, and the figure is a closed dotted lens.
+- `SuminagashiMarble`: an off-centre gear stone with a small lamp collar of radius 118, and speed downstream on the right. Here everything is centred and mirrored, and the lamps span the whole 1,105 px rim, not a collar.
+- `KaleidoscopeMirror`: a centred Ø380 eyepiece, an arc tach, lamps at −300 and speed/force at ±390. Here there is no circular frame, and nothing stands at ±390.
+- `HopfFibration`: gear and speed on one line on top, with the rings below. Here the gear is inside the figure and speed below it.
+- `HyperbolicTiles`: two filled discs at ±430 with gear and speed stacked between them. It shares the vertical gear-over-speed stack; here that stack is cut out of one continuous dotted lens (a keyhole), with no lobes.
+- `FaradayMandala`: one Ø760 dish, a rim tach ring and a straight lamp row. Here the head is 1120 × 400 (aspect 2.8), the tach is only the lower half-rim, and the lamps are petals.
+- Thumbnail test: a wide dotted lens with crossing spirals, a black keyhole in its middle and a crown of petals along its top.
+
+### Open questions (97% rule: listed, not guessed)
+
+1. **g_lat sign in the real game.** The code says positive = acceleration to the right, but the 20 golden packets are synthetic. Confirm it on a recorded right-hand corner before fixing which side shows 34 rays (the 2026-11-28 note's sign check stands).
+2. **Departure from the brief's layout:** the keyhole (speed under the gear), the rim petals instead of a straight lamp row at −296, the rim ribbon instead of a straight bar at +215, and power moved from a pad to the right tip. The brief outranks this note, so the direction check decides.
+3. **Origin above the ellipse centre** (O 20 px over E in the cockpit, 25 px in the hood). It changes the brief's 275/754 to 281/771 and the build count to 889 (hood 1,594). If the board keeps the brief's concentric field, the 2026-11-28 numbers (856 / 1,592) apply.
+4. **Elliptical ribbon:** a public `PathRibbon` constructor from points or a closure (a shared-code change in `common/ribbon.rs`) or a local copy in the module. That is a shared-code decision, not this note's.
+5. **Type:** the brief's Exo 2 / Barlow Semi Condensed against the Abstract type set (Jost first). Not decided here.
+6. **Hood petal clearance:** the top petal tips are 4 px inside the envelope. Shorten the petals to 30 px, or move the field down 10 px; the board decides.
+7. **Petal asset:** capsule SDF caps, or a new elongated jewel sprite (a LIBRARY GAP if a sprite is wanted).
+8. Carried from section 9: rim boiling (slew cap), road-G asymmetry (gain 0.25 or 0.38°/g), bead overlap on spokes, the neutral bead, and the hood core size. All are unchanged; the hood core is set to Ø160 above as the proposal.
+
+### What the build thread can skip
+
+- Re-reading the Commons file page, ABOP ch. 4, MathWorld, Okabe 2012, Swinton et al. 2016, Marshall et al. 2023 (through PMC), Prusinkiewicz 2026 and Wikipedia "Common sunflower" for the Cited points in sections 1, 3, 4 and 5 (done; corrections applied in place). Vogel 1979, Swinton 2024 and the Dryad data were not re-read.
+- Re-computing the catalog maths row and the following (done, all confirmed):
+  - α₀, the convergents table and the Lucas pairs
+  - the spoke and bead-touch radii
+  - counts within ρ and nearest neighbours
+  - the brief's ellipse counts and the 856 / 1,592 build counts
+  - the rim-motion figures
+- The telemetry check against AGENTS.md rule 1.
+- Fetching the reference images. Rows 1 to 8 were already on `D:\FH6\dashes\golden_angle\research\references\`; rows 9, 10 and 13 are now saved as seven new files (ref_09, ref_10a, ref_10b, ref_13a to ref_13c, ref_14 PDF), listed with sha256 in `SOURCES.md` there. ABOP fig. 4.2 is link-only (copyright).
+- The 5-golden benchmark inspection (DESIGN_BAR §1).
+- The pre-Penpot `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR4`).
+- A layout proposal for cockpit and hood that is not the shared skeleton, with px positions and sibling separation.
