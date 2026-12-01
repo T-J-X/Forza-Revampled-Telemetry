@@ -584,7 +584,9 @@ impl PowerRing {
             peak: 0.0,
             pending: 0.0,
             car: i32::MIN,
-            fill: Spring::new(tokens.springs.ribbon, 0.0),
+            // The panel spring, not the ribbon one: on a limiter bounce the power alternates
+            // frame by frame, and the arrow must not jitter with it.
+            fill: Spring::new(tokens.springs.default, 0.0),
         }
     }
 
