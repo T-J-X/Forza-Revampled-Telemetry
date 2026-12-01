@@ -1,6 +1,6 @@
 # ONBOARDING: read this first in every chat
 
-You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. A coordinator starts each one, and merges its work into `main` when the job is finished and its checks pass. Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
+You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. Orchestrator chats run the program, and `program/orchestrators/README.md` says who owns what and where a question goes (AGENTS.md rule 18). The queue orchestrator starts each dash thread, and a thread merges its own work into `main` once its closing review and the merge gate pass (AGENTS.md rule 16). Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
 
 ## 1. What we are building
 **The overlay:**
@@ -76,6 +76,6 @@ program/             the build program: roadmap, per-phase MASTER_PROMPT / AGENT
 7. **Finish:**
    1. Fill in your `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`.
    2. Update `docs/PROGRESS.md`. A dash thread only appends decision-log rows there (a new dependency or token); the coordinator keeps the status table.
-   3. Commit, and report the finished job to the coordinator. Once its checks pass, the coordinator merges it into `main` and pushes.
+   3. Commit, and merge your own finished work into `main` by AGENTS.md rule 16: every step of its gate, in order, on the same head. Then post `MERGED` as that rule says. Nobody merges it for you.
    4. Post the result and the completed checklist in your thread. Your self-review stands in for TJX's sign-off (AGENTS.md rule 12); where TJX answers later, apply what TJX asks. The thread is never archived.
-   5. Last, if your thread pushed a branch, once the coordinator has told you your work is in `main` and pushed: make sure your pull request shows as merged (if it still shows open, follow AGENTS.md rule 17 before closing it; never merge it yourself), then check with `git ls-remote origin` whether your thread's branch is still on GitHub. Do not delete it yourself. Say in your closing post and to the coordinator whether it is still there, with its name and head (AGENTS.md rule 17).
+   5. Last, if your thread pushed a branch, once your work is in `main` and pushed: make sure your pull request shows as merged (if it still shows open, follow AGENTS.md rule 17 before closing it), then check with `git ls-remote origin` whether your thread's branch is still on GitHub. Do not delete it yourself. Say in your closing post and to the GitHub orchestrator whether it is still there, with its name and head (AGENTS.md rule 17).
