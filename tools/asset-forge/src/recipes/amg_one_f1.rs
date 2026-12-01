@@ -48,7 +48,7 @@ const BAR_LIGHT: f32 = 0.55;
 /// The carbon bar: centre, size, corner radius, thickness and bevel (px).
 pub const BAR: [f32; 5] = [0.0, 208.0, 820.0, 60.0, 20.0];
 const BAR_THICK: f32 = 14.0;
-const BAR_BEVEL: f32 = 5.0;
+const BAR_BEVEL: f32 = 2.5;
 /// The twelve lenses: count, first centre x, pitch, centre y (px).
 pub const LEDS: usize = 12;
 pub const LED_X0: f32 = -275.0;
@@ -78,7 +78,7 @@ pub const ALCANTARA: Recipe = Recipe {
              nap, faint directional sheen, fine fibre texture, flat top-down, seamless tileable texture, \
              even diffuse studio light, material scan",
     negative: "stitching, seams, holes, leather pores, perforation, pattern, text, numbers",
-    seed: 52_016,
+    seed: 52_017,
 };
 
 /// The centre of lens `i` (local px).
@@ -244,12 +244,17 @@ fn shoulder_outline(side: f32) -> Outline {
         let t = k as f32 / 12.0;
         pts.push(cubic([396.0, 182.0], [450.0, 180.0], [470.0, 150.0], [520.0, 146.0], t));
     }
+    // The top runs out to the grip's rounded end, which turns down and back inside the plate's
+    // frame (x 660, y 240), so the shoulder ends in a curve, never in the frame's straight cut.
+    for k in 1..=10 {
+        let t = k as f32 / 10.0;
+        pts.push(cubic([520.0, 146.0], [590.0, 141.0], [640.0, 146.0], [648.0, 182.0], t));
+    }
     for k in 1..=8 {
         let t = k as f32 / 8.0;
-        pts.push(cubic([520.0, 146.0], [600.0, 141.0], [650.0, 141.0], [700.0, 150.0], t));
+        pts.push(cubic([648.0, 182.0], [652.0, 215.0], [640.0, 236.0], [606.0, 237.0], t));
     }
-    pts.push([700.0, 248.0]);
-    pts.push([396.0, 248.0]);
+    pts.push([396.0, 237.0]);
     let pts: Vec<[f32; 2]> = pts.into_iter().map(|[x, y]| [x * side, y]).collect();
     let mut o = Outline { points: pts };
     // The hero library's outlines run counter-clockwise; mirroring flips the turn.
@@ -317,6 +322,16 @@ mod tests {
         assert!((first + last).abs() < 1e-3, "symmetric about x 0");
         assert!(first - CUP_R > BAR[0] - BAR[2] / 2.0 + BAR[4]);
         const _: () = assert!(LED_PITCH > 2.0 * CUP_R, "cups do not touch");
+    }
+
+    #[test]
+    fn the_shoulders_end_inside_the_frame() {
+        let [x0, y0, x1, y1] = FRAME;
+        for side in [-1.0, 1.0] {
+            for [x, y] in shoulder_outline(side).points {
+                assert!(x > x0 && x < x1 && y > y0 && y < y1, "({x}, {y})");
+            }
+        }
     }
 
     #[test]
