@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters gtr_nismo_mfd
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster GtrNismoMfd --stats
 ```
 `preview-export --cluster` writes `mockups/GtrNismoMfd/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (drawn ahead by orch-retro, 2026-12-01)
+Penpot master file, page `07 · GtrNismoMfd` (`95d2eb36-18b1-804b-8009-07e61e5c0761`), round 1: boards `01_idle` `95d2eb36-18b1-804b-8009-07ec45dff39c`, `02_mid_cruise` `95d2eb36-18b1-804b-8009-07ec45f1afc2`, `03_redline_strobe` `95d2eb36-18b1-804b-8009-07ec45ff406b`, `04_drift_braking` `95d2eb36-18b1-804b-8009-07ec460c0125`, and the editable tach parts `95d2eb36-18b1-804b-8009-07e61ea128da`. The 4K exports, their SVG sources and the real-vs-board sheet are in `D:\FH6\dashes\gtr_nismo_mfd\boards\r1\`; the layout follows `RESEARCH.md` §11.6. Reviews come back in `D:\FH6\orchestrators\reviewers\out\GtrNismoMfd\`.

@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters synthwave_outrun
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster SynthwaveOutrun --stats
 ```
 `preview-export --cluster` writes `mockups/SynthwaveOutrun/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (drawn ahead by orch-retro, 2026-12-01)
+Penpot master file, page `07 · SynthwaveOutrun` (`30cd9ce6-ec0a-8053-8009-07f2fc103565`), round 1, cockpit only: `01_idle` `30cd9ce6-ec0a-8053-8009-07f3301f3f83`, `02_mid_cruise` `30cd9ce6-ec0a-8053-8009-07f3302b41c1`, `03_redline_strobe` `30cd9ce6-ec0a-8053-8009-07f330395a9c`, `04_drift_braking` `30cd9ce6-ec0a-8053-8009-07f33045e07f`. The 4K exports, SVG sources and the real-vs-board sheet are in `D:\FH6\dashes\synthwave_outrun\boards\r1\`; the layout follows `RESEARCH.md` §11.6. Reviews come back in `D:\FH6\orchestrators\reviewers\out\SynthwaveOutrun\`.
