@@ -4,14 +4,15 @@
 //! The Mercedes-AMG ONE's free-standing driver display and the twelve shift LEDs in the flat
 //! carbon top bar of its yoke, drawn after the official press photos 22C0211_047 and _054 at 6x
 //! and the game's own ONE cockpit (`RESEARCH.md`, step 1). The real screen is luminous MBUX
-//! blue on black: an ice-blue rev rail whose ticks lean away from the centre, `OFF` and a
-//! yellow pointer at its left end and a glowing red pill round its last thousands; the gear
-//! between two blue bracket arcs that carry its neighbours, under a small selector row; red
-//! road edges that fall from beside the gear to the lower corners over a perspective floor; a
-//! blue crest with the speed under it; a centred three-row stack on the left over a soft blue
-//! glow; a segmented blue power ring with a yellow arrow on the right; two scaled bars at the
-//! foot and the AMG badge plate between them. Board: Penpot page `07 · AmgOneF1`, board
-//! `AmgOneF1 · v3 real screen · 02 mid cruise`.
+//! blue on near-black, in the Race look of the newest customer cars (research of 2026-12-01): a
+//! thin ice-blue rev rail with white dots, a glowing amber fill from the left and a red block over
+//! its last thousands, italic numerals and READY in green; the gear between two blue bracket
+//! arcs that carry its neighbours, under a small selector row; thick, smoothly curved red road
+//! edges that fall from beside the gear to the lower corners over a teal floor; a blue-teal crest
+//! with the speed under it; a centred three-row stack on the left; a segmented blue power ring
+//! with a yellow arrow on the right; two scaled bars at the foot and the AMG badge plate between
+//! them. Everything on the screen is clipped to the screen's rounded rect, as on real glass.
+//! Board: Penpot page `07 · AmgOneF1`, board `AmgOneF1 · v4 modern screen · 02 mid cruise`.
 //!
 //! Zone table (local 4K px round the cockpit anchor; the envelope is x −720..720, y −320..240):
 //!
@@ -39,7 +40,7 @@
 //!
 //! Brightness: every part that never changes (rail, ticks, numerals, arcs, crest, road edges,
 //! labels) stays under the OLED static cap of 0.20 relative luminance, with a soft glow round
-//! it; the live parts (rev wedge, pointer, lit ring segments, figures) are brighter.
+//! it; the live parts (the amber fill above idle, lit ring segments, figures) are brighter.
 //!
 //! Telemetry: rpm (current, idle, limiter), the shift point, gear, speed, throttle, brake, lateral
 //! G (smoothed), speed in m/s, power and boost (all verified), and the car ordinal. Torque is
@@ -58,8 +59,8 @@ use fh6_core::{ClusterTheme, ColorMode};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
-    SpeedUnit, Spring, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
+    ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, SpeedUnit, Spring,
+    Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 
 // ---- the dash's factory palette ----
@@ -90,7 +91,7 @@ const NUMERAL_Y: f32 = -225.0;
 const NUMERAL_CAP: f32 = 20.0;
 /// `OFF` / `READY` left of the numerals.
 const STATE_X: f32 = -440.0;
-const STATE_CAP: f32 = 13.0;
+const STATE_CAP: f32 = 18.0;
 /// Italic scale figures, as on the real screen (a synthetic slant: the font pack has no
 /// italic Saira).
 const SCALE_SLANT: f32 = 0.2;
@@ -98,7 +99,7 @@ const SCALE_SLANT: f32 = 0.2;
 const FILL_W: f32 = 6.0;
 const FILL_GLOW: Glow = Glow {
     sigma: 9.0,
-    intensity: 0.5,
+    intensity: 0.3,
     fill_inside: false,
 };
 /// The red block over the zone: its thickness and how far past the limiter it runs.
@@ -114,12 +115,12 @@ const BRACKET_SWEEP_DEG: f32 = 80.0;
 const NEIGHBOUR_CAP: f32 = 22.0;
 const NEIGHBOUR_BACK: Vec2 = Vec2 { x: 24.0, y: 28.0 };
 const SELECTOR_Y: f32 = -185.0;
-const SELECTOR_BOX: f32 = 22.0;
-const SELECTOR_PITCH: f32 = 30.0;
-const SELECTOR_CAP: f32 = 14.0;
+const SELECTOR_BOX: f32 = 26.0;
+const SELECTOR_PITCH: f32 = 32.0;
+const SELECTOR_CAP: f32 = 18.0;
 
 /// Speed, under the crest.
-const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 76.0 };
+const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 80.0 };
 const SPEED_CAP: f32 = 56.0;
 const UNIT_CAP: f32 = 13.0;
 const UNIT_GAP: f32 = 8.0;
@@ -128,7 +129,7 @@ const UNIT_GAP: f32 = 8.0;
 const STACK_X: f32 = -300.0;
 const STACK_Y0: f32 = -163.0;
 const ROW_STEP: f32 = 62.0;
-const LABEL_CAP: f32 = 12.0;
+const LABEL_CAP: f32 = 14.0;
 const VALUE_DROP: f32 = 27.0;
 const VALUE_CAP: f32 = 24.0;
 const STACK_UNIT_CAP: f32 = 14.0;
@@ -146,6 +147,8 @@ const ARROW_TIP: f32 = 66.0;
 const ARROW_BASE: f32 = 84.0;
 const ARROW_HALF: f32 = 0.12;
 const RING_VALUE_CAP: f32 = 30.0;
+/// The power figure's cap with four digits (1000 hp and up), so it stays inside the ring.
+const RING_VALUE_CAP_WIDE: f32 = 22.0;
 const RING_UNIT_CAP: f32 = 12.0;
 const RING_UNIT_DROP: f32 = 24.0;
 const RING_LABEL_DROP: f32 = 92.0;
@@ -163,7 +166,7 @@ const ROAD_POINTS: usize = 17;
 const ROAD_W: f32 = 6.0;
 const ROAD_GLOW: Glow = Glow {
     sigma: 12.0,
-    intensity: 0.55,
+    intensity: 0.35,
     fill_inside: false,
 };
 /// The floor's fan lines: where each meets the crest line, where it starts (a share of the
@@ -184,7 +187,7 @@ const RUNG_M: f32 = 6.0;
 /// [`UNDER_FOOT`].
 const CREST_HW: f32 = 420.0;
 const CREST_END_Y: f32 = 104.0;
-const CREST_CTRL_Y: f32 = -20.0;
+const CREST_CTRL_Y: f32 = -30.0;
 const CREST_POINTS: usize = 13;
 const CREST_W: f32 = 3.5;
 const UNDER_FOOT: f32 = 160.0;
@@ -206,8 +209,11 @@ const STACK_GLOW_R: f32 = 140.0;
 /// The band under the crest fades out radially from the crest's apex over this radius.
 const UNDER_R: f32 = 420.0;
 /// The far end's sideways shift per g of lateral acceleration (px), and its limit.
-const BEND_PER_G: f32 = 60.0;
-const BEND_MAX: f32 = 80.0;
+const BEND_PER_G: f32 = 35.0;
+const BEND_MAX: f32 = 45.0;
+/// The far end of a road edge never comes nearer the gear's centre line than this (px): it
+/// stays outside the bracket arcs and their neighbour chips.
+const ROAD_TIP_MIN_X: f32 = BRACKET_R + 16.0;
 /// Every static line's soft glow.
 const LINE_GLOW: Glow = Glow {
     sigma: 6.0,
@@ -216,17 +222,17 @@ const LINE_GLOW: Glow = Glow {
 };
 
 /// The pedal bars: brake on the left (its scale reads 100..0 inwards), throttle on the right.
-const BRK_X: (f32, f32) = (-290.0, -110.0);
-const THR_X: (f32, f32) = (110.0, 290.0);
+const BRK_X: (f32, f32) = (-300.0, -140.0);
+const THR_X: (f32, f32) = (140.0, 300.0);
 const BAR_SCALE_Y: f32 = 112.0;
-const BAR_SCALE_CAP: f32 = 10.0;
+const BAR_SCALE_CAP: f32 = 12.0;
 const BAR_TICK: (f32, f32) = (122.0, 128.0);
 const PEDAL_TRACK_Y: f32 = 130.0;
 const PEDAL_TRACK_H: f32 = 3.0;
 const PEDAL_FILL_H: f32 = 5.0;
-const PEDAL_LABEL_X: f32 = 330.0;
+const PEDAL_LABEL_X: f32 = 345.0;
 const PEDAL_LABEL_Y: f32 = 131.0;
-const PEDAL_LABEL_CAP: f32 = 11.0;
+const PEDAL_LABEL_CAP: f32 = 12.0;
 
 /// The AMG badge plate with the logo zone in it.
 const PLATE: Rect = Rect {
@@ -266,6 +272,8 @@ const LED_R: f32 = 17.0;
 /// A lit LED's glow: its sigma (local px) and intensity.
 const LED_GLOW_SIGMA: f32 = 5.0;
 const LED_GLOW: f32 = 0.3;
+/// The bar plates' light share (static: their glints stay under the OLED cap).
+const PLATE_LIGHT: f32 = 0.5;
 /// LEDs per colour group.
 const LED_GROUP: usize = 4;
 /// A lit LED stays lit until rpm falls this far under its threshold (tokens' off-hysteresis).
@@ -277,7 +285,7 @@ const HOOD_SCALE: f32 = 0.68;
 // ---- light levels (relative luminance on screen) ----
 
 /// Static printed parts (labels, numerals): under the OLED static cap of 0.20.
-const PRINT_LEVEL: f32 = 0.16;
+const PRINT_LEVEL: f32 = 0.19;
 /// The rev rail and the crest, the brightest static lines.
 const RAIL_LEVEL: f32 = 0.19;
 /// The bracket arcs and the neighbour gears on them.
@@ -287,9 +295,9 @@ const ROAD_LEVEL: f32 = 0.19;
 /// The red block over the rev zone and its numerals.
 const BLOCK_LEVEL: f32 = 0.19;
 /// Dim structure: major ticks, bar scale ticks, the plate's rim.
-const STRUCTURE_LEVEL: f32 = 0.07;
+const STRUCTURE_LEVEL: f32 = 0.10;
 /// Faint parts: the selector's unlit boxes, the pedal tracks.
-const FAINT_LEVEL: f32 = 0.04;
+const FAINT_LEVEL: f32 = 0.10;
 /// The floor's fan lines.
 const FAN_LEVEL: f32 = 0.05;
 /// The rungs at their nearest.
@@ -302,9 +310,9 @@ const POOL_LEVEL: f32 = 0.12;
 const STACK_GLOW_LEVEL: f32 = 0.04;
 const UNDER_LEVEL: f32 = 0.03;
 const PLATE_LEVEL: f32 = 0.02;
-const RING_UNLIT_LEVEL: f32 = 0.04;
+const RING_UNLIT_LEVEL: f32 = 0.11;
 /// The lit ring segments (live).
-const RING_LIT_LEVEL: f32 = 0.45;
+const RING_LIT_LEVEL: f32 = 0.30;
 /// The logo zone.
 const LOGO_SHARE: f32 = 0.45;
 
@@ -327,6 +335,14 @@ const STANDING_MS: f32 = 0.5;
 /// 100 km/h and 60 mph in m/s: the timer's targets.
 const KMH_100_MS: f32 = 100.0 / 3.6;
 const MPH_60_MS: f32 = 60.0 * 0.447_04;
+/// A run shorter than this (s) is no run (no car reaches 100 km/h this fast).
+const MIN_LAUNCH_S: f32 = 1.5;
+/// A speed step faster than this (m/s²: 5 g) is a rewind or a respawn, and ends the run.
+const MAX_LAUNCH_ACCEL: f32 = 49.0;
+/// The last run's time stays on screen this long (s), then G takes the row again.
+const LAST_HOLD_S: f32 = 30.0;
+/// After a gear change the LEDs and the rev fill follow the rpm exactly for this long (s).
+const SHIFT_SETTLE_S: f32 = 0.15;
 /// A run longer than this (s) is abandoned.
 const TIMER_MAX_S: f32 = 30.0;
 /// The power peak learns only from a value seen on two frames in a row, and only above this
@@ -392,6 +408,22 @@ fn scale_x(rpm: f32, max_rpm: f32) -> f32 {
 fn glow_line(p: &mut Painter<'_>, shape: &Shape<'_>, color: Color) {
     p.glow(shape, color, LINE_GLOW);
     p.fill(shape, color);
+}
+
+/// A lit LED lens: a tight glow, a radial body with a hot core, and a thin rim, all drawn in
+/// the frame (no bloom layer, whose light would reach past the envelope).
+fn draw_led(p: &mut Painter<'_>, at: Vec2, color: Color, pal: &Palette) {
+    let lens = Shape::circle(at, LED_R);
+    p.glow(&lens, color, Glow::new(LED_GLOW_SIGMA, LED_GLOW));
+    let core = color.lerp(pal.roles.ink.with_alpha(color.a), 0.4);
+    p.fill(
+        &lens,
+        Gradient::radial(at, LED_R)
+            .stop(0.0, core)
+            .stop(0.55, color)
+            .stop(1.0, color),
+    );
+    p.stroke(&lens, pal.roles.ink.with_alpha(0.5), Stroke::inner(1.0));
 }
 
 /// The point at `angle` degrees on a circle of `r` round `at`.
@@ -472,8 +504,9 @@ impl Leds {
         }
     }
 
-    /// `gear_changed` drops the falling hold, so the row is dark over a new gear at once.
-    fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, gear_changed: bool) {
+    /// `settling` (the first [`SHIFT_SETTLE_S`] after a gear change) drops every hold, so the
+    /// row shows the new gear's rpm at once: dark over a new gear after an upshift.
+    fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, settling: bool) {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
         let shift = sig.shift_rpm.max(1.0);
         let up = (0..LEDS).filter(|&i| sig.rpm >= led_threshold(i, shift, first)).count();
@@ -482,12 +515,19 @@ impl Leds {
             .count();
         if !self.shown {
             self.lit = 0;
-        } else if gear_changed || up >= self.lit {
+        } else if settling || up >= self.lit {
             self.lit = up;
         } else if down < self.lit {
             self.lit = down;
         }
-        self.over = self.shown && sig.rpm >= shift;
+        // The shift state has the same off-hysteresis, so rpm hovering at the shift point
+        // never toggles the strobe (or the reduced-flash breath) on and off.
+        self.over = self.shown
+            && if self.over && !settling {
+                sig.rpm >= shift - LED_HYST_RPM
+            } else {
+                sig.rpm >= shift
+            };
         if self.over {
             self.lit = LEDS;
         }
@@ -528,11 +568,17 @@ struct LaunchTimer {
     armed: bool,
     running: bool,
     t: f32,
+    prev_speed: f32,
     last: Option<f32>,
+    /// Seconds since the last run finished.
+    last_age: f32,
 }
 
 impl LaunchTimer {
     fn update(&mut self, speed_ms: f32, target_ms: f32, dt: f32) {
+        let jump = dt > 0.0 && (speed_ms - self.prev_speed) / dt > MAX_LAUNCH_ACCEL;
+        self.prev_speed = speed_ms;
+        self.last_age += dt;
         if speed_ms < STANDING_MS {
             self.armed = true;
             self.running = false;
@@ -546,26 +592,33 @@ impl LaunchTimer {
         }
         if self.running {
             self.t += dt;
-            if speed_ms >= target_ms {
-                self.last = Some(self.t);
+            if jump || self.t > TIMER_MAX_S {
+                // A speed step no car can make (a rewind or a respawn), or a run too long.
                 self.running = false;
-            } else if self.t > TIMER_MAX_S {
+            } else if speed_ms >= target_ms {
                 self.running = false;
+                if self.t >= MIN_LAUNCH_S {
+                    self.last = Some(self.t);
+                    self.last_age = 0.0;
+                }
             }
         }
+    }
+
+    /// The last run's time while it is recent.
+    fn recent(&self) -> Option<f32> {
+        self.last.filter(|_| self.last_age < LAST_HOLD_S)
     }
 }
 
 /// What the third row shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TimerRow {
-    /// Standing with no run yet: the timer is armed.
-    Ready,
     /// A run is on: its time so far (centiseconds).
     Running(i64),
-    /// The last run's time (centiseconds).
+    /// The last run's time, for [`LAST_HOLD_S`] after it (centiseconds).
     Last(i64),
-    /// No run yet and moving: total G (centi-g) stands in.
+    /// Otherwise total G (centi-g).
     G(i64),
 }
 
@@ -662,6 +715,8 @@ pub struct AmgOneF1 {
     timer_hold: Hysteresis,
     g_hold: Hysteresis,
     timer_row: TimerRow,
+    car: i32,
+    since_shift: f32,
 }
 
 /// Loads one file under `assets/`, when the assets folder is known and holds it.
@@ -755,7 +810,9 @@ impl AmgOneF1 {
             timer: LaunchTimer::default(),
             timer_hold: Hysteresis::new(0.0, TIMER_HOLD_CENTI),
             g_hold: Hysteresis::new(0.0, G_HOLD_CENTI),
-            timer_row: TimerRow::Ready,
+            timer_row: TimerRow::G(0),
+            car: i32::MIN,
+            since_shift: SHIFT_SETTLE_S,
         };
         s.build_road(0.0);
         s.build_crest();
@@ -767,7 +824,10 @@ impl AmgOneF1 {
     fn build_road(&mut self, bend: f32) {
         for (edge, side) in [(0, 1.0_f32), (1, -1.0)] {
             let c = |k: usize, shift: f32| vec2(side * ROAD[k].x + shift, ROAD[k].y);
-            let (p0, p1, p2, p3) = (c(0, bend), c(1, bend * 0.6), c(2, bend * 0.2), c(3, 0.0));
+            let (mut p0, p1, p2, p3) = (c(0, bend), c(1, bend * 0.6), c(2, bend * 0.2), c(3, 0.0));
+            if p0.x.abs() < ROAD_TIP_MIN_X {
+                p0.x = ROAD_TIP_MIN_X.copysign(side * ROAD[0].x);
+            }
             for (k, pt) in self.road[edge].iter_mut().enumerate() {
                 let t = k as f32 / (ROAD_POINTS - 1) as f32;
                 let u = 1.0 - t;
@@ -793,7 +853,7 @@ impl AmgOneF1 {
 
     fn label_style(&self, cap: f32, align: Align, valign: VAlign) -> TextStyle {
         TextStyle::new(self.faces.label, cap)
-            .paint(at_level(self.palette.roles.ink_label, PRINT_LEVEL))
+            .paint(at_level(self.palette.roles.ink, PRINT_LEVEL))
             .align(align, valign)
     }
 
@@ -901,21 +961,26 @@ impl AmgOneF1 {
         // The thick red road edges with their wide glow.
         let red = at_level(pal.primary, ROAD_LEVEL);
         for edge in &self.road {
-            let shape = Shape::Polyline {
-                points: edge,
-                width: ROAD_W,
-                closed: false,
-            };
-            p.glow(&shape, red, ROAD_GLOW);
-            p.fill(&shape, red);
+            for part in [&edge[..=ROAD_POINTS / 2], &edge[ROAD_POINTS / 2..]] {
+                let shape = Shape::Polyline {
+                    points: part,
+                    width: ROAD_W,
+                    closed: false,
+                };
+                p.glow(&shape, red, ROAD_GLOW);
+                p.fill(&shape, red);
+            }
         }
         // The crest, between the ice blue and the floor's teal.
-        let crest = Shape::Polyline {
-            points: &self.crest,
-            width: CREST_W,
-            closed: false,
-        };
-        glow_line(p, &crest, at_level(ice.lerp(teal, 0.5), RAIL_LEVEL));
+        let crest_ink = at_level(ice.lerp(teal, 0.5), RAIL_LEVEL);
+        for part in [&self.crest[..=CREST_POINTS / 2], &self.crest[CREST_POINTS / 2..]] {
+            let crest = Shape::Polyline {
+                points: part,
+                width: CREST_W,
+                closed: false,
+            };
+            glow_line(p, &crest, crest_ink);
+        }
     }
 
     fn draw_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -933,9 +998,20 @@ impl AmgOneF1 {
         glow_line(p, &rail, at_level(pal.secondary, RAIL_LEVEL));
         let rpm = self.rev.value().clamp(0.0, max);
         if rpm > 1.0 {
-            let fill = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(scale_x(rpm, max), RAIL_Y), FILL_W);
-            p.glow(&fill, pal.accent, FILL_GLOW);
-            p.fill(&fill, pal.accent);
+            // To idle the fill never changes while the engine turns: it stays at the static
+            // level. Above idle it is live, at the accent's full light.
+            let idle = sig.idle_rpm.clamp(0.0, rpm);
+            let xi = scale_x(idle, max);
+            if xi > SCALE_X0 {
+                let base = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(xi, RAIL_Y), FILL_W);
+                p.fill(&base, at_level(pal.accent, PRINT_LEVEL));
+            }
+            let xr = scale_x(rpm, max);
+            if xr > xi {
+                let fill = Shape::line(vec2(xi, RAIL_Y), vec2(xr, RAIL_Y), FILL_W);
+                p.glow(&fill, pal.accent, FILL_GLOW);
+                p.fill(&fill, pal.accent);
+            }
         }
         let block = Shape::line(vec2(zx, RAIL_Y), vec2(end, RAIL_Y), BLOCK_W);
         glow_line(p, &block, red);
@@ -1084,10 +1160,6 @@ impl AmgOneF1 {
             SpeedUnit::Mph => "0–60 mph",
         };
         match self.timer_row {
-            TimerRow::Ready => {
-                p.text(vec2(STACK_X, row(2)), head, &label);
-                self.centred_pair(p, STACK_X, baseline(2), "READY", "", at_level(ink, PRINT_LEVEL));
-            }
             TimerRow::Running(cs) | TimerRow::Last(cs) => {
                 p.text(vec2(STACK_X, row(2)), head, &label);
                 let v = format_fixed(cs, 2, &mut buf);
@@ -1132,7 +1204,12 @@ impl AmgOneF1 {
             polar(RING_AT, ARROW_BASE, angle + half),
         ];
         p.fill(&Shape::Polygon { points: &arrow }, pal.accent);
-        let value = self.figure_style(RING_VALUE_CAP, Align::Center, VAlign::CapMiddle, pal.roles.ink);
+        let cap = if self.power_shown >= 1000 {
+            RING_VALUE_CAP_WIDE
+        } else {
+            RING_VALUE_CAP
+        };
+        let value = self.figure_style(cap, Align::Center, VAlign::CapMiddle, pal.roles.ink);
         let mut buf = [0u8; FIXED_BUF];
         p.text(RING_AT, format_fixed(self.power_shown, 0, &mut buf), &value);
         let unit = self.label_style(RING_UNIT_CAP, Align::Center, VAlign::CapMiddle);
@@ -1147,7 +1224,7 @@ impl AmgOneF1 {
 
     fn draw_pedals(&self, p: &mut Painter<'_>, pal: &Palette) {
         let scale = self.label_style(BAR_SCALE_CAP, Align::Center, VAlign::CapMiddle);
-        let tick = at_level(pal.roles.ink_label, STRUCTURE_LEVEL);
+        let tick = at_level(pal.roles.ink, STRUCTURE_LEVEL);
         let track = at_level(pal.roles.ink, FAINT_LEVEL);
         for ((x0, x1), value, fill, labels) in [
             (BRK_X, self.sig.brake, pal.roles.warning, ["100", "50", "0"]),
@@ -1211,13 +1288,16 @@ impl AmgOneF1 {
     fn draw_bar(&self, p: &mut Painter<'_>, pal: &Palette) {
         let w = light_weights(self.light.angle());
         if let Some(base) = self.bar[0] {
-            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(base, BAR_FRAME));
+            // The plates are static, so their light is halved: the clear coat's glints stay under
+            // the OLED static cap.
+            let tint = Color::WHITE.intensity(PLATE_LIGHT);
+            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(base, BAR_FRAME).tint(tint));
             for (image, &weight) in self.bar.iter().zip(&w).skip(1) {
                 if let Some(image) = image {
                     if weight > 0.003 {
                         p.scoped(|p| {
                             p.set_opacity(weight.min(1.0));
-                            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(*image, BAR_FRAME));
+                            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(*image, BAR_FRAME).tint(tint));
                         });
                     }
                 }
@@ -1235,23 +1315,23 @@ impl AmgOneF1 {
                 Stroke::rim_px(1.0),
             );
         }
-        // The lenses' light: unlit lenses are the render's (or the pod's grey lens without it).
-        // A tight glow, so a lit row keeps black between its lenses (the glance gate's 3:1).
+        // The lenses' light. Unlit lenses are the render's (or the pod's grey lens without it).
+        // A lit lens has a tight glow and no bloom layer, so a lit row keeps black between its
+        // lenses (the glance gate's 3:1) and no light reaches past the envelope.
         let style = PodStyle {
             glow_sigma: LED_GLOW_SIGMA,
             glow: LED_GLOW,
             ..PodStyle::default().with_shape(PodShape::Jewel)
         };
         let size = vec2(2.0 * LED_R, 2.0 * LED_R);
-        p.layer(LayerOptions::default(), |p| {
-            for i in 0..LEDS {
-                let color = self.leds.color_of(i, pal);
-                if color.is_none() && self.bar[0].is_some() {
-                    continue;
-                }
-                draw_pod(p, Rect::from_center_size(led_centre(i), size), color, &style, pal);
+        for i in 0..LEDS {
+            let rect = Rect::from_center_size(led_centre(i), size);
+            match self.leds.color_of(i, pal) {
+                Some(color) => draw_led(p, led_centre(i), color, pal),
+                None if self.bar[0].is_none() => draw_pod(p, rect, None, &style, pal),
+                None => {}
             }
-        });
+        }
     }
 }
 
@@ -1292,19 +1372,32 @@ impl Cluster for AmgOneF1 {
             self.logo.clone_from(input.logo);
         }
 
-        // Gear first: a change drops the LEDs' falling hold.
+        // A new car starts its own learned state.
+        if sig.car_ordinal != self.car {
+            self.car = sig.car_ordinal;
+            self.turbo = false;
+            self.timer = LaunchTimer::default();
+        }
+
+        // Gear first: a change opens the settle window, which drops the LEDs' holds and lets
+        // the rev fill follow the rpm without the feed-forward lead of the falling rpm.
         let gear_changed = sig.gear != self.gear.gear();
         if snap {
             self.gear.snap(sig.gear);
         } else {
             self.gear.update(sig.gear, 0.0, dt);
         }
-        self.leds
-            .update(&sig, self.palette.stages[0], dt, self.calm, gear_changed && !snap);
+        self.since_shift = if gear_changed && !snap {
+            0.0
+        } else {
+            self.since_shift + dt
+        };
+        let settling = self.since_shift < SHIFT_SETTLE_S;
+        self.leds.update(&sig, self.palette.stages[0], dt, self.calm, settling);
 
-        // The rev fill on the ribbon spring with feed-forward.
+        // The rev fill on the ribbon spring with feed-forward (exact while settling).
         let rpm = sig.rpm.clamp(0.0, sig.max_rpm.max(1.0));
-        if snap {
+        if snap || settling {
             self.rev.reset(rpm);
         } else {
             self.rev.update_tracking(rpm, sig.rpm_rate, dt);
@@ -1351,10 +1444,8 @@ impl Cluster for AmgOneF1 {
         self.timer.update(sig.speed_ms, target, dt);
         self.timer_row = if self.timer.running {
             TimerRow::Running(self.timer_hold.update(self.timer.t * 100.0))
-        } else if let Some(last) = self.timer.last {
+        } else if let Some(last) = self.timer.recent() {
             TimerRow::Last((last * 100.0).round() as i64)
-        } else if self.timer.armed {
-            TimerRow::Ready
         } else {
             TimerRow::G(self.g_hold.update(sig.g_lat.hypot(sig.g_long) * 100.0).clamp(0, 999))
         };
@@ -1373,14 +1464,18 @@ impl Cluster for AmgOneF1 {
                 p.scale(HOOD_SCALE);
             }
             self.draw_housing(p, &pal);
-            self.draw_floor(p, &pal);
-            self.draw_scale(p, &pal);
-            self.draw_stack(p, &pal);
-            self.draw_ring(p, &pal);
-            self.draw_pedals(p, &pal);
-            self.draw_speed(p, &pal);
-            self.draw_logo(p, &pal);
-            self.draw_gear(p, &pal);
+            // A real screen cannot light outside its glass: every glow ends at its edge.
+            p.scoped(|p| {
+                p.clip(SCREEN, SCREEN_R);
+                self.draw_floor(p, &pal);
+                self.draw_scale(p, &pal);
+                self.draw_stack(p, &pal);
+                self.draw_ring(p, &pal);
+                self.draw_pedals(p, &pal);
+                self.draw_speed(p, &pal);
+                self.draw_logo(p, &pal);
+                self.draw_gear(p, &pal);
+            });
             self.draw_bar(p, &pal);
         });
     }
@@ -1519,8 +1614,8 @@ mod tests {
         let mut t = LaunchTimer::default();
         t.update(0.0, KMH_100_MS, 0.016);
         assert!(t.armed);
-        let mut v = 1.0;
         let dt = 0.01;
+        let mut v = 9.81 * dt;
         for _ in 0..1000 {
             t.update(v, KMH_100_MS, dt);
             v += 9.81 * dt;
@@ -1530,9 +1625,61 @@ mod tests {
         }
         let last = t.last.unwrap_or(0.0);
         assert!(
-            (last - 2.73).abs() < 0.1,
+            (last - 2.78).abs() < 0.1,
             "1 g from rest reaches 100 km/h in about 2.8 s: {last}"
         );
+        assert!(t.recent().is_some());
+        t.update(KMH_100_MS, KMH_100_MS, LAST_HOLD_S + 1.0);
+        assert!(t.recent().is_none(), "the last time leaves the row after its hold");
+    }
+
+    #[test]
+    fn a_speed_step_no_car_can_make_is_no_run() {
+        let mut t = LaunchTimer::default();
+        t.update(0.0, KMH_100_MS, 1.0 / 60.0);
+        // 0 to 17 m/s in one frame: a rewind or a respawn.
+        t.update(17.0, KMH_100_MS, 1.0 / 60.0);
+        t.update(KMH_100_MS + 1.0, KMH_100_MS, 1.0 / 60.0);
+        assert!(t.last.is_none());
+    }
+
+    #[test]
+    fn the_row_is_dark_over_a_new_gear_and_the_strobe_holds_at_the_shift_point() {
+        let pal = factory_palette(&Tokens::default());
+        let shift = 11_000.0 * 0.97;
+        let mut l = Leds::new();
+        l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        assert!(l.over);
+        // rpm dips 60 under the shift point: the strobe holds (no on/off at the threshold).
+        l.update(&signals(shift - 60.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        assert!(l.over);
+        // An upshift drops the rpm under the first LED: the row is dark at once.
+        l.update(
+            &signals(led_threshold(0, shift, 0.75) - 60.0, 11_000.0),
+            0.75,
+            1.0 / 60.0,
+            false,
+            true,
+        );
+        assert!(!l.over);
+        assert!((0..LEDS).all(|i| l.color_of(i, &pal).is_none()));
+    }
+
+    #[test]
+    fn extreme_engines_keep_ordered_thresholds_and_a_short_scale() {
+        // A diesel, a road car, the ONE, a V12 race engine, a hostile limiter.
+        for max in [4_500.0_f32, 7_000.0, 11_000.0, 18_000.0, 1.0e30] {
+            let shift = max.min(MAX_SCALE_RPM) * 0.97;
+            let t: Vec<f32> = (0..LEDS).map(|i| led_threshold(i, shift, 0.75)).collect();
+            assert!(t.windows(2).all(|w| w[0] < w[1]), "{max}");
+            assert!(t[LEDS - 1] <= shift + 1e-3, "{max}");
+            let drawn = max.min(MAX_SCALE_RPM);
+            assert!(drawn / 500.0 <= 50.0, "{max}");
+        }
+        // An EV: idle 0, no limiter: the row and the scale are hidden.
+        let mut l = Leds::new();
+        l.update(&signals(0.0, 0.0), 0.75, 0.016, false, false);
+        assert!(!l.shown);
     }
 
     #[test]
