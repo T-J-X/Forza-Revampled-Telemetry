@@ -210,3 +210,220 @@ Telemetry:
 - Forza Horizon 6 Data Out documentation: https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, Motorsport row, Flash and telemetry), `CLUSTER_PROMPT.md` ("The bar", "Long paths"), `docs/design/families/race-dash.md`, `data/design_tokens.json` (`revStages`, `limiterStrobe`, `layout.zones`), `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear`, `shift_pct` 0.97), `crates/fh6-clusters/src/clusters/bosch_ddu/RESEARCH.md`, `docs/design/RESEARCH.md` (F1 LED order, evo India), PR #18 `PREBUILD.md` and `kits.rs`.
+
+## 11. Step 1 finished ahead (orch-motorsport, 2026-12-01)
+
+Done ahead of the dash thread by the Motorsport orchestrator, so the thread can start at the Penpot board, the assets and the code. Labels as at the top of this note; "Cited" here means read again on 2026-12-01. Nothing above this section was changed: where this section differs, this section wins.
+
+### 11.1 What was checked and what was corrected
+
+Each row is the claim, what the source says now, and the label.
+
+| # | Claim in sections 1 to 10 | Checked against | Result |
+|---|---|---|---|
+| C1 | B1: trace weight 4, every other element 1 | irdashies `Input/layout.ts` | Confirmed. One addition: a steering ring has weight 2 (`if (id === 'steer' && steerIsRing) return 2`). **Cited** |
+| C2 | B2: irdashies ring "default 400, range 50 to 1000" | `inputTraceDrawing.ts` | **Corrected.** Default 400 is right; the code clamps to 2 to 1000 (`MAX_TRACE_SAMPLES = 1000`, `Math.max(2, …)`). A 50 lower bound may exist in the settings UI; not read. **Cited** |
+| C3 | B2: SimTrace places points by timestamp over 10 s | SimTrace `trace_graph.rs`, `settings.rs` | Confirmed: "x-coordinates are derived from timestamps so rendering stays correct even when poll intervals are uneven"; `window_seconds: 10.0`. **Cited** |
+| C4 | B3: colours | irdashies, SimTrace `settings.rs` | Confirmed, with SimTrace's full defaults added: line width 2.0 px, background `#1A1A1A`, grid `#333333`, clutch `#AA44FF` (violet, not blue). **Cited** |
+| C5 | B4, B5, B6, B7: shared y scale −0.05 to 1.05, steer about mid-height, grid 0/25/50/75/100% at 1 px `#666` dash 2/2, stroke 3 on 400 × 100, `curveBasis` | `inputTraceDrawing.ts` | Confirmed, all. **Cited** |
+| C6 | B6: SimTrace verticals every 2 s over 5 s, else 1 s | `trace_graph.rs` | Confirmed (`if window_secs <= 5.0 { 1.0 } else { 2.0 }`); its horizontals are five even lines. **Cited** |
+| C7 | Section 1 "Our reading" core: "a red area" | `inputTraceDrawing.ts` | **Corrected for attribution.** irdashies strokes the brake as a line (`this.stroke(this.brake, BRAKE_COLOR)`); an area is drawn only for ABS in `bar` mode, at `globalAlpha = 0.3`. The filled brake area is this dash's choice, taken from the logger view (ref 10), not from irdashies. **Cited** / **Our reading** |
+| C8 | B8: bars clutch, brake, throttle; 1:4; grey at 0; 50 ms ease-out | `InputBar.tsx` | Confirmed (`aspectRatio: '1 / 4'`, `value === 0 ? 'text-gray-400' : 'text-white'`, `duration-50 ease-out`). **Cited** |
+| C9 | B9: SimTrace ABS and trail-brake colours | `settings.rs`, `trace_graph.rs` | Confirmed and completed: normal `#FF0000`; trail braking `#00BBFF`; ABS in a straight line `#FFA500`; ABS while cornering `#FF44AA`; TC `#FFCC00`. "Braking" is brake > 0.01; "turning" is steering angle above `trail_brake_threshold` 5.0, documented as degrees. **Cited** |
+| C10 | B8: Marble Trace end stops | Marble Trace README | Confirmed: the bars "light their end stops once a pedal is touched and when it is fully pressed"; speed chips for entry, apex and exit. The README gives no LED count or colours for RPM Lights ("configurable colour zones"). **Cited** |
+| C11 | B11: MoTeC i2 Compare and Driver worksheets | Coach Dave Academy page | The Driver quote is confirmed ("steer angle and longitudinal/lateral g forces"). The Compare wording could not be read again: the site now shows automated clients a browser check. Keep it as cited on 2026-11-28, not re-read. **Cited** (partly) |
+| C12 | Section 3: brake peaks "at the beginning of the stop"; bleed "in proportion to the steering input"; coasting to minimise; overlay "at a larger scale", "only one of them is going to be active at a time" | HP Academy lesson page text | Confirmed, all five. **Cited** |
+| C13 | Section 4 and 5: FH6 packet rate equals frame rate; `TimestampMS` "Can overflow to 0 eventually"; inputs 0 to 255, steer −127 to 127; slip ratio "> 1.0 means loss of grip"; no data "during menus, pauses, replays, rewinds, or after finishing a race" | FH6 Data Out documentation, read through the help centre's article API (the HTML page returns 403 to fetchers) | Confirmed, all. `NormalizedAIBrakeDifference` is documented only as "(-127 to 127)", so its meaning stays a check-C item. **Cited** |
+| C14 | B3 and ref 8: Le Mans Ultimate "red and green bars", three shift LEDs | LMU HUD guide text and its figure | Confirmed: "three "LEDs" at the top of the speed[o]"; "The red and green bars on the left of the speedo are the throttle and brake inputs". **Cited** |
+| C15 | Ref 9: VirtualCoach bright driver bars beside dark reference bars | VirtualCoach Inputs page | Confirmed: "Bright colors represent the driver's data, while darker colors represent the reference data." **Cited** |
+| C16 | Fanatec: per-LED colour | Fanatec RevLED article; ClubSport Formula V2.5 X product page | Confirmed: "Customize the color of each LED"; when no preset is loaded the app matches the car's colours and timing. The V2.5 has "RevLEDs with nine multi-colour LEDs" and two FlagLED bars of three. **Cited** |
+| C17 | Catalog brief: "Fanatec and Simucube wheel LED rows" | Simucube Tahko GT-21 pages | **Corrected.** Simucube's own pages list no LEDs on the Tahko GT-21; no Simucube wheel LED row was found. Use Fanatec, MOZA and the sims' own wheels instead (11.4). **Cited** (absence) |
+| C18 | Catalog pre-research line: "use PathRibbon" | `crates/fh6-clusters/src/common/ribbon.rs` | **Corrected.** `PathRibbon` is a fixed 129-point path (`RIBBON_POINTS`) built by `arch` or `squircle_rim`, filled to a fraction. It cannot hold a scrolling height field. The traces are chunked `Shape::Polyline` (lines) and `Shape::Polygon` (brake area), as `ValkyrieLmp1` does (11.5). **Our reading** from the code |
+| C19 | Envelope | `data/design_tokens.json` `layout.cockpit` and `layout.hood` | **Added.** The cockpit envelope is x −720 to +720, y −320 to +240 about the anchor (not ±280); the hood envelope is x −880 to +880, y −220 to +180. All positions in 11.6 use these. **Cited** (repo) |
+
+Still open from section 9 and not settled by sources: the Compare-worksheet wording (C11), the meaning of `NormalizedAIBrakeDifference`, whether FH6 moves `Clutch` with an automatic clutch, and the rumble-strip offsets. All four wait for check C at the PC.
+
+Question 11 of section 9 (RaceLab): RaceLab publishes no geometry and no owner capture of it is on the PC. irdashies stays the benchmark; RaceLab is not measured. **Our reading**
+
+### 11.2 Reference photos
+
+All in `D:\FH6\dashes\sim_input_trace\references\`. Hashes are in `FETCHED.md`. Every file below was opened and looked at.
+
+| File | Source | What it shows that the board needs |
+|---|---|---|
+| `01_irdashies_input_trace.png` (= `ref_01_…`) | irdashies README | Dashed grid of five lines; red brake line and green throttle line, both noisy; bars clutch 100 (blue), brake 26, throttle 49, values above; gear `3` over `158 km/h`. The trace is about two thirds of the strip. |
+| `02_marble_trace_input_trace.png` (= `ref_02_…`) | Marble Trace README | Thick round-capped arcs; white steering line at mid-height; clutch as a blue line on the floor; three bars with lit end stops at top and bottom. |
+| `03_marble_trace_rpm_lights.png` | Marble Trace README | 21 rounded square LEDs on one carrier: 7 green, 7 amber, 7 unlit grey in this capture. Unlit LEDs are visible but dim. |
+| `04_irdashies_lap_trace.png` (= `ref_04_…`) | irdashies README | Gear numbers `5 4 3 4` printed along the bottom axis at each change, a white vertical cursor, throttle and brake as steps. The precedent for the shift mark. |
+| `05_irdashies_shift_light.png` (= `ref_05_…`) | irdashies README | A single green `SHIFT` box with glow. What this dash does not do: one lamp, a word, a glow. |
+| `06_simtrace_demo_frame.png` (frame of `ref_06_….gif`) | SimTrace README | Brake line turning cyan while trail braking; four narrow green throttle blips inside the brake phase (downshifts); clutch violet along the top; gear `1` in a ring with speed. |
+| `ref_08_lmu_hud.png` (new) | LMU HUD guide figure, 3840 × 2160 | In-car view: the Peugeot wheel's LED arc (about ten round LEDs, the first five lit green, the rest unlit grey dots on black); the HUD speedo with gear `3` over `179 KPH`, a green input arc on its left and a red stage arc at its top. A real 4K reference for how a sim LED row reads over a cockpit. |
+| `ref_09_virtualcoach_inputs_1.webp`, `ref_09b_virtualcoach_inputs_2.webp` (new) | VirtualCoach Inputs page | Driver bar bright beside the coach's dark bar for each pedal; gear and speed shown twice (driver, coach); a short yellow steering arc. Tiny (205 × 204). |
+| `ref_10_hpacademy_braking_video_poster.jpg` (new) | HP Academy lesson page (og:image) | The logger reading of one braking event: speed line on top; throttle drops to zero, brake rises to an early peak and bleeds off, four throttle blips inside the brake phase, a coast gap, then throttle returns. Exactly the shape the shift mark and coast bracket annotate. |
+
+Row 7 (MoTeC worksheets, Coach Dave) is still to capture by hand: the site blocks automated fetches and its figures load lazily.
+
+`03_marble_trace_rpm_lights.png` was logged as failed in passes 1 and 2 for being small; it is a good image (`FETCHED.md`, pass 3).
+
+### 11.3 The 5-golden inspection (`docs/DESIGN_BAR.md` §1)
+
+Files read: `tests/golden/images/BoschDdu_01` to `_04`, `Gt7HoodPro_hood_01` to `_04`, `LiquidGlass_02_mid_cruise`, `PorscheAnalog_02_mid_cruise`, `RetroCyber_02_mid_cruise`. Yes or no means "this dash must match or beat it on this point".
+
+**BoschDdu (Race Dash grid, the family sibling)**
+- Strict grid with left and right label rules (`PEDALS`, `ENGINE`, `SPEED`): yes, match. SimInputTrace keeps one grid for gear, speed, bars and trace; labels sit on the same rule height.
+- Tabular figures with right-aligned values (`104`, `5.6`, `8440`): yes, match.
+- LED row behaviour: yes, beat. Its 03 state lights all top LEDs a pale lilac and its 04 state lights shoulders red and amber; the 16 caps here fill left to right in three bands and strobe only at the limiter.
+- Housing: no, do not copy. The audit's finding holds in these files: the housing is a thin grey outline around black, with no carbon and no bevel. This dash has no DDU housing at all; its only hardware is the LED carrier and the trace window's frame edge, both rendered (`dark_anodised_carrier`, the frame-edge strip in 11.7).
+- Unlit LEDs: no, do not copy. They are flat grey lozenges. Here unlit caps are the Blender `shift_led_32_off` sprite tinted dark (11.5, finding R3).
+- Pedal bars as thin hatched strips with a value tick: no. The bars here are vertical, 1:4, with values above (B8).
+
+**Gt7HoodPro (hood view)**
+- Hood legibility on a light scene without a box: yes, match. The hood trace window gets a black backing at the scrim-free hood, like its plinth, and black keylines on figures.
+- Speed and gear side by side with a hairline divider (`118 | 4`): yes, match in the cockpit; in the hood the column stacks gear over speed (11.6).
+- Shift strip dark below its alert threshold: no, do not copy the fault the audit found. Its rev bar stays dark until the limiter (04 at 7,100 rpm shows nothing). Here the first LED lights at stage 1 (section 4: 75% of shift rpm) and the rev bar shows rpm at all times.
+- Compact hardware pieces (BRK and THR bars with chrome ends): yes, beat. Here the bars are flat light on the screen, as an OLED's are, and only the carrier and frame edge are hardware.
+
+**LiquidGlass (02)**
+- True black between parts, nothing boxed: yes, match.
+- A row of 16 unlit pills over a rev ribbon: yes, the same count. Tell it apart: these are round lens caps in a machined carrier, not glass pills, and there is no glass anywhere.
+
+**PorscheAnalog (02)**
+- Rendered metal depth that reads as an object: yes, match on the two hardware parts only (LED carrier, frame edge). Nothing else on this dash is a material.
+- Dials: no. This dash has no dial.
+
+**RetroCyber (02)**
+- Vertical THR and BRK bar stacks beside the data: yes, match the idea (live bars beside the trace). Tell it apart: no segments, no scanlines, no VFD colour.
+- Phosphor glow: no. Nothing on this dash glows but the lit LED caps.
+
+### 11.4 Benchmark and the real hardware
+
+Benchmark: **the irdashies Input widget** (MIT), confirmed as the one to measure against: its geometry is published (11.1), it matches the genre seen in SimTrace, Marble Trace, VirtualCoach and LMU, and RaceLab publishes nothing. **Our reading**
+
+Sim LED rows, for the count and order (**Cited** unless marked):
+
+| Hardware or tool | LEDs in the rev row | Colours |
+|---|---|---|
+| Fanatec ClubSport Steering Wheel Formula V2.5 (X) | 9 RevLEDs, plus 2 FlagLED bars of 3 | Multi-colour, set per LED in the Fanatec App or by the game's SDK profile |
+| MOZA FSR2 Formula Wheel | 10 RGB LEDs (MOZA user manual spec table, as reported by search; the product page refused the fetch with 429) | Any colour, timing early / normal / late / custom in Pit House |
+| LMU's in-game Peugeot 9X8 wheel (ref 8) | About 10 in the top arc (counted from the figure) | Green first in the capture |
+| LMU HUD speedo | 3 "LEDs" at the top | Light "when it is time to change up gear" |
+| Marble Trace RPM Lights (ref 3) | 21 | Green, then amber, in the capture; zones configurable |
+| Simucube Tahko GT-21 | None listed | – |
+
+**Our reading:** no wheel fixes 16, and every tool makes the colours configurable, so the brief's 16 stays (it meets `shiftRowSpanMinPx` 720 at a 32 px cap, section 4). Bands, proposed for the board: **6 `go` / 6 `warning` / 4 `shift`**, filling left to right as on Fanatec and MOZA rows (both fill from one end); at shift rpm all 16 take `shift`; at the limiter the row strobes (`Strobe::LIMITER`, 10 Hz, 50% duty).
+
+### 11.5 Kit and prebuild reuse gate (pre-Penpot: KPR1 to KPR5)
+
+- `KPR1`: yes. `assets/clusters/sim_input_trace/prebuild/manifest.json` read: `dark_anodised_carrier` (4096² Blender swatch + normal + rmh, master on Drive only), `shift_led_32_off` (40 × 40, keys `_0` rest, `_1` and `_2` swing), `shift_led_32_on` (rest key only), `antiglare_matte_grain` (4096² computed, master only). The sprites are in the repo at 1:1; swatch and grain must be downsized by the dash's recipe. `tools/asset-forge/src/recipes/sim_input_trace.rs` is an empty stub (`build` returns `Ok(())`).
+- `KPR2`: yes. Kit mapping: traces as `Shape::Polyline` chunks (`sd_polyline`) and the brake area as `Shape::Polygon` chunks; LEDs as images through the kit's image paint; limiter strobe `fh6_kit::anim::Strobe::LIMITER` with `StrobeClock`; LED off-hysteresis 120 rpm and speed 0.6 with `anim::Hysteresis`; gear roll `Spring`/`Tween` from the tokens; colours from `Palette` roles; legibility backing for the hood window `pool.rs` (`Pool`, at most 6). Scene limits checked: `MAX_POINTS` 16,384 and `MAX_PAINTS` 2,048 (`crates/fh6-kit/src/scene.rs`). No optics, fluid, particles or mesh are needed.
+- `KPR3`: yes, with departures. Reuse `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::label::{micro_label, logo_zone}`, `common::tach::TachBar` (the Race Dash segmented bar: 45 segments, 5 px gaps, the `Ink` limiter cue) for the rev bar, `common::shift::LimiterCue::held()` for the seconds on the limiter that the hatch grows from, `housing::shown`, and `review::{ReviewState, STATES, sequence_frame}`. `review::RACE_PAGE` and `LapTracker` are not on this checkout (head `5fbe5a14`), so the previous-lap ghost has no shared tracker to reuse.
+- `KPR4`: NOT ASSESSED (pre-cloud; no recipe yet). The hero library has what the two gaps need: `hero::mat::anodised` and `hero::part::Part::extrude` (with `bevel`) for the frame-edge strip, `hero::mat::led_cap` for any further LED keys, `hero::sdxl` for the anti-glare macro.
+- `KPR5`: departures that need a line in the handover, with the reason:
+  - D1. `common::ShiftLights` lights outside-in only (`pod_color`: "pods light outside-in"). This dash fills left to right (section 7, L-A), so it needs its own pod order. Reuse `ShiftLights`' level, strobe and reduced-flash logic by copying its rules, not its order, or add an order option to `ShiftLights` (shared code: ask the coordinator first).
+  - D2. A trace ring. `ValkyrieLmp1` already has a private `Trace` (`clusters/valkyrie_lmp1/mod.rs`: 64 points sampled at a fixed period from `dt`, drawn in chunks of 8 with `Shape::Polyline`, a pedal at rest draws nothing). It is the same time base as section 4 at a smaller size. Build this dash's 1024-bin ring on that pattern; promoting it to `common/trace.rs` would touch a merged dash, so that is the coordinator's call.
+  - D3. The limiter hatch on the rev row is new: `TachBar` has no hatch.
+- Asset vetting at 1:1 (`KPR8`, early look; the full check is pre-cloud):
+  - R1. The four LED sprites have clean alpha edges on black, a dark collar and a domed cap; no fringe seen at 8× zoom.
+  - R2. The swing keys `_1` and `_2` move the cap's glint as intended.
+  - R3. **Finding:** the `off` cap's albedo is a mid grey (sRGB about 155 of 255 at the cap's centre, about 0.33 relative luminance, before tint; **Computed** from the pixel). Drawn as is, 16 unlit caps would break the 0.20 static cap (`DESIGN_BAR.md` §4) and repeat BoschDdu's grey lozenges. The dash must tint unlit caps to at most 0.20 relative luminance (proposed: `ink` × 0.18) and check them with `visual-review static`.
+  - R4. Only the `on` rest key exists; if the `off` caps swing with G and the lit ones do not, the row will look inconsistent. Either render the two `on` swing keys (the section 8 gap) or use the rest key for both states.
+
+### 11.6 Board spec numbers
+
+Coordinates are 4K px about the view's anchor, y down, at scale 1.0. Labels: **Cited** sources as above; **Computed** shown; the rest **Our reading**, for the board to confirm. Glyph widths are estimates from typical condensed advances (digit about 0.5 em, cap height about 0.7 em) and must be measured on the board with the real font.
+
+**Time base and scroll (Computed, from section 4)**
+- 64 Hz bins (15.625 ms); scroll 125 px/s in both views; 1.953125 px a bin; drawn at x = right edge − (t_now − t_bin) × 125, sub-pixel every frame.
+- Cockpit window 1000 px = 8.0 s = 512 bins. Hood window 1440 px = 11.52 s = 738 bins. One ring of 1024 bins (16 s) serves both: 6 channels × 1024 × 4 bytes = 24,576 bytes.
+- Draw cost plan: each channel in chunks of 8 bins, 64 chunks a channel in the cockpit, 93 in the hood. Throttle and steer as `Polyline` chunks, brake as `Polygon` chunks (top edge plus baseline), so about 192 shapes for three channels in the cockpit. Measure first (brief); the budget is 0.3 ms CPU for the dash (AGENTS.md directive 7).
+
+**Channels (style first, colour second; must read without colour)**
+
+| Channel | Style | Width (4K px) | Colour role | Benchmark |
+|---|---|---|---|---|
+| Throttle | solid line, round joins | 4 | `go` | irdashies 3 on 100 high (3% of height); 4 on 170 is 2.4%; the brief's 3 is 1.8% |
+| Brake | filled area from the baseline, 30% alpha, under a 2 px solid top edge at 85% | 2 (edge) | `warning` | irdashies' ABS fill uses `globalAlpha = 0.3`; area form from the logger view (ref 10) |
+| Steering | solid line about mid-height, full lock at the window's top and bottom | 2 | `secondary` at ink 0.55 | irdashies `steeringLine`; the brief's 1.5 px would alias on the panel's pixel grid |
+| Clutch (after check C) | dashed line, 8 on / 6 off | 2 | `primary` | – |
+| Longitudinal G (optional) | dotted line, 2 on / 6 off, ±1.5 g on the half-height | 2 | `ink` at 0.45 | – |
+| Trail braking | 45° hatch inside the brake area, 2 px lines every 8 px | 2 | same as brake, 60% | SimTrace recolours; this dash uses a pattern instead |
+| `LOCK` / `SPIN` (after check C) | dotted edge (2 on / 4 off) along the brake area's or throttle line's top | 3 | same as its trace | – |
+
+A pedal at rest draws nothing: no red line lies on the baseline (ValkyrieLmp1's panel finding).
+
+**Grid (static parts under the 0.20 cap)**
+- Horizontals at 0, 25, 50, 75, 100%: dashed 4 on / 4 off, 1 px, `ink` at 0.13 relative luminance (irdashies `#666` is 0.13; dash 2/2 doubled for 200% DPI). Spacing 42.5 px in the cockpit (170 / 4), 27.5 px in the hood (110 / 4). **Computed**
+- Verticals every 1 s (125 px), scrolling with the data; 8 in the cockpit, 11 or 12 in the hood. 1 px solid at 0.10. They freeze while the car stands still with no input (section 9, item 7).
+- Baseline: 1 px solid at 0.20.
+
+**LED row and rev bar**
+- 16 caps of 32 px on 780 × 32: pitch 49.867 px, gaps 17.867 px (section 4, **Computed**); the 40 px sprite includes the collar.
+- Bands 6 `go` / 6 `warning` / 4 `shift`, left to right; thresholds from stage 1 (0.75 × shift rpm) to shift rpm (`shift_pct` 0.97 × max), 120 rpm off-hysteresis; unlit caps at most 0.20 luminance.
+- Rev bar: `TachBar`, 780 wide, 45 segments with 5 px gaps (cell 12.44 px, **Computed**: (780 − 44 × 5) / 45), 10 px high in the cockpit and 8 in the hood; numerals every 1,000 rpm (every 2,000 above 12,000).
+- Limiter hatch: 45° lines, 2 px every 6 px, over the cells at or above shift rpm, growing right to left while `LimiterCue::held()` rises; steady, never flashing.
+
+**Type (fonts in `assets/fonts`: Saira Condensed all weights, Chakra Petch, Titillium Web, Roboto Condensed)**
+
+| Element | Face and weight | Cap (cockpit / hood) |
+|---|---|---|
+| Gear | Saira Condensed 800 (ExtraBold) | 200 / 150 (`gearCapMinPx` 150) |
+| Speed | Saira Condensed 600, tabular | 100 / 84 (`z2_speed.capMinPx` 84) |
+| Speed unit | Titillium Web 600 | 18 / 16 |
+| Rev numerals | Saira Condensed 600, tabular | 16 / 14 |
+| Shift-mark gear number | Saira Condensed 600 | 20 / 16 |
+| Bar values (`0` to `100`) | Saira Condensed 600, tabular | 16 / 14 |
+| Labels `THR` `BRK` `STR`, time labels, `COAST`, `190 ms` | Chakra Petch 500 | 14 / 12 (`minCapPx` 12) |
+| Custom name in the logo zone | `wide` font | 18 (`logoZone.customName.capPx`) |
+
+**Cockpit positions (envelope x −720 to +720, y −320 to +240)**
+
+| Part | x | y | Size |
+|---|---|---|---|
+| LED row | −390 to +390 | −304 to −272 | 780 × 32 |
+| Rev bar | −390 to +390 | −262 to −252 | 780 × 10 |
+| Rev numerals | along the bar | −244 to −228 | cap 16 |
+| Gear | centred on 0 (about −72 to +72) | −210 to −10 (baseline −10) | cap 200 (brief: (0, −110)) |
+| Speed and unit | from +100 (about +100 to +345) | baseline −10 | cap 100; distance from gear well under 460 |
+| Logo zone | −320 to −100 | −54 to −10 | wordmark 220 × 44 |
+| Bar values | over each bar | +5 to +19 | cap 14 |
+| Trace window | −500 to +500 | +25 to +195 | 1000 × 170 (brief) |
+| Live bars | +516 to +630 (3 × 30, gaps 12) | +25 to +195 | 1:5.7 (taller than irdashies' 1:4 to match the window) |
+| Labels under bars, time labels under window | under each | +203 to +217 | cap 14 |
+| Steering tick rail | +516 to +630 | +225 to +231 | 114 × 6, a tick 4 × 14 |
+
+Left margin x −720 to −500 beside the window stays empty. Nothing decorative.
+
+**Hood positions (envelope x −880 to +880, y −220 to +180)**
+
+The brief's 1500 px window leaves 260 px for gear, speed and the bars; gear (about 107 px wide at cap 150) and speed (about 162 px at cap 84) fit there only stacked, and the bars then have no room. So the hood window is 1440 px (**Computed** departure, for the board):
+
+| Part | x | y | Size |
+|---|---|---|---|
+| LED row | −540 to +240 (centred on the window) | −206 to −174 | 780 × 32 |
+| Rev bar | −540 to +240 | −164 to −156 | 780 × 8 |
+| Rev numerals | along the bar | −150 to −136 | cap 14 |
+| Bar labels | over each bar | −128 to −114 | cap 12 |
+| Trace window | −870 to +570 | −110 to 0 | 1440 × 110, black `Pool` backing |
+| Live bars | +582 to +642 (3 × 16, gaps 6) | −110 to 0 | 16 × 110 |
+| Time labels | under the window | +10 to +24 | cap 12 |
+| Gear | centred on +765 | −160 to −10 | cap 150 |
+| Speed and unit | centred on +765 | +16 to +100, unit +110 to +126 | cap 84, unit 16 |
+
+### 11.7 What the build thread can skip
+
+- The web research for step 1: sources re-read, corrections in 11.1, benchmark named (11.4).
+- Fetching the reference photos, except row 7 (MoTeC, by hand).
+- The 5-golden inspection (11.3) and the pre-Penpot reuse gate KPR1 to KPR3 and KPR5 (11.5).
+- Working out the time base, ring size, LED pitch, grid spacing, line styles, type sizes and positions (11.6).
+
+### 11.8 What it still must do
+
+- Post its thread introduction and run its own direction check (rules 12 and 13): this section is input, not a sign-off.
+- Fix the brief's wording in its own commit only if the catalog owner agrees: "sampled once a frame" (section 4), "use PathRibbon" (C18), "Simucube" (C17), and the hood window 1440 (11.6).
+- Measure the trace cost first: one 1000 × 170 window with three channels in 8-bin chunks, cockpit and hood, against the 0.3 ms dash share.
+- Build the Penpot board from 11.6, measure the real glyph widths, and settle the 6 / 6 / 4 bands and line weights there.
+- Decide D1 (LED order) and D2 (trace ring) with the coordinator if shared code would change.
+- Library gaps still open (section 8): the anodised frame-edge strip (Blender, three light azimuths), the ComfyUI anti-glare macro (raw-material prompt only, `KPR9`), and the `on` swing keys or the rule to use the rest key for both (R4). Vet them at 1:1 (`KPR8`); tint the `off` caps to 0.20 or less (R3).
+- Update the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md` (now `rpm`, `max_rpm`, `gear`, `speed`) with `accel`, `brake`, `steer` and `acceleration_z` in the dash's commit.
+- Check C at the PC before clutch, handbrake, `LOCK`, `SPIN`, kerb ticks or the AI-brake ticks are drawn.
+- Capture ref 7 (MoTeC Compare and Driver worksheets) by hand.
