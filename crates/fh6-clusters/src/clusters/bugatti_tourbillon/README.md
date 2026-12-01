@@ -25,10 +25,10 @@ Page `07 · BugattiTourbillon` (`1f56c9c2-6544-80e9-8009-07e252a738b7`) in the m
 
 | Board | ID |
 |---|---|
-| Render, cockpit, 01 idle | `ea1f2d55-c4b9-8054-8009-07ebb96ca0b0` |
-| Render, cockpit, 02 mid cruise | `ea1f2d55-c4b9-8054-8009-07ebc850577c` |
-| Render, cockpit, 03 redline strobe | `ea1f2d55-c4b9-8054-8009-07ebe33d7e6a` |
-| Render, cockpit, 04 drift braking | `ea1f2d55-c4b9-8054-8009-07ebecb98a29` |
+| Render v1.1, cockpit, 01 idle | `ea1f2d55-c4b9-8054-8009-07ebb96ca0b0` |
+| Render v1.1, cockpit, 02 mid cruise | `ea1f2d55-c4b9-8054-8009-07ebc850577c` |
+| Render v1.1, cockpit, 03 redline strobe | `ea1f2d55-c4b9-8054-8009-07ebe33d7e6a` |
+| Render v1.1, cockpit, 04 drift braking | `ea1f2d55-c4b9-8054-8009-07ebecb98a29` |
 | Notes (layout, mapping, departures, motion) | `ea1f2d55-c4b9-8054-8009-07ebfc995778` |
 | Vector, 01 / 03 / 04 (SVG import; 02 did not land) | `1f56c9c2-6544-80e9-8009-07e845a40428`, `…07e84b2b2491`, `…07e850ec6fd1` |
 
