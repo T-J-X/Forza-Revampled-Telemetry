@@ -21,6 +21,51 @@ See [ASSETS.md](../../../../../assets/clusters/amg_mbux_supersport/ASSETS.md). M
 
 Prebuilt kit: `fire_jet_band` (the jet's glow body) and `horizon_haze` (the glow at the tunnel's end) are used; `fuse_line` and `flame_front_loop` were rejected at 1:1 (RESEARCH.md, KPR5) and `fuse_sparks` is not used (the sparks are two primitives each, cheaper than a sprite atlas and as clean at their 2–4 px size); `blue_perforated_panel` is a master only.
 
+## Direction check (2026-11-30, first build after the perf round, head 95a20ac)
+
+Run as `fh6-visual-review` steps 1 to 6 with the six-lead panel (TJX, 2026-11-29). Expectations frozen first in `mockups/AmgMbuxSupersport/review/expectations_dc.md` (2026-11-29, before the first renders were opened); cold look in `review/dc_cold_look.md`; measurements in `review/dc2/` (before the fixes) and `review/dc2fix/` (after); the cold reviewer's, the design critique's, each seat's and the checker's text in `review/dc2/` (`cold.md`, `critique.md`, `seat_*.md`, `checker.md`).
+
+**Decision: go with changes.** The layout matches the real display in all four reference photos, both ways round, and the cold reviewer named the maker; the misses were light, legibility, OLED care and behaviour, each fixable inside the concept. The fixes below are done; the ones marked "board v5" go on the Penpot board first (TJX: board first, even for small moves).
+
+**DC lines**
+- V1 yes: `expectations_dc.md` was written before the first build's renders were opened.
+- V2 yes: `dc_cold_look.md`, with the composite, its mirror and the luminance view; each rejection pattern checked against a named crop.
+- V3 yes: one `cold-reviewer` run, seed 4921, logo zone masked (`mockups/blind/4921/`); each finding is below with what was done.
+- V4 yes: first the speed "118", second the gear "4", third the orange walls (`cold.md` item 1). No shift light by design (deliberate change 8).
+- V6 yes after the fixes: gear 9.4–12.1:1, speed 12.5–13.3:1, torque 4.5–5.8:1, power 6.3–6.9:1 over the cockpit composites of all four states (`dc2fix` glance lines). Before: torque 3.4–3.8:1 and power 3.5–4.4:1, no.
+- V10 yes: in the squint views the labels go first, then the arcs; gear, speed and walls stay to the end (HMI/UX seat; design director yes, under 97% sure).
+- V13 yes, hedged: "don't know. The tunnel with mirrored rev scales and torque and power side bars looks like a Mercedes-AMG-style display, but I am not sure from A.png alone." Not fully blind (section 8 of the skill: subagents read AGENTS.md).
+- V14 yes on layout, geometry and colour (research scout's measurements on 1:1 crops): mesh r 195; scale 0→1 52 px, 1→2 52, 2→4 75 (expected 74.3), labels 0 1 2 4 6 9; red from 7,650 rpm; idle wall just inside "1", 02 between 4 and 6, 03 at the 9; gear cap 150. F3, F8, F10 were not measured at this point.
+- V15 no before, fixed: the masses matched both ways round, but the light did not (the real floor and frame rim are the brightest masses, the walls dark navy). Now a radial multiply darkens the centre and the top, a cyan rim lights the frame and the floor rises with speed (`dc2fix/ref_sheet_fix.png`).
+- V16 no before, fixed in part: every zone sits where board v4 puts it; the render had lost the board's lit rim, bright floor and dark interior, now restored. Richer than the before render (`dc2/before_after.png`).
+- V17 no: the tunnel's materials cannot be named at glance scale (smooth blue panels, thin ribs), and the key-light swing barely shows (mean dE 0.45 between 02 and 04). Carried to board v5 with the halftone (below).
+- V20 no before, fixed: the speed's bloom left the envelope (9,747 faint px outside it +40 px in 02); the speed is now drawn outside the bloom layer: 0 px in 01, 02 and 03.
+
+**Findings and what was done** (panel items are the checker's numbers in `checker.md`)
+- Halftone crawled at 30 Hz on the limiter (6,711 px a side): the dot screen is now fixed in the tunnel and the wall only reveals it. Left: the wall itself moves 2 px with the data's 50 rpm bounce (1,115 px a side at 30 Hz, 5% of a 10-degree field, no strip; the red share is the wall's red tips). Panel 6, checker 59.
+- Red gate hidden under the walls on the limiter, and lit a frame early from the wall's 0.5 px slack: the gate, its ticks, its numerals and the unit are drawn over the walls, and its state comes from the rpm with 150 rpm of hysteresis. Panel 4, 5, 37.
+- Gear strip: the outgoing gear lay over the new one (f42–f44) and the morph took 13 frames: the neighbours roll in from half way, the roll takes 0.1 s, the strip shows 0.5 s, dimmer. Panel 7; cold reviewer ("2 3 4" read as one number).
+- Wall dipped about 460 rpm under the data after the upshift: the wall never passes its target (reset when the spring crosses it). Panel 8.
+- Static parts over 0.20 ("mph" and its shelf, `M`, the zero bars, the passed "0"/"1" labels at the mesh, the peak tick): all at the static level now; passed scale marks fade to 0.3 a little behind the wall. Left over the cap: only strokes the live gear and torque value share (explained). Panel 9.
+- Torque and power values under 4.5:1: lifted towards white and a touch heavier; 3-digit values ride the fill down to −7°. Arc-top numeral cap 18, "MODEL" cap 12. Panel 10, 11, 36.
+- Speed's shadow disc above the tunnel: clipped to the tunnel. Panel 2.
+- Black fills over the overlay's clear pixels (top shade, haze): the top shade is a coverage-keeping multiply; the haze, the horizon hairline, the upshift rings and the sparks are pure light (no coverage). Panel 1, 3, checker 58.
+- Hard flat top edge: feathered into black over 50 px. Panel 35, cold reviewer.
+- Sparks read as decimal points: tapered streaks without a round head. Panel 34, cold reviewer.
+- Pause and OSD-close guard was dead code (host caps dt at 0.1 s): the gap is now 0.09 s, as the siblings' `RESUME_DT`. Panel 14.
+- Unverified packet torque shown live: the torque is always the model's (labelled MODEL). Panel 19; RESEARCH.md and the matrix say so.
+- Peaks kept the old unit: reset on a unit change. Panel 22. Floor ribbon under 1 px: every band is at least one device pixel. Panel 23. Silent load failures: a warning at start-up. Panel 52. `allow`s now carry their reason. Panel 53. Scale numerals follow the user's font. Panel 54.
+- Gear "10" against the `M`: the tag moves right for a two-digit gear (not confirmed by a render; panel 15).
+- Matrix and gate: `idle_rpm` in the row with a `DASH_SCENARIOS` row that reaches it ("lugging under the idle, power on"); `boost` is not in the row because no gate scenario picks the engine page (the note above the table says so). Panel 21.
+- Documentation (RESEARCH.md, README.md, the recipe's comments): palette, status and gaps, sibling table, pre-flight table, reuse records, constants' sources, edge cases, the always-lit real gate and the G-force page logged as deliberate changes. Panel 20, 25, 29, 38, 40–46, 48.
+
+**Carried forward** (each to the closing review)
+- Board v5, then code: halftone on the tunnel walls and floor as on the real display, and materials that can be named (V17, panel 30, 31); the red gate always lit as on the real car (panel 46); the hills reading as line traces (panel 33).
+- The right arc sits over the game past the scrim's edge in the cockpit composite (panel 16): fit to check in the closing review.
+- The base-hue colour badge (panel 13); the G-force page's values (panel 42); the 1:1 vetting of the bespoke outputs (panel 29); Cycles speckle on the swing keys (panel 49); the Drive masters' mixed set (panel 47).
+- Cannot be fixed now, reported: the reuse gate ran after boards v1 to v3 (panel 27); 6b1ad61 changed the look without a Penpot pass (panel 28); three merge commits on this branch were authored by Claude before the TJX identity was set (bd4336e, 2515e3c, ca7e36d; panel 24).
+- For the coordinator: CLUSTER_PROMPT.md:246 says goldens on the card, against the lavapipe rule (panel 55); the unused prebuild files came from main's e59abb1 (panel 26).
+
 ## Performance (RTX card, `preview-export --cluster AmgMbuxSupersport`, 4K, median of the timed frames)
 - First build: 1.2 to 1.9 ms GPU per state. After the first round (rect gradients for the tunnel light, one bloom layer): 0.41 to 0.64 ms, sequence p99 0.66 ms.
 - Cost per part, measured by switching each part off in turn (redline state, 0.636 ms): the tunnel 0.29 (its light fill 0.068, the crossfade plate about 0.08, the top shade 0.03, the hills 0.027), the bloom layer 0.085 in every state, the four plasma ribbons 0.073, the walls 0.047, the floor 0.05, the halftone dots 0.03; scales, arcs, numerals, horizon and logo near 0.

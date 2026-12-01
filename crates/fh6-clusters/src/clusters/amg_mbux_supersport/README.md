@@ -31,7 +31,7 @@ Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AmgMbuxSu
 | v1 · 04 drift braking | `347e5ae2-9e0b-80b1-8009-039d3c31af94` |
 | v1 · 05 motion notes | `347e5ae2-9e0b-80b1-8009-039d8eb1d71c` |
 
-Board v2 (2026-11-28, current): thick fire jets shot from the tunnel-end mesh, the real blue brightness, subtler hills and gear, a bolder speed (TJS 09:12).
+Board v2 (2026-11-28): thick fire jets shot from the tunnel-end mesh, the real blue brightness, subtler hills and gear, a bolder speed (TJS 09:12).
 
 | Board | ID |
 |---|---|
@@ -40,7 +40,7 @@ Board v2 (2026-11-28, current): thick fire jets shot from the tunnel-end mesh, t
 | v2 · 03 redline strobe | `347e5ae2-9e0b-80b1-8009-03a03648412d` |
 | v2 · 04 drift braking | `347e5ae2-9e0b-80b1-8009-03a03a859dc7` |
 
-Board v3 (2026-11-28 09:55, current): no upshift strip, flame edges on the rev line and the floor edge, the speed in front with an extrude and shadow, the gear set back in the haze (TJS 09:52). Open item for the next pass: the real flame is a smooth plasma ribbon that swells and pinches, while v3 draws it as a spiky edge (RESEARCH.md, "Board v3 notes", item 2).
+Board v3 (2026-11-28 09:55): no upshift strip, flame edges on the rev line and the floor edge, the speed in front with an extrude and shadow, the gear set back in the haze (TJS 09:52). Open item for the next pass: the real flame is a smooth plasma ribbon that swells and pinches, while v3 draws it as a spiky edge (RESEARCH.md, "Board v3 notes", item 2).
 
 | Board | ID |
 |---|---|

@@ -10,13 +10,14 @@
 //!   scales; dusk clouds belong to `AmgMbuxSuperscreen` and are not drawn here.
 //! - **Tunnel relief (Blender, Cycles, the hero library):** the tunnel's hardware as a relief
 //!   registered pixel-exact on the cockpit envelope: two anodised wall panels from the mesh to the
-//!   frame, twelve raised machined ribs, the polished frame rim, the floor panel with its lane
+//!   frame, thirteen raised machined ribs (eleven, plus a wider one at the mesh and at the frame),
+//!   the polished frame rim, the floor panel with its lane
 //!   rails, and the two dark rails the torque and power arcs run on. Rendered neutral grey at
 //!   three key azimuths (the virtual light's swing) so the cluster tints it with the palette's
 //!   tunnel colour and crossfades the lights by lateral G.
 //!
 //! Every outline comes from the same numbers as the cluster's `Geom`
-//! (`crates/fh6-clusters/src/clusters/amg_mbux_supersport/mod.rs`): the vanishing point, the mesh,
+//! (`crates/fh6-clusters/src/clusters/amg_mbux_supersport/geom.rs`): the vanishing point, the mesh,
 //! frame and arc radii, the floor ray and the top clip.
 //!
 //! `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_supersport build --set amg_mbux_supersport`.
@@ -38,7 +39,7 @@ use std::time::Duration;
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/amg_mbux_supersport";
 
-// The cluster's geometry (local 4K px round the cockpit anchor, y down; `Geom` in mod.rs).
+// The cluster's geometry (local 4K px round the cockpit anchor, y down; `Geom` in geom.rs).
 /// Vanishing point.
 const VP: [f32; 2] = [0.0, -20.0];
 /// Mesh (the tunnel's far end) radius.
@@ -57,7 +58,7 @@ const FLOOR_SAG: f32 = 8.0;
 /// Torque and power arcs: from the top tip to the zero, degrees (− above the horizontal).
 const ARC_TOP_DEG: f32 = -24.0;
 const ARC_ZERO_DEG: f32 = 4.0;
-/// Ribs between the mesh and the frame.
+/// Rib spacing: `0..=RIBS` builds `RIBS + 1` ribs from the mesh to the frame.
 const RIBS: usize = 12;
 /// Lanes on the floor (rails), symmetric about the centre line.
 const LANES: i32 = 3;
