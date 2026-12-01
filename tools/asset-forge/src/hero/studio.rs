@@ -89,8 +89,14 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
         let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
         [v, v, v, 1.0]
     });
-    let up = c.upload_image(&format!("fh6_{}_rolled.png", p.name), &img::encode_png(&rolled, false, true)?)?;
-    let mk = c.upload_image(&format!("fh6_{}_seam.png", p.name), &img::encode_png(&mask, false, false)?)?;
+    let up = c.upload_image(
+        &format!("fh6_{}_rolled.png", p.name),
+        &img::encode_png(&rolled, false, true)?,
+    )?;
+    let mk = c.upload_image(
+        &format!("fh6_{}_seam.png", p.name),
+        &img::encode_png(&mask, false, false)?,
+    )?;
     let mut seam = job.clone();
     seam.init = Some((up, 0.55));
     seam.mask = Some(mk);
@@ -119,7 +125,9 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
 /// The panorama blurred in linear light by a Gaussian of `sigma` plate pixels, cached by
 /// fingerprint beside the plate as `<stem>_soft.png`.
 pub fn soften(plate: &Path, scratch: &Path, sigma: f32) -> Result<PathBuf> {
-    let stem = plate.file_stem().map_or_else(|| "plate".into(), |s| s.to_string_lossy().into_owned());
+    let stem = plate
+        .file_stem()
+        .map_or_else(|| "plate".into(), |s| s.to_string_lossy().into_owned());
     let out = scratch.join(format!("{stem}_soft.png"));
     let src = crate::ctx::read(plate)?;
     let fp = fingerprint(&[&src, format!("soften v1 {sigma}").as_bytes()]);
@@ -235,7 +243,9 @@ mod tests {
 
     #[test]
     fn the_viewer_cone_is_black() {
-        let faces: Vec<Img> = (0..6).map(|_| Img::from_fn(8, 8, 3, |_, _| [4.0, 4.0, 4.0, 1.0])).collect();
+        let faces: Vec<Img> = (0..6)
+            .map(|_| Img::from_fn(8, 8, 3, |_, _| [4.0, 4.0, 4.0, 1.0]))
+            .collect();
         let env = environment(&faces, 94.0, 64, 16.0, (44.0, 45.0));
         // The centre of the octahedral map looks straight at the viewer.
         assert!(env.get(32, 32, 0) < 1e-6);

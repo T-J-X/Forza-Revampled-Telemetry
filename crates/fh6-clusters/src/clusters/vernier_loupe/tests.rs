@@ -111,12 +111,20 @@ fn every_zone_stays_inside_its_view_envelope() {
             inside(Rect::from_center_size(c, Vec2::splat(half * 2.0)), "pod, fused");
         }
         inside(
-            Rect::from_xywh(-g.rail_half, g.rail_y - g.ticks[1] - 8.0, 2.0 * g.rail_half, g.ticks[2] + 30.0),
+            Rect::from_xywh(
+                -g.rail_half,
+                g.rail_y - g.ticks[1] - 8.0,
+                2.0 * g.rail_half,
+                g.ticks[2] + 30.0,
+            ),
             "rail",
         );
         for x in [-g.rail_half, g.rail_half] {
             let c = vec2(x, g.rail_y + g.loupe_dy);
-            inside(Rect::from_center_size(c, Vec2::splat(g.loupe_r * 2.0)), "loupe at an end");
+            inside(
+                Rect::from_center_size(c, Vec2::splat(g.loupe_r * 2.0)),
+                "loupe at an end",
+            );
         }
         inside(Rect::from_center_size(g.gear, Vec2::splat(g.gear_r * 2.0)), "gear lens");
         inside(g.speed_rect(), "speed bar");
@@ -133,7 +141,10 @@ fn the_pieces_never_touch() {
         let loupe_bottom = g.rail_y + g.loupe_dy + g.loupe_r;
         assert!(g.gear.y - g.gear_r - loupe_bottom > 10.0, "loupe and gear lens");
         // The pods stand clear of the loupe's top.
-        assert!(g.rail_y + g.loupe_dy - g.loupe_r - (g.pod_y + g.pod_r) > 10.0, "pods and loupe");
+        assert!(
+            g.rail_y + g.loupe_dy - g.loupe_r - (g.pod_y + g.pod_r) > 10.0,
+            "pods and loupe"
+        );
         // The pods at rest stand at least 3 blend lengths apart (blend 0 at rest).
         let pitch = 2.0 * g.pod_half_span / (PODS - 1) as f32;
         assert!(pitch - 2.0 * g.pod_r > 40.0);
@@ -162,9 +173,15 @@ fn the_gear_sits_inside_its_lens_clear_zone() {
     for g in VIEWS {
         let profile = Profile::magnifier(g.gear_r, g.gear_m, n).unwrap_or(FLAT);
         let clear = clear_radius(&profile, g.gear_r);
-        for (cap, width) in [(g.gear_cap, 0.58 * g.gear_cap), (g.gear_cap * 0.72, 1.1 * g.gear_cap * 0.72)] {
+        for (cap, width) in [
+            (g.gear_cap, 0.58 * g.gear_cap),
+            (g.gear_cap * 0.72, 1.1 * g.gear_cap * 0.72),
+        ] {
             let corner = vec2(width * 0.5, cap * 0.5).length() * g.gear_m;
-            assert!(corner <= clear, "{cap} px glyph corner {corner} beyond the clear {clear}");
+            assert!(
+                corner <= clear,
+                "{cap} px glyph corner {corner} beyond the clear {clear}"
+            );
         }
     }
 }
@@ -206,7 +223,11 @@ fn the_band_learns_peak_torque_below_peak_power() {
         if rpm > 6600.0 {
             power *= 1.0 - (rpm - 6600.0) / 3000.0;
         }
-        let t_used = if rpm > 6600.0 { power * 60.0 / (TAU * rpm) } else { torque };
+        let t_used = if rpm > 6600.0 {
+            power * 60.0 / (TAU * rpm)
+        } else {
+            torque
+        };
         if t_used > best_t.1 {
             best_t = (rpm, t_used);
         }
@@ -272,7 +293,11 @@ fn the_speed_sits_inside_its_rod_clear_zone() {
         assert!(seen <= clear, "digits {seen} beyond the clear {clear}");
         // Three tabular cells (about 0.89 cap each), the gap and a 60 px unit.
         let text = 3.0 * 0.89 * g.speed_cap + 0.09 * g.speed_cap + 60.0;
-        assert!(text <= g.speed_size.x - 2.0 * half, "{text} px on the flat of {}", g.speed_size.x);
+        assert!(
+            text <= g.speed_size.x - 2.0 * half,
+            "{text} px on the flat of {}",
+            g.speed_size.x
+        );
     }
 }
 
@@ -313,14 +338,21 @@ fn the_carriage_follows_a_pull_exactly_and_whips_back_without_overshoot() {
     let mut frames = 0;
     loop {
         step_carriage(&mut carriage, &mut whipping, target, dt);
-        assert!(carriage.value() >= target - 1e-3, "past the data at {}", carriage.value());
+        assert!(
+            carriage.value() >= target - 1e-3,
+            "past the data at {}",
+            carriage.value()
+        );
         frames += 1;
         if !whipping || frames > 120 {
             break;
         }
     }
     assert!(frames > 2, "a whip, not a snap");
-    assert!(!whipping && carriage.value() == target, "settled on the data in {frames} frames");
+    assert!(
+        !whipping && carriage.value() == target,
+        "settled on the data in {frames} frames"
+    );
 }
 
 #[test]
@@ -332,10 +364,16 @@ fn the_vernier_plate_stays_on_the_rail_and_off_the_loupe() {
                 let c = g.rail_x(max * k as f32 / 100.0, max);
                 let x0 = vernier_start(c, s, g.rail_half, g.loupe_r);
                 // The plate clears the lens's footprint.
-                assert!(x0 > c + g.loupe_r || x0 + 9.0 * s < c - g.loupe_r, "plate under the loupe at {max} {c}");
+                assert!(
+                    x0 > c + g.loupe_r || x0 + 9.0 * s < c - g.loupe_r,
+                    "plate under the loupe at {max} {c}"
+                );
                 // Where the rail is long enough, the whole plate lies on it.
                 if 2.0 * ((g.loupe_r + VERNIER_CLEAR) / s).ceil() * s + 18.0 * s <= 2.0 * g.rail_half {
-                    assert!(x0 >= -g.rail_half - 1e-3 && x0 + 9.0 * s <= g.rail_half + 1e-3, "{max} {c} {x0}");
+                    assert!(
+                        x0 >= -g.rail_half - 1e-3 && x0 + 9.0 * s <= g.rail_half + 1e-3,
+                        "{max} {c} {x0}"
+                    );
                 }
             }
         }
@@ -351,7 +389,82 @@ fn the_loupe_field_shows_the_micro_print_at_rest() {
         let dy = (g.rail_y + MICRO_DY) - (g.rail_y + g.loupe_dy);
         let reach = (rho * rho - (dy.abs() + MICRO_CAP * 0.5).powi(2)).max(0.0).sqrt();
         let s = g.division(8700.0);
-        assert!(2.0 * reach >= s, "{} px of micro print against a division of {s}", 2.0 * reach);
-        assert!(MICRO_CAP * LOUPE_M >= 17.5);
+        assert!(
+            2.0 * reach >= s,
+            "{} px of micro print against a division of {s}",
+            2.0 * reach
+        );
     }
+}
+
+// Through the loupe at rest the micro print reads at cap 17.5 px or more.
+const _: () = assert!(MICRO_CAP * LOUPE_M >= 17.5);
+
+#[test]
+fn the_parts_that_never_change_stay_under_the_static_cap() {
+    // Labels, units, the rail numerals, the readout's units digit: at most 20% relative
+    // luminance on black (tokens motion.idle.staticLumaMaxPct) and still 4.5:1 against black
+    // (WCAG 1.4.3). The micro print and the speed's ghost 8s sit lower still. The light is
+    // dimmed, not the coverage, so what the OLED shows is the luminance as it is.
+    let t = Tokens::default();
+    let pal = Palette::family(&t, "liquidGlass");
+    let ink = pal.roles.ink;
+    for (luma, place) in [
+        (STATIC_LUMA, "labels"),
+        (MICRO_LUMA, "micro print"),
+        (GHOST_LUMA, "ghost 8s"),
+    ] {
+        let dim = dim_to(ink, luma);
+        assert_eq!(dim.a, ink.a, "{place}: the coverage is kept");
+        let seen = dim.luminance() * dim.a.clamp(0.0, 1.0);
+        assert!(seen <= luma + 1e-4 && seen <= 0.2, "{place}: luminance {seen}");
+    }
+    let labels = dim_to(ink, STATIC_LUMA);
+    let contrast = (labels.luminance() * labels.a + 0.05) / 0.05;
+    assert!(contrast >= 4.5, "labels: contrast {contrast}");
+    // It only ever dims: an ink already under the cap is left as it is.
+    let low = ink.intensity(0.05);
+    assert_eq!(dim_to(low, STATIC_LUMA), low);
+}
+
+#[test]
+fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
+    // The rpm path of `update` (smoothed signals, `held_rpm`, `step_carriage`) fed the review
+    // sequence frame by frame as the overlay feeds it: on the data through the pull, never past
+    // the limiter, still on the limiter (frames 32–41), and the whip after the upshift falls to
+    // the data without passing it. The whole `update` needs a GPU kit; dash_gates drives that.
+    use crate::review::{sequence_frame, LIMITER_RPM, SEQUENCE_DT, SEQUENCE_FRAMES};
+    let t = Tokens::default();
+    let config = fh6_core::AppConfig::default();
+    let mut smoother = fh6_kit::SignalSmoother::new();
+    let mut carriage = Spring::new(t.springs.ribbon, 0.0);
+    let mut whipping = false;
+    let mut held = 0.0;
+    let mut whipped = false;
+    let mut limiter = Vec::new();
+    for i in 0..SEQUENCE_FRAMES {
+        let sig = smoother.update(&sequence_frame(i), &config, &t, SEQUENCE_DT);
+        held = if i == 0 {
+            sig.rpm.clamp(0.0, sig.max_rpm)
+        } else {
+            held_rpm(held, sig.rpm, sig.max_rpm)
+        };
+        step_carriage(&mut carriage, &mut whipping, held, SEQUENCE_DT);
+        let c = carriage.value();
+        assert!(c <= LIMITER_RPM, "frame {i}: carriage {c} past the limiter");
+        if whipping {
+            whipped = true;
+            assert!(c >= held, "frame {i}: the whip passed the data ({c} < {held})");
+        } else {
+            assert_eq!(c, held, "frame {i}: carriage off the data");
+        }
+        if sig.rpm < LIMITER_RPM - LIMITER_ZONE_RPM {
+            assert_eq!(held, sig.rpm, "frame {i}: backlash below the limiter zone");
+        }
+        if (32..42).contains(&i) {
+            limiter.push((c, vernier_line(c)));
+        }
+    }
+    assert!(whipped, "the upshift's fall never whipped");
+    assert!(limiter.windows(2).all(|w| w[0] == w[1]), "{limiter:?}");
 }

@@ -45,6 +45,9 @@ const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark precisio
 const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, sign, signage, placard, poster, \
     label, exit sign, clock, watch, dial, gauge, ruler, scale, ceiling panel, fluorescent tube, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
 const PLATE_SEED: u64 = 31_019;
+/// The 1:1 look at the plate and the map this recipe last made (seed 31019), written into the
+/// ledger. A new seed or prompt needs a new look and a new note.
+const VETTING: &str = "\n## 1:1 vetting (seed 31019, 2026-11-30)\n\n- Plate, `visual-review crop` at 1x and 2x: the centre seam (u = 0.5) and the wrap show no seam; the old sign region and both bench walls carry no readable lettering, sign or placard (SDXL leaves glyph-like box textures on the benches, unreadable at 1:1, and the map shows the plate at radiance 0.12 behind a 6 px soften). The ceiling panels stay bright in the plate itself; at 0.12 they read as dim reflections only.\n- Environment map: no seam at the octahedral folds; the ring lamp is one closed even circle at radiance [1.3, 1.2, 1.05]; black within 44° of the viewer.\n- Not recorded by the build: whether the SDXL refiner was installed on the pod (the job uses it when present), and a tile seam score (`studio::panorama` prints none).\n";
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama, and its softening (Gaussian sigma, plate px)
 /// before it goes there. The family's radiance is 0.30 (`recipes/liquid_glass.rs`); at 0.30 this
@@ -164,7 +167,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             name: "vernier_loupe_plate",
         },
     )?;
-    copy_master(masters.as_deref(), &plate, "optics_bench_plate_master.png", &mut master_rows);
+    copy_master(
+        masters.as_deref(),
+        &plate,
+        "optics_bench_plate_master.png",
+        &mut master_rows,
+    );
     let soft = studio::soften(&plate, &scratch, PLATE_SOFTEN_PX)?;
 
     // 2. Blender: the loupe studio as six cube faces (the family's bpy, this dash's lights).
@@ -213,9 +221,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         format!("env v1 {ENV_SIZE} {ENV_RANGE} {VIEWER_CLEAR:?} {FACE_FOV_DEG}").as_bytes(),
     ]);
     let env_fp_path = scratch.join("loupe_studio_env.fp");
-    let env_fresh = env_out.is_file()
-        && env_master.is_file()
-        && std::fs::read_to_string(&env_fp_path).is_ok_and(|s| s == env_fp);
+    let env_fresh =
+        env_out.is_file() && env_master.is_file() && std::fs::read_to_string(&env_fp_path).is_ok_and(|s| s == env_fp);
     let mut faces = Vec::with_capacity(FACES.len());
     for (name, _, _) in FACES {
         let file = format!("studio_{name}.exr");
@@ -234,7 +241,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         img::save_png(&env, &env_master, true, false)?;
         img::write_file(&env_fp_path, env_fp.as_bytes())?;
     }
-    copy_master(masters.as_deref(), &env_master, "loupe_studio_env_master.png", &mut master_rows);
+    copy_master(
+        masters.as_deref(),
+        &env_master,
+        "loupe_studio_env_master.png",
+        &mut master_rows,
+    );
     let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
 
     // The dash's own ledger.
@@ -246,6 +258,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, radiance {LAMP_RADIANCE:?}; cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp circle inside every round rim |",
         PLATE_SIZE.0, PLATE_SIZE.1, VIEWER_CLEAR.0
     );
+    let _ = write!(md, "{VETTING}");
     md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/vernier_loupe/`)\n\n| File | What it is |\n|---|---|\n");
     for r in master_rows {
         let _ = writeln!(md, "{r}");
@@ -259,7 +272,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 fn masters_dir() -> Option<PathBuf> {
     let root = std::env::var_os("FH6_MASTERS").map_or_else(|| PathBuf::from(MASTERS), PathBuf::from);
     if !root.is_dir() {
-        println!("  masters folder {} is not mounted; masters stay in the forge scratch", root.display());
+        println!(
+            "  masters folder {} is not mounted; masters stay in the forge scratch",
+            root.display()
+        );
         return None;
     }
     let dir = root.join(MASTERS_SUB);

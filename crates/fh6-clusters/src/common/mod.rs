@@ -285,6 +285,13 @@ impl VirtualLight {
         self.azimuth.update(target, dt);
     }
 
+    /// Jumps to where `g_lat` puts the light, at rest (a dash showing again after a gap).
+    pub fn snap(&mut self, g_lat: f32) {
+        let g = if g_lat.is_finite() { g_lat } else { 0.0 };
+        self.azimuth
+            .reset(fh6_kit::deg(-135.0 + 25.0 * (g / 1.5).clamp(-1.0, 1.0)));
+    }
+
     /// The light direction angle (radians, screen convention), for `Glass::light_angle`.
     #[must_use]
     pub fn angle(&self) -> f32 {

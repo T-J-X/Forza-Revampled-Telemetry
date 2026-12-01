@@ -62,9 +62,9 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, moving_lens_smear, Profile};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Hysteresis,
-    ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, RingLight, Shape, Signals,
-    Spring, Strobe, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Hysteresis, ImageId,
+    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, RingLight, Shape, Signals, Spring, Strobe,
+    TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 
 /// The 13 cabochon pods (catalog brief).
@@ -174,8 +174,8 @@ const BAND_COVERAGE: f32 = 0.6;
 const HATCH_PX: f32 = 7.0;
 /// Rail numerals as static strings (no allocation in `draw`).
 const NUMERALS: [&str; 31] = [
-    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
-    "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
 ];
 
 /// Geometry of one view (local 4K px round the anchor): the zone table above, as data.
@@ -476,7 +476,9 @@ impl Band {
         };
         self.power[bin] = self.power[bin].max(power_w);
         self.torque[bin] = self.torque[bin].max(torque);
-        let from = ((sig.idle_rpm / max) * BAND_BINS as f32).ceil().clamp(0.0, BAND_BINS as f32) as usize;
+        let from = ((sig.idle_rpm / max) * BAND_BINS as f32)
+            .ceil()
+            .clamp(0.0, BAND_BINS as f32) as usize;
         let span = BAND_BINS.saturating_sub(from).max(1);
         let filled = self.power[from..].iter().filter(|p| **p > 0.0).count();
         if (filled as f32) < span as f32 * BAND_COVERAGE {
@@ -725,7 +727,9 @@ impl VernierLoupe {
     }
 
     fn g_m(&self) -> f32 {
-        let load = vec2(self.g_pos[0].value(), self.g_pos[1].value()).length().clamp(0.0, 1.0);
+        let load = vec2(self.g_pos[0].value(), self.g_pos[1].value())
+            .length()
+            .clamp(0.0, 1.0);
         G_LENS_M.0 + (G_LENS_M.1 - G_LENS_M.0) * load
     }
 }
@@ -781,6 +785,7 @@ impl Cluster for VernierLoupe {
         } else {
             (self.fuse - dt / FUSE_FALL_S).max(0.0)
         };
+        let snap = self.fresh;
         if self.fresh {
             self.gear.snap(sig.gear);
             self.carriage.reset(target);
@@ -806,6 +811,13 @@ impl Cluster for VernierLoupe {
             }
         };
         self.lean_target = [lean(sig.g_long), lean(sig.g_lat)];
+        if snap {
+            // Showing again: the light and the G-lens are already where the force puts them,
+            // so nothing sweeps in at idle.
+            self.light.snap(sig.g_lat);
+            self.lean[0].reset(self.lean_target[0]);
+            self.lean[1].reset(self.lean_target[1]);
+        }
         self.lean[0].update(self.lean_target[0], dt);
         self.lean[1].update(self.lean_target[1], dt);
         let token_glass = input.tokens.optical_glass(&self.palette);
@@ -826,8 +838,18 @@ impl Cluster for VernierLoupe {
         self.clear.absorption = [absorption_coefficient(op.clarity, op.tint_depth); 3];
 
         // The G-lens: felt force (accelerating right pushes it left, braking pushes it up).
-        let felt = |g: f32| if g.is_finite() { (g / G_LIMIT).clamp(-1.0, 1.0) } else { 0.0 };
+        let felt = |g: f32| {
+            if g.is_finite() {
+                (g / G_LIMIT).clamp(-1.0, 1.0)
+            } else {
+                0.0
+            }
+        };
         self.g_target = [-felt(sig.g_lat), felt(sig.g_long)];
+        if snap {
+            self.g_pos[0].reset(self.g_target[0]);
+            self.g_pos[1].reset(self.g_target[1]);
+        }
         self.g_pos[0].update(self.g_target[0], dt);
         self.g_pos[1].update(self.g_target[1], dt);
 
@@ -847,7 +869,9 @@ impl Cluster for VernierLoupe {
         } else if tyres.iter().all(|s| *s == 0.0) {
             self.slip.update(sig.slip_deg, BETA_STEPS);
         } else {
-            let worst = tyres.iter().fold(0.0_f32, |m, s| if s.is_finite() { m.max(s.abs()) } else { m });
+            let worst = tyres
+                .iter()
+                .fold(0.0_f32, |m, s| if s.is_finite() { m.max(s.abs()) } else { m });
             self.slip.update(worst, SLIP_STEPS);
         }
 
@@ -896,13 +920,21 @@ impl VernierLoupe {
             intensity: 1.0,
             fill_inside: true,
         };
-        p.glow(&Shape::circle(self.loupe_center(g), (g.loupe_r - 6.0).max(1.0)), black, soft(5.0));
+        p.glow(
+            &Shape::circle(self.loupe_center(g), (g.loupe_r - 6.0).max(1.0)),
+            black,
+            soft(5.0),
+        );
         p.glow(&Shape::circle(g.gear, (g.gear_r - 16.0).max(1.0)), black, soft(12.0));
         let face = g.speed_rect().inset(14.0);
         if face.width() > 1.0 && face.height() > 1.0 {
             p.glow(&Shape::round_rect(face, face.height() * 0.5), black, soft(10.0));
         }
-        p.glow(&Shape::circle(self.g_center(g), (g.g_r - 6.0).max(1.0)), black, soft(5.0));
+        p.glow(
+            &Shape::circle(self.g_center(g), (g.g_r - 6.0).max(1.0)),
+            black,
+            soft(5.0),
+        );
     }
 
     /// Rank 3: the hairline, the ticks every 100 rpm (every 200 when they would crowd) and the
@@ -926,8 +958,8 @@ impl VernierLoupe {
             .align(Align::Center, VAlign::CapMiddle);
         for i in 0..=count {
             let rpm = i * TICK_RPM as u32;
-            let major = rpm % MAJOR_RPM == 0;
-            let medium = rpm % MEDIUM_RPM == 0;
+            let major = rpm.is_multiple_of(MAJOR_RPM);
+            let medium = rpm.is_multiple_of(MEDIUM_RPM);
             if !major && !medium && i % minor_every != 0 {
                 continue;
             }
@@ -941,7 +973,7 @@ impl VernierLoupe {
             };
             p.fill(&Shape::rect(Rect::from_xywh(x - w * 0.5, y, w, len)), scale_ink);
             let k = (rpm / MAJOR_RPM) as usize;
-            if major && rpm > 0 && k % label_every == 0 {
+            if major && rpm > 0 && k.is_multiple_of(label_every) {
                 if let Some(text) = NUMERALS.get(k) {
                     p.text(vec2(x, g.numeral_y), text, &numeral);
                 }
@@ -986,7 +1018,10 @@ impl VernierLoupe {
         let x0 = vernier_start(c.x, s, g.rail_half, g.loupe_r);
         let (a, b) = (x0.max(-g.rail_half), (x0 + 9.0 * s).min(g.rail_half));
         if b - a >= 1.0 {
-            p.fill(&Shape::rect(Rect::from_xywh(a, y - 3.0, b - a, 1.0)), dim_to(roles.ink, MICRO_LUMA));
+            p.fill(
+                &Shape::rect(Rect::from_xywh(a, y - 3.0, b - a, 1.0)),
+                dim_to(roles.ink, MICRO_LUMA),
+            );
         }
         for i in 0..=10u32 {
             let x = x0 + i as f32 * 0.9 * s;
@@ -1043,7 +1078,7 @@ impl VernierLoupe {
                 break;
             }
             let x = g.rail_x(rpm as f32, max);
-            if rpm % MAJOR_RPM != 0 && (x - c.x).abs() <= r {
+            if !rpm.is_multiple_of(MAJOR_RPM) && (x - c.x).abs() <= r {
                 if let Some(d) = digit(rpm) {
                     p.text(vec2(x, micro_y), d, &micro_dim);
                 }
@@ -1052,13 +1087,20 @@ impl VernierLoupe {
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             for tap in 0..taps {
-                let dx = if taps == 1 { 0.0 } else { (tap as f32 - 1.0) * content * 0.5 };
+                let dx = if taps == 1 {
+                    0.0
+                } else {
+                    (tap as f32 - 1.0) * content * 0.5
+                };
                 let ink = primary.intensity(level);
                 let micro_lit = micro.paint(ink);
                 // The rail line within the field.
                 let hw = half_at(g.rail_y - c.y);
                 if hw >= 1.0 {
-                    p.fill(&Shape::rect(Rect::from_xywh(c.x - hw, g.rail_y - 1.0, 2.0 * hw, 2.0)), ink);
+                    p.fill(
+                        &Shape::rect(Rect::from_xywh(c.x - hw, g.rail_y - 1.0, 2.0 * hw, 2.0)),
+                        ink,
+                    );
                 }
                 // The main ticks and the micro print within the field.
                 for i in first..=last.min(MAX_TICKS) {
@@ -1071,20 +1113,23 @@ impl VernierLoupe {
                     if ox >= rho {
                         continue;
                     }
-                    let len = if rpm % MAJOR_RPM == 0 {
+                    let len = if rpm.is_multiple_of(MAJOR_RPM) {
                         g.ticks[2]
-                    } else if rpm % MEDIUM_RPM == 0 {
+                    } else if rpm.is_multiple_of(MEDIUM_RPM) {
                         g.ticks[1]
                     } else {
                         g.ticks[0]
                     };
-                    let w = if rpm % MAJOR_RPM == 0 { 3.0 } else { 2.0 };
+                    let w = if rpm.is_multiple_of(MAJOR_RPM) { 3.0 } else { 2.0 };
                     let bottom = (c.y + half_at(ox)).min(g.rail_y + len);
                     if bottom - g.rail_y >= 1.0 {
-                        p.fill(&Shape::rect(Rect::from_xywh(x - w * 0.5, g.rail_y, w, bottom - g.rail_y)), ink);
+                        p.fill(
+                            &Shape::rect(Rect::from_xywh(x - w * 0.5, g.rail_y, w, bottom - g.rail_y)),
+                            ink,
+                        );
                     }
                     let reach = vec2(ox, (micro_y - c.y).abs() + MICRO_CAP * 0.5).length();
-                    if rpm % MAJOR_RPM != 0 && reach < rho {
+                    if !rpm.is_multiple_of(MAJOR_RPM) && reach < rho {
                         if let Some(d) = digit(rpm) {
                             p.text(vec2(x, micro_y), d, &micro_lit);
                         }
@@ -1282,7 +1327,9 @@ impl VernierLoupe {
         // The reading is to the nearest 10 (the vernier's least count), so the units digit is
         // always 0: drawn at the static cap, it never burns in. The tens and up are live.
         p.number(vec2(right - cell, g.rpm_at.y), self.rpm_shown / 10, 4, &rpm_style, None);
-        let units = rpm_style.paint(dim_to(roles.ink, STATIC_LUMA)).align(Align::Center, VAlign::CapMiddle);
+        let units = rpm_style
+            .paint(dim_to(roles.ink, STATIC_LUMA))
+            .align(Align::Center, VAlign::CapMiddle);
         p.text(vec2(right - cell * 0.5, g.rpm_at.y), "0", &units);
         p.text(vec2(right + 10.0, g.rpm_at.y + self.rpm_cap * 0.5), "RPM", &label);
         let style = LogoStyle {
