@@ -131,11 +131,11 @@ At m = 1 the outer-edge primary image runs (550, 0), (303, 175), (153, 265), (0,
 
 The brief's "receding side 60%" is a strong compression of a 5:1 to 54:1 effect. Recommended MODEL: brightness ∝ (g / g_app)^p with p = 0.512, which gives exactly 60% at the ISCO (ln 0.6 / ln(0.4839/1.3128)) and keeps the right shape with radius; labelled `MODEL` on the dash. Hue never changes (red stays reserved; Marck's blue-to-red disk is the thing not to do).
 
-**Computed, the disk's own light (for §5).** Radiative efficiency at the ISCO η = 1 − √(8/9) = 0.0572 (binding energy of the last stable orbit; **unconfirmed** source, step 1 cites a textbook). Newtonian thin-disk flux F ∝ r⁻³(1 − √(3/r)) peaks at r = (3.5/3)² × 3 = **4.083 r_s** (MODEL; the relativistic Page-Thorne profile differs slightly, unconfirmed). Luminet: "The maximum brilliance comes from the inner regions close to the horizon" (**Cited**, blog 3/6).
+**Computed, the disk's own light (for §5).** Radiative efficiency at the ISCO η = 1 − √(8/9) = 0.0572 (binding energy of the last stable orbit; **unconfirmed** source, step 1 cites a textbook). Newtonian thin-disk flux F ∝ r⁻³(1 − √(3/r)) peaks at r = (3.5/3)² × 3 = **4.083 r_s** (MODEL, Newtonian; superseded: the Page-Thorne peak is 4.776 r_s, §4 step-1 check). Luminet: "The maximum brilliance comes from the inner regions close to the horizon" (**Cited**, blog 3/6).
 
 **Computed, Flamm's paraboloid (the G funnel).** w = 2√(r_s(r − r_s)) (**Cited**, Schwarzschild metric page): w(1.5) = 1.4142, w(2) = 2, w(3) = 2.8284, w(5) = 4 r_s; slope dw/dr = √(r_s/(r − r_s)) = 1 at r = 2, 0.5 at r = 5. The same page warns it "should not be confused with a gravity well": no particle's worldline lies on it. The test particle on the funnel is therefore a **MODEL** read-out, not physics.
 
-**Tests the dash can assert (no GPU).** b_c = 2.598076; α(100) = 0.020300 and α(10) = 0.236136, α(5) = 0.590396, α(3) = 1.719388; α + ln(b/b_c − 1) within 0.001 of −0.4002 at b/b_c − 1 = 10⁻⁵; table lookups at m = 0.8 and 1.15 equal the m = 1 table scaled; at 78° the far-side ISCO image at 3.354 and the 12 r_s image at 6.753 r_s (±0.5%); the 60% receding brightness at the ISCO; flux peak at 4.083 r_s; w(2) = 2, w(5) = 4.
+**Tests the dash can assert (no GPU).** b_c = 2.598076; α(100) = 0.020300 and α(10) = 0.236136, α(5) = 0.590396, α(3) = 1.719388; α + ln(b/b_c − 1) within 0.001 of −0.4002 at b/b_c − 1 = 10⁻⁵; table lookups at m = 0.8 and 1.15 equal the m = 1 table scaled; at 78° the far-side ISCO image at 3.354 and the 12 r_s image at 6.753 r_s (±0.5%); the 60% receding brightness at the ISCO; flux peak at 4.776 r_s (Page-Thorne; 4.083 is the Newtonian MODEL); w(2) = 2, w(5) = 4.
 
 **Checked against the EHT (Computed).** θ_g = GM/(Dc²) for M = 6.5 × 10⁹ M☉ (Cited) and D = 16.8 Mpc (**unconfirmed**, the paper's value) is 3.82 µas; the Schwarzschild shadow 2√27 θ_g = 39.7 µas, against the measured ring of 42 ± 3 µas: the ring sits just outside the shadow edge, as the photon ring should.
 
@@ -174,7 +174,7 @@ The brief's "receding side 60%" is a strong compression of a 5:1 to 54:1 effect.
 
 1. **The lensed star field** behind Gargantua (and Riazuelo's lensed sky). There is no sky in the packet. **Replacement (recommended): a sparse star field lensed by the same α table, drifting with distance travelled**, so the hole visibly bends a sky that moves only when the car does (60 to 90 points, alpha ≤ 15%, nothing inside the shadow). Second idea: the stars are the **last lap's speed trace** wrapped round the sky (decoded `best_lap`/`last_lap` timing gates the sweep), rejected for rank creep.
 2. **The hole's spin and the D-shaped Kerr shadow** (B5). No field is an angular momentum, and the maths row is Schwarzschild. **Replacement (recommended): the disk's rotation sense from yaw rate** (above), which is the one thing spin changes that a viewer reads. Second idea: throttle as frame-dragging, swirling the inner-edge texture faster (MODEL), not recommended because it fights the frozen-when-parked rule.
-3. **The disk's temperature and colour** (Marck's colours, Luminet's "hottest" inner rings). **Replacement (recommended): engine power is the accretion luminosity**, and the radial brightness follows F(r) with its peak at 4.083 r_s, all in palette primary. Second idea: tyre temperatures (decoded, check C) as a hot spot that orbits at the ISCO when a tyre leaves its window, MODEL, event only.
+3. **The disk's temperature and colour** (Marck's colours, Luminet's "hottest" inner rings). **Replacement (recommended): engine power is the accretion luminosity**, and the radial brightness follows F(r) with its peak at 4.776 r_s (Page-Thorne, §4 step-1 check), all in palette primary. Second idea: tyre temperatures (decoded, check C) as a hot spot that orbits at the ISCO when a tyre leaves its window, MODEL, event only.
 4. **The jet and the EHT's knots** (M87*'s jet; Sgr A*'s three bright knots). **Replacement (recommended): surface rumble and rumble strips (decoded, check C) as short-lived bright knots** born in the disk that then shear into arcs, as NASA describes. Second idea: boost as a faint polar jet, rejected (a large glowing area breaks the flash and lit-area rules).
 
 ## 6. Edge cases
@@ -322,3 +322,28 @@ Tests to add (no GPU): at 84°, r_out such that the right primary is 500/(44.26 
 6. Doppler exponent p (0.512 for 60%) against the true g⁴ with a floor: still open (§9 item 6).
 7. Sibling `GeodesicWell`: the funnel stays rank 4 and small; check at thumbnail size on the sheet.
 8. Riazuelo's original 2560 px image and the EHT FAQ page: fetch again later (rate limit and 403 today).
+
+## 12. Board decisions (orch-sci-fi, board round 3, 2026-12-01)
+
+These answer orch-reviewers' round 2 findings (`D:\FH6\dashes\chrono_event_horizon\boards\R2_review_orch-reviewers\FINDINGS.md`). Where they differ from the brief or §9, this section wins until the direction check.
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Inclination 84°: unlensed disk 1000 × 105, outer edge pinned at ±500 px | §11.4; a thin band across the shadow like the references, and the underside image fits the envelope (at 78° it needs −189 to −264 px, past −240) |
+| 2 | Mass scale m = 0.85 + 0.30 f, with f = rpm ÷ max rpm; r_s = 44.26 m px; shadow Ø 195.5 to 264.5 | §11.4 item 3; replaces the board's 0.80 and the brief's "Einstein radius 0.8 to 1.15" |
+| 3 | Gear cap 170 (Saira Condensed 700), centred in the shadow | 12 px clear of the photon ring at idle (finding: the N met the ring at cap 200) |
+| 4 | Hole centre 20 px below the anchor, 4K (1920, 1855) | §11.4 item 4 |
+| 5 | One rpm mapping: the lit arc sweeps 300° clockwise from 7 o'clock, d = 300° × f, on the disk's own image (the arch above, the near band below) | The scout found two mappings stated; this is the only one |
+| 6 | The arch is the computed lensed hump of §11.4 item 5 (scaled by the arch top at each m), not an ellipse | Scout: the board's ellipse was 74 to 95 px off |
+| 7 | Underside (secondary) image drawn for r = 3 to 6 r_s only, bottom at most −227 px from the anchor | §11.4 item 7; missing in round 2 |
+| 8 | Near band: the disk's real light at a static intensity of at most 0.18, dropped to 15% inside the gear's box plus 10 px; colour by intensity, never by alpha (OOP1) | Physically in front of the shadow; replaces round 2's alpha 0.06 dead zone |
+| 9 | Strip: 15 pods 34 px on a fixed path (the m = 1.15 arch offset 12 px outward), from 22° to 158°, path length ≥ 720 px; it does not breathe with m | §11.4 item 6, widened from 30°–150° so the row meets `shiftRowSpanMinPx` |
+| 10 | Strip stages from the tokens' `revStages` as fractions of shift rpm (max rpm × `ShiftPointPct` 0.97): 0.75 / 0.85 / 0.93, outside-in, in the family's cyan → yellow → magenta; at shift the whole row is magenta and strobes 10 Hz | The scout found no source for "dark until 75%": it is `data/design_tokens.json` `revStages` |
+| 11 | The disk dims to at most 60% of its luminance once stage 1 lights | HMI/UX: at shift the inner disk (0.333) out-shone the pods (0.252) |
+| 12 | Rpm scale: a major tick every 1000 rpm (every 2000 when the maximum is over 10,000), 4 × 24 px outside the outer edge, and 4 × 12 notches under the strip; ink numerals with a black 3 px keyline on the band's outer rim, static at an intensity of at most 0.18, lifted to 0.9 once the rpm passes them | Reviewers: black-cut numerals were 1.2 to 1.8:1 and vanished on the unlit side; there is no room outside the band under the strip, so the keyline keeps them readable on both sides |
+| 13 | Redline ticks are ink like the others, and turn magenta only while the rpm is at or above shift | Ruling on the director's question: in `sci-fi.md`, magenta marks the shift state, so static magenta never appears |
+| 14 | One crisp radial lit edge, 3 px, with a 10 px bead on the outer rim | Reviewers: round 2's 25 to 40 px feathered edge could not be read to a value |
+| 15 | The disk is drawn as sheared filament segments (Keplerian shear), brightest at 4.776 r_s, with the inner edge lifted to white-hot; the approaching side lifts to near white | Reviewers: 40 concentric hairlines read as record grooves; Doppler only reached mint |
+| 16 | The start of the lit arc ramps from 40% to 100% over its first 25°, so the always-lit origin stays under the 0.20 static cap | Static check: 0.227 at the 7 o'clock origin |
+| 17 | The G funnel is a shaded surface, not a wireframe, raised 25 px into the envelope; MPH and G labels at an intensity of at most 0.18; the logo zone mirrors the speed on the left | Reviewers: "0.36 G" ended at y 2091 against the 2075 envelope; labels at 0.262 |
+| 18 | Yaw fallback: until a real capture verifies the sign of AngularVelocityY, the approaching (bright) side is fixed on the left and does not flip; board 04 shows the flip as the verified behaviour | Scout: the golden packets do not cover the yaw sign or rear slip |
