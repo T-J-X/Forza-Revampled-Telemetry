@@ -19,3 +19,16 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters shibuya_chromatic_prisma
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ShibuyaChromaticPrisma --stats
 ```
 `preview-export --cluster` writes `mockups/ShibuyaChromaticPrisma/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (Penpot, drawn ahead by orch-liquid-glass, 2026-12-01)
+Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · ShibuyaChromaticPrisma` (`fa52d927-f350-80ef-8009-07e03dfa6ec0`). Drawn from section 0 of [RESEARCH.md](RESEARCH.md) before this dash's thread starts, refined in rounds with the `fh6-visual-review` checklist and sent to the reviewers' orchestrator; the build thread takes it over at its board step.
+
+| Board | ID |
+|---|---|
+| v1 · Cockpit · 01 Idle | `fa52d927-f350-80ef-8009-07e03e24ae96` |
+| v1 · Cockpit · 02 Mid cruise | `fa52d927-f350-80ef-8009-07e03e8cc050` |
+| v1 · Cockpit · 03 Redline strobe | `fa52d927-f350-80ef-8009-07e03eb57f35` |
+| v1 · Cockpit · 04 Drift braking | `fa52d927-f350-80ef-8009-07e03ee18f76` |
+| v1 · Notes · zones, optics, motion | `98153eeb-49a6-80aa-8009-07ead01923fc` |
+
+Board exports (4K frames and 1:1 envelope crops, round v1r5) are on the external drive under `D:\FH6\dashes\shibuya_chromatic_prisma\boards\`.
