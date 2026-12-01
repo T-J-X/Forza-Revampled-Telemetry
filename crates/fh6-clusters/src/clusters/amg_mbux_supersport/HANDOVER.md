@@ -217,3 +217,10 @@ Six fresh project agents and the checker, once, with the fixed brief of `referen
 
 ## Before and after pair, handover shots
 `docs/handover-shots/cluster-amg_mbux_supersport-before_02_mid_cruise.png` (the scaffold, kept at the start) and `-after_02_mid_cruise.png` (2f8a4d6's code), full frames; the four state crops `-01_idle.png` to `-04_drift_braking.png`.
+
+## Verification output (rule 16 step 3, on the merge head ed3c85c: origin/main merged in eec616d, goldens committed)
+- Goldens on lavapipe in WSL (`docs/goldens.md`): "image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))" twice, SHA-256 of the four PNGs identical across the two writes; then "Check on llvmpipe ..." twice, `test result: ok. 1 passed; 0 failed` each time; no `*.actual.png` left; the local Vulkan switch undone before every commit.
+- `cargo check --workspace --all-targets`: `Finished dev profile` with no warning or error.
+- `cargo test --workspace`: 50 `test result: ok` lines, 0 `FAILED`, 0 panics (includes `dash_gates` 10 passed, `review_panel_gate`, and the dash's 11 unit tests).
+- `cargo clippy --workspace --all-targets -- -D warnings`: `Finished dev profile`, no warning.
+- `cargo fmt --all -- --check`: exit 0.
