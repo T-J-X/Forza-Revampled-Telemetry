@@ -14,7 +14,7 @@
 //! | floor | between the 17.4° rays, mesh → y 145 (sag 8) | 1054 px at the front |
 //! | torque / power arcs | r 640, −24° .. +4°, left / right | |
 //! | speed | centre (0, −246), cap 74 | 3 cells |
-//! | gear | centre on the vanishing point, cap 150 | 2 cells (gear 10) |
+//! | gear | centre 20 px above the vanishing point (clear of the floor), cap 150 | 2 cells (gear 10) |
 //! | hills | (−596, −152, 372, 170) and mirrored | |
 //! | logo | (−120, 174, 240, 56) | |
 //!
@@ -89,7 +89,7 @@ pub const COCKPIT: Geom = Geom {
     speed: vec2(0.0, -246.0),
     speed_cap: 74.0,
     gear_cap: 150.0,
-    gear_strip: 132.0,
+    gear_strip: 110.0,
     value_cap: 28.0,
     value_off: 10.0,
     hills: Rect {
@@ -194,6 +194,8 @@ pub struct RevScale {
     pub count: usize,
     /// Minor ticks every this many rpm.
     pub minor: f32,
+    /// The limiter the scale was made for (rpm).
+    pub limit: f32,
 }
 
 impl RevScale {
@@ -239,6 +241,7 @@ impl RevScale {
             labels,
             count,
             minor,
+            limit: max,
         }
     }
 
@@ -266,7 +269,9 @@ impl RevScale {
     /// The red gate's start in rpm.
     #[must_use]
     pub fn red_rpm(&self) -> f32 {
-        RED_SHARE * self.end as f32 * 1000.0
+        // Never above 97% of the limiter: a low limiter (under about 5,700 rpm) would otherwise
+        // put the gate past the rpm the engine can reach.
+        (RED_SHARE * self.end as f32 * 1000.0).min(0.97 * self.limit)
     }
 }
 
@@ -312,6 +317,18 @@ mod tests {
         for (deg, cells) in [(g.arc_top_deg, 4.0), (VALUE_LOW_DEG, 4.0), (VALUE_LOW_DEG_3, 3.0)] {
             let value_end = g.at(g.r_arc + g.value_off, deg, -1.0).x - cells * 0.6 * g.value_cap / 0.7;
             assert!(value_end >= env.min.x, "{cells} digits at {deg}° reach {value_end}");
+        }
+    }
+
+    #[test]
+    fn the_red_gate_is_always_reachable() {
+        // From an electric car's low limiter to a V12's: the gate starts under the limiter.
+        for max in [
+            1500.0, 2000.0, 4500.0, 5700.0, 6500.0, 7000.0, 8000.0, 8700.0, 9500.0, 12_000.0, 20_000.0,
+        ] {
+            let s = RevScale::new(max);
+            assert!(s.red_rpm() < max, "max {max}: gate at {}", s.red_rpm());
+            assert!(s.red_rpm() > 0.8 * max, "max {max}: gate at {}", s.red_rpm());
         }
     }
 

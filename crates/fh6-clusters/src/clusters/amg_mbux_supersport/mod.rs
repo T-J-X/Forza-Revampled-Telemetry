@@ -52,18 +52,20 @@ const RUSH: f32 = 0.18;
 const FLARE: f32 = 0.12;
 /// The gear strip: roll time, then how long it stays, then its fade (s).
 const STRIP_ROLL: f32 = 0.1;
-const STRIP_SHOW: f32 = 0.5;
-const STRIP_FADE: f32 = 0.25;
+const STRIP_SHOW: f32 = 0.3;
+const STRIP_FADE: f32 = 0.15;
 /// A gap between frames longer than this (s: a pause, the OSD) shows a gear change without its
 /// animation, so closing the OSD never replays a shift. The host caps `dt` at 0.1 s, so the gap
 /// must sit under that (the siblings' `RESUME_DT`).
 const STALE_GAP: f32 = 0.09;
 /// The red gate goes dark again this far under its rpm.
-const GATE_HYSTERESIS_RPM: f32 = 150.0;
+const GATE_HYSTERESIS_RPM: f32 = 100.0;
 /// The red gate's level while the rpm is below it.
 const GATE_REST: f32 = 0.8;
 /// Inside the red gate the walls ignore rpm dips smaller than this (the limiter's bounce).
 const WALL_DEADBAND_RPM: f32 = 120.0;
+/// The longest the walls hold through a dip (s): two limiter bounces at 60 Hz and more.
+const WALL_HOLD_MAX: f32 = 0.1;
 /// Light of the parts that never move (OLED burn-in cap 0.20 relative luminance, DESIGN_BAR §4).
 const STATIC_INK: f32 = 0.17;
 /// The tunnel plate's tint level (the Blender relief is neutral grey).
@@ -190,9 +192,7 @@ pub struct AmgMbuxSupersport {
     display: FontId,
     art: Art,
     sig: Signals,
-    view: View,
     first: bool,
-    t: f32,
     scale: RevScale,
     scale_max: f32,
     /// The walls' scale fraction.
@@ -245,6 +245,8 @@ pub struct AmgMbuxSupersport {
     in_gate: bool,
     /// The rpm the walls show (the live rpm, held through small dips inside the red gate).
     wall_rpm: f32,
+    /// How long the walls have held through a dip (s).
+    wall_held: f32,
 }
 
 impl AmgMbuxSupersport {
@@ -304,9 +306,7 @@ impl AmgMbuxSupersport {
             display: faces.numerals,
             art,
             sig: Signals::default(),
-            view: View::Cockpit,
             first: true,
-            t: 0.0,
             scale,
             scale_max: 8000.0,
             wall: Spring::new(t.springs.needle, 0.0),
@@ -351,6 +351,7 @@ impl AmgMbuxSupersport {
             deep: Color::TRANSPARENT,
             in_gate: false,
             wall_rpm: 0.0,
+            wall_held: 0.0,
         }
     }
 
@@ -517,8 +518,6 @@ impl Cluster for AmgMbuxSupersport {
         let stale = raw_dt > STALE_GAP;
         let dt = raw_dt.min(0.05);
         let s = *input.signals;
-        self.view = input.view;
-        self.t += dt;
         // The user's font for the numerals, else the AMG family face.
         self.display = if input.fonts.display == self.faces.role_display {
             self.faces.numerals
@@ -542,8 +541,13 @@ impl Cluster for AmgMbuxSupersport {
         // its rate (a 30 Hz shimmer in the review sequence). Rising rpm and real falls pass at
         // once; outside the gate the walls follow every rpm.
         let red = self.scale.red_rpm();
-        let held =
-            s.rpm >= red && self.wall_rpm >= red && s.rpm < self.wall_rpm && self.wall_rpm - s.rpm < WALL_DEADBAND_RPM;
+        // The hold lasts at most `WALL_HOLD_MAX` s, so a slow real fall is never hidden.
+        let held = s.rpm >= red
+            && self.wall_rpm >= red
+            && s.rpm < self.wall_rpm
+            && self.wall_rpm - s.rpm < WALL_DEADBAND_RPM
+            && self.wall_held < WALL_HOLD_MAX;
+        self.wall_held = if held { self.wall_held + dt } else { 0.0 };
         if !held {
             self.wall_rpm = s.rpm;
         }
@@ -854,9 +858,9 @@ impl AmgMbuxSupersport {
             for (rect, i) in [(g.hills, 0), (right, 1)] {
                 p.fill(
                     &Shape::rect(rect),
-                    // Filled silhouettes a step lighter than the walls, lifted by load (the real
-                    // display's hills are filled shapes, not ridge lines).
-                    ImagePaint::new(mass[i], rect).tint(tunnel_light.intensity(0.05 + 0.06 * load).with_alpha(0.6)),
+                    // Dark filled mounds against the lit wall, lifted a little by load (the real
+                    // display's hills are dark filled shapes, not ridge lines).
+                    ImagePaint::new(mass[i], rect).tint(tunnel_light.intensity(0.012 + 0.03 * load).with_alpha(0.65)),
                 );
             }
         } else {
@@ -1320,7 +1324,7 @@ impl AmgMbuxSupersport {
                     &Shape::Line {
                         a: tail,
                         b: pos,
-                        width_a: 0.6,
+                        width_a: 1.0,
                         width_b: 1.8,
                         cap: Cap::Round,
                     },
@@ -1641,7 +1645,7 @@ impl AmgMbuxSupersport {
                 // A rect carrying the radial gradient: a circle's edge left a faint ring.
                 &Shape::rect(Rect::from_xywh(sc.x + 6.0 - 96.0, sc.y + 12.0 - 96.0, 192.0, 192.0)),
                 Gradient::radial(sc + vec2(6.0, 12.0), 96.0)
-                    .stop(0.0, pal.roles.oled_black.with_alpha(0.8))
+                    .stop(0.0, pal.roles.oled_black.with_alpha(0.55))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
@@ -1675,7 +1679,7 @@ impl AmgMbuxSupersport {
                 256.0,
             )),
             Gradient::radial(g.vp + vec2(5.0, -14.0), 128.0)
-                .stop(0.0, pal.roles.oled_black.with_alpha(0.85))
+                .stop(0.0, pal.roles.oled_black.with_alpha(0.6))
                 .stop(1.0, Color::TRANSPARENT),
         );
         if self.centre == Centre::GForce {

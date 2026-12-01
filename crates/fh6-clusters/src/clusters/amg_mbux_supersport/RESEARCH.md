@@ -8,7 +8,7 @@ Status: **text sources and the photo pass done** (30 photos, 21 of them second-g
 
 The catalog's AMG rules ask every AMG `RESEARCH.md` to open with these (`program/phases/07-cluster-factory/CATALOG.md`, "The five AMG dashes").
 
-1. **No flashing area outside the shift strip.** The real cars flash display segments (the RACE START segments "flicker rapidly", CLE and C-Class supplements). In this dash only the shift strip strobes: 10 Hz at 50% duty, or a 2 Hz breath in reduced flash ([TOKENS.md](../../../../../docs/design/TOKENS.md), limiter strobe). Nothing large flashes.
+1. **No flashing area outside the shift strip.** The real cars flash display segments (the RACE START segments "flicker rapidly", CLE and C-Class supplements). This dash has no shift strip (change 8), so nothing strobes at all: the limiter cue is the red gate's steady burn (change 10). Nothing large flashes; reduced flash also freezes the ribbon's travel and stops the sparks.
 2. **Deltas by role, with a sign.** Supersport shows no lap delta. Any faster or slower cue uses the `go` and `warning` roles with a sign and a direction, never colour alone.
 3. **No maker's marks.** The logo zone shows the driven car's logo or the custom name. No AMG, Mercedes or star mark is drawn, and no asset carries one.
 4. **Palette roles, not literal colours.** The dash has no palette of its own: it draws every colour from the frame's palette (`input.palette`, `p.palette()`) and its roles, so the palette mode the driver picks applies. Its default is its catalog family's, Modern Digital (`Family::ModernDigital` in `catalog.rs`; `paletteModes.familyDefaults.modernDigital` in `data/design_tokens.json`, primary `#00D2FF`; `ClusterTheme::AmgMbuxSupersport`'s default primary in `crates/fh6-core/src/theme.rs` is the same (0, 210, 255)). The tokens have no `amgMbux` key. TJS's red default for the AMG dashes (2026-11-28 06:24, "Red, like the real display") is for the dashes whose real display is red; this one's is blue (change 9), so red appears only in the `warning` role (the red gate). The real display's yellow manual `M` is drawn in the palette's primary, not a literal yellow.
@@ -22,6 +22,7 @@ The catalog's AMG rules ask every AMG `RESEARCH.md` to open with these (`program
 11. **The G-force centre page is reduced** (a gap for now). The real page has four axis values round the target, the total in g below it and red maxima that hold until reset (second pass, items 5 and 6; "Behaviour the manuals document"). The dash's `gforce` page (`draw_g_target`) draws only the rings at 0.5, 1.0 and 1.5 g, the two axes and the live dot: no values, no total, no maxima. No render of the page exists yet.
 12. **The rev-scale labels end at the limiter's own thousand.** The labels are 0, 1, then every 2000 rpm, then the scale's end (`RevScale`, geom.rs): an 8,700 rpm car reads 0 1 2 4 6 9, where the real cars (8,000 rpm limits) read 0 1 2 4 6 8. The last label is where the red gate ends, so it always names the limiter; kept, and logged here (design sign-off F18).
 13. **Asset-pipeline departures** (design sign-off F36, F37, F39): no ComfyUI output feeds the Blender tunnel (its materials are the hero library's procedural `mat::*`; the ComfyUI work is the hills, drawn in 2D); the Blender AO pass is kept with the masters only (the beauty plates carry their occlusion), and the prebuilt `blue_perforated_panel` is not used (the dot screens are the kit's `SegmentedBar`); the tunnel masters are rendered at 2x the 1:1 envelope (2880x1120), which covers the runtime size but is under the 4K the asset rule asks for: a 4K re-render is listed as open.
+14. **The arc tops start from a guess** (closing panel): until the car has held a peak, the torque and power arcs top out at 600 from a guess of 400 kW and 700 N·m (`GUESS_POWER_W`, `GUESS_TORQUE_NM`), then at the clean top above the highest level the car has held for 0.15 s; the real display scales to the car's published figures, which the packet does not carry.
 
 ## What this dash recreates
 
@@ -242,7 +243,7 @@ The `02_mid_cruise` golden of each shipped benchmark (`tests/golden/images/`), r
 | `LiquidGlass` | dark-field rims, light under the glass, a big white gear that carries the frame | gear and speed stay pure white and large enough to carry the frame; the tunnel is light under them, never over them |
 | `PorscheAnalog` | rendered hardware with real bevels and specular, a lit needle hub | the tunnel ribs and floor are a Blender plate with real depth, not flat vector arcs |
 | `BoschDdu` | strict tabular grid, one accent, thin precise labels | tabular speed and torque/power figures, one accent (electric blue) plus the fire, thin grey micro-labels |
-| `Gt7HoodPro` | dark until the alert, keylines instead of boxes | the red gate on the rev scales stays dark red until the walls reach it; no box behind any figure |
+| `Gt7HoodPro` | dark until the alert, keylines instead of boxes | the red gate is always lit and burns once the rpm is in it (change 10, which replaced the earlier "dark until the walls reach it"); no box behind any figure |
 | `RetroCyber` | a real period cavity with phosphor and scanlines | the dotted halftone is the screen's own texture: it belongs on every lit surface, the way the scanlines belong to the VFD |
 
 ## Kit & Prebuild Reuse Gate (pre-Penpot, 2026-11-29)
@@ -281,6 +282,8 @@ The `02_mid_cruise` golden of each shipped benchmark (`tests/golden/images/`), r
 | Sibling | Its look | How Supersport differs |
 |---|---|---|
 | `AmgMbuxSuperscreen` | red sky tunnel, red halftone crescents, grey round rings lit back to front, dusk clouds, a G widget and a boost gauge | blue tunnel, horizontal mirrored rev scales with orange fire walls, a lit lane floor, hills instead of clouds, thin outer torque/power arcs |
+
+**Shared with Superscreen (closing panel, 2026-12-01):** the merged `AmgMbuxSuperscreen` also shows torque and power on scales, so "torque and power arcs" alone do not tell the two apart; what does is the blue lane tunnel, the horizontal mirrored rev scales with the fire walls on them, and the arcs' place outside the tunnel at the screen's edges.
 | `AmgMbuxClassic` | two tube dials with light needles | no dial and no needle: the rpm is a position in depth |
 | `AmgMbuxTrackPace` | G-meter, a large gear, a timing column, the driven-line map | no timing, no map; G shows only as the horizon's roll and pitch |
 | `AmgOneF1` | a floating screen under an arc of wheel-rim shift lights | no shift lights at all (change 8) |
