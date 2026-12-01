@@ -22,7 +22,7 @@ Load these skills before you look: `optical-oled-physics-audit`, `driver-glance-
 Where you look hardest:
 - Every closing-checklist line in `HANDOVER.md` has an answer and evidence; the evidence opens and says what the answer says. A missing answer is a no.
 - The numbers come from the final build: commit SHAs in the handover match the head under review or a named ancestor; perf is quoted for both the active and the parked/dimmed states, against the 0.3 ms CPU share and 0.5 ms GPU budgets.
-- Goldens were byte-identical twice in a row without a rewrite, card goldens were not overwritten with lavapipe renders, and no `*.actual.png` is staged (`DGM13`).
+- Goldens were written and checked on lavapipe in WSL on the PC (`docs/goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe here"), byte-identical twice in a row without a rewrite; no golden was written or overwritten with a card render (card goldens are no longer the reference), and no `*.actual.png` is staged (`DGM13`).
 - The workspace gate on the head: run `cargo test -p fh6-clusters --test dash_gates` and `cargo test -p fh6-clusters --test review_panel_gate` and quote the result lines; the latter fails until the panel section is written, which is expected, not a defect.
 - The telemetry matrix row in `docs/TELEMETRY_USAGE_MATRIX.md` was updated with the dash; fields outside the 20 synthetic golden packets are marked unverified.
 - The flash audit (WCAG 2.3.1), the motion profile and the edge transitions (`DGM14`: OSD close, lights after a shift, gear `10`) are in the evidence.
