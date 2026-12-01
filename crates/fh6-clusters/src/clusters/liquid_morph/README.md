@@ -19,3 +19,9 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters liquid_morph
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster LiquidMorph --stats
 ```
 `preview-export --cluster` writes `mockups/LiquidMorph/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-abstract, 2026-12-01)
+- Page `07 · LiquidMorph`: `f620700b-5e59-8077-8009-07f2ffd43ed2`.
+- Round 2 boards (3840 × 2160, each holding the 1:1 crop of the computed 4K frame at its true position): idle `89e7ff4a-05a5-8099-8009-08032ffe4695`, cruise `30cd9ce6-ec0a-8053-8009-07f4831956cc`, stage `89e7ff4a-05a5-8099-8009-080330045db5`, redline `30cd9ce6-ec0a-8053-8009-07f4f1b0dc65`, braking `89e7ff4a-05a5-8099-8009-0803300e4c79`, lateral `89e7ff4a-05a5-8099-8009-0803301373bb`.
+- Full 4K frames, crops, the contact sheet and the generator: `D:\FH6\dashes\liquid_morph\boards\2026-12-01_round2\`; round 1 and orch-reviewers' findings on it: `D:\FH6\dashes\liquid_morph\boards\2026-12-01_round1\`.
+- Round 2 answers round 1: the rail necks into the gear drop (a drip), the speed and power drops hang from the gear drop and join it by the longitudinal-G blend length; flat-top bevels 36 and 18 px with Snell refraction (n 1.768) and exact Fresnel; shift lamps dark until their stage, shift role violet. Departures from the brief to log in the handover: the rpm is a rev ribbon under a thin rail (the ten drops are the shift stages only), and the y +170 channel is dropped.
