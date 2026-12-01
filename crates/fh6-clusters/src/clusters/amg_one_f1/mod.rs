@@ -263,6 +263,9 @@ const LED_X0: f32 = -275.0;
 const LED_PITCH: f32 = 50.0;
 const LED_Y: f32 = 208.0;
 const LED_R: f32 = 17.0;
+/// A lit LED's glow: its sigma (local px) and intensity.
+const LED_GLOW_SIGMA: f32 = 5.0;
+const LED_GLOW: f32 = 0.3;
 /// LEDs per colour group.
 const LED_GROUP: usize = 4;
 /// A lit LED stays lit until rpm falls this far under its threshold (tokens' off-hysteresis).
@@ -1231,7 +1234,12 @@ impl AmgOneF1 {
             );
         }
         // The lenses' light: unlit lenses are the render's (or the pod's grey lens without it).
-        let style = PodStyle::default().with_shape(PodShape::Jewel);
+        // A tight glow, so a lit row keeps black between its lenses (the glance gate's 3:1).
+        let style = PodStyle {
+            glow_sigma: LED_GLOW_SIGMA,
+            glow: LED_GLOW,
+            ..PodStyle::default().with_shape(PodShape::Jewel)
+        };
         let size = vec2(2.0 * LED_R, 2.0 * LED_R);
         p.layer(LayerOptions::default(), |p| {
             for i in 0..LEDS {
