@@ -183,6 +183,9 @@ pub(crate) struct Segment {
     pub blur_px: f32,
     /// Backdrop frost sigma in device pixels, when the segment snapshots the backdrop.
     pub backdrop_px: Option<f32>,
+    /// Optical glass in this segment mirrors the plane round it (`docs/specs/optics.md` §7), so
+    /// the renderer builds the backdrop's mip chain for it.
+    pub mirror: bool,
     /// Union of this segment's draws in target pixels (a blurred layer's spread included). A
     /// blurred layer is blurred and composited only inside it, so a small blurred layer stays
     /// cheap when something else (the OSD) makes the work rectangle the whole screen.
@@ -473,6 +476,7 @@ impl Scene {
                 }
                 None => h.write_u8(0),
             }
+            h.write_u8(u8::from(s.mirror));
         }
         let mut handles: Vec<u32> = Vec::new();
         h.write_u32(mesh_ranks.last().copied().unwrap_or(0));
@@ -616,6 +620,7 @@ mod tests {
             draws: 0..2,
             blur_px: 0.0,
             backdrop_px: None,
+            mirror: false,
             bounds: Rect::EMPTY,
         });
         s.meshes.push(mesh(7));
@@ -750,6 +755,7 @@ mod tests {
             draws: 0..0,
             blur_px: f32::NAN,
             backdrop_px: Some(f32::INFINITY),
+            mirror: true,
             bounds: Rect::EMPTY,
         });
         assert_eq!(s.non_finite_count(), 8);

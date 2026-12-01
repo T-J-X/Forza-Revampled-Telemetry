@@ -910,3 +910,106 @@ fn a_lens_drawn_band_by_band_under_clips_is_the_lens_drawn_once() {
         assert!(moved > 10_000, "{name}: the lens changed only {moved} bytes");
     }
 }
+
+/// A disc whose outer bevel tilts past 45°, so its edge mirrors the plane around it (§7).
+const MIRROR_RADIUS: f32 = 100.0;
+const MIRROR_PROFILE: Profile = Profile {
+    thickness: 45.0,
+    bevel: 100.0,
+    base: 24.0,
+    exponent: 2.0,
+};
+
+#[test]
+fn far_content_mirrored_in_the_bevel_is_filtered_not_point_sampled() {
+    // optics.md §7, the plane under the piece, and the pixel footprint. Past 45° the bevel
+    // mirrors the plane around the piece, minified many times over: one pixel there mirrors a
+    // long strip of the plane. A thin bright bar 80 px outside the disc must show there as that
+    // strip's average, a faint reflection that holds still when the bar moves by two pixels,
+    // never as point-sampled specks that jump on and off (the stray glyph fragments and dotted
+    // arcs of the VernierLoupe panel and the pilot's gear lens). Nothing reaches past the outline.
+    let (ctx, mut kit) = setup();
+    let scene = |bar_x: f32| {
+        move |p: &mut Painter<'_>| {
+            p.fill(&Shape::rect(Rect::from_xywh(bar_x, -60.0, 6.0, 120.0)), Color::WHITE);
+            p.layer(LayerOptions::glass(0.0), |p| {
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, MIRROR_RADIUS),
+                    dark_sapphire().with_profile(MIRROR_PROFILE),
+                );
+            });
+        }
+    };
+    let a = render(&mut kit, &ctx, "mirror_far_bar_a", scene(180.0));
+    let b = render(&mut kit, &ctx, "mirror_far_bar_b", scene(182.0));
+    let (mut jump, mut peak, mut sum_a, mut sum_b) = (0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32);
+    let mut outside = 0.0_f32;
+    for yi in -100..100 {
+        for xi in 0..175 {
+            let q = vec2(xi as f32 + 0.5, yi as f32 + 0.5);
+            let r = q.length();
+            let (va, vb) = (at(&a, q), at(&b, q));
+            if r < MIRROR_RADIUS - 0.5 && r > MIRROR_RADIUS - 20.0 {
+                jump = jump.max((va[1] - vb[1]).abs());
+                peak = peak.max(va[1]).max(vb[1]);
+                sum_a += va[1];
+                sum_b += vb[1];
+            } else if r > MIRROR_RADIUS + 1.5 && q.x < 178.0 {
+                outside = outside.max(va[0].max(va[1]).max(va[2]).max(va[3]));
+            }
+        }
+    }
+    assert!(
+        jump <= 0.01,
+        "a 2 px move of a bar 80 px away changes a bevel pixel by {jump}: the plane is point-sampled"
+    );
+    assert!(peak <= 0.05, "the bevel shows the far bar at {peak} of its radiance");
+    assert!(
+        sum_a > 0.05,
+        "the bevel no longer mirrors the plane around it at all ({sum_a})"
+    );
+    assert!(
+        (sum_a - sum_b).abs() <= 0.15 * sum_a,
+        "the mirrored bar's light should barely change with a 2 px move: {sum_a} vs {sum_b}"
+    );
+    assert!(outside <= 0.0, "light past the outline away from the bar: {outside}");
+}
+
+#[test]
+fn a_uniform_plane_mirrored_in_the_bevel_is_the_plane() {
+    // optics.md §7 and §8: the bevel past 45° mirrors the plane, so over a uniform plane with no
+    // light of its own a piece is invisible there: F of the plane reflected plus 1 - F of it
+    // transmitted. A filter that darkened or shifted the mirrored plane would show as a ring.
+    let (ctx, mut kit) = setup();
+    let level = 0.5_f32;
+    let img = render(&mut kit, &ctx, "mirror_uniform_plane", |p| {
+        p.fill(&Shape::rect(FIELD), Color::WHITE.lerp(Color::BLACK, 1.0 - level));
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::circle(Vec2::ZERO, MIRROR_RADIUS),
+                dark_sapphire().with_profile(MIRROR_PROFILE),
+            );
+        });
+    });
+    let reference = at(&img, vec2(-280.0, -200.0));
+    let eta = Dispersion::SAPPHIRE.primaries()[1];
+    let mut checked = 0;
+    for inset in [1.5_f32, 2.5, 3.5, 4.5, 6.5] {
+        let sight = view_through(&MIRROR_PROFILE, inset, vec2(1.0, 0.0), eta);
+        // Only where the mirrored ray clearly meets the plane (r_z below -0.3), not the studio.
+        if 2.0 * sight.normal.z * sight.normal.z - 1.0 > -0.3 {
+            continue;
+        }
+        checked += 1;
+        for dir in [vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.6, -0.8)] {
+            let got = at(&img, dir * (MIRROR_RADIUS - inset));
+            assert!(
+                (got[1] - reference[1]).abs() <= 0.012,
+                "inset {inset} towards {dir:?}: {} where the plane is {}",
+                got[1],
+                reference[1]
+            );
+        }
+    }
+    assert!(checked >= 3, "too few insets mirror the plane ({checked})");
+}

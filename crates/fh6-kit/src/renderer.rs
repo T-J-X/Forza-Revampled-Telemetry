@@ -46,6 +46,10 @@ pub(crate) const ADD_BLEND: wgpu::BlendState = wgpu::BlendState {
 
 /// Pyramid levels for blur and bloom (1/2 .. 1/32 resolution).
 const PYRAMID_LEVELS: u32 = 5;
+/// Mip levels of the glass backdrop (full .. 1/64 resolution): optical glass averages the plane
+/// it mirrors over a pixel's footprint from them (`docs/specs/optics.md` §7, the plane under the
+/// piece; `shape.wgsl` `plane_filtered`, whose `BACKDROP_TOP_LOD` is this less one).
+const BACKDROP_MIPS: u32 = 7;
 /// Texels past a bloom dispatch's viewport that it writes as zero: as far as a bilinear tap
 /// clamped to `src_max` reaches past the viewport, with the pyramid's rounding (see `bloom`).
 const BLOOM_MARGIN: u32 = 2;
@@ -224,10 +228,13 @@ enum V {
     Scene,
     Emissive,
     Layer,
+    /// The backdrop's full-resolution level.
     Backdrop,
     Pyr(u32),
     Tmp(u32),
     BPyr(u32),
+    /// A mip level of the backdrop (1 = half resolution).
+    BMip(u32),
 }
 
 #[derive(Debug)]
@@ -258,8 +265,9 @@ impl Targets {
                 "fh6-kit backdrop",
                 cap,
                 SCENE_FORMAT,
-                1,
-                // RENDER_ATTACHMENT: cleared by a pass when a glass layer is drawn first.
+                BACKDROP_MIPS,
+                // RENDER_ATTACHMENT: cleared by a pass when a glass layer is drawn first, and its
+                // mips written by downsample passes.
                 rt | U::COPY_DST,
             ),
             depth: Tex::new(device, "fh6-kit depth", cap, DEPTH_FORMAT, 1, U::RENDER_ATTACHMENT),
@@ -299,10 +307,11 @@ impl Targets {
             V::Scene => &self.scene.full,
             V::Emissive => &self.emissive.full,
             V::Layer => &self.layer.full,
-            V::Backdrop => &self.backdrop.full,
+            V::Backdrop => mip(&self.backdrop, 0),
             V::Pyr(m) => mip(&self.pyr, m),
             V::Tmp(m) => mip(&self.tmp, m),
             V::BPyr(m) => mip(&self.bpyr, m),
+            V::BMip(m) => mip(&self.backdrop, m),
         }
     }
 
@@ -313,6 +322,7 @@ impl Targets {
             V::Pyr(m) => self.pyr.mip_size(m),
             V::Tmp(m) => self.tmp.mip_size(m),
             V::BPyr(m) => self.bpyr.mip_size(m),
+            V::BMip(m) => self.backdrop.mip_size(m),
         }
     }
 }
@@ -1200,6 +1210,57 @@ impl Renderer {
         }
     }
 
+    /// Downsamples the backdrop snapshot into its mip chain, each level from the one before, so
+    /// optical glass can average the plane it mirrors over a pixel's footprint
+    /// (`docs/specs/optics.md` §7, the plane under the piece). Each pass writes the work
+    /// rectangle's part of its level and clears the rest to zero, so a level never holds a texel
+    /// from an earlier frame.
+    fn backdrop_mips(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        stats: &mut FrameStats,
+        work: (u32, u32),
+        post_base: u64,
+    ) {
+        let Some(t) = self.targets.as_ref() else { return };
+        let sizes: [(u32, u32); BACKDROP_MIPS as usize] = std::array::from_fn(|m| t.size(V::BMip(m as u32)));
+        for m in 1..BACKDROP_MIPS {
+            let from = if m == 1 { V::Backdrop } else { V::BMip(m - 1) };
+            let to = V::BMip(m);
+            let (src, dst) = (sizes[m as usize - 1], sizes[m as usize]);
+            // The source level's written texels, and this level's (never past its own size).
+            let valid = (
+                work.0.div_ceil(1 << (m - 1)).min(src.0),
+                work.1.div_ceil(1 << (m - 1)).min(src.1),
+            );
+            let vp = (work.0.div_ceil(1 << m).min(dst.0), work.1.div_ceil(1 << m).min(dst.1));
+            let params = PostParams {
+                src_texel: [1.0 / src.0.max(1) as f32, 1.0 / src.1.max(1) as f32],
+                src_max: [
+                    (valid.0 as f32 - 0.5) / src.0.max(1) as f32,
+                    (valid.1 as f32 - 0.5) / src.1.max(1) as f32,
+                ],
+                dst_texel: [1.0 / dst.0.max(1) as f32, 1.0 / dst.1.max(1) as f32],
+                ..zero_params()
+            };
+            self.post_pass(
+                device,
+                encoder,
+                stats,
+                PostPipe::Down,
+                from,
+                from,
+                to,
+                vp,
+                true,
+                params,
+                post_base,
+                None,
+            );
+        }
+    }
+
     /// The bind group of one bloom dispatch: `src` and `base` sampled, `dst` written.
     fn bloom_group(&mut self, device: &wgpu::Device, src: V, base: V, dst: V) {
         if self.bloom_groups.contains_key(&(src, base, dst)) {
@@ -1520,6 +1581,9 @@ impl Renderer {
                             },
                         );
                     }
+                    if seg.mirror {
+                        self.backdrop_mips(device, encoder, &mut stats, (ww, wh), offs.post);
+                    }
                     if sigma >= MIN_FROST_PX {
                         self.blur_chain(
                             device,
@@ -1544,7 +1608,9 @@ impl Renderer {
                     } else {
                         &[]
                     };
-                    for view in std::iter::once(&t.backdrop.full).chain(frosted) {
+                    // The full level always; the mips too when this layer's glass mirrors them.
+                    let levels = if seg.mirror { t.backdrop.mips.len() } else { 1 };
+                    for view in t.backdrop.mips.iter().take(levels).chain(frosted) {
                         drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("fh6-kit clear backdrop"),
                             color_attachments: &[Some(color_attachment(view, true))],
@@ -2185,6 +2251,16 @@ mod tests {
         assert_eq!(blur_level(8.0), 2);
         assert_eq!(blur_level(30.0), 4);
         assert_eq!(blur_level(1000.0), PYRAMID_LEVELS);
+    }
+
+    #[test]
+    fn the_shader_reads_every_backdrop_mip_and_no_more() {
+        // `plane_filtered` in shape.wgsl clamps its level to the backdrop's top mip.
+        let line = format!("const BACKDROP_TOP_LOD: f32 = {}.0;", BACKDROP_MIPS - 1);
+        assert!(
+            include_str!("shaders/shape.wgsl").contains(&line),
+            "shape.wgsl must declare `{line}` to match BACKDROP_MIPS"
+        );
     }
 
     #[test]
