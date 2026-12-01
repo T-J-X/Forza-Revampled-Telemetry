@@ -179,8 +179,9 @@ pub fn knurled(base: [f32; 3], pitch: f32, reeded: bool) -> Mat {
         .set("knurl_kind", if reeded { "reeded" } else { "diamond" })
 }
 
-/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves) or `wave` (barleycorn
-/// waves), pitch in px.
+/// Guilloché: `clous` (Clous de Paris pyramids), `rose` (rosette waves), `wave` (barleycorn
+/// waves), `stripes` (Côtes de Genève), `tapisserie` (unrotated truncated-pyramid waffle), or
+/// `perlage` (overlapping circular-brushed rosettes), pitch in px.
 #[must_use]
 pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
     Mat::new("guilloche", "guilloche")
@@ -189,6 +190,18 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("pattern", pattern)
         .set("pitch", pitch)
         .set("depth", 1.0)
+}
+
+/// Circular arc-milled (fly-cut) metal finish, `pitch` = tool-path spacing in px.
+#[must_use]
+pub fn fly_cut(base: [f32; 3], pitch: f32) -> Mat {
+    Mat::new("metal", "fly_cut")
+        .color(base)
+        .rough(0.18)
+        .set("finish", "fly_cut")
+        .set("aniso", 0.85)
+        .set("grain", 1.2)
+        .set("pitch", pitch)
 }
 
 /// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px.
@@ -313,6 +326,10 @@ pub fn cookbook() -> Vec<Mat> {
         knurled(metal::TITANIUM, 6.0, false).named("knurled_titanium"),
         guilloche([0.78, 0.76, 0.72], "clous", 10.0).named("guilloche_clous"),
         guilloche([0.20, 0.30, 0.55], "rose", 8.0).named("guilloche_rose"),
+        guilloche(metal::STEEL, "stripes", 24.0).named("guilloche_stripes"),
+        guilloche(metal::STEEL, "tapisserie", 16.0).named("guilloche_tapisserie"),
+        guilloche(metal::STEEL, "perlage", 28.0).named("guilloche_perlage"),
+        fly_cut(metal::ALUMINIUM, 32.0).named("fly_cut_alu"),
         carbon(8.0),
         piano_black(),
         sapphire(),

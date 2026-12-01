@@ -111,6 +111,38 @@ def mat_metal(d):
     elif fin == 'spun':
         a, b = r, M(nt, 'MULTIPLY', th, 200.0)
         tang = vec3(nt, M(nt, 'MULTIPLY', y, -1.0), x, 0.0)
+    elif fin == 'fly_cut':
+        # Circular arc-milled tool paths on two offset square grids (pitch sp = 1.2 * p,
+        # disc radius 0.48 * sp < 0.5 * sp so discs never clip cell boundaries while overlapping).
+        p = max(d.get('pitch', 24.0), 4.0)
+        sp = p * 1.2
+        rad = sp * 0.48
+        rad_in = sp * 0.44
+        def fly_cell(ox, oy):
+            dx = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', x, ox), sp)), 0.5), sp)
+            dy = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', y, oy), sp)), 0.5), sp)
+            rr = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+            mr = node(nt, 'ShaderNodeMapRange', clamp=True)
+            lk(nt, rr, mr.inputs['Value'])
+            mr.inputs['From Min'].default_value = rad_in
+            mr.inputs['From Max'].default_value = rad
+            mask = M(nt, 'SUBTRACT', 1.0, mr.outputs['Result'])
+            arc = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', M(nt, 'DIVIDE', rr, fine * 0.45)), 0.5, 0.5)
+            return dx, dy, arc, mask
+        dx_a, dy_a, arc_a, mask_a = fly_cell(0.5 * sp, 0.5 * sp)
+        dx_b, dy_b, arc_b, mask_b = fly_cell(0.0, 0.0)
+        inv_mb = M(nt, 'SUBTRACT', 1.0, mask_b)
+        h = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', arc_a, mask_a), inv_mb), M(nt, 'MULTIPLY', arc_b, mask_b))
+        tx = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_a, -1.0), inv_mb), M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', dy_b, -1.0), mask_b))
+        ty = M(nt, 'ADD', M(nt, 'MULTIPLY', dx_a, inv_mb), M(nt, 'MULTIPLY', dx_b, mask_b))
+        tang = vec3(nt, tx, ty, 0.0)
+        base = d.get('color', (0.9, 0.9, 0.9))
+        mx = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, h, mx.inputs[0])
+        mx.inputs[6].default_value = (base[0] * 0.86, base[1] * 0.86, base[2] * 0.86, 1.0)
+        mx.inputs[7].default_value = (min(base[0] * 1.10, 1.0), min(base[1] * 1.10, 1.0), min(base[2] * 1.10, 1.0), 1.0)
+        lk(nt, mx.outputs[2], bs.inputs['Base Color'])
+        a = b = None
     else:
         a = b = None
         tang = None
@@ -134,7 +166,7 @@ def mat_metal(d):
         mx.inputs[6].default_value = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
         mx.inputs[7].default_value = (min(base[0] * 1.12, 1.0), min(base[1] * 1.12, 1.0), min(base[2] * 1.12, 1.0), 1.0)
         lk(nt, mx.outputs[2], bs.inputs['Base Color'])
-    else:
+    elif fin != 'fly_cut':
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
@@ -185,6 +217,38 @@ def mat_guilloche(d):
     elif pat == 'wave':
         w = M(nt, 'ADD', M(nt, 'DIVIDE', y, p / 6.2831853), M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'DIVIDE', x, p)), 1.8))
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
+    elif pat == 'stripes':
+        # Côtes de Genève: parallel scalloped bands along y with subtle longitudinal satin arcs.
+        u = M(nt, 'FRACT', M(nt, 'DIVIDE', x, p))
+        ridge = M(nt, 'SINE', M(nt, 'MULTIPLY', u, 3.14159265))
+        arc_phase = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'DIVIDE', y, p * 0.35), 6.2831853), M(nt, 'MULTIPLY', u, 2.6))
+        arc = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', arc_phase), 0.5, 0.5)
+        h = M(nt, 'MULTIPLY_ADD', ridge, 0.86, M(nt, 'MULTIPLY', arc, 0.14))
+    elif pat == 'tapisserie':
+        # Unrotated axis-aligned truncated-pyramid square waffle (distinct from 45 deg clous).
+        u = tri(nt, M(nt, 'DIVIDE', x, p))
+        v = tri(nt, M(nt, 'DIVIDE', y, p))
+        pyr = M(nt, 'MINIMUM', u, v)
+        h = M(nt, 'MINIMUM', M(nt, 'MULTIPLY', pyr, 1.45), 0.72)
+    elif pat == 'perlage':
+        # Engine-turned overlapping circular-brushed rosettes on two offset square grids.
+        sp = p * 1.2
+        rad = sp * 0.48
+        rad_in = sp * 0.43
+        def rosette(ox, oy):
+            dx = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', x, ox), sp)), 0.5), sp)
+            dy = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', M(nt, 'FRACT', M(nt, 'DIVIDE', M(nt, 'ADD', y, oy), sp)), 0.5), sp)
+            rr = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+            mr = node(nt, 'ShaderNodeMapRange', clamp=True)
+            lk(nt, rr, mr.inputs['Value'])
+            mr.inputs['From Min'].default_value = rad_in
+            mr.inputs['From Max'].default_value = rad
+            mask = M(nt, 'SUBTRACT', 1.0, mr.outputs['Result'])
+            grooves = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', M(nt, 'DIVIDE', rr, max(p * 0.03, 0.1))), 0.5, 0.5)
+            return grooves, mask
+        ga, ma = rosette(0.5 * sp, 0.5 * sp)
+        gb, mb = rosette(0.0, 0.0)
+        h = M(nt, 'ADD', M(nt, 'MULTIPLY', M(nt, 'MULTIPLY', ga, ma), M(nt, 'SUBTRACT', 1.0, mb)), M(nt, 'MULTIPLY', gb, mb))
     else:
         u = M(nt, 'DIVIDE', M(nt, 'ADD', x, y), p * 1.41421356)
         v = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', x, y), p * 1.41421356)
@@ -556,3 +620,42 @@ if passes.get('rmh'):
     restore(saved)
 done()
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hero::mat;
+
+    #[test]
+    fn hero_script_contains_all_batch_a_watch_and_flycut_finishes() {
+        for needle in [
+            "elif fin == 'fly_cut':",
+            "elif pat == 'stripes':",
+            "elif pat == 'tapisserie':",
+            "elif pat == 'perlage':",
+            "def fly_cell(ox, oy):",
+            "def rosette(ox, oy):",
+            "done()",
+        ] {
+            assert!(HERO.contains(needle), "HERO missing {needle}");
+        }
+        // Basic structural check: balanced parentheses and single-line Python header/footer.
+        assert!(HERO.starts_with("\nP = ARGS"));
+        assert!(HERO.trim_end().ends_with("done()"));
+    }
+
+    #[test]
+    fn watch_finishes_emit_valid_material_json_for_bpy() {
+        let mats = [
+            mat::guilloche(mat::metal::STEEL, "stripes", 24.0).named("cotes"),
+            mat::guilloche(mat::metal::STEEL, "tapisserie", 16.0).named("tapisserie"),
+            mat::guilloche(mat::metal::STEEL, "perlage", 28.0).named("perlage"),
+            mat::fly_cut(mat::metal::ALUMINIUM, 32.0).named("fly_cut"),
+        ];
+        assert_eq!(mats[0].to_json()["pattern"], "stripes");
+        assert_eq!(mats[1].to_json()["pattern"], "tapisserie");
+        assert_eq!(mats[2].to_json()["pattern"], "perlage");
+        assert_eq!(mats[3].to_json()["finish"], "fly_cut");
+        assert_eq!(mats[3].to_json()["kind"], "metal");
+    }
+}

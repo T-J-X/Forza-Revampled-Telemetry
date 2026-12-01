@@ -34,6 +34,7 @@
 pub mod fx;
 pub mod kits;
 pub mod liquid;
+pub mod luts;
 pub mod surf;
 
 use crate::error::{io_err, tool_err, ForgeError, Result};
@@ -72,6 +73,27 @@ const BLENDER_LICENCE: &str = "MIT (asset-forge)";
 pub struct Tex {
     /// Prompt, negative, seed and file stem.
     pub recipe: texture::Recipe,
+    /// Master dimensions `(width, height)` in px (4096² for tiles, 4096×2048 for panoramas,
+    /// 4096×1024 for sky/horizon bands).
+    pub size: (usize, usize),
+    /// True for 2D seamless tiles; false for X-seamless panoramas/bands.
+    pub tile_y: bool,
+    /// What the dash uses it for.
+    pub use_: &'static str,
+}
+
+/// A bespoke Blender Cycles octahedral studio environment (`studio_env`) wrapped round a
+/// ComfyUI equirectangular panorama `plate`.
+#[derive(Debug, Clone)]
+pub struct StudioEnv {
+    /// Output stem (e.g. `"studio_env"`).
+    pub name: &'static str,
+    /// Name of the 2:1 `Tex` plate in the same kit's `textures`.
+    pub plate: &'static str,
+    /// Linear radiance multiplier applied to the softened plate on the cyclorama.
+    pub plate_radiance: f32,
+    /// Blender Cycles seed.
+    pub seed: u64,
     /// What the dash uses it for.
     pub use_: &'static str,
 }
@@ -104,7 +126,22 @@ pub struct Sprite {
     pub use_: &'static str,
 }
 
-/// What a computed asset is (exact maths on the CPU, [`liquid`]).
+/// A seamless-along-X Blender frame/edge strip sprite (e.g. 4096×64).
+#[derive(Debug, Clone)]
+pub struct Strip {
+    /// File stem.
+    pub name: &'static str,
+    /// Strip dimensions `(width, height)` in 4K local px.
+    pub size: (f32, f32),
+    /// The parts, centred on (0, 0).
+    pub parts: Vec<Part>,
+    /// Also render the two G-swing keys.
+    pub swing: bool,
+    /// What the dash uses it for.
+    pub use_: &'static str,
+}
+
+/// What a computed asset is (exact maths on the CPU, [`liquid`], [`luts`], [`surf`], [`fx`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Calc {
     /// The liquid-metal studio as an octahedral environment map.
@@ -137,6 +174,20 @@ pub enum Calc {
     Sparks(u32),
     /// A surface at this master size instead of 4096 (colour, height, normal, rough).
     SurfaceAt(surf::Surf, u32, usize),
+    /// 512×512 Schwarzschild primary & secondary impact-parameter LUT (Luminet i=78°).
+    SchwarzschildTable,
+    /// Polar Keplerian angular-velocity shear field (`Ω ∝ r^(-3/2)`), 4096² master / 1024² runtime.
+    KeplerianShear,
+    /// CPU Snell caustic for unit sapphire dome or puddle at `tilt_deg` (`0` or `±25`), 4096² / 1024².
+    SapphireCaustic(luts::CausticShape, i8),
+    /// 4096×1 16-bit linear Young–Laplace sessile macrodrop profile LUT (`Bo = 1.0`, `θ = 90°`).
+    YoungLaplace,
+    /// 256×1 16-bit linear radial LED dot halo PSF for the given contrast filter tint.
+    LedDotHalo(luts::FilterTint),
+    /// 256×4 16-bit linear spectral contrast-filter PSF atlas (4 rows: RedLongpass, Neutral20, Amber, Clear).
+    ContrastFilterTints,
+    /// 256×1 16-bit linear HMD stroke glow PSF (2 px stroke, 6 px reach).
+    HmdStrokeGlow,
 }
 
 /// A computed asset.
@@ -159,10 +210,14 @@ pub struct Kit {
     pub build: u32,
     /// ComfyUI textures.
     pub textures: Vec<Tex>,
+    /// Bespoke Blender octahedral studio environments (`studio_env`).
+    pub envs: Vec<StudioEnv>,
     /// Blender swatches.
     pub swatches: Vec<Swatch>,
     /// Blender sprites.
     pub sprites: Vec<Sprite>,
+    /// Seamless-along-X Blender strip sprites.
+    pub strips: Vec<Strip>,
     /// Computed maps (CPU, exact).
     pub computed: Vec<Computed>,
     /// Layout-dependent assets left to the dash thread.
@@ -266,37 +321,35 @@ pub fn run(paths: &Paths, snake: &str, preview: bool, blender_only: bool, comput
     for d in [&repo, &scratch] {
         std::fs::create_dir_all(d).map_err(|e| io_err(d, e))?;
     }
-    let (scale, samples, tex_size) = if preview {
-        (0.25, 48, 1024)
-    } else {
-        (1.0, SAMPLES, MASTER)
-    };
+    let (scale, samples) = if preview { (0.25, 48) } else { (1.0, SAMPLES) };
     let mut rows = Vec::new();
     let mut thumbs: Vec<Img> = Vec::new();
     let mut made: Vec<(&str, PathBuf)> = Vec::new();
 
-    if computed_only {
-        // A CPU check of the computed maps alone: never written to the repo or the masters.
-        if !preview {
-            return Err(ForgeError::Usage("--computed-only needs --preview".into()));
-        }
-    }
     for t in kit.textures.iter().filter(|_| !blender_only && !computed_only) {
         println!("  texture {}", t.recipe.name);
-        let path = texture::make_texture(&paths, &t.recipe, tex_size, &shared_textures)?;
+        let tw = ((t.size.0 as f32 * scale).round() as usize).max(64);
+        let th = ((t.size.1 as f32 * scale).round() as usize).max(64);
+        let path = texture::make_texture_sized(&paths, &t.recipe, tw, th, t.tile_y, &shared_textures)?;
         let im = img::load(&path)?.to_channels(3);
         let master = sink(masters.as_deref(), "textures", &path)?;
         made.push((t.recipe.name, path.clone()));
         thumbs.push(thumb(&im));
         rows.push(Row {
             name: t.recipe.name.into(),
-            kind: "texture (ComfyUI, seamless, sRGB)",
+            kind: if t.tile_y {
+                "texture (ComfyUI, seamless, sRGB)"
+            } else {
+                "panorama/band (ComfyUI, X-seamless, sRGB)"
+            },
             master,
             runtime: Vec::new(),
             dims: format!("{}x{}", im.w, im.h),
             fp: file_fp(&path)?,
             generator: format!(
-                "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={} prompt=\"{}\" extra negative=\"{}\", tile seam score {:.4}",
+                "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, {}x{}, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={} prompt=\"{}\" extra negative=\"{}\", tile seam score {:.4}",
+                tw,
+                th,
                 t.recipe.seed,
                 t.recipe.prompt,
                 t.recipe.negative,
@@ -304,6 +357,67 @@ pub fn run(paths: &Paths, snake: &str, preview: bool, blender_only: bool, comput
             ),
             licence: SDXL_LICENCE,
             use_: t.use_.into(),
+        });
+    }
+
+    for e in kit.envs.iter().filter(|_| !computed_only) {
+        println!("  env {}", e.name);
+        let plate_path = made
+            .iter()
+            .find(|(n, _)| *n == e.plate)
+            .map(|(_, p)| p.clone())
+            .unwrap_or_else(|| shared_textures.join(format!("{}.png", e.plate)));
+        if !plate_path.is_file() {
+            return Err(tool_err(
+                "prebuild",
+                format!(
+                    "env {} needs plate {} (run without --blender-only first)",
+                    e.name, e.plate
+                ),
+            ));
+        }
+        let div = if preview { 4 } else { 1 };
+        let out = crate::recipes::liquid_glass::render_studio_env(
+            &paths,
+            &format!("prebuild_{snake}_{}", e.name),
+            &plate_path,
+            e.plate_radiance,
+            e.seed,
+            MASTER / div,
+            samples,
+            MASTER / div,
+            2048 / div,
+            &scratch.join("envs").join(e.name),
+        )?;
+        let env_dir = scratch.join("envs").join(e.name);
+        let master_file = env_dir.join(format!("{}_master.png", e.name));
+        img::save_png(&out.env_master, &master_file, true, false)?;
+        let master = sink(masters.as_deref(), "envs", &master_file)?;
+        for (face_name, face_path) in &out.face_paths {
+            let named = env_dir.join(format!("{}_{face_name}.exr", e.name));
+            std::fs::copy(face_path, &named).map_err(|e| io_err(&named, e))?;
+            sink(masters.as_deref(), "envs", &named)?;
+        }
+        let rel = format!("{repo_rel}/computed/{}.png", e.name);
+        let abs = repo.join("computed").join(format!("{}.png", e.name));
+        if let Some(parent) = abs.parent() {
+            std::fs::create_dir_all(parent).map_err(|err| io_err(parent, err))?;
+        }
+        img::save_png(&out.env_runtime, &abs, false, true)?;
+        thumbs.push(thumb(&out.env_runtime));
+        rows.push(Row {
+            name: e.name.into(),
+            kind: "environment, octahedral (Blender Cycles, z at viewer; runtime sRGB 8-bit, master 16-bit linear, white = radiance 16)",
+            master,
+            runtime: vec![rel],
+            dims: format!(
+                "{}x{} runtime ({}x{} master)",
+                out.env_runtime.w, out.env_runtime.h, out.env_master.w, out.env_master.h
+            ),
+            fp: file_fp(&abs)?,
+            generator: out.generator,
+            licence: BLENDER_LICENCE,
+            use_: e.use_.into(),
         });
     }
 
@@ -472,11 +586,101 @@ pub fn run(paths: &Paths, snake: &str, preview: bool, blender_only: bool, comput
         });
     }
 
+    for st in kit.strips.iter().filter(|_| !computed_only) {
+        println!("  strip {}", st.name);
+        let (sw, sh) = st.size;
+        let strip_scale = if sw >= 4096.0 { 1.0 } else { SPRITE_SCALE };
+        let fr = Frame::rect(-sw * 0.5, -sh * 0.5, sw, sh).scaled(strip_scale * scale);
+        let mut sc = Scene::new(&format!("prebuild_{snake}_{}", st.name), fr);
+        sc.samples = samples;
+        if !st.swing {
+            sc.swing.clear();
+        }
+        sc.passes = Passes {
+            beauty: true,
+            swing: st.swing,
+            data: false,
+            ao: false,
+            rmh: false,
+            emission: false,
+        };
+        for p in &st.parts {
+            sc.add(p.clone());
+        }
+        let out = sc.render(&paths, &scratch.join("strips").join(st.name))?;
+        let mut runtime = Vec::new();
+        let mut master = None;
+        let mut first: Option<Img> = None;
+        let mut fp_all = Vec::new();
+        let rw = sw.round().max(1.0) as usize;
+        let rh = sh.round().max(1.0) as usize;
+        for (i, b) in out.beauty.iter().enumerate() {
+            let raw = img::load(b)?;
+            let seamless_big = img::make_seamless_x(&raw, 0.04);
+            let named = scratch.join("strips").join(format!("{}_{i}.png", st.name));
+            if let Some(parent) = named.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| io_err(parent, e))?;
+            }
+            img::save_png(&seamless_big, &named, true, true)?;
+            let m = sink(masters.as_deref(), "sprites", &named)?;
+            if i == 0 {
+                master = m;
+            }
+            let k = (strip_scale * scale).round().max(1.0) as usize;
+            let small = if preview || k <= 1 {
+                seamless_big.resize(rw, rh, false)
+            } else {
+                img::box_down(&seamless_big, k)
+            };
+            let rel = format!("{repo_rel}/sprites/{}_{i}.png", st.name);
+            let abs = repo.join("sprites").join(format!("{}_{i}.png", st.name));
+            if let Some(parent) = abs.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| io_err(parent, e))?;
+            }
+            img::save_png(&small, &abs, false, true)?;
+            fp_all.push(file_fp(&abs)?);
+            runtime.push(rel);
+            if first.is_none() {
+                first = Some(seamless_big);
+            }
+        }
+        let big = first.ok_or_else(|| tool_err("prebuild", format!("{} rendered no beauty", st.name)))?;
+        thumbs.push(thumb(&big));
+        rows.push(Row {
+            name: st.name.into(),
+            kind: "strip sprite (Blender, sRGB, X-seamless, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
+            master,
+            runtime,
+            dims: format!("{rw}x{rh} at 1:1 ({}x{} master)", big.w, big.h),
+            fp: fp_all.join(","),
+            generator: format!(
+                "blender:hero prebuild strip, Cycles {samples} samples, ortho rect {rw}x{rh} local px at {strip_scale} px/px, hero rig, seamless_x 4%; parts {}",
+                st.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")
+            ),
+            licence: BLENDER_LICENCE,
+            use_: st.use_.into(),
+        });
+    }
+
     for c in &kit.computed {
         println!("  computed {}", c.name);
         let (row, th) = computed(c, preview, &scratch, masters.as_deref(), &repo, &repo_rel)?;
         thumbs.push(th);
         rows.push(row);
+    }
+
+    let has_gpu = !kit.textures.is_empty()
+        || !kit.envs.is_empty()
+        || !kit.swatches.is_empty()
+        || !kit.sprites.is_empty()
+        || !kit.strips.is_empty();
+    if computed_only && has_gpu {
+        println!(
+            "  computed-only: wrote {} computed item(s) to {}/computed (manifest/sheet left untouched until GPU build)",
+            rows.len(),
+            repo.display()
+        );
+        return Ok(());
     }
 
     // Contact sheet: every item at 512 px on black, four across.
@@ -676,6 +880,56 @@ fn computed(
             ], "perforated panel tile (computed, exact, seamless): albedo 16-bit sRGB, _normal (tangent, green up), _rough; masters only",
              format!("computed: prebuild::fx::perforated: square grid, pitch {} px, holes {} px with a {} px 45-degree chamfer, albedo {:?}, face roughness {}, 4x4 supersampled", p.pitch, p.hole, p.chamfer, p.albedo, p.rough), CODE_LICENCE)
         }
+        Calc::SchwarzschildTable => {
+            let side = if preview { 128 } else { 512 };
+            let m = luts::schwarzschild_image_table(side);
+            let r = lin(&m);
+            (one(m, r), "Schwarzschild null-geodesic image LUT 512x512 RGBA 16-bit linear (R=b_primary/20, G=b_secondary/20, B=turning mask): x = (r-3)/13 in [3,16] r_s, y = psi/(2pi) in [0,2pi)",
+             "computed: prebuild::luts::schwarzschild_image_table (fh6_kit::optics Schwarzschild u=u0(1-t^2) 32-pt Gauss-Legendre quadrature + bisection over direct/turning branches, Luminet i=78 deg)".into(), CODE_LICENCE)
+        }
+        Calc::KeplerianShear => {
+            let m = luts::keplerian_shear_flow(MASTER / div);
+            let rt_sz = 1024 / div;
+            let r = Some((m.resize(rt_sz, rt_sz, false), false));
+            (one(m, r), "polar Keplerian differential shear field (Omega proportional to r^-1.5) 4096^2 master / 1024^2 runtime, 16-bit linear RG direction (0.5-centred) + B normalised speed",
+             "computed: prebuild::luts::keplerian_shear_flow (fh6_kit::optics::keplerian_angular_velocity_ratio, r in [3,16] r_s normalised to 3 r_s ISCO, 1/8 ratio at 12 r_s)".into(), CODE_LICENCE)
+        }
+        Calc::SapphireCaustic(shape, tilt_deg) => {
+            let rays = if preview { 1 } else { 3 };
+            let m = luts::sapphire_drop_caustic(shape, tilt_deg, MASTER / div, rays);
+            let rt_sz = 1024 / div;
+            let r = Some((m.resize(rt_sz, rt_sz, false), false));
+            (one(m, r), "sapphire refractive caustic irradiance, 4096^2 master / 1024^2 runtime, 16-bit linear (white = 8x still floor)",
+             format!("computed: prebuild::luts::sapphire_drop_caustic({}, tilt={tilt_deg} deg, n=1.768, {rays}x{rays} rays/texel, Snell + Fresnel transmission, wrap-around splat)", shape.label()), CODE_LICENCE)
+        }
+        Calc::YoungLaplace => {
+            let m = luts::young_laplace_lut(MASTER / div, 1.0, std::f64::consts::FRAC_PI_2);
+            let r = lin(&m);
+            (one(m, r), "Young-Laplace sessile macrodrop profile LUT 4096x1 RGBA 16-bit linear (R=h/h_max, G=r/r_base, B=sin_psi): Bo=1.0, contact angle 90 deg, x = inward from rim",
+             "computed: prebuild::luts::young_laplace_lut (fh6_kit::optics::young_laplace_bond, RK4 + Taylor apex start s0=1e-6)".into(), CODE_LICENCE)
+        }
+        Calc::LedDotHalo(tint) => {
+            let m = luts::led_dot_halo_lut(tint);
+            let r = lin(&m);
+            (one(m, r), "radial LED dot halo PSF LUT 256x1 RGBA 16-bit linear (RGB=spectral tint, A=radial envelope): x = r/r_max in [0,1]",
+             format!("computed: prebuild::luts::led_dot_halo_lut({}, CIE 1931 spectrum x filter passband + scattering halo)", tint.label()), CODE_LICENCE)
+        }
+        Calc::ContrastFilterTints => {
+            let m = luts::contrast_filter_tints_lut();
+            let r = lin(&m);
+            (one(m, r), "spectral contrast-filter PSF atlas 256x4 RGBA 16-bit linear (rows 0..3: red_longpass, neutral_20, amber, clear)",
+             "computed: prebuild::luts::contrast_filter_tints_lut (CIE 1931 integrated passbands)".into(), CODE_LICENCE)
+        }
+        Calc::HmdStrokeGlow => {
+            let m = luts::hmd_stroke_glow_lut();
+            let r = lin(&m);
+            (
+                one(m, r),
+                "collimated HMD phosphor stroke PSF LUT 256x1 16-bit linear (2 px stroke, 6 px reach)",
+                "computed: prebuild::luts::hmd_stroke_glow_lut (diffraction core + phosphor scatter tail)".into(),
+                CODE_LICENCE,
+            )
+        }
     };
     let dir = scratch.join("computed");
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
@@ -743,8 +997,15 @@ pub fn plan() -> String {
         for t in &k.textures {
             let _ = writeln!(
                 md,
-                "- Texture `{}` (ComfyUI, seed {}): {}",
-                t.recipe.name, t.recipe.seed, t.use_
+                "- Texture `{}` (ComfyUI, {}x{}, seed {}): {}",
+                t.recipe.name, t.size.0, t.size.1, t.recipe.seed, t.use_
+            );
+        }
+        for e in &k.envs {
+            let _ = writeln!(
+                md,
+                "- Env `{}` (Blender studio, plate `{}` x{}, seed {}): {}",
+                e.name, e.plate, e.plate_radiance, e.seed, e.use_
             );
         }
         for s in &k.swatches {
@@ -753,6 +1014,13 @@ pub fn plan() -> String {
         }
         for s in &k.sprites {
             let _ = writeln!(md, "- Sprite `{}` (Blender, {} px): {}", s.name, s.size, s.use_);
+        }
+        for st in &k.strips {
+            let _ = writeln!(
+                md,
+                "- Strip `{}` (Blender, {}x{} px): {}",
+                st.name, st.size.0, st.size.1, st.use_
+            );
         }
         for c in &k.computed {
             let _ = writeln!(md, "- Computed `{}` (CPU, exact): {}", c.name, c.use_);
@@ -936,8 +1204,10 @@ mod tests {
             let k = kits::kit(snake).unwrap_or_default();
             assert!(!k.key.is_empty(), "{snake} has no kit");
             let mut names: Vec<&str> = k.textures.iter().map(|t| t.recipe.name).collect();
+            names.extend(k.envs.iter().map(|e| e.name));
             names.extend(k.swatches.iter().map(|s| s.name));
             names.extend(k.sprites.iter().map(|s| s.name));
+            names.extend(k.strips.iter().map(|st| st.name));
             names.extend(k.computed.iter().map(|c| c.name));
             let n = names.len();
             names.sort_unstable();

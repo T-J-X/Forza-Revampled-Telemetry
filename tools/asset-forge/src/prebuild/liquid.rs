@@ -12,7 +12,10 @@
 //!   tilted less than 22° mirrors black (OLED: only highlights exist).
 //! - **Metals** ([`Metal`]): spectral optical constants from the refractiveindex.info database
 //!   (CC0): chromium, Johnson and Christy, Phys. Rev. B 9, 5056 (1974); liquid mercury, Inagaki,
-//!   Arakawa and Williams, Phys. Rev. B 23, 5246 (1981).
+//!   Arakawa and Williams, Phys. Rev. B 23, 5246 (1981); gold, Johnson and Christy, Phys. Rev. B 6,
+//!   4370 (1972); evaporated aluminium, Rakić, Appl. Opt. 34, 4755 (1995); hydrocarbon-carrier
+//!   Fe₃O₄ ferrofluid (`φ = 0.118`), Maxwell–Garnett EMA (Yerin et al. 2018) from Jones et al.
+//!   (2015) carrier and Querry (1985) magnetite.
 //! - **Fresnel** ([`conductor_reflectance`]): exact unpolarised reflectance of a complex index,
 //!   integrated over wavelength with the CIE 1931 fit of `fh6_kit::optics::cie_xyz` and balanced so
 //!   a flat spectrum is white (`spectrum_to_linear_srgb`, copied here because asset-forge does not
@@ -81,6 +84,12 @@ pub enum Metal {
     Chrome,
     /// Liquid mercury (Inagaki et al. 1981), the measured stand-in for a liquid metal.
     Mercury,
+    /// Gold (Johnson and Christy 1972).
+    Gold,
+    /// Evaporated aluminium (Rakić 1995).
+    Aluminium,
+    /// Hydrocarbon-carrier Fe₃O₄ ferrofluid (`φ = 0.118`, EMG 901 class; Yerin et al. 2018 EMA).
+    Ferrofluid,
 }
 
 /// (λ µm, n, k), Johnson and Christy 1974, 368..756 nm.
@@ -117,6 +126,68 @@ const HG: &[(f32, f32, f32)] = &[
     (0.7749, 2.746, 6.054),
 ];
 
+/// (λ µm, n, k) of gold, Johnson & Christy, Phys. Rev. B 6, 4370 (1972), via refractiveindex.info (CC0).
+const AU: &[(f32, f32, f32)] = &[
+    (0.3679, 1.480, 1.895),
+    (0.3815, 1.460, 1.933),
+    (0.3974, 1.470, 1.952),
+    (0.4133, 1.460, 1.958),
+    (0.4305, 1.450, 1.948),
+    (0.4509, 1.380, 1.914),
+    (0.4714, 1.310, 1.849),
+    (0.4959, 1.040, 1.833),
+    (0.5209, 0.620, 2.081),
+    (0.5486, 0.430, 2.455),
+    (0.5821, 0.290, 2.863),
+    (0.6168, 0.210, 3.272),
+    (0.6595, 0.140, 3.697),
+    (0.7045, 0.130, 4.103),
+    (0.7560, 0.140, 4.542),
+    (0.8211, 0.160, 5.083),
+];
+
+/// (λ µm, n, k) of evaporated aluminium, A. D. Rakić, Appl. Opt. 34, 4755 (1995), via refractiveindex.info (CC0).
+const AL: &[(f32, f32, f32)] = &[
+    (0.36466, 0.39877, 4.39570),
+    (0.41328, 0.52135, 5.00080),
+    (0.44280, 0.60790, 5.36760),
+    (0.47687, 0.72780, 5.77810),
+    (0.51660, 0.87340, 6.24180),
+    (0.56357, 1.07280, 6.78390),
+    (0.61993, 1.36600, 7.40520),
+    (0.65225, 1.57240, 7.73540),
+    (0.68881, 1.83010, 8.06010),
+    (0.72932, 2.16060, 8.35650),
+    (0.77491, 2.61540, 8.49140),
+    (0.79478, 2.76750, 8.38660),
+];
+
+/// (λ µm, n, k) of hydrocarbon-carrier Fe₃O₄ ferrofluid (`φ = 0.118`, EMG 901 class) via
+/// Maxwell–Garnett EMA (Yerin et al. 2018) from Jones et al. (2015) + Querry (1985) (CC0).
+const FERROFLUID: &[(f32, f32, f32)] = &[
+    (0.3800, 1.5893, 0.0077),
+    (0.4000, 1.5857, 0.0050),
+    (0.4200, 1.5807, 0.0028),
+    (0.4400, 1.5751, 0.0021),
+    (0.4600, 1.5704, 0.0035),
+    (0.4800, 1.5678, 0.0053),
+    (0.5000, 1.5656, 0.0059),
+    (0.5200, 1.5633, 0.0070),
+    (0.5400, 1.5616, 0.0083),
+    (0.5600, 1.5603, 0.0094),
+    (0.5800, 1.5594, 0.0105),
+    (0.6000, 1.5588, 0.0114),
+    (0.6200, 1.5586, 0.0120),
+    (0.6400, 1.5590, 0.0120),
+    (0.6600, 1.5580, 0.0114),
+    (0.6800, 1.5572, 0.0109),
+    (0.7000, 1.5561, 0.0103),
+    (0.7200, 1.5545, 0.0100),
+    (0.7400, 1.5529, 0.0099),
+    (0.7600, 1.5510, 0.0101),
+    (0.7800, 1.5491, 0.0105),
+];
+
 impl Metal {
     /// The source of the constants.
     #[must_use]
@@ -126,6 +197,11 @@ impl Metal {
             Self::Mercury => {
                 "liquid Hg, Inagaki, Arakawa & Williams, Phys. Rev. B 23, 5246 (1981), via refractiveindex.info (CC0)"
             }
+            Self::Gold => "Au, Johnson & Christy, Phys. Rev. B 6, 4370 (1972), via refractiveindex.info (CC0)",
+            Self::Aluminium => "Al, A. D. Rakić, Appl. Opt. 34, 4755 (1995), via refractiveindex.info (CC0)",
+            Self::Ferrofluid => {
+                "Ferrofluid (hydrocarbon Fe3O4, phi=0.118), Maxwell-Garnett EMA (Yerin et al. 2018) from Jones et al. (2015) + Querry (1985) (CC0)"
+            }
         }
     }
 
@@ -134,6 +210,9 @@ impl Metal {
         let t = match self {
             Self::Chrome => CR,
             Self::Mercury => HG,
+            Self::Gold => AU,
+            Self::Aluminium => AL,
+            Self::Ferrofluid => FERROFLUID,
         };
         let um = nm / 1000.0;
         if um <= t[0].0 {
@@ -437,7 +516,7 @@ pub fn matcap(metal: Metal, n: usize) -> Img {
                 let e = studio(r);
                 let f = table[(z * 255.0).round() as usize];
                 for i in 0..3 {
-                    acc[i] += e[i] * f[i].max(0.0) / 16.0;
+                    acc[i] += e[i] * f[i].clamp(0.0, 1.0) / 16.0;
                 }
             }
         }
@@ -577,5 +656,49 @@ mod tests {
         let spread =
             |c: [f32; 3]| c.iter().copied().fold(f32::MIN, f32::max) - c.iter().copied().fold(f32::MAX, f32::min);
         assert!(spread(oil) > spread(bare) + 0.05, "bare {bare:?} oil {oil:?}");
+    }
+
+    #[test]
+    fn gold_aluminium_and_ferrofluid_match_measurements_and_clamp() {
+        // Gold (Johnson & Christy 1972): warm selective reflectance, R(650) > R(550) > R(464).
+        let au549 = conductor_reflectance(Metal::Gold, 549.0, 1.0);
+        assert!((au549 - 0.78825).abs() < 5e-4, "Au R0(549) {au549}");
+        let r650 = conductor_reflectance(Metal::Gold, 650.0, 1.0);
+        let r550 = conductor_reflectance(Metal::Gold, 550.0, 1.0);
+        let r464 = conductor_reflectance(Metal::Gold, 464.0, 1.0);
+        assert!(r650 > r550 && r550 > r464, "Au spectrum {r650} > {r550} > {r464}");
+        let au_rgb = metal_rgb(Metal::Gold, 1.0);
+        assert!(au_rgb[0] > au_rgb[1] && au_rgb[1] > au_rgb[2], "Au D65 {au_rgb:?}");
+        assert!(au_rgb[0] > 1.0, "unclamped D65 red overshoots 1.0: {au_rgb:?}");
+        let au_lut = fresnel_lut(Metal::Gold);
+        assert!(
+            au_lut.data.iter().all(|v| (0.0..=1.0).contains(v)),
+            "fresnel_lut clamped"
+        );
+        assert!((au_lut.get(255, 0, 0) - 1.0).abs() < 1e-6, "Au red clamped to 1.0");
+
+        // Aluminium (Rakić 1995): neutral achromatic high reflectance (~0.914 photopic).
+        let al549 = conductor_reflectance(Metal::Aluminium, 549.0, 1.0);
+        assert!((al549 - 0.91542).abs() < 5e-4, "Al R0(549) {al549}");
+        let al_rgb = metal_rgb(Metal::Aluminium, 1.0);
+        let y_al = 0.2126 * al_rgb[0] + 0.7152 * al_rgb[1] + 0.0722 * al_rgb[2];
+        assert!((y_al - 0.9142).abs() < 5e-3, "Al photopic Y {y_al}");
+        let al_spread =
+            al_rgb.iter().copied().fold(f32::MIN, f32::max) - al_rgb.iter().copied().fold(f32::MAX, f32::min);
+        assert!(al_spread < 0.02, "Al achromatic {al_rgb:?}");
+
+        // Ferrofluid (Maxwell–Garnett EMA, phi = 0.118): ~4.8% normal reflectance.
+        let ff549 = conductor_reflectance(Metal::Ferrofluid, 549.0, 1.0);
+        assert!((ff549 - 0.0480).abs() < 1e-3, "Ferrofluid R0(549) {ff549}");
+        let ff_rgb = metal_rgb(Metal::Ferrofluid, 1.0);
+        assert!(
+            ff_rgb.iter().all(|&v| (0.04..0.06).contains(&v)),
+            "Ferrofluid D65 {ff_rgb:?}"
+        );
+
+        // Every medium approaches 1.0 at grazing incidence.
+        for m in [Metal::Gold, Metal::Aluminium, Metal::Ferrofluid] {
+            assert!(conductor_reflectance(m, 550.0, 1e-4) > 0.99, "{m:?} grazing");
+        }
     }
 }

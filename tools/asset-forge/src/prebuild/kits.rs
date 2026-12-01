@@ -16,9 +16,10 @@
 //! TreadSeismograph, AbyssalShearBloom, HopfFibration, FibreOpticCorona, CarplayIsland,
 //! VernierLoupe (procedural only, or waiting for step-1 frame grabs on the AMG dashes).
 use super::liquid::Metal;
+use super::luts::{CausticShape, FilterTint};
 use super::surf::Surf;
-use super::{Calc, Computed, Kit, Sprite, Swatch, Tex};
-use crate::hero::geom::BezelSpec;
+use super::{Calc, Computed, Kit, Sprite, Strip, StudioEnv, Swatch, Tex};
+use crate::hero::geom::{BezelSpec, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::texture::Recipe;
@@ -30,11 +31,19 @@ pub const ORDER: &[&str] = &[
     "amg_mbux_supersport",
     "valkyrie_lmp1",
     "skyline_r34_mfd",
+    "cymatic_resonance_field",
+    "vision_petals",
     "amg_one_f1",
+    "carplay_island",
     "chrono_event_horizon",
     "gt3_rs_apogee",
+    "glyph_dot_matrix",
+    "gt7_cockpit_pro",
+    "chrono_multiverse",
+    "liquid_morph",
     "bugatti_tourbillon",
     "shibuya_chromatic_prisma",
+    "f35_helmet_hmd",
     "gtr_nismo_mfd",
     "sim_input_trace",
     "lorenz_butterfly",
@@ -89,6 +98,38 @@ const fn tex(name: &'static str, prompt: &'static str, negative: &'static str, s
             negative,
             seed,
         },
+        size: (4096, 4096),
+        tile_y: true,
+        use_,
+    }
+}
+
+const fn pano(name: &'static str, prompt: &'static str, negative: &'static str, seed: u64, use_: &'static str) -> Tex {
+    Tex {
+        recipe: Recipe {
+            name,
+            prompt,
+            negative,
+            seed,
+        },
+        size: (4096, 2048),
+        tile_y: false,
+        use_,
+    }
+}
+
+const fn studio_env(
+    name: &'static str,
+    plate: &'static str,
+    plate_radiance: f32,
+    seed: u64,
+    use_: &'static str,
+) -> StudioEnv {
+    StudioEnv {
+        name,
+        plate,
+        plate_radiance,
+        seed,
         use_,
     }
 }
@@ -388,30 +429,139 @@ pub fn kit(snake: &str) -> Option<Kit> {
             notes: "Period LCD and plastics.",
             ..Kit::default()
         },
+        "cymatic_resonance_field" => Kit {
+            key: "CymaticResonanceField",
+            build: 14,
+            textures: vec![tex(
+                "cymatic_obsidian_plate",
+                "macro photograph of fine matte black bead-blasted acoustic ceramic slate surface, subtle micro-pitted mineral grain, flat top-down view, even diffuse light, seamless tileable texture",
+                "waves, ripples, rings, mandala, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                140_002,
+                "substrate mineral micro-grain under the resonant standing-wave plate; shared dither uses assets/glass/blue_noise_128.png",
+            )],
+            swatches: vec![tile(
+                "anodised_chassis_tile",
+                mat::anodised([0.022, 0.024, 0.028]),
+                "dark bead-blasted anodised acoustic frame finish",
+            )],
+            computed: vec![calc(
+                "membrane_sand_grain",
+                Calc::Surface(Surf::PowderCoat, 140_001),
+                "micro-grain overlay for the vibrating plate; shared blue-noise dither lives at assets/glass/blue_noise_128.png",
+            )],
+            deferred: vec!["the clamp boss and acoustic aperture ring: sized on the Penpot board"],
+            notes: "Resonant plate surfaces; shared dither uses assets/glass/blue_noise_128.png.",
+            ..Kit::default()
+        },
+        "vision_petals" => Kit {
+            key: "VisionPetals",
+            build: 15,
+            textures: vec![
+                pano(
+                    "vision_studio_plate",
+                    "360 degree equirectangular panorama of a dark minimalist glass photography studio at night, matte charcoal walls, distant soft diffused ceiling strip lights, quiet dark floor, low key, photographic, seamless left to right",
+                    "people, car, text, logo, watermark, bright window, daylight, frame, border, vignette, cartoon, blurry",
+                    150_101,
+                    "2:1 cyclorama panorama behind the Blender studio emitters",
+                ),
+                tex(
+                    "frosted_petal_grain",
+                    "macro photograph of subtle acid-etched frosted clear silica mineral surface micro-grain, soft neutral grey scatter pattern, flat top-down view, even diffuse light, seamless tileable texture",
+                    "flowers, petals, glass panel, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                    150_002,
+                    "subtle frost scatter noise sampled inside the optical glass shader",
+                ),
+            ],
+            envs: vec![studio_env(
+                "studio_env",
+                "vision_studio_plate",
+                0.30,
+                150_201,
+                "bespoke octahedral environment reflected by the frosted optical petals (gain 16)",
+            )],
+            swatches: vec![tile(
+                "anodised_petal_rail",
+                mat::anodised([0.032, 0.034, 0.038]),
+                "dark bead-blasted titanium-grey trim under the floating glass cards",
+            )],
+            deferred: vec!["the glass petal shapes themselves: sized and curved on the Penpot board"],
+            notes: "Bespoke Vision studio panorama + frosted silica grain; petal geometry waits for the board.",
+            ..Kit::default()
+        },
         "amg_one_f1" => Kit {
             key: "AmgOneF1",
             build: 16,
+            textures: vec![tex(
+                "amg_alcantara_cowl",
+                "macro photograph of fine dark charcoal automotive micro-suede alcantara fabric, tight matte micro-fibres, subtle nap variation, flat top-down view, even diffuse light, seamless tileable texture",
+                "stitching, seams, logo, text, leather pebbles, bright highlight, perspective, blur, cartoon",
+                160_002,
+                "cowl micro-suede surround behind the F1 carbon rim",
+            )],
             computed: vec![
                 calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 160_001), "labelled micro-grain over the screen face (luminance modulation of 4% at most); the pixel grid stays procedural"),
+                calc("aluminium_fresnel_lut", Calc::Fresnel(Metal::Aluminium), "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"),
             ],
             swatches: vec![tile("carbon_twill_rim", mat::carbon(12.0), "surface of the 780 px carbon rim arc (2x2 twill, 12 px tows)")],
             deferred: vec!["the housing, the rim arc and the F1 shift-light caps: need the Penpot layout and the cap pitch"],
-            notes: "Twill carbon is Blender, never SDXL.",
+            notes: "Twill carbon is Blender, never SDXL; cowl suede and anti-glare grain support the carbon surround.",
+            ..Kit::default()
+        },
+        "carplay_island" => Kit {
+            key: "CarplayIsland",
+            build: 18,
+            textures: vec![
+                pano(
+                    "carplay_studio_plate",
+                    "360 degree equirectangular panorama of a dark architectural studio room at dusk, matte obsidian walls, overhead soft linear diffused lightboxes, subtle dark floor reflection, low key, photographic, seamless left to right",
+                    "people, car, screen, icons, text, logo, watermark, daylight, vignette, cartoon, blurry",
+                    180_101,
+                    "2:1 architectural cyclorama behind the Blender studio emitters",
+                ),
+                tex(
+                    "oleophobic_micro_smudge",
+                    "macro photograph of faint matte oleophobic glass coating micro-texture on dark obsidian backing, barely visible smooth surface variation, flat top-down view, even diffuse light, seamless tileable texture",
+                    "fingerprints, text, icons, border, bright glare, lighting falloff, perspective, seams, blur, cartoon",
+                    180_002,
+                    "subtle surface modulation over the floating glass pill",
+                ),
+            ],
+            envs: vec![studio_env(
+                "studio_env",
+                "carplay_studio_plate",
+                0.32,
+                180_201,
+                "bespoke octahedral environment for the CarPlay island glass bevels (gain 16)",
+            )],
+            swatches: vec![tile(
+                "anodised_island_bezel",
+                mat::anodised([0.020, 0.021, 0.024]),
+                "deep anodised black-aluminium perimeter frame around the capsule",
+            )],
+            deferred: vec!["the floating capsule geometry and pill dividers: sized on the Penpot board"],
+            notes: "Bespoke studio environment + dark anodised trim for the floating capsule.",
             ..Kit::default()
         },
         "chrono_event_horizon" => Kit {
             key: "ChronoEventHorizon",
             build: 19,
-            textures: vec![
-                tex(
+            textures: vec![tex(
                 "accretion_shear_filaments",
                 "macro photograph of fine sheared luminous smoke filaments all streaming in one horizontal direction, turbulent wisps of varied brightness on black, monochrome grey, flat top-down view, even diffuse light, seamless tileable texture",
                 "vortex, spiral, galaxy, stars, text, objects, lighting falloff, perspective, seams, blur, cartoon",
                 190_001,
                 "greyscale shear texture wrapped polar onto the 1100x190 disk and tinted by the dash; the lensing itself is the dash's deflection table, never this texture",
-            ),
+            )],
+            swatches: vec![tile(
+                "black_chrome_ring_swatch",
+                mat::polished(metal::BLACK_CHROME),
+                "dark smoked PVD specular reference around the photon ring perimeter",
+            )],
+            computed: vec![
+                calc("schwarzschild_lensing_lut", Calc::SchwarzschildTable, "512x512 RGBA16 linear LUT of Schwarzschild primary/secondary impact parameters b/r_s over r in [3,16] r_s, psi in [0,2pi] (Luminet i=78 deg)"),
+                calc("keplerian_shear_flow", Calc::KeplerianShear, "polar Keplerian angular-velocity flow field (Omega proportional to r^-1.5, 4096^2 master / 1024^2 runtime)"),
             ],
-            notes: "Only the disk's material grain; the black-hole optics are the dash's maths.",
+            notes: "Accretion filaments plus exact CPU Schwarzschild geodesic and Keplerian shear tables.",
             ..Kit::default()
         },
         "gt3_rs_apogee" => {
@@ -429,34 +579,159 @@ pub fn kit(snake: &str) -> Option<Kit> {
                 key: "Gt3RsApogee",
                 build: 20,
                 textures: vec![
-                tex(
+                    tex(
                         "mli_foil_crinkle_height",
                         "macro photograph of crumpled thin insulation foil, dense random crinkles and soft folds, uniform mid grey, relief only, flat top-down view, even diffuse light, seamless tileable texture",
                         "gold colour, metallic reflections, text, objects, lighting falloff, perspective, seams, blur, cartoon",
                         200_001,
-                        "height only: the dash's gold-foil dial backing shades it with metal GOLD (SDXL never draws the metal)",
+                        "height only: the dash's gold-foil backing shades it with Johnson & Christy Gold (SDXL never draws the metal)",
                     ),
-                tex(
+                    tex(
                         "star_field_tile",
                         "photograph of a faint star field in deep black space, sparse dim stars of varied brightness, no nebula, seamless tileable texture",
                         "planets, nebula, galaxy, spacecraft, text, objects, perspective, seams, blur, cartoon",
                         200_003,
                         "environment for reflections in the titanium and gold (a tile, not a figure)",
                     ),
-            ],
-            computed: vec![
-                calc("heat_shield_tile_coating", Calc::Surface(Surf::CeramicCoating, 200_004), "surface of the side parts; the tile grid itself is geometry (seed 200004: 200002 drew a 2x2 tile grid into the texture)"),
-            ],
+                ],
+                computed: vec![
+                    calc("heat_shield_tile_coating", Calc::Surface(Surf::CeramicCoating, 200_004), "surface of the side parts; the tile grid itself is geometry (seed 200004: 200002 drew a 2x2 tile grid into the texture)"),
+                    calc("gold_fresnel_lut", Calc::Fresnel(Metal::Gold), "exact Johnson & Christy 1972 gold Fresnel reflectance LUT (256x1 linear) for MLI thermal foil"),
+                    calc("gold_matcap", Calc::Matcap(Metal::Gold), "liquid/foil gold matcap in the studio rig (4096^2 master / 1024^2 sRGB runtime)"),
+                ],
                 sprites: s,
-                deferred: vec!["the attitude ball and its gimbal cage: markings settle in step 1 against the reference ball"],
-                notes: "Space-instrument materials for an out-of-this-world GT3 RS dash.",
+                deferred: vec!["the attitude ball and its Ø300 gimbal cage: layout-dependent markings settle against the Penpot board"],
+                notes: "Space-instrument materials for an out-of-this-world GT3 RS dash; attitude ball and Ø300 gimbal cage excluded per PREBUILD.md.",
                 ..Kit::default()
             }
-        }
+        },
+        "glyph_dot_matrix" => Kit {
+            key: "GlyphDotMatrix",
+            build: 21,
+            textures: vec![tex(
+                "polycarbonate_diffuser_grain",
+                "macro photograph of fine matte dark smoked polycarbonate diffuser sheet micro-grain, uniform subtle frosted texture, flat top-down view, even diffuse light, seamless tileable texture",
+                "dots, grid, LED, pixels, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                210_001,
+                "micro-frosted polycarbonate diffuser sheet behind the dot-matrix contrast window",
+            )],
+            swatches: vec![tile(
+                "smoked_filter_substrate",
+                mat::enamel([0.008, 0.008, 0.010]),
+                "dark smoked optical filter surface substrate",
+            )],
+            computed: vec![
+                calc("led_dot_halo_red", Calc::LedDotHalo(FilterTint::RedLongpass), "256x1 radial LED dot halo PSF through red longpass contrast filter"),
+                calc("led_dot_halo_neutral", Calc::LedDotHalo(FilterTint::Neutral20), "256x1 radial LED dot halo PSF through ND 20% contrast filter"),
+                calc("led_dot_halo_amber", Calc::LedDotHalo(FilterTint::Amber), "256x1 radial LED dot halo PSF through amber contrast filter"),
+                calc("led_dot_halo_clear", Calc::LedDotHalo(FilterTint::Clear), "256x1 radial LED dot halo PSF through clear optical window"),
+                calc("contrast_filter_tints", Calc::ContrastFilterTints, "256x4 combined spectral contrast-filter PSF atlas (4 rows)"),
+            ],
+            deferred: vec!["the 7x5 glyph matrix layout and dot pitch: determined by the Penpot board"],
+            notes: "Spectral LED dot halo PSFs and smoked polycarbonate diffuser.",
+            ..Kit::default()
+        },
+        "gt7_cockpit_pro" => Kit {
+            key: "Gt7CockpitPro",
+            build: 22,
+            textures: vec![tex(
+                "gt7_alcantara_shroud",
+                "macro photograph of deep anthracite suede alcantara micro-fibre textile, fine matte pile, flat top-down view, even diffuse light, seamless tileable texture",
+                "stitching, seams, logo, text, leather pebbles, bright highlight, perspective, blur, cartoon",
+                220_002,
+                "cockpit binnacle alcantara surround texture",
+            )],
+            swatches: vec![
+                tile("carbon_twill_fascia", mat::carbon(10.0), "2x2 twill carbon fascia trim (10 px tows)"),
+                tile("fly_cut_alu_trim", mat::fly_cut(metal::ALUMINIUM, 10.0), "circular fly-cut machined aluminium trim strip"),
+            ],
+            computed: vec![
+                calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 220_001), "screen anti-glare micro-grain (<=4% luminance modulation)"),
+                calc("aluminium_fresnel_lut", Calc::Fresnel(Metal::Aluminium), "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"),
+            ],
+            deferred: vec!["multi-function telemetry card frames: sized on the Penpot board"],
+            notes: "GT7 motorsport fascia carbon, fly-cut alloy, alcantara shroud and anti-glare grain.",
+            ..Kit::default()
+        },
+        "chrono_multiverse" => Kit {
+            key: "ChronoMultiverse",
+            build: 23,
+            textures: vec![tex(
+                "cosmic_void_particulate",
+                "macro photograph of ultra-fine dark volcanic mineral dust and muted basalt speckle on deep black matte stone, no nebula, flat top-down view, even diffuse light, seamless tileable texture",
+                "stars, planets, galaxy, vortex, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                230_001,
+                "subtle dark particulate ground behind the ferrofluid & gravitational arc",
+            )],
+            swatches: vec![tile(
+                "titanium_void_ring",
+                mat::brushed(metal::TITANIUM),
+                "turned dark titanium surface grain",
+            )],
+            computed: vec![
+                calc("ferrofluid_fresnel_lut", Calc::Fresnel(Metal::Ferrofluid), "exact Maxwell-Garnett EMA ferrofluid Fresnel reflectance LUT (phi=0.118)"),
+                calc("ferrofluid_matcap", Calc::Matcap(Metal::Ferrofluid), "ferrofluid liquid matcap in the studio rig (4096^2 master / 1024^2 runtime)"),
+                calc("schwarzschild_lensing_lut", Calc::SchwarzschildTable, "512x512 RGBA16 Schwarzschild null-geodesic image table"),
+            ],
+            deferred: vec!["the split multiverse frame rings: sized on the Penpot board"],
+            notes: "Ferrofluid Maxwell-Garnett EMA LUTs, Schwarzschild geodesic LUT and cosmic basalt ground.",
+            ..Kit::default()
+        },
+        "liquid_morph" => Kit {
+            key: "LiquidMorph",
+            build: 24,
+            textures: vec![
+                pano(
+                    "liquid_morph_studio_plate",
+                    "360 degree equirectangular panorama of a large dark automotive studio at night, matte black walls and ceiling, soft overhead strip lights and cool rim bounce, dark glossy floor, low key, photographic, seamless left to right",
+                    "people, car, text, logo, watermark, bright window, daylight, vignette, cartoon, blurry",
+                    240_101,
+                    "2:1 cyclorama panorama behind the Blender studio emitters",
+                ),
+                tex(
+                    "caustic_pool_floor_grain",
+                    "macro photograph of fine dark wet basalt slate stone micro-grain, subtle organic mineral pores, flat top-down view, even diffuse light, seamless tileable texture",
+                    "ripples, water drops, caustic, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                    240_002,
+                    "dark wet slate substrate beneath the sapphire refractive caustic",
+                ),
+            ],
+            envs: vec![studio_env(
+                "studio_env",
+                "liquid_morph_studio_plate",
+                0.30,
+                240_201,
+                "bespoke octahedral environment reflected by the morphing liquid-metal and sapphire meniscus (gain 16)",
+            )],
+            computed: vec![
+                calc("young_laplace_profile", Calc::YoungLaplace, "4096x1 16-bit linear Young-Laplace sessile macrodrop profile LUT (Bo=1.0, 90 deg)"),
+                calc("sapphire_caustic_dome_0", Calc::SapphireCaustic(CausticShape::Dome, 0), "CPU Snell caustic through unit sapphire dome at rest (0 deg), 4096^2 master / 1024^2 runtime"),
+                calc("sapphire_caustic_dome_p25", Calc::SapphireCaustic(CausticShape::Dome, 25), "CPU Snell caustic through unit sapphire dome tilted +25 deg, 4096^2 master / 1024^2 runtime"),
+                calc("sapphire_caustic_dome_m25", Calc::SapphireCaustic(CausticShape::Dome, -25), "CPU Snell caustic through unit sapphire dome tilted -25 deg, 4096^2 master / 1024^2 runtime"),
+                calc("sapphire_caustic_puddle_0", Calc::SapphireCaustic(CausticShape::Puddle, 0), "CPU Snell caustic through flat-topped sapphire sessile puddle at rest, 4096^2 master / 1024^2 runtime"),
+                calc("mercury_fresnel_lut", Calc::Fresnel(Metal::Mercury), "exact mercury Fresnel reflectance LUT (256x1 linear)"),
+                calc("ferrofluid_matcap", Calc::Matcap(Metal::Ferrofluid), "ferrofluid liquid matcap in the studio rig"),
+            ],
+            notes: "Young-Laplace sessile macrodrop LUT, multi-tilt sapphire Snell caustics, and bespoke Blender studio.",
+            ..Kit::default()
+        },
         "bugatti_tourbillon" => Kit {
             key: "BugattiTourbillon",
             build: 25,
-            swatches: vec![tile("brushed_steel_linear", mat::brushed(metal::STEEL), "the bridges' base albedo and roughness (20% luminance at most in the kit)")],
+            textures: vec![tex(
+                "slate_mineral_backdrop",
+                "macro photograph of deep anthracite dark slate mineral grain, subtle fine matte micro-crystalline texture, flat top-down view, even diffuse light, seamless tileable texture",
+                "gears, metal, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                250_001,
+                "deep matte anthracite mineral backdrop behind the skeletonised horology bridges",
+            )],
+            swatches: vec![
+                tile("brushed_steel_linear", mat::brushed(metal::STEEL), "the bridges' base albedo and roughness (20% luminance at most in the kit)"),
+                tile("cotes_de_geneve_stripes", mat::guilloche(metal::STEEL, "stripes", 12.0), "Côtes de Genève striped bridge finish (12 px stripe pitch)"),
+                tile("perlage_mainplate", mat::guilloche(metal::NICKEL, "perlage", 16.0), "overlapping circular-brushed perlage mainplate recess (16 px rosette pitch)"),
+                tile("tapisserie_bridge", mat::guilloche(metal::GUNMETAL, "tapisserie", 10.0), "unrotated truncated-pyramid tapisserie bridge surface (10 px pitch)"),
+                tile("fly_cut_alu_chamfer", mat::fly_cut(metal::ALUMINIUM, 10.0), "circular arc-milled fly-cut chamfer & bezel face"),
+            ],
             sprites: vec![cap(
                 "jewel_lens_30",
                 30.0,
@@ -464,42 +739,112 @@ pub fn kit(snake: &str) -> Option<Kit> {
                 [mat::jewel([0.42, 0.012, 0.03], 0.0, 15.0).named("jewel_ruby"), mat::polished(metal::STEEL).named("jewel_setting")],
                 "the 11 jewels on the 30x740 strip and the jewel bearings: a faceted ruby jewel (opaque body, glassy coat) in a polished steel setting, tinted at run time",
             )],
-            deferred: vec![
-                "Côtes de Genève stripes: the hero library has no stripe pattern yet (add a guilloché 'stripes' mode first)",
-                "the 210 px tourbillon cage glTF: part of the dash's 15k-triangle budget and its motion",
+            computed: vec![
+                calc("gold_fresnel_lut", Calc::Fresnel(Metal::Gold), "exact Johnson & Christy gold Fresnel reflectance LUT (256x1 linear)"),
+                calc("chrome_fresnel_lut", Calc::Fresnel(Metal::Chrome), "exact Johnson & Christy chrome Fresnel reflectance LUT (256x1 linear)"),
             ],
-            notes: "Horology steel; the stripe pattern waits for a library addition.",
+            deferred: vec!["the 210 px tourbillon cage glTF: part of the dash's 15k-triangle budget and its motion"],
+            notes: "Horology watch finishes (Côtes de Genève, perlage, tapisserie, fly-cut) ready; 210 px cage glTF waits for the dash thread.",
             ..Kit::default()
         },
         "shibuya_chromatic_prisma" => Kit {
             key: "ShibuyaChromaticPrisma",
             build: 26,
+            textures: vec![
+                pano(
+                    "shibuya_studio_plate",
+                    "360 degree equirectangular panorama of a dark rain-slicked Tokyo street canyon at night, wet obsidian asphalt, distant blurred cyan magenta amber neon reflections in haze, low key, photographic, seamless left to right",
+                    "people, car, text, readable signs, logo, watermark, daylight, vignette, cartoon",
+                    260_101,
+                    "2:1 Shibuya wet-night cyclorama panorama reflected in the prism edges",
+                ),
+                tex(
+                    "wet_asphalt_grain",
+                    "macro photograph of dark wet rain-slicked asphalt aggregate surface, fine dark mineral stones with damp specular pores, flat top-down view, even diffuse light, seamless tileable texture",
+                    "road lines, puddle border, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                    260_004,
+                    "dark wet aggregate texture supporting the mirror-ripple asphalt surface",
+                ),
+            ],
+            envs: vec![studio_env(
+                "studio_env",
+                "shibuya_studio_plate",
+                0.35,
+                260_201,
+                "bespoke octahedral Shibuya rain-night environment reflected by the dispersive glass prism (gain 16)",
+            )],
             computed: vec![
                 calc("wet_asphalt_ripple", Calc::Surface(Surf::WetAsphalt, 260_001), "greyscale height for the mirror-ripple normal map"),
+                calc("rain_streaks", Calc::RainStreaks(260_002), "12 rain-streak sprites in 16x256 cells for wet optical overlay"),
+                calc("water_beads", Calc::WaterBeads(260_003), "16 micro water-bead sprites (4x4 sheet) over prism bevels"),
             ],
-            notes: "The prism dispersion is the dash's optics; this is only the wet street grain.",
+            notes: "Shibuya wet-night panorama + studio env, wet asphalt ripple, rain streaks and micro water beads.",
+            ..Kit::default()
+        },
+        "f35_helmet_hmd" => Kit {
+            key: "F35HelmetHmd",
+            build: 28,
+            textures: vec![tex(
+                "composite_helmet_resin_grain",
+                "macro photograph of dark aerospace matte composite resin micro-grain, subtle fine matte mineral weave noise, flat top-down view, even diffuse light, seamless tileable texture",
+                "helmet, visor, carbon pattern, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                280_002,
+                "subtle dark matte aerospace composite backing grain",
+            )],
+            swatches: vec![
+                tile("dark_composite_shell", mat::carbon(10.0), "2x2 aerospace matte twill composite swatch"),
+                tile("anodised_visor_rail", mat::anodised([0.022, 0.024, 0.028]), "dark anodised helmet rail trim"),
+            ],
+            computed: vec![
+                calc("hmd_stroke_glow", Calc::HmdStrokeGlow, "256x1 16-bit linear collimated HMD phosphor stroke PSF (2 px stroke, 6 px reach)"),
+                calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 280_001), "visor optical micro-grain (<=4% luminance modulation)"),
+            ],
+            deferred: vec!["the visor plate curvature and conformal HUD frame: layout-dependent on the Penpot board"],
+            notes: "Collimated HMD phosphor stroke PSF and aerospace composite surfaces; visor plate excluded per PREBUILD.md.",
             ..Kit::default()
         },
         "gtr_nismo_mfd" => Kit {
             key: "GtrNismoMfd",
             build: 30,
-            swatches: vec![tile("carbon_twill_surround", mat::carbon(10.0), "the meter surround (2x2 twill)")],
+            textures: vec![tex(
+                "nismo_alcantara_cowl",
+                "macro photograph of dark charcoal suede alcantara fabric with subtle matte micro-nap, flat top-down view, even diffuse light, seamless tileable texture",
+                "stitching, red stripe, logo, text, seams, perspective, blur, cartoon",
+                300_002,
+                "R35 binnacle cowl micro-suede surround texture",
+            )],
+            swatches: vec![
+                tile("carbon_twill_surround", mat::carbon(10.0), "the meter surround (2x2 twill)"),
+                tile("fly_cut_alu_trim", mat::fly_cut(metal::ALUMINIUM, 10.0), "circular fly-cut alloy highlight ring around the MFD bevels"),
+            ],
             sprites: vec![ring(
                 "tach_ring_460",
                 460.0,
-                20.0,
+                26.0,
                 metal_set(metal::ALUMINIUM, mat::machined_alu(), "gtr"),
                 None,
-                "the 460 px chronograph-style tach ring: machined alloy top, polished chamfers (20 px width proposed; step 1 checks the R35 ring)",
+                "the 460 px chronograph-style tach ring: machined alloy top, polished chamfers (26 px width matching R35 bezel)",
             )],
-            notes: "Twill carbon is Blender, not SDXL.",
+            computed: vec![
+                calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 300_001), "anti-glare MFD screen micro-grain"),
+                calc("aluminium_fresnel_lut", Calc::Fresnel(Metal::Aluminium), "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"),
+            ],
+            notes: "R35 chronograph ring fixed to 26 px width; twill carbon, fly-cut alloy, alcantara cowl and anti-glare grain.",
             ..Kit::default()
         },
         "sim_input_trace" => Kit {
             key: "SimInputTrace",
             build: 31,
+            textures: vec![tex(
+                "etched_antiglare_glass",
+                "macro photograph of acid-etched anti-glare display glass micro-sparkle grain on dark charcoal ground, ultra-fine uniform frosted silica texture, flat top-down view, even diffuse light, seamless tileable texture",
+                "grid, lines, waves, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                310_001,
+                "organic acid-etched anti-glare glass micro-sparkle overlay for the trace cover window",
+            )],
             computed: vec![
                 calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 160_001), "labelled micro-grain over the screen face (luminance modulation of 4% at most); the pixel grid stays procedural"),
+                calc("aluminium_fresnel_lut", Calc::Fresnel(Metal::Aluminium), "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"),
             ],
             swatches: vec![tile(
                 "dark_anodised_carrier",
@@ -507,6 +852,21 @@ pub fn kit(snake: &str) -> Option<Kit> {
                 "the LED carrier and the trace window's frame edge",
             )],
             sprites: led_pair("shift_led_32_off", "shift_led_32_on", 32.0, "16 LEDs on 780x32: 32 px caps, tinted go / warning / shift by the kit").to_vec(),
+            strips: vec![Strip {
+                name: "anodised_edge_trim",
+                size: (4096.0, 64.0),
+                parts: vec![Part::extrude(
+                    "edge_rail",
+                    Outline::rrect(0.0, 0.0, 4200.0, 44.0, 4.0, 4),
+                    0.0,
+                    8.0,
+                    4.0,
+                    mat::anodised([0.0232, 0.0252, 0.0296]).named("anodised_trim"),
+                )],
+                swing: true,
+                use_: "4096x64 X-seamless chamfered dark anodised frame-edge strip for the trace window (rest + 2 swing keys)",
+            }],
+            notes: "Sim-wheel shift LEDs, etched anti-glare cover glass, and 4096x64 chamfered anodised window trim strip.",
             ..Kit::default()
         },
         "lorenz_butterfly" => Kit {
@@ -810,4 +1170,61 @@ pub fn kit(snake: &str) -> Option<Kit> {
         _ => return None,
     };
     Some(k)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KPR9_BANNED: &[&str] = &[
+        "gauge",
+        "dial",
+        "speedometer",
+        "tachometer",
+        "watch",
+        "clock",
+        "dashboard",
+        "numeral",
+        "tick",
+    ];
+
+    #[test]
+    fn all_sdxl_prompts_pass_kpr9_banned_word_guard() {
+        for snake in ORDER {
+            let k = kit(snake).unwrap_or_default();
+            for t in &k.textures {
+                let lower = t.recipe.prompt.to_ascii_lowercase();
+                for &word in KPR9_BANNED {
+                    assert!(
+                        !lower.contains(word),
+                        "KPR9 violation in {snake}::{}: prompt contains banned word `{word}`: {:?}",
+                        t.recipe.name,
+                        t.recipe.prompt
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn batch_a_scope_invariants_hold() {
+        assert!(!ORDER.contains(&"drift_glass"));
+        assert!(!ORDER.contains(&"windshield_hud"));
+        assert!(!ORDER.contains(&"amg_mbux_track_pace"));
+
+        let cymatic = kit("cymatic_resonance_field").expect("cymatic");
+        assert!(cymatic.notes.contains("assets/glass/blue_noise_128.png"));
+
+        let gtr = kit("gtr_nismo_mfd").expect("gtr");
+        let ring = gtr
+            .sprites
+            .iter()
+            .find(|s| s.name == "tach_ring_460")
+            .expect("tach_ring_460");
+        assert_eq!(
+            ring.parts[0].to_json()["profile"].as_array().map(|p| !p.is_empty()),
+            Some(true)
+        );
+        assert!(ring.use_.contains("26 px"));
+    }
 }

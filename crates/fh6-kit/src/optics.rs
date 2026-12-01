@@ -1096,6 +1096,25 @@ impl Conductor {
         Metal::Chromium.channels()
     }
 
+    /// Gold at the channel wavelengths ([`PRIMARY_NM`]), from [`Metal::Gold`].
+    #[must_use]
+    pub fn gold() -> Self {
+        Metal::Gold.channels()
+    }
+
+    /// Evaporated aluminium at the channel wavelengths ([`PRIMARY_NM`]), from [`Metal::Aluminium`].
+    #[must_use]
+    pub fn aluminium() -> Self {
+        Metal::Aluminium.channels()
+    }
+
+    /// Hydrocarbon-carrier Fe₃O₄ ferrofluid (`φ = 0.118`) at the channel wavelengths, from
+    /// [`Metal::Ferrofluid`].
+    #[must_use]
+    pub fn ferrofluid() -> Self {
+        Metal::Ferrofluid.channels()
+    }
+
     /// The same index in every channel (a grey metal, or a value quoted at one wavelength).
     #[must_use]
     pub fn grey(n: f32, k: f32) -> Self {
@@ -1116,13 +1135,20 @@ impl Conductor {
     }
 }
 
-/// Metals with measured optical constants (`docs/specs/optics.md` §3, [S31], [S32]).
+/// Metals and absorbing media with measured optical constants (`docs/specs/optics.md` §3, [S31],
+/// [S32], [S45]–[S49]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metal {
     /// Liquid mercury at room temperature, Inagaki, Arakawa and Williams 1981 [S31].
     Mercury,
     /// Chromium, Johnson and Christy 1974 [S32].
     Chromium,
+    /// Gold, Johnson and Christy 1972 [S45].
+    Gold,
+    /// Evaporated aluminium, Rakić 1995 [S46].
+    Aluminium,
+    /// Hydrocarbon-carrier Fe₃O₄ ferrofluid (`φ = 0.118`), Maxwell–Garnett EMA [S47]–[S49].
+    Ferrofluid,
 }
 
 /// (λ µm, n, k) of liquid mercury [S31], 365 to 775 nm.
@@ -1162,6 +1188,68 @@ const CR_NK: [(f32, f32, f32); 15] = [
     (0.7560, 3.080, 3.420),
 ];
 
+/// (λ µm, n, k) of gold, Johnson & Christy, Phys. Rev. B 6, 4370 (1972) [S45], 367.9 to 821.1 nm.
+const AU_NK: [(f32, f32, f32); 16] = [
+    (0.3679, 1.480, 1.895),
+    (0.3815, 1.460, 1.933),
+    (0.3974, 1.470, 1.952),
+    (0.4133, 1.460, 1.958),
+    (0.4305, 1.450, 1.948),
+    (0.4509, 1.380, 1.914),
+    (0.4714, 1.310, 1.849),
+    (0.4959, 1.040, 1.833),
+    (0.5209, 0.620, 2.081),
+    (0.5486, 0.430, 2.455),
+    (0.5821, 0.290, 2.863),
+    (0.6168, 0.210, 3.272),
+    (0.6595, 0.140, 3.697),
+    (0.7045, 0.130, 4.103),
+    (0.7560, 0.140, 4.542),
+    (0.8211, 0.160, 5.083),
+];
+
+/// (λ µm, n, k) of evaporated aluminium, A. D. Rakić, Appl. Opt. 34, 4755 (1995) [S46], 364.7 to 794.8 nm.
+const AL_NK: [(f32, f32, f32); 12] = [
+    (0.36466, 0.39877, 4.39570),
+    (0.41328, 0.52135, 5.00080),
+    (0.44280, 0.60790, 5.36760),
+    (0.47687, 0.72780, 5.77810),
+    (0.51660, 0.87340, 6.24180),
+    (0.56357, 1.07280, 6.78390),
+    (0.61993, 1.36600, 7.40520),
+    (0.65225, 1.57240, 7.73540),
+    (0.68881, 1.83010, 8.06010),
+    (0.72932, 2.16060, 8.35650),
+    (0.77491, 2.61540, 8.49140),
+    (0.79478, 2.76750, 8.38660),
+];
+
+/// (λ µm, n, k) of hydrocarbon-carrier Fe₃O₄ ferrofluid (`φ = 0.118`, EMG 901 class) via
+/// Maxwell–Garnett EMA [S47]–[S49], 380 to 780 nm.
+const FERROFLUID_NK: [(f32, f32, f32); 21] = [
+    (0.3800, 1.5893, 0.0077),
+    (0.4000, 1.5857, 0.0050),
+    (0.4200, 1.5807, 0.0028),
+    (0.4400, 1.5751, 0.0021),
+    (0.4600, 1.5704, 0.0035),
+    (0.4800, 1.5678, 0.0053),
+    (0.5000, 1.5656, 0.0059),
+    (0.5200, 1.5633, 0.0070),
+    (0.5400, 1.5616, 0.0083),
+    (0.5600, 1.5603, 0.0094),
+    (0.5800, 1.5594, 0.0105),
+    (0.6000, 1.5588, 0.0114),
+    (0.6200, 1.5586, 0.0120),
+    (0.6400, 1.5590, 0.0120),
+    (0.6600, 1.5580, 0.0114),
+    (0.6800, 1.5572, 0.0109),
+    (0.7000, 1.5561, 0.0103),
+    (0.7200, 1.5545, 0.0100),
+    (0.7400, 1.5529, 0.0099),
+    (0.7600, 1.5510, 0.0101),
+    (0.7800, 1.5491, 0.0105),
+];
+
 impl Metal {
     /// The measured table: (λ µm, n, k) rows in rising wavelength.
     #[must_use]
@@ -1169,6 +1257,9 @@ impl Metal {
         match self {
             Self::Mercury => &HG_NK,
             Self::Chromium => &CR_NK,
+            Self::Gold => &AU_NK,
+            Self::Aluminium => &AL_NK,
+            Self::Ferrofluid => &FERROFLUID_NK,
         }
     }
 
@@ -1358,6 +1449,359 @@ pub fn standing_waves(waves: &crate::paint::StandingWaves, p: Vec2) -> WaveSampl
         gradient: grad * ease + radial * (zeta * d_ease),
         hessian: hess,
     }
+}
+
+// ------------------------------------------------ Schwarzschild lensing & Keplerian shear (§12.3)
+
+/// 16-point Gauss–Legendre positive nodes and weights on `[-1, 1]`.
+const GL16_HALF: [(f64, f64); 8] = [
+    (0.095_012_509_837_637_44, 0.189_450_610_455_068_5),
+    (0.281_603_550_779_258_9, 0.182_603_415_044_923_58),
+    (0.458_016_777_657_227_4, 0.169_156_519_395_002_54),
+    (0.617_876_244_402_643_8, 0.149_595_988_816_576_73),
+    (0.755_404_408_355_003, 0.124_628_971_255_533_87),
+    (0.865_631_202_387_831_8, 0.095_158_511_682_492_78),
+    (0.944_575_023_073_232_6, 0.062_253_523_938_647_89),
+    (0.989_400_934_991_649_9, 0.027_152_459_411_754_095),
+];
+
+fn gl16_panel(a: f64, b: f64, f: impl Fn(f64) -> f64) -> f64 {
+    let mid = 0.5 * (a + b);
+    let half = 0.5 * (b - a);
+    let mut sum = 0.0;
+    for &(x, w) in &GL16_HALF {
+        let dx = half * x;
+        sum += w * (f(mid - dx) + f(mid + dx));
+    }
+    sum * half
+}
+
+/// Composite 16-point Gauss–Legendre on `[0, 1]`, clustered near `0` where turning-point
+/// integrals peak in the strong field.
+fn gl_unit_clustered(f: impl Fn(f64) -> f64) -> f64 {
+    gl16_panel(0.0, 0.01, &f) + gl16_panel(0.01, 0.1, &f) + gl16_panel(0.1, 1.0, &f)
+}
+
+/// Critical photon-sphere impact parameter in Schwarzschild radii `r_s`:
+/// `b_c / r_s = 3 √3 / 2 ≈ 2.598076` (`docs/specs/optics.md` §12.3).
+#[must_use]
+pub fn schwarzschild_critical_impact() -> f64 {
+    1.5 * 3.0_f64.sqrt()
+}
+
+/// Periapsis `u0 = r_s / r_min` in `(0, 2/3)` solving `u0² (1 − u0) = 1 / b²` for a turning
+/// null geodesic with impact parameter `b_rs = b / r_s > b_c / r_s`. Returns `None` for plunge
+/// rays (`b_rs ≤ b_c / r_s`).
+#[must_use]
+pub fn schwarzschild_periapsis(b_rs: f64) -> Option<f64> {
+    let bc = schwarzschild_critical_impact();
+    if !(b_rs.is_finite() && b_rs > bc) {
+        return None;
+    }
+    let inv_b2 = 1.0 / (b_rs * b_rs);
+    let mut lo = 0.0_f64;
+    let mut hi = 2.0 / 3.0;
+    for _ in 0..64 {
+        let mid = 0.5 * (lo + hi);
+        if mid * mid * (1.0 - mid) < inv_b2 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Some(0.5 * (lo + hi))
+}
+
+/// Half the total orbital sweep `∫₀^{u0} du / √(1/b² − u²(1 − u))` using `u = u0(1 − t²)` to
+/// cancel the turning-point square-root singularity cleanly.
+fn schwarzschild_half_orbit(u0: f64) -> f64 {
+    let two_sqrt_u0 = 2.0 * u0.sqrt();
+    gl_unit_clustered(|t| {
+        let u = u0 * (1.0 - t * t);
+        let denom = ((u0 + u) - (u0 * u0 + u0 * u + u * u)).max(1e-30);
+        two_sqrt_u0 / denom.sqrt()
+    })
+}
+
+/// Total gravitational deflection angle `α(b)` (radians) of a Schwarzschild null geodesic with
+/// impact parameter `b_rs = b / r_s > b_c / r_s` (`docs/specs/optics.md` §12.3).
+#[must_use]
+pub fn schwarzschild_deflection(b_rs: f64) -> Option<f64> {
+    let u0 = schwarzschild_periapsis(b_rs)?;
+    Some(2.0 * schwarzschild_half_orbit(u0) - core::f64::consts::PI)
+}
+
+/// Turning impact parameter `b_turn(r) = r / √(1 − r_s / r)` in units of `r_s` for `r_rs > 1`.
+#[must_use]
+pub fn schwarzschild_turning_impact(r_rs: f64) -> Option<f64> {
+    if !(r_rs.is_finite() && r_rs > 1.0) {
+        return None;
+    }
+    Some(r_rs / (1.0 - 1.0 / r_rs).sqrt())
+}
+
+/// Sweep `∫₀^{1/r} du / √(1/b² − u²(1 − u))` for a direct (non-turning) ray with `b ≤ b_turn(r)`.
+#[must_use]
+pub fn schwarzschild_direct_sweep(b_rs: f64, r_rs: f64) -> Option<f64> {
+    let b_turn = schwarzschild_turning_impact(r_rs)?;
+    if !(b_rs.is_finite() && b_rs >= 0.0 && b_rs <= b_turn + 1e-12) {
+        return None;
+    }
+    if b_rs == 0.0 {
+        return Some(0.0);
+    }
+    let ur = 1.0 / r_rs;
+    let delta_inv_b2 = (1.0 / (b_rs * b_rs) - 1.0 / (b_turn * b_turn)).max(0.0) / ur;
+    let two_sqrt_ur = 2.0 * ur.sqrt();
+    Some(gl_unit_clustered(|t| {
+        let t2 = t * t;
+        let u = ur * (1.0 - t2);
+        let poly = (ur + u) - (ur * ur + ur * u + u * u);
+        let rad = (delta_inv_b2 + t2 * poly).max(1e-30);
+        two_sqrt_ur * t / rad.sqrt()
+    }))
+}
+
+/// Solves for the impact parameter `b / r_s` of a ray emitted at disk radius `r_rs = r / r_s`
+/// (`r_rs ≥ 1.5`) whose orbital sweep angle from emitter to distant observer is `psi` radians
+/// (`psi ≥ 0`). Automatically branches between direct rays (`psi ≤ psi_turn`) and turning rays
+/// (`psi > psi_turn`).
+#[must_use]
+pub fn schwarzschild_impact_for_sweep(r_rs: f64, psi: f64) -> Option<f64> {
+    if !(r_rs.is_finite() && r_rs >= 1.5 && psi.is_finite() && psi >= 0.0) {
+        return None;
+    }
+    if psi == 0.0 {
+        return Some(0.0);
+    }
+    let b_turn = schwarzschild_turning_impact(r_rs)?;
+    let psi_turn = schwarzschild_direct_sweep(b_turn, r_rs)?;
+    if psi <= psi_turn {
+        let mut lo = 0.0_f64;
+        let mut hi = b_turn;
+        for _ in 0..56 {
+            let mid = 0.5 * (lo + hi);
+            let val = schwarzschild_direct_sweep(mid, r_rs).unwrap_or(psi_turn);
+            if val < psi {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some(0.5 * (lo + hi))
+    } else {
+        let bc = schwarzschild_critical_impact();
+        let mut lo = bc * (1.0 + 1e-12);
+        let mut hi = b_turn;
+        for _ in 0..56 {
+            let mid = 0.5 * (lo + hi);
+            let u0 = match schwarzschild_periapsis(mid) {
+                Some(u) => u,
+                None => {
+                    lo = mid;
+                    continue;
+                }
+            };
+            let direct = schwarzschild_direct_sweep(mid, r_rs).unwrap_or(0.0);
+            let val = 2.0 * schwarzschild_half_orbit(u0) - direct;
+            if val > psi {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some(0.5 * (lo + hi))
+    }
+}
+
+/// Primary and secondary image impact parameters `(b_primary / r_s, b_secondary / r_s)` for an
+/// accretion-disk point at `r_rs = r / r_s` and sky deflection angle `psi` radians (`[0, 2π]`).
+#[must_use]
+pub fn schwarzschild_image_impacts(r_rs: f64, psi: f64) -> Option<(f64, f64)> {
+    let tau = core::f64::consts::TAU;
+    let p = psi.rem_euclid(tau);
+    let primary = schwarzschild_impact_for_sweep(r_rs, p)?;
+    let secondary = schwarzschild_impact_for_sweep(r_rs, (tau - p).max(0.0))?;
+    Some((primary, secondary))
+}
+
+/// Dimensionless Keplerian orbital angular velocity relative to the ISCO (`r = 3 r_s`):
+/// `Ω(r) / Ω_ISCO = (r / 3 r_s)^(-3/2)` (`docs/specs/optics.md` §12.3).
+#[must_use]
+pub fn keplerian_angular_velocity_ratio(r_rs: f64) -> f64 {
+    if r_rs.is_finite() && r_rs > 0.0 {
+        (r_rs / 3.0).powf(-1.5)
+    } else {
+        0.0
+    }
+}
+
+// ------------------------------------------------- Young–Laplace sessile macrodrop ODE (§12.4)
+
+/// Result of integrating the axisymmetric Young–Laplace meridian ODE from apex to contact angle.
+#[derive(Debug, Clone, PartialEq)]
+pub struct YoungLaplaceDrop {
+    /// Wetted base radius in the chosen length scale (`R_0` for [`young_laplace_bond`], `ℓ_c` for
+    /// [`young_laplace_capillary`]).
+    pub x_base: f64,
+    /// Apex height above the substrate in the same length scale.
+    pub height: f64,
+    /// Normalized drop height `h(s) / height` sampled uniformly in distance inwards from the rim
+    /// `0..=x_base` (`0.0` at the rim, `1.0` at the apex).
+    pub profile_from_rim: Vec<f64>,
+}
+
+fn yl_rhs(x: f64, z: f64, phi: f64, kappa0: f64, bo_or_one: f64) -> (f64, f64, f64) {
+    let (sp, cp) = phi.sin_cos();
+    let dphi = if x > 1e-12 {
+        kappa0 + bo_or_one * z - sp / x
+    } else {
+        0.5 * kappa0
+    };
+    (cp, sp, dphi)
+}
+
+fn yl_rk4_step(x: f64, z: f64, phi: f64, ds: f64, kappa0: f64, bo_or_one: f64) -> (f64, f64, f64) {
+    let (k1x, k1z, k1p) = yl_rhs(x, z, phi, kappa0, bo_or_one);
+    let (k2x, k2z, k2p) = yl_rhs(
+        x + 0.5 * ds * k1x,
+        z + 0.5 * ds * k1z,
+        phi + 0.5 * ds * k1p,
+        kappa0,
+        bo_or_one,
+    );
+    let (k3x, k3z, k3p) = yl_rhs(
+        x + 0.5 * ds * k2x,
+        z + 0.5 * ds * k2z,
+        phi + 0.5 * ds * k2p,
+        kappa0,
+        bo_or_one,
+    );
+    let (k4x, k4z, k4p) = yl_rhs(x + ds * k3x, z + ds * k3z, phi + ds * k3p, kappa0, bo_or_one);
+    (
+        x + (ds / 6.0) * (k1x + 2.0 * k2x + 2.0 * k3x + k4x),
+        z + (ds / 6.0) * (k1z + 2.0 * k2z + 2.0 * k3z + k4z),
+        phi + (ds / 6.0) * (k1p + 2.0 * k2p + 2.0 * k3p + k4p),
+    )
+}
+
+fn integrate_young_laplace(kappa0: f64, bo_or_one: f64, contact_rad: f64, samples: usize) -> Option<YoungLaplaceDrop> {
+    if !(kappa0.is_finite()
+        && kappa0 >= 0.0
+        && bo_or_one.is_finite()
+        && bo_or_one >= 0.0
+        && contact_rad.is_finite()
+        && contact_rad > 1e-4
+        && contact_rad < core::f64::consts::PI)
+    {
+        return None;
+    }
+    let s0 = 1e-6_f64;
+    let mut x = s0;
+    let mut z = 0.25 * kappa0 * s0 * s0;
+    let mut phi = 0.5 * kappa0 * s0;
+    let mut s = s0;
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    if samples > 0 {
+        pts.push((0.0, 0.0));
+        pts.push((x, z));
+    }
+    // For ultra-flat puddles (kappa0 -> 0), integrate past the initial flat plateau where phi stays
+    // tiny until capillary rise curves the rim up to contact_rad.
+    let max_steps = 250_000_usize;
+    for step in 0..max_steps {
+        let ds = if s < 1e-2 {
+            1e-5
+        } else if phi < 0.05 && kappa0 < 0.05 {
+            2e-3
+        } else {
+            1e-3
+        };
+        let (nx, nz, nphi) = yl_rk4_step(x, z, phi, ds, kappa0, bo_or_one);
+        if nphi >= contact_rad {
+            // Refine the final step to hit phi == contact_rad accurately.
+            let mut lo = 0.0_f64;
+            let mut hi = ds;
+            for _ in 0..36 {
+                let mid = 0.5 * (lo + hi);
+                let (_, _, mp) = yl_rk4_step(x, z, phi, mid, kappa0, bo_or_one);
+                if mp < contact_rad {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let (fx, fz, _) = yl_rk4_step(x, z, phi, 0.5 * (lo + hi), kappa0, bo_or_one);
+            x = fx;
+            z = fz;
+            if samples > 0 {
+                pts.push((x, z));
+            }
+            break;
+        }
+        x = nx;
+        z = nz;
+        phi = nphi;
+        s += ds;
+        if samples > 0 && (step % 4 == 0 || phi > 0.2) {
+            pts.push((x, z));
+        }
+        if step + 1 == max_steps {
+            return None;
+        }
+    }
+    let x_base = x;
+    let height = z;
+    let mut profile_from_rim = Vec::new();
+    if samples > 0 && x_base > 0.0 && height > 0.0 {
+        profile_from_rim.reserve(samples);
+        // Walk pts (x monotonically increasing for contact_rad <= pi/2) to sample h(r) = height - z(r).
+        // `s_in` is distance inwards from the rim in [0, x_base]: r = x_base - s_in.
+        let denom = (samples - 1).max(1) as f64;
+        for i in 0..samples {
+            let s_in = (i as f64 / denom) * x_base;
+            let r = (x_base - s_in).clamp(0.0, x_base);
+            // Locate bracketing x in pts (binary search handles non-monotonic overhangs too).
+            let pos = pts.partition_point(|&(px, _)| px < r);
+            let idx = pos.min(pts.len() - 1);
+            let z_at_r = if idx == 0 {
+                pts[0].1
+            } else {
+                let (x0, z0) = pts[idx - 1];
+                let (x1, z1) = pts[idx];
+                let t = if (x1 - x0).abs() > 1e-15 {
+                    ((r - x0) / (x1 - x0)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                z0 + (z1 - z0) * t
+            };
+            let _ = idx;
+            profile_from_rim.push(((height - z_at_r) / height).clamp(0.0, 1.0));
+        }
+    }
+    Some(YoungLaplaceDrop {
+        x_base,
+        height,
+        profile_from_rim,
+    })
+}
+
+/// Solves the Young–Laplace sessile drop ODE in apex-radius units (`R_0 = 1`, `dφ/ds = 2 + Bo z −
+/// sin φ / x`) up to equilibrium contact angle `contact_rad` (radians, `0 < θ_c < π`), optionally
+/// sampling `samples` points of the normalized profile `h / h_0` inwards from the rim
+/// (`docs/specs/optics.md` §12.4).
+#[must_use]
+pub fn young_laplace_bond(bo: f64, contact_rad: f64, samples: usize) -> Option<YoungLaplaceDrop> {
+    integrate_young_laplace(2.0, bo, contact_rad, samples)
+}
+
+/// Solves the Young–Laplace sessile drop ODE in capillary-length units (`ℓ_c = 1`, `dφ/ds =
+/// κ₀ + z − sin φ / x`), staying nonsingular for gravity-flattened puddles as `κ₀ = 2 / √Bo → 0`
+/// (`docs/specs/optics.md` §12.4).
+#[must_use]
+pub fn young_laplace_capillary(kappa0: f64, contact_rad: f64, samples: usize) -> Option<YoungLaplaceDrop> {
+    integrate_young_laplace(kappa0, 1.0, contact_rad, samples)
 }
 
 #[cfg(test)]
@@ -2518,7 +2962,13 @@ mod tests {
         let (n, k) = Metal::Mercury.index(0.5 * (516.6 + 563.6));
         close(n, 0.5 * (1.383 + 1.621), 1e-5, "midpoint n");
         close(k, 0.5 * (4.406 + 4.750), 1e-5, "midpoint k");
-        for m in [Metal::Mercury, Metal::Chromium] {
+        for m in [
+            Metal::Mercury,
+            Metal::Chromium,
+            Metal::Gold,
+            Metal::Aluminium,
+            Metal::Ferrofluid,
+        ] {
             assert!(m.table().windows(2).all(|w| w[0].0 < w[1].0), "rising wavelength");
         }
         // Chromium reflects 55-56% face-on at the three channels.
@@ -2644,5 +3094,163 @@ mod tests {
             "one frame's streak",
         );
         close(moving_lens_image_velocity(1.0, v), 0.0, 0.0, "no lens, no streak");
+    }
+
+    #[test]
+    fn gold_aluminium_and_ferrofluid_constants_and_limits() {
+        // Gold (Johnson & Christy 1972 [S45]) at 611, 549, 464 nm.
+        let au = Conductor::gold();
+        let au_r0 = au.reflectance(1.0);
+        close(au_r0[0], 0.92402, 5e-4, "Au R0(611)");
+        close(au_r0[1], 0.78825, 5e-4, "Au R0(549)");
+        close(au_r0[2], 0.40387, 5e-4, "Au R0(464)");
+        assert!(au_r0[0] > au_r0[1] && au_r0[1] > au_r0[2], "Au R > G > B: {au_r0:?}");
+        let (n650, k650) = Metal::Gold.index(650.0);
+        let (n550, k550) = Metal::Gold.index(550.0);
+        let (n464, k464) = Metal::Gold.index(464.0);
+        assert!(
+            conductor_normal_reflectance(n650, k650) > conductor_normal_reflectance(n550, k550)
+                && conductor_normal_reflectance(n550, k550) > conductor_normal_reflectance(n464, k464)
+        );
+        for r in au.reflectance(0.0) {
+            close(r, 1.0, 1e-6, "Au grazing");
+        }
+        for r in au.reflectance(1e-4) {
+            assert!(r > 0.99, "Au grazing cos=1e-4: {r}");
+        }
+
+        // Aluminium (Rakić 1995 [S46]): high achromatic reflectance ~0.91-0.92.
+        let al = Conductor::aluminium();
+        let al_r0 = al.reflectance(1.0);
+        close(al_r0[0], 0.91019, 5e-4, "Al R0(611)");
+        close(al_r0[1], 0.91542, 5e-4, "Al R0(549)");
+        close(al_r0[2], 0.92075, 5e-4, "Al R0(464)");
+        let spread = al_r0.iter().copied().fold(f32::MIN, f32::max) - al_r0.iter().copied().fold(f32::MAX, f32::min);
+        assert!(spread < 0.02, "Al is achromatic: {al_r0:?}");
+        for r in al.reflectance(0.0) {
+            close(r, 1.0, 1e-6, "Al grazing");
+        }
+        for r in al.reflectance(1e-4) {
+            assert!(r > 0.99, "Al grazing cos=1e-4: {r}");
+        }
+
+        // Ferrofluid (Maxwell-Garnett EMA, phi = 0.118 [S47]-[S49]): ~4.8% normal, -> 1 at grazing.
+        let ff = Conductor::ferrofluid();
+        let ff_r0 = ff.reflectance(1.0);
+        close(ff_r0[0], 0.04770, 5e-4, "Ferrofluid R0(611)");
+        close(ff_r0[1], 0.04800, 5e-4, "Ferrofluid R0(549)");
+        close(ff_r0[2], 0.04918, 5e-4, "Ferrofluid R0(464)");
+        for r in ff.reflectance(0.0) {
+            close(r, 1.0, 1e-6, "Ferrofluid grazing");
+        }
+        for r in ff.reflectance(1e-4) {
+            assert!(r > 0.99, "Ferrofluid grazing cos=1e-4: {r}");
+        }
+    }
+
+    #[test]
+    fn schwarzschild_deflection_and_keplerian_shear() {
+        let bc = schwarzschild_critical_impact();
+        close64(bc, 2.598_076_2, 1e-6, "critical impact b_c / r_s");
+        assert!(schwarzschild_periapsis(bc).is_none());
+        assert!(schwarzschild_deflection(2.5).is_none());
+
+        close64(
+            schwarzschild_deflection(100.0).unwrap_or(0.0),
+            0.020_300,
+            1e-5,
+            "alpha(100)",
+        );
+        close64(
+            schwarzschild_deflection(50.0).unwrap_or(0.0),
+            0.041_223,
+            2e-5,
+            "alpha(50)",
+        );
+        close64(
+            schwarzschild_deflection(10.0).unwrap_or(0.0),
+            0.236_136,
+            1e-4,
+            "alpha(10)",
+        );
+        close64(
+            schwarzschild_deflection(5.0).unwrap_or(0.0),
+            0.590_396,
+            1e-4,
+            "alpha(5)",
+        );
+        close64(
+            schwarzschild_deflection(3.0).unwrap_or(0.0),
+            1.719_388,
+            1e-4,
+            "alpha(3)",
+        );
+        close64(
+            schwarzschild_deflection(2.6).unwrap_or(0.0),
+            6.810_372,
+            1e-3,
+            "alpha(2.6)",
+        );
+
+        // Bozza (2002) strong-field logarithmic asymptote: alpha + ln(b/b_c - 1) -> -0.4002.
+        let eps = 1e-5_f64;
+        let b_strong = bc * (1.0 + eps);
+        let alpha_strong = schwarzschild_deflection(b_strong).unwrap_or(0.0);
+        close64(alpha_strong + eps.ln(), -0.4002, 1e-3, "strong-field asymptote");
+
+        // Luminet i = 78 deg image impact parameters at ISCO (3 r_s) and 12 r_s.
+        let inc = 78.0_f64.to_radians();
+        let (top_3, bot_sec_3) =
+            schwarzschild_image_impacts(3.0, core::f64::consts::FRAC_PI_2 + inc).unwrap_or((0.0, 0.0));
+        let (bot_3, top_sec_3) =
+            schwarzschild_image_impacts(3.0, core::f64::consts::FRAC_PI_2 - inc).unwrap_or((0.0, 0.0));
+        close64(top_3, 3.3538, 2e-3, "r=3 top_primary");
+        close64(bot_3, 0.6249, 2e-3, "r=3 bottom_primary");
+        close64(top_sec_3, 2.6336, 2e-3, "r=3 top_secondary");
+        close64(bot_sec_3, 3.1355, 2e-3, "r=3 bottom_secondary");
+
+        let (top_12, bot_sec_12) =
+            schwarzschild_image_impacts(12.0, core::f64::consts::FRAC_PI_2 + inc).unwrap_or((0.0, 0.0));
+        let (bot_12, top_sec_12) =
+            schwarzschild_image_impacts(12.0, core::f64::consts::FRAC_PI_2 - inc).unwrap_or((0.0, 0.0));
+        close64(top_12, 6.7526, 2e-3, "r=12 top_primary");
+        close64(bot_12, 2.4961, 2e-3, "r=12 bottom_primary");
+        close64(top_sec_12, 2.6772, 2e-3, "r=12 top_secondary");
+        close64(bot_sec_12, 4.8304, 2e-3, "r=12 bottom_secondary");
+
+        // Keplerian shear: Omega(12 r_s) / Omega(3 r_s) = 1/8 = 0.125.
+        close64(keplerian_angular_velocity_ratio(3.0), 1.0, 1e-12, "ISCO ratio");
+        close64(
+            keplerian_angular_velocity_ratio(6.0),
+            1.0 / 8.0_f64.sqrt(),
+            1e-6,
+            "6 r_s ratio",
+        );
+        close64(keplerian_angular_velocity_ratio(12.0), 0.125, 1e-12, "12 r_s ratio");
+    }
+
+    #[test]
+    fn young_laplace_sessile_drop_limits() {
+        let ninety = core::f64::consts::FRAC_PI_2;
+        // Spherical-cap limit Bo -> 0.
+        let tiny = young_laplace_bond(1e-4, ninety, 0).expect("Bo = 1e-4");
+        close64(tiny.x_base, 0.999_98, 1e-4, "Bo=1e-4 x_base/R0");
+        close64(tiny.height, 0.999_96, 1e-4, "Bo=1e-4 h/R0");
+
+        let bo1 = young_laplace_bond(1.0, ninety, 64).expect("Bo = 1.0");
+        close64(bo1.x_base, 0.885_29, 5e-4, "Bo=1.0 x_base/R0");
+        close64(bo1.height, 0.766_71, 5e-4, "Bo=1.0 h/R0");
+        close64(bo1.profile_from_rim[0], 0.0, 1e-9, "rim height is 0");
+        close64(bo1.profile_from_rim[63], 1.0, 1e-9, "apex height is 1");
+        assert!(bo1.profile_from_rim.windows(2).all(|w| w[1] >= w[0]), "monotone inward");
+
+        let bo10 = young_laplace_bond(10.0, ninety, 0).expect("Bo = 10.0");
+        close64(bo10.x_base, 0.608_08, 5e-4, "Bo=10.0 x_base/R0");
+        close64(bo10.height, 0.390_74, 5e-4, "Bo=10.0 h/R0");
+
+        // Gravity-flattened 3D axisymmetric puddle asymptote (kappa0 = 1e-8 -> h/l_c -> sqrt(2)).
+        let puddle = young_laplace_capillary(1e-8, ninety, 0).expect("kappa0 = 1e-8");
+        close64(puddle.x_base, 20.792, 5e-2, "kappa0=1e-8 x_base/l_c");
+        close64(puddle.height, 1.444_24, 5e-3, "kappa0=1e-8 h/l_c");
     }
 }
