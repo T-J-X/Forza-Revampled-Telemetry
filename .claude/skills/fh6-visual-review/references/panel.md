@@ -6,7 +6,23 @@ TJS, 2026-11-28: "where is the 6 review panel gone for every dash so I don't nee
 
 ## Who
 
-Six fresh-context reviewers, one for each lead in `program/phases/07-cluster-factory/AGENTS.md`, and then one checker: seven agents in all, which root `SKILLS.md` section 6 pre-approves. Start the six at once, as six parallel Agent calls in one message (`general-purpose`), or as one Workflow where the session has the opt-in. Each one sees the dash's files and the rules: this is an expert panel, not the blind read (the `cold-reviewer` stays the one blind reviewer).
+Six fresh-context reviewers, one for each lead in `program/phases/07-cluster-factory/AGENTS.md`, and then one checker: seven agents in all, which root `SKILLS.md` section 6 pre-approves. Start the six at once, as six parallel Agent calls in one message, or as one Workflow where the session has the opt-in. Each one sees the dash's files and the rules: this is an expert panel, not the blind read (the `cold-reviewer` stays the one blind reviewer).
+
+Every seat is a project agent in `.claude/agents/`, with the expert's background, mandate and working rules built in (TJX, 2026-11-28: a much better HMI expert, a software designer of 20 years at Apple, Mercedes and Tesla, and a senior Rust engineer, so that the design reviews happen; "you are a design staff of 6 or should be, better skills and context"). Start each seat with its `subagent_type` and the brief below:
+
+| # | Seat | `subagent_type` |
+|---|---|---|
+| 1 | Design director | `hmi-design-director` |
+| 2 | HMI/UX | `hmi-ux-lead` |
+| 3 | Research scout | `research-scout-lead` |
+| 4 | Technical artist | `tech-artist-lead` |
+| 5 | Rust systems and graphics | `rust-systems-lead` |
+| 6 | QA | `qa-release-lead` |
+| — | Checker | `review-panel-checker` |
+
+Each agent reads `panel-context.md` (in this folder) first: the seat briefing with the product, the bar, TJX's past verdicts and the project's known failure modes. A session that started before those agents were added may not list them: then use `general-purpose` with the agent file's text and `panel-context.md` above the brief.
+
+The panel is enforced in code: `cargo test -p fh6-clusters --test review_panel_gate` (part of `cargo test --workspace`, so of the merge gate in `AGENTS.md` rule 16 step 3) fails for every dash that is finished by the Done rule and whose `HANDOVER.md` has a "Closing review" section but no "Review panel" section naming the six reviewers (design director, HMI/UX, research scout, technical artist, Rust systems, QA) and the checker. Write each reviewer's full name in that section. Only the four dashes that merged before the panel existed are exempt, and that list only shrinks.
 
 | # | Reviewer | Looks at | Answers | Loads |
 |---|---|---|---|---|

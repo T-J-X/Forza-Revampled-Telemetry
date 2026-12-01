@@ -118,15 +118,15 @@ One thread per dash, at most 8 at once (TJX, 2026-11-28, raised from 4 to 6, the
 | 6 | 19 | ★ [`RetroCyber`](../../../crates/fh6-clusters/src/clusters/retro_cyber/) | Retro | recreation | Sci-Fi | cockpit+hood | ✅ |
 | 7 | 27 | ★ [`KineticLiquidMetal`](../../../crates/fh6-clusters/src/clusters/kinetic_liquid_metal/) | Psychedelic | concept | Fluid / Generative | cockpit | ◐ |
 | 8 | 4 | [`AmgMbuxSuperscreen`](../../../crates/fh6-clusters/src/clusters/amg_mbux_superscreen/) (wide glass panel) | Supercar | recreation | Modern Digital 2027 | cockpit | ◐ |
-| 9 | 13 | [`ValkyrieLmp1`](../../../crates/fh6-clusters/src/clusters/valkyrie_lmp1/) | Hypercar | recreation | Race Dash | cockpit+hood | ◐ |
-| 10 | 2 | [`VisionSpatialGlass`](../../../crates/fh6-clusters/src/clusters/vision_spatial_glass/) | Apple Vision | concept | Liquid Glass | cockpit | ◐ |
+| 9 | 13 | [`ValkyrieLmp1`](../../../crates/fh6-clusters/src/clusters/valkyrie_lmp1/) | Hypercar | recreation | Race Dash | cockpit+hood | ✅ |
+| 10 | 2 | [`VisionSpatialGlass`](../../../crates/fh6-clusters/src/clusters/vision_spatial_glass/) | Apple Vision | concept | Liquid Glass | cockpit | ✅ |
 | 11 | 49 | `AmgMbuxSupersport` (round rev counter) | Supercar | recreation | Modern Digital 2027 | cockpit | ◐ |
 | 12 | 50 | `SkylineR34Mfd` | Retro | inspired | Classic Analog | cockpit | ◐ |
 | 13 | 5 | [`DriftGlass`](../../../crates/fh6-clusters/src/clusters/drift_glass/) | Motorsport | concept | Modern Digital 2027 | cockpit | ◐ |
-| 14 | 28 | [`CymaticResonanceField`](../../../crates/fh6-clusters/src/clusters/cymatic_resonance_field/) | Psychedelic | concept | Fluid / Generative | cockpit+hood | ☐ |
-| 15 | 51 | `VisionPetals` | Abstract | concept | Liquid Glass | cockpit | ☐ |
-| 16 | 52 | `AmgOneF1` (F1 shift lights) | Hypercar | recreation | Race Dash | cockpit | ☐ |
-| 17 | 31 | [`VernierLoupe`](../../../crates/fh6-clusters/src/clusters/vernier_loupe/) | Liquid Glass | concept | Liquid Glass | cockpit+hood | ☐ |
+| 14 | 28 | [`CymaticResonanceField`](../../../crates/fh6-clusters/src/clusters/cymatic_resonance_field/) | Psychedelic | concept | Fluid / Generative | cockpit+hood | ◐ |
+| 15 | 51 | `VisionPetals` | Abstract | concept | Liquid Glass | cockpit | ◐ |
+| 16 | 52 | `AmgOneF1` (F1 shift lights) | Hypercar | recreation | Race Dash | cockpit | ◐ |
+| 17 | 31 | [`VernierLoupe`](../../../crates/fh6-clusters/src/clusters/vernier_loupe/) | Liquid Glass | concept | Liquid Glass | cockpit+hood | ◐ |
 | 18 | 53 | `CarplayIsland` | Apple Vision | inspired | Liquid Glass | cockpit | ☐ |
 | 19 | 22 | [`ChronoEventHorizon`](../../../crates/fh6-clusters/src/clusters/chrono_event_horizon/) | Sci-Fi | concept | Sci-Fi | cockpit | ☐ |
 | 20 | 54 | `Gt3RsApogee` | Supercar | inspired | Classic Analog | cockpit | ☐ |
@@ -255,7 +255,7 @@ TJS, 2026-11-28: "Do this more so also for dashes not made yet", "if each has it
 | 72 | `HyperbolicTiles` | [`RESEARCH.md`](../../../crates/fh6-clusters/src/clusters/hyperbolic_tiles/RESEARCH.md) | [`hyperbolic_tiles\references\`](https://drive.google.com/drive/folders/1im9h1NP06YTtvqwkeb7VSeWnhv2NFANO) with `SOURCES.md` | written |
 
 ## The auto-chain
-TJX, 2026-11-28: "when one is fully finished, reviewed, accepted by github, start the next in the chain". Up to 12 dashes are built at once (TJX, 2026-11-29: "Yes, raise to 12", after "get dashes churning"; raised from 8, and before that from 6 and 4), and a free slot is never left idle. TJX, same day: "but you neeed all your review and nmonitoring to be fucking perfect", so a slot is filled only while the PC can still run every review in full: when memory, disk or CPU would make reviews queue or get thinner, the coordinator starts fewer and tells TJX why. New dash threads build with `CARGO_BUILD_JOBS=4` and a `CARGO_TARGET_DIR` on a disk with room (E: when C: is low).
+TJX, 2026-11-28: "when one is fully finished, reviewed, accepted by github, start the next in the chain". Up to 12 dashes are built at once (TJX, 2026-11-29: "Yes, raise to 12", after "get dashes churning"; raised from 8, and before that from 6 and 4), and a free slot is never left idle. **Running chats are capped at 3 for now** (TJX, 2026-11-29: "Pace, 3 at once"): 12 at once used a whole 5-hour Claude usage window in about 30 minutes and more than half the weekly allowance in a day. Up to 12 dashes may hold a slot, but only 3 dash chats work at a time; the rest stay paused, and the coordinator resumes the next paused dash when a running one merges. TJX, same day: "but you neeed all your review and nmonitoring to be fucking perfect", so a slot is filled only while the PC can still run every review in full: when memory, disk or CPU would make reviews queue or get thinner, the coordinator starts fewer and tells TJX why. New dash threads build with `CARGO_BUILD_JOBS=4` and a `CARGO_TARGET_DIR` on a disk with room (E: when C: is low).
 
 ### Who does what
 - **The dash chain decides which dash starts next, and nobody else does.** It is a scheduled task named `Dash chain` that runs every hour in the chain thread (the project thread "Plan dash categories and auto-chain"). A `MERGED` message sent to that thread runs it at once, so a slot is refilled within minutes of a merge and the hourly run only catches what was missed.

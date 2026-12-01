@@ -205,6 +205,17 @@ impl Ssh {
         ))
     }
 
+    /// Runs OpenSSH to the pod with this lane's key and host-key file, the terminal attached:
+    /// `options` go before the target (such as `-N -R 1080` for a reverse SOCKS forward), and
+    /// `remote`, when not empty, is the command for the pod. Returns ssh's exit code.
+    pub fn attached(&self, options: &[String], remote: &[String]) -> Result<i32> {
+        let mut cmd = Command::new(program("ssh"));
+        cmd.args(self.options()).arg("-p").arg(self.port.to_string());
+        cmd.args(options).arg(self.target()).args(remote);
+        let status = cmd.status().map_err(|e| tool_err("ssh", e.to_string()))?;
+        Ok(status.code().unwrap_or(255))
+    }
+
     /// True when the pod's sshd answers and accepts the key.
     #[must_use]
     pub fn reachable(&self) -> bool {
