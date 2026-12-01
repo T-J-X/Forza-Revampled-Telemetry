@@ -57,7 +57,7 @@ Vet the opal frost and the hardware plates at 1:1 (`KPR8`) and in a 3× macro (`
 ### 7. Verify
 Render on the RTX card under `gpu.lock`; `glance`, `flash --frames 30-41`, `motion`, `static`, `stretch`; goldens on lavapipe in WSL, checked twice; live bench against a scaffold dash and parked and dimmed; `dash_gates`.
 - Done when: GPU p99 under 0.5 ms active and dimmed, only the lamps flash, idle still, static parts at or under 0.20, goldens byte-identical twice, the dash adds at most 0.3 ms CPU p50.
-- Done: yes in part (2026-12-01): render, glance, flash, motion, static, stretch, goldens twice and the live bench done (HANDOVER.md, "Live bench"); `dash_gates` passed after the merge; the final workspace gate runs at the merge
+- Done: no (2026-12-01, in part: render, glance, flash, motion, static, stretch, goldens twice and the live bench done (HANDOVER.md, "Live bench"); `dash_gates` passed after the merge; the final workspace gate runs at the merge)
 
 ### 8. Product page and handover
 `mockups/FaradayMandala/index.html`; the handover from the template with the before and after pair, perf, assets, masters, the departures (RESEARCH.md §6, the board's Ø406 dish and flanking gear, the Saira gear) and "my calls".
