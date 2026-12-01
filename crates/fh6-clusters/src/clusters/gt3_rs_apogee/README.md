@@ -33,3 +33,14 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt3RsApogee --stats
   - The attitude ball is R 118 at (1440, 1830), in a cage and roll ring out to R 148 with 30° figures; yaw rate sits on a 220×10 strip at y 2004; the logo zone is 150×34 at (1365, 2036).
   - The transfer plot is at (2400, 1830): the next orbit at r₂ 140, with r₁ = 140 ÷ q.
 - The shift assistant: the 100-rpm ticks from the gear's landing rpm up to the current rpm light up (#F5C84A with a glow). Below the landing rpm they stay a dim ochre track: dark until useful.
+- **Round v3 (2026-12-01, after orch-reviewers' v2 findings):** image shapes on the page: `01` `ea437936-1e91-8099-8009-080106673f0b`, `02` `…0801076fcacd`, `03` `…0801087815c2`, `04` `…0801097d216e`. Renders and the generator are in `D:\FH6\dashes\gt3_rs_apogee\boards\v3\`. Changes from v2:
+  - **Face:** the 992.1 RS face (5 at 12, 24° per 1,000, red bars at 9 and 10 at the lower right), with white Saira Condensed numerals. The two numerals nearest the rpm light up; the rest are static at about 0.2 luminance.
+  - **Ticks:** the 100-rpm track is always in the car's yellow #DBBE49 at a low level. The shift assistant lights it brighter from the landing rpm.
+  - **Shift index:** an index on the pod at the shift rpm, the apogee of each pull.
+  - **Craft:** a 48 px sprite with a black keyline, and a dim flown arc from 0 rpm.
+  - **Logo:** the logo zone and the car's "1/min × 1000" sit in the lower dead zone.
+  - **Docking strip:** dark until the shift point, then a blue capture of lens caps that each have a core and a rim, kept inside the envelope.
+  - **Ball:** a projected FDAI ball, with foreshortened meridians, 30° figures, red pole caps reachable at any pitch, three yellow needles (lateral G, longitudinal G, yaw rate) and LM-style rate scales (roll, pitch, yaw).
+  - **Plot:** only the flown part of the transfer is bright; the readouts are in Saira Condensed, at least 18 px cap and with no jargon.
+- **Logged instead of changed:** the "SHIFT AT" readout uses the speed-per-rpm learned from the current frame, as the code will. The four review states are synthetic and share no gearing (5th at 8,680 rpm = 152 mph, yet 4th at 5,200 rpm = 118 mph), so the readouts cannot agree with each other. The speed cap is about 81 px, not the brief's 96, to stay inside the car's navy window.
+- The hardware is still drawn as placeholder gradients: the Blender step makes the machined pod, the safety-wired fasteners and the ball.
