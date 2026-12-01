@@ -31,4 +31,4 @@ Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · ShibuyaChromatic
 | v1 · Cockpit · 04 Drift braking | `fa52d927-f350-80ef-8009-07e03ee18f76` |
 | v1 · Notes · zones, optics, motion | `98153eeb-49a6-80aa-8009-07ead01923fc` |
 
-Board exports (4K frames and 1:1 envelope crops, round v1r5) are on the external drive under `D:\FH6\dashes\shibuya_chromatic_prisma\boards\`.
+Board exports (4K frames and 1:1 envelope crops, round v1r6; the reviewers' v1r5 findings and the answer are beside them in `v1r5_review_orch-reviewers` and `v1r6_RESPONSE.md`) are on the external drive under `D:\FH6\dashes\shibuya_chromatic_prisma\boards\`.
