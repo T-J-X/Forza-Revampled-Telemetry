@@ -222,3 +222,51 @@ Telemetry and motion
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 - https://api.flutter.dev/flutter/material/Easing/emphasizedDecelerate-constant.html
 - Repo: `program/phases/07-cluster-factory/CATALOG.md`, `data/design_tokens.json`, `docs/design/families/race-dash.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, PREBUILD.md and `kits.rs` on `origin/claude/project-thread-ib67x9`.
+
+## 11. Step 1 started ahead (orch-motorsport, 2026-12-01), paused
+
+Started ahead of the dash thread by the Motorsport orchestrator and paused by the coordinator's pace rule before it was finished. Same labels as above; "Cited" here means read again on 2026-12-01. Nothing above this section was changed: where this section differs, this section wins. No cargo was run and no other repo file was changed.
+
+### 11.1 Checks and corrections (done)
+
+| # | Claim | Checked against | Result |
+|---|---|---|---|
+| C1 | Section 4: c = A · \|S2 − S1\| ÷ S2 · f ÷ (S1 − f), and the N form | Wikipedia, Circle of confusion | Confirmed, both forms. **Cited** |
+| C2 | Section 1: 8-blade bokeh caption | Wikipedia, Bokeh | **Corrected wording.** The caption says the polygons come from "the 8-bladed aperture diaphragm being slightly closed"; it does not say "smooth at full aperture". The disc at T2 stays **Our reading**. The 7-blade caption ("at f/2") is confirmed. **Cited** |
+| C3 | Section 1: breathing "will noticeably change the composition of the shot"; cine lenses reduce it | Wikipedia, Breathing (lens) | Quote confirmed. **Corrected:** the article says "some, often higher-quality, lenses" are designed against it, not cine lenses as such. **Cited** |
+| C4 | Section 3: emphasized decelerate = Cubic(0.05, 0.7, 0.1, 1.0) | Flutter API page | Confirmed. **Cited** |
+| C5 | Section 1 and 3: rack speed set by the action, "hidden inside the action", "excruciating few seconds or even half-seconds" | The Black and Blue | Confirmed, all three. The page gives no durations. **Cited** |
+| C6 | Section 1, item 2: the Cooke Look | cookeoptics.com/cooke-look | The page now says "a sharp, subtle, smooth rendering that provides dimensionality, high contrast", with a soft fall-off out of focus and soft low-contrast flares. **Cited** |
+| C7 | Section 1: S4/i brochure (eight-leaf iris, T2 to T22, 270 to 340 degrees) | afcinema.com PDF | **Not re-read:** HTTP 403. The 2026-11-28 citation stands. |
+| C8 | Brief reference: "BMW Panoramic iDrive shy-tech" | BMW Group newsroom, CES 2025 release | **Corrected.** In BMW's words shy-tech is the steering wheel: "the relevant buttons are illuminated to highlight available functions". Panoramic Vision "reflects visible information from A-pillar to A-pillar onto a black printed surface in the lower section of the windscreen", with the most important driving information in the driver's line of sight on the left. So the borrowed idea is "lit only when available" (the shy lamps) and "information on a black band", not a receding display. **Cited** |
+| C9 | Brief reference: "Lucid Gravity Zen theme" | InsideEVs (Lucid design head quoted), owner forum | **Corrected.** Lucid's own words found are "digital detox": the Gravity "reduces your display so only the essential information needed for driving". "Zen" is an owner name, unconfirmed by Lucid. No official image of the reduced display was found. **Cited** (press quote) |
+| C10 | Brief reference: GT7 "Race Info Only" | GT7 online manual, GamePur guide | The manual page returned only its title to the fetcher. A third-party guide says "Race Info Only" removes the bottom HUD and leaves standings, lap count and track map in the top corners. The label is unconfirmed in the official manual. **Cited** (secondary) |
+
+### 11.2 Kit facts found (done, from the code at head `b25c52cd`)
+
+- K1. **The kit already blurs a layer.** `Painter::layer(LayerOptions::blurred(σ))` (`crates/fh6-kit/src/scene.rs`, `painter.rs`); the renderer picks a pyramid level `blur_level(σ) = ceil(log2(σ ÷ 2))`, at least 1 (`renderer.rs`), so σ 4 runs at half resolution and σ 8 at quarter resolution, at 2 texels each. `fs_blur` in `post.wgsl` takes 17 taps 0.75 texel apart (±6 texels, ±3σ at 2 texels). So the catalog's "13 taps at quarter resolution" is already met by the kit and needs no dash shader. The blur is clipped to the layer's drawn bounds (`blur_region`). **Cited** (repo). The comment over `fs_blur` still says "9 bilinear taps": stale, a note for the kit owner.
+- K2. **The pyramid has a floor and steps** (**Computed**, a simple model of the 5-tap downsample and the bilinear upsample; to be measured on a render): any σ > 0 shows about 1.3 px of blur at level 1; requested 4.00 gives about 4.2 px, 4.01 about 4.7 px (level 2); 8.00 about 8.4 px, 8.01 about 9.5 px (level 3). A rack animated on the raw σ would pop at its start, at σ 4 and at its end. Fix in the dash, no kit change: ask for σ_req = √(σ_t² − v), with v ≈ 1.4 px² at level 1 (σ_t up to 4.17) and 6.4 px² at level 2 (σ_t up to 8.39), and below σ_t 1.4 cross-fade the sharp and blurred copies of the plane for those frames.
+- K3. **The easing is front-loaded** (**Computed**, the cubic solved per frame at 60 fps): emphasized decelerate over 300 ms puts σ2 at 3.8 px after one frame and 5.9 px after three, close to a cut. `emphasized` (0.2, 0, 0, 1) gives 0.3, 1.6, 3.3 px over the first three frames and 8 at frame 18. For the rack in over 500 ms, decelerate drops σ2 from 8 to 5.2 in one frame; `emphasized` drops it to 7.9. Proposal for the board: `emphasized` both ways, 300 ms out, 500 ms in.
+- K4. **Smoothed G cannot gate impacts.** `Signals::g_lat` and `g_long` pass a 60 ms smoother (`SignalSmoother`, `cluster.rs`); a 4 g spike of 50 ms still reads about 2.3 g, over the 0.85 g trigger (**Computed**). The impact gate of section 6, item 10 must read the raw `lateral_g()` and `longitudinal_g()`; the trigger itself may use the smoothed values.
+- K5. **Shared lamp code still has the old TC threshold:** `common::race::TC_REAR_SLIP = 0.15` and `ABS_FRONT_SLIP = 0.08`. SPIN and LOCK must not call `tc_condition` or `abs_condition`; they need their own 1.0 thresholds (normalised slip). **Cited** (repo)
+- K6. `common::ShiftLights` fills outside-in, landing on the centre pair for an even count: that is the Race Dash family signature, so the 10 pods can reuse it unchanged. `PodStyle` unlit alpha is 22/255, under the 0.20 cap; the prebuilt 40 px LED sprite of SimPitWall is not needed. `TachBar::with_segments(60, gap)` takes 60 segments (max 120). **Cited** (repo)
+- K7. No `assets/clusters/rack_focus/` exists; `tools/asset-forge/src/recipes/rack_focus.rs` is the empty stub; PREBUILD.md lists RackFocus as procedural only. **Cited** (repo)
+- K8. Whether bloom on a blurred layer blooms the sharp or the blurred light was not checked: NOT ASSESSED.
+
+### 11.3 Photos (saved, not yet viewed)
+
+Saved in `D:\FH6\dashes\rack_focus\references\`, bytes and SHA-256 in `FETCHED.md` pass 3. Copyrighted: never in the repo. None has been opened with Read yet.
+- `ref_03_bokeh_8_blade_canon85.jpg`, `ref_04_bokeh_7_blade_heptagon.jpg` (Wikimedia, rows 3 and 4).
+- `ref_05` to `ref_08_cooke_look_00N.png` (Cooke Look example frames, row 7).
+- `ref_09` to `ref_12_bmw_…jpg` (BMW press: Panoramic iDrive, Panoramic Vision personalisation and configuration, 3D head-up display).
+- `ref_13_lucid_gravity_wheel_display.jpg`: only 213 × 120, too small to use.
+- Rows 1 and 2 (Wikimedia SVG thumbnails) failed: the server returned an HTML page.
+
+### 11.4 What is left
+
+- View every saved photo and say what the board takes from each.
+- Fetch rows 1 and 2 again (the SVG at `upload.wikimedia.org`, rasterised locally), a usable Lucid Gravity driver-display image, and a GT7 "Race Info Only" screenshot.
+- The 5-golden inspection (`DESIGN_BAR.md` §1): not started.
+- The rest of the reuse gate (KPR1 to KPR5 written out in the house format; K1 to K7 above are its inputs).
+- The board spec for the cockpit (1440 × 560, y −320 to +240) and hood (1760 × 400, y −220 to +180), with the open choices below, and the skeleton against BoschDdu, SimInputTrace and SimPitWall.
+- Open for the board and the direction check: the catalog line makes plane 1 blur half as much as plane 2 (σ 4 at peak), while the brief keeps ranks 1 to 3 untouched; if the 60-segment bar is rank 3 the two conflict. The pod size: "10 slim 34 px pods" read as 34 px lens height (under the 42 px strobe cap) and about 60 px wide to meet the 720 px row span, unconfirmed.
