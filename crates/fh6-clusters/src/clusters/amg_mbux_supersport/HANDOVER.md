@@ -83,3 +83,68 @@ Run as `fh6-visual-review` steps 1 to 6 with the six-lead panel (TJX, 2026-11-29
 - `M` tag in the palette's primary, not literal yellow.
 - The catalog brief's round rev counter with wings is the first-generation display; the second generation (the target) is the tunnel, so the tunnel wins (CATALOG: "where the frames and this brief disagree, the frames win").
 - Added (own ideas): the plasma ribbon, the sparks, the load-lit hills, the g-driven horizon, the upshift light rings, the lane dashes driven by distance.
+
+## Visual review (closing review, 2026-12-01, on 1c48c7d)
+
+Measurements in `mockups/AmgMbuxSupersport/review/closing/measure/` (glance, flash, motion, static, stretch, gear change); the skill reviews in `review/closing/skill_*.md`; the cold reviewer in `review/closing/cold.md`.
+
+- V1 yes: `review/expectations_dc.md`, frozen before the first renders; not edited since.
+- V2 yes: `review/dc_cold_look.md` (composite, mirror, luminance view, each rejection pattern on a named crop).
+- V3 yes: one `cold-reviewer` run at this review point, seed 5307, logo masked (`mockups/blind/5307/`); its findings are answered below.
+- V4 yes: "first the speed 118, second the amber gear 4, third the two glowing orange arcs". No shift light by design (deliberate change 8).
+- V5 no, fixed afterwards: gears 8 of 8 and speeds within 1 mph on every frame (`blind_key_5307.txt`), the zone right on the idle, high and mid frames, but on the three limiter frames (28, 42, 30) "high or limiter (I can't tell which)". Cause: with the gate always lit (0.8 at rest), being in it changed too little. Fix: inside the gate the red end now burns with a wide steady glow (`draw_scales`, gate pass). Not re-read (a blind read runs once).
+- V6 yes for the data: gear 9.4 to 12.1:1, speed 12.5 to 13.8:1, torque 4.5 to 5.8:1, power 6.3 to 6.9:1 in all four states. No for the static unit legends ("lb ft", "hp" 2.1 to 2.2:1, "x1000/min" 1.5:1, "mph" 3.6:1): they never change, so they are held under the OLED static cap of 0.20 relative luminance; at their size the blur leaves them at about 0.06, and 4.5:1 cannot be reached without breaking the cap. Made larger (24, 22 and 16 px caps) and moved onto black; reported as a trade-off (rank 5 legends; the figures they label all pass).
+- V7 yes: in the squint views the walls in the gate (with the burning red end), the walls below it and idle differ plainly; there is no strobe.
+- V8 yes: dynamic readouts' caps are speed 74, gear 150, values 28, scale numerals 17.7 and up, arc-top 18; strokes that carry information are at least 1 device pixel (`band` clamps to `device_px`).
+- V9 yes: the limiter-hold flash map marks no digit; the power value is placed by its held number (it moved 1 to 2 px a frame before).
+- V10 yes: labels and the arcs fade first in the squint view; gear, speed and walls stay to the end (HMI/UX seat at the direction check; unchanged since).
+- V11 yes: static p95 0.165; the only areas over 0.20 are strokes the live gear and the live torque value share (269 and 26 px), explained.
+- V12 yes: the red gate reads by position and its ticks in every `cvd` panel (DGM8 yes); the colour badge for the base hue is a finding (below).
+- V13 no, reported: "don't know" (the direction-check run named Mercedes-AMG, hedged). Not fully blind (skill section 8).
+- V14 yes on layout, geometry and colour at the direction check (research scout's 1:1 measurements); F3 (lane lines) is now drawn; F8 and F10 match the Geom table.
+- V15 yes: the masses and the light now match (dark interior, lit rim, bright floor front), both orders (`review/dc2fix/ref_sheet_fix.png`).
+- V16 yes: board v5 against the render, every zone in place (`review/dc2fix/board_vs_render.png`, `board/v5_03_redline.png`); richer than the before render.
+- V17 no, reported: the tunnel's anodised panels and brushed ribs read as panels and lines at glance scale, and the key-light swing is small (design critique TV3, panel 30). A stronger Blender pass is the fix; not done in this thread.
+- V18 no, reported: as V17; the materials checks that apply (lit objects, one key light, no faint textures on vectors) are yes except "the material can be named".
+- V19 NOT ASSESSED: the dash has no glass.
+- V20 yes: 0 px outside the envelope plus 40 px in 01, 02 and 03; no rectangle edge or haze in the stretched views; the corners are off.
+- V21 yes: the walls follow the data within one frame and never pass it (reset when the spring crosses the target; the deadband holds them only through limiter dips under 120 rpm inside the gate); `motion`: no stall.
+- V22 yes: `flash --frames 30-41`: the 10-degree field and the strip height pass; the only flashing areas are the lane dashes at 6.7 Hz (the distance driven, 79 px each) and 16 px of red; no wall flicker (it was 6,711 px a side at 30 Hz at the direction check).
+- V23 yes: frames 41 to 48 at 1:1 (`measure/gear_change_41_48.png`): the 4 is readable on frame 42, no blank or doubled frame, the morph is done by frame 45.
+- V24 yes: the one motion spike (frame 10) is the throttle stab at the start of the pull (the ribbon's burst, the walls leaving idle).
+- V25 yes: the before's main failure (a scaffold, then a flat blue slab and a 30 Hz jet) is gone; the before did nothing better.
+- V26 yes: the four goldens were opened (`review/closing/goldens_sheet.png`) and match the renders; every difference from the scaffold goldens is the dash itself.
+
+What the review set cannot show (skill section 8): the cold reviewer is not fully blind; refraction does not apply; the light swing is judged on 02 against 04 (it is small, V17); the strobe's one-second count does not apply (nothing strobes); reduced flash is judged from the code (the ribbon's travel freezes and the sparks stop).
+
+## Review skills at the closing review (findings once each, `review/closing/skill_*.md`)
+- design:design-critique: floor slate grey and no lane lines (fixed: saturated blue, faint lane lines); hills as line traces (fixed: filled silhouettes, the ridge-line sprite dropped); micro-labels under 4.5:1 (V6, reported); materials cannot be named and TV6 "reads as today's AMG display" (V17, reported); the right arc over the game past the scrim (reported, below); the dropped bottom band has no telemetry idea of its own (reported: the logo zone takes it, by TJX's logo rule); "MODEL" missing at idle (fixed: always shown).
+- design:accessibility-review: ambient motion with no off switch (fixed: reduced flash freezes the ribbon and stops the sparks); the rest gate near 3:1 (fixed: a thicker bar).
+- rust-review with mattpocock-skills:code-review: `Color::WHITE` where a role exists (fixed: `ink`); lines 10 (three merge commits by Claude), 13, 19 and the gate runs NOT ASSESSED there (cargo was barred for the reviewer) and answered under "Closing review" below.
+- automotive-hardware-parity: hills as line traces (fixed); the gforce and engine pages have no render (reported); the limiter looks like the high zone (fixed: the burning gate); the gear shadow's ring (fixed: rects).
+- optical-oled-physics-audit: the gear-shadow disc's ring (OOP2, OOP7: fixed); OOP9 answered by the parked bench below.
+- driver-glance-and-motion-audit: the rest gate 1.7:1 and the M 2.2:1 (DGM2: the gate fixed; the M is a static legend, reported as V6); the walls following the limiter bounce and the power value shimmering (DGM6, DGM7, DGM9: fixed).
+- kit-and-prebuild-reuse-gate: the sparks are hand-rolled rather than the kit's emitter (reported: two primitives a spark, 24 at most, no allocation; the emitter's sprite path costs more at this size); no written reason for leaving out `blue_perforated_panel` and `PathRibbon` (reported: the relief is the Blender plate, and the ribbon's bulges are its own shape); orphaned files (fixed: `hills_rim_*` removed with the recipe's output); KPR8 vetting (the Supercar orchestrator's 1:1 pass: the tunnel's beauty_0 has a seam at 12 o'clock under the speed and stair-stepped rib highlights, KPR8 tunnel no, reported; the hills' upscaler halo, yes with a note).
+
+## Findings from the Supercar orchestrator (2026-12-01, on f60900f)
+1. "x1000/min" unreadable on the halftone at the redline: fixed (moved onto black below the floor corner).
+2. Sparks beside the scale numerals read as punctuation: fixed (they start near the wall and have no round head).
+3. The ribbon's tip merges with the wall's glare at the redline: reported (the walls carry the rpm; the gate's burn now marks the limiter).
+4. Hills as line traces: fixed.
+5. Unit labels under 4.5:1: V6, reported as the OLED static-cap trade-off.
+6. The "G-force page" photos are TRACK PACE: RESEARCH.md corrected; the outer panels belong to AmgMbuxTrackPace.
+7. KPR8: the tunnel seam and rib highlights reported above; hills yes.
+
+## Live bench (2026-12-01, on 1c48c7d, RTX 3070 Ti Laptop, DX12; `mock-udp` at 60 Hz, `--bench-seconds 60`)
+TJX was told first that it draws on the main display. Reports: `mockups/AmgMbuxSupersport/live_bench.md`, `live_bench_parked.md`, `live_bench_scaffold.md`.
+
+| Run | Frames | Receive → present p50 / p99 (ms) | CPU per frame p50 / p99 (ms) |
+|---|---|---|---|
+| AmgMbuxSupersport, `bmw_m4_cs` | 5203 (86.7 fps) | 1.168 / 3.038 | 1.120 / 1.585 |
+| AmgMbuxSupersport, `parked` | 5383 (89.7 fps) | 0.827 / 2.319 | 0.782 / 1.453 (idle-dimmed frames: 0.736 / 1.089) |
+| Scaffold `CarplayIsland` (☐ row), `bmw_m4_cs` | 1925 (84.2 fps) | 0.988 / 2.413 | 0.964 / 1.536 |
+
+- The dash's own CPU share: 1.120 − 0.964 = 0.156 ms per frame (p50), under the 0.3 ms limit.
+- Receive to present is under one display frame in every run.
+- The app's total CPU p99 is over 1 ms in every run, the scaffold's included (1.536 ms): a host regression on the PC as it was (other dash threads' builds and renders running), reported to the coordinator; no shared code was edited for it.
+- Parked (OOP9): the idle-dimmed frames cost 0.736 ms CPU p50; the GPU cost of the parked look is the `01_idle` state's (0.355 ms on the card), under 0.5 ms.

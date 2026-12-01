@@ -389,15 +389,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             vp = VP,
         ));
     }
-    if let Some(ao) = &rendered.ao {
-        let runtime = img::load(ao)?.resize(rw, rh, false);
-        let rel = format!("{DIR}/tunnel_ao.png");
-        let bytes = img::save_png(&runtime, &ctx.abs(&rel), false, false)?;
-        rows.push(format!(
-            "| `tunnel_ao.png` | ambient occlusion, grey + alpha, 1:1 | {rw}x{rh} | {} KB | blender:hero (same scene) AO pass | MIT (asset-forge) | contact shadow under the live dots and scales |",
-            bytes / 1024
-        ));
-    }
+    // The AO pass stays with the masters only: the beauty plates already carry their
+    // occlusion, and the cluster never loaded a runtime copy (closing review, F37/F38).
 
     let mut md = String::from(
         "# AmgMbuxSupersport assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud --masters amg_mbux_supersport build --set amg_mbux_supersport` (recipe `tools/asset-forge/src/recipes/amg_mbux_supersport.rs`). The cluster draws a procedural fallback for each when the file is missing. The prebuilt kit in `prebuild/` has its own manifest.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",

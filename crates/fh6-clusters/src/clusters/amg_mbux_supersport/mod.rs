@@ -932,7 +932,7 @@ impl AmgMbuxSupersport {
                         let (a0, a1) = (screen_angle(g.floor_deg, sgn), screen_angle(top, sgn));
                         p.fill(
                             &Shape::arc(g.vp, r, 3.0, a0.min(a1), (a1 - a0).abs(), Cap::Butt),
-                            glow(tunnel_light.lerp(pal.roles.ink, 0.4).intensity(fade)),
+                            glow(tunnel_light.intensity(0.7 * fade)),
                         );
                     }
                 }
@@ -977,8 +977,10 @@ impl AmgMbuxSupersport {
                 )),
                 Gradient::radial(vec2(0.0, g.floor_front), fx * 0.8)
                     // The real display's brightest mass is the floor's front: it rises with speed.
-                    .stop(0.0, light.lerp(pal.roles.ink, 0.15).intensity(0.2 + 0.25 * speed))
-                    .stop(0.6, light.intensity(0.06 + 0.06 * speed))
+                    // Bluer than the primary, towards the walls' deep colour (the photos' floor: hue
+                    // 232-252, chroma 0.105-0.172).
+                    .stop(0.0, light.lerp(self.deep, 0.45).intensity(0.3 + 0.3 * speed))
+                    .stop(0.6, light.lerp(self.deep, 0.5).intensity(0.08 + 0.08 * speed))
                     .stop(1.0, Color::TRANSPARENT),
             );
             // The floor's dot screen (board v5, the real display's dotted floor): perspective
@@ -1262,8 +1264,8 @@ impl AmgMbuxSupersport {
                     &Shape::Polygon { points: &jet },
                     Gradient::linear(near, far)
                         .stop(0.0, Color::TRANSPARENT)
-                        .stop(0.6, deep.intensity(0.26 * heat))
-                        .stop(1.0, caution.intensity(0.48 * heat)),
+                        .stop(0.6, deep.intensity(0.34 * heat))
+                        .stop(1.0, caution.lerp(deep, 0.5).intensity(0.62 * heat)),
                 );
                 if let Some(band) = self.art.jet {
                     let (x0, x1) = (jet[0].x.min(jet[1].x), jet[0].x.max(jet[1].x));
@@ -1382,7 +1384,7 @@ impl AmgMbuxSupersport {
                         (a1 - a0).abs(),
                         Cap::Round,
                     ),
-                    hot.intensity(((0.55 + 0.4 * heat) * flare).min(1.0)),
+                    hot.intensity(((0.55 + 0.4 * heat) * flare).min(0.7)),
                 );
                 // The plasma ribbon on the scale line.
                 self.ribbon(p, g, sgn, g.scale_deg, rw, 1.0, 1.0, (deep, caution, hot));
@@ -1646,7 +1648,7 @@ impl AmgMbuxSupersport {
         // The shelf and the unit never change: at the static-ink level (OLED care).
         for sgn in [-1.0_f32, 1.0] {
             let a = vec2(sgn * 72.0, sc.y + 64.0);
-            let b = vec2(sgn * 330.0, sc.y + 68.0);
+            let b = vec2(sgn * 170.0, sc.y + 68.0);
             p.fill(
                 &Shape::line(a, b, 2.0),
                 Gradient::linear(a, b)
@@ -1668,11 +1670,11 @@ impl AmgMbuxSupersport {
             // A rect carrying the radial gradient: a circle's edge left a faint ring.
             &Shape::rect(Rect::from_xywh(
                 g.vp.x + 5.0 - 128.0,
-                g.vp.y + 12.0 - 128.0,
+                g.vp.y - 14.0 - 128.0,
                 256.0,
                 256.0,
             )),
-            Gradient::radial(g.vp + vec2(5.0, 12.0), 128.0)
+            Gradient::radial(g.vp + vec2(5.0, -14.0), 128.0)
                 .stop(0.0, pal.roles.oled_black.with_alpha(0.85))
                 .stop(1.0, Color::TRANSPARENT),
         );
@@ -1712,7 +1714,7 @@ impl AmgMbuxSupersport {
     }
 
     fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, fire: Color) {
-        let c = g.vp + vec2(0.0, 6.0);
+        let c = g.vp + vec2(0.0, -20.0);
         let label = self.gear.label();
         let since = self.since_shift;
         // Arrival: from the horizon on an upshift (0.62 → 1), 1.12 → 1 on a downshift.
@@ -1726,7 +1728,7 @@ impl AmgMbuxSupersport {
         } else {
             1.0
         };
-        let gear_paint = fire.lerp(pal.roles.ink, 0.12);
+        let gear_paint = fire.lerp(pal.roles.ink, if self.in_gate { 0.4 } else { 0.12 });
         let gear_style = TextStyle::new(self.display, g.gear_cap)
             .paint(gear_paint)
             .align(Align::Center, VAlign::CapMiddle);
@@ -1746,7 +1748,7 @@ impl AmgMbuxSupersport {
                 // new one.
                 let roll = self.gear_dir * g.gear_strip * 0.5 * (1.0 - k);
                 let side = TextStyle::new(self.display, g.gear_cap * 0.42)
-                    .paint(fire.intensity(0.4 * a))
+                    .paint(pal.roles.ink.intensity(0.3 * a))
                     .align(Align::Center, VAlign::CapMiddle);
                 for (dn, dx) in [(-1_i32, -1.0_f32), (1, 1.0)] {
                     let v = i32::from(n) + dn;
