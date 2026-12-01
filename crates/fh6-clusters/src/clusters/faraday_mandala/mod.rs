@@ -139,7 +139,11 @@ const RING_WIDTH_DEG: f32 = 3.0;
 /// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
 /// waves stays under the gear (rank 4 under rank 1).
 const KEY_ELEVATION_DEG: f32 = 66.0;
-const KEY_SHARE: f32 = 0.12;
+const KEY_SHARE: f32 = 0.08;
+/// The metal's GGX roughness: under mercury's 0.03, so the key's lobe tail over flat metal (12°
+/// off its peak at 66°) falls about four times, and the flat metal between the contours stays
+/// black while the key is armed; the glints narrow to the wave crests.
+const METAL_ROUGHNESS: f32 = 0.015;
 /// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
 const SHIFT_KEY: f32 = 0.35;
@@ -157,7 +161,9 @@ const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 const RING_RADIANCE: f32 = 0.8;
 /// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
 /// light: a static part, under the static cap.
-const REDLINE_R: f32 = 247.0;
+/// It sits against the channel's outer rim (R 240), printed on the hardware rather than floating;
+/// it stays a vector, not part of the plate, because its span is each car's (shift rpm to max).
+const REDLINE_R: f32 = 242.0;
 const REDLINE_W: f32 = 4.0;
 const REDLINE_LEVEL: f32 = 0.45;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
@@ -346,17 +352,16 @@ impl FaradayMandala {
     }
 
     /// Light of shift lamp `i`: the kit's fill outside-in, its limiter strobe (dark in the off
-    /// phase, so the smoked cap shows) and its breath under reduced flash; a stage darker than
-    /// `LAMP_MIN_LUMA` is lifted towards the ink to it.
+    /// phase, so the smoked cap shows) and its breath under reduced flash.
     fn lamp_light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        let c = self.lights.color_of(i, pal)?;
-        Some(lift(c, pal.roles.ink, LAMP_MIN_LUMA))
+        self.lights.color_of(i, pal)
     }
 
     /// Sets the metal's surface and its lights for this frame.
     fn shape_metal(&mut self, g: &Geom, input: &FrameInput<'_>) {
         let op = &input.tokens.optics;
         let mut metal = OpticalGlass::metal(Conductor::mercury());
+        metal.roughness = METAL_ROUGHNESS;
         if let Some(env) = self.environment {
             metal.environment = Environment::Map(env);
             metal.env_gain = [ENV_WHITE * op.environment_gain; 3];
@@ -663,11 +668,15 @@ impl FaradayMandala {
                             fill_inside: false,
                         },
                     );
+                    // A hot core lifted towards the ink to `LAMP_MIN_LUMA` (so the red and shift
+                    // stages read as bright as the green one, and to a protanope as lit) inside a
+                    // rim of the stage's own saturated colour.
                     p.fill(
                         &Shape::circle(at, g.lamp_r),
                         Gradient::radial(at, g.lamp_r)
-                            .stop(0.0, c.lerp(pal.roles.ink, 0.35))
-                            .stop(0.55, c)
+                            .stop(0.0, lift(c.lerp(pal.roles.ink, 0.35), pal.roles.ink, LAMP_MIN_LUMA))
+                            .stop(0.45, lift(c, pal.roles.ink, LAMP_MIN_LUMA * 0.7))
+                            .stop(0.75, c)
                             .stop(1.0, c.intensity(0.7)),
                     );
                 }

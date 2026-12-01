@@ -30,11 +30,16 @@ const SWING_DEG: f32 = 25.0;
 /// A swing render under this weight is not drawn (under one 8-bit step).
 const MIN_WEIGHT: f32 = 0.003;
 
-/// The plates' frame (local px): the lamp row (x ±364, y −320..−292) and the dish to R 240.
+/// The plates' frame (local px): the lamp row (x ±364, y −320..−292) and the dish to R 240, the
+/// cockpit envelope's full height.
 pub(super) const FRAME: Rect = Rect {
-    min: Vec2 { x: -380.0, y: -330.0 },
-    max: Vec2 { x: 380.0, y: 250.0 },
+    min: Vec2 { x: -380.0, y: -320.0 },
+    max: Vec2 { x: 380.0, y: 240.0 },
 };
+/// The share of the swing at which a swing render takes over from the rest render, and the
+/// width of the hand-over (a short crossfade, so a cap or the lip never shows two highlights).
+const HANDOVER_AT: f32 = 0.5;
+const HANDOVER_W: f32 = 0.12;
 
 /// The rendered plates, rest key first (`None` where a file is missing).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,11 +104,17 @@ impl Hardware {
 }
 
 /// The weights of the three renders for the virtual light at `angle` (radians): the rest render
-/// at full strength and the swing render on the light's side on top at the swing's fraction.
+/// at full strength under the swing render on the light's side, which takes over when the light
+/// passes half its swing, over a short crossfade (a straight crossfade showed both renders'
+/// highlights at once, as two highlights on every cap).
 pub(super) fn light_weights(angle: f32) -> [f32; AZIMUTHS] {
     let d = ((angle.to_degrees() - REST_DEG) / SWING_DEG).clamp(-1.0, 1.0);
     let d = if d.is_finite() { d } else { 0.0 };
-    [1.0, (-d).max(0.0), d.max(0.0)]
+    let take = |s: f32| {
+        let t = ((s - (HANDOVER_AT - HANDOVER_W * 0.5)) / HANDOVER_W).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    [1.0, take(-d), take(d)]
 }
 
 /// The hardware without its plates: a chrome lip as a ring of graded greys with a bright inner

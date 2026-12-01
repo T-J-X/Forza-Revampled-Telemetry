@@ -29,15 +29,11 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
     assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
 }
 
-/// The plate's frame is 10 px taller than the cockpit envelope at each end; its rows outside the
-/// envelope hold only edge filtering (under 0.3% covered, luminance under 0.002, measured on
-/// `hardware_0.png`), and the frame is the recipe's. Until the plate is rendered again its frame
-/// may reach no further than this.
 #[test]
-fn the_plate_frame_reaches_at_most_ten_px_past_the_envelope() {
-    let f = hardware::FRAME;
-    assert!(f.min.x >= ENVELOPE.min.x && f.max.x <= ENVELOPE.max.x);
-    assert!(f.min.y >= ENVELOPE.min.y - 10.0 && f.max.y <= ENVELOPE.max.y + 10.0);
+fn the_plate_frame_is_inside_the_envelope() {
+    // The recipe's FRAME (tools/asset-forge/src/recipes/faraday_mandala.rs) is the same rect; its
+    // own test keeps every part inside it.
+    assert!(inside(hardware::FRAME));
 }
 
 /// Advance widths (font units of 1000, cap height 688) of Saira Condensed Bold's digits, read from
@@ -186,6 +182,10 @@ fn light_weights_follow_the_virtual_light() {
     let right = hardware::light_weights(deg(-110.0));
     assert!((right[2] - 1.0).abs() < 1e-5 && right[1] == 0.0);
     assert_eq!(hardware::light_weights(f32::NAN), [1.0, 0.0, 0.0]);
+    // Under a third of the swing the rest render shows alone; past two thirds the swing render
+    // has taken over, so two highlights never show at a partial weight there.
+    assert_eq!(hardware::light_weights(deg(-135.0 - 25.0 * 0.3))[1], 0.0);
+    assert_eq!(hardware::light_weights(deg(-135.0 + 25.0 * 0.7))[2], 1.0);
 }
 
 #[test]
