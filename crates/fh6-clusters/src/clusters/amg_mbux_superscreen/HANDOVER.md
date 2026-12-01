@@ -363,33 +363,31 @@ Clean on the hard rules: no `unwrap`, `expect`, `panic!` or `unsafe` outside tes
 What is already good: the zone table as data with envelope and collision tests; the weather maths isolated and tested (ford, freeze, hysteresis, overrides); the deterministic hashed rain with no RNG; the plates' procedural fallbacks.
 
 ## Live bench
-30 Nov 10:38 to 10:42 UTC, at 78c2196, RTX card under the gpu-lock job "live bench x3", 60 s each after a 2 s warm-up, `mock-udp` at 60 Hz; reports `live_bench.md`, `live_bench_scaffold.md`, `live_bench_parked.md` in `E:\fh6-scratch\amg-assets\mockups\AmgMbuxSuperscreen\` (git-ignored, so the numbers are copied here).
+1 Dec 14:30 to 14:35 UTC, at 4b77a70 (the final code), RTX 3070 Ti under the gpu-lock job "live bench x4 4b77a70", 60 s each after a 2 s warm-up, `mock-udp` at 60 Hz; reports `live_bench.md`, `live_bench_scaffold.md`, `live_bench_parked.md`, `live_bench_scaffold_parked.md` in `E:\fh6-scratch\amg-assets\mockups\AmgMbuxSuperscreen\` (git-ignored, so the numbers are copied here).
 
 | Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `present` p99 | Receive → present p50 / p99 (ms) |
 |---|---|---|---|---|---|
-| AmgMbuxSuperscreen, `bmw_m4_cs` | 5341 | 3.0 / 31.7 | 0.736 / 1.326 | 0.529 | 0.774 / 2.840 (met) |
-| Scaffold ChronoEventHorizon, `bmw_m4_cs` | 5360 | 3.0 / 11.0 | 0.691 / 1.215 | 0.480 | 0.733 / 2.707 (met) |
-| AmgMbuxSuperscreen, `parked` | 3487; 1865 dimmed | 2.5 / 27.3 | 0.710 / 1.324 (dimmed 0.687 / 1.211) | 0.531 | 0.746 / 1.368 |
+| AmgMbuxSuperscreen, `bmw_m4_cs` | 5528 | 3.0 / 31.7 | 0.776 / 1.282 | 0.450 | 0.837 / 2.556 (met) |
+| Scaffold ChronoEventHorizon, `bmw_m4_cs` | 5608 | 3.0 / 11.0 | 0.643 / 1.141 | 0.444 | 0.687 / 1.977 (met) |
+| AmgMbuxSuperscreen, `parked` | 3500; 1871 dimmed | 2.5 / 27.3 | 0.659 / 0.858 (dimmed 0.662 / 0.865) | 0.329 | 0.694 / 0.901 |
+| Scaffold ChronoEventHorizon, `parked` | 5179; 2770 dimmed | 2.5 / 7.3 | 0.634 / 1.053 (dimmed 0.590 / 0.857) | 0.373 | 0.678 / 1.922 |
 
-The dash's own share: 0.736 − 0.691 = 0.045 ms p50, under 0.3. The app's p99 is over 1 ms for the scaffold too (1.215 ms): a host matter, reported to the coordinator; no shared code touched. Cloud spend (`asset-forge cloud spend`, 30 Nov): this dash 3 sessions, 13 min 23 s, $0.199; the shared session "Pre-build 4K assets + AmgMbuxSuperscreen" 52 min 30 s, $0.779; the lane total $11.46 of $50.
+The dash's own share: 0.776 − 0.643 = 0.133 ms p50 driving (under 0.3), 0.659 − 0.634 = 0.025 ms parked and 0.662 − 0.590 = 0.072 ms on dimmed frames. The app's p99 is over 1 ms for the scaffold too (1.141 ms): a host matter, reported to the coordinator; no shared code touched. The parked/dimmed GPU time is not measured: `preview-export` has no parked state (OOP9, reported). The first bench (30 Nov, at 78c2196) gave 0.736 / 0.691 ms p50. Cloud spend (`asset-forge cloud spend`, 30 Nov): this dash 3 sessions, 13 min 23 s, $0.199; the shared session "Pre-build 4K assets + AmgMbuxSuperscreen" 52 min 30 s, $0.779; the lane total $11.46 of $50. `asset-forge cloud status` (30 Nov) shows no pod of this thread up.
 
 ## Closing review
-Walked line by line on 30 Nov at 78c2196. Real output collected by the thread on the PC (target on E:, `CARGO_BUILD_JOBS=2`, every cargo command under the gpu-lock build lane):
+Walked line by line on 30 Nov at 78c2196, and again on 1 Dec at the final code 4b77a70 after the panel's fixes (9d35805, 4b77a70). Real output on the PC (target on E:, `CARGO_BUILD_JOBS=2`, every cargo command under the gpu-lock build lane, renders and the bench under `gpu.lock`):
 ```
-preview-export --cluster AmgMbuxSuperscreen at the merged head (RTX 3070 Ti, gpu-lock, 10:24 UTC)
-  01_idle 0.383 ms GPU · 02_mid_cruise 0.397 · 03_redline_strobe 0.428 · 04_drift_braking 0.414 · 05_rain_cruise 0.412
-  sequence: 60 frames, GPU p50 0.406 ms, p99 0.434 ms
-merged head 11a960e, then 78c2196 (10:24 to 10:36 UTC)
-cargo test --workspace                                       every suite "test result: ok", 0 failed
-  incl. fh6-clusters lib 365 passed, dash_gates 10 passed, golden_images 75 passed (renders only on the card),
-  review_panel_gate 4 passed, asset-forge 242, fh6-kit 213, fh6-core 123, fh6-osd 69, visual-review 54
-cargo clippy --workspace --all-targets -- -D warnings        first run: 5 lints in the recipe and plates.rs, 1 in geom.rs;
-                                                             fixed in 78c2196; rerun: Finished dev profile, no warnings
-cargo fmt --all -- --check                                   clean after cargo fmt (two files had the wrong newline style)
+preview-export --cluster AmgMbuxSuperscreen at 4b77a70 (RTX 3070 Ti, gpu-lock, 1 Dec 14:27 UTC)
+  01_idle 0.383 ms GPU · 02_mid_cruise 0.399 · 03_redline_strobe 0.428 · 04_drift_braking 0.420 · 05_rain_cruise 0.420
+  sequence: 60 frames, GPU p50 0.406 ms, p99 0.436 ms
+cargo test -p fh6-clusters --lib amg_mbux_superscreen at 4b77a70    test result: ok. 24 passed
+cargo clippy -p fh6-clusters --all-targets -- -D warnings at 4b77a70  Finished, no warnings
+the workspace gate on the head with origin/main merged: see "Merge gate" below
 ```
+On 30 Nov at the merged head 11a960e and 78c2196: `cargo test --workspace` every suite ok (fh6-clusters lib 365, dash_gates 10, golden_images 75 rendering only on the card, review_panel_gate 4, asset-forge 242, fh6-kit 213, fh6-core 123, fh6-osd 69, visual-review 54); `cargo clippy --workspace --all-targets -D warnings` found 5 lints in the recipe and `plates.rs` and 1 in `geom.rs`, fixed in 78c2196, then clean; `cargo fmt --all -- --check` clean.
 
 ### Goldens
-Written and checked by the thread after the panel; see the line below.
+Written and checked on lavapipe in WSL on the PC (`docs/goldens.md`), 1 Dec 15:00 UTC, at 4b77a70, under the gpu-lock build lane, with the local Vulkan switch undone before staging: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, `test result: ok. 1 passed`; then twice `image goldens: Check on llvmpipe ...`, `test result: ok. 1 passed` each; a second write gave byte-identical PNGs (SHA-256 02 `7296b7ad…`, 03 `e11611ea…`); no `*.actual.png` left. The four PNGs (`tests/golden/images/AmgMbuxSuperscreen_0[1-4]_*.png`) replace main's renders of the old dash and were opened and checked like renders.
 
 | Line | Answer | Evidence |
 |---|---|---|
@@ -397,43 +395,104 @@ Written and checked by the thread after the panel; see the line below.
 | 2 | yes | no `todo!` or stub; torque derived from power and rpm; the puddle flags (not in the golden packets) are named under "Telemetry" and in the real-game check |
 | 3 | yes | no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; clippy clean |
 | 4 | yes | `warm_frames_do_not_allocate` passes (dash_gates 10 passed); the search finds `Box::new` in `make` and `tracing::warn!` in `hardware::load` only |
-| 5 | yes | 0.383 to 0.428 ms per state, sequence p99 0.434 ms; cockpit is the only view |
-| 6 | yes | own share 0.045 ms p50; the dash 0.736 / 1.326 ms, the scaffold 0.691 / 1.215 ms p50 / p99; the host's p99 over 1 ms reported |
+| 5 | yes | at 4b77a70: 0.383 to 0.428 ms per state, sequence p99 0.436 ms; cockpit is the only view |
+| 6 | yes | own share 0.133 ms p50 driving (0.776 − 0.643), 0.025 parked; the host's p99 over 1 ms (scaffold 1.141) reported ("Live bench") |
 | 7 | yes | rpm, speed and gear through the kit springs and `HeroGear`; the 60 rpm ring backlash is a deadband on the limiter, not a smoothing; digits held by `Hysteresis` |
-| 8 | yes | no draw path of its own while hidden; finding: no resume rule on show (DGM14) |
+| 8 | yes | no draw path of its own while hidden; since 9d35805 a fresh frame or a gap of 90 ms or more snaps the gear, fill and rev (no replay on show) |
 | 9 | yes | Rust only; bpy as Rust strings in the recipe |
 | 10 | yes | 54 branch commits by TJX <TJX@Ngage.com>, no trailer (`git log --format=%(trailers)` empty); no personal name, user path or e-mail in the branch's files |
 | 11 | yes | nothing deployed |
 | 12 | yes | no new dependency |
-| 13 | yes | the gate output above; the dash's own tests run inside the fh6-clusters lib suite |
+| 13 | yes | the commands above at 4b77a70 and the merge gate below |
 | 14 | yes | kit colour throughout; light plates tinted, premultiplied |
 | 15 | yes | G5 passes; divisions guarded; strokes at least 1 px (`max(1.0)`) |
 | 16 | yes | every plate has a procedural branch; assets load once in `new()`; `dashes_build_and_draw_without_assets` passes |
-| 17 | yes | MTSDF text; tabular speed and rpm; the numerals follow `input.fonts.display` |
+| 17 | yes | MTSDF text; tabular speed and rpm; since 9d35805 the numerals take `input.fonts.display` (before, the painter's role: panel item 3) |
 | 18 | yes | `stretch` 0 px outside the envelope plus 40; no full-canvas fill; finding: the Engine data face is an opaque near-black disc (#060608 to #16161C), a dial face, not a box |
 | 19 | yes | no wall clock; state in `&mut self`; the goldens' twice-run is the thread's ("Goldens") |
-| 20 | no | literal colours in `draw()` where roles exist (code review 1) |
+| 20 | yes | instruments in palette roles; the world's light (sky, lane and edge paint, water, haze, slab) as named constants since 9ad7f60 |
 | 21 | yes | the wet-road Fresnel uses water n 1.333 from `docs/specs/optics.md` [S23]; no other optical effect |
 | 22 | no | the crescents (rank 5) lead and outlast the speed; the shift cue is not rank 1 in size (V4, V10, V8) |
 | 23 | no | gear and speed pass in every cockpit composite; the shift light was not seen by the blind reader (V5) |
 | 24 | yes | `every_part_floats_inside_the_cockpit_envelope`; anchor (1920, 1835); cockpit is the only view |
-| 25 | no | `RESEARCH.md` names the W214 Sporty with sources, but its departures and match table describe v3 (fix in the doc) |
+| 25 | yes | `RESEARCH.md` names the W214 Sporty with sources (the dead MBUSA links replaced by the release's live copy); "As shipped (v6 final)" lists every departure, the speed lines and the second-unit box included |
 | 26 | yes | separate `Geom` zones; no backing panel; the housing only as the driver's option |
 | 27 | no | the crescents, sky, ribs and lens read as rendered at full frame; the road reads flat and the lens is drawn at 12% (V17) |
 | 28 | yes | the limiter (strobe of the line and strip, road glow, white pipe) and the upshift ring each have their own behaviour; static under 0.2; no race panels; the real display has no shift light (departure) |
-| 29 | no | the logo zone follows the car's logo via `input.logo`; `housing::default_for` `Some(false)`, red default, the dusk clouds kept, missing slots filled with data-driven ideas; but literal colours in `draw()` (line 20) |
+| 29 | yes | the logo zone follows `input.logo`; `housing::default_for` `Some(false)`; red default; the dusk clouds kept; colours from roles or named world-light constants |
 | 30 | no, reported | v1 was coded before its board (TJS, 28 Nov 07:08); rounds 6 to 11 changed sizes in code with no recorded Penpot pass (V16) |
 | 31 | yes | page and board v6 ids in `README.md` and at the top of this handover; five boards (four states and rain) |
 | 32 | no | `sky.png` (ComfyUI) and `assembly_0.png` (Blender) are used, with recipe, seed and licence in `ASSETS.md`, but no master file name column |
 | 33 | no | the runtime files are in git; the v6 Blender masters are not on the Drive ("Assets and masters") |
-| 34 | open | every local GPU job of the closing round ran under `gpu-lock` (preview-export, live bench x3); ComfyUI and Blender ran on the cloud lane; spend above; a `cloud down` after the last batch is not in this reviewer's inputs: the thread confirms it |
+| 34 | yes | every local GPU job under `gpu-lock`; ComfyUI and Blender on the cloud lane; spend above; no pod of this thread up (`cloud status`) |
 | 35 | no, reported | no direction-check decision with DC answers was recorded at the time; the v6 rounds and TJX's choices, quoted, stand in ("Direction check") |
 | 36 | yes | `index.html` generated by `preview-export` |
 | 37 | yes | 5341 frames, receive-to-present 0.774 / 2.840 ms (met), CPU per frame rows ("Live bench"); the sequence shows no flicker (digits held, `motion` no stalls) |
 | 38 | yes | findings and yes/no only; measurements against fixed thresholds |
 | 39 | no | every line V1 to V26 is answered with evidence; V4, V5, V13 no (one run, reported); V6, V8, V10, V12, V16, V17, V18, V23, V25 no |
-| 40 | open | the six-lead review panel runs next, once, on the final build; its findings go under `## Review panel` and `REVIEW PANEL AmgMbuxSuperscreen` is posted before the merge |
+| 40 | yes | the panel ran once on 9ad7f60, the checker once over every finding; "Review panel" below; `REVIEW PANEL AmgMbuxSuperscreen` posted before the merge |
 | 41 | no, reported | KPR1 to KPR5, KPR7 ("Review findings") |
 | 42 | no, reported | AHP1, AHP2, AHP3, AHP4, AHP8, AHP10, AHP12; AHP11 partly NOT ASSESSED |
 | 43 | no, reported | OOP3, OOP8, OOP9, OOP11 |
 | 44 | no, reported | DGM1, DGM2, DGM3, DGM5, DGM11, DGM14 |
+
+## Review panel (30 Nov, on head 9ad7f60; checker 1 Dec)
+Six seats at once, each a fresh project agent with the brief of `fh6-visual-review`'s `references/panel.md`: the design director (`hmi-design-director`, hat 3B), HMI/UX (`hmi-ux-lead`), the research scout (`research-scout-lead`), the technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`) and QA (`qa-release-lead`); then the checker (`review-panel-checker`) once over every finding. Each seat's answers are in `mockups/AmgMbuxSuperscreen/review/panel/<seat>.md` and the checker's in `checker.md` (git-ignored; the substance is copied here). The checker stopped on the plan's weekly usage limit and was resumed with the same brief and one added note (the head had moved to 9d35805, judge against the seats' evidence and say where 9d35805 changed it); no seat was rerun or re-briefed. The Rust systems seat reported its own slip: its `cargo test -p fh6-clusters amg_mbux_superscreen` also ran one golden render on the RTX card (nothing written; the checker confirmed the tree clean). Findings and yes/no only.
+
+**The lines each seat answered no or NOT ASSESSED:**
+- Design director: 22, 27, 42, 43; V10, V16, V17, V18; AHP1, AHP2, AHP3, AHP4, AHP10, AHP12; OOP3, OOP11; TV1. NOT ASSESSED: V19, AHP7, AHP11, OOP4.
+- HMI/UX: 22, 23, 43, 44; V4, V5, V6, V8, V10, V12; DGM1, DGM2, DGM3, DGM14; TV1. NOT ASSESSED: OOP6.
+- Research scout: 25, 42, 44; V13, V14, V16; AHP1, AHP2, AHP3, DGM11; TV1. NOT ASSESSED: AHP7, AHP11, DGM15.
+- Technical artist: 27, 30, 32, 33, 41, 43; V17, V18; KPR1, KPR4, KPR5, KPR7, KPR8, KPR9; AHP12; OOP3, OOP11; TV1, TV6. NOT ASSESSED: OOP4.
+- Rust systems: 5, 6, 17, 41, 43, 44; KPR2, KPR3, KPR5, KPR7, KPR9; OOP9, OOP11; DGM4, DGM6, DGM11, DGM14. NOT ASSESSED: 11, 19, DGM15, TV6.
+- QA: 13, 34, 35, 39, 40, 41–44; V21, V25; OOP9; DGM4, DGM11, DGM14. NOT ASSESSED: V26, DGM12, DGM13, DGM15, TV1, TV6.
+
+**Findings, the checker's answer, and what was done** (C = confirmed, P = confirmed in part, N = not confirmed):
+
+| # | Finding (seats) | Checker | Done |
+|---|---|---|---|
+| 1 | The gear strip dark on limiter frames 27–29 while the horizon line is lit: the N→3 change counted as an upshift (director, Rust, QA) | C | Fixed in 9d35805: the strip holds off only after a shift between forward gears (`strip_hold`); the 9d35805 sequence shows it lit from frame 27 and off over the entering 4 on 42–44 |
+| 2 | A rebuild or a show replays the gear entry, the ring and the fill sweep; gear 10 untested (HMI/UX, Rust, QA) | C | Fixed in 9d35805: a fresh frame or a gap of `RESUME_DT` or more snaps the gear (`HeroGear::snap`), the fill and the rev, and starts no ring; the `M` moves left for a two-digit gear. Reported: no test or render of gear 10 |
+| 3 | The user's display font never reaches the dash: `draw()` read the painter's role (Rust) | C | Fixed in 9d35805: the numerals take `input.fonts.display` |
+| 4 | Plain fades over the optional slab (OOP11): dish, crescents, G and strip halos, lens (director, technical artist, Rust) | C | Dish fixed in 9d35805; crescents' levels, the G dot's halo and trail, the strip's halo and the lens through `bezel::level_alpha` in the commit after it |
+| 5 | The crescents lead and outlast the speed in the squint view (director, HMI/UX) | C (the gear is brighter per pixel) | Reported, not changed: the crescents' brightness is TJX's round-7/8 choice ("Crescent depth pass", the director's round 8 brightness targets); lowering them reverses that |
+| 6 | The shift cue is a 94×5–6 px strip the blind reader never saw (director, HMI/UX, scout) | C | Reported: the real display has no shift light; the limiter cue is TJX's (rings and road glow, a thin strobing line and strip: "only thin strips flash"); a 40 px shift symbol is not added |
+| 7 | The rpm zone cannot be read without the digits; no limiter mark in the tunnel (HMI/UX, director) | C | Reported: a fixed limiter ring is a design change for a Penpot pass |
+| 8 | The crescents carry little information (throttle 0.8–1.0) (director) | P | Reported with 5 |
+| 9 | "mph" and the rpm "00" under 4.5:1 (HMI/UX) | C | "mph": a deeper and wider pool in 9d35805 (re-measured under "Closing review"); "00": reported, it is a static part held at the cap |
+| 10 | The `M` drawn in N and R (HMI/UX) | C | Fixed in 9d35805 |
+| 11 | The gear 30–50 px from the game's console at the scrim's edge (HMI/UX) | C (default scrim only) | Reported for the real-game check |
+| 12 | The logo zone's Name and Both modes not rendered (HMI/UX) | P | Reported: the code follows the zone; no render with a custom name |
+| 13 | Red as structure against `modern-digital.md` (HMI/UX, director) | C | Reported to the coordinator: the family spec needs the AMG exception the catalog already gives |
+| 14 | Flat parts: the road, the Engine data disc, the hairline scales, grey ribs; `asphalt_gain` 3.0 (director, technical artist) | C | Reported: a Blender pass (road gain, an Engine data lens) after the merge |
+| 15 | The road never converges; black wedges at the vanishing point (director, technical artist) | C; the crosshair through the lens rim N | Reported with 14 |
+| 16 | The rings over the sky are a faint overlay, weaker than v4 (director) | C | Reported |
+| 17 | The scale fills bloom into blobs (director) | P | Reported |
+| 18 | One key light at −115°, nothing moves between 02 and 04, the right crescent mirrored (director, technical artist) | C | Reported with 14 |
+| 19 | The G-Force lens a flat grey pill at 12% (technical artist) | C | Reported with 14 |
+| 20 | Code before the boards; rounds 6–11 without a Penpot pass (director, scout, technical artist) | C | Reported (line 30, cannot be fixed afterwards) |
+| 21 | `RESEARCH.md`: dead MBUSA links, unlinked sources, stale text, the speed lines and second-unit box marked "matched" (scout) | C | Fixed in 9d35805 |
+| 22 | The research charts and the W214 reference copy are not in the worktree (scout) | C | Reported: they live in the session's scratch and the Drive folder, not in git |
+| 23 | The maker not named by the cold reviewer (director, scout) | C | Reported (V13, one run) |
+| 24 | Code values instead of measurements (ring count, lean, the 66° arc) (director, scout) | C | Reported |
+| 25 | The five-golden notes and the reuse inventory written only at closing (director, scout, technical artist, Rust) | C | Reported (lines 41, 42) |
+| 26 | No extreme-car tests; the sibling note incomplete (scout, Rust, QA) | C | Sibling note fixed in 9d35805; tests reported |
+| 27 | A local `smoothstep`; `snap` unused (Rust) | C | Fixed in 9d35805 |
+| 28 | Hand-written bpy, not the hero library, no reason given (technical artist, Rust) | C | Reported: the tube's ribs and road are one perspective scene the library's `Part`s do not cover; the reason is now written here |
+| 29 | Stale or unused: the recipe's `CRESCENT`, `rain_streaks`, `metal_brushed`, `LIGHTS[1]`, "seven" plates (technical artist, Rust) | C | "Eight" plates fixed in `RESEARCH.md`; the rest reported |
+| 30 | `metal_brushed` unvetted and coarse; the sky wrap ghosts two cloud fields (technical artist) | C; Rust's KPR8 yes N | Reported |
+| 31 | No 1:1 check of the raw SDXL output recorded (technical artist, Rust) | C | Reported |
+| 32 | No master column in `ASSETS.md`; v6 masters not on the Drive; metal 1024 px (technical artist) | C | Reported |
+| 33 | Evidence and handover from 78c2196 (Rust, QA, scout, technical artist) | C | Renders and the live bench rerun at the final head; the "Live bench" and "Closing review" sections now cite it |
+| 34 | No GPU time for the dimmed state; no parked scaffold run (Rust, QA) | C | Parked scaffold run added; dimmed GPU time reported (preview-export has no parked state) |
+| 35 | The matrix row lacks idle_rpm, velocity, puddle, timestamp (Rust, QA) | P | Reported: `dash_gates` G2/G3 pass on the row as it is; no gate scenario turns rain on (a shared test file) |
+| 36 | Shared code changed with no recorded approval (`review.rs`, preview-export) (Rust) | C | Reported to the coordinator |
+| 37 | The `mod.rs` header out of date (Rust) | C | Fixed in 9d35805 |
+| 38 | The logo copied every frame (Rust) | P | Fixed in 9d35805 (compare first) |
+| 39 | No test calls `update()` (Rust) | C | Reported |
+| 40 | A 19 px G-Force area flashing at 12 Hz (Rust) | N | None: the dot moving, not strobing |
+| 41 | Closing lines 34, 35, 40 open (QA) | C | 34: no cloud pod of this thread is up (`asset-forge cloud status`); 35 reported; 40 is this section |
+| 42 | `CLUSTER_PROMPT.md:246` says the opposite of `docs/goldens.md` on lavapipe (QA) | C | Reported to the coordinator (a shared file) |
+| 43 | "golden_images 75 passed" compared nothing on the card (QA) | C | The dash's goldens are now written and checked on WSL lavapipe ("Goldens") |
+| 44 | Summary lines 41–44 no (all) | C | Reported through the items above |
+| 45 | The checker's own: the Rust seat's command rendered a golden on the card (checker) | — | Noted above; nothing written |
