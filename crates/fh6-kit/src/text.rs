@@ -1182,6 +1182,21 @@ fn render_chunk(data: &[u8], index: u32, wght: Option<f32>, upm: f32, chars: &[c
 }
 
 fn render_one(face: &ttf_parser::Face<'_>, upm: f32, ch: char) -> Option<Rendered> {
+    render_one_with(face, upm, ch, OverlapMode::Union)
+}
+
+/// How [`render_one_with`] treats a glyph whose contours overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OverlapMode {
+    /// Union the contours first ([`crate::glyph_union`]); the texel repair if that fails.
+    Union,
+    /// Only the texel repair ([`crate::glyph_overlap::repair`]), as before 2026-12-01. The
+    /// before half of the review images.
+    #[cfg_attr(not(test), allow(dead_code))]
+    RepairOnly,
+}
+
+fn render_one_with(face: &ttf_parser::Face<'_>, upm: f32, ch: char, overlap_mode: OverlapMode) -> Option<Rendered> {
     let gid = face.glyph_index(ch)?;
     let advance = f32::from(face.glyph_hor_advance(gid).unwrap_or(0)) / upm;
     let empty = Rendered {
@@ -1220,21 +1235,32 @@ fn render_one(face: &ttf_parser::Face<'_>, upm: f32, ch: char) -> Option<Rendere
     if shape.contours.is_empty() {
         return Some(empty);
     }
-    let colored = Shape::edge_coloring_simple(shape, 0.03, 0x5EED_F46B);
-    let prepared = colored.prepare();
-    let mut img = image::Rgba32FImage::new(w, h);
-    generate_mtsdf(&prepared, range, &mut img);
-    correct_error_mtsdf(&mut img, &colored, &prepared, range, &ErrorCorrectionConfig::default());
-    correct_sign_mtsdf(&mut img, &prepared, FillRule::Nonzero);
     // Overlapping contours (kept by many variable fonts) leave edges inside the filled glyph,
-    // which read as hairline cracks: repair those texels from the true outline.
+    // which `fdsm` (no overlap support) reads as edges: cracks and creases inside the strokes.
+    // Such a glyph is generated from the union of its contours; when the union is degenerate
+    // the original contours are kept and their cracked texels repaired from the true outline.
+    // A glyph without overlaps takes neither path, so its field is unchanged.
     let outline = crate::glyph_overlap::Outline::of(face, gid, |x, y| {
         (
             (f64::from(x) - x_min) * scale + range,
             (y_max - f64::from(y)) * scale + range,
         )
     });
-    if outline.has_overlap() {
+    let overlap = outline.has_overlap();
+    let merged = if overlap && overlap_mode == OverlapMode::Union {
+        crate::glyph_union::union(&shape)
+    } else {
+        None
+    };
+    let repair = overlap && merged.is_none();
+    let shape = merged.unwrap_or(shape);
+    let colored = Shape::edge_coloring_simple(shape, 0.03, 0x5EED_F46B);
+    let prepared = colored.prepare();
+    let mut img = image::Rgba32FImage::new(w, h);
+    generate_mtsdf(&prepared, range, &mut img);
+    correct_error_mtsdf(&mut img, &colored, &prepared, range, &ErrorCorrectionConfig::default());
+    correct_sign_mtsdf(&mut img, &prepared, FillRule::Nonzero);
+    if repair {
         crate::glyph_overlap::repair(&outline, &mut img, w, h, range);
     }
     let rgba: Vec<u8> = img
@@ -1406,24 +1432,253 @@ mod tests {
     /// cracked along the hidden edges before the overlap repair (2026-11-29).
     #[test]
     fn overlapping_contours_render_without_cracks() {
+        let mut failures: Vec<String> = Vec::new();
         for (file, weight, ch) in [
             ("exo-2/Exo2[wght].ttf", 500.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'A'),
             ("unbounded/Unbounded[wght].ttf", 600.0, '4'),
             ("jost/Jost[wght].ttf", 500.0, '4'),
         ] {
-            assert_no_cracks(file, weight, ch);
+            let result = std::panic::catch_unwind(|| assert_no_cracks(file, weight, ch));
+            failures.extend(result.err().map(|e| {
+                e.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| format!("{file} {weight} {ch}: panicked"))
+            }));
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// With `FH6_GLYPH_DUMP=<dir>`, writes each overlap test glyph's field as the GPU reads it,
+    /// 12 screen pixels per texel, before (texel repair only) and after (union): the glyph's coverage on the left, its distance (black at the
+    /// outline, white at half the range inside) on the right. Review images only; without the
+    /// variable the test does nothing.
+    #[test]
+    fn dump_overlap_glyph_fields() {
+        let Some(dir) = std::env::var_os("FH6_GLYPH_DUMP").map(std::path::PathBuf::from) else {
+            return;
+        };
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, weight, ch, name) in [
+            ("exo-2/Exo2[wght].ttf", 800.0, '4', "exo2_800_4"),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'A', "exo2_800_A"),
+            ("exo-2/Exo2[wght].ttf", 500.0, '4', "exo2_500_4"),
+            ("unbounded/Unbounded[wght].ttf", 600.0, '4', "unbounded_600_4"),
+        ] {
+            let bytes = pack_font(file);
+            let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
+            face.set_variation(Tag::from_bytes(b"wght"), weight);
+            let upm = f32::from(face.units_per_em());
+            for (mode, half) in [(OverlapMode::RepairOnly, "before"), (OverlapMode::Union, "after")] {
+                let r = render_one_with(&face, upm, ch, mode).unwrap();
+                let range = f64::from(PX_RANGE);
+                const S: u32 = 12;
+                let (w, h) = (r.w * S, r.h * S);
+                let mut img = vec![0u8; (w * 2 * h) as usize];
+                let channel = |x: usize, y: usize, c: usize| f64::from(r.rgba[(y * r.w as usize + x) * 4 + c]) / 255.0;
+                for py in 0..h {
+                    for px in 0..w {
+                        let (sx, sy) = (
+                            (f64::from(px) + 0.5) / f64::from(S),
+                            (f64::from(py) + 0.5) / f64::from(S),
+                        );
+                        let span = |p: f64, n: u32| {
+                            let p = p.max(0.0);
+                            let a = (p.floor() as usize).min(n as usize - 1);
+                            (a, (a + 1).min(n as usize - 1), (p - p.floor()).clamp(0.0, 1.0))
+                        };
+                        let ((x0, x1, tx), (y0, y1, ty)) = (span(sx - 0.5, r.w), span(sy - 0.5, r.h));
+                        let mut v = [0.0f64; 3];
+                        for (c, slot) in v.iter_mut().enumerate() {
+                            let top = channel(x0, y0, c) * (1.0 - tx) + channel(x1, y0, c) * tx;
+                            let bottom = channel(x0, y1, c) * (1.0 - tx) + channel(x1, y1, c) * tx;
+                            *slot = top * (1.0 - ty) + bottom * ty;
+                        }
+                        let read = (v[0].max(v[1]).min(v[0].min(v[1]).max(v[2])) - 0.5) * range;
+                        let cover = (read * f64::from(S) + 0.5).clamp(0.0, 1.0);
+                        img[(py * w * 2 + px) as usize] = (cover * 255.0).round() as u8;
+                        let d = (read / (range * 0.5)).clamp(0.0, 1.0);
+                        img[(py * w * 2 + w + px) as usize] = (d * 255.0).round() as u8;
+                    }
+                }
+                let out = std::fs::File::create(dir.join(format!("{name}_{half}.png"))).unwrap();
+                let mut enc = png::Encoder::new(std::io::BufWriter::new(out), w * 2, h);
+                enc.set_color(png::ColorType::Grayscale);
+                enc.set_depth(png::BitDepth::Eight);
+                enc.write_header().unwrap().write_image_data(&img).unwrap();
+            }
         }
     }
 
-    /// Renders `ch` of the pack face `file` at `weight` and checks that its overlapping contours
-    /// left no crack.
-    fn assert_no_cracks(file: &str, weight: f32, ch: char) {
+    /// Every overlapping glyph of every variable face in the pack, at its light, regular and
+    /// heavy ends, unions cleanly, and the union fills exactly what the overlapping contours
+    /// fill (nonzero rule) away from the outline.
+    #[test]
+    fn overlapping_glyphs_of_the_pack_union_to_the_same_fill() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        let mut files: Vec<std::path::PathBuf> = Vec::new();
+        let mut stack = vec![dir];
+        while let Some(d) = stack.pop() {
+            for entry in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.contains("wght]"))
+                {
+                    files.push(p);
+                }
+            }
+        }
+        files.sort();
+        assert!(files.len() >= 20, "variable faces found: {}", files.len());
+        let clock = std::time::Instant::now();
+        let (mut overlapping, mut kept) = (0usize, Vec::new());
+        for file in &files {
+            let bytes = std::fs::read(file).unwrap();
+            let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
+            let axis = face
+                .variation_axes()
+                .into_iter()
+                .find(|a| a.tag == Tag::from_bytes(b"wght"))
+                .unwrap();
+            for weight in [axis.min_value, axis.def_value, axis.max_value] {
+                face.set_variation(Tag::from_bytes(b"wght"), weight);
+                let upm = f32::from(face.units_per_em());
+                for ch in PRELOAD.chars() {
+                    let Some(gid) = face.glyph_index(ch) else { continue };
+                    let Some(bbox) = face.glyph_bounding_box(gid) else {
+                        continue;
+                    };
+                    let scale = f64::from(ATLAS_EM / upm);
+                    let range = f64::from(PX_RANGE);
+                    let (x_min, y_max) = (f64::from(bbox.x_min), f64::from(bbox.y_max));
+                    let map = |x: f32, y: f32| {
+                        (
+                            (f64::from(x) - x_min) * scale + range,
+                            (y_max - f64::from(y)) * scale + range,
+                        )
+                    };
+                    let outline = crate::glyph_overlap::Outline::of(&face, gid, map);
+                    if !outline.has_overlap() {
+                        continue;
+                    }
+                    overlapping += 1;
+                    let mut builder = ShapeBuilder {
+                        shape: Shape::default(),
+                        contour: Contour::default(),
+                        start: Point::new(0.0, 0.0),
+                        last: Point::new(0.0, 0.0),
+                        map: |x: f32, y: f32| {
+                            let (px, py) = map(x, y);
+                            Point::new(px, py)
+                        },
+                    };
+                    face.outline_glyph(gid, &mut builder).unwrap();
+                    builder.finish_contour();
+                    let name = format!("{} {weight} {ch:?}", file.file_name().unwrap().to_string_lossy());
+                    let u = match crate::glyph_union::union_or_why(&builder.shape) {
+                        Ok(u) => u,
+                        Err(why) => {
+                            kept.push(format!("{name}: {why:?}"));
+                            continue;
+                        }
+                    };
+                    // Same fill on a grid of points, except those within 0.05 texel of the
+                    // original outline (a ring of points there disagrees with the centre).
+                    if !ch.is_ascii_alphanumeric() {
+                        continue;
+                    }
+                    let w = ((f64::from(bbox.x_max) - x_min) * scale + 2.0 * range).ceil();
+                    let h = ((y_max - f64::from(bbox.y_min)) * scale + 2.0 * range).ceil();
+                    let mut y = 0.13;
+                    while y < h {
+                        let mut x = 0.17;
+                        while x < w {
+                            let orig = crate::glyph_union::shape_winding(&builder.shape, x, y) != 0;
+                            let merged = crate::glyph_union::shape_winding(&u, x, y);
+                            assert!(merged.abs() <= 1, "{name}: union still overlaps at ({x:.2}, {y:.2})");
+                            if (merged != 0) != orig {
+                                let edge = (0..8).any(|i| {
+                                    let a = f64::from(i) * std::f64::consts::TAU / 8.0;
+                                    let (sx, sy) = (x + 0.05 * a.cos(), y + 0.05 * a.sin());
+                                    (crate::glyph_union::shape_winding(&builder.shape, sx, sy) != 0) != orig
+                                });
+                                assert!(edge, "{name}: fill differs at ({x:.2}, {y:.2})");
+                            }
+                            x += 1.0;
+                        }
+                        y += 1.0;
+                    }
+                }
+            }
+        }
+        println!(
+            "DIAG pack: {overlapping} overlapping, {} kept, {:?}",
+            kept.len(),
+            clock.elapsed()
+        );
+        assert!(overlapping > 100, "overlapping glyphs: {overlapping}");
+        assert!(
+            kept.is_empty(),
+            "{} of {overlapping} kept their overlaps: {kept:?}",
+            kept.len()
+        );
+    }
+    /// Temporary: the worst shortfall per depth for overlap and non-overlap glyphs, both modes.
+    #[test]
+    fn diag_depth_table() {
+        for (file, weight, ch) in [
+            ("exo-2/Exo2[wght].ttf", 800.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'A'),
+            ("unbounded/Unbounded[wght].ttf", 600.0, '4'),
+            ("jost/Jost[wght].ttf", 500.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'H'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'T'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'E'),
+            ("russo-one/RussoOne-Regular.ttf", 400.0, 'H'),
+            ("russo-one/RussoOne-Regular.ttf", 400.0, '4'),
+            ("audiowide/Audiowide-Regular.ttf", 400.0, 'T'),
+            ("michroma/Michroma-Regular.ttf", 400.0, '4'),
+        ] {
+            for mode in [OverlapMode::RepairOnly, OverlapMode::Union] {
+                let m = measure_field(file, weight, ch, mode);
+                let row: Vec<String> = m.by_depth.iter().map(|s| format!("{s:5.2}")).collect();
+                println!(
+                    "DIAG {file} {weight} {ch} {mode:?} overlap={} {}",
+                    m.overlap,
+                    row.join(" ")
+                );
+            }
+        }
+    }
+
+    /// Depths (texels, checked on a ring of 16 points) at which [`measure_field`] reads the field.
+    const DEPTHS: [f64; 7] = [0.6, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5];
+
+    /// What [`measure_field`] found.
+    struct FieldReading {
+        overlap: bool,
+        checked: usize,
+        /// The worst shortfall at each of [`DEPTHS`] (reading below the depth, capped at the
+        /// field's half range; at 0.6 below zero), texels.
+        by_depth: [f64; 7],
+        /// The worst sample: shortfall below what is expected, where, the reading and the depth.
+        worst: (f64, f64, f64, f64, f64),
+    }
+
+    /// Renders `ch` of the pack face `file` at `weight` and reads its field as the GPU does at
+    /// quarter-texel steps inside the outline.
+    fn measure_field(file: &str, weight: f32, ch: char, mode: OverlapMode) -> FieldReading {
         let bytes = pack_font(file);
         let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
         face.set_variation(Tag::from_bytes(b"wght"), weight);
         let upm = f32::from(face.units_per_em());
         let gid = face.glyph_index(ch).unwrap();
-        let r = render_one(&face, upm, ch).unwrap();
+        let r = render_one_with(&face, upm, ch, mode).unwrap();
         // The same transform as `render_one`.
         let bbox = face.glyph_bounding_box(gid).unwrap();
         let scale = f64::from(ATLAS_EM / upm);
@@ -1435,10 +1690,14 @@ mod tests {
                 (y_max - f64::from(y)) * scale + range,
             )
         });
-        assert!(outline.has_overlap(), "{file} {ch} has overlapping contours");
-        // No crack: no point 0.6 texel inside the outline (checked on a ring) reads outside it, which
-        // would show as a hairline where a hidden edge meets the outline, and every point 1.5 texels
-        // inside reads at least 0.75 texel inside.
+        let overlap = outline.has_overlap();
+        let mut by_depth = [0.0f64; 7];
+        // No crack and no crease: no point 0.6 texel inside the outline (checked on a ring) reads
+        // outside it, which would show as a hairline where a hidden edge meets the outline, and every
+        // point deeper inside reads within 0.35 texel of its depth (up to the field's half range).
+        // A hidden edge inside a stroke reads as a ridge of short distances there, which a dash that
+        // shades with the distance shows as a dark notch (Exo 2 800 "4", KineticLiquidMetal,
+        // 2026-12-01).
         let within = |cx: f64, cy: f64, radius: f64| {
             (0..16).all(|i| {
                 let a = f64::from(i) * std::f64::consts::TAU / 16.0;
@@ -1457,13 +1716,23 @@ mod tests {
             (a, (a + 1).min(last), (p - p.floor()).clamp(0.0, 1.0))
         };
         let mut checked = 0;
+        // The worst reading: how far short of its depth, where, the reading and the depth.
+        let mut worst = (0.0f64, 0.0, 0.0, 0.0, 0.0);
         for j in 0..r.h * 4 {
             for i in 0..r.w * 4 {
                 let (sx, sy) = ((f64::from(i) + 0.5) / 4.0, (f64::from(j) + 0.5) / 4.0);
                 if !crate::glyph_overlap::inside(&outline, sx, sy) || !within(sx, sy, 0.6) {
                     continue;
                 }
-                let (depth, least) = if within(sx, sy, 1.5) { (1.5, 0.75) } else { (0.6, 0.0) };
+                let depth = [3.5, 3.0, 2.5, 2.0, 1.5, 1.0]
+                    .into_iter()
+                    .find(|&d| within(sx, sy, d))
+                    .unwrap_or(0.6);
+                let least = if depth > 0.6 {
+                    depth.min(range * 0.5) - 0.35
+                } else {
+                    0.0
+                };
                 let ((x0, x1, tx), (y0, y1, ty)) = (span(sx - 0.5, r.w), span(sy - 0.5, r.h));
                 let mut v = [0.0f64; 3];
                 for (c, slot) in v.iter_mut().enumerate() {
@@ -1472,14 +1741,37 @@ mod tests {
                     *slot = top * (1.0 - ty) + bottom * ty;
                 }
                 let read = (v[0].max(v[1]).min(v[0].min(v[1]).max(v[2])) - 0.5) * range;
-                assert!(
-                    read > least,
-                    "{file} {ch}: crack at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, more than {least} expected"
-                );
+                if least - read > worst.0 {
+                    worst = (least - read, sx, sy, read, depth);
+                }
+                for (k, &d) in DEPTHS.iter().enumerate() {
+                    if d <= depth {
+                        let expect = if d > 0.6 { d.min(range * 0.5) } else { 0.0 };
+                        by_depth[k] = by_depth[k].max(expect - read);
+                    }
+                }
                 checked += 1;
             }
         }
-        assert!(checked > 1000, "checked {checked} samples");
+        FieldReading {
+            overlap,
+            checked,
+            by_depth,
+            worst,
+        }
+    }
+
+    /// Renders `ch` of the pack face `file` at `weight` and checks that its overlapping contours
+    /// left no crack.
+    fn assert_no_cracks(file: &str, weight: f32, ch: char) {
+        let m = measure_field(file, weight, ch, OverlapMode::Union);
+        assert!(m.overlap, "{file} {ch} has overlapping contours");
+        assert!(m.checked > 1000, "checked {} samples", m.checked);
+        let (short, sx, sy, read, depth) = m.worst;
+        assert!(
+            short <= 0.0,
+            "{file} {weight} {ch}: crack or crease at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, {short:.2} short"
+        );
     }
 
     #[test]
