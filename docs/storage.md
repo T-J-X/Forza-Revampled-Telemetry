@@ -8,8 +8,8 @@ TJX, 2026-12-01, in the chat "External drive folder organization": "all folders 
 2. **`mockups/` holds only the current round** and the product page you serve over loopback. Copy a finished round to `D:` and clear it from `mockups/`.
 3. **Cargo targets stay on NVMe:** `CARGO_TARGET_DIR=E:\fh6-targets\<worktree folder>`. Git worktrees stay on `C:` or `E:`. Never put a target or a worktree on `D:`: it is a USB hard disk, slow on small files, and it sleeps or gets unplugged.
 4. **Nothing heavy goes on `C:`.** Tell the GitHub orchestrator before `C:` or `E:` falls under 60 GB free.
-5. **Check that the drive is there before you write:** `Test-Path D:\FH6\LAYOUT.md`. If it is missing, write to `E:\fh6-scratch\<thread>\` and copy to `D:` once it is back. That fallback is the only use of `E:\fh6-scratch` now.
-6. **Log every move** in `D:\FH6\logs\moves.md`: date, source, destination, file count and bytes on both sides, the check (counts and bytes, or SHA-256), and whether the source was removed. A source goes only after its copy is checked and no running chat writes to it. Removing anything that is not a render or a master needs TJX's yes.
+5. **Check that the drive is there before you write:** `Test-Path D:\FH6\LAYOUT.md` (the disk's volume label is `FH6`; check the label, because the letter can change). If it is missing, masters go to the Google Drive folder (asset-forge's `--masters` does that by itself), and renders go to `E:\fh6-scratch\<thread>\`, copied to `D:` once the disk is back. That fallback is the only use of `E:\fh6-scratch` now.
+6. **Copy, check, log; remove nothing without TJX's yes.** Copy with `robocopy` and check file count and bytes, or SHA-256. Log every copy in `D:\FH6\logs\moves.md`: date, source, destination, files and bytes on both sides, the check, and whether the source was removed. A source is removed only after TJX says yes in the GitHub orchestrator's chat (or your own), its copy is checked, and no running chat reads or writes it. Many `mockups\` folders are links into `E:\fh6-scratch` that live threads still read. Nothing on `D:` is deleted or moved without TJX's yes, and nobody writes into another chat's folder (`audit\`, `board\`, `blind\`).
 
 ## Layout
 
@@ -34,18 +34,18 @@ D:\FH6\
 
 ## The 4K masters
 
-`D:\FH6\dashes\<snake_name>\masters\` (or `D:\FH6\shared\masters\`) is the masters' working home. The Google Drive folder `G:\My Drive\FH6 WheelDash v2 - 4K Masters\` stays as the off-site mirror: a USB disk can fail, and the Drive copy is the backup. Write to `D:` first, then mirror to Drive when `G:` is mounted.
+`D:\FH6\dashes\<snake_name>\masters\` (or `D:\FH6\shared\masters\`) is the masters' home; `asset-forge --masters <snake_name>` writes there. The Google Drive folder `G:\My Drive\FH6 WheelDash v2 - 4K Masters\` is the fallback when the disk is absent, and it keeps its copy of every master made before 2026-12-01 (17 GB, 26,984 files, being copied to `D:` by the per-dash thread into `dashes\<snake>\masters\google-drive\`, `dashes\<snake>\research\references\` and `shared\masters\google-drive\`). A USB disk can fail, so an off-site copy of the new masters on `D:` is a decision for TJX.
 
 ## Every folder, decided (measured 2026-12-01)
 
 | Folder | Size | Decision |
 |---|---|---|
 | Repo `assets/` (tracked) | 0.38 GB | **Stays.** Builds, tests and every worktree read it; a junction to a USB disk would break every checkout when the disk sleeps. |
-| Repo `mockups/` (git-ignored, in every checkout) | 1.4 GB in the main checkout | **Moves to `D:`**: finished rounds go to `dashes\<snake>\renders\` and the rest to `shared\renders\`. Only the current round stays. |
-| `E:\fh6-scratch\<worktree>\` | 2.7 GB | **Moves to `D:`** (into `dashes\<snake>\renders\` or `shared\renders\`); afterwards it is only the fallback of rule 5. |
-| Google Drive `4K Masters` | 17 GB | **Mirrored to `D:`**, which becomes the working home; the Drive stays as the backup. |
-| `Dash_Tools\ComfyUI_windows_portable\ComfyUI\output` | 0.16 GB | **Moves to `D:`** once asset-forge has copied it into masters; ComfyUI and its models (12.8 GB) **stay** on `C:` (they load from NVMe). |
-| `Dash_Tools\bench` | 0.1 GB | **Moves to `D:\FH6\shared\renders\bench\`.** |
+| Repo `mockups/` (git-ignored, in every checkout) | 1.4 GB in the main checkout | **Copied to `D:`** (finished rounds into `dashes\<snake>\renders\`, the rest into `shared\renders\`); from now on only the current round stays. The old sources go on TJX's yes. |
+| `E:\fh6-scratch\<worktree>\` | 2.7 GB | **Copied to `D:`** (into `dashes\<snake>\renders\` or `shared\renders\`); the sources go on TJX's yes, and it is then only the fallback of rule 5. |
+| Google Drive `4K Masters` | 17 GB | **Copied to `D:`**, which becomes the home; the Drive stays as the fallback and keeps its copy. |
+| `Dash_Tools\ComfyUI_windows_portable\ComfyUI\output` | 0.16 GB | **Copied to `D:`** once asset-forge has copied it into masters (the source goes on TJX's yes); ComfyUI and its models (12.8 GB) **stay** on `C:` (they load from NVMe). |
+| `Dash_Tools\bench` | 0.1 GB | **Copied to `D:\FH6\shared\renders\bench\`;** the source goes on TJX's yes. |
 | `Dash_Tools` (Blender, ComfyUI, penpot-writers, video-tools, bin, gpu-queue, cloud, dash-chain) | 20 GB | **Stays:** tools and live state. |
 | `E:\fh6-targets\<folder>` | 155 GB in 37 folders | **Stays on `E:`.** It is a cache: a target of merged or closed work can be deleted once TJX says yes. |
 | Repo `target/` in the main checkout | 2.9 GB | **Cache.** It should be on `E:`; can be deleted once TJX says yes. |
