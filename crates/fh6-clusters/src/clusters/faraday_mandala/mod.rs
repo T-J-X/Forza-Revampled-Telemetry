@@ -190,7 +190,7 @@ const STATIC_LUMA: f32 = 0.19;
 /// The lamp band's lit arc and the lit lamps, as a share of their colour.
 const BAND_LEVEL: f32 = 0.9;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
-const RESPONSE_LEVEL: f32 = 0.7;
+const RESPONSE_LEVEL: f32 = 1.0;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
 /// The rpm band the surface holds still through (the limiter bounces about 50 rpm a frame), as the

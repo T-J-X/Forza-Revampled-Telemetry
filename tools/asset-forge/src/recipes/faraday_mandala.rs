@@ -82,7 +82,7 @@ const LAMP_COLLAR: f32 = 1.6;
 const OPAL: [f32; 3] = [0.016, 0.0155, 0.015];
 const SMOKED: [f32; 3] = [0.008, 0.008, 0.009];
 /// The rig's power over the plate: the static hardware stays dark under the live light.
-const PLATE_LIGHT: f32 = 0.36;
+const PLATE_LIGHT: f32 = 0.35;
 /// The overhead strip the lip mirrors: elevation (degrees), length and width as shares of the
 /// frame's span, and power before [`PLATE_LIGHT`].
 const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.03);
