@@ -220,6 +220,10 @@ const RULE_TINT: f32 = 0.3;
 /// The static cap (relative luminance over black): no part that never moves is brighter, the
 /// burn-in rule.
 const STATIC_CAP: f32 = 0.2;
+/// Normal-state FUEL ring luminance cap: under [`STATIC_CAP`] with sRGB rounding margin while
+/// staying >= 4.5:1 over black (`0.19` -> `4.8:1`), reserving full luminance for the `< 10%`
+/// `warning` alarm.
+const FUEL_RING_CAP: f32 = 0.19;
 /// Labels at cap 15 sit this far (px) from their line, so their cap edges (7.5 px either side of
 /// the cap middle) land on whole pixels. The values keep their lines.
 const LABEL_NUDGE: f32 = -0.5;
@@ -1339,8 +1343,12 @@ impl Cluster for BoschDdu {
         // the lap, its reference and the fuel rate.
         if sig.race_on {
             self.laps.update(tm, dt);
-            self.fuel
-                .update(tm.fuel, self.laps.fields().in_race(), self.laps.rolled());
+            self.fuel.update(
+                tm.fuel,
+                self.laps.fields().in_race(),
+                self.laps.rolled(),
+                self.laps.restarted(),
+            );
             self.fuel_level = fh6_kit::math::finite_or(tm.fuel, 0.0).clamp(0.0, 1.0);
         }
         if snap {
@@ -1486,6 +1494,13 @@ fn red_zone(pal: &Palette) -> Color {
 /// The outline of the box round the shift point.
 fn shift_box(pal: &Palette) -> Color {
     static_tint(pal.primary, SHIFT_BOX)
+}
+
+/// Normal-state FUEL ring colour: `primary` attenuated to at most [`FUEL_RING_CAP`] relative
+/// luminance and drawn opaque so `g_track` underneath cannot lift it over [`STATIC_CAP`].
+fn fuel_ring_color(pal: &Palette) -> Color {
+    let l = pal.primary.luminance().max(1e-3);
+    solid(pal.primary.fade((FUEL_RING_CAP / l).min(1.0)))
 }
 
 /// The gear beam at rest: the alpha of its body at the apex, and its edge bands' colour (in
@@ -1949,8 +1964,9 @@ impl BoschDdu {
     }
 
     /// FUEL, as the DDU draws it: a full ring filled clockwise from 12 o'clock by the level the
-    /// game sends (in `primary`, in `warning` under 10 %: the family's FUEL alarm), the per cent
-    /// inside it, and on the header's line the laps left at the last whole lap's use.
+    /// game sends (in attenuated `primary` under the static cap, or full `warning` under 10 %: the
+    /// family's FUEL alarm), the per cent centred inside it, and on the header's line the laps
+    /// left at the last whole lap's use.
     fn draw_fuel(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         self.header(p, g, s, "FUEL", pal);
         let c = vec2((s.x.0 + s.x.1) * 0.5, s.head + g.g_dy);
@@ -1960,12 +1976,17 @@ impl BoschDdu {
             let lit = if share < race::FUEL_LOW {
                 pal.roles.warning
             } else {
-                pal.primary
+                fuel_ring_color(pal)
             };
             p.fill(&Shape::arc(c, g.g_r, G_BAND, G_START, TAU * share, Cap::Butt), lit);
         }
         let value = self.figures(g.g_value_cap, pal.roles.ink, Align::Center);
-        p.number(vec2(c.x, c.y - 4.0), self.fuel_shown, 3, &value, None);
+        let cells = match self.fuel_shown {
+            ..=9 => 1,
+            10..=99 => 2,
+            _ => 3,
+        };
+        p.number(vec2(c.x, c.y - 4.0), self.fuel_shown, cells, &value, None);
         let unit = self.label(g.unit_cap, print_ink(pal), Align::Center);
         p.text(vec2(c.x, c.y + g.g_value_cap * 0.5 + 11.0), "%", &unit);
         let Some(tenths) = self.fuel.laps_left_tenths() else {
@@ -1985,19 +2006,19 @@ impl BoschDdu {
         let (value, decimals) = if tenths >= 100 { (tenths / 10, 0) } else { (tenths, 1) };
         if align == Align::Right {
             p.text(vec2(x, y), "laps", &unit);
-            draw_fixed(p, vec2(x - unit_w - UNIT_GAP, s.head), value, decimals, &digits);
+            draw_fixed(p, vec2(x - unit_w - ROW_GAP, s.head), value, decimals, &digits);
         } else {
             let r = draw_fixed(p, vec2(x, s.head), value, decimals, &digits);
-            p.text(vec2(r.max.x + UNIT_GAP, y), "laps", &unit);
+            p.text(vec2(r.max.x + ROW_GAP, y), "laps", &unit);
         }
     }
 
     /// LAP TIMES, as the DDU's page lists them: ACTUAL (the running lap, to the tenth; for
     /// [`race::LAP_HOLD_S`] after the line LAST, the finished lap to the hundredth) with the lap
-    /// and the position on its label's line; DIFF, the live delta to the reference lap by
-    /// distance (its label the panel's one accent line, the value in `go` when gaining and
-    /// `warning` when losing; after the line the finished lap's gap); and PRED, the reference
-    /// plus the delta, boxed, or BEST, the game's best lap, until a reference is set.
+    /// and the position on its label's line; DIFF, the live delta once a reference lap exists
+    /// (its label the panel's one accent line, the value in `go` when gaining and `warning` when
+    /// losing; after the line the finished lap's gap); and PRED, the reference plus the delta,
+    /// boxed, or BEST once a whole/best lap exists (omitted on Lap 1 when none exists yet).
     fn draw_laps(&self, p: &mut Painter<'_>, g: &Geom, s: Slot, pal: &Palette) {
         let (x0, x1) = s.x;
         let print = print_ink(pal);
@@ -2025,43 +2046,32 @@ impl BoschDdu {
         };
         p.text(vec2(x1, s.head + g.power_dy), actual.as_str(), &big);
 
-        // DIFF: the accent label, the gap in its sign's colour.
+        // DIFF: the accent label, the gap in its sign's colour (omitted until a reference exists).
         let diff_y = s.head + g.boost_dy;
-        p.text(
-            vec2(x0, diff_y + LABEL_NUDGE),
-            "DIFF",
-            &self.row_label(g.label_cap, accent_print(pal)),
-        );
         let gap = match held {
             Some((_, gap)) => gap.map(|v| (v * 100.0).round() as i64),
             None => self.laps.delta_centi(),
         };
-        match gap {
-            Some(centi) => {
-                let paint = match centi.signum() {
-                    -1 => pal.roles.go,
-                    1 => pal.roles.warning,
-                    _ => ink,
-                };
-                let text = race::gap_text(centi);
-                p.text(
-                    vec2(x1, diff_y),
-                    text.as_str(),
-                    &self.figures(g.value_cap, paint, Align::Right),
-                );
-            }
-            None => {
-                p.text(
-                    vec2(x1, diff_y),
-                    "-.--",
-                    &self.figures(g.value_cap, print, Align::Right),
-                );
-            }
+        if let Some(centi) = gap {
+            p.text(
+                vec2(x0, diff_y + LABEL_NUDGE),
+                "DIFF",
+                &self.row_label(g.label_cap, accent_print(pal)),
+            );
+            let paint = match centi.signum() {
+                -1 => pal.roles.go,
+                1 => pal.roles.warning,
+                _ => ink,
+            };
+            let text = race::gap_text(centi);
+            p.text(
+                vec2(x1, diff_y),
+                text.as_str(),
+                &self.figures(g.value_cap, paint, Align::Right),
+            );
         }
 
-        // PRED (or BEST) boxed, as the DDU boxes its key value.
-        let (y0, y1) = g.shift_row(s);
-        let cy = (y0 + y1) * 0.5;
+        // PRED (or BEST) boxed, as the DDU boxes its key value (omitted until a lap exists).
         let (name, time) = match (held, self.laps.predicted()) {
             (None, Some(pred)) => ("PRED", Some(pred)),
             _ => (
@@ -2069,20 +2079,15 @@ impl BoschDdu {
                 self.laps.reference().or((f.best_lap > 0.0).then_some(f.best_lap)),
             ),
         };
-        p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
-        let small = self.figures(g.value_cap, ink, Align::Right);
-        let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
-        let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
-        p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
-        match time {
-            Some(time) => {
-                p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
-            }
-            // No whole lap yet: the DDU's dashes, as DIFF shows them.
-            None => {
-                let dashes = self.figures(g.value_cap, print, Align::Right);
-                p.text(vec2(x1 - LAP_PAD, cy), "-:--.--", &dashes);
-            }
+        if let Some(time) = time {
+            let (y0, y1) = g.shift_row(s);
+            let cy = (y0 + y1) * 0.5;
+            p.text(vec2(x0, cy + LABEL_NUDGE), name, &label);
+            let small = self.figures(g.value_cap, ink, Align::Right);
+            let w = p.measure("0:00.00", &small).width + 2.0 * LAP_PAD;
+            let boxed = Shape::round_rect(Rect::from_points(vec2(x1 - w, y0), vec2(x1, y1)), 4.0);
+            p.stroke(&boxed, shift_box(pal), Stroke::inner(2.0));
+            p.text(vec2(x1 - LAP_PAD, cy), race::lap_text(time, 2).as_str(), &small);
         }
     }
 
@@ -3174,6 +3179,7 @@ mod tests {
                 ("header rules and horizon", rule_tint(&pal)),
                 ("red zone", red_zone(&pal)),
                 ("shift box", shift_box(&pal)),
+                ("fuel ring", fuel_ring_color(&pal)),
                 ("horizon light", static_tint(pal.primary, HORIZON_GLOW)),
                 ("disc light", static_tint(pal.primary, DISC_GLOW)),
             ] {
@@ -3182,6 +3188,9 @@ mod tests {
         }
         // The family's own palette keeps its levels: the cap only bites on light colours.
         assert_eq!(static_alpha(family.primary, SHIFT_BOX), SHIFT_BOX);
+        // The attenuated normal-state FUEL ring stays <= STATIC_CAP and >= 4.5:1 on black.
+        let fuel_ring = fuel_ring_color(&family);
+        assert!(light(fuel_ring) <= cap && (light(fuel_ring) + 0.05) / 0.05 >= 4.5);
         // The beam keeps its apex; its edges give up a little where they lie over the body.
         let (apex, _, edge) = beam_rest(&family, false);
         assert!(apex == BEAM_APEX && edge > 0.8 * BEAM_EDGE, "{apex} {edge}");
@@ -3316,7 +3325,7 @@ mod tests {
         assert!(width("9:59.99", &small) <= width("0:00.00", &small) + 0.01);
         // FUEL: the laps left on the header's line (tenths under ten laps, whole laps to 99).
         let widest = width("9.9", &small).max(width("99", &small));
-        let fuel = width("FUEL", &head) + AIR + widest + UNIT_GAP + width("laps", &row);
+        let fuel = width("FUEL", &head) + AIR + widest + ROW_GAP + width("laps", &row);
         assert!(fuel <= narrow, "FUEL header line: {fuel} px in {narrow}");
         let pct = TextStyle::new(figures, g.g_value_cap).tabular();
         assert!(
