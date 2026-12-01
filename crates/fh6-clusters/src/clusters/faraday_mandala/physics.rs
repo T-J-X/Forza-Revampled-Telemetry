@@ -100,6 +100,14 @@ pub(super) fn cylinders(packet: i32, setting: Option<u32>) -> u32 {
     }
 }
 
+/// True when [`cylinders`] gives the car's count (the packet) or the user's (the setting), not
+/// the default: only then may the dash show the count as a fact.
+#[must_use]
+pub(super) fn cylinders_known(packet: i32, setting: Option<u32>) -> bool {
+    let valid = |n: u32| (1..=MAX_CYLINDERS).contains(&n);
+    u32::try_from(packet).is_ok_and(valid) || setting.is_some_and(valid)
+}
+
 /// Idea M3, the camera zoom: px per mm such that the wavelength at the car's `max_rpm` is
 /// [`CAP_PX`]. `None` when the engine has no range.
 #[must_use]
@@ -294,6 +302,16 @@ mod tests {
         assert_eq!(cylinders(6, Some(8)), 6);
         assert_eq!(cylinders(-3, Some(40)), DEFAULT_CYLINDERS);
         assert_eq!(cylinders(17, None), DEFAULT_CYLINDERS);
+    }
+
+    #[test]
+    fn the_count_is_known_only_from_the_packet_or_the_setting() {
+        assert!(!cylinders_known(0, None), "the default is not the engine");
+        assert!(cylinders_known(6, None));
+        assert!(cylinders_known(0, Some(8)));
+        assert!(!cylinders_known(-3, Some(40)));
+        assert!(!cylinders_known(17, None));
+        assert!(cylinders_known(16, None));
     }
 
     #[test]

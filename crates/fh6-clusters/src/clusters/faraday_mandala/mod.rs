@@ -15,14 +15,14 @@
 //!
 //! | Zone | Shape | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | Shift lamps | 11 discs | x −350..350 (pitch 70), y −306 | Ø28 | rank 1: fill outside-in, strobe on the limiter |
-//! | Gear | text | (−500, −20) | cap 190 | rank 1: the gear (Exo 2 800) |
-//! | Speed | text | (500, −10) | cap 100 | rank 2: tabular speed (Exo 2 300), its unit under it |
+//! | Shift lamps | 11 caps Ø28, lit Ø22 | x −350..350 (pitch 70), y −306 | Ø28 | rank 1: fill outside-in, strobe on the limiter |
+//! | Gear | text | (−430, −20) | cap 190 | rank 1: the gear (Saira Condensed 700: the kit loads only Exo 2's 400 instance) |
+//! | Speed | text | (440, −10) | cap 100 | rank 2: tabular speed (Exo 2 300), its unit under it |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm` |
 //! | Scale | text | R 266 | cap 22 | rank 5: thousands of rpm |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves |
-//! | Response | text | (−500, 132) | cap 20 | rank 5: the surface's response frequency and the cylinder count |
-//! | Logo | rect | (500, 172) | 320 × 36 | rank 5: the car's logo or the custom name |
+//! | Response | text | (−430, 132) | cap 20 | rank 5: the surface's response frequency, and the cylinder count when it is known |
+//! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
 //!
 //! Signature moments:
 //! - **Limiter:** from the shift rpm the lamp band holds the steady `shift` colour, so every
@@ -52,7 +52,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::Conductor;
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Glow, Gradient, ImageId,
+    deg, vec2, Align, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow, Gradient, ImageId,
     LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect, RingLight, Shape, Signals, Spring,
     StandingWaves, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
@@ -102,22 +102,28 @@ const COCKPIT: Geom = Geom {
     lamp_y: -306.0,
     lamp_pitch: 70.0,
     lamp_r: 11.0,
-    gear: Vec2 { x: -500.0, y: -20.0 },
+    gear: Vec2 { x: -430.0, y: -20.0 },
     gear_cap: 190.0,
-    speed: Vec2 { x: 500.0, y: -10.0 },
+    speed: Vec2 { x: 440.0, y: -10.0 },
     speed_cap: 100.0,
-    response: Vec2 { x: -500.0, y: 132.0 },
+    response: Vec2 { x: -430.0, y: 132.0 },
     label_cap: 20.0,
     logo: Rect {
-        min: Vec2 { x: 340.0, y: 154.0 },
-        max: Vec2 { x: 660.0, y: 190.0 },
+        min: Vec2 { x: 280.0, y: 154.0 },
+        max: Vec2 { x: 600.0, y: 210.0 },
     },
 };
 
 /// The hood view is not in this dash's catalog row; when the host asks for it the cockpit layout
-/// is drawn at this scale and offset so it stays inside the hood envelope (y −220..180).
-const HOOD_SCALE: f32 = 0.7;
-const HOOD_OFFSET: Vec2 = Vec2 { x: 0.0, y: -6.0 };
+/// is drawn at this scale, then moved by this offset (`p.translate` then `p.scale`: a local point
+/// lands at `HOOD_SCALE · p + HOOD_OFFSET`), so the plate's frame stays inside the hood envelope
+/// (y −220..180).
+const HOOD_SCALE: f32 = 0.68;
+const HOOD_OFFSET: Vec2 = Vec2 { x: 0.0, y: 6.0 };
+/// A frame this long or longer after the last one means the dash was hidden (the OSD was open,
+/// or the game paused): the gear, the surface and the readouts snap instead of animating the gap.
+/// The host caps a frame's `dt` at 0.1 s, so 0.09 catches every resume.
+const RESUME_DT: f32 = 0.09;
 
 /// The shift lamps.
 const LAMPS: usize = 11;
@@ -133,7 +139,17 @@ const RING_WIDTH_DEG: f32 = 3.0;
 /// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
 /// waves stays under the gear (rank 4 under rank 1).
 const KEY_ELEVATION_DEG: f32 = 66.0;
-const KEY_SHARE: f32 = 0.2;
+const KEY_SHARE: f32 = 0.12;
+/// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
+/// to these shares, so neither the band nor a glint outshines the strobing lamps.
+const SHIFT_KEY: f32 = 0.35;
+const SHIFT_BAND: f32 = 0.55;
+/// The least luminance a lit shift lamp's light may have: the red and shift stages are lifted
+/// towards the ink to it, so they read as bright as the green stage (and to a protanope as lit).
+const LAMP_MIN_LUMA: f32 = 0.5;
+/// The pattern's centre of symmetry sits this far off the dish's centre (px), so the ordered
+/// twelve-fold state is not a centred rosette (a plate figure).
+const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 /// Radiance of the lamp ring (linear) at full level, as the metal shows it: the mirrored contours
 /// sit under the gear. The kit scales a ring by the metal's `env_gain` like the rest of the
 /// environment (16 with the studio map), so [`FaradayMandala::shape_metal`] divides that out:
@@ -167,6 +183,8 @@ const G_LIMIT: f32 = 1.5;
 const STATIC_LUMA: f32 = 0.19;
 /// The lamp band's lit arc and the lit lamps, as a share of their colour.
 const BAND_LEVEL: f32 = 0.9;
+/// The response readout's live digits, as a share of the ink (rank 5, but live data).
+const RESPONSE_LEVEL: f32 = 0.7;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
 /// The rpm band the surface holds still through (the limiter bounces about 50 rpm a frame), as the
@@ -206,20 +224,21 @@ pub struct FaradayMandala {
     cue: LimiterCue,
     /// Seconds since the shift point was reached (wrapped at 1 s), `None` below it.
     since_shift: Option<f32>,
-    /// The cylinder count in use and the OSD setting read from the config.
+    /// The cylinder count in use, and whether it is known (from the packet or the OSD setting)
+    /// rather than the default.
     cylinders: u32,
+    cylinders_known: bool,
     /// The surface's wavenumber (rad/px) and the band mix this frame.
     k: f32,
     mix: Mix,
-    /// The waves' tilt (radians), following the throttle's slope law.
+    /// The waves' tilt (radians), following the throttle's slope law towards `tilt_target`.
     tilt: f32,
+    tilt_target: f32,
     standing: bool,
     /// The six waves' phases (limiter chaos).
     phases: [f32; physics::WAVES],
-    /// The gear change: the sign the flip started from, and the two tweens.
-    flip_from: f32,
-    flip: Tween,
-    regrow: Tween,
+    /// The surface's answer to a gear change (G1 and G2).
+    change: GearChange,
     /// The response frequency held for the readout (Hz).
     hz_held: f32,
     /// The rpm the surface, the lamp band and the readout follow: the raw rpm through a
@@ -266,14 +285,14 @@ impl FaradayMandala {
             cue: LimiterCue::new(),
             since_shift: None,
             cylinders: physics::DEFAULT_CYLINDERS,
+            cylinders_known: false,
             k: 0.0,
             mix: Mix { hex: 0.0, twelve: 0.0 },
             tilt: 0.0,
+            tilt_target: 0.0,
             standing: false,
             phases: [0.0; physics::WAVES],
-            flip_from: 1.0,
-            flip: Tween::new(FLIP_S),
-            regrow: Tween::new(REGROW_S),
+            change: GearChange::new(),
             hz_held: 0.0,
             rpm_held: 0.0,
             logo: Logo::default(),
@@ -310,35 +329,28 @@ impl FaradayMandala {
         }
     }
 
-    /// The sign of the surface this frame: the flip eases from `flip_from` through 0 to its
-    /// negative (G1); half way the dish is a flat mirror for a frame.
-    fn sign(&self) -> f32 {
-        if self.flip.running() {
-            self.flip_from * (PI * self.flip.progress()).cos()
-        } else {
-            self.flip_from
-        }
+    /// True from the frame the held rpm reaches the shift rpm (a 60 rpm backlash, so neither the
+    /// limiter's bounce nor the drop after it flickers anything that follows this).
+    fn at_shift(&self) -> bool {
+        self.sig.shift_rpm > 1.0 && self.rpm_held >= self.sig.shift_rpm
     }
 
     /// The lamp colour: the palette's primary paled towards its accent, or the steady shift colour
-    /// from the frame the held rpm reaches the shift rpm. The held rpm (a 60 rpm backlash) does not
-    /// follow the limiter's bounce, so the colour neither flickers there nor lingers after it.
+    /// from the shift rpm on.
     fn lamp_color(&self, pal: &Palette) -> Color {
-        if self.sig.shift_rpm > 1.0 && self.rpm_held >= self.sig.shift_rpm {
+        if self.at_shift() {
             pal.shift
         } else {
             pal.primary.lerp(pal.accent, 0.55)
         }
     }
 
-    /// Light of shift lamp `i`: the kit's fill outside-in and limiter strobe; past the shift point
-    /// the strobe's dark phase keeps a fifth of the light.
+    /// Light of shift lamp `i`: the kit's fill outside-in, its limiter strobe (dark in the off
+    /// phase, so the smoked cap shows) and its breath under reduced flash; a stage darker than
+    /// `LAMP_MIN_LUMA` is lifted towards the ink to it.
     fn lamp_light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
-        }
-        let on = self.lights.color_of(i, pal).is_some();
-        Some(pal.shift.intensity(if on { 1.0 } else { 0.2 }))
+        let c = self.lights.color_of(i, pal)?;
+        Some(lift(c, pal.roles.ink, LAMP_MIN_LUMA))
     }
 
     /// Sets the metal's surface and its lights for this frame.
@@ -351,39 +363,42 @@ impl FaradayMandala {
         }
         let lean = self.lean.value();
         metal.aim(self.light.angle(), deg(KEY_ELEVATION_DEG), vec2(lean, 0.0));
-        // The key lamp is the stroboscope: it fires only while a pattern stands to lock to, so a
-        // still dish is a black mirror and the glints grow with the waves.
-        let armed = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0).sqrt();
+        // The key lamp is the stroboscope: it fires only on the slope actually drawn (the throttle's
+        // tilt, through the flip's sign and over the share of the dish the regrowth has reached),
+        // so flat metal is a black mirror and the glints grow with the waves. From the shift rpm
+        // on it steps down so the lamp row leads.
+        let sign = self.change.sign();
+        let shown = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0) * sign.abs() * self.change.waved_share(g.metal_r);
+        let armed = shown.sqrt() * if self.at_shift() { SHIFT_KEY } else { 1.0 };
         metal.light = [op.key_irradiance * KEY_SHARE * armed; 3];
         // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
-        // and the band mix, the sign from the gear change's flip, the phases from the limiter.
-        let amp = physics::amplitude(self.tilt, self.k, self.mix) * self.sign();
+        // and the band mix, the sign from the gear change's flip, the phases from the limiter
+        // plus a fixed shift of the pattern's centre off the dish's.
+        const { assert!(physics::WAVES <= fh6_kit::MAX_STANDING_WAVES) };
+        let amp = physics::amplitude(self.tilt, self.k, self.mix) * sign;
         let mut waves = StandingWaves::new(g.dish, self.k);
         for (i, share) in self.mix.amplitudes().into_iter().enumerate() {
             let (s, c) = physics::direction(i).sin_cos();
+            let direction = vec2(c, s);
             waves.push(PlaneWave {
-                direction: vec2(c, s),
+                direction,
                 amplitude: amp * share,
-                phase: self.phases[i],
+                phase: (self.phases[i] - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
             });
         }
         // G2: the new pattern stands first at the rim and the front runs in to the centre.
-        if self.regrow.running() {
-            let k = 1.0 - self.regrow.progress();
-            waves = waves.still((g.metal_r + FRONT_W) * k * k, FRONT_W);
+        if let Some(r) = self.change.still_radius(g.metal_r) {
+            waves = waves.still(r, FRONT_W);
         }
         metal.standing = waves;
         // The lamp ring: lit over the rpm arc, in the lamp colour.
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if lit > 0.0 {
             let c = self.lamp_color(&self.palette);
-            let [gr, gg, gb] = metal.env_gain.map(|v| RING_RADIANCE / v.max(1e-3));
-            metal.ring = RingLight::new(
-                deg(RING_ANGLE_DEG),
-                deg(RING_WIDTH_DEG),
-                [c.r * gr, c.g * gg, c.b * gb],
-            )
-            .arc(g.arc_start, g.arc_start + g.arc_sweep * lit);
+            let level = RING_RADIANCE * if self.at_shift() { SHIFT_BAND } else { 1.0 };
+            let [gr, gg, gb] = metal.env_gain.map(|v| level / v.max(1e-3));
+            metal.ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [c.r * gr, c.g * gg, c.b * gb])
+                .arc(g.arc_start, g.arc_start + g.arc_sweep * lit);
         }
         self.metal = metal;
     }
@@ -409,7 +424,14 @@ impl Cluster for FaradayMandala {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        self.cylinders = physics::cylinders(input.telemetry.num_cylinders, Self::setting(input.config));
+        // A frame after a gap (the OSD was open, the dash was hidden or the game paused) snaps the
+        // gear, the surface and the readouts, as the first frame of a cluster built mid-race does.
+        let resume = self.fresh || dt >= RESUME_DT;
+        // The setting is a map lookup and a parse, with no allocation: the host gives no
+        // config-change signal to parse it on.
+        let setting = Self::setting(input.config);
+        self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
+        self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
 
         // The shift lamps, on their own clock from the frame the shift point is reached.
         let over = sig.shift_fraction >= 1.0;
@@ -422,35 +444,21 @@ impl Cluster for FaradayMandala {
             .update(&sig, &self.palette, self.since_shift.unwrap_or(0.0), dt, self.calm);
         self.cue.update(self.lights.over_shift(), 0.25, dt);
 
-        // The gear and its change: a new gear restarts the flip and the regrowth (not on the
-        // first frame of a cluster built mid-race).
-        if self.fresh {
+        // The gear and its change. A new gear starts the flip (G1): the old pattern fades through a
+        // flat mirror into its negative; at the flip's flat midpoint the new pattern starts to
+        // regrow from the rim (G2). A change while the flip runs lets it run on (the shown sign
+        // never jumps) and re-arms the regrowth. On a resume the gear snaps and nothing replays.
+        if resume {
             self.gear.snap(sig.gear);
         }
         self.gear.update(sig.gear, self.cue.held(), dt);
-        if !self.fresh && self.gear.since_change() == 0.0 {
-            self.flip_from = if self.flip.running() {
-                -self.flip_from
-            } else {
-                self.flip_from
-            };
-            if !self.calm {
-                self.flip.restart();
-            }
-            self.regrow.restart();
-        }
-        let flipping = self.flip.running();
-        self.flip.update(dt);
-        if flipping && !self.flip.running() {
-            self.flip_from = -self.flip_from;
-        }
-        self.regrow.update(dt);
+        self.change.update(sig.gear, dt, resume, self.calm);
         self.speed.update(sig.speed);
 
         // The surface: the wavenumber follows the held rpm every frame, with no smoothing of its
         // own (a backlash, not a filter: a pull moves it at once); the band mix follows it too;
         // the tilt follows the throttle at the design times.
-        self.rpm_held = if self.fresh || !self.rpm_held.is_finite() {
+        self.rpm_held = if resume || !self.rpm_held.is_finite() {
             if sig.rpm.is_finite() {
                 sig.rpm
             } else {
@@ -475,18 +483,25 @@ impl Cluster for FaradayMandala {
         } else {
             0.0
         };
+        self.tilt_target = target;
         let quick = 1.0 - 0.4 * Self::rev_fraction(&sig);
         let span = if target > self.tilt { GROW_S } else { DECAY_S } * quick;
-        if self.fresh {
+        if resume {
             self.tilt = target;
         } else {
             self.tilt += (target - self.tilt) * (1.0 - (-3.0 * dt / span.max(1e-3)).exp());
+            if (target - self.tilt).abs() <= 1e-5 {
+                self.tilt = target;
+            }
         }
 
-        // The limiter melts the lattice: the phases drift apart; off it they settle back.
+        // The limiter melts the lattice: the phases drift apart; off it they settle back (at
+        // once on a resume).
         let rate = if self.calm { 0.5 } else { 1.0 };
         for (phase, drift) in self.phases.iter_mut().zip(DRIFT) {
-            if over {
+            if resume && !over {
+                *phase = 0.0;
+            } else if over {
                 *phase = (*phase + drift * rate * dt).rem_euclid(TAU);
             } else {
                 let p = if *phase > PI { *phase - TAU } else { *phase };
@@ -510,7 +525,7 @@ impl Cluster for FaradayMandala {
 
         // The response readout holds within a 1 Hz band.
         let hz = (0.5 * physics::forcing_hz(self.rpm_held, self.cylinders)) as f32;
-        self.hz_held = if self.fresh || !self.hz_held.is_finite() {
+        self.hz_held = if resume || !self.hz_held.is_finite() {
             hz
         } else {
             self.hz_held.clamp(hz - HZ_BAND * 0.5, hz + HZ_BAND * 0.5)
@@ -542,11 +557,10 @@ impl Cluster for FaradayMandala {
         self.lights.animating()
             || self.gear.animating()
             || self.cue.animating()
-            || self.flip.running()
-            || self.regrow.running()
+            || self.change.running()
             || self.since_shift.is_some()
             || self.phases.iter().any(|&p| p != 0.0)
-            || (self.tilt - physics::target_tilt(self.sig.throttle, deg(MAX_TILT_DEG))).abs() > 1e-4
+            || self.tilt != self.tilt_target
             || !self.lean.settled(0.0, 1e-4)
     }
 }
@@ -573,13 +587,15 @@ impl FaradayMandala {
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
         }
-        let c = self.lamp_color(pal).intensity(BAND_LEVEL);
+        let level = BAND_LEVEL * if self.at_shift() { SHIFT_BAND } else { 1.0 };
+        let c = self.lamp_color(pal).intensity(level);
         let arc = Shape::arc(g.dish, g.band_r, g.band_w, g.arc_start, g.arc_sweep * lit, Cap::Butt);
+        // A halo no wider than the channel, so it does not wash the chrome lip inside it.
         p.glow(
             &arc,
             c.fade(0.5),
             Glow {
-                sigma: g.band_w * 0.6,
+                sigma: g.band_w * 0.3,
                 intensity: 0.6,
                 fill_inside: false,
             },
@@ -677,27 +693,34 @@ impl FaradayMandala {
             self.sig.unit.label(),
             &label,
         );
-        // The response: "<Hz> Hz · <n> CYL", from tabular cells (no allocation).
+        // The response: "<Hz> Hz", the dish's own drive (live data, so live ink), then
+        // "· <n> CYL" only when the count is the car's (the packet) or the user's (the setting),
+        // never the default shown as if it were the engine. Tabular cells, no allocation.
         let small = TextStyle::new(self.faces.label, g.label_cap)
-            .paint(ink)
+            .paint(roles.ink.intensity(RESPONSE_LEVEL))
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         let words = TextStyle {
             align: Align::Left,
+            paint: ink.into(),
             ..small
         };
         let hz = self.hz_held.round().clamp(0.0, 9999.0) as i64;
         let x = g.response.x - g.label_cap * 0.6;
         p.number(vec2(x, g.response.y), hz, 3, &small, None);
-        let after = p.text(vec2(x + g.label_cap * 0.3, g.response.y), "Hz ·", &words);
-        let cyl = p.number(
-            vec2(after.max.x + g.label_cap * 1.6, g.response.y),
-            i64::from(self.cylinders),
-            2,
-            &small,
-            None,
-        );
-        p.text(vec2(cyl.max.x + g.label_cap * 0.3, g.response.y), "CYL", &words);
+        if self.cylinders_known {
+            let after = p.text(vec2(x + g.label_cap * 0.3, g.response.y), "Hz ·", &words);
+            let cyl = p.number(
+                vec2(after.max.x + g.label_cap * 1.6, g.response.y),
+                i64::from(self.cylinders),
+                2,
+                &small,
+                None,
+            );
+            p.text(vec2(cyl.max.x + g.label_cap * 0.3, g.response.y), "CYL", &words);
+        } else {
+            p.text(vec2(x + g.label_cap * 0.3, g.response.y), "Hz", &words);
+        }
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
@@ -706,6 +729,112 @@ impl FaradayMandala {
         };
         logo::draw(p, g.logo, &self.logo, &style);
     }
+}
+
+/// The surface's answer to a gear change. A new gear starts the flip (G1): the old pattern fades
+/// through a flat mirror into its negative over `FLIP_S`. At the flip's flat midpoint the new
+/// pattern starts to regrow from the rim (G2) over `REGROW_S`, so nothing is ever cut. A change
+/// while the flip runs lets it run on (the shown sign never jumps) and re-arms the regrowth. Under
+/// reduced flash the flip fades to flat and back without inverting. A resume (the first frame, or
+/// a frame after a gap) cancels both, so closing the OSD or showing the dash again replays nothing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct GearChange {
+    last: Gear,
+    from: f32,
+    flip: Tween,
+    regrow: Tween,
+    armed: bool,
+    calm: bool,
+}
+
+impl GearChange {
+    fn new() -> Self {
+        Self {
+            last: Gear::default(),
+            from: 1.0,
+            flip: Tween::new(FLIP_S),
+            regrow: Tween::new(REGROW_S),
+            armed: false,
+            calm: false,
+        }
+    }
+
+    /// One frame: `gear` is the packet's, `resume` the first frame or one after a gap.
+    fn update(&mut self, gear: Gear, dt: f32, resume: bool, calm: bool) {
+        self.calm = calm;
+        if resume {
+            self.flip = Tween::new(FLIP_S);
+            self.regrow = Tween::new(REGROW_S);
+            self.armed = false;
+        } else if gear != self.last {
+            if !self.flip.running() {
+                self.flip.restart();
+            }
+            self.armed = true;
+        }
+        self.last = gear;
+        let flipping = self.flip.running();
+        self.flip.update(dt);
+        if flipping && !self.flip.running() && !calm {
+            self.from = -self.from;
+        }
+        if self.armed && self.flip.progress() >= 0.5 {
+            self.regrow.restart();
+            self.armed = false;
+        }
+        self.regrow.update(dt);
+    }
+
+    /// The sign of the surface: the flip eases from `from` through 0 to its negative (under
+    /// reduced flash, through 0 and back).
+    fn sign(&self) -> f32 {
+        if self.flip.running() {
+            let c = (PI * self.flip.progress()).cos();
+            self.from * if self.calm { c.abs() } else { c }
+        } else {
+            self.from
+        }
+    }
+
+    /// The regrowth's still radius (px) while it runs: the whole dish plus the front's width at
+    /// its start, 0 at its end.
+    fn still_radius(&self, metal_r: f32) -> Option<f32> {
+        self.regrow.running().then(|| {
+            let k = 1.0 - self.regrow.progress();
+            (metal_r + FRONT_W) * k * k
+        })
+    }
+
+    /// The share of the dish's area outside the still zone (0..=1).
+    fn waved_share(&self, metal_r: f32) -> f32 {
+        self.still_radius(metal_r).map_or(1.0, |r| {
+            let s = (r / metal_r.max(1.0)).min(1.0);
+            1.0 - s * s
+        })
+    }
+
+    fn running(&self) -> bool {
+        self.flip.running() || self.regrow.running() || self.armed
+    }
+}
+
+/// `c` lifted towards `ink` until its (straight) luminance reaches `floor`, unchanged when it is
+/// already there, keeping its coverage (the house breath fades the lamp by coverage).
+fn lift(c: Color, ink: Color, floor: f32) -> Color {
+    let (l, top) = (c.luminance(), ink.luminance());
+    if c.a <= 1e-6 || l >= floor || top <= l {
+        return c;
+    }
+    let t = ((floor - l) / (top - l)).clamp(0.0, 1.0);
+    let (r, g, b) = c.straight_rgb();
+    let (ir, ig, ib) = ink.straight_rgb();
+    Color {
+        r: r + (ir - r) * t,
+        g: g + (ig - g) * t,
+        b: b + (ib - b) * t,
+        a: 1.0,
+    }
+    .fade(c.a)
 }
 
 /// `ink` dimmed by its light (never its coverage) to the static cap.

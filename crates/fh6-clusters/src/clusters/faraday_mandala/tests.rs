@@ -21,31 +21,160 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
     let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
     assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
     assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
-    assert!(
-        inside(hardware::FRAME) || hardware::FRAME.min.y >= -330.0,
-        "plate frame"
-    );
+    // The lamp caps (radius 14) sit inside the envelope's top.
     assert!(g.lamp_y - 14.0 >= ENVELOPE.min.y, "lamps");
-    let gear = Rect::from_center_size(g.gear, vec2(g.gear_cap * 1.4, g.gear_cap * 1.2));
-    let speed = Rect::from_center_size(g.speed, vec2(g.speed_cap * 2.4, g.speed_cap * 1.2));
+    let gear = Rect::from_center_size(g.gear, vec2(gear_width("10"), g.gear_cap * 1.2));
+    let speed = Rect::from_center_size(g.speed, vec2(speed_width(), g.speed_cap * 1.2));
     assert!(inside(gear) && inside(speed) && inside(g.logo));
     assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
 }
 
+/// The plate's frame is 10 px taller than the cockpit envelope at each end; its rows outside the
+/// envelope hold only edge filtering (under 0.3% covered, luminance under 0.002, measured on
+/// `hardware_0.png`), and the frame is the recipe's. Until the plate is rendered again its frame
+/// may reach no further than this.
 #[test]
-fn the_pieces_float_apart() {
-    // Gear and speed stand clear of the scale's numerals round the dish.
-    let g = COCKPIT;
-    let reach = g.scale_r + g.scale_cap;
-    assert!(g.gear.x.abs() - g.gear_cap * 0.7 > reach, "gear overlaps the scale");
-    assert!(g.speed.x.abs() - g.speed_cap * 1.2 > reach, "speed overlaps the scale");
+fn the_plate_frame_reaches_at_most_ten_px_past_the_envelope() {
+    let f = hardware::FRAME;
+    assert!(f.min.x >= ENVELOPE.min.x && f.max.x <= ENVELOPE.max.x);
+    assert!(f.min.y >= ENVELOPE.min.y - 10.0 && f.max.y <= ENVELOPE.max.y + 10.0);
+}
+
+/// Advance widths (font units of 1000, cap height 688) of Saira Condensed Bold's digits, read from
+/// `assets/fonts/saira-condensed/SairaCondensed-Bold.ttf` (`hmtx`), the gear's face.
+fn gear_width(text: &str) -> f32 {
+    let units: f32 = text
+        .chars()
+        .map(|c| match c {
+            '0' => 477.0,
+            '1' => 310.0,
+            '8' => 487.0,
+            'N' => 523.0,
+            'R' => 494.0,
+            _ => 487.0,
+        })
+        .sum();
+    units / 688.0 * COCKPIT.gear_cap
+}
+
+/// Three tabular cells of Exo 2 (cell 615 units, cap 690, from `assets/fonts/exo-2/Exo2[wght].ttf`)
+/// at the speed's cap: the widest the speed can be.
+fn speed_width() -> f32 {
+    3.0 * 615.0 / 690.0 * COCKPIT.speed_cap
 }
 
 #[test]
-fn hardware_frame_matches_the_recipe() {
-    // tools/asset-forge/src/recipes/faraday_mandala.rs: FRAME = [-380, -330, 380, 250].
+fn the_pieces_float_apart() {
+    // Gear (its widest, "10") and speed (three cells) stand clear of the scale's numerals round
+    // the dish, whose outer reach is the scale radius plus a numeral's cap.
+    let g = COCKPIT;
+    let reach = g.scale_r + g.scale_cap;
+    for gear in ["10", "N", "R", "8"] {
+        let edge = g.gear.x + gear_width(gear) * 0.5;
+        assert!(edge < -reach, "gear {gear} reaches x {edge}");
+    }
+    let edge = g.speed.x - speed_width() * 0.5;
+    assert!(edge > reach, "speed reaches x {edge}");
+}
+
+#[test]
+fn the_hood_layout_keeps_the_plate_inside_the_hood_envelope() {
+    // `draw` translates then scales, so a local point lands at HOOD_SCALE · p + HOOD_OFFSET; the
+    // hood envelope is y −220..180 (tokens).
     let f = hardware::FRAME;
-    assert_eq!([f.min.x, f.min.y, f.max.x, f.max.y], [-380.0, -330.0, 380.0, 250.0]);
+    let top = f.min.y * HOOD_SCALE + HOOD_OFFSET.y;
+    let bottom = f.max.y * HOOD_SCALE + HOOD_OFFSET.y;
+    assert!(top >= -220.0, "top {top}");
+    assert!(bottom <= 180.0, "bottom {bottom}");
+}
+
+#[test]
+fn a_gear_change_flips_through_flat_then_regrows_without_a_cut() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    assert_eq!(c.sign(), 1.0);
+    assert!(c.still_radius(203.0).is_none());
+    c.update(Gear::Forward(4), dt, false, false);
+    // The flip starts; the pattern is still whole (no regrowth yet), so nothing is cut.
+    assert!(c.sign() > 0.7 && c.still_radius(203.0).is_none());
+    let mut last = c.sign();
+    let mut regrew_at = None;
+    for frame in 0..60 {
+        c.update(Gear::Forward(4), dt, false, false);
+        let s = c.sign();
+        assert!((s - last).abs() < 0.7, "the sign jumps at frame {frame}");
+        last = s;
+        if regrew_at.is_none() && c.still_radius(203.0).is_some() {
+            regrew_at = Some(frame);
+            // The regrowth starts at the flip's flat midpoint.
+            assert!(s.abs() < 0.45, "regrowth starts at sign {s}");
+        }
+    }
+    assert!(regrew_at.is_some());
+    assert_eq!(c.sign(), -1.0);
+    assert!(!c.running());
+}
+
+#[test]
+fn a_resume_replays_no_gear_change() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(5), dt, true, false);
+    // Hidden, then shown again in another gear after a 0.1 s frame: a resume.
+    c.update(Gear::Forward(3), 0.1, 0.1 >= RESUME_DT, false);
+    assert!(!c.running());
+    assert_eq!(c.waved_share(203.0), 1.0);
+}
+
+#[test]
+fn a_second_change_during_the_flip_does_not_jump_the_sign() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    let before = c.sign();
+    c.update(Gear::Forward(5), dt, false, false);
+    assert!((c.sign() - before).abs() < 0.7);
+}
+
+#[test]
+fn zero_dt_frames_do_not_restart_the_flip() {
+    let mut c = GearChange::new();
+    c.update(Gear::Forward(3), 1.0 / 60.0, true, false);
+    c.update(Gear::Forward(4), 1.0 / 60.0, false, false);
+    let s = c.sign();
+    for _ in 0..10 {
+        c.update(Gear::Forward(4), 0.0, false, false);
+    }
+    assert_eq!(c.sign(), s);
+}
+
+#[test]
+fn under_reduced_flash_the_flip_fades_and_keeps_its_sign() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, true);
+    c.update(Gear::Forward(4), dt, false, true);
+    for _ in 0..60 {
+        c.update(Gear::Forward(4), dt, false, true);
+        assert!(c.sign() >= 0.0);
+    }
+    assert_eq!(c.sign(), 1.0);
+}
+
+#[test]
+fn lift_brings_a_dim_stage_to_the_floor_and_keeps_its_coverage() {
+    let ink = Color::linear(1.0, 1.0, 1.0, 1.0);
+    let red = Color::linear(1.0, 0.05, 0.02, 1.0);
+    let lifted = lift(red, ink, LAMP_MIN_LUMA);
+    assert!((lifted.luminance() - LAMP_MIN_LUMA).abs() < 1e-3);
+    assert!(lifted.r >= lifted.g, "still red");
+    let faded = lift(red.fade(0.5), ink, LAMP_MIN_LUMA);
+    assert!((faded.a - 0.5).abs() < 1e-6);
+    let green = Color::linear(0.1, 0.9, 0.2, 1.0);
+    assert_eq!(lift(green, ink, LAMP_MIN_LUMA), green);
 }
 
 #[test]
