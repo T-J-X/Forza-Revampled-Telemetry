@@ -27,7 +27,7 @@ Carbon twill (Phase 6 texture, procedural 2×2 fallback) with a diagonal sheen; 
 `race` (Saira Condensed 700/800) for every value; labels `text` 700 caps at 25–30% of value height. `primary` = rev bar; `shift` = pods at shift and the REV lamp (family default `#B27CFF`, ≥ 60° from primary). At the limiter the lit rev segments turn steady ink so only the strip and REV carry the shift colour.
 
 ## Alarm lamps (only with a source)
-Left: FUEL (fuel < 10%), TC (rear slip > 0.15 with throttle > 20%), ABS (front slip with brake > 20%). Right: REV (limiter), TYRE (any tyre overheated). No lamp without a packet field behind it; fields `fh6-core` does not decode yet (fuel, lap data) must be verified against `tests/golden/packets` first.
+Left: FUEL (fuel < 10%), TC (rear slip ratio > 1.0 with throttle > 20%), ABS (front slip ratio > 1.0 with brake > 20%). FH6 sends the slip ratio normalised: 0 is full grip and above 1.0 is past the grip limit (FH6 Data Out, cited in `crates/fh6-clusters/src/clusters/rack_focus/RESEARCH.md` section 5), so both thresholds are the limit itself; the earlier 0.15 read the field as a raw ratio, which in these units is near full grip (corrected 2026-11-28, `common::race::TC_REAR_SLIP` and `ABS_FRONT_SLIP`). Right: REV (limiter), TYRE (any tyre overheated). No lamp without a packet field behind it. `fh6-core` decodes every FH6 field since main 60c99c9 (fuel, lap data, tyre temperatures and slip included); their units and signs are confirmed only at the real-game check C, so a dash keeps each assumed unit in one named constant (Bosch DDU: `clusters/bosch_ddu/race.rs`).
 
 ## Motion and signature moments
 - **Signature:** the outside-in fill landing on the centre pair above the gear, then the strip strobe at 10 Hz.

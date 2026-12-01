@@ -8,6 +8,7 @@ pub mod gball;
 pub mod glass_plate;
 pub mod hero_gear;
 pub mod label;
+pub mod lap;
 pub mod liquid;
 pub mod needle_dial;
 pub mod race;

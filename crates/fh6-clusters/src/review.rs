@@ -1,7 +1,12 @@
 //! Review telemetry shared by the golden tests, `preview-export` and the cluster chats: the four
 //! review states (tokens `states`), the 60-frame motion sequence, and a [`Driver`] that feeds a
 //! cluster exactly as the overlay does (smoothed signals, real `dt`).
-use fh6_core::{AppConfig, FH6TelemetryData};
+//!
+//! The four states carry no race fields (free roam, where FH6 sends them at zero). A dash with a
+//! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
+//! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
+//! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
+use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
@@ -110,6 +115,130 @@ impl ReviewState {
             car_ordinal: 0,
             ..Default::default()
         }
+    }
+}
+
+/// The dashes reviewed on [`RACE_STATES`] as well (goldens `<Theme>_race_<state>.png`,
+/// `preview-export`'s `race_<state>` renders): those that read the game's race fields.
+pub const RACE_PAGE: &[ClusterTheme] = &[ClusterTheme::BoschDdu];
+
+/// The review circuit's lap (m) and the reference lap's time (s), driven at an even pace.
+pub const RACE_LAP_M: f32 = 3200.0;
+pub const RACE_REF_S: f32 = 92.418;
+/// The fuel at the start of lap 2 and the share of the tank a lap uses.
+const RACE_FUEL_LAP2: f32 = 0.83;
+const RACE_FUEL_PER_LAP: f32 = 0.07;
+/// Packets per lap while the review drives one (about 3 a second, so the lap is logged at every
+/// 8 m step by interpolation and a settle takes a fraction of a second of CPU).
+const RACE_PACKETS_PER_LAP: u32 = 300;
+
+/// A review state in a race: where it stands on the lap and what the race fields read there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RaceState {
+    /// On the grid before the start (lap 1, every timer at zero), or on lap 3.
+    pub grid: bool,
+    /// Share of lap 3 driven (0..1).
+    pub lap_x: f32,
+    /// Lap 3 against the reference at that point (s; negative is gaining).
+    pub delta: f32,
+    /// Tyre temperatures in the packet's assumed unit, °F (FL FR RL RR; check C confirms it).
+    pub tyre_f: [f32; 4],
+    /// Normalised slip ratio and combined slip (1.0 is the grip limit), FL FR RL RR.
+    pub slip_ratio: [f32; 4],
+    pub combined_slip: [f32; 4],
+    /// Race position.
+    pub position: u8,
+}
+
+/// [`STATES`] in a race, in the same order: the grid (cold tyres, a nearly full tank), cruise on
+/// lap 3 gaining on the reference, the limiter just behind it, and the drift on hot rear tyres
+/// past the grip limit, losing time.
+pub const RACE_STATES: [RaceState; 4] = [
+    RaceState {
+        grid: true,
+        lap_x: 0.0,
+        delta: 0.0,
+        tyre_f: [77.0, 77.0, 78.0, 78.0],
+        slip_ratio: [0.0; 4],
+        combined_slip: [0.0; 4],
+        position: 6,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.42,
+        delta: -0.31,
+        tyre_f: [183.0, 186.0, 192.0, 194.0],
+        slip_ratio: [0.02, 0.02, 0.06, 0.06],
+        combined_slip: [0.21, 0.24, 0.30, 0.32],
+        position: 2,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.55,
+        delta: 0.12,
+        tyre_f: [190.0, 192.0, 201.0, 203.0],
+        slip_ratio: [0.03, 0.03, 0.38, 0.41],
+        combined_slip: [0.12, 0.14, 0.52, 0.55],
+        position: 2,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.71,
+        delta: 0.84,
+        tyre_f: [203.0, 211.0, 229.0, 236.0],
+        slip_ratio: [0.08, 0.11, 1.18, 1.26],
+        combined_slip: [0.62, 0.81, 1.36, 1.44],
+        position: 3,
+    },
+];
+
+/// The race fields of `race` on lap `lap` (from 0, as Forza counts) at share `x` of it, the lap
+/// timer at `timer` (s), laid over `base`.
+fn race_fields(mut t: FH6TelemetryData, race: &RaceState, lap: u16, x: f32, timer: f32) -> FH6TelemetryData {
+    [t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr] = race.tyre_f;
+    [
+        t.tire_slip_ratio_fl,
+        t.tire_slip_ratio_fr,
+        t.tire_slip_ratio_rl,
+        t.tire_slip_ratio_rr,
+    ] = race.slip_ratio;
+    [
+        t.tire_combined_slip_fl,
+        t.tire_combined_slip_fr,
+        t.tire_combined_slip_rl,
+        t.tire_combined_slip_rr,
+    ] = race.combined_slip;
+    t.race_position = race.position;
+    // A rear-driven race car, as a DDU is fitted to, so rear wheelspin drives the TC column.
+    t.drivetrain_type = 1;
+    if race.grid {
+        t.fuel = RACE_FUEL_LAP2 + RACE_FUEL_PER_LAP * 2.0;
+        return t;
+    }
+    let laps_done = f32::from(lap.saturating_sub(1)) + x;
+    t.fuel = RACE_FUEL_LAP2 - RACE_FUEL_PER_LAP * laps_done;
+    t.lap_number = lap;
+    t.current_lap = timer;
+    t.current_race_time = 95.0 + RACE_REF_S * laps_done + (timer - RACE_REF_S * x);
+    t.distance_traveled = RACE_LAP_M * (f32::from(lap) + x);
+    if lap >= 2 {
+        t.best_lap = RACE_REF_S;
+        t.last_lap = RACE_REF_S;
+    } else {
+        // Lap 1 was slower, and is lap 2's last and best so far.
+        t.best_lap = 95.0;
+        t.last_lap = 95.0;
+    }
+    t
+}
+
+impl ReviewState {
+    /// The packet for this state in a race (see [`RACE_STATES`]), settled where the state stands
+    /// on lap 3 (or on the grid).
+    #[must_use]
+    pub fn race_telemetry(&self, race: &RaceState) -> FH6TelemetryData {
+        let timer = RACE_REF_S * race.lap_x + race.delta;
+        race_fields(self.telemetry(), race, 2, race.lap_x, timer)
     }
 }
 
@@ -237,6 +366,43 @@ impl Driver {
             self.step(cluster, &data, ctx, dt);
         }
     }
+
+    /// Settles `cluster` on a review state in a race (the `index` of [`STATES`] and
+    /// [`RACE_STATES`]): from the grid, lap 2 is driven whole at the reference's even pace (the
+    /// dash's reference lap), the line is crossed, lap 3 is driven to the state's point with its
+    /// delta growing evenly, and then the state settles as in [`Driver::settle`]. The laps run in
+    /// steps of real time, so a hold after the line has run out by the state.
+    pub fn settle_race(
+        &mut self,
+        cluster: &mut dyn Cluster,
+        index: usize,
+        ctx: &DriveContext<'_>,
+        frames: u32,
+        dt: f32,
+    ) {
+        let i = index.min(STATES.len() - 1);
+        let (state, race) = (&STATES[i], &RACE_STATES[i]);
+        let cruise = STATES[1].telemetry();
+        if !race.grid {
+            let step = RACE_REF_S / RACE_PACKETS_PER_LAP as f32;
+            for k in 0..RACE_PACKETS_PER_LAP {
+                let x = k as f32 / RACE_PACKETS_PER_LAP as f32;
+                let t = race_fields(cruise.clone(), &RACE_STATES[1], 1, x, RACE_REF_S * x);
+                self.step(cluster, &t, ctx, step);
+            }
+            let n = (RACE_PACKETS_PER_LAP as f32 * race.lap_x).ceil().max(1.0) as u32;
+            for k in 0..=n {
+                let x = race.lap_x * k as f32 / n as f32;
+                let timer = RACE_REF_S * x + race.delta * (k as f32 / n as f32);
+                let t = race_fields(cruise.clone(), &RACE_STATES[1], 2, x, timer);
+                self.step(cluster, &t, ctx, step);
+            }
+        }
+        let data = state.race_telemetry(race);
+        for _ in 0..=frames {
+            self.step(cluster, &data, ctx, dt);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -253,6 +419,25 @@ mod tests {
         assert_eq!(after.gear, 4);
         assert!(after.current_engine_rpm < 6500.0);
         assert_eq!(sequence_frame(500).gear, sequence_frame(59).gear);
+    }
+
+    #[test]
+    fn race_states_stand_on_lap_three_after_a_whole_reference_lap() {
+        assert_eq!(RACE_STATES.len(), STATES.len());
+        let grid = STATES[0].race_telemetry(&RACE_STATES[0]);
+        assert_eq!((grid.lap_number, grid.current_lap, grid.best_lap), (0, 0.0, 0.0));
+        assert!(grid.race_position > 0 && grid.fuel < 1.0 && grid.fuel > 0.95);
+        let cruise = STATES[1].race_telemetry(&RACE_STATES[1]);
+        assert_eq!(cruise.lap_number, 2);
+        assert_eq!(cruise.best_lap, RACE_REF_S);
+        assert!((cruise.current_lap - (RACE_REF_S * 0.42 - 0.31)).abs() < 1e-4);
+        assert!((cruise.distance_traveled - RACE_LAP_M * 2.42).abs() < 0.01);
+        // The free-roam states carry no race fields.
+        let free = STATES[1].telemetry();
+        assert_eq!(
+            (free.lap_number, free.current_lap, free.fuel, free.tire_temp_fl),
+            (0, 0.0, 0.0, 0.0)
+        );
     }
 
     #[test]
