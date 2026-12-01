@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters ar_nav_wayfinder
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ArNavWayfinder --stats
 ```
 `preview-export --cluster` writes `mockups/ArNavWayfinder/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-apple-vision, 2026-12-01)
+Master file page `07 · ArNavWayfinder` (`30cd9ce6-ec0a-8053-8009-07e9f7fcae36`), round 1, cockpit envelope at 1:1: `R1_A_cruise_charted` `30cd9ce6-ec0a-8053-8009-07e9f8c4c142`, `R1_B_brake_gate` `30cd9ce6-ec0a-8053-8009-07e9f97ad325`, `R1_C_shift_point` `30cd9ce6-ec0a-8053-8009-07e9f9e53432`, `R1_D_uncharted_parallax` `30cd9ce6-ec0a-8053-8009-07e9faadfde3`. Hood board to come. PNGs: `D:\FH6\dashes\ar_nav_wayfinder\boards\R1\`. Reviews: `D:\FH6\orchestrators\reviewers\out\ArNavWayfinder\`.
