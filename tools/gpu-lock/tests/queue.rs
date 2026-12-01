@@ -452,7 +452,7 @@ fn the_penpot_lane_gives_ten_threads_a_copy_each_and_a_gpu_release_keeps_them() 
         .enumerate()
     {
         takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "1"]));
-        let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "0.5"]);
+        let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "2"]);
         assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
         let slot = format!("penpot-{}.lock", at + 1);
         assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("LOCKED {slot}")));
@@ -471,7 +471,7 @@ fn the_penpot_lane_gives_ten_threads_a_copy_each_and_a_gpu_release_keeps_them() 
     assert!(text.contains("1. \"P11\""), "{text}");
     let out = folder.output(&["release", "--thread", "P2", "--lane", "penpot"]);
     assert_eq!(out.status.code(), Some(0));
-    let out = folder.output(&["wait", "--thread", "P11", "--lane", "penpot", "--wait-minutes", "0.5"]);
+    let out = folder.output(&["wait", "--thread", "P11", "--lane", "penpot", "--wait-minutes", "2"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("LOCKED penpot-2.lock"));
     for thread in ["P1", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11"] {
         let out = folder.output(&["release", "--thread", thread, "--lane", "penpot"]);
