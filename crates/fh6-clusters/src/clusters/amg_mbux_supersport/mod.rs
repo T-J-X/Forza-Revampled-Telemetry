@@ -60,6 +60,8 @@ const STRIP_FADE: f32 = 0.25;
 const STALE_GAP: f32 = 0.09;
 /// The red gate goes dark again this far under its rpm.
 const GATE_HYSTERESIS_RPM: f32 = 150.0;
+/// The red gate's level while the rpm is below it.
+const GATE_REST: f32 = 0.8;
 /// Light of the parts that never move (OLED burn-in cap 0.20 relative luminance, DESIGN_BAR §4).
 const STATIC_INK: f32 = 0.17;
 /// The tunnel plate's tint level (the Blender relief is neutral grey).
@@ -469,7 +471,7 @@ fn band(p: &mut Painter<'_>, n: usize, sample: impl Fn(usize) -> (Vec2, f32), pa
 /// `c` as pure light: the same premultiplied colour with no coverage, so an additive draw over
 /// the overlay's clear pixels (the mesh, the corners) adds light to the game behind and never
 /// darkens it.
-fn light(c: Color) -> Color {
+fn glow(c: Color) -> Color {
     Color { a: 0.0, ..c }
 }
 
@@ -816,6 +818,7 @@ impl AmgMbuxSupersport {
                 tunnel_light.lerp(pal.roles.ink, 0.2).intensity(0.3),
             );
         }
+        self.draw_wall_dots(p, g, tunnel_light);
         // The cut at the top clip fades into black over a few rows, so the arch never reads as a
         // clipped rectangle (the same coverage-keeping darkening).
         let feather = Rect::from_points(
@@ -879,20 +882,20 @@ impl AmgMbuxSupersport {
             p.rotate_about(tilt, hc);
             // A soft glow, wider than tall, clipped to the mesh's disc so it stays at the end of
             // the tunnel; then a hairline horizon that fades towards both walls.
-            let glow = Rect::from_xywh(-g.r_mesh, hy - 60.0, g.r_mesh * 2.0, 100.0);
+            let haze_rect = Rect::from_xywh(-g.r_mesh, hy - 60.0, g.r_mesh * 2.0, 100.0);
             if let Some(haze) = self.art.haze {
                 p.fill(
-                    &Shape::rect(glow),
+                    &Shape::rect(haze_rect),
                     // Pure light: the haze is a grey image with full alpha, which under Add
                     // would lay an opaque box over the clear mesh.
-                    ImagePaint::new(haze, glow).tint(light(tunnel_light.intensity(0.16 + 0.06 * load))),
+                    ImagePaint::new(haze, haze_rect).tint(glow(tunnel_light.intensity(0.16 + 0.06 * load))),
                 );
             } else {
                 p.fill(
-                    &Shape::rect(glow),
-                    Gradient::linear(vec2(0.0, glow.min.y), vec2(0.0, glow.max.y))
+                    &Shape::rect(haze_rect),
+                    Gradient::linear(vec2(0.0, haze_rect.min.y), vec2(0.0, haze_rect.max.y))
                         .stop(0.0, Color::TRANSPARENT)
-                        .stop(0.6, light(tunnel_light.intensity(0.10)))
+                        .stop(0.6, glow(tunnel_light.intensity(0.10)))
                         .stop(1.0, Color::TRANSPARENT),
                 );
             }
@@ -901,7 +904,7 @@ impl AmgMbuxSupersport {
                 &Shape::line(a, b, 1.5),
                 Gradient::linear(a, b)
                     .stop(0.0, Color::TRANSPARENT)
-                    .stop(0.5, light(tunnel_light.lerp(pal.roles.ink, 0.5).intensity(0.5)))
+                    .stop(0.5, glow(tunnel_light.lerp(pal.roles.ink, 0.5).intensity(0.5)))
                     .stop(1.0, Color::TRANSPARENT),
             );
         });
@@ -922,7 +925,7 @@ impl AmgMbuxSupersport {
                         let (a0, a1) = (screen_angle(g.floor_deg, sgn), screen_angle(top, sgn));
                         p.fill(
                             &Shape::arc(g.vp, r, 3.0, a0.min(a1), (a1 - a0).abs(), Cap::Butt),
-                            light(tunnel_light.lerp(pal.roles.ink, 0.4).intensity(fade)),
+                            glow(tunnel_light.lerp(pal.roles.ink, 0.4).intensity(fade)),
                         );
                     }
                 }
@@ -959,13 +962,47 @@ impl AmgMbuxSupersport {
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             p.fill(
-                &shape,
+                // A rect: its gradient is clear outside the floor, and a polygon would cost its
+                // point count on every pixel of the floor's box.
+                &Shape::rect(Rect::from_points(
+                    vec2(-fx, ml.y),
+                    vec2(fx, g.floor_front + g.floor_sag),
+                )),
                 Gradient::radial(vec2(0.0, g.floor_front), fx * 0.8)
                     // The real display's brightest mass is the floor's front: it rises with speed.
                     .stop(0.0, light.lerp(pal.roles.ink, 0.35).intensity(0.2 + 0.25 * speed))
                     .stop(0.6, light.intensity(0.06 + 0.06 * speed))
                     .stop(1.0, Color::TRANSPARENT),
             );
+            // The floor's dot screen (board v5, the real display's dotted floor): perspective
+            // rows, dots growing towards the viewer, brightest at the centre front and rising
+            // with speed. Fixed in place: only the lane dashes move.
+            let dots = Gradient::radial(vec2(0.0, g.floor_front), fx * 0.95)
+                .stop(0.0, glow(light.lerp(pal.roles.ink, 0.5).intensity(0.22 + 0.2 * speed)))
+                .stop(0.7, glow(light.intensity(0.06 + 0.04 * speed)))
+                .stop(1.0, Color::TRANSPARENT);
+            const ROWS: usize = 15;
+            for k in 0..ROWS {
+                let t = ((k as f32 + 0.5) / ROWS as f32).powf(1.5);
+                let y = ml.y + (g.floor_front - ml.y) * t;
+                let half = mr.x + (fx - mr.x) * t - 4.0;
+                let d = 0.9 + 2.3 * t;
+                let pitch = 4.0 + 7.0 * t;
+                let count = (((2.0 * half - d) / pitch).floor().max(0.0) as u32) + 1;
+                let w = (count - 1) as f32 * pitch + d;
+                p.fill(
+                    &Shape::Bar(SegmentedBar {
+                        rect: Rect::from_points(vec2(-w * 0.5, y - d * 0.5), vec2(w * 0.5, y + d * 0.5)),
+                        count,
+                        gap: pitch - d,
+                        lit: count as f32,
+                        radius: d * 0.5,
+                        unlit: Color::TRANSPARENT,
+                        axis: Axis::Horizontal,
+                    }),
+                    dots,
+                );
+            }
             // Lane dashes: perspective spacing, scrolling 1 dash period per 6 m.
             let phase = (self.travel / 6.0).fract();
             for lane in [-2.5_f32, -1.5, 1.5, 2.5] {
@@ -1019,8 +1056,10 @@ impl AmgMbuxSupersport {
         for sgn in [-1.0_f32, 1.0] {
             let b = g.at(g.r_end, g.scale_deg, sgn);
             if gate_pass {
-                let lit = |dim: f32| if self.in_gate { gate } else { gate.intensity(dim) };
-                p.fill(&Shape::line(g.at(r_red, g.scale_deg, sgn), b, 5.0), lit(0.45));
+                // Always lit, as on the real car; full only once the rpm is in it (the rest level
+                // keeps the never-changing red under the OLED static cap).
+                let lit = if self.in_gate { gate } else { gate.intensity(GATE_REST) };
+                p.fill(&Shape::line(g.at(r_red, g.scale_deg, sgn), b, 5.0), lit);
                 let mut rpm = 0.0;
                 while rpm <= end_rpm + 1.0 {
                     if rpm >= red_rpm - 1.0 {
@@ -1028,10 +1067,7 @@ impl AmgMbuxSupersport {
                         let q = g.at(r, g.scale_deg, sgn);
                         let major = (rpm % 1000.0).abs() < 1.0;
                         let len = (if major { 12.0 } else { 6.0 }) * (r / g.r_end + 0.4);
-                        p.fill(
-                            &Shape::line(q, q + vec2(0.0, len), if major { 2.4 } else { 1.6 }),
-                            lit(0.45),
-                        );
+                        p.fill(&Shape::line(q, q + vec2(0.0, len), if major { 2.4 } else { 1.6 }), lit);
                     }
                     rpm += self.scale.minor;
                 }
@@ -1040,7 +1076,7 @@ impl AmgMbuxSupersport {
                     if rpm >= red_rpm - 1.0 {
                         let r = g.radius(self.scale.fraction(rpm));
                         let style = TextStyle::new(face, 22.0 + 10.0 * (r / g.r_end))
-                            .paint(lit(0.55))
+                            .paint(lit)
                             .align(Align::Center, VAlign::Baseline);
                         let q = g.at(r, g.scale_deg, sgn) - vec2(0.0, 10.0);
                         p.number(q, i64::from(v), digits(i64::from(v)), &style, None);
@@ -1084,6 +1120,71 @@ impl AmgMbuxSupersport {
                 p.number(q - vec2(0.0, 10.0), i64::from(v), digits(i64::from(v)), &style, None);
             }
         }
+    }
+
+    /// The dot screen on the lit walls (board v5; the real display's walls are dotted): rows
+    /// every `PITCH` from the vanishing point, dots on fixed columns from its axis, from 0.6 of
+    /// the frame's radius out to the frame and above the floor ray. Its light grows towards the
+    /// frame and stays at the static level (it never changes; OLED care). One bar per row and
+    /// side, each costing only its own thin strip.
+    fn draw_wall_dots(&self, p: &mut Painter<'_>, g: &Geom, tunnel_light: Color) {
+        const PITCH: f32 = 9.0;
+        const DOT: f32 = 2.4;
+        let (r_in, r_out) = (0.6 * g.r_frame, g.r_frame - 6.0);
+        let tan_floor = g.floor_deg.to_radians().tan().max(1e-3);
+        let paint = Gradient::radial(g.vp, g.r_frame)
+            .stop(0.0, Color::TRANSPARENT)
+            .stop(0.6, glow(tunnel_light.intensity(0.03)))
+            .stop(1.0, glow(tunnel_light.lerp(Color::WHITE, 0.2).intensity(0.2)));
+        let first = ((g.clip_top + 4.0 - g.vp.y) / PITCH).ceil() as i32;
+        let last = ((r_out * g.floor_deg.to_radians().sin()) / PITCH).floor() as i32;
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for k in first..=last {
+                let dy = k as f32 * PITCH;
+                if dy.abs() >= r_out {
+                    continue;
+                }
+                let outer = (r_out * r_out - dy * dy).sqrt();
+                let mut inner = if dy.abs() < r_in {
+                    (r_in * r_in - dy * dy).sqrt()
+                } else {
+                    0.0
+                };
+                if dy > 0.0 {
+                    inner = inner.max(dy / tan_floor);
+                }
+                let j0 = (inner / PITCH).ceil();
+                let j1 = ((outer - DOT) / PITCH).floor();
+                if j1 < j0 {
+                    continue;
+                }
+                let count = (j1 - j0) as u32 + 1;
+                let (near, far) = (j0 * PITCH, j1 * PITCH + DOT);
+                for sgn in [-1.0_f32, 1.0] {
+                    let (x0, x1) = if sgn < 0.0 {
+                        (g.vp.x - far, g.vp.x - near)
+                    } else {
+                        (g.vp.x + near, g.vp.x + far)
+                    };
+                    p.fill(
+                        &Shape::Bar(SegmentedBar {
+                            rect: Rect::from_points(
+                                vec2(x0, g.vp.y + dy - DOT * 0.5),
+                                vec2(x1, g.vp.y + dy + DOT * 0.5),
+                            ),
+                            count,
+                            gap: PITCH - DOT,
+                            lit: count as f32,
+                            radius: DOT * 0.5,
+                            unlit: Color::TRANSPARENT,
+                            axis: Axis::Horizontal,
+                        }),
+                        paint,
+                    );
+                }
+            }
+        });
     }
 
     /// The light face for the scale numerals, or the user's font when one is picked.
@@ -1182,8 +1283,8 @@ impl AmgMbuxSupersport {
                         cap: Cap::Round,
                     },
                     Gradient::linear(tail, pos)
-                        .stop(0.0, light(caution.intensity(0.3 * k)))
-                        .stop(1.0, light(hot.intensity(k))),
+                        .stop(0.0, glow(caution.intensity(0.3 * k)))
+                        .stop(1.0, glow(hot.intensity(k))),
                 );
             }
         });
