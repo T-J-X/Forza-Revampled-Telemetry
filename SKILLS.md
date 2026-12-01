@@ -80,6 +80,8 @@ Token flow: `data/design_tokens.json` (the source of truth) → `fh6-kit::tokens
 
 Where files go (TJX, 2026-12-01): renders, masters, references, board exports and ComfyUI or Blender outputs go on the external drive `D:\FH6\` (`dashes\<snake_name>\{research,boards,masters,renders}`, or `shared\`), as [docs/storage.md](docs/storage.md) lays out. `D:` is the masters' home and the Google Drive folder their fallback when the disk is absent. Cargo targets stay on `E:\fh6-targets\`, and worktrees never go on `D:`.
 
+Added 2026-12-01 (TJX: "install all 7", "i auth all installs of everything"; the project manager is the one installer, so send it what you lack): `webgpu-specs` is installed at user scope (from gfx-rs/wgpu at `35332d2`; it downloads the WebGPU and WGSL specs to `~/.cache/webgpu-specs`) for WebGPU and WGSL lookups in `fh6-gpu`, `fh6-kit` and `tools/web-preview`. Pending until TJX enables them from a card (none was on at 17:00 UTC): Image Deep Research, penpot-atomic-design, Exa Deep Research, github, Engineering, CI Optimizer.
+
 ## 3. Rust rendering and input laws (v2 GPU renderer)
 
 1. **Premultiplied, linear colour end to end.**
