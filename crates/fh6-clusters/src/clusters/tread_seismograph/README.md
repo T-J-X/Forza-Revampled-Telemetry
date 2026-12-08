@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters tread_seismograph
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster TreadSeismograph --stats
 ```
 `preview-export --cluster` writes `mockups/TreadSeismograph/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-apple-vision, 2026-12-08)
+Master file page `07 · TreadSeismograph` (`0b0f2908-51fb-80d7-8009-10e3f67f5eb2`), round 1, cockpit envelope at 1:1 (image boards; source SVGs in `D:\FH6\dashes	read_seismographoards\R1\`): `R1_A_cruise_puddle` `0b0f2908-51fb-80d7-8009-10e3f743c4e5`, `R1_B_kerb_lockup` `0b0f2908-51fb-80d7-8009-10e3f7bac49e`, `R1_C_shift_point` `0b0f2908-51fb-80d7-8009-10e3f835e416`, `R1_D_wheelspin_parallax` `0b0f2908-51fb-80d7-8009-10e3f9137a12`. Hood board to come. Reviews: `D:\FH6\orchestratorseviewers\out\TreadSeismograph\`.

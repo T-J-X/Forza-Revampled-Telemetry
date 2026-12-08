@@ -233,7 +233,7 @@ Telemetry
 
 ## 11. Ahead of the build (orch-apple-vision, 2026-12-01)
 
-**PARTIAL (paused 2026-12-01 under the pace rule).** What is here was checked; what was not done is in 11.9.
+**Complete (2026-12-08).** Started 2026-12-01 and paused under the pace rule; closed on 2026-12-08 by the sub-section 11.10 below (what remains open there needs the real game, the coordinator or the board). 11.9 is the 2026-12-01 list, kept as written; 11.10 supersedes it.
 
 Step 1 done ahead of the build thread by the Apple Vision orchestrator. Same labels as above: **Cited** (URL, read 2026-12-01 unless it says otherwise), **Computed** (inputs shown; worked with `node` in a scratchpad outside the repo, not Python), **Our reading**. Sections 1 to 10 stay as written; where this section differs, this section wins.
 
@@ -353,3 +353,23 @@ The nearest 0.5 m bin is 47 px deep. Hood (y = 1640 + 900 × 0.9 ÷ z, newest at
 5. Steffen et al. PDF details (B1, B3, B6, B7) to re-read with a PDF reader; Gillespie ch. 5 still unopened.
 6. This file’s numbering: section 10 is Sources and this is 11; nothing to renumber.
 7. Not done under the pace rule: the three 429 photos; R2 to R7 and R9 to R15; viewing the saved photos at 1:1 (B2); the Drive `prebuild/` folder (`KPR1`); a 1:1 read of the five goldens; the Penpot board itself.
+
+### 11.10 Closed on 2026-12-08 (orch-apple-vision)
+
+Files are in `D:\FH6\dashes	read_seismographeferences\` with `SOURCES.md`. Labels as above.
+
+**Closed**
+- **B1, B3, B6, B7 re-read in the Steffen et al. PDF** (the PDF text extracted this time with `pdftotext`; F2 is closed). Cited, [Steffen et al. 2014](https://hgss.copernicus.org/articles/5/1/2014/hgss-5-1-2014.pdf), page 5: the signal "is then magnified 200 times by a mechanical lever system and written on an endless sheet of smoked paper (Fig. 5), which runs around a cylinder by a weight-driven clock"; "Time marks are scratched on the paper every minute by lifting the writing index ('needle') off the paper"; "The smoked paper is changed daily" and fixed "by immersion in a solution of methylated spirit and shellac"; the vertical instrument is magnified 160 times. All four stand as section 1 has them. The paper does not give a paper speed in mm per minute (searched: none), so the only drum speed we have is F4's 1 mm per second (Wood-Anderson).
+- **B2 corrected (the colour of the record).** Our reading of R1 (`10_usgs_gottingen_1906_ns.gif`, viewed at 1:1, 482 × 99): the USGS image is a **red trace on white**, one 1 px line, flat then abrupt, with no soot ground and no time marks visible; it is a modern reproduction, not the smoked sheet. Cited (Steffen) that the original is on smoked paper, but no photo of the Göttingen original was found, so "light line on a black ground" stays **our adaptation for a true-black OLED, not what the benchmark shows**. The honest wording for the board: the dash inverts a dark-ink-on-pale-paper record to pale ink on black.
+- **Our reading: what the drum record looks like** (all saved photos viewed, 01, 05, 07, 08, 09, 10, 11). The ink traces are hairlines, about 1 to 2 px at 1:1 on the 3840 px Weston photo, in a near-black brown-grey ink on cream paper; the quiet lines are almost straight, a hand-width apart (about 80 px at that scale), and a large event does not clip: its strokes sweep tall, curved and slanted (the pen arc, H4) and overwrite the neighbouring lines (matches H3). Time marks are tiny regular notches or square steps in the line itself, one per interval, on every line (Weston, drum seismogram 01) or pairs of ticks on a ruled baseline under the record (1889 records, 08; the helicorder 09 uses full-height vertical rules every 90 s with the minutes in the margin). Helicorder lines alternate colour (red, black) every fourth line to help the eye (09). Paper is cream to grey with a printed station stamp (01) and a printed grid on chart-recorder paper (07, 100 divisions across, chart-speed dial up to 1000 mm/min). The 1889 Potsdam trace is the odd one: a thick smeared band that thins and thickens with the signal. So: the "scratched hairline with minute gaps" is right for the Wiechert; the traces of this dash should keep a constant hairline weight, regular tick notches (a gap every 100 m is our adaptation), and may overwrite one another, but a hard 40 px clip (section 9 Q8) is a departure: real pens swing past their neighbours.
+- **Three Commons photos fetched** (the 429 set; one request every 6 s, no error this time): `06_kinemetrics_seismograph.jpg` (CC BY-SA 3.0), `07_kipp_zonen_chart_recorder.jpg` (CC BY-SA 3.0, Wusel007), `08_rebeur_paschwitz_1889_records.png` (CC BY-SA 4.0, 1,920 px thumbnail). R9 and R10 are in-page figures; not fetched (budget of three image downloads spent).
+- **Quarter-car and Göttingen facts** need no more work (F1, F5, F6 stand).
+
+**Still open, and why**
+1. Board picks D1 (camera looks back), D2 (1:1 paper scale) and the lane order, plus section 9 Q3 to Q8: the Penpot board decides (the board is the next step, not research). New input for Q8: the real record overwrites neighbours instead of clipping (above).
+2. Coordinator: the CATALOG line 88 fix (F13), the matrix row, the review pre-roll for per-wheel fields (11.2).
+3. Check C on the real game: field offsets, suspension sign, slip-ratio sign for spin against lock, tyre-temperature unit, wheel rotation speed unit. Needs the game; carried forward to the build thread.
+4. Gillespie, Fundamentals of Vehicle Dynamics ch. 5: a book, not on the public web; the TTC066 notes that condense it are Cited (F5). Carried forward as unconfirmed.
+5. R2 to R7 and R9 to R15 as in-page or in-PDF figures: not needed for the dash's design; the Steffen Fig. 7 colour could be read from the PDF if the board wants it (the PDF is cached in the orchestrator's tool results, not in `references\`).
+6. The Drive `prebuild/` folder (`KPR1`) and the 1:1 read of the five goldens: need the PC session at the build thread's step 1; the Penpot board itself is not research.
+7. The three `FAILED_429_*.html` files stay in `references\` (instruction: leave them).
