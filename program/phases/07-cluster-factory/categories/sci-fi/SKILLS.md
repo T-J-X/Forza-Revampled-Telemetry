@@ -15,3 +15,8 @@ Written by `orch-sci-fi` on 2026-12-01. The repo-wide map is `SKILLS.md`. This f
 ## Missing (sent to the project manager)
 - A reliable image fetch for Wikimedia Commons (HTTP 429 on bursts), for example a throttled fetch helper or the Commons API with a user agent. Two research agents lost photos to it today.
 - Penpot `export_shape` at 3840 × 2160 times out on a board with gradients and shadows. A writer-side export to a file path (what the local receiver does now, from a scratchpad script) would help every board thread; the Penpot monitoring chat owns that.
+
+## Storage (TJX, 2026-12-08: "all renders etrc and all cache chould dgo to d")
+- Builds: `CARGO_TARGET_DIR=D:\fh6-targets\<worktree folder>` (WSL `/mnt/d/fh6-targets/wsl-<name>`), through `gpu-lock run --lane build`.
+- Renders, board exports, references and masters: `D:\FH6\dashes\<snake_name>\` (`D:\FH6\LAYOUT.md`). `E:\fh6-scratch` is no longer a fallback.
+- If D: is missing, stop and say so; never fall back to C: or E:. Delete nothing on E:.
