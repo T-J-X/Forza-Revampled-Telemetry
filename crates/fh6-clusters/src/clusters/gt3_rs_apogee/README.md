@@ -69,3 +69,10 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt3RsApogee --stats
   - The nose symbol is smaller, so the 04 ball centre is clearer.
   - Self-check: static p95 is 0.187. The listed areas over the cap are gear glyphs that overlap between states, plus one 86 px antialiasing area at 0.202. On `visual-review glance` the static numeral still reads 2.2:1, because the glance blur averages a 44 px numeral with black. Unblurred, 0.188 on black is 4.75:1, the figure the review used.
   - Still open: V15 (the car's brightest ring is its numerals on a lit bezel), and V17, TV1 to TV3 and TV6 (flat ring; the Blender plate is the asset step).
+- **Round v6 (2026-12-08, after orch-reviewers' v5 re-check, `D:\FH6\dashes\gt3_rs_apogee\boards\v6`):**
+  - **Scale numerals:** Saira Condensed 800 at 54 px (v5: 600 at 44 px), still #76787C. The two lit numerals beside the craft are 800 at 58 px. At the gate the static numerals read 2.7–3.3:1 (v5 2.2–2.3:1), which is still under 4.5:1. They are logged as an exception in `spec.md`, with the arithmetic.
+  - **Static bars:** the major bars are drawn over the flown arc, which had lifted the 0 bar to 0.224 in every state. They are one step darker (#6E7074, 0.16). Every static structure area is now at or below 0.187, including the two tick edges at (2125, 1743) and (2131, 1670) that v5 left at 0.201–0.204. The only areas over the cap are gear glyphs that overlap between the four states, which are live.
+  - **Ball centre:** the nose symbol is gone, so the prograde marker and the needles' 32 px stop gap are the only centre marks.
+  - **Board note:** the 02 note about the synthetic gearing is no longer drawn in the frame. It stays here: review state 02 gives 191 mph at the shift point, above the GT3 RS's 184 mph top speed, because the four states share no gearing.
+  - Drawn offline (headless Chrome, generator copy `gen_v6.mjs.txt`). It goes on the Penpot page once the writers are back.
+  - Still open: V15, and V17, TV1 to TV3 and TV6, which wait on the Blender plate (asset-forge recipe `gt3_rs_apogee`, in progress).
