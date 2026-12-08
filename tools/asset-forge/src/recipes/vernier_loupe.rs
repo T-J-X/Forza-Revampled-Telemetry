@@ -32,8 +32,7 @@ use std::path::{Path, PathBuf};
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/vernier_loupe";
-/// The Drive masters folder (override with `FH6_MASTERS`), and this dash's subfolder.
-const MASTERS: &str = r"G:\My Drive\FH6 WheelDash v2 - 4K Masters";
+/// This dash's name in the masters store (`crate::lane::masters_dir`).
 const MASTERS_SUB: &str = "vernier_loupe";
 
 /// The panorama: the room only (no instrument, dial, scale or text, which SDXL would turn into
@@ -86,7 +85,7 @@ const RING_POWER: f32 = 6.0;
 /// radius R at 0.62 R, outside the 22° clear zone (0.375 R) that holds the numerals and the
 /// loupe's index.
 const LAMP_ELEV_DEG: f32 = 14.0;
-const LAMP_WIDTH_DEG: f32 = 2.5;
+const LAMP_WIDTH_DEG: f32 = 1.5;
 const LAMP_SEGMENTS: usize = 48;
 const LAMP_RADIANCE: [f32; 3] = [1.3, 1.2, 1.05];
 /// The lamp is brightest towards the key strip (`RING_KEY_AZ_DEG`) and falls as
@@ -267,7 +266,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         PLATE_SIZE.0, PLATE_SIZE.1, VIEWER_CLEAR.0
     );
     let _ = write!(md, "{VETTING}");
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/vernier_loupe/`)\n\n| File | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (the FH6 drive `FH6\\dashes\\vernier_loupe\\masters\\`, or the Google Drive folder `FH6 WheelDash v2 - 4K Masters/vernier_loupe/` without it)\n\n| File | What it is |\n|---|---|\n");
     for r in master_rows {
         let _ = writeln!(md, "{r}");
     }
@@ -278,15 +277,15 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
 /// The masters folder for this dash, when the Drive folder is mounted.
 fn masters_dir() -> Option<PathBuf> {
-    let root = std::env::var_os("FH6_MASTERS").map_or_else(|| PathBuf::from(MASTERS), PathBuf::from);
-    if !root.is_dir() {
-        println!(
-            "  masters folder {} is not mounted; masters stay in the forge scratch",
-            root.display()
-        );
-        return None;
-    }
-    let dir = root.join(MASTERS_SUB);
+    // The shared store: the FH6 drive's `dashes\vernier_loupe\masters` first, else the Drive
+    // folder (`crate::lane::masters_dir`).
+    let dir = match crate::lane::masters_dir(MASTERS_SUB) {
+        Ok(dir) => dir,
+        Err(e) => {
+            println!("  {e}; masters stay in the forge scratch");
+            return None;
+        }
+    };
     match std::fs::create_dir_all(&dir) {
         Ok(()) => Some(dir),
         Err(e) => {
