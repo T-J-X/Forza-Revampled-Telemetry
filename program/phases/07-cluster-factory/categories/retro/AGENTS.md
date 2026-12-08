@@ -32,7 +32,7 @@ Every Retro dash exposes `config.extra` OSD keys for the needle colour, the back
 - **Research scout:** the real period hardware's photos on `D:\FH6\dashes\<snake>\research\` with `SOURCES.md`, colours sampled from them, and a real-vs-board-vs-render sheet at every milestone.
 - **HMI/UX:** rank order gear > speed > shift light at glance, kept in every OSD colour choice; no part over another part's scale.
 - **Rust systems:** the dash's share under 0.3 ms CPU and 0.5 ms GPU (RetroCyber is over: p50 0.506 ms); no per-frame allocation; OSD keys parsed and hot-reloaded.
-- **Tech artist:** the hardware rendered (Blender, hero library), the textures from ComfyUI with raw-material prompts only, at 1:1 vetting; masters on `D:`, cloud lane first.
+- **Tech artist:** the hardware rendered (Blender, hero library), the textures from ComfyUI with raw-material prompts only, at 1:1 vetting; masters on `D:`, every ComfyUI and Blender job on the local card (no Runpod since 2026-12-08).
 - **QA:** goldens on WSL lavapipe, `dash_gates`, the workspace gate, and the handover's OSD key list.
 - **Design director:** the Penpot page `07 · <Name>`, board first and then code, even for small moves (TJX 2026-11-28).
 
