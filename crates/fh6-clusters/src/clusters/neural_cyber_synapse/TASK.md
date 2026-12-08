@@ -1,0 +1,78 @@
+# NeuralCyberSynapse: task
+
+The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
+- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
+- Board: none. Assets: the one-item pre-build kit (`soma_membrane_grain`), no bespoke asset. Code: the scaffold. Goldens: 4, drawing the scaffold.
+- Thread, branch, pull request: none.
+
+## Audit 2026-12-01
+
+No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Open the thread
+Post the introduction with `DASH NeuralCyberSynapse` as its first line, the rule files of this folder, and what done looks like; open a draft pull request with the first push, its title starting with `NeuralCyberSynapse`.
+- Done when: the introduction is posted and the draft pull request is open.
+- Done: no
+
+### 2. Step 1: check and extend the research
+Confirm each Cited point of [RESEARCH.md](RESEARCH.md); open the benchmark's figures and the Commons images; settle the unconfirmed items (front delay at a Rall-matched branch point, the 1952 squid-axon speeds, the FitzHugh–Nagumo figure file). Add the five-golden benchmark notes and the sibling-uniqueness check against the Sci-Fi shelf (`EvaBioSync`, `ChronoEventHorizon`, `SolarisWarpCore`, `ArcLadderCascade`, `F35HelmetHmd`, `AeroPlasmaBlade`, `TeslaAdas`) (`DGM11`), and the pre-flight chart across 4-cylinder, V8, V12 and EV cars (`DGM15`).
+- Done when: each "unconfirmed" item is answered with a source or marked still open with the reason, and the images are in the Drive references and `D:\FH6\dashes\neural_cyber_synapse\research\`.
+- Done: no
+
+### 3. Step 1b: reuse gate
+Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit, `common/`, the hero library and the shared LED sprites, and write it into `RESEARCH.md`. Send the five `LIBRARY GAP` lines (`synaptic_bouton_30`, `soma_body_260`, `neuropil_defocus_4096`, `dendrite_spine_strip`, `vesicle_16`) to the pre-build thread through the coordinator.
+- Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
+- Done: no
+
+### 4. Step 2: Penpot board
+On page `07 · NeuralCyberSynapse`, decide RESEARCH §9: a stylised apical tree with pyramidal behaviour, the 12.70 → 2.00 px taper, the √d level lengths, "EEG" renamed to patch traces or replaced by the kymograph, no saltatory beads, palette roles only. Draw the 4 cockpit states as separate pieces with the climbing front, the limiter plateau and the upshift retreat in the motion notes; check the envelope, gear 10 in the 260 px soma, and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\neural_cyber_synapse\boards\`.
+- Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+- Done: no
+
+### 5. Step 3: ComfyUI
+`neuropil_defocus_4096`, seamless 4096² greyscale, at 6% luminance or less after tint, dressing only; vetted at 1:1 (`KPR8`, `KPR9`).
+- Done when: it has an `ASSETS.md` row, shows behind the tree in the render, and its master is in `D:\FH6\dashes\neural_cyber_synapse\masters\`.
+- Done: no
+
+### 6. Step 4: Blender
+`synaptic_bouton_30` (off and on, rest and two G-swing keys), `soma_body_260` (translucent membrane shell, lit 1 px rim, dark interior, three keys), `vesicle_16`; plus the computed `dendrite_spine_strip`.
+- Done when: the runtime files are in `assets/clusters/neural_cyber_synapse/` with `ASSETS.md` rows and the masters are on D:.
+- Done: no
+
+### 7. Step 5: first build and direction check
+Replace the scaffold with a first build: the tree and soma sprites at full strength, the front, boutons, gear and speed live; render `02_mid_cruise` in the cockpit composite; run the direction check against the benchmark's figures; post `DIRECTION CHECK NeuralCyberSynapse`.
+- Done when: the decision and every finding are in the handover draft and the post is made.
+- Done: no
+
+### 8. Step 6: build
+Finish the `Cluster`: the front X = X_tot × clamp((rpm − idle) ÷ (0.75 shift − idle)) on the `ribbon` spring with the Nagumo sigmoid edge, the 2-node spike scaled by throttle and decaying by level, the bouton strip from 75% to 100% of shift rpm with 100 rpm hysteresis, the limiter plateau and 3 px membrane, the upshift retreat and vesicle burst with a 250 ms lockout, the clutch gap in the rim (hidden until check C), the three traces flat under constant input, the `config.extra` keys. Unit tests: every value in RESEARCH §4 "Unit tests to assert".
+- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters neural_cyber_synapse` passes.
+- Done: no
+
+### 9. Step 7: verify
+`preview-export` under 0.5 ms GPU (the brief estimates about 0.15 ms); goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row updated (throttle, brake, steer, lateral G, clutch); clippy and `rustfmt --check`; the live bench against a scaffold dash and the parked scenario; extreme cars.
+- Done when: every output is in the handover.
+- Done: no
+
+### 10. Step 8: product page and OSD
+`mockups/NeuralCyberSynapse/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
+- Done when: the page exists and the OSD live view shows all three.
+- Done: no
+
+### 11. Step 9: handover
+`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, the departures of RESEARCH §9 and the brief's taper correction for the lead.
+- Done when: `HANDOVER.md` is committed on the branch.
+- Done: no
+
+### 12. Step 10: closing review, panel and merge
+Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL NeuralCyberSynapse`, then merge by root `AGENTS.md` rule 16 and post `MERGED NeuralCyberSynapse · <sha>`.
+- Done when: the Done rule holds on `origin/main`.
+- Done: no

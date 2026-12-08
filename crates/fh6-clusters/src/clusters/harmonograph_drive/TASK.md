@@ -1,0 +1,78 @@
+# HarmonographDrive: task
+
+The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
+- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
+- Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 4, drawing the scaffold.
+- Thread, branch, pull request: none.
+
+## Audit 2026-12-01
+
+No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Open the thread
+Post the introduction with `DASH HarmonographDrive` as its first line, the rule files of this folder (the Psychedelic rules among them), and what done looks like; open a draft pull request with the first push, its title starting with `HarmonographDrive`.
+- Done when: the introduction is posted and the draft pull request is open.
+- Done: no
+
+### 2. Step 1: check and extend the research
+Confirm each Cited point of [RESEARCH.md](RESEARCH.md); get a direct image of RS.11169; read the 1909 twin-elliptic chapter; check EV overall ratios in game. Add the five-golden benchmark notes, the sibling check against `LorenzButterfly` and the Psychedelic dashes (`DGM11`), and the pre-flight charts (figures per gear for a 4-cylinder, V8, V12 and EV car; vertex budget; slope law) (`DGM15`).
+- Done when: each "unconfirmed" item is answered or marked still open with the reason, and the images are in the Drive references and `D:\FH6\dashes\harmonograph_drive\research\`.
+- Done: no
+
+### 3. Step 1b: reuse gate
+Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; other kits' matcaps and brushed steel, the blue-noise tile, `common/`, the hero library) and write it into `RESEARCH.md`. Send the `LIBRARY GAP` lines (brass bob, smoked-glass card, steel U-channel, optional pen nib) to the pre-build thread through the coordinator.
+- Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
+- Done: no
+
+### 4. Step 2: Penpot board
+On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precession from tyre slip with clutch slip as the smear, k = r_gear ÷ 3.0, a taller card (at least about 165 px, 3:2), a white line on smoked glass, the interval caption, the ink-density model kept or dropped. Draw the 4 cockpit states as separate pieces with grip-is-stillness, the new card and the limiter in the motion notes; check the envelope, gear 10 and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\harmonograph_drive\boards\`.
+- Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+- Done: no
+
+### 5. Step 3: ComfyUI
+The smoked-glass card texture (4096² seamless, soot on glass, 3% luminance modulation or less), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).
+- Done when: it has an `ASSETS.md` row, is visible under the figure, and its master is in `D:\FH6\dashes\harmonograph_drive\masters\`.
+- Done: no
+
+### 6. Step 4: Blender
+The polished brass bob (and its steel variant), the machined steel U-channel strip for the arcs, the optional glass pen nib, at three light keys, all 4K.
+- Done when: the runtime files are in `assets/clusters/harmonograph_drive/` with `ASSETS.md` rows and the masters are on D:.
+- Done: no
+
+### 7. Step 5: first build and direction check
+Replace the scaffold with a first build: the arcs and bobs at full strength, the card, the figure from the rotary model, gear and speed live; render `02_mid_cruise` in the cockpit composite; run the direction check against RS.11169; post `DIRECTION CHECK HarmonographDrive`.
+- Done when: the decision and every finding are in the handover draft and the post is made.
+- Done: no
+
+### 8. Step 6: build
+Finish the `Cluster`: the learned `[f32; 10]` ratio table (learn when |r − r̄| < 1% for 0.5 s with the clutch at 0), k per gear, precession dφ/dt = 2π s ÷ 0.10 from tyre slip with a 1.5% deadband, the `fast` spring and a ±0.30 clamp, reverse as the co-rotating form, neutral with the pen lifted at 35%, damping from throttle, the airborne hold, the caption once learned, the `config.extra` keys. Unit tests: the values in [AGENTS.md](AGENTS.md), "Done means".
+- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters harmonograph_drive` passes.
+- Done: no
+
+### 9. Step 7: verify
+`preview-export` under 0.5 ms GPU (the brief estimates about 0.03 ms); goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row updated (throttle, G, wheel speeds, drivetrain, clutch); the colour budget measured outside the figure; clippy and `rustfmt --check`; the live bench against a scaffold dash and the parked scenario; extreme cars.
+- Done when: every output is in the handover.
+- Done: no
+
+### 10. Step 8: product page and OSD
+`mockups/HarmonographDrive/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
+- Done when: the page exists and the OSD live view shows all three.
+- Done: no
+
+### 11. Step 9: handover
+`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, the departures of RESEARCH §9, and the maths-row and brief corrections for the lead.
+- Done when: `HANDOVER.md` is committed on the branch.
+- Done: no
+
+### 12. Step 10: closing review, panel and merge
+Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL HarmonographDrive`, then merge by root `AGENTS.md` rule 16 and post `MERGED HarmonographDrive · <sha>`.
+- Done when: the Done rule holds on `origin/main`.
+- Done: no
