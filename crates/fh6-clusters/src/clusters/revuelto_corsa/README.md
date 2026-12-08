@@ -42,3 +42,4 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster RevueltoCorsa --sta
   - The gear's bright core line against the real thin red outline.
   - The honeycomb density.
   - All lit images are Lamborghini's renders, not a production car (RESEARCH §11.1).
+- Penpot page `07 · RevueltoCorsa` (`7d82493a-995e-805c-8009-10edf2da8f98`). The image shapes: `01` `7d82493a-995e-805c-8009-10edfa95f6f5`, `02` `…10edfc2be3b7`, `03` `…10edfd6c1ca3`, `04` `…10edfe7c410a`.
