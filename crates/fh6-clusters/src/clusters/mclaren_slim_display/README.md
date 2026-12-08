@@ -42,3 +42,22 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster MclarenSlimDisplay 
   - The Comfort, Sport and Track looks are not seen in any photo; one look is drawn.
   - The orange cockpit gear sits right at 7:1.
 - Penpot page `07 · MclarenSlimDisplay` (`38e3645b-0ebb-80a7-8009-10f1217f55a6`). The image shapes: cockpit `01` `38e3645b-0ebb-80a7-8009-10f12e6e7b06`, `02` `…10f12fb128da`, `03` `…10f131112f17`, `04` `…10f132fef221`; hood `01` `…10f134021b70`, `02` `…10f135061ea0`, `03` `…10f1362ea72f`, `04` `…10f13741ff5d`.
+- **Round v2 (2026-12-09, after orch-reviewers' v1 review; board files in the dash's D: folder under boards/v2):** drawn offline (headless Chrome, generator copy `gen_v2.mjs.txt`). It goes on the Penpot page once it passes. `sheet_v2.png` sets v2 beside the real 720S display, v1 and the slim display.
+  - **The real display's light, no backing slab:** the cluster-wide slab and screen panel are gone, so everything sits on black.
+    - A warm glow sits behind the tach where the needle is, and moves with it (live).
+    - The lit arc runs red to orange with a bloom and a bright outer lip. At the limiter it turns white-hot, which is the shift cue.
+    - The needle is a short tapered chrome pointer from the rim, rim-lit in orange, and it stops at R 122, clear of the gear.
+  - **Rank:** the gear is Saira wide 800, cap about 125, in #FFB05A. The speed, power, boost and G figures drop to #C4C7CC.
+    - Glance peaks: gear 0.52, speed 0.33, power 0.33.
+    - At the gate: gear 9.1 to 11.4:1 (7:1 needed), speed 6.7 to 7.2:1, power 6.5 to 7.4:1.
+  - **Static at the cap:** the outlines of the MPH box, the tyre outline, the scale ticks and the hood speed box are #6E7074 (0.16). The orange swoosh lines are #8A3A10 and the M mark #A0582A.
+    - Masked to the structure (readouts masked), the cockpit static p95 is 0.187, max 0.195.
+    - Unmasked, the areas over the cap are readout glyphs that overlap between the four states. Without the slab, they are most of the static pixels.
+  - **Tyre pads:** dark (#16171B) unless a tyre runs hot (over 0.8), then amber. Alarm by exception: only 04 lights them.
+  - **The logo placeholder is gone.** The logo zone is reserved in the right panel, top (2270, 1640, 140 × 36), and is not drawn on the board.
+  - **Hood, the real slim bar:**
+    - The 12 blocks are gone. In their place is one 7 px bar over the scale, as in the press photo: its fill grows with rpm, it shows a red section from 7,000 and the limit from 8,700, and the whole bar flashes white at the limiter.
+    - Under it is a hairline baseline with 500-rpm ticks and a live cursor.
+    - The numerals are Saira wide 700 at 40 px. The one nearest the rpm is lit white (9.8:1 at the gate). The rest are static at 0.187 and read 2.7:1 (v1 1.9 to 2.1:1), logged as an exception in `spec.md`.
+  - **Carbon cowl:** a 2×2 twill at a coarser pitch with brighter tows, a lit top lip, a fall into shade and dark ends. It is still a vector stand-in; the Blender plate replaces it.
+  - **Still open:** the fold (frames to fetch; a fold or cross-fade before the build). Legibility over a bright bonnet needs a backdrop run.
