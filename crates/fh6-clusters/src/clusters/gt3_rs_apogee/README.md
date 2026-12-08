@@ -74,5 +74,5 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt3RsApogee --stats
   - **Static bars:** the major bars are drawn over the flown arc, which had lifted the 0 bar to 0.224 in every state. They are one step darker (#6E7074, 0.16). Every static structure area is now at or below 0.187, including the two tick edges at (2125, 1743) and (2131, 1670) that v5 left at 0.201–0.204. The only areas over the cap are gear glyphs that overlap between the four states, which are live.
   - **Ball centre:** the nose symbol is gone, so the prograde marker and the needles' 32 px stop gap are the only centre marks.
   - **Board note:** the 02 note about the synthetic gearing is no longer drawn in the frame. It stays here: review state 02 gives 191 mph at the shift point, above the GT3 RS's 184 mph top speed, because the four states share no gearing.
-  - Drawn offline (headless Chrome, generator copy `gen_v6.mjs.txt`). It goes on the Penpot page once the writers are back.
+  - Drawn offline (headless Chrome, generator copy `gen_v6.mjs.txt`), then imported to the Penpot page (named, locked): v6 shapes 75ca64ea-6610-80dd-8009-11442b9248c4 (01), …11442cca9b91 (02), …11442e2085fb (03), …11442f37d30e (04), at y 20800 and 23100.
   - Still open: V15, and V17, TV1 to TV3 and TV6, which wait on the Blender plate (asset-forge recipe `gt3_rs_apogee`, in progress).
