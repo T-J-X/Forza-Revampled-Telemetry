@@ -301,6 +301,9 @@ const HOOD_SCALE: f32 = 0.68;
 
 /// Static printed parts (labels, numerals): under the OLED static cap of 0.20.
 const PRINT_LEVEL: f32 = 0.19;
+/// The white dots on the rail: they sit on the rail and its glow, so their own level leaves room
+/// for both under the static cap.
+const DOT_LEVEL: f32 = 0.16;
 /// The rev rail and the crest, the brightest static lines.
 const RAIL_LEVEL: f32 = 0.19;
 /// The bracket arcs and the neighbour gears on them.
@@ -1091,7 +1094,7 @@ impl AmgOneF1 {
             at_level(pal.roles.ink, PRINT_LEVEL),
         );
         // White dots up to the zone, and the italic numerals (red in the zone).
-        let dot = at_level(pal.roles.ink, PRINT_LEVEL);
+        let dot = at_level(pal.roles.ink, DOT_LEVEL);
         let step = numeral_step(max);
         let base = TextStyle::new(self.faces.figures, NUMERAL_CAP).align(Align::Center, VAlign::CapMiddle);
         let mut r = 500.0_f32;
