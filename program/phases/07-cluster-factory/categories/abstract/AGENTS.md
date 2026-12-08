@@ -57,3 +57,4 @@ Family specs: `docs/design/families/liquid-glass.md` (3A) and `docs/design/famil
 - 2026-12-01: "i want Research done to cut down even more time and start using more penpot tabs open more, refine the design."
 - 2026-12-01: "i auth you and all other chats to make folders and use the external drive. use runpod as much as possible" (the Runpod part replaced on 2026-12-08, below).
 - 2026-12-08, Project manager chat: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out".
+- 2026-12-08: "all renders etrc and all cache chould dgo to d" and "yeah also move anything form this project from e to d let every chat know" (builds included; `SKILLS.md`, "Builds, renders and caches").

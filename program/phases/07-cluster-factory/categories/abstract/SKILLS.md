@@ -13,6 +13,11 @@ Kept by `orch-abstract` (2026-12-01). The repository's `SKILLS.md` is the master
 | 5 · Code | `rust-best-practices`, `rust-skills`, `rust-testing`, `rust-profiling`, `webgpu-specs` (WGSL), context7 for wgpu | The maths row's values as unit tests without a GPU; no allocation per frame; `dash_gates`. |
 | 6 · Review | `fh6-visual-review` (flash audit for chaotic figures, motion profile, static parts, blind glance read), `optical-oled-physics-audit` (glass dashes), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (inspired targets only), `rust-review`, the six-lead panel and `review-panel-checker` | Findings and yes/no only. |
 
+## Builds, renders and caches: D: only (2026-12-08, `D:\FH6\orchestrators\BRIEFING.md` Update 5)
+- Cargo: `CARGO_TARGET_DIR=D:\fh6-targets\<the folder name the thread used on E:>` (WSL: `/mnt/d/fh6-targets/wsl-<name>`), `CARGO_BUILD_JOBS=4`, through `gpu-lock --lane build`. The first build there is a full rebuild.
+- Renders, boards, masters and anything heavy: `D:\FH6\` (per dash `D:\FH6\dashes\<snake_name>\{research,boards,masters,renders}`).
+- Never C: or E: (`E:\fh6-scratch` is no longer a fallback). If D: is missing, stop and say so. Delete nothing on E:.
+
 ## Missing (sent to the project manager, 2026-12-01)
 - A numeric maths checker the research step can call (a Wolfram|Alpha or similar computation MCP) to confirm eigenvalues, dispersion relations and tiling counts instead of hand arithmetic.
 - An SVG / canvas rasteriser that runs headless without Chrome (for example the `resvg` CLI) to turn a computed figure into a board PNG; the scratch route today uses headless Chrome.
