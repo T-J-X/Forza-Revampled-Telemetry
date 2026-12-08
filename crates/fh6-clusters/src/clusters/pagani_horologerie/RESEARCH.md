@@ -1,5 +1,7 @@
 # PaganiHorologerie: research note
 
+> **Read the section "Step 1 completed ahead" first.** Its corrections (the rev scale at 40° per 1,000 from −150°, numerals 0 to 7, the speed scale 0, 20, then every 30 to 380, rev counter left and speed right, the gear drum in place of a date window) replace the older text in sections 1 to 9.
+
 Build #34, catalog row 8, category Hypercar, Target `recreation`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
 **Labels.** **Cited** means the fact was read on the named page on 2026-11-28 (the link is given). **Photo** means it was seen in a named reference photo (section 2) opened in the PC browser on 2026-11-28; the crops were small (a main dial is about 180 px wide in photo 1), so every Photo point says what step 1 must confirm at full size. **Computed** means it was worked out with `python3`, inputs and numbers shown. **Our reading** is a conclusion or idea for this dash, open to the direction check. "Unconfirmed" says what no source settled. The leads file `hypercar-clusters.json` was written from memory and was used only as a list of things to check: its claim that Hagerty reports a black anodised cluster is **not on the Hagerty page** (read today), so the brief's black anodised case rests on nothing.
@@ -274,3 +276,22 @@ No photo was missing, so nothing was fetched again.
 - The two dark slots in the crescent: telltales or trim.
 
 Sources added: https://www.justluxe.com/?p=13274 (black anodised finish).
+
+### Board v2 and its departures (orch-hypercar, 2026-12-08)
+Board v2 answers a pre-review of v1: a research check, a check against orch-reviewers' findings on the sibling BugattiTourbillon, and an adversarial verify, each a fresh reader. The kept findings and the reasons for the dropped ones are in `D:\FH6\dashes\pagani_horologerie\boards\v2\precheck_orch-hypercar.txt`; renders and source in the same folder.
+
+| Departure from the real binnacle | Why |
+|---|---|
+| Dial size D = 340 px with centres 2.7 D apart (the design input's D = 420 is about 1,554 px wide and does not fit) | The cockpit envelope is 1,440 × 560 from (1200, 1515) (`CLUSTER_PROMPT.md` step 2) |
+| Dark cones, collars, rims and plaques, with the silver only in a spun highlight toward the key light and thin chamfer lines (real: satin silver cones, polished rims) | OLED static rule: unchanged pixels at or under 0.20 relative luminance; Blender renders the real metal at build within it |
+| Plaques left blank (real: the maker's wordmark) | The logo zone follows the driven car (TJX, 2026-11-29); the oval under the screen is the one logo zone, 52 px tall |
+| Nine smoked stones in the brow rail as the shift lights, dark until lit, thresholds from `Signals.shift_rpm` (6,500 here = 0.97 × the 6,700 limiter) with 150 rpm hysteresis; only they strobe at the limiter | The car has no shift lights; the category needs a shift cue |
+| A steady red wash over the red ticks from 92% of the limiter | The Classic Analog family rule (as on BugattiTourbillon v2.1) |
+| Screen top band: BOOST bar 0–2.0 in place of the coolant bar; left column POWER, TORQUE, TRIP in place of time, odometer and consumption | The game sends no coolant temperature, clock or consumption (section 5); TRIP stands in for the odometer |
+| Tyre temperatures with their unit (TYRE °C) and status tints on the corner blocks; the figures stay white | Colour is never the only cue |
+| The gear capsule lit from its centre at low luminance; the gear at about 1.7 times the screen speed's cap height | The gear leads the glance |
+| Unit labels left off the cones (`x1000/min`, `km/h`) | Not on the real faces (photos 01, 02) |
+| Porthole: a fine 30-tooth crown wheel with curved spokes under a bridge with two blued screws and a jewel, each wheel turned by its own needle | The category rule (a mechanism seen working); what turns in the real porthole is still open |
+| Quarter-thousand rev ticks | Our reading: no photo resolves the tick spacing |
+
+Still open after v2: the rib direction on the collars (radial on the board, from photo 01 at low resolution), the slots' purpose, what turns in the porthole, the start-up sweep, the exact typeface.
