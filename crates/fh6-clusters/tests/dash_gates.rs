@@ -555,6 +555,21 @@ const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
             },
         },
     ),
+    // AmgMbuxSupersport's torque model: under the idle with power on, the idle is the model's
+    // floor of n (τ = P·60 / (2π·max(rpm, idle, 500))).
+    (
+        ClusterTheme::AmgMbuxSupersport,
+        Scenario {
+            name: "lugging under the idle, power on",
+            packet: |_| {
+                let mut t = base_packet();
+                t.engine_idle_rpm = 1000.0;
+                t.current_engine_rpm = 700.0;
+                t.power_watts = 30_000.0;
+                t
+            },
+        },
+    ),
 ];
 
 // --- Field coverage --------------------------------------------------------------------------

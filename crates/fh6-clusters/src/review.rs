@@ -6,7 +6,8 @@
 //! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
 //! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
-use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData};
+use fh6_core::theme::ClusterTheme;
+use fh6_core::{AppConfig, FH6TelemetryData};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
@@ -86,6 +87,34 @@ pub const STATES: [ReviewState; 4] = [
         slip_deg: 27.0,
     },
 ];
+
+/// A wet fifth state that a dash opts into with [`wet_states`] (AmgMbuxSuperscreen's v5 rain).
+/// It is not a tokens state, so no other dash's goldens or review sets change.
+pub const RAIN_CRUISE: ReviewState = ReviewState {
+    name: "05_rain_cruise",
+    rpm: 4600.0,
+    gear: 4,
+    mph: 96.0,
+    throttle: 0.30,
+    brake: 0.0,
+    g_lat: 0.10,
+    g_long: 0.05,
+    slip_deg: 0.0,
+};
+
+/// The wet review states `theme` opts into (empty for every other dash). They are settled with
+/// [`Driver::settle_wet`], whose packets cross puddles, because FH6 sends no weather.
+#[must_use]
+pub fn wet_states(theme: ClusterTheme) -> &'static [ReviewState] {
+    match theme {
+        ClusterTheme::AmgMbuxSuperscreen => &[RAIN_CRUISE],
+        _ => &[],
+    }
+}
+
+/// Frames a wet state needs to settle at 60 Hz: puddles long enough for a dash's rain to come on
+/// and finish fading in.
+pub const WET_SETTLE_FRAMES: u32 = 720;
 
 const G: f32 = 9.80665;
 const MPH_TO_MS: f32 = 1.0 / 2.236_936_3;
@@ -240,6 +269,21 @@ impl ReviewState {
         let timer = RACE_REF_S * race.lap_x + race.delta;
         race_fields(self.telemetry(), race, 2, race.lap_x, timer)
     }
+
+    /// This state's packet `frame` frames into a wet drive: the packet clock runs (16 ms a frame),
+    /// and all four wheels cross a puddle for 6 frames out of every 30.
+    #[must_use]
+    pub fn wet_telemetry(&self, frame: u32) -> FH6TelemetryData {
+        let puddle = i32::from(frame % 30 < 6);
+        FH6TelemetryData {
+            timestamp_ms: frame.saturating_mul(16).saturating_add(16),
+            wheel_in_puddle_fl: puddle,
+            wheel_in_puddle_fr: puddle,
+            wheel_in_puddle_rl: puddle,
+            wheel_in_puddle_rr: puddle,
+            ..self.telemetry()
+        }
+    }
 }
 
 /// Frames in the review motion sequence (60 Hz, one second).
@@ -351,6 +395,21 @@ impl Driver {
         self.t += dt;
     }
 
+    /// Settles `cluster` on a wet review state ([`wet_states`]): `frames + 1` updates at `dt` with
+    /// [`ReviewState::wet_telemetry`] packets.
+    pub fn settle_wet(
+        &mut self,
+        cluster: &mut dyn Cluster,
+        state: &ReviewState,
+        ctx: &DriveContext<'_>,
+        frames: u32,
+        dt: f32,
+    ) {
+        for frame in 0..=frames {
+            self.step(cluster, &state.wet_telemetry(frame), ctx, dt);
+        }
+    }
+
     /// Settles `cluster` on a review state: `frames + 1` updates at `dt` (springs settle, the
     /// strobe lands on its on-phase for the redline state at the default 30 frames).
     pub fn settle(
@@ -438,6 +497,17 @@ mod tests {
             (free.lap_number, free.current_lap, free.fuel, free.tire_temp_fl),
             (0, 0.0, 0.0, 0.0)
         );
+    }
+
+    #[test]
+    fn only_the_rain_dash_opts_into_a_wet_state_and_its_packets_cross_puddles() {
+        assert_eq!(wet_states(ClusterTheme::AmgMbuxSuperscreen), &[RAIN_CRUISE]);
+        assert!(wet_states(ClusterTheme::LiquidGlass).is_empty());
+        let (a, b) = (RAIN_CRUISE.wet_telemetry(0), RAIN_CRUISE.wet_telemetry(10));
+        assert_eq!(a.wheels_in_puddle(), 4);
+        assert_eq!(b.wheels_in_puddle(), 0);
+        assert!(b.timestamp_ms > a.timestamp_ms, "the packet clock runs");
+        assert_eq!(b.current_engine_rpm, RAIN_CRUISE.rpm);
     }
 
     #[test]

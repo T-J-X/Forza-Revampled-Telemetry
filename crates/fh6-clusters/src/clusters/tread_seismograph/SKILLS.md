@@ -1,0 +1,55 @@
+# TreadSeismograph: skills, tools and reuse
+
+Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the per-step table of the phase is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+
+## By step
+
+| Step | Load | What it means for TreadSeismograph |
+|---|---|---|
+| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`; read [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) once | Render the scaffold (cockpit and hood) as the "before". |
+| 1. R&D | web search, the built-in browser | Start from [RESEARCH.md](RESEARCH.md). Fetch R1–R15 (R1 and R8 by direct URL); view R1 and R3 at 1:1 to settle the trace colour (B2, unconfirmed); open Gillespie ch. 5 directly. Plan the check C reads: the suspension-travel sign, the slip-ratio sign for spin against lock, the tyre-temperature unit. |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1–KPR5) | No kit (PREBUILD.md: procedural only by its brief). |
+| 2. Penpot | `penpot` MCP (copy from `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | Page `07 · TreadSeismograph`: the low chase view, four ribbons at depth, cruise, kerb strike, spin and lock, puddle segment, airborne gap, gear-change lift, limiter off-scale; four states per view. Rule on reverse, baseline, clip and the Motorsport-trait question (RESEARCH.md §9). AHP11 checks. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | Smoked-paper soot ground, 4096² seamless, ≤3% modulation (LIBRARY GAP); optionally the shellac sheen. Raw material words only. |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | Stylus pod sprite (pen-carriage arm, polished steel, capillary tip; pen-up and pen-down keys plus G-swing) and the rpm stylus head (heated tip, emissive pinned variant). |
+| 5. First build, direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1–AHP7, AHP11), `optical-oled-physics-audit` (OOP1–OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Hold it against the Göttingen record; sibling sheet against `VisionSpatialGlass` and the finished Apple Vision dashes. |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | Four 256-bin ring buffers (24,576 bytes) updated in place; per-wheel fields from `FrameInput.telemetry`; the quarter-car `MODEL` fallback. |
+| 7. Verify | `rust-testing`, `fh6-visual-review` | Goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)); still ribbons at a standstill; long-jump gaps. |
+| 8. Product page | — | `mockups/TreadSeismograph/index.html`; read Penpot `10 · Configurator` first. |
+| 9. Handover | — | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md); every decoded field marked "decoded, offset confirmed at check C"; the teeth named a drawing convention. |
+| 10. Closing review, panel | review skills as in the phase table; agents `hmi-design-director` (hat 3D), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker` | Accessibility covers shape cues (spin band, lock dashes, glass segment, teeth) beside colour. |
+
+## Reuse from the kit and common/
+
+- `fh6_kit::perspective` (pinhole camera from the ADAS road) for the low chase view; `common::adas_road` for the family's camera and fade conventions.
+- `fh6_kit::OpticalGlass` for the puddle segment (water n 1.333, R₀ ≈ 0.020 computed by the kit).
+- `common::shift` (`ShiftLights`) for the ten stylus pods; `common::hero_gear`; `common::speed` (`TabularSpeed`); `common::tach` for the horizontal rpm scale; `common::ribbon` (`PathRibbon`) for the ribbons and the 1.5 s trace; `common::label`; `common::type_sets`.
+- `fh6_kit::Hysteresis` (60 rpm on pods and digits).
+- `housing.rs`, `review.rs`.
+- Shared assets: `assets/glass/blue_noise_128.png` for the 40% tail fade at alpha ≤140; the Saira Condensed, Saira and Titillium Web atlases.
+- LIBRARY GAP lines (RESEARCH.md §8): soot ground (ComfyUI), stylus pod sprite (Blender), rpm stylus head (Blender), shellac sheen (computed or ComfyUI).
+
+## Assets
+
+- Pre-build kit: none.
+- Recipe: `tools/asset-forge/src/recipes/tread_seismograph.rs`, registered, empty body.
+- Build: `cargo run --release -p asset-forge -- --lane cloud --masters tread_seismograph build --set tread_seismograph` under `gpu-lock run --lane cloud`.
+- ComfyUI: the soot ground. Blender: the stylus pods and the rpm stylus head. Each visibly used, each with an `ASSETS.md` row.
+- Masters: `D:\FH6\dashes\tread_seismograph\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\tread_seismograph\` is the fallback.
+
+## Penpot
+
+Page `07 · TreadSeismograph` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Export boards to `D:\FH6\dashes\tread_seismograph\boards\`.
+
+## Review commands
+
+| Command | Lock lane |
+|---|---|
+| `cargo run --release -p preview-export -- --cluster TreadSeismograph` (cockpit and hood) | build lane to compile, then `gpu.lock` |
+| `cargo test -p fh6-clusters tread_seismograph` (goldens: WSL lavapipe only) | build lane; GPU on lavapipe |
+| `cargo test -p fh6-clusters --test dash_gates` (the matrix row grows to the per-wheel fields) | build lane (no GPU) |
+| `VR="cargo run --release -p visual-review --"`; `$VR glance` on the four cockpit and four hood states with gear and speed zones (ribbons must not outrank them) | none (CPU) |
+| `$VR motion mockups/TreadSeismograph/sequence` (still at a standstill), `$VR flash ... --frames 30-41` | none |
+| `$VR static` over the four cockpit states plus `sequence`, and the four hood states (footprint and scale) | none |
+| `$VR cvd mockups/TreadSeismograph/04_drift_braking.png`, `$VR stretch` (the soot ground near black), `$VR blind ... --mask <logo zone>` | none |
+| Live bench with `mock-udp` (`bmw_m4_cs`, then `parked`): `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster TreadSeismograph --stats --bench-seconds 60 --bench-out mockups/TreadSeismograph/live_bench.md` | `gpu.lock` (tell TJX first) |

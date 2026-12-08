@@ -1,0 +1,68 @@
+# CarplayIsland: task
+
+The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
+- Exists: `RESEARCH.md` (pre-research of 2026-11-28), `spec.md`, `README.md`, four scaffold goldens, an empty recipe, reference images on `D:\FH6\dashes\carplay_island\references\`.
+- Does not exist: a Penpot board, bespoke assets, `assets/clusters/carplay_island/`, `HANDOVER.md`.
+- No thread, branch or pull request.
+
+## Audit 2026-12-01
+
+No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its "Seen across the concept dashes" section still applies as a pattern to avoid (AGENTS.md, "What it must never look like").
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Check and extend the research (step 1)
+Confirm R1 to R17 against their sources; read the Aston Martin press release and the 2026 maker list that the budget skipped; measure the dial diameter to gap ratio from Apple's ref 01 (already on `D:\FH6\dashes\carplay_island\references\`) and compare it with the brief's Ø400 at ±390; confirm the `fuel` and `tyre_temp` offsets (check C) before the fuel and TYRE arcs rely on them; record the five-golden notes and the sibling check against `AmgMbuxClassic`, `LiquidGlass` and `VisionSpatialGlass`.
+- Done when: RESEARCH.md has every "Unconfirmed" point settled or carried forward with a reason, a measured dial ratio, the golden notes and the sibling check.
+- Done: no
+
+### 2. Run the reuse gate (step 1b)
+Walk `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `OpticalGlass`, the springs, `Hysteresis`, `PathRibbon`, `TabularSpeed`, `HeroGear`, `ShiftLights`, `GBall`, `VirtualLight`, `logo_zone`, the `liquid_glass` studio plate (seed 77203) and the blue-noise tile.
+- Done when: the KPR1 to KPR5 answers are in RESEARCH.md.
+- Done: no
+
+### 3. Draw the Penpot board (step 2)
+Page `07 · CarplayIsland`: the three depths (dials Ø400 at (±390, −10); pane 440 × 300 at (0, −40); widgets 200 × 110 at (±110, +175); island 40 px tall at y −290 over ten seats spanning 760 px), the island at rest (200 px pill), mid-stretch and full (800 px), the four states, the motion notes, the drop-and-replace ideas of RESEARCH.md §5 and the answer to §9 Q1. Check the envelope, 4-digit power and a square emblem in the logo zone.
+- Done when: the page exists with four states and the signature moment, and its page and board IDs are in README.md.
+- Done: no
+
+### 4. Make the ComfyUI cyclorama plate (step 3)
+The bespoke plate of RESEARCH.md §8: a 4096 × 2048 seamless panorama of a dark car cabin at night with a few warm practical lights, prompted as a raw scene only, vetted at 1:1 (KPR8, KPR9), on the cloud lane.
+- Done when: the master is in `D:\FH6\dashes\carplay_island\masters\` and has a row in `assets/clusters/carplay_island/ASSETS.md`.
+- Done: no
+
+### 5. Render the Blender studio environment (step 4)
+The bespoke studio of RESEARCH.md §8 with the plate on its cyclorama: one long thin horizontal key strip so the island's top rim mirrors one continuous line at every width from 200 to 800 px, and the horizon ring; octahedral 4096² plus six cube faces; through the hero library's studio rig.
+- Done when: the runtime map is in `assets/clusters/carplay_island/` with its ASSETS.md row and the master on D:.
+- Done: no
+
+### 6. First build and direction check (step 5)
+Replace the scaffold with the island, the pane and the dials roughed in over the studio; render `02_mid_cruise` in the cockpit composite; write the frozen expectations; run the DC lines and post `DIRECTION CHECK CarplayIsland` with the decision.
+- Done when: the decision and every finding are in HANDOVER.md and the post is made.
+- Done: no
+
+### 7. Build the dash (step 6)
+The island spring (ω = 14, velocity kept on retarget, target fed forward by `rpm_rate` × 2 ÷ ω, edge clamped to 200 to 800 px), the seats that never move, the island-only strobe, steady `shift` arcs on the limiter, the 0 / 2 / 4 px per g parallax, rim refraction of the ticks, the three rings (power share, boost or THR, brake), the G-dot, the fuel and TYRE arcs with their fallbacks (ENERGY, LOAD), the logo zone and custom name, and the OSD carousel entry.
+- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
+- Done: no
+
+### 8. Test the maths (step 7)
+Unit tests without a GPU: t₅% = 0.33885 s from rest; the edge stays in 200 to 800 px for v₀ ≠ 0 (the case of RESEARCH.md §4); h(5) = 400.0 px; the seats span 760 px at every island width; rim displacement 1.46 b; the strip never taller than 42 px.
+- Done when: `cargo test -p fh6-clusters carplay_island` passes with these tests.
+- Done: no
+
+### 9. Verify (step 7)
+`preview-export --cluster CarplayIsland` under 0.5 ms GPU p99; goldens written on WSL lavapipe and passing twice; `dash_gates` green with the matrix row updated; the live bench with a scaffold baseline (under 0.3 ms CPU share) and the `parked` scenario; `visual-review` flash, motion, static, stretch and cvd; the sibling sheet.
+- Done when: every number is in HANDOVER.md with its output.
+- Done: no
+
+### 10. Product page, handover, closing review and panel (steps 8 to 10)
+`mockups/CarplayIsland/index.html`; HANDOVER.md with the departures of RESEARCH.md §1.2 and §9; the closing checklist; the six-lead review panel and its checker; then merge by root AGENTS.md rule 16 and post `MERGED CarplayIsland · <sha>`.
+- Done when: the Done rule holds on `origin/main`.
+- Done: no
