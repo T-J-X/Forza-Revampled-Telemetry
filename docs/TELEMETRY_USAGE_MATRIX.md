@@ -177,7 +177,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AmgMbuxSupersport` | AMG MBUX Supersport | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `car_ordinal`, `power` |
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
+| `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed` |

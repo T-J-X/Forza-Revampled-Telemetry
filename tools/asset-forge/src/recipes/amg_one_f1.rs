@@ -14,10 +14,10 @@
 //!    `wheel_bar_1.png` (−160°), `wheel_bar_2.png` (−110°), straight alpha, frame [`FRAME`]
 //!    (the runtime's `BAR_FRAME` in `crates/fh6-clusters/src/clusters/amg_one_f1/mod.rs`).
 //!
-//! `cargo run --release -p asset-forge -- --lane cloud --masters amg_one_f1 build --set amg_one_f1`
-//! (hold the GPU lock of the lane you run on). The texture and the Blender scene are each cached
+//! `cargo run --release -p asset-forge -- --masters amg_one_f1 build --set amg_one_f1`
+//! (on the PC's card, holding the local lane's GPU lock). The texture and the Blender scene are each cached
 //! by a fingerprint, so a rebuild with nothing changed uses no GPU. With `--masters` the Blender
-//! outputs and the texture go to the Drive masters folder `amg_one_f1/`.
+//! outputs and the texture go to the dash's masters folder on the FH6 drive.
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
@@ -148,12 +148,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 3. The cluster's own ledger.
     let mut md = String::from(
-        "# AmgOneF1 assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud --masters amg_one_f1 build --set amg_one_f1` (recipe `tools/asset-forge/src/recipes/amg_one_f1.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws its procedural bar when the files are missing. The bar renders cover the runtime's `BAR_FRAME`, x −660..660, y 126..240 in local 4K px, at 1 px per px; `wheel_bar_1` is the key at the smaller azimuth, as the runtime blends it.\n\nShared files used: the prebuilt `carbon_twill_rim` swatch's material (`assets/clusters/amg_one_f1/prebuild/manifest.json`) is re-made procedurally in the same render (colour 0.018, roughness 0.32) with a finer tow (8 px for a 3K weave at the bar's real scale, where the swatch's 12 px read coarse at 1:1), so the bar and the swatch are one carbon.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgOneF1 assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_one_f1 build --set amg_one_f1` (recipe `tools/asset-forge/src/recipes/amg_one_f1.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws its procedural bar when the files are missing. The bar renders cover the runtime's `BAR_FRAME`, x −660..660, y 126..240 in local 4K px, at 1 px per px; `wheel_bar_1` is the key at the smaller azimuth, as the runtime blends it.\n\nShared files used: the prebuilt `carbon_twill_rim` swatch's material (`assets/clusters/amg_one_f1/prebuild/manifest.json`) is re-made procedurally in the same render (colour 0.018, roughness 0.32) with a finer tow (8 px for a 3K weave at the bar's real scale, where the swatch's 12 px read coarse at 1:1), so the bar and the swatch are one carbon.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/amg_one_f1/`)\n\nCopied by `--masters amg_one_f1`: the Blender outputs into `hero_amg_one_f1_wheel_bar/`, the ComfyUI texture into `comfyui/`.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (the FH6 drive, `D:\\FH6\\dashes\\amg_one_f1\\masters\\`)\n\nCopied by `--masters amg_one_f1`: the Blender outputs into `hero_amg_one_f1_wheel_bar/`, the ComfyUI texture into `comfyui/`.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -183,7 +183,7 @@ fn bar_scene(texture: &Path) -> Scene {
         .named("amg_one_alcantara")
         .rough(0.92)
         .set("sheen", 1.0)
-        .set("texture", texture.to_string_lossy().to_string())
+        .set("texture", texture.to_string_lossy().into_owned())
         .set("tile_px", ALCANTARA_TILE)
         .set("tint", serde_json::json!(ALCANTARA_TINT));
     for side in [-1.0_f32, 1.0] {
@@ -286,8 +286,8 @@ fn luminance_p95(im: &img::Img) -> f32 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f32::total_cmp);
-    v[((v.len() - 1) as f32 * 0.95) as usize]
+    let at = ((v.len() - 1) as f32 * 0.95) as usize;
+    *v.select_nth_unstable_by(at, f32::total_cmp).1
 }
 
 /// Copies `path` into `dir`.

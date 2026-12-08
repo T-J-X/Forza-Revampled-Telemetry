@@ -45,3 +45,18 @@ The thread "Dash docs + FH6 drive" wrote AGENTS.md, SKILLS.md, HISTORY.md and TA
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\amg_one_f1\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\amg_one_f1\research\references\`, and everything else to `D:\FH6\dashes\amg_one_f1\masters\google-drive\`. On Drive the folder held: `comfyui`, `hero_amg_one_f1_wheel_bar`, `hero_prebuild_amg_one_f1_carbon_twill_rim`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-01 · Closing-review fixes, assets v2 to v4
+After the cold reviewer and the seven review skills (one run each at `27bb4c33`): the screen's content clipped to the screen and the lit LEDs drawn without bloom, plates at half light, labels larger and in opaque ink (`c422f8ab`); the shoulders end in rounded grips, a finer bevel on the carbon, the alcantara tile re-seeded to 52017 after the 1:1 vet found a smeared patch (`3a29a988`); the selector row shows R N D as the real screen does, with the neighbour gears only on the arcs (`eb8b7388`); frosted, near-flush lenses as on press photo 22C0211_054 (`57dbcfef`, `b1d00da4`); total G smoothed before its hold (`9f536f78`). The Hypercar orchestrator's five findings on `65324e14` (LED count and colours, the slab and shoulders, neighbour gears twice, the flat floor, the bevelled logo plate) were answered by the same fixes; its "15 LEDs" was checked against 22C0211_054 and the game frames, which show 12.
+
+### 2026-12-01 · Design sign-off: no
+The design sign-off board reviewed the render set of `65324e14` and opened issue 108: `DESIGN SIGN-OFF AmgOneF1: no`, 42 confirmed findings (F1 to F42). Its seat folders are in `D:\FH6\dashes\amg_one_f1\review\`.
+
+### 2026-12-08 · Sign-off patch
+Goldens rewritten on lavapipe in WSL after the closing-review fixes (`8d78de20`). Research: superseded passages marked, video sources with timestamps, the departures table, sibling uniqueness (`aecee4aa`). Code and assets for F1 to F42 (`d05d7fd0`): every lit LED stage lifted to the same luminance, an auto-ranging power ring with a round scale, a limiter mark, the rail to the scale's end, the row dark only after an upshift, a gear-10 cap with its test, no ring or stack glow, dimmer road edges with a fade, and the bar plates re-rendered on the local card (v5: 4 px twill tow, a coat band that follows the light, ledger luminance from the visible pixels). Runpod was closed for good that day (TJX), so the plates and every later job ran on the PC's RTX card.
+
+### 2026-12-08 · Live benches
+TJX, in the dash thread, on running the benches: "Yes, run them now". Driving (`bmw_m4_cs`): CPU per frame p50 / p99 0.716 / 1.296 ms, 5468 frames, receive to present p99 2.373 ms. Scaffold `CarplayIsland`: 0.778 / 1.492 ms. Parked (`parked`): 0.681 / 1.271 ms, the idle-dimmed frames 0.686 / 1.321 ms.
+
+### 2026-12-08 · Board v5
+Four state boards `AmgOneF1 · v5 after sign-off · <state>` on the Penpot page, carrying the sign-off changes (rail to the right margin, limiter mark, R N D selector, ring scale ends, pedal bars at their new place, the wheel bar with its 12 lenses). Board IDs in `README.md`.

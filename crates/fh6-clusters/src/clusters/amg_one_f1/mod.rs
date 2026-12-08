@@ -12,7 +12,7 @@
 //! with the speed under it; a centred three-row stack on the left; a segmented blue power ring
 //! with a yellow arrow on the right; two scaled bars at the foot and the AMG badge plate between
 //! them. Everything on the screen is clipped to the screen's rounded rect, as on real glass.
-//! Board: Penpot page `07 · AmgOneF1`, board `AmgOneF1 · v4 modern screen · 02 mid cruise`.
+//! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v5 after sign-off · <state>`.
 //!
 //! Zone table (local 4K px round the cockpit anchor; the envelope is x −720..720, y −320..240):
 //!
@@ -21,20 +21,20 @@
 //! | Z0 | housing (OSD option, off by default) | rounded rect x −470..470, y −320..166, r 18 | the display's thin metal frame and black face |
 //! | Z1 | gear | (0, −90), cap 120; bracket arcs r 118 (140..220°, −40..40°); neighbours on the arcs, cap 22; selector row y −185 | rank 1 |
 //! | Z9 | wheel bar | plate x −660..660, y 126..240; 12 lenses r 17 at x −275 + 50 i, y 208 | rank 1: the shift LEDs |
-//! | Z2 | speed | (0, 76), cap 56, unit beside it | rank 2 |
-//! | Z3 | rev scale | x −430 (0 rpm) .. 303 (limiter), rail y −250 with white dots, amber fill 6 px, red block 10 px over the zone, italic numerals y −225 cap 20, READY/OFF at x −440 | rank 3 |
-//! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 12, value cap 24 27 px under it | rank 4: torque, boost (or rpm), 0–100 |
-//! | Z5 | power ring | (300, −100), r 62, 18 segments over 270°, arrow r 66..84 | rank 4: power as a share of this car's peak |
-//! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); thick red cubic road edges from (±150, −112) to (±440, 104); crest from (±420, 104) through y 42; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
-//! | Z7 | pedal bars | BRK x −290..−110, THR x 110..290, scale y 112, track y 130 | rank 4 |
+//! | Z2 | speed | (0, 80), cap 56, unit beside it | rank 2 |
+//! | Z3 | rev scale | x −430 (0 rpm) .. 400 (the limiter, marked in white), rail y −250 with white dots, amber fill 6 px, red block 10 px over the zone, italic numerals y −219 cap 20, READY/OFF at x −440 | rank 3 |
+//! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 14, value cap 24 27 px under it | rank 4: torque, boost (or rpm), 0–100 or G |
+//! | Z5 | power ring | (300, −100), r 66 and 10 px wide, 18 segments over 270°, arrow r 70..88, the scale's ends printed under it | rank 4: power on a round scale that holds this car's peak |
+//! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); thick red cubic road edges from (±150, −112) to (±440, 104); crest from (±420, 104) through y 37; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
+//! | Z7 | pedal bars | BRK x −300..−140, THR x 140..300, scale y 112, track y 130 | rank 4 |
 //! | Z8 | logo plate | plate (−80, 121, 160 × 30), logo zone inset 10 px | rank 5: the car's brand, the driver's name or both (`LogoZone`) |
 //!
 //! Signature moments:
 //! - **Shift lights:** the twelve lenses fill left to right from the palette's first rev stage
 //!   to the shift point: four `go`, four `warning`, four `shift`; at the shift point all twelve
 //!   take `shift`, and only the row strobes (10 Hz on its own clock, lit from the first frame;
-//!   a 2 Hz breath in reduced-flash mode). A falling pull keeps an LED 120 rpm longer; a gear
-//!   change drops that hold, so the row is dark over a new gear at once.
+//!   a 2 Hz breath in reduced-flash mode). A falling pull keeps an LED 120 rpm longer; for 0.15 s
+//!   after an upshift the row can only fall, so it never relights or strobes over the new gear.
 //! - **Gear change:** the shared hero gear's entry (1.12 → 1.0 on the `fast` spring) and the
 //!   selector row steps; nothing else on the screen moves.
 //!
@@ -141,24 +141,24 @@ const STACK_UNIT_GAP: f32 = 6.0;
 
 /// The power ring.
 const RING_AT: Vec2 = Vec2 { x: 300.0, y: -100.0 };
-const RING_R: f32 = 62.0;
-const RING_W: f32 = 14.0;
+const RING_R: f32 = 66.0;
+const RING_W: f32 = 10.0;
 const RING_SEGMENTS: usize = 18;
 const RING_GAP_DEG: f32 = 4.0;
 const RING_START_DEG: f32 = 135.0;
 const RING_SWEEP_DEG: f32 = 270.0;
-const ARROW_TIP: f32 = 66.0;
-const ARROW_BASE: f32 = 84.0;
+const ARROW_TIP: f32 = 70.0;
+const ARROW_BASE: f32 = 88.0;
 const ARROW_HALF: f32 = 0.12;
 const RING_VALUE_CAP: f32 = 30.0;
 /// The power figure's cap with four digits (1000 hp and up), so it stays inside the ring.
 const RING_VALUE_CAP_WIDE: f32 = 22.0;
 const RING_UNIT_CAP: f32 = 12.0;
 const RING_UNIT_DROP: f32 = 24.0;
-const RING_LABEL_DROP: f32 = 98.0;
+const RING_LABEL_DROP: f32 = 102.0;
 /// The scale's end figures: their offset either side of the ring's centre line and their drop.
-const RING_END_X: f32 = 48.0;
-const RING_END_DROP: f32 = 66.0;
+const RING_END_X: f32 = 50.0;
+const RING_END_DROP: f32 = 70.0;
 
 /// The floor. The left red road edge is a cubic from beside the gear to the lower corner (the
 /// right one mirrors it): start, two control points, end.
@@ -374,8 +374,9 @@ const MIN_LIMITER_RPM: f32 = 500.0;
 const MAX_SCALE_RPM: f32 = 25_000.0;
 
 /// Numerals of the rev scale (thousands).
-const NUMERALS: [&str; 21] = [
+const NUMERALS: [&str; 26] = [
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "25",
 ];
 
 /// The dash's own palette: AMG red, the real screen's ice blue and yellow, and the F1 shift blue.
@@ -521,7 +522,6 @@ struct Leds {
     clock: StrobeClock,
     strobe_on: bool,
     breath: f32,
-    calm: bool,
     shown: bool,
 }
 
@@ -533,7 +533,6 @@ impl Leds {
             clock: StrobeClock::default(),
             strobe_on: false,
             breath: 1.0,
-            calm: false,
             shown: false,
         }
     }
@@ -570,7 +569,6 @@ impl Leds {
             self.lit = LEDS;
         }
         self.clock.update(self.over, dt);
-        self.calm = calm;
         if calm {
             self.strobe_on = true;
             self.breath = Strobe::breath(self.clock.t());
@@ -670,6 +668,8 @@ struct PowerRing {
     car: i32,
     /// The ring's full scale, in the shown unit.
     scale: f32,
+    /// The share the fill is heading for.
+    target: f32,
     fill: Spring,
 }
 
@@ -694,6 +694,7 @@ impl PowerRing {
             pending: 0.0,
             car: i32::MIN,
             scale: RING_SCALES[0],
+            target: 0.0,
             // The snap spring: the fill and the arrow follow the held figure within a few frames.
             fill: Spring::new(tokens.springs.snap, 0.0),
         }
@@ -720,6 +721,7 @@ impl PowerRing {
         }
         self.scale = ring_scale((self.peak * per_watt).max(shown));
         let share = (shown / self.scale).clamp(0.0, 1.0);
+        self.target = share;
         if snap {
             self.fill.reset(share);
         } else {
@@ -729,6 +731,10 @@ impl PowerRing {
 
     fn share(&self) -> f32 {
         self.fill.value().clamp(0.0, 1.0)
+    }
+
+    fn animating(&self) -> bool {
+        !self.fill.settled(self.target, 0.002)
     }
 }
 
@@ -803,6 +809,9 @@ const SWING_DEG: f32 = 25.0;
 /// The weights of the three bar renders for the light at `angle` (radians): the rest render at
 /// full strength and the render on the light's side on top at the swing's fraction.
 fn light_weights(angle: f32) -> [f32; 3] {
+    if !angle.is_finite() {
+        return [1.0, 0.0, 0.0];
+    }
     let d = ((angle.to_degrees() - REST_DEG) / SWING_DEG).clamp(-1.0, 1.0);
     if d < 0.0 {
         [1.0, -d, 0.0]
@@ -1589,6 +1598,10 @@ impl Cluster for AmgOneF1 {
             || self.light_moving
             || self.sig.speed_ms > STANDING_MS
             || self.timer.running
+            || self.power.animating()
+            || !self
+                .bend
+                .settled((self.sig.g_lat * BEND_PER_G).clamp(-BEND_MAX, BEND_MAX), 0.25)
     }
 }
 
@@ -1838,6 +1851,31 @@ mod tests {
         // 0.70 em, and the hero gear's entry scale of 1.12.
         let width = 2.0 * 0.62 * (GEAR_CAP_WIDE / 0.70) * 1.12;
         assert!(width <= 2.0 * BRACKET_R - NEIGHBOUR_BACK.x, "{width}");
+    }
+
+    #[test]
+    fn a_four_digit_power_figure_fits_inside_the_ring() {
+        // The widest digit advance a face in the pack has (0.62 em) and the cap at 0.70 em: the
+        // figure's half-diagonal stays inside the ring's inner edge, for three digits at the
+        // normal cap and for four at the narrow one.
+        let inner = RING_R - RING_W;
+        for (digits, cap) in [(3.0, RING_VALUE_CAP), (4.0, RING_VALUE_CAP_WIDE)] {
+            let half_w = digits * 0.62 * (cap / 0.70) * 0.5;
+            let reach = half_w.hypot(cap * 0.5);
+            assert!(reach < inner, "{digits} digits at cap {cap}: {reach} against {inner}");
+        }
+    }
+
+    #[test]
+    fn the_scale_has_a_numeral_for_every_step_it_can_draw() {
+        let top = (MAX_SCALE_RPM / 1000.0) as usize;
+        assert!(NUMERALS.len() > top, "numerals reach {top}");
+    }
+
+    #[test]
+    fn a_light_angle_that_is_not_a_number_shows_the_rest_render() {
+        assert_eq!(light_weights(f32::NAN), [1.0, 0.0, 0.0]);
+        assert_eq!(light_weights(f32::INFINITY), [1.0, 0.0, 0.0]);
     }
 
     #[test]
