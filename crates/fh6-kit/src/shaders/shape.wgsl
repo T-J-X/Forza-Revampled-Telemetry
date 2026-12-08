@@ -446,7 +446,20 @@ fn median3(v: vec3<f32>) -> f32 {
 // ---------------------------------------------------------------- liquid groups (K_BLOB)
 //
 // A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
-// three outline vectors, (thickness, bevel), (base, 0).
+// three outline vectors, (thickness, bevel), (base, 0); a polar outline keeps its phase in that
+// last 0.
+
+// A smooth star r(t) = r0 (1 + aa cos(na t) + ab cos(nb t)), t = theta - phase, by the first-order
+// distance (rho - r) / sqrt(1 + (r' / rho)^2) (shape.rs `Outline::Polar`).
+fn sd_polar(p: vec2<f32>, c: vec2<f32>, r0: f32, ma: vec2<f32>, mb: vec2<f32>, phase: f32) -> f32 {
+    let q = p - c;
+    let rho = length(q);
+    let t = atan2(q.y, q.x) - phase;
+    let r = r0 * (1.0 + ma.y * cos(ma.x * t) + mb.y * cos(mb.x * t));
+    let dr = -r0 * (ma.y * ma.x * sin(ma.x * t) + mb.y * mb.x * sin(mb.x * t));
+    let k = dr / max(rho, 1.0);
+    return (rho - r) / sqrt(1.0 + k * k);
+}
 
 fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     let head = points[i];
@@ -462,6 +475,9 @@ fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     }
     if (k == 2u) {
         return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    if (k == 4u) {
+        return sd_polar(p, v1, head.y, v2, v3, points[i + 5u].y);
     }
     return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
 }

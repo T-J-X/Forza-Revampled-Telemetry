@@ -11,8 +11,9 @@
 //!   at 550 nm is the quarter wave, 93.54 nm.
 //! - **The film drains.** Jeffreys' law for a film on a vertical plate, h = √(μ s ÷ (ρ g t))
 //!   ([`film_thickness`]): h halves when t is four times as long and grows by √2 when s
-//!   doubles. The constants are set so h runs from 900 nm to 100 nm over 20 s at the drop's far
-//!   side.
+//!   doubles. The constants are set so h runs from 900 nm at 0.25 s to 300 nm at 2.25 s at the drop's far
+//!   side, where the film stops draining (a deliberate change from the catalog row's 100 nm
+//!   at 20 s, which shows no colour; `RESEARCH.md`, deliberate changes for the blob).
 //! - **Star modes.** The drop answers the engine at half its firing frequency,
 //!   f = rpm × cylinders ÷ 240 Hz, in the azimuthal mode n whose Rayleigh frequency is nearest:
 //!   n(n² − 1) = 0.1067 f² for a 6.08 mm galinstan puddle ([`star_mode`]); each mode rings down
@@ -835,7 +836,7 @@ mod tests {
             h * core::f32::consts::SQRT_2,
             1e-3
         ));
-        // The constants: 900 nm just after a renewal and 100 nm 20 s later at the far side.
+        // The constants: 900 nm just after a renewal and 300 nm at the stop age, at the far side.
         assert!(close(film_thickness(1.0, FILM_T_MIN, 1.0), 900.0, 0.5));
         assert!(close(film_thickness(1.0, FILM_T_MAX, 1.0), 300.0, 0.5));
         // A zero thickness at the top of the film, and stronger felt gravity drains it faster.
@@ -913,7 +914,7 @@ mod tests {
 
     #[test]
     fn lamb_ring_down_matches_the_research_times() {
-        // RESEARCH.md: n 3 7.1 s, n 6 1.5 s, n 8 0.83 s, n 10 0.52 s, n 13 0.31 s, n 24 0.084 s.
+        // RESEARCH.md: n 3 7.1 s, n 6 1.5 s, n 8 0.83 s, n 10 0.52 s, n 13 0.31 s, n 24 0.088 s.
         for (n, want) in [(3, 7.1), (6, 1.5), (8, 0.83), (10, 0.52), (13, 0.31), (24, 0.088)] {
             assert!(close(lamb_tau(n), want, want * 0.03), "n {n}: {}", lamb_tau(n));
         }

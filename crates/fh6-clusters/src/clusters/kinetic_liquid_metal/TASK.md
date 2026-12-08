@@ -25,12 +25,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Run the owed panel checker
 Run `review-panel-checker` once on the six v3 seats' findings (branch `HANDOVER.md`, "Review panel (direction check, v3)"), with the thread's notes for the checker. Record each finding as confirmed or not.
 - Done when: `HANDOVER.md` holds the checker's answer for every seat finding.
-- Done: no
+- Done: yes (2026-12-08)
 
 ### 2. Decide and post the direction check
 Write go, go with changes or no-go with each finding and what is done about it, then post `DIRECTION CHECK KineticLiquidMetal` once, with the Penpot page name and board IDs.
 - Done when: the decision is in `HANDOVER.md` and the post is in the thread.
-- Done: no
+- Done: yes (2026-12-08)
 
 ### 3. Make the oil film visible
 Apply the film to the lit reflection instead of multiplying the whole dark mirror, and sample the table by normal or a rim row (or report the kit gap). Keep it a pastel sheen; colour only on the drop and the thread.

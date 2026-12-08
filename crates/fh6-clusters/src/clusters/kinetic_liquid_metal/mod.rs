@@ -31,7 +31,7 @@
 //! | Speed | Exo 2 300, tabular, right-aligned | right edge x 670, y −70 | cap 132 | 2 |
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
 //! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
-//! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 136, tips ≤ R 186 | 4 (figure) |
+//! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 122, tips ≤ R 176 | 4 (figure) |
 //! | G | lateral and longitudinal G in hundredths | x −560, y −60 and 50 | cap 50 | 4 |
 //! | Brake | a slim column of the metal | x −632, y −120..100 | 16 wide | 4 |
 //! | Slip | body slip, `caution` above 8° | right edge x 670, y 128 | cap 52 | 4 |
@@ -74,7 +74,7 @@ const COLLAR_R: f32 = 100.0;
 const DROP_R: f32 = 136.0;
 /// The drop's body radius at rest: the bottom of the hollows between the points. It covers the
 /// collar on every side at the largest slide.
-const VALLEY_R: f32 = 118.0;
+const VALLEY_R: f32 = 122.0;
 /// No point of the drop reaches further from the centre than this: it stays clear of the
 /// numerals (r 192 less half their cap).
 const TIP_MAX: f32 = 176.0;
@@ -113,6 +113,11 @@ const BEAD_DARK_R: f32 = 6.0;
 const BEAD_LIT_R: f32 = 8.0;
 /// See [`BEAD_LIT_R`].
 const BEAD_GROW: f32 = 1.2;
+/// The coalesced bar's core and its glow (full widths). The glow plus [`BEAD_SAG`] stays inside
+/// the 42 px strobe strip, since everything the bar lights strobes with it.
+const BAR_CORE: f32 = 20.0;
+/// See [`BAR_CORE`].
+const BAR_GLOW: f32 = 28.0;
 /// Speed: right edge, cap-middle line and cap height.
 const SPEED_RIGHT: f32 = 670.0;
 /// See [`SPEED_RIGHT`].
@@ -175,7 +180,7 @@ const LEAN_BULGE: f32 = 0.22;
 const SLIDE_MAX: f32 = 16.0;
 /// How much the body gives as the points deepen (share of the points' depth): the body stays
 /// round the collar on every side, even at the deepest points and the largest slide.
-const BODY_GIVE: f32 = 0.2;
+const BODY_GIVE: f32 = 0.05;
 /// How much the brake flattens the drop at 1 g of deceleration (share of its height below the
 /// centre).
 const FLAT_PER_G: f32 = 0.3;
@@ -184,12 +189,20 @@ const RENEW_RISE: f32 = 0.3;
 /// See [`RENEW_RISE`].
 const RENEW_WINDOW: f32 = 0.2;
 /// The limiter's satellites appear after this long on it and coalesce back over
-/// [`SAT_BACK_S`] after the shift; at most [`SATS`] of them.
+/// [`SAT_BACK_S`] after the shift; one in each hollow of the star, at most [`SATS`].
 const SAT_AFTER_S: f32 = 0.12;
 /// See [`SAT_AFTER_S`].
 const SAT_BACK_S: f32 = 0.3;
-/// See [`SAT_AFTER_S`].
-const SATS: usize = 8;
+/// See [`SAT_AFTER_S`]: as many as the star has hollows at most.
+const SATS: usize = physics::MAX_MODE as usize;
+/// The gap between a satellite and the star's hollow (px), so the two never touch.
+const SAT_GAP: f32 = 4.0;
+/// On the limiter, how deep the doubled harmonic dents each crest (a share of the star's
+/// amplitude), so every point forks.
+const FINGER_SPLIT: f32 = 0.35;
+/// How far the film's crown (where it is renewed and thinnest) moves with the felt gravity, as a
+/// share of the drop's radius at a full push.
+const FILM_CROWN_SHIFT: f32 = 0.25;
 /// The thread's radius (half its width): drips are 1.89 × it.
 const THREAD_R: f32 = THREAD_W * 0.5;
 /// Drips a second on the limiter, their fall time and how long the drop takes them back.
@@ -202,9 +215,9 @@ const DRAIN_S: f32 = 0.3;
 const DRIP_STORE: f32 = 12.0;
 /// Smooth-union blend of the thread and its drips (family spec: k 8–12 px).
 const SMOOTH: f32 = 10.0;
-/// Smooth-union blend of the drop's body and points: wider than the family's 8–12 px, so the
-/// hollows between the points round off as a liquid's do and the star never reads as a cog.
-const SMOOTH_DROP: f32 = 26.0;
+/// Smooth-union blend of the drop's star and its bulge toward the felt gravity (two pieces; the
+/// star itself is one smooth outline, so the union only shapes the bulge).
+const SMOOTH_DROP: f32 = 16.0;
 /// The drop's cross-section, shared by every piece: its top stands this high over a rounded
 /// edge this wide, so the visible ring between the collar and the crests is all curved edge.
 const PUDDLE_H: f32 = 40.0;
@@ -215,14 +228,21 @@ const ENV_WHITE: f32 = 16.0;
 /// Static parts (track, ticks, rims, labels) show at most this relative luminance on black
 /// (DESIGN_BAR §4).
 const STATIC_LUMA: f32 = 0.19;
-/// Light of the track plate (it is dimmed further by [`static_ink`] when brighter).
+/// Light of the track plate (a tint on the baked sprite; the sprite itself is lit under 0.20).
 const TRACK_LEVEL: f32 = 0.85;
 /// Readout digit level.
 const DATA_LEVEL: f32 = 0.86;
 /// Readout holds: slip in degrees, G in hundredths.
 const SLIP_HOLD: f32 = 0.8;
-/// See [`SLIP_HOLD`].
-const G_HOLD: f32 = 2.5;
+/// See [`SLIP_HOLD`]. Five hundredths: a steadily decaying G (the 60 ms smoother after a pull)
+/// stepped its last digit every frame at 2.5 (flash audit, v3 limiter hold).
+const G_HOLD: f32 = 5.0;
+/// The thread's stretch past the shift point: how far its multiply tint leans from the shift
+/// colour to the ink (so the metal keeps its reflections), and how much shift colour the screen
+/// pass lifts its dark reflections by.
+const SHIFT_TINT: f32 = 0.55;
+/// See [`SHIFT_TINT`].
+const SHIFT_LIFT: f32 = 0.35;
 /// The smallest label cap.
 const MIN_CAP: f32 = 20.0;
 /// Columns of the film table read at load (thickness 0..[`FILM_NM`] nm).
@@ -241,6 +261,27 @@ struct Faces {
     label: FontId,
     wide: FontId,
     role_display: FontId,
+}
+
+/// The drop's shape for one frame ([`KineticLiquidMetal::drop_shape`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DropShape {
+    /// The star's centre (the slide included).
+    center: Vec2,
+    /// Its mean radius.
+    radius: f32,
+    /// Its two modes for `Outline::Polar`.
+    mode_a: (f32, f32),
+    /// See [`DropShape::mode_a`].
+    mode_b: (f32, f32),
+    /// Which way, and how hard (0..1.4), the felt gravity throws the metal.
+    push_dir: Vec2,
+    /// See [`DropShape::push_dir`].
+    push: f32,
+    /// The star's total amplitude (a share of the radius).
+    a: f32,
+    /// The mode shown.
+    n: u32,
 }
 
 /// The beads' lights: `common::ShiftLights` on the strip's own clock, which starts at the shift
@@ -522,12 +563,6 @@ impl KineticLiquidMetal {
         (TRACK_START_DEG + TRACK_SWEEP_DEG * f.clamp(0.0, 1.0)).to_radians()
     }
 
-    /// The felt gravity's direction on screen (unit, y down): the way the drop leans and the
-    /// film drains.
-    fn down(&self) -> Vec2 {
-        let t = self.slosh.tilt();
-        vec2(-t.sin(), t.cos())
-    }
 
     /// The felt gravity's strength in g.
     fn g_rel(&self) -> f32 {
@@ -549,78 +584,130 @@ impl KineticLiquidMetal {
         Color::linear(k(0), k(1), k(2), 1.0)
     }
 
-    /// The drop as blob pieces into `out` (at most its length); returns how many. A domed body
-    /// round the boss, one tapered point per crest of the star (the old mode fading as the new
-    /// one grows from its crests), and on the limiter the satellites.
-    fn drop_pieces(&self, out: &mut [Piece]) -> usize {
-        let mut n = 0;
-        let mut push = |p: Piece| {
-            if n < out.len() {
-                out[n] = p;
-                n += 1;
-            }
-        };
-        let down = self.down();
-        let lean = (self.slosh.tilt().abs() / 45f32.to_radians()).min(1.4);
+    /// A new star mode arrives while the drop is at `morph` of the way from `from_n` to `before`
+    /// (the mode it was growing). Returns the new `(from_n, morph)`. Once `before` leads (morph at
+    /// least a half), it becomes the mode the drop leaves, at the share it had, so its crests never
+    /// jump; while `from_n` still leads, the morph carries on towards the newest mode. On a fast pull
+    /// the leading mode therefore follows the ladder a step behind, and never sticks at idle's.
+    fn retarget(from_n: u32, morph: f32, before: u32) -> (u32, f32) {
+        if morph >= 0.5 {
+            (before, 1.0 - morph)
+        } else {
+            (from_n, morph)
+        }
+    }
+
+    /// The drop's shape this frame: its smooth star, the bulge toward the felt gravity, and
+    /// where the satellites sit.
+    fn drop_shape(&self) -> DropShape {
+        DropShape::of(
+            self.slosh.tilt(),
+            self.flat.value(),
+            self.amp.value() + self.ring,
+            self.cue.level(),
+            (self.from_n, self.ladder.n, self.morph),
+        )
+    }
+}
+
+impl DropShape {
+    /// The shape for a surface tilt `tilt` (radians), a brake flattening `flat` (0..0.6), a
+    /// star amplitude `amp` (share of the radius), the limiter's `fingers` (0..1) and the mode
+    /// morph `(from_n, n, morph)`.
+    fn of(tilt: f32, flat: f32, amp: f32, fingers: f32, (from_n, n_now, morph): (u32, u32, f32)) -> Self {
+        let down = vec2(-tilt.sin(), tilt.cos());
+        let lean = (tilt.abs() / 45f32.to_radians()).min(1.4);
         let lean_dir = vec2(down.x, 0.0).normalize_or_zero();
         let slide = lean_dir * (SLIDE_MAX * lean.min(1.0));
-        let flat = self.flat.value().clamp(0.0, 0.6);
-        let amp = (self.amp.value() + self.ring).clamp(0.0, 0.42);
-        let fingers = self.cue.level();
-        let body_c = CENTER + slide;
-        let body_r = VALLEY_R * (1.0 - BODY_GIVE * amp);
-        // Every piece of the drop shares one cross-section, so its height follows the merged
-        // outline alone and the surface has no crease where one piece takes over from another.
-        push(Piece::circle(body_c, body_r).section(PUDDLE_H, PUDDLE_EDGE, 0.0));
+        // Braking throws the metal forward (up the screen); the lateral lean throws it sideways.
+        let flat = flat.clamp(0.0, 0.6) / 0.6;
+        let push_v = lean_dir * lean + vec2(0.0, -1.0) * flat;
+        let push = push_v.length().min(1.4);
+        let push_dir = push_v.normalize_or_zero();
+        let amp = amp.clamp(0.0, 0.42);
+        let fingers = fingers.clamp(0.0, 1.0);
         let depth = amp + 0.5 * AMP_LIMITER * fingers;
-        // The whole drop is scaled down together when its longest crest would pass TIP_MAX, so
-        // the lean's asymmetry survives the cap.
-        let longest = DROP_R * (1.0 + depth) * (1.0 + LEAN_BULGE * lean) + slide.length();
-        let fit = (TIP_MAX / longest).min(1.0);
-        let sets = [(self.from_n, 1.0 - self.morph), (self.ladder.n, self.morph)];
-        for (modes, share) in sets {
-            if modes < 2 || share <= 0.01 {
-                continue;
-            }
-            let count = modes.min(physics::MAX_MODE) as usize;
-            let pitch = TAU / count as f32;
-            // A point takes about a third of its share of the rim, so the hollows between the
-            // points stay open; on the limiter it narrows into a finger.
-            let base_w = (0.36 * pitch * body_r).clamp(6.0, 44.0) * (1.0 - 0.35 * fingers);
-            let tip_r = (base_w * (0.5 - 0.2 * fingers)).max(4.0);
-            for k in 0..count {
-                let a = -PI * 0.5 + pitch * k as f32;
-                let dir = Vec2::from_angle(a);
-                let bulge = 1.0 + LEAN_BULGE * lean * dir.dot(lean_dir);
-                let mut crest = DROP_R * (1.0 + depth * share) * bulge;
-                if dir.y > 0.0 {
-                    crest *= 1.0 - flat * dir.y;
-                }
-                let crest = (crest * fit).max(body_r + tip_r);
-                push(
-                    Piece::new(Outline::Capsule {
-                        a: body_c + dir * (body_r * 0.5),
-                        b: body_c + dir * (crest - tip_r),
-                        radius_a: base_w * share.max(0.3),
-                        radius_b: tip_r,
-                    })
-                    .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
-                );
-            }
+        let center = CENTER + slide;
+        let valley = VALLEY_R * (1.0 - BODY_GIVE * depth);
+        // The crests, the bulge and the smooth union's own growth (k ln 2 for two pieces) stay
+        // inside TIP_MAX together, so the drop never reaches the numerals.
+        let room = TIP_MAX - slide.length() - SMOOTH_DROP * core::f32::consts::LN_2;
+        let crest = (DROP_R * (1.0 + depth)).min(room - LEAN_BULGE * DROP_R * push).max(valley + 1.0);
+        let radius = 0.5 * (crest + valley);
+        let a = (crest - valley) / (crest + valley);
+        let n = n_now.min(physics::MAX_MODE) as f32;
+        let from = from_n.min(physics::MAX_MODE) as f32;
+        let morph = morph.clamp(0.0, 1.0);
+        let mode = |count: f32, share: f32| if count >= 2.0 { (count, a * share) } else { (0.0, 0.0) };
+        // While a mode change runs, the old star recedes as the new one grows. Once it is done,
+        // the second mode is free for the limiter's tip-splitting: a dent at every crest from the
+        // doubled harmonic, so each point forks (Eaker et al.'s fingering, at its first step).
+        let (mode_a, mode_b) = if morph < 1.0 {
+            (mode(from, 1.0 - morph), mode(n, morph))
+        } else {
+            (mode(n, 1.0), (2.0 * n, -a * FINGER_SPLIT * fingers))
+        };
+        Self {
+            center,
+            radius,
+            mode_a,
+            mode_b,
+            push_dir,
+            push,
+            a,
+            n: n_now,
         }
-        // Satellites: true circles (they bead up while apart), off the crests.
-        if self.sat > 0.01 && self.ladder.n >= 2 {
-            let r_sat = physics::drop_radius(THREAD_R) * self.sat;
-            let count = (self.ladder.n as usize).min(SATS);
-            let pitch = TAU / count as f32;
-            for k in 0..count {
-                let a = -PI * 0.5 + pitch * (k as f32 + 0.5);
-                let r = body_r + (TIP_MAX - r_sat - body_r) * (0.4 + 0.6 * self.sat);
-                let at = body_c + Vec2::from_angle(a) * r;
-                push(Piece::circle(at, r_sat.max(1.0)).dome(r_sat.max(1.0), 0.0));
-            }
+    }
+
+    /// The radius of the star's hollows, between two crests (where the satellites bead).
+    fn hollow(&self) -> f32 {
+        self.radius * (1.0 - self.a)
+    }
+
+    /// The drop as two blob pieces, fused by smooth union ([`SMOOTH_DROP`]): one smooth star
+    /// and the bulge toward the felt gravity.
+    fn pieces(&self) -> [Piece; 2] {
+        [
+            Piece::new(Outline::Polar {
+                center: self.center,
+                radius: self.radius,
+                mode_a: self.mode_a,
+                mode_b: self.mode_b,
+                phase: -0.5 * PI,
+            })
+            .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
+            Piece::circle(
+                self.center + self.push_dir * (LEAN_BULGE * self.radius * self.push),
+                self.radius * (0.6 + 0.25 * self.push.min(1.0)),
+            )
+            .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
+        ]
+    }
+}
+
+impl KineticLiquidMetal {
+
+    /// The limiter's satellites into `out`: a bead in each hollow between two crests, just
+    /// clear of the star (they bead up while apart), each drawn on its own so they never fuse
+    /// with the drop. Returns how many.
+    fn satellites(&self, out: &mut [(Vec2, f32)]) -> usize {
+        if self.sat <= 0.01 {
+            return 0;
         }
-        n
+        let s = self.drop_shape();
+        if s.n < 2 {
+            return 0;
+        }
+        let r_sat = (physics::drop_radius(THREAD_R) * self.sat).max(1.0);
+        let count = (s.n as usize).min(out.len());
+        let pitch = TAU / s.n as f32;
+        // The hollow of the star lies at radius (1 − a) of the mean radius.
+        let r = s.hollow() + r_sat + SAT_GAP;
+        for (k, slot) in out.iter_mut().take(count).enumerate() {
+            let at = s.center + Vec2::from_angle(-0.5 * PI + pitch * (k as f32 + 0.5)) * r;
+            *slot = (at, r_sat);
+        }
+        count
     }
 
     /// The tach thread as blob pieces into `out`: the thread in its track, on the limiter the
@@ -726,8 +813,7 @@ impl Cluster for KineticLiquidMetal {
         // The star: a change of mode morphs from the old crests; an upshift kicks every mode.
         let before = self.ladder.n;
         if self.ladder.update(self.rev_rpm, sig.idle_rpm, cylinders) {
-            self.from_n = if self.morph >= 0.5 { before } else { self.from_n };
-            self.morph = 0.0;
+            (self.from_n, self.morph) = Self::retarget(self.from_n, self.morph, before);
         }
         self.morph = (self.morph + dt / MORPH_S).min(1.0);
         self.gear.update(sig.gear, self.cue.held(), dt);
@@ -893,9 +979,8 @@ impl KineticLiquidMetal {
     /// Ranks 3 and 4: the liquid in one glass layer (liquid mercury mirroring the studio), its
     /// oil film multiplied over it, and the thread's steady shift colour past the shift point.
     fn draw_liquid(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let mut drop_buf = [Piece::circle(Vec2::ZERO, 1.0); fh6_kit::shape::MAX_BLOB_PIECES];
-        let n = self.drop_pieces(&mut drop_buf);
-        let pieces = &drop_buf[..n];
+        let drop = self.drop_shape().pieces();
+        let pieces = &drop[..];
         let mut thread_buf = [Piece::circle(Vec2::ZERO, 1.0); 2 + physics::MAX_DROPS];
         let m = self.thread_pieces(&mut thread_buf);
         let thread = &thread_buf[..m];
@@ -919,32 +1004,54 @@ impl KineticLiquidMetal {
                     metal,
                 );
             }
+            // Each satellite is its own one-piece blob: only its own few pixels are shaded.
+            let mut sats = [(Vec2::ZERO, 0.0); SATS];
+            let count = self.satellites(&mut sats);
+            for &(at, r) in &sats[..count] {
+                let bead = [Piece::circle(at, r).dome(r, 0.0)];
+                p.fill(
+                    &Shape::Blob {
+                        pieces: &bead,
+                        smooth: 0.0,
+                    },
+                    metal,
+                );
+            }
         });
-        // The oil film: Newton's colours across the drop, down the felt gravity.
-        let down = self.down();
-        let span = TIP_MAX + 8.0;
-        let mut film = Gradient::linear(CENTER - down * span, CENTER + down * span);
+        // The oil film: Newton's colours as rings. Seen from above, the puddle's film drains
+        // from where it is renewed (round the boss, at the crown of the ring of metal) out to
+        // the rim, so its thickness grows as √s with s the way from the boss to the rim; the
+        // felt gravity moves the crown the way it throws the metal, so the rings slide with it.
+        // (v3 ran the bands top to bottom: the thin, colourless end lay under the lit top and
+        // the coloured end under the dark bottom, so no colour could be seen.)
+        let shape = self.drop_shape();
+        let crown = shape.center + shape.push_dir * (FILM_CROWN_SHIFT * shape.radius * shape.push);
+        let mut film = Gradient::radial(crown, TIP_MAX);
         let g = self.g_rel();
+        let inner = COLLAR_R / TIP_MAX;
         for i in 0..8 {
             let s = i as f32 / 7.0;
             let nm = physics::film_thickness(s, self.film_t, g);
-            film = film.stop(s, self.film_tint(nm));
+            film = film.stop(inner + (1.0 - inner) * s, self.film_tint(nm));
         }
         // A disc over the drop's whole reach, not the blob again: multiplying leaves the black
         // round the drop black, and the disc costs one distance per pixel instead of every
         // piece's (the numerals start outside TIP_MAX + 2).
         p.set_blend(BlendMode::Multiply);
         p.fill(&Shape::circle(CENTER, TIP_MAX + 2.0), film);
-        // Past the shift point the thread's last stretch takes the shift colour, steadily.
+        // Past the shift point the thread's last stretch takes the shift colour, steadily: its
+        // reflections are tinted (multiply by a light tint) and its dark reflections lifted
+        // into the colour (screen), so it stays metal rather than a flat band (v3 multiplied the
+        // full colour, which read as a dull brown patch).
         let shift_f = Self::rev_fraction(&self.sig, self.sig.shift_rpm);
         let frac = self.rev.value().clamp(0.0, 1.0);
         if frac > shift_f {
             let from = Self::track_angle(shift_f);
             let to = Self::track_angle(frac);
-            p.fill(
-                &Shape::arc(CENTER, TRACK_R, THREAD_W + 2.0, from, to - from, Cap::Butt),
-                pal.shift.lerp(Color::WHITE, 0.2).with_alpha(1.0),
-            );
+            let stretch = Shape::arc(CENTER, TRACK_R, THREAD_W, from, to - from, Cap::Round);
+            p.fill(&stretch, pal.shift.lerp(pal.roles.ink, SHIFT_TINT).with_alpha(1.0));
+            p.set_blend(BlendMode::Screen);
+            p.fill(&stretch, pal.shift.intensity(SHIFT_LIFT).with_alpha(1.0));
         }
         p.set_blend(BlendMode::Normal);
     }
@@ -1000,7 +1107,7 @@ impl KineticLiquidMetal {
             p.fill(
                 &Shape::Polyline {
                     points: &pts,
-                    width: 40.0,
+                    width: BAR_GLOW,
                     closed: false,
                 },
                 colour.intensity(0.18),
@@ -1008,15 +1115,19 @@ impl KineticLiquidMetal {
             p.fill(
                 &Shape::Polyline {
                     points: &pts,
-                    width: 22.0,
+                    width: BAR_CORE,
                     closed: false,
                 },
                 colour,
             );
+            // The highlight follows the bar's own sag (v3 drew it with three points, so it
+            // kinked at the middle while the bar curved).
             let line = [
-                pts[0] + vec2(6.0, -5.0),
-                pts[5] + vec2(0.0, -5.0),
-                pts[10] + vec2(-6.0, -5.0),
+                pts[0] + vec2(6.0, -4.0),
+                pts[2] + vec2(0.0, -4.0),
+                pts[5] + vec2(0.0, -4.0),
+                pts[8] + vec2(0.0, -4.0),
+                pts[10] + vec2(-6.0, -4.0),
             ];
             p.fill(
                 &Shape::Polyline {
@@ -1199,8 +1310,9 @@ mod tests {
             let r = BEAD_LIT_R + BEAD_GROW * 5.0;
             assert!(inside(Rect::from_center_size(c, Vec2::splat(2.0 * r))), "bead {i}");
         }
-        // The coalesced bar is a 40 px band (≤ 42 px strobe strip).
-        const { assert!(BEAD_SAG + 22.0 <= 42.0) };
+        // The coalesced bar strobes, so everything it lights (its glow and its sag included)
+        // stays inside the 42 px strobe strip (v3 flashed 51 px: the 40 px glow plus the sag).
+        const { assert!(BEAD_SAG + BAR_GLOW <= 42.0) };
         assert!(inside(Rect::from_xywh(
             BRAKE_X - BRAKE_W,
             BRAKE_TOP,
@@ -1215,11 +1327,61 @@ mod tests {
     }
 
     #[test]
+    fn the_leading_star_mode_follows_the_review_pull() {
+        // The review sequence's pull in 3rd (frames 10–29) at 60 fps, through the real ladder
+        // and the morph: the mode with the larger share must keep up with the rpm (QA, v3: it
+        // stayed at idle's 3 for the whole pull).
+        let mut ladder = physics::ModeLadder::new(MODE_BAND);
+        ladder.update(crate::review::IDLE_RPM, crate::review::IDLE_RPM, 0);
+        let (mut from_n, mut morph) = (ladder.n, 1.0_f32);
+        let dt = 1.0 / 60.0;
+        let mut leading = from_n;
+        for frame in 10..30 {
+            let rpm = crate::review::sequence_frame(frame).current_engine_rpm;
+            let before = ladder.n;
+            if ladder.update(rpm, crate::review::IDLE_RPM, 0) {
+                (from_n, morph) = KineticLiquidMetal::retarget(from_n, morph, before);
+            }
+            morph = (morph + dt / MORPH_S).min(1.0);
+            leading = if morph >= 0.5 { ladder.n } else { from_n };
+            if frame == 20 {
+                assert!(leading >= 6, "frame 20 leads with n {leading}");
+            }
+        }
+        assert!(
+            leading + 2 >= ladder.n && leading >= 11,
+            "end of pull: leading {leading}, ladder {}",
+            ladder.n
+        );
+    }
+
+    #[test]
     fn the_drop_never_reaches_the_numerals_or_uncovers_the_boss() {
         const { assert!(TIP_MAX < NUMERAL_R - NUMERAL_CAP * 0.5 - 2.0) };
-        // At the deepest points the body still covers the collar on the far side of a slide.
-        let body = DROP_R * (1.0 - BODY_GIVE * 0.42);
-        assert!(body - SLIDE_MAX > COLLAR_R, "{body}");
+        // The drawn blob (the smooth union included), over the extremes of every input: no
+        // point of it reaches TIP_MAX, and it always covers the boss's black core (v3 passed
+        // TIP_MAX on the limiter while a test of the constants alone passed).
+        let r_sat = physics::drop_radius(THREAD_R);
+        for tilt in [0.0, 0.8, -0.8, 1.2] {
+            for flat in [0.0, 0.6] {
+                for (amp, fingers) in [(0.0, 0.0), (0.42, 0.0), (0.42, 1.0)] {
+                    for (from_n, n, morph) in [(3, 3, 1.0), (9, 11, 0.5), (13, 13, 1.0), (24, 24, 1.0), (11, 24, 0.5)] {
+                        let s = DropShape::of(tilt, flat, amp, fingers, (from_n, n, morph));
+                        let pieces = s.pieces();
+                        for k in 0..720 {
+                            let t = TAU * k as f32 / 720.0;
+                            let out = fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, Vec2::polar(CENTER, TIP_MAX, t));
+                            assert!(out >= 0.0, "reaches TIP_MAX: {s:?} at {t} ({out})");
+                            let core = Vec2::polar(CENTER, COLLAR_R + 2.0, t);
+                            let inside = fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, core);
+                            assert!(inside < 0.0, "uncovers the core: {s:?} at {t} ({inside})");
+                        }
+                        // The satellites, a bead in each hollow, stay inside TIP_MAX too.
+                        assert!(s.hollow() + 2.0 * r_sat + SAT_GAP + (s.center - CENTER).length() <= TIP_MAX, "{s:?}");
+                    }
+                }
+            }
+        }
         // The beads clear the track.
         const { assert!(-(BEAD_Y + BEAD_LIT_R + BEAD_GROW * 5.0) > -CENTER.y + TRACK_R + 14.0) };
         // Speed and slip clear the track on the right.

@@ -174,12 +174,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 /// [`TRACK_SWEEP`], with round ends, walked counter-clockwise (positive shoelace area in local
 /// px, y down, as the hero library's outlines are).
 fn track_outline() -> Outline {
-    let (ro, ri, rm, hw) = (
-        TRACK_R + 0.5 * TRACK_W,
-        TRACK_R - 0.5 * TRACK_W,
-        TRACK_R,
-        0.5 * TRACK_W,
-    );
+    let (ro, ri, rm, hw) = (TRACK_R + 0.5 * TRACK_W, TRACK_R - 0.5 * TRACK_W, TRACK_R, 0.5 * TRACK_W);
     let a0 = TRACK_START.to_radians();
     let a1 = (TRACK_START + TRACK_SWEEP).to_radians();
     let arc_steps = 240;
@@ -249,7 +244,14 @@ fn track_scene(grain: &Path) -> Scene {
         rmh: false,
         emission: false,
     };
-    s.add(Part::extrude("track", track_outline(), 0.0, TRACK_H, TRACK_BEVEL, track_mat(grain)));
+    s.add(Part::extrude(
+        "track",
+        track_outline(),
+        0.0,
+        TRACK_H,
+        TRACK_BEVEL,
+        track_mat(grain),
+    ));
     s.add(Part::lathe(
         "collar",
         [0.0, 0.0],
@@ -425,8 +427,11 @@ mod tests {
         assert_eq!((w, h), (2016, 2016), "4 px per 4K px over the 504 px sprite");
         let (r_min, r_max, _, z_max) = collar_profile().extents();
         assert!((r_min - COLLAR_IN).abs() < 1e-4 && (r_max - COLLAR_OUT).abs() < 1e-4);
-        assert!(z_max <= COLLAR_TOP && z_max > COLLAR_LAND + 1.0, "top {z_max}: the fillet rounds the wall's top");
-        assert!(COLLAR_OUT < TRACK_R - 0.5 * TRACK_W, "the collar sits inside the track");
+        assert!(
+            z_max <= COLLAR_TOP && z_max > COLLAR_LAND + 1.0,
+            "top {z_max}: the fillet rounds the wall's top"
+        );
+        const { assert!(COLLAR_OUT < TRACK_R - 0.5 * TRACK_W, "the collar sits inside the track") };
     }
 
     #[test]

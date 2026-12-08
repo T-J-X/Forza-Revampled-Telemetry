@@ -231,6 +231,38 @@ pub enum Outline {
         /// Sweep (radians; negative sweeps run anticlockwise).
         sweep: f32,
     },
+    /// A smooth star: the closed curve r(θ) = radius · (1 + a₁ cos(n₁(θ − phase)) +
+    /// a₂ cos(n₂(θ − phase))) round `center`, for a drop's lobes (two modes, so one can grow as
+    /// the other recedes). Its distance is the first-order estimate (ρ − r) ÷ √(1 + (r′ ÷ ρ)²),
+    /// which is smooth everywhere (no crease along a lobe, unlike a union of capsules) and
+    /// never overestimates the true distance by more than [`POLAR_DISTANCE_SLACK`] of the radius
+    /// within a band of half the radius round the curve while a₁ + a₂ ≤ 0.45 and n ≤ 24 (unit
+    /// test). Keep |a₁| + |a₂| < 1 so the curve stays round its centre.
+    Polar {
+        /// Centre.
+        center: Vec2,
+        /// Mean radius.
+        radius: f32,
+        /// The first mode: lobe count n₁ and amplitude a₁ (a share of `radius`).
+        mode_a: (f32, f32),
+        /// The second mode: n₂ and a₂.
+        mode_b: (f32, f32),
+        /// Where the crests point (radians, clockwise from 3 o'clock).
+        phase: f32,
+    },
+}
+
+/// The bound on how far [`Outline::Polar`]'s distance may overestimate the true distance, as a
+/// share of its mean radius (see the variant's documentation).
+pub const POLAR_DISTANCE_SLACK: f32 = 0.02;
+
+/// r(θ) and r′(θ) of an [`Outline::Polar`] (mirrors `sd_polar` in `shape.wgsl`).
+fn polar_r(radius: f32, mode_a: (f32, f32), mode_b: (f32, f32), t: f32) -> (f32, f32) {
+    let (na, aa) = mode_a;
+    let (nb, ab) = mode_b;
+    let r = radius * (1.0 + aa * (na * t).cos() + ab * (nb * t).cos());
+    let dr = -radius * (aa * na * (na * t).sin() + ab * nb * (nb * t).sin());
+    (r, dr)
 }
 
 impl Outline {
@@ -277,6 +309,19 @@ impl Outline {
                 let e1 = Vec2::polar(center, radius, start + sweep);
                 (p - e0).length().min((p - e1).length()) - half_width
             }
+            Outline::Polar {
+                center,
+                radius,
+                mode_a,
+                mode_b,
+                phase,
+            } => {
+                let q = p - center;
+                let rho = q.length();
+                let (r, dr) = polar_r(radius, mode_a, mode_b, q.y.atan2(q.x) - phase);
+                let k = dr / rho.max(1.0);
+                (rho - r) / (1.0 + k * k).sqrt()
+            }
         }
     }
 
@@ -289,6 +334,9 @@ impl Outline {
             Outline::RoundRect { rect, .. } => rect.width().min(rect.height()) * 0.5,
             Outline::Capsule { radius_a, radius_b, .. } => radius_a.max(radius_b),
             Outline::Arc { half_width, .. } => half_width,
+            Outline::Polar {
+                radius, mode_a, mode_b, ..
+            } => radius * (1.0 - mode_a.1.abs() - mode_b.1.abs()).max(0.0),
         }
     }
 
@@ -311,6 +359,16 @@ impl Outline {
                 start,
                 sweep,
             } => arc_bounds(center, radius, half_width, start, sweep),
+            Outline::Polar {
+                center,
+                radius,
+                mode_a,
+                mode_b,
+                ..
+            } => Rect::from_center_size(
+                center,
+                Vec2::splat(2.0 * radius * (1.0 + mode_a.1.abs() + mode_b.1.abs())),
+            ),
         }
     }
 }
@@ -906,6 +964,23 @@ pub(crate) fn encode_piece(piece: &Piece) -> [[f32; 2]; PIECE_RECORDS] {
                 [f(start), f(sweep).min(TAU)],
             ]
         }
+        Outline::Polar {
+            center,
+            radius,
+            mode_a,
+            mode_b,
+            ..
+        } => [
+            [4.0, pos(radius)],
+            [f(center.x), f(center.y)],
+            [pos(mode_a.0), f(mode_a.1)],
+            [pos(mode_b.0), f(mode_b.1)],
+        ],
+    };
+    // The polar outline's phase rides in the last record's spare slot.
+    let spare = match piece.outline {
+        Outline::Polar { phase, .. } => f(phase),
+        _ => 0.0,
     };
     [
         head,
@@ -913,7 +988,7 @@ pub(crate) fn encode_piece(piece: &Piece) -> [[f32; 2]; PIECE_RECORDS] {
         v2,
         v3,
         [pos(piece.thickness), pos(piece.bevel).max(1e-3)],
-        [pos(piece.base), 0.0],
+        [pos(piece.base), spare],
     ]
 }
 
@@ -1270,5 +1345,108 @@ mod tests {
         assert_eq!(enc[0], [0.0, 20.0]);
         assert_eq!(enc[4], [20.0, 20.0], "a dome's bevel is its inradius");
         assert_eq!(enc[5], [4.0, 0.0]);
+    }
+
+    /// The true signed distance to a polar outline, by brute force over a dense polygon.
+    fn polar_truth(o: &Outline, p: Vec2, samples: usize) -> f32 {
+        let Outline::Polar {
+            center,
+            radius,
+            mode_a,
+            mode_b,
+            phase,
+        } = *o
+        else {
+            return f32::NAN;
+        };
+        let at = |i: usize| {
+            let t = TAU * i as f32 / samples as f32;
+            let (r, _) = polar_r(radius, mode_a, mode_b, t);
+            Vec2::polar(center, r, t + phase)
+        };
+        let mut best = f32::MAX;
+        for i in 0..samples {
+            let (a, b) = (at(i), at(i + 1));
+            let ab = b - a;
+            let h = ((p - a).dot(ab) / ab.dot(ab).max(1e-12)).clamp(0.0, 1.0);
+            best = best.min((p - a - ab * h).length());
+        }
+        let q = p - center;
+        let (r, _) = polar_r(radius, mode_a, mode_b, q.y.atan2(q.x) - phase);
+        if q.length() < r {
+            -best
+        } else {
+            best
+        }
+    }
+
+    #[test]
+    fn a_polar_outline_never_overestimates_its_distance_past_the_slack() {
+        // The tightest stars a drop draws: up to 24 lobes, the two modes' amplitudes summing to
+        // 0.45 (a morph between two modes at full depth). Within half a radius of the curve,
+        // where anti-aliasing and smooth unions read the distance, the estimate may fall short
+        // of the truth but must not exceed it by more than POLAR_DISTANCE_SLACK of the radius,
+        // and its sign is always right.
+        let radius = 140.0;
+        let mut worst = 0.0_f32;
+        for (mode_a, mode_b) in [
+            ((3.0, 0.45), (0.0, 0.0)),
+            ((9.0, 0.30), (11.0, 0.15)),
+            ((13.0, 0.45), (0.0, 0.0)),
+            ((24.0, 0.25), (13.0, 0.20)),
+            ((24.0, 0.45), (0.0, 0.0)),
+        ] {
+            let o = Outline::Polar {
+                center: vec2(10.0, -24.0),
+                radius,
+                mode_a,
+                mode_b,
+                phase: -0.5 * core::f32::consts::PI,
+            };
+            for iy in -60..=60 {
+                for ix in -60..=60 {
+                    let p = vec2(10.0 + ix as f32 * 4.0, -24.0 + iy as f32 * 4.0);
+                    let truth = polar_truth(&o, p, 6000);
+                    if truth.abs() > 0.5 * radius {
+                        continue;
+                    }
+                    let est = o.distance(p);
+                    assert!(est.signum() == truth.signum() || truth.abs() < 0.5, "{p:?} {est} {truth}");
+                    worst = worst.max(est.abs() - truth.abs());
+                }
+            }
+            println!("modes {mode_a:?} {mode_b:?}: worst so far {worst} px");
+        }
+        assert!(worst <= POLAR_DISTANCE_SLACK * radius, "worst overestimate {worst} px");
+    }
+
+    #[test]
+    fn a_polar_outline_is_additive_and_round_trips_through_its_records() {
+        let o = Outline::Polar {
+            center: vec2(1.0, 2.0),
+            radius: 100.0,
+            mode_a: (9.0, 0.2),
+            mode_b: (11.0, 0.1),
+            phase: -1.5,
+        };
+        let enc = encode_piece(&Piece::new(o));
+        assert_eq!(enc[0], [4.0, 100.0]);
+        assert_eq!(enc[1], [1.0, 2.0]);
+        assert_eq!(enc[2], [9.0, 0.2]);
+        assert_eq!(enc[3], [11.0, 0.1]);
+        assert_eq!(enc[5][1], -1.5, "the phase rides in the spare slot");
+        // Every other outline keeps 0 in that slot, as before.
+        assert_eq!(encode_piece(&Piece::circle(Vec2::ZERO, 5.0))[5][1], 0.0);
+        assert!((o.inradius() - 70.0).abs() < 1e-4);
+        assert!((o.bounds().width() - 260.0).abs() < 1e-3);
+        // With no modes it is a circle.
+        let round = Outline::Polar {
+            center: Vec2::ZERO,
+            radius: 50.0,
+            mode_a: (0.0, 0.0),
+            mode_b: (0.0, 0.0),
+            phase: 0.0,
+        };
+        assert!((round.distance(vec2(80.0, 0.0)) - 30.0).abs() < 1e-4);
     }
 }

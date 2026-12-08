@@ -2,7 +2,36 @@
 
 Catalog row 27, build #7, Psychedelic category, target `concept`, Fluid / Generative family, cockpit. Written 2026-11-28 from a web search, as step 1 of `program/phases/07-cluster-factory/CLUSTER_PROMPT.md` asks of every dash whatever its target.
 
-## The benchmark
+**How to read this note (2026-12-08).** The dash is the oil-slick chrome blob. Two earlier directions are kept below as history and are retired: "The benchmark (retired: mercury thermometer)" and "Direction: the Ferrofluid crown (retired)"; the crown belongs to `ChronoMultiverse`. The blob's benchmark, its feature table and its departures are the next section; everything from "The sibling check, and the oil-slick chrome blob" on is the blob's.
+
+## The benchmark: a free star-shaped drop of liquid metal with an oil film
+
+The real objects the visual review compares against (target `concept`, so a real object rather than a real display):
+1. **Star-shaped drops.** A drop driven by vibration or levitated over a hot plate breaks its circular outline into n lobes; photographed from above under a stroboscope they stand still as n-pointed stars (Ma and Burton, arXiv 1802.06136, Fig. 1, Leidenfrost drops seen from above; Dong et al., arXiv 1812.10630, mode shapes n 3–11 under one drive).
+2. **Liquid metal.** Mercury or galinstan: a bright mirror whose reflectance rises to total at grazing (conductor Fresnel; `docs/specs/optics.md` §3), its puddle about 2 ℓ_c tall (Yim et al., arXiv 2012.10408).
+3. **An oil film on that metal.** Thin-film interference on a metal substrate: a pastel sheen whose bands follow the film's thickness (`optics.md` §9; the kit's `oil_on_mercury_film` table, checked below).
+4. **The liquid-metal limiter figure.** Oxidation lowers galinstan's tension until the outline fingers (Eaker et al., arXiv 1703.03011, fractal dimension about 1.3) and pinches off satellites (Rayleigh–Plateau).
+
+Reference stills of 1, 2 and 4 are owed in `D:\FH6\dashes\kinetic_liquid_metal\research\references\` with a `SOURCES.md` (panel, 2026-11-29); until they are there, the direction check's coarse comparison (V15) is NOT ASSESSED.
+
+| Feature of the real object | Reference value | Render value (v3, 2026-11-29) | State |
+|---|---|---|---|
+| Lobe count is the driven mode | n 3 at idle to 13 at the limiter on the virtual-four ladder | 3, 9, about 13, and 11 on one side only in 04; 3 lobes through the whole pull (frames 10–28) | miss: 04 lean and the pull (fixed in code 2026-12-08, not yet rendered) |
+| Smooth lobes, no seams | a liquid outline has no creases | a radial crease along every point | miss |
+| Mirror metal, bright edge on the lit side | conductor Fresnel, R₀ 0.78 | mirror bands and a softbox reflection; reads as chrome | matched |
+| Oil film shows pastel bands | channel spread up to 0.19 across 0–1200 nm | chroma 0.002–0.004 on the drop: not seen | miss |
+| Film drains down the felt gravity | bands across the drop in 04, top to bottom in 02 | not seen | miss |
+| Lean under lateral G | tan θ = a_lat ÷ (g + a_vert) | 04 bulges to one side | matched |
+| Limiter: fingers and satellites | D ≈ 1.3 outline, satellites beyond the crests | soft lobes; satellites inside the union, not seen | miss |
+| Drips from the thread into the drop | Rayleigh–Plateau pinch | the drip shows at the thread's tip in 03 | matched |
+
+Deliberate changes for the blob (each with its reason):
+- **The film stops draining at 2.25 s (300 nm at the far side)**, against the catalog's maths row of 900 → 100 nm over 20 s: below about 150 nm a film on a metal shows almost no colour, so a drop at rest would lose its signature. The drop is never truly still in a moving car; the stop stands for the film being renewed by motion.
+- **The skin is a smooth union of a body and tapered points**, not the row's metaball field Σ q² ÷ |x − c|² = 1: the star modes need a point count that the engine sets exactly. The v3 panel found this shape creases along each point; the planned replacement is one polar outline r(θ) (TASK 4), which is smooth.
+- **`SLIDE_MAX` 16 px (0.12 R)** against the research's 0.5 R at −1 g: the drop must keep the gear's boss covered on every side.
+- **Inferences, labelled:** the 140° contact angle on glass is a mercury value from a Q&A source, applied to a galinstan drop whose oxidised skin in fact wets glass (an inference that the boss is coated, not sourced); the drop is drawn with mercury's optical constants although it is described as galinstan (galinstan reads a little less white; no galinstan ε was found); Lamb's decay time is the 3D spherical-drop result applied to the 2D azimuthal modes of a puddle; the mode is the one whose frequency is nearest the half-drive, while Dong et al. see n 3–11 at a single 120 Hz drive (the selector is this dash's mapping, not a law).
+
+## The benchmark (retired: mercury thermometer)
 
 A `concept` names one real object that the visual review compares it with. This dash is benchmarked against the **lens-front mercury-in-glass thermometer and the laboratory mercury U-tube manometer**: a sealed borosilicate tube with a thin bright thread of mercury inside, read at its meniscus against etched graduations, the tube's front face moulded into a cylinder lens that magnifies the thread.
 
@@ -42,9 +71,9 @@ The brief's other reference, the **Lexus LFA meter**, is the reason the instrume
 - **The limiter's drops come from a reservoir.** The column's length is the rpm and stays exact, so the drops that pinch off its tip (at 5 Hz, 1.89 × the capillary thread's radius) are drawn from the column's hidden reservoir and return to it when the pool drains after the shift. The mercury is kept in one ledger (`physics::Drips`), so none is made or lost.
 - **Mercury, not chrome.** The thread's bands are the studio the metal mirrors, weighted by mercury's own reflectance at each angle across the thread (78% head-on, rising to 100% at grazing), never a flat grey.
 
-## Direction: the Ferrofluid crown (TJX, 2026-11-28)
+## Direction: the Ferrofluid crown (TJX, 2026-11-28; retired, now `ChronoMultiverse`'s)
 
-TJX found the mercury-thermometer reading "not abstract enough" and "boring" (08:13 UTC). Of three abstract directions this dash takes the **Ferrofluid crown**; the other two (an oil-slick chrome blob and a Faraday mandala) become clusters of their own (TJX 08:20: "Let's have all 3 as seperate clusters"). The benchmark for the crown is the Rosensweig, or normal-field, instability: a ferrofluid layer under a vertical magnetic field breaks into a lattice of spikes once the field passes a threshold. The facts below are what the board and the code may draw on; how they are laid out is the Penpot board's job.
+TJX found the mercury-thermometer reading "not abstract enough" and "boring" (08:13 UTC). Of three abstract directions this dash first took the **Ferrofluid crown** (it later moved to the oil-slick blob; see the sibling check); the other two (an oil-slick chrome blob and a Faraday mandala) become clusters of their own (TJX 08:20: "Let's have all 3 as seperate clusters"). The benchmark for the crown is the Rosensweig, or normal-field, instability: a ferrofluid layer under a vertical magnetic field breaks into a lattice of spikes once the field passes a threshold. The facts below are what the board and the code may draw on; how they are laid out is the Penpot board's job.
 
 | Fact | Source | Values |
 |---|---|---|
@@ -67,6 +96,11 @@ Ideas the research suggests for the telemetry (for the board to pick from, not a
 
 The catalog's sibling check found that `ChronoMultiverse` (build #23) is already a ferrofluid crown: Rosensweig spikes along a crown arc, with the gear as a pole piece. A second crown would look the same at thumbnail size. This thread has asked TJX to move this dash to the second direction, an **oil-slick chrome blob**: a free drop of liquid metal that pulses, stretches and splits, whose skin carries the colours of a thin film. `ChronoMultiverse` keeps the crown, and the facts above are free for its thread. The facts below support the blob. They hold whichever direction TJX picks, and they keep this dash's own maths row (hydrostatics, U-tube, Rayleigh–Plateau).
 
+**The sibling check widened (2026-12-08, v3 panel).** Two more siblings share the mechanism and must stay apart at thumbnail size:
+- `FaradayMandala` (row 73, Abstract): a Ø760 dish of a gallium alloy shaken by the firing frequency, answering at f ÷ 2 with a lattice of standing-wave cells (squares, hexagons, a twelve-fold quasi-pattern) seen from above, gear on a chrome post at the centre, the same prebuild studio. It shares the drive (firing frequency, half-frequency response) and the material. What keeps this dash apart: a **single free drop** whose **outline** carries the mode (n lobes), not a dish whose **surface** carries a cell lattice; the **oil film's colour**, which the dish does not have; the drop **leans and slides** with the felt gravity, while the dish's rim is fixed; and on the limiter the drop **fingers and sheds satellites**, which a dish cannot. Neither dash shows the other's figure.
+- `CymaticResonanceField` (row 28, Psychedelic): Chladni-type mode figures stepping with rpm under the same 120 rpm hysteresis as this dash's `MODE_BAND`. It shares the stepped ladder. What keeps this dash apart: its figure is a liquid's outline with a film, not nodal lines in a powder or a plate's pattern; and its steps morph as a liquid would (the old crests recede as the new ones grow), not as a switch between figures.
+The rule for the board: no cell lattice on the drop's surface, no nodal-line drawing, no fixed dish rim. `ChronoMultiverse` (crown of spikes along an arc, seen from the side) stays apart by being a single drop seen from above.
+
 | Fact | Source | Values |
 |---|---|---|
 | A drop shaken at frequency Ω answers at Ω ÷ 2 (parametric, a Mathieu resonance) in star-shaped azimuthal modes; Rayleigh's 2D relation ωₙ = √(n(n² − 1)σ ÷ ρR³) (eq. 1); the flattened-puddle form ω²ₙ,ₘ = (n² − 1) k σ J′ₙ(kR) ÷ (ρR² Jₙ(kR)) (eq. 22) | Dong, Liu, Xu, Wang and Wang, "Complete modes of star-shaped oscillating drops", eqs. 1, 15–19, 22, §III, [arxiv.org/abs/1812.10630](https://ar5iv.arxiv.org/html/1812.10630) | water, R 10.8 mm: drive 60 Hz gives n = 4–7; 90 Hz n = 3, 5–9; 120 Hz n = 3–11. k₁ depends only on the drive (0.8, 1.0, 1.4 mm⁻¹) |
@@ -88,7 +122,7 @@ Ideas the research suggests for the telemetry (for the board to pick from, not a
 |---|---|---|
 | Galinstan's bulk properties | Geratherm "Galinstan fluid" safety data sheet §9, [apps.mnc.umn.edu](https://apps.mnc.umn.edu/pub/msds/galinstan_fluid.pdf); Wikipedia, Galinstan, with its cited papers, [en.wikipedia.org/wiki/Galinstan](https://en.wikipedia.org/wiki/Galinstan) | density 6.44 g/cm³; viscosity 2.4 mPa·s at 20 °C; melting point −19 °C; conductivity 3.46 × 10⁶ S/m; surface tension 0.535–0.718 N/m in air, with oxide (by maker); eutectic 68.5 Ga, 21.5 In, 10.0 Sn wt%; above 1 ppm oxygen its skin oxidises to Ga₂O₃, and unlike mercury it then wets glass; "higher reflectivity and lower density than mercury" |
 | A large non-wetting drop is flattened by gravity to a puddle about 2 ℓ_c tall, ℓ_c = √(σ ÷ ρg) | Yim, Bouillant, Quéré and Gallaire, "Leidenfrost flows: instabilities and symmetry breakings", §§I, II.B, [arxiv.org/abs/2012.10408](https://arxiv.org/pdf/2012.10408) | H_max ≈ 2 ℓ_c once R > ℓ_c (the θ = 180° case); galinstan ℓ_c ≈ 3 mm from the values above (Song et al. give "~3 mm" for bare liquid metal). A puddle of a few millimetres seen from above is the blob's honest scale: its outline carries the star modes |
-| Gravity drainage of a rigid film: ∂h/∂t = −(ρg ÷ 4μ) h² ∂h/∂z, so h ∼ √(z ÷ t) | Mysels (1959) as quoted by Aurégan and Deike, "Drainage and lifetime of thin liquid films", §1, [arxiv.org/abs/2411.03908](https://arxiv.org/pdf/2411.03908) | mobile films drain differently (their eq. 1, h ∝ z ÷ t); the oil film's thickness, and so its colour order, thins from the drop's crown towards its rim over time and is renewed by motion |
+| Gravity drainage of a rigid film: ∂h/∂t = −(ρg ÷ 4μ) h² ∂h/∂z, so h = 2√(μz ÷ ρgt) | Mysels (1959) as quoted by Aurégan and Deike, "Drainage and lifetime of thin liquid films", §4 "Drainage", [arxiv.org/abs/2411.03908](https://arxiv.org/pdf/2411.03908) (the paper does not name Jeffreys; the code's h = √(K s ÷ t) absorbs the prefactor 2 and μ ÷ ρg into `JEFFREYS_K`) | mobile films drain differently (their eq. 1, h ∝ z ÷ t); the oil film's thickness, and so its colour order, thins from the drop's crown towards its rim over time and is renewed by motion |
 
 **The kit's film tables, checked.** The pre-build kit (`assets/clusters/kinetic_liquid_metal/prebuild/`, `oil_on_mercury_film`) was checked here against an independent Airy sum at normal incidence (oil n 1.47 on mercury n + ik = 1.485 + 4.546i, `docs/specs/optics.md` §9): at 300 nm red dips (0.60 against 0.69 green and 0.78 blue; the table's 140, 179, 201 of 255 follow the same order), and at 450 nm green dips, as in the table. **What it means for the look:** an oil film on a metal this reflective only tints it. Across 0–1200 nm the largest spread between the red, green and blue reflectances is 0.19 for n 1.47, against 0.36 for a film of n 1.9 and 0.52 for n 2.4. So an oil slick on liquid metal is a pastel sheen, not a saturated rainbow; saturated colour on a metal needs a higher-index film, as in the temper colours of an oxide (gallium's own skin is Ga₂O₃, and its index needs a source before the dash uses it). The board takes this into account when it chooses how much colour the skin carries.
 
