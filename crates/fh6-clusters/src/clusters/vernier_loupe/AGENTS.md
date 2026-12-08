@@ -1,0 +1,88 @@
+# VernierLoupe: rules for this dash
+
+This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md); where they differ, those two win. A thread working on this dash reads, in order: this file, [SKILLS.md](SKILLS.md), [HISTORY.md](HISTORY.md), [TASK.md](TASK.md).
+
+## Catalog row
+
+| Field | Value |
+|---|---|
+| Dash and snake name | `VernierLoupe` (display name "Vernier Loupe"), `vernier_loupe` |
+| Build # and catalog row | build #17, catalog row 31 |
+| Category and shelf | Liquid Glass, shelf 2 (`crates/fh6-clusters/src/catalog.rs`) |
+| Family | Liquid Glass ([family spec](../../../../../docs/design/families/liquid-glass.md)) |
+| Target | `concept`: no real car. The idea comes from the brief and the category; step 1 names one benchmark, a real object the visual review measures against. Here it is the Rolex Cyclops date lens ([RESEARCH.md](RESEARCH.md) §1) |
+| Views | cockpit and hood |
+| Pattern-setter | no (the family's pattern-setter is `LiquidGlass`) |
+| Status on main, 2026-12-01 | ◐ in progress: `mod.rs` on `main` is still the scaffold; the built dash is on the branch `claude/dash-vernier_loupe` (draft PR #55) |
+
+The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
+
+## Who leads
+
+Design Council hat **3A**, the Optical Glassmorphism director. Root AGENTS.md's 3A mandate: separate drops of clear synthetic sapphire (n_d 1.768, no frost) over OLED black, each a real `fh6_kit::OpticalGlass` object; the light lives under the glass and a dome over a numeral magnifies it; thin rims from one studio; never a frosted or tinted panel, a painted rim, a fresnel band or a texture inside the glass. The director owns the Penpot page, the signature moment and the design section of the closing review.
+
+## Rules that bind it
+
+- **Five-golden inspection and reuse gate** ([DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1): done at step 1 ([RESEARCH.md](RESEARCH.md) §11.3, §11.4 on the branch); repeat before any new Penpot change or asset job.
+- **Behavioural fidelity** (DESIGN_BAR §4): pods dark until their stage; discrete cues on the threshold frame; the readouts held on the limiter; static parts at or under 0.20 luminance in `visual-review static`.
+- **Failure-mode gates** (DESIGN_BAR §5): 1:1 vetting of the studio plate (`KPR8`; the closing audit found a seam at u = 0.5) and raw-material prompts (`KPR9`); both envelopes, cockpit 1440×560 and hood 1760×400, and a square emblem in the logo zone (`AHP11`); a 3× macro of the loupe's outline and rings (`AHP12`); parked and dimmed GPU cost (`OOP9`); hood legibility over a white bonnet (`OOP6`); goldens on lavapipe in WSL only (`DGM13`); the gear `10` and the post-shift lights (`DGM14`).
+- **The glass rule** (CATALOG.md, "Glass, and the two glass categories"): clear optical glass through `fh6_kit::OpticalGlass` and [optics.md](../../../../../docs/specs/optics.md); no frost, no flat tint, no painted rim, no fresnel band. The pre-research found that the brief's optional baked normal map would break this rule, so it is not used.
+- **Family** ([liquid-glass.md](../../../../../docs/design/families/liquid-glass.md)): one piece per instrument, no backing panel; numerals where their lens tilts under 22°; pieces at rest at least 3 blend lengths apart; the strobing strip at most 42 px tall; brightness follows rank (the gear brightest); labels dimmed by light, not alpha; only the shift strip strobes.
+- **Category line** (Liquid Glass, CATALOG.md "Categories"): a render must show "Clear glass that reads by how it bends and catches light. No frost, no flat tint, no painted rim."
+- **Maths row** (CATALOG.md, "Real geometry and maths"): a contact magnifier (truncated ball lens) and the vernier. m = n ÷ (n − (n − 1) · t ÷ R); least count = main division ÷ N. For n = 1.7682, t ÷ R = 1 gives m = 1.7682 and the aplanatic point gives m = n² = 3.1265; ten divisions over nine of 100 rpm read to 10 rpm.
+- **Pre-research corrections** (brief, "Checked by pre-research", which wins over the brief text): the loupe is round because the kit's 170×110 lens magnifies only across the rail; ×2.5 gives the most even field (×3.2 folds at 0.89R); a full vernier cannot fit inside the loupe; the baked normal map breaks the glass rule.
+- **Flash and telemetry** (CATALOG.md): only the 13 pods strobe (10 Hz, 50% duty; a 2 Hz breath in reduced flash); the loupe rim holds a steady ring; tyre slip and torque stay unverified until the real-game check, so the G-lens rim falls back to body slip.
+- **Brief's Risk line** ([spec.md](spec.md)): a sliding magnifier reads slower in peripheral vision than a filled bar and a lensed hairline scale can shimmer, so the 4 px fill carries the coarse reading and the loupe adds precision; scale and lattice render into clipped, mip-mapped targets; on the hood the rail widens to 1500 px with a legibility halo of alpha at most 0.55.
+
+## TJX's words
+
+On this dash: none recorded. The branch's `HANDOVER.md` quotes no TJX verdict, and the parts of the dash thread read on 2026-12-01 hold none.
+
+On the family, category and target:
+- On the Liquid Glass pilot direction, 2026-11-27 ([tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md), "Loved"): "exactly we want 2027 future not anything less just modern in all fairness".
+- On the first Liquid Glass render (tjx-verdicts.md, "Rejected"): "2027 future not anything less".
+- On a murky single-slab Liquid Glass (tjx-verdicts.md, "Rejected"; no date given there): "liquid ass".
+- On a flat outline sheet of `VisionSpatialGlass` (tjx-verdicts.md, "Rejected"): "This is ass".
+- On the `VisionSpatialGlass` boards, 2026-11-28 (tjx-verdicts.md, "Loved"): "This is on path to being insane holy! Love this how it's going".
+- On early procedural-only previews, 2026-11-23 (tjx-verdicts.md, "Rejected"): "straight factory"; "force it to use blender and comfyui, we want the best not subpar".
+- On `concept` dashes, 2026-11-28 (CATALOG.md, "Target"): "it doesnt need a real car target take inspiration from my catagories", and "each chat though should first web search".
+- 2026-12-01, on all threads (`D:\FH6\audit\2026-12-01\findings.md`): "Seriously make sure all threads are correct alot of work looks like shit".
+
+## What it must never look like
+
+- **A lens that smears the scale it magnifies.** The audit of 2026-12-01 found the figure under the loupe illegible and a "2" where the rail reads between 4 and 5. The Liquid Glass orchestrator (findings of 2026-12-01, `D:\FH6\dashes\vernier_loupe\review\orch-lg\FINDINGS_2026-12-01.md`) still found the neighbours of the centre figure soft and doubled ("53" reads "55").
+- **A bevelled rectangle round the speed.** The audit and the orchestrator found the speed's bar magnifier reads as a mitred picture frame with a painted outline: the panel and painted rim the family rules out.
+- **Lens-in-lens rings and a dotted outline.** An outer dark disc plus a drawn-looking grey ring at about 0.86 R; at the limiter a dotted 1 px lilac outline and a ring of orange-brown blobs (orchestrator; closing audit `AHP12`).
+- **Empty black binnacle** with small parts floating in it (audit), and the shared skeleton the audit saw across the concept dashes: a gear lens in the middle, the speed as plain text, a row of small beads, a wordmark.
+- **The pilot's look:** no capsules, no curved rod, no meniscus bead, no info capsules of the pilot's proportions (RESEARCH.md §11.3, §12.1). Told apart from `LiquidGlass` by one straight hairline rail with a moving round loupe; from `SapphireMystery` by the loupe moving over a linear scale.
+- **Murky, tinted or frosted glass; one slab with blobs; flat modern widgets** (tjx-verdicts.md, "Rejected").
+- **A reading that runs past the data** (the first build's carriage ran about 145 rpm ahead in a pull and overshot onto the limiter; fixed in fix round 1).
+
+## Done means
+
+- The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main`, this folder holds both `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
+- This dash's own bar:
+  - Signature moment, the lens whip: on an upshift the loupe slides back on the ribbon spring, the ticks inside smear by the loupe's velocity and snap sharp when it stops, a glint runs once round its rim; over the last 300 rpm before the shift point the loupe swells to the aplanatic ×n² (×3.13); at the limiter only the pods strobe and the loupe rim holds a steady ring.
+  - Maths to assert in tests (no GPU): centre magnification ×2.5 at rest and ×3.1265 at the swell's end; magnified tick spacing 2.5 × the division within ±4% at the loupe's centre; least count 10 rpm from a 10-over-9 vernier of 100 rpm divisions; the reading never runs past the data.
+  - Recognisable parts: one straight hairline rail with a round clear loupe riding it, the same print at two sizes at once with a clean step at the lens edge (benchmark feature B4), the gear under its fixed Cyclops lens, the G-lens over a dot lattice, 13 round pods.
+  - Both views, cockpit and hood, inside their envelopes.
+- Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
+
+## Where things are
+
+| What | Where | State on 2026-12-01 |
+|---|---|---|
+| Research note | [RESEARCH.md](RESEARCH.md) on `main` (pre-research of 2026-11-28); sections 11 and 12 (step 1 and fix round 1) are on the branch `claude/dash-vernier_loupe` | branch version is the current one |
+| Sources | `RESEARCH.md` §10 and §11.2; Drive `vernier_loupe\references\` with `SOURCES.md` (link in CATALOG.md "Pre-research") | Drive not mounted on 2026-12-01; unverified here |
+| Reference photos | Drive `vernier_loupe\references\` (`ref_03_cyclops_hero_photo.jpg` is the Cyclops over the date; `ref_04` is a loose crystal) | unverified here |
+| Penpot page | `07 · VernierLoupe`, IDs in the branch's `README.md` | exists |
+| Masters | Drive `FH6 WheelDash v2 - 4K Masters\vernier_loupe\` (8 files listed in the branch's `ASSETS.md`); `D:\FH6\dashes\vernier_loupe\masters\` (5 files copied); `E:\fh6-scratch\vernier_loupe\masters_round1\` | D: and E: copies exist |
+| Runtime assets | none on `main` (no `assets/clusters/vernier_loupe/`); `loupe_studio_env.png` and `ASSETS.md` on the branch | branch only |
+| Ledger rows | `assets/ASSETS.md` names none; the per-folder `ASSETS.md` on the branch | the coordinator regenerates the shared ledger after a merge |
+| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `main` has the scaffold row; the branch's row is updated |
+| Goldens | `tests/golden/images/VernierLoupe_*.png` and `VernierLoupe_hood_*.png` (8) | `main`: the scaffold's; the branch's lavapipe write is uncommitted in the dash worktree |
+| Renders | the dash worktree's `mockups/VernierLoupe/`; `D:\FH6\dashes\vernier_loupe\renders\` (87 files); first-build set in `E:\fh6-scratch\vernier_loupe\first_build_mockups\` | exist |
+| Review images | `D:\FH6\dashes\vernier_loupe\review\` (with `orch-lg\`) | exist |
+| Boards | `D:\FH6\dashes\vernier_loupe\boards\` (4 board exports from the scratch folder) | exists |
+| Research copy | `D:\FH6\dashes\vernier_loupe\research\` | exists |
+| Shared code added by the branch | `tools/asset-forge/src/hero/studio.rs` (glass-family studio helpers) and `VirtualLight::snap` in `crates/fh6-clusters/src/common/mod.rs` | branch only |

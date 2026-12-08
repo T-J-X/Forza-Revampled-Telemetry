@@ -1,0 +1,78 @@
+# PaganiHorologerie: task
+
+The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
+- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
+- Board: none. Assets: the 4-item pre-build kit only, no bespoke asset. Code: the scaffold. Goldens: 4, drawing the scaffold.
+- Thread, branch, pull request: none.
+
+## Audit 2026-12-01
+
+No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Open the thread
+Post the introduction with `DASH PaganiHorologerie` as its first line, the rule files of this folder, and what done looks like; open a draft pull request with the first push, its title starting with `PaganiHorologerie`.
+- Done when: the introduction is posted and the draft pull request is open.
+- Done: no
+
+### 2. Step 1: check and extend the research
+Confirm every Cited point of [RESEARCH.md](RESEARCH.md) and settle its open items: the dial sides on the coupe (photo 2 at full size), what turns in the portholes and whether it moves with the needle (the C10 film, owner videos), the speedometer end (217 mph is 349.2 km/h, so 360 or 400 km/h), the red-sector start, the rev scale geometry R8, needle tail and counterweight, the face finish (spun, sunray or bead-blasted), any start-up sweep. Fetch photos 1 to 10 into the Drive references and `D:\FH6\dashes\pagani_horologerie\research\`. Add the five-golden benchmark notes and the sibling-uniqueness check against `BugattiTourbillon`, `KoenigseggGyro`, `RattrapanteSector`, `AmgMbuxClassic` and `PorscheAnalog` (`DGM11`).
+- Done when: each "unconfirmed" item in `RESEARCH.md` is answered with a source or marked still open with the reason, and the photos are in both folders.
+- Done: no
+
+### 3. Step 1b: reuse gate
+Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit, the hero library and `common/`, and write it into `RESEARCH.md`. Send the three `LIBRARY GAP` lines (fluted aluminium swatch, porthole movement vignette, conical dial-centre normal) to the pre-build thread through the coordinator.
+- Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
+- Done: no
+
+### 4. Step 2: Penpot board
+On page `07 · PaganiHorologerie`, decide each open question of RESEARCH §9 (dial sides, crescent instead of a tonneau plate, real faces instead of guilloché, slim needles, the date window in the screen's proportions, pedal fans and bezel ratchet kept small or dropped, the logo zone where the PAGANI plaque sits, typeface, cool white backlight). Draw the 4 cockpit states as separate pieces with the grande-date jump and the brow-rail limiter in the motion notes; check the 1440 × 560 envelope, a 4-digit power figure if shown, and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the page and board IDs in `README.md`. Export the boards to `D:\FH6\dashes\pagani_horologerie\boards\`.
+- Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
+- Done: no
+
+### 5. Step 3: ComfyUI
+Make at least one bespoke ComfyUI surface that the board shows, raw-material prompts only, vetted at 1:1 (`KPR8`, `KPR9`), on the cloud lane while the budget lasts.
+- Done when: the texture has an `ASSETS.md` row and its master is in `D:\FH6\dashes\pagani_horologerie\masters\`.
+- Done: no
+
+### 6. Step 4: Blender
+Through the recipe and the hero library: the fluted bright aluminium crescent and bezels, the porthole movement with a separate wheel layer that turns, the recessed silver dial centres, the needles and polished domed hubs (with `polished_steel_matcap`), at three light azimuths, all 4K.
+- Done when: the runtime files are in `assets/clusters/pagani_horologerie/` with `ASSETS.md` rows and the masters are on D:.
+- Done: no
+
+### 7. Step 5: first build and direction check
+Replace the scaffold with a first build that draws the Blender plate at full strength with live data roughed in; render `02_mid_cruise` in the cockpit composite; run the direction check against photos 1 and 2 and post `DIRECTION CHECK PaganiHorologerie`.
+- Done when: the decision and every finding are in the handover draft and the post is made.
+- Done: no
+
+### 8. Step 6: build
+Finish the `Cluster`: both dials on `needle_dial`, the grande-date window (units disc 36° a digit, tens disc blank or 1, R in warning, N at 72% ink), the porthole wheel geared to its needle, the brow rail strip, the logo zone on `CarLogo` and the custom name, `config.extra` keys for bezel finish, dial-centre finish and the porthole. Unit tests: the rev scale, the scale end, torque = P × 60 ÷ (2π n) with 635 kW at 6,000 rpm giving 1,010.6 Nm, gear 10 as "1" and "0", the porthole still when the needle is still.
+- Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters pagani_horologerie` passes.
+- Done: no
+
+### 9. Step 7: verify
+`preview-export` under 0.5 ms GPU (sequence p99 and every state); goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row updated to the inputs the dash reads; clippy and `rustfmt --check`; the live bench against a scaffold dash (at most 0.3 ms added to the CPU p50) and the parked scenario; extreme cars (12,000+ rpm, a 4,500 rpm diesel, an EV).
+- Done when: every output is in the handover.
+- Done: no
+
+### 10. Step 8: product page and OSD
+`mockups/PaganiHorologerie/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
+- Done when: the page exists and the OSD live view shows all three.
+- Done: no
+
+### 11. Step 9: handover
+`HANDOVER.md` from the template, with the before and after pair, perf numbers, assets, masters, departures (RESEARCH §9) and "my calls".
+- Done when: `HANDOVER.md` is committed on the branch.
+- Done: no
+
+### 12. Step 10: closing review, panel and merge
+Walk the fixed checklist line by line, run the six-lead panel and its checker, post `REVIEW PANEL PaganiHorologerie`, then merge by root `AGENTS.md` rule 16 and post `MERGED PaganiHorologerie · <sha>`.
+- Done when: the Done rule holds on `origin/main`.
+- Done: no
