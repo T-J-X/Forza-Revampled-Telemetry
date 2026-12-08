@@ -321,3 +321,84 @@ LIBRARY GAP lines: the **lacquered G-meter face** stays a gap only if the satell
 - **Fourth gauge** quantity (fuel pressure is Our reading).
 - **What the "000 000" pair shows** (trip and odometer is Our reading).
 - **Telemetry stand-ins** for coolant, oil pressure and fuel pressure (section 5 lists options; the board picks).
+
+## Board v2 and its departures (orch-hypercar, 2026-12-09)
+
+Board v2 is drawn offline as SVG at 3840x2160 (generator `gen2.mjs`, renders, 1:1 crops and the check outputs in `D:\FH6\dashes\koenigsegg_gyro\boards\v2\`), after the pre-check of board v1 (`boards\v1\precheck_orch-hypercar.txt`, 16 fixes). No Penpot, no GPU, nothing committed. Measured with `visual-review.exe`: static p95 over the housing region 0.677 (v1) to 0.047 (v2, 4 pictures); gear 15.4 to 18.0 : 1, speed 6.6 to 10.8 : 1, rpm 7.2 to 7.6 : 1 at the blur gate (zones padded by about 10 px around the glyphs).
+
+### What changed from board v1
+
+- **Envelope.** The screen is 660 x 396 (5:3), the bezel 739 x 482 plus post, centred at (1920, 1812). The frame turns about its centre with the clamp at +-4 degrees; its rotated bezel and post stay inside x 1535..2307, y 1529..2062 in every state (envelope x 1200..2640, y 1515..2075; `envelope_check.txt`). A life-size variant B (W 464, free turn to +-25 degrees) is drawn for 02 and 04. The dashed guide and every placeholder word are out of the exported states; the guide is a separate `_guide.png`.
+- **One axis.** The rpm band is centred on the circle's centre; the two lozenge pointers sit on the same axis, so at steer 0 they meet the band ends and at tilt they split from them (the real display's own gyro read).
+- **Photo 3 layout.** The arrows sit inside the band ends and are 42 px tall (a strobe strip block). The corner scale numerals sit clear of the band (top ones at -78 and 78 degrees, bottom ones at -98 and 98). The four corner icons are drawn pictograms (coolant, fuel pump, oil can, pressure pump with "bar") in lime rings. POWER and BOOST are two rows deep, with straight labels and units.
+- **Brightness.** Bezel body #0F1114..#1E2126 with a 3 px chamfer lit from one light; the band is #3A3182. The window reflection is 0.02. Static areas above 0.2: 164 px of the gear numeral where the four gears (N, 4, 5, 3) happen to overlap, and 13 single lime pixels of the circle; the tool warns that four pictures make shared strokes look static.
+- **One light.** The light azimuth is -135 + 25 x gLat degrees in screen space (the chamfer gradient is counter-rotated by the frame angle, so it does not turn with the frame): 01 -135.0, 02 -138.8, 03 -130.0, 04 -110.0. The glare slides with it and so does the G-meter's rim.
+- **Gear and hierarchy.** Gear font 118 px (cap about 85), speed 61 px (cap about 42): ratio about 2:1. The gear notch is 100 x 112 px at the circle's top.
+- **Type.** Digits in Russo One (one weight, 400 nominal, heavy). Every label, unit and scale numeral in Titillium Web 600 or 700 (OFL, in `assets/fonts`). Michroma is not used (it only has weight 400).
+- **Logo zone.** A 64 x 64 square at (1888, 1842) to (1952, 1906), empty in the export, under the band (bottom 1840) and clear of the pair (top about 1910). No engraved "Jesko" and no wordmark.
+- **Pair.** Two 3-digit trip numbers with "km" between them (see departures).
+- **Gear-ready tell-tale** under the gear replaces the headlamp tell-tales; dark until the learned upshift point (here 96% of shift rpm).
+- **Pendulum G-meter satellite** left of the bezel (centre (1370, 1800), 176 px): the Jesko's analogue G meter (R17), the one part no sibling has. Its bob hangs along the felt force: atan(gLat) swing, to the left in a right-hand turn (04: -45 degrees).
+
+### Fixes of the pre-check: applied
+
+| Fix | Applied as |
+|---|---|
+| 1 Envelope, state 04 | Bezel shrunk (W 730 to 660), cy 1812, clamp +-4 degrees; checked by corner arithmetic for every state; guide and placeholders out of the export |
+| 2 Band and pointers | Band centred at the circle centre; pointers and rules on the same axis |
+| 3 Corner numerals and arrows | Arrows inside the band, 52 px long; numerals moved clear of them; low end white, high end lime |
+| 4 rpm legibility | Band #3A3182, digits #F2EEF8 (rpm 7.2 to 7.6 : 1 at the blur gate) |
+| 5 Glance hierarchy | Gear 118 px, speed 61 px; the arrows ramp to a dim lime from 92% of shift rpm and the last three ring cells go lime from 87.5% of max rpm. With the board's 02 and 04 rpm (51% and 68% of max) these cues are not lit, so the shift element is still dark there (see below) |
+| 6 Static p95 | Dark polished bezel; chamfer 3 px; reflection 0.02; gear glow 0.35 |
+| 7 Virtual light | Screen-space gradients, per-state azimuth, gLat in each state's caption (outside the envelope) |
+| 8 Type weights, units | Titillium Web 600 and 700 labels, straight horizontal units "kW", "bar", "km/h" and "km" |
+| 9 Icons and tell-tales | Four drawn pictograms; the empty tell-tale boxes are gone |
+| 10 Logo zone | 64 x 64 square, empty; no engraved model name |
+| 11 Number pair | Trip A and trip B in km, both derived from `race_progress.distance_traveled` |
+| 12 Missing parts | (a) fans two rows deep, lime circle with the pointers on it; (b) pendulum G-meter added |
+| 13 Rotation | Variant B (life size, +-25 degrees) for 02 and 04; the caption states the real mapping (steer / 127 x 522 degrees) and the clamp the board shows; the unused `steer` argument is gone |
+| 14, 15 | This section and `spec.md` |
+| 16 Strobe | Arrows 42 px tall |
+
+Not applied: **12c** (the rim stripe at 12 and the chrome hub ring at the bottom). The 560 px envelope is full (bezel and post reach y 2062 at the clamp); both would sit outside it. **5, shift cue in 02 and 04:** the rpm of those two states is far from the shift point, so nothing can honestly light there; the cue is shown in 03. **13, which variant ships** is still a decision for TJX at the direction check; v2 only draws both.
+
+### Departures
+
+Where photo 13 was viewed (`ref_13_qt_jesko1.jpg`, screen cropped 4x) and photo 3 (5x): both show white digits on a lighter violet-grey band (photo 13: bright grey band with white digits that have dark counters). Neither shows dark digits on a light band, so the white-on-band reading of "R8" stands and is not a departure. Only the band's tone is.
+
+| Departure | Why | Source |
+|---|---|---|
+| Frame drawn 1.94 times the real width (660 px against 340 px at 0.317 mm per px), tilt clamped to +-4 degrees | A larger frame fits the 560 px envelope only with a clamp (section 4.2); legibility at the blur gate; variant B is the life-size alternative at +-25 degrees | Section 4.2, section 9 Q1, pre-check fix 1 |
+| Frame angle on the board is the clamp, not steer / 127 x 522 degrees | Envelope; the real mapping stays in the dash's maths (4.1) and in each caption | Section 4.1 |
+| Bezel dark gloss with a 3 px chamfer, not polished chrome | Static p95 must stay at or below 0.20 on OLED (`docs/DESIGN_BAR.md`); the Qt render (photo 13) shows a dark gloss housing; chrome returns only as the Blender chamfer | Photos 1 to 3 and 13; DESIGN_BAR static rule |
+| rpm band #3A3182, darker than the photos' band | White digits on the photos' band reach only 2.8 : 1 at the blur gate | Pre-check section 3; glance runs in `boards\v2\check\` |
+| Gear cap about 85 px (21% of the screen height), real about 14% | Gear must lead at the blur gate (7 : 1) and at about 2 : 1 over the speed | Section "Step 1 completed ahead" (proportions); pre-check fix 5 |
+| Corner scale numerals moved off the arrows | In the real photo 3 they sit close to the band; at this size they collide with the arrows | Photo 3; pre-check fix 3 |
+| Corner icons: coolant, fuel, oil, pressure pump drawn as lime line pictograms | The photos' glyphs are 20 px blobs; the shapes are read from them, the fourth is the "bar" pump (unconfirmed, fuel pressure) | Photos 2 and 3 |
+| Gear-ready tell-tale instead of the headlamp tell-tales | Headlamp state is not in the telemetry; the zone would be an empty outline | Section 5 table; pre-check fix 9 |
+| Arrows are the shift strip: dark until 92% of shift rpm, strobe at the limiter, 42 px tall | The house rule needs a strip; the real arrows are turn indicators | Section 7 item 1; pre-check fix 16 |
+| Trip A and trip B (km) in place of "000 000" | The real pair is unconfirmed; the game sends only `distance_traveled` (trip B is held by the dash and resets at a stop; MODEL) | Section 5; R11 |
+| POWER and BOOST labels straight and horizontal with units, fans 36 degrees wide | The real labels are curved; a unit must never sit on a curve, and the pair needs the room | Pre-check fixes 8, 12 |
+| Fans and ring fill rule (white, from the bottom of the fans, from 9 to 3 o'clock on the ring, last three cells lime) | No running photo or video exists; MODEL until check C | Section "What is still open" |
+| Logo zone replaces the wordmark pill and the script, bezel engraving omitted | The logo zone shows the driven car's logo; no maker's mark is drawn (section 8) | CATALOG rules; pre-check fix 10 |
+| G-meter face dark olive with lime marks, not bright lime or orange | A bright static face breaks the 0.20 cap | R17; DESIGN_BAR static rule |
+| gLat on state 02 is -0.15 (left turn, steer -6), the pre-check gave 0.15 | Same sign convention as steer (right positive); the light is -138.8 degrees instead of -131 | Pre-check fix 7 |
+| Hub ring and rim stripe not drawn | No room in the 560 px envelope | R16 |
+| State caption drawn at y 2124, outside the envelope and the 1500 x 610 crops | Carries gLat, light azimuth, pendulum angle and the real mapping; not part of the dash | Pre-check fixes 7, 13 |
+
+### Blender list (what Blender must show at build)
+
+Sizes are board pixels at W 660 (4K frame); build at 2x and keep the 4K master on the Drive.
+
+| Part | Material | Size (px) |
+|---|---|---|
+| Bezel body | Dark gloss (piano black, `hero/mat.rs` polished with a dark base), stepped inner edge 7 px in | 739 x 482, corner radius 33 |
+| Bezel chamfer | Polished chrome, 3 px wide, lit by one light; the highlight is the only bright part of the bezel | Outline of the bezel, 3 |
+| Cover glass | Glossy flat glass over the TFT with a soft window reflection (the library gap map), 0.02 white at most; no tint, no lens | 660 x 396, corner radius 20 |
+| Screen window gap | Black panel gap between glass and bezel, 2 px | Ring, 2 |
+| Post | Dark gloss with a 2 px chrome chamfer | 165 x 28 |
+| Engraved line | Optional plain engraved line for the user's custom name (2048 x 64 normal strip) at or below 0.12 relative luminance; never a maker's mark | 2048 x 64 strip |
+| G-meter housing | Dark gloss ring with a 4 px polished chamfer, chronograph-inspired | 176 diameter |
+| G-meter face | Dark olive lacquer (`enamel`), printed lime tick scale at 0.25 g steps | 151 diameter |
+| G-meter pendulum | Silver rod 2.4 px, lime lacquered bob, silver pivot | rod 46 long, bob 14, pivot 9 |
+| Carbon twill post cover (optional, outside the envelope) | `carbon_twill_12` | not on the board |

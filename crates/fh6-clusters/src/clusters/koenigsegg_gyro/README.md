@@ -20,8 +20,11 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster KoenigseggGyro --st
 ```
 `preview-export --cluster` writes `mockups/KoenigseggGyro/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
-## Penpot board (drawn ahead by orch-hypercar, 2026-12-01)
-Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`) in the master file. Board v1 recreates the Jesko SmartCluster from the reference photos (step 1 is in `RESEARCH.md`, "Step 1 completed ahead"). Variant A (recommended: large frame, tilt clamped to ±4°, steering read by the pointer split) has all four states; variant B (life size, frame turns freely to ±25°) has two, for the size decision at the direction check.
+## Board v2 (orch-hypercar, 2026-12-09)
+Drawn offline as SVG (generator `gen2.mjs`) in `D:\FH6\dashes\koenigsegg_gyro\boards\v2\`, with the checks in `check\`. Exported states: variant A (frame clamped to +-4 degrees, W 660) has four states (01 idle, 02 mid cruise, 03 redline strobe, 04 drift braking); variant B (life size, W 464, free turn to +-25 degrees) has two (02 and 04). `spec.md` and `RESEARCH.md` ("Board v2 and its departures") describe it. It is not yet in Penpot.
+
+## Penpot board v1 (drawn ahead by orch-hypercar, 2026-12-01)
+Page `07 · KoenigseggGyro` (`aafb1b1d-d2ca-802d-8009-07f32968a772`) in the master file. Board v1 recreates the Jesko SmartCluster from the reference photos (step 1 is in `RESEARCH.md`, "Step 1 completed ahead"). Variant A (recommended: large frame, tilt clamped to ±4°, steering read by the pointer split) has all four states; variant B (life size, frame turns freely to ±25°) has two (02 and 04), for the size decision at the direction check. The v1 generator also wrote B SVGs for 01 and 03, which were never rendered or put on the board.
 
 | Board | ID |
 |---|---|
