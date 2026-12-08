@@ -115,10 +115,10 @@ const MICRO_PAIR_PX: f32 = 12.5;
 const RING_IMAGE: f32 = 0.80;
 /// Air (px) between the G-lens's outline and its slip ring (caution 3 px, warning 6 px).
 const SLIP_RING_GAP: f32 = 4.0;
-/// The share of a lens's radius its lit window fills: the image of the lit content ends at
-/// 0.70 R, just inside the ring lamp's circle (0.72 R on the loupe), which frames it like the
-/// Cyclops's rim frames the date; the edge beyond mirrors the black behind the screen.
-const FIELD_SHARE: f32 = 0.70;
+/// The share of a lens's radius its lit window fills: the image ends at 0.78 R, inside the
+/// `RING_IMAGE` ring (0.80 R), which frames it like the Cyclops's rim frames the date; wide
+/// enough that the reading's label stays whole at the swell's ×3.13 on the limiter.
+const FIELD_SHARE: f32 = 0.78;
 /// The speed's glass bar: a rounded rectangle (corner `SPEED_CORNER` of its height) with a flat
 /// top and a rounded bevel (`SPEED_BEVEL` of its height) no wider than the corner, so the
 /// bevel is one smooth band all round and the outline's mitre lines (its medial axis, where
@@ -145,20 +145,20 @@ const SCALE_LUMA: f32 = 0.16;
 const DATA_LEVEL: f32 = 0.86;
 /// Brightness of the fill (a share of the primary colour), so it never outshines the gear, and
 /// its height (px): the coarse reading must clear 3:1 at the blur gate (sign-off F1: 4 px at 0.7
-/// gave 2.4:1).
-const FILL_LEVEL: f32 = 0.9;
-const FILL_PX: f32 = 7.0;
+/// gave 2.4:1, 7 px at 0.9 gave 2.8:1).
+const FILL_LEVEL: f32 = 1.0;
+const FILL_PX: f32 = 9.0;
 /// The loupe's lit reading over the primary colour's full light: its 17.75 px print must clear
 /// 4.5:1 at the blur gate (sign-off F2).
 const LIT_GAIN: f32 = 1.6;
 /// A lit pod's source: a core of `POD_CORE` of the pod's radius with a soft edge of `POD_SOFT`.
-const POD_CORE: f32 = 0.6;
+const POD_CORE: f32 = 0.78;
 /// The hood's legibility halo (alpha, brief: at most 0.55) and the foot readout's halo size.
 const HALO_ALPHA: f32 = 0.55;
 const HALO_FOOT: Vec2 = vec2(280.0, 70.0);
 /// Radius (px) of the G meter's rest mark.
 const G_MARK_R: f32 = 7.0;
-const POD_SOFT: f32 = 0.22;
+const POD_SOFT: f32 = 0.14;
 /// Smallest cap height of a label (px), and of the rpm readout and the rail numerals.
 const MIN_CAP: f32 = 22.0;
 const RPM_CAP: f32 = 34.0;
@@ -258,13 +258,13 @@ const COCKPIT: Geom = Geom {
 const HOOD: Geom = Geom {
     pod_y: -202.0,
     pod_half_span: 750.0,
-    pod_r: 12.0,
+    pod_r: 14.0,
     rail_y: -132.0,
     rail_half: 750.0,
     ticks: [11.0, 15.0, 20.0],
     numeral_y: -96.0,
     loupe_dy: 8.0,
-    loupe_r: 55.0,
+    loupe_r: 53.0,
     gear: vec2(0.0, 60.0),
     gear_r: 118.0,
     gear_cap: 112.0,
