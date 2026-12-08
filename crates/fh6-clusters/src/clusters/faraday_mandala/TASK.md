@@ -46,7 +46,8 @@ Recognition was "don't know" (V13 no); the lip read as a plain drawn ring at com
 Assert in `tests.rs` the maths row's wavelengths (with the 800 rpm correction), the 90°, 60° and 30° symmetry turns, the cell cap at 36 px, the onset at throttle 0.05 with its 2% guard, and the cylinder fallback; run the pre-flight cases for 4-cylinder, V8, V12, EV and rotary (`DGM11`).
 - Done when: `cargo test -p fh6-clusters faraday_mandala` passes with those tests named.
 - Progress 2026-12-01: tests for the count source, the layout against measured glyph widths, the hood envelope and the gear-change state (flip, regrowth, resume, reduced flash); the per-engine and onset tests are still open.
-- Done: no
+- Progress 2026-12-08: `preflight_engines_each_climb_to_the_cap` (4-cyl, V8, V12, 2-rotor by the setting, EV by the default) and `the_onset_has_a_two_percent_guard` added; with `wavelength_matches_dispersion`, `pattern_symmetry`, `m3_zoom_lands_the_cap_on_each_cars_max_rpm`, `flat_below_threshold` and `num_cylinders_zero_uses_the_setting`, `cargo test -p fh6-clusters --lib faraday_mandala` passes, 27 tests.
+- Done: yes (2026-12-08)
 
 ### 6. Assets vetted and complete
 Vet the opal frost and the hardware plates at 1:1 (`KPR8`) and in a 3× macro (`AHP12`); decide on the brief's brushed rim finish; commit the recipe edit; masters to `D:\FH6\dashes\faraday_mandala\masters\`.
@@ -58,6 +59,7 @@ Vet the opal frost and the hardware plates at 1:1 (`KPR8`) and in a 3× macro (`
 Render on the RTX card under `gpu.lock`; `glance`, `flash --frames 30-41`, `motion`, `static`, `stretch`; goldens on lavapipe in WSL, checked twice; live bench against a scaffold dash and parked and dimmed; `dash_gates`.
 - Done when: GPU p99 under 0.5 ms active and dimmed, only the lamps flash, idle still, static parts at or under 0.20, goldens byte-identical twice, the dash adds at most 0.3 ms CPU p50.
 - Done: no (2026-12-01, in part: render, glance, flash, motion, static, stretch, goldens twice and the live bench done (HANDOVER.md, "Live bench"); `dash_gates` passed after the merge; the final workspace gate runs at the merge)
+- Progress 2026-12-08: v13 after kit 0eaa43c1: GPU p50 0.164–0.250 ms per state, sequence p99 0.210 ms; goldens rewritten on WSL lavapipe, checked twice and rewritten byte-identical (`3d1209b7`).
 
 ### 8. Product page and handover
 `mockups/FaradayMandala/index.html`; the handover from the template with the before and after pair, perf, assets, masters, the departures (RESEARCH.md §6, the board's Ø406 dish and flanking gear, the Saira gear) and "my calls".
@@ -77,4 +79,4 @@ Merge `origin/main`, run the dash's tests, its goldens twice, `dash_gates` and t
 ### 11. Board exports to the FH6 drive
 Export the four state boards and the notes board to `D:\FH6\dashes\faraday_mandala\boards\`.
 - Done when: the folder holds a PNG per board named in the branch's `README.md`.
-- Done: no
+- Done: yes (2026-12-08: `board_01_idle.png`, `board_02_mid_cruise.png`, `board_03_redline_strobe.png`, `board_04_drift_braking.png`, `board_notes.png`)

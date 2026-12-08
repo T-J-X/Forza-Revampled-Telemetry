@@ -101,6 +101,22 @@ The board checked v12 (`de266e53`) once: "DESIGN SIGN-OFF FaradayMandala: no"; 2
 - **Kept as before, with the reasons above:** F4, F10/F19 (open hooks and a periodic lattice, departures 7 and 8), F20, F23, F24 (the band is not modulated by the plate), F25 and F29 together (a brighter rim breaks the static cap; the static check passes on p95, its peaks are the chrome's catchlights), F31 (the old pattern fades through flat and the new one regrows from the rim; a front draining the old pattern inward is a different G2), F34 (the house's `HeroGear`), F43 (the hardware masters are 2× the runtime plate's 760 × 560 px, a 4096 px master of that plate would add nothing).
 GPU on the new kit: 0.164 / 0.200 / 0.210 / 0.250 ms for the four states, sequence p99 0.210 ms (the glass blur adds about 0.035 ms). Flash: only the lamps, tallest 26 px. Static p95 at or under 0.2; motion: idle still, no stalls.
 
+## Frozen expectations (closing review, written 2026-12-08 before the final render at the closing head was opened)
+
+These carry the direction check's expectations forward; the changes below were logged in the fix rounds (round 1, the board's #109 findings and its re-check) before this render, each with its reason in the work log, and none is edited after it.
+
+**Rank order (all four states):** unchanged: 1. gear (cap 190) and the 11-lamp row; 2. speed (cap 100); 3. the lit arc of the lamp band; 4. the metal's contours; 5. lip, scale ticks and numerals, the zone arc, the redline, the legend, the unit, the response label and the logo.
+
+**Geometry, changed since the direction check (logged):** gear at (−430, −20) and speed at (440, −10) (round 1: closer to the dish); lamps Ø22 at y −302 (board re-check, F2); the response label at (−430, 132), shown only with a known cylinder count; the logo zone 320 × 56 at (280..600, 154..210); the unit right-aligned to the speed's last digit (R1); half-thousand ticks R 242..249; the zone arc from the onset stage to the shift rpm; a redline R 247, 12 px wide; the legend "RPM ×1000" at (−232, 222). Tolerance 3 px against the board.
+
+**Light:** the flat metal is near black (median under 0.01); the dish's p95 under the gear's in every state; at the limiter the lamp row is brighter than the band (lamps lead); static parts p95 ≤ 0.20.
+
+**Thresholds (measured, not judged):** gear ≥ 7:1 and speed ≥ 4.5:1 in all four states on the cockpit composite; lit lamps ≥ 3:1; GPU p99 < 0.5 ms; only the lamp row flashes in frames 30–41, with equal whole-frame phases.
+
+**Key frames:** limiter at frame 29 or 30, strobe 30–41 on the lamps only; gear change at 42: the flip through flat lasts at most 5 frames (0.08 s), the new gear's numeral is drawn from the first frame after the data changes, and the regrowth from the rim ends within 9 frames (0.15 s).
+
+**Rejection patterns checked against named crops:** (a)–(e) as at the direction check, plus the design sign-off board's open lines (#109 re-check: R1 unit placement, F2/F10 band and glints, F5/F6 redline and zone, F28 lamp glow).
+
 ## Live bench
 2026-12-01, at `3bc3e32c` (v11 code), RTX 3070 Ti under the gpu-lock job "FaradayMandala live bench x4 with mock-udp", `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, `mock-udp` at 60 Hz for 70 s from 2 s before; reports `mockups/FaradayMandala/live_bench_{dash,scaffold,dash_parked,scaffold_parked}.md` (git-ignored, so the numbers are copied here). The scaffold is `ChronoEventHorizon` (still `Scaffold::new` on this branch). A first run had no packets (mock-udp was not built); it is not counted.
 

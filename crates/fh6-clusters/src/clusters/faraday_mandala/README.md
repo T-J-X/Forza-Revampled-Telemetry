@@ -15,6 +15,8 @@ Penpot master file "FH6 WheelDash v2 — Design System" (`e7ca6b81-c0d3-8029-800
 | cockpit · 04_drift_braking | `93a2be9b-27c0-8018-8009-04d31015e0d9` |
 | notes (layout, motion, signature moments, departures, assets) | `93a2be9b-27c0-8018-8009-04d3f6ea2490` |
 
+Exports (2026-12-08, Penpot's own PNG export) on the FH6 drive in `D:h6dashesaraday_mandalaoards`: `board_01_idle.png`, `board_02_mid_cruise.png`, `board_03_redline_strobe.png`, `board_04_drift_braking.png` and `board_notes.png`.
+
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/faraday_mandala/`: `mod.rs` (the `Cluster` impl, the zone table and `make`), `physics.rs`, `hardware.rs`, `tests.rs`, `spec.md` (the brief), `RESEARCH.md`, this README and `HANDOVER.md`.
 - `assets/clusters/faraday_mandala/` (`ASSETS.md`, the `hardware_*.png` plates, and `prebuild/`) and `tools/asset-forge/src/recipes/faraday_mandala.rs`.

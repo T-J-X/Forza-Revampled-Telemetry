@@ -8,6 +8,25 @@ const ENVELOPE: Rect = Rect {
     max: Vec2 { x: 720.0, y: 240.0 },
 };
 
+#[test]
+fn the_onset_has_a_two_percent_guard() {
+    // Rises only above 7% throttle, falls flat only at or below 5%: feathering between does not
+    // flicker the surface (RESEARCH.md §7, the 2% design guard).
+    assert!(!stands(false, 0.0));
+    assert!(!stands(false, 0.06));
+    assert!(!stands(false, ONSET_ON));
+    assert!(stands(false, 0.08));
+    assert!(stands(true, 0.06));
+    assert!(stands(true, 0.051));
+    assert!(!stands(true, ONSET_OFF));
+    assert!(!stands(true, f32::NAN));
+    let mut was = false;
+    for t in [0.08, 0.06, 0.055, 0.06, 0.052] {
+        was = stands(was, t);
+        assert!(was, "feathering at {t} must hold the waves");
+    }
+}
+
 fn inside(r: Rect) -> bool {
     r.min.x >= ENVELOPE.min.x && r.min.y >= ENVELOPE.min.y && r.max.x <= ENVELOPE.max.x && r.max.y <= ENVELOPE.max.y
 }

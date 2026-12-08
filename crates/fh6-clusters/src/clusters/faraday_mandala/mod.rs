@@ -170,6 +170,13 @@ const REDLINE_LEVEL: f32 = 0.45;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
 const ONSET_ON: f32 = 0.07;
 const ONSET_OFF: f32 = 0.05;
+
+/// Whether the surface stands at `throttle`, given whether it stood last frame: it rises above
+/// [`ONSET_ON`] and falls flat only at or below [`ONSET_OFF`], so feathering the pedal near the
+/// onset does not flicker it.
+fn stands(was: bool, throttle: f32) -> bool {
+    throttle > if was { ONSET_OFF } else { ONSET_ON }
+}
 /// Growth and decay of the waves' height (s, to about 95%): a design time far faster than the
 /// real viscous time, faster still at high revs (`RESEARCH.md` §9).
 const GROW_S: f32 = 0.12;
@@ -496,11 +503,7 @@ impl Cluster for FaradayMandala {
         self.k = physics::screen_wavenumber(self.rpm_held, max, self.cylinders);
         self.mix = Mix::at(self.rpm_held, sig.idle_rpm, max);
         let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
-        self.standing = if self.standing {
-            throttle > ONSET_OFF
-        } else {
-            throttle > ONSET_ON
-        };
+        self.standing = stands(self.standing, throttle);
         let target = if self.standing && self.k > 0.0 {
             physics::target_tilt(throttle, deg(MAX_TILT_DEG))
         } else {

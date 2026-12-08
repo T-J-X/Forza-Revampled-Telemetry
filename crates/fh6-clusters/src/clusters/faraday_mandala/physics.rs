@@ -457,6 +457,38 @@ mod tests {
     }
 
     #[test]
+    fn preflight_engines_each_climb_to_the_cap() {
+        // DGM11: the engines the dash meets, as the packet and the OSD setting give them. A
+        // rotary sends no count (RESEARCH.md §7), so its owner sets 4 (two rotors fire like a
+        // four-cylinder four-stroke); an EV sends 0 and falls back to the default, not shown.
+        for (name, packet, setting, idle, max, want_cyl, known) in [
+            ("4-cyl", 4, None, 800.0, 7000.0, 4, true),
+            ("V8", 8, None, 700.0, 7500.0, 8, true),
+            ("V12", 12, None, 750.0, 9000.0, 12, true),
+            ("2-rotor", 0, Some(4), 900.0, 9000.0, 4, true),
+            ("EV", 0, None, 300.0, 16_000.0, DEFAULT_CYLINDERS, false),
+        ] {
+            let cyl = cylinders(packet, setting);
+            assert_eq!(cyl, want_cyl, "{name}");
+            assert_eq!(cylinders_known(packet, setting), known, "{name}");
+            let at_max = core::f32::consts::TAU / screen_wavenumber(max, max, cyl);
+            assert!((at_max - CAP_PX).abs() < 0.01, "{name}: {at_max} px at max");
+            let k_idle = screen_wavenumber(idle, max, cyl);
+            assert!(k_idle.is_finite() && k_idle > 0.0, "{name}: idle k {k_idle}");
+            let idle_px = core::f32::consts::TAU / k_idle;
+            assert!(idle_px > 3.0 * CAP_PX, "{name}: idle {idle_px} px");
+            // The wavelength only shortens as the revs climb.
+            let mut last = f32::INFINITY;
+            for step in 0..=20 {
+                let rpm = idle + (max - idle) * step as f32 / 20.0;
+                let px = core::f32::consts::TAU / screen_wavenumber(rpm, max, cyl);
+                assert!(px <= last + 1e-3, "{name}: {px} px at {rpm} rpm after {last}");
+                last = px;
+            }
+        }
+    }
+
+    #[test]
     fn flat_below_threshold() {
         for t in [0.0, 0.03, 0.05, f32::NAN] {
             assert_eq!(target_tilt(t, 0.2), 0.0, "throttle {t}");
