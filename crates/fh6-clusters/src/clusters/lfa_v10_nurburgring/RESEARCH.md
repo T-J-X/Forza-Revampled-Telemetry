@@ -193,3 +193,155 @@ LIBRARY GAP: the ring finish as the real car has it, satin silver to light champ
 **Photos:** Wikimedia Commons files listed in section 2 (CC BY 2.0 and CC BY-SA).
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, Supercar row, Flash and telemetry), `CLUSTER_PROMPT.md`, `docs/design/families/classic-analog.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, PR #18 branch `origin/claude/project-thread-ib67x9` (PREBUILD.md, kits.rs, manifest), sibling notes `valkyrie_lmp1` (branch rck9qi) and `pagani_horologerie/RESEARCH.md`.
+
+## 11. Step 1 check (orch-supercar, 2026-12-08)
+
+Labels as above. **Cited** here means read on the page named on 2026-12-08. **Seen (ref N)** means looked at by eye in `D:\FH6\dashes\lfa_v10_nurburgring\research\references\ref_NN_*` today. Hex values are estimates from camera photos, so they carry the camera's tint.
+
+**What this pass could not do.** The owner's manual PDF and the manualslib pages refused the fetch (403 and 410), so every "manual" fact below is still the 2026-11-28 summary, not a re-read. Video is not downloaded, so there are no frame-stepped timings. Both stay open in 11.7.
+
+### 11.1 Facts re-checked
+
+| Fact | Old status | New status | Source |
+|---|---|---|---|
+| R1 LCD plus colour TFT plus motor-drive ring, one dial | Cited | Holds in part. HotCars says the cluster "had various themes for the different drive modes" and that the wheel display switch "would instantly shift the tachometer to the side and open up a side menu". (Earlier wording "moves around depending on the driving mode" is not on the page; ring-follows-drive-mode is Our reading.) | [HotCars interior](https://www.hotcars.com/lexus-lfa-interior-every-gearhead-dream/) |
+| R2 the ring is a motor-driven part | Cited | **Contested.** One slideshow says the meter is "only graphic, and has no physically moving parts". Car Design News, a Yazaki show report and an owner say the metal ring moves. Photos 2 and 3 show the ring as a solid 3D object with its own glare, not a drawn one. Keep "physical ring", note the dissent. | [ClubLexus slideshow](https://www.clublexus.com/how-tos/slideshows/10-coolest-unknown-features-of-the-lfa-533942) against the R2 sources |
+| R3 ring slides right, menu on the left | Cited | Holds; evo says "the big dial smoothly, electrically eases across the display area when you call up the main menu", and HotCars agrees in substance. Distance and timing still open. | [evo](https://www.evo.co.uk/lexus/lfa/202607/lexus-lfa-rev-counter-art-of-speed) |
+| R4 ring finish "satin silver to light champagne" | Cited | **Corrected.** In every lit photo the ring body is dark gunmetal to bronze (about #5A5250 in ref 1, darker still in ref 3 and ref 15) with bright specular lips on both edges. Only the 12 marks are white. The press shot (ref 13) shows chrome-bright outer lips on a dark body. Not silver, not champagne. | Seen (refs 1, 3, 13, 15) |
+| R4 ring width 0.07 to 0.11 of the outer radius | Cited | **Widened to about 0.10 to 0.14.** Ref 13: outer radius about 224 px, inner edge of the metal about 202 px (0.10). Ref 15 left: about 287 px and 246 px (0.14, the dark gap included). The prebuilt 24 px at Ø480 (0.10) is the thin end. | Computed from refs 13 and 15 (pixel readings by eye, plus or minus 3 px) |
+| R4 the 12 marks are lit slots | Our reading | **Better supported.** They are white and equally bright in AUTO (ref 3, ref 13) and in SPORT (ref 1) while the ring body stays dark, and the dark-display photo shows them as notches. Still no close-up that proves cut slots against printed marks. | Seen; unconfirmed |
+| R5 AUTO face: black, blue glow from the rim, 0 at the bottom, 6 at the top, 300° | Cited | Holds. Extra: the face is a radial gradient, near-black centre to a blue-white rim glow (about #3C4DA8 at the rim, #05060F at the centre); a fine dotted minute track runs round the rim; every 1,000 rpm has a bright dot tick on the numeral circle. | Seen (refs 3, 13, 15) |
+| R6 SPORT face: white, 8 at 12, 0 to 4 compressed | Cited | Holds. Also: printed numerals are 0, 2, 4, 5, 6, 7, 8, 9, 10, with small ticks at each 500. Seen again in the red-bath still (ref 14). | Seen (refs 1, 14) |
+| R11 Rev Indicator values in photo 2: green 6000, amber 7600 | Cited | **Corrected.** The menu in ref 2 reads **8000** under the green ring and **7600** under the amber ring (7600 is the selected box). "6000" is not on the photo. Which of the two numbers belongs to which stage is not settled by the picture. | Seen (ref 2) |
+| R12 red bath: the whole band turns red | Cited | **Now seen in a photo.** Ref 14: SPORT at 171 km/h, the whole white annulus is a solid red, about #CC1418 to #D8222A, with white numerals and ticks, and the black disc stays black. In AUTO the red is an outer arc only (refs 3, 15). | Seen (ref 14) |
+| R13 cold red zone, 4,400 to 9,000 | Cited | Holds, and the creep is visible. Ref 3 (70 F, cold): red from 4.4. Ref 15 left (73 F): red wedge from about 8.4. Ref 15 right (82 F): red wedge from about 9.0. | Seen (refs 3, 15) |
+| (new) yellow outer arc in ref 15 left | none | A yellow band follows the outer rim from about 6.3 to 10 over the red wedge. Not explained by any source. Our reading: a Rev Indicator stage (amber) or the warm-up marker. Open. | Seen (ref 15) |
+| R8 centre stack | Cited | Extended. The trip block in AUTO is "RANGE 36 km / 364 km" (ref 13) or "Avg 6.5 MPG / 397 miles" (ref 15); "TRIP A 0.0 km / 0 km" in SPORT (ref 1). Under the speed in SPORT sits a thin **yellow-green line** with a small sun-like icon (ref 14, "Speed Ind"). The stopwatch carries "Start" and "Reset" arrows (ref 14). The gear row is "R N 1": the active item is large and white, the others small and dim, so in neutral N is large and R and 1 are small. A small top-view car icon with a door-open orange tick sits right of the gear. | Seen (refs 13, 14, 15) |
+| R9 needle colours Blue, Red, White | Cited | Seen again: blue (ref 1), light blue (ref 2), orange-red (refs 3, 13), orange-yellow (ref 15 left). The needle is a thin tapered line with a soft glow. | Seen |
+| R10, R11, R12 manual lines (Rev Peak 0.5 s, stages, red ring) | Cited via summary | Not re-read (PDF refused). Carried. | manual OM77021U |
+| R16 0.6 s idle to 9,000 and Polyphony Digital | Cited | Holds: evo says the V10 can "go from idle to 9000rpm in 0.6sec" and the display had "design and programming help" from Polyphony Digital (not "chief engineer's team worked with"). | [evo](https://www.evo.co.uk/lexus/lfa/202607/lexus-lfa-rev-counter-art-of-speed) |
+| R17, R18 Nürburgring Package leaves the meter unchanged | Cited | **Unconfirmed** at the linked page. Openers confirms only: in SPORT the 8,000 mark sits at 12 o'clock, and 9,000 rpm is the redline. It does not say the N package leaves the meter unchanged, and the Lexus Enthusiast N-package page does not mention the meter either. "Unchanged" is Our reading (no source shows a different meter). | [Openers](https://openers.jp/en/car/16340) |
+| In SPORT "the tach doesn't show the lower numbers" | none | Agrees with R6 (only 0, 2, 4 printed below 5). | [ClubLexus slideshow](https://www.clublexus.com/how-tos/slideshows/10-coolest-unknown-features-of-the-lfa-533942) |
+| Newer LFA | none | A new LFA concept (Goodwood 2026 show per the linked page; the 2025 Commons interior photo is not on that page, unconfirmed) exists. Not the target: this dash is the 2010 to 2012 car. | [Lexus UK magazine](https://mag.lexus.co.uk/reinventing-the-speedo) |
+| Brief claims: attack-mode rotation, four ghosts above 180°/s, 16-LED shelf, 363 ms, 92% | invented | Still no source anywhere. Nothing new supports them. | section 9 |
+
+### 11.2 Reference photos
+
+Folder `D:\FH6\dashes\lfa_v10_nurburgring\research\references\`, hashes in its `SOURCES.md`. 15 image files.
+
+| File | What it shows |
+|---|---|
+| ref_01_sport_white_face_129 | SPORT white face, blue needle, red sector 9 to 10, both wings. Best geometry. Show-case glass reflections across it. |
+| ref_02_auto_face_rev_indicator | AUTO face, ring slid right, Rev Indicator menu with 8000 and 7600, light-blue needle |
+| ref_03_auto_face_main_menu | AUTO face, main menu, red outer arc from 4.4, orange needle, stopwatch, warning lamps; 5184 px, sharpest and best lit |
+| ref_04, ref_05 | crops of 1 and 2 |
+| ref_06, ref_07 | N-package interior press (small; meter not legible) |
+| ref_10, ref_11, ref_12, ref_17, ref_20 | cabin and binnacle hood, display off (ref 17 is CC0) |
+| ref_13_auto_face_press_evo | Press-quality AUTO face, ring centred, whole cluster, with wheel and paddles. The best shot of the ring as an object. |
+| ref_14_sport_face_rpm_automotiveaddicts | SPORT face in the full red bath, speed-indicator line, stopwatch. 575 px video still. |
+| ref_15_adaptive_tach_clublexus | Two owner videos side by side: AUTO in MPH, the creeping red zone, the yellow arc, the thick gunmetal ring and full wing outlines |
+
+Six of them (1, 2, 3, 13, 14, 15) show the display lit and legible.
+
+### 11.3 What the photos show
+
+- **Layout.** One big round dial, the ring Ø about 0.70 to 0.72 of the full display width (refs 13, 15: 448 of 640 px, 575 of 800 px). The wings are two shallow D-shaped panels that hug the ring on both sides, each with a bar arc along its curved side. Computed from refs 13 and 15.
+- **The disc.** A black disc inside the scale, radius about 0.60 of the ring's outer radius. Numerals sit at about 0.68, the white annulus (SPORT) fills 0.60 to about 0.93, the ring body is outside that. From the 2026-11-28 fit on ref 1, matched again here.
+- **Type.** Numerals: upright, regular weight, wide round sans, a geometric humanist look with a single-storey 3 and open 6 and 9 (refs 1, 3). Speed: the same face, larger, regular weight. Gear: the same face in bold. Labels (km/h, SPORT, TRIP A): small, medium weight, upper and lower case for units ("km/h", "r/min") and capitals for mode words (SPORT, AUTO, PARK BRAKE). Mode word: white type in SPORT, an inverted white pill with dark type in AUTO. Menu: sentence case ("Rev Ind", "Lap Timer").
+- **Colours (estimates).** AUTO face centre #05060F, rim glow #3C4DA8 to #6C7CD0. Numerals and ticks #F2F4FA. SPORT face #F6F7FA, numerals #1B1B1D. Red sector in SPORT #F2501A (ref 1); red bath #CC1418 (ref 14). AUTO red arc #F0401A, bright core #FF6A2A. Needles: blue #2B6BFF, orange-red #FF4A1A, white-blue #CFE4FF. Wing arcs: fill #AEC4F0 on a dark-navy track. Menu highlight #A8B4F0. Ring body #5A5250 with white lips. Warning lamps are orange or red (ref 3), and the speed-indicator line is yellow-green #D8E040 (ref 14).
+- **Line weights (at ring Ø 520).** Major ticks about 3 px, minor ticks 1.5 px, dotted rim track 1 px dots. Needle about 3 px at the tip, 5 px at the root. Rule under the speed about 2 px. Wing arc bars about 14 px.
+- **States.** NORMAL and WET were not found in any photo. The ring finish does not change by mode.
+- **Glow.** Soft but small. The AUTO face has a wide blue edge glow; the numerals have none; the red arc has a thin hot core with a soft outer edge (ref 3).
+
+### 11.4 Five-golden inspection
+
+Looked at on 2026-12-08, from `tests/golden/images/`. The first four are the 4K frames' cockpit crops as the harness stores them.
+
+- **LiquidGlass_02_mid_cruise.** Take: one hero zone with a calm, uncluttered black field. Do not copy: floating glass pills and domes, the blue ribbon. The LFA has no glass objects; its one physical part is the metal ring.
+- **PorscheAnalog_02_mid_cruise.** Take: how a hardware dial with a tick ring and a numeral circle reads at a glance, and the premium dark bezel finish. Do not copy: five separate round gauges across the width, the hub cap and orange needle, the hub gear plate. The LFA is one dial in one ring with no hub.
+- **BoschDdu_02_mid_cruise.** Take: dense numbers made clear by hard grouping and one cool-blue accent. Do not copy: the boxed rectangular housing, the LED row on top, the panel columns.
+- **RetroCyber_02_mid_cruise.** Take: how a sharp black cavity makes light read bright, and a big simple gear numeral. Do not copy: seven-segment glyphs, scanlines, a chevron arc, the cyan-on-black monochrome. The LFA is soft, round and full colour.
+- **Gt7HoodPro_hood_02_mid_cruise.** Take: very sparse, wide, low placement; one clean gear numeral beside the speed. Do not copy: the frameless flat strip. The LFA is a round dial.
+- **Sibling checks.** `Gt3RsApogee` (board v4, `02_mid_cruise_crop.png`): a dark hubless dial with a gold craft on the rim, a big gear numeral filling the dial, a docking strip. The LFA is told apart by its white mass (SPORT) or its blue-black glowing face (AUTO), its two D-shaped wings, a metal ring with 12 white marks and its stack of speed, rule and gear in a black disc. Not a craft on the rim, no dock, no attitude ball.
+
+### 11.5 Kit & Prebuild Reuse Gate
+
+- `KPR1`: yes. `git show origin/main:assets/clusters/lfa_v10_nurburgring/prebuild/manifest.json` (fetched 2026-12-08) and the worktree copy hold two items: swatch `spun_titanium` (4096², with normal and rough/metal/height maps) and sprite `titanium_ring_480` (three keys, 496 px, 24 px wide, no face). Drive `lfa_v10_nurburgring/prebuild/` not opened from here. Looked at `prebuild/sheet.png`: the ring is a thin **polished-chrome** band and the swatch is warm grey **spun metal**.
+- `KPR2`: yes. Kit mapping: `TickRing`, `SegmentedBar` (tick marks, arcs, ring slots), `OpticalGlass` (flat clear cover, one reflection), `Brushed` and `Gradient` paints (ring, faces), `Spring` and `Hysteresis` (needle, bands), `anim::Tween` (face crossfade), `StrobeClock` (limiter strobe on the ring's marks), `noise` (none needed), `Pool` (legibility backing for the stopwatch), `CarLogo`/`LogoIndex` (start-up and shut-down mark), `Color`/`Oklch` (face gradients). No fluid, no particles, no mesh.
+- `KPR3`: partly. Reusable: `common/speed.rs` (`TabularSpeed`), `common/hero_gear.rs` (`HeroGear`), `common/label.rs` (`micro_label`, `logo_zone`, `metric`), `common/tyre_slip.rs` (`TyreSlipQuad` for the corner figure), `common/bezel.rs` (`over_clear`, `level_alpha`), `housing.rs` (`default_for`, `shown`), `review.rs` (the four states and the sequence). **Not reusable as it stands: `common/needle_dial.rs`.** It has two scales only, a 270° symmetric sweep and the Porsche track layout. The LFA needs a 300° AUTO scale and a two-slope SPORT scale (section 4.1). Its `Afterimage::Lfa` draws four ghosts above 180°/s, which is the invention of section 9; the real ghost is one needle held for about 0.5 s. Its default `LimiterCue::RedWash` ramps from 92%, which is also invented. Smallest fix: add a third `DialMode` and a second `Afterimage` variant to the shared file (a shared-code request for the coordinator), or keep the scale maths private in this dash.
+- `KPR4`: yes. Reuse `tools/asset-forge/src/hero/` (`Part::ring`, `Mat`, `Rig`, `Scene`) for the new ring; no hand-written bpy. No shared prebuild fits (the chrome and liquid-glass plates are not this finish).
+- `KPR5`: needed. Two departures. (1) The ring with 12 through-slots in the real dark-gunmetal finish at a width of about 0.12R (the old LIBRARY GAP, now with a corrected finish; the prebuilt ring is thin polished chrome). (2) A SPORT-face white annulus that stays under the 0.20 relative-luminance static cap (11.6, open ruling 1). Both are written up here; no new optical effect is proposed, so `docs/specs/optics.md` is not touched.
+- `KPR6`, `KPR7`: NOT ASSESSED (no code yet).
+- `KPR8`: NOT ASSESSED for new assets. The existing `titanium_ring_480` sprite is the wrong finish for this car (chrome, 24 px) and should not ship as the ring; `spun_titanium` is a swatch that may still do as the ring's grain if the finish is darkened. Both need a 1:1 look at build time.
+- `KPR9`: NOT ASSESSED. Prompt rule for any ComfyUI step: raw material only ("dark bronze anodised aluminium, fine radial machining"), never "dial" or "gauge".
+- Findings:
+  - `assets/clusters/lfa_v10_nurburgring/prebuild/sprites/titanium_ring_480_*.png`: wrong finish (bright chrome, thin). Smallest fix: re-render with a gunmetal material and 29 px band, 12 slots cut (the asset note in section 8).
+  - `crates/fh6-clusters/src/common/needle_dial.rs`: `Afterimage::Lfa` and the 92% red wash encode the brief's inventions. Smallest fix: leave them for other dashes; this dash does not use them.
+
+### 11.6 Three directions and a recommendation
+
+All three keep the real meter as the base: one round dial in one dark metal ring, two faces, the ring sliding for the OSD. They differ in the idea laid on top. None is a craft on a rim, a dock, a lap ribbon or a twin-dial row.
+
+**A. "Two faces, one ring" (recommended).** The meter as the car has it. AUTO (black face, blue rim glow, red outer arc) is the cruise face; SPORT (the white annulus, 8 at the top) is the pull face; the user can pin either. A learned peak-power rpm sets the SPORT top numeral. The ring's 12 marks are the shift strip: the five on the right arc light outside-in with the Rev Indicator stages, then strobe at the limiter. The Rev Peak ghost holds 0.5 s after an upshift. The red bath is a steady fill, held to the house limit. Driving job: read the needle against the numerals and the gear at one glance, then shift on the marks. Told apart: the white mass and the ring's 12 white marks.
+
+**B. "Face follows intent".** Same parts as A, but the face crossfades by itself over 250 ms: AUTO below 60% throttle or 55% of max rpm, NORMAL between, SPORT when the driver is hard on it for 0.4 s, numerals growing bolder by stages as the real car does by mode. Wings dim in SPORT. Driving job: the dash gives up detail and leans on the big numerals when the driver is busy. A research idea of ours, not found on the car. Risk: a face change in a corner; keep it off while steering input is above 40% and add a setting that pins a face.
+
+**C. "Shift memory".** A, plus the last three upshift peaks kept as three thin tick marks on the band for 10 s each, so the driver sees whether the shifts land on the same rpm. The Rev Peak ghost becomes a short history instead of one hold. Driving job: shift consistency on a lap. Our idea; the real car holds one ghost only. Risk: clutter on the band; it fades fast and can be switched off.
+
+**Recommendation.** A, because the target is the real LFA meter and the owner rejected a build that was "nothing like the real life version". Take B's crossfade as the way the mode setting changes face, and keep C as an off-by-default option. Gear rank-1 and the house limits shape the details below.
+
+**Proposed zone table (cockpit view).** Envelope 1440 x 560 from (1200, 1515), anchor (1920, 1835). Ring centre C = (1920, 1795) so the ring (Ø 520, R 260) spans y 1535 to 2055 inside the envelope. Offsets are from C in local 4K px; the board and the real car's proportions win where they differ. The whole display is about 770 px wide, so the slide and the OSD menu fit in the envelope.
+
+| Rank | Part | Size | Position (offset from C) | Notes |
+|---|---|---|---|---|
+| 1 | Gear (bold, wide round sans) | cap 84, width about 70 | centre (0, +25), spans y -17 to +67 | the real car makes speed and gear nearly equal; house rank 1 makes the gear bigger. R N row small and dim at its sides (cap 20, x ±70) |
+| 2 | Speed, tabular | cap 56 | centre (0, -75), spans y -103 to -47 | unit "km/h" or "MPH" cap 13 at y -35; rule 2 px, 220 wide, at y -22 |
+| 3 | Rev scale and needle | R 260; numerals at 0.68R (177), cap 28; annulus 0.60R to 0.93R (156 to 242); ticks 1,000 major, 500 minor | centred on C | AUTO 300° (0 at the bottom); SPORT with 8 at the top (section 4.1). Thin tapered needle, from r 65 (AUTO) or r 156 (SPORT) to r 236, 3 to 5 px wide, soft glow |
+| 3 | Red zone and bath | outer 0.74R to 0.93R in SPORT (ref 1); full annulus in the bath (ref 14) | on the scale | steady fill; counted in the red-area budget and held to 30% alpha unless the coordinator rules otherwise |
+| 3 | Ring | Ø 520, band about 31 px (0.12R); 12 white marks, each 4 x 16 px, at 30° | on C | dark gunmetal, white specular lips; slides +120 px right with the OSD (about 0.23 of Ø) |
+| 3 | Shift strip (ring marks) | the 5 marks on the right arc | on the ring, 12 to 4 o'clock | the only strobing part |
+| 4 | Left wing: front-tyre temperature arc (top), fuel arc (bottom) | arc radius 300, stroke 14, each about 55° | top-left 10 to 9 o'clock, bottom-left 8 to 7 o'clock | tick labels cap 13; real car shows coolant here (section 5 replaces it) |
+| 4 | Right wing: rear-tyre temperature arc (top), torque arc (bottom) | same | mirrored on the right | |
+| 4 | Outside slot (left) and clock (right) | cap 26 | (-345, 0) and (+345, 0) | lap number or P-rpm on the left; local time on the right |
+| 4 | Mode word, trip or stopwatch line | mode pill 72 x 20, trip line cap 16 | (0, +82) and (0, +116) | the black disc is 156 px in radius, so the trip line's chord at y +116 is about 210 px wide |
+| 4 | Car icon with four-corner tyre figure | 60 x 110 | (+90, +25) | the real top-view icon; tyre steps drawn on it |
+| 5 | Logo zone | 64 x 64 | (0, +135) inside the disc, AUTO only; start-up and shut-down centred at C | square emblem, mono white |
+
+Unmistakable against `Gt3RsApogee` at thumbnail size: **one large mass of light (the white annulus, or the blue-black face with a red arc), a metal ring that is visibly offset from the wings when the OSD is open, and two D-shaped side wings.** Apogee is a dark dial with a craft on the rim and a docking strip; it has no ring and no wings.
+
+**Open ruling 1 (needs the coordinator).** A real SPORT face is a large white area, about 107,000 px² at R 260 (1.3% of a 4K frame). The static-pixel cap in `DESIGN_BAR.md` section 4 is 0.20 relative luminance, which makes the "white" a mid grey (about #7B7B7B on screen). Options: (a) cap the white at 0.20 and let black numerals carry it (contrast about 5.6 to 1); (b) let the white run brighter but only while the SPORT face is live, with the idle dimmer and pixel orbit; (c) keep the white mass but make it a dimmed "paper" level that rises to bright on throttle only. Recommend (a) in the build, (c) as the tested alternative, and ask TJX if neither reads as the real car.
+
+### 11.7 What the build thread can skip, and what is still open
+
+**Can skip (settled by this pass):**
+- Re-searching what the real meter is: hardware, ring, two faces, red bath, Rev Indicator, Rev Peak, cold red zone. Section 1 and 11.1 stand.
+- The geometry fit: scales (4.1), disc 0.60, numerals 0.68, annulus to 0.93, ring Ø about 0.71 of display width, ring band 0.10 to 0.14R.
+- The brief's attack mode, four ghosts, LED shelf, 363 ms, 92%: not on the car. Do not build them.
+- Colours, type case and weights, line weights: 11.3.
+- The five-golden and sibling notes (11.4), and the reuse gate (11.5).
+- The first zone table (11.6): start the board from it.
+- Photo hunting: 15 files are in the references folder with hashes.
+
+**Still open:**
+1. **Start-up timing, menu-slide timing and distance, AUTO to SPORT transition.** Needs a 30 fps owner video frame-stepped; video is not downloaded from here. The 0.23 of Ø slide is Computed from two photos only.
+2. **Manual p. 58 to 72 wording** (Rev Peak 0.5 s, stages, needle colours): the PDF was refused. A person can open the PDF on the PC and read p. 71 and p. 70.
+3. **Which number goes with which Rev Indicator stage** (8000 and 7600 in ref 2) and what the yellow outer arc in ref 15 means.
+4. **NORMAL and WET face looks:** no photo found.
+5. **Cut slots against printed marks** on the ring: no close-up.
+6. **The idle rpm** of the LFA: not sourced.
+7. **Whether the ring is moved by a motor:** sources disagree (R2). The build draws it as a physical ring either way; this only changes how heavy the shadows and parallax are.
+8. **Open ruling 1** above (white face against the 0.20 cap), and the shared-code request on `needle_dial.rs` (11.5).
+9. **Asset gap, corrected:** the 480 px ring with 12 slots in dark gunmetal at 0.12R, 3 keys plus slot mask. The old `satin_champagne_aluminium` swatch is no longer wanted (R4 correction).
+
+### 11.9 Citation check (2026-12-08)
+
+Every link in 11.1 was reopened. Photo-based rows labelled "Seen" were not part of this check (no link); the manual rows stay carried from the summary.
+
+Corrections:
+- R1 (HotCars): the quoted "moves around depending on the driving mode" is not on the page. Page says themes differ per drive mode and the switch shifts the tach aside and opens a side menu. Quote replaced; ring-follows-mode is Our reading. Label Cited kept for the side-menu part only.
+- R3 (evo): wording was a paraphrase; real sentence now quoted. Holds.
+- R16 (evo): "chief engineer's team worked with Polyphony Digital" not on page; page says "design and programming help" from Polyphony. 0.6 s figure present. Fixed.
+- R17, R18 (Openers): Cited -> Unconfirmed for "N package leaves the meter unchanged" (page and the Lexus Enthusiast N-package page are silent); SPORT 8,000 at 12 and 9,000 redline confirmed.
+- Newer LFA (Lexus UK): Goodwood 2026 concept confirmed; the 2025 Commons photo is not on that page, marked unconfirmed.
+
+Confirmed unchanged: R2 (ClubLexus "only graphic, and has no physically moving parts" present), the ClubLexus lower-numbers row ("doesn't bother to show lower numbers"), R3 and R16 in substance. 3 rows confirmed as written, 2 confirmed in substance with the quote fixed, 3 corrected or relabelled (R1, R17/R18, newer LFA).
