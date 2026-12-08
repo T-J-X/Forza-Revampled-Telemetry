@@ -95,3 +95,19 @@ RTX 3070 Ti Laptop (DX12), 3840x2160, a RetroCyber-sized panel (634,880 work px)
 - Trimming glass to its clip (PR #14) lets a lens be drawn only where it shows: the rim band alone saves 0.067 ms here. Tiling the whole lens costs 0.007 ms over one draw (the clip test at the seams), so tiles pay only when some are left out.
 - Spikes: none. In 36,000 timed frames no frame was more than 0.022 ms over its row's median (a spike is +0.15 ms), in every pacing. The glass pass, the copy and the segment break do not stall in steady state.
 - A fresh kit's first frame (head 9514b6f, 20 kits per variant): 0.017 ms more in every variant (in the gap before the resolve), and 0.017 ms more again before a glass segment, from first use of the newly allocated work targets; its frames 2 to 5 match steady state. The ~0.3 ms single-frame spikes seen while timing a dash on 28 Nov did not come back in 66,000 frames here; if they return, time that dash with `Kit::set_gpu_timeline` to see which pass or gap grows.
+
+## The mirrored plane, filtered (2026-12-01)
+
+The fix for the glass "refraction leak" (`docs/specs/optics.md` §7, the plane under the piece) averages the plane a bevel mirrors over the pixel's footprint: one anisotropic read of a five-level mip chain of the backdrop, built by four small downsample passes over each mirroring glass layer's glass and 256 px round it. RTX 3070 Ti Laptop (DX12), 3840x2160, `preview-export` GPU times, the new build and the build before it run back to back under one `gpu.lock` hold.
+
+| Render | Before | After | Change |
+|---|---|---|---|
+| LiquidGlass, 60-frame sequence p50 | 0.393 | 0.432 | +0.039 |
+| VisionSpatialGlass | 0.418 | 0.462 | +0.044 |
+| RetroCyber | 0.506 | 0.548 | +0.042 (already over 0.5 before) |
+| PorscheAnalog (two mirroring layers) | 0.396 | 0.460 | +0.064 |
+| OSD, worst state (06_fit_fov) | 1.299 | 1.426 | +0.127 (two mirroring layers; target 1.5) |
+
+- Per mirroring layer: the mip passes about 0.033 ms on a cluster, 0.04 to 0.06 ms in the OSD (larger regions), and the shader's footprint maths and read about 0.01 to 0.015 ms. A build with the old point sample and no mips matched the build before to 0.002 ms, so nothing else changed.
+- Tried and dropped: a hand-written loop of 16 taps (+0.03 to 0.05 ms in the glass pass, and its registers slowed the plain shape passes by as much); the mips over the whole 4K work rectangle with cleared levels (OSD +0.25 to 0.4 ms); the same chain as compute dispatches with the bloom downsample (0.06 to 0.08 ms a layer, slower than the render passes); seven levels (six passes, about 0.01 ms a layer more than five).
+- CPU: four more passes recorded per mirroring layer, a few microseconds.

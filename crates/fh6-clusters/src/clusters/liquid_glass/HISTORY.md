@@ -1,0 +1,48 @@
+# LiquidGlass: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-21 · Pattern-setter of the Liquid Glass family
+The Phase 3 catalog names `LiquidGlass` the first pattern-setter ("Defaults first, then one pattern-setter per family"). Evidence: `docs/PROGRESS.md` decision log, 2026-11-21.
+
+### 2026-11-22 · Scaffold
+Phase 7 setup scaffolds every catalog dash. Evidence: commit `33dcc78a`.
+
+### 2026-11-23 · First pilot (Phase 7 setup, chat 07-00)
+The setup chat builds the first LiquidGlass pilot with the shared `common/` helpers on branch `claude/exciting-napier-8fa678`: one 1240 × 360 dark capsule with a painted rim and a pendant drop. Evidence: commits `81cd11fd`, `be26a4fa`, `36a266a1`; `docs/PROGRESS.md` phase table.
+
+### 2026-11-27 · First pilot rejected; optics spec
+TJX rejects the first pilot ("a dark slab with blobs", CATALOG.md brief). The kit gains physically based glass and `docs/specs/optics.md`. Evidence: commit `6f1d9dd9`; [RESEARCH.md](RESEARCH.md) §4.
+
+### 2026-11-27 · Rebuild thread (thread 1 of the v2 rebuild plan), committed on `main`
+- 13:11Z `RESEARCH.md` written (committed 13:42Z); 13:50Z to 13:58Z Penpot boards; 14:09Z ComfyUI studio panorama; by 14:18Z Blender studio.
+- First build on optical glass (commit `d6c1b94f`); first render and direction check posted 14:58Z.
+- 15:18Z TJX: "exactly we want 2027 future not anything less just modern in all fairness". Decision: go with changes.
+- Second build (commit `7be8b37e`): every piece a dome and a lens, gear magnified about 1.15 times, upshift ripple, braking fuse. Second render posted 15:37Z.
+- 16:00Z TJX: "yeah i mean as soon as you can and working with other chata go through it, you should have installed skills to be revieweing this yourself more so i can be hands off". 16:01Z TJX: "good there is no rush, when fable runs out switch to opus max and ultracode if you wanna smash it out". From here the self-review stands in for TJX's check.
+- 16:07Z to 16:24Z hands-off review (`design:design-critique`, `design:accessibility-review`, `rust-review`); third build (commit `0f53915`); boards redrawn 15:58Z to 16:07Z.
+- 18:27Z TJX, through the coordinator: "i want fucking god tier on hoiw muh ive sprnt".
+- 18:32Z to 18:38Z Blender studio rebuilt at 4096 px faces on the cloud lane: 364 s, $0.09, the thread's whole cloud spend.
+- Visual review on frozen expectations (17:35Z), renders 18:44Z, 19:17Z, 19:40Z and 20:41Z; cold reviewer once; critic pass and pre-commit check fixed coverage dimming, the strobe's clock, the bead jitter on the limiter and the bead covering the ribbon.
+- Closing review: lines 21, 30 and 34 no about past work; line 39 no (V5, V6, V12, V13, V15, V20). Close commit `a40b0192`; merged with the host CPU phase at `af87bf4`; GPU 0.333 to 0.489 ms per state after the merge. Handover after the merge: commit `21e8a061`. Evidence: [HANDOVER.md](HANDOVER.md).
+- No six-lead review panel: the rule came on 2026-11-28; the dash is listed in `BEFORE_THE_PANEL` of `crates/fh6-clusters/tests/review_panel_gate.rs`.
+
+### 2026-11-27 · v1 removed
+Rust fix phase E removes the v1 clusters. Evidence: commit `e6295752`.
+
+### 2026-11-28 · OSD studio glass
+The OSD shares one studio glass with LiquidGlass. Evidence: commit `d88383ca`.
+
+### 2026-11-29 · Listed as a loved direction
+`tjx-verdicts.md` lists the pilot direction under "Loved" with TJX's 2026-11-27 words. Evidence: `.claude/skills/fh6-visual-review/references/tjx-verdicts.md`.
+
+### 2026-12-01 · Quality audit
+The "Quality audit" session finds: the best of the glass set; the unlit shift lights are small dark dashes; the rpm figure and the logo float under the lenses with no drop of their own; GPU p50 0.394 ms, p99 0.461 ms (close to the limit). Evidence: `D:\FH6\audit\2026-12-01\findings.md`.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive". Copied to `D:\FH6\dashes\liquid_glass\`: `research\` (HANDOVER.md, README.md, RESEARCH.md, spec.md); `renders\` (the main checkout's `mockups\LiquidGlass` and `mockups\LiquidGlass_t` work, goldens from `main`, handover shots); `review\`. `boards\` and `masters\` are empty: no board export was found locally, and the Google Drive folder was not mounted.
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\liquid_glass\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\liquid_glass\research\references\`, and everything else to `D:\FH6\dashes\liquid_glass\masters\google-drive\`. On Drive the folder held: `liquid_light_master.png`, `penpot-cockpit-01-idle_preview.png`, `penpot-cockpit-02-mid-cruise_preview.png`, `penpot-cockpit-03-redline-strobe_preview.png`, `penpot-cockpit-04-drift-braking_preview.png`, `penpot-hood-01-idle_preview.png`, `penpot-hood-02-mid-cruise_preview.png`, `penpot-hood-03-redline-strobe_preview.png`, `penpot-hood-04-drift-braking_preview.png`, `render-cockpit-02-mid-cruise-before_preview.png`, `render-cockpit-02-mid-cruise-closeup_preview.png`, `render-cockpit-02-mid-cruise_preview.png`, `render-cockpit-03-redline-closeup_preview.png`, `render-cockpit-04-drift-braking-closeup_preview.png`, `render-cockpit-upshift-ripple-closeup_preview.png`, `render3-cockpit-02-mid-cruise-closeup_preview.png`, `render3-cockpit-02-mid-cruise_preview.png`, `render3-cockpit-03-redline-closeup_preview.png`, `render3-hood-02-mid-cruise-closeup_preview.png`, `studio_env_master.png`, `studio_nx.exr`, `studio_ny.exr`, `studio_nz.exr`, `studio_plate_master.png`, `studio_px.exr`, `studio_py.exr`, `studio_pz.exr`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.

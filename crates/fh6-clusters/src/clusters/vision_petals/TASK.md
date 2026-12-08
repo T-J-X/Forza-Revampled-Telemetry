@@ -1,0 +1,78 @@
+# VisionPetals: task
+
+The dash's own thread ("Build VisionPetals dash") owns this file from 2026-12-01 and keeps it current; each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- `main`: ◐; scaffold `mod.rs`; pre-research `RESEARCH.md` §1 to §10; four scaffold goldens; an empty recipe.
+- Branch `claude/dash-vision_petals` (draft PR #58, head `34fa3c4c`): `RESEARCH.md` §11 to §14, "Stacked floating pieces" in optics.md, Penpot boards v1, v1.1 and v2, a module whose direction-check fixes compile with 13 unit tests passing (`9a963ab1`).
+- One render exists, of the first build (2026-11-29); the fixes are not rendered. The cold reviewer has run once.
+- Assets: the ComfyUI dusk panorama and six Blender cube faces are made; `studio_env.png` is untracked and may be incomplete; no `ASSETS.md`.
+- The thread is paused.
+
+## Audit 2026-12-01
+
+From `D:\FH6\audit\2026-12-01\findings.md`, section "VisionPetals (crop of 2026-11-29)", and "Seen across the concept dashes":
+- The petals read as flat blue discs with scratch rings, not clear sapphire; where they overlap the form turns muddy.
+- The petals do not show which gear is selected without reading the numeral.
+- Speed and rpm are bare text; the G bead is small and far left.
+- The dash shares one skeleton with VernierLoupe, FaradayMandala and KineticLiquidMetal: a gear lens in the middle, speed as plain text on the right, a row of small beads above, a wordmark below.
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Petals that read as clear sapphire
+Audit and cold review: flat blue discs with scratch rings, muddy overlaps, nothing bent behind them. Check the domed-petal fix of `9a963ab1` on a new render against the glass rule: rims from the studio, the 1000 rpm rings bent by the petal edges, depth steps of 12 to 14 points per petal (`RESEARCH.md` §12), no tint inside the glass. Hold the near-closed eighth gear for murk (departure D2).
+- Done when: V17 and V19 of the visual review are yes on the new render, with 1:1 crops of single and stacked petals.
+- Done: no
+
+### 2. The petal count reads as the gear
+Audit: the gear is not readable from the petals alone. Check the petal count at a glance at gears 1, 2, 3, 6 and 10 at d = R and in the near-closed eighth gear (the states `RESEARCH.md` §13 asks for), and change the board first if the count does not read.
+- Done when: a sheet of those states is in the handover with the finding answered.
+- Done: no
+
+### 3. Speed, rpm and G as instruments
+Audit: speed and rpm are bare text; the G bead is small and far left; the cold reviewer found the rpm readout competing with the speed and the G lens without a scale. Answer it on the board first: give each readout a form within the family (a glass piece or a lit element, not a panel), or drop the rpm readout the arc already carries.
+- Done when: the board shows the decision, the code follows it, and the handover records why.
+- Done: no
+
+### 4. The shared skeleton
+Audit: the layout repeats the concept skeleton. Hold the board beside `VernierLoupe`, `FaradayMandala` and `KineticLiquidMetal` with `visual-review sheet` and decide what makes this dash's layout its own, from its benchmark (one ring of equal circles that opens and turns).
+- Done when: the sibling sheet and the decision are in the handover, and the thumbnail line of CATALOG "Tell it apart from its siblings" is yes.
+- Done: no
+
+### 5. Finish the assets
+Rerun `asset-forge --lane cloud build --set vision_petals` under `gpu-lock run --lane cloud` (cached plate and faces; it only resamples). Vet the panorama and the environment at 1:1 (`KPR8`). Commit `studio_env.png` with its `ASSETS.md`; put the masters in `D:\FH6\dashes\vision_petals\masters\`; record `cloud spend` (about $0.20 so far).
+- Done when: `assets/clusters/vision_petals/ASSETS.md` lists each file with recipe, seed, licence and master, and the files are tracked.
+- Done: no
+
+### 6. Render the fixes and finish the direction check
+`preview-export --cluster VisionPetals` under `gpu-lock`. Run glance, flash (`--frames 30-41`), static, stretch and motion on the new render; the design critique, the accessibility review and the six-lead panel; record the cold reviewer's one run, with the benchmark line (V13) as a no that cannot be fixed. Record the v2 board IDs in `README.md` and `HANDOVER.md`. Post `DIRECTION CHECK VisionPetals`.
+- Done when: the decision and every DC line are under `## Direction check` in `HANDOVER.md`, and the post is in the thread.
+- Done: no
+
+### 7. Finish the build
+Allocation-free `update()` and `draw()`; the studio environment's procedural fallback; palette roles and the user's font; gear `10` inside the lens's flat part (cap 88); the new petal unfolding out of petal 0 on `snap`; the beads dark over a new gear.
+- Done when: closing-review lines A1 to A4 and B14 to B21 are yes with evidence.
+- Done: no
+
+### 8. Verify
+`dash_gates` and the matrix row; goldens on WSL lavapipe only, twice byte-identical; clippy and rustfmt on the dash's files; GPU under 0.5 ms per state and in the parked state, with ten petals at d = R; the live bench against a scaffold baseline; the OSD carousel, logo and custom name through `preview-export --osd`.
+- Done when: the real output of each is in the handover.
+- Done: no
+
+### 9. Product page and handover
+`mockups/VisionPetals/index.html`; `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`, with the before and after pair, perf, assets, masters, cloud spend, and the departures: D1 darker overlaps, D2 no depth cap, the ghost petal dropped, the turn of one pitch (the Watch's amount unconfirmed), Saira 500 for speed instead of the brief's 300, the bespoke environment instead of the `liquid_glass` plate.
+- Done when: every section of the template is filled.
+- Done: no
+
+### 10. Closing review and the six-lead panel
+The fixed checklist (lines 1 to 44), V1 to V26, the four audit skills, design critique, accessibility review, `rust-review`; then the six-lead panel with hat 3A and its checker; post `REVIEW PANEL VisionPetals`.
+- Done when: every line is yes or NOT ASSESSED with its reason, or reported as unfixable, and `cargo test -p fh6-clusters --test review_panel_gate` passes.
+- Done: no
+
+### 11. Merge by rule 16
+Merge `origin/main` into the branch, run the gates on that head, post the `READY FOR MERGE VisionPetals · PR #58` line with the head's hash, fast-forward `main`, post the `MERGED VisionPetals` line with the `origin/main` hash, then check PR #58 and the branch by rule 17.
+- Done when: the Done rule holds on `origin/main` for `vision_petals`.
+- Done: no
