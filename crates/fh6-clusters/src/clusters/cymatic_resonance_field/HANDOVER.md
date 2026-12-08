@@ -17,6 +17,6 @@ Penpot page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578
 - **Next:**
   1. re-run `cargo test -p fh6-clusters --lib cymatic` and `cargo test -p asset-forge cymatic`;
   2. run `dash_gates` and update the `docs/TELEMETRY_USAGE_MATRIX.md` row from the observed inputs (expect `g_lat` and `shift_rpm` to be added);
-  3. render the Blender assets on the cloud lane (`--masters cymatic_resonance_field build --set cymatic_resonance_field`);
+  3. render the Blender assets on the local card under the `local` gpu-lock lane (`build --set cymatic_resonance_field`, no `--lane cloud`: Runpod is closed for good, TJX 2026-12-08: "we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out"; about 3 times slower than the cloud);
   4. `preview-export --cluster CymaticResonanceField`, then the direction check (CLUSTER_PROMPT step 5).
 - Build rota: Group B (cargo at minutes :10–:19 and :40–:49 UTC), `CARGO_BUILD_JOBS=2`, target `E:\fh6-targets\cymatic_resonance_field`.
