@@ -71,7 +71,7 @@ The image bytes could not be fetched (the shared fetch budget was exhausted and 
 | 12 | Crew Dragon docking interface (reticle, green diamond) | https://iss-sim.spacex.com | no |
 | 13 | Orbit figures 4.1.4-2 to 4.1.4-26 (elements, ground tracks) | https://www.faa.gov/sites/faa.gov/files/about/office_org/headquarters_offices/avs/III.4.1.4_Describing_Orbits.pdf | no |
 
-Drive `references` folder: https://drive.google.com/drive/folders/16naZFxXDjTUBi4VoWu70HszTcB5IiYIR (`FH6 WheelDash v2 - 4K Masters\gt3_rs_apogee\references\`, holds `SOURCES.md`). The photos are in `D:FH6dashesgt3_rs_apogeeesearcheferences` (11.2); the Drive folder is the mirror.
+Drive `references` folder: https://drive.google.com/drive/folders/16naZFxXDjTUBi4VoWu70HszTcB5IiYIR (`FH6 WheelDash v2 - 4K Masters\gt3_rs_apogee\references\`, holds `SOURCES.md`). The photos are in `D:\FH6\dashes\gt3_rs_apogee\research\references\` (11.2); the Drive folder is the mirror.
 
 ## 3. How the real thing behaves, with motion notes
 
