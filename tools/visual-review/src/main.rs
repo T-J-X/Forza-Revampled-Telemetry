@@ -101,6 +101,9 @@ view's anchor (a Geom table's numbers); on a <state>_crop.png or a sequence fram
 onto the crop. --view cockpit|hood|hud picks the envelope plus 40 px.
 --straight reads inputs with transparency as straight alpha (a design-tool export); renders are
 premultiplied.
+Tokens and fonts are read from the checkout named by FH6_REPO, else the one at or above the current
+folder, else the one this binary was built from (so the shared copy in Dash_Tools\\bin works from
+any checkout).
 Outputs go to mockups/<Name>/review/ for an input that belongs to a dash, else mockups/review/;
 --out FILE.png|DIR names a file, DIR a folder.";
 
