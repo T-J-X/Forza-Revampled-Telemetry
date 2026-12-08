@@ -7,7 +7,7 @@
 //! print, like the Cyclops over a date: the thousands on the rail's numerals at 1×, the hundreds
 //! in micro print (cap 7 px, too fine to read bare) that only the loupe shows, and the tens on a
 //! 10-over-9 vernier plate on the loupe's carriage. The gear sits under a fixed round lens, the
-//! dash's Cyclops; the speed under a bar magnifier (a half rod, magnifying the vertical only); a
+//! dash's Cyclops; the speed on a flat-top glass bar whose rounded bevel bends its edges; a
 //! G-lens roves over a dot lattice and magnifies it more under load. Every light is drawn first
 //! and the glass bends it (`fh6_kit::OpticalGlass`): no painted rim, no tint, no texture inside
 //! the glass. Research: `RESEARCH.md` (benchmark: the Rolex Cyclops lens). Board: Penpot page
@@ -23,7 +23,7 @@
 //! | Vernier | 11 lines on the loupe's carriage | the first whole division clear of the rim, right (left near the end), above the rail | 9 main divisions | – | rank 4: the tens of rpm (the lit coincident line) |
 //! | Loupe | disc | (rpm, −206) [(rpm, −126)] | R 64 [52] | `Profile::magnifier(R, 2.5)`, swelling to ×n² at the shift point | rank 3: the fine reading, lit only within its field |
 //! | Gear lens | disc | (0, 55) [(0, 60)] | r 180 [118] | `Profile::magnifier(r, 1.18 [1.12])` | rank 1: the gear, cap 146 [112] |
-//! | Speed bar | rounded rect, corner 16 | (−460, 55) [(−440, 50)] | 440 × 150 [360 × 120] | half rod, ×1.15 vertical | rank 2: speed, cap 76 [60] (read 87 [69] tall) and its unit, no ghost cells |
+//! | Speed bar | rounded rect | (−460, 55) [(−440, 50)] | 440 × 150 [360 × 120] | flat top, bevel 0.24 h, corner 0.27 h | rank 2: speed, cap 76 [60] on the flat top, and its unit, no ghost cells |
 //! | G zone | lattice | (470, 55) [(460, 50)] | 380 × 150 [340 × 130], pitch 24 | – | rank 4: the dots, ≤ 20% luminance; the "G" label |
 //! | G-lens | disc | over the lattice, at the felt force | R 60 [50] | `Profile::magnifier(R, 1.25..2.0)` by load | rank 4: load as dot size; its rim light steps with tyre slip |
 //! | Foot row | text | y 195 [50, outside the speed and G zones] | – | – | rank 4: the rpm to the nearest 10; rank 5: the logo or custom name |
@@ -403,8 +403,6 @@ fn vernier_start(c_x: f32, s: f32, rail_half: f32, r: f32) -> f32 {
     }
 }
 
-/// The rise of a half rod `half` wide (its half height) that magnifies the vertical `m` times:
-/// the contact-magnifier law across the rod (`Profile::magnifier`).
 /// The micro print's three styles in `ink`: the thousands ending at the tick, the hundreds
 /// starting at it, and the hundreds alone centred on it.
 fn micro_styles(micro: &TextStyle, ink: Color) -> [TextStyle; 3] {
@@ -1242,7 +1240,7 @@ impl VernierLoupe {
     }
 
     /// Rank 1 and 2: the gear under its Cyclops lens (a two-character gear is drawn smaller so
-    /// it stays in the clear zone) and the speed with its unit under the bar magnifier, centred on
+    /// it stays in the clear zone) and the speed with its unit on the glass bar's flat top, centred on
     /// the bar (no ghost cells: at a glance they read as digits).
     fn draw_gear_and_speed(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
@@ -1318,8 +1316,8 @@ impl VernierLoupe {
     }
 
     /// All the glass, in one layer: the pods (fused on the limiter by a rod through their
-    /// centres, so the bar stays about a pod tall), the loupe, the gear lens, the speed's bar
-    /// magnifier (a half rod: it magnifies the vertical only) and the G-lens. On show every piece
+    /// centres, so the bar stays about a pod tall), the loupe, the gear lens, the speed's glass
+    /// bar (flat top, rounded bevel) and the G-lens. On show every piece
     /// grows its thickness in place.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom) {
         let n = self.clear.ior[1];
