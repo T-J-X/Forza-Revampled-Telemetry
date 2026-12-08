@@ -258,7 +258,7 @@ const COCKPIT: Geom = Geom {
 const HOOD: Geom = Geom {
     pod_y: -202.0,
     pod_half_span: 750.0,
-    pod_r: 14.0,
+    pod_r: 13.5,
     rail_y: -132.0,
     rail_half: 750.0,
     ticks: [11.0, 15.0, 20.0],
