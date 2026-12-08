@@ -17,7 +17,7 @@ From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at a 4K cr
 - The red crescents are strong; the two scales behind them are faint.
 - GPU p50 0.404 ms, p99 0.434 ms (inside 0.5 ms).
 
-Design sign-off issue: not opened yet (2026-12-01)
+Design sign-off issue: [#99](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/99), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF AmgMbuxSuperscreen: no`, 33 confirmed findings on the build of `main` 5fbe5a14.
 
 ## What is left, in order
 
@@ -94,4 +94,44 @@ The puddle flags are not in the golden packets and are unverified (HANDOVER "Rea
 ### 15. Rework by the design sign-off board, then a new panel
 Run the rework on a `claude/rework-*` branch: a direction check with DC answers recorded (closing line 35 was no), the closing review, the six-lead panel and the merge by AGENTS.md rule 16.
 - Done when: `REVIEW PANEL AmgMbuxSuperscreen` and `MERGED` are posted for the rework and the handover quotes TJX's verdict if TJX gives one.
+- Done: no
+
+### 16. Fix the design sign-off board's findings (issue #99)
+The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 33 findings. Each is a checklist item on [issue #99](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/99), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
+
+- F1 (design director, HMI/UX, cold reviewer) In the squint view of all four states the two red crescents are the strongest shapes.
+- F2 (design director, HMI/UX, cold reviewer) The limiter cue is a 3 px horizon line (`LIMITER_HORIZON`, `mod.rs:128`) and a 5 px strip under the gear with a 16 px soft glow (`mod.rs:1246-1280`).
+- F3 (HMI/UX, cold reviewer) Labels, units, scale numerals and the selector `M` miss the blur gate's 4.5:1.
+- F4 (HMI/UX, cold reviewer) The rev-counter walls miss 3:1 below the shift zone: 1.6 to 1.7:1 at idle and 2.2 to 2.3:1 in cruise in the checker's runs (HMI/UX: 1.7 and 2.0:1 at idle, 2.6 and 2.7:1 in cruise).
+- F5 (HMI/UX, cold reviewer) The rpm figure's trailing "00" is drawn at 1.6 to 1.7:1 in the checker's runs (HMI/UX: 2.1:1), so 5200 can read as "52" at a glance.
+- F6 (HMI/UX, design director, cold reviewer) The rank-1 gear sits at x +604, bottom right (`geom.rs:190`), away from the centre group (`renders\02_mid_cruise_crop.png`).
+- F7 (HMI/UX) The braking cue rests on hue alone. In the luminance panels the red road-edge lines look the same in cruise and under braking (`review\seat_ux\brake_cue_cvd.png`), and `BRAKE_EDGE` only sets a colour stop (`mod.rs:898`). No probe with a fixed mask was run.…
+- F8 (research scout) The side scales span 66° (150° to 216°, `geom.rs:177-178`), against about 100° on the real display (`RESEARCH.md:38`) and 80° in the v3 build (`RESEARCH.md:58`).
+- F9 (research scout) The real display's violet band behind the scales is missing: the render is black there (`renders\02_mid_cruise_crop.png`).
+- F10 (research scout, design director) No reference set is stored. `mockups/references/AmgMbuxSuperscreen/` does not exist, and the Drive folder `amg_mbux_superscreen\` has no `references\` and no `SOURCES.md`. For that reason the design director's V15, AHP2 and AHP5 are NOT ASSESSED. The scout…
+- F11 (research scout) The five-golden benchmark notes were written at the closing review.
+- F12 (research scout) `RESEARCH.md:293` says AmgMbuxSupersport shares no part of this layout.
+- F13 (design director) The car's logo painted on the road reads at 1:1 but is faint at glance size (`renders\02_mid_cruise_crop.png`).
+- F14 (design director, cold reviewer) The tunnel's lit halftone walls stop dead at the horizon on a grey band.
+- F15 (design director, technical artist, cold reviewer) The two widgets use two material languages.
+- F16 (design director, technical artist) The G-Force glass is a sprite that only reflects.
+- F17 (design director, technical artist) The light does not follow lateral G. The lens glint is in the same place at 0.18 g (state 02) and at -0.96 g (state 04) (`review\seat_checker\gforce_boost_02_04.png`). The recipe has two key-light azimuths and renders only `LIGHTS[0]` (`recipe:49`, `:702`,…
+- F18 (technical artist) The tunnel ribs read as even grey hairlines with no catch-light, not as satin graphite (`review\seat_checker\tube_02_3x.png`).
+- F19 (technical artist) The SDXL "brushed aluminium" (`assets/clusters/amg_mbux_superscreen/metal_brushed.png`) shows diagonal hair-like strokes with light bands about 200 px wide baked in, against a prompt for horizontal lines (`recipe:88`;…
+- F20 (technical artist, cold reviewer) The "mph" legibility pool is a dark oval stain with a visible edge on the clouds (`review\seat_checker\tube_02_3x.png`).
+- F21 (design director, HMI/UX, technical artist) Four areas over the 0.2 static cap are pixels of live digits that stay lit in every frame, at 0.927: the gear's stem (99 px, 7x30), an rpm digit (26 px) and two torque digits (7 and 6 px) (`review\static_cockpit.txt`, areas 1 to 4).
+- F22 (design director, technical artist) The bloom halos round the side-scale fills step through 4 to 6 contour levels at 1 to 8 of 255 in the stretch view (`review\seat_director\stretch03_rightscale_2x.png`).
+- F23 (technical artist) Asphalt grain survives as speckle at levels 1 to 8 of 255 at the bottom of the tube, in the stretch view (`review\seat_artist\stretch_tube_bottom_02.png`).
+- F24 (HMI/UX) The steady shift-window strip follows the spring-led ring fill, not raw rpm, so it lights early.
+- F25 (HMI/UX) The first strobe on phase lasts 2 frames (on f27 to f28, off f29 to f31, on f32 to f34), then 3 on / 3 off.
+- F26 (HMI/UX) There is no gear-10 test or render. `tests.rs` has no `Forward(10)` case, while `mod.rs:1294` reserves the width for it. (Checker C15.)
+- F27 (research scout) There is no test for extreme cars (a V12 at 20,000 rpm, an EV with idle 0, a rotary).
+- F28 (research scout) `RESEARCH.md:163` gives water's index as n 1.333 with no source.
+- F29 (technical artist) The recipe uses hand-written bpy strings (`recipe:106`, `:372`, run at `:710` and `:739`) and `comfy::patch` (`recipe:504`) instead of the hero library; there is no `hero::` call in it.
+- F30 (technical artist) The recipe and the runtime are out of step.
+- F31 (technical artist) The recipe writes no 4K master. It keeps its outputs in scratch only (`recipe:486`, `:513-515`), and `assets/clusters/amg_mbux_superscreen/ASSETS.md` has no master column (line 5). The Drive does hold the SDXL upscales (`sky_raw` 6144x2560, `metal_raw`…
+- F32 (technical artist) `assembly_0.png` depends on files outside git.
+- F33 (technical artist) The sky's wrap seam cross-fades two unrelated cloud areas over the first eighth of the width (`recipe:785-801`).
+
+- Done when: every item is ticked on issue #99, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF AmgMbuxSuperscreen: yes` on the issue (or the remaining no's).
 - Done: no

@@ -13,7 +13,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 From `D:\FH6\audit\2026-12-01\findings.md`, section BoschDdu (4K crop, mid cruise): items 1 to 5 below. The audit also notes the screen is "the most coherent layout of the merged set" and GPU p50 0.272 ms, p99 0.275 ms.
 
-Design sign-off issue: not opened yet (2026-12-01)
+Design sign-off issue: [#101](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/101), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF BoschDdu: no`, 40 confirmed findings on the build of `main` 5fbe5a14.
 
 ## What is left, in order
 
@@ -70,4 +70,51 @@ V5 (the rpm zone on limiter frames read as "high"), V12 (the base-hue badge coun
 ### 11. Rework the dash through the remaining steps
 Steps 2 to 10 of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) on a `claude/rework-*` branch: board first, ComfyUI then Blender, direction check, verify, product page, handover, closing review, panel, rule 16 merge.
 - Done when: the Done rule holds on `origin/main` with the rework's handover sections and `MERGED BoschDdu` is posted.
+- Done: no
+
+### 12. Fix the design sign-off board's findings (issue #101)
+The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 40 findings. Each is a checklist item on [issue #101](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/101), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
+
+- F1 (ux, cold) Labels, tach numerals and the boxed SHIFT value vanish at a glance.
+- F2 (director, ux) In the squint view the housing rim and the horizon bands outlast the data labels.
+- F3 (director, cold) Gear and speed are smaller than in the before render and than the family spec, and the cluster uses about 806 px of the 1440 px envelope.
+- F4 (cold) At a glance the lamps do not separate the limiter from just under it.
+- F5 (ux, cold) The side LED columns carry two meanings (left brake, right body slip) with no label or symbol.
+- F6 (ux) The logo zone is under 3:1. Where: `02_mid_cruise.png` at 2070,2019 180x36: probe max 0.0841, which is 2.7:1 over black. In the glance view it is 1.4:1 (checker) and 1.6:1 (UX seat). `LOGO_SHARE` 0.19 (`mod.rs:276-278`). [checker C12, in part]
+- F7 (cold) The G ring's arc does not follow its number, and the bead is not labelled.
+- F8 (cold) At the limiter the needle, the red band and the limiter tick sit together at the tach's foot, and the red mark is small.
+- F9 (cold) The THR and BRK bars are thin, and the empty BRK bar nearly vanishes at a glance.
+- F10 (cold) Units stand in two places on the ENGINE panel ("POWER hp" on the label, "5.6 psi" after the value), and the BOOST label is blue while the other labels are grey.
+- F11 (cold) The speed "118" looks loosely spaced and is smaller than the gear.
+- F12 (cold) The gear "N" is greyer than the numbered gears.
+- F13 (director, ux, scout, artist, cold) The dash reads as today's DDU 10 page, with nothing beyond current hardware.
+- F14 (director, ux) The recreation is part for part, with like-for-like data swaps and none of the brief's own ideas.
+- F15 (director) The closest rejected pattern is "flat modern widgets / straight factory" (the director's TV2).
+- F16 (director, scout, cold) The shift lamp is near white, while RESEARCH row 12 says "matched".
+- F17 (director, scout) The pattern-setter departs from its family spec and from the 3B line.
+- F18 (scout) The reference's footed "1" and tight units are neither matched nor logged.
+- F19 (scout) There is no sibling-uniqueness record. Where: `RESEARCH.md` has no sibling section; only change K mentions "sibling dashes". [checker C25]
+- F20 (director, ux, scout, artist, cold) The housing rim is a bright static line over the 0.20 cap, and it reads polished, not satin.
+- F21 (director, ux, artist, cold) The housing body and side wall do not read; only the rim line reads as hardware.
+- F22 (director, ux, artist, cold) The unlit lenses are flat grey pills with no key-side highlight.
+- F23 (artist) The lit LEDs are vector fills with an even 1 px ink rim all round, not a key-side highlight.
+- F24 (director, ux, scout, artist) Bloom leaves the housing and the envelope plus 40 px, above the brow.
+- F25 (director) A hard-edged faint rectangle sits in the housing's left border in all four states.
+- F26 (director, cold) The horizon bars are flat navy gradient boxes at the static cap.
+- F27 (checker, from the static list that the ux and artist seats cited) The rpm figure's last digit is a white "0" that is always lit, and the G figure's decimal point is fixed.
+- F28 (director, ux) The rev band keeps its limiter ink after the upshift, at 74 to 75% rpm.
+- F29 (ux) The brow LEDs go out one frame late after the upshift.
+- F30 (ux) The strobe starts at the shift point, not at the limiter as `spec.md:10` says.
+- F31 (director, scout) `RESEARCH.md` records no five-golden inspection.
+- F32 (scout) The match table gives measured render values only for rows 2 to 4.
+- F33 (scout) The rev band's ink state over the shift point is not logged as a change.
+- F34 (scout) The 0.75 start of the first LED is not explained in `RESEARCH.md`.
+- F35 (scout) There is no unit test for extreme cars. Where: the module's tests use only 8000 and 9000 rpm limiters (`mod.rs:2152`, `mod.rs:2547-2616`). `scale_top` clamps at 20 thousand (`mod.rs:1082`). [checker C27]
+- F36 (artist) There is no prebuild inventory. Where: there is no `assets/clusters/bosch_ddu/prebuild/` folder, `program/phases/07-cluster-factory/PREBUILD.md` does not name BoschDdu, and `RESEARCH.md` has no reuse section. [checker C29]
+- F37 (artist) The recipe writes its own bpy materials. Where: `BPY_MATERIALS` (`bosch_ddu.rs:197`) is injected into the hero script with `replacen` (`bosch_ddu.rs:586`). `mat_ddu_glass` (`bosch_ddu.rs:237`) sits beside the cookbook's `mat_glass`…
+- F38 (artist) The departures from the hero library are not recorded.
+- F39 (artist) The housing masters are not 4K. Where: the local Drive copies `D:\FH6\dashes\bosch_ddu\masters\google-drive\hero_bosch_ddu_housing\beauty_0.png` to `beauty_2.png` are 1760x1120. [checker C34]
+- F40 (artist) `ASSETS.md` names the master folder two ways and ends with a stray log line.
+
+- Done when: every item is ticked on issue #101, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF BoschDdu: yes` on the issue (or the remaining no's).
 - Done: no
