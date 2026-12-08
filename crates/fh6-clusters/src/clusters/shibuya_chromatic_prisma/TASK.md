@@ -60,6 +60,7 @@ Replace the scaffold with a first module: the prism through `OpticalGlass` in th
 
 ### 9. Step 6: build
 Finish the cluster: the slip-turned prism, the fan length and opening from rpm against the ruler, the four tyre beams from combined slip, the mirror from puddle flags and surface rumble, the strip, the signature moments (fan steady at the ruler's end; experimentum crucis on a gear change; spin-out blackout as an event). Keep `update()` and `draw()` allocation-free.
+- Left from the board for the build (orch-reviewers v1r6 re-check and orch-liquid-glass round 7, 2026-12-08): (1) the rpm ruler arcs must visibly shift where they pass under the right bevel (real `OpticalGlass` refraction over the reticle); (2) the bloom is a flat stand-in on the board: use the kit's Gaussian bloom per band hue; (3) gear "10" does not fit the prism at cap 180: Saira Condensed 800 "10" is 206 px wide against 129 px between the faces at the cap top (y −90, 24 px clearance), so it needs cap about 122 or a lower gear; decide at the direction check.
 - Done when: every part of the board is drawn from live telemetry and the sequence shows both signature moments.
 - Done: no
 
