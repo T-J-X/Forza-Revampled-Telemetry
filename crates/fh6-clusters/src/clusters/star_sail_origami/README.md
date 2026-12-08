@@ -25,3 +25,14 @@ Master file page `07 · StarSailOrigami` (`0b0f2908-51fb-80d7-8009-10e702043b82`
 Cockpit: `R1_A_idle_folded` `0b0f2908-51fb-80d7-8009-10e70af4945e`, `R1_B_corner_parallax` `0b0f2908-51fb-80d7-8009-10e70b57dd8d`, `R1_C_shift_glint` `0b0f2908-51fb-80d7-8009-10e711851ab3`, `R1_D_limiter_lock` `0b0f2908-51fb-80d7-8009-10e711f18b07`.
 Hood: `R1H_A_idle_folded` `0b0f2908-51fb-80d7-8009-10e717f213f2`, `R1H_B_corner_parallax` `0b0f2908-51fb-80d7-8009-10e71856738d`, `R1H_C_shift_glint` `0b0f2908-51fb-80d7-8009-10e718b5b8a0`, `R1H_D_limiter_lock` `0b0f2908-51fb-80d7-8009-10e71916a769`.
 Parallax proof: `R1_parallax_pair.png` (rest, 3° tilt, onion skin). Review request: `D:/FH6/orchestrators/reviewers/requests/20261208-1646_StarSailOrigami_board.md`; findings land in `D:/FH6/orchestrators/reviewers/out/StarSailOrigami/`.
+
+Round 2 (2026-12-09, from the R1 findings of orch-reviewers), same page, from y 2500.
+- Changes:
+  - The sail roots pass behind the capsule, which magnifies them 1.18×. The parallax pair is drawn at 8° of head tilt.
+  - The locked slab is #5A5A5A (0.10) and the rims are under 0.20.
+  - Facets are 0.02 + 0.12·E. The pods are 28 px at 85%.
+  - There is no idle sparkle.
+  - On the hood every element is 40 px or more inside the envelope.
+- Cockpit: `R2_A_idle_folded` `1333e8eb-f022-8056-8009-114861473ffd`, `R2_B_corner_parallax` `1333e8eb-f022-8056-8009-114861e1003c`, `R2_C_shift_glint` `1333e8eb-f022-8056-8009-1148625c20ee`, `R2_D_limiter_lock` `1333e8eb-f022-8056-8009-114862c88e72`, `R2_B_rest` `1333e8eb-f022-8056-8009-1148633d2dc6`.
+- Hood: `R2H_A_idle_folded` `1333e8eb-f022-8056-8009-114863bd3525`, `R2H_B_corner_parallax` `1333e8eb-f022-8056-8009-11486423d709`, `R2H_C_shift_glint` `1333e8eb-f022-8056-8009-114864a6d4b2`, `R2H_D_limiter_lock` `1333e8eb-f022-8056-8009-1148651308fb`, `R2H_B_rest` `1333e8eb-f022-8056-8009-11486581f1c2`.
+- Files: `D:\FH6\dashes\star_sail_origami\boards\R2\`, with the full 4K frames in `frames\`.
