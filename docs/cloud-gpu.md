@@ -1,5 +1,7 @@
 # The cloud GPU lane
 
+> **Closed on 2026-12-08.** TJX: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out". Every asset-forge ComfyUI and Blender job now runs on the PC's card under `gpu.lock`, without `--lane cloud` (AGENTS.md rule 15, `SKILLS.md` section 5). Never use `--lane cloud`, `asset-forge cloud up` or `cloud cpu up`, the cloud lanes of `gpu-lock`, or the Runpod plugin or MCP tools to start anything; `lane.json` has `budget_usd: 0`, so asset-forge refuses a cloud job. This page stays as the record of how the lane worked.
+
 A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export` and the live bench (TJX, 2026-11-27: cloud first). The image goldens are written and checked on lavapipe in WSL on the PC only (`goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe here"), never on a pod or the card. TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
 
 ## In one minute

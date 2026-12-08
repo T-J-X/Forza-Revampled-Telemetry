@@ -109,6 +109,23 @@ $VR key                                                                  # the r
 
 Pick a seed whose folder `mockups/blind/<n>/` does not exist yet (threads share `mockups/`; the tool refuses a folder that holds anything) and record it. It writes `mockups/blind/<n>/glance_01.png` to `glance_08.png` (full frames at 1430x804, the logo zone black) and the key to `mockups/$N/review/blind_key_<n>.txt`; the blind folder never names the dash, and the tool refuses a key inside it. Take the logo zone from your `Geom` table (Liquid Glass: centre (466, 100), 240x48) and check the mask on a `crop --mask` first. Give the reader only the image paths (see method.md, "The cold-reviewer packet"). `key` prints the gear, speed and rpm of all 60 frames and the four states, with the rpm as a share of the 8700 rpm limiter and its zone (low below 50%, mid below 80%, high below 97%, limiter above). The key holds no shift-light state: check the reader's answer on the lights against what that frame shows.
 
+## Boards drawn offline
+
+```bash
+$VR render-svg D:/FH6/dashes/gt3_rs_apogee/boards/r2_cockpit.svg --guide                  # beside the review outputs
+$VR render-svg r2_cockpit.svg r2_hood.svg --guide --dash gt3_rs_apogee                    # into D:\FH6\dashes\gt3_rs_apogee\boards\
+$VR render-svg r2_cockpit.svg --background none --out D:/FH6/dashes/gt3_rs_apogee/boards/r2_layer.png   # keep transparency
+```
+
+Draws an SVG board to a 3840x2160 PNG on the CPU (resvg), with every font in `assets/fonts/` (101 OFL files) and any `--fonts DIR` you add: no browser, no Penpot writer tab (about 1 GB of RAM each) and no GPU lock, so a board can be drafted and iterated while the card is busy with ComfyUI or Blender. Penpot stays the design file: the reviewed final goes there (TJX, 2026-11-28: board first, then code).
+
+- Write the SVG at `width="3840" height="2160"` in frame pixels, so its numbers are the `Geom` table's; another size is scaled to fit and centred, with a note when the aspect differs. `--size WxH` draws at another size.
+- The background is OLED black unless `--background #RRGGBB` or `none` (transparent, straight alpha) says otherwise.
+- `--guide` also writes `<board>_guide.png`: the cockpit `[3]` envelope 1440x560 from (1200, 1515) with its anchor (1920, 1835), and the hood `[4]` envelope 1760x400 from (1040, 1540) with its anchor (1920, 1760), read from `data/design_tokens.json` (CATALOG.md, "Design boards").
+- `--dash <snake_name>` writes into `<root>\dashes\<snake_name>\boards\` (root: `--root`, else the `FH6_ROOT` variable, else `D:\FH6`); the dash's folder must exist, so a misspelt name fails instead of making a stray folder. Without it, `--out FILE.png|DIR` or the usual review folder.
+- It warns about every `font-family` the pack does not hold (that text is drawn in a fallback face), and about raster `<image>` elements (PNG, JPEG, GIF, WebP), which this build of resvg does not draw; nested SVG images are drawn.
+- Then review the PNG like any render: `tiles`, `glance` with your zones, `sheet` against the before board or the reference, `diff --fit --straight` against a Penpot export.
+
 ## Screenshots for progress posts
 
 ```bash
