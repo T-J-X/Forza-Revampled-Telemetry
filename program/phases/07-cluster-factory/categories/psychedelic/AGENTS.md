@@ -25,7 +25,7 @@ All eight are `concept` targets. Design Council 3C (sci-fi, retro, synthwave and
 - **Design director (3C):** the figure is the hero and reads at a glance; no shared skeleton; colour only from the model; the board is richer than or equal to the render.
 - **HMI/UX lead:** gear, speed and the rpm reading are exact and glanceable inside the figure; still at idle; limiter strobes only the shift lights; OLED static-ink limits on rims and scales.
 - **Research scout:** RESEARCH.md facts labelled Cited / Computed / Our reading; the maths row's test values recomputed; reference images listed in `D:\FH6\dashes\<snake>\references\SOURCES.md`.
-- **Technical artist:** materials read at full frame, not only at 2x (KineticLiquidMetal's v3 panel: grain and film invisible); ComfyUI then Blender on the cloud lane; no baked asset draws the figure.
+- **Technical artist:** materials read at full frame, not only at 2x (KineticLiquidMetal's v3 panel: grain and film invisible); ComfyUI then Blender on the local card (Runpod closed, TJX 2026-12-08); no baked asset draws the figure.
 - **Rust systems lead:** the figure computed by route (a)–(c) of "What the kit can draw today"; no per-frame allocation; 0.5 ms GPU per cluster, 0.3 ms CPU share.
 - **QA:** unit tests assert the maths row's last column without a GPU; goldens on WSL lavapipe; dash_gates; the six-lead panel and its checker before merge.
 
