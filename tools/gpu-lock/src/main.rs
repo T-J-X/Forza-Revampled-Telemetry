@@ -47,8 +47,8 @@ gpu-lock: the first-come-first-served queue for the GPU, Penpot and build lock f
       Who holds each lock file, and who waits, in order.
 
 The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to five pods with
-two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the eight
-local Penpot MCP copies (penpot-1.lock to penpot-8.lock: slot n is the MCP server penpot-n;
+two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
+local Penpot MCP copies (penpot-1.lock to penpot-10.lock: slot n is the MCP server penpot-n;
 docs/design/PENPOT.md); the build lane is three cargo builds at a time (build-1.lock to
 build-3.lock), so that the threads' compiles do not run the PC out of memory:
   gpu-lock run --lane build --thread <name> --job <what> -- cargo test -p <crate>
