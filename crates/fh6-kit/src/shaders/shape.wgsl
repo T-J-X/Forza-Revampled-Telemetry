@@ -63,6 +63,10 @@ struct Globals {
     world_valid: f32,
     world_origin: vec2<f32>,
     world_size: vec2<f32>,
+    // Where the backdrop's mips hold the plane a glass layer mirrors (work pixels): its optical
+    // glass and 256 px round it (renderer.rs `mirror_region`).
+    mirror_min: vec2<f32>,
+    mirror_max: vec2<f32>,
 };
 
 struct Paint {
@@ -945,6 +949,47 @@ fn brushed_dg(p: vec2<f32>, rot: vec4<f32>, n: vec3<f32>, l: vec3<f32>, hv: vec3
     return d / (1.0 + lam_l + lam_v);
 }
 
+// Section 7, the plane under the piece: how far out (device pixels) the view ray mirrored at
+// inset `s` (local units) meets the plane, D = (h + b) px |r_xy| / -r_z, on the profile of
+// section 2 with rise `rise`, bevel `bevel`, base `base` and exponent `k` (no waves; optics.rs
+// `plane_reach`). 0 at the rim. Inside 45 deg, where -r_z reaches 0, -r_z is held at 1e-3, so
+// the hit runs far off the drawn area instead of becoming infinite.
+fn plane_reach(s: f32, rise: f32, bevel: f32, base: f32, k: f32, px: f32) -> f32 {
+    let w = max(bevel, 1e-3);
+    let t = max(1.0 - clamp(s / w, 0.0, 1.0), 1e-6);
+    let lift = max(1.0 - pow(t, k), 1e-12);
+    let tilt = vec2<f32>(rise * pow(t, k - 1.0), w * pow(lift, 1.0 - 1.0 / k));
+    let n = tilt / max(length(tilt), 1e-12);
+    let down = max(1.0 - 2.0 * n.y * n.y, 1e-3);
+    return (rise * pow(lift, 1.0 / k) + base) * px * (2.0 * n.x * n.y) / down;
+}
+
+// Section 7, the plane under the piece: the backdrop averaged over a pixel's footprint there,
+// the parallelogram with edges `fa` and `fb` (device pixels) round `hit` (target pixels): one
+// anisotropic read of the backdrop's mip chain, which takes up to 16 trilinear samples along the
+// longer edge at the level the shorter edge needs (a hand-written loop of taps cost more, and its
+// registers slowed every shape the shader draws). Nothing is drawn outside the work rectangle, so
+// a hit there reads zero. The mips hold only the layer's glass and 256 px round it
+// (`g.mirror_min`, `g.mirror_max`, with a margin for the footprint): a hit further out reads the
+// region's nearest edge, which only the sliver of a bevel just past 45 deg reaches, where a pixel
+// mirrors hundreds of pixels. There each edge is capped at 256 px and the shorter at 16 px, so
+// the read stays on the chain's five levels with no gaps between its samples: the 256 px round
+// the hit stand for the rest of the strip.
+fn plane_filtered(hit: vec2<f32>, fa: vec2<f32>, fb: vec2<f32>) -> vec4<f32> {
+    let at = hit - g.work_origin;
+    if (any(at < vec2<f32>(0.0)) || any(at > g.work_size)) {
+        return vec4<f32>(0.0);
+    }
+    let c = clamp(at, g.mirror_min, max(g.mirror_max, g.mirror_min));
+    let la = length(fa);
+    let lb = length(fb);
+    let ca = min(la, select(256.0, 16.0, la < lb));
+    let cb = min(lb, select(256.0, 16.0, lb <= la));
+    let ga = fa * (ca / max(la, 1e-6));
+    let gb = fb * (cb / max(lb, 1e-6));
+    return textureSampleGrad(backdrop, samp_aniso, c / g.cap_size, ga / g.cap_size, gb / g.cap_size);
+}
+
 fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) -> vec4<f32> {
     let pa = paints[in.ids.y];
     let px = max(in.xlate.z, 1e-6);
@@ -1183,8 +1228,29 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         let below = smoothstep(0.0, 0.05, -r.z);
         var ground = vec3<f32>(0.0);
         if (below > 0.0 && g.backdrop_valid > 0.5) {
-            let far = depth / max(-r.z, 0.25);
-            ground = shown(textureSampleLevel(backdrop, samp, backdrop_uv(wp + r.xy * far * px), 0.0));
+            // Section 7, the plane under the piece: the mirrored ray meets it at
+            // wp + (h + b) px q, q = r_xy / -r_z, and one pixel mirrors the strip of the plane
+            // its footprint sweeps there, tens of pixels long on a rounded edge. The plane is
+            // averaged over that footprint, never point-sampled: across the slope the hit moves
+            // by D(s + 1/2) - D(s - 1/2) - 1 (a finite difference: dD/ds is unbounded at the
+            // rim), along the outline by the step plus (h + b) px dq, dq = dr_xy / -r_z +
+            // q dr_z / -r_z.
+            let down = max(-r.z, 1e-3);
+            let q = r.xy / down;
+            let depth_px = depth * px;
+            var across = vec2<f32>(1.0, 0.0);
+            var along = vec2<f32>(0.0, 1.0);
+            if (big_g > 1e-9) {
+                let downhill = -vec2<f32>(rot.x * gq.x + rot.z * gq.y, rot.y * gq.x + rot.w * gq.y) / big_g;
+                let s = -f0.x;
+                let rise = f0.y * grown;
+                let base = f0.w * grown;
+                let sweep = plane_reach(s + 0.5 * one_px, rise, f0.z, base, k, px)
+                    - plane_reach(max(s - 0.5 * one_px, 0.0), rise, f0.z, base, k, px);
+                across = downhill * (sweep - 1.0);
+                along = vec2<f32>(-downhill.y, downhill.x) + depth_px * (dr_c.xy + q * dr_c.z) / down;
+            }
+            ground = shown(plane_filtered(wp + depth_px * q, across, along));
         }
         env = mix(env, ground, below);
     }
