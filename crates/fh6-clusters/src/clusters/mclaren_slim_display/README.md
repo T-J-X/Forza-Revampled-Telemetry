@@ -41,3 +41,4 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster MclarenSlimDisplay 
   - The fold animation between the two views is not drawn: its hinge, direction and timing are still unknown (RESEARCH §11.7).
   - The Comfort, Sport and Track looks are not seen in any photo; one look is drawn.
   - The orange cockpit gear sits right at 7:1.
+- Penpot page `07 · MclarenSlimDisplay` (`38e3645b-0ebb-80a7-8009-10f1217f55a6`). The image shapes: cockpit `01` `38e3645b-0ebb-80a7-8009-10f12e6e7b06`, `02` `…10f12fb128da`, `03` `…10f131112f17`, `04` `…10f132fef221`; hood `01` `…10f134021b70`, `02` `…10f135061ea0`, `03` `…10f1362ea72f`, `04` `…10f13741ff5d`.
