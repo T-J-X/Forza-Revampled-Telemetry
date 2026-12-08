@@ -21,12 +21,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Step 1: check and extend the pre-research
 Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Check on Dunham's fig. 2 where Circle Limit IV is centred (B6); open the Circle Limit II and III records; read Coxeter's papers directly if reachable; settle the slide direction against the `Signals` sign of g_lat. Add the five-golden notes, the DGM15 pre-flight charts (edge counts per gear under the 3.2 cut and the 6 px cut, rim shimmer, GPU budget) and confirm the sibling check (`FaradayMandala`, `KaleidoscopeMirror`).
 - Done when: `RESEARCH.md` has the confirmed benchmark, charts, golden notes and sibling check with sources.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" re-runs the tiling maths and the five-golden notes, with sources)
 
 ### 2. Step 1b: reuse gate
 KPR1 to KPR5 in `RESEARCH.md`: `disc_rim_ring_400`, `etched_glass_grain`, `Shape::Arc` and `Shape::Line`, `ShiftLights`, `tach` arc, `TabularSpeed`, `HeroGear`, `label`. Send the two LIBRARY GAP lines to the coordinator.
 - Done when: the inventory is recorded.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 3. Step 2: Penpot board
 Create `07 · HyperbolicTiles`: two Ø400 discs at (±430, −20) (Poincaré left, Klein right), the gear (Exo 2 800, cap 170) at (0, −70), ten lamps at y −296 (760×28), speed (Exo 2 300, cap 96) at (0, +110), mirrored 270° rim arcs with numerals on the left disc, a model label under each disc; both discs at rest, 0.5 g, 1 g and the 1.8 limit in fourth gear ({6,4}); four states. Decide RESEARCH.md §9: cut radius (3.2 or the 6 px cut per gear), shared tiles with Poincaré-size alpha, slide direction, colouring and re-centring, hypercycle bow and figure-ground fills, EV tiling. Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\hyperbolic_tiles\boards\`.
