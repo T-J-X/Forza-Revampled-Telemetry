@@ -89,6 +89,13 @@ struct Globals {
     /// max): its optical glass and `MIRROR_REACH` round it (`backdrop_mips`).
     mirror_min: [f32; 2],
     mirror_max: [f32; 2],
+    /// The share of the captured game's light that reaches the screen where nothing of ours
+    /// covers it: the black underlay's transmission (`Kit::set_underlay`), decoded, because the
+    /// compositor blends in encoded space. Glass that bends the game shows it at this gain, so a
+    /// lens over a dimmed game is no brighter than the game around it.
+    world_gain: f32,
+    /// Padding to 16 bytes.
+    pad: [f32; 3],
 }
 
 #[repr(C)]
@@ -1522,6 +1529,8 @@ impl Renderer {
             world_size: [world_rect.width().max(1.0), world_rect.height().max(1.0)],
             mirror_min: [0.0; 2],
             mirror_max: [0.0; 2],
+            world_gain: crate::color::srgb_to_linear(1.0 - self.underlay),
+            pad: [0.0; 3],
         };
         self.globals.clear();
         self.post.clear();

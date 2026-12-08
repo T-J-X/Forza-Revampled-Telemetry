@@ -38,6 +38,12 @@ pub struct OsdAnim {
     pub echo_lift: Spring,
     /// The focused piece's extra inner light while a value changes (0 at rest, 1 lit).
     pub energy: Spring,
+    /// The platter's light breathing with the live dyno: the live cluster's rpm fraction on a
+    /// spring, so the menu is visibly lit by the car (TJX 2026-12-08, TV4). 0 with calm motion.
+    pub breath: Spring,
+    /// How far the platter's light has turned to the shift-light colour: 1 past the shift point
+    /// (on a spring, never a strobe), 0 below it and with calm motion.
+    pub shift_tint: Spring,
     /// Seconds the inner light stays up after the last value change.
     energised: f32,
     /// The scroll bar's opacity: up while the rows scroll and briefly on open, else hidden.
@@ -72,8 +78,13 @@ pub struct AnimTargets {
     pub scroll: f32,
     /// The focus echo's lift (1 on a camera row, else 0).
     pub echo_lift: f32,
-    /// Calm motion (`ReducedFlash`): no stretch and no energise light.
+    /// Calm motion (`ReducedFlash`): no stretch, no energise light and no breathing.
     pub calm: bool,
+    /// The live cluster's rpm as a fraction of the limiter (0..1), which the platter's light
+    /// breathes with.
+    pub rev: f32,
+    /// The live cluster is at or past its shift point.
+    pub at_shift: bool,
 }
 
 /// The springs for one pair of edges: the leading one, the trailing one, and calm motion.
@@ -117,6 +128,8 @@ impl OsdAnim {
             tab_fade: Tween::new(tokens.durations.crossfade.max(0.05)),
             echo_lift: Spring::new(s.default, 0.0),
             energy: Spring::new(s.default, 0.0),
+            breath: Spring::new(s.default, 0.0),
+            shift_tint: Spring::new(s.default, 0.0),
             energised: 0.0,
             scrollbar: Spring::new(s.default, 0.0),
             scrolled: 0.0,
@@ -213,6 +226,14 @@ impl OsdAnim {
         let lit = self.energised > 0.0 && !to.calm;
         self.energised = (self.energised - dt).max(0.0);
         self.energy.update(if lit { 1.0 } else { 0.0 }, dt);
+        let rev = if to.calm || !to.rev.is_finite() {
+            0.0
+        } else {
+            to.rev.clamp(0.0, 1.0)
+        };
+        self.breath.update(rev, dt);
+        let tint = if to.at_shift && !to.calm { 1.0 } else { 0.0 };
+        self.shift_tint.update(tint, dt);
         self.t += dt;
     }
 
@@ -347,5 +368,39 @@ mod tests {
         to.focus_bot = 1016.0;
         a.update(&to, 1.0 / 60.0);
         assert!(a.focus_top.value() < 899.0, "travels: {}", a.focus_top.value());
+    }
+
+    #[test]
+    fn the_platter_light_breathes_with_the_revs_without_strobing() {
+        let mut a = OsdAnim::new(&Tokens::default());
+        let mut to = targets(0.0);
+        a.settle(&to);
+        assert!(a.breath.value().abs() < 1e-3, "at rest with no revs");
+        // The dyno at the limiter, bouncing a few percent at 10 Hz: the light holds high and
+        // steady rather than following the bounce.
+        to.at_shift = true;
+        let mut lo = f32::MAX;
+        let mut hi = f32::MIN;
+        for frame in 0..180 {
+            to.rev = if (frame / 3) % 2 == 0 { 1.0 } else { 0.95 };
+            a.update(&to, 1.0 / 60.0);
+            if frame > 90 {
+                lo = lo.min(a.breath.value());
+                hi = hi.max(a.breath.value());
+            }
+        }
+        assert!(lo > 0.9, "lit by the revs: {lo}");
+        assert!(hi - lo < 0.04, "no flicker with the bounce: {}", hi - lo);
+        assert!(a.shift_tint.value() > 0.95, "in the shift colour at the limiter");
+        // Calm motion: no breathing and no tint.
+        to.calm = true;
+        a.settle(&to);
+        assert!(a.breath.value().abs() < 1e-3 && a.shift_tint.value().abs() < 1e-3);
+        // A broken rpm never lights it.
+        to.calm = false;
+        to.rev = f32::NAN;
+        to.at_shift = false;
+        a.settle(&to);
+        assert!(a.breath.value().abs() < 1e-3);
     }
 }

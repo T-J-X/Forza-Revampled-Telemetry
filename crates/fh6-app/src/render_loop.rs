@@ -451,6 +451,8 @@ struct Loop {
     last_update: Instant,
     refraction: Option<RefractionSource>,
     refraction_retry: Instant,
+    /// The running capture covers the OSD's glass as well as the cluster.
+    refraction_for_osd: bool,
     /// `ClusterFont` resolved against the loaded faces.
     font_override: Option<FontId>,
     /// How many kits this loop has had: one at start-up and one more after each lost device.
@@ -731,8 +733,10 @@ impl Loop {
         );
     }
 
-    /// Starts, polls or stops the optional refraction capture (`"GlassRefraction": true`).
-    fn update_refraction(&mut self, cfg: &AppConfig, layout: &Layout, game_process: &str) {
+    /// Starts, polls or stops the optional refraction capture (`"GlassRefraction": true`). It
+    /// covers the cluster, and while the OSD is open (`osd` is its frame) the OSD's glass too,
+    /// which then bends the paused game; the capture restarts when that region changes.
+    fn update_refraction(&mut self, cfg: &AppConfig, layout: &Layout, game_process: &str, osd: Option<Frame>) {
         let on = cfg.glass_refraction;
         let Some(gpu) = self.gpu.as_mut() else { return };
         let Some(kit) = gpu.kit.as_mut() else { return };
@@ -743,18 +747,31 @@ impl Loop {
             }
             return;
         }
+        let (w, h) = (self.size.0 as f32, self.size.1 as f32);
+        let cluster = layout.transform().apply_rect(&layout.envelope.expand(48.0));
+        let wanted = osd
+            .map_or(cluster, |frame| {
+                // The cluster glides left into the live zone while the OSD is open: the region
+                // reaches the screen's left edge at the cluster's height, so it never leaves it.
+                let live_zone = fh6_kit::Rect::from_xywh(0.0, cluster.min.y, 1.0, cluster.height());
+                cluster.union(&live_zone).union(&fh6_osd::draw::glass_bounds(frame))
+            })
+            .intersect(&fh6_kit::Rect::from_xywh(0.0, 0.0, w, h));
+        // The OSD opening or closing moves the region: start again at once on the new one. The
+        // cluster's own glide inside the OSD stays within the union, so it does not restart.
+        if self.refraction.is_some() && osd.is_some() != self.refraction_for_osd {
+            self.refraction = None;
+            kit.set_refraction_source(None);
+            self.refraction_retry = Instant::now();
+        }
         if self.refraction.is_none() {
             let now = Instant::now();
             if now < self.refraction_retry {
                 return;
             }
             self.refraction_retry = now + RETRY;
-            let (w, h) = (self.size.0 as f32, self.size.1 as f32);
-            let rect = layout
-                .transform()
-                .apply_rect(&layout.envelope.expand(48.0))
-                .intersect(&fh6_kit::Rect::from_xywh(0.0, 0.0, w, h));
-            self.refraction = RefractionSource::start(game_process, rect);
+            self.refraction = RefractionSource::start(game_process, wanted);
+            self.refraction_for_osd = osd.is_some();
         }
         if let Some(src) = self.refraction.as_mut() {
             match src.poll(&gpu.ctx.device, &gpu.ctx.queue) {
@@ -815,7 +832,7 @@ impl Loop {
         // The OSD dims the game through the kit's underlay (free in the resolve); a hide frame
         // and the normal dash have none.
         kit.set_underlay(match osd {
-            Some(o) if draw => fh6_osd::draw::underlay(o.host.anim.open.progress()),
+            Some(o) if draw => o.host.underlay(o.now, o.cfg),
             _ => 0.0,
         });
         // Under the live cluster while the OSD is open: the real dash blocker while a blocker
@@ -831,8 +848,10 @@ impl Loop {
             _ => fh6_osd::draw::Pools::NONE,
         };
         kit.set_pools(pools.as_slice());
-        // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none.
-        kit.set_bloom(!is_dimmed(fade.care.dim));
+        // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none: the dash's idle
+        // dim or the open OSD's.
+        let osd_dim = osd.map_or(1.0, |o| o.host.idle_dim(o.now, o.cfg));
+        kit.set_bloom(!is_dimmed(fade.care.dim) && !is_dimmed(osd_dim));
         {
             let mut p = kit.begin_frame(layout);
             if draw {
@@ -1015,6 +1034,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         last_update: Instant::now(),
         refraction: None,
         refraction_retry: Instant::now(),
+        refraction_for_osd: false,
         font_override: None,
         kits: 0,
     };
@@ -1216,7 +1236,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         lp.ensure_cluster(&cfg, view);
         lp.ensure_palette(&cfg, data.car_ordinal);
         lp.poll_logos();
-        lp.update_refraction(&cfg, &layout, &game_process);
+        lp.update_refraction(&cfg, &layout, &game_process, osd_open.then_some(osd_frame));
         let update_dt = (build_start - lp.last_update).as_secs_f32().min(MAX_DT);
         lp.last_update = build_start;
         let signals = lp.smoother.update(data, &cfg, &lp.resources.tokens, update_dt);
