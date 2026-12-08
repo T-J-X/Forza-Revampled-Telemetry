@@ -19,3 +19,40 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters amg_mbux_classic
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxClassic --stats
 ```
 `preview-export --cluster` writes `mockups/AmgMbuxClassic/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot board (drawn ahead by orch-supercar, 2026-12-08)
+- Round v1, direction "Lit Sector" of `RESEARCH.md` §11.6, laid out from its proposed zone table. The renders are in `D:\FH6\dashes\amg_mbux_classic\boards\v1\`:
+  - the four states at 4K and their cockpit crops;
+  - `sheet_v1_cockpit.png`;
+  - `sheet_real_board_swap.png`: the real CLE 53 Classic, this board, and the same state with blue needles as the palette-swap check;
+  - the glance and static checks in `self_check\`;
+  - the generator, `gen_v1.mjs.txt` (SVG rendered by headless Chrome with the repo's OFL fonts).
+- Penpot page `07 · AmgMbuxClassic`: placed when the PC has more than 2 GB of free RAM (it had 1.4 GB on 2026-12-08); the page and shape ids follow here.
+- Layout (4K px):
+  - **Dials:** two Ø468 dials centred at (1465, 1795) and (2375, 1795), with no hub and no bezel. The ring is 3 px at 0.20 luminance (#767B84). Majors are doubled hairlines, minors single. A hairline fan (every 2.5°, r 120 to 216) is lit red from 0 to the needle, and the ring is lit red from 0 to the needle.
+  - **Needle:** a red light needle from the ring to r 56, white-hot for its outer 40 px, with a star flare at the ring.
+  - **Speedometer:** mph, linear from 0 to 220 by 20 over 265°, as photo 01's mph face. A run-out tick in `primary` marks where this gear meets the limiter.
+  - **Rev counter:** 0 to 9 ×1000 over 260°, with a red area from the limiter to the end of the scale.
+  - **Numerals:** Saira italic at r 172. The nearest one or two to the needle light up (white, weight 560, 42 px); the rest are static at 0.19.
+- Centre column:
+  - **Upshift bar:** 12 cells, 560×18 at y 1518, outside-in, the only strobe. It is flagged keep-or-drop: no photo of the real Classic shows one.
+  - **Speed:** Saira 300 italic, cap about 84, at y 1592, with the real top-centre hairlines and "mph".
+  - **Gear:** one Saira Condensed 800 numeral, cap 150, centred at y 1756, with a dimmed amber `M` tag. There is no rolling strip, which the merged Supersport owns.
+  - **Centre content:** "Engine data", with torque (derived from power and rpm) and power, each with a bar.
+- Shared horizon:
+  - One full-width sky, ridge and dotted floor between and behind both dials, seen through their tinted faces.
+  - Dim at rest and rising with speed (live), so the static cap holds where the real display is bright.
+- Bottom of the dials and status row:
+  - A fuel arc with TRIP under the left dial; a boost arc and value under the right dial.
+  - The status row: event time, a PARK lamp (only when parked), the class chip `A 800`, the `R N M` stack with the engaged letter large, and a dimmed `AWD` badge.
+  - The logo zone sits under the speedometer's centre, where the real wordmark sits.
+- Palette: the red default (`primary` #E3122E) for the needles, lit sectors, red area and run-out tick. The board also shows the blue needles to prove role binding.
+- Self-check (`self_check\`):
+  - Pass: gear 16.7:1, speed 8.9:1, lit numerals 6.1 to 7.5:1, engine values 6.7:1, TRIP 5.9:1, BOOST 5.4:1, event time 5.1:1, needle tip 5.2:1.
+  - Static p95 is 0.076, and static parts are dimmer than the live data: yes.
+  - Logged, not forced: static numerals read 1.4 to 1.6:1 at glance scale because they are held at the OLED static cap, as on Gt3RsApogee and AmgMbuxTrackPace. Only the numerals near the needle carry the reading.
+- Departures, to log in the handover:
+  - The real carousel art's `3 4 5` gear strip is given up for one numeral (sibling rule).
+  - The sky is dim at rest where the real one is bright (OLED static cap).
+  - Static numerals are dim, lit near the needle.
+  - Red is the default palette (DESIGN_BAR §2).
