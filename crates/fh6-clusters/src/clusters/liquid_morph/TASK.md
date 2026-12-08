@@ -20,12 +20,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Take frames of the WWDC25 323 morph and the 219 Dynamics chapter; look for a satellite-drop size ratio (Eggers and Villermaux §3.3); open de Gennes et al. chapter 2 for the puddle height; fetch the 13 references to `D:\FH6\dashes\liquid_morph\references\`; write the maths pre-flight (DGM15); record the five-golden notes and the sibling check against `LiquidGlass`, `VisionPetals` and `KineticLiquidMetal`.
 - Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 2. Run the reuse gate (step 1b)
 KPR1 to KPR5 in RESEARCH.md: `OpticalGlass`, `Shape::Blob`, `Outline::Capsule`, the springs and easing LUTs, `common::liquid`, the `liquid_glass` studio and panorama, the D: caustic and Young–Laplace masters (accept or reject each), and why `liquid_light.png` is not used.
 - Done when: the KPR answers are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 3. Draw the Penpot board (step 2)
 Page `07 · LiquidMorph`: the gear drop Ø250 at (0, −30) with Saira Condensed 700 cap 160; speed and power drops 280 × 150 at (±330, −30); ten drops Ø34 at 81 px pitch on y −292 and the 18 px, about 817 px thread; the 1100 × 36 channel at y +170 with etched ticks and labels; flat tops (bevel at most 36 px on the gear drop, 18 px on the others); the row as three bodies and as one; answers to RESEARCH.md §9; the four states.

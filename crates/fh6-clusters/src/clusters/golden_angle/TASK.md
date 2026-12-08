@@ -26,12 +26,12 @@ Open with `DASH GoldenAngle`, the task, the rule files and what done looks like;
 ### 2. Check and extend the research (step 1)
 Check every point of RESEARCH.md against its source; fetch the 13 references; confirm the g_lat sign on a right-hand corner; decide the gain (0.25°/g or 0.38°/g, §9 item 4) from it; write the DGM15 charts. Send the LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md carries each point confirmed or corrected, the sign result, the charts and the five-golden notes.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 3. Reuse gate (step 1b)
 Run KPR1–KPR5; vet `seed_bead_26` and `bead_inner_sparkle` at 1:1; record the reuse of the `liquid_glass` studio and the HakosukaS20 jewel lamps.
 - Done when: the answers and the vetting result are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 4. Penpot board (step 2)
 On `07 · GoldenAngle`: the field at rest, +0.557 g, −1.46 g and the curled ±1 g arms; braking and accelerating breath; the limiter with lit seeds in `shift`; the gear-change ring; the true-black core and pads; cockpit (1100 × 400) and hood (1500 × 300, core size decided). Pick how overlapping beads on rays draw (§9 item 5). Write the page and board IDs into README.md.
