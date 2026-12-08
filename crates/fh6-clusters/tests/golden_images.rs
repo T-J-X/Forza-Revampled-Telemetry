@@ -59,7 +59,7 @@ fn check(theme: ClusterTheme) {
             for (i, state) in STATES.iter().enumerate() {
                 let img = gpu.render_cluster_race(entry, view, i);
                 let name = format!("{theme}{suffix}_race_{}", state.name);
-                if let Some(f) = support::check_golden(&name, &img) {
+                if let Some(f) = support::check_golden(&name, &img, mode) {
                     failures.push(f);
                 }
             }
