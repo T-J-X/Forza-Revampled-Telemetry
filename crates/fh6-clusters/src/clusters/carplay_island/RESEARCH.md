@@ -315,3 +315,4 @@ Board round 3 (`07 · CarplayIsland`, ids in `README.md`) follows the real clust
 - The card does not overlap the dials, so depth is proven by parallax (dials 0, card 2, island 4 px per g) and by the island fusing down to the card on the limiter (idea L2), not by ghost dials under the card.
 - Limiter: gear white, arcs primary, the ten lamps strobe in the shift colour. Shift point: all ten lit and a chevron between the centre seats (idea L3).
 - Odometer replaced by TRIP (session distance; the packet has no odometer); fuel shown as the rim arc only, no range figure until a fuel model exists.
+- Round 5 (2026-12-08): the shift-point chevron of idea L3 is dropped (it hit the island's lip at 26 px); the ten lamps carry the shift point and the limiter is one fused bar with a near-white core, so the two states differ in form as well as colour. One key light for every glass piece: angle −135° + 16.7° per g of lateral G, in screen space.
