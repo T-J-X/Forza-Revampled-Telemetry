@@ -63,3 +63,9 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt3RsApogee --stats
     - The idle FDAI needle over the sky half (2.7:1). A thin rank-4 needle over a lit hemisphere; making it wider would turn it into a bar.
 - **Speed cap, reason corrected:** the round-2 re-check showed that the car's window does not limit the speed. The inner zone (R 160) cannot hold both the brief's gear cap (190) and speed cap (96). The gear keeps rank 1 at a cap of about 147, and the speed keeps a cap of about 81 in a navy window about 1.6 times the car's. Speed reads 14.0:1 at glance.
 - v4 image shapes on page `07 · Gt3RsApogee`: `01` `0b0f2908-51fb-80d7-8009-10e49192b3b8`, `02` `…10e49314f7e5`, `03` `…10e494b69f06`, `04` `…10e496213c2f` (named `v4 · <state>`, locked).
+- **Round v5 (2026-12-08, after the round-3 findings, `boards\v4\review_orch-reviewers\FINDINGS.md`):** renders and the generator are in `D:\FH6\dashes\gt3_rs_apogee\boards\v5\`. Image shapes on the page: `01` `75ca64ea-6610-80dd-8009-10f5a80642d9`, `02` `…10f5a92b0349`, `03` `…10f5aa39dd53`, `04` `…10f5ab4a2c12`. Changes:
+  - The numeral band is true black (#000000), as the review asked, so the 0.19 numerals sit on black.
+  - The dim 100-rpm yellow track is lowered to 34 % opacity. The static spots at 0.203 to 0.224, such as pixel (1678, 1838), are gone.
+  - The nose symbol is smaller, so the 04 ball centre is clearer.
+  - Self-check: static p95 is 0.187. The listed areas over the cap are gear glyphs that overlap between states, plus one 86 px antialiasing area at 0.202. On `visual-review glance` the static numeral still reads 2.2:1, because the glance blur averages a 44 px numeral with black. Unblurred, 0.188 on black is 4.75:1, the figure the review used.
+  - Still open: V15 (the car's brightest ring is its numerals on a lit bezel), and V17, TV1 to TV3 and TV6 (flat ring; the Blender plate is the asset step).
