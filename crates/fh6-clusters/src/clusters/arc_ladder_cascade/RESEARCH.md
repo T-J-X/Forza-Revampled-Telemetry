@@ -11,7 +11,7 @@ A `concept` dash names one real object for the visual review. **Ours is the ten-
 What makes it recognisable:
 - B1. **A ladder of identical stages, each a capacitor with a ball gap, and one tiny arc per gap all lit at once.** To the eye and the camera the erection is instantaneous (**Cited**, Commons; section 3 gives the real timing). So the visual signature is "every gap lit, in a line", not a travelling spark.
 - B2. **Polished spheres everywhere.** The gaps are pairs of metal balls; in a coaxial Marx "the double line of spheres in the middle are the spark gaps, all other spheres are to avoid corona discharge" (**Cited**, Wikipedia, Optimization figure). The brief's 1 px polished sphere rim on the discharge electrode is right; the gap ends should be balls too (departure 3).
-- B3. **Gaps aligned in one line facing each other**, so the UV from a firing gap lights the next ones and lowers their jitter: "the traditional Marx generator operating in air has all the gaps in a line" (**Cited**, Lux 1998; Wikipedia, Optimization). A horseshoe whose gaps all face the gear electrode keeps this line of sight (**Our reading**).
+- B3. **Gaps aligned in one line facing each other**, so the UV from a firing gap lights the next ones and lowers their jitter: "the traditional Marx generator operating in air has all the gaps in a line" (**Cited**, Lux 1998 only; Wikipedia, Optimization does not say this, it says only that gaps are placed close "for maximum UV light exchange"). A horseshoe whose gaps all face the gear electrode keeps this line of sight (**Our reading**).
 - B4. **A big main spark from the top stage to the load**, much longer and brighter than the gap arcs. In the dash the load is the gear electrode (brief).
 - B5. **Dark surroundings, light reflected faintly on the hardware.** "The light of the spark gaps firing is faintly visible reflected from the supporting equipment" (**Cited**, Commons). Good for OLED black: the arcs light the plates' rims, nothing else.
 
@@ -35,7 +35,7 @@ Hardware and hall look (secondary references, not the benchmark): the impulse vo
 | 12 | Sandia Z machine Marx bank (page figure) | not known | https://www.sandia.gov/z-machine/about-z/how-z-works/ |
 | 13 | Ionized-air glow: discharge in air, N2 and O2 spectra (page figures) | not known | https://en.wikipedia.org/wiki/Ionized-air_glow |
 
-Drive `references` folder: https://drive.google.com/drive/folders/1HN5b-xWnSmlmHBcC7dWyy-Z-y6OzP5LD (holds `SOURCES.md`; no image bytes were saved, the PC fetches the URLs above). The images were not viewed today: step 1 opens 1 to 3 and confirms the descriptions.
+Drive `references` folder: https://drive.google.com/drive/folders/1HN5b-xWnSmlmHBcC7dWyy-Z-y6OzP5LD (holds `SOURCES.md`; the 16 files, with hashes, are in `D:\FH6\dashes\arc_ladder_cascade\references\`, see section 11). The images were not viewed on 2026-11-28: step 1 opens 1 to 3 and confirms the descriptions.
 
 ## 3. How the real thing behaves, with motion notes
 
@@ -199,19 +199,19 @@ Light of discharges
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, Flash and telemetry, siblings), `CLUSTER_PROMPT.md` (the bar, asset rules), `docs/design/families/sci-fi.md`, `data/design_tokens.json` (motion.limiterStrobe, gearChange, ignitionSweep), `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-core/src/profiles.rs`, `data/car_profiles.json`, `crates/fh6-kit/src/cluster.rs`, PR #18 `PREBUILD.md`, sibling notes `solaris_warp_core`, `neural_cyber_synapse`, `aero_plasma_blade`, `eva_bio_sync` and `rattrapante_sector` `RESEARCH.md`.
 
-## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-08)
 
-**Partial, paused 2026-12-01 (pace rule).** Step 1 was started ahead of the dash thread by the orch-sci-fi conductor's research pass and stopped by the coordinator before it finished. Nothing was committed by that pass. Labels as in the header.
+**Status: complete (orch-sci-fi, 2026-12-08).** Step 1 was started 2026-12-01 by the orch-sci-fi conductor, paused by the pace rule, and finished 2026-12-08. Nothing here was committed by the research pass. Labels as in the header; all geometry below is **Computed** with `python3 -I` (sin and cos of the stated angles) and is **Our reading** as a design, open to the board.
 
 ### 11.1 Done, and what the build thread can skip
 
 | Item | State | The build thread |
 |---|---|---|
-| Fact check of sections 1, 3 and 4.1 (11.2) | partly done | skips the rows in 11.2; still checks Prestwich and Johnson (scanned PDF, no text layer here), Kuffel ch. 2, AiM and MoTeC primary manuals |
-| Reference photos on `D:\FH6\dashes\arc_ladder_cascade\references\` | 3 saved (`ref_01` Zap!, `ref_06`, `ref_08`) with `SOURCES.md`; 13 more listed there with checked URL, licence and author, not saved (Wikimedia HTTP 429) | fetches the 13 listed rows, one every 10 s or more |
-| 5-golden inspection | goldens viewed (LiquidGlass 03, PorscheAnalog 02, BoschDdu 03, Gt7HoodPro hood 03, RetroCyber 02); table not written | writes the take/avoid table |
-| Kit and prebuild reuse gate | not run | runs `KPR1` to `KPR5`. Seen so far: no `assets/clusters/arc_ladder_cascade/`; `D:\FH6\dashes\arc_ladder_cascade\` has empty `boards\` and `masters\`, four scaffold goldens in `renders\goldens-main\`, a `research\` copy of this file |
-| Board geometry, sibling separation | not done | does it |
+| Fact check of sections 1, 3 and 4.1 (11.2) | done as far as the sources allow | skips the rows in 11.2; still checks Prestwich and Johnson (scanned PDF, no text layer), Kuffel ch. 2, AiM and MoTeC primary manuals |
+| Reference photos in `D:\FH6\dashes\arc_ladder_cascade\references\` | all 16 on disk, valid headers, sizes and SHA-256 in `SOURCES.md` (the 13 once listed as missing had been saved on 2026-12-01 after the list was written; no fetch needed on 2026-12-08) | does not fetch anything; opens photos 1, 2, 3, 5, 16 and 17 for the gap balls and rungs |
+| 5-golden take/avoid table | done (11.4) | skips it |
+| Reuse gate KPR1 to KPR5 | done (11.5) | skips KPR1 to KPR3; KPR4 and KPR5 at the asset steps |
+| Board geometry and sibling separation | done (11.6, 11.7) | draws the board from 11.6 directly |
 
 ### 11.2 Fact check (2026-12-01)
 
@@ -238,8 +238,103 @@ Repo
 
 ### 11.3 Left to do
 
-1. Fetch the 13 listed photos (11.1).
-2. Write the 5-golden take/avoid table.
-3. Run `kit-and-prebuild-reuse-gate` (`KPR1` to `KPR5`).
-4. Board geometry: 220° horseshoe, 12 stages at radius 260, sphere at the gear, 36 px 15-pod strip, speed, 12-tick log, arc area under 3,000 px²; fit under y −320 and the 90 px gear clearance; sibling separation at thumbnail size.
-5. Fix B3's citation (Lux only) in section 1.
+Nothing from step 1 is left open. Questions for the board are in 11.8. Still for the build thread, from the fact check: read Prestwich and Johnson and Kuffel ch. 2 (erection time, 1.2/50 efficiency), the MoTeC and AiM manuals, and measure the Saira Condensed 800 digit advances with the font's own metrics (11.6 uses an estimate).
+
+### 11.4 Five-golden take/avoid table
+
+The five goldens were opened on 2026-12-08 (`tests/golden/images/`): LiquidGlass 03 redline, PorscheAnalog 02 mid cruise, BoschDdu 03 redline, Gt7HoodPro hood 03 redline, RetroCyber 02 mid cruise.
+
+| Golden | Take | Avoid |
+|---|---|---|
+| LiquidGlass 03 | Detached pieces on true black with wide black gaps; one round hero body round the gear with one lit rim; a thin rail whose bright head marks the live value; a pill-shaped shift row that reads as separate objects | Glass lenses, frosted or tinted panels and the pill capsules: ours is hairline hardware, not glass. No painted rim or sheen |
+| PorscheAnalog 02 | Hardware depth: polished sphere and metal ball ends with real highlights, period realism, the gear hero inside a ring | Dial faces, needles, lume and an enclosed round binnacle: we have no dial. No knurled bezel around the sphere |
+| BoschDdu 03 | Strict grid and tabular discipline; a strip of lens-capped LEDs on a hard rail, outside-in; the log row on a baseline; hierarchy gear then speed then the rest | Boxed race tiles, the tile frame and the busy side columns; the dash is not a tile grid |
+| Gt7HoodPro hood 03 | A dark-until-alert strip (dark below 0.75, then green, amber, red); thin keylines; hairlines only; no boxed plinth | The wide frameless bar and the plinth. Hood view is out of scope (cockpit only) |
+| RetroCyber 02 | Segment staircase read as a rev arc; phosphor glow tight and short; ghost segments at 7%; everything outside the cavity off; the family colour roles | The chamfered bezel, the VFD cavity, scanlines and the bargraph block. Our dialect is FUI hairline, not VFD; no cyan-magenta-yellow at equal weight |
+
+Net: the dash takes the "separate objects on true black, one lit element per rank" discipline of LiquidGlass and BoschDdu, the hardware realism of PorscheAnalog for the spheres and ball gaps only, the dark-until-alert strip of Gt7HoodPro and the staircase-as-tach reading of RetroCyber, and avoids every enclosing frame.
+
+### 11.5 Kit & Prebuild Reuse Gate
+
+- `KPR1`: yes. `assets/clusters/arc_ladder_cascade/` does not exist and there is no `prebuild/manifest.json`; `program/phases/07-cluster-factory/PREBUILD.md` names ArcLadderCascade's insulators as "optional profile strips" with the analytic bevel as default (no kit). Drive `arc_ladder_cascade/prebuild/` was not found in `D:\FH6\dashes\arc_ladder_cascade\` (only `boards`, `masters`, `references`, `renders`, `research`).
+- `KPR2`: yes. Mapped: plates, rails, bus, hairlines, sphere rim: `Shape::line`, `Shape::ring`, `Shape::arc`, `Stroke::rim_px` (`shape.rs`). Arcs: `Shape::Polyline` (round joins) with `Painter::glow` and the family bloom. Ball ends and sphere: `Shape::circle` with `paint::Gradient::radial`, and the shared `chrome_matcap` and `chrome_fresnel` lookups from `kinetic_liquid_metal/prebuild/computed/` (the prebuild notes say a smooth mirror needs no texture). Springs and hysteresis: `anim::{Spring, Smoothed, Hysteresis, Strobe, StrobeClock}`. Tokens and palette: `tokens`, `palette`. Light azimuth: the family G light (`Layout`). Logo zone: `logo::CarLogo` (OSD rule), no scrim, mesh, fluid, particle or optical-glass need.
+- `KPR3`: yes. `common::shift::{ShiftLights, PodStyle, draw_pod, LimiterCue, draw_rail}` for the 15-pod strip (`ShiftLights::new(15)`, `draw_strip` into a 768 x 36 rect); `common::hero_gear::HeroGear` for the gear; `common::speed::TabularSpeed` for speed; `common::label::{micro_label, logo_zone}`; `review.rs` `ReviewState` and `Driver`. Not needed: tach, needle dial, bezel, glass plate, race page (the log is a Sci-Fi row, not a lap tracker).
+- `KPR4`: NOT ASSESSED (asset step; the recipe is empty and two new hero parts are proposed, see Findings). The `recipes/arc_ladder_cascade.rs` body is empty today.
+- `KPR5`: no. The asset rules (`CLUSTER_PROMPT.md`) still need one bespoke ComfyUI and one bespoke Blender asset, visibly used. Candidates, each written up in section 8 as a LIBRARY GAP: `marx_ball_gap_pair` (Blender sprite), `air_arc_core_luma` (ComfyUI), `ceramic_insulator_sheds_normal` (Blender), `marx_charge_profile_lut` (computed). The technical justification for hand-built parts is: the kit has no spark-arc primitive and no polished ball-end sprite; `fuse_sparks` is ember-like, not an air arc.
+- `KPR6`, `KPR7`: NOT ASSESSED (closing stage, no code yet; `mod.rs` is the scaffold).
+- `KPR8`: NOT ASSESSED (no asset exists yet). Rule noted: `air_arc_core_luma` must be seamless and free of streaks at 1:1, else replaced by the SDF polyline.
+- `KPR9`: NOT ASSESSED (no SDXL prompt yet). Rule noted: the arc and insulator prompts describe only the raw material (spark channel in air, glazed porcelain), never "gauge", "dial", "speedometer" or "tachometer".
+- Findings:
+  - `recipes/arc_ladder_cascade.rs` is an empty stub: the dash thread fills it from the hero library (`hero/part.rs`, `mat.rs`, `rig.rs`), not with raw bpy strings.
+  - `shift_led_32_off` and `_on` (SimInputTrace) are 32 px caps and the strip is 36 px: reuse only if the board accepts 32 px caps, else a new pod sprite is a departure under `KPR5`.
+  - Nothing in the kit or `common/` duplicates the Marx ladder; the ladder itself is the new code.
+
+### 11.6 Final board geometry (anchor-relative 4K px, x right, y down; anchor (1920, 1835))
+
+Envelope x −720 to 720, y −320 to 240. Everything below lies inside it. Angles are screen degrees measured clockwise from 3 o'clock (90 is straight down, 270 is straight up).
+
+**Ladder centre C = (0, 0), radius R = 260, span 220°, opening downward (an arch, 140° open).** Left foot at 160°, right foot at 20° (both 20° below the horizontal). Stage k sits at angle θk = 160° + 20° (k − 1), so k = 1 is the left foot and k = 12 the right foot; the charge front climbs clockwise like a tach sweep, and the trigger gap (stage 1) is at the supply end. Arc length 998.3 px, 90.8 px between stage centres.
+
+| k | θk | Stage centre P_k = (260 cos θ, 260 sin θ) | k | θk | P_k |
+|---|---|---|---|---|---|
+| 1 | 160° | (−244.3, 88.9) | 7 | 280° | (45.1, −256.1) |
+| 2 | 180° | (−260.0, 0.0) | 8 | 300° | (130.0, −225.2) |
+| 3 | 200° | (−244.3, −88.9) | 9 | 320° | (199.2, −167.1) |
+| 4 | 220° | (−199.2, −167.1) | 10 | 340° | (244.3, −88.9) |
+| 5 | 240° | (−130.0, −225.2) | 11 | 0° | (260.0, 0.0) |
+| 6 | 260° | (−45.1, −256.1) | 12 | 20° | (244.3, 88.9) |
+
+Each stage (a rung of the ladder) has three parts on its radial line through P_k:
+- **Two 1 px plates**, radial lines from r = 242 to r = 256, tangential offsets ±5 px from the radial line (so 10 px apart). The charge fills the 10 x 14 px space between them (the only filled area).
+- **One spark gap**, on the outer rail at r = 260: two ball ends of radius 4 px, centred ±12 px along the tangent from P_k (clear gap 16 px, the cascade arc lies across it). All 12 gaps lie on one circle and face each other along it (B3).
+- The gap ball centres for stage 1: (−240.2, 100.2) and (−248.4, 77.6); stage 6: (−57.0, −254.0) and (−33.3, −258.1); stage 12: (248.4, 77.6) and (240.2, 100.2); the rest follow by rotating by 20° steps.
+
+Rails and hairlines (1 px, alpha in the unlit state per tokens, dark below 22%):
+- **Bus (outer rail)**, r = 260, from 155° to 385°, broken at each gap (the supply stubs end at (−235.6, 109.9) and (235.6, 109.9)).
+- **Return rail (inner)**, r = 238, from 155° to 385°, unbroken.
+- **Insulator hairlines:** 11 radial lines at θ = 170°, 190°, ..., 350°, 10° (between neighbouring stages), r = 238 to 260 (e.g. (−234.4, 41.3) to (−256.1, 45.1) at 170°); the optional ceramic strip (section 8) dresses them.
+- Highest point of the ladder: the stage 6 and 7 balls at y −262; the arch crown between them at y −264 (rail).
+
+**Discharge electrode sphere:** centre (0, 0), radius 160, a 1 px polished rim (matcap). The main arc, one polyline, runs from the return rail at stage 12 ((223.7, 81.4)) to the sphere rim at 20° ((150.4, 54.7)), 76 px straight.
+
+**Gear:** Saira Condensed 800, cap 210, centred (0, 0), y −105 to 105. Two digits ("10") at 0.8 scale (cap 168). The sphere rim is at 160, outside the glyph corners (single digit 129, "10" at 0.8: 146, using an estimated digit advance of 150 px at cap 210: **unverified, measure with the font**).
+
+**Clearance:** return rail at r = 238. To the gear cap: 238 − 105 = 133 px. To the "10" corner at 0.8: 238 − 146 = 92 px. To a single-digit corner: 238 − 129 = 109 px. All at least 90 px. Sphere rim to return rail: 78 px.
+
+**Crown strip:** 15 pods, straight, x −384 to 384 (chord 768, at least 720), y −316 to −280 (36 px tall, 4 px inside the envelope top at −320). Pods 40 x 36, 12 px gaps, pitch 52; centres at x = (i − 7) x 52 for i = 0 to 14 (−364 ... 364), centre pod at x 0 above the gear. The strip's lowest edge (−280) sits 16 px above the arch crown (−264) and 18 px above the ball tops (−262). Light outside-in: rank j = 0 (outer pair) to 7 (centre), threshold from revStages: 0.75 + 0.25 j / 7 of shift rpm, i.e. 0.750, 0.786, 0.821, 0.857, 0.893, 0.929, 0.964, 1.000. Colour by the pod's own threshold: go (token stage1, from 0.75) for ranks 0 to 2, caution (stage2, from 0.85) for ranks 3 to 5, warning (stage3, from 0.93) for ranks 6 and 7 (rank 5 at 0.929 stays caution by 0.001); at shift rpm every pod takes the shift colour; 150 rpm hysteresis; at the limiter only the strip strobes (motion.limiterStrobe, 10 Hz, 50%).
+
+**Speed:** Saira Condensed 700, cap 100, left edge x = 300, three digits about 214 px wide (x 300 to 514, estimated), centred on y = 89 (y 39 to 139, level with the foot balls at y 78 to 100); unit label under it at y 145 to 165. 50 px right of the right foot (balls reach x 248). Distance from the gear centre to the speed centre (407): 407, under the 460 limit of Z2.
+
+**Shift-timing log (rank 4, unglowing):** a row of 12 marks, centres x = (j − 5.5) x 36 for j = 0 to 11 (−198, −162, ..., 198), y band 150 to 190; a 1 px horizontal shift line at y = 170 from x −216 to 216 (the car's `Signals.shift_rpm`); newest at the right. A mark rises above the line for a late shift and drops below for an early one; height = clamp(|error rpm| x 0.04, 2, 20) px (150 rpm = 6 px, the go window). Mark shape carries the state, not colour alone: go = full impulse, early = short, limiter = clipped flat top. The row is 30 px under the lowest ladder element (supply stubs at y 110) and 41 px under the gear.
+
+**Stage charge mapping:** the charge of stage k is V_k(t*) from section 4.3 with t* = 59.047 RC x f and f = rpm ÷ max rpm (as set for this pass). Stage half-charge points at f_k from section 4.4 (1.9, 7.5, 16.8, 29.8, 45.2, 60.0, 72.3, 82.1, 89.5, 94.8, 98.3, 100%). Effect: at f = 0.97 (the default shift) stage 12 is only about 40% charged, so the full ladder lights only at the limiter. If the board wants the ladder full at the shift point, take f = rpm ÷ shift rpm (clamped to 1) instead. Gap glow, rung fill and bus glow all use V_k ÷ V₀, continuous. The strip is separate (above).
+
+**Cascade arc path per gap:** one polyline of 5 vertices across each 16 px gap, vertex i at fraction i/4 of the gap along the tangent, perpendicular jitter from a seeded set within ±3 px (re-seeded per shift); length about 26 px; 2 px core. The main arc: 5 to 7 vertices from the return rail at stage 12 to the sphere rim, jitter ±6 px, length about 106 px, 3 px core. Firing order (G2): stage 1 gap first, then the sequence speeds up; gaps 1 to 3, 4 to 8, 9 to 12 on frames 1 to 3, then the main arc: left foot over the crown to the right foot, 50 ms. **Arc area:** 12 x 26 x 2 = 624 px² for the gap arcs, 106 x 3 = 318 px² for the main arc: 942 px² of core, under 3,000 px². With a 6 px halo on every arc it is (12 x 26 + 106) x 6 = 2,508 px², still under 3,000. A per-gap arc running to the sphere (about 100 px each, 1,560 px of 2 px core = 3,120 px²) would pass the limit, so only one main arc goes to the electrode.
+
+**Zones used:** Z1 gear and strip (rank 1), Z2 speed (rank 2), Z3 ladder (rank 3), Z4 log (rank 4), Z5 nothing but the 1 px sphere rim and rails. Everything but the sphere rim, the rails and the unlit hairlines is off in the idle frame; static pixels stay at or below 20% luminance (`visual-review static`).
+
+### 11.7 Separation from the siblings
+
+| Sibling | Their silhouette | Ours |
+|---|---|---|
+| NeuralCyberSynapse | A 260 px soma round the gear, a branching tree 1 → 2 → 4 → 8 → 16 about 1,300 px wide, a straight 30 px strip of 16 round boutons on the crown | A closed-looking 520 px wide arch of 12 small rungs round a 320 px sphere, no branches; the strip sits over the arch like a lintel |
+| EvaBioSync | A patient monitor with honeycomb V wings, hex pods in two diagonal arms | No hexagons, no diagonal arms, no wing |
+| SolarisWarpCore | Two vertical columns at x ±305 ringed by hoops | Our arch feet are at x ±244 and end at y 100, not vertical columns; our speed digits sit at x 300 to 514 |
+| ChronoEventHorizon | A black hole with an arched strip | Our strip is straight; the arch is a ladder of small hardware and sphere, with no disc |
+
+The straight top strip is the one shared element with NeuralCyberSynapse (their strip is at y −292, 30 px tall; ours at y −298, 36 px). How ours stays apart:
+1. **Pod shape and count:** 15 rectangular lens caps 40 x 36 with 12 px gaps (outline rail, `draw_rail`) against 16 round 30 px boutons; ours has a centre pod on x = 0, theirs straddles the centre.
+2. **What is under it:** a hollow, hairline arch 16 px beneath the strip, and the sphere in its centre. Theirs has a tree rising into the strip, filling the space under it and joining the boutons (the tach and the strip are one gesture). Ours has two separate parts: the ladder and the strip.
+3. **Thumbnail test:** at 960 x 540 the arch reads as a ring with a small bright round sphere in it, which no sibling has; the build thread runs `visual-review blur` and the blind glance read with Neural's golden beside it.
+4. **Colour and light:** ours has near-white arcs and a polished sphere highlight; the tree is a soft primary fibre.
+If the board still finds the two strips alike, the fallback is to shorten ours to 13 pods (chord 640 is below the 720 minimum, so not allowed) or to make the pods taller than wide with a different cap profile; keep it as a board question.
+
+### 11.8 Open questions for the board
+1. **Opening direction and "top-down".** The brief says the cascade fires top-down; with a symmetric arch the ladder climbs from the left foot over the crown to the right foot (trigger gap at the supply end). Accept this, or rotate the arch so that stage 1 is the highest point?
+2. **Strip position.** "Under y −320" was read as inside the envelope, top edge at y −316. Confirm.
+3. **Charge scale.** f = rpm ÷ max rpm (ladder full only at the limiter) or rpm ÷ shift rpm (full at the shift point)?
+4. **Gap axis.** Gaps lie along the arch (tangential, 16 px, B3) with the capacitor rung under each; the brief's "two plates with a spark gap" is read as the rung plus its gap. Accept?
+5. **Sibling strips.** Are rectangular caps enough against NeuralCyberSynapse's boutons (11.7)?
+6. **Gear glyph width** and so the 92 px "10" clearance are estimates until the font is measured.
+7. Brief wording fixes already listed in section 9 (R as loop resistance, `Signals.shift_rpm`).
+
