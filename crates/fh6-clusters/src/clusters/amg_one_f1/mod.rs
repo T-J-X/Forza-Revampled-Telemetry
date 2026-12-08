@@ -81,13 +81,13 @@ const VP: Vec2 = Vec2 { x: 0.0, y: -170.0 };
 
 /// The rev scale: `OFF` / `READY` and 0 rpm at the left, the limiter's x, the rail.
 const SCALE_X0: f32 = -430.0;
-const SCALE_X1: f32 = 303.0;
+const SCALE_X1: f32 = 400.0;
 const RAIL_Y: f32 = -250.0;
 const RAIL_W: f32 = 2.0;
 /// The white dots on the rail: every 1000 and every 500 rpm.
 const DOT_MAJOR: f32 = 3.2;
 const DOT_MINOR: f32 = 1.8;
-const NUMERAL_Y: f32 = -225.0;
+const NUMERAL_Y: f32 = -219.0;
 const NUMERAL_CAP: f32 = 20.0;
 /// `OFF` / `READY` left of the numerals.
 const STATE_X: f32 = -440.0;
@@ -98,17 +98,21 @@ const SCALE_SLANT: f32 = 0.2;
 /// The amber fill along the rail and its glow.
 const FILL_W: f32 = 6.0;
 const FILL_GLOW: Glow = Glow {
-    sigma: 9.0,
+    sigma: 5.0,
     intensity: 0.3,
     fill_inside: false,
 };
 /// The red block over the zone: its thickness and how far past the limiter it runs.
 const BLOCK_W: f32 = 10.0;
 const BLOCK_TAIL: f32 = 30.0;
+/// Half the height of the limiter's mark on the rail.
+const LIMIT_MARK: f32 = 12.0;
 
 /// The gear, its bracket arcs and neighbours, and the selector row over it.
 const GEAR_AT: Vec2 = Vec2 { x: 0.0, y: -90.0 };
 const GEAR_CAP: f32 = 120.0;
+/// The cap of a two-digit gear, so "10" at its entry scale stays inside the bracket arcs.
+const GEAR_CAP_WIDE: f32 = 96.0;
 const BRACKET_R: f32 = 118.0;
 const BRACKET_W: f32 = 3.0;
 const BRACKET_SWEEP_DEG: f32 = 80.0;
@@ -151,7 +155,10 @@ const RING_VALUE_CAP: f32 = 30.0;
 const RING_VALUE_CAP_WIDE: f32 = 22.0;
 const RING_UNIT_CAP: f32 = 12.0;
 const RING_UNIT_DROP: f32 = 24.0;
-const RING_LABEL_DROP: f32 = 92.0;
+const RING_LABEL_DROP: f32 = 98.0;
+/// The scale's end figures: their offset either side of the ring's centre line and their drop.
+const RING_END_X: f32 = 48.0;
+const RING_END_DROP: f32 = 66.0;
 
 /// The floor. The left red road edge is a cubic from beside the gear to the lower corner (the
 /// right one mirrors it): start, two control points, end.
@@ -165,8 +172,8 @@ const ROAD: [Vec2; 4] = [
 const ROAD_POINTS: usize = 17;
 const ROAD_W: f32 = 6.0;
 const ROAD_GLOW: Glow = Glow {
-    sigma: 12.0,
-    intensity: 0.35,
+    sigma: 6.0,
+    intensity: 0.25,
     fill_inside: false,
 };
 /// The floor's fan lines: where each meets the crest line, where it starts (a share of the
@@ -204,8 +211,6 @@ const SCREEN_GLOW_R: f32 = 560.0;
 const POOL_AT: Vec2 = Vec2 { x: 0.0, y: -20.0 };
 const POOL_R: f32 = 300.0;
 const TEAL_MIX: f32 = 0.5;
-const STACK_GLOW_AT: Vec2 = Vec2 { x: -320.0, y: 10.0 };
-const STACK_GLOW_R: f32 = 140.0;
 /// The band under the crest fades out radially from the crest's apex over this radius.
 const UNDER_R: f32 = 420.0;
 /// The far end's sideways shift per g of lateral acceleration (px), and its limit.
@@ -272,8 +277,18 @@ const LED_R: f32 = 17.0;
 /// A lit LED's glow: its sigma (local px) and intensity.
 const LED_GLOW_SIGMA: f32 = 5.0;
 const LED_GLOW: f32 = 0.3;
+/// The clear coat's reflection band on the carbon bar: its centre below the bar's top edge, its
+/// half-height, its slide at the light's full swing (px) and its coverage.
+const COAT_Y: f32 = 15.0;
+const COAT_H: f32 = 9.0;
+const COAT_SLIDE: f32 = 7.0;
+const COAT_ALPHA: f32 = 0.05;
 /// The bar plates' light share (static: their glints stay under the OLED cap).
-const PLATE_LIGHT: f32 = 0.5;
+const PLATE_LIGHT: f32 = 0.4;
+/// A lit LED's least relative luminance, and its glint (offset and radius, px).
+const LED_MIN_LUMA: f32 = 0.42;
+const LED_GLINT: Vec2 = Vec2 { x: -5.0, y: -6.0 };
+const LED_GLINT_R: f32 = 5.0;
 /// LEDs per colour group.
 const LED_GROUP: usize = 4;
 /// A lit LED stays lit until rpm falls this far under its threshold (tokens' off-hysteresis).
@@ -291,7 +306,7 @@ const RAIL_LEVEL: f32 = 0.19;
 /// The bracket arcs and the neighbour gears on them.
 const ARC_LEVEL: f32 = 0.17;
 /// The red road edges.
-const ROAD_LEVEL: f32 = 0.19;
+const ROAD_LEVEL: f32 = 0.15;
 /// The red block over the rev zone and its numerals.
 const BLOCK_LEVEL: f32 = 0.19;
 /// Dim structure: major ticks, bar scale ticks, the plate's rim.
@@ -307,7 +322,6 @@ const RUNG_LEVEL: f32 = 0.08;
 const SCREEN_LEVEL: f32 = 0.008;
 const SCREEN_EDGE_LEVEL: f32 = 0.002;
 const POOL_LEVEL: f32 = 0.08;
-const STACK_GLOW_LEVEL: f32 = 0.04;
 const UNDER_LEVEL: f32 = 0.03;
 const PLATE_LEVEL: f32 = 0.02;
 const RING_UNLIT_LEVEL: f32 = 0.11;
@@ -412,20 +426,38 @@ fn glow_line(p: &mut Painter<'_>, shape: &Shape<'_>, color: Color) {
     p.fill(shape, color);
 }
 
-/// A lit LED lens: a tight glow, a radial body with a hot core, and a thin rim, all drawn in
+/// A lit LED lens: a tight glow, a radial body with a hot core, and the lens's glint, all drawn in
 /// the frame (no bloom layer, whose light would reach past the envelope).
 fn draw_led(p: &mut Painter<'_>, at: Vec2, color: Color, pal: &Palette) {
     let lens = Shape::circle(at, LED_R);
     p.glow(&lens, color, Glow::new(LED_GLOW_SIGMA, LED_GLOW));
-    let core = color.lerp(pal.roles.ink.with_alpha(color.a), 0.4);
+    let ink = pal.roles.ink.with_alpha(color.a);
     p.fill(
         &lens,
         Gradient::radial(at, LED_R)
-            .stop(0.0, core)
+            .stop(0.0, color.lerp(ink, 0.4))
             .stop(0.55, color)
-            .stop(1.0, color),
+            .stop(1.0, color.intensity(0.8)),
     );
-    p.stroke(&lens, pal.roles.ink.with_alpha(0.5), Stroke::inner(1.0));
+    // The lens's own glint, over its light.
+    let glint = at + LED_GLINT;
+    p.fill(
+        &Shape::circle(glint, LED_GLINT_R),
+        Gradient::radial(glint, LED_GLINT_R)
+            .stop(0.0, pal.roles.ink.with_alpha(0.55))
+            .stop(1.0, pal.roles.ink.with_alpha(0.0)),
+    );
+}
+
+/// `color` lifted towards `ink` until it carries at least [`LED_MIN_LUMA`], so the green, red and
+/// blue stages are equally bright and each stands 3:1 over an unlit lens.
+fn led_ink(color: Color, ink: Color) -> Color {
+    let l = color.luminance();
+    if l >= LED_MIN_LUMA {
+        return color;
+    }
+    let t = ((LED_MIN_LUMA - l) / (ink.luminance() - l).max(1e-3)).clamp(0.0, 1.0);
+    color.lerp(ink.with_alpha(color.a), t)
 }
 
 /// The point at `angle` degrees on a circle of `r` round `at`.
@@ -506,8 +538,8 @@ impl Leds {
         }
     }
 
-    /// `settling` (the first [`SHIFT_SETTLE_S`] after a gear change) drops every hold, so the
-    /// row shows the new gear's rpm at once: dark over a new gear after an upshift.
+    /// `settling` (the first [`SHIFT_SETTLE_S`] after an upshift) drops every hold and ends the
+    /// strobe: the row falls with the rpm into the new gear and never relights on the way.
     fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, settling: bool) {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
         let shift = sig.shift_rpm.max(1.0);
@@ -517,15 +549,19 @@ impl Leds {
             .count();
         if !self.shown {
             self.lit = 0;
-        } else if settling || up >= self.lit {
+        } else if settling {
+            // The row only falls while the rpm drops into the new gear: it never relights.
+            self.lit = up.min(self.lit);
+        } else if up >= self.lit {
             self.lit = up;
         } else if down < self.lit {
             self.lit = down;
         }
-        // The shift state has the same off-hysteresis, so rpm hovering at the shift point
-        // never toggles the strobe (or the reduced-flash breath) on and off.
+        // The shift state has the same off-hysteresis, so rpm hovering at the shift point never
+        // toggles the strobe (or the reduced-flash breath); an upshift ends it at once.
         self.over = self.shown
-            && if self.over && !settling {
+            && !settling
+            && if self.over {
                 sig.rpm >= shift - LED_HYST_RPM
             } else {
                 sig.rpm >= shift
@@ -549,13 +585,14 @@ impl Leds {
         if !self.shown || i >= self.lit {
             return None;
         }
+        let ink = pal.roles.ink;
         if self.over {
-            return self.strobe_on.then(|| pal.shift.intensity(self.breath));
+            return self.strobe_on.then(|| led_ink(pal.shift, ink).intensity(self.breath));
         }
         Some(match i / LED_GROUP {
-            0 => pal.roles.go,
-            1 => pal.roles.warning,
-            _ => pal.shift,
+            0 => led_ink(pal.roles.go, ink),
+            1 => led_ink(pal.roles.warning, ink),
+            _ => led_ink(pal.shift, ink),
         })
     }
 
@@ -627,10 +664,27 @@ enum TimerRow {
 /// The power ring's learned peak and its fill.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct PowerRing {
+    /// The highest power this car has shown this session (W).
     peak: f32,
     pending: f32,
     car: i32,
+    /// The ring's full scale, in the shown unit.
+    scale: f32,
     fill: Spring,
+}
+
+/// The ring's full-scale steps, in the shown unit (kW or hp).
+const RING_SCALES: [f32; 12] = [
+    100.0, 150.0, 200.0, 300.0, 400.0, 500.0, 750.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0,
+];
+
+/// The smallest scale step that holds `units`.
+fn ring_scale(units: f32) -> f32 {
+    RING_SCALES
+        .iter()
+        .copied()
+        .find(|&s| s >= units)
+        .unwrap_or(RING_SCALES[RING_SCALES.len() - 1])
 }
 
 impl PowerRing {
@@ -639,13 +693,16 @@ impl PowerRing {
             peak: 0.0,
             pending: 0.0,
             car: i32::MIN,
-            // The panel spring, not the ribbon one: on a limiter bounce the power alternates
-            // frame by frame, and the arrow must not jitter with it.
-            fill: Spring::new(tokens.springs.default, 0.0),
+            scale: RING_SCALES[0],
+            // The snap spring: the fill and the arrow follow the held figure within a few frames.
+            fill: Spring::new(tokens.springs.snap, 0.0),
         }
     }
 
-    fn update(&mut self, watts: f32, car: i32, dt: f32, snap: bool) {
+    /// `shown` is the held power figure and `per_watt` its unit per watt: the ring shows that
+    /// figure against a round scale that holds this car's peak, so it never jitters when the
+    /// power alternates on the limiter.
+    fn update(&mut self, watts: f32, shown: f32, per_watt: f32, car: i32, dt: f32, snap: bool) {
         if car != self.car {
             self.car = car;
             self.peak = 0.0;
@@ -661,11 +718,8 @@ impl PowerRing {
         } else {
             self.pending = 0.0;
         }
-        let share = if self.peak > 0.0 {
-            (w / self.peak).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        self.scale = ring_scale((self.peak * per_watt).max(shown));
+        let share = (shown / self.scale).clamp(0.0, 1.0);
         if snap {
             self.fill.reset(share);
         } else {
@@ -931,12 +985,6 @@ impl AmgOneF1 {
                 .stop(0.7, at_level(ice, POOL_LEVEL * 0.1))
                 .stop(1.0, clear),
         );
-        p.fill(
-            &Shape::circle(STACK_GLOW_AT, STACK_GLOW_R),
-            Gradient::radial(STACK_GLOW_AT, STACK_GLOW_R)
-                .stop(0.0, at_level(teal, STACK_GLOW_LEVEL))
-                .stop(1.0, clear),
-        );
         let apex = (CREST_END_Y + CREST_CTRL_Y) * 0.5;
         p.fill(
             &Shape::Polygon { points: &self.under },
@@ -964,6 +1012,11 @@ impl AmgOneF1 {
         }
         // The thick red road edges with their wide glow.
         let red = at_level(pal.primary, ROAD_LEVEL);
+        // The edges fade in beside the gear, so their tops never end blunt.
+        let road_paint = Gradient::linear(vec2(0.0, ROAD[0].y), vec2(0.0, ROAD[3].y))
+            .stop(0.0, red.with_alpha(0.0))
+            .stop(0.22, red)
+            .stop(1.0, red);
         for edge in &self.road {
             for part in [&edge[..=ROAD_POINTS / 2], &edge[ROAD_POINTS / 2..]] {
                 let shape = Shape::Polyline {
@@ -971,8 +1024,8 @@ impl AmgOneF1 {
                     width: ROAD_W,
                     closed: false,
                 };
-                p.glow(&shape, red, ROAD_GLOW);
-                p.fill(&shape, red);
+                p.glow(&shape, road_paint, ROAD_GLOW);
+                p.fill(&shape, road_paint);
             }
         }
         // The crest, between the ice blue and the floor's teal.
@@ -1019,6 +1072,15 @@ impl AmgOneF1 {
         }
         let block = Shape::line(vec2(zx, RAIL_Y), vec2(end, RAIL_Y), BLOCK_W);
         glow_line(p, &block, red);
+        // The limiter's mark: the fill reads against a known end.
+        p.fill(
+            &Shape::line(
+                vec2(SCALE_X1, RAIL_Y - LIMIT_MARK),
+                vec2(SCALE_X1, RAIL_Y + LIMIT_MARK),
+                2.5,
+            ),
+            at_level(pal.roles.ink, PRINT_LEVEL),
+        );
         // White dots up to the zone, and the italic numerals (red in the zone).
         let dot = at_level(pal.roles.ink, PRINT_LEVEL);
         let step = numeral_step(max);
@@ -1126,7 +1188,12 @@ impl AmgOneF1 {
         } else {
             self.gear.color(pal)
         };
-        self.gear.draw_with(p, GEAR_AT, self.faces.gear, GEAR_CAP, ink);
+        let cap = if matches!(gear, Gear::Forward(n) if n >= 10) {
+            GEAR_CAP_WIDE
+        } else {
+            GEAR_CAP
+        };
+        self.gear.draw_with(p, GEAR_AT, self.faces.gear, cap, ink);
     }
 
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -1198,11 +1265,9 @@ impl AmgOneF1 {
                 deg(step - RING_GAP_DEG),
                 Cap::Butt,
             );
-            if share * RING_SEGMENTS as f32 >= i as f32 + 0.5 {
-                glow_line(p, &seg, lit_ink);
-            } else {
-                p.fill(&seg, unlit_ink);
-            }
+            // No glow on the lit segments: their halo would wash the figure inside the ring.
+            let lit = share * RING_SEGMENTS as f32 >= i as f32 + 0.5;
+            p.fill(&seg, if lit { lit_ink } else { unlit_ink });
         }
         // The yellow arrow outside the ring at the share's angle.
         let angle = RING_START_DEG + RING_SWEEP_DEG * share;
@@ -1227,6 +1292,15 @@ impl AmgOneF1 {
             PowerUnit::Hp => "hp",
         };
         p.text(vec2(RING_AT.x, RING_AT.y + RING_UNIT_DROP), u, &unit);
+        // The scale's ends under the ring's ends: 0 and the full scale.
+        let ends = self.label_style(RING_UNIT_CAP, Align::Center, VAlign::CapMiddle);
+        let end_y = RING_AT.y + RING_END_DROP;
+        p.text(vec2(RING_AT.x - RING_END_X, end_y), "0", &ends);
+        p.text(
+            vec2(RING_AT.x + RING_END_X, end_y),
+            format_fixed(self.power.scale as i64, 0, &mut buf),
+            &ends,
+        );
         let label = self.label_style(LABEL_CAP, Align::Center, VAlign::CapMiddle);
         p.text(vec2(RING_AT.x, RING_AT.y + RING_LABEL_DROP), "Power", &label);
     }
@@ -1306,6 +1380,20 @@ impl AmgOneF1 {
                     }
                 }
             }
+            // The clear coat's reflection of the key light: one soft band along the bar that
+            // slides with the virtual light (the plates' own light is baked).
+            let y = BAR.min.y + COAT_Y + (w[2] - w[1]) * COAT_SLIDE;
+            let coat = pal.roles.ink;
+            p.scoped(|p| {
+                p.clip(BAR, BAR_R);
+                p.fill(
+                    &Shape::rect(Rect::from_xywh(BAR.min.x, y - COAT_H, BAR.width(), 2.0 * COAT_H)),
+                    Gradient::linear(vec2(0.0, y - COAT_H), vec2(0.0, y + COAT_H))
+                        .stop(0.0, coat.with_alpha(0.0))
+                        .stop(0.5, coat.with_alpha(COAT_ALPHA))
+                        .stop(1.0, coat.with_alpha(0.0)),
+                );
+            });
         } else {
             // Procedural: carbon-black bar with a lit top edge, lenses as dark domes.
             let body = Gradient::linear(vec2(0.0, BAR.min.y), vec2(0.0, BAR.max.y))
@@ -1396,12 +1484,13 @@ impl Cluster for AmgOneF1 {
         } else {
             self.since_shift + dt
         };
-        let settling = self.since_shift < SHIFT_SETTLE_S;
+        let shifted = self.since_shift < SHIFT_SETTLE_S;
+        let settling = shifted && self.gear.was_upshift();
         self.leds.update(&sig, self.palette.stages[0], dt, self.calm, settling);
 
         // The rev fill on the ribbon spring with feed-forward (exact while settling).
         let rpm = sig.rpm.clamp(0.0, sig.max_rpm.max(1.0));
-        if snap || settling {
+        if snap || shifted {
             self.rev.reset(rpm);
         } else {
             self.rev.update_tracking(rpm, sig.rpm_rate, dt);
@@ -1423,11 +1512,13 @@ impl Cluster for AmgOneF1 {
         // Power, torque, boost, rpm.
         let watts = input.telemetry.power_watts;
         let watts = if watts.is_finite() { watts } else { 0.0 };
-        self.power.update(watts, sig.car_ordinal, dt, snap);
         let metric = sig.power_unit == PowerUnit::Kw;
-        let power = watts.max(0.0) / if metric { 1000.0 } else { 745.7 };
+        let per_watt = 1.0 / if metric { 1000.0 } else { 745.7 };
+        let power = watts.max(0.0) * per_watt;
         self.power_hold.threshold = (self.power_shown as f32 * POWER_HOLD_SHARE).max(POWER_HOLD_MIN);
         self.power_shown = self.power_hold.update(power).clamp(0, 9999);
+        self.power
+            .update(watts, self.power_shown as f32, per_watt, sig.car_ordinal, dt, snap);
         let nm = torque_nm(watts.max(0.0), sig.rpm);
         let torque = if metric { nm } else { nm * 0.737_562 };
         self.torque_shown = self.torque_hold.update(torque).clamp(0, 9999);
@@ -1543,8 +1634,8 @@ mod tests {
             false,
         );
         assert_eq!(l.lit, 6);
-        assert_eq!(l.color_of(0, &pal), Some(pal.roles.go));
-        assert_eq!(l.color_of(4, &pal), Some(pal.roles.warning));
+        assert_eq!(l.color_of(0, &pal), Some(led_ink(pal.roles.go, pal.roles.ink)));
+        assert_eq!(l.color_of(4, &pal), Some(led_ink(pal.roles.warning, pal.roles.ink)));
         assert_eq!(l.color_of(6, &pal), None, "dark beyond the fill");
         // 60 rpm under LED 6's threshold: held by the 120 rpm off-hysteresis.
         l.update(
@@ -1573,7 +1664,11 @@ mod tests {
         l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
         assert!(l.over);
         for i in 0..LEDS {
-            assert_eq!(l.color_of(i, &pal), Some(pal.shift), "LED {i} lit on the first frame");
+            assert_eq!(
+                l.color_of(i, &pal),
+                Some(led_ink(pal.shift, pal.roles.ink)),
+                "LED {i} lit on the first frame"
+            );
         }
         // 10 Hz at 50%: dark after 3 frames at 60 Hz.
         for _ in 0..3 {
@@ -1657,21 +1752,32 @@ mod tests {
     fn the_row_is_dark_over_a_new_gear_and_the_strobe_holds_at_the_shift_point() {
         let pal = factory_palette(&Tokens::default());
         let shift = 11_000.0 * 0.97;
+        let dt = 1.0 / 60.0;
         let mut l = Leds::new();
-        l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, false);
         assert!(l.over);
         // rpm dips 60 under the shift point: the strobe holds (no on/off at the threshold).
-        l.update(&signals(shift - 60.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        l.update(&signals(shift - 60.0, 11_000.0), 0.75, dt, false, false);
         assert!(l.over);
-        // An upshift drops the rpm under the first LED: the row is dark at once.
+        // The upshift's own frame, rpm still over the shift point: the strobe ends, and the row
+        // shows its stage colours, lit.
+        l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, true);
+        assert!(!l.over);
+        assert_eq!(l.lit, LEDS);
+        assert!(l.color_of(0, &pal).is_some());
+        // The rpm falls into the new gear: the row only falls, and is dark under the first LED.
+        let six = led_threshold(5, shift, 0.75) + 1.0;
+        l.update(&signals(six, 11_000.0), 0.75, dt, false, true);
+        assert_eq!(l.lit, 6);
+        l.update(&signals(six + 500.0, 11_000.0), 0.75, dt, false, true);
+        assert_eq!(l.lit, 6, "it never relights while settling");
         l.update(
             &signals(led_threshold(0, shift, 0.75) - 60.0, 11_000.0),
             0.75,
-            1.0 / 60.0,
+            dt,
             false,
             true,
         );
-        assert!(!l.over);
         assert!((0..LEDS).all(|i| l.color_of(i, &pal).is_none()));
     }
 
@@ -1696,14 +1802,42 @@ mod tests {
     fn the_power_peak_ignores_a_one_frame_spike_and_resets_on_a_car_change() {
         let t = Tokens::default();
         let mut r = PowerRing::new(&t);
-        r.update(300_000.0, 1, 0.016, true);
-        r.update(300_000.0, 1, 0.016, false);
+        let per_watt = 1.0 / 745.7;
+        r.update(300_000.0, 402.0, per_watt, 1, 0.016, true);
+        r.update(300_000.0, 402.0, per_watt, 1, 0.016, false);
         assert!((r.peak - 300_000.0).abs() < 1.0);
-        r.update(900_000.0, 1, 0.016, false);
-        r.update(100_000.0, 1, 0.016, false);
+        assert_eq!(r.scale, 500.0, "402 hp sits on the 500 scale");
+        r.update(900_000.0, 402.0, per_watt, 1, 0.016, false);
+        r.update(100_000.0, 134.0, per_watt, 1, 0.016, false);
         assert!((r.peak - 300_000.0).abs() < 1.0, "one frame does not set a peak");
-        r.update(50_000.0, 2, 0.016, false);
+        r.update(50_000.0, 67.0, per_watt, 2, 0.016, false);
         assert_eq!(r.peak, 0.0);
+        assert_eq!(r.scale, 100.0, "a new car starts on the smallest scale");
+    }
+
+    #[test]
+    fn the_ring_scale_is_round_and_holds_the_figure() {
+        assert_eq!(ring_scale(0.0), 100.0);
+        assert_eq!(ring_scale(104.0), 150.0);
+        assert_eq!(ring_scale(415.0), 500.0);
+        assert_eq!(ring_scale(1049.0), 1500.0);
+        assert_eq!(ring_scale(9999.0), 5000.0, "the last step is the ceiling");
+    }
+
+    #[test]
+    fn every_lit_stage_is_as_bright_as_the_others() {
+        let pal = factory_palette(&Tokens::default());
+        for c in [pal.roles.go, pal.roles.warning, pal.shift] {
+            assert!(led_ink(c, pal.roles.ink).luminance() >= LED_MIN_LUMA - 1e-3);
+        }
+    }
+
+    #[test]
+    fn gear_ten_fits_between_the_bracket_arcs_at_its_entry_scale() {
+        // Two digits at the widest digit advance a face in the pack has (0.62 em), the cap at
+        // 0.70 em, and the hero gear's entry scale of 1.12.
+        let width = 2.0 * 0.62 * (GEAR_CAP_WIDE / 0.70) * 1.12;
+        assert!(width <= 2.0 * BRACKET_R - NEIGHBOUR_BACK.x, "{width}");
     }
 
     #[test]

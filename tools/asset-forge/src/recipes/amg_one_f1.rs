@@ -70,7 +70,7 @@ const ALCANTARA_TILE: f32 = 220.0;
 /// The suede's tint (multiplied into the SDXL tile): the real grips' dark charcoal.
 const ALCANTARA_TINT: [f32; 3] = [0.30, 0.30, 0.31];
 /// Carbon tow width (px): a 3K weave at the bar's real scale, about 2.9 px per mm.
-const TOW: f32 = 8.0;
+const TOW: f32 = 4.0;
 const TEXTURE_SIZE: usize = 4096;
 
 /// The grips' suede: raw material only (no "gauge", "dial" or the like, or SDXL paints ghost
@@ -204,7 +204,7 @@ fn bar_scene(texture: &Path) -> Scene {
         0.0,
         BAR_THICK,
         BAR_BEVEL,
-        mat::carbon(TOW).color([0.018, 0.018, 0.02]).rough(0.32),
+        mat::carbon(TOW),
     ));
     let cup = mat::matte([0.006, 0.006, 0.007]).named("amg_one_cup");
     // Frosted, nearly flush lenses, pale grey when off (22C0211_054 at 4x).
@@ -277,7 +277,8 @@ fn luminance_p95(im: &img::Img) -> f32 {
         for x in 0..im.w {
             let a = if im.c > 3 { im.get(x, y, 3) } else { 1.0 };
             if a > 0.5 {
-                let ch = |c: usize| img::srgb_decode(im.get(x, y, c.min(im.c - 1)));
+                // `img::luma` decodes the sRGB values itself.
+                let ch = |c: usize| im.get(x, y, c.min(im.c - 1));
                 v.push(img::luma(ch(0), ch(1), ch(2)));
             }
         }
