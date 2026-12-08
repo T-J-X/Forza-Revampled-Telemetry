@@ -80,7 +80,7 @@ This dash's own bar on top of that:
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md): `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` | exists |
 | Goldens | `tests/golden/images/ValkyrieLmp1_0[1-4]_*.png` and `ValkyrieLmp1_hood_0[1-4]_*.png` | written by main's regeneration on WSL lavapipe (`b9e65d5f`, 2026-11-30), after the merge; the thread wrote none |
 | Handover shots | `docs/handover-shots/cluster-valkyrie_lmp1-*.png` | six files |
-| Renders | the thread's at `E:\fh6-scratch\valkyrie\final\` (`f_brand`, `f_name`, `f_both`, `f_off`); the audit's at `D:\FH6\audit\2026-12-01\renders\ValkyrieLmp1\` | outside git |
+| Renders | the thread's at `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\valkyrie\final\` (moved from `E:\fh6-scratch` on 2026-12-08; `f_brand`, `f_name`, `f_both`, `f_off`); the audit's at `D:\FH6\audit\2026-12-01\renders\ValkyrieLmp1\` | outside git |
 | `D:\FH6\dashes\valkyrie_lmp1\research\` | copies of RESEARCH, HANDOVER, README, spec and the branch worktree's module folder | exists |
 | `D:\FH6\dashes\valkyrie_lmp1\boards\` | no board export copied yet | empty |
 | `D:\FH6\dashes\valkyrie_lmp1\masters\` | asset-forge outputs and the branch runtime set | exists |
