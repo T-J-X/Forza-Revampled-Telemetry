@@ -32,3 +32,5 @@ Page `07 · T50Floodlit` (`aafb1b1d-d2ca-802d-8009-07f1f044fdf7`) in the master 
 | Notes (layout, light and shadow, departures) | `aafb1b1d-d2ca-802d-8009-07f1f659cd98` |
 
 The board's vector source (`gen.mjs`), its 4K renders and 1:1 envelope crops are in `D:\FH6\dashes\t50_floodlit\boards\v1\`.
+
+Board v2 (2026-12-08, after a pre-review of v1): `0b0f2908-51fb-80d7-8009-10e7c42e5df3` (01 idle), `…10e7c56fc385` (02 mid cruise), `…10e7c6b9174d` (03 redline strobe), `…10e7c7f1e4a1` (04 drift braking), notes `…10e7c80c6a92`; renders and source in `D:\FH6\dashes\t50_floodlit\boards\v2\`.
