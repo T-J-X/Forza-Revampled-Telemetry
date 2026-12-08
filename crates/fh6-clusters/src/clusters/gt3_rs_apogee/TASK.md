@@ -20,17 +20,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Check whether a 992.2 GT3 RS has been shown; open a photo of the 992.1 RS dial face (numerals, needle colour, lettering, whether a sweep happens at start); find the shift assistant's bar shape, segments, start rpm and flash rate; read the RS gear ratios; fetch the 13 references of RESEARCH.md §2 to `D:\FH6\dashes\gt3_rs_apogee\references\`; settle the FDAI ball's markings from photos 1 to 3; open the Hohmann sources; record the five-golden notes and the sibling check against `PorscheAnalog` and `AmgMbuxSupersport`.
 - Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason, and the reference photos are on D:.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md section 11 (11.1 re-checks, 11.2 photos, 11.7 'Still open' carries the rest with reasons); 16 reference files in D:\FH6\dashes\gt3_rs_apogee\research\references\ with SOURCES.md)
 
 ### 2. Run the reuse gate (step 1b)
 KPR1 to KPR5 in RESEARCH.md: the kit items, the shared matcaps (`polished_steel_matcap`, `chrome_matcap`, `spun_titanium`), the D: gold maps, `common::needle_dial`, `ShiftLights`, `felt_force`, the mesh pass.
 - Done when: the KPR answers are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md section 11.5: KPR1 to KPR3, KPR5, KPR9 answered; KPR4 and KPR8 marked NOT ASSESSED with the reason)
 
 ### 3. Draw the Penpot board (step 2)
 Page `07 · Gt3RsApogee`: the Ø500 hubless ring at (0, −20) with the craft on the rim, the gear (cap 190) and speed (cap 96) in the centre, 12 docking lights on a 760 × 30 strip, the Ø260 ball left, the 300 × 300 transfer plot right, the two yellow bars; answers to RESEARCH.md §9 (red band from the limiter beyond 12, landing-rpm θ, `fast` at about 130 ms, the yellow role, no classic-face default, no power on the first board, no R8, nothing that reads as navigation, rate pointers after check C); the four states and the transfer burn.
 - Done when: the page exists with four states and the signature moment, and its IDs are in README.md.
-- Done: no
+- Done: no (partly: page 07 with ids and four states in README.md board v6 and renders in D:\FH6\dashes\gt3_rs_apogee\boards\v6\; the transfer burn is not on the board, and board v6 is in its 4th orch-reviewers re-check)
 
 ### 4. ComfyUI textures (step 3)
 Vet `mli_foil_crinkle_height` and `star_field_tile` at 1:1 (KPR8); make only what the kit lacks, prompted as raw material.

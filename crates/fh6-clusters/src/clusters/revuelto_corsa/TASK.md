@@ -20,7 +20,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research
 Read `RESEARCH.md` in full and check each point against its source. Find one owner video showing a cold start and the limiter on the screen; read the Corsa corner-gauge labels at full size; try Lamborghini's HMI page again; check the torque field's unit. Fetch photos 1 to 10 to `D:\FH6\dashes\revuelto_corsa\research\`. Add the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each inventory line confirmed or corrected, and the photos are on the FH6 drive.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md section 11 dated 2026-12-08 (11.1 facts confirmed or corrected, 11.9 citation check); 11 photos in D:\FH6\dashes\revuelto_corsa\research\references\ with SOURCES.md)
 
 ### 2. Report the catalog wording
 Send the coordinator the corrections at the end of RESEARCH.md §9: the honeycomb is in every mode screen and Y-like frame lines in three; the rev display is a round dial in Città, Strada and Sport and a wide arc in Corsa; the drive-mode rotor is red.
@@ -30,12 +30,12 @@ Send the coordinator the corrections at the end of RESEARCH.md §9: the honeycom
 ### 3. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the large-chip composite, `ShiftLights`, `GBall`, `HeroGear`, `TabularSpeed`, `LogoZone`, the arc tach or `PathRibbon`, `Hysteresis`, the fonts; record that `forged_carbon_marble` is excluded.
 - Done when: the inventory has a yes or no per KPR line.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md 11.5 has KPR1 to KPR5 each with yes or no and the forged_carbon_marble exclusion)
 
 ### 4. Penpot board
 Take a Penpot copy and draw page `07 · RevueltoCorsa`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, in the Corsa look and the Strada look. Show the honeycomb ground, the Corsa arc (chord 0.73 of the width, sagitta 0.091 of the chord, numerals 0 to 10, red end, lit marker), the Y shift strip from (±390, −300) to the pod's crown, the 300 px hexagon pod with the outlined gear and its neighbouring gears, speed under the pod, the two wing panels (power right, pedals and G left), and the replacements (Ricarica cell MODEL, THRUST rotor, tyre strips). Check a 4-digit power value and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\revuelto_corsa\boards\`, write the zone table in `mod.rs`.
 - Done when: both looks' four states are on the page, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: no
+- Done: no (partly: Corsa look only: page id, four states and exports in D:\FH6\dashes\revuelto_corsa\boards\v1\; the Strada look is not drawn)
 
 ### 5. ComfyUI asset
 Make the hexagonal mesh for the wing panels (and, if needed, the larger-chip forged composite), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).

@@ -26,17 +26,17 @@ Open with `DASH MclarenSlimDisplay`, the task, the rule files and what done look
 ### 2. Check and extend the research from the film (step 1)
 Step through McLaren's film (RESEARCH.md §2, photos 1–4): fold direction and hinge, duration in frames, ramps or overshoot, the strip's order, proportions, colours, typeface and shift-light count; the full display's per-mode screens. Measure the screen against the 8-inch central screen; check the 600LT. Save the frames as references. Send the LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md §1a R13 items are each answered or marked unfound, frames saved, five-golden notes written.
-- Done: no
+- Done: no (partly: 10 still photos saved on D: and 11.4 five-golden notes written, but no frames of McLaren's film were saved, and R13 items on the full display's own shift lights and the strip's shift-light count are not marked)
 
 ### 3. Reuse gate (step 1b)
 Run KPR1–KPR5; vet both pre-build surfaces at 1:1; record the twill swatches and the kit pieces; pick the bespoke ComfyUI asset.
 - Done when: the answers and the ComfyUI choice are in RESEARCH.md.
-- Done: no
+- Done: no (partly: KPR1 to KPR5 answered in RESEARCH.md 11.5, but the 1:1 vet of antiglare_matte_grain and alcantara_black and the ComfyUI asset choice are not recorded)
 
 ### 4. Penpot board (step 2)
 On `07 · MclarenSlimDisplay`: the full slab with gear, speed, 12-cell strip, rev bar, G and pedals left, power and boost right, the replacement gauges (tyre temperatures, session time, trip, status marks); the slim strip with gear tab, slip slider in the mode slot, rev bar, speed and shift cells; the fold key frames; the rulings on the round tach, the three looks and the strip contents (RESEARCH.md §9); four states per view. Write the page and board IDs into README.md.
 - Done when: four states per view and the fold are on the board, rulings written, IDs recorded, exports in `D:\FH6\dashes\mclaren_slim_display\boards\`.
-- Done: no
+- Done: no (partly: both views' four states, page id and shape ids in README.md, exports in D:\FH6\dashes\mclaren_slim_display\boards\v1\; the fold is not drawn and the rulings are not all written)
 
 ### 5. ComfyUI asset (step 3)
 Make the chosen bespoke surface on the cloud lane, raw material words only; vet at 1:1.
