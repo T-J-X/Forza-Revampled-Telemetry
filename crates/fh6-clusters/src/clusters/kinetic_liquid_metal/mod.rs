@@ -563,7 +563,6 @@ impl KineticLiquidMetal {
         (TRACK_START_DEG + TRACK_SWEEP_DEG * f.clamp(0.0, 1.0)).to_radians()
     }
 
-
     /// The felt gravity's strength in g.
     fn g_rel(&self) -> f32 {
         vec2(self.a_lat, 1.0 + self.a_vert)
@@ -632,7 +631,9 @@ impl DropShape {
         // The crests, the bulge and the smooth union's own growth (k ln 2 for two pieces) stay
         // inside TIP_MAX together, so the drop never reaches the numerals.
         let room = TIP_MAX - slide.length() - SMOOTH_DROP * core::f32::consts::LN_2;
-        let crest = (DROP_R * (1.0 + depth)).min(room - LEAN_BULGE * DROP_R * push).max(valley + 1.0);
+        let crest = (DROP_R * (1.0 + depth))
+            .min(room - LEAN_BULGE * DROP_R * push)
+            .max(valley + 1.0);
         let radius = 0.5 * (crest + valley);
         let a = (crest - valley) / (crest + valley);
         let n = n_now.min(physics::MAX_MODE) as f32;
@@ -686,7 +687,6 @@ impl DropShape {
 }
 
 impl KineticLiquidMetal {
-
     /// The limiter's satellites into `out`: a bead in each hollow between two crests, just
     /// clear of the star (they bead up while apart), each drawn on its own so they never fuse
     /// with the drop. Returns how many.
@@ -1370,14 +1370,18 @@ mod tests {
                         let pieces = s.pieces();
                         for k in 0..720 {
                             let t = TAU * k as f32 / 720.0;
-                            let out = fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, Vec2::polar(CENTER, TIP_MAX, t));
+                            let out =
+                                fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, Vec2::polar(CENTER, TIP_MAX, t));
                             assert!(out >= 0.0, "reaches TIP_MAX: {s:?} at {t} ({out})");
                             let core = Vec2::polar(CENTER, COLLAR_R + 2.0, t);
                             let inside = fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, core);
                             assert!(inside < 0.0, "uncovers the core: {s:?} at {t} ({inside})");
                         }
                         // The satellites, a bead in each hollow, stay inside TIP_MAX too.
-                        assert!(s.hollow() + 2.0 * r_sat + SAT_GAP + (s.center - CENTER).length() <= TIP_MAX, "{s:?}");
+                        assert!(
+                            s.hollow() + 2.0 * r_sat + SAT_GAP + (s.center - CENTER).length() <= TIP_MAX,
+                            "{s:?}"
+                        );
                     }
                 }
             }
