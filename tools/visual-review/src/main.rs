@@ -22,6 +22,7 @@ macro_rules! warn {
 
 mod args;
 mod blind;
+mod board;
 mod cli;
 mod components;
 mod cvd;
@@ -88,6 +89,12 @@ usage: cargo run --release -p visual-review -- <command> ... [--straight]
            numbered findings (labels in a legend) drawn on an image or a crop of it
   probe    IMAGE [--view V | --region X,Y,W,H] [--anchor V]
            true-black share, luminance spread, median colour and hues of a region
+  render-svg BOARD.svg ... [--guide] [--size WxH] [--background #RRGGBB|none] [--fonts DIR ...]
+           [--dash SNAKE_NAME [--root DIR] | --out FILE.png|DIR]
+           an SVG design board drawn to a 3840x2160 PNG on the CPU with the repo's OFL fonts (no
+           browser, no GPU); --guide also writes <board>_guide.png with the cockpit and hood anchors
+           and envelopes; --dash writes into <root>\\dashes\\<snake_name>\\boards\\ (root: --root,
+           else FH6_ROOT, else D:\\FH6)
 
 Coordinates are 4K frame pixels (3840x2160). --anchor cockpit|hood|hud makes them local to that
 view's anchor (a Geom table's numbers); on a <state>_crop.png or a sequence frame they are mapped
@@ -128,7 +135,7 @@ fn main() -> ExitCode {
 }
 
 fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<()> {
-    let args = Args::parse(rest, &["--fit", "--mirror", "--straight", "--help"])?;
+    let args = Args::parse(rest, &["--fit", "--mirror", "--straight", "--guide", "--help"])?;
     // Help is asked for as a switch (`--help` or `-h` before any `--`), never found inside a
     // flag's value.
     if args.has("--help") {
@@ -152,6 +159,7 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<()> {
         "unwrap" => unwrap::run(&args, &ctx),
         "annotate" => overlay::annotate(&args, &ctx),
         "probe" => probe::run(&args, &ctx),
+        "render-svg" => board::run(&args, &ctx),
         other => Err(usage(format!("unknown command {other:?}"))),
     }
 }
