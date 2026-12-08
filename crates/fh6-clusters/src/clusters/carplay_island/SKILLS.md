@@ -1,0 +1,66 @@
+# CarplayIsland: skills, tools and reuse
+
+Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase table is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+
+## By step
+
+| Step of CLUSTER_PROMPT.md | Load | What it means for CarplayIsland |
+|---|---|---|
+| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR.md](../../../../../docs/DESIGN_BAR.md) | Freeze expectations from the Liquid Glass family spec, the Apple Vision "A render must show" line and the `LiquidGlass` goldens before opening any render |
+| 1. R&D | web search, built-in browser, `research-scout-lead` (optional fan-out) | Check RESEARCH.md R1 to R17 against their sources; fetch refs 01, 05 to 08 and 12 if Drive lacks them (`D:\FH6\dashes\carplay_island\references\` already holds the Apple and Aston images); measure the dial diameter to gap ratio from ref 01; read the Aston press release and the 2026 maker list that the budget skipped; record the `AmgMbuxClassic` sibling check (DGM11) |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (KPR1 to KPR5) | No kit of its own; reuse the `liquid_glass` studio plate (seed 77203) and record the inventory below in RESEARCH.md |
+| 2. Penpot | `penpot` MCP (one copy via `gpu-lock take --lane penpot`), `driver-glance-and-motion-audit`, `automotive-hardware-parity` (AHP11) | Board the three depths, the island at rest, mid-stretch and full, the four states, the motion notes and the sibling sheet against `AmgMbuxClassic`; island top edge at y −310 sits 10 px inside the envelope |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (KPR1, KPR4, KPR5, KPR8, KPR9), `comfyui-hero-textures` | The bespoke cyclorama plate of RESEARCH.md §8 (dark cabin at night with a few warm practical lights, 4096 × 2048, seamless); describe the raw scene only, never gauges or dials |
+| 4. Blender | `kit-and-prebuild-reuse-gate` (KPR4, KPR5), `blender-hero-assets` | The bespoke studio environment of RESEARCH.md §8: one long thin horizontal key strip so the island's whole top rim mirrors one continuous line at every width, plus the horizon ring; octahedral 4096² and six cube faces |
+| 5. First build and direction check | `rust-best-practices`, `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (AHP1 to AHP7, AHP11), `optical-oled-physics-audit` (OOP1 to OOP4, OOP11), `driver-glance-and-motion-audit` (DGM1, DGM2, DGM8, DGM10, DGM15), `design:design-critique` | Glass optics from [optics.md](../../../../../docs/specs/optics.md) §2 (smooth union), §3 (Fresnel), §4 (rim refraction, 1.46 b), §6 (absorption), §7 (the G-driven studio light) |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-patterns` | `Geom` zone table per the board; island spring with velocity kept on retarget and feed-forward by `rpm_rate` × 2 ÷ ω |
+| 7. Verify | `rust-testing`, `fh6-visual-review` | Unit tests for the maths row; goldens on WSL lavapipe ([goldens.md](../../../../../docs/goldens.md)) |
+| 8. Product page | none | `mockups/CarplayIsland/index.html` from `preview-export` |
+| 9. Handover | none | `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`; departures from RESEARCH.md §1.2 and §9 |
+| 10. Closing review and panel | `fh6-visual-review` (V1 to V26), the four quality-bar skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`; panel agents `hmi-design-director` (hat 3A), `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, then `review-panel-checker` | The panel brief is in [panel.md](../../../../../.claude/skills/fh6-visual-review/references/panel.md); every seat reads `panel-context.md` and `tjx-verdicts.md` first |
+
+## Reuse from the kit and common/
+
+- `fh6_kit::OpticalGlass` and `tokens.optical_glass(&palette)`: the pane, the two widgets and the island are clear sapphire computed from their outlines (family spec; RESEARCH.md §8).
+- `fh6_kit::anim` springs: the island's critically damped ω = 14 spring; `motion.springs.parallax` (ω 12) for the three depths; `gearChange` for the numeral.
+- `fh6_kit::Hysteresis`: the speed digits and the seat count (half a seat of band).
+- `common::ribbon` (`PathRibbon`): the two dial arcs as light under the glass, drawn in chunks of at most 8 segments.
+- `common::speed::TabularSpeed` and `common::hero_gear::HeroGear`: ranks 2 and 1.
+- `common::tach::TachArc`: a starting point for the rising band of each dial (no needle, as the Aston theme).
+- `common::ShiftLights` with `common::shift` (`PodStyle`, `LimiterCue`): the ten seats and the 10 Hz strobe on the strip's own clock.
+- `common::gball::GBall`: the G-dot widget on the `gBall` spring (T 0.168 s, ζ 0.9).
+- `common::VirtualLight`: the studio light's azimuth from lateral G, shared by every rim.
+- `common::label` (`micro_label`, `logo_zone`): Titillium Web labels and the driven car's logo or custom name.
+- `common::glass_plate` is the legacy slab glass: do not use it.
+- Shared files: `assets/clusters/liquid_glass/studio_env.png` and `assets/glass/blue_noise_128.png`; fonts from `assets/fonts` (Saira, Saira Condensed, Titillium Web).
+- LIBRARY GAP (RESEARCH.md §8): a bespoke Blender studio environment with a long thin key strip for the island's rim; a bespoke ComfyUI cyclorama plate. The brief's "LiquidGlass sapphire normal map" does not exist; the legacy `assets/glass/` normals belong to the rejected slab glass.
+
+## Assets
+
+- Pre-build kit: none. [PREBUILD.md](../../../../../program/phases/07-cluster-factory/PREBUILD.md) lists this dash among those that reuse the `liquid_glass` studio plate (seed 77203).
+- Recipe: [carplay_island.rs](../../../../../tools/asset-forge/src/recipes/carplay_island.rs), registered and empty (11 lines).
+- Build: `cargo run --release -p asset-forge -- --lane cloud --masters carplay_island build --set carplay_island`, queued with `gpu-lock run --lane cloud`. No `prebuild` command: the dash has no kit.
+- ComfyUI: the cyclorama plate (the dash's one bespoke ComfyUI asset). Blender: the studio environment with the island key strip (the bespoke Blender asset). Both are environment maps only: no texture inside the glass.
+- Masters go to `D:\FH6\dashes\carplay_island\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\carplay_island\` is the fallback. The D: folder already holds `prebuild-worktree\envs\studio_env\` (the shared studio's cube faces): vet them at 1:1 (KPR8) before use.
+
+## Penpot
+
+Page `07 · CarplayIsland` in the master file ([PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (no board yet). Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export boards to `D:\FH6\dashes\carplay_island\boards\`.
+
+## Review commands
+
+All from the repo root. Cargo commands go through `gpu-lock run --lane build`; renders also need `gpu.lock` (build first, then run under `gpu.lock`).
+
+| Command | Lock |
+|---|---|
+| `cargo run --release -p preview-export -- --cluster CarplayIsland` (cockpit only) | build lane, then `gpu.lock` |
+| `cargo test -p fh6-clusters carplay_island` (unit tests and goldens; goldens written only on WSL lavapipe) | build lane; `gpu.lock` on the card |
+| `cargo test -p fh6-clusters --test dash_gates` | build lane only (no GPU) |
+| `cargo run --release -p visual-review -- tiles mockups/CarplayIsland/02_mid_cruise_cockpit.png` | build lane (CPU only) |
+| `cargo run --release -p visual-review -- flash mockups/CarplayIsland/sequence --frames 30-41` (island strobe) | build lane |
+| `cargo run --release -p visual-review -- motion mockups/CarplayIsland/sequence` (island spring, no overshoot) | build lane |
+| `cargo run --release -p visual-review -- static mockups/CarplayIsland/01_idle.png mockups/CarplayIsland/02_mid_cruise.png mockups/CarplayIsland/03_redline_strobe.png mockups/CarplayIsland/04_drift_braking.png mockups/CarplayIsland/sequence` (tick rings ≤ 0.20) | build lane |
+| `cargo run --release -p visual-review -- stretch mockups/CarplayIsland/02_mid_cruise.png --view cockpit` (glass must not read as a grey box) | build lane |
+| `cargo run --release -p visual-review -- cvd mockups/CarplayIsland/03_redline_strobe.png` | build lane |
+| `visual-review sheet` of `02_mid_cruise` beside `AmgMbuxClassic`, `VisionSpatialGlass` and `LiquidGlass` | build lane |
+| Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster CarplayIsland --stats --bench-seconds 60 --bench-out mockups/CarplayIsland/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, plus a scaffold baseline and the `parked` scenario | `gpu.lock`; tell TJX first |

@@ -1,0 +1,60 @@
+# DriftGlass: skills, tools and reuse
+
+The root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or an MCP tool, and holds the GPU and build lock rules (section 5); the phase list is [program/phases/07-cluster-factory/SKILLS.md](../../../../../program/phases/07-cluster-factory/SKILLS.md).
+
+## By step
+
+| Step ([CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md)) | Load | What it means for DriftGlass |
+|---|---|---|
+| Start | `fh6-hmi-design-rules`, `aesthetic`, `fh6-visual-review`, [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) | Read `HANDOVER.md` on the branch first: the direction-check expectations are already frozen there (2026-11-29) and are never edited. |
+| 1. R&D | web search, built-in browser | Done (`RESEARCH.md` §1 to §15). The benchmark is the Racelogic DriftBox; the redesign follows R1 to R8 of §15.2. New research only where the direction check finds a gap. |
+| 1b. Reuse gate | `kit-and-prebuild-reuse-gate` (`KPR1`–`KPR5`) | Done in §14.3, but written for the v2 visor. Re-walk `KPR2`–`KPR4` for v3 (bar, window, car, trace, card) before more asset work. |
+| 2. Penpot | `penpot` MCP through a writer copy (`gpu-lock take --lane penpot`), `driver-glance-and-motion-audit` | v3 boards exist (`BOARD.md`). Any change is drawn on the board before code. |
+| 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR8`, `KPR9`), `comfyui-hero-textures` | `tarmac.png` exists (seed 81529, raw-material prompt). Re-vet it at 1:1 if the board changes the window. |
+| 4. Blender | `blender-hero-assets` | `bar`, `frame`, `glass`, `car` at three key azimuths exist. The `Blender` MCP is for looking only. |
+| 5. First build and direction check | `fh6-visual-review` (DC lines), `cold-reviewer` once, `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique`, the six-lead panel | Use the frozen inventory F1 to F9. The result card, smoke and kerb hatch need a scored slide or rumble data, which no review state has: a separate render or NOT ASSESSED with that reason. |
+| 6. Build | `rust-best-practices`, `rust-skills`, `rust-testing` | Finish `mod.rs`, `drift.rs`, `geom.rs`, `hardware.rs`; keep `update()` and `draw()` allocation-free. |
+| 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` (`DGM11`–`DGM14`) | Goldens on WSL lavapipe only ([docs/goldens.md](../../../../../docs/goldens.md)); parked/dimmed GPU cost; gear `10` and the post-upshift dark bar. |
+| 8. Product page | `preview-export` | `mockups/DriftGlass/index.html`. |
+| 9. Handover | `program/HANDOVER_TEMPLATE.md` | Before/after pair from `mockups/_before/DriftGlass/`; cloud spend; masters list; every departure (visor, hexagon, light pipe, fan dropped; the drift score, SPIN and the signed angle added). |
+| 10. Closing review | all of `fh6-visual-review`, the four audit skills, `design:design-critique`, `design:accessibility-review`, `rust-review` with `rust-skills`, `requesting-code-review`, then the six-lead panel (`hmi-design-director` with hat 3B, `hmi-ux-lead`, `research-scout-lead`, `tech-artist-lead`, `rust-systems-lead`, `qa-release-lead`, `review-panel-checker`) | Findings and yes/no only. Panel seats read `panel-context.md` and `tjx-verdicts.md` first. |
+
+## Reuse from the kit and common/
+
+From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../../../../../crates/fh6-clusters/src/common/mod.rs):
+- `common::ShiftLights` and `common::shift`: the 15 LEDs, the stages and the strobe on the strip's own clock (`StrobeClock`).
+- `common::hero_gear::HeroGear`: the one oversized gear, its frame-1 change.
+- `common::speed::TabularSpeed` and `fh6_kit::Hysteresis`: speed, angle, PEAK and drift-score digits held.
+- `common::label` (`micro_label`, `shy`, `logo_zone`): the labels and the logo zone with the shared Brand / Name / Both setting.
+- `common::ribbon::PathRibbon`: the drift lines and the trace in chunks of at most 8 segments (the pilot's polyline cost lesson).
+- `common::VirtualLight`: the cross-fade of the three Blender key azimuths.
+- `common::bezel::level_alpha` for translucent parts over clear pixels; `housing::shown` if a housing toggle applies.
+- `fh6_kit::OpticalGlass` with absorption for the cover glass (optics.md §6, polycarbonate from `24b49375`).
+- `review.rs` states and `sequence_frame`; no race page (a drift run has no laps).
+- LIBRARY GAP: none recorded for v3.
+
+## Assets
+
+- Pre-build kit: none. `PREBUILD.md` lists DriftGlass as "procedural only by their briefs"; the asset rules still require one bespoke ComfyUI and one bespoke Blender asset, which the branch has.
+- Recipe: [`tools/asset-forge/src/recipes/drift_glass.rs`](../../../../../tools/asset-forge/src/recipes/drift_glass.rs), empty on `main`, 649 lines on the branch: tarmac (SDXL), LED bar, window frame, cover glass and car (Blender, hero library).
+- Build: `cargo run --release -p asset-forge -- --lane cloud --masters drift_glass build --set drift_glass` under `gpu-lock run --lane cloud`; then `asset-forge cloud down` and `asset-forge cloud spend` for the handover. No `prebuild drift_glass` (no kit).
+- Masters go to `D:\FH6\dashes\drift_glass\masters\` (Google Drive `FH6 WheelDash v2 - 4K Masters\drift_glass\` is the fallback). Git keeps only the compressed runtime files in `assets/clusters/drift_glass/`. Never commit the shared ledgers.
+
+## Penpot
+
+- Page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; see [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md).
+- v3 boards (`BOARD.md` on the branch): `01_idle · v3` `93a2be9b-27c0-8018-8009-04dafb23f56c`, `02_mid_cruise · v3` `93a2be9b-27c0-8018-8009-04dafcb6d36a`, `03_redline_strobe · v3` `93a2be9b-27c0-8018-8009-04db00746e45`, `04_drift_braking · v3` `93a2be9b-27c0-8018-8009-04db04f4edaf`, signature `93a2be9b-27c0-8018-8009-04dc71d68c4c`, motion `93a2be9b-27c0-8018-8009-04dd4618ede3`.
+- Export boards to `D:\FH6\dashes\drift_glass\boards\` (empty on 2026-12-01; the four existing exports sit under `renders\scratch-slot-8-drift\mockups\DriftGlass\board\`).
+
+## Review commands
+
+| Command | Lock |
+|---|---|
+| `cargo build --release -p preview-export -p visual-review` | build lane (`gpu-lock run --lane build`) |
+| `cargo run --release -p preview-export -- --cluster DriftGlass` (cockpit, 4 states, 60-frame sequence) | local GPU (`gpu.lock` through `gpu-lock run`) |
+| `cargo run --release -p visual-review -- flash mockups/DriftGlass/sequence --frames 30-41`, and the `glance`, `motion`, `static`, `stretch`, `cvd`, `blind`, `sheet`, `diff`, `annotate` and `probe` commands in their worked forms ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)), with `--anchor cockpit` | none (CPU) |
+| `cargo test -p fh6-clusters --lib drift_glass` | build lane |
+| `cargo test -p fh6-clusters --test dash_gates` | build lane, no GPU |
+| `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters drift_glass`, then the same without the variable twice | WSL lavapipe only |
+| `cargo run --release -p preview-export -- --osd` (carousel, logo, custom name) | local GPU |
+| Live bench: `cargo run --release -p mock-udp -- --scenario bmw_m4_cs --port 8000 --duration 120 --rate-hz 60` with `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster DriftGlass --stats --bench-seconds 60 --bench-out mockups/DriftGlass/live_bench.md`, plus the same on a scaffold dash and with `--scenario parked` | local GPU; tell TJX first |

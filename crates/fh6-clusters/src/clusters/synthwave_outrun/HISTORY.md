@@ -1,0 +1,35 @@
+# SynthwaveOutrun: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-22 · Scaffold module
+Commit `33dcc78a` ("Phase 7 setup WIP: catalog, 48 scaffolds, registry, review harness ..."): the module was scaffolded with the shared under-construction frame.
+
+### 2026-11-28 · Code re-cut
+Commit `2d1f114a` ("Code re-cut: 72 dashes in 9 categories, 24 new scaffold modules"): the dash sits in the Retro category, catalog row 20, build #39, family Sci-Fi, cockpit and hood, target `concept`; recipe registered empty.
+
+### 2026-11-28 · Retro wish
+TJX, 10:53, on the `SkylineR34Mfd` research: "Yes these old school ones that look realistic is what I'm looking for", "Retro"; 10:55: "Yes and you can change for example needle color etc" ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Retro wish"). The wish binds this dash as one of the category's two concept dashes.
+
+### 2026-11-28 · Pre-build: no kit
+`kits.rs` on the pre-build branch (PR #18) lists this dash among those with nothing layout-independent to make; PREBUILD.md says its "chrome bevel follows its font atlas".
+
+### 2026-11-28 · Pre-research
+Commit `482aa871` ("Pre-research: GtrNismoMfd, SapphireMystery, ArNavWayfinder, NeuralCyberSynapse, SynthwaveOutrun, Gt7ModularTripod") by the thread "Research the upcoming dashes ahead": `RESEARCH.md` names Out Run (1986) on its raster arcade monitor as the benchmark and Toyota's Electro Multivision as the period hardware, proposes a raster CRT dialect apart from `RetroCyber`'s VFD, checks the maths row, adds a κ clamp of 0.035 per metre, and lists five `LIBRARY GAP` lines. Drive references folder with `SOURCES.md` (URLs only).
+
+### 2026-11-28 · Catalog sweep
+Commit `f21404ad` added the "Checked by pre-research" line to the brief and to `spec.md`.
+
+### 2026-11-28 · Library done
+The coordinator relayed "LIBRARY DONE" at 12:42 UTC ([CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md)).
+
+### 2026-12-01 · Quality audit
+`D:\FH6\audit\2026-12-01\findings.md` has no section for this dash; its section on `RetroCyber`, the family's pattern-setter, finds it over the 0.5 ms GPU limit. No thread, branch, pull request, board, render or TJX verdict exists for this dash on this date.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive": `AGENTS.md`, `SKILLS.md`, `HISTORY.md` and `TASK.md`. Local work on the PC: none found, nothing local to copy. `D:\FH6\dashes\synthwave_outrun\` holds `research\` (copies of `RESEARCH.md`, `README.md`, `spec.md`), `renders\goldens-main\` (copies of the eight scaffold goldens on `main`, cockpit and hood), empty `boards\` and `masters\`, and a copy of these four files.
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\synthwave_outrun\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\synthwave_outrun\research\references\`, and everything else to `D:\FH6\dashes\synthwave_outrun\masters\google-drive\`. On Drive the folder held: `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.

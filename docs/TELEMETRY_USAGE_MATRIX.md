@@ -108,22 +108,28 @@ Dash scenarios (`DASH_SCENARIOS`):
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
 | Valkyrie LMP1 | power on, rear drive, straight | `velocity` (TC: the body slip grows) |
+| AMG MBUX Supersport | lugging under the idle, power on | `idle_rpm` (the torque model's floor of n) |
 
 Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Eight dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass). The other 65 (40 from the first catalog, the 24 added on 2026-11-28
+Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 63 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28
 and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
+
+AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ = P·60 / (2π·n), the
+idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden
+packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
+(`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
 | Theme | Dash | Reads |
 |---|---|---|
 | `LiquidGlass` | Liquid Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
 | `VisionSpatialGlass` | Vision Spatial Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity` |
 | `Gt7HoodPro` | Bonnet Line | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `boost` |
-| `AmgMbuxSuperscreen` | AMG MBUX Superscreen | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgMbuxSuperscreen` | AMG MBUX Superscreen | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `power`, `boost` |
 | `DriftGlass` | Drift Glass | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GlyphDotMatrix` | Glyph Dot Matrix | `rpm`, `max_rpm`, `gear`, `speed` |
 | `PorscheAnalog` | Porsche Analog | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
@@ -168,7 +174,7 @@ limiter, gear and speed.
 | `IsochromaticLoadPath` | Isochromatic Load Path | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AbyssalShearBloom` | Abyssal Shear Bloom | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HarmonographDrive` | Harmonograph Drive | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxSupersport` | AMG MBUX Supersport | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgMbuxSupersport` | AMG MBUX Supersport | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `car_ordinal`, `power` |
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
