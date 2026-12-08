@@ -21,16 +21,18 @@ Design sign-off issue: not opened yet (2026-12-01)
 Confirm R1 to R17 against their sources; read the Aston Martin press release and the 2026 maker list that the budget skipped; measure the dial diameter to gap ratio from Apple's ref 01 (already on `D:\FH6\dashes\carplay_island\references\`) and compare it with the brief's Ø400 at ±390; confirm the `fuel` and `tyre_temp` offsets (check C) before the fuel and TYRE arcs rely on them; record the five-golden notes and the sibling check against `AmgMbuxClassic`, `LiquidGlass` and `VisionSpatialGlass`.
 - Done when: RESEARCH.md has every "Unconfirmed" point settled or carried forward with a reason, a measured dial ratio, the golden notes and the sibling check.
 - Done: no
+Open (2026-12-09): the sibling check against AmgMbuxClassic and LiquidGlass is not written (RESEARCH.md section 10.3 compares only VisionSpatialGlass); the fuel and tyre_temp offsets of check C still need the real game and are carried forward without a stated reason beyond section 5; 'six layouts' and the idle and shut-down rows are still marked Unconfirmed.
 
 ### 2. Run the reuse gate (step 1b)
 Walk `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `OpticalGlass`, the springs, `Hysteresis`, `PathRibbon`, `TabularSpeed`, `HeroGear`, `ShiftLights`, `GBall`, `VirtualLight`, `logo_zone`, the `liquid_glass` studio plate (seed 77203) and the blue-noise tile.
 - Done when: the KPR1 to KPR5 answers are in RESEARCH.md.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 10.4 answers KPR1, KPR2, KPR3 and KPR5, but KPR4 (asset recipe) is NOT ASSESSED because no recipe exists yet.
 
 ### 3. Draw the Penpot board (step 2)
 Page `07 · CarplayIsland`: the three depths (dials Ø400 at (±390, −10); pane 440 × 300 at (0, −40); widgets 200 × 110 at (±110, +175); island 40 px tall at y −290 over ten seats spanning 760 px), the island at rest (200 px pill), mid-stretch and full (800 px), the four states, the motion notes, the drop-and-replace ideas of RESEARCH.md §5 and the answer to §9 Q1. Check the envelope, 4-digit power and a square emblem in the logo zone.
 - Done when: the page exists with four states and the signature moment, and its page and board IDs are in README.md.
-- Done: no
+- Done: yes (2026-12-09: Penpot page 07 · CarplayIsland, boards R1 to R6 and R6_1 with ids in README.md, PNGs and SVGs on D: boards\R1 to R6_1, four states incl. limiter fuse; passed orch-reviewers 2026-12-09, boardsR6_1eview_orch-reviewersFINDINGS.md)
 
 ### 4. Make the ComfyUI cyclorama plate (step 3)
 The bespoke plate of RESEARCH.md §8: a 4096 × 2048 seamless panorama of a dark car cabin at night with a few warm practical lights, prompted as a raw scene only, vetted at 1:1 (KPR8, KPR9), on the cloud lane.

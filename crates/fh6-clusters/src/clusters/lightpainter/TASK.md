@@ -21,21 +21,24 @@ Design sign-off issue: not opened yet (2026-12-01)
 Read `RESEARCH.md` in full and check each point against its source. View the Stelvio photo (R1) at 1:1 for stacked hairpins and lamp colours (B4, B5); read one light-trail guide; find a source for white reversing lamps; list the check C items (sign of world y, rewind behaviour, `distance_traveled` reset). Fetch R1 to R12 to `D:\FH6\dashes\lightpainter\research\`. Add the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each point kept or corrected, and the photos are on the FH6 drive.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 11 is dated and has the five-golden notes, but only 6 of the 12 photos are on D: (four Commons files were rate-limited), and the Stelvio photo was not checked for stacked hairpins and lamp colours beyond section 11.1 V6.
 
 ### 2. Report the catalog wording and the kit request
 Send the coordinator the brief and row corrections of RESEARCH.md §4 ("stops (exposure compensation sense)"; "−3 stops to the limiter, over-range mark beyond") and, if the board needs it, the request for a kit `BlendMode::Max`.
 - Done when: the message is sent and its answer is recorded in HISTORY.md.
 - Done: no
+Open (2026-12-09): no message to the coordinator is recorded and HISTORY.md has no answer (the BlendMode::Max request is only written in RESEARCH.md 11.4 and 11.8).
 
 ### 3. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: `fh6_core::trail`, `perspective`, the blue-noise tile, the blade swatch, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `VirtualLight`, `Hysteresis`, the paint and instance budgets.
 - Done when: the inventory has a yes or no per KPR line.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 11.3 answers KPR1, KPR2, KPR3 and KPR5 yes, but KPR4, KPR8 and KPR9 are NOT ASSESSED.
 
 ### 4. Penpot board
 Take a Penpot copy and draw page `07 · Lightpainter`: a 3840×2160 board per view, cockpit envelope 1440×560 from (1200, 1515) and hood envelope 1760×400 from (1040, 1540), four states each. Show the 2 km streak in elevation from the pitch-38° camera, the altitude curtain, the nine-pod shutter strip, the exposure meter from −3 stops to the limiter with the over-range mark, the gear and speed couplet in viewfinder corners, and the axle split in the drift state. Decide the scale end, brightness rule, split exaggeration, camera placement and best-lap exposure. Check `1000+ HP` and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\lightpainter\boards\`, write the zone tables (one per view) in `mod.rs`.
 - Done when: both views' four states are on the page, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: no
+- Done: yes (2026-12-09: page 07 · Lightpainter, cockpit R1_A to R1_D and hood R1H_A to R1H_D with ids in README.md, PNGs on D: boards\R1 and R1_hood; review open)
 
 ### 5. ComfyUI asset
 Make the long-exposure dark-frame grain, seamless 4096², ≤ 2% modulation, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).

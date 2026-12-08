@@ -27,26 +27,29 @@ Post the introduction with `DASH WindshieldHud` as its first line, the task, the
 Check every RESEARCH.md point at its source, open the leads it could not read, and watch the Mercedes, VW and Audi videos for start-up, stop and approach behaviour. Add the five-golden notes, a sibling check against `F35HelmetHmd`, `ArNavWayfinder`, `Lightpainter` and `TeslaAdas`, and DGM10 sources for the contrast and ghosting figures.
 - Done when: RESEARCH.md says what was checked, corrected and added, with sources, and its LIBRARY GAP and code-gap lines have gone to the coordinator.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 10 checks and corrects the facts with sources and has the five-golden notes and the sibling check, but the Mercedes, VW and Audi start-up and stop behaviour is still unconfirmed, no DGM10 contrast or ghosting figures are recorded, and nothing records that the LIBRARY GAP and code-gap lines went to the coordinator (10.8 only says they need it).
 
 ### 3. Step 1: settle the open questions
 Decide, with reasons in RESEARCH.md: the pad contrast (a 150 cap with a tight halo up to about 230 behind gear and speed, or a gate over named backdrops); two planes (near band at 3 m, far plane at 10 m) or the brief's single stack; colours (palette primary for strokes; accent, caution, warning only for the stop bar and kerb edge; red only past 1.0 g); distance units; the dashed lookahead (solid to 1.5 s, dashed and fading to 3 s); window 8 : 3 or 2 : 1; the optional ghost; the AI brake difference only after check C.
 - Done when: each of RESEARCH.md section 9 items 1 to 9 has a recorded choice.
 - Done: no
+Open (2026-12-09): only section 9 Q1 (keyline 230 with a pad up to 150) and part of Q4 (aviation green has a basis) are decided; Q2, Q3 and Q5 to Q9 stay open for the board (RESEARCH.md 10.8).
 
 ### 4. Step 1: name the bespoke assets
 The brief is procedural only and RESEARCH.md proposes no bespoke asset. Name one ComfyUI and one Blender asset that the HUD visibly uses (the review backdrop set is a review aid, not a shipped asset) and record why each serves a stroke display.
 - Done when: RESEARCH.md names both assets and their use in the dash.
 - Done: no
+Open (2026-12-09): RESEARCH.md still says the brief is procedural only and KPR4 records no ComfyUI or Blender asset; no bespoke asset pair is named.
 
 ### 5. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `perspective`, `pool`, the scrim feather, `common::adas_road`, `trail`, the blue-noise tile, `hero_gear`, `speed`, `shift`.
 - Done when: the inventory is in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09: RESEARCH.md section 10.4, KPR1 to KPR5 answered (KPR4 yes, nothing to queue))
 
 ### 6. Step 2: Penpot board
 On page `07 · WindshieldHud`, draw the 3840 × 2160 board with the raised-HUD guide at (1920, 1595): crown of 21 staves on its 16 px sag arc, horizon and rpm core, gear reticle, speed, ribbon with trail, stepped zones, stop bar and ego chevron, the pad, in the four states, plus the crown-closing and drift moments as motion notes. Show the pad over a bright sky and a night street. Check nothing falls below y +230. Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\windshield_hud\boards\`.
 - Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
-- Done: no
+- Done: yes (2026-12-09: page 07 · WindshieldHud, boards R1_A to R1_E with ids in README.md, PNGs and SVGs on D: boards\R1; orch-reviewers review open)
 
 ### 7. Steps 3 and 4: ComfyUI and Blender
 Make the backdrop set (FH6 capture on the PC, ComfyUI stand-ins otherwise) and the two bespoke assets of item 4 through asset-forge on the cloud lane. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\windshield_hud\masters\`.

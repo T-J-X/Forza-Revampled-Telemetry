@@ -27,16 +27,18 @@ Open with `DASH TreadSeismograph`, the task, the rule files and what done looks 
 Check every point of RESEARCH.md; fetch R1–R15; view R1 and R3 at 1:1 for the trace colour; read Gillespie ch. 5 directly; ask the coordinator to fix the catalog (maths row, category note, Risk line, the "pure professional" line). Send the four LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md carries each point confirmed or corrected and the five-golden notes, and the catalog corrections are reported.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 11 confirms or corrects the points and has the five-golden notes (11.4), but nothing records that the catalog corrections and the four LIBRARY GAP lines were sent to the coordinator (11.10 lists them as still open), and Gillespie ch. 5 is unopened.
 
 ### 3. Reuse gate (step 1b)
 Run KPR1–KPR5; record the reuse (`perspective`, `adas_road`, `OpticalGlass`, `shift`, `ribbon`, `tach`, `speed`, blue-noise tile).
 - Done when: the answers are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09: RESEARCH.md section 11.5, KPR1 to KPR5 answered yes)
 
 ### 4. Penpot board (step 2)
 On `07 · TreadSeismograph`: the low chase view with the 1 px footprint and four ribbons at depth; cruise, kerb strike, spin bands, lock dashes, puddle segment, airborne gap, gear-change lift, limiter with the rpm trace off-scale; the pods and the rpm scale; four states per view. Rule on reverse, baseline, clip and the Motorsport trait. Write the page and board IDs into README.md.
 - Done when: four states per view and the kerb strike are on the board, the rulings written, IDs recorded, exports in `D:\FH6\dashes\tread_seismograph\boards\`.
 - Done: no
+Open (2026-12-09): four states per view (cockpit R1_A to R1_D with the kerb strike, hood R1H_A to R1H_D) have ids in README.md and exports on D:, but the rulings on reverse, baseline, clip and the Motorsport trait are not written (RESEARCH.md 11.10 says the board decides).
 
 ### 5. ComfyUI soot ground (step 3)
 Make the smoked-paper soot ground (4096² seamless, ≤3%) on the cloud lane; vet at 1:1.
