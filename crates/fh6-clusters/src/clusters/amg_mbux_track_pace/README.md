@@ -44,3 +44,25 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxTrackPace --
   - Pass: gear 20.6:1 (hood 19.2:1), speed 7.1:1, lap time 11.4:1, delta box 6.5:1 (behind 5.3:1), Best row 5.1:1, power 6.8:1, G values 7.0 to 8.3:1.
   - Static p95 at or below 0.20 and dimmer than the live data in both views: yes.
   - Logged, not forced: the static "G-Force" caption reads 2.0:1, held at 0.19 for OLED care, the same conflict as Gt3RsApogee's captions.
+- **Round v2 (2026-12-09, after orch-reviewers' v1 review, `D:\FH6\dashes\amg_mbux_track_pace\boards\v2\`):** drawn offline (headless Chrome, generator copy `gen_v2.mjs.txt`). It goes on the Penpot page once it passes. The comparison sheet is `sheet_v2.png`, beside ref_12.
+  - **Finish:** the real screen's blue-lit light (ref_11 to ref_13).
+    - The G target is a blue glass radar, radially hatched, with a lit rim and a soft blue underglow.
+    - The side panels sit on dark blue glass slabs with a thin lit top edge.
+    - The centre has a blue-lit floor in perspective with a horizon haze. Its cross lines scroll with the distance driven, so they are live. Its long lines and haze are static and stay at or below 0.193.
+    - The four G maxima and the total are red, as on the real display (#FF8A86, Saira Condensed 800).
+  - **Rank:** the speed is now Saira 600 italic at cap 66 (v1: 300 at cap 56). The lap time drops to Saira Condensed 500 at 54 px in #B9BEC6. The floor has no filled road.
+    - Glance peaks in 02: gear 0.98, speed 0.63, delta 0.35, path 0.28, lap 0.23.
+    - At the gate: speed 12.5 to 13.5:1, lap 4.5 to 4.9:1, delta 5.3 to 6.5:1, path 6.1 to 6.3:1, G values 4.7 to 5.3:1 (`self_check\glance_*`).
+  - **Path:** one white line with a soft blue glow, like the app's driven line (ref_05/06), with no red or green rims.
+    - **Data source (97% rule):** the line is the predicted path ahead, with curvature κ = steer × maximum lock ÷ wheelbase and speed from the decoded speed field. It is not the reference lap, because world position and yaw rate are unverified for FH6.
+    - The reference-lap comparison is the delta box and the sector chips only.
+    - When parked (01), the path is a short dashed stub.
+  - **Map:** a north-up white line on a blue map with a light grid, so the circuit keeps one shape in every state. The circuit line is static per session and held at the cap (0.45 white). The car dot (yellow) and the ghost ring are live.
+  - **Fixes:**
+    - The gear sits at y 1640 with its top 29 px under the strip (strip y 1519 to 1541).
+    - The G panel moved in to cx 1418 with R 100, so "-1.3" ends inside the envelope: probe 1180 to 1210 is 100 % #000000.
+    - The M tag and chevron are #8C7830 (0.19).
+    - The dotted logo frame is no longer drawn. The logo zone stays at (1810, 2040, 220 × 32).
+    - Hood: the lap time is 50 px weight 500, under the 60-cap speed. The gear's top is 31 px under the strip. The delta bar has a "0" label under its centre.
+  - **Upshift bar, named:** 12 cells lighting outside-in in pairs: green from 75 % of the shift rpm, amber from 85 %, red from 93 %, all white at the limiter. The green end cells in 04 are the first stage at 84 %.
+  - **Static check:** p95 0.028. The areas over the cap are readout glyphs that overlap between the four states ("118"/"152"/"74", the best and last times), which are live.
