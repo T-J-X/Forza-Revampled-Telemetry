@@ -23,17 +23,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. A loupe that magnifies cleanly
 Audit and orchestrator: the neighbours of the centre figure are soft and doubled ("53" reads "55"), the thousands numeral is hidden under the loupe (closing audit), two concentric rings show (an outer dark disc and a drawn-looking ring at about 0.86 R), the outline is a dotted lilac line at the limiter, and the loupe overhangs the rail end. Make the B4 benchmark feature read: the same print at two sizes with a clean step at the lens edge.
 - Done when: a 3× tile of the loupe in all four states shows every figure in its field sharp and single, one outline, no overhang past the rail's end, and a fresh cold read names the lens over the scale.
-- Done: no
+- Done: no (fix round 2, 2026-12-08: the field drawn sharp over the glass, one steady ring, no fold lobes, the rail runs on past the limiter, the kit leak fixed on main; R 68 is the most the stack allows. Waiting: the render on the merged head and a fresh cold read)
 
 ### 2. Speed without a panel
 The bar magnifier reads as a mitred picture frame with a 2 px outline (audit, orchestrator). Redesign it on the board as clear glass whose only edge is refraction, then code.
 - Done when: a 1:1 tile of the speed shows no mitred facets and no painted outline, and the `glance` ratio for speed stays at or above 4.5:1.
-- Done: no
+- Done: no (a flat-top glass bar with no facets, render 2026-12-08_fix2; glance on the merged head to come)
 
 ### 3. One rounding rule for the reading
 At the limiter the loupe reads "87" while the readout says 8680 (orchestrator, item 6). Pick one rule for both.
 - Done when: a unit test feeds the same rpm to both and they agree at every 10 rpm from idle to max.
-- Done: no
+- Done: no (the hold ratchets to the highest limiter sample and the loupe lights the label at or below it: "86" at 8,680, as the readout; the unit test is to come)
 
 ### 4. Closing-audit noes
 Fix or report each: plate seam at u = 0.5 (`KPR8`, and correct the vetting line); the G-lens slip ring dashed and lost in the colour-blind views (`AHP12`, `DGM8`; draw it at at most 0.8 R ÷ m or outside the glass); pod bloom past the envelope (`OOP2`); the static key glint at 0.367 (`OOP5`); hood parts with no backing over a white bonnet (`OOP6`); labels under the blur gate (`DGM2`, reported as a limit of the static cap); uneven strobe phases (`DGM6`); the ghost 8 reading as a digit; rust R1–R7; the orphaned evidence paths in the handover.

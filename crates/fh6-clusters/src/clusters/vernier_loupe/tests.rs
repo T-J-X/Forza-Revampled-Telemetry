@@ -462,3 +462,29 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
     assert!(whipped, "the upshift's fall never whipped");
     assert!(limiter.windows(2).all(|w| w[0] == w[1]), "{limiter:?}");
 }
+
+#[test]
+fn the_loupe_and_the_readout_read_one_value() {
+    // At every 10 rpm from idle to the limiter, held steady: the lit main-scale label plus the
+    // vernier's coincident line (tens) is the readout's value (sign-off F3, TASK item 3).
+    let max = 8700.0;
+    let mut held = 800.0;
+    let mut rpm = 800.0_f32;
+    while rpm <= max {
+        for _ in 0..3 {
+            held = held_rpm(held, rpm, max);
+        }
+        let readout = (held / 10.0).round() * 10.0;
+        let line = vernier_line(held);
+        let loupe = reading_label(held) as f32 + 10.0 * line as f32;
+        assert_eq!(loupe, readout, "at {rpm}: label {} line {line}", reading_label(held));
+        rpm += 10.0;
+    }
+    // On the limiter's bounce the reading holds at the highest sample, inside the samples.
+    let mut held = 8500.0;
+    for k in 0..12 {
+        held = held_rpm(held, if k % 2 == 0 { 8690.0 } else { 8640.0 }, max);
+    }
+    assert_eq!(held, 8690.0);
+    assert_eq!(reading_label(held), 8600);
+}

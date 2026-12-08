@@ -350,6 +350,18 @@ fn lens(c: Vec2, radius: f32, m: f32, n: f32) -> Piece {
 /// The vernier's coincident line (0..=10) for a carriage at `rpm`: a vernier of 10 divisions
 /// over 9 main ones reads the tenth of a main division, so line `i` meets a main tick when the
 /// carriage stands `i` tenths past one (least count = 100 rpm ÷ 10 = 10 rpm).
+/// The main-scale label the loupe lights for `rpm` (in rpm, a multiple of 100): the hundred at
+/// or below the reading to the nearest 10, the readout's own rounding, so the label plus the
+/// vernier's line reads what the readout shows.
+fn reading_label(rpm: f32) -> u32 {
+    let tens = if rpm.is_finite() {
+        (rpm.max(0.0) / 10.0).round()
+    } else {
+        0.0
+    };
+    ((tens / 10.0).floor() as u32).saturating_mul(TICK_RPM as u32)
+}
+
 fn vernier_line(rpm: f32) -> u32 {
     let f = (rpm / TICK_RPM).rem_euclid(1.0);
     if f.is_finite() {
@@ -1171,7 +1183,7 @@ impl VernierLoupe {
         let reach = window / m + s;
         let image = |x: f32, y: f32| vec2(c.x + (x - c.x) * m, c.y + (y - c.y) * m);
         let pair = s >= MICRO_PAIR_PX;
-        let reading = ((self.held_rpm.max(0.0) / TICK_RPM).floor() as u32) * TICK_RPM as u32;
+        let reading = reading_label(self.held_rpm);
         let micro = TextStyle::new(self.faces.scale, MICRO_CAP * m).align(Align::Center, VAlign::CapMiddle);
         let micro_y = g.rail_y + MICRO_DY;
         let first = (((c.x - reach) + g.rail_half) / s).floor().max(0.0) as u32;
