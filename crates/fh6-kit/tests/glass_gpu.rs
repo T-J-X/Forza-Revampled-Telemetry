@@ -1013,3 +1013,53 @@ fn a_uniform_plane_mirrored_in_the_bevel_is_the_plane() {
     }
     assert!(checked >= 3, "too few insets mirror the plane ({checked})");
 }
+
+#[test]
+fn the_mirrored_plane_reads_nothing_an_earlier_frame_left() {
+    // The backdrop's mips are built only round a layer's glass (renderer.rs `backdrop_mips`),
+    // so texels further out still hold what an earlier frame drew there. The glass must never
+    // read them: the same frame drawn after a bright full-field frame and after a dark one is
+    // the same, byte for byte (with too thin a margin round the mips it was not).
+    let (ctx, mut kit) = setup();
+    let lens = |p: &mut Painter<'_>, at: Vec2| {
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::circle(at, 70.0),
+                dark_sapphire().with_profile(Profile {
+                    thickness: 40.0,
+                    bevel: 70.0,
+                    base: 30.0,
+                    exponent: 2.0,
+                }),
+            );
+        });
+    };
+    let frame = |p: &mut Painter<'_>| {
+        p.fill(&Shape::rect(Rect::from_xywh(-40.0, 90.0, 80.0, 8.0)), Color::WHITE);
+        lens(p, vec2(0.0, 0.0));
+    };
+    let bright = |p: &mut Painter<'_>| {
+        for i in 0..30 {
+            let x = -300.0 + i as f32 * 20.0;
+            p.fill(&Shape::rect(Rect::from_xywh(x, -220.0, 10.0, 440.0)), Color::WHITE);
+        }
+        lens(p, vec2(-180.0, 120.0));
+    };
+    let dark = |p: &mut Painter<'_>| lens(p, vec2(200.0, -150.0));
+    let _ = render(&mut kit, &ctx, "stale_bright", bright);
+    let after_bright = render(&mut kit, &ctx, "stale_frame_a", frame);
+    let _ = render(&mut kit, &ctx, "stale_dark", dark);
+    let after_dark = render(&mut kit, &ctx, "stale_frame_b", frame);
+    let differ = after_bright
+        .pixels
+        .iter()
+        .zip(&after_dark.pixels)
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(differ, 0, "{differ} bytes of the frame depend on the frame before it");
+    // The lens really mirrors the plane here (so the check above is not vacuous): a pixel or
+    // two inside its rim, where the bevel turns past 70°, the ray it mirrors meets the bar 20 to
+    // 28 px below the lens.
+    let lit = (0..16).any(|i| at(&after_dark, vec2(0.5, 70.0 - i as f32 * 0.5))[1] > 0.0);
+    assert!(lit, "the lens mirrors nothing of the bar under it");
+}

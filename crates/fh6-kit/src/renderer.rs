@@ -50,10 +50,13 @@ const PYRAMID_LEVELS: u32 = 5;
 /// it mirrors over a pixel's footprint from them (`docs/specs/optics.md` §7, the plane under the
 /// piece; `shape.wgsl` `plane_filtered`).
 const BACKDROP_MIPS: u32 = 5;
-/// Texels written round the region at every backdrop level, and pixels copied past the work
-/// rectangle at the full level: the anisotropic read of `plane_filtered` reaches up to 8 texels
-/// (half of its 16 samples) and a bilinear texel past its clamped centre.
-const MIRROR_MARGIN: u32 = 10;
+/// Pixels (of the full level) written round the region at every backdrop level, and copied past
+/// the work rectangle at the full level. The anisotropic read of `plane_filtered` caps its longer
+/// edge at 256 px, but how it spreads its 16 samples is the driver's: lavapipe keeps the finer
+/// level and spaces them out, so a sample lands up to 128 px from the clamped centre, and its
+/// bilinear taps a texel more. With 10 or 18 texels the goldens read texels an earlier cluster
+/// left there and were not byte-identical from run to run.
+const MIRROR_MARGIN: u32 = 136;
 /// How far (target pixels) round a layer's optical glass the backdrop's mips are built. The
 /// plane further out shows only in the sliver of a bevel just past 45°, where a pixel mirrors
 /// hundreds of pixels of it; there the region's nearest edge stands in for it. Building the
@@ -1231,9 +1234,9 @@ impl Renderer {
     /// optical glass can average the plane it mirrors over a pixel's footprint
     /// (`docs/specs/optics.md` §7, the plane under the piece). Each pass writes only `region`
     /// (work pixels: the layer's glass and `MIRROR_REACH` round it, see [`mirror_region`]) and
-    /// `MIRROR_MARGIN` texels round it, and leaves the rest of its level as it was: clearing whole
+    /// `MIRROR_MARGIN` pixels round it, and leaves the rest of its level as it was: clearing whole
     /// cap-sized levels, or drawing a whole 4K work rectangle, cost more than the glass it serves
-    /// (and the same chain as compute dispatches cost more than these six small passes). Nothing
+    /// (and the same chain as compute dispatches cost more than these small passes). Nothing
     /// reads past the written part (the downsample's taps clamp to the span written last, and
     /// `plane_filtered` keeps its read inside `region` and the margin), so a texel left from an
     /// earlier frame is never seen.
@@ -1250,14 +1253,15 @@ impl Renderer {
         let Some(t) = self.targets.as_ref() else { return };
         let sizes: [(u32, u32); BACKDROP_MIPS as usize] = std::array::from_fn(|m| t.size(V::BMip(m as u32)));
         // The texels `[x0, y0, x1, y1)` of level m that hold `region` (work pixels), with
-        // `MIRROR_MARGIN` more on each side for the footprint of the glass's anisotropic read,
-        // within the level's part of the work rectangle and the zeros copied past it.
-        let margin = MIRROR_MARGIN as f32;
+        // `MIRROR_MARGIN` pixels (and a texel) more on each side for the footprint of the glass's
+        // anisotropic read, within the level's part of the work rectangle and the zeros copied
+        // past it.
         let span = |m: u32| -> [u32; 4] {
             let s = (1u32 << m) as f32;
+            let margin = (MIRROR_MARGIN.div_ceil(1 << m) + 1) as f32;
             let (size_x, size_y) = sizes[m as usize];
-            let hx = ((work.0 + MIRROR_MARGIN).div_ceil(1 << m) + MIRROR_MARGIN).min(size_x);
-            let hy = ((work.1 + MIRROR_MARGIN).div_ceil(1 << m) + MIRROR_MARGIN).min(size_y);
+            let hx = ((work.0 + MIRROR_MARGIN).div_ceil(1 << m) + 1).min(size_x);
+            let hy = ((work.1 + MIRROR_MARGIN).div_ceil(1 << m) + 1).min(size_y);
             let x1 = (((region.max.x / s).ceil() + margin).max(0.0) as u32).min(hx);
             let y1 = (((region.max.y / s).ceil() + margin).max(0.0) as u32).min(hy);
             let x0 = (((region.min.x / s).floor() - margin).max(0.0) as u32).min(x1);
