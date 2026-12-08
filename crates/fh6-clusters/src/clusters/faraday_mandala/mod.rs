@@ -19,7 +19,7 @@
 //! | Gear | text | (−430, −20) | cap 190 | rank 1: the gear (Saira Condensed 700: the kit loads only Exo 2's 400 instance) |
 //! | Speed | text | (440, −10) | cap 100 | rank 2: tabular speed (Exo 2 300), its unit under it |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm` |
-//! | Scale | text | R 266 | cap 22 | rank 5: thousands of rpm |
+//! | Scale | text | R 266 | cap 26 | rank 5: thousands of rpm |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves |
 //! | Response | text | (−430, 132) | cap 20 | rank 5: the surface's response frequency, and the cylinder count when it is known |
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
@@ -96,7 +96,7 @@ const COCKPIT: Geom = Geom {
     band_r: 230.0,
     band_w: 16.0,
     scale_r: 266.0,
-    scale_cap: 22.0,
+    scale_cap: 26.0,
     arc_start: 0.75 * PI,
     arc_sweep: 1.5 * PI,
     lamp_y: -302.0,
@@ -139,14 +139,14 @@ const RING_WIDTH_DEG: f32 = 3.0;
 /// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
 /// waves stays under the gear (rank 4 under rank 1).
 const KEY_ELEVATION_DEG: f32 = 66.0;
-const KEY_SHARE: f32 = 0.08;
+const KEY_SHARE: f32 = 0.05;
 /// The metal's GGX roughness: under mercury's 0.03, so the key's lobe tail over flat metal (12°
 /// off its peak at 66°) falls about four times, and the flat metal between the contours stays
 /// black while the key is armed; the glints narrow to the wave crests.
 const METAL_ROUGHNESS: f32 = 0.015;
 /// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
-const SHIFT_KEY: f32 = 0.35;
+const SHIFT_KEY: f32 = 0.15;
 const SHIFT_BAND: f32 = 0.4;
 /// The least luminance a lit shift lamp's light may have: the red and shift stages are lifted
 /// towards the ink to it, so they read as bright as the green stage (and to a protanope as lit).
@@ -161,11 +161,11 @@ const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 const RING_RADIANCE: f32 = 0.8;
 /// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
 /// light: a static part, under the static cap.
-/// It sits against the channel's outer rim (R 242..250, over the ticks' ring), printed on the
+/// It sits against the channel's outer rim (R 241..253, over the ticks' ring), printed on the
 /// hardware rather than floating; it stays a vector, not part of the plate, because its span is
 /// each car's (shift rpm to max).
-const REDLINE_R: f32 = 246.0;
-const REDLINE_W: f32 = 8.0;
+const REDLINE_R: f32 = 247.0;
+const REDLINE_W: f32 = 12.0;
 const REDLINE_LEVEL: f32 = 0.45;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
 const ONSET_ON: f32 = 0.07;
@@ -181,7 +181,7 @@ const SETTLE_S: f32 = 0.6;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
 const FLIP_S: f32 = 0.08;
-const REGROW_S: f32 = 0.25;
+const REGROW_S: f32 = 0.15;
 const FRONT_W: f32 = 60.0;
 /// The most the metal's mirror leans with longitudinal G (radians per g, and the limit in g).
 const LEAN_PER_G: f32 = 0.02;
@@ -189,14 +189,14 @@ const G_LIMIT: f32 = 1.5;
 /// The static ink cap (relative luminance) for parts that never change.
 const STATIC_LUMA: f32 = 0.19;
 /// The lamp band's lit arc: its luminance, the same below and at the shift rpm (the shift
-/// colour at full strength is about 0.29), under the lit lamps' cores.
-const BAND_LUMA: f32 = 0.29;
+/// colour at full strength is about 0.29, and is scaled down to it), well under the lit lamps' cores.
+const BAND_LUMA: f32 = 0.2;
 /// The lit arc's leading end feathers over this angle (degrees).
 const FEATHER_DEG: f32 = 1.2;
 /// The scale's ticks (inner and outer radius, width) and the lamps' zone arc's width.
 const TICK_R: (f32, f32) = (242.0, 249.0);
 const TICK_W: f32 = 2.0;
-const ZONE_W: f32 = 4.0;
+const ZONE_W: f32 = 6.0;
 /// The lit lens's catchlight: its offset from the lamp's centre (towards the key, upper left),
 /// radius and light.
 const CATCHLIGHT_AT: Vec2 = Vec2 { x: -4.5, y: -4.5 };
@@ -204,7 +204,9 @@ const CATCHLIGHT_R: f32 = 2.2;
 const CATCHLIGHT_LEVEL: f32 = 0.85;
 /// The scale's legend: its centre (local, from the dish) and cap.
 const LEGEND_AT: Vec2 = Vec2 { x: -232.0, y: 222.0 };
-const LEGEND_CAP: f32 = 13.0;
+const LEGEND_CAP: f32 = 16.0;
+/// The speed unit's cap.
+const UNIT_CAP: f32 = 32.0;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
 const RESPONSE_LEVEL: f32 = 1.0;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
@@ -686,7 +688,7 @@ impl FaradayMandala {
                 body,
                 Cap::Butt,
             ),
-            c.lerp(pal.roles.ink, 0.5),
+            c.lerp(pal.roles.ink, 0.15),
         );
     }
 
@@ -733,7 +735,7 @@ impl FaradayMandala {
                         &Shape::circle(at, g.lamp_r),
                         c.fade(0.6),
                         Glow {
-                            sigma: 2.0,
+                            sigma: 1.2,
                             intensity: 0.8,
                             fill_inside: false,
                         },
@@ -767,24 +769,16 @@ impl FaradayMandala {
             .paint(roles.ink)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        let value = self.speed.value();
-        let field = p.number(g.speed, value, 3, &digits, None);
-        // The unit sits centred under the digits drawn (right-aligned in their three cells), not
-        // under the empty cells of a one- or two-digit speed.
-        let shown = if value >= 100 {
-            3.0
-        } else if value >= 10 {
-            2.0
-        } else {
-            1.0
-        };
-        let under = field.max.x - field.width() / 3.0 * shown * 0.5;
+        let field = p.number(g.speed, self.speed.value(), 3, &digits, None);
+        // The unit is right-aligned to the digits' fixed right edge (the digits sit right-aligned
+        // in their three cells), so it stays under the last digit and never moves when the speed
+        // gains or loses a digit.
         let ink = static_ink(roles.ink);
-        let label = TextStyle::new(self.faces.label, g.label_cap * 1.35)
+        let label = TextStyle::new(self.faces.label, UNIT_CAP)
             .paint(ink)
-            .align(Align::Center, VAlign::CapMiddle);
+            .align(Align::Right, VAlign::CapMiddle);
         p.text(
-            vec2(under, g.speed.y + g.speed_cap * 0.5 + 52.0),
+            vec2(field.max.x, g.speed.y + g.speed_cap * 0.5 + 52.0),
             self.sig.unit.label(),
             &label,
         );
