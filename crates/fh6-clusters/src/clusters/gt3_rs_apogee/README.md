@@ -44,3 +44,21 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt3RsApogee --stats
   - **Plot:** only the flown part of the transfer is bright; the readouts are in Saira Condensed, at least 18 px cap and with no jargon.
 - **Logged instead of changed:** the "SHIFT AT" readout uses the speed-per-rpm learned from the current frame, as the code will. The four review states are synthetic and share no gearing (5th at 8,680 rpm = 152 mph, yet 4th at 5,200 rpm = 118 mph), so the readouts cannot agree with each other. The speed cap is about 81 px, not the brief's 96, to stay inside the car's navy window.
 - The hardware is still drawn as placeholder gradients: the Blender step makes the machined pod, the safety-wired fasteners and the ball.
+- **Round v4 (2026-12-08, after orch-reviewers' v3 re-check)**: renders, crops, glance and static checks and the generator in `D:\FH6\dashes\gt3_rs_apogee\boards\v4\` (`self_check\`). What changed:
+  - **Apogee tab:** a 10×18 ceramic tab at the shift rpm on the pod (R 248 to 266), static at about 0.18 luminance; at capture it turns the shift blue and glows.
+  - **Numeral band and labels:** the band drops to near black (#080808 to #0E0E0E). Static numerals and labels are #76787C (luminance 0.188). The two lit numerals near the craft are Saira Condensed 700 at 48 px (8.4:1 at glance scale).
+  - **Readouts:** "SHIFT NOW" alone at capture, with no second line. Units on every delta ("TO SHIFT +73 MPH"). The readout block is dimmer and smaller (32/26 px, #C9CED6/#A9AEB5), so it ranks below the speed.
+  - **Board note on 02:** a note outside the envelope says the synthetic state's 191 mph is above the RS's 184 mph top speed.
+  - **Ball:**
+    - The FDAI pole patches are a dark non-alert red (#3A1717). They are logged as the ball's physical marking, with no state meaning, so "colour means state" holds.
+    - The 30° figures are drawn only away from the limb, the centre, the needles, the prograde marker and each other.
+    - The needles are 6 px with a thin dark edge and stop 32 px short of the centre. The nose symbol is narrower, and the prograde marker has a black keyline.
+    - Yaw rate is labelled "YAW RATE · MODEL" until check C confirms `angular_velocity_y`.
+  - **Text rendering:** rendered with greyscale anti-aliasing (Chrome `--disable-lcd-text`).
+- **Self-check on v4** (`visual-review`, numbers in `self_check\`):
+  - Static p95 is 0.187, and static parts are dimmer than the live data: both yes.
+  - Gear 20.4:1, speed 14.0:1, lit numeral 8.4:1, readout 4.9:1, NEUTRAL 5.3:1: all pass.
+  - Still under 4.5:1 at glance scale, and logged:
+    - The static numerals (2.1:1), the apogee tab at rest (1.8:1) and the micro-labels (1.6 to 3.1:1, bold). These are rank-5 static captions held at 0.19 luminance for OLED care, so the static cap and the glance gate cannot both hold for them.
+    - The idle FDAI needle over the sky half (2.7:1). A thin rank-4 needle over a lit hemisphere; making it wider would turn it into a bar.
+- **Speed cap, reason corrected:** the round-2 re-check showed that the car's window does not limit the speed. The inner zone (R 160) cannot hold both the brief's gear cap (190) and speed cap (96). The gear keeps rank 1 at a cap of about 147, and the speed keeps a cap of about 81 in a navy window about 1.6 times the car's. Speed reads 14.0:1 at glance.
