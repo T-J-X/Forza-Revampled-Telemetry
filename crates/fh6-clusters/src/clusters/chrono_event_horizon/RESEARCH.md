@@ -360,3 +360,16 @@ These replace the rows of section 12 they name.
 - **#14 (lit edge):** a 28 px cut along the rim's inward normal plus a 11 px bead on the outer rim. Never a line across the whole band, which near the tips is about 330 px and read as a needle.
 - **#15 (finish):** unlit disk intensity 0.10 to 0.16, so the whole disk shows. The lit intensity floor is 0.35, the inner two annuli are white-hot, and the approaching side lifts to near white.
 - **#17 (funnel):** shells shaded black to primary, the rim lit from the G side. Under braking (felt −0.3 g or harder) the rim and trail turn caution yellow and the G value shows `BRK` (board 04). The G value is live data, at ink 0.85.
+
+### 12.2 Round 5 changes (orch-reviewers' round 4 "smallest fixes" 1–12)
+- Near band ×0.9 (static under the 0.20 cap).
+- Numerals: Chakra Petch 600 at cap 30, with a glyph-shaped 3 px black keyline (no pads); passed ink 1.0, unpassed 0.5.
+- The lit edge and bead are drawn above the numerals.
+- Strip offset 37 px (8 px further out); ticks under the strip 8 px.
+- Strip stages: stage 1 cyan at 0.70 and stage 2 yellow at 0.68 intensity, capped below shift; shift lifted to #FF8CC6 so it is the brightest stage.
+- Underside image: seeded segments with the disk's Doppler law.
+- Approaching side lifted toward white by 0.35 + 0.6 × the approach factor.
+- Live G value at ink 1.0; braking rim 3 px.
+- Pods: lit caps with a radial gradient, unlit smoked lenses.
+- Ticks and numerals at exact arc-length positions on a dense path, so the 0–1 and 7–8 spacing equals the rest.
+- The accretion-disk plate (the flat-finish finding) is asset work for the build thread: ComfyUI raw-material grain (rejected prebuilt texture, §11.5 KPR8) or procedural FBM sheared by Ω ∝ r^(−3/2), on the local card.
