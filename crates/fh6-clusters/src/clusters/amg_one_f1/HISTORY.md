@@ -60,3 +60,9 @@ TJX, in the dash thread, on running the benches: "Yes, run them now". Driving (`
 
 ### 2026-12-08 · Board v5
 Four state boards `AmgOneF1 · v5 after sign-off · <state>` on the Penpot page, carrying the sign-off changes (rail to the right margin, limiter mark, R N D selector, ring scale ends, pedal bars at their new place, the wheel bar with its 12 lenses). Board IDs in `README.md`.
+
+### 2026-12-08 · Last code pass, merge of main, final render
+Power ring thinner and wider so its figure has clear ground, numerals to 25, a guard on the light angle, `animating()` counts the ring and the bend, the matrix row lists `idle_rpm` after `dash_gates` G2/G3 named it (`0da3a6de`). `origin/main` merged (`1dd979b6`, with the kit's optical-glass change, which this dash does not draw). The static check marked two rail dots at 0.203 and 0.202, so the dots got their own level, 0.16 (`88b7766d`). Final render on that head: GPU 0.230 / 0.250 / 0.258 / 0.253 ms for the four states, sequence p50 0.251 ms, p99 0.257 ms; 25 unit tests and `dash_gates` (10) pass. The render set is in `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-08\`.
+
+### 2026-12-08 · Goldens on the final build
+A first try ended at once with exit 127: Git Bash had rewritten the `/mnt/c/...` script path given to `wsl.exe`, and nothing was written. The second run (path conversion off, WSL as root, target on the FH6 drive) wrote the four goldens on llvmpipe, checked them twice and wrote them again byte-identical (`4bdbe5af…`, `01783c1f…`, `bafd96e7…`, `85e8383d…`). The four were opened and looked at.
