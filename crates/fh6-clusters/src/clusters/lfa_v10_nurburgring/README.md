@@ -25,7 +25,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster LfaV10Nurburgring -
   - the four states at 4K and their cockpit crops: AUTO for 01 and 02, SPORT for 03 and 04, as direction A's cruise and pull faces;
   - `alt_paper_03_redline_strobe.png`, the SPORT paper lifted by full throttle (option c of open ruling 1);
   - the sheets `sheet_v1_cockpit.png` and `sheet_v1_b.png`, the checks in `self_check\`, and the generator `gen_v1.mjs.txt`.
-- Penpot page `07 · LfaV10Nurburgring`: placed when RAM allows (more than 2 GB free); ids follow here.
+- Penpot page `07 · LfaV10Nurburgring` (`7d82493a-995e-805c-8009-10eb88d6a22b`). The image shapes: `01` `7d82493a-995e-805c-8009-10eb94775177`, `02` `…10eb95812185`, `03` `…10eb9695f3d4`, `04` `…10eb97aadc2c`, and option (c) `…10eb98ccdc2e`.
 - Layout (4K px, ring centre (1920, 1795)):
   - **Ring:** gunmetal, Ø 520, with a 31 px band and white specular lips. Its 12 marks sit every 30°. The five on the right arc (12 to 4 o'clock) are the shift strip, lit outside-in and white at the limiter. The other marks are static at 0.19.
   - **AUTO face:** black with a blue rim glow. 0 at 6 o'clock, 30° per 1,000, dot ticks, and the red outer arc from the limiter to 10.

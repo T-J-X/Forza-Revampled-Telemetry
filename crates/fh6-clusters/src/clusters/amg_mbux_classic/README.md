@@ -27,7 +27,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxClassic --st
   - `sheet_real_board_swap.png`: the real CLE 53 Classic, this board, and the same state with blue needles as the palette-swap check;
   - the glance and static checks in `self_check\`;
   - the generator, `gen_v1.mjs.txt` (SVG rendered by headless Chrome with the repo's OFL fonts).
-- Penpot page `07 · AmgMbuxClassic`: placed when the PC has more than 2 GB of free RAM (it had 1.4 GB on 2026-12-08); the page and shape ids follow here.
+- Penpot page `07 · AmgMbuxClassic` (`7d82493a-995e-805c-8009-10eb782df0e5`). The image shapes: `01` `7d82493a-995e-805c-8009-10eb7fadf57e`, `02` `…10eb810499a4`, `03` `…10eb823e37e4`, `04` `…10eb83645b94`, and `02` with blue needles `…10eb848a0475`.
 - Layout (4K px):
   - **Dials:** two Ø468 dials centred at (1465, 1795) and (2375, 1795), with no hub and no bezel. The ring is 3 px at 0.20 luminance (#767B84). Majors are doubled hairlines, minors single. A hairline fan (every 2.5°, r 120 to 216) is lit red from 0 to the needle, and the ring is lit red from 0 to the needle.
   - **Needle:** a red light needle from the ring to r 56, white-hot for its outer 40 px, with a star flare at the ring.
