@@ -249,11 +249,12 @@ def wires(name, spans, z0, lift, radius, mat):
 
 EPOXY = grained('epoxy', (0.018, 0.018, 0.020), (0.55, 0.78), 'epoxy', bump=0.08)
 WELL = plain('well', (0.006, 0.006, 0.007), 0.7)
-LENS = plain('lens_diffused', (0.13, 0.13, 0.135), 0.55, coat=0.6)
+LENS = plain('lens_diffused', (0.028, 0.028, 0.030), 0.5, coat=0.6)
 CERAMIC = grained('ceramic', (0.050, 0.030, 0.055), (0.42, 0.62), 'ceramic', bump=0.05)
 FLOOR = grained('cavity', (0.014, 0.011, 0.018), (0.55, 0.75), 'ceramic', bump=0.03, scale=0.05)
 GOLD = plain('gold', (0.86, 0.62, 0.28), 0.28, metallic=1.0)
-DIE = plain('led_die', (0.11, 0.085, 0.035), 0.32)
+DPAD = plain('die_pad', (0.30, 0.22, 0.10), 0.5, metallic=1.0)
+DIE = plain('led_die', (0.016, 0.014, 0.010), 0.3)
 SILICON = plain('silicon', (0.045, 0.050, 0.058), 0.18, metallic=0.35)
 LID = glass('lid', (0.90, 0.90, 0.92), 0.015)
 
@@ -278,7 +279,7 @@ if KIND == 'hdsp_package':
         for r in range(7):
             for c in range(5):
                 dx, dy = X[i] + c * p + p * 0.5, top + r * p
-                slab('dpad%d_%d_%d' % (i, r, c), dx - die * 0.5 - 1.0, dy - die * 0.5 - 1.0, die + 2.0, die + 2.0, 0.8, 6.4, 0.25, 0.0, GOLD)
+                slab('dpad%d_%d_%d' % (i, r, c), dx - die * 0.5 - 1.0, dy - die * 0.5 - 1.0, die + 2.0, die + 2.0, 0.8, 6.4, 0.25, 0.0, DPAD)
                 slab('die%d_%d_%d' % (i, r, c), dx - die * 0.5, dy - die * 0.5, die, die, 0.6, 6.65, 1.0, 0.25, DIE)
     for dx in (X[0] + cw + 1.0, X[2] + cw + 1.0):
         slab('driver_%d' % int(dx), dx, top - 2.0, 20.0, 7 * p, 1.0, 6.4, 1.2, 0.3, SILICON)
