@@ -1,6 +1,22 @@
-# FaradayMandala handover (draft)
+# HANDOVER: Dash · FaradayMandala (catalog row 73)
 
 Build #73, catalog row 73, Abstract, target `concept`, Fluid / Generative family, cockpit. Branch `claude/project-thread-hqrmcu`, draft PR T-J-X/Forza-Revampled-Telemetry#25.
+
+## Exit criteria (copied from `program/phases/07-cluster-factory/CLUSTER_PROMPT.md`)
+- The introduction was posted, and the thread is not archived.
+- `RESEARCH.md` is written, with sources, five-golden benchmark notes, and the `kit-and-prebuild-reuse-gate` inventory (`KPR1`–`KPR5`).
+- The design board is the Penpot page `07 · <Name>` with 4 states per view; its page and board IDs are in your `README.md` and in the handover. The HTML page alone is not enough.
+- At least one bespoke ComfyUI asset and one bespoke Blender asset are in `assets/clusters/<snake_name>/`, used in the cluster, each with an `ASSETS.md` row (recipe, seed, licence and the master's file name), and the before and after pair is in the handover. The 4K masters are in `D:\FH6\dashes\<snake_name>\masters\` (the Drive folder when the disk was absent), and the boards, review sets and research sources are in that dash folder's `boards\`, `renders\` and `research\`.
+- The dash's `HISTORY.md` and `TASK.md` are current at the merge.
+- The module is complete, with no TODOs, and goldens pass.
+- 4K renders plus the 60-frame sequence and the product page are in `mockups/<Name>/`.
+- The live bench report is in the handover, and the GPU time under 0.5 ms from `preview-export` is recorded.
+- The direction check was posted and self-reviewed to a go (with any changes done), and its findings are in the handover, with TJX's words quoted where TJX answered.
+- Every line of the closing review (including lines 41–44 and `docs/DESIGN_BAR.md` rules) is yes (or `NOT ASSESSED` where a part does not apply), or a line that could not be fixed afterwards is reported in the handover, in the thread and to the coordinator.
+- The visual review (`fh6-visual-review`, V1 to V26) and the three quality-bar audit skills (`automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, zero scores) are in the handover, each line with its evidence.
+- The six-lead review panel ran on the final build before the merge, and its findings and what was done are under `## Review panel` in the handover.
+- The handover is written, the dash is merged into `main` by this thread (AGENTS.md rule 16) with `MERGED` posted in the thread and the chain thread, and the product page and the completed checklist are posted in the thread.
+- A draft pull request has been open since your branch's first push (AGENTS.md rule 17).
 
 ## Frozen expectations (direction check, written 2026-11-29 before the first render was opened)
 
@@ -116,6 +132,225 @@ These carry the direction check's expectations forward; the changes below were l
 **Key frames:** limiter at frame 29 or 30, strobe 30–41 on the lamps only; gear change at 42: the flip through flat lasts at most 5 frames (0.08 s), the new gear's numeral is drawn from the first frame after the data changes, and the regrowth from the rim ends within 9 frames (0.15 s).
 
 **Rejection patterns checked against named crops:** (a)–(e) as at the direction check, plus the design sign-off board's open lines (#109 re-check: R1 unit placement, F2/F10 band and glints, F5/F6 redline and zone, F28 lamp glow).
+
+## Closing review
+
+The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c`, render `mockups/FaradayMandala/` of 2026-12-08). Each line yes or no, with its evidence; the lines that cannot be fixed afterwards are reported here, in the thread and to the coordinator.
+
+**A. Hard rules**
+1. yes: no button mask in the module (`grep 0x[1248]000|0xF000|buttons` over the dash's `.rs`: no hit).
+2. yes: every input is live telemetry or a setting (rpm, max and idle rpm, throttle, gear, speed, lateral G, `num_cylinders`, `FaradayMandalaCylinders`); `num_cylinders` is decoded at 228 but not in the golden packets (all 0), so the dash shows the count only when it is known and falls back to the setting or the default (RESEARCH.md §7).
+3. yes: no `unwrap`, `expect`, `panic!` or `unsafe` in `mod.rs`, `physics.rs`, `hardware.rs` (grep).
+4. yes: the allocation search finds `Box::new` only in `make`, `collect`/`format!` only in tests, `tracing` only in the setup-time asset loader; `warm_frames_do_not_allocate` passes in `dash_gates` (line 13).
+5. yes: GPU 0.164 / 0.199 / 0.210 / 0.249 ms, sequence p99 0.209 ms (cockpit, the only view).
+6. yes: own share −0.042 ms p50 driving, −0.001 ms parked, 0.036 ms dimmed (`## Live bench`, both reports with p99); the app's p99 over 1 ms is the scaffold's too (1.109 ms), a host matter reported to the coordinator.
+7. yes: rpm, speed and gear reach the screen in the frame; the band uses the token spring; the 60 rpm backlash moves only the surface's wavelength, never a readout.
+8. yes: the cluster draws only when the host calls it; no path of its own.
+9. yes: no non-Rust source added; bpy lives in `recipes/faraday_mandala.rs` as strings.
+10. yes: every commit on the branch by TJX with no trailer; no real name, personal path or email, legacy-build or retired design-tool mention in the dash's tracked files (`git grep`), RESEARCH.md links included.
+11. yes: nothing copied to the game folder or the mirror.
+12. yes: no new dependency.
+13. yes: `cargo test -p fh6-clusters --lib faraday_mandala`: 27 passed, 1 ignored; `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`: clean; `rustfmt --check` on the dash and the recipe: clean; `cargo check -p fh6-clusters -p asset-forge`: finished, exit 0; `cargo test -p fh6-clusters --test dash_gates`: 10 passed, 0 failed (59 s; G2, G3, G5, warm frames, no assets); `cargo test -p asset-forge faraday_mandala`: 4 passed (2026-12-08, at `ec93d29c`).
+
+**B. Rendering laws**
+14. yes: premultiplied linear colours (`Color`), no double alpha; transparent is `(0,0,0,0)`.
+15. yes: fixed widths and radii are constants of 2 px or more and computed ones are clamped (`max(1.0)`, `mod.rs` 689 and 912); `max_rpm` guarded (`max(idle + 1)`, `screen_wavenumber` returns 0 with no range); G5 in `dash_gates`.
+16. yes: each plate lookup has a fallback (`hardware.rs`), loaded once in `new()`.
+17. yes: MSDF text; `TabularSpeed`; the gear and speed follow `input.fonts.display`.
+18. yes: off pixels black; no full-canvas fill (`stretch`).
+19. yes: no wall clock; state in `&mut self`; goldens checked twice without a rewrite (`3d1209b7`).
+20. yes: colours from the palette roles (lamp stages, shift, key) and tokens; no hex in `draw()`.
+21. yes: the metal and the ring light are `optics.md` §7's; no new effect.
+
+**C. Design**
+22. yes: gear and lamps, then speed, then the band, then the metal, then the labels, in all four states (glance ladder, V10); the dish's p95 under the gear's.
+23. yes: gear 14.3–19.3:1, speed 9.0–10.5:1, lit lamps 4.9–5.3:1 on the cockpit composites.
+24. yes: drawn round (1920, 1835), inside 1440×560 (tests and `stretch`); cockpit is the only view the catalog lists.
+25. yes: RESEARCH.md §1 names the benchmark (Kudrolli & Gollub 1996, Physica D 97, the Faraday-wave photographs), R1–R8; each recognisable feature matched or a departure (§6).
+26. yes: gear, dish, lamps, speed and logo are separate `Geom` zones floating on black; no backing panel.
+27. yes: the Blender plate (lip, channel, opal, lenses) reads at full frame; no ComfyUI asset ships (line 32).
+28. yes: the strobe on the lamps only and the gear-change flip in `sequence/`; lamps dark until their stage; no race panel; static p95 ≤ 0.190.
+29. yes: palette roles, the user's font and the logo zone from the frame input (`LogoStyle`); no literal colour, font or brand in `draw()`; AMG and Retro rules do not apply.
+
+**D. Workflow and assets**
+30. no, cannot be fixed afterwards: RESEARCH.md, the Penpot page, then Blender were in order, and every later board change was followed by a Blender pass; but the ComfyUI frost was retired at fix round 1, so the last asset passes had no ComfyUI step. Reported.
+31. yes: Penpot page `07 · FaradayMandala`, four state boards and the notes board, IDs in `README.md` (cockpit only).
+32. no: one bespoke Blender asset ships (the plates); the bespoke ComfyUI asset (the opal frost, seed 73211) failed its 1:1 check and was retired, so none ships. Reported; the procedural opal replaced it (KPR8).
+33. yes: the plates are 1:1 at 4K (760×560 of the 4K frame, rendered at 2 px per 4K px); the runtime PNGs in git, the 16-bit masters in `D:\FH6\dashes\faraday_mandala\masters\`; HISTORY.md has every milestone and TASK.md the state at the merge.
+34. yes: every render, golden and bench through `gpu-lock` (local, build lanes); the Blender plates on the cloud lane through `asset-forge` with `cloud down` after each batch while Runpod was open (until 2026-12-08); the spend sits in the pool's log, not per thread.
+35. yes: the direction check posted with the v7 render, decision "go with changes", each finding and what was done in `## Direction check`; TJX gave no words on this dash (the board's are quoted there).
+36. yes: `mockups/FaradayMandala/index.html`, written by `preview-export` at the closing head.
+37. yes: the 60 s bench with `mock-udp` (5,465 frames; receive → present p50 0.683 ms, p99 2.131 ms; CPU p50 0.648 ms); the sequence shows no jitter (`motion`).
+38. yes: findings and yes/no only.
+39. yes: V1–V26 under `## Visual review`; V5 and V13 are no from the one run, reported.
+40. see `## Review panel`.
+
+**E. Visual quality bar and reuse**
+41. no, cannot be fixed afterwards: the five goldens and the reuse inventory were written late (RESEARCH.md §4 note), after the board; the 1:1 vetting of the ComfyUI frost happened and rejected it. Reported.
+42. AHP1–AHP12 under `## Review findings`: AHP2 no (recognition), AHP1 late; the rest yes or NOT ASSESSED.
+43. OOP1–OOP11: OOP9 no (no parked GPU number; a tool request); the rest yes or NOT ASSESSED.
+44. DGM1–DGM15: DGM2 no (static labels at the blur gate, the rule conflict), DGM3 no (rpm zone 5 of 8); the rest yes.
+
+## Visual review (closing review, final build at `ec93d29c`, rendered on the RTX 3070 Ti under gpu-lock)
+
+Render: `preview-export --cluster FaradayMandala` at the closing head (code unchanged in its drawing since v13; the only code change after v13 moves the onset hysteresis into `stands()`, a refactor the goldens confirm). GPU 0.164 / 0.199 / 0.210 / 0.249 ms for the four states, sequence p50 0.207 ms, p99 0.209 ms. Review images: `mockups/FaradayMandala/review/close/` (git-ignored; kept on `D:\FH6\dashes\faraday_mandala\review\close\`); handover shots `docs/handover-shots/cluster-faraday_mandala-*.png`.
+
+### Cold description (closing render, before the board, notes or references were opened)
+The cluster sits in the black binnacle under the windscreen. The eye goes first to the bold white "4" on the left, then to the round dish, then to "118" with "MPH" under it on the right. Eleven small dark glossy domes stand in a row above the dish, unlit. The dish is black mirror holding a hexagonal lattice of dark domes, each with a pale blue-grey hook of light on its upper-left flank and a small white glint. A pale grey band runs round the rim from 0 to about 4.9 (×1000), over a darker grey channel; grey ticks and numerals 0 to 8 stand outside it, an amber arc from about 6.6 to 8 and a short red-orange mark at 8. "RPM ×1000" sits under the 0 in small grey type; a grey wordmark under "MPH". The chrome lip and the lamp domes read as lit objects; the numerals and labels as flat type. In the mirror and luminance views the order of masses is the same: gear and speed brightest, then the dish's hooks and the band.
+
+**Premortem (assume TJX rejected it):** the likeliest reason is that the dish still reads as a repeated pattern of identical hooks (a wallpaper) next to plain type, rather than a 2027 instrument. Against named crops: (a) nothing like the benchmark: `mockups/blind/8462/R1.png`–`R3.png` beside `A.png` (the reviewer saw the same hexagon cells); (b) faint textures on vectors: none, the plate is a full-strength Cycles render and the metal is live optics (`review/close/band_f50.png`); (c) slab or backing panel: none, the pieces float on black (`review/close/cockpit_crop.png`); (d) flat modern widgets: the gear and speed are plain type over black, the family's choice; the dish and its hardware carry the look; (e) murky glass: not a glass dash; the flat metal is black (idle, `01_idle_crop.png`).
+
+### Cold reviewer (once, packet `mockups/blind/8462/`, logo zone 280,154,320,56 masked)
+- Five-second test: "first the gear "4", second the patterned round dial, third the speed "118"".
+- Unprompted recognition: "don't know".
+- Blind read (seed 8462, key `mockups/FaradayMandala/review/blind_key_8462.txt`): gear 8 of 8 right; speed within 1 on 8 of 8; shift lights as each frame shows them on 8 of 8 (frames 32 and 37 are the strobe's off phase: lamp-row p95 0.032 against 0.18–0.54 when lit); rpm zone right on 5 of 8: frames 52, 46 and 50 (74–79%, zone mid) were read "high", and the reviewer wrote that it "could not see where the grey rpm fill ended" and called them high "mainly because the shift lights were on".
+- R1–R3 both orders: "different" both ways (pages of a paper, no gear or speed); "the hexagon cells in R1 (a) and R3 Fig. 6 look like the hexagon cells inside A's dial".
+- Findings and what is done:
+  1. The grey rpm fill on a grey channel: its end is hard to find at a glance (glances 01, 02, 04, 05, 06). Not fixed: at 1:1 the band is 0.199 against the unlit channel's 0.023 (`probe`, frame 50) and passes 3:1 at the blur gate (3.5:1), but it is a neutral arc beside a chrome lip of similar tone. A colour or brightness change of the band is a board-first change after the last review point; reported (V5 below).
+  2. Limiter frames: ring all orange-red while the lamps are dark: the strobe's off phase (3 on / 3 off); the hardware behaviour, kept.
+  3. The busy dish is the largest bright thing and "carries no labelled reading": the dish is rank 4 and carries the revs and throttle by its physics; its p95 sits under the gear's in every state (v13: 0.52 cruise against 0.92). Kept; the gear is still noticed first.
+  4. "RPM ×1000", the numerals 0–8 and "MPH" small and grey: static parts under the 0.20 static cap (the reported rule conflict, F1).
+  5. Unlit lamps drawn as glossy grey beads: the plate's smoked PMMA caps (rendered hardware, p95 0.03 unlit); kept by design (tjx-verdicts: rendered hardware over flat UI).
+  6. Redline easy to miss: 2.0:1 at the blur gate, static, under the cap (F5, F6 reported).
+  7. Thin faint ticks; numerals at uneven distances from the ring: the numerals sit on R 266 from the dish centre; the band ends at 0 and 8 so the visual gap differs. Kept.
+  8. Speed weight lighter than the gear: the family's light speed face (9.0–10.5:1). Kept.
+  9. Cluster fills only the lower centre: the cockpit anchor (1920, 1835) and envelope; correct.
+
+### Measurements (visual-review, CPU)
+- `glance` (cockpit composites, `review/close/glance/`): gear 14.3 / 19.3 / 19.3 / 19.2:1 (needs 7): yes; speed 9.0 / 10.5 / 10.4 / 9.5:1 (needs 4.5): yes; lit lamps 5.3:1 (limiter) and 4.9:1 (drift) (needs 3): yes; band 2.0:1 at idle (the band holds only 900 rpm, 7%) and 3.5:1 in the other three (needs 3): yes from cruise on; unit "MPH" 2.1 / 2.5 / 5.5 / 2.5:1, legend 2.0:1, redline 1.8–2.0:1 (static, under the cap): no (the reported rule conflict).
+- `flash --frames 30-41` (`review/close/flash/`): only the 11 lamp areas flash, each 10 Hz, 3 on / 3 off; worst 10° field 2,597 px² of 21,526: yes; tallest 26 px of 42: yes; 3–6 Hz and the one-second count NOT ASSESSED (12 frames).
+- `motion` (`review/close/motion/`): idle frames 6–9 still: yes; stalls 0; one spike at frame 10, the throttle crossing the onset (the waves stand): intended.
+- `static` (`review/close/static/`): every static area p95 ≤ 0.190: yes; dimmer than the live data: yes.
+- `stretch` (`review/close/stretch*/`): 0 px not off outside the envelope plus 40 px; corners 100% off; no rectangle edge or banding seen.
+- `cvd` (`review/close/cvd/`): the stages read by position and count (lamps from both ends inwards), the limiter by the strobe; the band by brightness.
+- Gear change (`review/close/gear_40_50.png`): "3" on 40–41, "4" from frame 42, the frame the data changes; no blank or doubled frame.
+
+### Checklist (V1–V26)
+1. V1 yes: the closing expectations were frozen above, before this render (`## Frozen expectations (closing review)`).
+2. V2 yes: cold description, mirror and luminance (`review/close/mirror.png`, `review/close/cvd/02_mid_cruise_cockpit_luminance.png`) written before the notes, board and references; premortem (a)–(e) against named crops.
+3. V3 yes: one `cold-reviewer`, packet `mockups/blind/8462/`, each finding recorded above.
+4. V4 yes: the gear was noticed first.
+5. V5 no: gear 8/8, speed 8/8, lights 8/8, but the rpm zone 5/8 (three 74–79% frames read "high"). One run, not repeated; reported as a line that cannot be fixed afterwards; the band's contrast against its channel is the cause named above.
+6. V6 yes for gear (14.3–19.3:1), speed (9.0–10.5:1), lit lamps (4.9–5.3:1) and the band head (3.5:1 from cruise on); no for the static labels and redline (unit 2.1–2.5:1, legend 2.0:1, redline 2.0:1), the 0.20 static cap against 4.5:1 / 3:1 at the blur gate: reported to the coordinator.
+7. V7 yes: in the squint views the lamp stages (dark, partly lit, all lit) and the strobe's on and off frames differ (`review/close/glance/*_squint.png`; v13 `squint_lamps.png`).
+8. V8 yes: gear cap 190 px (≥ 40), speed cap 100, response label 20 (when shown), scale numerals cap 26, legend cap 16 and unit cap 32 are static labels; all ≥ 17.7 px except the legend (16 px, a static label, not a dynamic readout).
+9. V9 yes: the flash map marks no digits.
+10. V10 yes: glance to squint, the labels and lip go first, then the dish, then the speed; the gear and lit lamps last (`review/close/glance/`).
+11. V11 yes: static p95 ≤ 0.190 in every area, dimmer than the live data.
+12. V12 yes: red only at the redline mark and the limiter stage; the product page's badges within budget; each stage readable by position or count in every `cvd` panel.
+13. V13 no: "don't know" (as at the direction check). Not fully blind (section 8). The hexagon cells were matched to R1 and R3 once the references were shown.
+14. V14 yes: the frozen inventory B1–B4 measured: B1 band centred (0,0) R 222–238 (Geom; plate render); B2 flat metal median 0.0033, lit share ≤ 20% (v10/v13 `probe`); B3 idle frames still (`motion`); B4 hexagonal lattice at cruise, twelve-fold at the limiter (`review/close/band_f50.png`, v13 `lattice.png`). Geometry against the closing table: matched within 3 px (the `Geom` table is the board's).
+15. V15 yes: blurred to the same coarse level, R1 and the render both show a round dish of light cells on black with a ring of light (direction check `v15_coarse_*.png`; unchanged layout since).
+16. V16 yes: the board exports (`D:\FH6\dashes\faraday_mandala\boards\board_0{1..4}_*.png`) against the render: every zone in place; the render is richer (rendered lip, lenses and opal against the board's flat shapes).
+17. V17 yes: chrome lip (polished with a strip streak), smoked PMMA lenses in black chrome collars, opal diffuser, liquid metal mirror: each nameable on the composite.
+18. V18 yes for the parts this dash has (metal: one key, highlights follow the slope; chrome; dielectric lenses; no glass, no leather, no fabric); the 3× macros of the lip, lenses and diffuser are in fix round 1 (`review/v10/plate0_*_3x.png`).
+19. V19 NOT ASSESSED: no glass on this dash.
+20. V20 yes: 0 px outside the envelope plus 40 px; corners off; no edge, haze or banding.
+21. V21 yes: the stages, strobe, gear and digits change on the data's frame; the band trails by the rpm spring only; no stall.
+22. V22 yes: 11 areas, each 3 on / 3 off, worst field and strip height yes; no other flashing area.
+23. V23 yes: the new gear on frame 42, no blank or doubled frame, the flip (0.08 s) and regrowth (0.15 s) inside 9 frames.
+24. V24 yes: every change explained: the onset spike at frame 10, the flip and regrowth at 42–45, the pulls.
+25. V25 yes: the before (`mockups/_before/FaradayMandala/02_mid_cruise.png`, the scaffold) was a labelled placeholder with no instrument; gone. What the before did better: it showed the rpm as digits ("5200"); the dash reads the revs on the band and the scale instead, and the cold reviewer's zone misses (V5) show that read is weaker. Reported, not hidden (`docs/handover-shots/cluster-faraday_mandala-before_after.png`).
+26. V26 yes: the four goldens opened after the v13 write (`3d1209b7`); every difference from the v11 goldens is fix round 3 and the kit's mirrored-plane fix.
+
+### What the review set could not show
+Refraction (no glass); the full one-second flash count and 3–6 Hz flashing (12-frame hold); reduced-flash mode (not rendered; judged from the code: the 2 Hz breath and the flip fading without a sign jump, `under_reduced_flash_the_flip_fades_and_keeps_its_sign`); the show transition; night and day panel brightness; the board overlay is from Penpot's PNG export at board size, not a 3840×2160 frame.
+
+## Review findings
+
+Each skill run once at this review point, findings and yes / no / NOT ASSESSED only.
+
+### kit-and-prebuild-reuse-gate (KPR1–KPR9)
+- KPR1 yes: `prebuild/manifest.json` and its README listed in RESEARCH.md §5 (library parts).
+- KPR2 yes: `OpticalGlass::metal(Conductor::mercury())`, `StandingWaves`, `RingLight`, `Painter::number`, MSDF text, springs, the studio env (RESEARCH.md §4 kit inventory and §5; `mod.rs` imports).
+- KPR3 yes: `common::ShiftLights`, `LimiterCue`, `TabularSpeed`, `HeroGear` and `VirtualLight` (`mod.rs` lines 46–49), the shared logo zone; no `housing` (none on the real object).
+- KPR4 yes: the recipe uses `hero` `Scene`, `Rig`, `Mat`, `Part`, `Light::strip` (`recipes/faraday_mandala.rs`).
+- KPR5 yes: departures 1–12 in RESEARCH.md §6; no new optical effect (the metal and ring light are the kit's, `optics.md` §7).
+- KPR6 yes: each plate lookup has a procedural branch (`hardware.rs` `load` → fallback, "drawing the fallback"); `dash_gates` passes without assets (10 passed, `## Closing review` line 13).
+- KPR7 no: four prebuild files are not loaded (the chrome and mercury matcaps, the env band, the Fresnel table); only `liquid_metal_studio_env.png` is. They are the shared prebuild set of the liquid-metal family, so the dash does not delete them; listed for the coordinator.
+- KPR8 yes: the ComfyUI opal frost failed its 1:1 check (seam cross, fabric folds) and was retired; the hardware plates checked at 1:1 and 3× (`review/v10/plate0_*`): no seam, no fringe on the straight-alpha edges.
+- KPR9 yes: no SDXL texture ships; the retired frost's prompt named the raw material only (recipe history, `ASSETS.md` note).
+
+### automotive-hardware-parity (AHP1–AHP12)
+- AHP1 yes, late: the five goldens and the Drive references were inspected (RESEARCH.md §4, "Five golden benchmarks and the kit inventory"), but after the board, not before it; reported (closing line 41).
+- AHP2 no: the cold reviewer did not name the benchmark unprompted ("don't know"); the coarse sheets match (V15).
+- AHP3 yes: dish Ø406, band R 222–238 over 270°, 11 lamps pitch 70; deliberate departures from the brief's Ø760 logged (RESEARCH.md §11).
+- AHP4 yes: the chrome lip, smoked lenses, opal and liquid metal read as real materials on the composite (V17).
+- AHP5 yes: tabular speed (`Painter::number`), Saira Condensed gear, `input.fonts.display` honoured.
+- AHP6 NOT ASSESSED: not an AMG MBUX dash. AHP7 NOT ASSESSED: not a Retro dash.
+- AHP8 yes: lamps dark until their stage, the strobe from the limiter frame, the band's shift colour at the shift rpm (`flash`, the key frames).
+- AHP9 yes: no race or lap slots; the response label hides without a known cylinder count, so nothing shows a guessed value.
+- AHP10 yes with a finding: the before's failure (a placeholder) is gone; its rpm digits are lost (V25).
+- AHP11 yes: every piece inside the 1440×560 envelope (`every_piece_stays_inside_the_cockpit_envelope`, `the_plate_frame_is_inside_the_envelope`); the logo zone 320×56 holds a square emblem (Toyota 398, v13 `toyota_logo_2x.png`); no power readout.
+- AHP12 yes: 3× macros of the lip, lenses and diffuser (fix round 1): crisp joins, centred collars.
+
+### optical-oled-physics-audit (OOP1–OOP11)
+- OOP1 yes: the static ink and lamp stages use `Color::intensity` / `lift` (`static_ink`, `at_luminance`), not low alpha.
+- OOP2 yes: `stretch` 0 px outside; corners off; no glow box edge.
+- OOP3 yes: the key light's GGX glints are small and roll off (roughness 0.015); the plate's strip streak is soft.
+- OOP4 NOT ASSESSED: no optical glass.
+- OOP5 yes: static p95 ≤ 0.190, no cyan static parts.
+- OOP6 NOT ASSESSED: cockpit view only.
+- OOP7 yes: no dark fringe or pale ring at 3× on the plate edges.
+- OOP8 yes: no bloom layer; the lamp glow (σ 1.2) decays to zero (`stretch`).
+- OOP9 no: the parked and dimmed CPU cost is measured (0.036 ms over the scaffold on dimmed frames), but `preview-export` has no parked state, so the parked GPU time is not measured; the idle state (0.164 ms) is the nearest. Reported.
+- OOP10 yes: no free-roam static indicator (no fuel ring, no race panel).
+- OOP11 yes: no translucent bezel over clear; the dash has no housing toggle (none on the real object).
+
+### driver-glance-and-motion-audit (DGM1–DGM15)
+- DGM1 yes: the blur ladder fades in reverse rank order (V10).
+- DGM2 no: gear, speed, lamps and band pass; the static labels and redline fail at the blur gate (V6), the reported conflict.
+- DGM3 no: the blind read's rpm zone 5 of 8 (V5).
+- DGM4 yes: the lamps and strobe engage on the frame the data reaches them.
+- DGM5 yes: V23.
+- DGM6 yes: V22.
+- DGM7 yes: the strobe is `common::ShiftLights` on its own clock; reduced flash gives a 2 Hz breath; the metal never flashes (backlash 60 rpm; `motion`).
+- DGM8 yes: V12.
+- DGM9 yes: V24.
+- DGM10 yes: ρ, σ, h, the dispersion relation and the threshold (0.32 g, arXiv v3 §II) from primary sources, RESEARCH.md §2 and §13.
+- DGM11 yes: `preflight_engines_each_climb_to_the_cap` (4-cyl, V8, V12, 2-rotor, EV), `m3_zoom_lands_the_cap_on_each_cars_max_rpm`, `num_cylinders_zero_uses_the_setting`; sibling check in RESEARCH.md §6 (not a Chladni plate, not the oil slick, not the ferrofluid crown).
+- DGM12 yes: no per-view buffers; the plates load once in `new()` and the hood view only scales the layout.
+- DGM13 yes: goldens written and checked on WSL lavapipe (`3d1209b7`), never on the card; no `*.actual.png` staged.
+- DGM14 yes: `a_resume_replays_no_gear_change`; the lamps follow the new gear's rpm on frame 42.
+- DGM15 yes: pre-flight charts in RESEARCH.md §4.1 (the engine table); progress posts at each milestone.
+
+### Second opinions (run once in this context)
+- `design:design-critique` (full frame, cockpit crop, glance zones, states sheet; context: a concept cluster benchmarked against a Faraday-wave photograph, the bar of CLUSTER_PROMPT.md and the Fluid / Generative family spec): the dish and its hardware carry a distinctive physical idea and stay under the gear; the weak points are the neutral band that does not separate from the chrome lip at a glance, the static labels below the blur-gate threshold, and gear and speed as plain type, which the family allows but which reads less "2027" than the dish.
+- `design:accessibility-review` (1.4.3, 1.4.11, 1.4.1, 2.3.1, motion): gear and speed pass 1.4.3; lit lamps and the band head pass 1.4.11; the unit, legend and redline do not at the blur gate (the conflict); colour is backed by position and count (1.4.1); the strobe passes 2.3.1 for what 12 frames show, with a reduced-flash mode in code; no motion without data (idle still).
+- `rust-review` (with `rust-skills`) on `mod.rs`, `physics.rs`, `hardware.rs`, `tests.rs` and the recipe: no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; no allocation in `update`/`draw` (the only `Box::new` is `make`, the only `collect`/`format!` are in tests, `tracing` only in the setup-time loader); `#[must_use]` on the pure physics; the onset hysteresis now a named pure function with a test. Finding kept for `common/`: `static_ink`, the backlash and the resume guard repeat what siblings write.
+
+## Before and after pair
+- Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
+- After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
+- Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`; crops of the four states: `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
+
+## Assets and masters
+- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (760×560 at 1:1, the plate for three key azimuths, luminance p95 0.186–0.188), each with its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles 384 samples, seed 0, MIT, master `hero_faraday_mandala_hardware/beauty_N.png`). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
+- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (16-bit, the fifth render of 2026-12-01); the Drive copies, the retired ComfyUI frost and the earlier plates under `masters\google-drive\` and `masters\asset-forge-slot-3-faraday\`.
+- ComfyUI: one bespoke asset was made (the opal frost, SDXL seed 73211) and retired after its 1:1 check; no ComfyUI asset ships. Closing line 32 is answered no for that reason.
+- Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01 (five renders); the spend is in the pool's spend log (`Dash_Tools\cloud`), not broken out per thread; Runpod is closed since 2026-12-08.
+
+## Changes from the real display and from the brief
+RESEARCH.md §6, departures 1–12, and §11: the brief's Ø760 dish did not fit the 560 px envelope (the dish is Ø406 with the gear and speed beside it); the 800 rpm wavelength corrected to 17.44 mm; the ring lit only over the rpm arc (open hooks, not closed rings); a periodic lattice without defects; lamp and band colours from the palette; braking moment K1 and EV pole pairs E1 not built (an EV shows no count); the gear in Saira Condensed 700; the ComfyUI frost retired for a procedural opal; the response label only with a known count; the threshold 0.32 g.
+
+## Shared places touched
+None outside the dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its matrix row, `docs/handover-shots/cluster-faraday_mandala-*`. The shared ledgers were never committed (stashed by tag, entries kept).
+
+## Requests for shared code
+1. The 0.20 static cap against the 4.5:1 / 3:1 blur-gate thresholds for thin static labels (unit, legend, redline): a rule conflict for the coordinator.
+2. A falloff across `RingLight`'s band (the contours' hard edge) in the kit.
+3. `common/`: `static_ink`, the 60 rpm backlash and the resume guard, which siblings repeat.
+4. The four unused files of the liquid-metal prebuild set (KPR7).
+5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994).
+6. `docs/goldens.md`: the WSL default user changed to a non-root user without cargo, so a golden script exits 0 having written nothing; run as root (`wsl -u root`) or install the toolchain for that user.
+7. `preview-export`: a parked/dimmed state for the OOP9 GPU number.
+
+## What sibling dashes must know
+- A `RingLight` on a metal is scaled by the metal's `env_gain` (16 with the studio map): divide the ring's radiance by it.
+- A key light on a mirror metal lights the flat surface grey through its GGX tail: arm it by the slope you actually draw, and keep the roughness low (0.015).
+- `Tween::new` starts finished; `Painter::number` returns the full field rect (right-align a unit to `field.max.x`, or it jumps when the digit count changes).
+- A gear change on a standing-wave surface: flip through flat (sign) then regrow from the rim; replay nothing on resume (`dt ≥ 0.09`).
+- Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
 2026-12-01, at `3bc3e32c` (v11 code), RTX 3070 Ti under the gpu-lock job "FaradayMandala live bench x4 with mock-udp", `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, `mock-udp` at 60 Hz for 70 s from 2 s before; reports `mockups/FaradayMandala/live_bench_{dash,scaffold,dash_parked,scaffold_parked}.md` (git-ignored, so the numbers are copied here). The scaffold is `ChronoEventHorizon` (still `Scaffold::new` on this branch). A first run had no packets (mock-udp was not built); it is not counted.
