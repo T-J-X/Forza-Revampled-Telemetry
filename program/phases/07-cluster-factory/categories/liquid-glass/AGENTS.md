@@ -29,7 +29,7 @@ The reviewers' queue lists VernierLoupe's skeleton (centre lens, plain speed bes
 - **Design director (3A, plus the family director):** the Penpot page, the glass rule at 1:1, the signature moment, and the 2027 step (TV6).
 - **HMI/UX lead:** gear and speed lead at the blur gate, and rpm readable at a glance from the instrument itself, not only from a figure. Only the shift strip strobes.
 - **Research scout:** every optical constant **Cited** or **Computed** against `optics.md` and its sources. Reference photos are in `D:\FH6\dashes\<snake>\references\` (layout: `research\references\`).
-- **Technical artist:** the one bespoke ComfyUI asset and the one bespoke Blender asset (cloud lane first), vetted at 1:1. A pre-built map that fails the 1:1 check does not ship (ShibuyaChromaticPrisma's wet-asphalt tile has a hard seam).
+- **Technical artist:** the one bespoke ComfyUI asset and the one bespoke Blender asset (on the local card since Runpod closed on 2026-12-08), vetted at 1:1. A pre-built map that fails the 1:1 check does not ship (ShibuyaChromaticPrisma's wet-asphalt tile has a hard seam).
 - **Rust systems lead:** optics through the kit (`prism_deviation`, `quarter_wave_stack`, the fibre and light-guide functions, `Dispersion::*`). A new constant goes into `optics.md` first, with its source and a test.
 - **QA lead:** goldens on WSL lavapipe, `dash_gates`, the live bench (a dash's share is under 0.3 ms), and the workspace gate.
 
@@ -47,4 +47,6 @@ The reviewers' queue lists VernierLoupe's skeleton (centre lens, plain speed bes
 - 2026-12-01: "i want Research done to cut down even more time and start using more penpot tabs open more, refine the design."
 - 2026-12-01: "Seriously make sure all threads are correct alot of work looks like shit".
 - 2026-12-01: "every dash that comes back from the cloud will land here for you to recview to send back to its catagorey orchestrator" (to orch-reviewers).
-- 2026-12-01: "i auth you and all other chats to make folders and use the external drive. use runpod as much as possible".
+- 2026-12-01: "i auth you and all other chats to make folders and use the external drive. use runpod as much as possible" (the Runpod part is replaced by the next line).
+- 2026-12-08: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out".
+- 2026-12-08: "all renders etrc and all cache chould dgo to d"; "yeah also move anything form this project from e to d let every chat know".
