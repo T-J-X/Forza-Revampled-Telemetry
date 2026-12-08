@@ -114,8 +114,8 @@ Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Nine dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen). The other 64 (39 from the first catalog, the 24 added on 2026-11-28
+Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 63 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28
 and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
