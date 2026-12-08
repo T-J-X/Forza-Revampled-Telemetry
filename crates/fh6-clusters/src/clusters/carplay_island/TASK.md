@@ -32,7 +32,7 @@ Open (2026-12-09): RESEARCH.md section 10.4 answers KPR1, KPR2, KPR3 and KPR5, b
 ### 3. Draw the Penpot board (step 2)
 Page `07 · CarplayIsland`: the three depths (dials Ø400 at (±390, −10); pane 440 × 300 at (0, −40); widgets 200 × 110 at (±110, +175); island 40 px tall at y −290 over ten seats spanning 760 px), the island at rest (200 px pill), mid-stretch and full (800 px), the four states, the motion notes, the drop-and-replace ideas of RESEARCH.md §5 and the answer to §9 Q1. Check the envelope, 4-digit power and a square emblem in the logo zone.
 - Done when: the page exists with four states and the signature moment, and its page and board IDs are in README.md.
-- Done: yes (2026-12-09: Penpot page 07 · CarplayIsland, boards R1 to R6 and R6_1 with ids in README.md, PNGs and SVGs on D: boards\R1 to R6_1, four states incl. limiter fuse; passed orch-reviewers 2026-12-09, D:FH6dashescarplay_islandoardsR6_1eview_orch-reviewersFINDINGS.md)
+- Done: yes (2026-12-09: Penpot page 07 · CarplayIsland, boards R1 to R6 and R6_1 with ids in README.md, PNGs and SVGs on D: boards\R1 to R6_1, four states incl. limiter fuse; passed orch-reviewers 2026-12-09, D:\FH6\dashes\carplay_island\boards\R6_1\review_orch-reviewers\FINDINGS.md)
 
 ### 4. Make the ComfyUI cyclorama plate (step 3)
 The bespoke plate of RESEARCH.md §8: a 4096 × 2048 seamless panorama of a dark car cabin at night with a few warm practical lights, prompted as a raw scene only, vetted at 1:1 (KPR8, KPR9), on the cloud lane.
