@@ -373,3 +373,8 @@ These replace the rows of section 12 they name.
 - Pods: lit caps with a radial gradient, unlit smoked lenses.
 - Ticks and numerals at exact arc-length positions on a dense path, so the 0–1 and 7–8 spacing equals the rest.
 - The accretion-disk plate (the flat-finish finding) is asset work for the build thread: ComfyUI raw-material grain (rejected prebuilt texture, §11.5 KPR8) or procedural FBM sheared by Ω ∝ r^(−3/2), on the local card.
+
+### 12.3 Round 6 changes (orch-reviewers' round 5 noes)
+- Numeral legibility: the filaments and unlit lines are cut geometrically round each numeral (an ellipse of 26 × 30 px half-axes); no keyline copies or pads. A text stroke and a text spread shadow both render as rectangles in a Penpot export, so the build should cut the disk's light in its shader (a signed-distance mask round each numeral), not draw a keyline.
+- The approaching side and the underside lift toward white more strongly (see the round 6 request for the numbers); the braking rim is a solid 3 px caution line; the lit-edge stem is 14 px.
+- The 8 sits on the band's rim line like the others; its short screen distance from the 7 is the outline's turn round the disk tip.
