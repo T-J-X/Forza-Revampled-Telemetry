@@ -1,0 +1,48 @@
+# Gt7HoodPro: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-21 · Pattern-setter of the Modern Digital 2027 family
+The Phase 3 catalog names `Gt7HoodPro` a pattern-setter. Evidence: `docs/PROGRESS.md` decision log, 2026-11-21.
+
+### 2026-11-22 · Scaffold
+Phase 7 setup scaffolds every catalog dash. Evidence: commit `33dcc78a`.
+
+### 2026-11-23 · First build: the gull-wing ribbons
+A gull-wing horizon with twin mirrored ribbon tachs and an apex fuse, three critique rounds, a Blender pod lens and a ComfyUI ribbon grain, catalog row set ✅. Evidence: commits `aa5aa90b`, `8d8855c2`, `d9ae4ca7`, `e8fc8d69`, `45b2a9d2`, `b72d2f65`, `e1fd2a22`, `65d90725`.
+
+### 2026-11-27 to 2026-11-28 · Rebuild as GT7's Bonnet View meter
+Thread "Rebuild Gt7HoodPro dash", branch `claude/project-thread-h7qahw`, draft PR #10.
+- [RESEARCH.md](RESEARCH.md) from GT7's online manual and the PDTools packet decode; step 1 commit `b704ef2d`; keylines instead of dimming pads `a035cb8f`; `c6090752`.
+- The Blender plate and the suggested-gear tile, three light azimuths each (`c7a27a2a`).
+- 04:34Z frozen expectations (`e6172d54`); 05:07Z cold look; 05:08Z cold reviewer (recognition "Don't know."); direction check, go with changes (`3914b7f8`).
+- 05:17Z to 05:18Z TJX on the direction-check sheet: "i like what you made"; "shit" on the old gear pod; "nrautiful" and "amazing" on the new lit LED run.
+- Direction-check changes `9b0a5e40`; code audit (four auditors, each with a refuter) and its fixes `59c8a0b4`; the alert zone follows the shift point `0bdb522c`; handover `6a140f53`.
+- The user-facing name becomes "Bonnet Line" (`2efdfcbb`); README records the Penpot ids (`3694b9a3`).
+- Second materials pass on the cloud lane, $0.059 (`4ed286e9`); third pass (`248cc983`, `4e908552`); brighter trip digits (`25d5dc6d`); closing Rust review fixes (`7da978d8`).
+- 06:35Z closing expectations; 06:38Z cold look; 06:41Z cold reviewer ("Don't know." again).
+- 06:36Z TJX on the closing before-and-after sheet: "this design is clean the two befores are so bad"; pins "could be spaced better to the right not all the way" (tile) and "could be spaced better to the left, not all the way" (speed). Done in `b3f3039b`; the tile rebuilt on the cloud lane.
+- 07:05Z v3 boards made. 07:08Z TJX: "never ever dont we always make in penpot first then code ?" Closing line 30 is a no: the post-direction-check changes and the spacing went into code before the boards.
+- 07:25Z cloud spend $0.47 for the thread (the lane at $2.90 of $50).
+- Goldens rewritten on the card at `51f24a7` after the lavapipe ones failed the PC gate by a near-black step (`078f4ace`); live bench −0.003 ms CPU share; GPU 0.190 to 0.257 ms per state on the RTX 3070 Ti. Handover commits `6ddbadaf`, `bff04e20`, `1b5dae29`, `6ab8689a`.
+- Merged at `8251cbb` (PR #10).
+
+### 2026-11-28 · Rev strip fix
+Thread "Fix GT7 hood dash rev strip", branch `claude/project-thread-72niyb`, PR #38. The `Gt7ModularTripod` pre-research found GT7's strip is dark until the rev alert and then lights red from the left.
+- The bar is dark below 93% of the shift point and lights in the fixed `warning` red across the alert; thousand marks and the tinted zone removed; the backlash removed; release within 50 ms (`a7aef74d`, `de267709`, `927904fa`).
+- Six-lead review panel on head `125c053` and its checker; fixes in `22c5ec2e`; open findings listed in HANDOVER.md for a later pass.
+- Goldens rewritten on lavapipe twice, byte-identical; no cloud or PC GPU spend. Verification `173ffb16`.
+
+### 2026-11-29 · Listed as a loved direction
+`tjx-verdicts.md` lists the rebuilt "Bonnet Line" under "Loved" and the old build under "Rejected". Evidence: `.claude/skills/fh6-visual-review/references/tjx-verdicts.md`.
+
+### 2026-12-01 · Quality audit
+The audit (4K crop, mid cruise and redline): the rev bar is dark at 5200 rpm and lights only at the limiter, so in normal driving the main instrument shows nothing; the car and tyre icon is a dark mottled shape; the BOOST arc has no scale; the odometer pill's bevel is shared by nothing else; the two round icons are too small; a wide gap sits between the gear and THR, and the wordmark floats at the far right. GPU p50 0.166 ms, p99 0.247 ms. Evidence: `D:\FH6\audit\2026-12-01\findings.md`.
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive". Copied to `D:\FH6\dashes\gt7_hood_pro\`: `research\` (HANDOVER.md, README.md, RESEARCH.md, spec.md, and `branch-gt7-hood-pro\` from the old worktree `%USERPROFILE%\Documents\fh6-worktrees\gt7-hood-pro`); `renders\` (the main checkout's `mockups\Gt7HoodPro`, `mockups\Gt7HoodPro-handoff` and `mockups\gt7_hood_pro-handoff` work, the old worktree's renders, goldens from `main`, handover shots); `masters\runtime-branch-gt7-hood-pro\` (runtime PNGs and ASSETS.md, not 4K masters); `review\`. `boards\` is empty, and the Google Drive folder was not mounted.
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\gt7_hood_pro\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\gt7_hood_pro\research\references\`, and everything else to `D:\FH6\dashes\gt7_hood_pro\masters\google-drive\`. On Drive the folder held: `comfyui`, `goldens_card`, `hero_gt7_hood_pro_plate`, `hero_gt7_hood_pro_suggest`, `plate_beauty_0_preview.png`, `plate_beauty_1_preview.png`, `plate_beauty_2_preview.png`, `suggest_beauty_0_preview.png`, `suggest_beauty_1_preview.png`, `suggest_beauty_2_preview.png`, `textures_gt7_hood_pro_forged_carbon_preview.png`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.

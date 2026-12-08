@@ -979,3 +979,110 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
         assert!(!logo.busy());
     }
 }
+
+/// Glyphs whose contours overlap (variable faces keep them) render without a notch, seam or
+/// interior line through the real text shader, in the ways the dashes draw them: plain fill, an
+/// outer keyline (a bolder copy under a black one), inner keylines that put the edge one and
+/// nearly two texels inside the outline (where hidden edges would show), and glow. Each style is
+/// a column; each overlap face a row: Exo 2 800 (KineticLiquidMetal's gear) and 500, Unbounded
+/// 600 and Jost 500, then Russo One (a static face, no overlaps) as the control. Cap 120 px, about 2.7 screen pixels per atlas texel, like a 4K hero gear.
+/// With `FH6_KIT_DUMP` set the sheet is saved as `overlap_glyphs.png` for the visual review
+/// (2026-12-01; the hidden-edge cracks were fixed by `a4e03309`). The test stores no image: it
+/// checks that every cell is inked, so it runs on any adapter.
+///
+/// Known limit of negative synthetic weights, not an overlap defect: at the 1.8-texel inset
+/// (weight -0.9) Exo 2 500's "4" shows a grey wedge in the thin arm of its bar right of the
+/// stem, because the arm is thinner than two insets and closes up. A union of the contours
+/// draws the same wedge. No dash uses a negative weight (2026-12-01).
+#[test]
+fn overlap_glyphs_render_clean_in_fill_keyline_and_glow() {
+    const SW: u32 = 1760;
+    const SH: u32 = 1180;
+    let (ctx, mut kit) = setup();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    kit.fonts_mut().load_dir(&dir).expect("font pack");
+    let faces: Vec<_> = [
+        ("Exo 2", 800),
+        ("Exo 2", 500),
+        ("Unbounded", 600),
+        ("Jost", 500),
+        ("Russo One", 400),
+    ]
+    .into_iter()
+    .map(|(family, weight)| {
+        let id = kit
+            .fonts()
+            .find(family, weight, false)
+            .unwrap_or_else(|| panic!("{family} {weight} in the pack"));
+        kit.fonts_mut().ensure_preloaded(id);
+        id
+    })
+    .collect();
+    let amber = Color::rgb_u32(0xFFB020);
+    let draw = |p: &mut Painter<'_>| {
+        for (row, &font) in faces.iter().enumerate() {
+            let y = 130.0 + row as f32 * 220.0;
+            let at = |col: usize| vec2(180.0 + col as f32 * 350.0, y);
+            let style = |weight: f32, color: Color| {
+                let mut s = TextStyle::new(font, 120.0).paint(color);
+                s.weight = weight;
+                s
+            };
+            p.text(at(0), "4A", &style(0.0, Color::WHITE));
+            p.text(at(1), "4A", &style(0.6, amber));
+            p.text(at(1), "4A", &style(0.0, Color::BLACK));
+            p.text(at(2), "4A", &style(0.0, Color::WHITE));
+            p.text(at(2), "4A", &style(-0.5, Color::BLACK));
+            p.text(at(3), "4A", &style(0.0, Color::WHITE));
+            p.text(at(3), "4A", &style(-0.9, Color::BLACK));
+            p.layer(LayerOptions::bloom(), |p| {
+                p.text(at(4), "4A", &style(0.0, Color::WHITE));
+            });
+        }
+    };
+    let layout = Layout::centered(vec2(0.0, 0.0), 1.0, (SW, SH));
+    let mut img = None;
+    // Twice: the first frame queues any glyph not yet in the atlas.
+    for _ in 0..2 {
+        {
+            let mut p = kit.begin_frame(&layout);
+            p.fill(
+                &Shape::rect(Rect::from_xywh(0.0, 0.0, SW as f32, SH as f32)),
+                Color::BLACK,
+            );
+            draw(&mut p);
+        }
+        let target = Offscreen::new(&ctx.device, SW, SH);
+        let mut encoder = ctx.device.create_command_encoder(&Default::default());
+        let stats = kit.render(
+            &ctx.device,
+            &ctx.queue,
+            &mut encoder,
+            target.view(),
+            OFFSCREEN_FORMAT,
+            (SW, SH),
+            1.0,
+        );
+        target.copy_out(&mut encoder);
+        ctx.queue.submit(Some(encoder.finish()));
+        img = Some(target.read(&ctx.device).expect("readback"));
+        assert!(!ctx.has_failed(), "wgpu reported a validation error");
+        assert_eq!(stats.dropped, 0);
+    }
+    let img = img.expect("rendered");
+    if let Ok(dir) = std::env::var("FH6_KIT_DUMP") {
+        img.over([0, 0, 0])
+            .save_png(&std::path::Path::new(&dir).join("overlap_glyphs.png"))
+            .expect("dump");
+    }
+    // Every cell is inked: its centre row crosses lit pixels.
+    for row in 0..5 {
+        for col in 0..5 {
+            let (cx, cy) = (180 + col * 350, 130 + row * 220);
+            let lit = (cx - 140..cx + 140)
+                .filter(|&x| img.pixel(x, cy).is_some_and(|p| p[0].max(p[1]) > 128))
+                .count();
+            assert!(lit > 10, "cell row {row} column {col} is inked: {lit}");
+        }
+    }
+}
