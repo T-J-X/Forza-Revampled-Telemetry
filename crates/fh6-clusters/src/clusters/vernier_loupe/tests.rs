@@ -488,3 +488,25 @@ fn the_loupe_and_the_readout_read_one_value() {
     assert_eq!(held, 8690.0);
     assert_eq!(reading_label(held), 8600);
 }
+
+#[test]
+fn the_loupe_ticks_stop_short_of_the_micro_print() {
+    // A magnified major tick crossed its own label ("1|0" at idle, "7|0" in drift; the 3x
+    // tiles of the final build). In both views, from rest to the swell's end, the longest tick
+    // ends above the print's cap with air, and the three lengths keep their order.
+    let n = n();
+    for g in VIEWS {
+        for m in [LOUPE_M, 2.8, n * n] {
+            let fit = loupe_tick_fit(g, m);
+            assert!(fit > 0.3 && fit <= 1.0, "fit {fit} at m {m}");
+            let rail = -g.loupe_dy * m;
+            let end = rail + g.ticks[2] * m * fit;
+            let print_top = (MICRO_DY - g.loupe_dy) * m - MICRO_CAP * m * 0.5;
+            assert!(
+                end <= print_top - 0.2 * MICRO_CAP * m,
+                "tick end {end} vs print top {print_top} at m {m}"
+            );
+            assert!(g.ticks[0] < g.ticks[1] && g.ticks[1] < g.ticks[2]);
+        }
+    }
+}

@@ -5,7 +5,7 @@
 //! contact magnifier, the loupe, stands on it at the current rpm and magnifies the scale ×2.5
 //! (`Profile::magnifier`, `docs/specs/optics.md` §4). The reading comes in three sizes of one
 //! print, like the Cyclops over a date: the thousands on the rail's numerals at 1×, the hundreds
-//! in micro print (cap 7 px, too fine to read bare) that only the loupe shows, and the tens on a
+//! in micro print (cap 7.1 px, too fine to read bare) that only the loupe shows, and the tens on a
 //! 10-over-9 vernier plate on the loupe's carriage. The gear sits under a fixed round lens, the
 //! dash's Cyclops; the speed on a flat-top glass bar whose rounded bevel bends its edges; a
 //! G-lens roves over a dot lattice and magnifies it more under load. Every light is drawn first
@@ -19,7 +19,7 @@
 //! |---|---|---|---|---|---|
 //! | Pods | 13 discs | x −540..540 [−585..585], y −296 [−202] | r 13 [12] | dome r / 4 | rank 1: one light under each; fuse into a pod-tall bar on the limiter |
 //! | Rail | hairline | y −214 [−134], x −600..600 [−750..750] | 2 px, ticks 12/16/22 [11/15/20] down | – | rank 3: the scale, 0 to max rpm, ≤ 20% luminance; the 4 px fill up to the loupe's rim |
-//! | Micro print | hundreds digits | 18 px under the rail, under the loupe only | cap 7 | – | rank 3: the hundreds, read through the loupe (cap 17.5) |
+//! | Micro print | rpm / 100 ("52") | 18 px under the rail, under the loupe only | cap 7.1 | – | rank 3: the hundreds, read through the loupe (cap 17.75) |
 //! | Vernier | 11 lines on the loupe's carriage | the first whole division clear of the rim, right (left near the end), above the rail | 9 main divisions | – | rank 4: the tens of rpm (the lit coincident line) |
 //! | Loupe | disc | (rpm, −206) [(rpm, −126)] | R 64 [52] | `Profile::magnifier(R, 2.5)`, swelling to ×n² at the shift point | rank 3: the fine reading, lit only within its field |
 //! | Gear lens | disc | (0, 55) [(0, 60)] | r 180 [118] | `Profile::magnifier(r, 1.18 [1.12])` | rank 1: the gear, cap 146 [112] |
@@ -103,12 +103,14 @@ const WHIP_RPM: f32 = 400.0;
 /// divisions from the index (a shift by whole divisions leaves the coincident line unchanged).
 const VERNIER_CLEAR: f32 = 6.0;
 /// Micro print: rpm / 100 under every 100 rpm tick ("50 51 52", like a caliper's main scale),
-/// too fine to read at 1× (cap 7 px, at `MICRO_LUMA`), legible through the loupe (×2.5: cap
-/// 17.5 px), whose window frames the current reading. `MICRO_DY` below the rail. Where the
+/// too fine to read at 1× (cap 7.1 px, at `MICRO_LUMA`), legible through the loupe (×2.5: cap
+/// 17.75 px), whose window frames the current reading. `MICRO_DY` below the rail. Where the
 /// divisions are closer than `MICRO_PAIR_PX` (a limiter above about 9,500 rpm) only the hundreds
 /// digit is printed, so neighbours never touch.
 const MICRO_CAP: f32 = 7.1;
 const MICRO_DY: f32 = 16.0;
+/// Air between the loupe's longest tick and the top of the micro print, in micro caps.
+const MICRO_GAP: f32 = 0.25;
 const MICRO_LUMA: f32 = 0.10;
 const MICRO_PAIR_PX: f32 = 12.5;
 /// Where the loupe's limiter ring and upshift glint land through the glass, as a share of R.
@@ -350,6 +352,16 @@ fn lens(c: Vec2, radius: f32, m: f32, n: f32) -> Piece {
 /// The vernier's coincident line (0..=10) for a carriage at `rpm`: a vernier of 10 divisions
 /// over 9 main ones reads the tenth of a main division, so line `i` meets a main tick when the
 /// carriage stands `i` tenths past one (least count = 100 rpm ÷ 10 = 10 rpm).
+/// The factor, at most 1, on the loupe window's magnified tick lengths: the longest tick ends
+/// `MICRO_GAP` caps above the micro print's cap, in the image (rail line and print both seen
+/// `m` times their distance from the loupe's centre).
+fn loupe_tick_fit(g: &Geom, m: f32) -> f32 {
+    let rail = -g.loupe_dy * m;
+    let print_top = (MICRO_DY - g.loupe_dy) * m - MICRO_CAP * m * (0.5 + MICRO_GAP);
+    let longest = g.ticks[2] * m;
+    ((print_top - rail) / longest.max(1.0)).clamp(0.0, 1.0)
+}
+
 /// The main-scale label the loupe lights for `rpm` (in rpm, a multiple of 100): the hundred at
 /// or below the reading to the nearest 10, the readout's own rounding, so the label plus the
 /// vernier's line reads what the readout shows.
@@ -1153,8 +1165,10 @@ impl VernierLoupe {
     /// Over the glass: the loupe's field, where the contact magnifier's image is even, drawn at
     /// its imaged positions (`docs/specs/optics.md` §4: a point `d` from the centre in the
     /// content plane is seen `m · d` from it inside the even field), so the print is as sharp as
-    /// the Cyclops's date. The rail line, the ticks (their lengths magnified) and the micro
-    /// print (rpm / 100, cap `MICRO_CAP` × m); only the label at or below the index is lit, the
+    /// the Cyclops's date. The rail line, the ticks (at their imaged x; their three lengths
+    /// scaled together so the longest ends `MICRO_GAP` caps above the micro print, which a
+    /// magnified major tick would otherwise cross) and the micro print (rpm / 100, cap
+    /// `MICRO_CAP` × m); only the label at or below the index is lit, the
     /// reading, as on a caliper. The window ends at `FIELD_SHARE` R, inside the ring lamp's arc;
     /// the limiter's steady shift ring and the upshift glint sit at `RING_IMAGE` R. While the
     /// loupe moves fast three exposures `moving_lens_smear` apart smear the image along the rail.
@@ -1186,6 +1200,7 @@ impl VernierLoupe {
         let reading = reading_label(self.held_rpm);
         let micro = TextStyle::new(self.faces.scale, MICRO_CAP * m).align(Align::Center, VAlign::CapMiddle);
         let micro_y = g.rail_y + MICRO_DY;
+        let tick_fit = loupe_tick_fit(g, m);
         let first = (((c.x - reach) + g.rail_half) / s).floor().max(0.0) as u32;
         let last = (((c.x + reach) + g.rail_half) / s).ceil().max(0.0) as u32;
         p.scoped(|p| {
@@ -1222,7 +1237,7 @@ impl VernierLoupe {
                     };
                     let w = if rpm.is_multiple_of(MAJOR_RPM) { 3.0 } else { 2.0 } * m * 0.5;
                     p.fill(
-                        &Shape::rect(Rect::from_xywh(top.x + dx - w * 0.5, top.y, w, len * m)),
+                        &Shape::rect(Rect::from_xywh(top.x + dx - w * 0.5, top.y, w, len * m * tick_fit)),
                         ink,
                     );
                     let at = image(x, micro_y) + vec2(dx, 0.0);
