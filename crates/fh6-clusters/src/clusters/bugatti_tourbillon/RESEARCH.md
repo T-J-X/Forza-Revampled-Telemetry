@@ -358,3 +358,19 @@ v2.2 answers the 15 smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v
 
 ### 11.zz Board v2.3 (orch-hypercar, 2026-12-08, after the v2.2 review)
 v2.3 answers the eight smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.2\review_orch-reviewers\FINDINGS.md`: the static marks dimmed (speed numerals #CFC7B4 without glow, ticks, hub caps, the X bridge, the dial's edge ring) so the static p95 over the housing (x 1404, y 1515, 1027 × 550, four states, non-black unchanged pixels) is 0.194 by orch-hypercar's own canvas measure, which read 0.209 and 0.265 on v2.1 and v2.2 against the reviewers' 0.205 and 0.228; the window speed in Saira Condensed 500 at 52 px; the speed lume ending at 0.76 R, short of the numeral ring at every speed; the window's km/h off its curved edge; the red wash at 0.7 opacity, still soft and only over the red sector; KM/H folded into the window readout; TOURS MINUTE X1000 heavier and larger; spec.md rewritten to the recreation. Renders and `gen23.mjs` in `boards\v2.3\`.
+
+### 11.zzz Board v2.4 (orch-hypercar, 2026-12-09, after the v2.3 re-check)
+v2.4 answers the six smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.3\review_orch-reviewers\FINDINGS.md` (the re-check closed static at p95 0.160, the window speed at 8.0 to 8.6:1, the lume gap, the stones and KM/H; nothing on the board blocks ComfyUI and Blender). Renders, `gen24.mjs` and the checks are in `boards\v2.4\`, drawn offline with `visual-review render-svg`.
+
+| Fix | v2.4 | Check |
+|---|---|---|
+| km/h on the window edge | the digits move up 3 px and km/h up 5 px; the window's sag is unchanged, so the Blender window plate keeps its outline | about 6 px clear of the curved edge (`check\kmh_02_x6.png`); KM/H 6.1:1 (02) and 5.8:1 (04) with ground (zone 1928,1919 68x36) |
+| spec.md lines 17 and 19 | rewritten to the retrograde hands, the skeleton that turns with them, the satellites, and the recipe's Blender plate and sprites; no cage | spec.md |
+| wash box-clipped | the blur's filter region is widened to 220%; the wash moves out to the red arc (0.695 R, 16 px) | soft edges at 4x (`check\v10b_03_x4.png`) |
+| lume at 96 km/h | the speed hand ends at 0.74 R (the recipe's sprite too) | |
+| V10 strip and arc one mass | the red arc moves out to 0.695 R and thins to 5 px; the lit stones' glow shrinks from 1.7 to 1.35 times the stone radius; strip and arc are now apart by a black gap and by angle (the strip ends at 9,000, the arc starts at 9,250) | `check\v10b_03_x4.png` |
+| TOURS MINUTE X1000 at 2.8:1 | engraved into the dial as structure: #6A7077, 15 px, weight 600 (it measures 1.8 to 1.9:1 by design) | departure below |
+
+Static over the housing (x 1404, y 1515, 1027 x 550, four states): p95 0.149 by `visual-review static` (the reviewers' 0.160 on v2.3).
+
+Departure (logged): TOURS MINUTE X1000 is engraved structure, secondary, not a glance reading. The scale's numerals carry the reading; a 4.5:1 label there would raise the static p95 that the OLED rule caps at 0.20. Orch-reviewers offered this option in fix 8 of the v2.3 re-check.
