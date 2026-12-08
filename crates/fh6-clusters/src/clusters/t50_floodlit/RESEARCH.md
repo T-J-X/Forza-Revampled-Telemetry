@@ -1,5 +1,7 @@
 # T50Floodlit: research note
 
+> **Read the section "Step 1 completed ahead" first.** It replaces the older text in sections 1 to 9 ("No photo was viewed", the matt black face, two visible hooded lamps, the Ø200 cap, 300 × 220 panes): the real face is a gunmetal sunburst lit from hidden rim lamps, the scale runs 0 to 13 from about 4:40 clockwise with its gap at 3 o'clock, and the panes are about as wide as the pod. The board's choices are in "Board v2 and its departures" at the end.
+
 Build #43, catalog row 63, category Hypercar, Target `inspired`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
 **Labels.** **Cited** means the fact was read on the named page on 2026-11-28 (the link is given). **Computed** means it was worked out with `python3` from cited inputs or from stated assumptions, and the inputs and numbers are shown. **Our reading** is a conclusion or idea drawn for this dash, open to the direction check. "Unconfirmed" marks a point no page opened today settles, and says what step 1 must check. The leads file `hypercar-clusters.json` was written from memory and was used only as a list of things to look up; every one of its six T.50 claims is now confirmed by a source below (the 663 PS figure only for the 2020 release, see R12). The earlier `webcheck/T50Floodlit.md` was rechecked page by page and holds.
@@ -321,3 +323,23 @@ LIBRARY GAP lines, checked:
 - Whether the needle sweeps at start-up.
 - The board's choices: the rotated real scale or the family's symmetric one; hidden lamps or visible hoods; hub size against the gear (rank 1); panes at real size (about the pod's width each) or the brief's 300 × 220.
 - Pane content mapping (section 5) still stands; the real tyre page and speed digits support it.
+
+### Board v2 and its departures (orch-hypercar, 2026-12-08)
+Board v2 answers a pre-review of v1 (a research check, a check against orch-reviewers' findings on BugattiTourbillon, an adversarial verify; fresh readers, findings and yes/no only). The kept findings and the reasons for the dropped ones: `D:\FH6\dashes\t50_floodlit\boards\v2\precheck_orch-hypercar.txt`; renders and the SVG source (`gen2.mjs`) in the same folder.
+
+| Choice or departure | Why |
+|---|---|
+| Scale A(k) = 140° + 20.8° × k (0 at about 4:40, 13 at about 1:40, a 271° sweep) | Measured on photos 01 and 08 (a few degrees of perspective error); the numerals follow the car's max rpm at build |
+| The gear on a dark spun cap over the hub (Ø 0.22 D, 66 px Saira Condensed 800), the needle passing under it; the real hub is about 0.08 D and the car shows no gear | The brief puts the gear on the cap (rank 1) and the glance rule wants it where the eye already is; v1 put it in the right pane, about 480 px from the needle |
+| The speed stays in the left pane, as on the car, not in the foot of the scale | The brief's "open sector at the foot of the scale" is at 3 o'clock on the real dial, where the emblem (our logo zone) sits |
+| Two hidden lamps at −32° and +50°, the right one brighter and wider | Photo 01 shows the glow strongest on the right; the real count and places are not visible |
+| The lamps turn from white to the `shift` colour over the last tenth before the shift point, steadily | The brief's signature moment; the real lamp colour is unknown |
+| The oil-temperature lens lights while the tyres are cold, at 0.40 R above the hub | No oil temperature in the packet (stand-in); 0.40 R instead of the measured 0.30 R so its label clears the gear cap |
+| Seven 16 px stones on the pod crown as the shift lights, off at about 20%, white in the band, red strobe at the limiter | The car has no shift lights; the brief's ten-lamp straight strip would cross the pod in the cockpit envelope |
+| Right pane: the car's ring holds a G-ball; power with a peak hold in the car's right column | The brief's pane contents; the real right pane is climate and clock, which the game does not send |
+| Left pane as the car: tell-tales (brake red, side lights green, traction red; off states grey), tyre temperatures round the car with pads tinted by temperature, speed with dim leading zeros, fuel bar, and the hottest tyre in the coolant bar's place | The game sends no coolant temperature; colour is never the only cue (the figures are there) |
+| Brake and throttle as thin bars on the panes' inner edges | The brief |
+| Panes scaled to 420 × 268 px with their inner edges curving round the pod | The 1,440 px envelope: pod and two car-proportioned panes would be about 1,584 px |
+| Face floor #0A1118 with uneven brushed rays faint everywhere and bright only where the lamps fall; numeral band darkened so the numerals keep contrast | The car's face stays visibly textured in shadow (photo 01); OLED static rule |
+
+Not measured on the board: the 960 × 540 blur gate and the static-luminance percentiles (the `visual-review` tool needs a build); the build thread runs them.
