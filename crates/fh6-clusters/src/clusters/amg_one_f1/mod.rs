@@ -10,7 +10,7 @@
 //! arcs that carry its neighbours, under a small selector row; thick, smoothly curved red road
 //! edges that fall from beside the gear to the lower corners over a teal floor; a blue-teal crest
 //! with the speed under it; a centred three-row stack on the left; a segmented blue power ring
-//! with a yellow arrow on the right; two scaled bars at the foot and the AMG badge plate between
+//! with a yellow arrow on the right; two scaled bars at the foot and the logo plate between
 //! them. Everything on the screen is clipped to the screen's rounded rect, as on real glass.
 //! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v5 after sign-off · <state>`.
 //!
@@ -34,7 +34,7 @@
 //!   to the shift point: four `go`, four `warning`, four `shift`; at the shift point all twelve
 //!   take `shift`, and only the row strobes (10 Hz on its own clock, lit from the first frame;
 //!   a 2 Hz breath in reduced-flash mode). A falling pull keeps an LED 120 rpm longer; for 0.15 s
-//!   after an upshift the row can only fall, so it never relights or strobes over the new gear.
+//!   after an upshift the row is dark, so it never lights or strobes over the new gear.
 //! - **Gear change:** the shared hero gear's entry (1.12 → 1.0 on the `fast` spring) and the
 //!   selector row steps; nothing else on the screen moves.
 //!
@@ -157,7 +157,7 @@ const RING_UNIT_CAP: f32 = 12.0;
 const RING_UNIT_DROP: f32 = 24.0;
 const RING_LABEL_DROP: f32 = 102.0;
 /// The scale's end figures: their offset either side of the ring's centre line and their drop.
-const RING_END_X: f32 = 50.0;
+const RING_END_X: f32 = 34.0;
 const RING_END_DROP: f32 = 70.0;
 
 /// The floor. The left red road edge is a cubic from beside the gear to the lower corner (the
@@ -188,8 +188,10 @@ const RUNGS: usize = 5;
 const RUNG_FAR_Y: f32 = -80.0;
 const RUNG_NEAR_Y: f32 = 48.0;
 const RUNG_HW0: f32 = 150.0;
-const RUNG_HW_SLOPE: f32 = 1.0;
+const RUNG_HW_SLOPE: f32 = 0.85;
 const RUNG_M: f32 = 6.0;
+/// A rung fades out over this last share of its run, so it never pops off at the near end.
+const RUNG_FADE: f32 = 0.15;
 /// The crest: its half-width, end y and the quadratic's control y; the band under it ends at
 /// [`UNDER_FOOT`].
 const CREST_HW: f32 = 420.0;
@@ -234,12 +236,12 @@ const BAR_SCALE_CAP: f32 = 12.0;
 const BAR_TICK: (f32, f32) = (122.0, 128.0);
 const PEDAL_TRACK_Y: f32 = 130.0;
 const PEDAL_TRACK_H: f32 = 3.0;
-const PEDAL_FILL_H: f32 = 5.0;
+const PEDAL_FILL_H: f32 = 8.0;
 const PEDAL_LABEL_X: f32 = 345.0;
 const PEDAL_LABEL_Y: f32 = 131.0;
 const PEDAL_LABEL_CAP: f32 = 12.0;
 
-/// The AMG badge plate with the logo zone in it.
+/// The logo plate with the logo zone in it.
 const PLATE: Rect = Rect {
     min: Vec2 { x: -80.0, y: 121.0 },
     max: Vec2 { x: 80.0, y: 151.0 },
@@ -277,17 +279,19 @@ const LED_R: f32 = 17.0;
 /// A lit LED's glow: its sigma (local px) and intensity.
 const LED_GLOW_SIGMA: f32 = 5.0;
 const LED_GLOW: f32 = 0.3;
-/// The clear coat's reflection band on the carbon bar: its centre below the bar's top edge, its
-/// half-height, its slide at the light's full swing (px) and its coverage.
-const COAT_Y: f32 = 15.0;
-const COAT_H: f32 = 9.0;
-const COAT_SLIDE: f32 = 7.0;
+/// A painted catchlight along the bar's top edge (no optical model: the plates carry the
+/// coat's own reflections): its centre below the top edge, its half-height, its slide at the
+/// light's full swing (px) and its coverage. It ends above the lens cups (y 187).
+const COAT_Y: f32 = 4.5;
+const COAT_H: f32 = 3.0;
+const COAT_SLIDE: f32 = 1.5;
 const COAT_ALPHA: f32 = 0.05;
 /// The bar plates' light share (static: their glints stay under the OLED cap).
 const PLATE_LIGHT: f32 = 0.4;
-/// A lit LED's least relative luminance, and its glint (offset and radius, px).
+/// A lit LED's least relative luminance, and its glint (distance from the lens's centre towards
+/// the key light, and radius, px).
 const LED_MIN_LUMA: f32 = 0.42;
-const LED_GLINT: Vec2 = Vec2 { x: -5.0, y: -6.0 };
+const LED_GLINT_D: f32 = 7.8;
 const LED_GLINT_R: f32 = 5.0;
 /// LEDs per colour group.
 const LED_GROUP: usize = 4;
@@ -430,9 +434,10 @@ fn glow_line(p: &mut Painter<'_>, shape: &Shape<'_>, color: Color) {
     p.fill(shape, color);
 }
 
-/// A lit LED lens: a tight glow, a radial body with a hot core, and the lens's glint, all drawn in
-/// the frame (no bloom layer, whose light would reach past the envelope).
-fn draw_led(p: &mut Painter<'_>, at: Vec2, color: Color, pal: &Palette) {
+/// A lit LED lens: a tight glow, a radial body with a hot core, and the lens's glint at `glint`
+/// from its centre, all drawn in the frame (no bloom layer, whose light would reach past the
+/// envelope).
+fn draw_led(p: &mut Painter<'_>, at: Vec2, glint: Vec2, color: Color, pal: &Palette) {
     let lens = Shape::circle(at, LED_R);
     p.glow(&lens, color, Glow::new(LED_GLOW_SIGMA, LED_GLOW));
     let ink = pal.roles.ink.with_alpha(color.a);
@@ -443,8 +448,8 @@ fn draw_led(p: &mut Painter<'_>, at: Vec2, color: Color, pal: &Palette) {
             .stop(0.55, color)
             .stop(1.0, color.intensity(0.8)),
     );
-    // The lens's own glint, over its light.
-    let glint = at + LED_GLINT;
+    // The lens's own glint, over its light, on the key's side.
+    let glint = at + glint;
     p.fill(
         &Shape::circle(glint, LED_GLINT_R),
         Gradient::radial(glint, LED_GLINT_R)
@@ -540,8 +545,9 @@ impl Leds {
         }
     }
 
-    /// `settling` (the first [`SHIFT_SETTLE_S`] after an upshift) drops every hold and ends the
-    /// strobe: the row falls with the rpm into the new gear and never relights on the way.
+    /// `settling` (the first [`SHIFT_SETTLE_S`] after an upshift) drops every hold, ends the
+    /// strobe and clears the row: the rpm is still high on the upshift's own frame, and a lit
+    /// row there would read as the new gear's.
     fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, settling: bool) {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
         let shift = sig.shift_rpm.max(1.0);
@@ -552,8 +558,8 @@ impl Leds {
         if !self.shown {
             self.lit = 0;
         } else if settling {
-            // The row only falls while the rpm drops into the new gear: it never relights.
-            self.lit = up.min(self.lit);
+            // Dark while the rpm drops into the new gear.
+            self.lit = 0;
         } else if up >= self.lit {
             self.lit = up;
         } else if down < self.lit {
@@ -609,6 +615,8 @@ struct LaunchTimer {
     running: bool,
     t: f32,
     prev_speed: f32,
+    /// Seconds since the speed last changed (a frame can come between two packets).
+    since_step: f32,
     last: Option<f32>,
     /// Seconds since the last run finished.
     last_age: f32,
@@ -616,7 +624,15 @@ struct LaunchTimer {
 
 impl LaunchTimer {
     fn update(&mut self, speed_ms: f32, target_ms: f32, dt: f32) {
-        let jump = dt > 0.0 && (speed_ms - self.prev_speed) / dt > MAX_LAUNCH_ACCEL;
+        // The step is measured over the time since the speed last changed, not over one frame:
+        // the render loop runs faster than the packets arrive.
+        self.since_step += dt;
+        let step = speed_ms - self.prev_speed;
+        let stepped = step.abs() > f32::EPSILON;
+        let jump = stepped && step / self.since_step.max(1e-4) > MAX_LAUNCH_ACCEL;
+        if stepped {
+            self.since_step = 0.0;
+        }
         self.prev_speed = speed_ms;
         self.last_age += dt;
         if speed_ms < STANDING_MS {
@@ -1019,7 +1035,7 @@ impl AmgOneF1 {
             let shift = bend * (1.0 - u) * (1.0 - u);
             p.fill(
                 &Shape::line(vec2(-hw + shift, y), vec2(hw + shift, y), 1.0 + 0.6 * u),
-                at_level(teal, RUNG_LEVEL * (0.25 + 0.75 * u)),
+                at_level(teal, RUNG_LEVEL * (0.25 + 0.75 * u) * ((1.0 - u) / RUNG_FADE).min(1.0)),
             );
         }
         // The thick red road edges with their wide glow.
@@ -1362,7 +1378,7 @@ impl AmgOneF1 {
     }
 
     fn draw_logo(&self, p: &mut Painter<'_>, pal: &Palette) {
-        // The AMG badge plate: a flat dark blue body, in the screen's flat style.
+        // The logo plate: a flat dark blue body, in the screen's flat style.
         p.fill(
             &Shape::round_rect(PLATE, PLATE_R),
             at_level(pal.secondary.lerp(pal.roles.oled_black, 0.5), PLATE_LEVEL),
@@ -1378,8 +1394,8 @@ impl AmgOneF1 {
     fn draw_bar(&self, p: &mut Painter<'_>, pal: &Palette) {
         let w = light_weights(self.light.angle());
         if let Some(base) = self.bar[0] {
-            // The plates are static, so their light is halved: the clear coat's glints stay under
-            // the OLED static cap.
+            // The plates are static, so they are drawn at `PLATE_LIGHT`: the coat's glints stay under the
+            // OLED static cap, and a lit lens stands clear of the unlit ones.
             let tint = Color::WHITE.intensity(PLATE_LIGHT);
             p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(base, BAR_FRAME).tint(tint));
             for (image, &weight) in self.bar.iter().zip(&w).skip(1) {
@@ -1392,8 +1408,8 @@ impl AmgOneF1 {
                     }
                 }
             }
-            // The clear coat's reflection of the key light: one soft band along the bar that
-            // slides with the virtual light (the plates' own light is baked).
+            // A painted catchlight along the top edge, above the lenses, that slides with the
+            // virtual light (the plates' own light is baked).
             let y = BAR.min.y + COAT_Y + (w[2] - w[1]) * COAT_SLIDE;
             let coat = pal.roles.ink;
             p.scoped(|p| {
@@ -1428,10 +1444,13 @@ impl AmgOneF1 {
             ..PodStyle::default().with_shape(PodShape::Jewel)
         };
         let size = vec2(2.0 * LED_R, 2.0 * LED_R);
+        // The glint sits towards the key, which swings with the virtual light as the plates do.
+        let key = deg(REST_DEG + (w[2] - w[1]) * SWING_DEG);
+        let glint = vec2(key.cos(), key.sin()) * LED_GLINT_D;
         for i in 0..LEDS {
             let rect = Rect::from_center_size(led_centre(i), size);
             match self.leds.color_of(i, pal) {
-                Some(color) => draw_led(p, led_centre(i), color, pal),
+                Some(color) => draw_led(p, led_centre(i), glint, color, pal),
                 None if self.bar[0].is_none() => draw_pod(p, rect, None, &style, pal),
                 None => {}
             }
@@ -1662,13 +1681,21 @@ mod tests {
             false,
         );
         assert_eq!(l.lit, 6);
-        // A gear change drops the hold.
+        // An upshift drops the hold: the row is dark while the rpm settles, then shows the rpm.
         l.update(
             &signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0),
             0.75,
             0.016,
             false,
             true,
+        );
+        assert_eq!(l.lit, 0);
+        l.update(
+            &signals(led_threshold(5, shift, 0.75) - 60.0, 11_000.0),
+            0.75,
+            0.016,
+            false,
+            false,
         );
         assert_eq!(l.lit, 5);
     }
@@ -1765,6 +1792,23 @@ mod tests {
     }
 
     #[test]
+    fn a_hard_launch_seen_every_third_frame_is_still_a_run() {
+        // 180 fps frames, 60 Hz packets, 1.8 g: the speed steps on every third frame, and a
+        // step over one frame's time alone would read as 5.4 g.
+        let mut t = LaunchTimer::default();
+        let dt = 1.0 / 180.0;
+        let accel = 1.8 * 9.81;
+        t.update(0.0, KMH_100_MS, dt);
+        let mut frame = 0_u32;
+        while t.last.is_none() && frame < 2000 {
+            frame += 1;
+            let packets = (frame / 3) as f32;
+            t.update(accel * packets * 3.0 * dt, KMH_100_MS, dt);
+        }
+        assert!(t.last.is_some(), "the guard took a packet step for a rewind");
+    }
+
+    #[test]
     fn the_row_is_dark_over_a_new_gear_and_the_strobe_holds_at_the_shift_point() {
         let pal = factory_palette(&Tokens::default());
         let shift = 11_000.0 * 0.97;
@@ -1775,18 +1819,21 @@ mod tests {
         // rpm dips 60 under the shift point: the strobe holds (no on/off at the threshold).
         l.update(&signals(shift - 60.0, 11_000.0), 0.75, dt, false, false);
         assert!(l.over);
-        // The upshift's own frame, rpm still over the shift point: the strobe ends, and the row
-        // shows its stage colours, lit.
+        // The upshift's own frame, rpm still over the shift point: the strobe ends and the row
+        // is dark at once.
         l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, true);
         assert!(!l.over);
-        assert_eq!(l.lit, LEDS);
-        assert!(l.color_of(0, &pal).is_some());
-        // The rpm falls into the new gear: the row only falls, and is dark under the first LED.
+        assert_eq!(l.lit, 0);
+        assert!((0..LEDS).all(|i| l.color_of(i, &pal).is_none()));
+        // The rpm falls into the new gear: the row stays dark while settling.
         let six = led_threshold(5, shift, 0.75) + 1.0;
         l.update(&signals(six, 11_000.0), 0.75, dt, false, true);
-        assert_eq!(l.lit, 6);
+        assert_eq!(l.lit, 0);
         l.update(&signals(six + 500.0, 11_000.0), 0.75, dt, false, true);
-        assert_eq!(l.lit, 6, "it never relights while settling");
+        assert_eq!(l.lit, 0, "it never lights while settling");
+        // Once settled, the row shows the new gear's rpm.
+        l.update(&signals(six, 11_000.0), 0.75, dt, false, false);
+        assert_eq!(l.lit, 6);
         l.update(
             &signals(led_threshold(0, shift, 0.75) - 60.0, 11_000.0),
             0.75,

@@ -133,7 +133,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = SWING.get(i).copied().unwrap_or(SWING[0]);
         rows.push(format!(
-            "| `{name}` | the yoke's carbon top bar, 12 domed LED lenses in black cups, alcantara shoulders; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (amg_one_f1::bar_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1}, box-filtered to 1:1; hero rig at {BAR_LIGHT} power; mat::carbon tow {TOW} px (3K at the bar's scale), finish as the prebuilt carbon_twill_rim) seed=0; covered-pixel luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live LED light; the cluster cross-fades the azimuths with the virtual light. Master `hero_amg_one_f1_wheel_bar/{master}` |",
+            "| `{name}` | the yoke's carbon top bar, 12 domed LED lenses in black cups, alcantara shoulders; key at {az}° (sRGB, straight alpha) | {w}x{h} | {kb} KB | blender:hero (amg_one_f1::bar_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {x0}..{x1}, y {y0}..{y1}, box-filtered to 1:1; hero rig at {BAR_LIGHT} power; mat::carbon tow {TOW} px (3K at the bar's scale), finish as the prebuilt carbon_twill_rim) seed=0; covered-pixel luminance p95 {p95:.3} | MIT (asset-forge) | drawn at 0.4 of its light (the cluster's `PLATE_LIGHT`) under the live LED light; the cluster cross-fades the azimuths with the virtual light. Master `hero_amg_one_f1_wheel_bar/{master}` |",
             w = small.w,
             h = small.h,
             kb = bytes / 1024,
@@ -148,7 +148,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 3. The cluster's own ledger.
     let mut md = String::from(
-        "# AmgOneF1 assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_one_f1 build --set amg_one_f1` (recipe `tools/asset-forge/src/recipes/amg_one_f1.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws its procedural bar when the files are missing. The bar renders cover the runtime's `BAR_FRAME`, x −660..660, y 126..240 in local 4K px, at 1 px per px; `wheel_bar_1` is the key at the smaller azimuth, as the runtime blends it.\n\nShared files used: the prebuilt `carbon_twill_rim` swatch's material (`assets/clusters/amg_one_f1/prebuild/manifest.json`) is re-made procedurally in the same render (colour 0.018, roughness 0.32) with a finer tow (8 px for a 3K weave at the bar's real scale, where the swatch's 12 px read coarse at 1:1), so the bar and the swatch are one carbon.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgOneF1 assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_one_f1 build --set amg_one_f1` (recipe `tools/asset-forge/src/recipes/amg_one_f1.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws its procedural bar when the files are missing. The bar renders cover the runtime's `BAR_FRAME`, x −660..660, y 126..240 in local 4K px, at 1 px per px; `wheel_bar_1` is the key at the smaller azimuth, as the runtime blends it.\n\nShared files used: the prebuilt `carbon_twill_rim` swatch's material (`assets/clusters/amg_one_f1/prebuild/manifest.json`) is re-made procedurally in the same render (colour 0.018, roughness 0.32) with a finer tow (4 px for a 3K weave at the bar's real scale, where the swatch's 12 px read coarse at 1:1), so the bar and the swatch are one carbon.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -318,6 +318,14 @@ mod tests {
         assert!(x0 >= -720.0 && x1 <= 720.0 && y0 >= -320.0 && y1 <= 240.0);
         let [bx, by, bw, bh, _] = BAR;
         assert!(bx - bw / 2.0 >= x0 && bx + bw / 2.0 <= x1 && by - bh / 2.0 >= y0 && by + bh / 2.0 <= y1);
+    }
+
+    #[test]
+    fn the_frame_and_the_lens_row_are_the_clusters() {
+        // crates/fh6-clusters/src/clusters/amg_one_f1/mod.rs asserts the same numbers for its
+        // `BAR_FRAME` and lens row, so a change on either side fails a test.
+        assert_eq!(FRAME, [-660.0, 126.0, 660.0, 240.0]);
+        assert_eq!((LED_X0, LED_PITCH, LED_Y, LED_R), (-275.0, 50.0, 208.0, 17.0));
     }
 
     #[test]

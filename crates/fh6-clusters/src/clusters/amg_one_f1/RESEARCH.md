@@ -10,7 +10,7 @@ Labels: **Cited** means read on 2026-11-28 from the linked page. **Computed** me
 
 ## Step 1 by the dash thread (2026-11-29): the frames answer the headline gap
 
-The pre-research could not see a picture. The dash thread looked at the press photos the pre-build thread fetched into the Drive (`references\ref_01`, `ref_02`, `ref_05`: official press photos 22C0211_054 and _047, and the Carscoops copy of _047) at 1:1 and up to 6x crops, and took frames of the game's own ONE cockpit from a gameplay video (ref 12; saved as `mockups/AmgOneF1/refs/frame_game_*`, not committed: third-party video frames). The YouTube embeds refused to play (error 153) and the Nordschleife documentary (ref 14) shows no driver display in the parts looked at. Each point below is **Seen** (read off a picture, with the picture named) unless marked.
+The pre-research could not see a picture. The dash thread looked at the press photos the pre-build thread fetched into the Drive (`references\ref_01`, `ref_02`, `ref_05`: official press photos 22C0211_054 and _047, and the Carscoops copy of _047) at 1:1 and up to 6x crops, and took frames of the ONE's cockpit in Forza Horizon 5 from a gameplay video (ref 12, a game channel: not FH6 and not a real car; saved as `mockups/AmgOneF1/refs/frame_game_*`, not committed: third-party video frames). The YouTube embeds refused to play (error 153) and the Nordschleife documentary (ref 14) shows no driver display in the parts looked at. Each point below is **Seen** (read off a picture, with the picture named) unless marked.
 
 | # | Question | Answer | Source |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Looked at `LiquidGlass_02_mid_cruise`, `PorscheAnalog_02_mid_cruise`, `BoschDdu_
 ## Kit and prebuild reuse gate (pre-Penpot, KPR1–KPR5)
 
 - `KPR1`: yes. `assets/clusters/amg_one_f1/prebuild/manifest.json` lists `carbon_twill_rim` (Blender swatch, 4096, + normal and rmh) and `antiglare_matte_grain` (computed, 4096 master); Drive `amg_one_f1\prebuild\` holds both masters and the sheet; `comfyui\hero_antiglare_matte_grain_seam_00001_.png` is also there. The kit leaves the housing, the bar and the LED caps to this thread.
-- `KPR2`: yes. Kit mapping: `fh6_kit::Hysteresis` (speed, torque, boost, power and timer digits), `StrobeClock` + `Strobe::LIMITER` / `Strobe::breath` (the row only), `Spring` (rev fill, power ring), `Shape::round_rect` / `arc` / `Polyline` in chunks of ≤ 8 segments (funnel lines), `Gradient` (lens optics, wedge), `TextStyle` tabular figures, `logo::CarLogo` through `input.logo`, `Images` for the Blender plates. No glass, fluid, particles or mesh: the Race Dash family has none.
+- `KPR2`: yes. Kit mapping: `common::speed::TabularSpeed` (speed) and `fh6_kit::Hysteresis` (torque, boost, power and timer digits), `StrobeClock` + `Strobe::LIMITER` / `Strobe::breath` (the row only), `Spring` (rev fill, power ring), `Shape::round_rect` / `arc` / `Polyline` in chunks of ≤ 8 segments (funnel lines), `Gradient` (lens optics, wedge), `TextStyle` tabular figures, `logo::CarLogo` through `input.logo`, `Images` for the Blender plates. No glass, fluid, particles or mesh: the Race Dash family has none.
 - `KPR3`: yes. Reused: `common::shift::draw_pod` (the unlit lenses of the procedural fallback; a lit lens is the dash's own `draw_led`: a tight glow, a radial fill and the lens glint, with no bloom layer, since the design sign-off), `common::hero_gear::HeroGear` (gear motion), `common::speed::TabularSpeed`, `common::label::logo_zone`, `common::race::format_fixed` (fixed-point figures), `common::bezel::level_alpha` with `housing::shown` (the optional housing), `review::sequence_frame` through the harness. Not reused: `ShiftLights`' outside-in fill, because the real ONE fills left to right in three colour groups (its own small fill logic over `draw_pod`, as `BoschDdu`'s `TopLeds` does).
 - `KPR4`: planned for steps 3–4: the hero library's `Scene` over `Frame::envelope(&frame::COCKPIT)`, `mat::carbon` with the prebuilt `carbon_twill_rim` swatch, `mat::alcantara` with this thread's ComfyUI alcantara tile, `Part::extrude` for the bar, LED cups as recessed `Part::dome` lenses, the housing as a `Part::bezel` in a bead-blasted aluminium (see LIBRARY GAP above).
 - `KPR5`: departures: (1) own left-to-right fill over `draw_pod`, as above; (2) the dash's own factory palette under `AutoBrand` (constants in `mod.rs`, documented); (3) one match arm added to the shared `housing::default_for` (`Some(false)`), the documented way a dash gets the OSD housing toggle (DESIGN_BAR §2).
@@ -102,7 +102,7 @@ These hold whatever the frames show ([CATALOG.md, The five AMG dashes](../../../
 
 ## 2. Reference photos
 
-No image could be saved: every direct URL tried (refs 1, 4, 6, 7) returned a server error, and the shared fetch budget then ran out. All are listed for step 1. Captions are the pages' own; none was seen.
+(Superseded on 2026-11-29: `ref_01`, `ref_02`, `ref_03`, `ref_05` and `ref_06` were saved later, see step 1 and `FETCHED.md`; the "Saved: no" cells below are the pre-research's.) No image could be saved: every direct URL tried (refs 1, 4, 6, 7) returned a server error, and the shared fetch budget then ran out. All are listed for step 1. Captions are the pages' own; none was seen.
 
 | # | What it shows (caption, not seen) | URL | Saved |
 |---|---|---|---|
@@ -169,8 +169,8 @@ No catalog maths row to correct.
 | Gear | `gear` | verified | `R`, `N`, 1 to 10+, `HeroGear` |
 | Speed | `speed`, `unit` | verified | tabular, `Hysteresis` on the shown digits |
 | Power bar and value | `power` (power_watts) in `power_unit` | verified | kW or hp; bar against the learned peak for this car |
-| Pedal traces | `throttle`, `brake` | verified | 0..1 traces, fixed ring buffer |
-| Boost readout | `boost` (boost_psi) | verified | shy readout, hidden at 0 for NA cars |
+| Pedal traces | `throttle`, `brake` | verified | built as two scaled bars (BRK, THR); the ring-buffer traces of the pre-research were not built |
+| Boost readout | `boost` (boost_psi) | verified | the stack's second row; engine speed takes the row until the car has shown boost |
 | Acceleration timers | `speed_ms`, frame time | derived | 0–100 only; the timer is private to this dash until `AmgMbuxTrackPace` is built (a shared-code request in the handover) |
 | Torque (idea P1) | `torque` | decoded, offset confirmed at check C | N·m once check C confirms the unit (lb·ft when `power_unit` is hp is Our reading); fallback derived from power and rpm (formula above), hidden below idle |
 | Straight-line marker (idea D1) | `throttle`, `brake`, `g_lat` | verified inputs, own logic | see below |
@@ -280,7 +280,7 @@ TJX on the v3.1 render: "do research so it looks like the most moder version", p
 - **Background:** near-black with a faint blue cast (about #01050E), not a navy slab; the light is in a teal floor pool brightest under the gear (about #17A1A5 to #21B3B4, falling through #12838E to #03293F) with a perspective grid and a fine dot mesh.
 - **READY** in green italic replaces **OFF** at the scale's start once the car is ready.
 - **Red road edges** show in Race Plus and Strat 2 (and with the manual bar panel), soft-glowing red (about #E02030); no source gives their width.
-- Unconfirmed: light rays; whether the edges turn red at speed in Race on newer cars; the typeface (judged a wide italic sans; Saira is the closest OFL face); the lit colours of the wheel LEDs.
+- Seen, not built: the fine rays that fan up from the rev rail (RM Sotheby's 2026 still; see the departures table). Unconfirmed: whether the edges turn red at speed in Race on newer cars; the typeface (judged a wide italic sans; Saira is the closest OFL face); the lit colours of the wheel LEDs.
 
 What board v4 and the code take from it: the dotted ice rail, the amber fill with its glow, the red block, italic numerals, READY/OFF, the teal floor pool and grid, a faint navy cast over the screen (TJX's "navy screen glow", kept under the OLED static cap), and thick, smoothly curved glowing red edges (TJX's "smooth thick red edges"; Race Plus look).
 
@@ -304,16 +304,21 @@ The design sign-off board reviewed the render of 2026-12-01 (issue 108, 42 confi
 | Rev rail's right end | the red zone runs to the screen's right end | the rail runs to x 400 and the red block to 430 of a 460 half-width | Matched after the sign-off (it stopped at 333 before). |
 | LED lens size | small, flush, about 20% of the bar's height | r 17 (34 px in a 60 px bar), near flush, frosted | Glance size: the row is rank 1 and must read at 3:1 in the squint view; the count (12), the flush frosted lens and the carbon bar are kept. |
 | LED row width | about 52% of the bar | about 73% of the bar | Follows from the larger lenses at the real pitch ratio. |
-| Bottom status row (outside temperature, lamps, boxed icons, clock) | present | left out | None of it is in the telemetry; the brake and throttle bars and the badge plate take the row (DESIGN_BAR §2: drop what the game does not send). Fuel is left out on purpose (section 5). |
+| Bottom status row (outside temperature, lamps, boxed icons, clock) | present | left out | None of it is in the telemetry; the brake and throttle bars and the badge plate take the row (DESIGN_BAR §2: drop what the game does not send). The real row also holds a battery bar (100 to 0, under CHARGE) and a fuel bar (0 to 1, with a pump icon) either side of the AMG logo (RM Sotheby's 2026 still): the charge is not in the packet, and `fuel` is an offset the golden packets do not cover (root AGENTS.md rule 1), so neither is drawn and the brake and throttle bars take their places. |
 | Left stack | HV battery charge, oil and HV battery temperatures | torque, boost (or rpm), 0–100 time (or G) | Not in the packet; same three-row form. |
-| Right meter | drive-mode dial | power on a round auto-ranging scale (0 to the scale's end, printed under the ring) | Not in the packet. |
+| Right meter | a traction-control dial (INACTIVE, TC, OFF and ON on the RM Sotheby's 2026 still; called a drive-mode dial here before 2026-12-08) | power on a round auto-ranging scale (0 to the scale's end, printed under the ring) | Not in the packet. |
 | Selector row | R N D (P on the real car) | R N D with the gear's range lit | The game sends no Park. |
 | Screen-face grain | anti-glare matrix | none | See the superseded line in section 8. |
 | Rev fill at the limiter | the Race Dash family spec turns the lit rev segments to steady ink at the limiter | stays amber | The real screen's fill stays amber; the LED row alone signals the shift point. |
 | READY | the family spec lights no green for a nominal state | green READY whenever the engine turns | The real screen's own word and colour (RM Sotheby's 2026 lot). |
 | Housing | a thin metal frame round the screen (press kit) | an OSD option, off by default, drawn procedurally | DESIGN_BAR §2: the AMG dashes float, and the housing is the driver's choice. No Blender housing was made. |
 | Lit LED brightness | not seen in any source | every lit stage is lifted to at least 0.42 relative luminance, so the red stage reads as a light red | The sign-off board's finding F1: each lit LED at least 3:1 over an unlit lens, also without colour. |
-| Lit LED colours | not seen in any source | 4 green, 4 red, 4 blue; all blue at the shift point | The game's order and the F1 convention; our reading. |
+| Lit LED colours | not seen in any source | 4 green, 4 red, 4 blue; all blue at the shift point | Forza Horizon 5's order and the F1 convention; our reading. The thresholds are computed (the palette's first rev stage to the shift point, spread evenly), not the hardware's. |
+| Fine rays above the rev rail | thin lines fan up from the rail (RM Sotheby's 2026 still, `real_screen_x6`) | none | Not built: missed until the review panel of 2026-12-08. Open for a rework. |
+| Soft blue panel under the left stack | on the 2022 press photo (22C0211_047); not visible on the RM Sotheby's 2026 still | none | The build follows the newest screen. |
+| Red zone's position | on the RM Sotheby's 2026 still the red marks and red numerals sit at 4 and 5 and the numerals 6 to 11 are dimmed (read as a lowered limit on a cold engine: an inference) | a fixed red block from the shift point's thousand to the limiter | The packet carries one limiter (`EngineMaxRpm`). |
+| Shift row at the shift point | the tokens' wording: the whole row takes the shift colour at the shift rpm and strobes at the limiter | the row strobes from the shift point (lit on its first frame) | The shared tach (`common/tach.rs`) holds the same convention; where the real game's rpm sits on the limiter is not verified, so a separate limiter band is not built. Open: a shared ruling. |
+| Road edges under lateral G | not seen in any source | the red edges and the rungs lean with lateral G | The floor is this screen's one place for a lateral cue. `AmgMbuxSuperscreen` tilts its road tunnel with G too: a shared behaviour, in a different form. |
 
 **Sibling uniqueness.** What keeps this dash apart from its neighbours in the catalog:
 - `AmgMbuxSuperscreen`: a wide MBUX screen with a dusk horizon and a road tunnel that tilts with G. Here the floor is the ONE's own flat grid inside one small screen, and the signature is the hardware row of 12 LEDs on the yoke's bar, which the Superscreen does not have.
@@ -321,27 +326,36 @@ The design sign-off board reviewed the render of 2026-12-01 (issue 108, 42 confi
 - `AmgMbuxTrackPace`: a lap and sector page. Here there is no lap data, only the 0–100 timer row.
 - `ValkyrieLmp1`: a Le Mans prototype wheel display with its housing on by default and a flow-control page. Here the housing is off, and the LEDs are a separate bar under a road car's screen.
 - `BoschDdu`: a motorsport logger with 16 pill LEDs in its own housing that fill outside in, and panel slots. Here 12 round LEDs fill left to right in three colour groups, on the wheel.
+- Not compared here (found by the review panel, 2026-12-08): the other Race Dash members `Gt7ModularTripod`, `RackFocus` and `BionicSpaceframe` (`docs/design/families/race-dash.md`) and the catalog neighbours in rows 51 and 53. Open.
+- Shared with `AmgMbuxSuperscreen`: a road that answers lateral G (see the departures table).
 
 
-## Feature inventory, measured (render of 2026-12-08 at `d05d7fd0`)
+## Feature inventory, measured (render of 2026-12-08 at `d05d7fd0`; the ring's end numerals moved to x ±34 and the rungs narrowed after the review panel)
 
 The inventory was frozen on 2026-12-01 before the closing render (`mockups/AmgOneF1/review/closing_freeze.md`, lines F1 to F14). Render values are `visual-review probe` medians on `02_mid_cruise.png` (cockpit anchor) unless a state is named; sizes are the `Geom` constants of `mod.rs`, confirmed on 1:1 crops. Reference colours are read from the 6× crop of press photo 22C0211_047 and the RM Sotheby's 2026 lot photos, which are compressed photographs of a lit screen: a hue and a rough level, not a colour specification.
 
 | # | Feature | Reference | Render (measured) | Result |
 |---|---|---|---|---|
 | F1 | Straight rev scale across the top, numbered from 1, red zone at the end | 22C0211_047: 1 to 11 across the screen's width, red from 10 | rail x −430 to 400 of a ±460 screen, numerals 1 to 8 for the review car's 8,700 rpm limiter (to 11 for the ONE's 11,000), red from the thousand at or below the shift point | matched; numbering follows the car (deliberate) |
-| F2 | Thin ice-blue rail with white dots | customer cars in Race | rail `#617AA2` (OKLCH hue 260, luminance 0.167), a dot each 500 rpm, larger at each 1,000 | matched |
+| F2 | Thin ice-blue rail with white dots | customer cars in Race | rail `#617AA2` (OKLCH hue 260, luminance 0.167), a dot each 500 rpm, larger at each 1,000 | matched in form; the reference's dot count was not measured (the stills do not resolve the dots) |
 | F3 | Amber fill from the left, glowing | customer cars in Race | `#FFC21A` (hue 85, luminance 0.60), 6 px with a sigma 5 glow; the part below idle printed at 0.19 | matched; a uniform bar, not the game's wedge (deliberate) |
 | F4 | Red block over the zone | same | `#E4002B` (hue 24), 10 px against the rail's 2 px, with a white limiter mark at the shift point | matched; the mark is ours |
 | F5 | Italic numerals; READY in green | RM Sotheby's 2026 | synthetic slant on Saira (cap 20), READY `#0E6033` median, hue 153 | matched |
-| F6 | Gear between two blue bracket arcs, neighbours on the arcs, selector row above | 22C0211_047 | gear cap 120 at (0, −90); arcs r 118, hue 255; neighbours boxed on the arcs; R N D row at y −185 | matched; R N D for the photo's P R N D (no Park in the game) |
+| F6 | Gear between two blue bracket arcs, neighbours on the arcs, selector row above | 22C0211_047 | gear cap 120 at (0, −90); arcs r 118, hue 255; neighbours boxed on the arcs; R N D row at y −185 | matched: R N D as on the real row (P is the real car's gear at rest; the game sends no Park) |
 | F7 | Red road edges from beside the gear to the lower corners | 22C0211_047; Race Plus and Strat 2 frames | cubic from (∓150, −112) to (∓440, 104), 6 px, hue 16, level 0.15 with a sigma 6 glow, fading in at the top | matched in path; thicker and in every mode (TJX: "Smooth thick red edges") |
-| F8 | Teal floor glow brightest under the gear, perspective grid | RM Sotheby's 2026 | pool `#204D4D` (hue 195, luminance 0.06) centred at (0, −20), fan lines and rungs that run with speed | matched |
+| F8 | Teal floor glow brightest under the gear, perspective grid | RM Sotheby's 2026 | pool `#204D4D` (hue 195, luminance 0.06) centred at (0, −20), fan lines and rungs that run with speed | matched in place and hue; the level is a departure (reference about `#17A1A5`, luminance about 0.28; the pool is 0.06 so the floor stays under the static cap) |
 | F9 | Blue crest with the speed under it | 22C0211_047 | crest hue 248 across the screen, from y 104 at its ends to about y 37 at its top, speed cap 56 at (0, 80) | matched |
 | F10 | Left three-row label and value stack | 22C0211_047 | three centred rows at x −300, mixed-case labels (cap 14) over values (cap 24) | matched in form; the rows' data is ours (not in the packet) |
-| F11 | Round segmented right meter with a yellow mark | 22C0211_047 | 18 segments, r 66 and 10 px wide at (300, −100), lit hue 260 at 0.30, yellow arrow outside the ring | matched in form; shows power, not the drive mode |
+| F11 | Round segmented right meter with a yellow mark | 22C0211_047 | 18 segments, r 66 and 10 px wide at (300, −100), lit hue 260 at 0.30, yellow arrow outside the ring | matched in form; the reference's segment count was not measured; shows power, not the traction-control state |
 | F12 | Bottom bars with numbered scales, badge between | 22C0211_047 | brake and throttle bars with 100 / 50 / 0, the logo plate (160 × 30) between | matched in form; the status icons are left out |
 | F13 | 12 round LEDs in the yoke's flat carbon top bar | 22C0211_054 (counted on a 4× crop) | 12 round lenses, pitch 50, r 17, in the Blender carbon bar (`#1E1E1F` median, 4 px twill tow) | count and form matched; lenses larger than real (glance size, logged above) |
 | F14 | Near-black background with a faint navy cast | RM Sotheby's 2026, about `#01050E` | `#040913` at the screen's corner (luminance 0.0027), hue 260 | matched |
 
 Lit LED colours measured on the render: first stage `#5CE48C` (luminance 0.60) in `04_drift_braking`, shift stage `#A2B2FD` (0.47) in `03_redline_strobe`; no reference value exists (see the departures table).
+
+## Corrections after the review panel (2026-12-08)
+- Every "game frame" in this file is a Forza Horizon 5 frame (ref 12, a gameplay channel; files `frame_game_fh5_*`), not FH6 and not a real car. F9's fill order and F11 rest on those frames.
+- The RM Sotheby's 2026 still is kept as `D:\FH6\dashes\amg_one_f1\research\references\ref_13_rm_sothebys_2026_display.webp` (not committed: a third-party photo). No frame of the Shmee150, carwow or Portelli videos is kept; their timestamps are in section "The most modern screen".
+- Section 3, "Start-up": the two-stage greeting was not built. Section 5's pedal and boost rows are corrected above.
+- Ideas of this research that were not built: the ignition sweep (G-B), the downshift tick (G-C), the FLAT marker (D1), the engine-braking bar (H1), the power curve (E2) and the lap delta. None is on the real screen; the catalog's target for this dash is `recreation`, and TJX asked for the real screen's look (2026-11-29: "okay this looks nothing like the real life version").
+- The typeface cannot be compared glyph by glyph: only P, 0 and the italic scale numerals are legible in the sources. The numerals' slant matches.

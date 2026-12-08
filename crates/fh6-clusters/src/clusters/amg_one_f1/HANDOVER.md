@@ -13,8 +13,8 @@ The Mercedes-AMG ONE's driver display in the Race look of the newest customer ca
   - **Floor:** a faint navy cast, a teal pool brightest under the gear, a fan and rungs that run with speed, thick smooth red road edges whose far ends bend with lateral G, a blue-teal crest with the speed under it. Everything is clipped to the screen's rounded rect.
   - **Left stack:** torque (derived), boost (engine speed on a car that has shown no boost), and the 0–100 km/h (0–60 mph) time: running, the last run for 30 s, else total G.
   - **Right:** a segmented blue power ring on a round auto-ranging scale (its ends printed under it) with a yellow arrow, the power figure (a narrower cap for four digits) and the unit.
-  - **Foot:** brake and throttle bars with 100 / 50 / 0 scales; the badge plate with the logo zone (`LogoZone`: brand, name or both).
-  - **Wheel bar:** the Blender plate (carbon bar, 12 frosted near-flush lenses in black cups, alcantara shoulders with rounded grips) at three key azimuths cross-faded with the virtual light, plus a coat band that follows the light; a procedural bar when the files are missing. The LEDs fill left to right, 4 `go`, 4 `warning`, 4 `shift`, each lit stage lifted to at least 0.42 relative luminance; at the shift point all 12 take `shift` and only the row strobes (10 Hz on its own clock, lit from the first frame; a 2 Hz breath in reduced-flash mode). A falling pull keeps an LED 120 rpm longer; for 0.15 s after an upshift the row can only fall.
+  - **Foot:** brake and throttle bars with 100 / 50 / 0 scales; the logo plate with the logo zone (`LogoZone`: brand, name or both).
+  - **Wheel bar:** the Blender plate (carbon bar, 12 frosted near-flush lenses in black cups, alcantara shoulders with rounded grips) at three key azimuths cross-faded with the virtual light, plus a thin painted catchlight along the bar's top edge (above the lens cups) that slides with the light; a procedural bar when the files are missing. The LEDs fill left to right, 4 `go`, 4 `warning`, 4 `shift`, each lit stage lifted to at least 0.42 relative luminance; at the shift point all 12 take `shift` and only the row strobes (10 Hz on its own clock, lit from the first frame; a 2 Hz breath in reduced-flash mode). The lit caps' glint sits on the side the key comes from. A falling pull keeps an LED 120 rpm longer; on an upshift the row goes dark on that frame and stays dark for 0.15 s while the rpm drops into the new gear.
   - **Palette:** AMG red, ice blue, pointer yellow and the F1 shift blue as the factory palette under `AutoBrand`, the driver's palette otherwise. Housing: an OSD option, off by default (`housing::default_for`).
 - **Asset recipe:** `tools/asset-forge/src/recipes/amg_one_f1.rs`: a seamless SDXL alcantara tile, then the Blender wheel bar through the hero library at the three key azimuths.
 - **Matrix:** the dash's row in `docs/TELEMETRY_USAGE_MATRIX.md`.
@@ -52,19 +52,21 @@ RESEARCH.md, "Departures logged after the design sign-off", holds the table with
 10. The selector row is R N D (the game sends no Park). A white limiter mark on the rail is ours.
 11. The housing is a procedural OSD option, off by default; no Blender housing was made.
 12. No lap delta line (the brief's starting layout): no lap data outside a race.
+13. The row takes the shift colour and strobes from the shift point (0.97 of the limiter), the convention of the shared `common/tach.rs`; a steady all-blue stage below the limiter, as the tokens' `revStages` note describes it, never shows. Reported for a shared ruling (review panel, finding 2).
+14. The fine rays above the rail and the soft blue-white ground of the newest cars' screen are seen in the sources and not built; the ring's scale auto-ranges (the real meter is the traction-control dial). RESEARCH.md logs each.
 
 ## Performance (RTX 3070 Ti Laptop, `preview-export --cluster AmgOneF1`, 3840 × 2160, cockpit: the catalog's only view)
 | State | GPU | Draws, instances |
 |---|---|---|
 | `01_idle` | 0.230 ms | 6, 184 |
-| `02_mid_cruise` | 0.250 ms | 7, 188 |
-| `03_redline_strobe` | 0.258 ms | 7, 225 |
-| `04_drift_braking` | 0.253 ms | 7, 199 |
+| `02_mid_cruise` | 0.249 ms | 7, 188 |
+| `03_redline_strobe` | 0.256 ms | 7, 225 |
+| `04_drift_braking` | 0.252 ms | 7, 199 |
 
-Sequence: 60 frames, GPU p50 0.251 ms, p99 0.257 ms. The parked look is `01_idle` (0.230 ms); the idle dim is the host's, and the bench reports its CPU only (0.686 ms p50 on the dimmed frames, "Live bench").
+Sequence: 60 frames, GPU p50 0.249 ms, p99 0.256 ms. The parked look is `01_idle` (0.230 ms); the idle dim is the host's, and the bench reports its CPU only (0.549 ms p50 on the dimmed frames, "Live bench"): no tool times the GPU on a dimmed frame (OOP9, reported).
 
-## Visual review (closing review, 2026-12-08, on the final render)
-Images and tool output: `mockups/AmgOneF1/review/` (`final_*.png`, the glance, squint, stretch, static, flash and motion files) and `E:\fh6-scratch\amg_one_f1\final2\measure.txt`.
+## Visual review (closing review, 2026-12-08)
+Walked on the render of `88b7766d`; the numbers of V6, V11, V22 and V24 and the answers the review panel changed (V15, V16, V23, V24) are from the final render, made after the panel's fixes. Images and tool output: `mockups/AmgOneF1/review/` (`final_*.png` of the render the panel saw, `panelfix_*.png` of the final one, the glance, squint, stretch, static, flash and motion files) and `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\final3\measure.txt` (`final2\measure.txt` for the render the panel saw).
 
 **A. Process**
 - V1 yes: `review/closing_freeze.md`, written 2026-12-01 before the closing render was opened (rank order, inventory F1 to F14, key frames). One of its key frames was wrong and is logged, not edited: the row takes the shift colour at frame 27, where it said 29 or 30.
@@ -72,42 +74,42 @@ Images and tool output: `mockups/AmgOneF1/review/` (`final_*.png`, the glance, s
 - V3 yes: one cold reviewer, once (2026-12-01, `27bb4c33`); each finding is under "Review findings" with what was done.
 
 **B. Glance and legibility**
-- V4 yes: the cold reviewer named the gear first.
+- V4 yes, on the build of `27bb4c33`: the cold reviewer named the gear first. No cold read was made of the final build (the reviewer runs once).
 - V5 no, and it cannot be fixed afterwards (one run): blind read, seed 5201 (`review/blind_key_5201.txt`): gears 8 of 8, speeds within 1 on every frame, but the rpm zone was wrong on glance_05 ("high" for a mid frame at 78%) and undecided on 03 and 06. Changed since: a white limiter mark, the rail runs to the scale's end, and the fill is printed (not glowing) below idle.
-- V6 no, reported. `glance` over the four states: gear 7.8, 12.3, 11.5, 11.5:1 (needs 7): yes. Speed 7.0, 7.6, 7.4, 7.2:1 (needs 4.5): yes. Lit LEDs 4.1:1 (03) and 8.4:1 (04) (needs 3): yes; the unlit row is 1.6:1, dark until alert. Torque value 5.5, 6.2, 5.6, 5.3:1: yes. Power figure 7.3, 6.3, 5.2, 5.7:1 in a zone with ground on each side (120 × 40): yes; in the sign-off board's tight zone (78 × 34) it is 8.1, 4.2, 3.4, 3.9:1 (2.8 before the ring was thinned): no there. Rev fill 3.8 (02), 2.8 (03, the fill covers the whole zone), 3.4 (04) against 3 for a graphic. No: the static labels (2.7 to 3.6:1) and the selector row (2.1:1). They are static, so the 0.20 cap of line 28 holds them under 4.5:1 at the blur gate; at 1:1 they are opaque ink at 0.19 on a ground of 0.003 to 0.01.
+- V6 no, reported. `glance` over the four states: gear 7.8, 12.3, 11.5, 11.5:1 (needs 7): yes. Speed 7.0, 7.6, 7.4, 7.2:1 (needs 4.5): yes. Lit LEDs 4.3:1 (03) and 8.4:1 (04) (needs 3): yes; the unlit row is 1.4:1, dark until alert. Torque value 5.5, 6.2, 5.6, 5.3:1: yes. Power figure 7.3, 6.3, 5.2, 5.7:1 in a zone with ground on each side (120 × 40): yes; in the sign-off board's tight zone (78 × 34) it is 8.1, 4.2, 3.4, 3.9:1 (2.8 before the ring was thinned): no there. Rev fill 3.8 (02), 2.8 (03, the fill covers the whole zone), 3.4 (04) against 3 for a graphic; 1.6 at idle, where it is a printed stub. Throttle fill 6.8:1 (04): yes. No: the brake fill, 2.5:1 in 04 against 3 (1.8 before the fill went from 5 to 8 px after the panel), the static labels (2.7 to 3.6:1) and the selector row (2.1:1). They are static, so the 0.20 cap of line 28 holds them under 4.5:1 at the blur gate; at 1:1 they are opaque ink at 0.19 on a ground of 0.003 to 0.01.
 - V7 yes: in the squint views the LED zone is 0.055 (idle, dark), 0.49 over 4 lenses (04) and 0.44 over 12 (03); in the limiter hold the row is all lit for 3 frames and dark for 3 (`review/final_shift_39_48.png`, frames 39 to 41 lit).
 - V8 no, reported: the gear is cap 120 (96 for "10"), the speed 56, the stack values 24, the power figure 30 (22 with four digits), the scale numerals 20, the neighbours 22: all over 17.7 px. A single LED lens is 34 px across, under the 40 px of a shift symbol; the lit row is 584 px wide. The lens size is fixed by the 60 px bar and the rendered plates (the real lenses are smaller still). Strokes: rail 2 px, fill 6 px.
 - V9 yes: the flash map marks only the twelve lenses (12 areas, each about 42 × 40 px); no digit is marked.
 
 **C. Hierarchy and colour**
 - V10 yes: from glance to squint the labels, the selector row and the unlit lenses go first; the gear stays the strongest mass in every state (7.8 to 12.3:1), then the speed, the lit row and the fill. The red edges are still seen in the squint view at idle beside a "0" speed: reported under V12.
-- V11 yes: `static` over the four states: static p95 0.073 against live p95 0.927; "at or below 0.2 (p95): yes", and no area is marked over the cap. A first run on this build marked two rail dots at 0.203 and 0.202 (the 1000 and 7000 rpm dots); the dots got their own level (0.16, `88b7766d`), and the render and this check were made again.
+- V11 yes: `static` over the four states: static p95 0.074 against live p95 0.927; "at or below 0.2 (p95): yes", and no area is marked over the cap. The p95 hides one small part: the panel's technical artist probed a 2 to 3 px sliver at the bar plate's top-left corner at 0.328 (the bar alone: p95 0.045, max 0.328); it is in the rendered plate and is reported (review panel, findings 7 and 8). A first run on this build marked two rail dots at 0.203 and 0.202 (the 1000 and 7000 rpm dots); the dots got their own level (0.16, `88b7766d`), and the render and this check were made again.
 - V12 no, reported. Red also shows off the redline: the road edges (TJX: "Smooth thick red edges") and the scale's red block (the real screen's), both steady and under the static cap; the brake bar is red while braking. The product page's colour badges are over budget: of the coloured pixels in `02`, hue 240 to 270° is 49%, red 16%, teal 16% (the navy cast and the teal floor are TJX's "Navy screen glow" and the real screen's floor). `cvd` sheets of `03` and `04`: the LED stages read by position and count in every panel, and every lit stage is over 3:1 against an unlit lens without colour.
 
 **D. The real display and the board**
 - V13 no, and it cannot be fixed afterwards (one run): with the logo masked the cold reviewer's answer to the maker was "Don't know". Changed since: the R N D selector, the rail to the screen's end, the frosted lenses in a twill bar.
 - V14 yes: RESEARCH.md, "Feature inventory, measured": F1 to F14, each with the reference value, the measured render value and matched or the logged change.
-- V15 yes: `review/final_coarse_real_render.png` and `final_coarse_render_real.png` (blur 10, both orders): the same masses in the same places (top rail with the red block at the right, the gear in the middle, the stack left, the round meter with its yellow mark right, the two red edges, the speed at the foot). Different by logged changes: no status row, and the wheel bar under the screen.
-- V16 yes: `review/final_real_board_render.png` and `final_boards_renders.png`: each board zone at the same place and size in the render (the boards were drawn from the `Geom` constants); the render adds the Blender bar, the glows and the floor's fan, which the board and the scaffold render do not have.
+- V15 no, reported (the thread answered yes; the panel's design director answered no and the checker let the no stand): `review/final_coarse_real_render.png` and `final_coarse_render_real.png` (blur 10, both orders): the same masses in the same places (top rail with the red block at the right, the gear in the middle, the stack left, the round meter with its yellow mark right, the two red edges, the speed at the foot), but not the same light: the real screen's ground is a much brighter blue-white field than the render's navy cast. Also different by logged changes: no status row, and the wheel bar under the screen.
+- V16 no, reported (the thread answered yes; the checker confirmed the design director's no): `review/final_real_board_render.png` and `final_boards_renders.png`: each board zone at the same place and size in the render (the boards were drawn from the `Geom` constants), but the screen's content is nearly the board's; only the Blender bar is richer, so the render does not clearly outclass the board.
 
 **E. Materials, light and glass**
-- V17 no, reported: at 1:1 in the full frame the bar reads as dark carbon under a coat band and the lenses as frosted lenses; the shoulders read as a dark matte grip, and their suede nap shows only in the 3× macro (`review/final_bar_04_1to1.png`, `final_macro3x_04_bar_left.png`). The plates stay near 0.02 to 0.05 luminance, as static parts on an OLED.
-- V18 no, reported, by check of `references/materials.md`: L2 yes (the bar's top band and the lens glints share the upper-left key). C1 no (the coat band is a soft band, not a sharp reflection). C2 yes (`diff` of the carbon between `02` and `04`: mean dE 1.93, 25.6% of pixels over dE 3). E1 no (the unlit lens is frosted and near flush, as on press photo 22C0211_054: a soft highlight, not a sharp one). E2 yes (the lit cap keeps its glint). T3 no at 1:1 (see V17). W3 no for the gloss level: the real bar is gloss carbon in daylight.
+- V17 no, reported: at 1:1 in the full frame the bar reads as dark carbon under a thin top-edge catchlight and the lenses as even grey discs; the shoulders read as a dark matte grip, and their suede nap shows only in the 3× macro (`review/final_bar_04_1to1.png`, `final_macro3x_04_bar_left.png`). The plates stay near 0.02 to 0.05 luminance, as static parts on an OLED.
+- V18 no, reported, by check of `references/materials.md`: L2 yes (the bar's top band and the lens glints share the upper-left key). C1 no (the top-edge catchlight is painted, not a reflection). C2 yes (`diff` of the carbon between `02` and `04`: mean dE 1.93, 25.6% of pixels over dE 3). E1 no (the unlit lens is frosted and near flush, as on press photo 22C0211_054: a soft highlight, not a sharp one). E2 yes (the lit cap keeps its glint). T3 no at 1:1 (see V17). W3 no for the gloss level: the real bar is gloss carbon in daylight. Added by the panel's technical artist: S1 no (no contact darkening where the bar meets the shoulder) and M7 no (the corner sliver of V11).
 - V19 NOT ASSESSED: the dash has no glass.
 - V20 yes: `stretch` on the four full frames: "outside the cockpit envelope plus 40 px: 0 px not off (0 faint, 0 lit)"; `probe`: "the frame's corners are off: yes"; the stretched views show the screen's cast and the plates only, with no rectangle edge or speckle.
 
 **F. Motion**
 - V21 yes: `motion`: "stalls: 0"; the row takes the shift colour on frame 27, the strobe's edges fall on frames 30, 33, 36 and 39, and the gear changes on frame 42.
 - V22 yes for what the tool can show: `flash --frames 30-41`: 15,122 px flash at 10.0 Hz, all inside 590 × 40 px (the row); "3 on / 3 off (50 ms / 50 ms)" in every one of the 12 areas; red flashes 0 px; the worst 10-degree field holds 8,676 of 21,526 px²: yes; no taller than the strip: yes (40 px). The 3 to 6 Hz band and the one-second count: NOT ASSESSED by the tool (12 frames); in code the strobe is 10 Hz on its own clock, and 2 Hz in reduced-flash mode.
-- V23 yes: `review/final_shift_39_48.png`: frame 42 shows "4" at once (entry scale 1.12, settled by frame 47), no blank or doubled gear; the row shows its stages on frame 42, six lenses on 43 and is dark from 44.
-- V24 yes: one spike, frame 27 (3.15% changed): the row's lit lenses all take the shift colour there. The strobe edges and the upshift frames are the data's.
+- V23 yes, after the panel's fix: `review/panelfix_shift_41_44.png`: frame 41 shows "3" under twelve blue lenses; frame 42 shows "4" at once (entry scale 1.12, settled by frame 47) with the row dark, and the row stays dark on 43 and 44; no blank or doubled gear. On the render the panel saw (`review/final_shift_39_48.png`) the row relit in its stage colours over the new gear on frame 42 and showed six lenses on 43 (finding 1).
+- V24 yes: `motion` marks one spike, frame 10 (3.20% changed, 4.8 times its neighbours): the sequence's own jump from idle to the pull (N, 0 mph, 900 rpm, then 3, 38 mph, 2600 rpm). Frame 27, where the row takes the shift colour, is not marked. The strobe edges and the upshift frames are the data's. (This line named frame 27 before the panel; corrected.)
 
 **G. Regressions**
-- V25 yes: before (the scaffold, `E:\fh6-scratch\amg_one_f1\before\`) against the final render, `docs/handover-shots/cluster-amg_one_f1-before_after.png`: the before's failure (a placeholder with none of the real screen) is gone; it did nothing better.
-- V26 yes: the four goldens were opened after the last write (see "Verification output"); they differ from the goldens of `8d78de20` by the changes of `d05d7fd0` and the commits after it (ring, rail, LEDs, plates), all intended.
+- V25 yes: before (the scaffold, `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\before\`) against the final render, `docs/handover-shots/cluster-amg_one_f1-before_after.png`: the before's failure (a placeholder with none of the real screen) is gone; it did nothing better.
+- V26 yes: the four goldens were opened after the last write (see "Verification output"); they differ from the goldens of `f76c07cf` by the panel's fixes (the row dark on the upshift does not show in a still; the ring's end numerals, the rungs, the pedal fill, the catchlight and the glint do), all intended.
 
 ## Review findings (each run once; fixed, or the reason)
-Full texts: `E:\fh6-scratch\amg_one_f1\review_skill_*.md`, `review_cold-reviewer.md`, `issue108.md`; the sign-off board's seat folders are in `D:\FH6\dashes\amg_one_f1\review\`.
+Full texts: `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\review_skill_*.md`, `review_cold-reviewer.md`, `issue108.md`; the sign-off board's seat folders are in `D:\FH6\dashes\amg_one_f1\review\`.
 
 **Cold reviewer (2026-12-01, at `27bb4c33`).** Its first two things: the gear, then the red curves. Maker: "Don't know". Findings and what was done:
 - Glow past the screen's edge: fixed (everything is clipped to the screen; `stretch` 0 px outside).
@@ -120,8 +122,8 @@ Full texts: `E:\fh6-scratch\amg_one_f1\review_skill_*.md`, `review_cold-reviewer
 - Sparse bottom band: the bars moved to ±140..300, with the badge plate between.
 
 **Seven review skills (2026-12-01, at `27bb4c33`).**
-- `kit-and-prebuild-reuse-gate`: KPR1 to KPR5 yes. KPR7: polylines over 8 segments (chunked, `c422f8ab`); the RESEARCH inventory named the wrong shared parts (corrected); the housing is not a Blender part (logged); the anti-glare grain is unused (marked superseded). KPR8: square shoulder ends (rounded grips), bevel specks every 32 px (finer bevel, 4 px tow). KPR9: the alcantara tile's smeared patch (re-seeded). Shared-code requests are below.
-- `automotive-hardware-parity`: AHP1, 5, 6, 8, 9, 10 yes. AHP3: the aspect and the LED row's width (logged). AHP4: no clear coat, flat shoulders, flat lit cap, glossy unlit lens (twill and a coat band, shaded rounded shoulders, the dash's own `draw_led` with a glint, frosted lenses). AHP11: the pool outside the envelope (clipped) and four-digit power (a narrower cap and a test). AHP12: gap spill and a diagonal edge (gone with the clip and no bloom).
+- `kit-and-prebuild-reuse-gate`: KPR1 to KPR5 yes. KPR7: polylines over 8 segments (chunked, `c422f8ab`); the RESEARCH inventory named the wrong shared parts (corrected); the housing is not a Blender part (logged); the anti-glare grain is unused (marked superseded). KPR8: square shoulder ends (rounded grips), bevel specks every 32 px (finer bevel, 4 px tow; the panel still found specks about every 16 px along the top bevel, reported). KPR9: the alcantara tile's smeared patch (re-seeded). Shared-code requests are below.
+- `automotive-hardware-parity`: AHP1, 5, 6, 8, 9, 10 yes. AHP3: the aspect and the LED row's width (logged). AHP4: no clear coat, flat shoulders, flat lit cap, glossy unlit lens (twill and a top-edge catchlight, shaded rounded shoulders, the dash's own `draw_led` with a glint, frosted lenses). AHP11: the pool outside the envelope (clipped) and four-digit power (a narrower cap and a test). AHP12: gap spill and a diagonal edge (gone with the clip and no bloom).
 - `optical-oled-physics-audit`: OOP7, 11 yes; OOP4, 6 NOT ASSESSED (no glass; cockpit only). OOP1, 2, 8: spills, cut glows, bloom tails (fixed by the clip and by drawing the LEDs without bloom). OOP3: near-white glints (frosted lenses, plates at 0.4 light). OOP5, 10: the amber fill static up to idle, and the last 0–100 time held for ever (the fill is printed at the static level below idle; the time shows for 30 s). OOP9: the parked bench (run, below). The colour budget: see V12.
 - `driver-glance-and-motion-audit`: DGM5, 7, 8, 10, 12 yes. DGM1: squint order (road level and glows lowered). DGM2: labels under 4.5:1 (the static cap) and small caps (raised). DGM4: the fill overshot after an upshift (reset on a shift). DGM6, 9: arrow jitter (the ring follows the held figure). DGM11: sibling section and extreme-engine tests (added). DGM13: stale goldens (rewritten). DGM14: relight after an upshift (fixed) and gear 10 (cap 96 and a test). It also found the freeze file's key frames wrong: the strobe starts at frame 27, so frames 30 to 32 are an off phase.
 - `design:design-critique`: "mph" beside the throttle's "0" (bars moved), the crest touching the digits (speed lowered to y 80), the road tip crossing the bracket in a drift (`ROAD_TIP_MIN_X`, `BEND_MAX 45`), the ring full at cruise (auto-ranging scale), row 3 changing its meaning (reported: it is the timer, or G when no run is on record), the red edges most salient (TJX's call, level lowered).
@@ -131,74 +133,75 @@ Full texts: `E:\fh6-scratch\amg_one_f1\review_skill_*.md`, `review_cold-reviewer
 **Hypercar orchestrator (2026-12-01, on `65324e14`).** 1. LED count "15", flush lenses, staged colours: the count is 12 on press photo 22C0211_054 at 4× and in the game's frames, so 12 stands; the lenses are now frosted and near flush; the stages fill 4 green, 4 red, 4 blue. 2. The slab and the shoulders: re-rendered (twill, coat band, alcantara grips). 3. Neighbour gears twice: fixed. 4. The floor a flat gradient: a fan and rungs over the pool; it stays a glow, not a lit plane. 5. The bevelled logo plate: flat now.
 
 **Design sign-off board (issue 108, 2026-12-01, render set of `65324e14`): `DESIGN SIGN-OFF AmgOneF1: no`, 42 confirmed findings.**
-- Fixed in `c422f8ab` to `d05d7fd0` and the commit after it: F1 (equal-luminance LED stages), F2 (edge and wing levels), F5 (limiter mark), F6 (ring scale), F7 (fill glow sigma 5), F8, F9 (edge fade, clip, tip limit), F10 (crest gap), F11 (one READY; the boost label is latched per car), F12, F14 (rail to the scale's end), F15 to F21 and F40 to F42 (RESEARCH.md), F23 to F27 (plates v2 to v5, the coat band), F28 (clip), F30 (stack glow removed), F31 (marked superseded), F33 (row only falls after an upshift), F34 (ring follows the figure), F35, F36 (rendered at the head), F37 (gear 10), F39 (ledger luminance).
+- Fixed in `c422f8ab` to `d05d7fd0` and the commit after it: F1 (equal-luminance LED stages), F2 (edge and wing levels), F5 (limiter mark), F6 (ring scale), F7 (fill glow sigma 5), F8, F9 (edge fade, clip, tip limit), F10 (crest gap), F11 (one READY; the boost label is latched per car), F12, F14 (rail to the scale's end), F15 to F21 and F40 to F42 (RESEARCH.md), F23 to F27 (plates v2 to v5, the top-edge catchlight), F28 (clip), F30 (stack glow removed), F31 (marked superseded), F33 (the row does not relight after an upshift; dark from the upshift frame since the panel), F34 (ring follows the figure), F35, F36 (rendered at the head), F37 (gear 10), F39 (ledger luminance).
 - F4 (power figure under 4.5:1 with a full ring): the ring is thinner and wider (inner edge 48 → 56 px); the measured result is in V6.
 - Reported, not fixed: F3 (static labels and units under 4.5:1: the 0.20 static cap wins; V6), F29 (colour budget: the navy cast and the teal floor are TJX's "Navy screen glow", so the base hue cannot reach 80% of lit pixels; needs a ruling, reported to the coordinator), F38 (the code keeps a hood scale, but the catalog lists the cockpit only and no hood render exists).
 - F13 (TV1, TV6 against the goldens and the real screen) is the board's own re-check. F22 and F32 asked for no change.
 
 ## Live bench (2026-12-08, RTX 3070 Ti Laptop, DX12, 120 Hz; `mock-udp` at 60 Hz, `--bench-seconds 60`)
-TJX approved the runs in this thread ("Yes, run them now"). The PC was running other threads' builds. Reports: `mockups/AmgOneF1/live_bench_AmgOneF1.md`, `live_bench_CarplayIsland.md`, `live_bench_AmgOneF1_parked.md`.
+TJX approved the runs in this thread ("Yes, run them now"; "Yes auth all tools" for the close-out's runs). The three runs below are of the final build (the release binaries built from the code this handover describes, after the review panel's fixes), one after another under the local GPU lane. Reports: `mockups/AmgOneF1/live_bench_AmgOneF1.md`, `live_bench_CarplayIsland.md`, `live_bench_AmgOneF1_parked.md` (copies in `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-08_after_panel\`).
 
 | Run | Frames | Packets shown | CPU per frame p50 / p99 / max (ms) | Receive → present p50 / p99 (ms) |
 |---|---|---|---|---|
-| AmgOneF1, `bmw_m4_cs` | 5468 (91.1 fps) | 3450 | 0.716 / 1.296 / 5.566 | 0.741 / 2.373 |
-| Scaffold `CarplayIsland`, `bmw_m4_cs` | 5498 (91.6 fps) | 3472 | 0.778 / 1.492 / 1.963 | 0.818 / 2.717 |
-| AmgOneF1, `parked` | 3457 (57.6 fps) | 3457 | 0.681 / 1.271 / 1.555 | 0.723 / 1.321 |
+| AmgOneF1, `bmw_m4_cs` | 6245 (104.1 fps) | 3486 | 0.553 / 0.821 / 1.228 | 0.564 / 1.917 |
+| Scaffold `CarplayIsland`, `bmw_m4_cs` | 6114 (101.9 fps) | 3486 | 0.589 / 0.878 / 1.371 | 0.602 / 2.172 |
+| AmgOneF1, `parked` | 3565 (59.4 fps) | 2719 | 0.552 / 0.813 / 1.302 | 0.586 / 0.828 |
 
-- The dash's own share of the CPU p50 is 0.716 − 0.778 = −0.06 ms: no measurable cost, under 0.3 ms.
-- Parked, the idle-dimmed frames only: 0.686 / 1.321 / 1.555 ms over 1823 frames.
-- The app's p99 is over 1 ms on the scaffold too: a host figure under load, reported to the coordinator; no shared code was edited.
-- The benches ran on the build of `d05d7fd0`; the commit after it changes the ring's radii, the numeral table and three guards, nothing a frame's cost depends on.
+- The dash's own share of the CPU p50 is 0.553 − 0.589 = −0.04 ms: no measurable cost, under 0.3 ms. Its `update` is 0.005 ms p50 and the whole draw step 0.035 ms p50.
+- Parked, the idle-dimmed frames only: 0.549 / 0.840 / 1.302 ms over 1085 frames. The bench has no GPU time for those frames (OOP9, reported).
+- Both targets are met in all three runs (CPU p99 under 1 ms; receive to present p99 under one display frame).
+- The first benches (the build of `d05d7fd0`, while other threads' builds loaded the PC) read 0.716 / 1.296 ms for the dash and 0.778 / 1.492 ms for the scaffold; the panel asked for runs on the final build (finding 19), and these replace them. The old reports are in `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\bench_d05d7fd0\`.
 
 ## Before and after pair, handover shots
-All from the final render (`preview-export --cluster AmgOneF1` on the merge head with the dots' level of `88b7766d`), in `docs/handover-shots/`:
+All from the final render (`preview-export --cluster AmgOneF1` after the review panel's fixes), in `docs/handover-shots/`:
 - `cluster-amg_one_f1-before_after.png`: the scaffold placeholder (before) beside the final render (after).
 - `cluster-amg_one_f1-real_board_render.png`: the real display (the reference of RESEARCH.md), the board and the render, side by side (TJX, 2026-11-29: the recreation must match the reference).
 - `cluster-amg_one_f1-01_idle.png`, `-02_mid_cruise.png`, `-03_redline_strobe.png`, `-04_drift_braking.png`: the four states, cockpit view (the catalog's only view for this dash).
 
-The full review set (states, 60-frame sequence, `review/` sheets, the bench logs) is in `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-08\`.
+The full review set of the final build (states, 60-frame sequence, `review/` sheets, the bench reports) is in `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-08_after_panel\`; the set the panel reviewed is in `renders\final_2026-12-08\`, and the panel's files in `review\panel_closing\`.
 
 ## Verification output
-Real output, with the head each command ran on. Builds ran under the build lane with the target on the FH6 drive; the goldens ran on lavapipe in WSL on the PC (`docs/goldens.md`). The workspace gate of `AGENTS.md` rule 16 step 3 runs on the merge head and its output is added under "Merge gate" below.
+Real output. Builds ran under the build lane with the target on the FH6 drive; the goldens ran on lavapipe in WSL on the PC (`docs/goldens.md`). The first block is the final code (head `0993751b`, the merge of `origin/main`, plus the review panel's fixes, which the commit after it holds); the workspace gate of `AGENTS.md` rule 16 step 3 is under "Merge gate".
 
 ```
-head 1dd979b6 (merge of origin/main) + the dots' level of 88b7766d, Windows, rustc 1.100:
-cargo test -p fh6-clusters --lib amg_one_f1         running 25 tests
-                                                    test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 376 filtered out
+the final code, Windows, rustc 1.100:
+cargo test -p fh6-clusters --lib amg_one_f1         running 26 tests
+                                                    test result: ok. 26 passed; 0 failed
+cargo test -p asset-forge amg_one_f1                running 7 tests
+                                                    test result: ok. 7 passed; 0 failed
 cargo test -p fh6-clusters --test dash_gates        running 10 tests
-                                                    test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.40s
-rustfmt --edition 2021 --check mod.rs recipe        clean (exit 0), at 88b7766d
+                                                    test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.47s
+cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings
+                                                    Finished (no warning)
+rustfmt --edition 2021 --check mod.rs recipe        clean (exit 0)
 cargo run --release -p preview-export -- --cluster AmgOneF1
   01_idle                   0.230 ms GPU    6 draws   184 instances
-  02_mid_cruise             0.250 ms GPU    7 draws   188 instances
-  03_redline_strobe         0.258 ms GPU    7 draws   225 instances
-  04_drift_braking          0.253 ms GPU    7 draws   199 instances
-  sequence: 60 frames, GPU p50 0.251 ms, p99 0.257 ms
+  02_mid_cruise             0.249 ms GPU    7 draws   188 instances
+  03_redline_strobe         0.256 ms GPU    7 draws   225 instances
+  04_drift_braking          0.252 ms GPU    7 draws   199 instances
+  sequence: 60 frames, GPU p50 0.249 ms, p99 0.256 ms
 
-head 0da3a6de (before the merge of origin/main), Windows:
-cargo test -p asset-forge amg_one_f1                running 6 tests
-                                                    test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 246 filtered out
-cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings
-                                                    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6m 46s (no warning)
-
-head 88b7766d + the local-only Vulkan switch (never committed), WSL as root, CARGO_TARGET_DIR on the FH6 drive (cold build, 137 crates compiled):
+the final code + the local-only Vulkan switch (never committed), WSL as root, CARGO_TARGET_DIR on the FH6 drive:
 cargo test -p fh6-clusters --test golden_images amg_one_f1 -- --nocapture
   write 1   image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))
-            test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 7.05s
-  check 1   image goldens: Check on llvmpipe (...)   test result: ok. 1 passed; 0 failed; finished in 5.72s
-  check 2   image goldens: Check on llvmpipe (...)   test result: ok. 1 passed; 0 failed; finished in 5.11s
-  write 2   image goldens: Write on llvmpipe (...)   test result: ok. 1 passed; 0 failed; finished in 4.23s
+            test result: ok. 1 passed; 0 failed
+  check 1   image goldens: Check on llvmpipe (...)   test result: ok. 1 passed; 0 failed
+  check 2   image goldens: Check on llvmpipe (...)   test result: ok. 1 passed; 0 failed
+  write 2   image goldens: Write on llvmpipe (...)   test result: ok. 1 passed; 0 failed
   sha256 after write 1 = after write 2 (cmp: identical):
-  4bdbe5af1b49be41e4359ffd746c024330da5d4f86a4c2fe507de1ed0e46746c  AmgOneF1_01_idle.png
-  01783c1fffeb8be950d786d14cddc4073a458d36e058be0682cee7be96cc3802  AmgOneF1_02_mid_cruise.png
-  bafd96e7e179862deb8e1566c26dbc2784ce94a07c165a5309dcb71b833935ae  AmgOneF1_03_redline_strobe.png
-  85e8383db4a4f490c63e77a1b6cd38e3f8b3d578b7b924b53cc828e18b9d857c  AmgOneF1_04_drift_braking.png
-  (before the write: 4e2f3735… bd690989… 6650e9b9… 340a0ddb…, the goldens of 8d78de20)
+  c14dc47d7696f150108a61afebb9a98c3ff483e29582b1a981e8beaf51e90c5d  AmgOneF1_01_idle.png
+  6e00534307c64dd2187b8f361c8c946eca14551c6ae8bf9776de13e0defa2159  AmgOneF1_02_mid_cruise.png
+  83a433185be821b4b963913617a8ea1d26d0f6badd39bf16afe06cf4b78dcaa2  AmgOneF1_03_redline_strobe.png
+  1741fcf76d658f7f3e86d7aee7949af8c33e7d44ae8449ef2cde3b1f991dd5e7  AmgOneF1_04_drift_braking.png
+  (before the write: 4bdbe5af… 01783c1f… bafd96e7… 85e8383d…, the goldens of f76c07cf)
 ```
 
-After the write, no `*.actual.png` was left, `Cargo.toml` and `crates/fh6-gpu/src/context.rs` were restored (`git status` lists only this dash's files), and the four goldens were opened and looked at: each shows its state as the card's render does (N and 0 mph with 900 rpm; 4 and 118 mph; 5 and 152 mph with all twelve lenses blue; 3 and 74 mph with four green lenses and the brake bar).
+After the write, no `*.actual.png` was left, `Cargo.toml` and `crates/fh6-gpu/src/context.rs` were restored (`git status` lists only this dash's files), and the four goldens were opened and looked at: each shows its state as the card's render does (N and 0 mph with 900 rpm, the ring's "0" clear of its arrow; 4 and 118 mph; 5 and 152 mph with all twelve lenses blue; 3 and 74 mph with four green lenses and the thicker brake fill).
 
-The logs are in `E:\fh6-scratch\amg_one_f1\final\`, `final2\` and `golden_log.txt`.
+The logs are in `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\` (`final3\` and `golden_log.txt`; the folder is the thread's scratch folder, copied to the FH6 drive when `E:\fh6-scratch` was retired on 2026-12-08); those of the build the panel reviewed (`f76c07cf`: 25 unit tests, goldens 4bdbe5af…) are in `final\` and `final2\`.
+
+### Merge gate
+The workspace gate runs on the merge head (the merge of `origin/main` that follows this commit); its output is added here by the commit after it.
 
 ## Closing review (fixed checklist, CLUSTER_PROMPT.md, 2026-12-08)
 Gate outputs are under "Verification output". A no that could not be fixed is marked "reported": it is in this file, in the thread and with the coordinator.
@@ -208,54 +211,125 @@ Gate outputs are under "Verification output". A no that could not be fixed is ma
 2. yes: no `todo!()`, no stub. Torque is derived from power and rpm (the packet's torque field is not covered by the golden packets and is not read); the 0–100 time comes from speed and the frame time; both are named under "Telemetry".
 3. yes: no `unwrap()`, `expect()`, `panic!` or `unsafe` outside the tests (a search finds none; clippy with the workspace lints is clean).
 4. yes: `format!` and `tracing::warn!` only in `new()` and `load_asset` (asset paths at start-up), `Box::new` only in `make`; `warm_frames_do_not_allocate` passes in `dash_gates`.
-5. yes: 0.230, 0.250, 0.258, 0.253 ms; sequence p99 0.257 ms (cockpit, the catalog's only view).
-6. yes: the dash's share of the CPU p50 is −0.06 ms (0.716 against the scaffold's 0.778 ms); p99 1.296 against 1.492 ms. The app's p99 is over 1 ms on the scaffold too: reported to the coordinator, no shared code edited.
+5. yes: 0.230, 0.249, 0.256, 0.252 ms; sequence p99 0.256 ms (cockpit, the catalog's only view).
+6. yes: on the final build the dash's share of the CPU p50 is −0.04 ms (0.553 against the scaffold's 0.589 ms); p99 0.821 against 0.878 ms, both under 1 ms.
 7. yes: rpm, speed and gear reach the screen on the frame they arrive; the dash's own holds are display hysteresis (digits by `Hysteresis`, the LED row's 120 rpm fall, 0.15 s after an upshift) and the kit springs on the ring's fill and the road's bend.
 8. yes: `draw()` has no path of its own round the host's hide.
 9. yes: Rust only; the bpy is Rust strings in the recipe.
 10. yes: every commit of the branch is by TJX with no trailer (`git log --format='%an <%ae>' origin/main..HEAD | sort | uniq -c` prints one line, `TJX <TJX@Ngage.com>`; `git log origin/main..HEAD --format=%B` holds no `Co-authored` line), and no tracked file of the dash holds a real name, a personal path or email.
 11. yes: nothing was copied to the game folder or the mirror.
 12. yes: no new dependency.
-13. yes: the commands and their real output are under "Verification output".
+13. yes: the commands and their real output are under "Verification output", with `cargo check` and the workspace gate on the merge head under "Merge gate" (the panel found neither at `f76c07cf`: finding 21).
 
 **B. Rendering laws**
 14. yes: premultiplied colours through the kit's paints; glows are pure light; the plate tint is an opaque multiply (`Color::WHITE.intensity`).
 15. yes: widths and radii are constants of 1 px or more; divisions by rpm and power are guarded; G5 passes in `dash_gates`, and a non-finite light angle shows the rest render (test).
 16. yes: the wheel bar has a procedural branch in `draw_bar`; the three plates load once in `new()`.
 17. yes: MSDF text from the kit; the speed and the values use tabular figures; the gear and the figures follow `input.fonts.display` when the driver picks a font.
-18. yes: off pixels are transparent black; the navy cast is clipped to the screen's rounded rect (the real screen's own lit area), there is no full-canvas fill, and `stretch` finds 0 px outside the envelope.
+18. no, reported (the thread answered yes; panel finding 18): off pixels outside the screen are transparent black, there is no full-canvas fill, and `stretch` finds 0 px outside the envelope; but the screen itself is an opaque navy gradient over its whole 920 × 474 rounded rect (`draw_floor`), so no pixel of it is off. That cast is TJX's "Navy screen glow" and the real screen's own lit area, so it stays.
 19. yes: no wall clock; state in `&mut self`; the goldens pass twice in a row without a rewrite.
 20. yes: colours come from palette roles; the four hex values are the dash's factory palette for `AutoBrand` (AMG red, ice blue, pointer yellow, F1 blue), handed to the kit's palette engine, not used in `draw()`.
-21. NOT ASSESSED: no glass or optical effect.
+21. no, reported (the thread answered NOT ASSESSED; panel finding 11): the dash has no glass, but the bar's top-edge catchlight is a painted highlight with no model in `docs/specs/optics.md`. Since the panel it is named a painted catchlight in the code, is 3 px high and ends above the lens cups.
 
 **C. Design**
 22. yes: gear and the lit row first, then the speed, the rev fill, the stack and ring, then labels (V6, V10).
-23. yes: gear 7.8 to 12.3:1, speed 7.0 to 7.6:1, lit LEDs 4.1 and 8.4:1 at 100% in the full frame.
-24. yes: drawn round (1920, 1835), inside the envelope (0 px outside); the cockpit is the only view the catalog lists. The code also scales for the hood (0.68), which has no render and is not a listed view.
-25. yes: RESEARCH.md names the Mercedes-AMG ONE's driver display with its sources; each recognisable feature is matched or a logged change (the measured inventory F1 to F14 and the departures table).
+23. yes: gear 7.8 to 12.3:1, speed 7.0 to 7.6:1, lit LEDs 4.3 and 8.4:1 at 100% in the full frame.
+24. yes: drawn round (1920, 1835), inside the envelope (0 px outside); the cockpit is the only view the catalog lists. The code also scales for the hood (0.68); the OSD's theme step can put the dash on the hood, and that path has no render and was never reviewed (panel finding 37, reported).
+25. yes, after the panel's correction (the research scout answered no: the soft blue ground and the fine rays were neither matched nor logged): RESEARCH.md names the Mercedes-AMG ONE's driver display with its sources; each recognisable feature is matched or a logged change (the measured inventory F1 to F14 and the departures table, which now holds those two, the red zone's position, the row's shift point and the bending road edges).
 26. yes: each part is its own zone in the header's table; no backing panel beyond the screen itself (the real display is one lit screen); the housing is off by default.
-27. no, reported: the bar's carbon and the lenses read as rendered parts in the full frame; the alcantara shoulders read as a dark matte grip, and their nap shows only at 3× (V17). The ComfyUI tile is used only inside the Blender render.
-28. yes: the row strobes alone (10 Hz, 3 frames on and 3 off) and the gear change shows on frame 42; the row is dark until the first rev stage (75% of the shift point with the default palette); no race panel, so no dead boxes in free roam; static parts at or under 0.20 (V11).
+27. no, reported: the bar's carbon reads as a rendered part in the full frame; the unlit lenses read as even grey discs and the alcantara shoulders as a dark matte grip whose nap shows only at 3× (V17). The ComfyUI tile is used only inside the Blender render. The panel's findings 4 to 9 and 13 are the list for an asset pass.
+28. yes, after the panel's fix (finding 1): the row strobes alone (10 Hz, 3 frames on and 3 off), the gear change shows on frame 42 and the row is dark from that frame; the row is dark until the first LED (77.1% of the shift point with the default palette: LED k lights at 0.75 + 0.25 × k ÷ 12); no race panel, so no dead boxes in free roam; static parts at or under 0.20 (V11).
 29. yes: palette roles, the driver's font and the logo zone come from the frame input; `housing::default_for` is off; red is the default accent; the slots the game cannot fill carry torque, boost, the launch time, power and the pedals.
 
 **D. Workflow and assets**
 30. no, reported: the order held for the first pass (RESEARCH.md, the Penpot page, ComfyUI, Blender). After that, boards v3 and v4 came before their recodes, but the closing-review and sign-off fixes (`c422f8ab` to `d05d7fd0`) were coded before the v5 boards were drawn, and the last plate render (v5) followed code, not a board.
 31. yes: Penpot page `07 · AmgOneF1`, four v5 state boards and the four first-pass state boards; ids in `README.md` and above.
-32. yes: the ComfyUI alcantara tile (in the shoulders) and the Blender wheel bar, each with its `ASSETS.md` row.
+32. no, reported (the thread answered yes; panel finding 14): the Blender wheel bar is visibly used; the ComfyUI alcantara tile has its `ASSETS.md` row but is not visibly used: it is inside the Blender shoulders, which render as an even dark grey.
 33. yes: the plates are rendered at 2 px per 4K px of the envelope (2640 × 228 masters) and the tile at 4096²; runtime files in git; masters in `D:\FH6\dashes\amg_one_f1\masters\`; `HISTORY.md` and `TASK.md` are current.
 34. no, reported: every GPU job queued through `gpu-lock`. The first asset run was on the cloud lane (2026-11-29) and joined pods other threads had started, so the spend log has no session of this thread's and the thread ran no `cloud down` of its own; every later asset job ran on the PC's card (Runpod closed, TJX, 2026-12-08).
 35. yes: "Direction check" above: TJX answered each build, and each change TJX listed is done.
 36. yes: `mockups/AmgOneF1/index.html`, written by `preview-export`.
-37. yes: three 60 s benches with `mock-udp` streaming and no error (frames, receive-to-present and CPU rows above); the sequence shows no jitter (`motion`: 0 stalls, the one spike explained).
+37. yes: three 60 s benches of the final build with `mock-udp` streaming and no error (frames, receive-to-present and CPU rows above); the sequence shows no jitter (`motion`: 0 stalls, the one spike explained).
 38. yes: no scores anywhere.
-39. yes: V1 to V26 above; V2, V5, V6, V8, V12, V13, V17 and V18 are no and reported, V19 NOT ASSESSED.
-40. see "Review panel" below.
+39. yes: V1 to V26 above; V2, V5, V6, V8, V12, V13, V15, V16, V17 and V18 are no and reported, V19 NOT ASSESSED.
+40. yes: the six-lead review panel ran once, at `f76c07cf`; "Review panel" below names the six reviewers and the checker and has every finding with what was done.
 
 **E. Visual quality bar and reuse**
-41. no, reported: the five-golden inspection and KPR1 to KPR5 came before Penpot (2026-11-29); KPR6 to KPR9 were walked only at the closing review, which found the first alcantara tile's seam patch after it had shipped in a plate (re-seeded).
-42. no, reported: AHP walked once (`review_skill_ahp.md`): AHP1, 5, 6, 8, 9, 10 yes; AHP3 (aspect, row width) logged; AHP4, 11, 12 fixed since; the 3× macro is `review/final_macro3x_04_bar_left.png`. Open: the materials at glance scale (V17).
-43. no, reported: OOP walked once (`review_skill_oop.md`): OOP1, 2, 3, 5, 8, 10 fixed since; OOP7, 11 yes; OOP4, 6 NOT ASSESSED; OOP9: parked 0.230 ms GPU and 0.686 ms CPU p50 on the dimmed frames. Open: the colour budget (V12).
-44. no, reported: DGM walked once (`review_skill_dgm.md`): DGM1, 4, 6, 9, 11, 13, 14 fixed since; DGM5, 7, 8, 10, 12 yes. Open: DGM2 (static labels under 4.5:1, V6) and the blind read's rpm zone (V5). No `*.actual.png` is staged; the goldens are lavapipe's.
+41. no, reported: the five-golden inspection and KPR1 to KPR5 came before Penpot (2026-11-29); KPR6 to KPR9 were walked only at the closing review, which found the first alcantara tile's seam patch after it had shipped in a plate (re-seeded). The panel: KPR7 was no (ledger text, fixed), KPR8 and KPR9 are no (plate specks and sliver; invented shapes in the re-seeded tile's master that the 1:1 vet missed).
+42. no, reported: AHP walked once (`review_skill_ahp.md`): AHP1, 5, 6, 8, 9, 10 yes; AHP3 (aspect, row width) logged; AHP4, 11, 12 fixed since; the 3× macro is `review/final_macro3x_04_bar_left.png`. Open: the materials at glance scale (V17), AHP2 (maker not named with the logo masked), AHP8 (computed thresholds; the relight on the upshift is fixed), AHP11 (the logo zone is 140 × 24, small for a square emblem) and AHP12 (the bar's joinery at 3×).
+43. no, reported: OOP walked once (`review_skill_oop.md`): OOP1, 2, 3, 5, 8, 10 fixed since; OOP7, 11 yes; OOP4, 6 NOT ASSESSED; OOP9: parked 0.230 ms GPU (the undimmed `01_idle` render) and 0.549 ms CPU p50 on the dimmed frames. Open: the colour budget (V12), OOP3 (the corner sliver; the glint now follows the key) and OOP9's GPU figure (no tool times the GPU on a dimmed frame).
+44. no, reported: DGM walked once (`review_skill_dgm.md`): DGM1, 4, 6, 9, 11, 13, 14 fixed since; DGM5, 7, 8, 10, 12 yes. Open: DGM2 (static labels under 4.5:1, V6), the blind read's rpm zone (V5), DGM11's sibling part (the comparisons with two siblings are missing) and DGM14's OSD-close case (NOT ASSESSED; the upshift case is fixed). No `*.actual.png` is staged; the goldens are lavapipe's.
+
+## Review panel
+The six-lead review panel (AGENTS.md rule 12; `fh6-visual-review`, `references/panel.md`) ran once, on 2026-12-08 at `f76c07cf`, as one workflow (`wf_e4d96f15-35f`): six fresh reviewers in parallel, then the checker. Findings and yes/no only; nobody was run again to change an answer. Full answers: `mockups/AmgOneF1/review/panel_closing/` (`seat_1_design_director.md` to `seat_6_qa.md`, `checker.md`; copied to `D:\FH6\dashes\amg_one_f1\review\panel_closing\`). Line numbers in the findings are those of `f76c07cf`.
+
+**The six reviewers and the checker (answers in short; each file has the evidence)**
+- **Design director** (`hmi-design-director`, hat 3B). Closing 22, 26, 29, 31 yes; 27, 28, 42, 43 no. V10 yes; V15, V16, V17, V18 no; V19 NOT ASSESSED. AHP1, 3, 5, 6, 9, 10, 12 yes; AHP2, 4, 8, 11 no; AHP7 NOT ASSESSED. OOP1, 2, 11 yes; OOP3 no; OOP4 NOT ASSESSED. TV2, TV3, TV5 yes; TV1, TV4, TV6 no.
+- **HMI/UX reviewer** (`hmi-ux-lead`). Closing 22, 23, 24 yes; 44 no. V4 (on the old build), V7, V9, V10, V11 yes; V5, V6, V8, V12 no. OOP5, OOP10 yes; OOP6 NOT ASSESSED. DGM1, DGM8 yes; DGM2, DGM3, DGM14 no. TV1 to TV5 yes; TV6 no.
+- **Research scout** (`research-scout-lead`). Closing 25, 42, 44 no. V13, V14 no; V15, V16 yes. AHP1, 3, 9 yes; AHP2, 8, 11 no; AHP5 NOT ASSESSED. DGM10 yes; DGM11 no; DGM15 NOT ASSESSED. TV2, TV3, TV4 yes; TV1, TV5, TV6 no.
+- **Technical artist** (`tech-artist-lead`). Closing 33 yes; 27, 30, 32, 41, 43 no. V17, V18 no. KPR1, 4, 5, 6 yes; KPR7, 8, 9 no. AHP12 no. OOP7, OOP11 yes; OOP3 no; OOP4 NOT ASSESSED. TV2 to TV5 yes; TV1, TV6 no.
+- **Rust reviewer** (`rust-systems-lead`). Closing 1 to 12, 14 to 17, 19, 20 yes; 13, 18, 21, 40, 41, 43, 44 no. KPR2, 3, 6, 8, 9 yes; KPR5, 7 no. OOP10, 11 yes; OOP9 no. DGM4, 6, 7, 10, 11, 12 yes; DGM14 no; DGM15 NOT ASSESSED. TV1 to TV5 yes; TV6 no.
+- **QA reviewer** (`qa-release-lead`). Closing 5, 35 to 39 yes; 6, 13, 34, 40 to 44 no. V21 to V26 yes. OOP9 no. DGM4, 5, 6, 7, 9, 11, 12, 13 yes; DGM14 no; DGM15 NOT ASSESSED. TV2, TV3, TV4 yes; TV1, TV5, TV6 no.
+- **Checker** (`review-panel-checker`). Opened every finding again: 57 grouped findings, 46 confirmed and 11 confirmed in part, none rejected. Yes answers it did not confirm: the design director's AHP12, the Rust reviewer's KPR8 and KPR9 for the alcantara tile, the scout's V15 and V16, and the Rust and QA reviewers' DGM11 for its sibling part. It also did not confirm the design director's TV4 no.
+
+**The findings (the checker's answer, then what was done).** Fixed means fixed in the final build and seen on a crop or in a test; reported means it stands, here, in the thread and with the coordinator.
+1. The shift row relit in its stage colours over the new gear on the upshift frame, and a test locked it in (line 28, AHP8, DGM14). Confirmed. **Fixed:** the row is dark from the upshift frame for 0.15 s; the test asserts it; `review/panelfix_shift_41_44.png`. The OSD-close part of DGM14 is NOT ASSESSED: reported.
+2. The row strobes from the shift point, so no steady all-blue stage shows. Confirmed (`common/tach.rs` has the same convention). **Reported:** a shared convention; logged as a departure; needs a shared ruling.
+3. Lit stage colours washed to salmon and lavender by `led_ink`. Confirmed. **Reported:** the lift to 0.42 is the sign-off board's fix F1 (a red LED otherwise fails 3:1 against an unlit lens); change 4 above.
+4. The bar's materials do not read at glance scale (line 27, V17, AHP4, TV1). Confirmed; the lens fix confirmed in part (real unlit lenses are pale grey: keep them grey, add a dark cup ring and a top-edge catchlight). **Reported:** needs an asset pass (new plates).
+5. The carbon weave reads as basket or brick, not diagonal twill. Confirmed. **Reported:** the hero library's `mat::carbon` at a 4 px tow; asset pass and a shared request.
+6. V18's C1, E1, T3, S1 and M7 are no. Confirmed. **Reported** (V18 lists them).
+7. The bar's joinery at 3×: a corner sliver at 0.328, bevel specks, a notch at the bottom left, no contact line (AHP12, KPR8). Confirmed. **Reported:** all in the rendered plates; this file's "specks fixed" is corrected.
+8. The static bar's maximum is 0.211 (0.328 at the sliver) with p95 0.045. Confirmed in part (the p95 cap holds). **Reported** (V11).
+9. The plates are dimmed twice (`PLATE_LIGHT` 0.4 over a rig at 0.55). Confirmed. **Reported:** kept, the dim plate keeps the lit row's contrast; the ledger now says so; one dimming belongs to the asset pass.
+10. The coat band was painted across the lens domes. Confirmed. **Fixed:** a 3 px catchlight along the top edge that ends above the lens cups; `review/panelfix_bar_left_04_x3.png`.
+11. The coat band's "reflection" has no entry in `optics.md` (line 21, KPR5). Confirmed. **Fixed in name, reported:** it is called a painted catchlight in the code; line 21 is now no.
+12. The lens glint was a fixed offset, not driven by the light; a knife-edge sliver (OOP3). Confirmed. **Fixed in part:** the glint's offset follows the key's direction; the sliver is in the plate (reported).
+13. The alcantara master holds SDXL inventions the 1:1 vet missed (KPR8, KPR9). Confirmed. **Reported:** re-seed and vet in the asset pass; the shoulders render too dark for it to show.
+14. The ComfyUI asset is not visibly used (line 32). Confirmed. **Reported:** line 32 is now no.
+15. The ledger said tow 8 px and "full strength"; the code says 4 px and 0.4 (KPR7). Confirmed. **Fixed** in the recipe's ledger text and `assets/clusters/amg_one_f1/ASSETS.md`.
+16. Stale masters folders and an unlisted seam intermediate on D:. Confirmed. **Reported** to the coordinator; the thread deletes nothing.
+17. The workflow order (line 30). Confirmed. **Reported** (line 30 says no).
+18. The opaque navy screen rect (line 18), answered yes here. Confirmed. **Corrected:** line 18 is now no, reported; the cast is TJX's "Navy screen glow".
+19. The live and parked benches came from `d05d7fd0` (line 6). Confirmed. **Fixed:** the three benches ran again on the final build ("Live bench").
+20. No GPU figure for the parked or dimmed state (OOP9, line 43). Confirmed. **Reported:** no tool times the GPU on a dimmed frame; shared request.
+21. No `cargo check` output and a stale clippy (line 13). Confirmed. **Fixed:** "Verification output" and "Merge gate".
+22. The head was 4 behind `origin/main`; the workspace gate had not run. Confirmed. **Fixed:** `origin/main` merged, the gate run on the merge head.
+23. V24 named frame 27; the spike is frame 10. Confirmed. **Corrected.**
+24. The blind read and the cold reviewer were on the superseded build (V4, V5, DGM3). Confirmed in part. **Corrected:** V4 says so; neither is run again.
+25. The maker was not named with the logo masked (V13, AHP2). Confirmed. **Reported.**
+26. V15: the masses match, the light does not. Confirmed in part (the director's no stands). **Corrected:** V15 is now no, reported.
+27. V16: the render is not clearly richer than the board. Confirmed (the scout's yes not confirmed). **Corrected:** V16 is now no, reported.
+28. The glance gate: selector 2.2:1, brake fill 1.8:1, labels 1.9:1 (V6, DGM2). Confirmed. **Fixed in part:** the pedal fills are 8 px for 5 (brake 2.5:1 now). **Reported:** static labels and the selector, held under 4.5:1 by the 0.20 static cap; needs a ruling.
+29. The labels that change meaning (boost or engine speed, the timer or G) are unreadable at the gate. Confirmed in part. **Reported.**
+30. A lens is 34 px, under 40 px (V8). Confirmed in part. **Reported** (the plates fix the size).
+31. The red edges are the most saturated mass at standstill (V12). Confirmed. **Reported:** TJX's "Smooth thick red edges", at a level under the static cap.
+32. The depth motif is faint. Confirmed in part (the director's TV4 no not confirmed). **Reported.**
+33. TV6 no, from all six seats. Confirmed. **Reported:** the dash recreates a 2022 production screen (target `recreation`); TJX answered the v4 render with "Yes, finish it".
+34. TV5 no: the research's own ideas (ignition sweep, downshift tick, engine braking, power curve) were neither built nor logged as dropped. Confirmed in part. **Corrected:** RESEARCH.md logs them as not built, with the reason.
+35. The ring's arrow sat on the "0"; a floor line ran into "Power". Confirmed. **Fixed:** the end numerals moved 16 px inward (board v5 first), the rungs narrowed; `review/panelfix_ring_01_x2.png`.
+36. The logo zone is 140 × 24; no square-emblem crop (AHP11). Confirmed. **Reported:** a crop with a square emblem was made (`review/panelfix_logo_toyota_x4.png`, the emblem with its wordmark about 24 px tall); the zone's size needs a board.
+37. The hood path can be reached and was never reviewed. Confirmed. **Reported** (line 24).
+38. Quantisation bands in the navy gradient. Confirmed in part (not settled on the panel). **Reported.**
+39. Static maximum 0.927 is live light. Confirmed; nothing to fix.
+40. The soft blue ground and the fine ticks were neither matched nor logged (line 25). Confirmed. **Corrected** in RESEARCH.md's departures.
+41. F8's level departure not logged; F2 and F11 lacked reference counts (V14). Confirmed. **Corrected** in RESEARCH.md.
+42. The RM Sotheby's still (traction-control dial, fuel bar, the red limit's position) contradicted two RESEARCH lines. Confirmed. **Corrected.**
+43. The "game frames" are Forza Horizon 5 frames, mislabelled. Confirmed in part. **Corrected.**
+44. The newest-screen sources were not kept. Confirmed. **Reported:** one still is kept on D: (`ref_13`); the videos' frames are not.
+45. Stale RESEARCH.md passages. Confirmed. **Corrected.**
+46. The sibling check is incomplete; the G-tilt overlaps the Superscreen's (DGM11). Confirmed. **Corrected in part:** sibling notes added; the missing comparisons are reported.
+47. The LED thresholds are computed, not the hardware's (AHP8). Confirmed. **Reported** (change 5; RESEARCH.md says "Computed").
+48. Line 28 said 75%; the first LED lights at 77.1%. Confirmed. **Corrected.**
+49. "AMG badge plate" wording in the code. Confirmed. **Fixed:** "logo plate".
+50. AHP5, the typeface. Confirmed in part (the italics can be compared and match). No change.
+51. The floor's rungs popped at 3.3 to 6.7 Hz where they wrap. Confirmed. **Fixed:** each rung fades out over the last 15% of its run.
+52. `LaunchTimer`'s guard used the render frame time. Confirmed in part. **Fixed:** it uses the time since the last speed step, with a test (60 Hz packets at 180 fps).
+53. The fit tests assume a 0.62 em digit; one test repeats literals; copied `RESUME_DT` and 745.7; the plates' cross-fade is a weight over the rest plate. Confirmed. **Fixed in part:** the recipe has a test that its frame and lens row are the cluster's; the rest is reported (shared requests).
+54. The telemetry matrix's prose not updated. Confirmed. **Fixed in part:** a derived-torque note for this dash; the "Ten dashes" paragraph is the coordinator's.
+55. The power ring's scale steps from 400 to 500 during the pull (frame 27). Confirmed. **Reported:** the auto-ranging scale's own step.
+56. Closing 34, 41, 42, 43 and 44 are no, as reported. Confirmed. They stand.
+57. Line 40: `review_panel_gate` was red until this section existed. Confirmed. **Fixed:** this section; the gate's output is under "Merge gate".
 
 ## Shared places touched
 - `crates/fh6-clusters/src/housing.rs`: `AmgOneF1` in the default-off arm of `housing::default_for` (DESIGN_BAR §2).
@@ -268,6 +342,7 @@ Gate outputs are under "Verification output". A no that could not be fixed is ma
 - `visual-review flash` sees only the 12-frame limiter hold, so it cannot count WCAG's one-second window or the 3 to 6 Hz band (it prints NOT ASSESSED for both).
 - The kit's font pack has no italic Saira; the scale's italics are the kit's synthetic slant (`TextStyle::slant`).
 - `tools/asset-forge/src/main.rs` still documents the cloud lane and the Drive masters folder as the default; Runpod is closed.
+- From the review panel: one shared `RESUME_DT` (0.09 is copied in 6 files) and one power-unit constant (745.7 is in 11); a GPU timing for the host's idle-dimmed frame (the live bench reports CPU only); a ruling on the shift row (all lit and steady at the shift point, strobe at the limiter, against `common/tach.rs`, which strobes from the shift point); a ruling on static labels (the 0.20 static cap against 4.5:1 at the glance gate) and on the colour budget (F29); the hero library's `mat::carbon` reads as a basket weave at a 4 px tow; the OSD's theme step offers cockpit-only dashes on the hood; `docs/TELEMETRY_USAGE_MATRIX.md`'s "Ten dashes" paragraph is the coordinator's to update.
 
 ## What sibling dashes must know
 - A hostile `max_rpm` (`f32::MAX`) turns a "one dot per 500 rpm" loop into thousands of draw items: clamp the drawn scale (here 25,000 rpm) before looping.
@@ -275,7 +350,8 @@ Gate outputs are under "Verification output". A no that could not be fixed is ma
 - Clip a screen's content to the screen's rect (`p.clip`) and draw LEDs without bloom: glows otherwise leave the envelope.
 - A figure inside a lit ring needs clear ground round it, or it blurs into the ring at the glance gate.
 - Glance-gate boxes need background on every side: a box drawn tight round a glowing bar measures the glow against itself.
-- After an upshift, rpm is still over the shift point for a frame or two: let the row only fall for a moment, or it relights over the new gear.
+- After an upshift, rpm is still over the shift point for a frame or two: hold the row dark for a moment (here 0.15 s), or it relights over the new gear. "The row can only fall" is not enough: the count is still twelve on the upshift frame.
+- A launch guard that divides a speed step by the render frame time trips on a 60 Hz packet seen at 120 fps or more: divide by the time since the last step.
 
 ## My calls
 - The rev scale draws to 25,000 rpm at most; numerals exist to 25.
@@ -289,4 +365,4 @@ Gate outputs are under "Verification output". A no that could not be fixed is ma
 - 2026-11-29: step 1 research, five-golden inspection, KPR1 to KPR5 (`09c0f3a4`); recipe and first renders; first build rejected; board v3; recode (`a010c064`); logo zone (`69778354`).
 - 2026-11-30: v3.1 render (`1d5de849`, `f6501b66`); TJX: needs changes.
 - 2026-12-01: newest-screen research, board v4, recode (`d4007818`); TJX: "Yes, finish it"; G5 cap (`4ad90618`); first goldens (`20707721`); closing-review run (cold reviewer and seven skills); fixes and assets v2 to v4 (`c422f8ab`, `3a29a988`, `eb8b7388`, `57dbcfef`, `9f536f78`, `b1d00da4`); design sign-off: no (issue 108).
-- 2026-12-08: goldens (`8d78de20`); research (`aecee4aa`); sign-off patch and assets v5 (`d05d7fd0`); live benches; boards v5; the last code pass, the final render, goldens, this handover, the review panel and the merge.
+- 2026-12-08: goldens (`8d78de20`); research (`aecee4aa`); sign-off patch and assets v5 (`d05d7fd0`); live benches; boards v5; the last code pass, the render, goldens and handover of `f76c07cf`; the six-lead review panel (57 findings); its fixes, the final render, the goldens again, the benches on the final build, the merge.

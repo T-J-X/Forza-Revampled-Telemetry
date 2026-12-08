@@ -13,7 +13,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 | Target | `recreation`: it rebuilds one named real display, the Mercedes-AMG ONE's free-standing driver display and the shift lights on its wheel, as closely as the sources allow. Step 1 produces a feature inventory of the real display and lists every deliberate change ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Target") |
 | Views | cockpit only |
 | Pattern-setter | no (the family's pattern-setter is `BoschDdu`) |
-| Status on main, 2026-12-01 | ◐ in progress: `mod.rs` on `main` is still the scaffold; the built dash is on the branch `claude/dash-amg_one_f1` (draft PR #56) |
+| Status, 2026-12-08 | built on the branch `claude/dash-amg_one_f1` (pull request #56): closing review done, the six-lead review panel run once, and the thread merges it into `main` by root AGENTS.md rule 16. The catalog's build-order table holds the status on `main` |
 
 The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
 
@@ -78,19 +78,19 @@ On the AMG dashes and the family:
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
+| What | Where | State on 2026-12-08 (the branch at its merge) |
 |---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) on `main` (pre-research of 2026-11-28); the step-1 and board v4 version is on the branch `claude/dash-amg_one_f1` | branch version is the current one |
+| Research note | [RESEARCH.md](RESEARCH.md): step 1, the newest-screen research, the departures table, the measured inventory and the corrections after the review panel | current |
 | Sources | `RESEARCH.md` §10 and "The most modern screen"; Drive `amg_one_f1\references\` with `SOURCES.md` (link in CATALOG.md "Pre-research") | Drive not mounted on 2026-12-01; unverified here |
 | Reference photos | Drive `amg_one_f1\references\` (press photos 22C0211_054 and _047 and copies); game cockpit frames kept uncommitted in the dash worktree's `mockups/AmgOneF1/refs/` | not in git (third-party images) |
 | Penpot page | `07 · AmgOneF1`, IDs in the branch's `README.md` | exists |
-| Masters | `D:\FH6\dashes\amg_one_f1\masters\` (31 files copied); Drive `FH6 WheelDash v2 - 4K Masters\amg_one_f1\` | D: copy exists; Drive unverified |
-| Runtime assets | `assets/clusters/amg_one_f1/prebuild/` on `main`; `wheel_bar_0.png`, `wheel_bar_1.png`, `wheel_bar_2.png` and `ASSETS.md` on the branch only | branch-only files not on `main` |
+| Masters | `D:\FH6\dashes\amg_one_f1\masters\` (`hero_amg_one_f1_wheel_bar\beauty_0..2.png`, `comfyui\amg_one_alcantara_grip.png`; older rounds beside them, and the Drive copies in `masters\google-drive\`) | exists; the review panel found stale folders of earlier rounds there (reported to the coordinator) |
+| Runtime assets | `assets/clusters/amg_one_f1/`: `wheel_bar_0.png`, `wheel_bar_1.png`, `wheel_bar_2.png`, `ASSETS.md`, and `prebuild/` | in git |
 | Ledger rows | `assets/ASSETS.md` (prebuild rows only on `main`); the per-folder `ASSETS.md` on the branch | the coordinator regenerates the shared ledger after a merge |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `main` has the scaffold row (`rpm`, `max_rpm`, `gear`, `speed`); the branch lists every input the dash reads |
-| Goldens | `tests/golden/images/AmgOneF1_*.png` | `main`: the scaffold's 4; the branch's lavapipe goldens are in local commit `20707721`, not pushed |
-| Renders | the dash worktree's `mockups/AmgOneF1/`; `D:\FH6\dashes\amg_one_f1\renders\` (86 files); handover shots `docs/handover-shots/cluster-amg_one_f1-*.png` on the branch | exist |
-| Review images | `D:\FH6\dashes\amg_one_f1\review\` | exist |
-| Boards | `D:\FH6\dashes\amg_one_f1\boards\` | empty: no board export copied yet |
+| Goldens | `tests/golden/images/AmgOneF1_*.png` | written on lavapipe in WSL on 2026-12-08 after the panel's fixes, checked twice |
+| Renders | the dash worktree's `mockups/AmgOneF1/`; `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-08_after_panel\` (the final set), `final_2026-12-08\` (the set the panel reviewed); handover shots `docs/handover-shots/cluster-amg_one_f1-*.png` | exist |
+| Review images | `D:\FH6\dashes\amg_one_f1\review\` (the sign-off board's seat folders; `panel_closing\`, the six-lead panel's answers and the checker's) | exist |
+| Boards | `D:\FH6\dashes\amg_one_f1\boards\` | PNG exports of v1 to v4 and of the four v5 state boards |
 | Research copy | `D:\FH6\dashes\amg_one_f1\research\` | exists |
-| Scratch | `E:\fh6-scratch\amg_one_f1\` (before render, measurements, golden SHA) | exists |
+| Scratch | `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\` (the thread's `E:\fh6-scratch\amg_one_f1\` folder, copied when `E:\fh6-scratch` was retired: the before render, measurements, review texts, gate logs, golden hashes) | exists |
