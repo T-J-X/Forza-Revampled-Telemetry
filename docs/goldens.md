@@ -33,11 +33,11 @@ Before committing, undo them (`git checkout -- Cargo.toml Cargo.lock crates/fh6-
 From the worktree root in Git Bash (WSL starts in the same folder), with the build through the gpu-lock `build` lane (lavapipe uses the CPU, not the card):
 
 ```
-gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -e bash -lc '. ~/.cargo/env; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/e/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
+gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake_name>" -- wsl.exe -e bash -lc '. ~/.cargo/env; export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json CARGO_TARGET_DIR=/mnt/d/fh6-targets/wsl-<worktree> CARGO_BUILD_JOBS=4; FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters --test golden_images <snake_name> -- --nocapture'
 ```
 
 - The first line must read `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, ...)`.
 - Open every new PNG and check it like a render (`fh6-visual-review`).
 - Then run it twice without `FH6_UPDATE_GOLDEN`: `Check on llvmpipe`, every test passes, and no `tests/golden/images/*.actual.png` is left. For byte identity, write them again and compare the SHA-256 of each PNG with the first write.
 - `VK_DRIVER_FILES` pins the driver to lavapipe, so another Vulkan driver installed later cannot be picked.
-- The cargo target goes on `E:` (`/mnt/e/fh6-targets/`), never `C:`.
+- The cargo target goes on `D:` (`/mnt/d/fh6-targets/wsl-<name>`; TJX, 2026-12-08: "Move builds to D: too"), never `C:` or `E:`.
