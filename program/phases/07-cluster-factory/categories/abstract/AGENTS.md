@@ -35,7 +35,7 @@ Family specs: `docs/design/families/liquid-glass.md` (3A) and `docs/design/famil
 - **HMI/UX (Agent 1):** gear, speed and shift lights read under 150 ms while the figure moves; the figure never crosses a numeral; the figure is still at idle and steady input; shift lights that behave as a strip even when they are part of the figure.
 - **Rust Systems (Agent 2):** the model integrated or evaluated in the frame with no allocation, its values pinned by unit tests from the maths row, under 0.3 ms CPU and 0.5 ms GPU; guards for every division by a packet value.
 - **Design Council (3A or 3C):** the figure as the instrument, the colour law, the sibling sheet, the board in Penpot before code.
-- **Technical Artist (Agent 5):** only surface dressing (studio panoramas, materials, caustics, normals); no texture draws the figure; ComfyUI and Blender jobs on the cloud lane (`--lane cloud`) within the $50 budget.
+- **Technical Artist (Agent 5):** only surface dressing (studio panoramas, materials, caustics, normals); no texture draws the figure; ComfyUI and Blender jobs on the local card only (asset-forge without `--lane cloud`, one job at a time under the local `gpu-lock` lane; Runpod closed 2026-12-08, `D:\FH6\orchestrators\BRIEFING.md` Update 4). About 3 times slower: render only what the dash needs.
 - **QA (Agent 4):** goldens on WSL lavapipe, the WCAG 2.3.1 flash audit (a chaotic figure must not flash), dash_gates, perf active and parked.
 
 ## Reviews
@@ -55,4 +55,5 @@ Family specs: `docs/design/families/liquid-glass.md` (3A) and `docs/design/famil
 - 2026-11-27, on the first Liquid Glass render: "2027 future, not anything less".
 - 2026-12-01, quality audit chat: "Seriously make sure all threads are correct alot of work looks like shit".
 - 2026-12-01: "i want Research done to cut down even more time and start using more penpot tabs open more, refine the design."
-- 2026-12-01: "i auth you and all other chats to make folders and use the external drive. use runpod as much as possible".
+- 2026-12-01: "i auth you and all other chats to make folders and use the external drive. use runpod as much as possible" (the Runpod part replaced on 2026-12-08, below).
+- 2026-12-08, Project manager chat: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out".
