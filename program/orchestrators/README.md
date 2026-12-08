@@ -76,7 +76,7 @@ In the Claude desktop app on the PC:
 - The Project manager is the only pinned chat (TJX: "pinned only"). The orchestrators sit nested under it, because the app refused to move them into the section `Orchestrators`.
 - `Assistants to the manager` holds `pm-tracker`, `pm-queue` and `pm-models`, and on 2026-12-08 also the Disk space cleanup chat.
 - A dash chat goes in its category's section, `Clusters · Supercar`, `Clusters · Hypercar`, `Clusters · Motorsport`, `Clusters · Retro`, `Clusters · Liquid Glass`, `Clusters · Apple Vision`, `Clusters · Psychedelic`, `Clusters · Sci-Fi` or `Clusters · Abstract`, and moves to `Finished` once merged (CLUSTER_PROMPT.md). The coordinator files a new dash chat when it starts it.
-- The app archives a chat when its pull request closes, so a merged dash chat can leave the sidebar before it reaches `Finished`: on 2026-12-08 the `AmgMbuxSupersport`, `AmgMbuxSuperscreen` and `ValkyrieLmp1` chats were archived. The older `Clusters` section still holds a few chats from before the split, among them the merged `VisionSpatialGlass` chat, which could not be moved because it was archived.
+- With the app's auto-archive setting on, a chat is archived when its pull request closes, so a merged dash chat can leave the sidebar before it reaches `Finished`: by 2026-12-08 the `AmgMbuxSupersport`, `AmgMbuxSuperscreen` and `ValkyrieLmp1` chats had been archived. The older `Clusters` section still holds a few chats from before the split, among them the merged `VisionSpatialGlass` chat, which could not be moved because it was archived.
 
 ## Tools and assets
 
