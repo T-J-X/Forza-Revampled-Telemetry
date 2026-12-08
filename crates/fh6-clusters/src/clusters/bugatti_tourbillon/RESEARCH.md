@@ -341,3 +341,17 @@ Telemetry status, corrected: `torque`, `tyre_temp` and `fuel` are decoded but no
 - Departure added: a steady red wash over the red arc from 92% of max rpm (the Classic Analog family rule); the real car shows only its red arc.
 - The power scale's end follows the driven car's peak power (section 5), so the board's 0–1000 hp is the Bugatti case, not a cap.
 - **Blender must show at build** (orch-reviewers' design director, item 9): one machined aluminium housing with anglage and depth; stepped polished bezels; a raised rev ring; a brushed titanium X bridge; involute wheels, pinions and racks visibly driving the hands at their ratios; ruby cabochons in gold chatons; Côtes de Genève on the bridges; polished baton hands; a sapphire crystal that reflects the studio (the kit's `OpticalGlass`, not a painted band).
+
+### 11.z Board v2.2 (orch-hypercar, 2026-12-08, after the v2.1 re-check)
+v2.2 answers the 15 smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.1\review_orch-reviewers\FINDINGS.md`; renders and `gen22.mjs` in `boards\v2.2\` (rendered with greyscale text antialiasing).
+
+| Departure or choice | Why |
+|---|---|
+| Hands told apart by finish: the rpm hand carries an accent (amber) tip over 0.40–0.60 R; the speed hand is a dark polished stem with lume over 0.66–0.80 R only, ending short of the numerals (real: two white batons) | The glance rule needs the two concentric hands apart by more than length; the lume never meets the numerals |
+| The strip's seven stones (≈ 16 px with their settings) are smoked rubies, lit from below in red-pink at their thresholds, each placed at the rpm where it lights | The real cluster's rubies are bearing jewels (R8); one stone, lit or dark, instead of a gold bead; lit contrast about 4:1 on the rev ring |
+| Ruby bearing jewels in the skeleton and the right dial stay ruby (#B4204C) | They are the real car's functional jewels (R8, photo 01); they are small, static and not a warning; the brief's Risk line ("never ruby red as structure") is superseded for these |
+| A soft red wash under the red sector (9,250–10,000 only) that ramps in from 92% to 100% of the car's max rpm, with 150 rpm hysteresis at the build | The family rule ("ramps in from 92% of the limiter"); drawn only over the real red sector, so red never shows below 9,250 |
+| The logo zone (48 px) at the 9 o'clock cut-out, crossed by the hands as they pass | The real EB cut-out sits under the hands too (photo 01) |
+| Rev numerals larger than the real car's (cap ≈ 13 px) | Glance; the real numerals are small and grey |
+| Window speed in a light weight (Saira Condensed 300), the gear bold | As the real window's digits; the gear leads |
+| A centre wheel on the hub meshing the train, the rack's teeth meshing the 3 o'clock wheel | So the drawing shows what drives the hands (the real gear trains and racks, R7) |
