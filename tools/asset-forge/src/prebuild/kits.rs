@@ -9,16 +9,16 @@
 //! the dash thread re-renders with its own number if step 1 finds another. Colours are linear.
 //!
 //! Dashes with nothing layout-independent to make have no kit: VisionSpatialGlass,
-//! AmgMbuxSupersport, DriftGlass, Gt7CockpitPro, ChronoMultiverse, BugattiTourbillon's cage,
+//! AmgMbuxSupersport, DriftGlass, ChronoMultiverse, BugattiTourbillon's cage,
 //! WindshieldHud, F35HelmetHmd, AmgMbuxTrackPace, AuroraVeil, ArNavWayfinder, AmgMbuxClassic,
 //! SynthwaveOutrun, Gt7ModularTripod, HarmonographDrive, DichroicLouvre, GeodesicWell,
-//! IsochromaticLoadPath, Lightpainter, AeroPlasmaBlade, RackFocus, AeroSmokeTunnel, LumenEtch,
+//! IsochromaticLoadPath, Lightpainter, AeroPlasmaBlade, AeroSmokeTunnel, LumenEtch,
 //! TreadSeismograph, AbyssalShearBloom, HopfFibration, FibreOpticCorona, CarplayIsland,
 //! VernierLoupe (procedural only, or waiting for step-1 frame grabs on the AMG dashes).
 use super::liquid::Metal;
 use super::surf::Surf;
 use super::{Calc, Computed, Kit, Sprite, Swatch, Tex};
-use crate::hero::geom::BezelSpec;
+use crate::hero::geom::{BezelSpec, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::texture::Recipe;
@@ -33,6 +33,7 @@ pub const ORDER: &[&str] = &[
     "amg_one_f1",
     "chrono_event_horizon",
     "gt3_rs_apogee",
+    "gt7_cockpit_pro",
     "bugatti_tourbillon",
     "shibuya_chromatic_prisma",
     "gtr_nismo_mfd",
@@ -50,6 +51,7 @@ pub const ORDER: &[&str] = &[
     "aperture_nine",
     "revuelto_corsa",
     "z_nismo_sport",
+    "rack_focus",
     "golden_angle",
     "rattrapante_sector",
     "eva_bio_sync",
@@ -739,6 +741,104 @@ pub fn kit(snake: &str) -> Option<Kit> {
                     use_: "the 170 px pod crystal (reflections only, drawn over the needle)",
                 },
             ],
+            ..Kit::default()
+        },
+        "gt7_cockpit_pro" => Kit {
+            key: "Gt7CockpitPro",
+            build: 22,
+            textures: vec![tex(
+                "antiglare_micro_matrix",
+                "macro photograph of an anti-glare matte black display coating over a fine regular micro-matrix of tiny square pixel cells, near black, uniform, flat top-down view, even diffuse light, seamless tileable texture",
+                "text, numbers, glow, colour, moire bands, objects, lighting falloff, perspective, seams, blur, cartoon",
+                220_001,
+                "the arch's black-glass LED carrier (RESEARCH.md §8 library gap: the brief's fine matrix re-made at the cockpit scale), sampled into the Blender carrier",
+            )],
+            sprites: vec![Sprite {
+                name: "arch_lens_9x30",
+                size: 46.0,
+                parts: vec![
+                    Part::extrude(
+                        "cell",
+                        Outline::rrect(0.0, 0.0, 13.0, 34.0, 6.5, 6),
+                        0.0,
+                        2.0,
+                        1.5,
+                        mat::piano_black().named("arch_cell"),
+                    ),
+                    Part::extrude(
+                        "lens",
+                        Outline::rrect(0.0, 0.0, 9.0, 30.0, 4.5, 6),
+                        2.0,
+                        2.0,
+                        2.0,
+                        Mat::new("dielectric", "arch_smoked_lens")
+                            .color([0.016, 0.016, 0.018])
+                            .rough(0.05)
+                            .set("coat", 1.0)
+                            .set("coat_rough", 0.0),
+                    ),
+                ],
+                swing: true,
+                use_: "one unlit smoked LED lens of the arch (9x30 tick in a 13x34 black-glass cell, widened at board r6 so the gaps are about half a tick, Gt7HoodPro's lens material), rendered upright at the rest key and the two swing keys; the kit instances it radially on any arch radius (RESEARCH.md §8 library gap) and draws the lit LED over it",
+            }],
+            deferred: vec!["the arch carrier, feet, pod and slots as one plate (sized by the reviewed Penpot board)"],
+            notes: "Shares Gt7HoodPro's materials; only the layout-independent arch lens and carrier texture are pre-built.",
+            ..Kit::default()
+        },
+        "rack_focus" => Kit {
+            key: "RackFocus",
+            build: 58,
+            textures: vec![tex(
+                "obsidian_volcanic_glass",
+                "macro photograph of polished black obsidian volcanic glass, faint conchoidal fracture ripples and subtle flow banding, near black, flat top-down view, even diffuse light, seamless tileable texture",
+                "rock chunks, edges, colour, rainbow sheen, text, objects, lighting falloff, perspective, seams, blur, cartoon",
+                580_001,
+                "the slab face's macro relief, seen only in its 18/255 crescent and the 1 px rim (RESEARCH.md §8, library gap 1)",
+            )],
+            swatches: vec![tile(
+                "polished_obsidian",
+                Mat::new("dielectric", "obsidian")
+                    .color([0.003, 0.003, 0.0035])
+                    .rough(0.05)
+                    .set("coat", 1.0)
+                    .set("coat_rough", 0.02),
+                "the slab's rim and crescent highlight at the rest key (RESEARCH.md §8, library gap 2); the G-swing azimuths are the kit's light",
+            )],
+            sprites: {
+                let pod = |name: &'static str, glow: f32, mat_name: &str, swing: bool| Sprite {
+                    name,
+                    size: 76.0,
+                    parts: vec![
+                        Part::extrude(
+                            "collar",
+                            Outline::rrect(0.0, 0.0, 64.0, 40.0, 20.0, 8),
+                            0.0,
+                            2.0,
+                            1.0,
+                            mat::polished(metal::BLACK_CHROME).named("pod_collar"),
+                        ),
+                        Part::extrude(
+                            "lens",
+                            Outline::rrect(0.0, 0.0, 58.0, 34.0, 17.0, 8),
+                            2.0,
+                            6.0,
+                            3.0,
+                            mat::led_cap([1.0, 1.0, 1.0], glow).set("radius", 17.0).named(mat_name),
+                        ),
+                    ],
+                    swing,
+                    use_: "the 10 slim pods: a 58x34 lens in a 64x40 black-chrome collar (34 px lens height read from the brief, about 60 px wide to span 720 px; RESEARCH.md §11.4), tinted by the kit",
+                };
+                vec![
+                    pod("slim_pod_34_off", 0.0, "pod_off", true),
+                    pod("slim_pod_34_on", LED_ON_GLOW, "pod_on", false),
+                ]
+            },
+            deferred: vec![
+                "the slab outline, tile frames and focus-scale engraving (sized by the Penpot board)",
+                "the eight-leaf iris bokeh kernels (CPU, the dash's own maths, RESEARCH.md §4)",
+            ],
+            notes: "Material realism only (the pure professional rule); the depth itself is the dash's defocus and parallax.",
             ..Kit::default()
         },
         "golden_angle" => Kit {
