@@ -7,7 +7,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this f
 - TJX held the merge on 2026-12-08: "New hardware images we want best of the best" (relayed by the coordinator; with TJX's rule of that day, a dash with reported hardware or recreation gaps does not merge).
 - Branch `claude/dash-amg_one_f1` (pull request #56, a draft) holds the v6 build at `77177f1e`, pushed: new wheel-bar plates and alcantara master, lens caps of 40 px, the row steady at the shift point and strobing at the limiter, ignition sweep, downshift entry, glass-edge catch, labels at cap 18.
 - v6 render on the RTX card: GPU 0.249 to 0.276 ms per state, sequence p99 0.278 ms; flash audit yes (40 px); static parts at or under 0.20; goldens written on lavapipe in WSL, checked twice, a second write byte-identical. Live bench: CPU per frame 0.702 ms p50 (scaffold 0.677); p99 1.141 ms (scaffold 1.263) on a PC busy with other builds.
-- Still to do: the second six-lead review panel on the v6 build (item 7), then the merge by rule 16 (item 8).
+- The second six-lead review panel ran on the v6 build on 2026-12-09 (`ec821a36`): 52 findings, 49 confirmed or confirmed in part, hardware and recreation gaps among them (`HANDOVER.md`, "Second panel"). Not merged: TJX's hold of 2026-12-08 applies. Next: a hardware round v7, board first, then a new panel, which needs the project manager's OK.
 
 ## Audit 2026-12-01
 
@@ -24,7 +24,7 @@ Design sign-off issue: 108 (2026-12-01): `DESIGN SIGN-OFF AmgOneF1: no`. The boa
 ### 2. Wheel bar reads as real hardware
 The plates were rebuilt as v6 on 2026-12-09: a plain bar whose ends run under the grips, a twill that steps along diagonals, 40 px lens caps with a frosted lip round a smoked face, a new alcantara master copied from the material with no seam repaint.
 - Done when: a 1:1 crop and a 3× macro of the bar show weave, cup depth and suede relief, and a fresh cold read no longer calls them flat or placeholder.
-- Done: no, until the second review panel has looked. The thread's own check at 1:1 and 6× (`D:\FH6\dashes\amg_one_f1\renders\2026-12-09_v6_hardware\vet2\`): the weave, the lens caps and the bar's ends answer yes; the grips still read as a dark matte form at 1:1 and show their nap at 3×.
+- Done: no. The second panel (2026-12-09) confirmed: unlit lenses are even grey discs with no key highlight; the grips are value-matched to the carbon with a flat cut end and no contact shadow; the carbon has no sharp clear coat and reads as a staircase; a stray 1 px line sits in the bar's lower bevel; the real yoke's upswept grips are not built. These are the next hardware round.
 
 ### 3. Floor glow and screen edge
 The floor has a fan and rungs over the teal pool, and everything on the screen is clipped to the screen.
@@ -45,7 +45,7 @@ The floor has a fan and rungs over the teal pool, and everything on the screen i
 
 ### 7. Six-lead review panel
 - Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes with the handover naming all six reviewers and the checker.
-- Done: no for the v6 build. The panel ran once at `f76c07cf` on the build before v6 ("Review panel" in `HANDOVER.md`); it runs again on v6 before the merge, when the project manager's pace rule allows subagents.
+- Done: yes, twice: at `f76c07cf` (2026-12-08) and on the v6 build at `ec821a36` (2026-12-09); both are in `HANDOVER.md`. The second did not pass the build for a merge.
 
 ### 8. Merge by rule 16
 - Done when: the Done rule holds on `origin/main` (this folder has `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`).
@@ -59,7 +59,7 @@ The floor has a fan and rungs over the teal pool, and everything on the screen i
 
 The numbers in brackets are the review panel's findings in `HANDOVER.md`.
 
-1. **Asset pass v6 for the wheel bar** (4 to 9, 12, 13). Built on 2026-12-09; the second panel's technical artist answers whether it holds. Still as before: the grips read dark and matte at 1:1.
+1. **Hardware round v7 for the wheel bar** (second panel, 1 to 4, 8, 9): lenses with a face darker than its ring and a key-side highlight; grips lighter than the carbon, with a rounded end, a contact shadow and a nap that shows at 1:1; a sharp clear coat over a darker, lower-contrast weave; no stray line in the bevel; one key for every highlight; the yoke's upswept grips, or a logged reason. A 16-bit alcantara master and the refiner in the cache key (5, 6).
 2. **Static labels at the glance gate** (28, 29). Labels, units and the selector row are 1.9 to 2.4:1 at the blur gate at cap 18, because static parts stay under 0.20 luminance. A ruling is needed: raise the cap for small text, or accept it.
 3. **Colour budget** (31). The navy cast and the teal floor (TJX: "Navy screen glow") keep the base hue under 80% of lit pixels and red over 5%. A ruling is needed.
 4. **The shift row at the shift point** (2). Fixed in this dash on 2026-12-09: steady at the shift point, a strobe at the limiter (tokens `revStages`). `common/tach.rs` still strobes from the shift point: a shared ruling. The real row lit is not seen in any source (searched: AMG 6:29 onboard, carwow, press text).
@@ -71,3 +71,4 @@ The numbers in brackets are the review panel's findings in `HANDOVER.md`.
 10. **Board v5** follows the code for the rungs' width and the pedal fill's height (only the ring's end numerals were moved on the board first).
 11. **Design sign-off re-check.** The board checks issue 108 once more on the final render.
 12. **Real game.** The LED colours, the thresholds and the red-edge behaviour are this thread's reading; nothing was checked against the real game. The OSD-close case of DGM14 is not assessed.
+13. **Second panel's screen findings** (10 to 13, 15, 17, 21, 22, 28 to 30): the lit blue's chroma and a brightness step at the shift point; the navy cast's banding; an edge cue that reads at 1:1; the logo zone's level (0.211) and size; the red block over the rev fill's head and the red edges' level at idle; unit caps under 17.7 px; the screen's light against the real one. Each needs a board first.

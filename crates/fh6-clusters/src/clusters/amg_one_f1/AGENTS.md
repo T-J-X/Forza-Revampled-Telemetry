@@ -13,7 +13,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 | Target | `recreation`: it rebuilds one named real display, the Mercedes-AMG ONE's free-standing driver display and the shift lights on its wheel, as closely as the sources allow. Step 1 produces a feature inventory of the real display and lists every deliberate change ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "Target") |
 | Views | cockpit only |
 | Pattern-setter | no (the family's pattern-setter is `BoschDdu`) |
-| Status, 2026-12-09 | built on the branch `claude/dash-amg_one_f1` (pull request #56, a draft). TJX held the merge on 2026-12-08 for new hardware; the wheel bar was rebuilt as v6 (`77177f1e`). The six-lead review panel ran once on the build before v6 and runs again on v6 before the thread merges by root AGENTS.md rule 16. The catalog's build-order table holds the status on `main` |
+| Status, 2026-12-09 | built on the branch `claude/dash-amg_one_f1` (pull request #56, a draft); not merged. TJX held the merge on 2026-12-08 for new hardware; the wheel bar was rebuilt as v6, and the second six-lead review panel (2026-12-09, `ec821a36`) confirmed hardware and recreation gaps on it, so the hold stands. Next is a hardware round v7, board first, and a new panel. The catalog's build-order table holds the status on `main` |
 
 The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits that table.
 
@@ -90,7 +90,7 @@ On the AMG dashes and the family:
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `main` has the scaffold row (`rpm`, `max_rpm`, `gear`, `speed`); the branch lists every input the dash reads |
 | Goldens | `tests/golden/images/AmgOneF1_*.png` | written on lavapipe in WSL on 2026-12-09 for the v6 build, checked twice |
 | Renders | the dash worktree's `mockups/AmgOneF1/`; `D:\FH6\dashes\amg_one_f1\renders\final_2026-12-09_v6\` (the v6 set), `2026-12-09_v6_hardware\` (plates at 1:1 and 6×, look-dev, logs, goldens' hashes), `final_2026-12-08_after_panel\` and `final_2026-12-08\` (the build before v6); handover shots `docs/handover-shots/cluster-amg_one_f1-*.png` | exist |
-| Review images | `D:\FH6\dashes\amg_one_f1\review\` (the sign-off board's seat folders; `panel_closing\`, the six-lead panel's answers and the checker's) | exist |
+| Review images | `D:\FH6\dashes\amg_one_f1\review\` (the sign-off board's seat folders; `panel_closing\`, the first six-lead panel's answers and the checker's; `panel_v6\`, the second panel's) | exist |
 | Boards | `D:\FH6\dashes\amg_one_f1\boards\` | PNG exports of v1 to v4, the four v5 state boards and the two v6 hardware boards |
 | Research copy | `D:\FH6\dashes\amg_one_f1\research\` | exists |
 | Scratch | `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\` (the thread's old scratch folder, copied when `E:\fh6-scratch` was retired; the retired drive's own copy is `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\amg_one_f1\`: the before render, measurements, review texts, gate logs, golden hashes) | exists |
