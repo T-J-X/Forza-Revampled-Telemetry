@@ -417,8 +417,9 @@ impl FaradayMandala {
     /// True from the frame the shift lamps reach the shift point: the band, the ring and the
     /// metal's contours turn on the same threshold as the lamp row (closing panel, 2026-12-08: the
     /// band followed the held rpm and could turn a frame after the lamps).
+    /// The shift state: over the shift point, or on the limiter, which always implies it (RL6).
     fn at_shift(&self) -> bool {
-        self.lights.over_shift()
+        self.lights.over_shift() || self.on_limiter
     }
 
     /// The colour of the lit band and of the ring of lamps the metal mirrors: the palette's

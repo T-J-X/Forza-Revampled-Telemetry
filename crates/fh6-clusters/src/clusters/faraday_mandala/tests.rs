@@ -550,3 +550,22 @@ fn the_shift_lamps_are_the_brightest_the_ring_shows() {
     assert!(shift_core >= core, "core {shift_core} under the build-up's {core}");
     assert!(shift_rim >= rim, "dome edge {shift_rim} under the build-up's {rim}");
 }
+
+#[test]
+fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
+    // RL6: at OSD shift points of 0.80, 0.97 and 1.00 of the limiter, the limiter state is always
+    // also the shift state.
+    for pct in [0.80_f32, 0.97, 1.00] {
+        let (mut c, d) = (bare(), Drive::new());
+        let shift = fh6_kit::effective_shift_rpm(8700.0, pct);
+        for rpm in [8000.0_f32, 8560.0, 8580.0, 8690.0, 8640.0, 8690.0] {
+            let sig = Signals {
+                shift_rpm: shift,
+                shift_fraction: rpm / shift,
+                ..revs(rpm)
+            };
+            d.step(&mut c, &sig, 1.0 / 60.0);
+            assert!(!c.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
+        }
+    }
+}
