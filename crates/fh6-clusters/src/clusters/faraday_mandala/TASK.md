@@ -20,7 +20,7 @@ The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is a
 - **Band ends (48):** both ends feathered.
 - **Scale (9, 15, 53):** a numeral that lands on a neck is left out (no inlay); a "×1000" legend sits under the 0; the hood view drops the scale, the legend and the response line.
 - **Pods and speed (10, 12, 27):** POD `[465, 318, 150, 64]`, WINDOW `[465, 296, 98, 36]` in `hardware.rs` and the recipe. Speed cap 60 at x 595, its unit (cap 24) right-aligned there with the digits to its left. Rpm at x −353 and the response line at x −579.
-- **Motion (13):** `REGROW_S` is 0.3.
+- **Motion (13):** v16b: the regrowth front starts half its width inside the rim and runs over 0.2 s. v16c: the flip slips every wave's phase by half a wave, at full height, so the dish is never flat through a change.
 - **Physics (42, 43):** k is 0 unless `max_rpm` > idle + 1. The zoom is solved once per car (`screen_wavenumber_at`).
 - **Tests (39, 40, 41):** a reduced-flash breath test; the RL6 test now checks the colours on the limiter; `lamp_stops` is shared by the draw and its RL11 test. New tests cover the rpm readout, the band steps, no-range and the legend.
 - **Comments (29):** the module table, the doc comments and the glow comment.
@@ -29,7 +29,7 @@ The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is a
 
 ### Left to do, in order
 1. Look at the v16 plates at 1:1: the etch has no cross, the crown grain is concentric, and the lip catch line is under 1.0. Still open: M3 (a cross-grain streak on the spun channel and lip top: try a smaller, stronger `GRAIN_SOFT`) and the opal being nameable at full frame (6). Board first for any visible change. Done: yes in part (14:40 UTC): the etch has no cross, and the lip catch line is a soft grey band. The crown spun round the arc centroid, so the bpy snippet now moves its origin to the dish centre (v16b plate, concentric). M3 and 6 are answered in the closing review.
-2. Render v16 (preview-export, local lane) and put the four states on new v16 state boards beside the v14.1 ones (17). Done: no.
+2. Render v16 (preview-export, local lane) and put the four states on new v16 state boards beside the v14.1 ones (17). Done: yes (v16 boards on the page; v16b and v16c renders followed the upshift and band fixes).
 3. Closing review v16 on the final render: the measurements again (32), a v16 inventory (18), V15 against the reference (16), the blind answers stored per frame (51), and one cold reviewer. Done: no.
 4. Masters housekeeping (49): move the superseded `opal_etch*` and `hero_..._seam_0000N_` masters to `masters\comfyui\rejected\`, named with seed 73307 (2026-12-08) or 73419 (2026-12-09), and list them. Done: yes (a README lists them in the rejected folder).
 5. HANDOVER (25, 30, 31, 33, 34, 36, 37): rename the v15 `## Closing review` and `## Review panel` to dated headings. Add `## Fix round 6 (v16)` and fresh `## Closing review` and `## Review panel` sections for v16, with line 13's real output, the DGM13 adapter line, per-line OOP and DGM answers, and the bench head. Update HISTORY.md (46). Done: no.

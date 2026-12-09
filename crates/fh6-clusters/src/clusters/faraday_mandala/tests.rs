@@ -224,19 +224,19 @@ fn the_dish_never_goes_dark_through_a_gear_change() {
             "frame {frames}: the waves lose height"
         );
         let shown = c.waved_share(metal_r);
-        assert!(shown >= 0.15, "frame {frames} after the change shows {shown}");
+        assert!(shown >= 0.65, "frame {frames} after the change shows {shown}");
         c.update(Gear::Forward(4), dt, false, false);
         frames += 1;
     }
     assert!(!c.running(), "the change ends");
-    // The regrowth's first frame already has the rim band standing.
+    // The regrowth's first frame already has most of the dish standing.
     let mut d = GearChange::new();
     d.update(Gear::Forward(3), dt, true, false);
     d.update(Gear::Forward(4), dt, false, false);
     while d.still_radius(metal_r).is_none() {
         d.update(Gear::Forward(4), dt, false, false);
     }
-    assert!(d.still_radius(metal_r).is_some_and(|r| r < metal_r - 0.4 * FRONT_W));
+    assert!(d.still_radius(metal_r).is_some_and(|r| r <= 0.6 * metal_r));
 }
 
 #[test]

@@ -228,11 +228,13 @@ const SETTLE_S: f32 = 0.6;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
 const FLIP_S: f32 = 0.08;
-/// 0.2 s, with the front starting half its width inside the rim (`GearChange::still_radius`), so
-/// the rim band stands on the regrowth's first frame and the dish never goes dark through a change
-/// (closing panel v15, finding 13, and the v16 render: a front starting outside the rim left
-/// frames 43–46 flat).
+/// 0.2 s, with the front starting at `REGROW_FROM` of the metal's radius (`GearChange::still_radius`),
+/// so at least 70% of the dish is waved on the regrowth's first frame and the dish never goes dark
+/// through a change (closing panel v15, finding 13. The v16 render: a front starting outside the rim
+/// left frames 43–46 flat. The v16c render: one starting at the rim left frame 44 11% lit beside the
+/// gear, against 37.5% before the change).
 const REGROW_S: f32 = 0.2;
+const REGROW_FROM: f32 = 0.55;
 const FRONT_W: f32 = 60.0;
 /// The most the metal's mirror leans with longitudinal G (radians per g, and the limit in g).
 const LEAN_PER_G: f32 = 0.02;
@@ -1115,12 +1117,12 @@ impl GearChange {
         }
     }
 
-    /// The regrowth's still radius (px) while it runs: half the front's width inside the rim at its
-    /// start (so the rim band already stands), 0 at its end.
+    /// The regrowth's still radius (px) while it runs: `REGROW_FROM` of the metal's radius at its
+    /// start, 0 at its end.
     fn still_radius(&self, metal_r: f32) -> Option<f32> {
         self.regrow.running().then(|| {
             let k = 1.0 - self.regrow.progress();
-            (metal_r - 0.5 * FRONT_W).max(0.0) * k * k
+            REGROW_FROM * metal_r.max(0.0) * k * k
         })
     }
 
