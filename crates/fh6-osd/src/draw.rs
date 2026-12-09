@@ -421,12 +421,15 @@ pub fn underlay(open: f32) -> f32 {
     DIM * open.clamp(0.0, 1.0)
 }
 
-/// [`underlay`] with the OSD's idle dim (an opacity-scale value, 1 = not dimmed): the game shows
-/// through at the same share of light as the menu, so the whole screen dims as one.
+/// [`underlay`] with the OSD's idle dim (an opacity-scale value, 1 = not dimmed). The underlay is
+/// composited over the game on encoded values, so the dim scales the game's share as it is and
+/// the whole screen dims as one with the menu (which turns its light down by `dim_light`).
+/// Outside 0..1 nothing is dimmed.
 #[must_use]
 pub fn underlay_dimmed(open: f32, idle_dim: f32) -> f32 {
     let through = 1.0 - underlay(open);
-    1.0 - through * dim_light(idle_dim)
+    let dim = if (0.0..1.0).contains(&idle_dim) { idle_dim } else { 1.0 };
+    1.0 - through * dim
 }
 
 /// The share of light an opacity-scale dim leaves: an opacity scales the encoded value on screen
@@ -1586,7 +1589,7 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
 /// really uses; the remapper has none to name (it shows [`REMAP_HINT`]).
 fn hints(mode: Mode) -> &'static [(&'static str, &'static str)] {
     match mode {
-        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Back")],
+        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Close")],
         Mode::Keyboard => &[("RB", "Type"), ("LB", "Delete"), ("MENU", "Done"), ("VIEW", "Cancel")],
         Mode::Remap => &[],
     }
@@ -1601,7 +1604,7 @@ const CHIP_TRACKING: f32 = 0.06;
 const CHIP_H: f32 = 64.0;
 const CHIP_PAD: f32 = 28.0;
 const AFTER_CHIP: f32 = 16.0;
-const BETWEEN_HINTS: f32 = 32.0;
+const BETWEEN_HINTS: f32 = 24.0;
 
 /// The hint bar's width for `hints`, measured with `fonts`.
 fn hints_width(fonts: &Fonts, text: FontId, hints: &[(&str, &str)]) -> f32 {
@@ -2071,7 +2074,8 @@ mod tests {
         );
         let dimmed = underlay_dimmed(1.0, 0.35);
         let through = 1.0 - dimmed;
-        let want = (1.0 - DIM) * fh6_kit::color::srgb_to_linear(0.35);
+        // The menu's pixels fall to 35% of their encoded value, so the game's must too.
+        let want = (1.0 - DIM) * 0.35;
         assert!(
             (through - want).abs() < 1e-5,
             "the game keeps the menu's share of light"
