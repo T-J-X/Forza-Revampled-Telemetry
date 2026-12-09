@@ -431,3 +431,34 @@ The same day's `tjx-verdicts.md` names the closest rejected pattern: the old `Gt
 - `TeslaAdas` draws a perspective road ahead of an ego car with traffic; Z4 is a judge's top-down view of the car's own swept line, behind it, with no road and no traffic.
 - `Lightpainter` (build #54) draws long-exposure light trails of the axles over a scene; Z4 draws the measured UDSM drift-line bands and the car body, no light painting.
 - `Gt7HoodPro` and `BoschDdu` share the race-dash grammar (LED bar, tiles); DriftGlass's LED bar is a straight 15-LED housing with warning ends, and its signature is the drift line, not a rev strip or tiles.
+
+## 16. Restart: "the car is the hero" (TJX, 2026-12-09)
+
+TJX on the first build of §15: "okay so this kinda sucks, for the drift dash, i want to see angle, how close to a kerb etc dope as fuck epecially in chase cam etc but it should be implemented so much better." TJX then chose: chase cam first with the cockpit too; the kerb as live per-wheel contact plus a learned map; and "All of it, start over". A semicircle angle-gauge sketch got "okay no this is some bs". On the v3 board: "remmeber this giant slab, if you can make it not a slab and incorperate the drifiting car cheffs kisss".
+
+### 16.1 What changes
+
+- The drifting top-down car with its drift lines was the one part of v3 TJX liked. It becomes the whole dash: frameless, no tiles, no window, no LED housing, no trace panel.
+- The angle is read at the car (an arc from the line of travel to the nose) and as one large figure with its peak, the way a DriftBox shows it.
+- The kerb is drawn as a kerb: a red and white strip on the ground beside the path, with the gap from the rear outer corner as a dimension line. Formula Drift judges the rear bumper against outer zones, so the rear corner is the measured point.
+- The gap figure steps like a parking sensor (Mercedes PARKTRONIC stages: over 1 m, 1 to 0.7 m, 0.7 to 0.4 m, under 0.4 m).
+
+### 16.2 What the telemetry can and cannot give
+
+- The packet has no distance to a kerb. It has four rumble-strip flags (one per wheel), tyre slip per wheel, and world position, yaw and velocity.
+- Live contact is exact: a wheel on a rumble strip lights that corner.
+- The gap is a MODEL: the dash records where wheels touched rumble strips (world position), keeps those points as a kerb map for the session, and measures from the rear outer corner to the nearest recorded kerb. A kerb never touched does not show. The offsets of the rumble flags and world position are unverified against the real game (root AGENTS.md rule 1), so this part is labelled MODEL until checked.
+
+### 16.3 The rev limiter in the form (TJX's golden rule, RL1 to RL22)
+
+- The dash is a concept, so the rev indication comes from its own idea: the two edges of the drift lines are the rev light. Seven stages each fill from the tail end toward the car, so the fill converges on the car, and the car carries the gear as a roof roundel (RL1, RL20).
+- Four pictures (RL4): rest (thin unlit edges), build-up (green ×4, amber ×3), shift (both edges whole in `shift` with an ink core, steady, plus the roundel's rim), limiter (thin white edges with no glow, strobing at 10 Hz, rim off).
+- The shift is the brightest state (RL11): measured on the board at the 960×540 glance, the edge alone reads 4.5:1 in build-up, 7.3:1 at the shift and 5.4:1 on the limiter's lit frame.
+- Stage thresholds are fractions of the live `shift_rpm`; the limiter reads `on_limiter` from Signals (RL8, RL15). There is no red in the rev light; red is kept for a touched kerb.
+- This replaces the 15-LED bar of §15, so items 3, 5, 6 and 7 of REV-LIMITER-SPEC section 6.6 (the housing, LEDs 1 and 15, the lens glints, the LED glow) have no part left to act on. Items 1, 2, 4, 8 and 9 carry over to the code.
+
+### 16.4 Sibling uniqueness (DGM11)
+
+- `RackFocus` and the GT7 pair are race-dash housings with a rev strip; this dash has no housing and no strip.
+- `TeslaAdas` shows the road ahead with traffic from behind the car; this dash shows the car itself from above with the path behind it.
+- `SimInputTrace` and `SimPitWall` are trace panels; the angle trace of §15 is gone.

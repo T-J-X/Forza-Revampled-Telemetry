@@ -1,37 +1,68 @@
-# Drift Glass: the Penpot board (v3, "the judge's line")
+# Drift Glass: the Penpot board (v6, "the car is the hero")
 
-The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §15 into geometry. The board came before any code (CLUSTER_PROMPT "Penpot first"); where the board and this file differ, the board wins and this file is updated to match.
+The board is the Penpot page `07 · DriftGlass` (page `0642f537-df59-8061-8008-fdd49305139b`) in the master file (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`). It turns [`RESEARCH.md`](RESEARCH.md) §16 into geometry. The board comes before any code (CLUSTER_PROMPT step 2), and every later change starts here (TASK.md, "Review loop").
 
-The v2 board (smoked helmet visor, hexagon gear lozenge, light pipe, 180° fan) was rejected by TJX on 2026-11-29: "no do reesarch this design is too ai". Its boards stay on the page, renamed `REJECTED v2 …`, with the 2026-11-23 set above them (`superseded 2026-11-23 …`), as the record.
+History on the page, all kept and renamed:
+- v2 (visor, hexagon gear, 180° fan): rejected by TJX on 2026-11-29, "no do reesarch this design is too ai".
+- v3 ("the judge's line", tiles and a 15-LED bar, boards at y 6000): rejected by TJX on 2026-12-09 after the first build, "this kinda sucks", and "remmeber this giant slab, if you can make it not a slab and incorperate the drifiting car cheffs kisss".
+- v4 sketch (a semicircle angle gauge, board `b477b883-3ad1-8041-8009-11c46476df30`): rejected by TJX on 2026-12-09, "okay no this is some bs".
+- v5 (the first frameless car, one state, board `b477b883-3ad1-8041-8009-11c852bdd978` at y 13200): superseded by v6, which adds the rev-limiter law.
 
-All coordinates are 4K px on a 3840×2160 board. The cockpit anchor is (1920, 1835). The envelope is 1440×560 from (1200, 1515) to (2640, 2075); every part stays inside it.
+All coordinates are 4K px on a 3840×2160 board. The cockpit anchor is (1920, 1835). The envelope is 1440×560 from (1200, 1515) to (2640, 2075); every part stays inside it. The chase view uses the same layout through its own anchor and scale (`chase_anchor_x`, `chase_anchor_y`, `chase_cluster_scale`).
 
-## Boards
+## Boards (v6, at y 15600)
 
 | Board | ID | State |
 |---|---|---|
-| `DriftGlass_01_idle · v3` | `93a2be9b-27c0-8018-8009-04dafb23f56c` | Gear `N`, `0` km/h, all LEDs unlit, angle `0°` dimmed, the car still on the tarmac with no line, a flat trace, no card (no run yet). |
-| `DriftGlass_02_mid_cruise · v3` | `93a2be9b-27c0-8018-8009-04dafcb6d36a` | Gear `4`, `87` km/h, rpm below the first LED step, angle `2°` dimmed, a straight line one car wide, a quiet trace, the LAST / BEST card at rest. |
-| `DriftGlass_03_redline_strobe · v3` | `93a2be9b-27c0-8018-8009-04db00746e45` | Gear `3`, `112` km/h, the bar's lit frame: all 15 LEDs in `shift` (the outer pair steady), angle `0°` dimmed, a straight line. |
-| `DriftGlass_04_drift_braking · v3` | `93a2be9b-27c0-8018-8009-04db04f4edaf` | Gear `3`, `74` km/h, LEDs 2 and 14 green (first step), angle `−38°` in primary with `PEAK 41°`, the car rotated 38° nose-left against its curving body and wheelbase lines, full tyre smoke in the band, a kerb hatch at the band's edge, the BEST run's line as a faint ghost, the trace stepping down to the left-hand hold with the peak marked. |
-| `DriftGlass · signature v3 (the judge's line at 2×)` | `93a2be9b-27c0-8018-8009-04dc71d68c4c` | Six frames of the window at 2×: straight, entry 14°, hold 34° with ghost, transition, hold −41° with kerb, exit. |
-| `DriftGlass · motion v3` | `93a2be9b-27c0-8018-8009-04dd4618ede3` | The motion and hold rules per part (RESEARCH §12 and §15). |
+| `DriftGlass_01_idle · v6` | `fb841ab2-9a5e-8070-8009-11e713b6d1bf` | Gear `N` on the roof, `0` MPH, the car straight, two short tyre lines, no stage lit, angle `0°` dimmed. |
+| `DriftGlass_02_cruise · v6` | `fb841ab2-9a5e-8070-8009-11e715adea65` | Rest. Gear `4`, `63` MPH, no stage lit, angle `−2°` dimmed, a learned kerb 1.6 m away shown dim with no gap figure. |
+| `DriftGlass_03a_buildup · v6` | `fb841ab2-9a5e-8070-8009-11e71746665a` | Build-up. Stages 1 to 5 of 7 lit on both edges from the tail end toward the car, angle `−24°`, kerb gap `0.9 m` (amber). |
+| `DriftGlass_03b_shift · v6` | `fb841ab2-9a5e-8070-8009-11e71a0d4735` | Shift, steady. Both edges whole in `shift` with an ink core, the roof roundel's rim lit, angle `−31°`, gap `0.7 m`. |
+| `DriftGlass_03c_limiter · v6` | `fb841ab2-9a5e-8070-8009-11e71cd1a572` | Limiter, the strobe's lit frame. Both edges thin white with no glow, the roundel's rim off, angle `−35°`, gap `0.6 m`. |
+| `DriftGlass_04_drift_braking · v6` | `fb841ab2-9a5e-8070-8009-11e72052a784` | Gear `3`, `74` MPH, stages 1 to 3 lit, brake lamps on, angle `−38°` with `PEAK 41°`, gap `0.4 m` (orange). |
+
+Exports are in `mockups/DriftGlass/board/` (`v6_<state>.png`, the 1:1 crops `v6_<state>_crop.png`, and the sheets `v6_rev_states_sheet.png` and `v6_idle_drift_sheet.png`), with a copy in `D:\FH6\dashes\drift_glass\boards\`.
 
 ## Palette for the boards
 
-The palette comes from the car's brand at runtime; the boards use the default: `primary` `#2EE6FF` (live angle, drift-line edges), `caution` `#FFB020` (SPIN, over-rotation, kerb hatch), `shift` `#978DFC` (the bar at shift and limiter), stages `#2BE37A` / `#FFB020` / `#FF2D3A`, `ink` `#F4F7FB`. No gradients or glow except the LEDs' own emission.
+The palette comes from the car's brand at runtime; the boards use the default: `primary` `#2EE6FF` (live angle and its arc), `shift` `#978DFC` (the token; the edges and the roundel rim at the shift point), stages `#2BE37A` ×4 and `#FFB020` ×3, ink `#F4F7FB`, kerb red `#D7263D`, gap stages `#FFB020`, `#FF7A1A` and `#FF2D3A`. There is no red in the rev light: red is kept for a kerb that is touched.
 
-Type: Saira Condensed 800 (gear), Saira Condensed 600 (values, tabular), Titillium Web 600 caps (labels, letter spacing +3).
+Type: Saira Condensed 800 (gear, angle), Saira Condensed 700 (speed, tabular), Titillium Web 600 caps (labels).
 
-## Zones
+## Parts
+
+Local coordinates are relative to the anchor: board x = 1920 + x, board y = 1835 + y.
 
 | # | Part | Geometry (4K px) | Notes |
 |---|---|---|---|
-| Z1 | Shift-light bar | housing 1000×48 from (1420, 1520), radius 7; 15 LEDs on pitch 62 centred on X 1920 (centres x 1486 to 2354, y 1544), lens Ø22 in a Ø28 bezel | Blender: anodised housing, smoked lens caps. LED 1 = SPIN, LED 15 = over-rotation (caution, win over the shift stages). Steps fill outside-in in pairs from LED 2/14 to the centre LED 8. |
-| Z2 | Gear | Saira Condensed 800, size 300 (cap ≈ 210), centred on X 1920, baseline y 1812 | The one oversized figure. No frame. |
-| Z3a | ANGLE tile | x 1250 to 1670: label (Titillium 26, baseline 1628), 1 px rule at y 1640, value right-aligned to x 1670 (Saira Condensed 600, size 160, baseline 1790), `PEAK nn°` under it (size 30, baseline 1832) | Signed (left negative). Primary and full ink while sliding; 28% ink otherwise. |
-| Z3b | SPEED tile | x 2170 to 2590: label `KM/H` / `MPH` (the unit), rule, value right-aligned to 2590 | Tabular, 1-unit hysteresis. |
-| Z4 | The judge's line | window 580×210 from (1630, 1852), radius 10, the car's centre at (1920, 1918), travel up; scale 22 px per metre | Tarmac (ComfyUI, dim), the car (Blender, three key azimuths) rotated by β, body line edges in primary (1.5 px), wheelbase lines dashed ink, smoke tone in the band, kerb hatch, BEST ghost line, smoked cover glass frame. |
-| Z5 | Angle trace | 340×170 from (1250, 1872); scale labels R 90 / 0 / L 90 at x 1242 right-aligned; label `ANGLE · 6 s` at baseline 2068 | Right-hand slides up. 1.6 px ink line, peak tick. |
-| Z6 | Result card and the driver's name | x 2210 to 2600: the driver's name (`input.logo.custom_name`, set in the OSD; Titillium 22 caps, 50% ink, baseline 1865, added 2026-11-29 for TJX's rule that the custom name must be able to show), header row (PEAK, TIME, LEN, SCORE right-aligned at x 2330, 2420, 2510, 2600; baseline 1892), rule 2210 to 2600 at y 1902, LAST row (baseline 1958), BEST row (2018, 62% ink) | Saira Condensed 600 size 36 values, Titillium labels. The rows are empty until the first scored run; the name line shows for the OSD's "Logo shows: Both" (the 36 px logo zone beside the bar keeps the brand); with "Name" the logo zone itself shows the name, with "Brand" no name is drawn (the shared `LogoZone`, main cdfe6e3). |
-| Z7 | Logo zone | x 2436 to 2590, centred on the bar's line (y 1544), the mark right-aligned to x 2590 (the speed tile's edge); the wordmark Titillium 22 caps, 40% ink, baseline 1552 | The car's logo or brand name (`input.logo`), never a literal brand. |
+| D1 | The car | centre (0, −40); 80 px per metre; 4.5 × 1.9 m, so 360 × 152 px; turned by the body slip angle β | A flat stand-in on the board. The build uses a Blender render (top-down, three key azimuths), kept at or below 0.20 relative luminance because it is still on a straight. Brake lamps light with the brake. |
+| D2 | The drift lines | the path behind the car: 5.2 m on an arc of radius R (from yaw rate and speed), β easing in over the last 4 m; half-width (4.5·\|sin β\| + 1.9·\|cos β\|)/2 + 0.22 m; cut at local y 238 | A faint tone between the edges while sliding (ink at 0.035), a dashed wheelbase line (ink at 0.22), and the BEST run's line as a ghost (ink at 0.14). No frame, no tarmac tile. |
+| D3 | The rev light | the two edges of D2, 7 stages each, lit from the tail end toward the car | Unlit: 2.5 px ink at 0.26. Build-up: 9 px core with an 18 px glow at 0.30. Shift: 13 px `shift` with a 6 px ink core and a 26 px glow at 0.45, steady. Limiter: 6 px white with no glow, strobing at 10 Hz, lit on its first frame. Stage thresholds are fractions of the live `shift_rpm` (Signals), so nothing sits at a fixed numeral (RL15). |
+| D4 | The gear | a roof roundel, radius 64, at the car's centre; Saira Condensed 800, size 120, baseline local y 2, always upright | The car carries its gear the way a race car carries its roof number. The rim is ink at 0.22 at rest, lit in `shift` at the shift point, and off on the limiter (RL20: the fill lands on the car, the steady cue is at the gear, and the strobe sits beside it, so no gear pulse is drawn). |
+| D5 | The angle | a dashed travel line straight up from the car with an arrow (ink at 0.40 and 0.42); an arc at radius 245 from the travel line to the nose in `primary`, 5 px; a nose tick from radius 196 to 272; a peak tick from 232 to 260 in ink | Shown from 8° of slip. |
+| D6 | The angle figure | right-aligned to local x 690, baseline 40, size 230; `PEAK nn°` under it, Titillium 30 at 0.60, baseline 92 | Signed (left negative). `primary` from 8° of slip, ink at 0.55 below it. |
+| D7 | The speed | left-aligned to local x −690, baseline 40, size 200; unit Titillium 24 at 0.44, baseline 88 | Tabular, 1-unit hysteresis. |
+| D8 | The learned kerb | a strip 0.55 m wide beside the path, red and ink blocks about 0.65 m long, at the gap from the rear outer corner | A MODEL: the dash learns where kerbs are from the four rumble-strip flags and world position, and shows the strip only where a wheel has touched before. Beyond 1.0 m the strip is at 45% and no gap figure shows. |
+| D9 | The kerb gap | a dimension line from the car's rear outer corner to the kerb's edge with a dot at the corner, and the figure beside it, Titillium 30 | Amber from 1.0 m, orange from 0.7 m, red under 0.4 m. A wheel on the kerb (live flag) lights that wheel's corner red. |
+| D10 | LAST / BEST | right-aligned to local x 690, baseline 225, Titillium 24 at 0.55 | The last and best run scores. |
+| D11 | Logo zone | right-aligned to local x 690, baseline −280, Titillium 22 at 0.40 | The car's logo or brand name, or the driver's name (`input.logo`), never a literal brand. |
+
+## Measured on the board exports (visual-review, 2026-12-09)
+
+| Check | Result |
+|---|---|
+| Gear at the 960×540 glance (needs 7:1) | 14.2:1 to 15.1:1 in every state |
+| Speed (needs 4.5:1) | 17.7:1 to 18.4:1 |
+| Angle (needs 4.5:1) | 13.5:1 while sliding, 5.6:1 dimmed at rest |
+| Rev edge alone, rest | nothing lit |
+| Rev edge alone, build-up (5 of 7) | 4.5:1, bright level 0.175 |
+| Rev edge alone, shift | 7.3:1, bright level 0.318: the brightest the rev light shows (RL11) |
+| Rev edge alone, limiter lit frame | 5.4:1, bright level 0.223 |
+| Static parts (01, 02, 03b, 04) | the car body 0.179 (max 0.198), the logo 0.124; every part that is not a digit is at or under 0.20 |
+| Colour-vision views of 03b | in the luminance-only view the shift still reads by the edges' width and glow and the roundel's rim |
+
+## Still to draw or decide
+
+- A chase-cam composite over a real FH6 chase screenshot (none is on disk yet).
+- RL13 asks for a strobe strip at most 42 px tall. The strobing parts here are two 6 px lines about 300 px long; the flash audit on the build's limiter hold decides whether their area passes.
+- The stand-in car becomes a Blender render; the board's proportions hold.
