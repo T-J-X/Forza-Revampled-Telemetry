@@ -56,3 +56,17 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxClassic --st
   - The sky is dim at rest where the real one is bright (OLED static cap).
   - Static numerals are dim, lit near the needle.
   - Red is the default palette (DESIGN_BAR §2).
+- **Round v2 (2026-12-09, after orch-reviewers' v1 review; board files in the dash's D: folder under boards/v2):** drawn offline (headless Chrome, generator copy `gen_v2.mjs.txt`). It goes on the Penpot page once it passes. `sheet_v2.png` sets v2 beside ref 02 and v1.
+  - **The real Classic's light (ref 02):**
+    - The needles are glowing light-blades with a hot core.
+    - The sectors are luminous wedges, with an afterglow that decays behind the blade.
+    - The red limit sector is a lit band.
+    - The tubes get a stand-in glass lens: a gradient lip, a prismatic edge and glare.
+    - The sky is edge-less radial light, with no band.
+  - **Own idea:** the instrument's light follows rpm (level 0.40 + 0.60 × rpm / 8,700; 0.46 at idle).
+  - **Upshift bar:** a thin red strip above the speed. It is dark below 82 %, then a steady ramp, with a 2 Hz strobe only at the limiter. It is never green.
+  - **Gear:** the idle N reads 15.4:1. The gear column is now the real R N D with a large engaged letter. The M tag beside the gear and the R/N/M column are gone, to keep it apart from TrackPace; M is a small chip.
+  - **Brand zone:** the placeholder is gone. The zone is kept and is empty on the board.
+  - **Motion notes:** a fifth board, `05_motion_notes`, draws the afterglow, the light level and the strip outside the envelope.
+  - **Gates:** gear at least 15.4:1, every other readout at least 6.1:1, static p95 0.159 with the readouts masked.
+  - **Open for Blender:** the real lens and the rendered dial plate. The separation from TrackPace is only partly settled, since both have a centre speed over a large gear.
