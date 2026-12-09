@@ -81,3 +81,21 @@ The Project Lead relayed TJX's "everything stop" at about 09:40 UTC, and the wor
 
   The dash's own share is −0.135 ms p50, within noise of 0.
 - **Final render (plate v3):** GPU 0.147 to 0.340 ms per state, sequence p99 0.337 ms. Renders and reports are in `D:\FH6\dashes\gt7_cockpit_pro\renders\final_f6210d24\`.
+
+### 2026-12-09 · Closing review
+- **Cold reviewer** (seed 8823):
+  - It noticed the speed and gear first.
+  - It did not recognise the target ("Don't know").
+  - The blind read was right on all 8 frames.
+- **Fixed** (`16c3e32e`, `0da65d6c`):
+  - The run timer drops a run that rises faster than 3 g. A rewind read "0–60 mph 0.17 s".
+  - The g and hp units and the run timer use the static ink.
+  - The alert halo comes from one steady floor source at bloom 0.3. Stray light outside the envelope + 40 px fell from 23,440 px (h1) and 4,312 px (03) to 0.
+  - Goldens r12 rewritten on lavapipe (`958d3262`).
+- **Reported:**
+  - no bespoke ComfyUI asset in use (line 32);
+  - the shared-code copies (KPR3);
+  - the dish's flat reflection (AHP4 / OOP3);
+  - the 93% stage changes by hue only (DGM8);
+  - the faint pod keyline.
+- HANDOVER.md written.

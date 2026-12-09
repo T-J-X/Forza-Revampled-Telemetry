@@ -83,19 +83,16 @@ The values of AGENTS.md "Done means", asserted without a GPU.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
 
-## Where it stands (2026-12-09, about 12:10 UTC)
+## Where it stands (2026-12-09, about 14:00 UTC)
 - Done:
-  - Shared rev-limiter signals adopted (`1023e6b3`).
-  - Plate v2 (`f2c70d31`).
-  - GPU fix: 0.341 ms worst state (`42d2cfbc`).
-  - Flash audit of both held holds passes.
-- Waiting on Tools · Blender: the rim lip in key -160 (cap 0.20). Then send the new plate to Tools · Asset check.
-- Queued: `dash_gates`.
-- Next:
-  - TELEMETRY_USAGE_MATRIX row.
-  - Direction check through Orchestrator · Motorsport.
-  - Lavapipe goldens, written and checked twice.
+  - Plate v3 passed the asset check.
+  - Goldens r12 on lavapipe, byte-identical (`958d3262`).
   - Live bench, active and parked.
-  - OSD and logo.
-  - Product page, HANDOVER, closing checklist, then the six-lead panel.
-  - Merge (rule 16).
+  - dash_gates 10/10 and the matrix row.
+  - The closing review: visual review V1–V26, the four audit skills, design critique, accessibility review and rust-review. Fixes are in `16c3e32e` and `0da65d6c`: the run timer's 3 g gate, the static units and timer, the halo kept inside the envelope.
+  - `HANDOVER.md` written.
+- Open:
+  - **Line 32:** no bespoke ComfyUI asset in use. Asked the Project Lead whether to add a ComfyUI forged carbon to the plate (about +2 h) or report it.
+  - The direction-check answer from orch-motorsport.
+  - `READY FOR GATE`, then the six-lead panel. `review_panel_gate` stays red until the panel is recorded.
+  - Merge (rule 16) and PR #121 (rule 17).
