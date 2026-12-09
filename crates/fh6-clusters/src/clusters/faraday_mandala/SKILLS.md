@@ -41,7 +41,7 @@ From the branch's `RESEARCH.md` §5 and the brief; the kit guide is [docs/kit/RE
 ## Penpot
 
 - Page `07 · FaradayMandala` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page ID not recorded.
-- Boards recorded in the branch's `README.md`: cockpit 01_idle `65dba100-933b-8017-8009-03d1c9cd86a6`, 02_mid_cruise `65dba100-933b-8017-8009-03d21cbcd26f`, 03_redline_strobe `93a2be9b-27c0-8018-8009-04d2fcfde31a`, 04_drift_braking `93a2be9b-27c0-8018-8009-04d31015e0d9`, notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`.
+- Boards: the current ids are in `README.md` (v16 with the v17 markup since 2026-12-09). The first boards recorded there were: cockpit 01_idle `65dba100-933b-8017-8009-03d1c9cd86a6`, 02_mid_cruise `65dba100-933b-8017-8009-03d21cbcd26f`, 03_redline_strobe `93a2be9b-27c0-8018-8009-04d2fcfde31a`, 04_drift_braking `93a2be9b-27c0-8018-8009-04d31015e0d9`, notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`.
 - Export boards to `D:\FH6\dashes\faraday_mandala\boards\` (empty on 2026-12-01).
 
 ## Review commands

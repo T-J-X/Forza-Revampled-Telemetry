@@ -20,7 +20,7 @@
 //!   near black under a clear coat that carries the key's catchlight. The cluster draws the lit
 //!   ones on top.
 //! - **The pods (board v14):** two brushed gunmetal pods fused to the dish by short necks, left
-//!   and right, each holding a smoked-glass window in a polished chrome bezel; the cluster writes
+//!   and right, each holding a piano-black glass window in a polished gunmetal bezel; the cluster writes
 //!   the rpm (left) and the speed (right) into the windows.
 //!
 //! **The diffuser's grain (ComfyUI, then Blender):** [`OPAL_ETCH`], an SDXL macro of acid-etched
@@ -33,8 +33,9 @@
 //!
 //! The diffuser was a ComfyUI frost (2026-11-29) until the direction-check panel (2026-12-01):
 //! its tile showed a seam cross and fabric-like folds at 1:1, and SDXL is for organic surfaces
-//! (the `comfyui-hero-textures` skill), not a uniform grain, so the frost is procedural now. Its
-//! masters stay in the Drive folder as the record.
+//! (the `comfyui-hero-textures` skill), not a uniform grain; the procedural opal that replaced
+//! it gave way in turn to the ComfyUI etch above (v16). The frost's masters stay in the Drive
+//! folder as the record.
 //!
 //! **Hardware (Blender, Cycles):** one plate at the three key azimuths of [`SWING`], ortho at
 //! [`MASTER_SCALE`] px per 4K px, box-filtered to 1:1: `hardware_0.png` (−135°), `hardware_1.png`
@@ -117,13 +118,21 @@ const BEZEL_ROUGH: f32 = 0.2;
 /// screw head (closing review v14e, cold reviewer); at 0.16 it still drew a streak, so the coat
 /// spreads it into a dome glint (closing panel v14f, E1).
 const LENS_COAT_ROUGH: f32 = 0.35;
-/// The windows' etched anti-glare finish (roughness of the base and of the coat).
-const WINDOW_ROUGH: f32 = 0.45;
+/// The windows' cover glass: piano black under a near-mirror coat, so the overhead strip lies on
+/// it as one soft reflection band and the window reads as glass (v16d panel: at 0.45 the window
+/// was an even grey that the cluster had to paint black).
+const WINDOW_ROUGH: f32 = 0.12;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
 pub const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 /// The necks' brushed finish: a lower roughness and a full grain, so the grain reads as streaks
 /// that turn with the light, not an even grey (closing panel v14f, M1 and M3).
 const NECK_ROUGH: f32 = 0.2;
+/// The necks' and the pods' thickness and edge bevel (px): a chamfer wide enough to carry a catch
+/// line on the key side and to step down into a contact shadow at the channel and the pod (v16d
+/// panel: 1.5 px with a 0.6 px bevel read as knife edges).
+const NECK_T: f32 = 2.2;
+const NECK_BEVEL: f32 = 1.4;
+const POD_BEVEL: f32 = 1.6;
 /// The joint where each neck meets the channel's outer wall: a dark gap this wide (px), so the
 /// neck reads as a part seated against the dish, not a bar painted under it (closing panel v14f).
 const NECK_JOINT_W: f32 = 3.0;
@@ -161,8 +170,8 @@ const OPAL_AT: f32 = 0.25;
 /// What one deviation of the neutral macro does to the diffuser: roughness, colour (relative)
 /// and the bump's strength and distance (local px).
 const OPAL_ROUGH_SD: f32 = 0.25;
-const OPAL_COLOR_SD: f32 = 0.6;
-const OPAL_BUMP: (f32, f32) = (0.5, 0.6);
+const OPAL_COLOR_SD: f32 = 1.0;
+const OPAL_BUMP: (f32, f32) = (1.0, 0.8);
 
 /// bpy added to the hero script before it builds the scene: the textured opal, which the hero
 /// cookbook has no builder for. It uses the hero script's helpers (`principled`, `coords`, `M`,
@@ -232,7 +241,7 @@ const HERO_ANCHOR: &str = "sc = reset()\nfor d in P['materials']:";
 
 /// Linear colours: the diffuser's milky opal (dark, so the static ring stays far below the
 /// static cap) and the smoked lenses (near black, as the board's unlit #16181C).
-const OPAL: [f32; 3] = [0.016, 0.0155, 0.015];
+const OPAL: [f32; 3] = [0.026, 0.0255, 0.025];
 const SMOKED: [f32; 3] = [0.008, 0.008, 0.009];
 const _: () = assert!(0.2126 * SMOKED[0] + 0.7152 * SMOKED[1] + 0.0722 * SMOKED[2] < 0.01);
 /// The rig's power over the plate: the static hardware stays dark under the live light.
@@ -243,7 +252,8 @@ const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.03);
 /// A low, broad softbox across the grain of the spun parts (closing panel, 2026-12-08: the spun
 /// channel and lip top read as one even grey): azimuth from the key, elevation (degrees), size
 /// as a share of the span, power before [`PLATE_LIGHT`]; and a faint studio HDRI back.
-const GRAIN_SOFT: (f32, f32, f32, f32) = (70.0, 28.0, 0.5, 0.5);
+/// v17: smaller and stronger, so the spun grain shows one bright cross-grain streak (v16d panel, M3).
+const GRAIN_SOFT: (f32, f32, f32, f32) = (70.0, 22.0, 0.25, 1.2);
 const PLATE_HDRI: f32 = 0.03;
 /// The brightness limit the build checks the runtime files against: the 95th percentile of
 /// relative luminance over the covered pixels (static parts stay under the 20% burn-in cap).
@@ -281,7 +291,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
     rows.push(format!(
-        "| (no runtime file: rendered into the diffuser) | etched-glass grain (a patch, not tiled) | {s}x{s} | master | comfyui:faraday_mandala::OPAL_ETCH (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, straight through 4x-UltraSharp, no seam repaint) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the opal diffuser's roughness, colour and bump (one tile per {OPAL_TILE} local px, the dish at {OPAL_AT} of the tile, so the ring stays in one quadrant, clear of the patch's centre lines and edges). Master `comfyui/{file}` |",
+        "| (no runtime file: rendered into the diffuser) | etched-glass grain (a patch, not tiled) | {s}x{s} | master | comfyui:faraday_mandala::OPAL_ETCH (SDXL base 1.0 + refiner 1.0 (both installed on the PC, so both ran), 1024², dpmpp_2m karras, straight through 4x-UltraSharp, no seam repaint) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp upscaler (CC BY-NC-SA 4.0, non-commercial; kept by TJX 2026-12-09, not for resale); MIT (asset-forge) | the opal diffuser's roughness, colour and bump (one tile per {OPAL_TILE} local px, the dish at {OPAL_AT} of the tile, so the ring stays in one quadrant, clear of the patch's centre lines and edges). Master `comfyui/{file}` |",
         s = TEXTURE_SIZE,
         seed = OPAL_ETCH.seed,
         prompt = squash(OPAL_ETCH.prompt),
@@ -313,7 +323,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a brushed gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
+            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a spun gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
             lip = METAL_R + LIP_W,
             b0 = BAND.0,
             b1 = BAND.1,
@@ -481,8 +491,8 @@ fn hardware_scene(texture: &Path) -> Scene {
             &format!("neck_{side}"),
             Outline::rrect(sx * NECK[0], 0.0, NECK[1], NECK[2], NECK[3], 6),
             0.0,
-            1.5,
-            0.6,
+            NECK_T,
+            NECK_BEVEL,
             gunmetal().rough(NECK_ROUGH).set("grain", 1.0).named("fm_neck"),
         ));
         s.add(Part::extrude(
@@ -495,7 +505,7 @@ fn hardware_scene(texture: &Path) -> Scene {
                 NECK_JOINT_W * 0.5,
                 4,
             ),
-            1.5,
+            NECK_T,
             0.2,
             0.0,
             mat::matte(JOINT).named("fm_neck_joint"),
@@ -505,8 +515,8 @@ fn hardware_scene(texture: &Path) -> Scene {
             Outline::rrect(sx * POD[0], 0.0, POD[1], POD[2], POD[3], 10),
             0.0,
             POD_T,
-            1.0,
-            gunmetal().named("fm_pod"),
+            POD_BEVEL,
+            gunmetal().rough(NECK_ROUGH).set("grain", 1.0).named("fm_pod"),
         ));
         s.add(Part::extrude(
             &format!("bezel_{side}"),

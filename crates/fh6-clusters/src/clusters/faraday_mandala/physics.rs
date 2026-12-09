@@ -102,12 +102,12 @@ pub(super) fn cylinders(packet: i32, setting: Option<u32>) -> u32 {
     }
 }
 
-/// True when [`cylinders`] gives the car's count (the packet) or the user's (the setting), not
-/// the default: only then may the dash show the count as a fact.
+/// True when the user set the count (the OSD setting): only then may the dash show the count as a
+/// fact. The packet's count (bytes 228..231) still drives the wavelength, but it is not yet checked
+/// against the real game, so it is never printed (v16d panel, S1).
 #[must_use]
-pub(super) fn cylinders_known(packet: i32, setting: Option<u32>) -> bool {
-    let valid = |n: u32| (1..=MAX_CYLINDERS).contains(&n);
-    u32::try_from(packet).is_ok_and(valid) || setting.is_some_and(valid)
+pub(super) fn cylinders_known(_packet: i32, setting: Option<u32>) -> bool {
+    setting.is_some_and(|n| (1..=MAX_CYLINDERS).contains(&n))
 }
 
 /// Idea M3, the camera zoom: px per mm such that the wavelength at the car's `max_rpm` is
@@ -363,13 +363,17 @@ mod tests {
     }
 
     #[test]
-    fn the_count_is_known_only_from_the_packet_or_the_setting() {
+    fn the_count_is_known_only_from_the_setting() {
         assert!(!cylinders_known(0, None), "the default is not the engine");
-        assert!(cylinders_known(6, None));
+        assert!(
+            !cylinders_known(6, None),
+            "the packet's count is not printed until checked"
+        );
         assert!(cylinders_known(0, Some(8)));
         assert!(!cylinders_known(-3, Some(40)));
         assert!(!cylinders_known(17, None));
-        assert!(cylinders_known(16, None));
+        assert!(!cylinders_known(16, None));
+        assert!(cylinders_known(16, Some(16)));
     }
 
     #[test]
@@ -527,11 +531,12 @@ mod tests {
     fn preflight_engines_each_climb_to_the_cap() {
         // DGM11: the engines the dash meets, as the packet and the OSD setting give them. A
         // rotary sends no count (RESEARCH.md §7), so its owner sets 4 (two rotors fire like a
-        // four-cylinder four-stroke); an EV sends 0 and falls back to the default, not shown.
+        // four-cylinder four-stroke); an EV sends 0 and falls back to the default. Only a
+        // count the user set is shown (the packet's is not checked against the game yet).
         for (name, packet, setting, idle, max, want_cyl, known) in [
-            ("4-cyl", 4, None, 800.0, 7000.0, 4, true),
-            ("V8", 8, None, 700.0, 7500.0, 8, true),
-            ("V12", 12, None, 750.0, 9000.0, 12, true),
+            ("4-cyl", 4, None, 800.0, 7000.0, 4, false),
+            ("V8", 8, None, 700.0, 7500.0, 8, false),
+            ("V12", 12, None, 750.0, 9000.0, 12, false),
             ("2-rotor", 0, Some(4), 900.0, 9000.0, 4, true),
             ("EV", 0, None, 300.0, 16_000.0, DEFAULT_CYLINDERS, false),
         ] {

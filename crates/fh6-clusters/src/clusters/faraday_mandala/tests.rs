@@ -611,7 +611,7 @@ fn the_shift_lamps_are_the_brightest_the_ring_shows() {
         d.step(&mut c, &revs(rpm), 1.0 / 60.0);
         assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
         for l in (0..LAMPS).filter_map(|l| c.lamp_light(l, &pal)) {
-            let stops = lamp_stops(l, ink, false);
+            let stops = lamp_stops(l, ink, false, build_cap(&pal));
             for (m, s) in most.iter_mut().zip(stops) {
                 *m = m.max(s.luminance());
             }
@@ -625,7 +625,7 @@ fn the_shift_lamps_are_the_brightest_the_ring_shows() {
     let Some(light) = c.lamp_light(0, &pal) else {
         panic!("a shift lamp is dark");
     };
-    let shift = lamp_stops(light, ink, true);
+    let shift = lamp_stops(light, ink, true, build_cap(&pal));
     for (part, (s, m)) in ["core", "mid", "dome edge"].iter().zip(shift.iter().zip(most)) {
         assert!(s.luminance() >= m, "{part} {} under the build-up's {m}", s.luminance());
     }

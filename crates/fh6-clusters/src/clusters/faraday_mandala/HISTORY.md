@@ -60,3 +60,15 @@ The v15 closing panel confirmed 54 grouped findings (`HANDOVER.md`, `## Third cl
 
 ### 2026-12-09 · v16b and v16c: the upshift and the band levels
 The v16 render showed two faults. The dish went dark through the upshift, and a lit build-up lamp tied with the band at the glance (0.244 each in state 04). v16b started the regrowth front half its width inside the rim, over 0.2 s, and set the band to 0.42 in build-up and 0.34 from the shift. The crown's spun grain now turns round the dish centre. v16b lit frames 45–47, but 43–44 stayed flat. A frame-by-frame trace through the review telemetry found the cause: the flip scaled the waves' height through 0. v16c slips every wave's phase by half a wave instead, so the pattern turns into its negative at full height (RESEARCH §9, build departure). Board note first both times. The goldens were rewritten on WSL lavapipe for v16b and are unchanged by v16c. `ValkyrieLmp1` fails the full golden run on `main`'s code (reported).
+
+### 2026-12-09 · v16d, the v16d closing review and panel, fix round 7 (v17)
+v16d starts the regrowth front at 0.55 of the metal's radius, so no frame of the upshift falls under half the lit share it had before the change (frame 44: 50.5% against 37.5%). The v16d closing review (`22edee6a`) had the cold reviewer read 8 of 8 glance frames right. The goldens were written and checked twice on WSL lavapipe (log `goldens16.log`, kept on D:). The six-lead panel and its checker (`02ce095f`) held the dash for fix round 7, on 13 visible gaps. The lit lamps sat under the speed at the glance, and the opal diffuser could not be named. The necks, pods and spun parts read flat, and the windows were grey under painted black. The limiter red washed to salmon, the label grammar differed between the two pods, and there were stray contour fragments round the gear. Fix round 7 (v17) went to the board first: notes, plus red markup on the v16 boards, exported to D:. The code changes follow:
+- a saturated lamp body with a small hot core;
+- build-up lamps held just under the shift colour's own luminance;
+- digits stepped down to 0.5 while a lamp is lit;
+- the band's hot middle keeps its hue;
+- "RPM" inline after the rpm digits;
+- the still zone's ease spans a wavelength;
+- the packet's cylinder count no longer printed.
+
+The plate also changes: bevelled necks and pods with the necks' grain, piano-black windows, a lighter opal with a stronger etch, and a smaller, stronger grain softbox. The record fixes (RESEARCH departures 22–24, `optics.md`, the handover's requests and notes, README boards, ledger licence) go into the same round.

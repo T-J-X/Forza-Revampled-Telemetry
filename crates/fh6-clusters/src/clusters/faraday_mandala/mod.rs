@@ -178,8 +178,13 @@ const _: () = assert!(SHIFT_BAND < BUILD_BAND && BUILD_BAND < 1.0);
 /// The shift and limiter states' lamp light (luminance its core is lifted to): above every
 /// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
 const LAMP_SHIFT_LUMA: f32 = 0.7;
-/// The most luminance a build-up lamp's light may have, under the shift red's (RL11).
-const LAMP_BUILD_LUMA: f32 = 0.2;
+/// The most luminance a build-up lamp's light may have, under the shift lamps' (RL11). At 0.2 the
+/// lit lamps fell under the speed at the glance (v16d panel, D1 and U1).
+const LAMP_BUILD_LUMA: f32 = 0.45;
+/// While a lamp is lit, the speed and rpm digits step down to this share of their light, as the
+/// band and the key already do, so the lamp row (rank 1) leads them at the glance; at 0.5 the speed
+/// still stands about 5:1 at the blur gate (v16d panel, D1 and U1).
+const READOUT_UNDER_LAMPS: f32 = 0.5;
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
@@ -542,7 +547,9 @@ impl FaradayMandala {
         // pattern stands first at the rim and its front runs in to the still zone.
         let (still, ease) = match self.change.still_radius(g.metal_r) {
             Some(r) if r > g.still_r => (r, FRONT_W),
-            _ => (g.still_r, g.still_w),
+            // The ease spans at least one wavelength, so no part of a contour survives just
+            // outside the still zone as a stray fragment (v16d panel, S12).
+            _ => (g.still_r, (TAU / self.k.max(1e-3)).clamp(g.still_w, 2.0 * g.still_w)),
         };
         waves = waves.still(still, ease);
         metal.standing = waves;
@@ -830,14 +837,14 @@ impl FaradayMandala {
         let c = at_luminance(self.band_color(pal), level);
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
-            Self::draw_lit_arc(p, g, pal, c, lit);
+            Self::draw_lit_arc(p, g, c, lit);
         });
     }
 
     /// The lit arc of the band in colour `c` over `lit` of the rev arc: its body with a soft glow
     /// round it (sigma 0.3 of the band's width, about 5 px), its hot core,
     /// and both ends feathered.
-    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Color, lit: f32) {
+    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, lit: f32) {
         let sweep = g.arc_sweep * lit;
         // Both ends feather over `FEATHER_DEG` in three steps, as a lamp leaks into its neighbour
         // under the diffuser: the start at 0 rpm too, so the arc never starts on a hard cut
@@ -871,7 +878,9 @@ impl FaradayMandala {
         // ink, falling off to its walls (closing panel v14f: a hard core stripe over a flat body).
         let outer = g.band_r + g.band_w * 0.5;
         let inner = g.band_r - g.band_w * 0.5;
-        let hot = c.lerp(pal.roles.ink, 0.15).intensity(1.3);
+        // The middle keeps the band's hue: lerping it towards the ink washed the shift orange to
+        // salmon (v16d panel, D10).
+        let hot = c.intensity(1.3);
         p.fill(
             &arc,
             Gradient::radial(g.dish, outer)
@@ -936,7 +945,7 @@ impl FaradayMandala {
             p.set_blend(BlendMode::Add);
             for i in 0..LAMPS {
                 if let Some(c) = self.lamp_light(i, pal) {
-                    let [core, mid, dome, spill] = lamp_stops(c, pal.roles.ink, shift);
+                    let [core, mid, dome, spill] = lamp_stops(c, pal.roles.ink, shift, build_cap(pal));
                     let at = g.dish + hardware::lamp_centre(i);
                     let edge = g.lamp_r / reach;
                     p.fill(
@@ -966,8 +975,14 @@ impl FaradayMandala {
             );
         }
         self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
+        let lamps_lit = self.at_shift() || self.lights.level() > 0.0;
+        let live_ink = if lamps_lit {
+            roles.ink.intensity(READOUT_UNDER_LAMPS)
+        } else {
+            roles.ink
+        };
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
-            .paint(roles.ink)
+            .paint(live_ink)
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         // The unit is right-aligned at the window's inner edge on the digits' baseline, and the
@@ -995,25 +1010,33 @@ impl FaradayMandala {
             cap: g.rpm_cap,
             ..digits
         };
+        // "RPM" sits after the digits on their line, as the speed's unit does (v16d panel, D14):
+        // right-aligned at the digits' old right edge, the digits ending `UNIT_GAP` left of it.
         let shown = self.rpm_shown;
-        p.number(g.rpm, shown, if shown >= 10_000 { 5 } else { 4 }, &rpm, None);
-        // The response line: "RPM", then "<Hz> Hz · <n> CYL", the dish's own drive (live data,
-        // so live ink), only when the count is the car's (the packet) or the user's (the setting).
-        // With the default count the Hz would only restate the revs (rpm / 60 for four
-        // cylinders), so only "RPM" shows. Tabular cells, no allocation.
+        let rpm_unit = p.text(vec2(g.rpm.x, g.rpm.y + (g.rpm_cap - UNIT_CAP) * 0.5), "RPM", &label);
+        p.number(
+            vec2(rpm_unit.min.x - UNIT_GAP, g.rpm.y),
+            shown,
+            if shown >= 10_000 { 5 } else { 4 },
+            &rpm,
+            None,
+        );
+        // The response line under the rpm: "<Hz> Hz · <n> CYL", the dish's own drive (live data,
+        // so live ink), only when the count is the user's (the setting; the packet's count is not
+        // yet checked against the game, v16d panel S1). With the default count the Hz would only
+        // restate the revs (rpm / 60 for four cylinders), so nothing shows. Tabular cells, no
+        // allocation.
         let words = TextStyle::new(self.faces.label, g.label_cap)
             .paint(ink)
             .align(Align::Left, VAlign::CapMiddle);
         // Left out at hood scale, where it falls under the 17.7 px floor (finding 53).
-        let after = (self.view != View::Hood).then(|| p.text(g.response, "RPM", &words));
-        if let (Some(after), true) = (after, self.cylinders_known) {
+        if self.view != View::Hood && self.cylinders_known {
             let live = TextStyle {
                 paint: roles.ink.intensity(RESPONSE_LEVEL).into(),
                 ..words
             }
             .tabular();
             let gap = g.label_cap * 0.3;
-            let dot = p.text(vec2(after.max.x + gap, g.response.y), "·", &words);
             let hz = self.hz_held.round().clamp(0.0, 9999.0) as i64;
             let hz_cells = if hz >= 1000 {
                 4
@@ -1022,7 +1045,7 @@ impl FaradayMandala {
             } else {
                 2
             };
-            let num = p.number(vec2(dot.max.x + gap, g.response.y), hz, hz_cells, &live, None);
+            let num = p.number(g.response, hz, hz_cells, &live, None);
             let unit = p.text(vec2(num.max.x + gap, g.response.y), "Hz ·", &words);
             let n = i64::from(self.cylinders);
             let cyl = p.number(
@@ -1155,15 +1178,25 @@ fn at_luminance(c: Color, target: f32) -> Color {
 /// edge and the spill's transparent end (RL3). A build-up lamp is held under the shift lamps'
 /// light: a green light has three times a red one's luminance, so unheld the last green outshines
 /// the shift at a glance (RL11); the shift (`shift`) keeps its saturated colour and the higher lift.
-fn lamp_stops(c: Color, ink: Color, shift: bool) -> [Color; 4] {
+fn lamp_stops(c: Color, ink: Color, shift: bool, build_cap: f32) -> [Color; 4] {
     let luma = if shift { LAMP_SHIFT_LUMA } else { LAMP_MIN_LUMA };
-    let c = if shift { c } else { hold_under(c, LAMP_BUILD_LUMA) };
+    let c = if shift { c } else { hold_under(c, build_cap) };
     [
         lift(c.lerp(ink, 0.35), ink, luma),
-        lift(c, ink, luma * 0.8),
-        c.intensity(0.55),
+        // The body keeps the LED's saturated colour; only the small core runs hot towards white
+        // (v16d panel, D10: a lifted body read pink-white and mint).
+        c,
+        c.intensity(0.7),
         c.fade(0.0),
     ]
+}
+
+/// The most luminance a build-up lamp's saturated body may have: `LAMP_BUILD_LUMA`, and never
+/// more than the shift colour's own, so the shift lamps stay the brightest (RL11) while both keep
+/// their hue.
+fn build_cap(pal: &Palette) -> f32 {
+    // Just under, so float rounding never lifts a build-up lamp over the shift.
+    LAMP_BUILD_LUMA.min(pal.shift.luminance() * 0.98)
 }
 
 /// `c` dimmed (its hue kept) so its luminance is at most `top`.

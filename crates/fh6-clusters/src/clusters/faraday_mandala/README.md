@@ -5,17 +5,21 @@ Catalog row 73 · `ClusterTheme::FaradayMandala` (config value `"FaradayMandala"
 A dish of liquid metal shaken by the engine: the revs set the wavelength of its Faraday standing waves through the capillary-gravity dispersion of a 5 mm galinstan layer, the throttle sets how steeply they stand, and the rev ring is the ring of lamps that lights the metal, so the pattern shows as contours of light on black. Research: [RESEARCH.md](RESEARCH.md). Physics: `physics.rs`. Rendered hardware: `hardware.rs`.
 
 ## Design board
-Penpot master file "FH6 WheelDash v2 — Design System" (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`), page `07 · FaradayMandala` (`65dba100-933b-8017-8009-03d1c9ad1b9b`). The current boards are v14.1 (fix round 4, 2026-12-08: the gear in the dish's still zone, the lamps on a crown over the dish, the rpm and the speed in two pods); the older boards above them on the page are kept as history.
+Penpot master file "FH6 WheelDash v2 — Design System" (`e7ca6b81-c0d3-8029-8008-fd87488aab8f`), page `07 · FaradayMandala` (`65dba100-933b-8017-8009-03d1c9ad1b9b`). The current boards are v16 with the v17 markup (fix rounds 6 and 7, 2026-12-09: the v16 renders, with the v17 changes marked in red on 02 and 03 and listed on the notes board); the v14.1 boards (fix round 4, 2026-12-08: the gear in the dish's still zone, the lamps on a crown over the dish, the rpm and the speed in two pods) and the older boards are kept as history.
 
 | Board | ID |
 |---|---|
+| cockpit · 01_idle (v16, v17 markup) | `fb841ab2-9a5e-8070-8009-12258a587af3` |
+| cockpit · 02_mid_cruise (v16, v17 markup) | `fb841ab2-9a5e-8070-8009-12258a68f4e8` |
+| cockpit · 03_redline_strobe (v16, v17 markup) | `fb841ab2-9a5e-8070-8009-12258a7884ff` |
+| cockpit · 04_drift_braking (v16, v17 markup) | `fb841ab2-9a5e-8070-8009-12258a89efb4` |
 | cockpit · 01_idle (v14.1) | `542f67cd-31f9-803a-8009-1152e842be58` |
 | cockpit · 02_mid_cruise (v14.1) | `542f67cd-31f9-803a-8009-1152e8d523a9` |
 | cockpit · 03_redline_strobe (v14.1) | `542f67cd-31f9-803a-8009-1152e99e054b` |
 | cockpit · 04_drift_braking (v14.1) | `542f67cd-31f9-803a-8009-1152ea4a0eda` |
-| notes (layout, motion, signature moments, departures, assets; v14 and v14.1 at the end) | `93a2be9b-27c0-8018-8009-04d3f6ea2490` |
+| notes (layout, motion, signature moments, departures, assets; v14 to v17 at the end) | `93a2be9b-27c0-8018-8009-04d3f6ea2490` |
 
-Exports on the FH6 drive in `D:\FH6\dashes\faraday_mandala\boards\`: `v14_<state>.png` (3840x2160, rendered from the same SVGs the boards were imported from, because Penpot's export of a 4K board timed out), and the v13 exports `board_<state>.png` and `board_notes.png` (Penpot's own PNG export).
+Exports on the FH6 drive in `D:\FH6\dashes\faraday_mandala\boards\`: `v16_01_idle.png`, `v16_v17markup_02_mid_cruise.png`, `v16_v17markup_03_redline_strobe.png` and `v16_04_drift_braking.png` (Penpot export, 2026-12-09); `v14_<state>.png` (3840x2160, rendered from the same SVGs the boards were imported from, because Penpot's export of a 4K board timed out), and the v13 exports `board_<state>.png` and `board_notes.png` (Penpot's own PNG export).
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/faraday_mandala/`: `mod.rs` (the `Cluster` impl, the zone table and `make`), `physics.rs`, `hardware.rs`, `tests.rs`, `spec.md` (the brief), `RESEARCH.md`, this README and `HANDOVER.md`.

@@ -62,7 +62,7 @@ Likeliest reason: the dish reads as a decorative pattern rather than a live inst
 
 ### Fix rounds before the check (first build to v5)
 1. v1: the gear's Exo 2 MSDF showed a notch at the "4" crossbar, and the kit loads only the variable font's 400 instance, so 800 was unreachable: the gear moved to Saira Condensed 700 (house display face). Kit request: variable-font instances.
-2. v2: a key light at 72° elevation with roughness 0.05 lit the flat mirror through the GGX tail: a static grey disc at idle, brighter than the gear. v3: the key lamp is a stroboscope, armed only while waves stand (irradiance ∝ √(tilt / max tilt)) at 0.3 of the token key, roughness back to the metal's 0.03: idle is a black mirror again.
+2. Closed (v16): `RingLight::soft` gives the band its falloff (`f21e5cbb`).
 3. v4/v5: the lamp bloom layer's halo (49 px tall flashing area) replaced by a tight glow; the limiter's per-frame flips fixed (see flash above).
 
 ### Cold reviewer (once, packet `mockups/blind/7319/`, logo zone masked)
@@ -142,8 +142,8 @@ The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c
 2. yes: every input is live telemetry or a setting (rpm, max and idle rpm, throttle, gear, speed, lateral G, `num_cylinders`, `FaradayMandalaCylinders`); `num_cylinders` is decoded at 228 but not in the golden packets (all 0), so the dash shows the count only when it is known and falls back to the setting or the default (RESEARCH.md §7).
 3. yes: no `unwrap`, `expect`, `panic!` or `unsafe` in `mod.rs`, `physics.rs`, `hardware.rs` (grep).
 4. yes: the allocation search finds `Box::new` only in `make`, `collect`/`format!` only in tests, `tracing` only in the setup-time asset loader; `warm_frames_do_not_allocate` passes in `dash_gates` (line 13).
-5. yes: GPU 0.164 / 0.199 / 0.210 / 0.249 ms, sequence p99 0.209 ms (cockpit, the only view).
-6. yes: own share −0.042 ms p50 driving, −0.001 ms parked, 0.036 ms dimmed (`## Live bench`, both reports with p99); the app's p99 over 1 ms is the scaffold's too (1.109 ms), a host matter reported to the coordinator.
+5. Closed in part: `CLUSTER_PROMPT.md` step 7 already says lavapipe goldens only. Still open: the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994).
+6. Closed: `docs/goldens.md` already says to run the goldens as root in WSL.
 7. yes: rpm, speed and gear reach the screen in the frame; the band uses the token spring. The held rpm (a 60 rpm backlash) drives the surface's wavelength, the lit arc of the band, the rpm digits (in 50 rpm steps) and the Hz readout, so the limiter's bounce moves none of them; the shift colour of the band and ring turns on the shift lamps' own threshold (fix round 4).
 8. yes: the cluster draws only when the host calls it; no path of its own.
 9. yes: no non-Rust source added; bpy lives in `recipes/faraday_mandala.rs` as strings.
@@ -256,7 +256,7 @@ The cluster sits in the black binnacle under the windscreen. The eye goes first 
 ### What the review set could not show
 Refraction (no glass); the full one-second flash count and 3–6 Hz flashing (12-frame hold); reduced-flash mode (not rendered; judged from the code: the 2 Hz breath and the flip fading without a sign jump, `under_reduced_flash_the_flip_fades_and_keeps_its_sign`); the show transition; night and day panel brightness; the board overlay is from Penpot's PNG export at board size, not a 3840×2160 frame.
 
-## Review findings
+## Review findings (v13, superseded by the later closing reviews and panels; kept as the record)
 
 Each skill run once at this review point, findings and yes / no / NOT ASSESSED only.
 
@@ -1247,11 +1247,12 @@ The dash does not merge at v16d. Look items 1 to 13 are visible gaps, and the Pr
 - Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Toolscloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08; fix round 4's plate renders on the PC's 3070 Ti.
 
 ## Changes from the real display and from the brief
-RESEARCH.md §6, departures 1–12, and §11: the brief's Ø760 dish did not fit the 560 px envelope (the dish is Ø406 with the gear and speed beside it); the 800 rpm wavelength corrected to 17.44 mm; the ring lit only over the rpm arc (open hooks, not closed rings); a periodic lattice without defects; lamp and band colours from the palette; braking moment K1 and EV pole pairs E1 not built (an EV shows no count); the gear in Saira Condensed 700; the ComfyUI frost retired for a procedural opal; the response label only with a known count; the threshold 0.32 g.
+RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). In short: the brief's Ø760 dish did not fit the 560 px envelope, so the dish is Ø406 with the gear in its still zone and the rpm and speed in two pods joined to it (departure 15); the 800 rpm wavelength is corrected to 17.44 mm; the cell cap is 22 px (18); the ring is lit only over the rpm arc; the 11 crown lamps are the house rev limiter (L3); the diffuser is a ComfyUI etch (seed 73419) on a Blender opal; the thin-contour regime for every pattern (22); the gear change slips the phase (23) and regrows from 0.55 of the radius (24); a numeral that would land on a neck is left out (20).
 
 ## Shared places touched
 - The dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its row in `docs/TELEMETRY_USAGE_MATRIX.md` (with one note line above the table), and `docs/handover-shots/cluster-faraday_mandala-*`.
 - Outside them, in `053cbee1` (fix round 4, recorded late, KPR5): `tools/asset-forge/src/hero/texture.rs` (+98 lines: the neutral-texture pass, `neutral_file`, which the opal etch uses) and `tools/asset-forge/src/recipes/bosch_ddu.rs` (−96 lines: its copy of that pass moved into `hero/texture.rs`, with no change to its output).
+- Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
 - The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
@@ -1267,12 +1268,15 @@ RESEARCH.md §6, departures 1–12, and §11: the brief's Ø760 dish did not fit
 10. Request 5's premise: `spec.md:12` says the packet has no cylinder count; it has one since `60c99c9` (unverified offset), with the OSD setting as the fallback.
 11. `hero::Scene::render`: a beauty-only option (no data passes) and a copy to the masters folder on a cached render. This recipe carries a private copy for both (`recipes/faraday_mandala.rs` `render()`; v15 panel finding 44).
 12. `main` is red in the full image goldens for another dash. With this branch at `main` `f620c378`, `cargo test -p fh6-clusters --test golden_images` on WSL lavapipe fails only `ValkyrieLmp1`, and it is flaky across runs. In the first run (14:50 UTC) the idle gear was blank in both views. In the second (16:05 UTC) all eight states drew the gear in a thin weight in place of Saira Condensed 800. `main` `7f27da78` changed `common/hero_gear.rs`, which that dash uses, and did not regenerate its goldens. This branch does not touch that code (its kit change is confined to `RingLight`, which only this dash uses). Every other dash passes. The actual images and the crop pairs are in `D:\FH6\dashes\faraday_mandala\review\close_v16\valkyrie_main_red\`.
+13. `docs/specs/optics.md` S36 (for the kit's owner): the 4.2° slope and Edwards and Fauve's 30 lamps come from summaries and are not verified (marked so in v17); the title is "Patterns and spatiotemporal chaos" (corrected).
+14. The host or the OSD: a cockpit-only dash can be picked as the hood style (`bonnet_hud_style` takes any theme), where this dash draws its cockpit plate at 0.68 scale and its unit falls to 16.3 px. The catalog's `views` should limit the hood picker (v16d panel, U10).
+15. The house `ShiftLights` releases a lamp over a short fade, so a lamp whose stage drops shows one dimmed frame (v16d panel, U6); a zero release on a stage drop would match real LEDs.
 
 ## What sibling dashes must know
 - A `RingLight` on a metal is scaled by the metal's `env_gain` (16 with the studio map): divide the ring's radiance by it.
 - A key light on a mirror metal lights the flat surface grey through its GGX tail: arm it by the slope you actually draw, and keep the roughness low (0.015).
 - `Tween::new` starts finished; `Painter::number` returns the full field rect (right-align a unit to `field.max.x`, or it jumps when the digit count changes).
-- A gear change on a standing-wave surface: flip through flat (sign) then regrow from the rim; replay nothing on resume (`dt ≥ 0.09`).
+- A gear change on a standing-wave surface: slip every wave's phase by π over about 80 ms at full height (a flip through flat reads as the dish going dark), and regrow the new pattern from part way in (0.55 of the radius), not the rim; replay nothing on resume (`dt ≥ 0.09`, or the host's resume signal once it exists).
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
