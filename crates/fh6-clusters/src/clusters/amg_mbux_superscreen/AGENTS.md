@@ -89,7 +89,7 @@ This dash's own bar on top of that:
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md): `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `power`, `boost` | exists; leaves out `idle_rpm`, `velocity` and the puddle flags read in rain |
 | Goldens | `tests/golden/images/AmgMbuxSuperscreen_0[1-4]_*.png` | written on WSL lavapipe at `4b77a70` (commit `40fb1fb4`) |
 | Handover shots | `docs/handover-shots/cluster-amg_mbux_superscreen-*.png` | six files |
-| Renders | `mockups/AmgMbuxSuperscreen/` (git-ignored); the thread's at `E:\fh6-scratch\amg-assets\mockups\`; the audit's at `D:\FH6\audit\2026-12-01\renders\AmgMbuxSuperscreen\` | exist outside git |
+| Renders | `mockups/AmgMbuxSuperscreen/` (git-ignored); the thread's at `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\amg-assets\mockups\` (moved from `E:\fh6-scratch` on 2026-12-08); the audit's at `D:\FH6\audit\2026-12-01\renders\AmgMbuxSuperscreen\` | exist outside git |
 | `D:\FH6\dashes\amg_mbux_superscreen\research\` | copies of RESEARCH, HANDOVER, README, spec and the branch worktree's module folder | exists |
 | `D:\FH6\dashes\amg_mbux_superscreen\boards\` | empty: no board export copied yet | empty |
 | `D:\FH6\dashes\amg_mbux_superscreen\masters\` | asset-forge outputs and the branch runtime set; a `google-drive` folder holding board v2 SVGs and the v4-era Blender render folders | exists |
