@@ -345,3 +345,4 @@ If the board still finds the two strips alike, the fallback is to shorten ours t
 - Crown: 15 spark gaps (a ball pair, with an arc when lit) replace the rectangular pods, which repeated NeuralCyberSynapse's strip.
 - Mass: plates 8 px, gap balls 13 px; the electrode sphere has a thick rim, a soft-box specular, a glint and a floor bounce. Clutch-in dims the charged stages to 0.35.
 - Not done: the `flash` audit needs the build's motion sequence; it must include the 15 crown gaps at the limiter. Exports `r2_*.png`.
+- Round 3 (re-check): at redline the ladder gap balls and coronas are neutral grey-teal, so only the stage 11 and 12 plates and the crown are pink (`r3_03_redline.png`). Build: the shift log must scroll; pink is reserved for the redline stages and the limiter.
