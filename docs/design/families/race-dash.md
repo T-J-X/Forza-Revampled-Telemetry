@@ -24,13 +24,13 @@ An honest race display. A machined housing carries a top LED bar with recessed l
 Carbon twill (Phase 6 texture, procedural 2×2 fallback) with a diagonal sheen; pods use the LED-lens optics in `components.shiftLights.pod` (2-stop radial, inner rim, top glint). Parallax: housing ±4, screen ±2, data 0.
 
 ## Type and colour
-`race` (Saira Condensed 700/800) for every value; labels `text` 700 caps at 25–30% of value height. `primary` = rev bar; `shift` = pods at shift and the REV lamp (family default `#B27CFF`, ≥ 60° from primary). At the limiter the lit rev segments turn steady ink so only the strip and REV carry the shift colour.
+`race` (Saira Condensed 700/800) for every value; labels `text` 700 caps at 25–30% of value height. `primary` = rev bar; `shift` = pods at shift, steady, and the REV lamp (family default `#B27CFF`, ≥ 60° from primary). At the limiter (`Signals::on_limiter`, never the shift point) the lit rev segments turn steady ink so only the strip and REV carry the shift colour, and only the strip strobes.
 
 ## Alarm lamps (only with a source)
 Left: FUEL (fuel < 10%), TC (rear slip > 0.15 with throttle > 20%), ABS (front slip with brake > 20%). Right: REV (limiter), TYRE (any tyre overheated). No lamp without a packet field behind it; fields `fh6-core` does not decode yet (fuel, lap data) must be verified against `tests/golden/packets` first.
 
 ## Motion and signature moments
-- **Signature:** the outside-in fill landing on the centre pair above the gear, then the strip strobe at 10 Hz.
+- **Signature:** the outside-in fill landing on the centre pair above the gear; at the shift point the whole strip holds the steady shift colour; the 10 Hz strip strobe starts only on the limiter (`Signals::on_limiter`), never at the shift point (tokens `revStages.doc`, rev-limiter spec RL4–RL7).
 - **Gear change:** token motion; the gear is the only large moving element.
 - **Event pages:** an event (pit, flag) may swap the rank-4 area (Bosch event pages), never the gear.
 
