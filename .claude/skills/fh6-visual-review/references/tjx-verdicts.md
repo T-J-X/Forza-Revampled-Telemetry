@@ -23,6 +23,9 @@ Every reviewer of the six-lead panel ([panel.md](panel.md)) and the orchestra's 
 | A murky single-slab Liquid Glass | One frosted, tinted slab instead of clear separate pieces | "liquid ass" |
 | The first Liquid Glass render | Flat-faced glass pills and a disc with thin rims, in the style of today's phone widgets | "2027 future not anything less" |
 | Early previews (2026-11-23) | Procedural-only dashes | looked "straight factory"; "force it to use blender and comfyui, we want the best not subpar" |
+| `AmgOneF1` first build (2026-11-29, its build thread) | The real display's zones drawn flat grey on black, not in the real screen's blue, red and yellow light | "this looks nothing like the real life version" |
+| The merged `PorscheAnalog` (2026-12-01, design sign-off board chat) | Overlapping dark dials, plastic bezels, flat faces; one of the five golden benchmarks | "i looked back at the porshe cluster and thats amater hour". A merged or golden dash is not proof TJX accepts it |
+| The built dashes as a whole (2026-12-01, quality audit chat) | The 18 built and in-progress dashes | "Seriously make sure all threads are correct alot of work looks like shit" |
 
 ## What separates the two (our reading of the lists above)
 
