@@ -92,7 +92,7 @@ const IDLE_MARGIN: f32 = 1.02;
 /// Off-hysteresis of the shift point and of the alert (tokens' shift hysteresis, rpm, as
 /// PorscheAnalog): an rpm hovering on a threshold neither flashes the tile nor restarts the
 /// strobe's clock.
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
 /// Below this limiter (rpm) the telemetry has not named the car's limiter (a zero packet gives
 /// 1 rpm): the bar stays dark and no alert runs.
 const MIN_LIMITER_RPM: f32 = 1000.0;

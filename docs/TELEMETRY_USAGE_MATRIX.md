@@ -115,8 +115,8 @@ Every other dash's inputs are reachable in the common scenarios.
 ## Dashes
 
 Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 63 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28
-and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
+the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
 AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ = P·60 / (2π·n), the
@@ -202,3 +202,4 @@ are 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` sett
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |
+| `TwinDialCharm` | Twin Dial Charm | `rpm`, `max_rpm`, `gear`, `speed` |

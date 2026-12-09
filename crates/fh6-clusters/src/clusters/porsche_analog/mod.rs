@@ -88,7 +88,7 @@ const SHIFT_LEAD_OFF_S: f32 = 0.15;
 /// Once the shift ring is over the shift point it stays over until the rpm falls this far
 /// under it (the tokens' `hysteresisRpm`, COMPONENTS.md), so an rpm hovering at the shift point
 /// never flashes the whole ring.
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
 /// A frame at least this long (s) follows a gap in the dash's updates (the host caps `dt` at
 /// 0.1 s and skips updates while the dash is hidden for a menu or a pause): the dash takes the
 /// car's state as it is, as on its first frame.
