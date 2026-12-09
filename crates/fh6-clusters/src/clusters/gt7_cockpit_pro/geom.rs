@@ -3,7 +3,7 @@
 //! [`b`] and [`br`] move a board point or rect into the cluster's local px round the cockpit
 //! anchor (1920, 1835), where the envelope is (−720, −320) .. (720, 240).
 use core::f32::consts::FRAC_PI_2;
-use fh6_kit::{vec2, Rect, Vec2};
+use fh6_kit::{vec2, Cap, Rect, Shape, Vec2};
 
 /// The board's origin in local px.
 pub const ORIGIN: [f32; 2] = [-720.0, -320.0];
@@ -49,10 +49,23 @@ impl Arch {
         self.tick_deg(0).to_radians() - FRAC_PI_2
     }
 
-    /// The angle from the first tick to the last.
+    /// LED `i` as a butt-capped line in local px, shrunk by `inset` ([along, across]). One small
+    /// quad per lens: a `TickRing` would shade the square round its whole circle (r ≈ 1,100 px),
+    /// most of the frame, for every ring drawn.
     #[must_use]
-    pub fn sweep(&self) -> f32 {
-        (self.tick_deg(self.ticks.saturating_sub(1)) - self.tick_deg(0)).to_radians()
+    pub fn lens(&self, i: usize, inset: [f32; 2]) -> Shape<'static> {
+        let a = self.start() + self.pitch() * i as f32;
+        let dir = vec2(a.cos(), a.sin());
+        let c = b(self.c);
+        let (r1, r0) = (self.r_out - inset[0], self.r_out - self.len + inset[0]);
+        let w = (self.w - 2.0 * inset[1]).max(0.5);
+        Shape::Line {
+            a: c + dir * r0,
+            b: c + dir * r1,
+            width_a: w,
+            width_b: w,
+            cap: Cap::Butt,
+        }
     }
 
     /// The angle from one tick to the next.

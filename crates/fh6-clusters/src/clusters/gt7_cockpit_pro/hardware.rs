@@ -5,7 +5,7 @@
 //! procedural fallbacks drawn when a file is missing.
 use super::geom::{self, b, br, ARCH};
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, BlendMode, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke, TickRing};
+use fh6_kit::{vec2, BlendMode, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke};
 
 /// Key azimuths of each sprite: rest, then the light's swing to each side.
 pub(super) const AZIMUTHS: usize = 3;
@@ -120,13 +120,10 @@ pub(super) fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
     let rim = pal.roles.ink.intensity(FALLBACK_RIM);
     let rim_px = Stroke::rim_px(1.0);
     // The arch's unlit lenses.
-    p.fill(
-        &Shape::Ticks(
-            TickRing::new(b(ARCH.c), ARCH.r_out, ARCH.start(), ARCH.sweep(), ARCH.ticks as u32)
-                .minor(ARCH.len, ARCH.w),
-        ),
-        hw(pal, FALLBACK_LENS),
-    );
+    let lens = hw(pal, FALLBACK_LENS);
+    for i in 0..ARCH.ticks {
+        p.fill(&ARCH.lens(i, [0.0, 0.0]), lens);
+    }
     // The steering rail, the pedal slots, the G puck's ring and the lamp's ring.
     p.fill(&Shape::round_rect(br(geom::RAIL), 1.0), face);
     for slot in geom::SLOTS {

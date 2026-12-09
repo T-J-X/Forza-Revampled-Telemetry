@@ -62,7 +62,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout, Logo,
     Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
+    Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{b, br, ARCH};
 use hardware::Sprites;
@@ -631,28 +631,15 @@ impl Gt7CockpitPro {
             return;
         }
         let (body, head) = self.rev.colors(pal, self.calm);
-        let c = b(ARCH.c);
-        let pitch = ARCH.pitch();
-        let ring = |first: usize, count: usize, inset: [f32; 2]| {
-            Shape::Ticks(
-                TickRing::new(
-                    c,
-                    ARCH.r_out - inset[0],
-                    ARCH.start() + pitch * first as f32,
-                    pitch * count.saturating_sub(1) as f32,
-                    count as u32,
-                )
-                .minor(ARCH.len - 2.0 * inset[0], ARCH.w - 2.0 * inset[1]),
-            )
-        };
         let level = self.rev.level(self.calm);
         let draw = |p: &mut Painter<'_>, body: Color, head: Color, core: Option<Color>| {
-            if n > 1 {
-                p.fill(&ring(0, n - 1, [0.0, 0.0]), body);
+            for i in 0..n {
+                p.fill(&ARCH.lens(i, [0.0, 0.0]), if i + 1 == n { head } else { body });
             }
-            p.fill(&ring(n - 1, 1, [0.0, 0.0]), head);
             if let Some(core) = core {
-                p.fill(&ring(0, n, CORE_INSET), core);
+                for i in 0..n {
+                    p.fill(&ARCH.lens(i, CORE_INSET), core);
+                }
             }
         };
         let core = self
