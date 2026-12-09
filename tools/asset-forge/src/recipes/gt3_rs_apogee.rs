@@ -75,15 +75,15 @@ const RING_CHAMFER_OUT: f32 = 1.5;
 /// (degrees clockwise from 3 o'clock, so none sits at 12, where the cluster's index notch is).
 const FASTENERS: usize = 6;
 const FASTENER_R: f32 = 257.0;
-const FASTENER_HEAD: f32 = 2.9;
-const FASTENER_H: f32 = 1.6;
+const FASTENER_HEAD: f32 = 3.3;
+const FASTENER_H: f32 = 2.6;
 const FASTENER_BEVEL: f32 = 0.5;
 const FASTENER_FIRST_DEG: f32 = 0.0;
 /// The lockwire between a pair of fasteners: half its width, its foot and top above the ring's
 /// top (it runs through the heads' cross-drilled holes), and its segments per arc.
-const WIRE_HALF_W: f32 = 0.55;
+const WIRE_HALF_W: f32 = 0.9;
 const WIRE_FOOT: f32 = 0.3;
-const WIRE_TOP: f32 = 1.4;
+const WIRE_TOP: f32 = 2.2;
 const WIRE_SEGS: usize = 24;
 
 /// The ball: its radius, how far its centre sits below the cage's dial plane (so the cage's inner
@@ -103,8 +103,8 @@ const CAGE_STEP: f32 = 3.0;
 /// and every 90 degrees after it): their radius, circumradius and height.
 const CAGE_SCREWS: usize = 4;
 const CAGE_SCREW_R: f32 = 128.5;
-const CAGE_SCREW_HEAD: f32 = 3.2;
-const CAGE_SCREW_H: f32 = 1.4;
+const CAGE_SCREW_HEAD: f32 = 4.0;
+const CAGE_SCREW_H: f32 = 2.2;
 const CAGE_SCREW_FIRST_DEG: f32 = 45.0;
 
 /// The pod's sprite side (px): the ring plus a margin each side.
@@ -146,7 +146,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "dial grain made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads".into(),
     ));
     rows.push(format!(
-        "| (no runtime file: rendered into the pod sprite) | seamless dial texture, shared with PorscheAnalog | {s}x{s} | master | comfyui:porsche_analog::DIAL_GRAIN (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of the dial face in the pod scene (one repeat per {GRAIN_TILE} px). Master `{file}` |",
+        "| (no runtime file: rendered into the pod sprite) | seamless dial texture, shared with PorscheAnalog | {s}x{s} | master | comfyui:porsche_analog::DIAL_GRAIN (SDXL base 1.0 + refiner when installed, 1024Â², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of the dial face in the pod scene (one repeat per {GRAIN_TILE} px). Master `{file}` |",
         s = GRAIN_SIZE,
         seed = DIAL_GRAIN.seed,
         prompt = squash(DIAL_GRAIN.prompt),
@@ -184,7 +184,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let name = format!("{stem}_{i}.png");
             let bytes = runtime_png(beauty, &out_dir.join(&name))?;
             rows.push(format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt3_rs_apogee::{stem}, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at cabin power) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `{stem}/{master}` |",
+                "| `{name}` | {what}; key at {az}Â° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt3_rs_apogee::{stem}, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at cabin power) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `{stem}/{master}` |",
                 az = key_azimuth(scene, i),
                 rw = w / k,
                 rh = h / k,
@@ -192,7 +192,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 samples = scene.samples,
                 master = file_name(beauty),
             ));
-            masters.push((beauty.clone(), format!("{stem}, key {}°", key_azimuth(scene, i))));
+            masters.push((beauty.clone(), format!("{stem}, key {}Â°", key_azimuth(scene, i))));
         }
         note_data_masters(stem, &out, &mut masters);
     }
