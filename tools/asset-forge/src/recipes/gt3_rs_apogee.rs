@@ -283,8 +283,8 @@ fn ring(r_in: f32, r_out: f32, height: f32, drop: f32, ci: f32, co: f32, step: f
         0.0,
         spec,
         [
-            mat::polished(metal::TITANIUM).rough(0.08).named("gt3_chamfer"),
-            mat::spun([0.30, 0.285, 0.265]).rough(0.3).named("gt3_ring_top"),
+            mat::polished(metal::TITANIUM).rough(0.16).named("gt3_chamfer"),
+            mat::polished([0.30, 0.285, 0.265]).rough(0.42).named("gt3_ring_top"),
             mat::matte([0.008, 0.008, 0.009]).named("gt3_wall"),
             mat::polished([0.19, 0.18, 0.17]).named("gt3_outer_chamfer"),
         ],
