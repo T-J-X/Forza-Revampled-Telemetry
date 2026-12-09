@@ -360,3 +360,6 @@ Lowest ink at y 210 plus descenders, highest at −318: inside −320 to 240.
 - NM and HP: full white, 34 px, weight 600. MPH 36 px bold and the model readout at `#7B7B7B`.
 - Open: `flash` on a sequence at redline. Exports `r3_*.png`.
 - Round 4 (re-check): the pinch factor is live, so its value is full white at 36 px bold, over a static `PINCH MODEL` label at `#7B7B7B` (`r4_*.png`). Open: the rings between the end caps read as drawn ellipses; they come from the Blender `brushed_titanium` ring.
+
+### Blender coil sprites (2026-12-09, local RTX 3070 Ti)
+`assets/clusters/solaris_warp_core/`: `hoop_back_0.png`, `hoop_front_0.png`, `end_winding_0.png` (recipe `solaris_warp_core`, brushed titanium; masters in `D:\FH6\dashes\solaris_warp_core\masters\`). Vetted at 1:1: they read as turned titanium bar. Their speculars are rendered at full strength, so the dash draws them dimmed until the static parts sit under the 0.20 cap; check that on the first render.
