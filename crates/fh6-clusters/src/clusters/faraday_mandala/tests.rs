@@ -523,3 +523,30 @@ fn the_figure_zone_is_the_metal() {
     };
     assert_eq!(zone.width(), 2.0 * hardware::METAL_R);
 }
+
+#[test]
+fn the_shift_lamps_are_the_brightest_the_ring_shows() {
+    // RL11: every part of a shift lamp (core and dome edge) is at least as bright as the same part
+    // of any build-up lamp.
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    let ink = pal.roles.ink;
+    let (mut core, mut rim) = (0.0_f32, 0.0_f32);
+    let mut rpm = 5000.0;
+    while rpm < 8430.0 {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
+        for l in (0..LAMPS).filter_map(|l| c.lamp_light(l, &pal)) {
+            let l = hold_under(l, LAMP_BUILD_LUMA);
+            core = core.max(lift(l.lerp(ink, 0.35), ink, LAMP_MIN_LUMA).luminance());
+            rim = rim.max(l.intensity(0.55).luminance());
+        }
+        rpm += 50.0;
+    }
+    assert!(rim > 0.0, "no build-up lamp lit");
+    let shift = pal.shift;
+    let shift_core = lift(shift.lerp(ink, 0.35), ink, LAMP_SHIFT_LUMA).luminance();
+    let shift_rim = shift.intensity(0.55).luminance();
+    assert!(shift_core >= core, "core {shift_core} under the build-up's {core}");
+    assert!(shift_rim >= rim, "dome edge {shift_rim} under the build-up's {rim}");
+}

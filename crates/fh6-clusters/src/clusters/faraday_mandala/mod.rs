@@ -163,6 +163,8 @@ const SHIFT_BAND: f32 = 0.4;
 /// The shift and limiter states' lamp light (luminance its core is lifted to): above every
 /// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
 const LAMP_SHIFT_LUMA: f32 = 0.7;
+/// The most luminance a build-up lamp's light may have, under the shift red's (RL11).
+const LAMP_BUILD_LUMA: f32 = 0.2;
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
@@ -847,16 +849,17 @@ impl FaradayMandala {
     /// falling off through the smoked dome and spilling onto the crown round it, added over the
     /// plate (rev-limiter law RL3), so the lens's own rendered glint and rim still show.
     fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let luma = if self.at_shift() {
-            LAMP_SHIFT_LUMA
-        } else {
-            LAMP_MIN_LUMA
-        };
+        let shift = self.at_shift();
+        let luma = if shift { LAMP_SHIFT_LUMA } else { LAMP_MIN_LUMA };
         let reach = g.lamp_r * LAMP_SPILL;
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             for i in 0..LAMPS {
                 if let Some(c) = self.lamp_light(i, pal) {
+                    // A build-up lamp is held under the shift lamps' light: a green light has three
+                    // times a red one's luminance, so unheld the last green outshines the shift
+                    // at a glance (RL11). The shift keeps its saturated red.
+                    let c = if shift { c } else { hold_under(c, LAMP_BUILD_LUMA) };
                     let at = g.dish + hardware::lamp_centre(i);
                     let edge = g.lamp_r / reach;
                     p.fill(
@@ -1064,6 +1067,16 @@ fn at_luminance(c: Color, target: f32) -> Color {
 
 /// `c` lifted towards `ink` until its (straight) luminance reaches `floor`, unchanged when it is
 /// already there, keeping its coverage (the house breath fades the lamp by coverage).
+/// `c` dimmed (its hue kept) so its luminance is at most `top`.
+fn hold_under(c: Color, top: f32) -> Color {
+    let l = c.luminance();
+    if l > top && l > 1e-6 {
+        c.intensity(top / l)
+    } else {
+        c
+    }
+}
+
 fn lift(c: Color, ink: Color, floor: f32) -> Color {
     let (l, top) = (c.luminance(), ink.luminance());
     if c.a <= 1e-6 || l >= floor || top <= l {
