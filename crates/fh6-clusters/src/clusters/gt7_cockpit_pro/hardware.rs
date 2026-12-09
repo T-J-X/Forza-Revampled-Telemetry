@@ -139,7 +139,10 @@ pub(super) fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
 /// The fallback tile: `Gt7HoodPro`'s red key tile as a flat enamel face with a dark edge.
 pub(super) fn fallback_tile(p: &mut Painter<'_>, pal: &Palette) {
     let face = geom::tile_outer();
-    p.fill(&Shape::round_rect(face.expand(2.0), geom::TILE_R + 2.0), pal.roles.oled_black);
+    p.fill(
+        &Shape::round_rect(face.expand(2.0), geom::TILE_R + 2.0),
+        pal.roles.oled_black,
+    );
     p.fill(&Shape::round_rect(face, geom::TILE_R), pal.roles.warning.intensity(0.6));
     let top = Rect::from_points(face.min, vec2(face.max.x, face.min.y + face.height() * 0.4));
     p.fill(&Shape::round_rect(top, geom::TILE_R), pal.roles.ink.with_alpha(0.06));

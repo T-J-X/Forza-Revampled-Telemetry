@@ -61,8 +61,8 @@ use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout, Logo,
-    Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle,
-    Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
+    Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle, Tokens,
+    VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{b, br, ARCH};
 use hardware::Sprites;
@@ -84,7 +84,7 @@ const CORE_LIGHT: f32 = 0.9;
 /// The alert run's own bloom (the warning red is under the tokens' threshold).
 const ALERT_BLOOM: Bloom = Bloom {
     threshold: 0.2,
-    intensity: 0.8,
+    intensity: 0.3,
 };
 /// A falling run releases on this time constant (a rising one attacks on the same frame).
 const RELEASE_S: f32 = 0.05;
@@ -139,6 +139,9 @@ const RUN_START: f32 = 0.5;
 const RUN_ABORT: f32 = 5.0;
 /// The timer stops at 99.99 s.
 const RUN_MAX_S: f32 = 99.99;
+/// A run is dropped when the speed rises faster than 3 g: a rewind, a reset or a teleport moved
+/// the car, not its engine (a 0–60 mph that short would read 0.9 s or less).
+const RUN_MAX_RISE_MS2: f32 = 3.0 * 9.806_65;
 
 /// The faces, resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -343,21 +346,34 @@ struct RunTimer {
     t: Option<f32>,
     /// The best speed of this run, and the next run to finish.
     best: f32,
+    /// The speed of the last frame, for the rise check.
+    prev: f32,
     next: usize,
     /// The last finished run: its index and its time in hundredths.
     last: Option<(usize, i64)>,
 }
 
 impl RunTimer {
-    /// Advances with the speed in display units.
-    fn update(&mut self, speed: f32, runs: &[(f32, &str); 2], dt: f32) {
+    /// Advances with the speed in display units; `max_rise` is the fastest rise a car makes, in
+    /// display units per second.
+    fn update(&mut self, speed: f32, runs: &[(f32, &str); 2], max_rise: f32, dt: f32) {
         let speed = finite(speed).max(0.0);
+        let rise = speed - self.prev;
+        self.prev = speed;
         if speed < RUN_START {
-            *self = Self { last: self.last, ..Self::default() };
+            *self = Self {
+                last: self.last,
+                prev: speed,
+                ..Self::default()
+            };
             self.t = Some(0.0);
             return;
         }
         let Some(t) = self.t else { return };
+        if dt > 0.0 && rise > max_rise * dt {
+            self.t = None;
+            return;
+        }
         let t = t + dt;
         self.best = self.best.max(speed);
         if speed < self.best - RUN_ABORT || t > RUN_MAX_S {
@@ -525,7 +541,7 @@ impl Cluster for Gt7CockpitPro {
             self.unit = sig.unit;
             self.timer.reset();
         }
-        self.timer.update(sig.speed, runs(sig.unit), dt);
+        self.timer.update(sig.speed, runs(sig.unit), max_rise(sig.unit), dt);
 
         self.light.update(sig.g_lat, dt);
         self.fresh = false;
@@ -623,7 +639,7 @@ impl Gt7CockpitPro {
     }
 
     /// The lit LEDs over the plate's lenses: one ring for the body and one for the head, with
-    /// hot cores from the shift point. The halo comes from a steady source: on the limiter the
+    /// hot cores from the shift point. The halo comes from a steady source: in the alert the
     /// bloom layer holds the run at the strobe's floor and only the fills on top strobe (RL13).
     fn draw_arch(&self, p: &mut Painter<'_>, pal: &Palette) {
         let n = self.rev.count(ARCH.ticks);
@@ -642,10 +658,7 @@ impl Gt7CockpitPro {
                 }
             }
         };
-        let core = self
-            .rev
-            .over
-            .then(|| pal.roles.ink.intensity(CORE_LIGHT * level));
+        let core = self.rev.over.then(|| pal.roles.ink.intensity(CORE_LIGHT * level));
         if !self.rev.alert {
             draw(p, body, head, None);
             return;
@@ -654,20 +667,21 @@ impl Gt7CockpitPro {
             bloom: Some(ALERT_BLOOM),
             ..LayerOptions::default()
         };
-        if self.rev.limiter {
-            let source = pal.roles.warning.intensity(STROBE_FLOOR);
-            p.layer(opts, |p| draw(p, source, source, None));
-            draw(p, body, head, core);
-        } else {
-            p.layer(opts, |p| draw(p, body, head, core));
-        }
+        // The halo comes from a steady source at the strobe's floor in both alert states, so it
+        // never strobes (RL13) and its tail ends inside the envelope (V20).
+        let source = pal.roles.warning.intensity(STROBE_FLOOR);
+        p.layer(opts, |p| draw(p, source, source, None));
+        draw(p, body, head, core);
     }
 
     /// The steering dot on its rail, with a black keyline.
     fn draw_steer(&self, p: &mut Painter<'_>, pal: &Palette) {
         let x = finite(self.steer.value()).clamp(-1.0, 1.0) * geom::DOT_TRAVEL;
         let c = b([geom::BOARD[2] * 0.5, geom::DOT_Y]) + vec2(x, 0.0);
-        p.fill(&Shape::circle(c, geom::DOT_R + 2.5), pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
+        p.fill(
+            &Shape::circle(c, geom::DOT_R + 2.5),
+            pal.roles.oled_black.with_alpha(KEYLINE_ALPHA),
+        );
         p.fill(&Shape::circle(c, geom::DOT_R), pal.primary_text);
     }
 
@@ -708,7 +722,10 @@ impl Gt7CockpitPro {
         if len > room && len.is_finite() {
             at = at * (room / len);
         }
-        p.fill(&Shape::circle(c + at, geom::G_DOT_R + 2.0), pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
+        p.fill(
+            &Shape::circle(c + at, geom::G_DOT_R + 2.0),
+            pal.roles.oled_black.with_alpha(KEYLINE_ALPHA),
+        );
         p.fill(&Shape::circle(c + at, geom::G_DOT_R), pal.roles.ink);
 
         let plain = TextStyle::new(self.faces.label, geom::SIDE_CAP)
@@ -717,14 +734,19 @@ impl Gt7CockpitPro {
         let style = plain.tabular();
         let pos = b([geom::G_TEXT_LEFT, geom::SIDE_Y]);
         let set = draw_fixed(p, pos, self.g.total_centi_g().clamp(0, 999), 2, &style);
-        p.text(vec2(set.max.x + geom::SIDE_CAP * 0.3, pos.y), "g", &plain);
+        let unit = plain.paint(static_ink(pal.roles.ink));
+        p.text(vec2(set.max.x + geom::SIDE_CAP * 0.3, pos.y), "g", &unit);
     }
 
     /// The SLIDE lamp: grey letters at rest, an amber ring and letters while the body slips.
     fn draw_lamp(&self, p: &mut Painter<'_>, pal: &Palette) {
         let c = b(geom::LAMP_C);
         let color = if self.slide {
-            p.stroke(&Shape::circle(c, geom::LAMP_R - 1.5), pal.roles.caution, Stroke::rim_px(3.0));
+            p.stroke(
+                &Shape::circle(c, geom::LAMP_R - 1.5),
+                pal.roles.caution,
+                Stroke::rim_px(3.0),
+            );
             pal.roles.caution
         } else {
             static_ink(pal.roles.ink)
@@ -745,11 +767,18 @@ impl Gt7CockpitPro {
             .paint(pal.roles.ink.intensity(SIDE_LIGHT))
             .align(Align::Right, VAlign::CapMiddle);
         let right = b([geom::POWER_RIGHT, geom::SIDE_Y]);
-        p.text(right, unit, &style);
-        let unit_w = finite(p.measure(unit, &style).width);
+        let unit_style = style.paint(static_ink(pal.roles.ink));
+        p.text(right, unit, &unit_style);
+        let unit_w = finite(p.measure(unit, &unit_style).width);
         let num = style.tabular();
         let value = self.power_shown.clamp(0, 9999);
-        p.number(right - vec2(unit_w + geom::SIDE_CAP * 0.3, 0.0), value, cells(value), &num, None);
+        p.number(
+            right - vec2(unit_w + geom::SIDE_CAP * 0.3, 0.0),
+            value,
+            cells(value),
+            &num,
+            None,
+        );
     }
 
     /// The last finished acceleration run, centred under the readout (shy until one finishes).
@@ -909,6 +938,15 @@ fn runs(unit: SpeedUnit) -> &'static [(f32, &'static str); 2] {
         SpeedUnit::Mph => &RUNS_MPH,
         SpeedUnit::Kmh => &RUNS_KMH,
     }
+}
+
+/// [`RUN_MAX_RISE_MS2`] in a speed unit per second.
+fn max_rise(unit: SpeedUnit) -> f32 {
+    let per_ms = match unit {
+        SpeedUnit::Mph => 2.236_936,
+        SpeedUnit::Kmh => 3.6,
+    };
+    RUN_MAX_RISE_MS2 * per_ms
 }
 
 /// The digit cells a non-negative readout needs (1 to 4).
@@ -1113,7 +1151,10 @@ mod tests {
         // RL15: the shift point is placed from the car's numbers, never a fixed numeral.
         for max in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0] {
             let mut g = Rig::new();
-            assert!((g.feed(0.5 * max, max, 0.97).mark.unwrap_or(-1.0) - 0.97).abs() < 1e-4, "{max}");
+            assert!(
+                (g.feed(0.5 * max, max, 0.97).mark.unwrap_or(-1.0) - 0.97).abs() < 1e-4,
+                "{max}"
+            );
             // A shift point above the latch is clamped under it.
             let mut g = Rig::new();
             let m = g.feed(0.5 * max, max, 1.0).mark.unwrap_or(-1.0);
@@ -1177,12 +1218,12 @@ mod tests {
     fn the_timer_keeps_the_last_finished_run() {
         let mut t = RunTimer::default();
         let dt = 0.01;
-        t.update(0.0, &RUNS_MPH, dt);
+        t.update(0.0, &RUNS_MPH, max_rise(SpeedUnit::Mph), dt);
         // 10 mph a second: 60 at 6 s, 100 at 10 s.
         let mut v = 0.0;
         for _ in 0..1010 {
             v += 0.1;
-            t.update(v, &RUNS_MPH, dt);
+            t.update(v, &RUNS_MPH, max_rise(SpeedUnit::Mph), dt);
         }
         assert_eq!(t.last.map(|l| l.0), Some(1));
         let centi = t.last.map_or(0, |l| l.1);
@@ -1190,12 +1231,19 @@ mod tests {
         // 0.04 s into the ramp), so 100 mph reads 9.96 s, give or take the sum's rounding.
         assert!((centi - 996).abs() <= 2, "{centi}");
         // Lifting off drops the run in progress, but keeps the result.
-        t.update(v - 10.0, &RUNS_MPH, dt);
+        t.update(v - 10.0, &RUNS_MPH, max_rise(SpeedUnit::Mph), dt);
         assert!(t.t.is_none() && t.last.is_some());
         // A run that never left a standstill shows nothing.
         let mut fresh = RunTimer::default();
-        fresh.update(50.0, &RUNS_MPH, dt);
+        fresh.update(50.0, &RUNS_MPH, max_rise(SpeedUnit::Mph), dt);
         assert!(fresh.last.is_none());
+        // A jump from a standstill to 80 mph in one frame (a rewind or a reset) records nothing.
+        let mut jump = RunTimer::default();
+        jump.update(0.0, &RUNS_MPH, max_rise(SpeedUnit::Mph), 1.0 / 60.0);
+        for _ in 0..20 {
+            jump.update(80.0, &RUNS_MPH, max_rise(SpeedUnit::Mph), 1.0 / 60.0);
+        }
+        assert!(jump.last.is_none() && jump.t.is_none());
     }
 
     #[test]

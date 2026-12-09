@@ -217,7 +217,11 @@ pub fn arc_length(chord: f32, sagitta: f32) -> f32 {
     let r = arc_radius(chord, sagitta);
     let half = (chord / (2.0 * r)).clamp(-1.0, 1.0).asin();
     // A sagitta past the radius means the major arc.
-    let half = if sagitta > r { core::f32::consts::PI - half } else { half };
+    let half = if sagitta > r {
+        core::f32::consts::PI - half
+    } else {
+        half
+    };
     2.0 * r * half
 }
 
