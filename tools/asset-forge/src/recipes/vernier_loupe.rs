@@ -69,10 +69,14 @@ const STUDIO_SAMPLES: u32 = 256;
 
 /// The family's horizon ring (`recipes/liquid_glass.rs`): 0..9° above the screen, radiance 0.9
 /// plus lobes towards the key (−135°) and the far strip (45°).
-const RING_ELEV_DEG: f32 = 9.0;
+const RING_ELEV_DEG: f32 = 4.0;
 /// This dash runs the base at 0.4 (the family 0.9): a fixed lens's rim mirrors it all round, so
-/// at 0.9 the gear lens's rim was a static band over the 0.2 cap (direction check, V11).
-const RING_BASE: f32 = 0.4;
+/// at 0.9 the gear lens's rim was a static band over the 0.2 cap (direction check, V11). The v2 redesign
+/// (2026-12-08) runs no base and a band 0..4° above the screen: a face tilted 43° to 45° (the
+/// gear prism's facets, the loupe dome's shoulder) mirrored the band as a flat grey body at
+/// luminance 0.37, where the coordinator asked for true black bodies (option 1 (b)); the key and
+/// far lobes still light the rims at grazing.
+const RING_BASE: f32 = 0.0;
 const RING_KEY: [f32; 3] = [5.0, 5.0, 5.0];
 const RING_FAR: [f32; 3] = [1.98, 2.2, 2.46];
 const RING_KEY_AZ_DEG: f32 = -135.0;

@@ -26,7 +26,7 @@
 //! | Ring of light | 270° arc | the loupe's centre | radius R + 12 [R + 9], 6 [5] px | – | rank 2: the coarse rpm; the shift colour whole at the shift point |
 //! | Pods | 13 discs on an arc | the loupe's centre, 208° to 332° | arc radius 244 [184], r 13 [10] | dome r / 4 | rank 1: the shift lights; fuse into a rod on the limiter |
 //! | Speed slab | rectangle, corners cut | (−370, 70) [(−390, 0)] | 291 × 140 [250 × 120], cut 10 [9] | flat top, 0.12 h bevel | rank 2: speed, cap 64 [54], its unit and an mph tape with a fixed index |
-//! | Gear prism | square, corners cut | (340, 70) [(390, 0)] | 197 [169] square, cut 34 [29] | flat top, chamfered facets (exponent 1) | rank 1: the gear, cap 118 [100] |
+//! | Gear prism | square, corners cut | (340, 70) [(390, 0)] | 197 [169] square, cut 34 [29] | flat top, facets at 32° (exponent 1) | rank 1: the gear, cap 112 [96] |
 //! | G zone | lattice | (−620, 70) [(−690, 0)] | 150 × 150 [150 × 130], pitch 20 | – | rank 4: the dots, ≤ 20% luminance; the "G" label under it |
 //! | G-lens | disc | over the lattice, at the felt force | R 34 [30] | `Profile::magnifier(R, 1.25..2.0)` by load | rank 4: load as dot size; its rim light steps with tyre slip |
 //! | Logo | zone | (610, 70) [(690, 0)] | 200 × 48 | – | rank 5: the car's logo or the custom name |
@@ -64,7 +64,7 @@ use crate::common::{ShiftLights, VirtualLight};
 use core::f32::consts::TAU;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
-use fh6_kit::optics::{absorption_coefficient, normal_reflectance, Profile};
+use fh6_kit::optics::{absorption_coefficient, contact_image_radius, normal_reflectance, Profile};
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, ImageId, LayerOptions, Layout, Logo,
     OpticalGlass, Painter, Palette, Piece, Rect, Refraction, RingLight, Shape, Signals, Spring, Strobe, StrobeClock,
@@ -111,6 +111,8 @@ const DETAIL_DENSITY: f32 = 4.0;
 const PRINT_R: f32 = 200.0;
 const READ_DY: f32 = -16.0;
 const READ_CAP: f32 = 27.0;
+/// The tabular cell of the reading's face, as a share of its cap (Saira 500: about 0.78).
+const READ_CELL: f32 = 0.8;
 const TAPE_DY: f32 = 20.0;
 const DIV: f32 = 9.0;
 const TICKS: [f32; 3] = [6.0, 10.0, 16.0];
@@ -131,8 +133,8 @@ const MPH_TAPE_UP: f32 = 0.16;
 /// The gear prism: half its side and its corner cut as shares of its size `r`, and its section.
 const PRISM_HALF: f32 = 0.88;
 const PRISM_CUT: f32 = 0.30;
-const PRISM_RISE: f32 = 0.30;
-const PRISM_FACET: f32 = 0.30;
+const PRISM_RISE: f32 = 0.17;
+const PRISM_FACET: f32 = 0.24;
 /// The shift colour's level on the pods: the violet is darker than the stage colours, so it
 /// is driven harder to stay the brightest state of the strip.
 const SHIFT_GAIN: f32 = 1.5;
@@ -231,7 +233,7 @@ const COCKPIT: Geom = Geom {
     speed_cap: 64.0,
     gear: vec2(340.0, 70.0),
     gear_r: 112.0,
-    gear_cap: 118.0,
+    gear_cap: 112.0,
     g_zone: vec2(-620.0, 70.0),
     g_size: vec2(150.0, 150.0),
     g_r: 34.0,
@@ -251,7 +253,7 @@ const HOOD: Geom = Geom {
     speed_cap: 54.0,
     gear: vec2(390.0, 0.0),
     gear_r: 96.0,
-    gear_cap: 100.0,
+    gear_cap: 96.0,
     g_zone: vec2(-690.0, 0.0),
     g_size: vec2(150.0, 130.0),
     g_r: 30.0,
@@ -400,10 +402,46 @@ fn step_carriage(carriage: &mut Spring, whipping: &mut bool, target: f32, dt: f3
     }
 }
 
-/// The radius (px, in the print) round a lens's centre whose image fills `FIELD_SHARE` of its
-/// radius, at magnification `m`.
-fn field_radius(r: f32, m: f32) -> f32 {
-    (r * FIELD_SHARE / m.max(1.0)).max(0.0)
+/// The radius (px, in the print) round a round lens's centre whose image fills `FIELD_SHARE` of
+/// its radius, at magnification `m`: traced through the lens (`contact_image_radius`), not the
+/// paraxial `r / m`, which near the swell's fold put the reading's outer digits in the fold
+/// (v2 render, 2026-12-08).
+fn field_radius(r: f32, m: f32, n: f32) -> f32 {
+    let r = r.max(1.0);
+    let object = match Profile::magnifier(r, m, n) {
+        Some(profile) => contact_image_radius(&profile, r, r * FIELD_SHARE, n),
+        None => r * FIELD_SHARE / m.max(1.0),
+    };
+    if object.is_finite() {
+        object.clamp(0.0, r)
+    } else {
+        0.0
+    }
+}
+
+/// The corners of the print under the loupe, in print px from the loupe's centre for a loupe of
+/// `PRINT_R`: the reading's box (four tabular cells, cap tall) and the vernier's ends.
+fn print_corners() -> [Vec2; 6] {
+    let half_w = 2.0 * READ_CELL * READ_CAP;
+    let top = READ_DY - READ_CAP * 0.5;
+    let bottom = READ_DY + READ_CAP * 0.5;
+    let vernier_bottom = TAPE_DY + VERNIER_TOP + VERNIER_LEN[1];
+    [
+        vec2(half_w, top),
+        vec2(-half_w, top),
+        vec2(half_w, bottom),
+        vec2(-half_w, bottom),
+        vec2(VERNIER_ZERO * DIV, vernier_bottom),
+        vec2((VERNIER_ZERO + 9.0) * DIV, vernier_bottom),
+    ]
+}
+
+/// The scale of the print under the loupe at magnification `m`: 1 at rest; over the swell it
+/// shrinks just enough that the whole print stays inside the field, so the centre still grows
+/// to ×n² and nothing reaches the fold.
+fn print_scale(g: &Geom, m: f32, n: f32) -> f32 {
+    let extent = print_corners().iter().fold(0.0_f32, |a, c| a.max(c.length())) * g.print_k();
+    (field_radius(g.loupe_r, m, n) / extent.max(1e-3)).clamp(0.0, 1.0)
 }
 
 /// `ink` dimmed by its light so it shows at most `luma` on black, coverage kept.
@@ -909,10 +947,11 @@ impl Cluster for VernierLoupe {
         self.draw_cores(p, g, &pal);
         self.draw_ring(p, g, &pal);
         self.draw_pods(p, g, &pal);
+        self.draw_glass(p, g, true);
         self.draw_rim_lights(p, g, &pal);
         self.draw_gear_and_speed(p, g, &pal);
         self.draw_lattice(p, g, &pal);
-        self.draw_glass(p, g);
+        self.draw_glass(p, g, false);
         self.draw_logo(p, g, &pal);
     }
 
@@ -945,10 +984,11 @@ impl VernierLoupe {
             return;
         }
         let roles = pal.roles;
-        let k = g.print_k();
         let c = g.loupe;
         let m = self.loupe_m().max(1.0);
-        let field = field_radius(g.loupe_r, m);
+        let n = self.clear.ior[1];
+        let k = g.print_k() * print_scale(g, m, n);
+        let field = field_radius(g.loupe_r, m, n);
         let s = DIV * k;
         let max = self.sig.max_rpm.max(1.0);
         let tape_y = c.y + TAPE_DY * k;
@@ -1277,7 +1317,7 @@ impl VernierLoupe {
         let rows = ((zone.height() / G_PITCH).floor() as i32).max(1);
         let x0 = zone.center().x - (cols - 1) as f32 * G_PITCH * 0.5;
         let y0 = zone.center().y - (rows - 1) as f32 * G_PITCH * 0.5;
-        let field = field_radius(g.g_r, self.g_m());
+        let field = field_radius(g.g_r, self.g_m(), self.clear.ior[1]);
         for j in 0..rows {
             for i in 0..cols {
                 let at = vec2(x0 + i as f32 * G_PITCH, y0 + j as f32 * G_PITCH);
@@ -1296,10 +1336,12 @@ impl VernierLoupe {
         p.text(g.g_label(self.label_cap).center(), "G", &label);
     }
 
-    /// All the glass, in one layer: the pods (fused on the limiter by a rod along their arc, so
-    /// the bar stays about a pod tall), the loupe (refracting its print), the speed slab, the gear
-    /// prism and the G-lens. On show every piece grows its thickness in place.
-    fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom) {
+    /// The glass, in two layers. First the pods (fused on the limiter by a rod along their arc, so
+    /// the bar stays about a pod tall) and the loupe (refracting its print), before the speed and
+    /// the gear are drawn: the loupe's steep rim bends light from far off, and over the scene it
+    /// showed the speed's digits (v2 render, 2026-12-08). Then the speed slab, the gear prism and
+    /// the G-lens. On show every piece grows its thickness in place.
+    fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, first: bool) {
         let n = self.clear.ior[1];
         let mut pods = [Piece::circle(Vec2::ZERO, 1.0); PODS + 1];
         for (i, piece) in pods.iter_mut().take(PODS).enumerate() {
@@ -1334,15 +1376,24 @@ impl VernierLoupe {
             ];
         let g_lens = [lens(self.g_center(g), g.g_r, self.g_m(), n)];
         p.layer(LayerOptions::glass(0.0), |p| {
-            p.fill(
-                &Shape::Blob {
-                    pieces: pods,
-                    smooth: if fused { FUSE_SMOOTH * self.fuse } else { 0.0 },
-                },
-                self.glass,
-            );
+            if first {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: pods,
+                        smooth: if fused { FUSE_SMOOTH * self.fuse } else { 0.0 },
+                    },
+                    self.glass,
+                );
+                p.fill(
+                    &Shape::Blob {
+                        pieces: &loupe,
+                        smooth: 0.0,
+                    },
+                    self.loupe_glass,
+                );
+                return;
+            }
             for (pieces, glass) in [
-                (&loupe[..], self.loupe_glass),
                 (&speed[..], self.clear),
                 (&gear[..], self.prism_glass),
                 (&g_lens[..], self.glass),

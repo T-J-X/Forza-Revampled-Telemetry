@@ -5,9 +5,6 @@ use fh6_kit::optics::{aplanatic_depth, contact_fold_radius, contact_image_radius
 
 const VIEWS: [&Geom; 2] = [&COCKPIT, &HOOD];
 
-/// The tabular cell of the reading's face, as a share of its cap (Saira 500: about 0.78).
-const READ_CELL: f32 = 0.8;
-
 /// A stand-in profile for a magnification the law cannot give (never reached by these tests).
 const FLAT: Profile = Profile {
     thickness: 1.0,
@@ -96,25 +93,6 @@ fn at_rest_the_loupe_field_is_even_and_at_the_shift_point_it_folds() {
     }
 }
 
-/// Every corner of the print under the loupe (in print px from the loupe's centre, for a loupe
-/// of `PRINT_R`): the reading's box (four cells, cap tall), the tape's ticks and the vernier.
-fn print_corners() -> [Vec2; 6] {
-    let half_w = 2.0 * READ_CELL * READ_CAP;
-    let top = READ_DY - READ_CAP * 0.5;
-    let bottom = READ_DY + READ_CAP * 0.5;
-    let vernier_bottom = TAPE_DY + VERNIER_TOP + VERNIER_LEN[1];
-    let vernier_left = VERNIER_ZERO * DIV;
-    let vernier_right = (VERNIER_ZERO + 9.0) * DIV;
-    [
-        vec2(half_w, top),
-        vec2(-half_w, top),
-        vec2(half_w, bottom),
-        vec2(-half_w, bottom),
-        vec2(vernier_left, vernier_bottom),
-        vec2(vernier_right, vernier_bottom),
-    ]
-}
-
 #[test]
 fn the_reading_is_never_clipped_from_rest_to_the_aplanatic_swell() {
     // The orch-reviewers' (c): the v1 loupe cut its reading at ×3.13. The whole four-digit
@@ -123,11 +101,18 @@ fn the_reading_is_never_clipped_from_rest_to_the_aplanatic_swell() {
     let n = n();
     for g in VIEWS {
         let k = g.print_k();
-        for m in [LOUPE_M, 2.8, n * n] {
-            let field = field_radius(g.loupe_r, m);
+        // At rest the print is drawn at its full size; over the swell it shrinks only as far as
+        // the traced field needs, so the reading still reads at most of its size at ×n².
+        assert_eq!(print_scale(g, LOUPE_M, n), 1.0);
+        let swell = print_scale(g, n * n * 0.9999, n);
+        assert!(swell >= 0.45, "the reading shrinks to {swell} at the swell");
+        for m in [LOUPE_M, 2.8, 3.0, n * n * 0.9999] {
+            let field = field_radius(g.loupe_r, m, n);
+            // The traced field is never wider than the paraxial one near the fold.
+            assert!(field <= g.loupe_r * FIELD_SHARE / m * 1.03 + 1.0, "{field} at m {m}");
             for corner in print_corners() {
-                let d = (corner * k).length();
-                assert!(d <= field, "{corner:?} at {d} past the field {field} at m {m}");
+                let d = (corner * k * print_scale(g, m, n)).length();
+                assert!(d <= field + 1e-3, "{corner:?} at {d} past the field {field} at m {m}");
             }
         }
         // Seen at rest the reading is at least cap 50 px, the dash's second largest figure.
@@ -227,7 +212,12 @@ fn the_gear_sits_on_the_prism_flat_top() {
                 for sy in [-1.0, 1.0] {
                     let corner = g.gear + vec2(sx * width * 0.5, sy * cap * 0.5);
                     let d = prism.outline.distance(corner);
-                    assert!(d <= -facet, "{cap} px glyph corner {corner:?} at {d}, facet {facet}");
+                    // Clear of the facet by more than its refraction shifts the glyph (the v2
+                    // render showed the glyph's top and bottom rows as bars on the facets).
+                    assert!(
+                        d <= -facet - 10.0,
+                        "{cap} px glyph corner {corner:?} at {d}, facet {facet}"
+                    );
                 }
             }
         }
