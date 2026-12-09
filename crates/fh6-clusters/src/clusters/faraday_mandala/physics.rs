@@ -134,7 +134,8 @@ pub(super) fn screen_wavenumber(rpm: f32, max_rpm: f32, cylinders: u32) -> f32 {
 }
 
 /// Where the pattern stands between the bands at `rpm`: the share of the twelve-fold and of the
-/// hexagon sets. The revs from idle to max are split in thirds (squares, hexagons, twelve-fold),
+/// hexagon sets. The revs from idle to the shift point are split in thirds (squares, hexagons,
+/// twelve-fold; the twelve-fold holds above the shift point),
 /// each border a crossfade [`CROSSFADE_RPM`] wide (the dash's own mapping, `RESEARCH.md` §4 M1).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Mix {
@@ -145,7 +146,7 @@ pub(super) struct Mix {
 }
 
 impl Mix {
-    /// The mix at `rpm` for an engine from `idle` to `max`.
+    /// The mix at `rpm` for bands from `idle` to `max` (the dash passes the shift point).
     #[must_use]
     pub(super) fn at(rpm: f32, idle: f32, max: f32) -> Self {
         let span = (max - idle).max(1.0);
@@ -270,6 +271,52 @@ mod tests {
             .collect();
         g.sort_by(f32::total_cmp);
         g[(n as f32 * 0.99) as usize]
+    }
+
+    /// The mean and the 99th percentile slope of the unit pattern with amplitudes `a` and phases
+    /// `ph`, from `n` samples of the same fixed sequence as [`sample_g99`].
+    fn sample_slopes(a: [f32; WAVES], ph: [f32; WAVES], n: usize) -> (f32, f32) {
+        let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            (s >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut g: Vec<f32> = (0..n)
+            .map(|_| {
+                let (x, y) = (next() * 4000.0, next() * 4000.0);
+                let (mut gx, mut gy) = (0.0_f64, 0.0_f64);
+                for (i, &ai) in a.iter().enumerate() {
+                    let (sd, cd) = f64::from(direction(i)).sin_cos();
+                    let s = (cd * x + sd * y + f64::from(ph[i])).sin();
+                    gx += f64::from(ai) * cd * s;
+                    gy += f64::from(ai) * sd * s;
+                }
+                (gx * gx + gy * gy).sqrt() as f32
+            })
+            .collect();
+        let mean = g.iter().sum::<f32>() / n as f32;
+        g.sort_by(f32::total_cmp);
+        (mean, g[(n as f32 * 0.99) as usize])
+    }
+
+    #[test]
+    fn limiter_drift_keeps_mean_slope() {
+        // RESEARCH.md §4 (the limiter): the phases drift apart, the lattice melts, and the mean
+        // slope, so the light the ring sends back, stays put: within 1% for the mean and 3% for
+        // the 99th percentile, after half a second, one and two seconds of drift.
+        let a = Mix { hex: 0.0, twelve: 1.0 }.amplitudes();
+        let (mean0, p0) = sample_slopes(a, [0.0; WAVES], 200_000);
+        for secs in [0.5_f32, 1.0, 2.0] {
+            let ph = super::super::DRIFT.map(|d| d * secs);
+            let (mean, p99) = sample_slopes(a, ph, 200_000);
+            assert!(
+                (mean / mean0 - 1.0).abs() < 0.01,
+                "{secs} s: mean {mean} against {mean0}"
+            );
+            assert!((p99 / p0 - 1.0).abs() < 0.03, "{secs} s: p99 {p99} against {p0}");
+        }
     }
 
     #[test]

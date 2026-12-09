@@ -2,7 +2,12 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-08
+
+- The closing review, the six-lead panel and its checker ran on v13 (`HANDOVER.md`, `## Review panel`, committed `a085c0ab`). The merge is **held**: the panel reported hardware and material gaps as not fixed, and TJX's rule of 2026-12-08 sends such a dash back for new plates and a fresh panel.
+- Fix round 4 (item 12) is in progress: Penpot boards v14.1 done (IDs in `README.md`), the recipe and the cluster code moved to the v14 layout (uncommitted until they build and test), the plate render on the PC's 3070 Ti next.
+
+## State on 2026-12-01 (history)
 
 - On `main`: the scaffold `mod.rs`, [spec.md](spec.md), [README.md](README.md), the computed prebuild kit and the scaffold's four goldens; no `RESEARCH.md`. Status ◐.
 - On the branch `claude/project-thread-hqrmcu` (draft PR #25): `RESEARCH.md`, `physics.rs`, `hardware.rs`, `tests.rs`, the built dash at v10 (`49784557`, merged with `main` at `5c60bdbe`), the re-rendered Blender hardware plates, the Penpot board IDs in `README.md` and a `HANDOVER.md` draft through the direction check and fix round 1.
@@ -30,6 +35,7 @@ The audit's crop predates v7. Check v7 against each audit line at 1:1: no clippe
 The audit found gear and speed unstyled text either side of the dish, and the shared concept-dash skeleton. Design them on the board as parts of the rig (the dish's hardware, the lamp band), from the research's own ideas, then code.
 - Done when: the board shows the change first, and a `visual-review sheet` beside `KineticLiquidMetal`, `VernierLoupe`, `VisionPetals` and `CymaticResonanceField` reads as this dash alone at thumbnail size.
 - Progress 2026-12-01: gear and speed brought in to x −430 / 440 and the logo zone to 320 × 56 (board first); their instrument treatment is still open.
+- Progress 2026-12-08: board v14.1 answers the panel's TV6: the gear in the dish's still zone, the lamps on a crown over the dish, the rpm and the speed in two pods of the plate; code to match, render pending.
 - Done: no
 
 ### 3. Direction-check panel and post
@@ -69,6 +75,7 @@ Render on the RTX card under `gpu.lock`; `glance`, `flash --frames 30-41`, `moti
 ### 9. Closing review and panel
 Walk the closing checklist line by line, run the review skills once each, then the six-lead panel and the checker; write `## Review panel`; post `REVIEW PANEL FaradayMandala`.
 - Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes.
+- Progress 2026-12-08: ran once on v13; findings held for fix round 4 (item 12); it runs again on the fix round's final build.
 - Done: no
 
 ### 10. Merge by rule 16
@@ -80,3 +87,9 @@ Merge `origin/main`, run the dash's tests, its goldens twice, `dash_gates` and t
 Export the four state boards and the notes board to `D:\FH6\dashes\faraday_mandala\boards\`.
 - Done when: the folder holds a PNG per board named in the branch's `README.md`.
 - Done: yes (2026-12-08: `board_01_idle.png`, `board_02_mid_cruise.png`, `board_03_redline_strobe.png`, `board_04_drift_braking.png`, `board_notes.png`)
+
+### 12. Fix round 4 (the closing panel's confirmed findings)
+Boards v14.1 first, then the plate (crown, pods, a cross-grain softbox on the spun parts) on the PC's 3070 Ti, then code: the gear in the still zone, the crown lamps, the rpm and speed pods, the band in the primary at 3:1 over its channel and on the lamps' shift frame, the kit's `StrobeClock`, a catchlight that turns with the light, the 0.75 stop lifted, the redline outside the ticks with round ends, the bands idle → shift, no flip out of neutral; then the docs the panel named, a re-render, goldens twice, the bench, and a new closing review and panel.
+- Done when: every confirmed item of `## Review panel` is fixed or reported with its reason, and the new panel reports no hardware or material gap as not fixed.
+- Progress 2026-12-08: boards v14.1 in Penpot; recipe, `hardware.rs`, `mod.rs`, `physics.rs` and `tests.rs` edited; RESEARCH (F1, F2, F5, F7, σ, R11 rows, §6 items 9, 12 to 17), README and the matrix row corrected; build queued.
+- Done: no

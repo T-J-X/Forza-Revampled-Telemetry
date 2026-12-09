@@ -15,9 +15,13 @@
 //! - **The lamp band's diffuser:** a frosted opal ring R 222..238 over the lamps: a rough, milky
 //!   dielectric with subsurface depth under a satin coat. Unlit it reads as dark frosted glass;
 //!   the cluster lights its rpm arc on top of it.
-//! - **The shift lamps:** 11 smoked PMMA lenses (Ø28, pitch 70) on a line at y −302, each in a
-//!   black chrome collar, unlit: near black under a clear coat that carries the key's catchlight.
-//!   The cluster draws the lit ones on top.
+//! - **The shift lamps (board v14):** 11 smoked PMMA lenses (Ø27) on a crown arc over the dish
+//!   (R 298, 11.2° apart), each in a black chrome collar, set in a brushed gunmetal track: unlit,
+//!   near black under a clear coat that carries the key's catchlight. The cluster draws the lit
+//!   ones on top.
+//! - **The pods (board v14):** two brushed gunmetal pods fused to the dish by short necks, left
+//!   and right, each holding a smoked-glass window in a polished chrome bezel; the cluster writes
+//!   the rpm (left) and the speed (right) into the windows.
 //!
 //! The diffuser was a ComfyUI frost (2026-11-29) until the direction-check panel (2026-12-01):
 //! its tile showed a seam cross and fabric-like folds at 1:1, and SDXL is for organic surfaces
@@ -28,13 +32,13 @@
 //! [`MASTER_SCALE`] px per 4K px, box-filtered to 1:1: `hardware_0.png` (−135°), `hardware_1.png`
 //! (−160°), `hardware_2.png` (−110°), straight alpha, frame [`FRAME`].
 //!
-//! `cargo run --release -p asset-forge -- --lane cloud --masters faraday_mandala build --set faraday_mandala`
-//! (hold the GPU lock of the lane you run on). The scene is cached by its fingerprint, so a
-//! rebuild with nothing changed uses no GPU.
+//! `cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala`
+//! (hold the local GPU lock). The scene is cached by its fingerprint, so a rebuild with nothing
+//! changed uses no GPU.
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::BezelSpec;
+use crate::hero::geom::{BezelSpec, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig, SWING};
@@ -58,8 +62,9 @@ const SAMPLES: u32 = 384;
 
 /// The plate's frame (local 4K px round the cockpit anchor, y down): `x0, y0, x1, y1`, as
 /// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. It is the
-/// cockpit envelope's height: the lamp caps' tops at y −316 (their glow inside −320) and the channel's bottom at y 240.
-pub const FRAME: [f32; 4] = [-380.0, -320.0, 380.0, 240.0];
+/// cockpit envelope's height (the crown's top at y −316, the channel's bottom at y 240) and the
+/// pods' reach (x ±694).
+pub const FRAME: [f32; 4] = [-700.0, -320.0, 700.0, 240.0];
 
 /// The metal's radius, where the lip begins, and the lip's width.
 pub const METAL_R: f32 = 203.0;
@@ -69,23 +74,42 @@ const CHANNEL: (f32, f32, f32) = (217.0, 240.0, 2.0);
 /// The diffuser's inner and outer radius (the lit band) and height.
 pub const BAND: (f32, f32) = (222.0, 238.0);
 const BAND_H: f32 = 3.2;
-/// The shift lamps: count, pitch, the row's y and the cap's radius, height and collar.
+/// The shift lamps: count, the crown's radius, the angle between lamps (degrees), and the cap's
+/// radius, height and collar.
 pub const LAMPS: usize = 11;
-pub const LAMP_PITCH: f32 = 70.0;
-pub const LAMP_Y: f32 = -302.0;
-pub const LAMP_R: f32 = 14.0;
+pub const CROWN_R: f32 = 298.0;
+pub const LAMP_STEP_DEG: f32 = 11.2;
+pub const LAMP_R: f32 = 13.5;
 const LAMP_H: f32 = 4.5;
 const LAMP_COLLAR: f32 = 1.6;
+/// The crown's track under the lamps: width and thickness.
+const CROWN_W: f32 = 36.0;
+const CROWN_T: f32 = 2.0;
+/// The pods (mirrored left and right): centre |x|, width, height, corner radius; thickness.
+pub const POD: [f32; 4] = [500.0, 388.0, 150.0, 36.0];
+const POD_T: f32 = 2.4;
+/// The smoked windows in the pods: centre |x|, width, height, corner radius.
+pub const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
+/// The chrome bezel round each window, as a margin round it.
+const BEZEL_MARGIN: f32 = 5.0;
+/// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
+const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
 /// Linear colours: the diffuser's milky opal (dark, so the static ring stays far below the
 /// static cap) and the smoked lenses (near black, as the board's unlit #16181C).
 const OPAL: [f32; 3] = [0.016, 0.0155, 0.015];
 const SMOKED: [f32; 3] = [0.008, 0.008, 0.009];
+const _: () = assert!(0.2126 * SMOKED[0] + 0.7152 * SMOKED[1] + 0.0722 * SMOKED[2] < 0.01);
 /// The rig's power over the plate: the static hardware stays dark under the live light.
 const PLATE_LIGHT: f32 = 0.35;
 /// The overhead strip the lip mirrors: elevation (degrees), length and width as shares of the
 /// frame's span, and power before [`PLATE_LIGHT`].
 const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.03);
+/// A low, broad softbox across the grain of the spun parts (closing panel, 2026-12-08: the spun
+/// channel and lip top read as one even grey): azimuth from the key, elevation (degrees), size
+/// as a share of the span, power before [`PLATE_LIGHT`]; and a faint studio HDRI back.
+const GRAIN_SOFT: (f32, f32, f32, f32) = (70.0, 28.0, 0.5, 0.5);
+const PLATE_HDRI: f32 = 0.03;
 /// The brightness limit the build checks the runtime files against: the 95th percentile of
 /// relative luminance over the covered pixels (static parts stay under the 20% burn-in cap).
 const LIMIT_P95: f32 = 0.2;
@@ -111,7 +135,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let k = MASTER_SCALE.round().max(1.0) as u32;
     for (i, master) in beauty.iter().enumerate() {
         let name = format!("hardware_{i}.png");
-        let small = box_filter(&img::load(master)?, k as usize);
+        let small = img::box_down(&img::load(master)?, k as usize);
         let p95 = brightness_p95(&small);
         if p95 > LIMIT_P95 {
             return Err(tool_err(
@@ -122,7 +146,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1; hero rig without its studio HDRI plus an overhead strip, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band and the lit lamps; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
+            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a brushed gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in chrome bezels; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
             lip = METAL_R + LIP_W,
             b0 = BAND.0,
             b1 = BAND.1,
@@ -141,7 +165,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // Previews beside the masters, and the ledger.
     let previews = write_previews(ctx.paths.masters.as_deref(), &masters, &scratch.join("previews"))?;
     let mut md = format!(
-        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters are in the Drive folder `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` (`{HARDWARE_MASTERS}/`). The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds) and the diffuser is procedural now. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
+        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\{HARDWARE_MASTERS}\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds) and the diffuser is procedural now. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -152,11 +176,45 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
+/// The screen angle (degrees, clockwise from 3 o'clock, y down) of shift lamp `i` (0 = leftmost)
+/// on the crown: lamp 5 straight up.
+#[must_use]
+pub fn lamp_angle(i: usize) -> f32 {
+    let half = (LAMPS as f32 - 1.0) * 0.5;
+    -90.0 + (i as f32 - half) * LAMP_STEP_DEG
+}
+
 /// The centre of shift lamp `i` (0 = leftmost), local 4K px.
 #[must_use]
 pub fn lamp_centre(i: usize) -> [f32; 2] {
-    let half = (LAMPS as f32 - 1.0) * 0.5;
-    [(i as f32 - half) * LAMP_PITCH, LAMP_Y]
+    let (s, c) = lamp_angle(i).to_radians().sin_cos();
+    [CROWN_R * c, CROWN_R * s]
+}
+
+/// The crown's track: an annular sector round the dish from the first lamp to the last, with
+/// round ends centred on them.
+fn crown_outline() -> Outline {
+    const ARC: usize = 64;
+    const CAP: usize = 12;
+    let (a0, a1) = (lamp_angle(0).to_radians(), lamp_angle(LAMPS - 1).to_radians());
+    let half = CROWN_W * 0.5;
+    let at = |r: f32, a: f32| [r * a.cos(), r * a.sin()];
+    let cap = |a: f32, from: f32| -> Vec<[f32; 2]> {
+        let c = at(CROWN_R, a);
+        (1..CAP)
+            .map(|i| {
+                let t = from + std::f32::consts::PI * i as f32 / CAP as f32;
+                [c[0] + half * t.cos(), c[1] + half * t.sin()]
+            })
+            .collect()
+    };
+    let mut points: Vec<[f32; 2]> = (0..=ARC)
+        .map(|i| at(CROWN_R + half, a0 + (a1 - a0) * i as f32 / ARC as f32))
+        .collect();
+    points.extend(cap(a1, a1));
+    points.extend((0..=ARC).map(|i| at(CROWN_R - half, a1 + (a0 - a1) * i as f32 / ARC as f32)));
+    points.extend(cap(a0, a0 + std::f32::consts::PI));
+    Outline { points }
 }
 
 /// The diffuser: a rough, milky dielectric with subsurface depth under a satin coat (frosted
@@ -171,6 +229,9 @@ fn opal() -> Mat {
 }
 
 /// The unlit lens: near-black smoked PMMA under a clear coat that carries the key's catchlight.
+/// It is an opaque coated dielectric, not the cookbook's `mat::led_cap`: that one is a clear,
+/// emissive PMMA cap for a lit jewel, and here the lens is always unlit (the cluster draws the lit
+/// lamp on top), so only its smoked body and its coat's catchlight matter.
 fn smoked_lens() -> Mat {
     Mat::new("dielectric", "fm_lamp_lens")
         .color(SMOKED)
@@ -226,11 +287,61 @@ fn hardware_scene() -> Scene {
         BAND_H,
         opal(),
     ));
+    for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
+        let gunmetal = || mat::brushed(metal::GUNMETAL);
+        s.add(Part::extrude(
+            &format!("neck_{side}"),
+            Outline::rrect(sx * NECK[0], 0.0, NECK[1], NECK[2], NECK[3], 6),
+            0.0,
+            1.5,
+            0.6,
+            gunmetal().named("fm_neck"),
+        ));
+        s.add(Part::extrude(
+            &format!("pod_{side}"),
+            Outline::rrect(sx * POD[0], 0.0, POD[1], POD[2], POD[3], 10),
+            0.0,
+            POD_T,
+            1.0,
+            gunmetal().named("fm_pod"),
+        ));
+        s.add(Part::extrude(
+            &format!("bezel_{side}"),
+            Outline::rrect(
+                sx * WINDOW[0],
+                0.0,
+                WINDOW[1] + 2.0 * BEZEL_MARGIN,
+                WINDOW[2] + 2.0 * BEZEL_MARGIN,
+                WINDOW[3] + BEZEL_MARGIN,
+                10,
+            ),
+            POD_T,
+            1.0,
+            0.6,
+            mat::polished(metal::CHROME).named("fm_window_bezel"),
+        ));
+        s.add(Part::extrude(
+            &format!("window_{side}"),
+            Outline::rrect(sx * WINDOW[0], 0.0, WINDOW[1], WINDOW[2], WINDOW[3], 10),
+            POD_T + 0.2,
+            1.0,
+            0.3,
+            mat::piano_black().named("fm_window"),
+        ));
+    }
+    s.add(Part::extrude(
+        "crown",
+        crown_outline(),
+        0.0,
+        CROWN_T,
+        0.8,
+        mat::brushed(metal::GUNMETAL).named("fm_crown"),
+    ));
     for i in 0..LAMPS {
         s.add(Part::dome(
             &format!("lamp_{i:02}"),
             lamp_centre(i),
-            0.0,
+            CROWN_T,
             LAMP_R,
             LAMP_H,
             LAMP_COLLAR,
@@ -243,14 +354,23 @@ fn hardware_scene() -> Scene {
     s
 }
 
-/// The hero rig aimed at the frame's centre, without its studio HDRI (the dish's surround is
-/// black), plus a narrow overhead strip for the lip, at [`PLATE_LIGHT`]. The key leads, so the
-/// swing passes turn every light.
+/// The hero rig aimed at the frame's centre, with its studio HDRI turned down to
+/// [`PLATE_HDRI`], a narrow overhead strip for the lip and a low softbox across the spun grain,
+/// at [`PLATE_LIGHT`]. The key leads, so the swing passes turn every light.
 fn plate_rig() -> Rig {
     let span = (FRAME[2] - FRAME[0]).max(FRAME[3] - FRAME[1]);
     let centre = [(FRAME[0] + FRAME[2]) * 0.5, (FRAME[1] + FRAME[3]) * 0.5];
     let mut rig = Rig::hero(span, SWING[0]).at(centre[0], centre[1], 0.0);
-    rig.hdri = 0.0;
+    rig.hdri = PLATE_HDRI;
+    let (g_az, g_el, g_size, g_power) = GRAIN_SOFT;
+    rig.lights.push(Light::soft(
+        "grain_soft",
+        SWING[0] + g_az,
+        g_el,
+        span * 2.0,
+        span * g_size,
+        g_power,
+    ));
     let (el, len, wid, power) = LIP_STRIP;
     rig.lights.push(Light::strip(
         "lip_strip",
@@ -305,34 +425,6 @@ fn key_azimuth(scene: &Scene, i: usize) -> f32 {
     } else {
         scene.swing.get(i - 1).copied().unwrap_or(SWING[0])
     }
-}
-
-/// Box-filters a master (straight alpha, sRGB-encoded) by `k`: colour averaged in linear light
-/// weighted by coverage, so edges keep their colour.
-fn box_filter(src: &Img, k: usize) -> Img {
-    let k = k.max(1);
-    let (w, h) = (src.w / k, src.h / k);
-    let alpha = src.c > 3;
-    Img::from_fn(w, h, 4, |x, y| {
-        let mut acc = [0.0_f32; 4];
-        for dy in 0..k {
-            for dx in 0..k {
-                let (sx, sy) = (x * k + dx, y * k + dy);
-                let a = if alpha { src.get(sx, sy, 3) } else { 1.0 };
-                for (ch, v) in acc.iter_mut().enumerate().take(3) {
-                    *v += img::srgb_decode(src.get(sx, sy, ch.min(src.c - 1))) * a;
-                }
-                acc[3] += a;
-            }
-        }
-        let inv = if acc[3] > 1e-6 { 1.0 / acc[3] } else { 0.0 };
-        [
-            img::srgb_encode(acc[0] * inv),
-            img::srgb_encode(acc[1] * inv),
-            img::srgb_encode(acc[2] * inv),
-            acc[3] / (k * k) as f32,
-        ]
-    })
 }
 
 /// The 95th percentile of relative luminance (linear) over the pixels of `im` whose alpha is at
@@ -422,33 +514,47 @@ mod tests {
             assert!(cx - LAMP_R > x0 && cx + LAMP_R < x1, "lamp {i} x {cx}");
             assert!(cy - LAMP_R >= y0 && cy + LAMP_R < y1, "lamp {i} y {cy}");
         }
+        for [px, py] in crown_outline().points {
+            assert!(px > x0 && px < x1 && py >= y0 && py < y1, "crown point {px},{py}");
+        }
+        assert!(
+            POD[0] + POD[1] * 0.5 < x1 && POD[2] * 0.5 < y1,
+            "the pods fit the frame"
+        );
         let r = CHANNEL.1;
         assert!(-r >= y0 && r <= y1 && -r > x0 && r < x1, "the channel fits the frame");
+        let (pw, ph) = (POD[0] + POD[1] * 0.5, POD[2] * 0.5);
+        assert!(-pw > x0 && pw < x1 && -ph > y0 && ph < y1, "the pods fit the frame");
     }
 
     #[test]
-    fn the_rings_nest_from_the_metal_outwards() {
+    fn the_rings_nest_and_the_crown_matches_the_board() {
         assert!(METAL_R + LIP_W < CHANNEL.0);
         assert!(CHANNEL.0 < BAND.0 && BAND.1 < CHANNEL.1);
-        // The board's lamps: lamp 1 at x 1556..1584 and lamp 11 at 2256..2284 (4K px).
-        assert!((lamp_centre(0)[0] + 1920.0 - 1570.0).abs() < 1e-3);
-        assert!((lamp_centre(LAMPS - 1)[0] + 1920.0 - 2270.0).abs() < 1e-3);
+        // Board v14: the crown arc R 298, lamp 1 at −146° (4K 1673, 1668), lamp 6 straight up.
+        let [x, y] = lamp_centre(0);
+        assert!(
+            (x + 1920.0 - 1672.95).abs() < 0.1 && (y + 1835.0 - 1668.4).abs() < 0.1,
+            "{x},{y}"
+        );
+        let [x, y] = lamp_centre(5);
+        assert!(x.abs() < 1e-3 && (y + CROWN_R).abs() < 1e-3);
+        // The scale numerals (R 264, cap 20) stay inside the crown track.
+        const { assert!(264.0 + 10.0 < CROWN_R - CROWN_W * 0.5) };
+        // The windows sit inside the pods with the bezel round them.
+        const { assert!(WINDOW[1] + 2.0 * BEZEL_MARGIN < POD[1] && WINDOW[2] + 2.0 * BEZEL_MARGIN < POD[2]) };
+        // The necks reach from the channel into the pods.
+        const { assert!(NECK[0] - NECK[1] * 0.5 < CHANNEL.1 && NECK[0] + NECK[1] * 0.5 > POD[0] - POD[1] * 0.5) };
     }
 
     #[test]
-    fn the_scene_renders_the_swing_with_smoked_lenses_and_the_lip_strip() {
+    fn the_scene_renders_the_swing_with_smoked_lenses_pods_and_the_grain_light() {
         let s = hardware_scene();
         assert_eq!(s.rigs().len(), SWING.len());
-        assert_eq!(s.parts.len(), 3 + LAMPS);
+        assert_eq!(s.parts.len(), 3 + 8 + 1 + LAMPS);
         let text = s.to_json(Path::new("out")).to_string();
-        assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal"));
+        assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal") && text.contains("fm_window"));
         assert!(!text.contains("leather"), "the diffuser is no longer leather");
-        assert!(text.contains("lip_strip"));
-    }
-
-    #[test]
-    fn the_unlit_lens_is_near_black() {
-        let l = 0.2126 * SMOKED[0] + 0.7152 * SMOKED[1] + 0.0722 * SMOKED[2];
-        assert!(l < 0.01, "lens {l}");
+        assert!(text.contains("lip_strip") && text.contains("grain_soft"));
     }
 }

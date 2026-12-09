@@ -15,13 +15,14 @@
 //!
 //! | Zone | Shape | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | Shift lamps | 11 caps Ø28, lit Ø22 | x −350..350 (pitch 70), y −302 | Ø28 | rank 1: fill outside-in, strobe on the limiter |
-//! | Gear | text | (−430, −20) | cap 190 | rank 1: the gear (Saira Condensed 700: the kit loads only Exo 2's 400 instance) |
-//! | Speed | text | (440, −10) | cap 100 | rank 2: tabular speed (Exo 2 300), its unit under it |
-//! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm` |
-//! | Scale | text | R 266 | cap 26 | rank 5: thousands of rpm |
-//! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves |
-//! | Response | text | (−430, 132) | cap 20 | rank 5: the surface's response frequency, and the cylinder count when it is known |
+//! | Shift lamps | 11 caps Ø27, lit Ø22 | crown R 298, 11.2° apart over the dish | Ø27 | rank 1: fill outside-in, strobe on the limiter |
+//! | Gear | text | (0, 0), in the dish's still zone (R 90, easing out to 120) | cap 116 | rank 1: the gear (Saira Condensed 700) |
+//! | Speed | text | right pod window, right edge x 580 | cap 70 | rank 2: tabular speed (Exo 2 300), its unit beside it |
+//! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (the shift colour from the shift point) |
+//! | Rpm | text | left pod window, right edge x −360 | cap 56 | rank 3: the rpm in 50 rpm steps, held through the limiter |
+//! | Scale | text | R 264 | cap 20 | rank 5: thousands of rpm |
+//! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, still round the gear |
+//! | Response | text | left pod window, bottom line | cap 18 | rank 5: "RPM", then the surface's response frequency and the cylinder count when the count is known |
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
 //!
 //! Signature moments:
@@ -52,9 +53,9 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::Conductor;
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow, Gradient, ImageId,
-    LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect, RingLight, Shape, Signals, Spring,
-    StandingWaves, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
+    ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, PlaneWave, Rect, RingLight, Shape, Signals,
+    Spring, StandingWaves, StrobeClock, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 use hardware::Hardware;
 use physics::Mix;
@@ -75,15 +76,19 @@ struct Geom {
     /// The rev arc: its start (screen azimuth, clockwise from 3 o'clock) and sweep.
     arc_start: f32,
     arc_sweep: f32,
-    /// The shift lamps: the row's y, pitch and the lit light's radius.
-    lamp_y: f32,
-    lamp_pitch: f32,
+    /// The lit shift lamp's radius (the caps sit on the crown, `hardware::lamp_centre`).
     lamp_r: f32,
-    /// The gear and the speed.
+    /// The gear (in the dish's still zone, its radius and ease) and the speed (its digits' right
+    /// edge and middle).
     gear: Vec2,
     gear_cap: f32,
+    still_r: f32,
+    still_w: f32,
     speed: Vec2,
     speed_cap: f32,
+    /// The rpm digits' right edge and middle, and their cap.
+    rpm: Vec2,
+    rpm_cap: f32,
     /// The response label's centre and cap, and the logo zone.
     response: Vec2,
     label_cap: f32,
@@ -95,19 +100,21 @@ const COCKPIT: Geom = Geom {
     metal_r: hardware::METAL_R,
     band_r: 230.0,
     band_w: 16.0,
-    scale_r: 266.0,
-    scale_cap: 26.0,
+    scale_r: 264.0,
+    scale_cap: 20.0,
     arc_start: 0.75 * PI,
     arc_sweep: 1.5 * PI,
-    lamp_y: -302.0,
-    lamp_pitch: 70.0,
     lamp_r: 11.0,
-    gear: Vec2 { x: -430.0, y: -20.0 },
-    gear_cap: 190.0,
-    speed: Vec2 { x: 440.0, y: -10.0 },
-    speed_cap: 100.0,
-    response: Vec2 { x: -430.0, y: 132.0 },
-    label_cap: 20.0,
+    gear: Vec2 { x: 0.0, y: 0.0 },
+    gear_cap: 116.0,
+    still_r: 90.0,
+    still_w: 30.0,
+    speed: Vec2 { x: 580.0, y: -6.0 },
+    speed_cap: 70.0,
+    rpm: Vec2 { x: -360.0, y: -10.0 },
+    rpm_cap: 56.0,
+    response: Vec2 { x: -654.0, y: 32.0 },
+    label_cap: 18.0,
     logo: Rect {
         min: Vec2 { x: 280.0, y: 154.0 },
         max: Vec2 { x: 600.0, y: 210.0 },
@@ -126,9 +133,12 @@ const HOOD_OFFSET: Vec2 = Vec2 { x: 0.0, y: 6.0 };
 const RESUME_DT: f32 = 0.09;
 
 /// The shift lamps.
-const LAMPS: usize = 11;
+const LAMPS: usize = hardware::LAMPS;
 /// The steepest tilt the waves reach at full throttle (`RESEARCH.md` §4 L1).
 const MAX_TILT_DEG: f32 = 12.0;
+// Every tilt stays under 22°, below which the studio mirrors black (optics.md §7), so the only
+// light on the dish is the ring and the key light's glints.
+const _: () = assert!(MAX_TILT_DEG < 22.0);
 /// The lamp ring: its angle off the view axis and angular width. It lights facets tilted half its
 /// angle (5°) towards the lit arc, so light grows out of black from about 20% throttle.
 const RING_ANGLE_DEG: f32 = 10.0;
@@ -160,12 +170,11 @@ const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 /// at the gain itself the ring clipped to white, and the shift colour to yellow.
 const RING_RADIANCE: f32 = 0.8;
 /// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
-/// light: a static part, under the static cap.
-/// It sits against the channel's outer rim (R 241..253, over the ticks' ring), printed on the
-/// hardware rather than floating; it stays a vector, not part of the plate, because its span is
-/// each car's (shift rpm to max).
-const REDLINE_R: f32 = 247.0;
-const REDLINE_W: f32 = 12.0;
+/// light: a static part, under the static cap. It runs outside the channel's outer wall (R 240)
+/// and the ticks (to R 247), with round ends (closing panel, 2026-12-08: a flat rectangle over the
+/// plate's wall); it stays a vector, not part of the plate, because its span is each car's.
+const REDLINE_R: f32 = 251.0;
+const REDLINE_W: f32 = 4.0;
 const REDLINE_LEVEL: f32 = 0.45;
 /// Throttle at which the surface stands and at which it falls flat again (2% guard on the onset).
 const ONSET_ON: f32 = 0.07;
@@ -195,25 +204,27 @@ const LEAN_PER_G: f32 = 0.02;
 const G_LIMIT: f32 = 1.5;
 /// The static ink cap (relative luminance) for parts that never change.
 const STATIC_LUMA: f32 = 0.19;
-/// The lamp band's lit arc: its luminance, the same below and at the shift rpm (the shift
-/// colour at full strength is about 0.29, and is scaled down to it), well under the lit lamps' cores.
-const BAND_LUMA: f32 = 0.2;
+/// The lamp band's lit arc: its luminance, the same below and at the shift rpm, added as light over
+/// the rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart
+/// from the neutral lip in hue, and stays under the lit lamps' cores (rank 3 under rank 1).
+const BAND_LUMA: f32 = 0.32;
 /// The lit arc's leading end feathers over this angle (degrees).
 const FEATHER_DEG: f32 = 1.2;
 /// The scale's ticks (inner and outer radius, width) and the lamps' zone arc's width.
-const TICK_R: (f32, f32) = (242.0, 249.0);
+const TICK_R: (f32, f32) = (242.0, 247.0);
 const TICK_W: f32 = 2.0;
 const ZONE_W: f32 = 6.0;
-/// The lit lens's catchlight: its offset from the lamp's centre (towards the key, upper left),
-/// radius and light.
-const CATCHLIGHT_AT: Vec2 = Vec2 { x: -4.5, y: -4.5 };
-const CATCHLIGHT_R: f32 = 2.2;
+/// The lit lens's catchlight: its distance from the lamp's centre towards the virtual light (so it
+/// turns with the key), its radius, and the light of its hot core, which falls off to nothing at
+/// its edge (closing panel: a flat disc at a fixed offset).
+const CATCHLIGHT_OFF: f32 = 6.0;
+const CATCHLIGHT_R: f32 = 3.6;
 const CATCHLIGHT_LEVEL: f32 = 0.85;
-/// The scale's legend: its centre (local, from the dish) and cap.
-const LEGEND_AT: Vec2 = Vec2 { x: -232.0, y: 222.0 };
-const LEGEND_CAP: f32 = 16.0;
-/// The speed unit's cap.
-const UNIT_CAP: f32 = 32.0;
+/// The speed unit's cap, and its gap after the digits.
+const UNIT_CAP: f32 = 24.0;
+const UNIT_GAP: f32 = 14.0;
+/// The rpm readout's step (rpm).
+const RPM_STEP: f32 = 50.0;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
 const RESPONSE_LEVEL: f32 = 1.0;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
@@ -253,8 +264,12 @@ pub struct FaradayMandala {
     speed: TabularSpeed,
     lights: ShiftLights,
     cue: LimiterCue,
-    /// Seconds since the shift point was reached (wrapped at 1 s), `None` below it.
-    since_shift: Option<f32>,
+    /// The strobe's clock: from the frame the shift point is reached.
+    strobe: StrobeClock,
+    /// The virtual light's angle last frame, and whether it moved this frame (its spring is not
+    /// settled: between packets the host draws only while the dash reports animating).
+    light_last: f32,
+    light_moving: bool,
     /// The cylinder count in use, and whether it is known (from the packet or the OSD setting)
     /// rather than the default.
     cylinders: u32,
@@ -288,18 +303,23 @@ impl FaradayMandala {
         let hardware = Hardware::load(setup);
         let environment = hardware::load_environment(setup);
         let t: &Tokens = setup.tokens;
-        let palette = Palette::family(t, "fluidGenerative");
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            // The kit loads only the default (400) instance of the variable Exo 2, so the heavy gear
-            // takes the house display face.
+            // The gear takes the house display face (Saira Condensed 700); the figures are Exo 2
+            // (the kit loads its 300, 400, 500 and 600 instances).
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
             label: setup.fonts.find("Exo 2", 500, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
+        Self::with(t, faces, hardware, environment)
+    }
+
+    /// The cluster from its faces, plates and studio (`new`, and the tests without a GPU).
+    fn with(t: &Tokens, faces: Faces, hardware: Hardware, environment: Option<ImageId>) -> Self {
+        let palette = Palette::family(t, "fluidGenerative");
         Self {
             faces,
             sig: Signals::default(),
@@ -314,7 +334,9 @@ impl FaradayMandala {
             speed: TabularSpeed::new(),
             lights: ShiftLights::new(LAMPS as u32),
             cue: LimiterCue::new(),
-            since_shift: None,
+            strobe: StrobeClock::default(),
+            light_last: deg(-135.0),
+            light_moving: false,
             cylinders: physics::DEFAULT_CYLINDERS,
             cylinders_known: false,
             k: 0.0,
@@ -360,19 +382,20 @@ impl FaradayMandala {
         }
     }
 
-    /// True from the frame the held rpm reaches the shift rpm (a 60 rpm backlash, so neither the
-    /// limiter's bounce nor the drop after it flickers anything that follows this).
+    /// True from the frame the shift lamps reach the shift point: the band, the ring and the
+    /// metal's contours turn on the same threshold as the lamp row (closing panel, 2026-12-08: the
+    /// band followed the held rpm and could turn a frame after the lamps).
     fn at_shift(&self) -> bool {
-        self.sig.shift_rpm > 1.0 && self.rpm_held >= self.sig.shift_rpm
+        self.lights.over_shift()
     }
 
-    /// The lamp colour: the palette's primary paled towards its accent, or the steady shift colour
-    /// from the shift rpm on.
-    fn lamp_color(&self, pal: &Palette) -> Color {
+    /// The colour of the lit band and of the ring of lamps the metal mirrors: the palette's
+    /// primary, or the steady shift colour from the shift point on.
+    fn band_color(&self, pal: &Palette) -> Color {
         if self.at_shift() {
             pal.shift
         } else {
-            pal.primary.lerp(pal.accent, 0.55)
+            pal.primary
         }
     }
 
@@ -416,15 +439,19 @@ impl FaradayMandala {
                 phase: (self.phases[i] - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
             });
         }
-        // G2: the new pattern stands first at the rim and the front runs in to the centre.
-        if let Some(r) = self.change.still_radius(g.metal_r) {
-            waves = waves.still(r, FRONT_W);
-        }
+        // The still zone round the gear: the metal lies flat there, so no contour crosses the
+        // numeral (the family's "gear knocked out of the pool"). G2: after a gear change the new
+        // pattern stands first at the rim and its front runs in to the still zone.
+        let (still, ease) = match self.change.still_radius(g.metal_r) {
+            Some(r) if r > g.still_r => (r, FRONT_W),
+            _ => (g.still_r, g.still_w),
+        };
+        waves = waves.still(still, ease);
         metal.standing = waves;
         // The lamp ring: lit over the rpm arc, in the lamp colour.
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if lit > 0.0 {
-            let c = self.lamp_color(&self.palette);
+            let c = self.band_color(&self.palette);
             let level = RING_RADIANCE * if self.at_shift() { SHIFT_BAND } else { 1.0 };
             let [gr, gg, gb] = metal.env_gain.map(|v| level / v.max(1e-3));
             metal.ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [c.r * gr, c.g * gg, c.b * gb])
@@ -463,15 +490,10 @@ impl Cluster for FaradayMandala {
         self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
         self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
 
-        // The shift lamps, on their own clock from the frame the shift point is reached.
+        // The shift lamps, on the kit's strobe clock from the frame the shift point is reached.
         let over = sig.shift_fraction >= 1.0;
-        self.since_shift = match (over, self.since_shift) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
-        };
-        self.lights
-            .update(&sig, &self.palette, self.since_shift.unwrap_or(0.0), dt, self.calm);
+        let t = self.strobe.update(over, dt);
+        self.lights.update(&sig, &self.palette, t, dt, self.calm);
         self.cue.update(self.lights.over_shift(), 0.25, dt);
 
         // The gear and its change. A new gear starts the flip (G1): the old pattern fades through a
@@ -501,7 +523,14 @@ impl Cluster for FaradayMandala {
         };
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
         self.k = physics::screen_wavenumber(self.rpm_held, max, self.cylinders);
-        self.mix = Mix::at(self.rpm_held, sig.idle_rpm, max);
+        // The bands climb from idle to the shift point (the brief: twelve-fold "up to the shift
+        // rpm"), or to the max when the car gives no shift point.
+        let top = if sig.shift_rpm > sig.idle_rpm + 1.0 && sig.shift_rpm.is_finite() {
+            sig.shift_rpm.min(max)
+        } else {
+            max
+        };
+        self.mix = Mix::at(self.rpm_held, sig.idle_rpm, top);
         let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
         self.standing = stands(self.standing, throttle);
         let target = if self.standing && self.k > 0.0 {
@@ -542,6 +571,9 @@ impl Cluster for FaradayMandala {
         // The light rig: lateral G swings the key; longitudinal G leans the mirror on the slosh
         // spring.
         self.light.update(sig.g_lat, dt);
+        let angle = self.light.angle();
+        self.light_moving = (angle - self.light_last).abs() > 1e-5;
+        self.light_last = angle;
         let g_long = if sig.g_long.is_finite() {
             sig.g_long.clamp(-G_LIMIT, G_LIMIT)
         } else {
@@ -584,7 +616,8 @@ impl Cluster for FaradayMandala {
             || self.gear.animating()
             || self.cue.animating()
             || self.change.running()
-            || self.since_shift.is_some()
+            || self.strobe.running()
+            || self.light_moving
             || self.phases.iter().any(|&p| p != 0.0)
             || self.tilt != self.tilt_target
             || !self.lean.settled(0.0, 1e-4)
@@ -625,7 +658,7 @@ impl FaradayMandala {
                     ZONE_W,
                     g.arc_start + g.arc_sweep * onset,
                     g.arc_sweep * (red - onset),
-                    Cap::Butt,
+                    Cap::Round,
                 ),
                 static_ink(pal.rev_stage(start + 0.5 * (1.0 - start))),
             );
@@ -638,7 +671,7 @@ impl FaradayMandala {
                     REDLINE_W,
                     g.arc_start + g.arc_sweep * red,
                     g.arc_sweep * (1.0 - red),
-                    Cap::Butt,
+                    Cap::Round,
                 ),
                 static_ink(pal.shift.intensity(REDLINE_LEVEL)),
             );
@@ -648,8 +681,18 @@ impl FaradayMandala {
             return;
         }
         // One luminance below and at the shift rpm (the shift colour is not a dimmer band), set
-        // under the lit lamps' so the lamp row leads at the limiter.
-        let c = at_luminance(self.lamp_color(pal), BAND_LUMA);
+        // under the lit lamps' so the lamp row leads at the limiter. It is added as light over the
+        // rendered opal, as lamps behind a diffuser are, so the diffuser's grain still shows.
+        let c = at_luminance(self.band_color(pal), BAND_LUMA);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            Self::draw_lit_arc(p, g, pal, c, lit);
+        });
+    }
+
+    /// The lit arc of the band in colour `c` over `lit` of the rev arc: its body with a halo no
+    /// wider than the channel, its hot core and its feathered leading end.
+    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, pal: &Palette, c: Color, lit: f32) {
         let sweep = g.arc_sweep * lit;
         // The leading end feathers over `FEATHER_DEG` in three steps, as a lamp leaks into its
         // neighbour under the diffuser.
@@ -691,7 +734,8 @@ impl FaradayMandala {
                 body,
                 Cap::Butt,
             ),
-            c.lerp(pal.roles.ink, 0.15),
+            // Added over the body: a third more light, paled towards the ink.
+            c.lerp(pal.roles.ink, 0.15).intensity(0.35),
         );
     }
 
@@ -729,11 +773,11 @@ impl FaradayMandala {
     fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         // No bloom layer: its wide halo made the strobing area taller than the strip. A tight glow
         // keeps the light within the lamp caps' own height.
-        let half = (LAMPS as f32 - 1.0) * 0.5;
+        let toward_key = Vec2::polar(Vec2::ZERO, CATCHLIGHT_OFF, self.light.angle());
         p.scoped(|p| {
             for i in 0..LAMPS {
                 if let Some(c) = self.lamp_light(i, pal) {
-                    let at = vec2((i as f32 - half) * g.lamp_pitch, g.lamp_y);
+                    let at = g.dish + hardware::lamp_centre(i);
                     p.glow(
                         &Shape::circle(at, g.lamp_r),
                         c.fade(0.6),
@@ -751,77 +795,89 @@ impl FaradayMandala {
                         Gradient::radial(at, g.lamp_r)
                             .stop(0.0, lift(c.lerp(pal.roles.ink, 0.35), pal.roles.ink, LAMP_MIN_LUMA))
                             .stop(0.45, lift(c, pal.roles.ink, LAMP_MIN_LUMA * 0.7))
-                            .stop(0.75, c)
+                            .stop(0.75, lift(c, pal.roles.ink, LAMP_MIN_LUMA * 0.5))
                             .stop(1.0, c.intensity(0.7)),
                     );
-                    // The cap's catchlight stays on top of the lit lens, on the key's side.
+                    // The cap's catchlight stays on top of the lit lens, towards the virtual light
+                    // (it turns with lateral G), a hot core falling off to nothing at its edge.
+                    let spot = at + toward_key;
+                    let hot = pal.roles.ink.intensity(CATCHLIGHT_LEVEL);
                     p.fill(
-                        &Shape::circle(at + CATCHLIGHT_AT, CATCHLIGHT_R),
-                        pal.roles.ink.intensity(CATCHLIGHT_LEVEL),
+                        &Shape::circle(spot, CATCHLIGHT_R),
+                        Gradient::radial(spot, CATCHLIGHT_R)
+                            .stop(0.0, hot)
+                            .stop(0.45, hot.fade(0.55))
+                            .stop(1.0, hot.fade(0.0)),
                     );
                 }
             }
         });
     }
 
-    /// Ranks 1, 2 and 5: the gear, the speed and its unit, the response label and the logo.
+    /// Ranks 1, 2, 3 and 5: the gear in the dish's still zone, the speed and its unit in the right
+    /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        self.gear.draw(p, g.gear, self.faces.gear, g.gear_cap, pal);
+        self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(roles.ink)
-            .align(Align::Center, VAlign::CapMiddle)
+            .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         let field = p.number(g.speed, self.speed.value(), 3, &digits, None);
-        // The unit is right-aligned to the digits' fixed right edge (the digits sit right-aligned
-        // in their three cells), so it stays under the last digit and never moves when the speed
-        // gains or loses a digit.
+        // The unit sits after the digits' fixed right edge on their baseline (the digits sit
+        // right-aligned in their three cells), so it never moves when the speed gains a digit.
         let ink = static_ink(roles.ink);
         let label = TextStyle::new(self.faces.label, UNIT_CAP)
             .paint(ink)
-            .align(Align::Right, VAlign::CapMiddle);
+            .align(Align::Left, VAlign::CapMiddle);
         p.text(
-            vec2(field.max.x, g.speed.y + g.speed_cap * 0.5 + 52.0),
+            vec2(field.max.x + UNIT_GAP, g.speed.y + (g.speed_cap - UNIT_CAP) * 0.5),
             self.sig.unit.label(),
             &label,
         );
-        // The response: "<Hz> Hz · <n> CYL", the dish's own drive (live data, so live ink), only
-        // when the count is the car's (the packet) or the user's (the setting). With the default
-        // count the Hz would only restate the revs (rpm / 60 for four cylinders), so nothing is
-        // shown. Tabular cells, no allocation.
+        // The rpm, in 50 rpm steps of the held rpm (a backlash, so the limiter's bounce leaves
+        // the digits still), right-aligned in the left pod.
+        let rpm = TextStyle {
+            cap: g.rpm_cap,
+            ..digits
+        };
+        let held = if self.rpm_held.is_finite() {
+            self.rpm_held.max(0.0)
+        } else {
+            0.0
+        };
+        let shown = ((held / RPM_STEP).round() * RPM_STEP).min(99_950.0) as i64;
+        p.number(g.rpm, shown, if shown >= 10_000 { 5 } else { 4 }, &rpm, None);
+        // The response line: "RPM", then "<Hz> Hz · <n> CYL", the dish's own drive (live data,
+        // so live ink), only when the count is the car's (the packet) or the user's (the setting).
+        // With the default count the Hz would only restate the revs (rpm / 60 for four
+        // cylinders), so only "RPM" shows. Tabular cells, no allocation.
+        let words = TextStyle::new(self.faces.label, g.label_cap)
+            .paint(ink)
+            .align(Align::Left, VAlign::CapMiddle);
+        let after = p.text(g.response, "RPM", &words);
         if self.cylinders_known {
-            let small = TextStyle::new(self.faces.label, g.label_cap)
-                .paint(roles.ink.intensity(RESPONSE_LEVEL))
-                .align(Align::Right, VAlign::CapMiddle)
-                .tabular();
-            let words = TextStyle {
-                align: Align::Left,
-                paint: ink.into(),
-                ..small
-            };
-            let left = TextStyle {
-                align: Align::Left,
-                ..small
-            };
+            let live = TextStyle {
+                paint: roles.ink.intensity(RESPONSE_LEVEL).into(),
+                ..words
+            }
+            .tabular();
+            let gap = g.label_cap * 0.3;
+            let dot = p.text(vec2(after.max.x + gap, g.response.y), "·", &words);
             let hz = self.hz_held.round().clamp(0.0, 9999.0) as i64;
-            let x = g.response.x - g.label_cap * 0.6;
-            p.number(vec2(x, g.response.y), hz, 3, &small, None);
-            let after = p.text(vec2(x + g.label_cap * 0.3, g.response.y), "Hz ·", &words);
+            let hz_cells = if hz >= 100 { 3 } else { 2 };
+            let num = p.number(vec2(dot.max.x + gap, g.response.y), hz, hz_cells, &live, None);
+            let unit = p.text(vec2(num.max.x + gap, g.response.y), "Hz ·", &words);
             let n = i64::from(self.cylinders);
             let cyl = p.number(
-                vec2(after.max.x + g.label_cap * 0.3, g.response.y),
+                vec2(unit.max.x + gap, g.response.y),
                 n,
                 if n >= 10 { 2 } else { 1 },
-                &left,
+                &live,
                 None,
             );
-            p.text(vec2(cyl.max.x + g.label_cap * 0.3, g.response.y), "CYL", &words);
+            p.text(vec2(cyl.max.x + gap, g.response.y), "CYL", &words);
         }
-        // The scale's legend, under its zero.
-        let legend = TextStyle::new(self.faces.label, LEGEND_CAP)
-            .paint(ink)
-            .align(Align::Center, VAlign::CapMiddle);
-        p.text(g.dish + LEGEND_AT, "RPM ×1000", &legend);
         let style = LogoStyle {
             tint: ink,
             text: ink.into(),
@@ -867,7 +923,9 @@ impl GearChange {
             self.flip = Tween::new(FLIP_S);
             self.regrow = Tween::new(REGROW_S);
             self.armed = false;
-        } else if gear != self.last {
+        } else if gear != self.last && self.last != Gear::Neutral {
+            // Out of neutral there is no standing pattern to invert (the waves stand only under
+            // throttle in gear), so the surface simply grows from the rim with the revs.
             if !self.flip.running() {
                 self.flip.restart();
             }

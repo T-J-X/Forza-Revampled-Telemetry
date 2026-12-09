@@ -40,12 +40,74 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
     let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
     assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
     assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
-    // The lamp caps (radius 14) sit inside the envelope's top.
-    assert!(g.lamp_y - 14.0 >= ENVELOPE.min.y, "lamps");
-    let gear = Rect::from_center_size(g.gear, vec2(gear_width("10"), g.gear_cap * 1.2));
-    let speed = Rect::from_center_size(g.speed, vec2(speed_width(), g.speed_cap * 1.2));
-    assert!(inside(gear) && inside(speed) && inside(g.logo));
+    for i in 0..LAMPS {
+        let at = g.dish + hardware::lamp_centre(i);
+        let cap = Rect::from_center_size(at, vec2(2.0, 2.0) * hardware::LAMP_R);
+        assert!(inside(cap), "lamp {i} at {at:?}");
+    }
+    assert!(inside(g.logo));
     assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
+}
+
+#[test]
+fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
+    let g = COCKPIT;
+    // The gear's widest ("10") and its cap stay inside the still zone, where no contour runs.
+    for gear in ["10", "N", "R", "8"] {
+        let half = vec2(gear_width(gear), g.gear_cap) * 0.5;
+        assert!(half.length() < g.still_r, "gear {gear} reaches {}", half.length());
+    }
+    // The speed's three cells and its unit, and the rpm's five cells and the response line, fit
+    // their pod windows.
+    let right = hardware::side_rect(hardware::WINDOW, 1.0);
+    let left = hardware::side_rect(hardware::WINDOW, -1.0);
+    assert!(g.speed.x - speed_width() > right.min.x, "speed's left edge");
+    assert!(
+        g.speed.x + UNIT_GAP + 3.0 * UNIT_CAP < right.max.x,
+        "the unit (km/h) fits"
+    );
+    assert!(g.speed.y - g.speed_cap * 0.5 > right.min.y && g.speed.y + g.speed_cap * 0.5 < right.max.y);
+    assert!(g.rpm.x - rpm_width() > left.min.x, "rpm's left edge");
+    assert!(g.rpm.x < left.max.x && g.rpm.y - g.rpm_cap * 0.5 > left.min.y);
+    assert!(
+        g.rpm.y + g.rpm_cap * 0.5 < g.response.y - g.label_cap * 0.5,
+        "rpm over the response line"
+    );
+    assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
+    // The scale's numerals stay inside the crown's track, the redline outside the ticks.
+    assert!(g.scale_r + g.scale_cap * 0.5 < hardware::CROWN_R - hardware::CROWN_W * 0.5);
+    assert!(REDLINE_R - REDLINE_W * 0.5 >= TICK_R.1 && REDLINE_R + REDLINE_W * 0.5 < g.scale_r - g.scale_cap * 0.5);
+}
+
+#[test]
+fn the_plate_geometry_matches_the_recipe() {
+    // The recipe draws the plate the cluster lays its live parts over; its constants are kept in
+    // step by hand, so read them from its source.
+    let recipe = include_str!("../../../../../tools/asset-forge/src/recipes/faraday_mandala.rs");
+    let has = |line: &str| assert!(recipe.contains(line), "the recipe lacks `{line}`");
+    let f = hardware::FRAME;
+    has(&format!(
+        "pub const FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        f.min.x, f.min.y, f.max.x, f.max.y
+    ));
+    has(&format!("pub const METAL_R: f32 = {:.1};", hardware::METAL_R));
+    has(&format!("pub const CROWN_R: f32 = {:.1};", hardware::CROWN_R));
+    has(&format!(
+        "pub const LAMP_STEP_DEG: f32 = {:.1};",
+        hardware::LAMP_STEP_DEG
+    ));
+    has(&format!("pub const LAMP_R: f32 = {:.1};", hardware::LAMP_R));
+    has(&format!("pub const LAMPS: usize = {};", hardware::LAMPS));
+    let w = hardware::WINDOW;
+    has(&format!(
+        "pub const WINDOW: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        w[0], w[1], w[2], w[3]
+    ));
+    let p = hardware::POD;
+    has(&format!(
+        "pub const POD: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        p[0], p[1], p[2], p[3]
+    ));
 }
 
 #[test]
@@ -78,18 +140,9 @@ fn speed_width() -> f32 {
     3.0 * 615.0 / 690.0 * COCKPIT.speed_cap
 }
 
-#[test]
-fn the_pieces_float_apart() {
-    // Gear (its widest, "10") and speed (three cells) stand clear of the scale's numerals round
-    // the dish, whose outer reach is the scale radius plus a numeral's cap.
-    let g = COCKPIT;
-    let reach = g.scale_r + g.scale_cap;
-    for gear in ["10", "N", "R", "8"] {
-        let edge = g.gear.x + gear_width(gear) * 0.5;
-        assert!(edge < -reach, "gear {gear} reaches x {edge}");
-    }
-    let edge = g.speed.x - speed_width() * 0.5;
-    assert!(edge > reach, "speed reaches x {edge}");
+/// Five tabular Exo 2 cells at the rpm's cap: the widest the rpm can be (99,950).
+fn rpm_width() -> f32 {
+    5.0 * 615.0 / 690.0 * COCKPIT.rpm_cap
 }
 
 #[test]
@@ -129,6 +182,16 @@ fn a_gear_change_flips_through_flat_then_regrows_without_a_cut() {
     assert!(regrew_at.is_some());
     assert_eq!(c.sign(), -1.0);
     assert!(!c.running());
+}
+
+#[test]
+fn a_change_out_of_neutral_does_not_flip() {
+    let mut c = GearChange::new();
+    c.update(Gear::Neutral, 1.0 / 60.0, true, false);
+    c.update(Gear::Forward(1), 1.0 / 60.0, false, false);
+    assert!(!c.running(), "no pattern stands in neutral, so nothing flips");
+    c.update(Gear::Forward(2), 1.0 / 60.0, false, false);
+    assert!(c.running(), "a change between gears flips");
 }
 
 #[test]
@@ -223,6 +286,150 @@ fn the_rev_arc_runs_from_zero_to_max() {
     assert!((COCKPIT.arc_sweep.to_degrees() - 270.0).abs() < 1e-4);
 }
 
+/// What `update` reads besides the signals, built once per test (no GPU; the fonts are the
+/// kit's embedded fallback, loaded once).
+struct Drive {
+    tokens: Tokens,
+    palette: Palette,
+    telemetry: fh6_core::telemetry::FH6TelemetryData,
+    config: fh6_core::AppConfig,
+    logo: Logo,
+    fonts: fh6_kit::FontChoice,
+}
+
+impl Drive {
+    fn new() -> Self {
+        let tokens = Tokens::default();
+        let palette = Palette::family(&tokens, "fluidGenerative");
+        let fonts = fh6_kit::Fonts::new().ok();
+        let id = |r: FontRole| fonts.as_ref().map(|f| f.role(r));
+        let (Some(display), Some(text), Some(wide)) = (id(FontRole::Display), id(FontRole::Text), id(FontRole::Wide))
+        else {
+            panic!("the kit's embedded fonts load");
+        };
+        Self {
+            tokens,
+            palette,
+            telemetry: fh6_core::telemetry::FH6TelemetryData::default(),
+            config: fh6_core::AppConfig::default(),
+            logo: Logo::default(),
+            fonts: fh6_kit::FontChoice { display, text, wide },
+        }
+    }
+
+    /// One frame of `update` with `sig`.
+    fn step(&self, c: &mut FaradayMandala, sig: &Signals, dt: f32) {
+        c.update(&FrameInput {
+            telemetry: &self.telemetry,
+            signals: sig,
+            dt,
+            t: 0.0,
+            config: &self.config,
+            palette: &self.palette,
+            tokens: &self.tokens,
+            fonts: self.fonts,
+            logo: &self.logo,
+            view: View::Cockpit,
+            reduced_flash: false,
+        });
+    }
+}
+
+/// The dash without its plates or a GPU.
+fn bare() -> FaradayMandala {
+    let t = Tokens::default();
+    let fonts = fh6_kit::Fonts::new().ok();
+    let Some(f) = fonts.as_ref().map(|f| f.role(FontRole::Display)) else {
+        panic!("the kit's embedded fonts load");
+    };
+    let faces = Faces {
+        gear: f,
+        speed: f,
+        label: f,
+        wide: f,
+        role_display: f,
+    };
+    FaradayMandala::with(&t, faces, hardware::Hardware::none(), None)
+}
+
+/// The review car's revs (2021 911 GT3: idle 800, shift 8,439, max 8,700) at `rpm`, flat out in 3rd.
+fn revs(rpm: f32) -> Signals {
+    Signals {
+        rpm,
+        idle_rpm: 800.0,
+        max_rpm: 8700.0,
+        shift_rpm: 8439.0,
+        shift_fraction: rpm / 8439.0,
+        throttle: 1.0,
+        gear: Gear::Forward(3),
+        ..Signals::default()
+    }
+}
+
+#[test]
+fn the_limiter_bounce_holds_the_readouts_and_the_band() {
+    let (mut c, d) = (bare(), Drive::new());
+    for _ in 0..30 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    }
+    // A 30 rpm bounce, inside the 60 rpm backlash (`REV_BAND`).
+    let (rpm, hz) = (c.rpm_held, c.hz_held);
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8680.0 } else { 8650.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_held, rpm, "frame {i}: the held rpm moved");
+        assert_eq!(c.hz_held, hz, "frame {i}: the response moved");
+        assert!(c.at_shift(), "frame {i}: the band left the shift colour");
+    }
+}
+
+#[test]
+fn the_band_turns_on_the_lamps_frame() {
+    let (mut c, d) = (bare(), Drive::new());
+    for rpm in [7000.0, 7800.0, 8400.0] {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(!c.at_shift() && !c.lights.over_shift(), "{rpm}");
+    }
+    d.step(&mut c, &revs(8445.0), 1.0 / 60.0);
+    assert!(
+        c.at_shift() && c.lights.over_shift(),
+        "band and lamps turn on the same frame"
+    );
+}
+
+#[test]
+fn an_idle_dash_settles_and_stops_animating() {
+    let (mut c, d) = (bare(), Drive::new());
+    let idle = Signals {
+        throttle: 0.0,
+        gear: Gear::Neutral,
+        shift_fraction: 800.0 / 8439.0,
+        ..revs(800.0)
+    };
+    for _ in 0..240 {
+        d.step(&mut c, &idle, 1.0 / 60.0);
+    }
+    assert!(!c.animating(), "idle for 4 s and still animating");
+    assert_eq!(c.tilt, 0.0);
+}
+
+#[test]
+fn a_resume_snaps_the_surface_and_replays_nothing() {
+    let (mut c, d) = (bare(), Drive::new());
+    for _ in 0..30 {
+        d.step(&mut c, &revs(6000.0), 1.0 / 60.0);
+    }
+    // Hidden, then shown again after a frame at the host's 0.1 s cap, in 4th at other revs.
+    let back = Signals {
+        gear: Gear::Forward(4),
+        ..revs(4500.0)
+    };
+    d.step(&mut c, &back, 0.1);
+    assert_eq!(c.rpm_held, 4500.0, "the held rpm snaps");
+    assert!(!c.change.running(), "no gear change replays");
+    assert_eq!(c.tilt, c.tilt_target, "the surface snaps to its height");
+}
+
 #[test]
 fn the_static_ink_stays_under_the_cap() {
     let c = static_ink(Color::linear(1.0, 1.0, 1.0, 1.0));
@@ -235,7 +442,4 @@ fn the_static_ink_stays_under_the_cap() {
 fn the_ring_lights_the_five_degree_facets() {
     let ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [1.0; 3]);
     assert!((ring.facet_tilt().to_degrees() - 5.0).abs() < 1e-4);
-    // Every tilt stays under 22°, below which the studio mirrors black (optics.md §7), so the only
-    // light on the dish is the ring and the key light's glints.
-    const { assert!(MAX_TILT_DEG < 22.0) };
 }

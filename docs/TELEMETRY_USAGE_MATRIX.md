@@ -198,4 +198,4 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
-| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |
+| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` (unverified: bytes 228..231 from the official field list, 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` setting) |

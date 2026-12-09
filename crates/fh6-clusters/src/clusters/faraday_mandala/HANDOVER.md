@@ -144,7 +144,7 @@ The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c
 4. yes: the allocation search finds `Box::new` only in `make`, `collect`/`format!` only in tests, `tracing` only in the setup-time asset loader; `warm_frames_do_not_allocate` passes in `dash_gates` (line 13).
 5. yes: GPU 0.164 / 0.199 / 0.210 / 0.249 ms, sequence p99 0.209 ms (cockpit, the only view).
 6. yes: own share −0.042 ms p50 driving, −0.001 ms parked, 0.036 ms dimmed (`## Live bench`, both reports with p99); the app's p99 over 1 ms is the scaffold's too (1.109 ms), a host matter reported to the coordinator.
-7. yes: rpm, speed and gear reach the screen in the frame; the band uses the token spring; the 60 rpm backlash moves only the surface's wavelength, never a readout.
+7. yes: rpm, speed and gear reach the screen in the frame; the band uses the token spring. The held rpm (a 60 rpm backlash) drives the surface's wavelength, the lit arc of the band, the rpm digits (in 50 rpm steps) and the Hz readout, so the limiter's bounce moves none of them; the shift colour of the band and ring turns on the shift lamps' own threshold (fix round 4).
 8. yes: the cluster draws only when the host calls it; no path of its own.
 9. yes: no non-Rust source added; bpy lives in `recipes/faraday_mandala.rs` as strings.
 10. yes: every commit on the branch by TJX with no trailer; no real name, personal path or email, legacy-build or retired design-tool mention in the dash's tracked files (`git grep`), RESEARCH.md links included.
@@ -177,7 +177,7 @@ The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c
 31. yes: Penpot page `07 · FaradayMandala`, four state boards and the notes board, IDs in `README.md` (cockpit only).
 32. no: one bespoke Blender asset ships (the plates); the bespoke ComfyUI asset (the opal frost, seed 73211) failed its 1:1 check and was retired, so none ships. Reported; the procedural opal replaced it (KPR8).
 33. yes: the plates are 1:1 at 4K (760×560 of the 4K frame, rendered at 2 px per 4K px); the runtime PNGs in git, the 16-bit masters in `D:\FH6\dashes\faraday_mandala\masters\`; HISTORY.md has every milestone and TASK.md the state at the merge.
-34. yes: every render, golden and bench through `gpu-lock` (local, build lanes); the Blender plates on the cloud lane through `asset-forge` with `cloud down` after each batch while Runpod was open (until 2026-12-08); the spend sits in the pool's log, not per thread.
+34. yes: every render, golden and bench through `gpu-lock` (local, build lanes); the Blender plates on the cloud lane through `asset-forge` while Runpod was open (until 2026-12-08): $1.379 over four runs, two of them stopped by the pod's watchdog rather than by `cloud down`; fix round 4's plate runs on the PC's 3070 Ti (local lane).
 35. yes: the direction check posted with the v7 render, decision "go with changes", each finding and what was done in `## Direction check`; TJX gave no words on this dash (the board's are quoted there).
 36. yes: `mockups/FaradayMandala/index.html`, written by `preview-export` at the closing head.
 37. yes: the 60 s bench with `mock-udp` (5,465 frames; receive → present p50 0.683 ms, p99 2.131 ms; CPU p50 0.648 ms); the sequence shows no jitter (`motion`).
@@ -383,7 +383,7 @@ Finding · seats · checker · what is done (round 4 unless marked [R], report o
 - Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (760×560 at 1:1, the plate for three key azimuths, luminance p95 0.186–0.188), each with its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles 384 samples, seed 0, MIT, master `hero_faraday_mandala_hardware/beauty_N.png`). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
 - Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (16-bit, the fifth render of 2026-12-01); the Drive copies, the retired ComfyUI frost and the earlier plates under `masters\google-drive\` and `masters\asset-forge-slot-3-faraday\`.
 - ComfyUI: one bespoke asset was made (the opal frost, SDXL seed 73211) and retired after its 1:1 check; no ComfyUI asset ships. Closing line 32 is answered no for that reason.
-- Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01 (five renders); the spend is in the pool's spend log (`Dash_Tools\cloud`), not broken out per thread; Runpod is closed since 2026-12-08.
+- Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Toolscloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08; fix round 4's plate renders on the PC's 3070 Ti.
 
 ## Changes from the real display and from the brief
 RESEARCH.md §6, departures 1–12, and §11: the brief's Ø760 dish did not fit the 560 px envelope (the dish is Ø406 with the gear and speed beside it); the 800 rpm wavelength corrected to 17.44 mm; the ring lit only over the rpm arc (open hooks, not closed rings); a periodic lattice without defects; lamp and band colours from the palette; braking moment K1 and EV pole pairs E1 not built (an EV shows no count); the gear in Saira Condensed 700; the ComfyUI frost retired for a procedural opal; the response label only with a known count; the threshold 0.32 g.

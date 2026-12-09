@@ -33,8 +33,8 @@ From the branch's `RESEARCH.md` §5 and the brief; the kit guide is [docs/kit/RE
 - **Pre-build kit** (`assets/clusters/faraday_mandala/prebuild/manifest.json`, on `main`, all computed on the CPU): `liquid_metal_studio_env` (what the metal mirrors, gain 16), `liquid_metal_env_band` (256×1 HDR band), `mercury_matcap`, `mercury_fresnel`, `chrome_matcap`. Left to the thread: the wave field and its normals (live maths), and the rim hardware.
 - **Recipe:** `tools/asset-forge/src/recipes/faraday_mandala.rs`: 11 lines (empty) on `main`; on the branch it builds the opal frost (ComfyUI) and the dish hardware plates (`faraday_mandala::hardware_scene`, Cycles 384 samples). The dash worktree has an uncommitted edit to the recipe on 2026-12-01.
 - **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters faraday_mandala build --set faraday_mandala`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild faraday_mandala`
+  - `gpu-lock run --lane local --thread "Build FaradayMandala dash" -- cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala` (the PC's 3070 Ti; the cloud lane is closed since 2026-12-08, AGENTS.md rule 15)
+  - `gpu-lock run --lane local --thread "Build FaradayMandala dash" -- cargo run --release -p asset-forge -- prebuild faraday_mandala`
 - **Called for by the brief:** Blender: the dish, a machined anodised rim, the studio the metal reflects, three light azimuths; ComfyUI: none draws the figure, a fine brushed finish for the rim; MSDF atlases for Exo 2 300 and 800.
 - **Masters:** `D:\FH6\dashes\faraday_mandala\masters\` first; Google Drive `FH6 WheelDash v2 - 4K Masters\faraday_mandala\` as the fallback.
 

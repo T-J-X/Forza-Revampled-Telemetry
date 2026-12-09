@@ -1,13 +1,14 @@
 //! The dish's rendered hardware: the Blender plates from `assets/clusters/faraday_mandala/`
 //! (recipe `tools/asset-forge/src/recipes/faraday_mandala.rs`: the chrome lip, the lamp channel,
-//! the frosted opal diffuser and the 11 unlit lamp caps), rendered at three key-light azimuths and
+//! the frosted opal diffuser, the 11 unlit lamp caps on their crown and the two pods with their
+//! smoked windows, board v14), rendered at three key-light azimuths and
 //! cross-faded by the virtual light; the procedural fallback when a file is missing; and the
 //! pre-built studio environment the liquid metal mirrors.
 //!
 //! [`FRAME`] is the plates' frame in local 4K px round the cockpit anchor (1 image px per local
 //! px after the recipe's box filter); keep it in step with the recipe's `FRAME`.
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke, Vec2};
+use fh6_kit::{vec2, Cap, Gradient, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke, Vec2};
 
 /// The metal's radius: the lip starts here.
 pub(super) const METAL_R: f32 = 203.0;
@@ -15,11 +16,17 @@ pub(super) const METAL_R: f32 = 203.0;
 const LIP_OUT: f32 = 216.0;
 const CHANNEL: (f32, f32) = (217.0, 240.0);
 const BAND: (f32, f32) = (222.0, 238.0);
-/// The shift lamps' caps: count, pitch, row and radius.
-const LAMPS: usize = 11;
-const LAMP_PITCH: f32 = 70.0;
-const LAMP_Y: f32 = -302.0;
-const LAMP_R: f32 = 14.0;
+/// The shift lamps' caps: count, the crown's radius, the angle between lamps (degrees) and the
+/// cap's radius; the crown's track width.
+pub(super) const LAMPS: usize = 11;
+pub(super) const CROWN_R: f32 = 298.0;
+pub(super) const LAMP_STEP_DEG: f32 = 11.2;
+pub(super) const LAMP_R: f32 = 13.5;
+pub(super) const CROWN_W: f32 = 36.0;
+/// The pods (mirrored): centre |x|, width, height, corner radius; their smoked windows; the necks.
+pub(super) const POD: [f32; 4] = [500.0, 388.0, 150.0, 36.0];
+pub(super) const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
+const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
 /// Key azimuths of the renders: rest, then the virtual light's swing either way.
 const AZIMUTHS: usize = 3;
@@ -30,12 +37,29 @@ const SWING_DEG: f32 = 25.0;
 /// A swing render under this weight is not drawn (under one 8-bit step).
 const MIN_WEIGHT: f32 = 0.003;
 
-/// The plates' frame (local px): the lamp row (x ±364, y −316..−288) and the dish to R 240, the
-/// cockpit envelope's full height.
+/// The plates' frame (local px): the crown (y −316), the dish to R 240 and the pods (x ±694),
+/// the cockpit envelope's full height.
 pub(super) const FRAME: Rect = Rect {
-    min: Vec2 { x: -380.0, y: -320.0 },
-    max: Vec2 { x: 380.0, y: 240.0 },
+    min: Vec2 { x: -700.0, y: -320.0 },
+    max: Vec2 { x: 700.0, y: 240.0 },
 };
+
+/// The screen angle (radians, clockwise from 3 o'clock, y down) of shift lamp `i` (0 = leftmost)
+/// on the crown, lamp 5 straight up; as the recipe's `lamp_angle`.
+pub(super) fn lamp_angle(i: usize) -> f32 {
+    let half = (LAMPS as f32 - 1.0) * 0.5;
+    (-90.0 + (i as f32 - half) * LAMP_STEP_DEG).to_radians()
+}
+
+/// The centre of shift lamp `i` (local px, round the dish's centre).
+pub(super) fn lamp_centre(i: usize) -> Vec2 {
+    Vec2::polar(Vec2::ZERO, CROWN_R, lamp_angle(i))
+}
+
+/// A pod's or window's rect on side `sx` (−1 left, 1 right) from its `[|x|, w, h, _]`.
+pub(super) fn side_rect(spec: [f32; 4], sx: f32) -> Rect {
+    Rect::from_center_size(vec2(sx * spec[0], 0.0), vec2(spec[1], spec[2]))
+}
 /// The share of the swing at which a swing render takes over from the rest render, and the
 /// width of the hand-over (a short crossfade, so a cap or the lip never shows two highlights).
 const HANDOVER_AT: f32 = 0.5;
@@ -71,6 +95,14 @@ pub(super) fn load_environment(setup: &mut Setup<'_>) -> Option<ImageId> {
 }
 
 impl Hardware {
+    /// No plates: the procedural hardware (the tests without a GPU).
+    #[cfg(test)]
+    pub(super) fn none() -> Self {
+        Self {
+            plates: [None; AZIMUTHS],
+        }
+    }
+
     /// Loads the three plates.
     pub(super) fn load(setup: &mut Setup<'_>) -> Self {
         Self {
@@ -117,7 +149,8 @@ pub(super) fn light_weights(angle: f32) -> [f32; AZIMUTHS] {
     [1.0, take(-d), take(d)]
 }
 
-/// The hardware without its plates: a chrome lip as a ring of graded greys with a bright inner
+/// The hardware without its plates: the crown, the necks and the pods in dark gunmetal with their
+/// windows near black under a thin rim, a chrome lip as a ring of graded greys with a bright inner
 /// edge, a dark channel, the diffuser as dark frosted grey and the lamp caps as dark domes. Every
 /// part stays under the static cap.
 fn fallback(p: &mut Painter<'_>, pal: &Palette) {
@@ -125,6 +158,21 @@ fn fallback(p: &mut Painter<'_>, pal: &Palette) {
     let lip_w = LIP_OUT - METAL_R;
     let mid = METAL_R + lip_w * 0.5;
     let tone = |k: f32| ink.intensity(k);
+    let (a0, a1) = (lamp_angle(0), lamp_angle(LAMPS - 1));
+    p.fill(
+        &Shape::arc(Vec2::ZERO, CROWN_R, CROWN_W, a0, a1 - a0, Cap::Round),
+        tone(0.03),
+    );
+    for sx in [-1.0, 1.0] {
+        p.fill(&Shape::rect(side_rect(NECK, sx)), tone(0.03));
+        p.fill(&Shape::round_rect(side_rect(POD, sx), POD[3]), tone(0.035));
+        p.fill(&Shape::round_rect(side_rect(WINDOW, sx), WINDOW[3]), tone(0.004));
+        p.stroke(
+            &Shape::round_rect(side_rect(WINDOW, sx), WINDOW[3]),
+            ink.intensity(0.16),
+            Stroke::rim_px(1.5),
+        );
+    }
     p.fill(
         &Shape::ring(Vec2::ZERO, mid, lip_w),
         Gradient::linear(vec2(-mid, -mid), vec2(mid, mid))
@@ -141,9 +189,8 @@ fn fallback(p: &mut Painter<'_>, pal: &Palette) {
     p.fill(&Shape::ring(Vec2::ZERO, ch, CHANNEL.1 - CHANNEL.0), tone(0.025));
     let band = (BAND.0 + BAND.1) * 0.5;
     p.fill(&Shape::ring(Vec2::ZERO, band, BAND.1 - BAND.0), tone(0.045));
-    let half = (LAMPS as f32 - 1.0) * 0.5;
     for i in 0..LAMPS {
-        let at = vec2((i as f32 - half) * LAMP_PITCH, LAMP_Y);
+        let at = lamp_centre(i);
         p.fill(
             &Shape::circle(at, LAMP_R),
             Gradient::radial(at - vec2(4.0, 4.0), LAMP_R * 1.4)
