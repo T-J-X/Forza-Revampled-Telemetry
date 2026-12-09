@@ -133,7 +133,7 @@ These carry the direction check's expectations forward; the changes below were l
 
 **Rejection patterns checked against named crops:** (a)–(e) as at the direction check, plus the design sign-off board's open lines (#109 re-check: R1 unit placement, F2/F10 band and glints, F5/F6 redline and zone, F28 lamp glow).
 
-## Closing review
+## First closing review (v13, `ec93d29c`; held)
 
 The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c`, render `mockups/FaradayMandala/` of 2026-12-08). Each line yes or no, with its evidence; the lines that cannot be fixed afterwards are reported here, in the thread and to the coordinator.
 
@@ -319,8 +319,8 @@ Each skill run once at this review point, findings and yes / no / NOT ASSESSED o
 - `design:accessibility-review` (1.4.3, 1.4.11, 1.4.1, 2.3.1, motion): gear and speed pass 1.4.3; lit lamps and the band head pass 1.4.11; the unit, legend and redline do not at the blur gate (the conflict); colour is backed by position and count (1.4.1); the strobe passes 2.3.1 for what 12 frames show, with a reduced-flash mode in code; no motion without data (idle still).
 - `rust-review` (with `rust-skills`) on `mod.rs`, `physics.rs`, `hardware.rs`, `tests.rs` and the recipe: no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; no allocation in `update`/`draw` (the only `Box::new` is `make`, the only `collect`/`format!` are in tests, `tracing` only in the setup-time loader); `#[must_use]` on the pure physics; the onset hysteresis now a named pure function with a test. Finding kept for `common/`: `static_ink`, the backlash and the resume guard repeat what siblings write.
 
-## Review panel
-Closing panel on the final build (code `ec93d29c`, head `31642394`), run once on the unchanged brief of `fh6-visual-review` `references/panel.md`, 2026-12-08. Reviewers: design director (`hmi-design-director`, 3C hat), HMI/UX (`hmi-ux-lead`), research scout (`research-scout-lead`), technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`), QA (`qa-release-lead`); checker (`review-panel-checker`). Reports: `D:\FH6\dashes\faraday_mandala\review\close\panel\` (`seat1_design_director.md` to `seat6_qa.md`, `checker.md`).
+## First closing panel (v13, held for fix round 4)
+Closing panel on the v13 build (code `ec93d29c`, head `31642394`), run once on the unchanged brief of `fh6-visual-review` `references/panel.md`, 2026-12-08. Reviewers: design director (`hmi-design-director`, 3C hat), HMI/UX (`hmi-ux-lead`), research scout (`research-scout-lead`), technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`), QA (`qa-release-lead`); checker (`review-panel-checker`). Reports: `D:\FH6\dashes\faraday_mandala\review\close\panel\` (`seat1_design_director.md` to `seat6_qa.md`, `checker.md`).
 
 Where seats disagreed, the checker settled it: V15 yes (seat 3), V16 no (seat 1: the board's gear sits 28 px off the render's, the board still shows "86.7 Hz · 4 cyl"), AHP12 no (seat 1: the redline is a flat rectangle over the plate wall; seat 4 did not inspect it), TV1 no, TV2 yes, TV6 no.
 
@@ -374,6 +374,57 @@ Finding · seats · checker · what is done (round 4 unless marked [R], report o
 45. The idle dish is a black disc · 4 · confirmed, the recorded decision F22 · no change.
 46. QA F10: the v11 numbers against `render_head` · 6 · not confirmed (different builds).
 
+## Fix round 4 (v14 to v14e): every confirmed finding of the first closing panel
+Commits: `2179218a` v14 (board v14.1 first: gear in the still zone, crown lamps, pods; code, recipe and docs), `d14ca8b1` anti-glare pod windows and the smoked tint under the digits, `2d6a5969` v14 goldens, `053cbee1` the ComfyUI etched grain in the opal diffuser, `9f37516b` v14e goldens. Final render `053cbee1` (`mockups/FaradayMandala/review/render_head.txt`), on the RTX 3070 Ti under gpu-lock; evidence in `D:\FH6\dashes\faraday_mandala\review\close_v14e\`. Penpot: page `65dba100-933b-8017-8009-03d1c9ad1b9b`, boards v14.1 `542f67cd-31f9-803a-8009-1152e842be58` (01), `…1152e8d523a9` (02), `…1152e99e054b` (03), `…1152ea4a0eda` (04), notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`; exports `D:\FH6\dashes\faraday_mandala\boards\v14_*.png`.
+
+Item · status · commit and evidence ([R] = report only: not a hardware, asset, recreation or TV6 finding, or history that cannot be redone):
+1. Band against the lip, ranks 3 and 4 · fixed · `2179218a`: the band in the palette's primary at 0.32, added light over the opal, on the lamps' shift frame; contrast measured in the closing review below (V6).
+2. The whole ring carries the limiter · fixed (decision) · `2179218a`: RESEARCH §6 item 13.
+3. Shift stage dimmer than green · fixed · `2179218a`: the 0.75 stop lifted.
+4. Flat fixed catchlight · fixed · `2179218a`: a radial gradient that turns with the virtual light.
+5. Constant-width hooks, flat lobes · fixed · `2179218a`: the twelve-fold ring light narrower and dimmer; a falloff curve in the kit stays a request (Requests for shared code), not needed for the fix.
+6. Even grey channel and diffuser, no cross-grain · fixed · `2179218a` (low softbox across the grain, studio HDRI at 0.03) and `053cbee1` (the etched grain in the opal; `close_v14e/etch_ring_prev.png` against `etch_ring_new2.png`).
+7. Redline over the plate wall · fixed · `2179218a`: outside the ticks, round ends.
+8. Squares band never shows; response label never rendered · fixed · `2179218a`: no flip out of neutral (`a_change_out_of_neutral_does_not_flip`); the label reads "RPM" and adds Hz and cylinders when the count is known (RESEARCH §6 item 17).
+9. Twelve-fold a near-centred rosette · fixed · `2179218a`: the still zone holds the gear, and the twelve-fold fills the dish as a ring of cells round it (`mockups/FaradayMandala/03_redline_strobe_crop.png`).
+10. Boards lag the code · fixed · `2179218a`: boards v14.1, exported.
+11, 12, 46. Not confirmed by the checker.
+13. Stale Exo 2 comment · fixed · `2179218a`.
+14. Plain-type gear and speed, shared skeleton (TV6) · fixed · `2179218a`: board v14.1 first; the gear in the still zone, the rpm and speed in pods joined by necks, the lamps on a crown.
+15. Penpot IDs missing · fixed · this section and README.
+16. Cited evidence missing or old · fixed · `close_v14e` (glance, static, stretch, flash 27–41 and 30–41, motion, cvd, live bench, etch sheets).
+17. Render head stale · fixed · `render_head.txt` = `053cbee1`.
+18. Live bench from v11 · fixed · run again at `2d6a5969` (Live bench below; the cluster code is the same at `053cbee1`, which changed only the plate's pixels).
+19. OOP9, no parked GPU number · [R] tool request: `preview-export` has no parked state.
+20. Goldens: adapter line, checked again · fixed · `9f37516b`: "image goldens: Check on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))", twice with no `.actual.png`, rewritten byte-identical, WSL as root.
+21. The gate passes on the direction-check heading · fixed here (`### Direction-check panel`; the first closing panel renamed) · the shared-test request stays [R].
+22. V12 against the page badge · answered in the closing review below.
+23. 03 glance zones misplaced · fixed: zones on the v14 layout (gear −60,−70,120,140; rpm −570,−38,210,56; speed 400,−42,180,72), `close_v14e/glance_v14e`.
+24. Right group near the scrim feather · measured, reported: on the cockpit composite the right pod ends at 4K x 2614, inside the scrim feather (the car's centre screen shows past x ≈ 2600, `close_v14e/right_pod_scrim.png`); the pod is opaque and the speed reads 7.2–7.6:1 there (`glance_v14e`). `preview-export --fit` renders a fixed sample cluster, so it cannot settle this for a dash; the scrim's shape is the shared fit model. The dash stays inside the envelope (x ±694 of ±720). An HMI fit finding, not hardware: left to the panel.
+25. A hood pick shrinks the cockpit layout · [R] shared OSD request.
+26. `num_cylinders` unverified · fixed · `2179218a`: the matrix row and README say so.
+27. Line 7 wording · fixed · `2179218a`.
+28. Different shift thresholds · fixed · `2179218a`: `at_shift` from the raw `shift_fraction`.
+29. `StrobeClock` duplicate, `HZ_BAND` · fixed · `2179218a`: the kit's `StrobeClock`; the reason written.
+30. `box_filter` duplicate; `smoked_lens` reason; KPR7 · fixed · `2179218a` (`img::box_down`, the lens's reason) and `053cbee1` (the lens's doc comment no longer split by the window's); KPR7 listed under Requests for shared code.
+31. Ledger points at the stale Drive master · fixed · `2179218a`: the D: master named, the Drive copy marked superseded.
+32. `make_texture` leaves a seam cross · fixed for this dash · `053cbee1`: the ring is mapped into one quadrant of the tile, clear of the cross and the edge blend (test `the_opal_grain_comes_from_comfyui_clear_of_the_seam_cross`); the shared seam pass stays a coordinator request.
+33. TASK.md stale; "p50" wording · fixed · `2179218a`, and TASK.md again with this section.
+34. Claimed tests missing · fixed · `2179218a`: `update` tests, fonts parsed once, `limiter_drift_keeps_mean_slope`.
+35. R7, R9, R11, R13, R14 · fixed · `2179218a`.
+36. σ 0.534 not cited · fixed · `2179218a`: a design value (RESEARCH §6 item 14).
+37. Research F1, F5, F7, F8, F2 · fixed · `2179218a`.
+38. No ComfyUI asset ships · fixed · `053cbee1`: `OPAL_ETCH` (SDXL, seed 73307, 4096 px, neutral over a 40 px window) in the diffuser; at 1:1 the unlit ring shows a fine etched mottle (`close_v14e/etch_ring_new2_1x.png`); the static p95 of the plate is unchanged (0.071). The upscaler's fine hatching shows only at 4x.
+39. Direction check after fix rounds · [R] history.
+40. Five goldens and KPR walk late (AHP1) · [R] history; AHP1 stays no.
+41. Cold reviewer "don't know" (V13, AHP2) · [R] history.
+42. Cloud spend, watchdog stops · fixed · `2179218a`: $1.379 over four runs, two stopped by the pod's watchdog.
+43. V6 and V25 yes with a no inside · answered in the closing review below.
+44. Strobe starts at f27 · fixed: the shift lamps' strobe starts on frame 27 (8492 rpm, 98%); `flash --frames 27-41` (`close_v14e/flash_27_41.png`): only the 11 lamps flash, 10 Hz at 3 on / 3 off, worst 10° field 3111 of 21526 px², tallest 26 px (strip 42): yes; no digit flashes.
+45. Idle dish a black disc · recorded decision F22, no change.
+
+Two more measured on the final render: the left window's reflection where the rpm digits end (coordinator, 2026-12-08) was a hard streak at v14 (rpm 4.3–4.6:1); after `d14ca8b1` the rpm is 5.7–6.3:1 and the speed 7.2–7.6:1 in all four states (`close_v14e/glance_v14e`). The motion spike at frame 10 is the data's own step (N, 900 rpm, to 3rd, 2600 rpm).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
@@ -408,16 +459,16 @@ None outside the dash's folders: `crates/fh6-clusters/src/clusters/faraday_manda
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
-2026-12-01, at `3bc3e32c` (v11 code), RTX 3070 Ti under the gpu-lock job "FaradayMandala live bench x4 with mock-udp", `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, `mock-udp` at 60 Hz for 70 s from 2 s before; reports `mockups/FaradayMandala/live_bench_{dash,scaffold,dash_parked,scaffold_parked}.md` (git-ignored, so the numbers are copied here). The scaffold is `ChronoEventHorizon` (still `Scaffold::new` on this branch). A first run had no packets (mock-udp was not built); it is not counted.
+2026-12-08, at `2d6a5969` (v14c code, the same cluster code as the final `053cbee1`), RTX 3070 Ti under the gpu-lock job "FaradayMandala live bench x4 with mock-udp (v14c)", `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, `mock-udp` at 60 Hz for 70 s from 2 s before; reports copied to `close_v14e/live_bench_*.md`. The scaffold is `AbyssalShearBloom` (still `Scaffold::new`).
 
 | Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `present` p99 | Receive → present p50 / p99 (ms) |
 |---|---|---|---|---|---|
-| FaradayMandala, `bmw_m4_cs` | 5465 | 3.0 / 8.0 | 0.648 / 1.141 | 0.425 | 0.683 / 2.131 (3362 packets) |
-| Scaffold ChronoEventHorizon, `bmw_m4_cs` | 5383 | 3.0 / 11.0 | 0.690 / 1.109 | 0.396 | 0.732 / 2.176 |
-| FaradayMandala, `parked` | 3491; 1780 dimmed | 3.0 / 8.5 | 0.609 / 0.797 (dimmed 0.611 / 0.795) | 0.327 | 0.653 / 0.842 |
-| Scaffold ChronoEventHorizon, `parked` | 5010; 2508 dimmed | 2.5 / 7.5 | 0.610 / 0.886 (dimmed 0.575 / 0.792) | 0.341 | 0.648 / 2.042 |
+| FaradayMandala, `bmw_m4_cs` | 6323 | 7.0 / 13.0 | 0.622 / 0.879 | 0.312 | 0.590 / 2.050 (3387 packets) |
+| Scaffold, `bmw_m4_cs` | 6458 | 3.0 / 11.0 | 0.579 / 0.829 | 0.315 | 0.561 / 1.973 |
+| FaradayMandala, `parked` | 3505; 1754 dimmed | 7.0 / 13.5 | 0.664 / 0.924 (dimmed 0.660 / 0.931) | 0.304 | 0.707 / 0.952 |
+| Scaffold, `parked` | 5904; 2980 dimmed | 2.5 / 7.5 | 0.560 / 0.893 (dimmed 0.522 / 0.725) | 0.332 | 0.572 / 1.867 |
 
-The dash's own share: 0.648 − 0.690 = −0.042 ms p50 driving (no measurable cost over the scaffold; under 0.3), 0.609 − 0.610 = −0.001 ms parked and 0.611 − 0.575 = 0.036 ms on dimmed frames. The app's p99 is over 1 ms for the scaffold too (1.109 ms): a host matter, as the siblings reported. The parked/dimmed GPU time is not measured (`preview-export` has no parked state; OOP9, reported). GPU (v11, preview-export): 0.135 / 0.166 / 0.176 / 0.215 ms for the four states, sequence p99 0.176 ms.
+The dash's own share (p50, dash minus scaffold): 0.043 ms driving, 0.104 ms parked, 0.138 ms on dimmed frames: under 0.3 in each. The app's p99 stays under 1 ms in every run. GPU per state (preview-export, 053cbee1): 0.207 / 0.242 / 0.253 / 0.328 ms, sequence p50 0.250, p99 0.253: under 0.5. The parked GPU time is not measured (item 19).
 
 ## Work log
 - **Paused (usage staggering, coordinator and design staffing).** Stopped after the cold reviewer's run at the direction check. Head ac39f6b. Nothing queued on any GPU lane; Penpot copy released; the six panel seats were stopped before answering, so the direction-check panel has not run.

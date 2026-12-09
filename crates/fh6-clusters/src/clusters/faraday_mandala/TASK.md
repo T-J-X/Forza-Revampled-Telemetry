@@ -5,7 +5,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps 
 ## State on 2026-12-08
 
 - The closing review, the six-lead panel and its checker ran on v13 (`HANDOVER.md`, `## Review panel`, committed `a085c0ab`). The merge is **held**: the panel reported hardware and material gaps as not fixed, and TJX's rule of 2026-12-08 sends such a dash back for new plates and a fresh panel.
-- Fix round 4 (item 12) is in progress: Penpot boards v14.1 done (IDs in `README.md`), the recipe and the cluster code moved to the v14 layout (uncommitted until they build and test), the plate render on the PC's 3070 Ti next.
+- Fix round 4 (item 12) is built: v14 (`2179218a`), anti-glare windows (`d14ca8b1`), the ComfyUI etched grain in the opal (`053cbee1`), goldens (`9f37516b`); every confirmed finding is listed with its commit in `HANDOVER.md`, "Fix round 4". Next: the new closing review and the six-lead panel on `053cbee1`, one seat at a time, then the checker; then the merge by rule 16.
 
 ## State on 2026-12-01 (history)
 
