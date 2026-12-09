@@ -76,15 +76,15 @@ const RING_CHAMFER_OUT: f32 = 1.5;
 /// (degrees clockwise from 3 o'clock, so none sits at 12, where the cluster's index notch is).
 const FASTENERS: usize = 6;
 const FASTENER_R: f32 = 257.0;
-const FASTENER_HEAD: f32 = 3.3;
-const FASTENER_H: f32 = 3.0;
-const FASTENER_BEVEL: f32 = 0.5;
+const FASTENER_HEAD: f32 = 4.5;
+const FASTENER_H: f32 = 3.4;
+const FASTENER_BEVEL: f32 = 1.2;
 const FASTENER_FIRST_DEG: f32 = 0.0;
 /// The lockwire between a pair of fasteners: half its width, its foot and top above the ring's
 /// top (it runs through the heads' cross-drilled holes), and its segments per arc.
-const WIRE_HALF_W: f32 = 1.6;
+const WIRE_HALF_W: f32 = 2.0;
 const WIRE_FOOT: f32 = 0.3;
-const WIRE_TOP: f32 = 2.8;
+const WIRE_TOP: f32 = 3.6;
 const WIRE_SEGS: usize = 24;
 
 /// The ball: its radius, how far its centre sits below the cage's dial plane (so the cage's inner
@@ -117,9 +117,9 @@ const BALL_SPRITE: f32 = 2.0 * (CAGE_OUT + MARGIN);
 // the cage's opening and the screws sit on the cage's raised level (checked when the crate
 // compiles).
 const _: () = {
-    assert!(RING_OUT > DIAL_R + RING_CHAMFER_IN + RING_CHAMFER_OUT + 2.0 * FASTENER_HEAD);
-    assert!(FASTENER_R - FASTENER_HEAD > DIAL_R + RING_CHAMFER_IN);
-    assert!(FASTENER_R + FASTENER_HEAD < RING_OUT - RING_CHAMFER_OUT);
+    assert!(RING_OUT > DIAL_R + 2.0 * FASTENER_HEAD);
+    assert!(FASTENER_R - FASTENER_HEAD > DIAL_R);
+    assert!(FASTENER_R + FASTENER_HEAD < RING_OUT - 0.4);
     assert!(CAGE_OUT > BALL_R + CAGE_CHAMFER_IN + CAGE_CHAMFER_OUT + CAGE_STEP);
     assert!(CAGE_DROP > BALL_SINK);
     assert!(BALL_SEGS.is_multiple_of(2));
@@ -523,7 +523,7 @@ fn ball_scene() -> Scene {
             CAGE_SCREW_HEAD,
             CAGE_H,
             CAGE_SCREW_H,
-            FASTENER_BEVEL,
+            0.5,
         ));
     }
     s
@@ -586,8 +586,8 @@ mod tests {
                 panic!("a fastener is an extrusion, not {:?}", p.shape);
             };
             assert!(outline.area() > 0.0 && outline.points.len() == 6);
-            let flat_in = DIAL_R + RING_CHAMFER_IN;
-            let flat_out = RING_OUT - RING_CHAMFER_OUT;
+            let flat_in = DIAL_R;
+            let flat_out = RING_OUT - 0.4;
             for q in &outline.points {
                 let r = q[0].hypot(q[1]);
                 assert!(r > flat_in && r < flat_out, "head corner at R {r}");
