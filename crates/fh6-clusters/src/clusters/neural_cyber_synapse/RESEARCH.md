@@ -332,3 +332,10 @@ Node x is the mean of its terminals, so the tree is exactly symmetric. Each fibr
 - Cajal auditory cortex neurons: https://commons.wikimedia.org/wiki/File:Cajal_actx_inter.jpg
 - GFP pyramidal neuron (CC BY 2.5): https://commons.wikimedia.org/wiki/File:GFPneuron.png
 - Golgi pyramidal hippocampal neuron (CC BY-SA 2.5): https://commons.wikimedia.org/wiki/File:Pyramidal_hippocampal_neuron_40x.jpg
+
+### 11.6 Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Tree: fibre widths now differ left and right (the right side 0.72 to 0.82 ×, each fibre jittered 0.8 to 1.2 ×, seeded), and ten short twigs leave the fine fibres at irregular points, more on the left. On the board this only softens the mirror: the lit front still reads as a bracket. The real fix is geometry: the build grows a seeded, non-mirrored Rall tree (unequal daughter angles and lengths per branch point, diameters d^1.5 = d1^1.5 + d2^1.5 with unequal splits). Logged as partly; a redrawn tree needs a new layout pass.
+- Static cap: MPH at white 0.48 (luminance about 0.20) and 40 px (was 28 px); the logo zone and trace labels at 0.48.
+- Traces: live, full white, 2.5 px; rows 17 px apart (y 2029, 2046, 2063), clear of the soma; one label per row at 17 px.
+- Idle: the depolarisation front (with the trunk-top bead) at opacity 0.25. Redline: the front and spike at 0.6, so the bouton strip and the gear lead.
+- Not changed: the boutons against the lit tree in drift (the strip is rpm, the tree is the front; the build keeps them in one source of truth).

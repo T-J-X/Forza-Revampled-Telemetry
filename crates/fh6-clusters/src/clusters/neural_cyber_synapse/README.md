@@ -21,7 +21,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster NeuralCyberSynapse 
 `preview-export --cluster` writes `mockups/NeuralCyberSynapse/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board (ahead of the build thread, orch-sci-fi, 2026-12-01)
-Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · NeuralCyberSynapse`, round 2, drawn from `RESEARCH.md` §11.5:
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · NeuralCyberSynapse`, round 3 (2026-12-09: the round 2 boards edited in place, same ids; exports `r3_*.png`; §11.6), drawn from `RESEARCH.md` §11.5:
 
 | Board | ID |
 |---|---|
