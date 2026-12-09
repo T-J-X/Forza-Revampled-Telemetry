@@ -64,3 +64,20 @@ The Project Lead relayed TJX's "everything stop" at about 09:40 UTC, and the wor
   - The rig is Gt7HoodPro's band rig, with no over-powered light in it.
   - Three material trials, measured by a scratch probe (`D:\FH6\dashes\gt7_cockpit_pro\tools\probe_lip.py`), all stayed over the cap in key -160. The table is in the recipe's `RIM_ANISO` comment.
   - Handed to Tools · Blender by the Project Lead's rule. The runtime plates stay at `f2c70d31`.
+
+### 2026-12-09 · Plate v3 passed, goldens, live bench
+- **Plate v3 (`f1cfc40e`):**
+  - Tools · Blender's lip at roughness 0.20 (cherry-picked as `22be441a`) and a 0.5 px chamfer.
+  - Asset check 3 passed it: lip p95 0.058, 0.105 and 0.050 across the three keys.
+  - The carrier's 1–2 px chamfer glint counts as a highlight, not a static area.
+- **Goldens:** written on lavapipe in WSL, checked twice and rewritten byte-identical (`f6210d24`). The first run never started: Git Bash rewrote the `/mnt/c` script path, so the rerun used `MSYS_NO_PATHCONV=1`.
+- **Live bench, 60 s on the RTX 3070 Ti, CPU per frame p50 / p99 / max (ms):**
+
+  | Run | p50 | p99 | max | Notes |
+  |---|---|---|---|---|
+  | Gt7CockpitPro, active | 0.599 | 0.986 | 1.361 | receive-to-present p99 2.796 |
+  | Scaffold (ChronoEventHorizon) | 0.734 | 1.255 | 3.729 | |
+  | Gt7CockpitPro, parked | 0.601 | 0.967 | 1.166 | idle-dimmed frames 0.581 p50 |
+
+  The dash's own share is −0.135 ms p50, within noise of 0.
+- **Final render (plate v3):** GPU 0.147 to 0.340 ms per state, sequence p99 0.337 ms. Renders and reports are in `D:\FH6\dashes\gt7_cockpit_pro\renders\final_f6210d24\`.
