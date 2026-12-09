@@ -32,7 +32,7 @@
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
 //! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
 //! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 128, tips ≤ R 176 | 4 (figure) |
-//! | G pool | a drop of the metal in a dish, thrown by the felt G (48 px a g) | (−480, −20) | dish R 86, drop R 24 | 4 |
+//! | G pool | a drop of the metal in a dish, thrown by the felt G (48 px a g) | (−480, −20) | dish R 86, drop R 30 | 4 |
 //! | G | lateral and longitudinal G in hundredths, beside the pool | x −384, y −20 and 60 | cap 28 | 4 |
 //! | Brake | a slim column filled with the metal | x −600, y −120..100 | 16 wide | 4 |
 //! | Slip | body slip, `caution` above 8°; a bead of the metal in a channel (0–30°) | right edge x 620, y 110; channel x 400..620, y 170 | cap 44 | 4 |
@@ -60,7 +60,7 @@ use fh6_kit::optics::Conductor;
 use fh6_kit::{
     vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gradient, Hysteresis,
     ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Outline, Painter, Palette, Piece, Rect, Shape,
-    Signals, Spring, StackStr, Strobe, Stroke, TextStyle, Tokens, VAlign, Vec2,
+    Signals, Spring, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2,
 };
 use physics::{Drips, ModeLadder, UTube};
 
@@ -148,7 +148,7 @@ const POOL_C: Vec2 = vec2(-480.0, -20.0);
 /// See [`POOL_C`]: the dish's radius, the drop's, and its travel per g.
 const POOL_R: f32 = 86.0;
 /// See [`POOL_C`].
-const POOL_DROP_R: f32 = 24.0;
+const POOL_DROP_R: f32 = 30.0;
 /// See [`POOL_C`].
 const POOL_PX_PER_G: f32 = 48.0;
 /// The G figures: left edge, lines and cap (beside the pool).
@@ -286,8 +286,6 @@ const MIN_CAP: f32 = 20.0;
 const FILM_COLS: usize = 512;
 /// See [`FILM_COLS`].
 const FILM_NM: f32 = 1200.0;
-/// Strip strobe lead, as the pilot's `Strip` (lit on the frame the limiter starts).
-const STROBE_LEAD: f32 = 1e-4;
 
 /// Faces resolved once in `new()`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -328,7 +326,8 @@ struct DropShape {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Strip {
     lights: ShiftLights,
-    since: Option<f32>,
+    clock: StrobeClock,
+    over: bool,
     calm: bool,
 }
 
@@ -336,24 +335,26 @@ impl Strip {
     fn new() -> Self {
         Self {
             lights: ShiftLights::new(BEADS as u32),
-            since: None,
+            clock: StrobeClock::default(),
+            over: false,
             calm: false,
         }
     }
 
     fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
         let over = sig.shift_fraction >= 1.0;
-        self.since = match (over, self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
-        };
+        self.clock.update(over, dt);
+        self.over = over;
         self.calm = reduced_flash;
         self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
     }
 
     fn clock(&self) -> f32 {
-        self.since.map_or(0.0, |t| t + STROBE_LEAD)
+        if self.over {
+            self.clock.t() + StrobeClock::LEAD
+        } else {
+            0.0
+        }
     }
 
     fn over_shift(&self) -> bool {
@@ -948,6 +949,7 @@ impl Cluster for KineticLiquidMetal {
         let pal = self.palette;
         self.draw_track(p, &pal);
         self.draw_scale(p, &pal);
+        self.draw_flank_static(p, &pal);
         self.draw_liquid(p, &pal);
         self.draw_boss(p, &pal);
         self.draw_beads(p, &pal);
@@ -1297,13 +1299,39 @@ impl KineticLiquidMetal {
             out[n] = Piece::capsule(bottom - vec2(0.0, span), bottom, r).dome(r, 0.0);
             n += 1;
         }
-        out[n] = Piece::circle(self.pool_drop(), POOL_DROP_R).dome(POOL_DROP_R * 0.7, 0.0);
+        // A flat-topped puddle like the main drop, whose top mirrors the studio's front fill:
+        // a domed bead mirrored the dark surround and read 2.3:1 at a glance (v10).
+        out[n] = Piece::circle(self.pool_drop(), POOL_DROP_R).section(PUDDLE_H * 0.5, PUDDLE_EDGE * 0.5, 0.0);
         n += 1;
         let bead_r = SLIP_CHANNEL.height() * 0.5 + 2.0;
         let share = (self.slip_shown.clamp(0, 99) as f32 / SLIP_FULL).clamp(0.0, 1.0);
         let x = SLIP_CHANNEL.min.x + bead_r + (SLIP_CHANNEL.width() - 2.0 * bead_r) * share;
         out[n] = Piece::circle(vec2(x, SLIP_CHANNEL.center().y), bead_r).dome(bead_r, 0.0);
         n + 1
+    }
+
+    /// The flanks' static parts, under their liquid: the G pool's dish and rings and the
+    /// slip channel (v10 drew them over the metal, and the 1 g ring crossed the pool's drop).
+    fn draw_flank_static(&self, p: &mut Painter<'_>, pal: &Palette) {
+        // The G pool's dish and its 0.5 g and 1 g rings: static parts.
+        p.stroke(
+            &Shape::circle(POOL_C, POOL_R),
+            static_ink(pal.roles.hairline),
+            Stroke::rim_px(1.5),
+        );
+        for g in [0.5, 1.0] {
+            p.stroke(
+                &Shape::circle(POOL_C, POOL_PX_PER_G * g),
+                static_ink(pal.roles.hairline.intensity(0.4)),
+                Stroke::rim_px(1.0),
+            );
+        }
+        // The slip channel.
+        p.stroke(
+            &Shape::round_rect(SLIP_CHANNEL, SLIP_CHANNEL.height() * 0.5),
+            static_ink(pal.roles.hairline),
+            Stroke::rim_px(1.5),
+        );
     }
 
     fn draw_readouts(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -1386,25 +1414,6 @@ impl KineticLiquidMetal {
         let column = Rect::from_xywh(BRAKE_X - BRAKE_W * 0.5, BRAKE_TOP, BRAKE_W, BRAKE_BOTTOM - BRAKE_TOP);
         p.stroke(
             &Shape::round_rect(column, BRAKE_W * 0.5),
-            static_ink(pal.roles.hairline),
-            Stroke::rim_px(1.5),
-        );
-        // The G pool's dish and its 0.5 g and 1 g rings: static parts.
-        p.stroke(
-            &Shape::circle(POOL_C, POOL_R),
-            static_ink(pal.roles.hairline),
-            Stroke::rim_px(1.5),
-        );
-        for g in [0.5, 1.0] {
-            p.stroke(
-                &Shape::circle(POOL_C, POOL_PX_PER_G * g),
-                static_ink(pal.roles.hairline.intensity(0.4)),
-                Stroke::rim_px(1.0),
-            );
-        }
-        // The slip channel.
-        p.stroke(
-            &Shape::round_rect(SLIP_CHANNEL, SLIP_CHANNEL.height() * 0.5),
             static_ink(pal.roles.hairline),
             Stroke::rim_px(1.5),
         );

@@ -77,7 +77,7 @@ Replace the bare LAT G, LONG G, SLIP and speed text and the empty BRK outline wi
 ### 11. Fix the bead strip
 Coalesced bar no taller than 42 px with its glow (it is 51 px); unlit beads visible as the smallest dark beads; bead colours follow the research (silver, no colour change) or the change is logged; `StrobeClock::update(self.lights.over_shift(), dt)` replaces `Strip`.
 - Done when: `flash` passes with the bar's glowing height asserted in a test.
-- Done: no
+- Done: yes (2026-12-08, v10: `Strip` runs on `fh6_kit::anim::StrobeClock`; `flash --frames 30-41` passes, tallest flashing area 35 px; `BEAD_SAG + BAR_GLOW <= 42` asserted; the palette's shift colours are logged as a departure in RESEARCH)
 
 ### 12. Bring GPU under budget
 v3: `03_redline_strobe` 0.675 ms, sequence p50 0.503, p99 0.958 ms. Split the blob (satellites, thread arc, bead bar), time each pass, measure the V12 worst case (33 pieces) and the parked state.
