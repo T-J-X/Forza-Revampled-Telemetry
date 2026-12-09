@@ -180,7 +180,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
-| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed` |
+| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
 | `LiquidMorph` | Liquid Morph | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxTrackPace` | AMG MBUX Track Pace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
