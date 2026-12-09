@@ -1594,9 +1594,9 @@ const GEARBOX_NOTE: &str = "A, B, X and Y stay with your gearbox.";
 const CHIP_CAP: f32 = 34.0;
 const CHIP_TRACKING: f32 = 0.06;
 const CHIP_H: f32 = 64.0;
-const CHIP_PAD: f32 = 32.0;
+const CHIP_PAD: f32 = 28.0;
 const AFTER_CHIP: f32 = 16.0;
-const BETWEEN_HINTS: f32 = 44.0;
+const BETWEEN_HINTS: f32 = 32.0;
 
 /// The hint bar's width for `hints`, measured with `fonts`.
 fn hints_width(fonts: &Fonts, text: FontId, hints: &[(&str, &str)]) -> f32 {
