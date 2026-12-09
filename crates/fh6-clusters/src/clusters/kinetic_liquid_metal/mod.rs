@@ -44,7 +44,9 @@
 //!
 //! Telemetry: rpm (current, idle, limiter), the tokens' shift point, cylinders, gear, speed,
 //! throttle, brake, lateral G, vertical acceleration (packet `acceleration_y`, verified),
-//! longitudinal G and body slip (from velocity). Nothing is synthesised.
+//! longitudinal G and body slip (from velocity). Nothing is synthesised. `num_cylinders` is
+//! unverified (no golden packet carries it); a count outside 1..=16 falls back to the
+//! virtual-four mode ladder (`physics::star_mode`).
 mod physics;
 
 use crate::common::hero_gear::HeroGear;
@@ -961,7 +963,7 @@ impl KineticLiquidMetal {
         match self.track {
             Some(img) => p.fill(
                 &Shape::round_rect(rect, 0.0),
-                ImagePaint::new(img, rect).tint(Color::WHITE.intensity(TRACK_LEVEL)),
+                ImagePaint::new(img, rect).tint(pal.roles.rim_specular.intensity(TRACK_LEVEL)),
             ),
             None => {
                 let a0 = Self::track_angle(0.0);
@@ -1133,13 +1135,15 @@ impl KineticLiquidMetal {
         }
         // The metal's lip against the boss: a thin dark ring, then the softbox line facing the
         // light (RESEARCH.md, "what the lip looks like").
+        // Both hold still while the light does (a steady lateral G), so they are static parts
+        // and stay under the burn-in cap.
         p.fill(
             &Shape::arc(CENTER, COLLAR_R + 5.0, 3.0, to_light - 1.05, 2.1, Cap::Round),
-            pal.roles.ink.intensity(0.72),
+            static_ink(pal.roles.ink.intensity(0.72)),
         );
         p.fill(
             &Shape::arc(CENTER, BOSS_R - 1.5, 2.0, to_light - 0.6, 1.2, Cap::Round),
-            pal.roles.rim_specular.intensity(0.9),
+            static_ink(pal.roles.rim_specular.intensity(0.9)),
         );
         p.stroke(
             &Shape::circle(CENTER, BOSS_R),
@@ -1194,7 +1198,7 @@ impl KineticLiquidMetal {
                     width: 3.0,
                     closed: false,
                 },
-                colour.lerp(Color::WHITE, 0.7).intensity(level.max(0.4)),
+                colour.lerp(pal.roles.rim_specular, 0.7).intensity(level.max(0.4)),
             );
             return;
         }
@@ -1216,7 +1220,7 @@ impl KineticLiquidMetal {
                     p.fill(
                         &Shape::circle(c, r),
                         Gradient::radial(c + to_light * (r * 0.35), r * 1.35)
-                            .stop(0.0, colour.lerp(Color::WHITE, 0.6))
+                            .stop(0.0, colour.lerp(pal.roles.rim_specular, 0.6))
                             .stop(0.35, colour)
                             .stop(0.8, colour.intensity(0.35))
                             .stop(1.0, colour.intensity(0.6)),
@@ -1261,8 +1265,8 @@ impl KineticLiquidMetal {
         // Slip: steps to `caution` above 8°.
         let slip = self.slip_shown.clamp(0, 99);
         let slip_ink = if slip > 8 {
-            // Lifted a little toward white: the amber alone falls under 4.5:1 at a glance.
-            pal.roles.caution.lerp(Color::WHITE, 0.2)
+            // Lifted a little toward the ink: the amber alone falls under 4.5:1 at a glance.
+            pal.roles.caution.lerp(pal.roles.ink, 0.2)
         } else {
             pal.roles.ink.intensity(DATA_LEVEL)
         };
@@ -1337,7 +1341,10 @@ impl KineticLiquidMetal {
             ..micro
         };
         p.text(vec2(BRAKE_X, BRAKE_BOTTOM + 30.0), "BRK", &under);
-        logo_zone(p, LOGO_ZONE, &self.logo, self.faces.wide, LogoVariant::Dial, pal);
+        // The logo never moves: its ink goes through the burn-in cap like every static part.
+        let mut logo_pal = *pal;
+        logo_pal.roles.ink = static_ink(pal.roles.ink);
+        logo_zone(p, LOGO_ZONE, &self.logo, self.faces.wide, LogoVariant::Dial, &logo_pal);
     }
 }
 

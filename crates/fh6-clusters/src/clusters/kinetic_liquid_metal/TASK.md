@@ -57,7 +57,7 @@ Gear cap 120 sits under speed cap 132; the family spec says gear 200, speed 104.
 ### 7. Fix the glass boss and the static parts
 Make the boss `OpticalGlass` or remove its static ring and lip arc; route every static part (boss rim p95 0.597, lip arc p95 0.670, logo p95 0.71) through `static_ink`; remove the literal `Color::WHITE` mixes (mod.rs 822, 946, 1027, 1049, 1095) and use palette roles, including the family's `primary` fresnel kicker.
 - Done when: `visual-review static` over the four states and frames 10–59 keeps unchanged pixels at or under 0.20, and the module has no literal colour in `draw()`.
-- Done: no
+- Done: yes (2026-12-08, v8: `visual-review static` over 01–04 and frames 10–59, every static area p95 ≤ 0.155; no literal colour in `draw()`; the lip arcs and the logo go through `static_ink`). The boss is still a black core with a rim, not `OpticalGlass` (panel V19): it goes with the flank board (item 10).
 
 ### 8. Re-make the track, collar and grain
 Re-render the track and collar in Blender with a metal material, lit chamfers, a contact line and G-swing keys; stop the black core painting over the collar (core radius `BOSS_R`); replace or regenerate the SDXL grain as a raw-material prompt and vet it at 1:1; ledger rows that name the models; masters and `ASSETS.md` in step, retired thermometer masters in `retired_thermometer\`.
