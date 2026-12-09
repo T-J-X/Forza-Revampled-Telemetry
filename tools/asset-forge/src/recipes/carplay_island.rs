@@ -41,7 +41,7 @@ const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark luxury c
     faint city lights far away through tinted glass, low key, cinematic, photographic, wide \
     equirectangular panorama";
 const PLATE_NEGATIVE: &str = "people, driver, text, logo, watermark, screen, display, bright window, \
-    daylight, sun, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
+    daylight, sun, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts, tan, brown, orange, cognac leather, beige, badge, emblem, steering wheel, spokes";
 const PLATE_SEED: u64 = 18_203;
 /// The cabin plate's seam repaint (denoise, band half-width as a fraction of the width): SDXL's
 /// cabin is not wrap-consistent, so the band is wider and repainted harder than Liquid Glass's.
@@ -50,6 +50,9 @@ const CABIN_SEAM: (f32, f32) = (0.85, 0.12);
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: faint second reflections, well under the key.
 const PLATE_RADIANCE: f32 = 0.30;
+/// How much of the plate's colour survives on the cyclorama (asset check A4: a warm cabin must not
+/// tint the glass at environment gain 16). The plate is a neutral dark cabin.
+const PLATE_KEEP_COLOUR: f32 = 0.12;
 
 /// Cube face size, field of view (wider than 90° so bilinear taps never leave a face), Cycles
 /// samples and seed.
@@ -122,6 +125,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 2. Blender: the studio as six cube faces.
     let soft_plate = liquid_glass::soften_plate(&plate_path, &scratch)?;
+    desaturate(&soft_plate, PLATE_KEEP_COLOUR)?;
     let params = json!({
         "out": scratch.to_string_lossy(),
         "seed": BLENDER_SEED,
@@ -216,6 +220,25 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ (studio_env.png + ASSETS.md)");
+    Ok(())
+}
+
+/// Pulls the plate's colour towards its luminance, keeping `keep` of it, and writes it back.
+fn desaturate(path: &Path, keep: f32) -> Result<()> {
+    let mut plate = img::load(path)?;
+    if plate.c < 3 {
+        return Ok(());
+    }
+    for y in 0..plate.h {
+        for x in 0..plate.w {
+            let lin = [0, 1, 2].map(|c| img::srgb_decode(plate.get(x, y, c)));
+            let l = img::luma(lin[0], lin[1], lin[2]);
+            for (c, v) in lin.iter().enumerate() {
+                plate.set(x, y, c, img::srgb_encode(l + (v - l) * keep));
+            }
+        }
+    }
+    img::save_png(&plate, path, false, true)?;
     Ok(())
 }
 
