@@ -24,7 +24,9 @@ pub mod geom;
 pub mod mat;
 pub mod part;
 pub mod rig;
+pub mod scrim;
 pub mod sdxl;
+pub mod smoke;
 pub mod texture;
 
 use crate::error::{io_err, Result};
@@ -223,6 +225,17 @@ impl Scene {
                 crate::blender::run(paths, &name, bpy::HERO, &params)?;
             }
             convert_passes(out)?;
+            // A plate with nothing in it (camera off the parts, film or alpha lost) is a failed
+            // render, not a master: refuse it here, before a dash composites blank film.
+            for b in &beauty {
+                let st = plate_stats(&img::load(b)?);
+                if let Some(why) = st.fault() {
+                    return Err(crate::error::tool_err(
+                        "blender",
+                        format!("{}: {why} ({st})", b.display()),
+                    ));
+                }
+            }
             std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
         }
         let some = |n: &str| Some(out.join(n)).filter(|p| p.is_file());
@@ -236,6 +249,71 @@ impl Scene {
             rmh: some("rmh.png"),
             emission: some("emission.png"),
         })
+    }
+}
+
+/// What a beauty plate holds: the share of pixels with alpha, and how bright they are.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlateStats {
+    /// Share of pixels with alpha above 2 % (0..1).
+    pub coverage: f32,
+    /// Mean linear luminance of the covered pixels (straight colour).
+    pub mean_luma: f32,
+    /// Brightest covered pixel's linear luminance.
+    pub peak_luma: f32,
+}
+
+impl PlateStats {
+    /// Why the plate is unusable, if it is: blank film (no alpha anywhere) or black hardware
+    /// (covered, but no light reached it, so no highlight anywhere).
+    #[must_use]
+    pub fn fault(&self) -> Option<&'static str> {
+        if self.coverage < 1e-5 {
+            Some("blank film: no pixel has alpha")
+        } else if self.peak_luma < 0.01 {
+            Some("black plate: the parts are there but no light reached them")
+        } else {
+            None
+        }
+    }
+}
+
+impl std::fmt::Display for PlateStats {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "coverage {:.1} %, mean luma {:.3}, peak luma {:.3}",
+            self.coverage * 100.0,
+            self.mean_luma,
+            self.peak_luma
+        )
+    }
+}
+
+/// Measures a straight-alpha, sRGB-encoded plate as [`img::load`] returns it.
+#[must_use]
+pub fn plate_stats(p: &Img) -> PlateStats {
+    let (mut covered, mut sum, mut peak) = (0usize, 0.0f64, 0.0f32);
+    for y in 0..p.h {
+        for x in 0..p.w {
+            let a = if p.c >= 4 { p.get(x, y, 3) } else { 1.0 };
+            if a > 0.02 {
+                let l = img::luma(p.get(x, y, 0), p.get(x, y, 1), p.get(x, y, 2));
+                covered += 1;
+                sum += f64::from(l);
+                peak = peak.max(l);
+            }
+        }
+    }
+    let n = (p.w * p.h).max(1);
+    PlateStats {
+        coverage: covered as f32 / n as f32,
+        mean_luma: if covered > 0 {
+            (sum / covered as f64) as f32
+        } else {
+            0.0
+        },
+        peak_luma: peak,
     }
 }
 
@@ -318,5 +396,23 @@ mod tests {
         for r in &rigs {
             assert!(((r.lights[3].az - r.lights[0].az) - 180.0).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn plate_stats_flag_blank_film_and_black_hardware_and_pass_a_lit_plate() {
+        let blank = Img::new(8, 8, 4);
+        assert_eq!(plate_stats(&blank).fault(), Some("blank film: no pixel has alpha"));
+        let black = Img::from_fn(8, 8, 4, |_, _| [0.0, 0.0, 0.0, 1.0]);
+        assert!(plate_stats(&black)
+            .fault()
+            .is_some_and(|f| f.starts_with("black plate")));
+        let lit = Img::from_fn(8, 8, 4, |x, _| {
+            let v = if x == 0 { 0.8 } else { 0.1 };
+            [v, v, v, if x < 4 { 1.0 } else { 0.0 }]
+        });
+        let st = plate_stats(&lit);
+        assert_eq!(st.fault(), None);
+        assert!((st.coverage - 0.5).abs() < 1e-6);
+        assert!(st.peak_luma > 0.5);
     }
 }
