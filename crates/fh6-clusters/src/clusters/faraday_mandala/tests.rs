@@ -108,6 +108,11 @@ fn the_plate_geometry_matches_the_recipe() {
         "pub const POD: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
         p[0], p[1], p[2], p[3]
     ));
+    let n = hardware::NECK;
+    has(&format!(
+        "pub const NECK: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        n[0], n[1], n[2], n[3]
+    ));
 }
 
 #[test]
@@ -451,4 +456,78 @@ fn a_numeral_on_a_neck_gets_a_smoked_inlay_and_one_on_the_black_does_not() {
     let at = |rpm: f32| Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (rpm / 8700.0));
     assert!(numeral_inlay(at(7000.0), 1, g.scale_cap).is_some());
     assert!(numeral_inlay(at(4000.0), 1, g.scale_cap).is_none());
+}
+
+#[test]
+fn the_inlay_stays_on_the_neck() {
+    let g = &COCKPIT;
+    let at = Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (7000.0 / 8700.0));
+    let Some(inlay) = numeral_inlay(at, 1, g.scale_cap) else {
+        panic!("the 7 of an 8,700 rpm car lands on a neck");
+    };
+    let neck = hardware::side_rect(hardware::NECK, 1.0);
+    assert_eq!(neck.intersect(&inlay), inlay, "the inlay reaches past the neck");
+}
+
+#[test]
+fn the_limiter_latch_has_hysteresis() {
+    assert!(!limiter_latch(false, 8560.0, 8700.0));
+    assert!(limiter_latch(false, 8570.0, 8700.0));
+    assert!(limiter_latch(true, 8490.0, 8700.0));
+    assert!(!limiter_latch(true, 8480.0, 8700.0));
+    assert!(!limiter_latch(true, f32::NAN, 8700.0));
+    assert!(!limiter_latch(false, 9000.0, 0.0));
+}
+
+#[test]
+fn the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter() {
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    // Over the shift rpm (8,439) but under the limiter (8,570): every lamp lit, every frame.
+    for i in 0..30 {
+        d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+        assert!(c.at_shift() && !c.on_limiter, "frame {i}");
+        assert!(
+            (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_some()),
+            "frame {i}: a lamp went dark"
+        );
+        assert!(
+            c.phases.iter().all(|&p| p == 0.0),
+            "frame {i}: the lattice drifted under the limiter"
+        );
+    }
+    // On the limiter: lit on its first frame, then dark frames come.
+    d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    assert!(c.on_limiter && c.lamp_light(5, &pal).is_some(), "the strobe starts lit");
+    let mut dark = false;
+    for _ in 0..12 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+        dark |= c.lamp_light(5, &pal).is_none();
+    }
+    assert!(dark, "the ring does not strobe on the limiter");
+}
+
+#[test]
+fn the_scale_marks_leave_the_necks_clear() {
+    let gap = neck_gap(REDLINE_R);
+    let away = |a: f32| [0.0, PI, TAU].into_iter().all(|c| (a - c).abs() >= gap - 1e-4);
+    // The arc from 7 o'clock round to past 3 o'clock crosses both necks.
+    let start = 0.75 * PI;
+    let pieces: Vec<(f32, f32)> = clear_of_necks(start, 1.5 * PI, REDLINE_R).collect();
+    assert_eq!(pieces.len(), 3, "{pieces:?}");
+    for (a, s) in pieces {
+        for k in 0..=20 {
+            assert!(away(a + s * k as f32 / 20.0), "a mark at {a} + {s} lies on a neck");
+        }
+    }
+    assert!(on_neck(0.0, TICK_R.1) && on_neck(PI, TICK_R.1) && !on_neck(0.5 * PI, TICK_R.1));
+}
+
+#[test]
+fn the_figure_zone_is_the_metal() {
+    let c = bare();
+    let Some(zone) = c.figure_zone(&Layout::centered(Vec2::ZERO, 1.0, (3840, 2160))) else {
+        panic!("the dash names its figure");
+    };
+    assert_eq!(zone.width(), 2.0 * hardware::METAL_R);
 }

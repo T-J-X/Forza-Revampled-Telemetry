@@ -2,6 +2,12 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-09
+
+- The v14f closing panel (six seats in parallel, then the checker) confirmed 55 findings (`HANDOVER.md`, `## Second closing panel (v14f)`). On the Project Lead's RESUME, fix round 5 (v15) fixed them board first: the plan and then the v15 render are on the notes board. Each finding and its outcome is in `HANDOVER.md`, `## Fix round 5 (v15)`. Done: yes.
+- Reported, not fixed: the constant-width contours (a kit change), the etch striations (a fix loop in the shared texture pipeline, told to orch-abstract), the static legends' blur-gate contrast (the static-cap rule), and the OSD-close replay (a host signal). Under TJX's rule of 2026-12-08 the Project Lead decides whether these hold the merge. Done: no.
+- Next: the v15 closing review, a new six-seat panel and its checker, then the rule-16 merge. Done: no.
+
 ## State on 2026-12-08
 
 - The closing review, the six-lead panel and its checker ran on v13 (`HANDOVER.md`, `## Review panel`, committed `a085c0ab`). The merge is **held**: the panel reported hardware and material gaps as not fixed, and TJX's rule of 2026-12-08 sends such a dash back for new plates and a fresh panel.

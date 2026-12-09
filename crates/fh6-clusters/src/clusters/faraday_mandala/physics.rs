@@ -18,9 +18,11 @@ pub(super) const DEFAULT_CYLINDERS: u32 = 4;
 /// The largest cylinder count the packet's `NumCylinders` is trusted for.
 pub(super) const MAX_CYLINDERS: u32 = 16;
 
-/// The finest wavelength the dish shows, in 4K px (the brief's moiré cap): idea M3 sets the
+/// The finest wavelength the dish shows, in 4K px: the brief's "at most 21 cells across" over the
+/// Ø406 metal (its 36 px was for a Ø760 dish, and gave 11 cells: an annulus of large hooks round
+/// the gear, closing panel v14f), so 18.5 cells at the max rpm. Idea M3 sets the
 /// camera's field of view per car so the car's own max rpm lands exactly on it.
-pub(super) const CAP_PX: f32 = 36.0;
+pub(super) const CAP_PX: f32 = 22.0;
 
 /// Width of each crossfade between two pattern bands (rpm).
 pub(super) const CROSSFADE_RPM: f32 = 300.0;
@@ -378,7 +380,7 @@ mod tests {
             assert!(px > 3.0 * CAP_PX, "{cyl} cyl idle wavelength {px} px");
         }
         let idle_px = core::f32::consts::TAU / screen_wavenumber(900.0, 8700.0, 4);
-        assert!((idle_px - 192.0).abs() < 1.5, "idle {idle_px} px");
+        assert!((idle_px - 117.3).abs() < 1.0, "idle {idle_px} px");
         // Never finer than the cap, even past max rpm, and still at 0 rpm.
         assert!((core::f32::consts::TAU / screen_wavenumber(12_000.0, 8700.0, 4) - CAP_PX).abs() < 0.01);
         assert_eq!(screen_wavenumber(0.0, 8700.0, 4), 0.0);

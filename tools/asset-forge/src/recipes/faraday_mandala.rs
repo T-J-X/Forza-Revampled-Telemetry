@@ -69,7 +69,7 @@ const SAMPLES: u32 = 384;
 /// The plate's frame (local 4K px round the cockpit anchor, y down): `x0, y0, x1, y1`, as
 /// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. It is the
 /// cockpit envelope's height (the crown's top at y −316, the channel's bottom at y 240) and the
-/// pods' reach (x ±694).
+/// pods' reach (x ±644).
 pub const FRAME: [f32; 4] = [-700.0, -320.0, 700.0, 240.0];
 
 /// The metal's radius, where the lip begins, and the lip's width.
@@ -91,21 +91,36 @@ const LAMP_COLLAR: f32 = 1.6;
 /// The crown's track under the lamps: width and thickness.
 const CROWN_W: f32 = 36.0;
 const CROWN_T: f32 = 2.0;
-/// The pods (mirrored left and right): centre |x|, width, height, corner radius; thickness.
-pub const POD: [f32; 4] = [500.0, 388.0, 150.0, 36.0];
+/// The pods (mirrored left and right): centre |x|, width, height, corner radius; thickness. Their
+/// outer edge stops at x ±644, 50 px inside the v14 pods, clear of the car's centre screen (closing
+/// panel v14f).
+pub const POD: [f32; 4] = [475.0, 338.0, 150.0, 64.0];
 const POD_T: f32 = 2.4;
 /// The smoked windows in the pods: centre |x|, width, height, corner radius.
-pub const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
-/// The chrome bezel round each window, as a margin round it.
+pub const WINDOW: [f32; 4] = [475.0, 302.0, 98.0, 36.0];
+/// The bezel round each window, as a margin round it, and its roughness: polished gunmetal, soft
+/// enough that the overhead strip spreads along it instead of clipping to a white catch line
+/// (closing panel v14f); chrome at that roughness stood as an even 0.30 ring in every state, over
+/// the static cap (v15).
 const BEZEL_MARGIN: f32 = 5.0;
+const BEZEL_ROUGH: f32 = 0.2;
 /// The lenses' clear coat roughness: soft enough that the long overhead strip spreads into a soft
 /// glint on the dome; a mirror coat drew it as a thin bar, and the unlit lens read as a slotted
-/// screw head (closing review v14e, cold reviewer).
-const LENS_COAT_ROUGH: f32 = 0.16;
+/// screw head (closing review v14e, cold reviewer); at 0.16 it still drew a streak, so the coat
+/// spreads it into a dome glint (closing panel v14f, E1).
+const LENS_COAT_ROUGH: f32 = 0.35;
 /// The windows' etched anti-glare finish (roughness of the base and of the coat).
 const WINDOW_ROUGH: f32 = 0.45;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
-const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
+pub const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
+/// The necks' brushed finish: a lower roughness and a full grain, so the grain reads as streaks
+/// that turn with the light, not an even grey (closing panel v14f, M1 and M3).
+const NECK_ROUGH: f32 = 0.2;
+/// The joint where each neck meets the channel's outer wall: a dark gap this wide (px), so the
+/// neck reads as a part seated against the dish, not a bar painted under it (closing panel v14f).
+const NECK_JOINT_W: f32 = 3.0;
+/// The joint's near-black, matte.
+const JOINT: [f32; 3] = [0.006, 0.006, 0.007];
 
 /// The ComfyUI macro of the diffuser's grain. The prompt names only the finish; the negative keeps
 /// out the large swirls and folds of the retired frost of 2026-11-29 (seed 73211).
@@ -117,8 +132,9 @@ const OPAL_ETCH: Recipe = Recipe {
              neutral grey",
     negative: "folds, waves, swirls, ripples, wrinkles, cloth, fabric, silk, veins, marble, clouds, \
                smoke, scratches, cracks, bubbles, edges, corners, reflections, specular highlights, \
-               colour tint, dust, fingerprints, leather pores, metal, wood, stone, gradient",
-    seed: 73_307,
+               colour tint, dust, fingerprints, leather pores, metal, wood, stone, gradient, grid, \
+               cross-hatch, hatching, lines, stripes, tiles, mesh, weave, repeating pattern",
+    seed: 73_419,
 };
 /// Size of the macro (master and the one Blender reads).
 const TEXTURE_SIZE: usize = 4096;
@@ -136,8 +152,8 @@ const OPAL_TILE: f32 = 1600.0;
 const OPAL_AT: f32 = 0.25;
 /// What one deviation of the neutral macro does to the diffuser: roughness, colour (relative)
 /// and the bump's strength and distance (local px).
-const OPAL_ROUGH_SD: f32 = 0.15;
-const OPAL_COLOR_SD: f32 = 0.35;
+const OPAL_ROUGH_SD: f32 = 0.25;
+const OPAL_COLOR_SD: f32 = 0.6;
 const OPAL_BUMP: (f32, f32) = (0.5, 0.6);
 
 /// bpy added to the hero script before it builds the scene: the textured opal, which the hero
@@ -273,7 +289,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a brushed gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in chrome bezels; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
+            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a brushed gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
             lip = METAL_R + LIP_W,
             b0 = BAND.0,
             b1 = BAND.1,
@@ -441,7 +457,22 @@ fn hardware_scene(texture: &Path) -> Scene {
             0.0,
             1.5,
             0.6,
-            gunmetal().named("fm_neck"),
+            gunmetal().rough(NECK_ROUGH).set("grain", 1.0).named("fm_neck"),
+        ));
+        s.add(Part::extrude(
+            &format!("neck_joint_{side}"),
+            Outline::rrect(
+                sx * (CHANNEL.1 + NECK_JOINT_W * 0.5),
+                0.0,
+                NECK_JOINT_W,
+                NECK[2],
+                NECK_JOINT_W * 0.5,
+                4,
+            ),
+            1.5,
+            0.2,
+            0.0,
+            mat::matte(JOINT).named("fm_neck_joint"),
         ));
         s.add(Part::extrude(
             &format!("pod_{side}"),
@@ -464,7 +495,9 @@ fn hardware_scene(texture: &Path) -> Scene {
             POD_T,
             1.0,
             0.6,
-            mat::polished(metal::CHROME).named("fm_window_bezel"),
+            mat::polished(metal::GUNMETAL)
+                .rough(BEZEL_ROUGH)
+                .named("fm_window_bezel"),
         ));
         s.add(Part::extrude(
             &format!("window_{side}"),
@@ -715,7 +748,7 @@ mod tests {
     fn the_scene_renders_the_swing_with_smoked_lenses_pods_and_the_grain_light() {
         let s = hardware_scene(Path::new("grain.png"));
         assert_eq!(s.rigs().len(), SWING.len());
-        assert_eq!(s.parts.len(), 3 + 8 + 1 + LAMPS);
+        assert_eq!(s.parts.len(), 3 + 10 + 1 + LAMPS);
         let text = s.to_json(Path::new("out")).to_string();
         assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal") && text.contains("fm_window"));
         assert!(!text.contains("leather"), "the diffuser is no longer leather");

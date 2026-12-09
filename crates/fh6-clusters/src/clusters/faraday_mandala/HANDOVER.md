@@ -425,7 +425,7 @@ Item · status · commit and evidence ([R] = report only: not a hardware, asset,
 
 Two more measured on the final render: the left window's reflection where the rpm digits end (coordinator, 2026-12-08) was a hard streak at v14 (rpm 4.3–4.6:1); after `d14ca8b1` the rpm is 5.7–6.3:1 and the speed 7.2–7.6:1 in all four states (`close_v14e/glance_v14e`). The motion spike at frame 10 is the data's own step (N, 900 rpm, to 3rd, 2600 rpm).
 
-## Closing review
+## Second closing review (v14f; held for fix round 5)
 Final build v14f, code and head `0292dcf0` (`review/render_head.txt`), rendered on the RTX 3070 Ti under gpu-lock, 2026-12-08. Evidence: `D:\FH6\dashes\faraday_mandala\review\close_v14e` (`*_v14f` files are the final build; `blind_9137/` is the cold reviewer's packet, its key `blind_key_9137.txt`).
 
 ### Cold reviewer (once, packet `mockups/blind/9137/`, logo zone 280,154,320,56 masked)
@@ -473,7 +473,7 @@ Glance, cockpit composite, all four states (`glance_v14f`): gear 13.9 / 17.2 / 1
 ### What the review set could not show
 The parked or dimmed GPU time (item 19); the response label with a known cylinder count (no review state sets one; unit-tested); the hood view (cockpit-only dash).
 
-## Review panel
+## Second closing panel (v14f; held for fix round 5)
 Six-lead review panel on the final build v14f (code `0292dcf0`, renders at `61af2f3a`, code-identical), 2026-12-09. The six seats ran in parallel, then the checker (Project Lead, 2026-12-09). Full reports: `D:/FH6/dashes/faraday_mandala/review/close_v14f/panel/` (`seat1_design_director.md` … `seat6_qa_release.md`, `checker.md`).
 
 Reviewers: the design director (`hmi-design-director`, hat 3C), the HMI/UX lead (`hmi-ux-lead`), the research scout (`research-scout-lead`), the technical artist (`tech-artist-lead`), the Rust systems lead (`rust-systems-lead`), the QA lead (`qa-release-lead`); the checker (`review-panel-checker`).
@@ -566,22 +566,80 @@ These are the findings that hold the merge under TJX's 2026-12-08 rule:
 
 Also holding: `dash_gates` red (finding 44: move the note out of the inputs cell of `docs/TELEMETRY_USAGE_MATRIX.md:201`), and TJX's rev-limiter rule of 2026-12-09 (RL1 to RL22, `AGENTS.md` of this folder): the 11-lamp crown is a lamp row the benchmark does not have (its ring of lamps is the band), so the crown likely has to go into the dish's own form. Not yet answered line by line.
 
+## Fix round 5 (v15): every confirmed finding of the v14f panel
+Project Lead's RESUME (2026-12-09): fix the confirmed findings, the visible ones board first. The plan went onto the notes board first (`FaradayMandala · notes`, text "v15 plan", 2026-12-09). The v15 render of the four states went onto the same board afterwards ("v15 render, four states") with a note, so the board and the code now agree. Renders: `mockups/FaradayMandala/` and `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v15\`; review images in `mockups/FaradayMandala/review/v15/`.
+
+Numbers are those of the v14f panel's list (`## Second closing panel (v14f)` below).
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | Speed, rpm and band at one level; the rpm pod copies the speed pod | Fixed. The rpm cap drops from 56 to 44, under the speed's 70 (rank 3 under rank 2). The speed is Exo 2 400 instead of 300. From the shift point the band dims to 0.4. |
+| 2 | Pods are boxed panels with plain type; the hardware reads as one plate | Fixed in part. The pods are narrower (x ±644), with rounded ends (R 64) and windows R 36. The neck joints separate the parts. The type is heavier (speed Exo 2 400, labels 600). The plate is still one hardware family by design (RESEARCH §6 item 15). |
+| 3 | The ComfyUI etch is not visible at glance | Fixed in part. Its colour and roughness spread rise (0.35 to 0.6 and 0.15 to 0.25), but see 42. |
+| 4 | Pod windows are a flat #161616 box | Fixed. `WINDOW_SMOKE` 0.95: near-black glass. |
+| 5 | The square band shows clipped white LED-matrix glints | Fixed. `SQUARE_KEY_CUT` 0.75 steps the key down while the squares lead. The denser lattice (7) makes each glint smaller still. |
+| 6 | The contours are constant-width line art | Reported, not fixed: the contour width comes from the kit's `RingLight` box filter, a shared kit change (request 2). The Project Lead was told on 2026-12-09. |
+| 7 | Identical hooks; V15 masses differ from the reference | Fixed. The brief's 36 px cap was its "at most 21 cells across" over a Ø760 dish. Over the Ø406 metal it gave 11 cells, an annulus of large hooks. `CAP_PX` is now 22: 18.5 cells at max rpm and 12.9 at cruise, a lattice filled to the rim (`02_mid_cruise_crop.png`). |
+| 8 | Zone arc and ticks across the necks; the inlay reads as a decal | Fixed. The ticks and zone arcs leave a gap at each neck (`on_neck`, `clear_of_necks`, tested). The inlay is clipped to the neck (tested). `review/v15/neck_right_x3.png` |
+| 9 | Necks meet the lip with no contact line | Fixed. A 3 px matte near-black joint where each neck meets the channel wall (`fm_neck_joint`). |
+| 10 | Pod bezel catch line clips and is static | Fixed. The bezel is polished gunmetal at roughness 0.2 instead of mirror chrome (chrome at 0.2 stood as an even 0.30 ring in every state). `static`: structure at or under 0.2 (p95): yes. |
+| 11 | Lamp hue steps back towards orange at the shift point | Fixed. From the shift point every lamp takes the steady `shift` colour, lifted to 0.7 luminance. There is no per-lamp stage hue at the shift. |
+| 12 | Twelve-fold not recognisable in 04 | Fixed in part. The denser lattice shows the twelve-fold's rings of spots in 04. No reference photograph of a twelve-fold pattern exists (RESEARCH, reference pages), so this read stays unbenchmarked. |
+| 13 | `figure_zone` not implemented | Fixed. The metal disc, scaled for the hood (tested). |
+| 14 | Right pod reaches the car's centre screen | Fixed. The pods end 50 px further in (x ±644, 4K x 2564). |
+| 15 | Boards lag the code | Fixed. The v15 render and a note are on the board. |
+| 16, 17 | History: late goldens and KPR walk; the cold reviewer said "don't know" | History: they stand as recorded. The cold reviewer runs again at the v15 closing review. |
+| 18 | OOP9: no parked GPU number | Answered from the live bench (parked and dimmed frames, `## Live bench`). `preview-export` has no parked state (request 7). |
+| 19 | At the limiter the band leads the lamps | Fixed. The band dims to 0.4 of its level from the shift point (`SHIFT_BAND` now applies to the drawn band). |
+| 20 | The shift stage is the dimmest lamp state | Fixed. The shift and limiter states lift the lamps to 0.7 luminance, over every build-up stage's 0.5 (RL11). |
+| 21 | Static units digit "0" | Fixed. The rpm moves in 10 rpm steps (the backlash still holds it through the limiter bounce). |
+| 22 | "MPH" and "RPM" at 2.1:1 in the blur gate | Reported. The legends are static, so they stay under the 0.20 static cap, which no thin legend can reach 4.5:1 under (as on `main` for AmgMbuxSupersport and BoschDdu; request 1). They are larger now (unit cap 28, label cap 22, Exo 2 600). |
+| 23 | Crown lamps over the numerals 3 to 6 | Deliberate: the crown carries the lamp ring outside the scale. The numerals stay inside the crown's track (tested). |
+| 24 | Blind read answers not stored; the packet is v14e | A new blind packet is made at the v15 closing review, and its answers are stored. |
+| 25 | Flash areas inside the metal not named | Fixed. On the limiter only the 11 lamps flash (`flash --frames 30-41`: 11 lamp areas, 3 on / 3 off, 27 px tall). The metal's drift stays smooth. At the shift point the ring is steady; it strobes only on the limiter. |
+| 26 | Hood pick draws the cockpit layout at 0.68 | Shared request, as before (catalog row: cockpit only). |
+| 27–30, 34–36 | Stale closing review, inventory, handover shots, RESEARCH, coordinator request, render-head files, masters list | Fixed. The v15 closing review is written from scratch on the final head. RESEARCH was corrected: B2 verified, the crown named, the cell count, the colour, the solver, §12, the D3 citation, and the sibling check extended by eight dashes. SOURCES.md was corrected and copied beside the mockups. The masters and assets were rewritten below. |
+| 31–33 | B4 citation; D4 inference; limiter rosette | The checker did not confirm these, or did not re-check them; no change. |
+| 37 | Unlit lens glint is a streak | Fixed. The lens coat roughness is 0.35 instead of 0.16: a soft dome glint (`review/v15/lamps_x3.png`). |
+| 38 | Necks an even grey; no cross-grain streak | Fixed for the necks: the brushed finish at roughness 0.2 with full grain reads as streaks. The spun channel's cross-grain streak (M3) is not fixed; it lies under the lit band. |
+| 39 | KPR4: hand-rolled bpy material and a private render | Reported: the hero cookbook has no textured-dielectric builder. The opal builder is spliced in once (tested). Moving it into `hero::mat` is shared code. |
+| 40 | KPR5: shared files touched without a record | Fixed in the record: see `## Shared places touched`. |
+| 41 | KPR7: four prebuild files unused | Shared request 4, as before. Those files are on `main`. |
+| 42 | KPR8: the etch has hatch and swirl defects | **Reported, in a fix loop.** Seeds 73307, 73419 and 73421, and one prompt change, all show cross-hatch and fold striations at 1:1 where the ring samples the neutral master. The raw 1024 px SDXL output is a clean grain (`review/v15/etch_raw_1024.png`), so the defect comes in with the shared upscale and normalisation (4x-UltraSharp, then the 0.08 spread over a 40 px window). Seed 73419, the least-bad one, ships. Told to orch-abstract on 2026-12-09 (request 8). |
+| 43 | Lit lamps are vector discs; the band core is a hard stripe | Fixed. A lit lamp is light added inside the rendered lens: an emission core falling off through the dome and spilling onto the crown (RL3), so the lens's own glint and rim show. The band's light has a radial profile across its width, with no stripe. |
+| 44 | `dash_gates` red (matrix row note) | Fixed. The note is out of the inputs cell, in the paragraph above the table. |
+| 45 | Live bench not from the final build | Re-run at the final head (`## Live bench`). |
+| 46 | OOP11: the inlay paints over clear pixels | Fixed. It is clipped to the neck (tested). |
+| 47 | Hz readout loses its leading digit at 1000 Hz | Fixed. Four cells from 1000 Hz. |
+| 48 | `NECK` missing from the recipe-sync test | Fixed. The recipe's `NECK` is public and checked. |
+| 49 | A reverted font leaves the role face | Fixed. The faces `new()` chose are kept and restored. |
+| 50 | Setting looked up every frame; band constants restated; minor | Fixed. The setting is read on a resume and once every 60 frames. `band_r` and `band_w` derive from `hardware::BAND`. The empty scope now sets the additive blend, and the forwarder has logic. |
+| 51 | Gate scripts hide failures | Fixed. The scripts use `set -o pipefail`, check `PIPESTATUS`, and quote the `test result:` lines. |
+| 52 | Golden re-check interrupted | Fixed. Goldens written and checked twice on the final head (`## Closing review`). |
+| 53 | OSD close can replay a gear change | Reported. While the OSD is open the host updates the dash with dyno data at a normal `dt`, so the resume guard does not fire. Telling an OSD close apart needs a host signal (request 9). |
+| 54 | TASK.md and HISTORY.md stale | Fixed with this round. |
+| 55 | HANDOVER describes behaviour v14f lacks | Fixed. The band and the key now step down from the shift point, and the setting is cached, as the text says. |
+
+Rev limiter (TJX's golden rule and RL1–RL22): the rev indication is the dash's own lamp ring. The 11 crown lamps are the B1 ring of lamps, and the metal mirrors the lit band. Build-up fills outside-in on the palette stages. At the shift point all 11 lamps hold the steady shift colour (no strobe), the band turns the shift colour and dims, and the key steps down. On the limiter (the spec's fallback latch: in at 0.985 × max rpm, out at 0.975) the ring strobes at 10 Hz from a lit first frame, under 42 px tall; it breathes at 2 Hz under reduced flash, and the lattice drifts into chaos. Only the limiter strobes (tested: `the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter`). The shared `Signals::on_limiter` is not on `main` yet; the latch moves to it when it lands.
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`; crops of the four states: `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 
 ## Assets and masters
-- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (760×560 at 1:1, the plate for three key azimuths, luminance p95 0.186–0.188), each with its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles 384 samples, seed 0, MIT, master `hero_faraday_mandala_hardware/beauty_N.png`). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
-- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (16-bit, the fifth render of 2026-12-01); the Drive copies, the retired ComfyUI frost and the earlier plates under `masters\google-drive\` and `masters\asset-forge-slot-3-faraday\`.
-- ComfyUI: one bespoke asset was made (the opal frost, SDXL seed 73211) and retired after its 1:1 check; no ComfyUI asset ships. Closing line 32 is answered no for that reason.
+- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths, luminance p95 0.123, 0.126 and 0.131; v15 of 2026-12-09), each with its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
+- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (16-bit, v15); the ComfyUI etch `masters\comfyui\faraday_mandala_opal_etch.png` and its neutral `faraday_mandala_opal_etch_neutral_8b8738e6750f.png` (seed 73419, 4096²); the earlier plates, the retired frost (seed 73211) and the rejected etches (seeds 73307 and 73421) under `masters\`.
+- ComfyUI: one asset ships inside the plate: the opal etch (SDXL, seed 73419), rendered into the diffuser's roughness, colour and bump. It is the least-bad of three seeds; its striations are reported (fix round 5, finding 42; request 8).
 - Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Toolscloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08; fix round 4's plate renders on the PC's 3070 Ti.
 
 ## Changes from the real display and from the brief
 RESEARCH.md §6, departures 1–12, and §11: the brief's Ø760 dish did not fit the 560 px envelope (the dish is Ø406 with the gear and speed beside it); the 800 rpm wavelength corrected to 17.44 mm; the ring lit only over the rpm arc (open hooks, not closed rings); a periodic lattice without defects; lamp and band colours from the palette; braking moment K1 and EV pole pairs E1 not built (an EV shows no count); the gear in Saira Condensed 700; the ComfyUI frost retired for a procedural opal; the response label only with a known count; the threshold 0.32 g.
 
 ## Shared places touched
-None outside the dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its matrix row, `docs/handover-shots/cluster-faraday_mandala-*`. The shared ledgers were never committed (stashed by tag, entries kept).
+- The dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its row in `docs/TELEMETRY_USAGE_MATRIX.md` (with one note line above the table), and `docs/handover-shots/cluster-faraday_mandala-*`.
+- Outside them, in `053cbee1` (fix round 4, recorded late, KPR5): `tools/asset-forge/src/hero/texture.rs` (+98 lines: the neutral-texture pass, `neutral_file`, which the opal etch uses) and `tools/asset-forge/src/recipes/bosch_ddu.rs` (−96 lines: its copy of that pass moved into `hero/texture.rs`, with no change to its output).
+- The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
 1. The 0.20 static cap against the 4.5:1 / 3:1 blur-gate thresholds for thin static labels (unit, legend, redline): a rule conflict for the coordinator.
@@ -591,6 +649,9 @@ None outside the dash's folders: `crates/fh6-clusters/src/clusters/faraday_manda
 5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994).
 6. `docs/goldens.md`: the WSL default user changed to a non-root user without cargo, so a golden script exits 0 having written nothing; run as root (`wsl -u root`) or install the toolchain for that user.
 7. `preview-export`: a parked/dimmed state for the OOP9 GPU number.
+8. `hero/texture.rs`: the neutral etch master gains cross-hatch and fold striations that the raw SDXL output does not have (the 4x-UltraSharp upscale of a flat grain, amplified by the local spread normalisation). A plain resize or a softer normalisation for flat grains would let the etch pass KPR8 (fix round 5, finding 42).
+9. The host: a signal when the OSD closes, so a dash can treat it as a resume (the dyno feed runs at a normal `dt`; finding 53).
+10. Request 5's premise: `spec.md:12` says the packet has no cylinder count; it has one since `60c99c9` (unverified offset), with the OSD setting as the fallback.
 
 ## What sibling dashes must know
 - A `RingLight` on a metal is scaled by the metal's `env_gain` (16 with the studio map): divide the ring's radiance by it.
