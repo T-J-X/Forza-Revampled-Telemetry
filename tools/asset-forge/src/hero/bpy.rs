@@ -248,6 +248,7 @@ def mat_forged(d, tex):
     bump(nt, bs, bw.outputs[0], 0.25, 0.8)
     setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
+    setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m
 
 def mat_dielectric(d):

@@ -6,6 +6,7 @@
 //! cargo run --release -p asset-forge -- build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>]
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
 //! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
+//! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
@@ -249,6 +250,22 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             };
             hero::smoke::proof(&paths, name, std::path::Path::new(out))
         }
+        Some("hero-scrim") => {
+            let Some(out) = args.get(1) else {
+                return Err(ForgeError::Usage(
+                    "asset-forge hero-scrim <out_dir> [--texture <png>] [--tile <px>] [--only <scene>]".into(),
+                ));
+            };
+            let flag = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1));
+            let tile = flag("--tile").and_then(|t| t.parse::<f32>().ok()).unwrap_or(512.0);
+            hero::scrim::run(
+                &paths,
+                std::path::Path::new(out),
+                flag("--texture").map(std::path::Path::new),
+                tile,
+                flag("--only").map(String::as_str),
+            )
+        }
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
                 return Err(ForgeError::Usage(
@@ -297,7 +314,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--tile <px>] [--only <scene>] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }

@@ -24,6 +24,7 @@ pub mod geom;
 pub mod mat;
 pub mod part;
 pub mod rig;
+pub mod scrim;
 pub mod sdxl;
 pub mod smoke;
 pub mod texture;
