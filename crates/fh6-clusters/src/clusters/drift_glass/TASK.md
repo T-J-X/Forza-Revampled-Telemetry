@@ -74,3 +74,7 @@ Walk the fixed checklist (lines 1 to 44), V1 to V26, the four audit skills, desi
 Merge `origin/main` into the branch, run the gates on that head, post the `READY FOR MERGE DriftGlass · PR #24` line with the head's hash, fast-forward `main`, post the `MERGED DriftGlass` line with the `origin/main` hash, then check PR #24 and the branch by rule 17.
 - Done when: the Done rule holds on `origin/main` for `drift_glass`.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
