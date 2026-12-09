@@ -53,7 +53,7 @@ New v7 boards for all four states (v6 has 02 and 03 only: 48), with the new lens
 3. Build lane: fmt, `cargo check`, the dash's tests, clippy, `dash_gates`. Local GPU lane: `preview-export --cluster AmgOneF1`, then the measurements; regenerate the glance and squint images (the files of 2026-12-01 in `mockups/AmgOneF1/review/` are stale: 47).
 4. A short extra sequence, or the shared request, for an engine start and a downshift, so the ignition sweep and the downshift entry can be seen (27).
 5. Goldens on lavapipe in WSL (write, check twice, identical), live benches on a quiet PC (the p99 was over 1 ms for the dash and the scaffold alike: 51), handover.
-6. The third review panel, only with the project manager's OK; then rule 16.
+6. The third review panel is run by Orchestrator · Hypercar, not by this thread (BRIEFING Update 15, 2026-12-09): the order is the v7 wheel-bar plates (branch `claude/orch-hypercar-amg-v7`, PR #120), then Tools · Asset check R1, then this thread builds on them, then the orchestrator gates R2 to R12, runs the panel and sends the `## Review panel` section for HANDOVER.md; then rule 16.
 
 ### E. Needs a ruling, not a fix
 Static labels under 4.5:1 below the 0.20 cap (22); the colour budget and the opaque navy screen (18); no GPU time for a dimmed frame (19); `lit_rim` in `docs/specs/optics.md` (20); sibling comparisons, `AmgMbuxClassic` included (36); the sweep's trigger and the 0.99 limiter share against the real game (41).
