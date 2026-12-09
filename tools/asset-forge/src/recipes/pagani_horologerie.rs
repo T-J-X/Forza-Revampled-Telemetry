@@ -250,19 +250,19 @@ mod m {
 
     /// The binnacle's body: dark satin aluminium.
     pub fn body() -> Mat {
-        mat::anodised([0.035, 0.036, 0.038]).rough(0.42).named("binnacle_satin")
+        mat::anodised([0.016, 0.017, 0.018]).rough(0.5).named("binnacle_satin")
     }
     /// The flutes' crowns: polished dark aluminium, so each rib catches a thin line of the key.
     pub fn flute() -> Mat {
-        mat::polished([0.16, 0.165, 0.17]).rough(0.12).named("flute_polished")
+        mat::polished([0.052, 0.054, 0.058]).rough(0.28).named("flute_polished")
     }
     /// Polished steel (edges, rims, chrome).
     pub fn chrome() -> Mat {
-        mat::polished(metal::STEEL).named("chrome")
+        mat::polished([0.095, 0.097, 0.102]).rough(0.27).named("chrome")
     }
     /// The collars' radial ribs.
     pub fn collar() -> Mat {
-        mat::knurled([0.20, 0.205, 0.21], 10.2, true).named("collar_ribs")
+        mat::knurled([0.09, 0.092, 0.096], 10.2, true).named("collar_ribs")
     }
     /// Recess black.
     pub fn recess() -> Mat {
@@ -283,7 +283,7 @@ mod m {
     }
     /// The movement's steel.
     pub fn train() -> Mat {
-        mat::spun(metal::STEEL).rough(0.28).named("train_steel")
+        mat::spun([0.16, 0.162, 0.17]).rough(0.34).named("train_steel")
     }
 }
 
