@@ -1276,10 +1276,118 @@ pub fn in_browse_order() -> [&'static CatalogEntry; COUNT] {
     out
 }
 
+include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
+
+/// The order of the OSD's Cluster carousel (TJX, 2026-12-09): Motorsport, Hypercar, Apple Vision
+/// and Supercar first, then the other categories in TJX's order.
+pub const CAROUSEL_CATEGORIES: [Category; 9] = [
+    Category::Motorsport,
+    Category::Hypercar,
+    Category::AppleVision,
+    Category::Supercar,
+    Category::Retro,
+    Category::LiquidGlass,
+    Category::Psychedelic,
+    Category::SciFi,
+    Category::Abstract,
+];
+
+/// True when `theme`'s dash has shipped: CATALOG.md's Done rule (its folder holds `RESEARCH.md`
+/// and `HANDOVER.md`, and its `mod.rs` is not a scaffold), as `build.rs` found it when the crate
+/// was built. A dash ships by merging; nothing here is edited by hand.
+#[must_use]
+pub fn is_shipped(theme: ClusterTheme) -> bool {
+    entry(theme).is_some_and(|e| SHIPPED_SNAKES.contains(&e.snake))
+}
+
+/// The shipped dashes in carousel order ([`CAROUSEL_CATEGORIES`], then shelf). Worked out once
+/// and kept, so the OSD steps through it every frame without allocating.
+#[must_use]
+pub fn shipped() -> &'static [&'static CatalogEntry] {
+    static SHIPPED: std::sync::OnceLock<([&'static CatalogEntry; COUNT], usize)> = std::sync::OnceLock::new();
+    let (rows, len) = SHIPPED.get_or_init(|| {
+        let mut rows = [&CATALOG[0]; COUNT];
+        let mut len = 0;
+        for category in CAROUSEL_CATEGORIES {
+            for e in in_browse_order() {
+                if e.category == category && SHIPPED_SNAKES.contains(&e.snake) {
+                    rows[len] = e;
+                    len += 1;
+                }
+            }
+        }
+        (rows, len)
+    });
+    &rows[..*len]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::path::Path;
+
+    /// CATALOG.md's Done rule, read from the files now (not from what `build.rs` saw).
+    fn done_now(e: &CatalogEntry) -> bool {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/clusters").join(e.snake);
+        dir.join("RESEARCH.md").is_file()
+            && dir.join("HANDOVER.md").is_file()
+            && std::fs::read_to_string(dir.join("mod.rs")).is_ok_and(|m| !m.contains("Scaffold::new"))
+    }
+
+    #[test]
+    fn the_carousel_offers_exactly_the_dashes_the_done_rule_finds() {
+        let found: Vec<&str> = CATALOG.iter().filter(|e| done_now(e)).map(|e| e.snake).collect();
+        let mut offered: Vec<&str> = shipped().iter().map(|e| e.snake).collect();
+        offered.sort_unstable();
+        let mut found_sorted = found.clone();
+        found_sorted.sort_unstable();
+        assert_eq!(offered, found_sorted, "build.rs and the files agree");
+        for e in &CATALOG {
+            assert_eq!(is_shipped(e.theme), done_now(e), "{}", e.snake);
+        }
+    }
+
+    #[test]
+    fn the_ten_dashes_merged_by_2026_12_09_are_shipped() {
+        // TJX, 2026-12-09: "the shipped 10 should be in the osd now". A later merge adds to the
+        // carousel; only a revert on `main` takes one of these out.
+        let ten = [
+            ClusterTheme::BoschDdu,
+            ClusterTheme::Gt7HoodPro,
+            ClusterTheme::ValkyrieLmp1,
+            ClusterTheme::VisionSpatialGlass,
+            ClusterTheme::AmgMbuxSuperscreen,
+            ClusterTheme::AmgMbuxSupersport,
+            ClusterTheme::LiquidGlass,
+            ClusterTheme::PorscheAnalog,
+            ClusterTheme::RetroCyber,
+            ClusterTheme::TeslaAdas,
+        ];
+        for t in ten {
+            assert!(is_shipped(t), "{t} is shipped");
+        }
+        println!(
+            "shipped: {:?}",
+            shipped().iter().map(|e| e.theme.name()).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn the_carousel_runs_in_tjx_category_order_then_shelf() {
+        let rank = |c: Category| CAROUSEL_CATEGORIES.iter().position(|x| *x == c);
+        for pair in shipped().windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            assert!(
+                (rank(a.category), a.shelf) < (rank(b.category), b.shelf),
+                "{} before {}",
+                a.snake,
+                b.snake
+            );
+        }
+        let mut all = CAROUSEL_CATEGORIES;
+        all.sort();
+        assert_eq!(all, Category::ALL, "every category once");
+    }
 
     #[test]
     fn every_theme_has_exactly_one_row() {
