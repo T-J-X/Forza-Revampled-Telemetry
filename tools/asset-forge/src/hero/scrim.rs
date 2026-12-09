@@ -56,15 +56,28 @@ const DZUS_R: f32 = 10.0;
 const SCALE: f32 = 8.0;
 /// Cycles samples.
 const SAMPLES: u32 = 256;
-/// The cowl: very dark, slightly grained moulded plastic.
-const COWL: [f32; 3] = [0.016, 0.016, 0.018];
+/// The cowl: very dark, slightly grained moulded plastic, rough enough that the key spreads
+/// thin (at 0.016 and roughness 0.7 the v3 first look's cowl measured 0.07, lighter than the
+/// plate it frames).
+const COWL: [f32; 3] = [0.008, 0.008, 0.009];
+const COWL_ROUGH: f32 = 0.88;
+/// The forged fibre's reflectance range (`mat::forged`'s `dark` and `light`, the F0 of the
+/// darkest and brightest flake; with a direction map the fibre is fully metallic and the resin a
+/// black dielectric) and its roughness. Measured on quick previews of the v3b plate (2026-12-09,
+/// runtime 1:1 face): F0 0.10 gave 18 % bright flakes on a 0.014 floor but grey peaks (p99
+/// 0.08); 0.50 with no sky gave the real cover's black-and-silver read but p95 0.27, over the
+/// 0.20 static cap; the plate's brightness scales with F0, so 0.32 lands near p95 0.17. A lower
+/// roughness (0.24, 0.30) only raised the floor.
+const FIBRE_DARK: f32 = 0.003;
+const FIBRE_LIGHT: f32 = 0.32;
+const FIBRE_ROUGH: f32 = 0.42;
 /// The share of the hero rig's overhead sources (`sky`, `sky2` and the HDRI) the scrim scenes
 /// keep. A clear coat as wide as the plate mirrors the hero sky (76°, 1.6 spans across) straight
-/// into the camera, and the forged base's metallic chips mirror it too: at the full sky the v2
-/// first look's face measured 0.063 linear everywhere, a stone grey veil that hid the chips and
-/// made the gloss and frosted coats look alike (2026-12-09). At 0.15 the face is near black and
-/// the chips, the key's glints and the machined edge carry it.
-const SKY_SHARE: f32 = 0.15;
+/// into the camera: at the full sky the v2 first look's face measured 0.063 linear everywhere, a
+/// stone grey veil that hid the chips and made the gloss and frosted coats look alike, and at
+/// 0.15 the resin still sat near 0.014 (2026-12-09). With none the resin is black and the key,
+/// rim and kicker carry the flakes, the machined edge and the fasteners.
+const SKY_SHARE: f32 = 0.0;
 
 // The fasteners and their cups sit inside the plate, clear of the rounded corners.
 const _: () = {
@@ -95,10 +108,62 @@ pub struct Carbon<'a> {
     pub texture: &'a Path,
     /// Its fibre-direction map (R = cos·0.5+0.5, G = sin·0.5+0.5), if any.
     pub direction: Option<&'a Path>,
+    /// The lighting and fibre response.
+    pub look: Look,
 }
+
+/// The tunable response: the share of the hero rig's overhead sky, and the fibre's roughness and
+/// reflectance range (`mat::forged`'s `rough`, `dark` and `light`). `hero-scrim` takes each as a
+/// flag so one short `--preview` job can sweep them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Look {
+    /// The share of `sky`, `sky2` and the HDRI kept.
+    pub sky: f32,
+    /// The fibre's roughness.
+    pub rough: f32,
+    /// The darkest flake's reflectance.
+    pub dark: f32,
+    /// The brightest flake's reflectance.
+    pub light: f32,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            sky: SKY_SHARE,
+            rough: FIBRE_ROUGH,
+            dark: FIBRE_DARK,
+            light: FIBRE_LIGHT,
+        }
+    }
+}
+
+/// What `hero-scrim` renders, from its flags.
+#[derive(Debug, Clone, Copy)]
+pub struct Opts<'a> {
+    /// The forged-carbon texture (missing: the procedural twill).
+    pub texture: Option<&'a Path>,
+    /// Its fibre-direction map.
+    pub direction: Option<&'a Path>,
+    /// Local px per texture repeat.
+    pub tile: f32,
+    /// One scene only.
+    pub only: Option<&'a str>,
+    /// The lighting and fibre response.
+    pub look: Look,
+    /// A quick look: [`PREVIEW_SAMPLES`] samples at a quarter of the output scale.
+    pub preview: bool,
+}
+
+/// `--preview`: samples, and the output-scale divisor (8x masters become 2x).
+const PREVIEW_SAMPLES: u32 = 48;
+const PREVIEW_DIV: f32 = 4.0;
 
 fn carbon(c: Carbon<'_>, tile: f32, coat_rough: f32, name: &str) -> Mat {
     let m = mat::forged(&c.texture.to_string_lossy(), tile)
+        .rough(c.look.rough)
+        .set("dark", c.look.dark)
+        .set("light", c.look.light)
         .set("coat", 1.0)
         .set("coat_rough", coat_rough)
         .named(name);
@@ -109,7 +174,7 @@ fn carbon(c: Carbon<'_>, tile: f32, coat_rough: f32, name: &str) -> Mat {
 }
 
 fn cowl() -> Mat {
-    mat::matte(COWL).rough(0.7).named("scrim_cowl")
+    mat::matte(COWL).rough(COWL_ROUGH).named("scrim_cowl")
 }
 
 fn gap() -> Mat {
@@ -325,23 +390,24 @@ fn scene(name: &str, c: Carbon<'_>, tile: f32) -> Option<(Scene, String)> {
     };
     for l in &mut s.rig.lights {
         if l.name.starts_with("sky") {
-            l.power *= SKY_SHARE;
+            l.power *= c.look.sky;
         }
     }
-    s.rig.hdri *= SKY_SHARE;
+    s.rig.hdri *= c.look.sky;
     Some((s, what))
 }
 
 /// Renders every scene into `<out_dir>/<scene>/` (beauty at the rest key and both swing keys),
 /// copies the rest-key plate to `<out_dir>/<scene>.png` and writes `<out_dir>/<scene>.txt`.
-pub fn run(
-    paths: &Paths,
-    out_dir: &Path,
-    texture: Option<&Path>,
-    direction: Option<&Path>,
-    tile: f32,
-    only: Option<&str>,
-) -> Result<()> {
+pub fn run(paths: &Paths, out_dir: &Path, o: &Opts<'_>) -> Result<()> {
+    let Opts {
+        texture,
+        direction,
+        tile,
+        only,
+        look,
+        preview,
+    } = *o;
     let tex: PathBuf = texture.map_or_else(|| PathBuf::from("missing_forged_carbon.png"), Path::to_path_buf);
     if !tex.is_file() {
         println!(
@@ -356,13 +422,22 @@ pub fn run(
             Carbon {
                 texture: &tex,
                 direction,
+                look,
             },
             tile,
         )
         .ok_or_else(|| tool_err("hero-scrim", format!("no scene {name}")))?;
         s.name = format!("scrim_{name}");
         s.samples = SAMPLES;
-        s.passes = Passes::BEAUTY;
+        if preview {
+            s.samples = PREVIEW_SAMPLES;
+            s.frame = s.frame.scaled(s.frame.scale / PREVIEW_DIV);
+            s.swing.clear();
+        }
+        s.passes = Passes {
+            swing: true,
+            ..Passes::BEAUTY
+        };
         let dir = out_dir.join(name);
         std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
         let t0 = Instant::now();
@@ -390,10 +465,21 @@ pub fn run(
         }
         let (rx, ry) = s.frame.resolution();
         let info = format!(
-            "name: {name}\nrecipe: tools/asset-forge/src/hero/scrim.rs scene(\"{name}\"): {what}\ntexture: {} ({tile} px per repeat), direction map: {}, sky share {SKY_SHARE}\nrig: Rig::hero, keys -135 (rest, {name}.png), -160 and -110 ({name}/beauty_1.png, beauty_2.png)\nsize: {rx} x {ry} ({} output px per 4K px), 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {SAMPLES} (fixed, OptiX denoise), seed 0\nrender time: {secs:.1} s (Blender start-up included)\n{stats}",
+            "name: {name}\nrecipe: tools/asset-forge/src/hero/scrim.rs scene(\"{name}\"): {what}\ntexture: {} ({tile} px per repeat), direction map: {}\nlook: sky share {}, fibre roughness {}, reflectance {}..{}{}\nrig: Rig::hero, keys -135 (rest, {name}.png){}\nsize: {rx} x {ry} ({} output px per 4K px), 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {} (fixed, OptiX denoise), seed 0\nrender time: {secs:.1} s (Blender start-up included)\n{stats}",
             tex.display(),
             direction.map_or_else(|| "none (the texture's baked sheen)".to_owned(), |d| d.display().to_string()),
+            look.sky,
+            look.rough,
+            look.dark,
+            look.light,
+            if preview { " (PREVIEW: not a master)" } else { "" },
+            if preview {
+                String::new()
+            } else {
+                format!(", -160 and -110 ({name}/beauty_1.png, beauty_2.png)")
+            },
             s.frame.scale,
+            s.samples,
         );
         let txt = out_dir.join(format!("{name}.txt"));
         std::fs::write(&txt, &info).map_err(|e| io_err(&txt, e))?;
@@ -411,6 +497,7 @@ mod tests {
         let tex = Carbon {
             texture: Path::new("t.png"),
             direction: Some(Path::new("d.png")),
+            look: Look::default(),
         };
         for name in SCENES {
             let (s, what) = scene(name, tex, 512.0).expect(name);

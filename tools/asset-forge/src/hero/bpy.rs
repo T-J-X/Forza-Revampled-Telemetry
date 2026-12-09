@@ -262,8 +262,27 @@ def mat_forged(d, tex):
         dy = M(nt, 'MULTIPLY_ADD', sc.outputs[1], -2.0, 1.0)
         lk(nt, vec3(nt, dx, dy, 0.0), bs.inputs['Tangent'])
         ln = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+        # How much of this point is fibre: 0 on resin, 1 inside a flake. The map's anti-aliased
+        # flake edges blend toward resin (short vectors); ramping metal and anisotropy together
+        # over 0.6..0.9 fades an edge to dark resin. Ramping metal faster than anisotropy left
+        # every flake outlined by an isotropic metal rim that caught the key.
+        fib = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, ln, fib.inputs['Value'])
+        fib.inputs['From Min'].default_value = 0.6
+        fib.inputs['From Max'].default_value = 0.9
         an = d.get('aniso', 0.85)
-        lk(nt, M(nt, 'MINIMUM', M(nt, 'MULTIPLY', ln, an * 3.0), an), bs.inputs['Anisotropic'])
+        lk(nt, M(nt, 'MULTIPLY', fib.outputs['Result'], an), bs.inputs['Anisotropic'])
+        # Fibre reflects only specularly (metallic 1, its F0 the base colour); the resin between
+        # the flakes is a black dielectric under the coat. A luminance-driven metallic left half
+        # of each mid flake diffuse at albedo ~0.1, a grey floor the key lit everywhere.
+        lk(nt, fib.outputs['Result'], bs.inputs['Metallic'])
+        # ...and the resin's own colour stays the dark level (a dielectric diffuses its base
+        # colour, so the flake's F0 there would paint a grey rim instead).
+        rc = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, fib.outputs['Result'], rc.inputs[0])
+        rc.inputs[6].default_value = (lo, lo, lo, 1.0)
+        lk(nt, col.outputs['Result'], rc.inputs[7])
+        lk(nt, rc.outputs[2], bs.inputs['Base Color'])
     setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m
