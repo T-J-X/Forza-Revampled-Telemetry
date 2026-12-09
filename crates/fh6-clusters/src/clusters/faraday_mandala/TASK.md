@@ -5,7 +5,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps 
 ## State on 2026-12-08
 
 - The closing review, the six-lead panel and its checker ran on v13 (`HANDOVER.md`, `## Review panel`, committed `a085c0ab`). The merge is **held**: the panel reported hardware and material gaps as not fixed, and TJX's rule of 2026-12-08 sends such a dash back for new plates and a fresh panel.
-- Fix round 4 (item 12) is built: v14 (`2179218a`), anti-glare windows (`d14ca8b1`), the ComfyUI etched grain in the opal (`053cbee1`), goldens (`9f37516b`); every confirmed finding is listed with its commit in `HANDOVER.md`, "Fix round 4". Next: the new closing review and the six-lead panel on `053cbee1`, one seat at a time, then the checker; then the merge by rule 16.
+- Fix round 4 (item 12) is built: v14 (`2179218a`), anti-glare windows (`d14ca8b1`), the ComfyUI etched grain in the opal (`053cbee1`), goldens (`9f37516b`); every confirmed finding is listed with its commit in `HANDOVER.md`, "Fix round 4". v14f (`0292dcf0`) fixed the cold reviewer's two hardware findings; the closing review on v14f is in HANDOVER (`3341d72d`). Next (paused for a PC restart, 2026-12-08): the six-lead panel on `0292dcf0`, one seat at a time (seat 1, the design director, was stopped before it answered and starts again from the same brief), then the checker, `## Review panel`, then the merge by rule 16.
 
 ## State on 2026-12-01 (history)
 
