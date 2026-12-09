@@ -138,6 +138,6 @@ Penpot: page `07 · KineticLiquidMetal` (`b568ed3f-64cd-806f-8008-fd9c036d02eb`)
 
 ## Shared items reported to the coordinator (2026-12-08)
 
-- The Exo 2 MSDF atlas notches the "4" and the "9" at gear and speed sizes (panel finding 14). Kit fonts; not changed here.
-- `common::liquid`'s tilt law uses the longitudinal g where the surface tilt needs the vertical (tan θ = a_lat ÷ (g + a_vert)). This dash carries its own `physics::surface_tilt`; the shared helper is unchanged.
-- The kit has no way to sample a thin-film table by the surface normal (only the head-on row is used here, with a labelled chroma gain). A kit feature request, not a fix on this branch.
+- Shared kit defect: the Exo 2 MSDF atlas notches the "4" and the "9" at gear and speed sizes (panel finding 14). This branch already has main's overlap repair (a254c287); the coordinator traces the rest to parked PR #94 (`claude/kit-mtsdf-union-parked`, union of overlapping contours), which unparks only on TJX's or the PM's go. fh6-kit is not patched here; the closing review attaches 1:1 crops of the notch.
+- `common::liquid`'s tilt law uses the longitudinal g where the surface tilt needs the vertical (tan θ = a_lat ÷ (g + a_vert)). This dash carries its own `physics::surface_tilt`; the shared helper is unchanged. The coordinator logged it for a shared fix to family spec Z4 and `common::liquid` together.
+- The kit has no way to sample a thin-film table by the surface normal (only the head-on row is used here, with a labelled chroma gain). Logged by the coordinator as a low-priority kit request; the head-on row stands.
