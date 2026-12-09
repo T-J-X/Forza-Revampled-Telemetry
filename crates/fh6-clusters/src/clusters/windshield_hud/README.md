@@ -28,3 +28,7 @@ Hood boards, round 1 (2026-12-09, orch-apple-vision): hood envelope 1760x400 at 
 Round 2 (2026-12-09), same page, from y 2600. Cockpit envelope: the standard one raised 240 px (AGENTS.md 3B; final per BRIEFING Update 11, 2026-12-09); the hood keeps the hood rules. What changed: `D:\FH6\dashes\windshield_hud\boards\R2\CHANGES.md`.
 - Cockpit: R2_A `75ca64ea-6610-80dd-8009-114c10226762`, R2_B `…114c1091168d`, R2_C `…114c1103c1fa`, R2_D `…114c11748944`, R2_E `…114c1220a67c`.
 - Hood: R2H_A `…114c128f1594`, R2H_B `…114c13041a87`, R2H_C `…114c137c3c30`, R2H_D `…114c14051d9a`, R2H_E `…114c148efe4b`.
+
+Round 3 (2026-12-09), same page, from y 4800. It answers the R2 re-check; see `D:\FH6\dashes\windshield_hud\boards\R3\CHANGES.md`.
+- Cockpit: R3_A `75ca64ea-6610-80dd-8009-1174218f1dc2`, R3_B `…1174221c7131`, R3_C `…1174227c6a37`, R3_D `…117422db6d92`, R3_E `…1174235360e5`.
+- Hood: R3H_A `…117423a6ed23`, R3H_B `…117423f93368`, R3H_C `…117424d10bf2`, R3H_D `…1174252be841`, R3H_E `…1174258d6996`.
