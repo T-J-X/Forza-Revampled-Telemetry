@@ -4,6 +4,7 @@ Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this f
 
 ## State on 2026-12-09
 
+- STOP from the Project Lead on 2026-12-09, relaying TJX: "i just wanted a simple comfy ui test and blender test. then penpot setup nice for now then everything stop." Stopped here at `84d13d05`: the v7 plan (with TJX's rev-rail pick "A: road is tach" and Orchestrator · Hypercar's order) is written and pushed, and nothing of v7 is started: no board, render, build or panel. The thread holds no lock and has no timer. On RESUME, start with step D.1 of the v7 plan, after the v7 wheel-bar plates (PR #120) pass Tools · Asset check R1.
 - TJX held the merge on 2026-12-08: "New hardware images we want best of the best" (relayed by the coordinator; with TJX's rule of that day, a dash with reported hardware or recreation gaps does not merge).
 - Branch `claude/dash-amg_one_f1` (pull request #56, a draft) holds the v6 build at `77177f1e`, pushed: new wheel-bar plates and alcantara master, lens caps of 40 px, the row steady at the shift point and strobing at the limiter, ignition sweep, downshift entry, glass-edge catch, labels at cap 18.
 - v6 render on the RTX card: GPU 0.249 to 0.276 ms per state, sequence p99 0.278 ms; flash audit yes (40 px); static parts at or under 0.20; goldens written on lavapipe in WSL, checked twice, a second write byte-identical. Live bench: CPU per frame 0.702 ms p50 (scaffold 0.677); p99 1.141 ms (scaffold 1.263) on a PC busy with other builds.
