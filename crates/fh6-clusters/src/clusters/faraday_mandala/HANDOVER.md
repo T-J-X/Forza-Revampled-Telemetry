@@ -87,7 +87,7 @@ Likeliest reason: the dish reads as a decorative pattern rather than a live inst
 - v6 (the fixes above) left the dish clipped: p95 1.0 in 02 and 04, the contours pure white hooks, and at the limiter the orange ring overexposed into yellow (`review/v6/dish_1to1.png`). Cause: the kit scales a `RingLight` by the metal's `env_gain` like the rest of the environment (`paint.rs`, `RingLight` doc; `optics.md` §7), and with the studio map that gain is 16, so `RING_RADIANCE` 0.8 ran at 12.8. Fixed in the dash: the ring's radiance is divided by the metal's own `env_gain` (no kit change).
 - v7 measurements (`review/v7/`): dish p95 0.57 cruise, 0.38 limiter, 0.59 drift (gear 0.92): the dish sits under the gear; the limiter contours are in the shift colour (hues 0–60°, no yellow). `glance`: gear 14.3 / 19.3 / 19.3 / 19.2:1, speed 9.0 / 10.5 / 10.4 / 9.5:1, lit lamps 4.9 and 5.3:1: yes. `flash --frames 30-41`: only the lamps, tallest 28 px of 42: yes. `static`: p95 ≤ 0.2 and dimmer than the live data: yes. `motion`: idle still, 0 stalls, 1 spike (the 4th-gear pull). `stretch`: every non-black pixel is an intended element or its glow: yes. GPU 0.139 / 0.214 / 0.226 / 0.221 ms; sequence p99 0.225 ms.
 
-### Review panel at the direction check (v7, code a0eb0b82, head cc2c1e05)
+### Direction-check panel (v7, code a0eb0b82, head cc2c1e05)
 Six seats and the checker ran once each, on unchanged briefs (`fh6-visual-review` `references/panel.md`): design director (`hmi-design-director`, 3C hat), HMI/UX (`hmi-ux-lead`), research scout (`research-scout-lead`), technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`), QA (`qa-release-lead`), checker (`review-panel-checker`). A first launch was cut off by a network outage (ECONNREFUSED on every chat) before any seat answered, and the same briefs were started again. All seats confirmed TV3 (real optics), TV4 (telemetry drives its own moments) and TV5 (its own idea). TV1 and TV6 were no from the design director and the technical artist (grey metal, grey hardware), and TV2 was yes with the grey-disc exception. The checker confirmed nearly every finding and confirmed a few in part (the σ value, the logo sizes, the doc mismatches, the collar, the second gear change, the 04 rosette, V15 both ways). It did not confirm one: the f42 lamps over the new gear are at 8,600 rpm, above the shift point, so they show live data. It added one of its own (the gear change cuts the dish to flat in one frame).
 
 **Decision: go with changes.** The idea, the physics and the optics hold. The surface, the hardware materials and the lamp states need a fix round before the build-and-verify step. The fix round is a new review point for the closing panel, not a second direction-check panel.
@@ -183,11 +183,11 @@ The fixed checklist of `CLUSTER_PROMPT.md`, walked on the final build (`ec93d29c
 37. yes: the 60 s bench with `mock-udp` (5,465 frames; receive → present p50 0.683 ms, p99 2.131 ms; CPU p50 0.648 ms); the sequence shows no jitter (`motion`).
 38. yes: findings and yes/no only.
 39. yes: V1–V26 under `## Visual review`; V5 and V13 are no from the one run, reported.
-40. see `## Review panel`.
+40. no: the closing panel ran (`## Review panel`); its confirmed findings are held for fix round 4 (TJX, 2026-12-08: no merge with hardware gaps reported).
 
 **E. Visual quality bar and reuse**
 41. no, cannot be fixed afterwards: the five goldens and the reuse inventory were written late (RESEARCH.md §4 note), after the board; the 1:1 vetting of the ComfyUI frost happened and rejected it. Reported.
-42. AHP1–AHP12 under `## Review findings`: AHP2 no (recognition), AHP1 late; the rest yes or NOT ASSESSED.
+42. AHP1–AHP12 under `## Review findings`: AHP2 no (recognition), AHP1 no (late, line 41); the rest yes or NOT ASSESSED.
 43. OOP1–OOP11: OOP9 no (no parked GPU number; a tool request); the rest yes or NOT ASSESSED.
 44. DGM1–DGM15: DGM2 no (static labels at the blur gate, the rule conflict), DGM3 no (rpm zone 5 of 8); the rest yes.
 
@@ -318,6 +318,61 @@ Each skill run once at this review point, findings and yes / no / NOT ASSESSED o
 - `design:design-critique` (full frame, cockpit crop, glance zones, states sheet; context: a concept cluster benchmarked against a Faraday-wave photograph, the bar of CLUSTER_PROMPT.md and the Fluid / Generative family spec): the dish and its hardware carry a distinctive physical idea and stay under the gear; the weak points are the neutral band that does not separate from the chrome lip at a glance, the static labels below the blur-gate threshold, and gear and speed as plain type, which the family allows but which reads less "2027" than the dish.
 - `design:accessibility-review` (1.4.3, 1.4.11, 1.4.1, 2.3.1, motion): gear and speed pass 1.4.3; lit lamps and the band head pass 1.4.11; the unit, legend and redline do not at the blur gate (the conflict); colour is backed by position and count (1.4.1); the strobe passes 2.3.1 for what 12 frames show, with a reduced-flash mode in code; no motion without data (idle still).
 - `rust-review` (with `rust-skills`) on `mod.rs`, `physics.rs`, `hardware.rs`, `tests.rs` and the recipe: no `unwrap`, `expect`, `panic!` or `unsafe` outside tests; no allocation in `update`/`draw` (the only `Box::new` is `make`, the only `collect`/`format!` are in tests, `tracing` only in the setup-time loader); `#[must_use]` on the pure physics; the onset hysteresis now a named pure function with a test. Finding kept for `common/`: `static_ink`, the backlash and the resume guard repeat what siblings write.
+
+## Review panel
+Closing panel on the final build (code `ec93d29c`, head `31642394`), run once on the unchanged brief of `fh6-visual-review` `references/panel.md`, 2026-12-08. Reviewers: design director (`hmi-design-director`, 3C hat), HMI/UX (`hmi-ux-lead`), research scout (`research-scout-lead`), technical artist (`tech-artist-lead`), Rust systems (`rust-systems-lead`), QA (`qa-release-lead`); checker (`review-panel-checker`). Reports: `D:\FH6\dashes\faraday_mandala\review\close\panel\` (`seat1_design_director.md` to `seat6_qa.md`, `checker.md`).
+
+Where seats disagreed, the checker settled it: V15 yes (seat 3), V16 no (seat 1: the board's gear sits 28 px off the render's, the board still shows "86.7 Hz · 4 cyl"), AHP12 no (seat 1: the redline is a flat rectangle over the plate wall; seat 4 did not inspect it), TV1 no, TV2 yes, TV6 no.
+
+**Decision.** TJX, 2026-12-08, on AmgOneF1: a dash whose panel leaves hardware or material findings reported but not fixed is held for new plates ("New hardware images we want best of the best"). This dash is held for fix round 4, followed by a new closing review and a new panel. It is not merged with these findings open.
+
+Finding · seats · checker · what is done (round 4 unless marked [R], report only):
+1. The band does not separate from the chrome lip; ranks 3 and 4 invert; the band head is 2.3–2.9:1 against its channel · 1, 2, 4 · confirmed · board first: the band in a saturated palette role, ≥ 3:1 against the channel, added light over the opal instead of an opaque arc.
+2. The whole ring carries the limiter · 1 · confirmed in part (the brief asks for the ring, the family asks for a glow at the redline end) · the decision is recorded in RESEARCH §6.
+3. The shift stage is dimmer than the green stage · 2 · confirmed · lift the 0.75 gradient stop.
+4. The lit-lamp catchlight is a flat, fixed dot · 1, 4 · confirmed · a radial gradient that turns with the key light.
+5. The metal shows constant-width hooks and flat lobes · 1, 4 · confirmed · a narrower, dimmer ring light in the twelve-fold band; the falloff is a kit request.
+6. The channel and diffuser are an even grey; the spun parts show no cross-grain streak · 4 · confirmed · re-render the plate with a dim softbox or HDRI on the local card.
+7. The redline overlaps the plate wall · 1 · confirmed · move it outside the wall, or print it into the plate.
+8. The squares band never shows; the response label is never rendered · 1, 3 · confirmed · no flip from neutral; one review frame with the cylinder setting.
+9. The twelve-fold state is a near-centred rosette · 1, 3 · confirmed · a larger pattern shift, or a recorded reason.
+10. The boards lag the code (V16) · 1 · confirmed · update the four boards and export them again.
+11. V15 no · 1 · not confirmed.
+12. TV2 no · 1 · not confirmed.
+13. The Exo 2 comment is stale · 1 · confirmed · fix the comments.
+14. Plain-type gear and speed, the shared skeleton (TV6) · 1, 2, 3, 6 · confirmed · board first: gear and speed as instruments of the dish, not plain type beside it.
+15. The Penpot page ID and board IDs are missing from the handover · 1 · confirmed · add both.
+16. Cited evidence is missing or from older builds · 1, 3, 4, 5 · confirmed · capture it again into `review/close/` and correct the paths.
+17. The render head is stale · 2, 5, 6 · confirmed · log the head beside the closing render.
+18. The live bench is from v11 · 5, 6 · confirmed · run both benches again on the final head.
+19. OOP9: no parked or dimmed GPU number · all · confirmed · [R] tool request (`preview-export` has no parked state).
+20. Goldens: no adapter line, not checked again after `34cdbe64` · 6 · confirmed · lavapipe check twice on the final head, with the adapter line quoted.
+21. The panel gate passes on the direction-check heading · 5, 6 · confirmed · heading renamed (`### Direction-check panel`); shared-test request.
+22. V12 is answered against the page's own badge · 1, 2 · confirmed · fixed with item 1 plus `figure_zone`, or answered no.
+23. The 03 glance zones are misplaced · 2 · confirmed · move the boxes, correct the numbers.
+24. The right group sits near the scrim feather · 2 · confirmed in part · settle it with `--fit`.
+25. A hood pick shrinks the cockpit layout · 2 · confirmed in part · [R] shared OSD request.
+26. `num_cylinders` is unverified; the matrix note and the dash count · 5, 6 · confirmed · note it in the matrix and README.
+27. The line 7 wording · 5 · confirmed · rewrite the line.
+28. The band and the lamps use different shift thresholds · 5 · confirmed in part · `at_shift` from the raw `shift_fraction`.
+29. A `StrobeClock` duplicate; `HZ_BAND` · 5 · confirmed / in part · use `StrobeClock`, and write the reason for the Hz band.
+30. A `box_filter` duplicate; no reason for `smoked_lens`; KPR7 (four unused prebuild files) · 4 · confirmed / in part / confirmed · call `img::box_down`, add one line of reason, list the unused files.
+31. The ledger points at the stale Drive master · 4 · confirmed · name the D: master, and mark the Drive copy superseded.
+32. `make_texture` leaves a seam cross · 4 · confirmed · [R] coordinator request.
+33. TASK.md is stale; the "p50" wording · 4, 6 · confirmed · update both.
+34. The claimed `update` tests, "parse once", and the `limiter_drift` test · 5, 6 · confirmed · add the tests.
+35. R7, R9, R11, R13, R14 (OSD row wording, `animating()` and the key spring, research rows not built, duplicated constants, tests that restate constants) · 5 · confirmed · as the seat proposed.
+36. σ 0.534 is not from a cited source (DGM10) · 3, 5 · confirmed · name it a design value in RESEARCH §6, or use 0.535.
+37. Research F1, F5, F7 and F8; F2 in part · 3 · confirmed · correct the lines.
+38. ComfyUI was absent at the last asset pass; no ComfyUI asset ships (lines 30, 32) · 4 · confirmed · round 4 retries a seamless opal texture on the local card; else [R].
+39. The direction check ran after fix rounds (line 35) · 6 · confirmed · [R].
+40. The five goldens and the KPR walk came late (line 41, AHP1) · 1, 3, 4, 5, 6 · confirmed · [R]; AHP1 now reads no.
+41. The cold reviewer answered "don't know" (V13, AHP2) · 1, 3 · confirmed · [R].
+42. Cloud spend; watchdog stops (line 34) · 6 · confirmed · line 34 corrected: $1.379 over four runs, two stopped by the pod's watchdog.
+43. V6 and V25 are answered yes with a no inside (line 39) · 6 · confirmed · answer them no and report them.
+44. The strobe starts at f27, which is not logged · 6 · confirmed · log it; run `flash` over 27–41.
+45. The idle dish is a black disc · 4 · confirmed, the recorded decision F22 · no change.
+46. QA F10: the v11 numbers against `render_head` · 6 · not confirmed (different builds).
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
