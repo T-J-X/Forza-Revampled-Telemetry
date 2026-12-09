@@ -124,6 +124,8 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
+Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: no golden packet carries it and it has not been checked against the real game. With a count outside 1..=16 (0 from a packet that does not fill it) the drop falls back to the virtual-four mode ladder, c = 24 (rpm ÷ idle)².
+
 | Theme | Dash | Reads |
 |---|---|---|
 | `LiquidGlass` | Liquid Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
@@ -152,7 +154,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `SolarisWarpCore` | Solaris Warp Core | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AeroPlasmaBlade` | Aero Plasma Blade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ShibuyaChromaticPrisma` | Shibuya Chromatic Prisma | `rpm`, `max_rpm`, `gear`, `speed` |
-| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `gear`, `speed` |
+| `KineticLiquidMetal` | Kinetic Liquid Metal | `rpm`, `max_rpm`, `idle_rpm`, `cylinders`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `g_vert`, `velocity` |
 | `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
