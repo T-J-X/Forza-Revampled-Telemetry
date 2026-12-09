@@ -274,7 +274,16 @@ fn dash_rig(rest: &Rig) -> Rig {
     r.hdri *= HDRI_SHARE;
     let (daz, el, dist, len, wid, power) = TOP_STRIP;
     r.lights.push(
-        Light::strip("top_strip", key_az + daz, el, span * dist, span * len, span * wid, power).tint([0.96, 0.98, 1.0]),
+        Light::strip(
+            "top_strip",
+            key_az + daz,
+            el,
+            span * dist,
+            span * len,
+            span * wid,
+            power,
+        )
+        .tint([0.96, 0.98, 1.0]),
     );
     r.power(RIG_POWER)
 }
@@ -329,7 +338,15 @@ fn led_bar() -> Scene {
     ));
     for i in 0..LEDS {
         let c = [led_x(i), BAR_CY];
-        s.add(Part::ring(&format!("bezel_{i:02}"), c, BAR_H, LENS_R, BEZEL_R, 2.5, black_chrome()));
+        s.add(Part::ring(
+            &format!("bezel_{i:02}"),
+            c,
+            BAR_H,
+            LENS_R,
+            BEZEL_R,
+            2.5,
+            black_chrome(),
+        ));
         s.add(Part::dome(
             &format!("lens_{i:02}"),
             c,
@@ -347,7 +364,14 @@ fn led_bar() -> Scene {
 /// one way, a hairline bridge, the inner edge back the other way.
 fn rrect_ring(c: [f32; 2], wh: [f32; 2], r: f32, rim: f32, segs: usize) -> Outline {
     let outer = Outline::rrect(c[0], c[1], wh[0], wh[1], r, segs);
-    let inner = Outline::rrect(c[0], c[1], wh[0] - 2.0 * rim, wh[1] - 2.0 * rim, (r - rim).max(1.0), segs);
+    let inner = Outline::rrect(
+        c[0],
+        c[1],
+        wh[0] - 2.0 * rim,
+        wh[1] - 2.0 * rim,
+        (r - rim).max(1.0),
+        segs,
+    );
     let mut points = outer.points.clone();
     if let Some(first) = outer.points.first() {
         points.push(*first);
@@ -402,7 +426,9 @@ fn cover_glass() -> Scene {
         1.0,
         GLASS_H,
         GLASS_BEVEL,
-        mat::glass([0.82, 0.83, 0.85]).set("ior", 1.585).named("dg_polycarbonate"),
+        mat::glass([0.82, 0.83, 0.85])
+            .set("ior", 1.585)
+            .named("dg_polycarbonate"),
     ));
     s
 }

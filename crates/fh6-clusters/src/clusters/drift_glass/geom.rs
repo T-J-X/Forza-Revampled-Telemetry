@@ -125,7 +125,10 @@ pub(super) fn rect(r: [f32; 4]) -> Rect {
 impl Geom {
     /// The centre of LED `i` (0 = the left end).
     pub fn led_c(&self, i: usize) -> Vec2 {
-        vec2((i as f32 - (self.leds as f32 - 1.0) * 0.5) * self.led_pitch, self.bar_cy)
+        vec2(
+            (i as f32 - (self.leds as f32 - 1.0) * 0.5) * self.led_pitch,
+            self.bar_cy,
+        )
     }
 
     /// The housing's rectangle.

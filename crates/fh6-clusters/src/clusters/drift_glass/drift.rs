@@ -467,7 +467,9 @@ impl Drift {
         match &self.run {
             Some(r) if r.peak_abs >= SHOW_DEG => Some(r.peak_abs),
             Some(_) => None,
-            None => (self.since_end < PEAK_SHOW_S).then(|| self.last.map(|l| l.peak_deg)).flatten(),
+            None => (self.since_end < PEAK_SHOW_S)
+                .then(|| self.last.map(|l| l.peak_deg))
+                .flatten(),
         }
     }
 
@@ -586,10 +588,26 @@ mod tests {
     fn beta_is_45_degrees_when_lateral_equals_longitudinal() {
         // Catalog "Real geometry and maths": β = 45° when v_lat = v_long, 0 with no lateral.
         let mut d = Drift::new();
-        d.update(&Inputs { vx: 10.0, vz: 10.0, speed: 14.1, ..Inputs::default() }, 1.0 / 60.0);
+        d.update(
+            &Inputs {
+                vx: 10.0,
+                vz: 10.0,
+                speed: 14.1,
+                ..Inputs::default()
+            },
+            1.0 / 60.0,
+        );
         assert!((d.side().abs() - 45.0).abs() < 1e-3, "{}", d.side());
         let mut d = Drift::new();
-        d.update(&Inputs { vx: 0.0, vz: 10.0, speed: 10.0, ..Inputs::default() }, 1.0 / 60.0);
+        d.update(
+            &Inputs {
+                vx: 0.0,
+                vz: 10.0,
+                speed: 10.0,
+                ..Inputs::default()
+            },
+            1.0 / 60.0,
+        );
         assert!(d.side().abs() < 1e-6);
     }
 
@@ -686,7 +704,16 @@ mod tests {
     fn hostile_inputs_stay_finite() {
         let mut d = Drift::new();
         for v in [f32::NAN, f32::INFINITY, -f32::INFINITY, 0.0, 1e30] {
-            let i = Inputs { vx: v, vz: v, ax: v, az: v, speed: v, rear_slip: v, distance: v, ..Inputs::default() };
+            let i = Inputs {
+                vx: v,
+                vz: v,
+                ax: v,
+                az: v,
+                speed: v,
+                rear_slip: v,
+                distance: v,
+                ..Inputs::default()
+            };
             d.update(&i, 1.0 / 60.0);
             d.update(&i, v);
         }
@@ -720,7 +747,15 @@ mod tests {
     #[test]
     fn smoke_follows_the_rear_slip() {
         let mut d = Drift::new();
-        d.update(&Inputs { rear_slip: 1.5, speed: 10.0, vz: 10.0, ..Inputs::default() }, 1.0 / 60.0);
+        d.update(
+            &Inputs {
+                rear_slip: 1.5,
+                speed: 10.0,
+                vz: 10.0,
+                ..Inputs::default()
+            },
+            1.0 / 60.0,
+        );
         let mut out = [PathPoint::default(); PATH_POINTS];
         assert_eq!(d.path_rel(&mut out), 1);
         assert!((out[0].smoke - 0.5).abs() < 1e-4);

@@ -33,9 +33,10 @@
 //!
 //! The LED bar behaves like a race dash's (RESEARCH §2.2, MoTeC SLM-C): seven rpm steps that
 //! fill in pairs from LEDs 2 and 14 to the centre, green, amber, red; each step held until the
-//! rpm falls below its own threshold less 120 rpm; the whole bar in the palette's shift colour
-//! at the shift point; at the limiter it flashes on its own clock (10 Hz, starting lit) with
-//! the outer pair steady. With reduced flash the flash becomes the 2 Hz breath.
+//! rpm falls below its own threshold less the tokens' hysteresis; the whole bar steady in the
+//! palette's shift lamp from the shared shift rpm; on the shared limiter latch
+//! (`Signals::on_limiter`) it flashes on its own clock (10 Hz, starting lit) with the outer
+//! pair steady. With reduced flash the flash becomes the 2 Hz breath.
 //!
 //! Telemetry: velocity x/z (β, computed here from the raw packet and unwrapped across ±180°:
 //! RESEARCH §6.1, E3), acceleration x/z (the path's curvature, the normal acceleration over the
@@ -58,8 +59,9 @@ use drift::{Drift, Inputs, PathPoint, PATH_POINTS, TRACE_POINTS};
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, LogoZone, Paint, Painter, Palette,
-    Rect, Shape, Signals, SpeedUnit, StackStr, Strobe, StrobeClock, Stroke, TextStyle, VAlign, Vec2,
+    vec2, Align, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, Layout, Logo, LogoZone, Paint,
+    Painter, Palette, Rect, Shape, Signals, SpeedUnit, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens,
+    VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{rect, Geom, COCKPIT};
 use hardware::Sprites;
@@ -94,13 +96,6 @@ const LOGO_TRACKING: f32 = 4.0 / 22.0;
 const TABULAR_CELL_EM: f32 = 0.6;
 /// The bar's shift steps: pairs from LEDs 2 and 14 in to LED 8 (LEDs 1 and 15 are lamps).
 const STEPS: usize = 7;
-/// Off-hysteresis of every step and of the shift point (rpm), as on the other race dashes.
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
-/// Below this limiter (rpm) the telemetry has not named the car's limiter: the bar stays dark.
-const MIN_LIMITER_RPM: f32 = 1000.0;
-/// The limiter, as a share of the limiter rpm: on at, off below.
-const LIM_ON: f32 = 0.985;
-const LIM_OFF: f32 = 0.975;
 /// A lit LED's glow.
 const LED_GLOW_SIGMA: f32 = 8.0;
 const LED_GLOW: f32 = 0.5;
@@ -144,9 +139,14 @@ struct Faces {
     label: FontId,
 }
 
-/// The LED bar's state: lit steps, the shift point and the limiter flash.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+/// The rev light's state: lit steps, the steady shift point and the limiter flash. Every
+/// threshold is a shared Signals value (rev-limiter spec RL8): the steps and the shift point
+/// read `shift_rpm`, the limiter reads `on_limiter`, and the release hysteresis is the tokens'
+/// `revStages.hysteresisRpm`.
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Bar {
+    /// The release hysteresis of every step and of the shift point (rpm, from the tokens).
+    hysteresis_rpm: f32,
     steps: usize,
     shift: bool,
     limiter: bool,
@@ -166,15 +166,31 @@ fn step_threshold(s: usize, start: f32) -> f32 {
 }
 
 impl Bar {
+    fn new(tokens: &Tokens) -> Self {
+        Self {
+            hysteresis_rpm: finite(tokens.rev_stages.hysteresis_rpm).max(0.0),
+            steps: 0,
+            shift: false,
+            limiter: false,
+            clock: StrobeClock::default(),
+            strobe_on: false,
+            breath: 1.0,
+            gear: Gear::default(),
+            held: false,
+        }
+    }
+
     fn update(&mut self, sig: &Signals, pal: &Palette, t: f32, dt: f32, calm: bool) {
-        let named = finite(sig.max_rpm) >= MIN_LIMITER_RPM;
+        // Without a usable limiter the telemetry has not named the car: the light stays dark.
+        let shift_rpm = finite(sig.shift_rpm);
+        let named = finite(sig.limiter_rpm) >= MIN_LIMITER_RPM && shift_rpm >= 1.0;
         let f = if named {
-            finite(sig.shift_fraction).max(0.0)
+            (finite(sig.rpm) / shift_rpm).max(0.0)
         } else {
             0.0
         };
         let start = finite(pal.stages[0]).clamp(0.0, 0.99);
-        let hyst = SHIFT_HYSTERESIS_RPM / finite(sig.shift_rpm).max(MIN_LIMITER_RPM);
+        let hyst = if named { self.hysteresis_rpm / shift_rpm } else { 0.0 };
         // An upshift takes the shift: the bar goes dark over the new gear until the revs have
         // fallen below the shift point, then follows them again.
         if let (Gear::Forward(was), Gear::Forward(now)) = (self.gear, sig.gear) {
@@ -203,13 +219,13 @@ impl Bar {
                 self.steps -= 1;
             }
         }
-        self.shift = if self.shift { f >= 1.0 - hyst } else { f >= 1.0 };
-        let at = if named {
-            finite(sig.rpm) / finite(sig.max_rpm)
-        } else {
-            0.0
-        };
-        self.limiter = named && if self.limiter { at > LIM_OFF } else { at >= LIM_ON };
+        // The limiter is the shared latch, and it implies the shift (RL6). The shift is a steady
+        // state: nothing here counts time past the shift point (RL7).
+        self.limiter = named && sig.on_limiter;
+        self.shift = self.limiter || if self.shift { f >= 1.0 - hyst } else { f >= 1.0 };
+        if self.shift {
+            self.steps = STEPS;
+        }
         self.clock.update(self.limiter, dt);
         self.strobe_on = Strobe::LIMITER.lit(&self.clock);
         self.breath = if calm { Strobe::breath(t) } else { 1.0 };
@@ -280,7 +296,7 @@ impl DriftGlass {
             speed: TabularSpeed::new(),
             angle: Hysteresis::new(0.0, 1.0),
             angle_shown: 0,
-            bar: Bar::default(),
+            bar: Bar::new(t),
             drift: Drift::new(),
             brake: 0.0,
             scroll_m: 0.0,
@@ -422,18 +438,20 @@ impl DriftGlass {
             return Some(pal.roles.caution);
         }
         let bar = &self.bar;
+        // The shift colour as a lit lamp: never darker than the build-up before it (RL11).
+        let shift_lamp = pal.shift_lamp();
         if bar.limiter {
             if outer {
-                return Some(pal.shift);
+                return Some(shift_lamp);
             }
             return if self.calm {
-                Some(pal.shift.fade(bar.breath))
+                Some(shift_lamp.fade(bar.breath))
             } else {
-                bar.strobe_on.then_some(pal.shift)
+                bar.strobe_on.then_some(shift_lamp)
             };
         }
         if bar.shift {
-            return Some(pal.shift);
+            return Some(shift_lamp);
         }
         if outer {
             return None;
@@ -737,7 +755,11 @@ impl DriftGlass {
         let ink = pal.roles.ink;
         let mid = r.center().y;
         let k = r.height() * 0.5 / 90.0;
-        p.stroke(&Shape::rect(r), static_ink(ink.intensity(TRACE_FRAME_LIGHT)), Stroke::inner(1.0));
+        p.stroke(
+            &Shape::rect(r),
+            static_ink(ink.intensity(TRACE_FRAME_LIGHT)),
+            Stroke::inner(1.0),
+        );
         let hline = |y: f32| Shape::rect(Rect::from_xywh(r.min.x, y - 0.5, r.width(), 1.0));
         p.fill(&hline(mid), static_ink(ink.intensity(TRACE_ZERO_LIGHT)));
         for d in [-45.0, 45.0] {
@@ -933,7 +955,7 @@ fn dashed(p: &mut Painter<'_>, pts: &[Vec2], width: f32, color: Color, dash: [f3
     for seg in pts.windows(2) {
         let (a, b) = (seg[0], seg[1]);
         let len = (b - a).length();
-        if !(len > 1e-3) || !len.is_finite() {
+        if !len.is_finite() || len <= 1e-3 {
             continue;
         }
         let dir = (b - a) * (1.0 / len);
@@ -981,7 +1003,7 @@ fn kerb_hatch(p: &mut Painter<'_>, at: Vec2, inward: Vec2, color: Color) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::Tokens;
+    use fh6_kit::{effective_shift_rpm, LimiterLatch, LIMITER_IN_PCT, LIMITER_OUT_PCT};
 
     #[test]
     fn the_steps_fill_from_the_first_stage_to_the_shift_point() {
@@ -992,76 +1014,203 @@ mod tests {
         }
     }
 
+    /// Signals as the smoother makes them for a car with this limiter, at this rpm: the shared
+    /// shift point (the tokens' 97 %) and the shared limiter latch.
+    fn signals(latch: &mut LimiterLatch, limiter: f32, rpm: f32, gear: Gear) -> Signals {
+        let shift_rpm = effective_shift_rpm(limiter, 0.97);
+        Signals {
+            max_rpm: limiter,
+            limiter_rpm: limiter,
+            shift_rpm,
+            rpm,
+            shift_fraction: if shift_rpm > 0.0 { rpm / shift_rpm } else { 0.0 },
+            on_limiter: latch.update(rpm, limiter),
+            gear,
+            ..Signals::default()
+        }
+    }
+
+    fn bar_and_palette() -> (Bar, Palette) {
+        let t = Tokens::default();
+        (Bar::new(&t), Palette::family(&t, "modernDigital"))
+    }
+
+    const DT: f32 = 1.0 / 60.0;
+
     #[test]
     fn a_step_is_held_until_the_rpm_falls_below_its_threshold_less_the_hysteresis() {
-        let pal = Palette::family(&Tokens::default(), "modernDigital");
-        let start = pal.stages[0];
-        let mut sig = Signals {
-            max_rpm: 8000.0,
-            shift_rpm: 7600.0,
-            ..Signals::default()
-        };
-        let mut bar = Bar::default();
-        sig.shift_fraction = step_threshold(3, start) + 1e-3;
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        let (mut bar, pal) = bar_and_palette();
+        let mut latch = LimiterLatch::default();
+        let limiter = 8000.0;
+        let shift = effective_shift_rpm(limiter, 0.97);
+        let fourth = step_threshold(3, pal.stages[0]) * shift;
+        bar.update(
+            &signals(&mut latch, limiter, fourth + 5.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert_eq!(bar.steps, 4);
-        // Just under the fourth step's threshold, inside the hysteresis: still four.
-        sig.shift_fraction = step_threshold(3, start) - 50.0 / 7600.0;
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        // Just under the fourth step's threshold, inside the tokens' hysteresis: still four.
+        bar.update(
+            &signals(&mut latch, limiter, fourth - 50.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert_eq!(bar.steps, 4);
-        sig.shift_fraction = step_threshold(3, start) - 200.0 / 7600.0;
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        bar.update(
+            &signals(&mut latch, limiter, fourth - 200.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert_eq!(bar.steps, 3);
     }
 
     #[test]
     fn the_limiter_flash_starts_lit_and_needs_a_named_limiter() {
-        let pal = Palette::family(&Tokens::default(), "modernDigital");
-        let mut sig = Signals {
-            max_rpm: 8000.0,
-            shift_rpm: 7600.0,
-            rpm: 7990.0,
-            shift_fraction: 7990.0 / 7600.0,
-            ..Signals::default()
-        };
-        let mut bar = Bar::default();
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
-        assert!(bar.limiter && bar.shift && bar.strobe_on);
+        let (mut bar, pal) = bar_and_palette();
+        let mut latch = LimiterLatch::default();
+        bar.update(
+            &signals(&mut latch, 8000.0, 7990.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
+        assert!(bar.limiter && bar.shift && bar.strobe_on, "{bar:?}");
         // A zero packet's limiter is not a limiter.
-        sig.max_rpm = 1.0;
-        let mut bar = Bar::default();
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
-        assert!(!bar.limiter && !bar.shift && bar.steps == 0);
+        let (mut bar, pal) = bar_and_palette();
+        let mut latch = LimiterLatch::default();
+        bar.update(
+            &signals(&mut latch, 1.0, 7990.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
+        assert!(!bar.limiter && !bar.shift && bar.steps == 0, "{bar:?}");
+    }
+
+    /// RL5 and RL7: two seconds held between the shift point and the limiter show the steady
+    /// shift and never the limiter look.
+    #[test]
+    fn holding_past_the_shift_point_under_the_limiter_never_strobes() {
+        let (mut bar, pal) = bar_and_palette();
+        let mut latch = LimiterLatch::default();
+        let limiter = 8700.0;
+        let rpm = (effective_shift_rpm(limiter, 0.97) + LIMITER_IN_PCT * limiter) / 2.0;
+        for i in 0..120 {
+            bar.update(
+                &signals(&mut latch, limiter, rpm, Gear::Forward(3)),
+                &pal,
+                i as f32 * DT,
+                DT,
+                false,
+            );
+            assert!(
+                bar.shift && !bar.limiter && !bar.strobe_on && bar.steps == STEPS,
+                "frame {i}: {bar:?}"
+            );
+        }
+    }
+
+    /// RL6, RL15 and RL17's drifter: at limiters from 4,500 to above 20,000 rpm, and with one
+    /// gear held throughout, the limiter comes on at the shared threshold, on that frame, and it
+    /// implies the shift.
+    #[test]
+    fn the_limiter_implies_the_shift_at_every_limiter_and_in_a_held_gear() {
+        for limiter in [4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12000.0, 18000.0, 20500.0] {
+            let (mut bar, pal) = bar_and_palette();
+            let mut latch = LimiterLatch::default();
+            let shift = effective_shift_rpm(limiter, 0.97);
+            assert!(shift <= LIMITER_IN_PCT * limiter);
+            bar.update(
+                &signals(&mut latch, limiter, shift - 300.0, Gear::Forward(2)),
+                &pal,
+                0.0,
+                DT,
+                false,
+            );
+            assert!(!bar.shift && !bar.limiter, "{limiter}: {bar:?}");
+            bar.update(
+                &signals(&mut latch, limiter, shift, Gear::Forward(2)),
+                &pal,
+                DT,
+                DT,
+                false,
+            );
+            assert!(bar.shift && !bar.limiter, "{limiter}: {bar:?}");
+            bar.update(
+                &signals(&mut latch, limiter, LIMITER_IN_PCT * limiter + 1.0, Gear::Forward(2)),
+                &pal,
+                2.0 * DT,
+                DT,
+                false,
+            );
+            assert!(bar.shift && bar.limiter && bar.strobe_on, "{limiter}: {bar:?}");
+            // The bounce off the cut stays on the limiter; below the exit threshold it is gone.
+            bar.update(
+                &signals(&mut latch, limiter, 0.98 * limiter, Gear::Forward(2)),
+                &pal,
+                3.0 * DT,
+                DT,
+                false,
+            );
+            assert!(bar.limiter, "{limiter}: {bar:?}");
+            bar.update(
+                &signals(&mut latch, limiter, LIMITER_OUT_PCT * limiter - 1.0, Gear::Forward(2)),
+                &pal,
+                4.0 * DT,
+                DT,
+                false,
+            );
+            assert!(!bar.limiter, "{limiter}: {bar:?}");
+        }
     }
 
     #[test]
     fn an_upshift_darkens_the_bar_until_the_revs_fall_below_the_shift_point() {
-        let pal = Palette::family(&Tokens::default(), "modernDigital");
-        let mut sig = Signals {
-            max_rpm: 8700.0,
-            shift_rpm: 8439.0,
-            rpm: 8690.0,
-            shift_fraction: 8690.0 / 8439.0,
-            gear: Gear::Forward(3),
-            ..Signals::default()
-        };
-        let mut bar = Bar::default();
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        let (mut bar, pal) = bar_and_palette();
+        let mut latch = LimiterLatch::default();
+        bar.update(
+            &signals(&mut latch, 8700.0, 8690.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert!(bar.limiter && bar.strobe_on);
         // The sequence's frame 42: fourth gear while the revs still read 8600.
-        sig.gear = Gear::Forward(4);
-        sig.rpm = 8600.0;
-        sig.shift_fraction = 8600.0 / 8439.0;
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        bar.update(
+            &signals(&mut latch, 8700.0, 8600.0, Gear::Forward(4)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert!(!bar.limiter && !bar.shift && bar.steps == 0, "{bar:?}");
         // Frame 43: the revs fall to 7510; the bar shows them again.
-        sig.rpm = 7510.0;
-        sig.shift_fraction = 7510.0 / 8439.0;
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        bar.update(
+            &signals(&mut latch, 8700.0, 7510.0, Gear::Forward(4)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert!(!bar.held && bar.steps == 4, "{bar:?}");
         // A downshift never darkens it.
-        sig.gear = Gear::Forward(3);
-        bar.update(&sig, &pal, 0.0, 1.0 / 60.0, false);
+        bar.update(
+            &signals(&mut latch, 8700.0, 7510.0, Gear::Forward(3)),
+            &pal,
+            0.0,
+            DT,
+            false,
+        );
         assert!(!bar.held && bar.steps == 4);
     }
 
