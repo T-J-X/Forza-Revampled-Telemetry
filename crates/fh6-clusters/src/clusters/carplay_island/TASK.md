@@ -42,7 +42,7 @@ The bespoke plate of RESEARCH.md §8: a 4096 × 2048 seamless panorama of a dark
 ### 5. Render the Blender studio environment (step 4)
 The bespoke studio of RESEARCH.md §8 with the plate on its cyclorama: one long thin horizontal key strip so the island's top rim mirrors one continuous line at every width from 200 to 800 px, and the horizon ring; octahedral 4096² plus six cube faces; through the hero library's studio rig.
 - Done when: the runtime map is in `assets/clusters/carplay_island/` with its ASSETS.md row and the master on D:.
-- Done: yes (2026-12-09, local RTX 3070 Ti: `assets/clusters/carplay_island/studio_env.png` with its ASSETS.md row; master and cube faces in `D:FH6dashescarplay_islandmasters`. Recipe tests and clippy still to run)
+- Done: yes (2026-12-09, local RTX 3070 Ti: `assets/clusters/carplay_island/studio_env.png` with its ASSETS.md row; master and cube faces in `D:FH6dashescarplay_islandmasters`. asset-forge tests 247 passed and clippy -D warnings clean, 2026-12-09)
 
 ### 6. First build and direction check (step 5)
 Replace the scaffold with the island, the pane and the dials roughed in over the studio; render `02_mid_cruise` in the cockpit composite; write the frozen expectations; run the DC lines and post `DIRECTION CHECK CarplayIsland` with the decision.
