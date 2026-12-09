@@ -369,9 +369,107 @@ pub fn detail_pass(
     Ok(out.to_path_buf())
 }
 
+/// A neutral copy of the seamless macro `src` in `dir`, by [`neutralise`], for a material that
+/// takes only the grain of an SDXL macro, not how dark or how coarse SDXL drew it. It is named
+/// `<src stem>_neutral_<fingerprint>.png`, the fingerprint of the source and of `version`,
+/// `spread` and `window`, so a Blender scene that reads it re-renders when any of them changes,
+/// and an existing file is reused.
+pub fn neutral_file(src: &Path, dir: &Path, version: &[u8], spread: f32, window: usize) -> Result<PathBuf> {
+    let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
+    let fp = crate::ledger::fingerprint(&[&bytes, version, &spread.to_le_bytes(), &window.to_le_bytes()]);
+    let stem = src
+        .file_stem()
+        .map_or_else(|| "texture".into(), |s| s.to_string_lossy());
+    let out = dir.join(format!("{stem}_neutral_{}.png", &fp[..12.min(fp.len())]));
+    if out.is_file() {
+        return Ok(out);
+    }
+    let flat = neutralise(&img::load(src)?, spread, window);
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    img::save_png(&flat, &out, false, true)?;
+    Ok(out)
+}
+
+/// The luminance of `src` with its local mean moved to 0.5 and its local standard deviation to
+/// `spread` (clamped at 2.5 deviations), both measured over a box of radius `window` texels that
+/// wraps at the edges, as the tile does. The local measure evens out what is coarser than the
+/// window: the smoother cross SDXL's seam repaint leaves, and large folds or clouds.
+#[must_use]
+pub fn neutralise(src: &Img, spread: f32, window: usize) -> Img {
+    let (w, h) = (src.w, src.h);
+    let lum: Vec<f32> = (0..w * h)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let ch = |c: usize| src.get(x, y, c.min(src.c.max(1) - 1));
+            img::luma(ch(0), ch(1), ch(2))
+        })
+        .collect();
+    let mean = box_blur_wrap(&lum, w, h, window);
+    let dev: Vec<f32> = lum.iter().zip(&mean).map(|(l, m)| (l - m) * (l - m)).collect();
+    let var = box_blur_wrap(&dev, w, h, window);
+    Img::from_fn(w, h, 3, |x, y| {
+        let i = y * w + x;
+        let sd = var[i].max(0.0).sqrt().max(1e-4);
+        let z = ((lum[i] - mean[i]) / sd).clamp(-2.5, 2.5);
+        let v = 0.5 + z * spread;
+        [v, v, v, 1.0]
+    })
+}
+
+/// A box blur of radius `r` texels over a `w`×`h` field that wraps at its edges (running sums,
+/// one pass across and one down).
+#[must_use]
+pub fn box_blur_wrap(src: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
+    let n = (2 * r + 1) as f64;
+    let pass = |src: &[f32], lines: usize, len: usize, at: &dyn Fn(usize, usize) -> usize| -> Vec<f32> {
+        let mut out = vec![0.0_f32; src.len()];
+        if len == 0 {
+            return out;
+        }
+        let wrap = |k: isize| k.rem_euclid(len as isize) as usize;
+        for line in 0..lines {
+            let mut acc: f64 = (-(r as isize)..=r as isize)
+                .map(|k| f64::from(src[at(line, wrap(k))]))
+                .sum();
+            for i in 0..len {
+                out[at(line, i)] = (acc / n) as f32;
+                acc += f64::from(src[at(line, wrap(i as isize + r as isize + 1))]);
+                acc -= f64::from(src[at(line, wrap(i as isize - r as isize))]);
+            }
+        }
+        out
+    };
+    let across = pass(src, h, w, &|line, i| line * w + i);
+    pass(&across, w, h, &|line, i| i * w + line)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_neutral_texture_has_the_fixed_mean_and_spread() {
+        // A wrapping box blur keeps a constant field constant.
+        let flat = box_blur_wrap(&[0.25; 12], 4, 3, 1);
+        assert!(flat.iter().all(|v| (v - 0.25).abs() < 1e-6));
+        // A noisy, dark, colour-tinted source comes out grey, mean 0.5, deviation the spread.
+        let mut seed = 12_345_u32;
+        let src = Img::from_fn(128, 128, 3, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let v = 0.1 + 0.05 * (seed >> 8) as f32 / (1 << 24) as f32;
+            [v * 1.2, v, v * 0.8, 1.0]
+        });
+        let out = neutralise(&src, 0.08, 48);
+        let vals: Vec<f32> = out.data.chunks(out.c).map(|p| p[0]).collect();
+        assert!(out
+            .data
+            .chunks(out.c)
+            .all(|p| (p[0] - p[1]).abs() < 1e-6 && (p[1] - p[2]).abs() < 1e-6));
+        let mean = vals.iter().sum::<f32>() / vals.len() as f32;
+        let sd = (vals.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / vals.len() as f32).sqrt();
+        assert!((mean - 0.5).abs() < 0.01, "mean {mean}");
+        assert!((sd - 0.08).abs() < 0.01, "spread {sd}");
+    }
 
     #[test]
     fn half_offset_moves_the_corner_to_the_centre() {

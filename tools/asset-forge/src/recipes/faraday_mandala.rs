@@ -23,6 +23,11 @@
 //!   and right, each holding a smoked-glass window in a polished chrome bezel; the cluster writes
 //!   the rpm (left) and the speed (right) into the windows.
 //!
+//! **The diffuser's grain (ComfyUI, then Blender):** [`OPAL_ETCH`], an SDXL macro of acid-etched
+//! glass made seamless by `texture::make_texture` and neutral by `texture::neutral_file` (local
+//! spread), varies the opal's roughness, colour and bump. The ring is mapped into one quadrant of
+//! the tile ([`OPAL_AT`], [`OPAL_TILE`]), clear of the seam-repaint cross and of the tile's edges.
+//!
 //! The diffuser was a ComfyUI frost (2026-11-29) until the direction-check panel (2026-12-01):
 //! its tile showed a seam cross and fabric-like folds at 1:1, and SDXL is for organic surfaces
 //! (the `comfyui-hero-textures` skill), not a uniform grain, so the frost is procedural now. Its
@@ -42,6 +47,7 @@ use crate::hero::geom::{BezelSpec, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig, SWING};
+use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use crate::paths::Paths;
@@ -97,6 +103,92 @@ const WINDOW_ROUGH: f32 = 0.45;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
 const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
+/// The ComfyUI macro of the diffuser's grain. The prompt names only the finish; the negative keeps
+/// out the large swirls and folds of the retired frost of 2026-11-29 (seed 73211).
+const OPAL_ETCH: Recipe = Recipe {
+    name: "faraday_mandala_opal_etch",
+    prompt: "extreme macro photograph of acid etched satin glass, a fine uniform matte micro grain of \
+             tiny etched pits, a completely flat glass surface filling the whole frame, top-down, \
+             even soft diffuse light, seamless tileable texture, physically based material scan, \
+             neutral grey",
+    negative: "folds, waves, swirls, ripples, wrinkles, cloth, fabric, silk, veins, marble, clouds, \
+               smoke, scratches, cracks, bubbles, edges, corners, reflections, specular highlights, \
+               colour tint, dust, fingerprints, leather pores, metal, wood, stone, gradient",
+    seed: 73_307,
+};
+/// Size of the macro (master and the one Blender reads).
+const TEXTURE_SIZE: usize = 4096;
+/// One standard deviation of the neutral macro round its mid-grey mean (sRGB-encoded units).
+const TEXTURE_SPREAD: f32 = 0.08;
+/// The window (radius, texture px) over which the macro's mean and spread are evened out: about
+/// the diffuser's width at the mapping below, so nothing coarser than the ring reaches it.
+const TEXTURE_WINDOW: usize = 40;
+/// Version of the normalisation; it is part of the neutral file's name.
+const TEXTURE_NORMALISE: &[u8] = b"faraday_mandala neutral opal etch v1 (local spread)";
+/// One texture tile in local px, and where the dish's centre sits in it (u = v): the ring
+/// (R ≤ [`BAND`].1) stays inside one quadrant, clear of the seam-repaint band round the tile's
+/// centre lines (`texture::seam_mask`, 8%) and of the edge blend (`img::make_seamless`, 4%).
+const OPAL_TILE: f32 = 1600.0;
+const OPAL_AT: f32 = 0.25;
+/// What one deviation of the neutral macro does to the diffuser: roughness, colour (relative)
+/// and the bump's strength and distance (local px).
+const OPAL_ROUGH_SD: f32 = 0.15;
+const OPAL_COLOR_SD: f32 = 0.35;
+const OPAL_BUMP: (f32, f32) = (0.5, 0.6);
+
+/// bpy added to the hero script before it builds the scene: the textured opal, which the hero
+/// cookbook has no builder for. It uses the hero script's helpers (`principled`, `coords`, `M`,
+/// `vec3`, `node`, `lk`, `noise`, `bump`, `setin`, `log`) and registers in `BUILDERS`.
+pub const BPY_MATERIALS: &str = r#"
+def mat_fm_opal_frost(d):
+    # Etched opal: a rough, milky dielectric with subsurface depth under a satin coat. The neutral
+    # ComfyUI macro (mean 0.5, one deviation = 'spread') varies the roughness and the colour and
+    # gives the body and the coat a faint bump, mapped flat in object space (local px): one tile
+    # per 'tile_px', the part's origin at ('at', 'at') of the tile.
+    m, nt, bs = principled(d['name'])
+    x, y, z, r, th = coords(nt)
+    c = d.get('color', (0.016, 0.0155, 0.015))
+    rough = float(d.get('rough', 0.62))
+    setin(bs, 'Metallic', 0.0)
+    tex = d.get('texture')
+    if tex and os.path.isfile(tex):
+        im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
+        im.image = bpy.data.images.load(tex, check_existing=True)
+        im.image.colorspace_settings.name = 'Non-Color'
+        tile = float(d.get('tile_px', 1600.0))
+        at = float(d.get('at', 0.25))
+        u = M(nt, 'ADD', M(nt, 'DIVIDE', x, tile), at)
+        v = M(nt, 'ADD', M(nt, 'DIVIDE', y, tile), at)
+        lk(nt, vec3(nt, u, v, 0.0), im.inputs['Vector'])
+        bw = node(nt, 'ShaderNodeRGBToBW')
+        lk(nt, im.outputs['Color'], bw.inputs[0])
+        h = bw.outputs[0]
+        zs = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', h, 0.5), max(float(d.get('spread', 0.08)), 1e-3))
+    else:
+        log('fm_opal_frost: texture missing, procedural grain instead', tex)
+        h = noise(nt, vec3(nt, x, y, z), 1.0 / 0.8, 6.0)
+        zs = M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', h, 0.5), 6.0)
+    k = M(nt, 'MAXIMUM', M(nt, 'MULTIPLY_ADD', zs, float(d.get('color_sd', 0.12)), 1.0), 0.0)
+    lk(nt, vec3(nt, M(nt, 'MULTIPLY', k, float(c[0])), M(nt, 'MULTIPLY', k, float(c[1])), M(nt, 'MULTIPLY', k, float(c[2]))), bs.inputs['Base Color'])
+    rr = M(nt, 'MULTIPLY_ADD', zs, float(d.get('rough_sd', 0.06)), rough)
+    lk(nt, M(nt, 'MINIMUM', M(nt, 'MAXIMUM', rr, 0.05), 1.0), bs.inputs['Roughness'])
+    b = bump(nt, bs, h, float(d.get('bump', 0.15)), float(d.get('bump_px', 0.35)))
+    setin(bs, 'Subsurface Weight', float(d.get('sss', 0.4)))
+    setin(bs, 'Subsurface Radius', (0.02, 0.02, 0.02))
+    setin(bs, 'Coat Weight', float(d.get('coat', 0.3)))
+    setin(bs, 'Coat Roughness', float(d.get('coat_rough', 0.28)))
+    try:
+        lk(nt, b.outputs['Normal'], bs.inputs['Coat Normal'])
+    except Exception as e:
+        log('coat normal', e)
+    return m
+
+BUILDERS['fm_opal_frost'] = mat_fm_opal_frost
+"#;
+
+/// Where [`BPY_MATERIALS`] goes in the hero script: just before it builds the materials.
+const HERO_ANCHOR: &str = "sc = reset()\nfor d in P['materials']:";
+
 /// Linear colours: the diffuser's milky opal (dark, so the static ring stays far below the
 /// static cap) and the smoked lenses (near black, as the board's unlit #16181C).
 const OPAL: [f32; 3] = [0.016, 0.0155, 0.015];
@@ -124,8 +216,37 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    // Blender: the hardware at the three key azimuths.
-    let scene = hardware_scene();
+    // 1. ComfyUI: the diffuser's grain, made neutral so its brightness comes from the material.
+    let tex_dir = scratch.join("textures");
+    let sdxl = texture::make_texture(&ctx.paths, &OPAL_ETCH, TEXTURE_SIZE, &tex_dir)?;
+    let neutral = texture::neutral_file(&sdxl, &tex_dir, TEXTURE_NORMALISE, TEXTURE_SPREAD, TEXTURE_WINDOW)?;
+    let mut comfy = vec![
+        (sdxl.clone(), "opal etch macro (ComfyUI, seamless 4096 px)".to_string()),
+        (
+            neutral.clone(),
+            "opal etch macro made neutral (luminance only, mid-grey mean, local spread): the file Blender reads"
+                .to_string(),
+        ),
+    ];
+    if let Some(m) = &ctx.paths.masters {
+        let dest = m.join("comfyui");
+        std::fs::create_dir_all(&dest).map_err(|e| io_err(&dest, e))?;
+        for (path, _) in &comfy {
+            let to = dest.join(file_name(path));
+            std::fs::copy(path, &to).map_err(|e| io_err(&to, e))?;
+        }
+    }
+    rows.push(format!(
+        "| (no runtime file: rendered into the diffuser) | seamless etched-glass grain | {s}x{s} | master | comfyui:faraday_mandala::OPAL_ETCH (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the opal diffuser's roughness, colour and bump (one tile per {OPAL_TILE} local px, the dish at {OPAL_AT} of the tile, so the ring stays in one quadrant clear of the seam cross). Master `comfyui/{file}` |",
+        s = TEXTURE_SIZE,
+        seed = OPAL_ETCH.seed,
+        prompt = squash(OPAL_ETCH.prompt),
+        file = file_name(&neutral),
+    ));
+    masters.append(&mut comfy);
+
+    // 2. Blender: the hardware at the three key azimuths.
+    let scene = hardware_scene(&neutral);
     let beauty = render(&scene, &ctx.paths, &scratch.join("hardware"))?;
     if beauty.len() != SWING.len() {
         return Err(tool_err(
@@ -164,10 +285,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         masters.push((master.clone(), format!("hardware, key {az}°")));
     }
 
-    // Previews beside the masters, and the ledger.
+    // 3. Previews beside the masters, and the ledger.
     let previews = write_previews(ctx.paths.masters.as_deref(), &masters, &scratch.join("previews"))?;
     let mut md = format!(
-        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\{HARDWARE_MASTERS}\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds) and the diffuser is procedural now. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
+        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\{HARDWARE_MASTERS}\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds). Its successor, the etched grain `OPAL_ETCH`, is mapped clear of the seam cross and made neutral over a local window, so no fold reaches the ring. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -219,21 +340,26 @@ fn crown_outline() -> Outline {
     Outline { points }
 }
 
-/// The diffuser: a rough, milky dielectric with subsurface depth under a satin coat (frosted
-/// opal glass, opaque enough that the plate keeps full coverage).
-fn opal() -> Mat {
-    Mat::new("dielectric", "fm_opal")
+/// The diffuser: a rough, milky dielectric with subsurface depth under a satin coat (etched
+/// opal glass, opaque enough that the plate keeps full coverage), its grain from the neutral
+/// ComfyUI macro `texture` ([`BPY_MATERIALS`]).
+fn opal(texture: &Path) -> Mat {
+    Mat::new("fm_opal_frost", "fm_opal")
         .color(OPAL)
         .rough(0.62)
         .set("sss", 0.4)
         .set("coat", 0.3)
         .set("coat_rough", 0.28)
+        .set("texture", texture.to_string_lossy().to_string())
+        .set("tile_px", OPAL_TILE)
+        .set("at", OPAL_AT)
+        .set("spread", TEXTURE_SPREAD)
+        .set("rough_sd", OPAL_ROUGH_SD)
+        .set("color_sd", OPAL_COLOR_SD)
+        .set("bump", OPAL_BUMP.0)
+        .set("bump_px", OPAL_BUMP.1)
 }
 
-/// The unlit lens: near-black smoked PMMA under a clear coat that carries the key's catchlight.
-/// It is an opaque coated dielectric, not the cookbook's `mat::led_cap`: that one is a clear,
-/// emissive PMMA cap for a lit jewel, and here the lens is always unlit (the cluster draws the lit
-/// lamp on top), so only its smoked body and its coat's catchlight matter.
 /// The pods' windows: piano black under an etched anti-glare coat, as a production cluster's
 /// cover glass is, so the studio lights spread into a soft sheen instead of a hard streak across
 /// the digits the cluster draws on it (v14 render: a mirror streak crossed the rpm).
@@ -244,6 +370,10 @@ fn window_glass() -> Mat {
         .named("fm_window")
 }
 
+/// The unlit lens: near-black smoked PMMA under a clear coat that carries the key's catchlight.
+/// It is an opaque coated dielectric, not the cookbook's `mat::led_cap`: that one is a clear,
+/// emissive PMMA cap for a lit jewel, and here the lens is always unlit (the cluster draws the lit
+/// lamp on top), so only its smoked body and its coat's catchlight matter.
 fn smoked_lens() -> Mat {
     Mat::new("dielectric", "fm_lamp_lens")
         .color(SMOKED)
@@ -253,7 +383,7 @@ fn smoked_lens() -> Mat {
 }
 
 /// The hardware scene over [`FRAME`].
-fn hardware_scene() -> Scene {
+fn hardware_scene(texture: &Path) -> Scene {
     let [x0, y0, x1, y1] = FRAME;
     let mut s = Scene::new(
         "faraday_mandala_hardware",
@@ -297,7 +427,7 @@ fn hardware_scene() -> Scene {
         BAND.0,
         BAND.1,
         BAND_H,
-        opal(),
+        opal(texture),
     ));
     for (side, sx) in [("l", -1.0_f32), ("r", 1.0)] {
         let gunmetal = || mat::brushed(metal::GUNMETAL);
@@ -403,7 +533,8 @@ fn plate_rig() -> Rig {
 /// the beauty files, rest key first.
 fn render(scene: &Scene, paths: &Paths, out: &Path) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
-    let source = crate::hero::bpy::HERO;
+    let script = script()?;
+    let source = script.as_str();
     let params = scene.to_json(out);
     let text = serde_json::to_string(&params).map_err(|e| tool_err("faraday_mandala", e.to_string()))?;
     let fp = crate::ledger::fingerprint(&[source.as_bytes(), crate::recipes::PRELUDE.as_bytes(), text.as_bytes()]);
@@ -428,6 +559,23 @@ fn render(scene: &Scene, paths: &Paths, out: &Path) -> Result<Vec<PathBuf>> {
         std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
     }
     Ok(beauty)
+}
+
+/// The hero script with [`BPY_MATERIALS`] added before it builds the scene.
+fn script() -> Result<String> {
+    let hero = crate::hero::bpy::HERO;
+    if hero.matches(HERO_ANCHOR).count() != 1 {
+        return Err(tool_err(
+            "faraday_mandala",
+            "the hero bpy changed: the point where the recipe adds its materials is gone",
+        ));
+    }
+    Ok(hero.replacen(HERO_ANCHOR, &format!("{BPY_MATERIALS}\n{HERO_ANCHOR}"), 1))
+}
+
+/// A prompt on one line, for the ledger.
+fn squash(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The key azimuth (degrees) of beauty pass `i` of `scene`.
@@ -561,12 +709,33 @@ mod tests {
 
     #[test]
     fn the_scene_renders_the_swing_with_smoked_lenses_pods_and_the_grain_light() {
-        let s = hardware_scene();
+        let s = hardware_scene(Path::new("grain.png"));
         assert_eq!(s.rigs().len(), SWING.len());
         assert_eq!(s.parts.len(), 3 + 8 + 1 + LAMPS);
         let text = s.to_json(Path::new("out")).to_string();
         assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal") && text.contains("fm_window"));
         assert!(!text.contains("leather"), "the diffuser is no longer leather");
         assert!(text.contains("lip_strip") && text.contains("grain_soft"));
+        assert!(
+            text.contains("fm_opal_frost") && text.contains("grain.png"),
+            "the opal takes the ComfyUI grain"
+        );
+    }
+
+    #[test]
+    fn the_opal_grain_comes_from_comfyui_clear_of_the_seam_cross() {
+        // The ring's reach in the tile stays inside one quadrant: clear of the seam repaint round
+        // the centre lines (8% of the tile) and of the edge blend (4%).
+        let reach = BAND.1 / OPAL_TILE;
+        assert!(OPAL_AT - reach > 0.04 && OPAL_AT + reach < 0.5 - 0.08, "reach {reach}");
+        // The material builder is added once, before the hero script builds the materials.
+        let s = script().unwrap_or_default();
+        assert_eq!(s.matches("BUILDERS['fm_opal_frost']").count(), 1);
+        assert!(s.find("def mat_fm_opal_frost") < s.find(HERO_ANCHOR));
+        // The prompt names the finish, and the negative keeps out the old frost's folds.
+        let p = OPAL_ETCH.prompt.to_ascii_lowercase();
+        assert!(p.contains("etched") && p.contains("seamless") && !p.contains("fold"));
+        assert!(OPAL_ETCH.negative.contains("folds") && OPAL_ETCH.negative.contains("swirls"));
+        assert!(texture::COOKBOOK.iter().all(|r| r.seed != OPAL_ETCH.seed) && OPAL_ETCH.seed != 73_211);
     }
 }
