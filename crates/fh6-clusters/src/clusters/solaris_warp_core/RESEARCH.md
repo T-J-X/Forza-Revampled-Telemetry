@@ -359,3 +359,4 @@ Lowest ink at y 210 plus descenders, highest at −318: inside −320 to 240.
 - Coils: banded titanium gradient strokes, capped below the static limit; the front halves 1.15 × wider. The real ring is still a Blender `brushed_titanium` render (build).
 - NM and HP: full white, 34 px, weight 600. MPH 36 px bold and the model readout at `#7B7B7B`.
 - Open: `flash` on a sequence at redline. Exports `r3_*.png`.
+- Round 4 (re-check): the pinch factor is live, so its value is full white at 36 px bold, over a static `PINCH MODEL` label at `#7B7B7B` (`r4_*.png`). Open: the rings between the end caps read as drawn ellipses; they come from the Blender `brushed_titanium` ring.
