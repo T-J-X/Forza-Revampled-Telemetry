@@ -34,7 +34,7 @@ const PLATE_PROMPT: &str = "360 degree equirectangular panorama of an empty narr
     closed shutters, glossy black wet asphalt with long thin vertical light reflections, deep black sky, \
     strongly underexposed, very low key night photograph, wide equirectangular panorama";
 const PLATE_NEGATIVE: &str = "billboard, large screen, bright sign, signage, shop window light, people, umbrella, car, \
-    vehicle, text, letters, logo, watermark, daylight, sun, sky glow, frame, border, vignette, cartoon, illustration, \
+    vehicle, text, letters, legible text, signage typography, logo, watermark, daylight, sun, sky glow, frame, border, vignette, cartoon, illustration, \
     painting, mosaic, blurry, jpeg artifacts, oversaturated, fisheye circle";
 /// Seed of the plate (the dash's asset seeds start at 260 000; 260 001 is the prebuild street
 /// grain).
