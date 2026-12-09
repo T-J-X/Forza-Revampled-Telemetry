@@ -75,3 +75,7 @@ The loupe becomes the hero (Penpot "… · v2 final" boards, README; orch-review
 - Done when: the re-render passes visual-review (static under 0.2 except the live digits, glance contrast), the goldens are rewritten, and the full panel has run again with every confirmed finding fixed.
 - Progress 2026-12-08: (a) kit detail plane `f143dd0f`; v2 code and the kit's `Outline::Chamfer` `6e763b91`; main merged `5eb79e0b`; (b) the dash's own studio recipe without the horizon band's base, plate and environment rebuilt on the local card, prism facets 32°, the loupe in its own glass layer, the field traced through the lens so nothing folds at ×3.13 `f42e0182`. Render: prism facets 0.002–0.017, loupe body median 0.002, GPU sequence p50 0.337 ms, p99 0.465 ms. Spot check: the unit at 0.40 of the speed cap (was 0.35) at the static cap, the tape's 10 mph majors at the static cap, the index at 0.12.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
