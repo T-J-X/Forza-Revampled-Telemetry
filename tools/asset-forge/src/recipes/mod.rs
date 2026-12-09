@@ -75,6 +75,7 @@ pub mod synthwave_outrun;
 pub mod t50_floodlit;
 pub mod tesla_adas;
 pub mod tread_seismograph;
+pub mod twin_dial_charm;
 pub mod valkyrie_lmp1;
 pub mod vernier_loupe;
 pub mod vision_petals;

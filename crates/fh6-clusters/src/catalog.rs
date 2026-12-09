@@ -1,8 +1,9 @@
 //! The Phase 7 dash catalog as data: one row per dash in
-//! `program/phases/07-cluster-factory/CATALOG.md` (73 dashes in 9 categories: eight in each, and
-//! nine in Abstract; the 48 of the first catalog, the 24 added on 2026-11-28 and the liquid-metal
-//! dash added later that morning), with its module name, display name, category,
-//! shelf, family, target, views, build order and pattern-setter flag.
+//! `program/phases/07-cluster-factory/CATALOG.md` (74 dashes in 9 categories: eight in each, and
+//! nine in Retro and Abstract; the 48 of the first catalog, the 24 added on 2026-11-28, the
+//! liquid-metal dash added later that morning and the Retro dash added on 2026-12-09), with its
+//! module name, display name, category, shelf, family, target, views, build order and
+//! pattern-setter flag.
 //!
 //! This table is the only source of display names: the registry, the OSD, the golden tests,
 //! `preview-export` and `FH6_WheelDash --cluster` all read it, so a dash thread never edits a
@@ -13,7 +14,7 @@ use fh6_core::ClusterTheme;
 pub use fh6_kit::Family;
 
 /// Number of dashes in the catalog.
-pub const COUNT: usize = 73;
+pub const COUNT: usize = 74;
 
 /// Whether the catalog row rebuilds a v1 theme or is new.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,7 +22,8 @@ pub enum Kind {
     /// One of the 29 v1 themes, which Phase 7 rebuilds on the kit (the v1 source is at commit
     /// `21e8a06`).
     Rebuild,
-    /// A dash new in Phase 7: the 19 concepts of the first catalog and the 24 of the re-cut.
+    /// A dash new in Phase 7: the 19 concepts of the first catalog, the 24 of the re-cut and the
+    /// two added after it.
     New,
 }
 
@@ -104,11 +106,12 @@ impl Category {
     }
 
     /// How many dashes the category holds: eight, and nine in Abstract (TJX, 2026-11-28: the
-    /// liquid-metal dash `FaradayMandala`).
+    /// liquid-metal dash `FaradayMandala`) and Retro (TJX, 2026-12-09, "add more dashes":
+    /// `TwinDialCharm`).
     #[must_use]
     pub const fn size(self) -> u8 {
         match self {
-            Category::Abstract => 9,
+            Category::Retro | Category::Abstract => 9,
             _ => 8,
         }
     }
@@ -170,7 +173,7 @@ impl Views {
 /// One catalog row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CatalogEntry {
-    /// Catalog row in CATALOG.md (1..=73): permanent, unlike the build order.
+    /// Catalog row in CATALOG.md (1..=74): permanent, unlike the build order.
     pub row: u8,
     /// The config identifier (the dash's key).
     pub theme: ClusterTheme,
@@ -204,7 +207,7 @@ impl CatalogEntry {
     }
 }
 
-/// Every catalog row, in CATALOG.md order (catalog rows 1 to 73).
+/// Every catalog row, in CATALOG.md order (catalog rows 1 to 74).
 pub static CATALOG: [CatalogEntry; COUNT] = [
     CatalogEntry {
         row: 1,
@@ -1228,6 +1231,20 @@ pub static CATALOG: [CatalogEntry; COUNT] = [
         build_order: 73,
         pattern_setter: false,
     },
+    CatalogEntry {
+        row: 74,
+        theme: ClusterTheme::TwinDialCharm,
+        snake: "twin_dial_charm",
+        display: "Twin Dial Charm",
+        category: Category::Retro,
+        shelf: 9,
+        family: Family::ClassicAnalog,
+        kind: Kind::New,
+        target: Target::Inspired,
+        views: Views::BOTH,
+        build_order: 74,
+        pattern_setter: false,
+    },
 ];
 
 /// The catalog row for `theme` (every theme has one).
@@ -1402,7 +1419,7 @@ mod tests {
         for (i, e) in CATALOG.iter().enumerate() {
             assert_eq!(usize::from(e.row), i + 1, "{}", e.theme);
         }
-        // Rows 30 to 73 were appended in theme order; the first 29 keep their v1 values.
+        // Rows 30 to 74 were appended in theme order; the first 29 keep their v1 values.
         for e in &CATALOG[29..] {
             assert_eq!(usize::from(e.row), e.theme as usize + 1, "{}", e.theme);
         }
@@ -1469,13 +1486,14 @@ mod tests {
     #[test]
     fn the_re_cut_dashes_are_new_and_follow_their_build_order() {
         let added = &CATALOG[48..];
-        assert_eq!(added.len(), 25);
+        assert_eq!(added.len(), 26);
         assert!(added.iter().all(|e| e.kind == Kind::New && !e.pattern_setter));
         // Theme values and catalog rows follow the build order of the added dashes.
         for pair in added.windows(2) {
             assert!(pair[0].build_order < pair[1].build_order, "{}", pair[1].theme);
         }
         assert_eq!(CATALOG.iter().filter(|e| e.category == Category::Abstract).count(), 9);
+        assert_eq!(CATALOG.iter().filter(|e| e.category == Category::Retro).count(), 9);
         assert!(CATALOG
             .iter()
             .filter(|e| e.category == Category::Abstract)
