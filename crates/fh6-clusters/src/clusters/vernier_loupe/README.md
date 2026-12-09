@@ -20,6 +20,14 @@ Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · VernierLoupe` (`
 | 4K frame · cockpit 02 in the binnacle (3840×2160, guides) | `e49e5e49-ddfa-80ee-8009-053a8973e91f` |
 | Motion notes and signature moments | `e49e5e49-ddfa-80ee-8009-053abc568d66` |
 | Cockpit · 02 fix round 1 (loupe field and micro print, vernier plate, speed bar lens, G label) | `07666ff2-2080-8013-8009-06467d34b230` |
+| Cockpit · 01 idle · v2 final (the loupe as hero: one magnified rpm reading, slider-window speed, prism gear; orch-reviewers v2–v4, 2026-12-09) | `75ca64ea-6610-80dd-8009-117ee726f6ef` |
+| Cockpit · 02 mid cruise · v2 final | `75ca64ea-6610-80dd-8009-117ee7fa27d3` |
+| Cockpit · 03 redline strobe · v2 final | `75ca64ea-6610-80dd-8009-117ee8ea031a` |
+| Cockpit · 04 drift braking · v2 final | `75ca64ea-6610-80dd-8009-117ee999b580` |
+| Hood · 01 idle · v2 final | `75ca64ea-6610-80dd-8009-117eea56f14b` |
+| Hood · 02 mid cruise · v2 final | `75ca64ea-6610-80dd-8009-117eeb0a7ac9` |
+| Hood · 03 redline strobe · v2 final | `75ca64ea-6610-80dd-8009-117eebd34d27` |
+| Hood · 04 drift braking · v2 final | `75ca64ea-6610-80dd-8009-117eec87cf88` |
 | Cockpit · 03 fix round 1 (pods: full cores, dark off phase, pod-tall fused bar; loupe at ×3.13; vernier flipped left) | `07666ff2-2080-8013-8009-0647109fb6e1` |
 | Fix round 1 notes (text, below the boards) | on the same page |
 

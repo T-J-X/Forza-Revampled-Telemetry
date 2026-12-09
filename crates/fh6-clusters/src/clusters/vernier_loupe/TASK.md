@@ -64,3 +64,13 @@ Write the closing checklist into `HANDOVER.md` line by line, then run the six-le
 Merge `origin/main`, run the dash's tests, its goldens twice, `dash_gates` and the workspace gate, post `READY FOR MERGE`, fast-forward `main`, post `MERGED VernierLoupe · <sha>`, then rule 17 for PR #55.
 - Done when: the Done rule holds on `origin/main` (this folder has `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`).
 - Done: no
+
+### 10. v2 redesign (coordinator option 1, 2026-12-08)
+The loupe becomes the hero (Penpot "… · v2 final" boards, README; orch-reviewers v2–v4 and the Penpot spot check, `D:\FH6\dashes\vernier_loupe\boards\v*_drafts\review_orch-reviewers\` and `v5_final\review_orch-reviewers\`).
+- (a) The loupe refracts a kit detail plane (`Painter::detail_plane`, `Refraction::Detail`): an opt-in kit addition; the other optical-glass dashes' goldens stay byte-identical on WSL lavapipe.
+- (b) The glass bodies are true black: a dash-local studio override, the family `studio_glass` and LiquidGlass goldens unchanged.
+- The loupe is the only round lens. One magnified 4-digit rpm reading is centred in it and never clipped at ×3.13 (both views). The speed is a straight slider window, and the gear a cut-corner prism at x ±340 (hood ±390).
+- The spot check is to be fixed in code: the MPH label reaches 2.5:1 at glance (about #7B7B7B, luminance 0.198, or 15% larger). The mph tape's majors (every 10 mph) are taller or brighter, up to 0.20, so the tape reaches 2.5:1. Scale ticks count as static print.
+- The cruise shift mark is gone; the beads and rod carry the limiter, and the ring hue is a secondary cue only.
+- Done when: the re-render passes visual-review (static under 0.2 except the live digits, glance contrast), the goldens are rewritten, and the full panel has run again with every confirmed finding fixed.
+- Done: no

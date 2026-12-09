@@ -16,7 +16,8 @@ use crate::mesh::Meshes;
 use crate::paint::BlendMode;
 use crate::pool::{Pool, PoolBlock, MAX_POOLS};
 use crate::scene::{
-    DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
+    DrawCmd, GpuClip, GpuPaint, Instance, Scene, MAX_CLIPS, MAX_DETAIL_TEXELS, MAX_INSTANCES, MAX_PAINTS, MAX_POINTS,
+    MAX_SEGMENTS,
 };
 use crate::text::{Fonts, ATLAS_WIDTH};
 use bytemuck::{Pod, Zeroable};
@@ -89,6 +90,13 @@ struct Globals {
     /// max): its optical glass and `MIRROR_REACH` round it (`backdrop_mips`).
     mirror_min: [f32; 2],
     mirror_max: [f32; 2],
+    /// The frame's detail plane (`Painter::detail_plane`): its rectangle in target pixels, the
+    /// share of its target it fills, and whether there is one this frame.
+    detail_origin: [f32; 2],
+    detail_size: [f32; 2],
+    detail_uv: [f32; 2],
+    detail_valid: f32,
+    detail_pad: f32,
 }
 
 #[repr(C)]
@@ -426,6 +434,49 @@ struct TimelineMark {
     end: u32,
 }
 
+/// The detail plane's target (`Painter::detail_plane`) and the attachments its pass needs.
+/// Allocated on the first frame that draws one, grown in steps of 256 texels, never shrunk.
+#[derive(Debug)]
+struct DetailTargets {
+    cap: (u32, u32),
+    color: Tex,
+    emissive: Tex,
+    depth: Tex,
+}
+
+impl DetailTargets {
+    fn new(device: &wgpu::Device, cap: (u32, u32)) -> Self {
+        use wgpu::TextureUsages as U;
+        Self {
+            cap,
+            color: Tex::new(
+                device,
+                "fh6-kit detail plane",
+                cap,
+                SCENE_FORMAT,
+                1,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ),
+            emissive: Tex::new(
+                device,
+                "fh6-kit detail emissive",
+                cap,
+                SCENE_FORMAT,
+                1,
+                U::RENDER_ATTACHMENT,
+            ),
+            depth: Tex::new(
+                device,
+                "fh6-kit detail depth",
+                cap,
+                DEPTH_FORMAT,
+                1,
+                U::RENDER_ATTACHMENT,
+            ),
+        }
+    }
+}
+
 #[derive(Debug)]
 struct World {
     view: wgpu::TextureView,
@@ -464,6 +515,10 @@ pub(crate) struct Renderer {
     world: Option<World>,
     targets: Option<Targets>,
     shape_group: Option<wgpu::BindGroup>,
+    /// The detail plane's target, once a frame has drawn one.
+    detail: Option<DetailTargets>,
+    /// The shape group for the detail plane's own pass: the plane cannot read itself.
+    detail_group: Option<wgpu::BindGroup>,
     post_groups: HashMap<(V, V), wgpu::BindGroup>,
     /// Bloom dispatch groups by (source, base, destination).
     bloom_groups: HashMap<(V, V, V), wgpu::BindGroup>,
@@ -567,6 +622,7 @@ impl Renderer {
                 sampler_entry(8),
                 sampler_entry(9),
                 sampler_entry(10),
+                tex_entry(11),
             ],
         });
         let shape_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -824,6 +880,8 @@ impl Renderer {
             world: None,
             targets: None,
             shape_group: None,
+            detail: None,
+            detail_group: None,
             post_groups: HashMap::with_capacity(64),
             bloom_groups: HashMap::with_capacity(2 * PYRAMID_LEVELS as usize),
             meshes: Meshes::new(device, DEPTH_FORMAT),
@@ -887,6 +945,7 @@ impl Renderer {
     pub(crate) fn set_world(&mut self, world: Option<(wgpu::TextureView, Rect)>) {
         self.world = world.map(|(view, rect)| World { view, rect });
         self.shape_group = None;
+        self.detail_group = None;
     }
 
     /// Tells the renderer that the command buffer of its last [`Renderer::render`] was submitted
@@ -935,8 +994,28 @@ impl Renderer {
         tracing::debug!(?cap, "fh6-kit work targets (re)allocated");
         self.targets = Some(Targets::new(device, cap));
         self.shape_group = None;
+        self.detail_group = None;
         self.post_groups.clear();
         self.bloom_groups.clear();
+    }
+
+    /// Makes the detail plane's target hold `need` texels: grown in steps of 256, never shrunk,
+    /// so a frame that draws the same plane again allocates nothing.
+    fn ensure_detail(&mut self, device: &wgpu::Device, need: (u32, u32)) {
+        if self
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.cap.0 >= need.0 && d.cap.1 >= need.1)
+        {
+            return;
+        }
+        let old = self.detail.as_ref().map_or((0, 0), |d| d.cap);
+        let grow = |v: u32| (v.div_ceil(256) * 256).clamp(256, MAX_DETAIL_TEXELS);
+        let cap = (grow(need.0.max(old.0)), grow(need.1.max(old.1)));
+        tracing::debug!(?cap, "fh6-kit detail plane target (re)allocated");
+        self.detail = Some(DetailTargets::new(device, cap));
+        self.shape_group = None;
+        self.detail_group = None;
     }
 
     fn upload_atlas(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, fonts: &mut Fonts) {
@@ -989,6 +1068,22 @@ impl Renderer {
 
     fn shape_group(&mut self, device: &wgpu::Device) -> Option<&wgpu::BindGroup> {
         if self.shape_group.is_none() {
+            let detail = self.detail.as_ref().map_or(&self.world_dummy.full, |d| &d.color.full);
+            self.shape_group = Some(self.make_shape_group(device, detail)?);
+        }
+        self.shape_group.as_ref()
+    }
+
+    /// The shape group for the detail plane's pass: the plane's own target is not bound.
+    fn detail_group(&mut self, device: &wgpu::Device) -> Option<&wgpu::BindGroup> {
+        if self.detail_group.is_none() {
+            self.detail_group = Some(self.make_shape_group(device, &self.world_dummy.full)?);
+        }
+        self.detail_group.as_ref()
+    }
+
+    fn make_shape_group(&self, device: &wgpu::Device, detail: &wgpu::TextureView) -> Option<wgpu::BindGroup> {
+        {
             let t = self.targets.as_ref()?;
             let world = self.world.as_ref().map_or(&self.world_dummy.full, |w| &w.view);
             let buf = |size: u64| {
@@ -998,7 +1093,7 @@ impl Renderer {
                     size: wgpu::BufferSize::new(size),
                 })
             };
-            self.shape_group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("fh6-kit shape group"),
                 layout: &self.shape_bgl,
                 entries: &[
@@ -1046,10 +1141,13 @@ impl Renderer {
                         binding: 10,
                         resource: wgpu::BindingResource::Sampler(&self.sampler_aniso),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 11,
+                        resource: wgpu::BindingResource::TextureView(detail),
+                    },
                 ],
-            }));
+            }))
         }
-        self.shape_group.as_ref()
     }
 
     fn post_group(&mut self, device: &wgpu::Device, src: V, base: V) {
@@ -1503,6 +1601,14 @@ impl Renderer {
             return stats;
         };
         let uv_max = [(ww as f32 - 0.5) / cap.0 as f32, (wh as f32 - 0.5) / cap.1 as f32];
+        // The frame's detail plane, if it drew one: its segment and the texels it needs.
+        let detail_seg = scene.segments.iter().position(|s| s.detail.is_some());
+        let detail = detail_seg.and_then(|i| scene.segments.get(i)).and_then(|s| s.detail);
+        let detail_px = detail.map(|d| d.texels());
+        if let Some(need) = detail_px {
+            self.ensure_detail(device, need);
+        }
+        let detail_cap = self.detail.as_ref().map_or((1, 1), |d| d.cap);
 
         // ----- pack every data region into one staging buffer -------------------------------
         let world_rect = self
@@ -1522,6 +1628,17 @@ impl Renderer {
             world_size: [world_rect.width().max(1.0), world_rect.height().max(1.0)],
             mirror_min: [0.0; 2],
             mirror_max: [0.0; 2],
+            detail_origin: detail.map_or([0.0; 2], |d| [d.rect.min.x, d.rect.min.y]),
+            detail_size: detail.map_or([1.0; 2], |d| [d.rect.width().max(1e-3), d.rect.height().max(1e-3)]),
+            detail_uv: detail_px.map_or([1.0; 2], |(w, h)| {
+                [w as f32 / detail_cap.0 as f32, h as f32 / detail_cap.1 as f32]
+            }),
+            detail_valid: if detail.is_some() && self.detail.is_some() {
+                1.0
+            } else {
+                0.0
+            },
+            detail_pad: 0.0,
         };
         self.globals.clear();
         self.post.clear();
@@ -1539,6 +1656,15 @@ impl Renderer {
                     g.mirror_min = [r.min.x, r.min.y];
                     g.mirror_max = [r.max.x, r.max.y];
                 }
+            }
+            if let (Some(_), Some((dw, dh))) = (seg.detail, detail_px) {
+                // The detail plane's pass draws in its own texels, from its target's corner.
+                g.work_origin = [0.0; 2];
+                g.work_size = [dw as f32, dh as f32];
+                g.cap_size = [detail_cap.0 as f32, detail_cap.1 as f32];
+                g.backdrop_valid = 0.0;
+                g.world_valid = 0.0;
+                g.detail_valid = 0.0;
             }
             self.globals.push(g);
         }
@@ -1621,9 +1747,84 @@ impl Renderer {
                 scene_cleared = true;
             }
         }
+        // The detail plane: its own pass into its own target, before any glass reads it.
+        if let (Some(si), Some((dw, dh))) = (detail_seg, detail_px) {
+            let group = self.detail_group(device).cloned();
+            if let (Some(group), Some(d), Some(seg)) = (group, self.detail.as_ref(), scene.segments.get(si)) {
+                let ts =
+                    self.timer
+                        .as_ref()
+                        .filter(|_| timer_on && first_pass)
+                        .map(|tm| wgpu::RenderPassTimestampWrites {
+                            query_set: &tm.set,
+                            beginning_of_pass_write_index: Some(0),
+                            end_of_pass_write_index: None,
+                        });
+                first_pass = false;
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("fh6-kit detail plane"),
+                    color_attachments: &[
+                        Some(color_attachment(&d.color.full, true)),
+                        Some(color_attachment(&d.emissive.full, true)),
+                    ],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &d.depth.full,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: ts,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                stats.passes += 1;
+                pass.set_viewport(0.0, 0.0, dw as f32, dh as f32, 0.0, 1.0);
+                pass.set_vertex_buffer(0, self.upload.slice(offs.instances..));
+                let dyn_offsets = [
+                    (offs.globals + si as u64 * SLOT) as u32,
+                    offs.paints as u32,
+                    offs.clips as u32,
+                    offs.points as u32,
+                ];
+                pass.set_bind_group(0, &group, &dyn_offsets);
+                let mut bound_blend: Option<BlendMode> = None;
+                let mut bound_image: Option<Option<crate::paint::ImageId>> = None;
+                let draws = scene
+                    .draws
+                    .get(seg.draws.start as usize..seg.draws.end as usize)
+                    .unwrap_or(&[]);
+                // Meshes are not drawn on the plane (`Painter::detail_plane`).
+                for cmd in draws {
+                    if let DrawCmd::Shapes {
+                        instances,
+                        blend,
+                        image,
+                    } = cmd
+                    {
+                        if bound_blend != Some(*blend) {
+                            pass.set_pipeline(&self.shape_pipelines[blend.index()]);
+                            bound_blend = Some(*blend);
+                        }
+                        if bound_image != Some(*image) {
+                            if let Some(img) = images.bind_group(*image) {
+                                pass.set_bind_group(1, img, &[]);
+                            }
+                            bound_image = Some(*image);
+                        }
+                        pass.draw(0..4, instances.clone());
+                        stats.draw_calls += 1;
+                    }
+                }
+            }
+        }
         // The emissive target has no pools: the first shape pass clears it.
         let mut emissive_cleared = false;
         for (si, seg) in scene.segments.iter().enumerate() {
+            if seg.detail.is_some() {
+                continue;
+            }
             if let Some(sigma) = seg.backdrop_px {
                 let level = blur_level(sigma);
                 if scene_cleared {

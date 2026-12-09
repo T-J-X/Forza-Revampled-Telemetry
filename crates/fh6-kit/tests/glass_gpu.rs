@@ -17,7 +17,7 @@ use fh6_kit::optics::{
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
     deg, vec2, Brushed, Color, Environment, Gradient, Grooves, Kit, LayerOptions, Layout, OpticalGlass, Painter, Piece,
-    PlaneWave, Rect, RingLight, Ripple, Shape, StandingWaves, Tokens, Vec2,
+    PlaneWave, Rect, Refraction, RingLight, Ripple, Shape, StandingWaves, Tokens, Vec2,
 };
 
 const W: u32 = 640;
@@ -1062,4 +1062,147 @@ fn the_mirrored_plane_reads_nothing_an_earlier_frame_left() {
     // 28 px below the lens.
     let lit = (0..16).any(|i| at(&after_dark, vec2(0.5, 70.0 - i as f32 * 0.5))[1] > 0.0);
     assert!(lit, "the lens mirrors nothing of the bar under it");
+}
+
+/// The detail plane's rectangle round a lens of `radius` at the centre.
+fn plane_round(radius: f32) -> Rect {
+    Rect::from_center_size(Vec2::ZERO, vec2(2.0 * radius + 20.0, 2.0 * radius + 20.0))
+}
+
+#[test]
+fn a_magnifier_reads_the_detail_plane_by_the_same_law() {
+    // The contact magnifier of `a_contact_magnifier_magnifies_by_its_law`, with the ramp on the
+    // detail plane at 2.5 texels a pixel and the glass reading it (Refraction::Detail): the
+    // plane is mapped to the same place, so every traced radius reads the same ramp value.
+    let (ctx, mut kit) = setup();
+    let radius = 100.0_f32;
+    let eta = Dispersion::SAPPHIRE.primaries()[1];
+    let profile = Profile::magnifier(radius, 2.5, eta).expect("×2.5 is reachable");
+    let img = render(&mut kit, &ctx, "detail_magnifier", |p| {
+        p.detail_plane(plane_round(radius), 2.5, |p| {
+            ramp_band(p, vec2(-radius, 0.0), vec2(radius, 0.0));
+        });
+        let mut glass = dark_sapphire().with_profile(profile);
+        glass.refraction = Refraction::Detail;
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(&Shape::circle(Vec2::ZERO, radius), glass);
+        });
+    });
+    let ramp = |x: f32| ((x + radius) / (2.0 * radius)).clamp(0.0, 1.0);
+    for r in [0.5_f32, 10.5, 25.5, 40.5, 55.5, 65.5, 70.5] {
+        let x = contact_image_radius(&profile, radius, r, eta);
+        let loss = view_through(&profile, radius - r, vec2(1.0, 0.0), eta).reflectance;
+        let want = (1.0 - loss) * ramp(x);
+        let got = at(&img, vec2(r, 0.5))[1];
+        assert!(
+            (got - want).abs() <= 0.012,
+            "r = {r}: shader {got} vs traced {want} (x = {x})"
+        );
+    }
+    // The plane is not drawn into the scene: outside the lens the frame stays black.
+    assert_eq!(at(&img, vec2(0.5, radius + 5.0))[3], 0.0);
+}
+
+/// Vertical bars `period` px apart (half of it lit) across the lens, white on nothing.
+fn fine_bars(p: &mut Painter<'_>, radius: f32, period: f32) {
+    let n = (2.0 * radius / period).ceil() as i32;
+    for i in 0..n {
+        let x = -radius + i as f32 * period;
+        p.fill(
+            &Shape::rect(Rect::from_xywh(x, -radius, 0.5 * period, 2.0 * radius)),
+            Color::WHITE,
+        );
+    }
+}
+
+/// Lowest and highest green along the lens's centre row, over `half` px either side.
+fn row_range(img: &RgbaImage, half: i32) -> (f32, f32) {
+    (-half..=half).fold((f32::MAX, f32::MIN), |(lo, hi), x| {
+        let g = at(img, vec2(x as f32 + 0.5, 0.5))[1];
+        (lo.min(g), hi.max(g))
+    })
+}
+
+#[test]
+fn the_detail_plane_keeps_fine_print_sharp_under_the_lens() {
+    // optics.md §4: a ×2.5 lens over bars 1.6 px apart. Drawn into the scene at one texel a
+    // pixel, the bars are a grey the lens can only enlarge; drawn on the detail plane at four
+    // texels a pixel, the lens shows them as bars 4 px apart.
+    let (ctx, mut kit) = setup();
+    let radius = 100.0_f32;
+    let eta = Dispersion::SAPPHIRE.primaries()[1];
+    let profile = Profile::magnifier(radius, 2.5, eta).expect("×2.5 is reachable");
+    let lens = |p: &mut Painter<'_>, refraction: Refraction| {
+        let mut glass = dark_sapphire().with_profile(profile);
+        glass.refraction = refraction;
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(&Shape::circle(Vec2::ZERO, radius), glass);
+        });
+    };
+    let blurred = render(&mut kit, &ctx, "bars_backdrop", |p| {
+        fine_bars(p, radius, 1.6);
+        lens(p, Refraction::OwnLayers);
+    });
+    let sharp = render(&mut kit, &ctx, "bars_detail", |p| {
+        p.detail_plane(plane_round(radius), 4.0, |p| fine_bars(p, radius, 1.6));
+        lens(p, Refraction::Detail);
+    });
+    let (lo_b, hi_b) = row_range(&blurred, 12);
+    let (lo_s, hi_s) = row_range(&sharp, 12);
+    assert!(hi_s - lo_s > 0.5, "detail plane: bars {lo_s}..{hi_s}");
+    assert!(
+        hi_s - lo_s > 2.0 * (hi_b - lo_b),
+        "detail {lo_s}..{hi_s} vs backdrop {lo_b}..{hi_b}"
+    );
+}
+
+#[test]
+fn glass_that_does_not_ask_ignores_the_detail_plane() {
+    // A frame with a detail plane renders every other piece exactly as a frame without one: the
+    // plane is not drawn into the scene, and glass that refracts its own layers never reads it.
+    let (ctx, mut kit) = setup();
+    let radius = 80.0_f32;
+    let eta = Dispersion::SAPPHIRE.primaries()[1];
+    let profile = Profile::magnifier(radius, 2.0, eta).expect("×2 is reachable");
+    let scene = |p: &mut Painter<'_>| {
+        ramp_band(p, vec2(-radius, 0.0), vec2(radius, 0.0));
+        p.layer(LayerOptions::glass(0.0), |p| {
+            p.fill(
+                &Shape::circle(Vec2::ZERO, radius),
+                OpticalGlass::new(&Dispersion::SAPPHIRE).with_profile(profile),
+            );
+        });
+    };
+    let without = render(&mut kit, &ctx, "no_plane", |p| scene(p));
+    let with = render(&mut kit, &ctx, "with_plane", |p| {
+        p.detail_plane(plane_round(radius), 3.0, |p| {
+            p.fill(&Shape::rect(plane_round(radius)), Color::WHITE);
+        });
+        scene(p);
+    });
+    for y in 0..H {
+        for x in 0..W {
+            assert_eq!(without.pixel(x, y), with.pixel(x, y), "pixel ({x}, {y})");
+        }
+    }
+}
+
+#[test]
+fn a_second_detail_plane_draws_into_the_scene() {
+    // One plane a frame: a second call draws as if there were none, and says so.
+    let (_ctx, mut kit) = setup();
+    let layout = Layout::centered(vec2(W as f32 * 0.5, H as f32 * 0.5), 1.0, (W, H));
+    {
+        let mut p = kit.begin_frame(&layout);
+        p.detail_plane(plane_round(50.0), 2.0, |p| {
+            p.fill(&Shape::circle(Vec2::ZERO, 10.0), Color::WHITE)
+        });
+        p.detail_plane(plane_round(50.0), 2.0, |p| {
+            p.fill(&Shape::circle(Vec2::ZERO, 10.0), Color::WHITE)
+        });
+    }
+    assert_eq!(kit.scene().dropped(), 1);
+    // The first plane's draws leave the frame's bounds alone; the second's are in the scene.
+    let b = kit.scene().bounds();
+    assert!(b.width() < 30.0 && b.height() < 30.0, "bounds {b:?}");
 }
