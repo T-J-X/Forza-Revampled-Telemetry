@@ -1182,7 +1182,9 @@ mod tests {
         cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
         assert!(!has_row(&cfg, &edit), "no weather, no row");
 
-        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        // The carousel steps among the shipped dashes: step into AmgMbuxSuperscreen (the one dash
+        // with weather) from its neighbour.
+        cfg.cockpit_hud_style = theme_step(ClusterTheme::AmgMbuxSuperscreen, -1);
         let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
         assert!(e.rows, "the row list changes with the dash");
@@ -1267,9 +1269,16 @@ mod tests {
         cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
         assert!(!has_row(&cfg, &edit), "no housing, no row");
 
-        // Gt7HoodPro (index 7) steps to AmgMbuxSuperscreen (index 8): the row appears.
-        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
-        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        // A step from a shipped neighbour with no housing to AmgMbuxSuperscreen: the row appears.
+        let (from, dir) = [
+            (theme_step(ClusterTheme::AmgMbuxSuperscreen, -1), 1),
+            (theme_step(ClusterTheme::AmgMbuxSuperscreen, 1), -1),
+        ]
+        .into_iter()
+        .find(|(t, _)| !fh6_clusters::housing::has_housing(*t))
+        .expect("a neighbour of AmgMbuxSuperscreen in the carousel has no housing");
+        cfg.cockpit_hud_style = from;
+        let e = adjust(RowId::Cluster, dir, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
         assert!(e.changed && e.rows, "the row list changes with the dash");
         assert!(has_row(&cfg, &edit));
