@@ -8,7 +8,7 @@ use crate::process_watcher::ProcessWatcher;
 use crate::render_loop::{self, RenderControl, RenderOptions, RenderSetup, RenderSummary};
 use crate::{camera_sync, perf_report, widget_server};
 use fh6_core::config::resolve_config_path;
-use fh6_core::{ConfigWatcher, TelemetryEngine, TelemetryPorts, TelemetryReader};
+use fh6_core::{ConfigWatcher, PacketTap, TelemetryEngine, TelemetryPorts, TelemetryReader};
 use fh6_gpu::OverlaySurface;
 use fh6_input::{InputPoller, InputShared};
 use fh6_win::app_window::{AppEvent, AppWindow, Flow, TrayCommand};
@@ -76,8 +76,15 @@ impl Waker {
     }
 }
 
-fn start_engine(ports: TelemetryPorts, reader: TelemetryReader, waker: &Waker) -> TelemetryEngine {
-    let mut engine = TelemetryEngine::with_reader(ports, reader).with_notify(waker.notify());
+fn start_engine(
+    ports: TelemetryPorts,
+    reader: TelemetryReader,
+    waker: &Waker,
+    tap: Option<&PacketTap>,
+) -> TelemetryEngine {
+    let mut engine = TelemetryEngine::with_reader(ports, reader)
+        .with_notify(waker.notify())
+        .with_tap(tap.cloned());
     if let Err(err) = engine.start() {
         tracing::error!(error = %err, "telemetry engine not started (is another app using the port?)");
     }
@@ -114,7 +121,15 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
     let cfg = watcher.current();
 
     let reader = TelemetryReader::new();
-    let engine = start_engine(cfg.telemetry_ports(), reader.clone(), &waker);
+    // `--capture-packets`: a writer thread of its own records each packet (check C); a folder that
+    // cannot be made only costs the recording.
+    let capture = args.capture_packets.as_deref().and_then(|dir| {
+        fh6_core::capture::start(dir, args.capture_max)
+            .map_err(|err| tracing::warn!(error = %err, dir = %dir.display(), "packet recording not started"))
+            .ok()
+    });
+    let tap = capture.map(|c| c.tap);
+    let engine = start_engine(cfg.telemetry_ports(), reader.clone(), &waker, tap.as_ref());
     let camera = fh6_core::CameraPatchHandle::new();
     if let Err(err) = camera_sync::spawn(
         watcher.handle(),
@@ -174,6 +189,7 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
         config_path: config_path.clone(),
         reader: reader.clone(),
         engine,
+        tap,
         waker: waker.clone(),
         game: ProcessWatcher::new(&args.game_process),
         game_process: args.game_process.clone(),
@@ -375,6 +391,8 @@ struct Handler {
     config_path: PathBuf,
     reader: TelemetryReader,
     engine: TelemetryEngine,
+    /// The packet recording's tap, kept so an engine restarted for new ports keeps recording.
+    tap: Option<PacketTap>,
     waker: Waker,
     game: ProcessWatcher,
     game_process: String,
@@ -458,7 +476,7 @@ impl Handler {
         if wanted != self.engine.ports() {
             tracing::info!(?wanted, "telemetry ports changed; restarting the engine");
             self.engine.shutdown();
-            self.engine = start_engine(wanted, self.reader.clone(), &self.waker);
+            self.engine = start_engine(wanted, self.reader.clone(), &self.waker, self.tap.as_ref());
         } else if self.engine.bound_ports().is_empty() {
             // The port was busy at start (a previous instance still exiting, another tool):
             // keep retrying once a second.
