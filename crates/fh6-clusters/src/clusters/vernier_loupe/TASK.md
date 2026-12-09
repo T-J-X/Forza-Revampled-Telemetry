@@ -76,6 +76,19 @@ The loupe becomes the hero (Penpot "… · v2 final" boards, README; orch-review
 - Progress 2026-12-08: (a) kit detail plane `f143dd0f`; v2 code and the kit's `Outline::Chamfer` `6e763b91`; main merged `5eb79e0b`; (b) the dash's own studio recipe without the horizon band's base, plate and environment rebuilt on the local card, prism facets 32°, the loupe in its own glass layer, the field traced through the lens so nothing folds at ×3.13 `f42e0182`. Render: prism facets 0.002–0.017, loupe body median 0.002, GPU sequence p50 0.337 ms, p99 0.465 ms. Spot check: the unit at 0.40 of the speed cap (was 0.35) at the static cap, the tape's 10 mph majors at the static cap, the index at 0.12.
 - Done: no
 
+## Stopped 2026-12-09 ~10:10 UTC (Project Lead's STOP; merge target paused until RESUME)
+
+Where it stands on the branch (everything pushed):
+- v2 plus the spot-check fix (`2f61df35`): MPH 2.6-2.8:1 at a glance (yes); mph majors 5 x 22 px at the static cap, 1.2-1.5:1 at a glance (reported). Render `D:\FH6\dashes\vernier_loupe\renders\2026-12-09_v2_final\`, GPU worst 0.469 ms, sequence p99 0.467 ms.
+- Goldens of `2f61df35` on WSL lavapipe committed (`e48ac39e`): 75/75 twice, byte-identical on rewrite.
+- HANDOVER: "Final build, v2" and "Visual review, v2" written (`d51ce6f8`); the v2 closing checklist and the panel are not written.
+- Open, in order, at RESUME:
+  1. The Project Lead's ruling on the rev limiter (blocker sent 2026-12-09): the 13 pods break TJX's 2026-12-09 rule (no separate row of dots or pods; none where the reference has none). Either build it into the dash's own form (Penpot board first, then code, re-render, goldens) or a written exemption quoted in the handover.
+  2. The live bench again on a quiet PC (the 09:25-09:49 runs gave +0.153 and +0.332 ms on a loaded PC; the binaries are built on `C:\fh6-targets\vernier_loupe`).
+  3. The v2 closing checklist in HANDOVER, then one line to orch-liquid-glass (it runs R1-R12 and the six-lead panel, BRIEFING Update 15).
+  4. Rule 16 merge, rule 17, `MERGED VernierLoupe · <sha>` to the Project Lead.
+- Nothing held: no gpu-lock lane, no queued job, no timer. The local Vulkan switch for the goldens is undone (Cargo.toml, Cargo.lock and fh6-gpu's context.rs match the branch).
+
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
