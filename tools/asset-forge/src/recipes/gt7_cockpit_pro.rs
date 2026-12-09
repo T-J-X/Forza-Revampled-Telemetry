@@ -89,7 +89,7 @@ const PUCK_R: [f32; 2] = [64.0, 68.0];
 /// arc on the far wall), the lathe's samples, and the ring's height over it.
 const DISH_RIM_Z: f32 = 7.0;
 const DISH_SAG: f32 = 7.0;
-const DISH_STEPS: usize = 16;
+const DISH_STEPS: usize = 64;
 const PUCK_RING_H: f32 = 8.0;
 
 /// The SLIDE lamp (board: diameter 64 at (1150, 440)): centre, the lens radius and the ring's
@@ -177,7 +177,7 @@ fn dish_profile() -> Profile {
     let mut p = Profile::new().sharp(0.0, DISH_RIM_Z - DISH_SAG, 0);
     for i in 1..DISH_STEPS {
         let t = i as f32 / DISH_STEPS as f32;
-        p = p.round(r * t, DISH_RIM_Z - DISH_SAG * (1.0 - t * t), 0, 0.5);
+        p = p.round(r * t, DISH_RIM_Z - DISH_SAG * (1.0 - t * t), 0, 0.3);
     }
     p.sharp(r, DISH_RIM_Z, 0).sharp(r, 0.0, 0).build()
 }
