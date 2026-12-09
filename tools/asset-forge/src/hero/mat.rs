@@ -210,7 +210,8 @@ pub fn carbon(tow: f32) -> Mat {
 /// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
 /// tile, R = cos·0.5+0.5 and G = sin·0.5+0.5 with the angle measured y-down: each flake's
 /// anisotropic lobe follows its fibre, so the rig's key picks which flakes glint; use it with the
-/// texture's unlit layout, not a baked sheen), `aniso` (that lobe's strength, default 0.85), and `origin_x` and `origin_y` (where the repeat starts, in object px, default 0: moves a landmark flake off a part).
+/// texture's unlit layout, not a baked sheen), `aniso` (that lobe's strength, default 0.85) and
+/// `origin_px` (where a tile starts, default [0, 0]).
 /// Without the file the
 /// Blender side falls back to the procedural twill of [`carbon`].
 #[must_use]
@@ -303,7 +304,7 @@ pub fn alcantara(color: [f32; 3]) -> Mat {
         .set("sheen", 1.0)
 }
 
-/// Matte rubber or plastic. Optional key `spec` (Principled's specular level, default 0.5):
+/// Matte rubber or plastic. Optional key `spec` (Principled's specular level; unset keeps Blender's 0.5):
 /// 0 for a light trap such as a shadow gap, which must not catch the key.
 #[must_use]
 pub fn matte(color: [f32; 3]) -> Mat {

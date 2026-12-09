@@ -55,10 +55,10 @@ const FROST_FIBRE_ROUGH: f32 = 0.9;
 /// 5.4, 0.38; 0.85 / 0.16 → 4.5, 0.19; 1.0 / 0.15 → 3.2, 0.13. The real matte cover reads 3.7
 /// and Asset check asked for 3.5 to 5 under the 0.20 cap.
 const FROST_FIBRE_LIGHT: f32 = 0.15;
-/// Where the forged texture's repeat starts on the plate (object px). At 0 the v3b layout put its
+/// Where the forged texture's tile starts on the plate (`mat::forged`'s `origin_px`, object px). At 0 the v3b layout put its
 /// largest flake (about 1300 px², one flat grey landmark) in the plate's top-right; here the
 /// largest flake inside the plate is about 660 px² (searched over the tile on a 16 px grid).
-const ORIGIN: [f32; 2] = [1856.0, 1920.0];
+const ORIGIN: [f32; 2] = [-1856.0, -1920.0];
 /// The edge kit's cross-section: px of gap and transparency outside the plate's edge, and of plate inside.
 pub const KIT_OUT: f32 = 16.0;
 /// Px of plate inside the edge in the edge and corner sprites.
@@ -179,8 +179,7 @@ fn carbon(c: Carbon<'_>, tile: f32, coat_rough: f32, name: &str) -> Mat {
     let frosted = coat_rough > GLOSS;
     let m = mat::forged(&c.texture.to_string_lossy(), tile)
         .rough(if frosted { c.look.frost } else { c.look.rough })
-        .set("origin_x", ORIGIN[0])
-        .set("origin_y", ORIGIN[1])
+        .set("origin_px", serde_json::json!(ORIGIN))
         .set("dark", c.look.dark)
         .set("light", if frosted { c.look.frost_light } else { c.look.light })
         .set("coat", 1.0)

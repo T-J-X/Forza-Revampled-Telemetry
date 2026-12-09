@@ -130,6 +130,7 @@ const SETS: &[&str] = &[
     "hopf_fibration",
     "hyperbolic_tiles",
     "faraday_mandala",
+    "twin_dial_charm",
 ];
 
 fn main() -> ExitCode {
@@ -418,7 +419,7 @@ mod tests {
             assert!(SETS.contains(&name.as_str()), "{name} has no asset-forge set");
             seen += 1;
         }
-        assert_eq!(seen, 73);
+        assert_eq!(seen, 74);
         // `sets::build` ignores an unknown name, so a set without its arm would build nothing.
         let arms = include_str!("sets/mod.rs");
         for set in SETS {

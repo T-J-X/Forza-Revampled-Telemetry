@@ -222,14 +222,15 @@ def mat_forged(d, tex):
     # a mirror clear coat on top, as on resin-cast forged composite.
     m, nt, bs = principled(d['name'])
     x, y, z, r, th = coords(nt)
-    # Where the texture's repeat starts (object px), so a part can keep a landmark flake off it.
-    x = M(nt, 'ADD', x, d.get('origin_x', 0.0))
-    y = M(nt, 'ADD', y, d.get('origin_y', 0.0))
     im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
     im.image = bpy.data.images.load(tex, check_existing=True)
     im.image.colorspace_settings.name = 'Non-Color'
     tile = d.get('tile_px', 512.0)
-    lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
+    # `origin_px`: where a tile starts in the part's own px, so a seam can be kept off a face.
+    ox, oy = d.get('origin_px', (0.0, 0.0))
+    u = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', x, ox), tile)
+    v = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', y, oy), tile)
+    lk(nt, vec3(nt, u, v, 0.0), im.inputs['Vector'])
     bw = node(nt, 'ShaderNodeRGBToBW')
     lk(nt, im.outputs['Color'], bw.inputs[0])
     lo, hi = d.get('dark', 0.006), d.get('light', 0.06)
@@ -258,7 +259,7 @@ def mat_forged(d, tex):
         di = node(nt, 'ShaderNodeTexImage', interpolation='Linear', extension='REPEAT')
         di.image = bpy.data.images.load(dtex, check_existing=True)
         di.image.colorspace_settings.name = 'Non-Color'
-        lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), di.inputs['Vector'])
+        lk(nt, vec3(nt, u, v, 0.0), di.inputs['Vector'])
         sc = node(nt, 'ShaderNodeSeparateColor')
         lk(nt, di.outputs['Color'], sc.inputs[0])
         dx = M(nt, 'MULTIPLY_ADD', sc.outputs[0], 2.0, -1.0)
@@ -295,8 +296,8 @@ def mat_dielectric(d):
     setin(bs, 'Base Color', d.get('color', (0.5, 0.5, 0.5)))
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Roughness', d.get('rough', 0.5))
-    # Specular level (Principled's 0.5 = F0 0.04); 0 for a light trap that must stay black.
-    setin(bs, 'Specular IOR Level', d.get('spec', 0.5))
+    if 'spec' in d:
+        setin(bs, 'Specular IOR Level', d['spec'])
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
