@@ -396,3 +396,9 @@ These replace the rows of section 12 they name.
 ### 12.6 Round 9 (orch-reviewers' round 8 re-check: 4, 2 and 3 yes)
 - MPH and the logo zone: `#7B7B7B` (luminance 0.198, under the 0.20 static cap), weight 600, size kept at 1.5x. Round 8 measured 2.6:1 and 3.0:1 at the gate at `#8A8A8A`.
 - Open for TJX: the static print rule for the passed shift-colour 7/8 (round 8: s02 7 at 2.2:1, 8 at 2.7:1; s03 8 at 1.4:1).
+
+### 12.7 Disk grain, first ComfyUI run (2026-12-09, local RTX 3070 Ti)
+`asset-forge --masters chrono_event_horizon build --set chrono_event_horizon` made both candidates (masters in `D:\FH6\dashes\chrono_event_horizon\masters\comfyui\`). Vetted at 1:1, both are rejected:
+- `disk_grain_a` (seed 190101): curling, vertical wisps and soft blobs, not lanes; the seam-repaint cross shows as a hard rectangle at the centre (tile seam score 28.3).
+- `disk_grain_b` (seed 190102): perspective rays fanning from a vanishing point, which draws a figure; the centre cross shows as hard-edged panels (seam score 13.4).
+- Decision: SDXL does not give a flat, horizontal, seamless lane texture from text alone. The disk grain is procedural instead (RESEARCH §11 item 4, the recommended route): `noise::fbm2` stretched along the orbit and sheared by Ω ∝ r^(−3/2) per annulus in the dash, with no baked texture. The recipe stays, as the record of this run; the Blender step for this dash is the reference plate of the lit disk only.
