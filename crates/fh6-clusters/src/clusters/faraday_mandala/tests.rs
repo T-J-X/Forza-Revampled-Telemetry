@@ -163,38 +163,54 @@ fn the_hood_layout_keeps_the_plate_inside_the_hood_envelope() {
     assert!(bottom <= 180.0, "bottom {bottom}");
 }
 
+/// The surface a gear change shows, as the complex factor every wave carries: its sign times
+/// e^(i slip). Its size is the waves' height share; a jump in it is a cut.
+fn surface(c: &GearChange) -> (f32, f32) {
+    let (s, co) = c.slip().sin_cos();
+    (c.sign() * co, c.sign() * s)
+}
+
+fn step_of(a: (f32, f32), b: (f32, f32)) -> f32 {
+    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+}
+
 #[test]
-fn a_gear_change_flips_through_flat_then_regrows_without_a_cut() {
+fn a_gear_change_slips_half_a_wave_then_regrows_without_a_cut() {
     let mut c = GearChange::new();
     let dt = 1.0 / 60.0;
     c.update(Gear::Forward(3), dt, true, false);
-    assert_eq!(c.sign(), 1.0);
+    assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
     assert!(c.still_radius(203.0).is_none());
     c.update(Gear::Forward(4), dt, false, false);
-    // The flip starts; the pattern is still whole (no regrowth yet), so nothing is cut.
-    assert!(c.sign() > 0.7 && c.still_radius(203.0).is_none());
-    let mut last = c.sign();
+    // The slip starts; the pattern is still whole (no regrowth yet), so nothing is cut.
+    assert!(c.slip() > 0.0 && c.still_radius(203.0).is_none());
+    let mut last = surface(&c);
     let mut regrew_at = None;
     for frame in 0..60 {
         c.update(Gear::Forward(4), dt, false, false);
-        let s = c.sign();
-        assert!((s - last).abs() < 0.7, "the sign jumps at frame {frame}");
-        last = s;
+        let now = surface(&c);
+        assert!(step_of(last, now) < 0.7, "the surface jumps at frame {frame}");
+        last = now;
         if regrew_at.is_none() && c.still_radius(203.0).is_some() {
             regrew_at = Some(frame);
-            // The regrowth starts at the flip's flat midpoint.
-            assert!(s.abs() < 0.45, "regrowth starts at sign {s}");
+            // The regrowth starts at the slip's midpoint, a quarter wave in.
+            assert!(
+                (c.slip() - 0.5 * PI).abs() < 0.7,
+                "regrowth starts at slip {}",
+                c.slip()
+            );
         }
     }
     assert!(regrew_at.is_some());
-    assert_eq!(c.sign(), -1.0);
+    assert_eq!((c.sign(), c.slip()), (-1.0, 0.0));
     assert!(!c.running());
 }
 
 #[test]
 fn the_dish_never_goes_dark_through_a_gear_change() {
-    // What the key lamp and the contours see is |sign| × the waved share of the dish: the v16
-    // render's upshift showed frames 43–46 flat when the regrowth started outside the rim.
+    // The v16 render showed frames 43–46 flat: the regrowth started outside the rim, and the flip
+    // scaled the waves' height through 0. Now the height stays whole (the phase slips) and the
+    // rim band stands from the regrowth's first frame.
     let mut c = GearChange::new();
     let dt = 1.0 / 60.0;
     let metal_r = 203.0;
@@ -202,7 +218,12 @@ fn the_dish_never_goes_dark_through_a_gear_change() {
     c.update(Gear::Forward(4), dt, false, false);
     let mut frames = 0;
     while c.running() && frames < 120 {
-        let shown = c.sign().abs() * c.waved_share(metal_r);
+        let (p, q) = surface(&c);
+        assert!(
+            ((p * p + q * q).sqrt() - 1.0).abs() < 1e-5,
+            "frame {frames}: the waves lose height"
+        );
+        let shown = c.waved_share(metal_r);
         assert!(shown >= 0.15, "frame {frames} after the change shows {shown}");
         c.update(Gear::Forward(4), dt, false, false);
         frames += 1;
@@ -240,15 +261,15 @@ fn a_resume_replays_no_gear_change() {
 }
 
 #[test]
-fn a_second_change_during_the_flip_does_not_jump_the_sign() {
+fn a_second_change_during_the_flip_does_not_jump_the_surface() {
     let mut c = GearChange::new();
     let dt = 1.0 / 60.0;
     c.update(Gear::Forward(3), dt, true, false);
     c.update(Gear::Forward(4), dt, false, false);
     c.update(Gear::Forward(4), dt, false, false);
-    let before = c.sign();
+    let before = surface(&c);
     c.update(Gear::Forward(5), dt, false, false);
-    assert!((c.sign() - before).abs() < 0.7);
+    assert!(step_of(before, surface(&c)) < 0.7);
 }
 
 #[test]
@@ -256,24 +277,27 @@ fn zero_dt_frames_do_not_restart_the_flip() {
     let mut c = GearChange::new();
     c.update(Gear::Forward(3), 1.0 / 60.0, true, false);
     c.update(Gear::Forward(4), 1.0 / 60.0, false, false);
-    let s = c.sign();
+    let s = surface(&c);
     for _ in 0..10 {
         c.update(Gear::Forward(4), 0.0, false, false);
     }
-    assert_eq!(c.sign(), s);
+    assert_eq!(surface(&c), s);
 }
 
 #[test]
-fn under_reduced_flash_the_flip_fades_and_keeps_its_sign() {
+fn under_reduced_flash_the_phase_does_not_slip_and_the_sign_holds() {
     let mut c = GearChange::new();
     let dt = 1.0 / 60.0;
     c.update(Gear::Forward(3), dt, true, true);
     c.update(Gear::Forward(4), dt, false, true);
+    let mut regrew = false;
     for _ in 0..60 {
         c.update(Gear::Forward(4), dt, false, true);
-        assert!(c.sign() >= 0.0);
+        assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
+        regrew |= c.still_radius(203.0).is_some();
     }
-    assert_eq!(c.sign(), 1.0);
+    assert!(regrew, "the regrowth still marks the change");
+    assert!(!c.running());
 }
 
 #[test]

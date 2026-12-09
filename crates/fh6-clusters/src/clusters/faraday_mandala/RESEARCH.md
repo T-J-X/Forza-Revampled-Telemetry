@@ -167,7 +167,7 @@ Pulses per crank revolution: cylinders ÷ 2 for a four-stroke, rotors for a Wank
 | 2-rotor Wankel | 2 | 900 | 9000 | 3.8 → 20.9 | 60.7 mm | 3.9 → 21.1 |
 | EV, 4 pole pairs (E1) | 4 | 300 | 16000 | 2.6 → 21.1 (frozen above 4580 rpm) | 25.9 mm | 1.1 → 21.1 |
 
-So a fixed 60 mm dish only works for a four-cylinder (and even then reaches 17.6 cells, not 21, on a 7,000 rpm engine), while M3 gives every engine the same climb from about 4 cells to 21.1 over its own range. Figure: a figure made in a cloud session, now lost (see "Figures" in §1).
+So a fixed 60 mm dish only works for a four-cylinder (and even then reaches 17.6 cells, not 21, on a 7,000 rpm engine), while M3 gives every engine the same climb from about 4 cells to 21.1 over its own range. Figure: a figure made in a cloud session, now lost (see "Figures" in §1). **Build departure (v16c, 2026-12-09):** the frame or two of flat mirror read as the dish going dark on every upshift (closing panels v15 and v16). The dash now slips every wave's phase by π over the same 80 ms: ζ → cos δ · P − sin δ · Q with δ = 0 → π, which ends at −P like the crossfade but keeps the slope's size through the quadrature pattern Q. A phase slip of a standing pattern is what a Faraday layer shows at a domain wall, so the inversion stays physical; the key light's change of flank still carries it.
 
 ### 4.2 The four review states (from `crates/fh6-clusters/src/review.rs`: max 8,700, idle 900; four cylinders, the fallback, since the golden packets carry 0)
 

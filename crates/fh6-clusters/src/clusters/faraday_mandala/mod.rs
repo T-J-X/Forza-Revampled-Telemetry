@@ -520,10 +520,11 @@ impl FaradayMandala {
         let armed = shown.sqrt() * if self.at_shift() { SHIFT_KEY } else { 1.0 } * (1.0 - SQUARE_KEY_CUT * squares);
         metal.light = [op.key_irradiance * KEY_SHARE * armed; 3];
         // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
-        // and the band mix, the sign from the gear change's flip, the phases from the limiter
+        // and the band mix, the sign and a phase slip from the gear change's flip, the phases from the limiter
         // plus a fixed shift of the pattern's centre off the dish's.
         const { assert!(physics::WAVES <= fh6_kit::MAX_STANDING_WAVES) };
         let amp = physics::amplitude(self.tilt, self.k, self.mix) * sign;
+        let slip = self.change.slip();
         let mut waves = StandingWaves::new(g.dish, self.k);
         for (i, share) in self.mix.amplitudes().into_iter().enumerate() {
             let (s, c) = physics::direction(i).sin_cos();
@@ -531,7 +532,7 @@ impl FaradayMandala {
             waves.push(PlaneWave {
                 direction,
                 amplitude: amp * share,
-                phase: (self.phases[i] - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
+                phase: (self.phases[i] + slip - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
             });
         }
         // The still zone round the gear: the metal lies flat there, so no contour crosses the
@@ -607,10 +608,10 @@ impl Cluster for FaradayMandala {
         self.lights.update(&sig, &self.palette, t, dt, self.calm);
         self.cue.update(over, 0.25, dt);
 
-        // The gear and its change. A new gear starts the flip (G1): the old pattern fades through a
-        // flat mirror into its negative; at the flip's flat midpoint the new pattern starts to
-        // regrow from the rim (G2). A change while the flip runs lets it run on (the shown sign
-        // never jumps) and re-arms the regrowth. On a resume the gear snaps and nothing replays.
+        // The gear and its change. A new gear starts the flip (G1): every wave slips half a wave,
+        // so the old pattern turns into its negative at full height; at the slip's midpoint the new
+        // pattern starts to regrow from the rim (G2). A change while the flip runs lets it run on
+        // (the shown phase never jumps) and re-arms the regrowth. On a resume the gear snaps and nothing replays.
         if resume {
             self.gear.snap(sig.gear);
         }
@@ -1041,11 +1042,13 @@ impl FaradayMandala {
     }
 }
 
-/// The surface's answer to a gear change. A new gear starts the flip (G1): the old pattern fades
-/// through a flat mirror into its negative over `FLIP_S`. At the flip's flat midpoint the new
-/// pattern starts to regrow from the rim (G2) over `REGROW_S`, so nothing is ever cut. A change
-/// while the flip runs lets it run on (the shown sign never jumps) and re-arms the regrowth. Under
-/// reduced flash the flip fades to flat and back without inverting. A resume (the first frame, or
+/// The surface's answer to a gear change. A new gear starts the flip (G1): every wave's phase slips
+/// by half a wave over `FLIP_S`, so the old pattern turns into its negative through its quadrature
+/// and keeps its height the whole way (v16c: scaling the height through 0 left the dish a flat black
+/// mirror on frames 43–44 of the review upshift). At the slip's midpoint the new pattern starts to
+/// regrow from the rim (G2) over `REGROW_S`, so nothing is ever cut. A change while the flip runs
+/// lets it run on (the shown phase never jumps) and re-arms the regrowth. Under reduced flash the
+/// phase does not slip; the regrowth alone marks the change. A resume (the first frame, or
 /// a frame after a gap) cancels both, so closing the OSD or showing the dash again replays nothing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct GearChange {
@@ -1097,14 +1100,18 @@ impl GearChange {
         self.regrow.update(dt);
     }
 
-    /// The sign of the surface: the flip eases from `from` through 0 to its negative (under
-    /// reduced flash, through 0 and back).
+    /// The sign of the surface (±1): it turns over when the slip ends, where a slip of π gives the
+    /// same surface, so the shown pattern never jumps.
     fn sign(&self) -> f32 {
-        if self.flip.running() {
-            let c = (PI * self.flip.progress()).cos();
-            self.from * if self.calm { c.abs() } else { c }
+        self.from
+    }
+
+    /// The phase slip (rad) every wave carries: 0 to π over the flip, 0 under reduced flash.
+    fn slip(&self) -> f32 {
+        if self.flip.running() && !self.calm {
+            PI * self.flip.progress()
         } else {
-            self.from
+            0.0
         }
     }
 
