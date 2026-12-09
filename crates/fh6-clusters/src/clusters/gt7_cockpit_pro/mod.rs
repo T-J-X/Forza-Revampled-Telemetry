@@ -21,21 +21,22 @@
 //! | Speed · gear | the tabular speed right-aligned to a divider on the centre line, the gear right of it | speed cap 79 ending at x 658; divider x 719; gear cap 120 from x 780 | 2 · 1 |
 //! | Unit | `mph` / `km/h` under the speed | cap 24 at y 266 | 5 |
 //! | Suggested gear | `Gt7HoodPro`'s red key tile naming the next gear at the shift point | 94 × 86 round (1032, 221) | 1 |
-//! | Pod | GT7's trapezoid behind the readout, an outline only | 330..1110 × 150..300 | 5 |
+//! | Pod | GT7's trapezoid behind the readout: the plate's frosted Liquid Glass over forged carbon (TJX, 2026-12-09) | 330..1110 × 150..300 | 5 |
 //! | Pedals | brake (left) and throttle (right) fills in the plate's slots, labels under them | 24 × 98 at x 218 and 1198, y 240 | 4 |
 //! | G puck | the felt-force dot in the 1 g dish, the 0.5 g ring and axes; the total G beside it | (170, 440), r 64 | 4 |
 //! | SLIDE lamp | amber ring and letters while the body slips | (1150, 440), r 32 | 4 |
 //! | Power | the engine's power in the user's unit | right edge 1380, y 440 | 4 |
 //! | Timer | the last finished 0–60 / 0–100 run (free roam; shy until one finishes) | (720, 367) | 5 |
-//! | Logo zone | the car's logo, its brand or the custom name | 240 × 48 round (720, 504) | 5 |
+//! | Logo zone | the car's logo, its brand or the custom name | 240 × 56 round (720, 504) | 5 |
 //!
 //! Signature moments:
 //! - **The rev arch is the shift light** (`REV-LIMITER-SPEC.md`: GT7's own light bar, done
 //!   better, never a row of lamps it lacks). The arch's LEDs fill in ink with the rpm, the whole
 //!   arch being the car's limiter, and the marker shows the live shift point. From GT7's warning
 //!   stage (93% of the shift point, `MinAlertRPM`) the whole lit run turns the `warning` red at
-//!   once, as GT7's strip does. At the shift point the run holds steady at full red with hot
-//!   cores (the brightest it shows) and the red tile pops up naming the next gear. Only on the
+//!   once (a departure: GT7's strip is dark until its alert and fills red from the left, `RESEARCH.md`
+//!   §1.3 D7), and its LEDs take a warm core, so the stage reads by brightness as well as hue. At
+//!   the shift point the run holds steady at full red with hotter cores (the brightest it shows) and the red tile pops up naming the next gear. Only on the
 //!   limiter does the full arch strobe at 10 Hz on its own clock (lit first, a fifth of the light
 //!   kept in the dark phase, the halo steady); reduced flash turns it into the 2 Hz breath.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear the tile brightens
@@ -73,29 +74,39 @@ use hardware::Sprites;
 const MICHROMA_TRACKING: f32 = 0.36;
 /// The kit's tabular cell (em).
 const TABULAR_CELL_EM: f32 = 0.6;
-/// The lit run in ink (board r10: ink at 52%, the head at 70%, as encoded alpha over black):
-/// the share of the ink's light.
-const RUN_LIGHT: f32 = 0.21;
-const HEAD_LIGHT: f32 = 0.41;
-/// The alert run: the `warning` red at this share, the head at full (`Gt7HoodPro`).
-const ALERT_BODY: f32 = 0.78;
+/// The lit run in ink: the share of the ink's light. At 0.21 (board r10's 52% as encoded alpha)
+/// the cruise run read 2.4 to 2.9:1 at the blur gate, under the 3:1 a graphic needs and under
+/// the logo (panel, HMI/UX); at 0.28 it measured 2.8:1 over the cockpit; at 0.32 it clears 3:1
+/// and stays under the warning stage's light at the gate (0.16 against 0.21).
+const RUN_LIGHT: f32 = 0.32;
+const HEAD_LIGHT: f32 = 0.5;
+/// The alert run: the `warning` red at full, the head too, with a warm core (below).
+const ALERT_BODY: f32 = 1.0;
 /// A lit LED's light inside its lens (radial, tangential inset): the plate's smoked lens keeps
 /// its bevelled rim round the light, so a lit cell reads as an LED behind a lens and not as a
 /// painted bar over it (AHP4: the full-size fill hid the lens rim).
 const LIT_INSET: [f32; 2] = [2.0, 1.0];
-/// A lit LED's hot core in the alert: its inset (radial, tangential) and its share of the ink.
-const CORE_INSET: [f32; 2] = [4.0, 1.5];
-const CORE_LIGHT: f32 = 0.9;
+/// A lit LED's core in the alert: its inset (radial, tangential), and how far it lifts the red
+/// toward the ink: a warm core in the warning stage (so the stage is brighter than the ink run in
+/// the luminance view, DGM8), a hot one from the shift point. An ink core at 0.9 left half a
+/// pixel of red each side, so the shift run read white with a red fringe (panel, HMI/UX and the
+/// design director); the core now keeps 1.5 px of red each side and stays red-hot.
+const CORE_INSET: [f32; 2] = [5.0, 2.5];
+const CORE_WARM: f32 = 0.25;
+const CORE_HOT: f32 = 0.45;
 /// The alert run's own bloom (the warning red is under the tokens' threshold).
 const ALERT_BLOOM: Bloom = Bloom {
     threshold: 0.2,
     intensity: 0.3,
 };
-/// A falling run releases within this time (a rising one attacks on the same frame).
-const RELEASE_S: f32 = 0.05;
-/// The run counts as fallen once under this many ticks: a full 95-tick run falls to it in
-/// `RELEASE_S`, its time constant set from the ratio.
-const RELEASE_FLOOR: f32 = 0.4;
+/// A gap in updates at least this long (s) ends in a snapped frame: the car's state is taken as
+/// it is, so a re-show after the OSD or a pause does not replay a gear change or the tile's
+/// hand-off. The host caps `dt` at 0.1 s (`fh6-app` `MAX_DT`), so this stays under it
+/// (`BoschDdu`'s rule).
+const RESUME_DT: f32 = 0.09;
+/// The total G readout waits for this change (centi-g), so on the limiter, where the G falls
+/// every frame, its digits step at most every few frames and do not flicker (DGM6).
+const G_HOLD: f32 = 4.0;
 /// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
 const STROBE_LEAD: f32 = 1e-4;
 const STROBE_FLOOR: f32 = 0.2;
@@ -104,13 +115,13 @@ const STATIC_LUMA: f32 = 0.19;
 /// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
 const RIM_LIGHT: f32 = 0.15;
 const MARKER_LIGHT: f32 = 0.17;
-/// The pod's outline (board: ink at 12%) and the G puck's rings and axes.
-const POD_LIGHT: f32 = 0.012;
+/// The G puck's rings and axes.
 const PUCK_RING_LIGHT: f32 = 0.02;
 const PUCK_AXIS_LIGHT: f32 = 0.006;
-/// The pedal fills and the side readouts (board: ink at 60% and 85%).
+/// The pedal fills and the side readouts (board: ink at 60% and 85%). The side readouts are
+/// live data: at 0.69 the g readout measured 4.4:1 at the blur gate in drift braking, so 0.8.
 const PEDAL_LIGHT: f32 = 0.32;
-const SIDE_LIGHT: f32 = 0.69;
+const SIDE_LIGHT: f32 = 0.8;
 /// The steering dot's travel per unit of steer (−127 .. 127) and its smoothing.
 const STEER_FULL: f32 = 127.0;
 const STEER_TAU: f32 = 0.03;
@@ -118,6 +129,8 @@ const STEER_TAU: f32 = 0.03;
 const SLIDE_ON_DEG: f32 = 8.0;
 const SLIDE_OFF_DEG: f32 = 5.0;
 const SLIDE_MIN_MS: f32 = 8.0;
+/// The lamp's legend at rest: a dead-front ghost (relative luminance about 0.03).
+const DEAD_FRONT: f32 = 0.035;
 /// The tile names the next gear up to this one.
 const TOP_GEAR: u8 = 10;
 /// The hand-over: the tile folds in 100 ms, fades in 10 ms when the revs drop, pops 8% larger
@@ -208,13 +221,9 @@ impl RevArch {
         } else {
             lit_count(rpm, max, ticks) as f32
         };
-        if fresh || self.target >= self.lit {
-            self.lit = self.target;
-        } else {
-            let tau = RELEASE_S / (ticks.max(1) as f32 / RELEASE_FLOOR).ln().max(1.0);
-            let k = 1.0 - (-dt / tau).exp();
-            self.lit += (self.target - self.lit) * k;
-        }
+        // The run follows the data on its frame, up and down (closing line 7: no smoothing of
+        // our own; a falling run released over 3 frames before).
+        self.lit = self.target;
         self.since = match (self.limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
@@ -421,6 +430,8 @@ pub struct Gt7CockpitPro {
     g: GBall,
     power: Hysteresis,
     power_shown: i64,
+    g_hold: Hysteresis,
+    g_shown: i64,
     slide: bool,
     tile: Tile,
     timer: RunTimer,
@@ -467,6 +478,8 @@ impl Gt7CockpitPro {
             g: GBall::new(t),
             power: Hysteresis::new(0.0, POWER_HOLD),
             power_shown: 0,
+            g_hold: Hysteresis::new(0.0, G_HOLD),
+            g_shown: 0,
             slide: false,
             tile: Tile::new(t),
             timer: RunTimer::default(),
@@ -502,7 +515,7 @@ impl Cluster for Gt7CockpitPro {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        let fresh = self.fresh;
+        let fresh = self.fresh || dt >= RESUME_DT;
 
         self.rev.update(&sig, input.palette, self.hyst, ARCH.ticks, dt, fresh);
         if fresh {
@@ -524,6 +537,11 @@ impl Cluster for Gt7CockpitPro {
             self.steer.update(self.steer_target, dt);
         }
         self.g.update(&sig, if fresh { 1.0 } else { dt });
+        let total = self.g.total_centi_g() as f32;
+        if fresh {
+            self.g_hold = Hysteresis::new(total, G_HOLD);
+        }
+        self.g_shown = self.g_hold.update(total);
 
         let watts = finite(input.telemetry.power_watts).max(0.0);
         let shown_power = match sig.power_unit {
@@ -622,25 +640,10 @@ impl Gt7CockpitPro {
         }
         if let Some(f) = self.rev.mark {
             let m = marker_points(f);
-            p.fill(
-                &Shape::Polyline {
-                    points: &m,
-                    width: 0.0,
-                    closed: true,
-                },
-                static_ink(ink.intensity(MARKER_LIGHT)),
-            );
+            p.fill(&Shape::Polygon { points: &m }, static_ink(ink.intensity(MARKER_LIGHT)));
         }
-        let pod = geom::POD.map(b);
-        p.stroke(
-            &Shape::Polyline {
-                points: &pod,
-                width: 0.0,
-                closed: true,
-            },
-            ink.intensity(POD_LIGHT),
-            Stroke::rim_px(1.0),
-        );
+        // The pod draws no outline of its own: the plate's frosted glass edge is its rim (a
+        // uniform 1 px vector line read as a painted keyline, not glass; panel).
     }
 
     /// The lit LEDs over the plate's lenses: one ring for the body and one for the head, with
@@ -663,7 +666,14 @@ impl Gt7CockpitPro {
                 }
             }
         };
-        let core = self.rev.over.then(|| pal.roles.ink.intensity(CORE_LIGHT * level));
+        // The core shows in the warning stage and from the shift point; in the strobe's dark
+        // phase it drops, so the dark phase is a dim red lens and not a grey run.
+        let red = pal.roles.warning;
+        let core = if self.rev.over {
+            (level > STROBE_FLOOR).then(|| red.lerp(pal.roles.ink, CORE_HOT).intensity(level))
+        } else {
+            Some(red.lerp(pal.roles.ink, CORE_WARM))
+        };
         if !self.rev.alert {
             draw(p, body, head, None);
             return;
@@ -738,12 +748,13 @@ impl Gt7CockpitPro {
             .align(Align::Left, VAlign::CapMiddle);
         let style = plain.tabular();
         let pos = b([geom::G_TEXT_LEFT, geom::SIDE_Y]);
-        let set = draw_fixed(p, pos, self.g.total_centi_g().clamp(0, 999), 2, &style);
+        let set = draw_fixed(p, pos, self.g_shown.clamp(0, 999), 2, &style);
         let unit = plain.paint(static_ink(pal.roles.ink));
         p.text(vec2(set.max.x + geom::SIDE_CAP * 0.3, pos.y), "g", &unit);
     }
 
-    /// The SLIDE lamp: grey letters at rest, an amber ring and letters while the body slips.
+    /// The SLIDE lamp: a dead-front legend at rest (a ghost of the letters, so the dome does not
+    /// read as a lit push button), an amber ring and letters while the body slips.
     fn draw_lamp(&self, p: &mut Painter<'_>, pal: &Palette) {
         let c = b(geom::LAMP_C);
         let color = if self.slide {
@@ -754,7 +765,7 @@ impl Gt7CockpitPro {
             );
             pal.roles.caution
         } else {
-            static_ink(pal.roles.ink)
+            pal.roles.ink.intensity(DEAD_FRONT)
         };
         let style = TextStyle::new(self.faces.label, geom::LAMP_CAP)
             .paint(color)
@@ -863,6 +874,8 @@ impl Gt7CockpitPro {
         let center = b([geom::GEAR_LEFT, geom::GEAR_TOP]) + vec2(width * 0.5, geom::GEAR_CAP * 0.5);
         let at = vec2(-width * 0.5, -style.cap * 0.5);
         p.scoped(|p| {
+            // The new gear rises inside the pod, never onto the black under it (frames 42-43).
+            p.clip(br(geom::POD_BOUNDS), 0.0);
             p.translate(center + vec2(0.0, dy));
             p.scale(scale);
             let key = style.paint(black);
@@ -929,7 +942,14 @@ impl Gt7CockpitPro {
                 if width > room && width.is_finite() {
                     style.cap = geom::TILE_CAP * room / width;
                 }
-                p.text(vec2(c.x, c.y + geom::TILE_DIGIT_DY), label, &style);
+                // The digit keeps the readout's black keyline over the red face (2.0:1 at the
+                // gate without it; panel, HMI/UX).
+                let at = vec2(c.x, c.y + geom::TILE_DIGIT_DY);
+                let key = style.paint(pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
+                keyline(p, |p, d| {
+                    p.text(at + d, label, &key);
+                });
+                p.text(at, label, &style);
             });
         });
     }
@@ -970,13 +990,9 @@ fn cells(value: i64) -> u8 {
     }
 }
 
-/// `v`, or 0 when it is not a number.
+/// `v`, or 0 when it is not a number, counted as a repair for the dash gates' G5.
 fn finite(v: f32) -> f32 {
-    if v.is_finite() {
-        v
-    } else {
-        0.0
-    }
+    fh6_kit::math::finite_or(v, 0.0)
 }
 
 /// LEDs lit for `rpm`: n = round(N × rpm ÷ max_rpm), the hood dash's rule: the whole arch is
@@ -1023,8 +1039,9 @@ fn static_ink(ink: Color) -> Color {
 
 /// Torque from power and rpm (N·m): P × 60 / (2π × rpm), 0 below 1 rpm. `RESEARCH.md` §4's
 /// fallback, kept for the power / torque pair at the right foot when torque is verified.
+#[cfg(test)]
 #[must_use]
-pub fn torque_nm(power_w: f32, rpm: f32) -> f32 {
+fn torque_nm(power_w: f32, rpm: f32) -> f32 {
     let rpm = finite(rpm);
     if rpm < 1.0 {
         return 0.0;
@@ -1033,8 +1050,9 @@ pub fn torque_nm(power_w: f32, rpm: f32) -> f32 {
 }
 
 /// Body slip β (degrees) from the car's lateral and forward velocity: atan2(v_x, v_z).
+#[cfg(test)]
 #[must_use]
-pub fn body_slip_deg(v_x: f32, v_z: f32) -> f32 {
+fn body_slip_deg(v_x: f32, v_z: f32) -> f32 {
     finite(v_x).atan2(finite(v_z)).to_degrees()
 }
 

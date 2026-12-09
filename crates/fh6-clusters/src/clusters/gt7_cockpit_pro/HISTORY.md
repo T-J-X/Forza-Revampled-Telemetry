@@ -152,3 +152,25 @@ The Project Lead: "Do the fix, don't report it as a gap", since no dash merges w
   - v8d: no coat on the carbon and a 2.2 contrast curve on the flakes.
   - v8e: Tools · Blender's resin and edge fix, curve 3.0. One key passed and two missed by about 1%.
   - v8f: curve 4.0. The first v8f run came back byte-identical, because the plate's render cache keys on the scene, not on the texture's content. The curve is now in the texture's file name.
+  - v8f passed on all three keys. Asset check 4 said yes (Check 9). Committed in `61639a93`, then `origin/main` was merged in as `fc75342c`.
+
+### 2026-12-09 · The six-lead panel, and v9/v10 with its confirmed fixes
+- **The panel.** All six seats and the checker ran once on the v8f build. Their findings and the checker's verdicts are in `HANDOVER.md` "Review panel".
+- **Code fixes:**
+  - **Alert LEDs.** They are red with a warm core at the warning stage and a hot core at the shift point and on the limiter. The flat pink read as "not red" (D7).
+  - **The cruise run.** Lit at 0.28, about 3:1, so the warning stage at full red is plainly brighter than the run. Its head is at 0.5.
+  - **Shapes.** The shift marker and the fallback pod are real filled polygons (they were hairline strokes). The pod's vector keyline is gone.
+  - **Gear.** It is clipped to the pod.
+  - **Tile digit.** It has the black keyline.
+  - **Re-show.** A gap of 0.09 s or more snaps the state, so a re-show does not replay a gear hand-off.
+  - **The run.** It follows the data on its frame both ways; the release smoothing is gone (line 7).
+  - **The g readout.** It waits for a 4 centi-g change.
+  - **The SLIDE legend.** It is dead-front at rest.
+  - **The logo zone.** 240 × 56.
+- **Plate changes:**
+  - **The dish.** Satin (roughness 0.28) instead of the flat piano-black wedge.
+  - **The plinth.** It runs under the lip, so the lip's ends no longer sit on black.
+  - **The pod glass.** A 2.5 px rounded edge.
+  - **The pod's top corners.** Moved in to x 420 / 1020, so they clear the arch rim by about 40 px. Before, they came within 3 to 9 px.
+- **Provenance, set straight.** The pod's carbon is the scrim's v3b: CPU procedural, `fc3.py`, seed 93001, by Tools · ComfyUI, with no SDXL. It is reused on the Project Lead's direction, because four SDXL/ComfyUI rounds failed A4/A11. Closing lines 30 and 32 now say no, with that reason. Copies are in `masters\forged_carbon_scrim_v3b\`.
+- **Board r13.** It shows all of this: the forged-carbon pod, the red cores, the 0.28 run, the dead-front SLIDE and the moved corners (`boards\r13_*.png`).

@@ -4,12 +4,13 @@
 //! widened to 9 px at r6 and the 14 px static rim of r10) in the same materials as `Gt7HoodPro`'s plate, so the two
 //! views read as one instrument.
 //!
-//! Order (ComfyUI first, Blender last):
-//! - **Forged carbon (computed layout, then ComfyUI, SDXL + 4x-UltraSharp):** the dash's own
-//!   flake layout (small chopped tows at random angles, toned by fibre angle), restyled by SDXL
-//!   img2img under ControlNet canny and mixed back over the sharp flakes into a seamless 4096 px
-//!   forged carbon. It is the face of GT7's trapezoid pod behind the speed and the gear
-//!   (`RESEARCH.md` K5 and D6), in `mat::forged` under frosted Liquid Glass (TJX).
+//! Order (texture first, Blender last):
+//! - **Forged carbon (computed, CPU procedural):** the scrim blanking plate's shared tile v3b
+//!   (Tools · ComfyUI's `fc3.py`, seed 93001, no SDXL), its layout and fibre-direction map. The
+//!   Project Lead directed this reuse (2026-12-09) after four SDXL and ComfyUI rounds failed the
+//!   asset check against a real forged-composite cover (A4, A11). It is the face of GT7's
+//!   trapezoid pod behind the speed and the gear (`RESEARCH.md` K5 and D6), in `mat::forged`
+//!   under frosted Liquid Glass (TJX).
 //! - **The hardware plate (Blender, Cycles):** every static part in one plate registered to the
 //!   cockpit envelope (local px round the anchor (1920, 1835)): the pod (frosted Liquid Glass over forged carbon), the
 //!   arch's black-glass carrier on
@@ -63,6 +64,10 @@ const CARRIER_PAD: f32 = 5.0;
 const PLINTH: f32 = 4.0;
 /// Heights and rounded edges (px), as `Gt7HoodPro`'s bar.
 const PLINTH_H: f32 = 4.0;
+/// The plinth reaches in under the rim lip with this margin, so the lip lies inlaid on the black
+/// chrome and its round ends finish on the plinth, not past it (panel: AHP12, the lip's ends stood
+/// proud of the carrier at both feet).
+const PLINTH_UNDER_RIM: f32 = 2.0;
 const PLINTH_BEVEL: f32 = 3.5;
 const CARRIER_H: f32 = 8.0;
 const CARRIER_BEVEL: f32 = 6.0;
@@ -113,6 +118,16 @@ const PUCK_R: [f32; 2] = [64.0, 68.0];
 const DISH_RIM_Z: f32 = 14.0;
 const DISH_SAG: f32 = 14.0;
 const DISH_STEPS: usize = 64;
+/// The dish's glass: black glass with a satin top. At the library's mirror (coat roughness 0)
+/// each of the studio's softboxes showed as a hard-edged white plateau that moved far between the
+/// three keys, so the cross-fade showed two copies (panel: L3, M7, OOP3); a satin top turns them
+/// into soft gradients that move less. Satin alone still clipped the key's spot at 1.0 (disc
+/// p95 0.30 to 0.48 against the 0.20 cap; asset check 4, Check 10), from two lobes: the coat
+/// and the glass under it. So the dish is anti-reflection-coated black glass: no coat, and the
+/// specular level at [`DISH_SPEC`] (Principled's 0.5 is plain glass, F0 0.04; 0.25 is F0 about
+/// 0.02, an AR-coated display cover).
+const DISH_ROUGH: f32 = 0.28;
+const DISH_SPEC: f32 = 0.25;
 const PUCK_RING_H: f32 = 16.0;
 
 /// The SLIDE lamp (board: diameter 64 at (1150, 440)): centre, the lens radius and the ring's
@@ -122,8 +137,8 @@ const LAMP_R: [f32; 2] = [32.0, 36.0];
 /// GT7's trapezoid pod (`geom::POD`, envelope px, less the envelope's (720, 320) centre): the
 /// forged-carbon face behind the speed, the divider and the gear.
 const POD: [[f32; 2]; 8] = [
-    [-340.0, -170.0],
-    [340.0, -170.0],
+    [-300.0, -170.0],
+    [300.0, -170.0],
     [390.0, -120.0],
     [390.0, -60.0],
     [330.0, -20.0],
@@ -141,22 +156,23 @@ const POD_BEVEL: f32 = 1.0;
 /// p5 0.030), mostly the rough top spreading the studio's side lights into a veil. So the slab is
 /// thinner and less rough, the carbon under it loses its own hazy coat, and the chips reach 0.30
 /// under a deeper smoke: the flake edges read through the frost at about the same median.
-const GLASS_H: f32 = 4.0;
-/// See [`GLASS_H`].
-const GLASS_BEVEL: f32 = 3.5;
+const GLASS_H: f32 = 5.0;
+/// See [`GLASS_H`]: a flat top and a rounded edge, so the key catches the edge on its side and the
+/// far edge falls dark (panel: at 3.5 px of bevel on a 4 px slab the edge read as a uniform line).
+const GLASS_BEVEL: f32 = 2.5;
 /// See [`GLASS_H`].
 const GLASS_FROST: f32 = 0.15;
 /// See [`GLASS_H`].
 const GLASS_TINT: [f32; 3] = [0.45, 0.465, 0.495];
 
-/// The pod's forged carbon: the scrim blanking plate's hero tile (Tools · ComfyUI, 2026-12-09),
-/// reused as the asset check asked. Its own tries went: a free SDXL txt2img (cracked stone, then
+/// The pod's forged carbon: the scrim blanking plate's shared tile (Tools · ComfyUI, 2026-12-09),
+/// reused as the Project Lead directed. Its own tries went: a free SDXL txt2img (cracked stone, then
 /// swirled silk); the pre-build kit's marble layout restyled by SDXL (large, soft flakes swept
 /// one way, flat grey, against a real forged-composite cover, A4); this dash's own straight tows
 /// (planks with even stripes, A11; no flake flashing silver, A4). The scrim's v3 tile clears A4 and
 /// A11 at tile level: about 60,000 broken-polygon flakes of log-normal length (median 70 px,
-/// 14 to 300), bent fibre, frayed ends, restyled by SDXL img2img at native 4096 over wrap-around
-/// 1024 px tiles (no upscale softness), then each flake's sheen baked from its fibre angle
+/// 14 to 300), bent fibre, frayed ends, drawn on the CPU (`fc3.py`, seed 93001, no SDXL;
+/// seamless by construction), then each flake's sheen baked from its fibre angle
 /// ((cos²)^7 against a 30° key), with 15% of the area at or above half its p99, as the real
 /// cover. A sheen baked into the colour goes flat under one key in Blender (Tools · Blender
 /// measured 0.028 to 0.041 everywhere), so the pod takes the route that reads: v3b's layout (the
@@ -221,7 +237,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    // 1. ComfyUI: the forged carbon of the pod face, the scrim's hero tile (see [`SCRIM_CARBON`]).
+    // 1. The forged carbon of the pod face: the scrim's shared tile (see [`SCRIM_CARBON`]).
     let tex_dir = scratch.join("textures");
     std::fs::create_dir_all(&tex_dir).map_err(|e| io_err(&tex_dir, e))?;
     let shared = |rel: &str| {
@@ -253,14 +269,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::save_png(&curved, &carbon, true, true)?;
     masters.push((
         source.clone(),
-        "forged carbon (the scrim's ComfyUI hero tile v3b layout, seamless 4096 px): the pod face's colour".into(),
+        "forged carbon (the scrim's shared tile v3b layout, CPU procedural `fc3.py` seed 93001, seamless 4096 px): the pod face's colour".into(),
     ));
     masters.push((
         direction.clone(),
         "forged carbon fibre direction (the scrim's v3b, seamless 4096 px): each flake's anisotropic lobe".into(),
     ));
     rows.push(format!(
-        "| (no runtime file: rendered into `plate_*.png`) | seamless forged-carbon texture | {s}x{s} | master | comfyui (Tools · ComfyUI's scrim forged carbon v3b layout and direction map, shared: broken-polygon flakes, SDXL img2img at native 4096; `D:\\FH6\\{SCRIM_CARBON}` and `{SCRIM_DIRECTION}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | GT7's pod face behind the readout: levels stretched to the {p0}..{p1} percentiles, one repeat per {CARBON_TILE} px (wider than the pod, which sees it from 620 to 1400 px across), `mat::forged` with each flake's anisotropic lobe from the direction map ({FIBRE_ANISO}), under frosted Liquid Glass (TJX). Master `{file}` |",
+        "| (no runtime file: rendered into `plate_*.png`) | seamless forged-carbon texture | {s}x{s} | master | computed (the scrim's shared forged carbon v3b layout and direction map, by Tools · ComfyUI: CPU procedural, `fc3.py` seed 93001, no SDXL, broken-polygon flakes, seamless by construction; reused on the Project Lead's direction; `D:\\FH6\\{SCRIM_CARBON}` and `{SCRIM_DIRECTION}`) | MIT (project) | GT7's pod face behind the readout: levels stretched to the {p0}..{p1} percentiles, one repeat per {CARBON_TILE} px (wider than the pod, which sees it from 620 to 1400 px across), `mat::forged` with each flake's anisotropic lobe from the direction map ({FIBRE_ANISO}), under frosted Liquid Glass (TJX). Master `{file}` |",
         s = CARBON_SIZE,
         p0 = STRETCH[0],
         p1 = STRETCH[1],
@@ -382,7 +398,7 @@ fn plate(carbon: &Path, direction: &Path) -> Scene {
 
     // GT7's pod: frosted Liquid Glass over a forged-carbon face behind the readout (the cluster keeps its 1 px keyline).
     // `mat::forged`: the texture's luminance drives the colour between two dark levels, the
-    // fibre sparkle and the bump, under a frosted clear coat.
+    // fibre sparkle and the bump, with no coat of its own (the frost is the glass slab).
     let carbon_mat = mat::forged(&carbon.to_string_lossy(), CARBON_TILE)
         .named("gt_forged_carbon_pod")
         .set("coat", POD_COAT)
@@ -416,9 +432,18 @@ fn plate(carbon: &Path, direction: &Path) -> Scene {
     let mid_r = ARCH_R - TICK_LEN * 0.5;
     let carrier_w = TICK_LEN + 2.0 * CARRIER_PAD;
     let (a0, a1) = (270.0 - HALF_DEG - CARRIER_OVER_DEG, 270.0 + HALF_DEG + CARRIER_OVER_DEG);
+    let plinth_out = mid_r + carrier_w * 0.5 + PLINTH;
+    let plinth_in = RIM_R - RIM_W * 0.5 - PLINTH_UNDER_RIM;
     s.add(Part::extrude(
         "arch_plinth",
-        arc_band(ARCH_C, mid_r, carrier_w + 2.0 * PLINTH, a0, a1, 192),
+        arc_band(
+            ARCH_C,
+            (plinth_out + plinth_in) * 0.5,
+            plinth_out - plinth_in,
+            a0,
+            a1,
+            192,
+        ),
         0.0,
         PLINTH_H,
         PLINTH_BEVEL,
@@ -521,7 +546,11 @@ fn plate(carbon: &Path, direction: &Path) -> Scene {
         PUCK_C,
         0.0,
         dish_profile(),
-        vec![black_glass()],
+        vec![mat::piano_black()
+            .set("coat", 0.0)
+            .set("spec", DISH_SPEC)
+            .rough(DISH_ROUGH)
+            .named("gt_satin_ar_black_glass")],
     ));
     s.add(Part::ring(
         "puck_ring",

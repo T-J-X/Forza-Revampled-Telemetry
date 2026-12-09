@@ -110,10 +110,13 @@ pub const DOT_Y: f32 = 24.0;
 pub const DOT_R: f32 = 7.0;
 pub const DOT_TRAVEL: f32 = 193.0;
 
-/// GT7's trapezoid pod behind the readout (its outline only).
+/// GT7's trapezoid pod behind the readout: the plate's frosted glass over forged carbon (the
+/// cluster draws only its 1 px keyline).
+/// The top chamfers start 90 px in, so the top corners clear the arch rim above them by about
+/// 40 px (they came within 3 to 9 px at x 380 and 1060; panel, the design director).
 pub const POD: [[f32; 2]; 8] = [
-    [380.0, 150.0],
-    [1060.0, 150.0],
+    [420.0, 150.0],
+    [1020.0, 150.0],
     [1110.0, 200.0],
     [1110.0, 260.0],
     [1050.0, 300.0],
@@ -121,6 +124,8 @@ pub const POD: [[f32; 2]; 8] = [
     [330.0, 260.0],
     [330.0, 200.0],
 ];
+/// The pod's bounds (x, y, w, h), the gear's clip.
+pub const POD_BOUNDS: [f32; 4] = [330.0, 150.0, 780.0, 150.0];
 
 /// The readout: speed right-aligned to the divider's left, its unit under it, the gear right of
 /// the divider. Caps are the hood's (58, 22, 88) × 1.36 (`RESEARCH.md` §11.4, Q3).
@@ -176,8 +181,10 @@ pub const SIDE_CAP: f32 = 27.0;
 /// The acceleration timer's centre and cap.
 pub const TIMER_C: [f32; 2] = [720.0, 367.0];
 pub const TIMER_CAP: f32 = 24.0;
-/// The logo zone (the car's logo, its brand or the custom name).
-pub const LOGO: [f32; 4] = [600.0, 480.0, 240.0, 48.0];
+/// The logo zone (the car's logo, its brand or the custom name): 56 px tall, so in Both mode a
+/// square emblem keeps about 25 px over the name line (48 px left 21, near the 15 px collapse of
+/// DESIGN_BAR 5.2; panel, HMI/UX).
+pub const LOGO: [f32; 4] = [600.0, 476.0, 240.0, 56.0];
 
 /// The whole envelope in local px (the plate's frame).
 #[must_use]

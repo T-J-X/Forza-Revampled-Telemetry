@@ -296,6 +296,8 @@ def mat_dielectric(d):
     setin(bs, 'Base Color', d.get('color', (0.5, 0.5, 0.5)))
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Roughness', d.get('rough', 0.5))
+    if 'spec' in d:
+        setin(bs, 'Specular IOR Level', d['spec'])
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))

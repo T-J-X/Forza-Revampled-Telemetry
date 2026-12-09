@@ -13,7 +13,7 @@ This file adds to the root [AGENTS.md](../../../../../AGENTS.md) and to [CLUSTER
 | Target | `inspired`: keep the named parts of Gran Turismo 7's race-screen meter (Polyphony Digital) as GT7 draws it in the Cockpit View, measured from the GT7 manual's pictures, and list every departure with its reason |
 | Views | cockpit only (anchor (1920, 1835), envelope 1440 × 560); the hood view stays `Gt7HoodPro` |
 | Pattern-setter | no (the family's is `Gt7HoodPro`, its hood sibling) |
-| Status on `main`, 2026-12-01 | ☐ not started: `mod.rs` is the scaffold |
+| Status | built on its branch (2026-12-09); `main` has the scaffold until it merges |
 
 The build-order table in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) is the source for this row, and only the dash chain edits it.
 
@@ -49,7 +49,7 @@ On every dash: "exactly we want 2027 future not anything less just modern in all
 - The old `Gt7HoodPro` that TJX called "shit": cyan swept wing ribbons, a glass gear pod, diamond lights. The brief's ribbons, diamonds and squircle come from that design.
 - A copy of `Gt7HoodPro` scaled into the cockpit: the silhouette (the arch), the proportions and the view handover set it apart.
 - `Gt7ModularTripod`: no round dials, no D-pad paged panel.
-- A backing slab: GT7's trapezoid pod stays invisible until the braking tint warms it.
+- A backing slab of plain or murky glass. The pod is the one exception, on TJX's word (2026-12-09: "I think frosted forged carbon would look insane for the plate with mph", "Yes we're also making this Liquid Glass frosted"): frosted Liquid Glass over forged carbon whose flakes read through, never a flat grey or tinted panel.
 - The audit's findings on the shared `Gt7HoodPro` parts (D:\FH6\audit\2026-12-01\findings.md): a rev bar fully dark in normal driving, a car and tyre icon that reads as a dark mottled shape, a BOOST arc with no scale, an odometer pill with a bevel nothing else shares, icons too small to read, a wide empty gap and a floating wordmark. The audit has no section for this dash.
 
 ## Done means
@@ -66,17 +66,17 @@ The Done rule ([CATALOG.md, "The auto-chain"](../../../../../program/phases/07-c
 |---|---|---|
 | Research note | [RESEARCH.md](RESEARCH.md) | written 2026-11-28 by pre-research |
 | Brief copy and README | [spec.md](spec.md), [README.md](README.md) | exist; the catalog brief wins, and the pre-research line corrects it |
-| Sources | Drive `gt7_cockpit_pro\references\SOURCES.md`; a copy at `D:\FH6\dashes\gt7_cockpit_pro\references\SOURCES.md` | the D: copy exists |
-| Reference photos | `D:\FH6\dashes\gt7_cockpit_pro\references\` | nine GT7 manual pictures (`ref_01` to `ref_09`) with `FETCHED.md` (fetched 2026-11-28, with SHA-256); copyrighted, never in git |
-| Penpot page | `07 · Gt7CockpitPro` | none yet |
+| Sources | Drive `gt7_cockpit_pro\references\SOURCES.md`; a copy at `D:\FH6\dashes\gt7_cockpit_pro\research\references\SOURCES.md` | the D: copy exists |
+| Reference photos | `D:\FH6\dashes\gt7_cockpit_pro\research\references\` | nine GT7 manual pictures (`ref_01` to `ref_09`) with `FETCHED.md` (fetched 2026-11-28, with SHA-256); copyrighted, never in git |
+| Penpot page | `07 · Gt7CockpitPro` `89e7ff4a-05a5-8099-8009-07fe88071c93` | boards to round 13; exports in `D:\FH6\dashes\gt7_cockpit_pro\boards\` (README) |
 | Shared assets | `assets/clusters/gt7_hood_pro/` (plate, suggest tile, ASSETS.md) and the recipe `tools/asset-forge/src/recipes/gt7_hood_pro.rs` | on `main`; the plate is layout-dependent |
-| Masters | `D:\FH6\dashes\gt7_cockpit_pro\masters\` | `prebuild-worktree\computed\` (aluminium Fresnel LUT, anti-glare matte grain colour, height and normal), not on `main`; no bespoke master yet |
-| Runtime assets | `assets/clusters/gt7_cockpit_pro/` | none (folder does not exist on `main`) |
-| Recipe | [gt7_cockpit_pro.rs](../../../../../tools/asset-forge/src/recipes/gt7_cockpit_pro.rs) | registered, empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's row) |
-| Goldens | `tests/golden/images/Gt7CockpitPro_0[1-4]_*.png` | four scaffold goldens |
-| Renders | `mockups/Gt7CockpitPro/` (local); `D:\FH6\dashes\gt7_cockpit_pro\renders\` | `renders\goldens-main\` holds copies of the scaffold goldens |
-| Boards | `D:\FH6\dashes\gt7_cockpit_pro\boards\` | empty |
+| Masters | `D:\FH6\dashes\gt7_cockpit_pro\masters\` | the plate's Blender masters (`hero_gt7_cockpit_pro_plate\`), the scrim carbon v3b copies (`forged_carbon_scrim_v3b\`) and the rejected tries |
+| Runtime assets | `assets/clusters/gt7_cockpit_pro/` | `plate_0..2.png` (1440 x 560) and the ledger `ASSETS.md` |
+| Recipe | [gt7_cockpit_pro.rs](../../../../../tools/asset-forge/src/recipes/gt7_cockpit_pro.rs) | the plate, its forged carbon and the ledger rows |
+| Ledger rows | `assets/clusters/gt7_cockpit_pro/ASSETS.md` | the plate and the carbon (the shared `assets/ASSETS.md` is the coordinator's) |
+| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | the dash's row |
+| Goldens | `tests/golden/images/Gt7CockpitPro_0[1-4]_*.png` | the dash's four goldens (lavapipe in WSL) |
+| Renders | `mockups/Gt7CockpitPro/` (local); `D:\FH6\dashes\gt7_cockpit_pro\renders\` | `renders\goldens-main\` holds the scaffold goldens; `renders\first_build_42d2cfbc\` the first build |
+| Boards | `D:\FH6\dashes\gt7_cockpit_pro\boards\` | rounds 1 to 13 and their reviews |
 | Research copies | `D:\FH6\dashes\gt7_cockpit_pro\research\` | README.md, RESEARCH.md, spec.md |
-| Handover | `HANDOVER.md` in this folder | none yet |
+| Handover | `HANDOVER.md` in this folder | the closing review and the six-lead panel |

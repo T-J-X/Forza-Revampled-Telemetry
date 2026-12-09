@@ -83,7 +83,32 @@ The values of AGENTS.md "Done means", asserted without a GPU.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
 
-## Where it stands (2026-12-09, about 16:30 UTC)
+## Where it stands (2026-12-09, about 21:30 UTC)
+
+- Plate v8f passed asset check 4 (Check 9). Committed as `61639a93`, merged with `origin/main` as `fc75342c`, and the workspace gate is green except `review_panel_gate`, which waits for the panel section.
+- The six-lead panel and its checker have answered (closing review, `HANDOVER.md` "Review panel").
+- In progress: plate v10 and code with the confirmed fixes:
+  - the alert LEDs' red cores;
+  - the cruise run at 3:1;
+  - the warning stage brighter than the ink run;
+  - the filled shift marker and fallback pod;
+  - the gear clipped to the pod;
+  - the tile digit's keyline;
+  - the satin dish;
+  - the plinth under the lip;
+  - the pod's glass edge, and its top corners clear of the arch;
+  - the resume rule, the run following the data, the g hold, the dead-front SLIDE legend and the taller logo zone;
+  - the carbon's true provenance (CPU procedural, the Project Lead's direction).
+- Next, in order:
+  1. Asset check on v10's pod.
+  2. Goldens on lavapipe.
+  3. Bench.
+  4. Handover and commit.
+  5. Gate.
+  6. Merge by rule 16.
+  7. PR #121 by rule 17.
+
+## Where it stands (2026-12-09, about 16:30 UTC, superseded)
 
 - Plate v6b is built: frosted Liquid Glass over frosted forged carbon on the pod, which is TJX's direction (HISTORY). The dish is deeper and the lit LEDs are inset.
 - Done: line 32 is yes; the board r12 note is written; the unit keyline is in.
