@@ -62,3 +62,22 @@ Every cargo command goes through the build lane, for example `"$USERPROFILE/Docu
 | Live bench: `mock-udp --scenario bmw_m4_cs` with `FH6_WheelDash -- --demo --cluster HakosukaS20 --stats --bench-seconds 60 --bench-out mockups/HakosukaS20/live_bench.md`, and once with `--scenario parked` | build lane, then `gpu.lock`; tell TJX first |
 
 Worked forms of every `visual-review` command: [commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md).
+
+## Who to ask, and the asset gate (2026-12-09)
+
+| Problem or step | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
+| Penpot writers, seats or the MCP version | Tools · Penpot |
+| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
+| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board or this dash's row | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+
+- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
+- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
+- **Rev limiter:** The rev limiter is built into this dash's own form (its dial, ribbon, road, frame or glass), never a separate row of dots or pods. The checkable yes/no lines come from `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (Lead · Design) and join the closing checklist when they land.

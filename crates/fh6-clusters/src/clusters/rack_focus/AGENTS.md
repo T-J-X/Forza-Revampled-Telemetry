@@ -88,3 +88,13 @@ On all work (`D:\FH6\audit\2026-12-01\findings.md`, the audit of 2026-12-01): "S
 | Handover shots | `docs/handover-shots/cluster-rack_focus-*` | none |
 | Renders | `mockups/RackFocus/` (gitignored) | none on `main` |
 | FH6 drive | `D:\FH6\dashes\rack_focus\` with `boards\`, `masters\`, `renders\` | `boards\` and `masters\` empty; no `research\` folder; `renders\exciting-napier-8fa678\RackFocus\` holds a `preview-export` set dated 2026-11-22 (states, crops, 60-frame sequence, `index.html`) from the scaffold era |
+
+## Organisation and gates (2026-12-09)
+
+- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
+- Category priority (TJX): Motorsport is number 1 of the first four (Motorsport, Hypercar, Apple Vision, Supercar); its 3070 jobs and asset checks go first.
+- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
+- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
+- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
+- **Rev limiter:** The rev limiter is built into this dash's own form (its dial, ribbon, road, frame or glass), never a separate row of dots or pods. The checkable yes/no lines come from `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (Lead · Design) and join the closing checklist when they land. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
+- **Done line:** the rev limiter reads as part of the dash's own form in every state; no separate row of dots or pods.

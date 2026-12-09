@@ -58,3 +58,9 @@ The shared risk is "round gear low, structure rising to a straight crown strip" 
 - 2026-11-29, on a recreation (AmgOneF1): "nothing like the real life version": a recreation copies the real screen (applies to TeslaAdas and F35HelmetHmd).
 - 2026-12-01, quality audit chat: "Seriously make sure all threads are correct alot of work looks like shit".
 - 2026-12-01, parent chat: "i want Research done to cut down even more time and start using more penpot tabs open more, refine the design."
+
+## Priority and rev limiter (2026-12-09)
+
+- **Priority (TJX, 2026-12-09):** The first four categories, in order, are Motorsport, Hypercar, Apple Vision, Supercar; every other category follows in catalog order, on spare 3070 lane time. Sci-Fi is not one of the first four.
+- **Rev limiter:** The rev limiter is built into this dash's own form (its dial, ribbon, road, frame or glass), never a separate row of dots or pods. The checkable yes/no lines come from `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (Lead · Design) and join the closing checklist when they land. For this category that means the limiter lives in the dash's own motif (its rings, arcs, glyphs or light); a row of dots or pods beside the motif fails the Done line. TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."
+- **Asset gate:** every 4K master passes Tools · Asset check (A1 to A10) before a dash uses it.

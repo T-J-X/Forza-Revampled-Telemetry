@@ -83,3 +83,13 @@ On its target and every dash:
 | Goldens | [FibreOpticCorona_01_idle.png](../../../../../tests/golden/images/FibreOpticCorona_01_idle.png) and `_02` to `_04` | four scaffold goldens |
 | Renders | `mockups/FibreOpticCorona/` (gitignored); `docs/handover-shots/cluster-fibre_optic_corona-*` | none; `D:\FH6\dashes\fibre_optic_corona\renders\goldens-main\` holds copies of the scaffold goldens |
 | Boards | `D:\FH6\dashes\fibre_optic_corona\boards\` | empty |
+
+## Organisation and gates (2026-12-09)
+
+- **Organisation:** the Project Lead runs the programme; its staff are Lead · Design (reviewers), Lead · Tracking, Lead · Efficiency & models and Lead · TJX desk; the Tools chats are ComfyUI, Blender, Penpot and Asset check. The roster with session ids is the "Organisation (2026-12-09)" section of the root [AGENTS.md](../../../../../AGENTS.md); open design and rule calls go to Lead · Design, not to TJX.
+- Category priority (TJX): Motorsport, Hypercar, Apple Vision, Supercar come first; Liquid Glass follows in catalog order, on spare lane time.
+- **Asset gate:** every 4K master of this dash passes Tools · Asset check (A1 to A10) before the dash uses it. The answer is PASS or BACK with crops; a BACK master is redone, never used.
+- **Review panel:** the six seats run in parallel, then the checker (root [AGENTS.md](../../../../../AGENTS.md) rule 12).
+- **OSD:** the carousel lists only shipped dashes (the Done rule of `CATALOG.md`), so this dash appears there once it is merged.
+- **Rev limiter:** The rev limiter is built into this dash's own form (its dial, ribbon, road, frame or glass), never a separate row of dots or pods. The checkable yes/no lines come from `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (Lead · Design) and join the closing checklist when they land. (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad.")
+- **Done line:** the rev limiter reads as part of the dash's own form in every state; no separate row of dots or pods.

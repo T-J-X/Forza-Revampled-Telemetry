@@ -63,3 +63,22 @@ Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gp
 | `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
 | `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
 | Live bench: `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster PaganiHorologerie --stats --bench-seconds 60 --bench-out mockups/PaganiHorologerie/live_bench.md` with `mock-udp --scenario bmw_m4_cs`, then once with `--scenario parked`, and once on a scaffold dash | GPU: `gpu-lock run`; tell TJX first |
+
+## Who to ask, and the asset gate (2026-12-09)
+
+| Problem or step | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
+| Penpot writers, seats or the MCP version | Tools · Penpot |
+| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
+| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board or this dash's row | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+
+- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
+- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
+- **Rev limiter:** The rev limiter is built into this dash's own form (its dial, ribbon, road, frame or glass), never a separate row of dots or pods. The checkable yes/no lines come from `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (Lead · Design) and join the closing checklist when they land.
