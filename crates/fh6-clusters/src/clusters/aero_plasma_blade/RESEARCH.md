@@ -335,3 +335,4 @@ The build thread can skip: everything in 11.6; the font-width check (11.7); the 
 - Wing: smoked glass, dark blue at the leading edge and clearing toward the trailing edge, with one reflection band per side.
 - Unlit lamp pills: faint tinted glass with a thin rim, so they no longer outweigh the gear over a bright sky.
 - Exports `r3_*.png`.
+- Re-check of round 3: ogee and pills pass; glass partly (tinted panel: no visible reflection band, sky does not show through). Build item: draw the wing with `fh6_kit::OpticalGlass`, not a painted fill.
