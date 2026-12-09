@@ -2,7 +2,41 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-09
+## Fix round 6 (v16): paused 2026-12-09 by the Project Lead
+
+The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is at 79% ... Abstract is last in TJX's priority order"; no merge today). It restarts on the Project Lead's word, after the Motorsport merge and once usage allows. The v15 panel's 54 findings and what each gets are in `HANDOVER.md`, `## Review panel (v15 ...)`.
+
+### Where the work is
+- Committed and pushed: the v15 closing review and panel (`dd985ee2`) and this plan.
+- **Not committed:** the round-6 code, kit, recipe, RESEARCH and plate changes are in the working tree of the slot-3 worktree. They are also kept as `round6_wip.patch` in `D:\FH6\dashes\faraday_mandala\wip_round6\`, with the v16 plates (`hardware_0.png` to `hardware_2.png`), the dash's `ASSETS.md` and the base head (`dd985ee2` before this commit). To restore: `git apply D:\FH6\dashes\faraday_mandala\wip_round6\round6_wip.patch` on the branch head, then copy the three plates and `ASSETS.md` into `assets/clusters/faraday_mandala/`. The shared `assets/ASSETS.md` is not in the patch and is never committed.
+- Checked on the working tree: `cargo test -p fh6-kit --lib ring` (6 passed), `cargo test -p fh6-clusters --lib faraday_mandala` (45 passed, 1 ignored), `cargo test -p asset-forge faraday_mandala` (4 passed), `cargo clippy -p fh6-kit -p fh6-clusters -p asset-forge --all-targets -- -D warnings` (clean). Not yet run: the workspace gate, `dash_gates`, goldens, the render, the bench.
+- The v16 plates were rebuilt (asset-forge, local lane): ComfyUI etch patch seed 73419 (`masters\comfyui\faraday_mandala_opal_patch*.png`) and the Blender plate. Nobody has looked at them yet.
+- The Penpot notes board has the round-6 changes as a text block ("Round 6 changes (closing panel v15)", under the v15 render).
+
+### Done in the working tree (findings of the v15 panel)
+- **Kit, `RingLight` profile (5):** `soft` (the arc's edges roll off, `ring_share` in `paint.rs` and `ring_light` in `shape.wgsl`) and `base` (a faint glow round the whole ring); the record carries them in `colors[7].w` and `g1.yzw`; `optics.md` §7 and two kit tests. The dash calls `.soft(0.6°).base(8% of the arc's radiance)`.
+- **Readouts (1, 2):** the rpm digits show the raw rpm to the unit through a 60 rpm `Hysteresis` (`rpm_readout`, `rpm_shown`); the surface keeps its backlash.
+- **Band level (3):** `band_level()`, which is 1.0 in cruise, `BUILD_BAND` 0.5 while lamps are lit and `SHIFT_BAND` 0.4 from the shift point, for both the band and the ring.
+- **Band ends (48):** both ends feathered.
+- **Scale (9, 15, 53):** a numeral that lands on a neck is left out (no inlay); a "×1000" legend sits under the 0; the hood view drops the scale, the legend and the response line.
+- **Pods and speed (10, 12, 27):** POD `[465, 318, 150, 64]`, WINDOW `[465, 296, 98, 36]` in `hardware.rs` and the recipe. Speed cap 60 at x 595, its unit (cap 24) right-aligned there with the digits to its left. Rpm at x −353 and the response line at x −579.
+- **Motion (13):** `REGROW_S` is 0.3.
+- **Physics (42, 43):** k is 0 unless `max_rpm` > idle + 1. The zoom is solved once per car (`screen_wavenumber_at`).
+- **Tests (39, 40, 41):** a reduced-flash breath test; the RL6 test now checks the colours on the limiter; `lamp_stops` is shared by the draw and its RL11 test. New tests cover the rpm readout, the band steps, no-range and the legend.
+- **Comments (29):** the module table, the doc comments and the glow comment.
+- **Plates (6, 7, 11, 47):** the crown is spun; the lip chamfer's roughness is 0.08; the opal etch is an untiled patch from `texture::make_patch`, which adds no seam repaint.
+- **RESEARCH (20–24, 27, 52):** B2 not verified; B3's wording; L3's strobe text and the crown against B1; §6 departures 18–21 (22 px cap, speed Exo 2 400 cap 60, neck numerals, stage red kept under RL18).
+
+### Left to do, in order
+1. Look at the v16 plates at 1:1: the etch has no cross, the crown grain is concentric, and the lip catch line is under 1.0. Still open: M3 (a cross-grain streak on the spun channel and lip top: try a smaller, stronger `GRAIN_SOFT`) and the opal being nameable at full frame (6). Board first for any visible change. Done: no.
+2. Render v16 (preview-export, local lane) and put the four states on new v16 state boards beside the v14.1 ones (17). Done: no.
+3. Closing review v16 on the final render: the measurements again (32), a v16 inventory (18), V15 against the reference (16), the blind answers stored per frame (51), and one cold reviewer. Done: no.
+4. Masters housekeeping (49): move the superseded `opal_etch*` and `hero_..._seam_0000N_` masters to `masters\comfyui\rejected\`, named with seed 73307 (2026-12-08) or 73419 (2026-12-09), and list them. Done: no.
+5. HANDOVER (25, 30, 31, 33, 34, 36, 37): rename the v15 `## Closing review` and `## Review panel` to dated headings. Add `## Fix round 6 (v16)` and fresh `## Closing review` and `## Review panel` sections for v16, with line 13's real output, the DGM13 adapter line, per-line OOP and DGM answers, and the bench head. Update HISTORY.md (46). Done: no.
+6. The six-lead panel and checker on v16, then goldens twice on WSL lavapipe (Vulkan switch reverted), `dash_gates`, the workspace gate and the live bench. Then commit with explicit paths and do the rule-16 merge. Done: no.
+- Reported, not fixed: 4 (static legends under the blur gate, a rule conflict with the 0.19 static cap: request 1), 14 (the necks), 19 (late goldens, V13), 28 (twelve-fold reference), 38 (OSD-close replay, request 9), 44 (request 11), 45 (request 4), 52 (stage red before the shift, allowed by RL18), 54 TV6.
+
+## State on 2026-12-09 (before fix round 6)
 
 - The v14f closing panel (six seats in parallel, then the checker) confirmed 55 findings (`HANDOVER.md`, `## Second closing panel (v14f)`). On the Project Lead's RESUME, fix round 5 (v15) fixed them board first: the plan and then the v15 render are on the notes board. Each finding and its outcome is in `HANDOVER.md`, `## Fix round 5 (v15)`. Done: yes.
 - Reported, not fixed: the constant-width contours (a kit change), the etch striations (a fix loop in the shared texture pipeline, told to orch-abstract), the static legends' blur-gate contrast (the static-cap rule), and the OSD-close replay (a host signal). Under TJX's rule of 2026-12-08 the Project Lead decides whether these hold the merge. Done: no.
