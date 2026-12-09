@@ -67,7 +67,9 @@ const RIM_R: f32 = 1087.0;
 const RIM_W: f32 = 14.0;
 const RIM_HALF_DEG: f32 = 33.9;
 const RIM_H: f32 = 5.0;
-const RIM_BEVEL: f32 = 2.0;
+/// A hairline chamfer: at 2 px the bevel faces caught the low lights in key -110 at p95 0.5 on
+/// the lip's inner and outer edges (r 1081, 1093), over the 0.20 cap.
+const RIM_BEVEL: f32 = 0.5;
 /// The lip's steel, half of plain steel's reflectance: the G-swing keys (-160 and -110) caught a
 /// plain-steel lip at 0.4 to 0.8 luminance, a static arc over the 0.20 cap in a held corner
 /// (asset check 2, A10).
