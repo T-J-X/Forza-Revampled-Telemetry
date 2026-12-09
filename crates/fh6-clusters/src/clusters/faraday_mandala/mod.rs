@@ -223,6 +223,8 @@ const CATCHLIGHT_LEVEL: f32 = 0.85;
 /// The speed unit's cap, and its gap after the digits.
 const UNIT_CAP: f32 = 24.0;
 const UNIT_GAP: f32 = 14.0;
+/// The smoked tint over the pods' windows (opacity of black over the plate).
+const WINDOW_SMOKE: f32 = 0.75;
 /// The rpm readout's step (rpm).
 const RPM_STEP: f32 = 50.0;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
@@ -818,6 +820,15 @@ impl FaradayMandala {
     /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
+        // The display behind each pod's etched cover glass is off-black: a smoked tint over the
+        // plate's window, so the glass's soft sheen stays a hint and the digits stand on near black.
+        for sx in [-1.0, 1.0] {
+            let w = hardware::WINDOW;
+            p.fill(
+                &Shape::round_rect(hardware::side_rect(w, sx), w[3]),
+                Color::BLACK.fade(WINDOW_SMOKE),
+            );
+        }
         self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(roles.ink)

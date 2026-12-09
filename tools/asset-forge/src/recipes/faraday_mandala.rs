@@ -92,6 +92,8 @@ const POD_T: f32 = 2.4;
 pub const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
 /// The chrome bezel round each window, as a margin round it.
 const BEZEL_MARGIN: f32 = 5.0;
+/// The windows' etched anti-glare finish (roughness of the base and of the coat).
+const WINDOW_ROUGH: f32 = 0.45;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
 const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
@@ -232,6 +234,16 @@ fn opal() -> Mat {
 /// It is an opaque coated dielectric, not the cookbook's `mat::led_cap`: that one is a clear,
 /// emissive PMMA cap for a lit jewel, and here the lens is always unlit (the cluster draws the lit
 /// lamp on top), so only its smoked body and its coat's catchlight matter.
+/// The pods' windows: piano black under an etched anti-glare coat, as a production cluster's
+/// cover glass is, so the studio lights spread into a soft sheen instead of a hard streak across
+/// the digits the cluster draws on it (v14 render: a mirror streak crossed the rpm).
+fn window_glass() -> Mat {
+    mat::piano_black()
+        .rough(WINDOW_ROUGH)
+        .set("coat_rough", WINDOW_ROUGH)
+        .named("fm_window")
+}
+
 fn smoked_lens() -> Mat {
     Mat::new("dielectric", "fm_lamp_lens")
         .color(SMOKED)
@@ -326,7 +338,7 @@ fn hardware_scene() -> Scene {
             POD_T + 0.2,
             1.0,
             0.3,
-            mat::piano_black().named("fm_window"),
+            window_glass(),
         ));
     }
     s.add(Part::extrude(
