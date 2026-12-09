@@ -86,9 +86,10 @@ const ALERT_BLOOM: Bloom = Bloom {
     threshold: 0.2,
     intensity: 0.3,
 };
-/// A falling run releases on this time constant (a rising one attacks on the same frame).
+/// A falling run releases within this time (a rising one attacks on the same frame).
 const RELEASE_S: f32 = 0.05;
-/// The release in ticks per second at the least (a 95-tick run falls in about 0.2 s).
+/// The run counts as fallen once under this many ticks: a full 95-tick run falls to it in
+/// `RELEASE_S`, its time constant set from the ratio.
 const RELEASE_FLOOR: f32 = 0.4;
 /// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
 const STROBE_LEAD: f32 = 1e-4;
@@ -105,7 +106,6 @@ const PUCK_AXIS_LIGHT: f32 = 0.006;
 /// The pedal fills and the side readouts (board: ink at 60% and 85%).
 const PEDAL_LIGHT: f32 = 0.32;
 const SIDE_LIGHT: f32 = 0.69;
-const TIMER_LIGHT: f32 = 0.45;
 /// The steering dot's travel per unit of steer (−127 .. 127) and its smoothing.
 const STEER_FULL: f32 = 127.0;
 const STEER_TAU: f32 = 0.03;
@@ -788,7 +788,7 @@ impl Gt7CockpitPro {
         };
         let label = runs(self.unit)[run.min(1)].1;
         let style = TextStyle::new(self.faces.label, geom::TIMER_CAP)
-            .paint(pal.roles.ink.intensity(TIMER_LIGHT))
+            .paint(static_ink(pal.roles.ink))
             .align(Align::Left, VAlign::CapMiddle);
         let num = style.tabular();
         let gap = geom::TIMER_CAP * 0.6;
