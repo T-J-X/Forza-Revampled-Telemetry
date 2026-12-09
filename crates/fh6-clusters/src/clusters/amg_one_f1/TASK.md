@@ -122,3 +122,13 @@ The numbers in brackets are the review panel's findings in `HANDOVER.md`.
 11. **Design sign-off re-check.** The board checks issue 108 once more on the final render.
 12. **Real game.** The LED colours, the thresholds and the red-edge behaviour are this thread's reading; nothing was checked against the real game. The OSD-close case of DGM14 is not assessed.
 13. **Second panel's screen findings** (10 to 13, 15, 17, 21, 22, 28 to 30): the lit blue's chroma and a brightness step at the shift point; the navy cast's banding; an edge cue that reads at 1:1; the logo zone's level (0.211) and size; the red block over the rev fill's head and the red edges' level at idle; unit caps under 17.7 px; the screen's light against the real one. Each needs a board first.
+
+## PAUSED by TJX (2026-12-09, about 12:10 UTC)
+
+TJX on the first v7 render (the red road edges climbing into an arch over the gear): "wtf is this", then "give up on this for now move onto next". The dash is paused; nothing more is built until TJX reopens it.
+
+Where it stopped:
+- `37a6997c` (pushed) holds v7: the road-is-tach code, its tests (38 pass in `cargo test -p fh6-clusters --lib amg_one_f1`) and the RESEARCH.md entry. Not run on it: clippy, fmt, dash_gates, the workspace gate, goldens.
+- Render: `D:\FH6\dashes\amg_one_f1\renders\2026-12-09_v7\` (four states, measurement log). The tach fill fails the 3:1 glance gate (1.8 to 2.7:1); the lens row at rest is 1.6:1.
+- TJX rejected the v7 look itself, so on a restart, talk to TJX before tuning anything, starting from TJX's reaction to this render. v6 (`e30e2cb8` and before) is the last build TJX did not reject outright.
+- No locks held, no timers, PR #120's plates are merged into this branch.
