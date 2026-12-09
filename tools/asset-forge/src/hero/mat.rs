@@ -191,7 +191,10 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("depth", 1.0)
 }
 
-/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px.
+/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px. Optional key `aniso`
+/// (default 0.8): the fibre's anisotropy. Lower it (about 0.4) when a single strip light leaves the
+/// tows that cross it black: real twill shows both directions, the cross tows dimmer, and that is
+/// what makes the diagonal read. A 3K 2×2 twill has a 2.0 mm tow pitch (12.5 ends per inch).
 #[must_use]
 pub fn carbon(tow: f32) -> Mat {
     Mat::new("carbon", "carbon")
