@@ -17,6 +17,7 @@
 //! cargo run --release -p asset-forge -- cloud setup|up|down|status|spend|doctor
 //! cargo run --release -p asset-forge -- --lane cloud --masters <snake_name> build --set <name>
 //! cargo run --release -p asset-forge -- [--lane cloud] selftest
+//! cargo run --release -p asset-forge -- texture carbon_twill --out <dir>   (one cookbook texture or plate; texture --list)
 //! ```
 
 mod blender;
@@ -238,6 +239,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
         }
         Some("prebuild") => prebuild::cli(&paths, &args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
+        Some("texture") => texture_cli(&paths, &args[1..]),
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
                 return Err(ForgeError::Usage(
@@ -286,12 +288,73 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | texture <name>... --out <dir> [--size 4096] | texture --list | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
 
 /// Checks Blender, ComfyUI, the models and the GPU; fails when a required piece is missing.
+/// `texture <name>... --out <dir> [--size <px>]`: one 4K master per cookbook texture
+/// (`hero::texture::COOKBOOK`, seamless) or environment plate (`hero::texture::PLATES`, 2:1),
+/// written to `--out` with no ledger or repo change. `texture --list` prints the names, recipes
+/// and seeds. A tools check and a quick way to try a recipe before it joins a dash's set.
+fn texture_cli(paths: &paths::Paths, args: &[String]) -> Result<()> {
+    use hero::texture::{self as tex, Recipe};
+    let usage = || ForgeError::Usage("asset-forge texture <name>... --out <dir> [--size 4096] | texture --list".into());
+    let line = |kind: &str, r: &Recipe| {
+        println!(
+            "{} ({kind}) seed={} prompt=\"{}\" negative=\"{}, {}\"",
+            r.name,
+            r.seed,
+            r.prompt,
+            tex::NEGATIVE,
+            r.negative
+        );
+    };
+    if args.iter().any(|a| a == "--list") {
+        tex::COOKBOOK.iter().for_each(|r| line("seamless texture", r));
+        tex::PLATES.iter().for_each(|r| line("environment plate 2:1", r));
+        return Ok(());
+    }
+    let mut names = Vec::new();
+    let mut out = None;
+    let mut size = 4096_usize;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => out = Some(std::path::PathBuf::from(it.next().ok_or_else(usage)?)),
+            "--size" => {
+                size = it
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|s| (256..=8192).contains(s))
+                    .ok_or_else(usage)?;
+            }
+            name if !name.starts_with("--") => names.push(name.to_owned()),
+            _ => return Err(usage()),
+        }
+    }
+    let out = out.ok_or_else(usage)?;
+    if names.is_empty() {
+        return Err(usage());
+    }
+    for name in &names {
+        let made = if let Some(r) = tex::recipe(name) {
+            line("seamless texture", &r);
+            tex::make_texture(paths, &r, size, &out)?
+        } else if let Some(r) = tex::plate(name) {
+            line("environment plate 2:1", &r);
+            tex::make_plate(paths, &r, size, &out)?
+        } else {
+            return Err(ForgeError::Usage(format!(
+                "no texture or plate named {name}; see texture --list"
+            )));
+        };
+        println!("wrote {}", made.display());
+    }
+    Ok(())
+}
+
 fn doctor(paths: &paths::Paths) -> Result<()> {
     let mut ok = true;
     let mut check = |name: &str, pass: bool, detail: String| {
