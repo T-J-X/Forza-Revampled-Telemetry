@@ -70,3 +70,4 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AmgMbuxClassic --st
   - **Motion notes:** a fifth board, `05_motion_notes`, draws the afterglow, the light level and the strip outside the envelope.
   - **Gates:** gear at least 15.4:1, every other readout at least 6.1:1, static p95 0.159 with the readouts masked.
   - **Open for Blender:** the real lens and the rendered dial plate. The separation from TrackPace is only partly settled, since both have a centre speed over a large gear.
+- **Round v2.1 (2026-12-09, after the v2 re-check):** the M chip is removed. The AWD chip goes grey (#76787C), so no green is lit without meaning. The unlit R and N in the gear column go to Saira Condensed 700 at 32 px, static at the cap, and read 2.9:1, which passes the interim static print basis of 2.5:1, pending TJX. Still open: glass depth in the dials (Blender plate).
