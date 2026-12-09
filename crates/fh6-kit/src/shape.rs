@@ -231,6 +231,14 @@ pub enum Outline {
         /// Sweep (radians; negative sweeps run anticlockwise).
         sweep: f32,
     },
+    /// A rectangle with its four corners cut at 45° (an octagon when the cut is large): a
+    /// faceted prism's outline.
+    Chamfer {
+        /// Bounds.
+        rect: Rect,
+        /// Length of each corner's cut along the sides it joins.
+        chamfer: f32,
+    },
 }
 
 impl Outline {
@@ -277,6 +285,10 @@ impl Outline {
                 let e1 = Vec2::polar(center, radius, start + sweep);
                 (p - e0).length().min((p - e1).length()) - half_width
             }
+            Outline::Chamfer { rect, chamfer } => {
+                let half = rect.size() * 0.5;
+                sd_chamfer_box(p - rect.center(), half, chamfer.clamp(0.0, half.x.min(half.y).max(0.0)))
+            }
         }
     }
 
@@ -289,6 +301,7 @@ impl Outline {
             Outline::RoundRect { rect, .. } => rect.width().min(rect.height()) * 0.5,
             Outline::Capsule { radius_a, radius_b, .. } => radius_a.max(radius_b),
             Outline::Arc { half_width, .. } => half_width,
+            Outline::Chamfer { rect, .. } => rect.width().min(rect.height()) * 0.5,
         }
     }
 
@@ -298,6 +311,7 @@ impl Outline {
         match *self {
             Outline::Circle { center, radius } => Rect::from_center_size(center, Vec2::splat(radius * 2.0)),
             Outline::RoundRect { rect, .. } => rect,
+            Outline::Chamfer { rect, .. } => rect,
             Outline::Capsule {
                 a,
                 b,
@@ -313,6 +327,22 @@ impl Outline {
             } => arc_bounds(center, radius, half_width, start, sweep),
         }
     }
+}
+
+/// A box of half size `half` with its corners cut `chamfer` along each side (mirrors
+/// `sd_chamfer_box` in `shape.wgsl`; exact outside and inside).
+fn sd_chamfer_box(p: Vec2, half: Vec2, chamfer: f32) -> f32 {
+    let q = vec2(p.x.abs() - half.x, p.y.abs() - half.y);
+    let q = if q.y > q.x { vec2(q.y, q.x) } else { q };
+    let q = vec2(q.x, q.y + chamfer);
+    let k = 1.0 - core::f32::consts::SQRT_2;
+    if q.y < 0.0 && q.y + q.x * k < 0.0 {
+        return q.x;
+    }
+    if q.x < q.y {
+        return (q.x + q.y) * core::f32::consts::FRAC_1_SQRT_2;
+    }
+    q.length()
 }
 
 /// Round-capped tapered segment (mirrors `sd_uneven_capsule` in `shape.wgsl`).
@@ -391,6 +421,12 @@ impl Piece {
     #[must_use]
     pub fn pill(rect: Rect) -> Self {
         Self::round_rect(rect, rect.width().min(rect.height()) * 0.5)
+    }
+
+    /// A rectangle with its corners cut `chamfer` along each side at 45°: a faceted prism.
+    #[must_use]
+    pub fn chamfer(rect: Rect, chamfer: f32) -> Self {
+        Self::new(Outline::Chamfer { rect, chamfer })
     }
 
     /// A round-ended segment of constant radius.
@@ -906,6 +942,16 @@ pub(crate) fn encode_piece(piece: &Piece) -> [[f32; 2]; PIECE_RECORDS] {
                 [f(start), f(sweep).min(TAU)],
             ]
         }
+        Outline::Chamfer { rect, chamfer } => {
+            let c = rect.center();
+            let h = rect.size() * 0.5;
+            [
+                [4.0, pos(chamfer).min(pos(h.x).min(pos(h.y)))],
+                [f(c.x), f(c.y)],
+                [pos(h.x), pos(h.y)],
+                [0.0; 2],
+            ]
+        }
     };
     [
         head,
@@ -1245,6 +1291,29 @@ mod tests {
         );
         let p = vec2(70.0, 75.0);
         assert!((arc.outline.distance(p) - back.outline.distance(p)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_chamfered_box_measures_to_its_cut_corners() {
+        let prism = Piece::chamfer(Rect::from_center_size(vec2(5.0, -3.0), vec2(20.0, 20.0)), 3.0);
+        let d = |x: f32, y: f32| prism.outline.distance(vec2(5.0 + x, -3.0 + y));
+        assert!((d(0.0, 0.0) + 10.0).abs() < 1e-5, "the centre is the inradius deep");
+        assert!(d(10.0, 0.0).abs() < 1e-5 && d(0.0, -10.0).abs() < 1e-5, "the sides");
+        // The cut runs from (7, 10) to (10, 7): its middle is on the outline, the old corner outside.
+        assert!(d(8.5, 8.5).abs() < 1e-5, "the cut");
+        assert!(
+            (d(10.0, 10.0) - 1.5 * core::f32::consts::SQRT_2).abs() < 1e-4,
+            "the cut corner"
+        );
+        assert!((d(14.0, 0.0) - 4.0).abs() < 1e-5, "outside a side");
+        assert!((prism.outline.inradius() - 10.0).abs() < 1e-6);
+        assert_eq!(
+            prism.outline.bounds(),
+            Rect::from_center_size(vec2(5.0, -3.0), vec2(20.0, 20.0))
+        );
+        // A cut longer than the half side is clamped: the outline is then a diamond.
+        let diamond = Piece::chamfer(Rect::from_center_size(Vec2::ZERO, vec2(20.0, 20.0)), 50.0);
+        assert!(diamond.outline.distance(vec2(5.0, 5.0)).abs() < 1e-4);
     }
 
     #[test]

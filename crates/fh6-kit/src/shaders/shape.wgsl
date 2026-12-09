@@ -460,6 +460,23 @@ fn median3(v: vec3<f32>) -> f32 {
 // A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
 // three outline vectors, (thickness, bevel), (base, 0).
 
+// A box of half size `h` with its corners cut `c` along each side (shape.rs `sd_chamfer_box`).
+fn sd_chamfer_box(p: vec2<f32>, h: vec2<f32>, c: f32) -> f32 {
+    var q = abs(p) - h;
+    if (q.y > q.x) {
+        q = q.yx;
+    }
+    q.y = q.y + c;
+    let k = 1.0 - sqrt(2.0);
+    if (q.y < 0.0 && q.y + q.x * k < 0.0) {
+        return q.x;
+    }
+    if (q.x < q.y) {
+        return (q.x + q.y) * sqrt(0.5);
+    }
+    return length(q);
+}
+
 fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     let head = points[i];
     let v1 = points[i + 1u];
@@ -474,6 +491,9 @@ fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     }
     if (k == 2u) {
         return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    if (k == 4u) {
+        return sd_chamfer_box(p - v1, v2, head.y);
     }
     return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
 }

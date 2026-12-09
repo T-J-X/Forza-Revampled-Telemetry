@@ -1,12 +1,12 @@
 //! Vernier Loupe's unit tests: the maths row of `CATALOG.md` ("Real geometry and maths"), the
-//! zone table against the envelopes, the clear zones and the learned band. No GPU.
+//! zone table against the envelopes, the loupe's field and the learned band. No GPU.
 use super::*;
-use fh6_kit::optics::{
-    aplanatic_depth, contact_fold_radius, contact_image_radius, contact_magnification, moving_lens_image_velocity,
-    Dispersion,
-};
+use fh6_kit::optics::{aplanatic_depth, contact_fold_radius, contact_image_radius, contact_magnification, Dispersion};
 
 const VIEWS: [&Geom; 2] = [&COCKPIT, &HOOD];
+
+/// The tabular cell of the reading's face, as a share of its cap (Saira 500: about 0.78).
+const READ_CELL: f32 = 0.8;
 
 /// A stand-in profile for a magnification the law cannot give (never reached by these tests).
 const FLAT: Profile = Profile {
@@ -41,14 +41,18 @@ fn ten_divisions_over_nine_read_to_ten_rpm() {
         let rpm = 5200.0 + tens as f32 * 10.0;
         assert_eq!(vernier_line(rpm), tens, "{rpm}");
     }
-    // The coincident line is where the vernier meets a main tick: index + i · 0.9 s = k · s.
-    let s = 1.0;
+    // The lit line meets a tape tick: line i sits at (VERNIER_ZERO + 0.9 i) divisions from the
+    // index, and the tape's ticks at (k − f) divisions, f the tape's tenths past a tick.
     for tens in 0..10_u32 {
-        let f = tens as f32 / 10.0;
-        let i = vernier_line(1000.0 + f * 100.0) as f32;
-        let meet = f * s + i * 0.9 * s;
-        assert!((meet - meet.round()).abs() < 1e-4, "line {i} at {f}");
+        let tape = 3000.0 + tens as f32 * 10.0;
+        let f = (tape % TICK_RPM) / TICK_RPM;
+        let i = vernier_line(tape) as f32;
+        let at = VERNIER_ZERO + 0.9 * i + f;
+        assert!((at - at.round()).abs() < 1e-4, "line {i} at {f}: {at}");
     }
+    // Hostile input reads 0.
+    assert_eq!(vernier_line(f32::NAN), 0);
+    assert_eq!(reading_value(f32::INFINITY), 0);
 }
 
 #[test]
@@ -87,131 +91,174 @@ fn at_rest_the_loupe_field_is_even_and_at_the_shift_point_it_folds() {
         let swollen = Profile::magnifier(r, n * n * 0.9999, n).unwrap_or(FLAT);
         let fold = contact_fold_radius(&swollen, r, n).unwrap_or(0.0) / r;
         assert!((0.89..=0.91).contains(&fold), "fold at {fold} R");
+        // The print fills less of the image than the fold.
+        assert!(FIELD_SHARE < fold);
     }
 }
 
+/// Every corner of the print under the loupe (in print px from the loupe's centre, for a loupe
+/// of `PRINT_R`): the reading's box (four cells, cap tall), the tape's ticks and the vernier.
+fn print_corners() -> [Vec2; 6] {
+    let half_w = 2.0 * READ_CELL * READ_CAP;
+    let top = READ_DY - READ_CAP * 0.5;
+    let bottom = READ_DY + READ_CAP * 0.5;
+    let vernier_bottom = TAPE_DY + VERNIER_TOP + VERNIER_LEN[1];
+    let vernier_left = VERNIER_ZERO * DIV;
+    let vernier_right = (VERNIER_ZERO + 9.0) * DIV;
+    [
+        vec2(half_w, top),
+        vec2(-half_w, top),
+        vec2(half_w, bottom),
+        vec2(-half_w, bottom),
+        vec2(vernier_left, vernier_bottom),
+        vec2(vernier_right, vernier_bottom),
+    ]
+}
+
 #[test]
-fn the_scale_runs_backwards_through_the_moving_loupe() {
-    // optics.md §4: the image of a fixed scale point moves at (1 − m) v.
-    assert!((moving_lens_image_velocity(2.5, 100.0) + 150.0).abs() < 1e-4);
-    assert!((moving_lens_smear(2.5, -600.0, 1.0 / 60.0) - 15.0).abs() < 1e-3);
+fn the_reading_is_never_clipped_from_rest_to_the_aplanatic_swell() {
+    // The orch-reviewers' (c): the v1 loupe cut its reading at ×3.13. The whole four-digit
+    // reading and the vernier stay inside the field (`FIELD_SHARE` of the image) at every
+    // magnification the loupe takes, in both views, and the reading reads large.
+    let n = n();
+    for g in VIEWS {
+        let k = g.print_k();
+        for m in [LOUPE_M, 2.8, n * n] {
+            let field = field_radius(g.loupe_r, m);
+            for corner in print_corners() {
+                let d = (corner * k).length();
+                assert!(d <= field, "{corner:?} at {d} past the field {field} at m {m}");
+            }
+        }
+        // Seen at rest the reading is at least cap 50 px, the dash's second largest figure.
+        assert!(READ_CAP * k * LOUPE_M >= 50.0, "{}", READ_CAP * k * LOUPE_M);
+        // The detail plane holds the whole loupe at four texels a pixel within the kit's cap.
+        assert!(g.plane_rect().width() * DETAIL_DENSITY <= 2048.0);
+    }
 }
 
 #[test]
 fn every_zone_stays_inside_its_view_envelope() {
     let t = Tokens::default();
+    let label_cap = (t.type_scale.unit * 1.2).max(MIN_CAP);
     for (g, env) in [(&COCKPIT, t.layout.cockpit_envelope), (&HOOD, t.layout.hood_envelope)] {
         let inside = |r: Rect, what: &str| {
             assert!(env.contains(r.min) && env.contains(r.max), "{what} {r:?} in {env:?}");
         };
+        // Fused on the limiter the bar grows at most the blend's k ln 2 past a pod; on the hood
+        // each pod has its keyline.
+        let pod_reach = g.pod_r + (FUSE_SMOOTH * core::f32::consts::LN_2).max(POD_KEYLINE);
         for i in 0..PODS {
-            let c = g.pod_center(i);
-            // Fused on the limiter the bar grows at most the blend's k ln 2 past a pod.
-            let half = g.pod_r + FUSE_SMOOTH * core::f32::consts::LN_2;
-            inside(Rect::from_center_size(c, Vec2::splat(half * 2.0)), "pod, fused");
-        }
-        inside(
-            Rect::from_xywh(
-                -g.rail_half,
-                g.rail_y - g.ticks[1] - 8.0,
-                2.0 * g.rail_half,
-                g.ticks[2] + 30.0,
-            ),
-            "rail",
-        );
-        for x in [-g.rail_half, g.rail_half] {
-            let c = vec2(x, g.rail_y + g.loupe_dy);
             inside(
-                Rect::from_center_size(c, Vec2::splat(g.loupe_r * 2.0)),
-                "loupe at an end",
+                Rect::from_center_size(g.pod_center(i), Vec2::splat(pod_reach * 2.0)),
+                "pod",
             );
         }
-        inside(Rect::from_center_size(g.gear, Vec2::splat(g.gear_r * 2.0)), "gear lens");
-        inside(g.speed_rect(), "speed bar");
+        let ring = g.ring_r() + g.ring_w * 0.5 + POD_KEYLINE;
+        inside(
+            Rect::from_center_size(g.loupe, Vec2::splat(ring * 2.0)),
+            "ring of light",
+        );
+        inside(g.plane_rect(), "detail plane");
+        inside(g.speed_rect(), "speed slab");
+        inside(g.prism_rect(), "gear prism");
         inside(g.g_rect(), "G zone");
+        inside(g.g_label(label_cap), "G label");
         inside(g.logo_zone(), "logo zone");
-        inside(Rect::from_center_size(g.rpm_at, vec2(240.0, 48.0)), "rpm readout");
+        // The G-lens at its reach, with its warning ring.
+        let reach = g.g_reach();
+        let lens = g.g_r + SLIP_RING_GAP + 8.0;
+        inside(
+            Rect::from_center_size(g.g_zone, (reach + Vec2::splat(lens)) * 2.0),
+            "G-lens at its reach",
+        );
     }
-    // The hood's legibility backing, with the reach of its soft edges (closing panel: the foot
-    // halos reached past the envelope and this test checked only the boxes).
+    // The hood's legibility backing, with the reach of its soft edges.
     let env = t.layout.hood_envelope;
-    let label_cap = (t.type_scale.unit * 1.2).max(MIN_CAP);
-    let mut backing = vec![HOOD
-        .halo_band()
-        .expand(crate::common::glass_plate::legibility_band_reach(HALO_SIGMA))];
-    for rect in HOOD.halo_spots(label_cap) {
-        backing.push(crate::common::glass_plate::legibility_halo_extent(rect));
-    }
-    for i in 0..PODS {
-        backing.push(Rect::from_center_size(
-            HOOD.pod_center(i),
-            Vec2::splat((HOOD.pod_r + POD_KEYLINE) * 2.0),
-        ));
-    }
-    for r in backing {
+    for rect in [HOOD.logo_zone(), HOOD.g_label(label_cap)] {
+        let r = crate::common::glass_plate::legibility_halo_extent(rect);
         assert!(
             env.contains(r.min) && env.contains(r.max),
             "hood backing {r:?} in {env:?}"
         );
     }
-    // The foot readouts stand clear of the speed bar and the G zone.
-    let rpm = Rect::from_center_size(HOOD.rpm_at, vec2(240.0, 48.0));
-    assert!(rpm.min.x > HOOD.g_rect().max.x, "rpm readout and G zone");
-    assert!(
-        HOOD.logo_zone().max.x < HOOD.speed_rect().min.x,
-        "logo zone and speed bar"
-    );
+}
+
+/// The shortest distance from `c` to a rect.
+fn distance_to(c: Vec2, r: Rect) -> f32 {
+    let q = vec2(c.x.clamp(r.min.x, r.max.x), c.y.clamp(r.min.y, r.max.y));
+    (q - c).length()
 }
 
 #[test]
 fn the_pieces_never_touch() {
     for g in VIEWS {
-        // The loupe passes over the gear lens with air between them.
-        let loupe_bottom = g.rail_y + g.loupe_dy + g.loupe_r;
-        assert!(g.gear.y - g.gear_r - loupe_bottom > 10.0, "loupe and gear lens");
-        // The pods stand clear of the loupe's top.
-        assert!(
-            g.rail_y + g.loupe_dy - g.loupe_r - (g.pod_y + g.pod_r) > 10.0,
-            "pods and loupe"
-        );
+        let ring_out = g.ring_r() + g.ring_w * 0.5;
+        // The ring stands off the loupe's rim and under the pods.
+        assert!(g.ring_r() - g.ring_w * 0.5 - g.loupe_r >= 5.0, "ring and loupe");
+        assert!(g.pod_arc_r - g.pod_r - ring_out >= 6.0, "pods and ring");
         // The pods at rest stand at least 3 blend lengths apart (blend 0 at rest).
-        let pitch = 2.0 * g.pod_half_span / (PODS - 1) as f32;
-        assert!(pitch - 2.0 * g.pod_r > 40.0);
-        // Side pieces clear the gear lens.
-        let speed_right = g.speed.x + g.speed_size.x * 0.5;
-        let g_left = g.g_zone.x - g.g_size.x * 0.5;
-        assert!(g.gear.x - g.gear_r - speed_right > 40.0 && g_left - (g.gear.x + g.gear_r) > 40.0);
+        let pitch = 2.0 * g.pod_arc_r * (deg(POD_ARC_DEG.1 / (PODS - 1) as f32) * 0.5).sin();
+        assert!(pitch - 2.0 * g.pod_r >= 3.0 * FUSE_SMOOTH, "{pitch}");
+        // The slab and the prism clear the ring of light.
+        for (r, what) in [(g.speed_rect(), "slab"), (g.prism_rect(), "prism")] {
+            assert!(distance_to(g.loupe, r) - ring_out >= 12.0, "{what} and ring");
+        }
+        // The G zone (with the lens at its reach and its ring) clears the slab; the logo clears
+        // the prism.
+        let lens_right = g.g_zone.x + g.g_reach().x + g.g_r + SLIP_RING_GAP + 8.0;
+        assert!(g.speed_rect().min.x - lens_right >= 12.0, "G-lens and slab");
+        assert!(g.logo_zone().min.x - g.prism_rect().max.x >= 40.0, "logo and prism");
     }
 }
 
-/// The largest radius at which a round lens of this profile tilts less than 22°.
-fn clear_radius(profile: &Profile, radius: f32) -> f32 {
-    (0..(radius as i32))
-        .rev()
-        .map(|r| r as f32)
-        .find(|r| profile.normal(radius - r, vec2(1.0, 0.0)).z >= deg(22.0).cos())
-        .unwrap_or(0.0)
-}
-
 #[test]
-fn the_gear_sits_inside_its_lens_clear_zone() {
-    // A face tilted under 22° mirrors the black cone round the viewer, so no studio light
-    // crosses the numeral. The glyph's box (Saira Condensed digits about 0.58 cap wide, a
-    // two-character gear drawn at 0.72 cap and about 1.1 of that wide) is seen m times larger.
-    let n = n();
+fn the_gear_sits_on_the_prism_flat_top() {
+    // The glyph's box (Saira Condensed digits about 0.58 cap wide; a two-character gear drawn at
+    // 0.72 cap and about 1.1 of that wide) lies inside the prism's flat top, off its facets.
     for g in VIEWS {
-        let profile = Profile::magnifier(g.gear_r, g.gear_m, n).unwrap_or(FLAT);
-        let clear = clear_radius(&profile, g.gear_r);
+        let prism = Piece::chamfer(g.prism_rect(), PRISM_CUT * g.gear_r);
+        let facet = PRISM_FACET * g.gear_r;
         for (cap, width) in [
             (g.gear_cap, 0.58 * g.gear_cap),
             (g.gear_cap * 0.72, 1.1 * g.gear_cap * 0.72),
         ] {
-            let corner = vec2(width * 0.5, cap * 0.5).length() * g.gear_m;
-            assert!(
-                corner <= clear,
-                "{cap} px glyph corner {corner} beyond the clear {clear}"
-            );
+            for sx in [-1.0, 1.0] {
+                for sy in [-1.0, 1.0] {
+                    let corner = g.gear + vec2(sx * width * 0.5, sy * cap * 0.5);
+                    let d = prism.outline.distance(corner);
+                    assert!(d <= -facet, "{cap} px glyph corner {corner:?} at {d}, facet {facet}");
+                }
+            }
         }
+    }
+}
+
+#[test]
+fn the_speed_sits_on_the_slab_flat_top() {
+    // The figure, its unit and the mph tape sit on the flat top, off the bevel all round, and
+    // the figure stands clear of the tape's index.
+    for g in VIEWS {
+        let h = SLAB_H * g.speed_r;
+        let flat_half = h * 0.5 - h * SLAB_BEVEL;
+        let digits_top = -0.12 * h - g.speed_cap * 0.5;
+        let digits_bottom = -0.12 * h + g.speed_cap * 0.5;
+        assert!(
+            -digits_top <= flat_half,
+            "digits {digits_top} past the flat {flat_half}"
+        );
+        let k = g.speed_r / COCKPIT.speed_r;
+        let tape_y = h * 0.5 - MPH_TAPE_UP * h;
+        let index_top = tape_y - 22.0 * k;
+        let index_bottom = tape_y + 4.0 * k;
+        assert!(index_bottom <= flat_half, "index {index_bottom} past {flat_half}");
+        assert!(index_top - digits_bottom >= 6.0, "digits and index");
+        // Three tabular cells (about 0.89 cap each), the gap and the unit (three capitals about
+        // 0.65 of its cap each).
+        let unit_cap = (g.speed_cap * UNIT_SHARE).max(MIN_CAP);
+        let text = 3.0 * 0.89 * g.speed_cap + 0.12 * g.speed_cap + 3.0 * 0.65 * unit_cap;
+        let flat_w = SLAB_W * g.speed_r - 2.0 * h * SLAB_BEVEL;
+        assert!(text <= flat_w, "{text} px on a flat of {flat_w}");
     }
 }
 
@@ -296,40 +343,7 @@ fn the_slip_steps_hold_on_a_threshold() {
 }
 
 #[test]
-fn the_rail_maps_zero_to_max_and_survives_odd_cars() {
-    for g in VIEWS {
-        assert!((g.rail_x(0.0, 8000.0) + g.rail_half).abs() < 1e-4);
-        assert!((g.rail_x(8000.0, 8000.0) - g.rail_half).abs() < 1e-4);
-        for max in [0.0, 1.0, 4500.0, 20_000.0, f32::NAN] {
-            assert!(g.rail_x(5000.0, max).is_finite());
-            assert!(g.division(max).is_finite());
-        }
-    }
-}
-
-#[test]
-fn the_speed_sits_on_its_bar_flat_top() {
-    // The bar's bevel is no wider than its corner, so the outline's mitre lines lie on the flat
-    // top and the bevel is one smooth band (no facets). The digits and the unit sit on the flat
-    // top, off the bevel all round.
-    const { assert!(SPEED_BEVEL <= SPEED_CORNER) };
-    for g in VIEWS {
-        let h = g.speed_size.y;
-        let flat_half = h * 0.5 - h * SPEED_BEVEL;
-        assert!(
-            g.speed_cap * 0.5 <= flat_half,
-            "digits {} past the flat {flat_half}",
-            g.speed_cap * 0.5
-        );
-        // Three tabular cells (about 0.89 cap each), the gap and a 60 px unit.
-        let text = 3.0 * 0.89 * g.speed_cap + 0.09 * g.speed_cap + 60.0;
-        let flat_w = g.speed_size.x - 2.0 * h * SPEED_BEVEL;
-        assert!(text <= flat_w, "{text} px on a flat of {flat_w}");
-    }
-}
-
-#[test]
-fn on_the_limiter_the_loupe_and_its_reading_hold_still() {
+fn on_the_limiter_the_reading_holds_still() {
     // The review sequence's limiter bounces 8690 / 8640 every frame (review.rs).
     let max = 8700.0;
     let mut held = 8500.0;
@@ -341,6 +355,7 @@ fn on_the_limiter_the_loupe_and_its_reading_hold_still() {
     }
     assert!(seen[2..].windows(2).all(|w| w[0] == w[1]), "{seen:?}");
     assert!(seen.iter().all(|v| *v <= max));
+    assert_eq!(reading_value(held), 8690);
     // Below the limiter zone the loupe reads the packet exactly.
     assert_eq!(held_rpm(5000.0, 5237.0, max), 5237.0);
     assert_eq!(vernier_line(5237.0), 4);
@@ -348,7 +363,7 @@ fn on_the_limiter_the_loupe_and_its_reading_hold_still() {
 }
 
 #[test]
-fn the_carriage_follows_a_pull_exactly_and_whips_back_without_overshoot() {
+fn the_tape_follows_a_pull_exactly_and_whips_back_without_overshoot() {
     let t = Tokens::default();
     let mut carriage = Spring::new(t.springs.ribbon, 3000.0);
     let mut whipping = false;
@@ -360,7 +375,7 @@ fn the_carriage_follows_a_pull_exactly_and_whips_back_without_overshoot() {
         assert_eq!(carriage.value(), rpm);
         assert!(!whipping);
     }
-    // An upshift: the rpm falls 2400 at once; the loupe whips back and never passes the data.
+    // An upshift: the rpm falls 2400 at once; the tape whips back and never passes the data.
     let target = carriage.value() - 2400.0;
     let mut frames = 0;
     loop {
@@ -383,68 +398,26 @@ fn the_carriage_follows_a_pull_exactly_and_whips_back_without_overshoot() {
 }
 
 #[test]
-fn the_vernier_plate_stays_on_the_rail_and_off_the_loupe() {
-    for g in VIEWS {
-        for max in [4500.0, 7000.0, 8700.0, 12_000.0, 20_000.0] {
-            let s = g.division(max);
-            for k in 0..=100 {
-                let c = g.rail_x(max * k as f32 / 100.0, max);
-                let x0 = vernier_start(c, s, g.rail_half, g.loupe_r);
-                // The plate clears the lens's footprint.
-                assert!(
-                    x0 > c + g.loupe_r || x0 + 9.0 * s < c - g.loupe_r,
-                    "plate under the loupe at {max} {c}"
-                );
-                // Where the rail is long enough, the whole plate lies on it.
-                if 2.0 * ((g.loupe_r + VERNIER_CLEAR) / s).ceil() * s + 18.0 * s <= 2.0 * g.rail_half {
-                    assert!(
-                        x0 >= -g.rail_half - 1e-3 && x0 + 9.0 * s <= g.rail_half + 1e-3,
-                        "{max} {c} {x0}"
-                    );
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn the_loupe_field_shows_the_micro_print_at_rest() {
-    // At ×2.5 the field holds at least two hundreds digits beside the index: the micro print
-    // under the rail lies inside it, and its digits read at cap 17.7 px or more (ISO 15008 at 0.9 m).
-    for g in VIEWS {
-        let rho = field_radius(g.loupe_r, LOUPE_M);
-        let dy = (g.rail_y + MICRO_DY) - (g.rail_y + g.loupe_dy);
-        let reach = (rho * rho - (dy.abs() + MICRO_CAP * 0.5).powi(2)).max(0.0).sqrt();
-        let s = g.division(8700.0);
-        assert!(
-            2.0 * reach >= s,
-            "{} px of micro print against a division of {s}",
-            2.0 * reach
-        );
-    }
-}
-
-// Through the loupe at rest the micro print reads at cap 17.7 px or more (ISO 15008 at 0.9 m).
-const _: () = assert!(MICRO_CAP * LOUPE_M >= 17.7);
-
-#[test]
 fn the_parts_that_never_change_stay_under_the_static_cap() {
-    // Labels, units, the rail numerals, the readout's units digit: at most 20% relative
-    // luminance on black (tokens motion.idle.staticLumaMaxPct) and still 4.5:1 against black
-    // (WCAG 1.4.3). The micro print sits lower still. The light is
-    // dimmed, not the coverage, so what the OLED shows is the luminance as it is.
+    // Labels, units, the scale ticks, the lattice: at most 20% relative luminance on black
+    // (tokens motion.idle.staticLumaMaxPct), the labels still 4.5:1 against black (WCAG 1.4.3)
+    // and the ticks at least 2.5:1 (orch-reviewers' spot check: scale ticks count as static
+    // print). The light is dimmed, not the coverage, so what the OLED shows is the luminance as
+    // it is.
     let t = Tokens::default();
     let pal = Palette::family(&t, "liquidGlass");
     let ink = pal.roles.ink;
-    for (luma, place) in [(STATIC_LUMA, "labels"), (MICRO_LUMA, "micro print")] {
+    for (luma, place, floor) in [(STATIC_LUMA, "labels", 4.5), (SCALE_LUMA, "scale", 2.5)] {
         let dim = dim_to(ink, luma);
         assert_eq!(dim.a, ink.a, "{place}: the coverage is kept");
         let seen = dim.luminance() * dim.a.clamp(0.0, 1.0);
         assert!(seen <= luma + 1e-4 && seen <= 0.2, "{place}: luminance {seen}");
+        let contrast = (seen + 0.05) / 0.05;
+        assert!(contrast >= floor, "{place}: contrast {contrast}");
     }
-    let labels = dim_to(ink, STATIC_LUMA);
-    let contrast = (labels.luminance() * labels.a + 0.05) / 0.05;
-    assert!(contrast >= 4.5, "labels: contrast {contrast}");
+    // The speed's index is a dim primary under the static cap.
+    let index = dim_to(pal.primary, INDEX_LUMA);
+    assert!(index.luminance() * index.a <= 0.2);
     // It only ever dims: an ink already under the cap is left as it is.
     let low = ink.intensity(0.05);
     assert_eq!(dim_to(low, STATIC_LUMA), low);
@@ -474,18 +447,18 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
         };
         step_carriage(&mut carriage, &mut whipping, held, SEQUENCE_DT);
         let c = carriage.value();
-        assert!(c <= LIMITER_RPM, "frame {i}: carriage {c} past the limiter");
+        assert!(c <= LIMITER_RPM, "frame {i}: tape {c} past the limiter");
         if whipping {
             whipped = true;
             assert!(c >= held, "frame {i}: the whip passed the data ({c} < {held})");
         } else {
-            assert_eq!(c, held, "frame {i}: carriage off the data");
+            assert_eq!(c, held, "frame {i}: tape off the data");
         }
         if sig.rpm < LIMITER_RPM - LIMITER_ZONE_RPM {
             assert_eq!(held, sig.rpm, "frame {i}: backlash below the limiter zone");
         }
         if (32..42).contains(&i) {
-            limiter.push((c, vernier_line(c)));
+            limiter.push((reading_value(held), vernier_line(c)));
         }
     }
     assert!(whipped, "the upshift's fall never whipped");
@@ -493,10 +466,9 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
 }
 
 #[test]
-fn the_loupe_and_the_readout_read_one_value() {
-    // At every whole rpm from idle to the limiter, held steady: the lit main-scale label plus the
-    // vernier's coincident line (tens) is the readout's value (sign-off F3, TASK item 3; the
-    // closing panel found x95 to x99 read 90 to 100 rpm high when this stepped 10 rpm).
+fn the_reading_and_the_vernier_read_one_value() {
+    // At every whole rpm from idle to the limiter, held steady: the reading is the rpm to the
+    // nearest 10 and the vernier's lit line is its tens (sign-off F3, TASK item 3).
     let max = 8700.0;
     let mut held = 800.0;
     let mut rpm = 800.0_f32;
@@ -504,39 +476,9 @@ fn the_loupe_and_the_readout_read_one_value() {
         for _ in 0..3 {
             held = held_rpm(held, rpm, max);
         }
-        let readout = (held / 10.0).round() * 10.0;
-        let line = vernier_line(held);
-        let loupe = reading_label(held) as f32 + 10.0 * line as f32;
-        assert_eq!(loupe, readout, "at {rpm}: label {} line {line}", reading_label(held));
+        let reading = reading_value(held);
+        assert_eq!(reading, ((held / 10.0).round() as i64) * 10, "at {rpm}");
+        assert_eq!(vernier_line(held) as i64, reading / 10 % 10, "at {rpm}");
         rpm += 1.0;
-    }
-    // On the limiter's bounce the reading holds at the highest sample, inside the samples.
-    let mut held = 8500.0;
-    for k in 0..12 {
-        held = held_rpm(held, if k % 2 == 0 { 8690.0 } else { 8640.0 }, max);
-    }
-    assert_eq!(held, 8690.0);
-    assert_eq!(reading_label(held), 8600);
-}
-
-#[test]
-fn the_loupe_ticks_stop_short_of_the_micro_print() {
-    // A magnified major tick crossed its own label ("1|0" at idle, "7|0" in drift; the 3x
-    // tiles of the final build). In both views, from rest to the swell's end, the longest tick
-    // ends above the print's cap with air, and the three lengths keep their order.
-    let n = n();
-    for g in VIEWS {
-        for m in [LOUPE_M, 2.8, n * n] {
-            let fit = loupe_tick_fit(g, m);
-            assert!(fit > 0.3 && fit <= 1.0, "fit {fit} at m {m}");
-            let rail = -g.loupe_dy * m;
-            let end = rail + g.ticks[2] * m * fit;
-            let print_top = (MICRO_DY - g.loupe_dy) * m - MICRO_CAP * m * 0.5;
-            assert!(
-                end <= print_top - 0.2 * MICRO_CAP * m,
-                "tick end {end} vs print top {print_top} at m {m}"
-            );
-            assert!(g.ticks[0] < g.ticks[1] && g.ticks[1] < g.ticks[2]);
-        }
     }
 }
