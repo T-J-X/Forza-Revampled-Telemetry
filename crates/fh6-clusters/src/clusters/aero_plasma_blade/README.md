@@ -21,7 +21,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AeroPlasmaBlade --s
 `preview-export --cluster` writes `mockups/AeroPlasmaBlade/`: the 4 review states at 4K (hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board (ahead of the build thread, orch-sci-fi, 2026-12-08)
-Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AeroPlasmaBlade` `d7533802-800c-8041-8009-10e34cd24b70`, round 2 (2026-12-09: edited in place, same ids; exports `r2_*.png`; §11.9), drawn from `RESEARCH.md` §11.8:
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AeroPlasmaBlade` `d7533802-800c-8041-8009-10e34cd24b70`, round 3 (2026-12-09: edited in place, same ids; exports `r3_*.png`; §11.9, §11.10), drawn from `RESEARCH.md` §11.8:
 
 | Board | ID |
 |---|---|

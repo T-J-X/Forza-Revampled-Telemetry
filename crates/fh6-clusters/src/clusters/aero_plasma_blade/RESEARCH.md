@@ -329,3 +329,9 @@ The build thread can skip: everything in 11.6; the font-width check (11.7); the 
 - Planform: ogee leading edges (y = 1550 + 366 t + 24 sin 2πt, t = half-span fraction), a smoked wing body with a depth gradient, a rim and three vortex-sheet streaks per side. The rpm segments, ticks and numerals sit on the new edge. The straight hairlines are gone, except the sideslip flow lines in the drift state.
 - MPH 38 px bold at `#7B7B7B`, beside the speed. Redline spirals moved 42 px inboard, inside x 1040 to 2800. Crown pods are rounded lozenges.
 - Still open: the pods and discharge are painted (the build gives them real emitters). Exports `r2_*.png`.
+
+### 11.10 Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Ogee amplitude 24 → 44 px: y = 1550 + 366 t + 44 sin 2πt; each rpm segment is turned to the curve's tangent.
+- Wing: smoked glass, dark blue at the leading edge and clearing toward the trailing edge, with one reflection band per side.
+- Unlit lamp pills: faint tinted glass with a thin rim, so they no longer outweigh the gear over a bright sky.
+- Exports `r3_*.png`.
