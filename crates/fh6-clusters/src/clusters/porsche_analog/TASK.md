@@ -119,3 +119,7 @@ The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14
 
 - Done when: every item is ticked on issue #96, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF PorscheAnalog: yes` on the issue (or the remaining no's).
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

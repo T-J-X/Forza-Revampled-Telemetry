@@ -99,6 +99,33 @@ Four shared places are yours to touch in a small way, each noted in your handove
   - Penpot through the `penpot` MCP (hosted; TJX keeps the Penpot file open with ⋮ → MCP server connected).
   - Masters: `D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive (check that the disk is connected first). `asset-forge --masters <snake_name>` before a command copies that command's Blender outputs and its ComfyUI images of 2048 px or more there; anything else you copy with the Bash tool (`cp <file> "/d/FH6/dashes/<snake_name>/masters/"`), because the full-size renders otherwise stay in `target/asset-forge/`. When the disk is absent, asset-forge falls back to the Google Drive folder (`G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\`, check the letter; create your subfolder if it is missing, never another Drive folder). The Drive connector cannot upload files over about 7 MB, so it is for reading and checking only.
 
+## The dash pipeline and the review loop (TJX, 2026-12-09)
+
+Source: `D:\FH6\orchestrators\DASH-PIPELINE.md`. TJX: "every single new dash cluster gets its own chat", "with its own skills and agents ,md, it already has research for hours you can bacjk this but should be more".
+
+**One chat per dash from research onwards,** `Build <Name> dash`, started by its category orchestrator. Steps 1 to 3 run on a cheaper model and steps 4 to 8 on Opus at high effort in one of the 5 build slots (Lead · Efficiency & models sets the model). The orchestrator brings the dash folder's `AGENTS.md`, `SKILLS.md`, `TASK.md` and `HISTORY.md` up to date before the chat opens.
+
+| # | Step | Gate |
+|---|---|---|
+| 1 | Deep research, 3 to 4 hours: the real display from 15+ sources and several angles; its motion (frames from real video timing the start-up, shift light, limiter and gear change); its rev indication (which part of the form carries it, the real redline and cut, RL1); each physical part's material with close-ups mapped to the Blender cookbook and ComfyUI prompts; what to beat (the 5 benchmarks plus the best shipped dash of its family); the frozen feature inventory, each element tied to its telemetry field | `research-scout-lead`, then the orchestrator's yes/no |
+| 2 | Penpot board: 4 states per view at 4K; real, board and target side by side; the rev limiter in the form; motion notes | orchestrator R0, then Lead · Design (may hold within 1 hour) |
+| 3 | ComfyUI, then Blender, through `gpu-lock` | Tools · Asset check passes every master |
+| 4 | First build and direction check | orchestrator's yes/no on the look |
+| 5 | Build and verify: code, goldens on WSL lavapipe twice, `dash_gates`, the live bench, renders on 3 cars (low-rev, high-rev, EV) | everything green |
+| 6 | Orchestrator gate R1 to R12 | its answers |
+| 7 | Six-lead panel: six seats in parallel, then the checker; confirmed findings fixed | the panel's record |
+| 8 | Merge by AGENTS.md rule 16; the OSD then shows the dash by itself | rule 16 |
+| 9 | TJX tests in Forza; his verdict goes in `tjx-verdicts.md` and the dash's `HISTORY.md` | TJX |
+
+**The review loop: always back to the board** (TJX: "always going back to the penpot board if the review is not happy and tweaking things etc"). When any review is not happy (a no at the step 1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code:
+1. Tweak the board: the parts the finding names, plus anything they touch. Export before and after.
+2. The orchestrator re-checks the changed parts against R0 and the finding.
+3. Changed hardware or material means new ComfyUI or Blender plates, then Tools · Asset check.
+4. Rebuild; re-run only the lines that failed, plus any line the change could affect.
+5. Log the loop in `HISTORY.md`: the finding, the board before and after, what changed downstream.
+
+Only a finding with no visible change (perf, allocation, tests, unsafe, lint) skips the board and goes straight to code. Rework after a merge is the same loop, in the dash's own chat.
+
 ## Steps
 
 **Order of work, enforced (TJX, 2026-11-27):** R&D on the web → Penpot → ComfyUI → final 3D in Blender → a first build and the direction check (self-review) → build and verify → product page → handover draft → closing review (self-review) → report for the merge.
@@ -255,8 +282,32 @@ Answer every line **yes** or **no**, with the evidence (a command's real output,
 42. Automotive hardware parity, sizing & 3× macro joinery: `automotive-hardware-parity` (`AHP1`–`AHP12`) answered `yes` or `NOT ASSESSED` (with reason, findings only, zero scores) on side-by-side reference-vs-render (`R1..Rn` both orders), before/after sheets, and 3× macro focal hardware crops (hub caps, portholes, needle glow), covering silhouette, materials, typography, AMG MBUX / Retro house rules, real-world state behavior, actual envelope bounds (`560` / `400`), `1000+ HP` 4-digit power fit, and fine-lettering square emblem sizing (e.g., Toyota). [`docs/DESIGN_BAR.md`, `automotive-hardware-parity`]
 43. Optical & OLED physics: `optical-oled-physics-audit` (`OOP1`–`OOP11`) answered `yes` or `NOT ASSESSED` (with reason, findings only, zero scores): linear luminance (`Color::intensity` vs low alpha), `bezel::over_clear`/`bezel::level_alpha` + `housing::shown`, true-black floor (`stretch`), soft speculars, clear optical glass, cyan/static burn-in `< 20%` (`static`, zero static burn-in rings, free-roam `fuel >= 0.995` guards), parked/dimmed GPU cost `<= 0.5 ms`, and daylight white-bonnet hood contrast. [`docs/DESIGN_BAR.md`, `optical-oled-physics-audit`]
 44. Driver glance, motion, edge transitions & verification discipline: `driver-glance-and-motion-audit` (`DGM1`–`DGM15`) answered `yes` or `NOT ASSESSED` (with reason, findings only, zero scores): `960x540` blur-gate hierarchy, zero-delay shift-point frame transitions, `> 3 Hz` flash isolation on limiter digits (`Hysteresis` + `flash --frames 30-41` + 3–6 Hz code check), `cvd` colour-vision redundancy, primary-source physics constants in `RESEARCH.md`, extreme car-spec math (`EngineMaxRpm`, `NumCylinders`, V12/EV/rotary) & sibling uniqueness, cockpit ↔ hood view-switch memory stability, lavapipe-golden discipline (goldens written and checked on lavapipe in WSL on the PC only, per step 7 and `docs/goldens.md`; never written or overwritten with a Windows RTX card render; zero `*.actual.png` staged), edge transitions (OSD close never replays gear shift, shift lights stay dark over new gear, gear `10` fits), fluid/generative pre-flight charts, and 20–30 min visual progress cadence including during research. [`docs/DESIGN_BAR.md`, `driver-glance-and-motion-audit`]
-45. Rev limiter (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."): the limiter is built into the dash's own form (dial, ribbon, road, frame or glass) and there is no separate row of dots or pods, in all 4 states of every view the catalog row lists; the yes/no lines of `D:\FH6\orchestratorsev-limiter-audit\REV-LIMITER-SPEC.md` are answered here once that spec has landed.
-46. Asset gate: every 4K master the dash uses passed Tools · Asset check (A1 to A10), and the handover names the PASS for each.
+45. Asset gate: every 4K master the dash uses passed Tools · Asset check (A1 to A10), and the handover names the PASS for each.
+
+**F. Rev-limiter law (TJX, 2026-12-09: "i want for that the rev limiter to be integated so much better than it is, some cars perfect. others bad."; section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`)** Answer each line yes, NOT ASSESSED with its reason, or report the no in the handover; never a silent no.
+**Golden rule, answered first (it comes before RL1):** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins.
+46. RL1: The rev indication is the dash's main form, or the lit parts of the reference hardware. No straight row of pods, pills or dots is added over a form that already shows the revs. Check: on the board and the 03 render, name the part of the form that carries each stage.
+47. RL2: One instrument. When a dash has more than one rev element, they all use the same Signals thresholds and change on the same frame. Check: a unit test that compares the frame on which each element changes.
+48. RL3: A lit lens is light inside the rendered lens: an emission core with fall-off, spilling onto its housing. It is not a flat fill with an ink rim. Check: a 4x crop of a lit lens beside the reference.
+49. RL4: There are four states, in this order: rest, build-up (from stage 1 x shift_rpm), shift (at shift_rpm) and limiter (on_limiter). In a still frame, each is a different picture. Check: four held frames side by side.
+50. RL5: The shift state is steady: nothing strobes or pulses at the shift point. Check: a flash audit over a held "at shift, under limiter" segment finds no flashing area.
+51. RL6: At OSD shift points 0.80, 0.97 and 1.00, the limiter implies the shift, and the shift state never comes after the limiter state. Check: unit test.
+52. RL7: The limiter look comes from the limiter, never from time spent past the shift point. Check: holding rpm between shift_rpm and limiter_rpm for 2 s never shows the limiter look (unit test).
+53. RL8: The shift and limiter states read Signals (raw rpm, shift_rpm, on_limiter). No spring, needle feed, time ramp or rounded scale end decides a stage. Check: read the code, and grep the dash for limiter or shift constants of its own.
+54. RL9: Both states land on the crossing frame with 0 ms attack, and the strobe's first frame is lit. Check: the first sequence frame past each threshold.
+55. RL10: Each state releases on the frame rpm falls below its threshold minus revStages.hysteresisRpm (120). No shift or limiter look stays on after an upshift. Check: upshift frames 42-44.
+56. RL11: The shift frame is the brightest the rev element ever shows. At the glance gate, the shift frame's bright level is at least the last build-up frame's, and the on-phase is at least 4.5:1. Check: visual-review glance on both frames.
+57. RL12: The shift reads at 960x540 through a shape or a large area, not only through a hue change on a strip under about 5 px at glance size. A blind read tells build-up, shift and limiter apart. Check: glance and blind read.
+58. RL13: Only the limiter strobes, and all of these hold: [it runs at 10 Hz, lit on its first frame] [it is on the dash's strip or lens set only, at most 42 px tall] [its worst 10° field is under 25% of the WCAG 2.3.1 area] [there is no red flash over that area] [no halo pulses beyond the strip] Check: flash audit and motion profile over a limiter hold of at least 21 frames, including the 3-6 Hz rates and the one-second count.
+59. RL14: With reduced_flash on, the limiter becomes a 2 Hz breath at the tokens' 40% depth, and the shift state stays steady. Check: one reduced-flash render, audited.
+60. RL15: On the live car, the red zone runs from shift_rpm to limiter_rpm and the limiter mark sits at limiter_rpm. Neither is ever placed at a rounded scale end or a fixed numeral. Check: unit tests at limiters of 4,500, 7,000, 7,050, 8,700, 9,500, 12,000, 18,000 and above 20,000.
+61. RL16: At those limiters, the numerals, ticks and stage marks keep their places and stay legible. Check: the same tests, plus label spacing.
+62. RL17: When Signals says there is no shift cue (top gear, or an EV once verified), no shift cue and no strobe show. Check: a unit test with the flag set.
+63. RL18: At idle and in cruise, no rev part is above 0.20 relative luminance, unlit lenses, baked glints, arc bases, rails and printed red included. Live red appears only from stage 3. Check: visual-review static over the four states, plus a probe of 01 and 02.
+64. RL19: Every stage reads in the luminance-only, protanopia and deuteranopia views by count, position, shape or time. Shift and limiter differ by more than hue. Check: visual-review cvd on the build-up, shift and limiter frames.
+65. RL20: The fill lands on the gear: it ends at it, converges on it, or wraps it. The gear takes part: [at the shift point, there is a steady cue at the gear] [on the limiter, either the HeroGear 2 Hz pulse is drawn or a strobe sits beside the gear, not both] Check: the render, and the code that draws `pulse()`.
+66. RL21: The staging matches the reference, or the departure is in RESEARCH.md with TJX's words and the family spec is updated in the same commit. Check: the RESEARCH.md entry.
+67. RL22: The review set has a held "at shift, under limiter" state, a held limiter state, and one low-rpm and one high-rpm car. Unit tests stand in until preview-export can render other cars. Check: the files are present.
 
 ## Exit criteria
 - The introduction was posted, and the thread is not archived.
@@ -270,7 +321,7 @@ Answer every line **yes** or **no**, with the evidence (a command's real output,
 - The direction check was posted and self-reviewed to a go (with any changes done), and its findings are in the handover, with TJX's words quoted where TJX answered.
 - Every line of the closing review (including lines 41–44 and `docs/DESIGN_BAR.md` rules) is yes (or `NOT ASSESSED` where a part does not apply), or a line that could not be fixed afterwards is reported in the handover, in the thread and to the coordinator.
 - The visual review (`fh6-visual-review`, V1 to V26) and the three quality-bar audit skills (`automotive-hardware-parity`, `optical-oled-physics-audit`, `driver-glance-and-motion-audit`, zero scores) are in the handover, each line with its evidence.
-- Every 4K master passed Tools · Asset check (A1 to A10), and the rev limiter is built into the dash's own form (lines 45 and 46).
+- Every 4K master passed Tools · Asset check (A1 to A10) (line 45), and the rev-limiter law RL1 to RL22 is answered (lines 46 to 67).
 - The six-lead review panel ran on the final build before the merge, and its findings and what was done are under `## Review panel` in the handover.
 - The handover is written, the dash is merged into `main` by this thread (AGENTS.md rule 16) with `MERGED` posted in the thread and the chain thread, and the product page and the completed checklist are posted in the thread.
 - A draft pull request has been open since your branch's first push (AGENTS.md rule 17).
