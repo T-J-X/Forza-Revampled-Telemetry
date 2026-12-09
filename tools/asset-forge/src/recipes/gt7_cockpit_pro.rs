@@ -68,17 +68,20 @@ const RIM_W: f32 = 14.0;
 const RIM_HALF_DEG: f32 = 33.9;
 const RIM_H: f32 = 5.0;
 const RIM_BEVEL: f32 = 2.0;
-/// The lip's steel, half of plain steel's reflectance and rougher than the stock brush: the
-/// G-swing keys (-160 and -110) caught a plain-steel lip at 0.4 to 0.8 luminance, a static arc
-/// over the 0.20 cap in a held corner (asset check 2, A10).
+/// The lip's steel, half of plain steel's reflectance: the G-swing keys (-160 and -110) caught a
+/// plain-steel lip at 0.4 to 0.8 luminance, a static arc over the 0.20 cap in a held corner
+/// (asset check 2, A10).
 const RIM_STEEL: [f32; 3] = [0.336, 0.317, 0.292];
-const RIM_ROUGH: f32 = 0.5;
-/// The brush's anisotropy. Measured lip-top luminance (median / p95, keys -135, -160, -110):
-/// stock steel, rough 0.3, aniso 0.85: about 0.12/0.17, 0.38/0.48, 0.40 p95 (asset check 2);
-/// these colours, rough 0.5, aniso 0.85: 0.09/0.14, 0.33/0.47, 0.08/0.12; aniso 0.3: 0.21/0.28,
-/// 0.24/0.38, 0.18/0.23. Still over the 0.20 cap: handed to Tools · Blender (2026-12-09).
-const RIM_ANISO: f32 = 0.3;
-
+/// A fine brush, so the lip's flat top mirrors only the high sky and catches the 38° key and the
+/// 52° window light outside its lobe (Tools · Blender, 2026-12-09). At roughness 0.5 those two
+/// lights put 0.11 and 0.07 on the top in key -160 through the broad lobe, which is why a rougher
+/// lip measured brighter. Measured lip-top luminance (r 1082..1092, median / p95, keys -135,
+/// -160, -110): roughness 0.5, aniso 0.3: 0.21/0.29, 0.26/0.39, 0.18/0.24; roughness 0.20,
+/// aniso 0.85: 0.05/0.07, 0.08/0.14, 0.05/0.05; roughness 0.15: 0.06/0.08 worst, but the
+/// brush streaks fade; 0.25: 0.13/0.21 in key -160, over the cap.
+const RIM_ROUGH: f32 = 0.20;
+/// The brush's anisotropy: the stock brush, which keeps the streaks along the arc at 1:1.
+const RIM_ANISO: f32 = 0.85;
 
 /// The steering rail (board: 400 x 2 at (520, 23)): half length, centre y, height.
 const RAIL: [f32; 3] = [200.0, -296.0, 6.0];
@@ -234,7 +237,10 @@ fn plate() -> Scene {
         0.0,
         RIM_H,
         RIM_BEVEL,
-        mat::brushed(RIM_STEEL).rough(RIM_ROUGH).set("aniso", RIM_ANISO).named("gt_brushed_steel_rim"),
+        mat::brushed(RIM_STEEL)
+            .rough(RIM_ROUGH)
+            .set("aniso", RIM_ANISO)
+            .named("gt_brushed_steel_rim"),
     ));
     for i in 0..TICKS {
         s.add(Part::extrude(
@@ -309,7 +315,13 @@ fn plate() -> Scene {
 
     // The G puck: a concave black-glass dish in a polished gunmetal ring (the 0.5 g ring and
     // the axes are the cluster's vectors).
-    s.add(Part::lathe("puck_dish", PUCK_C, 0.0, dish_profile(), vec![black_glass()]));
+    s.add(Part::lathe(
+        "puck_dish",
+        PUCK_C,
+        0.0,
+        dish_profile(),
+        vec![black_glass()],
+    ));
     s.add(Part::ring(
         "puck_ring",
         PUCK_C,
