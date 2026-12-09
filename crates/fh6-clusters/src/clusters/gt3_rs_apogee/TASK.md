@@ -30,7 +30,7 @@ KPR1 to KPR5 in RESEARCH.md: the kit items, the shared matcaps (`polished_steel_
 ### 3. Draw the Penpot board (step 2)
 Page `07 · Gt3RsApogee`: the Ø500 hubless ring at (0, −20) with the craft on the rim, the gear (cap 190) and speed (cap 96) in the centre, 12 docking lights on a 760 × 30 strip, the Ø260 ball left, the 300 × 300 transfer plot right, the two yellow bars; answers to RESEARCH.md §9 (red band from the limiter beyond 12, landing-rpm θ, `fast` at about 130 ms, the yellow role, no classic-face default, no power on the first board, no R8, nothing that reads as navigation, rate pointers after check C); the four states and the transfer burn.
 - Done when: the page exists with four states and the signature moment, and its IDs are in README.md.
-- Done: no (partly: page 07 with ids and four states in README.md board v6 and renders in D:\FH6\dashes\gt3_rs_apogee\boards\v6\; the transfer burn is not on the board, and board v6 is in its 4th orch-reviewers re-check)
+- Done: yes (2026-12-09, orch-supercar: board v6 PASSED orch-reviewers, D:\FH6\dashes\gt3_rs_apogee\boards\v6\review_orch-reviewers\FINDINGS.md; the transfer burn is judged with the plate and sprites per V15, V17, TV1 to TV3 and TV6; the V6 numerals are settled by the static print rule, PM Update 11)
 
 ### 4. ComfyUI textures (step 3)
 Vet `mli_foil_crinkle_height` and `star_field_tile` at 1:1 (KPR8); make only what the kit lacks, prompted as raw material.
@@ -40,7 +40,7 @@ Vet `mli_foil_crinkle_height` and `star_field_tile` at 1:1 (KPR8); make only wha
 ### 5. Blender hardware (step 4)
 The LIBRARY GAP parts through the hero library: the attitude ball (glTF about 2,000 triangles, equirectangular 4096 × 2048 albedo, sprite fallback at three tilts), the gimbal cage, the rim craft, safety-wired fasteners; re-render the ring if step 1 changes its width; the gold matcap and Fresnel table.
 - Done when: the runtime files are in `assets/clusters/gt3_rs_apogee/` with ASSETS.md rows and masters on D:.
-- Done: no
+- Done: partly (2026-12-09, orch-supercar: pod and ball sprites at three light azimuths, with black-oxide fasteners, lockwire and cage screws, are in `assets/clusters/gt3_rs_apogee/` with ASSETS.md rows and masters on D:, commit 4da5236a, orch-reviewers no objection; the glTF ball, equirect albedo and gold matcap are not made)
 
 ### 6. First build and direction check (step 5)
 Replace the scaffold with the ring plate, craft, ball and plot roughed in; render `02_mid_cruise` in the cockpit composite; real-vs-render and sibling sheets; post `DIRECTION CHECK Gt3RsApogee`.
