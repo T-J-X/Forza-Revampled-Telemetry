@@ -124,7 +124,53 @@ Boards first (`Cockpit · 02/03 fix round 1` brought to each change, exported to
 - **Not fixed:** F19, F20 (the seller's lens size relabelled as unconfirmed in `RESEARCH.md`; the Drive `SOURCES.md` header left to the per-dash docs thread), F27 (the glass bodies' faint lift, median 0.002 to 0.0035: the family's `studio_glass` ambient, shared), F28 (the gear lens's static key glint and rims, p95 0.355 to 0.368: the studio's strips mirrored in fixed lenses; they swing with lateral G, which the review set holds at 0.12 g; the pilot shows the same), F39 (the plate's floor seam at u = 0.5: the repaint mask lives in the shared `hero::studio::panorama`; at radiance 0.12 behind a 6 px soften no render shows it; a request for shared code).
 - Re-check (fix2c): GPU 0.229 / 0.232 / 0.398 / 0.232 ms cockpit and 0.219 / 0.220 / 0.315 / 0.222 ms hood, sequence p99 0.397 ms (the kit fix adds about 0.04 ms); glance gear 12.3–18.0:1, speed 8.5–11.4:1, rpm 5.2–6.9:1, fill 3.5–5.5:1, lit pods 4.5–7.7:1; stretch 0 px outside every envelope; flash: the pods 3 on / 3 off, the rest the rod's growing edge and the G-lens travelling; static structure p95 under the cap, with the fixed lenses' rim reflections over it (above, F28).
 
-## Final build (2026-12-08, the commit that adds this section)
+## Final build, v2 (2026-12-09, head `2f61df35`, goldens `e48ac39e`)
+v2 is the coordinator's option 1 of 2026-12-08: the fixed loupe as the hero, refracting its own print (rpm to 10, a sliding tape and a 10-over-9 vernier) through the kit's detail plane; a ring of light outside its rim; 13 pods on an arc over it; the speed under a cut-corner slab with an mph tape; the gear under a cut-corner prism; the G-lens over a dot lattice. The scope was frozen by the Project Lead on 2026-12-09 ("v2 as on your branch, plus the two spot-check fixes in TASK item 10").
+
+Render of record: `D:\FH6\dashes\vernier_loupe\renders\2026-12-09_v2_final\VernierLoupe\` (RTX 3070 Ti Laptop, `preview-export --cluster VernierLoupe`, release build of `2f61df35` on `C:\fh6-targets\vernier_loupe`). Review images: `D:\FH6\dashes\vernier_loupe\review\thread\final_v2_2026-12-09\` (`fix1\` after the spot-check fix).
+
+### GPU (3840×2160)
+| State | Cockpit | Hood |
+|---|---|---|
+| 01 idle | 0.312 ms | 0.279 ms |
+| 02 mid cruise | 0.336 ms | 0.279 ms |
+| 03 redline strobe | 0.469 ms | 0.301 ms |
+| 04 drift braking | 0.339 ms | 0.282 ms |
+
+Sequence (60 frames): p50 0.339 ms, p99 0.467 ms. Budget 0.5 ms: met, with 0.03 ms to spare at the cockpit redline (the loupe's own glass layer and the detail plane cost about 0.1 ms over v1).
+
+### Spot checks (TASK item 10)
+- **MPH unit at 2.5:1 at a glance:** v2 as coded drew it in Titillium Web SemiBold at 0.40 of the speed cap: 2.1–2.2:1 in all four states (`final_v2_2026-12-09\glance_*`). Fixed in `2f61df35`: the gear's bold condensed face (Saira Condensed 700) at 0.52 of the cap, same static ink (0.19 through the slab's flat top), still inside the flat (test `the_speed_sits_on_the_slab_flat_top`): **2.7, 2.8, 2.6, 2.7:1** (`fix1\g_*`). Yes.
+- **mph majors taller or brighter, up to the 0.20 cap:** the majors were 3 × 18 px at the static ink; now 5 × 22 px at the same ink (the cap), clear of the digits by at least 6 px (same test). At a glance one major reads 1.2–1.5:1: a 5 px tick at 0.19 blurs to about 0.05 at 960×540, so 2.5:1 would need a bar about 8 px wide or a level over the cap. Taller and wider at the cap: done; 2.5:1 at a glance: no, reported (the same limit as v1's F15).
+
+### Goldens (WSL lavapipe, `docs/goldens.md`, the local Vulkan switch undone before the commit)
+Log `final_v2_2026-12-09\goldens.log`: `Compiling fh6-clusters`, `Finished` (3 m 40 s), `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, `test result: ok. 1 passed`; check 1 and check 2 each `image goldens: Check on llvmpipe (...)`, `test result: ok. 75 passed; 0 failed` (243.9 s, 250.3 s); no `.actual.png`; the rewrite `ok. 1 passed`, all 8 byte-identical to the first write. All 8 opened (`goldens_sheet.png`): readings 900, 5200, 8680, 7100; speeds 0, 118, 152, 74; gears N, 4, 5, 3; the harness's name "TJX" in the logo zone. A first attempt after the PC restart ran without the local switch (no DX12 adapter in WSL, 73 of 75 failed before the write) and wrote nothing.
+
+### Live bench (2026-12-09 09:25–09:49 UTC, `mock-udp --scenario bmw_m4_cs --rate-hz 60`, `--bench-seconds 60`; reports `final_v2_2026-12-09\live_bench_*.md`)
+| Run | Frames | CPU per frame p50 / p99 | Receive → present p50 / p99 | Dash share (CPU p50 − scaffold) |
+|---|---|---|---|---|
+| VernierLoupe run 1 | 5,300 (88.3 fps) | 1.179 / 1.990 | 1.273 / 3.760 | +0.153 ms |
+| CarplayIsland run 1 | 5,142 (85.7 fps) | 1.026 / 1.541 | 1.072 / 3.096 | – |
+| VernierLoupe run 2 | 4,914 (81.9 fps) | 1.327 / 1.984 | 1.349 / 4.223 | +0.332 ms |
+| CarplayIsland run 2 | 4,965 (82.8 fps) | 0.995 / 1.491 | 1.046 / 2.942 | – |
+| VernierLoupe parked | 2,671 (44.5 fps) | 1.380 / 2.217; dimmed 1.264 / 2.060 | 1.284 / 2.207 | – (the scaffold's parked run presented 0 frames) |
+
+The PC was loaded (the scaffold's own CPU p50 was 1.0 ms against 0.58 ms on 2026-12-08, and both dashes ran at 82–88 fps instead of 102–107). The two active runs give the dash +0.153 and +0.332 ms, either side of the 0.3 ms limit, so this bench does not answer line 6; it runs again on a quiet PC before the merge (below, when it has). Receive-to-present p99 is under one display frame (8.33 ms) in every run: met.
+
+### OSD and logo zone
+`--logo-zone Name` and `Both` (`renders\2026-12-09_logo_{Name,Both}\`, sheet `final_v2_2026-12-09\logo_zone.png`): the name "TJX", the brand over the name, and the brand (PORSCHE) by default. The OSD carousel lists only shipped dashes since 2026-12-09, so the dash shows there once it is merged.
+
+## Visual review, v2 (2026-12-09, render of `2f61df35`)
+- **Loupe:** the reading reads whole in every state and view (900, 5200, 8680 at the swell ×3.13, 7100; `final_v2_2026-12-09\loupe_states.png`); the print is scaled over the swell so its corners stay inside the traced field (test `the_reading_is_never_clipped_from_rest_to_the_aplanatic_swell`).
+- **Blur gate (cockpit, all four states):** gear 11.5–15.4:1 (7:1), speed 8.1–11.0:1, rpm reading 10.3–13.7:1 (4.5:1), MPH 2.6–2.8:1 (2.5:1): yes. mph majors 1.2–1.5:1: no (above).
+- **Static parts:** structure p95 at 0.190 (yes) and dimmer than the live data (yes). Over the cap: the reading's trailing zeros and the speed's shared strokes (live digits that repeat across the four states), and the loupe's fixed rim and inner reflections (p95 0.36, the studio mirrored in a fixed lens: the family item F28): `fix1\static_cockpit.png`.
+- **Flash (frames 30–41):** only the 13 pods flash, 10 Hz, 3 on / 3 off; worst 10° field 5,112 of 21,526 px² (yes), tallest 29 px (yes, under 42); rates 3–6 Hz and the one-second count NOT ASSESSED (12 frames).
+- **Motion:** 0 stalls; one spike at frame 27, the shift point where every pod lights (intended); frames 6–9 move as the glass grows in on show (`durations.materialize`).
+- **Near-black stretch:** nothing outside either envelope; the slab's and the prism's flat tops show a faint body lift (1–8 of 255), the shared `studio_glass` ambient (F27).
+- **Colour vision:** the limiter state reads by count and position in each panel (`fix1\cvd_03\`).
+- **Rev limiter against TJX's rule of 2026-12-09** ("never a separate row of dots or pods"; the golden rule: none added where the reference has none): the 13 pods are such a row, and the Cyclops reference has no rev device. Raised to the Project Lead as a blocker on 2026-12-09; the ruling is recorded here when it comes.
+
+## v1 final build (2026-12-08; superseded by the v2 sections above)
 Render of record: `D:\FH6\dashes\vernier_loupe\renders\2026-12-08_final2\VernierLoupe\` (RTX 3070 Ti Laptop, `preview-export --cluster VernierLoupe`, release build on `D:\fh6-targets\slot-12`). It follows `d9290f95` (render `2026-12-08_final`, evidence `review\thread\final_2026-12-08\`) by one change: the 3× loupe tiles of that render showed a magnified major tick crossing its own micro label at idle ("1|0") and in drift ("7|0"), so the window's three tick lengths now scale together until the longest ends a quarter cap above the print (`loupe_tick_fit`, test `the_loupe_ticks_stop_short_of_the_micro_print`; the boards already drew them short). Tiles after: `review\thread\final2_2026-12-08\loupe_x3_sheet.png`. The fix2c measurements (`review\thread\fix2c_measure.txt`) hold for the rest: since then the code changed only the hood pods' radius (14 → 13.5), this tick length and doc comments. The live bench, OSD and logo checks below ran on `d9290f95` (the tick change draws the same rectangles shorter). Crops kept in `docs/handover-shots/cluster-vernier_loupe-{02_mid_cruise,03_redline_strobe,04_drift_braking,hood_03_redline_strobe}_crop.png` (from `final2`).
 
 ### GPU (3840×2160, every view the catalog lists, `final2`)
@@ -165,7 +211,7 @@ Rewritten after the tick fix (log `review\thread\final2_2026-12-08\goldens.log`,
 ### Cloud spend of this thread (`Dash_Tools\cloud\spend.jsonl`)
 `k56or8xawb146o` (2026-11-29, RTX 4090, 636 s) $0.157; `hauzrrutnp1gnl` (2026-11-30, RTX PRO 4500, 1,807 s) $0.361; `buu7vuth76dm8y` (2026-12-01, RTX PRO 4500, 1,626 s, the closing studio job that hit gpu-lock's 15 min limit) $0.325. Total $0.843. Each pod has an end time in the spend log (stopped by `asset-forge`). Runpod was closed on 2026-12-08; the studio was rebuilt on the local card under `gpu.lock`.
 
-## Visual review
+## v1 visual review (2026-12-08)
 At the final build, with the fix2c measurements (same drawing code). DC lines were answered at the direction check (above); their answers here are for the final build.
 - **V1** yes: the frozen expectations of 2026-11-29 (above) and, for the closing rounds, the direction check's change list and issue #107's 40 findings, both written before the fix rounds' renders.
 - **V2** yes: the cold look of the direction check (above, written first, rejection patterns on named crops). At the closing round the cold reviewer did the cold read (V3).
@@ -194,7 +240,7 @@ At the final build, with the fix2c measurements (same drawing code). DC lines we
 - **V25** yes: before (scaffold) against the final (`final_2026-12-08\before_after.png`, `diff_before\`): 32.6% of the envelope changed, the scaffold's placard is gone, nothing the scaffold did better is lost.
 - **V26** yes: every golden opened (above); every difference from the previous goldens is this dash's own change (the committed ones were the scaffold's, then the fix-round renders).
 
-## Closing review
+## v1 closing checklist (2026-12-08)
 Final build (the tick-fit commit; render `final2`). Yes or no with evidence.
 1. yes: `mod.rs` reads no buttons (a search for `buttons`, `0x1000`–`0x8000`, `F000` finds nothing).
 2. yes: no `todo!`, stub or stand-in value. `tire_combined_slip_*` and `torque` are not covered by the golden packets: marked unverified until the real-game check C, the G-lens rim falls back to body slip (RESEARCH §12).
@@ -237,7 +283,7 @@ Final build (the tick-fit commit; render `final2`). Yes or no with evidence.
 39. yes: V1–V26 above; the nos (V6, V10, V11, V12, V13, V15, V18) are each reported with the reason.
 40. yes: the panel ran once on the final build (`## Review panel`). Lines 41 to 44 are no (AHP2, AHP8, AHP12; OOP4, OOP5, OOP6, OOP9; DGM1, DGM2, DGM14), and lines 22, 28, 30, 32, 34 and 39 above are corrected to no by the panel (`## Review panel`).
 
-## Review findings
+## v1 review findings (2026-12-01)
 Each review skill ran once at the closing round (2026-12-01, one subagent for the four audits and `rust-review`); answers and findings are in "Closing reviews, round one" above, and every finding went into fix round 2 (F1–F40, above). The nos and where each went: `KPR8` (the plate's seam at u = 0.5) → F39, not fixed, a shared-code request; `AHP12` (the loupe's rings at 3×) → fixed in fix round 2 (one 1.5 px ring at its imaged place); `OOP2` (bloom past the envelope) → fixed (no pod or ring bloom; 0 px outside); `OOP5` (the gear lens's static key glint) → F28, reported; `OOP6` (hood parts with no backing over a white bonnet) → fixed with the legibility halo (alpha 0.55); `DGM2`, `DGM6`, `DGM8` and rust R1–R7 → into fix round 2 with the sign-off board's findings that cover the same parts (F1–F40 outcomes above); the code changes of that round include the `snap` path, the hoisted field radius, `is_multiple_of`, the private recipe constants, the logged `create_dir_all` errors and the masters path through `lane::masters_dir`. The panel's Rust and HMI seats re-check them on the final build.
 
 ## Before and after pair
@@ -264,7 +310,7 @@ In `RESEARCH.md` §12 and §13: no ghost 8s; a flat-top speed bar instead of the
 - A dome over a rounded rect folds along mitre lines: keep the bevel at or under the corner radius so the ridges lie on the flat top.
 - `VirtualLight::snap` resets the light on a fresh show, so a dash that reappears does not swing in from its old lean.
 
-## Review panel
+## v1 panel (2026-12-09 morning, head 4bc8d6c1; superseded by the v2 redesign)
 Run once on the final build (head 4bc8d6c1, render `renders\2026-12-08_final2`, copied into `mockups/VernierLoupe/`), 2026-12-09, after the usage hold ended (BRIEFING Update 9). The seats ran one at a time (pace mode, Update 10), each with the fixed brief of `references/panel.md`; then one checker. Full answers: `D:\FH6\dashes\vernier_loupe\review\panel_close\1_design_director.md` to `7_checker.md`.
 
 Reviewers: the design director (`hmi-design-director`, hat 3A), the HMI/UX lead (`hmi-ux-lead`), the research scout (`research-scout-lead`), the technical artist (`tech-artist-lead`), the Rust systems and graphics lead (`rust-systems-lead`), QA (`qa-release-lead`), and the checker (`review-panel-checker`).
