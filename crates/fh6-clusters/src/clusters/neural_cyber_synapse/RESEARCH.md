@@ -339,3 +339,8 @@ Node x is the mean of its terminals, so the tree is exactly symmetric. Each fibr
 - Traces: live, full white, 2.5 px; rows 17 px apart (y 2029, 2046, 2063), clear of the soma; one label per row at 17 px.
 - Idle: the depolarisation front (with the trunk-top bead) at opacity 0.25. Redline: the front and spike at 0.6, so the bouton strip and the gear lead.
 - Not changed: the boutons against the lit tree in drift (the strip is rpm, the tree is the front; the build keeps them in one source of truth).
+
+### 11.7 Board round 4 (orch-reviewers' r3 re-gate, 2026-12-09)
+- MPH: still at the 0.20 static cap, now 60 px at weight 600 and set beside the speed digits (baseline-aligned, 18 px gap) instead of under them, so it clears the trace rows.
+- Traces: 4 px, rows 24 px apart (y 2022, 2046, 2070), each full white. Labels at 22 px, weight 700, at the static cap.
+- Exports `r4_*.png`; the tree stays logged for the build or a later round.
