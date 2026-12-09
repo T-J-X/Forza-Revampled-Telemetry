@@ -27,7 +27,7 @@
 //! |---|---|---|---|---|
 //! | Beads | 11 sessile beads (shift strip), outside-in | x −300..300, y −296, 12 px sag | Ø 12 dark, 16–28 lit | 1 |
 //! | Boss | clear glass boss, gear on it | (0, −24) | R 84, collar to R 100 | 1 |
-//! | Gear | Exo 2 800 | (0, −24) | cap 120 | 1 |
+//! | Gear | Exo 2 800 | (0, −24) | cap 120 ("10" at 0.72 of it) | 1 |
 //! | Speed | Exo 2 300, tabular, right-aligned | right edge x 620, y −70 | cap 104 | 2 |
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
 //! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
@@ -58,7 +58,7 @@ use core::f32::consts::{PI, TAU};
 use fh6_kit::cluster::Setup;
 use fh6_kit::optics::Conductor;
 use fh6_kit::{
-    vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gradient, Hysteresis,
+    vec2, Align, BlendMode, Cap, Cluster, Color, Environment, FontId, FontRole, FrameInput, Gear, Gradient, Hysteresis,
     ImageId, ImagePaint, LayerOptions, Layout, Logo, OpticalGlass, Outline, Painter, Palette, Piece, Rect, Shape,
     Signals, Spring, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2,
 };
@@ -102,6 +102,9 @@ const NUMERAL_R: f32 = 192.0;
 const NUMERAL_CAP: f32 = 24.0;
 /// The gear's cap height.
 const GEAR_CAP: f32 = 120.0;
+/// A two-character gear ("10") is drawn at this share of [`GEAR_CAP`], so it stays on the
+/// boss's black core (a test measures it in Exo 2 800).
+const TWO_CHAR_GEAR: f32 = 0.72;
 /// Shift beads (catalog brief: eleven), their row and sizes.
 const BEADS: usize = 11;
 /// See [`BEADS`].
@@ -458,6 +461,29 @@ fn load_film(setup: &Setup<'_>) -> Option<Vec<[f32; 3]>> {
     (table[0].iter().all(|v| *v > 0.3)).then_some(table)
 }
 
+/// The film table's head-on row computed from the thin-film law, for a player without the
+/// pre-built table: the same [`FILM_COLS`] columns over 0..[`FILM_NM`] nm.
+fn computed_film() -> Vec<[f32; 3]> {
+    (0..FILM_COLS)
+        .map(|c| physics::film_rgb(c as f32 / (FILM_COLS - 1) as f32 * FILM_NM, 1.0))
+        .collect()
+}
+
+/// The gear's cap: [`GEAR_CAP`], or its [`TWO_CHAR_GEAR`] share for a two-character gear.
+fn gear_cap(gear: Gear) -> f32 {
+    if gear.label().chars().count() > 1 {
+        GEAR_CAP * TWO_CHAR_GEAR
+    } else {
+        GEAR_CAP
+    }
+}
+
+/// True on the frame of a real upshift (not a snapped gear: a cluster built again after the
+/// OSD closes or the view changes takes the gear as already shown), unless reduced flash.
+fn upshift_kicks(gear: &HeroGear, calm: bool) -> bool {
+    gear.since_change() == 0.0 && gear.was_upshift() && !calm
+}
+
 /// The Kinetic Liquid Metal cluster.
 #[derive(Debug, Clone)]
 pub struct KineticLiquidMetal {
@@ -468,8 +494,9 @@ pub struct KineticLiquidMetal {
     metal: OpticalGlass,
     /// The track and collar plate (Blender), when present.
     track: Option<ImageId>,
-    /// The film's head-on reflectance by thickness, from the pre-built table; `None` computes it.
-    film: Option<Vec<[f32; 3]>>,
+    /// The film's head-on reflectance by thickness: the pre-built table, or the same row
+    /// computed once in `new()` when the asset is missing (never per frame).
+    film: Vec<[f32; 3]>,
     /// The film's bare-metal reflectance (thickness 0), which the film's tint is relative to.
     bare: [f32; 3],
     /// The thread: rpm as a share of the limiter.
@@ -526,7 +553,7 @@ impl KineticLiquidMetal {
         // shared studio of the pre-built kit.
         let env = load_image(setup, "studio_env.png")
             .or_else(|| load_image(setup, "prebuild/computed/liquid_metal_studio_env.png"));
-        let film = load_film(setup);
+        let film = load_film(setup).unwrap_or_else(computed_film);
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "fluidGenerative");
         let display = setup.fonts.role(FontRole::Display);
@@ -548,7 +575,7 @@ impl KineticLiquidMetal {
             metal.environment = Environment::Map(env);
             metal.env_gain = [ENV_WHITE; 3];
         }
-        let bare = film.as_ref().map_or_else(|| physics::film_rgb(0.0, 1.0), |f| f[0]);
+        let bare = film.first().copied().unwrap_or_else(|| physics::film_rgb(0.0, 1.0));
         let slosh = t.springs.fluid_slosh;
         Self {
             faces,
@@ -628,13 +655,8 @@ impl KineticLiquidMetal {
 
     /// The film's head-on reflectance at `nm`, relative to the bare metal (its tint, at most 1).
     fn film_tint(&self, nm: f32) -> Color {
-        let r = match &self.film {
-            Some(t) => {
-                let i = ((nm / FILM_NM).clamp(0.0, 1.0) * (FILM_COLS - 1) as f32).round() as usize;
-                t[i.min(FILM_COLS - 1)]
-            }
-            None => physics::film_rgb(nm, 1.0),
-        };
+        let i = ((finite(nm) / FILM_NM).clamp(0.0, 1.0) * (FILM_COLS - 1) as f32).round() as usize;
+        let r = self.film.get(i).or(self.film.last()).copied().unwrap_or([1.0; 3]);
         let k: [f32; 3] = core::array::from_fn(|c| r[c] / self.bare[c].max(1e-3));
         let [r, g, b] = film_gain(k);
         Color::linear(r, g, b, 1.0)
@@ -899,7 +921,7 @@ impl Cluster for KineticLiquidMetal {
         }
         self.morph = (self.morph + dt / MORPH_S).min(1.0);
         self.gear.update(sig.gear, self.cue.held(), dt);
-        if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
+        if upshift_kicks(&self.gear, self.calm) {
             self.ring = (self.ring + RING_KICK).min(RING_MAX);
         }
         let tau = physics::lamb_tau(self.ladder.n).min(RING_TAU_MAX);
@@ -1207,7 +1229,8 @@ impl KineticLiquidMetal {
             static_ink(pal.roles.rim_specular.intensity(0.7)),
             Stroke::rim_px(1.5),
         );
-        self.gear.draw(p, CENTER, self.faces.gear, GEAR_CAP, pal);
+        self.gear
+            .draw(p, CENTER, self.faces.gear, gear_cap(self.gear.gear()), pal);
     }
 
     /// Rank 1: the eleven beads. Dark metal at rest; lit, each is a lit sessile bead that grows
@@ -1570,6 +1593,34 @@ mod tests {
         const { assert!(-(BEAD_Y + BEAD_LIT_R + BEAD_GROW * 5.0) > -CENTER.y + TRACK_R + 14.0) };
         // Speed and slip clear the track on the right.
         const { assert!(SPEED_RIGHT - 3.0 * SPEED_CAP * 0.62 > CENTER.x + TRACK_R + 20.0) };
+    }
+
+    #[test]
+    fn a_two_character_gear_stays_on_the_boss() {
+        let mut fonts = fh6_kit::Fonts::new().expect("embedded font");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        fonts.load_dir(&dir).expect("assets/fonts");
+        let face = fonts.find("Exo 2", 800, false).expect("gear face");
+        fonts.ensure_preloaded(face);
+        for gear in [Gear::Forward(10), Gear::Forward(8), Gear::Neutral, Gear::Reverse] {
+            let w = fonts.measure(gear.label(), &TextStyle::new(face, gear_cap(gear))).width;
+            assert!(w * 0.5 <= BOSS_R - 8.0, "{} is {w} px wide", gear.label());
+        }
+        assert!(gear_cap(Gear::Forward(10)) < gear_cap(Gear::Forward(9)));
+    }
+
+    #[test]
+    fn a_rebuilt_cluster_never_replays_a_gear_change() {
+        // The app builds the cluster again when the OSD closes or the view changes: the first
+        // frame snaps to the gear on screen, so the upshift ripple does not fire for it.
+        let t = Tokens::default();
+        let mut g = HeroGear::new(&t);
+        g.snap(Gear::Forward(4));
+        g.update(Gear::Forward(4), 0.0, 1.0 / 60.0);
+        assert!(!upshift_kicks(&g, false));
+        // A real upshift kicks, unless reduced flash.
+        g.update(Gear::Forward(5), 0.0, 1.0 / 60.0);
+        assert!(upshift_kicks(&g, false) && !upshift_kicks(&g, true));
     }
 
     #[test]

@@ -92,7 +92,7 @@ Add a blob benchmark section with a feature table and a measured-value column; m
 ### 14. Code hygiene from the Rust and QA seats
 Recipe: `const { assert!(…) }` at line 429 and rustfmt from the repo root; mark `num_cylinders` unverified in the handover and the matrix row (fallback the virtual four); `G_HOLD` about 5 hundredths; fill the film table from `physics::film_rgb` in `new()`; test gear "10" in the boss and that an OSD close never replays a gear change; fix the stale doc comments (zone table, `TRACK_LEVEL`, film and Lamb comments).
 - Done when: `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` and `rustfmt --check` on the module and recipe are clean, and the new tests pass.
-- Done: no
+- Done: yes (2026-12-08, v12: the film table is computed once in `new()` when the asset is missing; "10" at 0.72 of the gear cap, measured in Exo 2 800 by `a_two_character_gear_stays_on_the_boss`; `a_rebuilt_cluster_never_replays_a_gear_change`; `num_cylinders` unverified in the module doc and the matrix (v8); `G_HOLD` 5; the zone table and film comments current; the recipe's const assert was already in place; clippy on fh6-clusters and asset-forge and fmt clean, 30 tests)
 
 ### 15. Report shared-code items to the coordinator
 The Exo 2 MSDF notch in "4" and "9"; the `common::liquid` tilt law (vertical g, not longitudinal); kit support to sample a film table by normal.

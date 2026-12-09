@@ -70,3 +70,6 @@ The bead strip's clock is now the kit's `StrobeClock` (KPR3). The palette's shif
 
 ### 2026-12-08 · v11 (RTX): the thread's meniscus
 Board `Blob · v11 · thread meniscus` (`230bdf86-f556-80de-8009-1194405e6cd6`, `D:\FH6\dashes\kinetic_liquid_metal\boards\2026-12-08_v11_meniscus.png`). The thread's rounded tip now carries a lit crescent (screen, `MENISCUS_LEVEL` 0.9, 3 px), so the reading point stands out from the filled thread and the empty track. Glance on the tip: 4.9:1 (01), 5.5:1 (02), 9.3:1 (03), 4.6:1 (04). GPU 0.27–0.35 ms per state, p99 0.34 ms. 28 tests, fmt clean.
+
+### 2026-12-08 · v12 (RTX): code hygiene
+The film table is computed once in `new()` when the pre-built table is missing (it was computed per call). A two-character gear draws at `TWO_CHAR_GEAR` 0.72 of the cap, measured in Exo 2 800 to stay on the boss's core. The upshift ripple goes through `upshift_kicks`, tested so that a cluster rebuilt after the OSD closes never replays a gear change. 30 tests; clippy (fh6-clusters, asset-forge) and fmt clean; GPU 0.27–0.36 ms per state, p99 0.34 ms.
