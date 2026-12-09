@@ -67,12 +67,12 @@ Re-render the track and collar in Blender with a metal material, lit chamfers, a
 ### 9. Make the tach thread readable
 Give the thread a lit meniscus tip, set the blend to Normal before the shift stretch (it draws as a dull brown patch under Multiply), and make the filled thread distinct from the empty track (tip at least 3:1 in every state).
 - Done when: the glance gate passes the thread tip in all four states and the cold reviewer can read the rpm from the thread.
-- Done: no
+- Done: yes for the glance gate (2026-12-08, v11: a lit meniscus crescent on the tip, board `Blob · v11 · thread meniscus`; tip 4.9, 5.5, 9.3 and 4.6:1 in 01–04; the shift stretch has been Normal-plus-screen since v4). The cold reviewer's rpm read runs in the closing review.
 
 ### 10. Give the flanks instruments of the same liquid
 Replace the bare LAT G, LONG G, SLIP and speed text and the empty BRK outline with instruments made of the drop's own physics (for example the family's Z4 tilting pool for G, BRK filled with the mirror metal), on the board first. Labels at about 0.18 luminance; LAT G signed; no "+0.00" at idle; flanks pulled in about 60 px from the scrim edge.
 - Done when: board and render show each readout in an instrument, and the audit's skeleton finding no longer holds on a `visual-review sheet` beside `VernierLoupe`, `VisionPetals` and `FaradayMandala`.
-- Done: no
+- Done: board and render yes (2026-12-08, v9 board, v10b render: G pool, metal BRK column, slip bead, labels at static ink, no "+0.00" at idle, flanks 50 px in). The `visual-review sheet` beside the siblings runs in the closing review.
 
 ### 11. Fix the bead strip
 Coalesced bar no taller than 42 px with its glow (it is 51 px); unlit beads visible as the smallest dark beads; bead colours follow the research (silver, no colour change) or the change is logged; `StrobeClock::update(self.lights.over_shift(), dt)` replaces `Strip`.

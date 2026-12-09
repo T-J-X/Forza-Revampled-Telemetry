@@ -67,3 +67,6 @@ Board `Blob · v9 · flank instruments (04)` (`75ca64ea-6610-80dd-8009-1178ddfe9
 
 ### 2026-12-08 · v10 and v10b (RTX): StrobeClock; the G pool reads
 The bead strip's clock is now the kit's `StrobeClock` (KPR3). The palette's shift colours on the beads are logged as a departure from the research's silver (RESEARCH, deliberate changes). Flash on v10 frames 30–41: yes; tallest flashing area 35 px. The pool's drop failed the glance gate (2.0–2.4:1): a domed bead mirrored the dark surround, and the 1 g ring was drawn over it. v10b makes it a flat-topped puddle like the main drop (it mirrors the front fill) and draws the dish, rings and slip channel under the metal (`draw_flank_static`). Glance: pool 7.0–7.2:1 in all four states. GPU 0.28–0.35 ms per state, p99 0.34 ms. 28 tests, fmt clean.
+
+### 2026-12-08 · v11 (RTX): the thread's meniscus
+Board `Blob · v11 · thread meniscus` (`230bdf86-f556-80de-8009-1194405e6cd6`, `D:\FH6\dashes\kinetic_liquid_metal\boards\2026-12-08_v11_meniscus.png`). The thread's rounded tip now carries a lit crescent (screen, `MENISCUS_LEVEL` 0.9, 3 px), so the reading point stands out from the filled thread and the empty track. Glance on the tip: 4.9:1 (01), 5.5:1 (02), 9.3:1 (03), 4.6:1 (04). GPU 0.27–0.35 ms per state, p99 0.34 ms. 28 tests, fmt clean.

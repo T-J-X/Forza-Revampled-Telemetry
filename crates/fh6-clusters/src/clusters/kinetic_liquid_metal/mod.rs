@@ -280,6 +280,10 @@ const G_HOLD: f32 = 5.0;
 const SHIFT_TINT: f32 = 0.55;
 /// See [`SHIFT_TINT`].
 const SHIFT_LIFT: f32 = 0.35;
+/// The thread's meniscus crescent: its width and its level (screened over the metal).
+const MENISCUS_W: f32 = 3.0;
+/// See [`MENISCUS_W`].
+const MENISCUS_LEVEL: f32 = 0.9;
 /// The smallest label cap.
 const MIN_CAP: f32 = 20.0;
 /// Columns of the film table read at load (thickness 0..[`FILM_NM`] nm).
@@ -1148,6 +1152,24 @@ impl KineticLiquidMetal {
             p.fill(&stretch, pal.shift.lerp(pal.roles.ink, SHIFT_TINT).with_alpha(1.0));
             p.set_blend(BlendMode::Screen);
             p.fill(&stretch, pal.shift.intensity(SHIFT_LIFT).with_alpha(1.0));
+        }
+        // The thread's meniscus: the rounded tip catches the studio as a bright crescent, so
+        // the reading point stands out from the filled thread and the empty track (TASK 9).
+        let a1 = Self::track_angle(frac);
+        if (a1 - Self::track_angle(0.0)) * TRACK_R >= 1.0 {
+            let tip = Vec2::polar(CENTER, TRACK_R, a1);
+            p.set_blend(BlendMode::Screen);
+            p.fill(
+                &Shape::arc(
+                    tip,
+                    THREAD_R - MENISCUS_W,
+                    MENISCUS_W,
+                    a1,
+                    core::f32::consts::PI,
+                    Cap::Round,
+                ),
+                pal.roles.rim_specular.intensity(MENISCUS_LEVEL).with_alpha(1.0),
+            );
         }
         p.set_blend(BlendMode::Normal);
     }
