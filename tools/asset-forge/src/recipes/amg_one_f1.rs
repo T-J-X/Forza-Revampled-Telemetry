@@ -92,8 +92,8 @@ const GRIP_INNER: f32 = 392.0;
 const GRIP_INNER_TOP: f32 = 160.0;
 const GRIP_FLOOR: f32 = 238.0;
 const GRIP_CORNER: f32 = 30.0;
-const GRIP_CREST: [f32; 2] = [520.0, 138.0];
-const GRIP_OUTER: [f32; 2] = [652.0, 178.0];
+const GRIP_CREST: [f32; 2] = [560.0, 136.0];
+const GRIP_OUTER: [f32; 2] = [656.0, 140.0];
 const GRIP_TAIL_X: f32 = 610.0;
 /// Outline point spacing (px): even, because the bevel clamps to the shortest edge.
 const GRIP_SPACING: f32 = 8.0;
@@ -102,21 +102,21 @@ const GRIP_THICK: f32 = 40.0;
 const GRIP_BEVEL: f32 = 20.0;
 const GRIP_Z: f32 = -8.0;
 /// One repeat of the alcantara texture across this many px.
-const ALCANTARA_TILE: f32 = 350.0;
+const ALCANTARA_TILE: f32 = 130.0;
 /// The suede's tint, multiplied into the SDXL tile. The tile is a black suede (mean about 0.01
 /// linear), so 5 puts the grips' albedo near 0.05, the real grips' charcoal under studio light.
 const ALCANTARA_TINT: [f32; 3] = [5.0, 5.0, 5.2];
 /// Carbon tow width (px): a 3K weave at the bar's real scale, about 2.9 px per mm.
-const TOW: f32 = 4.0;
+const TOW: f32 = 3.0;
 /// The fibre's own reflectance and the clear coat's roughness. `mat::carbon`'s default colour
 /// (0.018) leaves the metallic fibre almost nothing to reflect, so the twill showed only as
 /// relief; at 0.12 the tows that run across the light turn bright and the weave reads.
-const CARBON_COLOR: [f32; 3] = [0.12, 0.12, 0.13];
-const CARBON_ROUGH: f32 = 0.34;
+const CARBON_COLOR: [f32; 3] = [0.055, 0.055, 0.06];
+const CARBON_ROUGH: f32 = 0.16;
 /// The face's colour given to `mat::led_cap`, whose unlit base is 0.035 + 0.16 × colour: 1.5 makes
 /// a smoked grey (albedo 0.28, a little blue) under the cap's clear coat.
-const LENS_COLOR: [f32; 3] = [1.5, 1.5, 1.68];
-const LENS_ROUGH: f32 = 0.3;
+const LENS_COLOR: [f32; 3] = [0.12, 0.12, 0.15];
+const LENS_ROUGH: f32 = 0.1;
 /// The lip: frosted, uncoated plastic that scatters the light all the way round.
 const LENS_LIP_COLOR: [f32; 3] = [0.55, 0.561, 0.605];
 const LENS_LIP_ROUGH: f32 = 0.65;
@@ -362,7 +362,7 @@ fn bar_rig() -> Rig {
     let [x0, y0, x1, y1] = FRAME;
     Rig {
         lights: vec![
-            Light::soft("key", SWING[0], 38.0, 2900.0, 1200.0, 0.04).tint([1.0, 0.97, 0.92]),
+            Light::soft("key", SWING[0], 38.0, 2900.0, 1200.0, 0.10).tint([1.0, 0.97, 0.92]),
             Light {
                 name: "top",
                 az: -90.0,
