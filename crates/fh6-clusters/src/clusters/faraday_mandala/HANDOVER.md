@@ -425,55 +425,55 @@ Item · status · commit and evidence ([R] = report only: not a hardware, asset,
 
 Two more measured on the final render: the left window's reflection where the rpm digits end (coordinator, 2026-12-08) was a hard streak at v14 (rpm 4.3–4.6:1); after `d14ca8b1` the rpm is 5.7–6.3:1 and the speed 7.2–7.6:1 in all four states (`close_v14e/glance_v14e`). The motion spike at frame 10 is the data's own step (N, 900 rpm, to 3rd, 2600 rpm).
 
-## Closing review
-Final build v14f, code and head \`0292dcf0\` (\`review/render_head.txt\`), rendered on the RTX 3070 Ti under gpu-lock, 2026-12-08. Evidence: \`D:\FH6\dashes\faraday_mandala\review\close_v14e\\` (\`*_v14f\` files are the final build; \`blind_9137/\` is the cold reviewer's packet, its key \`blind_key_9137.txt\`).
-
-### Cold reviewer (once, packet \`mockups/blind/9137/\`, logo zone 280,154,320,56 masked)
-Noticed first the gear "4", then the patterned dish and its arc, then the rpm and speed pods. Display: "don't know". Glance read of 8 frames: the gear right on all 8, the speed within 1 on all 8, the rpm zone right on all 8, and the shift lights as each frame shows them (lit on the strobe's on frames, dark on its off frames). References R1 to R3 (the Kudrolli and Gollub plates): layout different both ways round; only the hexagonal cells in a round dish alike. Its findings, and what was done:
-- Unlit lamps read as slotted screw heads, not lamps · fixed in \`0292dcf0\`: the lens's mirror coat drew the overhead strip as a thin bar; the coat is now 0.16 rough and the lens reads as a smoked dome with a soft glint (\`lamps_unlit_v14f_x3.png\`).
-- The "7" crowded on the right neck, grey on grey · fixed in \`0292dcf0\`: a smoked inlay under a numeral that lands on a neck (\`neck_seven_v14f_x2.png\`; test \`a_numeral_on_a_neck_gets_a_smoked_inlay_and_one_on_the_black_does_not\`).
-- Cells drawn as partial arcs; loose fragments round the gear · not fixed: the glints are the key light's catchlights on wave flanks tilted towards it (mod.rs, the glint comment), and the fragments are the cells the still zone cuts; a physical read, recorded.
-- Pods read as generic grey UI panels · not fixed: they are the plate's brushed gunmetal pods with smoked windows (board v14.1); reported for the panel.
-- Labels and scale numerals small and grey; thin digits · not fixed: static ink is held under the 20% burn-in cap; the readouts measure 5.7–7.6:1 and their caps are over 17.7 px (V8).
-- The limiter swirl behind the gear · not fixed: the gear reads 17.8:1 over it (glance 03).
-- Lamps fill from both ends inward · not fixed: the crown fills symmetrically towards the top lamp (board v14.1).
-- The idle dish is empty black · recorded decision F22.
-
-### Measurements (visual-review, CPU)
-Glance, cockpit composite, all four states (\`glance_v14f\`): gear 13.9 / 17.2 / 17.8 / 17.0:1 (needs 7), speed 7.2 / 7.6 / 7.4 / 7.3:1, rpm 6.3 / 6.1 / 5.7 / 6.1:1 (need 4.5): yes. Static over the four states and the sequence: p95 at most 0.2, dimmer than the live data: yes. Stretch: 0 px not off outside the envelope plus 40 px. Flash 27–41 (\`flash_27_41_v14f.png\`): the 11 lamps at 10 Hz, 3 on / 3 off; worst 10° field 3096 of 21526 px²; tallest 26 px (strip 42): yes; a 72 px area at 1 on / 6 off is the band head's step onto the limiter. Motion: idle settles (frames 6–9 still), no stall, one spike at frame 10, the data's own step from idle to the pull. CVD: every state reads by brightness, position or count. GPU (preview-export): 0.209 / 0.242 / 0.252 / 0.328 ms, sequence p99 0.253.
-
-### Checklist (V1–V26)
-- V1 no: the closing expectations were frozen on 2026-12-08 for v13; the v14 layout was built from board v14.1 and they were not frozen again before its renders were opened. Reported.
-- V2 no: no new cold description was written by the builder for v14f; the cold reviewer's first look above stands in. Reported.
-- V3 yes: one fresh reviewer, once; each finding fixed or not fixed above.
-- V4 yes: the gear first.
-- V5 yes: gear, speed, rpm zone and lamps right on all 8 frames.
-- V6 yes for gear, speed and rpm in all four states; the band head and the lit lamps are not boxed by \`glance\` here: NOT ASSESSED for them, left to the panel (items 1 and 43 of the first panel).
-- V7 yes: the squint views of 02 and 03 differ plainly (blue ring against the red-orange ring and lit crown, \`squint_v14f.png\`), and the strobe's on and off frames differ (flash map).
-- V8 yes: gear cap 116 (≥ 40), rpm and speed caps over 17.7 px (Geom), strokes over 1 px.
-- V9 yes: no digit flashes on the limiter.
-- V10 yes: in the squint view the labels fade first and the gear last.
-- V11 yes (static).
-- V12 yes: the band takes the palette's primary, red only on the limiter; every CVD panel reads.
-- V13 no: "don't know" (a concept dash; AHP2). Reported, not asked again.
-- V14 yes: the feature inventory is the v14.1 board's, measured on the render (\`HANDOVER\`, Fix round 4, item 14).
-- V15 yes: blurred, the board v14.1 and the render show the same masses (dish, crown, two pods).
-- V16 yes: board v14.1 against the render, zones in place; the v14f changes (lens coat, inlay) are noted on the Penpot notes board (\`75ca64ea…\` for v14e; v14f's two fixes are material and a numeral inlay, no zone moved).
-- V17 yes: chrome lip, brushed gunmetal crown and pods, smoked PMMA lenses, etched opal, smoked windows; one key light.
-- V18 yes: the materials checks that apply (metal, PMMA, opal, cover glass); glass optics do not apply.
-- V19 NOT ASSESSED: no optical glass on this dash.
-- V20 yes (stretch).
-- V21 yes: discrete signals change on the data's frame; no stall.
-- V22 yes (flash 27–41 and 30–41).
-- V23 yes: \`gear_40_50\` of the first closing review holds; the gear sits in the still zone and changes on frame 42 with no blank or doubled frame (sequence frames 42–44).
-- V24 yes: motion profile, every change is driven by the data.
-- V25 yes: the before render (\`mockups/_before/FaradayMandala/\`) against v14f differs where the fix rounds changed it.
-- V26 yes: goldens on WSL lavapipe, checked twice, byte-identical (\`0292dcf0\`).
-
-### What the review set could not show
-The parked or dimmed GPU time (item 19); the response label with a known cylinder count (no review state sets one; unit-tested); the hood view (cockpit-only dash).
-
-## Before and after pair
+`## Closing review
+`Final build v14f, code and head \`0292dcf0\` (\`review/render_head.txt\`), rendered on the RTX 3070 Ti under gpu-lock, 2026-12-08. Evidence: \`D:\FH6\dashes\faraday_mandala\review\close_v14e\\` (\`*_v14f\` files are the final build; \`blind_9137/\` is the cold reviewer's packet, its key \`blind_key_9137.txt\`).
+`
+`### Cold reviewer (once, packet \`mockups/blind/9137/\`, logo zone 280,154,320,56 masked)
+`Noticed first the gear "4", then the patterned dish and its arc, then the rpm and speed pods. Display: "don't know". Glance read of 8 frames: the gear right on all 8, the speed within 1 on all 8, the rpm zone right on all 8, and the shift lights as each frame shows them (lit on the strobe's on frames, dark on its off frames). References R1 to R3 (the Kudrolli and Gollub plates): layout different both ways round; only the hexagonal cells in a round dish alike. Its findings, and what was done:
+`- Unlit lamps read as slotted screw heads, not lamps · fixed in \`0292dcf0\`: the lens's mirror coat drew the overhead strip as a thin bar; the coat is now 0.16 rough and the lens reads as a smoked dome with a soft glint (\`lamps_unlit_v14f_x3.png\`).
+`- The "7" crowded on the right neck, grey on grey · fixed in \`0292dcf0\`: a smoked inlay under a numeral that lands on a neck (\`neck_seven_v14f_x2.png\`; test \`a_numeral_on_a_neck_gets_a_smoked_inlay_and_one_on_the_black_does_not\`).
+`- Cells drawn as partial arcs; loose fragments round the gear · not fixed: the glints are the key light's catchlights on wave flanks tilted towards it (mod.rs, the glint comment), and the fragments are the cells the still zone cuts; a physical read, recorded.
+`- Pods read as generic grey UI panels · not fixed: they are the plate's brushed gunmetal pods with smoked windows (board v14.1); reported for the panel.
+`- Labels and scale numerals small and grey; thin digits · not fixed: static ink is held under the 20% burn-in cap; the readouts measure 5.7–7.6:1 and their caps are over 17.7 px (V8).
+`- The limiter swirl behind the gear · not fixed: the gear reads 17.8:1 over it (glance 03).
+`- Lamps fill from both ends inward · not fixed: the crown fills symmetrically towards the top lamp (board v14.1).
+`- The idle dish is empty black · recorded decision F22.
+`
+`### Measurements (visual-review, CPU)
+`Glance, cockpit composite, all four states (\`glance_v14f\`): gear 13.9 / 17.2 / 17.8 / 17.0:1 (needs 7), speed 7.2 / 7.6 / 7.4 / 7.3:1, rpm 6.3 / 6.1 / 5.7 / 6.1:1 (need 4.5): yes. Static over the four states and the sequence: p95 at most 0.2, dimmer than the live data: yes. Stretch: 0 px not off outside the envelope plus 40 px. Flash 27–41 (\`flash_27_41_v14f.png\`): the 11 lamps at 10 Hz, 3 on / 3 off; worst 10° field 3096 of 21526 px²; tallest 26 px (strip 42): yes; a 72 px area at 1 on / 6 off is the band head's step onto the limiter. Motion: idle settles (frames 6–9 still), no stall, one spike at frame 10, the data's own step from idle to the pull. CVD: every state reads by brightness, position or count. GPU (preview-export): 0.209 / 0.242 / 0.252 / 0.328 ms, sequence p99 0.253.
+`
+`### Checklist (V1–V26)
+`- V1 no: the closing expectations were frozen on 2026-12-08 for v13; the v14 layout was built from board v14.1 and they were not frozen again before its renders were opened. Reported.
+`- V2 no: no new cold description was written by the builder for v14f; the cold reviewer's first look above stands in. Reported.
+`- V3 yes: one fresh reviewer, once; each finding fixed or not fixed above.
+`- V4 yes: the gear first.
+`- V5 yes: gear, speed, rpm zone and lamps right on all 8 frames.
+`- V6 yes for gear, speed and rpm in all four states; the band head and the lit lamps are not boxed by \`glance\` here: NOT ASSESSED for them, left to the panel (items 1 and 43 of the first panel).
+`- V7 yes: the squint views of 02 and 03 differ plainly (blue ring against the red-orange ring and lit crown, \`squint_v14f.png\`), and the strobe's on and off frames differ (flash map).
+`- V8 yes: gear cap 116 (≥ 40), rpm and speed caps over 17.7 px (Geom), strokes over 1 px.
+`- V9 yes: no digit flashes on the limiter.
+`- V10 yes: in the squint view the labels fade first and the gear last.
+`- V11 yes (static).
+`- V12 yes: the band takes the palette's primary, red only on the limiter; every CVD panel reads.
+`- V13 no: "don't know" (a concept dash; AHP2). Reported, not asked again.
+`- V14 yes: the feature inventory is the v14.1 board's, measured on the render (\`HANDOVER\`, Fix round 4, item 14).
+`- V15 yes: blurred, the board v14.1 and the render show the same masses (dish, crown, two pods).
+`- V16 yes: board v14.1 against the render, zones in place; the v14f changes (lens coat, inlay) are noted on the Penpot notes board (\`75ca64ea…\` for v14e; v14f's two fixes are material and a numeral inlay, no zone moved).
+`- V17 yes: chrome lip, brushed gunmetal crown and pods, smoked PMMA lenses, etched opal, smoked windows; one key light.
+`- V18 yes: the materials checks that apply (metal, PMMA, opal, cover glass); glass optics do not apply.
+`- V19 NOT ASSESSED: no optical glass on this dash.
+`- V20 yes (stretch).
+`- V21 yes: discrete signals change on the data's frame; no stall.
+`- V22 yes (flash 27–41 and 30–41).
+`- V23 yes: \`gear_40_50\` of the first closing review holds; the gear sits in the still zone and changes on frame 42 with no blank or doubled frame (sequence frames 42–44).
+`- V24 yes: motion profile, every change is driven by the data.
+`- V25 yes: the before render (\`mockups/_before/FaradayMandala/\`) against v14f differs where the fix rounds changed it.
+`- V26 yes: goldens on WSL lavapipe, checked twice, byte-identical (\`0292dcf0\`).
+`
+`### What the review set could not show
+`The parked or dimmed GPU time (item 19); the response label with a known cylinder count (no review state sets one; unit-tested); the hood view (cockpit-only dash).
+`
+`## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`; crops of the four states: `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
