@@ -72,3 +72,6 @@ v16d starts the regrowth front at 0.55 of the metal's radius, so no frame of the
 - the packet's cylinder count no longer printed.
 
 The plate also changes: bevelled necks and pods with the necks' grain, piano-black windows, a lighter opal with a stronger etch, and a smaller, stronger grain softbox. The record fixes (RESEARCH departures 22–24, `optics.md`, the handover's requests and notes, README boards, ledger licence) go into the same round.
+
+### 2026-12-09 · parked
+The Project Lead parked fix round 7 at 19:00 UTC until the weekly usage reset (2026-12-15 13:00 UTC), unless TJX overrides. Weekly usage stood at 86%, and TJX's order puts Motorsport and Liquid Glass first. Parked at the round-7 code and recipe (`b574f938`, tests 46 passed, clippy clean). The v17 plate was not rendered: its place in the local queue was cancelled. The 13 confirmed gaps of the v16d panel, each with its fix and owner step, are in TASK.md.
