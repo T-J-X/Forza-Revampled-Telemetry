@@ -42,4 +42,4 @@ gpu-lock.exe run --lane build --thread "<thread>" --job "lavapipe goldens <snake
 - Open every new PNG and check it like a render (`fh6-visual-review`).
 - Then run it twice without `FH6_UPDATE_GOLDEN`: `Check on llvmpipe`, every test passes, and no `tests/golden/images/*.actual.png` is left. For byte identity, write them again and compare the SHA-256 of each PNG with the first write.
 - `VK_DRIVER_FILES` pins the driver to lavapipe, so another Vulkan driver installed later cannot be picked.
-- The cargo target goes on `D:` (`/mnt/d/fh6-targets/wsl-<worktree>`, since 2026-12-08), never `C:` or `E:`.
+- The cargo target is `/mnt/d/fh6-targets/wsl-<worktree>`. Since 2026-12-09 `D:\fh6-targets` is a junction to `C:\fh6-targets`, so the files sit on `C:` (fast) and the path stays valid. Never put it on `E:`.

@@ -186,6 +186,70 @@ impl Palette {
         }
     }
 
+    /// The brightest build-up stage's relative luminance (go, caution, warning).
+    #[must_use]
+    pub fn brightest_stage_luminance(&self) -> f32 {
+        let r = &self.roles;
+        r.go.luminance().max(r.caution.luminance()).max(r.warning.luminance())
+    }
+
+    /// The shift colour as a lit lamp (rev-limiter spec S5, RL11): `shift` with its core lifted
+    /// toward `ink`, in linear light, just far enough that it is at least as bright as the
+    /// brightest build-up stage and at least 7:1 on black. A shift colour that already is keeps
+    /// its value. The shift moment never gets darker than the stage before it.
+    ///
+    /// Opt-in: the plain `shift` role is unchanged, so a dash moves to the lamp in its own thread
+    /// (and its goldens change there). [`crate::Signals`]-split components use it.
+    #[must_use]
+    pub fn shift_lamp(&self) -> Color {
+        // Luminance of 7:1 on black: (L + 0.05) / 0.05 = 7.
+        const SEVEN_TO_ONE: f32 = 0.30;
+        let target = self.brightest_stage_luminance().max(SEVEN_TO_ONE);
+        let ink = self.roles.ink.with_alpha(1.0);
+        let (ls, li) = (self.shift.luminance(), ink.luminance());
+        if ls >= target || li <= ls {
+            return self.shift;
+        }
+        // Luminance is linear in the mix (opaque colours, linear light); a hair over the target
+        // so rounding never lands under it.
+        let k = ((target - ls) / (li - ls) + 1e-4).clamp(0.0, 1.0);
+        self.shift.lerp(ink, k)
+    }
+
+    /// The palette with a shift colour at least 60° of hue from `primary` (tokens
+    /// `revStages.shift.note`: the palette validator), picked as [`Palette::random`] picks one:
+    /// the candidate (white, accent, `#7C5CFF`, `#00E5FF`) farthest from the warning colour among
+    /// those 60° or more from the primary (a near-grey counts as distinct). A palette that already
+    /// meets the rule is returned as is.
+    ///
+    /// Opt-in (spec S5): the adasHud family default (shift 25.8° from primary) fails the rule
+    /// today, and changing the family colour would change shipped goldens, so a dash takes this
+    /// in its own thread.
+    #[must_use]
+    pub fn with_distinct_shift(mut self) -> Self {
+        let hue = self.primary.to_oklch().h;
+        let distinct = |c: Color| {
+            let lc = c.to_oklch();
+            lc.c < 0.03 || Oklch::hue_distance(lc.h, hue) >= 60.0
+        };
+        if distinct(self.shift) {
+            return self;
+        }
+        let warn_lab = lab(self.roles.warning);
+        let candidates = [
+            Color::WHITE,
+            self.accent,
+            Color::rgb_u32(0x7C5CFF),
+            Color::rgb_u32(0x00E5FF),
+        ];
+        self.shift = candidates
+            .into_iter()
+            .filter(|c| distinct(*c))
+            .max_by(|a, b| distance(lab(*a), warn_lab).total_cmp(&distance(lab(*b), warn_lab)))
+            .unwrap_or(Color::WHITE);
+        self
+    }
+
     /// The colour of a lit shift light at `fraction` of the shift rpm (tokens rev stages:
     /// go, caution, warning, then the palette's shift colour at 1.0).
     #[must_use]
@@ -298,6 +362,139 @@ mod tests {
         assert_eq!(p.rev_stage(0.9), p.roles.caution);
         assert_eq!(p.rev_stage(0.95), p.roles.warning);
         assert_eq!(p.rev_stage(1.0), p.shift);
+    }
+
+    fn repo_tokens() -> Tokens {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/design_tokens.json");
+        Tokens::load(&path).expect("data/design_tokens.json loads")
+    }
+
+    /// Every palette a dash can be drawn with: the family defaults (repo tokens and built-in),
+    /// every brand of `car_brands.json` on every family, custom and random palettes.
+    fn every_palette() -> Vec<(String, Palette)> {
+        let mut out = Vec::new();
+        for t in [repo_tokens(), tokens()] {
+            for fam in &t.family_defaults {
+                out.push((format!("family {}", fam.family), Palette::family(&t, &fam.family)));
+            }
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/car_brands/car_brands.json");
+            let cars = CarDatabase::load(&path).expect("assets/car_brands/car_brands.json loads");
+            let mut seen = std::collections::HashSet::new();
+            for (ordinal, _) in cars.cars() {
+                let Some(b) = cars.car_palette(ordinal) else {
+                    continue;
+                };
+                if !seen.insert((b.primary_hex.clone(), b.accent_hex.clone(), b.shift_flash_hex.clone())) {
+                    continue;
+                }
+                for fam in &t.family_defaults {
+                    out.push((
+                        format!("brand of car {ordinal} on {}", fam.family),
+                        Palette::factory(&t, b, &fam.family),
+                    ));
+                }
+            }
+            for seed in 0..200 {
+                out.push((format!("random {seed}"), Palette::random(&t, seed)));
+            }
+            out.push((
+                "custom dark shift".into(),
+                Palette::custom(
+                    &t,
+                    Color::rgb_u32(0x38BDF8),
+                    Color::WHITE,
+                    Color::rgb_u32(0x200040),
+                    None,
+                ),
+            ));
+        }
+        out
+    }
+
+    #[test]
+    fn the_shift_lamp_is_never_darker_than_the_build_up_on_any_palette() {
+        // Spec S5 / RL11, one check per palette: the lifted shift is at least as bright as the
+        // brightest build-up stage, and at least 7:1 on black.
+        for (name, p) in every_palette() {
+            let lamp = p.shift_lamp();
+            assert!(
+                lamp.luminance() >= p.brightest_stage_luminance() - 1e-5,
+                "{name}: shift lamp {} under the build-up {}",
+                lamp.luminance(),
+                p.brightest_stage_luminance()
+            );
+            assert!(
+                lamp.contrast_on_black() >= 7.0 - 1e-3,
+                "{name}: {}",
+                lamp.contrast_on_black()
+            );
+            assert!((lamp.to_srgb8()[3]) == 255, "{name}: opaque");
+            if p.shift.luminance() >= p.brightest_stage_luminance() && p.shift.contrast_on_black() >= 7.0 {
+                assert_eq!(lamp, p.shift, "{name}: a bright shift keeps its value");
+            }
+        }
+    }
+
+    #[test]
+    fn known_gap_plain_shift_roles_darker_than_the_build_up() {
+        // KNOWN GAP (rev-limiter spec S5), documented, not fixed here: on these family defaults
+        // the plain `shift` role is dimmer than the go / caution build-up, so a dash that lights
+        // `shift` at the shift point gets darker there. Changing the family colours would change
+        // shipped goldens, so each dash opts into `Palette::shift_lamp` in its own thread. When a
+        // family colour is fixed, take it off this list.
+        let t = repo_tokens();
+        let mut dim: Vec<&str> = t
+            .family_defaults
+            .iter()
+            .filter(|f| {
+                let p = Palette::family(&t, &f.family);
+                p.shift.luminance() < p.brightest_stage_luminance()
+            })
+            .map(|f| f.family.as_str())
+            .collect();
+        dim.sort_unstable();
+        assert_eq!(
+            dim,
+            [
+                "adasHud",
+                "fluidGenerative",
+                "liquidGlass",
+                "modernDigital",
+                "raceDash",
+                "sciFi"
+            ]
+        );
+    }
+
+    #[test]
+    fn known_gap_adas_hud_shift_hue_and_the_opt_in_fix() {
+        // KNOWN GAP (spec S5): adasHud's shift is about 26° from its primary, under the 60° the
+        // tokens' validator asks. `with_distinct_shift` is the opt-in fix; the family colour is
+        // unchanged so TeslaAdas's goldens are too.
+        let t = repo_tokens();
+        let p = Palette::family(&t, "adasHud");
+        let gap = Oklch::hue_distance(p.shift.to_oklch().h, p.primary.to_oklch().h);
+        assert!(gap < 60.0 && gap > 20.0, "documented gap: {gap}");
+        for (name, p) in every_palette() {
+            let fixed = p.with_distinct_shift();
+            let sc = fixed.shift.to_oklch();
+            assert!(
+                sc.c < 0.03 || Oklch::hue_distance(sc.h, fixed.primary.to_oklch().h) >= 60.0,
+                "{name}"
+            );
+            assert_eq!(fixed.primary, p.primary, "{name}: only the shift changes");
+        }
+    }
+
+    #[test]
+    fn known_gap_sci_fi_shift_contrast_and_the_lamp() {
+        // KNOWN GAP (spec S5): Sci-Fi's shift #FF2E97 is about 6.1:1 on black, under the tokens'
+        // 7:1. The lamp is the opt-in fix.
+        let t = repo_tokens();
+        let p = Palette::family(&t, "sciFi");
+        let raw = p.shift.contrast_on_black();
+        assert!(raw < 7.0 && raw > 5.5, "documented gap: {raw}");
+        assert!(p.shift_lamp().contrast_on_black() >= 7.0);
     }
 
     #[test]
