@@ -36,6 +36,7 @@ Write go, go with changes or no-go with each finding and what is done about it, 
 Apply the film to the lit reflection instead of multiplying the whole dark mirror, and sample the table by normal or a rim row (or report the kit gap). Keep it a pastel sheen; colour only on the drop and the thread.
 - Done when: `probe` on the drop at 1:1 shows hue bands without a stretch, and `04_drift_braking` shows them running sideways down the felt G.
 - Done: no
+- Note (2026-12-08, v6): the lit top is in (the dash's own studio with a front fill); the bands are not. Over mercury the film moves a channel by at most about 0.2, so the true film is a faint cast. Decide on the board: the true sheen, or a labelled gain.
 
 ### 4. Make the drop read as liquid, not a machined knob
 Shade the drop from one polar outline r(θ); keep the bevel no wider than the points' inradius so no radial seam runs along a point; let the point count follow the pull (fix `from_n` staying at idle's 3 through frames 10–28, QA V21); keep the far-side points under the lean.

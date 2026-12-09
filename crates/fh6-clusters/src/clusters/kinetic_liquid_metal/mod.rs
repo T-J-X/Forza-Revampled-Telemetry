@@ -31,7 +31,7 @@
 //! | Speed | Exo 2 300, tabular, right-aligned | right edge x 670, y −70 | cap 132 | 2 |
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
 //! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
-//! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 122, tips ≤ R 176 | 4 (figure) |
+//! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 128, tips ≤ R 176 | 4 (figure) |
 //! | G | lateral and longitudinal G in hundredths | x −560, y −60 and 50 | cap 50 | 4 |
 //! | Brake | a slim column of the metal | x −632, y −120..100 | 16 wide | 4 |
 //! | Slip | body slip, `caution` above 8° | right edge x 670, y 128 | cap 52 | 4 |
@@ -74,7 +74,7 @@ const COLLAR_R: f32 = 100.0;
 const DROP_R: f32 = 136.0;
 /// The drop's body radius at rest: the bottom of the hollows between the points. It covers the
 /// collar on every side at the largest slide.
-const VALLEY_R: f32 = 122.0;
+const VALLEY_R: f32 = 128.0;
 /// No point of the drop reaches further from the centre than this: it stays clear of the
 /// numerals (r 192 less half their cap).
 const TIP_MAX: f32 = 176.0;
@@ -162,9 +162,9 @@ const MORPH_S: f32 = 0.25;
 /// The points' depth (share of the body radius) at no throttle and how much full throttle adds
 /// (the electrocapillary tension falls under power), and what the limiter adds as the points
 /// finger.
-const AMP_IDLE: f32 = 0.10;
+const AMP_IDLE: f32 = 0.06;
 /// See [`AMP_IDLE`].
-const AMP_THROTTLE: f32 = 0.13;
+const AMP_THROTTLE: f32 = 0.08;
 /// See [`AMP_IDLE`].
 const AMP_LIMITER: f32 = 0.14;
 /// An upshift's kick to every mode (share of the body radius), and the most kicks can add.
@@ -173,9 +173,10 @@ const RING_KICK: f32 = 0.07;
 const RING_MAX: f32 = 0.12;
 /// Lamb's ring-down is real but capped at this (s), so a low-revving upshift still settles.
 const RING_TAU_MAX: f32 = 1.5;
-/// How far the drop bulges toward the felt side at a 45° lean (share of the radius) and how
-/// far its body slides (px): the metal stays round the boss (`RESEARCH.md`, the glass boss).
-const LEAN_BULGE: f32 = 0.22;
+/// How far the bulge toward the felt gravity is thrown at a 45° lean (share of the radius): a
+/// disc of 0.7 of the radius thrown this far fills the hollows on that side, as a puddle's
+/// metal runs downhill, while every crest keeps its point (`RESEARCH.md`, the glass boss).
+const LEAN_BULGE: f32 = 0.3;
 /// See [`LEAN_BULGE`].
 const SLIDE_MAX: f32 = 16.0;
 /// How much the body gives as the points deepen (share of the points' depth): the body stays
@@ -197,6 +198,8 @@ const SAT_BACK_S: f32 = 0.3;
 const SATS: usize = physics::MAX_MODE as usize;
 /// The gap between a satellite and the star's hollow (px), so the two never touch.
 const SAT_GAP: f32 = 4.0;
+/// The share of the star's hollows that shed a satellite on the limiter.
+const SAT_SHARE: f32 = 0.55;
 /// On the limiter, how deep the doubled harmonic dents each crest (a share of the star's
 /// amplitude), so every point forks.
 const FINGER_SPLIT: f32 = 0.35;
@@ -218,11 +221,13 @@ const SMOOTH: f32 = 10.0;
 /// Smooth-union blend of the drop's star and its bulge toward the felt gravity (two pieces; the
 /// star itself is one smooth outline, so the union only shapes the bulge).
 const SMOOTH_DROP: f32 = 16.0;
-/// The drop's cross-section, shared by every piece: its top stands this high over a rounded
-/// edge this wide, so the visible ring between the collar and the crests is all curved edge.
-const PUDDLE_H: f32 = 40.0;
+/// The drop's cross-section, shared by every piece: a flat top over a rounded rim. A puddle of
+/// liquid metal is flat-topped with a rim about one capillary length wide (Yim et al.,
+/// `RESEARCH.md`), and a rim narrower than each lobe's curvature keeps its height free of the
+/// ridge an exact distance field has along a lobe's spine (v4 with a 56 px rim showed it).
+const PUDDLE_H: f32 = 20.0;
 /// See [`PUDDLE_H`].
-const PUDDLE_EDGE: f32 = 56.0;
+const PUDDLE_EDGE: f32 = 22.0;
 /// Radiance white stores in the studio environment map (`prebuild/README.md`).
 const ENV_WHITE: f32 = 16.0;
 /// Static parts (track, ticks, rims, labels) show at most this relative luminance on black
@@ -282,6 +287,8 @@ struct DropShape {
     a: f32,
     /// The mode shown.
     n: u32,
+    /// How far from its centre the drop may reach (TIP_MAX less the slide and the union's growth).
+    room: f32,
 }
 
 /// The beads' lights: `common::ShiftLights` on the strip's own clock, which starts at the shift
@@ -469,7 +476,10 @@ impl KineticLiquidMetal {
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
         let track = load_image(setup, "track.png");
-        let env = load_image(setup, "prebuild/computed/liquid_metal_studio_env.png");
+        // The dash's own studio (the shared one plus a front fill over the flat top), else the
+        // shared studio of the pre-built kit.
+        let env = load_image(setup, "studio_env.png")
+            .or_else(|| load_image(setup, "prebuild/computed/liquid_metal_studio_env.png"));
         let film = load_film(setup);
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "fluidGenerative");
@@ -628,12 +638,12 @@ impl DropShape {
         let depth = amp + 0.5 * AMP_LIMITER * fingers;
         let center = CENTER + slide;
         let valley = VALLEY_R * (1.0 - BODY_GIVE * depth);
-        // The crests, the bulge and the smooth union's own growth (k ln 2 for two pieces) stay
-        // inside TIP_MAX together, so the drop never reaches the numerals.
+        // The crests and, separately, the bulge (each with the smooth union's own growth, k ln 2
+        // for two pieces) stay inside TIP_MAX, so the drop never reaches the numerals. The union
+        // reaches as far as the further of the two, so the bulge takes no room from the crests
+        // (v4 subtracted it, and the drifting drop lost its star).
         let room = TIP_MAX - slide.length() - SMOOTH_DROP * core::f32::consts::LN_2;
-        let crest = (DROP_R * (1.0 + depth))
-            .min(room - LEAN_BULGE * DROP_R * push)
-            .max(valley + 1.0);
+        let crest = (DROP_R * (1.0 + depth)).min(room).max(valley + 1.0);
         let radius = 0.5 * (crest + valley);
         let a = (crest - valley) / (crest + valley);
         let n = n_now.min(physics::MAX_MODE) as f32;
@@ -657,12 +667,22 @@ impl DropShape {
             push,
             a,
             n: n_now,
+            room,
         }
     }
 
     /// The radius of the star's hollows, between two crests (where the satellites bead).
     fn hollow(&self) -> f32 {
         self.radius * (1.0 - self.a)
+    }
+
+    /// How far from the star's centre a satellite of radius `r_sat` sits: just clear of its
+    /// hollow (`jitter` px further out), but never so far that it reaches [`TIP_MAX`]. With
+    /// the drop slid to one side on the limiter the outer bound wins by a few px (v5 raised the
+    /// valleys to cover the boss, and a full satellite then passed TIP_MAX).
+    fn sat_ring(&self, r_sat: f32, jitter: f32) -> f32 {
+        let slide = (self.center - CENTER).length();
+        (self.hollow() + r_sat + SAT_GAP + jitter).min(TIP_MAX - slide - r_sat)
     }
 
     /// The drop as two blob pieces, fused by smooth union ([`SMOOTH_DROP`]): one smooth star
@@ -679,7 +699,7 @@ impl DropShape {
             .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
             Piece::circle(
                 self.center + self.push_dir * (LEAN_BULGE * self.radius * self.push),
-                self.radius * (0.6 + 0.25 * self.push.min(1.0)),
+                (0.7 * self.radius).min(self.room - LEAN_BULGE * self.radius * self.push),
             )
             .section(PUDDLE_H, PUDDLE_EDGE, 0.0),
         ]
@@ -698,14 +718,27 @@ impl KineticLiquidMetal {
         if s.n < 2 {
             return 0;
         }
-        let r_sat = (physics::drop_radius(THREAD_R) * self.sat).max(1.0);
-        let count = (s.n as usize).min(out.len());
+        let r_full = (physics::drop_radius(THREAD_R) * self.sat).max(1.0);
         let pitch = TAU / s.n as f32;
-        // The hollow of the star lies at radius (1 − a) of the mean radius.
-        let r = s.hollow() + r_sat + SAT_GAP;
-        for (k, slot) in out.iter_mut().take(count).enumerate() {
+        // Pinch-off is not a clock: a hollow sheds a satellite or not, and each is its own size.
+        // A fixed hash of the mode and the hollow picks which (a v4 bead in every hollow read
+        // as a ring of rivets); the same hollows shed on every frame, so nothing flickers.
+        let mut count = 0;
+        for k in 0..s.n as usize {
+            let roll = |salt: u32| {
+                let h = (k as u32).wrapping_mul(2_654_435_761) ^ s.n.wrapping_mul(40_503) ^ salt;
+                let h = (h ^ (h >> 15)).wrapping_mul(2_246_822_519);
+                ((h ^ (h >> 13)) & 0xffff) as f32 / 65_535.0
+            };
+            if roll(0) > SAT_SHARE || count >= out.len() {
+                continue;
+            }
+            let r_sat = r_full * (0.55 + 0.45 * roll(0x9e37));
+            // The hollow of the star lies at radius (1 − a) of the mean radius.
+            let r = s.sat_ring(r_sat, 4.0 * roll(0x85eb));
             let at = s.center + Vec2::from_angle(-0.5 * PI + pitch * (k as f32 + 0.5)) * r;
-            *slot = (at, r_sat);
+            out[count] = (at, r_sat);
+            count += 1;
         }
         count
     }
@@ -1377,11 +1410,14 @@ mod tests {
                             let inside = fh6_kit::shape::blob_distance(&pieces, SMOOTH_DROP, core);
                             assert!(inside < 0.0, "uncovers the core: {s:?} at {t} ({inside})");
                         }
-                        // The satellites, a bead in each hollow, stay inside TIP_MAX too.
-                        assert!(
-                            s.hollow() + 2.0 * r_sat + SAT_GAP + (s.center - CENTER).length() <= TIP_MAX,
-                            "{s:?}"
-                        );
+                        // The satellites, a bead in each hollow, stay inside TIP_MAX too, and
+                        // the bound never pulls one back into the star's hollow.
+                        let slide = (s.center - CENTER).length();
+                        for jitter in [0.0, 4.0] {
+                            let ring = s.sat_ring(r_sat, jitter);
+                            assert!(ring + r_sat + slide <= TIP_MAX + 1e-3, "{s:?}");
+                            assert!(ring - r_sat >= s.hollow(), "{s:?}: satellite in the hollow");
+                        }
                     }
                 }
             }

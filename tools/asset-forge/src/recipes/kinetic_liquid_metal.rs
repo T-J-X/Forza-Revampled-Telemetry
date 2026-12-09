@@ -106,6 +106,26 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
+    // 0. The studio the metal mirrors: the shared liquid-metal studio plus a front fill. The
+    //    drop is a flat-topped puddle seen from straight above, so its top mirrors the direction
+    //    of the viewer, which the shared studio keeps black (for clear glass over black). A soft
+    //    box behind the camera, as in a product shot of chrome, lights that top, so the oil
+    //    film's rings show over a lit mirror (the board's bright silver drop).
+    let env_master = scratch.join("studio_env_master.png");
+    let master = front_fill_env(ENV_MASTER);
+    img::save_png(&master, &env_master, true, false)?;
+    let runtime = crate::prebuild::liquid::encode_srgb(&master.resize(ENV_RUNTIME, ENV_RUNTIME, false));
+    let env_bytes = img::save_png(&runtime, &out_dir.join("studio_env.png"), false, true)?;
+    rows.push(format!(
+        "| `studio_env.png` | environment, octahedral (z at the viewer in the centre, the kit's `oct_uv`); sRGB 8-bit; white = radiance {range} | {ENV_RUNTIME}x{ENV_RUNTIME} | {kb} KB | computed: kinetic_liquid_metal::front_fill_env = prebuild::liquid::studio plus a front fill: a soft disc {FILL_DEG}° across centred {FILL_TILT}° above the viewer, radiance {FILL_RADIANCE} (brighter at its top), 2x2 supersampled | MIT (asset-forge) | what the drop and the thread mirror: the shared studio's lights at the rim, the front fill on the flat top. Master `studio_env_master.png` (16-bit linear, {ENV_MASTER}²) |",
+        range = crate::prebuild::liquid::ENV_RANGE,
+        kb = env_bytes / 1024,
+    ));
+    masters.push((
+        env_master,
+        "studio with the front fill, 16-bit linear octahedral".into(),
+    ));
+
     // 1. ComfyUI: the blasted grain, made neutral so the face's darkness comes from the
     //    material's tint and not from how dark SDXL drew the metal.
     let sdxl = texture::make_texture(&ctx.paths, &TRACK_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
@@ -168,6 +188,61 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ ({} runtime file + ASSETS.md)", rows.len() - 1);
     Ok(())
+}
+
+/// The studio map's master and runtime sizes (px a side).
+const ENV_MASTER: usize = 4096;
+/// See [`ENV_MASTER`].
+const ENV_RUNTIME: usize = 2048;
+/// The front fill: its angular diameter (degrees), how far above the viewer its centre sits
+/// (toward the top of the screen) and its radiance (in the studio's units, where the key strip
+/// is 10): dim enough that the lit top stays under the gear in the glance order.
+const FILL_DEG: f32 = 56.0;
+/// See [`FILL_DEG`].
+const FILL_TILT: f32 = 8.0;
+/// See [`FILL_DEG`].
+const FILL_RADIANCE: f32 = 0.9;
+
+/// The radiance of the dash's studio along the unit direction `d` (the kit frame: z at the
+/// viewer, y down the screen): the shared liquid-metal studio plus the front fill.
+fn front_fill(d: [f32; 3]) -> [f32; 3] {
+    let mut c = crate::prebuild::liquid::studio(d);
+    let (s, k) = FILL_TILT.to_radians().sin_cos();
+    let centre = [0.0, -s, k];
+    let cosang = (d[0] * centre[0] + d[1] * centre[1] + d[2] * centre[2]).clamp(-1.0, 1.0);
+    let ang = cosang.acos().to_degrees();
+    let half = 0.5 * FILL_DEG;
+    // A soft edge over its last 8°, and a little brighter toward the top of the screen.
+    let edge = ((half - ang) / 8.0).clamp(0.0, 1.0);
+    let edge = edge * edge * (3.0 - 2.0 * edge);
+    let top = (0.85 - 0.3 * d[1]).clamp(0.6, 1.1);
+    let w = edge * top * FILL_RADIANCE;
+    for (ci, tint) in c.iter_mut().zip([0.97, 0.99, 1.0]) {
+        *ci += w * tint;
+    }
+    c
+}
+
+/// The dash's studio as an `n` × `n` octahedral map: linear radiance ÷ the shared range,
+/// clamped to 0..1, 2x2 supersampled.
+fn front_fill_env(n: usize) -> Img {
+    use crate::prebuild::liquid::{oct_dir, ENV_RANGE};
+    const SS: [(f32, f32); 4] = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)];
+    Img::from_fn(n, n, 3, |x, y| {
+        let mut acc = [0.0_f32; 3];
+        for (dx, dy) in SS {
+            let c = front_fill(oct_dir((x as f32 + dx) / n as f32, (y as f32 + dy) / n as f32));
+            for i in 0..3 {
+                acc[i] += c[i] * 0.25;
+            }
+        }
+        [
+            (acc[0] / ENV_RANGE).clamp(0.0, 1.0),
+            (acc[1] / ENV_RANGE).clamp(0.0, 1.0),
+            (acc[2] / ENV_RANGE).clamp(0.0, 1.0),
+            1.0,
+        ]
+    })
 }
 
 /// The track's outline: a band of [`TRACK_W`] round [`TRACK_R`] from [`TRACK_START`] over
