@@ -103,6 +103,7 @@ const _: () = {
     assert!(PUCK_C[0] - PUCK_R[1] > PLATE[0]);
     assert!(PUCK_C[1] + PUCK_R[1] < PLATE[1] + PLATE[3]);
     assert!(LAMP_C[0] + LAMP_R[1] < PLATE[0] + PLATE[2]);
+    assert!(PUCK_RING_H > DISH_RIM_Z);
     assert!(SLOT_CY + SLOT_OUTER[1] * 0.5 < PLATE[1] + PLATE[3]);
 };
 
@@ -168,9 +169,6 @@ fn radial_rrect(deg: f32, r: f32, w: f32, h: f32, radius: f32) -> Outline {
         .collect();
     Outline { points }
 }
-
-/// The anti-glare master on the FH6 drive, or in the Google Drive masters folder without it.
-
 
 /// The G puck's dish: a spherical cap from its centre (depth [`DISH_SAG`]) out to the rim at
 /// [`DISH_RIM_Z`], then down the outer wall. Smooth between the samples, sharp at the rim.
@@ -378,7 +376,6 @@ mod tests {
         assert!((z0 - 0.0).abs() < 1e-3 && (z1 - DISH_RIM_Z).abs() < 1e-3);
         // The centre is the lowest point of the top: it is a dish, not a face.
         assert!((p.points[0].z - (DISH_RIM_Z - DISH_SAG)).abs() < 1e-3);
-        assert!(PUCK_RING_H > DISH_RIM_Z);
         assert_eq!(plate().parts.iter().filter(|p| p.name == "puck_dish").count(), 1);
     }
 

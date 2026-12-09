@@ -5,18 +5,17 @@
 //! same parts and type as the hood dash, so pressing RB changes the camera and not the language,
 //! with GT7's own arched rev strip (K4) bent into a shallow arch over the readout. The static
 //! parts are one Blender plate (`hardware`, recipe `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`):
-//! the arch's carrier in the ComfyUI anti-glare micro-matrix on a black-chrome plinth with 95
-//! smoked LED lenses and a brushed-steel rim, the steering rail, the pedal slots, the G puck's
-//! dish and the SLIDE lamp. The live data is drawn on top. Board: Penpot page
-//! `07 · Gt7CockpitPro`, round 10.
+//! the arch's black-glass carrier on a black-chrome plinth with 95 smoked LED lenses and a
+//! brushed-steel rim, the steering rail, the pedal slots, the G puck's concave dish and the SLIDE
+//! lamp. The live data is drawn on top. Board: Penpot page `07 · Gt7CockpitPro`, round 11.
 //!
 //! Zone table (board px, the 1440 × 560 envelope from its top-left; the numbers are in [`geom`]):
 //!
 //! | Zone | Element | Place | Rank |
 //! |---|---|---|---|
-//! | Rev arch | 95 radial LEDs on a circle r 1126 round (720, 1166), the rev scale and the shift lights in one: lit in ink up to the rpm (the arch's end is the car's shift point), the whole run red from GT7's warning stage, strobing from the shift point | x 96..1344, y 40..254 | 3 (1 at the alert) |
+//! | Rev arch | 95 radial LEDs on a circle r 1126 round (720, 1166), the rev scale and the shift lights in one: lit in ink up to the rpm (the whole arch is the car's limiter), red from GT7's warning stage, steady red with hot cores at the shift point, strobing only on the limiter | x 96..1344, y 40..254 | 3 (1 from the shift point) |
 //! | Rim | the arch's static brushed-steel lip | r 1087, 14 px | 5 |
-//! | Shift marker | a small triangle past the right foot: the arch ends at the shift point | (1345, 211) | 5 |
+//! | Shift marker | a small triangle outside the arch pointing in at the live shift point; the lenses past it are the red zone to the limiter | r 1130..1146 | 5 |
 //! | Steering dot | a dot sliding on the rail over the crest | y 24, ±193 | 4 |
 //! | Speed · gear | the tabular speed right-aligned to a divider on the centre line, the gear right of it | speed cap 79 ending at x 658; divider x 719; gear cap 120 from x 780 | 2 · 1 |
 //! | Unit | `mph` / `km/h` under the speed | cap 24 at y 266 | 5 |
@@ -30,12 +29,14 @@
 //! | Logo zone | the car's logo, its brand or the custom name | 240 × 48 round (720, 504) | 5 |
 //!
 //! Signature moments:
-//! - **The rev arch is the shift light.** No separate row of lamps: the arch's LEDs fill in ink
-//!   with the rpm, scaled so the whole arch is the car's shift point (the marker). From GT7's
-//!   warning stage (93% of the shift point, `MinAlertRPM`) the whole lit run turns the `warning`
-//!   red at once, as GT7's strip does; at the shift point the full arch strobes at 10 Hz on its
-//!   own clock (starting lit, a fifth of the light kept in the dark phase) and the red tile pops
-//!   up naming the next gear. Reduced flash turns the strobe into the 2 Hz breath.
+//! - **The rev arch is the shift light** (`REV-LIMITER-SPEC.md`: GT7's own light bar, done
+//!   better, never a row of lamps it lacks). The arch's LEDs fill in ink with the rpm, the whole
+//!   arch being the car's limiter, and the marker shows the live shift point. From GT7's warning
+//!   stage (93% of the shift point, `MinAlertRPM`) the whole lit run turns the `warning` red at
+//!   once, as GT7's strip does. At the shift point the run holds steady at full red with hot
+//!   cores (the brightest it shows) and the red tile pops up naming the next gear. Only on the
+//!   limiter does the full arch strobe at 10 Hz on its own clock (lit first, a fifth of the light
+//!   kept in the dark phase, the halo steady); reduced flash turns it into the 2 Hz breath.
 //! - **Gear change, the hand-over:** when the driver takes the suggested gear the tile brightens
 //!   for one frame and slides into the gear, shrinking and fading over 100 ms (6 frames), while
 //!   the new gear rises into place with the tokens' gear motion; the run falls back on the same
@@ -96,6 +97,10 @@ const MIN_LIMITER_RPM: f32 = 1000.0;
 /// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
 const STROBE_LEAD: f32 = 1e-4;
 const STROBE_FLOOR: f32 = 0.2;
+/// The limiter latch (the spec's shared fallback until `Signals::on_limiter`): in and out as
+/// shares of the limiter.
+const LIMITER_IN: f32 = 0.985;
+const LIMITER_OUT: f32 = 0.975;
 /// The tokens' cap for static parts on black (relative luminance).
 const STATIC_LUMA: f32 = 0.19;
 /// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
@@ -158,7 +163,9 @@ struct Faces {
     tracking: Option<f32>,
 }
 
-/// The rev arch: the ink run to the rpm, GT7's red alert and the strobe's clock.
+/// The rev arch: GT7's light bar in four states (`REV-LIMITER-SPEC.md` RL4): the ink run to
+/// the rpm (rest), the whole run red from GT7's warning stage (build-up), the run steady red with
+/// its hot cores at the shift point (shift, no strobe), and the 10 Hz strobe only on the limiter.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RevArch {
     /// LEDs lit (fractional while a release runs) and where the run is going.
@@ -166,31 +173,36 @@ struct RevArch {
     target: f32,
     /// From the warning stage the whole run is red.
     alert: bool,
-    /// At the shift point the whole arch strobes.
+    /// At the shift point the run is steady red with its cores lit, and the tile pops.
     over: bool,
-    /// Seconds since the shift point (wrapped at 1 s, whole strobe and breath periods).
+    /// On the limiter the whole arch strobes.
+    limiter: bool,
+    /// Where the shift point sits on the arch (0..1), for the marker; `None` with no limiter.
+    mark: Option<f32>,
+    /// Seconds on the limiter (wrapped at 1 s, whole strobe and breath periods).
     since: Option<f32>,
 }
 
 impl RevArch {
-    /// Advances one frame. The frame that reaches the shift point reads 0 on the strip's clock.
+    /// Advances one frame. Each state lands on its crossing frame and releases 120 rpm under its
+    /// threshold; the limiter's first frame reads 0 on the strip's clock (lit).
     fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
-        let known = finite(sig.max_rpm) >= MIN_LIMITER_RPM;
-        let shift = finite(sig.shift_fraction);
-        let h = if known && !fresh {
-            SHIFT_HYSTERESIS_RPM / finite(sig.shift_rpm).max(MIN_LIMITER_RPM)
-        } else {
-            0.0
-        };
-        self.over = known && shift >= if self.over { 1.0 - h } else { 1.0 };
-        let stage = palette.stages[2];
-        self.alert = known && (self.over || shift >= if self.alert { stage - h } else { stage });
+        let max = finite(sig.max_rpm);
+        let known = max >= MIN_LIMITER_RPM;
+        let rpm = finite(sig.rpm);
+        let (shift, lim_in, lim_out) = thresholds(sig.shift_rpm, max);
+        let h = if fresh { 0.0 } else { SHIFT_HYSTERESIS_RPM };
+        self.limiter = known && rpm >= if self.limiter && !fresh { lim_out } else { lim_in };
+        self.over = known && (self.limiter || rpm >= if self.over { shift - h } else { shift });
+        let stage = palette.stages[2] * shift;
+        self.alert = known && (self.over || rpm >= if self.alert { stage - h } else { stage });
+        self.mark = known.then(|| (shift / max).clamp(0.0, 1.0));
         self.target = if !known {
             0.0
-        } else if self.over {
+        } else if self.limiter {
             ticks as f32
         } else {
-            lit_count(sig.rpm, sig.shift_rpm, ticks) as f32
+            lit_count(rpm, max, ticks) as f32
         };
         if fresh || self.target >= self.lit {
             self.lit = self.target;
@@ -199,7 +211,7 @@ impl RevArch {
             let k = 1.0 - (-dt / tau).exp();
             self.lit += (self.target - self.lit) * k;
         }
-        self.since = match (self.over, self.since) {
+        self.since = match (self.limiter, self.since) {
             (false, _) => None,
             (true, None) => Some(0.0),
             (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
@@ -216,7 +228,7 @@ impl RevArch {
         }
     }
 
-    /// The strobe's share of the light this frame (1 below the shift point).
+    /// The strobe's share of the light this frame (1 off the limiter).
     fn level(&self, calm: bool) -> f32 {
         let Some(t) = self.since else {
             return 1.0;
@@ -231,7 +243,8 @@ impl RevArch {
         }
     }
 
-    /// The run's body and head colours: ink below the warning stage, then GT7's red.
+    /// The run's body and head colours: ink below the warning stage, then GT7's red, at full
+    /// from the shift point (the brightest the arch shows), times the strobe on the limiter.
     fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
         let red = pal.roles.warning;
         if self.over {
@@ -245,8 +258,20 @@ impl RevArch {
     }
 
     fn animating(&self) -> bool {
-        self.over || (self.lit - self.target).abs() > 0.01
+        self.limiter || (self.lit - self.target).abs() > 0.01
     }
+}
+
+/// The arch's thresholds (rpm): the shift point, and the limiter's latch in and out. Until the
+/// shared `Signals::on_limiter` lands (`REV-LIMITER-SPEC.md` S1) this is the spec's shared
+/// fallback: in at 98.5% of the limiter, out at 97.5%. The shift point is clamped under the
+/// latch so the limiter always implies the shift (RL6), at any OSD shift point.
+fn thresholds(shift_rpm: f32, max_rpm: f32) -> (f32, f32, f32) {
+    let max = finite(max_rpm).max(0.0);
+    let lim_in = LIMITER_IN * max;
+    let shift = finite(shift_rpm);
+    let shift = if shift > 0.0 { shift.min(lim_in) } else { lim_in };
+    (shift, lim_in, LIMITER_OUT * max)
 }
 
 /// The suggested-gear tile, `Gt7HoodPro`'s: it names the next gear at the shift point.
@@ -587,15 +612,17 @@ impl Gt7CockpitPro {
                 static_ink(ink.intensity(RIM_LIGHT)),
             );
         }
-        let m = geom::MARKER.map(b);
-        p.fill(
-            &Shape::Polyline {
-                points: &m,
-                width: 0.0,
-                closed: true,
-            },
-            static_ink(ink.intensity(MARKER_LIGHT)),
-        );
+        if let Some(f) = self.rev.mark {
+            let m = marker_points(f);
+            p.fill(
+                &Shape::Polyline {
+                    points: &m,
+                    width: 0.0,
+                    closed: true,
+                },
+                static_ink(ink.intensity(MARKER_LIGHT)),
+            );
+        }
         let pod = geom::POD.map(b);
         p.stroke(
             &Shape::Polyline {
@@ -608,7 +635,9 @@ impl Gt7CockpitPro {
         );
     }
 
-    /// The lit LEDs over the plate's lenses: one ring for the body and one for the head.
+    /// The lit LEDs over the plate's lenses: one ring for the body and one for the head, with
+    /// hot cores from the shift point. The halo comes from a steady source: on the limiter the
+    /// bloom layer holds the run at the strobe's floor and only the fills on top strobe (RL13).
     fn draw_arch(&self, p: &mut Painter<'_>, pal: &Palette) {
         let n = self.rev.count(ARCH.ticks);
         if n == 0 {
@@ -629,24 +658,34 @@ impl Gt7CockpitPro {
                 .minor(ARCH.len - 2.0 * inset[0], ARCH.w - 2.0 * inset[1]),
             )
         };
-        let draw = |p: &mut Painter<'_>| {
+        let level = self.rev.level(self.calm);
+        let draw = |p: &mut Painter<'_>, body: Color, head: Color, core: Option<Color>| {
             if n > 1 {
                 p.fill(&ring(0, n - 1, [0.0, 0.0]), body);
             }
             p.fill(&ring(n - 1, 1, [0.0, 0.0]), head);
-            if self.rev.alert {
-                let core = pal.roles.ink.intensity(CORE_LIGHT * self.rev.level(self.calm));
+            if let Some(core) = core {
                 p.fill(&ring(0, n, CORE_INSET), core);
             }
         };
-        if self.rev.alert {
-            let opts = LayerOptions {
-                bloom: Some(ALERT_BLOOM),
-                ..LayerOptions::default()
-            };
-            p.layer(opts, |p| draw(p));
+        let core = self
+            .rev
+            .over
+            .then(|| pal.roles.ink.intensity(CORE_LIGHT * level));
+        if !self.rev.alert {
+            draw(p, body, head, None);
+            return;
+        }
+        let opts = LayerOptions {
+            bloom: Some(ALERT_BLOOM),
+            ..LayerOptions::default()
+        };
+        if self.rev.limiter {
+            let source = pal.roles.warning.intensity(STROBE_FLOOR);
+            p.layer(opts, |p| draw(p, source, source, None));
+            draw(p, body, head, core);
         } else {
-            draw(p);
+            p.layer(opts, |p| draw(p, body, head, core));
         }
     }
 
@@ -917,19 +956,36 @@ fn finite(v: f32) -> f32 {
     }
 }
 
-/// LEDs lit for `rpm`: n = round(N × rpm ÷ shift rpm), so the whole arch is the shift point
-/// (board r10, the marker at the arch's end). 0 when the shift point is unknown or not a number.
-fn lit_count(rpm: f32, shift_rpm: f32, ticks: usize) -> usize {
-    let shift = finite(shift_rpm);
-    if shift < MIN_LIMITER_RPM {
+/// LEDs lit for `rpm`: n = round(N × rpm ÷ max_rpm), the hood dash's rule: the whole arch is
+/// the limiter, and the stretch past the marker is the red zone from the shift point to the
+/// limiter (RL15). 0 when the limiter is unknown or not a number.
+fn lit_count(rpm: f32, max_rpm: f32, ticks: usize) -> usize {
+    let max = finite(max_rpm);
+    if max < MIN_LIMITER_RPM {
         return 0;
     }
-    let n = (ticks as f32 * finite(rpm).max(0.0) / shift).round();
+    let n = (ticks as f32 * finite(rpm).max(0.0) / max).round();
     if n.is_finite() {
         (n.max(0.0) as usize).min(ticks)
     } else {
         0
     }
+}
+
+/// The shift marker's three points (local px) at `f` (0..1) along the arch: the apex points in
+/// at the edge where the run reaches the shift point.
+fn marker_points(f: f32) -> [Vec2; 3] {
+    let phi = -ARCH.half_deg + 2.0 * ARCH.half_deg * finite(f).clamp(0.0, 1.0);
+    let at = |r: f32, d: f32| {
+        let a = (phi + d).to_radians() - core::f32::consts::FRAC_PI_2;
+        b(ARCH.c) + vec2(a.cos(), a.sin()) * r
+    };
+    let [apex, base] = geom::MARKER_R;
+    [
+        at(apex, 0.0),
+        at(base, -geom::MARKER_HALF_DEG),
+        at(base, geom::MARKER_HALF_DEG),
+    ]
 }
 
 /// `ink` dimmed so that it shows at [`STATIC_LUMA`] on black, by its light (`Gt7HoodPro`).
@@ -973,9 +1029,8 @@ mod tests {
         Palette::family(&Tokens::default(), "modernDigital")
     }
 
-    fn signals(rpm: f32) -> Signals {
-        let max = LIMITER_RPM;
-        let shift = 0.97 * max;
+    fn signals_at(rpm: f32, max: f32, pct: f32) -> Signals {
+        let shift = pct * max;
         Signals {
             rpm,
             max_rpm: max,
@@ -988,54 +1043,102 @@ mod tests {
         }
     }
 
+    fn signals(rpm: f32) -> Signals {
+        signals_at(rpm, LIMITER_RPM, 0.97)
+    }
+
     #[test]
-    fn the_lit_count_is_the_share_of_the_shift_point() {
-        // n = round(N × rpm ÷ max_rpm) gives the hood's counts (10, 57, 95, 78) on the four
-        // review states; this dash scales to the shift point (0.97 × the limiter), the board's
-        // rule, which gives (10, 59, 95, 80).
-        let hood: Vec<usize> = STATES
-            .iter()
-            .map(|s| (95.0 * s.rpm / LIMITER_RPM).round() as usize)
-            .collect();
-        assert_eq!(hood, [10, 57, 95, 78]);
-        let ours: Vec<usize> = STATES
-            .iter()
-            .map(|s| lit_count(s.rpm, 0.97 * LIMITER_RPM, 95))
-            .collect();
-        assert_eq!(ours, [10, 59, 95, 80]);
+    fn the_lit_count_is_the_share_of_the_limiter() {
+        // n = round(N × rpm ÷ max_rpm): the hood dash's counts on the four review states.
+        let ours: Vec<usize> = STATES.iter().map(|s| lit_count(s.rpm, LIMITER_RPM, 95)).collect();
+        assert_eq!(ours, [10, 57, 95, 78]);
         assert_eq!(lit_count(5000.0, 0.0, 95), 0);
         assert_eq!(lit_count(f32::NAN, 8000.0, 95), 0);
         assert_eq!(lit_count(20_000.0, 8000.0, 95), 95);
     }
 
     #[test]
-    fn the_run_is_ink_then_red_at_the_warning_stage_then_strobes_at_the_shift_point() {
+    fn four_states_land_on_their_crossing_frames_and_release_120_rpm_under() {
         let pal = palette();
-        let stage = pal.stages[2];
-        let shift = 0.97 * LIMITER_RPM;
+        let dt = 1.0 / 60.0;
+        let (shift, lim_in, lim_out) = thresholds(0.97 * LIMITER_RPM, LIMITER_RPM);
+        let stage = pal.stages[2] * shift;
         let mut r = RevArch::default();
-        r.update(&signals(5200.0), &pal, 95, 1.0 / 60.0, true);
-        assert!(!r.alert && !r.over && r.count(95) == 59);
-        // One rpm under the stage: still ink. On it: red, the same frame.
-        r.update(&signals(stage * shift - 1.0), &pal, 95, 1.0 / 60.0, false);
+        // Rest: the ink run.
+        r.update(&signals(5200.0), &pal, 95, dt, true);
+        assert!(!r.alert && !r.over && !r.limiter && r.count(95) == 57);
+        // Build-up: red on the frame the warning stage is crossed.
+        r.update(&signals(stage - 1.0), &pal, 95, dt, false);
         assert!(!r.alert);
-        r.update(&signals(stage * shift + 0.5), &pal, 95, 1.0 / 60.0, false);
+        r.update(&signals(stage + 0.5), &pal, 95, dt, false);
         assert!(r.alert && !r.over);
-        // The shift point: the whole arch, lit on its first frame.
-        r.update(&signals(shift + 0.5), &pal, 95, 1.0 / 60.0, false);
-        assert!(r.over && r.count(95) == 95);
+        // Shift: on its frame, steady and full (RL5, RL9).
+        r.update(&signals(shift + 0.5), &pal, 95, dt, false);
+        assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
+        // Two seconds between the shift point and the limiter never give the limiter look (RL7).
+        for _ in 0..120 {
+            r.update(&signals(lim_in - 1.0), &pal, 95, dt, false);
+            assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
+        }
+        // Limiter: on its frame the whole arch, lit first (RL9).
+        r.update(&signals(lim_in + 0.5), &pal, 95, dt, false);
+        assert!(r.limiter && r.count(95) == 95 && r.since == Some(0.0));
         assert!((r.level(false) - 1.0).abs() < 1e-6);
-        // Limiter bounce of 50 rpm under the shift point keeps it (120 rpm hysteresis).
-        r.update(&signals(shift - 50.0), &pal, 95, 1.0 / 60.0, false);
+        // The bounce holds the latch; under 97.5% it lets go, the shift stays.
+        r.update(&signals(lim_out + 5.0), &pal, 95, dt, false);
+        assert!(r.limiter);
+        r.update(&signals(lim_out - 5.0), &pal, 95, dt, false);
+        assert!(!r.limiter && r.over && r.since.is_none());
+        // 50 rpm under the shift point keeps it; 130 under lets go (RL10).
+        r.update(&signals(shift - 50.0), &pal, 95, dt, false);
         assert!(r.over);
-        r.update(&signals(shift - 130.0), &pal, 95, 1.0 / 60.0, false);
+        r.update(&signals(shift - 130.0), &pal, 95, dt, false);
         assert!(!r.over && r.alert);
+    }
+
+    #[test]
+    fn the_limiter_always_implies_the_shift_at_any_osd_point() {
+        // RL6 at OSD shift points 0.80, 0.97 and 1.00: sweep the rpm up and down.
+        let pal = palette();
+        for pct in [0.80, 0.97, 1.00] {
+            let mut r = RevArch::default();
+            let mut fresh = true;
+            for i in (0..=2000).chain((0..=2000).rev()) {
+                let rpm = LIMITER_RPM * i as f32 / 2000.0;
+                r.update(&signals_at(rpm, LIMITER_RPM, pct), &pal, 95, 1.0 / 60.0, fresh);
+                fresh = false;
+                assert!(!r.limiter || r.over, "pct {pct} rpm {rpm}");
+                assert!(!r.over || r.alert, "pct {pct} rpm {rpm}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_marker_sits_at_the_live_shift_point_on_any_limiter() {
+        // RL15: the shift point is placed from the car's numbers, never a fixed numeral.
+        let pal = palette();
+        for max in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0] {
+            let mut r = RevArch::default();
+            r.update(&signals_at(0.5 * max, max, 0.97), &pal, 95, 1.0 / 60.0, true);
+            assert!((r.mark.unwrap_or(-1.0) - 0.97).abs() < 1e-4, "{max}");
+            // A shift point above the latch is clamped under it.
+            r.update(&signals_at(0.5 * max, max, 1.0), &pal, 95, 1.0 / 60.0, true);
+            assert!((r.mark.unwrap_or(-1.0) - LIMITER_IN).abs() < 1e-4, "{max}");
+            let m = marker_points(0.97);
+            let c = b(ARCH.c);
+            assert!(((m[0] - c).length() - geom::MARKER_R[0]).abs() < 0.5);
+        }
+        // No limiter: no marker, a dark arch.
+        let mut r = RevArch::default();
+        r.update(&signals_at(3000.0, 0.0, 0.97), &pal, 95, 1.0 / 60.0, true);
+        assert!(r.mark.is_none() && r.count(95) == 0 && !r.over);
     }
 
     #[test]
     fn the_strobe_is_10_hz_with_a_fifth_kept_and_breathes_when_calm() {
         let mut r = RevArch {
             over: true,
+            limiter: true,
             since: Some(0.0),
             ..RevArch::default()
         };
@@ -1084,13 +1187,13 @@ mod tests {
         t.update(0.0, &RUNS_MPH, dt);
         // 10 mph a second: 60 at 6 s, 100 at 10 s.
         let mut v = 0.0;
-        for _ in 0..1000 {
+        for _ in 0..1010 {
             v += 0.1;
             t.update(v, &RUNS_MPH, dt);
         }
         assert_eq!(t.last.map(|l| l.0), Some(1));
         let centi = t.last.map_or(0, |l| l.1);
-        assert!((centi - 999).abs() <= 2, "{centi}");
+        assert!((centi - 1000).abs() <= 2, "{centi}");
         // Lifting off drops the run in progress, but keeps the result.
         t.update(v - 10.0, &RUNS_MPH, dt);
         assert!(t.t.is_none() && t.last.is_some());

@@ -86,8 +86,10 @@ pub const RIM_R: f32 = 1087.0;
 pub const RIM_W: f32 = 14.0;
 pub const RIM_HALF_DEG: f32 = 33.9;
 
-/// The shift-rpm marker past the arch's right foot: the arch's end is the car's shift rpm.
-pub const MARKER: [[f32; 2]; 3] = [[1336.5, 204.2], [1354.5, 204.2], [1345.5, 219.2]];
+/// The shift-rpm marker (board r11): a small triangle outside the arch pointing in at the live
+/// shift point, its apex and base radii and its half-width (degrees).
+pub const MARKER_R: [f32; 2] = [1130.0, 1146.0];
+pub const MARKER_HALF_DEG: f32 = 0.35;
 
 /// The steering rail `[x, y, w, h]`, the dot's centre line, radius and travel each side.
 pub const RAIL: [f32; 4] = [520.0, 23.0, 400.0, 2.0];
@@ -228,6 +230,12 @@ pub fn fit(envelope: Rect) -> (f32, Vec2) {
     (k, envelope.center() - band.center() * k)
 }
 
+// The gear clears the tile and is the largest glyph (checked when the crate compiles).
+const _: () = {
+    assert!(GEAR_LEFT + GEAR_MAX_W < TILE_C[0] - TILE_OUTER[0] * 0.5);
+    assert!(GEAR_CAP > SPEED_CAP && GEAR_CAP > TILE_CAP);
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,8 +246,9 @@ mod tests {
 
     #[test]
     fn gt7s_strip_and_the_briefs_arch_have_the_research_radii() {
-        // GT7's Normal View strip (RESEARCH.md §4): chord 803, sagitta 22.
-        assert!((arc_radius(803.0, 22.0) - 3711.0).abs() < 1.0);
+        // GT7's Normal View strip (RESEARCH.md §4): chord 803, sagitta 22. The formula gives
+        // 3674.7 px; the research's 3711 was an arithmetic slip (corrected there, 2026-12-09).
+        assert!((arc_radius(803.0, 22.0) - 3674.7).abs() < 0.1);
         // The brief's circle through (±690, +170) and (0, −270): chord 1380, sagitta 440.
         assert!((arc_radius(1380.0, 440.0) - 761.0).abs() < 0.1);
         assert!((arc_length(1380.0, 440.0) - 1728.0).abs() < 2.0);
@@ -284,11 +293,9 @@ mod tests {
             TILE_FRAME[1],
         ];
         assert!(inside(tile));
-        assert!(GEAR_LEFT + GEAR_MAX_W < TILE_C[0] - TILE_OUTER[0] * 0.5);
         for c in [PUCK_C, LAMP_C] {
             assert!(inside([c[0] - PUCK_R, c[1] - PUCK_R, 2.0 * PUCK_R, 2.0 * PUCK_R]));
         }
-        assert!(GEAR_CAP > SPEED_CAP && GEAR_CAP > TILE_CAP);
         // The cockpit envelope holds the board at 1:1.
         let env = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
         assert_eq!(fit(env), (1.0, Vec2::ZERO));
