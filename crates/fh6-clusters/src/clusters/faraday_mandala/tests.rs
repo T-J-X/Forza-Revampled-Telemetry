@@ -192,6 +192,33 @@ fn a_gear_change_flips_through_flat_then_regrows_without_a_cut() {
 }
 
 #[test]
+fn the_dish_never_goes_dark_through_a_gear_change() {
+    // What the key lamp and the contours see is |sign| × the waved share of the dish: the v16
+    // render's upshift showed frames 43–46 flat when the regrowth started outside the rim.
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    let metal_r = 203.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    let mut frames = 0;
+    while c.running() && frames < 120 {
+        let shown = c.sign().abs() * c.waved_share(metal_r);
+        assert!(shown >= 0.15, "frame {frames} after the change shows {shown}");
+        c.update(Gear::Forward(4), dt, false, false);
+        frames += 1;
+    }
+    assert!(!c.running(), "the change ends");
+    // The regrowth's first frame already has the rim band standing.
+    let mut d = GearChange::new();
+    d.update(Gear::Forward(3), dt, true, false);
+    d.update(Gear::Forward(4), dt, false, false);
+    while d.still_radius(metal_r).is_none() {
+        d.update(Gear::Forward(4), dt, false, false);
+    }
+    assert!(d.still_radius(metal_r).is_some_and(|r| r < metal_r - 0.4 * FRONT_W));
+}
+
+#[test]
 fn a_change_out_of_neutral_does_not_flip() {
     let mut c = GearChange::new();
     c.update(Gear::Neutral, 1.0 / 60.0, true, false);

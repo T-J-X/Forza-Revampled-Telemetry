@@ -168,11 +168,12 @@ const METAL_ROUGHNESS: f32 = 0.015;
 /// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
 const SHIFT_KEY: f32 = 0.15;
-const SHIFT_BAND: f32 = 0.4;
+const SHIFT_BAND: f32 = 0.34;
 /// While the shift lamps fill (build-up) the band and the ring it lends the metal step down to
 /// this share, so the lit build-up lamps (rank 1, held under `LAMP_BUILD_LUMA`) lead the band
-/// (rank 3) at the glance (closing panel v15, finding 3).
-const BUILD_BAND: f32 = 0.5;
+/// (rank 3) at the glance (closing panel v15, finding 3; 0.5 tied them in the v16 render, 0.244
+/// each in state 04).
+const BUILD_BAND: f32 = 0.42;
 const _: () = assert!(SHIFT_BAND < BUILD_BAND && BUILD_BAND < 1.0);
 /// The shift and limiter states' lamp light (luminance its core is lifted to): above every
 /// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
@@ -227,9 +228,11 @@ const SETTLE_S: f32 = 0.6;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
 const FLIP_S: f32 = 0.08;
-/// 0.3 s, so the front reads as a wave running in from the rim rather than a blink (closing panel
-/// v15, finding 13: at 0.15 s the dish was back two frames after it went flat).
-const REGROW_S: f32 = 0.3;
+/// 0.2 s, with the front starting half its width inside the rim (`GearChange::still_radius`), so
+/// the rim band stands on the regrowth's first frame and the dish never goes dark through a change
+/// (closing panel v15, finding 13, and the v16 render: a front starting outside the rim left
+/// frames 43–46 flat).
+const REGROW_S: f32 = 0.2;
 const FRONT_W: f32 = 60.0;
 /// The most the metal's mirror leans with longitudinal G (radians per g, and the limit in g).
 const LEAN_PER_G: f32 = 0.02;
@@ -1105,12 +1108,12 @@ impl GearChange {
         }
     }
 
-    /// The regrowth's still radius (px) while it runs: the whole dish plus the front's width at
-    /// its start, 0 at its end.
+    /// The regrowth's still radius (px) while it runs: half the front's width inside the rim at its
+    /// start (so the rim band already stands), 0 at its end.
     fn still_radius(&self, metal_r: f32) -> Option<f32> {
         self.regrow.running().then(|| {
             let k = 1.0 - self.regrow.progress();
-            (metal_r + FRONT_W) * k * k
+            (metal_r - 0.5 * FRONT_W).max(0.0) * k * k
         })
     }
 

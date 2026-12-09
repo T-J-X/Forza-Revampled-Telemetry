@@ -2,7 +2,7 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
-## Fix round 6 (v16): paused 2026-12-09 by the Project Lead
+## Fix round 6 (v16): paused 2026-12-09 by the Project Lead, resumed at 14:18 UTC ("get the queue moving"; target MERGED tonight)
 
 The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is at 79% ... Abstract is last in TJX's priority order"; no merge today). It restarts on the Project Lead's word, after the Motorsport merge and once usage allows. The v15 panel's 54 findings and what each gets are in `HANDOVER.md`, `## Review panel (v15 ...)`.
 
@@ -16,7 +16,7 @@ The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is a
 ### Done in the working tree (findings of the v15 panel)
 - **Kit, `RingLight` profile (5):** `soft` (the arc's edges roll off, `ring_share` in `paint.rs` and `ring_light` in `shape.wgsl`) and `base` (a faint glow round the whole ring); the record carries them in `colors[7].w` and `g1.yzw`; `optics.md` §7 and two kit tests. The dash calls `.soft(0.6°).base(8% of the arc's radiance)`.
 - **Readouts (1, 2):** the rpm digits show the raw rpm to the unit through a 60 rpm `Hysteresis` (`rpm_readout`, `rpm_shown`); the surface keeps its backlash.
-- **Band level (3):** `band_level()`, which is 1.0 in cruise, `BUILD_BAND` 0.5 while lamps are lit and `SHIFT_BAND` 0.4 from the shift point, for both the band and the ring.
+- **Band level (3):** `band_level()`, which is 1.0 in cruise, `BUILD_BAND` 0.42 while lamps are lit and `SHIFT_BAND` 0.34 from the shift point (v16b), for both the band and the ring.
 - **Band ends (48):** both ends feathered.
 - **Scale (9, 15, 53):** a numeral that lands on a neck is left out (no inlay); a "×1000" legend sits under the 0; the hood view drops the scale, the legend and the response line.
 - **Pods and speed (10, 12, 27):** POD `[465, 318, 150, 64]`, WINDOW `[465, 296, 98, 36]` in `hardware.rs` and the recipe. Speed cap 60 at x 595, its unit (cap 24) right-aligned there with the digits to its left. Rpm at x −353 and the response line at x −579.
@@ -28,10 +28,10 @@ The Project Lead paused this dash ("Pause fix round 6 for now. Weekly usage is a
 - **RESEARCH (20–24, 27, 52):** B2 not verified; B3's wording; L3's strobe text and the crown against B1; §6 departures 18–21 (22 px cap, speed Exo 2 400 cap 60, neck numerals, stage red kept under RL18).
 
 ### Left to do, in order
-1. Look at the v16 plates at 1:1: the etch has no cross, the crown grain is concentric, and the lip catch line is under 1.0. Still open: M3 (a cross-grain streak on the spun channel and lip top: try a smaller, stronger `GRAIN_SOFT`) and the opal being nameable at full frame (6). Board first for any visible change. Done: no.
+1. Look at the v16 plates at 1:1: the etch has no cross, the crown grain is concentric, and the lip catch line is under 1.0. Still open: M3 (a cross-grain streak on the spun channel and lip top: try a smaller, stronger `GRAIN_SOFT`) and the opal being nameable at full frame (6). Board first for any visible change. Done: yes in part (14:40 UTC): the etch has no cross, and the lip catch line is a soft grey band. The crown spun round the arc centroid, so the bpy snippet now moves its origin to the dish centre (v16b plate, concentric). M3 and 6 are answered in the closing review.
 2. Render v16 (preview-export, local lane) and put the four states on new v16 state boards beside the v14.1 ones (17). Done: no.
 3. Closing review v16 on the final render: the measurements again (32), a v16 inventory (18), V15 against the reference (16), the blind answers stored per frame (51), and one cold reviewer. Done: no.
-4. Masters housekeeping (49): move the superseded `opal_etch*` and `hero_..._seam_0000N_` masters to `masters\comfyui\rejected\`, named with seed 73307 (2026-12-08) or 73419 (2026-12-09), and list them. Done: no.
+4. Masters housekeeping (49): move the superseded `opal_etch*` and `hero_..._seam_0000N_` masters to `masters\comfyui\rejected\`, named with seed 73307 (2026-12-08) or 73419 (2026-12-09), and list them. Done: yes (a README lists them in the rejected folder).
 5. HANDOVER (25, 30, 31, 33, 34, 36, 37): rename the v15 `## Closing review` and `## Review panel` to dated headings. Add `## Fix round 6 (v16)` and fresh `## Closing review` and `## Review panel` sections for v16, with line 13's real output, the DGM13 adapter line, per-line OOP and DGM answers, and the bench head. Update HISTORY.md (46). Done: no.
 6. The six-lead panel and checker on v16, then goldens twice on WSL lavapipe (Vulkan switch reverted), `dash_gates`, the workspace gate and the live bench. Then commit with explicit paths and do the rule-16 merge. Done: no.
 - Reported, not fixed: 4 (static legends under the blur gate, a rule conflict with the 0.19 static cap: request 1), 14 (the necks), 19 (late goldens, V13), 28 (twelve-fold reference), 38 (OSD-close replay, request 9), 44 (request 11), 45 (request 4), 52 (stage red before the shift, allowed by RL18), 54 TV6.
