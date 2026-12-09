@@ -696,7 +696,7 @@ fn stats(values: &[f32]) -> (f32, f32, f32) {
 
 /// The plate as the cyclorama shows it: blurred in linear light by [`PLATE_SOFTEN_PX`], cached
 /// by fingerprint beside the plate.
-fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
+pub(crate) fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     let out = scratch.join("studio_plate_soft.png");
     let src = crate::ctx::read(plate)?;
     let fp = fingerprint(&[&src, format!("soften v1 {PLATE_SOFTEN_PX}").as_bytes()]);
@@ -717,22 +717,64 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// Generates the studio panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to [`PLATE_SIZE`].
+/// One seamless SDXL panorama for a cyclorama: what to ask for, its seed, the ComfyUI file
+/// prefix (also the upload names), the cached file name in the scratch, the final size and the
+/// label printed in the build log.
+pub(crate) struct PlateSpec<'a> {
+    pub prompt: &'a str,
+    pub negative: &'a str,
+    pub seed: u64,
+    pub prefix: &'a str,
+    pub file: &'a str,
+    pub size: (usize, usize),
+    pub label: &'a str,
+    /// The seam repaint: its denoise, and the half-width of its band as a fraction of the width.
+    pub seam: (f32, f32),
+}
+
+/// Liquid Glass's seam repaint, which its ledger row records.
+pub(crate) const SEAM_DEFAULT: (f32, f32) = (0.55, 0.06);
+
+/// Generates the studio panorama of Liquid Glass (see [`panorama_plate`]).
 fn studio_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
-    let out = scratch.join("studio_plate.png");
-    let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
+    panorama_plate(
+        ctx,
+        scratch,
+        &PlateSpec {
+            prompt: PLATE_PROMPT,
+            negative: PLATE_NEGATIVE,
+            seed: PLATE_SEED,
+            prefix: "fh6_liquid_glass_plate",
+            file: "studio_plate.png",
+            size: PLATE_SIZE,
+            label: "studio plate",
+            seam: SEAM_DEFAULT,
+        },
+    )
+}
+
+/// Generates a seamless panorama: txt2img near 1 MP, roll by half the width, repaint the seam
+/// column, 4x upscale, resize to `spec.size`. Cached by fingerprint in the scratch.
+pub(crate) fn panorama_plate(ctx: &Ctx, scratch: &Path, spec: &PlateSpec<'_>) -> Result<PathBuf> {
+    let out = scratch.join(spec.file);
+    let mut job = Job::new(spec.prompt, spec.negative, spec.seed);
     job.size = (1408, 704);
     job.steps = 32;
-    job.prefix = "fh6_liquid_glass_plate".into();
+    job.prefix = spec.prefix.into();
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let fp = fingerprint(&[graph.as_bytes(), b"x-seam v1"]);
+    // The default seam adds no part, so Liquid Glass's cached plate stays fresh.
+    let seam_tag = format!("{:?}", spec.seam);
+    let mut parts: Vec<&[u8]> = vec![graph.as_bytes(), b"x-seam v1"];
+    if spec.seam != SEAM_DEFAULT {
+        parts.push(seam_tag.as_bytes());
+    }
+    let fp = fingerprint(&parts);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
-        println!("  = comfyui studio plate (fresh)");
+        println!("  = comfyui {} (fresh)", spec.label);
         return Ok(out);
     }
-    println!("  comfyui studio plate (SDXL, {}x{})", PLATE_SIZE.0, PLATE_SIZE.1);
+    println!("  comfyui {} (SDXL, {}x{})", spec.label, spec.size.0, spec.size.1);
     let c = Comfy::connect(&ctx.paths)?;
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
@@ -753,24 +795,30 @@ fn studio_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
         [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
     });
     let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
+        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * spec.seam.1);
         let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
         [v, v, v, 1.0]
     });
-    let up = c.upload_image("fh6_lg_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
-    let mk = c.upload_image("fh6_lg_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
+    let up = c.upload_image(
+        &format!("{}_rolled.png", spec.prefix),
+        &img::encode_png(&rolled, false, true)?,
+    )?;
+    let mk = c.upload_image(
+        &format!("{}_mask.png", spec.prefix),
+        &img::encode_png(&mask, false, false)?,
+    )?;
     let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
+    seam.init = Some((up, spec.seam.0));
     seam.mask = Some(mk);
     seam.upscale = Some(crate::paths::UPSCALER.into());
-    seam.prefix = "fh6_liquid_glass_plate_seam".into();
+    seam.prefix = format!("{}_seam", spec.prefix);
     let big = decode(
         c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
         "plate_seam",
     )?
     .to_channels(3);
     c.free();
-    let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
+    let plate = big.resize(spec.size.0, spec.size.1, false);
     // A last guard on the outer seam: cross-fade the edge columns with the half-shifted copy.
     let (pw, ph) = (plate.w, plate.h);
     let band = pw as f32 * 0.02;
@@ -857,7 +905,7 @@ fn sample_cube(faces: &[Img], d: [f32; 3]) -> [f32; 3] {
 }
 
 /// The runtime environment map: [`environment`]'s linear values sRGB-encoded for 8 bits.
-fn encode_env(env: &Img) -> Img {
+pub(crate) fn encode_env(env: &Img) -> Img {
     let mut out = env.clone();
     for v in &mut out.data {
         *v = img::srgb_encode(*v);
@@ -867,7 +915,7 @@ fn encode_env(env: &Img) -> Img {
 
 /// Resamples the cube faces into the octahedral map (2x2 supersampled), clears the cone round
 /// the viewer and stores linear radiance / [`ENV_RANGE`], clamped to 0..1.
-fn environment(faces: &[Img]) -> Img {
+pub(crate) fn environment(faces: &[Img]) -> Img {
     let n = ENV_SIZE;
     let (clear0, clear1) = (VIEWER_CLEAR.0.to_radians().cos(), VIEWER_CLEAR.1.to_radians().cos());
     Img::from_fn(n, n, 3, |x, y| {
