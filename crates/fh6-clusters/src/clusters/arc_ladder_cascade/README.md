@@ -21,7 +21,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ArcLadderCascade --
 `preview-export --cluster` writes `mockups/ArcLadderCascade/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board (ahead of the build thread, orch-sci-fi, 2026-12-08)
-Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · ArcLadderCascade` `75ca64ea-6610-80dd-8009-10ea332837b6`, round 1, drawn from `RESEARCH.md` §11:
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · ArcLadderCascade` `75ca64ea-6610-80dd-8009-10ea332837b6`, round 2 (2026-12-09: edited in place; exports `r2_*.png`), drawn from `RESEARCH.md` §11:
 
 | Board | ID |
 |---|---|

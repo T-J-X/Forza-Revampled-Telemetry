@@ -338,3 +338,10 @@ If the board still finds the two strips alike, the fallback is to shorten ours t
 6. **Gear glyph width** and so the 92 px "10" clearance are estimates until the font is measured.
 7. Brief wording fixes already listed in section 9 (R as loop resistance, `Signals.shift_rpm`).
 
+
+### Board round 2 (orch-reviewers' round 1 findings, 2026-12-09)
+- Redline keeps three zones on the ladder (stages 1 to 8 cyan, 9 and 10 yellow, 11 and 12 pink) instead of a uniform pink ring.
+- Shift log: 11 px ticks, 30 px long, bright green or amber, label 32 px bold at `#7B7B7B`; baseline `#555555`.
+- Crown: 15 spark gaps (a ball pair, with an arc when lit) replace the rectangular pods, which repeated NeuralCyberSynapse's strip.
+- Mass: plates 8 px, gap balls 13 px; the electrode sphere has a thick rim, a soft-box specular, a glint and a floor bounce. Clutch-in dims the charged stages to 0.35.
+- Not done: the `flash` audit needs the build's motion sequence; it must include the 15 crown gaps at the limiter. Exports `r2_*.png`.
