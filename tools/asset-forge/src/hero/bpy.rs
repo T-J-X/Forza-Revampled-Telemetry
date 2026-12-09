@@ -222,6 +222,9 @@ def mat_forged(d, tex):
     # a mirror clear coat on top, as on resin-cast forged composite.
     m, nt, bs = principled(d['name'])
     x, y, z, r, th = coords(nt)
+    # Where the texture's repeat starts (object px), so a part can keep a landmark flake off it.
+    x = M(nt, 'ADD', x, d.get('origin_x', 0.0))
+    y = M(nt, 'ADD', y, d.get('origin_y', 0.0))
     im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
     im.image = bpy.data.images.load(tex, check_existing=True)
     im.image.colorspace_settings.name = 'Non-Color'
@@ -292,6 +295,8 @@ def mat_dielectric(d):
     setin(bs, 'Base Color', d.get('color', (0.5, 0.5, 0.5)))
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Roughness', d.get('rough', 0.5))
+    # Specular level (Principled's 0.5 = F0 0.04); 0 for a light trap that must stay black.
+    setin(bs, 'Specular IOR Level', d.get('spec', 0.5))
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
