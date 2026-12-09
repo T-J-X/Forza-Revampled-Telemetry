@@ -5,6 +5,7 @@
 //! cargo run --release -p asset-forge -- doctor
 //! cargo run --release -p asset-forge -- build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>]
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
+//! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
@@ -238,6 +239,16 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
         }
         Some("prebuild") => prebuild::cli(&paths, &args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
+        Some("hero-smoke") => hero::smoke::run(&paths, args.iter().any(|a| a == "--cpu-ok")),
+        Some("hero-proof") => {
+            let (Some(name), Some(out)) = (args.get(1), args.get(2)) else {
+                return Err(ForgeError::Usage(format!(
+                    "asset-forge hero-proof <{}> <out_dir>",
+                    hero::smoke::PROOFS.join("|")
+                )));
+            };
+            hero::smoke::proof(&paths, name, std::path::Path::new(out))
+        }
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
                 return Err(ForgeError::Usage(
@@ -286,7 +297,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }

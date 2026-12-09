@@ -246,6 +246,21 @@ fn upload_name(tag: Option<&str>, name: &str) -> String {
     }
 }
 
+/// Before a local Blender job: if this PC's ComfyUI is up, asks it to unload its models, so
+/// Cycles gets the 8 GB card (a loaded SDXL keeps about 4.5 GB resident between jobs, and OptiX
+/// then runs out of memory on a 4K plate). Never starts ComfyUI, and gives up after 3 s; the
+/// next ComfyUI job loads its models again (10 to 20 s).
+pub fn free_local_vram(paths: &Paths) {
+    let url = format!("{}/free", paths.comfy_url.trim_end_matches('/'));
+    let freed = loopback_agent(3)
+        .post(&url)
+        .send_json(serde_json::json!({ "unload_models": true, "free_memory": true }))
+        .is_ok();
+    if freed {
+        println!("  comfyui: models unloaded so Blender gets the card");
+    }
+}
+
 /// The agent for a ComfyUI on loopback, with a time limit per request in seconds.
 fn loopback_agent(limit_secs: u64) -> ureq::Agent {
     ureq::Agent::config_builder()
