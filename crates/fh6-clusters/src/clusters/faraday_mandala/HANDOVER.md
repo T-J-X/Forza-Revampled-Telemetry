@@ -1160,6 +1160,81 @@ It read the zones from the digits, and said the arc's end could not be placed at
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
+## Review panel (v16d, `68ae33f2`; run 2026-12-09 18:00–18:30 UTC; held for fix round 7)
+
+The six seats ran once, at the same time, on the v16d build. Each had the brief from `references/panel.md` lines 40–45 and its own lines from the table at lines 29–34. The checker then opened every finding's evidence again.
+- Design director (hat 3C): `hmi-design-director`.
+- HMI/UX: `hmi-ux-lead`.
+- Research scout: `research-scout-lead`.
+- Technical artist: `tech-artist-lead`.
+- Rust systems: `rust-systems-lead`.
+- QA: `qa-release-lead`.
+- Checker: `review-panel-checker`.
+
+The seats' findings and evidence paths are kept in `D:\FH6\dashes\faraday_mandala\review\close_v16\panel16d_findings.md`, with the golden logs (`goldens16.log`, `goldens16d.log`) and the workspace gate log (`wsgate16d.log`). Findings and confirmed or not confirmed only.
+
+### The checker's answers
+
+**Look: confirmed, to be fixed in fix round 7 (board first, then the plate or the code)**
+1. Lit lamps are dimmer than the speed and rpm digits at the blur gate, in 04 (lamps 0.19–0.29 against speed 0.387) and in 03 (0.26–0.39 against 0.412). Line 22 and V10 are no, not yes (D1, U1).
+2. The opal diffuser and its ComfyUI etch cannot be named at full frame. Lines 27 and 32 are no (D2, T1, T3, TA2).
+3. The necks, pods and spun parts read flat: knife-edged necks with no fillet, bevel or contact shadow; even-grey pods; no cross-grain streak on the crown or channel (D2, D3, D8, T1, T6, TA3, TA4).
+4. The pod windows are an even `#2D2D2E` in the plate under 95% painted black, so no smoked-glass material shows (TA1).
+5. The limiter band reads salmon (`#8E5D53`, OKLCH C 0.067), the lamp cores pink-white and the build-up greens mint, from `lamp_stops` mixing toward the ink. The band is pale steel blue against the board's cyan (D9, D10, D15).
+6. "RPM" sits under its digits and "MPH" inline after its own (D14).
+7. The hexagon state reads as hex-nut sockets, and frame 14 as a dot matrix with glints at 1.0 (D16).
+8. Stray blue contour fragments at R 90–120 round the gear (S12, in part; the cause is not proven).
+9. The "3" crowds the lowest left lamp, and the crown reads as a ring of the scale (D12, in part).
+10. A fading amber lamp a side on frame 44 that frame 45 does not have, at the same 6420 rpm (U6).
+11. The band head reads 2.9:1 against its own channel at frame 56 (U2).
+12. DGM7: red 4.0–4.3 Hz flashes of about 3841 px inside the dish over frames 0–59, which reduced flash does not touch. The WCAG count is yes (worst field 14499 px²). Whether this is flicker or the contours sweeping during the scripted pull is not settled (S5).
+13. The capsule, round centre, capsule mass echoes the LiquidGlass golden (D18, in part).
+
+**Look: confirmed, already a recorded departure**
+- The missing "7" and the arcs cut at the right neck (D7, D11, D8; RESEARCH §6 item 20).
+
+**Code: confirmed**
+- The OSD close replays the flip (U4, S6; DGM14 no, request 9), and the comments at `mod.rs:131-133` and `1053-1054` say it does not (U7).
+- An unverified cylinder count from the packet drives the wavelength and prints "<n> CYL" (S1).
+- Reduced flash switched on mid-flip drops the slip in one frame (S14).
+- `RESUME_DT` relies on the host's `MAX_DT` with no test pinning the two (S15).
+- The recipe patches the hero library (T7, S16, TA10).
+- `figure_zone` reads `layout.view` while `draw` reads `self.view` (S18).
+- The plate hand-over's edge alpha (TA13, in part; no render shows it).
+- A cockpit-only dash can be picked for the hood, where the unit cap is 16.3 px (U10).
+
+**Record: confirmed**
+- The benchmark reading in RESEARCH.md:20 does not describe R1 Fig 1a, and no departure is logged for it (R1). There is no reference-against-render sheet, and the V15 and V16 yes answers cite none (D4, R3, R16).
+- No v16 board export or IDs; README.md:8 still calls v14.1 current (D5, R4, D17).
+- `HISTORY.md` and `TASK.md` are stale (T4, TA8).
+- "Shared places touched" omits `f21e5cbb` (kit `paint.rs`, `painter.rs`, `shape.wgsl`, `optics.md`, `hero/texture.rs`) (S3, S9, TA9).
+- `optics.md:230` has no source and broken TeX (S2). `optics.md:454` states S36's 4.2° and 30 lamps as fact (R5, R11).
+- The bench numbers at closing lines 6, 37 and 43 are stale or wrong, and the bench binary is not tied to a commit (S7, Q1–Q4).
+- Closing line 13 reports the workspace tests as exit 0; the log shows exit 101, and cargo stopped at `review_panel_gate`, so the later binaries were not shown (S19, Q5, C1).
+- The golden proof (`goldens16.log`) is not cited, and no golden review image or diff exists (Q6, Q9, V26 no).
+- Request 2 and the sibling note at "What sibling dashes must know" are stale (S10). Requests 5 and 6 are stale (Q7).
+- The v13 "## Review findings" section is unlabelled and contradicts v16d (S8).
+- RESEARCH: the domain-wall claim (R6), `REGROW_FROM` (R7), the old flip text (R8), the byte-228 note (R12), uncited verbatim support (R13), the superseded §11 figures (R15).
+- "Changes from the real display" is stale (R14).
+- The ledger: the crown's material (TA5), the licence (TA14), the refiner (TA15); the recipe's own docs (TA6), the prompt's "seamless tileable" (S17); the plate p95 figure (TA7); RESEARCH.md:192 (TA16).
+- `static` areas over the cap not named (U3). RL10's "dark on 43" is wrong (U5). The legend cap is 20, not 28 (U8). The blind reader's raw text is not stored (U11). B1–B4 were not measured again (R2).
+- Already reported: the late five-golden notes and reuse walk (D6, T2, T5), the unused prebuild files (T8, S4, TA11), the opal vetting crop off the sampled area (TA12), the parked/dimmed GPU number (Q8).
+
+**Not confirmed**
+- Pods and crown at p95 0.19, so re-render darker (D9 hardware part, D13): the metal measures 0.057–0.065. The 0.19 is the static label ink.
+- The chaos trigger lacks a §6 line (R9): §6 item 8 records it.
+- D4 is under-labelled (R10): it is already marked Cited.
+
+**Where the seats disagreed**
+- DGM7: no on its wording (look item 12); the WCAG count is yes.
+- V26: no (record).
+- DGM13: yes, from `goldens16.log`.
+- TV1: no, on finish and hardware depth (look items 2–5). Legibility holds.
+- TV6: settled neither way, and no seat was 97% sure.
+
+### Decision
+The dash does not merge at v16d. Look items 1 to 13 are visible gaps, and the Project Lead's instruction is that confirmed hardware or look gaps are fixed, not reported. Fix round 7 takes them board first, then the plate and the code, renders again, reruns the closing measurements, and runs this panel again on the final build. The record items are fixed in the same round.
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `68ae33f2` (v16d).
