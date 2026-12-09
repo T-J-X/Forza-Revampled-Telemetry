@@ -142,7 +142,8 @@ mod m {
     }
     /// Recess black.
     pub fn recess() -> Mat {
-        mat::piano_black().named("recess_black")
+        // Shading-free black: a glossy coat mirrors the studio softbox and reads mid-grey.
+        mat::emissive([0.0, 0.0, 0.0], 0.0).named("recess_black")
     }
     /// Walls in shadow.
     pub fn wall() -> Mat {

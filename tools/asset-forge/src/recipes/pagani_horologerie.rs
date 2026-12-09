@@ -154,8 +154,8 @@ fn binnacle(pad: f32) -> Outline {
             let (a, b, c) = (o.points[(i + n - 1) % n], o.points[i], o.points[(i + 1) % n]);
             let (dx, dy) = (c[0] - a[0], c[1] - a[1]);
             let l = (dx * dx + dy * dy).sqrt().max(1e-6);
-            // Positive area runs clockwise on screen, so the outward normal is (-dy, dx).
-            [b[0] - dy / l * pad, b[1] + dx / l * pad]
+            // For the library's positive-area winding the outward normal is (dy, -dx).
+            [b[0] + dy / l * pad, b[1] - dx / l * pad]
         })
         .collect();
     outline(pts)
@@ -266,7 +266,8 @@ mod m {
     }
     /// Recess black.
     pub fn recess() -> Mat {
-        mat::piano_black().named("recess_black")
+        // Shading-free black: a glossy coat mirrors the studio softbox and reads mid-grey.
+        mat::emissive([0.0, 0.0, 0.0], 0.0).named("recess_black")
     }
     /// Walls in shadow.
     pub fn wall() -> Mat {
@@ -345,7 +346,7 @@ fn plate_scene() -> Scene {
         emission: false,
     };
     let top = 14.0;
-    sc.add(Part::extrude("binnacle_edge", binnacle(3.0), -6.0, top + 5.0, 4.0, m::chrome()));
+    sc.add(Part::extrude("binnacle_edge", binnacle(2.0), -6.0, top + 5.0, 4.0, m::chrome()));
     sc.add(Part::extrude("binnacle", binnacle(0.0), -4.0, top + 4.0, 4.0, m::body()));
     let [_, w, lean] = FLUTE;
     for (i, (c, len)) in flutes(10.0).iter().enumerate() {
@@ -526,13 +527,13 @@ mod tests {
 
     #[test]
     fn the_binnacle_fits_the_envelope_and_winds_like_the_library() {
-        let o = binnacle(3.0);
+        let o = binnacle(2.0);
         assert!(o.area() > 0.0);
         let (x0, y0, x1, y1) = o.bounds();
         let [ex, ey, ew, eh] = frame::COCKPIT.envelope;
         assert!(x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh, "{x0} {y0} {x1} {y1}");
         // Growing moves the outline outward.
-        assert!(binnacle(3.0).area() > binnacle(0.0).area());
+        assert!(binnacle(2.0).area() > binnacle(0.0).area());
     }
 
     #[test]

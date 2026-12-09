@@ -232,7 +232,8 @@ mod m {
     }
     /// Recess black.
     pub fn recess() -> Mat {
-        mat::piano_black().named("recess_black")
+        // Shading-free black: a glossy coat mirrors the studio softbox and reads mid-grey.
+        mat::emissive([0.0, 0.0, 0.0], 0.0).named("recess_black")
     }
     /// The gear train's steel (circular graining).
     pub fn train() -> Mat {
@@ -276,7 +277,7 @@ fn plate_scene() -> Scene {
     };
     // Housing: a polished anglage band under dark brushed flats.
     let top = 14.0;
-    sc.add(Part::extrude("housing_anglage", hull(4.0), -6.0, top + 5.0, 4.0, m::anglage()));
+    sc.add(Part::extrude("housing_anglage", hull(3.0), -6.0, top + 5.0, 4.0, m::anglage()));
     sc.add(Part::extrude("housing", hull(0.0), -4.0, top + 4.0, 3.0, m::housing()));
     // The four triangular openings: a polished chamfer round a black recess.
     for tri in g::TRI {
@@ -560,7 +561,7 @@ mod tests {
                 }
             }
         }
-        let (x0, y0, x1, y1) = hull(4.0).bounds();
+        let (x0, y0, x1, y1) = hull(3.0).bounds();
         let [ex, ey, ew, eh] = frame::COCKPIT.envelope;
         assert!(x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh, "{x0} {y0} {x1} {y1}");
     }
