@@ -132,6 +132,35 @@ fn every_zone_stays_inside_its_view_envelope() {
         inside(g.logo_zone(), "logo zone");
         inside(Rect::from_center_size(g.rpm_at, vec2(240.0, 48.0)), "rpm readout");
     }
+    // The hood's legibility backing, with the reach of its soft edges (closing panel: the foot
+    // halos reached past the envelope and this test checked only the boxes).
+    let env = t.layout.hood_envelope;
+    let label_cap = (t.type_scale.unit * 1.2).max(MIN_CAP);
+    let mut backing = vec![HOOD
+        .halo_band()
+        .expand(crate::common::glass_plate::legibility_band_reach(HALO_SIGMA))];
+    for rect in HOOD.halo_spots(label_cap) {
+        backing.push(crate::common::glass_plate::legibility_halo_extent(rect));
+    }
+    for i in 0..PODS {
+        backing.push(Rect::from_center_size(
+            HOOD.pod_center(i),
+            Vec2::splat((HOOD.pod_r + POD_KEYLINE) * 2.0),
+        ));
+    }
+    for r in backing {
+        assert!(
+            env.contains(r.min) && env.contains(r.max),
+            "hood backing {r:?} in {env:?}"
+        );
+    }
+    // The foot readouts stand clear of the speed bar and the G zone.
+    let rpm = Rect::from_center_size(HOOD.rpm_at, vec2(240.0, 48.0));
+    assert!(rpm.min.x > HOOD.g_rect().max.x, "rpm readout and G zone");
+    assert!(
+        HOOD.logo_zone().max.x < HOOD.speed_rect().min.x,
+        "logo zone and speed bar"
+    );
 }
 
 #[test]
@@ -465,8 +494,9 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
 
 #[test]
 fn the_loupe_and_the_readout_read_one_value() {
-    // At every 10 rpm from idle to the limiter, held steady: the lit main-scale label plus the
-    // vernier's coincident line (tens) is the readout's value (sign-off F3, TASK item 3).
+    // At every whole rpm from idle to the limiter, held steady: the lit main-scale label plus the
+    // vernier's coincident line (tens) is the readout's value (sign-off F3, TASK item 3; the
+    // closing panel found x95 to x99 read 90 to 100 rpm high when this stepped 10 rpm).
     let max = 8700.0;
     let mut held = 800.0;
     let mut rpm = 800.0_f32;
@@ -478,7 +508,7 @@ fn the_loupe_and_the_readout_read_one_value() {
         let line = vernier_line(held);
         let loupe = reading_label(held) as f32 + 10.0 * line as f32;
         assert_eq!(loupe, readout, "at {rpm}: label {} line {line}", reading_label(held));
-        rpm += 10.0;
+        rpm += 1.0;
     }
     // On the limiter's bounce the reading holds at the highest sample, inside the samples.
     let mut held = 8500.0;

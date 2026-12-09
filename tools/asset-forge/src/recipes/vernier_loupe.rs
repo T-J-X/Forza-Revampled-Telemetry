@@ -16,8 +16,8 @@
 //!   gear lens and the G-lens read as precision optics. Rendered as six 4096 px cube faces and
 //!   resampled into the octahedral map the kit reads, black within 44° of the viewer.
 //!
-//! `cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe` (hold a cloud
-//! lock with `gpu-lock run --lane cloud`; a build that finds every step fresh uses no GPU).
+//! `cargo run --release -p asset-forge -- build --set vernier_loupe` on the local card (hold the
+//! local lock with `gpu-lock run --lane local`; Runpod closed on 2026-12-08; a build that finds every step fresh uses no GPU).
 use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
@@ -40,9 +40,9 @@ const MASTERS_SUB: &str = "vernier_loupe";
 const PLATE_PROMPT: &str = "360 degree panorama of the inside of a dark precision optics laboratory at night, \
     matte black velvet walls, a long black workbench in deep shadow, a single small warm lamp far away, \
     faint cool light from a distant doorway, thin haze, polished black floor with faint reflections, \
-    low key, cinematic, photographic, wide equirectangular panorama";
+    low key, dark unlit ceiling, cinematic, photographic, wide equirectangular panorama";
 const PLATE_NEGATIVE: &str = "people, text, logo, watermark, numbers, letters, sign, signage, placard, poster, \
-    label, exit sign, clock, watch, dial, gauge, ruler, scale, ceiling panel, fluorescent tube, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
+    label, exit sign, clock, watch, dial, gauge, ruler, scale, ceiling panel, ceiling light, fluorescent tube, light strip, bright window, daylight, frame, border, vignette, cartoon, illustration, blurry, jpeg artifacts";
 const PLATE_SEED: u64 = 31_019;
 /// The 1:1 look at the plate and the map this recipe last made (seed 31019), written into the
 /// ledger. A new seed or prompt needs a new look and a new note.
@@ -50,9 +50,9 @@ const VETTING: &str = "\n## 1:1 vetting (seed 31019, 2026-11-30)\n\n- Plate, `vi
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama, and its softening (Gaussian sigma, plate px)
 /// before it goes there. The family's radiance is 0.30 (`recipes/liquid_glass.rs`); at 0.30 this
-/// plate's ceiling panels lifted every lens body (direction-check panel), so it runs at 0.12.
-const PLATE_RADIANCE: f32 = 0.12;
-const PLATE_SOFTEN_PX: f32 = 6.0;
+/// plate's ceiling panels lifted every lens body (direction-check panel), so it ran at 0.12, where no render showed it (closing panel). With the ceiling kept dark in the prompt it runs at the family's 0.30 with a 3 px soften.
+const PLATE_RADIANCE: f32 = 0.30;
+const PLATE_SOFTEN_PX: f32 = 3.0;
 
 /// Octahedral map size, cube face size and field of view (wider than 90° so bilinear taps never
 /// leave a face).
@@ -258,7 +258,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // The dash's own ledger.
     let mut md = String::from(
-        "# VernierLoupe assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud build --set vernier_loupe` (recipe `tools/asset-forge/src/recipes/vernier_loupe.rs`, studio helpers `tools/asset-forge/src/hero/studio.rs`). The glass is computed by the kit (`docs/specs/optics.md`); this file is what it reflects. Without it the cluster uses the kit's analytic studio plus `OpticalGlass::ring` for the ring lamp.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# VernierLoupe assets\n\nBuilt on the local card by `cargo run --release -p asset-forge -- build --set vernier_loupe` (Runpod closed on 2026-12-08) (recipe `tools/asset-forge/src/recipes/vernier_loupe.rs`, studio helpers `tools/asset-forge/src/hero/studio.rs`). The glass is computed by the kit (`docs/specs/optics.md`); this file is what it reflects. Without it the cluster uses the kit's analytic studio plus `OpticalGlass::ring` for the ring lamp.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     let _ = writeln!(
         md,

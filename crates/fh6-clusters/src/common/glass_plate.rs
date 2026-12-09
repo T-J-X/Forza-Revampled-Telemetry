@@ -218,6 +218,40 @@ pub fn legibility_halo(p: &mut Painter<'_>, rect: Rect, alpha: f32, palette: &Pa
     );
 }
 
+/// A legibility band for the hood view: for a long zone (a rail, a row of pods) that
+/// [`legibility_halo`]'s radial pool would leave faint at its ends. A rounded rect of black at
+/// alpha ≤ 0.55, even along its length, with a Gaussian edge of `sigma` px; it reaches
+/// [`legibility_band_reach`] past `rect`, which callers keep inside their envelope.
+pub fn legibility_band(p: &mut Painter<'_>, rect: Rect, alpha: f32, sigma: f32, palette: &Palette) {
+    let a = alpha.clamp(0.0, 0.55);
+    let sigma = if sigma.is_finite() { sigma.max(0.0) } else { 0.0 };
+    p.glow(
+        &Shape::round_rect(rect, (rect.height() * 0.5).min(12.0)),
+        palette.roles.oled_black.with_alpha(a),
+        fh6_kit::Glow {
+            sigma,
+            intensity: 1.0,
+            fill_inside: true,
+        },
+    );
+}
+
+/// How far (px) a [`legibility_band`] of edge `sigma` reaches past its rect (the glow's 3σ).
+#[must_use]
+pub fn legibility_band_reach(sigma: f32) -> f32 {
+    if sigma.is_finite() {
+        sigma.max(0.0) * 3.0
+    } else {
+        0.0
+    }
+}
+
+/// The rect a [`legibility_halo`] behind `rect` covers (its pool grows by 0.6 of the height).
+#[must_use]
+pub fn legibility_halo_extent(rect: Rect) -> Rect {
+    rect.expand(rect.height() * 0.6)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

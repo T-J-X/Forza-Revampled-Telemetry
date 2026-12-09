@@ -48,8 +48,14 @@ pub struct Panorama<'a> {
     pub name: &'a str,
 }
 
+/// Half-width of the seam repaint's mask, as a share of the plate's width (full repaint within
+/// 0.6 of it, feathered to its edge), and the repaint's denoise. At 0.06 and 0.55 the floor
+/// kept a straight break at u = 0.5 (VernierLoupe's closing panel): wider and stronger now.
+pub const SEAM_MASK: f32 = 0.12;
+pub const SEAM_DENOISE: f32 = 0.75;
+
 /// Generates a seamless panorama: txt2img at 1408 × 704 (refiner when installed), roll by half
-/// the width, repaint the seam column at denoise 0.55 with the 4x upscale, resize to the target
+/// the width, repaint the seam column (`SEAM_MASK`, `SEAM_DENOISE`) with the 4x upscale, resize to the target
 /// and cross-fade the outer columns with the half-shifted copy. Cached by the graph's
 /// fingerprint: a rerun with the same prompt, seed and models uses no GPU.
 pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> {
@@ -59,7 +65,10 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
     job.steps = 32;
     job.prefix = format!("fh6_{}", p.name);
     let graph = serde_json::to_string(&sdxl::build(&job)).unwrap_or_default();
-    let fp = fingerprint(&[graph.as_bytes(), format!("x-seam v1 {:?}", p.size).as_bytes()]);
+    let fp = fingerprint(&[
+        graph.as_bytes(),
+        format!("x-seam v2 {:?} {SEAM_MASK} {SEAM_DENOISE}", p.size).as_bytes(),
+    ]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = comfyui {} (fresh)", p.name);
@@ -69,6 +78,10 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
     let c = Comfy::connect(&ctx.paths)?;
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
+    println!(
+        "  refiner: {}",
+        job.refiner.as_ref().map_or("not installed", |r| r.0.as_str())
+    );
     let decode = |bytes: Vec<Vec<u8>>, what: &str| -> Result<Img> {
         let b = bytes
             .into_iter()
@@ -85,7 +98,7 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
         [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
     });
     let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
+        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * SEAM_MASK);
         let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
         [v, v, v, 1.0]
     });
@@ -98,7 +111,7 @@ pub fn panorama(ctx: &Ctx, scratch: &Path, p: &Panorama<'_>) -> Result<PathBuf> 
         &img::encode_png(&mask, false, false)?,
     )?;
     let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
+    seam.init = Some((up, SEAM_DENOISE));
     seam.mask = Some(mk);
     seam.upscale = Some(crate::paths::UPSCALER.into());
     seam.prefix = format!("fh6_{}_seam", p.name);

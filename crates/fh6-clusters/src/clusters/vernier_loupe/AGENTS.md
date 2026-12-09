@@ -76,12 +76,12 @@ On the family, category and target:
 | Sources | `RESEARCH.md` §10 and §11.2; Drive `vernier_loupe\references\` with `SOURCES.md` (link in CATALOG.md "Pre-research") | Drive not mounted on 2026-12-01; unverified here |
 | Reference photos | Drive `vernier_loupe\references\` (`ref_03_cyclops_hero_photo.jpg` is the Cyclops over the date; `ref_04` is a loose crystal) | unverified here |
 | Penpot page | `07 · VernierLoupe`, IDs in the branch's `README.md` | exists |
-| Masters | Drive `FH6 WheelDash v2 - 4K Masters\vernier_loupe\` (8 files listed in the branch's `ASSETS.md`); `D:\FH6\dashes\vernier_loupe\masters\` (5 files copied); `E:\fh6-scratch\vernier_loupe\masters_round1\` | D: and E: copies exist |
+| Masters | Drive `FH6 WheelDash v2 - 4K Masters\vernier_loupe\` (8 files listed in the branch's `ASSETS.md`); `D:\FH6\dashes\vernier_loupe\masters\` (5 files copied); `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\vernier_loupe\masters_round1\` | both D: copies exist (the E: scratch moved to D: on 2026-12-08) |
 | Runtime assets | none on `main` (no `assets/clusters/vernier_loupe/`); `loupe_studio_env.png` and `ASSETS.md` on the branch | branch only |
 | Ledger rows | `assets/ASSETS.md` names none; the per-folder `ASSETS.md` on the branch | the coordinator regenerates the shared ledger after a merge |
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `main` has the scaffold row; the branch's row is updated |
 | Goldens | `tests/golden/images/VernierLoupe_*.png` and `VernierLoupe_hood_*.png` (8) | `main`: the scaffold's; the branch's lavapipe write is uncommitted in the dash worktree |
-| Renders | the dash worktree's `mockups/VernierLoupe/`; `D:\FH6\dashes\vernier_loupe\renders\` (87 files); first-build set in `E:\fh6-scratch\vernier_loupe\first_build_mockups\` | exist |
+| Renders | the dash worktree's `mockups/VernierLoupe/`; `D:\FH6\dashes\vernier_loupe\renders\` (87 files); first-build set in `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\vernier_loupe\first_build_mockups\` | exist |
 | Review images | `D:\FH6\dashes\vernier_loupe\review\` (with `orch-lg\`) | exist |
 | Boards | `D:\FH6\dashes\vernier_loupe\boards\` (4 board exports from the scratch folder) | exists |
 | Research copy | `D:\FH6\dashes\vernier_loupe\research\` | exists |
