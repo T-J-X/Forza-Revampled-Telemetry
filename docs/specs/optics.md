@@ -108,9 +108,9 @@ $$\cos\theta_t = \sqrt{1 - \frac{\sin^2\theta_i}{\eta^2}}, \quad r_\parallel = \
 
 **Schlick's approximation** [S8], $F \approx R_0 + (1 - R_0)(1 - \cos\theta_i)^5$, is allowed only where the exact form is too costly. For the three materials above it is within 0.04 of the exact value, worst near 85° (tested). The glass shader uses the exact form.
 
-### Conductors: mercury
+### Conductors: mercury, chromium, gold, aluminium and ferrofluid
 
-A metal has a complex index $\tilde n = n + ik$, the square root of its permittivity $\varepsilon = \varepsilon_1 + i\varepsilon_2$. With $|\varepsilon| = \sqrt{\varepsilon_1^2 + \varepsilon_2^2}$ [S7]:
+A metal or absorbing colloid has a complex index $\tilde n = n + ik$, the square root of its permittivity $\varepsilon = \varepsilon_1 + i\varepsilon_2$. With $|\varepsilon| = \sqrt{\varepsilon_1^2 + \varepsilon_2^2}$ [S7]:
 
 $$n = \sqrt{\tfrac12\bigl(|\varepsilon| + \varepsilon_1\bigr)}, \qquad k = \sqrt{\tfrac12\bigl(|\varepsilon| - \varepsilon_1\bigr)}$$
 
@@ -120,7 +120,12 @@ $$R_0 = \frac{(n - 1)^2 + k^2}{(n + 1)^2 + k^2}$$
 
 - Liquid mercury at 2.27 eV (546 nm, the green mercury line) has $\varepsilon = -18.46 + 13.50\,i$ [S30], so $n$ = 1.485, $k$ = 4.546 and $R_0$ = 0.779. The same paper's Drude fit gives 0.765 ± 0.008 there.
 - A conductor's reflectance dips only a little near its principal angle (no Brewster zero; mercury stays above 0.7) and reaches 1 at grazing incidence. A liquid-metal dash weights the studio its mercury mirrors by this curve (78% head-on, 100% at the edge), so the metal is a mirror of a measured strength, never a flat grey.
-- **Per channel.** Like a dielectric ([§5](#5-dispersion)), a metal is evaluated at the three channel wavelengths, 611, 549 and 464 nm, with $n$ and $k$ interpolated linearly in measured tables: liquid mercury [S31] and chromium [S32] (`optics::Metal`). Mercury there is $(n, k)$ = (1.86, 5.09), (1.55, 4.64), (1.13, 3.98) and reflects 0.781, 0.779 and 0.779 face-on: a neutral white, because $n$ and $k$ rise together with wavelength. Chromium reflects 0.55 to 0.56.
+- **Per channel.** Like a dielectric ([§5](#5-dispersion)), a metal is evaluated at the three channel wavelengths, 611, 549 and 464 nm, with $n$ and $k$ interpolated linearly in measured tables (`optics::Metal`):
+  - **Liquid mercury** [S31]: $(n, k)$ = (1.86, 5.09), (1.55, 4.64), (1.13, 3.98), reflecting 0.781, 0.779, 0.779 face-on (a neutral white mirror).
+  - **Chromium** [S32]: reflects 0.55 to 0.56 face-on.
+  - **Gold** (`Au`, Johnson and Christy 1972 [S45], `0.3679–0.8211 µm`): $(n, k)$ = (0.2234, 3.2036), (0.4283, 2.4599), (1.3353, 1.8725) at 611, 549, 464 nm, giving $R_0$ = 0.9240, 0.7882, 0.4039 (photopic $Y = 0.7790$; strong 5d→sp absorption edge below 550 nm gives gold its warm chromatic reflectance). Under CIE D65 broadband integration, linear sRGB red reaches `1.0628 > 1.0`, so LUT encoders clamp channels to `[0.0, 1.0]`.
+  - **Aluminium** (`Al`, Rakić 1995 [S46], `0.36466–0.79478 µm`): $(n, k)$ = (1.3195, 7.3068), (1.0109, 6.6157), (0.6825, 5.6230) at 611, 549, 464 nm, giving $R_0$ = 0.9102, 0.9154, 0.9208 (achromatic high reflectance, photopic $Y = 0.9142$).
+  - **Ferrofluid** (`ChronoMultiverse`, liquid hydrocarbon-carrier $\mathrm{Fe_3O_4}$ colloid at volume fraction $\phi = 0.118$, Ferrotec EMG 901 class): computed across `0.38–0.78 µm` via the Maxwell–Garnett effective medium approximation of Yerin, Lykhmanova and Yerina 2018 [S47], $\varepsilon_{\text{eff}} = \varepsilon_m \frac{2\varepsilon_m + \varepsilon_p + 2\phi(\varepsilon_p - \varepsilon_m)}{2\varepsilon_m + \varepsilon_p - \phi(\varepsilon_p - \varepsilon_m)}$, from the oleic/hydrocarbon carrier of Jones, King and Ward 2015 [S48] and $\mathrm{Fe_3O_4}$ magnetite of Querry 1985 [S49]. At 611, 549, 464 nm, $(n, k)$ = (1.5587, 0.0117), (1.5610, 0.0088), (1.5699, 0.0039), giving $R_0$ = 0.0477, 0.0480, 0.0492 (photopic $Y = 0.0480$, opaque dark-oil specular rising to $1.0$ at grazing). An unlabelled `2.9 + 0.015i` quote (`R0 = 0.2373`) corresponds to a dense paste rather than an open liquid ferrofluid pool.
 - **The shader's form.** The shader evaluates the same reflectance without complex numbers [S7]: with $t = n^2 - k^2 - \sin^2\theta$, $a^2 + b^2 = \sqrt{t^2 + 4n^2k^2}$ and $a = \sqrt{(a^2 + b^2 + t)/2}$,
 
 $$R_s = \frac{a^2 + b^2 - 2a\cos\theta + \cos^2\theta}{a^2 + b^2 + 2a\cos\theta + \cos^2\theta}, \qquad R_p = R_s\,\frac{(a^2 + b^2)\cos^2\theta - 2a\cos\theta\sin^2\theta + \sin^4\theta}{(a^2 + b^2)\cos^2\theta + 2a\cos\theta\sin^2\theta + \sin^4\theta}, \qquad F = \tfrac12(R_s + R_p)$$
@@ -371,6 +376,30 @@ The card set the mode numbers to real values, `n = rpm / 1200` and `m = speed / 
 
 So the cluster drives the plate at the engine's firing frequency, picks the integer mode whose $\omega_{mn}$ is nearest, and cross-fades to the next mode as the frequency passes between them.
 
+### 12.3 Schwarzschild null geodesics and Keplerian shear (`ChronoEventHorizon`)
+
+In Schwarzschild units $r_s = 2GM/c^2 = 1$ and $u = r_s/r$, a photon with impact parameter $b$ obeys the null geodesic orbit equation [S50][S51][S52]:
+
+$$\left(\frac{du}{d\phi}\right)^2 = \frac{1}{b^2} - u^2(1 - u)$$
+
+- **Photon sphere and critical impact parameter:** $r_{\text{ph}} = 1.5\,r_s$ gives the critical impact parameter
+  $$b_c = \frac{r_{\text{ph}}}{\sqrt{1 - r_s/r_{\text{ph}}}} = \frac{3\sqrt{3}}{2}\,r_s \approx 2.598076\,r_s$$
+- **Total deflection angle $\alpha(b)$ for $b > b_c$:** with periapsis $u_0 \in (0, 2/3)$ solving $1/b^2 = u_0^2(1 - u_0)$, substituting $u = u_0(1 - t^2)$ removes the turning-point square-root singularity:
+  $$\alpha(b) = 2\int_0^1 \frac{2\sqrt{u_0}\,dt}{\sqrt{(u_0 + u) - (u_0^2 + u_0 u + u^2)}} - \pi$$
+  As $b \to b_c^+$, $\alpha(b)$ follows the strong-field logarithmic asymptote $\alpha + \ln(b/b_c - 1) \to -0.4002$ [S51].
+- **Direct vs turning-ray image lookup (`schwarzschild_image_table`):** for an emitter at radius $r \ge 3\,r_s$ (ISCO) and sky deflection angle $\psi \in [0, 2\pi]$, the turning boundary is $b_{\text{turn}}(r) = r/\sqrt{1 - r_s/r}$ with turning sweep $\psi_{\text{turn}}(r) = \int_0^{1/r} \frac{du}{\sqrt{1/b_{\text{turn}}^2 - u^2(1-u)}}$. Rays with $\psi \le \psi_{\text{turn}}(r)$ are direct ($\int_0^{1/r} d\phi = \psi$, $b \in (0, b_{\text{turn}})$); rays with $\psi > \psi_{\text{turn}}(r)$ pass periapsis ($2\int_0^{u_0} d\phi - \int_0^{1/r} d\phi = \psi$, $b \in (b_c, b_{\text{turn}})$). Primary image solves at $\psi$, secondary image at $2\pi - \psi$ (wrapping around the far side). At $i = 78^\circ$ ($\psi = 168^\circ$ far, $12^\circ$ near), primary images are $b/r_s = 3.354$ at $r = 3\,r_s$ and $6.753$ at $r = 12\,r_s$.
+- **Keplerian differential shear:** $\Omega(r) = \sqrt{GM/r^3} \propto r^{-3/2}$, so relative to the ISCO at $3\,r_s$,
+  $$\frac{\Omega(r)}{\Omega_{\text{ISCO}}} = \left(\frac{r}{3\,r_s}\right)^{-3/2}$$
+  which gives $1/8$ ($0.125$) at $r = 12\,r_s$.
+
+### 12.4 Young–Laplace sessile macrodrop profile (`LiquidMorph`)
+
+An axisymmetric sessile drop at equilibrium contact angle $\theta_c$ and Bond number $Bo = \Delta\rho\,g\,R_0^2 / \gamma = (R_0/\ell_c)^2$ (with apex radius $R_0$ and capillary length $\ell_c = \sqrt{\gamma / (\Delta\rho\,g)}$) satisfies the Bashforth–Adams / Young–Laplace meridian ODE along arc length $s$ from the apex ($z \ge 0$ downward) [S53][S54][S55]:
+
+$$\frac{dx}{ds} = \cos\phi, \qquad \frac{dz}{ds} = \sin\phi, \qquad \frac{d\phi}{ds} = 2 + Bo\,z - \frac{\sin\phi}{x}$$
+
+In capillary-length units ($\tilde x = x/\ell_c$, $\tilde z = z/\ell_c$, $\tilde\kappa_0 = 2/\sqrt{Bo}$), $d\phi/d\tilde s = \tilde\kappa_0 + \tilde z - \sin\phi/\tilde x$ stays nonsingular for large flat puddles ($\tilde\kappa_0 \to 0$). The $0/0$ apex singularity $\sin\phi/x$ at $s = 0$ is regularized by a 2nd-order Taylor start at $s_0 = 10^{-6}$: $(x_0, z_0, \phi_0) = (s_0, \tfrac12 s_0^2, s_0)$ in $R_0$ units, or $(s_0, \tfrac14 \tilde\kappa_0 s_0^2, \tfrac12 \tilde\kappa_0 s_0)$ in $\ell_c$ units, integrated until $\phi = \theta_c$. In the spherical-cap limit ($Bo \to 0, \theta_c = 90^\circ$), $x_{\text{base}}/R_0 \to 1$ and $h/R_0 \to 1$; for gravity-flattened axisymmetric puddles ($\tilde\kappa_0 \to 0$), $h/\ell_c$ converges toward $2\sin(\theta_c/2)$ ($\sqrt{2}$ at $90^\circ$) from above.
+
 ## 13. Tests
 
 All in `crates/fh6-kit/src/optics.rs` unless a file is named.
@@ -385,7 +414,7 @@ All in `crates/fh6-kit/src/optics.rs` unless a file is named.
 | §2 standing waves | `symmetric_waves_keep_their_rotational_symmetry`, `standing_wave_gradient_is_the_derivative_of_the_height`, `the_still_zone_pins_the_centre`, `zero_amplitude_is_a_still_surface`; `tests/glass_gpu.rs`: `standing_waves_bend_by_their_exact_slope`, `still_standing_waves_are_the_still_surface` | 2, 3 and 6 waves unchanged by 90°, 60° and 30° turns; gradient and second derivatives against central differences within 1e-4; zero height and slope inside the still radius, a $C^1$ ease; the shader's displaced ramp against Snell's law within 0.012; zero amplitude or a whole-piece still zone writes the flat piece's exact pixels, glass and metal |
 | §3 Fresnel | `fresnel_known_values`, `fresnel_matches_the_sine_tangent_form` | 4% at $n$ = 1.5; Brewster's angle; total internal reflection; the sine-tangent form |
 | §3 Schlick | `schlick_stays_within_its_stated_error` | Within 0.04 of exact |
-| §3 conductors | `mercury_from_its_permittivity`, `conductor_fresnel_limits_and_its_real_form`, `metal_tables_interpolate_and_clamp`; `tests/glass_gpu.rs`: `a_metal_reflects_by_its_complex_fresnel` | $n$ 1.485, $k$ 4.546 from $\varepsilon$; $R_0$ 0.779 from $\varepsilon$ and from the table; above 0.7 at every angle; $k = 0$ is the dielectric; 1 at grazing; the real form; the shader per channel within 0.01 on a dome, for mercury and for a metal whose three channels differ, opaque, nothing under it showing |
+| §3 conductors | `mercury_from_its_permittivity`, `conductor_fresnel_limits_and_its_real_form`, `metal_tables_interpolate_and_clamp`, `gold_aluminium_and_ferrofluid_constants_and_limits`; `tests/glass_gpu.rs`: `a_metal_reflects_by_its_complex_fresnel` | $n$ 1.485, $k$ 4.546 from $\varepsilon$; $R_0$ 0.779 from $\varepsilon$ and from the table; Gold $R_0(611/549/464) = 0.9240 / 0.7882 / 0.4039$; Aluminium $R_0 \approx 0.9154$ achromatic; Ferrofluid $R_0 \approx 0.0480$; grazing $\to 1$; the real form |
 | §4 Snell | `refraction_obeys_snell` | $\eta\sin\theta_t = \sin\theta_i$; reversibility; the critical angle |
 | §4 contact model | `a_hemisphere_on_a_page_magnifies_by_its_index`, `the_flat_top_shows_what_is_under_it_unbent` | 1.77× magnification; zero displacement under the flat top; $b\sqrt{\eta^2 - 1}$ at the rim |
 | §4 contact magnifier | `contact_magnifier_law_known_values`, `a_traced_magnifier_matches_the_law`, `the_flattest_field_and_the_fold`, `a_sliding_lens_runs_its_image_backwards`; `tests/glass_gpu.rs`: `a_contact_magnifier_magnifies_by_its_law` | $n$ at $t = R$, $n^2$ = 3.1265 at the aplanatic depth, ×2.5 at $t/R$ 1.3811, no virtual image past $n/(n-1)$; the pilot dome 1.133; the traced `Profile::magnifier` from ×1.15 to ×3 matches the law at the centre; ×2.5 within 2.5% to $0.8R$ and no fold, ×2.8 folds at 0.98 to 0.99 $R$, ×$n^2$ at 0.90 to 0.91 $R$; the rim rule; image velocity $(1 - m)v$; the shader's ×2.5 loupe against the trace within 0.012 out to $0.7R$ |
@@ -407,6 +436,8 @@ All in `crates/fh6-kit/src/optics.rs` unless a file is named.
 | §10 prism | `prism_minimum_deviation` | 37.18° for 60° and $n$ = 1.5 |
 | §12.1 Doppler | `doppler_beaming_known_values` | $\sqrt3$, $1/\sqrt3$, 0.866; the 27:1 ratio |
 | §12.2 plates | `plate_modes` | 2.5 and 4 times the fundamental; no figure for $m = n$ |
+| §12.3 Schwarzschild & Keplerian | `schwarzschild_deflection_and_keplerian_shear` | $b_c = 3\sqrt3/2 = 2.598076$, $\alpha(100/10/3)$, strong-field $-0.4002$, $i = 78^\circ$ primary/secondary impacts ($3.354, 6.753$), $\Omega(12)/\Omega(3) = 1/8$ |
+| §12.4 Young–Laplace | `young_laplace_sessile_drop_limits` | $Bo = 10^{-4}$ spherical-cap $(1.0, 1.0)$, $Bo = 1.0$ $(0.88529, 0.76671)$, $Bo = 10.0$ $(0.60808, 0.39074)$, $\tilde\kappa_0 = 10^{-8}$ puddle $h/\ell_c = 1.4442$ |
 
 ## 14. Sources
 
@@ -463,5 +494,16 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S42]** M. McLamb et al., arXiv 1909.12955 (2019), the light-guide extraction rule (each region takes a growing share of what is left; their printed Eq. 5 drops a sign), and US patent 6,481,131, "LED illuminated plaque" (2002), for the edge-lit engraved slab; both as read by the LumenEtch research.
 - **[S43]** Wikipedia, "Numerical aperture", fibre-optics section, https://en.wikipedia.org/wiki/Numerical_aperture (citing the RP Photonics entry), and the Fiber Optic Association's guide (light leaves the tip in the NA cone; side-glow fibre scatters on purpose); as read by the FibreOpticCorona research, `crates/fh6-clusters/src/clusters/fibre_optic_corona/RESEARCH.md` §4 (2026-11-28).
 - **[S44]** R. Paschotta, "Bend losses", RP Photonics Encyclopedia, https://www.rp-photonics.com/bend_losses.html, and C. P. Achenbach and J. H. Cobb, arXiv nucl-ex/0606024 (ray-traced loss in curved multimode fibres, under 10% beyond 65 fibre radii); the 2D meridional model and its table are the FibreOpticCorona research's (§4.3), reproduced here by exact integration.
+- **[S45]** P. B. Johnson and R. W. Christy, "Optical constants of the noble metals", Physical Review B 6, 4370–4379 (1972), https://doi.org/10.1103/PhysRevB.6.4370; the $n$, $k$ table as published in the refractiveindex.info database (CC0, `database/data/main/Au/nk/Johnson.yml`).
+- **[S46]** A. D. Rakić, "Algorithm for the determination of intrinsic optical constants of metal films: application to aluminum", Applied Optics 34, 4755–4767 (1995), https://doi.org/10.1364/AO.34.004755; the $n$, $k$ table as published in the refractiveindex.info database (CC0, `database/data/main/Al/nk/Rakic.yml`).
+- **[S47]** C. V. Yerin, V. I. Lykhmanova and M. V. Yerina, "Spectral dependences of the complex refractive index of concentrated magnetic fluids", Magnetohydrodynamics 54(1/2), 157–162 (2018), https://doi.org/10.22364/mhd.54.1-2.28; and C. V. Yerin, M. V. Lykhmanova and M. V. Erina, EPJ Web of Conferences 185, 09007 (2018), https://doi.org/10.1051/epjconf/201818509007 (Maxwell–Garnett EMA for concentrated $\mathrm{Fe_3O_4}$ ferrofluids).
+- **[S48]** S. H. Jones, M. D. King and A. D. Ward, Chem. Commun. 51, 4914–4917 (2015), https://doi.org/10.1039/C4CC09835H (`database/data/organic/C18H34O2 - oleic acid/nk/Jones.yml`, CC0).
+- **[S49]** M. R. Querry, *Optical Constants*, Contractor Report CRDC-CR-85034 (1985), via refractiveindex.info (`database/data/main/Fe3O4/nk/Querry.yml`, CC0).
+- **[S50]** J.-P. Luminet, "Image of a spherical black hole with thin accretion disk", Astronomy & Astrophysics 75, 228–235 (1979).
+- **[S51]** V. Bozza, "Gravitational lensing in the strong field limit", Physical Review D 66, 103001 (2002), arXiv:gr-qc/0208075.
+- **[S52]** O. James, E. von Tunzelmann, P. Franklin and K. S. Thorne, "Gravitational lensing by spinning black holes in astrophysics, and in the movie Interstellar", Class. Quantum Grav. 32, 065001 (2015), arXiv:1502.03808.
+- **[S53]** T. Young, "An essay on the cohesion of fluids", Phil. Trans. R. Soc. 95, 65–87 (1805); P.-S. Laplace, *Mécanique Céleste*, Supplément au dixième livre (1806).
+- **[S54]** F. Bashforth and J. C. Adams, *An Attempt to Test the Theories of Capillary Action*, Cambridge University Press (1883).
+- **[S55]** P.-G. de Gennes, F. Brochard-Wyart and D. Quéré, *Capillarity and Wetting Phenomena: Drops, Bubbles, Pearls, Waves*, Springer (2004), Chapter 2.
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).

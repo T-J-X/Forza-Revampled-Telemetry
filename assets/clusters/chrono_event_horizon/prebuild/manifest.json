@@ -7,17 +7,54 @@
     {
       "dims": "4096x4096",
       "fingerprint_fnv64": "57ebd5546c140d38",
-      "generator": "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=190001 prompt=\"macro photograph of fine sheared luminous smoke filaments all streaming in one horizontal direction, turbulent wisps of varied brightness on black, monochrome grey, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"vortex, spiral, galaxy, stars, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 1.2458",
+      "generator": "comfyui hero::texture::make_texture_sized (SDXL base 1.0 + refiner, 4096x4096, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=190001 prompt=\"macro photograph of fine sheared luminous smoke filaments all streaming in one horizontal direction, turbulent wisps of varied brightness on black, monochrome grey, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"vortex, spiral, galaxy, stars, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 1.2458",
       "kind": "texture (ComfyUI, seamless, sRGB)",
       "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
       "master": "chrono_event_horizon/prebuild/textures/accretion_shear_filaments.png",
       "name": "accretion_shear_filaments",
       "runtime": [],
       "use": "greyscale shear texture wrapped polar onto the 1100x190 disk and tinted by the dash; the lensing itself is the dash's deflection table, never this texture"
+    },
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "43628bd25d634804",
+      "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2048 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"color\":[0.10000000149011612,0.10000000149011612,0.10999999940395355],\"finish\":\"polished\",\"kind\":\"metal\",\"name\":\"black_chrome_ring_swatch\",\"rough\":0.05000000074505806}",
+      "kind": "swatch tile (Blender, seamless, 16-bit sRGB) + _normal + _rmh",
+      "licence": "MIT (asset-forge)",
+      "master": "chrono_event_horizon/prebuild/swatches/black_chrome_ring_swatch.png",
+      "name": "black_chrome_ring_swatch",
+      "runtime": [],
+      "use": "dark smoked PVD specular reference around the photon ring perimeter"
+    },
+    {
+      "dims": "512x512 runtime (512x512 master)",
+      "fingerprint_fnv64": "ab986727ff33bdd0",
+      "generator": "computed: prebuild::luts::schwarzschild_image_table (fh6_kit::optics Schwarzschild u=u0(1-t^2) 32-pt Gauss-Legendre quadrature + bisection over direct/turning branches, Luminet i=78 deg)",
+      "kind": "Schwarzschild null-geodesic image LUT 512x512 RGBA 16-bit linear (R=b_primary/20, G=b_secondary/20, B=turning mask): x = (r-3)/13 in [3,16] r_s, y = psi/(2pi) in [0,2pi)",
+      "licence": "MIT (asset-forge)",
+      "master": "chrono_event_horizon/prebuild/computed/schwarzschild_lensing_lut_master.png",
+      "name": "schwarzschild_lensing_lut",
+      "runtime": [
+        "assets/clusters/chrono_event_horizon/prebuild/computed/schwarzschild_lensing_lut.png"
+      ],
+      "use": "512x512 RGBA16 linear LUT of Schwarzschild primary/secondary impact parameters b/r_s over r in [3,16] r_s, psi in [0,2pi] (Luminet i=78 deg)"
+    },
+    {
+      "dims": "1024x1024 runtime (4096x4096 master)",
+      "fingerprint_fnv64": "7dbc232c3d6cd060",
+      "generator": "computed: prebuild::luts::keplerian_shear_flow (fh6_kit::optics::keplerian_angular_velocity_ratio, r in [3,16] r_s normalised to 3 r_s ISCO, 1/8 ratio at 12 r_s)",
+      "kind": "polar Keplerian differential shear field (Omega proportional to r^-1.5) 4096^2 master / 1024^2 runtime, 16-bit linear RG direction (0.5-centred) + B normalised speed",
+      "licence": "MIT (asset-forge)",
+      "master": "chrono_event_horizon/prebuild/computed/keplerian_shear_flow_master.png",
+      "name": "keplerian_shear_flow",
+      "runtime": [
+        "assets/clusters/chrono_event_horizon/prebuild/computed/keplerian_shear_flow.png"
+      ],
+      "use": "polar Keplerian angular-velocity flow field (Omega proportional to r^-1.5, 4096^2 master / 1024^2 runtime)"
     }
   ],
   "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
-  "notes": "Only the disk's material grain; the black-hole optics are the dash's maths.",
+  "notes": "Accretion filaments plus exact CPU Schwarzschild geodesic and Keplerian shear tables.",
   "preview": false,
   "schema": 1,
   "snake": "chrono_event_horizon"

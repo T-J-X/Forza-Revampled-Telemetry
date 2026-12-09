@@ -310,6 +310,22 @@ pub fn save_thumb(img: &Img, path: &Path, max: usize) -> Result<u64> {
 
 // ---------------------------------------------------------------- texture maths
 
+/// Cross-fades the left/right edges into a half-width-shifted copy so the image tiles along X.
+pub fn make_seamless_x(img: &Img, band: f32) -> Img {
+    let (w, h) = (img.w, img.h);
+    let bw = (w as f32 * band).max(1.0);
+    Img::from_fn(w, h, img.c, |x, y| {
+        let d = (x as f32 + 0.5).min(w as f32 - x as f32 - 0.5);
+        let wgt = smoothstep(0.0, bw, d);
+        let sx = (x + w / 2) % w;
+        let mut out = [0.0f32; 4];
+        for (ch, o) in out.iter_mut().enumerate().take(img.c) {
+            *o = img.get(x, y, ch) * wgt + img.get(sx, y, ch) * (1.0 - wgt);
+        }
+        out
+    })
+}
+
 /// Makes an image tile seamlessly: blends it with its half-offset copy using a weight that is 0
 /// at the original borders and 1 inside, so the borders come from the copy's interior.
 /// `band` is the blend band as a fraction of the size (0.1..0.5).
@@ -319,18 +335,8 @@ pub fn make_seamless(img: &Img, band: f32) -> Img {
     // Then the same vertically on that result, which keeps every row seamless. (A single 2D pass
     // leaks the shifted copy's wrap row into the side bands as a seam at mid-height.)
     let (w, h) = (img.w, img.h);
-    let bw = (w as f32 * band).max(1.0);
     let bh = (h as f32 * band).max(1.0);
-    let pass_x = Img::from_fn(w, h, img.c, |x, y| {
-        let d = (x as f32 + 0.5).min(w as f32 - x as f32 - 0.5);
-        let wgt = smoothstep(0.0, bw, d);
-        let sx = (x + w / 2) % w;
-        let mut out = [0.0f32; 4];
-        for (ch, o) in out.iter_mut().enumerate().take(img.c) {
-            *o = img.get(x, y, ch) * wgt + img.get(sx, y, ch) * (1.0 - wgt);
-        }
-        out
-    });
+    let pass_x = make_seamless_x(img, band);
     Img::from_fn(w, h, img.c, |x, y| {
         let d = (y as f32 + 0.5).min(h as f32 - y as f32 - 0.5);
         let wgt = smoothstep(0.0, bh, d);
