@@ -223,6 +223,10 @@ const CATCHLIGHT_LEVEL: f32 = 0.85;
 /// The speed unit's cap, and its gap after the digits.
 const UNIT_CAP: f32 = 24.0;
 const UNIT_GAP: f32 = 14.0;
+/// The smoked inlay under a scale numeral that lands on a neck (opacity of black over the brushed
+/// metal), so the numeral reads on the bar as it does on the black (closing review v14e: the "7"
+/// of an 8,700 rpm car sat grey on grey on the right neck).
+const NUMERAL_INLAY: f32 = 0.8;
 /// The smoked tint over the pods' windows (opacity of black over the plate).
 const WINDOW_SMOKE: f32 = 0.75;
 /// The rpm readout's step (rpm).
@@ -767,7 +771,13 @@ impl FaradayMandala {
             }
             let a = g.arc_start + g.arc_sweep * (rpm / max);
             let at = Vec2::polar(g.dish, g.scale_r, a);
-            p.number(at, n * step, if n * step >= 10 { 2 } else { 1 }, &style, None);
+            let cells = if n * step >= 10 { 2 } else { 1 };
+            if let Some(inlay) = numeral_inlay(at - g.dish, cells, g.scale_cap) {
+                let r = inlay.height() * 0.3;
+                let inlay = Rect::from_center_size(inlay.center() + g.dish, inlay.size());
+                p.fill(&Shape::round_rect(inlay, r), Color::BLACK.fade(NUMERAL_INLAY));
+            }
+            p.number(at, n * step, cells, &style, None);
         }
     }
 
@@ -1032,6 +1042,17 @@ fn static_ink(ink: Color) -> Color {
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(FaradayMandala::new(setup))
+}
+
+/// The inlay under a scale numeral centred at `at` (relative to the dish) of `cells` digits at cap
+/// `cap`, when the numeral overlaps a neck; `None` over the black.
+fn numeral_inlay(at: Vec2, cells: u8, cap: f32) -> Option<Rect> {
+    let size = vec2(cap * (0.95 + 0.65 * f32::from(cells)), cap * 1.7);
+    let inlay = Rect::from_center_size(at, size);
+    [-1.0_f32, 1.0]
+        .into_iter()
+        .any(|sx| !hardware::side_rect(hardware::NECK, sx).intersect(&inlay).is_empty())
+        .then_some(inlay)
 }
 
 #[cfg(test)]

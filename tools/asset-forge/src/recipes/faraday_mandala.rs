@@ -98,6 +98,10 @@ const POD_T: f32 = 2.4;
 pub const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
 /// The chrome bezel round each window, as a margin round it.
 const BEZEL_MARGIN: f32 = 5.0;
+/// The lenses' clear coat roughness: soft enough that the long overhead strip spreads into a soft
+/// glint on the dome; a mirror coat drew it as a thin bar, and the unlit lens read as a slotted
+/// screw head (closing review v14e, cold reviewer).
+const LENS_COAT_ROUGH: f32 = 0.16;
 /// The windows' etched anti-glare finish (roughness of the base and of the coat).
 const WINDOW_ROUGH: f32 = 0.45;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
@@ -379,7 +383,7 @@ fn smoked_lens() -> Mat {
         .color(SMOKED)
         .rough(0.25)
         .set("coat", 1.0)
-        .set("coat_rough", 0.02)
+        .set("coat_rough", LENS_COAT_ROUGH)
 }
 
 /// The hardware scene over [`FRAME`].

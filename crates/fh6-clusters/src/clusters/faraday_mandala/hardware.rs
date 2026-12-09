@@ -26,7 +26,7 @@ pub(super) const CROWN_W: f32 = 36.0;
 /// The pods (mirrored): centre |x|, width, height, corner radius; their smoked windows; the necks.
 pub(super) const POD: [f32; 4] = [500.0, 388.0, 150.0, 36.0];
 pub(super) const WINDOW: [f32; 4] = [500.0, 352.0, 98.0, 24.0];
-const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
+pub(super) const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
 /// Key azimuths of the renders: rest, then the virtual light's swing either way.
 const AZIMUTHS: usize = 3;

@@ -443,3 +443,12 @@ fn the_ring_lights_the_five_degree_facets() {
     let ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [1.0; 3]);
     assert!((ring.facet_tilt().to_degrees() - 5.0).abs() < 1e-4);
 }
+
+#[test]
+fn a_numeral_on_a_neck_gets_a_smoked_inlay_and_one_on_the_black_does_not() {
+    let g = &COCKPIT;
+    // An 8,700 rpm car: the "7" lands on the right neck, the "4" over the black.
+    let at = |rpm: f32| Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (rpm / 8700.0));
+    assert!(numeral_inlay(at(7000.0), 1, g.scale_cap).is_some());
+    assert!(numeral_inlay(at(4000.0), 1, g.scale_cap).is_none());
+}
