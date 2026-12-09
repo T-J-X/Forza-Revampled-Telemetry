@@ -12,18 +12,18 @@ The real objects the visual review compares against (target `concept`, so a real
 3. **An oil film on that metal.** Thin-film interference on a metal substrate: a pastel sheen whose bands follow the film's thickness (`optics.md` §9; the kit's `oil_on_mercury_film` table, checked below).
 4. **The liquid-metal limiter figure.** Oxidation lowers galinstan's tension until the outline fingers (Eaker et al., arXiv 1703.03011, fractal dimension about 1.3) and pinches off satellites (Rayleigh–Plateau).
 
-Reference stills of 1, 2 and 4 are owed in `D:\FH6\dashes\kinetic_liquid_metal\research\references\` with a `SOURCES.md` (panel, 2026-11-29); until they are there, the direction check's coarse comparison (V15) is NOT ASSESSED.
+The five research figures were remade from the v12 renders into `D:\FH6\dashes\kinetic_liquid_metal\research\figures\` with a `SOURCES.md` (2026-12-08). Reference stills of 1, 2 and 4 are owed in `D:\FH6\dashes\kinetic_liquid_metal\research\references\` with a `SOURCES.md` (panel, 2026-11-29); until they are there, the direction check's coarse comparison (V15) is NOT ASSESSED.
 
-| Feature of the real object | Reference value | Render value (v3, 2026-11-29) | State |
-|---|---|---|---|
-| Lobe count is the driven mode | n 3 at idle to 13 at the limiter on the virtual-four ladder | 3, 9, about 13, and 11 on one side only in 04; 3 lobes through the whole pull (frames 10–28) | miss: 04 lean and the pull (fixed in code 2026-12-08, not yet rendered) |
-| Smooth lobes, no seams | a liquid outline has no creases | a radial crease along every point | miss |
-| Mirror metal, bright edge on the lit side | conductor Fresnel, R₀ 0.78 | mirror bands and a softbox reflection; reads as chrome | matched |
-| Oil film shows pastel bands | channel spread up to 0.19 across 0–1200 nm | chroma 0.002–0.004 on the drop: not seen | miss |
-| Film drains down the felt gravity | bands across the drop in 04, top to bottom in 02 | not seen | miss |
-| Lean under lateral G | tan θ = a_lat ÷ (g + a_vert) | 04 bulges to one side | matched |
-| Limiter: fingers and satellites | D ≈ 1.3 outline, satellites beyond the crests | soft lobes; satellites inside the union, not seen | miss |
-| Drips from the thread into the drop | Rayleigh–Plateau pinch | the drip shows at the thread's tip in 03 | matched |
+| Feature of the real object | Reference value | Render value (v3, 2026-11-29) | State | Render value (v12, 2026-12-08) | State (v12) |
+|---|---|---|---|---|---|
+| Lobe count is the driven mode | n 3 at idle to 13 at the limiter on the virtual-four ladder | 3, 9, about 13, and 11 on one side only in 04; 3 lobes through the whole pull (frames 10–28) | miss: 04 lean and the pull (fixed in code 2026-12-08, not yet rendered) | 3, 9, 13, 11 in 01–04 (figure 01; the ladder follows the pull, test `the_leading_star_mode_follows_the_review_pull`) | matched |
+| Smooth lobes, no seams | a liquid outline has no creases | a radial crease along every point | miss | one polar outline since v4; 1:1 crease check runs in the closing review (TASK 4) | to check |
+| Mirror metal, bright edge on the lit side | conductor Fresnel, R₀ 0.78 | mirror bands and a softbox reflection; reads as chrome | matched | the dash's own studio with a front fill (v6); the flat top mirrors it | matched |
+| Oil film shows pastel bands | channel spread up to 0.19 across 0–1200 nm | chroma 0.002–0.004 on the drop: not seen | miss | Newton's colours, widest channel spread ≥ 0.45 after the labelled ×3.5 display gain (v7b, figure 02) | matched, with a logged gain |
+| Film drains down the felt gravity | bands across the drop in 04, top to bottom in 02 | not seen | miss | thin crown uphill of the throw in 04 (v7b, figure 02) | matched |
+| Lean under lateral G | tan θ = a_lat ÷ (g + a_vert) | 04 bulges to one side | matched | 04 leans and slides, `SLIDE_MAX` 16 px (figure 04) | matched |
+| Limiter: fingers and satellites | D ≈ 1.3 outline, satellites beyond the crests | soft lobes; satellites inside the union, not seen | miss | fingers compete (n + n+3, 40%), satellites beyond the crests, inside `TIP_MAX` (figure 03) | matched |
+| Drips from the thread into the drop | Rayleigh–Plateau pinch | the drip shows at the thread's tip in 03 | matched | the drip pinches off the thread's lit tip in 03 | matched |
 
 Deliberate changes for the blob (each with its reason):
 - **The film stops draining at 2.25 s (300 nm at the far side)**, against the catalog's maths row of 900 → 100 nm over 20 s: below about 150 nm a film on a metal shows almost no colour, so a drop at rest would lose its signature. The drop is never truly still in a moving car; the stop stands for the film being renewed by motion.
@@ -54,7 +54,7 @@ The brief's other reference, the **Lexus LFA meter**, is the reason the instrume
 ## The physics, with sources (catalog row "Real geometry and maths")
 
 | Model | Equation | Source | Value the tests assert |
-|---|---|---|---|
+|---|---|---|---|---|
 | Free surface under acceleration | tan θ = a_H ÷ (a_V + g) | CodeCogs, "Fluid masses subjected to acceleration along an inclined plane", [codecogs.com/page/1443](https://www.codecogs.com/page/1443) (and tan θ = a ÷ g for a purely horizontal acceleration, [codecogs.com/page/1441](https://www.codecogs.com/page/1441)) | 1.0 g → 45.00°, 0.5 g → 26.57° |
 | U-tube column | ρSL ÿ + bẏ + 2ρSg y = 0, so ω₀ = √(2g ÷ L) | Orjuela et al., "damped oscillations in U-tubes", eq. 1, [arxiv.org/abs/2402.09866](https://arxiv.org/pdf/2402.09866) | T = 0.62 s (tokens `fluidSlosh`) ⇔ L = g T² ÷ 2π² = 0.191 m |
 | Volume of the pool | V = π h² (3r − h) ÷ 3, h = r − d (a spherical cap) | geometry of the sphere | the volume below a tilted surface is unchanged at 0°, 15°, 45° and 70° (lattice count within 3%) |
