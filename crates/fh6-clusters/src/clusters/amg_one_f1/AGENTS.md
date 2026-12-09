@@ -93,4 +93,4 @@ On the AMG dashes and the family:
 | Review images | `D:\FH6\dashes\amg_one_f1\review\` (the sign-off board's seat folders; `panel_closing\`, the six-lead panel's answers and the checker's) | exist |
 | Boards | `D:\FH6\dashes\amg_one_f1\boards\` | PNG exports of v1 to v4 and of the four v5 state boards |
 | Research copy | `D:\FH6\dashes\amg_one_f1\research\` | exists |
-| Scratch | `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\` (the thread's `E:\fh6-scratch\amg_one_f1\` folder, copied when `E:\fh6-scratch` was retired: the before render, measurements, review texts, gate logs, golden hashes) | exists |
+| Scratch | `D:\FH6\dashes\amg_one_f1\renders\2026-12-08_evidence\` (the thread's old scratch folder, copied when `E:\fh6-scratch` was retired; the retired drive's own copy is `D:\FH6\shared\scratch\from-e_2026-12-08\fh6-scratch\amg_one_f1\`: the before render, measurements, review texts, gate logs, golden hashes) | exists |

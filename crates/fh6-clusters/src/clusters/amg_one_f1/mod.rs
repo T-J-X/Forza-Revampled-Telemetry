@@ -12,7 +12,8 @@
 //! with the speed under it; a centred three-row stack on the left; a segmented blue power ring
 //! with a yellow arrow on the right; two scaled bars at the foot and the logo plate between
 //! them. Everything on the screen is clipped to the screen's rounded rect, as on real glass.
-//! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v5 after sign-off · <state>`.
+//! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v5 after sign-off · <state>`,
+//! and for the wheel bar, the label sizes and the shift row the two boards `AmgOneF1 · v6 hardware · <state>`.
 //!
 //! Zone table (local 4K px round the cockpit anchor; the envelope is x −720..720, y −320..240):
 //!
@@ -20,23 +21,34 @@
 //! |---|---|---|---|
 //! | Z0 | housing (OSD option, off by default) | rounded rect x −470..470, y −320..166, r 18 | the display's thin metal frame and black face |
 //! | Z1 | gear | (0, −90), cap 120; bracket arcs r 118 (140..220°, −40..40°); neighbours on the arcs, cap 22; selector row y −185 | rank 1 |
-//! | Z9 | wheel bar | plate x −660..660, y 126..240; 12 lenses r 17 at x −275 + 50 i, y 208 | rank 1: the shift LEDs |
+//! | Z9 | wheel bar | plate x −660..660, y 126..240; bar y 172..238 between the grips (x ±392); 12 lenses r 20 at x −297 + 54 i, y 208 | rank 1: the shift LEDs |
 //! | Z2 | speed | (0, 80), cap 56, unit beside it | rank 2 |
 //! | Z3 | rev scale | x −430 (0 rpm) .. 400 (the limiter, marked in white), rail y −250 with white dots, amber fill 6 px, red block 10 px over the zone, italic numerals y −219 cap 20, READY/OFF at x −440 | rank 3 |
-//! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 14, value cap 24 27 px under it | rank 4: torque, boost (or rpm), 0–100 or G |
+//! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 18, value cap 24 29 px under it | rank 4: torque, boost (or rpm), 0–100 or G |
 //! | Z5 | power ring | (300, −100), r 66 and 10 px wide, 18 segments over 270°, arrow r 70..88, the scale's ends printed under it | rank 4: power on a round scale that holds this car's peak |
 //! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); thick red cubic road edges from (±150, −112) to (±440, 104); crest from (±420, 104) through y 37; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
-//! | Z7 | pedal bars | BRK x −300..−140, THR x 140..300, scale y 112, track y 130 | rank 4 |
+//! | Z7 | pedal bars | BRK x −300..−140, THR x 140..300, scale y 110, track y 133, fill 12 px | rank 4 |
 //! | Z8 | logo plate | plate (−80, 121, 160 × 30), logo zone inset 10 px | rank 5: the car's brand, the driver's name or both (`LogoZone`) |
 //!
 //! Signature moments:
 //! - **Shift lights:** the twelve lenses fill left to right from the palette's first rev stage
 //!   to the shift point: four `go`, four `warning`, four `shift`; at the shift point all twelve
-//!   take `shift`, and only the row strobes (10 Hz on its own clock, lit from the first frame;
-//!   a 2 Hz breath in reduced-flash mode). A falling pull keeps an LED 120 rpm longer; for 0.15 s
-//!   after an upshift the row is dark, so it never lights or strobes over the new gear.
+//!   take `shift` and stay lit, steady; at the limiter (99% of the engine's maximum) the row
+//!   strobes, and only the row (10 Hz on its own clock, lit from the first frame; a 2 Hz breath
+//!   in reduced-flash mode), until the rpm leaves the shift state. Only the lenses blink: their
+//!   halo stays lit through the dark phase, so nothing taller than a lens flashes. A falling pull keeps an LED
+//!   120 rpm longer; for 0.15 s after an upshift the row is dark, so it never lights or strobes
+//!   over the new gear.
 //! - **Gear change:** the shared hero gear's entry (1.12 → 1.0 on the `fast` spring) and the
-//!   selector row steps; nothing else on the screen moves.
+//!   selector row steps; a downshift's gear enters small instead (0.92 → 1.0), so up and down
+//!   read apart without colour. Nothing else on the screen moves.
+//! - **Ignition sweep:** when an engine the dash saw standing (rpm under 30% of idle for 0.5 s,
+//!   in a race) starts, the row lights left to right in its stage colours in 0.25 s and clears
+//!   the same way: one rise and one fall per lens, at most once in 1.1 s; one fade of the whole
+//!   row in reduced-flash mode. A dash built or shown again with the engine running never sweeps.
+//! - **Light:** the cover glass's edge (and the housing's rim when the housing is on) catches
+//!   the category's one light (`VirtualLight`: upper left, swinging with lateral G), and the
+//!   wheel bar's plates cross-fade with it.
 //!
 //! Brightness: every part that never changes (rail, ticks, numerals, arcs, crest, road edges,
 //! labels) stays under the OLED static cap of 0.20 relative luminance, with a soft glow round
@@ -126,17 +138,17 @@ const SELECTOR_CAP: f32 = 18.0;
 /// Speed, under the crest.
 const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 80.0 };
 const SPEED_CAP: f32 = 56.0;
-const UNIT_CAP: f32 = 13.0;
+const UNIT_CAP: f32 = 16.0;
 const UNIT_GAP: f32 = 8.0;
 
 /// The left stack: a centred column.
 const STACK_X: f32 = -300.0;
 const STACK_Y0: f32 = -163.0;
 const ROW_STEP: f32 = 62.0;
-const LABEL_CAP: f32 = 14.0;
-const VALUE_DROP: f32 = 27.0;
+const LABEL_CAP: f32 = 18.0;
+const VALUE_DROP: f32 = 29.0;
 const VALUE_CAP: f32 = 24.0;
-const STACK_UNIT_CAP: f32 = 14.0;
+const STACK_UNIT_CAP: f32 = 16.0;
 const STACK_UNIT_GAP: f32 = 6.0;
 
 /// The power ring.
@@ -153,8 +165,8 @@ const ARROW_HALF: f32 = 0.12;
 const RING_VALUE_CAP: f32 = 30.0;
 /// The power figure's cap with four digits (1000 hp and up), so it stays inside the ring.
 const RING_VALUE_CAP_WIDE: f32 = 22.0;
-const RING_UNIT_CAP: f32 = 12.0;
-const RING_UNIT_DROP: f32 = 24.0;
+const RING_UNIT_CAP: f32 = 14.0;
+const RING_UNIT_DROP: f32 = 26.0;
 const RING_LABEL_DROP: f32 = 102.0;
 /// The scale's end figures: their offset either side of the ring's centre line and their drop.
 const RING_END_X: f32 = 34.0;
@@ -231,15 +243,18 @@ const LINE_GLOW: Glow = Glow {
 /// The pedal bars: brake on the left (its scale reads 100..0 inwards), throttle on the right.
 const BRK_X: (f32, f32) = (-300.0, -140.0);
 const THR_X: (f32, f32) = (140.0, 300.0);
-const BAR_SCALE_Y: f32 = 112.0;
-const BAR_SCALE_CAP: f32 = 12.0;
-const BAR_TICK: (f32, f32) = (122.0, 128.0);
-const PEDAL_TRACK_Y: f32 = 130.0;
+const BAR_SCALE_Y: f32 = 110.0;
+const BAR_SCALE_CAP: f32 = 14.0;
+const BAR_TICK: (f32, f32) = (120.0, 125.0);
+const PEDAL_TRACK_Y: f32 = 133.0;
 const PEDAL_TRACK_H: f32 = 3.0;
-const PEDAL_FILL_H: f32 = 8.0;
-const PEDAL_LABEL_X: f32 = 345.0;
-const PEDAL_LABEL_Y: f32 = 131.0;
-const PEDAL_LABEL_CAP: f32 = 12.0;
+const PEDAL_FILL_H: f32 = 12.0;
+const PEDAL_LABEL_X: f32 = 348.0;
+const PEDAL_LABEL_Y: f32 = 134.0;
+const PEDAL_LABEL_CAP: f32 = 15.0;
+/// The pedal fills' least relative luminance: they are live, so they may stand over the
+/// static cap, and a thin bar needs the light to hold 3:1 at the glance gate.
+const PEDAL_MIN_LUMA: f32 = 0.30;
 
 /// The logo plate with the logo zone in it.
 const PLATE: Rect = Rect {
@@ -259,44 +274,64 @@ const HOUSING: Rect = Rect {
 };
 const HOUSING_R: f32 = 18.0;
 const HOUSING_WALL: f32 = 10.0;
+/// The housing's rim and the cover glass's edge: the level facing the light and the level
+/// turned away. Both stand still while the car goes straight, so both are static light. The
+/// glass's edge is the screen's own and is drawn with or without the housing.
+const HOUSING_RIM: (f32, f32) = (0.19, 0.06);
+const GLASS_RIM: (f32, f32) = (0.16, 0.0);
 
-/// The wheel bar's plate (the recipe's `FRAME`) and its procedural fallback.
+/// The wheel bar's plate (the recipe's `FRAME`), and the bar the procedural fallback draws: the
+/// plate's bar between the grips' inner edges (its `BAR` runs on under them).
 const BAR_FRAME: Rect = Rect {
     min: Vec2 { x: -660.0, y: 126.0 },
     max: Vec2 { x: 660.0, y: 240.0 },
 };
 const BAR: Rect = Rect {
-    min: Vec2 { x: -410.0, y: 178.0 },
-    max: Vec2 { x: 410.0, y: 238.0 },
+    min: Vec2 { x: -392.0, y: 172.0 },
+    max: Vec2 { x: 392.0, y: 238.0 },
 };
-const BAR_R: f32 = 20.0;
+const BAR_R: f32 = 10.0;
 /// The twelve LED lenses.
 const LEDS: usize = 12;
-const LED_X0: f32 = -275.0;
-const LED_PITCH: f32 = 50.0;
+const LED_X0: f32 = -297.0;
+const LED_PITCH: f32 = 54.0;
 const LED_Y: f32 = 208.0;
-const LED_R: f32 = 17.0;
+const LED_R: f32 = 20.0;
 /// A lit LED's glow: its sigma (local px) and intensity.
 const LED_GLOW_SIGMA: f32 = 5.0;
 const LED_GLOW: f32 = 0.3;
-/// A painted catchlight along the bar's top edge (no optical model: the plates carry the
-/// coat's own reflections): its centre below the top edge, its half-height, its slide at the
-/// light's full swing (px) and its coverage. It ends above the lens cups (y 187).
-const COAT_Y: f32 = 4.5;
-const COAT_H: f32 = 3.0;
-const COAT_SLIDE: f32 = 1.5;
-const COAT_ALPHA: f32 = 0.05;
-/// The bar plates' light share (static: their glints stay under the OLED cap).
-const PLATE_LIGHT: f32 = 0.4;
 /// A lit LED's least relative luminance, and its glint (distance from the lens's centre towards
 /// the key light, and radius, px).
 const LED_MIN_LUMA: f32 = 0.42;
-const LED_GLINT_D: f32 = 7.8;
+const LED_GLINT_D: f32 = 9.2;
+/// Where the lens cap's frosted lip starts, as a share of its radius: a lit lens is a little
+/// darker just inside it and bright on it, as the plate's unlit caps are.
+const LED_LIP: f32 = 0.86;
 const LED_GLINT_R: f32 = 5.0;
 /// LEDs per colour group.
 const LED_GROUP: usize = 4;
 /// A lit LED stays lit until rpm falls this far under its threshold (tokens' off-hysteresis).
 const LED_HYST_RPM: f32 = 120.0;
+/// The row strobes from this share of the engine's maximum rpm, the limiter (the review
+/// harness's limiter bounce is 99.3% to 99.9%); from the shift point up to it the row is steady
+/// (tokens `revStages`: "At shiftRpm the whole row takes the shift colour; at the limiter the
+/// row strobes").
+const LIMITER_SHARE: f32 = 0.99;
+/// The ignition sweep (RESEARCH.md G-B). When the engine has stood still for [`SWEEP_ARM_S`]
+/// (rpm under [`ENGINE_OFF_SHARE`] of idle, in a race) and then comes up to
+/// [`ENGINE_ON_SHARE`] of idle, the row lights left to right in its stage colours over
+/// [`SWEEP_FILL_S`] and clears the same way [`SWEEP_HOLD_S`] later: one rise and one fall per
+/// lens. A dash built or resumed with the engine running never sweeps.
+const ENGINE_OFF_SHARE: f32 = 0.3;
+const ENGINE_ON_SHARE: f32 = 0.6;
+const SWEEP_ARM_S: f32 = 0.5;
+const SWEEP_FILL_S: f32 = 0.25;
+const SWEEP_HOLD_S: f32 = 0.12;
+/// In reduced-flash mode the whole row rises and falls once over this long instead.
+const SWEEP_CALM_S: f32 = 0.6;
+/// A downshift's gear enters small, from 0.92 (RESEARCH.md G-C), where the shared glyph enters
+/// an upshift large, from 1.12: this share of the glyph's own entry scale, turned round.
+const DOWNSHIFT_ENTRY: f32 = 0.08 / 0.12;
 
 /// Hood: everything scaled to fit the hood envelope (y −220..180).
 const HOOD_SCALE: f32 = 0.68;
@@ -323,7 +358,7 @@ const FAINT_LEVEL: f32 = 0.10;
 /// The floor's fan lines.
 const FAN_LEVEL: f32 = 0.05;
 /// The rungs at their nearest.
-const RUNG_LEVEL: f32 = 0.08;
+const RUNG_LEVEL: f32 = 0.14;
 /// Ambient light: the screen's navy cast (centre and edge), the floor's teal pool, the glow
 /// under the stack, the band under the crest, the plate's body, the unlit ring segments.
 const SCREEN_LEVEL: f32 = 0.008;
@@ -446,7 +481,9 @@ fn draw_led(p: &mut Painter<'_>, at: Vec2, glint: Vec2, color: Color, pal: &Pale
         Gradient::radial(at, LED_R)
             .stop(0.0, color.lerp(ink, 0.4))
             .stop(0.55, color)
-            .stop(1.0, color.intensity(0.8)),
+            .stop(LED_LIP, color.intensity(0.8))
+            .stop(LED_LIP + 0.06, color)
+            .stop(1.0, color.intensity(0.7)),
     );
     // The lens's own glint, over its light, on the key's side.
     let glint = at + glint;
@@ -458,15 +495,20 @@ fn draw_led(p: &mut Painter<'_>, at: Vec2, glint: Vec2, color: Color, pal: &Pale
     );
 }
 
-/// `color` lifted towards `ink` until it carries at least [`LED_MIN_LUMA`], so the green, red and
-/// blue stages are equally bright and each stands 3:1 over an unlit lens.
-fn led_ink(color: Color, ink: Color) -> Color {
+/// `color` lifted towards `ink` until it carries at least `luma`.
+fn lifted(color: Color, ink: Color, luma: f32) -> Color {
     let l = color.luminance();
-    if l >= LED_MIN_LUMA {
+    if l >= luma {
         return color;
     }
-    let t = ((LED_MIN_LUMA - l) / (ink.luminance() - l).max(1e-3)).clamp(0.0, 1.0);
+    let t = ((luma - l) / (ink.luminance() - l).max(1e-3)).clamp(0.0, 1.0);
     color.lerp(ink.with_alpha(color.a), t)
+}
+
+/// `color` lifted to at least [`LED_MIN_LUMA`], so the green, red and blue stages are equally
+/// bright and each stands 3:1 over an unlit lens.
+fn led_ink(color: Color, ink: Color) -> Color {
+    lifted(color, ink, LED_MIN_LUMA)
 }
 
 /// The point at `angle` degrees on a circle of `r` round `at`.
@@ -505,6 +547,12 @@ pub fn torque_nm(power_w: f32, rpm: f32) -> f32 {
     power_w * 60.0 / (2.0 * PI * rpm)
 }
 
+/// The scale a downshift's gear is drawn at while the shared glyph's own entry scale is
+/// `entry` (1.12 falling to 1): 0.92 rising to 1.
+fn downshift_scale(entry: f32) -> f32 {
+    1.0 - (entry.max(1.0) - 1.0) * DOWNSHIFT_ENTRY
+}
+
 /// The centre of LED `i`.
 fn led_centre(i: usize) -> Vec2 {
     vec2(LED_X0 + LED_PITCH * i as f32, LED_Y)
@@ -526,11 +574,20 @@ struct Faces {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Leds {
     lit: usize,
+    /// At or over the shift point: all twelve lit in the shift colour.
     over: bool,
+    /// At the limiter: the row strobes (or breathes).
+    limit: bool,
     clock: StrobeClock,
     strobe_on: bool,
     breath: f32,
     shown: bool,
+    /// Seconds the engine has stood still in a race; arms the ignition sweep.
+    off_for: f32,
+    /// Seconds into the ignition sweep, `None` when none runs.
+    sweep: Option<f32>,
+    /// Reduced-flash mode, as of the last update.
+    calm: bool,
 }
 
 impl Leds {
@@ -538,10 +595,61 @@ impl Leds {
         Self {
             lit: 0,
             over: false,
+            limit: false,
             clock: StrobeClock::default(),
             strobe_on: false,
             breath: 1.0,
             shown: false,
+            off_for: 0.0,
+            sweep: None,
+            calm: false,
+        }
+    }
+
+    /// Forgets a standing engine and ends a sweep: the dash was built or shown again, and an
+    /// engine start it did not see must not play.
+    fn rest(&mut self) {
+        self.off_for = 0.0;
+        self.sweep = None;
+    }
+
+    /// The ignition sweep's clock.
+    fn ignite(&mut self, sig: &Signals, dt: f32) {
+        let idle = sig.idle_rpm;
+        let end = if self.calm {
+            SWEEP_CALM_S
+        } else {
+            2.0 * SWEEP_FILL_S + SWEEP_HOLD_S
+        };
+        if let Some(t) = self.sweep {
+            let t = t + dt;
+            self.sweep = (t < end).then_some(t);
+        } else if !self.shown || !sig.race_on || idle < 1.0 {
+            self.off_for = 0.0;
+        } else if sig.rpm < idle * ENGINE_OFF_SHARE {
+            self.off_for += dt;
+        } else if sig.rpm >= idle * ENGINE_ON_SHARE {
+            if self.off_for >= SWEEP_ARM_S {
+                self.sweep = Some(0.0);
+            }
+            self.off_for = 0.0;
+        }
+    }
+
+    /// How bright the ignition sweep makes lens `i` now, 0..=1.
+    fn sweep_level(&self, i: usize) -> f32 {
+        let Some(t) = self.sweep else {
+            return 0.0;
+        };
+        if self.calm {
+            let u = (t / SWEEP_CALM_S).clamp(0.0, 1.0);
+            return (PI * u).sin().powi(2);
+        }
+        let on = SWEEP_FILL_S * i as f32 / LEDS as f32;
+        if t >= on && t < on + SWEEP_FILL_S + SWEEP_HOLD_S {
+            1.0
+        } else {
+            0.0
         }
     }
 
@@ -550,6 +658,8 @@ impl Leds {
     /// row there would read as the new gear's.
     fn update(&mut self, sig: &Signals, first: f32, dt: f32, calm: bool, settling: bool) {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
+        self.calm = calm;
+        self.ignite(sig, dt);
         let shift = sig.shift_rpm.max(1.0);
         let up = (0..LEDS).filter(|&i| sig.rpm >= led_threshold(i, shift, first)).count();
         let down = (0..LEDS)
@@ -566,7 +676,7 @@ impl Leds {
             self.lit = down;
         }
         // The shift state has the same off-hysteresis, so rpm hovering at the shift point never
-        // toggles the strobe (or the reduced-flash breath); an upshift ends it at once.
+        // toggles the row's colour; an upshift ends it at once.
         self.over = self.shown
             && !settling
             && if self.over {
@@ -577,8 +687,14 @@ impl Leds {
         if self.over {
             self.lit = LEDS;
         }
-        self.clock.update(self.over, dt);
-        if calm {
+        // The strobe starts at the limiter and holds for as long as the row is in its shift
+        // state, so the limiter's rpm bounce never toggles it.
+        self.limit = self.over && (self.limit || sig.rpm >= sig.max_rpm * LIMITER_SHARE);
+        self.clock.update(self.limit, dt);
+        if !self.limit {
+            self.strobe_on = true;
+            self.breath = 1.0;
+        } else if calm {
             self.strobe_on = true;
             self.breath = Strobe::breath(self.clock.t());
         } else {
@@ -589,22 +705,34 @@ impl Leds {
 
     /// LED `i`'s colour, or `None` when it is dark (unlit or strobed off).
     fn color_of(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.shown || i >= self.lit {
+        if !self.shown || i >= LEDS {
             return None;
         }
         let ink = pal.roles.ink;
         if self.over {
             return self.strobe_on.then(|| led_ink(pal.shift, ink).intensity(self.breath));
         }
-        Some(match i / LED_GROUP {
+        let stage = match i / LED_GROUP {
             0 => led_ink(pal.roles.go, ink),
             1 => led_ink(pal.roles.warning, ink),
             _ => led_ink(pal.shift, ink),
-        })
+        };
+        if i < self.lit {
+            return Some(stage);
+        }
+        let sweep = self.sweep_level(i);
+        (sweep > 0.0).then(|| stage.intensity(sweep))
+    }
+
+    /// The halo's colour in the strobe's dark phase. Only the lens itself blinks at the limiter:
+    /// its halo stays lit, so nothing taller than the lens flashes faster than 3 Hz (the tokens'
+    /// strip height) and the row never drops to black between two flashes.
+    fn ember(&self, pal: &Palette) -> Option<Color> {
+        (self.shown && self.over && !self.strobe_on).then(|| led_ink(pal.shift, pal.roles.ink))
     }
 
     fn animating(&self) -> bool {
-        self.over
+        self.limit || self.sweep.is_some()
     }
 }
 
@@ -853,7 +981,11 @@ impl AmgOneF1 {
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 800, false).unwrap_or(display),
             figures: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup
+                .fonts
+                .find("Titillium Web", 700, false)
+                .or_else(|| setup.fonts.find("Titillium Web", 600, false))
+                .unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
         };
@@ -977,9 +1109,17 @@ impl AmgOneF1 {
             .stop(0.12, at_level(pal.roles.ink, 0.06))
             .stop(1.0, at_level(pal.roles.ink, 0.025));
         p.fill(&Shape::round_rect(HOUSING, HOUSING_R), wall);
+        // The rim catches the category's one light (`VirtualLight`: upper left, swinging with
+        // lateral G) as a lobe on the housing's edge.
+        let rim = |level: f32| pal.roles.rim_specular.with_alpha(bezel::level_alpha(level, true));
         p.stroke(
             &Shape::round_rect(HOUSING, HOUSING_R),
-            pal.roles.rim_specular.with_alpha(bezel::level_alpha(0.18, true)),
+            bezel::lit_rim(
+                HOUSING.center(),
+                self.light.angle(),
+                rim(HOUSING_RIM.0),
+                rim(HOUSING_RIM.1),
+            ),
             Stroke::rim_px(1.0),
         );
         let face = Rect::from_points(
@@ -989,6 +1129,18 @@ impl AmgOneF1 {
         p.fill(
             &Shape::round_rect(face, HOUSING_R - HOUSING_WALL * 0.5),
             pal.roles.oled_black,
+        );
+    }
+
+    /// The cover glass's edge: a hairline that catches the category's one light on the side
+    /// facing it and falls to nothing on the far side. It is the screen's own edge, so it is
+    /// drawn with or without the housing, over the screen's content and outside its clip.
+    fn draw_glass_edge(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let rim = |level: f32| pal.roles.rim_specular.with_alpha(bezel::level_alpha(level, true));
+        p.stroke(
+            &Shape::round_rect(SCREEN, SCREEN_R),
+            bezel::lit_rim(SCREEN.center(), self.light.angle(), rim(GLASS_RIM.0), rim(GLASS_RIM.1)),
+            Stroke::rim_px(1.0),
         );
     }
 
@@ -1221,7 +1373,21 @@ impl AmgOneF1 {
         } else {
             GEAR_CAP
         };
-        self.gear.draw_with(p, GEAR_AT, self.faces.gear, cap, ink);
+        // A downshift ticks in small where an upshift swells in: the shared glyph's entry scale
+        // is turned round its own place.
+        let (dy, scale) = self.gear.entry();
+        let tick = if self.gear.was_upshift() {
+            1.0
+        } else {
+            downshift_scale(scale) / scale.max(1.0)
+        };
+        let at = vec2(GEAR_AT.x, GEAR_AT.y + dy);
+        p.scoped(|p| {
+            p.translate(at);
+            p.scale(tick);
+            p.translate(vec2(-at.x, -at.y));
+            self.gear.draw_with(p, GEAR_AT, self.faces.gear, cap, ink);
+        });
     }
 
     fn draw_speed(&self, p: &mut Painter<'_>, pal: &Palette) {
@@ -1338,7 +1504,12 @@ impl AmgOneF1 {
         let tick = at_level(pal.roles.ink, STRUCTURE_LEVEL);
         let track = at_level(pal.roles.ink, FAINT_LEVEL);
         for ((x0, x1), value, fill, labels) in [
-            (BRK_X, self.sig.brake, pal.roles.warning, ["100", "50", "0"]),
+            (
+                BRK_X,
+                self.sig.brake,
+                lifted(pal.roles.warning, pal.roles.ink, PEDAL_MIN_LUMA),
+                ["100", "50", "0"],
+            ),
             (THR_X, self.sig.throttle, pal.roles.ink, ["0", "50", "100"]),
         ] {
             for (i, text) in labels.iter().enumerate() {
@@ -1394,34 +1565,20 @@ impl AmgOneF1 {
     fn draw_bar(&self, p: &mut Painter<'_>, pal: &Palette) {
         let w = light_weights(self.light.angle());
         if let Some(base) = self.bar[0] {
-            // The plates are static, so they are drawn at `PLATE_LIGHT`: the coat's glints stay under the
-            // OLED static cap, and a lit lens stands clear of the unlit ones.
-            let tint = Color::WHITE.intensity(PLATE_LIGHT);
-            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(base, BAR_FRAME).tint(tint));
+            // The plates are drawn as rendered: the recipe lights them for the screen and rolls
+            // their highlights off under the OLED static cap, and the bar's rolled top edge
+            // carries its own highlight, which moves as the plates cross-fade.
+            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(base, BAR_FRAME));
             for (image, &weight) in self.bar.iter().zip(&w).skip(1) {
                 if let Some(image) = image {
                     if weight > 0.003 {
                         p.scoped(|p| {
                             p.set_opacity(weight.min(1.0));
-                            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(*image, BAR_FRAME).tint(tint));
+                            p.fill(&Shape::rect(BAR_FRAME), ImagePaint::new(*image, BAR_FRAME));
                         });
                     }
                 }
             }
-            // A painted catchlight along the top edge, above the lenses, that slides with the
-            // virtual light (the plates' own light is baked).
-            let y = BAR.min.y + COAT_Y + (w[2] - w[1]) * COAT_SLIDE;
-            let coat = pal.roles.ink;
-            p.scoped(|p| {
-                p.clip(BAR, BAR_R);
-                p.fill(
-                    &Shape::rect(Rect::from_xywh(BAR.min.x, y - COAT_H, BAR.width(), 2.0 * COAT_H)),
-                    Gradient::linear(vec2(0.0, y - COAT_H), vec2(0.0, y + COAT_H))
-                        .stop(0.0, coat.with_alpha(0.0))
-                        .stop(0.5, coat.with_alpha(COAT_ALPHA))
-                        .stop(1.0, coat.with_alpha(0.0)),
-                );
-            });
         } else {
             // Procedural: carbon-black bar with a lit top edge, lenses as dark domes.
             let body = Gradient::linear(vec2(0.0, BAR.min.y), vec2(0.0, BAR.max.y))
@@ -1451,8 +1608,15 @@ impl AmgOneF1 {
             let rect = Rect::from_center_size(led_centre(i), size);
             match self.leds.color_of(i, pal) {
                 Some(color) => draw_led(p, led_centre(i), glint, color, pal),
-                None if self.bar[0].is_none() => draw_pod(p, rect, None, &style, pal),
-                None => {}
+                None => {
+                    if self.bar[0].is_none() {
+                        draw_pod(p, rect, None, &style, pal);
+                    }
+                    if let Some(halo) = self.leds.ember(pal) {
+                        let lens = Shape::circle(led_centre(i), LED_R);
+                        p.glow(&lens, halo, Glow::new(LED_GLOW_SIGMA, LED_GLOW));
+                    }
+                }
             }
         }
     }
@@ -1517,6 +1681,9 @@ impl Cluster for AmgOneF1 {
         };
         let shifted = self.since_shift < SHIFT_SETTLE_S;
         let settling = shifted && self.gear.was_upshift();
+        if snap {
+            self.leds.rest();
+        }
         self.leds.update(&sig, self.palette.stages[0], dt, self.calm, settling);
 
         // The rev fill on the ribbon spring with feed-forward (exact while settling).
@@ -1608,6 +1775,7 @@ impl Cluster for AmgOneF1 {
                 self.draw_logo(p, &pal);
                 self.draw_gear(p, &pal);
             });
+            self.draw_glass_edge(p, &pal);
             self.draw_bar(p, &pal);
         });
     }
@@ -1701,11 +1869,44 @@ mod tests {
     }
 
     #[test]
-    fn at_the_shift_point_all_twelve_take_the_shift_colour_and_strobe_lit_first() {
+    fn at_the_shift_point_all_twelve_are_steady_and_the_strobe_waits_for_the_limiter() {
+        let pal = factory_palette(&Tokens::default());
+        let shift_ink = Some(led_ink(pal.shift, pal.roles.ink));
+        let dt = 1.0 / 60.0;
+        let mut l = Leds::new();
+        // 10,700 rpm: over the shift point (10,670), under the limiter (10,890).
+        for frame in 0..30 {
+            l.update(&signals(10_700.0, 11_000.0), 0.75, dt, false, false);
+            assert!(l.over && !l.limit && !l.animating());
+            for i in 0..LEDS {
+                assert_eq!(l.color_of(i, &pal), shift_ink, "LED {i} steady on frame {frame}");
+            }
+        }
+        // The limiter: lit on its first frame, dark after 3 frames at 60 Hz.
+        l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, false);
+        assert!(l.limit && l.animating());
+        assert_eq!(l.color_of(0, &pal), shift_ink);
+        for _ in 0..3 {
+            l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, false);
+        }
+        assert_eq!(l.color_of(0, &pal), None);
+        // The limiter's bounce (under 99%, still over the shift point) never ends the strobe.
+        l.update(&signals(10_800.0, 11_000.0), 0.75, dt, false, false);
+        assert!(l.limit);
+        // Off the shift state the strobe ends, and the next visit to the shift point is steady.
+        l.update(&signals(10_000.0, 11_000.0), 0.75, dt, false, false);
+        assert!(!l.over && !l.limit);
+        l.update(&signals(10_700.0, 11_000.0), 0.75, dt, false, false);
+        assert!(l.over && !l.limit);
+        assert_eq!(l.color_of(11, &pal), shift_ink);
+    }
+
+    #[test]
+    fn at_the_limiter_all_twelve_take_the_shift_colour_and_strobe_lit_first() {
         let pal = factory_palette(&Tokens::default());
         let mut l = Leds::new();
         l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
-        assert!(l.over);
+        assert!(l.over && l.limit);
         for i in 0..LEDS {
             assert_eq!(
                 l.color_of(i, &pal),
@@ -1718,6 +1919,24 @@ mod tests {
             l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
         }
         assert_eq!(l.color_of(0, &pal), None);
+        // The lens is dark, its halo is not: only the lens blinks.
+        assert_eq!(l.ember(&pal), Some(led_ink(pal.shift, pal.roles.ink)));
+    }
+
+    #[test]
+    fn the_halo_is_only_the_strobes_dark_phase() {
+        let pal = factory_palette(&Tokens::default());
+        let mut l = Leds::new();
+        // Below the shift point and at it (steady): no halo of its own.
+        l.update(&signals(6_000.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        assert_eq!(l.ember(&pal), None);
+        l.update(&signals(10_700.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        assert!(l.over && !l.limit);
+        assert_eq!(l.ember(&pal), None);
+        // Dark over a new gear: no halo either.
+        l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, true);
+        assert_eq!(l.color_of(0, &pal), None);
+        assert_eq!(l.ember(&pal), None);
     }
 
     #[test]
@@ -1728,6 +1947,133 @@ mod tests {
             l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, true, false);
             assert!(l.color_of(3, &pal).is_some(), "never dark in reduced-flash mode");
         }
+    }
+
+    /// One update of `l` at 60 Hz in a race.
+    fn tick(l: &mut Leds, rpm: f32, calm: bool) {
+        let sig = Signals {
+            race_on: true,
+            ..signals(rpm, 11_000.0)
+        };
+        l.update(&sig, 0.75, 1.0 / 60.0, calm, false);
+    }
+
+    #[test]
+    fn the_ignition_sweep_runs_once_when_a_standing_engine_starts() {
+        let pal = factory_palette(&Tokens::default());
+        let mut l = Leds::new();
+        // A dash built with the engine running never sweeps.
+        for _ in 0..120 {
+            tick(&mut l, 1280.0, false);
+            assert!(l.sweep.is_none() && !l.animating());
+        }
+        // The engine stands for a second, then starts.
+        for _ in 0..60 {
+            tick(&mut l, 0.0, false);
+            assert!((0..LEDS).all(|i| l.color_of(i, &pal).is_none()), "dark while it stands");
+        }
+        let mut rises = [0u32; LEDS];
+        let mut falls = [0u32; LEDS];
+        let mut was = [false; LEDS];
+        let mut frames = 0;
+        for frame in 0..240 {
+            tick(&mut l, 1280.0, false);
+            if l.sweep.is_some() {
+                frames = frame + 1;
+            }
+            for i in 0..LEDS {
+                let on = l.color_of(i, &pal).is_some();
+                rises[i] += u32::from(on && !was[i]);
+                falls[i] += u32::from(!on && was[i]);
+                was[i] = on;
+            }
+        }
+        assert_eq!(rises, [1; LEDS], "each lens lights once");
+        assert_eq!(falls, [1; LEDS], "and goes dark once");
+        let seconds = frames as f32 / 60.0;
+        assert!((0.55..=0.7).contains(&seconds), "the sweep lasts {seconds} s");
+        // Left to right, in the stage colours.
+        let mut l = Leds::new();
+        for _ in 0..60 {
+            tick(&mut l, 0.0, false);
+        }
+        for _ in 0..8 {
+            tick(&mut l, 1280.0, false);
+        }
+        assert_eq!(l.color_of(0, &pal), Some(led_ink(pal.roles.go, pal.roles.ink)));
+        assert_eq!(l.color_of(LEDS - 1, &pal), None, "the last lens is still dark");
+    }
+
+    #[test]
+    fn a_stalling_engine_never_flashes_the_row_three_times_a_second() {
+        let pal = factory_palette(&Tokens::default());
+        for calm in [false, true] {
+            let mut l = Leds::new();
+            // The worst case: the engine dies and starts again as fast as the sweep allows.
+            let mut rises = Vec::new();
+            let mut was = false;
+            for frame in 0..1800u32 {
+                let rpm = if l.sweep.is_none() && l.off_for < SWEEP_ARM_S {
+                    0.0
+                } else {
+                    1280.0
+                };
+                tick(&mut l, rpm, calm);
+                let on = l.color_of(0, &pal).is_some();
+                if on && !was {
+                    rises.push(frame);
+                }
+                was = on;
+            }
+            assert!(rises.len() > 10, "the engine did restart: {}", rises.len());
+            for pair in rises.windows(2) {
+                assert!(pair[1] - pair[0] >= 60, "two sweeps {} frames apart", pair[1] - pair[0]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_resumed_dash_forgets_the_standing_engine_and_reduced_flash_fades_the_sweep() {
+        let pal = factory_palette(&Tokens::default());
+        let mut l = Leds::new();
+        for _ in 0..60 {
+            tick(&mut l, 0.0, false);
+        }
+        l.rest();
+        tick(&mut l, 1280.0, false);
+        assert!(l.sweep.is_none(), "a hide and show is not an engine start");
+        // Out of a race the engine's standing does not count.
+        let mut l = Leds::new();
+        for _ in 0..60 {
+            l.update(&signals(0.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        }
+        tick(&mut l, 1280.0, false);
+        assert!(l.sweep.is_none());
+        // Reduced flash: all twelve rise and fall together, never at full light at once from dark.
+        let mut l = Leds::new();
+        for _ in 0..60 {
+            tick(&mut l, 0.0, true);
+        }
+        tick(&mut l, 1280.0, true);
+        let mut last = 0.0;
+        let mut peak = 0.0_f32;
+        for _ in 0..60 {
+            tick(&mut l, 1280.0, true);
+            let level = l.sweep_level(0);
+            assert_eq!(level, l.sweep_level(LEDS - 1));
+            assert!((level - last).abs() < 0.12, "a fade, not a step: {last} to {level}");
+            peak = peak.max(level);
+            last = level;
+        }
+        assert!(peak > 0.95 && l.sweep.is_none() && l.color_of(0, &pal).is_none());
+    }
+
+    #[test]
+    fn a_downshift_enters_small_and_an_upshift_is_left_alone() {
+        assert!((downshift_scale(1.12) - 0.92).abs() < 1e-5);
+        assert!((downshift_scale(1.06) - 0.96).abs() < 1e-5);
+        assert_eq!(downshift_scale(1.0), 1.0);
+        assert_eq!(downshift_scale(0.5), 1.0, "never over 1");
     }
 
     #[test]
@@ -1979,7 +2325,7 @@ mod tests {
     fn the_bar_renders_match_the_recipe_frame() {
         // tools/asset-forge/src/recipes/amg_one_f1.rs: FRAME and the lens row.
         assert_eq!(BAR_FRAME, Rect::from_points(vec2(-660.0, 126.0), vec2(660.0, 240.0)));
-        assert_eq!((LED_X0, LED_PITCH, LED_Y, LED_R), (-275.0, 50.0, 208.0, 17.0));
+        assert_eq!((LED_X0, LED_PITCH, LED_Y, LED_R), (-297.0, 54.0, 208.0, 20.0));
     }
 
     #[test]
