@@ -449,6 +449,12 @@ pub static REGISTRY: &[ClusterEntry] = &[
         family: Family::FluidGenerative,
         make: clusters::faraday_mandala::make,
     },
+    ClusterEntry {
+        theme: ClusterTheme::TwinDialCharm,
+        name: "Twin Dial Charm",
+        family: Family::ClassicAnalog,
+        make: clusters::twin_dial_charm::make,
+    },
 ];
 
 /// The registry row for `theme`.
