@@ -129,7 +129,7 @@ impl Writer {
             if seq > self.max_files {
                 let _ = fs::remove_file(self.session.join(file_name(seq - self.max_files)));
             }
-            if seq % LOG_EVERY == 0 {
+            if seq.is_multiple_of(LOG_EVERY) {
                 let dropped = self.dropped.load(Ordering::Relaxed);
                 tracing::info!(packets = seq, dropped, "telemetry recording");
             }
