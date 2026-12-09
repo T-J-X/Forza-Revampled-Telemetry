@@ -343,3 +343,37 @@ Board v2 answers a pre-review of v1 (a research check, a check against orch-revi
 | Face floor #0A1118 with uneven brushed rays faint everywhere and bright only where the lamps fall; numeral band darkened so the numerals keep contrast | The car's face stays visibly textured in shadow (photo 01); OLED static rule |
 
 Not measured on the board: the 960 × 540 blur gate and the static-luminance percentiles (the `visual-review` tool needs a build); the build thread runs them.
+
+### Board v3 and its departures (orch-hypercar, 2026-12-09)
+
+Board v3 answers orch-reviewers' review of v2 (`D:\FH6\dashes\t50_floodlit\boards\v2_review_orch-reviewers\FINDINGS.md`: not a pass, held for plates). Renders, guides and source (`gen3.mjs`) are in `D:\FH6\dashes\t50_floodlit\boards\v3\`, with checks in `v3\check\`. The Blender recipe (`tools/asset-forge/src/recipes/t50_floodlit.rs`) is updated to the same geometry, so the plates the review asks for come from the same layout.
+
+| Review item | v3 |
+|---|---|
+| 1. Floodlit falloff and a lit lip from placed lamps | Two hidden lamps on the rim at −34° and 62° (right brighter and wider, as ref_01). Each floods the face with a smooth falloff from its own point and grazes the bezel's inner edge as a soft crescent with a bright core. Nothing else lights the face. |
+| 2. Lamps change colour smoothly | The lamp light ramps from cool blue-white to the shift colour over the last tenth before shift (state 05 shows the ramp, state 03 the full colour). The seven crown dots are removed and nothing strobes. The red zone on the chapter track (12–13) brightens at the limiter. |
+| 3. Spun hub cap, larger digit | The cap is R 100 (spec Ø200), with circular grain, a bow-tie highlight toward the bright lamp, a lit chamfer and a studio catchlight. The gear is Saira Condensed 800 196 px (cap about 137 px); glance 14.2–15.7:1. |
+| 4. The needle's two soft shadows | One shadow per lamp, projected P' = L + (P − L)·H/(H − h) with the lamps low on the rim (H 40, h 5): a core (1.5 px blur) and a penumbra that widens toward the tip (5 px blur). They fall where the lamp light is, so they read on the lit face. The needle is a milled blade with a lit flank and a shaded flank. |
+| 5. Brushed face and machined bezel | Face: dark spun base, fine circular grain (one ring every 1.7 px) and soft anisotropic streaks only where the lamps fall (blurred 1.6 px, no stepped wedges). Bezel: a chunky machined ring R..R+22 with the studio catchlight at the VirtualLight (−135° + 25°·gLat). The Blender plate replaces both at build. |
+| 6. Sweep 271° | 0 at 137° (about 4:30) clockwise to 13 at 48°, as measured on ref_01; the knurl opens over the same gap. |
+| 7. Curved panes | Each pane's hood has an arched top and rounded outer corners; the screen's inner edge still follows the pod. |
+| 8. Crown dots | Removed (the car has none). |
+| 9. LOGO placeholder | Gone from the exports. The logo zone (56×56 at 92°, 140 px from centre, where ref_01 carries the badge) shows only in the `_guide` renders. |
+
+Checks:
+- Static p95 0.096 over five states (`check\static_v3.txt`; v2 0.029).
+- The areas over 0.20 are legible marks, named here:
+  - the white chapter numerals 8–13 (the needle does not reach them in these states);
+  - the TYRE STATUS (0.41) and POWER (0.60) labels;
+  - the gear strokes the five gears share (an artefact of the picture count).
+- Glance (`check\glance_v3.txt`): all 35 zones pass.
+  - Gear: 14.2–15.7:1.
+  - Speed: 5.3–6.6:1.
+  - Numerals 0, 6, 10 and 13: 5.9–8.6:1.
+  - RPM label: 6.1–6.5:1.
+
+Departures:
+- The numerals are white Oxanium 800 at 33 px, with a halo and a soft blurred shade under their circle; they must pass 4.5:1 at glance on the lit side. The real numerals are slimmer and grey-white.
+- The RPM label is drawn with a 1.3 px stroke for the same gate.
+- The cap is the spec's Ø200, much larger than the real car's small hub (the gear needs it; logged since v1).
+- The lamp positions are inferred from ref_01's glow; the lamps themselves are not visible on the car.
