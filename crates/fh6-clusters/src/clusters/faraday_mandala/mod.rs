@@ -160,12 +160,6 @@ const METAL_ROUGHNESS: f32 = 0.015;
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
 const SHIFT_KEY: f32 = 0.15;
 const SHIFT_BAND: f32 = 0.4;
-/// The limiter state (rev-limiter law RL4 to RL9, `REV-LIMITER-SPEC.md` §4): until the shared
-/// `Signals` carry `on_limiter`, the spec's shared fallback latch: in at this share of the max rpm,
-/// out below the second. Only the limiter strobes and melts the lattice; at the shift point the
-/// lamp ring is steady.
-const LIMITER_IN: f32 = 0.985;
-const LIMITER_OUT: f32 = 0.975;
 /// The shift and limiter states' lamp light (luminance its core is lifted to): above every
 /// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
 const LAMP_SHIFT_LUMA: f32 = 0.7;
@@ -288,7 +282,9 @@ pub struct FaradayMandala {
     cue: LimiterCue,
     /// The strobe's clock: from the frame the shift point is reached.
     strobe: StrobeClock,
-    /// The limiter latch (`LIMITER_IN`, `LIMITER_OUT`).
+    /// The limiter state this frame: the shared `Signals::on_limiter` latch (rev-limiter law RL4
+    /// to RL9, `REV-LIMITER-SPEC.md` §4). Only the limiter strobes and melts the lattice; at the
+    /// shift point the lamp ring is steady.
     on_limiter: bool,
     /// The faces `new()` chose, restored when the user's display font goes back to the default.
     default_faces: Faces,
@@ -553,7 +549,7 @@ impl Cluster for FaradayMandala {
 
         // The shift lamps fill on the kit's stages; the limiter latch runs the strobe clock from the
         // frame the limiter is reached, and the gear's limiter cue.
-        self.on_limiter = limiter_latch(self.on_limiter, sig.rpm, sig.max_rpm);
+        self.on_limiter = sig.on_limiter;
         let over = self.on_limiter;
         let t = self.strobe.update(over, dt);
         self.lights.update(&sig, &self.palette, t, dt, self.calm);
@@ -1111,15 +1107,6 @@ fn numeral_inlay(at: Vec2, cells: u8, cap: f32) -> Option<Rect> {
         let on = hardware::side_rect(hardware::NECK, sx).intersect(&inlay);
         (!on.is_empty()).then_some(on)
     })
-}
-
-/// The limiter latch: in at `LIMITER_IN` of the max rpm, out below `LIMITER_OUT`, held through the
-/// bounce; off with no range or a non-finite rpm.
-fn limiter_latch(was: bool, rpm: f32, max: f32) -> bool {
-    if !(rpm.is_finite() && max.is_finite() && max > 1.0) {
-        return false;
-    }
-    rpm >= max * if was { LIMITER_OUT } else { LIMITER_IN }
 }
 
 /// The angular half-gap (radians) a neck leaves in a scale mark at radius `r`.

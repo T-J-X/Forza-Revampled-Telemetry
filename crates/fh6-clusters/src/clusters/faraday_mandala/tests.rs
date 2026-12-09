@@ -364,6 +364,8 @@ fn revs(rpm: f32) -> Signals {
         idle_rpm: 800.0,
         max_rpm: 8700.0,
         shift_rpm: 8439.0,
+        limiter_rpm: 8700.0,
+        on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
         shift_fraction: rpm / 8439.0,
         throttle: 1.0,
         gear: Gear::Forward(3),
@@ -467,16 +469,6 @@ fn the_inlay_stays_on_the_neck() {
     };
     let neck = hardware::side_rect(hardware::NECK, 1.0);
     assert_eq!(neck.intersect(&inlay), inlay, "the inlay reaches past the neck");
-}
-
-#[test]
-fn the_limiter_latch_has_hysteresis() {
-    assert!(!limiter_latch(false, 8560.0, 8700.0));
-    assert!(limiter_latch(false, 8570.0, 8700.0));
-    assert!(limiter_latch(true, 8490.0, 8700.0));
-    assert!(!limiter_latch(true, 8480.0, 8700.0));
-    assert!(!limiter_latch(true, f32::NAN, 8700.0));
-    assert!(!limiter_latch(false, 9000.0, 0.0));
 }
 
 #[test]
