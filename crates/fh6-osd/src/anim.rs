@@ -7,6 +7,9 @@ use fh6_kit::{Spring, SpringSpec, Tokens, Tween};
 /// How long a value change keeps the inner light up before it decays (s). Hold-to-repeat
 /// re-arms it every step, so a held adjust stays lit instead of pulsing.
 const ENERGISE_HOLD: f32 = 0.18;
+/// The least time the platter keeps the shift colour (s): the dyno touches the shift point for
+/// only a few frames, too short for the light to get there. Once per sweep, so no strobe.
+const SHIFT_HOLD: f32 = 0.25;
 /// How long the scroll bar stays up after the rows last scrolled, and after the OSD opens (s).
 const SCROLLBAR_HOLD: f32 = 1.0;
 
@@ -46,6 +49,8 @@ pub struct OsdAnim {
     pub shift_tint: Spring,
     /// Seconds the inner light stays up after the last value change.
     energised: f32,
+    /// Seconds the shift colour stays up after the revs drop below the shift point.
+    shifted: f32,
     /// The scroll bar's opacity: up while the rows scroll and briefly on open, else hidden.
     pub scrollbar: Spring,
     /// Seconds the scroll bar stays up.
@@ -131,6 +136,7 @@ impl OsdAnim {
             breath: Spring::new(s.default, 0.0),
             shift_tint: Spring::new(s.default, 0.0),
             energised: 0.0,
+            shifted: 0.0,
             scrollbar: Spring::new(s.default, 0.0),
             scrolled: 0.0,
             t: 0.0,
@@ -148,6 +154,7 @@ impl OsdAnim {
         self.tab_fade.restart();
         self.energy.reset(0.0);
         self.energised = 0.0;
+        self.shifted = 0.0;
         self.scrollbar.reset(0.0);
         self.scrolled = SCROLLBAR_HOLD;
         self.t = 0.0;
@@ -232,7 +239,11 @@ impl OsdAnim {
             to.rev.clamp(0.0, 1.0)
         };
         self.breath.update(rev, dt);
-        let tint = if to.at_shift && !to.calm { 1.0 } else { 0.0 };
+        if to.at_shift {
+            self.shifted = SHIFT_HOLD;
+        }
+        let tint = if self.shifted > 0.0 && !to.calm { 1.0 } else { 0.0 };
+        self.shifted = (self.shifted - dt).max(0.0);
         self.shift_tint.update(tint, dt);
         self.t += dt;
     }

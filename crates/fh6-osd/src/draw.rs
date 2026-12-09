@@ -919,6 +919,7 @@ const INNER_BAND: f32 = 120.0;
 /// The relative luminance the floor of the inner light shows at (over 3:1 against the dark
 /// column whatever the accent), the most it reaches while energised (full ink stays over 4:1 on
 /// it), and the height of the flat lit band at the floor.
+const FOCUS_VALUE_LIFT: f32 = 0.3;
 const FLOOR_LUM: f32 = 0.15;
 const FLOOR_LUM_MAX: f32 = 0.19;
 const FLOOR_BAND: f32 = 24.0;
@@ -935,9 +936,7 @@ fn inner_light(p: &mut Painter<'_>, rect: Rect, radius: f32, ink: &Ink, light: I
     let lift = 1.0 + ENERGY_GAIN * light.energy.clamp(0.0, 1.0);
     // The live car's revs raise the floor through the band full ink still reads on (TV4), and
     // past the shift point the light turns to the shift-light colour, both on springs.
-    let field = ink
-        .field
-        .lerp(field_colour(ink.pal.shift), light.shift_tint.clamp(0.0, 1.0));
+    let field = mix_hue(ink.field, field_colour(ink.pal.shift), light.shift_tint.clamp(0.0, 1.0));
     let lum = FLOOR_LUM + (FLOOR_LUM_MAX - FLOOR_LUM) * light.breath.clamp(0.0, 1.0);
     let floor = lit_alpha(field, lum, INNER_FLOOR, 0.6 + 0.2 * light.breath.clamp(0.0, 1.0));
     let floor = (floor * lift).min(lit_alpha(field, FLOOR_LUM_MAX, INNER_FLOOR, 0.8));
@@ -1259,7 +1258,13 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     model::format_value(row, ctx, &mut value);
     // Unfocused values carry a setting the driver reads from the couch: label ink, not secondary
     // (secondary measured 3.9:1 at the blur gate).
-    let value_paint = if focused { ink.accent() } else { ink.label() };
+    // The focused value is the accent lifted toward white: plain accent on the lit platter
+    // measured 4.4:1 at the blur gate.
+    let value_paint = if focused {
+        ink.accent().lerp(ink.ink(), FOCUS_VALUE_LIFT)
+    } else {
+        ink.label()
+    };
     let vstyle = ink.style(ink.text, value_cap, value_paint, Align::Right);
     // Every value, track and toggle ends at VX; chevrons sit in the gutter to its right.
     let chevron_tip = CX1 - 28.0;
@@ -1674,6 +1679,24 @@ fn osd_accent(pal: &Palette, fallback: Color) -> (Color, Color) {
     } else {
         (fallback, fallback)
     }
+}
+
+///  turning into  round the colour wheel (the shorter way), so the colours between stay
+/// saturated: a straight blend of cyan and red passes through a muddy grey.
+fn mix_hue(a: Color, b: Color, t: f32) -> Color {
+    if t <= 0.0 {
+        return a;
+    }
+    let (from, to) = (a.to_oklch(), b.to_oklch());
+    let turn = (to.h - from.h + 540.0).rem_euclid(360.0) - 180.0;
+    let mix = |x: f32, y: f32| x + (y - x) * t;
+    let (r, g, bl) = fh6_kit::color::Oklch {
+        l: mix(from.l, to.l),
+        c: mix(from.c, to.c),
+        h: (from.h + turn * t).rem_euclid(360.0),
+    }
+    .to_linear_rgb_clipped();
+    Color::linear(r, g, bl, mix(a.a, b.a))
 }
 
 /// The accent as light inside the glass: the same hue and lightness with at least
