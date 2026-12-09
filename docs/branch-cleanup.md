@@ -34,6 +34,30 @@ git push origin <head>:refs/heads/<branch>
 
 with the head and the branch name from that cleanup's table, from the coordinator's message to TJX, or from `refs/pull/<number>/head`. A thread can run this, because a push that creates a branch is allowed. GitHub also keeps every pull request's head as `refs/pull/<number>/head`, and a merged pull request whose branch was deleted shows a "Restore branch" button. The button works from that pull request's own head, so for `claude/project-thread-ruv0ss` use #6, not #2. A checkout that still lists a deleted branch under `origin/` drops it with `git fetch --prune origin`. Local branches and worktrees are not touched by any of this.
 
+## 2026-12-08
+
+TJX approved the orchestrator's clean-up list ("Yes do it", list 6: nine branches whose work is all in `main`) and, when asked, answered "Can we sign in here": the browser of the Claude desktop app was already signed in to GitHub as TJX, so orch-github pressed the buttons there (step 6).
+
+**Check, 21:05 UTC:** `git fetch origin`; for each branch `git ls-remote origin` gave the head below, the same head as in the list TJX approved, and `git rev-list --count origin/main..<head>` printed 0. None had an open pull request, and none belonged to a thread at work.
+
+**Deletes, 21:05 to 21:10 UTC:** one at a time, each on its own filtered page at a 1600x900 viewport, where the page listed that one branch; the row read "Deleted" after the click. Afterwards `git ls-remote origin` listed none of the nine.
+
+| Branch | Head | Link |
+|---|---|---|
+| `claude/lavapipe-goldens` | `091386d1` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=lavapipe-goldens |
+| `claude/project-thread-191tnq` | `d0917c74` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=191tnq |
+| `claude/project-thread-23rvzt` | `e4e79670` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=23rvzt |
+| `claude/project-thread-ocd2bw` | `9e1a9f82` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=ocd2bw |
+| `claude/project-thread-r3hgxf` | `0e1d3b2e` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=r3hgxf |
+| `claude/project-thread-rck9qi` | `fbbd50af` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=rck9qi |
+| `claude/project-thread-2l495y` | `ee665f4d` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=2l495y |
+| `claude/project-thread-obs70c` | `5b1da719` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=obs70c |
+| `claude/project-thread-urfb8s` | `6b082365` | https://github.com/T-J-X/Forza-Revampled-Telemetry/branches/all?query=urfb8s |
+
+Each comes back with `git push origin <head>:refs/heads/<branch>` (see "Restoring a branch").
+
+**Kept on purpose:** the fourteen `backup/2026-11-29/*` branches. They are the snapshots of local worktrees that were deleted to free disk space, and each holds commits that exist nowhere else; their draft pull requests (#59 to #72) are closed. Two branches with no pull request also stay until TJX decides: `claude/cloud-cpu-region` (`57853f3c`, one asset-forge commit for the cloud lane, which closed on 2026-12-08) and `claude/prebuild-followup-batch-a` (`36df44d6`, one work-in-progress prebuild commit).
+
 ## 2026-11-28
 
 TJX found GitHub cluttered with the branches of finished threads and asked for a cleanup that breaks nothing. Until now nothing deleted a thread's branch after its merge.
