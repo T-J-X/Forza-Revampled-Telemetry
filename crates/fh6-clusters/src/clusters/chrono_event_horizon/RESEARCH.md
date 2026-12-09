@@ -385,3 +385,10 @@ These replace the rows of section 12 they name.
 - Bead on the 5: the lit-edge stem is 8 px on every board (was 14), clear of the 5's corner on board 04.
 - MPH and the logo zone: `#767676` (luminance 0.18, was 0.147).
 - The build: the body is the dash's own light (a blurred copy of the lit runs, or the bloom pyramid over them), and the knockout is a signed-distance mask round each numeral, as in 12.3. The disk plate (ComfyUI grain, then Blender) is asset work; the recipe `tools/asset-forge/src/recipes/chrono_event_horizon.rs` makes the grain candidates.
+
+### 12.5 Round 8 changes (orch-reviewers' round 7 re-check, `boards\r7_review_orch-reviewers\FINDINGS.md`)
+- The 5 moves 16 px away from the rim (8 px toward the centre line, 14 px down) on every board, with its knockout, so the lit-edge bead at 62.5% no longer meets it.
+- MPH and the logo zone are larger, not only brighter: font size × 1.5, `#8A8A8A`.
+- Board 04 (drift), answered without a change: the right side is the approaching side, but the disk is lit only up to the rpm (62.5%, the bead), so the right half past the bead is unlit by design and its median stays dark. The lit approaching runs between the 4 and the bead do carry the body.
+- The underside median stays mixed: the arcs are whiter (0.22 on the arcs); the space below them is black by the lensing geometry.
+- The passed pink 7/8 at 3.4–3.5:1 pass on the project manager's interim static-print basis (about 2.5:1), pending TJX's static print rule.
