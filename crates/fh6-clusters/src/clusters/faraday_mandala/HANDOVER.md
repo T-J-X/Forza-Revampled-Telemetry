@@ -914,6 +914,36 @@ The numbers below are those of the v15 panel's list (`## Third closing panel (v1
 | 53 | Hood fallback type under 17.7 px | Fixed. The hood view drops the scale, the legend and the response line. |
 | 14, 19, 28, 38, 44, 45, 54 TV6 | | Reported, as in the v15 panel's table. |
 
+## Frozen expectations (closing review v16, written 2026-12-09 at 14:45 UTC, before any v16 render existed)
+The answers below never edit these lines. A changed tolerance is logged with its reason before the re-check.
+
+**Rank order.** First the gear and the lit lamps. Then the speed, then the rpm digits, then the band and ring, then the metal. The labels, scale and legend come last. At the glance (960×540, sigma 1.5), lit build-up lamps are brighter than the band in state 04 and in sequence frames 20–29.
+
+**Inventory of fix round 6, with tolerances:**
+1. Speed: right-aligned, with the unit's right edge at x 595 ± 2 (cockpit-local). Digit cap 60 ± 2, unit cap 24 ± 1. The unit stays at least 6 px inside its window on both sides, and the digits do not move when the count changes from 2 to 3 digits.
+2. Rpm digits: equal to the packet's rpm to the unit at a steady pull (state 02 reads the exact rpm in the review key, ± 0). A 60 rpm bounce holds the last value.
+3. Band level: about 0.5 of cruise while lamps are lit, and 0.4 from the shift (probe the band's median luminance in states 02, 04 and 03; ratios 0.45–0.55 and 0.35–0.45 against 02, with the same rpm-zone colour taken into account).
+4. Ring contours: the lit arc's ends roll off over at least 2 px at 3x, not a 1 px step. A faint glow (the base, about 8% of the arc) lies round the whole ring, under the static cap.
+5. A "×1000" legend under the 0, inside the envelope, off the pods and at least 17.7 px cap.
+6. No numeral on a neck (no "7" in a box at the right neck).
+7. Pods: outer edges at x ±699 or less from the anchor. The right pod's edge is clear of the scrim feather in the cockpit composite.
+8. Upshift: contours visible on every frame from 42 to 50. No frame has the dish's lit share under half that of frame 41.
+9. Band: both ends are feathered, with no butt cap at 3x.
+10. Crown: the spun grain is concentric with the dish centre at 3x, with no straight brushing.
+11. Lip: the catch line's p99 is under 0.98 on the plate. No clipped white run.
+12. Opal etch: no cross or tone step through the dish centre. The etch can be named as a material at full frame, or it is reported.
+
+**Key frames.** The limiter is reached at frame 29 or 30. The strobe runs over frames 30–41: only the 11 lamps, at 10 Hz, 3 on and 3 off. The gear changes at frame 42. The shift is steady.
+
+**Levels.** Static p95 is at most 0.20. Off pixels outside the envelope plus 40 px: 0. Gear at least 7:1, speed at least 4.5:1, lit lamps at least 3:1 in all four states.
+
+**TJX's rejection patterns, each to be checked on a named crop:**
+- (a) nothing like the reference (the Faraday-wave photograph);
+- (b) faint textures that show only at 2x;
+- (c) one slab with blobs stuck on;
+- (d) flat modern widgets;
+- (e) murky or frosted glass (no glass on this dash: NOT ASSESSED).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
