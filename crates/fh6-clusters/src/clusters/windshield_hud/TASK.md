@@ -49,7 +49,7 @@ Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESE
 ### 6. Step 2: Penpot board
 On page `07 · WindshieldHud`, draw the 3840 × 2160 board with the raised-HUD guide at (1920, 1595): crown of 21 staves on its 16 px sag arc, horizon and rpm core, gear reticle, speed, ribbon with trail, stepped zones, stop bar and ego chevron, the pad, in the four states, plus the crown-closing and drift moments as motion notes. Show the pad over a bright sky and a night street. Check nothing falls below y +230. Write the page and board IDs into README.md; add the `Geom` zone table to `mod.rs`. Export to `D:\FH6\dashes\windshield_hud\boards\`.
 - Done when: the board has four states, the IDs are in README.md, and the exports are on D:.
-- Done: yes (2026-12-09: page 07 · WindshieldHud, boards R1_A to R1_E with ids in README.md, PNGs and SVGs on D: boards\R1; orch-reviewers review open)
+- Done: yes (2026-12-09: page 07 · WindshieldHud, boards R1_A to R1_E with ids in README.md, PNGs and SVGs on D: boards\R1; passed orch-reviewers at R3, D:/FH6/dashes/windshield_hud/boards/R3_review_orch-reviewers/FINDINGS.md)
 
 ### 7. Steps 3 and 4: ComfyUI and Blender
 Make the backdrop set (FH6 capture on the PC, ComfyUI stand-ins otherwise) and the two bespoke assets of item 4 through asset-forge on the cloud lane. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\windshield_hud\masters\`.
