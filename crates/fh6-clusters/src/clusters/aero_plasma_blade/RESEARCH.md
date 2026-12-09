@@ -323,3 +323,9 @@ Left (none needs more research before the board):
 8. The figure height equals the cap height was assumed (11.7); the build thread checks the glyph boxes once the kit lays out the text.
 
 The build thread can skip: everything in 11.6; the font-width check (11.7); the perspective decision and the step-length ratio (11.7, orthographic oblique chosen); the vortex core position source (11.7); the planform, strip, gear, speed, streamline and tick coordinates (11.8), which the board can be drawn from directly; the hood keyline list (11.8).
+
+### 11.9 Board round 2 (orch-reviewers' round 1 findings, 2026-12-09)
+- Daylight: a dark ogive-nosed fuselage (black 0.86 to 0.92) sits behind gear, speed and MPH, so they read on any sky.
+- Planform: ogee leading edges (y = 1550 + 366 t + 24 sin 2πt, t = half-span fraction), a smoked wing body with a depth gradient, a rim and three vortex-sheet streaks per side. The rpm segments, ticks and numerals sit on the new edge. The straight hairlines are gone, except the sideslip flow lines in the drift state.
+- MPH 38 px bold at `#7B7B7B`, beside the speed. Redline spirals moved 42 px inboard, inside x 1040 to 2800. Crown pods are rounded lozenges.
+- Still open: the pods and discharge are painted (the build gives them real emitters). Exports `r2_*.png`.
