@@ -13,12 +13,12 @@ Rule: from 2026-12-01 the dash's own thread (`Build AmgOneF1 dash`) keeps this f
 
 The project manager's instruction: the plate recipes go to the Hypercar orchestrator and run on the PC's card before this thread resumes; the thread then goes straight to the boards, the code and the re-render. Numbers in brackets are the second panel's findings (`HANDOVER.md`, "Second panel"); seat answers with the evidence images are in `D:\FH6\dashes\amg_one_f1\review\panel_v6\`. Recipe: `tools/asset-forge/src/recipes/amg_one_f1.rs` (line numbers at `4c047e81`). Module: `crates/fh6-clusters/src/clusters/amg_one_f1/mod.rs`.
 
-### TJX on the shift row (2026-12-09), first in this plan
-TJX, on the v6 render: "the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." The 12 round lenses read as a row of buttons under the screen: fat discs in a lavender blue, outside the glass, in a different language from the screen's thin glowing lines, and a second rev indicator beside the screen's own rail. This replaces the lens row as built, so plate items A1 and the lens parts of A5 and B1 wait for TJX's pick of a direction, sketched for TJX the same day:
-- A, a light pipe: one thin slot cut into the carbon bar fills inward from both ends and closes in the middle at the shift point.
-- B, the red edges run on (the thread's recommendation): the screen's red road edges carry on out of its lower corners along the bar and meet in the centre at the shift point.
-- C, into the screen: the bar becomes plain carbon, and the screen's top rev rail becomes the shift light.
-Whichever is picked: board first (all four states), then the plate, then the code; the strip stays at or under 42 px tall for the flash audit, the shift symbol keeps its 40 px rule where it applies, and RESEARCH.md logs the departure from the real yoke's 12 LEDs with TJX's words.
+### TJX on the rev rail (2026-12-09), first in this plan
+TJX, on the v6 render: "the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." TJX then boxed the part meant: the top rev rail with its tick dots and the READY, 1 to 8 scale (not the LED row in the bar). The rail is a flat ruler across the top of the screen, while everything else follows the road's perspective (the red edges, the blue horizon, the grid). Three directions were sketched for TJX the same day:
+- A, the road is the tach (the thread's recommendation): the thick red edges fill from the near corners toward the horizon as revs rise and meet at the vanishing point at the limiter; the top rail goes.
+- B, a sky arc: the rail bends into a thick ribbon over the gear, parallel to the horizon, with the 1 to 8 scale set along it.
+- C, the horizon is the rev bar: the blue horizon fills outward from the centre and turns red at both ends at the limiter.
+Whichever is picked: board first (all four states), then the code; it replaces B2 (rev fill under the red block) and touches B3 (red at idle); the rev graphic keeps 3:1 at the blur gate, the limiter flash stays inside the flash audit, and RESEARCH.md logs the departure from the real screen's rail with TJX's words. The LED row stays as it is in this plan unless TJX says otherwise.
 
 ### A. Plates (wheel bar, three key azimuths; local card through `gpu-lock`, never the cloud lane)
 Build: `asset-forge --masters amg_one_f1 build --set amg_one_f1`, then `git checkout -- assets/ASSETS.md assets/assets.json assets/contact-sheet.html assets/forge.lock.json`. The plate covers x −660..660, y 126..240 round the cockpit anchor at 1 px per px; every covered pixel stays at or under 0.20 (the soft knee) and the bar's p95 near 0.15.
