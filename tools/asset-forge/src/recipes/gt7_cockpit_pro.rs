@@ -68,6 +68,16 @@ const RIM_W: f32 = 14.0;
 const RIM_HALF_DEG: f32 = 33.9;
 const RIM_H: f32 = 5.0;
 const RIM_BEVEL: f32 = 2.0;
+/// The lip's steel, half of plain steel's reflectance and rougher than the stock brush: the
+/// G-swing keys (-160 and -110) caught a plain-steel lip at 0.4 to 0.8 luminance, a static arc
+/// over the 0.20 cap in a held corner (asset check 2, A10).
+const RIM_STEEL: [f32; 3] = [0.336, 0.317, 0.292];
+const RIM_ROUGH: f32 = 0.5;
+/// The brush's anisotropy. Measured lip-top luminance (median / p95, keys -135, -160, -110):
+/// stock steel, rough 0.3, aniso 0.85: about 0.12/0.17, 0.38/0.48, 0.40 p95 (asset check 2);
+/// these colours, rough 0.5, aniso 0.85: 0.09/0.14, 0.33/0.47, 0.08/0.12; aniso 0.3: 0.21/0.28,
+/// 0.24/0.38, 0.18/0.23. Still over the 0.20 cap: handed to Tools · Blender (2026-12-09).
+const RIM_ANISO: f32 = 0.3;
 
 
 /// The steering rail (board: 400 x 2 at (520, 23)): half length, centre y, height.
@@ -224,7 +234,7 @@ fn plate() -> Scene {
         0.0,
         RIM_H,
         RIM_BEVEL,
-        mat::brushed(metal::STEEL).named("gt_brushed_steel_rim"),
+        mat::brushed(RIM_STEEL).rough(RIM_ROUGH).set("aniso", RIM_ANISO).named("gt_brushed_steel_rim"),
     ));
     for i in 0..TICKS {
         s.add(Part::extrude(
