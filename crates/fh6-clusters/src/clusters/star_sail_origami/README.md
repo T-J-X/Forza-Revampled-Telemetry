@@ -36,3 +36,8 @@ Round 2 (2026-12-09, from the R1 findings of orch-reviewers), same page, from y 
 - Cockpit: `R2_A_idle_folded` `1333e8eb-f022-8056-8009-114861473ffd`, `R2_B_corner_parallax` `1333e8eb-f022-8056-8009-114861e1003c`, `R2_C_shift_glint` `1333e8eb-f022-8056-8009-1148625c20ee`, `R2_D_limiter_lock` `1333e8eb-f022-8056-8009-114862c88e72`, `R2_B_rest` `1333e8eb-f022-8056-8009-1148633d2dc6`.
 - Hood: `R2H_A_idle_folded` `1333e8eb-f022-8056-8009-114863bd3525`, `R2H_B_corner_parallax` `1333e8eb-f022-8056-8009-11486423d709`, `R2H_C_shift_glint` `1333e8eb-f022-8056-8009-114864a6d4b2`, `R2H_D_limiter_lock` `1333e8eb-f022-8056-8009-1148651308fb`, `R2H_B_rest` `1333e8eb-f022-8056-8009-11486581f1c2`.
 - Files: `D:\FH6\dashes\star_sail_origami\boards\R2\`, with the full 4K frames in `frames\`.
+
+Round 2.1 (2026-12-09), same page, from y 4400. It answers the R2 lens findings: the sail inside the lens is clipped to the full capsule outline and warped radially in five bands (1.02× at the rim up to 1.18× in the middle), with a Fresnel rim (static p95 under 0.20).
+- Cockpit: R2_1_A `75ca64ea-6610-80dd-8009-114c0c285cf9`, R2_1_B `…114c0c826ca2`, R2_1_C `…114c0cda474d`, R2_1_D `…114c0d34dfca`, R2_1_B_rest `…114c0d90dde8`.
+- Hood: R2_1H_A `…114c0df3a80e`, R2_1H_B `…114c0e5e1211`, R2_1H_C `…114c0ebf2551`, R2_1H_D `…114c0f191a72`, R2_1H_B_rest `…114c0f737cb4`.
+- Files: `D:\FH6\dashes\star_sail_origami\boards\R2_1\` (with `frames\`).
