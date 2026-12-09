@@ -351,3 +351,4 @@ Method: the glyph outlines of `SairaCondensed-ExtraBold.ttf` (800) and `-Bold.tt
 - Scope: both traces always drawn, steer dashed white and car solid cyan, with a two-line legend.
 - Pedal marks 11 px. The braking barrier rims sit behind the cells.
 - Open: painted optics (build), `flash` on a sequence, separation from NeuralCyberSynapse. Exports `r2_*.png`.
+- Round 3: the STEER / CAR legend is 32 px bold (`r3_02`, `r3_04`).

@@ -354,3 +354,8 @@ Lowest ink at y 210 plus descenders, highest at −318: inside −320 to 240.
 - D-shaped toroidal-field coils: https://www.osti.gov/biblio/6703419 ; ITER TF coils: https://iter.org/node/15574
 - WHAM: https://news.wisc.edu/first-plasma-marks-major-milestone-in-uw-madison-fusion-energy-research/ ; APS DPP 2024: https://meetings-archive.aps.org/dpp/2024/zi03/1/
 - New reference files (Commons): `Gas_Dynamic_Trap_Overhead.jpg`, `Basic_Magnetic_Mirror.jpg`, `Q-cumber_magnetic_mirror_in_1955.jpg`, `A_picture_of_the_2XII_Magnetic_Bottle.jpg`, `The_Z_Machine_(8056998596).jpg`, `Joint_European_Torus_ICRF_discharge_and_magnetic_flux.jpg`, `A_non-planar_coil_from_the_Wendelstein_7-X_stellarator.jpg`, `Wendelstein_7-X_schematic_view_of_magnets_system.jpg`; licences and hashes in `D:\FH6\dashes\solaris_warp_core\references\SOURCES.md`
+
+### Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Coils: banded titanium gradient strokes, capped below the static limit; the front halves 1.15 × wider. The real ring is still a Blender `brushed_titanium` render (build).
+- NM and HP: full white, 34 px, weight 600. MPH 36 px bold and the model readout at `#7B7B7B`.
+- Open: `flash` on a sequence at redline. Exports `r3_*.png`.
