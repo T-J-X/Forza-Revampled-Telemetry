@@ -36,7 +36,9 @@ The 3840 × 2160 exports and the 1:1 envelope crops are in `D:\FH6\dashes\chrono
 
 **Round 5 (current), 2026-12-08:** page `07 · ChronoEventHorizon r5` `75ca64ea-6610-80dd-8009-10e63da64bec`; boards 01 `75ca64ea-6610-80dd-8009-10e6a0cfc65a`, 02 `75ca64ea-6610-80dd-8009-10e63de09ee4`, 03 `75ca64ea-6610-80dd-8009-10e6a53be50e`, 04 `75ca64ea-6610-80dd-8009-10e6ad955ac9`, 05 (86% of shift) `75ca64ea-6610-80dd-8009-10e6b708dc1f`, 06 (95%) `75ca64ea-6610-80dd-8009-10e6c08fb62a`. Exports `D:\FH6\dashes\chrono_event_horizon\boards\r5_*.png`. Decisions in `RESEARCH.md` §12, §12.1, §12.2.
 
-**Round 8 (current), 2026-12-09:** the same boards edited again (page `07 · ChronoEventHorizon r8`, names `Chrono r8 · …`, same ids); exports `r8_*.png`; decisions §12.5.
+**Round 9 (current), 2026-12-09:** labels to the static cap (page `07 · ChronoEventHorizon r9`, same ids); exports `r9_*.png`; §12.6.
+
+**Round 8, 2026-12-09:** exports `r8_*.png`; §12.5.
 
 **Round 7, 2026-12-08:** the round 6 boards edited in place (page then `07 · ChronoEventHorizon r7`, same ids); exports `D:FH6dashesrono_event_horizonboards7_*.png`, sheet `r7_sheet_cockpit_envelope_1x.png`; decisions `RESEARCH.md` §12.4. Round 6 exports stay in `r6_*.png`.
 

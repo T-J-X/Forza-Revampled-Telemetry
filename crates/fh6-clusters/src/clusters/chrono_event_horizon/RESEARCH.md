@@ -392,3 +392,7 @@ These replace the rows of section 12 they name.
 - Board 04 (drift), answered without a change: the right side is the approaching side, but the disk is lit only up to the rpm (62.5%, the bead), so the right half past the bead is unlit by design and its median stays dark. The lit approaching runs between the 4 and the bead do carry the body.
 - The underside median stays mixed: the arcs are whiter (0.22 on the arcs); the space below them is black by the lensing geometry.
 - The passed pink 7/8 at 3.4–3.5:1 pass on the project manager's interim static-print basis (about 2.5:1), pending TJX's static print rule.
+
+### 12.6 Round 9 (orch-reviewers' round 8 re-check: 4, 2 and 3 yes)
+- MPH and the logo zone: `#7B7B7B` (luminance 0.198, under the 0.20 static cap), weight 600, size kept at 1.5x. Round 8 measured 2.6:1 and 3.0:1 at the gate at `#8A8A8A`.
+- Open for TJX: the static print rule for the passed shift-colour 7/8 (round 8: s02 7 at 2.2:1, 8 at 2.7:1; s03 8 at 1.4:1).
