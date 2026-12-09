@@ -93,3 +93,7 @@ Boards v14.1 first, then the plate (crown, pods, a cross-grain softbox on the sp
 - Done when: every confirmed item of `## Review panel` is fixed or reported with its reason, and the new panel reports no hardware or material gap as not fixed.
 - Progress 2026-12-08: boards v14.1 in Penpot; recipe, `hardware.rs`, `mod.rs`, `physics.rs` and `tests.rs` edited; RESEARCH (F1, F2, F5, F7, σ, R11 rows, §6 items 9, 12 to 17), README and the matrix row corrected; build queued.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
