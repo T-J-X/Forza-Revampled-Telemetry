@@ -21,12 +21,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Step 1: check and extend the pre-research
 Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Open photos 1 to 3 and confirm the descriptions and the white-cored, violet-fringed arc colour; take the erection time, the efficiency formula and the 1.2/50 µs shape from Kuffel, Zaengl and Kuffel (DGM10); add the five-golden notes and confirm the sibling check (`RattrapanteSector` also checks upshifts against the shift rpm).
 - Done when: `RESEARCH.md` has the confirmed benchmark, the textbook values, the golden notes and the sibling check with sources.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 2. Step 1b: reuse gate
 KPR1 to KPR5 in `RESEARCH.md`: `chrome_matcap`, `chrome_fresnel`, `polished_steel_matcap`, `ShiftLights`, `TabularSpeed`, `HeroGear`, `VirtualLight`. Send the four LIBRARY GAP lines to the coordinator.
 - Done when: the inventory is recorded.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 3. Step 2: Penpot board
 Create `07 · ArcLadderCascade`: the twelve stages in a 220° horseshoe of radius 260 over the gear, each two 1 px plates with a ball gap; the gear electrode with its sphere rim (Saira Condensed 800, cap 210) and 90 px clearance; the straight 36 px 15-pod crown strip; speed (Saira Condensed 700, cap 100) right of the foot; the shift log as twelve unglowing impulse marks against one horizontal shift line. Four states and motion notes for the cascade, the recharge and the limiter corona. Decide RESEARCH.md §9: trigger-first order with stage 1 at the top (G2 recommended), linear or squared time map, arc colour. Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\arc_ladder_cascade\boards\`.

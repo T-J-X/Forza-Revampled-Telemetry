@@ -20,17 +20,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Fetch the 12 references of RESEARCH.md §2 to `D:\FH6\dashes\chrono_event_horizon\references\`; read the James et al. §4 figures and confirm that a/M = 0.6 barely changes the silhouette at this inclination; check the redshift form against Luminet 1979, the ISCO efficiency 0.0572, the Page-Thorne flux profile and D = 16.8 Mpc against primary sources; cite a review before using any ringdown constant; record the five-golden notes and the `GeodesicWell` sibling check.
 - Done when: every "unconfirmed" in RESEARCH.md is settled or carried with a reason.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 2. Run the reuse gate (step 1b)
 KPR1 to KPR5 in RESEARCH.md: the kit texture, the D: `prebuild-worktree` maps (lensing LUT, Keplerian shear flow, black chrome ring swatch) and whether they match the LIBRARY GAP lines, the kit and `common/` parts of SKILLS.md.
 - Done when: the KPR answers are in RESEARCH.md and each D: map is accepted or rejected with a reason.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: KPR answers in RESEARCH.md 11.5; texture and LUT rejected, flow map kept as reference)
 
 ### 3. Draw the Penpot board (step 2)
 Page `07 · ChronoEventHorizon`: settle RESEARCH.md §9 items 1 to 5 (78° at 1100 × 220 or 80° at 1100 × 190; the broad arch plus the n = 1 ring; the hole's centre or the arch cap so the strip stays inside the 320 px above the anchor; the lensing pass height; the gear against the near-side band), the four states, m = 0.8 / 1.0 / 1.15, the Einstein-ring closure, the plunge, the funnel at rank 4.
 - Done when: the page exists with four states and both signature moments, and its IDs are in README.md.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: round 6 page 07 · ChronoEventHorizon r6; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
 
 ### 4. ComfyUI and Blender assets (steps 3 and 4)
 Vet `accretion_shear_filaments` at 1:1 (KPR8); add its Keplerian flow map or advect per annulus in code; make the bespoke Blender asset the board calls for. Nothing baked draws the figure.
