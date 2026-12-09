@@ -27,7 +27,7 @@ Open (2026-12-09): the sibling check against AmgMbuxClassic and LiquidGlass is n
 Walk `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `OpticalGlass`, the springs, `Hysteresis`, `PathRibbon`, `TabularSpeed`, `HeroGear`, `ShiftLights`, `GBall`, `VirtualLight`, `logo_zone`, the `liquid_glass` studio plate (seed 77203) and the blue-noise tile.
 - Done when: the KPR1 to KPR5 answers are in RESEARCH.md.
 - Done: no
-Open (2026-12-09): RESEARCH.md section 10.4 answers KPR1, KPR2, KPR3 and KPR5, but KPR4 (asset recipe) is NOT ASSESSED because no recipe exists yet.
+Open (2026-12-09): KPR1 to KPR5 are now all answered in RESEARCH.md section 10.4 (KPR4 on 2026-12-09, after the recipe).
 
 ### 3. Draw the Penpot board (step 2)
 Page `07 · CarplayIsland`: the three depths (dials Ø400 at (±390, −10); pane 440 × 300 at (0, −40); widgets 200 × 110 at (±110, +175); island 40 px tall at y −290 over ten seats spanning 760 px), the island at rest (200 px pill), mid-stretch and full (800 px), the four states, the motion notes, the drop-and-replace ideas of RESEARCH.md §5 and the answer to §9 Q1. Check the envelope, 4-digit power and a square emblem in the logo zone.
