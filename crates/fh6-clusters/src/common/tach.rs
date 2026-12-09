@@ -23,8 +23,6 @@ pub const BAR_SEGMENTS: u32 = 45;
 /// Gap between Race Dash rev-bar segments in local px (COMPONENTS.md §3).
 pub const BAR_GAP: f32 = 5.0;
 
-/// Limiter cue off-hysteresis in rpm (tokens `colorRoles.revStages`: 120 rpm off-hysteresis).
-const LIMITER_OFF_HYSTERESIS_RPM: f32 = 120.0;
 /// The `ShiftHold` cue holds the shift colour at this strength (Modern Digital limiter: 85%).
 const SHIFT_HOLD_STRENGTH: f32 = 0.85;
 /// Race Dash: lit rev segments below the stage thresholds are 72% of `primary`.
@@ -140,6 +138,8 @@ struct FillModel {
     limiter_on: bool,
     max_rpm: f32,
     shift_ratio: f32,
+    /// The cue's off-hysteresis under the shift rpm (tokens `revStages.hysteresisRpm`, 120).
+    hysteresis_rpm: f32,
 }
 
 /// `value` held within the span from `from` to `target` (either order).
@@ -158,10 +158,15 @@ impl FillModel {
             limiter_on: false,
             max_rpm: 0.0,
             shift_ratio: tokens.rev_stages.shift_pct.clamp(0.5, 1.0),
+            hysteresis_rpm: tokens.rev_stages.hysteresis_rpm,
         }
     }
 
-    fn update(&mut self, sig: &Signals, dt: f32) {
+    /// Advances. With `split` false (today's behaviour) the limiter cue comes on at the shift
+    /// rpm and goes off `hysteresis_rpm` under it; with `split` true (rev-limiter spec S2,
+    /// opt-in) it follows [`Signals::on_limiter`] only, so the shift point shows as the fill's
+    /// own shift stage and the cue marks the limiter.
+    fn update(&mut self, sig: &Signals, dt: f32, split: bool) {
         let max_rpm = finite(sig.max_rpm).max(0.0);
         self.max_rpm = max_rpm;
         if max_rpm >= 1.0 && sig.shift_rpm >= 1.0 {
@@ -175,10 +180,12 @@ impl FillModel {
         };
         self.level.update_tracking(self.target, rate, dt);
         self.shown = approach(self.shown, self.level.value(), self.target);
-        if sig.shift_rpm >= 1.0 {
+        if split {
+            self.limiter_on = sig.on_limiter;
+        } else if sig.shift_rpm >= 1.0 {
             if sig.shift_fraction >= 1.0 {
                 self.limiter_on = true;
-            } else if sig.rpm < sig.shift_rpm - LIMITER_OFF_HYSTERESIS_RPM {
+            } else if sig.rpm < sig.shift_rpm - self.hysteresis_rpm {
                 self.limiter_on = false;
             }
         } else {
@@ -306,7 +313,13 @@ impl TachArc {
 
     /// Advances with this frame's signals (`rpm_fraction`, `rpm_rate`, `shift_fraction`).
     pub fn update(&mut self, sig: &Signals, dt: f32) {
-        self.fill.update(sig, dt);
+        self.fill.update(sig, dt, false);
+    }
+
+    /// Advances with the shift and the limiter split (rev-limiter spec S2, opt-in): the
+    /// limiter cue follows [`Signals::on_limiter`] instead of the shift point.
+    pub fn update_split(&mut self, sig: &Signals, dt: f32) {
+        self.fill.update(sig, dt, true);
     }
 
     /// Sets the virtual light direction (`common::VirtualLight::angle`) for the track rim.
@@ -634,7 +647,17 @@ impl TachBar {
 
     /// Advances with this frame's signals (`rpm_fraction`, `rpm_rate`, `shift_fraction`).
     pub fn update(&mut self, sig: &Signals, dt: f32) {
-        self.fill.update(sig, dt);
+        self.advance(sig, dt, false);
+    }
+
+    /// Advances with the shift and the limiter split (rev-limiter spec S2, opt-in): the
+    /// limiter cue follows [`Signals::on_limiter`] instead of the shift point.
+    pub fn update_split(&mut self, sig: &Signals, dt: f32) {
+        self.advance(sig, dt, true);
+    }
+
+    fn advance(&mut self, sig: &Signals, dt: f32, split: bool) {
+        self.fill.update(sig, dt, split);
         let fraction = self.fill.fraction();
         let count = self.count;
         if let Some(peak) = &mut self.peak {
@@ -902,7 +925,13 @@ impl TachChevron {
 
     /// Advances with this frame's signals (`rpm_fraction`, `rpm_rate`, `shift_fraction`).
     pub fn update(&mut self, sig: &Signals, dt: f32) {
-        self.fill.update(sig, dt);
+        self.fill.update(sig, dt, false);
+    }
+
+    /// Advances with the shift and the limiter split (rev-limiter spec S2, opt-in): the
+    /// limiter cue follows [`Signals::on_limiter`] instead of the shift point.
+    pub fn update_split(&mut self, sig: &Signals, dt: f32) {
+        self.fill.update(sig, dt, true);
     }
 
     /// Number of segments.
@@ -1083,7 +1112,7 @@ mod tests {
     fn settle_fill(tokens: &Tokens, rpm: f32, frames: u32) -> FillModel {
         let mut f = FillModel::new(tokens);
         for _ in 0..frames {
-            f.update(&sig(tokens, rpm), DT);
+            f.update(&sig(tokens, rpm), DT, false);
         }
         f
     }
@@ -1115,7 +1144,7 @@ mod tests {
                 rpm_rate: rate,
                 ..sig(&t, rpm)
             };
-            f.update(&s, DT);
+            f.update(&s, DT, false);
         }
         let lag = (s.rpm_fraction - f.fraction()).abs();
         let one_frame = rate * DT / LIMITER;
@@ -1130,13 +1159,55 @@ mod tests {
         assert!(f.limiter() > 0.99, "on at the shift rpm: {}", f.limiter());
         // Bouncing just under the shift rpm keeps it on.
         for _ in 0..30 {
-            f.update(&sig(&t, shift - 60.0), DT);
+            f.update(&sig(&t, shift - 60.0), DT, false);
         }
         assert!(f.limiter() > 0.99, "held within 120 rpm: {}", f.limiter());
         for _ in 0..30 {
-            f.update(&sig(&t, shift - 400.0), DT);
+            f.update(&sig(&t, shift - 400.0), DT, false);
         }
         assert!(f.limiter() < 0.01, "off below the hysteresis: {}", f.limiter());
+    }
+
+    #[test]
+    fn split_cue_follows_the_limiter_not_the_shift_point() {
+        // Spec S2 (opt-in): between the shift point and the limiter the cue stays off for 2 s;
+        // it comes on with `on_limiter` and leaves with it.
+        let t = Tokens::default();
+        let shift = LIMITER * t.rev_stages.shift_pct;
+        let mut f = FillModel::new(&t);
+        for _ in 0..120 {
+            f.update(&sig(&t, shift + 60.0), DT, true);
+            assert_eq!(f.limiter(), 0.0, "no limiter look at the shift point");
+        }
+        for _ in 0..30 {
+            let s = Signals {
+                on_limiter: true,
+                ..sig(&t, 8680.0)
+            };
+            f.update(&s, DT, true);
+        }
+        assert!(f.limiter() > 0.99, "on the limiter: {}", f.limiter());
+        for _ in 0..30 {
+            f.update(&sig(&t, shift + 60.0), DT, true);
+        }
+        assert!(f.limiter() < 0.01, "off once the limiter is left: {}", f.limiter());
+        // The public tachs take the same path.
+        let mut arc = TachArc::new(&t);
+        let mut bar = TachBar::new(&t);
+        let mut chev = TachChevron::new(&t);
+        for _ in 0..60 {
+            let s = sig(&t, shift + 60.0);
+            arc.update_split(&s, DT);
+            bar.update_split(&s, DT);
+            chev.update_split(&s, DT);
+        }
+        assert_eq!((arc.limiter(), bar.limiter(), chev.limiter()), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn the_cue_hysteresis_is_the_tokens_value() {
+        let t = Tokens::default();
+        assert_eq!(FillModel::new(&t).hysteresis_rpm, 120.0);
     }
 
     #[test]
@@ -1144,7 +1215,7 @@ mod tests {
         let t = Tokens::default();
         let shift = LIMITER * t.rev_stages.shift_pct;
         let mut f = settle_fill(&t, 5000.0, 30);
-        f.update(&sig(&t, shift + 100.0), DT);
+        f.update(&sig(&t, shift + 100.0), DT, false);
         let first = f.limiter();
         assert!(first > 0.0 && first < 0.9, "one frame in: {first}");
         assert!(f.animating());
@@ -1397,6 +1468,7 @@ mod tests {
                     ..sig(tokens, rpm)
                 },
                 DT,
+                false,
             );
             self.fill.fraction()
         }
@@ -1514,11 +1586,11 @@ mod tests {
         let t = Tokens::default();
         let mut f = FillModel::new(&t);
         assert_eq!(f.thousands(), 0, "no scale before telemetry");
-        f.update(&sig(&t, 1000.0), DT);
+        f.update(&sig(&t, 1000.0), DT, false);
         assert_eq!(f.thousands(), 8);
         let mut s = sig(&t, 1000.0);
         s.max_rpm = 1.0e9;
-        f.update(&s, DT);
+        f.update(&s, DT, false);
         assert_eq!(f.thousands(), MAX_THOUSANDS);
     }
 }

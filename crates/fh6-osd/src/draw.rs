@@ -1420,10 +1420,13 @@ fn carousel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cy: f32, counte
         p.stroke(&Shape::round_rect(rect, 18.0), ink.hair(), Stroke::rim_px(1.0));
     }
     let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
-    let all = ClusterTheme::all();
-    let idx = all.iter().position(|t| *t == theme).unwrap_or(0) + 1;
+    // Out of the shipped dashes the carousel offers; a saved dash that has not shipped has no place.
+    let (place, shipped) = model::carousel_place(theme);
     let mut l = Line::new();
-    let _ = write!(l, "{idx} / {}", all.len());
+    let _ = match place {
+        Some(i) => write!(l, "{i} / {shipped}"),
+        None => write!(l, "\u{2013} / {shipped}"),
+    };
     let paint = if focused { ink.ink() } else { ink.muted() };
     p.text(
         counter_at,
