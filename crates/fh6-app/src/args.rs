@@ -79,6 +79,10 @@ impl Default for AppArgs {
 
 /// What the command line asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "parsed once at start and matched at once; boxing the options would buy nothing"
+)]
 pub enum Command {
     /// Run the overlay.
     Run(AppArgs),
