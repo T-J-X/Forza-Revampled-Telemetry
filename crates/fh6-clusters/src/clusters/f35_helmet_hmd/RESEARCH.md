@@ -332,3 +332,9 @@ It still owns: the direction check, the Penpot board from 11.2, the per-frame mo
 4. The signs of β and the pitch, roll and yaw offsets need one real-game capture.
 5. The bank scale: real, but it adds strokes; keep it shy or drop it in the hood view.
 6. Whether the `20` above the real speed box and the `279` heading value should be mirrored by anything (Our reading: no, their meaning is not public).
+
+### 11.6 Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Static parts to the 0.20 cap: the speed and rpm boxes and the gear brackets (except at redline, where the closed brackets are the live shift cue) at stroke opacity 0.52 of `#66FF4D` (about 0.18); the heading-scale ticks and baseline at 0.40; the static labels (MPH, the shift target, the session max G) at 0.52. The boxes lose their glow. The numerals stay at full strength.
+- Live readouts at the gate: the G readout and the lap clock at full strength and 1.25 × size.
+- Redline: the SHIFT cue sits between the closed gear box and the +5 rungs (no overlap). Hood: the G readout moves down 22 px, clear of MPH.
+- Not changed: the flat green and the boxed-numeral grammar (orch-reviewers: the boxed numerals are this dash's own move; the green waits on TJX, `#3CFF7A` or the board's `#66FF4D`).

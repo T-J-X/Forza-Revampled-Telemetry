@@ -21,7 +21,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster F35HelmetHmd --stat
 `preview-export --cluster` writes `mockups/F35HelmetHmd/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board (ahead of the build thread, orch-sci-fi, 2026-12-01)
-Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · F35HelmetHmd`, round 2, drawn from `RESEARCH.md` §11.2 (the measured real HMD page):
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · F35HelmetHmd`, round 3 (2026-12-09: the round 2 boards edited in place, same ids; exports `r3_*.png`; orch-reviewers round 2 findings in `boards2_review_orch-reviewers`), drawn from `RESEARCH.md` §11.2 (the measured real HMD page):
 
 | Board | ID |
 |---|---|
