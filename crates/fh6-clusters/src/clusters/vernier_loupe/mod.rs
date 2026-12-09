@@ -166,9 +166,14 @@ const G_PITCH: f32 = 20.0;
 const SLIP_RING_GAP: f32 = 4.0;
 /// Smallest cap height of a label (px).
 const MIN_CAP: f32 = 22.0;
-/// The speed's unit, as a share of the speed's cap (orch-reviewers' spot check: 15% larger than
-/// the board's 0.35 so the static print reads 2.5:1 at a glance).
-const UNIT_SHARE: f32 = 0.40;
+/// The speed's unit, as a share of the speed's cap, set in the gear's bold condensed face
+/// (orch-reviewers' spot check: at 0.40 in Titillium the static print read 2.1:1 at a glance,
+/// the strokes too thin to survive the blur at the static cap; bold condensed at 0.52 keeps
+/// the width and thickens the strokes).
+const UNIT_SHARE: f32 = 0.52;
+/// The mph tape's majors (every 10 mph): length and width (px at the cockpit's scale).
+const MAJOR_LEN: f32 = 22.0;
+const MAJOR_W: f32 = 5.0;
 /// Share of the shift colour's light the pods keep at the bottom of the reduced-flash breath
 /// (the strobe's dark phase is fully dark).
 const STROBE_FLOOR: f32 = 0.2;
@@ -1239,7 +1244,7 @@ impl VernierLoupe {
         let slab = g.speed_rect();
         let h = slab.height();
         let sc = vec2(slab.center().x, slab.center().y - 0.12 * h);
-        let unit = TextStyle::new(self.faces.label, (g.speed_cap * UNIT_SHARE).max(MIN_CAP))
+        let unit = TextStyle::new(self.faces.gear, (g.speed_cap * UNIT_SHARE).max(MIN_CAP))
             .paint(static_ink)
             .tracking(self.tracking)
             .align(Align::Left, VAlign::Baseline);
@@ -1262,6 +1267,8 @@ impl VernierLoupe {
             &unit,
         );
         // The mph tape: a tick every mph (every other one drawn), longer at 5, longest at 10.
+        // The majors are as wide and tall as the flat allows at the static cap, so they hold
+        // up at a glance (a 3 px tick blurred to 0.03).
         let r = g.speed_r;
         let tape_y = slab.max.y - MPH_TAPE_UP * h;
         let step = MPH_DIV * r;
@@ -1286,7 +1293,7 @@ impl VernierLoupe {
                 continue;
             }
             let (len, w, ink) = if v % 10 == 0 {
-                (18.0, 3.0, static_ink)
+                (MAJOR_LEN, MAJOR_W, static_ink)
             } else if v % 5 == 0 {
                 (10.0, 2.0, medium)
             } else if v % 2 == 0 {

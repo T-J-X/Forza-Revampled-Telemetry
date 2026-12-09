@@ -243,10 +243,14 @@ fn the_speed_sits_on_the_slab_flat_top() {
         let index_bottom = tape_y + 4.0 * k;
         assert!(index_bottom <= flat_half, "index {index_bottom} past {flat_half}");
         assert!(index_top - digits_bottom >= 6.0, "digits and index");
-        // Three tabular cells (about 0.89 cap each), the gap and the unit (three capitals about
-        // 0.65 of its cap each).
+        assert!(
+            tape_y - MAJOR_LEN * k - digits_bottom >= 6.0,
+            "digits and the tape's majors"
+        );
+        // Three tabular cells (about 0.89 cap each), the gap and the unit (three bold condensed
+        // capitals with the label tracking, at most 0.75 of its cap each).
         let unit_cap = (g.speed_cap * UNIT_SHARE).max(MIN_CAP);
-        let text = 3.0 * 0.89 * g.speed_cap + 0.12 * g.speed_cap + 3.0 * 0.65 * unit_cap;
+        let text = 3.0 * 0.89 * g.speed_cap + 0.12 * g.speed_cap + 3.0 * 0.75 * unit_cap;
         let flat_w = SLAB_W * g.speed_r - 2.0 * h * SLAB_BEVEL;
         assert!(text <= flat_w, "{text} px on a flat of {flat_w}");
     }
