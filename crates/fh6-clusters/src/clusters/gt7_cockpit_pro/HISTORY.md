@@ -52,3 +52,15 @@ The Project Lead relayed TJX's "everything stop" at about 09:40 UTC, and the wor
   - `ShiftLights::update_split` is not used because it drives the shared pod strip, and this dash has GT7's arch, not pods.
 - Colour: the shift and limiter states keep GT7's red (`warning`) and do not use `palette.shift_lamp()`. On Modern Digital `shift_lamp` is the family's lavender `#978DFC`, which GT7's strip never shows (the golden rule: GT7's own device). S5 is met by its second clause: the shift state lifts its cores toward ink (0.9), so the shift frame is the brightest the arch shows (RL11).
 - Research: GT7's strip radius is 3,674.7 px for chord 803 and sagitta 22. The first pass wrote 3,711, an arithmetic slip; RESEARCH.md, AGENTS.md and the test are corrected.
+
+### 2026-12-09 · First full render, GPU fix, rim lip handed to Tools · Blender
+- **First `preview-export`:** the shift and limiter states measured 0.524 and 0.630 ms, over the 0.5 ms budget. A `TickRing` is bounded by the square around its whole circle (r ≈ 1,100 px), so each lit ring shaded most of the frame. Each LED is now its own butt-capped line (`Arch::lens`), live and in the fallback. Result: 0.147 to 0.341 ms per state, sequence p50 0.242 ms and p99 0.337 ms (`42d2cfbc`).
+- **Flash audit, held sequence:**
+  - The limiter hold (45–71) flashes at exactly 10 Hz (3 on / 3 off), 32 px tall against the 42 px limit; the worst 10° field holds 7,366 of 21,526 px².
+  - The shift hold (12–41) shows only digit changes.
+  - The tile is steady through both holds; frame 72 is the hand-off flash.
+- **Rim lip:**
+  - The asset check sent plate v2 back (A10): the lip read 0.38–0.81 in keys -160 and -110, against the 0.20 cap.
+  - The rig is Gt7HoodPro's band rig, with no over-powered light in it.
+  - Three material trials, measured by a scratch probe (`D:\FH6\dashes\gt7_cockpit_pro\tools\probe_lip.py`), all stayed over the cap in key -160. The table is in the recipe's `RIM_ANISO` comment.
+  - Handed to Tools · Blender by the Project Lead's rule. The runtime plates stay at `f2c70d31`.

@@ -82,3 +82,20 @@ The values of AGENTS.md "Done means", asserted without a GPU.
 `mockups/Gt7CockpitPro/index.html`; HANDOVER.md with departures D1 to D6 and the brief's out-of-date parts; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED Gt7CockpitPro · <sha>`.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
+
+## Where it stands (2026-12-09, about 12:10 UTC)
+- Done:
+  - Shared rev-limiter signals adopted (`1023e6b3`).
+  - Plate v2 (`f2c70d31`).
+  - GPU fix: 0.341 ms worst state (`42d2cfbc`).
+  - Flash audit of both held holds passes.
+- Waiting on Tools · Blender: the rim lip in key -160 (cap 0.20). Then send the new plate to Tools · Asset check.
+- Queued: `dash_gates`.
+- Next:
+  - TELEMETRY_USAGE_MATRIX row.
+  - Direction check through Orchestrator · Motorsport.
+  - Lavapipe goldens, written and checked twice.
+  - Live bench, active and parked.
+  - OSD and logo.
+  - Product page, HANDOVER, closing checklist, then the six-lead panel.
+  - Merge (rule 16).
