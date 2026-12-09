@@ -38,6 +38,7 @@ use crate::hero::part::Part;
 use crate::hero::texture;
 use crate::hero::{Passes, Scene};
 use crate::img;
+use crate::recipes::gt3_rs_apogee_ball as ball;
 use crate::recipes::porsche_analog::{
     file_name, key_azimuth, neutral_grain, note_data_masters, runtime_png, squash, CABIN, DIAL_GRAIN, FACE_TINT,
     GRAIN_RELIEF, GRAIN_SIZE, GRAIN_TILE, MASTER_SCALE, TUBE_SAMPLES,
@@ -195,6 +196,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             masters.push((beauty.clone(), format!("{stem}, key {}Â°", key_azimuth(scene, i))));
         }
         note_data_masters(stem, &out, &mut masters);
+    }
+
+    // 2b. The ball's glTF and equirect albedo, and the runtime gold files.
+    {
+        let computed = dash_masters_dir().join("prebuild-worktree").join("computed");
+        ball::write_all(
+            &out_dir,
+            &scratch.join("ball_assets"),
+            &computed.join("gold_fresnel_lut_master.png"),
+            &ctx.abs("assets/fonts/saira"),
+            &mut rows,
+            &mut masters,
+        )?;
     }
 
     // 3. Previews beside the masters (the Drive copies are made by `--masters`).

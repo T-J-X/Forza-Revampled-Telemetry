@@ -13,6 +13,10 @@ Built by `cargo run --release -p asset-forge -- --masters gt3_rs_apogee build --
 | `ball_0.png` | attitude ball: matte two-tone sphere R 118 (charcoal over graphite) in a stepped machined cage and roll ring out to R 148 with four cap screws; 312 px square, centred on (1440, 1830); key at -135Â° (sRGB, straight alpha) | 312x312 | 58 KB | blender:hero (gt3_rs_apogee::ball, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig at cabin power) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `ball/beauty_0.png` |
 | `ball_1.png` | attitude ball: matte two-tone sphere R 118 (charcoal over graphite) in a stepped machined cage and roll ring out to R 148 with four cap screws; 312 px square, centred on (1440, 1830); key at -160Â° (sRGB, straight alpha) | 312x312 | 56 KB | blender:hero (gt3_rs_apogee::ball, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig at cabin power) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `ball/beauty_1.png` |
 | `ball_2.png` | attitude ball: matte two-tone sphere R 118 (charcoal over graphite) in a stepped machined cage and roll ring out to R 148 with four cap screws; 312 px square, centred on (1440, 1830); key at -110Â° (sRGB, straight alpha) | 312x312 | 56 KB | blender:hero (gt3_rs_apogee::ball, Cycles 256 samples, ortho at 2 px per 4K px, box-filtered to 1:1; hero rig at cabin power) | MIT (asset-forge) | drawn at full strength; the cluster cross-fades the azimuths with the virtual light. Master `ball/beauty_2.png` |
+| `ball_albedo.png` | attitude ball equirectangular albedo (sRGB): upper half sky #76787C, lower half #050506, meridians and parallels every 30 degrees, ticks every 10 degrees and numerals in tens on the horizon (Saira 600), red pole caps of 14 degrees | 4096x2048 | 24 KB | svg:gt3_rs_apogee_ball::albedo_svg (resvg, no randomness) | MIT (asset-forge); Saira is OFL | wrapped on `ball.glb`; every static pixel at or under 0.20 relative luminance (the kit lights it, never adds to it) |
+| `ball.glb` | attitude ball: unit UV sphere, Y up, poles on Y, longitude 0 on +Z; 2000 triangles; POSITION, NORMAL, TEXCOORD_0 (equirectangular, v = 0 at the north pole) | 1107 vertices | 48 KB | rust:gt3_rs_apogee_ball::ball_glb (40 x 26) | MIT (asset-forge) | the kit's mesh pass scales it to the ball's radius; the albedo is `ball_albedo.png` (the mesh pass does not read UVs yet, see RESEARCH.md KPR5) |
+| `gold_matcap_512.png` | gold matcap, linear light RGBA, a unit disk (alpha 0 outside): gold's conductor Fresnel (n 0.143, 0.375, 1.442; k 3.983, 2.386, 1.603 at red, green and blue) lit by a sky, a key box upper right and a rim box left | 512x512 | 53 KB | rust:gt3_rs_apogee_ball::gold_matcap (no randomness) | MIT (asset-forge) | the foil backing, the ring accents and the craft; the kit multiplies it by the palette's gold weight |
+| `gold_fresnel_lut.png` | gold Fresnel table from gold's optical constants, 256 samples over the angle of incidence (linear, 16-bit) | 256x1 | 1 KB | prebuild kit `gold_fresnel_lut_master.png` | MIT (asset-forge) | the gold's angle response |
 
 ## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/gt3_rs_apogee/`, and the work drive, `D:\FH6\dashes\gt3_rs_apogee\masters\`)
 
@@ -34,5 +38,6 @@ Copied by `--masters gt3_rs_apogee`: the Blender outputs into one sub-folder per
 | `normal.png` | ball, tangent-space normal (16-bit) |
 | `height.png` | ball, height (16-bit) |
 | `ao.png` | ball, ambient occlusion (16-bit) |
+| `gt3_ball_albedo_4096x2048.png` | ball albedo, equirectangular 4096x2048 |
 
-14 preview(s) written.
+15 preview(s) written.
