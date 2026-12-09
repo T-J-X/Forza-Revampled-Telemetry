@@ -78,3 +78,10 @@ Merge `origin/main` into the branch, run the gates on that head, post the `READY
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+
+## Where this thread stopped (2026-12-09, Project Lead STOP)
+
+- TJX restarted the design in this thread ("All of it, start over"); the v3 slab and the v4 arc sketch are rejected ("some bs").
+- v5 board, state 04 only: the drifting top-down car is the hero, frameless. The rev light is the drift band's two edges, the angle arc sits at the car, and the learned kerb shows as a kerb strip with the rear-corner gap. Penpot page `07 · DriftGlass`, board `b477b883-3ad1-8041-8009-11c852bdd978` at (12000, 13200); export `mockups/DriftGlass/board/v5_04_crop.png` (gitignored).
+- Waiting on TJX's OK of the v5 direction. Then: states 01–03 (cruise, build-up, steady shift, limiter as four distinct pictures, RL4), a chase-cam composite, the R0 board gate with orch-motorsport, the Blender hero car, and the code rebuild on the existing drift maths.
+- No locks held, no jobs queued, no timers.
