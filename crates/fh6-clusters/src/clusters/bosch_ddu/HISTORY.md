@@ -1,0 +1,62 @@
+# BoschDdu: history
+
+Append-only, dated, oldest first. The dash's thread adds an entry at every milestone (board version, render version, review, panel, merge, TJX's words). Nobody rewrites an entry.
+
+## Log
+
+### 2026-11-21 · Named a pattern-setter
+The catalog of 29 rebuilds and 19 new concepts names BoschDdu one of the pattern-setters (`docs/PROGRESS.md` decision log, 2026-11-21).
+
+### 2026-11-22 · Catalog row and scaffold
+Commit `33dcc78a` (Phase 7 setup WIP: catalog, 48 scaffolds, registry, review harness).
+
+### 2026-11-23 · The v2 dash
+Commit `bcfe234e` "BoschDdu: Race Dash pattern-setter cluster": the carbon-surround dash with alarm lamps and an event page, built before the 2026-11-27 rules. Its handover is in git history; nothing in it carries over (rebuild `HANDOVER.md`).
+
+### 2026-11-28 · Rebuild thread "Rebuild BoschDdu dash" opens
+Branch `claude/project-thread-ovnqwk`, draft PR #8 (opened 03:36 UTC). Target: the Bosch Motorsport DDU 10 as fitted to the BMW M4 GT3.
+
+### 2026-11-28 · Research
+`RESEARCH.md` written about 00:10 to 03:10 UTC: 16 features with sources, the match table, changes A to L, the gaps (`HANDOVER.md` closing line 30).
+
+### 2026-11-28 · First build, before any board
+Commit `2555e090` (step 1: the DDU 10 screen, LEDs and procedural housing), 03:10 to 03:35 UTC. The code came before the Penpot boards because the Penpot tab was queued behind two other dashes (closing line 30, a no that could not be fixed afterwards).
+
+### 2026-11-28 · Direction check round 1
+03:40 to 05:57 UTC, procedural housing, lavapipe renders. Cold reviewer seed 4417: gear 8 of 8, speed 8 of 8; "Don't know" on maker (V13 no). Nine findings; ghost 8s removed, outer pairs held steady in the strobe, red zone added. Five-viewpoint fan-out and `design:design-critique`; decision go with changes. Commits `b5dfb34d` (step 2), `c6d6d852` (step 3), `9a75acc5` (step 4, the housing recipe), `0ee0b268` (step 5, the review's findings and a black screen), `1adf2e15` (README).
+
+### 2026-11-28 · ComfyUI bead-blast and Penpot board v1
+Bead-blast macro about 04:15 UTC (`comfyui:bosch_ddu::BEAD_BLAST`, seed 71207). Penpot boards `BoschDdu_01..04` drawn about 05:18 UTC from the code's `Geom`.
+
+### 2026-11-28 · Blender housing and direction check round 2
+Housing build 2 rendered 06:45 UTC (`9a5e0515`); figures in Saira Semi Condensed 600 (`346e28d8`); logo zone empty while the logo loads (`63132735`). Round 2 06:39 to 06:45 UTC; decision go.
+
+### 2026-11-28 · TJX: Penpot first
+"never ever dont we always make in penpot first then code ?" (TJX, 07:08 UTC, quoted in `HANDOVER.md` closing line 30). Followed from then on.
+
+### 2026-11-28 · Closing review and fixes
+Frozen expectations of the closing round written 07:08 UTC. Cold reviewer seed 8361 (14 findings), `design:design-critique` (C1 to C7), `design:accessibility-review` (A1 to A6), `rust-review` (R1 to R10). Commits `f17087c7` (band holds the limiter peak), `41dce3f` (closing review fixes), `aab557d6` (housing build 3, darker smoked lenses), `d320f919` (board v2: boost's unit beside its value, drawn in Penpot first; goldens). Open after it: the horizon band's hard ends, the grain not visible at full frame, V5, V12 (base-hue badge) and V13.
+
+### 2026-11-28 · Handover and goldens
+`2c1e8c23` (handover, V1 to V26, verification, live bench and shots), `06923e34` (goldens made on the card under the rule of the day; workspace gate). Live bench share 0.015 ms p50; GPU 0.219 to 0.282 ms. Cloud spend for the thread well under $1 (lane total $2.90 of $50 after build 3).
+
+### 2026-11-28 · Merged
+PR #8 merged 08:42 UTC (rule 16). No six-lead review panel: the dash merged before the panel became mandatory and is listed in `BEFORE_THE_PANEL` (`tests/review_panel_gate.rs`).
+
+### 2026-11-28 · Race page thread opens
+Thread "Add real lap and tyre data to Bosch dash", branch `claude/project-thread-dz8c6d`, draft PR #47 (opened 12:41 UTC), worktree `%USERPROFILE%\Documents\Dash_Tools\wt\bosch_race`. Commits `f4281242` (the real DDU race page from the game's race fields) and `87aed37e` (review fixes: BEST dashes, cold tyre colour, RWD review car). Code and telemetry only; no Penpot, ComfyUI or Blender work.
+
+### 2026-11-29 · Logo zone and branch merge
+On `main`, `cdfe6e3d`: the OSD's custom name shows in every dash (LogoZone Brand / Name / Both). On PR #47, `d0fc28f0` merges `origin/main`.
+
+### 2026-11-30 · Race page WIP
+On PR #47: `b670bec6` (WIP lap tracker, race layout, handover shots and race goldens) and `447cd0a9` (merge of `origin/main`). PR #47 is still an open draft on 2026-12-01.
+
+### 2026-12-01 · Audit
+`D:\FH6\audit\2026-12-01\findings.md`, section BoschDdu: a thin grey housing outline with no depth, flat LED lozenges, a flat trapezoid gradient, empty blue bars, name and logo on the housing's lower edge; GPU p50 0.272 ms. TJX: "Seriously make sure all threads are correct alot of work looks like shit" (the audit's header).
+
+### 2026-12-01 · These four files written
+By the thread "Dash docs + FH6 drive". Copied to `D:\FH6\dashes\bosch_ddu\`: the main checkout's `mockups\BoschDdu` and `mockups\bosch_ddu-handoff`, and from the worktree `%USERPROFILE%\Documents\fh6-worktrees\bosch_ddu`; `research\` holds the research note, handover, README, spec, references and the branch copies (`branch-bosch_ddu`, `branch-bosch_race`); `masters\` holds the runtime files of both branches; `renders\` holds the renders, the main goldens and the handover shots; `boards\` is empty.
+
+### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
+The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\bosch_ddu\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\bosch_ddu\research\references\`, and everything else to `D:\FH6\dashes\bosch_ddu\masters\google-drive\`. On Drive the folder held: `comfyui`, `goldens_card`, `hero_bosch_ddu_housing`, `housing_beauty_0_preview.png`, `housing_beauty_1_preview.png`, `housing_beauty_2_preview.png`, `textures_bosch_ddu_bead_blast_neutral_a443e36f330a_preview.png`, `textures_bosch_ddu_bead_blast_preview.png`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
