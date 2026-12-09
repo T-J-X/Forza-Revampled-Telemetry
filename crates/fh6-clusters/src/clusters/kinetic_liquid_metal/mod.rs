@@ -200,11 +200,22 @@ const SATS: usize = physics::MAX_MODE as usize;
 const SAT_GAP: f32 = 4.0;
 /// The share of the star's hollows that shed a satellite on the limiter.
 const SAT_SHARE: f32 = 0.55;
-/// On the limiter, how deep the doubled harmonic dents each crest (a share of the star's
-/// amplitude), so every point forks.
-const FINGER_SPLIT: f32 = 0.35;
-/// How far the film's crown (where it is renewed and thinnest) moves with the felt gravity, as a
-/// share of the drop's radius at a full push.
+/// On the limiter, the share of the star's amplitude given to a neighbouring mode
+/// ([`FINGER_BEAT`] more points), so the fingers grow unevenly: long ones in three bunches,
+/// stubs between (finger competition, as in Saffman–Taylor fingering: a longer finger shields
+/// its neighbours). The total amplitude is unchanged, so the reach bounds hold. v6 dented every
+/// crest with the doubled harmonic instead, which squared the tips into gear teeth (panel TV6:
+/// "a chrome cog").
+const FINGER_SHARE: f32 = 0.4;
+/// See [`FINGER_SHARE`]: the neighbouring mode has this many more points (three bunches).
+const FINGER_BEAT: f32 = 3.0;
+/// The film's display gain on chroma (a labelled departure from the physics, `RESEARCH.md`):
+/// a drained oil film on mercury moves a channel's reflectance by at most about a fifth, which
+/// on the lit mirror reads as a faint cast; the tint's spread about its own luminance is
+/// multiplied by this, so Newton's sequence (gold, magenta, blue, cyan) reads at a glance.
+const FILM_CHROMA_GAIN: f32 = 3.5;
+/// How far the film's crown (where it is renewed and thinnest) moves uphill, against the felt
+/// gravity's throw, as a share of the drop's radius at a full push.
 const FILM_CROWN_SHIFT: f32 = 0.25;
 /// The thread's radius (half its width): drips are 1.89 × it.
 const THREAD_R: f32 = THREAD_W * 0.5;
@@ -362,6 +373,15 @@ fn static_ink(ink: Color) -> Color {
     } else {
         ink
     }
+}
+
+/// A film tint (reflectance relative to the bare metal, per channel) with its chroma
+/// multiplied by [`FILM_CHROMA_GAIN`] about its luminance, each channel then held to 0..1 (the
+/// film multiplies the mirror, so it never brightens it).
+fn film_gain(k: [f32; 3]) -> [f32; 3] {
+    let k = k.map(finite);
+    let luma = 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
+    k.map(|c| (luma + FILM_CHROMA_GAIN * (c - luma)).clamp(0.0, 1.0))
 }
 
 fn finite(v: f32) -> f32 {
@@ -589,8 +609,9 @@ impl KineticLiquidMetal {
             }
             None => physics::film_rgb(nm, 1.0),
         };
-        let k = |c: usize| (r[c] / self.bare[c].max(1e-3)).clamp(0.0, 1.0);
-        Color::linear(k(0), k(1), k(2), 1.0)
+        let k: [f32; 3] = core::array::from_fn(|c| r[c] / self.bare[c].max(1e-3));
+        let [r, g, b] = film_gain(k);
+        Color::linear(r, g, b, 1.0)
     }
 
     /// A new star mode arrives while the drop is at `morph` of the way from `from_n` to `before`
@@ -651,12 +672,14 @@ impl DropShape {
         let morph = morph.clamp(0.0, 1.0);
         let mode = |count: f32, share: f32| if count >= 2.0 { (count, a * share) } else { (0.0, 0.0) };
         // While a mode change runs, the old star recedes as the new one grows. Once it is done,
-        // the second mode is free for the limiter's tip-splitting: a dent at every crest from the
-        // doubled harmonic, so each point forks (Eaker et al.'s fingering, at its first step).
+        // the second mode is free for the limiter's fingers: a share of the amplitude moves to
+        // a mode three points up, so the fingers compete (long in three bunches, stubs between)
+        // instead of every crest alike.
         let (mode_a, mode_b) = if morph < 1.0 {
             (mode(from, 1.0 - morph), mode(n, morph))
         } else {
-            (mode(n, 1.0), (2.0 * n, -a * FINGER_SPLIT * fingers))
+            let share = FINGER_SHARE * fingers;
+            (mode(n, 1.0 - share), mode(n + FINGER_BEAT, share))
         };
         Self {
             center,
@@ -1054,11 +1077,14 @@ impl KineticLiquidMetal {
         // The oil film: Newton's colours as rings. Seen from above, the puddle's film drains
         // from where it is renewed (round the boss, at the crown of the ring of metal) out to
         // the rim, so its thickness grows as √s with s the way from the boss to the rim; the
-        // felt gravity moves the crown the way it throws the metal, so the rings slide with it.
+        // felt gravity tilts the drop, the film drains downhill and gathers where the metal is
+        // thrown, so the crown (thinnest) moves uphill, against the throw, and the thick,
+        // coloured film lies on the bulge (v7 moved it with the throw, and 04's bulge was a flat
+        // grey plateau of colourless film).
         // (v3 ran the bands top to bottom: the thin, colourless end lay under the lit top and
         // the coloured end under the dark bottom, so no colour could be seen.)
         let shape = self.drop_shape();
-        let crown = shape.center + shape.push_dir * (FILM_CROWN_SHIFT * shape.radius * shape.push);
+        let crown = shape.center - shape.push_dir * (FILM_CROWN_SHIFT * shape.radius * shape.push);
         let mut film = Gradient::radial(crown, TIP_MAX);
         let g = self.g_rel();
         let inner = COLLAR_R / TIP_MAX;
@@ -1426,6 +1452,45 @@ mod tests {
         const { assert!(-(BEAD_Y + BEAD_LIT_R + BEAD_GROW * 5.0) > -CENTER.y + TRACK_R + 14.0) };
         // Speed and slip clear the track on the right.
         const { assert!(SPEED_RIGHT - 3.0 * SPEED_CAP * 0.62 > CENTER.x + TRACK_R + 20.0) };
+    }
+
+    #[test]
+    fn a_drained_film_reads_as_newtons_colours() {
+        // The drained film (the review states' film) across the drop, through the display gain:
+        // some band moves a channel by at least 0.45 against another (gold, magenta, blue), the
+        // bare metal stays untinted, and no channel brightens the mirror.
+        let bare = physics::film_rgb(0.0, 1.0);
+        let mut widest = 0.0_f32;
+        for i in 0..8 {
+            let nm = physics::film_thickness(i as f32 / 7.0, physics::FILM_T_MAX, 1.0);
+            let r = physics::film_rgb(nm, 1.0);
+            let t = film_gain(core::array::from_fn(|c| r[c] / bare[c]));
+            assert!(t.iter().all(|c| (0.0..=1.0).contains(c)), "{t:?}");
+            let spread = t.iter().copied().fold(f32::MIN, f32::max) - t.iter().copied().fold(f32::MAX, f32::min);
+            widest = widest.max(spread);
+        }
+        assert!(widest >= 0.45, "widest spread {widest}");
+        assert_eq!(film_gain([1.0; 3]), [1.0; 3]);
+        assert!(film_gain([f32::NAN, 2.0, -1.0]).iter().all(|c| c.is_finite()));
+    }
+
+    #[test]
+    fn the_limiter_fingers_compete_rather_than_repeat() {
+        // On the limiter the crests are not all alike (v6's were, and read as a cog): the
+        // longest and shortest fingers differ by at least 12 px.
+        let s = DropShape::of(0.0, 0.0, AMP_IDLE + AMP_THROTTLE + AMP_LIMITER, 1.0, (13, 13, 1.0));
+        let pieces = [s.pieces()[0]];
+        let crest = |k: u32| {
+            let t = -0.5 * PI + TAU * k as f32 / 13.0;
+            (0..400)
+                .map(|i| i as f32)
+                .find(|r| fh6_kit::shape::blob_distance(&pieces, 0.0, Vec2::polar(s.center, *r, t)) >= 0.0)
+                .unwrap_or(0.0)
+        };
+        let lengths: Vec<f32> = (0..13).map(crest).collect();
+        let longest = lengths.iter().copied().fold(f32::MIN, f32::max);
+        let shortest = lengths.iter().copied().fold(f32::MAX, f32::min);
+        assert!(longest - shortest >= 12.0, "{lengths:?}");
     }
 
     #[test]
