@@ -1,4 +1,4 @@
-//! `asset-forge hero-scrim <out_dir> [--texture <png>] [--tile <px>]`: the motorsport blanking
+//! `asset-forge hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>]`: the motorsport blanking
 //! plate for the OEM scrim (TJX, 2026-12-09: a bolted race-team plate in forged carbon over the
 //! car's own dials, shaped per car). Hero samples and an edge kit the scrim code can stretch to
 //! any stencil shape, all under the hero rig with the lateral-G swing keys:
@@ -8,7 +8,8 @@
 //!   behind a 4 px shadow gap, with countersunk titanium screws (gloss) or Dzus quarter-turn
 //!   fasteners (frosted) at the corners.
 //! - `body_gloss`, `body_frosted`: a seamless square of the plate's face (one texture tile).
-//! - `edge_gloss`, `edge_frosted`: a straight edge, tileable along x, [`KIT_OUT`] px of cowl and
+//! - `edge_gloss`, `edge_frosted`: a straight edge one texture tile long (tileable along x and at
+//!   the plate's chip scale), [`KIT_OUT`] px of cowl and
 //!   gap above the plate's edge and [`KIT_IN`] px of plate below it; the code samples it by the
 //!   stencil's signed distance.
 //! - `corner_gloss`, `corner_frosted`: one rounded corner (radius [`CORNER_R`]) on the same
@@ -47,8 +48,6 @@ const FROST: f32 = 0.32;
 pub const KIT_OUT: f32 = 16.0;
 /// Px of plate inside the edge in the edge and corner sprites.
 pub const KIT_IN: f32 = 48.0;
-/// The edge strip's length (one texture tile, so it tiles along x).
-const EDGE_LEN: f32 = 256.0;
 /// The fasteners: inset from the plate's corner (along both axes) and head radius.
 const FASTENER_INSET: f32 = 24.0;
 const SCREW_R: f32 = 8.5;
@@ -59,6 +58,13 @@ const SCALE: f32 = 8.0;
 const SAMPLES: u32 = 256;
 /// The cowl: very dark, slightly grained moulded plastic.
 const COWL: [f32; 3] = [0.016, 0.016, 0.018];
+/// The share of the hero rig's overhead sources (`sky`, `sky2` and the HDRI) the scrim scenes
+/// keep. A clear coat as wide as the plate mirrors the hero sky (76°, 1.6 spans across) straight
+/// into the camera, and the forged base's metallic chips mirror it too: at the full sky the v2
+/// first look's face measured 0.063 linear everywhere, a stone grey veil that hid the chips and
+/// made the gloss and frosted coats look alike (2026-12-09). At 0.15 the face is near black and
+/// the chips, the key's glints and the machined edge carry it.
+const SKY_SHARE: f32 = 0.15;
 
 // The fasteners and their cups sit inside the plate, clear of the rounded corners.
 const _: () = {
@@ -81,11 +87,25 @@ pub const SCENES: [&str; 10] = [
     "dzus",
 ];
 
-fn carbon(texture: &Path, tile: f32, coat_rough: f32, name: &str) -> Mat {
-    mat::forged(&texture.to_string_lossy(), tile)
+/// The plate's forged carbon: the texture, and the fibre-direction map that lets the rig's own
+/// key pick which flakes glint (see [`mat::forged`]'s `direction` key).
+#[derive(Debug, Clone, Copy)]
+pub struct Carbon<'a> {
+    /// The seamless grey chip texture.
+    pub texture: &'a Path,
+    /// Its fibre-direction map (R = cos·0.5+0.5, G = sin·0.5+0.5), if any.
+    pub direction: Option<&'a Path>,
+}
+
+fn carbon(c: Carbon<'_>, tile: f32, coat_rough: f32, name: &str) -> Mat {
+    let m = mat::forged(&c.texture.to_string_lossy(), tile)
         .set("coat", 1.0)
         .set("coat_rough", coat_rough)
-        .named(name)
+        .named(name);
+    match c.direction {
+        Some(d) => m.set("direction", d.to_string_lossy().as_ref()),
+        None => m,
+    }
 }
 
 fn cowl() -> Mat {
@@ -188,9 +208,9 @@ fn dzus(s: &mut Scene, name: &str, at: [f32; 2], top: f32) {
     ));
 }
 
-/// Builds scene `name` with the forged-carbon texture `tex` at `tile` px per repeat, and a
+/// Builds scene `name` with the forged carbon `c` at `tile` px per repeat, and a
 /// one-line description.
-fn scene(name: &str, tex: &Path, tile: f32) -> Option<(Scene, String)> {
+fn scene(name: &str, c: Carbon<'_>, tile: f32) -> Option<(Scene, String)> {
     let (gloss, coat) = if name.ends_with("_frosted") {
         (false, FROST)
     } else {
@@ -198,11 +218,11 @@ fn scene(name: &str, tex: &Path, tile: f32) -> Option<(Scene, String)> {
     };
     let finish = if gloss { "gloss" } else { "frosted" };
     let [pw, ph] = PLATE;
-    let (s, what) = match name {
+    let (mut s, what) = match name {
         "plate_gloss" | "plate_frosted" => {
             let fr = Frame::rect(-360.0, -200.0, 720.0, 400.0).scaled(SCALE);
             let mut s = Scene::new(name, fr);
-            let face = carbon(tex, tile, coat, &format!("scrim_forged_{finish}"));
+            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"));
             seat(&mut s, [0.0, 0.0], pw, ph, &face, [fr.x, fr.y, fr.w, fr.h]);
             let (hx, hy) = (pw * 0.5 - FASTENER_INSET, ph * 0.5 - FASTENER_INSET);
             for (i, (sx, sy)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
@@ -230,8 +250,7 @@ fn scene(name: &str, tex: &Path, tile: f32) -> Option<(Scene, String)> {
             // One texture tile of plate face, nothing else: seamless when the texture is.
             let fr = Frame::rect(0.0, 0.0, tile, tile).scaled(SCALE * 512.0 / tile.max(1.0));
             let mut s = Scene::new(name, fr);
-            let face = carbon(tex, tile, coat, &format!("scrim_forged_{finish}"))
-                .set("origin_px", vec![-tile * 0.5, -tile * 0.5]);
+            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"));
             s.add(Part::extrude(
                 "plate",
                 Outline::rrect(tile * 0.5, tile * 0.5, tile * 3.0, tile * 3.0, 0.0, 1),
@@ -248,28 +267,29 @@ fn scene(name: &str, tex: &Path, tile: f32) -> Option<(Scene, String)> {
             )
         }
         "edge_gloss" | "edge_frosted" => {
-            // The plate's top edge runs along y = 0; cowl above (y < 0), plate below.
-            let fr = Frame::rect(0.0, -KIT_OUT, EDGE_LEN, KIT_OUT + KIT_IN).scaled(SCALE);
+            // The plate's top edge runs along y = 0; cowl above (y < 0), plate below. One texture
+            // tile long at the plate's own chip scale, so it tiles along x and matches the body.
+            let len = tile;
+            let fr = Frame::rect(0.0, -KIT_OUT, len, KIT_OUT + KIT_IN).scaled(SCALE * 512.0 / len.max(1.0));
             let mut s = Scene::new(name, fr);
-            let face = carbon(tex, EDGE_LEN, coat, &format!("scrim_forged_{finish}"))
-                .set("origin_px", vec![-EDGE_LEN * 2.5, -EDGE_LEN]);
+            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"));
             // A plate far wider than the strip, so no corner shows; its centre is below.
-            let (bw, bh) = (EDGE_LEN * 5.0, EDGE_LEN * 2.0);
+            let (bw, bh) = (len * 5.0, len * 2.0);
             seat(
                 &mut s,
-                [EDGE_LEN * 0.5, bh * 0.5],
+                [len * 0.5, bh * 0.5],
                 bw,
                 bh,
                 &face,
-                [-EDGE_LEN, -EDGE_LEN, EDGE_LEN * 3.0, EDGE_LEN * 3.0],
+                [-len, -len, len * 3.0, len * 3.0],
             );
-            (s, format!("a straight plate edge, {EDGE_LEN} px long (one texture tile, so it tiles along x), {KIT_OUT} px of cowl and gap above and {KIT_IN} px of {finish} plate below"))
+            (s, format!("a straight plate edge, {len} px long (one texture tile, so it tiles along x), {KIT_OUT} px of cowl and gap above and {KIT_IN} px of {finish} plate below"))
         }
         "corner_gloss" | "corner_frosted" => {
             let size = KIT_OUT + KIT_IN;
             let fr = Frame::rect(-KIT_OUT, -KIT_OUT, size, size).scaled(SCALE);
             let mut s = Scene::new(name, fr);
-            let face = carbon(tex, tile, coat, &format!("scrim_forged_{finish}"));
+            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"));
             let b = tile * 2.0;
             seat(
                 &mut s,
@@ -303,12 +323,25 @@ fn scene(name: &str, tex: &Path, tile: f32) -> Option<(Scene, String)> {
         }
         _ => return None,
     };
+    for l in &mut s.rig.lights {
+        if l.name.starts_with("sky") {
+            l.power *= SKY_SHARE;
+        }
+    }
+    s.rig.hdri *= SKY_SHARE;
     Some((s, what))
 }
 
 /// Renders every scene into `<out_dir>/<scene>/` (beauty at the rest key and both swing keys),
 /// copies the rest-key plate to `<out_dir>/<scene>.png` and writes `<out_dir>/<scene>.txt`.
-pub fn run(paths: &Paths, out_dir: &Path, texture: Option<&Path>, tile: f32, only: Option<&str>) -> Result<()> {
+pub fn run(
+    paths: &Paths,
+    out_dir: &Path,
+    texture: Option<&Path>,
+    direction: Option<&Path>,
+    tile: f32,
+    only: Option<&str>,
+) -> Result<()> {
     let tex: PathBuf = texture.map_or_else(|| PathBuf::from("missing_forged_carbon.png"), Path::to_path_buf);
     if !tex.is_file() {
         println!(
@@ -318,8 +351,15 @@ pub fn run(paths: &Paths, out_dir: &Path, texture: Option<&Path>, tile: f32, onl
     }
     std::fs::create_dir_all(out_dir).map_err(|e| io_err(out_dir, e))?;
     for name in SCENES.iter().filter(|n| only.is_none_or(|o| o == **n)) {
-        let (mut s, what) =
-            scene(name, &tex, tile).ok_or_else(|| tool_err("hero-scrim", format!("no scene {name}")))?;
+        let (mut s, what) = scene(
+            name,
+            Carbon {
+                texture: &tex,
+                direction,
+            },
+            tile,
+        )
+        .ok_or_else(|| tool_err("hero-scrim", format!("no scene {name}")))?;
         s.name = format!("scrim_{name}");
         s.samples = SAMPLES;
         s.passes = Passes::BEAUTY;
@@ -350,8 +390,9 @@ pub fn run(paths: &Paths, out_dir: &Path, texture: Option<&Path>, tile: f32, onl
         }
         let (rx, ry) = s.frame.resolution();
         let info = format!(
-            "name: {name}\nrecipe: tools/asset-forge/src/hero/scrim.rs scene(\"{name}\"): {what}\ntexture: {} ({tile} px per repeat)\nrig: Rig::hero, keys -135 (rest, {name}.png), -160 and -110 ({name}/beauty_1.png, beauty_2.png)\nsize: {rx} x {ry} ({} output px per 4K px), 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {SAMPLES} (fixed, OptiX denoise), seed 0\nrender time: {secs:.1} s (Blender start-up included)\n{stats}",
+            "name: {name}\nrecipe: tools/asset-forge/src/hero/scrim.rs scene(\"{name}\"): {what}\ntexture: {} ({tile} px per repeat), direction map: {}, sky share {SKY_SHARE}\nrig: Rig::hero, keys -135 (rest, {name}.png), -160 and -110 ({name}/beauty_1.png, beauty_2.png)\nsize: {rx} x {ry} ({} output px per 4K px), 16-bit RGBA PNG, straight alpha, sRGB, Standard view\nsamples: {SAMPLES} (fixed, OptiX denoise), seed 0\nrender time: {secs:.1} s (Blender start-up included)\n{stats}",
             tex.display(),
+            direction.map_or_else(|| "none (the texture's baked sheen)".to_owned(), |d| d.display().to_string()),
             s.frame.scale,
         );
         let txt = out_dir.join(format!("{name}.txt"));
@@ -367,13 +408,21 @@ mod tests {
 
     #[test]
     fn every_scene_builds_and_frames_its_parts() {
-        let tex = Path::new("t.png");
+        let tex = Carbon {
+            texture: Path::new("t.png"),
+            direction: Some(Path::new("d.png")),
+        };
         for name in SCENES {
             let (s, what) = scene(name, tex, 512.0).expect(name);
             assert!(!s.parts.is_empty(), "{name}");
             assert!(!what.is_empty());
             let (rx, ry) = s.frame.resolution();
             assert!(rx >= 256 && ry >= 256 && rx <= 6000 && ry <= 6000, "{name}: {rx}x{ry}");
+            let sky: Vec<_> = s.rig.lights.iter().filter(|l| l.name.starts_with("sky")).collect();
+            assert!(
+                sky.len() == 2 && sky.iter().all(|l| l.power < 0.03),
+                "{name}: sky not dimmed"
+            );
         }
         assert!(scene("nope", tex, 512.0).is_none());
     }

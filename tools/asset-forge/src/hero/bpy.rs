@@ -246,6 +246,24 @@ def mat_forged(d, tex):
     ro.inputs['To Max'].default_value = d.get('rough', 0.42) * 0.55
     lk(nt, ro.outputs['Result'], bs.inputs['Roughness'])
     bump(nt, bs, bw.outputs[0], 0.25, 0.8)
+    dtex = d.get('direction')
+    if dtex and os.path.isfile(dtex):
+        # Fibre direction per flake (R = cos*0.5+0.5, G = sin*0.5+0.5, angle measured with y down
+        # the image; resin = 0.5, 0.5): each flake's anisotropic lobe follows its own fibre, so the
+        # rig's key, not a baked sheen, picks which flakes flash silver. The image's v runs up,
+        # so the tangent is (cos, -sin); resin (no direction) fades to isotropic.
+        di = node(nt, 'ShaderNodeTexImage', interpolation='Linear', extension='REPEAT')
+        di.image = bpy.data.images.load(dtex, check_existing=True)
+        di.image.colorspace_settings.name = 'Non-Color'
+        lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), di.inputs['Vector'])
+        sc = node(nt, 'ShaderNodeSeparateColor')
+        lk(nt, di.outputs['Color'], sc.inputs[0])
+        dx = M(nt, 'MULTIPLY_ADD', sc.outputs[0], 2.0, -1.0)
+        dy = M(nt, 'MULTIPLY_ADD', sc.outputs[1], -2.0, 1.0)
+        lk(nt, vec3(nt, dx, dy, 0.0), bs.inputs['Tangent'])
+        ln = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+        an = d.get('aniso', 0.85)
+        lk(nt, M(nt, 'MINIMUM', M(nt, 'MULTIPLY', ln, an * 3.0), an), bs.inputs['Anisotropic'])
     setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m

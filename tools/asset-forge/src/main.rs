@@ -253,7 +253,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
         Some("hero-scrim") => {
             let Some(out) = args.get(1) else {
                 return Err(ForgeError::Usage(
-                    "asset-forge hero-scrim <out_dir> [--texture <png>] [--tile <px>] [--only <scene>]".into(),
+                    "asset-forge hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>]".into(),
                 ));
             };
             let flag = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1));
@@ -262,6 +262,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
                 &paths,
                 std::path::Path::new(out),
                 flag("--texture").map(std::path::Path::new),
+                flag("--direction").map(std::path::Path::new),
                 tile,
                 flag("--only").map(String::as_str),
             )
@@ -314,7 +315,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--tile <px>] [--only <scene>] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
