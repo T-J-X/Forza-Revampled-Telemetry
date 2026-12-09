@@ -1,13 +1,13 @@
 //! Gt7CockpitPro's bespoke assets (`assets/clusters/gt7_cockpit_pro/`, ledger
 //! `assets/clusters/gt7_cockpit_pro/ASSETS.md`): the physical hardware of the cockpit meter,
-//! built from the reviewed Penpot board (page `07 · Gt7CockpitPro`, round 6, with the arch ticks
-//! widened to 9 px at the r6 review) in the same materials as `Gt7HoodPro`'s plate, so the two
+//! built from the reviewed Penpot board (page `07 · Gt7CockpitPro`, round 10: the arch ticks
+//! widened to 9 px at r6 and the 14 px static rim of r10) in the same materials as `Gt7HoodPro`'s plate, so the two
 //! views read as one instrument.
 //!
 //! - **The hardware plate (Blender, Cycles):** every static part in one plate registered to the
 //!   cockpit envelope (local px round the anchor (1920, 1835)): the arch's black-glass carrier on
 //!   a polished black-chrome plinth with 95 radial smoked LED lenses, the steering rail with its
-//!   notch and stops, the brake and throttle slots, the G puck's black-glass dish in a polished
+//!   notch and stops, the brake and throttle slots, the G puck's concave black-glass dish in a polished
 //!   ring, and the SLIDE lamp's domed black-glass lens in its ring. The live parts (the lit LEDs,
 //!   the digits, the steering dot, the pedal fills, the G dot, the lamp's light) are the cluster's
 //!   vectors over it. Rendered orthographic at 2 px per 4K px at the virtual light's rest azimuth
@@ -22,7 +22,7 @@ use super::gt7_hood_pro::{
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::Outline;
+use crate::hero::geom::{Outline, Profile};
 use crate::hero::mat::{self, metal};
 use crate::hero::part::Part;
 use crate::hero::{Passes, Scene};
@@ -60,6 +60,16 @@ const PLINTH_BEVEL: f32 = 3.5;
 const CARRIER_H: f32 = 8.0;
 const CARRIER_BEVEL: f32 = 6.0;
 
+/// The arch's static rim (board r10: a 14 px line on the circle of radius 1087 round the arch's
+/// centre, half-angle 33.9°): a brushed-steel lip under the lenses, the one lit metal edge of the
+/// arch, so the scale reads as print at idle. Radius, width, half angle, height and rounded edge.
+const RIM_R: f32 = 1087.0;
+const RIM_W: f32 = 14.0;
+const RIM_HALF_DEG: f32 = 33.9;
+const RIM_H: f32 = 5.0;
+const RIM_BEVEL: f32 = 2.0;
+
+
 /// The steering rail (board: 400 x 2 at (520, 23)): half length, centre y, height.
 const RAIL: [f32; 3] = [200.0, -296.0, 6.0];
 
@@ -74,6 +84,13 @@ const SLOT_INNER: [f32; 2] = [24.0, 98.0];
 /// and the ring's outer radius.
 const PUCK_C: [f32; 2] = [-550.0, 120.0];
 const PUCK_R: [f32; 2] = [64.0, 68.0];
+/// The dish: its rim height, its depth at the centre (a spherical cap, so its normals tilt up to
+/// about 12° and it mirrors a band of the studio: a soft gradient toward the key and a specular
+/// arc on the far wall), the lathe's samples, and the ring's height over it.
+const DISH_RIM_Z: f32 = 7.0;
+const DISH_SAG: f32 = 7.0;
+const DISH_STEPS: usize = 16;
+const PUCK_RING_H: f32 = 8.0;
 
 /// The SLIDE lamp (board: diameter 64 at (1150, 440)): centre, the lens radius and the ring's
 /// outer radius.
@@ -106,7 +123,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = runtime_png(beauty, &out_dir.join(&name))?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the meter's static hardware: a black-glass arch carrier on a polished black-chrome plinth with {TICKS} radial smoked LED lenses ({TICK_W} x {TICK_LEN} px), the steering rail with its notch and stops, two black-glass pedal slots on black-chrome bases, the G puck's black-glass dish in a polished ring and the SLIDE lamp's domed lens in its ring; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt7_cockpit_pro::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; Gt7HoodPro's band rig and materials) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
+            "| `{name}` | the meter's static hardware: an arch carrier in black glass on a polished black-chrome plinth with a brushed-steel rim lip with {TICKS} radial smoked LED lenses ({TICK_W} x {TICK_LEN} px), the steering rail with its notch and stops, two black-glass pedal slots on black-chrome bases, the G puck's concave black-glass dish in a polished ring and the SLIDE lamp's domed lens in its ring; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt7_cockpit_pro::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; Gt7HoodPro's band rig and materials) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
             rw = w / k,
             rh = h / k,
             kb = bytes / 1024,
@@ -152,6 +169,21 @@ fn radial_rrect(deg: f32, r: f32, w: f32, h: f32, radius: f32) -> Outline {
     Outline { points }
 }
 
+/// The anti-glare master on the FH6 drive, or in the Google Drive masters folder without it.
+
+
+/// The G puck's dish: a spherical cap from its centre (depth [`DISH_SAG`]) out to the rim at
+/// [`DISH_RIM_Z`], then down the outer wall. Smooth between the samples, sharp at the rim.
+fn dish_profile() -> Profile {
+    let r = PUCK_R[0];
+    let mut p = Profile::new().sharp(0.0, DISH_RIM_Z - DISH_SAG, 0);
+    for i in 1..DISH_STEPS {
+        let t = i as f32 / DISH_STEPS as f32;
+        p = p.round(r * t, DISH_RIM_Z - DISH_SAG * (1.0 - t * t), 0, 0.5);
+    }
+    p.sharp(r, DISH_RIM_Z, 0).sharp(r, 0.0, 0).build()
+}
+
 /// The meter's static hardware over [`PLATE`].
 fn plate() -> Scene {
     let [x, y, w, h] = PLATE;
@@ -187,6 +219,14 @@ fn plate() -> Scene {
         CARRIER_H,
         CARRIER_BEVEL,
         black_glass(),
+    ));
+    s.add(Part::extrude(
+        "arch_rim",
+        arc_band(ARCH_C, RIM_R, RIM_W, 270.0 - RIM_HALF_DEG, 270.0 + RIM_HALF_DEG, 192),
+        0.0,
+        RIM_H,
+        RIM_BEVEL,
+        mat::brushed(metal::STEEL).named("gt_brushed_steel_rim"),
     ));
     for i in 0..TICKS {
         s.add(Part::extrude(
@@ -259,16 +299,16 @@ fn plate() -> Scene {
         ));
     }
 
-    // The G puck: a shallow black-glass dish in a polished gunmetal ring (the 0.5 g ring and
+    // The G puck: a concave black-glass dish in a polished gunmetal ring (the 0.5 g ring and
     // the axes are the cluster's vectors).
-    s.add(Part::face("puck_dish", PUCK_C, 0.0, PUCK_R[0], black_glass()));
+    s.add(Part::lathe("puck_dish", PUCK_C, 0.0, dish_profile(), vec![black_glass()]));
     s.add(Part::ring(
         "puck_ring",
         PUCK_C,
         0.0,
         PUCK_R[0],
         PUCK_R[1],
-        4.0,
+        PUCK_RING_H,
         mat::polished(metal::GUNMETAL).named("gt_polished_gunmetal"),
     ));
 
@@ -308,6 +348,12 @@ mod tests {
         assert!(gap > 0.3 * TICK_W && gap < 0.7 * TICK_W, "pitch {pitch} gap {gap}");
         // The crest's outer edge sits at y -280, the board's arch top.
         assert!((ARCH_C[1] - ARCH_R + 280.0).abs() < 0.5);
+        // The rim (board r10): its centre line crosses the crest at y -241 and reaches the
+        // board's end point (113.7, 263.8) in the envelope, (-606.3, -56.2) local.
+        assert!((ARCH_C[1] - RIM_R + 241.0).abs() < 0.5);
+        let (sn, cs) = RIM_HALF_DEG.to_radians().sin_cos();
+        assert!((RIM_R * sn - 606.3).abs() < 2.0 && (ARCH_C[1] - RIM_R * cs + 56.2).abs() < 2.0);
+        assert_eq!(s.parts.iter().filter(|p| p.name == "arch_rim").count(), 1);
     }
 
     #[test]
@@ -322,6 +368,18 @@ mod tests {
             let r = ((p[0] - ARCH_C[0]).powi(2) + (p[1] - ARCH_C[1]).powi(2)).sqrt();
             assert!((985.0..=1015.5).contains(&r), "{r}");
         }
+    }
+
+    #[test]
+    fn the_puck_is_a_concave_dish_under_its_ring() {
+        let p = dish_profile();
+        let (r0, r1, z0, z1) = p.extents();
+        assert!(r0.abs() < 1e-3 && (r1 - PUCK_R[0]).abs() < 1e-3);
+        assert!((z0 - 0.0).abs() < 1e-3 && (z1 - DISH_RIM_Z).abs() < 1e-3);
+        // The centre is the lowest point of the top: it is a dish, not a face.
+        assert!((p.points[0].z - (DISH_RIM_Z - DISH_SAG)).abs() < 1e-3);
+        assert!(PUCK_RING_H > DISH_RIM_Z);
+        assert_eq!(plate().parts.iter().filter(|p| p.name == "puck_dish").count(), 1);
     }
 
     #[test]

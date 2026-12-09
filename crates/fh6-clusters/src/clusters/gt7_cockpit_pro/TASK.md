@@ -2,6 +2,27 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## Where it stopped (2026-12-09, about 09:40 UTC, STOP from the Project Lead)
+
+- Branch `claude/dash-gt7-cockpit-pro-23c7d6`, draft PR #121. The work in progress is committed and pushed.
+- Done:
+  - Research and boards r1 to r10 (orch-motorsport, arch gate passed).
+  - Tile hand-off frames f0, f3 and f4 on the Penpot page (y 700). Not exported: Penpot exports timed out.
+  - Plate recipe:
+    - the r10 brushed-steel rim lip;
+    - a concave G-puck dish (asset check A2);
+    - the anti-glare ComfyUI texture dropped (asset check BACK).
+  - `mod.rs` written in full (no `Scaffold::new`), with `geom.rs` and `hardware.rs`. `cargo check -p fh6-clusters -p asset-forge --tests` was clean after the fixes.
+- Left to finish at the STOP: the dash's tests (`fh6-clusters`, `asset-forge`), clippy `-D warnings` and `cargo build --release -p asset-forge`. Their result is not recorded here, so rerun them first on RESUME.
+- Next on RESUME, in order:
+  1. Rerun those tests and clippy and fix any failures.
+  2. Re-render the plate on the local lane (`asset-forge --masters gt7_cockpit_pro build --set gt7_cockpit_pro`).
+  3. Vet the dish and the rim at 1:1. The rim's luminance target is about 0.133, the cap 0.20.
+  4. Send the plate path to Tools · Asset check.
+  5. First preview-export render, then `DIRECTION CHECK`.
+  6. Then items 5 to 9 below.
+- Before finishing the rev logic, check `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (missing on 2026-12-09).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.

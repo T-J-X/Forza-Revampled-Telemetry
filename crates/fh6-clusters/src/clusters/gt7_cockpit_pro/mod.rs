@@ -1,45 +1,1120 @@
-//! GT7 Cockpit Pro (`ClusterTheme::Gt7CockpitPro`), catalog row 55.
-//! Motorsport category, Modern Digital 2027 family, cockpit.
+//! GT7 Cockpit Pro (`ClusterTheme::Gt7CockpitPro`), catalog row 55: Motorsport category, Modern
+//! Digital 2027 family, cockpit. The cockpit sibling of `Gt7HoodPro` (Bonnet Line).
 //!
-//! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
-//! dash thread replaces this module with the dash described in `spec.md`
-//! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
-use crate::common::scaffold::Scaffold;
-use fh6_core::ClusterTheme;
-use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FrameInput, Layout, Painter};
+//! Gran Turismo 7's race meter re-composed for the taller cockpit binnacle (`RESEARCH.md`): the
+//! same parts and type as the hood dash, so pressing RB changes the camera and not the language,
+//! with GT7's own arched rev strip (K4) bent into a shallow arch over the readout. The static
+//! parts are one Blender plate (`hardware`, recipe `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`):
+//! the arch's carrier in the ComfyUI anti-glare micro-matrix on a black-chrome plinth with 95
+//! smoked LED lenses and a brushed-steel rim, the steering rail, the pedal slots, the G puck's
+//! dish and the SLIDE lamp. The live data is drawn on top. Board: Penpot page
+//! `07 · Gt7CockpitPro`, round 10.
+//!
+//! Zone table (board px, the 1440 × 560 envelope from its top-left; the numbers are in [`geom`]):
+//!
+//! | Zone | Element | Place | Rank |
+//! |---|---|---|---|
+//! | Rev arch | 95 radial LEDs on a circle r 1126 round (720, 1166), the rev scale and the shift lights in one: lit in ink up to the rpm (the arch's end is the car's shift point), the whole run red from GT7's warning stage, strobing from the shift point | x 96..1344, y 40..254 | 3 (1 at the alert) |
+//! | Rim | the arch's static brushed-steel lip | r 1087, 14 px | 5 |
+//! | Shift marker | a small triangle past the right foot: the arch ends at the shift point | (1345, 211) | 5 |
+//! | Steering dot | a dot sliding on the rail over the crest | y 24, ±193 | 4 |
+//! | Speed · gear | the tabular speed right-aligned to a divider on the centre line, the gear right of it | speed cap 79 ending at x 658; divider x 719; gear cap 120 from x 780 | 2 · 1 |
+//! | Unit | `mph` / `km/h` under the speed | cap 24 at y 266 | 5 |
+//! | Suggested gear | `Gt7HoodPro`'s red key tile naming the next gear at the shift point | 94 × 86 round (1032, 221) | 1 |
+//! | Pod | GT7's trapezoid behind the readout, an outline only | 330..1110 × 150..300 | 5 |
+//! | Pedals | brake (left) and throttle (right) fills in the plate's slots, labels under them | 24 × 98 at x 218 and 1198, y 240 | 4 |
+//! | G puck | the felt-force dot in the 1 g dish, the 0.5 g ring and axes; the total G beside it | (170, 440), r 64 | 4 |
+//! | SLIDE lamp | amber ring and letters while the body slips | (1150, 440), r 32 | 4 |
+//! | Power | the engine's power in the user's unit | right edge 1380, y 440 | 4 |
+//! | Timer | the last finished 0–60 / 0–100 run (free roam; shy until one finishes) | (720, 367) | 5 |
+//! | Logo zone | the car's logo, its brand or the custom name | 240 × 48 round (720, 504) | 5 |
+//!
+//! Signature moments:
+//! - **The rev arch is the shift light.** No separate row of lamps: the arch's LEDs fill in ink
+//!   with the rpm, scaled so the whole arch is the car's shift point (the marker). From GT7's
+//!   warning stage (93% of the shift point, `MinAlertRPM`) the whole lit run turns the `warning`
+//!   red at once, as GT7's strip does; at the shift point the full arch strobes at 10 Hz on its
+//!   own clock (starting lit, a fifth of the light kept in the dark phase) and the red tile pops
+//!   up naming the next gear. Reduced flash turns the strobe into the 2 Hz breath.
+//! - **Gear change, the hand-over:** when the driver takes the suggested gear the tile brightens
+//!   for one frame and slides into the gear, shrinking and fading over 100 ms (6 frames), while
+//!   the new gear rises into place with the tokens' gear motion; the run falls back on the same
+//!   frame. The same part and timing as `Gt7HoodPro`.
+//! - **Light:** lateral G swings the virtual light, and the plate's three renders cross-fade with
+//!   it, so the chamfers and lenses catch the light as the car turns.
+//!
+//! Telemetry is native: rpm, the shift point and the limiter, gear, speed, throttle, brake,
+//! steer, acceleration (the G puck and the light), body slip from velocity (the slide lamp) and
+//! power. The timer integrates the frame clock over the verified speed. The braking-suggestion
+//! tint of GT7's pod, tyres, fuel, assists and lap data are not in the verified telemetry, so
+//! they are left out or replaced (`RESEARCH.md` §5 and `HANDOVER.md`, departures).
+mod geom;
+mod hardware;
 
-/// GT7 Cockpit Pro (scaffold).
+use crate::common::gball::GBall;
+use crate::common::hero_gear::HeroGear;
+use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::race::draw_fixed;
+use crate::common::speed::TabularSpeed;
+use crate::common::VirtualLight;
+use fh6_kit::cluster::Setup;
+use fh6_kit::{
+    vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout, Logo,
+    Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle,
+    TickRing, Tokens, VAlign, Vec2,
+};
+use geom::{b, br, ARCH};
+use hardware::Sprites;
+
+/// Michroma's digits are 0.95 to 1.0 em wide and the kit's tabular cell is 0.60 em, so the
+/// speed adds this much tracking (em) to hold them (as `Gt7HoodPro`).
+const MICHROMA_TRACKING: f32 = 0.36;
+/// The kit's tabular cell (em).
+const TABULAR_CELL_EM: f32 = 0.6;
+/// The lit run in ink (board r10: ink at 52%, the head at 70%, as encoded alpha over black):
+/// the share of the ink's light.
+const RUN_LIGHT: f32 = 0.21;
+const HEAD_LIGHT: f32 = 0.41;
+/// The alert run: the `warning` red at this share, the head at full (`Gt7HoodPro`).
+const ALERT_BODY: f32 = 0.78;
+/// A lit LED's hot core in the alert: its inset (radial, tangential) and its share of the ink.
+const CORE_INSET: [f32; 2] = [4.0, 1.5];
+const CORE_LIGHT: f32 = 0.9;
+/// The alert run's own bloom (the warning red is under the tokens' threshold).
+const ALERT_BLOOM: Bloom = Bloom {
+    threshold: 0.2,
+    intensity: 0.8,
+};
+/// A falling run releases on this time constant (a rising one attacks on the same frame).
+const RELEASE_S: f32 = 0.05;
+/// The release in ticks per second at the least (a 95-tick run falls in about 0.2 s).
+const RELEASE_FLOOR: f32 = 0.4;
+/// A crossing back below the shift point or the warning stage releases 120 rpm under it.
+const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+/// No limiter is known under this: the arch stays dark and nothing alerts.
+const MIN_LIMITER_RPM: f32 = 1000.0;
+/// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
+const STROBE_LEAD: f32 = 1e-4;
+const STROBE_FLOOR: f32 = 0.2;
+/// The tokens' cap for static parts on black (relative luminance).
+const STATIC_LUMA: f32 = 0.19;
+/// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
+const RIM_LIGHT: f32 = 0.15;
+const MARKER_LIGHT: f32 = 0.17;
+/// The pod's outline (board: ink at 12%) and the G puck's rings and axes.
+const POD_LIGHT: f32 = 0.012;
+const PUCK_RING_LIGHT: f32 = 0.02;
+const PUCK_AXIS_LIGHT: f32 = 0.006;
+/// The pedal fills and the side readouts (board: ink at 60% and 85%).
+const PEDAL_LIGHT: f32 = 0.32;
+const SIDE_LIGHT: f32 = 0.69;
+const TIMER_LIGHT: f32 = 0.45;
+/// The steering dot's travel per unit of steer (−127 .. 127) and its smoothing.
+const STEER_FULL: f32 = 127.0;
+const STEER_TAU: f32 = 0.03;
+/// The slide lamp: on at 8° of body slip and 8 m/s, off under 5°.
+const SLIDE_ON_DEG: f32 = 8.0;
+const SLIDE_OFF_DEG: f32 = 5.0;
+const SLIDE_MIN_MS: f32 = 8.0;
+/// The tile names the next gear up to this one.
+const TOP_GEAR: u8 = 10;
+/// The hand-over: the tile folds in 100 ms, fades in 10 ms when the revs drop, pops 8% larger
+/// and shrinks to 55% as it slides; the flash frame's white over the face.
+const FOLD_S: f32 = 0.1;
+const FADE_TAU: f32 = 0.01;
+const POP: f32 = 0.08;
+const HAND_SHRINK: f32 = 0.45;
+const TILE_MARGIN: f32 = 10.0;
+const FLASH_ALPHA: f32 = 0.4;
+/// Black keylines round the readout (the cockpit is dark, so one hard ring).
+const KEYLINE: f32 = 3.0;
+const KEYLINE_ALPHA: f32 = 0.9;
+const SPEED_WEIGHT: f32 = 0.3;
+const LABEL_TRACKING: f32 = 0.08;
+/// Power: watts per horsepower, and the change the readout waits for (display units).
+const W_PER_HP: f32 = 745.699_9;
+const POWER_HOLD: f32 = 3.0;
+/// The timer: the runs (display units) and the speed under which a run starts again.
+const RUNS_MPH: [(f32, &str); 2] = [(60.0, "0–60 mph"), (100.0, "0–100 mph")];
+const RUNS_KMH: [(f32, &str); 2] = [(100.0, "0–100 km/h"), (200.0, "0–200 km/h")];
+const RUN_START: f32 = 0.5;
+/// A run is dropped when the speed falls this far under its best (display units).
+const RUN_ABORT: f32 = 5.0;
+/// The timer stops at 99.99 s.
+const RUN_MAX_S: f32 = 99.99;
+
+/// The faces, resolved once in `new()`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Faces {
+    /// Speed digits (Michroma, the hood's).
+    speed: FontId,
+    /// Gear and the tile's digit (Orbitron 600).
+    gear: FontId,
+    /// Units, labels and side readouts (Titillium Web 600).
+    label: FontId,
+    /// The logo zone's wordmark.
+    wide: FontId,
+    /// Extra tabular tracking (em) for the speed face; `None` for a user face.
+    tracking: Option<f32>,
+}
+
+/// The rev arch: the ink run to the rpm, GT7's red alert and the strobe's clock.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct RevArch {
+    /// LEDs lit (fractional while a release runs) and where the run is going.
+    lit: f32,
+    target: f32,
+    /// From the warning stage the whole run is red.
+    alert: bool,
+    /// At the shift point the whole arch strobes.
+    over: bool,
+    /// Seconds since the shift point (wrapped at 1 s, whole strobe and breath periods).
+    since: Option<f32>,
+}
+
+impl RevArch {
+    /// Advances one frame. The frame that reaches the shift point reads 0 on the strip's clock.
+    fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
+        let known = finite(sig.max_rpm) >= MIN_LIMITER_RPM;
+        let shift = finite(sig.shift_fraction);
+        let h = if known && !fresh {
+            SHIFT_HYSTERESIS_RPM / finite(sig.shift_rpm).max(MIN_LIMITER_RPM)
+        } else {
+            0.0
+        };
+        self.over = known && shift >= if self.over { 1.0 - h } else { 1.0 };
+        let stage = palette.stages[2];
+        self.alert = known && (self.over || shift >= if self.alert { stage - h } else { stage });
+        self.target = if !known {
+            0.0
+        } else if self.over {
+            ticks as f32
+        } else {
+            lit_count(sig.rpm, sig.shift_rpm, ticks) as f32
+        };
+        if fresh || self.target >= self.lit {
+            self.lit = self.target;
+        } else {
+            let tau = RELEASE_S / (ticks.max(1) as f32 / RELEASE_FLOOR).ln().max(1.0);
+            let k = 1.0 - (-dt / tau).exp();
+            self.lit += (self.target - self.lit) * k;
+        }
+        self.since = match (self.over, self.since) {
+            (false, _) => None,
+            (true, None) => Some(0.0),
+            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
+        };
+    }
+
+    /// LEDs lit this frame.
+    fn count(&self, ticks: usize) -> usize {
+        let n = (self.lit + 0.5).floor();
+        if n.is_finite() && n > 0.0 {
+            (n as usize).min(ticks)
+        } else {
+            0
+        }
+    }
+
+    /// The strobe's share of the light this frame (1 below the shift point).
+    fn level(&self, calm: bool) -> f32 {
+        let Some(t) = self.since else {
+            return 1.0;
+        };
+        let t = t + STROBE_LEAD;
+        if calm {
+            Strobe::breath(t).max(STROBE_FLOOR)
+        } else if Strobe::LIMITER.on(t) {
+            1.0
+        } else {
+            STROBE_FLOOR
+        }
+    }
+
+    /// The run's body and head colours: ink below the warning stage, then GT7's red.
+    fn colors(&self, pal: &Palette, calm: bool) -> (Color, Color) {
+        let red = pal.roles.warning;
+        if self.over {
+            let c = red.intensity(self.level(calm));
+            (c, c)
+        } else if self.alert {
+            (red.intensity(ALERT_BODY), red)
+        } else {
+            (pal.roles.ink.intensity(RUN_LIGHT), pal.roles.ink.intensity(HEAD_LIGHT))
+        }
+    }
+
+    fn animating(&self) -> bool {
+        self.over || (self.lit - self.target).abs() > 0.01
+    }
+}
+
+/// The suggested-gear tile, `Gt7HoodPro`'s: it names the next gear at the shift point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Tile {
+    digit: Option<u8>,
+    level: f32,
+    pop: Spring,
+    fold: Option<f32>,
+    flash: bool,
+    armed: bool,
+}
+
+impl Tile {
+    fn new(tokens: &Tokens) -> Self {
+        Self {
+            digit: None,
+            level: 0.0,
+            pop: Spring::new(tokens.springs.snap, 0.0),
+            fold: None,
+            flash: false,
+            armed: true,
+        }
+    }
+
+    /// Advances one frame: `changed` on the frame the gear changes, `over` past the shift point.
+    fn update(&mut self, gear: Gear, changed: bool, over: bool, dt: f32) {
+        self.flash = false;
+        if changed {
+            let took = self.level > 0.5 && matches!((gear, self.digit), (Gear::Forward(n), Some(d)) if n == d);
+            self.armed = false;
+            if took {
+                self.fold = Some(0.0);
+                self.flash = true;
+            }
+        }
+        if !over {
+            self.armed = true;
+        }
+        let target = match gear {
+            Gear::Forward(n) if over && self.armed && n < TOP_GEAR => Some(n + 1),
+            _ => None,
+        };
+        if let Some(d) = target {
+            if self.digit.is_none() || self.level < 0.5 {
+                self.pop.reset(1.0);
+            }
+            self.digit = Some(d);
+            self.level = 1.0;
+            self.fold = None;
+            self.flash = false;
+        } else if let Some(f) = self.fold {
+            let f = if self.flash { f } else { f + dt / FOLD_S };
+            if f >= 1.0 {
+                self.fold = None;
+                self.level = 0.0;
+                self.digit = None;
+            } else {
+                self.fold = Some(f);
+            }
+        } else if self.level > 0.0 {
+            let k = 1.0 - (-dt / FADE_TAU).exp();
+            self.level -= self.level * k;
+            if self.level < 0.01 {
+                self.level = 0.0;
+                self.digit = None;
+            }
+        }
+        self.pop.update(0.0, dt);
+    }
+
+    fn shown(&self) -> bool {
+        self.level > 0.0 || self.fold.is_some()
+    }
+
+    fn animating(&self) -> bool {
+        self.fold.is_some() || (self.level > 0.0 && self.level < 1.0) || !self.pop.settled(0.0, 1e-3)
+    }
+}
+
+/// The acceleration timer: the last finished run from a standstill (free roam's lap line).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct RunTimer {
+    /// Seconds since the car left a standstill, while a run is on.
+    t: Option<f32>,
+    /// The best speed of this run, and the next run to finish.
+    best: f32,
+    next: usize,
+    /// The last finished run: its index and its time in hundredths.
+    last: Option<(usize, i64)>,
+}
+
+impl RunTimer {
+    /// Advances with the speed in display units.
+    fn update(&mut self, speed: f32, runs: &[(f32, &str); 2], dt: f32) {
+        let speed = finite(speed).max(0.0);
+        if speed < RUN_START {
+            *self = Self { last: self.last, ..Self::default() };
+            self.t = Some(0.0);
+            return;
+        }
+        let Some(t) = self.t else { return };
+        let t = t + dt;
+        self.best = self.best.max(speed);
+        if speed < self.best - RUN_ABORT || t > RUN_MAX_S {
+            self.t = None;
+            return;
+        }
+        self.t = Some(t);
+        while self.next < runs.len() && speed >= runs[self.next].0 {
+            self.last = Some((self.next, (t * 100.0).round() as i64));
+            self.next += 1;
+        }
+    }
+
+    /// Forgets a run in progress (a change of unit).
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// The GT7 Cockpit Pro cluster.
 #[derive(Debug, Clone)]
 pub struct Gt7CockpitPro {
-    scaffold: Scaffold,
+    faces: Faces,
+    own: Faces,
+    role_display: FontId,
+    seen_display: FontId,
+    sprites: Sprites,
+    sig: Signals,
+    calm: bool,
+    fresh: bool,
+    logo: Logo,
+    light: VirtualLight,
+    rev: RevArch,
+    gear: HeroGear,
+    speed: TabularSpeed,
+    steer: Smoothed<f32>,
+    steer_target: f32,
+    g: GBall,
+    power: Hysteresis,
+    power_shown: i64,
+    slide: bool,
+    tile: Tile,
+    timer: RunTimer,
+    unit: SpeedUnit,
 }
 
 impl Gt7CockpitPro {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster: faces, springs and the rendered hardware (procedural without it).
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
+        let sprites = Sprites::load(setup);
+        let t: &Tokens = setup.tokens;
+        let display = setup.fonts.role(FontRole::Display);
+        let text = setup.fonts.role(FontRole::Text);
+        let wide = setup.fonts.role(FontRole::Wide);
+        let (speed, tracking) = match setup.fonts.find("Michroma", 400, false) {
+            Some(face) => (face, Some(MICHROMA_TRACKING)),
+            None => (wide, None),
+        };
+        let faces = Faces {
+            speed,
+            gear: setup.fonts.find("Orbitron", 600, false).unwrap_or(display),
+            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            wide: setup.fonts.find("Michroma", 400, false).unwrap_or(wide),
+            tracking,
+        };
         Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::Gt7CockpitPro),
+            faces,
+            own: faces,
+            role_display: display,
+            seen_display: display,
+            sprites,
+            sig: Signals::default(),
+            calm: false,
+            fresh: true,
+            logo: Logo::default(),
+            light: VirtualLight::new(t),
+            rev: RevArch::default(),
+            gear: HeroGear::new(t),
+            speed: TabularSpeed::new(),
+            steer: Smoothed::new(0.0, STEER_TAU),
+            steer_target: 0.0,
+            g: GBall::new(t),
+            power: Hysteresis::new(0.0, POWER_HOLD),
+            power_shown: 0,
+            slide: false,
+            tile: Tile::new(t),
+            timer: RunTimer::default(),
+            unit: SpeedUnit::Mph,
         }
     }
 }
 
 impl Cluster for Gt7CockpitPro {
     fn update(&mut self, input: &FrameInput<'_>) {
-        self.scaffold.update(input);
+        let dt = if input.dt.is_finite() {
+            input.dt.clamp(0.0, 0.25)
+        } else {
+            0.0
+        };
+        let sig = *input.signals;
+        self.sig = sig;
+        self.calm = input.reduced_flash;
+        let display = input.fonts.display;
+        if display != self.seen_display {
+            self.seen_display = display;
+            self.faces = if display == self.role_display {
+                self.own
+            } else {
+                Faces {
+                    speed: display,
+                    gear: display,
+                    tracking: None,
+                    ..self.own
+                }
+            };
+        }
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
+        }
+        let fresh = self.fresh;
+
+        self.rev.update(&sig, input.palette, ARCH.ticks, dt, fresh);
+        if fresh {
+            self.gear.snap(sig.gear);
+        }
+        let shown = self.gear.gear();
+        self.gear.update(sig.gear, 0.0, dt);
+        let changed = !fresh && self.gear.gear() != shown;
+        self.tile.update(sig.gear, changed, self.rev.over, dt);
+        if fresh {
+            self.tile.pop.reset(0.0);
+        }
+        self.speed.update(sig.speed);
+
+        self.steer_target = (f32::from(input.telemetry.steer) / STEER_FULL).clamp(-1.0, 1.0);
+        if fresh {
+            self.steer.reset(self.steer_target);
+        } else {
+            self.steer.update(self.steer_target, dt);
+        }
+        self.g.update(&sig, if fresh { 1.0 } else { dt });
+
+        let watts = finite(input.telemetry.power_watts).max(0.0);
+        let shown_power = match sig.power_unit {
+            PowerUnit::Hp => watts / W_PER_HP,
+            PowerUnit::Kw => watts / 1000.0,
+        };
+        self.power_shown = self.power.update(shown_power);
+
+        let slip = finite(sig.slip_deg).abs();
+        let moving = finite(sig.speed_ms);
+        let forward = sig.gear != Gear::Reverse;
+        self.slide = forward
+            && if self.slide {
+                slip > SLIDE_OFF_DEG && moving > SLIDE_MIN_MS * 0.75
+            } else {
+                slip >= SLIDE_ON_DEG && moving >= SLIDE_MIN_MS
+            };
+
+        if sig.unit != self.unit {
+            self.unit = sig.unit;
+            self.timer.reset();
+        }
+        self.timer.update(sig.speed, runs(sig.unit), dt);
+
+        self.light.update(sig.g_lat, dt);
+        self.fresh = false;
     }
 
     fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
-        self.scaffold.draw(p, layout);
+        let pal = *p.palette();
+        let (k, off) = geom::fit(layout.envelope);
+        p.scoped(|p| {
+            p.translate(off);
+            p.scale(k);
+            let w = hardware::light_weights(self.light.angle());
+            let plate = self.sprites.draw_plate(p, w);
+            if !plate {
+                hardware::fallback_plate(p, &pal);
+            }
+            self.draw_static(p, &pal, !plate);
+            self.draw_arch(p, &pal);
+            self.draw_steer(p, &pal);
+            self.draw_pedals(p, &pal);
+            self.draw_puck(p, &pal);
+            self.draw_lamp(p, &pal);
+            self.draw_power(p, &pal);
+            self.draw_timer(p, &pal);
+            self.draw_readout(p, &pal);
+            self.draw_tile(p, &pal, w);
+            logo_zone(p, br(geom::LOGO), &self.logo, self.faces.wide, LogoVariant::Full, &pal);
+        });
     }
 
     fn animating(&self) -> bool {
-        self.scaffold.animating()
+        self.rev.animating()
+            || self.gear.animating()
+            || self.tile.animating()
+            || self.g.animating()
+            || (self.steer.value() - self.steer_target).abs() > 1e-3
     }
 }
 
-/// The registry constructor (`registry::REGISTRY`).
+impl Gt7CockpitPro {
+    /// The tabular tracking (em) of the speed face at `cap` (`Gt7HoodPro`'s rule).
+    fn tracking(&self, p: &Painter<'_>, cap: f32) -> f32 {
+        if let Some(t) = self.faces.tracking {
+            return t;
+        }
+        let style = TextStyle::new(self.faces.speed, cap);
+        let em = cap / p.fonts().cap_ratio(self.faces.speed).max(0.1);
+        let widest = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+            .iter()
+            .map(|d| p.measure(d, &style).width)
+            .filter(|w| w.is_finite())
+            .fold(0.0, f32::max);
+        (widest / em.max(1e-3) - TABULAR_CELL_EM).max(0.0)
+    }
+
+    /// The static print: the shift marker and the pod's outline, and the arch's rim when the
+    /// plate (which carries it as a brushed-steel lip) is missing.
+    fn draw_static(&self, p: &mut Painter<'_>, pal: &Palette, rim: bool) {
+        let ink = pal.roles.ink;
+        if rim {
+            let half = geom::RIM_HALF_DEG.to_radians();
+            p.fill(
+                &Shape::arc(
+                    b(ARCH.c),
+                    geom::RIM_R,
+                    geom::RIM_W,
+                    -core::f32::consts::FRAC_PI_2 - half,
+                    2.0 * half,
+                    fh6_kit::Cap::Butt,
+                ),
+                static_ink(ink.intensity(RIM_LIGHT)),
+            );
+        }
+        let m = geom::MARKER.map(b);
+        p.fill(
+            &Shape::Polyline {
+                points: &m,
+                width: 0.0,
+                closed: true,
+            },
+            static_ink(ink.intensity(MARKER_LIGHT)),
+        );
+        let pod = geom::POD.map(b);
+        p.stroke(
+            &Shape::Polyline {
+                points: &pod,
+                width: 0.0,
+                closed: true,
+            },
+            ink.intensity(POD_LIGHT),
+            Stroke::rim_px(1.0),
+        );
+    }
+
+    /// The lit LEDs over the plate's lenses: one ring for the body and one for the head.
+    fn draw_arch(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let n = self.rev.count(ARCH.ticks);
+        if n == 0 {
+            return;
+        }
+        let (body, head) = self.rev.colors(pal, self.calm);
+        let c = b(ARCH.c);
+        let pitch = ARCH.pitch();
+        let ring = |first: usize, count: usize, inset: [f32; 2]| {
+            Shape::Ticks(
+                TickRing::new(
+                    c,
+                    ARCH.r_out - inset[0],
+                    ARCH.start() + pitch * first as f32,
+                    pitch * count.saturating_sub(1) as f32,
+                    count as u32,
+                )
+                .minor(ARCH.len - 2.0 * inset[0], ARCH.w - 2.0 * inset[1]),
+            )
+        };
+        let draw = |p: &mut Painter<'_>| {
+            if n > 1 {
+                p.fill(&ring(0, n - 1, [0.0, 0.0]), body);
+            }
+            p.fill(&ring(n - 1, 1, [0.0, 0.0]), head);
+            if self.rev.alert {
+                let core = pal.roles.ink.intensity(CORE_LIGHT * self.rev.level(self.calm));
+                p.fill(&ring(0, n, CORE_INSET), core);
+            }
+        };
+        if self.rev.alert {
+            let opts = LayerOptions {
+                bloom: Some(ALERT_BLOOM),
+                ..LayerOptions::default()
+            };
+            p.layer(opts, |p| draw(p));
+        } else {
+            draw(p);
+        }
+    }
+
+    /// The steering dot on its rail, with a black keyline.
+    fn draw_steer(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let x = finite(self.steer.value()).clamp(-1.0, 1.0) * geom::DOT_TRAVEL;
+        let c = b([geom::BOARD[2] * 0.5, geom::DOT_Y]) + vec2(x, 0.0);
+        p.fill(&Shape::circle(c, geom::DOT_R + 2.5), pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
+        p.fill(&Shape::circle(c, geom::DOT_R), pal.primary_text);
+    }
+
+    /// The brake and throttle fills in the plate's slots, and their labels.
+    fn draw_pedals(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let ink = pal.roles.ink.intensity(PEDAL_LIGHT);
+        for (i, level) in [self.sig.brake, self.sig.throttle].into_iter().enumerate() {
+            let r = br(geom::SLOTS[i]).inset(geom::FILL_INSET);
+            let h = r.height() * finite(level).clamp(0.0, 1.0);
+            if h >= 1.0 {
+                let fill = Rect::from_points(vec2(r.min.x, r.max.y - h), r.max);
+                p.fill(&Shape::round_rect(fill, 2.0), ink);
+            }
+        }
+        let style = TextStyle::new(self.faces.label, geom::SLOT_LABEL_CAP)
+            .paint(static_ink(pal.roles.ink))
+            .tracking(LABEL_TRACKING)
+            .align(Align::Center, VAlign::CapTop);
+        for (i, label) in ["BRK", "THR"].into_iter().enumerate() {
+            let s = geom::SLOTS[i];
+            p.text(b([s[0] + s[2] * 0.5, geom::SLOT_LABEL_TOP]), label, &style);
+        }
+    }
+
+    /// The G puck: the 0.5 g ring and the axes, the felt-force dot and the total G.
+    fn draw_puck(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let c = b(geom::PUCK_C);
+        let r = geom::PUCK_R;
+        let ring = pal.roles.ink.intensity(PUCK_RING_LIGHT);
+        p.stroke(&Shape::circle(c, r * 0.5), ring, Stroke::rim_px(1.5));
+        let axis = pal.roles.ink.intensity(PUCK_AXIS_LIGHT);
+        p.fill(&Shape::line(c - vec2(r, 0.0), c + vec2(r, 0.0), 1.0), axis);
+        p.fill(&Shape::line(c - vec2(0.0, r), c + vec2(0.0, r), 1.0), axis);
+        let ball = self.g.ball();
+        let mut at = vec2(finite(ball.x), finite(ball.y)) * r;
+        let len = at.length();
+        let room = r - geom::G_DOT_R - 2.0;
+        if len > room && len.is_finite() {
+            at = at * (room / len);
+        }
+        p.fill(&Shape::circle(c + at, geom::G_DOT_R + 2.0), pal.roles.oled_black.with_alpha(KEYLINE_ALPHA));
+        p.fill(&Shape::circle(c + at, geom::G_DOT_R), pal.roles.ink);
+
+        let plain = TextStyle::new(self.faces.label, geom::SIDE_CAP)
+            .paint(pal.roles.ink.intensity(SIDE_LIGHT))
+            .align(Align::Left, VAlign::CapMiddle);
+        let style = plain.tabular();
+        let pos = b([geom::G_TEXT_LEFT, geom::SIDE_Y]);
+        let set = draw_fixed(p, pos, self.g.total_centi_g().clamp(0, 999), 2, &style);
+        p.text(vec2(set.max.x + geom::SIDE_CAP * 0.3, pos.y), "g", &plain);
+    }
+
+    /// The SLIDE lamp: grey letters at rest, an amber ring and letters while the body slips.
+    fn draw_lamp(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let c = b(geom::LAMP_C);
+        let color = if self.slide {
+            p.stroke(&Shape::circle(c, geom::LAMP_R - 1.5), pal.roles.caution, Stroke::rim_px(3.0));
+            pal.roles.caution
+        } else {
+            static_ink(pal.roles.ink)
+        };
+        let style = TextStyle::new(self.faces.label, geom::LAMP_CAP)
+            .paint(color)
+            .align(Align::Center, VAlign::CapMiddle);
+        p.text(c, "SLIDE", &style);
+    }
+
+    /// The engine's power in the user's unit, right-aligned, held by 3 units.
+    fn draw_power(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let unit = match self.sig.power_unit {
+            PowerUnit::Hp => "hp",
+            PowerUnit::Kw => "kW",
+        };
+        let style = TextStyle::new(self.faces.label, geom::SIDE_CAP)
+            .paint(pal.roles.ink.intensity(SIDE_LIGHT))
+            .align(Align::Right, VAlign::CapMiddle);
+        let right = b([geom::POWER_RIGHT, geom::SIDE_Y]);
+        p.text(right, unit, &style);
+        let unit_w = finite(p.measure(unit, &style).width);
+        let num = style.tabular();
+        let value = self.power_shown.clamp(0, 9999);
+        p.number(right - vec2(unit_w + geom::SIDE_CAP * 0.3, 0.0), value, cells(value), &num, None);
+    }
+
+    /// The last finished acceleration run, centred under the readout (shy until one finishes).
+    fn draw_timer(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let Some((run, centi)) = self.timer.last else {
+            return;
+        };
+        let label = runs(self.unit)[run.min(1)].1;
+        let style = TextStyle::new(self.faces.label, geom::TIMER_CAP)
+            .paint(pal.roles.ink.intensity(TIMER_LIGHT))
+            .align(Align::Left, VAlign::CapMiddle);
+        let num = style.tabular();
+        let gap = geom::TIMER_CAP * 0.6;
+        let mut buf = [0u8; crate::common::race::FIXED_BUF];
+        let time = crate::common::race::format_fixed(centi.clamp(0, 9999), 2, &mut buf);
+        let w_label = finite(p.measure(label, &style).width);
+        let w_time = finite(p.measure(time, &num).width);
+        let w_s = finite(p.measure("s", &style).width);
+        let total = w_label + gap + w_time + gap * 0.4 + w_s;
+        let c = b(geom::TIMER_C);
+        let x = c.x - total * 0.5;
+        p.text(vec2(x, c.y), label, &style);
+        p.text(vec2(x + w_label + gap, c.y), time, &num);
+        p.text(vec2(x + w_label + gap + w_time + gap * 0.4, c.y), "s", &style);
+    }
+
+    /// The speed, its unit, the divider and the gear, each glyph with a black keyline.
+    fn draw_readout(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let black = pal.roles.oled_black.with_alpha(KEYLINE_ALPHA);
+        let mut speed = TextStyle::new(self.faces.speed, geom::SPEED_CAP)
+            .paint(pal.roles.ink)
+            .tabular()
+            .tracking(self.tracking(p, geom::SPEED_CAP))
+            .align(Align::Right, VAlign::CapTop);
+        speed.weight = SPEED_WEIGHT;
+        let em = geom::SPEED_CAP / p.fonts().cap_ratio(speed.font).max(0.1);
+        let bias = 0.5 * speed.tracking * em;
+        let pos = b([geom::SPEED_RIGHT, geom::SPEED_TOP]) + vec2(bias, 0.0);
+        let value = self.speed.value().clamp(0, 999);
+        keyline(p, |p, d| {
+            p.number(pos + d, value, geom::SPEED_CELLS, &speed.paint(black), None);
+        });
+        p.number(pos, value, geom::SPEED_CELLS, &speed, None);
+
+        let ink = static_ink(pal.roles.ink);
+        let unit = match self.sig.unit {
+            SpeedUnit::Mph => "mph",
+            SpeedUnit::Kmh => "km/h",
+        };
+        let unit_style = TextStyle::new(self.faces.label, geom::UNIT_CAP)
+            .paint(ink)
+            .tracking(LABEL_TRACKING)
+            .align(Align::Right, VAlign::CapTop);
+        p.text(b([geom::SPEED_RIGHT, geom::UNIT_TOP]), unit, &unit_style);
+        p.fill(&Shape::rect(br(geom::DIVIDER)), ink);
+
+        let label = self.gear.gear().label();
+        let color = match self.gear.gear() {
+            Gear::Neutral => pal.roles.ink,
+            _ => self.gear.color(pal),
+        };
+        let mut style = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
+            .paint(color)
+            .align(Align::Left, VAlign::CapTop);
+        let width = p.measure(label, &style).width;
+        if width > geom::GEAR_MAX_W && width.is_finite() {
+            style.cap = geom::GEAR_CAP * geom::GEAR_MAX_W / width;
+        }
+        let width = finite(width).min(geom::GEAR_MAX_W);
+        let (dy, scale) = self.gear.entry();
+        let center = b([geom::GEAR_LEFT, geom::GEAR_TOP]) + vec2(width * 0.5, geom::GEAR_CAP * 0.5);
+        let at = vec2(-width * 0.5, -style.cap * 0.5);
+        p.scoped(|p| {
+            p.translate(center + vec2(0.0, dy));
+            p.scale(scale);
+            let key = style.paint(black);
+            keyline(p, |p, d| {
+                p.text(at + d, label, &key);
+            });
+            p.text(at, label, &style);
+        });
+    }
+
+    /// The suggested-gear tile: it pops up at the shift point with an up chevron over the next
+    /// gear; taken, it brightens for a frame and slides into the gear (the hand-over).
+    fn draw_tile(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; hardware::AZIMUTHS]) {
+        let t = &self.tile;
+        if !t.shown() {
+            return;
+        }
+        let hand = t.fold.map_or(0.0, |f| {
+            let f = f.clamp(0.0, 1.0);
+            f * f * (3.0 - 2.0 * f)
+        });
+        let opacity = t.level.clamp(0.0, 1.0) * (1.0 - hand) * (1.0 - hand);
+        if opacity <= 0.004 {
+            return;
+        }
+        let pop = 1.0 + POP * finite(t.pop.value()).clamp(0.0, 1.0);
+        let c = b(geom::TILE_C);
+        p.scoped(|p| {
+            p.set_opacity(opacity);
+            p.translate(c + vec2(-geom::HAND_SLIDE * hand, 0.0));
+            p.scale(pop * (1.0 - HAND_SHRINK * hand));
+            p.translate(-c);
+            p.layer(LayerOptions::bloom(), |p| {
+                if !self.sprites.draw_tile(p, w) {
+                    hardware::fallback_tile(p, pal);
+                }
+                if t.flash {
+                    p.fill(
+                        &Shape::round_rect(geom::tile_face(), geom::TILE_R),
+                        pal.roles.ink.with_alpha(FLASH_ALPHA),
+                    );
+                }
+                let Some(d) = t.digit else { return };
+                let [apex, drop, half, stroke] = geom::TILE_CHEVRON;
+                let arms = [
+                    vec2(c.x - half, c.y + apex + drop),
+                    vec2(c.x, c.y + apex),
+                    vec2(c.x + half, c.y + apex + drop),
+                ];
+                p.fill(
+                    &Shape::Polyline {
+                        points: &arms,
+                        width: stroke,
+                        closed: false,
+                    },
+                    pal.roles.ink,
+                );
+                let label = Gear::Forward(d).label();
+                let mut style = TextStyle::new(self.faces.gear, geom::TILE_CAP)
+                    .paint(pal.roles.ink)
+                    .align(Align::Center, VAlign::CapMiddle);
+                let width = p.measure(label, &style).width;
+                let room = geom::TILE_FACE[0] - 2.0 * TILE_MARGIN;
+                if width > room && width.is_finite() {
+                    style.cap = geom::TILE_CAP * room / width;
+                }
+                p.text(vec2(c.x, c.y + geom::TILE_DIGIT_DY), label, &style);
+            });
+        });
+    }
+}
+
+/// Draws `f` at the eight offsets of a hard black keyline ring.
+fn keyline(p: &mut Painter<'_>, mut f: impl FnMut(&mut Painter<'_>, Vec2)) {
+    for i in 0..8 {
+        let a = i as f32 * core::f32::consts::TAU / 8.0;
+        f(p, vec2(a.cos(), a.sin()) * KEYLINE);
+    }
+}
+
+/// The acceleration runs for a speed unit.
+fn runs(unit: SpeedUnit) -> &'static [(f32, &'static str); 2] {
+    match unit {
+        SpeedUnit::Mph => &RUNS_MPH,
+        SpeedUnit::Kmh => &RUNS_KMH,
+    }
+}
+
+/// The digit cells a non-negative readout needs (1 to 4).
+fn cells(value: i64) -> u8 {
+    match value {
+        v if v >= 1000 => 4,
+        v if v >= 100 => 3,
+        v if v >= 10 => 2,
+        _ => 1,
+    }
+}
+
+/// `v`, or 0 when it is not a number.
+fn finite(v: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        0.0
+    }
+}
+
+/// LEDs lit for `rpm`: n = round(N × rpm ÷ shift rpm), so the whole arch is the shift point
+/// (board r10, the marker at the arch's end). 0 when the shift point is unknown or not a number.
+fn lit_count(rpm: f32, shift_rpm: f32, ticks: usize) -> usize {
+    let shift = finite(shift_rpm);
+    if shift < MIN_LIMITER_RPM {
+        return 0;
+    }
+    let n = (ticks as f32 * finite(rpm).max(0.0) / shift).round();
+    if n.is_finite() {
+        (n.max(0.0) as usize).min(ticks)
+    } else {
+        0
+    }
+}
+
+/// `ink` dimmed so that it shows at [`STATIC_LUMA`] on black, by its light (`Gt7HoodPro`).
+fn static_ink(ink: Color) -> Color {
+    let seen = ink.luminance() * ink.a.clamp(0.0, 1.0);
+    if seen > STATIC_LUMA {
+        ink.intensity(STATIC_LUMA / seen)
+    } else {
+        ink
+    }
+}
+
+/// Torque from power and rpm (N·m): P × 60 / (2π × rpm), 0 below 1 rpm. `RESEARCH.md` §4's
+/// fallback, kept for the power / torque pair at the right foot when torque is verified.
+#[must_use]
+pub fn torque_nm(power_w: f32, rpm: f32) -> f32 {
+    let rpm = finite(rpm);
+    if rpm < 1.0 {
+        return 0.0;
+    }
+    finite(power_w) * 60.0 / (core::f32::consts::TAU * rpm)
+}
+
+/// Body slip β (degrees) from the car's lateral and forward velocity: atan2(v_x, v_z).
+#[must_use]
+pub fn body_slip_deg(v_x: f32, v_z: f32) -> f32 {
+    finite(v_x).atan2(finite(v_z)).to_degrees()
+}
+
+/// Builds the cluster (the registry's constructor).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(Gt7CockpitPro::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::review::{LIMITER_RPM, STATES};
+
+    fn palette() -> Palette {
+        Palette::family(&Tokens::default(), "modernDigital")
+    }
+
+    fn signals(rpm: f32) -> Signals {
+        let max = LIMITER_RPM;
+        let shift = 0.97 * max;
+        Signals {
+            rpm,
+            max_rpm: max,
+            idle_rpm: 900.0,
+            shift_rpm: shift,
+            rpm_fraction: rpm / max,
+            shift_fraction: rpm / shift,
+            gear: Gear::Forward(4),
+            ..Signals::default()
+        }
+    }
+
+    #[test]
+    fn the_lit_count_is_the_share_of_the_shift_point() {
+        // n = round(N × rpm ÷ max_rpm) gives the hood's counts (10, 57, 95, 78) on the four
+        // review states; this dash scales to the shift point (0.97 × the limiter), the board's
+        // rule, which gives (10, 59, 95, 80).
+        let hood: Vec<usize> = STATES
+            .iter()
+            .map(|s| (95.0 * s.rpm / LIMITER_RPM).round() as usize)
+            .collect();
+        assert_eq!(hood, [10, 57, 95, 78]);
+        let ours: Vec<usize> = STATES
+            .iter()
+            .map(|s| lit_count(s.rpm, 0.97 * LIMITER_RPM, 95))
+            .collect();
+        assert_eq!(ours, [10, 59, 95, 80]);
+        assert_eq!(lit_count(5000.0, 0.0, 95), 0);
+        assert_eq!(lit_count(f32::NAN, 8000.0, 95), 0);
+        assert_eq!(lit_count(20_000.0, 8000.0, 95), 95);
+    }
+
+    #[test]
+    fn the_run_is_ink_then_red_at_the_warning_stage_then_strobes_at_the_shift_point() {
+        let pal = palette();
+        let stage = pal.stages[2];
+        let shift = 0.97 * LIMITER_RPM;
+        let mut r = RevArch::default();
+        r.update(&signals(5200.0), &pal, 95, 1.0 / 60.0, true);
+        assert!(!r.alert && !r.over && r.count(95) == 59);
+        // One rpm under the stage: still ink. On it: red, the same frame.
+        r.update(&signals(stage * shift - 1.0), &pal, 95, 1.0 / 60.0, false);
+        assert!(!r.alert);
+        r.update(&signals(stage * shift + 0.5), &pal, 95, 1.0 / 60.0, false);
+        assert!(r.alert && !r.over);
+        // The shift point: the whole arch, lit on its first frame.
+        r.update(&signals(shift + 0.5), &pal, 95, 1.0 / 60.0, false);
+        assert!(r.over && r.count(95) == 95);
+        assert!((r.level(false) - 1.0).abs() < 1e-6);
+        // Limiter bounce of 50 rpm under the shift point keeps it (120 rpm hysteresis).
+        r.update(&signals(shift - 50.0), &pal, 95, 1.0 / 60.0, false);
+        assert!(r.over);
+        r.update(&signals(shift - 130.0), &pal, 95, 1.0 / 60.0, false);
+        assert!(!r.over && r.alert);
+    }
+
+    #[test]
+    fn the_strobe_is_10_hz_with_a_fifth_kept_and_breathes_when_calm() {
+        let mut r = RevArch {
+            over: true,
+            since: Some(0.0),
+            ..RevArch::default()
+        };
+        let mut on = 0;
+        for i in 0..60 {
+            r.since = Some(i as f32 / 60.0);
+            if r.level(false) > 0.5 {
+                on += 1;
+            } else {
+                assert!((r.level(false) - STROBE_FLOOR).abs() < 1e-6);
+            }
+        }
+        assert_eq!(on, 30, "50% duty at 60 Hz");
+        r.since = Some(0.1);
+        assert!(r.level(true) >= STROBE_FLOOR);
+    }
+
+    #[test]
+    fn the_tile_names_the_next_gear_and_hands_over_within_six_frames() {
+        let tokens = Tokens::default();
+        let mut t = Tile::new(&tokens);
+        let dt = 1.0 / 60.0;
+        t.update(Gear::Forward(4), false, true, dt);
+        assert_eq!(t.digit, Some(5));
+        t.update(Gear::Forward(5), true, true, dt);
+        assert!(t.flash && t.fold == Some(0.0));
+        let mut frames = 0;
+        while t.shown() {
+            t.update(Gear::Forward(5), false, true, dt);
+            frames += 1;
+            assert!(frames < 10);
+        }
+        assert!(frames <= 7, "{frames}");
+        // Gear 10 is the top: no tile; neutral and reverse never get one.
+        for g in [Gear::Forward(10), Gear::Neutral, Gear::Reverse] {
+            let mut t = Tile::new(&tokens);
+            t.update(g, false, true, dt);
+            assert!(!t.shown());
+        }
+    }
+
+    #[test]
+    fn the_timer_keeps_the_last_finished_run() {
+        let mut t = RunTimer::default();
+        let dt = 0.01;
+        t.update(0.0, &RUNS_MPH, dt);
+        // 10 mph a second: 60 at 6 s, 100 at 10 s.
+        let mut v = 0.0;
+        for _ in 0..1000 {
+            v += 0.1;
+            t.update(v, &RUNS_MPH, dt);
+        }
+        assert_eq!(t.last.map(|l| l.0), Some(1));
+        let centi = t.last.map_or(0, |l| l.1);
+        assert!((centi - 999).abs() <= 2, "{centi}");
+        // Lifting off drops the run in progress, but keeps the result.
+        t.update(v - 10.0, &RUNS_MPH, dt);
+        assert!(t.t.is_none() && t.last.is_some());
+        // A run that never left a standstill shows nothing.
+        let mut fresh = RunTimer::default();
+        fresh.update(50.0, &RUNS_MPH, dt);
+        assert!(fresh.last.is_none());
+    }
+
+    #[test]
+    fn the_research_fallbacks_hold() {
+        assert!((torque_nm(300_000.0, 7000.0) - 409.3).abs() < 0.1);
+        assert!((body_slip_deg(3.0, 20.0) - 8.53).abs() < 0.01);
+        assert_eq!(torque_nm(300_000.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn static_print_stays_under_the_cap() {
+        let pal = palette();
+        for k in [RIM_LIGHT, MARKER_LIGHT, 1.0] {
+            let c = static_ink(pal.roles.ink.intensity(k));
+            assert!(c.luminance() <= STATIC_LUMA + 1e-3);
+        }
+        assert_eq!(cells(486), 3);
+        assert_eq!(cells(1001), 4);
+    }
 }

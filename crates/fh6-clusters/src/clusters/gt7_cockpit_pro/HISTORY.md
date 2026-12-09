@@ -24,3 +24,14 @@ By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\gt7_cockpit_pro\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\gt7_cockpit_pro\research\references\`, and everything else to `D:\FH6\dashes\gt7_cockpit_pro\masters\google-drive\`. On Drive the folder held: `comfyui`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-09 · Dash thread opened; research and boards from orch-motorsport
+The dash thread "Build Gt7CockpitPro dash" (branch `claude/dash-gt7-cockpit-pro-23c7d6`, draft PR #121) took over orch-motorsport's research and boards. It cherry-picked the plate recipe and prebuild kits (`cd8c689b`) and took README.md and RESEARCH.md (`f9ae333b`). Board round 10 on Penpot page `07 · Gt7CockpitPro` passed orch-reviewers' arch gate (`D:\FH6\dashes\gt7_cockpit_pro\boards\r7_review_orch-reviewers\FINDINGS.md`). Its key decision is that the arch is the rev scale and the shift lights at once: the whole arch is the car's shift rpm, with a marker at its right foot. There is no separate row of lamps, following TJX on 2026-12-09: "it should be built into the aesthetic instead of just dots".
+
+### 2026-12-09 · Hand-off frames on the board; plate recipe after the asset check
+- Penpot: three hand-off boards at y 700 (f0, the gear-change frame with the 40% flash; +50 ms; +67 ms), cloned from 03. The AT/MT tag is dropped because FH6 sends no transmission type.
+- Tools · Asset check (`D:\FH6\orchestrators\tools\asset-checks\gt7_cockpit_pro.md`) returned the plate and the anti-glare texture:
+  - Plate: the G puck's dish was a flat face, so it is now a lathed concave black-glass cap (7 px deep, normals up to about 12°) under an 8 px gunmetal ring.
+  - Anti-glare texture: the ComfyUI micro-matrix is dark beads on white (p95 0.81) and does not tile. It is dropped, and the carrier stays black glass as the check passed it.
+  - Rim: the plate now carries the r10 static rim as a brushed-steel lip (r 1087, 14 px). The cluster draws the rim as a vector only when the plate is missing.
+- `mod.rs` replaces the scaffold. It adds `geom.rs` (the board's zone table and arch maths) and `hardware.rs` (plate and tile sprites, procedural fallback).
