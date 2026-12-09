@@ -62,7 +62,7 @@ Make the boss `OpticalGlass` or remove its static ring and lip arc; route every 
 ### 8. Re-make the track, collar and grain
 Re-render the track and collar in Blender with a metal material, lit chamfers, a contact line and G-swing keys; stop the black core painting over the collar (core radius `BOSS_R`); replace or regenerate the SDXL grain as a raw-material prompt and vet it at 1:1; ledger rows that name the models; masters and `ASSETS.md` in step, retired thermometer masters in `retired_thermometer\`.
 - Done when: the track reads as metal at full frame without zoom and the 1:1 vetting note is in `RESEARCH.md`.
-- Done: no
+- Done: no, in progress (2026-12-08, v13: board `Blob · v13 · track metal and collar` c434993a; track face now hero `anodised` black, finish spun, SDXL grain retired; Blender re-render on the RTX done, `track.png` and the dash's ASSETS.md updated, masters on D:; the collar is drawn again round the boss. v13b static audit: collar p95 0.191 with the gear masked, but its polished inner wall 0.247 at `COLLAR_LEVEL` 0.7. RESUME: `COLLAR_LEVEL` is now 0.55, untested; run v13c (tests, asset-forge tests, clippy, fmt, preview-export), re-run `visual-review static` with frames 10-59, check the track reads as metal at full frame, write the 1:1 vetting note in RESEARCH, then push. The v13c run was stopped for a PC restart.)
 
 ### 9. Make the tach thread readable
 Give the thread a lit meniscus tip, set the blend to Normal before the shift stretch (it draws as a dull brown patch under Multiply), and make the filled thread distinct from the empty track (tip at least 3:1 in every state).

@@ -270,6 +270,10 @@ const ENV_WHITE: f32 = 16.0;
 const STATIC_LUMA: f32 = 0.19;
 /// Light of the track plate (a tint on the baked sprite; the sprite itself is lit under 0.20).
 const TRACK_LEVEL: f32 = 0.85;
+/// Light of the collar where it is drawn again round the boss: its polished chamfer faces the
+/// key, so at [`TRACK_LEVEL`] it read p95 0.212 in the static audit (v13), and its polished
+/// inner wall p95 0.247 at 0.7 (v13b), over the cap.
+const COLLAR_LEVEL: f32 = 0.55;
 /// Readout digit level.
 const DATA_LEVEL: f32 = 0.86;
 /// Readout holds: slip in degrees, G in hundredths.
@@ -1200,10 +1204,20 @@ impl KineticLiquidMetal {
     /// lip's softbox line, the rim's highlight, and the gear on the boss.
     fn draw_boss(&self, p: &mut Painter<'_>, pal: &Palette) {
         let to_light = self.light.angle();
+        // The metal stands back from the collar: black out to the collar's edge, then the
+        // collar plate itself over it, so the turned collar shows round the boss (v12 painted
+        // the black core over the collar, out to `COLLAR_R`).
         p.fill(
             &Shape::circle(CENTER, COLLAR_R + 2.0),
             pal.roles.oled_black.with_alpha(1.0),
         );
+        if let Some(img) = self.track {
+            let rect = Rect::from_center_size(CENTER, Vec2::splat(TRACK_SPRITE));
+            p.fill(
+                &Shape::circle(CENTER, COLLAR_R + 2.0),
+                ImagePaint::new(img, rect).tint(pal.roles.rim_specular.intensity(COLLAR_LEVEL)),
+            );
+        }
         let plate = self.track.is_some();
         if !plate {
             p.stroke(

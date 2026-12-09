@@ -3,21 +3,20 @@
 //! are maths in the kit and the cluster (`docs/specs/optics.md`, the cluster's `physics.rs`);
 //! the assets are the machined hardware the liquid lies in.
 //!
-//! Order (ComfyUI first, Blender last):
-//! - **Track grain (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of a
-//!   bead-blasted black anodised surface, made neutral (luminance only, a fixed mean and spread)
-//!   before Blender reads it. It is the colour and relief of the track's top face, so the track
-//!   reads as matte blasted metal under the studio and not as a flat black band.
 //! - **Track and collar (Blender, Cycles):** the machined 240° track the tach thread runs on,
-//!   open at the bottom (an extruded arc with a bevelled edge that catches the studio), and the
+//!   open at the bottom (an extruded arc of black anodised aluminium, lathe-turned round the
+//!   drop's centre, with a bevelled edge that catches the studio), and the
 //!   collar the glass boss under the gear is set in (a lathe-turned ring with a diamond-cut
 //!   chamfer). One sprite over the drop's zone, rendered orthographic at [`MASTER_SCALE`] px per
 //!   4K px at the hero rig's rest key, then box-filtered to 1 px per 4K px.
 //!
+//! The track's face was an SDXL grain under the leather builder until 2026-12-08; the review
+//! panel read it as leather, so the face is now the hero cookbook's anodised metal with a turned
+//! finish (machined metal is procedural in the cookbook; ComfyUI is for organic textures).
+//!
 //! `cargo run --release -p asset-forge -- --masters kinetic_liquid_metal build --set kinetic_liquid_metal`
-//! (hold the GPU lock of the lane you run on). The SDXL texture and the Blender scene are cached
-//! by fingerprint, so a rebuild with nothing changed uses no GPU. With `--masters` the Blender
-//! outputs and the 4096 px texture are copied to the Drive masters folder; this recipe also
+//! (hold the GPU lock of the lane you run on). The Blender scene is cached by fingerprint, so a
+//! rebuild with nothing changed uses no GPU. With `--masters` the Blender outputs are copied to the Drive masters folder; this recipe also
 //! writes a `*_preview.png` beside them for the tracker. The cluster draws a procedural track
 //! when the file is missing.
 use crate::ctx::Ctx;
@@ -26,7 +25,6 @@ use crate::hero::frame::Frame;
 use crate::hero::geom::{Outline, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use std::fmt::Write as _;
@@ -72,32 +70,12 @@ const FILLET: f32 = 0.6;
 /// Size of the sprite (square, local px): the track's outer edge with a margin for its bevel.
 pub const SPRITE: f32 = 2.0 * (TRACK_R + 0.5 * TRACK_W + 6.0);
 
-/// The blasted track face. Raw material only (DESIGN_BAR §5.1): no instrument words, so SDXL
-/// draws no numerals into the grain. The name and seed are the cached grain of the first build.
-const TRACK_GRAIN: Recipe = Recipe {
-    name: "kinetic_liquid_metal_cap_grain",
-    prompt: "extreme macro photograph of bead blasted black anodised aluminium, a fine uniform \
-             satin matte grain of tiny glass bead impacts, a completely flat metal surface filling \
-             the whole frame, top-down, even soft diffuse light, seamless tileable texture, \
-             physically based material scan",
-    negative: "machined grooves, brushed lines, scratches, dents, dust, fingerprints, rust, paint, \
-               carbon weave, fabric, leather, screws, holes, text, chrome, mirror reflections, \
-               coloured tint",
-    seed: 70_727,
-};
-/// Size of the grain texture (master and the one Blender reads).
-const GRAIN_SIZE: usize = 4096;
-/// One repeat of the grain on the track (local px): coarse enough that the blasting shows as a
-/// satin speckle at 1:1 on the 4K frame.
-const GRAIN_TILE: f32 = 96.0;
-/// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units).
-const GRAIN_SPREAD: f32 = 0.07;
-/// Colour the neutral grain multiplies (linear): black anodising, a touch blue as the dye is.
+/// The track face's anodised colour (linear): black anodising, a touch blue as the dye is.
 const FACE_TINT: [f32; 3] = [0.018, 0.019, 0.022];
-/// Relief of the grain (px): the bump distance the leather builder scales.
-const GRAIN_RELIEF: f32 = 0.5;
+/// Pitch of the turned grain on the track face (px): coarse enough to survive the box filter.
+const TURN_PITCH: f32 = 1.5;
 
-/// Builds the grain and the track sprite, writes the runtime file and the cluster's ledger, and
+/// Builds the studio map and the track sprite, writes the runtime file and the cluster's ledger, and
 /// writes the previews.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -126,25 +104,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "studio with the front fill, 16-bit linear octahedral".into(),
     ));
 
-    // 1. ComfyUI: the blasted grain, made neutral so the face's darkness comes from the
-    //    material's tint and not from how dark SDXL drew the metal.
-    let sdxl = texture::make_texture(&ctx.paths, &TRACK_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
-    let grain = neutral_grain(&sdxl, &scratch.join("textures"))?;
-    masters.push((sdxl.clone(), "track grain (ComfyUI, seamless 4096 px)".into()));
-    masters.push((
-        grain.clone(),
-        "track grain made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads".into(),
-    ));
-    rows.push(format!(
-        "| (no runtime file: rendered into `track.png`) | seamless blasted-metal texture | {s}x{s} | master | comfyui:kinetic_liquid_metal::TRACK_GRAIN (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and relief of the track's top face (one repeat per {GRAIN_TILE} px). Master `{file}` |",
-        s = GRAIN_SIZE,
-        seed = TRACK_GRAIN.seed,
-        prompt = squash(TRACK_GRAIN.prompt),
-        file = file_name(&grain),
-    ));
-
-    // 2. Blender: the track and the collar at the rest key.
-    let scene = track_scene(&grain);
+    // 1. Blender: the track and the collar at the rest key.
+    let scene = track_scene();
     let out = scene.render(&ctx.paths, &scratch.join("track"))?;
     let (w, h) = scene.frame.resolution();
     let k = MASTER_SCALE.round().max(1.0) as u32;
@@ -152,7 +113,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let name = "track.png";
         let bytes = runtime_png(beauty, &out_dir.join(name))?;
         rows.push(format!(
-            "| `{name}` | machined 240° track (blasted black anodised top, bevelled edges) and the boss collar (diamond-cut chamfer, black land), seen from the front (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (kinetic_liquid_metal::track_scene, track r {TRACK_R} w {TRACK_W} from {TRACK_START}° over {TRACK_SWEEP}°, collar r {COLLAR_IN}..{COLLAR_OUT}, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at its rest key) | MIT (asset-forge) | the track under the tach thread and the collar round the glass boss, drawn centred on the drop's centre and dimmed to the static-luminance cap. Master `track/{master}` |",
+            "| `{name}` | machined 240° track (black anodised top, lathe-turned, bevelled edges) and the boss collar (diamond-cut chamfer, black land), seen from the front (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (kinetic_liquid_metal::track_scene, track r {TRACK_R} w {TRACK_W} from {TRACK_START}° over {TRACK_SWEEP}°, collar r {COLLAR_IN}..{COLLAR_OUT}, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; hero rig at its rest key) | MIT (asset-forge) | the track under the tach thread and the collar round the glass boss, drawn centred on the drop's centre and dimmed to the static-luminance cap. Master `track/{master}` |",
             rw = w / k,
             rh = h / k,
             kb = bytes / 1024,
@@ -170,17 +131,17 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
 
-    // 3. Previews beside the masters (the masters themselves are copied by `--masters`).
+    // 2. Previews beside the masters (the masters themselves are copied by `--masters`).
     let previews = write_previews(&masters, &scratch.join("previews"))?;
 
-    // 4. The cluster's own ledger.
+    // 3. The cluster's own ledger.
     let mut md = String::from(
         "# KineticLiquidMetal assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters kinetic_liquid_metal build --set kinetic_liquid_metal` (recipe `tools/asset-forge/src/recipes/kinetic_liquid_metal.rs`, hero library `tools/asset-forge/src/hero/`). The cluster draws a procedural track when the file is missing. It also reads two files of the shared pre-built kit, `prebuild/computed/liquid_metal_studio_env.png` (what the metal mirrors) and `prebuild/computed/oil_on_mercury_film.png` (the oil film's colour), listed in `prebuild/manifest.json`.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/kinetic_liquid_metal/`)\n\nCopied by `--masters kinetic_liquid_metal`: the Blender outputs into `hero_kinetic_liquid_metal_track/`, the ComfyUI master into `comfyui/`, and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/kinetic_liquid_metal/`)\n\nCopied by `--masters kinetic_liquid_metal`: the Blender outputs into `hero_kinetic_liquid_metal_track/` and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -293,19 +254,18 @@ fn collar_profile() -> Profile {
         .build()
 }
 
-/// The track's material: the neutral SDXL grain tinted black anodised.
-fn track_mat(grain: &Path) -> Mat {
-    mat::leather(FACE_TINT, GRAIN_RELIEF)
+/// The track's material: black anodised aluminium, turned round the drop's centre, so its top
+/// carries concentric tool marks that catch the studio as metal does (the SDXL grain under the
+/// leather builder read as leather in the v3 panel).
+fn track_mat() -> Mat {
+    mat::anodised(FACE_TINT)
         .named("klm_track_face")
-        .set("texture", grain.to_string_lossy().to_string())
-        .set("tile_px", GRAIN_TILE)
-        .set("tint", serde_json::json!(FACE_TINT))
-        .set("sheen", 0.0)
-        .rough(0.55)
+        .set("finish", "spun")
+        .set("grain", TURN_PITCH)
 }
 
 /// The track and collar sprite: one square frame of [`SPRITE`] round the drop's centre.
-fn track_scene(grain: &Path) -> Scene {
+fn track_scene() -> Scene {
     let mut s = Scene::new(
         "kinetic_liquid_metal_track",
         Frame::square(0.0, 0.0, SPRITE).scaled(MASTER_SCALE),
@@ -325,7 +285,7 @@ fn track_scene(grain: &Path) -> Scene {
         0.0,
         TRACK_H,
         TRACK_BEVEL,
-        track_mat(grain),
+        track_mat(),
     ));
     s.add(Part::lathe(
         "collar",
@@ -369,52 +329,6 @@ fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
         ]
     });
     img::save_png(&small, out, false, true)
-}
-
-/// A neutral copy of the SDXL grain in `dir`: luminance only, its mean at mid grey and one
-/// standard deviation at [`GRAIN_SPREAD`] (clamped at 2.5 deviations). It is named by a
-/// fingerprint of the source and of the spread, so the Blender scene re-renders when either
-/// changes.
-fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
-    let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
-    let fp = crate::ledger::fingerprint(&[&bytes, b"neutral-v1", &GRAIN_SPREAD.to_le_bytes()]);
-    let out = dir.join(format!("cap_grain_neutral_{}.png", &fp[..fp.len().min(12)]));
-    if out.is_file() {
-        return Ok(out);
-    }
-    let im = img::load(src)?;
-    let lum: Vec<f32> = (0..im.w * im.h)
-        .map(|i| {
-            let (x, y) = (i % im.w, i / im.w);
-            if im.c >= 3 {
-                img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2))
-            } else {
-                im.get(x, y, 0)
-            }
-        })
-        .collect();
-    let neutral = neutralise(&lum, GRAIN_SPREAD);
-    let grey = Img {
-        w: im.w,
-        h: im.h,
-        c: 1,
-        data: neutral,
-    };
-    img::save_png(&grey.to_channels(3), &out, true, false)?;
-    Ok(out)
-}
-
-/// `values` moved to a mean of 0.5 and a standard deviation of `spread`, clamped at 2.5
-/// deviations either side.
-fn neutralise(values: &[f32], spread: f32) -> Vec<f32> {
-    let n = values.len().max(1) as f32;
-    let mean = values.iter().sum::<f32>() / n;
-    let var = values.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / n;
-    let sd = var.sqrt().max(1e-6);
-    values
-        .iter()
-        .map(|v| 0.5 + ((v - mean) / sd).clamp(-2.5, 2.5) * spread)
-        .collect()
 }
 
 /// Writes a `<job>_<stem>_preview.png` (at most 1024 px wide, flattened on black) for every
@@ -467,11 +381,6 @@ fn file_name(p: &Path) -> String {
         .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }
 
-/// A prompt on one line, with runs of spaces collapsed.
-fn squash(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -495,7 +404,7 @@ mod tests {
 
     #[test]
     fn the_sprite_holds_the_track_and_the_collar_at_four_px_per_4k_px() {
-        let s = track_scene(Path::new("grain.png"));
+        let s = track_scene();
         assert!((s.frame.w - SPRITE).abs() < 1e-4 && (s.frame.h - SPRITE).abs() < 1e-4);
         assert_eq!(s.frame.centre(), [0.0, 0.0]);
         let (w, h) = s.frame.resolution();
@@ -510,24 +419,13 @@ mod tests {
     }
 
     #[test]
-    fn the_neutral_grain_has_a_mid_grey_mean_and_the_set_spread() {
-        let values: Vec<f32> = (0..4096)
-            .map(|i| ((i * 37 % 101) as f32 / 101.0).powf(1.7) * 0.2)
-            .collect();
-        let out = neutralise(&values, GRAIN_SPREAD);
-        let n = out.len() as f32;
-        let mean = out.iter().sum::<f32>() / n;
-        let sd = (out.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / n).sqrt();
-        assert!((mean - 0.5).abs() < 0.005, "mean {mean}");
-        assert!((sd - GRAIN_SPREAD).abs() < 0.005, "spread {sd}");
-        assert!(out.iter().all(|v| (0.0..=1.0).contains(v)));
-    }
-
-    #[test]
-    fn the_grain_prompt_names_only_the_raw_material() {
-        let p = TRACK_GRAIN.prompt.to_lowercase();
-        for word in ["gauge", "dial", "speedometer", "tachometer", "number", "digit"] {
-            assert!(!p.contains(word), "{word} in the prompt");
-        }
+    fn the_track_face_is_turned_anodised_metal() {
+        // The v3 panel read the leather builder's face as leather: the face is metal, turned
+        // round the drop's centre, with no texture.
+        let m = track_mat().to_json();
+        assert_eq!(m["kind"], "metal");
+        assert_eq!(m["finish"], "spun");
+        assert!(m.get("texture").is_none());
+        assert!(m["metallic"].as_f64().unwrap_or(0.0) >= 0.5);
     }
 }
