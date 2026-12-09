@@ -226,7 +226,11 @@ def mat_forged(d, tex):
     im.image = bpy.data.images.load(tex, check_existing=True)
     im.image.colorspace_settings.name = 'Non-Color'
     tile = d.get('tile_px', 512.0)
-    lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
+    # `origin_px`: where a tile starts in the part's own px, so a seam can be kept off a face.
+    ox, oy = d.get('origin_px', (0.0, 0.0))
+    u = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', x, ox), tile)
+    v = M(nt, 'DIVIDE', M(nt, 'SUBTRACT', y, oy), tile)
+    lk(nt, vec3(nt, u, v, 0.0), im.inputs['Vector'])
     bw = node(nt, 'ShaderNodeRGBToBW')
     lk(nt, im.outputs['Color'], bw.inputs[0])
     lo, hi = d.get('dark', 0.006), d.get('light', 0.06)
@@ -246,6 +250,43 @@ def mat_forged(d, tex):
     ro.inputs['To Max'].default_value = d.get('rough', 0.42) * 0.55
     lk(nt, ro.outputs['Result'], bs.inputs['Roughness'])
     bump(nt, bs, bw.outputs[0], 0.25, 0.8)
+    dtex = d.get('direction')
+    if dtex and os.path.isfile(dtex):
+        # Fibre direction per flake (R = cos*0.5+0.5, G = sin*0.5+0.5, angle measured with y down
+        # the image; resin = 0.5, 0.5): each flake's anisotropic lobe follows its own fibre, so the
+        # rig's key, not a baked sheen, picks which flakes flash silver. The image's v runs up,
+        # so the tangent is (cos, -sin); resin (no direction) fades to isotropic.
+        di = node(nt, 'ShaderNodeTexImage', interpolation='Linear', extension='REPEAT')
+        di.image = bpy.data.images.load(dtex, check_existing=True)
+        di.image.colorspace_settings.name = 'Non-Color'
+        lk(nt, vec3(nt, u, v, 0.0), di.inputs['Vector'])
+        sc = node(nt, 'ShaderNodeSeparateColor')
+        lk(nt, di.outputs['Color'], sc.inputs[0])
+        dx = M(nt, 'MULTIPLY_ADD', sc.outputs[0], 2.0, -1.0)
+        dy = M(nt, 'MULTIPLY_ADD', sc.outputs[1], -2.0, 1.0)
+        lk(nt, vec3(nt, dx, dy, 0.0), bs.inputs['Tangent'])
+        ln = M(nt, 'SQRT', M(nt, 'ADD', M(nt, 'MULTIPLY', dx, dx), M(nt, 'MULTIPLY', dy, dy)))
+        # How much of this point is fibre: 0 on resin, 1 inside a flake. The map's anti-aliased
+        # flake edges blend toward resin (short vectors); ramping metal and anisotropy together
+        # over 0.6..0.9 fades an edge to dark resin. Ramping metal faster than anisotropy left
+        # every flake outlined by an isotropic metal rim that caught the key.
+        fib = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, ln, fib.inputs['Value'])
+        fib.inputs['From Min'].default_value = 0.6
+        fib.inputs['From Max'].default_value = 0.9
+        an = d.get('aniso', 0.85)
+        lk(nt, M(nt, 'MULTIPLY', fib.outputs['Result'], an), bs.inputs['Anisotropic'])
+        # Fibre reflects only specularly (metallic 1, its F0 the base colour); the resin between
+        # the flakes is a black dielectric under the coat. A luminance-driven metallic left half
+        # of each mid flake diffuse at albedo ~0.1, a grey floor the key lit everywhere.
+        lk(nt, fib.outputs['Result'], bs.inputs['Metallic'])
+        # ...and the resin's own colour stays the dark level (a dielectric diffuses its base
+        # colour, so the flake's F0 there would paint a grey rim instead).
+        rc = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, fib.outputs['Result'], rc.inputs[0])
+        rc.inputs[6].default_value = (lo, lo, lo, 1.0)
+        lk(nt, col.outputs['Result'], rc.inputs[7])
+        lk(nt, rc.outputs[2], bs.inputs['Base Color'])
     setin(bs, 'Coat Weight', d.get('coat', 1.0))
     setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
     return m

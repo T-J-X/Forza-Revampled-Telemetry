@@ -83,6 +83,21 @@ The values of AGENTS.md "Done means", asserted without a GPU.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
 
+## Where it stands (2026-12-09, about 16:30 UTC)
+
+- Plate v6b is built: frosted Liquid Glass over frosted forged carbon on the pod, which is TJX's direction (HISTORY). The dish is deeper and the lit LEDs are inset.
+- Done: line 32 is yes; the board r12 note is written; the unit keyline is in.
+- Waiting:
+  - asset check 4 on v6b (Tools · Asset check);
+  - a slot on the local GPU lane for the last preview-export (the Project Lead moved this dash up).
+- Next, in order:
+  1. glance, static and stretch on the new renders;
+  2. goldens on lavapipe in WSL, written, checked twice and rewritten;
+  3. commit and push;
+  4. `READY FOR GATE` to orch-motorsport, then the six-lead panel;
+  5. merge by rule 16;
+  6. `MERGED` to the Project Lead (target 20:30 UTC).
+
 ## Where it stands (2026-12-09, about 14:00 UTC)
 - Done:
   - Plate v3 passed the asset check.

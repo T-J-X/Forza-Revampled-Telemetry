@@ -99,3 +99,56 @@ The Project Lead relayed TJX's "everything stop" at about 09:40 UTC, and the wor
   - the 93% stage changes by hue only (DGM8);
   - the faint pod keyline.
 - HANDOVER.md written.
+
+### 2026-12-09 · Forged carbon, frosted Liquid Glass pod, dish and LEDs (plate v4 to v6b)
+The Project Lead: "Do the fix, don't report it as a gap", since no dash merges with a reported hardware or asset gap (12-08). TJX joined the thread and steered the pod.
+- **The pod (GT7's trapezoid), the ComfyUI asset of line 32:**
+  - v4: a free SDXL txt2img forged carbon (seed 22407) on the pod. Asset check 4 said NO: cracked stone, repeated at a 480 px tile, with a seam at x 810.
+  - A second txt2img (seed 22411) came back as swirled silk.
+  - TJX: "I think frosted forged carbon would look insane for the plate with mph".
+  - TJX: "Let's go more hq forged carbon I believe we have these similar assets". The best on D: is `valkyrie_lmp1`'s, so the pod now uses its method:
+    - the pre-build kit's computed `ForgedMarble` chop layout (seed 22421);
+    - SDXL img2img under ControlNet canny (seed 22431, denoise 0.35);
+    - the tone stretched between the 1st and 99th percentiles;
+    - an 1800 px tile, so the chips land at 66 to 130 px;
+    - the tile starts at the pod's left end, through a new `origin_px` key in the shared `mat_forged`.
+  - TJX: "Yes we're also making this Liquid Glass frosted". The result is a 6 px frosted Liquid Glass slab (5 px rounded edge, roughness 0.3, smoke tint 0.6) over the frosted forged carbon (`mat::forged`, coat 1.0 at roughness 0.42, base 0.004 to 0.10).
+  - The clear glass with chips up to 0.22 measured 0.065, which put the gear at 6.8:1 in 03, so the glass was smoked.
+  - The mph unit at the static cap read 3.4:1 on the glass. It now has the digits' black keyline.
+  - The no-assets fallback draws the pod as a flat dark face.
+- **G puck:** the dish's sag went from 7 to 14 px, so it reads as a concave mirror, not a flat one (AHP4, OOP3).
+- **Arch:** a lit LED fills its lens 2 px in from the ends and 1 px in from the sides, so the smoked lens's rim shows round the light (AHP4).
+- Board r12 note updated first. HANDOVER lines 30 and 32 are yes; TJX's words are quoted there.
+
+### 2026-12-09 · Asset check 4: v6b and v6c BACK; v7 lays its own flakes
+- **v6b came back:** the 6 px frosted slab washed the flakes into a flat grey.
+  - v6c: a 4 px slab at frost 0.15, a carbon coat of 0.3 and chips from 0.002 to 0.30 under a 0.45 smoke.
+  - The flakes then read through the frost (pod p5 0.017, median 0.028, p95 0.045). Gear 9.1–12.0:1, speed 6.1–8.3:1. Static and stretch clean.
+- **v6c came back on A11 and A4:**
+  - A11: a four-stripe "≡" patch in the restyled master. The tile origin now places the pod at 620 to 1400 px of the tile.
+  - A4: held against a real forged-composite photo, the kit layout's flakes are too large, swept one way by the marble flow, and flat grey. Real flakes are small, of mixed size, at random angles, and bright or black by fibre angle.
+- Sent to Lead · Design for a direct call (the Project Lead's rule on a third return).
+- **v7:** the dash lays its own flakes:
+  - 22,000 chopped tows at uniform random angles, 36 to 136 texels long (16 to 60 px on screen, a third of the kit's);
+  - each tow toned by its fibre angle against one sheen axis (cos² cubed, black to silver), with filament striations and 1-texel cut edges;
+  - a fresh canny restyle (seed 22451) mixed back at 35% over the sharp flakes.
+- Goldens on v6c were written, checked twice and rewritten byte-identical on lavapipe. They are rerun on the final plate.
+
+### 2026-12-09 · v7 BACK; v8: the shared scrim forged carbon, direction route
+- **v7 came back:** its straight tows read as planks with even stripes (A11), and no flake flashed silver (A4).
+- **The Project Lead's call:** stop growing a generator of my own and build on the shared scrim tile. Tools · Blender measured that the baked-sheen v3c goes flat as a colour map under one key, so the pod takes the direction route:
+  - v3b's layout as the colour, and v3b's fibre-direction map giving every flake its own anisotropic tangent;
+  - a new `direction` key in the shared `mat_forged`, copied from Tools · Blender's dc4f1cf4 (PR #127), with this dash's `origin_px`;
+  - metallic and anisotropy ramp with the fibre coverage, and the resin is held at the dark level (no grey floor, no bright rim round each flake).
+- **Measurements:**
+  - v8: a grey floor (p5 0.03), from metallic driven by luminance.
+  - v8c: fibre-driven metallic, F0 0.003 to 0.32.
+- **Asset check 4 (Check 8)** compared v8c with the matte half of the real cover and set a gate on every key:
+  - p95/median at least 3.0;
+  - area at or above 0.3 of p99 at most 40%;
+  - area at or above 0.5 of p99 at most 20%.
+- **Closing on the gate:**
+  - v8c missed all three.
+  - v8d: no coat on the carbon and a 2.2 contrast curve on the flakes.
+  - v8e: Tools · Blender's resin and edge fix, curve 3.0. One key passed and two missed by about 1%.
+  - v8f: curve 4.0. The first v8f run came back byte-identical, because the plate's render cache keys on the scene, not on the texture's content. The curve is now in the texture's file name.

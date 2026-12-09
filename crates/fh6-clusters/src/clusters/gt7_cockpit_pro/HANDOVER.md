@@ -6,7 +6,7 @@ Thread "Build Gt7CockpitPro dash", branch `claude/dash-gt7-cockpit-pro-23c7d6`, 
 - The introduction was posted, and the thread is not archived: **yes**.
 - `RESEARCH.md` is written, with sources, the five-golden notes and the KPR1–KPR5 inventory: **yes** (§10, §11.2, §11.3).
 - The Penpot page `07 · Gt7CockpitPro` has 4 states plus the held and hand-off boards, with IDs in `README.md` and below: **yes**.
-- One bespoke ComfyUI asset and one bespoke Blender asset are used: **no** for ComfyUI (see line 32). The Blender plate is used.
+- One bespoke ComfyUI asset and one bespoke Blender asset are used: **yes**. The ComfyUI forged carbon (Tools · ComfyUI's shared scrim tile v3b, restyled by SDXL at native 4096 px) is rendered into the Blender plate as GT7's pod face, with each flake's own fibre sheen, under frosted Liquid Glass (TJX, 2026-12-09, quoted below).
 - `HISTORY.md` and `TASK.md` are current: **yes** at this commit.
 - The module is complete with no TODOs, and the goldens pass: **yes**. Goldens r12 were written on lavapipe, checked twice and rewritten byte-identical (`958d3262`).
 - The 4K renders, the 60-frame sequence and the product page are in `mockups/Gt7CockpitPro/`: **yes**.
@@ -127,11 +127,11 @@ Thread "Build Gt7CockpitPro dash", branch `claude/dash-gt7-cockpit-pro-23c7d6`, 
 | V3 | yes | the cold reviewer once; 9 findings recorded above |
 | V4 | yes | first noticed: "the speed and gear pair, '118 \| 4'" |
 | V5 | yes | 8/8 gears and zones, every speed within 1, the lights as each frame shows them (table above) |
-| V6 | yes | glance (4 states): gear 16.8–17.3:1, speed 10.3–12.5:1, arch 3.7–9.2:1, power 4.6–5.4:1, g 4.7–5.5:1; tile 8.7:1 where shown (`review/glance_*`) |
+| V6 | yes | glance (4 states, plate v8f, over the pod's frosted Liquid Glass and forged carbon): gear 9.7–12.1:1, speed 6.3–8.6:1 (before the pod, on black: 16.8–17.3:1 and 10.3–12.5:1); arch 3.7–9.2:1, power 4.6–5.4:1, g 4.7–5.5:1; tile 8.7:1 where shown (`review/glance_*`) |
 | V7 | yes | squint: ink run (02), red build-up (03a), full red with cores (h1), strobe on/off (sequence 30–41) all differ from idle (`review/alert_sheet.png`, `gear_change.png`) |
 | V8 | yes, with one note | speed cap 79, gear 120, tile digit 42, side readouts 27, units 24, timer 24 (geom.rs); the SLIDE lamp's letters are 13 px, but its state is carried by the 3 px caution ring, not the letters (skills.md DGM) |
 | V9 | yes | the flash map marks no alternating digit: the g readout counts down once (0.62 → 0.13 g, frames 30–36; `review/gdigits.png`) and is still from held frame 56 (`gdigits_held.png`) |
-| V10 | yes | glance → squint: labels, hardware and the side readouts fade first; gear and arch last |
+| V10 | yes | glance → squint: labels, hardware and the side readouts fade first; gear and arch last. The mph unit is a label at the static cap: 1.4:1 in the glance view, as on black before the pod, so it fades first; it carries the digits' black keyline so it reads at 1:1 on the glass |
 | V11 | yes | `static` over the states and the sequence: p95 0.190; g and hp units fixed (0.642 → static ink); what remains over the cap is ≤ 35 px of live strokes ("0." of the g, the steering dot at centre, 10 px) |
 | V12 | yes | red only for the alert, the tile and R; cvd 02 and 03: the alert reads by LED count, hot cores and the tile's presence in every panel (`review/cvd_03/…_cvd_sheet.png`). The 93% stage changes by hue at about the same luminance; it also shows by position next to the marker (skills.md DGM8, reported) |
 | V13 | **no** | "Don't know." Cannot be fixed afterwards; reported |
@@ -164,7 +164,11 @@ Thread "Build Gt7CockpitPro dash", branch `claude/dash-gt7-cockpit-pro-23c7d6`, 
 ## Assets and masters
 - Runtime: `assets/clusters/gt7_cockpit_pro/plate_{0,1,2}.png`, each 1440x560. Blender hero, recipe `gt7_cockpit_pro::plate`, Cycles 192 samples, keys -135° / -160° / -110°, MIT (asset-forge). Ledger rows are in `assets/clusters/gt7_cockpit_pro/ASSETS.md`.
 - Masters: `D:\FH6\dashes\gt7_cockpit_pro\masters\hero_gt7_cockpit_pro_plate\beauty_{0,1,2}.png`.
-- ComfyUI: the anti-glare micro-matrix master `masters\comfyui\hero_antiglare_micro_matrix_seam_00001_.png` was rejected at the asset check (dark beads on white, p95 0.81, does not tile) and is not used.
+- ComfyUI, in use: the pod's forged carbon, the scrim blanking plate's shared hero tile (Tools · ComfyUI, `D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png` and `_v3b_direction.png`, 4096²: about 60,000 broken-polygon flakes, SDXL img2img at native 4096 over wrap-around 1024 px tiles), reused as asset check 4 and the Project Lead asked. Blender reads the layout, levels-stretched and raised to the power 4 (only the brightest flakes reach full reflectance, as the matte half of the real cover), through `mat::forged` with the direction map: each flake gets an anisotropic tangent along its fibre (aniso 0.85), metal and anisotropy ramp with the fibre coverage and the resin stays at the dark level (Tools · Blender's dc4f1cf4), F0 0.003 to 0.32, with no coat of its own (the frost is the glass over it). The tile is 1800 px, so the median flake reads at about 31 px; it is wider than the 780 px pod, which sees it from 620 to 1400 px across, so no repeat or seam crosses the face. Pod over three keys (asset check 4, Check 8 gate against the matte half of a real forged-composite cover): p95/median 3.12–3.44 (gate 3.0 or more), area at or above 0.3 of p99 27.8–37.1% (40% or less), at or above 0.5 of p99 12.0–14.8% (20% or less); p5 0.012, p50 0.022–0.023.
+- TJX, 2026-12-09, on the pod: "I think frosted forged carbon would look insane for the plate with mph".
+- TJX, 2026-12-09, on the forged carbon: "Let's go more hq forged carbon I believe we have these similar assets" (the pipeline and chip scale are `valkyrie_lmp1`'s, the best of the forged carbons on D:), then: "Yes we're also making this Liquid Glass frosted". So the pod is a 4 px slab of frosted Liquid Glass (3.5 px rounded edge, transmission roughness 0.15, a 0.45 smoke) over the forged carbon. This departs from the Liquid Glass family rule "never a frosted panel" on TJX's word, for this Motorsport dash only.
+- Rejected on the way (asset check 4 returned it five times; the masters stay on D: as the record): the anti-glare micro-matrix (dark beads on white, p95 0.81, does not tile); a free SDXL txt2img (seed 22407: cracked stone, repeated at a 480 px tile, seam at x 810); a second (seed 22411: swirled silk); the pre-build kit's `ForgedMarble` layout restyled by SDXL (seeds 22421/22431: under a 6 px frost a flat grey; then, held against a real forged-composite cover, flakes too large, swept one way and flat grey, plus a four-stripe patch); this dash's own straight-tow layout (seed 22441/22451: planks with even stripes, no flake flashing silver); the scrim's baked-sheen v3c as colour (flat under one key, Tools · Blender); the direction route with metallic from luminance (v8: a grey floor, p5 0.03); and v8c to v8e, which missed the Check 8 gate (flakes and ground in one grey band).
+- Asset check 4 (Tools · Asset check, Check 9, `D:\FH6\orchestrators\tools\asset-checks\gt7_cockpit_pro\gt7_cockpit_pro.md`): **yes** on plate v8f. A4 against the matte half of the real forged-composite cover: dark ground with lighter flakes, the same two tones; A11: broken flakes, no planks, ruled patches or flat landmarks; A10: p95 0.076 or less. Its gate on all three keys: p95/median 3.12–3.46, area at or above 0.3 of p99 27.8–37.1%, at or above 0.5 of p99 11.6–14.8%.
 - `prebuild/` keeps orch-motorsport's pre-built kit. Its arch lens sprites are not loaded: the lenses are in the plate.
 
 ## Changes from the real display and from the brief
@@ -255,9 +259,9 @@ Thread "Build Gt7CockpitPro dash", branch `claude/dash-gt7-cockpit-pro-23c7d6`, 
 | 27 | yes | the plate's hardware reads at full frame (V17) |
 | 28 | yes | strobe and gear change in `sequence/`; dark until the warning stage in red; the timer is shy in free roam; static ≤ 0.19 |
 | 29 | yes | palette, user font and logo zone from the input; no literal colour or brand |
-| 30 | yes | RESEARCH, then Penpot (r10–r12), then the Blender plate. The ComfyUI step was run but rejected (line 32) |
+| 30 | yes | RESEARCH, then Penpot (r10–r12), then ComfyUI (the pod's forged carbon), then the Blender plate that uses it |
 | 31 | yes | page `89e7ff4a-05a5-8099-8009-07fe88071c93`; 01 `75ca64ea-6610-80dd-8009-1143cda633a9`, 02 `89e7ff4a-05a5-8099-8009-07fe88290636`, 03 `89e7ff4a-05a5-8099-8009-08003061ffd2`, 04 `89e7ff4a-05a5-8099-8009-0800307ff851`, plus 03a, 03b and the hand-off frames |
-| 32 | **no** | Blender plate used; **no bespoke ComfyUI asset in use** (the anti-glare texture was rejected). Raised with the Project Lead at 0da65d6c |
+| 32 | yes | the ComfyUI forged carbon is the pod face in the Blender plate (`plate_*.png`); the anti-glare texture stays rejected and unused |
 | 33 | yes | 1440x560 at 1:1 4K; masters on D:; HISTORY and TASK current |
 | 34 | yes | every render, build and golden ran through `gpu-lock` (local, build, penpot lanes); no cloud |
 | 35 | yes, pending an answer | posted; self-review above |

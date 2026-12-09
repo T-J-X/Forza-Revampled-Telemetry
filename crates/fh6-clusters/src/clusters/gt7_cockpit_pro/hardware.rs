@@ -124,6 +124,16 @@ pub(super) fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
     for i in 0..ARCH.ticks {
         p.fill(&ARCH.lens(i, [0.0, 0.0]), lens);
     }
+    // GT7's pod: the plate's forged-carbon face as a flat dark face.
+    let pod = geom::POD.map(b);
+    p.fill(
+        &Shape::Polyline {
+            points: &pod,
+            width: 0.0,
+            closed: true,
+        },
+        face,
+    );
     // The steering rail, the pedal slots, the G puck's ring and the lamp's ring.
     p.fill(&Shape::round_rect(br(geom::RAIL), 1.0), face);
     for slot in geom::SLOTS {

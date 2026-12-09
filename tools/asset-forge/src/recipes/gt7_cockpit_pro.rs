@@ -4,8 +4,15 @@
 //! widened to 9 px at r6 and the 14 px static rim of r10) in the same materials as `Gt7HoodPro`'s plate, so the two
 //! views read as one instrument.
 //!
+//! Order (ComfyUI first, Blender last):
+//! - **Forged carbon (computed layout, then ComfyUI, SDXL + 4x-UltraSharp):** the dash's own
+//!   flake layout (small chopped tows at random angles, toned by fibre angle), restyled by SDXL
+//!   img2img under ControlNet canny and mixed back over the sharp flakes into a seamless 4096 px
+//!   forged carbon. It is the face of GT7's trapezoid pod behind the speed and the gear
+//!   (`RESEARCH.md` K5 and D6), in `mat::forged` under frosted Liquid Glass (TJX).
 //! - **The hardware plate (Blender, Cycles):** every static part in one plate registered to the
-//!   cockpit envelope (local px round the anchor (1920, 1835)): the arch's black-glass carrier on
+//!   cockpit envelope (local px round the anchor (1920, 1835)): the pod (frosted Liquid Glass over forged carbon), the
+//!   arch's black-glass carrier on
 //!   a polished black-chrome plinth with 95 radial smoked LED lenses, the steering rail with its
 //!   notch and stops, the brake and throttle slots, the G puck's concave black-glass dish in a polished
 //!   ring, and the SLIDE lamp's domed black-glass lens in its ring. The live parts (the lit LEDs,
@@ -28,7 +35,7 @@ use crate::hero::part::Part;
 use crate::hero::{Passes, Scene};
 use crate::img;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/gt7_cockpit_pro";
@@ -99,18 +106,99 @@ const SLOT_INNER: [f32; 2] = [24.0, 98.0];
 /// and the ring's outer radius.
 const PUCK_C: [f32; 2] = [-550.0, 120.0];
 const PUCK_R: [f32; 2] = [64.0, 68.0];
-/// The dish: its rim height, its depth at the centre (a spherical cap, so its normals tilt up to
-/// about 12° and it mirrors a band of the studio: a soft gradient toward the key and a specular
-/// arc on the far wall), the lathe's samples, and the ring's height over it.
-const DISH_RIM_Z: f32 = 7.0;
-const DISH_SAG: f32 = 7.0;
+/// The dish: its rim height, its depth at the centre (a spherical cap of radius about 146 px, so
+/// its normals tilt up to about 26° and it mirrors the studio as a concave mirror does: the key's
+/// softbox bent into an arc on the far wall over a graded falloff, not the straight-edged patch
+/// a 7 px sag showed (AHP4, OOP3)), the lathe's samples, and the ring's height over it.
+const DISH_RIM_Z: f32 = 14.0;
+const DISH_SAG: f32 = 14.0;
 const DISH_STEPS: usize = 64;
-const PUCK_RING_H: f32 = 8.0;
+const PUCK_RING_H: f32 = 16.0;
 
 /// The SLIDE lamp (board: diameter 64 at (1150, 440)): centre, the lens radius and the ring's
 /// outer radius.
 const LAMP_C: [f32; 2] = [430.0, 120.0];
 const LAMP_R: [f32; 2] = [32.0, 36.0];
+/// GT7's trapezoid pod (`geom::POD`, envelope px, less the envelope's (720, 320) centre): the
+/// forged-carbon face behind the speed, the divider and the gear.
+const POD: [[f32; 2]; 8] = [
+    [-340.0, -170.0],
+    [340.0, -170.0],
+    [390.0, -120.0],
+    [390.0, -60.0],
+    [330.0, -20.0],
+    [-330.0, -20.0],
+    [-390.0, -60.0],
+    [-390.0, -120.0],
+];
+/// The pod face stands this proud of the plate, with this bevel.
+const POD_H: f32 = 2.0;
+const POD_BEVEL: f32 = 1.0;
+/// Over the carbon, a slab of frosted Liquid Glass (TJX, 2026-12-09: "Yes we're also making this
+/// Liquid Glass frosted"): its thickness, the rounded liquid edge that catches the key, the frost
+/// (Principled roughness of the transmission) and a smoke. Asset check 4 (v6b): a 6 px slab at
+/// frost 0.3 with a 0.6 smoke over chips to 0.10 washed the flakes into a flat grey (median 0.037,
+/// p5 0.030), mostly the rough top spreading the studio's side lights into a veil. So the slab is
+/// thinner and less rough, the carbon under it loses its own hazy coat, and the chips reach 0.30
+/// under a deeper smoke: the flake edges read through the frost at about the same median.
+const GLASS_H: f32 = 4.0;
+/// See [`GLASS_H`].
+const GLASS_BEVEL: f32 = 3.5;
+/// See [`GLASS_H`].
+const GLASS_FROST: f32 = 0.15;
+/// See [`GLASS_H`].
+const GLASS_TINT: [f32; 3] = [0.45, 0.465, 0.495];
+
+/// The pod's forged carbon: the scrim blanking plate's hero tile (Tools · ComfyUI, 2026-12-09),
+/// reused as the asset check asked. Its own tries went: a free SDXL txt2img (cracked stone, then
+/// swirled silk); the pre-build kit's marble layout restyled by SDXL (large, soft flakes swept
+/// one way, flat grey, against a real forged-composite cover, A4); this dash's own straight tows
+/// (planks with even stripes, A11; no flake flashing silver, A4). The scrim's v3 tile clears A4 and
+/// A11 at tile level: about 60,000 broken-polygon flakes of log-normal length (median 70 px,
+/// 14 to 300), bent fibre, frayed ends, restyled by SDXL img2img at native 4096 over wrap-around
+/// 1024 px tiles (no upscale softness), then each flake's sheen baked from its fibre angle
+/// ((cos²)^7 against a 30° key), with 15% of the area at or above half its p99, as the real
+/// cover. A sheen baked into the colour goes flat under one key in Blender (Tools · Blender
+/// measured 0.028 to 0.041 everywhere), so the pod takes the route that reads: v3b's layout (the
+/// restyled tile without the sheen) as the colour, and its fibre-direction map giving every flake
+/// its own anisotropic lobe ([`FIBRE_ANISO`]), so the flakes whose fibres line up with the key
+/// flash silver and the rest stay black.
+const SCRIM_CARBON: &str = r"orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
+/// See [`SCRIM_CARBON`]: the fibre direction map of the same tile.
+const SCRIM_DIRECTION: &str = r"orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
+/// See [`SCRIM_CARBON`]: the strength of each flake's anisotropic lobe along its fibres.
+const FIBRE_ANISO: f32 = 0.85;
+/// The luminance percentiles the tile is stretched between before Blender, so the flakes span
+/// `mat::forged`'s whole colour, sparkle and roughness range.
+const STRETCH: [f32; 2] = [0.01, 0.99];
+/// The stretched layout is raised to this power before Blender, so only the brightest flakes
+/// reach the top of the reflectance range and the ground of mid flakes stays dark, as the matte
+/// half of the real cover (asset check 4, A4: p95/median 3.7 there, 2.3 to 2.6 on v8c, where
+/// flakes and ground merged into one grey band).
+const FLAKE_GAMMA: f32 = 4.0;
+/// The pod is frosted forged carbon (TJX, 2026-12-09: "I think frosted forged carbon would look
+/// insane for the plate with mph"), the frost in the Liquid Glass slab over it: the carbon has
+/// no coat of its own (the library's mirror coat laid an even grey veil over the chips, and any
+/// coat under the slab adds to the dark ground the matte reference keeps low). The base-colour range: the
+/// library's 0.006 to 0.06 made the bright, metallic chips dark mirrors, so the resin goes darker
+/// and the chips reach a silver that reads through the frost under one key.
+const POD_COAT: f32 = 0.0;
+/// See [`POD_COAT`]: the frost (the library's mirror is 0.03).
+const POD_COAT_ROUGH: f32 = 0.42;
+/// See [`POD_COAT`].
+const POD_DARK: f32 = 0.003;
+/// See [`POD_COAT`].
+const POD_LIGHT: f32 = 0.32;
+/// Size of the texture (master and the one Blender reads).
+const CARBON_SIZE: usize = 4096;
+/// One repeat of the carbon on the pod (local px): the tile's median 70 px flake lands at about
+/// 31 px (14 to 300 px at 6 to 130), the 16 to 60 px of the real cover at this size (asset check
+/// 4, A4), and far wider than the 780 px pod, so no flake group shows twice and no tile seam
+/// crosses it (asset check 4: at 480 px a group repeated and the tile edge showed at x 810).
+const CARBON_TILE: f32 = 1800.0;
+/// Where a tile starts (local px): the pod (x -390..390) sees the tile from 620 to 1400 px across,
+/// inside one tile.
+const CARBON_ORIGIN: [f32; 2] = [-1010.0, -175.0];
 
 // Every part sits inside the plate (checked when the crate compiles).
 const _: () = {
@@ -120,9 +208,12 @@ const _: () = {
     assert!(LAMP_C[0] + LAMP_R[1] < PLATE[0] + PLATE[2]);
     assert!(PUCK_RING_H > DISH_RIM_Z);
     assert!(SLOT_CY + SLOT_OUTER[1] * 0.5 < PLATE[1] + PLATE[3]);
+    // The pod clears the slots and stays under the arch's rim at its top corners.
+    assert!(POD[2][0] < SLOTS_X[1] - SLOT_OUTER[0] * 0.5);
+    assert!(POD[0][1] > -175.0);
 };
 
-/// Builds the plate, writes the runtime files and the ledger.
+/// Builds the carbon texture and the plate, writes the runtime files and the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -130,7 +221,54 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    let scene = plate();
+    // 1. ComfyUI: the forged carbon of the pod face, the scrim's hero tile (see [`SCRIM_CARBON`]).
+    let tex_dir = scratch.join("textures");
+    std::fs::create_dir_all(&tex_dir).map_err(|e| io_err(&tex_dir, e))?;
+    let shared = |rel: &str| {
+        crate::lane::fh6_drive_root()
+            .map(|root| root.join(rel))
+            .filter(|p| p.is_file())
+            .ok_or_else(|| {
+                crate::error::ForgeError::Usage(format!("the forged carbon tile {rel} is not on the FH6 drive"))
+            })
+    };
+    let source = shared(SCRIM_CARBON)?;
+    let direction = shared(SCRIM_DIRECTION)?;
+    let tile = img::load(&source)?;
+    if tile.w != CARBON_SIZE || tile.h != CARBON_SIZE {
+        return Err(crate::error::ForgeError::Usage(format!(
+            "{} is {}x{}, not {CARBON_SIZE}²",
+            source.display(),
+            tile.w,
+            tile.h
+        )));
+    }
+    // The curve is in the name: the plate's render cache keys on the scene, not on file contents.
+    let carbon = tex_dir.join(format!("gt7_cockpit_pro_forged_carbon_levels_g{FLAKE_GAMMA}.png"));
+    let flat = stretched(&tile);
+    let curved = img::Img::from_fn(flat.w, flat.h, 3, |x, y| {
+        let v = flat.get(x, y, 0).powf(FLAKE_GAMMA);
+        [v, v, v, 1.0]
+    });
+    img::save_png(&curved, &carbon, true, true)?;
+    masters.push((
+        source.clone(),
+        "forged carbon (the scrim's ComfyUI hero tile v3b layout, seamless 4096 px): the pod face's colour".into(),
+    ));
+    masters.push((
+        direction.clone(),
+        "forged carbon fibre direction (the scrim's v3b, seamless 4096 px): each flake's anisotropic lobe".into(),
+    ));
+    rows.push(format!(
+        "| (no runtime file: rendered into `plate_*.png`) | seamless forged-carbon texture | {s}x{s} | master | comfyui (Tools · ComfyUI's scrim forged carbon v3b layout and direction map, shared: broken-polygon flakes, SDXL img2img at native 4096; `D:\\FH6\\{SCRIM_CARBON}` and `{SCRIM_DIRECTION}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | GT7's pod face behind the readout: levels stretched to the {p0}..{p1} percentiles, one repeat per {CARBON_TILE} px (wider than the pod, which sees it from 620 to 1400 px across), `mat::forged` with each flake's anisotropic lobe from the direction map ({FIBRE_ANISO}), under frosted Liquid Glass (TJX). Master `{file}` |",
+        s = CARBON_SIZE,
+        p0 = STRETCH[0],
+        p1 = STRETCH[1],
+        file = file_name(&source),
+    ));
+
+    // 2. Blender: the hardware plate, three key azimuths.
+    let scene = plate(&carbon, &direction);
     let out = scene.render(&ctx.paths, &scratch.join("plate"))?;
     let (w, h) = scene.frame.resolution();
     let k = MASTER_SCALE.round().max(1.0) as u32;
@@ -139,7 +277,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = runtime_png(beauty, &out_dir.join(&name))?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the meter's static hardware: an arch carrier in black glass on a polished black-chrome plinth with a brushed-steel rim lip with {TICKS} radial smoked LED lenses ({TICK_W} x {TICK_LEN} px), the steering rail with its notch and stops, two black-glass pedal slots on black-chrome bases, the G puck's concave black-glass dish in a polished ring and the SLIDE lamp's domed lens in its ring; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt7_cockpit_pro::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; Gt7HoodPro's band rig and materials) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
+            "| `{name}` | the meter's static hardware: GT7's trapezoid pod as frosted Liquid Glass over forged carbon, an arch carrier in black glass on a polished black-chrome plinth with a brushed-steel rim lip with {TICKS} radial smoked LED lenses ({TICK_W} x {TICK_LEN} px), the steering rail with its notch and stops, two black-glass pedal slots on black-chrome bases, the G puck's concave black-glass dish in a polished ring and the SLIDE lamp's domed lens in its ring; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (gt7_cockpit_pro::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; Gt7HoodPro's band rig and materials) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
             rw = w / k,
             rh = h / k,
             kb = bytes / 1024,
@@ -150,7 +288,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     let mut md = String::from(
-        "# Gt7CockpitPro assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters gt7_cockpit_pro build --set gt7_cockpit_pro` (recipe `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`, materials and rig shared with `recipes/gt7_hood_pro.rs`). The pre-built arch lens sprite and anti-glare texture are in `prebuild/` (`asset-forge prebuild gt7_cockpit_pro`). The cluster draws a procedural fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# Gt7CockpitPro assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters gt7_cockpit_pro build --set gt7_cockpit_pro` (recipe `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`, materials and rig shared with `recipes/gt7_hood_pro.rs`). `prebuild/` keeps orch-motorsport's pre-built kit (`asset-forge prebuild gt7_cockpit_pro`); the plate draws its own lenses, so the cluster loads none of it. The cluster draws a procedural fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -162,6 +300,36 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ ({} runtime files + ASSETS.md)", rows.len());
     Ok(())
+}
+
+/// `src` with its luminance stretched between the [`STRETCH`] percentiles to 0..1 (grey, as
+/// stored), so the material's ramps see the whole span. As `valkyrie_lmp1`'s (a shared-code
+/// request: one helper in `hero::texture`).
+fn stretched(src: &img::Img) -> img::Img {
+    let lum = |x: usize, y: usize| img::luma(src.get(x, y, 0), src.get(x, y, 1), src.get(x, y, 2));
+    let mut hist = [0u32; 1024];
+    for y in 0..src.h {
+        for x in 0..src.w {
+            hist[(lum(x, y).clamp(0.0, 1.0) * 1023.0) as usize] += 1;
+        }
+    }
+    let total = (src.w * src.h) as f32;
+    let at = |p: f32| {
+        let mut acc = 0.0;
+        for (i, n) in hist.iter().enumerate() {
+            acc += *n as f32;
+            if acc >= p * total {
+                return i as f32 / 1023.0;
+            }
+        }
+        1.0
+    };
+    let (lo, hi) = (at(STRETCH[0]), at(STRETCH[1]));
+    let span = (hi - lo).max(1.0 / 1023.0);
+    img::Img::from_fn(src.w, src.h, 3, |x, y| {
+        let v = ((lum(x, y) - lo) / span).clamp(0.0, 1.0);
+        [v, v, v, 1.0]
+    })
 }
 
 /// Tick `i`'s angle from straight up, degrees clockwise.
@@ -198,7 +366,7 @@ fn dish_profile() -> Profile {
 }
 
 /// The meter's static hardware over [`PLATE`].
-fn plate() -> Scene {
+fn plate(carbon: &Path, direction: &Path) -> Scene {
     let [x, y, w, h] = PLATE;
     let mut s = Scene::new("gt7_cockpit_pro_plate", Frame::rect(x, y, w, h).scaled(MASTER_SCALE));
     s.rig = band_rig(&s.rig);
@@ -211,6 +379,37 @@ fn plate() -> Scene {
         rmh: false,
         emission: false,
     };
+
+    // GT7's pod: frosted Liquid Glass over a forged-carbon face behind the readout (the cluster keeps its 1 px keyline).
+    // `mat::forged`: the texture's luminance drives the colour between two dark levels, the
+    // fibre sparkle and the bump, under a frosted clear coat.
+    let carbon_mat = mat::forged(&carbon.to_string_lossy(), CARBON_TILE)
+        .named("gt_forged_carbon_pod")
+        .set("coat", POD_COAT)
+        .set("coat_rough", POD_COAT_ROUGH)
+        .set("dark", POD_DARK)
+        .set("light", POD_LIGHT)
+        .set("origin_px", serde_json::json!(CARBON_ORIGIN))
+        .set("direction", direction.to_string_lossy().as_ref())
+        .set("aniso", FIBRE_ANISO);
+    s.add(Part::extrude(
+        "pod_face",
+        Outline { points: POD.to_vec() },
+        0.0,
+        POD_H,
+        POD_BEVEL,
+        carbon_mat,
+    ));
+    s.add(Part::extrude(
+        "pod_glass",
+        Outline { points: POD.to_vec() },
+        POD_H,
+        GLASS_H,
+        GLASS_BEVEL,
+        mat::glass(GLASS_TINT)
+            .rough(GLASS_FROST)
+            .named("gt_frosted_liquid_glass"),
+    ));
 
     // The arch: plinth, carrier and 95 radial lenses. `arc_band` measures degrees clockwise from
     // 3 o'clock with y down, so straight up is 270°.
@@ -363,7 +562,7 @@ mod tests {
 
     #[test]
     fn the_lenses_follow_the_board_arch_with_gaps_of_about_half_a_tick() {
-        let s = plate();
+        let s = plate(Path::new("carbon.png"), Path::new("direction.png"));
         assert_eq!(s.parts.iter().filter(|p| p.name.starts_with("lens_")).count(), TICKS);
         let pitch = (ARCH_R - TICK_LEN * 0.5) * (2.0 * HALF_DEG).to_radians() / TICKS as f32;
         let gap = pitch - TICK_W;
@@ -400,12 +599,19 @@ mod tests {
         assert!((z0 - 0.0).abs() < 1e-3 && (z1 - DISH_RIM_Z).abs() < 1e-3);
         // The centre is the lowest point of the top: it is a dish, not a face.
         assert!((p.points[0].z - (DISH_RIM_Z - DISH_SAG)).abs() < 1e-3);
-        assert_eq!(plate().parts.iter().filter(|p| p.name == "puck_dish").count(), 1);
+        assert_eq!(
+            plate(Path::new("carbon.png"), Path::new("direction.png"))
+                .parts
+                .iter()
+                .filter(|p| p.name == "puck_dish")
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn the_plate_renders_every_swing_azimuth() {
-        let s = plate();
+        let s = plate(Path::new("carbon.png"), Path::new("direction.png"));
         assert_eq!(s.rigs().len(), SWING.len());
         assert!(s.passes.beauty && s.passes.swing);
     }

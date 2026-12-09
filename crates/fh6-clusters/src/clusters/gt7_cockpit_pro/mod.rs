@@ -5,9 +5,10 @@
 //! same parts and type as the hood dash, so pressing RB changes the camera and not the language,
 //! with GT7's own arched rev strip (K4) bent into a shallow arch over the readout. The static
 //! parts are one Blender plate (`hardware`, recipe `tools/asset-forge/src/recipes/gt7_cockpit_pro.rs`):
-//! the arch's black-glass carrier on a black-chrome plinth with 95 smoked LED lenses and a
-//! brushed-steel rim, the steering rail, the pedal slots, the G puck's concave dish and the SLIDE
-//! lamp. The live data is drawn on top. Board: Penpot page `07 · Gt7CockpitPro`, round 11.
+//! GT7's trapezoid pod as a forged-carbon face (this dash's ComfyUI texture), the arch's
+//! black-glass carrier on a black-chrome plinth with 95 smoked LED lenses and a brushed-steel rim,
+//! the steering rail, the pedal slots, the G puck's concave dish and the SLIDE lamp. The live
+//! data is drawn on top. Board: Penpot page `07 · Gt7CockpitPro`, round 12.
 //!
 //! Zone table (board px, the 1440 × 560 envelope from its top-left; the numbers are in [`geom`]):
 //!
@@ -78,6 +79,10 @@ const RUN_LIGHT: f32 = 0.21;
 const HEAD_LIGHT: f32 = 0.41;
 /// The alert run: the `warning` red at this share, the head at full (`Gt7HoodPro`).
 const ALERT_BODY: f32 = 0.78;
+/// A lit LED's light inside its lens (radial, tangential inset): the plate's smoked lens keeps
+/// its bevelled rim round the light, so a lit cell reads as an LED behind a lens and not as a
+/// painted bar over it (AHP4: the full-size fill hid the lens rim).
+const LIT_INSET: [f32; 2] = [2.0, 1.0];
 /// A lit LED's hot core in the alert: its inset (radial, tangential) and its share of the ink.
 const CORE_INSET: [f32; 2] = [4.0, 1.5];
 const CORE_LIGHT: f32 = 0.9;
@@ -650,7 +655,7 @@ impl Gt7CockpitPro {
         let level = self.rev.level(self.calm);
         let draw = |p: &mut Painter<'_>, body: Color, head: Color, core: Option<Color>| {
             for i in 0..n {
-                p.fill(&ARCH.lens(i, [0.0, 0.0]), if i + 1 == n { head } else { body });
+                p.fill(&ARCH.lens(i, LIT_INSET), if i + 1 == n { head } else { body });
             }
             if let Some(core) = core {
                 for i in 0..n {
@@ -832,7 +837,13 @@ impl Gt7CockpitPro {
             .paint(ink)
             .tracking(LABEL_TRACKING)
             .align(Align::Right, VAlign::CapTop);
-        p.text(b([geom::SPEED_RIGHT, geom::UNIT_TOP]), unit, &unit_style);
+        // The unit sits on the pod's frosted glass, not on black: at the static cap it needs the
+        // digits' keyline to keep 4.5:1 (3.4:1 without it on the plate v6 glass).
+        let unit_at = b([geom::SPEED_RIGHT, geom::UNIT_TOP]);
+        keyline(p, |p, d| {
+            p.text(unit_at + d, unit, &unit_style.paint(black));
+        });
+        p.text(unit_at, unit, &unit_style);
         p.fill(&Shape::rect(br(geom::DIVIDER)), ink);
 
         let label = self.gear.gear().label();
