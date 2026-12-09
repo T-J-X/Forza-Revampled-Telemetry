@@ -62,9 +62,9 @@ On the family, category and target:
 
 - The Done rule (CATALOG.md, "The auto-chain"): on a freshly fetched `origin/main`, this folder holds both `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
 - This dash's own bar:
-  - Signature moment, the lens whip: on an upshift the loupe slides back on the ribbon spring, the ticks inside smear by the loupe's velocity and snap sharp when it stops, a glint runs once round its rim; over the last 300 rpm before the shift point the loupe swells to the aplanatic ×n² (×3.13); at the limiter only the pods strobe and the loupe rim holds a steady ring.
+  - Signature moment, the tape whip (v2, coordinator option 1, 2026-12-08: the fixed loupe is the hero): on an upshift the tape under the loupe slides back on the ribbon spring, its ticks smear by the image's velocity and snap sharp when it settles, a light laps once round the ring of light; over the last 300 rpm before the shift point the loupe swells to the aplanatic ×n² (×3.13) and the whole print stays inside the field; at the limiter only the pods strobe and fuse into a rod, and the ring of light holds steady in the shift colour.
   - Maths to assert in tests (no GPU): centre magnification ×2.5 at rest and ×3.1265 at the swell's end; magnified tick spacing 2.5 × the division within ±4% at the loupe's centre; least count 10 rpm from a 10-over-9 vernier of 100 rpm divisions; the reading never runs past the data.
-  - Recognisable parts: one straight hairline rail with a round clear loupe riding it, the same print at two sizes at once with a clean step at the lens edge (benchmark feature B4), the gear under its fixed Cyclops lens, the G-lens over a dot lattice, 13 round pods.
+  - Recognisable parts (v2): one large fixed round loupe magnifying its own print (the rpm to 10, a sliding tape and a 10-over-9 vernier) through the kit's detail plane, a ring of light outside its rim, 13 pods on an arc over it, the speed under a straight cut-corner slab with an mph tape, the gear under a cut-corner prism, the G-lens over a dot lattice. The loupe is the only round lens (orch-reviewers v3, TV5).
   - Both views, cockpit and hood, inside their envelopes.
 - Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
 
