@@ -1,0 +1,66 @@
+{
+  "build": 58,
+  "dash": "RackFocus",
+  "deferred": [
+    "the slab outline, tile frames and focus-scale engraving (sized by the Penpot board)",
+    "the eight-leaf iris bokeh kernels (CPU, the dash's own maths, RESEARCH.md §4)"
+  ],
+  "drive_folder": "FH6 WheelDash v2 - 4K Masters/rack_focus/prebuild",
+  "items": [
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "2b483195a43d71df",
+      "generator": "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=580001 prompt=\"macro photograph of polished black obsidian volcanic glass, faint conchoidal fracture ripples and subtle flow banding, near black, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"rock chunks, edges, colour, rainbow sheen, text, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 1.1297",
+      "kind": "texture (ComfyUI, seamless, sRGB)",
+      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+      "master": "masters/prebuild/textures/obsidian_volcanic_glass.png",
+      "name": "obsidian_volcanic_glass",
+      "runtime": [],
+      "use": "the slab face's macro relief, seen only in its 18/255 crescent and the 1 px rim (RESEARCH.md §8, library gap 1)"
+    },
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "53766cc9b438885b",
+      "generator": "blender:hero prebuild swatch, Cycles 256 samples, ortho top-down 2048 local px to 4096 px, hero rig at 16x span key -135°, Standard view; material {\"coat\":1.0,\"coat_rough\":0.02,\"color\":[0.003000000026077032,0.003000000026077032,0.0035000001080334187],\"kind\":\"dielectric\",\"name\":\"polished_obsidian\",\"rough\":0.05000000074505806}",
+      "kind": "swatch tile (Blender, seamless, 16-bit sRGB) + _normal + _rmh",
+      "licence": "MIT (asset-forge)",
+      "master": "masters/prebuild/swatches/polished_obsidian.png",
+      "name": "polished_obsidian",
+      "runtime": [],
+      "use": "the slab's rim and crescent highlight at the rest key (RESEARCH.md §8, library gap 2); the G-swing azimuths are the kit's light"
+    },
+    {
+      "dims": "76x76 at 1:1 (152x152 master)",
+      "fingerprint_fnv64": "234b4a91fd6a8734,fd981234cf4eafc9,b7a70bd1e792e344",
+      "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 76 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, lens",
+      "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
+      "licence": "MIT (asset-forge)",
+      "master": "masters/prebuild/sprites/slim_pod_34_off_0.png",
+      "name": "slim_pod_34_off",
+      "runtime": [
+        "assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_0.png",
+        "assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_1.png",
+        "assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_2.png"
+      ],
+      "use": "the 10 slim pods: a 58x34 lens in a 64x40 black-chrome collar (34 px lens height read from the brief, about 60 px wide to span 720 px; RESEARCH.md §11.4), tinted by the kit"
+    },
+    {
+      "dims": "76x76 at 1:1 (152x152 master)",
+      "fingerprint_fnv64": "d56394535fa693bd",
+      "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 76 local px at 2 px/px, hero rig, box-filtered to 1:1; parts collar, lens",
+      "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
+      "licence": "MIT (asset-forge)",
+      "master": "masters/prebuild/sprites/slim_pod_34_on_0.png",
+      "name": "slim_pod_34_on",
+      "runtime": [
+        "assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_on_0.png"
+      ],
+      "use": "the 10 slim pods: a 58x34 lens in a 64x40 black-chrome collar (34 px lens height read from the brief, about 60 px wide to span 720 px; RESEARCH.md §11.4), tinted by the kit"
+    }
+  ],
+  "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
+  "notes": "Material realism only (the pure professional rule); the depth itself is the dash's defocus and parallax.",
+  "preview": false,
+  "schema": 1,
+  "snake": "rack_focus"
+}
