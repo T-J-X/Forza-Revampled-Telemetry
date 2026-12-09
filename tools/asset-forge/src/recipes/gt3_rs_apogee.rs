@@ -76,14 +76,14 @@ const RING_CHAMFER_OUT: f32 = 1.5;
 const FASTENERS: usize = 6;
 const FASTENER_R: f32 = 257.0;
 const FASTENER_HEAD: f32 = 3.3;
-const FASTENER_H: f32 = 2.6;
+const FASTENER_H: f32 = 3.0;
 const FASTENER_BEVEL: f32 = 0.5;
 const FASTENER_FIRST_DEG: f32 = 0.0;
 /// The lockwire between a pair of fasteners: half its width, its foot and top above the ring's
 /// top (it runs through the heads' cross-drilled holes), and its segments per arc.
-const WIRE_HALF_W: f32 = 0.9;
+const WIRE_HALF_W: f32 = 1.6;
 const WIRE_FOOT: f32 = 0.3;
-const WIRE_TOP: f32 = 2.2;
+const WIRE_TOP: f32 = 2.8;
 const WIRE_SEGS: usize = 24;
 
 /// The ball: its radius, how far its centre sits below the cage's dial plane (so the cage's inner
@@ -303,9 +303,9 @@ fn hex(cx: f32, cy: f32, r: f32, rot: f32) -> Outline {
     Outline { points }
 }
 
-/// The titanium fastener material.
+/// The fastener material: black oxide, so the heads read against the titanium ring by tone.
 fn bolt_mat() -> Mat {
-    mat::polished([0.30, 0.29, 0.28]).rough(0.22).named("gt3_bolt")
+    mat::polished([0.025, 0.026, 0.03]).rough(0.34).named("gt3_bolt")
 }
 
 /// The angle (radians, clockwise from 3 o'clock) of fastener `i` of `n` from `first_deg`.
@@ -366,7 +366,7 @@ fn lockwire(i: usize) -> Part {
         [0.0, 0.0],
         0.0,
         mesh,
-        vec![mat::polished(metal::STEEL).rough(0.18).named("gt3_lockwire")],
+        vec![mat::polished(metal::STEEL).rough(0.10).named("gt3_lockwire")],
     )
 }
 
