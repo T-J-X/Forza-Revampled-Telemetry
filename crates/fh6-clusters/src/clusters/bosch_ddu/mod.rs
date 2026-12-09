@@ -120,7 +120,7 @@ const BRAKE_DEAD: f32 = 0.02;
 const RELEASE_S: f32 = 0.05;
 /// Once over the shift point the lights stay over until the rpm falls this far under it
 /// (tokens `hysteresisRpm`).
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
+const SHIFT_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
 /// A gap in updates at least this long (s) ends in a snapped frame: take the car's state as it
 /// is. The host caps `dt` (`fh6-app` `MAX_DT`, 0.1 s), so this must stay under that cap for a
 /// gap to show in `dt`. The cluster's own clock (`FrameInput::t`, f32 seconds) is not used: after
