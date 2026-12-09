@@ -212,6 +212,36 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     Ok(out)
 }
 
+/// Generates the cookbook texture `r` as a patch of `size` px that is not made seamless: the SDXL
+/// base image straight through the 4x upscaler, with no seam repaint, for a part that maps one
+/// region of the patch clear of its edges and never repeats it. The seam pass of
+/// [`make_texture`] repaints a cross through the tile's centre, and on a uniform grain that cross
+/// shows as a tone step (FaradayMandala closing panel v15, finding 7).
+pub fn make_patch(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<PathBuf> {
+    let out = dir.join(format!("{}.png", r.name));
+    let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
+    job.prefix = format!("hero_{}", r.name);
+    job.upscale = Some(crate::paths::UPSCALER.into());
+    let (fresh, fp) = cached(&out, &job);
+    if fresh {
+        return Ok(out);
+    }
+    let c = Comfy::connect(paths)?;
+    let models = Models::probe(&c);
+    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
+    let up = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
+    c.free();
+    let mut t = up.to_channels(3);
+    if t.w != size || t.h != size {
+        t = t.resize(size, size, true);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    img::save_png(&t, &out, false, true)?;
+    stamp(&out, &fp)?;
+    println!("  texture {} (patch, not tiled)", r.name);
+    Ok(out)
+}
+
 /// Restyles a seamless, computed source tile with SDXL so it reads as a photographed material
 /// while every feature stays where the source put it: img2img at `denoise` over the source
 /// (downsized to SDXL's 1024²), guided by ControlNet canny on the same source when a canny model

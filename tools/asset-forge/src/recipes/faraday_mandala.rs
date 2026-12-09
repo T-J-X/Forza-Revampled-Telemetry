@@ -24,9 +24,12 @@
 //!   the rpm (left) and the speed (right) into the windows.
 //!
 //! **The diffuser's grain (ComfyUI, then Blender):** [`OPAL_ETCH`], an SDXL macro of acid-etched
-//! glass made seamless by `texture::make_texture` and neutral by `texture::neutral_file` (local
-//! spread), varies the opal's roughness, colour and bump. The ring is mapped into one quadrant of
-//! the tile ([`OPAL_AT`], [`OPAL_TILE`]), clear of the seam-repaint cross and of the tile's edges.
+//! glass taken straight from the SDXL base through the upscaler by `texture::make_patch` (no
+//! seam repaint) and made neutral by `texture::neutral_file` (local spread), varies the opal's
+//! roughness, colour and bump. The ring is mapped into one quadrant of the patch ([`OPAL_AT`],
+//! [`OPAL_TILE`]), clear of its centre lines and edges, and never repeats. Until v15 it went
+//! through `texture::make_texture`, whose seam pass left a cross and a tone step at the 4096
+//! master's centre lines (closing panel v15, finding 7); the raw SDXL tile under it was clean.
 //!
 //! The diffuser was a ComfyUI frost (2026-11-29) until the direction-check panel (2026-12-01):
 //! its tile showed a seam cross and fabric-like folds at 1:1, and SDXL is for organic surfaces
@@ -69,7 +72,7 @@ const SAMPLES: u32 = 384;
 /// The plate's frame (local 4K px round the cockpit anchor, y down): `x0, y0, x1, y1`, as
 /// `hardware::FRAME` in `crates/fh6-clusters/src/clusters/faraday_mandala/hardware.rs`. It is the
 /// cockpit envelope's height (the crown's top at y −316, the channel's bottom at y 240) and the
-/// pods' reach (x ±644).
+/// pods' reach (x ±624).
 pub const FRAME: [f32; 4] = [-700.0, -320.0, 700.0, 240.0];
 
 /// The metal's radius, where the lip begins, and the lip's width.
@@ -88,16 +91,21 @@ pub const LAMP_STEP_DEG: f32 = 11.2;
 pub const LAMP_R: f32 = 13.5;
 const LAMP_H: f32 = 4.5;
 const LAMP_COLLAR: f32 = 1.6;
-/// The crown's track under the lamps: width and thickness.
+/// The lip's chamfer: polished chrome just rough enough that the overhead strip spreads into a
+/// soft catch line under the clip point instead of a 1.0 hairline (closing panel v15, finding 47).
+const LIP_CHAMFER_ROUGH: f32 = 0.08;
+/// The crown's track under the lamps: width and thickness. It is spun, concentric with the dish
+/// like the lip and the channel, not brushed in straight lines across an arc (closing panel v15,
+/// finding 11).
 const CROWN_W: f32 = 36.0;
 const CROWN_T: f32 = 2.0;
 /// The pods (mirrored left and right): centre |x|, width, height, corner radius; thickness. Their
-/// outer edge stops at x ±644, 50 px inside the v14 pods, clear of the car's centre screen (closing
-/// panel v14f).
-pub const POD: [f32; 4] = [475.0, 338.0, 150.0, 64.0];
+/// outer edge stops at x ±624, 70 px inside the v14 pods, clear of the car's centre screen (closing
+/// panels v14f and v15).
+pub const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
 const POD_T: f32 = 2.4;
 /// The smoked windows in the pods: centre |x|, width, height, corner radius.
-pub const WINDOW: [f32; 4] = [475.0, 302.0, 98.0, 36.0];
+pub const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
 /// The bezel round each window, as a margin round it, and its roughness: polished gunmetal, soft
 /// enough that the overhead strip spreads along it instead of clipping to a white catch line
 /// (closing panel v14f); chrome at that roughness stood as an even 0.30 ring in every state, over
@@ -125,7 +133,7 @@ const JOINT: [f32; 3] = [0.006, 0.006, 0.007];
 /// The ComfyUI macro of the diffuser's grain. The prompt names only the finish; the negative keeps
 /// out the large swirls and folds of the retired frost of 2026-11-29 (seed 73211).
 const OPAL_ETCH: Recipe = Recipe {
-    name: "faraday_mandala_opal_etch",
+    name: "faraday_mandala_opal_patch",
     prompt: "extreme macro photograph of acid etched satin glass, a fine uniform matte micro grain of \
              tiny etched pits, a completely flat glass surface filling the whole frame, top-down, \
              even soft diffuse light, seamless tileable texture, physically based material scan, \
@@ -144,10 +152,10 @@ const TEXTURE_SPREAD: f32 = 0.08;
 /// the diffuser's width at the mapping below, so nothing coarser than the ring reaches it.
 const TEXTURE_WINDOW: usize = 40;
 /// Version of the normalisation; it is part of the neutral file's name.
-const TEXTURE_NORMALISE: &[u8] = b"faraday_mandala neutral opal etch v1 (local spread)";
+const TEXTURE_NORMALISE: &[u8] = b"faraday_mandala neutral opal etch v2 (patch, local spread)";
 /// One texture tile in local px, and where the dish's centre sits in it (u = v): the ring
-/// (R ≤ [`BAND`].1) stays inside one quadrant, clear of the seam-repaint band round the tile's
-/// centre lines (`texture::seam_mask`, 8%) and of the edge blend (`img::make_seamless`, 4%).
+/// (R ≤ [`BAND`].1) stays inside one quadrant, clear of the patch's centre lines (8%) and of
+/// its edges (4%), so it neither repeats nor meets an upscaler edge.
 const OPAL_TILE: f32 = 1600.0;
 const OPAL_AT: f32 = 0.25;
 /// What one deviation of the neutral macro does to the diffuser: roughness, colour (relative)
@@ -204,6 +212,19 @@ def mat_fm_opal_frost(d):
     return m
 
 BUILDERS['fm_opal_frost'] = mat_fm_opal_frost
+
+# The crown's spun grain turns round the dish's centre (the part's own (0, 0)), not round its arc's
+# vertex centroid, where `build_extrude` puts the origin (closing panel v15, finding 11).
+from mathutils import Matrix as _FmMatrix
+_fm_build_extrude = build_extrude
+def build_extrude(p):
+    ob = _fm_build_extrude(p)
+    if p['name'] == 'crown':
+        off = (ob.location.x, ob.location.y, 0.0)
+        ob.data.transform(_FmMatrix.Translation(off))
+        ob.location.x -= off[0]
+        ob.location.y -= off[1]
+    return ob
 "#;
 
 /// Where [`BPY_MATERIALS`] goes in the hero script: just before it builds the materials.
@@ -238,10 +259,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // 1. ComfyUI: the diffuser's grain, made neutral so its brightness comes from the material.
     let tex_dir = scratch.join("textures");
-    let sdxl = texture::make_texture(&ctx.paths, &OPAL_ETCH, TEXTURE_SIZE, &tex_dir)?;
+    let sdxl = texture::make_patch(&ctx.paths, &OPAL_ETCH, TEXTURE_SIZE, &tex_dir)?;
     let neutral = texture::neutral_file(&sdxl, &tex_dir, TEXTURE_NORMALISE, TEXTURE_SPREAD, TEXTURE_WINDOW)?;
     let mut comfy = vec![
-        (sdxl.clone(), "opal etch macro (ComfyUI, seamless 4096 px)".to_string()),
+        (
+            sdxl.clone(),
+            "opal etch macro (ComfyUI, 4096 px patch, no seam repaint)".to_string(),
+        ),
         (
             neutral.clone(),
             "opal etch macro made neutral (luminance only, mid-grey mean, local spread): the file Blender reads"
@@ -257,7 +281,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
     rows.push(format!(
-        "| (no runtime file: rendered into the diffuser) | seamless etched-glass grain | {s}x{s} | master | comfyui:faraday_mandala::OPAL_ETCH (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the opal diffuser's roughness, colour and bump (one tile per {OPAL_TILE} local px, the dish at {OPAL_AT} of the tile, so the ring stays in one quadrant clear of the seam cross). Master `comfyui/{file}` |",
+        "| (no runtime file: rendered into the diffuser) | etched-glass grain (a patch, not tiled) | {s}x{s} | master | comfyui:faraday_mandala::OPAL_ETCH (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, straight through 4x-UltraSharp, no seam repaint) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the opal diffuser's roughness, colour and bump (one tile per {OPAL_TILE} local px, the dish at {OPAL_AT} of the tile, so the ring stays in one quadrant, clear of the patch's centre lines and edges). Master `comfyui/{file}` |",
         s = TEXTURE_SIZE,
         seed = OPAL_ETCH.seed,
         prompt = squash(OPAL_ETCH.prompt),
@@ -308,7 +332,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // 3. Previews beside the masters, and the ledger.
     let previews = write_previews(ctx.paths.masters.as_deref(), &masters, &scratch.join("previews"))?;
     let mut md = format!(
-        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\{HARDWARE_MASTERS}\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds). Its successor, the etched grain `OPAL_ETCH`, is mapped clear of the seam cross and made neutral over a local window, so no fold reaches the ring. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
+        "# FaradayMandala assets\n\nWritten by `tools/asset-forge/src/recipes/faraday_mandala.rs` (`asset-forge build --set faraday_mandala`); do not edit by hand. The 4K masters of these files are on the FH6 drive in `D:\\FH6\\dashes\\{MASTERS_SUB}\\masters\\{HARDWARE_MASTERS}\\` (the `--masters` folder of the build); a Drive copy under `FH6 WheelDash v2 - 4K Masters/{MASTERS_SUB}/` older than these files is superseded. The retired ComfyUI frost of 2026-11-29 (`comfyui/faraday_mandala_opal_frost.png` and its neutral copy, SDXL seed 73211) stays there as the record; it failed its 1:1 check (a seam cross and fabric-like folds). Its successor, the etched grain `OPAL_ETCH`, is an untiled patch (since v16: the seam pass of v15 left a cross and a tone step, closing panel v15 finding 7), mapped into one quadrant and made neutral over a local window, so no fold or step reaches the ring. The pre-built kit (studio environment, mercury and chrome matcaps, Fresnel tables) is in `prebuild/`, with its own manifest.\n\n| File | What | Size | Bytes | Recipe and seed | Licence | Use and master |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -425,7 +449,9 @@ fn hardware_scene(texture: &Path) -> Scene {
         0.0,
         BezelSpec::ring(METAL_R, LIP_W),
         [
-            mat::polished(metal::CHROME).named("fm_lip_chamfer"),
+            mat::polished(metal::CHROME)
+                .rough(LIP_CHAMFER_ROUGH)
+                .named("fm_lip_chamfer"),
             mat::spun(metal::CHROME).named("fm_lip_top"),
             mat::brushed(metal::GUNMETAL).named("fm_lip_wall"),
             mat::polished(metal::CHROME).named("fm_lip_outer"),
@@ -514,7 +540,7 @@ fn hardware_scene(texture: &Path) -> Scene {
         0.0,
         CROWN_T,
         0.8,
-        mat::brushed(metal::GUNMETAL).named("fm_crown"),
+        mat::spun(metal::GUNMETAL).named("fm_crown"),
     ));
     for i in 0..LAMPS {
         s.add(Part::dome(
@@ -761,13 +787,16 @@ mod tests {
 
     #[test]
     fn the_opal_grain_comes_from_comfyui_clear_of_the_seam_cross() {
-        // The ring's reach in the tile stays inside one quadrant: clear of the seam repaint round
+        // The ring's reach in the patch stays inside one quadrant: clear of the band round
         // the centre lines (8% of the tile) and of the edge blend (4%).
         let reach = BAND.1 / OPAL_TILE;
         assert!(OPAL_AT - reach > 0.04 && OPAL_AT + reach < 0.5 - 0.08, "reach {reach}");
         // The material builder is added once, before the hero script builds the materials.
         let s = script().unwrap_or_default();
         assert_eq!(s.matches("BUILDERS['fm_opal_frost']").count(), 1);
+        // The crown's origin moves to the dish's centre once, before the parts are built.
+        assert_eq!(s.matches("_fm_build_extrude = build_extrude").count(), 1);
+        assert!(s.find("_fm_build_extrude = build_extrude") < s.find(HERO_ANCHOR));
         assert!(s.find("def mat_fm_opal_frost") < s.find(HERO_ANCHOR));
         // The prompt names the finish, and the negative keeps out the old frost's folds.
         let p = OPAL_ETCH.prompt.to_ascii_lowercase();

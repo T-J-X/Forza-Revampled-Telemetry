@@ -24,8 +24,8 @@ pub(super) const LAMP_STEP_DEG: f32 = 11.2;
 pub(super) const LAMP_R: f32 = 13.5;
 pub(super) const CROWN_W: f32 = 36.0;
 /// The pods (mirrored): centre |x|, width, height, corner radius; their smoked windows; the necks.
-pub(super) const POD: [f32; 4] = [475.0, 338.0, 150.0, 64.0];
-pub(super) const WINDOW: [f32; 4] = [475.0, 302.0, 98.0, 36.0];
+pub(super) const POD: [f32; 4] = [465.0, 318.0, 150.0, 64.0];
+pub(super) const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
 pub(super) const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 
 /// Key azimuths of the renders: rest, then the virtual light's swing either way.
@@ -37,7 +37,7 @@ const SWING_DEG: f32 = 25.0;
 /// A swing render under this weight is not drawn (under one 8-bit step).
 const MIN_WEIGHT: f32 = 0.003;
 
-/// The plates' frame (local px): the crown (y −316), the dish to R 240 and the pods (x ±644),
+/// The plates' frame (local px): the crown (y −316), the dish to R 240 and the pods (x ±624),
 /// the cockpit envelope's full height.
 pub(super) const FRAME: Rect = Rect {
     min: Vec2 { x: -700.0, y: -320.0 },

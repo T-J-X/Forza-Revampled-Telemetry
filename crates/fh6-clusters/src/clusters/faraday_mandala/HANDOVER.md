@@ -622,7 +622,7 @@ Numbers are those of the v14f panel's list (`## Second closing panel (v14f)` bel
 
 Rev limiter (TJX's golden rule and RL1–RL22): the rev indication is the dash's own lamp ring. The 11 crown lamps are the B1 ring of lamps, and the metal mirrors the lit band. Build-up fills outside-in on the palette stages. At the shift point all 11 lamps hold the steady shift colour (no strobe), the band turns the shift colour and dims, and the key steps down. On the limiter (the shared `Signals::on_limiter` latch: in at 0.985 × the limiter rpm, out below 0.975) the ring strobes at 10 Hz from a lit first frame, under 42 px tall; it breathes at 2 Hz under reduced flash, and the lattice drifts into chaos. Only the limiter strobes (tested: `the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter`). The dash reads the shared `Signals::on_limiter` since the merge of `main` (`def56088`) and has no limiter constants of its own (RL8).
 
-## Closing review
+## Third closing review (v15, `4398c3a5`; held for fix round 6)
 Final build v15 at `4398c3a5` (merged with `main` at `def56088`), rendered on the RTX 3070 Ti under gpu-lock on 2026-12-09 (`mockups/FaradayMandala/review/render_head.txt`). The render came from the working tree that became `4398c3a5`, the same code. Evidence is in `mockups/FaradayMandala/review/close15/` and `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v15\`. The blind packet is `mockups/blind/9415/`; its key is `D:\FH6\dashes\faraday_mandala\review\blind_key_9415.txt`.
 
 After fix round 5, two changes came in this review:
@@ -797,7 +797,7 @@ Its findings, and what was done:
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
-## Review panel (v15, on 4398c3a5; checker 2026-12-09)
+## Third closing panel (v15, on `4398c3a5`; checker 2026-12-09; held for fix round 6)
 
 The six leads ran in parallel on the final build, once each. The checker ran once after them, on their answers. All answers, findings and images are in `D:\FH6\dashes\faraday_mandala\review\close_v15\panel\`: `seat1_design_director.md`, `seat2_hmi_ux.md`, `seat3_research_scout.md`, `seat4_tech_artist.md`, `seat5_rust_systems.md`, `seat6_qa.md` and `checker.md`.
 
@@ -878,6 +878,41 @@ Each confirmed finding is either fixed in fix round 6 below or reported with its
 | 54 | TV1, TV2, TV6 | DD, HMI, SC, TA, RS, QA | TV1 no on finish; TV2 split; TV6 description confirmed, judgment open | TV1 and TV2 through 5, 6, 7, 11 and 47; TV6 reported for TJX's own look |
 
 Seats: DD design director, HMI HMI/UX lead, SC research scout, TA technical artist, RS Rust systems lead, QA QA lead.
+
+## Fix round 6 (v16): every confirmed finding of the v15 panel
+The Project Lead's RESUME on 2026-12-09 said to fix the confirmed findings, with the visible ones going to the board first. The plan went onto the notes board first, as the text "Round 6 changes (closing panel v15)". The round was paused at 14:05 UTC that day, with the plan in TASK.md (`b7a85301`). It resumed at 14:18 UTC on the Lead's word ("get the queue moving").
+
+The numbers below are those of the v15 panel's list (`## Third closing panel (v15)` above).
+
+| # | Finding | What was done |
+|---|---|---|
+| 1, 2 | The rpm units "0" is static ink; the readout runs up to 30 rpm low | Fixed. The digits now show the raw rpm to the unit, held through a 60 rpm `Hysteresis` (`rpm_readout`, `rpm_shown`), so the units digit is live. Test `the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce`. |
+| 3 | The build-up lamps sit under the band at the glance | Fixed. `band_level()` returns 1.0 in cruise, `BUILD_BAND` 0.5 while lamps are lit, and `SHIFT_BAND` 0.4 from the shift point. Both the band and the ring use it, so the lamps lead from the first stage. A const assertion keeps the order. Test `the_band_steps_down_while_the_lamps_fill_and_again_at_the_shift`. |
+| 4 | Static labels and scale under the blur gate | Reported (request 1). This conflicts with the 0.20 static cap; the legend and units are held at that cap. |
+| 5 | The contours are constant-width hard hooks | Fixed in the kit. `RingLight` gains `soft` (the arc's ends roll off over an angle: `ring_share` in `paint.rs`, `ring_light` in `shape.wgsl`) and `base` (a faint glow round the whole ring). The record carries both in `colors[7].w` and `g1.yzw`. Covered by `optics.md` §7 and two kit tests. The dash uses `.soft(0.6°)` and a base of 8% of the arc's radiance. |
+| 6 | Opal and etch not nameable at full frame; M3 cross-grain | Fixed in part by the plates (7, 11, 47). See the closing review's V17 and V18 for what reads now. |
+| 7 | The etch master has a seam cross and a tone step | Fixed. The opal etch is now an untiled patch, `faraday_mandala_opal_patch` (seed 73419): `texture::make_patch` sends the SDXL base straight through the upscaler, with no seam repaint and no `make_seamless`. The centre crops at x and y 2048 show no cross or step (`review/v16plates/faraday_mandala_opal_patch*_crop_1748_1748_600x600.png`). |
+| 9 | The "7" inlay reads as a decal | Fixed. A numeral that would land on a neck is left out (`numeral_on_neck`); the inlay is gone. Test `a_numeral_that_would_land_on_a_neck_is_left_out`. |
+| 10, 12 | The right pod meets the scrim's feather; "MPH" touches its window | Fixed. The pods are `[465, 318, 150, 64]` with windows `[465, 296, 98, 36]` (x ±624) in `hardware.rs` and the recipe. The speed (cap 60) is right-aligned at x 595 with its unit (cap 24) at the right edge and the digits to its left. The fit test models km/h at 4.0 × the unit cap. |
+| 13 | Upshift: the dish is dark on frames 43–44 | Fixed. `REGROW_S` is now 0.3 (it was 0.15), so the regrow from the rim starts lit. |
+| 15 | No ×1000 legend | Fixed. "×1000" (cap 28 below the 0) sits under the 0. Test `the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods`. |
+| 16, 17, 18 | V15 answered against the board; the state boards lag; no v16 inventory | Fixed in the closing review below: V15 is answered against the reference, the v16 states are on new boards, and the inventory is measured on the v16 render. |
+| 11 | The crown is brushed in straight lines | Fixed. The crown is `mat::spun(metal::GUNMETAL)`. The bpy snippet moves the crown's origin to the dish centre, because `build_extrude` puts it at the arc's vertex centroid and v16's first plate spun round that point. |
+| 20–24, 27 | RESEARCH text | Fixed. B2 4.2° is marked "not verified". B3 is reworded. L3 gains the strobe and `on_limiter` text, and the crown lamps are no longer called B1. §6 gains departures 18 (22 px cap), 19 (speed Exo 2 400, cap 60), 20 (neck numerals and legend) and 21 (shared stage red from 93%, RL18). |
+| 25, 30, 31, 33, 34, 36, 37 | Handover text | Fixed in the closing review below. |
+| 26 | D4's arXiv v3 correction | Labelled as our reading in RESEARCH. |
+| 29 | Comments that disagree with the code | Fixed. The module table, the `at_shift`, `hold_under` and `lift` doc comments, the halo comment (sigma about 5 px, spills to about R 208–252) and the physics test comment (§11.1, 22 px cap, 117 px). |
+| 39, 40, 41 | Tests | Fixed. Added `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`. The RL6 test now checks that the band colour is the shift colour and that every lamp is shift or unlit on the limiter. `lamp_stops` is shared by the draw and its RL11 test. |
+| 42 | `max_rpm` 0 stands a lattice | Fixed. k is 0 unless `max_rpm` > idle + 1. Test `a_car_with_no_range_above_idle_leaves_the_surface_flat`. |
+| 43 | Two bisections per frame | Fixed. The zoom is solved once per `(max_rpm, cylinders)` (`screen_wavenumber_at`). A test checks it matches the uncached form. |
+| 46 | HISTORY.md stale | Fixed: v16 entry. |
+| 47 | The lip catch line clips at 1.0 | Fixed. The lip chamfer's roughness is `LIP_CHAMFER_ROUGH` 0.08, and the catch line is a soft grey band (`review/v16plates/hardware_0_crop_880_230_80x120_x3.png`). |
+| 48 | The band's start is a butt cap | Fixed. Both ends are feathered in four steps. |
+| 49 | Superseded etch masters named without seeds | Fixed. They are in `D:\FH6\dashes\faraday_mandala\masters\comfyui\rejected\`, named by seed (73307, 73419, or "seed-unrecorded"), with a README. |
+| 51 | Blind answers not stored per frame | Fixed in the closing review below. |
+| 52 | Red before the shift (frame 26) | Reported. RL18 of the rev-limiter law allows the shared stage-3 red from 93%, before the shift (RESEARCH §6 departure 21). |
+| 53 | Hood fallback type under 17.7 px | Fixed. The hood view drops the scale, the legend and the response line. |
+| 14, 19, 28, 38, 44, 45, 54 TV6 | | Reported, as in the v15 panel's table. |
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).

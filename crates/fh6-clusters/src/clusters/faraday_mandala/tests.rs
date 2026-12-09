@@ -61,10 +61,12 @@ fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
     // their pod windows.
     let right = hardware::side_rect(hardware::WINDOW, 1.0);
     let left = hardware::side_rect(hardware::WINDOW, -1.0);
-    assert!(g.speed.x - speed_width() > right.min.x, "speed's left edge");
+    // The unit is right-aligned at the speed's x; the digits end `UNIT_GAP` left of the
+    // widest unit, "KM/H" (3.85 caps of Exo 2 at 400, 4.0 at 600).
+    assert!(g.speed.x < right.max.x, "the unit's right edge");
     assert!(
-        g.speed.x + UNIT_GAP + 3.0 * UNIT_CAP < right.max.x,
-        "the unit (km/h) fits"
+        g.speed.x - 4.0 * UNIT_CAP - UNIT_GAP - speed_width() > right.min.x,
+        "speed's left edge with km/h"
     );
     assert!(g.speed.y - g.speed_cap * 0.5 > right.min.y && g.speed.y + g.speed_cap * 0.5 < right.max.y);
     assert!(g.rpm.x - rpm_width() > left.min.x, "rpm's left edge");
@@ -300,6 +302,7 @@ struct Drive {
     config: fh6_core::AppConfig,
     logo: Logo,
     fonts: fh6_kit::FontChoice,
+    reduced_flash: bool,
 }
 
 impl Drive {
@@ -319,6 +322,7 @@ impl Drive {
             config: fh6_core::AppConfig::default(),
             logo: Logo::default(),
             fonts: fh6_kit::FontChoice { display, text, wide },
+            reduced_flash: false,
         }
     }
 
@@ -335,7 +339,7 @@ impl Drive {
             fonts: self.fonts,
             logo: &self.logo,
             view: View::Cockpit,
-            reduced_flash: false,
+            reduced_flash: self.reduced_flash,
         });
     }
 }
@@ -452,23 +456,41 @@ fn the_ring_lights_the_five_degree_facets() {
 }
 
 #[test]
-fn a_numeral_on_a_neck_gets_a_smoked_inlay_and_one_on_the_black_does_not() {
+fn a_numeral_that_would_land_on_a_neck_is_left_out() {
     let g = &COCKPIT;
-    // An 8,700 rpm car: the "7" lands on the right neck, the "4" over the black.
+    // An 8,700 rpm car: the "7" would land on the right neck, the "4" sits over the black.
     let at = |rpm: f32| Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (rpm / 8700.0));
-    assert!(numeral_inlay(at(7000.0), 1, g.scale_cap).is_some());
-    assert!(numeral_inlay(at(4000.0), 1, g.scale_cap).is_none());
+    assert!(numeral_on_neck(at(7000.0), 1, g.scale_cap));
+    assert!(!numeral_on_neck(at(4000.0), 1, g.scale_cap));
+    // At most one numeral a side is lost, for every limiter: the scale still reads.
+    for max in [4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0] {
+        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
+        let lost = (0..=MAX_NUMERALS)
+            .map(|n| n as f32 * step * 1000.0)
+            .take_while(|&r| r <= max + 1.0)
+            .filter(|&r| {
+                numeral_on_neck(
+                    Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (r / max)),
+                    1,
+                    g.scale_cap,
+                )
+            })
+            .count();
+        assert!(lost <= 2, "{max}: {lost} numerals lost");
+    }
 }
 
 #[test]
-fn the_inlay_stays_on_the_neck() {
+fn the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods() {
     let g = &COCKPIT;
-    let at = Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (7000.0 / 8700.0));
-    let Some(inlay) = numeral_inlay(at, 1, g.scale_cap) else {
-        panic!("the 7 of an 8,700 rpm car lands on a neck");
-    };
-    let neck = hardware::side_rect(hardware::NECK, 1.0);
-    assert_eq!(neck.intersect(&inlay), inlay, "the inlay reaches past the neck");
+    let at = Vec2::polar(g.dish, g.scale_r, g.arc_start) + vec2(0.0, LEGEND_DROP);
+    // "×1000" is 3.9 caps of Exo 2.
+    let legend = Rect::from_center_size(at, vec2(3.9 * g.scale_cap, g.scale_cap));
+    assert!(inside(legend), "legend at {legend:?}");
+    assert!(g.scale_cap >= 17.7, "the legend's cap");
+    for sx in [-1.0, 1.0] {
+        assert!(hardware::side_rect(hardware::POD, sx).intersect(&legend).is_empty());
+    }
 }
 
 #[test]
@@ -531,24 +553,31 @@ fn the_shift_lamps_are_the_brightest_the_ring_shows() {
     let (mut c, d) = (bare(), Drive::new());
     let pal = c.palette;
     let ink = pal.roles.ink;
-    let (mut core, mut rim) = (0.0_f32, 0.0_f32);
+    // The stops are the ones `draw_lamps` paints (`lamp_stops`), not a copy of its formula.
+    let mut most = [0.0_f32; 3];
     let mut rpm = 5000.0;
     while rpm < 8430.0 {
         d.step(&mut c, &revs(rpm), 1.0 / 60.0);
         assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
         for l in (0..LAMPS).filter_map(|l| c.lamp_light(l, &pal)) {
-            let l = hold_under(l, LAMP_BUILD_LUMA);
-            core = core.max(lift(l.lerp(ink, 0.35), ink, LAMP_MIN_LUMA).luminance());
-            rim = rim.max(l.intensity(0.55).luminance());
+            let stops = lamp_stops(l, ink, false);
+            for (m, s) in most.iter_mut().zip(stops) {
+                *m = m.max(s.luminance());
+            }
         }
         rpm += 50.0;
     }
-    assert!(rim > 0.0, "no build-up lamp lit");
-    let shift = pal.shift;
-    let shift_core = lift(shift.lerp(ink, 0.35), ink, LAMP_SHIFT_LUMA).luminance();
-    let shift_rim = shift.intensity(0.55).luminance();
-    assert!(shift_core >= core, "core {shift_core} under the build-up's {core}");
-    assert!(shift_rim >= rim, "dome edge {shift_rim} under the build-up's {rim}");
+    assert!(most[2] > 0.0, "no build-up lamp lit");
+    // The shift state's light, as the lamps show it held over the shift point.
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    assert!(c.at_shift() && !c.on_limiter);
+    let Some(light) = c.lamp_light(0, &pal) else {
+        panic!("a shift lamp is dark");
+    };
+    let shift = lamp_stops(light, ink, true);
+    for (part, (s, m)) in ["core", "mid", "dome edge"].iter().zip(shift.iter().zip(most)) {
+        assert!(s.luminance() >= m, "{part} {} under the build-up's {m}", s.luminance());
+    }
 }
 
 #[test]
@@ -567,5 +596,94 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(!c.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
         }
+        // Held on the limiter, every element shows the shift colour (or is dark in the strobe's
+        // off phase): no lamp, band or ring keeps a build-up colour (RL6).
+        let pal = c.palette;
+        for i in 0..24 {
+            let sig = Signals {
+                shift_rpm: shift,
+                shift_fraction: 8650.0 / shift,
+                ..revs(8650.0)
+            };
+            d.step(&mut c, &sig, 1.0 / 60.0);
+            assert!(c.on_limiter, "shift point {pct}, frame {i}");
+            assert_eq!(c.band_color(&pal), pal.shift, "shift point {pct}, frame {i}: band");
+            assert!(
+                (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_none_or(|x| x == pal.shift)),
+                "shift point {pct}, frame {i}: a lamp left the shift colour"
+            );
+        }
     }
+}
+
+#[test]
+fn under_reduced_flash_the_limiter_breathes_and_never_goes_dark() {
+    let (mut c, mut d) = (bare(), Drive::new());
+    d.reduced_flash = true;
+    let pal = c.palette;
+    let mut alphas = Vec::new();
+    for i in 0..60 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+        assert!(c.on_limiter);
+        let Some(light) = c.lamp_light(0, &pal) else {
+            panic!("frame {i}: a lamp went dark under reduced flash");
+        };
+        alphas.push(light.a);
+    }
+    // A breath, not a strobe: no frame-to-frame jump, and it does move over the second.
+    let (lo, hi) = alphas
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), &a| (lo.min(a), hi.max(a)));
+    assert!(hi - lo > 0.1, "the breath does not move ({lo}..{hi})");
+    assert!(alphas.windows(2).all(|w| (w[1] - w[0]).abs() < 0.2), "the breath jumps");
+}
+
+#[test]
+fn the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce() {
+    let (mut c, d) = (bare(), Drive::new());
+    // A pull: every frame shows the packet's rpm, not a held value 30 rpm low.
+    for rpm in [5000.0_f32, 5137.0, 5274.0, 5411.0] {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, rpm as i64, "pull at {rpm}");
+    }
+    // The limiter bounce (about 50 rpm a frame) leaves the digits still.
+    for _ in 0..30 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    }
+    let held = c.rpm_shown;
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8690.0 } else { 8640.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits moved on the bounce");
+    }
+}
+
+#[test]
+fn the_band_steps_down_while_the_lamps_fill_and_again_at_the_shift() {
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+    assert_eq!(c.lights.level(), 0.0);
+    assert_eq!(c.band_level(), 1.0, "cruise: the band at full light");
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert!(c.lights.level() > 0.0 && !c.at_shift());
+    assert_eq!(c.band_level(), BUILD_BAND, "build-up");
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    assert_eq!(c.band_level(), SHIFT_BAND, "shift");
+}
+
+#[test]
+fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
+    let (mut c, d) = (bare(), Drive::new());
+    let flat = Signals {
+        max_rpm: 800.0,
+        ..revs(800.0)
+    };
+    d.step(&mut c, &flat, 1.0 / 60.0);
+    assert_eq!(c.k, 0.0);
+    // The zoom is solved once per car: a second frame of the same car reuses it.
+    d.step(&mut c, &revs(4000.0), 1.0 / 60.0);
+    let zoom = c.zoom;
+    d.step(&mut c, &revs(5000.0), 1.0 / 60.0);
+    assert_eq!(c.zoom, zoom);
+    assert!(c.k > 0.0);
 }

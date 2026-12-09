@@ -119,12 +119,21 @@ pub(super) fn px_per_mm(max_rpm: f32, cylinders: u32) -> Option<f64> {
 
 /// The pattern's wavenumber on screen (rad per 4K px) at `rpm`, for a car whose range ends at
 /// `max_rpm`: the exact wavelength in mm through the M3 zoom, never finer than [`CAP_PX`]. 0 when
-/// the engine is still or has no range.
+/// the engine is still or has no range. The dash solves the zoom once per car and calls
+/// [`screen_wavenumber_at`]; this form is the reference its tests compare against.
+#[cfg(test)]
 #[must_use]
 pub(super) fn screen_wavenumber(rpm: f32, max_rpm: f32, cylinders: u32) -> f32 {
-    let Some(scale) = px_per_mm(max_rpm, cylinders) else {
-        return 0.0;
-    };
+    match px_per_mm(max_rpm, cylinders) {
+        Some(scale) => screen_wavenumber_at(rpm, max_rpm, cylinders, scale),
+        None => 0.0,
+    }
+}
+
+/// [`screen_wavenumber`] with the car's zoom `scale` ([`px_per_mm`]) already known: the zoom
+/// depends only on the car, so the dash solves it once per car, not every frame.
+#[must_use]
+pub(super) fn screen_wavenumber_at(rpm: f32, max_rpm: f32, cylinders: u32, scale: f64) -> f32 {
     let rpm = if rpm.is_finite() { rpm.min(max_rpm) } else { 0.0 };
     match wavelength_mm(rpm, cylinders) {
         Some(l) => {
@@ -365,8 +374,9 @@ mod tests {
 
     #[test]
     fn m3_zoom_lands_the_cap_on_each_cars_max_rpm() {
-        // RESEARCH.md §4.1: every engine climbs to 406 / 36 = 11.3 cells at its own max rpm, and
-        // the four-cylinder review car (max 8,700) shows 192 px waves at its 900 rpm idle.
+        // RESEARCH.md §11.1: every engine climbs to the 22 px cap (406 / 22 = 18.5 cells) at its
+        // own max rpm, and the four-cylinder review car (max 8,700) shows 117 px waves at its
+        // 900 rpm idle.
         for (cyl, idle, max) in [
             (4, 800.0, 7000.0),
             (6, 850.0, 9000.0),
@@ -385,6 +395,14 @@ mod tests {
         assert!((core::f32::consts::TAU / screen_wavenumber(12_000.0, 8700.0, 4) - CAP_PX).abs() < 0.01);
         assert_eq!(screen_wavenumber(0.0, 8700.0, 4), 0.0);
         assert_eq!(screen_wavenumber(3000.0, 0.0, 4), 0.0);
+        // The zoom solved once per car gives the same wavenumber as solving it every frame.
+        let scale = px_per_mm(8700.0, 4).unwrap_or(0.0);
+        for rpm in [900.0, 4000.0, 8700.0] {
+            assert_eq!(
+                screen_wavenumber_at(rpm, 8700.0, 4, scale),
+                screen_wavenumber(rpm, 8700.0, 4)
+            );
+        }
     }
 
     #[test]
