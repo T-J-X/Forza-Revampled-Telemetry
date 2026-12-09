@@ -350,3 +350,49 @@ LIBRARY GAP lines, checked:
 - Copying ref_14 to ref_19 to the Drive `references` folder.
 - AiM thresholds, Daniels and *Theory of Horology*, not read.
 - The board confirms the flat gear lens does not read as VernierLoupe's or SapphireMystery's lens.
+
+## Board v2 and its departures (orch-hypercar, 2026-12-09)
+
+Board v2 is drawn offline from `gen2.mjs` (vector SVG at 3840x2160, rendered by `visual-review render-svg`) and lives in `D:\FH6\dashes\rattrapante_sector\boards\v2\`: five cockpit and five hood states (01 idle, 02 mid cruise, 03 redline strobe, 04 drift braking with a held split hand, 05 drift with lateral G 1.0 and a held split hand), 1:1 crops, a separate filmstrip board of the split-seconds moment, and `check\` (static, glance, stretch, sibling sheet). It applies the 17 fixes of the board v1 pre-check (`boards\v1\precheck_orch-hypercar.txt`).
+
+What changed from v1:
+- **The signature is a moment.** `filmstrip_cockpit` shows six 1:1 frames (t = -0.05, 0, 0.3, 1.2, 1.26, 1.30 s) with the clamp, the column-wheel step (two per shift) and the arc fill named in each, and the shot-group dot landing in the last.
+- **Coach band.** A 26 px band across the whole chapter track (R-26..R) instead of a 22 px stroke on one line; ruler labels once (-300, -100, +100) in Jost 500 20 px; the +300 tick above 12 is gone.
+- **Lens.** No fill and no crescent: a 320x210 flat-topped sapphire window whose top edge follows a chord of the fan (hood 250x150), with one 1 px rim at 0.35 opacity on the key-light side only.
+- **Static light.** Numerals 2..8 #6A665E, jaw strokes #6C675F 1.5 px, 12 o'clock index #6C675F 5 px, labels Jost 500 20 px #7B766D, shot-group dots r 8, no guide in the measured PNGs. Static p95 0.183 (cockpit) and 0.183 to 0.189 (hood); v1 was 0.568 and 0.515.
+- **Fit without clipping.** Rail centre R-5 (873 cockpit, 839 hood), 8 px, ending at +-54.9 deg; the wheel is a segment above a bridge line (chord y 2062 cockpit, 1928 hood); hands start at the envelope floor with a 90 px root fade; column wheel clear of the bottom; baton glow stays inside the envelope.
+- **Light that moves.** Key light azimuth -135 + 25 x 0.67 x gLat degrees: hand facets, hand shadow, window rim, a 120 px tangential highlight on the rail (peak 0.45 luminance) and the three baton facets follow it. State 05 shows gLat 1.0 (-118 deg).
+- **Colour.** Jewel is dark synthetic ruby glass (#3A1E2A, glint #7D5A68) in a dim gold chaton; the main-hand lume is the palette primary (board stand-in: token `lume.dayGreen` #E3EBC4), so no hue competes with amber or red; one standing red zone (4 px, shift to the limiter) on the chapter track.
+- **Hands.** Faceted pink-gold lance 13 px at its widest with a polished ridge; blued hairline 3 px #4F7BE8, no bloom, over a 7 px black halo at 0.6 so the superimposed idle reads as two parts.
+- **Logo zone** 56x56 with a 48 px square emblem test (an original mark, not a real brand), the Michroma name beside it in the cockpit (the hood shows the emblem only).
+- **Skeleton.** No round gear ring and no straight rail under a ring: a flat window, a 110 deg fan with two hands, a raised mechanism band (wheel face from y 1960). `check\sheet_vs_siblings.png` puts 02_mid_cruise beside T50Floodlit v2 and BugattiTourbillon v2.3.
+
+### Departures from the pre-check and the brief
+| Departure | Why | Source |
+|---|---|---|
+| Amber coach state is a held split at 7500 rpm (260 early), not 7300 (460 early) | The rule is go within 100, caution within 300, warning beyond; 460 would be red. Amber is at most 37 px of arc, so the band's width carries the size | spec.md rule, section 4.2 above; pre-check fix 2 |
+| State 04 gear 3 and state 05 gear 1 (kmh 38) | Varied gears and speeds so shared digit strokes do not count as static | `visual-review static` note on five pictures |
+| Filmstrip shift made at 7500 rpm (not 7760) | At 7760 the held split hand sits on 12 o'clock and the arc has zero length, so no fill can be shown | pre-check fix 1 |
+| Fifth state (gLat) is a held-split state at 7000 rpm (760 early, red) | One state proves both the warning band and the moving light | pre-check fixes 2 and 8 |
+| Track and tick geometry moved in 12 px (track outer line R-12) | Rail is centred on R-5, 8 px, which would otherwise sit on the track | pre-check fix 6 |
+| Hood batons 16/28 px wide, 18 px tall (y -219..-201); cockpit 12/24 px | Chord contrast at the limiter reaches 3.0 (hood) and 3.1 (cockpit) as a graphic; the hood strip must clear the rail at y 1561 | blur gate, tokens |
+| Hood wheel R 520 (not 500) and hood window 250x150 | Wheel segment shows 44 px above its bridge; window clears it | pre-check fix 9 |
+| Hood has no name, only the 56x56 emblem | The name would run into the left rail end (x 1233, y 1921) | envelope |
+| Hands start at the envelope floor and fade in over 90 px | A hand about 900 px long has its root below the envelope; the fade replaces v1's clip | pre-check fix 2 of the envelope answer; spec risk line |
+| Static measured with a sweep of six extra gear and speed pictures as well as the five states | Without a sequence folder, digit strokes shared by every gear count as static (known artefact) | `visual-review static` note |
+| Rail tangential highlight 120 px at 0.45 luminance peak | Brief says lateral G drives light on the rail; it moves with gLat, so it is not static across the states | pre-check fix 8 |
+
+### Parts for Blender (fix 15; render one plate before board v3)
+| Part | Material | Size (px at 4K) | Count |
+|---|---|---|---|
+| Rail | spun titanium (`spun_titanium_arc_rail` swatch) | R 873, 8 px wide, +-54.9 deg (hood R 839) | 1 |
+| Split-seconds wheel | spun titanium face, bevelled rim | R 515 (hood 520), visible segment 615 px wide, bridge at y 2062 | 1, 81 teeth at 0.9 deg pitch |
+| Teeth | polished steel | 9 px radial, 1.6 px wide | 81 |
+| Clamp jaws | polished steel with bevelled edges (ref_11, ref_12) | 78 px long, 17 px wide at the pad | 2 |
+| Column wheel | polished steel with a blued screw | r 40 (hood 30), pillar r 11 | 7 pillars (board choice; the L001.1 count is unconfirmed), steps twice per shift |
+| Jewel | dark synthetic ruby in a gold chaton | 13 px chaton, 8 px stone | 1 |
+| Pivot cap | rhodium over pink gold (ref_06) | hidden below the envelope; shown only if the board takes it | 1 |
+| Baton | pink gold, three facets (top lit from the key light) | 12x30 px (double 24x30) | 15 |
+| Main hand | pink-gold lance, polished ridge, lume insert in the primary | 13 px wide, tip at R 862 | 1 |
+| Split hand | blued steel hairline | 3 px (2 px in the render spec) | 1 |
+| Gear window | uncoated sapphire (kit optics, no texture) | 320x210 (hood 250x150) | 1 |
