@@ -76,11 +76,11 @@ const SEAT_H: f32 = 0.9;
 /// 6x shows each unlit lens as a pale ring round a greyer face; a plain dome of one grey read as
 /// a flat disc beside it (look-dev rounds 11 and 12).
 const LENS_FACE_R: f32 = 17.4;
-const LENS_FACE_Z: f32 = 4.2;
+const LENS_FACE_Z: f32 = 5.6;
 const LENS_FACE_EDGE: f32 = 3.2;
 const LENS_LIP_W: f32 = 2.6;
 const LENS_LIP_Z: f32 = 3.0;
-const LENS_LIP_H: f32 = 2.2;
+const LENS_LIP_H: f32 = 3.4;
 /// The lens's base height (px), just under the bar's face, so the cap stands out of the carbon
 /// as the real lenses do.
 const LENS_Z: f32 = BAR_THICK - 0.5;
@@ -102,7 +102,7 @@ const GRIP_THICK: f32 = 40.0;
 const GRIP_BEVEL: f32 = 20.0;
 const GRIP_Z: f32 = -8.0;
 /// One repeat of the alcantara texture across this many px.
-const ALCANTARA_TILE: f32 = 130.0;
+const ALCANTARA_TILE: f32 = 90.0;
 /// The suede's tint, multiplied into the SDXL tile. The tile is a black suede (mean about 0.01
 /// linear), so 5 puts the grips' albedo near 0.05, the real grips' charcoal under studio light.
 const ALCANTARA_TINT: [f32; 3] = [5.0, 5.0, 5.2];
@@ -116,7 +116,7 @@ const CARBON_ROUGH: f32 = 0.16;
 /// The face's colour given to `mat::led_cap`, whose unlit base is 0.035 + 0.16 × colour: 1.5 makes
 /// a smoked grey (albedo 0.28, a little blue) under the cap's clear coat.
 const LENS_COLOR: [f32; 3] = [0.12, 0.12, 0.15];
-const LENS_ROUGH: f32 = 0.1;
+const LENS_ROUGH: f32 = 0.05;
 /// The lip: frosted, uncoated plastic that scatters the light all the way round.
 const LENS_LIP_COLOR: [f32; 3] = [0.55, 0.561, 0.605];
 const LENS_LIP_ROUGH: f32 = 0.65;
@@ -362,7 +362,8 @@ fn bar_rig() -> Rig {
     let [x0, y0, x1, y1] = FRAME;
     Rig {
         lights: vec![
-            Light::soft("key", SWING[0], 38.0, 2900.0, 1200.0, 0.10).tint([1.0, 0.97, 0.92]),
+            Light::soft("key", SWING[0], 33.0, 2900.0, 1200.0, 0.10).tint([1.0, 0.97, 0.92]),
+            Light::soft("glint", SWING[0] + 6.0, 77.0, 2600.0, 100.0, 0.04).tint([1.0, 0.98, 0.94]),
             Light {
                 name: "top",
                 az: -90.0,
@@ -378,8 +379,8 @@ fn bar_rig() -> Rig {
                 az: -90.0,
                 el: 20.0,
                 dist: 2200.0,
-                size: [2400.0, 1400.0],
-                power: 0.14,
+                size: [3600.0, 2600.0],
+                power: 0.08,
                 color: [1.0, 1.0, 1.0],
                 strip: false,
             },
@@ -408,7 +409,7 @@ fn bar_scene(texture: &Path) -> Scene {
         rmh: false,
         emission: false,
     };
-    let suede = mat::leather([0.03, 0.03, 0.032], 1.2)
+    let suede = mat::leather([0.055, 0.055, 0.06], 1.2)
         .named("amg_one_alcantara")
         .rough(0.92)
         .set("sheen", 1.0)
@@ -545,7 +546,7 @@ fn grip_outline(side: f32) -> Outline {
         [
             outer,
             [outer[0], outer[1] + 30.0],
-            [GRIP_TAIL_X + 22.0, yb],
+            [GRIP_TAIL_X + 44.0, yb - 8.0],
             [GRIP_TAIL_X, yb],
         ],
         10,
