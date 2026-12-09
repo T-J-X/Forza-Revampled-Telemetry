@@ -8,6 +8,11 @@
 //! `references/panel.md` and the checker (TJS, 2026-11-28: "where is the 6 review panel gone
 //! for every dash so I don't need to babysit").
 //!
+//! Only the closing panel counts: a "Review panel" heading after the "Closing review" heading,
+//! titled "Review panel" alone or with a note in brackets or after a colon, comma or dash. A
+//! panel of an earlier step, such as "Review panel at the direction check", or one written
+//! before the closing review, does not pass the gate.
+//!
 //! The gate keys on the closing review because the panel runs at the close (`CLUSTER_PROMPT.md`
 //! step 10): a thread writes its handover at the direction check, long before, and merges
 //! `origin/main` into its branch while it works, and the gate must not turn that red. The
@@ -106,25 +111,46 @@ fn finished_dashes() -> Vec<String> {
     done
 }
 
-/// The text of the first "Review panel" section at heading level 2 or 3, up to the next
-/// heading of the same or a higher level.
+/// The text of the closing panel's section: the first "Review panel" section at heading level 2
+/// or 3 after the "Closing review" heading whose title is the closing panel's (see
+/// [`is_closing_panel_title`]), up to the next heading of the same or a higher level.
 fn panel_section(handover: &str) -> Option<String> {
-    section(handover, "review panel")
+    let mut seen_close = false;
+    section(handover, |title| {
+        if title.starts_with("closing review") {
+            seen_close = true;
+            return false;
+        }
+        seen_close && is_closing_panel_title(title)
+    })
+}
+
+/// Whether a heading title (lower case) names the closing panel: "review panel" alone, or
+/// followed by a note in brackets or after a colon, comma or dash, and never a panel of the
+/// direction check.
+fn is_closing_panel_title(title: &str) -> bool {
+    let Some(rest) = title.strip_prefix("review panel") else {
+        return false;
+    };
+    let rest = rest.trim_start();
+    let noted = rest.is_empty() || rest.starts_with(['(', ':', ',', '-', '\u{2013}', '\u{2014}']);
+    noted && !title.contains("direction check") && !title.contains("direction-check")
 }
 
 /// Whether the handover has reached its close: it has a "Closing review" section.
 fn closed(handover: &str) -> bool {
-    section(handover, "closing review").is_some()
+    section(handover, |title| title.starts_with("closing review")).is_some()
 }
 
-/// The text of the first section at heading level 2 or 3 whose title starts with `title`
-/// (lower case), up to the next heading of the same or a higher level.
-fn section(handover: &str, title: &str) -> Option<String> {
+/// The text of the first section at heading level 2 or 3 whose lower-case title `wanted`
+/// accepts, up to the next heading of the same or a higher level. `wanted` sees every heading
+/// title at level 2 or 3 in order until it accepts one.
+fn section(handover: &str, mut wanted: impl FnMut(&str) -> bool) -> Option<String> {
     let mut lines = handover.lines();
     let level = loop {
         let line = lines.next()?.trim_end();
         let hashes = line.chars().take_while(|&c| c == '#').count();
-        if (2..=3).contains(&hashes) && line[hashes..].trim_start().to_ascii_lowercase().starts_with(title) {
+        if (2..=3).contains(&hashes) && wanted(&line[hashes..].trim_start().to_ascii_lowercase()) {
             break hashes;
         }
     };
@@ -159,7 +185,8 @@ fn missing(name: &str) -> Option<String> {
     let handover = handover(name);
     let Some(section) = panel_section(&handover) else {
         return Some(format!(
-            "{name}: HANDOVER.md has no \"## Review panel\" section. Run the six-lead review \
+            "{name}: HANDOVER.md has no closing \"## Review panel\" section after its \"Closing \
+             review\" (a panel of the direction check does not count). Run the six-lead review \
              panel on the final build (fh6-visual-review references/panel.md: the six reviewers \
              and the checker), fix or report each confirmed finding, then write the section \
              (CLUSTER_PROMPT.md step 10, closing line 40)."
@@ -223,7 +250,8 @@ fn the_list_of_dashes_before_the_panel_only_shrinks() {
 
 #[test]
 fn the_section_reader_finds_both_heading_levels_and_stops_at_the_next() {
-    let doc = "# T\n\n## Review panel\nDesign director, HMI, scout, TA, Rust, QA; the checker.\n\
+    let doc = "# T\n\n## Closing review\n1. yes\n\
+               ## Review panel\nDesign director, HMI, scout, TA, Rust, QA; the checker.\n\
                ## Cloud spend\nRust QA";
     let section = panel_section(doc).expect("level 2 section");
     assert!(!section.contains("Cloud spend"));
@@ -252,4 +280,47 @@ fn a_handover_before_its_close_is_not_checked_and_one_at_its_close_is() {
 
     let nested = "## Verification\n### Closing review (step 10)\n";
     assert!(closed(nested));
+}
+
+#[test]
+fn only_the_closing_panel_counts() {
+    let roster = "Design director, HMI, scout, TA, Rust, QA; the checker.\n";
+
+    // A panel of the direction check, written before the close, does not stand in for the
+    // closing panel, whatever its title says.
+    let early = format!("## Review panel (direction check, v3)\n{roster}## Closing review\n1. yes\n## Next\n");
+    assert!(closed(&early));
+    assert!(panel_section(&early).is_none(), "an early panel fails the gate");
+
+    let early_plain = format!("## Review panel\n{roster}## Closing review\n1. yes\n");
+    assert!(panel_section(&early_plain).is_none(), "the panel comes after the close");
+
+    // After the close, a title that names an earlier step does not count either.
+    for title in [
+        "Review panel at the direction check",
+        "Review panel (direction check)",
+        "Review panel: direction-check round",
+        "Review panels of earlier rounds",
+    ] {
+        let doc = format!("## Closing review\n1. yes\n## {title}\n{roster}");
+        assert!(panel_section(&doc).is_none(), "{title:?} is not the closing panel");
+    }
+
+    // The titles merged handovers use still count, and an earlier panel is skipped for the
+    // closing one.
+    for title in [
+        "Review panel",
+        "Review panel (30 Nov, on head 9ad7f60; checker 1 Dec)",
+        "Review panel (closing review, 2026-12-01, on 94417e4 = code of 2f8a4d6)",
+        "Review panel: final build",
+        "Review panel \u{2014} v14f",
+    ] {
+        let doc = format!(
+            "## Review panel (direction check)\nnone\n## Closing review\n1. yes\n\
+             ### {title}\n{roster}## Next\n"
+        );
+        let section = panel_section(&doc).unwrap_or_else(|| panic!("{title:?} is the closing panel"));
+        assert!(PANEL.iter().all(|who| names(&section, who)), "{title:?}");
+        assert!(!section.contains("none"));
+    }
 }

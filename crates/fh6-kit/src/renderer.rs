@@ -89,6 +89,13 @@ struct Globals {
     /// max): its optical glass and `MIRROR_REACH` round it (`backdrop_mips`).
     mirror_min: [f32; 2],
     mirror_max: [f32; 2],
+    /// The share of the captured game's light that reaches the screen where nothing of ours
+    /// covers it: the black underlay's transmission (`Kit::set_underlay`), decoded, because the
+    /// compositor blends in encoded space. Glass that bends the game shows it at this gain, so a
+    /// lens over a dimmed game is no brighter than the game around it.
+    world_gain: f32,
+    /// Padding to 16 bytes.
+    pad: [f32; 3],
 }
 
 #[repr(C)]
@@ -478,6 +485,8 @@ pub(crate) struct Renderer {
     bloom_enabled: bool,
     /// Premultiplied black floor under the whole target (0 = none), see `Kit::set_underlay`.
     underlay: f32,
+    /// The black the captured world is seen through: the underlay, unless set apart from it.
+    world_veil: f32,
     /// The frame's pools (`Kit::set_pools`): the first `pool_count` are set, and all of them
     /// are visible.
     pools: [Pool; MAX_POOLS],
@@ -834,6 +843,7 @@ impl Renderer {
             queries_used: 2,
             bloom_enabled: true,
             underlay: 0.0,
+            world_veil: 0.0,
             pools: [NO_POOL; MAX_POOLS],
             pool_count: 0,
             globals: Vec::with_capacity(MAX_SEGMENTS),
@@ -847,6 +857,12 @@ impl Renderer {
     /// Sets the black underlay alpha (0..1) applied by the clear and the resolve.
     pub(crate) fn set_underlay(&mut self, alpha: f32) {
         self.underlay = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
+        self.world_veil = self.underlay;
+    }
+
+    /// Sets the black the captured world is seen through (see `Kit::set_world_veil`).
+    pub(crate) fn set_world_veil(&mut self, alpha: f32) {
+        self.world_veil = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
     }
 
     /// Sets the frame's pools (see `Kit::set_pools`): the visible ones, up to `MAX_POOLS`.
@@ -1522,6 +1538,8 @@ impl Renderer {
             world_size: [world_rect.width().max(1.0), world_rect.height().max(1.0)],
             mirror_min: [0.0; 2],
             mirror_max: [0.0; 2],
+            world_gain: crate::color::srgb_to_linear(1.0 - self.world_veil),
+            pad: [0.0; 3],
         };
         self.globals.clear();
         self.post.clear();

@@ -154,6 +154,31 @@ fn in_use(inputs: &OledCareInputs) -> bool {
         || known(inputs.rpm) > rev_limit
 }
 
+/// How long an open OSD waits without an allowed button before it dims. The OSD is a still
+/// screen over the paused game, so it has its own, longer wait than the dash: a driver reading a
+/// help line is not idle.
+pub const OSD_IDLE_BEFORE_DIM: Duration = Duration::from_secs(180);
+
+/// How bright an open OSD is shown after `idle` without an allowed button, on the scale of
+/// [`OledCare::dim`]: 1 until [`OSD_IDLE_BEFORE_DIM`], then down at [`DIM_PER_SECOND`] to the
+/// `OledDimmerMinAlpha` floor. With `OledIdleDimmerEnabled` off it stays at 1. The OSD wakes on
+/// the next allowed button, which starts `idle` again (A/B/X/Y never count: they are the
+/// gearbox's).
+#[must_use]
+pub fn osd_idle_dim(dimmer_enabled: bool, min_alpha: f32, idle: Duration) -> f32 {
+    if !dimmer_enabled {
+        return 1.0;
+    }
+    let dimming_for = idle.saturating_sub(OSD_IDLE_BEFORE_DIM).as_secs_f32();
+    (1.0 - DIM_PER_SECOND * dimming_for).max(dim_floor(min_alpha))
+}
+
+/// Whether `buttons` (held or pressed) wake an idle OSD: any allowed button, never A/B/X/Y.
+#[must_use]
+pub fn wakes_osd(buttons: u16) -> bool {
+    buttons & !MASK_MANUAL_LOCK != 0
+}
+
 /// `OledDimmerMinAlpha` as a usable dim floor.
 fn dim_floor(min_alpha: f32) -> f32 {
     if min_alpha.is_finite() {
@@ -426,6 +451,32 @@ mod tests {
             let inputs = OledCareInputs { min_alpha, ..parked() };
             let got = run(&mut engine, inputs, Duration::from_secs(120), FRAME).dim;
             assert_dim(got, want, &format!("OledDimmerMinAlpha {min_alpha}"));
+        }
+    }
+
+    #[test]
+    fn an_open_osd_dims_after_three_idle_minutes_to_the_floor() {
+        let at = |secs: f32| osd_idle_dim(true, 0.35, Duration::from_secs_f32(secs));
+        assert_dim(at(0.0), 1.0, "just used");
+        assert_dim(at(179.9), 1.0, "just under three minutes");
+        assert_dim(at(180.5), 1.0 - DIM_PER_SECOND * 0.5, "half a second into the dim");
+        assert_dim(at(600.0), 0.35, "ten minutes: the floor");
+        assert_dim(osd_idle_dim(false, 0.35, Duration::from_secs(600)), 1.0, "dimmer off");
+        assert_dim(
+            osd_idle_dim(true, f32::NAN, Duration::from_secs(600)),
+            DEFAULT_MIN_ALPHA,
+            "a bad floor falls back",
+        );
+    }
+
+    #[test]
+    fn only_allowed_buttons_wake_the_osd() {
+        assert!(!wakes_osd(0));
+        assert!(!wakes_osd(MASK_MANUAL_LOCK), "A, B, X and Y are the gearbox's");
+        for bit in [
+            0x0001, 0x0002, 0x0004, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080, 0x0100, 0x0200, 0x0400,
+        ] {
+            assert!(wakes_osd(bit | 0x1000), "{bit:#06x} wakes it");
         }
     }
 
