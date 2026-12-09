@@ -29,18 +29,24 @@ const SIZE: (usize, usize) = (3600, 1400);
 const PANE_W: f32 = 1.80;
 const PANE_H: f32 = 0.70;
 /// Glass thickness (m), index of refraction, tilt away from the viewer (degrees).
-const THICK: f32 = 0.012;
+const THICK: f32 = 0.006;
 const IOR: f32 = 1.52;
 const TILT_DEG: f32 = 28.0;
-/// The strip light: radiance, size (m) and height above the pane (m).
-const KEY_RADIANCE: f32 = 1.2;
-const KEY_SIZE: (f32, f32) = (2.4, 0.45);
-const KEY_UP: f32 = 0.9;
+/// The studio the pane mirrors: sky radiance at the top of the gradient, the driver's eye
+/// distance (m), the wedge (fractional thickness change from bottom to top edge) and the coating
+/// tint (the P43 phosphor band, 543 nm, green: RESEARCH.md section 10; the research gives no
+/// coating spec, so the tint is only a slight lean to that band).
+const SKY: f32 = 4.8;
+const EYE: f32 = 1.5;
+const WEDGE: f32 = 0.6;
+const COAT: [f32; 3] = [0.92, 1.0, 0.94];
 /// Cycles samples and seed.
 const SAMPLES: u32 = 256;
 const SEED: u64 = 18_401;
 /// The static-parts ceiling of the family (relative luminance of the brightest pixel).
 const STATIC_MAX: f32 = 0.20;
+/// The clamp's cap, a little under the ceiling.
+const STATIC_CAP: f32 = 0.19;
 
 /// The Blender body: a black void, one glass pane, one strip light, an orthographic camera.
 const PLATE: &str = r#"
@@ -51,23 +57,43 @@ view(sc, 'Standard')
 W, H = int(ARGS['w']), int(ARGS['h'])
 resolution(sc, W, H)
 
-world = bpy.data.worlds.new('void')
+# The world is the studio the pane mirrors: a low-contrast sky-to-road gradient in the direction
+# the driver's rays leave the pane (up the screen is +Y), a bright horizon band, dark road.
+world = bpy.data.worlds.new('studio')
 sc.world = world
 world.use_nodes = True
-bg = world.node_tree.nodes.get('Background')
-if bg is not None:
-    bg.inputs['Color'].default_value = (0.0, 0.0, 0.0, 1.0)
-    bg.inputs['Strength'].default_value = 0.0
+wnt = world.node_tree
+wnt.nodes.clear()
+wout = wnt.nodes.new('ShaderNodeOutputWorld')
+wbg = wnt.nodes.new('ShaderNodeBackground')
+wtc = wnt.nodes.new('ShaderNodeTexCoord')
+wsep = wnt.nodes.new('ShaderNodeSeparateXYZ')
+wramp = wnt.nodes.new('ShaderNodeValToRGB')
+wnt.links.new(wtc.outputs['Generated'], wsep.inputs[0])
+wnt.links.new(wsep.outputs['Y'], wramp.inputs[0])
+# Generated.y runs 0..1 over the unit direction (0.5 = horizon height of the screen).
+sky = float(ARGS['sky'])
+el = wramp.color_ramp.elements
+el[0].position = 0.30
+el[0].color = (sky * 0.12, sky * 0.12, sky * 0.12, 1.0)
+el[1].position = 0.95
+el[1].color = (sky, sky, sky, 1.0)
+mid = el.new(0.58)
+mid.color = (sky * 0.40, sky * 0.40, sky * 0.40, 1.0)
+wnt.links.new(wramp.outputs['Color'], wbg.inputs['Color'])
+wbg.inputs['Strength'].default_value = 1.0
+wnt.links.new(wbg.outputs[0], wout.inputs['Surface'])
 
 pw, ph, th = float(ARGS['pane_w']), float(ARGS['pane_h']), float(ARGS['thick'])
 bm = bmesh.new()
 bmesh.ops.create_cube(bm, size=1.0)
 for v in bm.verts:
+    # A wedge: the top edge is thicker than the bottom, so the back surface's image slides.
+    wedge = 1.0 + float(ARGS['wedge']) * (v.co.y)
     v.co.x *= pw
     v.co.y *= ph
-    v.co.z *= th
-bev = [e for e in bm.edges]
-bmesh.ops.bevel(bm, geom=bev, offset=th * 0.30, segments=1, affect='EDGES')
+    v.co.z *= th * wedge
+bmesh.ops.bevel(bm, geom=[e for e in bm.edges], offset=th * 0.05, segments=1, affect='EDGES')
 me = bpy.data.meshes.new('pane')
 bm.to_mesh(me)
 bm.free()
@@ -78,6 +104,7 @@ pane.rotation_euler = (-tilt, 0.0, 0.0)
 for p in me.polygons:
     p.use_smooth = False
 
+# Coating: reflects the display's narrow P43 band (543 nm, green) a touch more than the rest.
 mat = bpy.data.materials.new('combiner')
 mat.use_nodes = True
 nt = mat.node_tree
@@ -86,7 +113,7 @@ out = nt.nodes.new('ShaderNodeOutputMaterial')
 fr = nt.nodes.new('ShaderNodeFresnel')
 fr.inputs['IOR'].default_value = float(ARGS['ior'])
 gl = nt.nodes.new('ShaderNodeBsdfGlossy')
-gl.inputs['Color'].default_value = (0.96, 0.99, 1.0, 1.0)
+gl.inputs['Color'].default_value = tuple(ARGS['coat']) + (1.0,)
 gl.inputs['Roughness'].default_value = 0.0
 tr = nt.nodes.new('ShaderNodeBsdfTransparent')
 mx = nt.nodes.new('ShaderNodeMixShader')
@@ -96,40 +123,17 @@ nt.links.new(gl.outputs[0], mx.inputs[2])
 nt.links.new(mx.outputs[0], out.inputs['Surface'])
 pane.data.materials.append(mat)
 
-# One emissive strip, placed where the camera ray mirrors in the tilted pane, (0, sin 2t,
-# cos 2t) from it, facing back down that ray. A mesh, not an area light: a mirror shows meshes.
-sw, sh = float(ARGS['key_w']), float(ARGS['key_h'])
-kb = bmesh.new()
-bmesh.ops.create_grid(kb, x_segments=1, y_segments=1, size=1.0)
-for v in kb.verts:
-    v.co.x *= sw * 0.5
-    v.co.y *= sh * 0.5
-kme = bpy.data.meshes.new('key')
-kb.to_mesh(kme)
-kb.free()
-key = bpy.data.objects.new('key', kme)
-link(key)
-key.location = (0.0, float(ARGS['key_up']) * math.sin(2.0 * tilt), float(ARGS['key_up']) * math.cos(2.0 * tilt))
-key.rotation_euler = (math.pi - 2.0 * tilt, 0.0, 0.0)
-km = bpy.data.materials.new('keyglow')
-km.use_nodes = True
-knt = km.node_tree
-knt.nodes.clear()
-kout = knt.nodes.new('ShaderNodeOutputMaterial')
-kem = knt.nodes.new('ShaderNodeEmission')
-kem.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
-kem.inputs['Strength'].default_value = float(ARGS['radiance'])
-knt.links.new(kem.outputs[0], kout.inputs['Surface'])
-key.data.materials.append(km)
-
+# The driver's eye, 0.75 m in front of the pane, so the rays fan out and the reflection varies.
 cam = bpy.data.cameras.new('cam')
-cam.type = 'ORTHO'
-cam.ortho_scale = pw * 1.06
+cam.type = 'PERSP'
+cam.sensor_fit = 'HORIZONTAL'
+dist = float(ARGS['eye'])
+cam.angle = 2.0 * math.atan(pw * 0.53 / dist)
 cam.clip_start = 0.01
 cam.clip_end = 20.0
 camo = bpy.data.objects.new('cam', cam)
-camo.location = (0.0, 0.0, 6.0)
-camo.rotation_euler = (0.0, 0.0, 0.0)
+camo.location = (0.0, dist * math.sin(tilt), dist * math.cos(tilt))
+camo.rotation_euler = (-tilt, 0.0, 0.0)
 link(camo)
 sc.camera = camo
 
@@ -160,10 +164,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "thick": THICK,
         "ior": IOR,
         "tilt_deg": TILT_DEG,
-        "radiance": KEY_RADIANCE,
-        "key_w": KEY_SIZE.0,
-        "key_h": KEY_SIZE.1,
-        "key_up": KEY_UP,
+        "sky": SKY,
+        "eye": EYE,
+        "wedge": WEDGE,
+        "coat": COAT,
     });
     let fp = fingerprint(&[PLATE.as_bytes(), params.to_string().as_bytes()]);
     let fp_path = scratch.join("plate.fp");
@@ -177,11 +181,26 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     }
 
     // The runtime copy: 8-bit PNG, with the brightest pixel checked against the static ceiling.
-    let plate = img::load(&raw)?;
+    let mut plate = img::load(&raw)?;
+    let before = peak_luminance(&plate);
+    clamp_static(&mut plate, STATIC_CAP);
+    println!("  combiner plate peak before the static clamp {before:.3}");
     let peak = peak_luminance(&plate);
     println!("  combiner plate peak relative luminance {peak:.3} (static ceiling {STATIC_MAX})");
     let out = ctx.abs(&format!("{DIR}/combiner_plate.png"));
     img::save_png(&plate, &out, false, true)?;
+    // Review images over true black: as shipped, and lifted six times to show the structure.
+    if let Some(dir) = masters.as_deref().and_then(|m| m.parent()).map(|p| p.join("boards").join("combiner_p2")) {
+        std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+        for (name, gain) in [("over_black_1x.png", 1.0_f32), ("over_black_6x.png", 6.0)] {
+            let comp = img::Img::from_fn(plate.w, plate.h, 3, |x, y| {
+                let a = if plate.c >= 4 { plate.get(x, y, 3) } else { 1.0 };
+                let c = |k: usize| img::srgb_encode((img::srgb_decode(plate.get(x, y, k)) * a * gain).min(1.0));
+                [c(0), c(1), c(2), 1.0]
+            });
+            img::save_png(&comp, &dir.join(name), false, true)?;
+        }
+    }
     let mut master_note = String::new();
     match masters.as_deref() {
         Some(dir) => {
@@ -199,12 +218,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `combiner_plate.png` | RGBA, sRGB, premultiplied by the render | {}x{} | {kb} KB | blender:windshield_hud::PLATE (Cycles, {SAMPLES} samples, seed={SEED}): a {PANE_W} x {PANE_H} m clear pane, {:.0} mm thick, n {IOR}, tilted {TILT_DEG}° away from the viewer, one {} x {} m strip light (radiance {KEY_RADIANCE}) {KEY_UP} m above it, orthographic camera, black world; peak relative luminance {peak:.3}, under the {STATIC_MAX} static ceiling | MIT (asset-forge) | the combiner glass of the dash: one Fresnel sheen band, the bevelled top edge and a ghost second-surface edge, under the instrument layer |",
+        "| `combiner_plate.png` | RGBA, sRGB, premultiplied by the render | {}x{} | {kb} KB | blender:windshield_hud::PLATE (Cycles, {SAMPLES} samples, seed={SEED}): a {PANE_W} x {PANE_H} m clear pane, {:.0} mm thick, n {IOR}, tilted {TILT_DEG}° away from the viewer, a {WEDGE} wedge, coating tint {COAT:?}, perspective camera {EYE} m from the pane, world = sky-to-road gradient (sky radiance {SKY}); peak relative luminance {peak:.3}, under the {STATIC_MAX} static ceiling | MIT (asset-forge) | the combiner glass of the dash: Fresnel rise to the top and bottom edges, a soft off-axis sky/road reflection gradient, a wedge double image on the bevel, under the instrument layer |",
         SIZE.0,
         SIZE.1,
         THICK * 1000.0,
-        KEY_SIZE.0,
-        KEY_SIZE.1,
     );
     let _ = write!(
         md,
@@ -213,6 +230,24 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/ (combiner_plate.png + ASSETS.md)");
     Ok(())
+}
+
+/// Scales the alpha of every pixel whose luminance (colour times alpha, over black) exceeds `cap`,
+/// so the bevel highlight cannot break the static-parts ceiling.
+fn clamp_static(p: &mut img::Img, cap: f32) {
+    if p.c < 4 {
+        return;
+    }
+    for y in 0..p.h {
+        for x in 0..p.w {
+            let a = p.get(x, y, 3);
+            let l = |c: usize| img::srgb_decode(p.get(x, y, c)) * a;
+            let lum = img::luma(l(0), l(1), l(2));
+            if lum > cap {
+                p.set(x, y, 3, a * cap / lum);
+            }
+        }
+    }
 }
 
 /// Brightest pixel's relative luminance, composited over true black (colour times alpha).
