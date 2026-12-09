@@ -12,8 +12,15 @@
 //! with the speed under it; a centred three-row stack on the left; a segmented blue power ring
 //! with a yellow arrow on the right; two scaled bars at the foot and the logo plate between
 //! them. Everything on the screen is clipped to the screen's rounded rect, as on real glass.
-//! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v5 after sign-off · <state>`,
-//! and for the wheel bar, the label sizes and the shift row the two boards `AmgOneF1 · v6 hardware · <state>`.
+//!
+//! v7 (TJX, 2026-12-09, on the top rail: "it should be built into the aesthetic instead of just
+//! dots", then "A: road is tach"): the thin top rail, its dots, fill, red block and numerals are
+//! gone. The thick red road edges are the tach: each runs from its lower corner up beside the
+//! gear and on round it as an arch, and the two meet over the gear at the limiter. The live red
+//! fill climbs both edges from the corners as the revs rise, over a dark track, with a notch at
+//! each LED's threshold, so the road, the arch and the twelve lenses are one instrument.
+//! Board: Penpot page `07 · AmgOneF1`, the four boards `AmgOneF1 · v7 · <state>` (rest,
+//! build-up, shift, limiter); the screen's other zones as on the v5 and v6 boards.
 //!
 //! Zone table (local 4K px round the cockpit anchor; the envelope is x −720..720, y −320..240):
 //!
@@ -23,22 +30,25 @@
 //! | Z1 | gear | (0, −90), cap 120; bracket arcs r 118 (140..220°, −40..40°); neighbours on the arcs, cap 22; selector row y −185 | rank 1 |
 //! | Z9 | wheel bar | plate x −660..660, y 126..240; bar y 172..238 between the grips (x ±392); 12 lenses r 20 at x −297 + 54 i, y 208 | rank 1: the shift LEDs |
 //! | Z2 | speed | (0, 80), cap 56, unit beside it | rank 2 |
-//! | Z3 | rev scale | x −430 (0 rpm) .. 400 (the limiter, marked in white), rail y −250 with white dots, amber fill 6 px, red block 10 px over the zone, italic numerals y −219 cap 20, READY/OFF at x −440 | rank 3 |
+//! | Z3 | the tach (the road edges and the arch) | each side: the road edge from its lower corner (±440, 104) to the junction (±150, −112), then the arch round the gear (r 151.6) to the apex (0, −241.6), where the limiter is marked; track ≤ 0.02, the idle stretch static, the live fill red with a 2 px hot core; notches at the 12 LED thresholds; the red zone from the shift point to the apex; READY/OFF at (−440, −219) | rank 3 |
 //! | Z4 | left stack | centred on x −300, rows at y −163 + 62 i: label cap 18, value cap 24 29 px under it | rank 4: torque, boost (or rpm), 0–100 or G |
 //! | Z5 | power ring | (300, −100), r 66 and 10 px wide, 18 segments over 270°, arrow r 70..88, the scale's ends printed under it | rank 4: power on a round scale that holds this car's peak |
-//! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); thick red cubic road edges from (±150, −112) to (±440, 104); crest from (±420, 104) through y 37; vanishing point (0, −170) | rank 4: bends with lateral G, rungs run with speed |
+//! | Z6 | floor | navy screen cast x −460..460, y −312..162; teal pool r 300 at (0, −20); the road edges of Z3; crest from (±420, 104) through y 37; vanishing point (0, −170) | rank 4: the road's middle bends with lateral G, rungs run with speed and stop short of the road edges |
 //! | Z7 | pedal bars | BRK x −300..−140, THR x 140..300, scale y 110, track y 133, fill 12 px | rank 4 |
 //! | Z8 | logo plate | plate (−80, 121, 160 × 30), logo zone inset 10 px | rank 5: the car's brand, the driver's name or both (`LogoZone`) |
 //!
 //! Signature moments:
-//! - **Shift lights:** the twelve lenses fill left to right from the palette's first rev stage
-//!   to the shift point: four `go`, four `warning`, four `shift`; at the shift point all twelve
-//!   take `shift` and stay lit, steady; at the limiter (99% of the engine's maximum) the row
-//!   strobes, and only the row (10 Hz on its own clock, lit from the first frame; a 2 Hz breath
-//!   in reduced-flash mode), until the rpm leaves the shift state. Only the lenses blink: their
-//!   halo stays lit through the dark phase, so nothing taller than a lens flashes. A falling pull keeps an LED
-//!   120 rpm longer; for 0.15 s after an upshift the row is dark, so it never lights or strobes
-//!   over the new gear.
+//! - **Shift lights and the tach:** the twelve lenses fill left to right from the palette's first
+//!   rev stage to the shift point: four `go`, four `caution`, four `warning`, each brighter than
+//!   the one before; the road's fill passes a notch at each lens's threshold. At the shift point
+//!   (held at least 0.15 s) all twelve take `shift`, the fill's glow widens and the bracket arcs
+//!   round the gear turn `shift`, all steady. On the limiter (the shared fallback of the
+//!   rev-limiter spec, S1: in at 98.5% of the engine's maximum, out under 97.5%) the row strobes,
+//!   and only the row (10 Hz on its own clock, lit from the first frame; a 2 Hz breath in
+//!   reduced-flash mode), and after 0.5 s the gear pulses at 2 Hz and 25% depth. Only the lenses
+//!   blink: their halo stays lit through the dark phase, so nothing taller than a lens flashes. A
+//!   falling pull keeps an LED 120 rpm longer; for 0.15 s after an upshift the row is dark, so it
+//!   never lights or strobes over the new gear.
 //! - **Gear change:** the shared hero gear's entry (1.12 → 1.0 on the `fast` spring) and the
 //!   selector row steps; a downshift's gear enters small instead (0.92 → 1.0), so up and down
 //!   read apart without colour. Nothing else on the screen moves.
@@ -50,9 +60,10 @@
 //!   the category's one light (`VirtualLight`: upper left, swinging with lateral G), and the
 //!   wheel bar's plates cross-fade with it.
 //!
-//! Brightness: every part that never changes (rail, ticks, numerals, arcs, crest, road edges,
-//! labels) stays under the OLED static cap of 0.20 relative luminance, with a soft glow round
-//! it; the live parts (the amber fill above idle, lit ring segments, figures) are brighter.
+//! Brightness: every part that never changes (the tach's track, its idle stretch and red zone,
+//! the arcs, crest, labels) stays under the OLED static cap of 0.20 relative luminance, with a
+//! soft glow round it; the live parts (the red fill above idle, lit ring segments, figures) are
+//! brighter.
 //!
 //! Telemetry: rpm (current, idle, limiter), the shift point, gear, speed, throttle, brake, lateral
 //! G (smoothed), speed in m/s, power and boost (all verified), and the car ordinal. Torque is
@@ -68,6 +79,7 @@ use crate::common::VirtualLight;
 use crate::housing;
 use core::f32::consts::PI;
 use fh6_core::{ClusterTheme, ColorMode};
+use fh6_kit::color::Oklch;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis, ImageId,
@@ -91,33 +103,48 @@ const F1_BLUE: u32 = 0x2F_6B_FF;
 /// The perspective's vanishing point: the floor lines run to it, the rev ticks lean from it.
 const VP: Vec2 = Vec2 { x: 0.0, y: -170.0 };
 
-/// The rev scale: `OFF` / `READY` and 0 rpm at the left, the limiter's x, the rail.
-const SCALE_X0: f32 = -430.0;
-const SCALE_X1: f32 = 400.0;
-const RAIL_Y: f32 = -250.0;
-const RAIL_W: f32 = 2.0;
-/// The white dots on the rail: every 1000 and every 500 rpm.
-const DOT_MAJOR: f32 = 3.2;
-const DOT_MINOR: f32 = 1.8;
-const NUMERAL_Y: f32 = -219.0;
-const NUMERAL_CAP: f32 = 20.0;
-/// `OFF` / `READY` left of the numerals.
-const STATE_X: f32 = -440.0;
+/// `OFF` / `READY` at the screen's top left, where the real screen prints it.
+const STATE_AT: Vec2 = Vec2 { x: -440.0, y: -219.0 };
 const STATE_CAP: f32 = 18.0;
-/// Italic scale figures, as on the real screen (a synthetic slant: the font pack has no
-/// italic Saira).
-const SCALE_SLANT: f32 = 0.2;
-/// The amber fill along the rail and its glow.
-const FILL_W: f32 = 6.0;
+/// Italic state figures, as on the real screen (a synthetic slant: the font pack has no italic
+/// Saira).
+const STATE_SLANT: f32 = 0.2;
+
+/// The tach (v7, "A: road is tach"). Each side is one path: the road edge from its lower corner
+/// to the junction beside the gear ([`ROAD`] read backwards), then the arch round the gear's
+/// centre at [`ARCH_R`] (the junction's own distance from it) up to the apex over the gear, where
+/// the two sides meet at the limiter.
+const ARCH_R: f32 = 151.604_75;
+const ARCH_POINTS: usize = 16;
+/// Points on one side's path, and room for a piece of it with its two cut ends.
+const TACH_POINTS: usize = ROAD_POINTS + ARCH_POINTS;
+const PIECE_POINTS: usize = TACH_POINTS + 2;
+/// A path is drawn in pieces of this many points, so each piece's bounds stay small.
+const CHUNK: usize = 9;
+/// The apex: where the two fills meet at the limiter.
+const APEX: Vec2 = Vec2 {
+    x: 0.0,
+    y: GEAR_AT.y - ARCH_R,
+};
+/// The live fill's glow below the shift point and at it: at the shift point the glow's area
+/// grows (the step comes from area and shape, not only from hue).
 const FILL_GLOW: Glow = Glow {
-    sigma: 5.0,
+    sigma: 6.0,
     intensity: 0.3,
     fill_inside: false,
 };
-/// The red block over the zone: its thickness and how far past the limiter it runs.
-const BLOCK_W: f32 = 10.0;
-const BLOCK_TAIL: f32 = 30.0;
-/// Half the height of the limiter's mark on the rail.
+const FILL_GLOW_SHIFT: Glow = Glow {
+    sigma: 11.0,
+    intensity: 0.55,
+    fill_inside: false,
+};
+/// The fill's hot core: its width and its light, the primary lifted inside its own hue.
+const CORE_W: f32 = 2.0;
+const CORE_LUMA: f32 = 0.36;
+/// A notch at each LED's threshold: a black cut across the road, its length and width.
+const NOTCH_LEN: f32 = 16.0;
+const NOTCH_W: f32 = 2.0;
+/// Half the length of the limiter's mark across the apex.
 const LIMIT_MARK: f32 = 12.0;
 
 /// The gear, its bracket arcs and neighbours, and the selector row over it.
@@ -172,35 +199,34 @@ const RING_LABEL_DROP: f32 = 102.0;
 const RING_END_X: f32 = 34.0;
 const RING_END_DROP: f32 = 70.0;
 
-/// The floor. The left red road edge is a cubic from beside the gear to the lower corner (the
-/// right one mirrors it): start, two control points, end.
+/// The floor. The left red road edge is a cubic from the junction beside the gear to the lower
+/// corner (the right one mirrors it): start, two control points, end. The first control point
+/// lies along the arch's tangent at the junction, so the road runs on into the arch smoothly.
 const ROAD: [Vec2; 4] = [
     Vec2 { x: -150.0, y: -112.0 },
-    Vec2 { x: -170.0, y: -30.0 },
+    Vec2 { x: -162.0, y: -29.0 },
     Vec2 { x: -230.0, y: 25.0 },
     Vec2 { x: -440.0, y: 104.0 },
 ];
-/// Points along each edge, its core width and its soft wide glow.
+/// Points along each edge and its core width.
 const ROAD_POINTS: usize = 17;
 const ROAD_W: f32 = 6.0;
-const ROAD_GLOW: Glow = Glow {
-    sigma: 6.0,
-    intensity: 0.25,
-    fill_inside: false,
-};
+/// The share of the lateral-G bend that moves the road edge's two control points; the junction
+/// and the corner stay put, so the arch never moves.
+const BEND_CTRL: (f32, f32) = (0.6, 0.3);
+/// A rung stops this far short of the road edges.
+const RUNG_MARGIN: f32 = 12.0;
 /// The floor's fan lines: where each meets the crest line, where it starts (a share of the
 /// way from the vanishing point) and how far its foot is drawn in.
 const FAN_X: [f32; 9] = [-330.0, -220.0, -130.0, -60.0, 0.0, 60.0, 130.0, 220.0, 330.0];
 const FAN_START: f32 = 0.25;
 const FAN_END_Y: f32 = 40.0;
 const FAN_FOOT: f32 = 0.8;
-/// Rungs across the floor: how many, their far and near y, the floor's half-width at the far
-/// edge and its widening per px down, and the road length one rung spacing stands for (m).
+/// Rungs across the floor: how many, their far and near y, and the road length one rung spacing
+/// stands for (m). Each rung reaches to just inside the road edges at its height.
 const RUNGS: usize = 5;
 const RUNG_FAR_Y: f32 = -80.0;
 const RUNG_NEAR_Y: f32 = 48.0;
-const RUNG_HW0: f32 = 150.0;
-const RUNG_HW_SLOPE: f32 = 0.85;
 const RUNG_M: f32 = 6.0;
 /// A rung fades out over this last share of its run, so it never pops off at the near end.
 const RUNG_FADE: f32 = 0.15;
@@ -230,9 +256,9 @@ const UNDER_R: f32 = 420.0;
 /// The far end's sideways shift per g of lateral acceleration (px), and its limit.
 const BEND_PER_G: f32 = 35.0;
 const BEND_MAX: f32 = 45.0;
-/// The far end of a road edge never comes nearer the gear's centre line than this (px): it
-/// stays outside the bracket arcs and their neighbour chips.
-const ROAD_TIP_MIN_X: f32 = BRACKET_R + 16.0;
+/// The arch stays this far outside the bracket arcs (px), clear of their neighbour chips.
+const ARCH_CLEAR: f32 = 16.0;
+const _: () = assert!(ARCH_R >= BRACKET_R + ARCH_CLEAR, "the arch clears the bracket arcs");
 /// Every static line's soft glow.
 const LINE_GLOW: Glow = Glow {
     sigma: 6.0,
@@ -278,7 +304,8 @@ const HOUSING_WALL: f32 = 10.0;
 /// turned away. Both stand still while the car goes straight, so both are static light. The
 /// glass's edge is the screen's own and is drawn with or without the housing.
 const HOUSING_RIM: (f32, f32) = (0.19, 0.06);
-const GLASS_RIM: (f32, f32) = (0.16, 0.0);
+/// The far side keeps a floor of light, so the glass's edge never vanishes into the black.
+const GLASS_RIM: (f32, f32) = (0.19, 0.03);
 
 /// The wheel bar's plate (the recipe's `FRAME`), and the bar the procedural fallback draws: the
 /// plate's bar between the grips' inner edges (its `BAR` runs on under them).
@@ -300,9 +327,12 @@ const LED_R: f32 = 20.0;
 /// A lit LED's glow: its sigma (local px) and intensity.
 const LED_GLOW_SIGMA: f32 = 5.0;
 const LED_GLOW: f32 = 0.3;
-/// A lit LED's least relative luminance, and its glint (distance from the lens's centre towards
-/// the key light, and radius, px).
-const LED_MIN_LUMA: f32 = 0.42;
+/// The relative luminance of a lit LED in each stage: `go`, `caution`, `warning`, then `shift`.
+/// Each colour is set to its level inside its own hue (OKLCH lightness, chroma kept as far as
+/// the gamut allows), never lifted towards white, and the light never falls as the revs rise:
+/// the shift is the brightest the row ever is (rev-limiter spec RL11).
+const LED_LUMA: [f32; 4] = [0.30, 0.32, 0.34, 0.46];
+/// A lens's glint: its distance from the lens's centre towards the key light (px).
 const LED_GLINT_D: f32 = 9.2;
 /// Where the lens cap's frosted lip starts, as a share of its radius: a lit lens is a little
 /// darker just inside it and bright on it, as the plate's unlit caps are.
@@ -312,11 +342,18 @@ const LED_GLINT_R: f32 = 5.0;
 const LED_GROUP: usize = 4;
 /// A lit LED stays lit until rpm falls this far under its threshold (tokens' off-hysteresis).
 const LED_HYST_RPM: f32 = 120.0;
-/// The row strobes from this share of the engine's maximum rpm, the limiter (the review
-/// harness's limiter bounce is 99.3% to 99.9%); from the shift point up to it the row is steady
-/// (tokens `revStages`: "At shiftRpm the whole row takes the shift colour; at the limiter the
-/// row strobes").
-const LIMITER_SHARE: f32 = 0.99;
+/// The limiter latch, the shared fallback of the rev-limiter spec (S1) until `Signals` carries
+/// it: on at this share of the engine's maximum rpm, off under the second. From the shift point
+/// up to it the row is steady (tokens `revStages`: "At shiftRpm the whole row takes the shift
+/// colour; at the limiter the row strobes"). The review harness's limiter bounce is 99.3% to
+/// 99.9%.
+const LIMIT_ON: f32 = 0.985;
+const LIMIT_OFF: f32 = 0.975;
+/// Once the shift state is on, it shows for at least this long (s), so a bounce at the shift
+/// point never flickers it; an upshift still ends it at once.
+const SHIFT_DWELL_S: f32 = 0.15;
+/// The gear's limiter pulse: its depth (tokens `heroGearPulse.depthPct`).
+const GEAR_PULSE_DEPTH: f32 = 0.25;
 /// The ignition sweep (RESEARCH.md G-B). When the engine has stood still for [`SWEEP_ARM_S`]
 /// (rpm under [`ENGINE_OFF_SHARE`] of idle, in a race) and then comes up to
 /// [`ENGINE_ON_SHARE`] of idle, the row lights left to right in its stage colours over
@@ -340,17 +377,16 @@ const HOOD_SCALE: f32 = 0.68;
 
 /// Static printed parts (labels, numerals): under the OLED static cap of 0.20.
 const PRINT_LEVEL: f32 = 0.19;
-/// The white dots on the rail: they sit on the rail and its glow, so their own level leaves room
-/// for both under the static cap.
-const DOT_LEVEL: f32 = 0.16;
-/// The rev rail and the crest, the brightest static lines.
-const RAIL_LEVEL: f32 = 0.19;
+/// The crest, the brightest static line.
+const CREST_LEVEL: f32 = 0.19;
 /// The bracket arcs and the neighbour gears on them.
 const ARC_LEVEL: f32 = 0.17;
-/// The red road edges.
-const ROAD_LEVEL: f32 = 0.15;
-/// The red block over the rev zone and its numerals.
-const BLOCK_LEVEL: f32 = 0.19;
+/// The tach's dark track, the whole path the fill can take.
+const TRACK_LEVEL: f32 = 0.015;
+/// The fill's stretch up to idle: it never changes while the engine turns, so it is static.
+const IDLE_LEVEL: f32 = 0.15;
+/// The red zone on the track, from the shift point to the limiter at the apex.
+const ZONE_LEVEL: f32 = 0.12;
 /// Dim structure: major ticks, bar scale ticks, the plate's rim.
 const STRUCTURE_LEVEL: f32 = 0.10;
 /// Faint parts: the selector's unlit boxes, the pedal tracks.
@@ -408,18 +444,8 @@ const TIMER_MAX_S: f32 = 30.0;
 const PEAK_MIN_W: f32 = 10_000.0;
 /// A frame gap (`dt`) this long counts as a resume: state snaps instead of animating.
 const RESUME_DT: f32 = 0.09;
-/// Under this limiter rpm the scale and the LEDs are hidden (no engine data).
+/// Under this limiter rpm the tach and the LEDs are hidden (no engine data).
 const MIN_LIMITER_RPM: f32 = 500.0;
-/// The scale is drawn up to this limiter at most (rpm): the highest a road or race engine in
-/// the game reaches, with room; a hostile or broken packet's limiter never makes the scale
-/// draw thousands of dots.
-const MAX_SCALE_RPM: f32 = 25_000.0;
-
-/// Numerals of the rev scale (thousands).
-const NUMERALS: [&str; 26] = [
-    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
-    "21", "22", "23", "24", "25",
-];
 
 /// The dash's own palette: AMG red, the real screen's ice blue and yellow, and the F1 shift blue.
 #[must_use]
@@ -457,10 +483,100 @@ fn at_level(color: Color, level: f32) -> Color {
     }
 }
 
-/// The x of `rpm` on the rev scale for a limiter of `max_rpm`.
-fn scale_x(rpm: f32, max_rpm: f32) -> f32 {
-    let t = (rpm / max_rpm.max(1.0)).clamp(0.0, 1.0);
-    SCALE_X0 + (SCALE_X1 - SCALE_X0) * t
+/// `color` set to `luma` relative luminance inside its own hue: dimmed by its light when it is
+/// brighter, else lifted in OKLCH lightness with its hue kept (chroma only as far as the gamut
+/// needs), never mixed towards white.
+fn in_hue(color: Color, luma: f32) -> Color {
+    let l = color.luminance();
+    if l >= luma || l <= 1e-6 {
+        return at_level(color, luma);
+    }
+    let base = color.to_oklch();
+    let (mut lo, mut hi) = (base.l, 1.0_f32);
+    let mut best = color;
+    for _ in 0..18 {
+        let mid = (lo + hi) * 0.5;
+        let c = Color::from_oklch(Oklch::new(mid, base.c, base.h)).with_alpha(color.a);
+        if c.luminance() < luma {
+            lo = mid;
+        } else {
+            hi = mid;
+            best = c;
+        }
+    }
+    best
+}
+
+/// The four stage colours of the row (`go`, `caution`, `warning`, `shift`), each at its
+/// [`LED_LUMA`] inside its own hue.
+fn stage_inks(pal: &Palette) -> [Color; 4] {
+    [
+        in_hue(pal.roles.go, LED_LUMA[0]),
+        in_hue(pal.roles.caution, LED_LUMA[1]),
+        in_hue(pal.roles.warning, LED_LUMA[2]),
+        in_hue(pal.shift, LED_LUMA[3]),
+    ]
+}
+
+/// The point at distance `d` along the path `pts` whose running lengths are `lens`, and the
+/// index of the first point past it.
+fn point_at(pts: &[Vec2], lens: &[f32], d: f32) -> (Vec2, usize) {
+    let n = pts.len().min(lens.len());
+    if n == 0 {
+        return (Vec2::ZERO, 0);
+    }
+    let d = d.clamp(0.0, lens[n - 1]);
+    let mut i = 1;
+    while i < n - 1 && lens[i] < d {
+        i += 1;
+    }
+    let i = i.min(n - 1);
+    let span = (lens[i] - lens[i - 1]).max(1e-6);
+    let t = ((d - lens[i - 1]) / span).clamp(0.0, 1.0);
+    (pts[i - 1] + (pts[i] - pts[i - 1]) * t, i)
+}
+
+/// Writes the piece of the path from distance `d0` to `d1` into `out` and returns its point
+/// count (0 when the piece is empty).
+fn piece(pts: &[Vec2], lens: &[f32], d0: f32, d1: f32, out: &mut [Vec2; PIECE_POINTS]) -> usize {
+    if d1 - d0 < 0.5 || pts.len() < 2 {
+        return 0;
+    }
+    let (a, ia) = point_at(pts, lens, d0);
+    let (b, ib) = point_at(pts, lens, d1);
+    let mut n = 0;
+    out[n] = a;
+    n += 1;
+    for &p in &pts[ia..ib] {
+        if n < PIECE_POINTS - 1 {
+            out[n] = p;
+            n += 1;
+        }
+    }
+    out[n] = b;
+    n + 1
+}
+
+/// Strokes `pts` in pieces of [`CHUNK`] points (sharing their ends), with a glow under each
+/// when `glow` is given.
+fn stroke_path(p: &mut Painter<'_>, pts: &[Vec2], width: f32, color: Color, glow: Option<Glow>) {
+    if pts.len() < 2 {
+        return;
+    }
+    let mut start = 0;
+    while start + 1 < pts.len() {
+        let end = (start + CHUNK).min(pts.len());
+        let shape = Shape::Polyline {
+            points: &pts[start..end],
+            width,
+            closed: false,
+        };
+        if let Some(glow) = glow {
+            p.glow(&shape, color, glow);
+        }
+        p.fill(&shape, color);
+        start = end - 1;
+    }
 }
 
 /// A line with its soft glow under it.
@@ -505,29 +621,19 @@ fn lifted(color: Color, ink: Color, luma: f32) -> Color {
     color.lerp(ink.with_alpha(color.a), t)
 }
 
-/// `color` lifted to at least [`LED_MIN_LUMA`], so the green, red and blue stages are equally
-/// bright and each stands 3:1 over an unlit lens.
-fn led_ink(color: Color, ink: Color) -> Color {
-    lifted(color, ink, LED_MIN_LUMA)
-}
-
 /// The point at `angle` degrees on a circle of `r` round `at`.
 fn polar(at: Vec2, r: f32, angle_deg: f32) -> Vec2 {
     Vec2::polar(at, r, deg(angle_deg))
 }
 
-/// The numeral step of the scale (rpm): every 1000, every 2000 above 16,000.
-fn numeral_step(max_rpm: f32) -> u32 {
-    if max_rpm > 16_000.0 {
-        2000
-    } else {
-        1000
-    }
-}
-
-/// Where the red zone starts: the thousand at or below the shift point.
-fn red_zone_start(shift_rpm: f32) -> f32 {
-    (shift_rpm / 1000.0).floor() * 1000.0
+/// The shift point the row and the tach use for a car whose limiter is `max_rpm`: the car's
+/// shift point, held under the limiter's latch, so the limiter always implies the shift at any
+/// OSD shift point (rev-limiter spec S1 and RL6, 1.00 included).
+#[must_use]
+pub fn shift_point(shift_rpm: f32, max_rpm: f32) -> f32 {
+    let cap = max_rpm.max(0.0) * LIMIT_ON - 1.0;
+    let shift = if shift_rpm.is_finite() { shift_rpm } else { cap };
+    shift.min(cap).max(0.0)
 }
 
 /// The rpm at which LED `i` (0..12) lights: spread evenly from the first rev stage to the shift
@@ -576,8 +682,15 @@ struct Leds {
     lit: usize,
     /// At or over the shift point: all twelve lit in the shift colour.
     over: bool,
+    /// Seconds the shift state has been on.
+    over_for: f32,
     /// At the limiter: the row strobes (or breathes).
     limit: bool,
+    /// Seconds on the limiter (the gear's pulse starts after 0.5 s).
+    held: f32,
+    /// The stage colours and the palette they were made for.
+    inks: [Color; 4],
+    inks_for: Option<Palette>,
     clock: StrobeClock,
     strobe_on: bool,
     breath: f32,
@@ -595,7 +708,11 @@ impl Leds {
         Self {
             lit: 0,
             over: false,
+            over_for: 0.0,
             limit: false,
+            held: 0.0,
+            inks: [Color::TRANSPARENT; 4],
+            inks_for: None,
             clock: StrobeClock::default(),
             strobe_on: false,
             breath: 1.0,
@@ -660,7 +777,7 @@ impl Leds {
         self.shown = sig.max_rpm >= MIN_LIMITER_RPM;
         self.calm = calm;
         self.ignite(sig, dt);
-        let shift = sig.shift_rpm.max(1.0);
+        let shift = shift_point(sig.shift_rpm, sig.max_rpm).max(1.0);
         let up = (0..LEDS).filter(|&i| sig.rpm >= led_threshold(i, shift, first)).count();
         let down = (0..LEDS)
             .filter(|&i| sig.rpm >= led_threshold(i, shift, first) - LED_HYST_RPM)
@@ -675,21 +792,33 @@ impl Leds {
         } else if down < self.lit {
             self.lit = down;
         }
-        // The shift state has the same off-hysteresis, so rpm hovering at the shift point never
-        // toggles the row's colour; an upshift ends it at once.
+        // The limiter is a latch on the raw rpm (S1): in at 98.5% of the maximum, out under
+        // 97.5%, so its bounce never toggles it. Time past the shift point never brings it.
+        let max = sig.max_rpm.max(0.0);
+        self.limit = self.shown
+            && !settling
+            && if self.limit {
+                sig.rpm >= max * LIMIT_OFF
+            } else {
+                sig.rpm >= max * LIMIT_ON
+            };
+        // The shift state has the same off-hysteresis as the lenses, so rpm hovering at the shift
+        // point never toggles the row's colour; once on it shows for at least the dwell; the
+        // limiter implies it; an upshift ends it at once.
+        let was = self.over;
         self.over = self.shown
             && !settling
-            && if self.over {
-                sig.rpm >= shift - LED_HYST_RPM
-            } else {
-                sig.rpm >= shift
-            };
+            && (self.limit
+                || if was {
+                    sig.rpm >= shift - LED_HYST_RPM || self.over_for < SHIFT_DWELL_S
+                } else {
+                    sig.rpm >= shift
+                });
+        self.over_for = if self.over && was { self.over_for + dt } else { 0.0 };
         if self.over {
             self.lit = LEDS;
         }
-        // The strobe starts at the limiter and holds for as long as the row is in its shift
-        // state, so the limiter's rpm bounce never toggles it.
-        self.limit = self.over && (self.limit || sig.rpm >= sig.max_rpm * LIMITER_SHARE);
+        self.held = if self.limit { self.held + dt } else { 0.0 };
         self.clock.update(self.limit, dt);
         if !self.limit {
             self.strobe_on = true;
@@ -703,20 +832,35 @@ impl Leds {
         }
     }
 
-    /// LED `i`'s colour, or `None` when it is dark (unlit or strobed off).
+    /// Makes the stage colours for `pal` once (the cluster calls it when the palette changes).
+    fn tint(&mut self, pal: &Palette) {
+        if self.inks_for != Some(*pal) {
+            self.inks = stage_inks(pal);
+            self.inks_for = Some(*pal);
+        }
+    }
+
+    /// The four stage colours for `pal`: the cached ones when they were made for it.
+    fn inks(&self, pal: &Palette) -> [Color; 4] {
+        if self.inks_for == Some(*pal) {
+            self.inks
+        } else {
+            stage_inks(pal)
+        }
+    }
+
+    /// LED `i`'s colour, or `None` when it is dark (unlit or strobed off). Below the shift point
+    /// the twelve are four `go`, four `caution` and four `warning`: none takes the shift colour
+    /// before the shift point.
     fn color_of(&self, i: usize, pal: &Palette) -> Option<Color> {
         if !self.shown || i >= LEDS {
             return None;
         }
-        let ink = pal.roles.ink;
+        let inks = self.inks(pal);
         if self.over {
-            return self.strobe_on.then(|| led_ink(pal.shift, ink).intensity(self.breath));
+            return self.strobe_on.then(|| inks[3].intensity(self.breath));
         }
-        let stage = match i / LED_GROUP {
-            0 => led_ink(pal.roles.go, ink),
-            1 => led_ink(pal.roles.warning, ink),
-            _ => led_ink(pal.shift, ink),
-        };
+        let stage = inks[(i / LED_GROUP).min(2)];
         if i < self.lit {
             return Some(stage);
         }
@@ -728,12 +872,122 @@ impl Leds {
     /// its halo stays lit, so nothing taller than the lens flashes faster than 3 Hz (the tokens'
     /// strip height) and the row never drops to black between two flashes.
     fn ember(&self, pal: &Palette) -> Option<Color> {
-        (self.shown && self.over && !self.strobe_on).then(|| led_ink(pal.shift, pal.roles.ink))
+        (self.shown && self.over && !self.strobe_on).then(|| self.inks(pal)[3])
     }
 
     fn animating(&self) -> bool {
         self.limit || self.sweep.is_some()
     }
+}
+
+/// The tach (v7, "A: road is tach"): the two paths (left, right), corner first, with their
+/// running lengths, and this frame's pieces of each: the idle stretch, the live fill and the red
+/// zone, and the notches at the LED thresholds. All fixed-size: nothing is allocated per frame.
+#[derive(Debug, Clone, PartialEq)]
+struct Tach {
+    path: [[Vec2; TACH_POINTS]; 2],
+    lens: [[f32; TACH_POINTS]; 2],
+    idle: [[Vec2; PIECE_POINTS]; 2],
+    idle_n: [usize; 2],
+    fill: [[Vec2; PIECE_POINTS]; 2],
+    fill_n: [usize; 2],
+    zone: [[Vec2; PIECE_POINTS]; 2],
+    zone_n: [usize; 2],
+    /// Each a short cut across its path.
+    notches: [[(Vec2, Vec2); LEDS]; 2],
+}
+
+impl Tach {
+    /// The paths unbent, with no fill.
+    fn new() -> Self {
+        let mut t = Self {
+            path: [[Vec2::ZERO; TACH_POINTS]; 2],
+            lens: [[0.0; TACH_POINTS]; 2],
+            idle: [[Vec2::ZERO; PIECE_POINTS]; 2],
+            idle_n: [0; 2],
+            fill: [[Vec2::ZERO; PIECE_POINTS]; 2],
+            fill_n: [0; 2],
+            zone: [[Vec2::ZERO; PIECE_POINTS]; 2],
+            zone_n: [0; 2],
+            notches: [[(Vec2::ZERO, Vec2::ZERO); LEDS]; 2],
+        };
+        t.build(0.0);
+        t
+    }
+
+    /// The tach's two paths for a lateral-G bend of `bend` px: each road edge from its lower
+    /// corner to the junction (its control points move by [`BEND_CTRL`] of the bend; the corner
+    /// and the junction stay put), then the arch round the gear up to the apex.
+    fn build(&mut self, bend: f32) {
+        for (edge, side) in [(0, 1.0_f32), (1, -1.0)] {
+            let c = |k: usize, shift: f32| vec2(side * ROAD[k].x + shift, ROAD[k].y);
+            let (p0, p1, p2, p3) = (c(0, 0.0), c(1, bend * BEND_CTRL.0), c(2, bend * BEND_CTRL.1), c(3, 0.0));
+            let path = &mut self.path[edge];
+            for (k, pt) in path.iter_mut().take(ROAD_POINTS).enumerate() {
+                // Corner first: t runs from the corner (1) to the junction (0).
+                let t = 1.0 - k as f32 / (ROAD_POINTS - 1) as f32;
+                let u = 1.0 - t;
+                *pt = p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t);
+            }
+            let a0 = (p0.y - GEAR_AT.y).atan2(p0.x - GEAR_AT.x);
+            let mut da = -0.5 * PI - a0;
+            while da > PI {
+                da -= 2.0 * PI;
+            }
+            while da <= -PI {
+                da += 2.0 * PI;
+            }
+            for j in 1..=ARCH_POINTS {
+                let a = a0 + da * j as f32 / ARCH_POINTS as f32;
+                path[ROAD_POINTS - 1 + j] = vec2(GEAR_AT.x + ARCH_R * a.cos(), GEAR_AT.y + ARCH_R * a.sin());
+            }
+            let lens = &mut self.lens[edge];
+            lens[0] = 0.0;
+            for k in 1..TACH_POINTS {
+                lens[k] = lens[k - 1] + (path[k] - path[k - 1]).length();
+            }
+        }
+    }
+
+    /// The tach's pieces and notches for this frame: the idle stretch, the live fill to `rpm`,
+    /// the red zone from the shift point to the apex, and a notch at each LED threshold.
+    fn fill_to(&mut self, sig: &Signals, rpm: f32, first: f32) {
+        let max = sig.max_rpm.max(1.0);
+        let shift = shift_point(sig.shift_rpm, sig.max_rpm);
+        let share = |r: f32| (r / max).clamp(0.0, 1.0);
+        for edge in 0..2 {
+            let pts = &self.path[edge];
+            let lens = &self.lens[edge];
+            let total = lens[TACH_POINTS - 1];
+            let idle = share(sig.idle_rpm.min(rpm)) * total;
+            let fill = share(rpm) * total;
+            self.idle_n[edge] = piece(pts, lens, 0.0, idle, &mut self.idle[edge]);
+            self.fill_n[edge] = piece(pts, lens, idle, fill, &mut self.fill[edge]);
+            self.zone_n[edge] = piece(pts, lens, share(shift) * total, total, &mut self.zone[edge]);
+            for (i, notch) in self.notches[edge].iter_mut().enumerate() {
+                let d = share(led_threshold(i, shift, first)) * total;
+                let (at, k) = point_at(pts, lens, d);
+                let k = k.clamp(1, TACH_POINTS - 1);
+                let along = (pts[k] - pts[k - 1]).normalize_or_zero();
+                let across = vec2(-along.y, along.x) * (NOTCH_LEN * 0.5);
+                *notch = (at - across, at + across);
+            }
+        }
+    }
+
+    /// The x of road edge `edge` (0 left, 1 right) at height `y`.
+    fn road_x(&self, edge: usize, y: f32) -> f32 {
+        let road = &self.path[edge.min(1)][..ROAD_POINTS];
+        for w in road.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if (b.y..=a.y).contains(&y) {
+                let t = (a.y - y) / (a.y - b.y).max(1e-6);
+                return a.x + (b.x - a.x) * t;
+            }
+        }
+        road[ROAD_POINTS - 1].x
+    }
+
 }
 
 /// The 0–100 km/h (or 0–60 mph) timer.
@@ -907,7 +1161,7 @@ pub struct AmgOneF1 {
     light_moving: bool,
     bend: Spring,
     rung_phase: f32,
-    road: [[Vec2; ROAD_POINTS]; 2],
+    tach: Tach,
     crest: [Vec2; CREST_POINTS],
     under: [Vec2; CREST_POINTS + 2],
     power: PowerRing,
@@ -1011,7 +1265,7 @@ impl AmgOneF1 {
             light_moving: false,
             bend: Spring::new(t.springs.default, 0.0),
             rung_phase: 0.0,
-            road: [[Vec2::ZERO; ROAD_POINTS]; 2],
+            tach: Tach::new(),
             crest: [Vec2::ZERO; CREST_POINTS],
             under: [Vec2::ZERO; CREST_POINTS + 2],
             power: PowerRing::new(t),
@@ -1032,26 +1286,8 @@ impl AmgOneF1 {
             car: i32::MIN,
             since_shift: SHIFT_SETTLE_S,
         };
-        s.build_road(0.0);
         s.build_crest();
         s
-    }
-
-    /// The red road edges for a far-end shift of `bend` px: the start moves the whole shift, the
-    /// controls 60% and 20% of it, the lower corner stays put.
-    fn build_road(&mut self, bend: f32) {
-        for (edge, side) in [(0, 1.0_f32), (1, -1.0)] {
-            let c = |k: usize, shift: f32| vec2(side * ROAD[k].x + shift, ROAD[k].y);
-            let (mut p0, p1, p2, p3) = (c(0, bend), c(1, bend * 0.6), c(2, bend * 0.2), c(3, 0.0));
-            if p0.x.abs() < ROAD_TIP_MIN_X {
-                p0.x = ROAD_TIP_MIN_X.copysign(side * ROAD[0].x);
-            }
-            for (k, pt) in self.road[edge].iter_mut().enumerate() {
-                let t = k as f32 / (ROAD_POINTS - 1) as f32;
-                let u = 1.0 - t;
-                *pt = p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t);
-            }
-        }
     }
 
     /// The crest (a quadratic through its ends, rising to the middle) and the band under it.
@@ -1179,37 +1415,22 @@ impl AmgOneF1 {
             let start = VP + (end - VP) * FAN_START;
             p.fill(&Shape::line(start, vec2(x * FAN_FOOT, FAN_END_Y), 1.4), fan);
         }
-        let bend = self.bend.value();
         for i in 0..RUNGS {
             let u = ((i as f32 + self.rung_phase) / RUNGS as f32).fract();
             let y = RUNG_FAR_Y + (RUNG_NEAR_Y - RUNG_FAR_Y) * u * u;
-            let hw = RUNG_HW0 + (y - ROAD[0].y) * RUNG_HW_SLOPE;
-            let shift = bend * (1.0 - u) * (1.0 - u);
+            // The rung ends just inside the road edges at its height (they bend, so it does).
+            let left = self.tach.road_x(0, y) + RUNG_MARGIN;
+            let right = self.tach.road_x(1, y) - RUNG_MARGIN;
+            if right - left < 2.0 * RUNG_MARGIN {
+                continue;
+            }
             p.fill(
-                &Shape::line(vec2(-hw + shift, y), vec2(hw + shift, y), 1.0 + 0.6 * u),
+                &Shape::line(vec2(left, y), vec2(right, y), 1.0 + 0.6 * u),
                 at_level(teal, RUNG_LEVEL * (0.25 + 0.75 * u) * ((1.0 - u) / RUNG_FADE).min(1.0)),
             );
         }
-        // The thick red road edges with their wide glow.
-        let red = at_level(pal.primary, ROAD_LEVEL);
-        // The edges fade in beside the gear, so their tops never end blunt.
-        let road_paint = Gradient::linear(vec2(0.0, ROAD[0].y), vec2(0.0, ROAD[3].y))
-            .stop(0.0, red.with_alpha(0.0))
-            .stop(0.22, red)
-            .stop(1.0, red);
-        for edge in &self.road {
-            for part in [&edge[..=ROAD_POINTS / 2], &edge[ROAD_POINTS / 2..]] {
-                let shape = Shape::Polyline {
-                    points: part,
-                    width: ROAD_W,
-                    closed: false,
-                };
-                p.glow(&shape, road_paint, ROAD_GLOW);
-                p.fill(&shape, road_paint);
-            }
-        }
         // The crest, between the ice blue and the floor's teal.
-        let crest_ink = at_level(ice.lerp(teal, 0.5), RAIL_LEVEL);
+        let crest_ink = at_level(ice.lerp(teal, 0.5), CREST_LEVEL);
         for part in [&self.crest[..=CREST_POINTS / 2], &self.crest[CREST_POINTS / 2..]] {
             let crest = Shape::Polyline {
                 points: part,
@@ -1220,77 +1441,39 @@ impl AmgOneF1 {
         }
     }
 
-    fn draw_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The tach: both paths' dark track, the red zone, the idle stretch, the live fill with its
+    /// hot core (its glow widens at the shift point), the notches, the limiter's mark at the
+    /// apex, and READY or OFF.
+    fn draw_tach(&self, p: &mut Painter<'_>, pal: &Palette) {
         let sig = &self.sig;
-        if sig.max_rpm < MIN_LIMITER_RPM {
-            return;
-        }
-        let max = sig.max_rpm.min(MAX_SCALE_RPM);
-        let zone = red_zone_start(sig.shift_rpm).min(max);
-        let zx = scale_x(zone, max);
-        let red = at_level(pal.primary, BLOCK_LEVEL);
-        let end = SCALE_X1 + BLOCK_TAIL;
-        // The thin ice rail, then the amber fill from the left (live), then the red block.
-        let rail = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(end, RAIL_Y), RAIL_W);
-        glow_line(p, &rail, at_level(pal.secondary, RAIL_LEVEL));
-        let rpm = self.rev.value().clamp(0.0, max);
-        if rpm > 1.0 {
-            // To idle the fill never changes while the engine turns: it stays at the static
-            // level. Above idle it is live, at the accent's full light.
-            let idle = sig.idle_rpm.clamp(0.0, rpm);
-            let xi = scale_x(idle, max);
-            if xi > SCALE_X0 {
-                let base = Shape::line(vec2(SCALE_X0, RAIL_Y), vec2(xi, RAIL_Y), FILL_W);
-                p.fill(&base, at_level(pal.accent, PRINT_LEVEL));
-            }
-            let xr = scale_x(rpm, max);
-            if xr > xi {
-                let fill = Shape::line(vec2(xi, RAIL_Y), vec2(xr, RAIL_Y), FILL_W);
-                p.glow(&fill, pal.accent, FILL_GLOW);
-                p.fill(&fill, pal.accent);
-            }
-        }
-        let block = Shape::line(vec2(zx, RAIL_Y), vec2(end, RAIL_Y), BLOCK_W);
-        glow_line(p, &block, red);
-        // The limiter's mark: the fill reads against a known end.
-        p.fill(
-            &Shape::line(
-                vec2(SCALE_X1, RAIL_Y - LIMIT_MARK),
-                vec2(SCALE_X1, RAIL_Y + LIMIT_MARK),
-                2.5,
-            ),
-            at_level(pal.roles.ink, PRINT_LEVEL),
-        );
-        // White dots up to the zone, and the italic numerals (red in the zone).
-        let dot = at_level(pal.roles.ink, DOT_LEVEL);
-        let step = numeral_step(max);
-        let base = TextStyle::new(self.faces.figures, NUMERAL_CAP).align(Align::Center, VAlign::CapMiddle);
-        let mut r = 500.0_f32;
-        while r <= max + 0.5 {
-            let x = scale_x(r, max);
-            let major = (r as u32).is_multiple_of(1000);
-            if r < zone {
-                p.fill(
-                    &Shape::circle(vec2(x, RAIL_Y), if major { DOT_MAJOR } else { DOT_MINOR }),
-                    dot,
-                );
-            }
-            if (r as u32).is_multiple_of(step) {
-                let n = (r / 1000.0).round() as usize;
-                if let Some(text) = NUMERALS.get(n) {
-                    let ink = if r >= zone {
-                        red
-                    } else {
-                        at_level(pal.roles.ink, PRINT_LEVEL)
-                    };
-                    let style = TextStyle {
-                        slant: SCALE_SLANT,
-                        ..base.paint(ink)
-                    };
-                    p.text(vec2(x, NUMERAL_Y), text, &style);
+        if sig.max_rpm >= MIN_LIMITER_RPM {
+            let track = at_level(pal.primary, TRACK_LEVEL);
+            let zone = at_level(pal.primary, ZONE_LEVEL);
+            let idle = at_level(pal.primary, IDLE_LEVEL);
+            let red = pal.primary;
+            let core = in_hue(pal.primary, CORE_LUMA);
+            let glow = if self.leds.over { FILL_GLOW_SHIFT } else { FILL_GLOW };
+            for edge in 0..2 {
+                let t = &self.tach;
+                stroke_path(p, &t.path[edge], ROAD_W, track, None);
+                stroke_path(p, &t.zone[edge][..t.zone_n[edge]], ROAD_W, zone, None);
+                stroke_path(p, &t.idle[edge][..t.idle_n[edge]], ROAD_W, idle, Some(LINE_GLOW));
+                let fill = &t.fill[edge][..t.fill_n[edge]];
+                stroke_path(p, fill, ROAD_W, red, Some(glow));
+                stroke_path(p, fill, CORE_W, core, None);
+                for &(a, b) in &t.notches[edge] {
+                    p.fill(&Shape::line(a, b, NOTCH_W), pal.roles.oled_black);
                 }
             }
-            r += 500.0;
+            // The limiter's mark across the apex, where the two fills meet.
+            p.fill(
+                &Shape::line(
+                    vec2(APEX.x, APEX.y - LIMIT_MARK),
+                    vec2(APEX.x, APEX.y + LIMIT_MARK),
+                    2.5,
+                ),
+                at_level(pal.roles.ink, PRINT_LEVEL),
+            );
         }
         // READY in green while the engine turns, else OFF.
         let (state, ink) = if sig.rpm > 1.0 {
@@ -1299,16 +1482,23 @@ impl AmgOneF1 {
             ("OFF", at_level(pal.roles.ink_label, PRINT_LEVEL))
         };
         let style = TextStyle {
-            slant: SCALE_SLANT,
+            slant: STATE_SLANT,
             ..TextStyle::new(self.faces.figures, STATE_CAP)
                 .paint(ink)
                 .align(Align::Left, VAlign::CapMiddle)
         };
-        p.text(vec2(STATE_X, NUMERAL_Y), state, &style);
+        p.text(STATE_AT, state, &style);
     }
 
     fn draw_gear(&self, p: &mut Painter<'_>, pal: &Palette) {
         let ice = at_level(pal.secondary, ARC_LEVEL);
+        // At the shift point the bracket arcs take the shift colour, steady: the cue lands at the
+        // gear (RL20), from the same state as the row and on the same frame.
+        let arc_ink = if self.leds.over && self.leds.shown {
+            self.leds.inks(pal)[3]
+        } else {
+            ice
+        };
         for start in [180.0 - BRACKET_SWEEP_DEG * 0.5, -BRACKET_SWEEP_DEG * 0.5] {
             let arc = Shape::arc(
                 GEAR_AT,
@@ -1318,7 +1508,7 @@ impl AmgOneF1 {
                 deg(BRACKET_SWEEP_DEG),
                 Cap::Round,
             );
-            glow_line(p, &arc, ice);
+            glow_line(p, &arc, arc_ink);
         }
         let gear = self.gear.gear();
         let (prev, next) = neighbours(gear);
@@ -1363,11 +1553,13 @@ impl AmgOneF1 {
                 .align(Align::Center, VAlign::CapMiddle);
             p.text(at, label, &style);
         }
+        // On the limiter the gear takes part: after 0.5 s it pulses at 2 Hz, 25% deep (S4, RL20).
         let ink = if gear == Gear::Reverse {
             pal.roles.warning
         } else {
             self.gear.color(pal)
-        };
+        }
+        .intensity(1.0 - GEAR_PULSE_DEPTH * self.gear.pulse());
         let cap = if matches!(gear, Gear::Forward(n) if n >= 10) {
             GEAR_CAP_WIDE
         } else {
@@ -1672,7 +1864,9 @@ impl Cluster for AmgOneF1 {
         if snap {
             self.gear.snap(sig.gear);
         } else {
-            self.gear.update(sig.gear, 0.0, dt);
+            // The time on the limiter drives the gear's pulse; a gear change drops it at once.
+            let held = if gear_changed { 0.0 } else { self.leds.held };
+            self.gear.update(sig.gear, held, dt);
         }
         self.since_shift = if gear_changed && !snap {
             0.0
@@ -1684,6 +1878,7 @@ impl Cluster for AmgOneF1 {
         if snap {
             self.leds.rest();
         }
+        self.leds.tint(&self.palette);
         self.leds.update(&sig, self.palette.stages[0], dt, self.calm, settling);
 
         // The rev fill on the ribbon spring with feed-forward (exact while settling).
@@ -1705,7 +1900,7 @@ impl Cluster for AmgOneF1 {
         }
         self.rung_phase = (self.rung_phase + sig.speed_ms.max(0.0) * dt / RUNG_M).rem_euclid(1.0);
         let bend = self.bend.value();
-        self.build_road(bend);
+        self.tach.build(bend);
 
         // Power, torque, boost, rpm.
         let watts = input.telemetry.power_watts;
@@ -1754,6 +1949,8 @@ impl Cluster for AmgOneF1 {
         self.light.update(sig.g_lat, dt);
         self.light_moving = (self.light.angle() - before).abs() > 1e-4;
         self.sig = sig;
+        let fill_rpm = self.rev.value().clamp(0.0, sig.max_rpm.max(0.0));
+        self.tach.fill_to(&sig, fill_rpm, self.palette.stages[0]);
     }
 
     fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
@@ -1767,7 +1964,7 @@ impl Cluster for AmgOneF1 {
             p.scoped(|p| {
                 p.clip(SCREEN, SCREEN_R);
                 self.draw_floor(p, &pal);
-                self.draw_scale(p, &pal);
+                self.draw_tach(p, &pal);
                 self.draw_stack(p, &pal);
                 self.draw_ring(p, &pal);
                 self.draw_pedals(p, &pal);
@@ -1837,8 +2034,9 @@ mod tests {
             false,
         );
         assert_eq!(l.lit, 6);
-        assert_eq!(l.color_of(0, &pal), Some(led_ink(pal.roles.go, pal.roles.ink)));
-        assert_eq!(l.color_of(4, &pal), Some(led_ink(pal.roles.warning, pal.roles.ink)));
+        let inks = stage_inks(&pal);
+        assert_eq!(l.color_of(0, &pal), Some(inks[0]));
+        assert_eq!(l.color_of(4, &pal), Some(inks[1]));
         assert_eq!(l.color_of(6, &pal), None, "dark beyond the fill");
         // 60 rpm under LED 6's threshold: held by the 120 rpm off-hysteresis.
         l.update(
@@ -1871,7 +2069,7 @@ mod tests {
     #[test]
     fn at_the_shift_point_all_twelve_are_steady_and_the_strobe_waits_for_the_limiter() {
         let pal = factory_palette(&Tokens::default());
-        let shift_ink = Some(led_ink(pal.shift, pal.roles.ink));
+        let shift_ink = Some(stage_inks(&pal)[3]);
         let dt = 1.0 / 60.0;
         let mut l = Leds::new();
         // 10,700 rpm: over the shift point (10,670), under the limiter (10,890).
@@ -1890,7 +2088,7 @@ mod tests {
             l.update(&signals(10_900.0, 11_000.0), 0.75, dt, false, false);
         }
         assert_eq!(l.color_of(0, &pal), None);
-        // The limiter's bounce (under 99%, still over the shift point) never ends the strobe.
+        // The limiter's bounce (under 98.5%, over 97.5%) never ends the strobe.
         l.update(&signals(10_800.0, 11_000.0), 0.75, dt, false, false);
         assert!(l.limit);
         // Off the shift state the strobe ends, and the next visit to the shift point is steady.
@@ -1908,11 +2106,7 @@ mod tests {
         l.update(&signals(10_900.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
         assert!(l.over && l.limit);
         for i in 0..LEDS {
-            assert_eq!(
-                l.color_of(i, &pal),
-                Some(led_ink(pal.shift, pal.roles.ink)),
-                "LED {i} lit on the first frame"
-            );
+            assert_eq!(l.color_of(i, &pal), Some(stage_inks(&pal)[3]), "LED {i} lit on the first frame");
         }
         // 10 Hz at 50%: dark after 3 frames at 60 Hz.
         for _ in 0..3 {
@@ -1920,7 +2114,7 @@ mod tests {
         }
         assert_eq!(l.color_of(0, &pal), None);
         // The lens is dark, its halo is not: only the lens blinks.
-        assert_eq!(l.ember(&pal), Some(led_ink(pal.shift, pal.roles.ink)));
+        assert_eq!(l.ember(&pal), Some(stage_inks(&pal)[3]));
     }
 
     #[test]
@@ -2000,7 +2194,7 @@ mod tests {
         for _ in 0..8 {
             tick(&mut l, 1280.0, false);
         }
-        assert_eq!(l.color_of(0, &pal), Some(led_ink(pal.roles.go, pal.roles.ink)));
+        assert_eq!(l.color_of(0, &pal), Some(stage_inks(&pal)[0]));
         assert_eq!(l.color_of(LEDS - 1, &pal), None, "the last lens is still dark");
     }
 
@@ -2093,14 +2287,64 @@ mod tests {
     }
 
     #[test]
-    fn the_scale_is_numbered_from_the_cars_own_maximum() {
-        assert_eq!(numeral_step(11_000.0), 1000);
-        assert_eq!(numeral_step(18_000.0), 2000);
-        assert!((scale_x(11_000.0, 11_000.0) - SCALE_X1).abs() < 1e-3);
-        assert!((scale_x(3000.0, 6000.0) - (SCALE_X0 + SCALE_X1) * 0.5).abs() < 1e-3);
-        assert_eq!(red_zone_start(10_670.0), 10_000.0);
-        assert_eq!(scale_x(5000.0, 0.0), SCALE_X1, "a zero limiter never divides by zero");
-        const _: () = assert!(MAX_SCALE_RPM / 500.0 < 60.0, "the dot loop stays short at the clamp");
+    fn the_tach_runs_from_the_corners_up_the_arch_to_the_apex() {
+        let tach = Tach::new();
+        for edge in 0..2 {
+            let pts = &tach.path[edge];
+            let lens = &tach.lens[edge];
+            assert!((pts[0] - vec2(ROAD[3].x * if edge == 0 { 1.0 } else { -1.0 }, ROAD[3].y)).length() < 1e-3);
+            assert!((pts[ROAD_POINTS - 1].x.abs() - ROAD[0].x.abs()).abs() < 1e-3, "the junction");
+            assert!((pts[TACH_POINTS - 1] - APEX).length() < 1e-2, "the apex");
+            assert!(lens.windows(2).all(|w| w[1] > w[0]), "the path only moves on");
+            // The arch keeps its distance from the gear: clear of the bracket arcs.
+            for p in &pts[ROAD_POINTS..] {
+                assert!(((*p - GEAR_AT).length() - ARCH_R).abs() < 0.05);
+            }
+        }
+        assert!((tach.lens[0][TACH_POINTS - 1] - tach.lens[1][TACH_POINTS - 1]).abs() < 1e-2, "mirrored");
+    }
+
+    #[test]
+    fn the_fill_meets_at_the_apex_only_at_the_limiter_and_the_notches_follow_the_leds() {
+        let mut c = Tach::new();
+        let sig = Signals {
+            idle_rpm: 900.0,
+            ..signals(0.0, 8_700.0)
+        };
+        let total = c.lens[0][TACH_POINTS - 1];
+        let reach = |c: &Tach, edge: usize| {
+            let n = c.fill_n[edge];
+            if n == 0 {
+                c.idle[edge][c.idle_n[edge].max(1) - 1]
+            } else {
+                c.fill[edge][n - 1]
+            }
+        };
+        c.fill_to(&sig, 8_700.0, 0.75);
+        assert!((reach(&c, 0) - APEX).length() < 0.5 && (reach(&c, 1) - APEX).length() < 0.5);
+        c.fill_to(&sig, 4_350.0, 0.75);
+        let half = point_at(&c.path[0], &c.lens[0], total * 0.5).0;
+        assert!((reach(&c, 0) - half).length() < 0.5, "half the revs, half the path");
+        // Idle and below: no live fill, the static stretch only.
+        c.fill_to(&sig, 900.0, 0.75);
+        assert_eq!(c.fill_n, [0, 0]);
+        assert!(c.idle_n[0] >= 2);
+        // The notches sit in LED order along the path, inside the red zone's start.
+        let shift = shift_point(sig.shift_rpm, sig.max_rpm);
+        let zone_start = c.zone[0][0];
+        let d = |p: Vec2| {
+            (0..TACH_POINTS - 1)
+                .map(|k| (c.path[0][k], c.lens[0][k]))
+                .min_by(|a, b| (a.0 - p).length().total_cmp(&(b.0 - p).length()))
+                .map_or(0.0, |(_, l)| l)
+        };
+        let mids: Vec<f32> = c.notches[0].iter().map(|&(a, b)| d((a + b) * 0.5)).collect();
+        assert!(mids.windows(2).all(|w| w[1] >= w[0]), "{mids:?}");
+        assert!(d(zone_start) + 30.0 >= mids[LEDS - 1], "the last notch is at the zone's start");
+        assert!(shift < 8_700.0 * LIMIT_ON);
+        // A car with no limiter draws nothing and never divides by zero.
+        c.fill_to(&signals(3_000.0, 0.0), 3_000.0, 0.75);
+        assert!(c.fill[0][..c.fill_n[0]].iter().all(|p| p.x.is_finite() && p.y.is_finite()));
     }
 
     #[test]
@@ -2191,15 +2435,14 @@ mod tests {
     }
 
     #[test]
-    fn extreme_engines_keep_ordered_thresholds_and_a_short_scale() {
-        // A diesel, a road car, the ONE, a V12 race engine, a hostile limiter.
-        for max in [4_500.0_f32, 7_000.0, 11_000.0, 18_000.0, 1.0e30] {
-            let shift = max.min(MAX_SCALE_RPM) * 0.97;
+    fn extreme_engines_keep_ordered_thresholds_under_the_limiter() {
+        // A diesel, road cars, the ONE, V12 race engines, a hostile limiter (RL15, RL16).
+        for max in [4_500.0_f32, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 21_000.0, 1.0e30] {
+            let shift = shift_point(max * 0.97, max);
             let t: Vec<f32> = (0..LEDS).map(|i| led_threshold(i, shift, 0.75)).collect();
             assert!(t.windows(2).all(|w| w[0] < w[1]), "{max}");
             assert!(t[LEDS - 1] <= shift + 1e-3, "{max}");
-            let drawn = max.min(MAX_SCALE_RPM);
-            assert!(drawn / 500.0 <= 50.0, "{max}");
+            assert!(shift < max * LIMIT_ON, "{max}: the limiter implies the shift");
         }
         // An EV: idle 0, no limiter: the row and the scale are hidden.
         let mut l = Leds::new();
@@ -2234,10 +2477,19 @@ mod tests {
     }
 
     #[test]
-    fn every_lit_stage_is_as_bright_as_the_others() {
-        let pal = factory_palette(&Tokens::default());
-        for c in [pal.roles.go, pal.roles.warning, pal.shift] {
-            assert!(led_ink(c, pal.roles.ink).luminance() >= LED_MIN_LUMA - 1e-3);
+    fn the_row_never_dims_as_the_revs_rise_and_keeps_each_hue() {
+        let t = Tokens::default();
+        for pal in [factory_palette(&t), Palette::family(&t, "race-dash")] {
+            let inks = stage_inks(&pal);
+            let sources = [pal.roles.go, pal.roles.caution, pal.roles.warning, pal.shift];
+            for (k, (ink, src)) in inks.iter().zip(sources).enumerate() {
+                assert!((ink.luminance() - LED_LUMA[k]).abs() < 0.01, "stage {k}: {}", ink.luminance());
+                let (a, b) = (ink.to_oklch(), src.to_oklch());
+                assert!(Oklch::hue_distance(a.h, b.h) < 15.0, "stage {k} keeps its hue");
+            }
+            assert!(inks.windows(2).all(|w| w[1].luminance() >= w[0].luminance() - 1e-3));
+            // 3:1 over an unlit lens (the plates' darkest lens faces read about 0.035).
+            assert!((inks[0].luminance() + 0.05) / (0.035 + 0.05) >= 3.0);
         }
     }
 
@@ -2260,12 +2512,6 @@ mod tests {
             let reach = half_w.hypot(cap * 0.5);
             assert!(reach < inner, "{digits} digits at cap {cap}: {reach} against {inner}");
         }
-    }
-
-    #[test]
-    fn the_scale_has_a_numeral_for_every_step_it_can_draw() {
-        let top = (MAX_SCALE_RPM / 1000.0) as usize;
-        assert!(NUMERALS.len() > top, "numerals reach {top}");
     }
 
     #[test]
@@ -2294,8 +2540,8 @@ mod tests {
             LOGO_ZONE,
             SCREEN,
             Rect::from_points(
-                vec2(STATE_X, RAIL_Y - BLOCK_W),
-                vec2(SCALE_X1 + BLOCK_TAIL + BLOCK_W, NUMERAL_Y + NUMERAL_CAP),
+                vec2(STATE_AT.x, APEX.y - LIMIT_MARK),
+                vec2(-STATE_AT.x, STATE_AT.y + STATE_CAP),
             ),
             Rect::from_center_size(RING_AT, vec2(2.0 * ARROW_BASE, 2.0 * ARROW_BASE)),
             Rect::from_center_size(GEAR_AT, vec2(2.0 * BRACKET_R + NEIGHBOUR_BACK.x, GEAR_CAP)),
@@ -2354,19 +2600,106 @@ mod tests {
         for c in [pal.roles.ink, pal.roles.ink_label, pal.primary, pal.secondary] {
             for level in [
                 PRINT_LEVEL,
-                RAIL_LEVEL,
+                CREST_LEVEL,
                 ARC_LEVEL,
-                ROAD_LEVEL,
+                TRACK_LEVEL,
+                IDLE_LEVEL,
+                ZONE_LEVEL,
                 STRUCTURE_LEVEL,
                 FAINT_LEVEL,
                 FAN_LEVEL,
                 RUNG_LEVEL,
                 POOL_LEVEL,
-                BLOCK_LEVEL,
                 SCREEN_LEVEL,
             ] {
                 assert!(at_level(c, level).luminance() <= 0.2 + 1e-4);
             }
+        }
+    }
+
+    #[test]
+    fn the_tachs_track_is_dark() {
+        let pal = factory_palette(&Tokens::default());
+        assert!(at_level(pal.primary, TRACK_LEVEL).luminance() <= 0.02 + 1e-4);
+    }
+
+    #[test]
+    fn holding_between_the_shift_point_and_the_limiter_never_strobes() {
+        // RL7: two seconds at the shift point, under the limiter's latch.
+        let dt = 1.0 / 60.0;
+        let mut l = Leds::new();
+        for _ in 0..120 {
+            l.update(&signals(11_000.0 * 0.98, 11_000.0), 0.75, dt, false, false);
+            assert!(l.over && !l.limit && l.held == 0.0);
+        }
+        // The latch: in at 98.5%, held at 98%, out under 97.5%.
+        l.update(&signals(11_000.0 * 0.986, 11_000.0), 0.75, dt, false, false);
+        assert!(l.limit);
+        l.update(&signals(11_000.0 * 0.98, 11_000.0), 0.75, dt, false, false);
+        assert!(l.limit && l.held > 0.0);
+        l.update(&signals(11_000.0 * 0.97, 11_000.0), 0.75, dt, false, false);
+        assert!(!l.limit && l.held == 0.0);
+    }
+
+    #[test]
+    fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
+        // RL6: at OSD shift points 0.80, 0.97 and 1.00 the shift never comes after the limiter.
+        let dt = 1.0 / 60.0;
+        for osd in [0.80_f32, 0.97, 1.00] {
+            let mut l = Leds::new();
+            let mut shift_frame = None;
+            let mut limit_frame = None;
+            for frame in 0..400u32 {
+                let rpm = 11_000.0 * (0.5 + 0.5 * frame as f32 / 399.0);
+                let sig = Signals {
+                    shift_rpm: 11_000.0 * osd,
+                    ..signals(rpm, 11_000.0)
+                };
+                l.update(&sig, 0.75, dt, false, false);
+                if l.over && shift_frame.is_none() {
+                    shift_frame = Some(frame);
+                }
+                if l.limit && limit_frame.is_none() {
+                    limit_frame = Some(frame);
+                }
+                assert!(!l.limit || l.over, "osd {osd}: the limiter implies the shift");
+            }
+            let (Some(s), Some(m)) = (shift_frame, limit_frame) else {
+                panic!("osd {osd}: both states reached");
+            };
+            assert!(s <= m, "osd {osd}: shift {s}, limiter {m}");
+        }
+    }
+
+    #[test]
+    fn the_shift_state_dwells_and_an_upshift_still_ends_it() {
+        let dt = 1.0 / 60.0;
+        let shift = 11_000.0 * 0.97;
+        let mut l = Leds::new();
+        l.update(&signals(shift + 10.0, 11_000.0), 0.75, dt, false, false);
+        assert!(l.over);
+        // A one-frame dip far under the shift point: held for the dwell.
+        l.update(&signals(shift - 1_000.0, 11_000.0), 0.75, dt, false, false);
+        assert!(l.over, "held through the dwell");
+        for _ in 0..12 {
+            l.update(&signals(shift - 1_000.0, 11_000.0), 0.75, dt, false, false);
+        }
+        assert!(!l.over, "released after the dwell");
+        l.update(&signals(shift + 10.0, 11_000.0), 0.75, dt, false, false);
+        l.update(&signals(shift + 10.0, 11_000.0), 0.75, dt, false, true);
+        assert!(!l.over, "an upshift ends it at once");
+    }
+
+    #[test]
+    fn before_the_shift_point_no_lens_takes_the_shift_colour() {
+        let pal = factory_palette(&Tokens::default());
+        let shift = 11_000.0 * 0.97;
+        let mut l = Leds::new();
+        l.update(&signals(shift - 1.0, 11_000.0), 0.75, 1.0 / 60.0, false, false);
+        assert!(!l.over && l.lit == LEDS - 1);
+        let inks = stage_inks(&pal);
+        for i in 0..LEDS {
+            assert_ne!(l.color_of(i, &pal), Some(inks[3]), "LED {i}");
         }
     }
 

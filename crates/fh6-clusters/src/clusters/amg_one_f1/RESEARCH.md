@@ -397,3 +397,28 @@ The coordinator asked that TV6 be worked out with the Hypercar orchestrator. Its
 
 ### Unit factors (second review panel, 2026-12-09)
 The module's conversion constants are the units' definitions (NIST SP 811, appendix B): 745.7 W per mechanical horsepower (550 ft·lbf/s = 745.69987 W), 0.737562 lb-ft per N·m (1 lb-ft = 1.3558179 N·m), 14.5038 psi per bar (1 psi = 6.894757 kPa) and 0.44704 m/s per mph (exact: 1 mile = 1609.344 m). **Computed**, not measured.
+
+## v7 (2026-12-09): the road is the tach (a departure from the real screen, TJX's words)
+
+TJX on the v6 render's top rev rail (the part TJX boxed): "do you see the issue. the rev limiter looks so out of place. it should be built into the aesthetic instead of just dots." Of three directions (A: road is tach, B: sky arc, C: horizon rev bar), TJX picked "A: road is tach". The rev-limiter law of 2026-12-09 (`D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, section 4 and item 6.6) binds the build.
+
+**The departure:** the real ONE's straight top rail, with its dots, its fill and its red block, is not drawn. The two thick red road edges, which the real screen already has, carry the revs: each runs from its lower corner up beside the gear and on round it as an arch, and the two meet over the gear at the limiter. The live red fill climbs both edges from the corners as the revs rise; the path's length stands for 0 to the car's limiter, linearly. The 12 lenses on the wheel and the road are one instrument: a notch cuts the road at each lens's threshold, and the red zone on the track runs from the car's shift point to the apex.
+
+**What each stage looks like (RL1, RL4):**
+
+| State | The road | The arcs at the gear | The lenses |
+|---|---|---|---|
+| Rest (idle) | the dark track (0.015) and the static idle stretch (0.15) | ice blue (0.17) | dark |
+| Build-up | the red fill (the primary at its own light, with a 2 px hot core lifted inside its hue to 0.36) past the notches | ice blue | four `go`, four `caution`, four `warning`, brighter at each step (0.30, 0.32, 0.34) |
+| Shift (steady, at least 0.15 s) | the fill's glow widens (sigma 6 to 11, intensity 0.3 to 0.55) | `shift` at 0.46 | all twelve `shift` at 0.46 |
+| Limiter (latched in at 98.5%, out under 97.5%) | the fills meet at the apex, at the limiter's mark | `shift` | the row strobes at 10 Hz, lit first; the gear pulses at 2 Hz, 25% deep, after 0.5 s |
+
+**Numerals:** none on the road. The car's figures stay in the stack (rpm on a car without boost). The scale's numerals were the rail's; a road edge cut by figures would read as a ruler, not as the road.
+
+**Changed with it:**
+- The lens stages are `go`, `caution`, `warning`, then `shift` (the tokens' `revStages` roles). Before, LEDs 9 to 12 showed the shift colour before the shift point (spec 6.6 item 3).
+- Every stage colour is set inside its own hue (OKLCH lightness), never mixed towards white.
+- The shift point is held under the limiter's latch, so the limiter implies the shift at any OSD shift point, 1.00 included (RL6).
+- The road's lateral-G bend now moves only the road's middle: the junction and the arch stay put.
+- The rungs stop 12 px short of the road edges.
+- The selector row (R N D) stays at y −185, inside the arch: the arch's inner edge is at y −238.6.
