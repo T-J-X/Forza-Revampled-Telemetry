@@ -1,0 +1,105 @@
+# Who runs what
+
+How the program runs since 2026-12-01: the pinned Project manager chat, its three assistants, the orchestrators, the coordinator and the design sign-off board. AGENTS.md rule 18 points here. The chats live in the Claude desktop app on the PC, and their status files are on the FH6 drive under `D:\FH6\orchestrators\` (`docs/storage.md`). The chats and their jobs were checked against their transcripts on 2026-12-08. `REWORK.md` records TJX's ask from the cloud chat, which has not reached them yet.
+
+## TJX's words
+
+- Project manager chat, 2026-12-01: "Perfect you are project manager"; "okay your inchare"; "get an assistant to do tracking for you"; "The tracking Assistant has aassistant and that queues jobns"; "give it a section called assistants to the manager"; "and an assistant that ensures that everything has a model that it needs higher if struggle"; "Get also an orchestrator for the OSD"; "Clusters need sub sections with there catagoreys, they should be placed in there".
+- Design sign-off board chat, 2026-12-01: "i want the master project manager orchestrator pinned only. any new penpot orchestrators replace the old so can be archived. The research and dev for a faster pipeline and in rust should be going".
+- Cloud chat "Project pruning and orchestrator setup", 2026-12-01: "the cluster catagorey will now have its own orchestrator. that will have its own orchestrator for queing"; "Cluster chats should now me moved into there sub section catagogoreys also. github should be updated"; "everyone needs rework and everyone needs to be lighter on the gpu with no quality loss" (`REWORK.md`).
+- Project manager chat, 2026-12-08: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out".
+
+## The chart
+
+```
+TJX
+├── Project manager (pinned) ── passes TJX's changes to every chat (BRIEFING.md)
+│   ├── Assistants to the manager: pm-tracker, pm-queue (reports to pm-tracker), pm-models
+│   ├── orch-github · orch-reviewers · orch-osd · orch-pipeline
+│   └── nine category orchestrators, orch-<slug> ── research and boards ahead of each dash
+├── the coordinator (Documents) ── dash threads, one resumed per merge, filed in Clusters · <Category>
+├── the design sign-off board ── re-reviews every built dash, reworks the merged ones
+└── Penpot and cloud tools monitoring ── the ten Penpot writers and the hourly tool round
+```
+
+The Project manager started the chats drawn under it. The coordinator, the board and the tools monitor keep the jobs they had, and take its updates like every chat.
+
+## Who owns what
+
+Status files are under `D:\FH6\orchestrators\` unless the row says otherwise.
+
+| Chat (sidebar title) | Short name | Owns | Keeps |
+|---|---|---|---|
+| Project manager (pinned) | the PM | The program: it passes TJX's changes to every chat, sets the pace, runs the 97% watch (rule 1; the Design review staffing chat handed it over on 2026-12-08) and is the one chat that installs skills and MCP servers. | `BRIEFING.md`, with its numbered updates |
+| PM · Tracking assistant | `pm-tracker` | TJX's updates every 30 minutes, written to read on a phone, and an hourly visual of progress, issues and time estimates. It reads and reports only. | `tracking\STATUS.md` and the tracker page |
+| PM · Job queue | `pm-queue` | The `gpu-lock` lanes: holders, waiters, nudges, free RAM and disks, and how many Penpot writers may open. It never kills a process or releases another chat's lock. | `queue\QUEUE.md` |
+| PM · Model assistant | `pm-models` | Each chat's model and effort: one step up on evidence of struggle (the same check failing three times, a finding left unfixed twice, a design rejected twice). | `models\MODELS.md` |
+| Orchestrator · GitHub | `orch-github` | Branches, pull requests and worktrees, a green `main`, the drive layout (`docs/storage.md`) and the clean-up lists it prepares for TJX's yes. | `orch-github\STATUS.md`, `D:\FH6\LAYOUT.md` |
+| Orchestrator · UI/UX reviewers | `orch-reviewers` | One queue for design reviews on request (boards, direction, rework, spot and evidence checks), one reviewer per request, findings back to the chat that asked. | `reviewers\QUEUE.md`; requests in `reviewers\requests\` on the `REQUEST.md` form |
+| Orchestrator · Supercar, Hypercar, Motorsport, Retro, Liquid Glass, Apple Vision, Psychedelic, Sci-Fi, Abstract | `orch-<slug>` | Its category: the research and Penpot boards of each dash before its thread starts, the category kit (`program/phases/07-cluster-factory/categories/<slug>/AGENTS.md` and `SKILLS.md`, on the category's draft pull request until it merges), findings for its building threads, and keeping its dashes apart. It builds no dash. | `orch-<slug>\STATUS.md`; each dash's `TASK.md` and `HISTORY.md` |
+| Orchestrator · OSD | `orch-osd` | The OSD (`crates/fh6-osd`): an audit, the benchmark, boards for `orch-reviewers`, then the batches TJX picks. | `orch-osd\STATUS.md` |
+| Orchestrator · Pipeline R&D | `orch-pipeline` | Getting a dash from start to merged faster with tools in Rust, without lowering the bar or skipping a review; first `visual-review render-svg` (on `main` since 2026-12-08), which draws an SVG board to a 4K PNG on the CPU, with no browser, Penpot writer or GPU lock. | `orch-pipeline\STATUS.md` |
+| Documents | the coordinator | Starting and resuming dash threads (`CATALOG.md`, "The auto-chain"), the ledger, and the chores after each merge. | `%USERPROFILE%\Documents\Dash_Tools\dash-chain\state.json` |
+| Design sign-off board | the board | Re-reviews every built dash on 1:1 tiles (one GitHub issue each, #95 to #112) and reworks the merged ones, one dash at a time, starting with `PorscheAnalog`. Its bar for GPU time is "not slower than now"; `REWORK.md` records TJX's "lighter", which has not reached it yet. | `signoff\STATUS.md`, `D:\FH6\board\` |
+| Penpot and cloud tools monitoring | the tools monitor | The ten Penpot writers and their export, call and hold helpers, the fixes for Penpot problems other chats report, and an hourly tool health round (writers, lanes, disks, RAM). | `cloud\STATUS.md` |
+
+Other chats work beside these, such as kit fix threads, the quality audit chat and the disk clean-up chat; `pm-tracker`'s status file lists every chat.
+
+## Where a question goes
+
+| Question | To |
+|---|---|
+| Anything only TJX can answer | TJX, in your own chat (AGENTS.md rule 1). The Project manager's 97% watch helps, and `pm-tracker` lists what waits on TJX. Nobody answers for TJX. |
+| A dash's research, board or category kit | That category's orchestrator. |
+| Starting, pausing or resuming a dash thread | The coordinator. |
+| Shared code: the kit, `common/`, `fh6-core` | The coordinator, as a note in your thread (CLUSTER_PROMPT.md, "Messages"). |
+| A review of a board, a direction or a fix | `orch-reviewers`, on its `REQUEST.md` form. |
+| A merged dash's sign-off or rework | The design sign-off board, on the dash's issue. |
+| A lane that waits too long | `pm-queue`, which nudges the holder; it never releases another chat's lock. |
+| A dead Penpot lock, a Penpot writer that hangs, or an export that fails | The tools monitor. |
+| A branch, a pull request, a worktree or the drive layout | `orch-github`. |
+| A chat that struggles at its model or effort | `pm-models`. |
+| Anything else, or a clash between two chats | The Project manager. |
+
+## Queues and pace
+
+- **Dash threads:** up to 12 dashes hold a slot, and `CATALOG.md` ("The auto-chain") runs 3 dash chats at once (TJX, 2026-11-29: "Pace, 3 at once"). On 2026-12-01 TJX told the coordinator "Keep running" (every chat keeps running; nothing is paced beyond one resume per merge), and its ledger showed four dash chats running on 2026-12-08. The coordinator resumes the next paused dash when a dash merges (TJX: "Resume 1 per merge"; a kit merge does not count), in the resume order kept in its ledger.
+- **Work ahead:** while the pace allows (below), each category orchestrator researches its next dashes in build order and draws their boards for `orch-reviewers`, so a dash thread starts on finished research and a reviewed board.
+- **Heavy jobs:** every ComfyUI, Blender, render and golden job, every cargo build and every Penpot writer goes through `gpu-lock` (`SKILLS.md` section 5): the PC's card runs one job at a time, the build lane has three seats, and the Penpot lane has ten writers. `pm-queue` watches the lanes. The cloud lane is closed (TJX, 2026-12-08; AGENTS.md rule 15). At 23:20 UTC on 2026-12-08 TJX lifted the pace hold and ordered rendering on the PC's RTX 3070 Ti, in the Project manager's chat: "get all the orchestrator to know this and start rendering" (`BRIEFING.md` Update 9). The per-dash to-do list is `D:\FH6\orchestrators\TODO-ALL-DASHES.md`.
+- **Reviews:** `orch-reviewers` takes requests oldest first, one reviewer at a time.
+- **Usage:** the weekly Claude allowance is the tightest limit, then the PC's free RAM. The Project manager sets the pace in the briefing's numbered updates, which every chat follows: on 2026-12-01 one dash ahead per category and one subagent at a time, on 2026-12-08 free Penpot writers drawing boards ahead while more than 2 GB of RAM is free, then, when usage climbed too fast, a hold until 2026-12-09 13:00 UTC (update 7: boards ahead paused; only dashes in build and boards already with the reviewers go on, with one Sonnet subagent at most). The pace changes with usage, so it lives in the briefing, not on this page.
+
+## The sidebar
+
+In the Claude desktop app on the PC:
+
+- The Project manager is the only pinned chat (TJX: "pinned only"). The orchestrators sit nested under it, because the app refused to move them into the section `Orchestrators`.
+- `Assistants to the manager` holds `pm-tracker`, `pm-queue` and `pm-models`, and on 2026-12-08 also the Disk space cleanup chat.
+- A dash chat goes in its category's section, `Clusters · Supercar`, `Clusters · Hypercar`, `Clusters · Motorsport`, `Clusters · Retro`, `Clusters · Liquid Glass`, `Clusters · Apple Vision`, `Clusters · Psychedelic`, `Clusters · Sci-Fi` or `Clusters · Abstract`, and moves to `Finished` once merged (CLUSTER_PROMPT.md). The coordinator files a new dash chat when it starts it.
+- With the app's auto-archive setting on, a chat is archived when its pull request closes, so a merged dash chat can leave the sidebar before it reaches `Finished`: by 2026-12-08 the `AmgMbuxSupersport`, `AmgMbuxSuperscreen` and `ValkyrieLmp1` chats had been archived. The older `Clusters` section still holds a few chats from before the split, among them the merged `VisionSpatialGlass` chat, which could not be moved because it was archived.
+
+## Tools and assets
+
+- **Penpot:** ten writers, `penpot-1` to `penpot-10` (`docs/design/PENPOT.md`), kept by the tools monitor. Free RAM limits them more than their number does: `pm-queue` says how many may open. On 2026-12-01 the Project manager chose not to start a separate Penpot orchestrator and kept the tools monitor on the writers.
+- **ComfyUI and Blender:** on the PC's card only, through `asset-forge` and the local `gpu-lock` lane, one job at a time (TJX, 2026-12-08). The five asset orchestrator chats that ran the categories' cloud jobs stood down and were archived on 2026-12-08. The cloud lane's record, and the unused network volume, are in `docs/cloud-gpu.md`, which opens with the note that closed it.
+- **Assets:** a dash's masters, boards, renders and research go under `D:\FH6\dashes\<snake_name>\` (`docs/storage.md`); `asset-forge --masters` writes there, and to the Google Drive folder when the drive is absent. When TJX asked on 2026-12-08 ("i still have all assets dont i"), the Project manager counted: the repo's `assets/`, 1,560 files; the drive, 30 GB, with masters for 54 dashes; the Google Drive masters, 26,987 files (17 GB); and every model the recipes use in the local ComfyUI, with Blender 5.3 installed.
+
+## Older names
+
+- "The coordinator" is still `Documents`: dash threads, the ledger and the chores after a merge. `CATALOG.md` calls it the main project chat and says older files call it the conductor. Since 2026-12-01 TJX's pinned chat is the Project manager; the coordinator keeps its own jobs and takes the Project manager's updates like every chat.
+- "The master" or "the programme manager" means the Project manager.
+- The first version of this page (2026-12-01) proposed chats named `orch-master`, `orch-queue`, `orch-penpot`, `orch-blender` and `orch-comfyui`. None was started: the Project manager, the coordinator with `pm-queue`, the tools monitor and the PC's card do that work.
+
+## Limits for every orchestrator
+
+- It builds no dash: dash code is the dash thread's, and a merged dash's rework is the board's.
+- It edits no other chat's branch, and merges only its own (rule 16).
+- It answers for nobody, and quotes TJX's words with the date and the chat.
+- It deletes nothing (file, branch, worktree, Penpot page, chat) without TJX's yes in its own chat.
+- It installs no skill or MCP server; the Project manager does.
+
+## Open questions for TJX
+
+1. A number for "lighter on the gpu" (`REWORK.md`). Until there is one, a rework must measure lower than its own baseline.
+2. The Runpod network volume costs about $28 a month and nothing has used it since the lane closed on 2026-12-08: keep it or delete it?
+3. Rule 13 says no thread is ever archived, but on 2026-12-08 TJX said yes to archiving idle chats, and the desktop app archives a chat when its pull request closes. Should rule 13 change?
