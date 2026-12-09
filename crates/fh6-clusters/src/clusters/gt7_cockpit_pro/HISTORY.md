@@ -35,3 +35,20 @@ The dash thread "Build Gt7CockpitPro dash" (branch `claude/dash-gt7-cockpit-pro-
   - Anti-glare texture: the ComfyUI micro-matrix is dark beads on white (p95 0.81) and does not tile. It is dropped, and the carrier stays black glass as the check passed it.
   - Rim: the plate now carries the r10 static rim as a brushed-steel lip (r 1087, 14 px). The cluster draws the rim as a vector only when the plate is missing.
 - `mod.rs` replaces the scaffold. It adds `geom.rs` (the board's zone table and arch maths) and `hardware.rs` (plate and tile sprites, procedural fallback).
+
+### 2026-12-09 · STOP and RESUME
+The Project Lead relayed TJX's "everything stop" at about 09:40 UTC, and the work in progress was pushed (`670b9516`). The test job queued before the STOP never ran: the lock was held until its limit with no cargo output. RESUME came at about 10:55 UTC, relaying TJX: "resume the workflow we have set".
+
+### 2026-12-09 · Rev limiter to `REV-LIMITER-SPEC.md`; shared code adopted
+- Board round 11 (Penpot page `07 · Gt7CockpitPro`):
+  - The full arch is the car's limiter, the hood dash's rule. The lit counts on the four review states are 10, 57, 95 and 78.
+  - The shift-rpm marker is a small triangle outside the arch at the live shift point.
+  - New held boards: 03a build-up (8,000 rpm, red from GT7's 93% warning stage) and 03b at shift, under limiter (8,500 rpm, steady, tile up). Board 03 is now the limiter strobe.
+  - The AT/MT tag is gone from every board.
+- Code:
+  - Four states (RL4): the ink run, red from the warning stage, steady red with hot ink cores at the shift point, and the 10 Hz strobe only on `Signals::on_limiter`.
+  - The halo comes from a steady source on the limiter (RL13).
+  - Main's shared code (`b415fadc`) is merged and adopted: `Signals::{limiter_rpm, on_limiter}`, the effective `shift_rpm` (clamped under the limiter's entry, RL6) and the tokens' `revStages.hysteresisRpm`. The dash's own limiter constants are gone.
+  - `ShiftLights::update_split` is not used because it drives the shared pod strip, and this dash has GT7's arch, not pods.
+- Colour: the shift and limiter states keep GT7's red (`warning`) and do not use `palette.shift_lamp()`. On Modern Digital `shift_lamp` is the family's lavender `#978DFC`, which GT7's strip never shows (the golden rule: GT7's own device). S5 is met by its second clause: the shift state lifts its cores toward ink (0.9), so the shift frame is the brightest the arch shows (RL11).
+- Research: GT7's strip radius is 3,674.7 px for chord 803 and sagitta 22. The first pass wrote 3,711, an arithmetic slip; RESEARCH.md, AGENTS.md and the test are corrected.

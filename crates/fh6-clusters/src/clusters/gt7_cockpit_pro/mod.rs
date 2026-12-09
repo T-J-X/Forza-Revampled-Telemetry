@@ -62,7 +62,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::{
     vec2, Align, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Gear, Hysteresis, LayerOptions, Layout, Logo,
     Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, SpeedUnit, Spring, Strobe, Stroke, TextStyle,
-    TickRing, Tokens, VAlign, Vec2,
+    TickRing, Tokens, VAlign, Vec2, MIN_LIMITER_RPM,
 };
 use geom::{b, br, ARCH};
 use hardware::Sprites;
@@ -90,17 +90,9 @@ const ALERT_BLOOM: Bloom = Bloom {
 const RELEASE_S: f32 = 0.05;
 /// The release in ticks per second at the least (a 95-tick run falls in about 0.2 s).
 const RELEASE_FLOOR: f32 = 0.4;
-/// A crossing back below the shift point or the warning stage releases 120 rpm under it.
-const SHIFT_HYSTERESIS_RPM: f32 = 120.0;
-/// No limiter is known under this: the arch stays dark and nothing alerts.
-const MIN_LIMITER_RPM: f32 = 1000.0;
 /// The strobe's clock leads by this so the shift frame reads lit; the dark phase keeps a fifth.
 const STROBE_LEAD: f32 = 1e-4;
 const STROBE_FLOOR: f32 = 0.2;
-/// The limiter latch (the spec's shared fallback until `Signals::on_limiter`): in and out as
-/// shares of the limiter.
-const LIMITER_IN: f32 = 0.985;
-const LIMITER_OUT: f32 = 0.975;
 /// The tokens' cap for static parts on black (relative luminance).
 const STATIC_LUMA: f32 = 0.19;
 /// The static rim and the shift marker (board r10: ink at 42% and 47%, about 0.133 and 0.17).
@@ -184,15 +176,19 @@ struct RevArch {
 }
 
 impl RevArch {
-    /// Advances one frame. Each state lands on its crossing frame and releases 120 rpm under its
-    /// threshold; the limiter's first frame reads 0 on the strip's clock (lit).
-    fn update(&mut self, sig: &Signals, palette: &Palette, ticks: usize, dt: f32, fresh: bool) {
-        let max = finite(sig.max_rpm);
+    /// Advances one frame on the shared rev signals (`REV-LIMITER-SPEC.md` S1): the effective
+    /// `shift_rpm` (never above the limiter's entry, so the limiter implies the shift), the
+    /// `limiter_rpm` the whole arch spans and the `on_limiter` latch. The build-up and shift
+    /// states land on their crossing frames and release `hyst` rpm (tokens
+    /// `revStages.hysteresisRpm`) under them; the limiter's first frame reads 0 on the strip's
+    /// clock (lit).
+    fn update(&mut self, sig: &Signals, palette: &Palette, hyst: f32, ticks: usize, dt: f32, fresh: bool) {
+        let max = finite(sig.limiter_rpm);
         let known = max >= MIN_LIMITER_RPM;
         let rpm = finite(sig.rpm);
-        let (shift, lim_in, lim_out) = thresholds(sig.shift_rpm, max);
-        let h = if fresh { 0.0 } else { SHIFT_HYSTERESIS_RPM };
-        self.limiter = known && rpm >= if self.limiter && !fresh { lim_out } else { lim_in };
+        let shift = finite(sig.shift_rpm);
+        let h = if fresh { 0.0 } else { finite(hyst).max(0.0) };
+        self.limiter = known && sig.on_limiter;
         self.over = known && (self.limiter || rpm >= if self.over { shift - h } else { shift });
         let stage = palette.stages[2] * shift;
         self.alert = known && (self.over || rpm >= if self.alert { stage - h } else { stage });
@@ -260,18 +256,6 @@ impl RevArch {
     fn animating(&self) -> bool {
         self.limiter || (self.lit - self.target).abs() > 0.01
     }
-}
-
-/// The arch's thresholds (rpm): the shift point, and the limiter's latch in and out. Until the
-/// shared `Signals::on_limiter` lands (`REV-LIMITER-SPEC.md` S1) this is the spec's shared
-/// fallback: in at 98.5% of the limiter, out at 97.5%. The shift point is clamped under the
-/// latch so the limiter always implies the shift (RL6), at any OSD shift point.
-fn thresholds(shift_rpm: f32, max_rpm: f32) -> (f32, f32, f32) {
-    let max = finite(max_rpm).max(0.0);
-    let lim_in = LIMITER_IN * max;
-    let shift = finite(shift_rpm);
-    let shift = if shift > 0.0 { shift.min(lim_in) } else { lim_in };
-    (shift, lim_in, LIMITER_OUT * max)
 }
 
 /// The suggested-gear tile, `Gt7HoodPro`'s: it names the next gear at the shift point.
@@ -407,6 +391,8 @@ pub struct Gt7CockpitPro {
     logo: Logo,
     light: VirtualLight,
     rev: RevArch,
+    /// The tokens' release hysteresis for the rev states (rpm).
+    hyst: f32,
     gear: HeroGear,
     speed: TabularSpeed,
     steer: Smoothed<f32>,
@@ -452,6 +438,7 @@ impl Gt7CockpitPro {
             logo: Logo::default(),
             light: VirtualLight::new(t),
             rev: RevArch::default(),
+            hyst: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
             steer: Smoothed::new(0.0, STEER_TAU),
@@ -496,7 +483,7 @@ impl Cluster for Gt7CockpitPro {
         }
         let fresh = self.fresh;
 
-        self.rev.update(&sig, input.palette, ARCH.ticks, dt, fresh);
+        self.rev.update(&sig, input.palette, self.hyst, ARCH.ticks, dt, fresh);
         if fresh {
             self.gear.snap(sig.gear);
         }
@@ -1024,32 +1011,60 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
 mod tests {
     use super::*;
     use crate::review::{LIMITER_RPM, STATES};
+    use fh6_kit::{effective_shift_rpm, LimiterLatch, LIMITER_IN_PCT, LIMITER_OUT_PCT};
 
     fn palette() -> Palette {
         Palette::family(&Tokens::default(), "modernDigital")
     }
 
-    fn signals_at(rpm: f32, max: f32, pct: f32) -> Signals {
-        let shift = pct * max;
-        Signals {
-            rpm,
-            max_rpm: max,
-            idle_rpm: 900.0,
-            shift_rpm: shift,
-            rpm_fraction: rpm / max,
-            shift_fraction: rpm / shift,
-            gear: Gear::Forward(4),
-            ..Signals::default()
-        }
+    const HYST: f32 = 120.0;
+    const DT: f32 = 1.0 / 60.0;
+
+    /// The arch fed as the host feeds it: the shared latch and the effective shift point.
+    struct Rig {
+        arch: RevArch,
+        latch: LimiterLatch,
+        fresh: bool,
+        pal: Palette,
     }
 
-    fn signals(rpm: f32) -> Signals {
-        signals_at(rpm, LIMITER_RPM, 0.97)
+    impl Rig {
+        fn new() -> Self {
+            Self {
+                arch: RevArch::default(),
+                latch: LimiterLatch::default(),
+                fresh: true,
+                pal: palette(),
+            }
+        }
+
+        fn feed(&mut self, rpm: f32, max: f32, pct: f32) -> &RevArch {
+            let shift = effective_shift_rpm(max, pct);
+            let sig = Signals {
+                rpm,
+                max_rpm: max,
+                limiter_rpm: max,
+                on_limiter: self.latch.update(rpm, max),
+                idle_rpm: 900.0,
+                shift_rpm: shift,
+                rpm_fraction: rpm / max.max(1.0),
+                shift_fraction: rpm / shift.max(1.0),
+                gear: Gear::Forward(4),
+                ..Signals::default()
+            };
+            self.arch.update(&sig, &self.pal, HYST, 95, DT, self.fresh);
+            self.fresh = false;
+            &self.arch
+        }
+
+        fn at(&mut self, rpm: f32) -> &RevArch {
+            self.feed(rpm, LIMITER_RPM, 0.97)
+        }
     }
 
     #[test]
     fn the_lit_count_is_the_share_of_the_limiter() {
-        // n = round(N × rpm ÷ max_rpm): the hood dash's counts on the four review states.
+        // n = round(N × rpm ÷ limiter rpm): the hood dash's counts on the four review states.
         let ours: Vec<usize> = STATES.iter().map(|s| lit_count(s.rpm, LIMITER_RPM, 95)).collect();
         assert_eq!(ours, [10, 57, 95, 78]);
         assert_eq!(lit_count(5000.0, 0.0, 95), 0);
@@ -1059,54 +1074,47 @@ mod tests {
 
     #[test]
     fn four_states_land_on_their_crossing_frames_and_release_120_rpm_under() {
-        let pal = palette();
-        let dt = 1.0 / 60.0;
-        let (shift, lim_in, lim_out) = thresholds(0.97 * LIMITER_RPM, LIMITER_RPM);
-        let stage = pal.stages[2] * shift;
-        let mut r = RevArch::default();
+        let mut g = Rig::new();
+        let shift = effective_shift_rpm(LIMITER_RPM, 0.97);
+        let stage = g.pal.stages[2] * shift;
+        let (lim_in, lim_out) = (LIMITER_IN_PCT * LIMITER_RPM, LIMITER_OUT_PCT * LIMITER_RPM);
         // Rest: the ink run.
-        r.update(&signals(5200.0), &pal, 95, dt, true);
+        let r = g.at(5200.0);
         assert!(!r.alert && !r.over && !r.limiter && r.count(95) == 57);
         // Build-up: red on the frame the warning stage is crossed.
-        r.update(&signals(stage - 1.0), &pal, 95, dt, false);
-        assert!(!r.alert);
-        r.update(&signals(stage + 0.5), &pal, 95, dt, false);
+        assert!(!g.at(stage - 1.0).alert);
+        let r = g.at(stage + 0.5);
         assert!(r.alert && !r.over);
-        // Shift: on its frame, steady and full (RL5, RL9).
-        r.update(&signals(shift + 0.5), &pal, 95, dt, false);
+        // Shift: on its frame, steady (RL5, RL9).
+        let r = g.at(shift + 0.5);
         assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
         // Two seconds between the shift point and the limiter never give the limiter look (RL7).
         for _ in 0..120 {
-            r.update(&signals(lim_in - 1.0), &pal, 95, dt, false);
+            let r = g.at(lim_in - 1.0);
             assert!(r.over && !r.limiter && (r.level(false) - 1.0).abs() < 1e-6);
         }
         // Limiter: on its frame the whole arch, lit first (RL9).
-        r.update(&signals(lim_in + 0.5), &pal, 95, dt, false);
+        let r = g.at(lim_in + 0.5);
         assert!(r.limiter && r.count(95) == 95 && r.since == Some(0.0));
         assert!((r.level(false) - 1.0).abs() < 1e-6);
-        // The bounce holds the latch; under 97.5% it lets go, the shift stays.
-        r.update(&signals(lim_out + 5.0), &pal, 95, dt, false);
-        assert!(r.limiter);
-        r.update(&signals(lim_out - 5.0), &pal, 95, dt, false);
+        // The bounce holds the latch; under 97.5% it lets go and the shift stays.
+        assert!(g.at(lim_out + 5.0).limiter);
+        let r = g.at(lim_out - 5.0);
         assert!(!r.limiter && r.over && r.since.is_none());
         // 50 rpm under the shift point keeps it; 130 under lets go (RL10).
-        r.update(&signals(shift - 50.0), &pal, 95, dt, false);
-        assert!(r.over);
-        r.update(&signals(shift - 130.0), &pal, 95, dt, false);
+        assert!(g.at(shift - 50.0).over);
+        let r = g.at(shift - 130.0);
         assert!(!r.over && r.alert);
     }
 
     #[test]
     fn the_limiter_always_implies_the_shift_at_any_osd_point() {
         // RL6 at OSD shift points 0.80, 0.97 and 1.00: sweep the rpm up and down.
-        let pal = palette();
         for pct in [0.80, 0.97, 1.00] {
-            let mut r = RevArch::default();
-            let mut fresh = true;
+            let mut g = Rig::new();
             for i in (0..=2000).chain((0..=2000).rev()) {
                 let rpm = LIMITER_RPM * i as f32 / 2000.0;
-                r.update(&signals_at(rpm, LIMITER_RPM, pct), &pal, 95, 1.0 / 60.0, fresh);
-                fresh = false;
+                let r = g.feed(rpm, LIMITER_RPM, pct);
                 assert!(!r.limiter || r.over, "pct {pct} rpm {rpm}");
                 assert!(!r.over || r.alert, "pct {pct} rpm {rpm}");
             }
@@ -1116,21 +1124,19 @@ mod tests {
     #[test]
     fn the_marker_sits_at_the_live_shift_point_on_any_limiter() {
         // RL15: the shift point is placed from the car's numbers, never a fixed numeral.
-        let pal = palette();
         for max in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0] {
-            let mut r = RevArch::default();
-            r.update(&signals_at(0.5 * max, max, 0.97), &pal, 95, 1.0 / 60.0, true);
-            assert!((r.mark.unwrap_or(-1.0) - 0.97).abs() < 1e-4, "{max}");
+            let mut g = Rig::new();
+            assert!((g.feed(0.5 * max, max, 0.97).mark.unwrap_or(-1.0) - 0.97).abs() < 1e-4, "{max}");
             // A shift point above the latch is clamped under it.
-            r.update(&signals_at(0.5 * max, max, 1.0), &pal, 95, 1.0 / 60.0, true);
-            assert!((r.mark.unwrap_or(-1.0) - LIMITER_IN).abs() < 1e-4, "{max}");
-            let m = marker_points(0.97);
-            let c = b(ARCH.c);
-            assert!(((m[0] - c).length() - geom::MARKER_R[0]).abs() < 0.5);
+            let mut g = Rig::new();
+            let m = g.feed(0.5 * max, max, 1.0).mark.unwrap_or(-1.0);
+            assert!((m - LIMITER_IN_PCT).abs() < 1e-4, "{max}");
         }
+        let m = marker_points(0.97);
+        assert!(((m[0] - b(ARCH.c)).length() - geom::MARKER_R[0]).abs() < 0.5);
         // No limiter: no marker, a dark arch.
-        let mut r = RevArch::default();
-        r.update(&signals_at(3000.0, 0.0, 0.97), &pal, 95, 1.0 / 60.0, true);
+        let mut g = Rig::new();
+        let r = g.feed(3000.0, 0.0, 0.97);
         assert!(r.mark.is_none() && r.count(95) == 0 && !r.over);
     }
 
@@ -1193,7 +1199,9 @@ mod tests {
         }
         assert_eq!(t.last.map(|l| l.0), Some(1));
         let centi = t.last.map_or(0, |l| l.1);
-        assert!((centi - 1000).abs() <= 2, "{centi}");
+        // The clock starts on the last frame under the 0.5 mph standstill window (0.4 mph,
+        // 0.04 s into the ramp), so 100 mph reads 9.96 s, give or take the sum's rounding.
+        assert!((centi - 996).abs() <= 2, "{centi}");
         // Lifting off drops the run in progress, but keeps the result.
         t.update(v - 10.0, &RUNS_MPH, dt);
         assert!(t.t.is_none() && t.last.is_some());
