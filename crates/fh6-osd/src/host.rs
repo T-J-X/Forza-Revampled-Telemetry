@@ -12,14 +12,14 @@
 //! 3. [`OsdHost::update`] with the frame input the live cluster got.
 //! 4. `kit.begin_frame(&host.live_layout(..))`, then [`draw::backdrop`], the live cluster,
 //!    then [`OsdHost::draw`].
-use crate::anim::OsdAnim;
+use crate::anim::{AnimTargets, OsdAnim};
 use crate::draw::{self, DrawInput, Frame, LiveStatus, Thumb};
 use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
 use crate::model::{self, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use fh6_clusters::clusters::liquid_glass;
-use fh6_core::{AppConfig, ClusterTheme};
+use fh6_core::{oled_care, AppConfig, ClusterTheme};
 use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
@@ -47,6 +47,9 @@ pub struct OsdHost {
     loaded: bool,
     /// The accent of last resort ([`draw::fallback_accent`]), read from the tokens once.
     fallback_accent: Color,
+    /// When an allowed button last woke the OSD (the [`NavInput::now`] clock); `None` until the
+    /// first step after opening.
+    last_input: Option<Duration>,
 }
 
 impl std::fmt::Debug for OsdHost {
@@ -74,6 +77,7 @@ impl OsdHost {
             drive: None,
             loaded: false,
             fallback_accent: draw::fallback_accent(tokens),
+            last_input: None,
         }
     }
 
@@ -133,6 +137,7 @@ impl OsdHost {
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
         self.last_tab = self.ctl.tab();
+        self.last_input = None;
     }
 
     /// The view the live cluster should show (the one being edited).
@@ -143,6 +148,9 @@ impl OsdHost {
 
     /// Feeds one frame of controller input; edits land in `cfg`.
     pub fn step(&mut self, input: &NavInput, cfg: &mut AppConfig) -> NavOutput {
+        if self.last_input.is_none() || oled_care::wakes_osd(input.held | input.pressed) {
+            self.last_input = Some(input.now);
+        }
         let out = self.ctl.step(input, cfg, &mut *self.fit);
         if out.changed {
             self.anim.energise();
@@ -228,7 +236,7 @@ impl OsdHost {
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
-        let to = draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame);
+        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.update(&to, input.dt);
         if self.carousel_visible() {
             for (theme, cluster) in &mut self.thumbs {
@@ -241,13 +249,20 @@ impl OsdHost {
 
     /// Snaps motion to its targets and warms the thumbnails (previews).
     pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
-        let to = draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame);
+        let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.settle(&to);
         for (_, cluster) in &mut self.thumbs {
             for _ in 0..30 {
                 cluster.update(input);
             }
         }
+    }
+
+    /// `to` with the live cluster's revs, which the focus platter's light breathes with.
+    fn with_revs(mut to: AnimTargets, input: &FrameInput<'_>) -> AnimTargets {
+        to.rev = input.signals.rpm_fraction;
+        to.at_shift = input.signals.shift_fraction >= 1.0;
+        to
     }
 
     /// The layout the live cluster is drawn with while the OSD is open.
@@ -306,8 +321,33 @@ impl OsdHost {
                 drive: self.drive,
                 live: *layout,
                 fallback_accent: self.fallback_accent,
+                idle_dim: self.idle_dim(now, cfg),
             },
         );
+    }
+
+    /// How bright the open OSD is shown at `now` (the [`NavInput::now`] clock), on the scale of
+    /// an opacity: 1 while it is in use, down to `OledDimmerMinAlpha` after
+    /// [`oled_care::OSD_IDLE_BEFORE_DIM`] without an allowed button (OLED care: the OSD is a still
+    /// screen). The next allowed button wakes it at once.
+    #[must_use]
+    pub fn idle_dim(&self, now: Duration, cfg: &AppConfig) -> f32 {
+        let idle = self.last_input.map_or(Duration::ZERO, |t| now.saturating_sub(t));
+        oled_care::osd_idle_dim(cfg.oled_idle_dimmer_enabled, cfg.oled_dimmer_min_alpha, idle)
+    }
+
+    /// What the captured game is seen through behind the OSD's glass: the underlay without the
+    /// idle dim, which the frame itself already applies to the glass.
+    #[must_use]
+    pub fn world_veil(&self) -> f32 {
+        draw::underlay(self.anim.open.progress())
+    }
+
+    /// The black underlay alpha behind the OSD at `now`: [`draw::underlay`], deepened by the
+    /// idle dim so the paused game dims with the menu.
+    #[must_use]
+    pub fn underlay(&self, now: Duration, cfg: &AppConfig) -> f32 {
+        draw::underlay_dimmed(self.anim.open.progress(), self.idle_dim(now, cfg))
     }
 
     /// True while something in the OSD still moves.

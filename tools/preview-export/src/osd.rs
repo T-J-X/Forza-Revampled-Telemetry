@@ -281,6 +281,17 @@ const STATES: &[OsdState] = &[
             Duration::ZERO
         },
     },
+    OsdState {
+        name: "21_idle_dimmed",
+        caption: "OLED care · the open OSD after 200 s with no button: dimmed to the idle floor, live cluster and paused game included",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Cluster, RowId::EditView);
+            // The last allowed button at 0 s; the frame is drawn 200 s later, 20 s into the dim.
+            press(h, c, 0, 0, 0);
+            Duration::from_secs(200)
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -333,6 +344,50 @@ fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
         height: H,
         pixels: out,
     }
+}
+
+/// Attaches `bg` (already the render size) to the kit as the captured game frame, as the
+/// overlay's refraction capture does with `"GlassRefraction": true`: the OSD's glass then bends it.
+/// The texture must outlive the renders; [`clear_backing`] detaches it.
+fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
+    use fh6_kit::wgpu;
+    let size = wgpu::Extent3d {
+        width: bg.width,
+        height: bg.height,
+        depth_or_array_layers: 1,
+    };
+    let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("preview-export world (backdrop)"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        // As the overlay's capture: encoded sRGB, decoded to light when sampled.
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    ctx.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &bg.pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(bg.width * 4),
+            rows_per_image: Some(bg.height),
+        },
+        size,
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    kit.set_refraction_source(Some((
+        view,
+        fh6_kit::Rect::from_xywh(0.0, 0.0, bg.width as f32, bg.height as f32),
+    )));
+    texture
 }
 
 /// The overlay frame composited over an opaque backdrop (premultiplied over).
@@ -454,6 +509,9 @@ pub fn render_all(
     let target = Offscreen::new(&ctx.device, W, H);
     let frame = Frame::new((W, H));
     let backdrop = backdrop.map(fit_backdrop);
+    // With a backdrop the glass bends it, as it bends the captured game in the overlay; the
+    // over-black renders then show the backdrop inside the glass too.
+    let _world = backdrop.as_ref().map(|bg| attach_world(ctx, kit, bg));
     let mut renders = Vec::new();
     // The first timed state also brings the GPU up from idle (about a second of frames), so every
     // state is timed at the clocks it runs at while the menu is open.
@@ -505,7 +563,9 @@ pub fn render_all(
                 live.cluster.draw(&mut p, &layout);
                 host.draw(&mut p, &layout, &cfg, frame, now, name, LiveStatus::Dyno);
             }
-            kit.set_underlay(draw::underlay(host.anim.open.progress()));
+            kit.set_underlay(host.underlay(now, &cfg));
+            kit.set_world_veil(host.world_veil());
+            kit.set_bloom(host.idle_dim(now, &cfg) >= 1.0);
             kit.set_pools(host.pools(&layout, frame, &cfg, blocker.is_none()).as_slice());
             let mut encoder = ctx.device.create_command_encoder(&Default::default());
             let stats = kit.render(
@@ -595,6 +655,7 @@ pub fn render_all(
 fn clear_backing(kit: &mut Kit) {
     kit.set_underlay(0.0);
     kit.set_pools(&[]);
+    kit.set_refraction_source(None);
 }
 
 /// Renders the motion sequence ([`SEQUENCE`]) over OLED black into `out/osd/sequence/`, every
@@ -652,7 +713,8 @@ pub fn render_sequence(
             live.cluster.draw(&mut p, &layout);
             host.draw(&mut p, &layout, &cfg, frame, now, live.name, LiveStatus::Dyno);
         }
-        kit.set_underlay(draw::underlay(host.anim.open.progress()));
+        kit.set_underlay(host.underlay(now, &cfg));
+        kit.set_world_veil(host.world_veil());
         kit.set_pools(host.pools(&layout, frame, &cfg, true).as_slice());
         let mut encoder = ctx.device.create_command_encoder(&Default::default());
         kit.render(
