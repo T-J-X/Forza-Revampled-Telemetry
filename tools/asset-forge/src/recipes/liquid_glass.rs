@@ -82,12 +82,12 @@ const PLATE_RADIANCE: f32 = 0.30;
 const PLATE_SOFTEN_PX: f32 = 6.0;
 
 /// Octahedral map size.
-const ENV_SIZE: usize = 4096;
+pub(crate) const ENV_SIZE: usize = 4096;
 /// Cube face size and field of view (wider than 90° so bilinear taps never leave a face). The
 /// faces are 4K masters: at 4096 px each holds more texels per degree than the octahedral map
 /// that is resampled from them, so nothing in the runtime file is scaled up.
-const FACE_SIZE: usize = 4096;
-const FACE_FOV_DEG: f32 = 94.0;
+pub(crate) const FACE_SIZE: usize = 4096;
+pub(crate) const FACE_FOV_DEG: f32 = 94.0;
 /// Radiance that 8-bit white stores. The cluster sets `OpticalGlass::env_gain` to this.
 pub const ENV_RANGE: f32 = 16.0;
 /// Directions closer than `VIEWER_CLEAR.0` degrees to the viewer are black, fading in by
@@ -95,7 +95,7 @@ pub const ENV_RANGE: f32 = 16.0;
 /// every surface tilted under 22° black: the numerals' clear zone (the cluster's test
 /// `the_numerals_sit_under_the_clear_middle_of_each_lens`). The fade ends at 45°, short of the
 /// key panel's nearest edge (45.4°).
-const VIEWER_CLEAR: (f32, f32) = (44.0, 45.0);
+pub(crate) const VIEWER_CLEAR: (f32, f32) = (44.0, 45.0);
 /// Blender seed.
 const BLENDER_SEED: u64 = 77_301;
 /// Cycles samples per pixel of each 4096 px face: enough that the cyclorama's light and the
@@ -154,7 +154,7 @@ const RING_FAR_AZ_DEG: f32 = 45.0;
 const RING_POWER: f32 = 6.0;
 
 /// Cube faces in Blender's frame (x right, y up the screen, z at the viewer): name, forward, up.
-const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
+pub(crate) const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
     ("px", [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
     ("nx", [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
     ("py", [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]),
@@ -857,7 +857,7 @@ fn sample_cube(faces: &[Img], d: [f32; 3]) -> [f32; 3] {
 }
 
 /// The runtime environment map: [`environment`]'s linear values sRGB-encoded for 8 bits.
-fn encode_env(env: &Img) -> Img {
+pub(crate) fn encode_env(env: &Img) -> Img {
     let mut out = env.clone();
     for v in &mut out.data {
         *v = img::srgb_encode(*v);
@@ -867,7 +867,7 @@ fn encode_env(env: &Img) -> Img {
 
 /// Resamples the cube faces into the octahedral map (2x2 supersampled), clears the cone round
 /// the viewer and stores linear radiance / [`ENV_RANGE`], clamped to 0..1.
-fn environment(faces: &[Img]) -> Img {
+pub(crate) fn environment(faces: &[Img]) -> Img {
     let n = ENV_SIZE;
     let (clear0, clear1) = (VIEWER_CLEAR.0.to_radians().cos(), VIEWER_CLEAR.1.to_radians().cos());
     Img::from_fn(n, n, 3, |x, y| {
