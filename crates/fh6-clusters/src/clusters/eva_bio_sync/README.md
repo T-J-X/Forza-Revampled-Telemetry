@@ -21,7 +21,7 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster EvaBioSync --stats
 `preview-export --cluster` writes `mockups/EvaBioSync/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
 ## Design board (ahead of the build thread, orch-sci-fi, 2026-12-08)
-Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · EvaBioSync` `75ca64ea-6610-80dd-8009-10e7e5cb5cb0`, round 1, drawn from `RESEARCH.md` §11.5 and `cells.csv`:
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · EvaBioSync` `75ca64ea-6610-80dd-8009-10e7e5cb5cb0`, round 2 (2026-12-09: edited in place; exports `r2_*.png`), drawn from `RESEARCH.md` §11.5 and `cells.csv`:
 
 | Board | ID |
 |---|---|

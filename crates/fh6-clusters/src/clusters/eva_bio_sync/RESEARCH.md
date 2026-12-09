@@ -344,3 +344,10 @@ Method: the glyph outlines of `SairaCondensed-ExtraBold.ttf` (800) and `-Bold.tt
 - **Cited** (configuration guide, 11.1): one colour per parameter, shared by its wave and numeric.
 - **Fused waveforms.** No real monitor fuses two waves into one "sync" trace. The monitor draws separate rows or, when the site configures it, overlays two pressure waves on one scale (**Unconfirmed**: not read in the guide today). The dash's fusion is **Our reading**: draw demand (primary, dim) and response (secondary) on one scale; when they agree within 5% of the cap the overdraw adds to one bright line and the response colour fades into the demand colour; as they split the second colour shows at its own brightness and the gap shades caution.
 - **Not read:** the Quick Guide's own screen picture (single page of images). Nothing in the build depends on it.
+
+### Board round 2 (orch-reviewers' round 1 findings, 2026-12-09)
+- Lit wing cells brighter (peak channel 170, rim 235) for the 3:1 live-graphic gate.
+- Shift lamps are round with a raised rim, so unlit ones no longer read as stray cells.
+- Scope: both traces always drawn, steer dashed white and car solid cyan, with a two-line legend.
+- Pedal marks 11 px. The braking barrier rims sit behind the cells.
+- Open: painted optics (build), `flash` on a sequence, separation from NeuralCyberSynapse. Exports `r2_*.png`.
