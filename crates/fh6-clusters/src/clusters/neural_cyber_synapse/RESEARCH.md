@@ -344,3 +344,8 @@ Node x is the mean of its terminals, so the tree is exactly symmetric. Each fibr
 - MPH: still at the 0.20 static cap, now 60 px at weight 600 and set beside the speed digits (baseline-aligned, 18 px gap) instead of under them, so it clears the trace rows.
 - Traces: 4 px, rows 24 px apart (y 2022, 2046, 2070), each full white. Labels at 22 px, weight 700, at the static cap.
 - Exports `r4_*.png`; the tree stays logged for the build or a later round.
+
+### 11.8 Board round 5 (orch-reviewers' r4 re-gate, 2026-12-09)
+- THR/BRK/STR: the board pixels were already at the cap (`#7B7B7B`, 0.198 at 1:1); the 0.066 read at 960x540 is thin glyphs averaged with black. Fix by size, not level: 28 px at weight 700 (the heaviest the face has), right edge 35 px clear of the traces.
+- Trace rows 2 to 3 px up (y 2020, 2044, 2067): nothing lit below y 2075 (measured 0 px on r5_01).
+- Exports `r5_*.png`.
