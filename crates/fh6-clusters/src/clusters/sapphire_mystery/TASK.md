@@ -5,8 +5,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold.
-- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
-- Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 4, drawing the scaffold.
+- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 completed ahead on 2026-12-01 by orch-liquid-glass (section 0; on PR 93 until it merges).
+- Board: Penpot page `07 · SapphireMystery`, round 4, drawn ahead by orch-liquid-glass on 2026-12-01 (IDs in README.md); review parked under the pace rule. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 4, drawing the scaffold.
 - Thread, branch, pull request: none.
 
 ## Audit 2026-12-01
@@ -25,17 +25,17 @@ Post the introduction with `DASH SapphireMystery` as its first line, the rule fi
 ### 2. Step 1: check and extend the research
 Confirm each Cited point of [RESEARCH.md](RESEARCH.md); identify what each uncaptioned aBlogtoWatch and SJX photo shows and look for the disc edge in photo 7; check the c-cut question (patent lead) and the lume decay law; fetch the photo URLs into the Drive references and `D:\FH6\dashes\sapphire_mystery\research\`. Add the five-golden benchmark notes and the sibling-uniqueness check against `LiquidGlass`, `VernierLoupe` and the other Liquid Glass dashes (`DGM11`).
 - Done when: each "unconfirmed" item is answered with a source or marked still open with the reason.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): RESEARCH.md section 0 "Step 1 completed ahead" records what was checked, corrected (marked "corrected 2026-12-01") and still open, with sources; the reference photos and SOURCES.md are in `D:\FH6\dashes\sapphire_mystery\references\`; still-open items are listed with reasons in section 0.3
 
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; the kit's optics, `common/`, the hero library, the shared fonts and blue-noise tile) and write it into `RESEARCH.md`. Send the `LIBRARY GAP` lines for the horizon-ring environment and the lume index sprite to the pre-build thread through the coordinator; put the `OpticalGlass` thin-film coating request in the handover for the coordinator.
 - Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
-- Done: no
+- Done: no (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93: the KPR1 to KPR5 inventory and the five-golden notes are in RESEARCH.md section 0; the gap lines are not yet sent to the coordinator)
 
 ### 4. Step 2: Penpot board
 On page `07 · SapphireMystery`, decide RESEARCH §9: no flat alpha, no painted crescent, the cabochon power (×1.15 oblate with the gear at cap about 165, or a hemisphere with the gear drawn after the glass), what the cabochon lenses (the lance's root and counterweight, or an inner index layer), the wake taper, the sweep angle and index count. Draw the 4 cockpit states as separate pieces with the wake, the limiter rim light and the cabochon refocus in the motion notes; check the 1440 × 560 envelope and a square emblem in the name zone (`AHP11`). Write the zone table at the top of `mod.rs` and the page and board IDs in `README.md`; export the boards to `D:\FH6\dashes\sapphire_mystery\boards\`.
 - Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): page and board IDs in README.md ("Design board"); four cockpit states and a notes board (zones, optics, motion, open questions), round 4; exports in `D:\FH6\dashes\sapphire_mystery\boards\`. Left for the thread: the zone table in `mod.rs` (code step); the cabochon sits on the pivot over a black core, a two-rate scale keeps the lower half free, and G moved left of the disc (section 0.2)
 
 ### 5. Step 3: ComfyUI
 At least one bespoke ComfyUI asset that adds environment or normal detail around the glass, never inside it, vetted at 1:1 (`KPR8`, `KPR9`).

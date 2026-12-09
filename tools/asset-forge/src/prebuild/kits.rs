@@ -12,8 +12,8 @@
 //! AmgMbuxSupersport, DriftGlass, Gt7CockpitPro, ChronoMultiverse, BugattiTourbillon's cage,
 //! WindshieldHud, F35HelmetHmd, AmgMbuxTrackPace, AuroraVeil, ArNavWayfinder, AmgMbuxClassic,
 //! SynthwaveOutrun, Gt7ModularTripod, HarmonographDrive, DichroicLouvre, GeodesicWell,
-//! IsochromaticLoadPath, Lightpainter, AeroPlasmaBlade, RackFocus, AeroSmokeTunnel, LumenEtch,
-//! TreadSeismograph, AbyssalShearBloom, HopfFibration, FibreOpticCorona, CarplayIsland,
+//! IsochromaticLoadPath, Lightpainter, AeroPlasmaBlade, RackFocus, AeroSmokeTunnel,
+//! TreadSeismograph, AbyssalShearBloom, HopfFibration, CarplayIsland,
 //! VernierLoupe (procedural only, or waiting for step-1 frame grabs on the AMG dashes).
 use super::liquid::Metal;
 use super::surf::Surf;
@@ -39,6 +39,7 @@ pub const ORDER: &[&str] = &[
     "sim_input_trace",
     "lorenz_butterfly",
     "pagani_horologerie",
+    "sapphire_mystery",
     "neural_cyber_synapse",
     "suminagashi_marble",
     "t50_floodlit",
@@ -52,9 +53,11 @@ pub const ORDER: &[&str] = &[
     "z_nismo_sport",
     "golden_angle",
     "rattrapante_sector",
+    "lumen_etch",
     "eva_bio_sync",
     "mclaren_slim_display",
     "bionic_spaceframe",
+    "fibre_optic_corona",
     "star_sail_origami",
     "hyperbolic_tiles",
     "faraday_mandala",
@@ -477,7 +480,16 @@ pub fn kit(snake: &str) -> Option<Kit> {
             computed: vec![
                 calc("wet_asphalt_ripple", Calc::Surface(Surf::WetAsphalt, 260_001), "greyscale height for the mirror-ripple normal map"),
             ],
-            notes: "The prism dispersion is the dash's optics; this is only the wet street grain.",
+            // Liquid Glass asset orchestrator, 2026-12-01: the brief's 15-pod crown strip at 36 px
+            // (RESEARCH.md LIBRARY GAP), unless the board takes the shared 32 px caps.
+            sprites: led_pair(
+                "pod_cap_36_off",
+                "pod_cap_36_on",
+                36.0,
+                "the 15-pod crown strip: 36 px caps, unlit (smoked) and lit (white diffuser the kit tints with the spectrum colour of each pod)",
+            )
+            .to_vec(),
+            notes: "The prism dispersion is the dash's optics; this is only the wet street grain and the crown-strip caps.",
             ..Kit::default()
         },
         "gtr_nismo_mfd" => Kit {
@@ -534,6 +546,42 @@ pub fn kit(snake: &str) -> Option<Kit> {
             )],
             ..Kit::default()
         },
+        // Liquid Glass asset orchestrator, 2026-12-01 (RESEARCH.md LIBRARY GAP): the applied-lume
+        // index plot. The disc and the cabochon are the kit's optical glass and are not pre-built.
+        "sapphire_mystery" => {
+            // Day colour #E3EBC4 (sRGB) in linear light; a 24 px plot domed 3 px high.
+            let day = [0.768, 0.831, 0.552];
+            let plot = |name: &'static str, glow: f32, swing: bool, use_: &'static str| {
+                let paint = mat::lume(day, glow).set("emit", vec![1.0_f32, 1.0, 1.0]).named(name);
+                Sprite {
+                    name,
+                    size: 36.0,
+                    parts: vec![Part::dome("plot", [0.0, 0.0], 0.0, 12.0, 3.0, 0.45, [paint, mat::lume(day, 0.0).named("lume_edge")])],
+                    swing,
+                    use_,
+                }
+            };
+            Kit {
+                key: "SapphireMystery",
+                build: 35,
+                sprites: vec![
+                    plot(
+                        "lume_index_24_off",
+                        0.0,
+                        true,
+                        "optional applied Super-LumiNova index plot, 24 px at 1:1, unlit: its day colour #E3EBC4, so unlit indices read as physical plots over the cockpit",
+                    ),
+                    plot(
+                        "lume_index_24_on",
+                        0.45,
+                        false,
+                        "the same plot lit: white emission the kit tints with the lume role (nightGreen by default)",
+                    ),
+                ],
+                notes: "The invisible disc and the domed cabochon are clear optical glass computed by the kit (optics.md); only the lume plot is pre-built.",
+                ..Kit::default()
+            }
+        }
         "neural_cyber_synapse" => Kit {
             key: "NeuralCyberSynapse",
             build: 37,
@@ -762,6 +810,20 @@ pub fn kit(snake: &str) -> Option<Kit> {
             swatches: vec![disc("spun_titanium_arc_rail", mat::spun(metal::TITANIUM), "the arc rail's tangential grain")],
             ..Kit::default()
         },
+        // Liquid Glass asset orchestrator, 2026-12-01 (RESEARCH.md LIBRARY GAP): the etch's frost.
+        "lumen_etch" => Kit {
+            key: "LumenEtch",
+            build: 62,
+            textures: vec![tex(
+                "cast_acrylic_laser_frost",
+                "extreme macro photograph of laser engraved cast acrylic, dense white frosted micro fractures and tiny melted pits left by a CO2 laser raster, very fine faint horizontal raster lines, uniform frosted surface, monochrome white grain on dark grey, flat top-down view, even diffuse light, seamless tileable texture, material scan",
+                "text, letters, numbers, logo, symbols, glyphs, shapes, objects, plastic sheet edge, bubbles, droplets, perspective, vignette, lighting falloff, seams, blur, colour, cartoon",
+                620_001,
+                "the etch's frost: sparkle and cut-line roughness inside the etched glyphs only, at 4% amplitude at most (the etch is the light source; the clear slab between the glyphs stays the kit's optical glass)",
+            )],
+            notes: "The light guide (TIR, guided flux, graded etch) is the dash's optics; this is only the frost grain of the engraving.",
+            ..Kit::default()
+        },
         "eva_bio_sync" => Kit {
             key: "EvaBioSync",
             build: 64,
@@ -783,6 +845,20 @@ pub fn kit(snake: &str) -> Option<Kit> {
             key: "BionicSpaceframe",
             build: 68,
             swatches: vec![tile("brushed_titanium_strut", mat::brushed(metal::TITANIUM), "the struts' surface (base 12% luminance at most); the truss is the dash's Michell geometry")],
+            ..Kit::default()
+        },
+        // Liquid Glass asset orchestrator, 2026-12-01 (RESEARCH.md LIBRARY GAP): the faceplate grain.
+        "fibre_optic_corona" => Kit {
+            key: "FibreOpticCorona",
+            build: 69,
+            textures: vec![tex(
+                "fused_faceplate_micro",
+                "microscope photograph of a polished fused fibre optic faceplate cross section, thousands of tiny round glass fibre cores packed in a hexagonal honeycomb lattice, grouped in hexagonal multifibre blocks with thin dark boundaries, a few scattered black absorber fibres, monochrome grey, flat top-down view, even diffuse light, seamless tileable texture",
+                "text, numbers, logo, cables, strands, bundle, perspective, vignette, lighting falloff, glare, seams, blur, colour, cartoon, circles of different sizes",
+                690_001,
+                "the fused-faceplate grain inside the 37 hexagonal cells, at 4% amplitude at most, so the plate reads as fused glass; the fibres and their light are the dash's optics",
+            )],
+            notes: "If the 1:1 vet finds the honeycomb irregular, this texture is rejected and a computed hex-block surface replaces it.",
             ..Kit::default()
         },
         "star_sail_origami" => Kit {
