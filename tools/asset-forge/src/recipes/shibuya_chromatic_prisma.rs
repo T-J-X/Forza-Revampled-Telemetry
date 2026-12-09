@@ -29,17 +29,16 @@ use std::time::Duration;
 
 /// The rain-night street plate: a raw-material prompt (research: signs mirrored in the wet road
 /// as long vertical streaks, neon far away and dim, no subject).
-const PLATE_PROMPT: &str = "360 degree equirectangular panorama standing in the middle of a wide empty \
-    city street intersection in Tokyo at night in heavy rain, wet black asphalt mirroring distant neon \
-    signs as long soft vertical streaks, tall dark buildings with small far away coloured shop lights, \
-    dim sodium street lamps, wet haze, very low key, deep black sky, photographic, long exposure, \
-    wide equirectangular panorama";
-const PLATE_NEGATIVE: &str = "people, umbrella, car, vehicle, text, letters, logo, watermark, readable sign, \
-    bright window, daylight, sun, frame, border, vignette, cartoon, illustration, painting, blurry, \
-    jpeg artifacts, oversaturated, fisheye circle";
+const PLATE_PROMPT: &str = "360 degree equirectangular panorama of an empty narrow Tokyo side street at 3 am \
+    in heavy rain, almost black night, only a few small dim distant neon glows far down the street, dark unlit \
+    closed shutters, glossy black wet asphalt with long thin vertical light reflections, deep black sky, \
+    strongly underexposed, very low key night photograph, wide equirectangular panorama";
+const PLATE_NEGATIVE: &str = "billboard, large screen, bright sign, signage, shop window light, people, umbrella, car, \
+    vehicle, text, letters, logo, watermark, daylight, sun, sky glow, frame, border, vignette, cartoon, illustration, \
+    painting, mosaic, blurry, jpeg artifacts, oversaturated, fisheye circle";
 /// Seed of the plate (the dash's asset seeds start at 260 000; 260 001 is the prebuild street
 /// grain).
-const PLATE_SEED: u64 = 260_101;
+const PLATE_SEED: u64 = 260_102;
 /// Plate size (2:1 equirectangular).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Master file name.
