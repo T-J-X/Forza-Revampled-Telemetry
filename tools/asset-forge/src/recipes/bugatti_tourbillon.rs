@@ -200,11 +200,11 @@ mod m {
 
     /// The housing's flats: dark brushed metal (the board's static budget keeps them under 20%).
     pub fn housing() -> Mat {
-        mat::brushed([0.13, 0.13, 0.145]).rough(0.42).named("housing_brushed")
+        mat::brushed([0.104, 0.104, 0.116]).rough(0.42).named("housing_brushed")
     }
     /// The polished anglage round the housing and on every bezel's edge.
     pub fn anglage() -> Mat {
-        mat::polished([0.16, 0.162, 0.17]).rough(0.22).named("anglage_polished")
+        mat::polished([0.112, 0.114, 0.12]).rough(0.24).named("anglage_polished")
     }
     /// A bezel's dark turned top.
     pub fn bezel_top() -> Mat {
