@@ -97,7 +97,7 @@ Recipe: `const { assert!(…) }` at line 429 and rustfmt from the repo root; mar
 ### 15. Report shared-code items to the coordinator
 The Exo 2 MSDF notch in "4" and "9"; the `common::liquid` tilt law (vertical g, not longitudinal); kit support to sample a film table by normal.
 - Done when: each is named in `HANDOVER.md` and sent to the coordinator.
-- Done: no
+- Done: yes (2026-12-08: HANDOVER "Shared items reported to the coordinator", and sent)
 
 ### 16. Re-render, then finish steps 6 to 10
 After items 3–14 go on the board and through ComfyUI and Blender, render a new version, then: goldens on lavapipe in WSL written and checked twice; `dash_gates`; the live bench with a scaffold baseline; the OSD live view (carousel, brand logo on car change, custom name); the product page; handover shots and the before and after pair; the closing review V1–V26 and the four audit skills; the six-lead panel and checker; `REVIEW PANEL KineticLiquidMetal`; the merge by AGENTS.md rule 16; cloud spend recorded.
