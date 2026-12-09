@@ -28,13 +28,14 @@
 //! | Beads | 11 sessile beads (shift strip), outside-in | x −300..300, y −296, 12 px sag | Ø 12 dark, 16–28 lit | 1 |
 //! | Boss | clear glass boss, gear on it | (0, −24) | R 84, collar to R 100 | 1 |
 //! | Gear | Exo 2 800 | (0, −24) | cap 120 | 1 |
-//! | Speed | Exo 2 300, tabular, right-aligned | right edge x 670, y −70 | cap 132 | 2 |
+//! | Speed | Exo 2 300, tabular, right-aligned | right edge x 620, y −70 | cap 104 | 2 |
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
 //! | Scale | etched ticks every 500 rpm, numerals every 1000 | ticks r 208–219, numerals r 192 | cap 24 | 5 |
 //! | Drop | the star of liquid metal, its oil film | (0, −24) | body R 128, tips ≤ R 176 | 4 (figure) |
-//! | G | lateral and longitudinal G in hundredths | x −560, y −60 and 50 | cap 50 | 4 |
-//! | Brake | a slim column of the metal | x −632, y −120..100 | 16 wide | 4 |
-//! | Slip | body slip, `caution` above 8° | right edge x 670, y 128 | cap 52 | 4 |
+//! | G pool | a drop of the metal in a dish, thrown by the felt G (48 px a g) | (−480, −20) | dish R 86, drop R 24 | 4 |
+//! | G | lateral and longitudinal G in hundredths, beside the pool | x −384, y −20 and 60 | cap 28 | 4 |
+//! | Brake | a slim column filled with the metal | x −600, y −120..100 | 16 wide | 4 |
+//! | Slip | body slip, `caution` above 8°; a bead of the metal in a channel (0–30°) | right edge x 620, y 110; channel x 400..620, y 170 | cap 44 | 4 |
 //! | Logo | the car's logo or the custom name | (−560, 150) | 200 × 50 | 5 |
 //!
 //! Draw order: the track and collar plate (dimmed under the static-luminance cap), the etched
@@ -120,28 +121,46 @@ const BEAD_GROW: f32 = 1.2;
 const BAR_CORE: f32 = 20.0;
 /// See [`BAR_CORE`].
 const BAR_GLOW: f32 = 28.0;
-/// Speed: right edge, cap-middle line and cap height.
-const SPEED_RIGHT: f32 = 670.0;
+/// Speed: right edge, cap-middle line and cap height. Under the gear's 120 (the gear leads;
+/// v8's 132 led the gear in the squint), and 100 px in from the envelope's edge (board
+/// `Blob · v9 · flank instruments`).
+const SPEED_RIGHT: f32 = 620.0;
 /// See [`SPEED_RIGHT`].
 const SPEED_Y: f32 = -70.0;
 /// See [`SPEED_RIGHT`].
-const SPEED_CAP: f32 = 132.0;
+const SPEED_CAP: f32 = 104.0;
 /// The speed unit's baseline.
-const UNIT_Y: f32 = 58.0;
+const UNIT_Y: f32 = 34.0;
 /// Slip: cap-middle line and cap.
-const SLIP_Y: f32 = 128.0;
+const SLIP_Y: f32 = 110.0;
 /// See [`SLIP_Y`].
-const SLIP_CAP: f32 = 52.0;
-/// The G figures: left edge, lines and cap.
-const LEFT_X: f32 = -560.0;
+const SLIP_CAP: f32 = 44.0;
+/// The slip channel: a bead of the metal rolls along it, 0° at its left end and
+/// [`SLIP_FULL`] at its right.
+const SLIP_CHANNEL: Rect = Rect {
+    min: vec2(400.0, 163.0),
+    max: vec2(620.0, 177.0),
+};
+/// See [`SLIP_CHANNEL`].
+const SLIP_FULL: f32 = 30.0;
+/// The G pool: a dish in which a drop of the same metal is thrown by the felt G.
+const POOL_C: Vec2 = vec2(-480.0, -20.0);
+/// See [`POOL_C`]: the dish's radius, the drop's, and its travel per g.
+const POOL_R: f32 = 86.0;
+/// See [`POOL_C`].
+const POOL_DROP_R: f32 = 24.0;
+/// See [`POOL_C`].
+const POOL_PX_PER_G: f32 = 48.0;
+/// The G figures: left edge, lines and cap (beside the pool).
+const LEFT_X: f32 = -384.0;
 /// See [`LEFT_X`].
-const LAT_Y: f32 = -60.0;
+const LAT_Y: f32 = -20.0;
 /// See [`LEFT_X`].
-const LONG_Y: f32 = 50.0;
+const LONG_Y: f32 = 60.0;
 /// See [`LEFT_X`].
-const READOUT_CAP: f32 = 50.0;
+const READOUT_CAP: f32 = 28.0;
 /// The brake column.
-const BRAKE_X: f32 = -632.0;
+const BRAKE_X: f32 = -600.0;
 /// See [`BRAKE_X`].
 const BRAKE_TOP: f32 = -120.0;
 /// See [`BRAKE_X`].
@@ -1062,6 +1081,20 @@ impl KineticLiquidMetal {
                     metal,
                 );
             }
+            // The flanks' liquid instruments, in the same layer (a layer of their own cost
+            // 0.06 ms in v9): the brake column fills, the G pool's drop is thrown by the felt
+            // G, and the slip bead rolls along its channel.
+            let mut flank = [Piece::circle(Vec2::ZERO, 1.0); 3];
+            let n = self.flank_pieces(&mut flank);
+            for piece in &flank[..n] {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: core::slice::from_ref(piece),
+                        smooth: 0.0,
+                    },
+                    metal,
+                );
+            }
             // Each satellite is its own one-piece blob: only its own few pixels are shaded.
             let mut sats = [(Vec2::ZERO, 0.0); SATS];
             let count = self.satellites(&mut sats);
@@ -1240,6 +1273,39 @@ impl KineticLiquidMetal {
     }
 
     /// Ranks 2 and 4: the speed and its unit, slip, the G figures, the brake column and the logo.
+    /// Where the G pool's drop sits: thrown sideways as the main drop leans (its smoothed
+    /// tilt) and up the screen under braking, down under power, [`POOL_PX_PER_G`] a g, held
+    /// inside the dish.
+    fn pool_drop(&self) -> Vec2 {
+        let x = -self.slosh.tilt().sin() / self.slosh.tilt().cos().max(0.2);
+        let y = finite(self.sig.g_long);
+        let offset = vec2(x, y) * POOL_PX_PER_G;
+        let reach = POOL_R - POOL_DROP_R - 6.0;
+        let len = offset.length();
+        POOL_C + if len > reach { offset * (reach / len) } else { offset }
+    }
+
+    /// The flanks' metal into `out`: the brake column's fill (when the brake is on), the G
+    /// pool's drop and the slip bead.
+    fn flank_pieces(&self, out: &mut [Piece; 3]) -> usize {
+        let mut n = 0;
+        let brake = finite(self.sig.brake).clamp(0.0, 1.0);
+        if brake > 0.005 {
+            let r = BRAKE_W * 0.5 - 3.0;
+            let bottom = vec2(BRAKE_X, BRAKE_BOTTOM - 3.0 - r);
+            let span = (BRAKE_BOTTOM - BRAKE_TOP - 6.0 - 2.0 * r) * brake;
+            out[n] = Piece::capsule(bottom - vec2(0.0, span), bottom, r).dome(r, 0.0);
+            n += 1;
+        }
+        out[n] = Piece::circle(self.pool_drop(), POOL_DROP_R).dome(POOL_DROP_R * 0.7, 0.0);
+        n += 1;
+        let bead_r = SLIP_CHANNEL.height() * 0.5 + 2.0;
+        let share = (self.slip_shown.clamp(0, 99) as f32 / SLIP_FULL).clamp(0.0, 1.0);
+        let x = SLIP_CHANNEL.min.x + bead_r + (SLIP_CHANNEL.width() - 2.0 * bead_r) * share;
+        out[n] = Piece::circle(vec2(x, SLIP_CHANNEL.center().y), bead_r).dome(bead_r, 0.0);
+        n + 1
+    }
+
     fn draw_readouts(&self, p: &mut Painter<'_>, pal: &Palette) {
         let speed = TextStyle::new(self.faces.speed, SPEED_CAP)
             .paint(pal.roles.ink)
@@ -1297,15 +1363,15 @@ impl KineticLiquidMetal {
             .align(Align::Left, VAlign::CapMiddle)
             .tabular();
         for (y, name, hundredths, plus) in [
-            (LAT_Y, "LAT G", self.g_lat_shown, false),
-            (LONG_Y, "LONG G", self.g_long_shown, true),
+            (LAT_Y, "LAT", self.g_lat_shown, false),
+            (LONG_Y, "LONG", self.g_long_shown, true),
         ] {
             p.text(vec2(LEFT_X, y - READOUT_CAP * 0.5 - 14.0), name, &micro);
             let h = hundredths.clamp(-399, 399);
             let a = h.unsigned_abs();
             let sign = if h < 0 {
                 "−"
-            } else if plus {
+            } else if plus && h > 0 {
                 "+"
             } else {
                 ""
@@ -1323,24 +1389,31 @@ impl KineticLiquidMetal {
             static_ink(pal.roles.hairline),
             Stroke::rim_px(1.5),
         );
-        let brake = finite(self.sig.brake).clamp(0.0, 1.0);
-        if brake > 0.005 {
-            let inner = column.inset(3.0);
-            let h = inner.height() * brake;
-            let fill = Rect::from_xywh(inner.min.x, inner.max.y - h, inner.width(), h);
-            p.fill(
-                &Shape::round_rect(fill, inner.width() * 0.5),
-                Gradient::linear(vec2(fill.min.x, 0.0), vec2(fill.max.x, 0.0))
-                    .stop(0.0, pal.roles.ink.intensity(0.3))
-                    .stop(0.35, pal.roles.ink)
-                    .stop(1.0, pal.roles.ink.intensity(0.12)),
+        // The G pool's dish and its 0.5 g and 1 g rings: static parts.
+        p.stroke(
+            &Shape::circle(POOL_C, POOL_R),
+            static_ink(pal.roles.hairline),
+            Stroke::rim_px(1.5),
+        );
+        for g in [0.5, 1.0] {
+            p.stroke(
+                &Shape::circle(POOL_C, POOL_PX_PER_G * g),
+                static_ink(pal.roles.hairline.intensity(0.4)),
+                Stroke::rim_px(1.0),
             );
         }
+        // The slip channel.
+        p.stroke(
+            &Shape::round_rect(SLIP_CHANNEL, SLIP_CHANNEL.height() * 0.5),
+            static_ink(pal.roles.hairline),
+            Stroke::rim_px(1.5),
+        );
         let under = TextStyle {
             align: Align::Center,
             ..micro
         };
         p.text(vec2(BRAKE_X, BRAKE_BOTTOM + 30.0), "BRK", &under);
+        p.text(vec2(POOL_C.x, POOL_C.y + POOL_R + 30.0), "G", &under);
         // The logo never moves: its ink goes through the burn-in cap like every static part.
         let mut logo_pal = *pal;
         logo_pal.roles.ink = static_ink(pal.roles.ink);
@@ -1388,6 +1461,13 @@ mod tests {
         assert!(inside(LOGO_ZONE));
         assert!(SPEED_RIGHT <= envelope().max.x && SPEED_Y - SPEED_CAP * 0.5 >= envelope().min.y);
         assert!(SLIP_Y + SLIP_CAP * 0.5 <= envelope().max.y);
+        assert!(inside(SLIP_CHANNEL));
+        assert!(inside(Rect::from_center_size(POOL_C, Vec2::splat(2.0 * POOL_R + 4.0))));
+        // The pool and the G figures clear the track, and the gear leads the speed.
+        const { assert!(POOL_C.x + POOL_R < LEFT_X - 8.0) };
+        // "−0.96" measured 3.65 caps wide in v9; the track's plate starts 6 px outside it.
+        const { assert!(LEFT_X + 3.8 * READOUT_CAP < CENTER.x - TRACK_R - 14.0 - 6.0) };
+        const { assert!(GEAR_CAP > SPEED_CAP) };
         // The track plate is the recipe's sprite.
         assert!((TRACK_SPRITE - 2.0 * (TRACK_R + 14.0 + 6.0)).abs() < 1e-3);
     }

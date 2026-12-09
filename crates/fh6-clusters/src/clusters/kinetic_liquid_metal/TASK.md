@@ -52,7 +52,7 @@ Fingering with the D ≈ 1.3 outline and satellites beyond the crests (their own
 ### 6. Gear leads speed
 Gear cap 120 sits under speed cap 132; the family spec says gear 200, speed 104. Raise the gear (and draw it in a bloom layer as `HeroGear` asks) or log the departure with its reason.
 - Done when: the 03 squint keeps the gear above the speed, or the handover logs the change.
-- Done: no
+- Done: yes (2026-12-08, v9b: speed cap 104 under the gear's 120, the family's 200 does not fit the 168 px boss; glance on 02 and 03: gear 16.6:1 at 0.79, speed 10.7:1 at 0.49)
 
 ### 7. Fix the glass boss and the static parts
 Make the boss `OpticalGlass` or remove its static ring and lip arc; route every static part (boss rim p95 0.597, lip arc p95 0.670, logo p95 0.71) through `static_ink`; remove the literal `Color::WHITE` mixes (mod.rs 822, 946, 1027, 1049, 1095) and use palette roles, including the family's `primary` fresnel kicker.
