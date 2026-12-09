@@ -473,6 +473,99 @@ Glance, cockpit composite, all four states (`glance_v14f`): gear 13.9 / 17.2 / 1
 ### What the review set could not show
 The parked or dimmed GPU time (item 19); the response label with a known cylinder count (no review state sets one; unit-tested); the hood view (cockpit-only dash).
 
+## Review panel
+Six-lead review panel on the final build v14f (code `0292dcf0`, renders at `61af2f3a`, code-identical), 2026-12-09. The six seats ran in parallel, then the checker (Project Lead, 2026-12-09). Full reports: `D:/FH6/dashes/faraday_mandala/review/close_v14f/panel/` (`seat1_design_director.md` … `seat6_qa_release.md`, `checker.md`).
+
+Reviewers: the design director (`hmi-design-director`, hat 3C), the HMI/UX lead (`hmi-ux-lead`), the research scout (`research-scout-lead`), the technical artist (`tech-artist-lead`), the Rust systems lead (`rust-systems-lead`), the QA lead (`qa-release-lead`); the checker (`review-panel-checker`).
+
+Their no answers, in short:
+- design director: lines 22, 26, 27, 42, 43; V10, V15, V18; AHP1, AHP2, AHP4, AHP12; OOP3; TV1, TV6.
+- HMI/UX lead: lines 22, 43, 44; V6, V10, V11, V12; OOP5; DGM1, DGM2; TV1, TV6.
+- research scout: lines 42, 44; V13, V14, V15; AHP1, AHP2.
+- technical artist: lines 27, 30, 32, 33, 41, 43; V17, V18; KPR4, KPR5, KPR7, KPR8; AHP12; OOP3; TV1, TV6.
+- Rust systems lead: lines 6, 13, 41, 43; KPR5, KPR6, KPR7; OOP9, OOP11.
+- QA lead: lines 5, 6, 13, 35, 37, 39–44; V25; OOP9; DGM13, DGM14. Workspace clippy is clean; `cargo test -p fh6-clusters --test dash_gates` fails on this head (G2/G3, the matrix row's note; seats 5 and 6 and the checker, each its own run).
+
+### Findings (finding · raised by · checker), and what was done
+Nothing was fixed after the panel: the Project Lead's STOP of 2026-12-09 (TJX: "i just wanted a simple comfy ui test and blender test. then penpot setup nice for now then everything stop.") came while the checker ran. Every finding below is **not fixed, held**, and the dash does **not** merge.
+
+1. Speed, rpm and band sit at one level in the squint view; the rpm pod copies the speed pod · design director · confirmed in part (the dish level depends on the zone)
+2. Pods are boxed panels with plain type; the hardware reads as one plate (TV6) · design director, HMI/UX, research scout, technical artist, Rust systems · confirmed
+3. The ComfyUI etch is not visible at glance (lines 27, 32) · design director, technical artist · confirmed
+4. Pod windows are a flat #161616 box · design director, technical artist · confirmed
+5. The square band shows clipped white LED-matrix glints · design director · confirmed
+6. The contours are constant-width line art · design director · confirmed
+7. Identical hooks; V15 masses differ from the reference · design director, research scout · confirmed
+8. AHP12: zone arc across the neck and the "7" inlay, ticks on the necks, inlay reads as a decal · design director, technical artist · confirmed
+9. Necks meet the lip with no contact line · design director · confirmed
+10. The pod bezel catch line clips at 1.0 and is static at rest · design director, HMI/UX, technical artist · confirmed in part (it moves under lateral G)
+11. Lamp hue steps back towards orange at the shift point · design director · confirmed
+12. Twelve-fold not recognisable in 04 · design director, research scout · confirmed in part (03's disorder is expected)
+13. `figure_zone` not implemented; V12 badge · design director, HMI/UX, Rust systems · confirmed (whether V12 fails once declared is unsettled)
+14. Right pod reaches the car's centre screen · design director, HMI/UX · confirmed
+15. Boards lag the code (no zone arc or inlay, Hz label, serif fallback) · design director, research scout · confirmed
+16. AHP1 and line 41 late; line 30; line 35 · design director, research scout, technical artist, Rust systems, QA · confirmed (history)
+17. AHP2 and V13: cold reviewer "don't know" · design director, research scout · confirmed (history)
+18. OOP9: no parked GPU number · design director, HMI/UX, Rust systems, QA · confirmed
+19. At the limiter the band leads the lamps · HMI/UX · confirmed
+20. The shift stage is the dimmest lamp state; L5 2.9:1 · HMI/UX · confirmed
+21. The static units digit "0" · HMI/UX · confirmed
+22. "MPH" and "RPM" labels at 2.1:1 at the blur gate · HMI/UX · confirmed
+23. Crown lamps over the numerals 3 to 6 · HMI/UX · confirmed (geometry; the misread is a judgement)
+24. Blind read answers not stored; the packet is v14e · HMI/UX · confirmed
+25. Flash areas inside the metal not named in the handover · HMI/UX, Rust systems, QA · confirmed
+26. A hood pick draws the cockpit layout at 0.68 · HMI/UX · confirmed (already a shared request)
+27. Closing review on v14f walks only V1–V26 (lines 1–44 and the KPR, AHP, OOP and DGM answers are v13's; line 39) · research scout, technical artist, Rust systems, QA · confirmed
+28. V14 has no measured inventory; V15 answered with the board · research scout · confirmed
+29. Handover shots and the before/after pair are v13's · research scout, technical artist, QA · confirmed
+30. RESEARCH: stale §11.1 bullets, SOURCES.md, B2/L1 citations, D3 citation, crown named as B1, sibling check, solver, §12 · research scout, Rust systems, QA · confirmed
+31. B4 citation misattributed · research scout · not confirmed (Edwards & Fauve abstract cited; superlattices unsettled)
+32. D4 correction claim is an inference; two sources returned 403 · research scout · not re-checked (no web access)
+33. Limiter state may read as a rosette · research scout · not confirmed
+34. Cylinder premise missing from the coordinator request · research scout · confirmed
+35. Render-head files disagree · research scout, Rust systems, QA · confirmed
+36. Masters list and ASSETS row stale; recipe doc comment contradicts itself · technical artist · confirmed
+37. Unlit lens glint is a streak, not a key-side point (E1) · technical artist · confirmed in part ("two light directions" not confirmed)
+38. Necks an even grey (M1); no cross-grain streak on the spun channel (M3) · technical artist · confirmed (M3 on the rest plate only)
+39. KPR4: hand-rolled bpy material and a private render · technical artist · confirmed
+40. KPR5: undocumented opal builder; `hero/texture.rs` and `bosch_ddu.rs` touched but "None" recorded · technical artist, Rust systems, QA · confirmed
+41. KPR7: four prebuild files unused · technical artist, Rust systems · confirmed
+42. KPR8: the etch has hatch and swirl defects where the ring samples · technical artist · confirmed (the Rust systems seat's KPR8 yes not confirmed)
+43. Lit lamps are vector discs; the band core is a hard stripe · technical artist · confirmed
+44. `dash_gates` is red (matrix row note) · Rust systems, QA · confirmed
+45. Live bench and line 13 output not from the final build · Rust systems, QA · confirmed
+46. OOP11: the numeral inlay paints over clear pixels · Rust systems · confirmed (design director's and technical artist's OOP11 yes not confirmed)
+47. Hz readout loses its leading digit at 1000 Hz or more · Rust systems · confirmed
+48. `NECK` missing from the recipe-sync test · Rust systems · confirmed
+49. A reverted font leaves the role face · Rust systems · confirmed
+50. Setting looked up every frame; band constants restated; minor scope and forwarder · Rust systems · confirmed
+51. Gate scripts hide failures (piped into grep) · QA · confirmed
+52. Golden re-check on the head interrupted (DGM13, V26) · QA · confirmed
+53. OSD close can replay a gear change (DGM14) · QA · confirmed in part (on-screen effect unsettled)
+54. TASK.md and HISTORY.md stale · QA · confirmed
+55. HANDOVER:96 items (5) and (9) and the `SHIFT_BAND` doc describe behaviour v14f lacks · checker (from HMI/UX and Rust systems evidence) · confirmed
+
+### Confirmed findings that hold the merge (TJX, 2026-12-08: hardware, asset, material, recreation or 2027-look)
+These are the findings that hold the merge under TJX's 2026-12-08 rule:
+- 2: pods as boxed panels with plain type; the hardware as one plate (**hardware, TV6**)
+- 3: the ComfyUI etch is not visible (**asset**)
+- 4: pod windows a flat #161616 box (**material**)
+- 5: clipped white square glints (**material**)
+- 6: contours as constant-width line art (**material/recreation**)
+- 7: identical hooks; V15 masses differ (**recreation**)
+- 8: AHP12 neck joinery: zone arc, ticks, inlay decal (**hardware**)
+- 9: no contact line between neck and lip (**hardware**)
+- 10: static bezel catch line at 1.0 (**material**)
+- 12: twelve-fold not recognisable in 04 (**recreation**)
+- 14: right pod at the car's screen (fit; its fix is a plate change, **hardware**)
+- 17: AHP2 "don't know" (**recreation**, history)
+- 37: unlit lens glint, E1 (**material**)
+- 38: necks M1 and channel M3 (**material**)
+- 42: KPR8 etch defects (**asset**)
+- 43: lit lamps as vector discs; band core stripe (**material**)
+
+Also holding: `dash_gates` red (finding 44: move the note out of the inputs cell of `docs/TELEMETRY_USAGE_MATRIX.md:201`), and TJX's rev-limiter rule of 2026-12-09 (RL1 to RL22, `AGENTS.md` of this folder): the 11-lamp crown is a lamp row the benchmark does not have (its ring of lamps is the band), so the crown likely has to go into the dish's own form. Not yet answered line by line.
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `ec93d29c`.
