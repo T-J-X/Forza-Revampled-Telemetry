@@ -564,6 +564,7 @@ pub fn render_all(
                 host.draw(&mut p, &layout, &cfg, frame, now, name, LiveStatus::Dyno);
             }
             kit.set_underlay(host.underlay(now, &cfg));
+            kit.set_world_veil(host.world_veil());
             kit.set_bloom(host.idle_dim(now, &cfg) >= 1.0);
             kit.set_pools(host.pools(&layout, frame, &cfg, blocker.is_none()).as_slice());
             let mut encoder = ctx.device.create_command_encoder(&Default::default());
@@ -713,6 +714,7 @@ pub fn render_sequence(
             host.draw(&mut p, &layout, &cfg, frame, now, live.name, LiveStatus::Dyno);
         }
         kit.set_underlay(host.underlay(now, &cfg));
+        kit.set_world_veil(host.world_veil());
         kit.set_pools(host.pools(&layout, frame, &cfg, true).as_slice());
         let mut encoder = ctx.device.create_command_encoder(&Default::default());
         kit.render(

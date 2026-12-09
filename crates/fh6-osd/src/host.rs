@@ -336,6 +336,13 @@ impl OsdHost {
         oled_care::osd_idle_dim(cfg.oled_idle_dimmer_enabled, cfg.oled_dimmer_min_alpha, idle)
     }
 
+    /// What the captured game is seen through behind the OSD's glass: the underlay without the
+    /// idle dim, which the frame itself already applies to the glass.
+    #[must_use]
+    pub fn world_veil(&self) -> f32 {
+        draw::underlay(self.anim.open.progress())
+    }
+
     /// The black underlay alpha behind the OSD at `now`: [`draw::underlay`], deepened by the
     /// idle dim so the paused game dims with the menu.
     #[must_use]

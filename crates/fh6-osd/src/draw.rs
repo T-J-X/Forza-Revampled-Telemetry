@@ -547,21 +547,6 @@ pub fn live_backing(p: &mut Painter<'_>, blocker: Option<(&ScrimFit, Wash)>) {
     }
 }
 
-/// Where the OSD's glass lies, in target pixels, with the reach of its rims: what a host's game
-/// capture must cover for the glass to bend the paused game (`Refraction::World` clamps outside
-/// the captured region).
-#[must_use]
-pub fn glass_bounds(frame: Frame) -> Rect {
-    const REACH: f32 = 48.0;
-    let top = NOTICE_Y - NOTICE_H * 0.5 - REACH;
-    let bottom = HINT_Y + HINT_H * 0.5 + REACH;
-    Rect::from_points(
-        vec2(GLASS_X0 - REACH + frame.ox, top) * frame.k,
-        // The panel slides in from the right as the OSD opens.
-        vec2(GLASS_X1 + REACH + PANEL_SLIDE + frame.ox, bottom) * frame.k,
-    )
-}
-
 /// The live layout: the cluster at its real height and scale, gliding to the live zone.
 #[must_use]
 pub fn live_layout(base: &Layout, anim: &OsdAnim, frame: Frame) -> Layout {
