@@ -13,7 +13,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 From `D:\FH6\audit\2026-12-01\findings.md` (one reviewer's first look at 4K crops, mid cruise and redline): items 1 to 6 below. GPU p50 0.166 ms, p99 0.247 ms, within the limit.
 
-Design sign-off issue: not opened yet (2026-12-01)
+Design sign-off issue: [#100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF Gt7HoodPro: no`, 30 confirmed findings on the build of `main` 5fbe5a14.
 
 ## What is left, in order
 
@@ -86,3 +86,44 @@ Export the boards to `D:\FH6\dashes\gt7_hood_pro\boards\` and copy the 4K master
 Follow the board's cold findings on a `claude/rework-*` branch through steps 1 to 10 of CLUSTER_PROMPT.md, run the six-lead panel on that build, and merge by AGENTS.md rule 16.
 - Done when: the rework is on `main` and the board's sign-off is in HISTORY.md.
 - Done: no
+
+### 15. Fix the design sign-off board's findings (issue #100)
+The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 30 findings. Each is a checklist item on [issue #100](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/100), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
+
+- F1 (cold-reviewer, HMI/UX) The rev bar is dark below the alert, which starts at 93% of the shift point, so rpm cannot be read below the red state.
+- F2 (cold-reviewer) The bar has no numerals, scale marks or redline mark, and no rpm figure is shown anywhere (`c_02_left.png`).
+- F3 (cold-reviewer) On a still frame, "high" and "limiter" differ only in brightness.
+- F4 (cold-reviewer, design director, HMI/UX) The BOOST, BRK, THR, mph and trip labels fail the blur gate.
+- F5 (cold-reviewer, HMI/UX) The limiter telltale differs from its off state mostly by hue.
+- F6 (cold-reviewer, design director) The boost arc has four engraved marks and no numerals, so its reading cannot be told (`c_02_left.png`).
+- F7 (cold-reviewer, design director) The steering dot sits at the centre in every state and frame, and it has no label.
+- F8 (cold-reviewer, HMI/UX) The trip box reads "0.0 mi" in every image.
+- F9 (HMI/UX) Hood legibility over a bright backdrop has not been measured.
+- F10 (research scout) The tyre diagram (about 128x165 px) and the boost arc (about 123 px across) are smaller than GT7's (about 210x214 px and 164 px, `RESEARCH.md:19-20`).
+- F11 (cold-reviewer) The speed is set in a wide, thin face (Michroma) and the gear in a heavier one (Orbitron 600), so the two do not read as one weight (`c_02_left.png`).
+- F12 (cold-reviewer, in part) The left group (car chip, boost, trip box, lamp, BRK) is denser than the right group (THR, lamp, wordmark) (`c_02_left.png`, `c_02_right.png`).
+- F13 (design director, research scout) `RESEARCH.md` does not cite the five-golden benchmark inspection.
+- F14 (research scout) `RESEARCH.md:78` says the Drive folder `gt7_hood_pro\references\` holds `SOURCES.md`.
+- F15 (research scout) The boost scale "x100 kPa, -1 to 2, like GT7's boost gauge" (`RESEARCH.md:48`) has no citation.
+- F16 (design director) The family spec contradicts its own pattern-setter.
+- F17 (cold-reviewer, design director, technical artist) The forged-carbon car chip reads as marble or camouflage, with no clear coat: grey mottled patches of about 25 to 40 px with blue-teal flecks and no coat streak (`c_chip_02_4x.png`).
+- F18 (technical artist, design director) The flat black-glass faces (the chip's canopy, the trip face) are an even lifted grey with no reflection band.
+- F19 (technical artist, in part) A straight vertical line runs down the chip's centreline at the nose (`c_chip_02_4x.png`, `seat_artist\asset_car_nose_6x.png`).
+- F20 (technical artist) The source plate and tile clip to white. `probe --straight` gives max 1.0000 in `assets/clusters/gt7_hood_pro/plate_0.png` and `suggest_0.png`, and the recipe's comment at `:52` says the chamfers still clip. In the render the static parts peak at 0.649…
+- F21 (design director, research scout; in part) The black keyline is built from 8 or 12 offset glyph copies.
+- F22 (HMI/UX) The strip strobes from the shift point, about 97% of the limiter, not at the limiter.
+- F23 (cold-reviewer, design director) During the upshift hand-over the tile's "4" sits beside the new gear "4", and at frame 46 it touches it.
+- F24 (cold-reviewer) On the frame the gear is taken (frame 42) the tile turns pale pink and its figure washes out: `FLASH_ALPHA` 0.4 of white ink goes over the tile's face (`mod.rs:164-166`, `888-893`; `c_f42.png`).
+- F25 (HMI/UX, in part) There is no resume guard after the dash is hidden (OSD, menu, pause).
+- F26 (research scout) Two display constants have no source and no inference label.
+- F27 (research scout) The sibling check and the extreme-car tests are incomplete.
+- F28 (technical artist) There is no prebuild folder and no no-prebuild note.
+- F29 (technical artist) The master names in `assets/clusters/gt7_hood_pro/ASSETS.md` do not identify the Drive files.
+- F30 (technical artist, in part) Whether the recipe reproduces the runtime files byte for byte is not assessed; it needs an asset-forge job.
+
+- Done when: every item is ticked on issue #100, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF Gt7HoodPro: yes` on the issue (or the remaining no's).
+- Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
