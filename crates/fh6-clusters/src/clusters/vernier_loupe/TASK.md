@@ -99,3 +99,27 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 3. Fix or report panel findings (any visible fix goes to the Penpot board first); rename the checklist to "Closing review" and add the "Review panel" section.
 4. Live bench on a quiet PC (checklist line 6).
 5. Rule 16 merge by 2026-12-10 18:00 UTC, then rule 17; `MERGED VernierLoupe` to the Project Lead.
+
+## Parked 2026-12-10 ~05:30 UTC (Project Lead: weekly usage at 94%; idle until the 12-15 13:00 UTC reset)
+
+**The rev limiter in the loupe (done, on the branch).** Lead · Design's ruling (2026-12-09, after TJX called the pod arc "disgusting"; `D:\FH6\dashes\vernier_loupe\review_orch-reviewers\FINDINGS-revlimiter-tjx.md`): delete the 13-pod arc and its rod; the revs live in the loupe's ring of light. Build-up = the ring fills in the stage colours plus the loupe's swell; shift = the whole ring steady in `shift_lamp` from `Signals::shift_rpm`, released 120 rpm under it (`ShiftLights::update_split`); limiter = only the ring strobes, on `Signals::on_limiter`, its lit phase 1.5x wider with a white-hot core (R0 fix, so 3 and 4a differ in a still); the gear takes the lamp's echo at the shift and the `HeroGear` 2 Hz pulse on the limiter; the reading holds on the limiter latch (the 30 Hz flash is gone). Shared signals only. Code 2e044f2b, goldens e7d110b3, gate round 1 fixes f1de0c83 (shift ring 8 px: 4.8:1 cockpit, 4.9:1 hood; RL6, RL15/16 tests; R12 carousel). orch-liquid-glass's gate R2-R12 yes on f1de0c83; R1 waits on Tools · Asset check.
+
+**Where it stopped.** The six-lead panel ran on f1de0c83 (seat files `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\seat*.md`); the checker was running and orch-liquid-glass asked to hold commits until it sends the confirmed list. TJX's order via orch-github (2026-12-10): no merge with the panel's "no" lines reported; fix each in code (plate/board where needed), re-check, then merge by rule 16. Lines 30 and 34 are history and cannot be fixed (told orch-github).
+
+**Uncommitted fixes in the worktree** (also saved as `D:\FH6\dashes\vernier_loupe\wip\panel-line-fixes_2026-12-10_on_f1de0c83.patch`; tests 21/21 and clippy clean, not rendered):
+- KPR8: the recipe fades the plate's ceiling (0.30-0.46 of the height) and the floor patches (0.88-0.96) to black (`darken_ceiling`, unit test); the ledger line takes `studio::SEAM_DENOISE`/`SEAM_MASK`. The plate's u = 0.5 seam is already gone in the 12-08 plate (1:1 crops `review\thread\fix_2026-12-10\plate_*`); the ceiling panels are what is left. Needs `asset-forge build --set vernier_loupe` (Blender only; ComfyUI cached), then 1:1 vetting, a new `VETTING` text, and Tools · Asset check.
+- OOP5: `LOUPE_ENV` 0.5 on the loupe's env gain (the lower reflection arc was static at p95 0.36, `fix_2026-12-10\static_pre\`).
+- OOP6: the hood ring keyline at the cores' alpha (0.92); preview-export writes `hood_<state>_white.png` for `glance` over a white bonnet.
+- OOP9: preview-export's `--cluster` set times the parked car (state 01, 120 frames) lit and dimmed (no bloom, multiply to `OledDimmerMinAlpha`).
+- DGM14: `snaps_to_data` with the test `closing_the_osd_snaps_to_the_data_with_no_gear_morph_or_glint`; gear 10 render still to do (scratchpad `g10.sh` patches `SHIFT_HELD`'s gear to 10 for one render and restores it).
+- HANDOVER: RL11 path fixed.
+- Frozen expectations for the next render: `review\thread\fix_2026-12-10\EXPECTATIONS.md`; before set `renders\2026-12-10_before_f1de0c83\`.
+
+**Careful:** `C:\fh6-targets\vernier_loupe\release\preview-export.exe` was built with gear 10 in `SHIFT_HELD`; rebuild it before any render.
+
+**Next after the reset, in order:**
+1. Read orch-liquid-glass's confirmed panel list; merge it with the lines above; visible fixes to the Penpot board first.
+2. Commit the worktree fixes plus the panel fixes; asset build (local lane), vet the plate, render once (`--cluster VernierLoupe`), gear-10 render.
+3. Re-check: static (OOP5), hood over white (OOP6), parked GPU (OOP9), gear 10 (DGM14), V1-V26 with the cold reviewer and blind read (line 39), AHP2 sheets against `research\references\` (line 42), AHP12 3x macros, DGM1/DGM2 glance zones both views.
+4. Line 6: `bench4.sh` (four interleaved dash/scaffold pairs) on the local lane.
+5. Goldens on WSL lavapipe twice, workspace gate, rule 16 merge, rule 17; `MERGED VernierLoupe · <sha>` to the Project Lead.
