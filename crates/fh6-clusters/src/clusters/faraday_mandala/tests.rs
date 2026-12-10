@@ -1,0 +1,830 @@
+//! Unit tests of the layout and the dash's own state (no GPU): the physics has its own in
+//! `physics.rs`, and the renders are checked by the golden harness and `dash_gates`.
+use super::*;
+
+/// The cockpit envelope (local px): x −720..720, y −320..240.
+const ENVELOPE: Rect = Rect {
+    min: Vec2 { x: -720.0, y: -320.0 },
+    max: Vec2 { x: 720.0, y: 240.0 },
+};
+
+#[test]
+fn the_onset_has_a_two_percent_guard() {
+    // Rises only above 7% throttle, falls flat only at or below 5%: feathering between does not
+    // flicker the surface (RESEARCH.md §7, the 2% design guard).
+    assert!(!stands(false, 0.0));
+    assert!(!stands(false, 0.06));
+    assert!(!stands(false, ONSET_ON));
+    assert!(stands(false, 0.08));
+    assert!(stands(true, 0.06));
+    assert!(stands(true, 0.051));
+    assert!(!stands(true, ONSET_OFF));
+    assert!(!stands(true, f32::NAN));
+    let mut was = false;
+    for t in [0.08, 0.06, 0.055, 0.06, 0.052] {
+        was = stands(was, t);
+        assert!(was, "feathering at {t} must hold the waves");
+    }
+}
+
+fn inside(r: Rect) -> bool {
+    r.min.x >= ENVELOPE.min.x && r.min.y >= ENVELOPE.min.y && r.max.x <= ENVELOPE.max.x && r.max.y <= ENVELOPE.max.y
+}
+
+#[test]
+fn every_piece_stays_inside_the_cockpit_envelope() {
+    let g = COCKPIT;
+    let outer = g.scale_r + g.scale_cap;
+    // The scale's numerals sit on the arc's 270°, not below the dish: its lowest point is at the
+    // arc's ends (7:30 and 4:30).
+    let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
+    assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
+    assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
+    for i in 0..LAMPS {
+        let at = g.dish + hardware::lamp_centre(i);
+        let cap = Rect::from_center_size(at, vec2(2.0, 2.0) * hardware::LAMP_R);
+        assert!(inside(cap), "lamp {i} at {at:?}");
+    }
+    assert!(inside(g.logo));
+    assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
+}
+
+#[test]
+fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
+    let g = COCKPIT;
+    // The gear's widest ("10") and its cap stay inside the still zone, where no contour runs.
+    for gear in ["10", "N", "R", "8"] {
+        let half = vec2(gear_width(gear), g.gear_cap) * 0.5;
+        assert!(half.length() < g.still_r, "gear {gear} reaches {}", half.length());
+    }
+    // The speed's three cells and its unit, and the rpm's five cells and the response line, fit
+    // their pod windows.
+    let right = hardware::side_rect(hardware::WINDOW, 1.0);
+    let left = hardware::side_rect(hardware::WINDOW, -1.0);
+    // The unit is right-aligned at the speed's x; the digits end `UNIT_GAP` left of the
+    // widest unit, "KM/H" (3.85 caps of Exo 2 at 400, 4.0 at 600).
+    assert!(g.speed.x < right.max.x, "the unit's right edge");
+    assert!(
+        g.speed.x - 4.0 * UNIT_CAP - UNIT_GAP - speed_width() > right.min.x,
+        "speed's left edge with km/h"
+    );
+    assert!(g.speed.y - g.speed_cap * 0.5 > right.min.y && g.speed.y + g.speed_cap * 0.5 < right.max.y);
+    assert!(g.rpm.x - rpm_width() > left.min.x, "rpm's left edge");
+    assert!(g.rpm.x < left.max.x && g.rpm.y - g.rpm_cap * 0.5 > left.min.y);
+    assert!(
+        g.rpm.y + g.rpm_cap * 0.5 < g.response.y - g.label_cap * 0.5,
+        "rpm over the response line"
+    );
+    assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
+    // The scale's numerals stay inside the crown's track, the redline outside the ticks.
+    assert!(g.scale_r + g.scale_cap * 0.5 < hardware::CROWN_R - hardware::CROWN_W * 0.5);
+    assert!(REDLINE_R - REDLINE_W * 0.5 >= TICK_R.1 && REDLINE_R + REDLINE_W * 0.5 < g.scale_r - g.scale_cap * 0.5);
+}
+
+#[test]
+fn the_plate_geometry_matches_the_recipe() {
+    // The recipe draws the plate the cluster lays its live parts over; its constants are kept in
+    // step by hand, so read them from its source.
+    let recipe = include_str!("../../../../../tools/asset-forge/src/recipes/faraday_mandala.rs");
+    let has = |line: &str| assert!(recipe.contains(line), "the recipe lacks `{line}`");
+    let f = hardware::FRAME;
+    has(&format!(
+        "pub const FRAME: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        f.min.x, f.min.y, f.max.x, f.max.y
+    ));
+    has(&format!("pub const METAL_R: f32 = {:.1};", hardware::METAL_R));
+    has(&format!("pub const CROWN_R: f32 = {:.1};", hardware::CROWN_R));
+    has(&format!(
+        "pub const LAMP_STEP_DEG: f32 = {:.1};",
+        hardware::LAMP_STEP_DEG
+    ));
+    has(&format!("pub const LAMP_R: f32 = {:.1};", hardware::LAMP_R));
+    has(&format!("pub const LAMPS: usize = {};", hardware::LAMPS));
+    let w = hardware::WINDOW;
+    has(&format!(
+        "pub const WINDOW: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        w[0], w[1], w[2], w[3]
+    ));
+    let p = hardware::POD;
+    has(&format!(
+        "pub const POD: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        p[0], p[1], p[2], p[3]
+    ));
+    let n = hardware::NECK;
+    has(&format!(
+        "pub const NECK: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
+        n[0], n[1], n[2], n[3]
+    ));
+}
+
+#[test]
+fn the_plate_frame_is_inside_the_envelope() {
+    // The recipe's FRAME (tools/asset-forge/src/recipes/faraday_mandala.rs) is the same rect; its
+    // own test keeps every part inside it.
+    assert!(inside(hardware::FRAME));
+}
+
+/// Advance widths (font units of 1000, cap height 688) of Saira Condensed Bold's digits, read from
+/// `assets/fonts/saira-condensed/SairaCondensed-Bold.ttf` (`hmtx`), the gear's face.
+fn gear_width(text: &str) -> f32 {
+    let units: f32 = text
+        .chars()
+        .map(|c| match c {
+            '0' => 477.0,
+            '1' => 310.0,
+            '8' => 487.0,
+            'N' => 523.0,
+            'R' => 494.0,
+            _ => 487.0,
+        })
+        .sum();
+    units / 688.0 * COCKPIT.gear_cap
+}
+
+/// Three tabular cells of Exo 2 (cell 615 units, cap 690, from `assets/fonts/exo-2/Exo2[wght].ttf`)
+/// at the speed's cap: the widest the speed can be.
+fn speed_width() -> f32 {
+    3.0 * 615.0 / 690.0 * COCKPIT.speed_cap
+}
+
+/// Five tabular Exo 2 cells at the rpm's cap: the widest the rpm can be (99,950).
+fn rpm_width() -> f32 {
+    5.0 * 615.0 / 690.0 * COCKPIT.rpm_cap
+}
+
+#[test]
+fn the_hood_layout_keeps_the_plate_inside_the_hood_envelope() {
+    // `draw` translates then scales, so a local point lands at HOOD_SCALE · p + HOOD_OFFSET; the
+    // hood envelope is y −220..180 (tokens).
+    let f = hardware::FRAME;
+    let top = f.min.y * HOOD_SCALE + HOOD_OFFSET.y;
+    let bottom = f.max.y * HOOD_SCALE + HOOD_OFFSET.y;
+    assert!(top >= -220.0, "top {top}");
+    assert!(bottom <= 180.0, "bottom {bottom}");
+}
+
+/// The surface a gear change shows, as the complex factor every wave carries: its sign times
+/// e^(i slip). Its size is the waves' height share; a jump in it is a cut.
+fn surface(c: &GearChange) -> (f32, f32) {
+    let (s, co) = c.slip().sin_cos();
+    (c.sign() * co, c.sign() * s)
+}
+
+fn step_of(a: (f32, f32), b: (f32, f32)) -> f32 {
+    ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+}
+
+#[test]
+fn a_gear_change_slips_half_a_wave_then_regrows_without_a_cut() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
+    assert!(c.still_radius(203.0).is_none());
+    c.update(Gear::Forward(4), dt, false, false);
+    // The slip starts; the pattern is still whole (no regrowth yet), so nothing is cut.
+    assert!(c.slip() > 0.0 && c.still_radius(203.0).is_none());
+    let mut last = surface(&c);
+    let mut regrew_at = None;
+    for frame in 0..60 {
+        c.update(Gear::Forward(4), dt, false, false);
+        let now = surface(&c);
+        assert!(step_of(last, now) < 0.7, "the surface jumps at frame {frame}");
+        last = now;
+        if regrew_at.is_none() && c.still_radius(203.0).is_some() {
+            regrew_at = Some(frame);
+            // The regrowth starts at the slip's midpoint, a quarter wave in.
+            assert!(
+                (c.slip() - 0.5 * PI).abs() < 0.7,
+                "regrowth starts at slip {}",
+                c.slip()
+            );
+        }
+    }
+    assert!(regrew_at.is_some());
+    assert_eq!((c.sign(), c.slip()), (-1.0, 0.0));
+    assert!(!c.running());
+}
+
+#[test]
+fn the_dish_never_goes_dark_through_a_gear_change() {
+    // The v16 render showed frames 43–46 flat: the regrowth started outside the rim, and the flip
+    // scaled the waves' height through 0. Now the height stays whole (the phase slips) and the
+    // rim band stands from the regrowth's first frame.
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    let metal_r = 203.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    let mut frames = 0;
+    while c.running() && frames < 120 {
+        let (p, q) = surface(&c);
+        assert!(
+            ((p * p + q * q).sqrt() - 1.0).abs() < 1e-5,
+            "frame {frames}: the waves lose height"
+        );
+        let shown = c.waved_share(metal_r);
+        assert!(shown >= 0.65, "frame {frames} after the change shows {shown}");
+        c.update(Gear::Forward(4), dt, false, false);
+        frames += 1;
+    }
+    assert!(!c.running(), "the change ends");
+    // The regrowth's first frame already has most of the dish standing.
+    let mut d = GearChange::new();
+    d.update(Gear::Forward(3), dt, true, false);
+    d.update(Gear::Forward(4), dt, false, false);
+    while d.still_radius(metal_r).is_none() {
+        d.update(Gear::Forward(4), dt, false, false);
+    }
+    assert!(d.still_radius(metal_r).is_some_and(|r| r <= 0.6 * metal_r));
+}
+
+#[test]
+fn a_change_out_of_neutral_does_not_flip() {
+    let mut c = GearChange::new();
+    c.update(Gear::Neutral, 1.0 / 60.0, true, false);
+    c.update(Gear::Forward(1), 1.0 / 60.0, false, false);
+    assert!(!c.running(), "no pattern stands in neutral, so nothing flips");
+    c.update(Gear::Forward(2), 1.0 / 60.0, false, false);
+    assert!(c.running(), "a change between gears flips");
+}
+
+#[test]
+fn a_resume_replays_no_gear_change() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(5), dt, true, false);
+    // Hidden, then shown again in another gear after a 0.1 s frame: a resume.
+    c.update(Gear::Forward(3), 0.1, 0.1 >= RESUME_DT, false);
+    assert!(!c.running());
+    assert_eq!(c.waved_share(203.0), 1.0);
+}
+
+#[test]
+fn a_second_change_during_the_flip_does_not_jump_the_surface() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    c.update(Gear::Forward(4), dt, false, false);
+    let before = surface(&c);
+    c.update(Gear::Forward(5), dt, false, false);
+    assert!(step_of(before, surface(&c)) < 0.7);
+}
+
+#[test]
+fn zero_dt_frames_do_not_restart_the_flip() {
+    let mut c = GearChange::new();
+    c.update(Gear::Forward(3), 1.0 / 60.0, true, false);
+    c.update(Gear::Forward(4), 1.0 / 60.0, false, false);
+    let s = surface(&c);
+    for _ in 0..10 {
+        c.update(Gear::Forward(4), 0.0, false, false);
+    }
+    assert_eq!(surface(&c), s);
+}
+
+#[test]
+fn under_reduced_flash_the_phase_does_not_slip_and_the_sign_holds() {
+    let mut c = GearChange::new();
+    let dt = 1.0 / 60.0;
+    c.update(Gear::Forward(3), dt, true, true);
+    c.update(Gear::Forward(4), dt, false, true);
+    let mut regrew = false;
+    for _ in 0..60 {
+        c.update(Gear::Forward(4), dt, false, true);
+        assert_eq!((c.sign(), c.slip()), (1.0, 0.0));
+        regrew |= c.still_radius(203.0).is_some();
+    }
+    assert!(regrew, "the regrowth still marks the change");
+    assert!(!c.running());
+}
+
+#[test]
+fn lift_brings_a_dim_stage_to_the_floor_and_keeps_its_coverage() {
+    let ink = Color::linear(1.0, 1.0, 1.0, 1.0);
+    let red = Color::linear(1.0, 0.05, 0.02, 1.0);
+    let lifted = lift(red, ink, LAMP_MIN_LUMA);
+    assert!((lifted.luminance() - LAMP_MIN_LUMA).abs() < 1e-3);
+    assert!(lifted.r >= lifted.g, "still red");
+    let faded = lift(red.fade(0.5), ink, LAMP_MIN_LUMA);
+    assert!((faded.a - 0.5).abs() < 1e-6);
+    let green = Color::linear(0.1, 0.9, 0.2, 1.0);
+    assert_eq!(lift(green, ink, LAMP_MIN_LUMA), green);
+}
+
+#[test]
+fn light_weights_follow_the_virtual_light() {
+    let rest = hardware::light_weights(deg(-135.0));
+    assert_eq!(rest, [1.0, 0.0, 0.0]);
+    let left = hardware::light_weights(deg(-160.0));
+    assert!((left[1] - 1.0).abs() < 1e-5 && left[2] == 0.0);
+    let right = hardware::light_weights(deg(-110.0));
+    assert!((right[2] - 1.0).abs() < 1e-5 && right[1] == 0.0);
+    assert_eq!(hardware::light_weights(f32::NAN), [1.0, 0.0, 0.0]);
+    // Under a third of the swing the rest render shows alone; past two thirds the swing render
+    // has taken over, so two highlights never show at a partial weight there.
+    assert_eq!(hardware::light_weights(deg(-135.0 - 25.0 * 0.3))[1], 0.0);
+    assert_eq!(hardware::light_weights(deg(-135.0 + 25.0 * 0.7))[2], 1.0);
+}
+
+#[test]
+fn the_rev_arc_runs_from_zero_to_max() {
+    let mut s = Signals {
+        max_rpm: 8700.0,
+        ..Signals::default()
+    };
+    assert_eq!(FaradayMandala::arc_fraction(&s, 0.0), 0.0);
+    assert!((FaradayMandala::arc_fraction(&s, 4350.0) - 0.5).abs() < 1e-6);
+    assert_eq!(FaradayMandala::arc_fraction(&s, 12_000.0), 1.0);
+    s.max_rpm = 0.0;
+    assert_eq!(FaradayMandala::arc_fraction(&s, 3000.0), 0.0);
+    // 7:30 to 4:30 clockwise.
+    assert!((COCKPIT.arc_start.to_degrees() - 135.0).abs() < 1e-4);
+    assert!((COCKPIT.arc_sweep.to_degrees() - 270.0).abs() < 1e-4);
+}
+
+/// What `update` reads besides the signals, built once per test (no GPU; the fonts are the
+/// kit's embedded fallback, loaded once).
+struct Drive {
+    tokens: Tokens,
+    palette: Palette,
+    telemetry: fh6_core::telemetry::FH6TelemetryData,
+    config: fh6_core::AppConfig,
+    logo: Logo,
+    fonts: fh6_kit::FontChoice,
+    reduced_flash: bool,
+}
+
+impl Drive {
+    fn new() -> Self {
+        let tokens = Tokens::default();
+        let palette = Palette::family(&tokens, "fluidGenerative");
+        let fonts = fh6_kit::Fonts::new().ok();
+        let id = |r: FontRole| fonts.as_ref().map(|f| f.role(r));
+        let (Some(display), Some(text), Some(wide)) = (id(FontRole::Display), id(FontRole::Text), id(FontRole::Wide))
+        else {
+            panic!("the kit's embedded fonts load");
+        };
+        Self {
+            tokens,
+            palette,
+            telemetry: fh6_core::telemetry::FH6TelemetryData::default(),
+            config: fh6_core::AppConfig::default(),
+            logo: Logo::default(),
+            fonts: fh6_kit::FontChoice { display, text, wide },
+            reduced_flash: false,
+        }
+    }
+
+    /// One frame of `update` with `sig`.
+    fn step(&self, c: &mut FaradayMandala, sig: &Signals, dt: f32) {
+        c.update(&FrameInput {
+            telemetry: &self.telemetry,
+            signals: sig,
+            dt,
+            t: 0.0,
+            config: &self.config,
+            palette: &self.palette,
+            tokens: &self.tokens,
+            fonts: self.fonts,
+            logo: &self.logo,
+            view: View::Cockpit,
+            reduced_flash: self.reduced_flash,
+        });
+    }
+}
+
+/// The dash without its plates or a GPU.
+fn bare() -> FaradayMandala {
+    let t = Tokens::default();
+    let fonts = fh6_kit::Fonts::new().ok();
+    let Some(f) = fonts.as_ref().map(|f| f.role(FontRole::Display)) else {
+        panic!("the kit's embedded fonts load");
+    };
+    let faces = Faces {
+        gear: f,
+        speed: f,
+        label: f,
+        wide: f,
+        role_display: f,
+    };
+    FaradayMandala::with(&t, faces, hardware::Hardware::none(), None)
+}
+
+/// The review car's revs (2021 911 GT3: idle 800, shift 8,439, max 8,700) at `rpm`, flat out in 3rd.
+fn revs(rpm: f32) -> Signals {
+    Signals {
+        rpm,
+        idle_rpm: 800.0,
+        max_rpm: 8700.0,
+        shift_rpm: 8439.0,
+        limiter_rpm: 8700.0,
+        on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
+        shift_fraction: rpm / 8439.0,
+        throttle: 1.0,
+        gear: Gear::Forward(3),
+        ..Signals::default()
+    }
+}
+
+#[test]
+fn the_limiter_bounce_holds_the_readouts_and_the_band() {
+    let (mut c, d) = (bare(), Drive::new());
+    for _ in 0..30 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    }
+    // A 30 rpm bounce, inside the 60 rpm backlash (`REV_BAND`).
+    let (rpm, hz) = (c.rpm_held, c.hz_held);
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8680.0 } else { 8650.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_held, rpm, "frame {i}: the held rpm moved");
+        assert_eq!(c.hz_held, hz, "frame {i}: the response moved");
+        assert!(c.at_shift(), "frame {i}: the band left the shift colour");
+    }
+}
+
+#[test]
+fn the_band_turns_on_the_lamps_frame() {
+    let (mut c, d) = (bare(), Drive::new());
+    for rpm in [7000.0, 7800.0, 8400.0] {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(!c.at_shift() && !c.lights.over_shift(), "{rpm}");
+    }
+    d.step(&mut c, &revs(8445.0), 1.0 / 60.0);
+    assert!(
+        c.at_shift() && c.lights.over_shift(),
+        "band and lamps turn on the same frame"
+    );
+}
+
+#[test]
+fn an_idle_dash_settles_and_stops_animating() {
+    let (mut c, d) = (bare(), Drive::new());
+    let idle = Signals {
+        throttle: 0.0,
+        gear: Gear::Neutral,
+        shift_fraction: 800.0 / 8439.0,
+        ..revs(800.0)
+    };
+    for _ in 0..240 {
+        d.step(&mut c, &idle, 1.0 / 60.0);
+    }
+    assert!(!c.animating(), "idle for 4 s and still animating");
+    assert_eq!(c.tilt, 0.0);
+}
+
+#[test]
+fn a_resume_snaps_the_surface_and_replays_nothing() {
+    let (mut c, d) = (bare(), Drive::new());
+    for _ in 0..30 {
+        d.step(&mut c, &revs(6000.0), 1.0 / 60.0);
+    }
+    // Hidden, then shown again after a frame at the host's 0.1 s cap, in 4th at other revs.
+    let back = Signals {
+        gear: Gear::Forward(4),
+        ..revs(4500.0)
+    };
+    d.step(&mut c, &back, 0.1);
+    assert_eq!(c.rpm_held, 4500.0, "the held rpm snaps");
+    assert!(!c.change.running(), "no gear change replays");
+    assert_eq!(c.tilt, c.tilt_target, "the surface snaps to its height");
+}
+
+#[test]
+fn the_static_ink_stays_under_the_cap() {
+    let c = static_ink(Color::linear(1.0, 1.0, 1.0, 1.0));
+    assert!(c.luminance() <= STATIC_LUMA + 1e-4);
+    let dim = Color::linear(0.01, 0.01, 0.01, 1.0);
+    assert_eq!(static_ink(dim), dim);
+}
+
+#[test]
+fn the_ring_lights_the_five_degree_facets() {
+    let ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), [1.0; 3]);
+    assert!((ring.facet_tilt().to_degrees() - 5.0).abs() < 1e-4);
+}
+
+#[test]
+fn a_numeral_that_would_land_on_a_neck_is_left_out() {
+    let g = &COCKPIT;
+    // An 8,700 rpm car: the "7" would land on the right neck, the "4" sits over the black.
+    let at = |rpm: f32| Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (rpm / 8700.0));
+    assert!(numeral_on_neck(at(7000.0), 1, g.scale_cap));
+    assert!(!numeral_on_neck(at(4000.0), 1, g.scale_cap));
+    // At most one numeral a side is lost, for every limiter: the scale still reads.
+    for max in [4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0] {
+        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
+        let lost = (0..=MAX_NUMERALS)
+            .map(|n| n as f32 * step * 1000.0)
+            .take_while(|&r| r <= max + 1.0)
+            .filter(|&r| {
+                numeral_on_neck(
+                    Vec2::polar(Vec2::ZERO, g.scale_r, g.arc_start + g.arc_sweep * (r / max)),
+                    1,
+                    g.scale_cap,
+                )
+            })
+            .count();
+        assert!(lost <= 2, "{max}: {lost} numerals lost");
+    }
+}
+
+#[test]
+fn the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods() {
+    let g = &COCKPIT;
+    let at = Vec2::polar(g.dish, g.scale_r, g.arc_start) + vec2(0.0, LEGEND_DROP);
+    // "×1000" is 3.9 caps of Exo 2.
+    let legend = Rect::from_center_size(at, vec2(3.9 * g.scale_cap, g.scale_cap));
+    assert!(inside(legend), "legend at {legend:?}");
+    assert!(g.scale_cap >= 17.7, "the legend's cap");
+    for sx in [-1.0, 1.0] {
+        assert!(hardware::side_rect(hardware::POD, sx).intersect(&legend).is_empty());
+    }
+}
+
+#[test]
+fn the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter() {
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    // Over the shift rpm (8,439) but under the limiter (8,570): every lamp lit, every frame.
+    for i in 0..30 {
+        d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+        assert!(c.at_shift() && !c.on_limiter, "frame {i}");
+        assert!(
+            (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_some()),
+            "frame {i}: a lamp went dark"
+        );
+        assert!(
+            c.phases.iter().all(|&p| p == 0.0),
+            "frame {i}: the lattice drifted under the limiter"
+        );
+    }
+    // On the limiter: lit on its first frame, then dark frames come.
+    d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    assert!(c.on_limiter && c.lamp_light(5, &pal).is_some(), "the strobe starts lit");
+    let mut dark = false;
+    for _ in 0..12 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+        dark |= c.lamp_light(5, &pal).is_none();
+    }
+    assert!(dark, "the ring does not strobe on the limiter");
+}
+
+#[test]
+fn the_scale_marks_leave_the_necks_clear() {
+    let gap = neck_gap(REDLINE_R);
+    let away = |a: f32| [0.0, PI, TAU].into_iter().all(|c| (a - c).abs() >= gap - 1e-4);
+    // The arc from 7 o'clock round to past 3 o'clock crosses both necks.
+    let start = 0.75 * PI;
+    let pieces: Vec<(f32, f32)> = clear_of_necks(start, 1.5 * PI, REDLINE_R).collect();
+    assert_eq!(pieces.len(), 3, "{pieces:?}");
+    for (a, s) in pieces {
+        for k in 0..=20 {
+            assert!(away(a + s * k as f32 / 20.0), "a mark at {a} + {s} lies on a neck");
+        }
+    }
+    assert!(on_neck(0.0, TICK_R.1) && on_neck(PI, TICK_R.1) && !on_neck(0.5 * PI, TICK_R.1));
+}
+
+#[test]
+fn the_figure_zone_is_the_metal() {
+    let c = bare();
+    let Some(zone) = c.figure_zone(&Layout::centered(Vec2::ZERO, 1.0, (3840, 2160))) else {
+        panic!("the dash names its figure");
+    };
+    assert_eq!(zone.width(), 2.0 * hardware::METAL_R);
+}
+
+#[test]
+fn the_shift_lamps_are_the_brightest_the_ring_shows() {
+    // RL11: every part of a shift lamp (core and dome edge) is at least as bright as the same part
+    // of any build-up lamp.
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    let ink = pal.roles.ink;
+    // The stops are the ones `draw_lamps` paints (`lamp_stops`), not a copy of its formula.
+    let mut most = [0.0_f32; 3];
+    let mut rpm = 5000.0;
+    while rpm < 8430.0 {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
+        for l in (0..LAMPS).filter_map(|l| c.lamp_light(l, &pal)) {
+            let stops = lamp_stops(l, ink, false, build_cap(&pal));
+            for (m, s) in most.iter_mut().zip(stops) {
+                *m = m.max(s.luminance());
+            }
+        }
+        rpm += 50.0;
+    }
+    assert!(most[2] > 0.0, "no build-up lamp lit");
+    // The shift state's light, as the lamps show it held over the shift point.
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    assert!(c.at_shift() && !c.on_limiter);
+    let Some(light) = c.lamp_light(0, &pal) else {
+        panic!("a shift lamp is dark");
+    };
+    let shift = lamp_stops(light, ink, true, build_cap(&pal));
+    for (part, (s, m)) in ["core", "mid", "dome edge"].iter().zip(shift.iter().zip(most)) {
+        assert!(s.luminance() >= m, "{part} {} under the build-up's {m}", s.luminance());
+    }
+}
+
+#[test]
+fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
+    // RL6: at OSD shift points of 0.80, 0.97 and 1.00 of the limiter, the limiter state is always
+    // also the shift state.
+    for pct in [0.80_f32, 0.97, 1.00] {
+        let (mut c, d) = (bare(), Drive::new());
+        let shift = fh6_kit::effective_shift_rpm(8700.0, pct);
+        for rpm in [8000.0_f32, 8560.0, 8580.0, 8690.0, 8640.0, 8690.0] {
+            let sig = Signals {
+                shift_rpm: shift,
+                shift_fraction: rpm / shift,
+                ..revs(rpm)
+            };
+            d.step(&mut c, &sig, 1.0 / 60.0);
+            assert!(!c.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
+        }
+        // Held on the limiter, every element shows the shift colour (or is dark in the strobe's
+        // off phase): no lamp, band or ring keeps a build-up colour (RL6).
+        let pal = c.palette;
+        for i in 0..24 {
+            let sig = Signals {
+                shift_rpm: shift,
+                shift_fraction: 8650.0 / shift,
+                ..revs(8650.0)
+            };
+            d.step(&mut c, &sig, 1.0 / 60.0);
+            assert!(c.on_limiter, "shift point {pct}, frame {i}");
+            assert_eq!(c.band_color(&pal), pal.shift, "shift point {pct}, frame {i}: band");
+            assert!(
+                (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_none_or(|x| x == pal.shift)),
+                "shift point {pct}, frame {i}: a lamp left the shift colour"
+            );
+        }
+    }
+}
+
+#[test]
+fn under_reduced_flash_the_limiter_breathes_and_never_goes_dark() {
+    let (mut c, mut d) = (bare(), Drive::new());
+    d.reduced_flash = true;
+    let pal = c.palette;
+    let mut alphas = Vec::new();
+    for i in 0..60 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+        assert!(c.on_limiter);
+        let Some(light) = c.lamp_light(0, &pal) else {
+            panic!("frame {i}: a lamp went dark under reduced flash");
+        };
+        alphas.push(light.a);
+    }
+    // A breath, not a strobe: no frame-to-frame jump, and it does move over the second.
+    let (lo, hi) = alphas
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), &a| (lo.min(a), hi.max(a)));
+    assert!(hi - lo > 0.1, "the breath does not move ({lo}..{hi})");
+    assert!(alphas.windows(2).all(|w| (w[1] - w[0]).abs() < 0.2), "the breath jumps");
+}
+
+#[test]
+fn the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce() {
+    let (mut c, d) = (bare(), Drive::new());
+    // A pull: every frame shows the packet's rpm, not a held value 30 rpm low.
+    for rpm in [5000.0_f32, 5137.0, 5274.0, 5411.0] {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, rpm as i64, "pull at {rpm}");
+    }
+    // The limiter bounce (about 50 rpm a frame) leaves the digits still.
+    for _ in 0..30 {
+        d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    }
+    let held = c.rpm_shown;
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8690.0 } else { 8640.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits moved on the bounce");
+    }
+}
+
+#[test]
+fn the_band_steps_down_while_the_lamps_fill_and_again_at_the_shift() {
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+    assert_eq!(c.lights.level(), 0.0);
+    assert_eq!(c.band_level(), 1.0, "cruise: the band at full light");
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert!(c.lights.level() > 0.0 && !c.at_shift());
+    assert_eq!(c.band_level(), BUILD_BAND, "build-up");
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    assert_eq!(c.band_level(), SHIFT_BAND, "shift");
+}
+
+#[test]
+fn after_a_build_up_the_lamps_the_band_and_the_readouts_return_to_rest() {
+    // v17g panel, U1: the shared release stalled at a subnormal, so the outer lamps stayed lit,
+    // the band at the build-up level and the speed stepped down for the rest of the session.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert!(c.lights.level() > 0.0);
+    d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+    assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
+    assert_eq!(c.band_level(), 1.0);
+    let pal = c.palette;
+    assert!(
+        (0..LAMPS).all(|i| c.lamp_light(i, &pal).is_none()),
+        "a lamp stays lit at rest"
+    );
+}
+
+#[test]
+fn the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point() {
+    // v17g panel, U2: revs hovering at the shift point must not switch the ring every frame.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(8450.0), 1.0 / 60.0);
+    assert!(c.at_shift());
+    for i in 0..30 {
+        let rpm = if i % 2 == 0 { 8420.0 } else { 8455.0 };
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(
+            c.at_shift(),
+            "frame {i} at {rpm}: the shift dropped inside the hysteresis"
+        );
+    }
+    d.step(&mut c, &revs(8300.0), 1.0 / 60.0);
+    assert!(!c.at_shift(), "120 rpm under the shift point the shift releases");
+}
+
+#[test]
+fn the_rpm_digits_hold_through_the_held_shift_wobble() {
+    // v17g panel, Q3: the review's held shift wobbles 60 rpm peak to peak; the digits stay still.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    let held = c.rpm_shown;
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8470.0 } else { 8530.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits turned over");
+    }
+}
+
+#[test]
+fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
+    let (mut c, d) = (bare(), Drive::new());
+    let flat = Signals {
+        max_rpm: 800.0,
+        ..revs(800.0)
+    };
+    d.step(&mut c, &flat, 1.0 / 60.0);
+    assert_eq!(c.k, 0.0);
+    // The zoom is solved once per car: a second frame of the same car reuses it.
+    d.step(&mut c, &revs(4000.0), 1.0 / 60.0);
+    let zoom = c.zoom;
+    d.step(&mut c, &revs(5000.0), 1.0 / 60.0);
+    assert_eq!(c.zoom, zoom);
+    assert!(c.k > 0.0);
+}
+
+#[test]
+fn the_scale_numerals_keep_clear_of_the_crown_lamps() {
+    // v16d panel, D12: the "3" crowded lamp 2. Every numeral drawn keeps `LAMP_CLEAR` from every
+    // lamp, moving in by at most `LAMP_PULL`; for no limiter does the scale lose more than two to
+    // the lamps.
+    let g = &COCKPIT;
+    let mut crowded_before = 0;
+    for max in [
+        4500.0_f32, 6500.0, 7000.0, 7050.0, 8000.0, 8700.0, 9500.0, 12_000.0, 16_000.0,
+    ] {
+        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
+        let mut lost = 0;
+        for n in 0..=MAX_NUMERALS {
+            let rpm = n as f32 * step * 1000.0;
+            if rpm > max + 1.0 {
+                break;
+            }
+            let cells = if n as f32 * step >= 10.0 { 2 } else { 1 };
+            let a = g.arc_start + g.arc_sweep * (rpm / max);
+            let at_scale = Vec2::polar(Vec2::ZERO, g.scale_r, a);
+            if numeral_lamp_gap(at_scale, cells, g.scale_cap) < LAMP_CLEAR {
+                crowded_before += 1;
+            }
+            match numeral_radius(a, g.scale_r, cells, g.scale_cap) {
+                Some(r) => {
+                    assert!(r <= g.scale_r && r >= g.scale_r - LAMP_PULL, "{max}/{n}: r {r}");
+                    let gap = numeral_lamp_gap(Vec2::polar(Vec2::ZERO, r, a), cells, g.scale_cap);
+                    assert!(gap >= LAMP_CLEAR, "{max}/{n}: {gap} px from a lamp");
+                    // The glyph's inner edge still clears the ticks' outer end.
+                    assert!(r - g.scale_cap * 0.5 > TICK_R.1, "{max}/{n}: on the ticks at r {r}");
+                }
+                None => lost += 1,
+            }
+        }
+        assert!(lost <= 2, "{max}: {lost} numerals lost to the lamps");
+    }
+    assert!(
+        crowded_before > 0,
+        "the rule changes nothing: re-check LAMP_CLEAR against the plate"
+    );
+}

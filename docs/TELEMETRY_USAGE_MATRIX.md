@@ -126,6 +126,9 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
+Faraday Mandala's `cylinders` is unverified: bytes 228..231 come from the official field list and
+are 0 in every golden packet; 0 falls back to the `FaradayMandalaCylinders` setting.
+
 | Theme | Dash | Reads |
 |---|---|---|
 | `LiquidGlass` | Liquid Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
@@ -200,5 +203,5 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
-| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
+| `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `cylinders` |
 | `TwinDialCharm` | Twin Dial Charm | `rpm`, `max_rpm`, `gear`, `speed` |

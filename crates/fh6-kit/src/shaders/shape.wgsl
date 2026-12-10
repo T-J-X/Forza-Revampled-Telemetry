@@ -817,20 +817,24 @@ fn studio(e: vec3<f32>, spread: f32) -> vec3<f32> {
 
 // Section 7, ring light: a band `half` wide on each side of the cone `alpha` off the view
 // axis, lit over `span` radians clockwise from screen azimuth `from`, seen along the screen
-// direction `d`. The band and the arc are each box-filtered over the footprint `spread`
-// (paint.rs `ring_share`, line for line).
-fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
+// direction `d`. The band and the arc are each box-filtered over the footprint `spread` or the
+// soft edge `soft`, whichever is wider. Returns the lit arc's share and the whole band's (the
+// base glow's) (paint.rs `ring_share`, line for line).
+fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>, soft: f32) -> vec2<f32> {
     let alpha = ring.x;
     let half = ring.y;
     let span = ring.w;
-    if (span <= 0.0 || half <= 0.0) {
-        return 0.0;
+    if (half <= 0.0) {
+        return vec2<f32>(0.0);
     }
-    let s = max(0.5 * spread, 5e-4);
+    let s = max(max(0.5 * spread, soft), 5e-4);
     let x = acos(clamp(d.z, -1.0, 1.0)) - alpha;
-    let band = (clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s);
-    if (band <= 0.0 || span >= TAU) {
-        return max(band, 0.0);
+    let band = max((clamp(x + half, -s, s) - clamp(x - half, -s, s)) / (2.0 * s), 0.0);
+    if (band <= 0.0 || span <= 0.0) {
+        return vec2<f32>(0.0, band);
+    }
+    if (span >= TAU) {
+        return vec2<f32>(band, band);
     }
     let sa = min(s / max(sin(alpha), 1e-3), PI);
     let rel = atan2(d.y, d.x) - ring.z;
@@ -840,7 +844,7 @@ fn ring_light(d: vec3<f32>, spread: f32, ring: vec4<f32>) -> f32 {
         let c = f32(i) * TAU;
         arc = arc + max(min(t + sa, c + span) - max(t - sa, c), 0.0);
     }
-    return band * min(arc / (2.0 * sa), 1.0);
+    return vec2<f32>(band * min(arc / (2.0 * sa), 1.0), band);
 }
 
 // Octahedral layout of the sphere: the hemisphere facing the viewer fills the inner diamond.
@@ -1227,8 +1231,8 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
     // along r itself, not the turned e.
     if ((pa.head.y & OPTIC_RING) != 0u && abs(env_kind - 1.0) > 0.5) {
         let wi = in.ids.y + 1u;
-        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6]);
-        env = env + pa.colors[1].xyz * paints[wi].colors[7].xyz * lit;
+        let lit = ring_light(r, max(length(de_s), length(de_c)), paints[wi].colors[6], paints[wi].colors[7].w);
+        env = env + pa.colors[1].xyz * (paints[wi].colors[7].xyz * lit.x + paints[wi].g1.yzw * lit.y);
     }
     if (abs(env_kind - 1.0) > 0.5) {
         let below = smoothstep(0.0, 0.05, -r.z);

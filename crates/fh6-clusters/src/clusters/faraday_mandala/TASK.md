@@ -2,75 +2,53 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## Fix round 8 (v18), started 2026-12-10 05:38 UTC after the v17g panel held the merge
 
-- On `main`: the scaffold `mod.rs`, [spec.md](spec.md), [README.md](README.md), the computed prebuild kit and the scaffold's four goldens; no `RESEARCH.md`. Status ◐.
-- On the branch `claude/project-thread-hqrmcu` (draft PR #25, pushed head `cc2c1e05`): `RESEARCH.md`, `physics.rs`, `hardware.rs`, `tests.rs`, the built dash at v7, the Blender hardware plates, the Penpot board IDs in `README.md` and a `HANDOVER.md` draft through v7.
-- The direction check is not finished: the cold reviewer ran on v5, its fixes are in v7, but the six-lead panel at the check has not run and `DIRECTION CHECK FaradayMandala` is not posted. No goldens for the built dash; nothing merged. The recipe has an uncommitted edit in the dash worktree.
-- No TJX verdict on the dash's look yet.
+The v17g panel's confirmed findings are in `HANDOVER.md`, `## Fifth closing panel (v17g …)`. The Project Lead, 06:00 UTC: weekly usage ends about 10:00 UTC, so the plates start after the 12-15 13:00 UTC reset. The shared `ShiftLights` fix goes to `main` on its own branch first (`claude/shiftlights-release-zero`, draft PR #131).
 
-## Audit 2026-12-01
+Visible gaps (they hold the merge; they need new plates):
+- V-1 The unlit lamp caps read as ball bearings (#343434). The lit caps lose their highlight.
+- V-2 The opal can't be named at full frame, and the etch doesn't show under the lit band.
+- V-3 The right window is flat (#282829 on the plate, #0A0A0B in the render).
+- V-4 The chrome lip's upper-left catch line is a static area of 967 px, p95 0.238, over the 0.2 cap.
+- V-5 Hex-nut cells. Frame 14's glint matrix reaches 1.0.
+- V-6 Fragments and a closed ring at the still zone's edge (frames 02, 12 and 14).
 
-From `D:\FH6\audit\2026-12-01\findings.md`, "FaradayMandala (crop of 2026-11-29)":
-- The centre disc is a clipped white cell pattern with jagged dark shapes inside each cell; it is the brightest thing on the dash and carries no reading. (Item 1.)
-- A full-white disc of that size will trip the OLED's brightness limiter and glare in a dark cabin. (Item 1.)
-- Gear and speed are unstyled text either side of it. (Item 2.)
+Code findings (7–13): the `ShiftLights` release; the 120 rpm shift hysteresis; the rpm digits at 30 Hz on the held shift; the speed dimmer than the rpm under the lamps; labels at 2.0–2.3:1 and a lit lamp at 2.8:1 in a tight box; flash 0–59; the missing "7" and the silhouette echo.
 
-Design sign-off issue: not opened yet (2026-12-01)
+Record findings: the cylinders are unverified; `RingLight` has no source; the review_panel_gate read the v16d panel (old headings now retitled); S3, S4, S5 and S14; R-V14 to R-V16, R6 to R9 and the D-L31 board ids; the cold reviewer saw v17e; render_head.txt names a commit older than the code; the 01 GPU 0.215 ms; line 39 against V1; `opal_patch_00002_`; the ledger's 0.137 against 0.138; "as on main"; RL10's frame 42; the golden log has no head line.
 
-## What is left, in order
+1. Board first: round-8 notes on the Penpot notes board (lamps, windows, lip, opal, release, hysteresis, rpm hold, readout order, still zone). Done: yes.
+2. Code (`35b2f7ec`): `ShiftLights` release lands on 0 (shared; U1) with an optional zero release, used by this dash (U3); `update_split` with the tokens' 120 rpm hysteresis (U2); rpm hold 100 (Q3); speed over rpm while the lamps are lit (D7, U4); a key glint on lit lenses (D5); the still-zone ease up to 3× its width (R4, S15); reduced flash latched per flip (S3); OSD-close comments corrected. Tests: common 5, dash 50 passed. Clippy clean. Done: yes.
+3. Plate v18: the recipe is in `35b2f7ec` (flat smoked lenses h 2.4 with coat 0.12, a mirrored strip for the right window, lip strip 0.022, a lighter opal). A first Blender render ran on the local lane at 05:45 UTC. Still to do: a 1:1 look, Tools · Asset check, and more plates for V-2, V-5 and V-6 if they need them. This starts after the 12-15 13:00 UTC reset. Done: no.
+4. Render v18 at a committed head and measure (static over the 4 states and frames 10, 29, 45 and 59; tight lamp boxes; labels). Done: no.
+5. A new cold reviewer on the final build; the closing review v18 with the record items fixed. Done: no.
+6. A new six-lead panel and checker. Done: no.
+7. Merge `origin/main`, goldens on WSL lavapipe with the head printed, the full gate with `--no-fail-fast`, dash_gates, the live bench, then the rule-16 push. Done: no.
 
-### 1. The dish under the gear and readable as a gauge
-The audit's crop predates v7. Check v7 against each audit line at 1:1: no clipped white, no jagged dark shapes, the dish dimmer than the gear, and the pattern reading as liquid-metal contours that carry the revs (the cell size and the pattern band). Keep near-white under 15% of lit pixels (family rule).
-- Done when: `visual-review probe` puts the dish's p95 under the gear's in all four states, a 3× tile shows thin contours on black with no clipping, and a fresh cold read names the pattern's change with the revs.
-- Done: no
+## Fix round 7 (v17), resumed 2026-12-10 03:20 UTC on TJX's override ("Yes, use it. Use everything you can right now.")
 
-### 2. Gear and speed as instruments
-The audit found gear and speed unstyled text either side of the dish, and the shared concept-dash skeleton. Design them on the board as parts of the rig (the dish's hardware, the lamp band), from the research's own ideas, then code.
-- Done when: the board shows the change first, and a `visual-review sheet` beside `KineticLiquidMetal`, `VernierLoupe`, `VisionPetals` and `CymaticResonanceField` reads as this dash alone at thumbnail size.
-- Done: no
+The round was parked by the Project Lead at 2026-12-09 19:00 UTC. TJX's override resumed it at 03:20 UTC on 12-10. Each of the 13 gaps of the v16d panel, with its fix and measurement, is in `HANDOVER.md`, `## Fix round 7 (v17)`. In short:
+- Closed: gaps 1–6, 8, 9 and 11.
+- Gap 7 (D16) in part: the glint matrix and the bolt heads are gone; the hex outline is the research's 5° facet, reported.
+- Gap 12 (DGM7) reported: the WCAG count is yes; the faster-than-3 Hz area check is no, from the dish's moving contours.
+- Gaps 10 and 13 reported.
 
-### 3. Direction-check panel and post
-Run the six-lead panel (design director with the 3C hat) and the checker on the current build, decide go, go with changes or no-go, write it into the handover, and post `DIRECTION CHECK FaradayMandala`.
-- Done when: the handover's direction check holds the panel's answers, the checker's confirmations and the decision.
-- Done: no
+1. Board first: v17 notes on the notes board, red markup on the v16 boards 02, 03 and 04. The key-light cut (v17f/g) went onto the notes after the code, and the note says so. Done: yes.
+2. Code: gaps 1, 5, 6, 8, 9 and 11, and the key cut for gap 7 (`fa01a9a6`). Tests 47 passed, 1 ignored. Clippy clean. Done: yes.
+3. Plate v17: bevelled necks and pods, piano-black windows, lighter opal (`6ba3ebcb`). Tools · Asset check: PASS (Check 1, 2026-12-10). Done: yes.
+4. Render v17g and measure: glance, band hue, crops, flash 0–59 and 30–41, static, stretch, cvd and the gear change (`mockups/FaradayMandala/review/v17/`). Done: yes.
+5. Merge `origin/main` (`979b2515`). Goldens on WSL lavapipe: written, checked twice, rewritten byte-identical (`0a9b0114`; log at `D:\FH6\dashes\faraday_mandala\review\close17\goldens17.log`). The full workspace gate with `--no-fail-fast`, and dash_gates. Done: goldens yes; the gate passed (`wsgate17.log`).
+6. Live bench at the final head, with the binary built at that head (`08dc7eda`). Done: yes.
+7. Closing review v17g, with the cold reviewer's raw text saved (`review\close17\cold_reviewer_1710.md`). Then the six-lead panel and the checker (held the merge; fix round 8). Done: yes.
 
-### 4. Cold-reviewer items still open
-Recognition was "don't know" (V13 no); the lip read as a plain drawn ring at composite scale (checked with the technical artist's seat, not yet recorded); the response label is small (kept by design as rank 5). Record each with its outcome.
-- Done when: each item has a line in the handover.
-- Done: no
-
-### 5. Maths across cars
-Assert in `tests.rs` the maths row's wavelengths (with the 800 rpm correction), the 90°, 60° and 30° symmetry turns, the cell cap at 36 px, the onset at throttle 0.05 with its 2% guard, and the cylinder fallback; run the pre-flight cases for 4-cylinder, V8, V12, EV and rotary (`DGM11`).
-- Done when: `cargo test -p fh6-clusters faraday_mandala` passes with those tests named.
-- Done: no
-
-### 6. Assets vetted and complete
-Vet the opal frost and the hardware plates at 1:1 (`KPR8`) and in a 3× macro (`AHP12`); decide on the brief's brushed rim finish; commit the recipe edit; masters to `D:\FH6\dashes\faraday_mandala\masters\`.
-- Done when: the branch's `ASSETS.md` holds a 1:1 vetting line per asset and the recipe is committed.
-- Done: no
-
-### 7. Verify
-Render on the RTX card under `gpu.lock`; `glance`, `flash --frames 30-41`, `motion`, `static`, `stretch`; goldens on lavapipe in WSL, checked twice; live bench against a scaffold dash and parked and dimmed; `dash_gates`.
-- Done when: GPU p99 under 0.5 ms active and dimmed, only the lamps flash, idle still, static parts at or under 0.20, goldens byte-identical twice, the dash adds at most 0.3 ms CPU p50.
-- Done: no
-
-### 8. Product page and handover
-`mockups/FaradayMandala/index.html`; the handover from the template with the before and after pair, perf, assets, masters, the departures (RESEARCH.md §6, the board's Ø406 dish and flanking gear, the Saira gear) and "my calls".
-- Done when: `HANDOVER.md` has every section of the template's "Dash threads" part.
-- Done: no
-
-### 9. Closing review and panel
-Walk the closing checklist line by line, run the review skills once each, then the six-lead panel and the checker; write `## Review panel`; post `REVIEW PANEL FaradayMandala`.
-- Done when: `cargo test -p fh6-clusters --test review_panel_gate` passes.
-- Done: no
-
-### 10. Merge by rule 16
-Merge `origin/main`, run the dash's tests, its goldens twice, `dash_gates` and the workspace gate, post `READY FOR MERGE`, fast-forward `main`, post `MERGED FaradayMandala · <sha>`, then rule 17 for PR #25.
-- Done when: the Done rule holds on `origin/main` (this folder has `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` has no `Scaffold::new`).
-- Done: no
-
-### 11. Board exports to the FH6 drive
-Export the four state boards and the notes board to `D:\FH6\dashes\faraday_mandala\boards\`.
-- Done when: the folder holds a PNG per board named in the branch's `README.md`.
-- Done: no
+Reported, not changed (unchanged from v16d):
+- U6: the house `ShiftLights` release (request 15).
+- U10: the hood picker (request 14).
+- S15: the resume guard (request 9).
+- S16/T7: the recipe's hero overrides (request 11).
+- KPR7: the unused prebuild files (request 4).
+- D18: the silhouette, in part.
+- S18: `figure_zone` takes the host's layout view by design.
+- S17: the prompt's "seamless tileable" is dropped at the next etch regeneration.
+- The cold reviewer's "ball bearing" read of the unlit lamps: a plate look to take to Tools · Blender with the next plate.
