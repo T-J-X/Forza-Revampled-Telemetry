@@ -124,6 +124,9 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
+AMG ONE F1 derives its torque the same way from `power` and `rpm` (0 under 500 rpm), and does not
+read the packet's `torque`. Its second stack row shows `boost`, or the engine speed until the car has shown boost.
+
 | Theme | Dash | Reads |
 |---|---|---|
 | `LiquidGlass` | Liquid Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
@@ -177,7 +180,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `AmgMbuxSupersport` | AMG MBUX Supersport | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `g_lat`, `g_long`, `car_ordinal`, `power` |
 | `SkylineR34Mfd` | Skyline R34 MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `VisionPetals` | Vision Petals | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgOneF1` | AMG ONE F1 | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `boost` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
