@@ -723,6 +723,54 @@ fn the_band_steps_down_while_the_lamps_fill_and_again_at_the_shift() {
 }
 
 #[test]
+fn after_a_build_up_the_lamps_the_band_and_the_readouts_return_to_rest() {
+    // v17g panel, U1: the shared release stalled at a subnormal, so the outer lamps stayed lit,
+    // the band at the build-up level and the speed stepped down for the rest of the session.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert!(c.lights.level() > 0.0);
+    d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+    assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
+    assert_eq!(c.band_level(), 1.0);
+    let pal = c.palette;
+    assert!(
+        (0..LAMPS).all(|i| c.lamp_light(i, &pal).is_none()),
+        "a lamp stays lit at rest"
+    );
+}
+
+#[test]
+fn the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point() {
+    // v17g panel, U2: revs hovering at the shift point must not switch the ring every frame.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(8450.0), 1.0 / 60.0);
+    assert!(c.at_shift());
+    for i in 0..30 {
+        let rpm = if i % 2 == 0 { 8420.0 } else { 8455.0 };
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(
+            c.at_shift(),
+            "frame {i} at {rpm}: the shift dropped inside the hysteresis"
+        );
+    }
+    d.step(&mut c, &revs(8300.0), 1.0 / 60.0);
+    assert!(!c.at_shift(), "120 rpm under the shift point the shift releases");
+}
+
+#[test]
+fn the_rpm_digits_hold_through_the_held_shift_wobble() {
+    // v17g panel, Q3: the review's held shift wobbles 60 rpm peak to peak; the digits stay still.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    let held = c.rpm_shown;
+    for i in 0..60 {
+        let r = if i % 2 == 0 { 8470.0 } else { 8530.0 };
+        d.step(&mut c, &revs(r), 1.0 / 60.0);
+        assert_eq!(c.rpm_shown, held, "frame {i}: the rpm digits turned over");
+    }
+}
+
+#[test]
 fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
     let (mut c, d) = (bare(), Drive::new());
     let flat = Signals {

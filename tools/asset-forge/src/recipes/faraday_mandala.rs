@@ -90,7 +90,9 @@ pub const LAMPS: usize = 11;
 pub const CROWN_R: f32 = 298.0;
 pub const LAMP_STEP_DEG: f32 = 11.2;
 pub const LAMP_R: f32 = 13.5;
-const LAMP_H: f32 = 4.5;
+/// v18: 2.4 (from 4.5), a flat smoked lens like a production shift light, not a ball: at 4.5 the
+/// dome caught the studio as a broad rim and read as a ball bearing (v17g panel, D4 and T3).
+const LAMP_H: f32 = 2.4;
 const LAMP_COLLAR: f32 = 1.6;
 /// The lip's chamfer: polished chrome just rough enough that the overhead strip spreads into a
 /// soft catch line under the clip point instead of a 1.0 hairline (closing panel v15, finding 47).
@@ -116,8 +118,10 @@ const BEZEL_ROUGH: f32 = 0.2;
 /// The lenses' clear coat roughness: soft enough that the long overhead strip spreads into a soft
 /// glint on the dome; a mirror coat drew it as a thin bar, and the unlit lens read as a slotted
 /// screw head (closing review v14e, cold reviewer); at 0.16 it still drew a streak, so the coat
-/// spreads it into a dome glint (closing panel v14f, E1).
-const LENS_COAT_ROUGH: f32 = 0.35;
+/// spreads it into a dome glint (closing panel v14f, E1). v18: 0.12 on the flatter lens, so the
+/// key lies on it as one small sharp glint and the body stays near black, where 0.35 spread the
+/// studio over the whole dome (#333333, v17g panel T3).
+const LENS_COAT_ROUGH: f32 = 0.12;
 /// The windows' cover glass: piano black under a near-mirror coat, so the overhead strip lies on
 /// it as one soft reflection band and the window reads as glass (v16d panel: at 0.45 the window
 /// was an even grey that the cluster had to paint black).
@@ -241,14 +245,20 @@ const HERO_ANCHOR: &str = "sc = reset()\nfor d in P['materials']:";
 
 /// Linear colours: the diffuser's milky opal (dark, so the static ring stays far below the
 /// static cap) and the smoked lenses (near black, as the board's unlit #16181C).
-const OPAL: [f32; 3] = [0.026, 0.0255, 0.025];
+/// v18: lighter (from 0.026) with more subsurface, so the diffuser reads as milky glass at full
+/// frame (v17g panel, D6 and T-L27); the cluster's channel smoke keeps the band's head over it.
+const OPAL: [f32; 3] = [0.034, 0.0335, 0.033];
+const OPAL_SSS: f32 = 0.6;
 const SMOKED: [f32; 3] = [0.008, 0.008, 0.009];
 const _: () = assert!(0.2126 * SMOKED[0] + 0.7152 * SMOKED[1] + 0.0722 * SMOKED[2] < 0.01);
 /// The rig's power over the plate: the static hardware stays dark under the live light.
 const PLATE_LIGHT: f32 = 0.35;
 /// The overhead strip the lip mirrors: elevation (degrees), length and width as shares of the
 /// frame's span, and power before [`PLATE_LIGHT`].
-const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.03);
+/// v18: power 0.022 (from 0.03): the lip's upper-left catch line stood at p95 0.238 in every state,
+/// over the static cap (v17g panel, D1 and S7).
+const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.022);
+
 /// A low, broad softbox across the grain of the spun parts (closing panel, 2026-12-08: the spun
 /// channel and lip top read as one even grey): azimuth from the key, elevation (degrees), size
 /// as a share of the span, power before [`PLATE_LIGHT`]; and a faint studio HDRI back.
@@ -401,7 +411,7 @@ fn opal(texture: &Path) -> Mat {
     Mat::new("fm_opal_frost", "fm_opal")
         .color(OPAL)
         .rough(0.62)
-        .set("sss", 0.4)
+        .set("sss", OPAL_SSS)
         .set("coat", 0.3)
         .set("coat_rough", 0.28)
         .set("texture", texture.to_string_lossy().to_string())
@@ -590,6 +600,18 @@ fn plate_rig() -> Rig {
     rig.lights.push(Light::strip(
         "lip_strip",
         SWING[0] + 10.0,
+        el,
+        span * 2.0,
+        span * len,
+        span * wid,
+        power,
+    ));
+    // The strip's mirror image across the vertical axis (180° − its azimuth), so the right window
+    // carries the same glass sweep as the left (v17g panel, T1: the right window was an even
+    // #282829).
+    rig.lights.push(Light::strip(
+        "window_strip",
+        180.0 - (SWING[0] + 10.0),
         el,
         span * 2.0,
         span * len,

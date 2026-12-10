@@ -128,9 +128,11 @@ const COCKPIT: Geom = Geom {
 /// (y −220..180).
 const HOOD_SCALE: f32 = 0.68;
 const HOOD_OFFSET: Vec2 = Vec2 { x: 0.0, y: 6.0 };
-/// A frame this long or longer after the last one means the dash was hidden (the OSD was open,
-/// or the game paused): the gear, the surface and the readouts snap instead of animating the gap.
-/// The host caps a frame's `dt` at 0.1 s, so 0.09 catches every resume.
+/// A frame this long or longer after the last one means the dash was hidden (the game paused, or
+/// the dash was off screen): the gear, the surface and the readouts snap instead of animating the
+/// gap. The host caps a frame's `dt` at 0.1 s, so 0.09 catches every such resume. Closing the OSD
+/// is not caught: the OSD's dyno feed runs at a normal `dt`, so a gear change can replay there
+/// (request 9).
 const RESUME_DT: f32 = 0.09;
 /// Frames between two reads of the OSD cylinder setting.
 const SETTING_FRAMES: u32 = 60;
@@ -198,9 +200,14 @@ const LAMP_BUILD_LUMA: f32 = 0.45;
 /// band and the key already do, so the lamp row (rank 1) leads them at the glance; at 0.5 the speed
 /// still stands about 5:1 at the blur gate (v16d panel, D1 and U1). v17: 0.56 for the speed (0.62 tied the lamps at frames 53 and 56); the
 /// rpm digits, a smaller cap over a window whose glass sweep shows, step down less (at 0.62 they
-/// fell to 4.0:1 in state 04), and still stand under the lit lamps.
-const READOUT_UNDER_LAMPS: f32 = 0.56;
-const RPM_UNDER_LAMPS: f32 = 0.70;
+/// fell to 4.0:1 in state 04), and still stand under the lit lamps. v18: the speed (rank 2) at 0.62 and
+/// the rpm (rank 3) at 0.68, so the speed leads the rpm again while the lamps still lead both (v17g
+/// panel, D7 and U4: at 0.56 and 0.70 the rpm read brighter than the speed).
+const READOUT_UNDER_LAMPS: f32 = 0.62;
+const RPM_UNDER_LAMPS: f32 = 0.68;
+/// The lit lens's surface glint: its distance from the lens's centre and its radius as shares
+/// of the lens's radius, and its light as a share of the ink, added over the lit lens.
+const LAMP_GLINT: (f32, f32, f32) = (0.45, 0.22, 0.35);
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
@@ -292,7 +299,7 @@ const LEGEND: &str = "×1000";
 /// The legend's drop under the 0 numeral's middle (px).
 const LEGEND_DROP: f32 = 28.0;
 /// The smoked tint over the pods' windows (opacity of black over the plate): near-black glass, not
-/// a grey display (closing panel v14f: 0.75 left a flat #161616 box). v17: 0.7, since the plate's
+/// a grey display (closing panel v14f: 0.75 left a flat #161616 box). v17: down from 0.95, since the plate's
 /// window is now piano-black glass (roughness 0.12; luminance 0.03 with a sweep to 0.12): at 0.95 the
 /// glass's reflection was painted out and the window read as grey under black paint (v16d panel).
 // v17 render: 0.7 took the rpm digits' dark to 0.018 at the glance; 0.85 keeps them over 4.5:1.
@@ -301,8 +308,9 @@ const WINDOW_SMOKE: f32 = 0.85;
 /// the raw value leaves this band, so a pull shows the packet's value every frame and the limiter
 /// bounce (about 50 rpm a frame) leaves the digits still. Every digit is live data (closing panel
 /// v15, findings 1 and 2: a 10 rpm step held a static full-ink "0", and the surface's backlash
-/// read up to 30 rpm low).
-const RPM_HOLD: f32 = 60.0;
+/// read up to 30 rpm low). v18: 100, wider than the held shift's 60 rpm wobble, which turned the
+/// digits over every frame at 60 (v17g panel, Q3: 30 Hz in 1213 px).
+const RPM_HOLD: f32 = 100.0;
 /// The response readout's live digits, as a share of the ink (rank 5, but live data).
 const RESPONSE_LEVEL: f32 = 1.0;
 /// White in the pre-built studio environment stores this radiance (`prebuild/README.md`).
@@ -427,7 +435,8 @@ impl FaradayMandala {
             lean: Spring::new(t.springs.fluid_slosh, 0.0),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            lights: ShiftLights::new(LAMPS as u32),
+            // A lamp goes out on the frame its stage is left, as a real LED does (v17g panel, U3).
+            lights: ShiftLights::new(LAMPS as u32).with_release(0.0),
             cue: LimiterCue::new(),
             strobe: StrobeClock::default(),
             on_limiter: false,
@@ -583,7 +592,9 @@ impl FaradayMandala {
             Some(r) if r > g.still_r => (r, FRONT_W),
             // The ease spans at least one wavelength, so no part of a contour survives just
             // outside the still zone as a stray fragment (v16d panel, S12).
-            _ => (g.still_r, (TAU / self.k.max(1e-3)).clamp(g.still_w, 2.0 * g.still_w)),
+            // v18: up to three times the base width, so the squares band's long waves also ease
+            // out (v17g panel, R4 and S15: a closed ring at R 120 in frames 12 and 14).
+            _ => (g.still_r, (TAU / self.k.max(1e-3)).clamp(g.still_w, 3.0 * g.still_w)),
         };
         waves = waves.still(still, ease);
         metal.standing = waves;
@@ -629,8 +640,9 @@ impl Cluster for FaradayMandala {
         if self.logo != *input.logo {
             self.logo.clone_from(input.logo);
         }
-        // A frame after a gap (the OSD was open, the dash was hidden or the game paused) snaps the
-        // gear, the surface and the readouts, as the first frame of a cluster built mid-race does.
+        // A frame after a gap (the dash was hidden or the game paused) snaps the gear, the surface
+        // and the readouts, as the first frame of a cluster built mid-race does. An OSD close is
+        // not a gap (request 9).
         let resume = self.fresh || dt >= RESUME_DT;
         // The setting is a map lookup and a parse, with no allocation: read on a resume (the OSD,
         // where it is changed, hides the dash) and then about once a second.
@@ -648,7 +660,17 @@ impl Cluster for FaradayMandala {
         self.on_limiter = sig.on_limiter;
         let over = self.on_limiter;
         let t = self.strobe.update(over, dt);
-        self.lights.update(&sig, &self.palette, t, dt, self.calm);
+        // The shift holds until the rpm falls the tokens' hysteresis under the shift point (v17g
+        // panel, U2); only the limiter strobes, on the dash's own clock (`lamp_light`).
+        self.lights.update_split(
+            &sig,
+            sig.on_limiter,
+            input.tokens.rev_stages.hysteresis_rpm,
+            &self.palette,
+            t,
+            dt,
+            self.calm,
+        );
         self.cue.update(over, 0.25, dt);
 
         // The gear and its change. A new gear starts the flip (G1): every wave slips half a wave,
@@ -982,6 +1004,8 @@ impl FaradayMandala {
     fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let shift = self.at_shift();
         let reach = g.lamp_r * LAMP_SPILL;
+        // The key's azimuth (screen convention: the direction from the dish toward the light).
+        let key = self.light.angle();
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             for i in 0..LAMPS {
@@ -996,6 +1020,17 @@ impl FaradayMandala {
                             .stop(edge * LAMP_CORE, mid)
                             .stop(edge, dome)
                             .stop(1.0, spill),
+                    );
+                    // The lens keeps its surface: a small key-side glint over its light, where the
+                    // studio's key lies on the dome (v17g panel, D5 and E2).
+                    let (s, co) = key.sin_cos();
+                    let glint = at + vec2(co, s) * (g.lamp_r * LAMP_GLINT.0);
+                    let gr = g.lamp_r * LAMP_GLINT.1;
+                    p.fill(
+                        &Shape::circle(glint, gr),
+                        Gradient::radial(glint, gr)
+                            .stop(0.0, pal.roles.ink.intensity(LAMP_GLINT.2))
+                            .stop(1.0, Color::TRANSPARENT),
                     );
                 }
             }
@@ -1119,7 +1154,8 @@ impl FaradayMandala {
 /// regrow from the rim (G2) over `REGROW_S`, so nothing is ever cut. A change while the flip runs
 /// lets it run on (the shown phase never jumps) and re-arms the regrowth. Under reduced flash the
 /// phase does not slip; the regrowth alone marks the change. A resume (the first frame, or
-/// a frame after a gap) cancels both, so closing the OSD or showing the dash again replays nothing.
+/// a frame after a gap) cancels both, so showing the dash again replays nothing; closing the OSD is
+/// not seen as a gap (request 9), so a change made under the OSD can still play.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct GearChange {
     last: Gear,
@@ -1144,7 +1180,11 @@ impl GearChange {
 
     /// One frame: `gear` is the packet's, `resume` the first frame or one after a gap.
     fn update(&mut self, gear: Gear, dt: f32, resume: bool, calm: bool) {
-        self.calm = calm;
+        // Reduced flash is read when a flip starts and held through it, so switching it mid-flip
+        // never moves the slip in one frame (v16d panel S14, v17g panel S3).
+        if !self.flip.running() {
+            self.calm = calm;
+        }
         if resume {
             self.flip = Tween::new(FLIP_S);
             self.regrow = Tween::new(REGROW_S);
@@ -1160,7 +1200,7 @@ impl GearChange {
         self.last = gear;
         let flipping = self.flip.running();
         self.flip.update(dt);
-        if flipping && !self.flip.running() && !calm {
+        if flipping && !self.flip.running() && !self.calm {
             self.from = -self.from;
         }
         if self.armed && self.flip.progress() >= 0.5 {
