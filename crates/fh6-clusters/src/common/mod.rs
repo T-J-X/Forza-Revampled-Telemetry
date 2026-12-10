@@ -52,10 +52,19 @@ pub struct ShiftLights {
     breath: f32,
     /// Time on the limiter: the strobe starts lit the moment the limiter is reached.
     strobe_clock: StrobeClock,
+    /// Release time constant (s): [`RELEASE_TAU`] unless [`ShiftLights::with_release`] sets it;
+    /// 0 drops a stage on the frame the rpm leaves it.
+    release: f32,
 }
 
 /// Release time constant of the shift lights (tokens: release <= 50 ms).
 const RELEASE_TAU: f32 = 0.025;
+
+/// The release lands on its target once it is this close: an exponential approach in `f32`
+/// stalls at the smallest subnormal above the target (round to nearest keeps it there), which
+/// left the outermost pods lit and `animating()` true for good after the first build-up
+/// (FaradayMandala v17g panel, U1).
+const RELEASE_SNAP: f32 = 1e-4;
 
 impl ShiftLights {
     /// A strip of `count` pods.
@@ -70,16 +79,28 @@ impl ShiftLights {
             strobe_on: false,
             breath: 1.0,
             strobe_clock: StrobeClock::default(),
+            release: RELEASE_TAU,
         }
+    }
+
+    /// The strip with release time constant `tau` (s; 0 or less, or not finite, releases at once:
+    /// a lamp goes out on the frame its stage is left, as a real LED does).
+    #[must_use]
+    pub fn with_release(mut self, tau: f32) -> Self {
+        self.release = if tau.is_finite() { tau.max(0.0) } else { 0.0 };
+        self
     }
 
     /// Moves the fill level toward `target`: 0 ms attack, the short release.
     fn follow(&mut self, target: f32, dt: f32) {
-        if target >= self.level {
+        if target >= self.level || self.release <= 0.0 {
             self.level = target;
         } else {
-            let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
+            let k = 1.0 - (-dt.max(0.0) / self.release).exp();
             self.level += (target - self.level) * k;
+            if self.level - target < RELEASE_SNAP {
+                self.level = target;
+            }
         }
     }
 
@@ -392,6 +413,44 @@ mod tests {
             s.update(&signals(0.2), &pal, 0.0, 1.0 / 120.0, false);
         }
         assert!(s.level < 0.15 * lit, "release within 50 ms: {}", s.level);
+    }
+
+    #[test]
+    fn shift_lights_go_fully_dark_at_rest() {
+        // The exponential release must land on 0, not stall at a subnormal that keeps the
+        // outermost pods lit and the host redrawing (FaradayMandala v17g panel, U1).
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        for hz in [60.0_f32, 120.0, 144.0] {
+            let mut s = ShiftLights::new(11);
+            s.update(&signals(0.95), &pal, 0.0, 1.0 / hz, false);
+            for _ in 0..(hz as usize) {
+                s.update(&signals(0.2), &pal, 0.0, 1.0 / hz, false);
+            }
+            assert_eq!(s.level, 0.0, "{hz} Hz: level {}", s.level);
+            assert!(!s.animating(), "{hz} Hz: still animating");
+            assert!(
+                (0..11).all(|i| s.color_of(i, &pal).is_none()),
+                "{hz} Hz: a pod stays lit"
+            );
+        }
+    }
+
+    #[test]
+    fn a_zero_release_drops_the_stage_on_the_same_frame() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let mut s = ShiftLights::new(11).with_release(0.0);
+        s.update(&signals(0.97), &pal, 0.0, 1.0 / 60.0, false);
+        let lit = (0..11).filter(|&i| s.color_of(i, &pal).is_some()).count();
+        s.update(&signals(0.9), &pal, 0.0, 1.0 / 60.0, false);
+        let after = (0..11).filter(|&i| s.color_of(i, &pal).is_some()).count();
+        let mut fresh = ShiftLights::new(11);
+        fresh.update(&signals(0.9), &pal, 0.0, 1.0 / 60.0, false);
+        let settled = (0..11).filter(|&i| fresh.color_of(i, &pal).is_some()).count();
+        assert!(lit > after, "the drop changes the count: {lit} -> {after}");
+        assert_eq!(after, settled, "the frame after the drop shows the settled stage");
+        assert!(ShiftLights::new(3).with_release(f32::NAN).release == 0.0);
     }
 
     #[test]
