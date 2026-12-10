@@ -1255,6 +1255,167 @@ Board first: notes on the notes board, and red markup on the v16 boards 02, 03 a
 | 12 | Dish flicker (DGM7) | Ring soft edge 1.0° | WCAG count, more than three flashes in one second on at most 25% of a 10° field: yes (worst field 20184 of 21526 px²). The tool's faster-than-3 Hz area check: no (worst field 41675 px², moving 1-frame contour pixels, "1 on / 14 off"). | **no**, reported: the moving contours are the dish's data |
 | 13 | Silhouette echo (D18) | — | The dish, crown, necks and pods are this dash's own | reported in part |
 
+## Closing review (v17g, code `fa01a9a6`, merge head `08dc7eda`)
+The final build is v17g. Its code is `fa01a9a6`, and the merge of `origin/main` (`979b2515`, Gt7CockpitPro only) changes nothing in this dash. It was rendered on the RTX 3070 Ti under gpu-lock on 2026-12-10 at about 04:30 UTC. Evidence is in `mockups/FaradayMandala/review/v17/`, `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v17\` and `D:\FH6\dashes\faraday_mandala\review\close17\`.
+
+**Expectations.** No new expectations were frozen for this round. The v16 expectations (14:45 UTC 12-09) stand, and the v17 renders were opened during the fix round's measurements. The rank line (lit lamps over speed, rpm and band) is the test.
+
+**Tolerance changes logged before the re-check:**
+- Band levels: 0.7 build-up and 0.40 shift, with the channel smoked 0.6. v16 had 0.42 and 0.34 and no smoke.
+- Readouts step down while a lamp is lit: speed to 0.56, rpm to 0.70.
+
+The blind packet is `mockups/blind/1710/`, and its key is `D:\FH6\dashes\faraday_mandala\review\close17\blind_key_1710.txt`. The cold reviewer's raw answer is in `D:\FH6\dashes\faraday_mandala\review\close17\cold_reviewer_1710.md`.
+
+### Checklist (`CLUSTER_PROMPT.md` lines 1–44)
+**A. Hard rules**
+1. yes: no button mask in the module (grep `0x[1248]000|0xF000|buttons`: no hit).
+2. yes: every input is live telemetry or a setting. Only the OSD setting's cylinder count is printed (v17, S1); the packet's count still sets the wavelength.
+3. yes: no `unwrap`, `expect`, `panic!` or `unsafe` in `mod.rs`, `physics.rs` or `hardware.rs`.
+4. yes: no per-frame allocation. `numeral_radius` and `numeral_lamp_gap` are iterator folds with no collect. `warm_frames_do_not_allocate` passes in `dash_gates`.
+5. yes, GPU from `preview-export` at v17g:
+   - 02: 0.246 ms; 03: 0.255; 04: 0.327.
+   - Held shift 0.256 and limiter 0.255.
+   - Sequence p50 0.252, p99 0.256.
+6. yes, at `08dc7eda` (`## Live bench`). The dash's own CPU share at p50 is 0.066 ms driving, 0.049 ms parked and 0.082 ms dimmed, each under 0.3 ms. The app's p99 is over 1 ms in every run, the scaffold's included: a host matter, reported.
+7. yes: rpm, speed and gear reach the screen in the frame. The rpm digits show the raw rpm through a 60 rpm hysteresis.
+8. yes: the dash draws only when the host calls it.
+9. yes: no non-Rust source.
+10. yes: every commit on the branch is by `TJX <TJX@Ngage.com>` with no trailer. No real name, personal path or email in the dash's files.
+11. yes: nothing was copied to the game folder or the mirror.
+12. yes: no new dependency.
+13. yes, at `08dc7eda` (the merge head plus docs), on 2026-12-10 at 04:24–04:32 UTC under gpu-lock's build lane: `cargo fmt --all -- --check` exit 0; `cargo check --workspace --all-targets` exit 0; `cargo clippy --workspace --all-targets -- -D warnings` exit 0; `cargo test --workspace --no-fail-fast` exit 0, with 50 test binaries reporting ok and none failing; `cargo test -p fh6-clusters --test dash_gates` 10 passed. Logs: `D:\FH6\dashes\faraday_mandala\review\close17\wsgate17.log` and `D:\FH6\dashes\faraday_mandala\review\close17\wstest17.log`. The full image goldens run on lavapipe separately (line 19).
+
+**B. Rendering laws**
+14. yes: colours are premultiplied linear. The channel smoke and the window smoke are black at an opacity, drawn before the additive light.
+15. yes: widths are clamped, `max_rpm` is guarded, and G5 passes in `dash_gates`.
+16. yes: each plate lookup has a procedural fallback.
+17. yes: MSDF text, `TabularSpeed`, and the user's display font.
+18. yes: off pixels are black (`stretch`: 0 px outside the envelope plus 40 px).
+19. yes: the goldens were written once on WSL lavapipe, checked twice and rewritten byte-identical (`close17\goldens17.log`). The full image run fails only `ValkyrieLmp1`, as on `main` (request 12; its `.actual` files are in `close17\valkyrie_main_red\`).
+20. yes: colours come from palette roles and tokens.
+21. yes: the metal and ring are those of `optics.md` §7. The soft edge and base glow are marked a design model since v17.
+
+**C. Design**
+22. yes: gear first, then the lit lamps, then speed, rpm, band, metal and labels. Lamps at the glance are 0.258–0.291, speed 0.218–0.236 and rpm 0.232–0.254 in 03, 04 and frames 30, 45, 53 and 56.
+23. yes:
+    - gear 13.9–17.8:1;
+    - speed 5.1–8.8:1;
+    - rpm 4.6–6.8:1;
+    - lit lamps 5.7–6.0:1;
+    - band head over its own channel 3.1–3.6:1 (04, frames 53 and 56).
+24. yes: drawn round (1920, 1835) inside the envelope; cockpit only.
+25. yes: RESEARCH.md names the benchmark (Kudrolli & Gollub 1996) and lists each departure (§6, 1–24).
+26. yes: the dish, crown, pods and logo are separate zones on black, joined by the necks.
+27. yes: the v17 plate reads at full frame:
+    - bevelled pods with brushed bezels;
+    - piano-black windows with a glass sweep;
+    - brushed necks;
+    - a grained opal channel;
+    - smoked lenses on a spun crown.
+28. yes: only the lamps strobe; the shift is steady; the gear change has no blank or doubled frame (`review/v17/gear_change.png`); static p95 ≤ 0.19.
+29. yes: palette roles, the user's font and the logo zone come from the frame input.
+
+**D. Workflow and assets**
+30. no, and it cannot be fixed afterwards: the late order of earlier rounds. Every visible change of round 7 went to the board first, except the key-light cut (v17f/g), which went to the notes after the code. That exception is recorded on the board.
+31. yes: Penpot page `07 · FaradayMandala`: the v16 boards with the v17 markup on 02, 03 and 04, and the notes board.
+32. yes: the bespoke Blender plate (v17) and the ComfyUI opal patch (seed 73419), each with its `ASSETS.md` row. The upscaler licence and the refiner are recorded.
+33. yes: Tools · Asset check passed the v17 plate (Check 1, 2026-12-10 about 04:00 UTC, `D:FH6orchestrators	oolsasset-checksaraday_mandala.md`). A10: keys 0, 1 and 2 p95 0.138, 0.140 and 0.142 under the 0.20 cap. Yes on the opal, the windows, the necks and the crown. A9 is NOT ASSESSED until the merge.
+34. yes: every render, plate, golden and bench ran through `gpu-lock`, on the PC's card or on WSL lavapipe.
+35. yes: the direction check is in `## Direction check`; TJX gave no words on this dash.
+36. yes: `mockups/FaradayMandala/index.html`, from `preview-export` at v17g.
+37. yes: `## Live bench`, run at `08dc7eda` with the binaries built at that head. It covers driving, parked and dimmed against the scaffold AbyssalShearBloom.
+38. yes: findings and yes/no answers only.
+39. yes: V1–V26 below; each no is reported.
+40. see `## Review panel (v17g)`.
+
+**E. Visual quality bar and reuse**
+41. no, and it cannot be fixed afterwards: the goldens and the reuse inventory were written late (as before).
+42. AHP1 no (late). AHP2 yes: the blind reader called the dash a driving cluster and named no maker. The rest yes.
+43. OOP1–OOP8, OOP10 and OOP11 yes. OOP9: the parked and dimmed CPU is in `## Live bench`; the parked GPU number is NOT ASSESSED (request 7).
+44. DGM1–DGM15:
+    - DGM2 no: static labels under the blur gate (request 1).
+    - DGM7: the WCAG count is yes, the faster-than-3 Hz area check no (fix round 7, gap 12).
+    - DGM13 yes: lavapipe goldens.
+    - DGM14 no: the OSD close can replay a gear change (request 9).
+    - The rest yes.
+
+**Rev limiter (RL1–RL22)**
+- RL1–RL9, RL11–RL15 and RL18–RL21 yes, as at v16d. RL13 at v17g: over 30–41 only the 11 lamps flash, at 10 Hz, 3 on / 3 off, tallest 29 px, worst 10° field 3888 of 21526 px².
+- RL10 yes: the lamps are all lit on frame 42 (8631 rpm, on the limiter). On frame 43 (7510 rpm, 4th gear) they are partly lit, at the build-up stage for that rpm. The v16d text said "dark on 43", which was wrong (U5).
+- RL11 yes: the test `the_shift_lamps_are_the_brightest_the_ring_shows`; build-up lamps are held at 0.98 of the shift luminance.
+- RL16 and RL17: NOT ASSESSED (no render across limiters; no no-shift-cue flag).
+- RL22 yes in part.
+
+### Measurements (visual-review, CPU; `review/v17/`)
+- glance (cockpit composites):
+  - 01: gear 13.9:1, speed 8.0:1, rpm 6.8:1.
+  - 02: gear 17.7:1, speed 8.8:1, rpm 6.7:1.
+  - 03: gear 17.8:1, speed 5.2:1, rpm 5.2:1, lamps 6.0:1.
+  - 04: gear 17.0:1, speed 5.1:1, rpm 4.6:1, lamps 5.9:1, band head 3.6:1.
+  - Frames 53 and 56: band head 3.6 and 3.1:1; lamps 0.258 over speed 0.234–0.236 and rpm 0.237–0.254.
+- static (four states): every area's p95 is 0.190 or under. The largest are the dish (8432 px, p95 0.164), the legend row and the scale. No area is over the cap.
+- stretch: 0 px not off outside the envelope plus 40 px.
+- flash 30–41: yes (above).
+- flash 0–59:
+  - WCAG count yes (worst field 17386 of 21526 px²);
+  - faster-than-3 Hz area check no (worst field 39988 px²: the dish's moving contours at "1 on / 14 off");
+  - the rpm and speed digits counting through the pulls.
+- motion: idle frames 6–9 still; 0 stalls, 0 spikes.
+- cvd 03 and 04: the stages read by count and brightness.
+- hue: band in 03 #B54729 (OKLCH C 0.151, h 36); shift lamp #EA6746 (C 0.170, h 35).
+- frame 14 dish: p95 0.35, max 1.0 in a few glint pixels.
+- goldens against the v16d goldens: mean dE 0.86–1.45 (`review/v17/golden_diff/`). Every change is a round-7 change: the plate, the levels, the numerals and the key light.
+
+### Cold reviewer (once, packet `mockups/blind/1710/`, logo zone 280,154,320,56 masked)
+- First noticed: the gear "4", then the honeycomb dish, then the speed and rpm. It read the display as a driving cluster.
+- Recognition: "don't know".
+- Blind read: gear and rpm zone right on all 8 frames; speed within 1 mph on all 8; lights as each frame shows them. Frame 38 is the strobe's off phase, read as dark with the dial red.
+- References: the Kudrolli and Gollub pages, "different" both ways, with the dish's honeycomb the only shared feature. It noted that the references are not a car display.
+- Findings, each marked fixed, reported or a departure:
+  - No "7": a departure (§6 item 20).
+  - The redline arc is split by the right neck: a departure.
+  - The unlit lamps look like "ball bearings or rivets, not lamps": reported, a plate look to take to Tools · Blender with the next plate.
+  - The numerals 3–6 sit tight between the lamps and the ring: in part; they keep 8 px from each lamp, and the ring is the band.
+  - The necks are plain next to the dial: in part; they are bevelled and brushed (v17).
+  - Small, dim labels: request 1.
+  - The dish texture reads as noise behind the gear: the dish is the instrument (§1); reported.
+  - The arc's end is hard to place: the arc is the rpm's fill, and the digits carry the number.
+  - At the limiter the lamps strobe, so one glance can catch them dark (RL13; the dial stays red).
+  - A small blue segment at the right neck in frame 57: the band's arc cut at the neck (departure 20).
+
+### Checklist (V1–V26)
+- V1 no: no fresh frozen expectations for v17 (above).
+- V2 yes: a cold description of the dish in `review/v17` crops before the references.
+- V3 yes: one cold reviewer, once.
+- V4 yes: the gear was noticed first.
+- V5 yes: 8 of 8.
+- V6 yes: all values above.
+- V7 yes: the squint view separates rest, build-up, shift and strobe.
+- V8 yes: gear cap 116, speed 60, rpm 44, numerals 20.
+- V9 yes: no digit flashes over 30–41.
+- V10 yes: the fade order holds (22).
+- V11 yes: static p95 ≤ 0.19.
+- V12 yes: cvd.
+- V13 no: the reviewer named no display.
+- V14 yes: the frozen inventory as at v16d.
+- V15 yes: the dish's hexagon and square states, against R1 Fig. 1a.
+- V16 yes: the board overlays (`board04_markup.png`).
+- V17 yes: the plate's materials can be named at full frame.
+- V18 yes.
+- V19 NOT ASSESSED: no glass.
+- V20 yes.
+- V21 yes: motion.
+- V22 yes: 30–41.
+- V23 yes: gear change.
+- V24 yes.
+- V25 yes: the before diff, mean dE 11.06.
+- V26 yes: the golden diff above.
+
+### What the review set could not show
+- The parked GPU time (request 7).
+- Limiters other than 8,700 rpm (RL16).
+- The hood view (the dash is cockpit only).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `fa01a9a6` (v17g).
@@ -1300,16 +1461,36 @@ RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). I
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
-2026-12-09 17:36–17:40 UTC, at `3089a760` (v16c; v16d after it changes only the regrowth's start radius, a constant). Run on the RTX 3070 Ti, in the same gpu-lock job as the v16c render: `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, with `mock-udp` at 60 Hz. The scaffold is AbyssalShearBloom (a ☐ row). Reports: `mockups/FaradayMandala/live_bench_*.md`.
+The bench ran on 2026-12-10 from 04:57 to 05:02 UTC, at head `08dc7eda`: v17g, merged with `origin/main`, plus docs. The binaries (`FH6_WheelDash`, `mock-udp`) were built at that head by the merge gate's last step (`close17\wsgate17.log`). The bench script prints the head first (`close17\bench17.log`).
+- The runs were on the RTX 3070 Ti, under gpu-lock's local lane.
+- Command: `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, with `mock-udp` at 60 Hz.
+- The scaffold is AbyssalShearBloom (a ☐ row).
+- Reports: `mockups/FaradayMandala/live_bench_*.md`, copied to `D:\FH6\dashes\faraday_mandala\review\close17\`.
 
 | Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `present` p50 | Receive → present p50 / p99 (ms) |
 |---|---|---|---|---|---|
-| FaradayMandala, `bmw_m4_cs` | 5413 | 7.0 / 14.9 | 0.715 / 1.552 | 0.221 | 0.743 / 2.302 (3257 packets) |
-| Scaffold, `bmw_m4_cs` | 5393 | 3.0 / 11.0 | 0.667 / 1.511 | 0.218 | 0.697 / 2.184 |
-| FaradayMandala, `parked` | 3499; 1726 dimmed | 7.0 / 13.5 | 0.714 / 1.141 (dimmed 0.700 / 1.026) | 0.220 | 0.762 / 1.142 |
-| Scaffold, `parked` | 4867; 2392 dimmed | 2.5 / 7.6 | 0.635 / 1.448 (dimmed 0.574 / 1.373) | 0.220 | 0.673 / 2.090 |
+| FaradayMandala, `bmw_m4_cs` | 5813 | 7.0 / 14.9 | 0.739 / 1.610 | 0.226 | 0.760 / 2.546 (3138 packets) |
+| Scaffold, `bmw_m4_cs` | 5979 | 3.0 / 11.0 | 0.673 / 1.498 | 0.218 | 0.690 / 2.322 |
+| FaradayMandala, `parked` | 3500; 1721 dimmed | 7.0 / 13.6 | 0.669 / 1.032 (dimmed 0.668 / 0.948) | 0.202 | 0.714 / 0.994 |
+| Scaffold, `parked` | 5754; 2911 dimmed | 2.5 / 7.5 | 0.620 / 1.456 (dimmed 0.586 / 1.452) | 0.214 | 0.643 / 2.097 |
 
-The dash's own share (p50, dash minus scaffold) is 0.048 ms driving, 0.079 ms parked and 0.126 ms on dimmed frames: under 0.3 in each. The app's p99 is over 1 ms in all four runs, the scaffold's included (1.511 ms driving): a host matter (other threads' builds and GPU jobs ran on the PC), reported to the coordinator as before. Receive → present p99 is under one display frame (8.33 ms) in every run. An earlier bench at `f2d5097a` (v16b) gave shares of 0.018, 0.062 and 0.084 ms. GPU per state (preview-export at v16c): 0.238 / 0.248 / 0.321 ms for 02–04; held shift and limiter 0.249 and 0.248 ms; sequence p50 0.245 ms, p99 0.249 ms.
+**The dash's own share** (p50, the dash minus the scaffold), each under 0.3 ms:
+- driving: 0.066 ms;
+- parked: 0.049 ms;
+- dimmed frames: 0.082 ms.
+
+**The app's p99** is over 1 ms in all four runs, the scaffold's included (1.498 ms driving). This is a host matter: other threads' builds and GPU jobs ran on the PC. It is reported to the coordinator as before. The dash's parked run presented at 58 fps where the others presented at 96–100 fps. The cause was not traced.
+
+**Receive → present p99** is under one display frame (8.33 ms) in every run.
+
+**Earlier benches:**
+- `3089a760` (v16c): shares of 0.048, 0.079 and 0.126 ms.
+- `f2d5097a` (v16b): shares of 0.018, 0.062 and 0.084 ms.
+
+**GPU per state** (preview-export at v17g, `fa01a9a6`):
+- 02, 03 and 04: 0.246, 0.255 and 0.327 ms;
+- held shift and limiter: 0.256 and 0.255 ms;
+- sequence: p50 0.252 ms, p99 0.256 ms.
 
 ## Work log
 - **Paused (usage staggering, coordinator and design staffing).** Stopped after the cold reviewer's run at the direction check. Head ac39f6b. Nothing queued on any GPU lane; Penpot copy released; the six panel seats were stopped before answering, so the direction-check panel has not run.
