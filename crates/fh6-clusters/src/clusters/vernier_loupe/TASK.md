@@ -118,7 +118,7 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 **Careful:** `C:\fh6-targets\vernier_loupe\release\preview-export.exe` was built with gear 10 in `SHIFT_HELD`; rebuild it before any render.
 
 **Next after the reset, in order:**
-1. Read orch-liquid-glass's confirmed panel list; merge it with the lines above; visible fixes to the Penpot board first.
+1. The panel on f1de0c83 is done (orch-liquid-glass, 2026-12-10): confirmed list `D:h6dashesvernier_loupeeviewpanel_2026-12-10checker.md` (60 entries, 56 confirmed in whole or part); summary and the exact "## review panel" section for handover in `d:h6dashesvernier_loupeeviewpanel.md`. must fix, not report: rev limiter items 2, 3, 12, 13, 14, 16, 17, 18, 19, 20, 22; hardware and recreation items 5, 6, 7, 8, 9, 10, 23, 24, 25, 26, 27, 32, 48. items 11 and 15 are lead · design's calls; 33 to 56 are document and evidence fixes; r1 (asset check) still open. start from the wip patch; visible fixes go to the penpot board first. the panel re-runs on the new head.
 2. Commit the worktree fixes plus the panel fixes; asset build (local lane), vet the plate, render once (`--cluster VernierLoupe`), gear-10 render.
 3. Re-check: static (OOP5), hood over white (OOP6), parked GPU (OOP9), gear 10 (DGM14), V1-V26 with the cold reviewer and blind read (line 39), AHP2 sheets against `research\references\` (line 42), AHP12 3x macros, DGM1/DGM2 glance zones both views.
 4. Line 6: `bench4.sh` (four interleaved dash/scaffold pairs) on the local lane.
