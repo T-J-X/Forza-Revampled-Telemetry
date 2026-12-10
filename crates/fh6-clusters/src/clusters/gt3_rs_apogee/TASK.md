@@ -68,5 +68,5 @@ The "Real geometry and maths" row (CATALOG.md, "Other categories": Kepler orbits
 - Done: no
 
 ## New direction (2026-12-10, TJX via the Project lead)
-TJX: "it looks kind of basic", and "I was kind of expecting a more modern GT3 RS, like 2023." The dash is now the 992.1 GT3 RS cluster (2023, ordinal 3781), recreated and made better. Board v7.1 and the space theme (attitude ball, orbit plot, docking lights, fastener pods) are superseded; the items above that build them are void. The build chat starts from `D:\FH6\orchestrators\orch-supercar\START-Gt3RsApogee.md`. The pod lockwire re-render (v8) was cancelled before it ran.
+TJX: "it looks kind of basic", and "I was kind of expecting a more modern GT3 RS, like 2023." The dash is now the 992.1 GT3 RS cluster (2023, ordinal 3781), recreated and made better. Board v7.1 and the space theme (attitude ball, orbit plot, docking lights, fastener pods) are superseded; the items above that build them are void. The build chat starts from `D:\FH6\orchestrators\orch-supercar\START-Gt3RsApogee.md`. The pod re-render without the lockwire (v8) had already finished before the stop; it is left uncommitted and unused.
 - Done: no
