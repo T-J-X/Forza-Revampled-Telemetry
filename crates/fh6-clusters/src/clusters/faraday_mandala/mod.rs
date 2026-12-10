@@ -173,12 +173,20 @@ const METAL_ROUGHNESS: f32 = 0.015;
 /// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
 const SHIFT_KEY: f32 = 0.15;
-const SHIFT_BAND: f32 = 0.34;
+const SHIFT_BAND: f32 = 0.40;
 /// While the shift lamps fill (build-up) the band and the ring it lends the metal step down to
 /// this share, so the lit build-up lamps (rank 1, held under `LAMP_BUILD_LUMA`) lead the band
 /// (rank 3) at the glance (closing panel v15, finding 3; 0.5 tied them in the v16 render, 0.244
-/// each in state 04).
-const BUILD_BAND: f32 = 0.42;
+/// each in state 04). v17: 0.7 (0.55 left the head 2.6:1 at frame 56, 0.65 2.9:1), with the lamps' core widened (`LAMP_CORE`) so they still lead, and
+/// the unlit channel smoked (`CHANNEL_SMOKE`), so the band's head keeps 3:1 over its own channel
+/// on the brighter v17 opal (v16d panel, U2).
+const BUILD_BAND: f32 = 0.7;
+/// The black over the whole opal channel before the lit arc is added: the v17 opal (base 0.026,
+/// so its etch can be named) lifted the unlit channel to 0.036 at the glance, which took the
+/// band's head to 2.3:1 over it.
+const CHANNEL_SMOKE: f32 = 0.6;
+/// Where the lamp's hot core gives way to its body, as a share of the lens radius.
+const LAMP_CORE: f32 = 0.65;
 const _: () = assert!(SHIFT_BAND < BUILD_BAND && BUILD_BAND < 1.0);
 /// The shift and limiter states' lamp light (luminance its core is lifted to): above every
 /// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
@@ -188,8 +196,11 @@ const LAMP_SHIFT_LUMA: f32 = 0.7;
 const LAMP_BUILD_LUMA: f32 = 0.45;
 /// While a lamp is lit, the speed and rpm digits step down to this share of their light, as the
 /// band and the key already do, so the lamp row (rank 1) leads them at the glance; at 0.5 the speed
-/// still stands about 5:1 at the blur gate (v16d panel, D1 and U1).
-const READOUT_UNDER_LAMPS: f32 = 0.5;
+/// still stands about 5:1 at the blur gate (v16d panel, D1 and U1). v17: 0.56 for the speed (0.62 tied the lamps at frames 53 and 56); the
+/// rpm digits, a smaller cap over a window whose glass sweep shows, step down less (at 0.62 they
+/// fell to 4.0:1 in state 04), and still stand under the lit lamps.
+const READOUT_UNDER_LAMPS: f32 = 0.56;
+const RPM_UNDER_LAMPS: f32 = 0.70;
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
@@ -276,8 +287,11 @@ const LEGEND: &str = "×1000";
 /// The legend's drop under the 0 numeral's middle (px).
 const LEGEND_DROP: f32 = 28.0;
 /// The smoked tint over the pods' windows (opacity of black over the plate): near-black glass, not
-/// a grey display (closing panel v14f: 0.75 left a flat #161616 box).
-const WINDOW_SMOKE: f32 = 0.95;
+/// a grey display (closing panel v14f: 0.75 left a flat #161616 box). v17: 0.7, since the plate's
+/// window is now piano-black glass (roughness 0.12; luminance 0.03 with a sweep to 0.12): at 0.95 the
+/// glass's reflection was painted out and the window read as grey under black paint (v16d panel).
+// v17 render: 0.7 took the rpm digits' dark to 0.018 at the glance; 0.85 keeps them over 4.5:1.
+const WINDOW_SMOKE: f32 = 0.85;
 /// The rpm readout's hysteresis (rpm): it shows the packet's rpm to the unit and moves only when
 /// the raw value leaves this band, so a pull shows the packet's value every frame and the limiter
 /// bounce (about 50 rpm a frame) leaves the digits still. Every digit is live data (closing panel
@@ -836,6 +850,10 @@ impl FaradayMandala {
                 }
             }
         }
+        p.fill(
+            &Shape::ring(g.dish, g.band_r, g.band_w),
+            Color::BLACK.fade(CHANNEL_SMOKE),
+        );
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
@@ -966,7 +984,7 @@ impl FaradayMandala {
                         &Shape::circle(at, reach),
                         Gradient::radial(at, reach)
                             .stop(0.0, core)
-                            .stop(edge * 0.45, mid)
+                            .stop(edge * LAMP_CORE, mid)
                             .stop(edge, dome)
                             .stop(1.0, spill),
                     );
@@ -990,10 +1008,13 @@ impl FaradayMandala {
         }
         self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
         let lamps_lit = self.at_shift() || self.lights.level() > 0.0;
-        let live_ink = if lamps_lit {
-            roles.ink.intensity(READOUT_UNDER_LAMPS)
+        let (live_ink, rpm_ink) = if lamps_lit {
+            (
+                roles.ink.intensity(READOUT_UNDER_LAMPS),
+                roles.ink.intensity(RPM_UNDER_LAMPS),
+            )
         } else {
-            roles.ink
+            (roles.ink, roles.ink)
         };
         let digits = TextStyle::new(self.faces.speed, g.speed_cap)
             .paint(live_ink)
@@ -1023,7 +1044,8 @@ impl FaradayMandala {
         let rpm = TextStyle {
             cap: g.rpm_cap,
             ..digits
-        };
+        }
+        .paint(rpm_ink);
         // "RPM" sits after the digits on their line, as the speed's unit does (v16d panel, D14):
         // right-aligned at the digits' old right edge, the digits ending `UNIT_GAP` left of it.
         let shown = self.rpm_shown;
