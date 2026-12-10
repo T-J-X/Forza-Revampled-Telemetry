@@ -230,3 +230,146 @@ Vehicle dynamics and roads
 Telemetry
 - Forza Support, Forza Horizon 6 Data Out Documentation: https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 - Repo: `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, `docs/TELEMETRY_USAGE_MATRIX.md`, `docs/specs/optics.md`, `docs/design/TOKENS.md`, `docs/design/families/adas-hud.md`, `program/phases/07-cluster-factory/CATALOG.md`; `tools/asset-forge/src/prebuild/kits.rs` on `claude/project-thread-ib67x9`.
+
+## 11. Ahead of the build (orch-apple-vision, 2026-12-01)
+
+**Complete (2026-12-08).** Started 2026-12-01 and paused under the pace rule; closed on 2026-12-08 by the sub-section 11.10 below (what remains open there needs the real game, the coordinator or the board). 11.9 is the 2026-12-01 list, kept as written; 11.10 supersedes it.
+
+Step 1 done ahead of the build thread by the Apple Vision orchestrator. Same labels as above: **Cited** (URL, read 2026-12-01 unless it says otherwise), **Computed** (inputs shown; worked with `node` in a scratchpad outside the repo, not Python), **Our reading**. Sections 1 to 10 stay as written; where this section differs, this section wins.
+
+### 11.1 Facts checked and corrected
+
+| # | Fact | Label and source | Note on sections 1 to 10 |
+|---|---|---|---|
+| F1 | The 1906 Göttingen record: small wiggles from half an inch in are the P waves, large wiggles halfway along are the S waves, the record spans about 1,600 s (26 min), and the instrument "went off-scale when surface waves arrived". The page does not name the instrument, smoked paper or the magnification. | Cited: [USGS 1906 seismogram](https://earthquake.usgs.gov/earthquakes/events/1906calif/18april/seismogram.php) | B4 and B5 confirmed. B1, B3, B6 and B7 rest on the Steffen et al. PDF alone. |
+| F2 | Steffen et al. 2014: the abstract confirms Wiechert seismographs in Göttingen; the PDF text could not be extracted on this pass (compressed streams, no PDF tool on the PC). | Cited: [HGSS abstract page](https://hgss.copernicus.org/articles/5/1/2014/) | B1, B3, B6, B7: carried from the 2026-11-28 read, not re-read. |
+| F3 | Drum recorders write a helix that reads, laid flat, left to right and top to bottom; 15 min a line, four lines an hour; the vertical lines were "added to indicate equal intervals of time". | Cited: [USGS, What is a Drum Recorder?](https://earthquake.usgs.gov/monitoring/seismograms/about.php) | H1 confirmed. |
+| F4 | A Wood-Anderson recorder's synchronous motor drives its drum at a constant 1 mm per second. | Cited: Commons file caption from the Bureau of Reclamation (photo 05 below) | New. A paper speed for the rpm trace's feel: this dash's 1.5 s trace is a fast chart. |
+| F5 | Quarter-car approximations: body bounce K_bb = K_s K_t ÷ (K_s + K_t), ζ = C_s ÷ √(4 K_bb M), "0.2 to 0.4"; wheel hop √((K_s + K_t) ÷ m), "Expected in the range 11 – 13 Hz"; example 300 kg, 30 kg, 20 and 160 kN/m, 1,500 N s/m. | Cited: [Oxford Brookes TTC066 Section 5](https://bamason2.github.io/ttc066-module/notes/Section_5.html) | Section 4 confirmed. Gillespie itself still not opened. |
+| F6 | Undamped 2-DOF modes **1.36865 Hz and 11.94657 Hz** (m_s 300 kg, m_u 40 kg, k_s 25 kN/m, k_t 200 kN/m; roots of m_s m_u λ² − (k_s m_u + (k_s + k_t) m_s) λ + k_s k_t = 0, f = √λ ÷ 2π). Approximations 1.36979 and 11.93662 Hz. At c_s 1,500 N s/m: body f 1.3881, ζ 0.2310, f_d 1.3506 Hz; hop f 11.7788, ζ 0.2599, f_d 11.3740 Hz. Static deflection 117.7 mm and 16.7 mm. | Computed (closed form for the modes; Durand-Kerner on the damped quartic) | Every figure in section 4 reproduced to the digits given. Body wavelength at 50 km/h is 10.15 m (section 4 rounds it to 10.2). |
+| F7 | A damper velocity histogram needs a logging rate of at least about 500 Hz per channel (1,000 Hz professional); road-racing bins of about 20 mm/s over ±250 mm/s; low speed 5 to 25 mm/s, high speed 25 to 200 mm/s, kerb strikes above 200 mm/s; MoTeC i2 Pro has unlimited suspension velocity histograms, i2 Standard a limited one. | Cited (search summary) of [HP Academy, damping histogram](https://www.hpacademy.com/courses/professional-motorsport-data-analysis/damper-analysis-damping-histogram/) and the MoTeC i2 page; bins and bands read on the HP Academy page | New. FH6 sends one packet a frame (60 to 120 Hz), far under 500 Hz: **no damper-velocity histogram on this dash**. Suspension position traces (what this dash draws) are what a 60 Hz stream supports. |
+| F8 | Suspension position sign conventions differ between loggers (a forum user read extension as compression). | Cited (search summary) of the [MoTeC forum](https://forum.motec.com.au/viewtopic.php?p=13898) | Supports section 5: check C settles FH6's sign; the FH6 page's definition (0 = full stretch, 1 = full compression) is the only source. |
+| F9 | The FH6 Data Out page answered 403 to a fetch on 2026-12-01. Its field meanings (packet per game frame; puddle a 0/1 flag; slip angle normalised; tyre temp unit not stated) are carried from the 2026-11-28 read; the decoder's own doc comments (`crates/fh6-core/src/telemetry.rs` lines 77 to 115) say the same. | Repo read | Section 5 stands. |
+| F10 | visionOS: "Avoid anchoring content to the wearer's head ... anchor content in people's space"; "Provide visual cues that accurately communicate the depth of your content"; "In general, avoid adding depth to text"; refocusing between depths "too often or quickly can be tiring"; depth is for "large, important elements". | Cited: [Apple HIG, Spatial layout](https://developer.apple.com/design/human-interface-guidelines/spatial-layout) | New. Grounds 11.6: the ribbons sit in depth, the gear, speed and pods stay flat on one screen plane, and there are only two depths. |
+| F11 | The cockpit envelope is (1200, 1515) to (2640, 2075), anchor (1920, 1835); the **hood envelope is (1040, 1540) to (2800, 1940)**, anchor (1920, 1760). | Repo read: `crates/fh6-kit/src/tokens.rs` lines 412 to 416 and `data/design_tokens.json` `layout` | Correction to the orchestrator's brief, which put the hood envelope's top at y 1560. |
+| F12 | Family palette `adasHud`: primary #3B82F6, secondary #94A3B8, accent #38BDF8, shift #978DFC; fixed go #2BE37A, caution #FFB020, warning #FF2D3A, ink #F4F7FB (inkMuted alpha 158, inkLabel 120, inkGhost 16). | Repo read: `data/design_tokens.json` | Confirmed. |
+| F13 | CATALOG's glass section still lists TreadSeismograph as "A Motorsport-category dash from another family" (now line 88, not 78). | Repo read, `program/phases/07-cluster-factory/CATALOG.md` | Section 9 Q6 stays open: a catalog fix for the coordinator. |
+| F14 | At 1:1 world scale a 128 m record seen from a low camera collapses: with the cockpit geometry in 11.6 (eye 1.2 m, focal 820 px, nearest sample 3.0 m away), the last 60% of the record (z 54 to 131 m) fills 11 px of height, and a 40 px clip at the near end is 2.2 px at z 54 m and 0.9 px at the far end. | Computed: y = 1712 + 820 × 1.2 ÷ z; amplitude 40 × 3.0 ÷ z | New and important for the board: either shorten what is drawn or scale the paper (11.6, D2). |
+
+### 11.2 Telemetry: what the per-wheel fields really are today
+
+All are decoded at the offsets of the official field list (`crates/fh6-core/src/telemetry.rs`); none is verified against the real game. The 20 golden packets cover only the fields `mock-udp` writes, and none of these is among them (`tests/golden/packets/05.json` read); `mock-udp` writes none of them (grep). So every per-wheel channel is "decoded, offset confirmed at check C", as section 5 says.
+
+| Channel | Field (bytes) | In `Signals`? | Matrix key | Verified? |
+|---|---|---|---|---|
+| Suspension travel, normalised | `normalized_suspension_travel_*` (68 to 80) | no: read `FrameInput.telemetry` | `suspension` | no (check C) |
+| Suspension travel, metres | `suspension_travel_meters_*` (196 to 208) | no | `suspension_m` | no |
+| Slip ratio | `tire_slip_ratio_*` (84 to 96) | no | `tyre_slip_ratio` | no; sign for spin vs lock unconfirmed |
+| Wheel rotation speed | `wheel_rotation_speed_*` (100 to 112) | no | `wheel_speed` | no; unit (rad/s in Forza titles) unconfirmed |
+| Rumble strip flag | `wheel_on_rumble_strip_*` (116 to 128, i32) | no | `rumble_strip` | no |
+| Puddle flag | `wheel_in_puddle_*` (132 to 144, i32) | no | `puddle` | no; a flag, not a depth |
+| Surface rumble | `surface_rumble_*` (148 to 160) | no | `surface_rumble` | no; non-dimensional |
+| Slip angle, normalised | `tire_slip_angle_*` (164 to 176) | no | `tyre_slip` | no; normalised, not degrees |
+| Tyre temperature | `tire_temp_*` (268 to 280) | no | `tyre_temp` | no; unit not stated |
+| Body slip, yaw rate, position, speed, rpm, gear | `Signals` | yes | various | speed, rpm, gear, idle/max rpm verified on the goldens; yaw rate and position not in the goldens |
+
+Findings:
+- **No hardcoded stand-in exists today** (the module is the scaffold). The risk is in the brief's `MODEL` fallback: it must be labelled `MODEL` on screen and switch on only by the stuck-field rule of section 6; anything else would break AGENTS.md rule 2.
+- The matrix row lists only `rpm`, `max_rpm`, `gear`, `speed`; the build adds `suspension`, `surface_rumble`, `rumble_strip`, `puddle`, `tyre_slip`, `tyre_slip_ratio`, `tyre_temp`, and `throttle`, `brake` (the spin and lock bands need them), plus `wheel_speed` only if the lock cross-check is drawn. `dash_gates` probes each with fixed values (`crates/fh6-clusters/tests/dash_gates.rs` lines 190 to 205), so the ribbons must change the frame for each.
+- `review::STATES` and `sequence_frame` leave every per-wheel field at zero except the wet state's puddles (`crates/fh6-clusters/src/review.rs` lines 101 to 160); the 4 review renders would show four flat lines. The `dash_gates` scenarios do set suspension to a plausible reading (`docs/TELEMETRY_USAGE_MATRIX.md`, Inputs). The build asks the coordinator for a review pre-roll that writes suspension, rumble and slip into the review packets (a shared `review.rs` change) and labels it in the handover, as WindshieldHud asked for position.
+
+### 11.3 Reference photos fetched
+
+Into `D:\FH6\dashes\tread_seismograph\references\` with `SOURCES.md` (licence, author, size and what each shows, read from the Commons API on 2026-12-01). Image files only; nothing was run.
+
+Eight saved: `01_tohoku_2011_drum_seismogram_weston.jpg` (CC BY-SA 3.0), `02_drum_seismograph_recording_weston.jpg` (CC BY-SA 3.0), `03_wiechert_seismograph.jpg` (PD), `04_wiechert_vertical_cwb.jpg` (CC BY-SA 3.0), `05_wood_anderson_drum_recorder.jpg` (CC BY-SA 2.0), `09_helicorder_dayplot_nicobar_2005.jpg` (PD), `10_usgs_gottingen_1906_ns.gif` (R1, USGS, 482 × 99) and `11_usgs_analog_drum_record.gif` (R8, USGS, 307 × 99). Three Commons files answered 429 and were not fetched (Kinemetrics seismograph, Kipp & Zonen chart recorder, Rebeur-Paschwitz 1889 records; listed in `SOURCES.md`, error pages renamed `FAILED_429_*.html`). None was viewed at 1:1 on this pass, so B2 (the colour of the Göttingen trace) is still unconfirmed. R2 to R7 and R9 to R15 (figures inside pages and PDFs) were not fetched.
+
+### 11.4 Five-golden benchmark inspection (`docs/DESIGN_BAR.md` §1)
+
+Read from `tests/golden/images/` (1920 × 1080 envelope crops viewed downscaled; 1:1 not assessed here). Findings and yes/no only.
+
+- **`Gt7HoodPro` (hood):** daylight legibility by black keylines, no box; dark-until-alert strip. Carries over? **yes**: gear and speed get the keyline (tokens `type.keyline.alpha` 230) because they sit over the ribbons; the pod strip stays dark until its first stage. **no** for its plinth and tyre-car icon.
+- **`BoschDdu`:** strict grid, tabular figures, LED caps. **yes** for tabular speed and the exact threshold frames of the pods. **no** for the bezel, caps and tiles: nothing here is hardware but the stylus pods.
+- **`LiquidGlass`:** true-black separation, light under glass. **yes** for true black (nothing lit but strokes, digits and pods). Glass only in the puddle segment, through `OpticalGlass` (category glass rule).
+- **`RetroCyber`:** phosphor and period display tech. **no**: this dash's period object is paper and a stylus, drawn as strokes, not a lit display.
+- **`PorscheAnalog`:** Blender hardware depth. **no** quality reference (TJX, 2026-12-01: "amater hour"); the stylus pods are the only Blender part.
+- Extra, the family's shipped dash **`TeslaAdas`**: chase-camera road with cars and side columns. TreadSeismograph **must not** share it: no road surface, no lanes, no cars, no ego model, no side columns (11.7).
+
+### 11.5 Kit and prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: **yes**. No `assets/clusters/tread_seismograph/` folder and no `prebuild/manifest.json`; `program/phases/07-cluster-factory/PREBUILD.md` line 25 and `tools/asset-forge/src/prebuild/kits.rs` line 16 list TreadSeismograph as procedural only; `tools/asset-forge/src/recipes/tread_seismograph.rs` is the empty registered stub. Drive `tread_seismograph/prebuild/`: NOT ASSESSED (not opened; the Drive `references\` folder holds only `SOURCES.md` and `FETCHED.md`).
+- `KPR2`: **yes**. Ribbons: `Shape::Polyline` strokes (`crates/fh6-kit/src/shape.rs` line 513) over fixed `[Vec2; N]` buffers projected with `fh6_kit::perspective::Camera25::chase`; teeth as the same polyline; spin bands as `Shape::Polygon`; lock dashes as `Shape::line` segments; puddle segment `fh6_kit::OpticalGlass` (`paint.rs` line 587, water n 1.333); pods `common::shift::draw_pod` with `PodShape` rect; limiter `anim::Strobe::LIMITER` (10 Hz, 50%) and `StrobeClock`; `anim::Hysteresis` for pods and digits; legibility under gear and speed by the tokens keyline, not a `Pool`; dither `assets/glass/blue_noise_128.png`; MSDF fonts `assets/fonts/saira-condensed`, `saira`, `titillium-web`. No fluid, particles, mesh or bloom.
+- `KPR3`: **yes**. `common::hero_gear::HeroGear`, `common::speed::TabularSpeed`, `common::shift::{PodStyle, draw_pod, LimiterCue}`, `common::label::{shy, logo_zone, micro_label}`, `common::VirtualLight` (only if the stylus sprite takes the G-swing), `review.rs` states and sequence. Not reused: `common::adas_road::AdasRoad` (TeslaAdas' skeleton), `common::tyre_slip::TyreSlipQuad` (a 2D quad, the wrong form here), `common::tach::TachBar` (its fill is not a stylus with a trace; check whether it can draw only the scale ticks before writing new ones). `housing.rs`: no housing.
+- `KPR4`: **yes**, nothing queued yet. Section 8's four library gaps stay: smoked-paper soot ground (ComfyUI), stylus pod sprite and rpm stylus head (Blender, through `tools/asset-forge/src/hero/` `part.rs`, `mat.rs` polished steel, `rig.rs`), shellac sheen. Finding: the soot ground behind the ribbons must keep luminance modulation ≤ 3% and must not be static-bright (DESIGN_BAR §4, `visual-review static`); on true black at that level it may not be visible at all, so the board decides whether it earns its place before any ComfyUI job.
+- `KPR5`: **yes**, two justified departures to record: (a) a ring-buffer projector that writes the four ribbons into fixed arrays each frame (no kit helper does this; small and private to the dash); (b) splitting each 256-point ribbon into chunks of about 32 points, each a separate `Polyline` at a stepped alpha, because `Polyline` has one paint per shape (no per-vertex alpha, so the 40% fade needs steps) and an SDF polyline's per-pixel cost grows with its point count. No new optical effect.
+- `KPR6` to `KPR9`: NOT ASSESSED (closing-stage checks; no assets exist).
+
+### 11.6 Geometry worked for the board (Our reading, Computed where marked)
+
+**D1, which way the camera looks.** The brief has a low forward chase camera with the ribbons running "back toward the viewer". The record lies behind the car, so between camera and car only a few metres of it can show, and the newest sample (at the contact patch) is the smallest and farthest. Proposed instead: **the camera sits low in front of the car looking back over the footprint**, so each ribbon starts large at its contact patch at the bottom of the envelope and recedes toward a vanishing point, exactly like paper leaving a drum. Then the newest, most important sample is the biggest, the 40 px clip is measured where it matters, and the 40% fade coincides with the far, compressed end. The board shows both and picks.
+
+**D2, paper scale.** At 1:1 (F14) the far 60% of 128 m is under 11 px tall. Options: (a) **1:1 world anchoring, draw 256 bins, accept that the far half is a fading hairline** (honest, simplest, truly world-anchored: each sample stays where the wheel wrote it); (b) paper at 1:4 (depth = 3 m + d ÷ 4), so 128 m spans 32 m of depth, the far end at y ≈ 1743 with a 3.6 px clip (Computed). Proposed: (a), because the category's trait is world anchoring and (b) makes the paper slide at a quarter of road speed, which reads as wrong against the footprint.
+
+**Lanes.** Front and rear wheels of a side share a track line, so at true positions a front ribbon runs over its rear wheel's. Proposed: four chart lanes at lateral −2.0, −0.9, +0.9, +2.0 m (FL, RL, RR, FR: fronts outside), each fed by a 1 px leader from its real contact patch on the footprint.
+
+**Cockpit numbers** (Computed: y = 1712 + 820 × 1.2 ÷ z, x = 1920 + 820 × X ÷ z; vanishing point (1920, 1712)):
+
+| z (m) | y | lane x (FL, RL, RR, FR) | 40 px clip becomes |
+|---|---|---|---|
+| 3.0 (newest) | 2040 | 1373, 1674, 2166, 2467 | 40 px |
+| 5.7 | 1885 | 1632, 1791, 2049, 2208 | 21 px |
+| 13.0 | 1788 | 1794, 1863, 1977, 2046 | 9 px |
+| 23.0 | 1755 | 1849, 1888, 1952, 1991 | 5 px |
+| 54.2 (fade starts at 60% of 128 m) | 1730 | 1890 … 1950 | 2 px |
+| 131 (oldest) | 1720 | 1907 … 1933 | 0.9 px |
+
+The nearest 0.5 m bin is 47 px deep. Hood (y = 1640 + 900 × 0.9 ÷ z, newest at z 2.89 m, y 1920; lanes 1298, 1640, 2200, 2542 at the newest bin; vanishing point (1920, 1640)).
+
+**Depth proof (category).** Two depths only (F10): the ribbons and footprint on the ground plane (depth 2), and gear, speed, pods and the rpm scale on the screen plane (depth 1). The camera sways laterally with lateral G (±0.15 m on the `light` spring): the newest ribbon ends move 41 px, the vanishing point under 1 px, the depth-1 readouts not at all (Computed: 820 × 0.15 ÷ 3.0; ÷ 131). That parallax is the category's proof and must show in the 60-frame sequence.
+
+### 11.7 What keeps it apart (Our reading)
+
+- vs `Lightpainter`: one glowing 3D path seen from a high fixed camera over 2 km, width = speed, lit. Here four unlit hairlines, straight (they never bend with yaw), 128 m, seen from the ground, colour only for slip and lock.
+- vs `GeodesicWell`: a lit lattice floor bent by G with a puck. Here no grid, no surface; only four lines and a 1 px footprint. Both briefs put their pods at y −292: keep this dash's pods 48 × 14 rectangles (pen carriages), GeodesicWell's are 20 px round.
+- vs `SimInputTrace`: flat 2D traces of driver inputs, scrolling right to left by time in a box. Here per-wheel road traces, by distance, in perspective, with no box.
+- vs `CymaticResonanceField`: a tilted plate with sand on nodal lines; nothing in common but the tilt: here no plate edge, no particles.
+- vs `TeslaAdas`, `ArNavWayfinder`, `WindshieldHud`: no road surface, lanes, cars, arrows or predicted path; the ribbons show only what each wheel felt.
+- Thumbnail test: four converging pale lines from the bottom edge to one vanishing point, a gear in the gap between the inner pair, a short pod bar above.
+
+### 11.8 The build thread can skip
+
+- Re-checking the quarter-car figures (F6) and the benchmark's USGS facts (F1, F3).
+- Fetching photos: they are in `D:\FH6\dashes\tread_seismograph\references\` with `SOURCES.md`.
+- The 5-golden inspection and the pre-Penpot reuse gate (11.4, 11.5); it reruns `KPR6` to `KPR9` at closing.
+- Looking for a damper-velocity histogram element (F7: the stream is too slow).
+- Working out the projection numbers (11.6) for the board.
+
+### 11.9 Open
+
+1. Board picks D1 (camera looks back, proposed) and D2 (1:1, proposed) and the lane order.
+2. Section 9 Q3 to Q8 stay open for the board (reverse, baseline, puddle glass, Motorsport trait, two chart drives, clip).
+3. Coordinator: the CATALOG line 88 fix (F13), the matrix row, and the review pre-roll for per-wheel fields (11.2).
+4. Check C on the real game: offsets, the suspension sign, the slip-ratio sign for spin against lock, the tyre-temperature unit, wheel rotation speed unit.
+5. Steffen et al. PDF details (B1, B3, B6, B7) to re-read with a PDF reader; Gillespie ch. 5 still unopened.
+6. This file’s numbering: section 10 is Sources and this is 11; nothing to renumber.
+7. Not done under the pace rule: the three 429 photos; R2 to R7 and R9 to R15; viewing the saved photos at 1:1 (B2); the Drive `prebuild/` folder (`KPR1`); a 1:1 read of the five goldens; the Penpot board itself.
+
+### 11.10 Closed on 2026-12-08 (orch-apple-vision)
+
+Files are in `D:\FH6\dashes	read_seismographeferences\` with `SOURCES.md`. Labels as above.
+
+**Closed**
+- **B1, B3, B6, B7 re-read in the Steffen et al. PDF** (the PDF text extracted this time with `pdftotext`; F2 is closed). Cited, [Steffen et al. 2014](https://hgss.copernicus.org/articles/5/1/2014/hgss-5-1-2014.pdf), page 5: the signal "is then magnified 200 times by a mechanical lever system and written on an endless sheet of smoked paper (Fig. 5), which runs around a cylinder by a weight-driven clock"; "Time marks are scratched on the paper every minute by lifting the writing index ('needle') off the paper"; "The smoked paper is changed daily" and fixed "by immersion in a solution of methylated spirit and shellac"; the vertical instrument is magnified 160 times. All four stand as section 1 has them. The paper does not give a paper speed in mm per minute (searched: none), so the only drum speed we have is F4's 1 mm per second (Wood-Anderson).
+- **B2 corrected (the colour of the record).** Our reading of R1 (`10_usgs_gottingen_1906_ns.gif`, viewed at 1:1, 482 × 99): the USGS image is a **red trace on white**, one 1 px line, flat then abrupt, with no soot ground and no time marks visible; it is a modern reproduction, not the smoked sheet. Cited (Steffen) that the original is on smoked paper, but no photo of the Göttingen original was found, so "light line on a black ground" stays **our adaptation for a true-black OLED, not what the benchmark shows**. The honest wording for the board: the dash inverts a dark-ink-on-pale-paper record to pale ink on black.
+- **Our reading: what the drum record looks like** (all saved photos viewed, 01, 05, 07, 08, 09, 10, 11). The ink traces are hairlines, about 1 to 2 px at 1:1 on the 3840 px Weston photo, in a near-black brown-grey ink on cream paper; the quiet lines are almost straight, a hand-width apart (about 80 px at that scale), and a large event does not clip: its strokes sweep tall, curved and slanted (the pen arc, H4) and overwrite the neighbouring lines (matches H3). Time marks are tiny regular notches or square steps in the line itself, one per interval, on every line (Weston, drum seismogram 01) or pairs of ticks on a ruled baseline under the record (1889 records, 08; the helicorder 09 uses full-height vertical rules every 90 s with the minutes in the margin). Helicorder lines alternate colour (red, black) every fourth line to help the eye (09). Paper is cream to grey with a printed station stamp (01) and a printed grid on chart-recorder paper (07, 100 divisions across, chart-speed dial up to 1000 mm/min). The 1889 Potsdam trace is the odd one: a thick smeared band that thins and thickens with the signal. So: the "scratched hairline with minute gaps" is right for the Wiechert; the traces of this dash should keep a constant hairline weight, regular tick notches (a gap every 100 m is our adaptation), and may overwrite one another, but a hard 40 px clip (section 9 Q8) is a departure: real pens swing past their neighbours.
+- **Three Commons photos fetched** (the 429 set; one request every 6 s, no error this time): `06_kinemetrics_seismograph.jpg` (CC BY-SA 3.0), `07_kipp_zonen_chart_recorder.jpg` (CC BY-SA 3.0, Wusel007), `08_rebeur_paschwitz_1889_records.png` (CC BY-SA 4.0, 1,920 px thumbnail). R9 and R10 are in-page figures; not fetched (budget of three image downloads spent).
+- **Quarter-car and Göttingen facts** need no more work (F1, F5, F6 stand).
+
+**Still open, and why**
+1. Board picks D1 (camera looks back), D2 (1:1 paper scale) and the lane order, plus section 9 Q3 to Q8: the Penpot board decides (the board is the next step, not research). New input for Q8: the real record overwrites neighbours instead of clipping (above).
+2. Coordinator: the CATALOG line 88 fix (F13), the matrix row, the review pre-roll for per-wheel fields (11.2).
+3. Check C on the real game: field offsets, suspension sign, slip-ratio sign for spin against lock, tyre-temperature unit, wheel rotation speed unit. Needs the game; carried forward to the build thread.
+4. Gillespie, Fundamentals of Vehicle Dynamics ch. 5: a book, not on the public web; the TTC066 notes that condense it are Cited (F5). Carried forward as unconfirmed.
+5. R2 to R7 and R9 to R15 as in-page or in-PDF figures: not needed for the dash's design; the Steffen Fig. 7 colour could be read from the PDF if the board wants it (the PDF is cached in the orchestrator's tool results, not in `references\`).
+6. The Drive `prebuild/` folder (`KPR1`) and the 1:1 read of the five goldens: need the PC session at the build thread's step 1; the Penpot board itself is not research.
+7. The three `FAILED_429_*.html` files stay in `references\` (instruction: leave them).
