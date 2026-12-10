@@ -146,6 +146,10 @@ const RING_LEVEL: f32 = 1.0;
 /// with a core this far from the lamp towards white (Lead · Design's R0, 2026-12-09).
 const LIMITER_WIDEN: f32 = 1.5;
 const LIMITER_HOT: f32 = 0.6;
+/// The steady shift ring is this much wider than the fill (8 px on the cockpit), so it reads
+/// 4.5:1 at the glance gate (orch-liquid-glass's gate, RL11: 6 px read 4.2:1); the limiter's
+/// lit phase stays wider still.
+const SHIFT_WIDEN: f32 = 4.0 / 3.0;
 /// The speed's fixed index: a dim primary, under the static cap (orch-reviewers, v4).
 const INDEX_LUMA: f32 = 0.12;
 /// The hood's legibility backing (alpha, brief: at most 0.55) and the keyline (px) of black
@@ -327,6 +331,38 @@ fn reading_value(rpm: f32) -> i64 {
     } else {
         0
     }
+}
+
+/// The ring's fill for `rpm` on a car whose limiter is `max_rpm`: 0 at the ring's start, 1 at
+/// the limiter.
+fn ring_fraction(rpm: f32, max_rpm: f32) -> f32 {
+    let f = rpm / max_rpm.max(1.0);
+    if f.is_finite() {
+        f.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// The printed red zone on the ring: from the shift rpm to the limiter (`max_rpm`), as ring
+/// fractions; none without a shift rpm (RL15).
+fn red_zone(shift_rpm: f32, max_rpm: f32) -> Option<(f32, f32)> {
+    (shift_rpm >= 1.0 && shift_rpm.is_finite()).then(|| (ring_fraction(shift_rpm, max_rpm), 1.0))
+}
+
+/// Digit cells of the reading: four, and five from 10,000 rpm (a hyper-rev car).
+fn reading_cells(value: i64) -> u8 {
+    if value >= 10_000 {
+        5
+    } else {
+        4
+    }
+}
+
+/// The reading's cap for `value`: five cells are set at 4/5 of the cap, so the reading keeps the
+/// four-cell width and stays inside the loupe's field (`print_corners`).
+fn reading_cap(value: i64) -> f32 {
+    READ_CAP * 4.0 / f32::from(reading_cells(value))
 }
 
 /// The vernier's coincident line (0..=9) for a tape at `rpm`: a vernier of 10 divisions over 9
@@ -993,17 +1029,12 @@ impl VernierLoupe {
                     );
                 }
                 // The reading, to the nearest 10, centred over the index.
-                let style = TextStyle::new(self.faces.reading, READ_CAP * k)
+                let value = reading_value(self.held_rpm);
+                let style = TextStyle::new(self.faces.reading, reading_cap(value) * k)
                     .paint(roles.ink.intensity(shown))
                     .align(Align::Center, VAlign::CapMiddle)
                     .tabular();
-                p.number(
-                    vec2(c.x, c.y + READ_DY * k),
-                    reading_value(self.held_rpm),
-                    4,
-                    &style,
-                    None,
-                );
+                p.number(vec2(c.x, c.y + READ_DY * k), value, reading_cells(value), &style, None);
             });
         });
     }
@@ -1069,15 +1100,8 @@ impl VernierLoupe {
         let shown = self.shown();
         let r = g.ring_r();
         let (start, sweep) = (deg(RING_ARC_DEG.0), deg(RING_ARC_DEG.1));
-        let max = self.sig.max_rpm.max(1.0);
-        let at = |rpm: f32| {
-            let f = rpm / max;
-            if f.is_finite() {
-                f.clamp(0.0, 1.0)
-            } else {
-                0.0
-            }
-        };
+        let max = self.sig.max_rpm;
+        let at = |rpm: f32| ring_fraction(rpm, max);
         let arc = |p: &mut Painter<'_>, from: f32, to: f32, width: f32, color: Color| {
             if (to - from) * sweep * r >= 1.0 {
                 p.fill(
@@ -1088,8 +1112,8 @@ impl VernierLoupe {
         };
         arc(p, 0.0, 1.0, 2.0, dim_to(pal.roles.ink, SCALE_LUMA));
         let shift = fh6_kit::math::finite_or(self.sig.shift_rpm, 0.0);
-        if shift >= 1.0 {
-            arc(p, at(shift), 1.0, 2.0, dim_to(pal.roles.warning, SCALE_LUMA));
+        if let Some((from, to)) = red_zone(shift, max) {
+            arc(p, from, to, 2.0, dim_to(pal.roles.warning, SCALE_LUMA));
         }
         if self.lights.over_shift() {
             if let Some(lamp) = self.lights.color_of(0, pal) {
@@ -1105,7 +1129,7 @@ impl VernierLoupe {
                     arc(p, 0.0, 1.0, g.ring_w * LIMITER_WIDEN, lamp);
                     arc(p, 0.0, 1.0, g.ring_w * 0.5, hot);
                 } else {
-                    arc(p, 0.0, 1.0, g.ring_w, lamp);
+                    arc(p, 0.0, 1.0, g.ring_w * SHIFT_WIDEN, lamp);
                 }
             }
         } else {

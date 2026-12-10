@@ -522,3 +522,92 @@ fn the_ring_holds_the_shift_steady_and_strobes_only_on_the_limiter() {
     }
     assert!(dark > 0, "the limiter never strobed");
 }
+
+#[test]
+fn at_every_osd_shift_point_the_limiter_implies_the_shift_and_never_comes_first() {
+    // RL6: at the OSD's shift points 0.80, 0.97 and 1.00 the ring's shift state is on whenever
+    // the limiter latch is, and it never comes on after the limiter, through the held review
+    // sequence (pull, held under the limiter, the limiter, the upshift, the pull in 5th).
+    use crate::review::{held_sequence_frame, HELD_SEQUENCE_FRAMES, LIMITER_RPM, SEQUENCE_DT};
+    let t = Tokens::default();
+    let palette = Palette::family(&t, "liquidGlass");
+    for pct in [0.80, 0.97, 1.00] {
+        let config = fh6_core::AppConfig {
+            shift_point_pct: Some(pct),
+            ..fh6_core::AppConfig::default()
+        };
+        let mut smoother = fh6_kit::SignalSmoother::new();
+        let mut lights = ShiftLights::new(2);
+        let (mut first_shift, mut first_limiter) = (None, None);
+        for i in 0..HELD_SEQUENCE_FRAMES {
+            let sig = smoother.update(&held_sequence_frame(i, LIMITER_RPM), &config, &t, SEQUENCE_DT);
+            let at = i as f32 * SEQUENCE_DT;
+            lights.update_split(
+                &sig,
+                sig.on_limiter,
+                t.rev_stages.hysteresis_rpm,
+                &palette,
+                at,
+                SEQUENCE_DT,
+                false,
+            );
+            if sig.on_limiter {
+                assert!(
+                    lights.over_shift(),
+                    "pct {pct}, frame {i}: the limiter without the shift"
+                );
+                first_limiter.get_or_insert(i);
+            }
+            if lights.over_shift() {
+                first_shift.get_or_insert(i);
+            }
+        }
+        let (shift, limiter) = (first_shift.unwrap_or(u32::MAX), first_limiter.unwrap_or(u32::MAX));
+        assert!(limiter < u32::MAX, "pct {pct}: the sequence never reached the limiter");
+        assert!(
+            shift <= limiter,
+            "pct {pct}: the shift at {shift} after the limiter at {limiter}"
+        );
+    }
+}
+
+#[test]
+fn at_every_limiter_the_red_zone_runs_from_the_shift_to_the_limiter_and_the_print_holds() {
+    // RL15 and RL16: for limiters from 4,500 to above 20,000 rpm the ring's red zone starts at
+    // the shift rpm the shared signals give and ends at the limiter (never at a rounded end), the
+    // ring fills to 1 exactly at the limiter, and the reading at the limiter keeps its place and
+    // width inside the loupe's field, set large enough to read.
+    let t = Tokens::default();
+    let n = n();
+    for limiter in [
+        4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12000.0, 18000.0, 20500.0, 24000.0,
+    ] {
+        let shift = fh6_kit::cluster::effective_shift_rpm(limiter, t.rev_stages.shift_pct);
+        let (from, to) = red_zone(shift, limiter).unwrap_or((f32::NAN, f32::NAN));
+        assert!((from * limiter - shift).abs() < 0.5, "{limiter}: red zone from {from}");
+        assert!(from > 0.5 && from < 1.0, "{limiter}: red zone from {from}");
+        assert_eq!(to, 1.0, "{limiter}: red zone to {to}");
+        assert_eq!(ring_fraction(limiter, limiter), 1.0);
+        assert!(ring_fraction(shift, limiter) < 1.0, "{limiter}");
+        let value = reading_value(limiter);
+        let cells = f32::from(reading_cells(value));
+        // The reading's width never passes the four-cell width the field is sized for.
+        assert!(
+            cells * reading_cap(value) <= 4.0 * READ_CAP + 1e-3,
+            "{limiter}: {cells} cells"
+        );
+        assert!(
+            value.to_string().len() as f32 <= cells,
+            "{limiter}: {value} in {cells} cells"
+        );
+        for g in VIEWS {
+            let seen = reading_cap(value) * g.print_k() * LOUPE_M;
+            assert!(seen >= 40.0, "{limiter}: the reading seen at cap {seen}");
+            // The tape keeps its 100 rpm spacing whatever the limiter: the ticks keep their places.
+            assert!(DIV * g.print_k() * print_scale(g, n * n * 0.9999, n) * LOUPE_M >= 8.0);
+        }
+    }
+    // No shift rpm, no red zone.
+    assert_eq!(red_zone(0.0, 8700.0), None);
+    assert_eq!(red_zone(f32::NAN, 8700.0), None);
+}
