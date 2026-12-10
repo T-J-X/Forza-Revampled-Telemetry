@@ -35,6 +35,7 @@
   "ResyncCameraIndex": 3,
   "ResyncHoldMs": 1000,
   "OemDashOpaquePct": 100,
+  "OemDashStyle": "Dome",
   "OemDashBinnacleOffsetY": 0,
   "OemDashWidthScale": 1.0,
   "OemDashOffsetX": 0,

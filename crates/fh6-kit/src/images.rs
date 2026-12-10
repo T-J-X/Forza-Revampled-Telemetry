@@ -75,6 +75,8 @@ pub struct Images {
     layout: wgpu::BindGroupLayout,
     max_dim: u32,
     bc: bool,
+    /// The dash blocker's carbon plate pieces (`scrim::load_plates`), none until loaded.
+    scrim: crate::scrim::ScrimPlates,
 }
 
 /// Most images that can be loaded.
@@ -101,6 +103,7 @@ impl Images {
             layout,
             max_dim: device.limits().max_texture_dimension_2d,
             bc: device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+            scrim: crate::scrim::ScrimPlates::default(),
         };
         images.upload_rgba8(device, queue, 1, 1, &[255, 255, 255, 255], "white");
         images
@@ -117,6 +120,17 @@ impl Images {
             .get(i)
             .or_else(|| self.entries.first())
             .map(|e| &e.bind_group)
+    }
+
+    /// The dash blocker's carbon plate pieces, as [`crate::scrim::load_plates`] left them.
+    #[must_use]
+    pub fn scrim_plates(&self) -> &crate::scrim::ScrimPlates {
+        &self.scrim
+    }
+
+    /// Keeps the dash blocker's carbon plate pieces for [`crate::scrim::draw_scrim`].
+    pub fn set_scrim_plates(&mut self, plates: crate::scrim::ScrimPlates) {
+        self.scrim = plates;
     }
 
     /// Size in texels.

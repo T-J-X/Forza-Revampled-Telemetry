@@ -4,7 +4,7 @@
 //! Every length is in 4K reference pixels. The scrim is authored in the cluster's local space
 //! (around the anchor, at user scale 1.0), so it moves and scales with the cluster height and
 //! scale, as `docs/design/SCRIM_FIT.md` §4 asks.
-use crate::config::{AppConfig, SafeZone, HEIGHT_OFFSET_MAX_PX};
+use crate::config::{AppConfig, SafeZone, ScrimStyle, HEIGHT_OFFSET_MAX_PX};
 
 /// Smallest and largest effective user scale of a kit cluster.
 pub const USER_SCALE_MIN: f32 = 0.70;
@@ -55,6 +55,8 @@ impl FitView {
 pub struct ScrimFit {
     /// Core opacity 0..=1 (`OemDashOpaquePct / 100`); 0 in hood and chase.
     pub opacity: f32,
+    /// What is drawn: the dome, the carbon plate, or nothing (`OemDashStyle`).
+    pub style: ScrimStyle,
     /// Dome centre in cluster local units (origin = the drawn cluster origin, i.e. the anchor
     /// raised by the height offset). The cockpit height offset is added back so the dome stays
     /// on the anchor while the cluster moves.
@@ -101,6 +103,7 @@ impl ScrimFit {
         };
         Self {
             opacity,
+            style: cfg.oem_dash_style,
             center: (
                 cfg.oem_dash_offset_x.clamp(-600, 600) as f32,
                 DOME_CENTER_DY + cfg.oem_dash_binnacle_offset_y.clamp(-600, 600) as f32 + pin,
@@ -118,7 +121,7 @@ impl ScrimFit {
     /// Whether anything would be drawn.
     #[must_use]
     pub fn visible(&self) -> bool {
-        self.opacity > 0.0
+        self.opacity > 0.0 && self.style != ScrimStyle::Off
     }
 
     /// Signed distance to the core edge (negative inside), superellipse first-order estimate,

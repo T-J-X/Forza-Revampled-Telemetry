@@ -568,6 +568,14 @@ fn new_kit(ctx: &GpuContext, resources: &KitResources) -> Option<Kit> {
             }
             let bound = kit.bind_font_roles();
             tracing::info!(bound, "font roles bound to the tokens' families");
+            // The dash blocker's carbon plate (the dome stands in for a finish that is missing).
+            let plates =
+                fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, resources.assets.as_deref()));
+            tracing::info!(
+                gloss = plates.gloss.is_some(),
+                frosted = plates.frosted.is_some(),
+                "dash blocker carbon plate"
+            );
             Some(kit)
         }
         Err(err) => {

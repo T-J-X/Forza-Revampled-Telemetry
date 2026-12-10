@@ -180,6 +180,8 @@ pub enum RowId {
     ClusterHeight,
     /// Cluster scale.
     ClusterScale,
+    /// What hides the factory dash: off, the dome, or the carbon plate (`OemDashStyle`).
+    BlockerStyle,
     /// A dash-blocker (scrim) row from the cockpit-fit backend.
     Scrim(u8),
     /// Re-align the camera ring (when the backend offers it).
@@ -511,6 +513,7 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             ] {
                 r.push(id);
             }
+            r.push(RowId::BlockerStyle);
             // Keep one slot for the resync action.
             let room = MAX_ROWS.saturating_sub(r.len() + 1);
             for i in 0..ctx.fit.scrim_rows().len().min(room) {
@@ -542,7 +545,8 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::ColourRole
         | RowId::Preset
         | RowId::Font
-        | RowId::LogoZone => RowKind::Choice,
+        | RowId::LogoZone
+        | RowId::BlockerStyle => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
         RowId::ShiftPoint => RowKind::Slider(SHIFT),
         RowId::Hue => RowKind::Slider(HUE),
@@ -604,6 +608,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::CameraPatch => "Camera patch",
         RowId::ClusterHeight => "Cluster height",
         RowId::ClusterScale => "Cluster scale",
+        RowId::BlockerStyle => "Blocker style",
         RowId::Scrim(i) => fit
             .scrim_rows()
             .get(usize::from(i))
@@ -627,7 +632,7 @@ pub fn section(row: RowId) -> Option<&'static str> {
         RowId::FovCockpit => "Field of view",
         RowId::SeatHeight => "Driving position",
         RowId::ClusterHeight => "Cluster",
-        RowId::Scrim(0) => "Dash blocker",
+        RowId::BlockerStyle => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
         _ => return None,
@@ -842,6 +847,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
             RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
             RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
                 SpeedUnit::Mph => "mph",
@@ -1036,6 +1042,10 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
                     || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next),
                 ..Effect::default()
             }
+        }
+        RowId::BlockerStyle => {
+            cfg.oem_dash_style = cfg.oem_dash_style.step(d);
+            Effect::CHANGED
         }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);

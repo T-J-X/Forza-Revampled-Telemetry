@@ -16,12 +16,13 @@
 //! scrim::draw_wash(p, &fit, wash);
 //! # }
 //! ```
+use crate::cluster::Setup;
 use crate::color::Color;
-use crate::math::{vec2, Rect};
-use crate::paint::Gradient;
+use crate::math::{vec2, Rect, Vec2};
+use crate::paint::{Gradient, ImageId, ImagePaint};
 use crate::painter::Painter;
 use crate::shape::{Dome, Glow, Shape, Stroke};
-use fh6_core::config::AppConfig;
+use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
 
 /// The wash's lowest visible alpha (SCRIM_FIT §3: 12–35 of 255).
@@ -52,14 +53,154 @@ pub fn dome(fit: &ScrimFit) -> Dome {
     }
 }
 
-/// Draws the scrim: pure `#000000` at `opacity` in the core, smoothstep feather (dithered),
-/// steering-column void open. Nothing is drawn at 0%.
+/// Draws the scrim in the fit's style. The dome: pure `#000000` at `opacity` in the core,
+/// smoothstep feather (dithered), steering-column void open. The carbon plate: a bolted
+/// forged-carbon blanking plate over the binnacle (the dome's core extents), or the dome when
+/// its pieces are not loaded. Nothing is drawn at 0% or with the style off.
 pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
     if !fit.visible() {
         return;
     }
+    let plates = *p.images().scrim_plates();
+    let plate = match fit.style {
+        ScrimStyle::Off => return,
+        ScrimStyle::Dome => None,
+        ScrimStyle::CarbonGloss => plates.gloss,
+        ScrimStyle::CarbonFrosted => plates.frosted,
+    };
+    match plate {
+        Some(plate) => draw_plate(p, fit, &plate, &plates),
+        None => {
+            let o = fit.opacity.clamp(0.0, 1.0);
+            p.fill(&Shape::Dome(dome(fit)), Color::BLACK.with_alpha(o));
+        }
+    }
+}
+
+/// Corner radius of the carbon plate (local units, 4K px at scale 1.0).
+pub const PLATE_RADIUS: f32 = 28.0;
+/// The shadow gap the plate's frame pieces hold outside the plate.
+pub const PLATE_GAP: f32 = 16.0;
+/// One 9-slice cell of the frame pieces.
+pub const PLATE_CELL: f32 = 64.0;
+/// One repeat of the plate face.
+pub const PLATE_TILE: f32 = 2048.0;
+/// Size of a fastener.
+pub const FASTENER: f32 = 32.0;
+/// How far a fastener's centre sits in from the plate's edges.
+pub const FASTENER_INSET: f32 = 26.0;
+
+/// One finish of the carbon plate: the tiled face and the rim's 9-slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlateImages {
+    /// One repeat of the plate face.
+    pub body: ImageId,
+    /// The 9-slice rim: shadow gap, machined edge and a thin band of plate.
+    pub frame: ImageId,
+}
+
+/// The carbon plate's pieces, loaded once per kit by [`load_plates`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ScrimPlates {
+    /// Gloss clear coat.
+    pub gloss: Option<PlateImages>,
+    /// Frosted coat.
+    pub frosted: Option<PlateImages>,
+    /// The countersunk titanium screw at each corner.
+    pub screw: Option<ImageId>,
+    /// The Dzus fastener at the middle of each side.
+    pub dzus: Option<ImageId>,
+}
+
+/// Loads the carbon plate's pieces from `assets/scrim/plate/` and keeps them in the kit's image
+/// store for [`draw_scrim`]. A missing piece leaves its finish unloaded (the dome stands in).
+pub fn load_plates(setup: &mut Setup<'_>) -> ScrimPlates {
+    let Some(dir) = setup.assets.map(|a| a.join("scrim").join("plate")) else {
+        return ScrimPlates::default();
+    };
+    let mut one = |rel: &str| -> Option<ImageId> {
+        let path = dir.join(rel);
+        if !path.is_file() {
+            tracing::debug!(path = %path.display(), "no carbon plate piece: the dash blocker draws the dome");
+            return None;
+        }
+        match setup.images.load_file(setup.device, setup.queue, &path, None) {
+            Ok(id) => Some(id),
+            Err(error) => {
+                tracing::warn!(%error, file = rel, "a carbon plate piece did not load: the dash blocker draws the dome");
+                None
+            }
+        }
+    };
+    let mut finish = |name: &str| -> Option<PlateImages> {
+        Some(PlateImages {
+            body: one(&format!("{name}/body.png"))?,
+            frame: one(&format!("{name}/frame.png"))?,
+        })
+    };
+    let gloss = finish("gloss");
+    let frosted = finish("frosted");
+    let plates = ScrimPlates {
+        gloss,
+        frosted,
+        screw: one("screw.png"),
+        dzus: one("dzus.png"),
+    };
+    setup.images.set_scrim_plates(plates);
+    plates
+}
+
+/// The plate's rectangle: the dome's core extents.
+#[must_use]
+pub fn plate_rect(fit: &ScrimFit) -> Rect {
+    let (cx, cy) = fit.center;
+    let (a, b) = fit.semi_axes;
+    Rect::from_points(vec2(cx - a, cy - b), vec2(cx + a, cy + b))
+}
+
+/// The fastener centres: a screw at each corner and a Dzus at the middle of each side.
+#[must_use]
+pub fn fastener_centres(rect: Rect) -> ([Vec2; 4], [Vec2; 4]) {
+    let i = FASTENER_INSET;
+    let c = rect.center();
+    (
+        [
+            vec2(rect.min.x + i, rect.min.y + i),
+            vec2(rect.max.x - i, rect.min.y + i),
+            vec2(rect.min.x + i, rect.max.y - i),
+            vec2(rect.max.x - i, rect.max.y - i),
+        ],
+        [
+            vec2(c.x, rect.min.y + i),
+            vec2(c.x, rect.max.y - i),
+            vec2(rect.min.x + i, c.y),
+            vec2(rect.max.x - i, c.y),
+        ],
+    )
+}
+
+/// Draws the carbon plate: the tiled face inside the rounded plate, the 9-slice rim (gap and
+/// machined edge) around it, then the fasteners. It fades with the fit's opacity.
+pub fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, plate: &PlateImages, plates: &ScrimPlates) {
     let o = fit.opacity.clamp(0.0, 1.0);
-    p.fill(&Shape::Dome(dome(fit)), Color::BLACK.with_alpha(o));
+    let tint = Color::WHITE.fade(o);
+    let rect = plate_rect(fit);
+    let tile = Rect::from_xywh(rect.min.x, rect.min.y, PLATE_TILE, PLATE_TILE);
+    p.fill(
+        &Shape::round_rect(rect, PLATE_RADIUS),
+        ImagePaint::new(plate.body, tile).repeat().tint(tint),
+    );
+    let third = 1.0 / 3.0;
+    p.nine_slice(rect.expand(PLATE_GAP), plate.frame, [PLATE_CELL; 4], [third; 4], tint);
+    let (screws, dzus) = fastener_centres(rect);
+    let size = vec2(FASTENER, FASTENER);
+    for (image, centres) in [(plates.screw, screws), (plates.dzus, dzus)] {
+        let Some(image) = image else { continue };
+        for c in centres {
+            let r = Rect::from_center_size(c, size);
+            p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(tint));
+        }
+    }
 }
 
 /// The binnacle ambient wash: a thin arc of the cluster colour along the dome's top edge.
@@ -99,7 +240,7 @@ impl Wash {
 /// lip), and it is only ever a line and a faint halo, never a fill.
 pub fn draw_wash(p: &mut Painter<'_>, fit: &ScrimFit, wash: Wash) {
     let a = wash.alpha.clamp(0.0, WASH_ALPHA_MAX) * fit.opacity.clamp(0.0, 1.0);
-    if !fit.visible() || a <= 0.0 {
+    if !fit.visible() || fit.style != ScrimStyle::Dome || a <= 0.0 {
         return;
     }
     let d = dome(fit);

@@ -37,6 +37,7 @@ mod paths;
 mod prebuild;
 mod procedural;
 mod recipes;
+mod scrim_plate;
 mod selftest;
 mod sets;
 mod sheet;
@@ -281,13 +282,19 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             );
             hero::demo::versus(std::path::Path::new(board), std::path::Path::new(after), &out).map(|p| println!("wrote {}", p.display()))
         }
+        Some("scrim-plate") => {
+            let (Some(masters), Some(out)) = (args.get(1), args.get(2)) else {
+                return Err(ForgeError::Usage("asset-forge scrim-plate <plate v2 masters dir> <out dir>".into()));
+            };
+            scrim_plate::build(std::path::Path::new(masters), std::path::Path::new(out)).map(|_| ())
+        }
         Some("sheet") => {
             let mut ledger = ledger::Ledger::load(&paths.assets())?;
             ledger.save()?;
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | scrim-plate <masters> <out> | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }
