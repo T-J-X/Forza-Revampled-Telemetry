@@ -9,9 +9,11 @@
 //! plane at four texels per pixel and the loupe refracts it by the contact magnifier's law
 //! (`Profile::magnifier`, `docs/specs/optics.md` §4; `Refraction::Detail`): ×2.5 at rest, the
 //! Rolex Cyclops's power, swelling to the aplanatic ×n² = ×3.13 at the shift point. The image is
-//! the glass's, not a painted overlay. A ring of light just outside the loupe's rim fills to the
-//! rpm (the coarse reading) and turns the shift colour at the shift point; 13 pods on an arc over
-//! it are the shift lights and fuse into one rod on the limiter. Speed reads through a straight
+//! the glass's, not a painted overlay. A ring of light just outside the loupe's rim is the rev
+//! limiter, built into the loupe (Lead · Design's ruling of 2026-12-09 on TJX's "disgusting" pod
+//! arc): it fills clockwise to the rpm (the coarse reading), its new length in the rev stages'
+//! colours past stage 1; at the shift rpm the whole ring lights steady in the shift lamp; only on
+//! the limiter does it strobe, and the gear under its prism takes the cue. Speed reads through a straight
 //! sapphire slab with its own mph tape and a fixed index; the gear under a cut-corner prism; a
 //! G-lens roves over a dot lattice. Every light is drawn first and the glass bends it
 //! (`fh6_kit::OpticalGlass`): no painted rim, no tint, no texture inside the glass. Research:
@@ -23,8 +25,7 @@
 //! | Zone | Outline | Centre | Size | Glass (profile) | Holds |
 //! |---|---|---|---|---|---|
 //! | Loupe | disc | (0, −50) [(0, −15)] | R 200 [152] | `Profile::magnifier(R, 2.5)`, swelling to ×n² at the shift point; `Refraction::Detail` | rank 1: the rpm (cap 27 [20.5] at 1×, 68 [51] seen), the tape and the vernier (rank 3, ≤ 20% luminance but the lit line) |
-//! | Ring of light | 270° arc | the loupe's centre | radius R + 12 [R + 9], 6 [5] px | – | rank 2: the coarse rpm; the shift colour whole at the shift point |
-//! | Pods | 13 discs on an arc | the loupe's centre, 208° to 332° | arc radius 244 [184], r 13 [10] | dome r / 4 | rank 1: the shift lights; fuse into a rod on the limiter |
+//! | Ring of light | 270° arc | the loupe's centre | radius R + 12 [R + 9], 6 [5] px | – | rank 1 and 2: the coarse rpm and the rev limiter (stages, steady shift lamp, limiter strobe); a dim red zone from the shift rpm to max |
 //! | Speed slab | rectangle, corners cut | (−370, 70) [(−390, 0)] | 291 × 140 [250 × 120], cut 10 [9] | flat top, 0.12 h bevel | rank 2: speed, cap 64 [54], its unit and an mph tape with a fixed index |
 //! | Gear prism | square, corners cut | (340, 70) [(390, 0)] | 197 [169] square, cut 34 [29] | flat top, facets at 32° (exponent 1) | rank 1: the gear, cap 112 [96] |
 //! | G zone | lattice | (−620, 70) [(−690, 0)] | 150 × 150 [150 × 130], pitch 20 | – | rank 4: the dots, ≤ 20% luminance; the "G" label under it |
@@ -36,10 +37,14 @@
 //!   grows to the aplanatic depth `t = R (1 + 1/n)`, so its magnification rises from ×2.5 to
 //!   ×n² = ×3.13 exactly at the shift point and the whole reading grows in the glass. The print
 //!   ends at 0.86 R of the image, inside the fold the swell brings at 0.90 R.
-//! - **Limiter:** only the 13 pods strobe (10 Hz, `common::ShiftLights`, on the strip's own clock,
-//!   starting lit, fully dark in the off phase; a 2 Hz breath in reduced-flash mode), and a glass
-//!   rod along their arc fuses them into one bar, released within two frames. The ring of light
-//!   holds steady in the shift colour; the reading holds still (a `REV_BAND` backlash there only).
+//! - **Rev limiter (one instrument, four states; `common::ShiftLights::update_split` on the
+//!   shared signals):** rest, the ring fills in the primary; build-up, past stage 1 its new
+//!   length takes the stage colours while the loupe swells; shift, at `Signals::shift_rpm` the
+//!   whole ring lights steady in `Palette::shift_lamp` (released `revStages.hysteresisRpm` under
+//!   it) and the gear takes a soft echo of the lamp; limiter, only while `Signals::on_limiter`
+//!   holds the ring strobes (10 Hz, starting lit, dark in the off phase; the shared breath in
+//!   reduced-flash mode) and the gear takes the `HeroGear` limiter pulse. The reading holds still
+//!   on the limiter at the highest sample (`held_rpm`).
 //! - **Tape whip (upshift):** in a pull the tape stands on the data; when the rpm falls by
 //!   `WHIP_RPM` or more it slides back on the ribbon spring, never past the data, and the loupe
 //!   images its motion m times faster: drawn as a three-tap exposure along the tape, sharp again
@@ -67,14 +72,10 @@ use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, contact_image_radius, normal_reflectance, Profile};
 use fh6_kit::{
     deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, ImageId, LayerOptions, Layout, Logo,
-    OpticalGlass, Painter, Palette, Piece, Rect, Refraction, RingLight, Shape, Signals, Spring, Strobe, StrobeClock,
-    TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    OpticalGlass, Painter, Palette, Piece, Rect, Refraction, RingLight, Shape, Signals, Spring, TextStyle, Tokens,
+    Tween, VAlign, Vec2, View,
 };
 
-/// The 13 cabochon pods (catalog brief).
-const PODS: usize = 13;
-/// The pods' arc over the loupe: screen degrees clockwise from 3 o'clock (270° is straight up).
-const POD_ARC_DEG: (f32, f32) = (208.0, 124.0);
 /// The ring of light: from 135° (lower left) clockwise through 270°.
 const RING_ARC_DEG: (f32, f32) = (135.0, 270.0);
 /// Tape tick spacing (rpm), and the medium and major ticks.
@@ -90,12 +91,6 @@ const SWELL_RPM: f32 = 300.0;
 const G_LENS_M: (f32, f32) = (1.25, 2.0);
 /// Lateral or longitudinal G at which the G-lens and the light rig reach their limits.
 const G_LIMIT: f32 = 1.5;
-/// Width of the reading's backlash on the limiter (rpm): wider than the engine's bounce there
-/// (about 50 rpm a frame in the review sequence), so the reading, the tape and the vernier
-/// stand still on the limiter. Below `LIMITER_ZONE_RPM` of max rpm there is none: the loupe
-/// reads the packet's rpm exactly.
-const REV_BAND: f32 = 120.0;
-const LIMITER_ZONE_RPM: f32 = 300.0;
 /// A fall of the rpm this large (rpm) in one step is an upshift: the tape whips back on the
 /// ribbon spring instead of snapping to the data.
 const WHIP_RPM: f32 = 400.0;
@@ -135,9 +130,6 @@ const PRISM_HALF: f32 = 0.88;
 const PRISM_CUT: f32 = 0.30;
 const PRISM_RISE: f32 = 0.17;
 const PRISM_FACET: f32 = 0.24;
-/// The shift colour's level on the pods: the violet is darker than the stage colours, so it
-/// is driven harder to stay the brightest state of the strip.
-const SHIFT_GAIN: f32 = 1.5;
 /// A pause of more than this (s) between two updates means the dash was hidden (menu, pause,
 /// OSD): it comes back with the gear and the tape snapped to the data.
 const REAPPEAR_S: f32 = 0.25;
@@ -150,15 +142,16 @@ const STATIC_LUMA: f32 = 0.19;
 const SCALE_LUMA: f32 = 0.16;
 /// The ring of light's level (a share of the primary colour), so it never outshines the gear.
 const RING_LEVEL: f32 = 1.0;
+/// On the limiter's lit phase the ring steps up from the steady shift lamp: this much wider,
+/// with a core this far from the lamp towards white (Lead · Design's R0, 2026-12-09).
+const LIMITER_WIDEN: f32 = 1.5;
+const LIMITER_HOT: f32 = 0.6;
 /// The speed's fixed index: a dim primary, under the static cap (orch-reviewers, v4).
 const INDEX_LUMA: f32 = 0.12;
-/// A lit pod's source: a core of `POD_CORE` of the pod's radius with a soft edge of `POD_SOFT`.
-const POD_CORE: f32 = 0.78;
-const POD_SOFT: f32 = 0.14;
 /// The hood's legibility backing (alpha, brief: at most 0.55) and the keyline (px) of black
-/// round each pod and the ring of light.
+/// round the ring of light.
 const HALO_ALPHA: f32 = 0.55;
-const POD_KEYLINE: f32 = 3.0;
+const KEYLINE: f32 = 3.0;
 /// Radius (px) of the G meter's rest mark and the lattice's pitch.
 const G_MARK_R: f32 = 7.0;
 const G_PITCH: f32 = 20.0;
@@ -174,16 +167,6 @@ const UNIT_SHARE: f32 = 0.52;
 /// The mph tape's majors (every 10 mph): length and width (px at the cockpit's scale).
 const MAJOR_LEN: f32 = 22.0;
 const MAJOR_W: f32 = 5.0;
-/// Share of the shift colour's light the pods keep at the bottom of the reduced-flash breath
-/// (the strobe's dark phase is fully dark).
-const STROBE_FLOOR: f32 = 0.2;
-/// On the limiter the pods fuse: a glass rod along their arc grows to `pod_r − 2` and is joined
-/// to them with this blend (px), so the bar stays about a pod tall.
-const FUSE_SMOOTH: f32 = 4.0;
-/// The fuse grows over this (s) and lets go over this (s, two frames) when the rpm leaves the
-/// shift point.
-const FUSE_RISE_S: f32 = 0.25;
-const FUSE_FALL_S: f32 = 0.033;
 /// The exposure the whip's smear integrates over (s): one frame at 60 Hz.
 const EXPOSURE_S: f32 = 1.0 / 60.0;
 /// Smear (screen px) under which the tape is drawn sharp.
@@ -211,8 +194,6 @@ struct Geom {
     /// The ring of light: its centre line `ring_gap` outside the loupe's rim, `ring_w` wide.
     ring_gap: f32,
     ring_w: f32,
-    pod_arc_r: f32,
-    pod_r: f32,
     speed: Vec2,
     /// The slab's size `r` (its width is `SLAB_W` r) and the speed's cap.
     speed_r: f32,
@@ -231,8 +212,6 @@ const COCKPIT: Geom = Geom {
     loupe_r: 200.0,
     ring_gap: 12.0,
     ring_w: 6.0,
-    pod_arc_r: 244.0,
-    pod_r: 13.0,
     speed: vec2(-370.0, 70.0),
     speed_r: 112.0,
     speed_cap: 64.0,
@@ -251,8 +230,6 @@ const HOOD: Geom = Geom {
     loupe_r: 152.0,
     ring_gap: 9.0,
     ring_w: 5.0,
-    pod_arc_r: 184.0,
-    pod_r: 10.0,
     speed: vec2(-390.0, 0.0),
     speed_r: 96.0,
     speed_cap: 54.0,
@@ -280,15 +257,6 @@ impl Geom {
 
     fn ring_r(&self) -> f32 {
         self.loupe_r + self.ring_gap
-    }
-
-    fn pod_angle(i: usize) -> f32 {
-        let step = POD_ARC_DEG.1 / (PODS - 1) as f32;
-        deg(POD_ARC_DEG.0 + step * i as f32)
-    }
-
-    fn pod_center(&self, i: usize) -> Vec2 {
-        Vec2::polar(self.loupe, self.pod_arc_r, Self::pod_angle(i))
     }
 
     fn speed_rect(&self) -> Rect {
@@ -369,24 +337,16 @@ fn vernier_line(rpm: f32) -> u32 {
     (reading_value(rpm) / 10 % 10) as u32
 }
 
-/// The rpm the loupe reads: the packet's rpm, held on the limiter's bounce only within
-/// `LIMITER_ZONE_RPM` of max rpm (up to the highest sample, down only past `REV_BAND`), clamped
-/// to the scale.
-fn held_rpm(held: f32, raw: f32, max_rpm: f32) -> f32 {
+/// The rpm the loupe reads: the packet's rpm, held still while the shared limiter latch
+/// (`Signals::on_limiter`) holds, at the highest sample since the latch came on, clamped to the
+/// scale. The engine bounces on the limiter (8,690 / 8,640 in the review sequence, and a bounce
+/// wider than any fixed band in the held review sequence): a hold that let go on a fall stepped
+/// every frame, and the loupe's reading, tape and vernier flashed at 30 Hz. The latch has its own
+/// hysteresis, so the reading stands still through the whole limiter and shows a sample.
+fn held_rpm(held: f32, raw: f32, max_rpm: f32, on_limiter: bool) -> f32 {
     let max = max_rpm.max(1.0);
     let raw = if raw.is_finite() { raw } else { held };
-    // On the limiter the engine bounces (8,690 / 8,640 in the review sequence): the hold
-    // ratchets up to the highest sample and lets go only on a fall of more than `REV_BAND`, so
-    // it stays still and inside the samples.
-    let v = if raw >= max - LIMITER_ZONE_RPM {
-        if raw > held || raw < held - REV_BAND {
-            raw
-        } else {
-            held
-        }
-    } else {
-        raw
-    };
+    let v = if on_limiter { raw.max(held) } else { raw };
     v.clamp(0.0, max)
 }
 
@@ -546,60 +506,6 @@ impl Band {
     }
 }
 
-/// The pods' lights: `common::ShiftLights` on the strip's own clock, which starts at the shift
-/// point, so the strobe begins lit.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Strip {
-    lights: ShiftLights,
-    clock: StrobeClock,
-    calm: bool,
-}
-
-impl Strip {
-    fn new() -> Self {
-        Self {
-            lights: ShiftLights::new(PODS as u32),
-            clock: StrobeClock::default(),
-            calm: false,
-        }
-    }
-
-    fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        self.clock.update(sig.shift_fraction >= 1.0, dt);
-        self.calm = reduced_flash;
-        self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
-    }
-
-    /// The strip's own strobe clock (the kit's `StrobeClock`: 0 on the frame the limiter is
-    /// met, so the strobe starts lit), with the kit's lead so a phase edge rounds the same way.
-    fn clock(&self) -> f32 {
-        if self.clock.running() {
-            self.clock.t() + StrobeClock::LEAD
-        } else {
-            0.0
-        }
-    }
-
-    fn over_shift(&self) -> bool {
-        self.lights.over_shift()
-    }
-
-    fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
-        }
-        let level = if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
-            1.0
-        } else {
-            return None;
-        };
-        Some(pal.shift.intensity(level * SHIFT_GAIN))
-    }
-}
-
 /// The faces this cluster sets (resolved once; a user display font replaces the numerals).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
@@ -632,13 +538,12 @@ pub struct VernierLoupe {
     whipping: bool,
     /// The rpm the reading and the ring follow (`held_rpm`).
     held_rpm: f32,
-    /// The pods' fuse on the limiter, 0..1.
-    fuse: f32,
     /// `FrameInput::t` of the last update (a gap means the dash was hidden).
     last_t: f32,
     gear: HeroGear,
     speed: TabularSpeed,
-    strip: Strip,
+    /// The rev limiter's state (shared signals: stages, steady shift lamp, limiter strobe).
+    lights: ShiftLights,
     cue: LimiterCue,
     /// The lap of light round the ring after an upshift.
     glint: Tween,
@@ -732,11 +637,10 @@ impl VernierLoupe {
             carriage: Spring::new(t.springs.ribbon, 0.0),
             whipping: false,
             held_rpm: 0.0,
-            fuse: 0.0,
             last_t: 0.0,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            strip: Strip::new(),
+            lights: ShiftLights::new(2),
             cue: LimiterCue::new(),
             glint: Tween::new(GLINT_S),
             show,
@@ -821,7 +725,7 @@ impl Cluster for VernierLoupe {
         self.held_rpm = if self.fresh && sig.rpm.is_finite() {
             sig.rpm.clamp(0.0, sig.max_rpm.max(1.0))
         } else {
-            held_rpm(self.held_rpm, sig.rpm, sig.max_rpm)
+            held_rpm(self.held_rpm, sig.rpm, sig.max_rpm, sig.on_limiter)
         };
         let target = self.held_rpm;
         if input.view != self.view {
@@ -839,13 +743,20 @@ impl Cluster for VernierLoupe {
         }
 
         step_carriage(&mut self.carriage, &mut self.whipping, target, dt);
-        self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        self.cue.update(self.strip.over_shift(), 0.25, dt);
-        self.fuse = if self.strip.over_shift() {
-            (self.fuse + dt / FUSE_RISE_S).min(1.0)
-        } else {
-            (self.fuse - dt / FUSE_FALL_S).max(0.0)
-        };
+        // The rev limiter: the shared split (steady lamp from the shift rpm, released
+        // `revStages.hysteresisRpm` under it; only the limiter latch strobes).
+        let t = if input.t.is_finite() { input.t } else { 0.0 };
+        self.lights.update_split(
+            &sig,
+            sig.on_limiter,
+            input.tokens.rev_stages.hysteresis_rpm,
+            &self.palette,
+            t,
+            dt,
+            input.reduced_flash,
+        );
+        // The gear's echo of the lamp follows the steady shift state.
+        self.cue.update(self.lights.over_shift(), 0.25, dt);
         let snap = self.fresh;
         if self.fresh {
             self.gear.snap(sig.gear);
@@ -853,7 +764,7 @@ impl Cluster for VernierLoupe {
             self.whipping = false;
             self.fresh = false;
         }
-        self.gear.update(sig.gear, self.cue.held(), dt);
+        self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
         if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
             self.glint.restart();
         }
@@ -951,7 +862,6 @@ impl Cluster for VernierLoupe {
         self.draw_print(p, g, &pal);
         self.draw_cores(p, g, &pal);
         self.draw_ring(p, g, &pal);
-        self.draw_pods(p, g, &pal);
         self.draw_glass(p, g, true);
         self.draw_rim_lights(p, g, &pal);
         self.draw_gear_and_speed(p, g, &pal);
@@ -964,10 +874,9 @@ impl Cluster for VernierLoupe {
         let target = self.held_rpm.clamp(0.0, self.sig.max_rpm.max(1.0));
         self.show.running()
             || self.glint.running()
-            || self.strip.lights.animating()
+            || self.lights.animating()
             || self.gear.animating()
             || self.cue.animating()
-            || (self.fuse > 0.0 && self.fuse < 1.0)
             || !self.carriage.settled(target, 1.0)
             || !self.lean[0].settled(self.lean_target[0], 0.001)
             || !self.lean[1].settled(self.lean_target[1], 0.001)
@@ -1103,7 +1012,7 @@ impl VernierLoupe {
     /// or bonnet never washes them out (alpha 0.92, the family's value). On the hood the scrim is
     /// off and the bonnet can be white: the brief's legibility backing (alpha at most 0.55, the
     /// shared `common::glass_plate` halo) behind the logo zone and the G label, and a black
-    /// keyline under every pod and the ring of light. All stay inside the hood envelope
+    /// keyline under the ring of light. All stay inside the hood envelope
     /// (`every_zone_stays_inside_its_view_envelope`).
     fn draw_cores(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let black = pal.roles.oled_black.with_alpha(CORE_ALPHA);
@@ -1131,14 +1040,11 @@ impl VernierLoupe {
                 legibility_halo(p, rect, HALO_ALPHA, pal);
             }
             let keyline = pal.roles.oled_black.with_alpha(HALO_ALPHA);
-            for i in 0..PODS {
-                p.fill(&Shape::circle(g.pod_center(i), g.pod_r + POD_KEYLINE), keyline);
-            }
             p.fill(
                 &Shape::arc(
                     g.loupe,
                     g.ring_r(),
-                    g.ring_w + 2.0 * POD_KEYLINE,
+                    g.ring_w * LIMITER_WIDEN + 2.0 * KEYLINE,
                     deg(RING_ARC_DEG.0),
                     deg(RING_ARC_DEG.1),
                     Cap::Round,
@@ -1148,30 +1054,77 @@ impl VernierLoupe {
         }
     }
 
-    /// Rank 2: the ring of light just outside the loupe's rim, the coarse reading: a dim track
-    /// (under the static cap) and the light filled to the rpm, the primary colour below the shift
-    /// point and the shift colour, held steady, past it; the upshift's lap of light round it.
+    /// Ranks 1 and 2: the rev limiter, built into the ring of light just outside the loupe's rim
+    /// (`common::ShiftLights::update_split` on the shared signals; no separate row of lights).
+    /// Over a dim track (under the static cap) with a dim red zone from the shift rpm to max:
+    /// - rest and build-up: the light fills clockwise to the rpm, in the primary to stage 1 and
+    ///   each stage's length in that stage's colour past it (`Palette::rev_stage`);
+    /// - shift: from `Signals::shift_rpm` the whole ring lights steady in `Palette::shift_lamp`,
+    ///   released `revStages.hysteresisRpm` under it;
+    /// - limiter: only while `Signals::on_limiter` holds the whole ring strobes (dark in the off
+    ///   phase; the shared breath in reduced-flash mode).
+    ///
+    /// The upshift's lap of light runs round it.
     fn draw_ring(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let shown = self.shown();
         let r = g.ring_r();
         let (start, sweep) = (deg(RING_ARC_DEG.0), deg(RING_ARC_DEG.1));
-        p.fill(
-            &Shape::arc(g.loupe, r, 2.0, start, sweep, Cap::Round),
-            dim_to(pal.roles.ink, SCALE_LUMA).intensity(shown),
-        );
-        let f = self.held_rpm / self.sig.max_rpm.max(1.0);
-        let f = if f.is_finite() { f.clamp(0.0, 1.0) } else { 0.0 };
-        let heat = self.cue.level();
-        let color = if self.strip.over_shift() || heat > 0.5 {
-            pal.shift.intensity(SHIFT_GAIN)
-        } else {
-            pal.primary.intensity(RING_LEVEL)
+        let max = self.sig.max_rpm.max(1.0);
+        let at = |rpm: f32| {
+            let f = rpm / max;
+            if f.is_finite() {
+                f.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
         };
-        if f * sweep * r >= 1.0 {
-            p.fill(
-                &Shape::arc(g.loupe, r, g.ring_w, start, sweep * f, Cap::Round),
-                color.intensity(shown),
-            );
+        let arc = |p: &mut Painter<'_>, from: f32, to: f32, width: f32, color: Color| {
+            if (to - from) * sweep * r >= 1.0 {
+                p.fill(
+                    &Shape::arc(g.loupe, r, width, start + sweep * from, sweep * (to - from), Cap::Round),
+                    color.intensity(shown),
+                );
+            }
+        };
+        arc(p, 0.0, 1.0, 2.0, dim_to(pal.roles.ink, SCALE_LUMA));
+        let shift = fh6_kit::math::finite_or(self.sig.shift_rpm, 0.0);
+        if shift >= 1.0 {
+            arc(p, at(shift), 1.0, 2.0, dim_to(pal.roles.warning, SCALE_LUMA));
+        }
+        if self.lights.over_shift() {
+            if let Some(lamp) = self.lights.color_of(0, pal) {
+                if self.lights.strobing() {
+                    // The limiter steps up from the steady shift: the lit phase is a wider ring
+                    // with a white-hot core, so a still of the limiter never reads as the shift
+                    // (Lead · Design's R0, RL4 / RL12). `lamp` carries the breath's fade in
+                    // reduced-flash mode; the core takes the same fade.
+                    let hot = pal
+                        .shift_lamp()
+                        .lerp(pal.roles.ink.with_alpha(1.0), LIMITER_HOT)
+                        .fade(lamp.a);
+                    arc(p, 0.0, 1.0, g.ring_w * LIMITER_WIDEN, lamp);
+                    arc(p, 0.0, 1.0, g.ring_w * 0.5, hot);
+                } else {
+                    arc(p, 0.0, 1.0, g.ring_w, lamp);
+                }
+            }
+        } else {
+            let fill = at(self.held_rpm);
+            if shift >= 1.0 {
+                let bounds = [0.0, pal.stages[0], pal.stages[1], pal.stages[2], 1.0];
+                for i in 0..4 {
+                    let from = at(bounds[i] * shift);
+                    let to = at(bounds[i + 1] * shift).min(fill);
+                    let color = if i == 0 {
+                        pal.primary.intensity(RING_LEVEL)
+                    } else {
+                        pal.rev_stage(bounds[i])
+                    };
+                    arc(p, from, to, g.ring_w, color);
+                }
+            } else {
+                arc(p, 0.0, fill, g.ring_w, pal.primary.intensity(RING_LEVEL));
+            }
         }
         if self.glint.running() {
             let k = self.glint.progress();
@@ -1180,28 +1133,6 @@ impl VernierLoupe {
                 &Shape::arc(g.loupe, r, g.ring_w * 0.5, start + sweep * k - tail, tail, Cap::Round),
                 pal.roles.ink.intensity((1.0 - k) * shown),
             );
-        }
-    }
-
-    /// Rank 1: the light under each pod (`common::ShiftLights` owns the stages, the order and
-    /// the strobe). An unlit pod is clear glass over black.
-    fn draw_pods(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        // No bloom: the arc's crown sits under the envelope's top, and even a short glow left
-        // faint light past it. Each light is a soft source smaller than its pod, so the dome
-        // bends it out to a round lit bead with fall-off, not a flat even fill.
-        let source = fh6_kit::Glow {
-            sigma: (g.pod_r * POD_SOFT).max(1.0),
-            intensity: 1.0,
-            fill_inside: true,
-        };
-        for i in 0..PODS {
-            if let Some(color) = self.strip.light(i, pal) {
-                p.glow(
-                    &Shape::circle(g.pod_center(i), (g.pod_r * POD_CORE).max(1.0)),
-                    color,
-                    source,
-                );
-            }
         }
     }
 
@@ -1229,13 +1160,18 @@ impl VernierLoupe {
         let cap = if two { g.gear_cap * 0.72 } else { g.gear_cap };
         let heat = self.cue.level();
         self.gear.draw(p, g.gear, self.faces.gear, cap, pal);
-        // On the hood the echo's bloom would reach past the envelope's margin: there the cue is
-        // the ring and the pods alone.
-        if heat > 0.01 && self.view != View::Hood {
-            p.layer(LayerOptions::bloom(), |p| {
-                let c = self.gear.color(pal).fade(0.35 * heat);
+        // The rev limiter's cue ends at the gear (RL20): from the shift rpm the glyph takes a
+        // soft echo of the shift lamp (with the HeroGear limiter pulse on the limiter). On the
+        // hood a bloom would reach past the envelope's margin, so there the echo is the tint alone.
+        if heat > 0.01 {
+            let c = self.gear.pulsed(pal.shift_lamp()).fade(0.35 * heat);
+            if self.view == View::Hood {
                 self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
-            });
+            } else {
+                p.layer(LayerOptions::bloom(), |p| {
+                    self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
+                });
+            }
         }
         // The slab's flat top passes (1 − R₀) of the light under it: the static print is drawn
         // that much brighter, so it shows at the static cap.
@@ -1343,30 +1279,12 @@ impl VernierLoupe {
         p.text(g.g_label(self.label_cap).center(), "G", &label);
     }
 
-    /// The glass, in two layers. First the pods (fused on the limiter by a rod along their arc, so
-    /// the bar stays about a pod tall) and the loupe (refracting its print), before the speed and
+    /// The glass, in two layers. First the loupe (refracting its print), before the speed and
     /// the gear are drawn: the loupe's steep rim bends light from far off, and over the scene it
     /// showed the speed's digits (v2 render, 2026-12-08). Then the speed slab, the gear prism and
     /// the G-lens. On show every piece grows its thickness in place.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, first: bool) {
         let n = self.clear.ior[1];
-        let mut pods = [Piece::circle(Vec2::ZERO, 1.0); PODS + 1];
-        for (i, piece) in pods.iter_mut().take(PODS).enumerate() {
-            *piece = Piece::circle(g.pod_center(i), g.pod_r).dome(g.pod_r, 4.0);
-        }
-        let rod_r = (g.pod_r - 2.0) * self.fuse;
-        let fused = rod_r >= 1.0;
-        if fused {
-            pods[PODS] = Piece::arc(
-                g.loupe,
-                g.pod_arc_r,
-                2.0 * rod_r,
-                deg(POD_ARC_DEG.0),
-                deg(POD_ARC_DEG.1),
-            )
-            .dome(rod_r, 4.0);
-        }
-        let pods = if fused { &pods[..] } else { &pods[..PODS] };
         let loupe = [lens(g.loupe, g.loupe_r, self.loupe_m(), n)];
         let slab = g.speed_rect();
         let h = slab.height();
@@ -1384,13 +1302,6 @@ impl VernierLoupe {
         let g_lens = [lens(self.g_center(g), g.g_r, self.g_m(), n)];
         p.layer(LayerOptions::glass(0.0), |p| {
             if first {
-                p.fill(
-                    &Shape::Blob {
-                        pieces: pods,
-                        smooth: if fused { FUSE_SMOOTH * self.fuse } else { 0.0 },
-                    },
-                    self.glass,
-                );
                 p.fill(
                     &Shape::Blob {
                         pieces: &loupe,

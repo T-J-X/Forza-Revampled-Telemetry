@@ -130,16 +130,7 @@ fn every_zone_stays_inside_its_view_envelope() {
         let inside = |r: Rect, what: &str| {
             assert!(env.contains(r.min) && env.contains(r.max), "{what} {r:?} in {env:?}");
         };
-        // Fused on the limiter the bar grows at most the blend's k ln 2 past a pod; on the hood
-        // each pod has its keyline.
-        let pod_reach = g.pod_r + (FUSE_SMOOTH * core::f32::consts::LN_2).max(POD_KEYLINE);
-        for i in 0..PODS {
-            inside(
-                Rect::from_center_size(g.pod_center(i), Vec2::splat(pod_reach * 2.0)),
-                "pod",
-            );
-        }
-        let ring = g.ring_r() + g.ring_w * 0.5 + POD_KEYLINE;
+        let ring = g.ring_r() + g.ring_w * LIMITER_WIDEN * 0.5 + KEYLINE;
         inside(
             Rect::from_center_size(g.loupe, Vec2::splat(ring * 2.0)),
             "ring of light",
@@ -178,13 +169,12 @@ fn distance_to(c: Vec2, r: Rect) -> f32 {
 #[test]
 fn the_pieces_never_touch() {
     for g in VIEWS {
-        let ring_out = g.ring_r() + g.ring_w * 0.5;
-        // The ring stands off the loupe's rim and under the pods.
-        assert!(g.ring_r() - g.ring_w * 0.5 - g.loupe_r >= 5.0, "ring and loupe");
-        assert!(g.pod_arc_r - g.pod_r - ring_out >= 6.0, "pods and ring");
-        // The pods at rest stand at least 3 blend lengths apart (blend 0 at rest).
-        let pitch = 2.0 * g.pod_arc_r * (deg(POD_ARC_DEG.1 / (PODS - 1) as f32) * 0.5).sin();
-        assert!(pitch - 2.0 * g.pod_r >= 3.0 * FUSE_SMOOTH, "{pitch}");
+        let ring_out = g.ring_r() + g.ring_w * LIMITER_WIDEN * 0.5;
+        // The ring stands off the loupe's rim.
+        assert!(
+            g.ring_r() - g.ring_w * LIMITER_WIDEN * 0.5 - g.loupe_r >= 5.0,
+            "ring and loupe"
+        );
         // The slab and the prism clear the ring of light.
         for (r, what) in [(g.speed_rect(), "slab"), (g.prism_rect(), "prism")] {
             assert!(distance_to(g.loupe, r) - ring_out >= 12.0, "{what} and ring");
@@ -344,16 +334,27 @@ fn on_the_limiter_the_reading_holds_still() {
     let mut seen = Vec::new();
     for k in 0..12 {
         let raw = if k % 2 == 0 { 8690.0 } else { 8640.0 };
-        held = held_rpm(held, raw, max);
+        held = held_rpm(held, raw, max, true);
         seen.push(held);
     }
-    assert!(seen[2..].windows(2).all(|w| w[0] == w[1]), "{seen:?}");
+    assert!(seen.windows(2).all(|w| w[0] == w[1]), "{seen:?}");
     assert!(seen.iter().all(|v| *v <= max));
     assert_eq!(reading_value(held), 8690);
-    // Below the limiter zone the loupe reads the packet exactly.
-    assert_eq!(held_rpm(5000.0, 5237.0, max), 5237.0);
+    // A bounce wider than any fixed band (the 30 Hz flash: a hold that let go on each fall
+    // stepped every frame) still holds still, at a sample, while the latch holds.
+    let mut held = 8500.0;
+    let mut seen = Vec::new();
+    for k in 0..12 {
+        let raw = if k % 2 == 0 { 8700.0 } else { 8420.0 };
+        held = held_rpm(held, raw, max, true);
+        seen.push(held);
+    }
+    assert!(seen.iter().all(|v| *v == 8700.0), "{seen:?}");
+    // Off the latch the loupe reads the packet exactly.
+    assert_eq!(held_rpm(8700.0, 8420.0, max, false), 8420.0);
+    assert_eq!(held_rpm(5000.0, 5237.0, max, false), 5237.0);
     assert_eq!(vernier_line(5237.0), 4);
-    assert!(held_rpm(1.0, f32::NAN, max).is_finite());
+    assert!(held_rpm(1.0, f32::NAN, max, true).is_finite());
 }
 
 #[test]
@@ -437,7 +438,7 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
         held = if i == 0 {
             sig.rpm.clamp(0.0, sig.max_rpm)
         } else {
-            held_rpm(held, sig.rpm, sig.max_rpm)
+            held_rpm(held, sig.rpm, sig.max_rpm, sig.on_limiter)
         };
         step_carriage(&mut carriage, &mut whipping, held, SEQUENCE_DT);
         let c = carriage.value();
@@ -448,8 +449,8 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
         } else {
             assert_eq!(c, held, "frame {i}: tape off the data");
         }
-        if sig.rpm < LIMITER_RPM - LIMITER_ZONE_RPM {
-            assert_eq!(held, sig.rpm, "frame {i}: backlash below the limiter zone");
+        if !sig.on_limiter {
+            assert_eq!(held, sig.rpm, "frame {i}: held off the limiter latch");
         }
         if (32..42).contains(&i) {
             limiter.push((reading_value(held), vernier_line(c)));
@@ -468,11 +469,56 @@ fn the_reading_and_the_vernier_read_one_value() {
     let mut rpm = 800.0_f32;
     while rpm <= max {
         for _ in 0..3 {
-            held = held_rpm(held, rpm, max);
+            held = held_rpm(held, rpm, max, false);
         }
         let reading = reading_value(held);
         assert_eq!(reading, ((held / 10.0).round() as i64) * 10, "at {rpm}");
         assert_eq!(vernier_line(held) as i64, reading / 10 % 10, "at {rpm}");
         rpm += 1.0;
     }
+}
+
+#[test]
+fn the_ring_holds_the_shift_steady_and_strobes_only_on_the_limiter() {
+    // The rev limiter in the ring (Lead · Design's ruling, 2026-12-09) fed the review sequence
+    // as the overlay feeds it: under the shift rpm the ring is not in the shift state; from the
+    // shift rpm until the limiter latch it shows the steady lamp every frame (no strobe, no
+    // dark frame); it goes dark only on the limiter, and the strobe there starts lit.
+    use crate::review::{sequence_frame, SEQUENCE_DT, SEQUENCE_FRAMES};
+    let t = Tokens::default();
+    let config = fh6_core::AppConfig::default();
+    let palette = Palette::family(&t, "liquidGlass");
+    let mut smoother = fh6_kit::SignalSmoother::new();
+    let mut lights = ShiftLights::new(2);
+    let (mut dark, mut was_limiter) = (0, false);
+    for i in 0..SEQUENCE_FRAMES {
+        let sig = smoother.update(&sequence_frame(i), &config, &t, SEQUENCE_DT);
+        let at = i as f32 * SEQUENCE_DT;
+        lights.update_split(
+            &sig,
+            sig.on_limiter,
+            t.rev_stages.hysteresis_rpm,
+            &palette,
+            at,
+            SEQUENCE_DT,
+            false,
+        );
+        let lit = lights.color_of(0, &palette);
+        if sig.on_limiter {
+            assert!(lights.over_shift(), "frame {i}: the limiter implies the shift");
+            if !was_limiter {
+                assert_eq!(lit, Some(palette.shift_lamp()), "frame {i}: the strobe starts lit");
+            }
+            dark += usize::from(lit.is_none());
+        } else if lights.over_shift() {
+            assert_eq!(lit, Some(palette.shift_lamp()), "frame {i}: the shift is steady");
+        } else {
+            assert!(
+                sig.rpm < sig.shift_rpm,
+                "frame {i}: over the shift rpm with the ring unlit"
+            );
+        }
+        was_limiter = sig.on_limiter;
+    }
+    assert!(dark > 0, "the limiter never strobed");
 }
