@@ -738,3 +738,45 @@ fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
     assert_eq!(c.zoom, zoom);
     assert!(c.k > 0.0);
 }
+
+#[test]
+fn the_scale_numerals_keep_clear_of_the_crown_lamps() {
+    // v16d panel, D12: the "3" crowded lamp 2. Every numeral drawn keeps `LAMP_CLEAR` from every
+    // lamp, moving in by at most `LAMP_PULL`; for no limiter does the scale lose more than two to
+    // the lamps.
+    let g = &COCKPIT;
+    let mut crowded_before = 0;
+    for max in [
+        4500.0_f32, 6500.0, 7000.0, 7050.0, 8000.0, 8700.0, 9500.0, 12_000.0, 16_000.0,
+    ] {
+        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
+        let mut lost = 0;
+        for n in 0..=MAX_NUMERALS {
+            let rpm = n as f32 * step * 1000.0;
+            if rpm > max + 1.0 {
+                break;
+            }
+            let cells = if n as f32 * step >= 10.0 { 2 } else { 1 };
+            let a = g.arc_start + g.arc_sweep * (rpm / max);
+            let at_scale = Vec2::polar(Vec2::ZERO, g.scale_r, a);
+            if numeral_lamp_gap(at_scale, cells, g.scale_cap) < LAMP_CLEAR {
+                crowded_before += 1;
+            }
+            match numeral_radius(a, g.scale_r, cells, g.scale_cap) {
+                Some(r) => {
+                    assert!(r <= g.scale_r && r >= g.scale_r - LAMP_PULL, "{max}/{n}: r {r}");
+                    let gap = numeral_lamp_gap(Vec2::polar(Vec2::ZERO, r, a), cells, g.scale_cap);
+                    assert!(gap >= LAMP_CLEAR, "{max}/{n}: {gap} px from a lamp");
+                    // The glyph's inner edge still clears the ticks' outer end.
+                    assert!(r - g.scale_cap * 0.5 > TICK_R.1, "{max}/{n}: on the ticks at r {r}");
+                }
+                None => lost += 1,
+            }
+        }
+        assert!(lost <= 2, "{max}: {lost} numerals lost to the lamps");
+    }
+    assert!(
+        crowded_before > 0,
+        "the rule changes nothing: re-check LAMP_CLEAR against the plate"
+    );
+}

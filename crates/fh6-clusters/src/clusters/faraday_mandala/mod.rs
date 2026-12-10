@@ -149,11 +149,16 @@ const RING_WIDTH_DEG: f32 = 3.0;
 /// The ring's soft edge (degrees, half the roll-off): lamps behind the opal diffuser end on a
 /// roll-off, so each mirrored contour has a bright core and faint flanks that widen where the
 /// slope turns slowly, not a constant-width line (closing panel v15, finding 5).
-const RING_SOFT_DEG: f32 = 0.6;
+/// v17: 1.0 (from 0.6), so the contours vary in width with the slope and the hexagon state stops
+/// reading as a field of hex-nut sockets of one line width (v16d panel, D16), and a contour that
+/// grazes the band's edge dims over more frames instead of flicking on and off (DGM7).
+const RING_SOFT_DEG: f32 = 1.0;
 /// The unlit stretch of the diffuser still glows with the light it carries: the whole ring at this
 /// share of the lit arc's radiance, in its colour, so a contour that runs off the lit arc closes
 /// faintly instead of ending in an open hook (closing panel v15, finding 5).
-const RING_BASE: f32 = 0.08;
+/// v17: 0.04 (from 0.08): the unlit stretch still closes a contour faintly, but the lit arc now
+/// leads, so a cell reads as a crescent lit from the rpm side, not a closed outline (D16).
+const RING_BASE: f32 = 0.04;
 /// The key light stands high over the dish, so its glints land on wave flanks tilted
 /// (90° − elevation) / 2 = 12° towards it: the sparkle of liquid metal on the steepest waves only,
 /// swinging with lateral G. Any higher and its GGX tail lights the flat metal grey (seen at 72°:
@@ -194,6 +199,12 @@ const SQUARE_KEY_CUT: f32 = 0.75;
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
 /// than a neck's half height (px), so no tick or zone arc lies on the brushed metal.
 const NECK_CLEAR: f32 = 4.0;
+/// A scale numeral keeps this clear gap (px) from every crown lamp, so the lamps read as their own
+/// row and not as the scale's marks (v16d panel, D12: the "3" crowded lamp 2). A numeral that
+/// would come closer moves in by up to `LAMP_PULL` towards the ticks (whose outer end its glyph
+/// still clears), and is left out if that is not enough; the ticks carry that thousand.
+const LAMP_CLEAR: f32 = 8.0;
+const LAMP_PULL: f32 = 5.0;
 /// The least luminance a lit shift lamp's light may have: the red and shift stages are lifted
 /// towards the ink to it, so they read as bright as the green stage (and to a protanope as lit).
 const LAMP_MIN_LUMA: f32 = 0.5;
@@ -917,8 +928,11 @@ impl FaradayMandala {
                 break;
             }
             let a = g.arc_start + g.arc_sweep * (rpm / max);
-            let at = Vec2::polar(g.dish, g.scale_r, a);
             let cells = if n * step >= 10 { 2 } else { 1 };
+            let Some(r) = numeral_radius(a, g.scale_r, cells, g.scale_cap) else {
+                continue;
+            };
+            let at = Vec2::polar(g.dish, r, a);
             // A numeral that would land on a neck is left out: the ticks carry that thousand,
             // and no decal sits on the brushed metal (closing panel v15, finding 9).
             if numeral_on_neck(at - g.dish, cells, g.scale_cap) {
@@ -1251,6 +1265,28 @@ fn numeral_on_neck(at: Vec2, cells: u8, cap: f32) -> bool {
     [-1.0_f32, 1.0]
         .into_iter()
         .any(|sx| !hardware::side_rect(hardware::NECK, sx).intersect(&numeral).is_empty())
+}
+
+/// The clear gap (px) between a scale numeral's glyph box, centred at `at` (local to the dish), and
+/// the nearest crown lamp's body.
+fn numeral_lamp_gap(at: Vec2, cells: u8, cap: f32) -> f32 {
+    let half = vec2(cap * 0.35 * f32::from(cells), cap * 0.5);
+    (0..hardware::LAMPS)
+        .map(|i| {
+            let d = hardware::lamp_centre(i) - at;
+            let out = vec2((d.x.abs() - half.x).max(0.0), (d.y.abs() - half.y).max(0.0));
+            out.length() - hardware::LAMP_R
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+
+/// The radius a scale numeral at azimuth `a` is drawn at: the scale's own, or moved in (by whole
+/// pixels, at most `LAMP_PULL`) until it keeps `LAMP_CLEAR` from the lamps; `None` when no
+/// radius in that range does, so the numeral is left out.
+fn numeral_radius(a: f32, scale_r: f32, cells: u8, cap: f32) -> Option<f32> {
+    (0..=LAMP_PULL as u8)
+        .map(|pull| scale_r - f32::from(pull))
+        .find(|&r| numeral_lamp_gap(Vec2::polar(Vec2::ZERO, r, a), cells, cap) >= LAMP_CLEAR)
 }
 
 /// The angular half-gap (radians) a neck leaves in a scale mark at radius `r`.
