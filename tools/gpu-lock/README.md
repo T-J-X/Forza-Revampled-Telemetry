@@ -12,12 +12,18 @@ Every checkout and worktree on the PC uses the same copy:
 %USERPROFILE%\Documents\Dash_Tools\bin\gpu-lock.exe
 ```
 
-In the Bash tool that is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`. If it is missing, build it from any checkout and copy it there (no `gpu-lock` may be running while it is replaced):
+In the Bash tool that is `"$USERPROFILE/Documents/Dash_Tools/bin/gpu-lock.exe"`. To ship a new build, build it from a checkout of current `main` (under the build lane) and swap it in without stopping anyone: Windows lets a running exe be renamed but not overwritten, so the processes already running keep the old image and every new call gets the new one. Never stop another session's `gpu-lock` to replace it.
 
 ```
 cargo build --release -p gpu-lock
-cp target/release/gpu-lock.exe "$USERPROFILE/Documents/Dash_Tools/bin/"
+cd "$USERPROFILE/Documents/Dash_Tools/bin"
+cp gpu-lock.exe gpu-lock.exe.bak-<date>                 # a copy to go back to
+mv gpu-lock.exe gpu-lock.old-<date-time>.exe             # the running processes keep this one
+cp <that checkout's target>/release/gpu-lock.exe gpu-lock.exe
+./gpu-lock.exe --help; ./gpu-lock.exe status             # check the new one on the live queue
 ```
+
+The renamed `gpu-lock.old-*.exe` stays until no process uses it; delete it later. A new build must read the queue files the running one writes, and write nothing the running one misreads (see "Merge priority" for how the class line was added).
 
 ## Using it
 
@@ -46,7 +52,25 @@ gpu-lock.exe release --thread "<thread name>"
 
 `take` keeps running while it holds, so it is started in the background; `wait` returns as soon as it holds. While a thread holds the lane with `take`, its own `run`s go at once.
 
-Other commands: `gpu-lock.exe status` (who holds each lock and who waits, in order), `gpu-lock.exe cancel --thread "<name>"` (leaves the queue for every run and take of the thread and stops its running jobs), `gpu-lock.exe --help`.
+## Merge priority
+
+TJX, 2026-12-09, after a ComfyUI tool job took the card ahead of Gt7CockpitPro's merge render, which had waited an hour: "never let this happen again". `run` and `take` take `--priority merge` (default `normal`). A merge waiter is in line ahead of every normal waiter, behind the merge waiters already there; within each class the order is first come, first served. It never stops or shortens the holder: it only takes the next free slot. It works the same on every lane, the build lane's three slots included.
+
+**Who may use it:** only a dash chat whose next step is its closing review, review panel or merge gate, or an orchestrator gating one. Everything else, tool jobs included, stays `normal`.
+
+`status` shows each waiter's class and the holder's, as `(run, merge)` or `(take, normal)`; the log adds `priority merge` or `priority normal` to every `queued`, `took` and `released` line, with the thread and the job, so every use of merge priority can be read back.
+
+The class is a `priority:` line at the end of the ticket and of the lock file. A ticket or lock file without it, written by the `gpu-lock` shipped before this, reads as `normal`. An older `gpu-lock` still waiting ignores the line and keeps its own first-come order, so while one is in line:
+
+- it and the first merge waiter may both reach for the same free slot; the lock file is made with `create_new`, so exactly one gets it and the other waits on (never two holders);
+- somebody always reaches for a free slot: the first in the new order is either a new run, or an older run that is first by joining (no merge waiter is ahead of it), which the older `gpu-lock` also takes to be first, so the queue never stalls;
+- taking over a stale slot (a dead or hung holder) is not one atomic step, so only one run may do it: when the waiter that joined first is an older `gpu-lock`, that run takes stale slots over, and a merge run that is first only by its class takes free slots alone.
+
+The merge order is exact once no older `gpu-lock` is waiting; until then an older waiter that joined first can still win one race for a free slot.
+
+## Other commands and exit codes
+
+`gpu-lock.exe status` (who holds each lock and who waits, in order, each with its class), `gpu-lock.exe cancel --thread "<name>"` (leaves the queue for every run and take of the thread and stops its running jobs), `gpu-lock.exe --help`.
 
 Exit codes: the command's own for `run`; 2 for a wrong command line; 3 when `--wait-minutes` ran out; 4 when it was cancelled or released before or during the job; 5 when the time limit stopped it; 6 when another run's lock file took its slot.
 
@@ -69,7 +93,7 @@ Every take, release, time limit and takeover is a line in `Dash_Tools\gpu-queue\
 
 - The lock files are where they always were, in `Dash_Tools\`: `gpu.lock` for the PC's card, `gpu-cloud.lock` to `gpu-cloud-10.lock` for the cloud pool, `penpot-1.lock` to `penpot-10.lock` for the Penpot copies, `build-1.lock` to `build-3.lock` for the cargo builds. Their first three lines (`thread`, `started`, `job`) are what asset-forge reads; the queue adds `ticket`, `took_unix`, `until`, `until_unix`, `kind` and `pid`.
 - Each lane has a queue folder, `Dash_Tools\gpu-queue\local\`, `...\cloud\`, `...\penpot\` and `...\build\`. A run that wants the lane writes a ticket there, `<id>.ticket` (who, what, since when), and keeps `<id>.live` locked for as long as its process lives. The id starts with the time it joined in nanoseconds, so the tickets sort in the order they came.
-- Every 0.2 s each waiting run looks at the queue. Tickets whose `.live` file nobody holds any more belong to dead processes, and are removed. Only the first waiting ticket may take a free lock file, which it creates with `create_new`, so two runs can never both get it.
+- Every 0.2 s each waiting run looks at the queue. Tickets whose `.live` file nobody holds any more belong to dead processes, and are removed. Only the first waiting ticket (merge class first, then the order they joined) may take a free lock file, which it creates with `create_new`, so two runs can never both get it.
 - The process that waits is the process that holds: `run` holds while its command runs, `take` until `release`. Nothing is left behind in the background. That matters on Windows, where a process started by another inherits its open handles: a leftover holder started from the Bash tool would keep the tool's output pipe open, and the tool call would never end.
 - `release` and `cancel` ask a run to let go by writing `<id>.release`; the run sees it within 0.2 s.
 - Std only: file locks are `std::fs::File::try_lock` (Rust 1.89 and later), so the tool needs no `unsafe` and no new dependency.
@@ -78,4 +102,4 @@ Never delete the `gpu-queue` folder or a lock file by hand: the tool repairs bot
 
 ## Tests
 
-`cargo test -p gpu-lock`: 19 unit tests (one is the heartbeat rule), and 17 tests that start real `gpu-lock` processes on a folder of their own (`GPU_LOCK_DIR`): the order of the queue and the hand-over gap (under a second; about 25 to 50 ms measured), holders and waiters whose process dies, a job whose supervisor alone was killed, a hand-made lock young and old, both time limits, `take`, `wait`, `release` and `cancel`, `status`, a command that cannot start, the cloud lane's ten locks held at once, the penpot lane's eight, and the build lane's three with two more in line. They need no GPU and take about 20 seconds.
+`cargo test -p gpu-lock`: 26 unit tests (one is the heartbeat rule; seven are merge priority: the classes, the line order, the holder kept, the ticket's lines, a ticket and lock file in the older format, and a stale slot left to an older `gpu-lock`), and 22 tests that start real `gpu-lock` processes on a folder of their own (`GPU_LOCK_DIR`): the order of the queue and the hand-over gap (under a second; about 25 to 50 ms measured), holders and waiters whose process dies, a job whose supervisor alone was killed, a hand-made lock young and old, both time limits, `take`, `wait`, `release` and `cancel`, `status`, a command that cannot start, the cloud lane's ten locks held at once, the penpot lane's ten, the build lane's three with two more in line, and merge priority (merge waiters ahead of normal ones with each class in order, the holder never stopped, the build lane's first free slot, the class in `status` and the log, and a waiter in the older format counted as normal). They need no GPU and take about 20 seconds.

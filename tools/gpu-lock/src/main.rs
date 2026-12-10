@@ -4,7 +4,10 @@
 //!
 //! TJX, 2026-11-28: "as soon as gpu lock is off the next task that needs the gpu uses it". Every
 //! GPU job waits in its lane's queue, and the lock goes to the first in line within one poll
-//! (0.2 s) of its release. A holder whose process dies frees the lock at once, and every hold has
+//! (0.2 s) of its release. A `--priority merge` waiter (a dash at its closing review, panel or
+//! merge gate) is in line ahead of every normal one, but never stops the holder (TJX,
+//! 2026-12-09, after a tool job took the card ahead of a merge render that had waited an hour:
+//! "never let this happen again"). A holder whose process dies frees the lock at once, and every hold has
 //! a time limit, so a crashed or forgotten holder cannot block the others. The same queue also
 //! hands out the Penpot copies and, three at a time, the threads' cargo builds.
 
@@ -17,19 +20,20 @@ use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Duration;
 
-use queue::{Hold, Home, Kind, Lane, Place, Slot, Tick, View, Wait, Who};
+use queue::{Hold, Home, Kind, Lane, Place, Priority, Slot, Tick, View, Wait, Who};
 
 const USAGE: &str = "\
-gpu-lock: the first-come-first-served queue for the GPU, Penpot and build lock files (SKILLS.md section 5)
+gpu-lock: the queue for the GPU, Penpot and build lock files (SKILLS.md section 5): first come,
+first served, with merge waiters ahead of normal ones
 
-  gpu-lock run --thread <name> --job <what> [--lane local|cloud|penpot|build] [--minutes N] [--wait-minutes N] -- <command> [args...]
+  gpu-lock run --thread <name> --job <what> [--lane local|cloud|penpot|build] [--priority normal|merge] [--minutes N] [--wait-minutes N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
       --minutes is the time limit (default 15, or 30 on the build lane; at most 240): at the limit the command and
       everything it started are stopped, and the lock is released. A run of a thread that holds
       the lane with `take` runs at once.
 
-  gpu-lock take --thread <name> --job <what> [--lane local|cloud|penpot|build] [--minutes N] [--wait-minutes N]
+  gpu-lock take --thread <name> --job <what> [--lane local|cloud|penpot|build] [--priority normal|merge] [--minutes N] [--wait-minutes N]
       Waits its turn, prints LOCKED, and holds the lock until `release` or the time limit
       (default 15 minutes, or 30 on the build lane; at most 240). For several commands, or the Blender MCP. It keeps
       running while it holds, so start it in the background, then use `wait`.
@@ -44,7 +48,12 @@ gpu-lock: the first-come-first-served queue for the GPU, Penpot and build lock f
       Leaves the queue for every run and take of the thread, and stops its running jobs.
 
   gpu-lock status [--lane local|cloud|penpot|build]
-      Who holds each lock file, and who waits, in order.
+      Who holds each lock file, and who waits, in order, each with its class (normal or merge).
+
+--priority merge (default normal) puts a run or take in line ahead of every normal waiter, after
+the merge waiters already there; it never stops the holder. Only a dash chat whose next step is
+its closing review, review panel or merge gate, or an orchestrator gating one, may use it. The
+log records the class of every queue, take and release, with the thread and the job.
 
 The local lane is the PC's card (gpu.lock); the cloud lane is the pool of up to five pods with
 two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
@@ -120,12 +129,18 @@ struct Opts {
     job: Option<String>,
     minutes: Option<f64>,
     wait_minutes: Option<f64>,
+    priority: Option<Priority>,
     command: Vec<String>,
 }
 
 impl Opts {
     fn lane(&self) -> Lane {
         self.lane.unwrap_or(Lane::Local)
+    }
+
+    /// The class a `run` or `take` waits in: `--priority`, or `normal`.
+    fn priority(&self) -> Priority {
+        self.priority.unwrap_or_default()
     }
 
     /// The lanes `wait`, `release` and `cancel` look at: `--lane`, or else both GPU lanes.
@@ -186,6 +201,11 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
         return Ok(0);
     }
     let opts = parse(rest, command == "run")?;
+    if opts.priority.is_some() && !matches!(command.as_str(), "run" | "take") {
+        return Err(Fail::usage(
+            "--priority is for `run` and `take` (it sets their place in line); `wait` follows the take's own",
+        ));
+    }
     let home = Home::from_env()
         .ok_or_else(|| Fail::usage("neither USERPROFILE nor HOME is set, so the lock folder is unknown"))?;
     match command.as_str() {
@@ -227,6 +247,13 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
             "--job" => opts.job = Some(value()?),
             "--minutes" => opts.minutes = Some(minutes(&value()?, "--minutes")?),
             "--wait-minutes" => opts.wait_minutes = Some(minutes(&value()?, "--wait-minutes")?),
+            "--priority" => {
+                let text = value()?;
+                opts.priority = Some(
+                    Priority::parse(&text)
+                        .ok_or_else(|| Fail::usage(format!("--priority is normal or merge, not `{text}`")))?,
+                );
+            }
             other => return Err(Fail::usage(format!("unknown option `{other}`; see `gpu-lock --help`"))),
         }
     }
@@ -299,10 +326,15 @@ impl Progress {
             format!("{} ahead in line", place - 1)
         };
         let separator = if held.is_empty() { "" } else { "; " };
+        let class = if view.tickets.iter().any(|t| t.id == id && t.priority == Priority::Merge) {
+            " with merge priority"
+        } else {
+            ""
+        };
         // Never block or fail on a full or closed output pipe: the queue behind this run waits on it.
         let _ = writeln!(
             std::io::stdout(),
-            "gpu-lock: waiting for the {} lane, {line}{separator}{held}",
+            "gpu-lock: waiting for the {} lane{class}, {line}{separator}{held}",
             view.lane.name()
         );
         self.last = key;
@@ -357,14 +389,14 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         let mut child = spawn(program, args, slot)?;
         return under_own_hold(&mut child, until);
     }
-    let mut place =
-        Place::join(home, lane, who, Kind::Run, None).map_err(|error| Fail::io("joining the queue", &error))?;
+    let mut place = Place::join(home, lane, who, Kind::Run, opts.priority(), None)
+        .map_err(|error| Fail::io("joining the queue", &error))?;
     home.log(
         lane,
         "-",
         "queued",
         &place.who,
-        &format!("run, limit {}", clock::span(limit)),
+        &format!("run, limit {}; priority {}", clock::span(limit), place.priority.name()),
     );
     let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
     println!(
@@ -441,14 +473,14 @@ fn take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         println!("LOCKED {slot} (\"{}\" already holds it)", who.thread);
         return Ok(0);
     }
-    let mut place =
-        Place::join(home, lane, who, Kind::Take, None).map_err(|error| Fail::io("joining the queue", &error))?;
+    let mut place = Place::join(home, lane, who, Kind::Take, opts.priority(), None)
+        .map_err(|error| Fail::io("joining the queue", &error))?;
     home.log(
         lane,
         "-",
         "queued",
         &place.who,
-        &format!("take, limit {}", clock::span(limit)),
+        &format!("take, limit {}; priority {}", clock::span(limit), place.priority.name()),
     );
     let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
     println!(
@@ -636,8 +668,16 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                         || " (made by hand)".to_owned(),
                         |until| format!(", until {}", clock::hhmm(until)),
                     );
+                    // How it holds and its class, for a lock file the queue wrote.
+                    let class = lock.kind.map_or_else(String::new, |kind| {
+                        format!(
+                            " ({}, {})",
+                            if kind == Kind::Take { "take" } else { "run" },
+                            lock.priority.name()
+                        )
+                    });
                     println!(
-                        "{name}: held by \"{}\" for {}: {}{until}",
+                        "{name}: held by \"{}\" for {}{class}: {}{until}",
                         lock.who.thread,
                         clock::span(lock.held),
                         lock.who.job
@@ -657,11 +697,12 @@ fn status(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         }
         for (at, ticket) in waiting.iter().enumerate() {
             println!(
-                "  {}. \"{}\" waiting {} ({}): {}",
+                "  {}. \"{}\" waiting {} ({}, {}): {}",
                 at + 1,
                 ticket.who.thread,
                 clock::span(now.saturating_sub(ticket.joined)),
                 if ticket.kind == Kind::Take { "take" } else { "run" },
+                ticket.priority.name(),
                 ticket.who.job
             );
         }
@@ -759,6 +800,23 @@ mod tests {
         assert!(opts.who().is_err(), "--thread is required");
         let opts = parse(&args(&["--thread", " ", "--job", "j"]), false).unwrap();
         assert!(opts.who().is_err(), "a blank thread name is refused");
+    }
+
+    #[test]
+    fn priority_is_normal_unless_told_and_only_run_and_take_take_it() {
+        let plain = parse(&args(&["--thread", "T", "--job", "j"]), false).unwrap();
+        assert_eq!(plain.priority(), Priority::Normal);
+        let merge = parse(&args(&["--priority", "merge", "--lane", "build"]), true).unwrap();
+        assert_eq!(merge.priority(), Priority::Merge);
+        assert_eq!(merge.lane(), Lane::Build);
+        assert!(parse(&args(&["--priority", "urgent"]), true).is_err());
+        assert!(parse(&args(&["--priority"]), true).is_err());
+        for command in ["wait", "release", "cancel", "status"] {
+            let fail = dispatch(&args(&[command, "--thread", "T", "--priority", "merge"])).unwrap_err();
+            assert_eq!(fail.code, EXIT_USAGE, "{command}");
+        }
+        assert!(USAGE.contains("--priority normal|merge"));
+        assert!(USAGE.contains("closing review, review panel or merge gate"));
     }
 
     #[test]

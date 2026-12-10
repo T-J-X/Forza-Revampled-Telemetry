@@ -1,6 +1,7 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
-//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's ten.
+//! `release`, `cancel`, `status`, the cloud lane's ten slots, the penpot lane's ten, the build
+//! lane's three, and merge priority (`--priority merge`, with a waiter in the older format).
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -128,6 +129,27 @@ impl Folder {
                 Some(Event { ms, event, thread })
             })
             .collect()
+    }
+
+    /// The whole log line of the first `event` of `thread`.
+    fn log_line(&self, event: &str, thread: &str) -> Option<String> {
+        let text = fs::read_to_string(self.0.join("gpu-queue").join("log.txt")).unwrap_or_default();
+        text.lines()
+            .find(|line| line.split(' ').nth(3) == Some(event) && line.split('"').nth(1) == Some(thread))
+            .map(str::to_owned)
+    }
+
+    /// The threads in the order they took a lock, from the log.
+    fn took(&self) -> Vec<String> {
+        self.log()
+            .into_iter()
+            .filter(|e| e.event == "took")
+            .map(|e| e.thread)
+            .collect()
+    }
+
+    fn status(&self, lane: &str) -> String {
+        String::from_utf8_lossy(&self.output(&["status", "--lane", lane]).stdout).to_string()
     }
 
     fn event(&self, event: &str, thread: &str) -> Option<i64> {
@@ -558,4 +580,170 @@ fn a_command_that_cannot_start_frees_the_lock() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(folder.holder("gpu.lock"), None);
     assert!(folder.event("released", "A").is_some());
+}
+
+const MERGE: &[&str] = &["--priority", "merge"];
+
+#[test]
+fn a_merge_run_goes_ahead_of_every_normal_waiter_and_each_class_keeps_its_order() {
+    let folder = Folder::new("merge-order");
+    let mut a = folder.run("A", "local", 5000, &[]);
+    wait_until("A to hold the lock", LONG, || {
+        folder.holder("gpu.lock").as_deref() == Some("A")
+    });
+    let mut waiters = Vec::new();
+    for (thread, extra) in [("N1", &[][..]), ("N2", &[][..]), ("M1", MERGE), ("M2", MERGE)] {
+        waiters.push(folder.run(thread, "local", 300, extra));
+        wait_until("each to wait", LONG, || folder.waiting("local", thread));
+    }
+    let text = folder.status("local");
+    let order: Vec<usize> = ["1. \"M1\"", "2. \"M2\"", "3. \"N1\"", "4. \"N2\""]
+        .iter()
+        .map(|place| text.find(place).unwrap_or(usize::MAX))
+        .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]) && order[3] < usize::MAX, "{text}");
+    assert_eq!(finish(&mut a, LONG), 0, "the holder ran to its end");
+    for child in &mut waiters {
+        assert_eq!(finish(child, LONG), 0);
+    }
+    assert_eq!(folder.took(), ["A", "M1", "M2", "N1", "N2"]);
+    let released = folder.event("released", "A").unwrap();
+    let took = folder.event("took", "M1").unwrap();
+    assert!(
+        (0..1000).contains(&gap(released, took)),
+        "M1 took the lock the moment A let go"
+    );
+}
+
+#[test]
+fn a_merge_waiter_never_pre_empts_the_holder() {
+    let folder = Folder::new("merge-holder");
+    let mut take = folder.take("T", &["--minutes", "1"]);
+    assert_eq!(folder.wait_locked("T").status.code(), Some(0));
+    let mut merge = folder.run("M", "local", 100, MERGE);
+    wait_until("M to wait", LONG, || folder.waiting("local", "M"));
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(folder.holder("gpu.lock").as_deref(), Some("T"), "the take still holds");
+    assert!(take.try_wait().unwrap().is_none(), "the take still runs");
+    assert!(folder.event("took", "M").is_none());
+    assert!(folder.event("stale", "T").is_none() && folder.event("lost", "T").is_none());
+    let out = folder.output(&["release", "--thread", "T"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(finish(&mut take, LONG), 0, "the take ended because it was released");
+    assert_eq!(finish(&mut merge, LONG), 0);
+    assert_eq!(folder.took(), ["T", "M"]);
+}
+
+#[test]
+fn on_the_build_lane_a_merge_build_takes_the_first_slot_that_frees() {
+    let folder = Folder::new("merge-build");
+    let mut running = Vec::new();
+    // B1 lets go first, a second before B2 and two before B3.
+    for (at, (thread, ms)) in [("B1", 5000), ("B2", 6000), ("B3", 7000)].into_iter().enumerate() {
+        running.push(folder.run(thread, "build", ms, &[]));
+        let slot = format!("build-{}.lock", at + 1);
+        wait_until("each build to hold the next build lock", LONG, || {
+            folder.holder(&slot).as_deref() == Some(thread)
+        });
+    }
+    let mut n4 = folder.run("N4", "build", 4000, &[]);
+    wait_until("N4 to wait", LONG, || folder.waiting("build", "N4"));
+    let mut n5 = folder.run("N5", "build", 100, &[]);
+    wait_until("N5 to wait", LONG, || folder.waiting("build", "N5"));
+    let mut m6 = folder.run("M6", "build", 4000, MERGE);
+    wait_until("M6 to wait", LONG, || folder.waiting("build", "M6"));
+    let text = folder.status("build");
+    let first = text.find("1. \"M6\"").unwrap_or(usize::MAX);
+    let second = text.find("2. \"N4\"").unwrap_or(usize::MAX);
+    let third = text.find("3. \"N5\"").unwrap_or(usize::MAX);
+    assert!(first < second && second < third && third < usize::MAX, "{text}");
+    for child in running.iter_mut().chain([&mut n4, &mut n5, &mut m6]) {
+        assert_eq!(finish(child, LONG), 0);
+    }
+    assert_eq!(folder.took(), ["B1", "B2", "B3", "M6", "N4", "N5"]);
+    // M6 took the slot B1 let go of, while B2 and B3 still held theirs.
+    let m6_line = folder.log_line("took", "M6").unwrap();
+    assert!(m6_line.contains(" build-1.lock took "), "{m6_line}");
+    assert!(folder.event("took", "M6") < folder.event("released", "B2"));
+}
+
+#[test]
+fn status_and_the_log_show_the_class() {
+    let folder = Folder::new("merge-status");
+    let mut take = folder.take("T", &["--minutes", "1", "--priority", "merge"]);
+    assert_eq!(folder.wait_locked("T").status.code(), Some(0));
+    let mut b = folder.run("B", "local", 100, &[]);
+    wait_until("B to wait", LONG, || folder.waiting("local", "B"));
+    let mut c = folder.run("C", "local", 100, MERGE);
+    wait_until("C to wait", LONG, || folder.waiting("local", "C"));
+    let text = folder.status("local");
+    assert!(text.contains("gpu.lock: held by \"T\" for "), "{text}");
+    assert!(text.contains(" (take, merge): renders, until "), "{text}");
+    assert!(text.contains("1. \"C\" waiting "), "{text}");
+    assert!(text.contains(" (run, merge): sleep"), "{text}");
+    assert!(text.contains("2. \"B\" waiting "), "{text}");
+    assert!(text.contains(" (run, normal): sleep"), "{text}");
+    let out = folder.output(&["release", "--thread", "T"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(finish(&mut take, LONG), 0);
+    assert_eq!(finish(&mut b, LONG), 0);
+    assert_eq!(finish(&mut c, LONG), 0);
+    for (event, thread, class) in [
+        ("queued", "T", "merge"),
+        ("took", "T", "merge"),
+        ("released", "T", "merge"),
+        ("queued", "C", "merge"),
+        ("took", "C", "merge"),
+        ("released", "C", "merge"),
+        ("queued", "B", "normal"),
+        ("took", "B", "normal"),
+        ("released", "B", "normal"),
+    ] {
+        let line = folder.log_line(event, thread).unwrap_or_default();
+        assert!(line.contains(&format!("priority {class}")), "{event} {thread}: {line}");
+    }
+    let line = folder.log_line("took", "C").unwrap();
+    assert!(line.contains("\"C\" (sleep)"), "the thread and the job: {line}");
+    assert_eq!(folder.took(), ["T", "C", "B"]);
+}
+
+#[test]
+fn a_waiter_an_older_gpu_lock_queued_counts_as_normal() {
+    let folder = Folder::new("merge-older");
+    let mut a = folder.run("A", "local", 4000, &[]);
+    wait_until("A to hold the lock", LONG, || {
+        folder.holder("gpu.lock").as_deref() == Some("A")
+    });
+    // A place as the gpu-lock shipped before 2026-12-09 writes it: no `priority:` line, its
+    // `.live` locked for as long as its process lives (here, this handle).
+    let dir = folder.0.join("gpu-queue").join("local");
+    let id = "000000000000000000000001-0000000001";
+    let live = fs::File::create(dir.join(format!("{id}.live"))).unwrap();
+    live.try_lock().unwrap();
+    fs::write(
+        dir.join(format!("{id}.ticket")),
+        "thread: Old\njob: an older job\nkind: run\njoined: 1796837312\npid: 34400\n",
+    )
+    .unwrap();
+    let mut n = folder.run("N", "local", 100, &[]);
+    wait_until("N to wait", LONG, || folder.waiting("local", "N"));
+    let mut m = folder.run("M", "local", 100, MERGE);
+    wait_until("M to wait", LONG, || folder.waiting("local", "M"));
+    let text = folder.status("local");
+    let order: Vec<usize> = ["1. \"M\"", "2. \"Old\"", "3. \"N\""]
+        .iter()
+        .map(|place| text.find(place).unwrap_or(usize::MAX))
+        .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]) && order[2] < usize::MAX, "{text}");
+    assert!(
+        text.contains("\"Old\" waiting ") && text.contains(" (run, normal): an older job"),
+        "{text}"
+    );
+    assert_eq!(finish(&mut a, LONG), 0);
+    assert_eq!(finish(&mut m, LONG), 0);
+    // The older place's process goes away without taking its turn: it leaves the line.
+    drop(live);
+    assert_eq!(finish(&mut n, LONG), 0);
+    assert_eq!(folder.took(), ["A", "M", "N"]);
+    assert!(!dir.join(format!("{id}.ticket")).exists(), "the dead place was removed");
 }
