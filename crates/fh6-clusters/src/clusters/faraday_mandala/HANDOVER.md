@@ -1235,6 +1235,26 @@ The seats' findings and evidence paths are kept in `D:\FH6\dashes\faraday_mandal
 ### Decision
 The dash does not merge at v16d. Look items 1 to 13 are visible gaps, and the Project Lead's instruction is that confirmed hardware or look gaps are fixed, not reported. Fix round 7 takes them board first, then the plate and the code, renders again, reruns the closing measurements, and runs this panel again on the final build. The record items are fixed in the same round.
 
+## Fix round 7 (v17): the 13 confirmed gaps of the v16d panel
+
+Board first: notes on the notes board, and red markup on the v16 boards 02, 03 and 04 (`D:\FH6\dashes\faraday_mandala\boards\v16_v17markup_*.png`). The Project Lead parked the round at 2026-12-09 19:00 UTC to save usage. TJX overrode the pause ("Yes, use it. Use everything you can right now"), and the round resumed at 03:20 UTC on 12-10. Seven renders came out of the round. v17 (`94cc79d5`, with the v17 plate) came first. v17b to v17e changed levels only, measured at the blur gate, and v17e was committed as `6ba3ebcb`. v17f and v17g (`fa01a9a6`) then stepped the key light down in the hexagon and square bands. Evidence is in `mockups/FaradayMandala/review/v17/` and `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v17\`.
+
+| # | Gap | Fix | Measured on v17e (`6ba3ebcb`) | Closed |
+|---|---|---|---|---|
+| 1 | Lit lamps under the speed and rpm at the glance | Build-up lamps held at 0.98 of the shift colour's luminance (`build_cap`), with a wider core (`LAMP_CORE` 0.65). While a lamp is lit, the speed steps down to 0.56 and the rpm to 0.70. | Lamps 0.258–0.291 against speed 0.218–0.236 and rpm 0.232–0.254 (03, 04, frames 30, 45, 53, 56). Speed 5.1–5.7:1, rpm 4.6–5.4:1. | yes |
+| 2 | The opal could not be named | `OPAL` 0.026, colour sd 1.0, bump (1.0, 0.8). The channel is then smoked 0.6 in code, so the band's head keeps its contrast (gap 11). | Etched grey grain shows on the unlit channel at 1:1 (`neck_opal_01_x2.png`). | yes |
+| 3 | Flat necks, pods and spun parts | Necks 2.2 thick with a 1.4 bevel. Pods with a 1.6 bevel and the necks' grain. `GRAIN_SOFT` (70, 22, 0.25, 1.2). | Bevel catch lines on the pod bezels and necks (`plate_left.png`, `neck_opal_01_x2.png`) | yes |
+| 4 | Grey windows under painted black | `WINDOW_ROUGH` 0.12 (piano black) and `WINDOW_SMOKE` 0.85 | The window's glass sweep shows (0.03 to 0.12 on the plate), and the digits keep 4.6:1 or more | yes |
+| 5 | Salmon limiter band, pink and mint lamps | The band's hot middle keeps its hue; the lamp body is unlifted | Band in 03 OKLCH L 0.54 C 0.15 h 36 (#B54729); shift lamp h 35, C 0.17 | yes |
+| 6 | Two label grammars | "RPM" inline after the digits, as "MPH" | Seen in 03 and 04 | yes |
+| 7 | Hex-nut look of the hexagon state, and frame 14's white glint matrix (D16) | Ring soft edge 1.0° and base 0.04, which made no visible change (`dish_sheet.png`). Then `HEX_KEY_CUT` 0.75 and `SQUARE_KEY_CUT` 0.92 (from 0.75). | The cells lose their bolt-head glint (`dish_sheet_f.png`). Frame 14's dots are grey: dish p95 0.35, from glints at 1.0 (`f14_v17g.png`). The hex outline with its inner ring stays: a hexagon cell mirrors two 5° contours (RESEARCH R1/R3, the 5° facet). | **in part**: the glint matrix and the bolt heads are closed. The outline is reported, because closing it needs a departure from the research's 5° facet. |
+| 8 | Stray contour fragments round the gear | The still zone's ease spans a wavelength | No fragment just outside the still zone in 02 and 03 | yes |
+| 9 | The "3" crowds lamp 2 (D12) | Numerals keep 8 px from each lamp. One that would come closer moves in up to 5 px or is left out. Test `the_scale_numerals_keep_clear_of_the_crown_lamps`. | The "3" and "6" sit clear of the lamps in 03 and 04 | yes |
+| 10 | Lamp release tail (U6) | The house `ShiftLights` behaviour | — | reported (request 15) |
+| 11 | Band head 2.9:1 | `BUILD_BAND` 0.7, `SHIFT_BAND` 0.40, `CHANNEL_SMOKE` 0.6 | Head over its own channel: 3.6:1 in 04, 3.6:1 at frame 53, 3.1:1 at frame 56 | yes |
+| 12 | Dish flicker (DGM7) | Ring soft edge 1.0° | WCAG count, more than three flashes in one second on at most 25% of a 10° field: yes (worst field 20184 of 21526 px²). The tool's faster-than-3 Hz area check: no (worst field 41675 px², moving 1-frame contour pixels, "1 on / 14 off"). | **no**, reported: the moving contours are the dish's data |
+| 13 | Silhouette echo (D18) | — | The dish, crown, necks and pods are this dash's own | reported in part |
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `68ae33f2` (v16d).
