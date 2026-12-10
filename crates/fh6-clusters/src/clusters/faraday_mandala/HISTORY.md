@@ -75,3 +75,12 @@ The plate also changes: bevelled necks and pods with the necks' grain, piano-bla
 
 ### 2026-12-09 · parked
 The Project Lead parked fix round 7 at 19:00 UTC until the weekly usage reset (2026-12-15 13:00 UTC), unless TJX overrides. Weekly usage stood at 86%, and TJX's order puts Motorsport and Liquid Glass first. Parked at the round-7 code and recipe (`b574f938`, tests 46 passed, clippy clean). The v17 plate was not rendered: its place in the local queue was cancelled. The 13 confirmed gaps of the v16d panel, each with its fix and owner step, are in TASK.md.
+
+### 2026-12-10 · fix round 7 resumed and built (v17 to v17g)
+TJX overrode the pause ("Yes, use it. Use everything you can right now."), and the round resumed at 03:20 UTC.
+- The v17 plate rendered on the 3070 Ti, and Tools · Asset check passed it.
+- v17b to v17e tuned the levels at the blur gate. The lamps lead speed and rpm in every lit frame (0.258–0.291 against 0.218–0.254), and the band head holds 3.1:1 or more over its smoked channel.
+- The scale numerals keep 8 px from the lamps.
+- v17f and v17g step the key light down in the hexagon band (0.75) and the square band (0.92). The bolt-head glints and frame 14's white dot matrix are gone. The hex outline stays, as the research's 5° facet.
+- Merged `origin/main` at `979b2515`.
+- Goldens on WSL lavapipe were written, checked twice and rewritten byte-identical (`0a9b0114`). The full image run fails only `ValkyrieLmp1`, as `main` does (request 12).
