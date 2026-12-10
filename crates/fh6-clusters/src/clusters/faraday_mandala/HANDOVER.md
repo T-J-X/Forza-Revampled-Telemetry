@@ -1319,7 +1319,7 @@ The blind packet is `mockups/blind/1710/`, and its key is `D:\FH6\dashes\faraday
 30. no, and it cannot be fixed afterwards: the late order of earlier rounds. Every visible change of round 7 went to the board first, except the key-light cut (v17f/g), which went to the notes after the code. That exception is recorded on the board.
 31. yes: Penpot page `07 · FaradayMandala`: the v16 boards with the v17 markup on 02, 03 and 04, and the notes board.
 32. yes: the bespoke Blender plate (v17) and the ComfyUI opal patch (seed 73419), each with its `ASSETS.md` row. The upscaler licence and the refiner are recorded.
-33. yes: Tools · Asset check passed the v17 plate (Check 1, 2026-12-10 about 04:00 UTC, `D:FH6orchestrators	oolsasset-checksaraday_mandala.md`). A10: keys 0, 1 and 2 p95 0.138, 0.140 and 0.142 under the 0.20 cap. Yes on the opal, the windows, the necks and the crown. A9 is NOT ASSESSED until the merge.
+33. yes: Tools · Asset check passed the v17 plate (Check 1, 2026-12-10 about 04:00 UTC, `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). A10: keys 0, 1 and 2 p95 0.138, 0.140 and 0.142 under the 0.20 cap. Yes on the opal, the windows, the necks and the crown. A9 is NOT ASSESSED until the merge.
 34. yes: every render, plate, golden and bench ran through `gpu-lock`, on the PC's card or on WSL lavapipe.
 35. yes: the direction check is in `## Direction check`; TJX gave no words on this dash.
 36. yes: `mockups/FaradayMandala/index.html`, from `preview-export` at v17g.
@@ -1416,6 +1416,70 @@ The blind packet is `mockups/blind/1710/`, and its key is `D:\FH6\dashes\faraday
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
+## Review panel (v17g, code `fa01a9a6`, reviewed at `1876c741`; run 2026-12-10 05:04–05:50 UTC; held for fix round 8)
+
+The six seats ran once on the v17g build, with the brief from `references/panel.md`. The design director and the technical artist were filled in for hat 3C; the other seats used their own lines from the table.
+- Design director (hat 3C): `hmi-design-director`.
+- HMI/UX: `hmi-ux-lead`.
+- Research scout: `research-scout-lead`.
+- Technical artist: `tech-artist-lead`.
+- Rust systems: `rust-systems-lead`.
+- QA: `qa-release-lead`.
+- Checker: `review-panel-checker`.
+
+Each seat's no and NOT ASSESSED answers and every finding are in `D:\FH6\dashes\faraday_mandala\review\close17\panel17_findings.md`. The checker's answer to each is in `D:\FH6\dashes\faraday_mandala\review\close17\panel17_checker.md`. Findings and confirmed or not confirmed only.
+
+### Confirmed, visible on the dash (fix round 8: board first, then the plate and the code)
+1. The unlit lamp caps read as ball bearings: opaque grey spheres with a #343434 body (D4, T-L27, T-V17, T-V18 E1, T3 in part). The lit caps lose their surface highlight (D5, E2).
+2. The opal cannot be named at full frame (D6, T-L27, W1). The ComfyUI etch barely shows under the lit band (T-L32, T4, in part).
+3. The right window is a flat #282829 on the plate and #0A0A0B in the render. The glass sweep is on the left window only (T1, T2 in part).
+4. The chrome lip's upper-left catch line is a static area of 967 px at p95 0.238, over the 0.2 cap, in every state. The closing review's "No area is over the cap" and its V11 yes were wrong (D1, U-V11, S7).
+5. The hexagon cells still read as hex nuts (D3, T5). Frame 14 still shows a regular matrix of glints reaching 1.0 (checker C1).
+6. Contour fragments and a closed ring at the still zone's edge in 02 and in frames 12 and 14 (S15, R4).
+7. The shared `ShiftLights::follow` never releases to 0: the outer lamps, the build-up band level, the speed's step-down and `animating()` stay on after the first build-up (U1). Frames 44 and 45 show 6 and 4 full-colour lamps against a settled 2 (U3, R-AHP8, Q-V21, Q-V24, Q-DGM9).
+8. There is no 120 rpm release at the shift point: the dash calls `update`, not `update_split` (U2).
+9. The rpm digits flicker at 30 Hz at the held shift: `RPM_HOLD` 60 equals the 60 rpm wobble (Q3). The readout also lags slow pulls by up to 59 rpm (U8).
+10. While lamps are lit, the speed is dimmer than the rpm: 0.238 against 0.261 in 03 (D7, U-L22, U4).
+11. The data labels are 2.0–2.3:1 (U-V6, U-DGM2). A lit lamp is 2.8:1 against its crown in a tight box (D13).
+12. Flash over frames 0–59: the audit is no, with red contours in the dish (S-DGM7). The checker did not confirm Q's yes.
+13. No "7", and the arc is cut at the neck (D2, a recorded departure). The silhouette echoes LiquidGlass and the five-golden notes do not say so (D9, R5, in part).
+
+### Confirmed, code and record
+- The packet's cylinder count still drives the wavenumber (S-L2).
+- `RingLight` soft and base have no source (S-L21).
+- The panel gate reads the v16d panel (S1, Q1).
+- The OSD comments are stale (S2, Q7).
+- Reduced flash mid-flip jumps (S3).
+- `RESUME_DT` is unpinned (S4).
+- The kit's CPU mirror does not clamp `soft` (S5).
+- A test restates constants (S14).
+- The reference coarse sheet is "different" and no v17 sheet exists (R-V15). AHP2 was answered on the wrong test (R2, Q-L42).
+- There is no frozen inventory for v17 (R-V14). The board is a v16 render (R-V16).
+- RESEARCH: the planned test names (R6, in part), the stale geometry (R7), B3 cited for the crest (R8), the Fig. 1 caption (R9).
+- The handover lacks the v16 and v17 board ids (D-L31).
+- The cold reviewer saw v17e (R3, Q5).
+- The render is not tied to a commit (Q4).
+- The 01 GPU number is missing (Q-L5).
+- Line 39 is yes while V1 is no (Q-L39).
+- TASK and HISTORY are stale (T-L33, S11).
+- `opal_patch_00002_` is unlisted (T7). The ledger says 0.137 against 0.138 (T8).
+- The recipe overrides the hero library (S13) and four prebuild files are unused (KPR7), both reported.
+- "Seamless tileable" is still in the prompt (S12, in part).
+- The path's control characters (S8, Q6; fixed).
+- There is no parked GPU number (Q8, OOP9).
+- "As on main" was a branch run (Q9).
+- RL10 gives the wrong frame-42 rpm (Q10).
+- The golden log has no head (Q11, in part).
+- The hood unit is 16.3 px (U6). The right pod sits at the scrim feather (U7).
+- The shader path in "Shared places touched" is wrong (checker C2).
+
+### Not confirmed
+- U5: the end of the rpm fill measures about 4.4:1 at the glance, not 2.6:1.
+- R10 (two sources unreachable) was not re-run.
+
+### Decision
+The dash does not merge at v17g. Items 1 to 6 are visible hardware or look gaps, and the Lead's instruction is no merge with visible hardware gaps reported. Fix round 8 takes them, board first: a new plate (smoked lens caps with a die, both windows in the sweep, the lip strip under the cap, the opal) through Tools · Asset check, and the code items 7 to 11 and the record items. Then a new closing review with a cold reviewer on the final build, and a new panel.
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `fa01a9a6` (v17g).
@@ -1433,7 +1497,7 @@ RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). I
 ## Shared places touched
 - The dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its row in `docs/TELEMETRY_USAGE_MATRIX.md` (with one note line above the table), and `docs/handover-shots/cluster-faraday_mandala-*`.
 - Outside them, in `053cbee1` (fix round 4, recorded late, KPR5): `tools/asset-forge/src/hero/texture.rs` (+98 lines: the neutral-texture pass, `neutral_file`, which the opal etch uses) and `tools/asset-forge/src/recipes/bosch_ddu.rs` (−96 lines: its copy of that pass moved into `hero/texture.rs`, with no change to its output).
-- Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
+- Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/src/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
 - The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
