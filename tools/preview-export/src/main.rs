@@ -280,6 +280,7 @@ fn run() -> Result<()> {
     }
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
+        fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }

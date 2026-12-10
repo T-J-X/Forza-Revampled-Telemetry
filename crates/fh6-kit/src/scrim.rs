@@ -185,7 +185,9 @@ pub fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, plate: &PlateImages, plat
     let o = fit.opacity.clamp(0.0, 1.0);
     let tint = Color::WHITE.fade(o);
     let rect = plate_rect(fit);
-    let tile = Rect::from_xywh(rect.min.x, rect.min.y, PLATE_TILE, PLATE_TILE);
+    // One texel per device pixel at any cluster scale: the flakes keep the size the asset check passed.
+    let side = PLATE_TILE * p.device_px();
+    let tile = Rect::from_xywh(rect.min.x, rect.min.y, side, side);
     p.fill(
         &Shape::round_rect(rect, PLATE_RADIUS),
         ImagePaint::new(plate.body, tile).repeat().tint(tint),
