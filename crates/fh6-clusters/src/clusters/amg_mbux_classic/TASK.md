@@ -25,17 +25,17 @@ Post the introduction with `DASH AmgMbuxClassic` as its first line, the rule fil
 ### 2. Step 1: frames and research
 Read the shared AMG notes, then grab F1 to F12 from videos V1 to V8 ([RESEARCH.md](RESEARCH.md) §2.1) and re-measure 1.5 to 1.12 from F1 square to the lens. Settle the open items: whether an upshift bar shows in Classic (F3), where the gear and yellow `M` sit (F4), the Engine Data caps under load (F5), start-up (F6), night and the colour schemes (F7), the km/h scale end and the hybrid version (F9), the two red rim marks (F10). Add the five-golden benchmark notes and the sibling check against `PorscheAnalog`, `PaganiHorologerie`, `CarplayIsland` and every AMG dash (`DGM11`).
 - Done when: every F-frame found is in the Drive references and `D:\FH6\dashes\amg_mbux_classic\research\`, and each "unconfirmed" item is answered or marked still open with the reason.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: 12 reference photos on D:\FH6\dashes\amg_mbux_classic\research\references\ with SOURCES.md; RESEARCH.md 11.4 five-golden, 11.6 sibling check, 11.7 still-open list with reasons)
 
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` and write it into `RESEARCH.md`. Send the five `LIBRARY GAP` lines (tube ring, tube face plate, light-needle profile, tip flare and halo LUT, Engine Data cap glow), with their sizes from F1 and F5, to the pre-build thread through the coordinator.
 - Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
-- Done: no
+- Done: no (partly: KPR1 to KPR5 are in RESEARCH.md 11.5 (KPR4 NOT ASSESSED), but no evidence the five LIBRARY GAP lines were sent to the coordinator)
 
 ### 4. Step 2: Penpot board
 On page `07 · AmgMbuxClassic`, decide RESEARCH §9: speed at the real top-centre place (cap 84 or more), the gear placement from F4, the dial size, Engine Data as the default centre content with small soft caps (or the ECO ball or G-force if the sibling sheet shows a clash with Supersport), Barlow Semi Condensed with the slant, the rim marks as the gear run-out tick, the status row with the replacements of RESEARCH §5 (boost on the tach's bottom arc, trip, class and PI chip, drivetrain box). Draw the 4 cockpit states with housing off and the red default palette, and the afterglow and bar in the motion notes; check the envelope, a 4-digit power ladder value and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\amg_mbux_classic\boards\`.
 - Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: no
+- Done: no (partly: page id, four states and shape ids in README.md; exports in D:\FH6\dashes\amg_mbux_classic\boards\v1\; no motion notes (afterglow, bar) recorded)
 
 ### 5. Step 3: ComfyUI
 The AMG dial-face material the frame grabs show, raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`); no maker's mark in it.

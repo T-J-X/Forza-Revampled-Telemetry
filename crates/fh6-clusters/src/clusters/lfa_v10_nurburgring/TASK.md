@@ -20,17 +20,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Search the web first. Re-read the owner's manual pages 57 to 72 directly; frame-step an owner video at 30 fps or better for the start-up (side gauges radiating out), the menu slide (distance and timing) and the AUTO to SPORT change; find NORMAL and WET face photos; measure the ring's 12 marks on a close photo (cut slots or print); confirm the idle rpm and the Rev Peak wording on manual p. 71; save the photos and frame grabs to `D:\FH6\dashes\lfa_v10_nurburgring\research\`; add the sibling check against `ValkyrieLmp1` and `PaganiHorologerie`. Pass the LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md settles or marks unconfirmed each open point of §9 item 10, with sources.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md 11.7 'Still open' marks each point unconfirmed with its reason (start-up and slide timing, NORMAL and WET faces, slots cut or printed, idle rpm); 15 photos on D: with SOURCES.md)
 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the kit, the car-logo set and `common/`; name the bespoke ComfyUI asset the exit criteria need or record why none fits.
 - Done when: RESEARCH.md has the five-golden notes, the KPR1 to KPR5 inventory and the asset decision.
-- Done: no
+- Done: no (partly: five-golden notes 11.4 and KPR1 to KPR5 in 11.5 are present, but no explicit ComfyUI asset decision (or why none fits) is recorded; the gaps are Blender ring items)
 
 ### 3. Penpot board (step 2)
 Create `07 · LfaV10Nurburgring` and draw, from photos 1 to 3, the SPORT white face (8 at 12, knee at 4, red sector 9 to 10) as the default and the AUTO face as a setting; the ring (Ø480, 24 px); the hubless line needle; the centre stack (speed, unit, rule, gear or R N D row, mode pill, stopwatch line); the side arcs with their replacements (RESEARCH.md §5); the Rev Indicator stages and the steady red band; the ghost after an upshift; the shift strip (the ring's slots, option A, or the shelf); the OSD slide to the right. Four review states and motion notes. Check AHP11 and a square emblem. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with both faces, the states and the real meter's moments, IDs are in README.md, and exports are in `D:\FH6\dashes\lfa_v10_nurburgring\boards\`.
-- Done: no
+- Done: no (partly: page id, four states, both faces (AUTO and SPORT) and exports in D:\FH6\dashes\lfa_v10_nurburgring\boards\v1\; the real meter's moments (Rev Indicator stages, ghost, OSD slide) are not on the board)
 
 ### 4. ComfyUI asset (step 3)
 Make the asset named at item 2 on the cloud lane with a raw-material prompt (KPR9) and vet it at 1:1 (KPR8), or carry the "no" and its reason to the handover.

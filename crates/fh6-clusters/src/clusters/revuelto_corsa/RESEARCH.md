@@ -203,3 +203,145 @@ Tried and unreadable
 - https://www.lamborghini.com/en-en/news/the-new-human-machine-interface-of-lamborghini-revuelto (no content; fr-en locale 404)
 - https://media.lamborghini.com/english/latest-news/lamborghini-lb744--the-new-benchmark-for-hybrid-super-sports-cars/s/cf929f4f-da98-4f5f-9819-8398c0981776 (redirects to the home page)
 - https://www.lamborghini.com/en-en/news/lamborghini-lb744-absolute-driving-experience (redirects)
+
+## 11. Step 1 check (orch-supercar, 2026-12-08)
+
+Done ahead of the build thread. It checks section 1 to 10 against the photos (looked at again, full size) and the web, adds what they show, and proposes the zone table for the board. Labels: **Cited** (link, read 2026-12-08), **Computed** (inputs shown), **Our reading** (judgement from the photos). Local coordinates below are in 4K px from the anchor (1920, 1835), x right, y down, in the cockpit envelope 1440 x 560 (x -720 to 720, y -320 to +240).
+
+### 11.1 Facts re-checked
+
+| Fact | Old status | New status | Source |
+|---|---|---|---|
+| Honeycomb ground in all four mode screens | Cited | **Holds.** Re-looked at: cells about 22 px across on a 1920 px frame, dark, brighter at the outer wings, nearly gone behind the centre dial | Cited: photos 01 to 05 (motor1 CDN); Our reading for cell size |
+| Città, Strada, Sport share a round dial; Corsa is a wide arc | Cited | **Holds.** The three round modes keep the same layout. Only the gear colour, the two frame lines and a small mark change | Cited: photos 01 to 04 |
+| Mode colours | Cited | **Sharpened.** Città: cyan gear and cyan frame lines. Strada: white gear with a small "A", frame lines pale blue-white with a soft glow. Sport: red gear, a small "A" and a red lightning-bolt "S" mark at the lower right. Corsa: red gear, red lit top edge | Cited: photos 02, 03, 04, 01 |
+| Hexagon inside the display | "Is" (honeycomb) | **Holds.** Also on the seat bolster (hex stitching) and the headliner | Cited: photos 01, 11, 08 |
+| Y inside the display | "Our reading, not a stated feature" | **Still no Y glyph found.** The Strada, Sport and Città frame lines are two bracket curves that bend toward the central dial. In Corsa the lit red top edge ends in a V-notch at each end where the corner gauges start. Calling any of this a Y is our reading | Our reading (photos 01 to 05); Cited for the car's Y lights and Y console: Lamborghini design chief quoted at https://nationthailand.com/more/pr-news/40026173 ("Y-shape design of dashboard and center console", Y-shape light signature); designboom confirms Y lights and hexagonal exhausts but not the Y console; photos 06 and 08 |
+| Photos show the real car | Not stated | **Changed.** All lit images (01 to 05) are Lamborghini's own renders from March 2023 (CG carbon, one shared clock "10:45 AM", "20.5 C", odometer "000350 km" on all five). The 260 km/h and gear 7 in photo 05 are staged. No lit photo of a production car was found | Our reading (from the images only). The motor1 page (read 2026-12-08, dated 21 Mar 2023) does not say they are renders and its captions only read "Lamborghini LB744 digital instrument cluster"; the clock, temperature, odometer and 260 km/h values are not in its text |
+| Display changes with the mode | Cited | **Holds, with a new detail.** The reviewer says it changes "with flair" but forgets the dial setup and falls back to the default at every start | Cited: https://www.autoguide.com/auto/manufacturers/lamborghini/2025-lamborghini-revuelto-review-bull-on-parade-44626711 (read 2026-12-08) |
+| How the screen changes on a mode change | Unconfirmed | **Still unconfirmed.** No video could be opened from here | Not found |
+| 9,500 rpm cut | Cited | **Holds for 9,500; the new detail is unconfirmed.** The "redline rises toward 9,500 as the engine warms up" claim came from a search snippet; the Edmunds page returns 403 and neither GTspirit nor The Drive says it. GTspirit says the injection cut is at 9500 rpm; The Drive says the engine screams to 9,500 rpm | Cited (9,500): https://gtspirit.com/2023/10/17/driving-the-2024-lamborghini-revuelto/ and https://www.thedrive.com/car-reviews/2025-lamborghini-revuelto-supercar-review (read 2026-12-08); warm-up rise: unconfirmed (Edmunds page unreadable) |
+| Shift lights | Unconfirmed | **Still unconfirmed.** None in any photo; reviews do not mention them. Treat the real car as having none | Our reading |
+| Typeface | Our reading | **Sharpened.** Scale numerals and gear: a squared, wide, slightly rounded-corner sans (looks like Michroma or Orbitron). Status text (temperature, clock, "We are Lamborghini", odometer): a plain humanist sans like Roboto. Speed "260": bold geometric sans, white | Our reading (photos 01, 02, 05) |
+| Lamborghini's own HMI page | unreadable | **Still unreadable**: the fetch returns only the site's front page (model list, menus, footer), no article text | Not a citation (page has no HMI text): https://www.lamborghini.com/en-en/news/the-new-human-machine-interface-of-lamborghini-revuelto |
+| The display is a wide, shallow letterbox under a flat-topped hood with chamfered corners | not noted | **New.** Driver's-eye photo shows the same shape as the 2.68:1 measure in section 1a | Our reading of photo 10 (Wikimedia Commons file page exists, CC BY-SA 4.0, caption only "Lamborghini Revuelto"); Computed in 1a |
+| Engine, power and mode numbers (section 1b) | Cited | Not fully re-opened. The motor1 article text re-confirms 874 hp (Strada), 894 hp (Sport) and 1,000 hp (Corsa), and also 180 hp in City; the 9,500 rpm cut is confirmed by GTspirit and The Drive, not by motor1 | Cited: https://www.motor1.com/news/658228/lamborghini-lb744-instrument-cluster/; GTspirit; The Drive |
+
+### 11.2 Reference photos
+
+Folder `D:\FH6\dashes\revuelto_corsa\research\references\`, `SOURCES.md` has URL, page, licence and sha256 for each. 11 images.
+
+| File | What it shows |
+|---|---|
+| `ref_01_corsa_screen_lamborghini_teaser.jpg` | Corsa screen, lit: arc, red P, honeycomb, corner strip gauges, CORSA and HYBRID half-dials |
+| `ref_02_strada_screen_round_0.jpg` | Strada, lit: round dial, white P with "A", two side dials, frame lines |
+| `ref_03_sport_screen_strada_red.jpg` | Sport, lit: red P, "A" and bolt "S" |
+| `ref_04_citta_screen_strada_cyan.jpg` | Città, lit: cyan P, cyan frame lines |
+| `ref_05_sport_screen_motion_carbon.jpg` | Sport at "speed" in the carbon binnacle, lit: gear 7 with 6 and 8, "260", white rev fill, cyan outer arc |
+| `ref_06_front_y_shape_daytime.jpg` | Front: the Y daytime lights are one hairline, white, branching |
+| `ref_07_rear_view_hexagonal_exhausts.jpg` | Rear: two stacked hexagonal exhaust outlets, thin red tail light line |
+| `ref_08_interior_y_shape_dashboard.jpg` | Cabin, Y-cut dashboard, hex headliner, display small and lit |
+| `ref_09_wikimedia_interieur_01.jpg` | Cabin from the door, display hood shape (display off) |
+| `ref_10_wikimedia_interieur_02.jpg` | Driver's eye view: letterbox display under a flat hood (display off) |
+| `ref_11_wikimedia_interieur_03.jpg` | Whole cabin, hex stitching on the seat (display off) |
+
+Five lit and legible images (01 to 05). No more lit images exist in what could be opened; Lamborghini's own press site is closed to automated reads.
+
+### 11.3 What the photos show (not in the text above)
+
+All hex values are estimated by eye from the photos (no pixel tool was available). Our reading.
+
+- **Ground.** True black with a very dark honeycomb: cell wall about #1E1E22, cell fill black. The wall is lit by a soft light from the outer edges, so cells near the screen edges are about 2x brighter than near the centre. The honeycomb is clipped to the display's shape, so it ends in a hard, chamfered edge, not a fade.
+- **Colours.** Red: #E2232A (gear outline, red sector, limit numerals "10" and "130/170"). Cyan (Città gear and frame): #3CD4E6, the e-power arc in photo 05 about #46D8EE. Strada frame line: #C9DDF2 with a blue glow. White ink: #F2F2F2. Dim scale numerals: about #5A5A60. Status text: #E6E6E6. A mode rotor ring and the "CORSA" label are red; others are white. Orange is only the car's trim, never on the display.
+- **Gear.** An outlined glyph, stroke only, slanted about 12 degrees, stroke about 4 percent of its height, no fill, no glow in the stroke but a faint halo in Città. Height is about 37 percent of the display in Corsa, about 21 percent in Strada and Sport. In Sport the mode mark is a small italic red lightning-bolt "S" at the lower right, and the "A" is a tiny superscript at the upper right; both stay when the gear changes (photo 05 shows them beside a "7").
+- **Corsa arc.** Thin: a hairline track with fine ticks (a tick every 0.1, a longer one every 1) above the numerals. The numerals ride on the arc and grow from 0 (small, dim) to 7 at the apex (large, white); 8 to 10 lean outward. The red sector is a faint red radial hatch from 9.3 to 10 and a red "10". The lit top edge of the display (the line above the arc) is red, 2 px at 1080p, with a thin glow, and it dips into a V at each end.
+- **Round dial (Strada, Sport, Città).** Radial hatch ticks, numerals 1 to 10 in the squared face around the dial's left and top, centre empty for the gear. In motion (photo 05) a white fill sweeps the dial from 0, with a short red marker at the live rpm, and a cyan arc outside it for e-power.
+- **Speed.** Small and grey at rest ("0", "km/h" under it, squared digits); at speed it is bold white and about 55 percent of the gear's height, directly under the gear.
+- **Frame lines (Strada family).** Two bracket curves: from near the top corners they run down and inward, bend sharply, then curve down around the dial and end near the bottom at the mode rotors. About 2 px at 1080p, soft glow, coloured by mode.
+- **Edges.** The side dials and bars are chunky: white fills with red ends, 8 to 10 px bars at 1080p, red used only for the cold and hot ends (the limits).
+- **Y and hexagon, away from the screen.** The Y light is a single hairline that splits into a Y (white, no thickness). The exhaust hexagons are sharp-cornered outlines, two stacked.
+
+### 11.4 Five-golden inspection
+
+Looked at `tests/golden/images/*_02_mid_cruise.png`.
+
+- `LiquidGlass`: take the dark-field and the way one lens carries the gear; do not copy glass drops or an upper ribbon over two pills.
+- `PorscheAnalog`: take the sense of real depth in one rim and a lume; do not copy round analog gauges (every Supercar sibling is already round).
+- `BoschDdu`: take the strict grid and the tabular figures; do not copy a framed race tile, a blue tach wedge or a plinth.
+- `RetroCyber`: take true-black and the stepped rev run (a clear shape that reads at a glance); do not copy a cavity, scanlines or a ghost 7-segment.
+- `Gt7HoodPro` (hood): take the dark-until-alert shift strip and the black keyline on the gear; do not copy a short strip over two numerals in a row.
+- Also looked at for the catalog's rule: `ValkyrieLmp1`: it is a blue round counter on a grey forged marble plate with eight cells above. This dash differs by the wide arc, no plate, a red and white palette and an outlined gear.
+
+### 11.5 Reuse gate
+
+Ran `kit-and-prebuild-reuse-gate`.
+
+- `KPR1`: yes. `assets/clusters/revuelto_corsa/prebuild/manifest.json` (same on `origin/main`) lists one computed item, `forged_composite_large_chips` (4096 x 4096, seed 560001, "the hexagon pod body"), and defers the hex-mesh grille and the hexagon pod. Drive folder `revuelto_corsa/prebuild`.
+- `KPR2`: yes. Kit has what is needed: `sd_polygon`, `sd_chevron`, `sd_polyline`, `sd_hex_segment` (shape.wgsl), `TickRing`, `SegmentedBar`, `Outline` (shape.rs), `Spring`, `Hysteresis`, `Strobe` (anim.rs), text with a synthetic `slant` (text.rs), `Pool` legibility (pool.rs), `LogoIndex`/`CarLogo`. **Gap:** a stroke-only glyph for the gear. `text.rs` reads glyph outlines with `ttf_parser`, so a stroked outline may be possible; the build thread must confirm it (this is the 8 to 10 px outline gap already in section 8).
+- `KPR3`: yes. Reuse `common/tach.rs` `TachArc` (`with_sweep`, `angle_at`, `draw_numerals`, limiter cue; the arc is circular, so a radius of about 1486 px and a sweep of about 41 degrees gives the Corsa arc), `TachBar` for the Y-arm cells (`with_segments`), `common/shift.rs` (`draw_pod`, `PodShape`, `LimiterCue`), `hero_gear.rs`, `speed.rs`, `signed_bar.rs`, `gball.rs`, `tyre_slip.rs`, `label.rs` (`logo_zone`), `housing.rs`. Not reused: `needle_dial.rs` (no needle), `bezel.rs` (frameless).
+- `KPR4`: yes for the plan. Hero library `tools/asset-forge/src/hero/` (`part.rs`, `mat.rs`, `geom.rs`) for the pod and the slanted cell caps; `recipes/revuelto_corsa.rs` exists. The honeycomb mask is a computed surface, not a Blender job; `Surf` in `prebuild/` has no hex pattern yet (library gap, section 8).
+- `KPR5`: yes with one departure to justify: the honeycomb ground (no kit primitive), best drawn as a procedural SDF (hex grid in one fragment pass, about 40 lines of WGSL in `shape.wgsl` style) and not a 4096 texture, so it can be clipped to the chamfered display edge and lit per cell.
+- Findings: none duplicated. Do not reuse `forged_carbon_marble` (Valkyrie).
+
+### 11.6 Three directions, and the proposed zone table
+
+**A. "Corsa Letterbox" (recommended).** The real Corsa screen's job: a wide display under a hood, where the rev arc is the single biggest shape and the gear is an outline you can read at 150 ms. The arc crosses the top (chord 1,051, about 73 percent of 1,440), the Y of the brief is drawn as two arms below the arc that point at the gear (the shift strip, our idea, labelled so), and the honeycomb sits behind everything once, clipped to the chamfered display shape. Colour is red on black with white ink; red is the limit and the live marker only. At thumbnail size it reads as one wide arc over one outlined slanted number, which no round-dial sibling does.
+
+**B. "Cell Tach".** The rev display is the honeycomb itself: the cells along the arc's band light as rpm rises, so rpm is a field of hexagons and not a stroke. It is the most original idea, and the real hexagon is used as an instrument, not wallpaper. Risk: a row of lit hexagons reads less exactly than a hairline arc, so it needs a lit marker at exact rpm and the blur gate. Ranked second: it can be a mode of A (the arc track drawn as one row of cells), not a separate dash.
+
+**C. "Four faces".** One dash, the four real faces: Corsa (the arc), and Strada, Sport and Città (the round dial with the bracket frame lines, a small "A" or bolt mark, cyan, white or red). The arc and the dial morph into each other over 400 ms when the OSD look changes. Ranked third: only Corsa and Strada would be built and the other two are colour roles; nothing switches by itself because the mode is not in the telemetry.
+
+**Recommendation: A, with B's cell row as the arc's track and C's Strada as the second look (as the brief already has it).** One question for the board: whether the hexagon pod (the brief's one full-size hexagon) stays; the real gear has no pod, and the honeycomb already carries the hexagon, so it is shown below as optional.
+
+**Proposed zones** (local 4K px from the anchor; x -720 to 720, y -320 to +240). All Computed from the real proportions in 11.3 and section 4, or marked as our own choice.
+
+| Zone | Part | Rank | Size and position | Note |
+|---|---|---|---|---|
+| Z0 | Honeycomb ground, clipped to a chamfered letterbox | ground | full 1,440 x 560, cell pitch about 48 px (section 8), wall 3 px, brighter at the wings | one pass, low alpha ink so a bright palette cannot light it |
+| Z1 | Outlined gear, Saira Condensed 800 or the family's squared face, slanted about 12 degrees | 1 | centre (0, -40), cap 200 px (about 36 percent of 560), stroke 10 px | mode mark: "A" (small, upper right) when auto is shown |
+| Z2 | Rev arc: track, ticks, numerals 0 to 10 | 3 | chord 1,051, sagitta 96 (Computed: 0.091 x 1,051), apex (0, -285), ends (+-525, -189); radius 1,486 (Computed: c squared over 8s, plus s over 2); numerals 44 px, large 5 to 10, small 0 to 4 | red sector from the shift rpm to the cut, steady; lit marker at exact rpm |
+| Z3 | Lit top edge | 3 | hairline 4 px along the arc's outer side, red, with a V-notch at each end | the real Corsa edge; the notch is our reading |
+| Z4 | Shift strip, two Y arms of 6 cells each | 1 (as the brief) | arms from (+-330, -120) down to a crown at (0, +70), cell 56 x 34 px, slanted, fill outside-in; stem 20 px, (0, +70) to (0, +92) | min cell width 30 px; gear sits inside the V (about 90 px clear on each side) |
+| Z5 | Speed, tabular, Saira Condensed 600 | 2 | centre (0, +140), cap 100, width about 260 for 3 digits; unit label 28 px under it | at rest the real one is small and grey |
+| Z6 | Right wing: power value and bar | 4 | box x +320 to +620, y -65 to +125, value cap 56 | 4-digit fit: "1015" at cap 56 (font about 80) is about 160 px plus "hp" 40 = 200 px, in 300 (Computed with 0.5 em per digit; check with the real font) |
+| Z7 | Left wing: throttle, brake, G dot | 4 | box x -620 to -320, y -65 to +125 | G dot in a 120 px ring |
+| Z8 | Outer bars (the real full-height bars at the sides) | 4 | x +-692, y -150 to +110, 16 px wide, slightly curved | left throttle, right brake (our reading of the real battery and fuel bars) |
+| Z9 | Corner strips (tyre temperature) | 5 | top corners, slanted 17 degrees, (+-600, -215), 120 x 12 px, four steps plus a count | replaces the real coolant and oil strips |
+| Z10 | Mode plate: CORSA (or STRADA) with the bull | 5 | (0, +215), 140 x 26 px | one half-dial in the real car; flat here |
+| Z11 | Brand logo zone | 5 | (+230, +215), 70 x 28 px, right of the mode plate | shows the car's brand or the driver's name (OSD rule) |
+| Z12 (optional) | Hexagon pod, forged chips | 1 | flat-top hexagon 300 x 260 at (0, -40), rim 6 px, lit at the shift point | the Phase 6 asset; behind Z1 only |
+
+Distances to check on the board: the arc's inner edge at the apex is about -241; the gear top is -140; the pod top -170 stays below it. The wings' inner edges (+-320) clear the arm starts (+-330) only because the arms are above y -65 there; the board must check this.
+
+### 11.7 What the build thread can skip, and what is still open
+
+**Skip (already settled):**
+- Re-checking the real screens: the four mode screens, their colours and the Corsa arc proportion are settled (sections 1, 4, 9 and 11.1 to 11.3).
+- Whether the hexagon is in the display (yes, the honeycomb ground) and whether the drive-mode rotor is red (yes).
+- Finding more lit photos: only the five renders exist from here; no further search will pay off before a video or an owner photo of a switched-on production car turns up.
+- The reuse inventory, the five-golden notes, the zone list, the rev-arc maths and the 4-digit power check (11.4 to 11.6).
+- The telemetry replacements in section 5 (battery, e-axle, rotors, coolant): decided; start from there.
+
+**Still open (and why):**
+1. How the screen moves on a mode change, and its start-up and limiter behaviour: no video could be opened from here.
+2. Real shift lights: none seen in any photo or review; treat as none.
+3. The display's real panel size (1920 x 720 is our computed guess from the aspect).
+4. The exact typeface: Lamborghini names none; use the squared face (Michroma or the family's) after a type test on the board.
+5. A stroke-only gear glyph in the kit (11.5, `KPR2`): the build thread tests it first, because it is the first thing the real screen is recognised by.
+6. A mock ruling for the board: keep the hexagon pod or not (11.6, Z12).
+7. Hex values in 11.3 are by eye; pick them from the render in a pixel tool before the palette is fixed.
+
+### 11.9 Citation check (2026-12-08)
+
+Every Cited row of 11.1 was opened again on 2026-12-08. Photos 01 to 05 are images on the motor1 CDN and are judged by looking, not by page text, so they stay as photo evidence.
+
+Confirmed by the page (5 rows): the AutoGuide row ("switches between drive modes with flair", "never saved my preferred dial setup, always defaulting to the same one on startup"); the 9,500 rpm cut (GTspirit, The Drive); the 874, 894 and 1,000 hp steps (motor1); the Y lights and Y console (nationthailand press text); the Wikimedia photo 10 file page (exists, CC BY-SA 4.0).
+
+Corrections:
+- "Photos show the real car" row: motor1 captions contain none of the clock, temperature, odometer or 260 km/h values and do not say "render"; relabelled Our reading from the images.
+- 9,500 rpm row: "redline rises as the engine warms up" is not on GTspirit or The Drive and the Edmunds page gives 403; relabelled unconfirmed. The 9,500 cut itself now cites GTspirit and The Drive.
+- Lamborghini HMI page row: the page holds only the site's front page, so it is not a citation; relabelled.
+- Engine and power row: motor1 does not mention 9,500 rpm; the claim is split between motor1 (hp steps) and GTspirit / The Drive (rpm). Also notes City at 180 hp.
+- Y console row: designboom does not mention a Y console; the citation now points to the nationthailand press text.
+- Letterbox row: photo 10's page has only the caption "Lamborghini Revuelto", so the shape is Our reading of the photo.
+- SOURCES.md: sha256 added for photos 01 to 08; photos 09 to 11 already matched.

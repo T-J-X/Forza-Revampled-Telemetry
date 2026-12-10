@@ -26,17 +26,17 @@ Post the introduction with `DASH AmgMbuxTrackPace` as its first line, the task, 
 ### 2. Step 1: read the shared AMG notes
 Read "Shared AMG MBUX notes" in `amg_mbux_superscreen/RESEARCH.md` and its handover, and the Supersport note on its branch, before searching.
 - Done when: RESEARCH.md says which shared rules it follows and where it departs.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: RESEARCH.md line 7 and 'Deliberate changes' name the shared AMG rules it follows and where it departs; 11.6 sibling check against Supersport)
 
 ### 3. Step 1: grab the frames
 Grab F1 to F11 (RESEARCH.md section 2.1) and save them to `D:\FH6\dashes\amg_mbux_track_pace\references\` with their sources. From them, measure the three parts' boxes, the G-meter form and its red maxima, the lap, delta and sector layout, the map's style and orientation, whether a rev band or speed figure is shown, the upshift bar in manual, the typeface and the colourway.
 - Done when: the feature inventory in RESEARCH.md is filled from frames, each feature with its frame.
-- Done: no
+- Done: no (partly: 13 reference files on D: and 11.3 reads them, but the feature inventory still says it waits for frames and 11.7 lists the red delta box, upshift bar, hood view and map as not found)
 
 ### 4. Step 1: settle the open questions
 Decide, with reasons in RESEARCH.md: font (Barlow Semi Condensed per the shared notes, against F1); gear size; whether the rev band stays (only if F1 or F6 shows it); colourway (DESIGN_BAR §2 makes red this dash's default accent; RESEARCH.md deliberate change 4 limits red to where the real menu uses it: reconcile the two and keep DESIGN_BAR); map heading-up or north-up; sectors (three equal thirds recommended); a manual "mark start" key for free roam; the line and brake coach bars only if check C shows data. Add the five-golden notes, the sibling check against the four other AMG dashes and DGM10 sources.
 - Done when: each of RESEARCH.md section 9 items 1 to 9 has a recorded choice and the colour conflict is resolved in favour of DESIGN_BAR.
-- Done: no
+- Done: no (partly: 11.6 settles gear, rev band, colour, sectors and the colour conflict (red default), but section 9 items 1 to 9 have no recorded choice each (map orientation, mark-start key, coach bars) and 11.7 still lists open points)
 
 ### 5. Step 1: verify the undecoded fields
 Check world position (Y-up), the lap fields, `distance_traveled` and the coach fields in the real game (check C), or plan their fallbacks: the self-closing trail lap, ∫ speed dt.
@@ -46,12 +46,12 @@ Check world position (Y-up), the lap fields, `distance_traveled` and the coach f
 ### 6. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: `gball`, `hero_gear`, `speed`, `shift`, `signed_bar`, `label`, `housing.rs`, `scrim::Wash`, `Hysteresis`, `antiglare_matte_grain`. Send the wash hook request to the coordinator.
 - Done when: the inventory is in RESEARCH.md and the hook request is sent.
-- Done: no
+- Done: no (partly: inventory is in RESEARCH.md 11.5, but the wash hook request is listed as open for the coordinator, not sent)
 
 ### 7. Step 2: Penpot board
 On page `07 · AmgMbuxTrackPace`, draw both views at 3840 × 2160 with their guides: the G-meter, the centre part (gear, `M`, speed, upshift bar), the telemetry part (map, lap, last, best, delta), detached on OLED black under the red default palette, in four states per view, plus the delta swing ahead and behind and the `TRAIL` state as motion notes. Put at least one replacement per dropped part on the board. Check the envelopes (AHP11). Write the page and board IDs into README.md; add the `Geom` tables to `mod.rs`. Export to `D:\FH6\dashes\amg_mbux_track_pace\boards\`.
 - Done when: the board has four states per view, the IDs are in README.md, and the exports are on D:.
-- Done: no
+- Done: yes (2026-12-08, orch-supercar: README.md Penpot board section: page 07 id and 8 shape ids (4 cockpit, 4 hood) plus blue swap; exports in D:\FH6\dashes\amg_mbux_track_pace\boards\v1\)
 
 ### 8. Steps 3 and 4: ComfyUI and Blender
 Make the dark panel material (ComfyUI, or computed halftone if F1 shows one) and the G-meter ring and lens (Blender, three light azimuths) through asset-forge on the cloud lane. Vet at 1:1, give each a row in the folder `ASSETS.md`, and put the masters in `D:\FH6\dashes\amg_mbux_track_pace\masters\`.

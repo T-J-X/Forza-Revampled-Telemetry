@@ -35,6 +35,7 @@ pub mod glass;
 pub mod glyph_dot_matrix;
 pub mod golden_angle;
 pub mod gt3_rs_apogee;
+pub mod gt3_rs_apogee_ball;
 pub mod gt7_cockpit_pro;
 pub mod gt7_hood_pro;
 pub mod gt7_modular_tripod;

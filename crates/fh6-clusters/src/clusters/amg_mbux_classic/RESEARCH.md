@@ -212,3 +212,189 @@ Reviews and photos: [AOL / Car and Driver, GT 63 Pro interior (R1)](https://www.
 Videos (for frames, not opened): listed in 2.1.
 
 Repo and leads: `/mnt/project-files/dash-research/amg-display-styles.json` (items 1, 4, 6, 13, 17); Superscreen, Supersport and TrackPace notes; PREBUILD.md and `kits.rs` on `claude/project-thread-ib67x9`; Supersport Drive `references/sources.md`; `data/design_tokens.json` (`needle` spring); `docs/design/TOKENS.md` (limiter strobe, zones).
+
+## 11. Step 1 check (orch-supercar, 2026-12-01, completed 2026-12-08)
+
+Step 1 (R&D) for this dash, done ahead of the build thread: a first pass on 2026-12-01 and the completing pass on 2026-12-08 (this text). Reference photos and `SOURCES.md` (URL, page, licence note and sha256 per file) are on the external drive, `D:\FH6\dashes\amg_mbux_classic\research\references\`. File numbers below (P01 to P12) are the photo files `01_...` to `12_...` there. Labels as in this note: **Cited** (link, read 2026-12-08 unless the row says otherwise), **Computed** (inputs shown), **Our reading**. Two sibling goldens from `origin/main` (2026-12-08) are saved beside the note for the comparison: `D:\FH6\dashes\amg_mbux_classic\research\sibling_supersport_02_mid_cruise.png` and `sibling_superscreen_02_mid_cruise.png`.
+
+What changed on 2026-12-08, in short: (1) the manual puts the colour list on the Understated menu, not on Classic; (2) a new photo (P12) shows the same Classic with a pink dusk sky and the scale numerals mostly not drawn at standstill; (3) the gear strip `3 4 5` is only in Mercedes's carousel art, no live frame shows it, and Supersport now owns the rolling strip, so Classic shows one large gear (11.6, E); (4) `common::tach::TachArc::with_sweep` takes a 260° sweep, so the "NeedleDial does not fit" finding stands but a tach widget that does fit exists; (5) the red rim marks are most likely speed-limit or overspeed reminders, which the game cannot send.
+
+### 11.1 Facts re-checked
+
+| Fact | Old status | New status | Source |
+|---|---|---|---|
+| "The proven display with two tubes and changing content between them"; "a familiar display environment"; seven colour schemes with ambient lighting | Cited 2026-12-01 | **Cited**, holds (re-read 2026-12-08: all three phrases are on the page) | [Brand Spur, W206 release](https://brandspurng.com/2021/02/24/the-new-mercedes-benz-c-class-saloon-and-estate-this-is-how-inspiring-the-comfort-zone-can-be/) |
+| Colour schemes apply to Classic (1.17, F7) | unconfirmed | **Changed.** The CLE 53 supplement's only colour list is under "Changing color settings on the Understated menu" ("To call up the color list: press the Touch Control" on that menu, with the ambient lighting following the choice). The Classic section has no colour setting. Classic's needle is magenta-red in every photo (P01 to P12). The sky does change: blue on P05, pink dusk on P12 (same car, same `S+`, about the same hour), so the sky is a themed backdrop (time of day or ambient setting), **Our reading**. Needle hue crimson (P01) versus magenta (P02 to P12) is still **open** (white balance or a setting) | CLE 53 supplement p. 25 ([MBUSA PDF](https://mbusa.com/content/dam/mb-nafta/us/owners/manuals/2024/2024-owners-manuals/MY24_AMG%20CLE%20Coupe%20Owners%20Manual.pdf), text read); P05, P12 |
+| Manual legend (1.1): 1 Speedometer, 2 Tachometer, 3 Gear display, 4 State of charge of the 48 V battery, 5 Outside temperature, 6 Center display content, 7 Time, 8 Fuel level and filler-flap location | Cited, not re-read | **Cited**, holds (eight items, combustion mild hybrid). Item 3 is the *gear display*: on every live photo it is the `R N D P` stack with the engaged letter large (P01, P02, P05, P12), not a strip | CLE 53 supplement p. 24, text read 2026-12-08 |
+| Centre contents (1.2): trip and total distance, From Start and From Reset, ECO display, consumption, ATTENTION ASSIST, audio, navigation, temperatures (transmission oil, engine oil, coolant), set-up (drive, AMG DYNAMICS, suspension, sound), engine data (current power output and current torque) | Cited | **Cited**, holds, chosen by swiping up or down on the left Touch Control. Photos of the same C 63 S E add a vehicle-and-tyre page and a message-memory page (seen in the review gallery, not saved) | CLE 53 supplement p. 24 to 26 |
+| "The Classic menu shows the driver display separated into speedometer and tachometer. The area in between can be filled with various types of information." | Cited | **Cited**, holds. The heading reads "Classic or Understated menus (Mercedes-AMG vehicles)" | CLE 53 supplement p. 23 |
+| The fuel is cut at the red mark on the rev counter | Cited | **Our reading** (relabelled 2026-12-08). The supplement says only that in manual mode "the fuel supply is interrupted in order to prevent the engine from overrevving" at the engine's limiting speed, and tells the driver to shift up before the red area; it does not say the cut happens at the red mark, and nothing is Classic-specific | CLE 53 supplement, Manual shifting (Driving and parking, p. 12 to 13, not p. 5; text read 2026-12-08) and the online manual in 1.8 |
+| Classic has the "more easily readable trad rev counter and larger gear indicator" (1.16) | Cited | **Cited**, holds, re-read 2026-12-08 | [evo, C 63 S E](https://www.evo.co.uk/mercedes/c63/205529/mercedes-amg-c63-s-e-performance-2024-review-affalterbachs-bmw-m3-rival-misses) |
+| The tacho "swings down from the 12-O'Clock vertical position" (plug-in hybrid) | Cited 2026-12-01 | **Cited**, holds, re-read 2026-12-08 ("Classic is always, er, classic, with clear dials and a new tacho that swings down from the 12-O'Clock vertical position") | [Driven Car Guide, C 63 S E](https://www.drivencarguide.co.nz/reviews/brute-fource-2024-mercedes-amg-c63-s-e-performance-sedan-review/) |
+| SL 63: eight menus; Classic "speed and fuel on the left", "rpm and oil temp on the right" (1.4) | Cited | **Cited**, holds (read 2026-12-01) | [DriveLife, SL 63](https://www.drivelife.co.nz/2024/04/2023-mercedes-amg-sl63-4matic-car-review/) |
+| Both dials have "a red digitized needle" (1.3) | Cited (AutoGuide) | AutoGuide page was 404 on 2026-12-01, not retried. Holds on every photo: **Our reading** from P01 to P12 | AutoGuide URL in 1.3 |
+| GT 63 Pro 603 hp, 627 lb ft (1.14) | Cited (hp) | hothardware returns 403 on 2026-12-08, so **not re-confirmed**. A search summary gives 577 hp for the plain GT 63 (Hagerty), which is a different trim. 627 lb ft **still unconfirmed**. Only the printed ladder caps on P01 show 603 and 627. Tests must not assert them | P01; [Hagerty first drive](https://www.hagerty.com/media/?p=352459) (search summary only) |
+| Where the gear sits in Classic (F4) | 2026-12-01: "resolved from art", strip `3 4 5` in the tach gap | **Narrowed.** The strip is only in the carousel's preview tile (P03, P04), Mercedes's own art of Classic while driving. In all live Classic photos the gear is the `R N D P` stack (automatic cars, parked). No live frame shows a manual gear in Classic, so whether the live display draws the strip is **open**. Decision in 11.6 (E) | P01, P02, P05, P12; P03, P04 |
+| The light needle leaves a lit sector (1.9, 7) | brief: 200 ms afterglow | **Changed** (2026-12-01) and holds: a steady sector from 0 to the needle, present at idle, absent with the engine off (P01) | P02, P03, P05, P06, P08 |
+| Second-generation needle has no hub | R1 | Holds on P02, P03, P05, P06, P08, P12; the earlier generation has hub caps or lenses (P09 to P11) | P02, P12, P09 to P11 |
+| Faces are translucent over a full-width backdrop | Our reading | Holds, and P12 shows it best: the sky, glow and ridge run through both tubes under a light darkening tint | P02, P05, P12 |
+| Scale numerals are neutral white (R1's warm cast is its white balance) | Our reading | Holds | P02, P05 |
+| All scale numerals are always drawn | assumed | **Changed.** On P12 (C 63 S E, `READY`, parked, clock 06:43) the speedometer shows only `0`, `30` and `330` and the tach only `0 1 2 3`; P05 (same car, a minute or two later) shows the full scale. **Our reading:** the numerals reveal from zero, either as the start-up animation or washed out against the bright sky. **Open** (F6) | P12, P05 |
+| km/h scale end (F9) | resolved 2026-12-01 | **Holds:** it follows the car: linear by 30 to 330 on the C 63 S E (P05, P06, P12), two-slope on the CLE 53 (0 to 120 by 20, then 160 to 280 by 40, P02), mph linear by 20 to 220 (P01) | P01, P02, P05, P12 |
+| Sweep about 260° (1.6) | Computed | **Holds** (CLE 53 speedometer 0 at -132.5°, 280 at +132.5°, ±3°). The C 63 S E's tach is a different shape: 0 at 12 o'clock, a half-dial (P12) | P02, P12 |
+| Ring diameter and centre spacing (1.5) | Computed | **Holds** (spacing over diameter 1.95 on P01, 1.93 on P02) | Computed |
+| Red area 7 to 8 (1.8) | R1 | **Holds** on AMG cars (P01, P02, P05); the non-AMG car paints 7 and 8 red (P08) | P01, P02, P05, P08 |
+| Small gauge in the rev counter's gap (1.11) | coolant C-H | **Varies by drivetrain:** coolant C-H (GT 63), POWER/CHARGE (CLE 53, P02), battery 0-100% (C 63 S E, P05, P12). The fuel arc under the speedometer is on every car | P01, P02, P05, P12 |
+| Drive-program box colour | teal `C` | **Holds:** teal or blue `C` (P01), red `S+` (P02, P05, P12) | P01, P02, P05, P12 |
+| Top centre (1.13) | speed between hairlines | Holds. In km/h markets a round speed-limit sign and assistance icons flank the speed (P02, P05, P12) | P02, P05, P12 |
+| The two red marks on the speedometer rim (F10) | unconfirmed | **Still not confirmed by a page we could open** (the owner threads return 403). Search summaries read 2026-12-08 say owners disagree: speed-limit reminders for the country (35 and 55 named on a GLE, a 2023 reply), an overspeed warning line, or a set-speed pointer (blue or green by trim). **Our reading:** they are speed-limit reminders from the car's camera and map data, which the game cannot send. Drop them; the gear run-out tick takes the red-mark job | [mbworld GLE thread](https://mbworld.org/forums/gle-class-v167/878598-can-anyone-tell-me-wat-purpose-these-red-dots-serve.html) (search summary, page not opened); P01, P02, P05, P06 |
+| The earlier generation, for contrast | P09 to P11 | Holds (hub caps, an inner well, cyan rim glow) | P09 to P11 |
+| Typeface | not named | **Still not named.** The Superscreen note says Mercedes's corporate type is not freely licensed; Barlow Semi Condensed with a 0.10 slant is what the merged siblings use | Superscreen note on `origin/main` |
+| Newer sources | | None found. The MY25 AMG GT Coupe manual did not come up in search; the MY24 CLE 53 and C Sedan supplements are the Classic text. The SL press page (P07) is from the 2022 reveal | WebSearch 2026-12-08 |
+
+### 11.2 Reference photos
+
+All in `D:\FH6\dashes\amg_mbux_classic\research\references\`; URLs, pages, licence notes and sha256 in `SOURCES.md` there. Third-party photos, study only, never committed, shipped or traced.
+
+| File | What it shows |
+|---|---|
+| `01_gt63pro_c192_classic_engine_data_parked_mph.jpg` | R1: GT 63 Pro, Classic, Engine Data, parked, mph |
+| `02_cle53_c236_classic_trip_idle_kmh.jpg` | CLE 53, Classic, idling with the lit sector, two-slope km/h scale; the best square-on lit frame |
+| `03_cle53_c236_style_carousel_classic_preview_gear_strip.jpg` | CLE 53 carousel; the Classic preview tile shows `3 4 5` and both lit sectors |
+| `04_sl63_r232_style_carousel_classic_preview_mph.jpg` | SL 63 carousel, the same preview art |
+| `05_c63se_w206_classic_trip_halfdial_tach_kmh.jpg` | C 63 S E, Classic, half-dial tach, horizon and grid floor |
+| `06_c63se_w206_classic_consumption_centre_kmh.jpg` | C 63 S E, Classic, Consumption content, lit sector close up |
+| `07_sl63_r232_press_classic_kmh_partial.jpg` | SL press interior, Classic speedometer in part |
+| `08_w206_non_amg_classic_owner_video_mph_running.jpg` | non-AMG Classic, engine running (video thumbnail) |
+| `09_gen1_gt63se_x290_classic_kmh_hub_needles.jpg` | lineage: earlier dials with hub caps and cyan rims |
+| `10_gen1_e63s_w213_round_dials_yellow_kmh.jpg` | lineage: earlier black and yellow round dials |
+| `11_gen1_glb_x247_classic_owner_video_lowres.jpg` | lineage: first-generation MBUX round dials, low resolution |
+| `12_c63se_w206_classic_dusk_sky_scale_reveal_kmh.jpg` | **New 2026-12-08.** C 63 S E, Classic with a dusk sky and no centre readouts, scale numerals mostly not drawn, `READY` |
+| `99_sl63_r232_exterior_no_display.jpg` | exterior only, not a reference |
+
+Seven are lit and legible (01, 02, 05, 06, 09, 10, 12). **One image added on 2026-12-08.** No frame of Classic while driving, near the limiter, at a gear change, at start-up or at night was found (11.7). What was tried: the candidate videos' thumbnails (YouTube serves only a few fixed frames per video; the ones checked were a presenter, a car exterior, a car-show clip and an acceleration-timer overlay on a Supersport-style screen, none Classic); searches for owner videos and press galleries (they returned manuals, forum threads and review text, no frames); and the neighbouring images of the two review galleries already used (seven more photos viewed: Supersport, navigation, vehicle-info and carousel pages; only P12 is Classic).
+
+### 11.3 What the photos show
+
+Colours are estimated from the photos (P02 and P05 under neutral light unless named) and carry their white balance. **Our reading** unless marked Computed.
+
+- **Ground.** OLED black outside the screen art. The centre content's backdrop runs full width: on P02 and P05 a clear blue sky (about #1E4FD0 at the top to #7FC8FF at the horizon glow), a thin dark mountain ridge, and a floor of blue-violet soft dots (about #3A48E0 to #7A6BFF) with a fine perspective grid. On P12 the same backdrop is a violet-to-magenta dusk (about #2A1A5A at the top, #FF4FB0 to #FFF0F8 at the horizon glow) with dim stars and two ridge layers, and no floor dots (no centre content). No clouds in either.
+- **Tube face.** A dark tint (about #05070F at the centre to #0B1424 near the ring) over that backdrop, a soft inner rim light just inside the ring, and the radial hairline fan (about #8090A8 at low alpha) from each tick inward to about 0.55 r. The bottom gap has no hairlines. On P12 the face is nearly clear: the dusk shows through at full strength under a light darkening.
+- **Ring.** A thin near-white line (about #E6EAF4, faint lilac edge), about 0.6% of the ring diameter, brighter at the upper left and lower right. On P12 the ring is a bright white hairline, and the bottom arc with the small gauge is a thicker segmented band.
+- **Ticks.** Minor ticks short and thin; majors long and doubled at each numbered step on the speedometer above 120 and at each 1,000 on the rev counter.
+- **Needle.** A thin line of light from the ring to about the centre, white-hot where it meets the ring with a small star flare, then crimson-magenta (about #E8185A on P02 and P12; #E3242B on P01), fading toward the centre. No hub, no tail.
+- **Lit sector.** Red hairlines and a red ring from 0 to the needle, brightest at the ring and beside the needle. Present at idle (P02, about 850 rpm); on P12 the tach's fan lights from 0 to the needle at about 1,000 rpm over the dusk.
+- **Red area.** A thick red bar (about #E01E3C) on the inner side of the ticks from about 7.2 to 8, with red ticks, steady.
+- **Type.** Scale numerals medium-light, slanted about 10°, neutral white, set inside the ticks at about 0.735 to 0.77 r. Units in small slanted type (`km/h`, `x1000/min`). Digital speed at the top: large, light, slanted. Trip figures upright.
+- **Status row (P12).** Clock at the left, a green `READY` box and a blue `P` under the wordmark, outside temperature, the `S+` box. The AMG wordmark sits just under the speedometer's centre in P02 and between the dials' lower gaps in P12, so the logo zone's place follows the layout.
+- **Gear.** Preview art (P03): `3 4 5` in the rev counter's bottom gap, the engaged gear about 2.5 times the height of its neighbours, white. Live photos: the stack `R N D P` at the right of the status row (P02, P12), the engaged letter large and white.
+- **Geometry, Computed** from P02 (centres and numeral centres read by eye, ±3°). Speedometer numerals at -132.5°, -107.6°, -80.6°, -55°, -29.2°, -1.1°, +27.8°, +54.7°, +80.8°, +107.6°, +132.6° for 0, 20, 40, 60, 80, 100, 120, 160, 200, 240, 280: ten equal steps of about 26.5°. As a map: θ(v) = -132.5° + 26.5° · v / 20 for v ≤ 120, and θ(v) = 26.5° + 26.5° · (v - 120) / 40 above (100 km/h lands at 0°, 180 km/h at +66.3°). Centre spacing over ring diameter 1288 / 668 = 1.93 (R1: 1.95).
+- **Lineage (P09 to P11).** Hub cap, an inner well and cyan rim glow; dropped in the second generation.
+
+### 11.4 Five-golden inspection (2026-12-08)
+
+The `02_mid_cruise` goldens in `tests/golden/images/`, opened on 2026-12-08. One line each: what this dash takes, and what it must not copy.
+
+- `LiquidGlass`: take light that lives under a material (the needle and its sector glow from inside the tube); do not copy the glass lenses, the pill speed, the floating gear disc or the dashed strip on top.
+- `PorscheAnalog` (five black machined dials in a row, a hub on the centre tach, a dauphine needle, white numerals, the gear in a small ball): take tick discipline and a rim that catches light at one azimuth; do not copy a bezel, a hub, dial depth or the five-dial row. Two round dials are the one thing they share, so the separation is in 11.6 (E).
+- `BoschDdu`: take the strict figure grid for the status row and trip figures; do not copy the housing slab, the tile panels or the wedge under the gear.
+- `RetroCyber`: take one accent on black and the screen's own texture belonging on every lit surface (here the dotted floor); do not copy the cavity, segments or scanlines.
+- `Gt7HoodPro` (hood): take "dark until it matters" (the red area stays dim until the needle reaches it) and the single quiet line above the pod; do not copy the plinth or the flat bar.
+
+### 11.5 Reuse gate (KPR, pre-Penpot; re-run 2026-12-08 with the `kit-and-prebuild-reuse-gate` skill, on `origin/main`)
+
+- `KPR1`: yes. No prebuild for this dash: `git show origin/main:assets/clusters/amg_mbux_classic/prebuild/manifest.json` fails (the path does not exist on `origin/main`, fetched 2026-12-08); `PREBUILD.md` still says AmgMbuxTrackPace and AmgMbuxClassic "wait for their frame grabs"; `tools/asset-forge/src/recipes/amg_mbux_classic.rs` is the registered stub. The only AMG prebuild on `main` is Supersport's (`assets/clusters/amg_mbux_supersport/prebuild/`: `fire_jet_band`, `fire_jet_band_flow`, `flame_front_loop`, `fuse_line`, `fuse_sparks`, `horizon_haze`).
+- `KPR2`: yes. Kit: `Painter` shapes and `Gradient`s for ring, face, sector and needle; `shape::TickRing` for the scales; `ImagePaint` for a sky plate; `LayerOptions::bloom()` for needle tips and the lit sector; `Spring` with feed-forward for needles; `Hysteresis` for speed and figures; `Strobe` for the shift strip only; `logo::CarLogo` through `common::label::logo_zone`; `noise` (fbm) for the dusk's stars and the floor dots if computed; `perspective::Camera25` for the Engine Data ladders. No optical glass (the real display has none), no fluid, no mesh pass, no particles.
+- `KPR3`: yes. `housing::default_for` returns `Some(false)` for `AmgMbuxClassic` (`housing.rs`, lines 29 to 34). `common::needle_dial::NeedleDial` does **not** fit: `DialScale::new` fixes the sweep at 270° (line 255), the hub is `HubStyle::Cap` by default and its ghost needles are the LFA kind. **New since 2026-12-01:** `common::tach::TachArc::with_sweep(start, sweep)` takes any sweep (260° here), has `angle_at`, `tip` and `draw_numerals`, and takes a `LimiterCue`: use it for the rev counter and as the model for the speedometer, with the two-slope map in the dash's own `geom.rs`. Also usable: `common::shift` (`draw_strip`, `LimiterCue`) for the 12-cell bar; `common::hero_gear::HeroGear` for the gear (one numeral, no strip); `common::speed::TabularSpeed`; `common::label::{logo_zone, micro_label, metric}`; `common::VirtualLight` for the ring's highlight azimuth; `common::gball::GBall` for a G page; `common::type_sets::TypeSet::of(Category::Supercar)` (Inter Tight, Archivo Narrow, Saira, Manrope, Michroma) as fallback faces; `review::sequence_frame` for the motion check. **Supersport's rolling gear strip is not reusable code:** it is in that dash's own `mod.rs` (about lines 53, 619 and 1745 to 1760, plain timers), not in `common/`. Classic does not draw it (11.6, E), so nothing is duplicated.
+- `KPR4`: NOT ASSESSED (no recipe yet). Candidates: Supersport's `horizon_haze` for the horizon glow only if it survives a 1:1 look (that thread kept it and rejected `fuse_line` and `flame_front_loop` at 1:1: do not use those two); `hero/` is not needed (no hardware). The Superscreen `sky.png` must not be reused (its clouds are Superscreen's alone, DESIGN_BAR section 2; Classic's sky has none). `assets/glass/blue_noise_128.png` for dithering the dark faces.
+- `KPR5`: departures to justify at build time: the 260° and two-slope scales (built on `TachArc::with_sweep`), the lit sector and the translucent face over a shared backdrop are not in `common/`. Write them in `HANDOVER.md`.
+- `KPR8`, `KPR9`: NOT ASSESSED: no texture exists. If the sky or floor dots become a computed or ComfyUI plate, inspect it at 1:1 for tiling and fringes, and keep SDXL prompts to the raw material (a dusk gradient and a ridge silhouette), never the words dial or gauge.
+- Finding: the ring, scale numerals and sky are static. DESIGN_BAR section 4 caps unchanged pixels at 0.20 relative luminance, while the real ring is near white and the real horizon glow is bright. The board must set the resting ring, numerals and sky at or under that cap and let the lit sector, the speed and the load lift them (11.6, F).
+
+### 11.6 Direction, gear decision, sibling separation and proposed zones
+
+#### E. How Classic shows the gear
+
+- **Decision: one large numeral, no rolling strip.** The gear is one numeral in the centre column under the speed, cap 150, with the `M` tag, moved by `HeroGear` (the house gear motion); the real `R N M` letter stack stays at the lower right with the engaged letter large.
+- Reasons. (1) The real strip is only in the carousel preview art (P03, P04); the live photos show the stack, so the strip is unproven as a live element. (2) `AmgMbuxSupersport` is merged with a rolling three-gear strip as its signature (its RESEARCH.md and `mod.rs` on `origin/main`), and `AmgMbuxTrackPace` gave the strip up for the same reason (its 11.6). Two dashes with the same moving part blur at thumbnail size. (3) evo's "larger gear indicator" is met by a bigger numeral. (4) A numeral in the tach's gap would sit on the small gauge, which the real layout keeps (boost in our case).
+- Log it as a deliberate change in the handover: the real Classic's strip is given up so the dash and Supersport stay apart.
+
+#### What makes the two dials unmistakable
+
+Our reading, from the goldens opened on 2026-12-08, judged at thumbnail size:
+- **Against `PorscheAnalog`** (five black machined dials in a row, a centre tach with a hub and a dauphine needle, white numerals, an orange needle): Classic has two equal dials at the far edges, a thin white ring with nothing for a bezel, no hub and no needle shaft, and a centre that is open sky with a bright horizon band running behind both rings. The needle is a red hairline that paints red hairlines, not a pointer over a black face. Silhouette: two thin white circles far apart with a coloured band between, against five fat dark discs touching.
+- **Against `AmgMbuxSuperscreen`** (two heavy red crescents hugging a centre circle with a cloud sky, a G target left and a gauge right): Classic's red is thin lines inside two complete white rings, not heavy crescents; the rings are full circles at the edges, not arcs around a centre; the centre holds a gear, not a round window with clouds; the sky runs behind the whole width, rings included.
+- **Against `AmgMbuxSupersport`** (a blue tunnel with fire walls, a rolling gear strip, torque and power arcs at the edges): no tunnel, no halftone, no strip, no arcs; two round scales.
+- **Against `AmgMbuxTrackPace`** (not built): flat panels around a ribbon; Classic has no panels.
+- The check at the direction check is the `visual-review sheet` of 02_mid_cruise beside Superscreen, Supersport and PorscheAnalog, with the CATALOG yes or no line ("at thumbnail size the dash cannot be mistaken for a sibling").
+
+#### F. Direction
+
+**Confirmed: "Lit Sector".** Faithful second-generation tubes with no hub and no bezel hardware; rpm and speed read as a glowing red sector from zero to the needle (the real behaviour) over one shared full-width horizon, with the gear as one large numeral between the dials. The other two directions of 2026-12-01 stand: (2) the two-slope street scale, folded into 1 as its scale rule, and (3) Engine Data horizon, an OSD centre content, not the default.
+
+Revisions made on 2026-12-08:
+- **Gear:** one large numeral (E), not the strip.
+- **The sky at rest is dim and rises with the data.** The real horizon is bright; DESIGN_BAR section 4 caps static pixels at 0.20. At rest the sky is held under the cap (about #0B1E5A to #2E5FA0, roughly 0.12 relative luminance, an estimate to be measured on the board render) and its glow lifts with speed and load, so the brightest pixels are live.
+- **Scale numerals lit near the needle and dim elsewhere** (at the static cap). This agrees with P12's partial scale and costs no readability, since the needle sits on the number it points to.
+- **Upshift bar (catalog brief):** the real Classic shows no bar in any photo; the only shift cue we can cite is the red area and the fuel cut. Keep the 12-cell bar as the catalog states (steady below the limiter, the only strobe) and flag it for the board as "keep or drop"; if kept it sits above the dials' crowns, clear of the tubes.
+- **Colour (red is the default accent, DESIGN_BAR section 2).** `primary` (red): the two needles, their ring halo, the lit sector, the red area, the run-out tick. `secondary`: the sky, the face tint and the hairline fan (cool blue-violet, as the real backdrop). Text role (neutral white): rings, numerals, speed, gear. `go`: the drivetrain box and the ECO ball when it rolls forward under load. `warning`: the `PARK` lamp, reverse `R`, the fuel reserve tick and the bar's limiter cells (each also carries a word or a shape, so colour is never the only cue). `primary_text`: the `M` tag. Under a non-red palette the needles and sector follow `primary` and the sky follows `secondary`.
+
+#### Proposed zone table (for the board; not final until the Penpot board)
+
+Local 4K px from the anchor, x right, y down, so absolute = anchor + local. **Cockpit view:** envelope 1440 x 560 from (1200, 1515), anchor (1920, 1835): local x -720..+720, y -320..+240. Sizes are width x height; "cap" is cap height; digit width 0.6 em, em = cap / 0.72. **Computed** from the real proportions (11.1: ring diameter about 0.325 of the glass width, centre spacing about 0.63) scaled to the 1440 envelope (x 1.02): ring Ø468 at x ±455. Dial centre y -40 (the envelope's middle line), so the rings fill y -274..+194 and x ±221..±689.
+
+| Part | Rank | Position (centre, local) | Size | Notes |
+|---|---|---|---|---|
+| Gear numeral + `M` tag | 1 | (0, -80); `M` at (+95, -150) | cap 150 (y -155..-5); `M` cap 30 | One numeral, `HeroGear`; the brightest thing on screen; `R` in `warning`, `N` dim |
+| Digital speed, unit under it | 2 | (0, -243); unit at (0, -185) | cap 84, 3 digits 210 px wide (limit 442); unit cap 20 | Light, slanted, as the real top-centre speed; hairlines x ±(65..205) at y -185 either side of the unit; TOKENS Z2 minimum cap 84 met |
+| Upshift bar, 12 cells | 1 (cue) | (0, -308) | 560 x 18 | Outside-in; the only strobe; keep-or-drop on the board; at x ±280 the ring tops are at y -215, so it clears the tubes by about 80 px |
+| Speedometer dial (left) | 3 | (-455, -40) | Ø468; ring 3 px, minor ticks 10, major 18 (doubled above 120) | 260° sweep, two-slope map from 11.3; numerals at r 172, cap 24 |
+| Rev counter (right) | 3 | (+455, -40) | Ø468 | 260° sweep, 0 at -130°; red area r 198..222 from `max_rpm` to the end; numerals at r 172 |
+| Light needles + lit sector | 3 | on both dials | needle 3 px at the ring, white-hot core, bloom; sector hairlines and ring lit 0 to tip | Ring halo ±15° (25° in the red area); no hub |
+| Scale numerals | 4 | r 172 on each dial | cap 24; 3 digits 61 px wide against 79.6 px between neighbours (26.5° at r 172) | At r 172 a 3-digit numeral reaches r 203 at 3 and 9 o'clock, 5 px inside the major ticks (r 208) |
+| Fuel arc and trip readout | 5 | arc along the speedometer ring's bottom (y +110..+194); `TRIP 123.4 km` at (-455, +150) | cap 22, about 221 px wide against 273 available at that height | Replaces range; reserve tick at 0.1 in `warning` |
+| Boost arc and value | 5 | arc along the rev counter's bottom; `BOOST 1.4 bar` at (+455, +150) | cap 22, about 221 px | Replaces coolant, -1 to 2 bar |
+| Logo zone | 5 | (-455, +50) | wordmark 140 x 30 or crest 56 | The real wordmark sits about 0.19 diameter (89 px) below the dial centre and about 0.30 diameter (140 px) wide; shows the car's brand or the custom name |
+| Centre content (OSD choice; Engine Data, ECO ball, G page, car page) | 4 | (0, +80) | 360 x 135 (y +15..+150) | Title cap 18 at y +25; the ladders as the real perspective bars |
+| Power and torque values (4-digit) | 4 | y +125; torque centre x -90, power centre x +95 | cap 30: `1,100 lb ft` is 4 digits 101 + comma 13 + unit 69 = about 183 px, `1,020 hp` about 141 px, gap 24: total about 348 of 360 | A 4-digit power fits; if the user's font is wider, stack the two values |
+| Clock or race time | 5 | (-150, +218) | cap 26 | PC clock or event time, labelled |
+| `PARK` lamp | 4 | (0, +218) | icon 36 | `warning`; lit when the handbrake is on and the car is still |
+| Class and PI chip | 5 | (+150, +218) | cap 24, `A 800` | Replaces outside temperature |
+| Gear stack `R N M` + drivetrain box | 5 | stack at (+625, +170) (x +595..+655, y +120..+230); box `AWD` at (+680, +205) | letters cap 20, engaged cap 40; box 64 x 34 | At y +165 (205 below the dial centre) the ring reaches only x +568, so x +595 is clear |
+| Gear run-out tick | 4 | on the speedometer ring at `v_out` of the current gear | 4 px long, longer than the minor ticks, `primary` | Replaces the red rim marks |
+| Peak hold marks | 5 | on both rings | 3 px | Held 2 s |
+
+Computed checks: everything sits inside x -720..+720 and y -320..+240 (dial rims reach x ±689 and y +194; the bottom row ends at y +235; the bar starts at y -317). The centre column between the tubes is 442 px wide at its narrowest (y -40) and wider above and below. The speed's 3 digits (210 px) and the gear (cap 150, about 160 px at two characters) fit with room. The two-slope speedometer for a 280 km/h car has 11 numerals (0 to 120 by 20, then 160 to 280 by 40), 79.6 px apart against 61 px wide. Rule for other cars: the knee stays at 120 km/h (75 mph), the coarse step stays 40 (25 mph), the scale end is the next coarse step above the car's top speed, and above 11 numerals every second coarse numeral is shown (a 12-step face is 21.7°, 65 px apart, only 4 px clear of a 61 px numeral). mph cars follow P01: linear by 20 to 220. A 4-digit power value at cap 30 is 141 px (limit 360), so `1000+ hp` fits.
+
+Not covered here: the hood view. Classic is cockpit-only in the catalog; if a hood layout is wanted, the board decides (the two dials would shrink to about Ø330 on the 1760 x 400 envelope).
+
+### 11.7 What the build thread can skip, and what is still open
+
+Done here, so the thread can skip it:
+- Finding where the gear sits in Classic, and deciding how to show it: one numeral (11.6, E); the strip is Supersport's.
+- The km/h scale end and the two-slope map (11.3, 11.6), and the scale-end rule for faster cars.
+- The needle's look and the lit sector (steady, no hub), the translucent face over a shared sky, the status row (P01, P02, P12), the small gauges by drivetrain and what replaces them (section 5).
+- Whether colour schemes recolour Classic: the manual puts the colour list on the Understated menu; the needle stays red (11.1).
+- The re-read of the manual legend and centre contents (CLE 53 supplement p. 23 to 26, text read), evo and Driven Car Guide.
+- Reference fetching (12 usable images, sha256 in `SOURCES.md`), the five-golden inspection (11.4), the reuse gate (11.5), the sibling separation (11.6, E), a proposed zone table with computed fits (11.6), and the `NeedleDial` finding with its replacement `TachArc::with_sweep`.
+
+Still open, with why:
+- **Driving frames, limiter, gear change, start-up, night, Engine Data under load, the switch into Classic** (F2, F3, F4 live, F5 to F8): no frame of any of them exists in the sources we could reach (review galleries show parked cars; video thumbnails are fixed frames; the owner and forum pages return 403). A thread with a browser session can grab them from the videos in `SOURCES.md`; until then these are proposals from section 3 on house springs. Whether the red area brightens or the display flashes at the limiter is **not documented in anything read**.
+- **Scale numerals revealing from zero (P12):** start-up or wash-out, unknown (F6).
+- **Needle hue** (crimson versus magenta) and whether any setting recolours the sky: white balance or a setting, unknown.
+- **The red rim marks (F10):** probably speed-limit reminders; no page we could open confirms it.
+- **GT 63 Pro 603 hp and 627 lb ft:** hothardware 403, no second source for the Pro's torque; do not assert them in tests.
+- **Typeface:** not named by any source; Barlow Semi Condensed 300 with a 0.10 slant (the merged siblings' choice), swappable.
+- **Whether the live Classic draws a gear strip** on a manual car: only the preview art shows it. Does not block the build, since the dash does not draw it.
+- **KPR4:** no recipe yet; decide at the board between a computed sky and `horizon_haze`.
+- **The upshift bar:** the real Classic shows none; the board decides keep or drop.
+
+### 11.9 Citation check (2026-12-08)
+
+Every row labelled Cited in 11.1 was checked against its link on 2026-12-08. The CLE 53 supplement PDF was opened and its text extracted (pages 12 to 13 and 23 to 26), so the PDF rows are confirmed from the page itself.
+
+Corrections:
+- Fact "The fuel is cut at the red mark on the rev counter" (11.1): Cited -> **Our reading**. The supplement says the fuel supply is interrupted to prevent overrevving and to shift up before the red area; it never says the cut is at the red mark. Page reference corrected from p. 5 to p. 12 to 13.
+- Fact "two tubes ... familiar display environment ... seven colour schemes" (11.1): note changed from "not re-read" to re-read; the wording is on the page. No label change.
+
+Rows confirmed: 9 (Brand Spur, manual legend, centre contents, Classic menu sentence, evo, Driven Car Guide, DriveLife SL 63, colour list under Understated p. 25, and the Cited/Our-reading split of the rest unchanged); 1 relabelled. Rows already marked not re-confirmed or search-summary only (AutoGuide, hothardware, Hagerty, mbworld) stay as they are. The 13 image files all exist and every sha256 in `SOURCES.md` matches; none missing.

@@ -210,3 +210,209 @@ Game: [Forza Horizon 6 Data Out documentation](https://support.forza.net/hc/en-u
 Repo and leads: `/mnt/project-files/dash-research/amg-trackpace-one-superscreen.json`, `amg-display-styles.json`; Superscreen and Supersport notes on their branches; PREBUILD.md and `kits.rs` on `claude/project-thread-ib67x9`; Supersport Drive `references/sources.md`.
 
 Videos (for frames, not opened): listed in 2.1.
+
+## 11. Step 1 check (orch-supercar, 2026-12-01, completed 2026-12-08)
+
+Written by the orchestrator thread "orch-supercar" ahead of the dash thread: first pass 2026-12-01 (11.1 to 11.3), completed 2026-12-08 (11.4, 11.5, the older points re-checked, 11.6 revised against the merged Supersport, the zone table, 11.7). Labels as above: **Cited** (read 2026-12-01 or 2026-12-08, link given), **Computed**, **Our reading**. Reference files are in `D:\FH6\dashes\amg_mbux_track_pace\research\references\` with `SOURCES.md` (URL, page, licence note, sha256 per file).
+
+**The headline finding.** The gen-2 TRACK PACE style is not a separate skeleton from Supersport on the real car. It is the same perspective tunnel (mirrored horizontal rev scales, fire walls, lit lane floor, speed at the top), with the two outer areas turned into flat panels: a **G-Force** panel on the left and a **telemetry** panel on the right, and the gear shown as a small-big-small strip on the vanishing point. The photos the Supersport note filed as "Supersport G-force page" (GT 63, GT 63 S E, GLC 63 S E) show exactly this layout, and an SL 55 owner video shows the same layout with the style label `TRACK PACE` on screen. So the catalog's rule that the two dashes never share a skeleton must be met by a deliberate departure in this dash (11.6), not by copying the real one more closely. **Update 2026-12-08:** Supersport merged on 2026-12-08 as the tunnel plus torque and power arcs, with its own correction note (its RESEARCH.md, item 8) that the G-force page photos are TRACK PACE and the outer panels belong here. The two notes now agree, and the departure rule stands.
+
+### 11.1 Facts re-checked
+
+| Fact (section) | Old status | New status | Source |
+|---|---|---|---|
+| Three parts: 1 G-meter, 2 centre display content (example: gear display), 3 telemetry (example: selected race track) (1.1) | Cited | **Cited, confirmed**; the CLE legend says "Telemetry", the C-Class legend "Telemetry display". The CLE legend is on printed p. 27 (PDF p. 29), not p. 27 of the PDF | CLE supplement PDF p. 29; C Sedan supplement PDF p. 38 (printed p. 36), both read 2026-12-01 through pdf.js |
+| Menu options and the seven centre-content settings (1.2) | Cited | **Cited, confirmed** word for word (gear display, braking points, acceleration, quarter-miles, race track selected on the central display, current race, record route) | same pages |
+| Maxima "shown in red in the coordinate system" (1.3) | Cited | **Cited, confirmed** in text, and now **seen**: the maxima are red numbers at the four axis ends plus a red total, with short red ticks on each axis at the peak (files 11, 12) | files 11, 12 |
+| Head-up display contexts include TRACK PACE (1.10) | Cited (CLA 2022) | **Cited** again for CLE: Supersport, TRACK PACE, Minimal, Race, Standard, ECO | CLE PDF p. 30 |
+| Gen-2 cluster drawn form of the G-meter, panels and type (section 1, "Not in any text source") | open | **Closed by photos** (11.3): the TRACK PACE style is the tunnel with a G-Force panel and a telemetry panel | files 01, 02, 10 to 13 |
+| "Our reading": G-meter is a polar target with rings at 0.5, 1.0, 1.5 g, a red dot and red maxima (section 1) | Our reading | **Confirmed** on the TRACK PACE style itself (ring labels `0.5`, `1.0`, `1.5 g`, red dot, red maxima) | files 01, 10 to 13 |
+| Whether a rev band is part of the menu (9.3) | open | **Answered: yes, the tunnel's two mirrored rev scales** (0 1 2 4 6 8, red end) are part of the real style. No separate upshift bar shows in the parked photos | files 01, 02, 11 to 13 |
+| Whether the style follows the drive program's colourway (9.4, F8) | open | **Partly answered**: every TRACK PACE photo found is the blue tunnel; the C 63 track video shows the tunnel blue with orange-red walls while driving. No red Sport+ TRACK PACE frame found. Still open | files 09 to 13 |
+| Telemetry panel default content | unknown | **Seen**: three rows, `Speed 0.0 km/h` (or mph), `Accelerator pedal 0 %` (US: `Gas Pedal`), `Brake pedal 0 %`; live (21 % in file 13) | files 10, 11, 13 |
+| Race-track content in the telemetry panel | unknown | **Seen only in the manual figures**: a chequered-flag backdrop with the circuit outline as a thin white line, a lap-timer icon with `- -` and a distance field `- - km` (CLE); a spiral line for "record route" (C-Class) | files 01, 02 |
+| How lap time and delta show in the cluster while racing (F2) | open | **Seen (Our reading of which style)**: on a C 63 S E on track the wings show `Lap 2` (small, blue-grey), the running time `0:58.7`, and the delta in a filled green rounded box `-1.1`; on lap 1 there is no box at all (no reference). Speed stays at the top, the gear is a large amber numeral. The wings also carry the BOOST strategy label, so this is TRACK PACE during a "current race"; the video does not name the style | files 04, 07 to 09; [video](https://www.youtube.com/watch?v=t4oT2V8OHJE) |
+| Delta shows to a tenth (1.7) | Cited (mbpassion) | **Seen**: the cluster box shows one decimal (`-1.1`, `-0.0`); the central display shows one or two (`-1.4`, `-0.70`, `+30.08`) | files 05, 09 |
+| R1 to R4 direct URLs (section 2) | listed | **Still dead** (HTML error pages), replaced by files 05 and 06 | SOURCES.md |
+| The Supersport note's "G-force page" photos | filed as Supersport | **Re-filed as TRACK PACE** (Our reading, strong): identical layout to the SL 55 frame labelled TRACK PACE and to the manual's TRACK PACE figure. The Supersport thread is told through the coordinator; its note is not edited here | files 10 to 13 |
+| Gear display form | "large gear" (brief) | **Seen**: three-gear strip, current gear large and white (manual) or amber (C 63 on track), neighbours small and grey, with a faint floor reflection under the big numeral (manual) | files 01, 02, 09 |
+
+Re-checked 2026-12-08 (the points the first pass left open):
+
+| Fact (section) | Old status | New status | Source |
+|---|---|---|---|
+| Press kit numbers: more than 80 values, ten times a second, 40 live parameters, up to four at once (1.5) | Cited | **Cited, confirmed**: the kit says "ten times per second" (not "a second"), "40 parameters can be displayed live", "up to four of them at the same time". The same paragraph says lap and sector times show "on the multimedia display, head-up display and in the instrument cluster", and that the head-up navigation "shows cornering angles and braking points". The kit also says MBUX has "five display styles" but does not name them | [AMG GT Coupe press kit, Aug 2023](https://media.mercedes-benz.ch/download/9595ea6c-ddc6-465b-aaac-1d1fc4e7fc57/20230819-en-pi-mercedes-amg-gt-coupeacute.pdf), "AMG TRACK PACE: data logger" paragraph, read 2026-12-08 |
+| Press list of five style names (1.4) | Cited (leads json) | **Cited in part**: "five display styles" is in the press kit; the five names (Classic, Sport, Supersport, TRACK PACE, Discreet) are not in it, so the names rest on the leads json and the manual menu lists | same; C Sedan supplement pp. 32 to 36 |
+| Green or red against the reference, relative sector times in driver display and HUD, ambient light (1.6) | Cited | **Cited, confirmed**: "relative sector times in both the driver display and the head-up display"; the ambient light "glows green or red". T3 confirms green ahead, red behind, 60 pre-programmed tracks, a ghost car on the MBUX display; T3 does not mention purple | [PistonHeads](https://www.pistonheads.com/news/blog/ghost-in-the-machine--ph-footnote/46434), [T3](https://www.t3.com/features/i-tried-the-mercedes-amg-track-pace-app-and-it-made-me-faster-around-the-circuit), read 2026-12-08 |
+| CAR magazine "no purple" point (section 10) | unconfirmed | **Still unconfirmed**: the page returns HTTP 402 (paywall). Treat as dropped: no source read says purple, and the dash does not use it | [CAR magazine](https://carmagazine.co.uk/car-news/tech/amg-track-pace-app) |
+| Timing starts by itself at the start line; "Start Record" at the chosen point; Track Race readings include **Tire temperature** and **Miniature map** (1.8) | Cited | **Cited, confirmed**: "Timekeeping begins automatically when the starting line has been crossed"; the readings list is Tire temperature and Miniature map; "Start Record" is a menu item for a new track | C Sedan supplement PDF p. 43 |
+| Reference lap taken from another session (1.8) | Cited | **Our reading** (corrected 2026-12-08): p. 43 only says the stored lap times "can be analyzed and compared with other lap times"; it does not say a reference comes from another session | C Sedan supplement PDF p. 43 |
+| Drag Race: acceleration, quarter mile (stops at the target or at one mile), braking (1.9) | Cited | **Cited, confirmed** for acceleration and quarter mile (one mile maximum) | C Sedan supplement PDF pp. 43 to 45 |
+| Manual mode yellow `M` and upshift bar (1.11) | Cited (shared notes) | **Not found in the C Sedan supplement** (searched "upshift", "shift bar", "yellow": only warning lamps). The `M` and bar stay as the shared notes' reading from the Mercedes online manual; not re-verified here | C Sedan supplement, searched 2026-12-08 |
+| **New:** the content of the cluster is set by the driver: "Setting the TRACK PACE display on the head-up display and driver's display: IC and HUD Contents, activate or deactivate the desired contents" | not in the note | **Cited**: so what the cluster shows (lap, delta, sector, gear) is a menu choice, which supports a dash that lets the driver switch the timing column on and off in the OSD | C Sedan supplement PDF p. 47 |
+| **New:** ambient light "lit red or green depending on Delta Time", a switch in the TRACK PACE settings | partly (1.6) | **Cited**, manual wording | same page |
+| **New:** Boost Strategy "is part of AMG TRACK PACE" (C 63 S E Performance only, drive program I) and is a steering-wheel or Track Race setting | not in the note | **Cited**. This explains files 04 to 09: the BOOST label in the wings belongs to a TRACK PACE session, so those frames are TRACK PACE in a current race (strengthens, but does not prove, that the cluster style was TRACK PACE) | C Sedan supplement PDF p. 30 |
+| **New:** HUD TRACK PACE view shows a circuit graphic, bends, braking points, delta speed and absolute times | not in the note | **Cited** (secondary): page opened 2026-12-08 and says "with circuit graphic, bends, braking points, delta speed and absolute times"; no HUD photo found | [wearemotordriven, C 63 models](https://wearemotordriven.com/auto-exotica/ae-inside-lane/the-new-mercedes-amg-c-63-models/), read 2026-12-08 |
+| First-generation layout with TRACK PACE in the left section (1.12) | Cited (leads json) | **Not re-opened**: the two photos are already in the Supersport references and the note does not lean on them | no change |
+
+**Frame hunt, 2026-12-08.** Looked again for real frames of: a red (behind) delta box in the cluster, the upshift bar in this style, the red colourway, the HUD or hood view, and the driven-line map in the cluster. **Found none.** Searches return only text; mercedes-amg.com and the old mbpassion image URLs still fail (403, 404); the one new video still reached (autoX short on the SL 55 centre screen, and a Sport style short) shows neither. The maxres still of the C 63 S E video is byte-identical to file 04. No image was added (SOURCES.md, section D).
+
+### 11.2 Reference photos
+
+| File | What it shows |
+|---|---|
+| 01_manual_cle53_trackpace_menu_figure.png | Official TRACK PACE figure (CLE 53), the layout in full: G-Force panel, 2-3-4 strip in the tunnel, flag panel with circuit, lap timer `- -`, distance `- - km` |
+| 02_manual_c63_trackpace_menu_figure.png | Same for the C 63 S E: G dot drawn with a line from the centre (a vector), record-route spiral on the flag panel |
+| 03_manual_cle53_supersport_menu_figure_compare.png | Supersport figure of the same manual: torque and power arcs where TRACK PACE has panels |
+| 04_c63se_cluster_boost_lap_delta_yt_thumb.jpg | C 63 S E on track (thumbnail): Lap 2, 1:01.4, green delta boxes, amber gear 5 |
+| 05_press_central_display_live_lap_gmeter_sectors.png | Gen-2 central display live lap: green delta pill, reference time, sector rows, G-meter, white ribbon road with gold chevron |
+| 06_gen1_central_display_live_lap_sectors_map.jpg | Gen-1 live lap: sector rows, mini map coloured by sector, green delta box, green-lit floor |
+| 07_c63se_cluster_lap1_no_reference_yt_0044.png | Lap 1, no reference: time only, no delta box |
+| 08_c63se_cluster_lap2_delta_zero_yt_0105.png | Lap 2, delta `-0.0` in green |
+| 09_c63se_cluster_lap2_delta_ahead_yt_0126.png | Lap 2, delta `-1.1`, walls lit at load, amber gear |
+| 10_sl55_r232_trackpace_style_parked_yt_0011.png | SL 55, style label `TRACK PACE` on screen, panels at rest |
+| 11_gt63_c192_trackpace_style_gmeter_maxima_parked.jpg | GT 63, sharp and lit: red maxima, Speed / Gas Pedal / Brake Pedal |
+| 12_gt63se_c192_trackpace_style_gmeter_maxima_parked.jpg | GT 63 S E, sharp and lit: larger red maxima with red ticks on the axes |
+| 13_glc63se_x254_trackpace_style_brake21_parked.jpg | GLC 63 S E, sharp and lit: values at rest white, brake 21 % |
+
+Lit and legible display photos: 05, 06, 09, 11, 12, 13 (six; the brief asks for three). Also saved on 2026-12-08, outside the references folder: `D:\FH6\dashes\amg_mbux_track_pace\research\sibling_supersport_02_mid_cruise.png`, the merged Supersport golden, for the side-by-side.
+
+### 11.3 What the photos show
+
+Colours are estimated from the photos (Our reading, camera and screen gamma uncertain to about ±10 % in value).
+
+- **Panels.** Flat translucent slabs angled to follow the tunnel wall, dark navy (about `#071a33` to `#0b2547`) with a thin brighter cyan-blue top edge line (about `#2f8fe0`) and a faint horizontal rule under each label. They are not boxes with borders; only the top edge and the rules are drawn (files 11 to 13).
+- **G-Force panel.** Label `G-Force` mixed case, light blue-grey (about `#8fc4ea`), centred over the target. Target: three concentric rings on a dark blue disc with a fine radial hatch (blue `#1c5fb0` lines), cross-hair with small ticks, ring labels `0.5`, `1.0`, `1.5 g` in small white italics stacked up-right on a diagonal. The dot is red (about `#ff2a2a`) with a soft glow. Axis values at the four ends: white `0.0` at rest, **red when they hold a maximum** (about `#ff4040`); the total sits under the target with a unit `g` (or `G`) in white. Red maxima ticks cross each axis at the peak (file 12: `-0.9` forward, `-1.3` left, `1.0` right, total `0.8 g`).
+- **Telemetry panel.** Three rows, each a mixed-case label in light cyan (about `#8fd0f5`) over a white value with unit (`0.0 km/h`, `0 %`), separated by thin rules. Right-aligned to the panel's centre line.
+- **Type.** A squarish, slightly extended sans with open apertures for labels (Our reading: the Mercedes corporate UI face; not licensed, so Barlow Semi Condensed stays, as the shared notes say). Figures in the panels are upright and regular weight; the speed at the top is a thin italic. The ring labels are italic. Gear: regular-weight upright, large.
+- **Gear strip.** Current gear about 2.2 times the height of its neighbours; neighbours grey (about `#8a8f99`), current white (manual) or amber (about `#e6b422`, C 63 on track: the manual-mode colour). A faint mirrored reflection on the floor under the big numeral (file 01).
+- **Delta box (in the cluster).** A rounded rectangle about 2.3:1, filled dark green (about `#1d6b32` to `#2a8a43`) with a lighter green rim, numerals light green (about `#7cf08a`), one decimal, sign always shown (`-1.1`, `-0.0`). Above it, the running lap time in white (`0:58.7`) and `Lap 2` small in blue-grey. No box on lap 1. (No red box frame found; the central display uses red `+0.7` in a red pill, file from the T3 gallery not saved.)
+- **Central display language (for ideas, not for copying).** Sector rows: name small grey, time white, delta in green or red without a box; the live delta sits in a lit pill at the top centre that glows green; the road is a thick white ribbon in perspective with a gold chevron for the car; the floor below takes the delta colour (green-lit in file 06).
+- **Geometry (manual figure 01, 733 px wide crop of the screen).** Panels each about 22 % of the screen width, tunnel about 50 %; G target diameter about 45 % of the panel width; gear strip centred on the vanishing point at about 42 % of the screen height; speed at the top centre.
+
+### 11.4 Five-golden inspection (2026-12-08)
+
+The `02_mid_cruise` golden of each benchmark in `tests/golden/images/` was opened (`Gt7HoodPro_hood_02_mid_cruise.png` for the hood), plus the merged Supersport golden for the sibling check. One line each: take / must not copy.
+
+| Golden | Take | Must not copy |
+|---|---|---|
+| `LiquidGlass` | A big white gear that carries the frame, with the speed in a plain pill beside it; light under the shapes and thin rims; the unlit end of a ribbon staying visible as a dim track | The sapphire drops, refraction and bloom (this is a flat screen with no glass), and the blue ribbon with a bead (TRACK PACE's ribbon is a road, not a tach) |
+| `PorscheAnalog` | A G target rendered as hardware with a lit hub and a clean ring set (its right dial); real bevel and light only where there is a material | Round chrome bezels, analogue needles and dial ticks: the real TRACK PACE parts are flat slabs with no bezel |
+| `BoschDdu` | A strict tabular grid with small caps labels (`PEDALS`, `G-FORCE`, `SPEED`) over hairline rules and one accent colour; a G-force ring with its value inside; thin precise rows. This is the closest model for the telemetry rows | A framed plate with side LEDs and a hexagon-like housing: no slab (the AMG rule), and no race-logger look (the category is a production screen) |
+| `RetroCyber` | Held readouts that stay dim until live (the `0.2 G` chip, the unlit segments) and a bottom label row; how a dim track shows the full range | Phosphor, scanlines, 7-segment digits and the cyan-magenta palette |
+| `Gt7HoodPro` (hood) | How little a hood view needs: a centred speed and gear pair with a hairline between, a single thin rail with one dot above, and tall free space around; everything small sits at the edges | The long dark rail slab and the chrome knob buttons; its pedal bars and tyre quad (TRACK PACE's side parts are the G target and the timing column) |
+| Sibling: `AmgMbuxSupersport` (merged 2026-12-08) | The same screen family: black field, thin italic speed at the top, amber gear, thin grey unit labels, a lit blue-cyan rim on the floor, light red-orange as the heat colour | The whole skeleton: the perspective tunnel, the mirrored rev scales with the red end, the fire walls, the halftone, the torque and power arcs, the rolling three-gear strip |
+
+Our reading: the five goldens agree on three things this dash needs (a big gear, one accent, hairline rules for secondary data), and none of them shows a timing column, a delta box or a map, so those parts are TRACK PACE's own to design.
+
+### 11.5 Reuse gate (2026-12-08)
+
+Run with the `kit-and-prebuild-reuse-gate` skill, on `origin/main` (fetched 2026-12-08). Findings and yes/no only.
+
+- **KPR1 yes (inventory read).** `git show origin/main:assets/clusters/amg_mbux_track_pace/prebuild/manifest.json` fails: the file does not exist on main, and there is no `assets/clusters/amg_mbux_track_pace/` at all. Nothing is prebuilt for this dash. Prebuilt kits that exist for siblings: Superscreen (`rain_streaks`, `water_beads`, `wet_asphalt_2048` masters) and Supersport (`fire_jet_band`, `fire_jet_band_flow`, `flame_front_loop`, `fuse_line`, `fuse_sparks`, `horizon_haze`, `blue_perforated_panel`). None of them fits this dash: the rain and asphalt are Superscreen's, and the fire, fuse, jet and haze items are Supersport's tunnel (the part this dash must not reuse).
+- **KPR2 yes (kit and shared code that fits).**
+  - `common::gball::GBall`: friction-circle G meter with rings at 0.5, 1.0 and 1.5 g, a hairline cross, the felt-force dot on the `gBall` spring, a 500 ms trail and a total-g readout (`total_centi_g`). It covers the G target; its form is a plain ring set, so the real hatched disc, the four axis values and the red maxima ticks are this dash's own drawing on top (Superscreen also draws a G widget, as the sibling check in 11.6 covers).
+  - `common::signed_bar::SignedBar`, `common::shift::ShiftLights` (outside-in strip, 0 ms attack, the 10 Hz strobe on the strip only, reduced-flash breath) and `LimiterCue`: the 12-cell upshift bar.
+  - `common::hero_gear::HeroGear` (gear states, change motion, `R` in `warning`), `common::speed::TabularSpeed` (hysteresis 0.6), `common::label::micro_label` and `logo_zone`.
+  - `common::race::{format_fixed, draw_fixed, DataTile}`: allocation-free fixed-point numbers and framed or open value tiles with a micro-label at 28% of the value height. They fit the lap time, the best and last rows, the delta and the 4-digit power, and `format_fixed` is the way to write `1:23.4` and `+12.34` without allocating. The race alarm lamps in the same file (TC, ABS, REV, tyre) are not wanted.
+  - `common::tyre_slip::TyreSlipQuad` (thermal steps from `tire_temp_*`) for the optional tyre-temperature quad (the real Track Race reading list has Tire temperature).
+  - `fh6_kit::perspective` (2.5D camera) and `common::adas_road` (camera maths, kappa from yaw rate): the lap ribbon needs a perspective projection of a polyline. `AdasRoad` itself is a three-lane road scene with traffic and cannot be reused as is; its camera and the kit's perspective helper can.
+  - `common::ribbon::PathRibbon` (a light ribbon along any sampled path, 129 points): a candidate for the ribbon's centre line.
+  - `fh6_core::trail` (world-position breadcrumb, 120 points, restart at 100 m jump): the driven-line map's source until lap closure is built; the lap buffers of 4,096 samples are this dash's own.
+  - Fields the dash needs and where they are: `FrameInput.telemetry` is the raw packet, so `current_lap`, `last_lap`, `best_lap`, `lap_number`, `distance_traveled`, `normalized_driving_line`, `normalized_ai_brake_difference` and `tire_temp_*` are reachable (`fh6_core::telemetry`). `Signals` has `g_lat`, `g_long`, `slip_deg`, `yaw_rate`, `position` but no lap fields. `Signals` has no heading, so the ribbon's heading comes from the driven direction (position difference) or the velocity.
+- **KPR3 yes (host plumbing).** `housing::default_for` must be `Some(false)` (no slab); the dash reads `housing::shown` through `bezel::level_alpha` as Supersport does. `common::VirtualLight` is for a lit hardware part; this dash has none, so it is not needed. `review::sequence_frame` drives the preview motion check only.
+- **KPR4 not applicable yet (no bespoke asset is planned by this note).** Recommended direction needs no Blender or ComfyUI texture: the G disc's hatch is a computed fine radial hatch, the panels are rules and slabs, and the ribbon is vector. The old LIBRARY GAPs in section 8 stand only if the board adds a rendered G lens or a screen-face material; if it does, say so first (below).
+- **KPR5 yes (what not to reuse).** Supersport's `horizon_haze`, `fire_jet_band` and `blue_perforated_panel`: tunnel and wall parts (this dash drops the tunnel). Its sparks and its `Geom::wedge_row` halftone: same reason. `antiglare_matte_grain` (computed for SimInputTrace, SimPitWall and MclarenSlimDisplay, named in section 8): not on main under this dash's folder; only if the board puts a face behind the timing column.
+- **KPR8, KPR9 not applicable** until a texture exists. If the board asks for a ComfyUI or Blender part, KPR8 (1:1 vetting for tiling, edges and fringes) and KPR9 (no dial, gauge or display words in the SDXL prompt) run first. The Supercar orchestrator's earlier finding on Supersport's `beauty_0` (a seam at 12 o'clock and stair-stepped rib highlights, KPR8 no) is a reason to look hard before reusing any of that set.
+- **Shared-code requests (open, for the coordinator).** (1) A kit hook so a dash can set the binnacle wash colour: `scrim::Wash::from_config(cfg, color)` still takes the colour from the host (`render_loop.rs` passes `palette.primary`), so the delta lean (green or red cabin light) cannot be done from the dash. Unchanged since the 2026-11-28 pre-research; the manual's switch (ambient light lit red or green with Delta Time, 11.1) is real. (2) Lap fields on `Signals` are not needed (the raw packet is in `FrameInput`).
+
+### 11.6 Three directions, the recommendation and the proposed zones (revised 2026-12-08)
+
+Every direction keeps the real parts that belong to TRACK PACE alone (the G-Force panel with red maxima, the telemetry rows, the green or red delta box with sign) and drops the tunnel, ribs, mirrored rev scales and fire walls. With Supersport merged, the skeleton to stay clear of is now concrete (11.4, last row): a perspective tunnel with mirrored rev scales and fire walls, a halftone on every lit surface, torque and power arcs at the edges, a rolling three-gear strip in the middle. All float on `#000000`, red accent by default (DESIGN_BAR section 2), only the shift strip strobes.
+
+1. **Lap ribbon (recommended, confirmed).** The centre is the driver's own reference lap as a perspective ribbon, the way the TRACK PACE app draws the road (white ribbon, gold chevron: files 05 and 06): the best lap's line projected from the car's position, so it bends before the car turns in. Left: the G-Force panel as real. Right: the timing column (lap time, delta box, best and last, three sector chips) and the driven-line map as a flat inset. Driving job: where the line goes next and whether the driver is up or down.
+2. **Flag-panel map.** The manual's right part made large: the chequered-flag panel as the main right-hand instrument with the driven-line map, sectors coloured green or red, a ghost dot. Faithful to the manual, but calm and flat; short of the 2027 bar.
+3. **Data-logger traces.** The app's Diagram view in the cluster: a scrolling delta and speed trace against distance in the right panel, a G dot with a short trail on the left. Strong motorsport feel, but busy at glance distance and close to the sim-racing dashes.
+
+**Recommendation: 1, the lap ribbon, with three revisions made on 2026-12-08 now that Supersport is in view.**
+- **Gear.** Draw one large gear, not the small-big-small strip. The real TRACK PACE has the strip, but Supersport now ships a rolling three-gear strip as its own signature, so the strip is the one real part this dash gives up. Log it as a deliberate change.
+- **Rev cue.** The tunnel's scales are gone, so the rpm reads on the 12-cell upshift bar alone (the catalog brief's own part), steady below the limiter and the only thing that strobes. No separate rev band.
+- **G target.** Superscreen also has a G widget with red rings. Keep this one apart with the real TRACK PACE form: a hatched disc with a cross-hair, the four axis values and red maxima ticks, the total `g` below, and the red dot. It sits in a panel with a top-edge line and rules, not on a round lens.
+- **Honest before the first lap.** Without a closed lap there is no reference to project. The ribbon then shows the driven line behind the car as dashes and the column says `TRAIL`; the ribbon becomes `LAP` after one closed loop or when the game's `best_lap` is non-zero (lap fields: 11.5, KPR2).
+- **Colour.** Red is the default accent. The real display is blue, so: structure rims, panel top-edge lines and the ribbon's lit edge take the palette `primary` (red); labels take the cool grey `secondary`; the delta uses `go` and `warning` with sign and arrow; G maxima numerals and ticks use `warning`. Our reading: red-on-red (the primary and `warning`) makes the maxima less special, so the maxima also carry a tick and a hold (position, not hue). The board must show the dash under the red palette and one other.
+- **Departure on record.** The real style shares Supersport's tunnel; this dash drops it on purpose (catalog sibling rule). The handover must log it.
+
+Sibling check (Our reading, against the merged goldens): Supersport = tunnel, mirrored scales, fire walls, arcs, gear strip; TRACK PACE = flat panels either side of a white road ribbon, a delta box, a hatched G target. At thumbnail size the ribbon (a bright thin trapezoid on black) cannot be mistaken for Supersport's wide blue-lit tunnel.
+
+#### Proposed zone table (for the board; not final until the Penpot board)
+
+Local 4K px from the anchor, x right, y down, so absolute = anchor + local. **Cockpit:** envelope 1440 × 560 from (1200, 1515), anchor (1920, 1835): local x −720..+720, y −320..+240. **Hood:** envelope 1760 × 400 from (1040, 1540), anchor (1920, 1760): local x −880..+880, y −220..+180. Sizes are width × height; "cap" is the cap-height of the text. Computed from the catalog brief's own numbers (bar 760 × 30, gear cap 200 in its first layout, cap 96 for speed) scaled to leave the ribbon room; 0.6 em per tabular digit.
+
+Cockpit view:
+
+| Part | Rank | Position (centre, local) | Size | Notes |
+|---|---|---|---|---|
+| Upshift bar, 12 cells | 1 (shift cue) | (0, −300) | 760 × 24 | Outside-in; the only strobe; steady below the limiter |
+| Gear numeral + `M` tag | 1 | (0, −205); `M` at (+100, −265) | cap 150 | One numeral; `R` in `warning`; `N` dim |
+| Speed, tabular, unit under it | 2 | (0, −105) | cap 64, 3 cells = 115 px wide | Thin italic, as the real speed |
+| Lap ribbon (perspective) | 3 | centre (0, +80); horizon y −60, chevron at y +195 | 80 wide at the horizon, 520 wide at y +235; height 295 | Reference line; thin lit edge; gold or `accent` chevron |
+| Delta box | 3 | (+560, −185) | 240 × 84 (x +440..+680) | 5 characters at cap 56 are 168 px, plus a 30 px arrow and 20 px padding = 218 px, so it fits with 22 px spare; sign always shown |
+| Lap time + `Lap n` | 3 | right-aligned at x +680, baseline y −235; `Lap n` at y −285 | cap 64 for `1:23.4` (6 characters, 230 px); label cap 22 | Dashes `--:--.-` until timing starts |
+| Best and Last rows | 4 | x +350..+680, y −75 and −35 | cap 28 | `Best 1:21.7` |
+| Sector chips (3) | 4 | y +5..+45, x +350..+680 | 3 × 104 × 40, gap 14 | Equal-distance thirds, green or red with a sign |
+| Driven-line map | 4 | x +360..+680, y +70..+220 | 320 × 150 | `TRAIL` or `LAP`; at most 240 points; start mark, ghost dot |
+| G-Force panel and target | 4 | target centre (−545, −35) | Ø270 (rings r 34, 68, 101 at 0.5, 1.0, 1.5 g; edge 2.0 g = 135 px); panel x −690..−400 | Axis values (four) at the ends, red when a maximum; total `g` under at y +150 |
+| `G-Force` label | 5 | (−545, −200) | cap 22 | Mixed case |
+| Power row (4-digit) | 4 | x −690..−400, y +185..+225 | cap 30 | `Power 1,020 hp`: label 90, value 4 digits 72, unit 50 = 212 px of 290 |
+| Accelerator and Brake rows | 4 | under the power row or at the panel's foot | two thin bars 140 × 8 | The real panel's Gas Pedal and Brake Pedal, as bars with the percent |
+| Logo zone | 5 | (0, +225) | crest 96 or wordmark 220 × 44 (rule: shows the car's brand or the custom name) | Under the ribbon's foot |
+
+Hood view (map dropped; centre column plus two edge groups):
+
+| Part | Rank | Position (centre, local) | Size | Notes |
+|---|---|---|---|---|
+| Upshift bar, 12 cells | 1 | (0, −205) | 640 × 20 | Same behaviour |
+| Gear + `M` | 1 | (0, −125); `M` at (+85, −170) | cap 110 | |
+| Speed | 2 | (0, −35) | cap 56 | |
+| Delta bar | 3 | (0, +45) | 520 × 28, grows from the centre, `go` right of the centre line is faster | With the sign and arrow in text at cap 36 at its end |
+| Lap time | 3 | right-aligned at x +800, baseline y −60 | cap 52 (`1:23.4` = 187 px) | Delta text box 200 × 70 at x +600..+800, y −40..+30 |
+| Best row | 4 | x +600..+800, y +60 | cap 26 | |
+| Short ribbon (optional) | 4 | x −200..+200, y +90..+170 | 80 tall | Only if the board keeps it |
+| G target | 4 | (−700, −30) | Ø200 (rings r 25, 50, 75); total under at y +100 | |
+| Power row | 4 | x −800..−600, y +125..+160 | cap 26 | `1,020` is 4 digits at 0.6 em = 94 px |
+| Logo zone | 5 | (+720, +150) | wordmark 180 × 36 | |
+
+Computed checks: the cockpit's right column is 330 px wide (x +350..+680), inside the 720 half-width with 40 px to the edge; a 4-digit power value never exceeds 94 px at the hood's cap 26 and 72 px at the cockpit's cap 30; the 5-character delta needs 218 px and has 240; the lap `1:23.4` needs 230 px and has 330. For a 4-digit `1:00:00.0` style value (over an hour) the column falls back to `59:59.9`; a longer lap shows dashes. Glance rank: gear and speed read first, the delta box second; the side parts stay at rank 4 luminance with no bloom (catalog risk line).
+
+### 11.7 What the build thread can skip, and what is still open (2026-12-08)
+
+Done here, skip it:
+- The whole frame hunt for the gen-2 TRACK PACE layout at rest (F1), the G-meter form with its maxima (F4) and the track panel in the manual figures (F5): files 01, 02 and 10 to 13. Proving the G target, the telemetry rows, the gear strip and the delta box form: 11.3.
+- Downloading and hashing the reference files: 13 images with `SOURCES.md`; a second hunt on 2026-12-08 found nothing new (11.1, SOURCES.md D).
+- Re-checking the feature inventory (1.1 to 1.10) against the sources: all re-read; the press kit and the C Sedan supplement are confirmed word for word (11.1). Only the yellow `M` and upshift bar (1.11) and the first-generation photos (1.12) rest on earlier notes.
+- The five-golden inspection (11.4) and the reuse gate KPR1 to KPR5 (11.5): done; the build thread re-runs them only if the board changes the direction. The sibling table against Supersport is in 11.6.
+- The catalog's lap-field correction and the packet mapping: section 4 and 5 stand (the fields are decoded; `FrameInput.telemetry` carries them).
+- The direction: 11.6 recommends the lap ribbon with the zone table above. The thread can start at the Penpot board from it.
+
+Still open, with why:
+- **A real frame of the delta box in red, the upshift bar in this style, the red colourway, the HUD or hood view and the driven-line map in the cluster.** Not found in text or still images; the manual figures show the map only as a thin outline on a flag panel. The board draws these from the rules (11.6) and labels them Our reading. A drive capture or an owner video with the style label visible would close it.
+- **The style name on the racing frames (files 04 to 09).** The BOOST label is TRACK PACE's (manual p. 30), which makes TRACK PACE very likely, but no frame shows the style label while racing.
+- **The yellow `M` and the upshift bar in the TRACK PACE style (1.11).** Not in the C Sedan supplement text; carried from the shared notes.
+- **Timing: freeze length at a sector or lap crossing (F3), the switch into the style (F9), the green and red cabin light's speed (F11).** No source gives durations; proposals tied to house springs stay (section 3).
+- **Check C on the real game:** the lap fields, position, `distance_traveled`, the tyre temperature unit and the two coach fields (`normalized_driving_line`, `normalized_ai_brake_difference`) are decoded but not verified against the real game (97% rule). The dash's lap timer and map must not ship on them untested, and the handover says so.
+- **The delta-lean wash hook** (11.5): needs the coordinator's shared code change, or the lean is dropped and the delta box carries the meaning.
+- **Colour:** red default against the real blue, and the maxima's red against a red primary (11.6): the board decides with both palettes shown.
+- **Telling the Supersport side:** done on their side (their RESEARCH.md item 8 and the handover's orchestrator finding 6 record that the G-force page photos are TRACK PACE). Nothing is left to send.
+- **Departure on record:** the dash gives up the real tunnel and the three-gear strip on purpose; the handover logs both as deliberate changes (catalog sibling rule versus "recreation").
+
+### 11.9 Citation check (2026-12-08)
+
+Every row labelled Cited in 11.1 was re-opened: the press kit PDF, PistonHeads, T3 and wearemotordriven pages, and the two MBUSA manual PDFs (text extracted, pages found by search: CLE pp. 29 and 30; C Sedan pp. 30, 38, 43, 45, 47).
+
+- Row "Reference lap from another session (1.8)": was Cited, now Our reading. The manual (p. 43) says only that stored lap times can be compared with other lap times.
+- Row "Press kit numbers (1.5)": still Cited, wording fixed: the kit says "ten times per second", not "a second"; "word for word" dropped.
+- Row "HUD TRACK PACE view": still Cited (secondary); the page was opened this time, no longer "via search result".
+- Row "Press list of five style names" stays "Cited in part" as written; "five display styles" is in the kit at the MBUX paragraph, the names are not.
+- Not changed: the CAR magazine row (unconfirmed, paywall), the yellow `M` row (not found) and the first-generation row (not re-opened) already carry no Cited label. T3 does not mention purple (page text was cut off, so not proven absent).
+
+Count: 12 Cited rows confirmed as written (or with the wording fix), 1 relabelled. Reference images: all 13 files exist and every sha256 in SOURCES.md matches; none missing, nothing changed in SOURCES.md.
