@@ -26,7 +26,7 @@ Post the introduction with `DASH LorenzButterfly` as its first line, the task, t
 ### 2. Step 1: check and extend the research
 Check every RESEARCH.md point at its source; confirm the "to confirm" image URLs and fetch the references to `D:\FH6\dashes\lorenz_butterfly\references\`; re-run the integrations. Write the DGM15 pre-flight charts (per-car rpm ranges for 4-cylinder, V8, V12 and EV mapped to ρ; trail chord and aliasing; steps per frame and the GPU budget), the five-golden notes and the sibling check against `HarmonographDrive`, `GoldenAngle` and `HopfFibration`.
 - Done when: RESEARCH.md says what was checked, corrected and added, with sources and charts, and its LIBRARY GAP lines have gone to the coordinator.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 3. Step 1: settle the open questions
 Decide, with reasons in RESEARCH.md: the clock and the release (G2, release kick plus a faster shift-window clock, recommended; or G3, the honest distance clock) and report the maths row and Signature line changes G2 needs; the scale fix (cockpit 29 px per unit or an edge fade; hood 36 px per unit or a 7.5° turn limit); one shift rpm from `Signals` or a learned per-gear table; one point integrated and the other mirrored; `distance_traveled` as the clock only if free roam advances it; wing hues by sense of rotation; the `config.extra` keys (trail width, trail length, turn per g).
@@ -36,7 +36,7 @@ Decide, with reasons in RESEARCH.md: the clock and the release (G2, release kick
 ### 4. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: the kit, `jewel_lamp_28_off/on`, `ribbon`, `anim`, `pool`, `shift`, `hero_gear`, `speed`, `label`, the fonts.
 - Done when: the inventory is in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 5. Step 2: Penpot board
 On page `07 · LorenzButterfly`, draw both views at 3840 × 2160 with their guides: the ticked parabola with its numeral column, the two eyes, the trails, the true-black gear and speed pads, the ten lamps, at ρ = 0.5, 10, 20 and 28 and in the four review states, plus lift-off and the catch as motion notes. Check both envelopes with the chosen scale. Write the page and board IDs into README.md; add the `Geom` tables to `mod.rs`. Export to `D:\FH6\dashes\lorenz_butterfly\boards\`.

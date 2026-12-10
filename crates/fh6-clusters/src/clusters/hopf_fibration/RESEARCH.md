@@ -11,14 +11,14 @@ A `concept` dash names one real object. **Ours is Niles Johnson's raytraced imag
 What makes it recognisable (**Cited** where marked, else **Our reading** from the image and the notes):
 1. **Fibres drawn as solid, glossy tubes**, not lines, so light, shading and occlusion show which tube passes in front at every crossing. This is what makes the linking legible without any labels.
 2. **One colour per fibre, taken from its base point**: the base point's a, b and c coordinates on the two-sphere are the red, green and blue values, scaled to avoid too many light colours (**Cited**, production notes, "Coloring").
-3. **A small two-sphere beside the figure** with coloured dots, each matching the fibre drawn over it (**Cited**, the Commons description: "Some points on the two-sphere and their corresponding fibers").
+3. **A small two-sphere beside the figure** with coloured base points, each matching the fibre drawn over it (**Cited**, the Commons description: "Some points on the two-sphere and their corresponding fibers"). Checked 2026-12-01 on the image: in the lead still the inset is a grey translucent sphere with three dark-blue axes and coloured *arcs* (paths of base points), not dots; the dots are in the animation frames (references 2c and 2e).
 4. **Nested tori**: the fibres over circles of latitude form nested tori, and three circles on the sphere give "three linked tori" (**Cited**, nilesjohnson.net/hopf, "Things to look for").
-5. **One straight fibre through the centre**, the circle through infinity (**Cited**, same page: "The only fiber that doesn't appear as a circle is the blue vertical line").
+5. **One straight fibre through the centre**, the circle through infinity (**Cited**, same page: "The only fiber that doesn't appear as a circle is the blue vertical line"). Checked 2026-12-01: that line is in the animation frames (reference 2e) but not in the 2012 lead still, whose fibre families are open bands (fibres over arcs), not closed tori (**Our reading** of the image).
 6. **Every fibre links every other exactly once** (**Cited**, same page).
 
 One departure is forced by the maths row, and the board must know it: **Johnson's picture is not a stereographic projection.** It uses a "modified stereographic projection to the unit ball", the inverse of the exponential map from the closed unit ball to S³ (**Cited**, production notes). Wikipedia's note on the same image: once space is compressed into a ball, "the loops are homeomorphic to circles, although they are not geometric circles" (**Cited**). This dash uses true stereographic projection from (0, 0, 0, 1), so every ring it draws is an exact circle and every family of rings is an exact torus or Dupin cyclide. The benchmark is therefore measured for its look (tubes, colour by base point, legible over and under, the base-sphere inset), not its geometry. Its light background (the 2020 upload "cropped out some white space", **Cited**, file history; step 1 confirms from the image) becomes OLED true black here.
 
-A better geometric match exists as a diagram, not an object: Commons "Torus-vill-24.svg", a torus covered by 24 Villarceau circles of one family, is almost exactly this dash's woven torus. It is reference 4, used for the geometry check; Johnson's image stays the benchmark for the look. The key-ring model of the Hopf fibration (public-domain photo, reference 3) is the physical cue for "real rings linked through each other", with metal highlights at the crossings.
+A better geometric match exists as a diagram, not an object: Commons "Torus-vill-24.svg" (Ag2gaeh, CC BY-SA 4.0), a torus covered by Villarceau circles, is almost exactly this dash's woven torus. Corrected 2026-12-01: it shows **both** families (red and blue; its description reads "Torus mit zwei Scharen von Villarceau-Kreisen"), not one; the dash draws one family only, so compare against one colour of it. It is reference 4, used for the geometry check; Johnson's image stays the benchmark for the look. The key-ring model of the Hopf fibration (public-domain photo, reference 3) is the physical cue for "real rings linked through each other", with metal highlights at the crossings.
 
 ## 2. Reference photos
 
@@ -27,7 +27,7 @@ A better geometric match exists as a diagram, not an object: Commons "Torus-vill
 | 1 | The benchmark: Johnson's tube fibres, nested linked tori, the base-sphere inset, the central line | https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Hopf_Fibration.png/3840px-Hopf_Fibration.png | https://commons.wikimedia.org/wiki/File:Hopf_Fibration.png |
 | 2 | Johnson's animation page: frames, and three circles on the sphere with their three linked tori | page figures | https://nilesjohnson.net/hopf.html |
 | 3 | Key-ring model: metal rings, pairwise linked | https://upload.wikimedia.org/wikipedia/commons/b/ba/Hopfkeyrings.jpg | https://commons.wikimedia.org/wiki/File:Hopfkeyrings.jpg |
-| 4 | Torus with 24 Villarceau circles of one family | https://upload.wikimedia.org/wikipedia/commons/e/e0/Torus-vill-24.svg | https://commons.wikimedia.org/wiki/File:Torus-vill-24.svg |
+| 4 | Torus with Villarceau circles of both families (red and blue; corrected 2026-12-01) | https://upload.wikimedia.org/wikipedia/commons/e/e0/Torus-vill-24.svg | https://commons.wikimedia.org/wiki/File:Torus-vill-24.svg |
 | 5 | Both Villarceau families, and their true shape in the section plane | https://upload.wikimedia.org/wikipedia/commons/e/e6/Torus-vill-circles.svg | https://commons.wikimedia.org/wiki/File:Torus-vill-circles.svg |
 | 6 | The four circles through one point of a torus | https://upload.wikimedia.org/wikipedia/commons/0/09/Torus-vill-point.svg | https://commons.wikimedia.org/wiki/File:Torus-vill-point.svg |
 | 7 | A plane cutting the torus in a Villarceau pair (animated) | https://upload.wikimedia.org/wikipedia/commons/f/f1/Villarceau_circles.gif | https://commons.wikimedia.org/wiki/File:Villarceau_circles.gif |
@@ -131,7 +131,7 @@ The fit is always height-limited. Linking forces at least two crossings per pair
 | Ring brightness | `throttle` | verified | brief's mapping, capped at 35% of the gear's luminance |
 | Lamps, rim arc, limiter | `rpm`, `shift_rpm` | verified | shared shift stages and hysteresis |
 | Ring hue (idea) | base longitude φ of each ring | computed from the model | colour law: hue for a model quantity; ramp from primary, secondary, accent |
-| Optional | `orientation` (pitch, roll), `yaw_rate`, `tyre_combined_slip` | decoded, offset confirmed at check C | not needed; section 9 question 6 |
+| Optional | `orientation` (pitch, roll), `yaw_rate`, `tyre_combined_slip` | **unverified** under AGENTS.md rule 1 (not among the fields the golden packets cover; corrected 2026-12-01) | not needed; replacement: `g_lat` / `g_long` (verified, from acceleration); section 9 question 6 |
 
 **What the game cannot send.** The benchmark is a picture, so no data is missing; the parts of it that are not car data are:
 - **The base-sphere inset** (Johnson's small sphere of coloured dots). **Replacement ideas:** (a) **recommended:** a small rank-5 base sphere showing the actual circle (θ from the revs, tilted by the force) with sixteen dots in the rings' hues; it is the honest G-ball of this dash, and it explains the figure; (b) a single dot on that sphere for the felt force direction only.
@@ -211,3 +211,99 @@ Display
 
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, Abstract note, maths row), `CLUSTER_PROMPT.md`, this module's `spec.md`, `docs/design/families/fluid-generative.md`, `data/design_tokens.json` (springs), `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs` (`Signals`), `crates/fh6-kit/src/scene.rs` (limits), `crates/fh6-kit/src/shaders/shape.wgsl` (`sd_polyline`), `docs/kit/README.md`, PR #18 branch `tools/asset-forge/src/prebuild/kits.rs`.
+
+## Research-ahead check (orch-abstract, 2026-12-01)
+
+Run by the Abstract orchestrator's research agent before the dash thread starts, under `D:\FH6\orchestrators\abstract\RESEARCH_AGENT_BRIEF.md`. Findings and yes/no only. The arithmetic was re-run independently in Node (double precision, script kept outside the repo); no cargo build, no GPU, no Penpot.
+
+### What changed and why
+
+1. **Benchmark description (section 1, items 3 and 5), corrected in place.** The lead still (Commons, 9,920 × 8,816, opened at 3840 px) shows a grey translucent base sphere with three dark-blue axes and coloured **arcs** on it, not dots, and no vertical line; its fibre families are open bands over arcs, not closed tori. The dots and the straight fibre are in the animation frames (references 2c, 2e). **Cited** (the image and the Commons page, 2026-12-01).
+2. **Production facts, re-sourced.** "Sage", "Tachyon" and "24 modern processors about 40 hours" are quoted on the Commons file page from an older text of `hopf.html`; neither the current `hopf.html` nor `hopf-production.html` carries the render-time sentence or the word Tachyon (checked 2026-12-01). **Cited** (Commons, quoting Johnson). The projection is confirmed on `hopf-production.html`: f = r ÷ √(1 − w²) · (x, y, z) with r = arccos(w) ÷ π, the inverse of the exponential map from the ball to S³, and the Hopf map is q k q⁻¹ on unit quaternions. **Cited.**
+3. **Licences.** Commons file: CC BY 4.0 on the page (its structured data also lists CC BY-SA 3.0). Upload history: 737 × 665 on 31 Oct 2012; 10,800 × 10,800, then 9,920 × 8,816 ("cropped out some white space") on 6 Jul 2020. **Cited.** Johnson's site is **CC BY-NC 4.0**, so frames 2a to 2e are reference only, never shipped or traced.
+4. **Reference 4 (Torus-vill-24) shows both Villarceau families**, red and blue, not one (its own description; corrected in sections 1 and 2). **Cited.**
+5. **Optional telemetry marked unverified** (section 5): orientation, yaw rate and tyre slip are not among the AGENTS.md rule 1 fields; replacement `g_lat` / `g_long`. Every input the brief uses is verified: rpm, idle rpm and max rpm (the three RPMs), `shift_rpm` (derived in `Signals` from max rpm and the config's shift %), `g_lat` / `g_long` (from acceleration), speed, gear and throttle. `docs/TELEMETRY_USAGE_MATRIX.md` (line 193) lists only `rpm`, `max_rpm`, `gear`, `speed` for this dash; the build thread adds idle and shift rpm, acceleration and throttle in its own commit (G2, G3).
+6. **Section 4, "Joins": the kit has no max blend.** `BlendMode` is `Normal`, `Add`, `Screen` or `Multiply` (`crates/fh6-kit/src/paint.rs`). The light pass is therefore `Normal` (opaque over the black edge), the only non-additive choice; the glow stays one soft pass per ring.
+7. **Section 8, the studio gap is partly closed.** `PREBUILD.md` (line 25) says HopfFibration reuses the `liquid_glass` studio plate (seed 77203; `assets/clusters/liquid_glass/studio_env.png`), so the "dim studio" is not a new ComfyUI asset unless the board finds the plate wrong at no more than 3% luminance. The tube-shading fallback can be `assets/clusters/kinetic_liquid_metal/prebuild/computed/chrome_matcap.png` instead of a new 512 px matcap.
+8. **Every maths number re-computed; no change.** Hopf identity error 1.05e-15. Projected fibres fitted as circles, residual at most 2.4e-15 (**Computed**):
+
+| θ | fibre R = 1 ÷ cos(θ/2) | centre offset = tan(θ/2) | lean | inner = tan(45° − θ/4) | outer = tan(45° + θ/4) | R² − r² |
+|---|---|---|---|---|---|---|
+| 40° | 1.0642 | 0.3640 | 20.000° | 0.7002 | 1.4281 | 1.000000 |
+| 90° | 1.4142 | 1.0000 | 45.000° | 0.4142 | 2.4142 | 1.000000 |
+| 110° | 1.7434 | 1.4281 | 55.000° | 0.3153 | 3.1716 | 1.000000 |
+
+   - Tilt: (40°, 25°) thin 0.2958, fat 0.4729, ratio 1.599; (110°, 20°) 1.0963, 2.0482, 1.868; (90°, 30°) 0.7321, 1.5774, 2.155. Worked: sin 20° = 0.34202, cos 20° = 0.93969, sin 12.5° = 0.21644; 0.34202 ÷ (0.93969 + 0.21644) = 0.2958 and 0.34202 ÷ (0.93969 − 0.21644) = 0.4729.
+   - Caps: 2 asin(cos 20° ÷ 2) = 2 asin(0.46985) = 56.05°, fat ÷ thin 3.000; 2 asin(cos 55° ÷ 2) = 2 asin(0.28679) = 33.33°, 3.000. Nearest approach to the far pole 180 − 110 − 33.33 = 36.67°. The cap in g at 25° per g: 56.05 ÷ 25 = 2.24 g and 33.33 ÷ 25 = 1.33 g.
+   - The 22.5° lift on z₁ maps fibre 0 onto fibre 1 (error 4.6e-16). Gauss linking with 600-point polygons: (40°, 0°)–(40°, 180°), (40°, 0°)–(110°, 90°) and (90°, 0°)–(90°, 22.5°) all give +1.0000.
+9. **Formulas checked against sources.** Wikipedia's direct construction p(z₀, z₁) = (2z₀z̄₁, |z₀|² − |z₁|²), the same map as section 4 with indices shifted; the fibre through the projection point becomes a straight line; fibres over a latitude are linking Villarceau circles on nested tori. The Villarceau parametrisation (±r + R cos ϑ, √(R² − r²) sin ϑ, r sin ϑ): radius R, offset r, turned asin(r ÷ R). **Cited** (Wikipedia "Hopf fibration" and "Villarceau circles", 2026-12-01).
+
+### 5-golden benchmark inspection (`tests/golden/images`, opened at 1:1)
+
+- **LiquidGlass** (`03_redline_strobe`): the gear lens is the one large bright object, and the shift row is a separate lit strip. Match: the gear brighter and larger than any ring (rings at most 35% of the gear), and the lamps an element that is never mistaken for the figure.
+- **PorscheAnalog** (`02_mid_cruise`): one reading per pod, tabular figures, a lit needle hub, true black between the pods. Beat its density: one figure, and at least 30 px of black between the gear, speed and the figure.
+- **BoschDdu** (`03_redline_strobe`): only the LED row strobes; everything else holds. Match: on the limiter only the ten lamps strobe; the figure and the tach arc hold still (θ clamped at 110°).
+- **Gt7HoodPro** (`hood_04_drift_braking`): frameless, thin elements on black, gear and speed read as one pair. Match: gear and speed side by side at one height, no housing round the figure.
+- **RetroCyber** (`02_mid_cruise`): the display technology drawn as it really looks (VFD segments, ghost 888). Match it in material honesty for this dash's own technology, the raytraced tube: rings shaded as solid glossy tubes with true over/under gaps, not flat hairlines.
+
+### Kit & Prebuild Reuse Gate (pre-Penpot, read-only)
+
+- `KPR1`: yes. No `assets/clusters/hopf_fibration/` folder and no `manifest.json` on this head; `tools/asset-forge/src/prebuild/kits.rs` lists HopfFibration among the dashes with no kit; `PREBUILD.md` line 25 says it reuses the `liquid_glass` studio plate (seed 77203). The Drive `hopf_fibration/references/` folder was read (the same files as `D:\FH6\dashes\hopf_fibration\research\references\` before this pass).
+- `KPR2`: yes. Rings: `Shape::Polyline` (`painter.rs`; `sd_polyline` in `shape.wgsl`). Glow: `bloom.wgsl`, or one soft polyline pass. Blend: `Normal` and `Add` (`paint.rs`; no max). Springs `ribbon`, `gBall`, `snap`, `default` and the limiter: `anim.rs` (`Spring`, `Hysteresis`, `Strobe`, `StrobeClock`). Hue ramp: `color.rs` (`Oklch`) with the palette. Camera: a fixed orthographic 25° view needs only a 3 × 3 rotation, so `perspective.rs` (`Camera25`) is not needed. Logo: `logo.rs` (`CarLogo`) through `common/label.rs` `logo_zone`. Real tube meshes: the mesh pass exists (`mesh.rs`, `mesh.wgsl`); whether it takes geometry rebuilt each frame is NOT ASSESSED (open question 4).
+- `KPR3`: yes. `common/mod.rs` `ShiftLights`; `common/hero_gear.rs` `HeroGear`; `common/speed.rs` `TabularSpeed`; `common/tach.rs` `TachArc` (whether it takes an elliptic path is not checked; else `common/ribbon.rs` `PathRibbon`); `common/gball.rs` `felt_force` and `GBall` (its spring and force vector feed the tilt; its `draw_meter` look is not used); `common/label.rs` `micro_label` and `logo_zone`; `common/type_sets.rs` `ABSTRACT`; `housing.rs` `default_for` (no housing); `review.rs` `STATES`, `sequence_frame`, `Driver`.
+- `KPR5`: yes for this stage. Departures that will need a written justification: a tube lookup mapped across a stroke's width (no stroke-width mapping for `ImagePaint` was found; NOT ASSESSED in code). No new optical term is proposed.
+- `KPR4`, `KPR8`, `KPR9`: NOT ASSESSED (pre-cloud step).
+- Finding: `assets/clusters/hakosuka_s20/prebuild/sprites/jewel_lamp_28_on_0.png` and `jewel_lamp_28_off_0..2.png` exist if the board wants lens lamps (open question 6).
+
+### Layout that is not the shared skeleton
+
+The skeleton is a centre object, gear and speed as bare text either side, a bead row above and a wordmark below. The brief's start (a straight lamp row at −300, gear and speed above the figure, the felt force as a bare number at the left) already keeps the readings off the figure's flanks, but its straight lamp row and bare number are skeleton parts. **Our reading, proposed for the board:** take the benchmark's own composition, Johnson's figure plus its base-sphere inset (a fibre bundle and its base), and make the frame round the figure the instrument.
+
+Local px from the cockpit anchor (1920, 1835), y down; envelope x ±720, y −320 to +240. Absolute positions in the 3840 × 2160 frame in the second column.
+
+| Part | Local | Absolute | What it reads |
+|---|---|---|---|
+| Gear (rank 1), Exo 2 800 cap 150 (or the Abstract set, question 2) | centre (0, −205), y −280 to −130 | (1920, 1630), y 1555 to 1705 | on the torus's axis, above the figure on true black |
+| Speed (rank 2), tabular, cap 84 | x +172 to +328, centred on y −205 | x 2092 to 2248, y 1588 to 1672 | beside the gear at the same height: the GT7 glance pair |
+| Base sphere (Ø170) | centre (−260, −205), x −345 to −175 | (1660, 1630), x 1575 to 1745 | Johnson's inset made an instrument: the live circle on S² at θ from the revs, tilted by τ from the felt force, its 16 base points in the rings' hues; the honest G-ball. \|g\| to one decimal, cap 36, right-aligned at x −370 (abs 1550) |
+| Torus (rank 4), untilted envelope fitted to 640 × 280 | centre (0, +30), y −110 to +170 | (1920, 1865), x 1600 to 2240, y 1725 to 2005 | fatness is the revs, the swell is the felt force, the slide is the gear change. Height-limited: 172 px per unit at idle (491 × 280) and 64.7 at the shift point (410 × 280) |
+| Instrument ellipse | centre (0, +30), a 540, b 200 | centre (1920, 1865) | one fixed ellipse round the figure that never follows it |
+| Tach (rank 3) | the lower half of the ellipse, 9 → 6 → 3 o'clock, 1,225 px long, bottom at y +230 | bottom (1920, 2065) | lit from the left; numerals cap 24 inside the arc, only in its lower third, clear of the torus |
+| Shift lamps (rank 1), Ø28, two brackets of five | the upper ends of the same ellipse, φ 180° → 135° at equal arc length (pitch 56.0 px): (−540, +30), (−521, −22), (−481, −61), (−433, −89), (−382, −111), mirrored on the right | left (1380, 1865), (1399, 1813), (1439, 1774), (1487, 1746), (1538, 1724); right at x 2460, 2441, 2401, 2353, 2302, same y | fill from 9 and 3 o'clock up toward the gear, both sides at once; only they strobe. Arc and brackets close round the figure except at the top, where the readings sit |
+| Logo zone (rank 5) | x +470 to +690, y −300 to −250 | x 2390 to 2610, y 1535 to 1585 | no wordmark under the figure |
+
+Clearances (**Computed**): gear bottom to the torus fit box 20 px (raise the gear to −215 if the blur gate wants 30); top lamp centre to the base sphere's centre 154 px, so 55 px between their edges (154 − 85 − 14); the outer lamp's inner edge at x ±526 against a 30% swell of the 320 px half-width (416 px) at the torus's widest row, 110 px.
+
+How it differs from each sibling (their briefs in CATALOG.md, and the layout sections already in their RESEARCH.md):
+- `VisionPetals` (brief): gear on a core in the flower's middle, a straight bead row at −296, an arc of radius 246 over the top. Here the gear is outside the figure, the lamps are brackets on an ellipse, and the tach runs under the figure.
+- `LiquidMorph` (proposed): a strand of drops across the top that is both tach and lamps, with the readings hanging from it. Here the lamps rise from the sides and the tach is underneath.
+- `LorenzButterfly` (proposed): gear in the butterfly's waist, lamps on a V over the wings, speed above the gear. Here gear and speed share one line above the figure, and the lamps are the ends of an open ellipse.
+- `SuminagashiMarble` (proposed): gear stone at (−300, 0) as the ink's source, lamps as a collar on it, speed downstream at the right. Here everything is symmetric about the axis except the small base sphere.
+- `KaleidoscopeMirror` (brief): a Ø380 eyepiece with the gear on its core, an arc over the top, speed and force at ±390. Here no circle frames the figure, and the force is a sphere, not a number.
+- `GoldenAngle` (brief): an elliptic seed field with the gear on a core and pads at ±330. Here the ellipse is an instrument line round empty black, and nothing sits on the figure.
+- `HyperbolicTiles` (brief): two discs at ±430 with the gear between them. Here one figure and one small sphere, at different sizes and heights.
+- `FaradayMandala` (brief): one Ø760 dish, the gear on its post, a rim tach, a straight lamp row. Here the gear is above, the tach is an open lower arc and the lamps are side brackets.
+- Thumbnail tells: a woven doughnut on black, a small sphere at upper left, a bright gear-and-speed pair at top centre, and a lit lower arc whose ends turn up into lamp brackets.
+
+### Open questions (97% rule: listed, not guessed)
+
+1. **Zoom policy** (section 9, question 1) is still open; this layout assumes option (a), θ only, with 30% swell headroom.
+2. **Typefaces:** the brief's Exo 2 and Barlow Semi Condensed against the Abstract type set in `common/type_sets.rs` (Jost, IBM Plex Sans Condensed, IBM Plex Mono, STIX Two Text, Syne). Which wins?
+3. **Lamp brackets** depart from the brief's straight row at −300: the HMI lead confirms that two side brackets read as one shift strip in peripheral vision, and the fill direction (from 9 and 3 o'clock up toward the gear).
+4. **Tubes:** polylines with a tube lookup, or real tube meshes through the mesh pass (the category's rule 6, "complex geometry is real geometry")? Whether `mesh.rs` takes geometry rebuilt every frame without per-frame allocation is not checked.
+5. **Base sphere:** may it replace the brief's felt-force number at the left, and may its dots carry the rings' hues, given that the colour law limits hue changes to the rank-4 figure?
+6. **Borrowing `hakosuka_s20`'s jewel lamps** across dashes, or procedural lamps.
+7. **Elevation:** at 25° the fit is height-limited (the figure is 410 to 491 px wide in a 640 px box). A lower view, for example 18°, widens it; the board picks, and the over/under chunk test of section 4 is re-run at that angle.
+8. **Three stray files:** `ref_04_torus_villarceau_24.svg`, `ref_05_torus_villarceau_circles.svg` and `ref_06_torus_villarceau_point.svg` in the D: references folder are Wikimedia "429 Too many requests" pages (3,512 bytes each) from a failed fetch in this pass. Nothing is deleted without TJX's yes, so they stay, marked in that folder's `SOURCES.md`; use the `.png` renders of the same files.
+
+### What the build thread can skip
+
+- Re-checking the benchmark's facts, dates, licences and projection against Commons, `hopf.html` and `hopf-production.html` (done; corrections in sections 1 and 2 and above).
+- Re-checking the Wikipedia formulas: the Hopf map, the line through the projection point, the Villarceau parametrisation (done).
+- Re-computing section 4 and the catalog's maths row: radii, offsets, leans, inner and outer radii, the tilt table, caps, nearest approach, the 22.5° turn and Gauss linking (done; no change).
+- Labelling every telemetry input against rule 1 (done; the optional inputs are unverified and not needed).
+- Fetching the reference images (done: `D:\FH6\dashes\hopf_fibration\research\references\`, nine new image files, logged in its `SOURCES.md` and `FETCHED.md`).
+- The 5-golden benchmark inspection (lines above).
+- The pre-Penpot reuse gate `KPR1` to `KPR3` and `KPR5` (above); `KPR4`, `KPR8` and `KPR9` remain for the pre-cloud step.
+- Proposing a layout that is not the shared skeleton (above; the board still decides it).
+- Still to do in the thread: the open questions above, the `--stats` perf measurement (section 4), the matrix row update, and the unit test that pins the swell direction's sign.

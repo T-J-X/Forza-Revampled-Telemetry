@@ -221,3 +221,97 @@ Figures: https://commons.wikimedia.org/wiki/File:Hyperbolic_domains_642.png, htt
 Display: A. Simmons, "QD-OLED and WOLED Fringing Issues", PC Monitors, https://pcmonitors.info/articles/qd-oled-and-woled-fringing-issues/
 
 Repo: `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, categories), `CLUSTER_PROMPT.md`, this module's `spec.md` and `README.md`, `docs/design/families/fluid-generative.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-kit/src/cluster.rs` (`Signals`, `Gear::from_raw`), `crates/fh6-kit/src/shape.rs` and `shaders/shape.wgsl` (Arc, Line, stroke coverage), `crates/fh6-core/src/telemetry.rs`, PR #18 branch `PREBUILD.md`, `kits.rs` and this dash's prebuild manifest; sibling notes `golden_angle/RESEARCH.md` and `kaleidoscope_mirror/RESEARCH.md`.
+
+## Research-ahead check (orch-abstract, 2026-12-09)
+
+Run by the Abstract orchestrator's research agent before the dash thread starts, under `D:\FH6\orchestrators\abstract\RESEARCH_AGENT_BRIEF.md`. Findings and yes/no only. The arithmetic was re-run in Node (double precision; the scripts `tiles.mjs` and `misc.mjs` are kept in `D:\FH6\dashes\hyperbolic_tiles\research\recheck\`, outside the repo). No cargo build, no GPU, no Penpot, no git. The Drive folder was mounted, but the dash's material was read from `D:\FH6\dashes\hyperbolic_tiles\` (`research\`, `references\`, `masters\google-drive\`).
+
+### What changed and why
+
+1. **Every number of section 4 re-computed; no change.** Labels: **Computed** = this pass; **Cited** = a named source read; **Our reading** = a conclusion for the board.
+   - **The fundamental triangle** (**Computed**): a {p, q} tile splits into 2p congruent right triangles with corners at the tile centre C (angle π/p), a tile vertex V (angle π/q) and an edge midpoint M (angle π/2). The hyperbolic law of cosines for angles, cosh a = (cos A + cos B cos C) ÷ (sin B sin C), gives each side:
+     - CV = R_h, opposite the right angle: cosh R_h = (0 + cos(π/p) cos(π/q)) ÷ (sin(π/p) sin(π/q)) = cot(π/p) cot(π/q).
+     - CM = r_in, opposite π/q: cosh r_in = (cos(π/q) + cos(π/p) · 0) ÷ (sin(π/p) · 1) = cos(π/q) ÷ sin(π/p).
+     - VM = e ÷ 2, opposite π/p: cosh(e ÷ 2) = cos(π/p) ÷ sin(π/q).
+     - Check by the Pythagorean form (the law of cosines with C = 90°): cosh R_h = cosh r_in × cosh(e ÷ 2). For {6,4}: 1.414214 × 1.224745 = 1.732051 = cot 30° · cot 45° = 1.732051 × 1. Held to six places for all ten gears.
+     - Triangle area = π − π/p − π/2 − π/q (the angle deficit); the tile is 2p of them: π(p − 2 − 2p ÷ q). For {6,4}: triangle area = π(½ − 1/6 − 1/4) = π ÷ 12, tile = 12 × π ÷ 12 = π, area ÷ π = 1.0000 (table).
+   - **Poincaré and Klein corner radii:** tanh(R_h ÷ 2) and tanh R_h. {3,7}: cot 60° = 0.577350, cot(π/7) = 2.076521, product 1.198880 = cosh R_h, R_h = 0.620672, tanh(0.310336) = 0.300743, tanh(0.620672) = 0.551596. {6,4}: R_h = arccosh 1.732051 = 1.146216, 0.517638 and 0.816497.
+   - **The per-gear table of section 4 is confirmed on all ten rows** (R_h, both corner radii, area ÷ π, r_in, e). The angle table (**Computed**, π/p, π/q in degrees): {3,7} 60.0000 and 25.7143; {4,5} 45 and 36; {5,4} 36 and 45; {6,4} 30 and 45; {7,3} 25.7143 and 60; {8,3} 22.5 and 60; {9,3} 20 and 60; {10,3} 18 and 60; {11,3} 16.3636 and 60; {12,3} 15 and 60. (p − 2)(q − 2) is 5, 6, 6, 8, 5, 6, 7, 8, 9, 10: all above 4.
+   - **Edge lengths** e = 2 arccosh(cos(π/p) ÷ sin(π/q)): {3,7} cos 60° ÷ sin(π/7) = 0.5 ÷ 0.433884 = 1.152382, e = 1.09055 (the note's 1.0906 is the same, rounded); {7,3} 0.900969 ÷ 0.866025 = 1.040349, e = 0.56626 (note 0.5663); {6,4} 0.866025 ÷ 0.707107 = 1.224745, e = 1.3170; {12,3} 0.965926 ÷ 0.866025 = 1.115355, e = 0.9516. All match.
+2. **Edge counts re-computed by an independent tiler** (**Computed**: BFS of half-turns about edge midpoints on the hyperboloid, edges with both ends within 3.2): at rest 150, 56, 60, 48, 182, 104, 72, 60, 44, 48 for gears 1 to 10, exactly the note's. During a slide (6 force levels t = 0.3 to 1.8 × 24 directions, a coarse search) the maximum seen is 172, 74, 79, 48, **200**, 113, 80, 66, 57, 51. The note's exhaustive 202 for {7,3} is not contradicted (a coarse search finds 200); keep 202 as the test bound.
+3. **Slide and ease values re-computed; no change.** 1 g: t = 1.2 gives tanh 0.6 = 0.5370 and tanh 1.2 = 0.8337 (Klein by 2z ÷ (1 + z²) = 1.074099 ÷ 1.288389 = 0.833655). The global ease 1.8 tanh(1.2 ÷ 1.8) = 1.0490 gives 0.4812 and 0.7814 and fails the 0.537 test, as the note says. The explicit C¹ ease has slope 1.2 on both sides of 1.2 g (0.36 ÷ 0.3 = 1.2); 0.25 g 0.1489/0.2913, 1.2 g 0.6169/0.8937, 1.5 g t = 1.7142 0.6948/0.9372, 2 g t = 1.7965 0.7155/0.9464, limit 0.7163/0.9468. Stacking 0.6 right then 0.6 up leaves a turn of 9.701° (the note's 9.70°). Circle Limit III's angle arccos(0.174155) = 79.9705° and δ = artanh(cos ω) = 0.17595. At 15° of slip the proposed δ = 0.176 gives ω = 79.968°. Pixel scales on a Ø400 disc: at d = 2.8, 21.62 px per unit in Poincaré's against 2.94 radial and 24.23 tangential in Klein's; at d = 3.2, 15.05 against 1.32 and 16.28. All match.
+4. **Sources re-checked on 2026-12-09.** Dunham, isis4 section 1: Circle Limit IV is built on {6,4}; p is twice the number of angels or devils meeting at their feet, q the number of wing tips meeting at a point (**Cited**, re-read). The NGA page (accession 1982.90.9, 41.91 cm) returned HTTP 403 to an automated fetch today, so those dimensions are **Cited** from the 2026-11-28 reading and not re-verified; the build thread opens the page in a browser if it needs the number. Coxeter 1979 and Casselman are cited through the pages named in section 10, unchanged.
+5. **References.** `D:\FH6\dashes\hyperbolic_tiles\research\references\` already holds 38 files: Dunham isis4 figures 1 to 11, the AMS Casselman figures (Coxeter's Figure 7), Wikimedia tilings ({6,4,2}, {8,3}, {3,8}, {7,3} in both discs, {5,4}, {3,7}, the Klein-to-Poincaré figure) and a fair-use Circle Limit III overlay. Nothing new was fetched in this pass: every row of RESEARCH.md section 2 that offers an image is already on D:. The NGA, md04 PDF and pcmonitors rows have no downloadable image and stay unfetched.
+6. **Facts of the brief and the catalog row checked, nothing wrong found.** The pre-research corrections already in the catalog brief (202, {9,3} 72, {10,3} 60, {11,3} 44, the ease, 605) stand. Telemetry: every field the dash uses (gear, rpm, idle rpm, max rpm, the learned shift rpm, acceleration for g_lat and g_long, speed, throttle) is on the verified list of AGENTS.md rule 1; `slip_deg` (optional hypercycle bow) is derived from velocity, also verified. `docs/TELEMETRY_USAGE_MATRIX.md` still carries the scaffold row (`rpm`, `max_rpm`, `gear`, `speed`); the build thread adds idle and shift rpm, acceleration and throttle in its commit (G2, G3).
+7. **Prebuild on main read** (`assets/clusters/hyperbolic_tiles/prebuild/`): `manifest.json` lists `disc_rim_ring_400` (416 × 416 at 1:1, 832 master, three keys: rest at −135°, swings −160° and −110°, plus `_emission` in the Drive copy) and `etched_glass_grain` (4096² computed master, seed 720001, Worley cells of 14 px, luminance 0.5 ± 0.03, no runtime file). The Drive folder also has a ComfyUI `hero_etched_glass_grain_seam_00001_.png` (the library gap's candidate; whether it passes the 1:1 vetting is not checked here, it is for the build thread's `kit-and-prebuild-reuse-gate` vetting).
+
+### 5-golden benchmark inspection (`tests/golden/images`, goldens opened at 1:1)
+
+- **LiquidGlass** (`03_redline_strobe`): the gear lens is the one large bright object; the shift row is a separate lit strip. Match: the gear is brighter and larger than anything in either disc (tile edges at most 30% of the gear's luminance), and the lamps are a separate element never mistaken for the figure.
+- **PorscheAnalog** (`02_mid_cruise`): one reading per pod, tabular figures, true black between pods, a lit hub. Beat its density: the discs hold no needle or scale; at least 30 px of black between the gear, the speed and each disc's lamp bracket (this layout: 34 px at the gear, section below).
+- **BoschDdu** (`03_redline_strobe`): only the LED row strobes. Match: on the limiter only the ten lamps strobe; both rims hold a steady `shift` colour; tiles and the slide hold still.
+- **Gt7HoodPro** (`hood_04_drift_braking`): frameless thin elements on black; gear and speed read as one pair. Match: gear and speed stand in one column on the centre line, no housing, no pad edge.
+- **RetroCyber** (`02_mid_cruise`): the display technology drawn as it is (VFD segments, scanlines). Match it in material honesty for this dash: the rims are rendered machined rings and the tile edges are tapered lines that thin with the metric, never a flat uniform stroke.
+
+### Kit & Prebuild Reuse Gate (read-only, pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/hyperbolic_tiles/prebuild/` holds `manifest.json`, `README.md`, `sheet.png` and `sprites/disc_rim_ring_400_0..2.png`; `tools/asset-forge/src/prebuild/kits.rs` (line 794) has the `hyperbolic_tiles` kit; `mod.rs` still has `Scaffold::new` (line 23), so the dash is not started.
+- `KPR2`: yes. `crates/fh6-kit/src/shape.rs` has `Shape::Arc`, `Shape::Line` and `Shape::Circle` (the tiling needs no more); `painter.rs`, `paint.rs` (blends `Normal`, `Add`, `Screen`, `Multiply`; no max), `anim.rs` (`Spring`, `Hysteresis`, `Strobe`), `math.rs`, `images.rs` for the rim sprite and the grain, `logo.rs` (`CarLogo`), `noise.rs`. The Möbius and tiling maths (f64 on the CPU) is new code, in the dash module.
+- `KPR3`: yes. `common/mod.rs`: `ShiftLights` (with `draw_arc`, which the lamp brackets below use), `GearGlyph`, `SpeedReadout`; `common/tach.rs` `TachArc`, `common/hero_gear.rs`, `common/speed.rs`, `common/gball.rs` `felt_force`, `common/label.rs` (`micro_label`, `logo_zone`), `common/type_sets.rs` (`ABSTRACT`); `review.rs` states and sequence. Whether `TachArc` takes a 270° mirrored arc on a Ø416 rim is NOT ASSESSED; else `common/ribbon.rs`.
+- `KPR4`: no for the rim ring beyond the sprite: the sprite is 416 px (a Ø400 face plus 8 px of ring each side); the 8 px width and the three keys are what main holds. Whether the swing keys are enough for the glance-to-glance light change is a board question.
+- `KPR5`: yes for this stage. No new optical term is proposed; the disc faces are not glass.
+- `KPR8`, `KPR9`: NOT ASSESSED (pre-cloud step).
+- Missing, so the build thread must supply: the tiling generator and the Möbius re-centring (new code, section 4); a bespoke 4096² ComfyUI etched-glass macro (section 8's first gap; a candidate is on Drive); ten 28 px lamp lenses (section 8's second gap; `assets/clusters/hakosuka_s20/prebuild/sprites/jewel_lamp_28_*` exist but the note rejects the period jewel).
+
+### Layout that is not the shared skeleton
+
+The audit's skeleton is a centre object, gear and speed as bare text either side, a bead row above and a wordmark below. The brief's start (two discs at ±430, the gear between, a straight 760 × 28 lamp row at y −296, a wordmark/logo zone) keeps the lamp row and the pad-less gear and speed from that skeleton. **Our reading, proposed for the board:** the two discs are the figure and carry the revs (the 270° rims) and the shift lights (brackets hugging each disc); the gear is the tiling's own side count, so the numeral in the lane repeats what the discs show; there is no straight row and no wordmark.
+
+Local px about the cockpit anchor (1920, 1835), y down; envelope x ±720, y −320 to +240; absolute positions in the 3840 × 2160 frame.
+
+| Part | Local | Absolute | What it reads |
+|---|---|---|---|
+| Poincaré disc (rank 4), face Ø400 with the rim sprite (Ø416) | centre (−430, −40), x −630 to −230, y −240 to +160 | (1490, 1795), x 1290 to 1690, y 1595 to 1995 | the tiling in true angles; the plane slides in it |
+| Klein disc (rank 4), same size, mirrored | centre (+430, −40) | (2350, 1795), x 2150 to 2550 | the same tiles as straight chords |
+| Rev arcs (rank 3), 270° on each rim at R 200, lit from 6 o'clock up the outer side | the arc ends at the lane side, 3 o'clock | left from (−430, +160) abs (1490, 1995) | rpm by arc length, mirrored on both discs; the open 90° (lower lane-side quadrant) faces the gear |
+| Rev numerals (Barlow Semi Condensed, cap 22), left disc only | on R 226 round (−430, −40), outer 180° and the crown, none within 20° of 6 o'clock | leftmost x −668 (abs 1252) | the car's scale; none on the right disc |
+| Shift lamps (rank 1), Ø28, two brackets of five | on R 232 round each disc centre at 24° steps from the lane side (φ −48, −24, 0, +24, +48): left x −274.8, −218.1, −198, −218.1, −274.8 at y −212.4, −134.4, −40, +54.4, +132.4; right mirrored in x | left abs (1645, 1623), (1702, 1701), (1722, 1795), (1702, 1889), (1645, 1967); right x 2195, 2138, 2118, 2138, 2195 | a pair of parentheses ") (" round the gear lane; fill from both ends of each bracket toward the middle lamp at gear height; only they strobe |
+| Gear (rank 1), Exo 2 800 cap 170 | centre (0, −70), y −155 to +15 | (1920, 1765), y 1680 to 1850 | the numeral; the same gear picks {p, q} in both discs |
+| Speed (rank 2), tabular, Exo 2 300 cap 96 | (0, +110), y +62 to +158 | (1920, 1945), y 1897 to 1993 | one column with the gear, 47 px under it |
+| Model labels (cap 16, Titillium Web) | (−430, +226) and (+430, +226), y +218 to +234 | (1490, 2061), (2350, 2061) | "Poincaré" and "Klein" |
+| Logo zone (rank 5) | (0, +205), 160 × 36 | (1920, 2040) | brand or custom name, in the lane under the speed |
+
+Clearances (**Computed**): rim sprite outer radius 208, so the lane-side rims stand at x ±222; the lamp at φ = 0 sits at x ±198 with edges ±184 to ±212, 10 px from the rim (232 − 14 − 208); the clear lane is x ±184, 368 px wide. A two-digit gear ("10") at cap 170 is about 300 px wide (estimate: digit about 0.62 em, em = 170 ÷ 0.7 = 243 px, 2 × 150) so 34 px stay to each lamp edge: **Our reading, to be measured with the font on the board**. Three-digit speed at cap 96 is about 250 px, ±125, 59 px clear. Lamp pitch: chord 2 × 232 × sin 12° = 96.5 px (arc 97.2). The rim sprite and rings reach x ±638; the numerals reach x −668 (left) while the core half-width at this height is about 640 (`fit.rs` values quoted in the Kaleidoscope section: 592 at −320, 640 at −75, 541 at +240), so the numerals can lie 28 px outside the scrim's dome: open question 3. Labels and logo lie within y +240.
+
+How it differs from each sibling (briefs in CATALOG.md and the layout sections already in their RESEARCH.md):
+- `VisionPetals` (brief): one centred glass flower round a core, a bead row at −296, an arc tach of R 246. Here: two flat discs of fine lines, no central figure, no row.
+- `LiquidMorph` (proposed): a strand across the top at y −240 that is both tach and lamps, drops of Ø250 and 280 × 150 at (0, −40) and (±306, +70). Here: lamps are two brackets at the lane, nothing hangs from them, the readings are one column.
+- `LorenzButterfly` (proposed): gear in the waist at (0, −20), a V of lamps over the wings, speed above the gear at −200. Here: two separate round figures, gear above speed, lamps as parentheses at the sides of the gear. Its own note names this dash as its closest thumbnail risk (two lobes about a centre gear); the tell is that the lobes here are filled discs of a fine mesh with a machined rim, not open loops.
+- `SuminagashiMarble` (proposed): gear stone off centre at (−300, 0), lamps as a collar on the stone, speed at (+300, −30). Here: everything is symmetric about the centre line except the numerals.
+- `KaleidoscopeMirror` (proposed): one Ø420 round body about (0, −45), gear in the core, a U arc at R 234 and a crown of lamps. Here: two bodies at ±430, the gear stands in the black between them, not in a figure.
+- `GoldenAngle` (proposed): an elliptic seed field 1120 × 400 with a keyhole core at (0, −40), and florets on the upper rim. Here: two circles with a clear lane, no keyhole, lamps beside the gear.
+- `HopfFibration` (proposed): gear and speed above one torus at (0, +30), a small base sphere at (−260, −205) and ellipse brackets at x ±540 to ±382. Here: two figures of equal size, gear and speed below each other, brackets that curve toward the lane (x ±198 to ±275), not around the figure.
+- `FaradayMandala` (brief): one Ø760 dish, the gear on its post, a rim tach ring, a straight lamp row. Here: two Ø400 discs, no post, no straight row; the thumbnail risk is its hexagonal cells in third band, so keep the edges thin and the faces black.
+- Thumbnail tells: two round meshes side by side, the left with curved lines and the right with straight ones, a bright gear and speed pair between them, framed by a ")" and a "(" of lamps, a lit rim arc rising on the outside of each disc.
+
+### Open questions (97% rule: list, never guess)
+
+1. **Rim arc geometry.** The brief says a 270° lit arc "filling from the bottom up the outer side"; where its open 90° sits, and whether the arc ends at 3 o'clock (assumed), is not stated. The board decides against the lamp brackets at the lane side.
+2. **Gear and speed widths** (the 34 px clear on each side of "10" at cap 170) are estimated from a digit-width guess, not measured with the shipped font; the build thread measures them in Penpot.
+3. **Scrim fit.** The numerals at R 226 reach x −668 against a core half-width of about 640: does the cockpit scrim cover them, or do they move inside the face? Check with `crates/fh6-core/src/fit.rs`.
+4. **The lamp brackets** depart from the brief's straight row at −296: does the HMI lead confirm that two side brackets at gear height read as one shift strip in peripheral vision, and that filling from the bracket ends to the middle is outside-in?
+5. **Rim sprite size.** The 416 px sprite fits a Ø400 face with an 8 px ring; confirm that the ring width and swing keys read at thumbnail size.
+6. **Cut-off radius, ease, direction of the slide, colour, EVs and hypercycle** stay as in section 9 questions 1 to 7.
+7. **NGA record.** The page gave HTTP 403 to an automated fetch on 2026-12-09, so its dimensions are not re-verified.
+8. **`TachArc` reuse** for a 270° mirrored arc on a rim: not checked in code.
+
+### What the build thread can skip
+
+- Re-checking the benchmark's facts and Dunham's {p, q} statements for Circle Limit I to IV (done; section 1 and the note above).
+- Re-computing section 4 and the catalog's maths row: R_h, corners, area, inradius, edge, angles, edge counts at rest, the slide ease table, the stacking angle, the Circle Limit III angle and the pixel scales (done; no change).
+- Labelling every telemetry input against rule 1 (done).
+- Fetching reference images (done: 38 files on D:, nothing new needed).
+- The 5-golden benchmark inspection (lines above).
+- The pre-Penpot reuse gate `KPR1` to `KPR3` and `KPR5` (above); `KPR4`, `KPR8` and `KPR9` remain.
+- Proposing a layout that is not the shared skeleton (above; the board still decides it).
+- Still to do in the thread: the open questions above, the `--stats` perf measurement, the matrix row update, the unit tests of section 4 (with the 202 bound), the ComfyUI texture and lamp lenses, and the Penpot board.

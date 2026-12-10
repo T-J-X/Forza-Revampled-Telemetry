@@ -20,12 +20,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Search the web first. Re-read every Cited point of RESEARCH.md at its source; fetch R1 to R11 to the PC and into `D:\FH6\dashes\suminagashi_marble\research\`; confirm B3 (irregular rings) on R1 and R2; time a suminagashi demonstration video for drop spread and brush cadence and check it against the `snap` spring; add the DGM15 pre-flight charts (the figure at gear 1, 4 and 8 for a 4-cylinder, a V8, a V12, a 4,500 rpm diesel and an EV; edge aliasing of 192-point rings when combed; the comb cap; the CPU budget of about 240 line chunks) and the DGM11 sibling check against `CymaticResonanceField`, `HopfFibration`, `GoldenAngle`, `VisionPetals` and `KineticLiquidMetal`. Pass the three LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md holds the confirmed or corrected points, the video timing, the pre-flight charts and the sibling check, each with its source.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1 and the Drive references; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the three kit surfaces, the Hakosuka jewel lamps, the kit's shapes and springs and `common/`; write the inventory into RESEARCH.md.
 - Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 3. Penpot board (step 2)
 Take a Penpot copy, create `07 · SuminagashiMarble`, and draw the 3840 × 2160 board with the binnacle guide: the 1240 × 330 tray in its lacquered rim at (0, +20), the gear stone Ø200, the speed stone and the felt-force stone (260 × 130 at ±420), the ten lamps at y −185, the rim light bar with its numerals; the rings at gears 1, 4 and 8, combed and uncombed (brief); the four review states; the limiter state; the motion notes for the drop, the comb and the downshift drain. Resolve on the board: ring 9 against the side stones (2.1 px at rest), the comb cap, stroke order, perfect rings or the per-car wobble (RESEARCH.md §9). Check AHP11 (envelope, 1000+ HP power is not shown, logo zone for a square emblem) and the glance hierarchy. Write the zone table at the top of `mod.rs` and the page and board IDs into README.md.
