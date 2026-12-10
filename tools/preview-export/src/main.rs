@@ -229,6 +229,8 @@ fn run() -> Result<()> {
     }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
+    // The dash blocker's carbon plate, for the scrim cards and any view that draws it.
+    fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, assets));
     if args.no_assets {
         println!("assets: none (--no-assets): no pack fonts, no images, no logos");
     } else if asset_dir.join("fonts").is_dir() {
@@ -278,6 +280,7 @@ fn run() -> Result<()> {
     }
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
+        fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }

@@ -21,7 +21,8 @@ pub use camera_status::{CameraPatchHandle, CameraPatchState, CameraPatchStatus, 
 pub use capture::{PacketCapture, PacketTap};
 pub use cars::{BrandPalette, CarDatabase, CarDatabaseError, CarEntry};
 pub use config::{
-    AppConfig, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit, TelemetryPorts, WeatherMode,
+    AppConfig, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, ScrimStyle, SpeedUnit, TelemetryPorts,
+    WeatherMode,
 };
 pub use config_watch::{ConfigHandle, ConfigWatcher};
 pub use fit::{FitView, ScrimFit, ViewPlacement};

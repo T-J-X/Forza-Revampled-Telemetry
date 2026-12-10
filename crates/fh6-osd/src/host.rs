@@ -99,7 +99,7 @@ impl OsdHost {
     pub fn blocker_focused(&self, cfg: &AppConfig) -> bool {
         matches!(
             self.ctl.focused_row(cfg, &*self.fit),
-            Some(crate::model::RowId::Scrim(_))
+            Some(crate::model::RowId::Scrim(_) | crate::model::RowId::BlockerStyle)
         )
     }
 

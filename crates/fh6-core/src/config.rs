@@ -512,6 +512,90 @@ impl fmt::Display for WeatherMode {
 
 serde_by_name!(WeatherMode, "a weather (Auto, Clear or Rain)");
 
+/// What hides the factory dash in the cockpit view (`OemDashStyle`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ScrimStyle {
+    /// Nothing (`"Off"`).
+    Off,
+    /// The feathered black dome (`"Dome"`).
+    #[default]
+    Dome,
+    /// A bolted forged-carbon blanking plate with a gloss clear coat (`"CarbonGloss"`).
+    CarbonGloss,
+    /// The same plate with a frosted coat (`"CarbonFrosted"`).
+    CarbonFrosted,
+}
+
+impl ScrimStyle {
+    /// Every style, in the order the OSD steps through them.
+    pub const ALL: [ScrimStyle; 4] = [
+        ScrimStyle::Off,
+        ScrimStyle::Dome,
+        ScrimStyle::CarbonGloss,
+        ScrimStyle::CarbonFrosted,
+    ];
+
+    /// The config name (`"Off"`, `"Dome"`, `"CarbonGloss"`, `"CarbonFrosted"`).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "CarbonGloss",
+            ScrimStyle::CarbonFrosted => "CarbonFrosted",
+        }
+    }
+
+    /// The label the OSD shows.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            ScrimStyle::Off => "Off",
+            ScrimStyle::Dome => "Dome",
+            ScrimStyle::CarbonGloss => "Carbon plate gloss",
+            ScrimStyle::CarbonFrosted => "Carbon plate frosted",
+        }
+    }
+
+    /// The style `steps` along [`ScrimStyle::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> ScrimStyle {
+        let idx = Self::ALL.iter().position(|s| *s == self).unwrap_or(1) as i64;
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for ScrimStyle {
+    type Err = ParseSettingError;
+
+    /// A style's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        ScrimStyle::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError {
+                setting: "dash blocker style",
+            })
+    }
+}
+
+impl fmt::Display for ScrimStyle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    ScrimStyle,
+    "a dash blocker style (Off, Dome, CarbonGloss or CarbonFrosted)"
+);
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -577,6 +661,8 @@ pub struct AppConfig {
     // The dome scrim that hides the OEM dash (4K px at user scale 1.0).
     /// Core opacity of the scrim in the cockpit (0..=100; the hood and chase force 0).
     pub oem_dash_opaque_pct: i32,
+    /// What hides the factory dash: off, the dome, or the carbon plate (gloss or frosted).
+    pub oem_dash_style: ScrimStyle,
     /// Vertical dome offset (px, ±600).
     pub oem_dash_binnacle_offset_y: i32,
     /// Dome width multiplier (0.5–1.6).
@@ -760,6 +846,7 @@ impl Default for AppConfig {
             resync_camera_index: 3,
             resync_hold_ms: 1000,
             oem_dash_opaque_pct: 100,
+            oem_dash_style: ScrimStyle::Dome,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,

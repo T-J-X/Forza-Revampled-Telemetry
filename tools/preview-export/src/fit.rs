@@ -14,7 +14,7 @@
 use super::states::STATES;
 use super::{Result, DT, H, W};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, ClusterTheme, FitView, ScrimFit};
+use fh6_core::{AppConfig, ClusterTheme, FitView, ScrimFit, ScrimStyle};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -176,6 +176,22 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
         img.over([0, 0, 0])
             .save_png(&out.join(format!("Scrim/OemScrim_{pct}pct.png")))?;
+    }
+    // The carbon plate styles at full strength, with a cluster on top as it would sit.
+    for (style, stem) in [
+        (ScrimStyle::CarbonGloss, "carbon_gloss"),
+        (ScrimStyle::CarbonFrosted, "carbon_frosted"),
+    ] {
+        let cfg = AppConfig {
+            oem_dash_style: style,
+            ..config(100, 0.0, 1.0)
+        };
+        ctx.frame(&cfg, None, 0)?
+            .over([0, 0, 0])
+            .save_png(&out.join(format!("Scrim/OemScrim_{stem}.png")))?;
+        ctx.frame(&cfg, Some(ClusterTheme::LiquidGlass), 30)?
+            .over([0, 0, 0])
+            .save_png(&out.join(format!("Scrim/OemScrim_{stem}_LiquidGlass.png")))?;
     }
     Ok(())
 }
