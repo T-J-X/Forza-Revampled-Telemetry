@@ -6,8 +6,7 @@
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope: the crescent binnacle that wraps both dials and rises in a brow
 //!   over the screen, its straight flutes at 30° (real ribs, one part each, clipped to the
-//!   crescent) and its polished edge; the screen's black recess; the two shoulder slots; the nine
-//!   shift lamps' unlit lenses in the brow; the oval logo plaque; the LIFTER button; and the two
+//!   crescent) and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
 //!   dials: a ribbed collar, a polished rim, a clous-de-Paris face, a turned cone, the engraved
 //!   oval plaque and the 6 o'clock porthole's ring and well. Rendered at the rest key and the two
 //!   G-swing keys; the cluster blends them with lateral G.
@@ -360,12 +359,7 @@ fn plate_scene() -> Scene {
     for x in [SX - 24.0, SX + SW + 24.0] {
         sc.add(Part::extrude(&format!("slot_{}", if x < 0.0 { "l" } else { "r" }), Outline::rrect(x, DY - R - 20.0 + 35.0, 30.0, 70.0, 14.0, 6), top, 0.4, 0.0, m::recess()));
     }
-    // The nine shift lamps' unlit lenses in the brow.
-    for i in 0..9 {
-        let at = [-160.0 + 40.0 * i as f32, TOP + 13.0];
-        sc.add(Part::ring(&format!("lamp{i}_bezel"), at, top, 8.0, 10.5, 1.6, m::chrome()));
-        sc.add(Part::dome(&format!("lamp{i}"), at, top, 8.0, 2.4, 0.6, [mat::led_cap([0.10, 0.07, 0.075], 0.0).named("lamp_lens"), m::chrome()]));
-    }
+    // No lamp row in the brow (board v3, REV-LIMITER-SPEC: the tach's chapter ring carries the shift).
     // The oval logo plaque under the screen.
     let ly = SY + SH + 40.0;
     sc.add(Part::extrude("logo_rim", ellipse(0.0, ly, 88.0, 28.0, 72), top, 1.6, 0.7, m::chrome()));
@@ -399,7 +393,7 @@ fn sprites() -> Vec<Sprite> {
             2.0,
             geom::blade(-0.04 * d, 0.92 * r, 0.06 * d * 0.2, 0.06, 1.4, 0.0),
             vec![
-                mat::polished([0.70, 0.78, 0.92]).rough(0.08).named("needle_ice"),
+                mat::brushed([0.70, 0.78, 0.92]).rough(0.30).named("needle_ice"),
                 mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
                 m::wall(),
             ],
@@ -488,7 +482,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: fluted crescent with a polished edge, screen recess, shoulder slots, nine shift-lamp lenses, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
+        "the cockpit binnacle plate: fluted crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -510,7 +504,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v2). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
