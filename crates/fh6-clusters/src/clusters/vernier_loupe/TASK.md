@@ -123,3 +123,7 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 3. Re-check: static (OOP5), hood over white (OOP6), parked GPU (OOP9), gear 10 (DGM14), V1-V26 with the cold reviewer and blind read (line 39), AHP2 sheets against `research\references\` (line 42), AHP12 3x macros, DGM1/DGM2 glance zones both views.
 4. Line 6: `bench4.sh` (four interleaved dash/scaffold pairs) on the local lane.
 5. Goldens on WSL lavapipe twice, workspace gate, rule 16 merge, rule 17; `MERGED VernierLoupe · <sha>` to the Project Lead.
+
+## Panel on f1de0c83 done (orch-liquid-glass, 2026-12-10, after parking)
+
+Confirmed list `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\CHECKER.md` (60 entries, 56 confirmed in whole or part); summary and the exact "## Review panel" section for HANDOVER in `D:\FH6\dashes\vernier_loupe\review\PANEL.md`. Must fix, not report: rev limiter items 2, 3, 12, 13, 14, 16, 17, 18, 19, 20 and 22; hardware and recreation items 5, 6, 7, 8, 9, 10, 23, 24, 25, 26, 27, 32 and 48. Items 11 and 15 are Lead · Design's calls; 33 to 56 are document and evidence fixes; R1 (asset check) is still open. Step 1 above starts here, from the wip patch; visible fixes go to the Penpot board first. The panel re-runs on the new head.
