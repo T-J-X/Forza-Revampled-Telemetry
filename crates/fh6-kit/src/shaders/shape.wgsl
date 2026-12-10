@@ -67,6 +67,13 @@ struct Globals {
     // glass and 256 px round it (renderer.rs `mirror_region`).
     mirror_min: vec2<f32>,
     mirror_max: vec2<f32>,
+    // The frame's detail plane (painter.rs `detail_plane`): its rectangle (target pixels), the
+    // share of its target it fills, and 1 when there is one.
+    detail_origin: vec2<f32>,
+    detail_size: vec2<f32>,
+    detail_uv: vec2<f32>,
+    detail_valid: f32,
+    detail_pad: f32,
     // The black underlay's transmission, decoded (renderer.rs `Globals::world_gain`).
     world_gain: f32,
     pad0: f32,
@@ -100,6 +107,7 @@ struct Clip {
 @group(0) @binding(8) var samp: sampler;
 @group(0) @binding(9) var samp_rep: sampler;
 @group(0) @binding(10) var samp_aniso: sampler;
+@group(0) @binding(11) var detail_tex: texture_2d<f32>;
 @group(1) @binding(0) var image: texture_2d<f32>;
 
 struct InstanceIn {
@@ -457,6 +465,23 @@ fn median3(v: vec3<f32>) -> f32 {
 // A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
 // three outline vectors, (thickness, bevel), (base, 0).
 
+// A box of half size `h` with its corners cut `c` along each side (shape.rs `sd_chamfer_box`).
+fn sd_chamfer_box(p: vec2<f32>, h: vec2<f32>, c: f32) -> f32 {
+    var q = abs(p) - h;
+    if (q.y > q.x) {
+        q = q.yx;
+    }
+    q.y = q.y + c;
+    let k = 1.0 - sqrt(2.0);
+    if (q.y < 0.0 && q.y + q.x * k < 0.0) {
+        return q.x;
+    }
+    if (q.x < q.y) {
+        return (q.x + q.y) * sqrt(0.5);
+    }
+    return length(q);
+}
+
 fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     let head = points[i];
     let v1 = points[i + 1u];
@@ -471,6 +496,9 @@ fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     }
     if (k == 2u) {
         return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    if (k == 4u) {
+        return sd_chamfer_box(p - v1, v2, head.y);
     }
     return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
 }
@@ -593,6 +621,18 @@ fn hash2(p: vec2<f32>) -> f32 {
     let q = fract(p * vec2<f32>(0.1031, 0.1030));
     let r = q + dot(q, q.yx + 33.33);
     return fract((r.x + r.y) * r.x);
+}
+
+// 1 where `world_px` (target pixels) lies on the detail plane, else 0.
+fn detail_inside(world_px: vec2<f32>) -> f32 {
+    let t = (world_px - g.detail_origin) / g.detail_size;
+    return select(0.0, 1.0, all(t >= vec2<f32>(0.0)) && all(t <= vec2<f32>(1.0)));
+}
+
+// The detail plane at `world_px` (target pixels), clamped to its rectangle.
+fn detail_at(world_px: vec2<f32>) -> vec4<f32> {
+    let t = clamp((world_px - g.detail_origin) / g.detail_size, vec2<f32>(0.0), vec2<f32>(1.0));
+    return textureSampleLevel(detail_tex, samp, t * g.detail_uv, 0.0);
 }
 
 fn backdrop_uv(world_px: vec2<f32>) -> vec2<f32> {
@@ -1190,7 +1230,7 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         under = vec3<f32>(shown1(sr.r, sr.a), shown1(sg.g, sg.a), shown1(sb.b, sb.a));
         veil = clamp(sg.a, 0.0, 1.0);
     }
-    if (!metal && pa.colors[0].w > 0.5 && g.world_valid > 0.5) {
+    if (!metal && abs(pa.colors[0].w - 1.0) < 0.5 && g.world_valid > 0.5) {
         // The captured game frame, bent like everything else. The compositor blends in encoded
         // space, so the layers above it pass the decoded value of their encoded transmission.
         let lod = frost * 3.0;
@@ -1202,6 +1242,24 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
         // Seen through the black underlay, as the game around the piece is.
         under = under + world * g.world_gain * srgb_decode(vec3<f32>(1.0 - veil));
         veil = 1.0;
+    }
+    if (!metal && abs(pa.colors[0].w - 2.0) < 0.5 && g.detail_valid > 0.5) {
+        // Section 4, the magnifier: inside its rectangle the detail plane stands in for the
+        // backdrop. It holds what lies under the lens at several texels a pixel, so the bent rays
+        // land on sharp print at any power.
+        let pg = wp + n.xy * reach.y;
+        let inside = detail_inside(pg);
+        if (inside > 0.0) {
+            let dg = detail_at(pg);
+            var dr = dg;
+            var db = dg;
+            if (big_g > 1e-9 || waved) {
+                dr = detail_at(wp + n.xy * reach.x);
+                db = detail_at(wp + n.xy * reach.z);
+            }
+            under = vec3<f32>(shown1(dr.r, dr.a), shown1(dg.g, dg.a), shown1(db.b, db.a));
+            veil = clamp(dg.a, 0.0, 1.0);
+        }
     }
 
     // Section 7: the mirrored environment. Below the horizon the surface mirrors the plane it

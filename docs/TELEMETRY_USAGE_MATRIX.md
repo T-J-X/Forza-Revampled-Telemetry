@@ -156,7 +156,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
-| `VernierLoupe` | Vernier Loupe | `rpm`, `max_rpm`, `gear`, `speed` |
+| `VernierLoupe` | Vernier Loupe | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `tyre_combined_slip` |
 | `DichroicLouvre` | Dichroic Louvre | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FibreOpticCorona` | Fibre-Optic Corona | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ApertureNine` | Aperture Nine | `rpm`, `max_rpm`, `gear`, `speed` |
