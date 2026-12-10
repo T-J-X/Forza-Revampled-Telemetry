@@ -205,8 +205,13 @@ const RPM_UNDER_LAMPS: f32 = 0.70;
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
 /// In the square band the key's glints land on the squares' flat facets and read as a matrix of
-/// white squares (closing panel v14f): the key steps down by this share as the squares lead.
-const SQUARE_KEY_CUT: f32 = 0.75;
+/// white squares (closing panel v14f): the key steps down by this share as the squares lead. v17:
+/// 0.92, since at 0.75 the glints still clipped to white dots at frame 14 (v16d panel, D16).
+const SQUARE_KEY_CUT: f32 = 0.92;
+/// In the hexagon band the key's glints sit on every cell's dome, so each cell reads as a bolt head
+/// in a hex-nut socket, and at full throttle they make a matrix of white dots (v16d panel, D16): the
+/// key steps down by this share as the hexagons lead, and the cells are drawn by the ring's contours.
+const HEX_KEY_CUT: f32 = 0.75;
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
 /// than a neck's half height (px), so no tick or zone arc lies on the brushed metal.
 const NECK_CLEAR: f32 = 4.0;
@@ -549,7 +554,11 @@ impl FaradayMandala {
         let sign = self.change.sign();
         let shown = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0) * sign.abs() * self.change.waved_share(g.metal_r);
         let squares = (1.0 - self.mix.hex).clamp(0.0, 1.0) * (1.0 - self.mix.twelve).clamp(0.0, 1.0);
-        let armed = shown.sqrt() * if self.at_shift() { SHIFT_KEY } else { 1.0 } * (1.0 - SQUARE_KEY_CUT * squares);
+        let hexes = self.mix.hex.clamp(0.0, 1.0) * (1.0 - self.mix.twelve).clamp(0.0, 1.0);
+        let armed = shown.sqrt()
+            * if self.at_shift() { SHIFT_KEY } else { 1.0 }
+            * (1.0 - SQUARE_KEY_CUT * squares)
+            * (1.0 - HEX_KEY_CUT * hexes);
         metal.light = [op.key_irradiance * KEY_SHARE * armed; 3];
         // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
         // and the band mix, the sign and a phase slip from the gear change's flip, the phases from the limiter
