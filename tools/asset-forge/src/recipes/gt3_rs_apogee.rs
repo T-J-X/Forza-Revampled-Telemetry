@@ -381,7 +381,7 @@ fn lockwire(i: usize) -> Part {
         [0.0, 0.0],
         0.0,
         mesh,
-        vec![mat::polished(metal::STEEL).rough(0.30).named("gt3_lockwire")],
+        vec![mat::polished([0.93, 0.93, 0.95]).rough(0.48).named("gt3_lockwire")],
     )
 }
 
