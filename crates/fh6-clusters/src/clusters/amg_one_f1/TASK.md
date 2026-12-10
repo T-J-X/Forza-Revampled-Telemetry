@@ -132,3 +132,6 @@ Where it stopped:
 - Render: `D:\FH6\dashes\amg_one_f1\renders\2026-12-09_v7\` (four states, measurement log). The tach fill fails the 3:1 glance gate (1.8 to 2.7:1); the lens row at rest is 1.6:1.
 - TJX rejected the v7 look itself, so on a restart, talk to TJX before tuning anything, starting from TJX's reaction to this render. v6 (`e30e2cb8` and before) is the last build TJX did not reject outright.
 - No locks held, no timers, PR #120's plates are merged into this branch.
+
+TJX on why v7 failed (2026-12-10, in this chat): "it kind of looks ridiculous and nothing like any of the other dashes. It almost looks a little bit retro, but isn't. It's lacking a lot of depth and textures that the others have, but also creativity. It's rather basic and kind of not really what we want going on."
+A restart is a new design, not a tune of v7 or v6: depth and real textures to the level of the other dashes, and a creative idea of its own. Penpot board first, shown to TJX before any code.
