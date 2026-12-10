@@ -92,3 +92,10 @@ Where it stands on the branch (everything pushed):
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+
+## Next (2026-12-10)
+1. Workspace gate on `e7d110b3` plus the handover commit; push.
+2. READY FOR GATE to orch-liquid-glass (R1-R12 and the six-lead panel run there).
+3. Fix or report panel findings (any visible fix goes to the Penpot board first); rename the checklist to "Closing review" and add the "Review panel" section.
+4. Live bench on a quiet PC (checklist line 6).
+5. Rule 16 merge by 2026-12-10 18:00 UTC, then rule 17; `MERGED VernierLoupe` to the Project Lead.

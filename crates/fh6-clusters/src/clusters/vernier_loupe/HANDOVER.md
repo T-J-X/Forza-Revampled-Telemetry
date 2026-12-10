@@ -228,24 +228,29 @@ Yes or no with evidence. Lines answered as for v1 where the code they check did 
 43. no in part: `OOP4` the bodies' faint lift (F27) and `OOP5` the loupe's fixed rim reflections over the static cap (F28), reported; parked GPU cost not measured on its own (the live bench reports CPU; the parked dash presents once per packet).
 44. yes in part: blur gate, flash isolation (only the pods), cvd, lavapipe-only goldens with 0 `.actual.png` (yes); `DGM14` the gear `10` and the post-shift lights: the gear shrinks to 0.72 for two characters (code), not rendered.
 
-**Rev-limiter law (RL1–RL22, `REV-LIMITER-SPEC.md` §4; joins the checklist as lines 46–67)**
-- RL1 no: the revs ride on a separate arc of 13 pods over the loupe, and the Cyclops reference has no rev device (TJX's golden rule: none added where the reference has none). Blocker with the Project Lead.
-- RL2 yes: one set of thresholds: the pods (`common::ShiftLights`), the ring of light and the swell all read `Signals` (`shift_fraction`, `shift_rpm`); no unit test of the change frame: NOT ASSESSED for the test.
-- RL3 NOT ASSESSED: no 4× crop of a lit pod beside a reference (there is none).
-- RL4 yes in part: rest, build-up and limiter are distinct held frames (states 01, 02/04, 03); a held "at shift, under limiter" state is not in the review set (RL22).
-- RL5 and RL13 no or NOT ASSESSED: the shared `ShiftLights` strobes from `shift_fraction >= 1.0`; whether that is the shift point or the limiter in the review telemetry (frames 27–41 strobe) needs the held shift state RL22 asks for. Reported to the gate.
-- RL6, RL7, RL15, RL16, RL17: NOT ASSESSED: no unit tests at the OSD shift points, the 2 s hold, the listed limiters or the no-shift-cue flag (the shared code's tests cover `ShiftLights`, not this dash).
-- RL8 yes: no shift or limiter constant of the dash's own (`SWELL_RPM` 300 sets the loupe's swell below `shift_rpm`, not a stage).
-- RL9 yes: the strobe's first frame is lit (`StrobeClock` starts at 0 on the crossing frame; sequence frame 27).
-- RL10 yes: gear change at 42, the pods dark over the new gear (v1's V23, same shared code).
-- RL11 NOT ASSESSED: the shift frame against the last build-up frame at the glance gate was not measured.
-- RL12 yes in part: at the limiter the pods fuse into a rod (a shape change, 29 px tall); no blind read of v2.
-- RL14 yes: reduced flash breathes at 2 Hz with a 0.2 floor (`Strobe::breath`, `STROBE_FLOOR`).
-- RL18 yes in part: static structure p95 0.190; the fixed loupe's rim reflections over the cap (F28).
-- RL19 yes: in the cvd panels the stages read by count and the limiter by the fused rod (`fix1\cvd_03\`).
-- RL20 no: the pods' fill ends at the centre pod over the loupe, not at the gear (the gear is under the prism on the right).
-- RL21 no: the staging is the family's sequential strip, not from the Cyclops reference; no RESEARCH entry with TJX's words.
-- RL22 no: the review set has no held "at shift, under limiter" state and no low- or high-rpm car (shared `preview-export` has none yet).
+**Rev-limiter law (RL1–RL22, `REV-LIMITER-SPEC.md` §4; lines 46–67). Re-run 2026-12-10 on the rev limiter in the loupe's ring (head `2e044f2b`, goldens `e7d110b3`; Lead · Design's ruling and R0, `review_orch-reviewers\FINDINGS-revlimiter-tjx.md`; images `D:\FH6\dashes\vernier_loupe\review\thread\rl_2026-12-10\`)**
+- RL1 yes: the 13-pod arc and its rod are deleted; the revs live in the ring of light round the loupe's rim, the loupe's own part (board on Penpot `07 · VernierLoupe` at y 6580, R0 yes). Each stage on the form: rest and build-up = the ring's fill and stage colours plus the loupe's swell; shift = the whole ring steady; limiter = the ring strobing.
+- RL2 yes: one set of thresholds: the ring and the gear's echo read `ShiftLights::update_split` on `Signals` (`shift_rpm`, `on_limiter`, tokens' hysteresis) and change on the same frame (`the_ring_holds_the_shift_steady_and_strobes_only_on_the_limiter`); the swell reads `shift_rpm`.
+- RL3 NOT ASSESSED: the ring is a lit band on black, not a lens; no reference lens to crop beside.
+- RL4 yes: four different stills (`rl_sheet.png`): rest (01), build-up (held sequence f08, 8,130), shift (f30 / `h1_shift_held`, about 8,500), limiter (f49 / `h2_limiter_held`, 8,690). 3 and 4a differ (R0 fix: the lit phase is 1.5× wider with a white-hot core; `sheet_3_vs_4a.png`, 26,754 px over dE 3).
+- RL5 yes: over the held shift segment (f12–41) the ring holds the steady lamp every frame (unit test above; no strobe or breath at the shift).
+- RL6 NOT ASSESSED: no unit test at the OSD shift points 0.80, 0.97 and 1.00 (the shared `update_split` sets the limiter to imply the shift).
+- RL7 yes: the limiter look comes only from `Signals::on_limiter` (`update_split`); the held shift segment (30 frames between the shift rpm and the limiter) never strobes (flash audit `flash_hold`, unit test).
+- RL8 yes: no shift or limiter constant of the dash's own; `held_rpm` now holds on `Signals::on_limiter` (the `REV_BAND` and `LIMITER_ZONE_RPM` constants are gone); `SWELL_RPM` sets the swell below `shift_rpm`, not a stage.
+- RL9 yes: the strobe's first limiter frame is lit (unit test asserts it; the shared `StrobeClock`).
+- RL10 yes: the shift releases 120 rpm under the shift rpm (tokens' `hysteresisRpm`, `update_split`); after the upshift (held f72–74) the ring returns to the stage fill.
+- RL11 yes in part: shift bright 0.201 against build-up 0.156 at the glance gate (ring top); the limiter's lit phase is 5.5:1 and 0.336. The steady shift ring itself reads 4.2:1 on its 6 px band, and the limiter's lit phase is brighter than the shift by R0's own fix (Lead · Design asked for the step-up): reported, not changed.
+- RL12 yes: the shift is the whole ring completing in one colour (a shape and a large area: the 270° arc), the limiter a wider ring with a core; the gear takes the lamp's echo. No new blind read of the ring states: NOT ASSESSED for the blind part.
+- RL13 yes in part: only the ring strobes, 10 Hz (3 on / 3 off), lit on its first frame; worst 10° field 3,480 of 21,526 px² (under 25%); red flash 57 px (the dim printed red zone under the ring in the off phase). The 42 px height rule is written for a strip: the ring's arc box is 124 px tall (reported for Lead · Design; the ruling put the limiter in the ring). One-second count NOT ASSESSED by the tool (27-frame hold), but the area is under the WCAG threshold.
+- RL14 yes: in reduced-flash mode the ring takes the shared breath (`ShiftLights` with `reduced_flash`); the shift stays steady. No reduced-flash render audited: NOT ASSESSED for the render.
+- RL15 yes by construction: the dim red zone runs from `Signals::shift_rpm` to `max_rpm` (the limiter) on the ring, never at a rounded end; unit tests at the listed limiters NOT ASSESSED.
+- RL16 NOT ASSESSED: no tests at the listed limiters (the loupe's print scales from the packet's rpm).
+- RL17 NOT ASSESSED: no no-shift-cue flag in `Signals` on this head.
+- RL18 yes: no rev part over 0.20 at idle or in cruise: the track and the printed red zone at 0.16 (`SCALE_LUMA`); live red only from stage 3. The over-cap static areas (`static\`) are the glass's studio highlights, reported in v2 (F28).
+- RL19 yes: stages read by position along the ring; shift by the ring completing, limiter by width, core and time, not by hue alone.
+- RL20 yes: at the shift the gear takes a steady echo of the shift lamp (bloom on the cockpit, tint on the hood); on the limiter the `HeroGear` 2 Hz pulse is drawn (`update_on_limiter`, `pulsed`), no strobe beside the gear.
+- RL21 yes: the departure from the Cyclops reference (no rev device) is TJX's and Lead · Design's call, recorded in `RESEARCH.md` §14 with TJX's words; the family spec's "strip" lines are Lead · Design's to update (reported).
+- RL22 yes in part: the review set has `h1_shift_held`, `h2_limiter_held` and the 96-frame `held_sequence` (main's `preview-export`); no low- or high-rpm car render.
 
 ## v1 final build (2026-12-08; superseded by the v2 sections above)
 Render of record: `D:\FH6\dashes\vernier_loupe\renders\2026-12-08_final2\VernierLoupe\` (RTX 3070 Ti Laptop, `preview-export --cluster VernierLoupe`, release build on `D:\fh6-targets\slot-12`). It follows `d9290f95` (render `2026-12-08_final`, evidence `review\thread\final_2026-12-08\`) by one change: the 3× loupe tiles of that render showed a magnified major tick crossing its own micro label at idle ("1|0") and in drift ("7|0"), so the window's three tick lengths now scale together until the longest ends a quarter cap above the print (`loupe_tick_fit`, test `the_loupe_ticks_stop_short_of_the_micro_print`; the boards already drew them short). Tiles after: `review\thread\final2_2026-12-08\loupe_x3_sheet.png`. The fix2c measurements (`review\thread\fix2c_measure.txt`) hold for the rest: since then the code changed only the hood pods' radius (14 → 13.5), this tick length and doc comments. The live bench, OSD and logo checks below ran on `d9290f95` (the tick change draws the same rectangles shorter). Crops kept in `docs/handover-shots/cluster-vernier_loupe-{02_mid_cruise,03_redline_strobe,04_drift_braking,hood_03_redline_strobe}_crop.png` (from `final2`).
