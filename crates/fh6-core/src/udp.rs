@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
 
+use crate::capture::PacketTap;
 use crate::config::TelemetryPorts;
 use crate::telemetry::{decode, FH6TelemetryData, PACKET_LEN};
 
@@ -184,6 +185,7 @@ pub struct TelemetryEngine {
     ports: TelemetryPorts,
     reader: TelemetryReader,
     notify: Option<PacketNotify>,
+    tap: Option<PacketTap>,
     running: Arc<AtomicBool>,
     threads: Vec<thread::JoinHandle<()>>,
     bound: Vec<u16>,
@@ -210,6 +212,7 @@ impl TelemetryEngine {
             ports,
             reader,
             notify: None,
+            tap: None,
             running: Arc::new(AtomicBool::new(false)),
             threads: Vec::new(),
             bound: Vec::new(),
@@ -220,6 +223,14 @@ impl TelemetryEngine {
     #[must_use]
     pub fn with_notify(mut self, notify: PacketNotify) -> Self {
         self.notify = Some(notify);
+        self
+    }
+
+    /// Records every published packet through `tap` (`--capture-packets`; [`crate::capture`]).
+    /// The receive thread only copies the packet into the tap's queue; it never waits on the disk.
+    #[must_use]
+    pub fn with_tap(mut self, tap: Option<PacketTap>) -> Self {
+        self.tap = tap;
         self
     }
 
@@ -274,6 +285,7 @@ impl TelemetryEngine {
                 latest: Arc::clone(&self.reader.latest),
                 forward: Arc::clone(&forward),
                 notify: self.notify.clone(),
+                tap: self.tap.clone(),
                 running: Arc::clone(&self.running),
             };
             let handle = thread::Builder::new()
@@ -341,6 +353,7 @@ struct ReceiveContext {
     latest: Arc<ArcSwap<TelemetryFrame>>,
     forward: Arc<Option<(UdpSocket, SocketAddr)>>,
     notify: Option<PacketNotify>,
+    tap: Option<PacketTap>,
     running: Arc<AtomicBool>,
 }
 
@@ -380,6 +393,9 @@ impl ReceiveContext {
         }
         if let Some(notify) = &self.notify {
             notify();
+        }
+        if let Some(tap) = &self.tap {
+            tap.offer(bytes);
         }
         if let Some((sock, addr)) = self.forward.as_ref() {
             let _ = sock.send_to(bytes, addr);

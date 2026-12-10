@@ -9,6 +9,12 @@
 //! - `_thumbs/*.png`: 960x540 box-downsamples;
 //! - `sequence/frame_NN.png`: the 60-frame motion sequence (idle → redline strobe → gear change,
 //!   `fh6_clusters::review::sequence_frame`) as 1:1 envelope crops, with GPU time per frame;
+//! - `h1_shift_held.png` and `h2_limiter_held.png` (with crops and composites, like the states):
+//!   the held rev-limiter states of the rev-limiter spec S7, "at shift, under limiter" and a
+//!   second on the limiter; extra review renders, never goldens;
+//! - `held_sequence/frame_NN.png`: the 96-frame held rev-limiter sequence
+//!   (`fh6_clusters::review::held_sequence_frame`: a hold at the shift point, then a 27-frame
+//!   limiter hold) as 1:1 envelope crops, for the flash audit and the motion profile;
 //! - `index.html`: the product page of the dash (no script): the cockpit view, the motion sequence
 //!   as a looping reel, every state, the measured badges and the GPU p50/p99.
 use crate::fit::{background, composite};
@@ -17,7 +23,8 @@ use crate::{Result, DT, H, THUMB_FACTOR, W};
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, sequence_frame, DriveContext, Driver, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, held_sequence_frame, sequence_frame, DriveContext, Driver, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES,
+    HELD_STATES, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
@@ -178,6 +185,7 @@ pub fn run(
     frames: u32,
     timing: bool,
     logo: &Logo,
+    max_rpm: f32,
 ) -> Result<()> {
     let Some(cat) = catalog::find(name) else {
         let mut names = String::new();
@@ -238,6 +246,7 @@ pub fn run(
         let runs = STATES
             .iter()
             .chain(wet)
+            .chain(HELD_STATES.iter())
             .map(|s| (0, s, false))
             .chain(STATES.iter().enumerate().take(races).map(|(i, s)| (i, s, true)));
         for (i, state, in_race) in runs {
@@ -247,8 +256,11 @@ pub fn run(
                 Driver::new().settle_race(cluster.as_mut(), i, &ctx, frames, DT);
             } else if wet.contains(state) {
                 Driver::new().settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
+            } else if HELD_STATES.contains(state) {
+                let held = frames.max(HELD_SETTLE_FRAMES);
+                Driver::new().settle_for(cluster.as_mut(), state, &ctx, held, DT, max_rpm);
             } else {
-                Driver::new().settle(cluster.as_mut(), state, &ctx, frames, DT);
+                Driver::new().settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
             let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
@@ -332,6 +344,20 @@ pub fn run(
             .crop(crop.0, crop.1, crop.2, crop.3)
             .save_png(&dir.join("sequence").join(format!("frame_{i:02}.png")))?;
     }
+    // The held rev-limiter sequence (spec S7), for the flash audit over a held shift and a
+    // limiter hold of more than 21 frames. Not part of the GPU percentiles of the main sequence.
+    fs::create_dir_all(dir.join("held_sequence"))?;
+    let mut cluster = sh.build(entry, assets);
+    let mut driver = Driver::new();
+    for i in 0..HELD_SEQUENCE_FRAMES {
+        driver.step(cluster.as_mut(), &held_sequence_frame(i, max_rpm), &ctx, SEQUENCE_DT);
+        let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
+        shot.img
+            .over([0, 0, 0])
+            .crop(crop.0, crop.1, crop.2, crop.3)
+            .save_png(&dir.join("held_sequence").join(format!("frame_{i:02}.png")))?;
+    }
+    println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
     gpu_times.sort_by(f64::total_cmp);
     let p50 = percentile(&gpu_times, 0.5);
     let p99 = percentile(&gpu_times, 0.99);

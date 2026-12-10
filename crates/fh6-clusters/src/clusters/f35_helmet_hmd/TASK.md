@@ -36,7 +36,7 @@ Decide, with reasons in RESEARCH.md: D1 boxes before tapes (boxed speed left, bo
 ### 4. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: kit shapes and text, `anim`, `Hysteresis`, `hero_gear`, `speed`, `shift`, `label`, the `horizon_haze` band; check the provenance of the `hmd_stroke_glow` master on D:.
 - Done when: the inventory is in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11 (KPR1 to KPR5))
 
 ### 5. Step 2: Penpot board
 On page `07 · F35HelmetHmd`, draw both views at 3840 × 2160 with their guides: the lock line of twelve 52 × 6 px dashes, the gear in four corner brackets, the boxes, the attitude window with ±2 rungs, boresight and flight-path marker, in four states per view, plus the bracket snap and the drift leash as motion notes. Check the hood's 760 × 150 window holds ±1 rung and that five-digit rpm fits its box. Write the page and board IDs into README.md; add the `Geom` tables (cockpit and hood) to `mod.rs`. Export to `D:\FH6\dashes\f35_helmet_hmd\boards\`.

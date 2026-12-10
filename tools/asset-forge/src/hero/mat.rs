@@ -204,7 +204,12 @@ pub fn carbon(tow: f32) -> Mat {
 /// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
-/// (the base-colour range, default 0.006 to 0.06). Without the file the
+/// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
+/// tile, R = cos·0.5+0.5 and G = sin·0.5+0.5 with the angle measured y-down: each flake's
+/// anisotropic lobe follows its fibre, so the rig's key picks which flakes glint; use it with the
+/// texture's unlit layout, not a baked sheen), `aniso` (that lobe's strength, default 0.85) and
+/// `origin_px` (where a tile starts, default [0, 0]).
+/// Without the file the
 /// Blender side falls back to the procedural twill of [`carbon`].
 #[must_use]
 pub fn forged(texture: &str, tile_px: f32) -> Mat {

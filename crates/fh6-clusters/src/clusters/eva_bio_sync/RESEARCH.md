@@ -214,3 +214,141 @@ Vehicle dynamics and telemetry:
 - https://support.forza.net/hc/en-us/articles/51744149102611-Forza-Horizon-6-Data-Out-Documentation
 - Rajamani, Vehicle Dynamics and Control (not read today; step 1)
 
+
+## 11. Ahead-of-build status (orch-sci-fi, 2026-12-01)
+
+**Status: complete (orch-sci-fi, 2026-12-08).** Started 2026-12-01 by the orch-sci-fi pass, paused under the pace rule, finished 2026-12-08: the left items are done (11.8 to 11.10), the board geometry is final (11.5) and 11.6 lists what the build thread can skip. What cannot be done by reading is listed in 11.7. Sections 1 to 10 are kept; where this section differs, this section wins.
+
+### 11.1 Facts re-checked against sources
+
+- **FH6 Data Out** (re-read 2026-12-01, same URL as section 10). **Cited:** frame comment "In the car's local space; X = right, Y = up, Z = forward" (acceleration, velocity); "Angular velocity in the car's local space (rad/s); X = pitch, Y = yaw, Z = roll"; combined slip "= 0 means 100% grip and |slip| > 1.0 means loss of grip"; Steer "-127 = full left, 0 = center, 127 = full right". **Computed** from the page's field order: AngularVelocityY at byte 48 and TireCombinedSlip FL/FR/RL/RR at 180/184/188/192, as `fh6_core::telemetry::decode` reads them; Steer at 320.
+- **Correction to section 4 and 5 (telemetry status).** "Offset confirmed at check C" is wrong: check C (the real-game capture) has not run. `angular_velocity_y` and `tire_combined_slip_*` are decoded at documented offsets only; the 20 golden packets carry neither field (their JSON lists only the `mock-udp` fields; `Steer` is non-zero in 5 of them). So the catalog's "Flash and telemetry" bullet ("yaw rate, tyre slip ... not verified") is still right. The dash keeps a_lat ÷ V and the slip-free SYNC fallback, both labelled `MODEL`, and says "decoded, unverified until check C" in its handover (97% rule).
+- **Yaw sign.** X right, Y up, Z forward is a left-handed frame; by the left-hand rule a positive rotation about +Y turns +Z toward +X, a right turn (**Our reading**, consistent with steer + = right and AccelerationX + = right in a right turn; check C confirms).
+- **SYNC formula.** 100 × (1 − clamp(mean |s|, 0, 1)) matches the page's normalisation (**Cited** above); the `abs` is needed.
+- **Bicycle model.** Wikipedia (re-read): understeer gradient positive = understeer; characteristic and critical speed defined in words; Gillespie pp. 226 to 230 and SAE J670 / ISO 8855 cited there (**Cited**). US 6,643,573 B2 eq. 10 gives the steady-state yaw rate from V, δ, L and K_us in deg/g with the 57.3 ÷ g conversion (**Cited**, text extraction garbled; the form matches r = V δ ÷ (L + K_us V²)). Every number in section 4 was re-run today with awk and holds (**Computed**): 11.1111 1/s neutral at 30 m/s; K_us 1/2/3/4 deg/g give 6.9739/5.0817/3.9972/3.2941 1/s; steer 13 at 30 m/s gives r 0.29182 rad/s, a_y 0.8927 g; cap 0.32689 rad/s; V 10 steer 64 gives 0.92511 rad/s; V 50 steer 5 gives 0.09521 rad/s. K_us = −1 deg/g gives 27.32 1/s at 30 m/s (below its 38.95 m/s critical speed).
+- **IntelliVue configuration guide** (downloaded full text 2026-12-01, archive.org). **Cited:** factory colours ECG `Green`, SpO2 `Cyan`, ABP `Red`, PAP `Yellow`, ICP and CPP `Magenta`, each with `White` as the alternative; `Global Speed` 25 mm/s, `RespiratorySpeed` 6.25 mm/s, fixed channel speeds 6.25 / 12.5 / 25 / 50 mm/s. **Corrections to section 1:** `Wave Style` Filled applies only to CO2, AWF, AWP and AWV waves; `Wave Line Style` offers Thin, Medium, Thick and Extra Thick ("for better visibility over a distance ... Medium or Thick"). `Keep Blinking` sets whether numerics in alarm keep flashing; `Hide Alarm Info` names "alarm limits next to the numerics" (**Cited**).
+- **Alarm rates** (Edan elite V5 manual p. 57, re-read): high red 1.4 to 2.8 Hz "***", medium yellow 0.4 to 0.8 Hz "**", low constant yellow or blue (**Cited**). The TI article returned only its title today.
+- **Screen photo (new ref 15).** A live IntelliVue-dialect screen shows waves left, numerics right, limits as two small stacked figures beside each numeric, scale lines in the wave colour, a red "***" banner, and a vertical erase gap through every wave at one x (**Cited**, photo; the brand is **Our reading** from its labels). Pleth is yellow there: colours are configured per site. The erase-bar choice of section 3 is now backed by a photo.
+- **Red Dot MX800** (re-read): "dark front to increase contrast and readability", printed foil and transparent resin (**Cited**); no display size given.
+- **Bioreactor** (Sartorius Biostat B, re-read): one DCU tower, 12-inch touch screen, an advanced DO controller holding "the DO set point" (**Cited**). SP / PV as trace labels is generic process-control usage (**Our reading**); ref 18 shows a SIMATIC HMI with set-point boxes.
+- **Honeycomb.** Expanded core is made by bonding foil sheets along offset node lines and expanding the block; cell size is quoted flat to flat (**Cited**, Hexcel guide summary and a core patent via search; the Hexcel PDF could not be read here). So the walls at the bonded nodes are two foils thick (**Our reading**, visible in ref 19). By the industry convention "44 px cell" means 44 flat to flat, which overflows (section 4); this pass uses 44 corner to corner (38.1 flat to flat).
+- **Hexagon rings:** 6k per ring, 3k(k + 1) + 1 cumulative (**Computed**, holds).
+
+### 11.2 Reference photos
+
+19 rows: 11 copied from Drive and 5 new photos to `D:\FH6\dashes\eva_bio_sync\references\` (16 image files, SHA-256 in its `SOURCES.md`); rows 12, 13 (SVG) and 14 (copyright) are URL only. New: 15 live monitor screen (public domain), 16 MP30 housing, 17 bench bioreactor, 18 bioreactor with HMI, 19 stainless honeycomb core. Correction: ref 01 shows the X2 in "Companion Mode" (text screen), not waves.
+
+### 11.3 Five-golden inspection (DESIGN_BAR §1; goldens read 2026-12-01)
+
+- `LiquidGlass`: take the true-black separation and the single bright gear lens; avoid frosted pills and a glass look (this dash is not glass).
+- `PorscheAnalog`: take hardware depth on the one physical part (the capsule bezel's machined rim and inner lip); avoid dials, needles, chrome rings.
+- `BoschDdu`: take tabular discipline (fixed figure cells, unit labels in micro type, a shift row that fills in order); avoid the framed screen slab and boxed tiles.
+- `Gt7HoodPro`: take "dark until alert" for the strip and keylined, boxless numerals; avoid its single horizontal bar tach.
+- `RetroCyber`: take the family rules (cavity-only texture, ghost segments at low alpha, magenta only at the limiter); avoid the chamfered frame, 7-segment digits and the chevron staircase, which are its signature.
+
+### 11.4 Kit and prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/eva_bio_sync/prebuild/manifest.json` lists one item, computed `cell_nucleus_grain` (4096² 16-bit masters, seed 640001). The Drive `prebuild/textures/cell_nucleus_grain.png` and Drive `prebuild/repo/manifest.json` are the superseded ComfyUI version (8-bit, seam score 1.562); the repo manifest replaced it. Do not ship the ComfyUI file.
+- `KPR2`: yes. Cells, capsule and pods: `Shape::Polygon` and stroke; traces: `Shape::Polyline`; lit-cell nucleus: `Gradient` paint; bloom on lit cells; `anim::Hysteresis`, `Strobe`, `Spring`; `logo` for the logo zone. Nothing needs a new shader.
+- `KPR3`: yes, with a no. Reuse `common::HeroGear`, `TabularSpeed`, `VirtualLight`, `ShiftLights` (fill logic), `LimiterCue`, `bezel::lit_rim` / `over_clear` / `level_alpha`, `label::micro_label` / `logo_zone`, `housing::shown`, `review` states. **No:** `common::shift::PodShape` has Pill, RoundRect, Jewel and Diamond, no hexagon; a hex pod needs either a shared `PodShape::Hexagon` (coordinator) or a dash-private draw.
+- `KPR4`: no (not yet). `tools/asset-forge/src/hero/` has no hexagon primitive (`geom::Outline` has `rrect` and `circle_union`), but `Outline { points }` is public, so `Part::extrude` with a 6-point outline makes the capsule bezel and cell sprites without new hero code. Recipe `recipes/eva_bio_sync.rs` is still empty.
+- `KPR5`: yes. The departures (30° lattice sweep, 44 px corner to corner) are justified in 11.5.
+- `KPR6`, `KPR7`: NOT ASSESSED (no code yet).
+- `KPR8`: yes. `cell_nucleus_grain_master.png` vetted at 1:1: soft round granules, no outlines or glyphs; wrap seams measured: mean row difference across the wrap 1.32 against 1.04 to 1.28 inside, columns 1.23 against 1.25 to 1.27 (8-bit), so it tiles. Finding: some granule clusters show a faint radial crease where discs overlap; invisible at the 4 to 6% modulation the brief allows.
+- `KPR9`: NOT ASSESSED for new work (no SDXL job yet). The superseded ComfyUI prompt described material only.
+
+### 11.5 Board geometry, final (anchor-relative 4K px; y down; envelope x −720..720, y −320..240)
+
+Status: final for the board (orch-sci-fi, 2026-12-08). Every number is **Computed** from the lattice below unless marked **Our reading**. The full 84-cell list (index, column, centre, rpm fraction) is in `D:\FH6\dashes\eva_bio_sync\research\cells.csv`.
+
+**One lattice for everything.** Flat-top cells, circumradius R = 22 (44 corner to corner, 38.105 flat to flat, a regular hexagon: 44 ÷ 38.105 = 1.1547), gap 4, neighbour pitch d = 42.105, column pitch 36.464, odd columns offset 21.053. The lattice origin is the capsule centre (0, −129.6). Even columns hold sites at y = −129.6 + 42.105 j; odd columns at y = −129.6 + 42.105 (j + ½). All 84 cell centres, 14 pods and the capsule were checked to sit on lattice sites.
+
+| Part | Geometry |
+|---|---|
+| Gear capsule | Pointy-top hexagon, circumradius 150 (300 corner to corner, 259.8 flat to flat), centre (0, −129.6). Outer vertices: (0, −279.6), (129.9, −204.6), (129.9, −54.6), (0, 20.4), (−129.9, −54.6), (−129.9, −204.6). Lit 1 px inner lip at inset 8 (circumradius 140.76): (0, −270.4), (121.9, −200.0), (121.9, −59.2), (0, 11.2), (−121.9, −59.2), (−121.9, −200.0). Faces at 20% luminance at most. |
+| Gear glyph | Saira Condensed 800, cap 210, centred on (0, −129.6) (section 11.8: fits). "10" is the one two-digit case: cap 170 with the same tabular advance (section 11.8). |
+| Wing cells | 84 cells, 14 columns × 3 cells per wing. Right wing column c = 5..18 at x = 36.464 c; the three cells at y = b, b − 42.105, b − 84.21 with bottom b = 102.0 − 21.053 (c − 5). The left wing is the mirror (x → −x). Each wing is a straight 30.00° band along a lattice axis. Extents x ±160.3..±678.4, y −275.0..+121.1 (cell tips ±19.05 vertical). Table below. |
+| Shift strip, 14 pods | Flat-top hex pods, 36 flat to flat (41.6 corner to corner), 7 per side on lattice sites one row above the wing: right pods (218.8, −45.4), (291.7, −87.5), (364.6, −129.6), (437.6, −171.7), (510.5, −213.8), (583.4, −255.9), (656.4, −298.0); the left seven mirror. Pod height 36 (≤ 42), top edge −316.0, outer-pod to outer-pod chord 1312.8 horizontal (≥ 720), 1354 including pod width; each arm rises 252.6 px along the wing, 5 px clear of the cell tips. Each pod caps two columns: pod at column c covers columns c and c − 1 (pod 18 covers 18 and 17, pod 6 covers 6 and 5). |
+| Speed | Saira Condensed 700, cap 100, centred (0, 84), y 34..134, clear width 320 between the wing roots (x ±160.3). Unit ("km/h" or "mph") in Titillium Web 600 micro type, cap 16, left edge x 112, baseline y 126. |
+| Sync scope | 1 px elongated hexagon frame, vertices (−420, 191), (−394, 146), (394, 146), (420, 191), (394, 236), (−394, 236) (pointed ends 26 px). Trace area x −380..250, y 154..228, mid-line y 191, scale ±34 px for ± the grip-capped rate, 256 samples at 2.46 px, erase bar 14 px wide (about 6 samples), 4 s sweep at 157.5 px/s, one sample per frame at 64 Hz. SYNC numeric x 262..354 (Saira Condensed 700, cap 44, three tabular digits 92 px wide); limit stack and asterisks x 360..400 (two figures, micro cap 14). Unglowing; 4% matte grain inside. |
+| Braking barrier rims | 1 px octagons centred on the capsule centre (0, −129.6); inradius grows 160 → 300 (circumradius 173.2 → 324.7), alpha ≤ 40 fading to 0 at 300, emitted at ≤ 0.8 Hz. Clipped to the envelope at the top (−129.6 − 300 = −429.6 is above −320) and masked out of the speed box (x −120..120, y 20..145) and the scope frame, so no rim crosses a numeral. Drawn behind the cells. |
+| Input ticks | On the capsule's lower slanted edges, inside y −20..15. |
+| Logo zone | Lower left, x −700..−480, y 180..224 (wordmark 220 × 44); 60 px clear of the scope's left point. |
+
+**Cell table (right wing; the left wing lights at the same moment).** Ignition runs along one serpentine spine per wing, tips inward: column 18 bottom to top, column 17 top to bottom, and so on to column 5. Cell k (0 to 41) lights at wing fraction f = (k + 1) ÷ 42, where f = (rpm − idle) ÷ (shift − idle); both wings together. In rpm ÷ max rpm: u = i + f (s − i), with i = idle ÷ max and s = shift_rpm ÷ max (default 0.97). The u columns use i = 0.15, s = 0.97 as an example (**Our reading**; the real i comes from the car).
+
+| Col | x | Cell y in lighting order | k | f first..last | u first..last (i 0.15) |
+|---|---|---|---|---|---|
+| 18 | 656.4 | −171.7, −213.8, −255.9 | 0..2 | 0.024..0.071 | 0.170..0.209 |
+| 17 | 619.9 | −150.6, −192.7, −234.8 | 3..5 | 0.095..0.143 | 0.228..0.267 |
+| 16 | 583.4 | −129.6, −171.7, −213.8 | 6..8 | 0.167..0.214 | 0.287..0.326 |
+| 15 | 547.0 | −108.5, −150.6, −192.7 | 9..11 | 0.238..0.286 | 0.345..0.384 |
+| 14 | 510.5 | −87.5, −129.6, −171.7 | 12..14 | 0.310..0.357 | 0.404..0.443 |
+| 13 | 474.0 | −66.4, −108.5, −150.6 | 15..17 | 0.381..0.429 | 0.462..0.501 |
+| 12 | 437.6 | −45.4, −87.5, −129.6 | 18..20 | 0.452..0.500 | 0.521..0.560 |
+| 11 | 401.1 | −24.3, −66.4, −108.5 | 21..23 | 0.524..0.571 | 0.580..0.619 |
+| 10 | 364.6 | −3.3, −45.4, −87.5 | 24..26 | 0.595..0.643 | 0.638..0.677 |
+| 9 | 328.2 | 17.8, −24.3, −66.4 | 27..29 | 0.667..0.714 | 0.697..0.736 |
+| 8 | 291.7 | 38.8, −3.3, −45.4 | 30..32 | 0.738..0.786 | 0.755..0.794 |
+| 7 | 255.2 | 59.9, 17.8, −24.3 | 33..35 | 0.810..0.857 | 0.814..0.853 |
+| 6 | 218.8 | 80.9, 38.8, −3.3 | 36..38 | 0.881..0.929 | 0.872..0.911 |
+| 5 | 182.3 | 102.0, 59.9, 17.8 | 39..41 | 0.952..1.000 | 0.931..0.970 |
+
+Hysteresis 100 rpm on every threshold (section 6). Unlit cells are neutral rims at alpha 22 (8.6%, under the 20% static cap).
+
+**Pod thresholds (strip).** Per-car thresholds win; the fallback is rpm ÷ shift_rpm for step j = 1..7 (outermost pair first, both sides together): 0.75, 0.79, 0.83 (go), 0.87, 0.91 (caution), 0.95, 0.99 (warning), from the token revStages 0.75 / 0.85 / 0.93 (**Our reading** for the even spacing of 0.04). At shift rpm the whole strip takes the shift colour; at the limiter only the strip strobes.
+
+**Intensity cap (Our reading, to hold on the board).** Areas (**Computed**): a cell is 1257 px², 84 lit cells are 105,600 px²; the 14 pods are 15,700 px²; a gear "8" at cap 210 inks roughly 9,000 px². Cells outnumber the gear 11 to 1 in area, so rank 1 must win on luminance and compactness, not size. Cap: a lit cell's nucleus gradient peaks at 0.35 of the primary's full luminance in its centre and falls to 0.15 at the rim (mean about 0.25), steady at the limiter plateau at 70% of that (0.245 peak); gear glyph and lit pods run at 1.0; no bloom on cells (bloom only on the gear, the pods and the one newest-lit cell, for one frame step). With the mean 0.25, all 84 cells carry about 26,400 px²-equivalents against about 24,700 for gear plus strip at full, parity at worst, with the gear alone at 1.0 and four times brighter than any cell. The board checks it with the 960 × 540 blur gate: the gear and the strip must still win the glance with all 84 cells lit. If they do not, drop the cell peak to 0.30 before changing any geometry. This replaces section 7's "70% luminance" wording: the plateau is 70% of the cap.
+
+**Fit checks (Computed).** Everything is inside the envelope: x extremes ±678.4 (cells), ±677.2 (pods, 656.4 + 20.8); top −316.0 (pods; 4 px inside −320), bottom 236 (scope; 4 px inside 240), logo x −700. Speed centre to gear centre 213.6 px (≤ 460). Strip 36 px (≤ 42) and chord 1312.8 (≥ 720). Wing to capsule: the capsule's vertical side (x = 129.9) is 30.4 px from the wing's inner edge (x 160.3) in x, and the nearest cell (column 5, y 17.8 to 102) lies below the side's end (y −54.6); the strip's inner pod (edge x 198) is 68 px clear of the side. Nothing needs a departure from the envelope. Departures from the catalog brief stay: 44 px measured corner to corner, a 30° lattice sweep, 84 cells with no shoulder cells.
+
+**Does not fit, or needs a board decision:** (a) the barrier rims cross the speed numerals and the scope unless masked (mask specified above); (b) only 4 px of margin top (pods) and bottom (scope), so the user scale range (0.7..1.4) and the OLED pixel orbit move the dash as a whole, and nothing may grow; (c) the gear "10" drops from cap 210 to 170.
+
+**Sibling separation (Our reading).** The drawn boards: ChronoEventHorizon (black hole, inclined ellipse), F35HelmetHmd (one-green helmet display), NeuralCyberSynapse (dendrite tree widening up to a straight strip of 16 round boutons), SolarisWarpCore (twin plasma columns), AeroPlasmaBlade (hood, delta wing). The close pair is NeuralCyberSynapse, since both rise to a crown strip. How EvaBioSync stays apart, in order of what reads at thumbnail size: (1) the strip: here two diagonal arms of 7 hexagonal pods each, rising 252 px at 30° outward with a 437 px empty notch between the inner pods (centre x −218.8..218.8) and no pod above the capsule; NeuralCyberSynapse has one straight horizontal row of round boutons across the top centre. (2) The mass: here two filled, straight-edged honeycomb bands (84 solid 44 px cells, 105,600 px²) running up and out from the lower sides, with a solid hexagonal capsule in the middle top; NeuralCyberSynapse has hairline fibres that branch and taper to the crown, with its soma low in the centre and no filled area. (3) Where the bright centre sits: here the gear in the capsule at mid-height (y −129.6) with the strip at the sides, black above the capsule; there the soma at the base and the crown at the top. (4) Edges: all straight lines at 30° and 90° here, curved and organic there. Check on the board: a thumbnail of both side by side at 480 px wide, then a silhouette (threshold) test; if the two shapes still read alike, the fix is to keep the central notch black and the arms diagonal; do not flatten the strip into a row.
+
+### 11.6 What the build thread can now skip
+
+- Re-reading the FH6 Data Out page, the IntelliVue guide, the Edan rates and the bicycle-model numbers (11.1).
+- Fetching reference photos (11.2) and the five-golden inspection (11.3).
+- The pre-Penpot reuse inventory and the 1:1 vet of `cell_nucleus_grain` (11.4).
+- Deriving the lattice, the capsule, wings, strip, speed, scope, rims and ignition order: start the Penpot board from 11.5 and `cells.csv`, which is complete.
+- The font-width and glyph-fit checks (11.8) and the honeycomb proportion check (11.9).
+- The monitor-layout read from the photographs (11.10).
+
+What it must still do: confirm the lattice drawing on the board at 1:1, run the blur gate with 84 lit cells (the intensity cap), the sibling thumbnail check, the check C telemetry items, and the reference-vs-render sheet.
+
+### 11.7 Left and open questions
+
+Left: only items that need something other than reading. (1) The Philips MX800 Quick Guide PDF is a single page of images; its text could not be read (the fetch returned only structure), so the monitor facts of 11.10 come from the photographs and the configuration guide. (2) The Hexcel "Honeycomb Attributes and Properties" PDF body was not read; its cell-size convention was cited from search results (11.9). (3) The Edan iM80 paced marker and the Biostat B brochure layout stay unread; neither blocks the board.
+
+Open for the board: (1) 30° sweep and 44 corner to corner, or the brief's wording. (2) Hex pods: shared `PodShape::Hexagon` or dash-private (coordinator). (3) Steer lock θ_hw 450° and speed-dependent lock (check C). (4) Yaw sign (check C). (5) Gear "10" at cap 170 tabular (or 190 with natural advance). (6) Sweep: erase bar (recommended) or scroll. (7) The 4 px top and bottom margins. (8) Whether the cell peak of 0.35 holds the glance; fall back to 0.30. (9) Unit label position (specified right of the speed digits, left edge x 112).
+
+### 11.8 Font-width checks (Computed, from the TTFs in `assets/fonts/saira-condensed/`)
+
+Method: the glyph outlines of `SairaCondensed-ExtraBold.ttf` (800) and `-Bold.ttf` (700) were parsed from the `glyf` table, curves flattened, then placed with the digit centred on its tabular cell and the cap height (the OS/2 sCapHeight, 688 of 1000 em, so the token's 0.7 ratio overstates the cap by 1.7%: a cap of 210 needs size 305.2, not 300) centred on the capsule centre, and tested against the pointy-top hexagon. Digit advances in em: 0 .479, 1 .319, 2 .456, 3 .443, 4 .473, 5 .459, 6 .475, 7 .427, 8 .489, 9 .475 (800); the widest is 8 at .489, so a tabular cell is 0.489 em; Bold is within 0.003 em of these, widest 8 at .487.
+
+- **Single digit, cap 210, capsule lip at inset 8 plus 8 clearance (hexagon circumradius 131.5):** every digit 0 to 9 fits, with room up to cap 259 (the search ceiling). The earlier bounding-box estimate (half-width 77.9 at the glyph's top) was too strict: the real outlines are narrower at the top and bottom than the box.
+- **"10":** with the same lip and clearance, the largest fitting cap is 192 with natural advances and 174 with a tabular cell for both digits (205.5 and 186 with the lip but no clearance). Recommended: cap 170 tabular (the same advance rule as every other digit, so the figures never jump), or 190 with natural advances if the board wants it larger. Rank 1 minimum is 150 (token `gearCapMinPx`), so both pass.
+- **Speed, Saira Condensed 700, cap 100** (size 145.3 for the real cap ratio): tabular cell 0.487 em = 70.8 px; three digits 212 px, four digits 283 px, against 320 px clear. Unit label 44 px wide at cap 16 fits to x 156, 4 px short of the wing's edge at 160.3.
+- Letters R and N are narrower than 8; the board checks them as a formality.
+
+### 11.9 Honeycomb check (Hexcel and photographs)
+
+- **Cited** (Hexcel honeycomb pages and designation guides, via search results 2026-12-08; the PDF body was not read): hexagonal core is sold as regular hexagonal or over-expanded (OX, elongated); the cell size is the nominal distance across the flats; designations carry cell size, alloy, nominal foil thickness and density; density tolerance ±10%; unbonded nodes are allowed up to a gap of three cell sizes.
+- **Our reading:** a regular hexagon has corner to corner ÷ flat to flat = 2 ÷ √3 = 1.1547; the dash's 44 ÷ 38.105 matches, so the cells are regular, not OX. Real walls are thin: a foil of 0.002 in in a 1/8 in cell is a wall-to-cell ratio of 0.016 (an illustrative pairing, **Computed**; typical ratios sit near 0.01 to 0.05). The drawn 1 px rim on a 38.1 px cell is 0.026, inside that range, so the rim is honest; the 4 px gap (0.105) is a deliberate stylisation for lit-cell separation. Walls at the bonded nodes are two foils thick, the double wall already in section 11.1 (visible in ref 19): draw the 1 px rim as 2 px on every third wall, along the lattice axis that runs with the wing (so the doubling alternates and reads as a real expanded core).
+- Unconfirmed: Hexcel's exact foil-to-cell tables and the relative-density formula (not read here).
+
+### 11.10 Monitor layout read (ref 15 photograph and the configuration guide)
+
+- **Cited** (ref 15, read 2026-12-08): each parameter is one row: wave on the left, then its label with the scale numbers beside it (the upper limit above the lower, small, in the wave's colour), then the numeric very large on the right (about a third of the row height in cap). Horizontal scale lines run across the wave in the same colour. Row colours in the photo: green, yellow-green, red, yellow, white. A red banner with "***" sits at the top right. Every wave stops short of the right edge with a blank gap (the erase bar), then the newest samples begin again after it.
+- **Cited** (configuration guide, 11.1): one colour per parameter, shared by its wave and numeric.
+- **Fused waveforms.** No real monitor fuses two waves into one "sync" trace. The monitor draws separate rows or, when the site configures it, overlays two pressure waves on one scale (**Unconfirmed**: not read in the guide today). The dash's fusion is **Our reading**: draw demand (primary, dim) and response (secondary) on one scale; when they agree within 5% of the cap the overdraw adds to one bright line and the response colour fades into the demand colour; as they split the second colour shows at its own brightness and the gap shades caution.
+- **Not read:** the Quick Guide's own screen picture (single page of images). Nothing in the build depends on it.
+
+### Board round 2 (orch-reviewers' round 1 findings, 2026-12-09)
+- Lit wing cells brighter (peak channel 170, rim 235) for the 3:1 live-graphic gate.
+- Shift lamps are round with a raised rim, so unlit ones no longer read as stray cells.
+- Scope: both traces always drawn, steer dashed white and car solid cyan, with a two-line legend.
+- Pedal marks 11 px. The braking barrier rims sit behind the cells.
+- Open: painted optics (build), `flash` on a sequence, separation from NeuralCyberSynapse. Exports `r2_*.png`.
+- Round 3: the STEER / CAR legend is 32 px bold (`r3_02`, `r3_04`).

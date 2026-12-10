@@ -165,6 +165,7 @@ goldens! {
     hopf_fibration => HopfFibration,
     hyperbolic_tiles => HyperbolicTiles,
     faraday_mandala => FaradayMandala,
+    twin_dial_charm => TwinDialCharm,
 }
 
 /// Only lavapipe on Vulkan is the reference: not the card, not WARP, not llvmpipe through GL.
