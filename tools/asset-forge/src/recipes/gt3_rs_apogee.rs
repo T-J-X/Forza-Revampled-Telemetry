@@ -317,9 +317,10 @@ fn hex(cx: f32, cy: f32, r: f32, rot: f32) -> Outline {
     Outline { points }
 }
 
-/// The fastener material: black oxide, so the heads read against the titanium ring by tone.
+/// The fastener material: gold iridite plating (pods v5), so the heads read against the grey ring by hue and tone;
+/// black oxide (v3 to v4) vanished into the ring at sprite scale.
 fn bolt_mat() -> Mat {
-    mat::polished([0.025, 0.026, 0.03]).rough(0.34).named("gt3_bolt")
+    mat::polished([0.86, 0.64, 0.30]).rough(0.24).named("gt3_bolt")
 }
 
 /// The angle (radians, clockwise from 3 o'clock) of fastener `i` of `n` from `first_deg`.
@@ -380,7 +381,7 @@ fn lockwire(i: usize) -> Part {
         [0.0, 0.0],
         0.0,
         mesh,
-        vec![mat::polished(metal::STEEL).rough(0.10).named("gt3_lockwire")],
+        vec![mat::polished(metal::STEEL).rough(0.30).named("gt3_lockwire")],
     )
 }
 
