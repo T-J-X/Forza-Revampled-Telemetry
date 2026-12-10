@@ -103,4 +103,37 @@ impl ReviewState {
             ..Default::default()
         }
     }
+
+    /// The packet for a car whose `EngineMaxRpm` is `limiter_rpm` (`--max-rpm`): the engine, idle
+    /// and live rpm scale by `limiter_rpm / 8,700`, so each state keeps its place against the
+    /// limiter. At 8,700 (or a value under 1,000 or not finite) it is [`ReviewState::telemetry`].
+    #[must_use]
+    pub fn telemetry_for(&self, limiter_rpm: f32) -> FH6TelemetryData {
+        let data = self.telemetry();
+        if !limiter_rpm.is_finite() || limiter_rpm < 1000.0 || limiter_rpm == data.engine_max_rpm {
+            return data;
+        }
+        let k = limiter_rpm / data.engine_max_rpm;
+        FH6TelemetryData {
+            engine_max_rpm: limiter_rpm,
+            engine_idle_rpm: data.engine_idle_rpm * k,
+            current_engine_rpm: self.rpm * k,
+            ..data
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_review_car_is_unchanged_and_other_cars_scale() {
+        for s in &STATES {
+            assert_eq!(s.telemetry_for(8700.0), s.telemetry());
+        }
+        let low = STATES[2].telemetry_for(4500.0);
+        assert_eq!(low.engine_max_rpm, 4500.0);
+        assert!((low.current_engine_rpm / 4500.0 - 8680.0 / 8700.0).abs() < 1e-5);
+    }
 }

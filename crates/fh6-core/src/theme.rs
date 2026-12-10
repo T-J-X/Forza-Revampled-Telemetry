@@ -87,6 +87,8 @@ pub enum ClusterTheme {
     HyperbolicTiles = 71,
     // The liquid-metal dash added later on 2026-11-28 (catalog row 73).
     FaradayMandala = 72,
+    // The Retro dash added on 2026-12-09 (catalog row 74; TJX: "add more dashes").
+    TwinDialCharm = 73,
 }
 
 impl ClusterTheme {
@@ -167,6 +169,7 @@ impl ClusterTheme {
             ClusterTheme::HopfFibration => "HopfFibration",
             ClusterTheme::HyperbolicTiles => "HyperbolicTiles",
             ClusterTheme::FaradayMandala => "FaradayMandala",
+            ClusterTheme::TwinDialCharm => "TwinDialCharm",
         }
     }
 }
@@ -255,6 +258,7 @@ impl ClusterTheme {
             ClusterTheme::HopfFibration => (154, 216, 255),
             ClusterTheme::HyperbolicTiles => (154, 216, 255),
             ClusterTheme::FaradayMandala => (154, 216, 255),
+            ClusterTheme::TwinDialCharm => (255, 122, 26),
         }
     }
 
@@ -333,6 +337,7 @@ impl ClusterTheme {
             ClusterTheme::HopfFibration,
             ClusterTheme::HyperbolicTiles,
             ClusterTheme::FaradayMandala,
+            ClusterTheme::TwinDialCharm,
         ]
     }
 }
@@ -434,7 +439,8 @@ mod tests {
         assert_eq!(ClusterTheme::AmgMbuxSupersport as u8, 48);
         assert_eq!(ClusterTheme::HyperbolicTiles as u8, 71);
         assert_eq!(ClusterTheme::FaradayMandala as u8, 72);
-        assert_eq!(ClusterTheme::all().len(), 73);
+        assert_eq!(ClusterTheme::TwinDialCharm as u8, 73);
+        assert_eq!(ClusterTheme::all().len(), 74);
     }
 
     #[test]
