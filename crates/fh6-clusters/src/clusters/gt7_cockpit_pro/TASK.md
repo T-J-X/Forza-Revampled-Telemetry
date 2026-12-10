@@ -2,6 +2,27 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## Where it stopped (2026-12-09, about 09:40 UTC, STOP from the Project Lead)
+
+- Branch `claude/dash-gt7-cockpit-pro-23c7d6`, draft PR #121. The work in progress is committed and pushed.
+- Done:
+  - Research and boards r1 to r10 (orch-motorsport, arch gate passed).
+  - Tile hand-off frames f0, f3 and f4 on the Penpot page (y 700). Not exported: Penpot exports timed out.
+  - Plate recipe:
+    - the r10 brushed-steel rim lip;
+    - a concave G-puck dish (asset check A2);
+    - the anti-glare ComfyUI texture dropped (asset check BACK).
+  - `mod.rs` written in full (no `Scaffold::new`), with `geom.rs` and `hardware.rs`. `cargo check -p fh6-clusters -p asset-forge --tests` was clean after the fixes.
+- Left to finish at the STOP: the dash's tests (`fh6-clusters`, `asset-forge`), clippy `-D warnings` and `cargo build --release -p asset-forge`. Their result is not recorded here, so rerun them first on RESUME.
+- Next on RESUME, in order:
+  1. Rerun those tests and clippy and fix any failures.
+  2. Re-render the plate on the local lane (`asset-forge --masters gt7_cockpit_pro build --set gt7_cockpit_pro`).
+  3. Vet the dish and the rim at 1:1. The rim's luminance target is about 0.133, the cap 0.20.
+  4. Send the plate path to Tools · Asset check.
+  5. First preview-export render, then `DIRECTION CHECK`.
+  6. Then items 5 to 9 below.
+- Before finishing the rev logic, check `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md` (missing on 2026-12-09).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
@@ -61,3 +82,57 @@ The values of AGENTS.md "Done means", asserted without a GPU.
 `mockups/Gt7CockpitPro/index.html`; HANDOVER.md with departures D1 to D6 and the brief's out-of-date parts; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED Gt7CockpitPro · <sha>`.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
+
+## Where it stands (2026-12-09, about 21:30 UTC)
+
+- Plate v8f passed asset check 4 (Check 9). Committed as `61639a93`, merged with `origin/main` as `fc75342c`, and the workspace gate is green except `review_panel_gate`, which waits for the panel section.
+- The six-lead panel and its checker have answered (closing review, `HANDOVER.md` "Review panel").
+- In progress: plate v10 and code with the confirmed fixes:
+  - the alert LEDs' red cores;
+  - the cruise run at 3:1;
+  - the warning stage brighter than the ink run;
+  - the filled shift marker and fallback pod;
+  - the gear clipped to the pod;
+  - the tile digit's keyline;
+  - the satin dish;
+  - the plinth under the lip;
+  - the pod's glass edge, and its top corners clear of the arch;
+  - the resume rule, the run following the data, the g hold, the dead-front SLIDE legend and the taller logo zone;
+  - the carbon's true provenance (CPU procedural, the Project Lead's direction).
+- Next, in order:
+  1. Asset check on v10's pod.
+  2. Goldens on lavapipe.
+  3. Bench.
+  4. Handover and commit.
+  5. Gate.
+  6. Merge by rule 16.
+  7. PR #121 by rule 17.
+
+## Where it stands (2026-12-09, about 16:30 UTC, superseded)
+
+- Plate v6b is built: frosted Liquid Glass over frosted forged carbon on the pod, which is TJX's direction (HISTORY). The dish is deeper and the lit LEDs are inset.
+- Done: line 32 is yes; the board r12 note is written; the unit keyline is in.
+- Waiting:
+  - asset check 4 on v6b (Tools · Asset check);
+  - a slot on the local GPU lane for the last preview-export (the Project Lead moved this dash up).
+- Next, in order:
+  1. glance, static and stretch on the new renders;
+  2. goldens on lavapipe in WSL, written, checked twice and rewritten;
+  3. commit and push;
+  4. `READY FOR GATE` to orch-motorsport, then the six-lead panel;
+  5. merge by rule 16;
+  6. `MERGED` to the Project Lead (target 20:30 UTC).
+
+## Where it stands (2026-12-09, about 14:00 UTC)
+- Done:
+  - Plate v3 passed the asset check.
+  - Goldens r12 on lavapipe, byte-identical (`958d3262`).
+  - Live bench, active and parked.
+  - dash_gates 10/10 and the matrix row.
+  - The closing review: visual review V1–V26, the four audit skills, design critique, accessibility review and rust-review. Fixes are in `16c3e32e` and `0da65d6c`: the run timer's 3 g gate, the static units and timer, the halo kept inside the envelope.
+  - `HANDOVER.md` written.
+- Open:
+  - **Line 32:** no bespoke ComfyUI asset in use. Asked the Project Lead whether to add a ComfyUI forged carbon to the plate (about +2 h) or report it.
+  - The direction-check answer from orch-motorsport.
+  - `READY FOR GATE`, then the six-lead panel. `review_panel_gate` stays red until the panel is recorded.
+  - Merge (rule 16) and PR #121 (rule 17).
