@@ -51,6 +51,39 @@ fn box_down(src: &Img, k: usize) -> Img {
     out
 }
 
+/// The brightest linear luminance a plate pixel may reach: the A10 cap for parts that are always
+/// on screen (Lead · Design, 2026-12-10: the gloss flakes ran near white and washed out the
+/// dash's small labels).
+pub const LIGHT_CAP: f32 = 0.20;
+/// Below this share of the cap the light is left as it is; above it, it rolls off to the cap.
+const KNEE: f32 = 0.5;
+
+/// Rolls the linear luminance of every pixel off smoothly to `cap` (hue and saturation kept).
+fn cap_light(img: &mut Img, cap: f32) {
+    let knee = cap * KNEE;
+    let span = cap - knee;
+    for y in 0..img.h {
+        for x in 0..img.w {
+            let lin = [0, 1, 2].map(|ch| img::srgb_decode(img.get(x, y, ch.min(img.c - 1))));
+            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            if l <= knee {
+                continue;
+            }
+            let target = knee + span * (1.0 - (-(l - knee) / span).exp());
+            let k = target / l;
+            for (ch, v) in lin.iter().enumerate().take(img.c.min(3)) {
+                img.set(x, y, ch, img::srgb_encode(v * k));
+            }
+        }
+    }
+}
+
+/// [`box_down`], then [`cap_light`] at [`LIGHT_CAP`].
+fn down(src: &Img, k: usize) -> Img {
+    let mut out = box_down(src, k);
+    cap_light(&mut out, LIGHT_CAP);
+    out
+}
 /// How far a point of a top-left corner cell lies inside the plate (negative in the gap).
 fn inside_corner(x: f32, y: f32) -> f32 {
     let c = GAP + RADIUS;
@@ -125,15 +158,15 @@ pub fn build(masters: &Path, out: &Path) -> Result<Vec<std::path::PathBuf>> {
     };
     for finish in ["gloss", "frosted"] {
         let corner_src = img::load(&masters.join(format!("corner_{finish}.png")))?;
-        let mut corner = box_down(&corner_src, corner_src.w / CELL);
+        let mut corner = down(&corner_src, corner_src.w / CELL);
         keep_rim(&mut corner, inside_corner);
         let edge_src = img::load(&masters.join(format!("edge_{finish}.png")))?;
-        let edge_full = box_down(&edge_src, edge_src.h / CELL);
+        let edge_full = down(&edge_src, edge_src.h / CELL);
         let mut edge = edge_full.crop(0, 0, CELL, CELL);
         keep_rim(&mut edge, |_, y| y - GAP);
         save(&frame(&corner, &edge), &format!("{finish}/frame.png"))?;
         let body_src = img::load(&masters.join(format!("body_{finish}.png")))?;
-        let mut body = box_down(&body_src, 2);
+        let mut body = down(&body_src, 2);
         for y in 0..body.h {
             for x in 0..body.w {
                 body.set(x, y, 3, 1.0);
@@ -144,7 +177,7 @@ pub fn build(masters: &Path, out: &Path) -> Result<Vec<std::path::PathBuf>> {
     for name in ["screw", "dzus"] {
         let file = if name == "screw" { "screw_ti.png" } else { "dzus.png" };
         let src = img::load(&masters.join(file))?;
-        save(&box_down(&src, src.w / 32), &format!("{name}.png"))?;
+        save(&down(&src, src.w / 32), &format!("{name}.png"))?;
     }
     Ok(written)
 }
@@ -174,6 +207,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_light_cap_holds_and_leaves_the_darks_alone() {
+        let mut img = Img::from_fn(3, 1, 4, |x, _| match x {
+            0 => [1.0, 1.0, 1.0, 1.0],
+            1 => [0.2, 0.2, 0.2, 1.0],
+            _ => [1.0, 0.0, 0.0, 1.0],
+        });
+        cap_light(&mut img, LIGHT_CAP);
+        for x in 0..3 {
+            let lin = [0, 1, 2].map(|ch| img::srgb_decode(img.get(x, 0, ch)));
+            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            assert!(l <= LIGHT_CAP + 1e-4, "pixel {x} at {l}");
+        }
+        assert!((img.get(1, 0, 0) - 0.2).abs() < 1e-6, "a dark pixel is unchanged");
+        assert_eq!(img.get(2, 0, 1), 0.0, "the hue is kept");
+    }
     #[test]
     fn the_frame_is_three_cells_with_an_empty_centre() {
         let cell = Img::from_fn(CELL, CELL, 4, |_, _| [1.0, 1.0, 1.0, 1.0]);
