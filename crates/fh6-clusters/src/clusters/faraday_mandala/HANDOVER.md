@@ -944,7 +944,7 @@ The answers below never edit these lines. A changed tolerance is logged with its
 - (d) flat modern widgets;
 - (e) murky or frosted glass (no glass on this dash: NOT ASSESSED).
 
-## Closing review (v16d, `68ae33f2`)
+## Fourth closing review (v16d, `68ae33f2`; held)
 Final build v16d at `68ae33f2`, rendered on the RTX 3070 Ti under gpu-lock on 2026-12-09 (`mockups/FaradayMandala/review/render_head.txt`). Evidence is in `mockups/FaradayMandala/review/close16d/` (and `close16b/` for the lamp and band zones, unchanged since v16b) and `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v16\`. The expectations were frozen at 14:45 UTC, before any v16 render existed (`## Frozen expectations` above). The blind packet is `mockups/blind/16733/`, and its key is `D:\FH6\dashes\faraday_mandala\review\blind_key_16733.txt`.
 
 Four renders came in this review, each after a fix that went to the board first:
@@ -1160,7 +1160,7 @@ It read the zones from the digits, and said the arc's end could not be placed at
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
-## Review panel (v16d, `68ae33f2`; run 2026-12-09 18:00–18:30 UTC; held for fix round 7)
+## Fourth closing panel (v16d, `68ae33f2`; run 2026-12-09 18:00–18:30 UTC; held for fix round 7)
 
 The six seats ran once, at the same time, on the v16d build. Each had the brief from `references/panel.md` lines 40–45 and its own lines from the table at lines 29–34. The checker then opened every finding's evidence again.
 - Design director (hat 3C): `hmi-design-director`.
@@ -1255,7 +1255,7 @@ Board first: notes on the notes board, and red markup on the v16 boards 02, 03 a
 | 12 | Dish flicker (DGM7) | Ring soft edge 1.0° | WCAG count, more than three flashes in one second on at most 25% of a 10° field: yes (worst field 20184 of 21526 px²). The tool's faster-than-3 Hz area check: no (worst field 41675 px², moving 1-frame contour pixels, "1 on / 14 off"). | **no**, reported: the moving contours are the dish's data |
 | 13 | Silhouette echo (D18) | — | The dish, crown, necks and pods are this dash's own | reported in part |
 
-## Closing review (v17g, code `fa01a9a6`, merge head `08dc7eda`)
+## Fifth closing review (v17g, code `fa01a9a6`, merge head `08dc7eda`)
 The final build is v17g. Its code is `fa01a9a6`, and the merge of `origin/main` (`979b2515`, Gt7CockpitPro only) changes nothing in this dash. It was rendered on the RTX 3070 Ti under gpu-lock on 2026-12-10 at about 04:30 UTC. Evidence is in `mockups/FaradayMandala/review/v17/`, `D:\FH6\dashes\faraday_mandala\renders\2026-12-09_v17\` and `D:\FH6\dashes\faraday_mandala\review\close17\`.
 
 **Expectations.** No new expectations were frozen for this round. The v16 expectations (14:45 UTC 12-09) stand, and the v17 renders were opened during the fix round's measurements. The rank line (lit lamps over speed, rpm and band) is the test.
@@ -1326,7 +1326,7 @@ The blind packet is `mockups/blind/1710/`, and its key is `D:\FH6\dashes\faraday
 37. yes: `## Live bench`, run at `08dc7eda` with the binaries built at that head. It covers driving, parked and dimmed against the scaffold AbyssalShearBloom.
 38. yes: findings and yes/no answers only.
 39. yes: V1–V26 below; each no is reported.
-40. see `## Review panel (v17g)`.
+40. see `## Fifth closing panel (v17g …)`.
 
 **E. Visual quality bar and reuse**
 41. no, and it cannot be fixed afterwards: the goldens and the reuse inventory were written late (as before).
@@ -1416,7 +1416,7 @@ The blind packet is `mockups/blind/1710/`, and its key is `D:\FH6\dashes\faraday
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
-## Review panel (v17g, code `fa01a9a6`, reviewed at `1876c741`; run 2026-12-10 05:04–05:50 UTC; held for fix round 8)
+## Fifth closing panel (v17g, code `fa01a9a6`, reviewed at `1876c741`; run 2026-12-10 04:55–05:36 UTC; held for fix round 8)
 
 The six seats ran once on the v17g build, with the brief from `references/panel.md`. The design director and the technical artist were filled in for hat 3C; the other seats used their own lines from the table.
 - Design director (hat 3C): `hmi-design-director`.
