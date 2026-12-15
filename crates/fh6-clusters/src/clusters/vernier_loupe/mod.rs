@@ -1,4 +1,4 @@
-//! Vernier Loupe (`ClusterTheme::VernierLoupe`), catalog row 31: a Liquid Glass dash whose
+//! Vernier Loue (`ClusterTheme::VernierLoupe`), catalog row 31: a Liquid Glass dash whose
 //! instrument is a lens (cockpit and hood).
 //!
 //! The hero is one large round sapphire contact magnifier, the loupe, fixed over the binnacle's
@@ -170,6 +170,9 @@ const LOUPE_KEY_GAIN: f32 = 0.75;
 const LOUPE_DISPERSION: f32 = 0.3;
 /// The prism's facet profile: a little curved, so each facet holds a gradient (1.0 is flat).
 const PRISM_EXPONENT: f32 = 1.6;
+/// The prism's mirrored studio against the family's: its lit facets stay under the 0.20 static
+/// cap (at 0.5 the facets read p95 0.202 over the review sequence, 2026-12-15).
+const PRISM_ENV: f32 = 0.45;
 /// The steady shift ring is this much wider than the fill (8 px on the cockpit), so it reads
 /// 4.5:1 at the glance gate (orch-liquid-glass's gate, RL11: 6 px read 4.2:1); the limiter's
 /// lit phase stays wider still.
@@ -197,6 +200,10 @@ const G_MARK_R: f32 = 7.0;
 const G_PITCH: f32 = 20.0;
 /// Air (px) between the G-lens's outline and its slip ring (caution 3 px, warning 6 px).
 const SLIP_RING_GAP: f32 = 4.0;
+/// The "G" label's cap height (px): one glyph blurs harder than the three-letter unit, so it is
+/// larger than the unit's 33 px: at 32 px it read 2.6:1 at the glance gate and at 42 px 2.9:1
+/// (2026-12-15); large text needs 3:1.
+const G_LABEL_CAP: f32 = 48.0;
 /// Smallest cap height of a label (px).
 const MIN_CAP: f32 = 22.0;
 /// The speed's unit, as a share of the speed's cap, set in the gear's bold condensed face
@@ -954,7 +961,7 @@ impl Cluster for VernierLoupe {
         // runs round its whole outline, so the outline never breaks (panel items 4 and 7).
         self.prism_glass = self.clear;
         self.prism_glass.profile.exponent = PRISM_EXPONENT;
-        self.prism_glass.env_gain = self.clear.env_gain.map(|g| g * LOUPE_ENV);
+        self.prism_glass.env_gain = self.clear.env_gain.map(|g| g * PRISM_ENV);
         self.prism_glass.ring = ring_lamp();
         // The slab's flat top: its mirrored studio halved, so between the studio's reflections
         // it is black, not a lifted box (panel item 8).
@@ -1344,6 +1351,19 @@ impl VernierLoupe {
         // While the new gear slides in, it is kept on the prism's flat top: the slide must not
         // cross the lower facet (panel item 23). At rest it sits clear of the facets anyway
         // (`the_gear_sits_on_the_prism_flat_top`), so no clip edge is ever drawn there.
+        // The rev limiter's cue ends at the gear (RL20): from the shift rpm a soft echo of the
+        // shift lamp (with the HeroGear limiter pulse on the limiter) glows round the glyph. It is
+        // drawn under the white digit, so only its halo shows and the digit stays white at 7:1
+        // or better (Lead · Design's ruling on item 15, 2026-12-15). On the hood a bloom would
+        // reach past the envelope's margin and an echo under the digit is hidden, so the hood
+        // carries the limiter in its ring alone.
+        if heat > 0.01 && self.view == View::Cockpit {
+            // `draw_with` applies the limiter pulse itself, once (panel item 13).
+            let c = pal.shift_lamp().fade(0.35 * heat);
+            p.layer(LayerOptions::bloom(), |p| {
+                self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
+            });
+        }
         let entering = self.gear.entry().0.abs() > 0.05;
         if entering {
             p.save();
@@ -1466,17 +1486,21 @@ impl VernierLoupe {
             }
         }
         p.fill(&Shape::ring(zone.center(), G_MARK_R, 1.5), dot);
-        let label = TextStyle::new(self.faces.label, self.label_cap)
+        // The "G" in the speed unit's bold condensed face, larger than the unit, under the static
+        // cap: at the label face and 22 px it blurred to 1.7:1 at the glance gate (panel item 2).
+        let cap = self.label_cap.max(G_LABEL_CAP);
+        let at = g.g_label(cap).center();
+        let label = TextStyle::new(self.faces.gear, cap)
             .paint(dim_to(pal.roles.ink, STATIC_LUMA))
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
         if self.view == View::Hood {
             let key = label.paint(pal.roles.oled_black.with_alpha(CORE_ALPHA));
             for d in KEYLINE_DIRS {
-                p.text(g.g_label(self.label_cap).center() + d * GLYPH_KEYLINE, "G", &key);
+                p.text(at + d * GLYPH_KEYLINE, "G", &key);
             }
         }
-        p.text(g.g_label(self.label_cap).center(), "G", &label);
+        p.text(at, "G", &label);
     }
 
     /// The glass, in two layers. First the loupe (refracting its print), before the speed and

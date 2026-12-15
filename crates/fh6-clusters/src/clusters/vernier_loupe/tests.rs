@@ -125,7 +125,7 @@ fn the_reading_is_never_clipped_from_rest_to_the_aplanatic_swell() {
 #[test]
 fn every_zone_stays_inside_its_view_envelope() {
     let t = Tokens::default();
-    let label_cap = (t.type_scale.unit * 1.2).max(MIN_CAP);
+    let label_cap = (t.type_scale.unit * 1.2).max(MIN_CAP).max(G_LABEL_CAP);
     for (g, env) in [(&COCKPIT, t.layout.cockpit_envelope), (&HOOD, t.layout.hood_envelope)] {
         let inside = |r: Rect, what: &str| {
             assert!(env.contains(r.min) && env.contains(r.max), "{what} {r:?} in {env:?}");
