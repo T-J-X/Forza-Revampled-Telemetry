@@ -84,3 +84,13 @@ TJX overrode the pause ("Yes, use it. Use everything you can right now."), and t
 - v17f and v17g step the key light down in the hexagon band (0.75) and the square band (0.92). The bolt-head glints and frame 14's white dot matrix are gone. The hex outline stays, as the research's 5° facet.
 - Merged `origin/main` at `979b2515`.
 - Goldens on WSL lavapipe were written, checked twice and rewritten byte-identical (`0a9b0114`). The full image run fails only `ValkyrieLmp1`, as `main` does (request 12).
+
+### 2026-12-10 to 2026-12-15 · Fix round 8 (v18 to v18e)
+The v17g panel held the merge on six visible gaps (V-1 to V-6), code items and record items (`HANDOVER.md`, `## Fifth closing panel`).
+- The shared `ShiftLights` release now lands on 0, with an optional zero release that this dash uses. It went to `main` on its own branch first (draft PR #131). On the way, the BoschDdu race goldens were rewritten on WSL lavapipe (PR #132, merged at `7c4c3b6c`).
+- Code (`35b2f7ec`): `update_split` with the 120 rpm shift hysteresis, rpm hold 100, the speed over the rpm under lit lamps, the still-zone ease up to 3 times its width, reduced flash latched per flip.
+- Plate v18 (`a496722c`): flat smoked lenses, a mirrored strip for the right window, lip strip 0.022. Tools · Asset check sent it BACK on the lenses (a crossed X). Plate v18b (`37839364`, coat 0.25, height 3.2) passed (Check 3).
+- v18b and v18c (`c560992e`, `3b62e98d`): smoked lens interiors and one small key-side glint per lens.
+- v18d (`7afc9ba8`): a black veil over the still zone's ease; no closed ring or fragment on frames 02, 12 and 14.
+- v18e (`0c406184`): the key light off. The twelve-fold mix of the pulls still put a glint at 1.0 on every cell, and the metal's peak is now 0.41 in every frame.
+- Merged `origin/main` at `b8008173`. The closing review v18e is in the handover. The cold reviewer ran on the final build (packet 1816).

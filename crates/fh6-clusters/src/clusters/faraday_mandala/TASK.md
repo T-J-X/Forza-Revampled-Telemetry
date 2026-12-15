@@ -20,11 +20,11 @@ Record findings: the cylinders are unverified; `RingLight` has no source; the re
 
 1. Board first: round-8 notes on the Penpot notes board (lamps, windows, lip, opal, release, hysteresis, rpm hold, readout order, still zone). Done: yes.
 2. Code (`35b2f7ec`): `ShiftLights` release lands on 0 (shared; U1) with an optional zero release, used by this dash (U3); `update_split` with the tokens' 120 rpm hysteresis (U2); rpm hold 100 (Q3); speed over rpm while the lamps are lit (D7, U4); a key glint on lit lenses (D5); the still-zone ease up to 3× its width (R4, S15); reduced flash latched per flip (S3); OSD-close comments corrected. Tests: common 5, dash 50 passed. Clippy clean. Done: yes.
-3. Plate v18: the recipe is in `35b2f7ec` (flat smoked lenses h 2.4 with coat 0.12, a mirrored strip for the right window, lip strip 0.022, a lighter opal). A first Blender render ran on the local lane at 05:45 UTC. Still to do: a 1:1 look, Tools · Asset check, and more plates for V-2, V-5 and V-6 if they need them. This starts after the 12-15 13:00 UTC reset. Done: no.
-4. Render v18 at a committed head and measure (static over the 4 states and frames 10, 29, 45 and 59; tight lamp boxes; labels). Done: no.
-5. A new cold reviewer on the final build; the closing review v18 with the record items fixed. Done: no.
-6. A new six-lead panel and checker. Done: no.
-7. Merge `origin/main`, goldens on WSL lavapipe with the head printed, the full gate with `--no-fail-fast`, dash_gates, the live bench, then the rule-16 push. Done: no.
+3. Plate v18 (`a496722c`): BACK from Tools · Asset check on the lenses (a crossed X). Plate v18b (`37839364`: lens coat 0.25, height 3.2): PASS for the whole plate (Check 3, 2026-12-15). Code v18b–v18e: smoked lens interiors with one glint (`c560992e`, `3b62e98d`), the still-zone veil (`7afc9ba8`, V-6), the key light off (`0c406184`, V-5). V-2 (the opal) is reported. Done: yes.
+4. Render v18e at the committed head `0c406184` and measure (`mockups/FaradayMandala/review/v18e/`). Done: yes.
+5. A cold reviewer on the final build (packet 1816) and `## Closing review (v18e …)` in the handover, with the record items fixed or reported. Done: yes.
+6. A new six-lead panel and checker, run by Orchestrator · Abstract after it gates R1–R12 (READY FOR GATE posted to `D:\FH6\orchestrators\mail\orch-abstract.md`). Done: no.
+7. Merge `origin/main` (`b8008173`), goldens on WSL lavapipe with the head printed, the full gate with `--no-fail-fast`, dash_gates and the live bench at the final code. Then, after the panel, the rule-16 push. Done: no.
 
 ## Fix round 7 (v17), resumed 2026-12-10 03:20 UTC on TJX's override ("Yes, use it. Use everything you can right now.")
 
