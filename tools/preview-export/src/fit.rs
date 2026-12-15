@@ -1029,6 +1029,135 @@ pub fn plates_over(
     Ok(written)
 }
 
+/// The dashes each plate option is shown under: race carbon, black glass and the Liquid Glass
+/// field (the glass bends whatever the plate lets through).
+const STUDY_DASHES: [ClusterTheme; 3] = [
+    ClusterTheme::BoschDdu,
+    ClusterTheme::AmgMbuxSupersport,
+    ClusterTheme::LiquidGlass,
+];
+/// The study's crop of the 4K frame for a car shown with the dashes: the binnacle and the
+/// steering-wheel delete below it.
+const STUDY_CROP: (u32, u32, u32, u32) = (960, 1000, 1920, 1160);
+
+/// The crop round a car's plates alone: both stencils' bounds, grown by the margin and the
+/// smooth union's bulge, then padded, inside the 4K frame.
+fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32, u32, u32, u32)> {
+    let (a, b) = (hug.bounds()?, fill.bounds()?);
+    let grow = 24.0 + 60.0;
+    let x0 = (a.0.min(b.0) - grow - 240.0).clamp(0.0, W as f32);
+    let y0 = (a.1.min(b.1) - grow - 180.0).clamp(0.0, H as f32);
+    let x1 = (a.2.max(b.2) + grow + 240.0).clamp(0.0, W as f32);
+    let y1 = (a.3.max(b.3) + grow + 240.0).clamp(0.0, H as f32);
+    (x1 > x0 && y1 > y0).then_some((x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32))
+}
+
+/// The plate study (`--fit --plate-study FILE`; TJX via the Project Lead, 2026-12-15: "OSD do
+/// way more research into the best way"). For every car in `FILE` (a JSON array of
+/// `{"name", "backdrop", "hug", "fill"}`, the stencils in 4K reference px as in
+/// `car_profiles.json`): the stock binnacle, then the frosted plate cut to the car's dials (hug)
+/// and filling the binnacle (fill), each at 73% and 100%, alone and (for a car marked
+/// `"dashes": true`) under three dashes at today's size and place →
+/// `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
+/// `ov_<option>.png` and each dash alone as `mask_<dash>.png` for measuring. A car with the
+/// dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
+pub fn plate_study(
+    gpu: &GpuContext,
+    kit: &mut Kit,
+    tokens: &Tokens,
+    assets: Option<&Path>,
+    file: &Path,
+    out: &Path,
+) -> Result<Vec<String>> {
+    let cars: serde_json::Value = serde_json::from_str(&fs::read_to_string(file)?)?;
+    let cars = cars
+        .as_array()
+        .ok_or("plate study: the file must hold a JSON array of cars")?;
+    let target = Offscreen::new(&gpu.device, W, H);
+    let no_logo = Logo::default();
+    let mut ctx = Ctx {
+        gpu,
+        kit,
+        tokens,
+        target: &target,
+        assets,
+        logo: &no_logo,
+        look: scrim::PlateLook::DEFAULT,
+        anodise: false,
+        r2: None,
+        state: STATES[1],
+    };
+    let mut written = Vec::new();
+    for car in cars {
+        let name = car["name"].as_str().ok_or("plate study: a car without a name")?;
+        let backdrop = car["backdrop"]
+            .as_str()
+            .ok_or_else(|| format!("plate study: {name} has no backdrop"))?;
+        let hug: fh6_core::Stencil = serde_json::from_value(car["hug"].clone())?;
+        let fill: fh6_core::Stencil = serde_json::from_value(car["fill"].clone())?;
+        let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(backdrop)?)?;
+        let bg = super::osd::fit_backdrop(&RgbaImage { width, height, pixels });
+        let world = super::osd::attach_world(gpu, ctx.kit, &bg);
+        let dir = out.join("plate-study").join(name);
+        fs::create_dir_all(&dir)?;
+        // Only a car whose backdrop has the game's framing is shown with the dashes (at today's
+        // size and place); a press photo of the cabin gets its plates alone.
+        let dashes: &[ClusterTheme] = if car["dashes"].as_bool().unwrap_or(false) {
+            &STUDY_DASHES
+        } else {
+            &[]
+        };
+        let (x, y, w, h) = if dashes.is_empty() {
+            plate_crop(&hug, &fill).ok_or_else(|| format!("plate study: {name} has an empty stencil"))?
+        } else {
+            STUDY_CROP
+        };
+        fs::write(dir.join("crop.txt"), format!("{x} {y} {w} {h}\n"))?;
+        // Each dash alone, with no plate and no pool: its alpha marks the dash's own pixels.
+        for &theme in dashes {
+            let cfg = AppConfig {
+                void_pool_pct: 0,
+                ..config(0, 0.0, 1.0)
+            };
+            let file = dir.join(format!("mask_{theme:?}.png"));
+            ctx.frame(&cfg, Some(theme), 30)?.crop(x, y, w, h).save_png(&file)?;
+            written.push(file.display().to_string());
+        }
+        let options = [
+            ("stock", fh6_core::Stencil::EMPTY, 0),
+            ("hug73", hug, 73),
+            ("hug100", hug, 100),
+            ("fill73", fill, 73),
+            ("fill100", fill, 100),
+        ];
+        for (option, stencil, pct) in options {
+            let cfg = AppConfig {
+                oem_dash_style: ScrimStyle::CarbonFrosted,
+                oem_gauge_shapes: stencil,
+                oem_gauge_margin_px: 24.0,
+                void_pool_pct: 82,
+                ..config(pct, 0.0, 1.0)
+            };
+            let alone = ctx.frame(&cfg, None, 0)?;
+            let file = dir.join(format!("ov_{option}.png"));
+            alone.crop(x, y, w, h).save_png(&file)?;
+            written.push(file.display().to_string());
+            let file = dir.join(format!("{option}_plate.png"));
+            super::osd::over_image(&alone, &bg).crop(x, y, w, h).save_png(&file)?;
+            written.push(file.display().to_string());
+            for &theme in dashes {
+                let img = super::osd::over_image(&ctx.frame(&cfg, Some(theme), 30)?, &bg);
+                let file = dir.join(format!("{option}_{theme:?}.png"));
+                img.crop(x, y, w, h).save_png(&file)?;
+                written.push(file.display().to_string());
+            }
+        }
+        super::osd::clear_backing(ctx.kit);
+        drop(world);
+    }
+    Ok(written)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
