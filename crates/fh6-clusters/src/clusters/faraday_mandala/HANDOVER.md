@@ -1785,15 +1785,73 @@ Orchestrator · Abstract's gate on `9556b168` was GATE NO with six items (`D:\FH
   The dash's own share (p50, the dash minus the scaffold) is 0.039 ms driving, 0.100 ms parked and 0.139 ms on dimmed frames, each under 0.3 ms. The host was quieter than at v18e (scaffold p50 0.613 against 0.864), and every p99 is now under 1 ms. Reports are in `close19\live_bench_*.md`.
 
 
+## Review panel (re-panel on `f58ac408`, 2026-12-15 17:09–17:34 UTC; fixed in round 10)
+
+Run by Orchestrator · Abstract on `f58ac408` (code `eb0fbee2`, v19c), six seats in parallel, then the checker. Full answers: `D:\FH6\dashes\faraday_mandala\review\PANEL.md` and `review\panel_r2\` (`seat1_director.md` … `seat6_qa.md`, `checker.md`). Result: **not ready to merge**. Round 10 (plate v19 and v19b, code v20) answers it below. A new look for the dish is a new review point, so a new panel follows the next gate; this panel is not re-run.
+
+| # | Seat | Agent | Lines answered no |
+|---|---|---|---|
+| 1 | Design director (hat 3C) | `hmi-design-director` | 27, 28, 42, 43; V15–V18; AHP1, AHP2, AHP4; TV1, TV4, TV6 |
+| 2 | HMI/UX | `hmi-ux-lead` | 22, 43, 44; V5, V6, V7, V11, V12; OOP5; DGM2, DGM3, DGM14; TV6 |
+| 3 | Research scout | `research-scout-lead` | 42, 44; V13–V16; AHP1, AHP2; DGM10; TV6 |
+| 4 | Technical artist | `tech-artist-lead` | 27, 30, 32, 33, 41; V17, V18; KPR4, KPR7; AHP12; TV1, TV2, TV6 |
+| 5 | Rust systems and graphics | `rust-systems-lead` | 2, 7, 41, 43, 44; KPR2, KPR3, KPR5, KPR7; DGM7, DGM14, DGM15; TV1; NOT ASSESSED 5, OOP9 |
+| 6 | QA | `qa-release-lead` | 37, 39, 41, 42, 43, 44; V24, V26; OOP9; DGM7, DGM9, DGM14; TV6 |
+| — | Checker | `review-panel-checker` | 61 grouped findings (G1–G60, C1, C2); G20, G49, G53 and G56 not confirmed; D4 (in G44) not checkable |
+
+**Material gaps (the 12-08 rule: fixed, not reported).** Plate v19 and v19b passed through Tools · Asset check (Check 4 and its re-check; `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`).
+- G11 (`KEY_SHARE` 0, the G-driven specular gone): fixed. A broad key (GGX 0.14, 42°, share 0.16) shades each wave's key-facing flank and swings with lateral G, and a meniscus crescent round the rim on the key's side (0.17) carries the specular at idle (`mod.rs`, departure 28).
+- G12 (hex-nut cells): fixed. The key models the flanks as relief and leaves flat metal a black mirror; a quarter of the twelve-fold set under the hexagons (`QUASI` 0.25) varies the cells across the dish (departure 27).
+- G13 and G33 (grey opal, code-only fix): fixed in the plate. A cooler, lighter body (0.055, 0.060, 0.072), SSS 0.9, coat 0.6, under the new etch; the code's milk ring is gone. Asset check: opal v3 yes (band median 0.050–0.051).
+- G14 (ball-bearing lamps): fixed in the plate. Flat smoked faces with no clear coat in chamfered black chrome bezels: body 0.012–0.013 against the crown's 0.033–0.052, one thin rim catch (0.20–0.22) that moves with the key (`close20\plate19b_probe.log`); the code's lens smoke and unlit glint are gone.
+- G15 and G16 (grey windows painted black; a flat swing window): fixed in the plate. Anti-reflection black glass (spec 0.06, no coat) with two fixed window strips, so every key carries one soft band; the hero sky moved off the mirror direction, which had greyed every gloss face. Rest windows #0D0D0F to #2E2E30, spread 0.04–0.05 in the rest and swing states (`close20\probe20d.log`); the code's window smoke is gone. Asset check: windows yes.
+- G17 (etch invisible, grain amplified): fixed. A new sandblasted-opal prompt (seed 73527), a tighter neutral spread (0.05) and a larger tile; Asset check: etch v3 yes.
+- G18 (neck joint): fixed. The joint is an annular sector on the channel's wall (test: every point between R 240 and 243).
+
+**House rules and signature.**
+- G1 (lip catch line p95 0.248): fixed. The lip strip at 0.016 and the plate's highlights rolled off under 0.35 (`img::cap_highlights`); static over the four states p95 0.194 and the lip area 0.194 at v20d (`close20\measure20d.log`).
+- G2 (shift and limiter one still, RL4): fixed. The limiter cuts the forcing and the metal lies flat, a black mirror held 0.4 s past the last limiter frame (departure 26; test `the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it`).
+- G3 (slew snap at frame 27, unrecorded): fixed. No snap; the slew and the 4 Hz crest rate are departure 25, and `spec.md`, RESEARCH §9 and the checklist lines are updated.
+- G4 (flash 0–59, DGM7 contradiction): area and WCAG count yes; the strip-height line stays no at 115 px (129 at v19c): the band head and contour pixels during the pulls, counted in `close20\flash0059_20d.log`. Reduced flash now halves the slew (`K_SLEW` × 0.5; test). Reported, one statement only, in the closing review below.
+- G19 (labels under 4.5:1): explained. Update 11 ruling 1 sets 2.5:1 for printed text at 0.20 static or less; the labels measure 3.0–3.1:1 (`close20\measure20d.log`).
+- TV1, TV2, TV4: answered by G11–G17 and G3. TV6 and G35 (a capsule–disc–capsule silhouette that echoes a current production layout): a layout call, routed to Lead · Design and TJX's review; not changed in round 10.
+
+**Code and records.**
+- G23 (gear-10 entry): fixed; the test now asserts the entry's 1.12 scale and slide against the still zone (R 94).
+- G24 (`NumCylinders` unverified): fixed in the dash. The user's setting wins and the packet is the fallback (`physics.rs`; RESEARCH §7; README).
+- G25 (no-assets fallback over the static cap): fixed; no-assets static p95 0.149 (`close20\static_noassets20d.log`).
+- G26 (stale docs) and G52 (recipe comments that contradict): fixed.
+- G36 (family spec): fixed; `fluid-generative.md` has a FaradayMandala row with departures 12, 13 and 26.
+- G46 (rotary): RESEARCH §10 and README now say a rotary's owner enters twice the rotor count; the pre-flight test covers a two-rotor.
+- G47 (λ correction): added to request 5.
+- C1 (EV Hz line): departure 11 corrected to what the code draws.
+- G5, G8, G57, G58 and C2 (evidence): every number in the closing review below comes from a saved log in `D:\FH6\dashes\faraday_mandala\review\close20\`; the goldens are written before their diffs; the bench reports carry the dash's and the scaffold's names; logs are kept whole.
+- G6, G7, G9: `render_head` and the masters list updated to v19b; preview-export's lines (request 7) and asset-forge's `img.rs`, `hero/rig.rs` and `hero/mod.rs` are under "Shared places touched".
+
+**Reported (owner outside the dash, or late and unfixable).**
+- G22 and DGM14: the OSD close replays a gear change (host request 9).
+- G28: AHP1, KPR2, KPR3 and line 41 came late; recorded as they were.
+- G29: the cold reader's "don't know" and "different" (AHP2, V13, V15) stay as answered (one run per review point).
+- G34: KPR4, the private render path (request 11). G41: the hood can be picked (request 14). G39: the colour budget in h1 belongs to that hood state.
+- G10: the four unused prebuild files (request 4).
+- G27: the necks cover a numeral by design (departure 20).
+- G40: the rpm shows to 1 rpm under a 100 rpm hold, as motorsport displays do (Bosch DDU, MoTeC).
+- G42: the response line shows only with a user-set count, and the review states use the packet's 0, so no render shows it; the unit test covers it.
+- G43: the right pod at the scrim's feather is the host's fit (`fit` model).
+- G44: B3, L1 and D4 need web access the panel did not have; G45: L3 against the golden rule is Lead · Design's call; G48: the HyperbolicTiles sibling line gives construction, not glance; G55: `RingLight::soft` is a design model (`docs/specs/optics.md`).
+- G59: ValkyrieLmp1 red on `main` (request 12). G60: AHP11 emblem NOT ASSESSED (the brand's 2x logo file is missing on this branch).
+- RL17: NOT ASSESSED; `Signals` has no top-gear or EV flag (host).
+- G31: B2's lit share against the frozen 20% has no threshold; measured again in the closing review.
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `eb0fbee2` (v19c; copies in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, and the v18e copies in `2026-12-15_v18e\`).
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v19c (`eb0fbee2`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 
 ## Assets and masters
-- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). The v17 plate of 2026-12-10 (`6ba3ebcb`) has bevelled necks and pods, piano-black windows and a lighter opal. On its opaque pixels the luminance p95 is 0.138, 0.140 and 0.142, under the 0.20 cap. The chrome lip is the brightest static ring, p95 0.35, and thin. Tools · Asset check passed the plate (Check 1, `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
-- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (2800×1120, v17). The ComfyUI etch is the untiled patch `masters\comfyui\faraday_mandala_opal_patch.png`, with its neutral `faraday_mandala_opal_patch_neutral_22e39f336cc0.png` and the raw SDXL `hero_faraday_mandala_opal_patch_00001_.png` (seed 73419, 4096², `texture::make_patch`). The superseded tiled etches are in `masters\comfyui\rejected\`, named by seed, with a README (finding 49). The earlier plates and the retired frost (seed 73211) are under `masters\`.
-- ComfyUI: one asset ships inside the plate: the opal etch (SDXL, seed 73419), rendered into the diffuser's roughness, colour and bump. Since v16 it is an untiled patch with no seam repaint, so it has no seam cross or tone step at the centre lines (fix round 6, finding 7).
+- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). Plate v19b of 2026-12-15 (`1e293570`, round 10): anti-reflection black-glass windows with fixed strips, smoked lenses in chamfered black chrome bezels, a cooler milky opal under etch v3, the neck joints on the channel wall, the hero sky off the mirror direction, and highlights rolled off under 0.35 (`img::cap_highlights`). Static p95 0.099, 0.112 and 0.112; max 0.342, 0 px over 0.35 (`D:\FH6\dashes\faraday_mandala\review\close20\plate19b_probe.log`). Tools · Asset check: Check 4 (v19) BACK on the lenses and highlights, then the re-check of v19b (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
+- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (2800×1120, 16-bit, v19b, uncapped; the cap is applied to the runtime). The ComfyUI etch is the untiled patch `masters\comfyui\faraday_mandala_opal_patch.png` (md5 eadb02d2216a…), with its neutral `faraday_mandala_opal_patch_neutral_cf0df8b349ce.png` and the raw SDXL output of seed 73527 (`hero_faraday_mandala_opal_patch_00004_.png`, queued again as `_00005_`; 4096², `texture::make_patch`). The v16–v18 etch (seed 73419, `_00001_` to `_00003_`, neutral `22e39f336cc0`) stays in the same folder; the superseded tiled etches are in `masters\comfyui\rejected\`, named by seed, with a README (finding 49). The earlier plates and the retired frost (seed 73211) are under `masters\`.
+- ComfyUI: one asset ships inside the plate: the opal etch (SDXL, seed 73527 since round 10; 73419 before), rendered into the diffuser's roughness, colour and bump. Since v16 it is an untiled patch with no seam repaint, so it has no seam cross or tone step at the centre lines (fix round 6, finding 7).
 - Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Tools\cloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08. Every plate from fix round 4 on, v17 included, rendered on the PC's 3070 Ti.
 
 ## Changes from the real display and from the brief
@@ -1803,6 +1861,8 @@ RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). I
 - The dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its row in `docs/TELEMETRY_USAGE_MATRIX.md` (with one note line above the table), and `docs/handover-shots/cluster-faraday_mandala-*`.
 - Outside them, in `053cbee1` (fix round 4, recorded late, KPR5): `tools/asset-forge/src/hero/texture.rs` (+98 lines: the neutral-texture pass, `neutral_file`, which the opal etch uses) and `tools/asset-forge/src/recipes/bosch_ddu.rs` (−96 lines: its copy of that pass moved into `hero/texture.rs`, with no change to its output).
 - Outside them, in `f21e5cbb` (fix round 6, v16): the kit, `crates/fh6-kit/src/paint.rs` (+128 lines: `RingLight::soft` and `RingLight::base`), `crates/fh6-kit/src/painter.rs` and `crates/fh6-kit/src/shaders/shape.wgsl` (the soft edge and the base glow in the ring record), `docs/specs/optics.md` (their text, marked a design model since v17), and `tools/asset-forge/src/hero/texture.rs` (+30 lines: `make_patch`, the untiled SDXL patch the opal etch uses). v17 also corrects `docs/specs/optics.md` S36 (title, and the 4.2° and 30 lamps marked not verified).
+- Outside them, in `899b95d0` (gate round 1, v19; G9): `tools/preview-export/src/main.rs` (+47 lines: the parked, idle-dimmed render and its GPU time, request 7).
+- Outside them, in round 10 (`3d11b8b7`, `1e293570`): `tools/asset-forge/src/hero/rig.rs` (+12: `Light::fixed`, a light that stays put in the swing passes) and `hero/mod.rs` (the swing turns only lights that are not fixed, with a test); `tools/asset-forge/src/img.rs` (`cap_highlights` and its test, byte for byte the copy on `claude/admiring-cray-fd889f`, so the two merge clean); `docs/design/families/fluid-generative.md` (a FaradayMandala row, G36).
 - The shared ledgers (`assets/ASSETS.md`, `assets/assets.json`, `assets/contact-sheet.html`, `assets/forge.lock.json`) are not committed by this thread; the coordinator regenerates them after the merge.
 
 ## Requests for shared code
@@ -1810,7 +1870,7 @@ RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). I
 2. A falloff across `RingLight`'s band (the contours' hard edge) in the kit.
 3. `common/`: `static_ink`, the 60 rpm backlash and the resume guard, which siblings repeat.
 4. The four unused files of the liquid-metal prebuild set (KPR7).
-5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994).
+5. `CLUSTER_PROMPT.md:246` still says RTX card goldens; the catalog brief cites Edwards & Fauve as 1993 (JFM 278 is 1994); and the catalog's maths row gives λ = 17.91 mm at 800 rpm, which the dispersion relation puts at 17.44 mm (RESEARCH §6, departure 1; re-panel G47).
 6. `docs/goldens.md`: the WSL default user changed to a non-root user without cargo, so a golden script exits 0 having written nothing; run as root (`wsl -u root`) or install the toolchain for that user.
 7. `preview-export`: a parked/dimmed state for the OOP9 GPU number.
 8. `hero/texture.rs`: the 4096 etch master gains a seam cross at x and y 2048 with a tone step between quadrants, plus cross-hatch and fold striations, none of which the raw SDXL 1024 output has (the seam repaint and the 4x-UltraSharp upscale of a flat grain, amplified by the local spread normalisation; v15 panel finding 7). A plain resize or a softer normalisation for flat grains would let the etch pass KPR8 (fix round 5, finding 42).

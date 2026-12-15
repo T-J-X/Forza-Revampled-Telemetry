@@ -27,7 +27,7 @@ Exports on the FH6 drive in `D:\FH6\dashes\faraday_mandala\boards\`: `v16_01_idl
 - `tests/golden/images/FaradayMandala_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 ## Settings
-- `FaradayMandalaCylinders`: a key of `config.json`'s `extra` map (a number 1..16), the cylinder count when the packet's `NumCylinders` is 0 or out of range (EVs, rotaries, the synthetic golden packets). Default 4. The packet's count (`FH6TelemetryData::num_cylinders`, bytes 228..231) comes from the official field list and is not yet checked against the real game: every golden packet holds 0 there (RESEARCH.md §7).
+- `FaradayMandalaCylinders`: a key of `config.json`'s `extra` map (a number 1..16), the cylinder count. When set it wins over the packet's `NumCylinders` (re-panel on f58ac408, G24), which is used only when the setting is absent, and then only when in 1..16. Default 4. A rotary's owner enters twice the rotor count (4 for a two-rotor), because the dish counts four-stroke cylinders; an EV has no firing frequency and keeps the setting or 4. The packet's count (`FH6TelemetryData::num_cylinders`, bytes 228..231) comes from the official field list and is not yet checked against the real game: every golden packet holds 0 there (RESEARCH.md §7).
 
 ## Commands
 ```
