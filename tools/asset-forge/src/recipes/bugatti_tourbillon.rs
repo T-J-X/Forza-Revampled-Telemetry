@@ -1,5 +1,6 @@
 //! BugattiTourbillon's bespoke assets (`assets/clusters/bugatti_tourbillon/`, ledger
 //! `assets/clusters/bugatti_tourbillon/ASSETS.md`), set `bugatti_tourbillon`, drawn from board v2.4
+//! (the plate) and v2.5 (the shift chatons; `D:\FH6\dashes\bugatti_tourbillon\boards\v2.5\NOTES.md`)
 //! (`crates/fh6-clusters/src/clusters/bugatti_tourbillon/RESEARCH.md` §11.y to §11.zzz; renders
 //! and generator in `D:\FH6\dashes\bugatti_tourbillon\boards\v2.4\`).
 //!
@@ -13,12 +14,14 @@
 //!   cluster blends them with lateral G.
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
 //!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 10-leaf
-//!   pinion, the rack, and the hands (rev, speed, the three sub-dial hands, power and torque). The
+//!   pinion, the rack, the hands (rev, speed, the three sub-dial hands, power and torque), and the
+//!   shift rubies' gold chaton, smoked and lit (board v2.5: seven set on the chapter ring from the
+//!   car's live shift rpm to its limiter, a staggered pavé when the band is narrow). The
 //!   cluster turns them at run time, so none of them is baked into the plate.
 //!
 //! Not here: the printed marks, numerals and the red sector (the kit draws them), the sapphire
-//! crystal (the kit's `OpticalGlass`), the seven shift jewels (the pre-build sprite
-//! `jewel_lens_30`, placed by the car's shift point), the Côtes de Genève stripes and the housing's
+//! crystal (the kit's `OpticalGlass`), the engraved TOURS MINUTE X1000 (the kit's
+//! three-pass recess, board v2.5), the Côtes de Genève stripes and the housing's
 //! true through-holes (library gaps, RESEARCH.md §11), and the hood view (no hood board yet).
 //! Every surface is machined metal or a jewel, so no ComfyUI texture is needed.
 //!
@@ -430,7 +433,27 @@ fn sprites() -> Vec<Sprite> {
     let steel = || mat::polished(metal::STEEL).named("hand_steel");
     let dark = || mat::polished(metal::BLACK_CHROME).named("hand_dark");
     let accent = mat::enamel([0.79, 0.45, 0.07]).named("hand_accent");
+    // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
+    // (no glow) and lit. The cluster places seven by the car's shift and limiter rpm.
+    let chaton = |glow: f32| {
+        vec![
+            Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, m::chaton()),
+            Part::face("shift_seat", [0.0, 0.0], 0.1, 4.0, m::recess()),
+            Part::jewel(
+                "shift_ruby",
+                [0.0, 0.0],
+                0.4,
+                4.4,
+                2.0,
+                0.6,
+                12,
+                [mat::jewel([0.42, 0.012, 0.03], glow, 4.4).named("shift_ruby"), m::chaton()],
+            ),
+        ]
+    };
     vec![
+        Sprite { file: "shift_chaton_off", size: 18.0, what: "a shift ruby in its gold chaton, smoked (board v2.5)", parts: chaton(0.0) },
+        Sprite { file: "shift_chaton_lit", size: 18.0, what: "a shift ruby in its gold chaton, lit (board v2.5)", parts: chaton(6.0) },
         Sprite { file: "wheel24", size: 2.0 * (r + 6.0), what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, ruby bearing in a gold chaton", parts: wheel },
         Sprite { file: "pinion10", size: 32.0, what: "the 10-leaf pinion meshing the 12 o'clock wheel", parts: pinion },
         Sprite { file: "rack", size: len + 12.0, what: "the rack beside the 3 o'clock wheel (teeth on its left)", parts: rack },
