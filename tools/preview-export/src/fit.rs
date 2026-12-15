@@ -73,6 +73,8 @@ struct Ctx<'a> {
     assets: Option<&'a Path>,
     /// The logo zone of every cluster drawn.
     logo: &'a Logo,
+    /// How dark and faded the carbon plate is drawn.
+    look: scrim::PlateLook,
 }
 
 impl Ctx<'_> {
@@ -128,7 +130,7 @@ impl Ctx<'_> {
         for _ in 0..2 {
             {
                 let mut p = self.kit.begin_frame(&layout);
-                scrim::draw_scrim(&mut p, &fit);
+                scrim::draw_scrim_with(&mut p, &fit, self.look);
                 scrim::draw_wash(&mut p, &fit, wash);
                 if let Some(c) = built.as_ref() {
                     c.draw(&mut p, &layout);
@@ -180,6 +182,7 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         target: &target,
         assets,
         logo: &no_logo,
+        look: scrim::PlateLook::DEFAULT,
     };
     for pct in OPACITIES {
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
@@ -264,6 +267,7 @@ pub fn run(
         target: &target,
         assets,
         logo,
+        look: scrim::PlateLook::DEFAULT,
     };
     let mut cards = String::new();
     for (name, theme, scale) in CLUSTERS {
@@ -310,9 +314,9 @@ pub fn run(
     Ok(())
 }
 
-/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the finishes, the
-/// clusters on it, the wheel-void pool, the margin, an example two-dial stencil and the old
-/// dome for comparison → `Scrim/plate/<NN>_<name>.png` (4K) and a 1:1 crop of the binnacle.
+/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): both finishes in the
+/// three dark faded looks, the default look under two clusters
+/// → `Scrim/plate/<name>.png` (4K) and a 1:1 crop of the binnacle.
 pub fn plates_over(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -321,7 +325,6 @@ pub fn plates_over(
     backdrop: &RgbaImage,
     out: &Path,
 ) -> Result<Vec<String>> {
-    use fh6_core::{GaugeShape, Stencil};
     let bg = super::osd::fit_backdrop(backdrop);
     let world = super::osd::attach_world(gpu, kit, &bg);
     let target = Offscreen::new(&gpu.device, W, H);
@@ -333,6 +336,7 @@ pub fn plates_over(
         target: &target,
         assets,
         logo: &no_logo,
+        look: scrim::PlateLook::DEFAULT,
     };
     let plate = |style, pool, margin| AppConfig {
         oem_dash_style: style,
@@ -340,61 +344,47 @@ pub fn plates_over(
         oem_gauge_margin_px: margin,
         ..config(100, 0.0, 1.0)
     };
-    // An illustration of a learned two-dial car (4K reference px), not a real learn: real
-    // shapes only ever come from the calibration on the player's own frames.
-    let two_dials = Stencil::from_shapes(&[
-        GaugeShape::Circle {
-            cx: 1810.0,
-            cy: 1495.0,
-            r: 100.0,
-        },
-        GaugeShape::Circle {
-            cx: 2040.0,
-            cy: 1495.0,
-            r: 100.0,
-        },
-    ]);
-    let variants: [(&str, AppConfig, Option<ClusterTheme>); 9] = [
-        ("01_stock", config(0, 0.0, 1.0), None),
-        ("02_gloss_plate", plate(ScrimStyle::CarbonGloss, 82, 24.0), None),
-        ("03_frosted_plate", plate(ScrimStyle::CarbonFrosted, 82, 24.0), None),
-        (
-            "04_gloss_LiquidGlass",
-            plate(ScrimStyle::CarbonGloss, 82, 24.0),
-            Some(ClusterTheme::LiquidGlass),
-        ),
-        (
-            "05_frosted_PorscheAnalog",
-            plate(ScrimStyle::CarbonFrosted, 82, 24.0),
-            Some(ClusterTheme::PorscheAnalog),
-        ),
-        (
-            "06_gloss_LiquidGlass_no_pool",
-            plate(ScrimStyle::CarbonGloss, 0, 24.0),
-            Some(ClusterTheme::LiquidGlass),
-        ),
-        ("07_frosted_margin_64", plate(ScrimStyle::CarbonFrosted, 82, 64.0), None),
-        (
-            "08_gloss_two_dial_example",
-            AppConfig {
-                oem_gauge_shapes: two_dials,
-                ..plate(ScrimStyle::CarbonGloss, 82, 24.0)
-            },
-            None,
-        ),
-        (
-            "09_old_dome_LiquidGlass",
-            AppConfig {
-                oem_dash_style: ScrimStyle::Dome,
-                ..config(100, 0.0, 1.0)
-            },
-            Some(ClusterTheme::LiquidGlass),
-        ),
+    use scrim::PlateLook;
+    let looks = [
+        ("dark", PlateLook::DARK),
+        ("darker", PlateLook::DARKER),
+        ("darkest", PlateLook::DARKEST),
     ];
+    let mut variants: Vec<(String, AppConfig, Option<ClusterTheme>, PlateLook)> =
+        vec![("00_stock".to_string(), config(0, 0.0, 1.0), None, PlateLook::DEFAULT)];
+    for (i, (name, look)) in looks.iter().enumerate() {
+        for (j, (style, finish)) in [
+            (ScrimStyle::CarbonGloss, "gloss"),
+            (ScrimStyle::CarbonFrosted, "frosted"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            variants.push((
+                format!("{}{}_{finish}_{name}", i + 1, ["a", "b"][j]),
+                plate(style, 82, 24.0),
+                None,
+                *look,
+            ));
+        }
+    }
+    variants.push((
+        "4_gloss_darker_LiquidGlass".to_string(),
+        plate(ScrimStyle::CarbonGloss, 82, 24.0),
+        Some(ClusterTheme::LiquidGlass),
+        PlateLook::DARKER,
+    ));
+    variants.push((
+        "5_frosted_darker_PorscheAnalog".to_string(),
+        plate(ScrimStyle::CarbonFrosted, 82, 24.0),
+        Some(ClusterTheme::PorscheAnalog),
+        PlateLook::DARKER,
+    ));
     let dir = out.join("Scrim/plate");
     fs::create_dir_all(&dir)?;
     let mut written = Vec::new();
-    for (name, cfg, cluster) in variants {
+    for (name, cfg, cluster, look) in variants {
+        ctx.look = look;
         let img = ctx.frame(&cfg, cluster, 30)?;
         let shown = super::osd::over_image(&img, &bg);
         let full = dir.join(format!("{name}.png"));

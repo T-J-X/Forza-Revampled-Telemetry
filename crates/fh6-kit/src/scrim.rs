@@ -63,6 +63,58 @@ pub fn dome(fit: &ScrimFit) -> Dome {
 /// pieces loaded the plate is drawn flat in the cowl's tone (never the dome). Nothing is drawn at
 /// 0% or with the style off.
 pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
+    draw_scrim_with(p, fit, PlateLook::DEFAULT);
+}
+
+/// How dark and how faded the carbon plate reads (TJX, 2026-12-15: "dark faded forged carbon").
+/// The face is a flat dark base with the carbon laid over it at part strength, so the flakes
+/// stay as a faint weave instead of a bright grey camouflage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlateLook {
+    /// The face's median as a share of the cowl's luminance (darker than the dash around it).
+    pub dark: f32,
+    /// How much of the carbon shows over the flat base, 0..=1 (lower is more faded).
+    pub fade: f32,
+    /// The machined edge's light at its brightest (linear).
+    pub edge: f32,
+}
+
+impl PlateLook {
+    /// Dark: the face at 0.45 times the cowl, 40% carbon.
+    pub const DARK: Self = Self {
+        dark: 0.45,
+        fade: 0.40,
+        edge: 0.08,
+    };
+    /// Darker: 0.30 times the cowl, 30% carbon.
+    pub const DARKER: Self = Self {
+        dark: 0.30,
+        fade: 0.30,
+        edge: 0.06,
+    };
+    /// Darkest: 0.20 times the cowl, 22% carbon.
+    pub const DARKEST: Self = Self {
+        dark: 0.20,
+        fade: 0.22,
+        edge: 0.045,
+    };
+    /// What the overlay draws.
+    pub const DEFAULT: Self = Self::DARKER;
+
+    /// The face's median (linear) for a cowl of `cowl_luma` (0 or less: [`DEFAULT_COWL`]).
+    #[must_use]
+    pub fn median(self, cowl_luma: f32) -> f32 {
+        let cowl = if cowl_luma.is_finite() && cowl_luma > 0.0 {
+            cowl_luma
+        } else {
+            DEFAULT_COWL
+        };
+        (self.dark.clamp(0.0, 1.0) * cowl).clamp(0.0, PLATE_EDGE_LIGHT)
+    }
+}
+
+/// [`draw_scrim`] with a chosen plate look (reviews compare looks with it).
+pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook) {
     if !fit.visible() {
         return;
     }
@@ -77,7 +129,7 @@ pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
         ScrimStyle::CarbonGloss => (plates.gloss, GLOSS_P50),
         ScrimStyle::CarbonFrosted => (plates.frosted, FROSTED_P50),
     };
-    draw_plate(p, fit, body, p50, plates.dzus);
+    draw_plate(p, fit, body, p50, plates.dzus, look);
 }
 
 /// How far apart two dials may sit and still share one plate: the smooth-union blend length
@@ -106,7 +158,7 @@ pub const DEFAULT_COWL: f32 = 0.040;
 /// The plate's median sits at this share of the cowl's (the board: 0.6–0.9 times the cowl).
 pub const TONE_OF_COWL: f32 = 0.75;
 
-/// The plate's tone multiplier for a face whose median luminance is `p50`: it brings the face's
+/// The carbon's tone multiplier for a face whose median luminance is `p50`: it brings the face's
 /// median to [`TONE_OF_COWL`] times the cowl, and never brightens the face (the A10 cap holds).
 #[must_use]
 pub fn plate_tone(cowl_luma: f32, p50: f32) -> f32 {
@@ -184,7 +236,14 @@ pub fn fastener_centres(pieces: &[Piece]) -> Option<[Vec2; 4]> {
 
 /// Draws the carbon plate in screen space: the shadow gap, the tiled face in the cowl's tone, the
 /// machined edge lit from the top left, then the four Dzus. It fades with the fit's opacity.
-fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, p50: f32, dzus: Option<ImageId>) {
+fn draw_plate(
+    p: &mut Painter<'_>,
+    fit: &ScrimFit,
+    body: Option<ImageId>,
+    p50: f32,
+    dzus: Option<ImageId>,
+    look: PlateLook,
+) {
     let (pieces, n) = plate_pieces(&fit.stencil);
     let pieces = &pieces[..n];
     if pieces.is_empty() {
@@ -199,27 +258,24 @@ fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, p50: f
     p.scoped(|p| {
         p.transform(&reference_to_local(fit));
         p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), Stroke::outer(PLATE_GAP));
-        let tone = plate_tone(fit.cowl_luma, p50);
-        match body {
-            Some(body) => {
-                // One texel per device pixel at any screen size: the flakes keep the size the
-                // asset check passed.
-                let side = PLATE_TILE * p.device_px();
-                let tile = Rect::from_xywh(lo.x, lo.y, side, side);
-                let tint = Color::linear(tone, tone, tone, 1.0).fade(o);
-                p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
-            }
-            None => {
-                let l = TONE_OF_COWL
-                    * if fit.cowl_luma > 0.0 {
-                        fit.cowl_luma
-                    } else {
-                        DEFAULT_COWL
-                    };
-                p.fill(&shape, Color::linear(l, l, l, o));
-            }
+        // The flat dark base, then the carbon at `look.fade` over it with the same median: the
+        // flakes keep their pattern but lose most of their contrast.
+        let m = look.median(fit.cowl_luma);
+        p.fill(&shape, Color::linear(m, m, m, o));
+        if let Some(body) = body {
+            let tone = if p50.is_finite() && p50 > 0.0 {
+                (m / p50).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            // One texel per device pixel at any screen size: the flakes keep the size the asset
+            // check passed.
+            let side = PLATE_TILE * p.device_px();
+            let tile = Rect::from_xywh(lo.x, lo.y, side, side);
+            let tint = Color::linear(tone, tone, tone, 1.0).fade(o * look.fade.clamp(0.0, 1.0));
+            p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
         }
-        let e = PLATE_EDGE_LIGHT;
+        let e = look.edge.clamp(0.0, PLATE_EDGE_LIGHT);
         let edge = Gradient::linear(lo, hi)
             .stop(0.0, Color::linear(e, e, e, o))
             .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
@@ -436,6 +492,15 @@ mod tests {
         // A black interior takes the face right down.
         assert!(plate_tone(0.002, FROSTED_P50) <= 0.1 + 1e-6);
         assert!(plate_tone(f32::NAN, f32::NAN).is_finite());
+        // The plate looks are darker than the cowl, in order, and stay finite on a bad cowl.
+        let cowl = DEFAULT_COWL;
+        let looks = [PlateLook::DARK, PlateLook::DARKER, PlateLook::DARKEST];
+        for w in looks.windows(2) {
+            assert!(w[1].median(cowl) < w[0].median(cowl));
+            assert!(w[1].fade < w[0].fade);
+        }
+        assert!(looks.iter().all(|l| l.median(cowl) < 0.5 * cowl));
+        assert!(PlateLook::DEFAULT.median(f32::NAN).is_finite());
     }
 
     #[test]
