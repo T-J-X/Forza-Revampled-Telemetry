@@ -169,9 +169,30 @@ fn plate_scene() -> Scene {
     let [pw, _, pcy, pdx] = g::PANE;
     for side in [-1.0_f32, 1.0] {
         let tag = if side < 0.0 { "l" } else { "r" };
-        sc.add(Part::extrude(&format!("pane_{tag}_hood"), pane(side, 10.0), -4.0, top + 4.0, 5.0, m::leather()));
-        sc.add(Part::extrude(&format!("pane_{tag}_frame"), pane(side, 3.0), top, 1.6, 0.8, mat::carbon(10.0).named("pane_frame_carbon")));
-        sc.add(Part::extrude(&format!("pane_{tag}_screen"), pane(side, 0.0), top + 1.6, 0.3, 0.0, m::recess()));
+        sc.add(Part::extrude(
+            &format!("pane_{tag}_hood"),
+            pane(side, 10.0),
+            -4.0,
+            top + 4.0,
+            5.0,
+            m::leather(),
+        ));
+        sc.add(Part::extrude(
+            &format!("pane_{tag}_frame"),
+            pane(side, 3.0),
+            top,
+            1.6,
+            0.8,
+            mat::carbon(10.0).named("pane_frame_carbon"),
+        ));
+        sc.add(Part::extrude(
+            &format!("pane_{tag}_screen"),
+            pane(side, 0.0),
+            top + 1.6,
+            0.3,
+            0.0,
+            m::recess(),
+        ));
         let (x0, y0) = (side * pdx - pw * 0.5, pcy - g::PANE[1] * 0.5);
         for k in 0..22 {
             let vx = x0 + 20.0 + 16.0 * k as f32;
@@ -182,12 +203,27 @@ fn plate_scene() -> Scene {
             if (vx - g::C[0]).abs() < g::RC + 30.0 {
                 continue;
             }
-            sc.add(Part::extrude(&format!("pane_{tag}_vent{k}"), Outline::rrect(vx + 4.5, y0 - 5.0, 9.0, 4.0, 2.0, 2), top, 0.3, 0.0, m::recess()));
+            sc.add(Part::extrude(
+                &format!("pane_{tag}_vent{k}"),
+                Outline::rrect(vx + 4.5, y0 - 5.0, 9.0, 4.0, 2.0, 2),
+                top,
+                0.3,
+                0.0,
+                m::recess(),
+            ));
         }
     }
     // The pod tube: leather from the lip to its outer wall, rising above the panes.
     let [cx, cy] = g::C;
-    sc.add(Part::ring("pod", [cx, cy], -4.0, g::R + 10.0, g::POD, top + 12.0, m::leather()));
+    sc.add(Part::ring(
+        "pod",
+        [cx, cy],
+        -4.0,
+        g::R + 10.0,
+        g::POD,
+        top + 12.0,
+        m::leather(),
+    ));
     // The knurled lip, open over the gap: one radial rib every 2°.
     let [k0, k1, gap0, gap1] = g::KNURL;
     for k in 0..180 {
@@ -197,7 +233,14 @@ fn plate_scene() -> Scene {
         }
         let c = polar(cx, cy, 0.5 * (k0 + k1), a);
         let rib = Outline::rrect(c[0], c[1], 1.4, k1 - k0, 0.6, 2);
-        sc.add(Part::extrude(&format!("knurl{k}"), rotated(rib, a, c), top + 7.6, 0.8, 0.3, m::knurl()));
+        sc.add(Part::extrude(
+            &format!("knurl{k}"),
+            rotated(rib, a, c),
+            top + 7.6,
+            0.8,
+            0.3,
+            m::knurl(),
+        ));
     }
     // The chunky machined bezel round the face.
     let spec = BezelSpec {
@@ -210,13 +253,33 @@ fn plate_scene() -> Scene {
         fillet: 0.8,
         step: 0.0,
     };
-    sc.add(Part::bezel("bezel", [cx, cy], top + 3.0, spec, [m::bezel(), m::chamfer(), m::wall(), m::bezel()]));
+    sc.add(Part::bezel(
+        "bezel",
+        [cx, cy],
+        top + 3.0,
+        spec,
+        [m::bezel(), m::chamfer(), m::wall(), m::bezel()],
+    ));
     // The face: a dark navy spun disc (the lamps bring the grain out at run time).
-    sc.add(Part::face("face", [cx, cy], top, g::R, mat::spun([0.010, 0.020, 0.045]).rough(0.24).named("face_spun")));
+    sc.add(Part::face(
+        "face",
+        [cx, cy],
+        top,
+        g::R,
+        mat::spun([0.010, 0.020, 0.045]).rough(0.24).named("face_spun"),
+    ));
     // The oil tell-tale's lens above the cap.
     let oil = [cx, cy - 150.0];
     sc.add(Part::ring("oil_setting", oil, top, 7.0, 9.0, 1.2, m::chamfer()));
-    sc.add(Part::dome("oil_lens", oil, top, 7.0, 2.4, 0.5, [mat::led_cap([0.14, 0.03, 0.01], 0.0).named("oil_lens"), m::chamfer()]));
+    sc.add(Part::dome(
+        "oil_lens",
+        oil,
+        top,
+        7.0,
+        2.4,
+        0.5,
+        [mat::led_cap([0.14, 0.03, 0.01], 0.0).named("oil_lens"), m::chamfer()],
+    ));
     sc
 }
 
@@ -237,37 +300,65 @@ fn sprites() -> Vec<Sprite> {
             [0.0, 0.0],
             2.0,
             geom::blade(-12.0, 0.91 * r, 2.4, 0.12, 1.2, 0.0),
-            vec![mat::machined_alu().named("needle_milled"), mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"), m::wall()],
+            vec![
+                mat::machined_alu().named("needle_milled"),
+                mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
+                m::wall(),
+            ],
         ),
         Part::mesh(
             "needle_tip",
             [0.0, 0.0],
             2.6,
             geom::blade(0.91 * r, 0.95 * r, 1.1, 0.1, 0.6, 0.0),
-            vec![mat::enamel([0.75, 0.04, 0.025]).named("tip_red"), mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"), m::wall()],
+            vec![
+                mat::enamel([0.75, 0.04, 0.025]).named("tip_red"),
+                mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
+                m::wall(),
+            ],
         ),
     ];
-    let cap = vec![
-        Part::dome(
-            "gear_cap",
-            [0.0, 0.0],
-            6.0,
-            g::HUB,
-            10.0,
-            3.5,
-            [mat::spun(metal::ALUMINIUM).rough(0.3).named("cap_spun"), mat::polished(metal::ALUMINIUM).named("cap_chamfer")],
-        ),
-    ];
+    let cap = vec![Part::dome(
+        "gear_cap",
+        [0.0, 0.0],
+        6.0,
+        g::HUB,
+        10.0,
+        3.5,
+        [
+            mat::spun(metal::ALUMINIUM).rough(0.3).named("cap_spun"),
+            mat::polished(metal::ALUMINIUM).named("cap_chamfer"),
+        ],
+    )];
     vec![
-        Sprite { file: "needle", size: 2.0 * (0.95 * r + 6.0), what: "the tapered milled aluminium needle with its red tip", parts: needle },
-        Sprite { file: "gear_cap", size: 2.0 * (g::HUB + 6.0), what: "the spun aluminium Ø200 gear cap over the hub (drawn above the needle)", parts: cap },
+        Sprite {
+            file: "needle",
+            size: 2.0 * (0.95 * r + 6.0),
+            what: "the tapered milled aluminium needle with its red tip",
+            parts: needle,
+        },
+        Sprite {
+            file: "gear_cap",
+            size: 2.0 * (g::HUB + 6.0),
+            what: "the spun aluminium Ø200 gear cap over the hub (drawn above the needle)",
+            parts: cap,
+        },
     ]
 }
 
 /// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
 /// ledger row each.
-fn keep(ctx: &Ctx, sc: &Scene, out: &crate::hero::Rendered, file: &str, what: &str, rows: &mut Vec<String>) -> Result<()> {
-    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0]).chain(sc.swing.iter().copied()).collect();
+fn keep(
+    ctx: &Ctx,
+    sc: &Scene,
+    out: &crate::hero::Rendered,
+    file: &str,
+    what: &str,
+    rows: &mut Vec<String>,
+) -> Result<()> {
+    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
+        .chain(sc.swing.iter().copied())
+        .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let im = img::load(path)?.to_channels(4);
         let name = format!("{file}_k{i}.png");
@@ -343,7 +434,10 @@ mod tests {
             let o = pane(side, 10.0);
             assert!(o.area() > 0.0);
             let (x0, y0, x1, y1) = o.bounds();
-            assert!(x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh, "{x0} {y0} {x1} {y1}");
+            assert!(
+                x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh,
+                "{x0} {y0} {x1} {y1}"
+            );
         }
         assert!(g::C[1] - g::POD > ey && g::C[1] + g::POD < ey + eh);
     }
