@@ -15,17 +15,17 @@ The dash's thread keeps this file current; each item has a "Done:" line that is 
 ### 1. Research
 Choose the era and the real twin-dial instruments this dash draws on, collect photos to `D:\FH6\dashes\twin_dial_charm\references\`, inspect the five shipped goldens, and settle from the real packet what can drive the fuel and temperature arcs (AGENTS.md rule 1). Every fact Cited, Computed or Our reading.
 - Done when: `RESEARCH.md` is written with a frozen feature inventory and the photos are on the FH6 drive.
-- Done: no
+- Done: no. `RESEARCH.md` and the frozen inventory are written (2026-12-15, commit f9ececd4). The photos are linked in `D:\FH6\dashes\twin_dial_charm\references\SOURCES.md`; keeping local copies waits on TJX's yes (asked through the desk).
 
 ### 2. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: `needle_dial`, `bezel`, `housing`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `fh6_core::trail`, the shared charm.
 - Done when: the inventory has a yes or no per KPR line.
-- Done: no
+- Done: yes (`RESEARCH.md` §8; KPR4 NOT ASSESSED until step 4)
 
 ### 3. Penpot board
 Take a Penpot copy and draw page `07 · TwinDialCharm`: 3840×2160 boards, cockpit envelope 1440×560 from (1200, 1515) and hood envelope 1760×400 from (1040, 1540), four states each, the centre page in nav and menu modes, the period shift lamp, and the charm's hang (anchor, length, clearance, rest pose, damping, limits). Review it with `fh6-visual-review`, then Lead · Design. Write IDs into `README.md`, export to `D:\FH6\dashes\twin_dial_charm\boards\`.
 - Done when: the board has passed Lead · Design and its IDs are in `README.md`.
-- Done: no
+- Done: no. Board r2 is drawn, self-reviewed (glance, static, cvd, one cold reviewer) and its IDs are in `README.md`; sent to orch-retro for R0 and to Lead · Design on 2026-12-15.
 
 ### 4. ComfyUI and Blender assets
 The period dial-face print and panel surfaces (ComfyUI); the dial cowls, needles, hub caps, crystals and shift lamp (Blender), at 4K, through `gpu-lock`.

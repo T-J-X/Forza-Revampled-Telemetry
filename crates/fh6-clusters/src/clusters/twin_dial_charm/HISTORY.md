@@ -9,3 +9,10 @@ TJX, relayed by the desk to the Project Lead: "i would like one of each of these
 
 ### 2026-12-09 · Catalog row and scaffold
 The coordinator added this dash as catalog row 74, build #74, `ClusterTheme` value 73, Retro category shelf 9 (Retro now holds nine), Classic Analog family, target `inspired`, cockpit and hood, with its scaffold module, `spec.md`, `README.md`, these four files, an empty recipe `tools/asset-forge/src/recipes/twin_dial_charm.rs`, a telemetry-matrix row and eight scaffold goldens (cockpit and hood, lavapipe in WSL). Evidence: branch `claude/catalog-row-74`.
+
+### 2026-12-15 · Research and board r2
+- Thread "Build TwinDialCharm dash", branch `claude/dash-twin-dial-charm`, draft PR #136.
+- `RESEARCH.md` chose a BMW E34 M5 "high" cluster (1989–95) with the Porsche 928 S4 gear field and upshift arrow; the research-scout-lead gate found nine findings, all addressed (commit f9ececd4). `spec.md` holds the frozen inventory F1–F13 and five Retro OSD keys.
+- Board r2 on Penpot page `07 · TwinDialCharm` (board `8ec33d86-e388-8030-8009-19c15c8771b1`), export `D:\FH6\dashes\twin_dial_charm\boards\r2_board.png`.
+- Self-review: at the 960×540 glance, gear 7.2–8.2:1 and speed 5.8–6.9:1 in all four states of both views; static p95 0.059; the cvd views read by brightness and position. One cold reviewer named "a 1980s–90s BMW cluster" unprompted. Its findings were fixed before the board was sent: 7-segment ghosts too bright (gear 4 read as 8), the speed window clipped "200", a mixed MPH/km/h face and a KM trail, build-up amber too close to the print, quarter gauges upside down, the hood LCD floating, flat faces.
+- Sent to orch-retro for R0 and to Lead · Design, with a request for a FIT-LIST row and a centre-notch charm lane.
