@@ -211,3 +211,166 @@ LIBRARY GAP: a parametric watch wheel, pinion and rack recipe (crossed spokes, t
 
 **Repo**
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules); `docs/design/families/classic-analog.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `docs/design/RESEARCH.md` §4; PR #18 branch `origin/claude/project-thread-ib67x9` (`PREBUILD.md`, `kits.rs`, the kit manifest).
+
+## 11. Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done by the orch-hypercar thread before the dash's own thread starts. Every photo below was opened and looked at. Labels as above: **Cited (photo)** means seen in that file; **Our reading** is a conclusion from what was seen. Measurements are by eye on the displayed image, so take them to about ±3%.
+
+### 11.1 Photos viewed
+
+All 15 rows of `SOURCES.md` were already fetched; nothing was missing, so nothing new was downloaded. Copies: `D:\FH6\dashes\bugatti_tourbillon\references\` (same names as the Drive folder, with `SOURCES.md` and `FETCHED.md`).
+
+| File | What it really shows | Use |
+|---|---|---|
+| `ref_01_01_sjx_cluster_closeup.jpg` | Press CG, three-quarter view from the left, all three dials, parked (P, 000) | colours, numerals, left satellite detail |
+| `ref_02_02_sjx_fixed_hub.jpg` | Press CG, almost straight on, whole wheel and cluster | **main layout source** (proportions) |
+| `ref_03_03_sjx_gauge_dismantled.jpg` | CG, centre dial with face removed: skeleton plates, racks and pinions, a square stepper block | gear-train look |
+| `ref_04_04_sjx_cluster_dismantled.jpg` | CG, centre dial with speed ring removed: X bridge, four ruby jewels, wheels, EB logo in the skeleton | skeleton layer |
+| `ref_05_05_sjx_cabin_steering.jpg` | Press photo of the cabin | context only |
+| `ref_06_06_sjx_back_steering.jpg` | Back of the cluster housing and spokes | case depth only |
+| `ref_07_07_tt_instruments_jpg.jpg` | Same render as 01, larger | colours, typeface |
+| `ref_08_08_tt_interior_jpg.jpg` | Same cabin as 05, larger | context only |
+| `ref_09_09_bugatti_ep13_cluster.jpg` | **Real car**, documentary still, cluster lit | real lighting and colours |
+| `ref_10_10_bugatti_ep13_handcraft.jpg` | Real movement being assembled in a fixture; polished skeleton bridges and racks | materials of the movement |
+| `ref_11_11_bugatti_ep13_work.jpg` | Flat front design render on a monitor (an earlier design draft) | **second layout source** (straight on) |
+| `ref_12_12_oracle_concepto_1.jpg` | Real prototype on a test plate, MPH version (0–360 mph), lit | real hands and LEDs |
+| `ref_13_13_oracle_concepto_5.jpg` | Exploded-parts wall at the maker; not the cluster | not useful |
+| `ref_14_14_oracle_concepto_6.jpg` | Exhibition panels with exploded views of the cluster | layer stack only |
+| `ref_15_15_oracle_concepto_9.jpg` | Gold and gem-set special edition render | not the target; shows the finish options |
+
+The videos were not watched (no tool here plays video). See 11.6.
+
+### 11.2 Answers to the open questions (sections 1.2 and 9)
+
+1. **One dial or three.** Three. A large centre dial and two satellites, each satellite about two thirds of the centre dial's radius, set lower than the centre. Cited (02, 07, 09, 11). The brief's one-dial layout is a departure from the real car.
+2. **Centre hands.** Two concentric centre hands: a long speed hand reaching the speed scale and a shorter rpm hand reaching the inner rev ring. Both are slim white batons with a lume insert and a short counterweight tail, on a polished steel hub cap. Cited (01, 02, 07, 11). The production renders have no coloured tips; the prototype in 12 has a red tip on one hand and a blue EV hand on the right dial (see 11.6).
+3. **Gear scale on the centre dial.** None in any photo. The gear is shown only as a letter in the digital window. So the second hand is the rev counter, as Jalopnik, SJX and Oracle say. Time+Tide's "hour hand pointing at the gear" is not borne out. Cited (01, 02, 07, 11).
+4. **The cage.** No tourbillon cage in any photo. The centre of the dial is open skeleton work: a fixed four-arm X bridge in brushed titanium with a polished square centre block, four wheels with ruby jewels between the arms, and the EB logo cut into the skeleton at 9 o'clock. Cited (01, 04, 11). A turning cage would be a house idea only.
+5. **Digital window.** At the bottom (6 o'clock), not at 3 o'clock. It is a dark D-shaped lens under the rev ring: gear letter small at the left (`P`), speed large in the middle with leading zeros (`000`), `km/h` small below. White digits on black. Cited (01, 02, 07, 09, 11). Motor1 was right; Time+Tide was wrong.
+6. **Speed scale.** 0 to 550 km/h, numerals every 50 (12 numerals), upright (not turned with the dial), raised, white. Sweep about 262°, from about −131° (0, lower left) to +131° (550, lower right), so about 24° per 50 km/h. White major ticks at each 50, minor ticks between. `KM/H` printed small beside the 0. Cited (02, 11, angles measured on 11).
+7. **Rev scale.** Inner ring, `TOURS MINUTE X1000`, numerals 1 to 10 (0 at about −135°, 5 at 12 o'clock, 10 at about +135°), so 270° and 27° per 1000 rpm. Small grey-white upright numerals. Cited (02, 07, 11).
+8. **Red zone.** On the production renders only a short red arc on the outer edge of the rev ring, from about 9,250 to 10,000 rpm, and a red `10`. No red on the speed scale. Cited (01, 07). The design draft (11) had an orange-red zone from 8 to 10 with 8, 9 and 10 in red; that draft is older and is not the target. Redline 9,000 rpm (R15) agrees.
+9. **Left satellite.** Three small round dials in a clover inside one round bezel: top left temperatures, top right `CHARGE` (battery), bottom `CARBURANT` (fuel). Cited (01, 02, 07). The temperature dial has two hands on one centre, an upper scale and a mirrored lower scale, each 50° – 90° – 130°, with `130°` and its ticks in red, and a coolant icon. Charge and fuel read 0 – 1/4 – 1/2 – 3/4 – 1, with `0` and the low ticks in red and a battery or pump icon. So four hands in three dials, as the Faulhaber story says. Which two temperatures (oil and coolant, most likely) is Our reading; no source names them. The bezel's sloped ring is engraved `1 / 250` at the top, `HORLOGERIE SUISSE` on the left and `HYBRIDE RECHARGEABLE` on the right. Cited (01, 07).
+10. **Right satellite.** `PUISSANCE V16` at the bottom. Outer scale 0 to 1000 (numerals 200, 400, 600, 800, 1000) over about 280°, numerals turned to follow the circle, unlike the centre dial. Inner scale `PUISSANCE EV` 0 to 10 (×100), with a cyan `CHARGE` sector before 0 (regeneration). Two hands on one centre. The same X bridge skeleton with four jewels shows through. Cited (01, 02, 07, 11). So it shows V16 power and electric power, with regeneration, not battery charge; the battery is on the left.
+11. **Typeface.** A DIN-like grotesque: upright, plain, slightly condensed, flat terminals, open round counters; the window digits are tall and rounded-rectangular. Not a serif or a watch-style font. Cited (01, 07, 11). Our reading: Barlow Semi Condensed (the family's `dial` face, itself DIN-like) matches it well; the window digits can use Barlow Semi Condensed or Saira Condensed at medium weight.
+12. **Colours.** Black faces, dark charcoal speed chapter ring, darker grey rev ring, white numerals and hands, red only for the hot and low zones and the `10`, cyan only for `CHARGE` on the right dial, pink-red ruby jewels, silver polished and brushed aluminium case. Cited (01, 02, 07, 09). Hex estimates are in `D:\FH6\dashes\bugatti_tourbillon\research\DESIGN_INPUT.md`.
+13. **Lighting.** In the real car (09) the speed numerals glow a warm white from behind (the translucent ceramic fill of R9), the `130°` marks glow orange-red, and the window digits are white. Cited (09). The real prototype (12) also shows a blue LED line round the speed track and cyan window digits; the production renders do not.
+14. **Case.** One sculpted aluminium housing, polished edges and brushed flats, with two triangular openings above the satellites and two smaller ones below the centre dial, and arms that rise to the 12 o'clock spokes. Each dial has its own polished bezel. A sapphire crystal over each dial shows reflections. Cited (01, 02, 06, 11).
+15. **Shift lights.** None. Cited (all cluster photos). The brief's jewel strip stays a house addition, as section 7 says.
+16. **Movement seen working.** 03 and 10 show racks with fine teeth on curved skeleton arms and small pinions driving them; the square block in 03 is a stepper. Cited (03, 10). Whether the wheels visible through the face turn while driving is still unconfirmed without the video.
+
+### 11.3 Corrections to earlier rows
+
+- R3 and 1.2: the window is at the bottom; settled.
+- R4: right dial is V16 power plus electric power with a regeneration (`CHARGE`) sector; battery charge is on the left dial, not the right.
+- R5: left dial elements are temperatures (two hands), charge and fuel; confirmed.
+- 1.2, "no source mentions face and hand colours or a red zone": now settled from the photos (11.2 items 2, 8, 12).
+- Section 2 captions: photo 13 is not the cluster; photo 15 is a special edition, not the target; photo 11 is an earlier design draft (its red zone differs).
+- Section 5 table: the left dial's real third element is battery charge, not boost; the right dial has no torque hand. The replacements in section 5 (tyre temperatures for the two temperature hands, fuel for fuel, and a stand-in for charge) still hold; they must be listed as departures.
+- Section 6, EV mode: the real right dial already has a separate EV scale, which supports showing electric power on its own hand.
+- Section 8 library gaps: see 11.5.
+
+### 11.4 Five-golden benchmark inspection (`*_02_mid_cruise.png`)
+
+- **LiquidGlass:** take its true-black separation and the clear crystal over the gear; avoid its frameless floating pills, since this car is one solid metal housing.
+- **PorscheAnalog:** take the idea of stacked bezels and numerals on a chapter ring; avoid its flat grey rings and big digits inside the dials, a look TJX rejected on 2026-12-01.
+- **BoschDdu:** take its strict, tabular digits for the window; avoid its tiles, panels and blue glows.
+- **Gt7HoodPro:** take its dark-until-alert strip and black keylines for legibility; avoid its thin modern line work, which reads nothing like horology.
+- **RetroCyber:** take the sense of a real lit cavity behind glass (the window); avoid segment digits and coloured phosphor, which the real car does not use.
+
+### 11.5 Reuse gate (kit-and-prebuild-reuse-gate), findings yes/no
+
+| Item | Reuse? | Note |
+|---|---|---|
+| `fh6-kit` Painter SDF shapes, gradients, MSDF text | yes | dials, ticks, numerals, window |
+| `fh6-kit` mesh pass (glTF) | yes | only if the skeleton and wheels are meshed |
+| `fh6-kit` optics (`OpticalGlass`, sapphire) | yes | crystal over each dial and the window lens |
+| `fh6-kit` logo (`CarLogo`) | yes | logo zone; the real dial's EB sits in the skeleton at 9 o'clock |
+| `fh6-kit` fluid, particles, perspective | no | not on this car |
+| `common/needle_dial.rs` `DialScale` angle maths | yes | rpm scale; its face drawing no |
+| `common/bezel.rs` (`BezelForm::circle`, `lit_rim`, `chamfer_level`) | yes | the three polished bezels |
+| `common/label.rs`, `common/type_sets.rs` | yes | engraved labels and the Classic Analog type set |
+| `common/seg7.rs`, `hero_gear.rs`, `scaffold.rs`, `adas_road.rs`, `gball.rs`, `liquid.rs` | no | no segment digits, no hero gear numeral, no G ball on the real car |
+| `common/shift.rs` | yes, if the house jewel strip is kept | dark until alert, strip strobes only |
+| Own prebuild `brushed_steel_linear` | yes | X bridges and skeleton plates |
+| Own prebuild `jewel_lens_30` | yes | the ruby jewel bearings (8 visible: 4 centre, 4 right) and the strip |
+| `koenigsegg_gyro` `brushed_titanium` | yes | the X bridge reads titanium in 01 and 04 |
+| `pagani_horologerie` `polished_steel_matcap` | yes | hands, hub caps, polished case edges |
+| `pagani_horologerie` `black_anodised_alu` | yes | the dark charcoal speed chapter ring |
+| `pagani_horologerie` `clous_de_paris_p12`, `rose_guilloche_p24` | no | the target car's faces are plain black; these are order options only |
+| `lfa_v10` `spun_titanium`, `t50_floodlit` `dial_ring_480`, `rattrapante_sector` `spun_titanium_arc_rail` | no | no spun rings on the real dials |
+| hero `Part::bezel`, `ring`, `face`, `crystal`, `jewel`, `extrude`, `Outline::circle_union`, `blade` | yes | bezels, crystals, jewels, housing outline (three circles in a smooth union), hands |
+| hero `machined_alu`, `polished`, `brushed` materials | yes | the housing: polished edges, brushed flats |
+
+Section 8 LIBRARY GAP lines, checked:
+- Côtes de Genève stripes: **not needed.** No stripes are visible on the target car. Drop the gap.
+- Tapisserie, perlage (engine-turned), aventurine: **not needed** for this recreation; they are order options (R12), not the press car. Drop.
+- Milled aluminium case swatch: **not needed as a new asset.** The case reads as polished edges and brushed flats; the existing `polished`, `brushed` and `machined_alu` materials cover it.
+- Parametric watch wheel, pinion and rack recipe: **confirmed, still a gap.** The wheels and racks seen through the centre and right faces (01, 03, 04, 10) need it; the hero library has no gear or rack geometry.
+- LIBRARY GAP (new): `Outline` in `tools/asset-forge/src/hero/geom.rs` is one closed outline with no holes (checked 2026-12-01), so `Part::extrude` cannot cut the housing's four triangular openings. Add holes to `Outline` or a boolean cut in the Blender recipe (asset-forge).
+
+### 11.6 What the build thread can skip
+- Fetching the 15 listed photos again: they are on Drive and on D:.
+- Deciding one dial or three, window position, gear scale, red zone, typeface family and dial contents: settled above.
+- The Côtes de Genève, tapisserie, perlage, aventurine and milled-aluminium library work.
+- Searching for a tourbillon cage in the real cluster: there is none.
+
+### 11.7 What is still open
+- **Motion:** start-up sweep, how the rpm hand moves on a shift, whether the visible wheels turn, and hand return at shut-down. Only the Bugatti 'A New Era' episode and the 2024 CG video can settle these; neither was watched.
+- **Production lighting:** the prototype's blue LED ring and cyan digits (12) against the white-lit production renders (01, 09). Our reading: follow the production car (white and warm white), keep blue only if the video shows it.
+- **Which two temperatures** the left dial shows (oil and coolant is our reading).
+- **Right dial units:** 0 to 1000 is probably PS for the V16 (1,000 PS engine); the EV inner scale reads 0 to 10 ×100, unit not printed in any photo.
+- **House additions** for the board to decide: the jewel shift strip (none on the car), any cage, and the stand-ins for battery charge and electric power.
+- **Housing holes:** the hero `Outline` has no holes yet (11.5); the library addition is still to be made.
+
+### 11.x Departures logged for board v2 (orch-hypercar, 2026-12-01, after orch-reviewers' board review)
+| Departure from the real car | Why | Reviewers on v1.1 |
+|---|---|---|
+| Gear at cap ≈ 60 px leading the 6 o'clock window (real: a small gear letter beside a large speed) | The family puts the gear first at a glance; the real window has room for it | larger gear: no at v1.1 (it was still ≈ 20 px); v2 answers it |
+| Seven jewel stones in the rev track at 7–9k as the shift strip (the real car has no shift lights) | The category needs a shift cue; jewels are real bearing parts of this cluster (R8) | idea yes, execution no at v1.1; v2 moves them into the track, 16 px, smoked until lit |
+| Strip thresholds on `Signals.shift_rpm` with 150 rpm hysteresis; the 9,000–9,250 gap before the red arc stays | Scales follow the driven car (CATALOG, "Rev scales follow the car"); the real red arc starts at 9,250 | logged as asked |
+| Dark brushed flats with the silver read from chamfers and bezel edges (real: bright polished aluminium) | OLED static-part rule: unchanged pixels ≤ 0.20 relative luminance | asked for at build |
+| Tyre temperatures front and rear for the real oil and coolant pair; boost for CHARGE (battery); torque for EV power on its own 0–10 ×100 Nm scale | The game sends no battery, EV power or engine temperatures (section 5) | tyre temps and boost yes; torque no at v1.1 (no scale); v2 gives it a scale and unit |
+| CHARGE (regen) arc dropped | Nothing in the packet drives it | asked for |
+| Light swing −135° + 25° × gLat | The kit's `VirtualLight` rule (CATALOG, Rules for every dash) | source asked for |
+
+Telemetry status, corrected: `torque`, `tyre_temp` and `fuel` are decoded but not covered by the 20 golden packets, so they are unverified against the real game until check C; the tyre-temperature unit on the 50–130 scale is unverified too.
+
+### 11.y Board v2.1 and what Blender must show at build (orch-hypercar, 2026-12-01, after the v2 re-check)
+- v2.1 answers the re-check: the housing top sits inside y 1515; the rpm hand has a 7 px accent tip over 0.40–0.60R and the speed stem has no hairline; each strip stone sits at the rpm where it lights (7.2–9.0k for a 9,000 shift point), in a thin dark setting with a smoked-ruby table; the logo zone is 52 px at the 9 o'clock EB cut-out (the fourth wheel gives way to it, as on the real skeleton); fuel 1/4 and 3/4, mirrored temperature scales, icons, and the `1 / 250` and `HYBRIDE RECHARGEABLE` engravings are drawn; the painted crystal band is gone.
+- Departure added: a steady red wash over the red arc from 92% of max rpm (the Classic Analog family rule); the real car shows only its red arc.
+- The power scale's end follows the driven car's peak power (section 5), so the board's 0–1000 hp is the Bugatti case, not a cap.
+- **Blender must show at build** (orch-reviewers' design director, item 9): one machined aluminium housing with anglage and depth; stepped polished bezels; a raised rev ring; a brushed titanium X bridge; involute wheels, pinions and racks visibly driving the hands at their ratios; ruby cabochons in gold chatons; Côtes de Genève on the bridges; polished baton hands; a sapphire crystal that reflects the studio (the kit's `OpticalGlass`, not a painted band).
+
+### 11.z Board v2.2 (orch-hypercar, 2026-12-08, after the v2.1 re-check)
+v2.2 answers the 15 smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.1\review_orch-reviewers\FINDINGS.md`; renders and `gen22.mjs` in `boards\v2.2\` (rendered with greyscale text antialiasing).
+
+| Departure or choice | Why |
+|---|---|
+| Hands told apart by finish: the rpm hand carries an accent (amber) tip over 0.40–0.60 R; the speed hand is a dark polished stem with lume over 0.66–0.80 R only, ending short of the numerals (real: two white batons) | The glance rule needs the two concentric hands apart by more than length; the lume never meets the numerals |
+| The strip's seven stones (stone Ø14, setting Ø17) are smoked rubies, lit from below in red-pink at their thresholds, each placed at the rpm where it lights | The real cluster's rubies are bearing jewels (R8); one stone, lit or dark, instead of a gold bead; lit contrast about 4:1 on the rev ring |
+| Ruby bearing jewels in the skeleton and the right dial stay ruby (#B4204C) | They are the real car's functional jewels (R8, photo 01); they are small, static and not a warning; the brief's Risk line ("never ruby red as structure") is superseded for these |
+| A soft red wash under the red sector (9,250–10,000 only) that ramps in from 92% to 100% of the car's max rpm, with 150 rpm hysteresis at the build | The family rule ("ramps in from 92% of the limiter"); drawn only over the real red sector, so red never shows below 9,250 |
+| The logo zone (48 px) at the 9 o'clock cut-out, crossed by the hands as they pass | The real EB cut-out sits under the hands too (photo 01) |
+| Rev numerals larger than the real car's (cap ≈ 13 px) | Glance; the real numerals are small and grey |
+| Window speed in a light weight (Saira Condensed 300), the gear bold | As the real window's digits; the gear leads |
+| A centre wheel on the hub meshing the train, the rack's teeth meshing the 3 o'clock wheel | So the drawing shows what drives the hands (the real gear trains and racks, R7) |
+
+### 11.zz Board v2.3 (orch-hypercar, 2026-12-08, after the v2.2 review)
+v2.3 answers the eight smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.2\review_orch-reviewers\FINDINGS.md`: the static marks dimmed (speed numerals #CFC7B4 without glow, ticks, hub caps, the X bridge, the dial's edge ring) so the static p95 over the housing (x 1404, y 1515, 1027 × 550, four states, non-black unchanged pixels) is 0.194 by orch-hypercar's own canvas measure, which read 0.209 and 0.265 on v2.1 and v2.2 against the reviewers' 0.205 and 0.228; the window speed in Saira Condensed 500 at 52 px; the speed lume ending at 0.76 R, short of the numeral ring at every speed; the window's km/h off its curved edge; the red wash at 0.7 opacity, still soft and only over the red sector; KM/H folded into the window readout; TOURS MINUTE X1000 heavier and larger; spec.md rewritten to the recreation. Renders and `gen23.mjs` in `boards\v2.3\`.
+
+### 11.zzz Board v2.4 (orch-hypercar, 2026-12-09, after the v2.3 re-check)
+v2.4 answers the six smallest fixes of `D:\FH6\dashes\bugatti_tourbillon\boards\v2.3\review_orch-reviewers\FINDINGS.md` (the re-check closed static at p95 0.160, the window speed at 8.0 to 8.6:1, the lume gap, the stones and KM/H; nothing on the board blocks ComfyUI and Blender). Renders, `gen24.mjs` and the checks are in `boards\v2.4\`, drawn offline with `visual-review render-svg`.
+
+| Fix | v2.4 | Check |
+|---|---|---|
+| km/h on the window edge | the digits move up 3 px and km/h up 5 px; the window's sag is unchanged, so the Blender window plate keeps its outline | about 6 px clear of the curved edge (`check\kmh_02_x6.png`); KM/H 6.1:1 (02) and 5.8:1 (04) with ground (zone 1928,1919 68x36) |
+| spec.md lines 17 and 19 | rewritten to the retrograde hands, the skeleton that turns with them, the satellites, and the recipe's Blender plate and sprites; no cage | spec.md |
+| wash box-clipped | the blur's filter region is widened to 220%; the wash moves out to the red arc (0.695 R, 16 px) | soft edges at 4x (`check\v10b_03_x4.png`) |
+| lume at 96 km/h | the speed hand ends at 0.74 R (the recipe's sprite too) | |
+| V10 strip and arc one mass | the red arc moves out to 0.695 R and thins to 5 px; the lit stones' glow shrinks from 1.7 to 1.35 times the stone radius; strip and arc are now apart by a black gap and by angle (the strip ends at 9,000, the arc starts at 9,250) | `check\v10b_03_x4.png` |
+| TOURS MINUTE X1000 at 2.8:1 | engraved into the dial as structure: #6A7077, 15 px, weight 600 (it measures 1.8 to 1.9:1 by design) | departure below |
+
+Static over the housing (x 1404, y 1515, 1027 x 550, four states): p95 0.149 by `visual-review static` (the reviewers' 0.160 on v2.3).
+
+Departure (logged): TOURS MINUTE X1000 is engraved structure, secondary, not a glance reading. The scale's numerals carry the reading; a 4.5:1 label there would raise the static p95 that the OLED rule caps at 0.20. Orch-reviewers offered this option in fix 8 of the v2.3 re-check.

@@ -1,15 +1,48 @@
 # Koenigsegg Gyro (`KoenigseggGyro`): brief
 
-Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#briefs) (catalog row 11) by the code re-cut of 2026-11-28. The catalog stays the source of truth: where this copy and the catalog differ, the catalog wins, and the thread's web search comes first ([Rules for every dash](../../../../../program/phases/07-cluster-factory/CATALOG.md#rules-for-every-dash)).
+Rewritten from board v2 (orch-hypercar, 2026-12-09). The old brief (a Ø540 carbon-and-titanium ring, a W-shaped reference symbol, 13 chevron pods, a horizon and pitch ladder) described parts that are not on the car and is gone. The catalog row stays the source of truth where it differs; the evidence and the departures are in [RESEARCH.md](RESEARCH.md), "Step 1 completed ahead" and "Board v2 and its departures". Board v2 and its measurements: `D:\FH6\dashes\koenigsegg_gyro\boards\v2\` (generator `gen2.mjs`).
 
-- **Category:** Hypercar · **Target:** `recreation` · **Kind:** rebuild · **View:** cockpit
-- **Family:** Classic Analog (Design Council 3B), spec [docs/design/families/classic-analog.md](../../../../../docs/design/families/classic-analog.md), hero frames [docs/design/heroes/classic-analog/](../../../../../docs/design/heroes/classic-analog/)
+- **Category:** Hypercar · **Target:** `recreation` (the Jesko SmartCluster) · **Kind:** rebuild · **View:** cockpit
+- **Family:** Classic Analog (Design Council 3B). The bridge to the family is material (dark gloss bezel with a polished chamfer, the pendulum G meter), not layout: the screen's content is copied as it is.
 
-The phantom wheel. This cockpit is wheel-less, so the cluster becomes the rim. A Ø540 carbon-and-titanium instrument ring rotates with steering input (±32° at full lock) while a gyro-held core inside it stays level, as on the Jesko. Rank 1: Saira Condensed 800 gear, cap 180, inside a fixed W-shaped reference symbol; 13 chevron pods sit on a level shelf (32 × 740 px) that never rotates. Rank 2: tabular B612 Mono Bold speed, cap 90, in a level window under the gear. Rank 3: a 9 px primary-colour rev arc with a white leading edge on the rotating ring, Barlow Semi Condensed numerals, and shift at the ring's 12 index. Rank 4: a horizon hairline and pitch ladder behind the core at ≤20% luminance. Rank 5: four level corner micro-labels, and the crest on the ring at 6.
+## Layout (4K frame pixels, cockpit envelope 1440 x 560 from (1200, 1515))
 
-- **Signature moment:** Counter-steer split. In a drift the ring turns with the counter-steer, the horizon tilts with body roll the other way, and the level core holds the gear dead still between them. Three layers move three ways and read as 'the car rotating, the hands catching it'. At the limiter only the level chevron shelf strobes. The ring's 12 o'clock index fills with a steady shift colour wherever the ring is turned. On first launch the ring self-tests −32° → +32° → 0 inside the 350/300 ms sweep.
-- **Telemetry:** steer (i8, −127..127) drives the ring rotation on a critically damped 12 rad/s spring, clamped to ±32°. roll and pitch drive the horizon tilt and ladder offset (spring ω ≈10 rad/s); roll's sign and units must be verified on tests/golden/packets (97% rule). rpm drives the rev arc (ribbon spring with feed-forward) and the shelf thresholds. gear and speed drive the level core. Yaw rate (angular_velocity_y) and slip angle drive a small drift caret on the horizon. Lateral G drives the light azimuth over the carbon's anisotropic sheen and the parallax (core 0, horizon 2, ring 4 px). IsRaceOn 0→1 (first launch only) plays the self-test.
-- **References:** Koenigsegg Jesko gyroscopic wheel display (key information kept upright as the rim turns); aircraft attitude indicator with a fixed W reference; F1 steering-wheel displays
-- **Phase 6 assets:** Carbon twill (12 px) albedo with a normal map and anisotropic sheen for the ring band; brushed titanium for the inner rim; the brand logo dial variant; MSDF atlases for B612 Mono, Saira Condensed, Barlow Semi Condensed and Titillium Web. Procedural fallbacks: a 2×2 twill and conic banding.
-- **Risk:** v1 drew a hatched grey plate with empty boxes. Here, a rotating rev scale loses some reading accuracy and can feel unsettling at full lock. Cap the rotation at ±32° on a non-overshooting spring and keep ranks 1–2 (gear, speed and the shift shelf) level. Offer a 'fixed ring' toggle in the OSD. Roll trust is unverified: if the golden packets show it unusable, derive the horizon tilt from lateral G with a clamp and label it as derived. Performance: SDF only, est. 0.15 ms.
-- **Checked by pre-research (2026-11-28; where it differs from the text above, this wins):** the brief's ±32° is invented; the real wheel turns 2.9 turns lock to lock (±522°). The ring, horizon, W symbol and 13 chevron pods are not on the car. The real screen is 5:3 (108 × 64.8 mm) and fits the envelope free-turning only at 480 × 288. The golden packets hold 0 for roll and pitch, so roll can only be checked at check C. The working is in `RESEARCH.md` in this folder, sections 4 and 9.
+One framed 5:3 screen on a short post, centred at (1920, 1812), and one satellite instrument.
+
+- **Frame (turns with the wheel).** Bezel 739 x 482 (dark gloss body, 3 px chamfer lit by the one light), screen 660 x 396, post 165 x 28. It turns about the screen centre by the steering angle, clamped to +-4 degrees on this board (the real wheel turns steer / 127 x 522 degrees; a life-size variant, W 464, turns freely to +-25 degrees). At the clamp the rotated hardware stays inside x 1535..2307, y 1529..2062. Turning with the frame: the bezel, the post, the two lozenge pointers with their double rules, the four corner arcs with their numerals and the four corner icons.
+- **Level core (does not turn).** Inside a thin lime circle (radius 182 at the screen centre): the gear at 12 o'clock in a dark 100 x 112 notch; the gear-ready tell-tale; a violet band across the centre with the 4-digit rpm and "rpm"; a lime shift arrow inside each end of the band; a rev ring of 20 segments over the top (9 to 3 o'clock); POWER (kW) lower left and BOOST (bar) lower right, two rows deep; the logo zone; two trip numbers with "km"; the 3-digit speed with "km/h".
+- **The gyro read.** At steer 0 the pointers meet the band ends; with the wheel turned they leave the level band, and the angle between them and the band shows how far the wheel is turned. This is the signature.
+- **Satellite.** The Jesko's pendulum G meter, centre (1370, 1800), 176 px, left of the bezel.
+
+## Ranks
+1. The gear: Russo One, font 118, cap about 85, white with a soft glow, 16:1 or better at the blur gate (7:1 needed).
+2. The speed: Russo One, font 61, cap about 42, tabular, 6.6:1 or better (4.5:1 needed). Ratio gear to speed about 2:1.
+3. The rpm digits on the band (font 51, 7.2:1 or better) and the shift arrows (42 px tall, the only strobing part).
+4. The rev ring, the fans, the corner arcs (one white cell = the value) and the pendulum.
+5. Corner icons, scale numerals, labels and units.
+
+## Colour and type
+- Palette roles: ground `#0B0A1E`, unlit cells `#5B45B8`, band `#3A3182`, lime `#B8E840` (accent), ink `#F2EEF8`; two factory palettes (grey, violet) as in the photos. Red only for warnings.
+- Digits in Russo One. Labels, units and scale numerals in Titillium Web 600 or 700. Both are OFL and in `assets/fonts`; the user's font replaces them with tabular figures kept.
+- Static p95 over the housing region at or below 0.20 (board v2: 0.047).
+
+## Telemetry
+- `steer` drives the frame angle (critically damped spring, 12 rad/s; clamp as above, a "fixed frame" toggle in the OSD). The level core is drawn without the rotation.
+- `rpm` drives the digits and the ring (20 segments, filled white from 9 o'clock over the top; the last three go lime from 87.5% of max rpm). The arrows go dim lime from 92% of the shift rpm, full lime at it, and strobe at the limiter (10 Hz, 50% duty; 2 Hz breath in gentle mode). The gear-ready tell-tale lights from 96% of the shift rpm.
+- `gear` and `speed` drive the gear and speed (R in `warning`, N at 72% ink; mph or km/h from config).
+- `power` and `boost` drive the fans (columns of 7 filled from the bottom end up; power against the peak seen this session, boost in bar, hidden for a car with no boost).
+- `distance_traveled` drives trip A (km this session) and trip B (km since the last stop, held by the dash).
+- `g_lat` drives the one light (-135 + 25 x g_lat degrees) and the pendulum (atan(g_lat), to the left in a right-hand turn). `roll` is not used until check C.
+- Stand-ins for the gauges the game cannot send (coolant, oil pressure, fuel pressure) are in RESEARCH.md, section 5.
+
+## Logo and name
+The logo zone is a 64 x 64 square at (1888, 1842) to (1952, 1906) under the band, clear of every moving part. It shows the driven car's logo or the user's custom name; the bezel carries no engraved maker's mark.
+
+## Signature moment
+The counter-rotation: the frame turns, the level core holds still, and the pointers split from the band. At the limiter only the arrows strobe. On a gear change the numeral swaps in one frame with a 120 ms afterglow. First launch plays the self-test inside the 350/300 ms sweep.
+
+## Hardware for Blender
+The per-part list (bezel, chamfer, cover glass, post, engraved strip, G-meter housing, face and pendulum, with sizes) is in RESEARCH.md, "Board v2 and its departures". Procedural fallbacks: SDF round rects and a straight 3 px gradient stroke for the chamfer.
+
+## Risk
+A turning frame loses some reading accuracy: the clamp and the level core keep gear, speed and the arrows readable at any angle. The real mapping turns the frame upside down at full lock, so a clamp or the fixed-frame toggle is part of the design. Performance: SDF only.
