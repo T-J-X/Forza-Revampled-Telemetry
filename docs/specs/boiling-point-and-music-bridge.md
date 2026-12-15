@@ -186,8 +186,8 @@ New `AppConfig` fields, versioned with a migration and dropped-with-a-warning wh
 
 ## Part 2: the Boiling Point dash
 
-- **Catalog:** Abstract (section 9), the 74th row, family `FluidGenerative`, `Target::Concept`.
-  - The catalog, `CATALOG.md`, `AGENTS.md`, `ONBOARDING.md` and the tests say 73 dashes and 9 in Abstract. They change to 74 and 10.
+- **Catalog:** Abstract (section 9), the 75th row (TwinDialCharm took row 74 on 2026-12-09), family `FluidGenerative`, `Target::Concept`.
+  - The catalog, `CATALOG.md`, `AGENTS.md`, `ONBOARDING.md` and the tests say 74 dashes and 9 in Abstract. They change to 75 and 10, following the row-74 file list of commit ce6ec0cc.
   - Snake name `boiling_point`; display name "Boiling Point" (working name; TJX may rename it).
 - **It must differ from its neighbours:**
   - KineticLiquidMetal (chrome metaballs);
@@ -269,7 +269,7 @@ Both projects sit in section `9 · Abstract`, because TJX asked for them in that
 - **`Build BoilingPoint dash`** owns:
   - the dash;
   - its catalog row;
-  - the 73 → 74 and 9 → 10 count changes (`catalog.rs`, `CATALOG.md`, `AGENTS.md`, `ONBOARDING.md`, the tests).
+  - the 74 → 75 and 9 → 10 count changes (`catalog.rs`, `CATALOG.md`, `AGENTS.md`, `ONBOARDING.md`, the tests).
   - It runs the normal dash pipeline, and Orchestrator · Abstract gates it and runs its panel.
 
 ## Order of work
