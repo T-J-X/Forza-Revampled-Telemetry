@@ -39,6 +39,10 @@ Design Council hat **3B** (the phase 7 mapping: Modern Digital 2027 sits with cl
 
 On this dash:
 - "no do reesarch this design is too ai" (2026-11-29, the dash thread, on the v2 board; recorded in `RESEARCH.md` §15 on the branch).
+- On the first build of v3 (2026-12-09): "okay so this kinda sucks, for the drift dash, i want to see angle, how close to a kerb etc dope as fuck epecially in chase cam etc but it should be implemented so much better." TJX chose chase cam first with the cockpit too, the kerb as live contact plus a learned map, and "All of it, start over".
+- On the v4 semicircle angle gauge: "okay no this is some bs". On the v3 board: "remmeber this giant slab, if you can make it not a slab and incorperate the drifiting car cheffs kisss".
+- On the v6 work: "im switching you to fable because you are so close" (2026-12-09).
+- These words set the rank order (`RESEARCH.md` §16.5): the car and the angle lead, and the gear is the largest numeral after the angle, always above the speed.
 
 On its family (Modern Digital 2027), from [tjx-verdicts.md](../../../../../.claude/skills/fh6-visual-review/references/tjx-verdicts.md):
 - `Gt7HoodPro` rebuilt plate (2026-11-28): "i like what you made"; on the lit LED run: "nrautiful"; where lit LEDs meet unlit smoked lenses: "amazing"; on the before and after sheet: "this design is clean the two befores are so bad".
@@ -59,14 +63,16 @@ On its category and target:
 - A grey veil over the judge's window, a tarmac that reads as noise, a flat LED bar, a car too dark to read (the four first cloud assets the thread rejected at 1:1 on 2026-11-29).
 - Siblings it must not be mistaken for (`RESEARCH.md` §15.4): `TeslaAdas` (road ahead with traffic), `Lightpainter` (light trails), `Gt7HoodPro` and `BoschDdu` (race-dash grammar with a rev strip or tiles as the signature).
 - Audit 2026-12-01: on the board export the cluster fills a small part of the frame.
+- The v3 "giant slab" (a framed window with tiles and a 15-LED bar) and the v4 semicircle angle gauge ("some bs"). From v6 on the dash is frameless: the drifting car is the dash.
+- A gear smaller than the speed (R0 on v6, 2026-12-15): measure glyph heights on the export, in every view.
 
 ## Done means
 
 - The Done rule (CATALOG, "The auto-chain"): on a freshly fetched `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- The signature moment reads in `mockups/DriftGlass/`: "the judge's line", the car turned by β against its own swept body and wheelbase drift lines, with the angle tile, PEAK and the trace agreeing.
-- The 15-LED bar: steps outside-in from LEDs 2/14, one colour at the shift point, the inner 13 flashing on equal whole frames at the limiter with the outer pair steady, dark over a new gear after an upshift.
+- The signature moment reads in `mockups/DriftGlass/`: the top-down car turned by β inside its own drift lines, the angle arc at the car agreeing with the angle figure and PEAK, and the learned kerb with its gap (v7 board, `BOARD.md`).
+- The rev light lives in the drift lines' two edges (RESEARCH §16.3, replacing the 15-LED bar): 7 stages from the tail end, the shift steady in `shift` with the roundel rim lit, the limiter on `Signals::on_limiter` strobing thin white at 10 Hz, and the flash audit passing (RL13).
 - The maths row's values are asserted in unit tests (`beta_is_45_degrees_when_lateral_equals_longitudinal` exists on the branch).
-- The cockpit view only, inside the 1440×560 envelope round (1920, 1835).
+- Three views (TJX: chase cam first): cockpit inside 1440×560 round (1920, 1835); hood inside 1760×400 round (1920, 1760); chase at the chase anchor and scale with the soft black backing (D0). In the chase view the rev edges keep their stroke widths unscaled, so they pass 4.5:1 at the glance like the cockpit's.
 - The OSD carousel shows the dash, the logo zone follows the car's brand, and the custom name shows (TJX, 2026-11-29: "Constantly update the OSD when you add a new dash, dont forget also car brands do have to change when you change car or the user can add there name in the OSD").
 - The rest is CLUSTER_PROMPT.md, "Exit criteria".
 
