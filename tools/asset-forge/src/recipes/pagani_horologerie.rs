@@ -62,7 +62,6 @@ mod g {
     pub const BOT: f32 = DY + R + 0.14 * D;
     /// See [`TOP`].
     pub const XL: f32 = LX - R - 0.22 * D;
-    /// Flute pitch and width (px) and their angle from vertical (degrees, leaning right).
     /// The porthole: centre below the dial centre and radius.
     pub const PORT: [f32; 2] = [0.33 * D, 0.15 * D];
 }
@@ -259,9 +258,13 @@ mod m {
     }
     /// The dial face: clous de Paris on near-black at 16 px. The face is turned 45 degrees, so
     /// the two groove sets run square to the screen and both catch the diagonal key: every
-    /// pyramid shows a lit and a shaded pair of facets (asset check 1, A11).
+    /// pyramid shows a lit and a shaded pair of facets (asset check 1, A11). Satin, not polished
+    /// (v4.3): at roughness 0.2 the k2 key mirrored off the left face's upward facets and the grid
+    /// read as white sawtooth rows (Lead · Design stage 4).
     pub fn face() -> Mat {
-        mat::guilloche([0.014, 0.014, 0.015], "clous", 16.0).named("dial_clous")
+        mat::guilloche([0.014, 0.014, 0.015], "clous", 16.0)
+            .rough(0.46)
+            .named("dial_clous")
     }
     /// The turned cone.
     pub fn cone() -> Mat {
@@ -351,7 +354,9 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         0.0,
         mat::spun([0.04, 0.042, 0.046]).named("plaque"),
     ));
-    // The porthole at 6 o'clock: polished ring and the dark well the crown wheel turns in.
+    // The porthole at 6 o'clock: a recessed sub-register (v4.3, stage-4 "hoop" question): a dark
+    // frosted floor the crown wheel turns on, under a polished ring tall enough to throw an inner
+    // shadow onto it, so it reads as a well in the face rather than a loose hoop.
     let [dy, pr] = g::PORT;
     let at = [cx, cy + dy];
     sc.add(Part::face(
@@ -359,7 +364,7 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         at,
         z + 0.3,
         pr + 2.0,
-        m::recess(),
+        mat::spun([0.026, 0.027, 0.03]).rough(0.55).named("port_floor"),
     ));
     sc.add(Part::ring(
         &format!("{tag}_port_ring"),
@@ -367,7 +372,7 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         z + 0.3,
         pr + 1.0,
         pr + 5.0,
-        3.0,
+        6.0,
         m::chrome(),
     ));
 }
@@ -378,6 +383,13 @@ fn plate_scene() -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new("pagani_plate_cockpit", fr);
     sc.samples = SAMPLES;
+    // v4.3 (stage 4): a softer key at the same elevation, so the clous pyramids keep two lit sides in
+    // every swing key (a higher key at 52 degrees mirrored straight off the facet facing it and
+    // flashed white triangles; the hard 38-degree key lit one side in k2 and read as sawtooth rows).
+    if let Some(key) = sc.rig.lights.first_mut() {
+        key.size = [key.size[0] * 2.4, key.size[1] * 2.4];
+        key.power *= 0.8;
+    }
     sc.passes = Passes {
         beauty: true,
         swing: true,
@@ -625,12 +637,22 @@ fn keep(
         .chain(sc.swing.iter().copied())
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = img::load(path)?.to_channels(4);
+        let mut im = img::load(path)?.to_channels(4);
+        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15); the
+        // needles are live and exempt.
+        if !file.starts_with("needle") {
+            img::cap_highlights(&mut im, 0.2, 0.34);
+        }
+        let cap = if file.starts_with("needle") {
+            ""
+        } else {
+            ", highlights soft-capped under 0.35"
+        };
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1{cap}) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,

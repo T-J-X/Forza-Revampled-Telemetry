@@ -10,8 +10,8 @@
 //!   olive face, the pendulum's pivot boss and the cradle lug that ties it to the cluster's left
 //!   flank. Rendered at the rest key and the two G-swing keys; the cluster blends them with
 //!   lateral G.
-//! - **Frame sprite (same studio, square ortho frame, pivot at the cluster centre):** the satin
-//!   black frame with a raised polished bright-metal lip (a 5 px chamfered band just under the body's face, so the solid slab never covers the screen) and an inner line, the screen's black
+//! - **Frame sprite (same studio, square ortho frame, pivot at the cluster centre):** the
+//!   black chrome frame (v1.5) with a 24 px rounded shoulder that carries a reflected band moving with the key, a 6 px polished bright-metal chamfer band round its foot (the chrome slab sits below the body, so only its ring outside the body shows), a turned lip round the screen, the screen's black
 //!   recess and the post below it. The cluster turns it with the frame angle (board v3: steer x
 //!   0.1, clamped to +-4 degrees).
 //!
@@ -96,12 +96,12 @@ mod m {
     pub fn chrome() -> Mat {
         mat::polished([0.16, 0.162, 0.17]).rough(0.18).named("chrome")
     }
-    /// The frame's body (and the post and lug): dark polished steel, as the real frame is polished
-    /// metal (ref_01, ref_02); dark so its large flat faces stay under the 0.20 static cap.
+    /// The frame's body (and the post and lug): black chrome, as the real frame is polished metal
+    /// (ref_01, ref_02); dark so its large faces stay under the 0.20 static cap.
     pub fn body() -> Mat {
-        mat::polished([0.05, 0.052, 0.056])
-            .rough(0.2)
-            .named("frame_polished_dark")
+        mat::polished([0.04, 0.041, 0.045])
+            .rough(0.1)
+            .named("frame_black_chrome")
     }
     /// The G-meter housing's knurl.
     pub fn knurl() -> Mat {
@@ -181,7 +181,7 @@ fn frame_parts() -> Vec<Part> {
         Part::extrude(
             "post",
             Outline::rrect(0.0, PDY, PW, PH, 5.0, 4),
-            -2.0,
+            -32.0,
             8.0,
             1.5,
             m::body(),
@@ -189,42 +189,34 @@ fn frame_parts() -> Vec<Part> {
         Part::extrude(
             "post_edge",
             Outline::rrect(0.0, PDY, PW + 4.0, PH + 4.0, 7.0, 4),
-            -3.0,
+            -33.0,
             8.5,
             1.8,
             m::chrome(),
         ),
         Part::extrude(
             "frame_edge",
-            Outline::rrect(0.0, BDY, BW + 10.0, BH + 10.0, BR + 5.0, 8),
-            -3.0,
-            13.8,
-            4.5,
+            Outline::rrect(0.0, BDY, BW + 12.0, BH + 12.0, BR + 6.0, 8),
+            -30.0,
+            15.0,
+            5.0,
             m::chrome(),
         ),
         Part::extrude(
             "frame",
             Outline::rrect(0.0, BDY, BW, BH, BR, 8),
-            -2.0,
-            13.0,
-            2.0,
+            -19.0,
+            30.0,
+            24.0,
             m::body(),
         ),
         Part::extrude(
-            "inner_line",
-            Outline::rrect(0.0, BDY, BW - 12.0, BH - 12.0, BR - 3.0, 8),
+            "screen_lip",
+            Outline::rrect(0.0, 0.0, W + 10.0, H + 10.0, SR + 5.0, 6),
             11.0,
-            0.6,
-            0.3,
-            mat::spun([0.04, 0.042, 0.046]).named("inner_line"),
-        ),
-        Part::extrude(
-            "inner_field",
-            Outline::rrect(0.0, BDY, BW - 16.0, BH - 16.0, BR - 5.0, 8),
-            11.0,
-            0.7,
-            0.0,
-            m::body(),
+            0.8,
+            0.4,
+            mat::spun([0.04, 0.042, 0.046]).named("screen_lip"),
         ),
         Part::extrude(
             "screen",
@@ -259,12 +251,14 @@ fn keep(
         .chain(sc.swing.iter().copied())
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = img::load(path)?.to_channels(4);
+        let mut im = img::load(path)?.to_channels(4);
+        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15).
+        img::cap_highlights(&mut im, 0.2, 0.34);
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1, highlights soft-capped under 0.35) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
@@ -312,7 +306,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &sc,
         &out,
         "frame",
-        "the SmartCluster frame (turns with the wheel): dark polished steel body (v1.3, ref_01/02: the real frame is polished metal), a polished bright-metal chamfer band round it and an inner line, the screen's black recess and the post; pivot at the cluster centre",
+        "the SmartCluster frame (turns with the wheel): black chrome body with a 24 px rounded shoulder whose reflected band moves with the key (v1.5, asset check 1), a 6 px polished bright-metal chamfer band round it, a turned lip round the screen, the screen's black recess and the post; pivot at the cluster centre",
         &mut rows,
     )?;
     let mut md = String::from(
@@ -370,7 +364,7 @@ mod tests {
     #[test]
     fn the_scene_and_sprite_are_complete() {
         assert!(plate_scene().parts.len() >= 5);
-        assert_eq!(frame_parts().len(), 7);
+        assert_eq!(frame_parts().len(), 6);
         assert!(frame_size() > g::BW);
     }
 }
