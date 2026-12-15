@@ -1,0 +1,41 @@
+{
+  "build": 22,
+  "dash": "Gt7CockpitPro",
+  "deferred": [
+    "the arch carrier, feet, pod and slots as one plate (sized by the reviewed Penpot board)"
+  ],
+  "drive_folder": "FH6 WheelDash v2 - 4K Masters/gt7_cockpit_pro/prebuild",
+  "items": [
+    {
+      "dims": "4096x4096",
+      "fingerprint_fnv64": "55c7153dd25390ec",
+      "generator": "comfyui hero::texture::make_texture (SDXL base 1.0 + refiner, 1024², half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed=220001 prompt=\"macro photograph of an anti-glare matte black display coating over a fine regular micro-matrix of tiny square pixel cells, near black, uniform, flat top-down view, even diffuse light, seamless tileable texture\" extra negative=\"text, numbers, glow, colour, moire bands, objects, lighting falloff, perspective, seams, blur, cartoon\", tile seam score 2.8282",
+      "kind": "texture (ComfyUI, seamless, sRGB)",
+      "licence": "CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge)",
+      "master": "masters/prebuild/textures/antiglare_micro_matrix.png",
+      "name": "antiglare_micro_matrix",
+      "runtime": [],
+      "use": "the arch's black-glass LED carrier (RESEARCH.md §8 library gap: the brief's fine matrix re-made at the cockpit scale), sampled into the Blender carrier"
+    },
+    {
+      "dims": "46x46 at 1:1 (92x92 master)",
+      "fingerprint_fnv64": "61d27e02be614a7e,090ca74349411bed,2d333ae15e2e19d2",
+      "generator": "blender:hero prebuild sprite, Cycles 256 samples, ortho square 46 local px at 2 px/px, hero rig, box-filtered to 1:1; parts cell, lens",
+      "kind": "sprite (Blender, sRGB, straight alpha; _0 rest key -135°, _1/_2 swing -160°/-110°)",
+      "licence": "MIT (asset-forge)",
+      "master": "masters/prebuild/sprites/arch_lens_9x30_0.png",
+      "name": "arch_lens_9x30",
+      "runtime": [
+        "assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_0.png",
+        "assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_1.png",
+        "assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_2.png"
+      ],
+      "use": "one unlit smoked LED lens of the arch (9x30 tick in a 13x34 black-glass cell, widened at board r6 so the gaps are about half a tick, Gt7HoodPro's lens material), rendered upright at the rest key and the two swing keys; the kit instances it radially on any arch radius (RESEARCH.md §8 library gap) and draws the lit LED over it"
+    }
+  ],
+  "made_by": "asset-forge prebuild (tools/asset-forge/src/prebuild/)",
+  "notes": "Shares Gt7HoodPro's materials; only the layout-independent arch lens and carrier texture are pre-built.",
+  "preview": false,
+  "schema": 1,
+  "snake": "gt7_cockpit_pro"
+}

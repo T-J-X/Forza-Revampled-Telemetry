@@ -20,17 +20,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Search the web first. Find a visible-light photograph of GDT plasma (Budker Institute, Ivanov and Prikhodko 2013) or record that none exists; confirm the adiabatic exponent in Chen or Bellan; cite a text for bremsstrahlung scaling and for the Balmer line intensity ratios; add the DGM15 pre-flight charts (height and pinch across a 4-cylinder, a V8, a V12, a high-boost diesel, an NA car and an EV; the striation dressing's aliasing; the GPU budget) and the sibling check against `NeuralCyberSynapse` and `TeslaAdas`; save fetched images to `D:\FH6\dashes\solaris_warp_core\research\`. Pass the LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md holds each point with a source or an explicit "unconfirmed", plus the charts and the sibling check.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1, with `RetroCyber` as the family's finish and its audit findings in mind; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over the shared titanium swatches, `shift_led_32`, `accretion_shear_filaments`, `fh6_kit::noise` and `common/`; write the inventory into RESEARCH.md.
 - Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 3. Penpot board (step 2)
 Create `07 · SolarisWarpCore` and draw on the 3840 × 2160 board: two columns 380 px tall, 90 px wide and 520 px apart, each ringed by ten circular hoops with a heavier end pair, 1 px titanium rims, black between; the filament at 40 px and pinched to 22 px; the gear (Saira Condensed 800, cap 220) between the columns under the 36 px 12-pod strip; speed (Saira Condensed 700, cap 96) under it; four unglowing tyre-thermal cells at the column bases; power and torque micro-labels; the arc bridge at the shift point; the boot in 5 steps and the upshift cascade as motion notes; the four review states. Decide RESEARCH.md §9 items 1 to 9 (hoop shape, end coils, core colour, fallback, NA cars and the vacuum label). Check AHP11. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with the states and the signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\solaris_warp_core\boards\`.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: round 2; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
 
 ### 4. ComfyUI texture (step 3)
 Make `plasma_striation_luma_4096`, seamless 4096² greyscale filamentary striations along one axis, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 for tiling and edges (KPR8).
@@ -66,3 +66,7 @@ Generate `mockups/SolarisWarpCore/index.html`; write `HANDOVER.md` with the befo
 Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED SolarisWarpCore` line with the `origin/main` head in the dash thread and the chain thread.
 - Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

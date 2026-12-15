@@ -19,6 +19,8 @@ pub const USAGE: &str = "FH6_WheelDash [options]
   --open-widget         open the live state page (also when another instance is running)
   --open-osd            open the OSD at start (demos, benches, screenshots)
   --pad-script PATH     drive the controller from a timeline file instead of XInput (manual runs)
+  --capture-packets DIR record every telemetry packet as DIR/session-<time>/0000001.bin, ... (check C)
+  --capture-max N       keep the newest N packet files of a session (default 120000, about 33 min)
   --help                print this text";
 
 /// Parsed options.
@@ -48,6 +50,10 @@ pub struct AppArgs {
     pub open_osd: bool,
     /// Controller timeline to play instead of XInput.
     pub pad_script: Option<PathBuf>,
+    /// Folder to record the telemetry packets to (`--capture-packets`).
+    pub capture_packets: Option<PathBuf>,
+    /// How many packet files a recording keeps.
+    pub capture_max: u64,
 }
 
 impl Default for AppArgs {
@@ -65,12 +71,18 @@ impl Default for AppArgs {
             open_widget: false,
             open_osd: false,
             pad_script: None,
+            capture_packets: None,
+            capture_max: fh6_core::capture::DEFAULT_MAX_FILES,
         }
     }
 }
 
 /// What the command line asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "parsed once at start and matched at once; boxing the options would buy nothing"
+)]
 pub enum Command {
     /// Run the overlay.
     Run(AppArgs),
@@ -132,6 +144,16 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, ArgsErro
                 }
                 out.game_process = v;
             }
+            "--capture-packets" => {
+                out.capture_packets = Some(it.next().ok_or(ArgsError::MissingValue("--capture-packets"))?.into());
+            }
+            "--capture-max" => {
+                let v = it.next().ok_or(ArgsError::MissingValue("--capture-max"))?;
+                out.capture_max = v.parse().ok().filter(|&n| n > 0).ok_or(ArgsError::InvalidValue {
+                    option: "--capture-max",
+                    value: v.clone(),
+                })?;
+            }
             "--config" => out.config = Some(it.next().ok_or(ArgsError::MissingValue("--config"))?.into()),
             "--log" => out.log = Some(it.next().ok_or(ArgsError::MissingValue("--log"))?.into()),
             "--cluster" => {
@@ -181,6 +203,27 @@ mod tests {
         assert_eq!(a.pad_script, Some(PathBuf::from("tour.pad")));
         assert_eq!(a.bench_seconds, Some(20));
         assert_eq!(a.game_process, "notepad.exe");
+    }
+
+    #[test]
+    fn capture_takes_a_folder_and_an_optional_cap() {
+        let Ok(Command::Run(a)) = run(&["--capture-packets", "captures"]) else {
+            panic!("parse failed");
+        };
+        assert_eq!(a.capture_packets, Some(PathBuf::from("captures")));
+        assert_eq!(a.capture_max, fh6_core::capture::DEFAULT_MAX_FILES);
+        let Ok(Command::Run(a)) = run(&["--capture-max", "500", "--capture-packets", "c"]) else {
+            panic!("parse failed");
+        };
+        assert_eq!(a.capture_max, 500);
+        assert!(matches!(
+            run(&["--capture-max", "0"]),
+            Err(ArgsError::InvalidValue { .. })
+        ));
+        assert_eq!(
+            run(&["--capture-packets"]),
+            Err(ArgsError::MissingValue("--capture-packets"))
+        );
     }
 
     #[test]

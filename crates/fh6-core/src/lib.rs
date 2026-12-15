@@ -3,6 +3,7 @@
 
 pub mod atomic_file;
 pub mod camera_status;
+pub mod capture;
 pub mod cars;
 pub mod config;
 pub mod config_watch;
@@ -17,6 +18,7 @@ pub mod udp;
 pub mod visibility;
 
 pub use camera_status::{CameraPatchHandle, CameraPatchState, CameraPatchStatus, CameraRequest};
+pub use capture::{PacketCapture, PacketTap};
 pub use cars::{BrandPalette, CarDatabase, CarDatabaseError, CarEntry};
 pub use config::{
     AppConfig, ColorMode, LogoZone, ParseSettingError, PowerUnit, SafeZone, SpeedUnit, TelemetryPorts, WeatherMode,
