@@ -70,16 +70,58 @@ const _: () = {
     assert!(BAR_C[1] + BAR_WH[1] * 0.5 < SLAB_C[1] + SLAB_WH[1] * 0.5);
 };
 
+/// The prebuilt obsidian texture (ComfyUI, seed 580001, seamless 4096 px) inside this dash's
+/// masters folder.
+const OBSIDIAN_TEX: &str = "prebuild/textures/obsidian_volcanic_glass.png";
+/// One texture tile in local px: wider than the 1400 px face, so the face never shows a repeat
+/// (a 520 px tile showed seams and squeezed the flow bands into scratch lines, re-render 1).
+const OBSIDIAN_TILE_PX: f32 = 1800.0;
+/// The texture's raw value range (p5 to p95, sRGB-encoded, read as Non-Color) stretched to the
+/// albedo range below.
+const OBSIDIAN_FROM: [f32; 2] = [0.07, 0.27];
+/// The face's albedo range: near-black volcanic glass whose flow banding shows faintly in the
+/// diffuse light (Asset check A11), with a body median near 0.003 to 0.006 linear (A4).
+const OBSIDIAN_ALBEDO: [f32; 2] = [0.0006, 0.004];
+/// The relief's bump: faint, so it shows as flow banding in the coat's reflections, never as
+/// lit grain (0.35 read as wood-grain scratches, re-render 1).
+const OBSIDIAN_BUMP: f32 = 0.1;
+/// The share of the band rig's uniform environment the plate keeps (a flat floor on the coat).
+const HDRI_KEEP: f32 = 0.15;
+/// The share of the band rig's overhead sky softboxes the plate keeps. Every flat face mirrors
+/// them, which put one even sRGB 28 to 33/255 floor on the whole slab (a grey card, Asset check
+/// A4; re-render 2 still read 0.011 with the albedo and world down). The window and strip
+/// lights, which carry the slab's shape as a moving band, are unchanged.
+const SKY_KEEP: f32 = 0.25;
+
+/// The obsidian texture, when this PC has the dash's masters.
+fn obsidian_texture() -> Option<String> {
+    let p = crate::lane::masters_dir("rack_focus").ok()?.join(OBSIDIAN_TEX);
+    p.is_file().then(|| p.to_string_lossy().to_string())
+}
+
 /// The slab's face: polished black obsidian under a clear coat (the prebuild swatch
-/// `polished_obsidian`), so only its rim and crescent catch the studio. The coat is rough
-/// enough that the window light's edge reads as a feathered sweep, not a hard horizon line
-/// (stage 4 look check, 2026-12-15).
-fn obsidian() -> Mat {
-    Mat::new("dielectric", "rf_polished_obsidian")
+/// `polished_obsidian`), its albedo and a fine bump on base and coat driven by the prebuilt
+/// obsidian texture, so the studio's reflections ripple over flow banding instead of a flat fill
+/// (Asset check A11). The coat is rough enough that the window light's edge reads as a feathered
+/// sweep, not a hard horizon line (stage 4 look check, 2026-12-15).
+fn obsidian(relief: Option<String>) -> Mat {
+    let m = Mat::new("dielectric", "rf_polished_obsidian")
         .color([0.003, 0.003, 0.0035])
         .rough(0.14)
+        .set("spec", 0.35)
         .set("coat", 1.0)
-        .set("coat_rough", 0.12)
+        .set("coat_rough", 0.12);
+    match relief {
+        Some(p) => m
+            .set("relief", p)
+            .set("relief_tile_px", OBSIDIAN_TILE_PX)
+            .set("relief_from", serde_json::json!(OBSIDIAN_FROM))
+            .set("relief_dark", OBSIDIAN_ALBEDO[0])
+            .set("relief_light", OBSIDIAN_ALBEDO[1])
+            .set("relief_bump", OBSIDIAN_BUMP)
+            .set("relief_dist_px", 2.0),
+        None => m,
+    }
 }
 
 /// Linear luminance where the highlight shoulder starts.
@@ -127,7 +169,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    let scene = plate();
+    let relief = obsidian_texture();
+    let textured = relief.is_some();
+    let scene = plate(relief);
     let out = scene.render(&ctx.paths, &scratch.join("plate"))?;
     let (w, h) = scene.frame.resolution();
     let k = MASTER_SCALE.round().max(1.0) as u32;
@@ -137,7 +181,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = cap_highlights(&out_dir.join(&name))?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the racked slab's static hardware: a polished obsidian slab under a clear coat with its top rim, ten black-chrome pod collars ({cw} x {ch} px) with unlit smoked lenses in the top lip, the rev bar's black-glass carrier and four domed telltale coins; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (rack_focus::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1, highlights eased under {CEILING} linear luminance; Gt7HoodPro's band rig) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
+            "| `{name}` | the racked slab's static hardware: a near-black polished obsidian slab under a clear coat ({relief}) with its top rim, ten black-chrome pod collars ({cw} x {ch} px) with unlit smoked lenses in the top lip, the rev bar's black-glass carrier and four domed telltale coins; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (rack_focus::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1, highlights eased under {CEILING} linear luminance; Gt7HoodPro's band rig) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
+            relief = if textured {
+                "obsidian flow banding from the prebuilt obsidian_volcanic_glass texture, seed 580001"
+            } else {
+                "plain, the prebuilt texture was missing"
+            },
             cw = COLLAR[0],
             ch = COLLAR[1],
             rw = w / k,
@@ -170,10 +219,16 @@ fn pod_x(i: usize) -> f32 {
 }
 
 /// The slab's static hardware over [`PLATE`].
-fn plate() -> Scene {
+fn plate(relief: Option<String>) -> Scene {
     let [x, y, w, h] = PLATE;
     let mut s = Scene::new("rack_focus_plate", Frame::rect(x, y, w, h).scaled(MASTER_SCALE));
     s.rig = band_rig(&s.rig);
+    s.rig.hdri *= HDRI_KEEP;
+    for l in &mut s.rig.lights {
+        if l.name.starts_with("sky") {
+            l.power *= SKY_KEEP;
+        }
+    }
     s.samples = SAMPLES;
     s.passes = Passes {
         beauty: true,
@@ -192,7 +247,7 @@ fn plate() -> Scene {
         0.0,
         SLAB_H,
         SLAB_BEVEL,
-        obsidian(),
+        obsidian(relief),
     ));
 
     for i in 0..PODS {
@@ -243,7 +298,7 @@ mod tests {
 
     #[test]
     fn the_pods_follow_the_board_lip_and_are_mirrored_about_the_centre() {
-        let s = plate();
+        let s = plate(None);
         assert_eq!(
             s.parts.iter().filter(|p| p.name.starts_with("pod_collar_")).count(),
             PODS
@@ -277,8 +332,21 @@ mod tests {
     }
 
     #[test]
+    fn the_obsidian_face_is_near_black_and_textured_when_the_master_is_there() {
+        let m = obsidian(Some("obsidian.png".into()));
+        assert_eq!(m.v.get("relief").and_then(|v| v.as_str()), Some("obsidian.png"));
+        // Asset check A4: the body's albedo stays near black (median 0.003 to 0.006 linear).
+        const { assert!(OBSIDIAN_ALBEDO[0] < OBSIDIAN_ALBEDO[1] && OBSIDIAN_ALBEDO[1] <= 0.008) };
+        const { assert!(OBSIDIAN_FROM[0] < OBSIDIAN_FROM[1]) };
+        const { assert!(HDRI_KEEP > 0.0 && HDRI_KEEP < 1.0 && SKY_KEEP > 0.0 && SKY_KEEP < 1.0) };
+        // One tile spans the whole face (no repeat), and the relief stays faint.
+        const { assert!(OBSIDIAN_TILE_PX > SLAB_WH[0] && OBSIDIAN_BUMP <= 0.15) };
+        assert!(obsidian(None).v.get("relief").is_none());
+    }
+
+    #[test]
     fn the_plate_renders_every_swing_azimuth() {
-        let s = plate();
+        let s = plate(None);
         assert_eq!(s.rigs().len(), SWING.len());
         assert!(s.passes.beauty && s.passes.swing);
         assert_eq!(s.parts.iter().filter(|p| p.name.starts_with("coin_")).count(), COINS);

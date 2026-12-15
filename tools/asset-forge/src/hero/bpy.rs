@@ -307,6 +307,39 @@ def mat_dielectric(d):
     if d.get('emit_strength', 0.0) > 0:
         setin(bs, 'Emission Color', d.get('emit', d.get('color')))
         setin(bs, 'Emission Strength', d['emit_strength'])
+    rel = d.get('relief')
+    if rel and os.path.isfile(rel):
+        # A seamless macro texture (e.g. obsidian flow banding) under the face: its luminance sets
+        # the base colour between `relief_dark` and `relief_light`, and a fine bump on the base and
+        # the coat, so the studio's reflections ripple over the relief instead of a flat fill.
+        x, y, z, r, th = coords(nt)
+        im = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
+        im.image = bpy.data.images.load(rel, check_existing=True)
+        im.image.colorspace_settings.name = 'Non-Color'
+        tile = d.get('relief_tile_px', 512.0)
+        lk(nt, vec3(nt, M(nt, 'DIVIDE', x, tile), M(nt, 'DIVIDE', y, tile), 0.0), im.inputs['Vector'])
+        bw = node(nt, 'ShaderNodeRGBToBW')
+        lk(nt, im.outputs['Color'], bw.inputs[0])
+        lo = d.get('relief_dark', 0.002)
+        hi = d.get('relief_light', 0.008)
+        # `relief_from`: the texture's own value range (raw, Non-Color), stretched to 0..1.
+        f0, f1 = d.get('relief_from', (0.0, 1.0))
+        col = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, bw.outputs[0], col.inputs['Value'])
+        col.inputs['From Min'].default_value = f0
+        col.inputs['From Max'].default_value = f1
+        col.inputs['To Min'].default_value = lo
+        col.inputs['To Max'].default_value = hi
+        lk(nt, col.outputs['Result'], bs.inputs['Base Color'])
+        hn = node(nt, 'ShaderNodeMapRange', clamp=True)
+        lk(nt, bw.outputs[0], hn.inputs['Value'])
+        hn.inputs['From Min'].default_value = f0
+        hn.inputs['From Max'].default_value = f1
+        b = bump(nt, bs, hn.outputs['Result'], d.get('relief_bump', 0.3), d.get('relief_dist_px', 1.0))
+        try:
+            lk(nt, b.outputs['Normal'], bs.inputs['Coat Normal'])
+        except Exception:
+            log('no input', 'Coat Normal')
     return m
 
 def mat_glass(d):
