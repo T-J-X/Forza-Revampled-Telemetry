@@ -83,6 +83,9 @@ pub struct PlateLook {
     /// [`plate_fuse`]'s choice. Reviews set it to compare a true cut round the dials with the
     /// fused plate.
     pub fuse: Option<f32>,
+    /// The hood lip's shadow on the plate's top edge, 0..=1 (its alpha at the lip; 0 draws none).
+    /// It fades out [`LIP_SHADOW`] below the lip.
+    pub lip_shadow: f32,
 }
 
 impl PlateLook {
@@ -93,6 +96,7 @@ impl PlateLook {
         edge: 0.08,
         bolts: None,
         fuse: None,
+        lip_shadow: 0.0,
     };
     /// Darker: 0.30 times the cowl, 30% carbon.
     pub const DARKER: Self = Self {
@@ -101,6 +105,7 @@ impl PlateLook {
         edge: 0.06,
         bolts: None,
         fuse: None,
+        lip_shadow: 0.0,
     };
     /// Darkest: 0.20 times the cowl, 22% carbon.
     pub const DARKEST: Self = Self {
@@ -109,6 +114,7 @@ impl PlateLook {
         edge: 0.045,
         bolts: None,
         fuse: None,
+        lip_shadow: 0.0,
     };
     /// What the overlay draws (TJX, 2026-12-15: "frosted darkest").
     pub const DEFAULT: Self = Self::DARKEST;
@@ -128,6 +134,15 @@ impl PlateLook {
     pub fn fused(self, fuse: f32) -> Self {
         Self {
             fuse: Some(fuse.max(0.0)),
+            ..self
+        }
+    }
+
+    /// The same look with the hood lip's shadow on the plate's top at `alpha` (0..=1).
+    #[must_use]
+    pub fn with_lip_shadow(self, alpha: f32) -> Self {
+        Self {
+            lip_shadow: if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 },
             ..self
         }
     }
@@ -181,6 +196,8 @@ pub fn plate_fuse(stencil: &Stencil) -> f32 {
         PLATE_FUSE
     }
 }
+/// How far below the hood lip its shadow on the plate fades out (4K reference px).
+pub const LIP_SHADOW: f32 = 72.0;
 /// The dark shadow gap around the plate, under the cowl lip (Scrim v3 clean pass: 4 px).
 pub const PLATE_GAP: f32 = 4.0;
 /// The machined edge: one light line just inside the outline (clean pass: 2.5 px).
@@ -324,6 +341,25 @@ fn draw_plate(
             let tile = Rect::from_xywh(lo.x, lo.y, side, side);
             let tint = Color::linear(tone, tone, tone, 1.0).fade(o * look.fade.clamp(0.0, 1.0));
             p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
+        }
+        let shadow = look.lip_shadow.clamp(0.0, 1.0) * o;
+        if shadow > 0.0 {
+            // The hood's lip shades the plate's top: dark at the lip, gone LIP_SHADOW below it,
+            // following the lip's arc when the stencil has one (a level band otherwise).
+            let lip = fit.stencil.shapes().iter().find_map(|s| match *s {
+                GaugeShape::Arch { cx, cy, r, w, .. } => Some((vec2(cx, cy), r + w)),
+                _ => None,
+            });
+            let (dark, clear) = (Color::BLACK.with_alpha(shadow), Color::BLACK.with_alpha(0.0));
+            let paint = match lip {
+                Some((centre, outer)) if outer > LIP_SHADOW => Gradient::radial(centre, outer)
+                    .stop((outer - LIP_SHADOW) / outer, clear)
+                    .stop(1.0, dark),
+                _ => Gradient::linear(lo, vec2(lo.x, lo.y + LIP_SHADOW))
+                    .stop(0.0, dark)
+                    .stop(1.0, clear),
+            };
+            p.fill(&shape, paint);
         }
         let e = look.edge.clamp(0.0, PLATE_EDGE_LIGHT);
         let edge = Gradient::linear(lo, hi)
@@ -535,6 +571,15 @@ mod tests {
             ..AppConfig::default()
         };
         ScrimFit::from_config(&cfg, FitView::Cockpit)
+    }
+
+    #[test]
+    fn plate_look_options_are_bounded() {
+        let d = PlateLook::DEFAULT;
+        assert_eq!((d.fuse, d.lip_shadow), (None, 0.0), "the shipped look is unchanged");
+        assert_eq!(d.fused(-3.0).fuse, Some(0.0));
+        assert_eq!(d.with_lip_shadow(2.0).lip_shadow, 1.0);
+        assert_eq!(d.with_lip_shadow(f32::NAN).lip_shadow, 0.0);
     }
 
     #[test]
