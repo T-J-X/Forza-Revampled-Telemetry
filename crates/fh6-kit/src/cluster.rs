@@ -214,8 +214,18 @@ pub struct Signals {
     pub max_rpm: f32,
     /// Idle rpm.
     pub idle_rpm: f32,
-    /// Shift rpm (limiter x tokens shift %).
+    /// Shift rpm (limiter x tokens shift %, or the OSD's shift point). Never above the limiter's
+    /// entry threshold ([`LIMITER_IN_PCT`] x [`Signals::limiter_rpm`]), so the limiter state
+    /// always implies the shift state.
     pub shift_rpm: f32,
+    /// The limiter rpm every rev element marks: `EngineMaxRpm` until the real-game check of what
+    /// FH6 sends settles a better source (rev-limiter spec S1). 0 when the packet has no limiter.
+    pub limiter_rpm: f32,
+    /// True while the engine is on the limiter: a latch that comes on at [`LIMITER_IN_PCT`] x
+    /// [`Signals::limiter_rpm`] and goes off below [`LIMITER_OUT_PCT`] x it, so it holds through
+    /// the limiter's bounce. The only state a limiter strobe may key on (the shift point is a
+    /// steady state; spec RL5, RL7).
+    pub on_limiter: bool,
     /// `rpm / max_rpm`, 0..=1.
     pub rpm_fraction: f32,
     /// `rpm / shift_rpm` (shift-light stages compare against this).
@@ -244,6 +254,63 @@ pub struct Signals {
     pub car_ordinal: i32,
 }
 
+/// The limiter state comes on at this fraction of [`Signals::limiter_rpm`] (the shared fallback
+/// of the rev-limiter spec, S1 and risk 5: the 03 review state, 8,680 of 8,700, still strobes).
+pub const LIMITER_IN_PCT: f32 = 0.985;
+/// The limiter state goes off below this fraction of [`Signals::limiter_rpm`], so a bounce off
+/// the cut never drops it.
+pub const LIMITER_OUT_PCT: f32 = 0.975;
+/// Below this `EngineMaxRpm` the packet carries no usable limiter (menus, an unknown car): no
+/// limiter state, and the shift point is not clamped.
+pub const MIN_LIMITER_RPM: f32 = 1000.0;
+
+/// The limiter latch of [`Signals::on_limiter`]: on at [`LIMITER_IN_PCT`] x `limiter_rpm`, off
+/// below [`LIMITER_OUT_PCT`] x it. With no usable limiter (`limiter_rpm` under
+/// [`MIN_LIMITER_RPM`]) it is off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LimiterLatch {
+    on: bool,
+}
+
+impl LimiterLatch {
+    /// Advances with this frame's rpm and limiter rpm; returns whether the engine is on the
+    /// limiter.
+    pub fn update(&mut self, rpm: f32, limiter_rpm: f32) -> bool {
+        let (rpm, limiter) = (finite_or(rpm, 0.0), finite_or(limiter_rpm, 0.0));
+        self.on = if limiter < MIN_LIMITER_RPM {
+            false
+        } else if rpm >= LIMITER_IN_PCT * limiter {
+            true
+        } else if rpm < LIMITER_OUT_PCT * limiter {
+            false
+        } else {
+            self.on
+        };
+        self.on
+    }
+
+    /// True while on the limiter.
+    #[must_use]
+    pub fn on(&self) -> bool {
+        self.on
+    }
+}
+
+/// The effective shift rpm for `limiter_rpm` at `shift_pct`: never above the limiter's entry
+/// threshold, so the limiter implies the shift at any OSD shift point (spec S1 and RL6). It
+/// never lifts the limiter to make room (never `max(limiter, shift + 120)`). With no usable
+/// limiter it is `limiter_rpm x shift_pct`, as before.
+#[must_use]
+pub fn effective_shift_rpm(limiter_rpm: f32, shift_pct: f32) -> f32 {
+    let limiter = finite_or(limiter_rpm, 0.0).max(0.0);
+    let shift = limiter * finite_or(shift_pct, 0.97).clamp(0.5, 1.0);
+    if limiter >= MIN_LIMITER_RPM {
+        shift.min(LIMITER_IN_PCT * limiter)
+    } else {
+        shift
+    }
+}
+
 /// Turns raw telemetry into [`Signals`], smoothing the noisy channels (G, slip).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SignalSmoother {
@@ -252,6 +319,7 @@ pub struct SignalSmoother {
     slip: Smoothed<f32>,
     rpm_rate: Smoothed<f32>,
     last_rpm: Option<f32>,
+    limiter: LimiterLatch,
 }
 
 impl Default for SignalSmoother {
@@ -270,6 +338,7 @@ impl SignalSmoother {
             slip: Smoothed::new(0.0, 0.08),
             rpm_rate: Smoothed::new(0.0, 0.04),
             last_rpm: None,
+            limiter: LimiterLatch::default(),
         }
     }
 
@@ -289,7 +358,10 @@ impl SignalSmoother {
         let shift_pct = config.shift_point_pct.map_or(tokens.rev_stages.shift_pct, |v| {
             v.clamp(SHIFT_POINT_MIN, SHIFT_POINT_MAX)
         });
-        let shift_rpm = max_rpm * finite_or(shift_pct, 0.97).clamp(0.5, 1.0);
+        // Clamped under the limiter's entry threshold, so the limiter implies the shift (S1).
+        let shift_rpm = effective_shift_rpm(max_rpm, shift_pct);
+        let limiter_rpm = f(data.engine_max_rpm).max(0.0);
+        let on_limiter = self.limiter.update(rpm, limiter_rpm);
         Signals {
             race_on: data.is_race_on == 1,
             speed: match unit {
@@ -305,6 +377,8 @@ impl SignalSmoother {
             max_rpm,
             idle_rpm: f(data.engine_idle_rpm).max(0.0),
             shift_rpm,
+            limiter_rpm,
+            on_limiter,
             rpm_fraction: (rpm / max_rpm).clamp(0.0, 1.0),
             shift_fraction: rpm / shift_rpm.max(1.0),
             gear: Gear::from_raw(data.gear),
@@ -598,5 +672,104 @@ mod tests {
         cfg.shift_point_pct = Some(0.10);
         let clamped = SignalSmoother::new().update(&data, &cfg, &t, 0.016).shift_rpm;
         assert!((clamped - 7200.0).abs() < 1e-2, "clamped to 80%");
+    }
+
+    fn packet(rpm: f32, max: f32) -> FH6TelemetryData {
+        FH6TelemetryData {
+            is_race_on: 1,
+            engine_max_rpm: max,
+            current_engine_rpm: rpm,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn default_shift_point_is_unchanged_and_the_03_state_is_on_the_limiter() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let mut s = SignalSmoother::new();
+        let sig = s.update(&packet(8680.0, 8700.0), &cfg, &t, 1.0 / 60.0);
+        // Bit for bit what the smoother gave before the limiter signal existed.
+        let before = 8700.0_f32 * finite_or(t.rev_stages.shift_pct, 0.97).clamp(0.5, 1.0);
+        assert_eq!(sig.shift_rpm.to_bits(), before.to_bits());
+        assert_eq!(sig.limiter_rpm, 8700.0);
+        assert!(sig.on_limiter, "8,680 of 8,700 is on the limiter (risk 5)");
+        assert!(sig.shift_fraction >= 1.0);
+    }
+
+    #[test]
+    fn the_limiter_latch_holds_through_the_bounce_and_releases_below_its_exit() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let mut s = SignalSmoother::new();
+        let mut on = |rpm: f32| s.update(&packet(rpm, 8700.0), &cfg, &t, 1.0 / 60.0).on_limiter;
+        assert!(!on(8560.0), "under 0.985 x 8,700 = 8,569.5 it is not on yet");
+        assert!(on(8570.0));
+        for rpm in [8690.0, 8640.0, 8500.0, 8690.0, 8483.0] {
+            assert!(on(rpm), "{rpm} is inside the bounce band");
+        }
+        assert!(!on(8482.0), "under 0.975 x 8,700 = 8,482.5 it releases");
+        assert!(!on(8560.0), "and needs the entry threshold again");
+    }
+
+    #[test]
+    fn no_limiter_state_without_a_limiter() {
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let mut s = SignalSmoother::new();
+        for max in [0.0, 1.0, 900.0, f32::NAN] {
+            let sig = s.update(&packet(5000.0, max), &cfg, &t, 1.0 / 60.0);
+            assert!(!sig.on_limiter, "max {max}");
+        }
+    }
+
+    #[test]
+    fn the_limiter_implies_the_shift_at_every_osd_point_and_limiter() {
+        // RL6 at OSD 0.80, 0.97 and 1.00, and RL15's limiters.
+        let t = Tokens::default();
+        for pct in [None, Some(0.80), Some(0.97), Some(0.985), Some(0.99), Some(1.00)] {
+            let cfg = AppConfig {
+                shift_point_pct: pct,
+                ..AppConfig::default()
+            };
+            for max in [4500.0, 7000.0, 7050.0, 8700.0, 9500.0, 12000.0, 18000.0, 21000.0] {
+                let mut s = SignalSmoother::new();
+                let mut first_shift = None;
+                let mut first_limiter = None;
+                // A slow climb to the cut, 1 rpm a frame from 70% of the limiter.
+                let start = (0.7 * max) as u32;
+                for (frame, rpm) in (start..=max as u32).enumerate() {
+                    let sig = s.update(&packet(rpm as f32, max), &cfg, &t, 1.0 / 60.0);
+                    assert!(sig.shift_rpm <= LIMITER_IN_PCT * max + 1e-3, "{pct:?} {max}");
+                    assert!(sig.shift_rpm < max, "never past the limiter: {pct:?} {max}");
+                    if sig.on_limiter {
+                        assert!(sig.rpm >= sig.shift_rpm, "limiter implies shift: {pct:?} {max} {rpm}");
+                        first_limiter.get_or_insert(frame);
+                    }
+                    if sig.shift_fraction >= 1.0 {
+                        first_shift.get_or_insert(frame);
+                    }
+                }
+                let (shift, limiter) = (first_shift, first_limiter);
+                assert!(shift.is_some() && limiter.is_some(), "{pct:?} {max}");
+                assert!(
+                    shift <= limiter,
+                    "the shift never comes after the limiter: {pct:?} {max}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn holding_between_the_shift_point_and_the_limiter_never_shows_the_limiter() {
+        // RL7: 2 s between shift_rpm and the limiter's entry is the shift state only.
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        let mut s = SignalSmoother::new();
+        for i in 0..120 {
+            let rpm = if i % 2 == 0 { 8450.0 } else { 8560.0 };
+            let sig = s.update(&packet(rpm, 8700.0), &cfg, &t, 1.0 / 60.0);
+            assert!(sig.shift_fraction >= 1.0 && !sig.on_limiter, "frame {i}");
+        }
     }
 }

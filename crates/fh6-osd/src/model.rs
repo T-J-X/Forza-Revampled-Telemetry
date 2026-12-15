@@ -692,12 +692,35 @@ pub fn set_theme_for_view(cfg: &mut AppConfig, view: View, theme: ClusterTheme) 
     cfg.set_theme(view.fit_view(), theme);
 }
 
-/// The theme `steps` along [`ClusterTheme::all`], wrapping.
+/// The theme `steps` along the shipped dashes ([`fh6_clusters::catalog::shipped`], in carousel
+/// order), wrapping: the carousel offers only dashes that have merged (TJX, 2026-12-09). A saved
+/// dash that has not shipped stays where it is at 0 steps, and a step from it lands on the
+/// first (or, backwards, the last) shipped dash. With nothing shipped the theme stays.
 #[must_use]
 pub fn theme_step(theme: ClusterTheme, steps: i32) -> ClusterTheme {
-    let all = ClusterTheme::all();
-    let i = all.iter().position(|t| *t == theme).unwrap_or(0) as i32;
-    all[(i + steps).rem_euclid(all.len() as i32) as usize]
+    let shipped = fh6_clusters::catalog::shipped();
+    let n = shipped.len() as i32;
+    if n == 0 {
+        return theme;
+    }
+    let at = match shipped.iter().position(|e| e.theme == theme) {
+        Some(i) => i as i32 + steps,
+        None if steps == 0 => return theme,
+        None if steps > 0 => steps - 1,
+        None => n + steps,
+    };
+    shipped[at.rem_euclid(n) as usize].theme
+}
+
+/// Where `theme` sits in the carousel: its place (1-based) among the shipped dashes, if it has
+/// shipped, and how many have.
+#[must_use]
+pub fn carousel_place(theme: ClusterTheme) -> (Option<usize>, usize) {
+    let shipped = fh6_clusters::catalog::shipped();
+    (
+        shipped.iter().position(|e| e.theme == theme).map(|i| i + 1),
+        shipped.len(),
+    )
 }
 
 /// The display name of a cluster: its catalog row's (`fh6_clusters::catalog`, the only copy).
@@ -1159,7 +1182,9 @@ mod tests {
         cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
         assert!(!has_row(&cfg, &edit), "no weather, no row");
 
-        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
+        // The carousel steps among the shipped dashes: step into AmgMbuxSuperscreen (the one dash
+        // with weather) from its neighbour.
+        cfg.cockpit_hud_style = theme_step(ClusterTheme::AmgMbuxSuperscreen, -1);
         let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
         assert!(e.rows, "the row list changes with the dash");
@@ -1244,9 +1269,16 @@ mod tests {
         cfg.cockpit_hud_style = ClusterTheme::BoschDdu;
         assert!(!has_row(&cfg, &edit), "no housing, no row");
 
-        // Gt7HoodPro (index 7) steps to AmgMbuxSuperscreen (index 8): the row appears.
-        cfg.cockpit_hud_style = ClusterTheme::Gt7HoodPro;
-        let e = adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
+        // A step from a shipped neighbour with no housing to AmgMbuxSuperscreen: the row appears.
+        let (from, dir) = [
+            (theme_step(ClusterTheme::AmgMbuxSuperscreen, -1), 1),
+            (theme_step(ClusterTheme::AmgMbuxSuperscreen, 1), -1),
+        ]
+        .into_iter()
+        .find(|(t, _)| !fh6_clusters::housing::has_housing(*t))
+        .expect("a neighbour of AmgMbuxSuperscreen in the carousel has no housing");
+        cfg.cockpit_hud_style = from;
+        let e = adjust(RowId::Cluster, dir, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.cockpit_hud_style, ClusterTheme::AmgMbuxSuperscreen);
         assert!(e.changed && e.rows, "the row list changes with the dash");
         assert!(has_row(&cfg, &edit));
@@ -1280,21 +1312,48 @@ mod tests {
         let mut edit = EditState::default();
         let mut fit = ConfigOnlyFit;
         cfg.cockpit_hud_style = ClusterTheme::LiquidGlass;
+        let next = theme_step(ClusterTheme::LiquidGlass, 1);
+        assert_ne!(next, ClusterTheme::LiquidGlass, "more than one dash has shipped");
         adjust(RowId::Cluster, 1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cfg.cockpit_hud_style, ClusterTheme::WindshieldHud);
+        assert_eq!(cfg.cockpit_hud_style, next);
         edit.view = View::Chase;
-        assert_eq!(
-            theme_for_view(&cfg, View::Chase),
-            ClusterTheme::WindshieldHud,
-            "chase follows cockpit"
-        );
+        assert_eq!(theme_for_view(&cfg, View::Chase), next, "chase follows cockpit");
         adjust(RowId::Cluster, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(theme_for_view(&cfg, View::Chase), ClusterTheme::LiquidGlass);
-        assert_eq!(theme_for_view(&cfg, View::Cockpit), ClusterTheme::WindshieldHud);
+        assert_eq!(theme_for_view(&cfg, View::Cockpit), next);
         // Every theme can be set and read back.
         for t in ClusterTheme::all() {
             set_theme_for_view(&mut cfg, View::Hood, *t);
             assert_eq!(theme_for_view(&cfg, View::Hood), *t);
+        }
+    }
+
+    #[test]
+    fn the_carousel_steps_through_the_shipped_dashes_only() {
+        let shipped = fh6_clusters::catalog::shipped();
+        assert!(shipped.len() >= 10, "the ten of 2026-12-09");
+        // A full lap forwards visits every shipped dash once, in carousel order, and comes back.
+        let first = shipped[0].theme;
+        let mut t = first;
+        for (i, e) in shipped.iter().enumerate() {
+            assert_eq!(t, e.theme);
+            assert_eq!(carousel_place(t), (Some(i + 1), shipped.len()));
+            t = theme_step(t, 1);
+        }
+        assert_eq!(t, first, "wraps");
+        assert_eq!(theme_step(first, -1), shipped[shipped.len() - 1].theme);
+        // A saved dash that has not shipped still loads: it stays at 0 steps and has no place,
+        // and a step from it lands on the first or the last shipped dash.
+        if let Some(unshipped) = ClusterTheme::all()
+            .iter()
+            .copied()
+            .find(|t| !fh6_clusters::catalog::is_shipped(*t))
+        {
+            assert_eq!(theme_step(unshipped, 0), unshipped);
+            assert_eq!(carousel_place(unshipped), (None, shipped.len()));
+            assert_eq!(theme_step(unshipped, 1), first);
+            assert_eq!(theme_step(unshipped, 2), theme_step(first, 1));
+            assert_eq!(theme_step(unshipped, -1), shipped[shipped.len() - 1].theme);
         }
     }
 
