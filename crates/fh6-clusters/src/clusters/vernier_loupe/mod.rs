@@ -164,7 +164,7 @@ const LIMITER_HOT: f32 = 0.85;
 const LOUPE_ENV: f32 = 0.5;
 /// The loupe's key: its elevation (degrees; the family's is 40) and its radiance against the
 /// family's, so its glint lands in the outer band, off the print, and stops short of white.
-const LOUPE_KEY_ELEVATION_DEG: f32 = 12.0;
+const LOUPE_KEY_ELEVATION_DEG: f32 = 4.0;
 const LOUPE_KEY_GAIN: f32 = 0.75;
 /// The loupe's dispersion against sapphire's: lateral colour under a pixel at the swell.
 const LOUPE_DISPERSION: f32 = 0.3;
@@ -1069,16 +1069,13 @@ impl VernierLoupe {
         let mid = tape - VERNIER_ZERO * TICK_RPM;
         p.detail_plane(g.plane_rect(), density, |p| {
             // The loupe's black core, in the plane the glass refracts: over a white bonnet the
-            // glass shows black behind the print, not the bonnet (OOP6, panel item 28).
-            p.glow(
-                &Shape::circle(c, (g.loupe_r - 6.0).max(1.0)),
-                roles.oled_black.with_alpha(CORE_ALPHA),
-                fh6_kit::Glow {
-                    sigma: 6.0,
-                    intensity: 1.0,
-                    fill_inside: true,
-                },
-            );
+            // glass shows black behind the print, not the bonnet (OOP6, panel item 28). On the
+            // hood only: the cockpit sits over the dark binnacle and the scrim, and a fill of the
+            // whole plane at `density` texels a pixel costs about 0.1 ms on the card (measured
+            // 2026-12-15), which the shift states cannot spare there.
+            if self.view == View::Hood {
+                p.fill(&Shape::circle(c, g.loupe_r), roles.oled_black.with_alpha(CORE_ALPHA));
+            }
             p.scoped(|p| {
                 p.clip(Rect::from_center_size(c, Vec2::splat(2.0 * field)), field);
                 // The tape: its line, then the shift lane and the learned band on it.
