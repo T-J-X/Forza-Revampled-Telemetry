@@ -161,6 +161,94 @@ impl RevState {
     pub fn animating(&self) -> bool {
         self.limiter
     }
+
+    /// The board's look for the ring, the red zone and the drum lip at this stage (board v3.1,
+    /// `gen41.mjs` lines 31 to 73), before [`RevState::level`] scales the light.
+    #[must_use]
+    pub fn look(&self) -> Look {
+        Look::of(self.stage())
+    }
+}
+
+/// Which of the board's three lights a part shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hue {
+    /// The printed ink, `#D9CDB4` (the build-up arc); the lip's unlit edge is [`LIP_DARK`].
+    Ink,
+    /// The shift's warm, `#FFE9C2`, steady.
+    Warm,
+    /// The limiter's red, `#FF2A1E`, the only light that strobes.
+    Red,
+}
+
+impl Hue {
+    /// The board's sRGB value.
+    #[must_use]
+    pub const fn rgb(self) -> u32 {
+        match self {
+            Self::Ink => 0x00D9_CDB4,
+            Self::Warm => 0x00FF_E9C2,
+            Self::Red => 0x00FF_2A1E,
+        }
+    }
+}
+
+/// The drum lip's unlit edge (board v3.1: `#3A3D42`, 1.5 px).
+pub const LIP_DARK: u32 = 0x003A_3D42;
+
+/// The board's strokes, colours and opacities for one stage, in board px.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Look {
+    /// The ring arc's light, `None` at rest.
+    pub ring: Option<Hue>,
+    /// The ring arc's stroke width: 5 in the build-up, 9 from the shift.
+    pub ring_width: f32,
+    /// The ring arc's opacity: 0.75 in the build-up ([`BUILD_LEVEL`]), 1 from the shift.
+    pub ring_opacity: f32,
+    /// The ring's glow (22 px at 0.18) from the shift on; none in the build-up.
+    pub glow: bool,
+    /// The red zone's opacity (live shift to live limiter): 0.35, full on the limiter.
+    pub zone_opacity: f32,
+    /// The drum lip's light, `None` for the unlit [`LIP_DARK`] edge.
+    pub lip: Option<Hue>,
+    /// The drum lip's stroke: 1.5 unlit, 4 lit.
+    pub lip_width: f32,
+    /// The red halo round the drum window (18 px at 0.2), on the limiter only.
+    pub lip_halo: bool,
+    /// The hub lamp's light (R0): warm from the shift on, never red, never strobing.
+    pub hub: Option<Hue>,
+}
+
+/// The red zone's opacity off the limiter.
+pub const ZONE_DIM: f32 = 0.35;
+
+impl Look {
+    /// The look of a stage.
+    #[must_use]
+    pub const fn of(stage: Stage) -> Self {
+        let lit = matches!(stage, Stage::Shift | Stage::Limiter);
+        let ring = match stage {
+            Stage::Rest => None,
+            Stage::Build => Some(Hue::Ink),
+            Stage::Shift => Some(Hue::Warm),
+            Stage::Limiter => Some(Hue::Red),
+        };
+        Self {
+            ring,
+            ring_width: if lit { 9.0 } else { 5.0 },
+            ring_opacity: if lit { 1.0 } else { BUILD_LEVEL },
+            glow: lit,
+            zone_opacity: if matches!(stage, Stage::Limiter) { 1.0 } else { ZONE_DIM },
+            lip: match stage {
+                Stage::Shift => Some(Hue::Warm),
+                Stage::Limiter => Some(Hue::Red),
+                Stage::Rest | Stage::Build => None,
+            },
+            lip_width: if lit { 4.0 } else { 1.5 },
+            lip_halo: matches!(stage, Stage::Limiter),
+            hub: if lit { Some(Hue::Warm) } else { None },
+        }
+    }
 }
 
 /// A latch that comes on at `on` and goes off below `on - hyst`.
@@ -349,6 +437,67 @@ mod tests {
             rev.update(&sig, &RevStages::default(), false, v);
             assert_eq!(rev.stage(), Stage::Rest);
             assert!(rev.level().is_finite());
+        }
+    }
+
+    #[test]
+    fn the_look_follows_board_v3_1_stage_by_stage() {
+        let rest = Look::of(Stage::Rest);
+        assert_eq!(
+            (rest.ring, rest.lip, rest.hub, rest.glow, rest.lip_halo),
+            (None, None, None, false, false)
+        );
+        assert_eq!(rest.zone_opacity, ZONE_DIM, "the red zone is printed dim at rest");
+        let build = Look::of(Stage::Build);
+        assert_eq!(
+            (build.ring, build.ring_width, build.ring_opacity),
+            (Some(Hue::Ink), 5.0, BUILD_LEVEL)
+        );
+        assert_eq!(
+            (build.lip, build.hub, build.glow),
+            (None, None, false),
+            "only the ring builds"
+        );
+        let shift = Look::of(Stage::Shift);
+        assert_eq!(
+            (shift.ring, shift.lip, shift.hub),
+            (Some(Hue::Warm), Some(Hue::Warm), Some(Hue::Warm))
+        );
+        assert_eq!(
+            (shift.ring_width, shift.lip_width, shift.glow, shift.lip_halo),
+            (9.0, 4.0, true, false)
+        );
+        assert_eq!(shift.zone_opacity, ZONE_DIM, "the zone lights only on the limiter");
+        let lim = Look::of(Stage::Limiter);
+        assert_eq!((lim.ring, lim.lip), (Some(Hue::Red), Some(Hue::Red)));
+        assert_eq!((lim.zone_opacity, lim.lip_halo), (1.0, true));
+        assert_eq!(lim.hub, Some(Hue::Warm), "R0: the hub lamp never turns red");
+        assert_eq!(
+            (Hue::Warm.rgb(), Hue::Red.rgb(), LIP_DARK),
+            (0xFF_E9C2, 0xFF_2A1E, 0x3A_3D42)
+        );
+    }
+
+    #[test]
+    fn the_hub_lamp_is_steady_while_the_ring_and_lip_strobe() {
+        let mut f = Feed::new(0.97);
+        let (mut lit, mut dark) = (0, 0);
+        for _ in 0..30 {
+            let rev = f.at(LIMITER);
+            assert_eq!(rev.look(), Look::of(Stage::Limiter));
+            assert_eq!(rev.hub_lamp(), 1.0, "R0: the hub lamp never strobes");
+            assert_eq!(rev.lip(), rev.level(), "the lip strobes with the ring");
+            if rev.level() == 1.0 {
+                lit += 1
+            } else {
+                dark += 1
+            }
+        }
+        assert!(lit > 0 && dark > 0, "the ring strobes on the limiter");
+        let shift = effective_shift_rpm(LIMITER, 0.97);
+        let mut f = Feed::new(0.97);
+        for _ in 0..30 {
+            assert_eq!(f.at(shift).level(), 1.0, "the shift is steady");
         }
     }
 }
