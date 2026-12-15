@@ -355,53 +355,44 @@ pub fn plates_over(
         ..config(100, 0.0, 1.0)
     };
     use scrim::PlateLook;
-    // TJX, 2026-12-15: "frosted darkest 73%", the bolts anodised per dash, seen zoomed out with
-    // the dash in the steering-wheel delete.
-    let frosted = |pct| AppConfig {
-        oem_dash_opaque_pct: pct,
+    // TJX, 2026-12-15: the frosted plate in the darkest look, tucked under the binnacle lip, every
+    // dash in the steering-wheel delete at mixed heights, framed without Forza's own HUD.
+    const HEIGHTS: [f32; 4] = [0.0, 90.0, 170.0, 40.0];
+    const VIEW: (u32, u32, u32, u32) = (600, 650, 2640, 1485);
+    let frosted = |height| AppConfig {
+        cockpit_height_offset_px: height,
         ..plate(ScrimStyle::CarbonFrosted, 82, 24.0)
     };
-    let darkest = PlateLook::DARKEST;
-    let variants: Vec<(&str, AppConfig, Option<ClusterTheme>, PlateLook, bool)> = vec![
-        ("00_stock", config(0, 0.0, 1.0), None, darkest, false),
-        ("01_frosted_darkest_73", frosted(73), None, darkest, false),
-        ("02_frosted_darkest_100", frosted(100), None, darkest, false),
-        (
-            "03_frosted_darkest_73_LiquidGlass",
-            frosted(73),
-            Some(ClusterTheme::LiquidGlass),
-            darkest,
-            false,
-        ),
-        (
-            "04_frosted_darkest_73_LiquidGlass_anodised",
-            frosted(73),
-            Some(ClusterTheme::LiquidGlass),
-            darkest,
-            true,
-        ),
-        (
-            "05_frosted_darkest_73_PorscheAnalog_anodised",
-            frosted(73),
-            Some(ClusterTheme::PorscheAnalog),
-            darkest,
-            true,
-        ),
-    ];
     let dir = out.join("Scrim/plate");
-    fs::create_dir_all(&dir)?;
+    let dashes = dir.join("dashes");
+    fs::create_dir_all(&dashes)?;
     let mut written = Vec::new();
-    for (name, cfg, cluster, look, anodise) in variants {
-        ctx.look = look;
-        ctx.anodise = anodise;
-        let img = ctx.frame(&cfg, cluster, 30)?;
+    let mut shoot = |ctx: &mut Ctx<'_>, file: &Path, cfg: &AppConfig, cluster: Option<ClusterTheme>| -> Result<()> {
+        let img = ctx.frame(cfg, cluster, 30)?;
         let shown = super::osd::over_image(&img, &bg);
-        let full = dir.join(format!("{name}.png"));
-        shown.save_png(&full)?;
-        shown
+        let (x, y, w, h) = VIEW;
+        shown.crop(x, y, w, h).downsample(2).save_png(file)?;
+        written.push(file.display().to_string());
+        Ok(())
+    };
+    ctx.look = PlateLook::DEFAULT;
+    shoot(&mut ctx, &dir.join("00_stock.png"), &config(0, 0.0, 1.0), None)?;
+    shoot(&mut ctx, &dir.join("01_plate.png"), &frosted(0.0), None)?;
+    {
+        let cfg = frosted(0.0);
+        let img = ctx.frame(&cfg, None, 0)?;
+        super::osd::over_image(&img, &bg)
             .crop(1380, 1180, 1080, 640)
-            .save_png(&dir.join(format!("{name}_crop.png")))?;
-        written.push(full.display().to_string());
+            .save_png(&dir.join("01_plate_crop.png"))?;
+    }
+    // The shipped dashes only (the rest still draw the under-construction scaffold).
+    let built = fh6_clusters::registry::REGISTRY
+        .iter()
+        .filter(|e| fh6_clusters::catalog::is_shipped(e.theme));
+    for (i, entry) in built.enumerate() {
+        let h = HEIGHTS[i % HEIGHTS.len()];
+        let file = dashes.join(format!("{:02}_{:?}_h{:+.0}.png", i + 1, entry.theme, h));
+        shoot(&mut ctx, &file, &frosted(h), Some(entry.theme))?;
     }
     super::osd::clear_backing(ctx.kit);
     drop(world);

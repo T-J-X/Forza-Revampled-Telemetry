@@ -26,6 +26,19 @@ pub const DEFAULT_RADIUS: f32 = 36.0;
 pub const DEFAULT_MARGIN: f32 = 24.0;
 /// Largest margin the config accepts.
 pub const MARGIN_MAX: f32 = 120.0;
+/// The reference binnacle's hood lip over the dials, for the default plate's top edge: an arch
+/// rising 25 px over the plate's width, so the plate tucks under the lip as on the Scrim v3
+/// clean-pass board (measured on that board's GT-R composite, ±8 px; before the margin).
+pub const DEFAULT_LIP: GaugeShape = GaugeShape::Arch {
+    cx: 1930.0,
+    cy: 2455.5,
+    r: 1030.5,
+    w: 16.0,
+    a: 0.2052,
+};
+/// The default plate's body below the lip (before the margin): x 1672–2188 and y 1415–1620 once
+/// the margin is added, as on the board.
+pub const DEFAULT_BODY: (f32, f32, f32, f32) = (1696.0, 1439.0, 2164.0, 1596.0);
 
 /// The 4K reference screen (3840 x 2160) mapped onto a `target` of any size: uniform by height
 /// (`k` target px per reference px), with the reference centre line on the target's centre line
@@ -72,6 +85,25 @@ pub enum GaugeShape {
         #[serde(rename = "R")]
         r: f32,
     },
+    /// A hood lip: a band along the top of a circle, centred on 12 o'clock (a binnacle's arched
+    /// top edge).
+    Arch {
+        /// Centre x of the circle.
+        #[serde(rename = "Cx")]
+        cx: f32,
+        /// Centre y of the circle (below the arch).
+        #[serde(rename = "Cy")]
+        cy: f32,
+        /// Radius of the band's centre line.
+        #[serde(rename = "R")]
+        r: f32,
+        /// Half the band's width.
+        #[serde(rename = "W")]
+        w: f32,
+        /// Half the arch's angle either side of 12 o'clock (radians, under a quarter turn).
+        #[serde(rename = "A")]
+        a: f32,
+    },
 }
 
 impl GaugeShape {
@@ -92,6 +124,13 @@ impl GaugeShape {
             Self::RoundRect { x0, y0, x1, y1, r } => {
                 [x0, y0, x1, y1, r].iter().all(|v| v.is_finite()) && x1 > x0 && y1 > y0 && r >= 0.0
             }
+            Self::Arch { cx, cy, r, w, a } => {
+                [cx, cy, r, w, a].iter().all(|v| v.is_finite())
+                    && r > 0.0
+                    && w > 0.0
+                    && a > 0.0
+                    && a < std::f32::consts::FRAC_PI_2
+            }
         }
     }
 
@@ -101,6 +140,10 @@ impl GaugeShape {
         match *self {
             Self::Circle { cx, cy, r } => (cx - r, cy - r, cx + r, cy + r),
             Self::RoundRect { x0, y0, x1, y1, .. } => (x0, y0, x1, y1),
+            Self::Arch { cx, cy, r, w, a } => {
+                let half = r * a.sin() + w;
+                (cx - half, cy - r - w, cx + half, cy - r * a.cos() + w)
+            }
         }
     }
 
@@ -119,6 +162,13 @@ impl GaugeShape {
                 let hh = (0.5 * (y1 - y0) + m).max(0.5);
                 Self::round_rect(cx - hw, cy - hh, cx + hw, cy + hh, (r + m).max(0.0))
             }
+            Self::Arch { cx, cy, r, w, a } => Self::Arch {
+                cx,
+                cy,
+                r,
+                w: (w + m).max(0.5),
+                a,
+            },
         }
     }
 
@@ -135,6 +185,16 @@ impl GaugeShape {
                 r: r * 0.5 * (sx + sy),
             },
             Self::RoundRect { x0, y0, x1, y1, r } => Self::round_rect(tx(x0), ty(y0), tx(x1), ty(y1), r * sx.min(sy)),
+            Self::Arch { cx, cy, r, w, a } => {
+                let s = 0.5 * (sx + sy);
+                Self::Arch {
+                    cx: tx(cx),
+                    cy: ty(cy),
+                    r: r * s,
+                    w: w * s,
+                    a,
+                }
+            }
         }
     }
 
@@ -149,6 +209,18 @@ impl GaugeShape {
                 let qy = (y - cy).abs() - (0.5 * (y1 - y0) - r);
                 let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
                 outside + qx.max(qy).min(0.0) - r
+            }
+            Self::Arch { cx, cy, r, w, a } => {
+                let (dx, dy) = (x - cx, y - cy);
+                // The angle from 12 o'clock, clockwise (y grows down).
+                let t = dx.atan2(-dy);
+                if t.abs() <= a {
+                    ((dx * dx + dy * dy).sqrt() - r).abs() - w
+                } else {
+                    let ex = cx + r * a.sin() * t.signum();
+                    let ey = cy - r * a.cos();
+                    ((x - ex).powi(2) + (y - ey).powi(2)).sqrt() - w
+                }
             }
         }
     }
@@ -197,11 +269,12 @@ impl Stencil {
         s
     }
 
-    /// The plate an unlearned car gets: one rounded rectangle over the reference dial cavity.
+    /// The plate an unlearned car gets: over the reference dial cavity, its top edge arched to
+    /// tuck under the binnacle's lip ([`DEFAULT_BODY`] and [`DEFAULT_LIP`]).
     #[must_use]
     pub fn default_plate() -> Self {
-        let (x0, y0, x1, y1) = DEFAULT_DIALS;
-        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, DEFAULT_RADIUS)])
+        let (x0, y0, x1, y1) = DEFAULT_BODY;
+        Self::from_shapes(&[GaugeShape::round_rect(x0, y0, x1, y1, 4.0), DEFAULT_LIP])
     }
 
     /// Adds a shape; false when the stencil is full or the shape is invalid.
@@ -373,13 +446,45 @@ mod tests {
 
     #[test]
     fn nudge_moves_and_scales_about_the_centre() {
-        let s = Stencil::default_plate().nudged((1.1, 1.0), (10.0, -5.0));
+        let plain = Stencil::from_shapes(&[GaugeShape::round_rect(1700.0, 1400.0, 2150.0, 1590.0, 30.0)]);
+        let s = plain.nudged((1.1, 1.0), (10.0, -5.0));
         let (x0, y0, x1, y1) = s.bounds().unwrap();
-        let w0 = DEFAULT_DIALS.2 - DEFAULT_DIALS.0;
-        assert!(((x1 - x0) - w0 * 1.1).abs() < 0.01);
-        assert!((y0 - (DEFAULT_DIALS.1 - 5.0)).abs() < 0.01);
-        assert!((0.5 * (x0 + x1) - (0.5 * (DEFAULT_DIALS.0 + DEFAULT_DIALS.2) + 10.0)).abs() < 0.01);
+        assert!(((x1 - x0) - 450.0 * 1.1).abs() < 0.01);
+        assert!((y0 - 1395.0).abs() < 0.01);
+        assert!((0.5 * (x0 + x1) - 1935.0).abs() < 0.01);
         let _ = y1;
+    }
+
+    #[test]
+    fn the_default_plate_tucks_under_the_lip_as_on_the_board() {
+        // The board's plate: x 1672–2188, top 1385 at the middle and about 1410 at the corners,
+        // bottom 1620 (±8 px).
+        let p = Stencil::default_plate().grown(DEFAULT_MARGIN);
+        let (x0, y0, x1, y1) = p.bounds().unwrap();
+        assert!((x0 - 1672.0).abs() < 8.0 && (x1 - 2188.0).abs() < 8.0, "{x0} {x1}");
+        assert!((y0 - 1385.0).abs() < 2.0, "top {y0}");
+        assert!((y1 - 1620.0).abs() < 2.0, "bottom {y1}");
+        // Arched: the top is lower near the sides than in the middle.
+        let top_at = |x: f32| (1300..1500).map(|y| y as f32).find(|&y| p.distance(x, y) <= 0.0);
+        let (mid, side) = (top_at(1930.0).unwrap(), top_at(1720.0).unwrap());
+        assert!(side - mid > 12.0, "arch: middle {mid}, side {side}");
+    }
+
+    #[test]
+    fn an_arch_has_a_signed_distance_and_round_trips() {
+        let a = DEFAULT_LIP;
+        assert!(a.is_valid());
+        let (x0, y0, x1, y1) = a.bounds();
+        assert!(
+            a.distance(1930.0, 0.5 * (y0 + (y0 + 2.0 * 16.0))) < 0.0,
+            "inside the band"
+        );
+        assert!(a.distance(1930.0, y0 - 10.0) > 9.0, "above the lip");
+        assert!(a.distance(x1 + 5.0, y1) > 0.0 && a.distance(x0 - 5.0, y1) > 0.0);
+        let json = serde_json::to_string(&Stencil::from_shapes(&[a])).unwrap();
+        assert!(json.contains("\"Kind\":\"Arch\""), "{json}");
+        let back: Stencil = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.shapes(), &[a]);
     }
 
     #[test]

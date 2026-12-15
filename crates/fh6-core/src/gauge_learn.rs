@@ -1197,7 +1197,7 @@ mod tests {
             .iter()
             .filter_map(|s| match *s {
                 GaugeShape::Circle { cx, cy, r } => Some((cx, cy, r)),
-                GaugeShape::RoundRect { .. } => None,
+                _ => None,
             })
             .collect()
     }

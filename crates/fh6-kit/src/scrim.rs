@@ -149,6 +149,21 @@ pub fn draw_scrim_with(p: &mut Painter<'_>, fit: &ScrimFit, look: PlateLook) {
 /// How far apart two dials may sit and still share one plate: the smooth-union blend length
 /// (4K reference px). A 911's five dials or a tach beside a screen become one plate.
 pub const PLATE_FUSE: f32 = 56.0;
+/// The blend where a hood lip meets the plate's body: small, because the smooth union swells an
+/// edge by up to `ln 2` times the blend where two pieces meet (56 px would flare the plate's top
+/// by 39 px past the board).
+pub const LIP_FUSE: f32 = 12.0;
+
+/// The blend a stencil's pieces are joined with: [`LIP_FUSE`] for a plate with a hood lip,
+/// [`PLATE_FUSE`] for separate dials.
+#[must_use]
+pub fn plate_fuse(stencil: &Stencil) -> f32 {
+    if stencil.shapes().iter().any(|s| matches!(s, GaugeShape::Arch { .. })) {
+        LIP_FUSE
+    } else {
+        PLATE_FUSE
+    }
+}
 /// The dark shadow gap around the plate, under the cowl lip (Scrim v3 clean pass: 4 px).
 pub const PLATE_GAP: f32 = 4.0;
 /// The machined edge: one light line just inside the outline (clean pass: 2.5 px).
@@ -205,6 +220,9 @@ pub fn plate_pieces(stencil: &Stencil) -> ([Piece; MAX_SHAPES], usize) {
             GaugeShape::RoundRect { x0, y0, x1, y1, r } => {
                 Piece::round_rect(Rect::from_points(vec2(x0, y0), vec2(x1, y1)), r)
             }
+            GaugeShape::Arch { cx, cy, r, w, a } => {
+                Piece::arc(vec2(cx, cy), r, 2.0 * w, -std::f32::consts::FRAC_PI_2 - a, 2.0 * a)
+            }
         };
         n += 1;
     }
@@ -214,7 +232,7 @@ pub fn plate_pieces(stencil: &Stencil) -> ([Piece; MAX_SHAPES], usize) {
 /// The four Dzus fasteners: one in each corner of the plate, found by walking from each corner of
 /// the plate's bounds towards its centre until the fastener sits [`FASTENER_INSET`] inside.
 #[must_use]
-pub fn fastener_centres(pieces: &[Piece]) -> Option<[Vec2; 4]> {
+pub fn fastener_centres(pieces: &[Piece], smooth: f32) -> Option<[Vec2; 4]> {
     let (mut lo, mut hi) = (
         vec2(f32::INFINITY, f32::INFINITY),
         vec2(f32::NEG_INFINITY, f32::NEG_INFINITY),
@@ -234,7 +252,7 @@ pub fn fastener_centres(pieces: &[Piece]) -> Option<[Vec2; 4]> {
         for i in 0..=64 {
             let t = i as f32 / 64.0;
             let q = c + (centre - c) * t;
-            if blob_distance(pieces, PLATE_FUSE, q) <= need {
+            if blob_distance(pieces, smooth, q) <= need {
                 return q;
             }
         }
@@ -264,10 +282,8 @@ fn draw_plate(
         return;
     }
     let o = fit.opacity.clamp(0.0, 1.0);
-    let shape = Shape::Blob {
-        pieces,
-        smooth: PLATE_FUSE,
-    };
+    let smooth = plate_fuse(&fit.stencil);
+    let shape = Shape::Blob { pieces, smooth };
     let Some((lo, hi)) = blob_bounds(pieces) else { return };
     p.scoped(|p| {
         p.transform(&reference_to_local(fit));
@@ -295,7 +311,7 @@ fn draw_plate(
             .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
             .stop(1.0, Color::linear(e * 0.12, e * 0.12, e * 0.12, o));
         p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE));
-        if let (Some(dzus), Some(centres)) = (dzus, fastener_centres(pieces)) {
+        if let (Some(dzus), Some(centres)) = (dzus, fastener_centres(pieces, smooth)) {
             let size = vec2(FASTENER, FASTENER);
             // Anodising tints the metal (a multiply: it never brightens the capped fastener).
             let tint = look
@@ -526,10 +542,18 @@ mod tests {
     fn the_fasteners_sit_inside_the_plate() {
         let fit = carbon();
         let (pieces, n) = plate_pieces(&fit.stencil);
-        let centres = fastener_centres(&pieces[..n]).unwrap();
+        let smooth = plate_fuse(&fit.stencil);
+        assert_eq!(smooth, LIP_FUSE, "the default plate has a hood lip");
+        let centres = fastener_centres(&pieces[..n], smooth).unwrap();
         for c in centres {
-            let d = blob_distance(&pieces[..n], PLATE_FUSE, c);
+            let d = blob_distance(&pieces[..n], smooth, c);
             assert!(d <= -(FASTENER * 0.5), "fastener at {c:?} is {d} from the edge");
+        }
+        // The lip does not flare the plate's top past the board's plate (x 1672–2188, ±8 px).
+        for x in [1655.0, 2205.0] {
+            for y in [1395.0, 1420.0, 1500.0] {
+                assert!(blob_distance(&pieces[..n], smooth, vec2(x, y)) > 0.0, "({x}, {y})");
+            }
         }
         // Two dials far apart still get four fasteners on the plate.
         let two = Stencil::from_shapes(&[
@@ -545,7 +569,8 @@ mod tests {
             },
         ]);
         let (pieces, n) = plate_pieces(&two);
-        for c in fastener_centres(&pieces[..n]).unwrap() {
+        assert_eq!(plate_fuse(&two), PLATE_FUSE);
+        for c in fastener_centres(&pieces[..n], PLATE_FUSE).unwrap() {
             assert!(blob_distance(&pieces[..n], PLATE_FUSE, c) < 0.0, "{c:?}");
         }
     }
