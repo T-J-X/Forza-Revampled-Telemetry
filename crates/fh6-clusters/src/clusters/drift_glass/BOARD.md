@@ -13,7 +13,7 @@ All coordinates are 4K px on a 3840×2160 board. The cockpit anchor is (1920, 18
 
 ## Boards (v7)
 
-v7 changes two things from v6 and nothing else: the gear is the largest numeral after the angle (Saira Condensed 800 at 140 in a roundel of radius 74, up from 120 in 64), and the speed drops from 200 to 110. The angle and the car lead, as TJX asked (RESEARCH.md §16.5).
+v7 passed R0 at Orchestrator · Motorsport on 2026-12-15, with five items carried into code (`TASK.md`). v7 changes two things from v6 and nothing else: the gear is the largest numeral after the angle (Saira Condensed 800 at 140 in a roundel of radius 74, up from 120 in 64), and the speed drops from 200 to 110. The angle and the car lead, as TJX asked (RESEARCH.md §16.5).
 
 | Board | ID | View |
 |---|---|---|

@@ -79,7 +79,19 @@ Merge `origin/main` into the branch, run the gates on that head, post the `READY
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
 
-## Where this thread is (2026-12-09, after the Project Lead RESUME)
+## Where this thread is (2026-12-15, v7 board passed R0; board-only)
+
+- v7 board passed R0 at Orchestrator · Motorsport on 2026-12-15 (log: `D:\FH6\orchestrators\orch-motorsport\reviews\drift_glass.md`). Rank order: the gear (98/70/75 px) is over the speed (75/62/57 px) in cockpit, hood and chase, with the angle leading by TJX's words (`RESEARCH.md` §16.5). Views: hood 01–04 and the chase composite are drawn (`BOARD.md`, "Boards (v7)").
+- The Project Lead holds this chat to board-only (2026-12-15): the week's cap is six chats writing code, and this is the seventh. No dash code, no cargo builds and no 3070 jobs until TJX answers on the board (queue row 11). The v7 sheets went to the Project Lead for TJX.
+- Carried into code; Orchestrator · Motorsport re-checks each by name at R1–R12:
+  1. Chase rev edge: keep the edge strokes unscaled in the chase view and reach at least 4.5:1 at the glance (R5).
+  2. Hood daylight (scrim 0): give the hood view the chase view's D0 backing and the black keylines on figures of 40 px and up; render hood 04 over a light bonnet (`#B9BDC2`) for R2.
+  3. The hood boards have no 03a or 03b: prove build-up and the steady shift in the hood sequence (RL4, RL11) at R5.
+  4. The default chase anchor (1920, 1900) covers the game car's rear: choose a default that clears it in FH6's chase cam, or document why not (R3).
+  5. The RL13 flash audit on the slanted edge strobe decides at R5.
+- Next, once TJX answers: stage 4 of `efficiency\PIPELINE.md`, where the Blender hero car (and any plate) passes Tools · Asset check and Lead · Design's 1:1 look before any dash code. Then the code rebuild on the existing drift maths (layout for the three views, the kerb map from the rumble flags and world position, the chase view in preview-export), tests, `dash_gates`, a fresh render, `READY FOR GATE` with the render folder to Orchestrator · Motorsport, the panel, and the merge by rule 16.
+- Steps 1 to 11 above describe the v3 build; they are redone for v7 from stage 4 onwards.
+## Before (2026-12-09, after the Project Lead RESUME)
 
 - TJX restarted the design in this thread ("All of it, start over"); v3 (the slab) and the v4 arc sketch are rejected. On the restart: "im switching you to fable because you are so close".
 - v6 board done: six states on the Penpot page `07 · DriftGlass` (IDs, parts and measurements in `BOARD.md`; research in `RESEARCH.md` §16). The drifting top-down car is the hero, frameless; the drift lines' edges are the rev light (rest, build-up, steady shift, limiter); the gear is a roof roundel; the learned kerb shows as a kerb strip with the rear-corner gap.
