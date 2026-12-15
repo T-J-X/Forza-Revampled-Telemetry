@@ -71,7 +71,7 @@ use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, contact_image_radius, normal_reflectance, Profile};
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, ImageId, LayerOptions, Layout, Logo,
+    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, LayerOptions, Layout, Logo,
     OpticalGlass, Painter, Palette, Piece, Rect, Refraction, RingLight, Shape, Signals, Spring, TextStyle, Tokens,
     Tween, VAlign, Vec2, View,
 };
@@ -181,6 +181,12 @@ const EXPOSURE_S: f32 = 1.0 / 60.0;
 const SMEAR_MIN_PX: f32 = 1.5;
 /// The lap of light round the ring after an upshift (s).
 const GLINT_S: f32 = 0.42;
+/// The gear echo's ramp (s): short enough that `LimiterCue` steps on the threshold frame and off on
+/// the frame of the change (a discrete cue, DGM4; panel item 14).
+const ECHO_RAMP_S: f32 = 1e-3;
+/// The lap's comet: its length (degrees) at the start; it shortens to nothing over the lap, at full
+/// ink all the way, so it never reads as a grey band (panel item 12).
+const LAP_TAIL_DEG: f32 = 70.0;
 /// The tyre-slip steps for the G-lens rim (`MODEL`: the field's scale is read at check C).
 /// Combined slip past 1 means the tyre has let go; body slip is the fallback (degrees).
 const SLIP_STEPS: [f32; 2] = [1.0, 1.6];
@@ -386,17 +392,27 @@ fn vernier_line(rpm: f32) -> u32 {
     (reading_value(rpm) / 10 % 10) as u32
 }
 
-/// The rpm the loupe reads: the packet's rpm, held still while the shared limiter latch
-/// (`Signals::on_limiter`) holds, at the highest sample since the latch came on, clamped to the
-/// scale. The engine bounces on the limiter (8,690 / 8,640 in the review sequence, and a bounce
-/// wider than any fixed band in the held review sequence): a hold that let go on a fall stepped
-/// every frame, and the loupe's reading, tape and vernier flashed at 30 Hz. The latch has its own
-/// hysteresis, so the reading stands still through the whole limiter and shows a sample.
-fn held_rpm(held: f32, raw: f32, max_rpm: f32, on_limiter: bool) -> f32 {
+/// The rpm the loupe reads: the packet's rpm, held still at the highest sample while `hold` is
+/// true, clamped to the scale. The caller holds while the steady shift lamp is lit or the shared
+/// limiter latch (`Signals::on_limiter`) holds. The engine bounces there (8,690 / 8,640 on the
+/// limiter and 8,470 / 8,530 through the held shift in the review sequences): a hold that let go
+/// on a fall stepped every frame, and the loupe's reading, tape and vernier flashed at 30 Hz
+/// (panel item 18). The lamp and the latch have their own hysteresis, so the reading stands
+/// still through both, still follows a rising pull, and always shows a sample.
+fn held_rpm(held: f32, raw: f32, max_rpm: f32, hold: bool) -> f32 {
     let max = max_rpm.max(1.0);
     let raw = if raw.is_finite() { raw } else { held };
-    let v = if on_limiter { raw.max(held) } else { raw };
+    let v = if hold { raw.max(held) } else { raw };
     v.clamp(0.0, max)
+}
+
+/// The upshift's lap at `k` (0..1) of its run round a ring of `sweep` radians: the comet's head
+/// (radians from the ring's start) and its length, which shrinks from `tail` to nothing and never
+/// reaches back past the ring's start.
+fn lap_span(k: f32, sweep: f32, tail: f32) -> (f32, f32) {
+    let k = fh6_kit::math::finite_or(k, 1.0).clamp(0.0, 1.0);
+    let head = sweep * k;
+    (head, (tail * (1.0 - k)).min(head).max(0.0))
 }
 
 /// Moves the tape to `target` rpm: on the data in a pull (no lag, no overshoot); on a fall of
@@ -763,10 +779,24 @@ impl Cluster for VernierLoupe {
         self.sig = sig;
         self.palette = *input.palette;
         self.calm = input.reduced_flash;
+        // The rev limiter: the shared split (steady lamp from the shift rpm, released
+        // `revStages.hysteresisRpm` under it; only the limiter latch strobes). Updated first, so
+        // the reading's hold below follows this frame's lamp.
+        let t = if input.t.is_finite() { input.t } else { 0.0 };
+        self.lights.update_split(
+            &sig,
+            sig.on_limiter,
+            input.tokens.rev_stages.hysteresis_rpm,
+            &self.palette,
+            t,
+            dt,
+            input.reduced_flash,
+        );
+        let hold = sig.on_limiter || self.lights.over_shift();
         self.held_rpm = if self.fresh && sig.rpm.is_finite() {
             sig.rpm.clamp(0.0, sig.max_rpm.max(1.0))
         } else {
-            held_rpm(self.held_rpm, sig.rpm, sig.max_rpm, sig.on_limiter)
+            held_rpm(self.held_rpm, sig.rpm, sig.max_rpm, hold)
         };
         let target = self.held_rpm;
         if input.view != self.view {
@@ -784,20 +814,6 @@ impl Cluster for VernierLoupe {
         }
 
         step_carriage(&mut self.carriage, &mut self.whipping, target, dt);
-        // The rev limiter: the shared split (steady lamp from the shift rpm, released
-        // `revStages.hysteresisRpm` under it; only the limiter latch strobes).
-        let t = if input.t.is_finite() { input.t } else { 0.0 };
-        self.lights.update_split(
-            &sig,
-            sig.on_limiter,
-            input.tokens.rev_stages.hysteresis_rpm,
-            &self.palette,
-            t,
-            dt,
-            input.reduced_flash,
-        );
-        // The gear's echo of the lamp follows the steady shift state.
-        self.cue.update(self.lights.over_shift(), 0.25, dt);
         let snap = self.fresh;
         if self.fresh {
             self.gear.snap(sig.gear);
@@ -805,8 +821,15 @@ impl Cluster for VernierLoupe {
             self.whipping = false;
             self.fresh = false;
         }
+        let before = self.gear.gear();
         self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
-        if self.gear.since_change() == 0.0 && self.gear.was_upshift() && !self.calm {
+        let changed = self.gear.since_change() == 0.0;
+        // The gear's echo of the lamp is a discrete cue (DGM4): on with the steady lamp on its
+        // threshold frame, off on the frame the gear changes, never ramped (panel item 14).
+        self.cue.update(self.lights.over_shift() && !changed, ECHO_RAMP_S, dt);
+        // The lap of light marks a shift up the box, from a forward gear only (N to 3 is not a
+        // shift: panel item 12).
+        if changed && self.gear.was_upshift() && matches!(before, Gear::Forward(_)) && !self.calm {
             self.glint.restart();
         }
         self.glint.update(dt);
@@ -907,9 +930,10 @@ impl Cluster for VernierLoupe {
         self.draw_cores(p, g, &pal);
         self.draw_ring(p, g, &pal);
         self.draw_glass(p, g, true);
-        self.draw_rim_lights(p, g, &pal);
         self.draw_gear_and_speed(p, g, &pal);
         self.draw_lattice(p, g, &pal);
+        // The slip ring after the lattice, so no dot is drawn over it (panel item 27).
+        self.draw_rim_lights(p, g, &pal);
         self.draw_glass(p, g, false);
         self.draw_logo(p, g, &pal);
     }
@@ -1122,20 +1146,25 @@ impl VernierLoupe {
         };
         arc(p, 0.0, 1.0, 2.0, dim_to(pal.roles.ink, SCALE_LUMA));
         let shift = fh6_kit::math::finite_or(self.sig.shift_rpm, 0.0);
-        if let Some((from, to)) = red_zone(shift, max) {
+        // The printed red zone shows only while the lamp is off: under the lamp it is covered,
+        // and in the strobe's off phase it would flash red at 10 Hz (panel item 16).
+        if let Some((from, to)) = red_zone(shift, max).filter(|_| !self.lights.over_shift()) {
             arc(p, from, to, 2.0, dim_to(pal.roles.warning, SCALE_LUMA));
         }
         if self.lights.over_shift() {
-            if let Some(lamp) = self.lights.color_of(0, pal) {
+            if let Some(faded) = self.lights.color_of(0, pal) {
+                // The shared lights carry the reduced-flash breath as alpha; on the OLED the
+                // breath dims the light, never the coverage (OOP1, panel item 22).
+                let breath = faded.a / pal.shift_lamp().a.max(1e-6);
+                let lamp = pal.shift_lamp().intensity(breath);
                 if self.lights.strobing() {
                     // The limiter steps up from the steady shift: the lit phase is a wider ring
                     // with a white-hot core, so a still of the limiter never reads as the shift
-                    // (Lead · Design's R0, RL4 / RL12). `lamp` carries the breath's fade in
-                    // reduced-flash mode; the core takes the same fade.
+                    // (Lead · Design's R0, RL4 / RL12). The core takes the same breath.
                     let hot = pal
                         .shift_lamp()
                         .lerp(pal.roles.ink.with_alpha(1.0), LIMITER_HOT)
-                        .fade(lamp.a);
+                        .intensity(breath);
                     arc(p, 0.0, 1.0, g.ring_w * LIMITER_WIDEN, lamp);
                     arc(p, 0.0, 1.0, g.ring_w * 0.5, hot);
                 } else {
@@ -1161,12 +1190,15 @@ impl VernierLoupe {
             }
         }
         if self.glint.running() {
+            // A comet at full ink that shortens as it runs, kept on the ring's own arc.
             let k = self.glint.progress();
-            let tail = deg(70.0);
-            p.fill(
-                &Shape::arc(g.loupe, r, g.ring_w * 0.5, start + sweep * k - tail, tail, Cap::Round),
-                pal.roles.ink.intensity((1.0 - k) * shown),
-            );
+            let (head, tail) = lap_span(k, sweep, deg(LAP_TAIL_DEG));
+            if tail * r >= 1.0 {
+                p.fill(
+                    &Shape::arc(g.loupe, r, g.ring_w * 0.5, start + head - tail, tail, Cap::Round),
+                    pal.roles.ink.intensity(shown),
+                );
+            }
         }
     }
 
@@ -1193,12 +1225,24 @@ impl VernierLoupe {
         let two = self.gear.gear().label().len() > 1;
         let cap = if two { g.gear_cap * 0.72 } else { g.gear_cap };
         let heat = self.cue.level();
+        // While the new gear slides in, it is kept on the prism's flat top: the slide must not
+        // cross the lower facet (panel item 23). At rest it sits clear of the facets anyway
+        // (`the_gear_sits_on_the_prism_flat_top`), so no clip edge is ever drawn there.
+        let entering = self.gear.entry().0.abs() > 0.05;
+        if entering {
+            p.save();
+            p.clip(g.prism_rect().inset(PRISM_FACET * g.gear_r), 0.0);
+        }
         self.gear.draw(p, g.gear, self.faces.gear, cap, pal);
+        if entering {
+            p.restore();
+        }
         // The rev limiter's cue ends at the gear (RL20): from the shift rpm the glyph takes a
         // soft echo of the shift lamp (with the HeroGear limiter pulse on the limiter). On the
         // hood a bloom would reach past the envelope's margin, so there the echo is the tint alone.
         if heat > 0.01 {
-            let c = self.gear.pulsed(pal.shift_lamp()).fade(0.35 * heat);
+            // `draw_with` applies the limiter pulse itself, once (panel item 13).
+            let c = pal.shift_lamp().fade(0.35 * heat);
             if self.view == View::Hood {
                 self.gear.draw_with(p, g.gear, self.faces.gear, cap, c);
             } else {

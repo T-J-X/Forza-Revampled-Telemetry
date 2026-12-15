@@ -427,6 +427,8 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
     use crate::review::{sequence_frame, LIMITER_RPM, SEQUENCE_DT, SEQUENCE_FRAMES};
     let t = Tokens::default();
     let config = fh6_core::AppConfig::default();
+    let palette = Palette::family(&t, "liquidGlass");
+    let mut lights = ShiftLights::new(2);
     let mut smoother = fh6_kit::SignalSmoother::new();
     let mut carriage = Spring::new(t.springs.ribbon, 0.0);
     let mut whipping = false;
@@ -435,10 +437,14 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
     let mut limiter = Vec::new();
     for i in 0..SEQUENCE_FRAMES {
         let sig = smoother.update(&sequence_frame(i), &config, &t, SEQUENCE_DT);
+        let at = i as f32 * SEQUENCE_DT;
+        let hr = t.rev_stages.hysteresis_rpm;
+        lights.update_split(&sig, sig.on_limiter, hr, &palette, at, SEQUENCE_DT, false);
+        let hold = sig.on_limiter || lights.over_shift();
         held = if i == 0 {
             sig.rpm.clamp(0.0, sig.max_rpm)
         } else {
-            held_rpm(held, sig.rpm, sig.max_rpm, sig.on_limiter)
+            held_rpm(held, sig.rpm, sig.max_rpm, hold)
         };
         step_carriage(&mut carriage, &mut whipping, held, SEQUENCE_DT);
         let c = carriage.value();
@@ -449,8 +455,11 @@ fn through_the_review_sequence_the_reading_never_runs_past_the_data() {
         } else {
             assert_eq!(c, held, "frame {i}: tape off the data");
         }
-        if !sig.on_limiter {
-            assert_eq!(held, sig.rpm, "frame {i}: held off the limiter latch");
+        if !hold {
+            assert_eq!(
+                held, sig.rpm,
+                "frame {i}: held off the shift lamp and the limiter latch"
+            );
         }
         if (32..42).contains(&i) {
             limiter.push((reading_value(held), vernier_line(c)));
@@ -614,7 +623,6 @@ fn at_every_limiter_the_red_zone_runs_from_the_shift_to_the_limiter_and_the_prin
 
 #[test]
 fn closing_the_osd_snaps_to_the_data_with_no_gear_morph_or_glint() {
-    use fh6_kit::Gear;
     // DGM14: while the OSD is open the dash draws the dyno's frames (race off, its own gear and
     // rpm). A resume at any gap, even one frame, snaps: the gear shows the race gear at once with
     // no change, so no upshift glint and no morph from the dyno's gear.
@@ -646,4 +654,114 @@ fn closing_the_osd_snaps_to_the_data_with_no_gear_morph_or_glint() {
         "the snap is not a change: no glint, no morph"
     );
     assert!(!gear.was_upshift());
+}
+
+#[test]
+fn through_the_held_shift_and_the_limiter_the_reading_stands_still() {
+    // Panel item 18: the held review sequence wobbles 8,470 / 8,530 under the steady shift lamp
+    // (frames 12–41) and bounces off the limiter (45–71). With the hold of `update` (the lamp or
+    // the latch) the reading, the vernier and the tape stand still in each window after its
+    // first frame, and nothing is shown that the data did not reach.
+    use crate::review::{
+        held_sequence_frame, HELD_LIMITER_FRAMES, HELD_SEQUENCE_FRAMES, HELD_SHIFT_FRAMES, LIMITER_RPM,
+    };
+    let t = Tokens::default();
+    let config = fh6_core::AppConfig::default();
+    let palette = Palette::family(&t, "liquidGlass");
+    let dt = 1.0 / 60.0;
+    let mut smoother = fh6_kit::SignalSmoother::new();
+    let mut lights = ShiftLights::new(2);
+    let mut carriage = Spring::new(t.springs.ribbon, 0.0);
+    let mut whipping = false;
+    let mut held = 0.0;
+    let mut peak = 0.0_f32;
+    let (mut shift, mut limiter) = (Vec::new(), Vec::new());
+    for i in 0..HELD_SEQUENCE_FRAMES {
+        let sig = smoother.update(&held_sequence_frame(i, LIMITER_RPM), &config, &t, dt);
+        lights.update_split(
+            &sig,
+            sig.on_limiter,
+            t.rev_stages.hysteresis_rpm,
+            &palette,
+            i as f32 * dt,
+            dt,
+            false,
+        );
+        let hold = sig.on_limiter || lights.over_shift();
+        held = if i == 0 {
+            sig.rpm.clamp(0.0, sig.max_rpm)
+        } else {
+            held_rpm(held, sig.rpm, sig.max_rpm, hold)
+        };
+        step_carriage(&mut carriage, &mut whipping, held, dt);
+        peak = peak.max(sig.rpm);
+        assert!(held <= peak, "frame {i}: the reading {held} ran past the data {peak}");
+        let shown = (reading_value(held), vernier_line(held), carriage.value().to_bits());
+        if (HELD_SHIFT_FRAMES.start + 1..HELD_SHIFT_FRAMES.end).contains(&i) {
+            assert!(lights.over_shift(), "frame {i}: the held shift is under the lamp");
+            shift.push(shown);
+        }
+        if (HELD_LIMITER_FRAMES.start + 1..HELD_LIMITER_FRAMES.end).contains(&i) {
+            limiter.push(shown);
+        }
+    }
+    assert!(shift.windows(2).all(|w| w[0] == w[1]), "held shift: {shift:?}");
+    assert!(limiter.windows(2).all(|w| w[0] == w[1]), "limiter: {limiter:?}");
+}
+
+#[test]
+fn the_lap_shortens_on_the_ring_and_never_reaches_past_its_start() {
+    // Panel item 12: the comet keeps full ink and shrinks instead of greying, inside the arc.
+    let sweep = deg(RING_ARC_DEG.1);
+    let tail = deg(LAP_TAIL_DEG);
+    let mut last = f32::MAX;
+    for s in 0..=20 {
+        let k = s as f32 / 20.0;
+        let (head, len) = lap_span(k, sweep, tail);
+        assert!(head - len >= -1e-6, "k {k}: the tail reaches before the ring's start");
+        assert!(head <= sweep + 1e-6);
+        if k > 0.5 {
+            assert!(len <= last + 1e-6, "k {k}: the comet grew");
+        }
+        last = len;
+    }
+    assert_eq!(lap_span(1.0, sweep, tail).1, 0.0);
+    assert!(lap_span(f32::NAN, sweep, tail).1.is_finite());
+}
+
+#[test]
+fn the_gear_echo_is_a_discrete_cue_with_one_pulse() {
+    // Panel items 13 and 14: the echo is full on the threshold frame and off on the frame of the
+    // gear change (no ramp in, no linger on the new gear); and `draw_with` is the only pulse.
+    let dt = 1.0 / 60.0;
+    let mut cue = LimiterCue::new();
+    cue.update(true, ECHO_RAMP_S, dt);
+    assert_eq!(cue.level(), 1.0, "on in the threshold frame");
+    cue.update(false, ECHO_RAMP_S, dt);
+    assert_eq!(cue.level(), 0.0, "off in the frame of the change");
+    let t = Tokens::default();
+    let mut gear = HeroGear::new(&t);
+    gear.snap(Gear::Forward(4));
+    for _ in 0..90 {
+        gear.update_on_limiter(Gear::Forward(4), true, dt);
+    }
+    let lamp = Palette::family(&t, "liquidGlass").shift_lamp();
+    let once = gear.pulsed(lamp.fade(0.35));
+    let twice = gear.pulsed(gear.pulsed(lamp).fade(0.35));
+    assert!(gear.pulse() > 0.0, "the pulse runs after 0.5 s on the limiter");
+    assert!(once.a > twice.a, "a second pulse would dim the echo again");
+}
+
+#[test]
+fn reduced_flash_breathes_the_ring_by_light_not_alpha() {
+    // Panel item 22 (OOP1): the ring's lamp keeps the lamp's coverage and carries the breath as
+    // intensity, so the OLED pixel dims instead of turning see-through.
+    let t = Tokens::default();
+    let pal = Palette::family(&t, "liquidGlass");
+    let full = pal.shift_lamp();
+    let faded = full.fade(0.4);
+    let breath = faded.a / full.a.max(1e-6);
+    let lamp = full.intensity(breath);
+    assert_eq!(lamp.a, full.a);
+    assert!((lamp.r - faded.r).abs() < 1e-6 && (lamp.g - faded.g).abs() < 1e-6);
 }
