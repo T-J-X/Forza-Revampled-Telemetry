@@ -632,28 +632,6 @@ pub fn kit(snake: &str) -> Option<Kit> {
             notes: "Spectral LED dot halo PSFs and smoked polycarbonate diffuser.",
             ..Kit::default()
         },
-        "gt7_cockpit_pro" => Kit {
-            key: "Gt7CockpitPro",
-            build: 22,
-            textures: vec![tex(
-                "gt7_alcantara_shroud",
-                "macro photograph of deep anthracite suede alcantara micro-fibre textile, fine matte pile, flat top-down view, even diffuse light, seamless tileable texture",
-                "stitching, seams, logo, text, leather pebbles, bright highlight, perspective, blur, cartoon",
-                220_002,
-                "cockpit binnacle alcantara surround texture",
-            )],
-            swatches: vec![
-                tile("carbon_twill_fascia", mat::carbon(10.0), "2x2 twill carbon fascia trim (10 px tows)"),
-                tile("fly_cut_alu_trim", mat::fly_cut(metal::ALUMINIUM, 10.0), "circular fly-cut machined aluminium trim strip"),
-            ],
-            computed: vec![
-                calc("antiglare_matte_grain", Calc::Surface(Surf::Antiglare, 220_001), "screen anti-glare micro-grain (<=4% luminance modulation)"),
-                calc("aluminium_fresnel_lut", Calc::Fresnel(Metal::Aluminium), "exact Rakic 1995 aluminium Fresnel reflectance LUT (256x1 linear)"),
-            ],
-            deferred: vec!["multi-function telemetry card frames: sized on the Penpot board"],
-            notes: "GT7 motorsport fascia carbon, fly-cut alloy, alcantara shroud and anti-glare grain.",
-            ..Kit::default()
-        },
         "chrono_multiverse" => Kit {
             key: "ChronoMultiverse",
             build: 23,
