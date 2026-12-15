@@ -12,6 +12,13 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
 - Code: first build on plate v4.2 (2026-12-15, `ae62889a`, R1-ready): the scaffold is replaced. Models with unit tests: `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4 on WSL lavapipe, checked twice, byte-identical. Open: RL13 height (lip and ring strobe taller than 42 px, asked Lead · Design), plate v4.3 drop-in.
 
+## Parked 2026-12-15 16:30 UTC (Project Lead's pace order) — resume here
+
+- Plate v4.3 merged at `7ee3aceb` (no shared ledgers). The committed goldens (`a89e094e`, `ae62889a`) were drawn on v4.2, so they are stale against v4.3: orch-hypercar said to hold the final goldens until plate v4.4 (glints p95 ≤ 0.20, roll-off 0.1→0.2), which is rendering.
+- RL13: Lead · Design chose option (c) (mail row 16:23). The ring sector and drum lip hold **steady** red on the limiter. Only one arc segment at the sector's limiter end strobes: ≤ 42 px on its longest side, 10 Hz, lit on its first frame, white-hot when on (`#FFE8EC` core), red-dark when off, with no halo pulse. **Board first:** draw board 05 / 05b, post the on/off diff and the flash map, then change `stages.rs` (`Look`, `level`, `lip`) and `draw.rs`. After that, `visual-review flash` on the limiter sequence before R1.
+- Then: merge plate v4.4, re-render, write the goldens on WSL lavapipe (twice, byte-identical), run the workspace gate, and report R1 to orch-hypercar again.
+- Mailbox rows still open: v4.4 and RL13 hold (15:41), RL13 option (c) (16:23).
+
 ### Open before or during the build (raised to orch-hypercar, 2026-12-15)
 1. ~~OIL °C~~: settled by board v3.1 (TORQUE).
 2. ~~COMFORT / SPORT~~: settled by board v3.1 (removed, slot black).
