@@ -101,6 +101,9 @@ const LAMP_COLLAR: f32 = 1.6;
 /// The lip's chamfer: polished chrome just rough enough that the overhead strip spreads into a
 /// soft catch line under the clip point instead of a 1.0 hairline (closing panel v15, finding 47).
 const LIP_CHAMFER_ROUGH: f32 = 0.08;
+/// The runtime plates' highlight roll-off: knee and cap (linear luminance), as Lead · Design's
+/// static-highlight rule gives them (2026-12-15).
+const HIGHLIGHT_CAP: (f32, f32) = (0.2, 0.34);
 /// The crown's track under the lamps: width and thickness. It is spun, concentric with the dish
 /// like the lip and the channel, not brushed in straight lines across an arc (closing panel v15,
 /// finding 11).
@@ -119,7 +122,7 @@ pub const WINDOW: [f32; 4] = [465.0, 296.0, 98.0, 36.0];
 /// the static cap (v15).
 const BEZEL_MARGIN: f32 = 5.0;
 const BEZEL_ROUGH: f32 = 0.2;
-/// The lenses' clear coat roughness: soft enough that the long overhead strip spreads into a soft
+/// The lenses' face: history of its clear coat. Its roughness was soft enough that the long overhead strip spreads into a soft
 /// glint on the dome; a mirror coat drew it as a thin bar, and the unlit lens read as a slotted
 /// screw head (closing review v14e, cold reviewer); at 0.16 it still drew a streak, so the coat
 /// spreads it into a dome glint (closing panel v14f, E1). v18: 0.12 on the flatter lens, so the
@@ -128,7 +131,17 @@ const BEZEL_ROUGH: f32 = 0.2;
 /// v18b: 0.25, so the lip strip and its mirror merge into one soft highlight instead of crossing
 /// as an X on every lens (Tools · Asset check, v18 Check 2).
 /// v19 plate: 0.4 on the flat face, so no light lies on it as a point or a bar (G14).
-const LENS_COAT_ROUGH: f32 = 0.4;
+/// v19b plate: no clear coat at all ([`smoked_lens`]): at 0.4 the coat spread the studio over the
+/// face to 0.86 of the crown's tone, so the lenses read as pads (Tools · Asset check, v19 Check 4).
+/// The rim catch is the bezel's chamfer ([`LENS_BEZEL`]).
+///
+/// The smoked face's own specular level (Specular IOR Level; 0.5 is plain PMMA): half, so the
+/// face stays darker than the spun crown round it.
+const LENS_SPEC: f32 = 0.25;
+/// Each lens's black chrome bezel: width and inner chamfer (px). The face shrinks by the width, so
+/// the lamp keeps its radius [`LAMP_R`]; the 45° chamfer is wide enough (1 px at 4K, 2 master px)
+/// to lay one thin rim catch on the side facing the key, which moves with it (Check 4).
+const LENS_BEZEL: (f32, f32) = (2.4, 1.0);
 /// The windows' cover glass: piano black under a near-mirror coat, so the overhead strip lies on
 /// it as one soft reflection band and the window reads as glass (v16d panel: at 0.45 the window
 /// was an even grey that the cluster had to paint black).
@@ -361,7 +374,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let k = MASTER_SCALE.round().max(1.0) as u32;
     for (i, master) in beauty.iter().enumerate() {
         let name = format!("hardware_{i}.png");
-        let small = img::box_down(&img::load(master)?, k as usize);
+        let mut small = img::box_down(&img::load(master)?, k as usize);
+        // Static plate: baked highlights roll off under 0.35 (Lead · Design's static-highlight
+        // rule, 2026-12-15; Tools · Asset check v19 Check 4: max 1.0 with 426-655 px over 0.35).
+        img::cap_highlights(&mut small, HIGHLIGHT_CAP.0, HIGHLIGHT_CAP.1);
         let p95 = brightness_p95(&small);
         if p95 > LIMIT_P95 {
             return Err(tool_err(
@@ -372,7 +388,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a spun gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with anti-reflection black glass windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its sky moved off the mirror direction, its studio HDRI at {PLATE_HDRI}, an overhead lip strip, two fixed window strips and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
+            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in chamfered black chrome bezels on a spun gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with anti-reflection black glass windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`, highlights soft-capped under 0.35 by `img::cap_highlights`; hero rig with its sky moved off the mirror direction, its studio HDRI at {PLATE_HDRI}, an overhead lip strip, two fixed window strips and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
             lip = METAL_R + LIP_W,
             b0 = BAND.0,
             b1 = BAND.1,
@@ -494,16 +510,31 @@ fn window_glass() -> Mat {
         .named("fm_window")
 }
 
-/// The unlit lens: near-black smoked PMMA under a clear coat that carries the key's catchlight.
+/// The unlit lens: near-black smoked PMMA with no clear coat (v19b); its bezel's chamfer carries
+/// the key's catchlight.
 /// It is an opaque coated dielectric, not the cookbook's `mat::led_cap`: that one is a clear,
 /// emissive PMMA cap for a lit jewel, and here the lens is always unlit (the cluster draws the lit
 /// lamp on top), so only its smoked body and its coat's catchlight matter.
 fn smoked_lens() -> Mat {
     Mat::new("dielectric", "fm_lamp_lens")
         .color(SMOKED)
-        .rough(0.25)
-        .set("coat", 1.0)
-        .set("coat_rough", LENS_COAT_ROUGH)
+        .rough(0.3)
+        .set("spec", LENS_SPEC)
+}
+
+/// The lens's bezel: a black chrome ring round the face with a polished inner chamfer.
+fn lens_bezel() -> BezelSpec {
+    let (w, ch) = LENS_BEZEL;
+    BezelSpec {
+        r_in: LAMP_R - w,
+        r_out: LAMP_R,
+        height: LAMP_COLLAR,
+        drop: 0.6,
+        chamfer_in: ch,
+        chamfer_out: 0.4,
+        fillet: 0.3,
+        step: 0.0,
+    }
 }
 
 /// The hardware scene over [`FRAME`].
@@ -620,12 +651,26 @@ fn hardware_scene(texture: &Path) -> Scene {
             &format!("lamp_{i:02}"),
             lamp_centre(i),
             CROWN_T,
-            LAMP_R,
+            LAMP_R - LENS_BEZEL.0,
             LAMP_H,
             LAMP_COLLAR,
             [
                 smoked_lens(),
                 mat::polished(metal::BLACK_CHROME).named("fm_lamp_collar"),
+            ],
+        ));
+        s.add(Part::bezel(
+            &format!("lamp_bezel_{i:02}"),
+            lamp_centre(i),
+            CROWN_T,
+            lens_bezel(),
+            [
+                mat::polished(metal::BLACK_CHROME)
+                    .rough(LIP_CHAMFER_ROUGH)
+                    .named("fm_lamp_chamfer"),
+                mat::spun(metal::BLACK_CHROME).named("fm_lamp_bezel_top"),
+                mat::polished(metal::BLACK_CHROME).named("fm_lamp_bezel_wall"),
+                mat::polished(metal::BLACK_CHROME).named("fm_lamp_bezel_outer"),
             ],
         ));
     }
@@ -863,7 +908,7 @@ mod tests {
     fn the_scene_renders_the_swing_with_smoked_lenses_pods_and_the_grain_light() {
         let s = hardware_scene(Path::new("grain.png"));
         assert_eq!(s.rigs().len(), SWING.len());
-        assert_eq!(s.parts.len(), 3 + 10 + 1 + LAMPS);
+        assert_eq!(s.parts.len(), 3 + 10 + 1 + 2 * LAMPS);
         let text = s.to_json(Path::new("out")).to_string();
         assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal") && text.contains("fm_window"));
         assert!(!text.contains("leather"), "the diffuser is no longer leather");
@@ -878,6 +923,13 @@ mod tests {
             assert_eq!(az.len(), SWING.len(), "{name}");
             assert!(az.iter().all(|&a| (a - az[0]).abs() < 1e-4), "{name} turned: {az:?}");
         }
+        // Every lens sits in its bezel inside the lamp's radius, with a chamfer of at least 1 px
+        // (v19 Check 4), and the runtime plates roll their highlights off under 0.35.
+        let b = lens_bezel();
+        assert!((b.r_out - LAMP_R).abs() < 1e-6 && b.r_in > LAMP_R * 0.75);
+        assert!(b.chamfer_in >= 1.0 && b.chamfer_in <= (b.r_out - b.r_in) * 0.45 + 1e-6);
+        assert!(text.contains("fm_lamp_chamfer"));
+        assert!(HIGHLIGHT_CAP.0 < HIGHLIGHT_CAP.1 && HIGHLIGHT_CAP.1 < 0.35);
         // The neck joints follow the channel's wall: every point between R 240 and 243.
         for sx in [-1.0_f32, 1.0] {
             for [x, y] in joint_outline(sx).points {
