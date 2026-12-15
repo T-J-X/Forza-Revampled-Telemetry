@@ -184,7 +184,7 @@ Logs `review\thread\fix3_2026-12-15\goldens_c92ac378.log` and `goldens_c92ac378_
 - Item 34 (AHP11) yes: `--car 398` (1995 Toyota MR2 GT), `renders\2026-12-15_toyota_398\`, sheet `ev_3f\item34_toyota.png`: the emblem and its "TOYOTA" lettering fill the 56 px zone in both views, the mark about 30 px tall, the lettering about 8 px and readable at 1:1.
 
 ### Still open before the merge
-- The panel re-run on this head (orch-liquid-glass) and Tools · Asset check's verdict on the plate (R1).
+- The panel re-run on this head (orch-liquid-glass). R1: Tools · Asset check PASS for its use, 2026-12-15 (`D:\FH6\orchestrators\tools\asset-checks\vernier_loupe.md`): ceiling and floor black, env p95 0.031, the room at 2–6% of the key, no text or faces at 1:1, the runtime env byte-identical to the masters copy; never to be used where it is seen sharp.
 - The live bench on a quiet PC (closing line 6; the 2026-12-09 bench was loaded and gave +0.153 and +0.332 ms).
 - Item 36 (five-golden and sibling check for v2) and item 46 (V1–V26 for the ring build, before/after pair): not redone in this round.
 
