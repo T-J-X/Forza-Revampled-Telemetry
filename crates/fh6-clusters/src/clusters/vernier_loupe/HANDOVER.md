@@ -372,7 +372,7 @@ Each review skill ran once at the closing round (2026-12-01, one subagent for th
 Before: the scaffold (`renders\before_scaffold\02_mid_cruise_cockpit.png`, copied from the round-1 scratch folder). After: `renders\2026-12-08_final\VernierLoupe\02_mid_cruise_cockpit.png`. Sheet `final_2026-12-08\before_after.png`, diff `final_2026-12-08\diff_before\` (32.6% of the envelope changed, mean dE 7.75).
 
 ## Assets and masters
-- Runtime (git): `assets/clusters/vernier_loupe/loupe_studio_env.png` (4096×4096 octahedral, about 1,370 KB, rebuilt 2026-12-15) and its `ASSETS.md` with the 1:1 vetting.
+- Runtime (git): `assets/clusters/vernier_loupe/loupe_studio_env.png` (4096×4096 octahedral, 1,308 KB, rebuilt 2026-12-15) and its `ASSETS.md` with the 1:1 vetting.
 - Masters: `D:\FH6\dashes\vernier_loupe\masters\`: `loupe_studio_{px,nx,py,ny,pz,nz}.exr` (4096 px, scene-linear), `loupe_studio_env_master.png` (16-bit), `optics_bench_plate_master.png` (4096×2048); the round-1 set is also in the Drive folder `FH6 WheelDash v2 - 4K Masters/vernier_loupe/`.
 
 ## Changes from the real display and from the brief
