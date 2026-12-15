@@ -157,6 +157,46 @@ fn lamp_panels() -> Vec<Panel> {
         .collect()
 }
 
+/// The plate's ceiling fade, as shares of its height (y 0 at the top, the horizon at 0.5): black
+/// above `CEILING_DARK`, the plate as made below `CEILING_CLEAR`, a smoothstep between. SDXL
+/// lights the ceiling with fluorescent panels against the prompt's "dark unlit ceiling" and its
+/// negative (the panel's KPR8, 2026-12-09); the studio's own strips are the only lights above.
+const CEILING_DARK: f32 = 0.30;
+const CEILING_CLEAR: f32 = 0.46;
+/// The same fade under the floor: SDXL's floor carries bright white patches straight below
+/// (the plate's bottom band); the plate as made down to `FLOOR_CLEAR`, black from `FLOOR_DARK`.
+const FLOOR_CLEAR: f32 = 0.88;
+const FLOOR_DARK: f32 = 0.96;
+
+/// The light the plate keeps at height share `v` (0 at the top): 0 on the ceiling and under
+/// the floor, 1 between `CEILING_CLEAR` and `FLOOR_CLEAR`.
+fn ceiling_keep(v: f32) -> f32 {
+    img::smoothstep(CEILING_DARK, CEILING_CLEAR, v) * (1.0 - img::smoothstep(FLOOR_CLEAR, FLOOR_DARK, v))
+}
+
+/// Fades the softened plate's ceiling to black (`ceiling_keep`, in linear light) into
+/// `<stem>_dark.png` next to it.
+fn darken_ceiling(soft: &Path) -> Result<PathBuf> {
+    let out = soft.with_file_name(format!(
+        "{}_dark.png",
+        soft.file_stem()
+            .map_or_else(|| "plate".into(), |s| s.to_string_lossy().into_owned())
+    ));
+    let mut plate = img::load(soft)?.to_channels(3);
+    let h = plate.h.max(1) as f32;
+    for y in 0..plate.h {
+        let keep = ceiling_keep((y as f32 + 0.5) / h);
+        for x in 0..plate.w {
+            for ch in 0..3 {
+                let v = img::srgb_decode(plate.get(x, y, ch)) * keep;
+                plate.set(x, y, ch, img::srgb_encode(v));
+            }
+        }
+    }
+    img::save_png(&plate, &out, false, true)?;
+    Ok(out)
+}
+
 /// Builds the panorama, the Blender studio and the environment map, copies the masters to
 /// Drive and writes the dash's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -184,7 +224,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "optics_bench_plate_master.png",
         &mut master_rows,
     );
-    let soft = studio::soften(&plate, &scratch, PLATE_SOFTEN_PX)?;
+    let soft = darken_ceiling(&studio::soften(&plate, &scratch, PLATE_SOFTEN_PX)?)?;
 
     // 2. Blender: the loupe studio as six cube faces (the family's bpy, this dash's lights).
     let panel_json = |name: String, p: &Panel| {
@@ -258,6 +298,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         "loupe_studio_env_master.png",
         &mut master_rows,
     );
+    let (seam_denoise, seam_mask) = (studio::SEAM_DENOISE, studio::SEAM_MASK);
     let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
 
     // The dash's own ledger.
@@ -266,7 +307,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     );
     let _ = writeln!(
         md,
-        "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, peak radiance {LAMP_RADIANCE:?} towards the key ({RING_KEY_AZ_DEG}°), falling as cos^{LAMP_POWER} of the azimuth from it to {LAMP_FLOOR} of the peak (a lit arc, not a drawn circle); cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise 0.55, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp arc inside every round rim, brightest towards the key |",
+        "| `loupe_studio_env.png` | environment, octahedral (z at the viewer in the centre), sRGB, white = radiance {ENV_RANGE} | {ENV_SIZE}x{ENV_SIZE} | {env_kb} KB | blender:vernier_loupe (the family bpy `liquid_glass::STUDIO`, Cycles, 6 faces {FACE_SIZE} px, fov {FACE_FOV_DEG}°, {STUDIO_SAMPLES} samples, seed={BLENDER_SEED}): key strip 74x9° radiance 8, far strip 105x7° radiance 4.7, horizon ring 0..{RING_ELEV_DEG}°, jeweller's ring lamp of {LAMP_SEGMENTS} panels at {LAMP_ELEV_DEG}° elevation, {LAMP_WIDTH_DEG}° wide, peak radiance {LAMP_RADIANCE:?} towards the key ({RING_KEY_AZ_DEG}°), falling as cos^{LAMP_POWER} of the azimuth from it to {LAMP_FLOOR} of the peak (a lit arc, not a drawn circle); cyclorama with the ComfyUI optics bench panorama (comfyui:vernier_loupe_plate, SDXL base 1.0 + refiner when installed, 1408x704, dpmpp_2m karras 32 steps cfg 6, seam repainted at denoise {seam_denoise} over {seam_mask} of the width each side, 4x-UltraSharp, {}x{}, seed={PLATE_SEED}, prompt \"{PLATE_PROMPT}\", softened {PLATE_SOFTEN_PX} px, its ceiling faded to black from {CEILING_CLEAR} to {CEILING_DARK} of the height and its floor from {FLOOR_CLEAR} to {FLOOR_DARK}) at radiance {PLATE_RADIANCE}; resampled to octahedral, black within {}° of the viewer | CreativeML Open RAIL++-M output (SDXL plate); MIT (asset-forge) | what the loupe, the gear lens, the pods and the G-lens reflect (`OpticalGlass` environment, gain {ENV_RANGE}): the family's two strips and this dash's ring-lamp arc inside every round rim, brightest towards the key |",
         PLATE_SIZE.0, PLATE_SIZE.1, VIEWER_CLEAR.0
     );
     let _ = write!(md, "{VETTING}");
@@ -324,6 +365,21 @@ fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plate_keeps_the_room_and_drops_the_ceiling_and_the_floor_patches() {
+        assert_eq!(ceiling_keep(0.0), 0.0);
+        assert_eq!(ceiling_keep(CEILING_DARK), 0.0);
+        assert_eq!(ceiling_keep(0.5), 1.0);
+        assert_eq!(ceiling_keep(FLOOR_CLEAR), 1.0);
+        assert_eq!(ceiling_keep(1.0), 0.0);
+        let mut last = 0.0;
+        for i in 0..=50 {
+            let k = ceiling_keep(CEILING_DARK + (0.5 - CEILING_DARK) * i as f32 / 50.0);
+            assert!(k >= last && (0.0..=1.0).contains(&k), "{k}");
+            last = k;
+        }
+    }
 
     fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
         a[0] * b[0] + a[1] * b[1] + a[2] * b[2]

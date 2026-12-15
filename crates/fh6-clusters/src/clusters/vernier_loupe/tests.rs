@@ -611,3 +611,39 @@ fn at_every_limiter_the_red_zone_runs_from_the_shift_to_the_limiter_and_the_prin
     assert_eq!(red_zone(0.0, 8700.0), None);
     assert_eq!(red_zone(f32::NAN, 8700.0), None);
 }
+
+#[test]
+fn closing_the_osd_snaps_to_the_data_with_no_gear_morph_or_glint() {
+    use fh6_kit::Gear;
+    // DGM14: while the OSD is open the dash draws the dyno's frames (race off, its own gear and
+    // rpm). A resume at any gap, even one frame, snaps: the gear shows the race gear at once with
+    // no change, so no upshift glint and no morph from the dyno's gear.
+    let dt = 1.0 / 60.0;
+    assert!(
+        snaps_to_data(false, true, 10.0, 10.0 + dt),
+        "a one-frame resume must snap"
+    );
+    assert!(snaps_to_data(false, true, 10.0, 10.0 + 5.0));
+    assert!(
+        !snaps_to_data(true, true, 10.0, 10.0 + dt),
+        "a running race does not snap"
+    );
+    assert!(
+        snaps_to_data(true, true, 10.0, 10.0 + REAPPEAR_S + dt),
+        "a hidden gap snaps"
+    );
+    assert!(!snaps_to_data(true, true, 10.0, f32::NAN));
+    let t = Tokens::default();
+    let mut gear = HeroGear::new(&t);
+    gear.update_on_limiter(Gear::Forward(2), false, dt);
+    gear.update_on_limiter(Gear::Forward(2), false, 1.0);
+    // The dyno showed 2nd; the race is in 5th. The snap (as `update` does) then the frame's update.
+    gear.snap(Gear::Forward(5));
+    gear.update_on_limiter(Gear::Forward(5), false, dt);
+    assert_eq!(gear.gear(), Gear::Forward(5));
+    assert!(
+        gear.since_change() > 0.0,
+        "the snap is not a change: no glint, no morph"
+    );
+    assert!(!gear.was_upshift());
+}

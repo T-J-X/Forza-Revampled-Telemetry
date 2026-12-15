@@ -146,6 +146,10 @@ const RING_LEVEL: f32 = 1.0;
 /// with a core this far from the lamp towards white (Lead · Design's R0, 2026-12-09).
 const LIMITER_WIDEN: f32 = 1.5;
 const LIMITER_HOT: f32 = 0.6;
+/// The loupe's environment reflection against the family's: its rim arcs mirror the ring lamp
+/// and the strips, which barely move on a straight, so they stay under the 0.20 static cap
+/// (the panel's OOP5: p95 0.36 at 1.0).
+const LOUPE_ENV: f32 = 0.5;
 /// The steady shift ring is this much wider than the fill (8 px on the cockpit), so it reads
 /// 4.5:1 at the glance gate (orch-liquid-glass's gate, RL11: 6 px read 4.2:1); the limiter's
 /// lit phase stays wider still.
@@ -331,6 +335,15 @@ fn reading_value(rpm: f32) -> i64 {
     } else {
         0
     }
+}
+
+/// Whether this frame snaps the gear, the tape and the light to the data (no gear morph, glint
+/// or whip; DGM14): on the first race frame after `race_on` was off (the OSD closed, a menu or
+/// pause ended: the dyno's frames carry its own gear and rpm, so however short the gap), and
+/// when the wall clock jumped more than `REAPPEAR_S` (the host skipped updates while the dash
+/// was hidden).
+fn snaps_to_data(was_race_on: bool, race_on: bool, last_t: f32, t: f32) -> bool {
+    (race_on && !was_race_on) || (t.is_finite() && t - last_t > REAPPEAR_S)
 }
 
 /// The ring's fill for `rpm` on a car whose limiter is `max_rpm`: 0 at the ring's start, 1 at
@@ -738,21 +751,13 @@ impl Cluster for VernierLoupe {
             0.0
         };
         let sig = *input.signals;
-        if sig.race_on && !self.sig.race_on {
-            if !self.show.running() {
-                self.show.restart();
-            }
-            // Back in the race (the OSD closed, a menu or pause ended): the OSD's dyno frames
-            // carry its own gear and rpm, so the first race frame snaps to the data however
-            // short the gap was (no gear morph, glint or whip from the dyno's values).
+        if sig.race_on && !self.sig.race_on && !self.show.running() {
+            self.show.restart();
+        }
+        if snaps_to_data(self.sig.race_on, sig.race_on, self.last_t, input.t) {
             self.fresh = true;
         }
-        // The host skips updates while the dash is hidden: a gap in the wall clock means it is
-        // showing again, so the gear and the tape snap to the data (no morph, glint or whip).
         if input.t.is_finite() {
-            if input.t - self.last_t > REAPPEAR_S {
-                self.fresh = true;
-            }
             self.last_t = input.t;
         }
         self.sig = sig;
@@ -847,6 +852,9 @@ impl Cluster for VernierLoupe {
         // The loupe refracts its own print, drawn into the detail plane at four texels a pixel.
         self.loupe_glass = self.clear;
         self.loupe_glass.refraction = Refraction::Detail;
+        // Its mirrored studio stays put on a straight (the ring lamp is round, the rig swings 16°
+        // at 1 g): kept under the OLED static cap (OOP5), the key glint still sweeping it.
+        self.loupe_glass.env_gain = self.clear.env_gain.map(|g| g * LOUPE_ENV);
         // The prism's facets are flat (a chamfer profile), so each catches the studio as a plane.
         self.prism_glass = self.clear;
         self.prism_glass.profile.exponent = 1.0;
@@ -1043,7 +1051,7 @@ impl VernierLoupe {
     /// or bonnet never washes them out (alpha 0.92, the family's value). On the hood the scrim is
     /// off and the bonnet can be white: the brief's legibility backing (alpha at most 0.55, the
     /// shared `common::glass_plate` halo) behind the logo zone and the G label, and a black
-    /// keyline under the ring of light. All stay inside the hood envelope
+    /// keyline at the cores' alpha under the ring of light. All stay inside the hood envelope
     /// (`every_zone_stays_inside_its_view_envelope`).
     fn draw_cores(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let black = pal.roles.oled_black.with_alpha(CORE_ALPHA);
@@ -1070,7 +1078,9 @@ impl VernierLoupe {
             for rect in [g.logo_zone(), g.g_label(self.label_cap)] {
                 legibility_halo(p, rect, HALO_ALPHA, pal);
             }
-            let keyline = pal.roles.oled_black.with_alpha(HALO_ALPHA);
+            // A keyline, not a pad: the ring's own shape plus `KEYLINE` each side, at the cores'
+            // alpha, so the lit ring keeps 3:1 over a white bonnet (OOP6).
+            let keyline = black;
             p.fill(
                 &Shape::arc(
                     g.loupe,
