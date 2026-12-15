@@ -167,7 +167,11 @@ const RING_BASE: f32 = 0.04;
 /// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
 /// waves stays under the gear (rank 4 under rank 1).
 const KEY_ELEVATION_DEG: f32 = 66.0;
-const KEY_SHARE: f32 = 0.05;
+/// v18e: 0 (from 0.05). With the key cut in the squares and hexagon bands, the twelve-fold mix of
+/// the pulls (frames 20 to 59) still put a glint at 1.0 on every cell, the bolt-head matrix of
+/// the v16d and v17g panels (D16, V-5). The metal is lit by the ring and the studio only, as the
+/// hexagon band already was. The band cuts below are kept as the record of each band's step.
+const KEY_SHARE: f32 = 0.0;
 /// The metal's GGX roughness: under mercury's 0.03, so the key's lobe tail over flat metal (12°
 /// off its peak at 66°) falls about four times, and the flat metal between the contours stays
 /// black while the key is armed; the glints narrow to the wave crests.
@@ -230,7 +234,9 @@ const VEIL: (f32, f32, f32) = (0.8, 0.95, 0.3);
 /// In the hexagon band the key's glints sit on every cell's dome, so each cell reads as a bolt head
 /// in a hex-nut socket, and at full throttle they make a matrix of white dots (v16d panel, D16): the
 /// key steps down by this share as the hexagons lead, and the cells are drawn by the ring's contours.
-const HEX_KEY_CUT: f32 = 0.75;
+/// v18d: 1.0, since at 0.75 the 4th-gear pull (frames 46 to 59) still made a matrix of glints at
+/// 1.0 (V-5): the key fires only as the twelve-fold band leads.
+const HEX_KEY_CUT: f32 = 1.0;
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
 /// than a neck's half height (px), so no tick or zone arc lies on the brushed metal.
 const NECK_CLEAR: f32 = 4.0;
