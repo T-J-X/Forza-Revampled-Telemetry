@@ -190,7 +190,15 @@ const BUILD_BAND: f32 = 0.7;
 /// The black over the whole opal channel before the lit arc is added: the v17 opal (base 0.026,
 /// so its etch can be named) lifted the unlit channel to 0.036 at the glance, which took the
 /// band's head to 2.3:1 over it.
-const CHANNEL_SMOKE: f32 = 0.6;
+const CHANNEL_SMOKE: f32 = 0.45;
+/// v19: the opal's milk (gate round 1, V-2: at 0.6 smoke the channel read as a dark smoked
+/// track). Light the diffuser carries in itself: a neutral glow across the channel, brightest on its
+/// middle line and gone at both walls, added after the smoke (luminance at the middle line).
+const MILK_LUMA: f32 = 0.045;
+/// v19: lit light scattered ahead of the band's head inside the opal: how far (degrees) and how
+/// strong at the head (a share of the band's light), falling to nothing.
+const SCATTER_DEG: f32 = 9.0;
+const SCATTER: f32 = 0.15;
 /// Where the lamp's hot core gives way to its body, as a share of the lens radius.
 const LAMP_CORE: f32 = 0.65;
 const _: () = assert!(SHIFT_BAND < BUILD_BAND && BUILD_BAND < 1.0);
@@ -252,6 +260,19 @@ const LAMP_MIN_LUMA: f32 = 0.5;
 /// The pattern's centre of symmetry sits this far off the dish's centre (px), so the ordered
 /// twelve-fold state is not a centred rosette (a plate figure).
 const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
+/// v19: the most crest lines that may cross any point of the metal in a second (Hz). A crest
+/// passing a point is a flash there, so the wavenumber slews to keep every point under WCAG
+/// 2.3.1's 3 Hz (gate round 1, DGM7: a 20-frame pull moved the rings past the rim at up to
+/// 30 Hz). On a fast pull the pattern trails the rpm for a moment, as a stroboscope regains lock;
+/// the digits and lamps still show the rpm in the frame.
+const CREST_RATE_HZ: f32 = 2.5;
+/// The farthest a point of the metal lies from the waves' origin (the dish centre shifted by
+/// `PATTERN_SHIFT`): the metal's radius plus the shift's two legs, an upper bound of its length.
+const CREST_REACH: f32 = hardware::METAL_R + PATTERN_SHIFT.x - PATTERN_SHIFT.y;
+const _: () = assert!(PATTERN_SHIFT.x >= 0.0 && PATTERN_SHIFT.y <= 0.0);
+/// The wavenumber's slew limit (rad/px per second): a change dk moves a crest at distance r by
+/// r·dk/2π lines, so this keeps `CREST_REACH` under `CREST_RATE_HZ`.
+const K_SLEW: f32 = TAU * CREST_RATE_HZ / CREST_REACH;
 /// Radiance of the lamp ring (linear) at full level, as the metal shows it: the mirrored contours
 /// sit under the gear. The kit scales a ring by the metal's `env_gain` like the rest of the
 /// environment (16 with the studio map), so [`FaradayMandala::shape_metal`] divides that out:
@@ -298,10 +319,19 @@ const LEAN_PER_G: f32 = 0.02;
 const G_LIMIT: f32 = 1.5;
 /// The static ink cap (relative luminance) for parts that never change.
 const STATIC_LUMA: f32 = 0.19;
+/// v19: the printed units, the scale legend and the logo (MPH, RPM, ×1000) sit just under the static print cap of
+/// Update 11 ruling 1 (at most 0.20 static, at least 2.5:1 at the glance; gate round 1, DGM2: they
+/// read 2.2–2.3:1 at 0.19 and the old caps).
+const PRINT_LUMA: f32 = 0.195;
+/// v19: the scale's ticks, under the static cap with room for the band's glow that reaches them
+/// (the static check's areas 7 and 8 read 0.207 at the shared 0.19).
+const TICK_LUMA: f32 = 0.16;
 /// The lamp band's lit arc: its luminance, the same below and at the shift rpm, added as light over
 /// the rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart
 /// from the neutral lip in hue, and stays under the lit lamps' cores (rank 3 under rank 1).
-const BAND_LUMA: f32 = 0.32;
+/// v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal (`MILK_LUMA`); still under
+/// the build-up lamps (0.315 against `LAMP_BUILD_LUMA`) and the shift lamps.
+const BAND_LUMA: f32 = 0.45;
 /// The lit arc's leading end feathers over this angle (degrees).
 const FEATHER_DEG: f32 = 1.2;
 /// The scale's ticks (inner and outer radius, width) and the lamps' zone arc's width.
@@ -310,7 +340,15 @@ const TICK_W: f32 = 2.0;
 const ZONE_W: f32 = 6.0;
 /// The speed unit's cap, and its gap before it: the unit is right-aligned at the speed's x and
 /// the digits end this far left of it ("KM/H" is 4.0 caps of Exo 2 600, "MPH" 3.15).
-const UNIT_CAP: f32 = 24.0;
+/// v19: 26 (from 24), with `PRINT_WEIGHT`, so the unit's strokes carry 2.5:1 through the glance
+/// blur (DGM2); "KM/H" still fits the right window with the speed's three cells.
+const UNIT_CAP: f32 = 26.0;
+/// v19: the scale legend's cap (it shared the numerals' 20 and read 2.3:1 at the glance; DGM2).
+const LEGEND_CAP: f32 = 26.0;
+/// v19: the printed units' and legend's synthetic weight (the kit's offset, 0 to 1): Exo 2's
+/// heaviest loaded instance is 600, and the units need more stroke than that to carry 2.5:1 through
+/// the glance blur at the static print cap (DGM2).
+const PRINT_WEIGHT: f32 = 0.6;
 const UNIT_GAP: f32 = 10.0;
 /// The scale's legend under its 0: the numerals are thousands of rpm.
 const LEGEND: &str = "×1000";
@@ -706,8 +744,8 @@ impl Cluster for FaradayMandala {
         self.change.update(sig.gear, dt, resume, self.calm);
         self.speed.update(sig.speed);
 
-        // The surface: the wavenumber follows the held rpm every frame, with no smoothing of its
-        // own (a backlash, not a filter: a pull moves it at once); the band mix follows it too;
+        // The surface: the wavenumber follows the held rpm (v19: through its slew limit, below), with no smoothing of its
+        // own (a backlash, not a filter); the band mix follows the held rpm at once;
         // the tilt follows the throttle at the design times.
         self.rpm_held = if resume || !self.rpm_held.is_finite() {
             if sig.rpm.is_finite() {
@@ -734,11 +772,19 @@ impl Cluster for FaradayMandala {
         }
         // With no range above idle the surface lies flat (RESEARCH.md §10): the car gives no
         // scale to climb.
-        self.k = match self.zoom {
+        let k = match self.zoom {
             Some(scale) if sig.max_rpm.is_finite() && sig.max_rpm > sig.idle_rpm + 1.0 => {
                 physics::screen_wavenumber_at(self.rpm_held, sig.max_rpm, self.cylinders, scale)
             }
             _ => 0.0,
+        };
+        // v19: the shown wavenumber slews toward it (`K_SLEW`), so no point of the metal sees
+        // crests pass faster than `CREST_RATE_HZ`. A resume, a flat surface or a first wave snaps.
+        self.k = if resume || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
+            k
+        } else {
+            let step = K_SLEW * dt.max(0.0);
+            self.k + (k - self.k).clamp(-step, step)
         };
         // The bands climb from idle to the shift point (the brief: twelve-fold "up to the shift
         // rpm"), or to the max when the car gives no shift point.
@@ -861,7 +907,7 @@ impl FaradayMandala {
         // the stage colour, and the redline (shift rpm to max) wider, so it survives the glance.
         let max = self.sig.max_rpm;
         if max.is_finite() && max > 1.0 {
-            let tick = static_ink(pal.roles.ink);
+            let tick = ink_at_most(pal.roles.ink, TICK_LUMA);
             let mut rpm = 500.0;
             while rpm < max && rpm <= 20_000.0 {
                 let a = g.arc_start + g.arc_sweep * (rpm / max);
@@ -907,6 +953,23 @@ impl FaradayMandala {
             &Shape::ring(g.dish, g.band_r, g.band_w),
             Color::BLACK.fade(CHANNEL_SMOKE),
         );
+        // v19: the milk (`MILK_LUMA`), added as light, so the unlit opal reads as milky glass
+        // carrying a little light rather than a dark track.
+        {
+            let outer = g.band_r + g.band_w * 0.5;
+            let inner = g.band_r - g.band_w * 0.5;
+            let milk = at_luminance(pal.roles.ink, MILK_LUMA);
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.fill(
+                    &Shape::ring(g.dish, g.band_r, g.band_w),
+                    Gradient::radial(g.dish, outer)
+                        .stop(inner / outer, Color::TRANSPARENT)
+                        .stop(g.band_r / outer, milk)
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+            });
+        }
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
@@ -920,6 +983,20 @@ impl FaradayMandala {
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             Self::draw_lit_arc(p, g, c, lit);
+            // v19: the light the opal carries past the head (`SCATTER`), fading over
+            // `SCATTER_DEG` and never past the end of the scale.
+            let head = g.arc_start + g.arc_sweep * lit;
+            let tail = deg(SCATTER_DEG).min(g.arc_start + g.arc_sweep - head);
+            if tail * g.band_r >= 1.0 {
+                let span = deg(SCATTER_DEG) / TAU;
+                p.fill(
+                    &Shape::arc(g.dish, g.band_r, g.band_w, head, tail, Cap::Butt),
+                    Gradient::conic(g.dish, head)
+                        .stop(0.0, c.intensity(SCATTER))
+                        .stop(span * 0.3, c.intensity(SCATTER * 0.4))
+                        .stop(span, Color::TRANSPARENT),
+                );
+            }
         });
     }
 
@@ -1029,9 +1106,12 @@ impl FaradayMandala {
             p.number(at, n * step, cells, &style, None);
             if n == 0 {
                 // The legend: the numerals are thousands of rpm (closing panel v15, finding 15).
-                let legend = TextStyle::new(self.faces.label, g.scale_cap)
-                    .paint(ink)
-                    .align(Align::Center, VAlign::CapMiddle);
+                let legend = TextStyle {
+                    weight: PRINT_WEIGHT,
+                    ..TextStyle::new(self.faces.label, LEGEND_CAP)
+                }
+                .paint(ink_at_most(pal.roles.ink, PRINT_LUMA))
+                .align(Align::Center, VAlign::CapMiddle);
                 p.text(at + vec2(0.0, LEGEND_DROP), LEGEND, &legend);
             }
         }
@@ -1119,10 +1199,13 @@ impl FaradayMandala {
         // digits end `UNIT_GAP` left of it, right-aligned in their three cells: neither moves when
         // the speed gains a digit, and km/h, the wider unit, stays inside the window (closing
         // panel v15, finding 12).
-        let ink = static_ink(roles.ink);
-        let label = TextStyle::new(self.faces.label, UNIT_CAP)
-            .paint(ink)
-            .align(Align::Right, VAlign::CapMiddle);
+        let ink = ink_at_most(roles.ink, PRINT_LUMA);
+        let label = TextStyle {
+            weight: PRINT_WEIGHT,
+            ..TextStyle::new(self.faces.label, UNIT_CAP)
+        }
+        .paint(ink)
+        .align(Align::Right, VAlign::CapMiddle);
         let unit = p.text(
             vec2(g.speed.x, g.speed.y + (g.speed_cap - UNIT_CAP) * 0.5),
             self.sig.unit.label(),
@@ -1366,9 +1449,14 @@ fn lift(c: Color, ink: Color, floor: f32) -> Color {
 
 /// `ink` dimmed by its light (never its coverage) to the static cap.
 fn static_ink(ink: Color) -> Color {
+    ink_at_most(ink, STATIC_LUMA)
+}
+
+/// `ink` dimmed by its light (never its coverage) to `cap` (relative luminance).
+fn ink_at_most(ink: Color, cap: f32) -> Color {
     let seen = ink.luminance() * ink.a.clamp(0.0, 1.0);
-    if seen > STATIC_LUMA {
-        ink.intensity(STATIC_LUMA / seen)
+    if seen > cap {
+        ink.intensity(cap / seen)
     } else {
         ink
     }

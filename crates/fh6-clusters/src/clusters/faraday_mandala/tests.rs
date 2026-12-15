@@ -771,6 +771,36 @@ fn the_rpm_digits_hold_through_the_held_shift_wobble() {
 }
 
 #[test]
+fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
+    // DGM7 (gate round 1): a crest crossing a point is a flash there, so the wavenumber slews.
+    let (mut c, d) = (bare(), Drive::new());
+    let dt = 1.0 / 60.0;
+    d.step(&mut c, &revs(2000.0), dt);
+    let mut k = c.k;
+    assert!(k > 0.0);
+    let mut moved = false;
+    for i in 0..120 {
+        let rpm = (2000.0 + 600.0 * i as f32).min(8600.0);
+        d.step(&mut c, &revs(rpm), dt);
+        let crests = (c.k - k).abs() * CREST_REACH / TAU / dt;
+        assert!(
+            crests <= CREST_RATE_HZ * 1.0001,
+            "frame {i}: {crests} crests a second at the rim"
+        );
+        moved |= c.k != k;
+        k = c.k;
+    }
+    assert!(moved, "the surface never followed the pull");
+    // Held at one rpm, it reaches that rpm's wavenumber and stays.
+    for _ in 0..600 {
+        d.step(&mut c, &revs(8600.0), dt);
+    }
+    let settled = c.k;
+    d.step(&mut c, &revs(8600.0), dt);
+    assert_eq!(c.k, settled);
+}
+
+#[test]
 fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
     let (mut c, d) = (bare(), Drive::new());
     let flat = Signals {
