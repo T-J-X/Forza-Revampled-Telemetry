@@ -23,7 +23,7 @@ Where it sits (TJX, 2026-11-27): the order for every dash is R&D on the web → 
 **final 3D in Blender**. Blender is the last image step. The ComfyUI textures are made first and
 come in as material inputs (`.set("texture", path)`); nothing repaints a finished Blender render.
 All assets are 4K: write each master (16-bit PNG or EXR) to the dash's folder in
-`G:\My Drive\FH6 WheelDash v2 - 4K Masters\` (the Google Drive desktop app syncs it), and commit
+`D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive (the Google Drive folder `FH6 WheelDash v2 - 4K Masters` when the disk is absent), and commit
 only the compressed runtime file. A 3840×2160 Cycles OptiX render of glass at 128 samples takes
 about 15 s on this card and peaks near 4 GB (measured 2026-11-27).
 

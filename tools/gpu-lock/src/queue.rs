@@ -3,7 +3,7 @@
 //! The lock files (the lane's *slots*) are where they have always been, in `Dash_Tools\`:
 //! `gpu.lock` for the PC's card, `gpu-cloud.lock` then `gpu-cloud-2.lock` to `gpu-cloud-10.lock`
 //! for the cloud pool (up to five pods, two jobs on each; asset-forge picks the pod), and
-//! `penpot-1.lock` to `penpot-8.lock` for the local Penpot MCP copies, and `build-1.lock` to
+//! `penpot-1.lock` to `penpot-10.lock` for the local Penpot MCP copies, and `build-1.lock` to
 //! `build-3.lock` for the cargo builds of the threads (three at a time, so the PC keeps its
 //! memory). Their
 //! first three lines (`thread`, `started`, `job`) are the ones asset-forge reads; the queue adds
@@ -59,7 +59,7 @@ pub enum Lane {
     /// The rented cloud pods: up to ten jobs at once, two on each of up to five pods.
     Cloud,
     /// The local Penpot MCP copies on the PC (`docs/design/PENPOT.md`, "Parallel writers"): one
-    /// thread per copy, so eight threads (the dash cap) write to Penpot at once. Slot `penpot-<n>.lock` is the
+    /// thread per copy, so ten threads write to Penpot at once (TJX, 2026-12-01: "Add 2 more"). Slot `penpot-<n>.lock` is the
     /// MCP server `penpot-<n>`.
     Penpot,
     /// The cargo builds on the PC: three at a time. Twelve dash threads that compile at once
@@ -125,6 +125,8 @@ impl Lane {
                 "penpot-6.lock",
                 "penpot-7.lock",
                 "penpot-8.lock",
+                "penpot-9.lock",
+                "penpot-10.lock",
             ],
             Self::Build => &["build-1.lock", "build-2.lock", "build-3.lock"],
         }
@@ -1040,9 +1042,10 @@ mod tests {
         assert_eq!(Lane::Cloud.slots().len(), 10);
         assert_eq!(Lane::Cloud.slots()[9], "gpu-cloud-10.lock");
         assert_eq!(Lane::Cloud.slots()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
-        assert_eq!(Lane::Penpot.slots().len(), 8);
         assert_eq!(Lane::Penpot.slots()[0], "penpot-1.lock");
         assert_eq!(Lane::Penpot.slots()[7], "penpot-8.lock");
+        assert_eq!(Lane::Penpot.slots().len(), 10);
+        assert_eq!(Lane::Penpot.slots()[9], "penpot-10.lock");
         assert_eq!(Lane::Build.slots(), ["build-1.lock", "build-2.lock", "build-3.lock"]);
         assert_eq!(Lane::parse("Build"), Some(Lane::Build));
         assert_eq!(Lane::Build.name(), "build");
