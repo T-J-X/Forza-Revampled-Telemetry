@@ -124,6 +124,53 @@ Boards first (`Cockpit · 02/03 fix round 1` brought to each change, exported to
 - **Not fixed:** F19, F20 (the seller's lens size relabelled as unconfirmed in `RESEARCH.md`; the Drive `SOURCES.md` header left to the per-dash docs thread), F27 (the glass bodies' faint lift, median 0.002 to 0.0035: the family's `studio_glass` ambient, shared), F28 (the gear lens's static key glint and rims, p95 0.355 to 0.368: the studio's strips mirrored in fixed lenses; they swing with lateral G, which the review set holds at 0.12 g; the pilot shows the same), F39 (the plate's floor seam at u = 0.5: the repaint mask lives in the shared `hero::studio::panorama`; at radiance 0.12 behind a 6 px soften no render shows it; a request for shared code).
 - Re-check (fix2c): GPU 0.229 / 0.232 / 0.398 / 0.232 ms cockpit and 0.219 / 0.220 / 0.315 / 0.222 ms hood, sequence p99 0.397 ms (the kit fix adds about 0.04 ms); glance gear 12.3–18.0:1, speed 8.5–11.4:1, rpm 5.2–6.9:1, fill 3.5–5.5:1, lit pods 4.5–7.7:1; stretch 0 px outside every envelope; flash: the pods 3 on / 3 off, the rest the rod's growing edge and the G-lens travelling; static structure p95 under the cap, with the fixed lenses' rim reflections over it (above, F28).
 
+## Fix round 3 (2026-12-15, panel of `f1de0c83`; code `6f15c395`, `0c366794`, `12ace293`, `f888b70c`, `529e9920`; `main` merged at `c92ac378`)
+The panel of 2026-12-10 (orch-liquid-glass, six seats and the checker, below) confirmed 56 findings; the hardware, recreation and rev-limiter ones were fixed, not reported, except where a line below says "in part" with its reason. Boards first: Penpot page `07 · VernierLoupe`, boards A to E ("Fix 3"), exported to `D:\FH6\dashes\vernier_loupe\review\thread\fix3_2026-12-15\board_*.png`; decisions in that folder's `FIXES.md`. Lead · Design's rulings of 2026-12-15 (`D:\FH6\orchestrators\orch-liquid-glass\reviews\vernier_loupe.md`): 11, the ring stays outside the glass as a dash exception (a lit bezel); 15, the echo and the 2 Hz pulse are allowed in the gear glass and its halo only, the digit stays white at 7:1 or better; 17, the 42 px limit applies to the width of the lit stroke for a ring; 26, the Cyclops's B4 is a logged departure and the bevel is kept.
+
+Render of record: `D:\FH6\dashes\vernier_loupe\renders\2026-12-15_fix3f\VernierLoupe\` (RTX 3070 Ti Laptop, release build of `529e9920`'s code on `C:\fh6-targets\vernier_loupe`); review images `review\thread\fix3_2026-12-15\` and its `ev_3f\`.
+
+### GPU (3840×2160, `preview-export --cluster VernierLoupe`, `529e9920`)
+| State | Cockpit | Hood |
+|---|---|---|
+| 01 idle | 0.281 ms | 0.314 ms |
+| 02 mid cruise | 0.298 ms | 0.316 ms |
+| 03 redline strobe | 0.404 ms | 0.323 ms |
+| 04 drift braking | 0.301 ms | 0.318 ms |
+| h1 shift held | 0.400 ms | 0.318 ms |
+| h2 limiter held | 0.407 ms | 0.321 ms |
+
+Sequence (60 frames): p50 0.302 ms, p99 0.408 ms. Parked (lit, bloom): p50 0.294, p99 0.297 ms. Parked and dimmed (no bloom): p50 0.374, p99 0.376 ms. Budget 0.5 ms: met in every state with 0.09 ms to spare (OOP9 yes). The loupe's black core in the detail plane is drawn on the hood only: over the whole plane it cost about 0.1 ms and put the cockpit's shift states at 0.51 ms (render `2026-12-15_fix3b`), and the cockpit sits over the dark binnacle and the scrim.
+
+### Per finding
+- **Rev limiter**
+  - 2 in part: MPH 2.7 → **3.3:1**, "G" 2.0 → **3.0:1** (the gear's bold condensed face at 48 px), ring fill 3.7–4.9:1 (`glance`, all six cockpit states). 4.5:1 for MPH and "G" is not reachable under the static cap: a glyph at 0.19 reaches (0.19 + 0.05) / 0.05 = 4.8:1 sharp and less after the gate's blur, and DESIGN_BAR's static cap (0.20) wins. Both meet large-text 3:1.
+  - 3 yes: the limiter's lit phase is 14 px (7/3 of the 6 px fill) with a white-hot core the fill's width at 0.85 into white; the steady shift stays 8 px in the lamp (`ev_3f\item3_squint.png`).
+  - 11, 15, 17, 26: as ruled (above). 15: the echo glows under the white digit on the cockpit (gear 12.7:1 at h1 and h2); the hood carries the limiter in its ring alone. 17: the ring's lit stroke is 14 px; `flash` 30–41 reports its extent (152 px), the ruling's measure is the stroke.
+  - 12, 13, 14, 16, 18, 22, 23, 27: fixed in `6f15c395` (code, no design change). 16: red flash 0 px (`flash` 30–41). 18: held frames 12–41 flash 49 px only, 9 px tall (the G-lens marker travelling).
+  - 19: placed: the reading counts up for real over frames 40–44 (TASK.md).
+  - 20: the hood shows no echo (ruling 15); the hood board for the ring limiter is board D on page 07.
+- **Hardware and recreation**
+  - 5 yes: the key is lowered to 4° at 0.75 of its radiance, so its glint sits at 0.69 R, off the print, between the reading and the rim (`ev_3f\loupe_02_x2.png`).
+  - 6 yes: the loupe's red and blue indices are pulled to 0.3 of their spread from green: lateral colour at most 1 px at the swell (`ev_3f\fringe_h1_x6.png`).
+  - 7 yes: prism facets curved (exponent 1.6), the studio's ring light round the whole outline, its mirrored studio at 0.45.
+  - 8 in part: the slab's mirrored studio is halved; its body median fell from 0.0015 to 0.0012. The rest is not the mirrored studio: with the studio pitched 45° up (trial `2026-12-15_fix3g`, reverted) the body read 0.0012 to four places. It is the glass family's body light (F27 of fix round 2), shared code.
+  - 9 yes: the prism's core sigma 16; `ev_3f\stretch_h2.png` shows a round glow and no box band.
+  - 10 in part: the plate's ceiling and floor are faded (item 48) and the loupe's studio halved; at ×8 (`ev_3f\stretch_04.png`) faint room shapes remain at 0.4–0.6 R below the tape, median 0.0014–0.0023, none over a figure. A black flag behind the camera (the studio pitched 45° up, trial `fix3g`) put a softbox streak across the reading and the tape, so it was reverted.
+  - 24 yes: the whip is one stretched tick per mark, its length the smear (`ev_3f\item24_whip.png`, f42–44).
+  - 25 yes in part: a fixed index hairline at the vernier's zero, and the tape stands at its rpm on that zero, so a caliper reading is the reading. `VERNIER_ZERO` stays 4 divisions left: at 0 the vernier's line 10 would sit 9 divisions right, past the print field (0.86 R at ×2.5).
+  - 28 yes: the loupe's black core in its detail plane on the hood; black keylines (2.5 px, eight directions) round the "G" and the logo on the hood in place of the 0.55 pad (`hood_white_3c_1to1.png`, render `2026-12-15_fix3c`).
+  - 29 yes: logo zone 248×56 cockpit, 320×56 hood; the wordmark about 16–18 px tall at a 13:1 aspect.
+  - 32 in part: the learned band is a 45° hatch just above the tape; no review state has a learned band, so no render shows it.
+  - 48 yes, Asset check open: plate rebuilt with the ceiling black above 0.38 and the floor below 0.92 (`12ace293`); fresh 1:1 vetting in the recipe and `ASSETS.md`; masters copied to `D:\FH6\dashes\vernier_loupe\masters\2026-12-15_plate_fade\`; Tools · Asset check row filed 2026-12-15 15:45 in `D:\FH6\orchestrators\asset-check\INBOX.md` (R1).
+- **Other**
+  - 30: not a dash defect. HMI's crop is the small carousel cell (178 px; `fh6-osd/src/draw.rs:1386`): the host scales the dash by 178 / 1440 = 0.124 and drops text whose cap comes out under 12 px (`THUMB_MIN_TEXT_PX`), so the speed (cap 64 → 7.9 px) is dropped and the gear (13.9 px) stays. In the big cell the speed is 14.7 px and drawn.
+  - 33–56: document fixes in `b57e73df`; 43 and 47 by the "Closing review" and "Review panel" headings below.
+- **Cold reviewer and blind read (item 35; once, `cold-reviewer` agent, packet `D:\FH6\shared\blind\5207\`, seed 5207, logo masked at cockpit 462,34,264,72, key `fix3_2026-12-15\blind_key_5207.txt`):**
+  - Blind read: gear, speed and rpm zone right in all 8 frames (V4, V5 yes); it read the reading itself in each (8690 for 8640 in glance_04, still the limiter zone). It saw the shift state as the colour of the ring's end, with no separate row (RL12).
+  - First noticed: the reading and the ring, then the gear, then the speed. The ranked order is gear > speed > reading (item 1, glance contrast above); the reader's order follows size and place, not light. Maker: "don't know" (V13 yes for a concept). Against the Cyclops photos: "different" both ways round (the loupe is the dash's hero, not a copy of the window: `RESEARCH.md` §15).
+  - Its findings, not fixed in this round, for the panel re-run: the reading mid-grey and dimmer than speed and gear (intended, item 1); the reading soft or doubled at the limiter's swell (glance_03, 04, 07: at 2× the digits are sharp and single, `ev_3f\reading_03_x2.png`; the studio's pale reflection arcs cross the "8" and the "0", which at glance size reads as softness); the key glint the brightest spot on the screen (item 5 moved it off the print, not under the data's level); the limiter's lavender ring a weaker warning than its blue (the family's shift-lamp colour); the loupe not reading as a magnifier against the photos; unlabelled tape and mph strip; the "G" far below its meter; the cut-corner bevels and the gear's chrome corner "generic sci-fi"; the group weighted left; the gear box's glow softening its edges at the limiter.
+- **Review evidence on `529e9920`'s render:** static structure p95 0.190 over the four states and frames 10–59 (yes), dimmer than the live data (yes); glance gear 10.9–16.1:1, speed 10.2–10.8:1, reading 4.9–6.3:1 (gear > speed > reading, item 1); flash 30–41 only the ring at 10 Hz, worst 10° field 5,474 of 21,526 px², red 0 px; hood over white `hood_white_3c_1to1.png`.
+
 ## Final build, v2 (2026-12-09, head `2f61df35`, goldens `e48ac39e`)
 v2 is the coordinator's option 1 of 2026-12-08: the fixed loupe as the hero, refracting its own print (rpm to 10, a sliding tape and a 10-over-9 vernier) through the kit's detail plane; a ring of light outside its rim; 13 pods on an arc over it; the speed under a cut-corner slab with an mph tape; the gear under a cut-corner prism; the G-lens over a dot lattice. The scope was frozen by the Project Lead on 2026-12-09 ("v2 as on your branch, plus the two spot-check fixes in TASK item 10").
 
@@ -170,8 +217,8 @@ The PC was loaded (the scaffold's own CPU p50 was 1.0 ms against 0.58 ms on 2026
 - **Colour vision:** the limiter state reads by count and position in each panel (`fix1\cvd_03\`).
 - **Rev limiter against TJX's rule of 2026-12-09** ("never a separate row of dots or pods"; the golden rule: none added where the reference has none): the 13 pods are such a row, and the Cyclops reference has no rev device. Raised to the Project Lead as a blocker on 2026-12-09. Ruling (2026-12-09, Lead · Design): no exemption; the pods and their rod are deleted and the rev limiter lives in the loupe's ring of light (`2e044f2b`, RL1–RL22 below, `RESEARCH.md` §14).
 
-## Closing checklist, v2 (before the panel; head `2f61df35`; checklist of `main`'s `CLUSTER_PROMPT.md`)
-Renamed "Closing review" when the panel has run (the gate on `main` counts a closing review only with its panel after it).
+## Closing review, v2 (checklist of `main`'s `CLUSTER_PROMPT.md`; answered on `2f61df35`, the rev-limiter lines on `f1de0c83`; what fix round 3 changed is in its section above)
+The panel of 2026-12-10 ran on `f1de0c83` (section "Review panel" below); it runs again on the fix-round-3 head.
 Yes or no with evidence. Lines answered as for v1 where the code they check did not change are marked "(as v1)" with the v1 evidence above.
 
 **A. Hard rules**
@@ -251,6 +298,21 @@ Yes or no with evidence. Lines answered as for v1 where the code they check did 
 - RL20 yes: at the shift the gear takes a steady echo of the shift lamp (bloom on the cockpit, tint on the hood); on the limiter the `HeroGear` 2 Hz pulse is drawn (`update_on_limiter`, `pulsed`), no strobe beside the gear.
 - RL21 yes: the departure from the Cyclops reference (no rev device) is TJX's and Lead · Design's call, recorded in `RESEARCH.md` §14 with TJX's words; the family spec's "strip" lines are Lead · Design's to update (reported).
 - RL22 yes in part: the review set has `h1_shift_held`, `h2_limiter_held` and the 96-frame `held_sequence` (main's `preview-export`); no low- or high-rpm car render.
+
+## Review panel (2026-12-10, on `f1de0c83`; runs again on the fix-round-3 head)
+Run by orch-liquid-glass. Reviewers, one per lead (`program/phases/07-cluster-factory/AGENTS.md`):
+- hmi-design-director (3A)
+- hmi-ux-lead
+- research-scout-lead
+- tech-artist-lead
+- rust-systems-lead
+- qa-release-lead
+
+Checker: review-panel-checker.
+
+Findings: `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\` (seat1 to seat6 and `CHECKER.md`); summary `D:\FH6\dashes\vernier_loupe\review\PANEL.md`.
+
+Result: 56 findings confirmed in whole or in part; nothing merged on `f1de0c83`. The rev-limiter, hardware and recreation findings were fixed in fix round 3 (section above), items 11, 15, 17 and 26 by Lead · Design's rulings; what stays in part is reported there with its reason.
 
 ## v1 final build (2026-12-08; superseded by the v2 sections above)
 Render of record: `D:\FH6\dashes\vernier_loupe\renders\2026-12-08_final2\VernierLoupe\` (RTX 3070 Ti Laptop, `preview-export --cluster VernierLoupe`, release build on `D:\fh6-targets\slot-12`). It follows `d9290f95` (render `2026-12-08_final`, evidence `review\thread\final_2026-12-08\`) by one change: the 3× loupe tiles of that render showed a magnified major tick crossing its own micro label at idle ("1|0") and in drift ("7|0"), so the window's three tick lengths now scale together until the longest ends a quarter cap above the print (`loupe_tick_fit`, test `the_loupe_ticks_stop_short_of_the_micro_print`; the boards already drew them short). Tiles after: `review\thread\final2_2026-12-08\loupe_x3_sheet.png`. The fix2c measurements (`review\thread\fix2c_measure.txt`) hold for the rest: since then the code changed only the hood pods' radius (14 → 13.5), this tick length and doc comments. The live bench, OSD and logo checks below ran on `d9290f95` (the tick change draws the same rectangles shorter). Crops kept in `docs/handover-shots/cluster-vernier_loupe-{02_mid_cruise,03_redline_strobe,04_drift_braking,hood_03_redline_strobe}_crop.png` (from `final2`).
