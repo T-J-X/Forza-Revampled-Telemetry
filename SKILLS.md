@@ -82,6 +82,21 @@ Token flow: `data/design_tokens.json` (the source of truth) → `fh6-kit::tokens
 
 Where files go (TJX, 2026-12-01): renders, masters, references, board exports and ComfyUI or Blender outputs go on the external drive `D:\FH6\` (`dashes\<snake_name>\{research,boards,masters,renders}`, or `shared\`), as [docs/storage.md](docs/storage.md) lays out. `D:` is the masters' home and the Google Drive folder their fallback when the disk is absent. Cargo targets go on `C:\fh6-targets\` since 2026-12-09 (TJX: "do it on c for speed"; `D:\fh6-targets` is a junction to it), and worktrees never go on `D:`.
 
+Who to ask for what (2026-12-09; session ids are in [AGENTS.md](AGENTS.md), "Organisation (2026-12-09)"). Send a tool problem straight to its owner, never to the Project Lead or TJX:
+
+| Problem | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM), a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876), a stuck Blender job | Tools · Blender |
+| Penpot writers, seats, the MCP version | Tools · Penpot |
+| A new 4K master or plate, before a dash uses it | Tools · Asset check |
+| A design call, a board review, the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM, disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+The asset gate (2026-12-09): every new 4K master and plate passes Tools · Asset check (A1 to A10; PASS or BACK with crops) before a dash uses it, so the ComfyUI and Blender steps each end with that check. Priority categories (Motorsport, Hypercar, Apple Vision, Supercar) go first in the `gpu-lock` local queue and in the asset check.
+
 Added 2026-12-01 (TJX: "install all 7", "i auth all installs of everything"; the project manager is the one installer, so send it what you lack): `webgpu-specs` is installed at user scope (from gfx-rs/wgpu at `35332d2`; it downloads the WebGPU and WGSL specs to `~/.cache/webgpu-specs`) for WebGPU and WGSL lookups in `fh6-gpu`, `fh6-kit` and `tools/web-preview`. Pending until TJX enables them from a card (none was on at 17:00 UTC): Image Deep Research, penpot-atomic-design, Exa Deep Research, github, Engineering, CI Optimizer.
 
 ## 3. Rust rendering and input laws (v2 GPU renderer)
