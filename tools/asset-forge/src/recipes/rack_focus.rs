@@ -71,13 +71,52 @@ const _: () = {
 };
 
 /// The slab's face: polished black obsidian under a clear coat (the prebuild swatch
-/// `polished_obsidian`), so only its rim and crescent catch the studio.
+/// `polished_obsidian`), so only its rim and crescent catch the studio. The coat is rough
+/// enough that the window light's edge reads as a feathered sweep, not a hard horizon line
+/// (stage 4 look check, 2026-12-15).
 fn obsidian() -> Mat {
     Mat::new("dielectric", "rf_polished_obsidian")
         .color([0.003, 0.003, 0.0035])
-        .rough(0.05)
+        .rough(0.14)
         .set("coat", 1.0)
-        .set("coat_rough", 0.02)
+        .set("coat_rough", 0.12)
+}
+
+/// Linear luminance where the highlight shoulder starts.
+const KNEE: f32 = 0.06;
+/// The shoulder's ceiling: no baked pixel of the static plate reaches it, so every glint line
+/// stays under the static cap (0.20; Lead · Design asks for 0.35 max and each glint line's p95
+/// at most 0.20).
+const CEILING: f32 = 0.20;
+
+/// Maps linear luminance `y` through a soft shoulder: unchanged up to `KNEE`, then easing
+/// towards `CEILING` without reaching it.
+fn shoulder(y: f32) -> f32 {
+    if y <= KNEE {
+        return y;
+    }
+    let room = CEILING - KNEE;
+    KNEE + room * (1.0 - (-(y - KNEE) / room).exp())
+}
+
+/// Applies `shoulder` to every pixel of a runtime plate (straight alpha, sRGB), scaling the
+/// colour so its hue holds, and writes it back. Returns the file's new size.
+fn cap_highlights(path: &std::path::Path) -> Result<u64> {
+    let mut im = img::load(path)?;
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let lin = [0, 1, 2].map(|ch| img::srgb_decode(im.get(x, y, ch)));
+            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            if l <= KNEE {
+                continue;
+            }
+            let k = shoulder(l) / l;
+            for (ch, v) in lin.iter().enumerate() {
+                im.set(x, y, ch, img::srgb_encode(v * k));
+            }
+        }
+    }
+    img::save_png(&im, path, false, true)
 }
 
 /// Builds the plate, writes the runtime files and the ledger.
@@ -94,10 +133,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let k = MASTER_SCALE.round().max(1.0) as u32;
     for (i, beauty) in out.beauty.iter().enumerate() {
         let name = format!("plate_{i}.png");
-        let bytes = runtime_png(beauty, &out_dir.join(&name))?;
+        runtime_png(beauty, &out_dir.join(&name))?;
+        let bytes = cap_highlights(&out_dir.join(&name))?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the racked slab's static hardware: a polished obsidian slab under a clear coat with its top rim, ten black-chrome pod collars ({cw} x {ch} px) with unlit smoked lenses in the top lip, the rev bar's black-glass carrier and four domed telltale coins; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (rack_focus::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; Gt7HoodPro's band rig) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
+            "| `{name}` | the racked slab's static hardware: a polished obsidian slab under a clear coat with its top rim, ten black-chrome pod collars ({cw} x {ch} px) with unlit smoked lenses in the top lip, the rev bar's black-glass carrier and four domed telltale coins; covers the 1440 x 560 envelope; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (rack_focus::plate, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1, highlights eased under {CEILING} linear luminance; Gt7HoodPro's band rig) | MIT (asset-forge) | drawn at full strength under the live vectors; the cluster cross-fades the azimuths with the virtual light. Master `plate/{master}` |",
             cw = COLLAR[0],
             ch = COLLAR[1],
             rw = w / k,
@@ -221,6 +261,19 @@ mod tests {
         let last = -660.0 + 59.0 * 22.07 + 18.07;
         assert!(BAR_C[0] - BAR_WH[0] * 0.5 <= first && BAR_C[0] + BAR_WH[0] * 0.5 >= last);
         const { assert!(BAR_C[1] - BAR_WH[1] * 0.5 <= 150.0 && BAR_C[1] + BAR_WH[1] * 0.5 >= 164.0) };
+    }
+
+    #[test]
+    fn the_highlight_shoulder_keeps_every_baked_pixel_under_the_static_cap() {
+        assert_eq!(shoulder(0.03), 0.03);
+        assert!((shoulder(KNEE) - KNEE).abs() < 1e-6);
+        let mut last = 0.0;
+        for i in 0..=1000 {
+            let y = shoulder(i as f32 / 1000.0);
+            assert!(y >= last && y < CEILING);
+            last = y;
+        }
+        assert!(shoulder(1.0) > 0.18, "a full-white glint still reads as a highlight");
     }
 
     #[test]
