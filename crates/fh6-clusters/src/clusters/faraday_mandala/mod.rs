@@ -208,6 +208,11 @@ const RPM_UNDER_LAMPS: f32 = 0.68;
 /// The lit lens's surface glint: its distance from the lens's centre and its radius as shares
 /// of the lens's radius, and its light as a share of the ink, added over the lit lens.
 const LAMP_GLINT: (f32, f32, f32) = (0.45, 0.22, 0.35);
+/// The unlit lens's glint, as a share of the ink: a pinpoint, under the static cap.
+const UNLIT_GLINT: f32 = 0.22;
+/// The smoked lens: the darkened interior's radius as a share of the lens's (the polished collar
+/// round it stays the plate's), and the opacity of black over the plate's lens.
+const LENS_SMOKE: (f32, f32) = (0.86, 0.85);
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
@@ -1006,12 +1011,35 @@ impl FaradayMandala {
         let reach = g.lamp_r * LAMP_SPILL;
         // The key's azimuth (screen convention: the direction from the dish toward the light).
         let key = self.light.angle();
+        let (s, co) = key.sin_cos();
+        // Each lens is smoked glass over a black die: its interior is darkened like the windows,
+        // so the plate's studio reflections (the two strip lights crossed on the flat v18 lens)
+        // stay a hint and the lens reads near black, not as a grey bearing (v17g panel, D4 and T3).
+        for i in 0..LAMPS {
+            let at = g.dish + hardware::lamp_centre(i);
+            p.fill(
+                &Shape::circle(at, g.lamp_r * LENS_SMOKE.0),
+                Color::BLACK.fade(LENS_SMOKE.1),
+            );
+        }
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             for i in 0..LAMPS {
-                if let Some(c) = self.lamp_light(i, pal) {
+                let at = g.dish + hardware::lamp_centre(i);
+                let lit = self.lamp_light(i, pal);
+                // The lens keeps its surface: one small, sharp glint on the key side of the dome,
+                // which follows the studio's key with lateral G (v17g panel, D5 and E2).
+                let glint = at + vec2(co, s) * (g.lamp_r * LAMP_GLINT.0);
+                let gr = g.lamp_r * LAMP_GLINT.1;
+                let shine = if lit.is_some() { LAMP_GLINT.2 } else { UNLIT_GLINT };
+                p.fill(
+                    &Shape::circle(glint, gr),
+                    Gradient::radial(glint, gr)
+                        .stop(0.0, pal.roles.ink.intensity(shine))
+                        .stop(1.0, Color::TRANSPARENT),
+                );
+                if let Some(c) = lit {
                     let [core, mid, dome, spill] = lamp_stops(c, pal.roles.ink, shift, build_cap(pal));
-                    let at = g.dish + hardware::lamp_centre(i);
                     let edge = g.lamp_r / reach;
                     p.fill(
                         &Shape::circle(at, reach),
@@ -1020,17 +1048,6 @@ impl FaradayMandala {
                             .stop(edge * LAMP_CORE, mid)
                             .stop(edge, dome)
                             .stop(1.0, spill),
-                    );
-                    // The lens keeps its surface: a small key-side glint over its light, where the
-                    // studio's key lies on the dome (v17g panel, D5 and E2).
-                    let (s, co) = key.sin_cos();
-                    let glint = at + vec2(co, s) * (g.lamp_r * LAMP_GLINT.0);
-                    let gr = g.lamp_r * LAMP_GLINT.1;
-                    p.fill(
-                        &Shape::circle(glint, gr),
-                        Gradient::radial(glint, gr)
-                            .stop(0.0, pal.roles.ink.intensity(LAMP_GLINT.2))
-                            .stop(1.0, Color::TRANSPARENT),
                     );
                 }
             }
