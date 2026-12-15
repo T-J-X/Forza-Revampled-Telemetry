@@ -779,8 +779,10 @@ impl Cluster for FaradayMandala {
             _ => 0.0,
         };
         // v19: the shown wavenumber slews toward it (`K_SLEW`), so no point of the metal sees
-        // crests pass faster than `CREST_RATE_HZ`. A resume, a flat surface or a first wave snaps.
-        self.k = if resume || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
+        // crests pass faster than `CREST_RATE_HZ`. A resume, a flat surface or a first wave snaps,
+        // and so does the shift point: the strobe locks there, once, so the surface stands still
+        // through the limiter, where only the lamps may flash (RL13).
+        self.k = if resume || self.at_shift() || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
             k
         } else {
             let step = K_SLEW * dt.max(0.0);

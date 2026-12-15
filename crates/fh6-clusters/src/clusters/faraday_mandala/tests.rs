@@ -780,7 +780,7 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     assert!(k > 0.0);
     let mut moved = false;
     for i in 0..120 {
-        let rpm = (2000.0 + 600.0 * i as f32).min(8600.0);
+        let rpm = (2000.0 + 600.0 * i as f32).min(7600.0);
         d.step(&mut c, &revs(rpm), dt);
         let crests = (c.k - k).abs() * CREST_REACH / TAU / dt;
         assert!(
@@ -793,11 +793,18 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     assert!(moved, "the surface never followed the pull");
     // Held at one rpm, it reaches that rpm's wavenumber and stays.
     for _ in 0..600 {
-        d.step(&mut c, &revs(8600.0), dt);
+        d.step(&mut c, &revs(7600.0), dt);
     }
     let settled = c.k;
-    d.step(&mut c, &revs(8600.0), dt);
+    d.step(&mut c, &revs(7600.0), dt);
     assert_eq!(c.k, settled);
+    // At the shift point the strobe locks: the surface takes its rpm's wavenumber at once.
+    d.step(&mut c, &revs(8600.0), dt);
+    let locked = c.k;
+    for _ in 0..30 {
+        d.step(&mut c, &revs(8600.0), dt);
+        assert_eq!(c.k, locked, "the surface moved on the limiter");
+    }
 }
 
 #[test]
