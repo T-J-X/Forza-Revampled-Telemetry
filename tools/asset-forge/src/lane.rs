@@ -1,8 +1,8 @@
 //! GPU lanes, each with its lock files next to the tools (`SKILLS.md`, section 5). `local` is
 //! this PC's card and runs one job at a time (`gpu.lock`). `cloud` is the pool of rented pods
-//! driven by [`crate::cloud`]: up to three pods with two seats each, so up to six jobs at a time,
+//! driven by [`crate::cloud`]: up to five pods with two seats each, so up to ten jobs at a time,
 //! one for each of its lock files (`gpu-cloud.lock`, then `gpu-cloud-2.lock` to
-//! `gpu-cloud-6.lock`). This module also finds the Google Drive masters folder
+//! `gpu-cloud-10.lock`). This module also finds the Google Drive masters folder
 //! and copies a job's 4K outputs into it when a run asks for that with `--masters`.
 use crate::error::{io_err, tool_err, ForgeError, Result};
 use std::path::{Path, PathBuf};
@@ -57,6 +57,10 @@ impl Lane {
                 "gpu-cloud-4.lock",
                 "gpu-cloud-5.lock",
                 "gpu-cloud-6.lock",
+                "gpu-cloud-7.lock",
+                "gpu-cloud-8.lock",
+                "gpu-cloud-9.lock",
+                "gpu-cloud-10.lock",
             ],
         }
     }
@@ -164,8 +168,14 @@ pub fn valid_masters_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// Finds the masters folder: `FH6_MASTERS_DIR`, or `<drive>:\My Drive\<MASTERS_FOLDER>` on the
-/// first drive letter that has it (the Google Drive desktop app picks the letter).
+/// The folder at the root of the FH6 drive (the external disk with the volume label `FH6`) that
+/// holds every dash's research, boards, masters and renders.
+pub const FH6_DRIVE_FOLDER: &str = "FH6";
+
+/// Finds the Google Drive masters folder: `FH6_MASTERS_DIR`, or
+/// `<drive>:\My Drive\<MASTERS_FOLDER>` on the first drive letter that has it (the Google Drive
+/// desktop app picks the letter). It is the fallback store, used when the FH6 drive is absent
+/// ([`fh6_drive_root`]).
 #[must_use]
 pub fn masters_root() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("FH6_MASTERS_DIR").map(PathBuf::from) {
@@ -176,23 +186,71 @@ pub fn masters_root() -> Option<PathBuf> {
         .find(|dir| dir.is_dir())
 }
 
-/// The masters folder of one dash (`name` is its `snake_name`, or `shared`). The folder is
-/// created inside the Drive folder; the Drive folder itself must already be mounted.
+/// Finds the FH6 drive's folder: `FH6_DRIVE_DIR`, or `<drive>:\FH6` on the first drive letter
+/// where it holds a `dashes` folder (the disk is on USB, so it can be absent).
+#[must_use]
+pub fn fh6_drive_root() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("FH6_DRIVE_DIR").map(PathBuf::from) {
+        return is_fh6_root(&dir).then_some(dir);
+    }
+    (b'D'..=b'Z')
+        .map(|letter| PathBuf::from(format!("{}:\\{FH6_DRIVE_FOLDER}", letter as char)))
+        .find(|dir| is_fh6_root(dir))
+}
+
+/// True when `dir` is laid out as the FH6 drive's folder: it holds `dashes`.
+fn is_fh6_root(dir: &Path) -> bool {
+    dir.join("dashes").is_dir()
+}
+
+/// Where the masters of `name` go, given the stores that are present. The FH6 drive comes first:
+/// `<fh6>\dashes\<name>\masters` for a dash that has its folder there, `<fh6>\shared\masters` for
+/// `shared`, and `<fh6>\shared\<name>\masters` for any other name (the OSD's set). Without the
+/// FH6 drive it is `<drive>\<name>` in the Google Drive folder. `forced_drive` is true when
+/// `FH6_MASTERS_DIR` names the Google Drive folder by hand, which wins over the FH6 drive.
+#[must_use]
+pub fn masters_path(name: &str, forced_drive: bool, fh6: Option<&Path>, drive: Option<&Path>) -> Option<PathBuf> {
+    if forced_drive {
+        return drive.map(|root| root.join(name));
+    }
+    let Some(root) = fh6 else {
+        return drive.map(|root| root.join(name));
+    };
+    let dash = root.join("dashes").join(name);
+    Some(if name == "shared" {
+        root.join("shared").join("masters")
+    } else if dash.is_dir() {
+        dash.join("masters")
+    } else {
+        root.join("shared").join(name).join("masters")
+    })
+}
+
+/// The folder for files every dash shares (the cloud spend log): `<fh6>\shared`, else `shared`
+/// in the Google Drive folder. `None` when neither store is present.
+#[must_use]
+pub fn shared_dir() -> Option<PathBuf> {
+    fh6_drive_root().or_else(masters_root).map(|root| root.join("shared"))
+}
+
+/// The masters folder of one dash (`name` is its `snake_name`, or `shared`), created if it is
+/// missing: on the FH6 drive when that is connected, else in the Google Drive folder
+/// ([`masters_path`]).
 pub fn masters_dir(name: &str) -> Result<PathBuf> {
     if !valid_masters_name(name) {
         return Err(ForgeError::Usage(format!(
             "--masters takes a dash's snake_name or shared, not {name}"
         )));
     }
-    let root = masters_root().ok_or_else(|| {
+    let forced = std::env::var_os("FH6_MASTERS_DIR").is_some();
+    let dir = masters_path(name, forced, fh6_drive_root().as_deref(), masters_root().as_deref()).ok_or_else(|| {
         tool_err(
             "masters",
             format!(
-                "the Drive folder {MASTERS_FOLDER} is not mounted (set FH6_MASTERS_DIR, or start the Google Drive app)"
+                "no masters store: the FH6 drive (<drive>:\\{FH6_DRIVE_FOLDER}\\dashes) is not connected and the Drive folder {MASTERS_FOLDER} is not mounted (connect the disk, set FH6_DRIVE_DIR or FH6_MASTERS_DIR, or start the Google Drive app)"
             ),
         )
     })?;
-    let dir = root.join(name);
     std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
     Ok(dir)
 }
@@ -322,6 +380,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn masters_go_to_the_fh6_drive_first_and_to_google_drive_without_it() {
+        let base = std::env::temp_dir().join(format!("forge_lane_masters_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (fh6, drive) = (base.join("FH6"), base.join("drive"));
+        std::fs::create_dir_all(fh6.join("dashes").join("retro_cyber")).unwrap();
+        std::fs::create_dir_all(&drive).unwrap();
+        // A dash with its folder on the FH6 drive.
+        assert_eq!(
+            masters_path("retro_cyber", false, Some(&fh6), Some(&drive)),
+            Some(fh6.join("dashes").join("retro_cyber").join("masters"))
+        );
+        // `shared`, and a name that is not a dash folder (the OSD's set).
+        assert_eq!(
+            masters_path("shared", false, Some(&fh6), Some(&drive)),
+            Some(fh6.join("shared").join("masters"))
+        );
+        assert_eq!(
+            masters_path("osd", false, Some(&fh6), None),
+            Some(fh6.join("shared").join("osd").join("masters"))
+        );
+        // The disk is unplugged: the Google Drive folder is the fallback.
+        assert_eq!(
+            masters_path("retro_cyber", false, None, Some(&drive)),
+            Some(drive.join("retro_cyber"))
+        );
+        // FH6_MASTERS_DIR names the Google Drive folder by hand and wins.
+        assert_eq!(
+            masters_path("retro_cyber", true, Some(&fh6), Some(&drive)),
+            Some(drive.join("retro_cyber"))
+        );
+        assert_eq!(masters_path("retro_cyber", true, Some(&fh6), None), None);
+        // Neither store.
+        assert_eq!(masters_path("retro_cyber", false, None, None), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_folder_is_the_fh6_drive_only_with_its_dashes_folder() {
+        let base = std::env::temp_dir().join(format!("forge_lane_fh6_root_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        assert!(!is_fh6_root(&base));
+        std::fs::create_dir_all(base.join("dashes")).unwrap();
+        assert!(is_fh6_root(&base));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn lane_parses_both_names_and_rejects_others() {
         assert_eq!(Lane::parse("cloud").ok(), Some(Lane::Cloud));
         assert_eq!(Lane::parse(" Local ").ok(), Some(Lane::Local));
@@ -332,9 +438,15 @@ mod tests {
     #[test]
     fn each_lane_has_its_own_lock_files() {
         assert_eq!(Lane::Local.lock_names(), ["gpu.lock"]);
-        assert_eq!(Lane::Cloud.lock_names().len(), 6);
+        assert_eq!(Lane::Cloud.lock_names().len(), 10);
         assert_eq!(Lane::Cloud.lock_names()[..2], ["gpu-cloud.lock", "gpu-cloud-2.lock"]);
         assert_eq!(Lane::Cloud.lock_names()[5], "gpu-cloud-6.lock");
+        assert_eq!(Lane::Cloud.lock_names()[9], "gpu-cloud-10.lock");
+        // Two lock files for each pod the pool may run.
+        assert_eq!(
+            Lane::Cloud.lock_names().len(),
+            crate::cloud::MAX_PODS as usize * crate::cloud::SEATS_PER_POD
+        );
     }
 
     #[test]
@@ -363,7 +475,7 @@ job: b
         // A slot of another lane, or one that is not held, falls back to every holder.
         let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu.lock")).unwrap();
         assert_eq!(all.thread, "A + B");
-        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-6.lock")).unwrap();
+        let all = Lock::read_with(&dir, Lane::Cloud, Some("gpu-cloud-10.lock")).unwrap();
         assert_eq!(all.thread, "A + B");
         let _ = std::fs::remove_dir_all(&dir);
     }

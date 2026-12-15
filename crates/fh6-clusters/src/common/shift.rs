@@ -11,7 +11,7 @@
 //! `analog15` jewels on an arc, `modern11` converging diamonds, `beads11` droplets and `vfdStrip`
 //! (use the segmented [`fh6_kit::SegmentedBar`] for that one).
 use super::ShiftLights;
-use fh6_kit::{vec2, Cap, Color, Glow, Gradient, LayerOptions, Painter, Palette, Rect, Shape, Stroke, Vec2};
+use fh6_kit::{vec2, Cap, Color, Glow, Gradient, LayerOptions, Painter, Palette, Rect, Shape, Signals, Stroke, Vec2};
 
 /// The lens shape of a pod.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -116,10 +116,19 @@ impl ShiftLights {
         self.level
     }
 
-    /// True at or above the shift point (all pods take the shift colour and strobe).
+    /// True at or above the shift point (all pods take the shift colour; with
+    /// [`ShiftLights::update`] they also strobe, with [`ShiftLights::update_split`] they hold the
+    /// steady lamp and release 120 rpm under the shift point).
     #[must_use]
     pub fn over_shift(&self) -> bool {
         self.over_shift
+    }
+
+    /// True while the strip strobes: the shift point with [`ShiftLights::update`], the limiter
+    /// with [`ShiftLights::update_split`].
+    #[must_use]
+    pub fn strobing(&self) -> bool {
+        self.limiter
     }
 
     /// The colour of pod `i` this frame (`None` when unlit or strobed off).
@@ -179,7 +188,15 @@ impl LimiterCue {
         Self::default()
     }
 
-    /// Advances: `over` is true while at or above the shift point.
+    /// Advances with the limiter itself (rev-limiter spec S2, opt-in): the cue rises while
+    /// [`Signals::on_limiter`] holds, so [`LimiterCue::held`] counts time on the limiter, not
+    /// time past the shift point (RL7), and a steady shift never warms it.
+    pub fn update_on_limiter(&mut self, sig: &Signals, ramp_s: f32, dt: f32) {
+        self.update(sig.on_limiter, ramp_s, dt);
+    }
+
+    /// Advances: `over` is true while the cue's state holds. Today's dashes pass "at or above
+    /// the shift point"; [`LimiterCue::update_on_limiter`] passes the limiter.
     pub fn update(&mut self, over: bool, ramp_s: f32, dt: f32) {
         let step = dt.max(0.0) / ramp_s.max(1e-3);
         if over {
@@ -229,7 +246,98 @@ pub fn draw_rail(p: &mut Painter<'_>, rect: Rect, palette: &Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::{Signals, Tokens};
+    use fh6_kit::Tokens;
+
+    const DT: f32 = 1.0 / 60.0;
+
+    fn at(rpm: f32, on_limiter: bool) -> Signals {
+        let (max, shift) = (8700.0, 8700.0 * 0.97);
+        Signals {
+            rpm,
+            max_rpm: max,
+            limiter_rpm: max,
+            shift_rpm: shift,
+            rpm_fraction: rpm / max,
+            shift_fraction: rpm / shift,
+            on_limiter,
+            ..Signals::default()
+        }
+    }
+
+    #[test]
+    fn split_strip_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "liquidGlass");
+        let lamp = pal.shift_lamp();
+        let hyst = t.rev_stages.hysteresis_rpm;
+        for reduced in [false, true] {
+            let mut s = ShiftLights::new(15);
+            // RL5 / RL7: 2 s at the shift point, under the limiter: every pod, every frame, the
+            // steady lamp (no strobe, no breath).
+            for i in 0..120 {
+                let rpm = if i % 2 == 0 { 8450.0 } else { 8560.0 };
+                s.update_split(&at(rpm, false), false, hyst, &pal, i as f32 * DT, DT, reduced);
+                assert!(s.over_shift() && !s.strobing() && !s.animating(), "frame {i}");
+                for pod in 0..15 {
+                    assert_eq!(s.color_of(pod, &pal), Some(lamp), "frame {i} pod {pod}");
+                }
+            }
+            // RL9: the limiter strobes, lit on its first frame, off within half a period.
+            let mut lit = Vec::new();
+            for i in 0..12 {
+                s.update_split(&at(8680.0, true), true, hyst, &pal, 2.0 + i as f32 * DT, DT, reduced);
+                lit.push(s.color_of(7, &pal).is_some());
+                assert!(s.strobing() && s.animating());
+            }
+            assert!(lit[0], "lit on the first limiter frame");
+            if !reduced {
+                assert!(lit.iter().any(|l| !l), "the strip strobes on the limiter: {lit:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn split_strip_releases_120_rpm_under_the_shift_point() {
+        // RL10.
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let hyst = t.rev_stages.hysteresis_rpm;
+        let shift = 8700.0 * 0.97;
+        let mut s = ShiftLights::new(10);
+        s.update_split(&at(shift, false), false, hyst, &pal, 0.0, DT, false);
+        assert!(s.over_shift(), "on at the crossing frame");
+        s.update_split(&at(shift - 100.0, false), false, hyst, &pal, 0.0, DT, false);
+        assert!(s.over_shift(), "held inside the hysteresis");
+        s.update_split(&at(shift - 121.0, false), false, hyst, &pal, 0.0, DT, false);
+        assert!(!s.over_shift(), "released on the frame it falls under shift - 120");
+        // The limiter implies the shift, even inside its bounce band under the shift point.
+        s.update_split(&at(shift - 200.0, false), true, hyst, &pal, 0.0, DT, false);
+        assert!(s.over_shift() && s.strobing());
+    }
+
+    #[test]
+    fn legacy_update_still_strobes_from_the_shift_point() {
+        // Today's path is unchanged: dashes move to the split in their own threads.
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "liquidGlass");
+        let mut s = ShiftLights::new(15);
+        s.update(&at(8460.0, false), &pal, 0.0, DT, false);
+        assert!(s.over_shift() && s.strobing());
+        assert_eq!(s.color_of(7, &pal), Some(pal.shift), "the plain shift role, lit first");
+    }
+
+    #[test]
+    fn limiter_cue_on_the_limiter_counts_limiter_time_only() {
+        let mut c = LimiterCue::new();
+        for _ in 0..120 {
+            c.update_on_limiter(&at(8500.0, false), 0.25, DT);
+        }
+        assert_eq!((c.level(), c.held()), (0.0, 0.0), "the shift point is not the limiter");
+        for _ in 0..30 {
+            c.update_on_limiter(&at(8680.0, true), 0.25, DT);
+        }
+        assert!(c.held() > 0.45 && c.level() > 0.99);
+    }
 
     #[test]
     fn strip_lights_outside_in_and_takes_the_shift_colour() {

@@ -1,6 +1,6 @@
 //! Real `gpu-lock` processes sharing one folder: the order of the queue and the hand-over gap,
 //! holders and waiters whose process dies, a lock file made by hand, the time limit, `take`,
-//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's eight.
+//! `release`, `cancel`, `status`, the cloud lane's two slots and the penpot lane's ten.
 #![allow(
     clippy::unwrap_used,
     clippy::panic,
@@ -410,7 +410,7 @@ fn cancel_stops_a_running_job_and_frees_the_lock() {
 }
 
 #[test]
-fn the_cloud_lane_runs_six_jobs_at_once() {
+fn the_cloud_lane_runs_ten_jobs_at_once() {
     let folder = Folder::new("cloud");
     let slots = [
         "gpu-cloud.lock",
@@ -419,40 +419,47 @@ fn the_cloud_lane_runs_six_jobs_at_once() {
         "gpu-cloud-4.lock",
         "gpu-cloud-5.lock",
         "gpu-cloud-6.lock",
+        "gpu-cloud-7.lock",
+        "gpu-cloud-8.lock",
+        "gpu-cloud-9.lock",
+        "gpu-cloud-10.lock",
     ];
     let mut running = Vec::new();
     for (at, slot) in slots.iter().enumerate() {
         let thread = format!("T{}", at + 1);
-        running.push(folder.run(&thread, "cloud", 3000, &[]));
+        running.push(folder.run(&thread, "cloud", 10_000, &[]));
         wait_until("each run to hold the next cloud lock", LONG, || {
             folder.holder(slot).as_deref() == Some(thread.as_str())
         });
     }
-    let mut seventh = folder.run("T7", "cloud", 100, &[]);
-    wait_until("the seventh to wait", LONG, || folder.waiting("cloud", "T7"));
+    let mut eleventh = folder.run("T11", "cloud", 100, &[]);
+    wait_until("the eleventh to wait", LONG, || folder.waiting("cloud", "T11"));
     std::thread::sleep(Duration::from_millis(400));
-    assert!(folder.event("took", "T7").is_none(), "all six cloud locks are held");
+    assert!(folder.event("took", "T11").is_none(), "all ten cloud locks are held");
     for child in &mut running {
         assert_eq!(finish(child, LONG), 0);
     }
-    assert_eq!(finish(&mut seventh, LONG), 0);
-    assert!(folder.event("took", "T7").is_some());
+    assert_eq!(finish(&mut eleventh, LONG), 0);
+    assert!(folder.event("took", "T11").is_some());
 }
 
 #[test]
-fn the_penpot_lane_gives_eight_threads_a_copy_each_and_a_gpu_release_keeps_them() {
+fn the_penpot_lane_gives_ten_threads_a_copy_each_and_a_gpu_release_keeps_them() {
     let folder = Folder::new("penpot");
     let mut takes = Vec::new();
-    for (at, thread) in ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"].into_iter().enumerate() {
-        takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "1"]));
-        let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "0.5"]);
+    for (at, thread) in ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"]
+        .into_iter()
+        .enumerate()
+    {
+        takes.push(folder.take(thread, &["--lane", "penpot", "--minutes", "5"]));
+        let out = folder.output(&["wait", "--thread", thread, "--lane", "penpot", "--wait-minutes", "2"]);
         assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
         let slot = format!("penpot-{}.lock", at + 1);
         assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("LOCKED {slot}")));
         assert_eq!(folder.holder(&slot).as_deref(), Some(thread));
     }
-    let mut ninth = folder.take("P9", &["--lane", "penpot", "--minutes", "1"]);
-    wait_until("P9 to wait", LONG, || folder.waiting("penpot", "P9"));
+    let mut eleventh = folder.take("P11", &["--lane", "penpot", "--minutes", "5"]);
+    wait_until("P11 to wait", LONG, || folder.waiting("penpot", "P11"));
     // A release without --lane looks at the GPU lanes only, so the Penpot slot stays held.
     let out = folder.output(&["release", "--thread", "P2"]);
     assert_eq!(out.status.code(), Some(0));
@@ -460,18 +467,58 @@ fn the_penpot_lane_gives_eight_threads_a_copy_each_and_a_gpu_release_keeps_them(
     let out = folder.output(&["status"]);
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     assert!(text.contains("penpot-3.lock: held by \"P3\""), "{text}");
-    assert!(text.contains("1. \"P9\""), "{text}");
+    assert!(text.contains("penpot-10.lock: held by \"P10\""), "{text}");
+    assert!(text.contains("1. \"P11\""), "{text}");
     let out = folder.output(&["release", "--thread", "P2", "--lane", "penpot"]);
     assert_eq!(out.status.code(), Some(0));
-    let out = folder.output(&["wait", "--thread", "P9", "--lane", "penpot", "--wait-minutes", "0.5"]);
+    let out = folder.output(&["wait", "--thread", "P11", "--lane", "penpot", "--wait-minutes", "2"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("LOCKED penpot-2.lock"));
-    for thread in ["P1", "P3", "P4", "P5", "P6", "P7", "P8", "P9"] {
+    for thread in ["P1", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11"] {
         let out = folder.output(&["release", "--thread", thread, "--lane", "penpot"]);
         assert_eq!(out.status.code(), Some(0));
     }
-    for child in takes.iter_mut().chain(std::iter::once(&mut ninth)) {
+    for child in takes.iter_mut().chain(std::iter::once(&mut eleventh)) {
         assert_eq!(finish(child, LONG), 0);
     }
+}
+
+#[test]
+fn the_build_lane_runs_three_builds_at_once_in_the_order_they_asked() {
+    let folder = Folder::new("build");
+    let mut running = Vec::new();
+    for (at, thread) in ["B1", "B2", "B3"].into_iter().enumerate() {
+        running.push(folder.run(thread, "build", 6000, &[]));
+        let slot = format!("build-{}.lock", at + 1);
+        wait_until("each build to hold the next build lock", LONG, || {
+            folder.holder(&slot).as_deref() == Some(thread)
+        });
+    }
+    let mut fourth = folder.run("B4", "build", 100, &[]);
+    wait_until("the fourth to wait", LONG, || folder.waiting("build", "B4"));
+    let mut fifth = folder.run("B5", "build", 100, &[]);
+    wait_until("the fifth to wait", LONG, || folder.waiting("build", "B5"));
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(folder.event("took", "B4").is_none(), "all three build locks are held");
+    let out = folder.output(&["status", "--lane", "build"]);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(text.contains("build-2.lock: held by \"B2\""), "{text}");
+    let first = text.find("1. \"B4\"").unwrap_or(usize::MAX);
+    let second = text.find("2. \"B5\"").unwrap_or(usize::MAX);
+    assert!(first < second && second < usize::MAX, "{text}");
+    // The GPU's lock is another lane: a build never waits for it, or holds it.
+    assert_eq!(folder.holder("gpu.lock"), None);
+    // A release without --lane looks at the GPU lanes only, so the builds go on.
+    let out = folder.output(&["release", "--thread", "B1"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(folder.holder("build-1.lock").as_deref(), Some("B1"));
+    for child in &mut running {
+        assert_eq!(finish(child, LONG), 0);
+    }
+    assert_eq!(finish(&mut fourth, LONG), 0);
+    assert_eq!(finish(&mut fifth, LONG), 0);
+    let (fourth_took, fifth_took) = (folder.event("took", "B4"), folder.event("took", "B5"));
+    assert!(fourth_took.is_some() && fifth_took.is_some());
+    assert!(fourth_took <= fifth_took, "first come, first served");
 }
 
 #[test]

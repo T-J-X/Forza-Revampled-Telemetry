@@ -242,7 +242,7 @@ pub const WATCHDOG_POLL_SECS: u64 = 30;
 /// log line goes to the network volume in the background, the two limits are checked before the
 /// probes, and a second loop that needs nothing but the clock enforces the end of life on its
 /// own, in case the first one hangs anyway.
-const WATCHDOG: &str = r#"# asset-forge cloud lane: the pod's start command (asset-forge, src/cloud/pod.rs).
+pub(super) const WATCHDOG: &str = r#"# asset-forge cloud lane: the pod's start command (asset-forge, src/cloud/pod.rs).
 mkdir -p /run/forge
 date +%s > /run/forge/boot
 touch /run/forge/activity
@@ -332,7 +332,7 @@ log ready
 
 /// Hands over to the image's own start script, which sets up sshd from `PUBLIC_KEY` and keeps
 /// the container alive. The fallback does the same by hand for an image without one.
-const HANDOVER: &str = r#"if [ -x /start.sh ]; then exec /start.sh; fi
+pub(super) const HANDOVER: &str = r#"if [ -x /start.sh ]; then exec /start.sh; fi
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 echo "$PUBLIC_KEY" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
 service ssh start || /usr/sbin/sshd

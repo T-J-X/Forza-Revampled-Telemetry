@@ -15,3 +15,4 @@ pub mod housing;
 pub mod kit;
 pub mod registry;
 pub mod review;
+pub mod weather;

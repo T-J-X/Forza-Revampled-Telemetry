@@ -15,8 +15,8 @@ use fh6_kit::mesh::{MeshData, MeshDraw, MeshShading};
 use fh6_kit::perspective::Camera25;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{
-    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, Painter, Pool, Rect,
-    SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
+    deg, vec2, Affine, Cap, Color, Glass, Glow, Gradient, Kit, LayerOptions, Layout, Logo, LogoZone, Painter, Pool,
+    Rect, SegmentedBar, Shadow, Shape, Stroke, TextStyle, TickRing, Tokens, Vec2,
 };
 
 const W: u32 = 960;
@@ -710,6 +710,7 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         brand_name: "Porsche".into(),
         custom_name: "TJX".into(),
         loading: false,
+        zone: LogoZone::Brand,
     };
     let mut used = Rect::from_center_size(vec2(0.0, 0.0), Vec2::ZERO);
     let img = render_named(&mut kit, &ctx, "brand_logo", |p| {
@@ -721,6 +722,96 @@ fn a_cars_brand_logo_decodes_uploads_and_draws() {
         .filter(|&(x, y)| img.pixel(x, y).is_some_and(|px| px[3] > 128))
         .count();
     assert!(lit > 500, "the logo puts pixels on screen ({lit})");
+}
+
+/// The logo zone in each `LogoZone`: Brand draws the dial alone; Name draws the custom name and
+/// never the dial; Both draws the dial in the top part of the zone and the name on a line under
+/// it, all inside the zone. An empty custom name falls back to the brand in Name and Both, and a
+/// loading logo draws nothing in any of them. Set `FH6_KIT_DUMP` to see the renders.
+#[test]
+fn the_logo_zone_draws_the_brand_the_name_or_both() {
+    let (ctx, mut kit) = setup();
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let index = LogoIndex::load(&assets).expect("assets/logos/logos.json");
+    let cars = CarDatabase::load(assets.join("car_brands/car_brands.json")).expect("car_brands.json");
+    let porsche = index.car_brand(&cars, 3667).logo.expect("the GT3 has a brand logo");
+    let image = index
+        .load_dial(kit.images_mut(), &ctx.device, &ctx.queue, porsche)
+        .expect("the dial loads");
+    let source = kit.images().source_size(image).expect("its picture's size");
+    let style = LogoStyle::new(kit.font_choice(None).wide);
+    let logo_in = |zone: LogoZone, custom: &str| Logo {
+        image: Some(image),
+        brand_name: "Porsche".into(),
+        custom_name: custom.into(),
+        loading: false,
+        zone,
+    };
+    // Liquid Glass's wide 240 x 48 zone and a squarer one, in local units.
+    for (w, h) in [(480.0_f32, 96.0_f32), (300.0, 200.0)] {
+        let zone = Rect::from_center_size(vec2(0.0, 0.0), vec2(w, h));
+        let mut drawn = |name: &str, logo: &Logo| {
+            let mut used = Rect::from_center_size(vec2(0.0, 0.0), Vec2::ZERO);
+            let img = render_named(&mut kit, &ctx, &format!("logo_zone_{name}_{w}"), |p| {
+                used = logo::draw(p, zone, logo, &style);
+            });
+            (used, img)
+        };
+        let (brand, brand_img) = drawn("brand", &logo_in(LogoZone::Brand, "TJX"));
+        assert_eq!(brand, logo::fit(zone, source), "{w}x{h} Brand: the dial alone");
+
+        let (name, name_img) = drawn("name", &logo_in(LogoZone::Name, "TJX"));
+        assert_ne!(name, brand, "{w}x{h} Name: the wordmark, not the dial");
+        assert!(
+            name.width() > 0.0 && name_img.covered() > 50,
+            "{w}x{h} Name: the name shows"
+        );
+        assert!(name_img.pixels != brand_img.pixels);
+        // The host's form of Name (`with_zone` empties the brand) draws the same.
+        let (_, hosted) = drawn("name_hosted", &logo_in(LogoZone::Name, "TJX").with_zone(LogoZone::Name));
+        assert!(
+            hosted.pixels == name_img.pixels,
+            "{w}x{h}: the hosted Name draws the same"
+        );
+
+        let (both, both_img) = drawn("both", &logo_in(LogoZone::Both, "TJX"));
+        let (dial, line) = logo::fit_both(zone, source);
+        assert!(
+            both.min.y <= dial.min.y + 0.5 && both.max.y >= line.min.y,
+            "{w}x{h} Both: the dial over the name line ({both:?})"
+        );
+        assert!(
+            both.min.x >= zone.min.x - 0.5 && both.max.x <= zone.max.x + 0.5,
+            "{w}x{h} Both: inside the zone"
+        );
+        assert!(both.max.y <= zone.max.y + 0.5, "{w}x{h} Both: inside the zone");
+        assert!(
+            dial.height() <= brand.height() + 1e-3,
+            "{w}x{h} Both: the dial makes room"
+        );
+        assert!(both_img.covered() > brand_img.covered() / 2);
+
+        // A long name still fits the line.
+        let (long, _) = drawn("both_long", &logo_in(LogoZone::Both, "Night Shift Racing Club"));
+        assert!(long.max.x <= zone.max.x + 0.5 && long.min.x >= zone.min.x - 0.5);
+
+        // No custom name: Name and Both show the brand as Brand does.
+        for zone_mode in [LogoZone::Name, LogoZone::Both] {
+            let (used, img) = drawn("empty_name", &logo_in(zone_mode, "  "));
+            assert_eq!(used, brand, "{w}x{h} {zone_mode} with no name: the brand");
+            assert!(img.pixels == brand_img.pixels);
+        }
+        // Loading: nothing in any mode.
+        for zone_mode in [LogoZone::Brand, LogoZone::Name, LogoZone::Both] {
+            let loading = Logo {
+                loading: true,
+                image: None,
+                ..logo_in(zone_mode, "TJX")
+            };
+            let (_, img) = drawn("loading", &loading);
+            assert_eq!(img.covered(), 0, "{w}x{h} {zone_mode}: nothing while loading");
+        }
+    }
 }
 
 /// A dial uploaded from 512 px down, a slice at a time, draws within 1 of 255 per channel of its
@@ -818,7 +909,7 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
         let id = brand.logo.expect("a branded car");
         let name = brand.name.clone();
         let before = kit.images().len();
-        logo.show(Some(brand), "TJX");
+        logo.show(Some(brand), "TJX", LogoZone::Brand);
         assert!(logo.busy(), "{name}: the dial is on its way");
         // The worker is decoding. This thread does the same work before it polls, so that the
         // polls counted below are the upload's and not the wait for the decode.
@@ -828,6 +919,7 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
             brand_name: name.clone(),
             custom_name: "TJX".into(),
             loading: true,
+            zone: LogoZone::Brand,
         };
         assert_eq!(*logo.logo(), waiting, "{name}: the names, marked loading");
         // With the names set and the dial on its way, the zone draws nothing: not the name
@@ -882,8 +974,115 @@ fn a_cars_logo_loads_on_the_worker_and_uploads_over_frames() {
         );
         assert!(a.covered() > 500, "{name} puts pixels on screen");
         // The next car of the brand has it at once, with no new image.
-        logo.show(Some(index.car_brand(&cars, ordinal)), "TJX");
+        logo.show(Some(index.car_brand(&cars, ordinal)), "TJX", LogoZone::Brand);
         assert_eq!(logo.logo().image, Some(image));
         assert!(!logo.busy());
+    }
+}
+
+/// Glyphs whose contours overlap (variable faces keep them) render without a notch, seam or
+/// interior line through the real text shader, in the ways the dashes draw them: plain fill, an
+/// outer keyline (a bolder copy under a black one), inner keylines that put the edge one and
+/// nearly two texels inside the outline (where hidden edges would show), and glow. Each style is
+/// a column; each overlap face a row: Exo 2 800 (KineticLiquidMetal's gear) and 500, Unbounded
+/// 600 and Jost 500, then Russo One (a static face, no overlaps) as the control. Cap 120 px, about 2.7 screen pixels per atlas texel, like a 4K hero gear.
+/// With `FH6_KIT_DUMP` set the sheet is saved as `overlap_glyphs.png` for the visual review
+/// (2026-12-01; the hidden-edge cracks were fixed by `a4e03309`). The test stores no image: it
+/// checks that every cell is inked, so it runs on any adapter.
+///
+/// Known limit of negative synthetic weights, not an overlap defect: at the 1.8-texel inset
+/// (weight -0.9) Exo 2 500's "4" shows a grey wedge in the thin arm of its bar right of the
+/// stem, because the arm is thinner than two insets and closes up. A union of the contours
+/// draws the same wedge. No dash uses a negative weight (2026-12-01).
+#[test]
+fn overlap_glyphs_render_clean_in_fill_keyline_and_glow() {
+    const SW: u32 = 1760;
+    const SH: u32 = 1180;
+    let (ctx, mut kit) = setup();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    kit.fonts_mut().load_dir(&dir).expect("font pack");
+    let faces: Vec<_> = [
+        ("Exo 2", 800),
+        ("Exo 2", 500),
+        ("Unbounded", 600),
+        ("Jost", 500),
+        ("Russo One", 400),
+    ]
+    .into_iter()
+    .map(|(family, weight)| {
+        let id = kit
+            .fonts()
+            .find(family, weight, false)
+            .unwrap_or_else(|| panic!("{family} {weight} in the pack"));
+        kit.fonts_mut().ensure_preloaded(id);
+        id
+    })
+    .collect();
+    let amber = Color::rgb_u32(0xFFB020);
+    let draw = |p: &mut Painter<'_>| {
+        for (row, &font) in faces.iter().enumerate() {
+            let y = 130.0 + row as f32 * 220.0;
+            let at = |col: usize| vec2(180.0 + col as f32 * 350.0, y);
+            let style = |weight: f32, color: Color| {
+                let mut s = TextStyle::new(font, 120.0).paint(color);
+                s.weight = weight;
+                s
+            };
+            p.text(at(0), "4A", &style(0.0, Color::WHITE));
+            p.text(at(1), "4A", &style(0.6, amber));
+            p.text(at(1), "4A", &style(0.0, Color::BLACK));
+            p.text(at(2), "4A", &style(0.0, Color::WHITE));
+            p.text(at(2), "4A", &style(-0.5, Color::BLACK));
+            p.text(at(3), "4A", &style(0.0, Color::WHITE));
+            p.text(at(3), "4A", &style(-0.9, Color::BLACK));
+            p.layer(LayerOptions::bloom(), |p| {
+                p.text(at(4), "4A", &style(0.0, Color::WHITE));
+            });
+        }
+    };
+    let layout = Layout::centered(vec2(0.0, 0.0), 1.0, (SW, SH));
+    let mut img = None;
+    // Twice: the first frame queues any glyph not yet in the atlas.
+    for _ in 0..2 {
+        {
+            let mut p = kit.begin_frame(&layout);
+            p.fill(
+                &Shape::rect(Rect::from_xywh(0.0, 0.0, SW as f32, SH as f32)),
+                Color::BLACK,
+            );
+            draw(&mut p);
+        }
+        let target = Offscreen::new(&ctx.device, SW, SH);
+        let mut encoder = ctx.device.create_command_encoder(&Default::default());
+        let stats = kit.render(
+            &ctx.device,
+            &ctx.queue,
+            &mut encoder,
+            target.view(),
+            OFFSCREEN_FORMAT,
+            (SW, SH),
+            1.0,
+        );
+        target.copy_out(&mut encoder);
+        ctx.queue.submit(Some(encoder.finish()));
+        img = Some(target.read(&ctx.device).expect("readback"));
+        assert!(!ctx.has_failed(), "wgpu reported a validation error");
+        assert_eq!(stats.dropped, 0);
+    }
+    let img = img.expect("rendered");
+    if let Ok(dir) = std::env::var("FH6_KIT_DUMP") {
+        img.over([0, 0, 0])
+            .save_png(&std::path::Path::new(&dir).join("overlap_glyphs.png"))
+            .expect("dump");
+    }
+    // Every cell is inked: its centre row crosses lit pixels.
+    for row in 0..5 {
+        for col in 0..5 {
+            let (cx, cy) = (180 + col * 350, 130 + row * 220);
+            let lit = (cx - 140..cx + 140)
+                .filter(|&x| img.pixel(x, cy).is_some_and(|p| p[0].max(p[1]) > 128))
+                .count();
+            assert!(lit > 10, "cell row {row} column {col} is inked: {lit}");
+        }
     }
 }

@@ -15,22 +15,26 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId, LayerOptions, Layout,
-    OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId, LayerOptions,
+    Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2, View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
 
 /// Reference size the OSD is authored in.
 pub const REF_H: f32 = 2160.0;
-/// Panel bounds (4K, before the right-align offset).
+/// Panel bounds (4K, before the right-align offset). The column is 1340 wide so ten-foot type
+/// fits it (orch-osd board OSD+1+3, round 2b).
 pub const PANEL: Rect = Rect {
-    min: vec2(2380.0, 140.0),
+    min: vec2(2220.0, 140.0),
     max: vec2(3700.0, 2020.0),
 };
+/// The live zone's right edge (4K units): the live cluster stays centred where it was before the
+/// column widened, so widening the column does not move the cluster being judged.
+const LIVE_ZONE_RIGHT: f32 = 2380.0;
 const PANEL_R: f32 = 56.0;
-const CX0: f32 = 2460.0;
-const CX1: f32 = 3620.0;
+const CX0: f32 = 2300.0;
+const CX1: f32 = 3640.0;
 /// The one left text edge in the panel.
 const TX: f32 = CX0 + 28.0;
 /// The one right edge of every value, slider track and toggle.
@@ -40,21 +44,26 @@ const ROWS_Y0: f32 = 424.0;
 const ROWS_Y1: f32 = 1736.0;
 const HINT_Y: f32 = 1846.0;
 const NOTE_Y: f32 = 1972.0;
-const LABEL_CAP: f32 = 30.0;
-const VALUE_CAP: f32 = 30.0;
-const HELP_CAP: f32 = 26.0;
-const SECTION_CAP: f32 = 24.0;
-const SECTION_GAP: f32 = 76.0;
+/// Ten-foot type (ISO 15008 at 2.2 m on a 55" 4K screen, 1 px = 0.317 mm): no text under a
+/// 34 px cap (16 arcmin), rows and values at 42 (20 arcmin), the focused row's label and value at
+/// 46, so focus also reads by size.
+const LABEL_CAP: f32 = 42.0;
+const VALUE_CAP: f32 = 42.0;
+const FOCUS_CAP: f32 = 46.0;
+const HELP_CAP: f32 = 34.0;
+const SECTION_CAP: f32 = 34.0;
+const SECTION_GAP: f32 = 84.0;
 /// Clear space above and below the focused row, outside its platter. A rounded edge mirrors
 /// what lies within about 35 px of it (`docs/specs/optics.md` §7), so with every row's own
 /// padding nothing comes within 64 px of the platter: no row and no section heading shows as a
 /// ghost in its rim.
-const FOCUS_GAP: f32 = 52.0;
-const TAB_CAP: f32 = 30.0;
-/// Smallest tab cap when the labels have to shrink to fit.
-const TAB_MIN_CAP: f32 = 26.0;
+const FOCUS_GAP: f32 = 56.0;
+const TAB_CAP: f32 = 34.0;
+/// Smallest tab cap when the labels have to shrink to fit: the ten-foot floor. Below it the
+/// gaps between the tabs shrink instead.
+const TAB_MIN_CAP: f32 = 34.0;
 /// Hint and status text.
-const HINT_CAP: f32 = 26.0;
+const HINT_CAP: f32 = 34.0;
 /// Black pool behind the focus echo.
 const ECHO_SCRIM: f32 = 0.45;
 /// How far the focus echo rises on the camera rows (4K units), clearing the way for the
@@ -100,7 +109,7 @@ impl Frame {
     /// Centre of the live zone (left of the panel), 4K units.
     #[must_use]
     pub fn live_centre_x(&self) -> f32 {
-        (PANEL.min.x + self.ox) * 0.5
+        (LIVE_ZONE_RIGHT + self.ox) * 0.5
     }
 }
 
@@ -156,6 +165,10 @@ pub struct DrawInput<'a> {
     /// The accent of last resort, when neither the palette's accent nor its primary can light
     /// the glass ([`osd_accent`]): the Liquid Glass family's primary from the tokens.
     pub fallback_accent: Color,
+    /// The OSD's OLED idle dim ([`crate::OsdHost::idle_dim`]): 1 in use, down to the dimmer's
+    /// floor after three idle minutes. It turns down the light of the whole frame drawn so far,
+    /// the live cluster included.
+    pub idle_dim: f32,
 }
 
 /// A row's place in the scrolling content (relative to its top).
@@ -171,16 +184,16 @@ pub struct RowGeom {
     pub gap: f32,
 }
 
-/// A row's height; a focused row with a help line grows so the 26 px help, descenders
+/// A row's height; a focused row with a help line grows so the 34 px help, descenders
 /// included, stays 36 px inside the focus rim (under the level face, off the rounded edge).
 fn row_height(kind: RowKind, help_shown: bool) -> f32 {
     match (kind, help_shown) {
-        (RowKind::Slider(_), false) => 164.0,
-        (RowKind::Slider(_), true) => 220.0,
-        (RowKind::Carousel, _) => 320.0,
-        (RowKind::Info, false) => 124.0,
-        (_, false) => 116.0,
-        (_, true) => 164.0,
+        (RowKind::Slider(_), false) => 196.0,
+        (RowKind::Slider(_), true) => 292.0,
+        (RowKind::Carousel, _) => 332.0,
+        (RowKind::Info, false) => 148.0,
+        (_, false) => 140.0,
+        (_, true) => 204.0,
     }
 }
 
@@ -196,12 +209,12 @@ struct RowPlace {
 
 fn row_place(kind: RowKind, help_shown: bool) -> RowPlace {
     let (label, track, help) = match (kind, help_shown) {
-        (RowKind::Slider(_), false) => (51.0, 109.0, 0.0),
-        (RowKind::Slider(_), true) => (58.0, 116.0, 162.0),
-        (RowKind::Carousel, _) => (50.0, 200.0, 0.0),
-        (RowKind::Info, false) => (62.0, 0.0, 0.0),
-        (_, false) => (58.0, 0.0, 0.0),
-        (_, true) => (57.0, 0.0, 107.0),
+        (RowKind::Slider(_), false) => (64.0, 140.0, 0.0),
+        (RowKind::Slider(_), true) => (66.0, 144.0, 228.0),
+        (RowKind::Carousel, _) => (56.0, 206.0, 0.0),
+        (RowKind::Info, false) => (74.0, 0.0, 0.0),
+        (_, false) => (70.0, 0.0, 0.0),
+        (_, true) => (66.0, 0.0, 136.0),
     };
     RowPlace { label, track, help }
 }
@@ -315,6 +328,9 @@ pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts
         scroll,
         echo_lift: if camera { 1.0 } else { 0.0 },
         calm: cfg.reduced_flash,
+        // The host adds the live cluster's revs ([`crate::OsdHost::update`]).
+        rev: 0.0,
+        at_shift: false,
     }
 }
 
@@ -353,7 +369,8 @@ impl Ink {
     fn accent(&self) -> Color {
         self.acc_text
     }
-    /// Labels and instructions: 86% ink (over 4.5:1 even over the dimmed game's brightest).
+    /// Labels and instructions: 95% ink (over 4.5:1 at the 2.2 m blur gate, even over the dimmed
+    /// game's brightest).
     fn label(&self) -> Color {
         self.pal.roles.ink.with_alpha(LABEL_INK)
     }
@@ -362,7 +379,7 @@ impl Ink {
     }
     fn section(&self) -> TextStyle {
         TextStyle::new(self.text, SECTION_CAP)
-            .paint(self.muted())
+            .paint(self.label())
             .align(Align::Left, VAlign::CapMiddle)
     }
     /// The small label over the focus echo: the heading's size in label ink, because it sits
@@ -374,7 +391,7 @@ impl Ink {
 
 /// The quiet ink's share of full ink, and the label ink's.
 const QUIET_INK: f32 = 0.21;
-const LABEL_INK: f32 = 0.86;
+const LABEL_INK: f32 = 0.95;
 /// A dark mark on a lit accent (a switch's knob, the focused key's letter, a thumb's ring): the
 /// palette's OLED black.
 fn on_accent(ink: &Ink) -> Color {
@@ -402,6 +419,27 @@ pub const DIM: f32 = 0.62;
 #[must_use]
 pub fn underlay(open: f32) -> f32 {
     DIM * open.clamp(0.0, 1.0)
+}
+
+/// [`underlay`] with the OSD's idle dim (an opacity-scale value, 1 = not dimmed). The underlay is
+/// composited over the game on encoded values, so the dim scales the game's share as it is and
+/// the whole screen dims as one with the menu (which turns its light down by `dim_light`).
+/// Outside 0..1 nothing is dimmed.
+#[must_use]
+pub fn underlay_dimmed(open: f32, idle_dim: f32) -> f32 {
+    let through = 1.0 - underlay(open);
+    let dim = if (0.0..1.0).contains(&idle_dim) { idle_dim } else { 1.0 };
+    1.0 - through * dim
+}
+
+/// The share of light an opacity-scale dim leaves: an opacity scales the encoded value on screen
+/// (ADR 0001), so the same step in light is its sRGB decode. Outside 0..1 nothing is dimmed.
+fn dim_light(dim: f32) -> f32 {
+    if (0.0..1.0).contains(&dim) {
+        fh6_kit::color::srgb_to_linear(dim)
+    } else {
+        1.0
+    }
 }
 
 /// The soft black pools under the OSD, at most [`Pools::MAX`]: behind the live cluster, the
@@ -540,6 +578,27 @@ pub fn ui(p: &mut Painter<'_>, inp: &DrawInput<'_>) {
     p.translate(vec2(inp.frame.ox + (1.0 - eased) * PANEL_SLIDE, 0.0));
     panel(p, inp, &ink);
     p.restore();
+    idle_dim(p, inp);
+}
+
+/// The OSD's OLED idle dim: turns down the light of everything drawn so far (the live cluster,
+/// the echo and the panel) and keeps its coverage, as the dash's own idle dim does. Bloom is
+/// added after every draw, so a host draws a dimmed frame without it
+/// ([`crate::OsdHost::idle_dim`] under 1).
+fn idle_dim(p: &mut Painter<'_>, inp: &DrawInput<'_>) {
+    let light = dim_light(inp.idle_dim);
+    if light >= 1.0 {
+        return;
+    }
+    let (w, h) = inp.frame.size;
+    p.scoped(|p| {
+        p.set_transform(Affine::IDENTITY);
+        p.set_blend(BlendMode::Multiply);
+        p.fill(
+            &Shape::rect(Rect::from_xywh(0.0, 0.0, w as f32, h as f32)),
+            Color::BLACK.with_alpha(1.0 - light),
+        );
+    });
 }
 
 // ----- live zone -----------------------------------------------------------------------------
@@ -602,6 +661,11 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
     let Some(row) = row else {
         return;
     };
+    // The Cluster row's value is the dash's name, which the live zone's header already shows
+    // larger: no second copy (orch-osd OSD+1, "show the name once").
+    if model::kind(row, inp.fit) == RowKind::Carousel {
+        return;
+    }
     let up = ECHO_LIFT * lift;
     let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
     p.text(
@@ -677,9 +741,9 @@ fn echo_value(p: &mut Painter<'_>, ink: &Ink, centre: Vec2, text: &str, unit: &s
 }
 
 /// The echo value's cap, a name's cap, and how wide a name may be at the full cap.
-const ECHO_CAP: f32 = 110.0;
-const ECHO_NAME_CAP: f32 = 84.0;
-const ECHO_NAME_W: f32 = 420.0;
+const ECHO_CAP: f32 = 84.0;
+const ECHO_NAME_CAP: f32 = 64.0;
+const ECHO_NAME_W: f32 = 480.0;
 
 /// The driving position under the lifted echo (see [`crate::drive`]) at opacity `shown`: the
 /// seat and the eye at the seat height, the wheel at its offset, and the cockpit FOV's fan. The
@@ -757,7 +821,7 @@ fn default_height_line(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
         View::Chase => inp.cfg.chase_anchor_y as f32,
         View::Cockpit => inp.cfg.cockpit_anchor_y as f32,
     });
-    let x1 = PANEL.min.x + inp.frame.ox - 120.0;
+    let x1 = LIVE_ZONE_RIGHT + inp.frame.ox - 120.0;
     // The line breaks round the live cluster, so it never runs through its readouts.
     let k = inp.frame.k.max(1e-6);
     let env = inp.live.envelope;
@@ -791,18 +855,18 @@ const GLASS_BASE: f32 = 4.0;
 /// Small pieces (a key cap, the notice pill) have a shallower cross-section.
 const KEY_RISE: f32 = 10.0;
 const KEY_BEVEL: f32 = 20.0;
-/// The tab bar capsule and the hint capsule.
-const BAR_H: f32 = 96.0;
-const HINT_H: f32 = 88.0;
+/// The tab bar capsule and the hint capsule: tall enough that 34 px type sits on the level face,
+/// inside the rounded edge.
+const BAR_H: f32 = 112.0;
+const HINT_H: f32 = 108.0;
 /// The notice pill above the tab bar: centre and height.
 const NOTICE_Y: f32 = 140.0;
 const NOTICE_H: f32 = 60.0;
-/// The selected tab's fill, under the tab bar's glass: padding round the label and height.
+/// Padding round the selected tab's label in its animated slot; the underline spans the label.
 const TAB_FILL_PAD: f32 = 30.0;
-const TAB_FILL_H: f32 = 68.0;
-/// The selected tab's fill shows at this relative luminance (3:1 on the bar's face needs 0.115;
-/// over 0.15 its label drops under 4.5:1).
-const TAB_LUM: f32 = 0.13;
+/// The selected tab's underline: its thickness and its centre below the tabs' cap middle.
+const TAB_LINE_H: f32 = 6.0;
+const TAB_LINE_Y: f32 = 34.0;
 /// Black pool behind the control column: core opacity and softness.
 const POOL_ALPHA: f32 = 0.78;
 const POOL_SIGMA: f32 = 90.0;
@@ -843,6 +907,7 @@ const INNER_BAND: f32 = 120.0;
 /// The relative luminance the floor of the inner light shows at (over 3:1 against the dark
 /// column whatever the accent), the most it reaches while energised (full ink stays over 4:1 on
 /// it), and the height of the flat lit band at the floor.
+const FOCUS_VALUE_LIFT: f32 = 0.3;
 const FLOOR_LUM: f32 = 0.15;
 const FLOOR_LUM_MAX: f32 = 0.19;
 const FLOOR_BAND: f32 = 24.0;
@@ -855,21 +920,44 @@ const KEY_FACE: f32 = 0.9;
 /// The light a focused piece gives from within: a glow rising from its floor through the bottom
 /// [`INNER_BAND`], under the glass, so the rounded edge bends a band of it into the rim (Liquid
 /// Glass "illuminates from within"). `energy` (0..1) raises it while a value is being changed.
-fn inner_light(p: &mut Painter<'_>, rect: Rect, radius: f32, ink: &Ink, energy: f32) {
-    let lift = 1.0 + ENERGY_GAIN * energy.clamp(0.0, 1.0);
-    let floor = lit_alpha(ink.field, FLOOR_LUM, INNER_FLOOR, 0.6);
-    let floor = (floor * lift).min(lit_alpha(ink.field, FLOOR_LUM_MAX, INNER_FLOOR, 0.8));
+fn inner_light(p: &mut Painter<'_>, rect: Rect, radius: f32, ink: &Ink, light: InnerLight) {
+    let lift = 1.0 + ENERGY_GAIN * light.energy.clamp(0.0, 1.0);
+    // The live car's revs raise the floor through the band full ink still reads on (TV4), and
+    // past the shift point the light turns to the shift-light colour, both on springs.
+    let field = mix_hue(ink.field, field_colour(ink.pal.shift), light.shift_tint.clamp(0.0, 1.0));
+    let lum = FLOOR_LUM + (FLOOR_LUM_MAX - FLOOR_LUM) * light.breath.clamp(0.0, 1.0);
+    let floor = lit_alpha(field, lum, INNER_FLOOR, 0.6 + 0.2 * light.breath.clamp(0.0, 1.0));
+    let floor = (floor * lift).min(lit_alpha(field, FLOOR_LUM_MAX, INNER_FLOOR, 0.8));
     // A short platter keeps its upper part clear: the band rises at most halfway up it.
     let band = rect.max.y - INNER_BAND.min(rect.height() * 0.5);
     let flat = 1.0 - FLOOR_BAND / (rect.max.y - band).max(FLOOR_BAND);
     p.fill(
         &Shape::round_rect(rect, radius),
         Gradient::linear(vec2(0.0, band), vec2(0.0, rect.max.y))
-            .stop(0.0, ink.field.with_alpha(0.0))
-            .stop(0.55 * flat, ink.field.with_alpha(INNER_MID * lift))
-            .stop(flat, ink.field.with_alpha(floor))
-            .stop(1.0, ink.field.with_alpha(floor)),
+            .stop(0.0, field.with_alpha(0.0))
+            .stop(0.55 * flat, field.with_alpha(INNER_MID * lift))
+            .stop(flat, field.with_alpha(floor))
+            .stop(1.0, field.with_alpha(floor)),
     );
+}
+
+/// What lights a focused piece from within: the energise light while a value changes, the live
+/// revs it breathes with, and how far it has turned to the shift-light colour (each 0..1).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct InnerLight {
+    energy: f32,
+    breath: f32,
+    shift_tint: f32,
+}
+
+impl InnerLight {
+    fn of(anim: &OsdAnim) -> Self {
+        Self {
+            energy: anim.energy.value(),
+            breath: anim.breath.value(),
+            shift_tint: anim.shift_tint.value(),
+        }
+    }
 }
 
 /// The on-screen keyboard's focused key, in panel units (its glass cap's target).
@@ -904,6 +992,8 @@ const KEY_W: f32 = 104.0;
 const KEY_H: f32 = 100.0;
 const KEY_GAP: f32 = 12.0;
 const KEYS_TOP: f32 = 290.0;
+/// The words on the keyboard's wide keys (Caps, Space, Delete, Done): the ten-foot floor.
+const KEY_WORD_CAP: f32 = 34.0;
 
 /// The focused row's platter, in panel units (content scrolled into place).
 fn focus_rect(inp: &DrawInput<'_>) -> Rect {
@@ -930,22 +1020,10 @@ fn panel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     });
     let modal = inp.ctl.mode() != Mode::Browse;
     let tab_k = if modal { 0.4 } else { 1.0 };
-    // The selected tab: a soft accent fill under the bar's glass, sliding between tabs.
-    let left = inp.anim.tab_left.value();
-    let right = inp.anim.tab_right.value().max(left + TAB_FILL_H);
-    let fill = Rect::from_points(
-        vec2(left, TABS_Y - TAB_FILL_H * 0.5),
-        vec2(right, TABS_Y + TAB_FILL_H * 0.5),
-    );
-    // At least 3:1 against the bar's face whatever the accent ([`lit_alpha`]).
-    p.fill(
-        &Shape::round_rect(fill, TAB_FILL_H * 0.5),
-        ink.field.with_alpha(lit_alpha(ink.field, TAB_LUM, 0.22, 0.6) * tab_k),
-    );
     let (centres, _, cap) = tab_slots(p.fonts());
     for (i, tab) in Tab::ALL.into_iter().enumerate() {
         let active = tab == inp.ctl.tab();
-        let paint = if active { ink.ink() } else { ink.muted() };
+        let paint = if active { ink.ink() } else { ink.label() };
         p.text(
             vec2(centres[i], TABS_Y),
             tab.label(),
@@ -1001,6 +1079,17 @@ fn panel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
             );
         }
     });
+
+    // The selected tab: one accent underline on the bar's face, over the glass so the rounded
+    // edge does not bend it, sliding between tabs. The platter stays the only lit field, so
+    // there is one focus cue in the menu (orch-osd OSD+3).
+    let left = inp.anim.tab_left.value() + TAB_FILL_PAD;
+    let right = (inp.anim.tab_right.value() - TAB_FILL_PAD).max(left + TAB_LINE_H);
+    let line = Rect::from_points(
+        vec2(left, TABS_Y + TAB_LINE_Y - TAB_LINE_H * 0.5),
+        vec2(right, TABS_Y + TAB_LINE_Y + TAB_LINE_H * 0.5),
+    );
+    p.fill(&Shape::round_rect(line, TAB_LINE_H * 0.5), ink.acc.fade(tab_k));
 }
 
 /// How much of a row (or its section heading) shows at the viewport's edges: it fades as it
@@ -1059,7 +1148,7 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     p.set_opacity(inp.anim.tab_fade.progress());
 
     let platter = focus_rect(inp);
-    inner_light(p, platter, PLATTER_R, ink, inp.anim.energy.value());
+    inner_light(p, platter, PLATTER_R, ink, InnerLight::of(inp.anim));
 
     for (i, row) in list.as_slice().iter().enumerate() {
         let g = geo[i];
@@ -1074,7 +1163,7 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
             // Above the clear space a focused row keeps, so it stays 64 px from the platter. A
             // heading shows only with its row, so a list never ends on a heading.
             let y = top - g.gap - 30.0;
-            let kh = edge_fade(y - 18.0, y + 18.0).min(k) * rim_clear(y - 16.0, y + 16.0, platter);
+            let kh = edge_fade(y - 18.0, y + 18.0).min(k) * rim_clear(y - 18.0, y + 18.0, platter);
             if kh > 0.01 {
                 p.save();
                 p.set_opacity(kh);
@@ -1141,16 +1230,30 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     let help = if focused { model::help(row, &inp.ctl.edit) } else { None };
     let place = row_place(kind, help.is_some());
     let ly = top + place.label;
+    // Focus reads by size as well as by the platter: the focused label and value are a step up.
+    let (label_cap, value_cap) = if focused {
+        (FOCUS_CAP, FOCUS_CAP)
+    } else {
+        (LABEL_CAP, VALUE_CAP)
+    };
     let label_paint = if focused { ink.ink() } else { ink.label() };
     let label = p.text(
         vec2(TX, ly),
         model::label(row, inp.fit),
-        &ink.style(ink.text, LABEL_CAP, label_paint, Align::Left),
+        &ink.style(ink.text, label_cap, label_paint, Align::Left),
     );
     let mut value = Line::new();
     model::format_value(row, ctx, &mut value);
-    let value_paint = if focused { ink.accent() } else { ink.muted() };
-    let vstyle = ink.style(ink.text, VALUE_CAP, value_paint, Align::Right);
+    // Unfocused values carry a setting the driver reads from the couch: label ink, not secondary
+    // (secondary measured 3.9:1 at the blur gate).
+    // The focused value is the accent lifted toward white: plain accent on the lit platter
+    // measured 4.4:1 at the blur gate.
+    let value_paint = if focused {
+        ink.accent().lerp(ink.ink(), FOCUS_VALUE_LIFT)
+    } else {
+        ink.label()
+    };
+    let vstyle = ink.style(ink.text, value_cap, value_paint, Align::Right);
     // Every value, track and toggle ends at VX; chevrons sit in the gutter to its right.
     let chevron_tip = CX1 - 28.0;
     match kind {
@@ -1233,18 +1336,14 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             }
             let knob = vec2(if on { pill.max.x - 24.0 } else { pill.min.x + 24.0 }, ly);
             p.fill(&Shape::circle(knob, 18.0), knob_paint);
-            p.text(
-                vec2(pill.min.x - 24.0, ly),
-                value.as_str(),
-                &ink.style(ink.text, VALUE_CAP, value_paint, Align::Right),
-            );
+            p.text(vec2(pill.min.x - 24.0, ly), value.as_str(), &vstyle);
         }
         RowKind::Choice | RowKind::Carousel => {
             // Both chevrons always show (left and right adjust this row); accent when focused.
             let r = p.text(vec2(VX, ly), value.as_str(), &vstyle);
             let chev = if focused { ink.accent() } else { ink.quiet() };
             chevron(p, vec2(chevron_tip, ly), 1.0, chev);
-            chevron(p, vec2(r.min.x - 30.0, ly), -1.0, chev);
+            chevron(p, vec2(r.min.x - 36.0, ly), -1.0, chev);
         }
         RowKind::Action => {
             p.text(vec2(VX, ly), value.as_str(), &vstyle);
@@ -1275,7 +1374,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
 }
 
 fn chevron(p: &mut Painter<'_>, tip: Vec2, dir: f32, paint: Color) {
-    let pts = [tip, tip + vec2(-14.0 * dir, -12.0), tip + vec2(-14.0 * dir, 12.0)];
+    let pts = [tip, tip + vec2(-18.0 * dir, -16.0), tip + vec2(-18.0 * dir, 16.0)];
     p.fill(&Shape::Polygon { points: &pts }, paint);
 }
 
@@ -1321,10 +1420,13 @@ fn carousel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cy: f32, counte
         p.stroke(&Shape::round_rect(rect, 18.0), ink.hair(), Stroke::rim_px(1.0));
     }
     let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
-    let all = ClusterTheme::all();
-    let idx = all.iter().position(|t| *t == theme).unwrap_or(0) + 1;
+    // Out of the shipped dashes the carousel offers; a saved dash that has not shipped has no place.
+    let (place, shipped) = model::carousel_place(theme);
     let mut l = Line::new();
-    let _ = write!(l, "{idx} / {}", all.len());
+    let _ = match place {
+        Some(i) => write!(l, "{i} / {shipped}"),
+        None => write!(l, "\u{2013} / {shipped}"),
+    };
     let paint = if focused { ink.ink() } else { ink.muted() };
     p.text(
         counter_at,
@@ -1338,7 +1440,7 @@ fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     p.text(
         vec2(TX, ROWS_Y0 + 40.0),
         "Custom name",
-        &ink.style(ink.text, 34.0, ink.ink(), Align::Left),
+        &ink.style(ink.text, LABEL_CAP, ink.ink(), Align::Left),
     );
     // A hairline field: the focused key and its glass cap are the strong edges here.
     let field = Rect::from_xywh(CX0, ROWS_Y0 + 92.0, CX1 - CX0, 128.0);
@@ -1365,7 +1467,7 @@ fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     p.text(
         vec2(field.max.x - 32.0, field.center().y),
         count.as_str(),
-        &ink.style(ink.text, 24.0, ink.muted(), Align::Right),
+        &ink.style(ink.text, HELP_CAP, ink.label(), Align::Right),
     );
 
     // The focused key is the accent under its glass cap, which glides between keys, with its
@@ -1395,7 +1497,7 @@ fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
                 }
                 Key::Case if kb.caps => {
                     // Caps on: a lit dot and the words, so the state never rests on colour.
-                    let style = ink.style(ink.text, 24.0, ink.ink(), Align::Left);
+                    let style = ink.style(ink.text, KEY_WORD_CAP, ink.ink(), Align::Left);
                     let w = p.measure("Caps on", &style).width;
                     let x0 = rect.center().x - (w + 26.0) * 0.5;
                     p.fill(&Shape::circle(vec2(x0 + 8.0, rect.center().y), 8.0), ink.acc);
@@ -1405,7 +1507,7 @@ fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
                     p.text(
                         rect.center(),
                         other.label(),
-                        &ink.style(ink.text, 26.0, paint, Align::Center),
+                        &ink.style(ink.text, KEY_WORD_CAP, paint, Align::Center),
                     );
                 }
             }
@@ -1420,33 +1522,30 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     p.text(
         vec2(TX, ROWS_Y0 + 44.0),
         "Hold the new OSD button",
-        &ink.style(ink.text, 36.0, ink.ink(), Align::Left),
+        &ink.style(ink.text, LABEL_CAP, ink.ink(), Align::Left),
     );
     let note = ink.style(ink.text, HINT_CAP, ink.label(), Align::Left);
+    p.text(vec2(TX, ROWS_Y0 + 108.0), "View, Menu, L3, R3 or Guide,", &note);
+    p.text(vec2(TX, ROWS_Y0 + 160.0), "or LB or RB with another button.", &note);
     p.text(
-        vec2(TX, ROWS_Y0 + 104.0),
-        "View, Menu, L3, R3 or Guide, or LB or RB with another button.",
-        &note,
-    );
-    p.text(
-        vec2(TX, ROWS_Y0 + 152.0),
-        "A, B, X and Y are ignored, and the D-pad cannot be bound.",
+        vec2(TX, ROWS_Y0 + 212.0),
+        "A, B, X and Y are ignored; the D-pad cannot be bound.",
         &note,
     );
     // No card and no second copy of the combination: the echo on the left shows it large.
     let prog = cap.progress(inp.now);
     // Aligned with the instructions above it, across the column.
-    let bar = Rect::from_xywh(TX, ROWS_Y0 + 260.0, VX - TX, 14.0);
+    let bar = Rect::from_xywh(TX, ROWS_Y0 + 320.0, VX - TX, 14.0);
     // What is being held, beside the bar that times it (the echo shows it large).
     let cand = cap.candidate();
     if cand == 0 {
-        p.text(vec2(bar.min.x, bar.min.y - 30.0), "Hold", &ink.section());
+        p.text(vec2(bar.min.x, bar.min.y - 38.0), "Hold", &ink.section());
     } else {
         let mut held = Line::new();
         let _ = held.write_str("Holding ");
         remap::mask_label(cand, &mut held);
         let style = ink.style(ink.text, HELP_CAP, ink.ink(), Align::Left);
-        p.text(vec2(bar.min.x, bar.min.y - 32.0), held.as_str(), &style);
+        p.text(vec2(bar.min.x, bar.min.y - 38.0), held.as_str(), &style);
     }
     p.fill(&Shape::round_rect(bar, 7.0), ink.quiet());
     if prog > 0.0 {
@@ -1460,7 +1559,7 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
         p.text(
             vec2(mid, bar.max.y + 70.0),
             msg,
-            &ink.style(ink.text, 26.0, ink.pal.roles.caution, Align::Center),
+            &ink.style(ink.text, HELP_CAP, ink.pal.roles.caution, Align::Center),
         );
     }
     let mut cur = Line::new();
@@ -1474,41 +1573,65 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     );
 }
 
+/// The hint bar's keycap chips and what each does, for `mode`. Chips only name buttons the menu
+/// really uses; the remapper has none to name (it shows [`REMAP_HINT`]).
+fn hints(mode: Mode) -> &'static [(&'static str, &'static str)] {
+    match mode {
+        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Close")],
+        Mode::Keyboard => &[("RB", "Type"), ("LB", "Delete"), ("MENU", "Done"), ("VIEW", "Cancel")],
+        Mode::Remap => &[],
+    }
+}
+
+const REMAP_HINT: &str = "Hold 1 s · D-pad left cancels";
+/// The gearbox note under the hint bar.
+const GEARBOX_NOTE: &str = "A, B, X and Y stay with your gearbox.";
+/// A keycap chip's text (cap and tracking), its padding, the space after it and between hints.
+const CHIP_CAP: f32 = 34.0;
+const CHIP_TRACKING: f32 = 0.06;
+const CHIP_H: f32 = 64.0;
+const CHIP_PAD: f32 = 28.0;
+const AFTER_CHIP: f32 = 16.0;
+const BETWEEN_HINTS: f32 = 24.0;
+
+/// The hint bar's width for `hints`, measured with `fonts`.
+fn hints_width(fonts: &Fonts, text: FontId, hints: &[(&str, &str)]) -> f32 {
+    let text_style = TextStyle::new(text, HINT_CAP);
+    let chip_style = TextStyle::new(text, CHIP_CAP).tracking(CHIP_TRACKING);
+    hints.iter().enumerate().fold(0.0, |w, (i, (chip, label))| {
+        let gap = if i == 0 { 0.0 } else { BETWEEN_HINTS };
+        w + gap
+            + fonts.measure(chip, &chip_style).width
+            + CHIP_PAD
+            + AFTER_CHIP
+            + fonts.measure(label, &text_style).width
+    })
+}
+
 fn hint_bar(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     let text_style = ink.style(ink.text, HINT_CAP, ink.label(), Align::Left);
-    // Keycap chips only name buttons the menu really uses; the remapper has none to name.
-    let hints: &[(&str, &str)] = match inp.ctl.mode() {
-        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Back")],
-        Mode::Keyboard => &[("RB", "Type"), ("LB", "Delete"), ("MENU", "Done"), ("VIEW", "Cancel")],
-        Mode::Remap => {
-            p.text(
-                vec2((CX0 + CX1) * 0.5, HINT_Y),
-                "Hold it for 1 s · D-pad left cancels",
-                &centered(text_style),
-            );
-            &[]
-        }
-    };
-    let chip_style = ink.style(ink.text, 22.0, ink.ink(), Align::Center).tracking(0.12);
-    let (chip_pad, after_chip, between) = (32.0, 14.0, 40.0);
-    // The chips are centred in the bar, so it holds no empty end.
-    let mut width = 0.0;
-    for (i, (chip, text)) in hints.iter().enumerate() {
-        let gap = if i == 0 { 0.0 } else { between };
-        width += gap + p.measure(chip, &chip_style).width + chip_pad + after_chip + p.measure(text, &text_style).width;
+    let mode = inp.ctl.mode();
+    if mode == Mode::Remap {
+        p.text(vec2((CX0 + CX1) * 0.5, HINT_Y), REMAP_HINT, &centered(text_style));
     }
+    let hints = hints(mode);
+    let chip_style = ink
+        .style(ink.text, CHIP_CAP, ink.ink(), Align::Center)
+        .tracking(CHIP_TRACKING);
+    // The chips are centred in the bar, so it holds no empty end.
+    let width = hints_width(p.fonts(), ink.text, hints);
     let mut x = ((CX0 + CX1) - width) * 0.5;
     for (chip, text) in hints {
-        let w = p.measure(chip, &chip_style).width + chip_pad;
-        let rect = Rect::from_xywh(x, HINT_Y - 26.0, w, 52.0);
-        p.stroke(&Shape::round_rect(rect, 12.0), ink.muted(), Stroke::inner(2.0));
+        let w = p.measure(chip, &chip_style).width + CHIP_PAD;
+        let rect = Rect::from_xywh(x, HINT_Y - CHIP_H * 0.5, w, CHIP_H);
+        p.stroke(&Shape::round_rect(rect, 14.0), ink.muted(), Stroke::inner(2.0));
         p.text(rect.center(), chip, &chip_style);
-        let r = p.text(vec2(rect.max.x + after_chip, HINT_Y), text, &text_style);
-        x = r.max.x + between;
+        let r = p.text(vec2(rect.max.x + AFTER_CHIP, HINT_Y), text, &text_style);
+        x = r.max.x + BETWEEN_HINTS;
     }
     p.text(
         vec2(TX, NOTE_Y),
-        "A, B, X and Y stay with your gearbox: the menu never uses them.",
+        GEARBOX_NOTE,
         &ink.style(ink.text, HINT_CAP, ink.label(), Align::Left),
     );
 }
@@ -1547,6 +1670,24 @@ fn osd_accent(pal: &Palette, fallback: Color) -> (Color, Color) {
     } else {
         (fallback, fallback)
     }
+}
+
+///  turning into  round the colour wheel (the shorter way), so the colours between stay
+/// saturated: a straight blend of cyan and red passes through a muddy grey.
+fn mix_hue(a: Color, b: Color, t: f32) -> Color {
+    if t <= 0.0 {
+        return a;
+    }
+    let (from, to) = (a.to_oklch(), b.to_oklch());
+    let turn = (to.h - from.h + 540.0).rem_euclid(360.0) - 180.0;
+    let mix = |x: f32, y: f32| x + (y - x) * t;
+    let (r, g, bl) = fh6_kit::color::Oklch {
+        l: mix(from.l, to.l),
+        c: mix(from.c, to.c),
+        h: (from.h + turn * t).rem_euclid(360.0),
+    }
+    .to_linear_rgb_clipped();
+    Color::linear(r, g, bl, mix(a.a, b.a))
 }
 
 /// The accent as light inside the glass: the same hue and lightness with at least
@@ -1836,5 +1977,100 @@ mod tests {
         let wide = Frame::new((5120, 1440));
         let (at_wide, _) = column(wide);
         assert!((at_wide.min.x - (PANEL.min.x + 60.0 + wide.ox) * wide.k).abs() < 1e-2);
+    }
+
+    /// The OSD's text face as it ships (Titillium Web, `assets/fonts`), set as the text role.
+    fn shipped_fonts() -> (Fonts, FontId) {
+        let mut fonts = Fonts::new().expect("embedded font loads");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/titillium-web/TitilliumWeb-Regular.ttf"
+        );
+        let bytes = std::fs::read(path).expect("Titillium Web is in assets/fonts");
+        let id = fonts.load(bytes, Some(400)).expect("Titillium Web loads");
+        fonts.set_role(FontRole::Text, id);
+        (fonts, id)
+    }
+
+    #[test]
+    fn the_tabs_fit_at_the_ten_foot_floor_with_clear_gaps() {
+        let (fonts, _) = shipped_fonts();
+        let (centres, widths, cap) = tab_slots(&fonts);
+        assert!(cap >= 34.0, "tab cap {cap}");
+        for i in 0..4 {
+            let gap = (centres[i + 1] - widths[i + 1] * 0.5) - (centres[i] + widths[i] * 0.5);
+            assert!(gap >= 2.0 * TAB_FILL_PAD, "gap {gap} after tab {i}");
+        }
+        assert!(centres[0] - widths[0] * 0.5 >= TX - 0.5);
+        assert!(centres[4] + widths[4] * 0.5 <= CX1 - 28.0 + 0.5);
+    }
+
+    #[test]
+    fn the_hint_bar_and_the_gearbox_note_fit_the_glass() {
+        let (fonts, text) = shipped_fonts();
+        // The bar's level face, inside its rounded ends.
+        let face = (GLASS_X1 - GLASS_X0) - 2.0 * HINT_H * 0.5;
+        for mode in [Mode::Browse, Mode::Keyboard, Mode::Remap] {
+            let w = hints_width(&fonts, text, hints(mode));
+            assert!(w <= face, "{mode:?} hints {w} px on a {face} px face");
+        }
+        let style = TextStyle::new(text, HINT_CAP);
+        assert!(fonts.measure(REMAP_HINT, &style).width <= face);
+        assert!(fonts.measure(GEARBOX_NOTE, &style).width <= VX - TX);
+    }
+
+    #[test]
+    fn every_row_and_help_line_fits_the_column_at_ten_foot_sizes() {
+        let (fonts, text) = shipped_fonts();
+        let cfg = AppConfig::default();
+        let ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        let focus = TextStyle::new(text, FOCUS_CAP);
+        let help = TextStyle::new(text, HELP_CAP);
+        let mut overridden = ctl.edit.clone();
+        overridden.profile_override = true;
+        for tab in Tab::ALL {
+            for row in model::rows(tab, ctl.ctx(&cfg, &fit)).as_slice() {
+                let label = fonts.measure(model::label(*row, &fit), &focus).width;
+                let mut value = Line::new();
+                model::format_value(*row, ctl.ctx(&cfg, &fit), &mut value);
+                let value = fonts.measure(value.as_str(), &focus).width;
+                // What sits right of the value: both chevrons, a switch, or the carousel counter.
+                let extra = match model::kind(*row, &fit) {
+                    RowKind::Choice => 2.0 * 36.0 + 18.0,
+                    RowKind::Toggle => 96.0 + 24.0,
+                    RowKind::Action => 36.0,
+                    _ => 0.0,
+                };
+                let room = (VX - TX) - (label + 48.0 + value + extra);
+                assert!(room >= 0.0, "{tab:?} {row:?}: {} px short", -room);
+                for edit in [&ctl.edit, &overridden] {
+                    if let Some(line) = model::help(*row, edit) {
+                        let w = fonts.measure(line, &help).width;
+                        assert!(w <= VX - TX, "{row:?} help \"{line}\" is {w} px");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_idle_dim_deepens_the_underlay_as_one_screen() {
+        assert!(
+            (underlay_dimmed(1.0, 1.0) - underlay(1.0)).abs() < 1e-6,
+            "awake: unchanged"
+        );
+        let dimmed = underlay_dimmed(1.0, 0.35);
+        let through = 1.0 - dimmed;
+        // The menu's pixels fall to 35% of their encoded value, so the game's must too.
+        let want = (1.0 - DIM) * 0.35;
+        assert!(
+            (through - want).abs() < 1e-5,
+            "the game keeps the menu's share of light"
+        );
+        assert!(
+            (underlay_dimmed(0.0, 1.0)).abs() < 1e-6,
+            "closed and awake: no underlay"
+        );
     }
 }

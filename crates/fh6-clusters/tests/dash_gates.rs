@@ -447,32 +447,130 @@ const COMMON: &[Scenario] = &[
 /// Scenarios for inputs a dash reads only in combination with others (a lamp that needs two
 /// conditions). A dash adds its own here when its matrix row lists such an input; its probes
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
-const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[(
-    ClusterTheme::TeslaAdas,
-    Scenario {
-        name: "wet race on the kerb",
-        // A race lap off the game's line with a braking cue, the left wheels on a kerb and in a
-        // puddle, and the rear tyres past the grip limit: every part the full Data Out list
-        // drives is drawn, so the warm-frame gate measures those paths too.
-        packet: |i| FH6TelemetryData {
-            current_lap: 41.5 + i as f32 * SEQUENCE_DT,
-            current_race_time: 214.0,
-            best_lap: 91.5,
-            last_lap: 92.25,
-            lap_number: 2,
-            race_position: 2,
-            normalized_driving_line: 70,
-            normalized_ai_brake_difference: 80,
-            wheel_on_rumble_strip_fl: 1,
-            wheel_on_rumble_strip_rl: 1,
-            wheel_in_puddle_fl: 1,
-            wheel_in_puddle_rl: i32::from(i % 2 == 0),
-            tire_combined_slip_rl: 1.4,
-            tire_combined_slip_rr: 1.8,
-            ..base_packet()
+const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
+    // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
+    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
+    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
+    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    (
+        ClusterTheme::BoschDdu,
+        Scenario {
+            name: "race lap, rear wheelspin",
+            packet: |i| {
+                let mut t = base_packet();
+                let secs = i as f32 * SEQUENCE_DT;
+                t.tire_temp_fl = 184.0;
+                t.tire_temp_fr = 186.0;
+                t.tire_temp_rl = 197.0;
+                t.tire_temp_rr = 199.0;
+                t.tire_slip_ratio_fl = 0.3;
+                t.tire_slip_ratio_fr = 0.3;
+                t.tire_slip_ratio_rl = 1.3;
+                t.tire_slip_ratio_rr = 1.3;
+                t.tire_combined_slip_fl = 0.4;
+                t.tire_combined_slip_fr = 0.4;
+                t.tire_combined_slip_rl = 0.6;
+                t.tire_combined_slip_rr = 0.6;
+                t.fuel = 0.62;
+                t.lap_number = 2;
+                t.race_position = 3;
+                t.best_lap = 92.4;
+                t.last_lap = 93.1;
+                t.current_lap = 41.0 + secs;
+                t.current_race_time = 226.5 + secs;
+                t.distance_traveled = 7_350.0 + t.speed_ms * secs;
+                t
+            },
         },
-    },
-)];
+    ),
+    (
+        ClusterTheme::TeslaAdas,
+        Scenario {
+            name: "wet race on the kerb",
+            // A race lap off the game's line with a braking cue, the left wheels on a kerb and in a
+            // puddle, and the rear tyres past the grip limit: every part the full Data Out list
+            // drives is drawn, so the warm-frame gate measures those paths too.
+            packet: |i| FH6TelemetryData {
+                current_lap: 41.5 + i as f32 * SEQUENCE_DT,
+                current_race_time: 214.0,
+                best_lap: 91.5,
+                last_lap: 92.25,
+                lap_number: 2,
+                race_position: 2,
+                normalized_driving_line: 70,
+                normalized_ai_brake_difference: 80,
+                wheel_on_rumble_strip_fl: 1,
+                wheel_on_rumble_strip_rl: 1,
+                wheel_in_puddle_fl: 1,
+                wheel_in_puddle_rl: i32::from(i % 2 == 0),
+                tire_combined_slip_rl: 1.4,
+                tire_combined_slip_rr: 1.8,
+                ..base_packet()
+            },
+        },
+    ),
+    // ValkyrieLmp1's derived ABS lamp: braking harder than 30% while decelerating at 0.85 g or more.
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "threshold braking, brake off",
+            packet: |_| {
+                let mut t = base_packet();
+                t.acceleration_z = -0.95 * 9.806_65;
+                t.accel = 0;
+                t
+            },
+        },
+    ),
+    // Its derived TC lamp: throttle with the body slip growing faster than 8 deg/s, unless
+    // front-wheel drive.
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "power oversteer, front drive",
+            packet: |i| {
+                let mut t = base_packet();
+                t.speed_ms = 25.0;
+                t.accel = 230;
+                t.drivetrain_type = 0;
+                let (s, c) = (2.0 + 0.6 * i as f32).to_radians().sin_cos();
+                t.velocity_x = t.speed_ms * s;
+                t.velocity_z = t.speed_ms * c;
+                t
+            },
+        },
+    ),
+    (
+        ClusterTheme::ValkyrieLmp1,
+        Scenario {
+            name: "power on, rear drive, straight",
+            packet: |_| {
+                let mut t = base_packet();
+                t.speed_ms = 25.0;
+                t.accel = 230;
+                t.drivetrain_type = 1;
+                t.velocity_x = 0.0;
+                t.velocity_z = t.speed_ms;
+                t
+            },
+        },
+    ),
+    // AmgMbuxSupersport's torque model: under the idle with power on, the idle is the model's
+    // floor of n (τ = P·60 / (2π·max(rpm, idle, 500))).
+    (
+        ClusterTheme::AmgMbuxSupersport,
+        Scenario {
+            name: "lugging under the idle, power on",
+            packet: |_| {
+                let mut t = base_packet();
+                t.engine_idle_rpm = 1000.0;
+                t.current_engine_rpm = 700.0;
+                t.power_watts = 30_000.0;
+                t
+            },
+        },
+    ),
+];
 
 // --- Field coverage --------------------------------------------------------------------------
 

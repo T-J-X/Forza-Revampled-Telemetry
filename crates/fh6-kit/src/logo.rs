@@ -9,7 +9,7 @@
 //! with [`LogoIndex::load_dial`]. Only the levels from [`DIAL_TEXTURE_SIDE`] down are uploaded,
 //! so a brand costs at most 1.33 MiB of video memory and all 91 dials together 47 MiB.
 use crate::clock::Stamp;
-use crate::cluster::Logo;
+use crate::cluster::{Logo, LogoZone};
 use crate::color::Color;
 use crate::images::{self, ImageError, Images, MipChain, MipUpload};
 use crate::math::{vec2, Rect, Vec2};
@@ -92,16 +92,70 @@ pub fn fit(zone: Rect, image_size: (u32, u32)) -> Rect {
     Rect::from_center_size(center, size)
 }
 
-/// The wordmark text for a logo without an image: the brand name, else the custom name, upper
-/// case, cut to [`MAX_NAME_CHARS`] characters before upper-casing (a letter such as "ß" can
-/// grow to two). Writes into `buf` (no allocation).
+/// The share of a [`LogoZone::Both`] zone's inner height (inside the brand-safe padding) that
+/// the custom name's line takes, at the bottom.
+pub const BOTH_NAME_SHARE: f32 = 0.34;
+/// The gap between the brand and the name line of a [`LogoZone::Both`] zone, as a share of the
+/// zone's inner height.
+pub const BOTH_GAP_SHARE: f32 = 0.08;
+
+/// The two parts of a [`LogoZone::Both`] zone: the rectangle the brand (its image, else its
+/// wordmark) goes in, and the custom name's line under it. Both sit inside the brand-safe
+/// padding, full width, and are lifted 2% of the zone's height for optical centring, as
+/// [`fit`] lifts an image. An empty zone gives two empty rectangles at its centre.
+#[must_use]
+pub fn split_both(zone: Rect) -> (Rect, Rect) {
+    let pad = zone.width().min(zone.height()) * SAFE_PADDING;
+    let inner = zone.inset(pad);
+    if inner.is_empty() {
+        let none = Rect::from_center_size(zone.center(), Vec2::ZERO);
+        return (none, none);
+    }
+    let lift = zone.height() * OPTICAL_LIFT;
+    let h = inner.height();
+    let name_h = h * BOTH_NAME_SHARE;
+    let brand_h = h - name_h - h * BOTH_GAP_SHARE;
+    let brand = Rect::from_xywh(inner.min.x, inner.min.y - lift, inner.width(), brand_h);
+    let line = Rect::from_xywh(inner.min.x, inner.max.y - name_h - lift, inner.width(), name_h);
+    (brand, line)
+}
+
+/// The rectangle an image of `image_size` occupies in a [`LogoZone::Both`] zone, aspect kept
+/// inside the brand part of [`split_both`] and centred in it, and the name line under it.
+#[must_use]
+pub fn fit_both(zone: Rect, image_size: (u32, u32)) -> (Rect, Rect) {
+    let (brand, line) = split_both(zone);
+    let (iw, ih) = (image_size.0.max(1) as f32, image_size.1.max(1) as f32);
+    let k = (brand.width() / iw).min(brand.height() / ih).max(0.0);
+    (Rect::from_center_size(brand.center(), vec2(iw * k, ih * k)), line)
+}
+
+/// The wordmark text for a logo without an image: the brand name, else the custom name; for
+/// [`LogoZone::Name`] the custom name first, else the brand name. Upper case, cut to
+/// [`MAX_NAME_CHARS`] characters before upper-casing (a letter such as "ß" can grow to two).
+/// Writes into `buf` (no allocation).
 #[must_use]
 pub fn wordmark<'b>(logo: &Logo, buf: &'b mut [u8; 64]) -> &'b str {
-    let name = if logo.brand_name.trim().is_empty() {
-        logo.custom_name.trim()
-    } else {
-        logo.brand_name.trim()
+    let (brand, custom) = (logo.brand_name.trim(), logo.custom_name.trim());
+    let name = match logo.zone {
+        LogoZone::Name if !custom.is_empty() => custom,
+        _ if brand.is_empty() => custom,
+        _ => brand,
     };
+    set_caps(name, buf)
+}
+
+/// The custom name's line of a [`LogoZone::Both`] zone, set as [`wordmark`] sets a name (upper
+/// case, at most [`MAX_NAME_CHARS`] characters, cut at a word boundary). Empty when there is no
+/// custom name. Writes into `buf` (no allocation).
+#[must_use]
+pub fn name_line<'b>(logo: &Logo, buf: &'b mut [u8; 64]) -> &'b str {
+    set_caps(logo.custom_name.trim(), buf)
+}
+
+/// `name` upper case in `buf`, cut to [`MAX_NAME_CHARS`] characters at the last word boundary
+/// inside the limit.
+fn set_caps<'b>(name: &str, buf: &'b mut [u8; 64]) -> &'b str {
     // Too long: cut at the last word boundary inside the limit ("BMW M Motorsport" -> "BMW M").
     let name = if name.chars().count() > MAX_NAME_CHARS {
         let cut: usize = name.char_indices().nth(MAX_NAME_CHARS).map_or(name.len(), |(i, _)| i);
@@ -834,7 +888,11 @@ impl CarLogo {
     /// loads. Call it when the car or a setting changes, and after [`CarLogo::new_kit`]; never
     /// per frame. A car of the brand that is already awaited keeps the frames it has waited, so
     /// a setting changed while a read hangs neither restarts the wait nor takes the name away.
-    pub fn show(&mut self, brand: Option<CarBrand>, custom_name: &str) {
+    ///
+    /// `zone` is what the zone shows ([`Logo::zone`], [`Logo::with_zone`]). For
+    /// [`LogoZone::Name`] with a custom name the brand's dial is neither shown nor loaded, and
+    /// the name shows at once.
+    pub fn show(&mut self, brand: Option<CarBrand>, custom_name: &str, zone: LogoZone) {
         let awaited = if self.awaiting { self.dials.waiting } else { None };
         self.awaiting = false;
         let Some(brand) = brand else {
@@ -843,6 +901,16 @@ impl CarLogo {
             self.shown = Logo::default();
             return;
         };
+        if zone == LogoZone::Name && !custom_name.trim().is_empty() {
+            self.waited = 0;
+            self.dials.waiting = None;
+            self.shown = Logo {
+                custom_name: custom_name.to_string(),
+                ..Logo::default()
+            }
+            .with_zone(zone);
+            return;
+        }
         let dial = self.dials.dial(brand.logo);
         if dial != Dial::Loading || awaited != brand.logo {
             self.waited = 0;
@@ -856,6 +924,7 @@ impl CarLogo {
             brand_name: brand.name,
             custom_name: custom_name.to_string(),
             loading: self.awaiting && self.waited < NAME_AFTER_FRAMES,
+            zone,
         };
     }
 
@@ -916,37 +985,91 @@ fn plain_relative(dial: &str) -> Option<PathBuf> {
     (inside && names_a_file).then(|| path.to_path_buf())
 }
 
-/// Draws the logo zone: the image, else the wordmark ([`wordmark`]), and nothing while the
-/// image is on its way ([`Logo::loading`]). Returns the rectangle actually used.
+/// Draws the logo zone as [`Logo::zone`] asks, and nothing while the image is on its way
+/// ([`Logo::loading`]). Returns the rectangle actually used.
+///
+/// - [`LogoZone::Brand`]: the image, else the wordmark ([`wordmark`]: the brand name, else the
+///   custom name).
+/// - [`LogoZone::Name`]: the custom name as the wordmark, never the image; the brand as
+///   [`LogoZone::Brand`] when there is no custom name.
+/// - [`LogoZone::Both`]: the image (else the brand's wordmark) in the top part of the zone and
+///   the custom name on a line under it ([`split_both`], [`fit_both`]); the brand alone when
+///   there is no custom name, and the name alone as the wordmark when there is no brand.
 pub fn draw(p: &mut Painter<'_>, zone: Rect, logo: &Logo, style: &LogoStyle) -> Rect {
     if logo.loading {
         // The image is on its way: nothing yet, not even the name.
         return Rect::from_center_size(zone.center(), Vec2::ZERO);
     }
-    if let Some(image) = logo.image {
-        // The picture's size, not the texture's: a dial uploaded from 512 px down keeps its shape.
-        if let Some(size) = p.images().source_size(image) {
-            let r = fit(zone, size);
-            p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(style.tint));
-            return r;
+    draw_parts(p, zone, logo.image, logo, style)
+}
+
+/// [`draw`] with `image` in place of [`Logo::image`], even while the logo is
+/// [`Logo::loading`]: for a dash that shows an image of its own in the zone (its maker's
+/// wordmark on the maker's cars), so that [`Logo::zone`] still applies to it.
+pub fn draw_image(p: &mut Painter<'_>, zone: Rect, image: ImageId, logo: &Logo, style: &LogoStyle) -> Rect {
+    draw_parts(p, zone, Some(image), logo, style)
+}
+
+fn draw_parts(p: &mut Painter<'_>, zone: Rect, image: Option<ImageId>, logo: &Logo, style: &LogoStyle) -> Rect {
+    let nothing = Rect::from_center_size(zone.center(), Vec2::ZERO);
+    let has_custom = !logo.custom_name.trim().is_empty();
+    // The picture's size, not the texture's: a dial uploaded from 512 px down keeps its shape.
+    let sized = image.and_then(|image| p.images().source_size(image).map(|size| (image, size)));
+    let inner_width = zone.inset(zone.width().min(zone.height()) * SAFE_PADDING).width();
+    let mut buf = [0u8; 64];
+    match logo.zone {
+        LogoZone::Name if has_custom => {
+            let text = wordmark(logo, &mut buf);
+            set_line(p, zone.center(), inner_width, style.cap, text, style).unwrap_or(nothing)
+        }
+        LogoZone::Both if has_custom && (sized.is_some() || !logo.brand_name.trim().is_empty()) => {
+            let (brand, line) = split_both(zone);
+            let top = match sized {
+                Some((image, size)) => {
+                    let (r, _) = fit_both(zone, size);
+                    p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(style.tint));
+                    r
+                }
+                None => {
+                    let text = wordmark(logo, &mut buf);
+                    let cap = style.cap.min(brand.height());
+                    set_line(p, brand.center(), brand.width(), cap, text, style).unwrap_or(nothing)
+                }
+            };
+            let text = name_line(logo, &mut buf);
+            let cap = style.cap.min(line.height());
+            match set_line(p, line.center(), line.width(), cap, text, style) {
+                Some(r) => top.union(&r),
+                None => top,
+            }
+        }
+        _ => {
+            if let Some((image, size)) = sized {
+                let r = fit(zone, size);
+                p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(style.tint));
+                return r;
+            }
+            let text = wordmark(logo, &mut buf);
+            set_line(p, zone.center(), inner_width, style.cap, text, style).unwrap_or(nothing)
         }
     }
-    let mut buf = [0u8; 64];
-    let text = wordmark(logo, &mut buf);
+}
+
+/// Sets `text` in the wordmark style at `cap`, centred on `center` and shrunk to `width`
+/// (labels shrink to 85% then elide; wordmarks just fit). `None` for empty text.
+fn set_line(p: &mut Painter<'_>, center: Vec2, width: f32, cap: f32, text: &str, style: &LogoStyle) -> Option<Rect> {
     if text.is_empty() {
-        return Rect::from_center_size(zone.center(), Vec2::ZERO);
+        return None;
     }
-    let mut ts = TextStyle::new(style.font, style.cap)
+    let mut ts = TextStyle::new(style.font, cap)
         .paint(style.text)
         .align(Align::Center, VAlign::CapMiddle)
         .tracking(style.tracking);
-    // Shrink to fit the zone's inner width (labels shrink to 85% then elide; wordmarks just fit).
-    let inner = zone.inset(zone.width().min(zone.height()) * SAFE_PADDING);
     let w = p.measure(text, &ts).width;
-    if w > inner.width() && w > 0.0 {
-        ts.cap *= inner.width() / w;
+    if w > width && w > 0.0 {
+        ts.cap *= width / w;
     }
-    p.text(zone.center(), text, &ts)
+    Some(p.text(center, text, &ts))
 }
 
 #[cfg(test)]
@@ -1776,6 +1899,7 @@ mod tests {
             brand_name: brand.into(),
             custom_name: custom.into(),
             loading: false,
+            zone: LogoZone::Brand,
         }
     }
 
@@ -1808,7 +1932,7 @@ mod tests {
         let gt3 = ix.car_brand(&cars, 3667);
         let dial = gt3.logo.map(image_of);
         assert!(dial.is_some());
-        logo.show(Some(gt3), "TJX");
+        logo.show(Some(gt3), "TJX", LogoZone::Brand);
         assert!(logo.busy());
         assert_eq!(
             *logo.logo(),
@@ -1829,7 +1953,7 @@ mod tests {
             }
         );
         // The next car of the brand has it at once.
-        logo.show(Some(ix.car_brand(&cars, 3123)), "TJX");
+        logo.show(Some(ix.car_brand(&cars, 3123)), "TJX", LogoZone::Brand);
         assert_eq!(logo.logo().image, dial);
         assert!(!logo.busy());
     }
@@ -1839,7 +1963,7 @@ mod tests {
         let (ix, cars) = (repo_index(), repo_cars());
         let mut logo = CarLogo::start(&ix);
         // A traffic car: no logo and no brand name, so the custom name shows.
-        logo.show(Some(ix.car_brand(&cars, 2714)), "TJX");
+        logo.show(Some(ix.car_brand(&cars, 2714)), "TJX", LogoZone::Brand);
         assert_eq!(*logo.logo(), named("", "TJX"));
         assert!(!logo.busy());
     }
@@ -1851,8 +1975,8 @@ mod tests {
         let (gt3, sf90) = (ix.car_brand(&cars, 3667), ix.car_brand(&cars, 3595));
         let (porsche, ferrari) = (gt3.logo.map(image_of), sf90.logo.map(image_of));
         assert!(porsche.is_some() && ferrari.is_some() && porsche != ferrari);
-        logo.show(Some(gt3.clone()), "TJX");
-        logo.show(Some(sf90), "TJX");
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Brand);
+        logo.show(Some(sf90), "TJX", LogoZone::Brand);
         // The Porsche dial lands first, while the Ferrari is the car on screen.
         frames_until_idle(&mut logo, image_of, |shown| {
             assert!(
@@ -1868,7 +1992,7 @@ mod tests {
             }
         );
         // The Porsche dial was kept for the next Porsche.
-        logo.show(Some(gt3), "TJX");
+        logo.show(Some(gt3), "TJX", LogoZone::Brand);
         assert_eq!(logo.logo().image, porsche);
         assert!(!logo.busy());
     }
@@ -1878,15 +2002,15 @@ mod tests {
         let (ix, cars) = (repo_index(), repo_cars());
         let mut logo = CarLogo::start(&ix);
         let gt3 = ix.car_brand(&cars, 3667);
-        logo.show(Some(gt3.clone()), "TJX");
-        logo.show(None, "TJX");
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Brand);
+        logo.show(None, "TJX", LogoZone::Brand);
         assert_eq!(*logo.logo(), Logo::default());
         frames_until_idle(&mut logo, image_of, |shown| {
             assert_eq!(*shown, Logo::default(), "the dial lands, and the zone stays off");
         });
         // Switched on again, the dial is there.
         let dial = gt3.logo.map(image_of);
-        logo.show(Some(gt3), "TJX");
+        logo.show(Some(gt3), "TJX", LogoZone::Brand);
         assert_eq!(logo.logo().image, dial);
     }
 
@@ -1895,9 +2019,9 @@ mod tests {
         let (ix, cars) = (repo_index(), repo_cars());
         let (loader, _inbox, _outbox) = held_loader(&ix);
         let mut logo = CarLogo::with_loader(loader);
-        logo.show(Some(ix.car_brand(&cars, 3667)), "TJX");
+        logo.show(Some(ix.car_brand(&cars, 3667)), "TJX", LogoZone::Brand);
         frame(&mut logo, image_of);
-        logo.show(None, "TJX");
+        logo.show(None, "TJX", LogoZone::Brand);
         // The read never comes back: the name that would have shown meanwhile must not.
         for _ in 0..=NAME_AFTER_FRAMES {
             frame(&mut logo, image_of);
@@ -1911,12 +2035,12 @@ mod tests {
         let mut logo = CarLogo::start(&ix);
         let gt3 = ix.car_brand(&cars, 3667);
         let old = gt3.logo.map(image_of);
-        logo.show(Some(gt3.clone()), "TJX");
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Brand);
         frames_until_idle(&mut logo, image_of, |_| {});
         assert_eq!(logo.logo().image, old);
         logo.new_kit();
         assert_eq!(*logo.logo(), Logo::default(), "no image of the old kit is left to draw");
-        logo.show(Some(gt3), "TJX");
+        logo.show(Some(gt3), "TJX", LogoZone::Brand);
         assert_eq!(*logo.logo(), loading("Porsche", "TJX"), "the brand loads again");
         let in_new_kit = |brand: BrandId| ImageId(brand.0 as u32 + 1000);
         frames_until_idle(&mut logo, in_new_kit, |shown| {
@@ -1930,7 +2054,7 @@ mod tests {
         let (ix, cars) = (repo_index(), repo_cars());
         let (loader, inbox, outbox) = held_loader(&ix);
         let mut logo = CarLogo::with_loader(loader);
-        logo.show(Some(ix.car_brand(&cars, 3667)), "TJX");
+        logo.show(Some(ix.car_brand(&cars, 3667)), "TJX", LogoZone::Brand);
         for _ in 1..NAME_AFTER_FRAMES {
             frame(&mut logo, image_of);
         }
@@ -1965,26 +2089,26 @@ mod tests {
         let (loader, _inbox, _outbox) = held_loader(&ix);
         let mut logo = CarLogo::with_loader(loader);
         let gt3 = ix.car_brand(&cars, 3667);
-        logo.show(Some(gt3.clone()), "TJX");
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Brand);
         for _ in 1..NAME_AFTER_FRAMES {
             frame(&mut logo, image_of);
         }
         // A setting changes a frame before the name is due: the host shows the same car again.
-        logo.show(Some(gt3.clone()), "TJX");
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Brand);
         assert_eq!(*logo.logo(), loading("Porsche", "TJX"), "still empty");
         frame(&mut logo, image_of);
         assert_eq!(*logo.logo(), named("Porsche", "TJX"), "the wait did not start again");
         // With the name up, another change (here the custom name) keeps it up.
-        logo.show(Some(gt3.clone()), "ACE");
+        logo.show(Some(gt3.clone()), "ACE", LogoZone::Brand);
         assert_eq!(
             *logo.logo(),
             named("Porsche", "ACE"),
             "the name stays while the read hangs"
         );
         // A car of another brand starts its own wait, and so does the first car after it.
-        logo.show(Some(ix.car_brand(&cars, 3595)), "ACE");
+        logo.show(Some(ix.car_brand(&cars, 3595)), "ACE", LogoZone::Brand);
         assert_eq!(*logo.logo(), loading("Ferrari", "ACE"));
-        logo.show(Some(gt3), "ACE");
+        logo.show(Some(gt3), "ACE", LogoZone::Brand);
         assert_eq!(
             *logo.logo(),
             loading("Porsche", "ACE"),
@@ -2016,6 +2140,7 @@ mod tests {
             brand_name: "Porsche".into(),
             custom_name: "TJX".into(),
             loading: false,
+            zone: LogoZone::Brand,
         };
         assert_eq!(wordmark(&logo, &mut buf), "PORSCHE");
         let logo = Logo {
@@ -2029,5 +2154,175 @@ mod tests {
             ..Logo::default()
         };
         assert!(wordmark(&logo, &mut buf).chars().count() <= MAX_NAME_CHARS);
+    }
+
+    fn zoned(brand: &str, custom: &str, zone: LogoZone) -> Logo {
+        Logo {
+            zone,
+            ..named(brand, custom)
+        }
+    }
+
+    #[test]
+    fn the_wordmark_follows_the_logo_zone() {
+        let mut buf = [0u8; 64];
+        // Brand: the brand, else the custom name.
+        assert_eq!(wordmark(&zoned("Porsche", "TJX", LogoZone::Brand), &mut buf), "PORSCHE");
+        assert_eq!(wordmark(&zoned("", "TJX", LogoZone::Brand), &mut buf), "TJX");
+        // Name: the custom name, else the brand.
+        assert_eq!(wordmark(&zoned("Porsche", "TJX", LogoZone::Name), &mut buf), "TJX");
+        assert_eq!(wordmark(&zoned("Porsche", "  ", LogoZone::Name), &mut buf), "PORSCHE");
+        assert_eq!(wordmark(&zoned("", "", LogoZone::Name), &mut buf), "");
+        // Both: the brand's wordmark, with the name on its own line.
+        let both = zoned("Porsche", "tjx", LogoZone::Both);
+        assert_eq!(wordmark(&both, &mut buf), "PORSCHE");
+        assert_eq!(name_line(&both, &mut buf), "TJX");
+        assert_eq!(name_line(&zoned("Porsche", " ", LogoZone::Both), &mut buf), "");
+    }
+
+    #[test]
+    fn a_long_custom_name_is_cut_at_a_word_in_every_zone() {
+        let mut buf = [0u8; 64];
+        let long = "Night Shift Racing Club";
+        for zone in [LogoZone::Name, LogoZone::Both] {
+            let logo = zoned("Porsche", long, zone);
+            let text = if zone == LogoZone::Name {
+                wordmark(&logo, &mut buf)
+            } else {
+                name_line(&logo, &mut buf)
+            };
+            assert_eq!(text, "NIGHT SHIFT", "{zone}: cut at the last word inside 14");
+        }
+        // One word longer than the limit is cut at the limit; a growing letter still fits.
+        let logo = zoned("", "Straßenrennfahrerin", LogoZone::Name);
+        let text = wordmark(&logo, &mut buf);
+        assert_eq!(text, "STRASSENRENNFAH");
+        assert!(text.chars().count() <= MAX_NAME_CHARS + 1);
+        let emoji = zoned("", &"🏁".repeat(40), LogoZone::Name);
+        assert!(wordmark(&emoji, &mut buf).len() <= 64, "fits the buffer");
+    }
+
+    #[test]
+    fn with_zone_empties_the_brand_only_for_a_name_that_shows() {
+        let full = Logo {
+            image: Some(ImageId(7)),
+            loading: true,
+            ..named("Porsche", "TJX")
+        };
+        let name = full.clone().with_zone(LogoZone::Name);
+        assert_eq!(
+            name,
+            zoned("", "TJX", LogoZone::Name),
+            "no image, no brand, nothing awaited"
+        );
+        let both = full.clone().with_zone(LogoZone::Both);
+        assert_eq!(
+            both,
+            Logo {
+                zone: LogoZone::Both,
+                ..full.clone()
+            }
+        );
+        // Without a custom name, Name keeps the brand: the zone shows the brand.
+        let no_name = Logo {
+            custom_name: " ".into(),
+            ..full.clone()
+        };
+        let kept = no_name.clone().with_zone(LogoZone::Name);
+        assert_eq!((kept.image, kept.brand_name.as_str()), (Some(ImageId(7)), "Porsche"));
+        assert_eq!(full.clone().with_zone(LogoZone::Brand), full);
+    }
+
+    #[test]
+    fn both_puts_the_brand_over_the_name_inside_the_padding() {
+        for (w, h) in [(240.0_f32, 48.0_f32), (200.0, 100.0), (160.0, 20.0), (100.0, 100.0)] {
+            let zone = Rect::from_xywh(10.0, 20.0, w, h);
+            let (brand, line) = split_both(zone);
+            let pad = w.min(h) * SAFE_PADDING;
+            let lift = h * OPTICAL_LIFT;
+            assert!(brand.max.y <= line.min.y, "{w}x{h}: the brand is above the name line");
+            assert!((line.min.y - brand.max.y - (h - 2.0 * pad) * BOTH_GAP_SHARE).abs() < 1e-3);
+            for r in [brand, line] {
+                assert!(r.min.x >= zone.min.x + pad - 1e-3 && r.max.x <= zone.max.x - pad + 1e-3);
+                assert!(r.min.y >= zone.min.y + pad - lift - 1e-3 && r.max.y <= zone.max.y - pad + 1e-3);
+            }
+            assert!((line.height() - (h - 2.0 * pad) * BOTH_NAME_SHARE).abs() < 1e-3);
+            // A wide wordmark dial and a square roundel keep their shape inside the brand part.
+            for size in [(1024, 256), (1024, 1024), (95, 1024)] {
+                let (r, l) = fit_both(zone, size);
+                assert_eq!(l, line);
+                let aspect = size.0 as f32 / size.1 as f32;
+                assert!(
+                    (r.width() / r.height() - aspect).abs() < 1e-3,
+                    "{size:?} keeps its aspect"
+                );
+                assert!(r.min.x >= brand.min.x - 1e-3 && r.max.x <= brand.max.x + 1e-3);
+                assert!(r.min.y >= brand.min.y - 1e-3 && r.max.y <= brand.max.y + 1e-3);
+                assert!((r.center().x - brand.center().x).abs() < 1e-3, "centred");
+            }
+        }
+        // A zone too small for its padding gives nothing to draw in.
+        let (brand, line) = split_both(Rect::from_xywh(0.0, 0.0, 0.0, 0.0));
+        assert!(brand.is_empty() && line.is_empty());
+    }
+
+    #[test]
+    fn name_shows_the_custom_name_at_once_and_loads_no_dial() {
+        let (ix, cars) = (repo_index(), repo_cars());
+        let (loader, inbox, _outbox) = held_loader(&ix);
+        let mut logo = CarLogo::with_loader(loader);
+        let gt3 = ix.car_brand(&cars, 3667);
+        logo.show(Some(gt3.clone()), "TJX", LogoZone::Name);
+        assert_eq!(*logo.logo(), zoned("", "TJX", LogoZone::Name), "the name, not loading");
+        assert!(inbox.try_recv().is_err(), "no dial was asked for");
+        assert!(!logo.busy());
+        // An empty custom name falls back to the brand, which loads as before.
+        logo.show(Some(gt3.clone()), "", LogoZone::Name);
+        assert_eq!(
+            *logo.logo(),
+            Logo {
+                zone: LogoZone::Name,
+                ..loading("Porsche", "")
+            }
+        );
+        assert!(inbox.try_recv().is_ok(), "the brand's dial is asked for");
+        // Back to Name while the dial is on its way: the name shows, and a dial that lands later
+        // does not replace it.
+        logo.show(Some(gt3), "TJX", LogoZone::Name);
+        for _ in 0..=NAME_AFTER_FRAMES {
+            frame(&mut logo, image_of);
+        }
+        assert_eq!(*logo.logo(), zoned("", "TJX", LogoZone::Name));
+        // The zone switched off stays empty whatever it was set to show.
+        logo.show(None, "TJX", LogoZone::Name);
+        assert_eq!(*logo.logo(), Logo::default());
+    }
+
+    #[test]
+    fn both_loads_the_dial_and_keeps_the_name() {
+        let (ix, cars) = (repo_index(), repo_cars());
+        let mut logo = CarLogo::start(&ix);
+        let gt3 = ix.car_brand(&cars, 3667);
+        let dial = gt3.logo.map(image_of);
+        logo.show(Some(gt3), "TJX", LogoZone::Both);
+        assert_eq!(
+            *logo.logo(),
+            Logo {
+                zone: LogoZone::Both,
+                ..loading("Porsche", "TJX")
+            }
+        );
+        frames_until_idle(&mut logo, image_of, |_| {});
+        assert_eq!(
+            *logo.logo(),
+            Logo {
+                image: dial,
+                zone: LogoZone::Both,
+                ..named("Porsche", "TJX")
+            }
+        );
+        // A traffic car (no brand) shows the name alone.
+        logo.show(Some(ix.car_brand(&cars, 2714)), "TJX", LogoZone::Both);
+        assert_eq!(*logo.logo(), zoned("", "TJX", LogoZone::Both));
     }
 }

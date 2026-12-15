@@ -822,6 +822,1093 @@
         "digits_monospaced": false,
         "feature": false
       }
+    },
+    {
+      "cap_ratio": 0.7279999852180481,
+      "default": false,
+      "dir": "fonts/inter-tight",
+      "family": "Inter Tight",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "InterTight[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "inter-tight",
+      "instances": [
+        400,
+        600,
+        700,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/inter-tight/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/intertight",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.7279999852180481,
+      "default": false,
+      "dir": "fonts/inter",
+      "family": "Inter",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 14.0,
+              "max": 32.0,
+              "min": 14.0,
+              "tag": "opsz"
+            },
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Inter[opsz,wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "inter",
+      "instances": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/inter/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/inter",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.6859999895095825,
+      "default": false,
+      "dir": "fonts/archivo-narrow",
+      "family": "Archivo Narrow",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 700.0,
+              "min": 400.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "ArchivoNarrow[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "archivo-narrow",
+      "instances": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/archivo-narrow/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/archivonarrow",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.7200000286102295,
+      "default": false,
+      "dir": "fonts/manrope",
+      "family": "Manrope",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 200.0,
+              "max": 800.0,
+              "min": 200.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Manrope[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 200
+        }
+      ],
+      "id": "manrope",
+      "instances": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/manrope/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/manrope",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/jost",
+      "family": "Jost",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Jost[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "jost",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/jost/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/jost",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.75,
+      "default": false,
+      "dir": "fonts/bodoni-moda",
+      "family": "Bodoni Moda",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 400.0,
+              "tag": "wght"
+            },
+            {
+              "default": 11.0,
+              "max": 96.0,
+              "min": 6.0,
+              "tag": "opsz"
+            }
+          ],
+          "file": "BodoniModa[opsz,wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "bodoni-moda",
+      "instances": [
+        500,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/bodoni-moda/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/bodonimoda",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/cinzel",
+      "family": "Cinzel",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 400.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Cinzel[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "cinzel",
+      "instances": [
+        400,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/cinzel/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/cinzel",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.7020000219345093,
+      "default": false,
+      "dir": "fonts/josefin-sans",
+      "family": "Josefin Sans",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 100.0,
+              "max": 700.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "JosefinSans[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 100
+        }
+      ],
+      "id": "josefin-sans",
+      "instances": [
+        300,
+        400,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/josefin-sans/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/josefinsans",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.6549999713897705,
+      "default": false,
+      "dir": "fonts/sofia-sans-extra-condensed",
+      "family": "Sofia Sans Extra Condensed",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 1000.0,
+              "min": 1.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "SofiaSansExtraCondensed[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "sofia-sans-extra-condensed",
+      "instances": [
+        500,
+        600,
+        700,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/sofia-sans-extra-condensed/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/sofiasansextracondensed",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.7110000252723694,
+      "default": false,
+      "dir": "fonts/roboto-condensed",
+      "family": "Roboto Condensed",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "RobotoCondensed[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "roboto-condensed",
+      "instances": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/roboto-condensed/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/robotocondensed",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.7110000252723694,
+      "default": false,
+      "dir": "fonts/roboto-mono",
+      "family": "Roboto Mono",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 700.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "RobotoMono[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "roboto-mono",
+      "instances": [
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/roboto-mono/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/robotomono",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/doto",
+      "family": "Doto",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 0.0,
+              "max": 100.0,
+              "min": 0.0,
+              "tag": "ROND"
+            },
+            {
+              "default": 900.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Doto[ROND,wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 900
+        }
+      ],
+      "id": "doto",
+      "instances": [
+        400,
+        600,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/doto/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/doto",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.7870000004768372,
+      "default": false,
+      "dir": "fonts/dotgothic16",
+      "family": "DotGothic16",
+      "files": [
+        {
+          "axes": [],
+          "file": "DotGothic16-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        }
+      ],
+      "id": "dotgothic16",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/dotgothic16/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/dotgothic16",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/audiowide",
+      "family": "Audiowide",
+      "files": [
+        {
+          "axes": [],
+          "file": "Audiowide-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        }
+      ],
+      "id": "audiowide",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/audiowide/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/audiowide",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.8090000152587891,
+      "default": false,
+      "dir": "fonts/monoton",
+      "family": "Monoton",
+      "files": [
+        {
+          "axes": [],
+          "file": "Monoton-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        }
+      ],
+      "id": "monoton",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/monoton/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/monoton",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.7099999785423279,
+      "default": false,
+      "dir": "fonts/geist",
+      "family": "Geist",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Geist[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "geist",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/geist/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/geist",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/albert-sans",
+      "family": "Albert Sans",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "AlbertSans[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "albert-sans",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/albert-sans/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/albertsans",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.7049999833106995,
+      "default": false,
+      "dir": "fonts/nunito",
+      "family": "Nunito",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 200.0,
+              "max": 1000.0,
+              "min": 200.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Nunito[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 200
+        }
+      ],
+      "id": "nunito",
+      "instances": [
+        400,
+        600,
+        700,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/nunito/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/nunito",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.6759999990463257,
+      "default": false,
+      "dir": "fonts/outfit",
+      "family": "Outfit",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 100.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Outfit[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 100
+        }
+      ],
+      "id": "outfit",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/outfit/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/outfit",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/lexend",
+      "family": "Lexend",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Lexend[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "lexend",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/lexend/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/lexend",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.75,
+      "default": false,
+      "dir": "fonts/unbounded",
+      "family": "Unbounded",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 900.0,
+              "min": 200.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Unbounded[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "unbounded",
+      "instances": [
+        400,
+        600,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/unbounded/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/unbounded",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.6499999761581421,
+      "default": false,
+      "dir": "fonts/syne",
+      "family": "Syne",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 800.0,
+              "min": 400.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "Syne[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "syne",
+      "instances": [
+        400,
+        600,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/syne/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/syne",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/fraunces",
+      "family": "Fraunces",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 9.0,
+              "max": 144.0,
+              "min": 9.0,
+              "tag": "opsz"
+            },
+            {
+              "default": 900.0,
+              "max": 900.0,
+              "min": 100.0,
+              "tag": "wght"
+            },
+            {
+              "default": 0.0,
+              "max": 100.0,
+              "min": 0.0,
+              "tag": "SOFT"
+            },
+            {
+              "default": 1.0,
+              "max": 1.0,
+              "min": 0.0,
+              "tag": "WONK"
+            }
+          ],
+          "file": "Fraunces[SOFT,WONK,opsz,wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 900
+        }
+      ],
+      "id": "fraunces",
+      "instances": [
+        300,
+        500,
+        700
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/fraunces/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/fraunces",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.6600000262260437,
+      "default": false,
+      "dir": "fonts/bricolage-grotesque",
+      "family": "Bricolage Grotesque",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 96.0,
+              "max": 96.0,
+              "min": 12.0,
+              "tag": "opsz"
+            },
+            {
+              "default": 800.0,
+              "max": 800.0,
+              "min": 200.0,
+              "tag": "wght"
+            },
+            {
+              "default": 100.0,
+              "max": 100.0,
+              "min": 75.0,
+              "tag": "wdth"
+            }
+          ],
+          "file": "BricolageGrotesque[opsz,wdth,wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 800
+        }
+      ],
+      "id": "bricolage-grotesque",
+      "instances": [
+        400,
+        600,
+        800
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/bricolage-grotesque/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/bricolagegrotesque",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.7369999885559082,
+      "default": false,
+      "dir": "fonts/tomorrow",
+      "family": "Tomorrow",
+      "files": [
+        {
+          "axes": [],
+          "file": "Tomorrow-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        },
+        {
+          "axes": [],
+          "file": "Tomorrow-Medium.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 500
+        },
+        {
+          "axes": [],
+          "file": "Tomorrow-SemiBold.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 600
+        },
+        {
+          "axes": [],
+          "file": "Tomorrow-Bold.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 700
+        }
+      ],
+      "id": "tomorrow",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/tomorrow/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/tomorrow",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.699999988079071,
+      "default": false,
+      "dir": "fonts/space-grotesk",
+      "family": "Space Grotesk",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 300.0,
+              "max": 700.0,
+              "min": 300.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "SpaceGrotesk[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 300
+        }
+      ],
+      "id": "space-grotesk",
+      "instances": [
+        300,
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/space-grotesk/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/spacegrotesk",
+      "tnum": {
+        "digits_monospaced": false,
+        "feature": true
+      }
+    },
+    {
+      "cap_ratio": 0.6980000138282776,
+      "default": false,
+      "dir": "fonts/ibm-plex-sans-condensed",
+      "family": "IBM Plex Sans Condensed",
+      "files": [
+        {
+          "axes": [],
+          "file": "IBMPlexSansCondensed-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        },
+        {
+          "axes": [],
+          "file": "IBMPlexSansCondensed-Medium.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 500
+        },
+        {
+          "axes": [],
+          "file": "IBMPlexSansCondensed-SemiBold.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 600
+        },
+        {
+          "axes": [],
+          "file": "IBMPlexSansCondensed-Bold.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 700
+        }
+      ],
+      "id": "ibm-plex-sans-condensed",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/ibm-plex-sans-condensed/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/ibmplexsanscondensed",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.6980000138282776,
+      "default": false,
+      "dir": "fonts/ibm-plex-mono",
+      "family": "IBM Plex Mono",
+      "files": [
+        {
+          "axes": [],
+          "file": "IBMPlexMono-Regular.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 400
+        },
+        {
+          "axes": [],
+          "file": "IBMPlexMono-Medium.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 500
+        },
+        {
+          "axes": [],
+          "file": "IBMPlexMono-SemiBold.ttf",
+          "style": "normal",
+          "variable": false,
+          "weight": 600
+        }
+      ],
+      "id": "ibm-plex-mono",
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/ibm-plex-mono/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/ibmplexmono",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
+    },
+    {
+      "cap_ratio": 0.6570000052452087,
+      "default": false,
+      "dir": "fonts/stix-two-text",
+      "family": "STIX Two Text",
+      "files": [
+        {
+          "axes": [
+            {
+              "default": 400.0,
+              "max": 700.0,
+              "min": 400.0,
+              "tag": "wght"
+            }
+          ],
+          "file": "STIXTwoText[wght].ttf",
+          "style": "normal",
+          "variable": true,
+          "weight": 400
+        }
+      ],
+      "id": "stix-two-text",
+      "instances": [
+        400,
+        500,
+        600
+      ],
+      "licence": "OFL-1.1",
+      "licence_file": "fonts/stix-two-text/OFL.txt",
+      "roles": [],
+      "source": "https://github.com/google/fonts/tree/06bfe0d62a98375cb09c942fa18e68bd32cff057/ofl/stixtwotext",
+      "tnum": {
+        "digits_monospaced": true,
+        "feature": false
+      }
     }
   ],
   "source_commit": "google/fonts@06bfe0d62a98375cb09c942fa18e68bd32cff057",

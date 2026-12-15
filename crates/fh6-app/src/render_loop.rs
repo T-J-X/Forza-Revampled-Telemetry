@@ -673,10 +673,11 @@ impl Loop {
         // read that hangs for `NAME_AFTER_FRAMES` shows the name meanwhile. The dial loads
         // whichever dash is active, so it is ready when the driver switches to one that draws
         // it or opens the OSD carousel, which draws other dashes with this frame's logo.
+        // `LogoZone` picks the brand, the custom name (no dial is loaded) or both.
         let brand = cfg
             .show_logo
             .then(|| self.resources.logos.car_brand(&self.resources.cars, car_ordinal));
-        self.logo.show(brand, &cfg.custom_driver_name);
+        self.logo.show(brand, &cfg.custom_driver_name, cfg.logo_zone);
         if let Some(kit) = self.gpu.as_mut().and_then(|g| g.kit.as_mut()) {
             kit.set_palette(self.palette);
             self.font_override = cfg
@@ -814,9 +815,13 @@ impl Loop {
         // The OSD dims the game through the kit's underlay (free in the resolve); a hide frame
         // and the normal dash have none.
         kit.set_underlay(match osd {
-            Some(o) if draw => fh6_osd::draw::underlay(o.host.anim.open.progress()),
+            Some(o) if draw => o.host.underlay(o.now, o.cfg),
             _ => 0.0,
         });
+        // The captured game behind the OSD's glass takes the idle dim once, with the frame.
+        if let Some(o) = osd.filter(|_| draw) {
+            kit.set_world_veil(o.host.world_veil());
+        }
         // Under the live cluster while the OSD is open: the real dash blocker while a blocker
         // row has focus (it follows the cluster), else a soft pool.
         let blocker = match osd {
@@ -830,8 +835,10 @@ impl Loop {
             _ => fh6_osd::draw::Pools::NONE,
         };
         kit.set_pools(pools.as_slice());
-        // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none.
-        kit.set_bloom(!is_dimmed(fade.care.dim));
+        // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none: the dash's idle
+        // dim or the open OSD's.
+        let osd_dim = osd.map_or(1.0, |o| o.host.idle_dim(o.now, o.cfg));
+        kit.set_bloom(!is_dimmed(fade.care.dim) && !is_dimmed(osd_dim));
         {
             let mut p = kit.begin_frame(layout);
             if draw {

@@ -19,7 +19,14 @@
 //! page (both skip the clusters, the scrims and the gallery).
 //!
 //! `--cluster <Name>` renders only one catalog cluster's review set into `mockups/<Theme>/`
-//! (4 states per view at 4K, crops, in-cockpit composites, the 60-frame sequence; `cluster.rs`).
+//! (4 states per view at 4K, crops, in-cockpit composites, the 60-frame sequence; `cluster.rs`),
+//! plus the held rev-limiter review (rev-limiter spec S7): the held "at shift, under limiter" and
+//! limiter states (`h1_shift_held`, `h2_limiter_held`) and the 96-frame held sequence
+//! (`held_sequence/`). These are extra review renders; the four golden states are unchanged.
+//!
+//! `--max-rpm RPM` sets the review car's `EngineMaxRpm` (default 8,700, the golden review car)
+//! for a low- or high-rpm car: every state's rpm scale with it, and the output goes to
+//! `mockups/max-rpm-<RPM>/` unless `--out` says otherwise.
 //!
 //! `--frames N` sets the warm-up length (default 30 frames at 60 Hz).
 //! `--car ORDINAL` picks the car whose brand logo every logo zone shows, loaded from
@@ -31,14 +38,17 @@
 //! fonts are loaded, the OSD gets an empty car database and the logo zone shows only the custom
 //! name. The reference backdrops still load. Its output goes to `mockups/no-assets/` unless
 //! `--out` says otherwise, so the normal renders are not overwritten.
+//! `--fonts` renders only the category type-set specimen sheets into `mockups/fonts/` (see
+//! `fonts.rs` and `docs/design/fonts.md`).
 mod cluster;
 mod fit;
+mod fonts;
 mod gallery;
 mod osd;
 mod states;
 
 use fh6_clusters::{catalog, registry};
-use fh6_core::{AppConfig, CarDatabase};
+use fh6_core::{AppConfig, CarDatabase, LogoZone};
 use fh6_gpu::GpuContext;
 use fh6_kit::logo::{BrandId, LogoIndex};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
@@ -75,6 +85,21 @@ struct Args {
     no_timing: bool,
     car: i32,
     no_assets: bool,
+    /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
+    logo_zone: LogoZone,
+    fonts: bool,
+    /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
+    max_rpm: f32,
+}
+
+/// `EngineMaxRpm` of the review car every golden state uses.
+const REVIEW_MAX_RPM: f32 = 8700.0;
+
+impl Args {
+    /// True when `--max-rpm` asks for another car than the golden review car.
+    fn other_car_rpm(&self) -> bool {
+        self.max_rpm != REVIEW_MAX_RPM
+    }
 }
 
 /// Reads the arguments after the program's name.
@@ -90,10 +115,14 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         no_timing: false,
         car: DEFAULT_CAR,
         no_assets: false,
+        logo_zone: LogoZone::Brand,
+        fonts: false,
+        max_rpm: REVIEW_MAX_RPM,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
             "--fit" => args.fit = true,
+            "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
             "--out" => args.out = Some(PathBuf::from(it.next().ok_or("--out needs a value")?)),
@@ -109,9 +138,21 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
                 let value = it.next().ok_or("--car needs an ordinal")?;
                 args.car = value.parse().map_err(|e| format!("--car {value:?}: {e}"))?;
             }
+            "--logo-zone" => {
+                let value = it.next().ok_or("--logo-zone needs Brand, Name or Both")?;
+                args.logo_zone = value.parse().map_err(|e| format!("--logo-zone {value:?}: {e}"))?;
+            }
+            "--max-rpm" => {
+                let value = it.next().ok_or("--max-rpm needs an rpm")?;
+                let rpm: f32 = value.parse().map_err(|e| format!("--max-rpm {value:?}: {e}"))?;
+                if !rpm.is_finite() || !(1000.0..=30000.0).contains(&rpm) {
+                    return Err(format!("--max-rpm {value:?}: give 1000 to 30000").into());
+                }
+                args.max_rpm = rpm;
+            }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -153,7 +194,18 @@ fn run() -> Result<()> {
     let args = parse_args(std::env::args().skip(1))?;
     let root = workspace_root();
     let default_out = if args.no_assets { "mockups/no-assets" } else { "mockups" };
-    let out = args.out.clone().unwrap_or_else(|| root.join(default_out));
+    // Another car's rpm range writes beside the review car's renders, never over them.
+    let out = args.out.clone().unwrap_or_else(|| {
+        let base = root.join(default_out);
+        if args.other_car_rpm() {
+            base.join(format!("max-rpm-{:.0}", args.max_rpm))
+        } else {
+            base
+        }
+    });
+    if args.other_car_rpm() {
+        println!("review car: EngineMaxRpm {:.0} (--max-rpm)", args.max_rpm);
+    }
     fs::create_dir_all(&out)?;
 
     let tokens = Tokens::load(&root.join("data/design_tokens.json")).unwrap_or_else(|e| {
@@ -166,6 +218,15 @@ fn run() -> Result<()> {
     // `--no-timing` renders two frames per OSD state instead of 120 (software adapters).
     let timing = !args.no_timing && kit.set_gpu_timing(true);
     let asset_dir = root.join("assets");
+    if args.fonts {
+        let sheets = fonts::run(&ctx, &tokens, &asset_dir, &out)?;
+        println!(
+            "Type-set specimens: {} sheets in {}",
+            sheets.len(),
+            out.join("fonts").display()
+        );
+        return Ok(());
+    }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
     if args.no_assets {
@@ -195,7 +256,11 @@ fn run() -> Result<()> {
         None
     };
     let car = if args.no_assets { 0 } else { args.car };
-    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car);
+    // As the app hands it to the dashes (`CarLogo::show`): `Name` empties the brand.
+    let logo = car_logo(&ctx, &mut kit, &asset_dir, cars.as_ref(), car).with_zone(args.logo_zone);
+    if args.logo_zone != LogoZone::Brand {
+        println!("logo zone: {} (the custom name {DRIVER_NAME:?})", args.logo_zone);
+    }
     if let Some(name) = args.cluster.as_deref() {
         return cluster::run(
             &ctx,
@@ -208,6 +273,7 @@ fn run() -> Result<()> {
             args.frames,
             timing,
             &logo,
+            args.max_rpm,
         );
     }
     if args.fit {
@@ -272,7 +338,7 @@ fn run() -> Result<()> {
             };
             kit.set_palette(palette);
             let mut smoother = SignalSmoother::new();
-            let data = state.telemetry();
+            let data = state.telemetry_for(args.max_rpm);
             let mut t = 0.0;
             for _ in 0..=args.frames {
                 let signals = smoother.update(&data, &cfg, &tokens, DT);
@@ -505,6 +571,7 @@ fn car_logo(ctx: &GpuContext, kit: &mut Kit, assets: &Path, cars: Option<&CarDat
         brand_name: choice.brand_name,
         custom_name,
         loading: false,
+        zone: LogoZone::Brand,
     };
     if let Some(why) = why_not {
         println!("{}", no_logo_line(&choice.car, why, &logo));
@@ -559,6 +626,23 @@ mod tests {
 
     fn args(list: &[&str]) -> Result<Args> {
         parse_args(list.iter().map(|a| (*a).to_string()))
+    }
+
+    #[test]
+    fn max_rpm_defaults_to_the_review_car_and_checks_its_range() {
+        let a = args(&[]).expect("no arguments");
+        assert_eq!(a.max_rpm, REVIEW_MAX_RPM);
+        assert!(!a.other_car_rpm());
+        let low = args(&["--cluster", "BoschDdu", "--max-rpm", "4500"]).expect("--max-rpm 4500");
+        assert_eq!(low.max_rpm, 4500.0);
+        assert!(low.other_car_rpm());
+        assert!(args(&["--max-rpm", "abc"]).is_err());
+        assert!(args(&["--max-rpm", "200"]).is_err());
+        assert!(args(&["--max-rpm", "NaN"]).is_err());
+        assert_eq!(
+            args(&["--max-rpm"]).expect_err("no value").to_string(),
+            "--max-rpm needs an rpm"
+        );
     }
 
     #[test]
@@ -623,6 +707,7 @@ mod tests {
             brand_name: choice.brand_name.clone(),
             custom_name: DRIVER_NAME.to_string(),
             loading: false,
+            zone: LogoZone::Brand,
         };
         no_logo_line(&choice.car, why, &names)
     }
