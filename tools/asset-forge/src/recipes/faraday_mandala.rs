@@ -92,7 +92,9 @@ pub const LAMP_STEP_DEG: f32 = 11.2;
 pub const LAMP_R: f32 = 13.5;
 /// v18: 2.4 (from 4.5), a flat smoked lens like a production shift light, not a ball: at 4.5 the
 /// dome caught the studio as a broad rim and read as a ball bearing (v17g panel, D4 and T3).
-const LAMP_H: f32 = 2.4;
+/// v18b: 3.2, enough curvature at the edge for the key to lay a thin rim catchlight (Tools · Asset
+/// check, v18 Check 2: the 2.4 lens lost v17's rim and read as a grey disc).
+const LAMP_H: f32 = 3.2;
 const LAMP_COLLAR: f32 = 1.6;
 /// The lip's chamfer: polished chrome just rough enough that the overhead strip spreads into a
 /// soft catch line under the clip point instead of a 1.0 hairline (closing panel v15, finding 47).
@@ -121,7 +123,9 @@ const BEZEL_ROUGH: f32 = 0.2;
 /// spreads it into a dome glint (closing panel v14f, E1). v18: 0.12 on the flatter lens, so the
 /// key lies on it as one small sharp glint and the body stays near black, where 0.35 spread the
 /// studio over the whole dome (#333333, v17g panel T3).
-const LENS_COAT_ROUGH: f32 = 0.12;
+/// v18b: 0.25, so the lip strip and its mirror merge into one soft highlight instead of crossing
+/// as an X on every lens (Tools · Asset check, v18 Check 2).
+const LENS_COAT_ROUGH: f32 = 0.25;
 /// The windows' cover glass: piano black under a near-mirror coat, so the overhead strip lies on
 /// it as one soft reflection band and the window reads as glass (v16d panel: at 0.45 the window
 /// was an even grey that the cluster had to paint black).
