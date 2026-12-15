@@ -77,6 +77,9 @@ struct Ctx<'a> {
     look: scrim::PlateLook,
     /// Anodise the plate's fasteners in the dash's primary colour.
     anodise: bool,
+    /// A soft black seat under the cluster's envelope at this alpha (a mock for TJX's
+    /// "seamless, gradient off"; drawn with or without a cluster).
+    seat: Option<f32>,
 }
 
 impl Ctx<'_> {
@@ -126,7 +129,9 @@ impl Ctx<'_> {
             .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
         let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
         let pool = built.as_ref().and_then(|_| scrim::void_pool(&fit, &layout, cap));
-        self.kit.set_pools(pool.as_slice());
+        let seat = self.seat.and_then(|alpha| seat_pool(&layout, alpha));
+        let pools: Vec<fh6_kit::Pool> = pool.into_iter().chain(seat).collect();
+        self.kit.set_pools(&pools);
         let mut img = None;
         // Twice: glyphs queued on the first frame appear on the second.
         for _ in 0..2 {
@@ -191,6 +196,7 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
         anodise: false,
+        seat: None,
     };
     for pct in OPACITIES {
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
@@ -277,6 +283,7 @@ pub fn run(
         logo,
         look: scrim::PlateLook::DEFAULT,
         anodise: false,
+        seat: None,
     };
     let mut cards = String::new();
     for (name, theme, scale) in CLUSTERS {
@@ -326,6 +333,59 @@ pub fn run(
 /// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the default (frosted,
 /// darkest, 73%) alone and at 100%, under two clusters, with bare and anodised fasteners
 /// → `Scrim/plate/<name>.png` (4K) and a 1:1 crop of the binnacle.
+/// A soft black seat under the cluster's envelope: `alpha` deep inside, half of it on the
+/// envelope's outline, fading over 4 sigmas into the cabin.
+fn seat_pool(layout: &Layout, alpha: f32) -> Option<fh6_kit::Pool> {
+    let e = layout.envelope;
+    let (a, b) = (layout.to_target(e.min), layout.to_target(e.max));
+    let rect = fh6_kit::Rect::from_points(a, b);
+    let h = (b.y - a.y).abs();
+    let pool = fh6_kit::Pool::RoundRect {
+        rect,
+        radius: 0.45 * h,
+        sigma: 0.11 * h,
+        alpha,
+    };
+    pool.is_visible().then_some(pool)
+}
+
+/// Fades a premultiplied cluster frame out at its own edges: from 68% of its drawn half-width
+/// and 60% of its half-height to nothing at its bounds (a mock of a dash drawn with soft ends).
+fn fade_edges(img: &mut RgbaImage) {
+    let (w, h) = (img.width as usize, img.height as usize);
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+    for y in 0..h {
+        for x in 0..w {
+            if img.pixels[(y * w + x) * 4 + 3] > 4 {
+                x0 = x0.min(x);
+                x1 = x1.max(x);
+                y0 = y0.min(y);
+                y1 = y1.max(y);
+            }
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let (cx, cy) = (0.5 * (x0 + x1) as f32, 0.5 * (y0 + y1) as f32);
+    let (hw, hh) = (0.5 * (x1 - x0) as f32 + 1.0, 0.5 * (y1 - y0) as f32 + 1.0);
+    let smooth = |e0: f32, e1: f32, v: f32| {
+        let t = ((v - e0) / (e1 - e0)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    for y in y0..=y1 {
+        let v = ((y as f32 - cy) / hh).abs();
+        let fy = 1.0 - smooth(0.60, 1.0, v);
+        for x in x0..=x1 {
+            let u = ((x as f32 - cx) / hw).abs();
+            let m = fy * (1.0 - smooth(0.68, 1.0, u));
+            for c in &mut img.pixels[(y * w + x) * 4..(y * w + x) * 4 + 4] {
+                *c = (f32::from(*c) * m).round() as u8;
+            }
+        }
+    }
+}
+
 pub fn plates_over(
     gpu: &GpuContext,
     kit: &mut Kit,
@@ -347,6 +407,7 @@ pub fn plates_over(
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
         anodise: false,
+        seat: None,
     };
     let plate = |style, pool, margin| AppConfig {
         oem_dash_style: style,
@@ -393,6 +454,42 @@ pub fn plates_over(
         let h = HEIGHTS[i % HEIGHTS.len()];
         let file = dashes.join(format!("{:02}_{:?}_h{:+.0}.png", i + 1, entry.theme, h));
         shoot(&mut ctx, &file, &frosted(h), Some(entry.theme))?;
+    }
+    // TJX, 2026-12-15: "the mbux fit in so badly they should be seamless and nice maybe gradient
+    // off not just like that". Now, a soft black seat under the dash, and the seat with the dash's
+    // own edges fading off (a mock: the edge fade is applied to the finished dash frame).
+    let mbux = dir.join("mbux");
+    fs::create_dir_all(&mbux)?;
+    for (theme, h) in [
+        (ClusterTheme::AmgMbuxSuperscreen, 40.0),
+        (ClusterTheme::AmgMbuxSupersport, 90.0),
+    ] {
+        let cfg = frosted(h);
+        let (x, y, w, hh) = VIEW;
+        let save = |img: &RgbaImage, name: &str, written: &mut Vec<String>| -> Result<()> {
+            let file = mbux.join(format!("{theme:?}_{name}.png"));
+            img.crop(x, y, w, hh).downsample(2).save_png(&file)?;
+            written.push(file.display().to_string());
+            Ok(())
+        };
+        ctx.seat = None;
+        let now = super::osd::over_image(&ctx.frame(&cfg, Some(theme), 30)?, &bg);
+        save(&now, "a_now", &mut written)?;
+        ctx.seat = Some(0.92);
+        let seat = super::osd::over_image(&ctx.frame(&cfg, Some(theme), 30)?, &bg);
+        save(&seat, "b_seat", &mut written)?;
+        // The plate and the seat without the dash, then the dash alone (scrim off), faded.
+        let base = super::osd::over_image(&ctx.frame(&cfg, None, 0)?, &bg);
+        ctx.seat = None;
+        let alone = AppConfig {
+            oem_dash_opaque_pct: 0,
+            ..cfg.clone()
+        };
+        let mut dash = ctx.frame(&alone, Some(theme), 30)?;
+        fade_edges(&mut dash);
+        save(&super::osd::over_image(&dash, &base), "c_seat_fade", &mut written)?;
+        let plate_only = super::osd::over_image(&ctx.frame(&cfg, None, 0)?, &bg);
+        save(&super::osd::over_image(&dash, &plate_only), "d_fade", &mut written)?;
     }
     super::osd::clear_backing(ctx.kit);
     drop(world);
