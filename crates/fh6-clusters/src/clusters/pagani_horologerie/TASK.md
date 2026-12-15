@@ -10,7 +10,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Board v3: `D:\FH6\dashes\pagani_horologerie\boards\v3\` (six states, `gen4.mjs`, `*.layers.json`). R0 by Lead · Design: **PASS** (2026-12-15, `boards\v3_review_orch-reviewers\FINDINGS.md`), with two items carried to code: a lume hub lamp that warms at the shift (or a recorded departure), and the right dial's knurl specular capped below the lit sector's peak (05 limiter, k1).
 - Board v3.1 (orch-hypercar, 2026-12-15, `boards\v3.1\gen41.mjs`): OIL became TORQUE (Nm with kW, lb-ft with hp; 0 at or below 300 rpm) and the COMFORT / SPORT label was removed, its slot left black.
 - Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
-- Code: the scaffold still draws. Non-visual models written and unit-tested (2026-12-15): `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4, drawing the scaffold.
+- Code: first build on plate v4.2 (2026-12-15, `ae62889a`, R1-ready): the scaffold is replaced. Models with unit tests: `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4 on WSL lavapipe, checked twice, byte-identical. Open: RL13 height (lip and ring strobe taller than 42 px, asked Lead · Design), plate v4.3 drop-in.
 
 ### Open before or during the build (raised to orch-hypercar, 2026-12-15)
 1. ~~OIL °C~~: settled by board v3.1 (TORQUE).
@@ -61,17 +61,17 @@ Through the recipe and the hero library: the fluted bright aluminium crescent an
 ### 7. Step 5: first build and direction check
 Replace the scaffold with a first build that draws the Blender plate at full strength with live data roughed in; render `02_mid_cruise` in the cockpit composite; run the direction check against photos 1 and 2 and post `DIRECTION CHECK PaganiHorologerie`.
 - Done when: the decision and every finding are in the handover draft and the post is made.
-- Done: no
+- Done: no (first build rendered and posted 2026-12-15; the direction check runs with the panel)
 
 ### 8. Step 6: build
 Finish the `Cluster`: both dials on `needle_dial`, the grande-date window (units disc 36° a digit, tens disc blank or 1, R in warning, N at 72% ink), the porthole wheel geared to its needle, the brow rail strip, the logo zone on `CarLogo` and the custom name, `config.extra` keys for bezel finish, dial-centre finish and the porthole. Unit tests: the rev scale, the scale end, torque = P × 60 ÷ (2π n) with 635 kW at 6,000 rpm giving 1,010.6 Nm, gear 10 as "1" and "0", the porthole still when the needle is still.
 - Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters pagani_horologerie` passes.
-- Done: no
+- Done: yes (2026-12-15, `ae62889a`: no `Scaffold::new`; `cargo test -p fh6-clusters` passes)
 
 ### 9. Step 7: verify
 `preview-export` under 0.5 ms GPU (sequence p99 and every state); goldens written and checked twice on lavapipe in WSL; `dash_gates` green with the matrix row updated to the inputs the dash reads; clippy and `rustfmt --check`; the live bench against a scaffold dash (at most 0.3 ms added to the CPU p50) and the parked scenario; extreme cars (12,000+ rpm, a 4,500 rpm diesel, an EV).
 - Done when: every output is in the handover.
-- Done: no
+- Done: no (GPU p99 0.258 ms, goldens twice, dash_gates and the workspace gate green; the live bench and the full visual review are open)
 
 ### 10. Step 8: product page and OSD
 `mockups/PaganiHorologerie/index.html` from `preview-export`; the dash in the OSD carousel with its thumbnail and option rows; the logo zone follows the driven car's brand and shows the custom name (`preview-export --osd`).
