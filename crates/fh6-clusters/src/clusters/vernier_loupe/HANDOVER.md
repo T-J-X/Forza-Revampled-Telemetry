@@ -301,14 +301,14 @@ Yes or no with evidence. Lines answered as for v1 where the code they check did 
 
 ## Review panel (2026-12-10, on `f1de0c83`; runs again on the fix-round-3 head)
 Run by orch-liquid-glass. Reviewers, one per lead (`program/phases/07-cluster-factory/AGENTS.md`):
-- hmi-design-director (3A)
-- hmi-ux-lead
-- research-scout-lead
-- tech-artist-lead
-- rust-systems-lead
-- qa-release-lead
+- design director: `hmi-design-director` (3A)
+- HMI/UX lead: `hmi-ux-lead`
+- research scout: `research-scout-lead`
+- technical artist (TA): `tech-artist-lead`
+- Rust systems lead: `rust-systems-lead`
+- QA and release lead (QA): `qa-release-lead`
 
-Checker: review-panel-checker.
+Checker: `review-panel-checker`.
 
 Findings: `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\` (seat1 to seat6 and `CHECKER.md`); summary `D:\FH6\dashes\vernier_loupe\review\PANEL.md`.
 
