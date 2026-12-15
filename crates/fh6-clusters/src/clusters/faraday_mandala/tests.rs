@@ -867,6 +867,41 @@ fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
 }
 
 #[test]
+fn an_upshift_off_the_limiter_ends_the_cut_and_the_pull_stands_at_once() {
+    // v21 (the verification run on 79272e39): the cut held through the upshift, so the pull in
+    // 4th drew a flat mirror. A gear change ends the cut; the waves stand within GROW_S.
+    let (mut c, d) = (bare(), Drive::new());
+    let dt = 1.0 / 60.0;
+    for _ in 0..120 {
+        d.step(&mut c, &revs(8500.0), dt);
+    }
+    let at_shift = c.tilt;
+    for i in 0..12 {
+        let rpm = if i % 2 == 0 { 8650.0 } else { 8540.0 };
+        d.step(&mut c, &revs(rpm), dt);
+    }
+    assert!(c.cut > 0.0 && c.tilt < 0.5 * at_shift, "the limiter cut the waves");
+    // The upshift to 4th: the revs fall to about 6,600 on the frame the gear changes.
+    let fourth = |rpm: f32| Signals {
+        gear: Gear::Forward(4),
+        ..revs(rpm)
+    };
+    d.step(&mut c, &fourth(6600.0), dt);
+    assert_eq!(c.cut, 0.0, "the gear change did not end the cut");
+    assert!(c.tilt_target > 0.0, "the pull in 4th has no target");
+    let frames = (GROW_S / dt).ceil() as usize;
+    for i in 0..frames {
+        d.step(&mut c, &fourth(6600.0 + 20.0 * i as f32), dt);
+    }
+    assert!(
+        c.tilt > 0.9 * c.tilt_target,
+        "the pull in 4th is not standing after GROW_S: {} of {}",
+        c.tilt,
+        c.tilt_target
+    );
+}
+
+#[test]
 fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
     let (mut c, d) = (bare(), Drive::new());
     let flat = Signals {

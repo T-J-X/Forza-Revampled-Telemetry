@@ -306,7 +306,8 @@ const DECAY_S: f32 = 0.25;
 /// v20: the limiter cuts the forcing, so the waves decay (`DECAY_S`) and the metal lies flat while
 /// the lamps strobe (re-panel on f58ac408, G2 and RL4: the shift and limiter stills were one
 /// picture). The cut holds this long after each limiter frame, so a bounce off the limiter keeps
-/// the surface down instead of pumping it (s).
+/// the surface down instead of pumping it (s). v21: a gear change ends it at once, so the pull in
+/// the next gear stands (the v20 sequence drew frames 42-65 flat).
 const CUT_HOLD_S: f32 = 0.4;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
@@ -737,6 +738,11 @@ impl Cluster for FaradayMandala {
         if resume {
             self.gear.snap(sig.gear);
         }
+        // v21: a gear change ends the limiter's cut, so the pull in the new gear stands within
+        // `GROW_S` of the shift (the cut is the limiter's, not the next gear's).
+        if !resume && sig.gear != self.change.last {
+            self.cut = 0.0;
+        }
         self.gear.update(sig.gear, self.cue.held(), dt);
         self.change.update(sig.gear, dt, resume, self.calm);
         self.speed.update(sig.speed);
@@ -814,7 +820,7 @@ impl Cluster for FaradayMandala {
         }
 
         // The limiter's cut: held `CUT_HOLD_S` past the last limiter frame (cleared on a resume
-        // off the limiter).
+        // off the limiter, and on a gear change, above).
         self.cut = if over {
             CUT_HOLD_S
         } else if resume {
