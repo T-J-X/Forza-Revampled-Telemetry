@@ -2,12 +2,21 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-15 (thread `Build PaganiHorologerie dash`)
 
-- Status on `main`: ☐ not started; `mod.rs` is the scaffold.
-- Research: the pre-research `RESEARCH.md` of 2026-11-28; step 1 checks are open.
-- Board: none. Assets: the 4-item pre-build kit only, no bespoke asset. Code: the scaffold. Goldens: 4, drawing the scaffold.
-- Thread, branch, pull request: none.
+- Status on `main`: ☐ not started; `mod.rs` is the scaffold. Brief: `D:\FH6\orchestrators\orch-hypercar\briefs\PaganiHorologerie.md` (start at `DASH-PIPELINE.md` step 4).
+- Branch `claude/laughing-goldwasser-e3ac26`, cut from `main` at `b4aa4599`, with `origin/claude/orch-hypercar-aefcbe` (`c0b0cf91`, PR #88: plate v3, sprites, recipe, `ASSETS.md`) merged in.
+- Research: step 1 done ahead by orch-hypercar (`RESEARCH.md`, "Step 1 completed ahead", and "Board v2 and its departures").
+- Board v3: `D:\FH6\dashes\pagani_horologerie\boards\v3\` (six states, `gen4.mjs`, `*.layers.json`). R0 by Lead · Design: **PASS** (2026-12-15, `boards\v3_review_orch-reviewers\FINDINGS.md`), with two items carried to code: a lume hub lamp that warms at the shift (or a recorded departure), and the right dial's knurl specular capped below the lit sector's peak (05 limiter, k1).
+- Plate v3 (Blender, no brow lamp row, satin needle, plate p95 0.078): **not yet passed by Tools · Asset check** (no entry in `D:\FH6\orchestrators\tools\asset-checks\`). Under the asset gate it is not used in code until it passes; the code draws the procedural fallback until then.
+- Code: the scaffold. Goldens: 4, drawing the scaffold.
+
+### Open before or during the build (raised to orch-hypercar, 2026-12-15)
+1. Board v3's screen shows **OIL °C**: the packet has no oil temperature (`fh6-core::telemetry`), so the row would be a hardcoded stand-in (root rule 2). Proposed: TORQUE (from power and rpm, or the decoded `torque`), on the board first.
+2. The **COMFORT / SPORT** mode label has no telemetry source. Proposed: drop it, or a fixed label from config, on the board first.
+3. **RL17** (no shift cue in top gear or on an EV): `Signals` has no "no shift cue" flag yet, so it is NOT ASSESSED until shared code adds one.
+4. Board v3 sweeps **270° from −135°** with a fixed 0–7 scale (research: about 285° from −150°, 40° per 1,000). The code keeps 270° (the porthole stays clear) and sets the scale end per car from `limiter_rpm` (RL15, RL16); the AGENTS.md unit-test angles (30° per 1,000) are superseded and get new values. Departure goes in the handover.
+5. `fuel`, `tyre_temp` and `distance_traveled` (FUEL, TYRES, TRIP) are decoded but unverified offsets (root rule 1): say so in the handover; `fuel` hides at `>= 0.995` (`OOP10`).
 
 ## Audit 2026-12-01
 
@@ -20,22 +29,22 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Open the thread
 Post the introduction with `DASH PaganiHorologerie` as its first line, the rule files of this folder, and what done looks like; open a draft pull request with the first push, its title starting with `PaganiHorologerie`.
 - Done when: the introduction is posted and the draft pull request is open.
-- Done: no
+- Done: yes (2026-12-15: thread opened, draft pull request opened with the first push)
 
 ### 2. Step 1: check and extend the research
 Confirm every Cited point of [RESEARCH.md](RESEARCH.md) and settle its open items: the dial sides on the coupe (photo 2 at full size), what turns in the portholes and whether it moves with the needle (the C10 film, owner videos), the speedometer end (217 mph is 349.2 km/h, so 360 or 400 km/h), the red-sector start, the rev scale geometry R8, needle tail and counterweight, the face finish (spun, sunray or bead-blasted), any start-up sweep. Fetch photos 1 to 10 into the Drive references and `D:\FH6\dashes\pagani_horologerie\research\`. Add the five-golden benchmark notes and the sibling-uniqueness check against `BugattiTourbillon`, `KoenigseggGyro`, `RattrapanteSector`, `AmgMbuxClassic` and `PorscheAnalog` (`DGM11`).
 - Done when: each "unconfirmed" item in `RESEARCH.md` is answered with a source or marked still open with the reason, and the photos are in both folders.
-- Done: no
+- Done: yes (orch-hypercar, ahead, 2026-12-01: RESEARCH.md "Step 1 completed ahead"; still open there: what turns in the porthole, the start-up sweep, the exact typeface)
 
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit, the hero library and `common/`, and write it into `RESEARCH.md`. Send the three `LIBRARY GAP` lines (fluted aluminium swatch, porthole movement vignette, conical dial-centre normal) to the pre-build thread through the coordinator.
 - Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
-- Done: no
+- Done: yes (orch-hypercar, ahead: RESEARCH.md "Reuse gate")
 
 ### 4. Step 2: Penpot board
 On page `07 · PaganiHorologerie`, decide each open question of RESEARCH §9 (dial sides, crescent instead of a tonneau plate, real faces instead of guilloché, slim needles, the date window in the screen's proportions, pedal fans and bezel ratchet kept small or dropped, the logo zone where the PAGANI plaque sits, typeface, cool white backlight). Draw the 4 cockpit states as separate pieces with the grande-date jump and the brow-rail limiter in the motion notes; check the 1440 × 560 envelope, a 4-digit power figure if shown, and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the page and board IDs in `README.md`. Export the boards to `D:\FH6\dashes\pagani_horologerie\boards\`.
 - Done when: the page has 4 states and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: no
+- Done: no (board v3 drawn, six states, R0 PASS 2026-12-15; its board IDs are not yet in README.md)
 
 ### 5. Step 3: ComfyUI
 Make at least one bespoke ComfyUI surface that the board shows, raw-material prompts only, vetted at 1:1 (`KPR8`, `KPR9`), on the cloud lane while the budget lasts.
@@ -45,7 +54,7 @@ Make at least one bespoke ComfyUI surface that the board shows, raw-material pro
 ### 6. Step 4: Blender
 Through the recipe and the hero library: the fluted bright aluminium crescent and bezels, the porthole movement with a separate wheel layer that turns, the recessed silver dial centres, the needles and polished domed hubs (with `polished_steel_matcap`), at three light azimuths, all 4K.
 - Done when: the runtime files are in `assets/clusters/pagani_horologerie/` with `ASSETS.md` rows and the masters are on D:.
-- Done: no
+- Done: no (plate v3 at c0b0cf91 is in assets/clusters/pagani_horologerie/ with ASSETS.md rows; it waits for Tools · Asset check)
 
 ### 7. Step 5: first build and direction check
 Replace the scaffold with a first build that draws the Blender plate at full strength with live data roughed in; render `02_mid_cruise` in the cockpit composite; run the direction check against photos 1 and 2 and post `DIRECTION CHECK PaganiHorologerie`.
