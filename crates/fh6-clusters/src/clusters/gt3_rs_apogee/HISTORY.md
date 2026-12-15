@@ -30,3 +30,12 @@ On board v7.1 and the two Blender parts (attitude ball, fastener pod): "it looks
 
 ### 2026-12-15 · Build chat started, board v8
 Branch `claude/dash-gt3-rs-apogee` from `b4aa4599`. Board v8 in `D:\FH6\dashes\gt3_rs_apogee\boards\v8\` (six states, crops, `real_vs_board_v8.png` against reference 01): the analogue rev counter (5 at 12 o'clock, 24° per 1,000, machined bezel, turned numeral ring, yellow needle, silver hub, "GT3 RS" face script, navy digital window with speed and gear) on its pillar, flanked by a Track page (tyre temperatures, fuel) and a Chrono lap page. The rev limiter is the car's own yellow tick track, lit from 0.75 of `shift_rpm`, with the two assist light pipes on the pillar edges. Sent to Lead · Design.
+
+## 2026-12-15 · Direction changed again by TJX: the 992.2 digital cluster, all versions
+
+TJX, after board v8 (992.1 analog dial) and the first Blender dial plates, sent photos of the 2026 GT3 RS cluster (yellow tach ring) and a 2026 vs 2027 992.2 comparison: "gt3 i want this", "2026", "both versions", "thats not this gt3 rs though", "i want all".
+
+- The target is the 992.2 fully digital curved cluster: five round dials, the tach in the middle. Three versions of one dash: `rs26` (2026 GT3 RS, yellow ring with black numerals and the GT3 RS script), `std26` (2026 992.2: white rim, numerals inside, outer pointer, speed in the middle) and `my27` (2027: ticks outside the rim, model script, red block, long needle).
+- The 992.1 work is superseded: board v8, its R0 pass, and the Blender turned dial, needle and hub (the recipe edits stay uncommitted on the branch until the 992.2 hardware recipe replaces them).
+- Board v9.0: `D:\FH6\dashes\gt3_rs_apogee\boards\v9` (generator `gen_v9.mjs`), Penpot page `07 · Gt3RsApogee`, boards `v9.0 · …`. The rev limiter lives in each tach's ring: the lit sweep goes yellow then amber, at shift the whole ring goes bright with the red shift→limit sector and a bar under the gear, and on the limiter only that sector flashes (on bright red, off dark).
+- Open: TJX's choice of the default version (rs26 proposed); Lead · Design on the dim-at-rest RS ring (static cap); the script wordmark and the Porsche typeface are stand-ins (plain italic, Titillium Web).
