@@ -220,7 +220,13 @@ const LAMP_SPILL: f32 = 1.6;
 /// In the square band the key's glints land on the squares' flat facets and read as a matrix of
 /// white squares (closing panel v14f): the key steps down by this share as the squares lead. v17:
 /// 0.92, since at 0.75 the glints still clipped to white dots at frame 14 (v16d panel, D16).
-const SQUARE_KEY_CUT: f32 = 0.92;
+/// v18d: 1.0, since at 0.92 frame 14's dots still reached 1.0 (v17g panel, V-5): the squares are
+/// lit by the ring alone.
+const SQUARE_KEY_CUT: f32 = 1.0;
+/// The veil over the still zone's ease (`FaradayMandala::draw_metal`): opaque black over this share
+/// of the ease, then this opacity at the second share, then clear at its outer edge. At 0.6 over
+/// the ease's inner half the closed ring of frame 14 still showed, and at 0.55 a faint trace (v18d).
+const VEIL: (f32, f32, f32) = (0.8, 0.95, 0.3);
 /// In the hexagon band the key's glints sit on every cell's dome, so each cell reads as a bolt head
 /// in a hex-nut socket, and at full throttle they make a matrix of white dots (v16d panel, D16): the
 /// key steps down by this share as the hexagons lead, and the cells are drawn by the ring's contours.
@@ -350,6 +356,8 @@ pub struct FaradayMandala {
     hardware: Hardware,
     environment: Option<ImageId>,
     metal: OpticalGlass,
+    /// The still zone's radius and ease width (px) this frame, for the veil over the ease.
+    veil: (f32, f32),
     light: VirtualLight,
     lean: Spring,
     gear: HeroGear,
@@ -437,6 +445,7 @@ impl FaradayMandala {
             hardware,
             environment,
             metal: OpticalGlass::metal(Conductor::mercury()),
+            veil: (0.0, 0.0),
             light: VirtualLight::new(t),
             lean: Spring::new(t.springs.fluid_slosh, 0.0),
             gear: HeroGear::new(t),
@@ -603,6 +612,7 @@ impl FaradayMandala {
             _ => (g.still_r, (TAU / self.k.max(1e-3)).clamp(g.still_w, 3.0 * g.still_w)),
         };
         waves = waves.still(still, ease);
+        self.veil = (still, ease);
         metal.standing = waves;
         // The lamp ring: lit over the rpm arc, in the lamp colour, with soft edges, and the rest of
         // the diffuser glowing faintly in the same colour.
@@ -961,6 +971,23 @@ impl FaradayMandala {
         p.layer(LayerOptions::glass(0.0), |p| {
             p.fill(&Shape::circle(g.dish, g.metal_r), self.metal);
         });
+        // The veil: the ring lights the slopes over a threshold, so as the ease lowers the waves
+        // it cuts the cells' contours into fragments and, where every slope passes the threshold,
+        // a closed ring (v17g panel, V-6). Black fading out over the ease turns that cut into a
+        // fade towards the gear. It is drawn after the layer, whose glass draws after its fills.
+        let (still, ease) = self.veil;
+        let outer = (still + ease).min(g.metal_r);
+        if outer > 1.0 && ease > 0.0 {
+            let s = (still / outer).clamp(0.0, 1.0);
+            p.fill(
+                &Shape::circle(g.dish, outer),
+                Gradient::radial(g.dish, outer)
+                    .stop(s, Color::BLACK)
+                    .stop(s + (1.0 - s) * VEIL.0, Color::BLACK)
+                    .stop(s + (1.0 - s) * VEIL.1, Color::BLACK.fade(VEIL.2))
+                    .stop(1.0, Color::TRANSPARENT),
+            );
+        }
     }
 
     /// Rank 5: thousands of rpm round the band, 0 at the arc's start and the max rpm at its end.
