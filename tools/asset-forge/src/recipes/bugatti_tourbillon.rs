@@ -602,7 +602,7 @@ fn sprites() -> Vec<Sprite> {
     // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
     // (no glow) and lit: the largest size. The cluster places seven by the car's shift and limiter rpm
     // and scales them down on a narrow band (board v2.5b: chaton r = min(7, 0.48 x pitch)).
-    let chaton = |glow: f32| {
+    let chaton = |colour: [f32; 3], emit: [f32; 3], glow: f32| {
         vec![
             Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, m::chaton()),
             Part::face("shift_seat", [0.0, 0.0], 0.1, 4.0, m::recess()),
@@ -615,24 +615,34 @@ fn sprites() -> Vec<Sprite> {
                 0.6,
                 12,
                 [
-                    mat::jewel([0.42, 0.012, 0.03], glow, 4.4).named("shift_ruby"),
+                    mat::jewel(colour, glow, 4.4)
+                        .set("emit", serde_json::json!(emit))
+                        .named("shift_ruby"),
                     m::chaton(),
                 ],
             ),
         ]
     };
     vec![
+        // Board v2.6: smoked (a dark stone, no glow), lit pink (the build-up and the shift) and
+        // white-hot (the limiter's on phase: the core blows to white inside the ruby rim).
         Sprite {
             file: "shift_chaton_off",
             size: 22.0,
-            what: "a shift ruby in its gold chaton, smoked (board v2.5)",
-            parts: chaton(0.0),
+            what: "a shift ruby in its gold chaton, smoked (board v2.6)",
+            parts: chaton([0.05, 0.004, 0.008], [1.0, 1.0, 1.0], 0.0),
         },
         Sprite {
             file: "shift_chaton_lit",
             size: 22.0,
-            what: "a shift ruby in its gold chaton, lit (board v2.5)",
-            parts: chaton(6.0),
+            what: "a shift ruby in its gold chaton, lit pink (board v2.6)",
+            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.18, 0.36], 0.8),
+        },
+        Sprite {
+            file: "shift_chaton_hot",
+            size: 22.0,
+            what: "a shift ruby in its gold chaton, white-hot on the limiter (board v2.6)",
+            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.89, 0.92], 3.0),
         },
         Sprite {
             file: "wheel24",
@@ -840,7 +850,7 @@ mod tests {
         let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
-        assert_eq!(sp.len(), 10);
+        assert_eq!(sp.len(), 11);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
         let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
         assert_eq!(rim.verts.len(), 4 * 24 * 7);
