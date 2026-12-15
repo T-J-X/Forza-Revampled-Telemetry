@@ -7,9 +7,9 @@ Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26
 | Item | State on 2026-12-15 |
 |---|---|
 | Board | v3 (R0 PASS, Lead · Design, `D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`), v3.1 (OIL becomes TORQUE, the mode label is removed) |
-| Plate | v3 BACK (Tools · Asset check: A11/A4 grooves, A10 port bridge p95 0.50); v4 is orch-hypercar's, after FaradayMandala v18.1 on the 3070 |
-| Code | non-visual models with unit tests at `0dcad356` and after; `draw` is still the scaffold |
-| Goldens | 4, drawing the scaffold |
+| Plate | v3 BACK; v4.2 (`7a9593c0`) PASS at Tools · Asset check (Check 2) and Lead · Design's stage-4 look (`plates_v42_stage4_review_orch-reviewers\FINDINGS.md`); v4.3 (highlight cap 0.35, softer k2 key, recessed porthole well) is orch-hypercar's, a drop-in with the same files |
+| Code | first build on plate v4.2 (`67fa1333`, `4a0bd4fb`): the scaffold is replaced |
+| Goldens | 4, on WSL lavapipe (`a89e094e`): written, checked twice, rewritten byte-identical |
 
 ## Exit criteria
 
@@ -24,11 +24,28 @@ The Done rule of `CATALOG.md` on `origin/main`; `CLUSTER_PROMPT.md` "Exit criter
 - `porthole.rs`: the porthole wheels geared 28:30 (tach) and 48:30 (speed), still when the needle is still, fading before they alias.
 - `readout.rs`: the six screen figures (BOOST, TORQUE, POWER; FUEL, TYRES, TRIP) in both unit systems, refreshed four times a second.
 - `needles.rs`: the needle springs with feed-forward and the first-race-start sweep (350 ms up, 300 ms down).
-- To come after plate v4: the draw code, the matrix row, goldens, the product page, the logo zone and custom name, the `config.extra` options.
+- `hardware.rs`: the plate and the needle, crown-wheel and bridge sprites, three keys each, loaded once and cross-faded by the virtual light; a test checks every ledger file's PNG size.
+- `draw.rs`: the plate (or the procedural plate), the screen (drum, lip and six figures), the tach (red zone from the live shift, the chapter-ring fill, ticks and numerals per car, the porthole, the needle and the hub lamp), the speedometer, and the logo zone (the car's brand or the custom name). A crown wheel that spins too fast for its teeth fades to a soft disc ([`porthole::teeth`]).
+- `docs/TELEMETRY_USAGE_MATRIX.md`: the row reads `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `tyre_temp`, `fuel`, `race_progress` (dash_gates G2/G3).
+- Still open: the `config.extra` options (bezel and dial-centre finish, porthole), the knurl specular cap (v4.3 bakes the cap), the product page review.
 
 ## Verification output
 
-To fill at R1 and at the close: `cargo check --workspace --all-targets`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, `cargo test -p fh6-clusters --test dash_gates`, the goldens twice on WSL lavapipe, the `preview-export` GPU lines and the live bench (active, parked and a scaffold dash).
+First build (2026-12-15), on the RTX 3070 Ti through `gpu-lock`:
+
+```
+01_idle            0.146 ms GPU    9 draws   169 instances
+02_mid_cruise      0.251 ms GPU   14 draws   177 instances
+03_redline_strobe  0.258 ms GPU   18 draws   186 instances
+04_drift_braking   0.252 ms GPU   16 draws   177 instances
+h1_shift_held      0.255 ms GPU   18 draws   184 instances
+h2_limiter_held    0.257 ms GPU   18 draws   185 instances
+sequence: 60 frames, GPU p50 0.255 ms, p99 0.258 ms
+```
+
+Goldens: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, then `Check` twice (1 passed each, no `.actual.png`), then a second write whose SHA-256 matched the first for all four PNGs. `cargo test -p fh6-clusters` (Windows): every suite passed, dash_gates 10/10.
+
+Still to fill at the close: `cargo check --workspace --all-targets`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, `cargo test -p fh6-clusters --test dash_gates`, the goldens twice on WSL lavapipe, the `preview-export` GPU lines and the live bench (active, parked and a scaffold dash).
 
 ## Visuals
 
@@ -56,6 +73,9 @@ To fill at step 5 (the first build on plate v4).
 ## Known issues / debt
 
 - RL17 is NOT ASSESSED: `Signals` has no "no shift cue" flag (lesson row in `D:\FH6\orchestrators\SKILL-AGENTS-UPDATES.md`).
+- The review telemetry carries no tyre temperature, so TYRES reads 0 °F in the renders; `tyre_temp`, `fuel` and `distance_traveled` are unverified offsets (root rule 1).
+- The drum's neighbours (the gears above and below) are cut by the window as on a date disc; checked at R1 for legibility.
+- Flash audit (`visual-review flash mockups/PaganiHorologerie/sequence --frames 30-41`, after the fill fix): only red flashes, 10 Hz (3 on / 3 off), and at most 11,142 px² of any 10° field (25% is 21,526): yes. Taller than the 42 px shift strip: **no**: the drum lip (174 × 185) and the chapter ring (103 × 129) strobe, as board v3 (R0 PASS) draws them. This is RL13's height line against the board's own design, so it goes to Lead · Design, not into code. A few single pixels at the needle edges change at 30 Hz as the needles move (5 px). The ring's end used to flicker with the rpm bouncing on the cut (53 px at 30 Hz); it now holds at the limiter mark (`RevState::fill`).
 
 ## Closing checklist (to answer at the close)
 

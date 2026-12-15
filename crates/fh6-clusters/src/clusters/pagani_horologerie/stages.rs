@@ -100,11 +100,15 @@ impl RevState {
     }
 
     /// The lit arc on the chapter ring, `(from, to)` in rpm: from `stage2` × shift to the live
-    /// rpm (never past the limiter), or `None` at rest.
+    /// rpm (never past the limiter), or `None` at rest. On the limiter the arc holds at the limiter mark, so
+    /// its end does not flicker with the rpm bouncing off the cut (flash audit, 2026-12-15).
     #[must_use]
     pub fn fill(&self) -> Option<(f32, f32)> {
         if self.stage() == Stage::Rest {
             return None;
+        }
+        if self.stage() == Stage::Limiter && self.limiter_rpm > 0.0 {
+            return Some((self.build_from, self.limiter_rpm.max(self.build_from)));
         }
         let top = if self.limiter_rpm > 0.0 {
             self.limiter_rpm
@@ -420,6 +424,10 @@ mod tests {
         assert!((from - 0.85 * shift).abs() < 1e-2 && (to - 6_000.0).abs() < 1e-3);
         let (_, top) = f.at(7_400.0).fill().expect("limiter");
         assert_eq!(top, LIMITER, "never past the limiter");
+        for rpm in [0.98 * LIMITER, 0.99 * LIMITER, LIMITER] {
+            let (_, top) = f.at(rpm).fill().expect("limiter");
+            assert_eq!(top, LIMITER, "the end holds at the limiter mark while the rpm bounces");
+        }
     }
 
     #[test]
