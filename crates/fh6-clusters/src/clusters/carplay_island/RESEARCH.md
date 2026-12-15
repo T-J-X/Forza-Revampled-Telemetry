@@ -38,6 +38,8 @@ Kept from the real display: two round dials on a dark field with a panel between
 
 Measured: nothing could be measured from a picture in this pass. **Our reading** of the brief's geometry against the binnacle (Computed from the brief's numbers and the cockpit envelope 1440 × 560 from (1200, 1515) about the anchor (1920, 1835), so local x ±720 and y −320 to +240): the dials reach x ±590, the island's top edge is at y −310 (10 px inside the envelope), the widgets' bottom at y +230 (10 px inside). The island's bottom (−270) clears the dial tops (−210) by 60 px and the pane top (−190) by 80 px. The pane (x ±220) overlaps each dial's inner edge (x ±190) by 30 px, as the brief says. Step 1 measures the real dial diameter to gap ratio from the Apple Newsroom photo (§2, ref 01) and compares.
 
+**Measured (2026-12-15)** from ref 01 as saved at `D:\FH6\dashes\carplay_island\references\Apple-CarPlay-Ultra-cluster-ADAS_big_2x.jpg` (read at 1960 px wide, outer scale ring edges, about ±5 px): speed dial x 455–790 (Ø 335, centre 623), rev dial x 1168–1505 (Ø 337, centre 1336). Centre spacing 713 = 2.12 × Ø; gap between the rings 378 = 1.13 × Ø (diameter to gap 0.89). The brief's Ø400 at ±390 gives a spacing of 1.95 × Ø and a gap of 0.95 × Ø (diameter to gap 1.05). **Our reading:** the brief's dials are about 10% larger for their spacing than Aston's; this is a kept departure, because the centre card on the real car is a full ADAS pane while ours is a smaller G-dot and tyre card, and the larger dials carry the 3 m glance in the binnacle. The build keeps the board's geometry.
+
 Departures (each listed again in §9): no needle option is used; the temperature gauge reads the tyres, because engine temperature is not in the packet (the fuel gauge is no longer a departure, §5); the green Aston livery and the "Made in Great Britain" script are not copied (palette roles and the car's own logo instead); no wallpaper (OLED black); SF type is replaced by OFL Saira and Titillium Web; the cluster's flat panel becomes three depths of clear glass; the island is the dash's own part, from the iPhone's Dynamic Island, and has no counterpart in the real cluster.
 
 ## 2. Reference photos
@@ -277,6 +279,14 @@ Read on 2026-12-01 at the golden size (1920 × 1080 crops, `tests/golden/images/
 - `Gt7HoodPro`: a shift strip that stays dark until its alert threshold: yes, the island stays a pill with dim dots until the shift window.
 - `RetroCyber`: emissive figures on a black cavity: not applicable beyond the true-black rule.
 - Sibling `VisionSpatialGlass`: front pane with gear and speed together, toed-in wings, fixed 900 px blade of 15 pods, ribbon through the wings. CarplayIsland must share none of those: no tilted panes, no ribbon, no fixed blade, no centred gear-over-speed stack (§10.6).
+- Sibling `LiquidGlass` (2026-12-15, `origin/main` golden `LiquidGlass_02_mid_cruise.png` beside the R7 cruise frame, sheet `D:\FH6\dashes\carplay_island\boards\R7\r0\sibling_sheet.png`): LiquidGlass is a row of separate sapphire drops (speed pill, gear dome, power pill) under a horizontal light-ribbon rod with 17 cabochons above it; no round dials, no card. CarplayIsland is two round dials with arcs and a framed centre card under a top island. Shares the true-black ground and the thin-rim glass language only: distinct thumbnail, yes.
+- Sibling `AmgMbuxClassic` (same date and sheet, golden `AmgMbuxClassic_02_mid_cruise.png`): on `main` it is still the Phase 7 scaffold ("UNDER CONSTRUCTION"), a flat speed / gear / rpm row with a strip, so it has no round dials to compare yet: distinct now, yes. Carried forward: RESEARCH item 10's risk (two round dials) is checked again by whichever of the two dashes builds second; CarplayIsland's island, centre card and arc-only dials (no needles) are the features that keep it apart.
+
+### 10.3.1 Carried forward with reasons (2026-12-15)
+
+- The check C offsets (`fuel`, `tyre_temp`, `race_progress`, `cylinders`, `suspension`) stay "decoded, offset confirmed at check C": the 20 golden packets are synthetic and do not cover them (AGENTS.md directive 1), so only the real game can confirm them. The build reads them through `fh6-core` as decoded today and keeps every fallback in §5 until then.
+- Auto Express's "six layouts" stays Unconfirmed (§13 item 4): it changes nothing in the build, because the dash has one layout by design (§9 item 8).
+- The Idle and Shut-down rows (§4) are "Not described" by any source; the dash's own behaviour is set in the board (R7 A idle) and by the host's one-frame hide, which is all the build needs.
 
 ### 10.4 Kit & Prebuild Reuse Gate (pre-Penpot)
 
