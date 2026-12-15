@@ -1480,6 +1480,34 @@ Each seat's no and NOT ASSESSED answers and every finding are in `D:\FH6\dashes\
 ### Decision
 The dash does not merge at v17g. Items 1 to 6 are visible hardware or look gaps, and the Lead's instruction is no merge with visible hardware gaps reported. Fix round 8 takes them, board first: a new plate (smoked lens caps with a die, both windows in the sweep, the lip strip under the cap, the opal) through Tools · Asset check, and the code items 7 to 11 and the record items. Then a new closing review with a cold reviewer on the final build, and a new panel.
 
+## Frozen expectations (closing review v18, written 2026-12-15 at 13:08 UTC, before any v18 render existed)
+The answers below never edit these lines. A changed tolerance is logged with its reason before the re-check.
+
+**Rank order.** Unchanged from v16: first the gear and the lit lamps. Then the speed, then the rpm digits, then the band and ring, then the metal. The labels, scale and legend come last. While lamps are lit, the speed's ink is at or above the rpm's (0.62 against 0.68 of their own light, so the speed glyph, the larger, reads brighter at the glance).
+
+**Inventory of fix round 8 (the v17g panel's items), with tolerances:**
+1. V-1 Unlit lenses: the median of the lens interior is at most #1A1A1A over black. One glint per lens at most, on the key side, no larger than 7 px across. No X or cross reads at 1:1.
+2. V-1 Lit lenses: the key glint is visible over the lit core at 1:1 in state 03.
+3. V-2 Opal: the band channel reads as milky glass at full frame, or it is reported. The band head stays at least 3:1 over its channel.
+4. V-3 Right window: a soft sweep from upper left to lower right like the left window, with a luminance spread of at least 0.02 inside the window on the plate.
+5. V-4 Lip: `static` marks no area over the 0.20 cap at p95 across the 4 states and sequence frames 10, 29, 45 and 59, or each area is named.
+6. V-5 Cells: frame 14 has no glint matrix (the metal's peak stays under 0.9 outside the band and lamps). The hex outline is reported as the research's 5° facet.
+7. V-6 Still zone: frames 12 and 14 show no closed ring or fragment within one wavelength outside the still radius.
+8. Lamps: after the pull, the count on frames 44 and 45 equals that of a fresh cluster at the same rpm (zero release). At rest the strip is dark.
+9. Shift: holds for rpm in 8319..8439 after it is reached (the tokens' 120 rpm).
+10. rpm digits: still over the held shift (no digit in the flash map of frames 30–41 and 45–59).
+
+**Key frames.** The limiter is reached at frame 29 or 30. The strobe runs over frames 30–41: only the 11 lamps, at 10 Hz, 3 on and 3 off. The gear changes at frame 42.
+
+**Levels.** Static p95 is at most 0.20. Off pixels outside the envelope plus 40 px: 0. Gear at least 7:1, speed at least 4.5:1, lit lamps at least 3:1 in all four states (including a tight 26 px box on the top lamp). The data labels stay reported (static cap against 4.5:1).
+
+**TJX's rejection patterns, each to be checked on a named crop:**
+- (a) nothing like the reference (the Faraday-wave photograph);
+- (b) faint textures that show only at 2x;
+- (c) one slab with blobs stuck on;
+- (d) flat modern widgets;
+- (e) murky or frosted glass (the windows and lenses are smoked glass: checked on the window and lens crops).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `fa01a9a6` (v17g).
