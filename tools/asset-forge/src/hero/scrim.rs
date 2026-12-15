@@ -59,6 +59,10 @@ const FROST_FIBRE_LIGHT: f32 = 0.15;
 /// largest flake (about 1300 px², one flat grey landmark) in the plate's top-right; here the
 /// largest flake inside the plate is about 660 px² (searched over the tile on a 16 px grid).
 const ORIGIN: [f32; 2] = [-1856.0, -1920.0];
+/// The corner sprite's own texture origin. It repeats at all four corners of every plate, so one
+/// big flat flake in it is a landmark four times over (Project Lead's 1:1 look, 2026-12-15:
+/// at [`ORIGIN`] the corner held a 620 px² flake); here its largest is about 200 px².
+const CORNER_ORIGIN: [f32; 2] = [-1856.0, 32.0];
 /// The edge kit's cross-section: px of gap and transparency outside the plate's edge, and of plate inside.
 pub const KIT_OUT: f32 = 16.0;
 /// Px of plate inside the edge in the edge and corner sprites.
@@ -351,12 +355,16 @@ fn scene(name: &str, c: Carbon<'_>, tile: f32) -> Option<(Scene, String)> {
         }
         "corner_gloss" | "corner_frosted" => {
             let size = KIT_OUT + KIT_IN;
-            let fr = Frame::rect(-KIT_OUT, -KIT_OUT, size, size).scaled(SCALE);
+            // At the body and edge kit's scale, not the plate's 8x: magnified 4 px per texel, the
+            // forged map's flake edges stair-stepped and their 1-texel fade read as drawn grey
+            // contours (Project Lead's 1:1 look, 2026-12-15).
+            let fr = Frame::rect(-KIT_OUT, -KIT_OUT, size, size).scaled(SCALE * 512.0 / tile.max(1.0));
             let mut s = Scene::new(name, fr);
-            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"));
+            let face = carbon(c, tile, coat, &format!("scrim_forged_{finish}"))
+                .set("origin_px", serde_json::json!(CORNER_ORIGIN));
             let b = tile * 2.0;
             seat(&mut s, [b * 0.5, b * 0.5], b, b, &face);
-            (s, format!("the top-left corner of a plate (radius {CORNER_R} px), {KIT_OUT} px of gap and transparency outside and {KIT_IN} px of {finish} plate inside, for 9-slicing a rounded rectangle"))
+            (s, format!("the top-left corner of a plate (radius {CORNER_R} px), {KIT_OUT} px of gap and transparency outside and {KIT_IN} px of {finish} plate inside, for 9-slicing a rounded rectangle; its own texture origin {CORNER_ORIGIN:?} (the look line gives the plate's)"))
         }
         "screw_ti" | "dzus" => {
             let fr = Frame::square(0.0, 0.0, 32.0).scaled(SCALE * 2.0);
