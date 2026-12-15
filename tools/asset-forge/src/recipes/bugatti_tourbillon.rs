@@ -15,8 +15,8 @@
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
 //!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 10-leaf
 //!   pinion, the rack, the hands (rev, speed, the three sub-dial hands, power and torque), and the
-//!   shift rubies' gold chaton, smoked and lit (board v2.5: seven set on the chapter ring from the
-//!   car's live shift rpm to its limiter, a staggered pavé when the band is narrow). The
+//!   shift rubies' gold chaton, smoked and lit (board v2.5b: seven in one row on the chapter ring's
+//!   outer edge from the car's live shift rpm to its limiter, drawn smaller on a narrow band). The
 //!   cluster turns them at run time, so none of them is baked into the plate.
 //!
 //! Not here: the printed marks, numerals and the red sector (the kit draws them), the sapphire
@@ -434,7 +434,8 @@ fn sprites() -> Vec<Sprite> {
     let dark = || mat::polished(metal::BLACK_CHROME).named("hand_dark");
     let accent = mat::enamel([0.79, 0.45, 0.07]).named("hand_accent");
     // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
-    // (no glow) and lit. The cluster places seven by the car's shift and limiter rpm.
+    // (no glow) and lit: the largest size. The cluster places seven by the car's shift and limiter rpm
+    // and scales them down on a narrow band (board v2.5b: chaton r = min(7, 0.48 x pitch)).
     let chaton = |glow: f32| {
         vec![
             Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, m::chaton()),
