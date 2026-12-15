@@ -12,6 +12,10 @@
 //!   `Kit::render` is not measured here; the host CPU phase measures the whole frame on a GPU.
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
+//! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
+//!   charm spec (`docs/specs/charm.md`): a declared lane's swept hull at the clamp both ways, plus
+//!   24 px, touches none of the dash's glance zones. The charm pendant's warm frames allocate
+//!   nothing, and a missing or wrong sprite atlas falls back to the 2D charm.
 //!
 //! "Changes its frame" means the scene's fingerprint differs (`Scene::fingerprint`: every visible
 //! instance, paint, clip, point, draw and mesh, bit for bit) at one of the probe's checks. A
@@ -28,6 +32,7 @@
 )]
 
 use fh6_clusters::catalog;
+use fh6_clusters::common::charm;
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
@@ -448,6 +453,41 @@ const COMMON: &[Scenario] = &[
 /// conditions). A dash adds its own here when its matrix row lists such an input; its probes
 /// then run in [`COMMON`] and in these. The matrix's `## Scenarios` table lists them.
 const DASH_SCENARIOS: &[(ClusterTheme, Scenario)] = &[
+    // BoschDdu's race page: a lap under way, tyre temperatures, a draining tank, and wheelspin
+    // under throttle at the rear only, so the TC column's drivetrain (front drive in the base
+    // packet: its fronts are under the column's first step) and each tyre's grip pip (combined
+    // slip, which the probe lifts past 1.0 at the rear) are reachable.
+    (
+        ClusterTheme::BoschDdu,
+        Scenario {
+            name: "race lap, rear wheelspin",
+            packet: |i| {
+                let mut t = base_packet();
+                let secs = i as f32 * SEQUENCE_DT;
+                t.tire_temp_fl = 184.0;
+                t.tire_temp_fr = 186.0;
+                t.tire_temp_rl = 197.0;
+                t.tire_temp_rr = 199.0;
+                t.tire_slip_ratio_fl = 0.3;
+                t.tire_slip_ratio_fr = 0.3;
+                t.tire_slip_ratio_rl = 1.3;
+                t.tire_slip_ratio_rr = 1.3;
+                t.tire_combined_slip_fl = 0.4;
+                t.tire_combined_slip_fr = 0.4;
+                t.tire_combined_slip_rl = 0.6;
+                t.tire_combined_slip_rr = 0.6;
+                t.fuel = 0.62;
+                t.lap_number = 2;
+                t.race_position = 3;
+                t.best_lap = 92.4;
+                t.last_lap = 93.1;
+                t.current_lap = 41.0 + secs;
+                t.current_race_time = 226.5 + secs;
+                t.distance_traveled = 7_350.0 + t.speed_ms * secs;
+                t
+            },
+        },
+    ),
     (
         ClusterTheme::TeslaAdas,
         Scenario {
@@ -1493,4 +1533,217 @@ fn dashes_build_and_draw_without_assets() {
         failures
     });
     assert!(failures.is_empty(), "no-asset failures:\n{}", failures.join("\n"));
+}
+
+// --- Charm lane (CH2 of the charm spec, docs/specs/charm.md) --------------------------------
+
+/// Every dash's charm declaration passes the lane gate: a declared lane belongs to a fit-list
+/// "yes", to its view, never to the hood for a 3D dash, comes with the dash's glance zones, and
+/// its swept hull at the clamp both ways, plus 24 px, touches none of them. Every dash declares
+/// no lane today, so this passes for all of them; it is the gate a dash's lane must pass.
+#[test]
+fn charm_lane_every_declared_lane_clears_the_glance_zones() {
+    let failures: Vec<String> = REGISTRY
+        .iter()
+        .filter_map(|entry| {
+            charm::check_lanes(entry.theme, &charm::declaration(entry.theme))
+                .err()
+                .map(|e| format!("{}: {e:?}", entry.theme.name()))
+        })
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "charm lanes that fail CH2:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The gate catches a lane that reaches a glance zone: a synthetic dash with the cockpit-left
+/// lane and a speed readout just inside its swing fails, the same dash with its zones clear of
+/// the swing passes.
+#[test]
+fn charm_lane_gate_fails_a_synthetic_dash_that_overlaps() {
+    const CLEAR: &[charm::GlanceZone] = &[charm::GlanceZone {
+        name: "gear",
+        xywh: [-150.0, -260.0, 300.0, 360.0],
+    }];
+    const REACHED: &[charm::GlanceZone] = &[charm::GlanceZone {
+        name: "speed",
+        xywh: [-430.0, -150.0, 140.0, 90.0],
+    }];
+    let synthetic = charm::CharmDecl {
+        cockpit: Some(charm::CharmLane::CockpitLeft),
+        cockpit_glance: CLEAR,
+        ..charm::CharmDecl::NONE
+    };
+    assert_eq!(charm::check_lanes(ClusterTheme::LiquidGlass, &synthetic), Ok(()));
+    let overlapping = charm::CharmDecl {
+        cockpit_glance: REACHED,
+        ..synthetic
+    };
+    let err = charm::check_lanes(ClusterTheme::LiquidGlass, &overlapping);
+    assert!(
+        matches!(err, Err(charm::LaneError::Overlap { zone: "speed", .. })),
+        "{err:?}"
+    );
+}
+
+/// A 3D charm with no sprite atlas falls back to 2D: no assets folder, a folder without the
+/// charm's atlas, and an atlas of the wrong size all load nothing.
+#[test]
+fn charm_sprites_fall_back_to_2d_when_missing_or_wrong() {
+    let mut nk = NoopKit::new(false);
+    let charm_id = fh6_core::CharmId::SapphireDrop;
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, None);
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "no assets folder");
+    }
+    let dir = std::env::temp_dir().join(format!("fh6-charm-fallback-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, Some(dir.as_path()));
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "no atlas file");
+    }
+    let atlas = dir.join("charms").join(charm::asset_dir(charm_id)).join("sprites.png");
+    fh6_kit::testing::RgbaImage {
+        width: 4,
+        height: 4,
+        pixels: vec![255; 4 * 4 * 4],
+    }
+    .save_png(&atlas)
+    .expect("write a wrong-size atlas");
+    {
+        let mut setup = nk.kit.setup(&nk.device, &nk.queue, Some(dir.as_path()));
+        assert_eq!(charm::load_atlas(&mut setup, charm_id), None, "wrong size");
+        // The pendant loads nothing either while sprites are not approved.
+        let mut pendant = charm::Pendant::new(ClusterTheme::LiquidGlass);
+        pendant.load_sprites(&mut setup);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A hanging charm's warm frames allocate nothing, each of the six charms in turn (the brand fob
+/// with the custom name engraved), and with the charm off the pendant records nothing at all.
+#[test]
+fn charm_pendant_warm_frames_do_not_allocate() {
+    let mut nk = NoopKit::new(true);
+    let lane = charm::CharmDecl {
+        cockpit: Some(charm::CharmLane::CockpitLeft),
+        hood: Some(charm::CharmLane::HoodRight),
+        ..charm::CharmDecl::NONE
+    };
+    use fh6_core::CharmId as C;
+    let cases = [
+        (ClusterTheme::LiquidGlass, C::SapphireDrop, View::Cockpit),
+        (ClusterTheme::AmgMbuxSuperscreen, C::BrandFob, View::Cockpit),
+        (ClusterTheme::DriftGlass, C::TsurikawaRing, View::Cockpit),
+        (ClusterTheme::DriftGlass, C::Omamori, View::Cockpit),
+        (ClusterTheme::PaganiHorologerie, C::TitaniumPiston, View::Cockpit),
+        (ClusterTheme::AuroraVeil, C::PrismShard, View::Hood),
+    ];
+    let mut failures = Vec::new();
+    for (theme, style, view) in cases {
+        let entry = fh6_clusters::registry::resolve(theme);
+        let drive = Drive::new(&nk, entry);
+        let mut config = AppConfig {
+            custom_driver_name: "TJX".into(),
+            charm_swing: fh6_core::CharmSwing::Full,
+            ..AppConfig::default()
+        };
+        config.set_charm(theme, true);
+        config.set_charm_style(theme, style);
+        let logo = Logo {
+            custom_name: config.custom_driver_name.clone(),
+            ..Logo::default()
+        };
+        let layout = Layout::from_config(&config, &nk.tokens, view, TARGET);
+        let mut pendant = charm::Pendant::new(theme).with_declaration(lane);
+        let mut packet = base_packet();
+        let frame = |pendant: &mut charm::Pendant, i: u32, packet: &mut FH6TelemetryData, config: &AppConfig| {
+            charm_step(pendant, i, packet, config, &drive, &logo, view);
+        };
+        // Warm: glyphs into the atlas, caches filled.
+        for i in 0..32 {
+            frame(&mut pendant, i, &mut packet, &config);
+            {
+                let mut p = nk.kit.begin_frame(&layout);
+                pendant.draw(&mut p, &logo);
+            }
+            if nk.kit.scene().missing_glyph_count() > 0 {
+                let mut encoder = nk
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                nk.kit.render(
+                    &nk.device,
+                    &nk.queue,
+                    &mut encoder,
+                    nk.target.view(),
+                    OFFSCREEN_FORMAT,
+                    TARGET,
+                    1.0,
+                );
+                nk.queue.submit([encoder.finish()]);
+                nk.kit.frame_submitted();
+            }
+        }
+        assert!(pendant.shown(), "{theme:?} {style:?}: the charm hangs");
+        let mut worst = 0;
+        for i in 32..96 {
+            let info = allocation_counter::measure(|| {
+                frame(&mut pendant, i, &mut packet, &config);
+                std::hint::black_box(pendant.animating());
+                let mut p = nk.kit.begin_frame(&layout);
+                pendant.draw(&mut p, &logo);
+            });
+            worst = worst.max(info.count_total);
+        }
+        if worst > 0 {
+            failures.push(format!("{theme:?} {style:?}: {worst} heap allocations in a warm frame"));
+        }
+        let (lo, hi) = (pendant.pendulum().angle(), pendant.pendulum().fore());
+        assert!(lo.is_finite() && hi.is_finite());
+        // Off: nothing is recorded.
+        config.set_charm(theme, false);
+        frame(&mut pendant, 0, &mut packet, &config);
+        assert!(!pendant.shown());
+        {
+            let _p = nk.kit.begin_frame(&layout);
+        }
+        let before = nk.kit.scene().fingerprint();
+        {
+            let mut p = nk.kit.begin_frame(&layout);
+            pendant.draw(&mut p, &logo);
+        }
+        assert_eq!(nk.kit.scene().fingerprint(), before, "{theme:?}: off records nothing");
+    }
+    assert!(failures.is_empty(), "allocating charms:\n{}", failures.join("\n"));
+}
+
+/// One update of `pendant` at frame `i`, with the packet's lateral and longitudinal G swinging.
+fn charm_step(
+    pendant: &mut charm::Pendant,
+    i: u32,
+    packet: &mut FH6TelemetryData,
+    config: &AppConfig,
+    drive: &Drive,
+    logo: &Logo,
+    view: View,
+) {
+    packet.acceleration_x = 9.0 * (i as f32 * 0.07).sin();
+    packet.acceleration_z = -6.0 * (i as f32 * 0.05).cos();
+    let signals = fh6_kit::Signals::default();
+    let input = fh6_kit::FrameInput {
+        telemetry: packet,
+        signals: &signals,
+        dt: SEQUENCE_DT,
+        t: i as f32 * SEQUENCE_DT,
+        config,
+        palette: &drive.palette,
+        tokens: &drive.tokens,
+        fonts: drive.fonts,
+        logo,
+        view,
+        reduced_flash: false,
+    };
+    pendant.update(&input);
 }

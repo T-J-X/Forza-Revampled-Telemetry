@@ -5,6 +5,8 @@
 //! cargo run --release -p asset-forge -- doctor
 //! cargo run --release -p asset-forge -- build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>]
 //! cargo run --release -p asset-forge -- sheet      # rewrite assets/contact-sheet.html and ASSETS.md
+//! cargo run --release -p asset-forge -- hero-smoke # one small GPU render: Blender path health check
+//! cargo run --release -p asset-forge -- hero-scrim <out_dir> [--texture <png>] # the forged-carbon scrim plate and its edge kit
 //! ```
 //! `build` is idempotent: a job is skipped when its fingerprint (recipe source, parameters,
 //! seed) matches `assets/forge.lock.json` and its files exist.
@@ -239,6 +241,46 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
         }
         Some("prebuild") => prebuild::cli(&paths, &args[1..]),
         Some("hero-demo") => hero::demo::run(&paths, args.iter().any(|a| a == "--preview")),
+        Some("hero-smoke") => hero::smoke::run(&paths, args.iter().any(|a| a == "--cpu-ok")),
+        Some("hero-proof") => {
+            let (Some(name), Some(out)) = (args.get(1), args.get(2)) else {
+                return Err(ForgeError::Usage(format!(
+                    "asset-forge hero-proof <{}> <out_dir>",
+                    hero::smoke::PROOFS.join("|")
+                )));
+            };
+            hero::smoke::proof(&paths, name, std::path::Path::new(out))
+        }
+        Some("hero-scrim") => {
+            let Some(out) = args.get(1) else {
+                return Err(ForgeError::Usage(
+                    "asset-forge hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough <r>] [--fibre-dark <f0>] [--fibre-light <f0>] [--frost-fibre-rough <r>] [--frost-fibre-light <f0>] [--preview]".into(),
+                ));
+            };
+            let flag = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1));
+            let num = |k: &str, d: f32| flag(k).and_then(|t| t.parse::<f32>().ok()).unwrap_or(d);
+            let d = hero::scrim::Look::default();
+            let look = hero::scrim::Look {
+                sky: num("--sky", d.sky),
+                rough: num("--fibre-rough", d.rough),
+                dark: num("--fibre-dark", d.dark),
+                light: num("--fibre-light", d.light),
+                frost: num("--frost-fibre-rough", d.frost),
+                frost_light: num("--frost-fibre-light", d.frost_light),
+            };
+            hero::scrim::run(
+                &paths,
+                std::path::Path::new(out),
+                &hero::scrim::Opts {
+                    texture: flag("--texture").map(std::path::Path::new),
+                    direction: flag("--direction").map(std::path::Path::new),
+                    tile: num("--tile", 512.0),
+                    only: flag("--only").map(String::as_str),
+                    look,
+                    preview: args.iter().any(|a| a == "--preview"),
+                },
+            )
+        }
         Some("hero-detail") => {
             let (Some(beauty), Some(out)) = (args.get(1), args.get(2)) else {
                 return Err(ForgeError::Usage(
@@ -287,7 +329,7 @@ fn dispatch(paths: &paths::Paths, args: &[String]) -> Result<()> {
             sheet::write(&paths, &ledger)
         }
         _ => Err(ForgeError::Usage(
-            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
+            "asset-forge [--lane local|cloud] [--masters <snake_name>] doctor | build [--set glass|fluid|scifi|classic|adas|logos|fonts|comfy|<cluster set>] [--force] [--only <job>] | sheet | selftest | prebuild --list|<snake_name>...|--all [--preview] | hero-demo [--preview] | hero-smoke [--cpu-ok] | hero-proof <name> <out_dir> | hero-scrim <out_dir> [--texture <png>] [--direction <png>] [--tile <px>] [--only <scene>] [--sky <share>] [--fibre-rough|--fibre-dark|--fibre-light|--frost-fibre-rough|--frost-fibre-light <v>] [--preview] | hero-versus <board.png> <after.png> [out.png] | cloud setup|up|down|status|spend|doctor".into(),
         )),
     }
 }

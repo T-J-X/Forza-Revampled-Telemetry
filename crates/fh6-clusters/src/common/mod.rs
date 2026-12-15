@@ -4,10 +4,12 @@
 //! cluster composes them in a few lines and every family gets the same token behaviour.
 pub mod adas_road;
 pub mod bezel;
+pub mod charm;
 pub mod gball;
 pub mod glass_plate;
 pub mod hero_gear;
 pub mod label;
+pub mod lap;
 pub mod liquid;
 pub mod needle_dial;
 pub mod race;

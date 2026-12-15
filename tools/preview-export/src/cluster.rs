@@ -24,7 +24,7 @@ use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
     self, held_sequence_frame, sequence_frame, DriveContext, Driver, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES,
-    HELD_STATES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    HELD_STATES, RACE_PAGE, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
@@ -237,11 +237,26 @@ pub fn run(
             view,
             reduced_flash: false,
         };
+        // The four states, the dash's wet states, then the same four in a race for a dash with a
+        // race page.
         let wet = review::wet_states(cat.theme);
-        for state in STATES.iter().chain(wet).chain(HELD_STATES.iter()) {
+        let races = if RACE_PAGE.contains(&cat.theme) {
+            STATES.len()
+        } else {
+            0
+        };
+        let runs = STATES
+            .iter()
+            .chain(wet)
+            .chain(HELD_STATES.iter())
+            .map(|s| (0, s, false))
+            .chain(STATES.iter().enumerate().take(races).map(|(i, s)| (i, s, true)));
+        for (i, state, in_race) in runs {
             let started = Instant::now();
             let mut cluster = sh.build(entry, assets);
-            if wet.contains(state) {
+            if in_race {
+                Driver::new().settle_race(cluster.as_mut(), i, &ctx, frames, DT);
+            } else if wet.contains(state) {
                 Driver::new().settle_wet(cluster.as_mut(), state, &ctx, frames.max(WET_SETTLE_FRAMES), DT);
             } else if HELD_STATES.contains(state) {
                 let held = frames.max(HELD_SETTLE_FRAMES);
@@ -250,7 +265,7 @@ pub fn run(
                 Driver::new().settle_for(cluster.as_mut(), state, &ctx, frames, DT, max_rpm);
             }
             let shot = sh.render(&layout, |p| cluster.draw(p, &layout))?;
-            let stem = format!("{prefix}{}", state.name);
+            let stem = format!("{prefix}{}{}", if in_race { "race_" } else { "" }, state.name);
             let shown = shot.img.over([0, 0, 0]);
             shown.save_png(&dir.join(format!("{stem}.png")))?;
             shown
@@ -297,8 +312,9 @@ pub fn run(
             }
             rows.push(Row {
                 label: format!(
-                    "{} · {}",
+                    "{} · {}{}",
                     if view == View::Hood { "hood" } else { "cockpit" },
+                    if in_race { "race · " } else { "" },
                     state.name
                 ),
                 full: format!("{stem}.png"),
