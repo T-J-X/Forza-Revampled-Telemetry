@@ -127,3 +127,11 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 ## Panel on f1de0c83 done (orch-liquid-glass, 2026-12-10, after parking)
 
 Confirmed list `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\CHECKER.md` (60 entries, 56 confirmed in whole or part); summary and the exact "## Review panel" section for HANDOVER in `D:\FH6\dashes\vernier_loupe\review\PANEL.md`. Must fix, not report: rev limiter items 2, 3, 12, 13, 14, 16, 17, 18, 19, 20 and 22; hardware and recreation items 5, 6, 7, 8, 9, 10, 23, 24, 25, 26, 27, 32 and 48. Items 11 and 15 are Lead · Design's calls; 33 to 56 are document and evidence fixes; R1 (asset check) is still open. Step 1 above starts here, from the wip patch; visible fixes go to the Penpot board first. The panel re-runs on the new head.
+
+## Resumed 2026-12-15 (TJX via the TJX desk: "reset is in 4 hours lets do a little")
+
+- 915ce787: the parked fixes committed (KPR8 recipe fade, OOP5, OOP6, OOP9 timing, DGM14 snap).
+- 6f15c395: panel code fixes, items 12, 13, 14, 16, 18, 22, 23, 27 (no design change; 25 vernier tests, clippy clean).
+- Render of the new head and the gear-10 render: `D:\FH6\dashes\vernier_loupe\renders\2026-12-15_step2\` and `..._gear10\`.
+- Left, board first (visible): items 1-10, 17 (strobe phases, after measuring), 19 (20 Hz after the upshift, after measuring), 24-26, 32; then the plate rebuild (48), docs 33-56, Lead · Design on 11 and 15, R1 asset check.
+- ETAs sent to the Project Lead: READY FOR GATE 2026-12-16 12:00 UTC, MERGED 2026-12-16 20:00 UTC (after the panel re-run).
