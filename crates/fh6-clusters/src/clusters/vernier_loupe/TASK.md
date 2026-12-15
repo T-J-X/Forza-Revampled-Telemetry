@@ -141,4 +141,4 @@ Confirmed list `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\CHECKER.md` 
   - Item 16 fixed: red flash 57 px, now 0 px (sequence 30-41).
   - Item 17, phases fixed: the ring strobes an even 3 on / 3 off in all 9,196 px (was uneven in 608 px). Still open: the ring is 124 px tall against the strip's 42 px (Lead · Design), and the G-lens area must be named in HANDOVER.
   - Item 19 placed: the 130 px at 20 Hz near the reading (1938,1731) and 3 red px all come from frames 40-44, the reading counting up the real rise to the limiter (8,530 to 8,680 in three frames); 45-75 shows nothing in the reading. One short count-up, not a repeating flash; report it as such.
-  - Gear-10 render for DGM14 in `renders\2026-12-15_gear10\` (not yet looked at).
+  - DGM14 gear 10: yes. The two-character "10" sits whole on the prism's flat top in both views (`review\thread\step2_2026-12-15\gear10_cockpit.png`, `gear10_hood.png`); the flat aliased facets of item 7 show there too.
