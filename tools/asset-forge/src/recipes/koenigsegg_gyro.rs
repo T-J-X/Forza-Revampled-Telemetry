@@ -252,13 +252,14 @@ fn keep(
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::load(path)?.to_channels(4);
-        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15).
-        img::cap_highlights(&mut im, 0.2, 0.34);
+        // Static parts roll their baked highlights off from 0.1 to under 0.195 (0.2 after 8-bit rounding), so every glint's own p95 stays
+        // at or under 0.2 and the peak well under 0.35 (Lead · Design, 2026-12-15).
+        img::cap_highlights(&mut im, 0.1, 0.195);
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1, highlights soft-capped under 0.35) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1, highlights rolled off under 0.2) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
