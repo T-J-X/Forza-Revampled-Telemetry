@@ -214,6 +214,11 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
     // Before the render thread: if this fails, nothing is running yet that would need stopping.
     let quit_listener = spawn_quit_listener(app_window.close_handle())?;
     let ask_close = move || close.request_close();
+    let learner = crate::gauge_learner::GaugeLearner::new(
+        reader.clone(),
+        args.game_process.clone(),
+        fh6_core::profiles::profiles_path_for(&config_path),
+    );
     let setup = RenderSetup {
         gpu,
         surface,
@@ -232,8 +237,11 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             saver,
             injector: Box::new(WinKeyboard(fh6_win::keyboard::SendInputKeyboard::new())),
             // Camera rows report the Phase 8 camera sync status; Resync drives the camera ring.
-            fit: Box::new(crate::osd_fit::PatcherFit::new(camera.clone(), Arc::clone(&input))),
+            fit: Box::new(
+                crate::osd_fit::PatcherFit::new(camera.clone(), Arc::clone(&input)).with_learner(learner.clone()),
+            ),
         },
+        learner: Some(learner),
     };
     // A dead render thread can neither draw the dash nor hide it: it closes the app at once.
     let (render_join, render_thread) =

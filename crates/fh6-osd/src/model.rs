@@ -184,6 +184,8 @@ pub enum RowId {
     BlockerStyle,
     /// A dash-blocker (scrim) row from the cockpit-fit backend.
     Scrim(u8),
+    /// Learn the car's own dials for the carbon plate (when the backend offers it).
+    LearnGauges,
     /// Re-align the camera ring (when the backend offers it).
     Resync,
     /// The OSD toggle button (remapper).
@@ -514,6 +516,9 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
                 r.push(id);
             }
             r.push(RowId::BlockerStyle);
+            if ctx.fit.can_learn() {
+                r.push(RowId::LearnGauges);
+            }
             // Keep one slot for the resync action.
             let room = MAX_ROWS.saturating_sub(r.len() + 1);
             for i in 0..ctx.fit.scrim_rows().len().min(room) {
@@ -569,7 +574,7 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
-        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
+        RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
         RowId::FactorySwatches => RowKind::Info,
     }
 }
@@ -614,6 +619,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
             .get(usize::from(i))
             .map_or("Blocker strength", |f| f.label),
         RowId::Resync => "Resync camera",
+        RowId::LearnGauges => "Fit factory dash",
         RowId::OsdButton => "OSD button",
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
@@ -873,6 +879,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             }
             RowId::Reroll => out.write_str("Roll"),
             RowId::Resync => out.write_str("Run"),
+            RowId::LearnGauges => ctx.fit.learn_status().write(out),
             RowId::OsdButton => {
                 crate::remap::mask_label(cfg.osd_toggle_mask, out);
                 Ok(())
@@ -1012,6 +1019,10 @@ pub fn adjust(
             }
             RowId::Resync => {
                 fit.resync(cfg);
+                Effect::default()
+            }
+            RowId::LearnGauges => {
+                fit.learn_gauges(cfg);
                 Effect::default()
             }
             _ => Effect::default(),

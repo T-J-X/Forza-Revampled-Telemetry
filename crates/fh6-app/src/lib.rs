@@ -8,6 +8,7 @@
 pub mod app;
 pub mod args;
 pub mod camera_sync;
+pub mod gauge_learner;
 pub mod latency;
 pub mod launcher;
 pub mod logging;

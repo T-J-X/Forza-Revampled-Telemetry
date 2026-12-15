@@ -5,6 +5,7 @@
 //! the live config ([`CarProfilesFile::effective_config`]) whenever `car_ordinal` changes, so
 //! the scrim dome and the cluster placement follow the car automatically.
 use crate::config::AppConfig;
+use crate::stencil::Stencil;
 use crate::theme::ClusterTheme;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
@@ -91,6 +92,26 @@ pub struct CarProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub oem_dash_column_void_px: Option<f32>,
 
+    // Scrim v3: the car's own dials, learned by the gauge calibration.
+    /// The learned dial shapes (4K screen px, before the margin).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oem_gauge_shapes: Option<Stencil>,
+    /// Padding around the dials (px).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oem_gauge_margin_px: Option<f32>,
+    /// How sure the calibration was (0..1). Recorded only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oem_gauge_confidence: Option<f32>,
+    /// The FOV and seat the shapes were learned under; another key means "re-fit". Recorded only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oem_gauge_learned_under: Option<String>,
+    /// The cowl's luminance next to the dials (linear 0..1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oem_cowl_luma: Option<f32>,
+    /// Strength of the wheel-void pool (0..=100).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub void_pool_pct: Option<i32>,
+
     // Ambient wash.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub night_ambient_glow_enabled: Option<bool>,
@@ -130,6 +151,10 @@ impl CarProfile {
         set(&mut cfg.oem_dash_corner_softness, &self.oem_dash_corner_softness);
         set(&mut cfg.oem_dash_feather_px, &self.oem_dash_feather_px);
         set(&mut cfg.oem_dash_column_void_px, &self.oem_dash_column_void_px);
+        set(&mut cfg.oem_gauge_shapes, &self.oem_gauge_shapes);
+        set(&mut cfg.oem_gauge_margin_px, &self.oem_gauge_margin_px);
+        set(&mut cfg.oem_cowl_luma, &self.oem_cowl_luma);
+        set(&mut cfg.void_pool_pct, &self.void_pool_pct);
         set(&mut cfg.night_ambient_glow_enabled, &self.night_ambient_glow_enabled);
         set(
             &mut cfg.night_ambient_glow_intensity_pct,
@@ -160,6 +185,10 @@ impl CarProfile {
             oem_dash_corner_softness: Some(cfg.oem_dash_corner_softness),
             oem_dash_feather_px: Some(cfg.oem_dash_feather_px),
             oem_dash_column_void_px: Some(cfg.oem_dash_column_void_px),
+            oem_gauge_shapes: (!cfg.oem_gauge_shapes.is_empty()).then_some(cfg.oem_gauge_shapes),
+            oem_gauge_margin_px: Some(cfg.oem_gauge_margin_px),
+            oem_cowl_luma: (cfg.oem_cowl_luma > 0.0).then_some(cfg.oem_cowl_luma),
+            void_pool_pct: Some(cfg.void_pool_pct),
             ..Self::default()
         }
     }

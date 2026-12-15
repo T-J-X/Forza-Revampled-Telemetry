@@ -16,14 +16,16 @@
 //! scrim::draw_wash(p, &fit, wash);
 //! # }
 //! ```
-use crate::cluster::Setup;
+use crate::cluster::{Layout, Setup};
 use crate::color::Color;
-use crate::math::{vec2, Rect, Vec2};
+use crate::math::{vec2, Affine, Rect, Vec2};
 use crate::paint::{Gradient, ImageId, ImagePaint};
 use crate::painter::Painter;
-use crate::shape::{Dome, Glow, Shape, Stroke};
+use crate::pool::Pool;
+use crate::shape::{blob_distance, Dome, Glow, Piece, Shape, Stroke};
 use fh6_core::config::{AppConfig, ScrimStyle};
 use fh6_core::fit::ScrimFit;
+use fh6_core::stencil::{ref_to_target, GaugeShape, Stencil, MAX_SHAPES};
 
 /// The wash's lowest visible alpha (SCRIM_FIT §3: 12–35 of 255).
 pub const WASH_ALPHA_MIN: f32 = 12.0 / 255.0;
@@ -54,66 +56,257 @@ pub fn dome(fit: &ScrimFit) -> Dome {
 }
 
 /// Draws the scrim in the fit's style. The dome: pure `#000000` at `opacity` in the core,
-/// smoothstep feather (dithered), steering-column void open. The carbon plate: a bolted
-/// forged-carbon blanking plate over the binnacle (the dome's core extents), or the dome when
-/// its pieces are not loaded. Nothing is drawn at 0% or with the style off.
+/// smoothstep feather (dithered), steering-column void open. The carbon plate (Scrim v3): a
+/// bolted forged-carbon blanking plate cut to the car's own dials ([`ScrimFit::stencil`]), fixed
+/// on the factory binnacle (drawn in the cluster's local space through [`ScrimFit::to_local`], so
+/// it follows the cluster when the OSD moves it). Without its
+/// pieces loaded the plate is drawn flat in the cowl's tone (never the dome). Nothing is drawn at
+/// 0% or with the style off.
 pub fn draw_scrim(p: &mut Painter<'_>, fit: &ScrimFit) {
     if !fit.visible() {
         return;
     }
     let plates = *p.images().scrim_plates();
-    let plate = match fit.style {
+    let (body, p50) = match fit.style {
         ScrimStyle::Off => return,
-        ScrimStyle::Dome => None,
-        ScrimStyle::CarbonGloss => plates.gloss,
-        ScrimStyle::CarbonFrosted => plates.frosted,
-    };
-    match plate {
-        Some(plate) => draw_plate(p, fit, &plate, &plates),
-        None => {
+        ScrimStyle::Dome => {
             let o = fit.opacity.clamp(0.0, 1.0);
             p.fill(&Shape::Dome(dome(fit)), Color::BLACK.with_alpha(o));
+            return;
         }
+        ScrimStyle::CarbonGloss => (plates.gloss, GLOSS_P50),
+        ScrimStyle::CarbonFrosted => (plates.frosted, FROSTED_P50),
+    };
+    draw_plate(p, fit, body, p50, plates.dzus);
+}
+
+/// How far apart two dials may sit and still share one plate: the smooth-union blend length
+/// (4K reference px). A 911's five dials or a tach beside a screen become one plate.
+pub const PLATE_FUSE: f32 = 56.0;
+/// The dark shadow gap around the plate, under the cowl lip (Scrim v3 clean pass: 4 px).
+pub const PLATE_GAP: f32 = 4.0;
+/// The machined edge: one light line just inside the outline (clean pass: 2.5 px).
+pub const PLATE_EDGE: f32 = 2.5;
+/// The machined edge's light at its brightest (linear; under the 0.20 cap for static parts).
+pub const PLATE_EDGE_LIGHT: f32 = 0.16;
+/// One repeat of the plate face (one texel per device pixel at 4K).
+pub const PLATE_TILE: f32 = 2048.0;
+/// Size of a Dzus fastener (clean pass: 22 px).
+pub const FASTENER: f32 = 22.0;
+/// How deep inside the plate a fastener's edge sits.
+pub const FASTENER_INSET: f32 = 10.0;
+/// Median linear luminance of the gloss face (`assets/scrim/plate/gloss/body.png` after the A10
+/// cap, measured 2026-12-15).
+pub const GLOSS_P50: f32 = 0.019;
+/// Median linear luminance of the frosted face (same measurement).
+pub const FROSTED_P50: f32 = 0.048;
+/// The cowl's luminance when the calibration has not sampled it: the reference cockpit's cowl
+/// next to the dials (Scrim v3 board, 0.040).
+pub const DEFAULT_COWL: f32 = 0.040;
+/// The plate's median sits at this share of the cowl's (the board: 0.6–0.9 times the cowl).
+pub const TONE_OF_COWL: f32 = 0.75;
+
+/// The plate's tone multiplier for a face whose median luminance is `p50`: it brings the face's
+/// median to [`TONE_OF_COWL`] times the cowl, and never brightens the face (the A10 cap holds).
+#[must_use]
+pub fn plate_tone(cowl_luma: f32, p50: f32) -> f32 {
+    let cowl = if cowl_luma.is_finite() && cowl_luma > 0.0 {
+        cowl_luma
+    } else {
+        DEFAULT_COWL
+    };
+    if !(p50.is_finite() && p50 > 0.0) {
+        return 1.0;
+    }
+    (TONE_OF_COWL * cowl / p50).clamp(0.1, 1.0)
+}
+
+/// The transform from 4K reference screen px into the cockpit cluster's local units.
+#[must_use]
+pub fn reference_to_local(fit: &ScrimFit) -> Affine {
+    let s = fit.cluster_scale.max(1e-3);
+    Affine::translate(vec2(-fit.cluster_origin.0, -fit.cluster_origin.1)).then(&Affine::scale(1.0 / s))
+}
+
+/// The plate's outline as kit pieces (at most [`MAX_SHAPES`], no allocation).
+#[must_use]
+pub fn plate_pieces(stencil: &Stencil) -> ([Piece; MAX_SHAPES], usize) {
+    let mut pieces = [Piece::circle(vec2(0.0, 0.0), 0.0); MAX_SHAPES];
+    let mut n = 0;
+    for (slot, shape) in pieces.iter_mut().zip(stencil.shapes()) {
+        *slot = match *shape {
+            GaugeShape::Circle { cx, cy, r } => Piece::circle(vec2(cx, cy), r),
+            GaugeShape::RoundRect { x0, y0, x1, y1, r } => {
+                Piece::round_rect(Rect::from_points(vec2(x0, y0), vec2(x1, y1)), r)
+            }
+        };
+        n += 1;
+    }
+    (pieces, n)
+}
+
+/// The four Dzus fasteners: one in each corner of the plate, found by walking from each corner of
+/// the plate's bounds towards its centre until the fastener sits [`FASTENER_INSET`] inside.
+#[must_use]
+pub fn fastener_centres(pieces: &[Piece]) -> Option<[Vec2; 4]> {
+    let (mut lo, mut hi) = (
+        vec2(f32::INFINITY, f32::INFINITY),
+        vec2(f32::NEG_INFINITY, f32::NEG_INFINITY),
+    );
+    for piece in pieces {
+        let b = piece.outline.bounds();
+        lo = vec2(lo.x.min(b.min.x), lo.y.min(b.min.y));
+        hi = vec2(hi.x.max(b.max.x), hi.y.max(b.max.y));
+    }
+    if !(lo.x.is_finite() && hi.x.is_finite()) {
+        return None;
+    }
+    let centre = (lo + hi) * 0.5;
+    let need = -(FASTENER * 0.5 + FASTENER_INSET);
+    let corner = |c: Vec2| -> Vec2 {
+        // 64 steps along the diagonal: the plate's corner region is reached within a few.
+        for i in 0..=64 {
+            let t = i as f32 / 64.0;
+            let q = c + (centre - c) * t;
+            if blob_distance(pieces, PLATE_FUSE, q) <= need {
+                return q;
+            }
+        }
+        centre
+    };
+    Some([
+        corner(vec2(lo.x, lo.y)),
+        corner(vec2(hi.x, lo.y)),
+        corner(vec2(lo.x, hi.y)),
+        corner(vec2(hi.x, hi.y)),
+    ])
+}
+
+/// Draws the carbon plate in screen space: the shadow gap, the tiled face in the cowl's tone, the
+/// machined edge lit from the top left, then the four Dzus. It fades with the fit's opacity.
+fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, body: Option<ImageId>, p50: f32, dzus: Option<ImageId>) {
+    let (pieces, n) = plate_pieces(&fit.stencil);
+    let pieces = &pieces[..n];
+    if pieces.is_empty() {
+        return;
+    }
+    let o = fit.opacity.clamp(0.0, 1.0);
+    let shape = Shape::Blob {
+        pieces,
+        smooth: PLATE_FUSE,
+    };
+    let Some((lo, hi)) = blob_bounds(pieces) else { return };
+    p.scoped(|p| {
+        p.transform(&reference_to_local(fit));
+        p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), Stroke::outer(PLATE_GAP));
+        let tone = plate_tone(fit.cowl_luma, p50);
+        match body {
+            Some(body) => {
+                // One texel per device pixel at any screen size: the flakes keep the size the
+                // asset check passed.
+                let side = PLATE_TILE * p.device_px();
+                let tile = Rect::from_xywh(lo.x, lo.y, side, side);
+                let tint = Color::linear(tone, tone, tone, 1.0).fade(o);
+                p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
+            }
+            None => {
+                let l = TONE_OF_COWL
+                    * if fit.cowl_luma > 0.0 {
+                        fit.cowl_luma
+                    } else {
+                        DEFAULT_COWL
+                    };
+                p.fill(&shape, Color::linear(l, l, l, o));
+            }
+        }
+        let e = PLATE_EDGE_LIGHT;
+        let edge = Gradient::linear(lo, hi)
+            .stop(0.0, Color::linear(e, e, e, o))
+            .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
+            .stop(1.0, Color::linear(e * 0.12, e * 0.12, e * 0.12, o));
+        p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE));
+        if let (Some(dzus), Some(centres)) = (dzus, fastener_centres(pieces)) {
+            let size = vec2(FASTENER, FASTENER);
+            let tint = Color::WHITE.fade(o);
+            for c in centres {
+                let r = Rect::from_center_size(c, size);
+                p.fill(&Shape::rect(r), ImagePaint::new(dzus, r).tint(tint));
+            }
+        }
+    });
+}
+
+fn blob_bounds(pieces: &[Piece]) -> Option<(Vec2, Vec2)> {
+    let mut it = pieces.iter().map(|piece| piece.outline.bounds());
+    let first = it.next()?;
+    let (lo, hi) = it.fold((first.min, first.max), |(lo, hi), b| {
+        (
+            vec2(lo.x.min(b.min.x), lo.y.min(b.min.y)),
+            vec2(hi.x.max(b.max.x), hi.y.max(b.max.y)),
+        )
+    });
+    Some((lo, hi))
+}
+
+/// What the scrim covers, in the cluster's local units: the dome's bounds, or the carbon plate's
+/// with its shadow gap (for the idle dim's area and reviews).
+#[must_use]
+pub fn bounds(fit: &ScrimFit) -> Rect {
+    match (fit.style, fit.stencil.bounds()) {
+        (ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted, Some((x0, y0, x1, y1))) => {
+            let g = PLATE_GAP + PLATE_FUSE;
+            let (a, b) = (fit.to_local((x0 - g, y0 - g)), fit.to_local((x1 + g, y1 + g)));
+            Rect::from_points(vec2(a.0, a.1), vec2(b.0, b.1))
+        }
+        _ => dome(fit).bounds(),
     }
 }
 
-/// Corner radius of the carbon plate (local units, 4K px at scale 1.0).
-pub const PLATE_RADIUS: f32 = 28.0;
-/// The shadow gap the plate's frame pieces hold outside the plate.
-pub const PLATE_GAP: f32 = 16.0;
-/// One 9-slice cell of the frame pieces.
-pub const PLATE_CELL: f32 = 64.0;
-/// One repeat of the plate face.
-pub const PLATE_TILE: f32 = 2048.0;
-/// Size of a fastener.
-pub const FASTENER: f32 = 32.0;
-/// How far a fastener's centre sits in from the plate's edges.
-pub const FASTENER_INSET: f32 = 26.0;
-
-/// One finish of the carbon plate: the tiled face and the rim's 9-slice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlateImages {
-    /// One repeat of the plate face.
-    pub body: ImageId,
-    /// The 9-slice rim: shadow gap, machined edge and a thin band of plate.
-    pub frame: ImageId,
+/// The wheel-void pool behind the cluster (Scrim v3 §2b): a soft ellipse 1800 × 720 (4K px) under
+/// the cluster, kept clear of the plate, at `fit.pool` (capped by `cap` for dashes with their own
+/// housing). `None` when off. Give it to `Kit::set_pools` with the frame's other pools.
+#[must_use]
+pub fn void_pool(fit: &ScrimFit, layout: &Layout, cap: f32) -> Option<Pool> {
+    let alpha = fit.pool.min(cap).clamp(0.0, 1.0) * fit.opacity.clamp(0.0, 1.0);
+    let plate = matches!(fit.style, ScrimStyle::CarbonGloss | ScrimStyle::CarbonFrosted);
+    if alpha <= 0.0 || !plate {
+        return None;
+    }
+    let (k, _) = ref_to_target(layout.target);
+    let (rx, ry) = (POOL_HALF.0 * k, POOL_HALF.1 * k);
+    let origin = layout.to_target(vec2(0.0, 0.0));
+    // The pool fades out exactly at its rim, so its top rim stays under the plate's lower edge.
+    let plate_bottom = fit.stencil.bounds().map_or(f32::NEG_INFINITY, |b| {
+        let (x, y) = fit.to_local((0.5 * (b.0 + b.2), b.3));
+        layout.to_target(vec2(x, y)).y
+    });
+    let cy = origin.y.max(plate_bottom + ry);
+    let pool = Pool::Ellipse {
+        center: vec2(origin.x, cy),
+        radii: vec2(rx, ry),
+        alpha,
+    };
+    pool.is_visible().then_some(pool)
 }
+
+/// Half the wheel-void pool's size (4K reference px): 1800 × 720.
+pub const POOL_HALF: (f32, f32) = (900.0, 360.0);
+/// The pool's cap for dashes with their own housing (Retro VFD; Scrim v3: at most 0.5).
+pub const POOL_HOUSED_CAP: f32 = 0.5;
 
 /// The carbon plate's pieces, loaded once per kit by [`load_plates`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScrimPlates {
-    /// Gloss clear coat.
-    pub gloss: Option<PlateImages>,
-    /// Frosted coat.
-    pub frosted: Option<PlateImages>,
-    /// The countersunk titanium screw at each corner.
-    pub screw: Option<ImageId>,
-    /// The Dzus fastener at the middle of each side.
+    /// One repeat of the gloss face.
+    pub gloss: Option<ImageId>,
+    /// One repeat of the frosted face.
+    pub frosted: Option<ImageId>,
+    /// The Dzus quarter-turn fastener.
     pub dzus: Option<ImageId>,
 }
 
 /// Loads the carbon plate's pieces from `assets/scrim/plate/` and keeps them in the kit's image
-/// store for [`draw_scrim`]. A missing piece leaves its finish unloaded (the dome stands in).
+/// store for [`draw_scrim`]. A missing face leaves its finish flat in the cowl's tone.
 pub fn load_plates(setup: &mut Setup<'_>) -> ScrimPlates {
     let Some(dir) = setup.assets.map(|a| a.join("scrim").join("plate")) else {
         return ScrimPlates::default();
@@ -121,88 +314,24 @@ pub fn load_plates(setup: &mut Setup<'_>) -> ScrimPlates {
     let mut one = |rel: &str| -> Option<ImageId> {
         let path = dir.join(rel);
         if !path.is_file() {
-            tracing::debug!(path = %path.display(), "no carbon plate piece: the dash blocker draws the dome");
+            tracing::debug!(path = %path.display(), "no carbon plate piece: the dash blocker draws it flat");
             return None;
         }
         match setup.images.load_file(setup.device, setup.queue, &path, None) {
             Ok(id) => Some(id),
             Err(error) => {
-                tracing::warn!(%error, file = rel, "a carbon plate piece did not load: the dash blocker draws the dome");
+                tracing::warn!(%error, file = rel, "a carbon plate piece did not load: the dash blocker draws it flat");
                 None
             }
         }
     };
-    let mut finish = |name: &str| -> Option<PlateImages> {
-        Some(PlateImages {
-            body: one(&format!("{name}/body.png"))?,
-            frame: one(&format!("{name}/frame.png"))?,
-        })
-    };
-    let gloss = finish("gloss");
-    let frosted = finish("frosted");
     let plates = ScrimPlates {
-        gloss,
-        frosted,
-        screw: one("screw.png"),
+        gloss: one("gloss/body.png"),
+        frosted: one("frosted/body.png"),
         dzus: one("dzus.png"),
     };
     setup.images.set_scrim_plates(plates);
     plates
-}
-
-/// The plate's rectangle: the dome's core extents.
-#[must_use]
-pub fn plate_rect(fit: &ScrimFit) -> Rect {
-    let (cx, cy) = fit.center;
-    let (a, b) = fit.semi_axes;
-    Rect::from_points(vec2(cx - a, cy - b), vec2(cx + a, cy + b))
-}
-
-/// The fastener centres: a screw at each corner and a Dzus at the middle of each side.
-#[must_use]
-pub fn fastener_centres(rect: Rect) -> ([Vec2; 4], [Vec2; 4]) {
-    let i = FASTENER_INSET;
-    let c = rect.center();
-    (
-        [
-            vec2(rect.min.x + i, rect.min.y + i),
-            vec2(rect.max.x - i, rect.min.y + i),
-            vec2(rect.min.x + i, rect.max.y - i),
-            vec2(rect.max.x - i, rect.max.y - i),
-        ],
-        [
-            vec2(c.x, rect.min.y + i),
-            vec2(c.x, rect.max.y - i),
-            vec2(rect.min.x + i, c.y),
-            vec2(rect.max.x - i, c.y),
-        ],
-    )
-}
-
-/// Draws the carbon plate: the tiled face inside the rounded plate, the 9-slice rim (gap and
-/// machined edge) around it, then the fasteners. It fades with the fit's opacity.
-pub fn draw_plate(p: &mut Painter<'_>, fit: &ScrimFit, plate: &PlateImages, plates: &ScrimPlates) {
-    let o = fit.opacity.clamp(0.0, 1.0);
-    let tint = Color::WHITE.fade(o);
-    let rect = plate_rect(fit);
-    // One texel per device pixel at any cluster scale: the flakes keep the size the asset check passed.
-    let side = PLATE_TILE * p.device_px();
-    let tile = Rect::from_xywh(rect.min.x, rect.min.y, side, side);
-    p.fill(
-        &Shape::round_rect(rect, PLATE_RADIUS),
-        ImagePaint::new(plate.body, tile).repeat().tint(tint),
-    );
-    let third = 1.0 / 3.0;
-    p.nine_slice(rect.expand(PLATE_GAP), plate.frame, [PLATE_CELL; 4], [third; 4], tint);
-    let (screws, dzus) = fastener_centres(rect);
-    let size = vec2(FASTENER, FASTENER);
-    for (image, centres) in [(plates.screw, screws), (plates.dzus, dzus)] {
-        let Some(image) = image else { continue };
-        for c in centres {
-            let r = Rect::from_center_size(c, size);
-            p.fill(&Shape::rect(r), ImagePaint::new(image, r).tint(tint));
-        }
-    }
 }
 
 /// The binnacle ambient wash: a thin arc of the cluster colour along the dome's top edge.
@@ -287,6 +416,84 @@ mod tests {
         assert_eq!(d.feather_side, 120.0);
         assert_eq!(d.feather_bottom, 140.0);
         assert_eq!(d.void_half_width, 110.0);
+    }
+
+    fn carbon() -> ScrimFit {
+        let cfg = AppConfig {
+            oem_dash_style: ScrimStyle::CarbonFrosted,
+            ..AppConfig::default()
+        };
+        ScrimFit::from_config(&cfg, FitView::Cockpit)
+    }
+
+    #[test]
+    fn the_plate_tone_sits_under_the_cowl_and_never_brightens() {
+        // Frosted on the reference cowl: 0.75 x 0.040 / 0.048.
+        let t = plate_tone(0.0, FROSTED_P50);
+        assert!((t - 0.625).abs() < 1e-3, "{t}");
+        // A bright cowl never lifts the face past its capped light.
+        assert_eq!(plate_tone(0.5, GLOSS_P50), 1.0);
+        // A black interior takes the face right down.
+        assert!(plate_tone(0.002, FROSTED_P50) <= 0.1 + 1e-6);
+        assert!(plate_tone(f32::NAN, f32::NAN).is_finite());
+    }
+
+    #[test]
+    fn the_fasteners_sit_inside_the_plate() {
+        let fit = carbon();
+        let (pieces, n) = plate_pieces(&fit.stencil);
+        let centres = fastener_centres(&pieces[..n]).unwrap();
+        for c in centres {
+            let d = blob_distance(&pieces[..n], PLATE_FUSE, c);
+            assert!(d <= -(FASTENER * 0.5), "fastener at {c:?} is {d} from the edge");
+        }
+        // Two dials far apart still get four fasteners on the plate.
+        let two = Stencil::from_shapes(&[
+            GaugeShape::Circle {
+                cx: 1780.0,
+                cy: 1500.0,
+                r: 90.0,
+            },
+            GaugeShape::Circle {
+                cx: 2060.0,
+                cy: 1500.0,
+                r: 90.0,
+            },
+        ]);
+        let (pieces, n) = plate_pieces(&two);
+        for c in fastener_centres(&pieces[..n]).unwrap() {
+            assert!(blob_distance(&pieces[..n], PLATE_FUSE, c) < 0.0, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn the_pool_stays_clear_of_the_plate_and_off_with_the_dome() {
+        let fit = carbon();
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let Some(Pool::Ellipse { center, radii, alpha }) = void_pool(&fit, &layout, 1.0) else {
+            panic!("a carbon plate in the cockpit has a pool");
+        };
+        assert!((alpha - 0.82).abs() < 1e-5);
+        let bottom = fit.stencil.bounds().unwrap().3;
+        assert!(center.y - radii.y >= bottom - 0.5, "the pool reaches the plate");
+        assert!(void_pool(&fit, &layout, POOL_HOUSED_CAP).is_some_and(|p| match p {
+            Pool::Ellipse { alpha, .. } => (alpha - 0.5).abs() < 1e-5,
+            Pool::RoundRect { .. } => false,
+        }));
+        let dome = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
+        assert!(void_pool(&dome, &layout, 1.0).is_none());
+    }
+
+    #[test]
+    fn the_plate_maps_onto_the_screen_through_the_cluster_space() {
+        let fit = carbon();
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let _ = layout;
+        // At the default fit the cluster's origin is its anchor at scale 1.
+        let (x, y) = fit.to_local((1920.0, 1835.0));
+        assert!(x.abs() < 1e-3 && y.abs() < 1e-3, "({x}, {y})");
+        let b = bounds(&fit);
+        assert!(b.max.y < 0.0, "the plate sits above the anchor: {b:?}");
     }
 
     #[test]

@@ -160,6 +160,8 @@ pub struct RenderSetup {
     pub on_bench_done: Box<dyn FnOnce() + Send>,
     /// The OSD's saver, key injector and cockpit-fit backend.
     pub osd: OsdSetup,
+    /// The gauge calibration (Scrim v3), ticked once a frame; `None` in tools and tests.
+    pub learner: Option<crate::gauge_learner::GaugeLearner>,
 }
 
 /// What the render thread measured, returned when it ends.
@@ -331,7 +333,7 @@ fn lit_area(layout: &Layout, glow_reach: f32, scrim: Option<&ScrimFit>) -> Rect 
         0.0
     };
     let cluster = layout.envelope.expand(reach);
-    scrim.map_or(cluster, |fit| cluster.union(&scrim::dome(fit).bounds()))
+    scrim.map_or(cluster, |fit| cluster.union(&scrim::bounds(fit)))
 }
 
 /// Whether `dim` (an [`OledCare::dim`](fh6_core::oled_care::OledCare::dim)) dims a frame at
@@ -842,7 +844,24 @@ impl Loop {
             Some(o) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.is_none()),
             _ => fh6_osd::draw::Pools::NONE,
         };
-        kit.set_pools(pools.as_slice());
+        // In the game the carbon plate's wheel-void pool backs the cluster (Scrim v3 §2b), softer
+        // behind a dash with its own housing.
+        let void = match (osd, scrim.as_ref()) {
+            (None, Some((fit, _))) if draw => {
+                let housed = self
+                    .active
+                    .as_ref()
+                    .and_then(|a| fh6_clusters::catalog::entry(a.theme))
+                    .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
+                let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
+                scrim::void_pool(fit, layout, cap)
+            }
+            _ => None,
+        };
+        match void {
+            Some(pool) => kit.set_pools(&[pool]),
+            None => kit.set_pools(pools.as_slice()),
+        }
         // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none: the dash's idle
         // dim or the open OSD's.
         let osd_dim = osd.map_or(1.0, |o| o.host.idle_dim(o.now, o.cfg));
@@ -956,6 +975,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         game_process,
         on_bench_done,
         osd: osd_setup,
+        learner,
     } = setup;
     // Frame work runs from wake to `present` without being parked behind the game's threads or
     // slowed as background work (known defect 10: "CPU per frame" is wall-clock time here).
@@ -1263,6 +1283,19 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
         let scrim_fit = ScrimFit::from_config(&cfg, view.fit_view());
+        if let Some(learner) = learner.as_ref() {
+            learner.tick(
+                crate::gauge_learner::TickInput {
+                    osd_closed: !osd_open,
+                    cockpit: camera_view == View::Cockpit,
+                    race_on: race_on && fresh,
+                    foreground: game_foreground,
+                    car_ordinal: frame.data.car_ordinal,
+                    target: lp.size,
+                },
+                &cfg,
+            );
+        }
         let scrim = scrim_fit
             .visible()
             .then(|| (scrim_fit, Wash::from_config(&cfg, lp.palette.primary)));

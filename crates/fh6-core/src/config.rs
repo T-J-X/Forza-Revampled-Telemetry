@@ -31,6 +31,7 @@ use serde_json::{Map, Value};
 use crate::fit::FitView;
 use crate::oled_care::DEFAULT_MIN_ALPHA;
 use crate::serde_str::serde_by_name;
+use crate::stencil::Stencil;
 use crate::theme::ClusterTheme;
 
 /// The file name the overlay looks for next to its executable.
@@ -679,6 +680,18 @@ pub struct AppConfig {
     pub oem_dash_feather_px: f32,
     /// Width of the steering-column void cut below the cluster in px (0 = no void).
     pub oem_dash_column_void_px: f32,
+    /// The car's own dials, learned by the gauge calibration (Scrim v3): the carbon plate is cut
+    /// to them. Empty means not learned, and the default plate is drawn. Usually per car, from
+    /// `car_profiles.json`.
+    pub oem_gauge_shapes: Stencil,
+    /// Padding around the learned dials when the plate is drawn (px, 0–120).
+    pub oem_gauge_margin_px: f32,
+    /// The cowl's median luminance next to the dials, sampled by the calibration (linear 0..1;
+    /// 0 = not sampled). The plate's tone sits just under it.
+    pub oem_cowl_luma: f32,
+    /// Strength of the soft shadow pool behind the cluster in the wheel void (0..=100; Scrim v3:
+    /// 82 for frameless dashes; the host caps housed dashes at 50).
+    pub void_pool_pct: i32,
 
     // The ambient wash on the binnacle lip.
     /// Draw the ambient wash.
@@ -855,6 +868,10 @@ impl Default for AppConfig {
             oem_dash_corner_softness: 0.7,
             oem_dash_feather_px: 96.0,
             oem_dash_column_void_px: 220.0,
+            oem_gauge_shapes: Stencil::EMPTY,
+            oem_gauge_margin_px: crate::stencil::DEFAULT_MARGIN,
+            oem_cowl_luma: 0.0,
+            void_pool_pct: 82,
             ambient_glow_enabled: true,
             ambient_glow_intensity: 0.25,
             night_ambient_glow_enabled: false,
@@ -1108,6 +1125,14 @@ impl AppConfig {
         fix(&mut self.oem_dash_corner_softness, d.oem_dash_corner_softness, 0.0, 1.0);
         fix(&mut self.oem_dash_feather_px, d.oem_dash_feather_px, 8.0, 240.0);
         fix(&mut self.oem_dash_column_void_px, d.oem_dash_column_void_px, 0.0, 600.0);
+        fix(
+            &mut self.oem_gauge_margin_px,
+            d.oem_gauge_margin_px,
+            0.0,
+            crate::stencil::MARGIN_MAX,
+        );
+        fix(&mut self.oem_cowl_luma, d.oem_cowl_luma, 0.0, 1.0);
+        self.void_pool_pct = self.void_pool_pct.clamp(0, 100);
 
         // Camera. The patcher keeps each offset inside the game's own limits; here a value that is
         // not a number (or too large for an f32, which would save as null) takes its default.

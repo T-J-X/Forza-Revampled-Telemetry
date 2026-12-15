@@ -5,6 +5,7 @@
 //! (around the anchor, at user scale 1.0), so it moves and scales with the cluster height and
 //! scale, as `docs/design/SCRIM_FIT.md` §4 asks.
 use crate::config::{AppConfig, SafeZone, ScrimStyle, HEIGHT_OFFSET_MAX_PX};
+use crate::stencil::{Stencil, DEFAULT_MARGIN, MARGIN_MAX};
 
 /// Smallest and largest effective user scale of a kit cluster.
 pub const USER_SCALE_MIN: f32 = 0.70;
@@ -75,6 +76,23 @@ pub struct ScrimFit {
     pub void_top: f32,
     /// Softness of the void edge.
     pub void_feather: f32,
+    /// Scrim v3: the carbon plate's outline, the car's learned dials (or the default plate) with
+    /// the margin and the nudge applied, in 4K reference screen px. The plate stays on the factory
+    /// binnacle: it does not follow the cluster's anchor, height or scale.
+    pub stencil: Stencil,
+    /// True when `stencil` came from a calibration, false for the default plate.
+    pub learned: bool,
+    /// The cowl's luminance next to the dials (linear; 0 = not sampled).
+    pub cowl_luma: f32,
+    /// Core alpha of the wheel-void pool behind the cluster (0..=1; 0 in hood and chase).
+    pub pool: f32,
+    /// Where the cockpit cluster's local origin sits on the 4K reference screen (the anchor raised
+    /// by the height offset), and its user scale: the plate, fixed on the screen, is drawn in the
+    /// cluster's local space through these ([`ScrimFit::to_local`]), so it follows the cluster
+    /// wherever the OSD moves it.
+    pub cluster_origin: (f32, f32),
+    /// See [`ScrimFit::cluster_origin`].
+    pub cluster_scale: f32,
 }
 
 impl ScrimFit {
@@ -101,6 +119,22 @@ impl ScrimFit {
             ),
             FitView::Hood | FitView::Chase => 0.0,
         };
+        let cockpit = ViewPlacement::from_config(cfg, FitView::Cockpit);
+        let learned = !cfg.oem_gauge_shapes.is_empty();
+        let dials = if learned {
+            cfg.oem_gauge_shapes
+        } else {
+            Stencil::default_plate()
+        };
+        let margin = finite_clamp(cfg.oem_gauge_margin_px, DEFAULT_MARGIN, 0.0, MARGIN_MAX);
+        // The dome's nudge rows move and size the plate as well (about the plate's centre).
+        let stencil = dials.grown(margin).nudged(
+            (w, h),
+            (
+                cfg.oem_dash_offset_x.clamp(-600, 600) as f32,
+                cfg.oem_dash_binnacle_offset_y.clamp(-600, 600) as f32,
+            ),
+        );
         Self {
             opacity,
             style: cfg.oem_dash_style,
@@ -115,7 +149,26 @@ impl ScrimFit {
             void_half_width: void_w * 0.5,
             void_top: COLUMN_VOID_TOP_DY + pin,
             void_feather: COLUMN_VOID_FEATHER,
+            stencil,
+            learned,
+            cluster_origin: (
+                cockpit.anchor.0,
+                cockpit.anchor.1 - cockpit.height_offset_px * cockpit.scale,
+            ),
+            cluster_scale: cockpit.scale,
+            cowl_luma: finite_clamp(cfg.oem_cowl_luma, 0.0, 0.0, 1.0),
+            pool: match view {
+                FitView::Cockpit => (cfg.void_pool_pct.clamp(0, 100) as f32) / 100.0,
+                FitView::Hood | FitView::Chase => 0.0,
+            },
         }
+    }
+
+    /// A point on the 4K reference screen in the cockpit cluster's local units.
+    #[must_use]
+    pub fn to_local(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let s = self.cluster_scale.max(1e-3);
+        ((x - self.cluster_origin.0) / s, (y - self.cluster_origin.1) / s)
     }
 
     /// Whether anything would be drawn.
@@ -316,6 +369,53 @@ mod tests {
 
     fn cockpit() -> ScrimFit {
         ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit)
+    }
+
+    #[test]
+    fn the_plate_is_the_default_until_a_car_is_learned() {
+        let s = cockpit();
+        assert!(!s.learned);
+        let want = Stencil::default_plate().grown(DEFAULT_MARGIN);
+        assert_eq!(s.stencil, want);
+        assert!((s.pool - 0.82).abs() < 1e-6);
+        let hood = ScrimFit::from_config(&AppConfig::default(), FitView::Hood);
+        assert_eq!(hood.pool, 0.0);
+
+        let cfg = AppConfig {
+            oem_gauge_shapes: Stencil::from_shapes(&[crate::stencil::GaugeShape::Circle {
+                cx: 1800.0,
+                cy: 1490.0,
+                r: 80.0,
+            }]),
+            oem_gauge_margin_px: 10.0,
+            oem_dash_offset_x: 6,
+            ..AppConfig::default()
+        };
+        let s = ScrimFit::from_config(&cfg, FitView::Cockpit);
+        assert!(s.learned);
+        assert_eq!(
+            s.stencil.shapes(),
+            &[crate::stencil::GaugeShape::Circle {
+                cx: 1806.0,
+                cy: 1490.0,
+                r: 90.0
+            }]
+        );
+    }
+
+    #[test]
+    fn the_plate_stays_on_the_binnacle_when_the_cluster_moves() {
+        let mut cfg = AppConfig::default();
+        let before = ScrimFit::from_config(&cfg, FitView::Cockpit);
+        cfg.cockpit_height_offset_px = 120.0;
+        let after = ScrimFit::from_config(&cfg, FitView::Cockpit);
+        assert_eq!(before.stencil, after.stencil, "fixed on the screen");
+        let p = (1920.0, 1500.0);
+        let (a, b) = (before.to_local(p), after.to_local(p));
+        assert!(
+            (b.1 - a.1 - 120.0).abs() < 1e-3,
+            "in the cluster's space it moves down by the raise"
+        );
     }
 
     #[test]
