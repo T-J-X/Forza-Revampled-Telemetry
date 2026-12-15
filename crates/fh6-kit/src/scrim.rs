@@ -77,6 +77,8 @@ pub struct PlateLook {
     pub fade: f32,
     /// The machined edge's light at its brightest (linear).
     pub edge: f32,
+    /// Anodised Dzus: the colour the fasteners take (the dash's primary), or bare metal.
+    pub bolts: Option<Color>,
 }
 
 impl PlateLook {
@@ -85,21 +87,33 @@ impl PlateLook {
         dark: 0.45,
         fade: 0.40,
         edge: 0.08,
+        bolts: None,
     };
     /// Darker: 0.30 times the cowl, 30% carbon.
     pub const DARKER: Self = Self {
         dark: 0.30,
         fade: 0.30,
         edge: 0.06,
+        bolts: None,
     };
     /// Darkest: 0.20 times the cowl, 22% carbon.
     pub const DARKEST: Self = Self {
         dark: 0.20,
         fade: 0.22,
         edge: 0.045,
+        bolts: None,
     };
-    /// What the overlay draws.
-    pub const DEFAULT: Self = Self::DARKER;
+    /// What the overlay draws (TJX, 2026-12-15: "frosted darkest").
+    pub const DEFAULT: Self = Self::DARKEST;
+
+    /// The same look with the fasteners anodised in `colour`.
+    #[must_use]
+    pub fn anodised(self, colour: Color) -> Self {
+        Self {
+            bolts: Some(colour),
+            ..self
+        }
+    }
 
     /// The face's median (linear) for a cowl of `cowl_luma` (0 or less: [`DEFAULT_COWL`]).
     #[must_use]
@@ -283,7 +297,11 @@ fn draw_plate(
         p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE));
         if let (Some(dzus), Some(centres)) = (dzus, fastener_centres(pieces)) {
             let size = vec2(FASTENER, FASTENER);
-            let tint = Color::WHITE.fade(o);
+            // Anodising tints the metal (a multiply: it never brightens the capped fastener).
+            let tint = look
+                .bolts
+                .map_or(Color::WHITE, |c| Color::WHITE.lerp(c.with_alpha(1.0), 0.85))
+                .fade(o);
             for c in centres {
                 let r = Rect::from_center_size(c, size);
                 p.fill(&Shape::rect(r), ImagePaint::new(dzus, r).tint(tint));
@@ -477,6 +495,7 @@ mod tests {
     fn carbon() -> ScrimFit {
         let cfg = AppConfig {
             oem_dash_style: ScrimStyle::CarbonFrosted,
+            oem_dash_opaque_pct: 100,
             ..AppConfig::default()
         };
         ScrimFit::from_config(&cfg, FitView::Cockpit)
@@ -545,7 +564,11 @@ mod tests {
             Pool::Ellipse { alpha, .. } => (alpha - 0.5).abs() < 1e-5,
             Pool::RoundRect { .. } => false,
         }));
-        let dome = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
+        let dome = AppConfig {
+            oem_dash_style: ScrimStyle::Dome,
+            ..AppConfig::default()
+        };
+        let dome = ScrimFit::from_config(&dome, FitView::Cockpit);
         assert!(void_pool(&dome, &layout, 1.0).is_none());
     }
 

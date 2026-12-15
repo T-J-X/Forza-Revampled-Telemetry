@@ -1591,7 +1591,11 @@ mod tests {
 
     #[test]
     fn the_idle_dim_covers_the_cluster_its_glow_and_the_dome() {
-        let cfg = AppConfig::default();
+        let cfg = AppConfig {
+            oem_dash_style: fh6_core::ScrimStyle::Dome,
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
         // The envelope spans x -720..720 and y -320..240; glow reaches 96 further.
         let cluster = Rect::from_points(vec2(-816.0, -416.0), vec2(816.0, 336.0));

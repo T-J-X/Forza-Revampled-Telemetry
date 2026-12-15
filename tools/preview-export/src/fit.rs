@@ -75,6 +75,8 @@ struct Ctx<'a> {
     logo: &'a Logo,
     /// How dark and faded the carbon plate is drawn.
     look: scrim::PlateLook,
+    /// Anodise the plate's fasteners in the dash's primary colour.
+    anodise: bool,
 }
 
 impl Ctx<'_> {
@@ -130,7 +132,12 @@ impl Ctx<'_> {
         for _ in 0..2 {
             {
                 let mut p = self.kit.begin_frame(&layout);
-                scrim::draw_scrim_with(&mut p, &fit, self.look);
+                let look = if self.anodise {
+                    self.look.anodised(palette.primary)
+                } else {
+                    self.look
+                };
+                scrim::draw_scrim_with(&mut p, &fit, look);
                 scrim::draw_wash(&mut p, &fit, wash);
                 if let Some(c) = built.as_ref() {
                     c.draw(&mut p, &layout);
@@ -183,6 +190,7 @@ pub fn scrims(gpu: &GpuContext, kit: &mut Kit, tokens: &Tokens, assets: Option<&
         assets,
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
+        anodise: false,
     };
     for pct in OPACITIES {
         let img = ctx.frame(&config(pct, 0.0, 1.0), None, 0)?;
@@ -268,6 +276,7 @@ pub fn run(
         assets,
         logo,
         look: scrim::PlateLook::DEFAULT,
+        anodise: false,
     };
     let mut cards = String::new();
     for (name, theme, scale) in CLUSTERS {
@@ -314,8 +323,8 @@ pub fn run(
     Ok(())
 }
 
-/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): both finishes in the
-/// three dark faded looks, the default look under two clusters
+/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the default (frosted,
+/// darkest, 73%) alone and at 100%, under two clusters, with bare and anodised fasteners
 /// → `Scrim/plate/<name>.png` (4K) and a 1:1 crop of the binnacle.
 pub fn plates_over(
     gpu: &GpuContext,
@@ -337,6 +346,7 @@ pub fn plates_over(
         assets,
         logo: &no_logo,
         look: scrim::PlateLook::DEFAULT,
+        anodise: false,
     };
     let plate = |style, pool, margin| AppConfig {
         oem_dash_style: style,
@@ -345,46 +355,45 @@ pub fn plates_over(
         ..config(100, 0.0, 1.0)
     };
     use scrim::PlateLook;
-    let looks = [
-        ("dark", PlateLook::DARK),
-        ("darker", PlateLook::DARKER),
-        ("darkest", PlateLook::DARKEST),
+    // TJX, 2026-12-15: "frosted darkest 73%", the bolts anodised per dash, seen zoomed out with
+    // the dash in the steering-wheel delete.
+    let frosted = |pct| AppConfig {
+        oem_dash_opaque_pct: pct,
+        ..plate(ScrimStyle::CarbonFrosted, 82, 24.0)
+    };
+    let darkest = PlateLook::DARKEST;
+    let variants: Vec<(&str, AppConfig, Option<ClusterTheme>, PlateLook, bool)> = vec![
+        ("00_stock", config(0, 0.0, 1.0), None, darkest, false),
+        ("01_frosted_darkest_73", frosted(73), None, darkest, false),
+        ("02_frosted_darkest_100", frosted(100), None, darkest, false),
+        (
+            "03_frosted_darkest_73_LiquidGlass",
+            frosted(73),
+            Some(ClusterTheme::LiquidGlass),
+            darkest,
+            false,
+        ),
+        (
+            "04_frosted_darkest_73_LiquidGlass_anodised",
+            frosted(73),
+            Some(ClusterTheme::LiquidGlass),
+            darkest,
+            true,
+        ),
+        (
+            "05_frosted_darkest_73_PorscheAnalog_anodised",
+            frosted(73),
+            Some(ClusterTheme::PorscheAnalog),
+            darkest,
+            true,
+        ),
     ];
-    let mut variants: Vec<(String, AppConfig, Option<ClusterTheme>, PlateLook)> =
-        vec![("00_stock".to_string(), config(0, 0.0, 1.0), None, PlateLook::DEFAULT)];
-    for (i, (name, look)) in looks.iter().enumerate() {
-        for (j, (style, finish)) in [
-            (ScrimStyle::CarbonGloss, "gloss"),
-            (ScrimStyle::CarbonFrosted, "frosted"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            variants.push((
-                format!("{}{}_{finish}_{name}", i + 1, ["a", "b"][j]),
-                plate(style, 82, 24.0),
-                None,
-                *look,
-            ));
-        }
-    }
-    variants.push((
-        "4_gloss_darker_LiquidGlass".to_string(),
-        plate(ScrimStyle::CarbonGloss, 82, 24.0),
-        Some(ClusterTheme::LiquidGlass),
-        PlateLook::DARKER,
-    ));
-    variants.push((
-        "5_frosted_darker_PorscheAnalog".to_string(),
-        plate(ScrimStyle::CarbonFrosted, 82, 24.0),
-        Some(ClusterTheme::PorscheAnalog),
-        PlateLook::DARKER,
-    ));
     let dir = out.join("Scrim/plate");
     fs::create_dir_all(&dir)?;
     let mut written = Vec::new();
-    for (name, cfg, cluster, look) in variants {
+    for (name, cfg, cluster, look, anodise) in variants {
         ctx.look = look;
+        ctx.anodise = anodise;
         let img = ctx.frame(&cfg, cluster, 30)?;
         let shown = super::osd::over_image(&img, &bg);
         let full = dir.join(format!("{name}.png"));

@@ -367,8 +367,22 @@ pub fn clamp_anchor(
 mod tests {
     use super::*;
 
+    /// The dome at full strength (the dome's own spec; the default is the carbon plate).
     fn cockpit() -> ScrimFit {
-        ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit)
+        let cfg = AppConfig {
+            oem_dash_style: crate::config::ScrimStyle::Dome,
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        ScrimFit::from_config(&cfg, FitView::Cockpit)
+    }
+
+    #[test]
+    fn the_default_is_the_frosted_plate() {
+        // TJX, 2026-12-15: "frosted darkest".
+        let s = ScrimFit::from_config(&AppConfig::default(), FitView::Cockpit);
+        assert_eq!(s.style, crate::config::ScrimStyle::CarbonFrosted);
+        assert_eq!(s.opacity, 1.0);
     }
 
     #[test]

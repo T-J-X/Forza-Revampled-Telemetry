@@ -858,8 +858,10 @@ impl Default for AppConfig {
             chase_hud_style: None,
             resync_camera_index: 3,
             resync_hold_ms: 1000,
+            // TJX, 2026-12-15: "frosted darkest" (the carbon plate, not the dome); full strength
+            // until the 73% he named is confirmed (at 73% the factory dials show through).
             oem_dash_opaque_pct: 100,
-            oem_dash_style: ScrimStyle::Dome,
+            oem_dash_style: ScrimStyle::CarbonFrosted,
             oem_dash_binnacle_offset_y: 0,
             oem_dash_width_scale: 1.0,
             oem_dash_offset_x: 0,
