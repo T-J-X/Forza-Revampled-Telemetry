@@ -33,6 +33,17 @@ Numerals `fluid` (Exo 2); labels `text`. `primary` tints the fresnel kicker and 
 - Do keep fluid behind and below glyphs; cap pool luminance inside the gear box at 45%.
 - Don't let near-white exceed 15% of lit pixels (thin streaks, not chrome slabs).
 
+## FaradayMandala (Abstract, as built; re-panel on f58ac408, G36)
+The family member that does not use the KineticLiquidMetal layout grammar above; its own grammar and its departures from this spec are in `crates/fh6-clusters/src/clusters/faraday_mandala/RESEARCH.md` §6.
+
+| Zone | Element | Geometry |
+|---|---|---|
+| Z1 | 11 smoked shift lamps on a brushed crown | crown R 298 over the dish, 11.2° apart, Ø27 |
+| Z1 | gear in the dish's still zone | (0, 0), Saira Condensed 700 cap 116, still zone R 94 easing to 124 (departure 12: not the family's `fluid` 800) |
+| Z3 | lamp band: an etched opal diffuser | R 222..238, 270° from 7:30 clockwise; the whole ring takes the shift colour from the shift rpm (departure 13: not a glow under the redline end only) |
+| Z4 | liquid metal dish, Faraday standing waves | R 203 in a chrome lip to R 216; strobed at the crest; flat black mirror on the limiter (departure 26) |
+| Z2 | speed and rpm | in two piano-black pods joined to the dish by brushed necks, x ±440 |
+
 ## Phase 6 assets
 Liquid-metal and ferrofluid flipbooks (64 frames, 1024² cells) with matching flow and normal maps, Chladni plates, studio environment LUT, curl-noise textures.
 

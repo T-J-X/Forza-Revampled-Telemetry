@@ -94,7 +94,9 @@ pub const LAMP_R: f32 = 13.5;
 /// dome caught the studio as a broad rim and read as a ball bearing (v17g panel, D4 and T3).
 /// v18b: 3.2, enough curvature at the edge for the key to lay a thin rim catchlight (Tools · Asset
 /// check, v18 Check 2: the 2.4 lens lost v17's rim and read as a grey disc).
-const LAMP_H: f32 = 3.2;
+/// v19 plate: 1.2, a flat smoked face (re-panel on f58ac408, G14: the 3.2 dome read as a ball
+/// bearing): the polished collar round it carries the rim catch, the face stays near black.
+const LAMP_H: f32 = 1.2;
 const LAMP_COLLAR: f32 = 1.6;
 /// The lip's chamfer: polished chrome just rough enough that the overhead strip spreads into a
 /// soft catch line under the clip point instead of a 1.0 hairline (closing panel v15, finding 47).
@@ -125,11 +127,20 @@ const BEZEL_ROUGH: f32 = 0.2;
 /// studio over the whole dome (#333333, v17g panel T3).
 /// v18b: 0.25, so the lip strip and its mirror merge into one soft highlight instead of crossing
 /// as an X on every lens (Tools · Asset check, v18 Check 2).
-const LENS_COAT_ROUGH: f32 = 0.25;
+/// v19 plate: 0.4 on the flat face, so no light lies on it as a point or a bar (G14).
+const LENS_COAT_ROUGH: f32 = 0.4;
 /// The windows' cover glass: piano black under a near-mirror coat, so the overhead strip lies on
 /// it as one soft reflection band and the window reads as glass (v16d panel: at 0.45 the window
 /// was an even grey that the cluster had to paint black).
-const WINDOW_ROUGH: f32 = 0.12;
+/// v19 plate: 0.05, so the strip lies on the glass as one narrow band and the rest of the window
+/// mirrors the black studio (re-panel on f58ac408, G15: at 0.12 the strip spread over the whole
+/// window, #404040, which the cluster painted black).
+const WINDOW_ROUGH: f32 = 0.05;
+/// v19 plate: the cover glass is anti-reflection coated, as a production display's is: Blender's
+/// specular level 0.06 (F0 about 0.5%, an eighth of bare glass) and no clear coat, so the strips
+/// lie on it as a soft sheen and do not wash the digits (v20a render: bare piano black mirrored
+/// the strip near white across the MPH unit).
+const WINDOW_SPEC: f32 = 0.06;
 /// The necks joining the pods to the dish: centre |x|, width, height, corner radius.
 pub const NECK: [f32; 4] = [275.0, 100.0, 90.0, 8.0];
 /// The necks' brushed finish: a lower roughness and a full grain, so the grain reads as streaks
@@ -144,6 +155,9 @@ const POD_BEVEL: f32 = 1.6;
 /// The joint where each neck meets the channel's outer wall: a dark gap this wide (px), so the
 /// neck reads as a part seated against the dish, not a bar painted under it (closing panel v14f).
 const NECK_JOINT_W: f32 = 3.0;
+/// Segments of the joint's arcs: it follows the channel's curved wall across the neck's height
+/// (re-panel on f58ac408, G18: the straight joint left a wedge of up to 5 px against the wall).
+const JOINT_SEGS: usize = 16;
 /// The joint's near-black, matte.
 const JOINT: [f32; 3] = [0.006, 0.006, 0.007];
 
@@ -151,34 +165,40 @@ const JOINT: [f32; 3] = [0.006, 0.006, 0.007];
 /// out the large swirls and folds of the retired frost of 2026-11-29 (seed 73211).
 const OPAL_ETCH: Recipe = Recipe {
     name: "faraday_mandala_opal_patch",
-    prompt: "extreme macro photograph of acid etched satin glass, a fine uniform matte micro grain of \
-             tiny etched pits, a completely flat glass surface filling the whole frame, top-down, \
-             even soft diffuse light, seamless tileable texture, physically based material scan, \
-             neutral grey",
+    prompt: "macro photograph of sandblasted etched opal glass, milky translucent glass with a visible \
+             granular frosting of fine and medium pits and soft speckle, a flat glass surface \
+             filling the whole frame, top-down, even soft diffuse light, seamless tileable texture, \
+             physically based material scan, neutral white grey",
     negative: "folds, waves, swirls, ripples, wrinkles, cloth, fabric, silk, veins, marble, clouds, \
                smoke, scratches, cracks, bubbles, edges, corners, reflections, specular highlights, \
                colour tint, dust, fingerprints, leather pores, metal, wood, stone, gradient, grid, \
                cross-hatch, hatching, lines, stripes, tiles, mesh, weave, repeating pattern",
-    seed: 73_419,
+    seed: 73_527,
 };
 /// Size of the macro (master and the one Blender reads).
 const TEXTURE_SIZE: usize = 4096;
 /// One standard deviation of the neutral macro round its mid-grey mean (sRGB-encoded units).
-const TEXTURE_SPREAD: f32 = 0.08;
+/// v19 plate: 0.05 (from 0.08): the grainier v19 macro needs less lift, so its grain is the
+/// source's, not amplified noise (re-panel on f58ac408, G17).
+const TEXTURE_SPREAD: f32 = 0.05;
 /// The window (radius, texture px) over which the macro's mean and spread are evened out: about
 /// the diffuser's width at the mapping below, so nothing coarser than the ring reaches it.
 const TEXTURE_WINDOW: usize = 40;
 /// Version of the normalisation; it is part of the neutral file's name.
-const TEXTURE_NORMALISE: &[u8] = b"faraday_mandala neutral opal etch v2 (patch, local spread)";
+const TEXTURE_NORMALISE: &[u8] = b"faraday_mandala neutral opal etch v3 (patch, local spread)";
 /// One texture tile in local px, and where the dish's centre sits in it (u = v): the ring
 /// (R ≤ [`BAND`].1) stays inside one quadrant, clear of the patch's centre lines (8%) and of
 /// its edges (4%), so it neither repeats nor meets an upscaler edge.
-const OPAL_TILE: f32 = 1600.0;
+/// v19 plate: 2400 (from 1600), so a pit spans about 2 local px and the frosting reads as grain at
+/// 1:1, not grit (G17).
+const OPAL_TILE: f32 = 2400.0;
 const OPAL_AT: f32 = 0.25;
 /// What one deviation of the neutral macro does to the diffuser: roughness, colour (relative)
 /// and the bump's strength and distance (local px).
-const OPAL_ROUGH_SD: f32 = 0.25;
-const OPAL_COLOR_SD: f32 = 1.0;
+/// v19 plate: 0.12 and 0.35 (from 0.25 and 1.0): at 1.0 the colour swung by its whole value per
+/// deviation and the etch read as coarse grit (G17).
+const OPAL_ROUGH_SD: f32 = 0.12;
+const OPAL_COLOR_SD: f32 = 0.35;
 const OPAL_BUMP: (f32, f32) = (1.0, 0.8);
 
 /// bpy added to the hero script before it builds the scene: the textured opal, which the hero
@@ -251,8 +271,13 @@ const HERO_ANCHOR: &str = "sc = reset()\nfor d in P['materials']:";
 /// static cap) and the smoked lenses (near black, as the board's unlit #16181C).
 /// v18: lighter (from 0.026) with more subsurface, so the diffuser reads as milky glass at full
 /// frame (v17g panel, D6 and T-L27); the cluster's channel smoke keeps the band's head over it.
-const OPAL: [f32; 3] = [0.034, 0.0335, 0.033];
-const OPAL_SSS: f32 = 0.6;
+/// v19 plate: milky in the plate, not in code (re-panel on f58ac408, G13 and G33: the v18 opal
+/// measured #414141 with no chroma once the cluster's smoke and painted milk were on it). A
+/// lighter, cool white body with deep subsurface and a glossy coat, so the ring reads as milk
+/// glass with a sheen along its crown; the cluster smokes it less and paints no milk.
+const OPAL: [f32; 3] = [0.055, 0.060, 0.072];
+const OPAL_SSS: f32 = 0.9;
+const OPAL_COAT: (f32, f32) = (0.6, 0.18);
 const SMOKED: [f32; 3] = [0.008, 0.008, 0.009];
 const _: () = assert!(0.2126 * SMOKED[0] + 0.7152 * SMOKED[1] + 0.0722 * SMOKED[2] < 0.01);
 /// The rig's power over the plate: the static hardware stays dark under the live light.
@@ -261,7 +286,10 @@ const PLATE_LIGHT: f32 = 0.35;
 /// frame's span, and power before [`PLATE_LIGHT`].
 /// v18: power 0.022 (from 0.03): the lip's upper-left catch line stood at p95 0.238 in every state,
 /// over the static cap (v17g panel, D1 and S7).
-const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.022);
+/// v19 plate: 0.016, since the catch line still measured p95 0.248 over 1175 px in the cluster's
+/// static check (re-panel on f58ac408, G1). The windows keep their own strips at 0.017, under the cap with both swing bands on a window.
+const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.016);
+const WINDOW_STRIP_POWER: f32 = 0.017;
 
 /// A low, broad softbox across the grain of the spun parts (closing panel, 2026-12-08: the spun
 /// channel and lip top read as one even grey): azimuth from the key, elevation (degrees), size
@@ -269,6 +297,13 @@ const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.022);
 /// v17: smaller and stronger, so the spun grain shows one bright cross-grain streak (v16d panel, M3).
 const GRAIN_SOFT: (f32, f32, f32, f32) = (70.0, 22.0, 0.25, 1.2);
 const PLATE_HDRI: f32 = 0.03;
+/// v19 plate: the hero rig's overhead sky moved off the camera's mirror direction: elevation
+/// (degrees) and size (share of the span). At 76° and 1.6 spans every flat gloss face (the windows'
+/// cover glass, the lenses' faces) mirrored it as an even grey, the #404040 windows and grey lens
+/// discs the cluster had to paint black (re-panel on f58ac408, G14 and G15). At 56° and 0.8 spans
+/// it reaches no closer than about 23° to the mirror direction: the glass mirrors black and only
+/// the rough metals take it.
+const PLATE_SKY: (f32, f32) = (56.0, 0.8);
 /// The brightness limit the build checks the runtime files against: the 95th percentile of
 /// relative luminance over the covered pixels (static parts stay under the 20% burn-in cap).
 const LIMIT_P95: f32 = 0.2;
@@ -337,7 +372,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
         let az = key_azimuth(&scene, i);
         rows.push(format!(
-            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a spun gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with smoked windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its studio HDRI at {PLATE_HDRI}, an overhead strip and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
+            "| `{name}` | the dish hardware: chrome lip R {METAL_R}..{lip}, spun gunmetal lamp channel, frosted opal diffuser R {b0}..{b1}, 11 unlit smoked PMMA lenses in black chrome collars on a spun gunmetal crown (R {CROWN_R}), two brushed gunmetal pods with anti-reflection black glass windows in polished gunmetal bezels, joined by brushed necks with dark joints; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (faraday_mandala::hardware_scene, Cycles {SAMPLES} samples, ortho at {MASTER_SCALE} px per 4K px over x {fx0}..{fx1}, y {fy0}..{fy1}, box-filtered to 1:1 by `img::box_down`; hero rig with its sky moved off the mirror direction, its studio HDRI at {PLATE_HDRI}, an overhead lip strip, two fixed window strips and a low grain softbox, at {PLATE_LIGHT} power) seed=0; luminance p95 {p95:.3} | MIT (asset-forge) | drawn at full strength under the live metal, the lit band, the lit lamps and the readouts; the cluster shows the azimuth nearest the virtual light. Master `{HARDWARE_MASTERS}/{master}` (16-bit) |",
             lip = METAL_R + LIP_W,
             b0 = BAND.0,
             b1 = BAND.1,
@@ -408,6 +443,25 @@ fn crown_outline() -> Outline {
     Outline { points }
 }
 
+/// The joint between a neck and the channel's outer wall, on side `sx`: an annular sector from the
+/// wall (R [`CHANNEL`].1) out by [`NECK_JOINT_W`], across the neck's height, so it follows the
+/// curved wall with no wedge.
+fn joint_outline(sx: f32) -> Outline {
+    let (r0, r1) = (CHANNEL.1, CHANNEL.1 + NECK_JOINT_W);
+    // Each arc spans the neck's height at its own radius, so the joint ends flush with the neck.
+    let half = |r: f32| (NECK[2] * 0.5 / r).asin();
+    let base = if sx < 0.0 { std::f32::consts::PI } else { 0.0 };
+    let at = |r: f32, a: f32| [r * a.cos(), r * a.sin()];
+    let arc = |r: f32, from: f32, to: f32| -> Vec<[f32; 2]> {
+        (0..=JOINT_SEGS)
+            .map(|i| at(r, base + from + (to - from) * i as f32 / JOINT_SEGS as f32))
+            .collect()
+    };
+    let mut points = arc(r1, -half(r1), half(r1));
+    points.extend(arc(r0, half(r0), -half(r0)));
+    Outline { points }
+}
+
 /// The diffuser: a rough, milky dielectric with subsurface depth under a satin coat (etched
 /// opal glass, opaque enough that the plate keeps full coverage), its grain from the neutral
 /// ComfyUI macro `texture` ([`BPY_MATERIALS`]).
@@ -416,8 +470,8 @@ fn opal(texture: &Path) -> Mat {
         .color(OPAL)
         .rough(0.62)
         .set("sss", OPAL_SSS)
-        .set("coat", 0.3)
-        .set("coat_rough", 0.28)
+        .set("coat", OPAL_COAT.0)
+        .set("coat_rough", OPAL_COAT.1)
         .set("texture", texture.to_string_lossy().to_string())
         .set("tile_px", OPAL_TILE)
         .set("at", OPAL_AT)
@@ -428,13 +482,15 @@ fn opal(texture: &Path) -> Mat {
         .set("bump_px", OPAL_BUMP.1)
 }
 
-/// The pods' windows: piano black under an etched anti-glare coat, as a production cluster's
-/// cover glass is, so the studio lights spread into a soft sheen instead of a hard streak across
-/// the digits the cluster draws on it (v14 render: a mirror streak crossed the rpm).
+/// The pods' windows: black glass with an anti-reflection coat and no clear coat ([`WINDOW_ROUGH`],
+/// [`WINDOW_SPEC`]), as a production cluster's cover glass is: the strips lie on it as one soft
+/// band, faint enough that the digits the cluster draws over it stay clear (v19 plate; the v14
+/// etched anti-glare coat and the v16 near-mirror coat this replaces are in the constants' notes).
 fn window_glass() -> Mat {
     mat::piano_black()
         .rough(WINDOW_ROUGH)
-        .set("coat_rough", WINDOW_ROUGH)
+        .set("coat", 0.0)
+        .set("spec", WINDOW_SPEC)
         .named("fm_window")
 }
 
@@ -511,14 +567,7 @@ fn hardware_scene(texture: &Path) -> Scene {
         ));
         s.add(Part::extrude(
             &format!("neck_joint_{side}"),
-            Outline::rrect(
-                sx * (CHANNEL.1 + NECK_JOINT_W * 0.5),
-                0.0,
-                NECK_JOINT_W,
-                NECK[2],
-                NECK_JOINT_W * 0.5,
-                4,
-            ),
+            joint_outline(sx),
             NECK_T,
             0.2,
             0.0,
@@ -591,6 +640,10 @@ fn plate_rig() -> Rig {
     let centre = [(FRAME[0] + FRAME[2]) * 0.5, (FRAME[1] + FRAME[3]) * 0.5];
     let mut rig = Rig::hero(span, SWING[0]).at(centre[0], centre[1], 0.0);
     rig.hdri = PLATE_HDRI;
+    for l in rig.lights.iter_mut().filter(|l| l.name == "sky") {
+        l.el = PLATE_SKY.0;
+        l.size = [span * PLATE_SKY.1; 2];
+    }
     let (g_az, g_el, g_size, g_power) = GRAIN_SOFT;
     rig.lights.push(Light::soft(
         "grain_soft",
@@ -610,18 +663,18 @@ fn plate_rig() -> Rig {
         span * wid,
         power,
     ));
-    // The strip's mirror image across the vertical axis (180° − its azimuth), so the right window
-    // carries the same glass sweep as the left (v17g panel, T1: the right window was an even
-    // #282829).
-    rig.lights.push(Light::strip(
-        "window_strip",
-        180.0 - (SWING[0] + 10.0),
-        el,
-        span * 2.0,
-        span * len,
-        span * wid,
-        power,
-    ));
+    // The windows' own strips, one over each window: the left one where the lip strip rests and
+    // its mirror image across the vertical axis (180° − its azimuth) for the right (v17g panel,
+    // T1: the right window was an even #282829). v19 plate: fixed, so the swing passes keep the
+    // glass sweep on both windows (re-panel on f58ac408, G16: a swing plate's window was flat,
+    // spread 0.002, once the strip had turned away from it).
+    for (name, az) in [
+        ("window_strip_l", SWING[0] + 10.0),
+        ("window_strip", 180.0 - (SWING[0] + 10.0)),
+    ] {
+        rig.lights
+            .push(Light::strip(name, az, el, span * 2.0, span * len, span * wid, WINDOW_STRIP_POWER).fixed());
+    }
     rig.power(PLATE_LIGHT)
 }
 
@@ -815,6 +868,24 @@ mod tests {
         assert!(text.contains("fm_lamp_lens") && text.contains("fm_opal") && text.contains("fm_window"));
         assert!(!text.contains("leather"), "the diffuser is no longer leather");
         assert!(text.contains("lip_strip") && text.contains("grain_soft"));
+        // Both windows keep their own strip in every swing pass (G16).
+        for name in ["window_strip_l", "window_strip"] {
+            let az: Vec<f32> = s
+                .rigs()
+                .iter()
+                .filter_map(|r| r.lights.iter().find(|l| l.name == name).map(|l| l.az))
+                .collect();
+            assert_eq!(az.len(), SWING.len(), "{name}");
+            assert!(az.iter().all(|&a| (a - az[0]).abs() < 1e-4), "{name} turned: {az:?}");
+        }
+        // The neck joints follow the channel's wall: every point between R 240 and 243.
+        for sx in [-1.0_f32, 1.0] {
+            for [x, y] in joint_outline(sx).points {
+                let r = x.hypot(y);
+                assert!(r > CHANNEL.1 - 1e-3 && r < CHANNEL.1 + NECK_JOINT_W + 1e-3, "r {r}");
+                assert!(x * sx > 0.0 && y.abs() <= NECK[2] * 0.5 + 1e-3);
+            }
+        }
         assert!(
             text.contains("fm_opal_frost") && text.contains("grain.png"),
             "the opal takes the ComfyUI grain"

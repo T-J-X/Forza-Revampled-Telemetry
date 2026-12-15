@@ -16,10 +16,10 @@
 //! | Zone | Shape | Centre | Size | Holds |
 //! |---|---|---|---|---|
 //! | Shift lamps | 11 caps Ø27, lit Ø22 | crown R 298, 11.2° apart over the dish | Ø27 | rank 1: fill outside-in, strobe on the limiter |
-//! | Gear | text | (0, 0), in the dish's still zone (R 90, easing out to 120) | cap 116 | rank 1: the gear (Saira Condensed 700) |
-//! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 24) right-aligned in the window and the digits to its left |
+//! | Gear | text | (0, 0), in the dish's still zone (R 94, easing out to 124) | cap 116 | rank 1: the gear (Saira Condensed 700) |
+//! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 26) right-aligned in the window and the digits to its left |
 //! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (the shift colour from the shift point); it steps down while the lamps fill and again from the shift point |
-//! | Rpm | text | left pod window, right edge x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 60 rpm hysteresis |
+//! | Rpm | text | left pod window, right edge x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis |
 //! | Scale | text | R 264 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, still round the gear |
 //! | Response | text | left pod window, bottom line | cap 22 | rank 5: "RPM", then the surface's response frequency and the cylinder count when the count is known |
@@ -28,18 +28,18 @@
 //! Signature moments:
 //! - **Limiter:** from the shift rpm the lamp band holds the steady `shift` colour, so every
 //!   contour the metal mirrors turns that colour too: the optics carry the cue into the figure.
-//!   On the limiter the six waves' phases drift apart at most 0.6 rad/s (half under reduced
-//!   flash) and the lattice melts into spatiotemporal chaos, as a Faraday surface does far above
-//!   its threshold; the mean slope, and so the light, stays put, so nothing flashes. Only the lamp
-//!   row strobes (`common::ShiftLights`, on its own clock).
-//! - **Gear change:** the new wavelength regrows from the rim inwards, as the meniscus at a wall
+//!   On the limiter the cut stops the forcing: the waves decay over a quarter second and the
+//!   metal lies flat, a black mirror with only its meniscus lit, held through the limiter's bounce
+//!   (v20, RL4: the limiter's still differs from the shift's). Only the lamp row strobes
+//!   (`common::ShiftLights`, on its own clock).
+//! - **Gear change:** the new wavelength regrows inwards from about half the metal's radius, as the meniscus at a wall
 //!   sends the first waves (G2), and the strobe slips half a response period as the clutch bites,
 //!   so the surface stands again as its own negative (G1): hexagons turn into their honeycomb.
 //!
 //! The waves are drawn as a stroboscope shows them, at the crest, never at their own 13 to
-//! 150 Hz: on screen only the wavelength, the height and the phases move. Telemetry: rpm, idle,
-//! max and shift rpm, the packet's cylinder count (`NumCylinders`, else the OSD setting
-//! `FaradayMandalaCylinders`, else 4), throttle, gear, speed, lateral G (the key light's azimuth)
+//! 150 Hz: on screen only the wavelength and the height move. Telemetry: rpm, idle,
+//! max and shift rpm, the cylinder count (the OSD setting `FaradayMandalaCylinders`, else the
+//! packet's `NumCylinders`, else 4), throttle, gear, speed, lateral G (the key light's azimuth)
 //! and longitudinal G (a slow lean of the metal's mirror on `fluidSlosh`).
 mod hardware;
 mod physics;
@@ -108,7 +108,9 @@ const COCKPIT: Geom = Geom {
     lamp_r: 11.0,
     gear: Vec2 { x: 0.0, y: 0.0 },
     gear_cap: 116.0,
-    still_r: 90.0,
+    // v20: 94 (from 90), so the "10" entering at 1.12 with its slide stays inside the veil's black
+    // core (re-panel on f58ac408, G23).
+    still_r: 94.0,
     still_w: 30.0,
     speed: Vec2 { x: 595.0, y: -6.0 },
     speed_cap: 60.0,
@@ -161,21 +163,40 @@ const RING_SOFT_DEG: f32 = 1.0;
 /// v17: 0.04 (from 0.08): the unlit stretch still closes a contour faintly, but the lit arc now
 /// leads, so a cell reads as a crescent lit from the rpm side, not a closed outline (D16).
 const RING_BASE: f32 = 0.04;
-/// The key light stands high over the dish, so its glints land on wave flanks tilted
-/// (90° − elevation) / 2 = 12° towards it: the sparkle of liquid metal on the steepest waves only,
-/// swinging with lateral G. Any higher and its GGX tail lights the flat metal grey (seen at 72°:
-/// a grey centre while the waves regrow). At `KEY_SHARE` of the tokens' key the silver of the
-/// waves stays under the gear (rank 4 under rank 1).
-const KEY_ELEVATION_DEG: f32 = 66.0;
-/// v18e: 0 (from 0.05). With the key cut in the squares and hexagon bands, the twelve-fold mix of
-/// the pulls (frames 20 to 59) still put a glint at 1.0 on every cell, the bolt-head matrix of
-/// the v16d and v17g panels (D16, V-5). The metal is lit by the ring and the studio only, as the
-/// hexagon band already was. The band cuts below are kept as the record of each band's step.
-const KEY_SHARE: f32 = 0.0;
-/// The metal's GGX roughness: under mercury's 0.03, so the key's lobe tail over flat metal (12°
-/// off its peak at 66°) falls about four times, and the flat metal between the contours stays
-/// black while the key is armed; the glints narrow to the wave crests.
-const METAL_ROUGHNESS: f32 = 0.015;
+/// v20: the key is a broad softbox low over the dish (re-panel on f58ac408, G11 and G12: with the
+/// key off the metal showed only the ring's outlines and read as hex-nut cells, not liquid metal).
+/// At 42° its lobe peaks on flanks tilted 24° towards it, past the waves' 12°, so each wave is
+/// shaded across its key-facing flank, brightest on the steepest slope and swinging with lateral
+/// G, while the flat metal stays a near-black mirror (about a ninth of a facing flank) and the
+/// far flanks black: every cell is modelled from one side, as liquid relief, not lit as a dome.
+/// The narrow v14–v18 key laid a sharp glint on every crest (the bolt-head matrix of D16 and
+/// V-5); this one shades, it does not glint (a 0.2 lobe at 45° lifted flat metal to #3c, so
+/// every cell read as a grey dome, v20a render).
+const KEY_ELEVATION_DEG: f32 = 42.0;
+/// The key's share of the tokens' key irradiance: a facing flank at full tilt stands near 0.2
+/// linear (0.09 gave 0.11, and the cells still read as bolt heads in v20c), under the gear
+/// (rank 4 under rank 1: the gear's glance contrast stays 7:1 or more in every state, v20d).
+const KEY_SHARE: f32 = 0.16;
+/// The metal's GGX roughness for the key: a softbox's lobe on mercury (the ring and the studio are
+/// mirrored, not filtered by it).
+const METAL_ROUGHNESS: f32 = 0.14;
+/// The meniscus: mercury's edge curves down to the lip's wall, so on the key's side that rim
+/// faces the key and mirrors it as a soft crescent, there at idle too and swinging with lateral G
+/// (G11, the family's G-driven specular; the director's F1). Its profile across the rim (rings
+/// `MENISCUS_W` px wide at their inset from the metal's edge, with their share of the light), its
+/// half arc (degrees) and its light at the core: under the static cap, since it rests in one place
+/// while the car is parked.
+const MENISCUS: [(f32, f32); 6] = [
+    (1.5, 0.75),
+    (3.5, 1.0),
+    (5.5, 0.72),
+    (7.5, 0.45),
+    (9.5, 0.25),
+    (11.5, 0.1),
+];
+const MENISCUS_W: f32 = 2.2;
+const MENISCUS_HALF_DEG: f32 = 38.0;
+const MENISCUS_LUMA: f32 = 0.17;
 /// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
 /// to these shares, so neither the band nor a glint outshines the strobing lamps.
 const SHIFT_KEY: f32 = 0.15;
@@ -190,11 +211,10 @@ const BUILD_BAND: f32 = 0.7;
 /// The black over the whole opal channel before the lit arc is added: the v17 opal (base 0.026,
 /// so its etch can be named) lifted the unlit channel to 0.036 at the glance, which took the
 /// band's head to 2.3:1 over it.
-const CHANNEL_SMOKE: f32 = 0.45;
-/// v19: the opal's milk (gate round 1, V-2: at 0.6 smoke the channel read as a dark smoked
-/// track). Light the diffuser carries in itself: a neutral glow across the channel, brightest on its
-/// middle line and gone at both walls, added after the smoke (luminance at the middle line).
-const MILK_LUMA: f32 = 0.045;
+/// v20: 0.25 (from 0.45) and no painted milk: the v19 plate renders the opal milky itself, a
+/// lighter cool-white body with deep subsurface and a glossy coat (re-panel on f58ac408, G13 and
+/// G33: the opal was changed in code only, smoke over a grey plate plus painted light).
+const CHANNEL_SMOKE: f32 = 0.25;
 /// v19: lit light scattered ahead of the band's head inside the opal: how far (degrees) and how
 /// strong at the head (a share of the band's light), falling to nothing.
 const SCATTER_DEG: f32 = 9.0;
@@ -220,31 +240,13 @@ const RPM_UNDER_LAMPS: f32 = 0.68;
 /// The lit lens's surface glint: its distance from the lens's centre and its radius as shares
 /// of the lens's radius, and its light as a share of the ink, added over the lit lens.
 const LAMP_GLINT: (f32, f32, f32) = (0.45, 0.22, 0.35);
-/// The unlit lens's glint, as a share of the ink: a pinpoint, under the static cap (0.22 put two
-/// 4 px glints at p95 0.207 in the v18b static check).
-const UNLIT_GLINT: f32 = 0.18;
-/// The smoked lens: the darkened interior's radius as a share of the lens's (the polished collar
-/// round it stays the plate's), and the opacity of black over the plate's lens.
-const LENS_SMOKE: (f32, f32) = (0.86, 0.85);
 /// The lit lens's light spills onto the crown round it: the light's radius as a share of the
 /// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
 const LAMP_SPILL: f32 = 1.6;
-/// In the square band the key's glints land on the squares' flat facets and read as a matrix of
-/// white squares (closing panel v14f): the key steps down by this share as the squares lead. v17:
-/// 0.92, since at 0.75 the glints still clipped to white dots at frame 14 (v16d panel, D16).
-/// v18d: 1.0, since at 0.92 frame 14's dots still reached 1.0 (v17g panel, V-5): the squares are
-/// lit by the ring alone.
-const SQUARE_KEY_CUT: f32 = 1.0;
 /// The veil over the still zone's ease (`FaradayMandala::draw_metal`): opaque black over this share
 /// of the ease, then this opacity at the second share, then clear at its outer edge. At 0.6 over
 /// the ease's inner half the closed ring of frame 14 still showed, and at 0.55 a faint trace (v18d).
 const VEIL: (f32, f32, f32) = (0.8, 0.95, 0.3);
-/// In the hexagon band the key's glints sit on every cell's dome, so each cell reads as a bolt head
-/// in a hex-nut socket, and at full throttle they make a matrix of white dots (v16d panel, D16): the
-/// key steps down by this share as the hexagons lead, and the cells are drawn by the ring's contours.
-/// v18d: 1.0, since at 0.75 the 4th-gear pull (frames 46 to 59) still made a matrix of glints at
-/// 1.0 (V-5): the key fires only as the twelve-fold band leads.
-const HEX_KEY_CUT: f32 = 1.0;
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
 /// than a neck's half height (px), so no tick or zone arc lies on the brushed metal.
 const NECK_CLEAR: f32 = 4.0;
@@ -265,7 +267,9 @@ const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 /// 2.3.1's 3 Hz (gate round 1, DGM7: a 20-frame pull moved the rings past the rim at up to
 /// 30 Hz). On a fast pull the pattern trails the rpm for a moment, as a stroboscope regains lock;
 /// the digits and lamps still show the rpm in the frame.
-const CREST_RATE_HZ: f32 = 2.5;
+/// v20: 4 (from 2.5), so the climb through the bands shows on a pull instead of trailing it and
+/// catching up at the shift point (re-panel on f58ac408, G3); half under reduced flash.
+const CREST_RATE_HZ: f32 = 4.0;
 /// The farthest a point of the metal lies from the waves' origin (the dish centre shifted by
 /// `PATTERN_SHIFT`): the metal's radius plus the shift's two legs, an upper bound of its length.
 const CREST_REACH: f32 = hardware::METAL_R + PATTERN_SHIFT.x - PATTERN_SHIFT.y;
@@ -277,7 +281,7 @@ const K_SLEW: f32 = TAU * CREST_RATE_HZ / CREST_REACH;
 /// sit under the gear. The kit scales a ring by the metal's `env_gain` like the rest of the
 /// environment (16 with the studio map), so [`FaradayMandala::shape_metal`] divides that out:
 /// at the gain itself the ring clipped to white, and the shift colour to yellow.
-const RING_RADIANCE: f32 = 0.8;
+const RING_RADIANCE: f32 = 0.6;
 /// The redline arc outside the lamp band (from the shift rpm to the max), its radius, width and
 /// light: a static part, under the static cap. It runs outside the channel's outer wall (R 240)
 /// and the ticks (to R 247), with round ends (closing panel, 2026-12-08: a flat rectangle over the
@@ -299,10 +303,11 @@ fn stands(was: bool, throttle: f32) -> bool {
 /// real viscous time, faster still at high revs (`RESEARCH.md` §9).
 const GROW_S: f32 = 0.12;
 const DECAY_S: f32 = 0.25;
-/// The limiter's phase drift per wave (rad/s, signs alternate) and how fast the phases settle
-/// back once the revs leave the limiter (time constant, s).
-const DRIFT: [f32; physics::WAVES] = [0.60, -0.45, 0.52, -0.60, 0.38, -0.55];
-const SETTLE_S: f32 = 0.6;
+/// v20: the limiter cuts the forcing, so the waves decay (`DECAY_S`) and the metal lies flat while
+/// the lamps strobe (re-panel on f58ac408, G2 and RL4: the shift and limiter stills were one
+/// picture). The cut holds this long after each limiter frame, so a bounce off the limiter keeps
+/// the surface down instead of pumping it (s).
+const CUT_HOLD_S: f32 = 0.4;
 /// The gear change: the sign slips over `FLIP_S` (G1) while the waves regrow from the rim over
 /// `REGROW_S` (G2) behind a front `FRONT_W` wide.
 const FLIP_S: f32 = 0.08;
@@ -329,7 +334,7 @@ const TICK_LUMA: f32 = 0.16;
 /// The lamp band's lit arc: its luminance, the same below and at the shift rpm, added as light over
 /// the rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart
 /// from the neutral lip in hue, and stays under the lit lamps' cores (rank 3 under rank 1).
-/// v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal (`MILK_LUMA`); still under
+/// v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal (the v20 plate's); still under
 /// the build-up lamps (0.315 against `LAMP_BUILD_LUMA`) and the shift lamps.
 const BAND_LUMA: f32 = 0.45;
 /// The lit arc's leading end feathers over this angle (degrees).
@@ -357,12 +362,6 @@ const UNIT_GAP: f32 = 10.0;
 const LEGEND: &str = "×1000";
 /// The legend's drop under the 0 numeral's middle (px).
 const LEGEND_DROP: f32 = 28.0;
-/// The smoked tint over the pods' windows (opacity of black over the plate): near-black glass, not
-/// a grey display (closing panel v14f: 0.75 left a flat #161616 box). v17: down from 0.95, since the plate's
-/// window is now piano-black glass (roughness 0.12; luminance 0.03 with a sweep to 0.12): at 0.95 the
-/// glass's reflection was painted out and the window read as grey under black paint (v16d panel).
-// v17 render: 0.7 took the rpm digits' dark to 0.018 at the glance; 0.85 keeps them over 4.5:1.
-const WINDOW_SMOKE: f32 = 0.85;
 /// The rpm readout's hysteresis (rpm): it shows the packet's rpm to the unit and moves only when
 /// the raw value leaves this band, so a pull shows the packet's value every frame and the limiter
 /// bounce (about 50 rpm a frame) leaves the digits still. Every digit is live data (closing panel
@@ -438,8 +437,8 @@ pub struct FaradayMandala {
     tilt: f32,
     tilt_target: f32,
     standing: bool,
-    /// The six waves' phases (limiter chaos).
-    phases: [f32; physics::WAVES],
+    /// Seconds left of the limiter's cut: while over 0 the waves decay to a flat mirror.
+    cut: f32,
     /// The surface's answer to a gear change (G1 and G2).
     change: GearChange,
     /// The response frequency held for the readout (Hz).
@@ -514,7 +513,7 @@ impl FaradayMandala {
             tilt: 0.0,
             tilt_target: 0.0,
             standing: false,
-            phases: [0.0; physics::WAVES],
+            cut: 0.0,
             change: GearChange::new(),
             hz_held: 0.0,
             rpm_held: 0.0,
@@ -624,15 +623,10 @@ impl FaradayMandala {
         // on it steps down so the lamp row leads.
         let sign = self.change.sign();
         let shown = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0) * sign.abs() * self.change.waved_share(g.metal_r);
-        let squares = (1.0 - self.mix.hex).clamp(0.0, 1.0) * (1.0 - self.mix.twelve).clamp(0.0, 1.0);
-        let hexes = self.mix.hex.clamp(0.0, 1.0) * (1.0 - self.mix.twelve).clamp(0.0, 1.0);
-        let armed = shown.sqrt()
-            * if self.at_shift() { SHIFT_KEY } else { 1.0 }
-            * (1.0 - SQUARE_KEY_CUT * squares)
-            * (1.0 - HEX_KEY_CUT * hexes);
+        let armed = shown.sqrt() * if self.at_shift() { SHIFT_KEY } else { 1.0 };
         metal.light = [op.key_irradiance * KEY_SHARE * armed; 3];
         // The waves: six plane waves sharing one wavenumber, their amplitudes from the slope law
-        // and the band mix, the sign and a phase slip from the gear change's flip, the phases from the limiter
+        // and the band mix, the sign and a phase slip from the gear change's flip,
         // plus a fixed shift of the pattern's centre off the dish's.
         const { assert!(physics::WAVES <= fh6_kit::MAX_STANDING_WAVES) };
         let amp = physics::amplitude(self.tilt, self.k, self.mix) * sign;
@@ -644,7 +638,7 @@ impl FaradayMandala {
             waves.push(PlaneWave {
                 direction,
                 amplitude: amp * share,
-                phase: (self.phases[i] + slip - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
+                phase: (slip - self.k * direction.dot(PATTERN_SHIFT)).rem_euclid(TAU),
             });
         }
         // The still zone round the gear: the metal lies flat there, so no contour crosses the
@@ -782,13 +776,14 @@ impl Cluster for FaradayMandala {
             _ => 0.0,
         };
         // v19: the shown wavenumber slews toward it (`K_SLEW`), so no point of the metal sees
-        // crests pass faster than `CREST_RATE_HZ`. A resume, a flat surface or a first wave snaps,
-        // and so does the shift point: the strobe locks there, once, so the surface stands still
-        // through the limiter, where only the lamps may flash (RL13).
-        self.k = if resume || self.at_shift() || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
+        // crests pass faster than `CREST_RATE_HZ` (half that under reduced flash). A resume, a
+        // flat surface or a first wave snaps. v20: no snap at the shift point (G3): on the limiter
+        // the surface lies flat (`cut`), so nothing there can flicker.
+        self.k = if resume || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
             k
         } else {
-            let step = K_SLEW * dt.max(0.0);
+            let rate = if self.calm { 0.5 } else { 1.0 };
+            let step = K_SLEW * rate * dt.max(0.0);
             self.k + (k - self.k).clamp(-step, step)
         };
         // The bands climb from idle to the shift point (the brief: twelve-fold "up to the shift
@@ -801,7 +796,7 @@ impl Cluster for FaradayMandala {
         self.mix = Mix::at(self.rpm_held, sig.idle_rpm, top);
         let throttle = if sig.throttle.is_finite() { sig.throttle } else { 0.0 };
         self.standing = stands(self.standing, throttle);
-        let target = if self.standing && self.k > 0.0 {
+        let target = if self.standing && self.k > 0.0 && self.cut <= 0.0 {
             physics::target_tilt(throttle, deg(MAX_TILT_DEG))
         } else {
             0.0
@@ -818,23 +813,15 @@ impl Cluster for FaradayMandala {
             }
         }
 
-        // The limiter melts the lattice: the phases drift apart; off it they settle back (at
-        // once on a resume).
-        let rate = if self.calm { 0.5 } else { 1.0 };
-        for (phase, drift) in self.phases.iter_mut().zip(DRIFT) {
-            if resume && !over {
-                *phase = 0.0;
-            } else if over {
-                *phase = (*phase + drift * rate * dt).rem_euclid(TAU);
-            } else {
-                let p = if *phase > PI { *phase - TAU } else { *phase };
-                *phase = p * (-dt / SETTLE_S).exp();
-                if phase.abs() < 1e-4 {
-                    *phase = 0.0;
-                }
-                *phase = phase.rem_euclid(TAU);
-            }
-        }
+        // The limiter's cut: held `CUT_HOLD_S` past the last limiter frame (cleared on a resume
+        // off the limiter).
+        self.cut = if over {
+            CUT_HOLD_S
+        } else if resume {
+            0.0
+        } else {
+            (self.cut - dt.max(0.0)).max(0.0)
+        };
 
         // The light rig: lateral G swings the key; longitudinal G leans the mirror on the slosh
         // spring.
@@ -872,7 +859,7 @@ impl Cluster for FaradayMandala {
             }
             self.hardware.draw(p, self.light.angle(), &pal);
             self.draw_band(p, &g, &pal);
-            self.draw_metal(p, &g);
+            self.draw_metal(p, &g, &pal);
             self.draw_scale(p, &g, &pal);
             self.draw_lamps(p, &g, &pal);
             self.draw_readouts(p, &g, &pal);
@@ -898,7 +885,7 @@ impl Cluster for FaradayMandala {
             || self.change.running()
             || self.strobe.running()
             || self.light_moving
-            || self.phases.iter().any(|&p| p != 0.0)
+            || self.cut > 0.0
             || self.tilt != self.tilt_target
             || !self.lean.settled(0.0, 1e-4)
     }
@@ -958,23 +945,6 @@ impl FaradayMandala {
             &Shape::ring(g.dish, g.band_r, g.band_w),
             Color::BLACK.fade(CHANNEL_SMOKE),
         );
-        // v19: the milk (`MILK_LUMA`), added as light, so the unlit opal reads as milky glass
-        // carrying a little light rather than a dark track.
-        {
-            let outer = g.band_r + g.band_w * 0.5;
-            let inner = g.band_r - g.band_w * 0.5;
-            let milk = at_luminance(pal.roles.ink, MILK_LUMA);
-            p.scoped(|p| {
-                p.set_blend(BlendMode::Add);
-                p.fill(
-                    &Shape::ring(g.dish, g.band_r, g.band_w),
-                    Gradient::radial(g.dish, outer)
-                        .stop(inner / outer, Color::TRANSPARENT)
-                        .stop(g.band_r / outer, milk)
-                        .stop(1.0, Color::TRANSPARENT),
-                );
-            });
-        }
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
@@ -1055,7 +1025,7 @@ impl FaradayMandala {
     }
 
     /// Rank 4: the liquid metal, its standing waves lit by the ring of lamps.
-    fn draw_metal(&self, p: &mut Painter<'_>, g: &Geom) {
+    fn draw_metal(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         p.layer(LayerOptions::glass(0.0), |p| {
             p.fill(&Shape::circle(g.dish, g.metal_r), self.metal);
         });
@@ -1076,6 +1046,27 @@ impl FaradayMandala {
                     .stop(1.0, Color::TRANSPARENT),
             );
         }
+        // The meniscus (`MENISCUS`): a crescent round the rim centred on the key's azimuth,
+        // fading to nothing at both ends over a cosine-like run of stops.
+        let half = deg(MENISCUS_HALF_DEG);
+        let from = self.light.angle() - half;
+        let span = 2.0 * half / TAU;
+        let core = at_luminance(pal.roles.ink, MENISCUS_LUMA);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Add);
+            for (inset, share) in MENISCUS {
+                let c = core.intensity(share);
+                p.fill(
+                    &Shape::arc(g.dish, g.metal_r - inset, MENISCUS_W, from, 2.0 * half, Cap::Butt),
+                    Gradient::conic(g.dish, from)
+                        .stop(0.0, Color::TRANSPARENT)
+                        .stop(span * 0.2, c.intensity(0.35))
+                        .stop(span * 0.5, c)
+                        .stop(span * 0.8, c.intensity(0.35))
+                        .stop(span, Color::TRANSPARENT),
+                );
+            }
+        });
     }
 
     /// Rank 5: thousands of rpm round the band, 0 at the arc's start and the max rpm at its end.
@@ -1135,33 +1126,26 @@ impl FaradayMandala {
         // The key's azimuth (screen convention: the direction from the dish toward the light).
         let key = self.light.angle();
         let (s, co) = key.sin_cos();
-        // Each lens is smoked glass over a black die: its interior is darkened like the windows,
-        // so the plate's studio reflections (the two strip lights crossed on the flat v18 lens)
-        // stay a hint and the lens reads near black, not as a grey bearing (v17g panel, D4 and T3).
-        for i in 0..LAMPS {
-            let at = g.dish + hardware::lamp_centre(i);
-            p.fill(
-                &Shape::circle(at, g.lamp_r * LENS_SMOKE.0),
-                Color::BLACK.fade(LENS_SMOKE.1),
-            );
-        }
+        // v20: the unlit lens is the plate's own: a flat smoked face under its polished collar,
+        // with no smoke or glint painted over it (re-panel on f58ac408, G14).
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
             for i in 0..LAMPS {
                 let at = g.dish + hardware::lamp_centre(i);
-                let lit = self.lamp_light(i, pal);
-                // The lens keeps its surface: one small, sharp glint on the key side of the dome,
-                // which follows the studio's key with lateral G (v17g panel, D5 and E2).
+                let Some(c) = self.lamp_light(i, pal) else {
+                    continue;
+                };
+                // The lit lens keeps its surface: one small glint on the key side, which follows
+                // the studio's key with lateral G (v17g panel, D5 and E2).
                 let glint = at + vec2(co, s) * (g.lamp_r * LAMP_GLINT.0);
                 let gr = g.lamp_r * LAMP_GLINT.1;
-                let shine = if lit.is_some() { LAMP_GLINT.2 } else { UNLIT_GLINT };
                 p.fill(
                     &Shape::circle(glint, gr),
                     Gradient::radial(glint, gr)
-                        .stop(0.0, pal.roles.ink.intensity(shine))
+                        .stop(0.0, pal.roles.ink.intensity(LAMP_GLINT.2))
                         .stop(1.0, Color::TRANSPARENT),
                 );
-                if let Some(c) = lit {
+                {
                     let [core, mid, dome, spill] = lamp_stops(c, pal.roles.ink, shift, build_cap(pal));
                     let edge = g.lamp_r / reach;
                     p.fill(
@@ -1181,15 +1165,8 @@ impl FaradayMandala {
     /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
-        // The display behind each pod's etched cover glass is off-black: a smoked tint over the
-        // plate's window, so the glass's soft sheen stays a hint and the digits stand on near black.
-        for sx in [-1.0, 1.0] {
-            let w = hardware::WINDOW;
-            p.fill(
-                &Shape::round_rect(hardware::side_rect(w, sx), w[3]),
-                Color::BLACK.fade(WINDOW_SMOKE),
-            );
-        }
+        // v20: the windows are the plate's piano-black glass with one reflection band each; no
+        // smoke is painted over them (re-panel on f58ac408, G15).
         self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
         let lamps_lit = self.at_shift() || self.lights.level() > 0.0;
         let (live_ink, rpm_ink) = if lamps_lit {

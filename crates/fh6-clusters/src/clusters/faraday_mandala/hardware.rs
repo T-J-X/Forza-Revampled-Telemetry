@@ -176,13 +176,13 @@ fn fallback(p: &mut Painter<'_>, pal: &Palette) {
     p.fill(
         &Shape::ring(Vec2::ZERO, mid, lip_w),
         Gradient::linear(vec2(-mid, -mid), vec2(mid, mid))
-            .stop(0.0, tone(0.30))
+            .stop(0.0, tone(0.18))
             .stop(0.45, tone(0.12))
             .stop(1.0, tone(0.05)),
     );
     p.stroke(
         &Shape::circle(Vec2::ZERO, METAL_R + 1.0),
-        ink.intensity(0.45),
+        ink.intensity(0.19),
         Stroke::rim_px(1.5),
     );
     let ch = (CHANNEL.0 + CHANNEL.1) * 0.5;

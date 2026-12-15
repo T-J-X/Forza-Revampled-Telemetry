@@ -2,6 +2,25 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Round 10 (plate v19, code v20), started 2026-12-15 17:40 UTC after REVIEW PANEL NOT READY on `f58ac408`
+
+The Project Lead's order (12-15 18:10): plates only overnight, no panel or gate until TJX is back; a new ETA once the plates pass Tools · Asset check. Board: Penpot page `07 · FaradayMandala`, round-10 notes.
+
+Done (in the working tree, measured on the v20d renders; logs in `D:\FH6\dashes\faraday_mandala\review\close20\`):
+1. Plate v19 (G13–G18, G33): the hero sky moved off the mirror direction, so flat gloss no longer mirrors grey; windows are AR black glass (spec 0.06, no coat) with fixed strips, so every key carries a band (rest windows #0D0D0F to #2E2E30, spread 0.04–0.05 rest and swing, `probe20d.log`); flat smoked lenses (h 1.2); lighter cool opal, SSS 0.9, coat 0.6; new etch (sandblasted opal, seed 73527, colour SD 0.35); the neck joint is an arc on the channel wall; lip strip 0.016. Static p95 0.098 / 0.110 / 0.105 on the three masters. Filed with Asset check (INBOX 12-15 18:40): open.
+2. Code paint-overs gone: no window smoke, no lens smoke, no unlit glint, no painted milk; channel smoke 0.25.
+3. Dish (G11, G12): a broad key (GGX 0.14, 42°, share 0.16) shades key-facing flanks and leaves flat metal black; a meniscus crescent at the rim on the key side (0.17) carries the G-driven specular at idle; a quarter of the twelve-fold set under the hexagons (QUASI) breaks the perfect lattice; ring radiance 0.6.
+4. Limiter (G2, RL4): the cut flattens the metal to a black mirror, held 0.4 s past the last limiter frame; shift and limiter stills now differ.
+5. Slew (G3, G4): crest rate 4 Hz, no snap at the shift point, half rate under reduced flash. Departures 25–28 in RESEARCH §6; spec line and the family spec (G36) updated.
+6. G23 (entry in the gear test; still zone R 94), G24 (the user's cylinder count wins), G25 (fallback under the static cap, no-assets static p95 0.149), G26 (stale module docs), G52 (recipe comments).
+7. Measured on v20d: glance gear, speed, rpm yes in all states; labels 3.0–3.1:1 (Update 11 ruling 1, 2.5:1); static p95 0.194 and static seq area 3 0.194 (the lip; G1); flash 30–41 yes; flash 0–59 area and count yes, strip height no (115 px: the band head and contour pixels during the pulls, reported); motion spikes at 10, 27, 56 are N→3, the shift point and a lamp stage; GPU 0.236–0.343 ms per state, parked dimmed 0.273, sequence p50 0.265 (`render20d.log`).
+
+To do, in order, once Asset check passes:
+8. Goldens on WSL lavapipe (twice, byte-identical), workspace gate, live bench, all teed to logs.
+9. Re-walk lines 1–44 and V1–V26; the cold reviewer and blind read once on the final build.
+10. HANDOVER: `## Review panel` from PANEL.md and panel_r2 (six seats and the checker), each finding fixed or reported; G5–G9, G57, G58 records.
+11. READY FOR GATE to Orchestrator · Abstract only when the Project Lead lifts the hold (TJX back); a new panel follows.
+
 ## Gate round 1 (v19), started 2026-12-15 16:02 UTC after Orchestrator · Abstract's GATE NO on `9556b168`
 
 The gate log is `D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`. It found six items to fix before the panel (R2 to R8); DGM14 is accepted as reported (host request 9). Each fix and its measurement is in `HANDOVER.md`, `## Gate round 1 fixes (v19 …)`.

@@ -90,16 +90,16 @@ pub(super) fn wavelength_mm(rpm: f32, cylinders: u32) -> Option<f64> {
     (k > 0.0).then(|| core::f64::consts::TAU / k * 1000.0)
 }
 
-/// The cylinder count to use: the packet's when it is in `1..=MAX_CYLINDERS`, else the OSD
-/// setting when it is, else [`DEFAULT_CYLINDERS`].
+/// The cylinder count to use: the OSD setting when it is in `1..=MAX_CYLINDERS`, else the
+/// packet's when it is, else [`DEFAULT_CYLINDERS`]. v20: the user's count wins, because the packet's
+/// (bytes 228..231) is not yet checked against the real game (re-panel on f58ac408, G24).
 #[must_use]
 pub(super) fn cylinders(packet: i32, setting: Option<u32>) -> u32 {
-    match u32::try_from(packet) {
-        Ok(n) if (1..=MAX_CYLINDERS).contains(&n) => n,
-        _ => setting
-            .filter(|n| (1..=MAX_CYLINDERS).contains(n))
-            .unwrap_or(DEFAULT_CYLINDERS),
-    }
+    let valid = |n: &u32| (1..=MAX_CYLINDERS).contains(n);
+    setting
+        .filter(valid)
+        .or_else(|| u32::try_from(packet).ok().filter(valid))
+        .unwrap_or(DEFAULT_CYLINDERS)
 }
 
 /// True when the user set the count (the OSD setting): only then may the dash show the count as a
@@ -152,9 +152,17 @@ pub(super) fn screen_wavenumber_at(rpm: f32, max_rpm: f32, cylinders: u32, scale
 pub(super) struct Mix {
     /// 0 squares .. 1 hexagons, during the lower crossfade (1 above it).
     pub(super) hex: f32,
-    /// 0 hexagons .. 1 twelve-fold, during the upper crossfade (0 below it).
+    /// 0 hexagons .. 1 twelve-fold, during the upper crossfade; below it [`QUASI`] of the hexagon
+    /// share.
     pub(super) twelve: f32,
 }
+
+/// v20: the twelve-fold share under the hexagon band, so the lattice is a hexagonal quasi-pattern
+/// with a slow modulation across the dish, its cells varying in size and light, as a real
+/// Faraday hexagon state shows over a wide dish, and not a perfect lattice of identical cells
+/// (re-panel on f58ac408, G12: the dish read as hex-nut cells). It stays under half, so the
+/// hexagons still lead the band (`symmetry`).
+pub(super) const QUASI: f32 = 0.25;
 
 impl Mix {
     /// The mix at `rpm` for bands from `idle` to `max` (the dash passes the shift point).
@@ -171,7 +179,10 @@ impl Mix {
         };
         Self {
             hex: fade(idle + span / 3.0),
-            twelve: fade(idle + span * 2.0 / 3.0),
+            twelve: {
+                let hex = fade(idle + span / 3.0);
+                fade(idle + span * 2.0 / 3.0).max(QUASI * hex)
+            },
         }
     }
 
@@ -284,52 +295,6 @@ mod tests {
         g[(n as f32 * 0.99) as usize]
     }
 
-    /// The mean and the 99th percentile slope of the unit pattern with amplitudes `a` and phases
-    /// `ph`, from `n` samples of the same fixed sequence as [`sample_g99`].
-    fn sample_slopes(a: [f32; WAVES], ph: [f32; WAVES], n: usize) -> (f32, f32) {
-        let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
-        let mut next = || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            (s >> 11) as f64 / (1u64 << 53) as f64
-        };
-        let mut g: Vec<f32> = (0..n)
-            .map(|_| {
-                let (x, y) = (next() * 4000.0, next() * 4000.0);
-                let (mut gx, mut gy) = (0.0_f64, 0.0_f64);
-                for (i, &ai) in a.iter().enumerate() {
-                    let (sd, cd) = f64::from(direction(i)).sin_cos();
-                    let s = (cd * x + sd * y + f64::from(ph[i])).sin();
-                    gx += f64::from(ai) * cd * s;
-                    gy += f64::from(ai) * sd * s;
-                }
-                (gx * gx + gy * gy).sqrt() as f32
-            })
-            .collect();
-        let mean = g.iter().sum::<f32>() / n as f32;
-        g.sort_by(f32::total_cmp);
-        (mean, g[(n as f32 * 0.99) as usize])
-    }
-
-    #[test]
-    fn limiter_drift_keeps_mean_slope() {
-        // RESEARCH.md §4 (the limiter): the phases drift apart, the lattice melts, and the mean
-        // slope, so the light the ring sends back, stays put: within 1% for the mean and 3% for
-        // the 99th percentile, after half a second, one and two seconds of drift.
-        let a = Mix { hex: 0.0, twelve: 1.0 }.amplitudes();
-        let (mean0, p0) = sample_slopes(a, [0.0; WAVES], 200_000);
-        for secs in [0.5_f32, 1.0, 2.0] {
-            let ph = super::super::DRIFT.map(|d| d * secs);
-            let (mean, p99) = sample_slopes(a, ph, 200_000);
-            assert!(
-                (mean / mean0 - 1.0).abs() < 0.01,
-                "{secs} s: mean {mean} against {mean0}"
-            );
-            assert!((p99 / p0 - 1.0).abs() < 0.03, "{secs} s: p99 {p99} against {p0}");
-        }
-    }
-
     #[test]
     fn wavelength_matches_dispersion() {
         // RESEARCH.md §2.2, four cylinders, 5 mm of galinstan.
@@ -357,7 +322,9 @@ mod tests {
     fn num_cylinders_zero_uses_the_setting() {
         assert_eq!(cylinders(0, None), DEFAULT_CYLINDERS);
         assert_eq!(cylinders(0, Some(8)), 8);
-        assert_eq!(cylinders(6, Some(8)), 6);
+        assert_eq!(cylinders(6, Some(8)), 8, "the user's count wins (G24)");
+        assert_eq!(cylinders(6, None), 6);
+        assert_eq!(cylinders(6, Some(40)), 6);
         assert_eq!(cylinders(-3, Some(40)), DEFAULT_CYLINDERS);
         assert_eq!(cylinders(17, None), DEFAULT_CYLINDERS);
     }
@@ -418,7 +385,10 @@ mod tests {
         assert_eq!(Mix::at(8680.0, idle, max).symmetry(), 12);
         let border = idle + (max - idle) / 3.0;
         let mid = Mix::at(border, idle, max);
-        assert!((mid.hex - 0.5).abs() < 1e-4 && mid.twelve == 0.0);
+        assert!((mid.hex - 0.5).abs() < 1e-4 && (mid.twelve - QUASI * 0.5).abs() < 1e-6);
+        // The hexagon band carries the quasi-pattern share, under half, so the hexagons lead.
+        assert_eq!(Mix::at(5200.0, idle, max).twelve, QUASI);
+        assert_eq!(Mix::at(900.0, idle, max).twelve, 0.0);
         assert_eq!(Mix::at(border - 150.0, idle, max).hex, 0.0);
         assert_eq!(Mix::at(border + 150.0, idle, max).hex, 1.0);
     }

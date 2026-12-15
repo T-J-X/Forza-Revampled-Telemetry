@@ -53,9 +53,18 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
 fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
     let g = COCKPIT;
     // The gear's widest ("10") and its cap stay inside the still zone, where no contour runs.
+    // v20 (G23): with the change's entry too, the glyph at 1.12 and 24 px off its place
+    // (`common::hero_gear`), so no frame of a change puts the numeral over the waves.
+    const ENTRY: (f32, f32) = (1.12, 24.0);
     for gear in ["10", "N", "R", "8"] {
         let half = vec2(gear_width(gear), g.gear_cap) * 0.5;
         assert!(half.length() < g.still_r, "gear {gear} reaches {}", half.length());
+        let entering = vec2(half.x * ENTRY.0, half.y * ENTRY.0 + ENTRY.1);
+        assert!(
+            entering.length() < g.still_r + VEIL.0 * g.still_w,
+            "gear {gear} entering reaches {}",
+            entering.length()
+        );
     }
     // The speed's three cells and its unit, and the rpm's five cells and the response line, fit
     // their pod windows.
@@ -556,10 +565,7 @@ fn the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter() {
             (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_some()),
             "frame {i}: a lamp went dark"
         );
-        assert!(
-            c.phases.iter().all(|&p| p == 0.0),
-            "frame {i}: the lattice drifted under the limiter"
-        );
+        assert!(c.cut == 0.0, "frame {i}: the cut came before the limiter");
     }
     // On the limiter: lit on its first frame, then dark frames come.
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
@@ -798,13 +804,66 @@ fn a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate() {
     let settled = c.k;
     d.step(&mut c, &revs(7600.0), dt);
     assert_eq!(c.k, settled);
-    // At the shift point the strobe locks: the surface takes its rpm's wavenumber at once.
-    d.step(&mut c, &revs(8600.0), dt);
-    let locked = c.k;
-    for _ in 0..30 {
-        d.step(&mut c, &revs(8600.0), dt);
-        assert_eq!(c.k, locked, "the surface moved on the limiter");
+    // v20 (G3): no snap at the shift point either; the slew holds through it.
+    let k = c.k;
+    d.step(&mut c, &revs(8500.0), dt);
+    assert!(c.at_shift());
+    assert!(
+        (c.k - k).abs() * CREST_REACH / TAU / dt <= CREST_RATE_HZ * 1.0001,
+        "snapped at shift"
+    );
+    // Under reduced flash the slew runs at half the rate.
+    let mut calm = bare();
+    let quiet = Drive {
+        reduced_flash: true,
+        ..Drive::new()
+    };
+    quiet.step(&mut calm, &revs(2000.0), dt);
+    let k = calm.k;
+    quiet.step(&mut calm, &revs(7600.0), dt);
+    let crests = (calm.k - k).abs() * CREST_REACH / TAU / dt;
+    assert!(
+        crests > 0.0 && crests <= 0.5 * CREST_RATE_HZ * 1.0001,
+        "{crests} under reduced flash"
+    );
+}
+
+#[test]
+fn the_limiter_cuts_the_waves_to_a_flat_mirror_and_they_return_after_it() {
+    // G2 and RL4: the limiter's still differs from the shift's. The cut stops the forcing, the
+    // waves decay, and the bounce off the limiter keeps them down.
+    let (mut c, d) = (bare(), Drive::new());
+    let dt = 1.0 / 60.0;
+    for _ in 0..120 {
+        d.step(&mut c, &revs(8500.0), dt);
     }
+    assert!(c.at_shift() && c.tilt > 0.0, "the shift still has its waves");
+    let at_shift = c.tilt;
+    // 0.3 s on the limiter, bouncing off it every other frame.
+    for i in 0..18 {
+        let rpm = if i % 2 == 0 { 8650.0 } else { 8540.0 };
+        d.step(&mut c, &revs(rpm), dt);
+    }
+    assert!(
+        c.tilt < 0.05 * at_shift,
+        "the waves did not decay: {} of {at_shift}",
+        c.tilt
+    );
+    assert_eq!(c.tilt_target, 0.0);
+    // Off the limiter the cut holds CUT_HOLD_S, then the waves regrow.
+    let mut back = None;
+    for i in 0..60 {
+        d.step(&mut c, &revs(8500.0), dt);
+        if back.is_none() && c.tilt_target > 0.0 {
+            back = Some(i);
+        }
+    }
+    let back = back.unwrap_or(usize::MAX);
+    assert!(
+        (CUT_HOLD_S / dt) as usize - 2 <= back && back <= (CUT_HOLD_S / dt) as usize + 2,
+        "regrew at frame {back}"
+    );
+    assert!(c.tilt > 0.5 * at_shift, "the waves did not return");
 }
 
 #[test]
