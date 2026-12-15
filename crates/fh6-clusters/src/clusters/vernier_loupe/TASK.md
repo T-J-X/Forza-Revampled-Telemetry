@@ -135,3 +135,10 @@ Confirmed list `D:\FH6\dashes\vernier_loupe\review\panel_2026-12-10\CHECKER.md` 
 - Render of the new head and the gear-10 render: `D:\FH6\dashes\vernier_loupe\renders\2026-12-15_step2\` and `..._gear10\`.
 - Left, board first (visible): items 1-10, 17 (strobe phases, after measuring), 19 (20 Hz after the upshift, after measuring), 24-26, 32; then the plate rebuild (48), docs 33-56, Lead · Design on 11 and 15, R1 asset check.
 - ETAs sent to the Project Lead: READY FOR GATE 2026-12-16 12:00 UTC, MERGED 2026-12-16 20:00 UTC (after the panel re-run).
+- Render of 6f15c395 measured (`review\thread\step2_2026-12-15\`, RTX 3070 Ti):
+  - GPU per state 0.251-0.400 ms; parked lit p50 0.290 / p99 0.296 ms, dimmed p50 0.331 / p99 0.367 ms (OOP9 answered, under 0.5 ms); sequence p99 0.406 ms.
+  - Item 18 fixed: held shift 12-41 had 4,937 px at 30 Hz on the reading, tape and vernier; now 49 px, all in the G-lens (1276,1893, the G marker moving with the data).
+  - Item 16 fixed: red flash 57 px, now 0 px (sequence 30-41).
+  - Item 17, phases fixed: the ring strobes an even 3 on / 3 off in all 9,196 px (was uneven in 608 px). Still open: the ring is 124 px tall against the strip's 42 px (Lead · Design), and the G-lens area must be named in HANDOVER.
+  - Item 19 placed: the 130 px at 20 Hz near the reading (1938,1731) and 3 red px all come from frames 40-44, the reading counting up the real rise to the limiter (8,530 to 8,680 in three frames); 45-75 shows nothing in the reading. One short count-up, not a repeating flash; report it as such.
+  - Gear-10 render for DGM14 in `renders\2026-12-15_gear10\` (not yet looked at).
