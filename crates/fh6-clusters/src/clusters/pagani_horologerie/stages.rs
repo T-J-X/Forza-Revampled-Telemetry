@@ -6,8 +6,12 @@
 //! | Rest | | dark (the printed scale only) | dark | dark |
 //! | Build-up | `stage2` (0.85) × the live shift rpm | cream arc from there to the rpm, 75% | dark | dark |
 //! | Shift | the live shift rpm | warm `shift`, full, steady | warm, steady | warm, steady |
-//! | Limiter | `Signals::on_limiter` | red, 10 Hz strobe (2 Hz breath when calm) | red, same strobe | warm, steady |
+//! | Limiter | `Signals::on_limiter` | red, steady; only its tip strobes (below) | red, steady | warm, steady |
 //!
+//! On the limiter only the ring's tip strobes (RL13 option (c), Lead · Design 2026-12-15, board v3.2): the last
+//! [`TIP_DEG`] of the red sector, ending at the limiter mark, white-hot [`TIP_ON`] when lit and red-dark [`TIP_OFF`]
+//! when off, at 10 Hz from its first frame (the 2 Hz breath when calm), behind a black seam so it never
+//! flashes red. That keeps the flashing area under the 42 px shift-strip line.
 //! Every stage reads Signals (raw rpm, `shift_rpm`, `on_limiter`) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
 //! The hub lamp is Lead · Design's R0 item: a lume hub that warms at the shift and never strobes.
@@ -19,8 +23,18 @@ use fh6_kit::{Signals, Strobe, StrobeClock};
 /// The build-up arc's light, as a share of the shift's (board v3: 0.75 opacity), so the shift
 /// frame is the brightest the ring shows (RL11).
 pub const BUILD_LEVEL: f32 = 0.75;
-/// The light the strobe keeps in its off phase, so the ring never reads as gone.
-pub const STROBE_FLOOR: f32 = 0.2;
+/// The limiter tip's length along the ring, in dial degrees: 11° is a 31 px chord at the ring's radius,
+/// under RL13's 42 px.
+pub const TIP_DEG: f32 = 11.0;
+/// The black seam between the steady red sector and the tip, in dial degrees, so the tip's edge never blends
+/// into a red flash.
+pub const TIP_SEAM_DEG: f32 = 1.5;
+/// The tip's light when lit, white-hot (board v3.2), with a white core inset by [`TIP_CORE_INSET_DEG`].
+pub const TIP_ON: u32 = 0x00FF_E8EC;
+/// The tip's off phase, red-dark and desaturated so it never counts as a red flash (board v3.2).
+pub const TIP_OFF: u32 = 0x003A_1612;
+/// The white core's inset from each end of the tip, in dial degrees.
+pub const TIP_CORE_INSET_DEG: f32 = 2.0;
 
 /// A rev stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -119,23 +133,31 @@ impl RevState {
     }
 
     /// The ring's and the drum lip's light this frame, 0..=1: the build-up at
-    /// [`BUILD_LEVEL`], the shift full and steady, the limiter's strobe (lit on its first
-    /// frame, [`STROBE_FLOOR`] when off) or, calm, the 2 Hz breath.
+    /// [`BUILD_LEVEL`], full and steady from the shift on, the limiter included (only the
+    /// [`RevState::tip`] strobes).
     #[must_use]
     pub fn level(&self) -> f32 {
         match self.stage() {
             Stage::Rest => 0.0,
             Stage::Build => BUILD_LEVEL,
-            Stage::Shift => 1.0,
-            Stage::Limiter if self.calm => Strobe::breath(self.clock.t()),
-            Stage::Limiter => {
-                if Strobe::LIMITER.lit(&self.clock) {
-                    1.0
-                } else {
-                    STROBE_FLOOR
-                }
-            }
+            Stage::Shift | Stage::Limiter => 1.0,
         }
+    }
+
+    /// The limiter tip's light, 0 (red-dark [`TIP_OFF`]) to 1 (white-hot [`TIP_ON`]), or `None` off
+    /// the limiter: the 10 Hz strobe lit on its first frame, or the 2 Hz breath when calm (RL9, RL13, RL14).
+    #[must_use]
+    pub fn tip(&self) -> Option<f32> {
+        if self.stage() != Stage::Limiter {
+            return None;
+        }
+        Some(if self.calm {
+            Strobe::breath(self.clock.t())
+        } else if Strobe::LIMITER.lit(&self.clock) {
+            1.0
+        } else {
+            0.0
+        })
     }
 
     /// The drum lip's light: dark until the shift, then [`RevState::level`] (RL20: the cue
@@ -159,7 +181,7 @@ impl RevState {
         }
     }
 
-    /// True while something here changes without new telemetry (the strobe or the breath).
+    /// True while something here changes without new telemetry (the tip's strobe or breath).
     #[must_use]
     pub fn animating(&self) -> bool {
         self.limiter
@@ -180,7 +202,7 @@ pub enum Hue {
     Ink,
     /// The shift's warm, `#FFE9C2`, steady.
     Warm,
-    /// The limiter's red, `#FF2A1E`, the only light that strobes.
+    /// The limiter's red, `#FF2A1E`, steady (only the white-hot tip strobes).
     Red,
 }
 
@@ -216,7 +238,7 @@ pub struct Look {
     pub lip: Option<Hue>,
     /// The drum lip's stroke: 1.5 unlit, 4 lit.
     pub lip_width: f32,
-    /// The red halo round the drum window (18 px at 0.2), on the limiter only.
+    /// The red halo round the drum window (18 px at 0.2), on the limiter only, steady.
     pub lip_halo: bool,
     /// The hub lamp's light (R0): warm from the shift on, never red, never strobing.
     pub hub: Option<Hue>,
@@ -323,7 +345,7 @@ mod tests {
             Stage::Limiter,
             "RL9: limiter on the crossing frame"
         );
-        assert_eq!(f.rev.level(), 1.0, "RL9: the strobe's first frame is lit");
+        assert_eq!(f.rev.tip(), Some(1.0), "RL9: the strobe's first frame is lit");
     }
 
     #[test]
@@ -378,22 +400,22 @@ mod tests {
     }
 
     #[test]
-    fn the_limiter_strobes_at_10_hz_and_breathes_when_calm() {
+    fn the_limiter_tip_strobes_at_10_hz_and_breathes_when_calm() {
         let mut f = Feed::new(0.97);
         let mut lit = [false; 30];
         for l in &mut lit {
-            *l = f.at(LIMITER).level() > 0.5;
+            *l = f.at(LIMITER).tip().expect("on the limiter") > 0.5;
+            assert_eq!(f.rev.level(), 1.0, "RL13 (c): the ring and lip hold steady red");
         }
         // 10 Hz at 60 fps: three frames lit, three off, from the first frame.
         assert_eq!(&lit[..6], &[true, true, true, false, false, false]);
         assert_eq!(lit.iter().filter(|l| **l).count(), 15);
-        assert!(f.rev.level() >= STROBE_FLOOR);
         assert_eq!(f.rev.hub_lamp(), 1.0, "the hub lamp never strobes");
 
         let mut c = Feed::new(0.97);
         c.calm = true;
         for _ in 0..60 {
-            let v = c.at(LIMITER).level();
+            let v = c.at(LIMITER).tip().expect("on the limiter");
             assert!((0.6 - 1e-4..=1.0 + 1e-4).contains(&v), "RL14: 40% breath, got {v}");
         }
         let shift = effective_shift_rpm(LIMITER, 0.97);
@@ -486,25 +508,40 @@ mod tests {
     }
 
     #[test]
-    fn the_hub_lamp_is_steady_while_the_ring_and_lip_strobe() {
+    fn only_the_tip_strobes_on_the_limiter() {
         let mut f = Feed::new(0.97);
         let (mut lit, mut dark) = (0, 0);
         for _ in 0..30 {
             let rev = f.at(LIMITER);
             assert_eq!(rev.look(), Look::of(Stage::Limiter));
             assert_eq!(rev.hub_lamp(), 1.0, "R0: the hub lamp never strobes");
-            assert_eq!(rev.lip(), rev.level(), "the lip strobes with the ring");
-            if rev.level() == 1.0 {
-                lit += 1
+            assert_eq!((rev.level(), rev.lip()), (1.0, 1.0), "RL13 (c): ring and lip steady");
+            let t = rev.tip();
+            if t == Some(1.0) {
+                lit += 1;
             } else {
-                dark += 1
+                assert_eq!(t, Some(0.0), "the tip is lit or off");
+                dark += 1;
             }
         }
-        assert!(lit > 0 && dark > 0, "the ring strobes on the limiter");
+        assert!(lit > 0 && dark > 0, "the tip strobes on the limiter");
         let shift = effective_shift_rpm(LIMITER, 0.97);
         let mut f = Feed::new(0.97);
         for _ in 0..30 {
-            assert_eq!(f.at(shift).level(), 1.0, "the shift is steady");
+            let rev = f.at(shift);
+            assert_eq!((rev.level(), rev.tip()), (1.0, None), "the shift is steady, no tip");
         }
+    }
+
+    #[test]
+    fn the_tip_stays_under_the_42_px_line_and_off_red() {
+        // The tip's chord at the ring's radius (board px), stroke included.
+        let r = super::super::geom::RING_R;
+        let chord = 2.0 * r * (TIP_DEG.to_radians() / 2.0).sin() + 9.0;
+        assert!(chord <= 42.0, "RL13: {chord} px");
+        // Off phase: R / (R + G + B) under 0.8, so it is no saturated red (WCAG 2.3.1).
+        let (r8, g8, b8) = ((TIP_OFF >> 16) & 0xFF, (TIP_OFF >> 8) & 0xFF, TIP_OFF & 0xFF);
+        assert!((r8 as f32) / ((r8 + g8 + b8) as f32) < 0.8);
+        assert_eq!((TIP_ON, TIP_OFF), (0xFF_E8EC, 0x3A_1612));
     }
 }

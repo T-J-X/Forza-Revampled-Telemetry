@@ -6,7 +6,7 @@ use super::geom::{self, b, br, R, RING_R};
 use super::hardware::{self, Keys, KEYS};
 use super::readout::{self, Figure};
 use super::scale::{self, Scale};
-use super::stages::{Hue, LIP_DARK};
+use super::stages::{self, Hue, LIP_DARK};
 use super::PaganiHorologerie;
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
@@ -179,6 +179,25 @@ impl PaganiHorologerie {
                     p.fill(&wide, col.fade(0.18 * level));
                 }
                 p.fill(&arc, col.fade(level));
+                // RL13 (c): the one part that strobes, the tip at the sector's limiter end, behind a black seam.
+                if let Some(lit) = self.rev.tip() {
+                    let tip = stages::TIP_DEG.to_radians().min(sweep);
+                    let seam = stages::TIP_SEAM_DEG.to_radians();
+                    let t0 = a1 - tip;
+                    let cut = Shape::arc(c, RING_R, look.ring_width + 6.0, t0 - seam, tip + 2.0 * seam, Cap::Butt);
+                    p.fill(&cut, Color::BLACK);
+                    let off = Color::rgb_u32(stages::TIP_OFF);
+                    let on = Color::rgb_u32(stages::TIP_ON);
+                    p.fill(
+                        &Shape::arc(c, RING_R, look.ring_width, t0, tip, Cap::Butt),
+                        off.lerp(on, lit),
+                    );
+                    let inset = stages::TIP_CORE_INSET_DEG.to_radians();
+                    if lit > 0.0 && tip > 2.0 * inset {
+                        let core = Shape::arc(c, RING_R, 4.0, t0 + inset, tip - 2.0 * inset, Cap::Butt);
+                        p.fill(&core, Color::WHITE.fade(lit));
+                    }
+                }
             }
         }
         // Ticks: every minor step; red from the live shift rpm (board line 41).
