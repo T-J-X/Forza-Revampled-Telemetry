@@ -171,6 +171,23 @@ Sequence (60 frames): p50 0.302 ms, p99 0.408 ms. Parked (lit, bloom): p50 0.294
   - Its findings, not fixed in this round, for the panel re-run: the reading mid-grey and dimmer than speed and gear (intended, item 1); the reading soft or doubled at the limiter's swell (glance_03, 04, 07: at 2× the digits are sharp and single, `ev_3f\reading_03_x2.png`; the studio's pale reflection arcs cross the "8" and the "0", which at glance size reads as softness); the key glint the brightest spot on the screen (item 5 moved it off the print, not under the data's level); the limiter's lavender ring a weaker warning than its blue (the family's shift-lamp colour); the loupe not reading as a magnifier against the photos; unlabelled tape and mph strip; the "G" far below its meter; the cut-corner bevels and the gear's chrome corner "generic sci-fi"; the group weighted left; the gear box's glow softening its edges at the limiter.
 - **Review evidence on `529e9920`'s render:** static structure p95 0.190 over the four states and frames 10–59 (yes), dimmer than the live data (yes); glance gear 10.9–16.1:1, speed 10.2–10.8:1, reading 4.9–6.3:1 (gear > speed > reading, item 1); flash 30–41 only the ring at 10 Hz, worst 10° field 5,474 of 21,526 px², red 0 px; hood over white `hood_white_3c_1to1.png`.
 
+### Goldens (WSL lavapipe, `docs/goldens.md`; goldens `bcad7df7` on head `c92ac378`)
+Logs `review\thread\fix3_2026-12-15\goldens_c92ac378.log` and `goldens_c92ac378_rewrite.log`: write `Finished` (3 m 16 s), `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, `ok. 1 passed`; check 1 and check 2 each `image goldens: Check on llvmpipe (...)`, `ok. 76 passed; 0 failed` (213.6 s, 190.0 s); no `.actual.png`; the rewrite `ok. 1 passed`, all 8 SHA-256 identical to the first write. The local Vulkan switch was undone after each run (`switch undone: 0 files still changed`). All 8 opened (`goldens_c92ac378\goldens_sheet.png`): readings 900, 5200, 8680, 7100; speeds 0, 118, 152, 74; gears N, 4, 5, 3; the harness's name "TJX" in the logo zone; both views.
+
+### Workspace gate (rule 16 step 3; head `f22d5dd8`, code as `bcad7df7`)
+- `cargo fmt --all -- --check`: clean. The first run (`gate_bcad7df7.log`) failed on the newline style of `tools/asset-forge/src/hero/mod.rs` in the working copy after the merge's conflict was resolved (the committed blob is unchanged); fixed locally and re-run: exit 0.
+- `cargo check --workspace --all-targets`: exit 0. `cargo clippy --workspace --all-targets -- -D warnings`: exit 0 (`gate_bcad7df7.log`).
+- `cargo test --workspace --no-fail-fast` under `build-1.lock` **and** `gpu.lock` (panel item 44; `gate_f22d5dd8_tests.log`): 51 `test result: ok`, 0 failed; `dash_gates` 14 passed; `golden_images` 76 passed; `review_panel_gate` 5 passed (it failed once on `bcad7df7` because the panel section named the seats by agent only; fixed in `f22d5dd8`); `parity-dump` all packets OK.
+
+### Final render and square emblem (head `f22d5dd8`)
+- Render `renders\2026-12-15_final_f22d5dd8\VernierLoupe\`: cockpit 0.281 / 0.299 / 0.421 / 0.305 ms, h1 0.401, h2 0.407; hood 0.315–0.322 ms; parked p50 0.254 (p99 0.295), parked and dimmed p50 0.319 (p99 0.335); sequence p99 0.421 ms. Under 0.5 ms in every state (OOP9 yes).
+- Item 34 (AHP11) yes: `--car 398` (1995 Toyota MR2 GT), `renders\2026-12-15_toyota_398\`, sheet `ev_3f\item34_toyota.png`: the emblem and its "TOYOTA" lettering fill the 56 px zone in both views, the mark about 30 px tall, the lettering about 8 px and readable at 1:1.
+
+### Still open before the merge
+- The panel re-run on this head (orch-liquid-glass) and Tools · Asset check's verdict on the plate (R1).
+- The live bench on a quiet PC (closing line 6; the 2026-12-09 bench was loaded and gave +0.153 and +0.332 ms).
+- Item 36 (five-golden and sibling check for v2) and item 46 (V1–V26 for the ring build, before/after pair): not redone in this round.
+
 ## Final build, v2 (2026-12-09, head `2f61df35`, goldens `e48ac39e`)
 v2 is the coordinator's option 1 of 2026-12-08: the fixed loupe as the hero, refracting its own print (rpm to 10, a sliding tape and a 10-over-9 vernier) through the kit's detail plane; a ring of light outside its rim; 13 pods on an arc over it; the speed under a cut-corner slab with an mph tape; the gear under a cut-corner prism; the G-lens over a dot lattice. The scope was frozen by the Project Lead on 2026-12-09 ("v2 as on your branch, plus the two spot-check fixes in TASK item 10").
 
