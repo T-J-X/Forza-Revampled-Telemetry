@@ -28,10 +28,10 @@ use fh6_clusters::review::{
 };
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::color::srgb_to_linear;
-use fh6_kit::{BlendMode, Color, Cluster, FrameStats, Kit, Layout, Logo, Palette, Shape, Tokens, View};
+use fh6_kit::{BlendMode, Cluster, Color, FrameStats, Kit, Layout, Logo, Palette, Shape, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
