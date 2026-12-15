@@ -462,3 +462,11 @@ TJX on the first build of §15: "okay so this kinda sucks, for the drift dash, i
 - `RackFocus` and the GT7 pair are race-dash housings with a rev strip; this dash has no housing and no strip.
 - `TeslaAdas` shows the road ahead with traffic from behind the car; this dash shows the car itself from above with the path behind it.
 - `SimInputTrace` and `SimPitWall` are trace panels; the angle trace of §15 is gone.
+
+### 16.5 Rank order: the car and the angle lead, the gear is the largest numeral after the angle (2026-12-15)
+
+Orchestrator · Motorsport's R0 on the v6 board found the gear roundel (about 110 px) reading smaller than the speed and much smaller than the angle, against the house rank order gear > shift > speed. The decision, from TJX's own words for this dash:
+
+- TJX asked for the angle and the kerb first: "i want to see angle, how close to a kerb etc dope as fuck epecially in chase cam", and for the drifting car as the dash: "incorperate the drifiting car cheffs kisss". So the car and the angle figure lead this dash, as a DriftBox leads with the angle.
+- The gear stays the largest numeral after the angle and is larger than the speed: v7 sets the gear at 140 in a roundel of radius 74 and the speed at 110. Measured on the v7 exports: gear 98 px tall against speed 75 px in the cockpit, 70 against 62 on the hood, 75 against 57 in the chase view (BOARD.md, "Measured on the v7 exports").
+- The shift keeps its place above the speed: at the shift point both drift-line edges and the gear roundel's rim light at once, the brightest state the dash shows (§16.3).
