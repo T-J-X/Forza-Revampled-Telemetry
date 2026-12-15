@@ -14,7 +14,6 @@
 //! (orch-hypercar, 2026-12-15) puts TORQUE there (kW × 9549 ÷ rpm, 0 at or below 300 rpm) and
 //! drops the COMFORT / SPORT label, which had no source; its slot stays black. The torque unit
 //! follows the power unit (N·m with kW, lb-ft with hp), as every figure here follows the config.
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use core::f32::consts::TAU;
 use core::fmt::Write;

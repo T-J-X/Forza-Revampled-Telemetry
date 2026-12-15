@@ -11,7 +11,6 @@
 //! Every stage reads Signals (raw rpm, `shift_rpm`, `on_limiter`) and lands on the crossing
 //! frame; build-up and shift release `revStages.hysteresisRpm` under their thresholds (RL8–RL10).
 //! The hub lamp is Lead · Design's R0 item: a lume hub that warms at the shift and never strobes.
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;

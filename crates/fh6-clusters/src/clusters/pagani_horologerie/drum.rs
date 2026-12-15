@@ -2,7 +2,6 @@
 //! completed ahead", answer 9; board v3): the previous gear dim above, the current one bright
 //! in the window, the next dim below. On a change the drum rolls one place, like a date disc at
 //! midnight, on the tokens' `fast` spring: an upshift brings the new gear up from below.
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::finite_or;
@@ -81,12 +80,6 @@ impl Drum {
         self.gear = gear;
         self.roll.reset(0.0);
         self.primed = true;
-    }
-
-    /// The gear in the window.
-    #[must_use]
-    pub fn gear(&self) -> Gear {
-        self.gear
     }
 
     /// The drum's offset in places (0 at rest; positive draws everything that far down).

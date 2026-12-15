@@ -5,7 +5,6 @@
 //! [`light_weights`]. The plate covers the cockpit envelope at 1:1 (1440 × 560 from
 //! [`geom::ORIGIN`]); each sprite is a square frame with its pivot at the centre. Every part has a
 //! procedural fallback, so the dash draws without `assets/`.
-#![allow(dead_code)] // composited by `draw` once Lead · Design's 1:1 look passes (stage 4)
 
 use super::geom::{self, b, br};
 use fh6_kit::cluster::Setup;
@@ -70,12 +69,6 @@ impl Sprites {
             s.bridge[k] = load(setup, BRIDGE, k);
         }
         s
-    }
-
-    /// True when the plate's rest key is in (the swing keys are optional).
-    #[must_use]
-    pub fn has_plate(&self) -> bool {
-        self.plate[0].is_some()
     }
 }
 

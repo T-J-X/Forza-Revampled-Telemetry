@@ -3,7 +3,6 @@
 //! on the first race start only (`classic-analog.md`, "Sweep"). The sweep moves the needles and
 //! so the porthole wheels; the rev stages read Signals, never a needle, so it lights nothing
 //! (rev-limiter spec RL8).
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::{finite_or, smoothstep};

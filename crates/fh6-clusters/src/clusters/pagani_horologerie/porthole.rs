@@ -7,7 +7,6 @@
 //! open); the ratios below put board v3's motion on a real gear train: the tach wheel turns 36°
 //! per 1,000 rpm on the Utopia's 0–7 face (a 28-tooth pinion on the 30-tooth wheel), the speed
 //! wheel 1.2° per km/h (48 on 30).
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::math::{finite_or, smoothstep};
 
@@ -19,10 +18,10 @@ pub const TACH_RATIO: f32 = 28.0 / 30.0;
 pub const SPEED_RATIO: f32 = 48.0 / 30.0;
 /// The teeth start to fade at this wheel speed (degrees/s): a quarter of the tooth pitch per
 /// 60 Hz frame.
-pub const FADE_FROM_DEG_S: f32 = 180.0;
+pub const FADE_FROM_DEG_S: f32 = 360.0 / TEETH as f32 * 0.25 * 60.0;
 /// The teeth are gone (a soft disc reads instead) at half the pitch per frame, the Nyquist
 /// limit where they would alias into a backward crawl.
-pub const FADE_TO_DEG_S: f32 = 360.0;
+pub const FADE_TO_DEG_S: f32 = 360.0 / TEETH as f32 * 0.5 * 60.0;
 
 /// The wheel's angle (radians) for a needle that has turned `needle_travel` radians from zero.
 #[must_use]

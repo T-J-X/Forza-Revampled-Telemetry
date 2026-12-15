@@ -14,7 +14,6 @@
 //! | Gear drum | the rolling gear in the screen's centre, its lip the shift and limiter cue | 645, 118, 150 × 240 | 1 |
 //! | Portholes | crown wheel under a jewelled bridge, turned by its needle | 110 × 110 at (261, 449) and (1179, 449) | 5 |
 //! | Logo zone | the oval plaque under the screen: the car's brand or the custom name | 645, 452, 150 × 44 | 5 |
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::{vec2, Rect, Vec2};
 

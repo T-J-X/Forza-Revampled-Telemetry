@@ -6,9 +6,9 @@
 //! above the limiter, numerals every step, ticks every quarter step. The red zone runs from the
 //! live shift rpm to the live limiter, never from a fixed numeral. The speed scale is fixed per
 //! unit, as on the real car.
-#![allow(dead_code)] // read by `draw` once plate stage 4 passes
 
 use fh6_kit::cluster::SpeedUnit;
+#[cfg(test)]
 use fh6_kit::deg;
 use fh6_kit::math::finite_or;
 
@@ -101,6 +101,7 @@ impl Scale {
         ZERO + SWEEP * (finite_or(value, 0.0) / self.full.max(1.0)).clamp(0.0, OVERSWING)
     }
 
+    #[cfg(test)]
     /// Degrees of needle travel per unit of value.
     #[must_use]
     pub fn degrees_per_unit(&self) -> f32 {
@@ -147,6 +148,7 @@ pub fn rev_label(value: f32) -> u32 {
     (finite_or(value, 0.0).max(0.0) / 1000.0).round() as u32
 }
 
+#[cfg(test)]
 /// The angle in degrees from 12 o'clock, clockwise, in −180..180 (the board's and the
 /// research's convention; the kit's angles run clockwise from 3 o'clock).
 #[must_use]
