@@ -192,7 +192,7 @@ New `AppConfig` fields, versioned with a migration and dropped-with-a-warning wh
 - **It must differ from its neighbours:**
   - KineticLiquidMetal (chrome metaballs);
   - AeroSmokeTunnel (smoke streaklines);
-  - FaradayMandala (ferrofluid);
+  - FaradayMandala (Faraday standing waves on liquid metal);
   - LiquidMorph (sapphire drops);
   - CymaticResonanceField (cymatics).
   - This dash is translucent glowing wax and billowing steam, with convection geometry. It shares no skeleton with them.
