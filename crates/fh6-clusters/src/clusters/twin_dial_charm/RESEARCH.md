@@ -12,8 +12,8 @@ Sources the fetch tools could not reach: bringatrailer.com (blocked) and manuals
 TwinDialCharm is **TJX's twin-gauge layout built as a late-1980s German GT instrument cluster**, after the BMW E34 M5 "high" cluster of 1989–95, which the E32 7 Series shares.
 - **Layout:** one shallow hooded binnacle. A speedometer on the left and a tachometer on the right, each a black transmitted-light film face with white print that glows BMW orange-red, with red M5 needles. A small fuel gauge sits outboard left and a small temperature gauge outboard right: TJX's "side arcs".
 - **Centre page:** a dot-matrix check-control LCD in the same orange-red, enlarged into TJX's centre page.
-- **Gear:** a gear field lit inside the tachometer face, after the Porsche 928 S4/GTS, the secondary reference.
-- **Rev device:** the tachometer's own printed red zone, lit from behind (§4), plus the 928's factory upshift arrow lamp beside the gear field.
+- **Gear:** a gear field lit inside the tachometer face, after the Porsche 928 S4/GTS, the secondary reference. This is a departure: TJX's reference shows the gear on a PRNDS strip (§1 R2, R6).
+- **Rev device:** the tachometer's own printed caution and red zones, lit from behind (§4), plus a period upshift arrow lamp at the gear field. The arrow's job changes from economy hint to shift point (§4.1, a departure).
 - **Charm:** hangs in the notch between the two dial cowls, where a mirror charm hangs in a real cabin (§6).
 
 It is TJX's reference "made much better": the same named parts, built as one real period instrument instead of a flat blue-cyan widget set.
@@ -25,11 +25,11 @@ It is TJX's reference "made much better": the same named parts, built as one rea
 | # | Reference part | What it is (Our reading) | Kept as |
 |---|---|---|---|
 | R1 | Left round gauge, 0–280, digital "120 MPH" in its centre, a lane-and-car graphic in its lower part | speedometer with a digital speed | speedometer (left) with the digital speed in an LCD window under the hub |
-| R2 | Right round gauge, 0–8 ×1000 rpm, big "4" in its centre | tachometer with the gear inside | tachometer (right) with the gear field inside, under the hub |
+| R2 | Right round gauge, 0–8 ×1000 rpm, big "4" over "RPM x 1000" in its centre; the cyan sweep ends at 4 | tachometer with a digital rpm readout (the "4" is rpm, not gear) | tachometer (right). The digital rpm is dropped, because the needle carries the rpm. The gear field moves into this face (928 S4 P2, departure) |
 | R3 | Centre page: turn arrow and street text over a street map; or a menu list (Phone, Car Settings, Media, Navigation, Internet) | infotainment page | centre check-control LCD: TRAIL page (our own driven trail only) or COMPUTER page (honest on-board-computer list, §5) |
 | R4 | Outboard thin arc, left: H..C with coolant icon | temperature | outboard left small gauge: FUEL (§5 says why the sides swap) |
 | R5 | Outboard thin arc, right: H..C with fuel icon | fuel (the icon), though the scale is printed H..C | outboard right small gauge: TYRE TEMP C..H |
-| R6 | P R N D S strip under the centre page | automatic gear strip | dropped: the gear lives in the tachometer (R2), and a PRNDS strip shows an automatic the player may not drive |
+| R6 | P R N D S strip under the centre page, D lit | the reference's gear display | moved: the gear is a lit LCD digit in the tachometer's gear field. Reasons: a PRNDS strip shows an automatic the player may not drive (FH6 sends gears 0–10); the gear then sits where the rev zone ends (RL20); and the 928 lit its selector position in the tachometer's display field (P2) |
 | R7 | Top telltale row (turn arrows, lamps, ABS, belt) | telltales | dropped: the packet carries none of them (no fake lamps, CATALOG.md honesty rule) |
 | R8 | Cyan sweeps from 0 to the needle on both gauges | live sweep | dropped: period dials have a needle, not a filled sweep |
 
@@ -68,11 +68,13 @@ Still open, each with how it is closed:
 | P1 | 1987 S4 legend: left combination instrument, speedometer, central warning light, tachometer, right combination instrument | Cited: https://members.rennlist.com/pirtle/87man05.htm |
 | P2 | The gear position "lights up in the display field of the tachometer"; the maximum rpm is "the red mark at the end of the scale" | Cited: https://members.rennlist.com/pirtle/87man06.htm |
 | P3 | 1994 GTS: an "information system display" in the cluster with red lettering; priority I symbols flash, II and III do not | Cited: https://www.manualslib.com/manual/1336471/Porsche-928-Gts-1994.html?page=38 and page=43 |
-| P4 | An upshift indicator, "an orange arrow near the top of the tach", on some (reportedly US 5-speed) cars; on the 944 it is CASIS, computer-assisted shift indication from engine speed and throttle | Cited (excerpt): https://rennlist.com/forums/928-forum/35577-shift-light-always-on.html ; https://rennlist.com/forums/924-931-944-951-968-forum/466129-arrow-light-on-tachometer-2.html |
+| P4 | A 1984 928 owner's upshift light shows at part throttle ("less than wide open it says UPSHIFT"): an economy hint, not a high-rpm shift cue. On the 944 the system is CASIS, computer-assisted shift indication from engine speed and throttle. Where the lamp sits and what colour it is: not confirmed from a photo | Cited: https://rennlist.com/forums/928-forum/35577-shift-light-always-on.html ; Cited (excerpt): https://rennlist.com/forums/924-931-944-951-968-forum/466129-arrow-light-on-tachometer-2.html |
 
 What we take from it:
-- The gear field inside the tachometer (P2), which places the gear where TJX's reference has it (R2).
-- The orange upshift arrow lamp (P4), the one factory in-face shift cue among the candidates.
+- **The gear field inside the tachometer (P2).** The 928 lit the selector position there, which reads as an automatic's. Ours shows the engaged gear number: a departure, not a copy.
+- **The upshift arrow lamp (P4), with its job changed.** The real lamp is an economy hint at part throttle. Ours lights at the car's shift point.
+  - Departure recorded under RL21. Our reading of TJX's golden rule ("if retro or bespoke we keep wit that") is that it lets us keep the period device and time it to the dash's shift stage.
+  - TJX has not ruled on this exact change, so Lead · Design decides it at R0.
 
 ### 2.3 Rejected candidates (short)
 
@@ -103,36 +105,60 @@ Contact sheet: `D:\FH6\dashes\twin_dial_charm\research\goldens_and_siblings_shee
 | Sibling | Its look | How TwinDialCharm differs |
 |---|---|---|
 | HakosukaS20 (board r4) | 1969–72 Skyline; two dials in deep separate tubes on a bare panel; four small satellite gauges; a boxed "N" between the dials; white and orange print | one shallow common hood; BMW orange-red transmitted light everywhere (no white-lit print); red needles; an LCD dot-matrix page between the dials; no boxed gear |
-| AmgMbuxClassic (board v3.2) | the *same* TJX reference rebuilt as 2020s MBUX: white-lit rings on navy, a red light-line needle, a vector trail page | period film faces and needles; no lit rings or sweep; the trail is drawn in LCD pixels; orange-red, not white |
+| AmgMbuxClassic (board v3.2) | the *same* TJX reference rebuilt as 2020s MBUX: white-lit rings on navy, a red light-line needle, a vector trail page | differs in shape, not only colour (see below); also period film faces and needles, no lit rings or sweep, the trail drawn in LCD pixels, orange-red not white |
 | PorscheAnalog | five overlapping round dials | two big dials and two small ones in one hood |
 | RetroCyber | cyan VFD bar tachometer in a chamfered box | round needle dials; an LCD, not a VFD |
 | orch-retro's draft r1 (2026-12-15, `boards\r1\`) | 1983 European GT, amber VFD centre with the gear, charm on a centre hook | kept: era, spectacle cowl, side gauges. Changed: VFD → LCD (RetroCyber owns VFD); gear moved into the tachometer (TJX's R2 and the 928); amber → BMW 605 nm orange-red; the charm hangs in a declared lane that clears every glance zone (§6) |
 
-At thumbnail size, the cue that tells it apart is the warm orange-red glow of two large faces joined by one hood, with a small glowing pixel page between them.
+At thumbnail size, what tells it apart from AmgMbuxClassic is **shape first**, colour second:
+1. **One joined hood.** A wide stadium-shaped cowl joins both dials into one silhouette. AmgMbuxClassic floats two separate rings on black.
+2. **Quarter gauges.** The side gauges are quarter-fan gauges with their own pivots and needles, outboard-low at the cowl's corners. AmgMbuxClassic draws thin arcs hugging the dials.
+3. **A pixel page.** The centre page is a bezelled LCD with a visible pixel grid. AmgMbuxClassic draws a vector line.
+4. **Physical needles.** Needles with hub caps over printed faces. AmgMbuxClassic has a lit sweep and a light-line needle.
+
+Every backlight choice keeps all four. The choices are only period colours (§7), so no choice turns it white.
 
 ## 4. The rev device (rev-limiter law, RL1–RL22)
 
 ### 4.1 Form (RL1, golden rule)
 The tachometer carries the revs with its own period parts and nothing else:
 - **The needle.** Red M5 needle (C2).
-- **The red zone.** A printed red film band at the outer edge of the scale, lit from behind (C3, C6, C12, P2). It runs from the car's live `shift_rpm` to `limiter_rpm` (RL15). It is never painted at a fixed numeral.
-- **The upshift arrow lamp.** An orange arrow above the gear field inside the tachometer (P4).
+- **The zones.** A printed film track at the outer edge of the scale (C3, C6, C12):
+  - an orange caution zone from 0.75 × `shift_rpm` to `shift_rpm`
+  - a red zone from `shift_rpm` to `limiter_rpm` (RL15)
+  - neither is ever painted at a fixed numeral
+
+  A caution zone before the red is period print. Owners of a 1990 928 describe an "orange tick at 6600" before the red (Cited, excerpt: https://rennlist.com/forums/928-forum/384311-what-causes-digital-instrument-panel-to-do-this-pics-2.html).
+- **The upshift arrow lamp.** It sits inside the gear field, left of the gear digit (P4, with its job changed).
 - **No added row.** The SI LED row (C10) stays a service-row ornament and never becomes a rev ladder. It is a straight row of dots, and C11 says it was never factory.
+
+**Lit zones (Our reading, a departure under RL21).** No source shows a printed zone lit from behind in steps. We give the track its own lamps behind the film, the way the faces are lit (C12). That is how the period's light source makes the stages. Lead · Design rules on it at R0.
+
+**Track size (Computed):**
+- On the review car (limiter 8,700, shift 8,440) the track runs from 6,330 to 8,700 rpm.
+- On a 0–9,000 scale over 270° that is 2,370 / 9,000 × 270 = 71° of arc.
+- At r ≈ 200 px that is 248 px long, a large area at the glance (RL12).
+- Its thickness is 26 px, under the 42 px limit (RL13).
 
 ### 4.2 Stages (RL4–RL7, RL20)
 
 | State | When (Signals) | Red zone | Upshift arrow | Gear field | Needle |
 |---|---|---|---|---|---|
 | Rest / cruise | below stage 1 | printed, unlit, ≤ 0.20 luminance (RL18) | unlit lens, ≤ 0.20 | lit LCD digit | lit by spill |
-| Build-up | from 0.75, 0.85, 0.93 × `shift_rpm` | the band's backlight lamp warms in three steps, from the far end of the band towards `shift_rpm`; live red only from step 3 | unlit | unchanged | unchanged |
-| Shift | `rpm ≥ shift_rpm` (released 120 rpm under it) | whole band lit, steady, brightest it ever gets (RL11) | lit steady orange: the steady cue at the gear (RL20) | unchanged | unchanged |
-| Limiter | `on_limiter` | strobes at 10 Hz, lit on its first frame; band ≤ 42 px thick on the ring (RL13) | stays lit steady | 2 Hz `HeroGear` pulse (RL20: the strobe is not beside the gear, so the gear pulses) | unchanged |
+| Build-up | from 0.75, 0.85, 0.93 × `shift_rpm` | the caution zone's three segments light in turn (dim orange, orange, red-orange); live red-orange only from step 3 (RL18); the red zone stays unlit | unlit | unchanged | unchanged |
+| Shift | `rpm ≥ shift_rpm` (released 120 rpm under it) | the caution zone stays lit and the red zone lights steady red, the brightest the track gets before the limiter (RL11) | lit steady: the steady cue at the gear (RL20) | unchanged | unchanged |
+| Limiter | `on_limiter` | the whole track strobes at 10 Hz between white-hot (the lamps overdriven) and unlit, lit on its first frame | stays lit steady | 2 Hz `HeroGear` pulse (RL20: the strobe is not beside the gear, so the gear pulses) | unchanged |
 
 - **Reduced flash (RL14):** the band breathes at 2 Hz, 40% depth.
 - **No shift cue (RL17):** in top gear, or when Signals gives none, the arrow and the band show nothing past build-up.
 - **Shift and limiter differ by more than hue (RL19):**
   - shift: the arrow's shape plus a steady band
   - limiter: a strobing band plus the gear's pulse
+- **RL13, red flash:** the strobe is white-hot against unlit, never saturated red against dark, so it is not a red flash. Its area is the 26 px track, about 71° long. The flash audit measures both clauses on the build.
+- **RL20, gear and revs as one instrument (Computed):**
+  - The track ends at `limiter_rpm`, at −135 + 8,700 / 9,000 × 270 = 126° (about 4 o'clock).
+  - The gear field sits in the tachometer's lower face under the hub, so the track's end points into the gear field's upper-right corner, about 60 px from it.
+  - The arrow lamp is the steady cue at the gear. On the limiter, the gear digit's 2 Hz pulse is the gear's part.
 
 ### 4.3 Scales across cars (RL15, RL16)
 - **Tachometer.** The scale end rounds up the limiter to the next 1,000 rpm. Numerals print every 1,000 rpm below 10,000 and every 2,000 above, through `common::needle_dial::DialScale`. The red band starts at `shift_rpm` and its far edge sits at `limiter_rpm`.
@@ -155,8 +181,8 @@ The packet fields come from `crates/fh6-core/src/telemetry.rs`. Which fields are
 | Tachometer needle, red band, arrow | `rpm`, `shift_rpm`, `limiter_rpm`, `on_limiter` (Signals) | yes | §4 |
 | Gear field | `gear` (Signals) | yes | N and R through the shared gear glyph table, no `String` |
 | Left small gauge: FUEL | `fuel` (offset 288), 0..1 | **no** (check C) | Shown when the game simulates fuel, as in `BoschDdu` (`FUEL_FULL = 0.995`). **Fallback** (fuel ≥ 0.995, or not changing): the gauge becomes a BOOST/VAC gauge, a real period turbo instrument, from `boost_psi` (verified). The printed face switches with it, so the fuel needle never parks at F as a static part (OOP10). |
-| Right small gauge: TYRE TEMP | `tire_temp_fl/fr/rl/rr` (offsets 268–280), the mean of four, °F → °C | **no** (unit and offset are check C; `BoschDdu` assumes °F as `TYRE_TEMP_IN_F`) | Printed C..H with a tyre symbol. C = 40 °C, mid = 85 °C, H = 120 °C, following the tokens' thermal steps (70, 100, 112 °C). **Fallback** when the game sends no tyre temperatures (all four ≤ 0): the gauge becomes ENGINE LOAD from `power_watts` ÷ the car's peak power seen so far, labelled "LOAD". |
-| Centre TRAIL page | `position_x`, `position_z` → our own ring of 120 points | **no** (world position, check C) | Draws only where the car has driven; no map, no street names, no turn arrows. Says "TRAIL" and the distance driven (Computed from integrated `speed_ms × dt`) |
+| Right small gauge: TYRE TEMP | `tire_temp_fl/fr/rl/rr` (offsets 268–280), the mean of four, °F → °C | **no** (unit and offset are check C; `BoschDdu` assumes °F as `TYRE_TEMP_IN_F`) | Printed C..H with a tyre symbol. C = 40 °C, mid = 85 °C, H = 120 °C, following the tokens' thermal steps (70, 100, 112 °C). **Fallback** when the game sends no tyre temperatures (all four ≤ 0): the gauge becomes a THROTTLE gauge, 0–100% from `accel` (verified). It is a measured value, not a model, so it needs no `MODEL` label (CATALOG.md). |
+| Centre TRAIL page | `position_x`, `position_z` → our own ring of 120 points | **no** (world position, check C) | Draws only where the car has driven; no map, no street names, no turn arrows. Says "TRAIL" and the distance driven (Computed from integrated `speed_ms × dt`). **Fallback** when the position looks wrong (all zero, or unchanged for 2 s while `speed_ms` > 5): the page shows COMPUTER instead and says "NO POSITION" on its first line |
 | Centre COMPUTER page | integrated distance (trip), mean speed (trip ÷ time driven), stopwatch (timestamp), power (`power_watts`), boost | trip and mean speed derived from verified fields; labelled as computed | the honest stand-in for the reference's menu (R3); the period E31/E32 on-board computer listed functions of this kind (Cited: https://www.e31.net/bordcomputer_e.html) |
 | Charm swing | `acceleration_x`, `acceleration_z` (`Signals::g_lat`, `g_long`) | yes for the fields; the cabin **sign** of `acceleration_x` is unverified | the shared charm reads the sign from a config constant until a real lap checks it (CHARM-SPEC §4) |
 
@@ -170,19 +196,28 @@ The SI LED row, odometer and telltales are not driven:
 The shared charm is Lead · Design's (`D:\FH6\orchestrators\reviewers\charm\CHARM-SPEC.md`, board PASSED 2026-12-15). This dash decides only where and how it hangs.
 
 **Why not the default lanes (Computed):**
-- The cockpit envelope is 1440 × 560.
-- Two dials of radius 255 plus a 330-wide centre page fill it: 2 × 510 + 330 + 2 × 20 gaps = 1390.
-- The default top-corner lanes (340 × 420 at x 1200..1540 and 2300..2640) overlap the speedometer's and tachometer's upper outer quarter. So this dash has no free corner.
+- **Board r2 geometry:**
+  - dial faces of radius 222 with 16 px bezels, centred at x 1480 and 2360, y 1795
+  - so the speedometer spans x 1242..1718 and the tachometer 2122..2598
+  - a 316-wide centre page between them
+  - quarter gauges of radius 112 pivoting at (1228, 2048) and (2612, 2048), in the cowl's lower outer corners. Each sits 358 px from its dial's centre, so its arc (358 − 112 = 246) clears the 238 px bezel.
+- **The corner lanes collide.** The default lanes (340 × 420 at x 1200..1540 and 2300..2640, y 1515..1935) overlap the speedometer's and tachometer's upper outer quarter. So this dash has no free corner.
 
 **Proposed lane: "Centre notch"**:
-- **Where:** the V between the two dial cowls, above the centre page. This is where a real charm hangs: from the mirror, centred above the binnacle.
-- **Hook:** (1920, 1515), on the cowl's top edge.
+- **Where:** the V between the two dial lobes of the cowl, above the centre page. This is where a real charm hangs: from the mirror, centred above the binnacle.
+- **Hook:** (1920, 1527), on the cowl's top edge. The cowl's lobes have radius 268 about y 1795, so 1795 − 268 = 1527.
 - **Cord:** 130 px.
-- **Charm:** up to 90 px. Real charms are worn this size, and CH6 allows 64–110.
-- **Swept hull at the ±28° clamp (Computed):**
-  - The far edge reaches (130 + 90) × sin 28° = 103 px in x, plus half the charm's width (≈ 30 px) = 133 px.
-  - Hull: x 1787..2053, y 1515..1735, since (130 + 90) × cos 0° = 220 at rest.
-  - Lane box with the 24 px margin: x 1763..2077, y 1515..1759.
+- **Charm:** C5 brand fob, 44 px wide and 96 px tall with its ring. C4 piston on its ball chain fits the same box. Both sit inside CH6's 64–110 px.
+- **Swept hull (Computed):**
+  - Under acceleration the charm reads 4% larger (CHARM-SPEC §4), so its height is 96 × 1.04 = 100 px.
+  - At rest its bottom is at 1527 + 130 + 100 = 1757.
+  - At the ±28° clamp the far edge reaches (130 + 100) × sin 28° + 44 / 2 = 108 + 22 = 130 px in x.
+  - Hull: x 1790..2050, y 1523..1757.
+  - Lane box with the 24 px margin: x 1766..2074, y 1499..1781.
+  - The centre page's bezel starts at y 1790, so it clears the box by 9 px.
+- **Size (CH6, Computed):**
+  - charm area 44 × 96 = 4,224 px² against the envelope's 1,440 × 560 = 806,400 px², which is 0.52% (under 2%)
+  - against the lane's 308 × 282 = 86,856 px², it is 4.9% (under 25%)
 - **What it must never cover (CH2):**
   - gear field and arrow: inside the tachometer, below its hub, x ≥ 2190
   - digital speed: inside the speedometer, x ≤ 1650
@@ -190,7 +225,7 @@ The shared charm is Lead · Design's (`D:\FH6\orchestrators\reviewers\charm\CHAR
   - centre page: starts at y 1771, below the lane box
 
   Every one of these sits outside the lane box. The board measures each one.
-- **Rest pose:** hanging straight down, the charm's top 12 px below the cowl lip, in front of the dark notch, never in front of a lit face.
+- **Rest pose:** hanging straight down from the hook, in front of the cowl's dark notch between the two lobes. The charm's top is at y 1657 and its bottom at 1757. It is never in front of a lit face.
 - **Swing:** the shared spring, with ω = 2π · 1.1 Hz, ζ 0.18 (Full) or 0.30 (Calm, default), clamp ±28° or ±18°. No dash-specific damping.
 - **Limits:** under braking the charm swings away and reads 6% smaller (CHARM-SPEC §4), so its bottom rises. No limit beyond the shared ones.
 - **Style:** 3D (rendered sprite), because this is a Classic Analog dash with rendered hardware (CH10). So the hood view shows no charm (CHARM-SPEC §2).
@@ -209,14 +244,14 @@ Every element, its rank and its telemetry. Rank follows `fh6-hmi-design-rules`: 
 | # | Element | Rank | Telemetry | View |
 |---|---|---|---|---|
 | F1 | Tachometer: film face, white print lit orange-red, 1,000 rpm numerals, red M5 needle, hub cap | 2 | rpm, limiter | cockpit, hood |
-| F2 | Tachometer red film band, `shift_rpm` → `limiter_rpm`, three build-up steps, steady at shift, 10 Hz on the limiter | 1 (at shift) | shift_rpm, limiter_rpm, on_limiter | cockpit, hood |
+| F2 | Tachometer zone track (26 px film at the scale's outer edge, §4.1): orange caution zone 0.75 × `shift_rpm` → `shift_rpm` lit in three steps, red zone `shift_rpm` → `limiter_rpm` steady at shift, whole track white-hot ↔ unlit at 10 Hz on the limiter | 1 (at shift) | shift_rpm, limiter_rpm, on_limiter | cockpit, hood |
 | F3 | Gear field: an LCD window in the lower tachometer face, gear digit with the 2 Hz pulse on the limiter | 1 | gear | cockpit, hood |
-| F4 | Upshift arrow lamp above the gear field, steady from shift | 1 (at shift) | shift_rpm | cockpit, hood |
+| F4 | Upshift arrow lamp inside the gear field, left of the gear digit, steady from shift | 1 (at shift) | shift_rpm | cockpit, hood |
 | F5 | Speedometer: film face, 0–320 km/h or 0–200 mph, red needle, stop pin | 3 | speed | cockpit, hood |
 | F6 | Speed LCD window in the lower speedometer face: tabular speed, unit, trip line | 1 | speed, integrated distance | cockpit, hood |
-| F7 | Centre check-control LCD (orange-red dot matrix): TRAIL page or COMPUTER page | 4 | position (TRAIL); trip, mean speed, stopwatch, power, boost (COMPUTER) | cockpit; hood: a short 1-line strip |
-| F8 | Outboard left small gauge: FUEL, with BOOST/VAC fallback | 4 | fuel, boost | cockpit, hood |
-| F9 | Outboard right small gauge: TYRE TEMP, with LOAD fallback | 4 | tyre temps, power | cockpit, hood |
+| F7 | Centre check-control LCD (orange-red dot matrix): TRAIL page or COMPUTER page | 4 | position (TRAIL, with the NO POSITION fallback); trip, mean speed, stopwatch, power, boost (COMPUTER) | cockpit; hood: a short 1-line strip |
+| F8 | Outboard-low left quarter gauge (own pivot, 90° sweep, its own needle): FUEL, with BOOST/VAC fallback | 4 | fuel, boost | cockpit, hood |
+| F9 | Outboard-low right quarter gauge: TYRE TEMP, with THROTTLE fallback | 4 | tyre temps, accel | cockpit, hood |
 | F10 | Service-interval LED row and OILSERVICE / INSPECTION print, unlit | 5 (ornament) | none, always unlit at ≤ 0.20 | cockpit |
 | F11 | One shallow hood (cowl) in grained black ABS, a lip highlight, flat anti-glare glass over both dials | static | none (static ≤ 0.20) | cockpit; hood: no cowl, dials and glass only |
 | F12 | The charm, centre-notch lane, 3D C5 or C4 | none | g_lat, g_long | cockpit only |
@@ -227,9 +262,10 @@ Every element, its rank and its telemetry. Rank follows `fh6-hmi-design-rules`: 
 | Key | Default | Choices |
 |---|---|---|
 | `TwinDialCharmNeedle` | M5 red | M5 red, E34 white, Porsche orange |
-| `TwinDialCharmBacklight` | BMW 605 nm orange-red | BMW orange-red, Porsche green, Audi red, ice white |
+| `TwinDialCharmBacklight` | BMW 605 nm orange-red (C6) | BMW orange-red; Audi orange (the Ur-quattro's "orange digital dashboard", Cited: https://audifans.com/mirror/www.isham-research.co.uk/quattro/orange_dashboard/p04.html); Porsche 928 red (the information display's "red lettering", P3) |
 | `TwinDialCharmFace` | black film | black film, dark grey anthracite |
 | `TwinDialCharmCentre` | TRAIL | TRAIL, COMPUTER |
+| `TwinDialCharmComputer` | AVG SPEED | the COMPUTER page's one function: TRIP, AVG SPEED, TIMER, POWER, BOOST |
 
 ## 8. Reuse gate (kit-and-prebuild-reuse-gate, KPR1–KPR5)
 
@@ -242,17 +278,17 @@ Every element, its rank and its telemetry. Rank follows `fh6-hmi-design-rules`: 
 
   | Need | Existing kit part |
   |---|---|
-  | crystal over the faces | `OpticalGlass` (`paint.rs`) as flat anti-glare glass, n_d 1.52 |
-  | the ring light on the bezels | `RingLight`, `softbox` |
-  | the needle and the gear field's 2 Hz pulse | `anim::Spring`, `Hysteresis`, `Strobe` / `StrobeClock` |
-  | the LCD pixel grid | `sd_bar` instances |
-  | the LCD digits | `sd_seven` |
-  | numerals and labels | the MTSDF text path |
-  | the brand logo | `logo::CarLogo` |
+  | crystal over the faces | `OpticalGlass` (`crates/fh6-kit/src/paint.rs`) as flat anti-glare glass, n_d 1.52 |
+  | the ring light on the bezels | `RingLight` (`paint.rs`), `softbox` (`crates/fh6-kit/src/shaders/shape.wgsl`) |
+  | the needle and the gear field's 2 Hz pulse | `Spring`, `Hysteresis`, `Strobe` / `StrobeClock` (`crates/fh6-kit/src/anim.rs`) |
+  | the LCD pixel grid | `sd_bar` instances (`shape.wgsl`) |
+  | the LCD digits | `sd_seven` (`shape.wgsl`) through `common::seg7` |
+  | numerals and labels | the MTSDF text path (`crates/fh6-kit/src/text.rs`) |
+  | the brand logo | `CarLogo` (`crates/fh6-kit/src/logo.rs`) |
 
   Nothing new is needed in the kit.
 - **`KPR3`: yes.**
-  - `common::needle_dial` covers both dials (`NeedleDial`, `DialConfig`, `DialScale`, `LimiterCue::None`, because §4 replaces the face wash).
+  - `common::needle_dial` (`crates/fh6-clusters/src/common/needle_dial.rs`) covers both dials (`NeedleDial`, `DialConfig`, `DialScale`, `LimiterCue::None`, because §4 replaces the face wash).
   - `common::seg7` covers the gear and speed windows (`Seg7Number`, `Emission::Matte`, because an LCD has no glow).
   - Also reused: `common::hero_gear::HeroGear` (its `pulse()` on the limiter), `common::speed::TabularSpeed`, `common::label` (`micro_label`, `logo_zone`), `common::bezel` (`over_clear`, `level_alpha`) and `housing.rs`.
   - `review.rs` states and sequence.
@@ -271,3 +307,5 @@ Every element, its rank and its telemetry. Rank follows `fh6-hmi-design-rules`: 
 | Fuel, tyre temperature, world position and the `acceleration_x` sign checked in the real game (check C) | coordinator, at the real-game check | the build's defaults, not the board |
 | FIT-LIST row and the centre-notch lane | Lead · Design | the charm on the board passing R0 |
 | TJX's yes to keep local copies of the reference photos (asked through the desk, 2026-12-15) | TJX desk | the board's "real" column shows the URL until then |
+| A lit-at-night E34 M5 close-up; the M5's red-zone start and US dial maximum; a photo of the 928 arrow's place and colour; the S4 manual page on the gear field | this thread, if time allows before R0 | none: the dash's zones follow `shift_rpm`, and the arrow and gear field are recorded departures |
+| The step-1 gate (research-scout-lead, 2026-12-15) raised 9 findings: P4, R2/R6, width budget, RL20/RL13, sibling shape, charm hull, backlight sources, spec.md, fallbacks | this thread | fixed in this revision (§0, §1, §2.2, §3, §4, §5, §6, §7); spec.md updated |
