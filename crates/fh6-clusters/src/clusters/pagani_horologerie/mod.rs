@@ -4,6 +4,22 @@
 //! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
 //! dash thread replaces this module with the dash described in `spec.md`
 //! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
+//!
+//! **Build in progress (2026-12-15).** The models below are written and tested ahead of the
+//! drawing, which waits for the plate to pass stage 4 of the pipeline (Tools · Asset check):
+//! [`geom`] (the zone table from board v3), [`scale`] (both dials, the per-car rev scale and the
+//! live red zone), [`stages`] (the four rev stages in the chapter ring, the drum lip and the hub
+//! lamp), [`needles`] (springs and the start-up sweep), [`drum`] (the rolling gear),
+//! [`porthole`] (the crown wheels geared to their needles) and [`readout`] (the screen's
+//! figures).
+pub(crate) mod drum;
+pub(crate) mod geom;
+pub(crate) mod needles;
+pub(crate) mod porthole;
+pub(crate) mod readout;
+pub(crate) mod scale;
+pub(crate) mod stages;
+
 use crate::common::scaffold::Scaffold;
 use fh6_core::ClusterTheme;
 use fh6_kit::cluster::Setup;

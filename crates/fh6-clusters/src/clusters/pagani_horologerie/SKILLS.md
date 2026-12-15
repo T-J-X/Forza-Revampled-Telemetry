@@ -13,7 +13,7 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 | 3. ComfyUI | `kit-and-prebuild-reuse-gate` (`KPR1`, `KPR4`, `KPR5`, `KPR8`, `KPR9`), then `comfyui-hero-textures` | At least one bespoke ComfyUI surface the board shows, prompted as raw material only (never "gauge" or "dial"). Check the kit's swatches first. |
 | 4. Blender | `kit-and-prebuild-reuse-gate` (`KPR4`, `KPR5`), then `blender-hero-assets` | The fluted aluminium crescent and bezels, the porthole movement with a separate rotating wheel layer, the recessed silver dial centres, the needles and domed hubs, each at three light azimuths. |
 | 5. Direction check | `fh6-visual-review` (DC lines, `cold-reviewer` once), `automotive-hardware-parity` (`AHP1`–`AHP7`, `AHP11`), `optical-oled-physics-audit` (`OOP1`–`OOP4`, `OOP11`), `driver-glance-and-motion-audit` (`DGM1`, `DGM2`, `DGM8`, `DGM10`, `DGM15`), `design:design-critique` | Reference set: the Utopia Roadster driver's view (photo 1) and the coupe dashboard (photo 2) side by side with the render, both orders. |
-| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | `Geom` zone table at the top of `mod.rs`; `config.extra` keys for bezel finish, dial-centre finish and the porthole. |
+| 6. Build | `rust-best-practices` first, `rust-skills`, `rust-patterns` | The zone table is `geom.rs` (board v3 px); the models are `scale.rs`, `stages.rs`, `drum.rs`, `porthole.rs`, `readout.rs` and `needles.rs`, each with its unit tests; `config.extra` keys for bezel finish, dial-centre finish and the porthole. Every cargo build runs under `gpu-lock run --lane build` (or `take`) with `CARGO_BUILD_JOBS=4`; `--priority merge` only for closing jobs. |
 | 7. Verify | `rust-testing`, `optical-oled-physics-audit` (`OOP9`), `driver-glance-and-motion-audit` | Commands below; extreme cars (12,000+ rpm compresses the scale into the arc, a 4,500 rpm diesel, an EV with no idle). |
 | 8. Product page | built by `preview-export` | Read the Penpot page `10 · Configurator` first. |
 | 9. Handover | [HANDOVER_TEMPLATE.md](../../../../../program/HANDOVER_TEMPLATE.md) | Departures from the brief (RESEARCH §9) each with its reason. |
@@ -23,7 +23,7 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 
 - `common::needle_dial`: the Classic `needleDial` tach, a horology-grade rev counter for a transparent OLED; the base for both dials.
 - `common::bezel`: a thin light-driven ring round a black cavity, never a filled plate; the crescent's and bezels' outlines.
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the brow rail strip and its strobe on the strip's own clock.
+- `common::shift` (S1 to S6) and the kit's `Signals` (`shift_rpm`, `limiter_rpm`, `on_limiter`), `Strobe::LIMITER` and `StrobeClock`: the four rev stages of the chapter ring, the drum lip and the hub lamp (`stages.rs`; board v3 has no brow strip and no lamp row).
 - `common::hero_gear`: gear state colours and gear-change timing, which the grande-date jump uses.
 - `common::speed` (`TabularSpeed`, hysteresis) and `common::label` (`MicroLabel`, `LogoZone`): the speed digits, labels, and the logo zone where the real car has its PAGANI plaque.
 - `housing.rs` (`housing::shown`) and `review.rs` (the four states and the 60-frame sequence).
@@ -41,14 +41,15 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
   - `polished_steel_matcap` (Blender sprite, 1012 px at 1:1, rest key −135° and swing keys −160° and −110°): the needles, hubs and screws. Fits the real car.
 - **Recipe:** [pagani_horologerie.rs](../../../../../tools/asset-forge/src/recipes/pagani_horologerie.rs), registered and empty. Replace the body of its `build`.
 - **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters pagani_horologerie build --set pagani_horologerie`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild pagani_horologerie` (re-makes the kit)
+  - `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (local card under `gpu-lock`; the cloud lane is closed, root rule 15)
+  - `cargo run --release -p asset-forge -- prebuild pagani_horologerie` (re-makes the kit)
+  - Plate v4 and its recipe are orch-hypercar's (PR #88, 2026-12-15): the build thread does not edit the recipe.
 - **Work the research calls for:** Blender for the fluted crescent and bezels, the porthole movement and the needles and hubs; a computed cone normal for the silver centres; one bespoke ComfyUI surface chosen on the board. Every asset at 4K, a row in `assets/clusters/pagani_horologerie/ASSETS.md` (recipe, seed, licence, master file name).
 - **Masters:** `D:\FH6\dashes\pagani_horologerie\masters\` (`--masters` writes there first); Google Drive `FH6 WheelDash v2 - 4K Masters\pagani_horologerie\` is the fallback.
 
 ## Penpot
 
-- Page `07 · PaganiHorologerie` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Page and board IDs: not recorded (none in `README.md`; no `HANDOVER.md`).
+- Page `07 · PaganiHorologerie` in the master file (ID in [PENPOT.md](../../../../../docs/design/PENPOT.md)). Board v3 and v3.1 were drawn by orch-hypercar and exported to `D:\FH6\dashes\pagani_horologerie\boards\v3\` and `v3.1\` (`gen4.mjs`, `gen41.mjs`, `*.layers.json`); their page and board IDs are not yet in `README.md`.
 - Take a copy with `gpu-lock take --lane penpot` and use only that copy's tools. Export every board to `D:\FH6\dashes\pagani_horologerie\boards\`.
 
 ## Review commands

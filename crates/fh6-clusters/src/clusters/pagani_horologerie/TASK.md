@@ -8,14 +8,16 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Branch `claude/laughing-goldwasser-e3ac26`, cut from `main` at `b4aa4599`, with `origin/claude/orch-hypercar-aefcbe` (`c0b0cf91`, PR #88: plate v3, sprites, recipe, `ASSETS.md`) merged in.
 - Research: step 1 done ahead by orch-hypercar (`RESEARCH.md`, "Step 1 completed ahead", and "Board v2 and its departures").
 - Board v3: `D:\FH6\dashes\pagani_horologerie\boards\v3\` (six states, `gen4.mjs`, `*.layers.json`). R0 by Lead · Design: **PASS** (2026-12-15, `boards\v3_review_orch-reviewers\FINDINGS.md`), with two items carried to code: a lume hub lamp that warms at the shift (or a recorded departure), and the right dial's knurl specular capped below the lit sector's peak (05 limiter, k1).
-- Plate v3 (Blender, no brow lamp row, satin needle, plate p95 0.078): **not yet passed by Tools · Asset check** (no entry in `D:\FH6\orchestrators\tools\asset-checks\`). Under the asset gate it is not used in code until it passes; the code draws the procedural fallback until then.
-- Code: the scaffold. Goldens: 4, drawing the scaffold.
+- Board v3.1 (orch-hypercar, 2026-12-15, `boards\v3.1\gen41.mjs`): OIL became TORQUE (Nm with kW, lb-ft with hp; 0 at or below 300 rpm) and the COMFORT / SPORT label was removed, its slot left black.
+- Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
+- Code: the scaffold still draws. Non-visual models written and unit-tested (2026-12-15): `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4, drawing the scaffold.
 
 ### Open before or during the build (raised to orch-hypercar, 2026-12-15)
-1. Board v3's screen shows **OIL °C**: the packet has no oil temperature (`fh6-core::telemetry`), so the row would be a hardcoded stand-in (root rule 2). Proposed: TORQUE (from power and rpm, or the decoded `torque`), on the board first.
-2. The **COMFORT / SPORT** mode label has no telemetry source. Proposed: drop it, or a fixed label from config, on the board first.
-3. **RL17** (no shift cue in top gear or on an EV): `Signals` has no "no shift cue" flag yet, so it is NOT ASSESSED until shared code adds one.
-4. Board v3 sweeps **270° from −135°** with a fixed 0–7 scale (research: about 285° from −150°, 40° per 1,000). The code keeps 270° (the porthole stays clear) and sets the scale end per car from `limiter_rpm` (RL15, RL16); the AGENTS.md unit-test angles (30° per 1,000) are superseded and get new values. Departure goes in the handover.
+1. ~~OIL °C~~: settled by board v3.1 (TORQUE).
+2. ~~COMFORT / SPORT~~: settled by board v3.1 (removed, slot black).
+3. **RL17** (no shift cue in top gear or on an EV): `Signals` has no "no shift cue" flag yet, so it is NOT ASSESSED until shared code adds one (orch-hypercar accepted, 2026-12-15).
+4. Board v3 sweeps **270° from −135°** with the scale end per car from `limiter_rpm` (RL15, RL16): accepted by orch-hypercar 2026-12-15 and logged in `RESEARCH.md`; the AGENTS.md test angles are updated. Departure goes in the handover.
+6. The gear drum is 150 px wide with a cap about 118 (brief: window 220, cap 150): logged as a departure in `RESEARCH.md`; the gear's contrast and blur gate are checked at R1.
 5. `fuel`, `tyre_temp` and `distance_traveled` (FUEL, TYRES, TRIP) are decoded but unverified offsets (root rule 1): say so in the handover; `fuel` hides at `>= 0.995` (`OOP10`).
 
 ## Audit 2026-12-01
@@ -54,7 +56,7 @@ Make at least one bespoke ComfyUI surface that the board shows, raw-material pro
 ### 6. Step 4: Blender
 Through the recipe and the hero library: the fluted bright aluminium crescent and bezels, the porthole movement with a separate wheel layer that turns, the recessed silver dial centres, the needles and polished domed hubs (with `polished_steel_matcap`), at three light azimuths, all 4K.
 - Done when: the runtime files are in `assets/clusters/pagani_horologerie/` with `ASSETS.md` rows and the masters are on D:.
-- Done: no (plate v3 at c0b0cf91 is in assets/clusters/pagani_horologerie/ with ASSETS.md rows; it waits for Tools · Asset check)
+- Done: no (plate v3 at c0b0cf91 is in assets/clusters/pagani_horologerie/ with ASSETS.md rows, but Asset check sent it BACK on 2026-12-15; plate v4 is orch-hypercar's)
 
 ### 7. Step 5: first build and direction check
 Replace the scaffold with a first build that draws the Blender plate at full strength with live data roughed in; render `02_mid_cruise` in the cockpit composite; run the direction check against photos 1 and 2 and post `DIRECTION CHECK PaganiHorologerie`.

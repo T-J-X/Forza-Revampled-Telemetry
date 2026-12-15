@@ -295,3 +295,18 @@ Board v2 answers a pre-review of v1: a research check, a check against orch-revi
 | Quarter-thousand rev ticks | Our reading: no photo resolves the tick spacing |
 
 Still open after v2: the rib direction on the collars (radial on the board, from photo 01 at low resolution), the slots' purpose, what turns in the porthole, the start-up sweep, the exact typeface.
+
+### Board v3 and v3.1 and the build's departures (build thread, 2026-12-15)
+Board v3 (orch-hypercar, R0 PASS by Lead · Design on 2026-12-15) and v3.1 (orch-hypercar, 2026-12-15, answering the build thread) are in `D:\FH6\dashes\pagani_horologerie\boards\v3\` and `v3.1\`. The code ports `gen41.mjs` (`geom.rs`).
+
+| Departure | Why |
+|---|---|
+| Both dials sweep 270° from −135° (7:30) to +135° (4:30), not the Utopia's about 285° from −150° | Board v3: the 6 o'clock porthole stays clear of every numeral (v2 review item 4) |
+| The rev scale is set per car: its end is the next whole step above the live limiter (6,700 rpm gives 0 to 7, 38.6° per 1,000), numerals every 1,000 up to 10,000 rpm, every 2,000 up to 20,000, then 5,000 and 10,000, at most 11 numerals | Rev-limiter spec RL15 and RL16 (accepted by orch-hypercar, 2026-12-15). This replaces the AGENTS.md test angles (−150° + 30° per 1,000): the unit tests assert the board's 270° geometry instead |
+| The red zone runs from the live shift rpm to the live limiter, never from the printed 7 | RL15 |
+| No shift lights: the tach's chapter ring carries the build-up (from 0.85 × shift rpm), the shift (warm, steady) and the limiter (red, the only strobe); the drum lip echoes shift and limiter; a lume hub lamp warms at the shift and never strobes | TJX's golden rule (2026-12-09); board v3; the hub lamp is Lead · Design's R0 item |
+| Speed scale 0 to 360 km/h, numerals every 40 (0 to 240 mph every 30), not 0, 20, then every 30 to 380 | Board v3: a clean 270° face; faster cars hold the needle at the end |
+| The gear drum is 150 px wide with a gear cap of about 118 px, under the brief's Risk line (window ≥ 220, cap ≥ 150) | Board v3 inside the Utopia screen's proportions; R0 passed it |
+| Screen left column BOOST, TORQUE, POWER; right FUEL, TYRES, TRIP; no drive-mode label | The game sends no oil temperature, coolant, clock or drive mode (board v3.1). TORQUE = kW × 9549 ÷ rpm, 0 at or below 300 rpm |
+| The porthole wheels turn with their needles at 28:30 (tach) and 48:30 (speed) | The category rule (a mechanism seen working); what turns in the real porthole is still open |
+| RL17 (no shift cue in top gear or on an EV): NOT ASSESSED | `Signals` has no shared flag for it yet |
