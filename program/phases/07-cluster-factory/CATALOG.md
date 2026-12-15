@@ -131,7 +131,7 @@ One thread per dash, at most 8 at once (TJX, 2026-11-28, raised from 4 to 6, the
 | 19 | 22 | [`ChronoEventHorizon`](../../../crates/fh6-clusters/src/clusters/chrono_event_horizon/) | Sci-Fi | concept | Sci-Fi | cockpit | ☐ |
 | 20 | 54 | `Gt3RsApogee` | Supercar | inspired | Classic Analog | cockpit | ☐ |
 | 21 | 6 | [`GlyphDotMatrix`](../../../crates/fh6-clusters/src/clusters/glyph_dot_matrix/) | Retro | concept | Modern Digital 2027 | cockpit | ☐ |
-| 22 | 55 | `Gt7CockpitPro` | Motorsport | inspired | Modern Digital 2027 | cockpit | ☐ |
+| 22 | 55 | `Gt7CockpitPro` | Motorsport | inspired | Modern Digital 2027 | cockpit | ✅ |
 | 23 | 29 | [`ChronoMultiverse`](../../../crates/fh6-clusters/src/clusters/chrono_multiverse/) | Psychedelic | concept | Fluid / Generative | cockpit+hood | ☐ |
 | 24 | 56 | `LiquidMorph` | Abstract | concept | Liquid Glass | cockpit | ☐ |
 | 25 | 9 | [`BugattiTourbillon`](../../../crates/fh6-clusters/src/clusters/bugatti_tourbillon/) | Hypercar | recreation | Classic Analog | cockpit | ☐ |
