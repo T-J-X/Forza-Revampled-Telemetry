@@ -2,6 +2,10 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-15
+
+Direction changed 2026-12-10 (HISTORY.md): the 2023 992.1 GT3 RS cluster; items 3 to 5 below are now the board v8 (Penpot, real vs board), the Blender rev counter (turned dial, bezel, needle, hub, dial print), screen glass and pillar. The ball, cage, transfer plot and docking lights are dropped. Board v8 is with Lead · Design. Branch `claude/dash-gt3-rs-apogee`.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
