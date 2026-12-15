@@ -25,12 +25,12 @@
 //! | Zone | Outline | Centre | Size | Glass (profile) | Holds |
 //! |---|---|---|---|---|---|
 //! | Loupe | disc | (0, −50) [(0, −15)] | R 200 [152] | `Profile::magnifier(R, 2.5)`, swelling to ×n² at the shift point; `Refraction::Detail` | rank 1: the rpm (cap 27 [20.5] at 1×, 68 [51] seen), the tape and the vernier (rank 3, ≤ 20% luminance but the lit line) |
-//! | Ring of light | 270° arc | the loupe's centre | radius R + 12 [R + 9], 6 [5] px | – | rank 1 and 2: the coarse rpm and the rev limiter (stages, steady shift lamp, limiter strobe); a dim red zone from the shift rpm to max |
-//! | Speed slab | rectangle, corners cut | (−370, 70) [(−390, 0)] | 291 × 140 [250 × 120], cut 10 [9] | flat top, 0.12 h bevel | rank 2: speed, cap 64 [54], its unit and an mph tape with a fixed index |
-//! | Gear prism | square, corners cut | (340, 70) [(390, 0)] | 197 [169] square, cut 34 [29] | flat top, facets at 32° (exponent 1) | rank 1: the gear, cap 112 [96] |
+//! | Ring of light | 270° arc | the loupe's centre | radius R + 12 [R + 11], 6 [5] px | – | rank 1 and 2: the coarse rpm and the rev limiter (stages, steady shift lamp, limiter strobe); a dim red zone from the shift rpm to max |
+//! | Speed slab | rectangle, corners cut | (−373, 70) [(−390, 0)] | 291 × 140 [250 × 120], cut 10 [9] | flat top, 0.12 h bevel | rank 2: speed, cap 64 [54], its unit and an mph tape with a fixed index |
+//! | Gear prism | square, corners cut | (330, 70) [(390, 0)] | 197 [169] square, cut 34 [29] | flat top, facets at 32° (exponent 1.6) | rank 1: the gear, cap 112 [96] |
 //! | G zone | lattice | (−620, 70) [(−690, 0)] | 150 × 150 [150 × 130], pitch 20 | – | rank 4: the dots, ≤ 20% luminance; the "G" label under it |
 //! | G-lens | disc | over the lattice, at the felt force | R 34 [30] | `Profile::magnifier(R, 1.25..2.0)` by load | rank 4: load as dot size; its rim light steps with tyre slip |
-//! | Logo | zone | (610, 70) [(690, 0)] | 200 × 48 | – | rank 5: the car's logo or the custom name |
+//! | Logo | zone | (594, 70) [(690, 0)] | 248 × 56 [320 × 56] | – | rank 5: the car's logo or the custom name, a wide wordmark about 18 [23] px tall |
 //!
 //! Signature moments:
 //! - **Swell (shift point):** over the last 300 rpm before the shift point the loupe's base
@@ -60,8 +60,9 @@
 //! line on the tape), and the four combined tyre slips. The torque and tyre-slip offsets are
 //! decoded but unverified until the real-game check C (`fh6_core::telemetry`); a zero torque
 //! falls back to power, and four zero slips fall back to body slip. Nothing is synthesised.
+use std::f32::consts::FRAC_1_SQRT_2;
+
 use crate::clusters::liquid_glass::{aim_studio, studio_glass};
-use crate::common::glass_plate::legibility_halo;
 use crate::common::hero_gear::HeroGear;
 use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
@@ -100,6 +101,8 @@ const FIELD_SHARE: f32 = 0.86;
 /// Texels per pixel of the detail plane the loupe refracts: the image at ×3.13 is still sharper
 /// than one texel per screen pixel.
 const DETAIL_DENSITY: f32 = 4.0;
+/// The kit's largest detail plane, in texels a side (`fh6_kit` scene `MAX_DETAIL_TEXELS`).
+const DETAIL_TEXELS: f32 = 2048.0;
 /// The print under the loupe at 1×, in px for a loupe of radius `PRINT_R` (it scales with R):
 /// the reading's centre and cap height, the tape's line (ticks hang up from it), the spacing of
 /// 100 rpm, the three tick lengths and the vernier's lines below the tape (unlit and lit).
@@ -113,6 +116,11 @@ const DIV: f32 = 9.0;
 const TICKS: [f32; 3] = [6.0, 10.0, 16.0];
 const VERNIER_TOP: f32 = 1.5;
 const VERNIER_LEN: [f32; 2] = [5.0, 8.5];
+/// The learned band's hatch in the print at 1×: its height, the pitch of its 45° lines (px), and
+/// the most lines it draws (the field is 2 × 0.86 R wide at most).
+const HATCH_H: f32 = 4.0;
+const HATCH_PITCH: f32 = 3.0;
+const HATCH_MAX: f32 = 80.0;
 /// The vernier's line 0, in whole divisions from the index: line i then meets a tape tick when
 /// the tape stands i tenths past one (`vernier_line`).
 const VERNIER_ZERO: f32 = -4.0;
@@ -140,26 +148,50 @@ const STATIC_LUMA: f32 = 0.19;
 /// The tape's ticks, the lattice, the vernier's unlit lines and the ring's track: under the
 /// static cap.
 const SCALE_LUMA: f32 = 0.16;
-/// The ring of light's level (a share of the primary colour), so it never outshines the gear.
-const RING_LEVEL: f32 = 1.0;
-/// On the limiter's lit phase the ring steps up from the steady shift lamp: this much wider,
-/// with a core this far from the lamp towards white (Lead · Design's R0, 2026-12-09).
-const LIMITER_WIDEN: f32 = 1.5;
-const LIMITER_HOT: f32 = 0.6;
+/// The reading's light (linear luminance on black): one step under the speed and the gear, so the
+/// rank order holds at the glance gate (gear, speed, then the rpm; panel item 1). Still about
+/// 9:1 on black.
+const READ_LUMA: f32 = 0.42;
+/// On the limiter's lit phase the ring steps up from the steady shift lamp: this much wider than
+/// the fill (14 px on the cockpit against the shift's 8), with a core as wide as the fill this far
+/// from the lamp towards white, so a still of the limiter never reads as the shift (Lead · Design's
+/// R0, 2026-12-09; panel item 3: 9 px plus a 3 px core was hardly a step).
+const LIMITER_WIDEN: f32 = 7.0 / 3.0;
+const LIMITER_HOT: f32 = 0.85;
 /// The loupe's environment reflection against the family's: its rim arcs mirror the ring lamp
 /// and the strips, which barely move on a straight, so they stay under the 0.20 static cap
 /// (the panel's OOP5: p95 0.36 at 1.0).
 const LOUPE_ENV: f32 = 0.5;
+/// The loupe's key: its elevation (degrees; the family's is 40) and its radiance against the
+/// family's, so its glint lands in the outer band, off the print, and stops short of white.
+const LOUPE_KEY_ELEVATION_DEG: f32 = 12.0;
+const LOUPE_KEY_GAIN: f32 = 0.75;
+/// The loupe's dispersion against sapphire's: lateral colour under a pixel at the swell.
+const LOUPE_DISPERSION: f32 = 0.3;
+/// The prism's facet profile: a little curved, so each facet holds a gradient (1.0 is flat).
+const PRISM_EXPONENT: f32 = 1.6;
 /// The steady shift ring is this much wider than the fill (8 px on the cockpit), so it reads
 /// 4.5:1 at the glance gate (orch-liquid-glass's gate, RL11: 6 px read 4.2:1); the limiter's
 /// lit phase stays wider still.
 const SHIFT_WIDEN: f32 = 4.0 / 3.0;
 /// The speed's fixed index: a dim primary, under the static cap (orch-reviewers, v4).
 const INDEX_LUMA: f32 = 0.12;
-/// The hood's legibility backing (alpha, brief: at most 0.55) and the keyline (px) of black
-/// round the ring of light.
-const HALO_ALPHA: f32 = 0.55;
+/// The hood's keyline (px) of black round the ring of light, and round the logo's and the "G"'s
+/// glyphs (a keyline, not a pad: the brief's 0.55 pad left them at about 2:1 over a white
+/// bonnet; panel item 28).
 const KEYLINE: f32 = 3.0;
+const GLYPH_KEYLINE: f32 = 2.5;
+/// The eight directions a glyph keyline is drawn in.
+const KEYLINE_DIRS: [Vec2; 8] = [
+    vec2(1.0, 0.0),
+    vec2(FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+    vec2(0.0, 1.0),
+    vec2(-FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+    vec2(-1.0, 0.0),
+    vec2(-FRAC_1_SQRT_2, -FRAC_1_SQRT_2),
+    vec2(0.0, -1.0),
+    vec2(FRAC_1_SQRT_2, -FRAC_1_SQRT_2),
+];
 /// Radius (px) of the G meter's rest mark and the lattice's pitch.
 const G_MARK_R: f32 = 7.0;
 const G_PITCH: f32 = 20.0;
@@ -219,6 +251,9 @@ struct Geom {
     g_size: Vec2,
     g_r: f32,
     logo_at: Vec2,
+    /// The logo zone's size: wide enough that a long wordmark (a brand's dial, about 13:1)
+    /// stands near the 22 px label cap (panel item 29), inside the view's envelope.
+    logo_size: Vec2,
 }
 
 const COCKPIT: Geom = Geom {
@@ -226,23 +261,24 @@ const COCKPIT: Geom = Geom {
     loupe_r: 200.0,
     ring_gap: 12.0,
     ring_w: 6.0,
-    speed: vec2(-370.0, 70.0),
+    speed: vec2(-373.0, 70.0),
     speed_r: 112.0,
     speed_cap: 64.0,
-    gear: vec2(340.0, 70.0),
+    gear: vec2(330.0, 70.0),
     gear_r: 112.0,
     gear_cap: 112.0,
     g_zone: vec2(-620.0, 70.0),
     g_size: vec2(150.0, 150.0),
     g_r: 34.0,
-    logo_at: vec2(610.0, 70.0),
+    logo_at: vec2(594.0, 70.0),
+    logo_size: vec2(248.0, 56.0),
 };
 
 /// Hood: the scrim is off and the envelope is wider and lower: one row, frameless.
 const HOOD: Geom = Geom {
     loupe: vec2(0.0, -15.0),
     loupe_r: 152.0,
-    ring_gap: 9.0,
+    ring_gap: 11.0,
     ring_w: 5.0,
     speed: vec2(-390.0, 0.0),
     speed_r: 96.0,
@@ -254,6 +290,7 @@ const HOOD: Geom = Geom {
     g_size: vec2(150.0, 130.0),
     g_r: 30.0,
     logo_at: vec2(690.0, 0.0),
+    logo_size: vec2(320.0, 56.0),
 };
 
 fn geom(view: View) -> &'static Geom {
@@ -303,7 +340,7 @@ impl Geom {
     }
 
     fn logo_zone(&self) -> Rect {
-        Rect::from_center_size(self.logo_at, vec2(200.0, 48.0))
+        Rect::from_center_size(self.logo_at, self.logo_size)
     }
 
     /// The detail plane's rect: the loupe's square with a 4 px margin.
@@ -312,9 +349,24 @@ impl Geom {
     }
 }
 
+/// Texels per pixel of the detail plane for a plane `width` px wide at layout `scale`: at most
+/// `DETAIL_DENSITY`, and never past the kit's cap of `DETAIL_TEXELS` a side, where the kit
+/// would drop the plane and the glass would refract the backdrop (panel item 56).
+fn detail_density(width: f32, scale: f32) -> f32 {
+    let w = width * fh6_kit::math::finite_or(scale, 1.0).max(1e-3);
+    if w.is_nan() || w <= 0.0 {
+        return DETAIL_DENSITY;
+    }
+    DETAIL_DENSITY.min((DETAIL_TEXELS - 1.0) / w).max(1.0)
+}
+
 /// The loupe's magnification for `rpm`: ×2.5, rising over the last [`SWELL_RPM`] before the
 /// shift point to the aplanatic ×n².
 fn loupe_magnification(rpm: f32, shift_rpm: f32, n: f32) -> f32 {
+    // No shift point (a car that sends none, or one under the swell's own span): no swell.
+    if shift_rpm.is_nan() || shift_rpm <= SWELL_RPM {
+        return LOUPE_M;
+    }
     let k = (rpm - (shift_rpm - SWELL_RPM)) / SWELL_RPM;
     let k = if k.is_finite() { k.clamp(0.0, 1.0) } else { 0.0 };
     let k = k * k * (3.0 - 2.0 * k);
@@ -346,7 +398,7 @@ fn reading_value(rpm: f32) -> i64 {
 /// Whether this frame snaps the gear, the tape and the light to the data (no gear morph, glint
 /// or whip; DGM14): on the first race frame after `race_on` was off (the OSD closed, a menu or
 /// pause ended: the dyno's frames carry its own gear and rpm, so however short the gap), and
-/// when the wall clock jumped more than `REAPPEAR_S` (the host skipped updates while the dash
+/// when the frame clock (`FrameInput::t`) jumped more than `REAPPEAR_S` (the host skipped updates while the dash
 /// was hidden).
 fn snaps_to_data(was_race_on: bool, race_on: bool, last_t: f32, t: f32) -> bool {
     (race_on && !was_race_on) || (t.is_finite() && t - last_t > REAPPEAR_S)
@@ -595,6 +647,7 @@ pub struct VernierLoupe {
     loupe_glass: OpticalGlass,
     /// The gear prism's glass: `clear` with chamfered (flat) facets.
     prism_glass: OpticalGlass,
+    slab_glass: OpticalGlass,
     light: VirtualLight,
     lean: [Spring; 2],
     lean_target: [f32; 2],
@@ -696,6 +749,7 @@ impl VernierLoupe {
             clear: glass,
             loupe_glass: glass,
             prism_glass: glass,
+            slab_glass: glass,
             light: VirtualLight::new(t),
             lean: [Spring::new(t.springs.light, 0.0), Spring::new(t.springs.light, 0.0)],
             lean_target: [0.0; 2],
@@ -878,9 +932,34 @@ impl Cluster for VernierLoupe {
         // Its mirrored studio stays put on a straight (the ring lamp is round, the rig swings 16°
         // at 1 g): kept under the OLED static cap (OOP5), the key glint still sweeping it.
         self.loupe_glass.env_gain = self.clear.env_gain.map(|g| g * LOUPE_ENV);
-        // The prism's facets are flat (a chamfer profile), so each catches the studio as a plane.
+        // The key's glint on the loupe sits in its outer band, off the print: a lower key (the
+        // half-vector tilts further, so the glint moves out from 0.58 R towards the rim), at a
+        // radiance that stops short of white (panel item 5: on the "5", core clipped).
+        aim_studio(
+            &mut self.loupe_glass,
+            self.light.angle(),
+            deg(LOUPE_KEY_ELEVATION_DEG),
+            vec2(self.lean[0].value(), self.lean[1].value()),
+        );
+        self.loupe_glass.light = self.loupe_glass.light.map(|l| l * LOUPE_KEY_GAIN);
+        // Lateral colour under a pixel at the swell (family line 30; panel item 6: 2-3 px): the
+        // loupe's red and blue indices pulled towards green, the magnification unchanged.
+        let ng = self.loupe_glass.ior[1];
+        for c in [0, 2] {
+            self.loupe_glass.ior[c] = ng + (self.loupe_glass.ior[c] - ng) * LOUPE_DISPERSION;
+        }
+        // The prism's facets are curved a little (exponent 1.6, not a flat 1.0), so each carries
+        // the studio as a gradient and the creases resolve; its mirrored studio is halved, as the
+        // loupe's, so the facets at rest stay under the static cap; and the studio's ring light
+        // runs round its whole outline, so the outline never breaks (panel items 4 and 7).
         self.prism_glass = self.clear;
-        self.prism_glass.profile.exponent = 1.0;
+        self.prism_glass.profile.exponent = PRISM_EXPONENT;
+        self.prism_glass.env_gain = self.clear.env_gain.map(|g| g * LOUPE_ENV);
+        self.prism_glass.ring = ring_lamp();
+        // The slab's flat top: its mirrored studio halved, so between the studio's reflections
+        // it is black, not a lifted box (panel item 8).
+        self.slab_glass = self.clear;
+        self.slab_glass.env_gain = self.clear.env_gain.map(|g| g * LOUPE_ENV);
 
         // The G-lens: felt force (accelerating right pushes it left, braking pushes it up).
         let felt = |g: f32| {
@@ -923,10 +1002,10 @@ impl Cluster for VernierLoupe {
         self.band.update(&sig, car.power_watts, car.torque);
     }
 
-    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+    fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
         let g = geom(self.view);
         let pal = self.palette;
-        self.draw_print(p, g, &pal);
+        self.draw_print(p, g, &pal, detail_density(g.plane_rect().width(), layout.scale));
         self.draw_cores(p, g, &pal);
         self.draw_ring(p, g, &pal);
         self.draw_glass(p, g, true);
@@ -960,7 +1039,7 @@ impl VernierLoupe {
     /// the static cap), and the vernier fixed to the index whose coincident line is lit. Clipped
     /// to the field (`FIELD_SHARE` of the image). While the tape whips, three exposures smear it
     /// along its line; the reading is printed once.
-    fn draw_print(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    fn draw_print(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, density: f32) {
         let shown = self.shown();
         if shown <= 0.0 {
             return;
@@ -980,14 +1059,26 @@ impl VernierLoupe {
         } else {
             m * self.tape_velocity(g).abs() * EXPOSURE_S
         };
-        let (taps, level) = if smear >= SMEAR_MIN_PX {
-            (3, 1.0 / 3.0)
-        } else {
-            (1, 1.0)
-        };
+        // In the print the smear is `smear / m` px: each tick is drawn once, stretched by it, at
+        // the light one exposure spreads over it (panel item 24: three taps read as copies).
+        let stretch = if smear >= SMEAR_MIN_PX { smear / m } else { 0.0 };
         let tape = self.carriage.value();
-        let x_of = |rpm: f32, dx: f32| c.x + (rpm - tape) / TICK_RPM * s + dx;
-        p.detail_plane(g.plane_rect(), DETAIL_DENSITY, |p| {
+        // The index is the vernier's zero line (`VERNIER_ZERO` divisions from the centre), and the
+        // tape stands there at its rpm, as on a caliper (panel item 25: the zero sat 400 rpm off).
+        let x_of = |rpm: f32| c.x + (VERNIER_ZERO + (rpm - tape) / TICK_RPM) * s;
+        let mid = tape - VERNIER_ZERO * TICK_RPM;
+        p.detail_plane(g.plane_rect(), density, |p| {
+            // The loupe's black core, in the plane the glass refracts: over a white bonnet the
+            // glass shows black behind the print, not the bonnet (OOP6, panel item 28).
+            p.glow(
+                &Shape::circle(c, (g.loupe_r - 6.0).max(1.0)),
+                roles.oled_black.with_alpha(CORE_ALPHA),
+                fh6_kit::Glow {
+                    sigma: 6.0,
+                    intensity: 1.0,
+                    fill_inside: true,
+                },
+            );
             p.scoped(|p| {
                 p.clip(Rect::from_center_size(c, Vec2::splat(2.0 * field)), field);
                 // The tape: its line, then the shift lane and the learned band on it.
@@ -996,7 +1087,7 @@ impl VernierLoupe {
                     scale_ink,
                 );
                 let lane = |p: &mut Painter<'_>, from: f32, to: f32, dy: f32, ink: Color| {
-                    let (a, b) = (x_of(from, 0.0).max(c.x - field), x_of(to, 0.0).min(c.x + field));
+                    let (a, b) = (x_of(from).max(c.x - field), x_of(to).min(c.x + field));
                     if b - a >= 0.5 {
                         p.fill(&Shape::rect(Rect::from_xywh(a, tape_y + dy, b - a, 1.2 * k)), ink);
                     }
@@ -1008,35 +1099,44 @@ impl VernierLoupe {
                     0.6 * k,
                     dim_to(roles.warning, SCALE_LUMA).intensity(shown),
                 );
+                // The learned band: a 45° hatch just above the tape, under the ticks, as the 550's
+                // marked band (panel item 32: a dim lane read as nothing).
                 if let Some((t_rpm, p_rpm)) = self.band.learned {
-                    lane(p, t_rpm, p_rpm, 2.0 * k, dim_to(roles.go, SCALE_LUMA).intensity(shown));
+                    let (a, b) = (x_of(t_rpm).max(c.x - field), x_of(p_rpm).min(c.x + field));
+                    if b - a >= 1.0 {
+                        let (top, h) = (tape_y - (HATCH_H + 0.6) * k, HATCH_H * k);
+                        let ink = dim_to(roles.go, SCALE_LUMA).intensity(shown);
+                        p.scoped(|p| {
+                            p.clip(Rect::from_xywh(a, top, b - a, h), 0.0);
+                            let step = HATCH_PITCH * k;
+                            let n = ((b - a + h) / step).ceil().min(HATCH_MAX) as u32;
+                            for i in 0..=n {
+                                let x = a - h + i as f32 * step;
+                                p.fill(&Shape::line(vec2(x, top + h), vec2(x + h, top), 1.1 * k), ink);
+                            }
+                        });
+                    }
                 }
                 // The ticks every 100 rpm within the field, from 0 to max rpm.
                 let reach = field + s;
-                let first = ((tape - reach / s * TICK_RPM) / TICK_RPM).floor().max(0.0) as i64;
-                let last = ((tape + reach / s * TICK_RPM) / TICK_RPM).ceil().min(max / TICK_RPM) as i64;
-                for tap in 0..taps {
-                    let dx = if taps == 1 {
-                        0.0
+                let first = ((mid - reach / s * TICK_RPM) / TICK_RPM).floor().max(0.0) as i64;
+                let last = ((mid + reach / s * TICK_RPM) / TICK_RPM).ceil().min(max / TICK_RPM) as i64;
+                for i in first..=last {
+                    let rpm = i * TICK_RPM as i64;
+                    let (len, w) = if rpm % MAJOR_RPM == 0 {
+                        (TICKS[2], 1.6)
+                    } else if rpm % MEDIUM_RPM == 0 {
+                        (TICKS[1], 1.3)
                     } else {
-                        (tap as f32 - 1.0) * smear * 0.5 / m
+                        (TICKS[0], 1.1)
                     };
-                    let ink = scale_ink.intensity(level);
-                    for i in first..=last {
-                        let rpm = i * TICK_RPM as i64;
-                        let (len, w) = if rpm % MAJOR_RPM == 0 {
-                            (TICKS[2], 1.6)
-                        } else if rpm % MEDIUM_RPM == 0 {
-                            (TICKS[1], 1.3)
-                        } else {
-                            (TICKS[0], 1.1)
-                        };
-                        let x = x_of(rpm as f32, dx);
-                        p.fill(
-                            &Shape::rect(Rect::from_xywh(x - 0.5 * w * k, tape_y - len * k, w * k, len * k)),
-                            ink,
-                        );
-                    }
+                    let width = w * k + stretch;
+                    let ink = scale_ink.intensity(w * k / width.max(1e-3));
+                    let x = x_of(rpm as f32);
+                    p.fill(
+                        &Shape::rect(Rect::from_xywh(x - 0.5 * width, tape_y - len * k, width, len * k)),
+                        ink,
+                    );
                 }
                 // The vernier, fixed to the index: 11 lines 0.9 of a division apart from
                 // `VERNIER_ZERO` divisions left of it; the coincident line lit, longer and wider
@@ -1060,13 +1160,35 @@ impl VernierLoupe {
                         ink,
                     );
                 }
-                // The reading, to the nearest 10, centred over the index.
+                // The index: the vernier's zero line drawn long through the tape, under the
+                // static cap (it never moves) and told from the ticks by its length and width.
+                let ix = c.x + VERNIER_ZERO * s;
+                let top = tape_y - (TICKS[2] + 3.0) * k;
+                let bottom = tape_y + (VERNIER_TOP + VERNIER_LEN[1] + 3.0) * k;
+                p.fill(
+                    &Shape::rect(Rect::from_xywh(ix - k, top, 2.0 * k, bottom - top)),
+                    dim_to(roles.ink, STATIC_LUMA).intensity(shown),
+                );
+                // The reading, to the nearest 10, centred in the loupe: the tens and up in the
+                // reading's light, and the units "0" printed at the static cap, since a reading to
+                // 10 rpm never changes it (panel item 4).
                 let value = reading_value(self.held_rpm);
+                let cells = reading_cells(value);
                 let style = TextStyle::new(self.faces.reading, reading_cap(value) * k)
-                    .paint(roles.ink.intensity(shown))
+                    .paint(dim_to(roles.ink, READ_LUMA).intensity(shown))
                     .align(Align::Center, VAlign::CapMiddle)
                     .tabular();
-                p.number(vec2(c.x, c.y + READ_DY * k), value, reading_cells(value), &style, None);
+                let cell = p.measure("0", &style).width;
+                let at = vec2(c.x, c.y + READ_DY * k);
+                if value >= 10 && cells > 1 {
+                    p.number(at - vec2(0.5 * cell, 0.0), value / 10, cells - 1, &style, None);
+                }
+                let units = style.paint(dim_to(roles.ink, STATIC_LUMA).intensity(shown));
+                p.text(
+                    at + vec2(0.5 * cell * f32::from(cells.saturating_sub(1)), 0.0),
+                    "0",
+                    &units,
+                );
             });
         });
     }
@@ -1085,12 +1207,14 @@ impl VernierLoupe {
             fill_inside: true,
         };
         p.glow(&Shape::circle(g.loupe, (g.loupe_r - 6.0).max(1.0)), black, soft(6.0));
-        for (rect, cut) in [
-            (g.speed_rect().inset(10.0), SLAB_CUT * g.speed_r),
-            (g.prism_rect().inset(12.0), PRISM_CUT * g.gear_r),
+        // The prism's core is softer (sigma 16), so its edge leaves no band in the gear's bloom
+        // (panel item 9).
+        for (rect, cut, sigma) in [
+            (g.speed_rect().inset(10.0), SLAB_CUT * g.speed_r, 8.0),
+            (g.prism_rect().inset(12.0), PRISM_CUT * g.gear_r, 16.0),
         ] {
             if rect.width() > 1.0 && rect.height() > 1.0 {
-                p.glow(&Shape::round_rect(rect, cut), black, soft(8.0));
+                p.glow(&Shape::round_rect(rect, cut), black, soft(sigma));
             }
         }
         p.glow(
@@ -1099,9 +1223,6 @@ impl VernierLoupe {
             soft(4.0),
         );
         if self.view == View::Hood {
-            for rect in [g.logo_zone(), g.g_label(self.label_cap)] {
-                legibility_halo(p, rect, HALO_ALPHA, pal);
-            }
             // A keyline, not a pad: the ring's own shape plus `KEYLINE` each side, at the cores'
             // alpha, so the lit ring keeps 3:1 over a white bonnet (OOP6).
             let keyline = black;
@@ -1166,27 +1287,25 @@ impl VernierLoupe {
                         .lerp(pal.roles.ink.with_alpha(1.0), LIMITER_HOT)
                         .intensity(breath);
                     arc(p, 0.0, 1.0, g.ring_w * LIMITER_WIDEN, lamp);
-                    arc(p, 0.0, 1.0, g.ring_w * 0.5, hot);
+                    arc(p, 0.0, 1.0, g.ring_w, hot);
                 } else {
                     arc(p, 0.0, 1.0, g.ring_w * SHIFT_WIDEN, lamp);
                 }
             }
         } else {
             let fill = at(self.held_rpm);
+            // The fill at the steady shift's width, so it keeps 3:1 at the glance gate (panel item 2).
+            let fill_w = g.ring_w * SHIFT_WIDEN;
             if shift >= 1.0 {
                 let bounds = [0.0, pal.stages[0], pal.stages[1], pal.stages[2], 1.0];
                 for i in 0..4 {
                     let from = at(bounds[i] * shift);
                     let to = at(bounds[i + 1] * shift).min(fill);
-                    let color = if i == 0 {
-                        pal.primary.intensity(RING_LEVEL)
-                    } else {
-                        pal.rev_stage(bounds[i])
-                    };
-                    arc(p, from, to, g.ring_w, color);
+                    let color = if i == 0 { pal.primary } else { pal.rev_stage(bounds[i]) };
+                    arc(p, from, to, fill_w, color);
                 }
             } else {
-                arc(p, 0.0, fill, g.ring_w, pal.primary.intensity(RING_LEVEL));
+                arc(p, 0.0, fill, fill_w, pal.primary);
             }
         }
         if self.glint.running() {
@@ -1354,6 +1473,12 @@ impl VernierLoupe {
             .paint(dim_to(pal.roles.ink, STATIC_LUMA))
             .tracking(self.tracking)
             .align(Align::Center, VAlign::CapMiddle);
+        if self.view == View::Hood {
+            let key = label.paint(pal.roles.oled_black.with_alpha(CORE_ALPHA));
+            for d in KEYLINE_DIRS {
+                p.text(g.g_label(self.label_cap).center() + d * GLYPH_KEYLINE, "G", &key);
+            }
+        }
         p.text(g.g_label(self.label_cap).center(), "G", &label);
     }
 
@@ -1363,7 +1488,19 @@ impl VernierLoupe {
     /// the G-lens. On show every piece grows its thickness in place.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, first: bool) {
         let n = self.clear.ior[1];
-        let loupe = [lens(g.loupe, g.loupe_r, self.loupe_m(), n)];
+        if first {
+            let loupe = [lens(g.loupe, g.loupe_r, self.loupe_m(), n)];
+            p.layer(LayerOptions::glass(0.0), |p| {
+                p.fill(
+                    &Shape::Blob {
+                        pieces: &loupe,
+                        smooth: 0.0,
+                    },
+                    self.loupe_glass,
+                );
+            });
+            return;
+        }
         let slab = g.speed_rect();
         let h = slab.height();
         let speed = [Piece::chamfer(slab, SLAB_CUT * g.speed_r).section(h * SLAB_RISE, h * SLAB_BEVEL, 0.0)];
@@ -1379,18 +1516,8 @@ impl VernierLoupe {
             ];
         let g_lens = [lens(self.g_center(g), g.g_r, self.g_m(), n)];
         p.layer(LayerOptions::glass(0.0), |p| {
-            if first {
-                p.fill(
-                    &Shape::Blob {
-                        pieces: &loupe,
-                        smooth: 0.0,
-                    },
-                    self.loupe_glass,
-                );
-                return;
-            }
             for (pieces, glass) in [
-                (&speed[..], self.clear),
+                (&speed[..], self.slab_glass),
                 (&gear[..], self.prism_glass),
                 (&g_lens[..], self.glass),
             ] {
@@ -1408,6 +1535,19 @@ impl VernierLoupe {
             cap: self.label_cap,
             ..LogoStyle::new(self.faces.wide)
         };
+        if self.view == View::Hood {
+            let black = pal.roles.oled_black.with_alpha(CORE_ALPHA);
+            let key = LogoStyle {
+                tint: black,
+                text: black.into(),
+                ..style
+            };
+            let zone = g.logo_zone();
+            for d in KEYLINE_DIRS {
+                let at = d * GLYPH_KEYLINE;
+                logo::draw(p, Rect::from_points(zone.min + at, zone.max + at), &self.logo, &key);
+            }
+        }
         logo::draw(p, g.logo_zone(), &self.logo, &style);
     }
 }

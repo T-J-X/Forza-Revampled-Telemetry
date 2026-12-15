@@ -149,10 +149,11 @@ fn every_zone_stays_inside_its_view_envelope() {
             "G-lens at its reach",
         );
     }
-    // The hood's legibility backing, with the reach of its soft edges.
+    // The hood's black keyline round the logo's and the "G"'s glyphs (panel item 28).
     let env = t.layout.hood_envelope;
     for rect in [HOOD.logo_zone(), HOOD.g_label(label_cap)] {
-        let r = crate::common::glass_plate::legibility_halo_extent(rect);
+        let k = Vec2::splat(GLYPH_KEYLINE);
+        let r = Rect::from_points(rect.min - k, rect.max + k);
         assert!(
             env.contains(r.min) && env.contains(r.max),
             "hood backing {r:?} in {env:?}"
@@ -612,9 +613,13 @@ fn at_every_limiter_the_red_zone_runs_from_the_shift_to_the_limiter_and_the_prin
         for g in VIEWS {
             let seen = reading_cap(value) * g.print_k() * LOUPE_M;
             assert!(seen >= 40.0, "{limiter}: the reading seen at cap {seen}");
-            // The tape keeps its 100 rpm spacing whatever the limiter: the ticks keep their places.
-            assert!(DIV * g.print_k() * print_scale(g, n * n * 0.9999, n) * LOUPE_M >= 8.0);
         }
+    }
+    // The tape's 100 rpm spacing, seen at the swell (×n²), never closes under 8 px (it does not
+    // depend on the limiter, so it is checked once per view).
+    for g in VIEWS {
+        let m = n * n * 0.9999;
+        assert!(DIV * g.print_k() * print_scale(g, m, n) * m >= 8.0);
     }
     // No shift rpm, no red zone.
     assert_eq!(red_zone(0.0, 8700.0), None);
@@ -764,4 +769,32 @@ fn reduced_flash_breathes_the_ring_by_light_not_alpha() {
     let lamp = full.intensity(breath);
     assert_eq!(lamp.a, full.a);
     assert!((lamp.r - faded.r).abs() < 1e-6 && (lamp.g - faded.g).abs() < 1e-6);
+}
+
+#[test]
+fn with_no_shift_point_the_loupe_does_not_swell() {
+    let n = n();
+    for rpm in [0.0, 800.0, 7000.0, 9000.0] {
+        assert_eq!(loupe_magnification(rpm, 0.0, n), LOUPE_M, "{rpm}");
+        assert_eq!(loupe_magnification(rpm, f32::NAN, n), LOUPE_M, "{rpm}");
+        assert_eq!(loupe_magnification(rpm, SWELL_RPM, n), LOUPE_M, "{rpm}");
+    }
+    assert!((loupe_magnification(7500.0, 7500.0, n) - n * n).abs() < 1e-4);
+}
+
+#[test]
+fn the_detail_plane_stays_inside_the_kit_cap_at_every_user_scale() {
+    for g in VIEWS {
+        let w = g.plane_rect().width();
+        assert_eq!(detail_density(w, 1.0), DETAIL_DENSITY);
+        for scale in [0.6, 1.0, 1.25, 1.4, 2.0] {
+            let d = detail_density(w, scale);
+            assert!(w * scale * d < DETAIL_TEXELS, "{scale}: {d}");
+            // Still sharper than one texel per screen pixel at the swell up to 1.4.
+            if scale <= 1.4 {
+                assert!(d >= n() * n(), "{scale}: {d}");
+            }
+        }
+        assert_eq!(detail_density(w, f32::NAN), DETAIL_DENSITY);
+    }
 }

@@ -1,7 +1,8 @@
 //! VernierLoupe's bespoke assets (`assets/clusters/vernier_loupe/`, ledger
-//! `assets/clusters/vernier_loupe/ASSETS.md`). The loupe, the gear lens, the pods and the G-lens
-//! are maths in the kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md` §2, §4, §7); the family's
-//! asset rule allows only what the glass reflects and bends, never a texture inside the glass.
+//! `assets/clusters/vernier_loupe/ASSETS.md`). The loupe, the speed slab, the gear prism and the
+//! G-lens are maths in the kit (`fh6_kit::OpticalGlass`, `docs/specs/optics.md` §2, §4, §7); the
+//! family's asset rule allows only what the glass reflects and bends, never a texture inside the
+//! glass.
 //!
 //! Order (ComfyUI first, Blender last):
 //! - **Optics bench panorama (ComfyUI, SDXL + 4x-UltraSharp):** a 4096 × 2048 seamless panorama
@@ -12,8 +13,8 @@
 //!   cool far strip, in exactly the directions of the kit's analytic studio, and the horizon
 //!   ring) plus this dash's own light: a jeweller's ring lamp, a closed ring of 48 emissive
 //!   panels at 14° above the screen. A round lens mirrors it as one thin closed circle inside
-//!   its rim (faces tilted 38°), the catchlight of a loupe under a ring lamp, so the loupe, the
-//!   gear lens and the G-lens read as precision optics. Rendered as six 4096 px cube faces and
+//!   its rim (faces tilted 38°), the catchlight of a loupe under a ring lamp, so the loupe and the
+//!   G-lens read as precision optics. Rendered as six 4096 px cube faces and
 //!   resampled into the octahedral map the kit reads, black within 44° of the viewer.
 //!
 //! `cargo run --release -p asset-forge -- build --set vernier_loupe` on the local card (hold the
@@ -160,13 +161,16 @@ fn lamp_panels() -> Vec<Panel> {
 /// The plate's ceiling fade, as shares of its height (y 0 at the top, the horizon at 0.5): black
 /// above `CEILING_DARK`, the plate as made below `CEILING_CLEAR`, a smoothstep between. SDXL
 /// lights the ceiling with fluorescent panels against the prompt's "dark unlit ceiling" and its
-/// negative (the panel's KPR8, 2026-12-09); the studio's own strips are the only lights above.
-const CEILING_DARK: f32 = 0.30;
+/// negative (the panel's KPR8, 2026-12-09); the studio's own strips are the only lights above. The
+/// panels hang down to 0.38 of the height, so the fade starts there (0.30 left them at half
+/// their light, 1:1 vetting 2026-12-15).
+const CEILING_DARK: f32 = 0.38;
 const CEILING_CLEAR: f32 = 0.46;
 /// The same fade under the floor: SDXL's floor carries bright white patches straight below
-/// (the plate's bottom band); the plate as made down to `FLOOR_CLEAR`, black from `FLOOR_DARK`.
-const FLOOR_CLEAR: f32 = 0.88;
-const FLOOR_DARK: f32 = 0.96;
+/// (the plate's bottom band); the plate as made down to `FLOOR_CLEAR`, black from `FLOOR_DARK`. Its
+/// white wedge lies at 0.92 to 0.96, so it is black from 0.92.
+const FLOOR_CLEAR: f32 = 0.84;
+const FLOOR_DARK: f32 = 0.92;
 
 /// The light the plate keeps at height share `v` (0 at the top): 0 on the ceiling and under
 /// the floor, 1 between `CEILING_CLEAR` and `FLOOR_CLEAR`.
