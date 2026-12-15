@@ -154,7 +154,14 @@ fn window(pad: f32) -> Outline {
 fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> Mesh {
     let h = 360.0 / teeth as f32;
     // Per tooth: root, root, flank, tip, tip, flank (fractions of the pitch angle and radius).
-    let prof: [(f32, f32); 6] = [(-0.5, 0.0), (-0.32, 0.0), (-0.2, 0.75), (-0.1, 1.0), (0.1, 1.0), (0.2, 0.75)];
+    let prof: [(f32, f32); 6] = [
+        (-0.5, 0.0),
+        (-0.32, 0.0),
+        (-0.2, 0.75),
+        (-0.1, 1.0),
+        (0.1, 1.0),
+        (0.2, 0.75),
+    ];
     let mut outer = Vec::new();
     for i in 0..teeth {
         for &(fa, fr) in &prof {
@@ -204,7 +211,9 @@ mod m {
     }
     /// The polished anglage round the housing and on every bezel's edge.
     pub fn anglage() -> Mat {
-        mat::polished([0.112, 0.114, 0.12]).rough(0.24).named("anglage_polished")
+        mat::polished([0.112, 0.114, 0.12])
+            .rough(0.24)
+            .named("anglage_polished")
     }
     /// A bezel's dark turned top.
     pub fn bezel_top() -> Mat {
@@ -243,8 +252,25 @@ mod m {
 
 /// A ruby bearing jewel of radius `r` in a gold chaton at `at`, standing on `z`.
 fn bearing(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32) {
-    sc.add(Part::ring(&format!("{name}_chaton"), at, z, r * 0.9, r * 1.35, 1.6, m::chaton()));
-    sc.add(Part::jewel(&format!("{name}_ruby"), at, z, r, r * 0.45, 0.8, 8, [m::ruby(), m::chaton()]));
+    sc.add(Part::ring(
+        &format!("{name}_chaton"),
+        at,
+        z,
+        r * 0.9,
+        r * 1.35,
+        1.6,
+        m::chaton(),
+    ));
+    sc.add(Part::jewel(
+        &format!("{name}_ruby"),
+        at,
+        z,
+        r,
+        r * 0.45,
+        0.8,
+        8,
+        [m::ruby(), m::chaton()],
+    ));
 }
 
 /// A stepped polished bezel round an opening of `r_in` px, `w` px wide, standing on `z`.
@@ -259,7 +285,13 @@ fn dial_bezel(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r_in: f32, w: f3
         fillet: 0.8,
         step: w * 0.15,
     };
-    sc.add(Part::bezel(name, at, z, spec, [m::anglage(), m::bezel_top(), m::wall(), m::anglage()]));
+    sc.add(Part::bezel(
+        name,
+        at,
+        z,
+        spec,
+        [m::anglage(), m::bezel_top(), m::wall(), m::anglage()],
+    ));
 }
 
 /// The cockpit movement plate.
@@ -277,21 +309,52 @@ fn plate_scene() -> Scene {
     };
     // Housing: a polished anglage band under dark brushed flats.
     let top = 14.0;
-    sc.add(Part::extrude("housing_anglage", hull(3.0), -6.0, top + 5.0, 4.0, m::anglage()));
+    sc.add(Part::extrude(
+        "housing_anglage",
+        hull(3.0),
+        -6.0,
+        top + 5.0,
+        4.0,
+        m::anglage(),
+    ));
     sc.add(Part::extrude("housing", hull(0.0), -4.0, top + 4.0, 3.0, m::housing()));
     // The four triangular openings: a polished chamfer round a black recess.
     for tri in g::TRI {
         for sx in [1.0_f32, -1.0] {
             let t: [[f32; 2]; 3] = core::array::from_fn(|i| [tri[i][0] * sx, tri[i][1]]);
-            let tag = format!("{}{}", if sx < 0.0 { "r" } else { "l" }, if tri[0][1] < 0.0 { "u" } else { "d" });
-            sc.add(Part::extrude(&format!("opening_{tag}_chamfer"), grown(&t, 3.5), top - 1.0, 2.4, 1.6, m::anglage()));
-            sc.add(Part::extrude(&format!("opening_{tag}"), outline(t.to_vec()), top, 1.6, 0.0, m::recess()));
+            let tag = format!(
+                "{}{}",
+                if sx < 0.0 { "r" } else { "l" },
+                if tri[0][1] < 0.0 { "u" } else { "d" }
+            );
+            sc.add(Part::extrude(
+                &format!("opening_{tag}_chamfer"),
+                grown(&t, 3.5),
+                top - 1.0,
+                2.4,
+                1.6,
+                m::anglage(),
+            ));
+            sc.add(Part::extrude(
+                &format!("opening_{tag}"),
+                outline(t.to_vec()),
+                top,
+                1.6,
+                0.0,
+                m::recess(),
+            ));
         }
     }
     let z = top + 0.5;
     // Centre dial: plate, raised rev ring, the X bridge and hub, logo recess, window, bezel.
     let [cx, cy, r] = g::C;
-    sc.add(Part::face("centre_plate", [cx, cy], z, r, m::plate([0.013, 0.014, 0.018], "centre_plate")));
+    sc.add(Part::face(
+        "centre_plate",
+        [cx, cy],
+        z,
+        r,
+        m::plate([0.013, 0.014, 0.018], "centre_plate"),
+    ));
     sc.add(Part::ring(
         "rev_ring",
         [cx, cy],
@@ -304,18 +367,60 @@ fn plate_scene() -> Scene {
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         let len = r * 0.47;
         let arm = Outline::rrect(cx, cy - len * 0.5, r * 0.08, len + r * 0.08, r * 0.04, 6);
-        sc.add(Part::extrude(&format!("x_bridge_{a:.0}"), rotated(arm, a, [cx, cy]), z + 1.0, 3.0, 1.2, m::titanium()));
+        sc.add(Part::extrude(
+            &format!("x_bridge_{a:.0}"),
+            rotated(arm, a, [cx, cy]),
+            z + 1.0,
+            3.0,
+            1.2,
+            m::titanium(),
+        ));
     }
-    sc.add(Part::dome("hub", [cx, cy], z + 4.0, 17.0, 3.5, 1.5, [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()]));
+    sc.add(Part::dome(
+        "hub",
+        [cx, cy],
+        z + 4.0,
+        17.0,
+        3.5,
+        1.5,
+        [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()],
+    ));
     let [lx, ly, lo, li] = g::LOGO;
-    sc.add(Part::extrude("logo_rim", Outline::rrect(lx, ly, lo, lo, 4.0, 4), z, 1.6, 0.8, mat::polished(metal::GUNMETAL).named("logo_rim")));
-    sc.add(Part::extrude("logo_recess", Outline::rrect(lx, ly, li, li, 3.0, 4), z + 1.6, 0.2, 0.0, m::recess()));
-    sc.add(Part::extrude("window_rim", window(2.0), z + 3.2, 1.6, 0.8, mat::polished(metal::GUNMETAL).named("window_rim")));
+    sc.add(Part::extrude(
+        "logo_rim",
+        Outline::rrect(lx, ly, lo, lo, 4.0, 4),
+        z,
+        1.6,
+        0.8,
+        mat::polished(metal::GUNMETAL).named("logo_rim"),
+    ));
+    sc.add(Part::extrude(
+        "logo_recess",
+        Outline::rrect(lx, ly, li, li, 3.0, 4),
+        z + 1.6,
+        0.2,
+        0.0,
+        m::recess(),
+    ));
+    sc.add(Part::extrude(
+        "window_rim",
+        window(2.0),
+        z + 3.2,
+        1.6,
+        0.8,
+        mat::polished(metal::GUNMETAL).named("window_rim"),
+    ));
     sc.add(Part::extrude("window", window(0.0), z + 4.8, 0.3, 0.0, m::recess()));
     dial_bezel(&mut sc, "centre_bezel", [cx, cy], top, r, 12.0);
     // Left dial: plate, three clous-de-Paris sub-dials in steel rings, bezel.
     let [lx, ly, lr] = g::L;
-    sc.add(Part::face("left_plate", [lx, ly], z, lr, m::plate([0.0044, 0.005, 0.0065], "left_plate")));
+    sc.add(Part::face(
+        "left_plate",
+        [lx, ly],
+        z,
+        lr,
+        m::plate([0.0044, 0.005, 0.0065], "left_plate"),
+    ));
     for (i, s) in g::SUBS.iter().enumerate() {
         sc.add(Part::face(
             &format!("sub{i}_face"),
@@ -333,21 +438,56 @@ fn plate_scene() -> Scene {
             2.0,
             mat::polished([0.11, 0.12, 0.13]).named("sub_ring"),
         ));
-        sc.add(Part::dome(&format!("sub{i}_pin"), *s, z + 0.8, 4.5, 1.6, 0.8, [m::anglage(), m::anglage()]));
+        sc.add(Part::dome(
+            &format!("sub{i}_pin"),
+            *s,
+            z + 0.8,
+            4.5,
+            1.6,
+            0.8,
+            [m::anglage(), m::anglage()],
+        ));
     }
     dial_bezel(&mut sc, "left_bezel", [lx, ly], top, lr, 9.0);
     // Right dial: plate, titanium X, four ruby bearings, bezel.
     let [rx, ry, rr] = g::RT;
-    sc.add(Part::face("right_plate", [rx, ry], z, rr, m::plate([0.0037, 0.0044, 0.0056], "right_plate")));
+    sc.add(Part::face(
+        "right_plate",
+        [rx, ry],
+        z,
+        rr,
+        m::plate([0.0037, 0.0044, 0.0056], "right_plate"),
+    ));
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         let len = rr * 0.42;
         let arm = Outline::rrect(rx, ry - len * 0.5, rr * 0.07, len + rr * 0.07, rr * 0.035, 6);
-        sc.add(Part::extrude(&format!("right_x_{a:.0}"), rotated(arm, a, [rx, ry]), z + 0.6, 2.4, 1.0, m::titanium()));
+        sc.add(Part::extrude(
+            &format!("right_x_{a:.0}"),
+            rotated(arm, a, [rx, ry]),
+            z + 0.6,
+            2.4,
+            1.0,
+            m::titanium(),
+        ));
     }
     for (i, a) in [0.0_f32, 90.0, 180.0, 270.0].iter().enumerate() {
-        bearing(&mut sc, &format!("right_jewel{i}"), polar(rx, ry, rr * 0.28, *a), z + 0.6, rr * 0.04);
+        bearing(
+            &mut sc,
+            &format!("right_jewel{i}"),
+            polar(rx, ry, rr * 0.28, *a),
+            z + 0.6,
+            rr * 0.04,
+        );
     }
-    sc.add(Part::dome("right_hub", [rx, ry], z + 3.0, 9.0, 2.5, 1.0, [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()]));
+    sc.add(Part::dome(
+        "right_hub",
+        [rx, ry],
+        z + 3.0,
+        9.0,
+        2.5,
+        1.0,
+        [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()],
+    ));
     dial_bezel(&mut sc, "right_bezel", [rx, ry], top, rr, 9.0);
     sc
 }
@@ -370,7 +510,11 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
         [0.0, 0.0],
         2.0,
         geom::blade(-tail, len, w * 0.5, 0.18, ridge, lume_w),
-        vec![body.clone(), mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"), m::wall()],
+        vec![
+            body.clone(),
+            mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
+            m::wall(),
+        ],
     )];
     if let Some((from, tip_mat)) = tip {
         v.push(Part::mesh(
@@ -381,7 +525,15 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
             vec![tip_mat, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"), m::wall()],
         ));
     }
-    v.push(Part::dome(&format!("{name}_cap"), [0.0, 0.0], 2.0 + ridge, (w * 0.9).max(3.0), 1.5, 0.6, [m::anglage(), m::anglage()]));
+    v.push(Part::dome(
+        &format!("{name}_cap"),
+        [0.0, 0.0],
+        2.0 + ridge,
+        (w * 0.9).max(3.0),
+        1.5,
+        0.6,
+        [m::anglage(), m::anglage()],
+    ));
     v
 }
 
@@ -409,8 +561,22 @@ fn sprites() -> Vec<Sprite> {
     bearing(&mut wsc, "wheel_jewel", [0.0, 0.0], 1.8, 0.028 * g::C[2]);
     wheel.extend(wsc.parts);
     let pinion = vec![
-        Part::mesh("pinion", [0.0, 0.0], 0.0, toothed_rim(2.0, 7.0, 12.0, 10, 2.4), vec![m::train()]),
-        Part::dome("pinion_arbor", [0.0, 0.0], 2.4, 3.0, 1.2, 0.5, [m::anglage(), m::anglage()]),
+        Part::mesh(
+            "pinion",
+            [0.0, 0.0],
+            0.0,
+            toothed_rim(2.0, 7.0, 12.0, 10, 2.4),
+            vec![m::train()],
+        ),
+        Part::dome(
+            "pinion_arbor",
+            [0.0, 0.0],
+            2.4,
+            3.0,
+            1.2,
+            0.5,
+            [m::anglage(), m::anglage()],
+        ),
     ];
     // The rack: a bar 58.8 px long (0.28 R) with teeth on its left side at the wheel's pitch.
     let (len, pitch, depth, bar) = (0.28 * g::C[2], std::f32::consts::TAU * r / teeth, 2.6, 5.0);
@@ -431,32 +597,79 @@ fn sprites() -> Vec<Sprite> {
     let dark = || mat::polished(metal::BLACK_CHROME).named("hand_dark");
     let accent = mat::enamel([0.79, 0.45, 0.07]).named("hand_accent");
     vec![
-        Sprite { file: "wheel24", size: 2.0 * (r + 6.0), what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, ruby bearing in a gold chaton", parts: wheel },
-        Sprite { file: "pinion10", size: 32.0, what: "the 10-leaf pinion meshing the 12 o'clock wheel", parts: pinion },
-        Sprite { file: "rack", size: len + 12.0, what: "the rack beside the 3 o'clock wheel (teeth on its left)", parts: rack },
+        Sprite {
+            file: "wheel24",
+            size: 2.0 * (r + 6.0),
+            what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, ruby bearing in a gold chaton",
+            parts: wheel,
+        },
+        Sprite {
+            file: "pinion10",
+            size: 32.0,
+            what: "the 10-leaf pinion meshing the 12 o'clock wheel",
+            parts: pinion,
+        },
+        Sprite {
+            file: "rack",
+            size: len + 12.0,
+            what: "the rack beside the 3 o'clock wheel (teeth on its left)",
+            parts: rack,
+        },
         Sprite {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
             what: "the rev hand (0.60 R, polished steel, accent tip from 0.40 R)",
-            parts: hand("hand_rpm", 0.60 * cr, 0.08 * cr, 8.0, steel(), Some((0.40 * cr, accent.clone())), false),
+            parts: hand(
+                "hand_rpm",
+                0.60 * cr,
+                0.08 * cr,
+                8.0,
+                steel(),
+                Some((0.40 * cr, accent.clone())),
+                false,
+            ),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (0.74 * cr + 6.0),
             what: "the speed hand (0.74 R, dark polished stem, lume beyond 0.62 R)",
-            parts: hand("hand_speed", 0.74 * cr, 0.12 * cr, 7.0, dark(), Some((0.62 * cr, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))), false),
+            parts: hand(
+                "hand_speed",
+                0.74 * cr,
+                0.12 * cr,
+                7.0,
+                dark(),
+                Some((0.62 * cr, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))),
+                false,
+            ),
         },
         Sprite {
             file: "hand_sub",
             size: 2.0 * (0.8 * sub + 6.0),
             what: "a sub-dial hand (0.8 of the sub-dial radius, lume tip)",
-            parts: hand("hand_sub", 0.8 * sub, 0.12 * sub, 3.5, steel(), Some((0.5 * sub, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))), false),
+            parts: hand(
+                "hand_sub",
+                0.8 * sub,
+                0.12 * sub,
+                3.5,
+                steel(),
+                Some((0.5 * sub, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))),
+                false,
+            ),
         },
         Sprite {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
             what: "the power hand (0.80 of the right dial's radius)",
-            parts: hand("hand_power", 0.80 * rr, 0.10 * rr, 5.0, steel(), Some((0.55 * rr, accent.clone())), false),
+            parts: hand(
+                "hand_power",
+                0.80 * rr,
+                0.10 * rr,
+                5.0,
+                steel(),
+                Some((0.55 * rr, accent.clone())),
+                false,
+            ),
         },
         Sprite {
             file: "hand_torque",
@@ -469,8 +682,17 @@ fn sprites() -> Vec<Sprite> {
 
 /// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
 /// ledger row each.
-fn keep(ctx: &Ctx, sc: &Scene, out: &crate::hero::Rendered, file: &str, what: &str, rows: &mut Vec<String>) -> Result<()> {
-    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0]).chain(sc.swing.iter().copied()).collect();
+fn keep(
+    ctx: &Ctx,
+    sc: &Scene,
+    out: &crate::hero::Rendered,
+    file: &str,
+    what: &str,
+    rows: &mut Vec<String>,
+) -> Result<()> {
+    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
+        .chain(sc.swing.iter().copied())
+        .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let im = img::load(path)?.to_channels(4);
         let name = format!("{file}_k{i}.png");
@@ -563,7 +785,10 @@ mod tests {
         }
         let (x0, y0, x1, y1) = hull(3.0).bounds();
         let [ex, ey, ew, eh] = frame::COCKPIT.envelope;
-        assert!(x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh, "{x0} {y0} {x1} {y1}");
+        assert!(
+            x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh,
+            "{x0} {y0} {x1} {y1}"
+        );
     }
 
     #[test]
