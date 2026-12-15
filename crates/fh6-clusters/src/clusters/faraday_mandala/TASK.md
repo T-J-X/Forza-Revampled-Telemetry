@@ -27,6 +27,13 @@ To do, in order, once Asset check passes:
 - Cold reviewer findings to answer in the morning: (a) the lamp row reads as "a separate row of dots on its own arc, two rev indications" (the rev-limiter law: route to Lead · Design); (b) the dish ring "repeats like a tiled sticker or bubble wrap" next to the gear at cruise, and the limiter frame's red C-shapes read as noise; (c) thin pill digits beside the heavy gear; (d) the dumbbell silhouette (as G35, TV6); (e) no "7" (departure 20); (f) small grey scale numerals (Update 11 ruling 1); (g) dark hardware at glance size; (h) recognition "don't know"; references different both ways (R1–R3, as at v18e).
 - Not run (they follow the fix): workspace gate, live bench, READY FOR GATE.
 
+**Fix pass on `a8137658` (12-15 21:40 UTC, the Project Lead's "Go ... finish verification once, no retries beyond this one pass"):**
+- Done: board note on the notes board (v21 lines). Code `a8137658`: a gear change cleared the cut; test passed (`build21.log`). Lamp-row finding posted as a row in `mail\lead-design.md` with TJX's words in the dash thread: "Isn't the Rev counter the animation ?"
+- Render and measure on `a8137658` (`render_measure22.log`, `mockups/FaradayMandala/review/v22/`): every number as on `79272e39` (GPU 0.237 / 0.260 / 0.257 / 0.342 ms, parked dimmed 0.274 ms, sequence p50 0.265, p99 0.272; glance yes in all states; static p95 0.194; flash 30–41 yes; motion 0 stalls).
+- **Failed, stopped here (no retry): the fix did not reach the sequence.** The review sequence changes gear on a limiter frame (frame 42: 4th at 8,600 rpm, 99%), so the same frame's limiter branch re-armed the 0.4 s hold and frames 43–66 stayed flat (`sequence/frame_50.png`: a black dish at 6,691 rpm). The unit test shifted at 6,600 rpm, off the limiter, so it passed.
+- Corrected in the working tree after the failure (no render): the hold belongs to the gear the limiter was hit in (`cut_gear`): off the limiter in any other gear it ends at once; the same-gear bounce still holds. The test now copies the sequence (shift frame at 8,600, then 7,510 and 6,420; not run against `a8137658`'s logic). Build, 52 tests and clippy: yes (`build21b.log`).
+- Not run (they follow a go for one more render): render and measure on the corrected head, goldens twice, workspace gate, live bench, READY FOR GATE.
+
 ## Gate round 1 (v19), started 2026-12-15 16:02 UTC after Orchestrator · Abstract's GATE NO on `9556b168`
 
 The gate log is `D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`. It found six items to fix before the panel (R2 to R8); DGM14 is accepted as reported (host request 9). Each fix and its measurement is in `HANDOVER.md`, `## Gate round 1 fixes (v19 …)`.
