@@ -1,5 +1,7 @@
 # PaganiHorologerie: research note
 
+> **Read the section "Step 1 completed ahead" first.** Its corrections (the rev scale at 40° per 1,000 from −150°, numerals 0 to 7, the speed scale 0, 20, then every 30 to 380, rev counter left and speed right, the gear drum in place of a date window) replace the older text in sections 1 to 9.
+
 Build #34, catalog row 8, category Hypercar, Target `recreation`, family Classic Analog, view cockpit only. Pre-researched 2026-11-28 by the thread 'Research the upcoming dashes ahead' before this dash's own thread started. The dash thread checks every point at step 1 and extends it. Facts, maths and ideas only: the layout is designed on the Penpot board after LIBRARY DONE.
 
 **Labels.** **Cited** means the fact was read on the named page on 2026-11-28 (the link is given). **Photo** means it was seen in a named reference photo (section 2) opened in the PC browser on 2026-11-28; the crops were small (a main dial is about 180 px wide in photo 1), so every Photo point says what step 1 must confirm at full size. **Computed** means it was worked out with `python3`, inputs and numbers shown. **Our reading** is a conclusion or idea for this dash, open to the direction check. "Unconfirmed" says what no source settled. The leads file `hypercar-clusters.json` was written from memory and was used only as a list of things to check: its claim that Hagerty reports a black anodised cluster is **not on the Hagerty page** (read today), so the brief's black anodised case rests on nothing.
@@ -203,3 +205,93 @@ LIBRARY GAP: spun or sunray conical dial-centre normal map (a recessed cone fall
 **Photos**: section 2 (Motor1 CDN and NetCarShow, Pagani press images).
 
 **Repo**: `program/phases/07-cluster-factory/CATALOG.md` (brief, category, flash rules); `docs/design/families/classic-analog.md`; `docs/TELEMETRY_USAGE_MATRIX.md`; `docs/design/RESEARCH.md` §4; `crates/fh6-clusters/src/clusters/bugatti_tourbillon/RESEARCH.md`; PR #18 branch `origin/claude/project-thread-ib67x9` (`PREBUILD.md`, `kits.rs`, the kit manifest); `assets/car_brands/car_brands.json`.
+
+## Step 1 completed ahead (orch-hypercar, 2026-12-01)
+
+Done by the Hypercar coordinator's helper before the dash thread starts. Labels as above: **Cited** (photo file or URL), **Our reading**. No cargo, Penpot or GPU was used.
+
+### Photos viewed
+All ten press photos of SOURCES.md were already fetched (FETCHED.md, sha256 listed). They were copied unchanged to `D:\FH6\dashes\pagani_horologerie\references\` with SOURCES.md and FETCHED.md. Each was opened at full size, and the cluster areas of photos 1, 2 and 3 were cropped and enlarged 3 to 5 times.
+
+| File | What it gives the dash |
+|---|---|
+| `ref_01_utopia_roadster_driver_view.jpg` | The main reference: both dials, the screen, the binnacle, the porthole. Warm studio light |
+| `ref_02_utopia_coupe_dashboard_day.jpg` | The most frontal view: proportions, the coupe's navy dial faces, the screen pages, the four console gauges |
+| `ref_03_utopia_coupe_cabin_night.jpg` | Night lighting: white-lavender dial rim glow, blue screen |
+| `ref_04_exposed_manual_gear_linkage.jpg`, `ref_05_gear_lever_open_gate.jpg` | Linkage, gate, red START/STOP. Material cues only |
+| `ref_06` to `ref_10` | Exterior studio shots (side, front, rear three-quarter, doors open). Nothing for the cluster; the car's grey-beige paint only |
+
+No photo was missing, so nothing was fetched again.
+
+### Answers to the open questions
+1. **Dial sides (section 9.1, R5).** Rev counter LEFT, speedometer RIGHT on both the roadster and the coupe. Cited: ref_01, ref_02. The brief's sides are wrong; swap them.
+2. **Rev scale (R8, section 4).** Numerals 0 to 7 in thousands; 0 sits near 7 o'clock, 4 at 12, 6 at 3, a red 7 near 4:30 with red ticks after it. About 40° per 1,000 rpm, 0 at about −150° from 12. No 8 is visible: the porthole fills 6 o'clock where an 8 would fall. Cited: ref_01, ref_02 (coupe shows 1 to 5 on the same spacing). The 40° figure is Our reading from oblique photos (±5°). This replaces the note's 30° per 1,000 and "1 to 8".
+3. **Speed scale (section 1.2).** Not 20 km/h steps. The roadster dial reads 140, 170, 200, 230, 260, 290, 320, 350, 380: 30 km/h steps with 200 at 12 o'clock. The coupe shows 0 and then 20, 50, 80, 110 low on the left, so the scale is 0, 20, then every 30 km/h to 380. Cited: ref_01, ref_02. About 0.75° per km/h, 0 near −150°, 380 near +135°: Our reading. Both dials therefore sweep about 285°, from about 7 o'clock to about 4:30, and leave the bottom for the porthole.
+4. **Dial face (R6).** Two finishes are seen. Roadster: a black chapter ring, cream-white numerals and short white dash ticks. Coupe: a dark navy chapter ring with white numerals and a thin lit white rim at the outer edge. Both: a recessed, satin-silver conical centre (about 0.65 of the chapter ring's diameter), an oval PAGANI plaque above the hub, small screws round the hub. Cited: ref_01, ref_02. The finish of the cone looks bead-blasted or fine-spun, not sunray (Our reading; JPEG detail is too soft to be sure).
+5. **Needles (R7).** Slim, straight, tapered rods, very pale icy blue-white, which look lit (they glow against the silver cone in ref_01). No visible tail or counterweight. They rise from a large polished dark domed hub, about 0.17 of the chapter ring's diameter. Both rest at 0 near 7 o'clock. Cited: ref_01. "Lit" is Our reading.
+6. **Porthole (R2).** One round window at 6 o'clock in each dial, about 0.30 of the chapter ring's diameter, cutting into the lower chapter ring. Inside: a polished, toothed crown-type wheel with a bright jewel-like centre. Cited: ref_01. Whether it turns, and with what, is not shown by a still photo and no text says. Still open.
+7. **Binnacle finish (section 9.2).** The pre-research said no source supports black anodising. One does: "finished in black anodized aluminum" (Cited: justluxe.com/?p=13274). The roadster photo shows a dark gunmetal binnacle with fine straight parallel fluting running diagonally across it, LIFTER engraved under the left dial (ref_01). The coupe photo shows a lighter grey-silver binnacle (ref_02). So the finish is a per-car option; the default for this dash is the dark fluted gunmetal of ref_01 (Our reading: it suits OLED black better). Correct R3: the crescent is fluted, but not necessarily bright.
+8. **Screen (R9).** Close to square, about 1.1 wide to 1 tall, and its top sits above the dials' tops; the dials flank its lower half. Coupe page (ref_02): a top band with a coolant bar (40 to 130 °C) on the left, a large digital speed with km/h in the middle and a fuel bar (0 to 4/4) on the right; below it, time and outside temperature, odometer and consumption on the left, the date and four tyre corners (°C and bar) round a car outline on the right, and in the middle a **vertical gear drum in a lit blue capsule: R above, N bright in the centre, 1 below**, under a COMFORT tab. Roadster page (ref_01): the same layout in yellow-green on navy with the gear "1" in the blue capsule. Cited: ref_01, ref_02.
+9. **Gear display.** The real car shows the gear as that vertical drum in the screen's centre, with the next and previous gears dimmed above and below. Cited: ref_02. Our reading: for a recreation this beats the brief's horizontal grande-date. Recommended: keep the house idea as motion only (the drum rolls one step like a date disc at midnight), framed as the real capsule.
+10. **Four console gauges (R13).** Labelled in Italian script: Pressione Turbo (−1 to 2 bar), Pressione Olio (1 to 7 bar, red low), Temp. Olio (40 to 140 °C, red high) and Temp. Acqua (40 to 120 °C, red 130). Navy faces, white numerals, white needles. Cited: ref_02 (crop). Only boost has telemetry; they sit on the centre stack, not in the binnacle, so the dash need not draw them.
+11. **Other binnacle details.** Two dark recessed rounded slots sit in the crescent's shoulders above the dials, either side of the screen; unlit in every photo (Our reading: telltale windows). Oval PAGANI wordmark under the screen. Cited: ref_01, ref_02.
+12. **Typeface (R10, section 9.8).** Dial numerals are upright, narrow, with squarish rounded forms; the speed figures' zeros are rounded rectangles. Our reading: Saira Semi Condensed or Saira Condensed is closer than Barlow Semi Condensed; check on the board. The Italian gauge labels are a script face (not needed here).
+13. **Night (R11).** Dial rims glow white with a lavender cast, centres stay dark, the screen glows blue. Cited: ref_03. Colour temperature is Our reading.
+14. **Start-up sweep, shut-down needle return.** Not shown by any photo or found text. Still open (a video would settle it).
+
+### Corrections to the note above
+- R3 and section 9.2: "fluted bright aluminium" becomes "fluted aluminium, dark gunmetal on ref_01, lighter on ref_02"; black anodising is cited.
+- R5: speed numerals are 30 km/h steps from 20 to 380, not 20 km/h steps with 60, 80, 100 at the top.
+- R8 and section 4: about 40° per 1,000 rpm with numerals 0 to 7, not 30° and 1 to 8. The section 4 formula becomes angle ≈ −150° + 40° × rpm/1,000 for the Utopia (6,700 rpm at +118°); for other cars the arc stays about 285° and the scale compresses.
+- R13: the four console gauges are turbo pressure, oil pressure, oil temperature and water temperature.
+- Section 5, item 1: the screen already holds the gear (a vertical drum), so the centre is the real screen layout with the drum, not a date window.
+
+### 5-golden benchmark inspection
+- **LiquidGlass:** take its true-black separation and clean hierarchy with the gear brightest; avoid any glass pill or frosted look on the dials.
+- **PorscheAnalog:** take the rendered hardware depth of bezels and hub; avoid its look (grey knurled rings, orange needle, gear in a dial cap), which TJX rejected as amateur, and keep two equal dials, not a five-dial row.
+- **BoschDdu:** take the strict grid inside the screen (aligned labels, tabular figures); avoid its race-tile boxes and LED visor.
+- **RetroCyber:** take the idea of a real hardware cavity round an emitting display; avoid scanlines, segment digits and neon.
+- **Gt7HoodPro:** take the dark-until-alert shift strip and keylined legibility; avoid the frameless flat bar look, since this dash is all machined metal.
+
+### Reuse gate (yes/no findings)
+- `common/needle_dial.rs` (`NeedleDial`, `DialScale`, `HubStyle`, `logo_zone`): yes, for both dials' scale, needle spring and redline; the scale needs a custom arc (about −150° to +135°) and a bottom dead zone for the porthole.
+- `common/bezel.rs` (`Bezel`, `lit_rim`, `chamfer_level`): yes, for the chrome dial rims and the crescent's light-raked edges.
+- `common/hero_gear.rs` (`HeroGear`): yes for the gear entry spring; the vertical drum roll is this dash's own drawing.
+- `common/speed.rs`, `common/shift.rs`, `common/label.rs`, `common/type_sets.rs`: yes (digital speed in the screen's top band, the limiter strip, labels, the Hypercar type set).
+- `fh6-kit` `optics` (`OpticalGlass`): yes, optionally, for the porthole's crystal over the wheel; `logo` (`CarLogo`) yes for the plaque zone; `text` MSDF yes for the drum numerals.
+- Prebuild `polished_steel_matcap`: yes, the domed hubs and the porthole wheel. `clous_de_paris_p12`, `rose_guilloche_p24`: no for the default (not on the real car); optional finishes only. `black_anodised_alu`: yes, now cited, as the base under the fluting.
+- Shared prebuilds: `spun_aluminium_chapter` (T50Floodlit) yes for the silver cone; `jewel_lens_30` (BugattiTourbillon) yes for the porthole wheel's centre jewel; `chrome_matcap` (KineticLiquidMetal) yes for the thin dial rims; `brushed_steel_linear` (BugattiTourbillon) no, linear brushing is not fluting.
+- Hero library (`tools/asset-forge/src/hero/`): `mat::spun`, `Part::bezel`, `Part::chaptered_face`, `Part::dome`, `Part::crystal`, `Part::extrude` exist and cover the dials, hub, porthole crystal and crescent outline. No fluting finish exists: `knurled(.., reeded)` makes ribs round an axis, not straight parallel ribs on a plate. No gear-wheel part exists.
+- **LIBRARY GAP lines.** Fluted aluminium: confirmed, and it is the same stripe mode BugattiTourbillon's Côtes de Genève gap asks for; build one straight-rib ('stripes'/'fluted') finish for both. Porthole movement vignette: confirmed; it needs the parametric watch-wheel recipe from BugattiTourbillon's gap, so build that once. Spun conical centre normal: corrected to optional, since `spun_aluminium_chapter` plus the hero `spun` finish on a lathe cone covers it.
+
+### What the build thread can skip
+- Fetching and viewing the photos again; deciding which Pagani (the Utopia); the dial sides; the scales' numerals and spacing; the four console gauges; whether black anodising has a source.
+- Weighing the guilloché, retrograde pedal fans and rotating bezel: none is on the real car.
+
+### What is still open
+- What turns in the porthole, and whether it moves with the needle. Needs a video; until then it turns only with its needle (section 3).
+- Start-up sweep and shut-down needle return: no source.
+- The exact typeface (bespoke); the board compares Saira faces.
+- Whether the needles are truly lit or just reflect the studio light.
+- The two dark slots in the crescent: telltales or trim.
+
+Sources added: https://www.justluxe.com/?p=13274 (black anodised finish).
+
+### Board v2 and its departures (orch-hypercar, 2026-12-08)
+Board v2 answers a pre-review of v1: a research check, a check against orch-reviewers' findings on the sibling BugattiTourbillon, and an adversarial verify, each a fresh reader. The kept findings and the reasons for the dropped ones are in `D:\FH6\dashes\pagani_horologerie\boards\v2\precheck_orch-hypercar.txt`; renders and source in the same folder.
+
+| Departure from the real binnacle | Why |
+|---|---|
+| Dial size D = 340 px with centres 2.7 D apart (the design input's D = 420 is about 1,554 px wide and does not fit) | The cockpit envelope is 1,440 × 560 from (1200, 1515) (`CLUSTER_PROMPT.md` step 2) |
+| Dark cones, collars, rims and plaques, with the silver only in a spun highlight toward the key light and thin chamfer lines (real: satin silver cones, polished rims) | OLED static rule: unchanged pixels at or under 0.20 relative luminance; Blender renders the real metal at build within it |
+| Plaques left blank (real: the maker's wordmark) | The logo zone follows the driven car (TJX, 2026-11-29); the oval under the screen is the one logo zone, 52 px tall |
+| Nine smoked stones in the brow rail as the shift lights, dark until lit, thresholds from `Signals.shift_rpm` (6,500 here = 0.97 × the 6,700 limiter) with 150 rpm hysteresis; only they strobe at the limiter | The car has no shift lights; the category needs a shift cue |
+| A steady red wash over the red ticks from 92% of the limiter | The Classic Analog family rule (as on BugattiTourbillon v2.1) |
+| Screen top band: BOOST bar 0–2.0 in place of the coolant bar; left column POWER, TORQUE, TRIP in place of time, odometer and consumption | The game sends no coolant temperature, clock or consumption (section 5); TRIP stands in for the odometer |
+| Tyre temperatures with their unit (TYRE °C) and status tints on the corner blocks; the figures stay white | Colour is never the only cue |
+| The gear capsule lit from its centre at low luminance; the gear at about 1.7 times the screen speed's cap height | The gear leads the glance |
+| Unit labels left off the cones (`x1000/min`, `km/h`) | Not on the real faces (photos 01, 02) |
+| Porthole: a fine 30-tooth crown wheel with curved spokes under a bridge with two blued screws and a jewel, each wheel turned by its own needle | The category rule (a mechanism seen working); what turns in the real porthole is still open |
+| Quarter-thousand rev ticks | Our reading: no photo resolves the tick spacing |
+
+Still open after v2: the rib direction on the collars (radial on the board, from photo 01 at low resolution), the slots' purpose, what turns in the porthole, the start-up sweep, the exact typeface.
