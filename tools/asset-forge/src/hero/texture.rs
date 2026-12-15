@@ -78,12 +78,73 @@ pub const COOKBOOK: &[Recipe] = &[
         negative: "woven pattern, twill",
         seed: 61_631,
     },
+    Recipe {
+        name: "carbon_twill",
+        prompt: "macro photograph of 2x2 twill woven carbon fibre weave under glossy clear coat, \
+                 regular diagonal tow pattern, fine filament sheen, flat top-down, seamless tileable \
+                 texture, even diffuse light, material scan",
+        negative: "forged carbon, marbled flakes, chopped fibre, plain weave, wrinkles",
+        seed: 61_743,
+    },
+    Recipe {
+        name: "brushed_aluminium",
+        prompt: "macro photograph of straight-line brushed aluminium sheet, fine parallel horizontal \
+                 grain, satin silver, flat top-down, seamless tileable texture, even diffuse light, \
+                 material scan",
+        negative: "circular brushing, sunburst, scratches, dents, rust, reflections of objects",
+        seed: 61_857,
+    },
 ];
+
+/// Environment plates: wide, not tiled (no seam pass), reflected or seen behind glass.
+pub const PLATES: &[Recipe] = &[Recipe {
+    name: "vision_studio_plate",
+    prompt: "wide photograph of a minimal white architectural studio cyclorama, soft diffuse skylight \
+             from above, gentle warm-to-cool light gradient across seamless curved walls, calm, \
+             high dynamic range environment, photoreal",
+    negative: "people, furniture, objects, windows, text, logo, harsh shadows, clutter",
+    seed: 61_961,
+}];
 
 /// Finds a cookbook entry.
 #[must_use]
 pub fn recipe(name: &str) -> Option<Recipe> {
     COOKBOOK.iter().copied().find(|r| r.name == name)
+}
+
+/// Finds an environment plate.
+#[must_use]
+pub fn plate(name: &str) -> Option<Recipe> {
+    PLATES.iter().copied().find(|r| r.name == name)
+}
+
+/// Renders an environment plate: SDXL base + refiner at 1536x768 (2:1, near 1 MP), the 4x upscale,
+/// then a resize to `width` x `width / 2` (sRGB PNG in `dir`). Cached like [`make_texture`].
+pub fn make_plate(paths: &Paths, r: &Recipe, width: usize, dir: &Path) -> Result<PathBuf> {
+    let out = dir.join(format!("{}.png", r.name));
+    let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
+    job.size = (1536, 768);
+    job.upscale = Some(crate::paths::UPSCALER.into());
+    job.prefix = format!("hero_{}", r.name);
+    let c = Comfy::connect(paths)?;
+    let models = Models::probe(&c);
+    job.refiner = models.refiner.clone().map(|m| (m, 0.8));
+    let (fresh, fp) = cached(&out, &job);
+    if fresh {
+        return Ok(out);
+    }
+    let im = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
+    c.free();
+    let mut t = im.to_channels(3);
+    let height = width / 2;
+    if t.w != width || t.h != height {
+        t = t.resize(width, height, true);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    img::save_png(&t, &out, false, true)?;
+    stamp(&out, &fp)?;
+    println!("  plate {} {}x{}", r.name, t.w, t.h);
+    Ok(out)
 }
 
 /// Optional models found on this ComfyUI (refiner, ControlNet depth / canny).
@@ -396,6 +457,15 @@ mod tests {
         for r in COOKBOOK {
             assert_eq!(recipe(r.name), Some(*r));
             assert!(COOKBOOK.iter().filter(|o| o.seed == r.seed).count() == 1);
+        }
+    }
+
+    #[test]
+    fn plates_are_findable_and_share_no_name_or_seed_with_the_cookbook() {
+        for p in PLATES {
+            assert_eq!(plate(p.name), Some(*p));
+            assert_eq!(recipe(p.name), None);
+            assert!(COOKBOOK.iter().chain(PLATES).filter(|o| o.seed == p.seed).count() == 1);
         }
     }
 }
