@@ -1738,10 +1738,57 @@ The blind packet is `mockups/blind/1816/`, with its key at `D:\FH6\dashes\farada
 - Limiters other than 8,700 rpm (RL16).
 - The hood view (the dash is cockpit only).
 
+## Gate round 1 fixes (v19, code `eb0fbee2`)
+Orchestrator · Abstract's gate on `9556b168` was GATE NO with six items (`D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`, R2 to R8). The fixes are in three commits on top of the v18e closing review, and the final build is v19c (`eb0fbee2`). It was rendered on the RTX 3070 Ti under gpu-lock (local lane, merge priority) from a clean tree (`head eb0fbee2 changed 0`). Evidence is in `mockups/FaradayMandala/review/v19/` and `mockups/max-rpm-4500/`, `mockups/max-rpm-12000/`.
+
+**What changed, in order:**
+- v19 (`899b95d0`):
+  - The rpm's wavenumber slews (`CREST_RATE_HZ` 2.5): no crest passes a point of the metal faster than 2.5 a second (DGM7).
+  - The opal channel is milky: smoke 0.6 → 0.45, an additive milk ring at luminance 0.045 under the band, a 9° scatter of light past the band head at 0.15, and the band's light at 0.45 (from 0.32) (V-2).
+  - The printed units (MPH, KM/H, RPM) at cap 26 (from 24), with a synthetic weight of 0.6; the ticks at 0.16 (DGM2).
+  - preview-export renders the parked, idle-dimmed frame and prints its GPU time (OOP9, request 7).
+- v19b (`c3fe4ad1`): the wavenumber snaps at the shift point. The slew had left rim pixels flickering through the limiter hold (frames 30 to 41); now the surface stands still there and only the lamps strobe (RL13).
+- v19c (`eb0fbee2`): the print ink at 0.195 (from 0.20; the v19 static check had four areas at p95 0.201), the scale legend at cap 22 and weight 0.8, and the numerals at the print weight, so the legend no longer outweighs the 0 (DGM2).
+- A new unit test, `a_pull_moves_no_crest_past_the_rim_faster_than_the_crest_rate`, checks the slew on a pull and the lock at the shift point.
+
+| Gate line | Item | Answer at v19c | Evidence |
+|---|---|---|---|
+| R2, R3 | V-2: the opal reads as milky glass, with the band head at least 3:1 | yes. The unlit channel is a lighter, milky grey band instead of the dark smoked track, and light scatters into it past the head. The head against its channel reads 5.2:1 in 02, 3.5:1 in 03 (the band at its shift share) and 4.4:1 in 04 | `review/v19/channel_cockpit_1x.png` (v18e against v19 at 1:1); glance zone `head02:78,-228,34,30` on each `*_cockpit.png`, `review/v19/g_band_*` |
+| R4 | OOP9: the parked and dimmed GPU time is 0.5 ms or less | yes: 0.275 ms, 14 draws (the 01_idle state at 900 rpm, settled, under the app's dim at the floor of 0.35, bloom off) | preview-export at `eb0fbee2`: `parked_dimmed 0.275 ms GPU`; `parked_dimmed.png` |
+| R5 | DGM2: the static labels are at least 2.5:1 at a static level of 0.20 or less | yes. Glance in all four states: legend 3.0:1, MPH 2.8 to 3.2:1, RPM 2.8 to 2.9:1. Static over the four states: every area at p95 0.194 or less, "static structure stays at or below 0.2 (p95): yes" | `review/v19/glance_<state>/`, `review/v19/static/` |
+| R5 | DGM7: the faster-than-3 Hz area is within the limit | yes: worst field 15065 px² of 21526 over frames 0 to 59 (28215 at v18e). Over frames 30 to 41: worst field 3894 px², tallest 29 px, both yes | `review/v19/flash/`, `review/v19/flash3041/` |
+| R7 | RL16: numerals, ticks and stage marks keep their places and read at a low- and a high-revving limiter | yes. At 4,500 rpm the scale reads 0 to 4, at 12,000 rpm 0 to 12; the numerals stay on their radius, evenly spaced, the stage marks (amber, red) keep their share of the band, the lamps and band light the same way, and the sequence GPU p50 is 0.270 and 0.269 ms | `review/v19/rl16_02_mid_cruise.png`, `rl16_03_redline_strobe.png` |
+| R7 | RL17: no shift cue in top gear or on an EV | NOT ASSESSED: `Signals` on this branch carries no top-gear or EV flag, so the dash cannot tell those cases apart. This is a host request (shared `Signals`), not a dash change | — |
+| R8 | Line 30: the v18d and v18e notes on the Penpot board | yes: appended to the notes text (`fb841ab2-9a5e-8070-8009-120737f71c3e`, page `65dba100-933b-8017-8009-03d1c9ad1b9b`) at about 16:25 UTC, before the v19 code, with the round-9 plan (opal, labels, flash slew, RL16 renders) | Penpot page "07 · FaradayMandala" |
+
+**What stays reported, not fixed:**
+- **The strip-height line over the whole second (frames 0 to 59) is no: the tallest flashing area is 129 px (196 px at v19, 293 px at v18e).** The area check and the WCAG count check are yes, and over the limiter hold both lines are yes. What remains is 1- and 2-frame sparkle on the dish's contours during the pulls, at 12 to 15 Hz. The contours draw about three lines per wavelength, so a crest moving at 2.5 Hz still turns a pixel on and off several times a second. A slower slew would make the pattern lag the rpm by more than a second.
+- **The static check over the sequence frames (10, 29, 45 and 59) marks three areas over the cap.** Area 1 (854×453 at p95 0.211) is the lit band and the dish in the pulls, and areas 2 and 3 (p95 0.927) are where the "3" and "4" gear glyphs overlap. These are live data that happen to be the same in those four frames, not static structure. The static check over the four states is yes.
+- **The band zone at the fixed position `band:222,-56` is no in 01, 02 and 03.** It sits on the head only in 04 (3.5:1). The head itself is measured above.
+
+**Other checks at v19c:**
+- Motion: idle frames 6 to 9 are still, with no stall in the pulls.
+- The cvd panels still read.
+- Stretch: 0 px outside the envelope.
+- GPU per state: 01 to 04 at 0.240, 0.263, 0.273 and 0.345 ms; held shift and limiter at 0.272 ms; sequence p50 0.269 ms, p99 0.276 ms. One render at 16:4x UTC printed 12 to 15 ms for every state while the card sat at a lower clock. The rerun a minute later gave the numbers above.
+- Goldens on WSL lavapipe at `eb0fbee2` (`59837a9a`): written, checked twice with no `.actual` file, and rewritten byte-identical. Mean dE against the v18e goldens is 0.65, 0.82, 0.73 and 0.71. The all-dash image check fails only `ValkyrieLmp1`, as `main` does (request 12). Its `.actual` files are in `D:\FH6\dashes\faraday_mandala\review\close19\valkyrie_red\`.
+- Workspace gate at `59837a9a`: check and clippy (`-D warnings`) exit 0. Tests: 49 suites with 1595 tests pass, and only `review_panel_gate` fails, as it must until the panel. `dash_gates`: 14 passed. fmt flagged the import order in preview-export, and `3225a5a1` fixed it; `fmt --check` then exits 0. Logs are `close19\wsgate19.log` and `wstest19.log`.
+- Live bench at `3225a5a1` (the app built at `59837a9a`; the commit after it only reorders preview-export's imports). It ran at about 17:02 UTC on the RTX 3070 Ti, under the local lane, against the scaffold AbyssalShearBloom:
+
+| Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | Receive → present p50 / p99 (ms) |
+|---|---|---|---|---|
+| FaradayMandala, `bmw_m4_cs` | 5623 | 7.0 / 15.0 | 0.652 / 0.971 | 0.710 / 3.021 |
+| Scaffold, `bmw_m4_cs` | 5600 | 3.0 / 11.0 | 0.613 / 0.929 | 0.668 / 2.621 |
+| FaradayMandala, `parked` | 3483 | 7.0 / 15.5 | 0.669 / 0.977 (dimmed 0.670 / 0.965) | 0.716 / 1.026 |
+| Scaffold, `parked` | 5109 | 2.5 / 7.4 | 0.569 / 0.893 (dimmed 0.531 / 0.816) | 0.613 / 2.496 |
+
+  The dash's own share (p50, the dash minus the scaffold) is 0.039 ms driving, 0.100 ms parked and 0.139 ms on dimmed frames, each under 0.3 ms. The host was quieter than at v18e (scaffold p50 0.613 against 0.864), and every p99 is now under 1 ms. Reports are in `close19\live_bench_*.md`.
+
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
-- After: `mockups/FaradayMandala/02_mid_cruise.png` at `0c406184` (v18e; the v18e copies are in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v18e\`).
-- Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v18e (`0c406184`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
+- After: `mockups/FaradayMandala/02_mid_cruise.png` at `eb0fbee2` (v19c; copies in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, and the v18e copies in `2026-12-15_v18e\`).
+- Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v19c (`eb0fbee2`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 
 ## Assets and masters
 - Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). The v17 plate of 2026-12-10 (`6ba3ebcb`) has bevelled necks and pods, piano-black windows and a lighter opal. On its opaque pixels the luminance p95 is 0.138, 0.140 and 0.142, under the 0.20 cap. The chrome lip is the brightest static ring, p95 0.35, and thin. Tools · Asset check passed the plate (Check 1, `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
@@ -1784,7 +1831,9 @@ RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). I
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
-The bench ran on 2026-12-15 from about 16:00 to 16:05 UTC, at head `1f9a75f1` (code `0c406184`, merged with `origin/main` at `b8008173`, plus the goldens). The binaries were built at that head by the merge gate's last step (`close18\wsgate18.log`).
+The bench of the final code (v19c) is in `## Gate round 1 fixes (v19 …)`: shares of 0.039, 0.100 and 0.139 ms. The v18e bench below is kept as the record of that build.
+
+The v18e bench ran on 2026-12-15 from about 16:00 to 16:05 UTC, at head `1f9a75f1` (code `0c406184`, merged with `origin/main` at `b8008173`, plus the goldens). The binaries were built at that head by the merge gate's last step (`close18\wsgate18.log`).
 - The runs were on the RTX 3070 Ti, under gpu-lock's local lane.
 - Command: `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, with `mock-udp` at 60 Hz.
 - The scaffold is AbyssalShearBloom (a ☐ row).

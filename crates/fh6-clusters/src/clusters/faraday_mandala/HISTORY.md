@@ -94,3 +94,12 @@ The v17g panel held the merge on six visible gaps (V-1 to V-6), code items and r
 - v18d (`7afc9ba8`): a black veil over the still zone's ease; no closed ring or fragment on frames 02, 12 and 14.
 - v18e (`0c406184`): the key light off. The twelve-fold mix of the pulls still put a glint at 1.0 on every cell, and the metal's peak is now 0.41 in every frame.
 - Merged `origin/main` at `b8008173`. The closing review v18e is in the handover. The cold reviewer ran on the final build (packet 1816).
+
+### 2026-12-15 · Gate round 1 (v19 to v19c)
+Orchestrator · Abstract's gate on `9556b168` said GATE NO, with six items before the panel (R2 to R8).
+- v19 (`899b95d0`): the rpm's wavenumber slews, so no crest passes a point of the metal faster than 2.5 a second. The opal is milky: less smoke, a milk ring, light scattered past the band head, and the band at 0.45. The units are larger and heavier. preview-export renders the parked, dimmed frame (0.275 ms GPU).
+- v19b (`c3fe4ad1`): the wavenumber snaps at the shift point, so the dish stands still through the limiter.
+- v19c (`eb0fbee2`): the print ink at 0.195, the legend at 22 px and weight 0.8, and the numerals at the print weight.
+- The faster-than-3 Hz area is within the limit (15065 of 21526). The strip-height line over the whole second stays no (129 px of contour sparkle in the pulls) and is reported.
+- RL16 was checked on renders at 4,500 and 12,000 rpm limiters. RL17 is NOT ASSESSED, because `Signals` has no top-gear or EV flag.
+- Goldens on WSL lavapipe (`59837a9a`), the workspace gate (fmt in `3225a5a1`) and the live bench (shares of 0.039, 0.100 and 0.139 ms). READY FOR GATE was posted again.

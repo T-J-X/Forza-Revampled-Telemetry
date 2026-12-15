@@ -2,6 +2,19 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Gate round 1 (v19), started 2026-12-15 16:02 UTC after Orchestrator · Abstract's GATE NO on `9556b168`
+
+The gate log is `D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`. It found six items to fix before the panel (R2 to R8); DGM14 is accepted as reported (host request 9). Each fix and its measurement is in `HANDOVER.md`, `## Gate round 1 fixes (v19 …)`.
+
+1. Line 30: the v18d and v18e notes, and the round-9 plan, on the Penpot notes board (16:25 UTC). Done: yes.
+2. V-2: the opal reads as milky glass, with the band head at 3:1 or more (`899b95d0`). Done: yes.
+3. OOP9: the parked and dimmed GPU time from preview-export: 0.275 ms (`899b95d0`). Done: yes.
+4. DGM2: the static labels at 2.5:1 or more, with the static level at 0.20 or less (`899b95d0`, `eb0fbee2`). Done: yes.
+5. DGM7: the faster-than-3 Hz area within the limit (`899b95d0`, `c3fe4ad1`). Done: yes. The strip-height line over frames 0 to 59 stays no and is reported.
+6. RL16: renders at 4,500 and 12,000 rpm limiters. Done: yes. RL17 is NOT ASSESSED: no top-gear or EV flag in `Signals`.
+7. Goldens on WSL lavapipe at `eb0fbee2` (`59837a9a`), the workspace gate (fmt fixed in `3225a5a1`) and the live bench (shares 0.039, 0.100 and 0.139 ms). Done: yes.
+8. READY FOR GATE to Orchestrator · Abstract (R2, R3, R4, R5, R7 and R8), then the six-lead re-panel it runs, then the rule-16 merge. Done: no.
+
 ## Fix round 8 (v18), started 2026-12-10 05:38 UTC after the v17g panel held the merge
 
 The v17g panel's confirmed findings are in `HANDOVER.md`, `## Fifth closing panel (v17g …)`. The Project Lead, 06:00 UTC: weekly usage ends about 10:00 UTC, so the plates start after the 12-15 13:00 UTC reset. The shared `ShiftLights` fix goes to `main` on its own branch first (`claude/shiftlights-release-zero`, draft PR #131).
