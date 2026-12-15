@@ -50,12 +50,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let plate = rain_plate(ctx, &scratch)?;
     rain_environment(ctx, &scratch, &plate)?;
     let shown = img::load(&plate)?;
-    println!(
-        "  plate {}x{} at {}",
-        shown.w,
-        shown.h,
-        plate.display()
-    );
+    println!("  plate {}x{} at {}", shown.w, shown.h, plate.display());
     if let Some(masters) = &ctx.paths.masters {
         let dst = masters.join(PLATE_MASTER);
         std::fs::copy(&plate, &dst).map_err(|e| io_err(&dst, e))?;
@@ -114,11 +109,7 @@ fn rain_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     seam.mask = Some(mk);
     seam.upscale = Some(crate::paths::UPSCALER.into());
     seam.prefix = "fh6_shibuya_rain_plate_seam".into();
-    let big = decode(
-        c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?,
-        "rain_seam",
-    )?
-    .to_channels(3);
+    let big = decode(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, "rain_seam")?.to_channels(3);
     c.free();
     let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
     // A last guard on the outer seam: cross-fade the edge columns with the half-shifted copy.
@@ -164,12 +155,48 @@ struct Glint {
 }
 
 const GLINTS: [Glint; 6] = [
-    Glint { name: "magenta", theta: 58.0, phi: 200.0, half: [0.90, 0.07], radiance: [10.0, 0.8, 6.0] },
-    Glint { name: "cyan", theta: 62.0, phi: 330.0, half: [1.10, 0.06], radiance: [0.6, 5.5, 10.0] },
-    Glint { name: "amber", theta: 70.0, phi: 100.0, half: [1.40, 0.05], radiance: [10.0, 4.2, 0.6] },
-    Glint { name: "red", theta: 75.0, phi: 20.0, half: [0.70, 0.05], radiance: [9.0, 0.5, 0.6] },
-    Glint { name: "teal", theta: 55.0, phi: 265.0, half: [0.80, 0.05], radiance: [0.8, 7.0, 3.0] },
-    Glint { name: "white", theta: 66.0, phi: 150.0, half: [1.00, 0.04], radiance: [6.0, 6.0, 6.4] },
+    Glint {
+        name: "magenta",
+        theta: 58.0,
+        phi: 200.0,
+        half: [0.90, 0.07],
+        radiance: [10.0, 0.8, 6.0],
+    },
+    Glint {
+        name: "cyan",
+        theta: 62.0,
+        phi: 330.0,
+        half: [1.10, 0.06],
+        radiance: [0.6, 5.5, 10.0],
+    },
+    Glint {
+        name: "amber",
+        theta: 70.0,
+        phi: 100.0,
+        half: [1.40, 0.05],
+        radiance: [10.0, 4.2, 0.6],
+    },
+    Glint {
+        name: "red",
+        theta: 75.0,
+        phi: 20.0,
+        half: [0.70, 0.05],
+        radiance: [9.0, 0.5, 0.6],
+    },
+    Glint {
+        name: "teal",
+        theta: 55.0,
+        phi: 265.0,
+        half: [0.80, 0.05],
+        radiance: [0.8, 7.0, 3.0],
+    },
+    Glint {
+        name: "white",
+        theta: 66.0,
+        phi: 150.0,
+        half: [1.00, 0.04],
+        radiance: [6.0, 6.0, 6.4],
+    },
 ];
 
 /// The glint's panel parameters (the Liquid Glass studio script's frame).
@@ -203,7 +230,9 @@ fn soft_env_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
 /// the softened plate on the cyclorama, the neon glints as emissive strips), resamples the six
 /// cube faces into the octahedral map the kit reflects, and writes it and its 16-bit master.
 fn rain_environment(ctx: &Ctx, scratch: &Path, plate: &Path) -> Result<()> {
-    use super::liquid_glass::{encode_env, environment, ENV_RANGE, ENV_SIZE, FACES, FACE_FOV_DEG, FACE_SIZE, STUDIO, VIEWER_CLEAR};
+    use super::liquid_glass::{
+        encode_env, environment, ENV_RANGE, ENV_SIZE, FACES, FACE_FOV_DEG, FACE_SIZE, STUDIO, VIEWER_CLEAR,
+    };
     let soft = soft_env_plate(plate, scratch)?;
     let params = serde_json::json!({
         "out": scratch.to_string_lossy(),
@@ -219,11 +248,16 @@ fn rain_environment(ctx: &Ctx, scratch: &Path, plate: &Path) -> Result<()> {
     let plate_bytes = crate::ctx::read(&soft)?;
     let fp = fingerprint(&[STUDIO.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
     let fp_path = scratch.join("env.fp");
-    let faces_exist = FACES.iter().all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
+    let faces_exist = FACES
+        .iter()
+        .all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
     if !ctx.force && faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = blender rain environment (fresh)");
     } else {
-        println!("  blender rain environment ({FACE_SIZE} px x 6 faces, {} glints)", GLINTS.len());
+        println!(
+            "  blender rain environment ({FACE_SIZE} px x 6 faces, {} glints)",
+            GLINTS.len()
+        );
         crate::blender::run(&ctx.paths, "shibuya_rain_env", STUDIO, &params)?;
         img::write_file(&fp_path, fp.as_bytes())?;
     }
