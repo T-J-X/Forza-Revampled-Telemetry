@@ -115,6 +115,14 @@ impl Ctx<'_> {
                 t += DT;
             }
         }
+        // The wheel-void pool under the cluster, as the overlay draws it (carbon plates only;
+        // the housed Retro dashes cap it).
+        let housed = cluster
+            .and_then(fh6_clusters::catalog::entry)
+            .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
+        let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
+        let pool = built.as_ref().and_then(|_| scrim::void_pool(&fit, &layout, cap));
+        self.kit.set_pools(pool.as_slice());
         let mut img = None;
         // Twice: glyphs queued on the first frame appear on the second.
         for _ in 0..2 {
@@ -140,6 +148,7 @@ impl Ctx<'_> {
             self.gpu.queue.submit(Some(encoder.finish()));
             img = Some(self.target.read(&self.gpu.device)?);
         }
+        self.kit.set_pools(&[]);
         if self.gpu.has_failed() {
             return Err("wgpu reported an error in the fit render".into());
         }
@@ -299,6 +308,105 @@ pub fn run(
     );
     fs::write(dir.join("index.html"), html)?;
     Ok(())
+}
+
+/// The Scrim v3 carbon plate over a game frame (`--fit --backdrop PNG`): the finishes, the
+/// clusters on it, the wheel-void pool, the margin, an example two-dial stencil and the old
+/// dome for comparison → `Scrim/plate/<NN>_<name>.png` (4K) and a 1:1 crop of the binnacle.
+pub fn plates_over(
+    gpu: &GpuContext,
+    kit: &mut Kit,
+    tokens: &Tokens,
+    assets: Option<&Path>,
+    backdrop: &RgbaImage,
+    out: &Path,
+) -> Result<Vec<String>> {
+    use fh6_core::{GaugeShape, Stencil};
+    let bg = super::osd::fit_backdrop(backdrop);
+    let world = super::osd::attach_world(gpu, kit, &bg);
+    let target = Offscreen::new(&gpu.device, W, H);
+    let no_logo = Logo::default();
+    let mut ctx = Ctx {
+        gpu,
+        kit,
+        tokens,
+        target: &target,
+        assets,
+        logo: &no_logo,
+    };
+    let plate = |style, pool, margin| AppConfig {
+        oem_dash_style: style,
+        void_pool_pct: pool,
+        oem_gauge_margin_px: margin,
+        ..config(100, 0.0, 1.0)
+    };
+    // An illustration of a learned two-dial car (4K reference px), not a real learn: real
+    // shapes only ever come from the calibration on the player's own frames.
+    let two_dials = Stencil::from_shapes(&[
+        GaugeShape::Circle {
+            cx: 1810.0,
+            cy: 1495.0,
+            r: 100.0,
+        },
+        GaugeShape::Circle {
+            cx: 2040.0,
+            cy: 1495.0,
+            r: 100.0,
+        },
+    ]);
+    let variants: [(&str, AppConfig, Option<ClusterTheme>); 9] = [
+        ("01_stock", config(0, 0.0, 1.0), None),
+        ("02_gloss_plate", plate(ScrimStyle::CarbonGloss, 82, 24.0), None),
+        ("03_frosted_plate", plate(ScrimStyle::CarbonFrosted, 82, 24.0), None),
+        (
+            "04_gloss_LiquidGlass",
+            plate(ScrimStyle::CarbonGloss, 82, 24.0),
+            Some(ClusterTheme::LiquidGlass),
+        ),
+        (
+            "05_frosted_PorscheAnalog",
+            plate(ScrimStyle::CarbonFrosted, 82, 24.0),
+            Some(ClusterTheme::PorscheAnalog),
+        ),
+        (
+            "06_gloss_LiquidGlass_no_pool",
+            plate(ScrimStyle::CarbonGloss, 0, 24.0),
+            Some(ClusterTheme::LiquidGlass),
+        ),
+        ("07_frosted_margin_64", plate(ScrimStyle::CarbonFrosted, 82, 64.0), None),
+        (
+            "08_gloss_two_dial_example",
+            AppConfig {
+                oem_gauge_shapes: two_dials,
+                ..plate(ScrimStyle::CarbonGloss, 82, 24.0)
+            },
+            None,
+        ),
+        (
+            "09_old_dome_LiquidGlass",
+            AppConfig {
+                oem_dash_style: ScrimStyle::Dome,
+                ..config(100, 0.0, 1.0)
+            },
+            Some(ClusterTheme::LiquidGlass),
+        ),
+    ];
+    let dir = out.join("Scrim/plate");
+    fs::create_dir_all(&dir)?;
+    let mut written = Vec::new();
+    for (name, cfg, cluster) in variants {
+        let img = ctx.frame(&cfg, cluster, 30)?;
+        let shown = super::osd::over_image(&img, &bg);
+        let full = dir.join(format!("{name}.png"));
+        shown.save_png(&full)?;
+        shown
+            .crop(1380, 1180, 1080, 640)
+            .save_png(&dir.join(format!("{name}_crop.png")))?;
+        written.push(full.display().to_string());
+    }
+    super::osd::clear_backing(ctx.kit);
+    drop(world);
+    Ok(written)
 }
 
 #[cfg(test)]

@@ -281,6 +281,13 @@ fn run() -> Result<()> {
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
         fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
+        if let Some(p) = &args.backdrop {
+            let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(p)?)?;
+            let bg = RgbaImage { width, height, pixels };
+            for f in fit::plates_over(&ctx, &mut kit, &tokens, assets, &bg, &out)? {
+                println!("{f}");
+            }
+        }
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }

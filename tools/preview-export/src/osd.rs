@@ -317,7 +317,7 @@ pub struct OsdRender {
 }
 
 /// Resizes `bg` to the render size (bilinear) for the over-the-game composites.
-fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
+pub(crate) fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
     let mut out = vec![0u8; (W * H * 4) as usize];
     let (sw, sh) = (bg.width.max(1) as f32, bg.height.max(1) as f32);
     for y in 0..H {
@@ -349,7 +349,7 @@ fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
 /// Attaches `bg` (already the render size) to the kit as the captured game frame, as the
 /// overlay's refraction capture does with `"GlassRefraction": true`: the OSD's glass then bends it.
 /// The texture must outlive the renders; [`clear_backing`] detaches it.
-fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
+pub(crate) fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
     use fh6_kit::wgpu;
     let size = wgpu::Extent3d {
         width: bg.width,
@@ -391,7 +391,7 @@ fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgp
 }
 
 /// The overlay frame composited over an opaque backdrop (premultiplied over).
-fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
+pub(crate) fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
     let mut pixels = bg.pixels.clone();
     for (o, f) in pixels.chunks_exact_mut(4).zip(fg.pixels.chunks_exact(4)) {
         let a = f32::from(f[3]) / 255.0;
@@ -652,7 +652,7 @@ pub fn render_all(
 
 /// Takes the OSD's dim and pools off the kit, so what is rendered next (the scrim sheets, a
 /// cluster) does not get them.
-fn clear_backing(kit: &mut Kit) {
+pub(crate) fn clear_backing(kit: &mut Kit) {
     kit.set_underlay(0.0);
     kit.set_pools(&[]);
     kit.set_refraction_source(None);
