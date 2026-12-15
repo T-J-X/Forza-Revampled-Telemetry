@@ -79,6 +79,10 @@ pub struct PlateLook {
     pub edge: f32,
     /// Anodised Dzus: the colour the fasteners take (the dash's primary), or bare metal.
     pub bolts: Option<Color>,
+    /// The blend the plate's pieces are joined with (4K reference px), or `None` for
+    /// [`plate_fuse`]'s choice. Reviews set it to compare a true cut round the dials with the
+    /// fused plate.
+    pub fuse: Option<f32>,
 }
 
 impl PlateLook {
@@ -88,6 +92,7 @@ impl PlateLook {
         fade: 0.40,
         edge: 0.08,
         bolts: None,
+        fuse: None,
     };
     /// Darker: 0.30 times the cowl, 30% carbon.
     pub const DARKER: Self = Self {
@@ -95,6 +100,7 @@ impl PlateLook {
         fade: 0.30,
         edge: 0.06,
         bolts: None,
+        fuse: None,
     };
     /// Darkest: 0.20 times the cowl, 22% carbon.
     pub const DARKEST: Self = Self {
@@ -102,6 +108,7 @@ impl PlateLook {
         fade: 0.22,
         edge: 0.045,
         bolts: None,
+        fuse: None,
     };
     /// What the overlay draws (TJX, 2026-12-15: "frosted darkest").
     pub const DEFAULT: Self = Self::DARKEST;
@@ -111,6 +118,16 @@ impl PlateLook {
     pub fn anodised(self, colour: Color) -> Self {
         Self {
             bolts: Some(colour),
+            ..self
+        }
+    }
+
+    /// The same look with the plate's pieces joined by a `fuse` blend (4K reference px; 0 is the
+    /// plain union).
+    #[must_use]
+    pub fn fused(self, fuse: f32) -> Self {
+        Self {
+            fuse: Some(fuse.max(0.0)),
             ..self
         }
     }
@@ -282,7 +299,10 @@ fn draw_plate(
         return;
     }
     let o = fit.opacity.clamp(0.0, 1.0);
-    let smooth = plate_fuse(&fit.stencil);
+    let smooth = look
+        .fuse
+        .filter(|f| f.is_finite())
+        .map_or_else(|| plate_fuse(&fit.stencil), |f| f.max(0.0));
     let shape = Shape::Blob { pieces, smooth };
     let Some((lo, hi)) = blob_bounds(pieces) else { return };
     p.scoped(|p| {

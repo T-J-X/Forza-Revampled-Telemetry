@@ -1123,14 +1123,29 @@ pub fn plate_study(
             ctx.frame(&cfg, Some(theme), 30)?.crop(x, y, w, h).save_png(&file)?;
             written.push(file.display().to_string());
         }
+        // The two questions (TJX via the Project Lead): 73% or 100%, and a plate round the dials
+        // or one filling the binnacle. "hug" is today's fused plate (the 56 px blend), "cut" a
+        // true cut round the dials (the lip's 12 px blend); fill runs through 85% and 95% to show
+        // where the factory dials stop reading; "fill100dark" is the next look up (out of the
+        // near-black band) for the OLED question.
+        let (base, cut) = (
+            scrim::PlateLook::DEFAULT,
+            scrim::PlateLook::DEFAULT.fused(scrim::LIP_FUSE),
+        );
         let options = [
-            ("stock", fh6_core::Stencil::EMPTY, 0),
-            ("hug73", hug, 73),
-            ("hug100", hug, 100),
-            ("fill73", fill, 73),
-            ("fill100", fill, 100),
+            ("stock", fh6_core::Stencil::EMPTY, 0, base),
+            ("hug73", hug, 73, base),
+            ("hug100", hug, 100, base),
+            ("cut73", hug, 73, cut),
+            ("cut100", hug, 100, cut),
+            ("fill73", fill, 73, base),
+            ("fill85", fill, 85, base),
+            ("fill95", fill, 95, base),
+            ("fill100", fill, 100, base),
+            ("fill100dark", fill, 100, scrim::PlateLook::DARK),
         ];
-        for (option, stencil, pct) in options {
+        for (option, stencil, pct, look) in options {
+            ctx.look = look;
             let cfg = AppConfig {
                 oem_dash_style: ScrimStyle::CarbonFrosted,
                 oem_gauge_shapes: stencil,
