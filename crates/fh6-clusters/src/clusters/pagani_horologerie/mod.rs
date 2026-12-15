@@ -14,6 +14,7 @@
 //! figures).
 pub(crate) mod drum;
 pub(crate) mod geom;
+pub(crate) mod hardware;
 pub(crate) mod needles;
 pub(crate) mod porthole;
 pub(crate) mod readout;
@@ -29,15 +30,18 @@ use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 #[derive(Debug, Clone)]
 pub struct PaganiHorologerie {
     scaffold: Scaffold,
+    /// Plate v4.2 and its sprites, loaded once (Tools · Asset check PASS, 2026-12-15).
+    #[allow(dead_code)] // composited by `draw` once Lead · Design's 1:1 look passes (stage 4)
+    sprites: hardware::Sprites,
 }
 
 impl PaganiHorologerie {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster and loads its sprites once.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::PaganiHorologerie),
-        }
+        let scaffold = Scaffold::new(setup, ClusterTheme::PaganiHorologerie);
+        let sprites = hardware::Sprites::load(setup);
+        Self { scaffold, sprites }
     }
 }
 
