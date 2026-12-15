@@ -208,8 +208,9 @@ const RPM_UNDER_LAMPS: f32 = 0.68;
 /// The lit lens's surface glint: its distance from the lens's centre and its radius as shares
 /// of the lens's radius, and its light as a share of the ink, added over the lit lens.
 const LAMP_GLINT: (f32, f32, f32) = (0.45, 0.22, 0.35);
-/// The unlit lens's glint, as a share of the ink: a pinpoint, under the static cap.
-const UNLIT_GLINT: f32 = 0.22;
+/// The unlit lens's glint, as a share of the ink: a pinpoint, under the static cap (0.22 put two
+/// 4 px glints at p95 0.207 in the v18b static check).
+const UNLIT_GLINT: f32 = 0.18;
 /// The smoked lens: the darkened interior's radius as a share of the lens's (the polished collar
 /// round it stays the plate's), and the opacity of black over the plate's lens.
 const LENS_SMOKE: (f32, f32) = (0.86, 0.85);
