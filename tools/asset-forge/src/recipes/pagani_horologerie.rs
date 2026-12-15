@@ -5,8 +5,7 @@
 //!
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope: the crescent binnacle that wraps both dials and rises in a brow
-//!   over the screen, its straight flutes at 30° (real ribs, one part each, clipped to the
-//!   crescent) and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
+//!   over the screen, in dark satin bead-blasted aluminium (plate v4: no flutes), and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
 //!   dials: a ribbed collar, a polished rim, a clous-de-Paris face, a turned cone, the engraved
 //!   oval plaque and the 6 o'clock porthole's ring and well. Rendered at the rest key and the two
 //!   G-swing keys; the cluster blends them with lateral G.
@@ -64,7 +63,6 @@ mod g {
     /// See [`TOP`].
     pub const XL: f32 = LX - R - 0.22 * D;
     /// Flute pitch and width (px) and their angle from vertical (degrees, leaning right).
-    pub const FLUTE: [f32; 3] = [7.0, 3.4, 30.0];
     /// The porthole: centre below the dial centre and radius.
     pub const PORT: [f32; 2] = [0.33 * D, 0.15 * D];
 }
@@ -129,10 +127,38 @@ fn binnacle(pad: f32) -> Outline {
     use g::*;
     let xr = -XL;
     let mut p = vec![[XL, DY]];
-    cubic(&mut p, [XL, DY], [XL, DY - R - 40.0], [LX - 40.0, DY - R - 70.0], [SX - 40.0, DY - R - 40.0], 40);
-    cubic(&mut p, [SX - 40.0, DY - R - 40.0], [SX - 30.0, TOP + 40.0], [SX, TOP], [0.0, TOP], 30);
-    cubic(&mut p, [0.0, TOP], [SX + SW, TOP], [SX + SW + 30.0, TOP + 40.0], [SX + SW + 40.0, DY - R - 40.0], 30);
-    cubic(&mut p, [SX + SW + 40.0, DY - R - 40.0], [RX + 40.0, DY - R - 70.0], [xr, DY - R - 40.0], [xr, DY], 40);
+    cubic(
+        &mut p,
+        [XL, DY],
+        [XL, DY - R - 40.0],
+        [LX - 40.0, DY - R - 70.0],
+        [SX - 40.0, DY - R - 40.0],
+        40,
+    );
+    cubic(
+        &mut p,
+        [SX - 40.0, DY - R - 40.0],
+        [SX - 30.0, TOP + 40.0],
+        [SX, TOP],
+        [0.0, TOP],
+        30,
+    );
+    cubic(
+        &mut p,
+        [0.0, TOP],
+        [SX + SW, TOP],
+        [SX + SW + 30.0, TOP + 40.0],
+        [SX + SW + 40.0, DY - R - 40.0],
+        30,
+    );
+    cubic(
+        &mut p,
+        [SX + SW + 40.0, DY - R - 40.0],
+        [RX + 40.0, DY - R - 70.0],
+        [xr, DY - R - 40.0],
+        [xr, DY],
+        40,
+    );
     cubic(&mut p, [xr, DY], [xr, BOT], [RX, BOT + 10.0], [RX - R * 0.6, BOT], 30);
     let mut line = Vec::new();
     for k in 1..=20 {
@@ -160,56 +186,18 @@ fn binnacle(pad: f32) -> Outline {
     outline(pts)
 }
 
-/// The flutes: one straight rib per `FLUTE` pitch at 30° from vertical, clipped to the binnacle
-/// shrunk by `inset` px. Returns each rib's centre, length.
-fn flutes(inset: f32) -> Vec<([f32; 2], f32)> {
-    let [pitch, _, lean] = g::FLUTE;
-    let shape = binnacle(-inset);
-    let (s, c) = lean.to_radians().sin_cos();
-    let dir = [s, -c];
-    let n = shape.points.len();
-    let mut out = Vec::new();
-    let y0 = g::BOT + 40.0;
-    let mut k = 0;
-    loop {
-        let x0 = g::XL - 400.0 + pitch * k as f32;
-        k += 1;
-        if x0 > -g::XL + 40.0 {
-            break;
-        }
-        // Intersections of the line p(t) = (x0, y0) + t dir with every edge.
-        let mut ts = Vec::new();
-        for i in 0..n {
-            let (a, b) = (shape.points[i], shape.points[(i + 1) % n]);
-            let e = [b[0] - a[0], b[1] - a[1]];
-            let den = dir[0] * e[1] - dir[1] * e[0];
-            if den.abs() < 1e-9 {
-                continue;
-            }
-            let w = [a[0] - x0, a[1] - y0];
-            let t = (w[0] * e[1] - w[1] * e[0]) / den;
-            let u = (w[0] * dir[1] - w[1] * dir[0]) / den;
-            if (0.0..1.0).contains(&u) {
-                ts.push(t);
-            }
-        }
-        ts.sort_by(|a, b| a.total_cmp(b));
-        for pair in ts.chunks_exact(2) {
-            let len = pair[1] - pair[0];
-            if len > 6.0 {
-                let mid = 0.5 * (pair[0] + pair[1]);
-                out.push(([x0 + dir[0] * mid, y0 + dir[1] * mid], len));
-            }
-        }
-    }
-    out
-}
-
 /// A toothed rim (teeth from `r_root` to `r_tip` on an annulus from `r_in`), `thick` px tall,
 /// centred on the origin. Slot 0.
 fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> Mesh {
     let h = 360.0 / teeth as f32;
-    let prof: [(f32, f32); 6] = [(-0.5, 0.0), (-0.25, 0.0), (-0.12, 1.0), (0.12, 1.0), (0.25, 0.0), (0.4, 0.0)];
+    let prof: [(f32, f32); 6] = [
+        (-0.5, 0.0),
+        (-0.25, 0.0),
+        (-0.12, 1.0),
+        (0.12, 1.0),
+        (0.25, 0.0),
+        (0.4, 0.0),
+    ];
     let mut outer = Vec::new();
     for i in 0..teeth {
         for &(fa, fr) in &prof {
@@ -245,15 +233,12 @@ fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> 
 
 /// The materials.
 mod m {
-    use super::{mat, metal, Mat};
+    use super::{mat, Mat};
 
-    /// The binnacle's body: dark satin aluminium.
+    /// The binnacle's body: dark satin, bead-blasted aluminium with no regular grooves
+    /// (asset check 1, A4/A11: ref_01 has no flutes on the crescent).
     pub fn body() -> Mat {
-        mat::anodised([0.016, 0.017, 0.018]).rough(0.5).named("binnacle_satin")
-    }
-    /// The flutes' crowns: polished dark aluminium, so each rib catches a thin line of the key.
-    pub fn flute() -> Mat {
-        mat::polished([0.052, 0.054, 0.058]).rough(0.28).named("flute_polished")
+        mat::anodised([0.022, 0.023, 0.025]).rough(0.48).named("binnacle_satin")
     }
     /// Polished steel (edges, rims, chrome).
     pub fn chrome() -> Mat {
@@ -272,9 +257,11 @@ mod m {
     pub fn wall() -> Mat {
         mat::matte([0.010, 0.010, 0.011]).named("wall")
     }
-    /// The dial face: clous de Paris on near-black (the pre-build kit's pattern at 12 px).
+    /// The dial face: clous de Paris on near-black at 16 px. The face is turned 45 degrees, so
+    /// the two groove sets run square to the screen and both catch the diagonal key: every
+    /// pyramid shows a lit and a shaded pair of facets (asset check 1, A11).
     pub fn face() -> Mat {
-        mat::guilloche([0.012, 0.012, 0.013], "clous", 12.0).named("dial_clous")
+        mat::guilloche([0.014, 0.014, 0.015], "clous", 16.0).named("dial_clous")
     }
     /// The turned cone.
     pub fn cone() -> Mat {
@@ -290,8 +277,24 @@ mod m {
 fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
     let r = g::R;
     // Collar: radial ribs from R+13 to R+37 with a polished outer edge.
-    sc.add(Part::ring(&format!("{tag}_collar"), [cx, cy], z, r + 12.0, r + 37.0, 3.0, m::collar()));
-    sc.add(Part::ring(&format!("{tag}_collar_edge"), [cx, cy], z, r + 36.0, r + 40.0, 3.6, m::chrome()));
+    sc.add(Part::ring(
+        &format!("{tag}_collar"),
+        [cx, cy],
+        z,
+        r + 12.0,
+        r + 37.0,
+        3.0,
+        m::collar(),
+    ));
+    sc.add(Part::ring(
+        &format!("{tag}_collar_edge"),
+        [cx, cy],
+        z,
+        r + 36.0,
+        r + 40.0,
+        3.6,
+        m::chrome(),
+    ));
     // Rim: a polished raised lip round the face.
     let spec = BezelSpec {
         r_in: r,
@@ -308,9 +311,14 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         [cx, cy],
         z,
         spec,
-        [m::chrome(), mat::spun([0.03, 0.031, 0.034]).named("rim_top"), m::wall(), m::chrome()],
+        [
+            m::chrome(),
+            mat::spun([0.03, 0.031, 0.034]).named("rim_top"),
+            m::wall(),
+            m::chrome(),
+        ],
     ));
-    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()));
+    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()).rotated(45.0));
     // Cone: turned, rising 9 px to the hub.
     let cone = Profile::new()
         .sharp(0.0, 9.0, 0)
@@ -318,16 +326,50 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         .sharp(0.33 * g::D, 0.8, 0)
         .sharp(0.33 * g::D, 0.0, 0)
         .build();
-    sc.add(Part::lathe(&format!("{tag}_cone"), [cx, cy], z + 0.2, cone, vec![m::cone()]));
+    sc.add(Part::lathe(
+        &format!("{tag}_cone"),
+        [cx, cy],
+        z + 0.2,
+        cone,
+        vec![m::cone()],
+    ));
     // The engraved oval plaque above the hub.
     let (py, rx, ry) = (cy - r * 0.25, r * 0.2, r * 0.06);
-    sc.add(Part::extrude(&format!("{tag}_plaque_rim"), ellipse(cx, py, rx + 1.5, ry + 1.5, 48), z + 6.5, 1.4, 0.6, m::chrome()));
-    sc.add(Part::extrude(&format!("{tag}_plaque"), ellipse(cx, py, rx, ry, 48), z + 7.9, 0.3, 0.0, mat::spun([0.04, 0.042, 0.046]).named("plaque")));
+    sc.add(Part::extrude(
+        &format!("{tag}_plaque_rim"),
+        ellipse(cx, py, rx + 1.5, ry + 1.5, 48),
+        z + 6.5,
+        1.4,
+        0.6,
+        m::chrome(),
+    ));
+    sc.add(Part::extrude(
+        &format!("{tag}_plaque"),
+        ellipse(cx, py, rx, ry, 48),
+        z + 7.9,
+        0.3,
+        0.0,
+        mat::spun([0.04, 0.042, 0.046]).named("plaque"),
+    ));
     // The porthole at 6 o'clock: polished ring and the dark well the crown wheel turns in.
     let [dy, pr] = g::PORT;
     let at = [cx, cy + dy];
-    sc.add(Part::face(&format!("{tag}_port_well"), at, z + 0.3, pr + 2.0, m::recess()));
-    sc.add(Part::ring(&format!("{tag}_port_ring"), at, z + 0.3, pr + 1.0, pr + 5.0, 3.0, m::chrome()));
+    sc.add(Part::face(
+        &format!("{tag}_port_well"),
+        at,
+        z + 0.3,
+        pr + 2.0,
+        m::recess(),
+    ));
+    sc.add(Part::ring(
+        &format!("{tag}_port_ring"),
+        at,
+        z + 0.3,
+        pr + 1.0,
+        pr + 5.0,
+        3.0,
+        m::chrome(),
+    ));
 }
 
 /// The cockpit binnacle plate.
@@ -345,30 +387,88 @@ fn plate_scene() -> Scene {
         emission: false,
     };
     let top = 14.0;
-    sc.add(Part::extrude("binnacle_edge", binnacle(2.0), -6.0, top + 5.0, 4.0, m::chrome()));
-    sc.add(Part::extrude("binnacle", binnacle(0.0), -4.0, top + 4.0, 4.0, m::body()));
-    let [_, w, lean] = FLUTE;
-    for (i, (c, len)) in flutes(10.0).iter().enumerate() {
-        let rib = Outline::rrect(c[0], c[1], w, *len, w * 0.5, 2);
-        sc.add(Part::extrude(&format!("flute{i}"), rotated(rib, lean, *c), top, 1.2, 0.5, m::flute()));
-    }
+    sc.add(Part::extrude(
+        "binnacle_edge",
+        binnacle(2.0),
+        -6.0,
+        top + 5.0,
+        4.0,
+        m::chrome(),
+    ));
+    sc.add(Part::extrude(
+        "binnacle",
+        binnacle(0.0),
+        -4.0,
+        top + 4.0,
+        4.0,
+        m::body(),
+    ));
     // The screen's recess (the kit draws the TFT inside it).
-    sc.add(Part::extrude("screen_bezel", Outline::rrect(0.0, SY + SH * 0.5, SW + 14.0, SH + 14.0, 11.0, 6), top, 1.8, 0.8, mat::polished([0.12, 0.125, 0.13]).named("screen_bezel")));
-    sc.add(Part::extrude("screen", Outline::rrect(0.0, SY + SH * 0.5, SW + 12.0, SH + 12.0, 10.0, 6), top + 1.8, 0.3, 0.0, m::recess()));
+    sc.add(Part::extrude(
+        "screen_bezel",
+        Outline::rrect(0.0, SY + SH * 0.5, SW + 14.0, SH + 14.0, 11.0, 6),
+        top,
+        1.8,
+        0.8,
+        mat::polished([0.12, 0.125, 0.13]).named("screen_bezel"),
+    ));
+    sc.add(Part::extrude(
+        "screen",
+        Outline::rrect(0.0, SY + SH * 0.5, SW + 12.0, SH + 12.0, 10.0, 6),
+        top + 1.8,
+        0.3,
+        0.0,
+        m::recess(),
+    ));
     // The shoulder slots.
     for x in [SX - 24.0, SX + SW + 24.0] {
-        sc.add(Part::extrude(&format!("slot_{}", if x < 0.0 { "l" } else { "r" }), Outline::rrect(x, DY - R - 20.0 + 35.0, 30.0, 70.0, 14.0, 6), top, 0.4, 0.0, m::recess()));
+        sc.add(Part::extrude(
+            &format!("slot_{}", if x < 0.0 { "l" } else { "r" }),
+            Outline::rrect(x, DY - R - 20.0 + 35.0, 30.0, 70.0, 14.0, 6),
+            top,
+            0.4,
+            0.0,
+            m::recess(),
+        ));
     }
     // No lamp row in the brow (board v3, REV-LIMITER-SPEC: the tach's chapter ring carries the shift).
     // The oval logo plaque under the screen.
     let ly = SY + SH + 40.0;
-    sc.add(Part::extrude("logo_rim", ellipse(0.0, ly, 88.0, 28.0, 72), top, 1.6, 0.7, m::chrome()));
-    sc.add(Part::extrude("logo_plaque", ellipse(0.0, ly, 86.0, 26.0, 72), top + 1.6, 0.3, 0.0, mat::spun([0.06, 0.062, 0.066]).named("logo_plaque")));
+    sc.add(Part::extrude(
+        "logo_rim",
+        ellipse(0.0, ly, 88.0, 28.0, 72),
+        top,
+        1.6,
+        0.7,
+        m::chrome(),
+    ));
+    sc.add(Part::extrude(
+        "logo_plaque",
+        ellipse(0.0, ly, 86.0, 26.0, 72),
+        top + 1.6,
+        0.3,
+        0.0,
+        mat::spun([0.06, 0.062, 0.066]).named("logo_plaque"),
+    ));
     // The LIFTER button below the left dial.
     let b = polar(LX, DY, R + 50.0, -140.0);
-    sc.add(Part::face("lifter_well", b, top, 30.0, mat::spun([0.04, 0.042, 0.045]).named("lifter_well")));
+    sc.add(Part::face(
+        "lifter_well",
+        b,
+        top,
+        30.0,
+        mat::spun([0.04, 0.042, 0.045]).named("lifter_well"),
+    ));
     sc.add(Part::ring("lifter_ring", b, top, 28.0, 31.0, 2.0, m::chrome()));
-    sc.add(Part::dome("lifter", b, top + 0.5, 19.0, 6.0, 1.5, [mat::polished(metal::GUNMETAL).named("lifter_cap"), m::chrome()]));
+    sc.add(Part::dome(
+        "lifter",
+        b,
+        top + 0.5,
+        19.0,
+        6.0,
+        1.5,
+        [mat::polished(metal::GUNMETAL).named("lifter_cap"), m::chrome()],
+    ));
     dial(&mut sc, "rpm", LX, DY, top);
     dial(&mut sc, "speed", RX, DY, top);
     sc
@@ -383,6 +483,12 @@ struct Sprite {
 }
 
 /// The sprites the cluster turns at run time.
+/// The jewel's chaton: dark satin gold, so the static bridge stays under the 0.20 cap
+/// (asset check 1, A10: p95 0.50 with mirror gold; 0.22-0.24 at plate v4, so darker again in v4.1).
+fn chaton_gold() -> Mat {
+    mat::polished([0.20, 0.15, 0.06]).rough(0.46).named("chaton_gold")
+}
+
 fn sprites() -> Vec<Sprite> {
     let (r, d) = (g::R, g::D);
     let pr = g::PORT[1];
@@ -398,17 +504,44 @@ fn sprites() -> Vec<Sprite> {
                 m::wall(),
             ],
         ),
-        Part::dome("hub", [0.0, 0.0], 3.0, 0.085 * d, 7.0, 2.0, [mat::polished(metal::GUNMETAL).named("hub_cap"), m::chrome()]),
+        Part::dome(
+            "hub",
+            [0.0, 0.0],
+            3.0,
+            0.085 * d,
+            7.0,
+            2.0,
+            [mat::polished(metal::GUNMETAL).named("hub_cap"), m::chrome()],
+        ),
     ];
     let mut wheel = vec![
-        Part::mesh("crown_rim", [0.0, 0.0], 0.0, toothed_rim(pr * 0.66, pr * 0.72, pr * 0.86, 30, 2.0), vec![m::train()]),
-        Part::face("crown_disc", [0.0, 0.0], 0.0, pr * 0.66, mat::spun([0.012, 0.013, 0.015]).named("crown_disc")),
+        Part::mesh(
+            "crown_rim",
+            [0.0, 0.0],
+            0.0,
+            toothed_rim(pr * 0.66, pr * 0.72, pr * 0.86, 30, 2.0),
+            vec![m::train()],
+        ),
+        Part::face(
+            "crown_disc",
+            [0.0, 0.0],
+            0.0,
+            pr * 0.66,
+            mat::spun([0.012, 0.013, 0.015]).named("crown_disc"),
+        ),
     ];
     for k in 0..5 {
         let a = 72.0 * k as f32 + 12.0;
         let c = polar(0.0, 0.0, pr * 0.41, a);
         let spoke = Outline::rrect(c[0], c[1], 3.5, pr * 0.5, 1.7, 2);
-        wheel.push(Part::extrude(&format!("crown_spoke{k}"), rotated(spoke, a, c), 0.4, 1.4, 0.4, m::train()));
+        wheel.push(Part::extrude(
+            &format!("crown_spoke{k}"),
+            rotated(spoke, a, c),
+            0.4,
+            1.4,
+            0.4,
+            m::train(),
+        ));
     }
     let mut bridge = vec![Part::extrude(
         "port_bridge",
@@ -416,7 +549,7 @@ fn sprites() -> Vec<Sprite> {
         2.6,
         2.2,
         0.8,
-        mat::polished([0.12, 0.125, 0.13]).named("bridge"),
+        mat::polished([0.045, 0.047, 0.05]).rough(0.38).named("bridge"),
     )];
     for u in [-0.7_f32, 0.7] {
         bridge.push(Part::dome(
@@ -426,10 +559,21 @@ fn sprites() -> Vec<Sprite> {
             3.2,
             1.4,
             0.4,
-            [mat::polished([0.03, 0.07, 0.32]).named("blued_screw"), m::chrome()],
+            [
+                mat::polished([0.015, 0.035, 0.16]).rough(0.34).named("blued_screw"),
+                m::chrome(),
+            ],
         ));
     }
-    bridge.push(Part::ring("jewel_chaton", [0.0, 0.0], 4.8, pr * 0.15, pr * 0.22, 1.4, mat::polished(metal::GOLD).named("chaton_gold")));
+    bridge.push(Part::ring(
+        "jewel_chaton",
+        [0.0, 0.0],
+        4.8,
+        pr * 0.15,
+        pr * 0.22,
+        1.4,
+        chaton_gold(),
+    ));
     bridge.push(Part::jewel(
         "jewel",
         [0.0, 0.0],
@@ -438,19 +582,48 @@ fn sprites() -> Vec<Sprite> {
         pr * 0.08,
         0.8,
         8,
-        [mat::jewel([0.10, 0.20, 0.55], 0.0, pr * 0.17).named("jewel_sapphire"), mat::polished(metal::GOLD).named("chaton_gold")],
+        [
+            mat::jewel([0.025, 0.05, 0.16], 0.0, pr * 0.17)
+                .rough(0.36)
+                .named("jewel_sapphire"),
+            chaton_gold(),
+        ],
     ));
     vec![
-        Sprite { file: "needle", size: 2.0 * (0.92 * r + 6.0), what: "the needle (to 0.92 R, icy polished steel) and its hub", parts: needle },
-        Sprite { file: "crown_wheel", size: 2.0 * (pr + 4.0), what: "the porthole's 30-tooth crown wheel with five spokes", parts: wheel },
-        Sprite { file: "port_bridge", size: 2.0 * (pr + 4.0), what: "the porthole bridge: blued screws and a sapphire jewel in a gold chaton, drawn above the wheel", parts: bridge },
+        Sprite {
+            file: "needle",
+            size: 2.0 * (0.92 * r + 6.0),
+            what: "the needle (to 0.92 R, icy polished steel) and its hub",
+            parts: needle,
+        },
+        Sprite {
+            file: "crown_wheel",
+            size: 2.0 * (pr + 4.0),
+            what: "the porthole's 30-tooth crown wheel with five spokes",
+            parts: wheel,
+        },
+        Sprite {
+            file: "port_bridge",
+            size: 2.0 * (pr + 4.0),
+            what: "the porthole bridge: blued screws and a sapphire jewel in a dark satin gold chaton (v4.2), drawn above the wheel",
+            parts: bridge,
+        },
     ]
 }
 
 /// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
 /// ledger row each.
-fn keep(ctx: &Ctx, sc: &Scene, out: &crate::hero::Rendered, file: &str, what: &str, rows: &mut Vec<String>) -> Result<()> {
-    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0]).chain(sc.swing.iter().copied()).collect();
+fn keep(
+    ctx: &Ctx,
+    sc: &Scene,
+    out: &crate::hero::Rendered,
+    file: &str,
+    what: &str,
+    rows: &mut Vec<String>,
+) -> Result<()> {
+    let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
+        .chain(sc.swing.iter().copied())
+        .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let im = img::load(path)?.to_channels(4);
         let name = format!("{file}_k{i}.png");
@@ -482,7 +655,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: fluted crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
+        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -525,26 +698,17 @@ mod tests {
         assert!(o.area() > 0.0);
         let (x0, y0, x1, y1) = o.bounds();
         let [ex, ey, ew, eh] = frame::COCKPIT.envelope;
-        assert!(x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh, "{x0} {y0} {x1} {y1}");
+        assert!(
+            x0 > ex && y0 > ey && x1 < ex + ew && y1 < ey + eh,
+            "{x0} {y0} {x1} {y1}"
+        );
         // Growing moves the outline outward.
         assert!(binnacle(2.0).area() > binnacle(0.0).area());
     }
 
     #[test]
-    fn the_flutes_cover_the_crescent_inside_its_edge() {
-        let f = flutes(10.0);
-        assert!(f.len() > 150, "{}", f.len());
-        let inner = binnacle(-9.0);
-        let (x0, y0, x1, y1) = inner.bounds();
-        for (c, len) in &f {
-            assert!(*len > 6.0);
-            assert!(c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1, "{c:?}");
-        }
-    }
-
-    #[test]
     fn the_scene_and_sprites_are_complete() {
-        assert!(plate_scene().parts.len() > 200);
+        assert_eq!(plate_scene().parts.len(), 29);
         let sp = sprites();
         assert_eq!(sp.len(), 3);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
