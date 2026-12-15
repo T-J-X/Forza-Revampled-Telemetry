@@ -343,8 +343,11 @@ const ZONE_W: f32 = 6.0;
 /// v19: 26 (from 24), with `PRINT_WEIGHT`, so the unit's strokes carry 2.5:1 through the glance
 /// blur (DGM2); "KM/H" still fits the right window with the speed's three cells.
 const UNIT_CAP: f32 = 26.0;
-/// v19: the scale legend's cap (it shared the numerals' 20 and read 2.3:1 at the glance; DGM2).
-const LEGEND_CAP: f32 = 26.0;
+/// v19: the scale legend's cap and synthetic weight (it shared the numerals' 20 at their 600 and
+/// read 2.3:1 at the glance; DGM2): heavier and 2 px larger, so it carries 2.5:1 and stays
+/// close to the numerals in size.
+const LEGEND_CAP: f32 = 22.0;
+const LEGEND_WEIGHT: f32 = 0.8;
 /// v19: the printed units' and legend's synthetic weight (the kit's offset, 0 to 1): Exo 2's
 /// heaviest loaded instance is 600, and the units need more stroke than that to carry 2.5:1 through
 /// the glance blur at the static print cap (DGM2).
@@ -1085,10 +1088,14 @@ impl FaradayMandala {
         }
         let step: i64 = if max > 12_000.0 { 2 } else { 1 };
         let ink = static_ink(pal.roles.ink);
-        let style = TextStyle::new(self.faces.label, g.scale_cap)
-            .paint(ink)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+        // v19: the numerals take the print weight too, so the legend under the 0 does not outweigh it.
+        let style = TextStyle {
+            weight: PRINT_WEIGHT,
+            ..TextStyle::new(self.faces.label, g.scale_cap)
+        }
+        .paint(ink)
+        .align(Align::Center, VAlign::CapMiddle)
+        .tabular();
         for n in 0..=MAX_NUMERALS as i64 {
             let rpm = (n * step * 1000) as f32;
             if rpm > max + 1.0 {
@@ -1109,7 +1116,7 @@ impl FaradayMandala {
             if n == 0 {
                 // The legend: the numerals are thousands of rpm (closing panel v15, finding 15).
                 let legend = TextStyle {
-                    weight: PRINT_WEIGHT,
+                    weight: LEGEND_WEIGHT,
                     ..TextStyle::new(self.faces.label, LEGEND_CAP)
                 }
                 .paint(ink_at_most(pal.roles.ink, PRINT_LUMA))
