@@ -602,9 +602,9 @@ fn sprites() -> Vec<Sprite> {
     // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
     // (no glow) and lit: the largest size. The cluster places seven by the car's shift and limiter rpm
     // and scales them down on a narrow band (board v2.5b: chaton r = min(7, 0.48 x pitch)).
-    let chaton = |colour: [f32; 3], emit: [f32; 3], glow: f32| {
+    let chaton = |colour: [f32; 3], emit: [f32; 3], glow: f32, collar: Mat| {
         vec![
-            Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, m::chaton()),
+            Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, collar),
             Part::face("shift_seat", [0.0, 0.0], 0.1, 4.0, m::recess()),
             Part::jewel(
                 "shift_ruby",
@@ -630,19 +630,24 @@ fn sprites() -> Vec<Sprite> {
             file: "shift_chaton_off",
             size: 22.0,
             what: "a shift ruby in its gold chaton, smoked (board v2.6)",
-            parts: chaton([0.05, 0.004, 0.008], [1.0, 1.0, 1.0], 0.0),
+            parts: chaton(
+                [0.05, 0.004, 0.008],
+                [1.0, 1.0, 1.0],
+                0.0,
+                mat::brushed([0.22, 0.15, 0.07]).named("chaton_antique"),
+            ),
         },
         Sprite {
             file: "shift_chaton_lit",
             size: 22.0,
             what: "a shift ruby in its gold chaton, lit pink (board v2.6)",
-            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.18, 0.36], 0.8),
+            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.18, 0.36], 0.8, m::chaton()),
         },
         Sprite {
             file: "shift_chaton_hot",
             size: 22.0,
             what: "a shift ruby in its gold chaton, white-hot on the limiter (board v2.6)",
-            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.89, 0.92], 3.0),
+            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.89, 0.92], 3.0, m::chaton()),
         },
         Sprite {
             file: "wheel24",
@@ -741,7 +746,14 @@ fn keep(
         .chain(sc.swing.iter().copied())
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = img::load(path)?.to_channels(4);
+        let mut im = img::load(path)?.to_channels(4);
+        // Lead · Design's static-highlight rule (2026-12-15): the static plate's baked highlights
+        // roll off under 0.195 linear (knee 0.1). The live parts (hands, train, chatons) move or
+        // change state, so they keep their glints.
+        // The smoked chaton is a static state too (asset check A10, 2026-12-15).
+        if file == "plate_cockpit" || file == "shift_chaton_off" {
+            img::cap_highlights(&mut im, 0.1, 0.195);
+        }
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
