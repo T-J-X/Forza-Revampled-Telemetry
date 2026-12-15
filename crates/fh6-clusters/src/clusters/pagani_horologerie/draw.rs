@@ -42,8 +42,10 @@ const FALLBACK_RIM: f32 = 0.16;
 pub(super) struct Faces {
     /// The gear (Saira Condensed 700).
     pub gear: FontId,
-    /// Dial numerals and screen values (Saira Semi Condensed / Saira Condensed).
+    /// Dial numerals (Saira Semi Condensed 500).
     pub numeral: FontId,
+    /// The screen's values (Saira Condensed 600, narrower, so a 4-digit torque clears the drum).
+    pub value: FontId,
     /// Labels and units (Titillium Web 600).
     pub label: FontId,
     /// The logo zone's wordmark.
@@ -381,7 +383,7 @@ impl PaganiHorologerie {
                 } else {
                     Color::rgb_u32(colour)
                 };
-                let value = TextStyle::new(self.faces.numeral, ROW_VALUE_CAP)
+                let value = TextStyle::new(self.faces.value, ROW_VALUE_CAP)
                     .paint(ink)
                     .align(align, VAlign::Baseline);
                 p.text(b([x, y + 34.0]), fig.as_str(), &value);

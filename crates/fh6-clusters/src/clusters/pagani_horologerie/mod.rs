@@ -78,6 +78,7 @@ impl PaganiHorologerie {
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
             numeral: setup.fonts.find("Saira Semi Condensed", 500, false).unwrap_or(display),
+            value: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide,
         };
@@ -128,6 +129,7 @@ impl Cluster for PaganiHorologerie {
                 Faces {
                     gear: display,
                     numeral: display,
+                    value: display,
                     ..self.own
                 }
             };
