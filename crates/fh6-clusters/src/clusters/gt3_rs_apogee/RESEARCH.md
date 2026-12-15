@@ -214,3 +214,37 @@ LIBRARY GAP: safety-wired fastener sprite (the brief's flight-hardware ring), ab
 **Spaceflight and orbits:** [Shirriff, Inside the Apollo FDAI](https://www.righto.com/2025/06/inside-apollo-fdai.html) · [SPACE1 FDAI](https://space1.com/Artifacts/Apollo_Artifacts/FDAI/fdai.html) · [SPACE1 Shuttle ADI](https://space1.com/Artifacts/Space_Shuttle_Artifacts/Controls_-_Displays/Space_Shuttle_ADI/space_shuttle_adi.html) · [NASSP CSM FDAI](https://nassp.space/index.php/CSM_FDAI) · [SpaceX docking simulator](https://iss-sim.spacex.com) · [FAA, Describing Orbits](https://www.faa.gov/sites/faa.gov/files/about/office_org/headquarters_offices/avs/III.4.1.4_Describing_Orbits.pdf) · [Wikipedia, Hohmann transfer orbit](https://en.wikipedia.com/wiki/Hohmann_Orbit) (not opened) · [ASU MMAE 441 lecture 20](https://control.asu.edu/Classes/MMAE441/Spacecraft/441Lecture20.pdf) (not opened)
 
 **Repo:** `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row) · `crates/fh6-clusters/src/clusters/porsche_analog/RESEARCH.md` · `docs/design/families/classic-analog.md` · `data/design_tokens.json` · `crates/fh6-kit/src/cluster.rs` (`Signals`) · `crates/fh6-kit/src/anim.rs` (springs) · PR #18 `PREBUILD.md`, `kits.rs`, `assets/clusters/gt3_rs_apogee/prebuild/manifest.json`
+
+## 11. The 992.2 direction (TJX, 2026-12-15): references, figures and departures
+
+TJX moved the dash to the 992.2 fully digital cluster and asked for every version ("i want all"): `rs26` (2026 GT3 RS, the yellow ring), `std26` (992.2 GT3, ref 07) and `my27` (the 2027 layout). Board v9.2 is in `D:\FH6\dashes\gt3_rs_apogee\boards\v9\`. Sections 1 to 10 above describe the 992.1 direction and stand as history.
+
+### 11.1 References
+
+| Version | Source | Status |
+|---|---|---|
+| rs26 | TJX's photo of a 2026 GT3 RS interior, `references\12_tjx_2026-12-15_gt3rs_2026_yellow_dial.png` (800x600), and his close-up of the same cluster sent in chat (yellow ring with black numerals, GT3 RS script, white needle, digital km/h; left aero page with the car, right G-Force) | The close-up is not on disk yet: it arrived in chat only |
+| std26 | `references\07_gt3_992_2_cockpit_shift_bars_press.jpg` (Porsche press, 992.2 GT3): scale 0 to 10, red 9 to 10 wedge, yellow needle, speed in the middle, the gear in a yellow box right of the speed, the range line under it, a segmented arc outside the scale (the shift assistant, RL21) | **Cited** (photo) |
+| my27 | TJX's 2026-vs-2027 comparison photo sent in chat (a GTS dial: ticks outside the rim, numerals inside, model script and "1/min x 1000", red block at the top of the scale, long needle, speed under the hub) | Not on disk yet; my27 is a **concept** from that photo until the file is saved |
+
+### 11.2 Figures
+
+- Scale 0 to 10,000 rpm, 24° per 1,000 (240° sweep) with a red wedge from 9 to 10 (K3; ref 07). Board v9.0 and v9.1 used 0 to 9 and are corrected in v9.2.
+- Limit 9,000 rpm (K4), shift point 8,730 (0.97 of the limit; REV-LIMITER-SPEC 5.2 for ordinal 3781). Board v9.0 and v9.1 used 8,700 / 8,439 from the v7 board; corrected in v9.2. In code both come from the driven car (`max_rpm`, the learned or default shift point), never constants.
+- Stages 0.75 / 0.85 / 0.93 of the shift point: 6,548, 7,421 and 8,119 rpm on this car.
+- Power full scale 386 kW is this car's rated power (K4); in code it comes from the car database.
+
+### 11.3 The rev limiter in the 992.2 form
+
+The shift-assist arc of ref 07 is the dash's one rev device, outside the tach's scale in all three versions: 14 segments from stage 1 to the shift point fill with the revs (yellow to stage 2, amber to stage 3, orange to shift), and the last segment, the shift→limit sector, goes dim red from stage 3, steady red at shift, white-hot (on) and red-dark (off) on the limiter. The needle sweep keeps one colour. Gear cue at shift: the bar under the gear (rs26, my27) or under the gear box (std26).
+
+### 11.4 Departures (logged)
+
+| # | The real car | The board | Why |
+|---|---|---|---|
+| D11 | rs26: a closed full-yellow ring at rest | The ring is closed, mustard `#8C7A17` (0.196) at rest and lit RS yellow `#F2D31B` above 1,250 rpm with the revs | Static cap 0.20 on OLED; Lead · Design ruled the dim-at-rest ring yes (2026-12-15) |
+| D12 | The GT3 RS wordmark (GT3 solid, RS outlined, Porsche lettering) | GT3 solid and RS outlined in Titillium Web italic | Porsche Next and the wordmark are not OFL |
+| D13 | rs26 left dial: Aerodynamics / Low Downforce with the car in profile, on a speed scale | The car page: four tyre temperatures, throttle and brake arcs, no speed scale | The packet has no aero setting; speed is shown once |
+| D14 | std26: the range line ("480 km") under the speed | Dropped | Range is not in the packet; fuel shows once, on the outer left dial |
+| D15 | Side screens (oil, water, tyre pressure) | Fuel %, power kW, G-force with lap time, the car page | Not in the packet (section 5) |
+| D16 | rs26 static numerals: black on the yellow ring | Black on mustard at rest; the "2" reads 2.4:1 at 960x540 against 2.5:1 | The ring cannot be brighter at rest (cap 0.20); the lit ring is 9:1 and more |
