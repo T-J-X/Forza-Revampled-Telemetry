@@ -5,8 +5,7 @@
 //!
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope: the crescent binnacle that wraps both dials and rises in a brow
-//!   over the screen, its straight flutes at 30° (real ribs, one part each, clipped to the
-//!   crescent) and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
+//!   over the screen, in dark satin bead-blasted aluminium (plate v4: no flutes), and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
 //!   dials: a ribbed collar, a polished rim, a clous-de-Paris face, a turned cone, the engraved
 //!   oval plaque and the 6 o'clock porthole's ring and well. Rendered at the rest key and the two
 //!   G-swing keys; the cluster blends them with lateral G.
@@ -63,8 +62,6 @@ mod g {
     pub const BOT: f32 = DY + R + 0.14 * D;
     /// See [`TOP`].
     pub const XL: f32 = LX - R - 0.22 * D;
-    /// Flute pitch and width (px) and their angle from vertical (degrees, leaning right).
-    pub const FLUTE: [f32; 3] = [7.0, 3.4, 30.0];
     /// The porthole: centre below the dial centre and radius.
     pub const PORT: [f32; 2] = [0.33 * D, 0.15 * D];
 }
@@ -188,51 +185,6 @@ fn binnacle(pad: f32) -> Outline {
     outline(pts)
 }
 
-/// The flutes: one straight rib per `FLUTE` pitch at 30° from vertical, clipped to the binnacle
-/// shrunk by `inset` px. Returns each rib's centre, length.
-fn flutes(inset: f32) -> Vec<([f32; 2], f32)> {
-    let [pitch, _, lean] = g::FLUTE;
-    let shape = binnacle(-inset);
-    let (s, c) = lean.to_radians().sin_cos();
-    let dir = [s, -c];
-    let n = shape.points.len();
-    let mut out = Vec::new();
-    let y0 = g::BOT + 40.0;
-    let mut k = 0;
-    loop {
-        let x0 = g::XL - 400.0 + pitch * k as f32;
-        k += 1;
-        if x0 > -g::XL + 40.0 {
-            break;
-        }
-        // Intersections of the line p(t) = (x0, y0) + t dir with every edge.
-        let mut ts = Vec::new();
-        for i in 0..n {
-            let (a, b) = (shape.points[i], shape.points[(i + 1) % n]);
-            let e = [b[0] - a[0], b[1] - a[1]];
-            let den = dir[0] * e[1] - dir[1] * e[0];
-            if den.abs() < 1e-9 {
-                continue;
-            }
-            let w = [a[0] - x0, a[1] - y0];
-            let t = (w[0] * e[1] - w[1] * e[0]) / den;
-            let u = (w[0] * dir[1] - w[1] * dir[0]) / den;
-            if (0.0..1.0).contains(&u) {
-                ts.push(t);
-            }
-        }
-        ts.sort_by(|a, b| a.total_cmp(b));
-        for pair in ts.chunks_exact(2) {
-            let len = pair[1] - pair[0];
-            if len > 6.0 {
-                let mid = 0.5 * (pair[0] + pair[1]);
-                out.push(([x0 + dir[0] * mid, y0 + dir[1] * mid], len));
-            }
-        }
-    }
-    out
-}
-
 /// A toothed rim (teeth from `r_root` to `r_tip` on an annulus from `r_in`), `thick` px tall,
 /// centred on the origin. Slot 0.
 fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> Mesh {
@@ -282,13 +234,10 @@ fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> 
 mod m {
     use super::{mat, Mat};
 
-    /// The binnacle's body: dark satin aluminium.
+    /// The binnacle's body: dark satin, bead-blasted aluminium with no regular grooves
+    /// (asset check 1, A4/A11: ref_01 has no flutes on the crescent).
     pub fn body() -> Mat {
-        mat::anodised([0.016, 0.017, 0.018]).rough(0.5).named("binnacle_satin")
-    }
-    /// The flutes' crowns: polished dark aluminium, so each rib catches a thin line of the key.
-    pub fn flute() -> Mat {
-        mat::polished([0.052, 0.054, 0.058]).rough(0.28).named("flute_polished")
+        mat::anodised([0.022, 0.023, 0.025]).rough(0.48).named("binnacle_satin")
     }
     /// Polished steel (edges, rims, chrome).
     pub fn chrome() -> Mat {
@@ -307,9 +256,15 @@ mod m {
     pub fn wall() -> Mat {
         mat::matte([0.010, 0.010, 0.011]).named("wall")
     }
-    /// The dial face: clous de Paris on near-black (the pre-build kit's pattern at 12 px).
+    /// The dial face: clous de Paris on near-black at 16 px. The face is turned 45 degrees, so
+    /// the two groove sets run square to the screen and both catch the diagonal key: every
+    /// pyramid shows a lit and a shaded pair of facets (asset check 1, A11). Satin, not polished
+    /// (v4.3): at roughness 0.2 the k2 key mirrored off the left face's upward facets and the grid
+    /// read as white sawtooth rows (Lead · Design stage 4).
     pub fn face() -> Mat {
-        mat::guilloche([0.012, 0.012, 0.013], "clous", 12.0).named("dial_clous")
+        mat::guilloche([0.014, 0.014, 0.015], "clous", 16.0)
+            .rough(0.46)
+            .named("dial_clous")
     }
     /// The turned cone.
     pub fn cone() -> Mat {
@@ -366,7 +321,7 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
             m::chrome(),
         ],
     ));
-    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()));
+    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()).rotated(45.0));
     // Cone: turned, rising 9 px to the hub.
     let cone = Profile::new()
         .sharp(0.0, 9.0, 0)
@@ -399,7 +354,9 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         0.0,
         mat::spun([0.04, 0.042, 0.046]).named("plaque"),
     ));
-    // The porthole at 6 o'clock: polished ring and the dark well the crown wheel turns in.
+    // The porthole at 6 o'clock: a recessed sub-register (v4.3, stage-4 "hoop" question): a dark
+    // frosted floor the crown wheel turns on, under a polished ring tall enough to throw an inner
+    // shadow onto it, so it reads as a well in the face rather than a loose hoop.
     let [dy, pr] = g::PORT;
     let at = [cx, cy + dy];
     sc.add(Part::face(
@@ -407,7 +364,7 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         at,
         z + 0.3,
         pr + 2.0,
-        m::recess(),
+        mat::spun([0.026, 0.027, 0.03]).rough(0.55).named("port_floor"),
     ));
     sc.add(Part::ring(
         &format!("{tag}_port_ring"),
@@ -415,7 +372,7 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         z + 0.3,
         pr + 1.0,
         pr + 5.0,
-        3.0,
+        6.0,
         m::chrome(),
     ));
 }
@@ -426,6 +383,13 @@ fn plate_scene() -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new("pagani_plate_cockpit", fr);
     sc.samples = SAMPLES;
+    // v4.3 (stage 4): a softer key at the same elevation, so the clous pyramids keep two lit sides in
+    // every swing key (a higher key at 52 degrees mirrored straight off the facet facing it and
+    // flashed white triangles; the hard 38-degree key lit one side in k2 and read as sawtooth rows).
+    if let Some(key) = sc.rig.lights.first_mut() {
+        key.size = [key.size[0] * 2.4, key.size[1] * 2.4];
+        key.power *= 0.8;
+    }
     sc.passes = Passes {
         beauty: true,
         swing: true,
@@ -451,18 +415,6 @@ fn plate_scene() -> Scene {
         4.0,
         m::body(),
     ));
-    let [_, w, lean] = FLUTE;
-    for (i, (c, len)) in flutes(10.0).iter().enumerate() {
-        let rib = Outline::rrect(c[0], c[1], w, *len, w * 0.5, 2);
-        sc.add(Part::extrude(
-            &format!("flute{i}"),
-            rotated(rib, lean, *c),
-            top,
-            1.2,
-            0.5,
-            m::flute(),
-        ));
-    }
     // The screen's recess (the kit draws the TFT inside it).
     sc.add(Part::extrude(
         "screen_bezel",
@@ -543,6 +495,12 @@ struct Sprite {
 }
 
 /// The sprites the cluster turns at run time.
+/// The jewel's chaton: dark satin gold, so the static bridge stays under the 0.20 cap
+/// (asset check 1, A10: p95 0.50 with mirror gold; 0.22-0.24 at plate v4, so darker again in v4.1).
+fn chaton_gold() -> Mat {
+    mat::polished([0.20, 0.15, 0.06]).rough(0.46).named("chaton_gold")
+}
+
 fn sprites() -> Vec<Sprite> {
     let (r, d) = (g::R, g::D);
     let pr = g::PORT[1];
@@ -603,7 +561,7 @@ fn sprites() -> Vec<Sprite> {
         2.6,
         2.2,
         0.8,
-        mat::polished([0.12, 0.125, 0.13]).named("bridge"),
+        mat::polished([0.045, 0.047, 0.05]).rough(0.38).named("bridge"),
     )];
     for u in [-0.7_f32, 0.7] {
         bridge.push(Part::dome(
@@ -613,7 +571,10 @@ fn sprites() -> Vec<Sprite> {
             3.2,
             1.4,
             0.4,
-            [mat::polished([0.03, 0.07, 0.32]).named("blued_screw"), m::chrome()],
+            [
+                mat::polished([0.015, 0.035, 0.16]).rough(0.34).named("blued_screw"),
+                m::chrome(),
+            ],
         ));
     }
     bridge.push(Part::ring(
@@ -623,7 +584,7 @@ fn sprites() -> Vec<Sprite> {
         pr * 0.15,
         pr * 0.22,
         1.4,
-        mat::polished(metal::GOLD).named("chaton_gold"),
+        chaton_gold(),
     ));
     bridge.push(Part::jewel(
         "jewel",
@@ -634,8 +595,10 @@ fn sprites() -> Vec<Sprite> {
         0.8,
         8,
         [
-            mat::jewel([0.10, 0.20, 0.55], 0.0, pr * 0.17).named("jewel_sapphire"),
-            mat::polished(metal::GOLD).named("chaton_gold"),
+            mat::jewel([0.025, 0.05, 0.16], 0.0, pr * 0.17)
+                .rough(0.36)
+                .named("jewel_sapphire"),
+            chaton_gold(),
         ],
     ));
     vec![
@@ -654,7 +617,7 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "port_bridge",
             size: 2.0 * (pr + 4.0),
-            what: "the porthole bridge: blued screws and a sapphire jewel in a gold chaton, drawn above the wheel",
+            what: "the porthole bridge: blued screws and a sapphire jewel in a dark satin gold chaton (v4.2), drawn above the wheel",
             parts: bridge,
         },
     ]
@@ -674,12 +637,22 @@ fn keep(
         .chain(sc.swing.iter().copied())
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
-        let im = img::load(path)?.to_channels(4);
+        let mut im = img::load(path)?.to_channels(4);
+        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15); the
+        // needles are live and exempt.
+        if !file.starts_with("needle") {
+            img::cap_highlights(&mut im, 0.2, 0.34);
+        }
+        let cap = if file.starts_with("needle") {
+            ""
+        } else {
+            ", highlights soft-capped under 0.35"
+        };
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\pagani_horologerie\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1{cap}) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
             im.h,
             bytes / 1024,
@@ -704,7 +677,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: fluted crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
+        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -756,20 +729,8 @@ mod tests {
     }
 
     #[test]
-    fn the_flutes_cover_the_crescent_inside_its_edge() {
-        let f = flutes(10.0);
-        assert!(f.len() > 150, "{}", f.len());
-        let inner = binnacle(-9.0);
-        let (x0, y0, x1, y1) = inner.bounds();
-        for (c, len) in &f {
-            assert!(*len > 6.0);
-            assert!(c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1, "{c:?}");
-        }
-    }
-
-    #[test]
     fn the_scene_and_sprites_are_complete() {
-        assert!(plate_scene().parts.len() > 200);
+        assert_eq!(plate_scene().parts.len(), 29);
         let sp = sprites();
         assert_eq!(sp.len(), 3);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
