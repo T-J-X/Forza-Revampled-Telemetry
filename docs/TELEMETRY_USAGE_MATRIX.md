@@ -37,6 +37,11 @@ snapshot of 2026-11-19, which covered the v1 tiny-skia clusters.
   it itself. `race_on` and a stale stream hide the dash
   in the host (AGENTS.md directive 9); a row lists `race_on` only when the dash draws differently
   for it.
+- The charm pendant (`docs/specs/charm.md`) is drawn by the host next to the dash, not by the
+  dash: it reads `acceleration_x` and `acceleration_z` (lateral and longitudinal G) only while
+  the driver has turned it on for a dash that declares a lane, and no dash declares one yet. The
+  gate probes the dash alone, so no row lists the charm's inputs; the charm has its own gates in
+  the same test (`charm_lane_*`, `charm_pendant_warm_frames_do_not_allocate`).
 
 ## Inputs
 

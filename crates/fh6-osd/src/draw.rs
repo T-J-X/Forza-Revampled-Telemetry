@@ -1344,6 +1344,9 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             let chev = if focused { ink.accent() } else { ink.quiet() };
             chevron(p, vec2(chevron_tip, ly), 1.0, chev);
             chevron(p, vec2(r.min.x - 36.0, ly), -1.0, chev);
+            if row == RowId::CharmStyle {
+                charm_strip(p, inp, ink, r.min.x - 72.0, ly, focused);
+            }
         }
         RowKind::Action => {
             p.text(vec2(VX, ly), value.as_str(), &vstyle);
@@ -1370,6 +1373,42 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             help,
             &ink.style(ink.text, HELP_CAP, ink.ink(), Align::Left),
         );
+    }
+}
+
+/// The Charm style row's picker: the charms the edited dash offers (only those), drawn flat and
+/// right-aligned to `right`, the chosen one outlined. While the row is focused the chosen charm
+/// swings a little as the value changes (the row's energy light), and settles.
+fn charm_strip(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, right: f32, ly: f32, focused: bool) {
+    use fh6_clusters::common::charm;
+    let Some((_, fit)) = model::charm_offer(inp.cfg, &inp.ctl.edit) else {
+        return;
+    };
+    let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
+    let chosen = charm::chosen(inp.cfg, theme, fit);
+    const CELL: f32 = 64.0;
+    const ICON: f32 = 48.0;
+    let swing = if focused {
+        0.35 * inp.anim.energy.value().clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    for (i, c) in fit.charms.iter().rev().enumerate() {
+        let centre = vec2(right - CELL * 0.5 - i as f32 * (CELL + 12.0), ly);
+        let cell = Rect::from_center_size(centre, vec2(CELL, CELL));
+        let picked = chosen == Some(*c);
+        if picked {
+            let outline = if focused { ink.accent() } else { ink.muted() };
+            p.stroke(&Shape::round_rect(cell, 12.0), outline, Stroke::inner(2.0));
+        }
+        let colours = charm::ink(*c, ink.pal.shift);
+        p.save();
+        p.translate(vec2(centre.x, cell.min.y + (CELL - ICON) * 0.5));
+        if picked && swing > 0.0 {
+            p.rotate_about(-swing, Vec2::ZERO);
+        }
+        charm::draw_flat(p, *c, ICON, &colours, &charm::Fob::default());
+        p.restore();
     }
 }
 

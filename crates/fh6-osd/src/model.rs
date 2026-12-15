@@ -5,8 +5,9 @@
 //! [`Line`], so nothing here allocates per frame.
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
+use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -126,6 +127,13 @@ pub enum RowId {
     Cluster,
     /// The edited view's dash draws its housing (shown only for a dash that has one).
     Housing,
+    /// The edited view's dash hangs its charm pendant (shown only for a dash that offers one in
+    /// that view: a fit-list "yes" with a declared lane).
+    Charm,
+    /// Which of the dash's charms hangs (shown while its charm is on).
+    CharmStyle,
+    /// Full, Calm or Still, for every charm (shown while the dash's charm is on).
+    CharmSwing,
     /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
     Weather,
     /// mph / km/h.
@@ -380,6 +388,9 @@ pub struct EditState {
     /// The anchor height the live view really uses for the edited view (a car profile may move
     /// it); `None` = the config's own anchor.
     pub live_anchor_y: Option<f32>,
+    /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
+    /// tests only (`preview-export`'s charm review states): the overlay never sets it.
+    pub charm_override: Option<(ClusterTheme, CharmDecl)>,
 }
 
 impl Default for EditState {
@@ -393,6 +404,7 @@ impl Default for EditState {
             camera: CameraApply::NextLaunch,
             profile_override: false,
             live_anchor_y: None,
+            charm_override: None,
         }
     }
 }
@@ -433,6 +445,24 @@ impl EditState {
     }
 }
 
+/// The charm declaration of `theme` as the OSD sees it: the preview override when it names
+/// `theme`, else the dash's own.
+#[must_use]
+pub fn charm_declaration(edit: &EditState, theme: ClusterTheme) -> CharmDecl {
+    match edit.charm_override {
+        Some((t, decl)) if t == theme => decl,
+        _ => charm::declaration(theme),
+    }
+}
+
+/// The lane and the charms the edited view's dash offers, when it offers a charm: a fit-list
+/// "yes" that declares a lane for the view. `None` hides the Charm rows.
+#[must_use]
+pub fn charm_offer(cfg: &AppConfig, edit: &EditState) -> Option<(CharmLane, &'static CharmFit)> {
+    let theme = theme_for_view(cfg, edit.view);
+    charm::offered(theme, edit.view, &charm_declaration(edit, theme))
+}
+
 /// Everything a row reads.
 #[derive(Clone, Copy)]
 pub struct Ctx<'a> {
@@ -455,6 +485,13 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             let theme = theme_for_view(ctx.cfg, ctx.edit.view);
             if fh6_clusters::housing::has_housing(theme) {
                 r.push(RowId::Housing);
+            }
+            if charm_offer(ctx.cfg, ctx.edit).is_some() {
+                r.push(RowId::Charm);
+                if ctx.cfg.charm(theme) {
+                    r.push(RowId::CharmStyle);
+                    r.push(RowId::CharmSwing);
+                }
             }
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
@@ -542,7 +579,9 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::ColourRole
         | RowId::Preset
         | RowId::Font
-        | RowId::LogoZone => RowKind::Choice,
+        | RowId::LogoZone
+        | RowId::CharmStyle
+        | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
         RowId::ShiftPoint => RowKind::Slider(SHIFT),
         RowId::Hue => RowKind::Slider(HUE),
@@ -562,6 +601,7 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::GlassRefraction
         | RowId::ShowLogo
         | RowId::Housing
+        | RowId::Charm
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
@@ -577,6 +617,9 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::EditView => "Edit view",
         RowId::Cluster => "Cluster",
         RowId::Housing => "Housing",
+        RowId::Charm => "Charm",
+        RowId::CharmStyle => "Charm style",
+        RowId::CharmSwing => "Charm swing",
         RowId::Weather => "Weather",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
@@ -659,6 +702,9 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::EditView => "The live view follows the view you edit",
         RowId::Cluster => "Left and right browse every cluster",
         RowId::Housing => "Off: the dash floats on black",
+        RowId::Charm => "A pendant that swings with the car, for this dash",
+        RowId::CharmStyle => "Left and right pick this dash's charm",
+        RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Where the shift lights reach the last stage",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
@@ -842,6 +888,12 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
+            RowId::CharmStyle => {
+                let theme = theme_for_view(cfg, edit.view);
+                let charm = charm_offer(cfg, edit).and_then(|(_, f)| charm::chosen(cfg, theme, f));
+                out.write_str(charm.map_or("None", CharmId::label))
+            }
+            RowId::CharmSwing => out.write_str(cfg.charm_swing().name()),
             RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
             RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
                 SpeedUnit::Mph => "mph",
@@ -892,6 +944,7 @@ pub fn logo_zone_label(zone: LogoZone) -> &'static str {
 pub fn toggle_value(row: RowId, cfg: &AppConfig, view: View) -> bool {
     match row {
         RowId::Housing => fh6_clusters::housing::shown(cfg, theme_for_view(cfg, view)),
+        RowId::Charm => cfg.charm(theme_for_view(cfg, view)),
         RowId::PaletteLock => cfg.palette_seed.is_some(),
         RowId::GlassRefraction => cfg.glass_refraction,
         RowId::ShowLogo => cfg.show_logo,
@@ -972,6 +1025,7 @@ pub fn adjust(
             let on = !toggle_value(row, cfg, edit.view);
             match row {
                 RowId::Housing => fh6_clusters::housing::set(cfg, theme_for_view(cfg, edit.view), on),
+                RowId::Charm => cfg.set_charm(theme_for_view(cfg, edit.view), on),
                 RowId::PaletteLock => cfg.palette_seed = on.then(|| new_seed(0)),
                 RowId::GlassRefraction => cfg.glass_refraction = on,
                 RowId::ShowLogo => cfg.show_logo = on,
@@ -985,8 +1039,9 @@ pub fn adjust(
                 _ => return Effect::default(),
             }
             Effect {
-                // The Logo shows row comes and goes with the logo.
-                rows: row == RowId::ShowLogo,
+                // The Logo shows row comes and goes with the logo, the charm's style and swing
+                // rows with the charm.
+                rows: matches!(row, RowId::ShowLogo | RowId::Charm),
                 ..Effect::CHANGED
             }
         }
@@ -1027,18 +1082,42 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         }
         RowId::Cluster => {
             let before = theme_for_view(cfg, edit.view);
+            let offered_before = charm_offer(cfg, edit).is_some();
+            let charm_before = offered_before && cfg.charm(before);
             let next = theme_step(before, d);
             set_theme_for_view(cfg, edit.view, next);
+            let offered_next = charm_offer(cfg, edit).is_some();
+            let charm_next = offered_next && cfg.charm(next);
             Effect {
                 changed: true,
-                // The Housing and Weather rows come and go with the dash.
+                // The Housing, Charm and Weather rows come and go with the dash.
                 rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
-                    || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next),
+                    || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next)
+                    || offered_before != offered_next
+                    || charm_before != charm_next,
                 ..Effect::default()
             }
         }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);
+            Effect::CHANGED
+        }
+        RowId::CharmStyle => {
+            let theme = theme_for_view(cfg, edit.view);
+            let Some((_, fit)) = charm_offer(cfg, edit) else {
+                return Effect::default();
+            };
+            let next = charm::chosen(cfg, theme, fit).and_then(|c| charm::step_charm(fit.charms, c, d));
+            match next {
+                Some(c) if cfg.charm_style(theme) != Some(c) => {
+                    cfg.set_charm_style(theme, c);
+                    Effect::CHANGED
+                }
+                _ => Effect::default(),
+            }
+        }
+        RowId::CharmSwing => {
+            cfg.charm_swing = cfg.charm_swing().step(d);
             Effect::CHANGED
         }
         RowId::SpeedUnit => {
@@ -1247,6 +1326,100 @@ mod tests {
         assert!(e.rows, "switching to Hood view updates rows");
         assert!(!has_row(&cfg, &edit), "Hood dash lacks weather, row hidden");
         assert_eq!(cfg.weather(), WeatherMode::Rain, "global choice remains unchanged");
+    }
+
+    #[test]
+    fn charm_rows_show_for_no_dash_today() {
+        let cfg = AppConfig::default();
+        for view in [View::Cockpit, View::Hood, View::Chase] {
+            for e in &fh6_clusters::catalog::CATALOG {
+                let mut cfg = cfg.clone();
+                set_theme_for_view(&mut cfg, view, e.theme);
+                cfg.set_charm(e.theme, true);
+                let edit = EditState {
+                    view,
+                    ..EditState::default()
+                };
+                let list = rows(Tab::Cluster, ctx(&cfg, &edit));
+                for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+                    assert!(!list.as_slice().contains(&row), "{} {view:?}: {row:?}", e.display);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn charm_rows_follow_a_declared_lane_and_pick_only_the_dash_charms() {
+        use fh6_clusters::common::charm::{CharmDecl, CharmLane};
+        let mut cfg = AppConfig::default();
+        let mut fit = ConfigOnlyFit;
+        let theme = ClusterTheme::AmgMbuxSuperscreen;
+        cfg.cockpit_hud_style = theme;
+        let mut edit = EditState {
+            charm_override: Some((
+                theme,
+                CharmDecl {
+                    cockpit: Some(CharmLane::CockpitLeft),
+                    ..CharmDecl::NONE
+                },
+            )),
+            ..EditState::default()
+        };
+        let list = |cfg: &AppConfig, edit: &EditState| rows(Tab::Cluster, ctx(cfg, edit));
+        let at = |cfg: &AppConfig, edit: &EditState, row| list(cfg, edit).as_slice().iter().position(|r| *r == row);
+        assert_eq!(
+            at(&cfg, &edit, RowId::Charm),
+            at(&cfg, &edit, RowId::Housing).map(|i| i + 1)
+        );
+        assert_eq!(at(&cfg, &edit, RowId::CharmStyle), None, "style shows only while on");
+        assert!(!toggle_value(RowId::Charm, &cfg, edit.view), "off by default");
+
+        let e = adjust(RowId::Charm, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && e.rows);
+        assert!(cfg.charm(theme));
+        assert_eq!(
+            at(&cfg, &edit, RowId::CharmStyle),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 1)
+        );
+        assert_eq!(
+            at(&cfg, &edit, RowId::CharmSwing),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 2)
+        );
+        assert_eq!(
+            at(&cfg, &edit, RowId::Weather),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 3)
+        );
+
+        // The picker steps through this dash's two charms only (brand fob, sapphire drop).
+        let mut line = Line::new();
+        format_value(RowId::CharmStyle, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Brand fob");
+        adjust(RowId::CharmStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::SapphireDrop));
+        adjust(RowId::CharmStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::BrandFob));
+        adjust(RowId::CharmStyle, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::SapphireDrop));
+
+        format_value(RowId::CharmSwing, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Calm");
+        adjust(RowId::CharmSwing, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_swing(), fh6_core::CharmSwing::Still);
+        adjust(RowId::CharmSwing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        adjust(RowId::CharmSwing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_swing(), fh6_core::CharmSwing::Full);
+
+        // The hood view: a 3D dash shows no charm there, even with a hood lane.
+        edit.view = View::Hood;
+        cfg.bonnet_hud_style = theme;
+        assert_eq!(at(&cfg, &edit, RowId::Charm), None);
+        for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+            assert!(!label(row, &fit).is_empty());
+            assert!(help(row, &edit).is_some());
+        }
+        assert_eq!(kind(RowId::Charm, &fit), RowKind::Toggle);
+        assert_eq!(kind(RowId::CharmStyle, &fit), RowKind::Choice);
+        assert_eq!(kind(RowId::CharmSwing, &fit), RowKind::Choice);
     }
 
     #[test]
