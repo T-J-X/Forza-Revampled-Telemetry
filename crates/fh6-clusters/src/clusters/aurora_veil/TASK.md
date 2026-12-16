@@ -2,6 +2,12 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+- Chat "Build AuroraVeil dash" open (orch-psychedelic's brief), branch `claude/dash-aurora-veil-fab968`.
+- Board r2 drawn on Penpot (IDs in README.md), five states, P1 posted; waiting for Lead · Design's R0.
+- Next: the R0 loop on the board; then the plates (ComfyUI airglow plate, Blender terrain/black-glass swatch) through gpu-lock and Tools · Asset check. No code until the board and its plates pass.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
