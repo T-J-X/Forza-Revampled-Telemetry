@@ -196,6 +196,8 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
 /// tows that cross it black: real twill shows both directions, the cross tows dimmer, and that is
 /// what makes the diagonal read. A 3K 2×2 twill has a 2.0 mm tow pitch (12.5 ends per inch).
 #[must_use]
+/// Optional key `floats` (1.0 to turn on): each float tapers and darkens where it dives under the
+/// cross tow, so the diagonal reads at a few px per tow (off by default: other plates unchanged).
 pub fn carbon(tow: f32) -> Mat {
     Mat::new("carbon", "carbon")
         .color([0.018, 0.018, 0.02])

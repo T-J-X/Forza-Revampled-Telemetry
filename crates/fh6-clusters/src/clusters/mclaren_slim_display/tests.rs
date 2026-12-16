@@ -1,0 +1,125 @@
+//! The dash's behaviour without a GPU: the strip's rev-limiter phases on several shift and
+//! limiter pairs (RL15 carried to code), the live scale, the mode setting and the fold's
+//! triggers. The fold's maths is tested in `fold.rs`, the sprite weights in `hardware.rs`.
+use super::*;
+
+fn signals(rpm: f32, shift: f32, limiter: f32) -> Signals {
+    Signals {
+        race_on: true,
+        rpm,
+        shift_rpm: shift,
+        limiter_rpm: limiter,
+        max_rpm: limiter,
+        on_limiter: rpm >= 0.985 * limiter,
+        ..Signals::default()
+    }
+}
+
+#[test]
+fn the_strip_phases_follow_the_live_shift_and_limiter_on_several_cars() {
+    // (shift, limiter): the review 720S, a low-revving diesel-like pair, a 9k V12, a high-rev
+    // flat six with the shift close to the cut (but under the limiter latch's 0.985).
+    for (shift, lim) in [(8439.0, 8700.0), (4200.0, 4600.0), (8900.0, 9500.0), (8800.0, 9000.0)] {
+        assert_eq!(phase_of(&signals(0.9 * shift, shift, lim), true), Phase::Below);
+        assert_eq!(phase_of(&signals(shift, shift, lim), true), Phase::Shift);
+        assert_eq!(phase_of(&signals(lim, shift, lim), true), Phase::LimOn);
+        assert_eq!(phase_of(&signals(lim, shift, lim), false), Phase::LimOff);
+        // The red sector starts at the live shift rpm, never at a scale numeral.
+        let top = scale_top(lim);
+        assert!(top >= lim && top - lim < 1000.0 + 1e-3, "top {top} for {lim}");
+    }
+}
+
+#[test]
+fn no_shift_cue_shows_only_the_limiter() {
+    let mut s = signals(8500.0, 8439.0, 8700.0);
+    s.no_shift_cue = true;
+    s.on_limiter = false;
+    assert_eq!(phase_of(&s, true), Phase::Below);
+    s.on_limiter = true;
+    assert_eq!(phase_of(&s, true), Phase::LimOn);
+}
+
+#[test]
+fn the_scale_top_rounds_the_limiter_up_and_falls_back_to_nine_thousand() {
+    assert_eq!(scale_top(8700.0), 9000.0);
+    assert_eq!(scale_top(9000.0), 9000.0);
+    assert_eq!(scale_top(6500.0), 7000.0);
+    assert_eq!(scale_top(0.0), 9000.0);
+    assert_eq!(scale_top(f32::NAN), 9000.0);
+    assert_eq!(scale_top(1500.0), 4000.0);
+}
+
+#[test]
+fn the_mode_comes_from_config_extra_and_defaults_to_full() {
+    let mut cfg = AppConfig::default();
+    assert_eq!(Mode::from_config(&cfg), Mode::Full);
+    cfg.extra.insert(MODE_KEY.into(), "Slim".into());
+    assert_eq!(Mode::from_config(&cfg), Mode::Slim);
+    cfg.extra.insert(MODE_KEY.into(), "full".into());
+    assert_eq!(Mode::from_config(&cfg), Mode::Full);
+    cfg.extra.insert(MODE_KEY.into(), 3.into());
+    assert_eq!(Mode::from_config(&cfg), Mode::Full);
+}
+
+#[test]
+fn the_welcome_unfold_plays_once_on_the_first_race_start_and_never_on_unpause() {
+    let welcomed = AtomicBool::new(false);
+    let dt = 1.0 / 60.0;
+    let mut f = Folder::new();
+    // Built in the menus: waits folded.
+    f.update(false, Mode::Full, &welcomed, dt);
+    assert!(f.fold.position() < 1e-6 && !f.fold.moving());
+    // race_on 0 -> 1: unfolds.
+    f.update(true, Mode::Full, &welcomed, dt);
+    assert!(f.fold.opening());
+    for _ in 0..120 {
+        f.update(true, Mode::Full, &welcomed, dt);
+    }
+    assert!(!f.fold.moving() && (f.fold.position() - 1.0).abs() < 1e-6);
+    // Pause and unpause: nothing moves.
+    f.update(false, Mode::Full, &welcomed, dt);
+    f.update(true, Mode::Full, &welcomed, dt);
+    assert!(!f.fold.moving());
+    // A second cluster in the same launch (a view change mid-race) shows the display open.
+    let mut g = Folder::new();
+    g.update(true, Mode::Full, &welcomed, dt);
+    assert!(!g.fold.moving() && (g.fold.position() - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn the_driver_setting_folds_and_unfolds_and_reverses_mid_move() {
+    let welcomed = AtomicBool::new(true);
+    let dt = 1.0 / 60.0;
+    let mut f = Folder::new();
+    f.update(true, Mode::Full, &welcomed, dt);
+    assert!(!f.fold.moving());
+    f.update(true, Mode::Slim, &welcomed, dt);
+    assert!(f.fold.moving());
+    for _ in 0..12 {
+        f.update(true, Mode::Slim, &welcomed, dt);
+    }
+    let mid = f.fold.position();
+    assert!(mid > 0.0 && mid < 1.0);
+    // Back to full mid-move: starts from where it is.
+    f.update(true, Mode::Full, &welcomed, 0.0);
+    assert!((f.fold.position() - mid).abs() < 1e-4);
+    for _ in 0..120 {
+        f.update(true, Mode::Full, &welcomed, dt);
+    }
+    assert!((f.fold.position() - 1.0).abs() < 1e-6 && !f.fold.moving());
+    // A cluster built in slim mode stays folded.
+    let mut g = Folder::new();
+    g.update(true, Mode::Slim, &welcomed, dt);
+    assert!(g.fold.position() < 1e-6 && !g.fold.moving());
+}
+
+#[test]
+fn the_cockpit_envelope_scales_the_band_down_and_the_hood_draws_it_one_to_one() {
+    let hood = Rect::from_xywh(-880.0, -200.0, 1760.0, 400.0);
+    assert_eq!(fit(hood), (1.0, Vec2::ZERO));
+    let cockpit = Rect::from_xywh(-720.0, -280.0, 1440.0, 560.0);
+    let (k, off) = fit(cockpit);
+    assert!((k - 1440.0 / 1760.0).abs() < 1e-5);
+    assert!(off.x.abs() < 1e-3 && off.y.abs() < 1e-3);
+}

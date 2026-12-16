@@ -48,10 +48,10 @@ const MASTERS_SUB: &str = "porsche_analog";
 
 /// Render scale of every scene (image px per 4K px). The runtime files are the same pictures
 /// box-filtered to 1 px per 4K px, so nothing is scaled up when the cluster draws them.
-const MASTER_SCALE: f32 = 2.0;
+pub(crate) const MASTER_SCALE: f32 = 2.0;
 /// Cycles samples of the tubes and of the needles.
-const TUBE_SAMPLES: u32 = 256;
-const SPRITE_SAMPLES: u32 = 192;
+pub(crate) const TUBE_SAMPLES: u32 = 256;
+pub(crate) const SPRITE_SAMPLES: u32 = 192;
 /// Empty margin round a tube in its sprite (px), for the bezel's soft edge and its fillets.
 const TUBE_MARGIN: f32 = 8.0;
 
@@ -162,7 +162,7 @@ const _: () = {
 
 /// The ComfyUI dial texture. The prompt names only the paint: the first build's prompt named
 /// an instrument dial, and SDXL drew whole gauges, numerals and all, into the "grain".
-const DIAL_GRAIN: Recipe = Recipe {
+pub(crate) const DIAL_GRAIN: Recipe = Recipe {
     name: "porsche_analog_dial_grain",
     prompt: "extreme macro photograph of matte black powder coat paint, fine uniform orange peel \
              texture with tiny soft pigment flecks, a completely flat painted surface filling the \
@@ -174,9 +174,9 @@ const DIAL_GRAIN: Recipe = Recipe {
     seed: 70_701,
 };
 /// Size of the dial texture (master and the one Blender reads).
-const GRAIN_SIZE: usize = 4096;
+pub(crate) const GRAIN_SIZE: usize = 4096;
 /// One repeat of the grain on the dials (local px): the flecks come out about a pixel across.
-const GRAIN_TILE: f32 = 768.0;
+pub(crate) const GRAIN_TILE: f32 = 768.0;
 /// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units):
 /// enough relief for the light to catch as a fine matte texture, too little to read as a pattern.
 const GRAIN_SPREAD: f32 = 0.08;
@@ -184,20 +184,20 @@ const GRAIN_SPREAD: f32 = 0.08;
 /// smoother cross that SDXL's seam repaint leaves reads like the rest of the paint.
 const GRAIN_WINDOW: usize = 48;
 /// The dial paint's relief (the leather material's grain parameter).
-const GRAIN_RELIEF: f32 = 3.0;
+pub(crate) const GRAIN_RELIEF: f32 = 3.0;
 /// Version of the grain normalisation; it is part of the neutral grain's file name, so a change
 /// here re-renders the scenes that read it.
 const GRAIN_NORMALISE: &[u8] = b"porsche_analog neutral grain v2 (local spread)";
 /// The dial paint's albedo comes from this tint over the neutral grain (whose mean is mid grey,
 /// 0.214 linear): about 0.006, black paint.
-const FACE_TINT: [f32; 3] = [0.03, 0.03, 0.032];
+pub(crate) const FACE_TINT: [f32; 3] = [0.03, 0.03, 0.032];
 /// The dials sit in the shade of the binnacle cowl, so the tube, hub and window scenes get the
 /// hero rig at this power (about −1.2 stops); the needles keep the full rig, as they are lit.
 /// In the first build, at full power, the black paint of the scale ring rendered at 5 %
 /// luminance (a mid-dark grey) because the hot key's off-specular lobe alone gives it about
 /// 2 %; here it comes out near 2 %, while every mirror glint of the key on a chamfer still
 /// clips to white.
-const CABIN: f32 = 0.45;
+pub(crate) const CABIN: f32 = 0.45;
 
 /// Builds the texture, the tubes and the needles, writes the runtime files and the cluster's
 /// ledger, and writes the previews.
@@ -487,7 +487,7 @@ fn pointer() -> Scene {
 }
 
 /// The key azimuth (degrees) of beauty pass `i` of `scene`.
-fn key_azimuth(scene: &Scene, i: usize) -> f32 {
+pub(crate) fn key_azimuth(scene: &Scene, i: usize) -> f32 {
     if i == 0 {
         SWING[0]
     } else {
@@ -498,7 +498,7 @@ fn key_azimuth(scene: &Scene, i: usize) -> f32 {
 /// Box-filters a master beauty (straight alpha, sRGB-encoded) to 1 px per 4K px and writes it
 /// as an optimised 8-bit sRGB PNG ([`img::box_down`]: colour averaged in linear light weighted
 /// by coverage, so edges keep their colour). Returns the file's size.
-fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
+pub(crate) fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
     let src = img::load(master)?;
     let small = img::box_down(&src, MASTER_SCALE.round().max(1.0) as usize);
     img::save_png(&small, out, false, true)
@@ -509,7 +509,7 @@ fn runtime_png(master: &Path, out: &Path) -> Result<u64> {
 /// the dial's brightness comes from the material's tint and not from how dark SDXL drew the
 /// paint. It is named by a fingerprint of the source and of these settings, so the Blender
 /// scenes re-render when either changes.
-fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
+pub(crate) fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
     let fp = crate::ledger::fingerprint(&[
         &bytes,
@@ -527,7 +527,7 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
 }
 
 /// Notes the data passes of a scene (normal, height, AO) as masters.
-fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, String)>) {
+pub(crate) fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, String)>) {
     for (p, what) in [
         (&r.normal, "tangent-space normal (16-bit)"),
         (&r.height, "height (16-bit)"),
@@ -540,13 +540,13 @@ fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, Strin
 }
 
 /// A path's file name.
-fn file_name(p: &Path) -> String {
+pub(crate) fn file_name(p: &Path) -> String {
     p.file_name()
         .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }
 
 /// A prompt on one line, with runs of spaces collapsed.
-fn squash(s: &str) -> String {
+pub(crate) fn squash(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
