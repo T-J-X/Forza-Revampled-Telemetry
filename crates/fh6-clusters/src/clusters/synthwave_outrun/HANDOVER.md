@@ -54,6 +54,44 @@ None yet.
 8. No ComfyUI P22 grain or ABS grain plate (TASK step 5): the tube reads at 1:1 from the computed slot mask, the analytic scanlines and the Blender recess.
 9. The Blender recess render (1452 × 572) is 6 px larger than the cockpit housing on each side; it is clipped to the housing rect, inside the envelope.
 
+10. The ridge is board R3's far-range silhouette (`RANGE`), lifted by up to half a ridge by the car's own elevation trail (`TRAIL_SHARE`): with no climb the range shows as the board drew it, and the live relief rides on it.
+11. Unlit crown cells at 0.22 opacity, not the board's 0.14, so an unlit cell reads as a cell (the cold review, and the 2026-12-01 audit's RetroCyber smudge finding).
+12. The faceplate reflection at 0.4 (dark glass) and 0.25 (clear) of the Blender render: at full strength the cold reviewer read it as a smudge.
+13. The gear's shift halo at 0.1 and the upshift pulse as a 2 px streak 140 px long: the cold reviewer read the stronger versions as a soft numeral and stray blobs.
+
 ## Known issues / debt
 - The OSD has no per-dash `config.extra` rows, so the six Retro options are set in `config.json` only. A shared OSD change, not made here.
 - The ridge is flat in the review renders: the review telemetry sends no height change.
+
+## Direction check (first build, 2026-12-16; render `D:\FH6\dashes\synthwave_outrun\renders\2026-12-16_first_build\`)
+
+### Cold description (V2, written before the board, notes or references were opened)
+A dark rectangular screen in a grey rounded plastic bezel, low in the column gap. The eye goes first to a large white italic "4" glowing on a dark pad, then to "118" in lilac-to-white chrome italics with an amber "mph", then to the half sun on the horizon, whose orange-to-red horizontal slats are moderately bright. Below a pink horizon line a teal perspective grid recedes. Across the top, a row of 16 unlit outline cells; a grey brand logo top left. "ODO 0000.0 mi" (warm grey) and "PWR 104 hp" (grey) in the bottom corners. A soft white diagonal haze crosses the upper left (the faceplate reflection). Scanlines show on the gear and the speed. Lit objects: the gear, the speed, the horizon, the sun; the grid and the readouts read flat.
+Likeliest rejection: (a) the sun and grid read as a synthwave poster behind a frame; (b) the faceplate haze reads as a smudge; the housing reads as plain grey plastic. Against the board R3 crop (same scale): the board's lit slats are brighter, its sky purple (mine maroon), and its ridge silhouette is missing in mine.
+
+### Cold reviewer (V3), packet `mockups/blind/1607/`, run once
+Its answers: first the gear "4", second "118 mph", third the striped sun (V4: yes, the gear first). Maker or display: "don't know" (V13: no). Blind read (V5), against `blind_key_1607.txt`: the gear right on 8 of 8 frames, the speed within 1 on 8 of 8, the lights described as each frame shows them, the rpm zone right on 3 of 8 (it read the zone from the crown alone, which by the rev-limiter law starts at the tokens' first stage, about 73% of the limiter; the sun carries the whole range) (V5: no).
+Its findings, each fixed or not:
+1. Grey smear upper left (the faceplate reflection): fixed, reflection 1.0 → 0.4 (`REFLECTION`).
+2. ODO reads 0000.0 in every frame: not fixed. The review telemetry sends no `distance_traveled` and the dash starts fresh, so the integrated trip is under 0.1 mi; in the game the odometer reads the game's distance.
+3. ODO and PWR dim: not fixed, deliberate (the 20% static OLED cap, 4.94:1).
+4. Limiter cells a washed-out pink: not fixed. It is the shared `Palette::shift_lamp` (the shift colour lifted to 7:1 on black, RL rule); the strobe is the urgency.
+5. White, green, red order of the crown is unusual: not fixed, board R3's Out Run cells.
+6. Unlit cells almost vanish: fixed, outline 0.14 → 0.22 opacity.
+7. No rpm scale: not fixed (concept; the sun is the scale).
+8. Limiter glow spills past the screen edge: to check on the next render with `stretch`.
+9. Orange halo behind the gear softens it at the shift point: fixed, halo 0.22 → 0.1.
+10. Stray pink blobs on the horizon and over the gear: the upshift pulse. Fixed: a 2 px streak 140 px long with a 4 px glow, starting at the centre, never a blob.
+11. Stripes inside the gear and speed glyphs: not fixed, the period scanlines (the Retro rule).
+12. Speed smaller than the gear, "mph" small: not fixed, board R3 (unit cap 20 px, over ISO 15008's 17.7).
+13. Flat scene, generic synthwave wallpaper: partly fixed by matching board R3 (brighter lit slats, the ridge silhouette, the purple night); the rest is for the closing review.
+14. The bezel reads as a plain grey frame: reported to orch-retro (the Blender recess asset).
+15. Unlike the reference photos (no warning row, bar graphs): not fixed, the concept takes only the period technology from them.
+
+### Measurements on the first build
+- `glance` (gear 7:1, speed 4.5:1, over the cockpit composites): gear 11.1, 14.0, 8.6, 13.9:1; speed 10.1, 7.4, 4.6, 10.5:1 in states 01 to 04: yes.
+- `flash --frames 30-41`: only the crown flashes, 10 Hz at 3 on / 3 off, worst 10° field 11431 px² of 21526, 36 px tall, no red flash: yes. No digit flashes (V9).
+- GPU: 0.73 to 0.79 ms cockpit, 0.65 to 0.69 ms hood (over 0.5 ms). Cause: fragment area, since each shape is one quad over its bounds: an opaque black fill, sky, mask, glass tint, glass reflection and vignette each over the whole screen, the housing renders under the screen, a screen-sized bevel stroke, and long diagonal lane segments off the screen. Fixed in code (the night drawn opaque in place of the black fill, the tint on the mask's pass, the housing, ABS body and vignette as frame strips, the rim as lines, lane segments clipped to the screen); measured on the next render.
+- Held sequence (`held_sequence/`, RL5, RL13, RL22): the shift hold, frames 12-41 at 8470/8530 rpm, flashes nowhere (RL5: yes). The limiter hold, frames 45-71 (27 frames): only the crown, 10 Hz at 3 on / 3 off, worst field 11431 px² of 21526, 36 px tall, no red flash, every rate over 3 Hz seen (RL13: yes; the one-second count is NOT ASSESSED, 27 frames). Frames 72-95 (upshift to 5th) show the upshift pulse, the gear's repaint and the speed's digits changing, single events, not a strobe; rechecked with `motion` on the next render.
+- RL17: `no_shift_cue` hides the shift state and the 14th slat, and the limiter still shows (the kit's `Signals::no_shift_cue` contract); unit test `no_shift_cue_never_shows_the_shift_state_but_the_limiter_still_shows`.
+- RL20: on the limiter the gear carries the shared HeroGear 2 Hz pulse (`draw_with` applies `pulsed`); no strobe sits beside the gear (the crown is at the screen's top). At the shift point the gear has its steady `secondary` halo.

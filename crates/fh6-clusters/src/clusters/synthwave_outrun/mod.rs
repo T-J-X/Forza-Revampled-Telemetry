@@ -86,8 +86,9 @@ const CROWN_X0: f32 = -369.0;
 const CELL_W: f32 = 38.63;
 /// See [`CROWN_X0`].
 const CELL_PITCH: f32 = 46.625;
-/// An unlit cell's outline: its zone colour at this opacity, 2 px (board R3).
-const UNLIT_CELL: f32 = 0.14;
+/// An unlit cell's outline: its zone colour at this opacity, 2 px (board R3 has 0.14; raised so an
+/// unlit cell reads as a cell, never the faint smudge the 2026-12-01 audit found on `RetroCyber`).
+const UNLIT_CELL: f32 = 0.22;
 /// See [`UNLIT_CELL`].
 const UNLIT_CELL_W: f32 = 2.0;
 /// A cell lit in the build-up (the shift state lights all of them at full).
@@ -133,6 +134,10 @@ const REPAINT_S: f32 = 0.033;
 const PULSE_SPEED: f32 = 4000.0;
 /// See [`PULSE_SPEED`].
 const PULSE_S: f32 = 0.175;
+/// The pulse's streak length (a thin streak, never a blob over the gear; the cold review, 2026-12-16).
+const PULSE_LEN: f32 = 140.0;
+/// The gear's steady halo at the shift point (low, so the numeral's edges stay crisp).
+const GEAR_HALO: f32 = 0.1;
 /// The boot: the grid reveals in four sectors over the first part, then the sun rises.
 const BOOT_GRID_S: f32 = 0.4;
 /// See [`BOOT_GRID_S`].
@@ -348,12 +353,59 @@ const GOLD_BANDS: [u32; 7] = [0xFFF8E0, 0xF6D27A, 0xD9A548, 0xB07A3A, 0xD09040, 
 const CHROME_KEYLINE: u32 = 0x1A_10_30;
 /// The moulded black ABS of the procedural housing (a material), top and bottom, and its rim.
 const ABS: [u32; 3] = [0x0E_0E_11, 0x07_07_09, 0x1A_1A_1E];
-/// The night: `accent` at these linear shares, a breath of colour over OLED black (board R3:
-/// the sky `#07030D` at 60% of its height and `#2A0B33` at the horizon, the ridge's fill, the
-/// ground `#030206`).
-const NIGHT_SKY: [f32; 2] = [0.003, 0.03];
+/// The night (board R3, a material of the scene): the sky at 60% of its height and at the
+/// horizon, the ridge's fill, and the ground. Drawn opaque, so the screen needs no black under it.
+const NIGHT_SKY: [u32; 2] = [0x07_03_0D, 0x2A_0B_33];
 /// See [`NIGHT_SKY`].
-const NIGHT_GROUND: f32 = 0.0015;
+const NIGHT_GROUND: u32 = 0x03_02_06;
+/// The faceplate reflection's strength for the dark and the clear glass (the Blender render is
+/// lit for a showroom; in the binnacle it is a faint sheen, never a grey haze over the black).
+const REFLECTION: [f32; 2] = [0.4, 0.25];
+/// The dark faceplate's tint (multiplied over the screen with the mask).
+const DARK_GLASS: [f32; 3] = [0.92, 0.9, 0.96];
+/// Half the side of the square inside the corner fall-off's clear disc (radius 0.9 of the unit
+/// box): the fall-off is drawn only round it.
+const VIGNETTE_CLEAR: f32 = 0.636;
+
+/// The frame between `outer` and `inner` (whose corner radius is `r`) as four rects: top and
+/// bottom full width, left and right between them. Each reaches `r` into `inner`, so the frame
+/// shows in `inner`'s round corners; whatever fills `inner` covers the rest. A fill over the
+/// frame alone costs the GPU a fraction of one over the whole of `outer`.
+fn frame_strips(outer: Rect, inner: Rect, r: f32) -> [Rect; 4] {
+    let (top, bottom) = (inner.min.y + r, inner.max.y - r);
+    [
+        rect(outer.min.x, outer.min.y, outer.width(), top - outer.min.y),
+        rect(outer.min.x, bottom, outer.width(), outer.max.y - bottom),
+        rect(outer.min.x, top, inner.min.x + r - outer.min.x, bottom - top),
+        rect(inner.max.x - r, top, outer.max.x - inner.max.x + r, bottom - top),
+    ]
+}
+
+/// The segment `a`–`b` clipped to the x range `x0..x1` (Liang–Barsky on one axis); `None` when
+/// it lies wholly outside.
+fn clip_x(a: Vec2, b: Vec2, x0: f32, x1: f32) -> Option<(Vec2, Vec2)> {
+    let d = b - a;
+    let (mut t0, mut t1) = (0.0_f32, 1.0_f32);
+    if d.x.abs() < 1e-6 {
+        return (a.x >= x0 && a.x <= x1).then_some((a, b));
+    }
+    let (ta, tb) = ((x0 - a.x) / d.x, (x1 - a.x) / d.x);
+    t0 = t0.max(ta.min(tb));
+    t1 = t1.min(ta.max(tb));
+    (t0 < t1).then_some((a + d * t0, a + d * t1))
+}
+
+/// The far range behind the ridge: board R3's silhouette, its heights over the horizon in px
+/// divided by the cockpit's 36 px ridge height, left to right on the screen (the left side outer
+/// end first, the right side inner end first).
+/// The car's own climbs and descents ([`ElevationTrail`]) lift it by up to half a ridge more.
+const RANGE: [f32; RIDGE_SHOWN] = [
+    0.610, 0.839, 0.996, 0.884, 0.517, 0.332, 0.545, 0.531, 0.465, 0.544, 0.789, 1.009, 0.984, 0.675, 0.271, 0.430,
+    0.457, 0.398, 0.462, 0.713, 0.987, 0.561, 0.788, 0.753, 0.616, 0.591, 0.736, 0.887, 0.824, 0.488, 0.395, 0.681,
+    0.707, 0.595, 0.566, 0.714, 0.912, 0.927, 0.654, 0.223, 0.554, 0.639,
+];
+/// How much of a ridge the car's own elevation adds on top of [`RANGE`].
+const TRAIL_SHARE: f32 = 0.5;
 
 /// The ODO's warm ink: `secondary` lifted toward white (board R3: `#FFE2AE`).
 fn odo_ink(pal: &Palette) -> Color {
@@ -528,9 +580,9 @@ impl SynthwaveOutrun {
         self.opts.phosphor.show(c)
     }
 
-    /// The night sky and ground: `accent` at share `k`, as the tube shows it.
-    fn night(&self, k: f32) -> Color {
-        self.ph(self.pal.accent.fade(k))
+    /// A night colour, opaque, as the tube shows it, dimmed by the standby raster.
+    fn night(&self, c: u32) -> Color {
+        Color::BLACK.lerp(self.ph(Color::rgb_u32(c)), standby_level(self.parked))
     }
 
     /// The light's swing, −1..1.
@@ -662,11 +714,11 @@ impl Cluster for SynthwaveOutrun {
         }
         p.scoped(|p| {
             p.clip(g.window, g.window_r);
-            // The tube's screen is opaque: the game never shows through it.
-            p.fill(&Shape::rect(g.window), self.pal.roles.oled_black);
+            // The tube's screen is opaque (the night is drawn opaque): the game never shows
+            // through it.
+            self.draw_sky(p, g);
             p.scoped(|p| {
                 p.set_opacity(standby_level(self.parked));
-                self.draw_sky(p, g);
                 self.draw_ridge(p, g);
                 self.draw_sun_ghost(p, g);
                 self.draw_grid(p, g);
@@ -716,31 +768,40 @@ impl SynthwaveOutrun {
             p.scoped(|p| {
                 // The render's soft edge stays inside the envelope.
                 p.clip(g.housing, 0.0);
-                let shape = Shape::rect(g.housing_render);
-                p.fill(&shape, ImagePaint::new(rest, g.housing_render));
-                if t > 1e-3 {
-                    p.fill(
-                        &shape,
-                        ImagePaint::new(swing, g.housing_render).tint(Color::WHITE.fade(t)),
-                    );
+                // Only the frame round the screen: the screen covers the rest.
+                for strip in frame_strips(g.housing_render, g.window, g.window_r) {
+                    let shape = Shape::rect(strip);
+                    p.fill(&shape, ImagePaint::new(rest, g.housing_render));
+                    if t > 1e-3 {
+                        p.fill(
+                            &shape,
+                            ImagePaint::new(swing, g.housing_render).tint(Color::WHITE.fade(t)),
+                        );
+                    }
                 }
             });
             return;
         }
-        let body = Shape::round_rect(g.housing, g.housing_r);
-        p.fill(
-            &body,
-            Gradient::linear(g.housing.at(0.5, 0.0), g.housing.at(0.5, 1.0))
-                .stop(0.0, Color::rgb_u32(ABS[0]))
-                .stop(1.0, Color::rgb_u32(ABS[1])),
-        );
-        p.stroke(&body, Color::rgb_u32(ABS[2]), Stroke::rim_px(1.0));
-        let bevel = g.window.expand(4.0);
-        p.stroke(
-            &Shape::round_rect(bevel, g.window_r + 4.0),
-            self.pal.roles.oled_black,
-            Stroke::new(8.0),
-        );
+        let paint = Gradient::linear(g.housing.at(0.5, 0.0), g.housing.at(0.5, 1.0))
+            .stop(0.0, Color::rgb_u32(ABS[0]))
+            .stop(1.0, Color::rgb_u32(ABS[1]));
+        p.scoped(|p| {
+            p.clip(g.housing, g.housing_r);
+            for strip in frame_strips(g.housing, g.window, g.window_r) {
+                p.fill(&Shape::rect(strip), paint);
+            }
+        });
+        // The moulding's 1 px rim along its straight edges.
+        let (h, r) = (g.housing, g.housing_r);
+        let rim = Color::rgb_u32(ABS[2]);
+        for (a, b) in [
+            (vec2(h.min.x + r, h.min.y + 0.5), vec2(h.max.x - r, h.min.y + 0.5)),
+            (vec2(h.min.x + r, h.max.y - 0.5), vec2(h.max.x - r, h.max.y - 0.5)),
+            (vec2(h.min.x + 0.5, h.min.y + r), vec2(h.min.x + 0.5, h.max.y - r)),
+            (vec2(h.max.x - 0.5, h.min.y + r), vec2(h.max.x - 0.5, h.max.y - r)),
+        ] {
+            p.fill(&Shape::line(a, b, 1.0), rim);
+        }
     }
 
     /// The night sky over the horizon and the ground under it (board R3).
@@ -750,7 +811,7 @@ impl SynthwaveOutrun {
         p.fill(
             &Shape::rect(sky),
             Gradient::linear(vec2(0.0, w.min.y), vec2(0.0, g.horizon))
-                .stop(0.0, self.pal.roles.oled_black)
+                .stop(0.0, Color::BLACK)
                 .stop(0.6, self.night(NIGHT_SKY[0]))
                 .stop(1.0, self.night(NIGHT_SKY[1])),
         );
@@ -772,7 +833,8 @@ impl SynthwaveOutrun {
                 } else {
                     g.ridge[0] + (g.ridge[1] - g.ridge[0]) * u
                 };
-                let h = 4.0 + self.ridge[side * HALF + i] * g.ridge_h;
+                let k = side * HALF + i;
+                let h = g.ridge_h * (RANGE[k] + TRAIL_SHARE * self.ridge[k]);
                 *pt = vec2(x, g.horizon - h);
             }
             pts[HALF] = vec2(pts[HALF - 1].x, g.horizon);
@@ -817,7 +879,8 @@ impl SynthwaveOutrun {
     /// shift point.
     fn draw_sun_lit(&self, p: &mut Painter<'_>, g: &Geo) {
         let build = self.staging.build;
-        let level = on_screen(SLAT_ALPHA * (SLAT_REST + (1.0 - SLAT_REST) * build));
+        // The rest level at idle only; any build-up shows the board's full 70% (the glow grows on).
+        let level = on_screen(SLAT_ALPHA * (SLAT_REST + (1.0 - SLAT_REST) * (build * 4.0).min(1.0)));
         for k in 0..boot_slats(self.boot) {
             if !self.staging.slats[k] {
                 continue;
@@ -877,11 +940,8 @@ impl SynthwaveOutrun {
                 let z = near * (RADIAL_FAR_M / near).powf(u);
                 let x = FOCAL_PX * x_m / z + curve_shift(k, z.min(CURVE_DEPTH_M));
                 let pt = vec2(x, g.horizon + line_offset(z));
-                if let Some(a) = prev {
-                    let off = (a.x < w.min.x && pt.x < w.min.x) || (a.x > w.max.x && pt.x > w.max.x);
-                    if !off {
-                        p.fill(&Shape::line(a, pt, 1.6), color);
-                    }
+                if let Some((a, b)) = prev.and_then(|a| clip_x(a, pt, w.min.x - 2.0, w.max.x + 2.0)) {
+                    p.fill(&Shape::line(a, b, 1.6), color);
                 }
                 prev = Some(pt);
             }
@@ -907,10 +967,10 @@ impl SynthwaveOutrun {
             let k = 1.0 - since / PULSE_S;
             for s in [-1.0, 1.0] {
                 let a = vec2(s * x, g.horizon);
-                let b = vec2(s * (x - 60.0), g.horizon);
-                let seg = Shape::line(a, b, 3.0);
+                let b = vec2(s * (x - PULSE_LEN).max(0.0), g.horizon);
+                let seg = Shape::line(a, b, 2.0);
                 p.fill(&seg, c.fade(k));
-                p.glow(&seg, c.fade(k), Glow::new(10.0, 0.8));
+                p.glow(&seg, c.fade(k), Glow::new(4.0, 0.6));
             }
         }
     }
@@ -1072,7 +1132,7 @@ impl SynthwaveOutrun {
             p.fill(
                 &Shape::circle(g.gear, cap * 0.85),
                 Gradient::radial(g.gear, cap * 0.85)
-                    .stop(0.0, self.ph(self.pal.secondary).fade(0.22))
+                    .stop(0.0, self.ph(self.pal.secondary).fade(GEAR_HALO))
                     .stop(1.0, self.ph(self.pal.secondary).fade(0.0)),
             );
         }
@@ -1103,64 +1163,73 @@ impl SynthwaveOutrun {
     /// the corner fall-off.
     fn draw_tube(&self, p: &mut Painter<'_>, g: &Geo) {
         let w = g.window;
+        // The dark faceplate's tint rides on the mask's multiply (one pass over the screen).
+        let tint = match self.opts.glass {
+            FaceGlass::Dark => Color::linear(DARK_GLASS[0], DARK_GLASS[1], DARK_GLASS[2], 1.0),
+            _ => Color::WHITE,
+        };
         let depth = (self.opts.scanlines / scene::DEFAULT_SCANLINES).clamp(0.0, 1.0);
-        if depth > 0.0 && p.device_px() <= MASK_MAX_DEVICE_PX {
-            p.scoped(|p| {
-                p.set_blend(BlendMode::Multiply);
-                self.draw_mask(p, w, depth);
-            });
-        }
-        let glass = match self.opts.glass {
-            FaceGlass::Dark => 1.0,
-            FaceGlass::Clear => 0.6,
+        let masked = depth > 0.0 && p.device_px() <= MASK_MAX_DEVICE_PX;
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Multiply);
+            if masked {
+                self.draw_mask(p, w, depth, tint);
+            } else if self.opts.glass == FaceGlass::Dark {
+                p.fill(&Shape::rect(w), tint);
+            }
+        });
+        let reflection = match self.opts.glass {
+            FaceGlass::Dark => REFLECTION[0],
+            FaceGlass::Clear => REFLECTION[1],
             FaceGlass::None => 0.0,
         };
-        if glass > 0.0 {
-            if self.opts.glass == FaceGlass::Dark {
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Multiply);
-                    p.fill(&Shape::rect(w), Color::linear(0.92, 0.9, 0.96, 1.0));
-                });
-            }
-            if let Some(img) = self.images.glass {
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Add);
-                    p.fill(&Shape::rect(w), ImagePaint::new(img, w).tint(Color::WHITE.fade(glass)));
-                });
-            }
+        if let (true, Some(img)) = (reflection > 0.0, self.images.glass) {
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Add);
+                p.fill(
+                    &Shape::rect(w),
+                    ImagePaint::new(img, w).tint(Color::WHITE.fade(reflection)),
+                );
+            });
         }
-        // The corner fall-off (board R3: from 60% of the radius to black at 55%).
+        // The corner fall-off (board R3: from 60% of the radius to black at 55%), drawn only
+        // round the clear middle.
         p.scoped(|p| {
             p.translate(w.center());
             p.transform(&Affine::scale_xy(w.width() * 0.5, w.height() * 0.5));
-            p.fill(
-                &Shape::rect(rect(-1.0, -1.0, 2.0, 2.0)),
-                Gradient::radial(Vec2::ZERO, 1.5)
-                    .stop(0.6, Color::linear(0.0, 0.0, 0.0, 0.0))
-                    .stop(1.0, Color::linear(0.0, 0.0, 0.0, black_over(0.55))),
+            let paint = Gradient::radial(Vec2::ZERO, 1.5)
+                .stop(0.6, Color::linear(0.0, 0.0, 0.0, 0.0))
+                .stop(1.0, Color::linear(0.0, 0.0, 0.0, black_over(0.55)));
+            let unit = rect(-1.0, -1.0, 2.0, 2.0);
+            let clear = rect(
+                -VIGNETTE_CLEAR,
+                -VIGNETTE_CLEAR,
+                2.0 * VIGNETTE_CLEAR,
+                2.0 * VIGNETTE_CLEAR,
             );
+            for strip in frame_strips(unit, clear, 0.0) {
+                p.fill(&Shape::rect(strip), paint);
+            }
         });
     }
 
-    /// The screen structure at `depth` (0..1 of the period default), multiplied over the screen.
-    fn draw_mask(&self, p: &mut Painter<'_>, w: Rect, depth: f32) {
+    /// The screen structure at `depth` (0..1 of the period default), with the faceplate's
+    /// `tint`, multiplied over the screen.
+    fn draw_mask(&self, p: &mut Painter<'_>, w: Rect, depth: f32, tint: Color) {
         let shape = Shape::rect(w);
         if let (Mask::Slot, Some(tile)) = (self.opts.mask, self.images.mask) {
             let cell = rect(w.min.x, w.min.y, MASK_TILE, MASK_TILE);
-            p.fill(
-                &shape,
-                ImagePaint::new(tile, cell).repeat().tint(Color::WHITE.fade(depth)),
-            );
+            p.fill(&shape, ImagePaint::new(tile, cell).repeat().tint(tint.fade(depth)));
             return;
         }
         // Scanlines: 2 px lit, 2 px at 55% (the slot tile's rows), every 4 px.
         let dark = on_screen(1.0 - 0.45 * depth);
-        let grey = Color::linear(dark, dark, dark, 1.0);
+        let grey = Color::BLACK.lerp(tint, dark);
         p.fill(
             &shape,
             Gradient::linear(vec2(0.0, w.min.y), vec2(0.0, w.min.y + 4.0))
-                .stop(0.0, Color::WHITE)
-                .stop(0.5, Color::WHITE)
+                .stop(0.0, tint)
+                .stop(0.5, tint)
                 .stop(0.5, grey)
                 .stop(1.0, grey)
                 .spread(Spread::Repeat),
@@ -1297,6 +1366,34 @@ mod tests {
         let odo = odo_ink(&pal).fade(HUD_ALPHA);
         let l = on_black(odo);
         assert!(l <= 0.2 && (l + 0.05) / 0.05 >= 4.5, "{l}");
+    }
+
+    #[test]
+    fn the_frame_strips_cover_the_frame_and_stay_out_of_the_screen() {
+        for g in [&COCKPIT, &HOOD] {
+            let strips = frame_strips(g.housing, g.window, g.window_r);
+            let area: f32 = strips.iter().map(|s| s.width() * s.height()).sum();
+            let frame = g.housing.width() * g.housing.height() - g.window.width() * g.window.height();
+            assert!(area >= frame - 1e-2, "the frame is covered");
+            let inner = g.window.expand(-(g.window_r + 1.0));
+            for s in strips {
+                assert!(inside(g.housing, s));
+                let overlap = s.intersect(&inner);
+                assert!(
+                    overlap.width() <= 0.0 || overlap.height() <= 0.0,
+                    "{s:?} reaches the screen"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_lane_segment_is_clipped_to_the_screen() {
+        let (a, b) = (vec2(-900.0, 100.0), vec2(100.0, 0.0));
+        let (p, q) = clip_x(a, b, -700.0, 700.0).unwrap_or((a, b));
+        assert!((p.x + 700.0).abs() < 1e-3 && (p.y - 80.0).abs() < 1e-3, "{p:?}");
+        assert_eq!(q, b);
+        assert!(clip_x(vec2(800.0, 0.0), vec2(900.0, 50.0), -700.0, 700.0).is_none());
     }
 
     #[test]
