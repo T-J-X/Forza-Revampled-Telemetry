@@ -26,16 +26,19 @@ Post the introduction with `DASH ArNavWayfinder` as its first line, the rule fil
 Confirm each Cited point of [RESEARCH.md](RESEARCH.md); grab frames from the MBUX and VW AR footage for the board; confirm in game how FH6's racing line shows (full, braking only, off); try the unopened leads (Mercedes manual AR pages, circuit brake-marker sizes). Add the five-golden benchmark notes and the sibling-uniqueness check against `WindshieldHud`, `TeslaAdas`, `AmgMbuxTrackPace` and `F35HelmetHmd` (`DGM11`).
 - Done when: each "unconfirmed" item is answered with a source or marked still open with the reason, and the frames are in the Drive references and `D:\FH6\dashes\ar_nav_wayfinder\research\`.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 10.1 checks the Cited points, but no frame of the VW footage was obtained (title card only), the in-game racing line check and the Mercedes manual AR pages were not done, and the sibling check against AmgMbuxTrackPace and F35HelmetHmd is not written.
 
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit (`perspective`), `common/` (`adas_road`, `shift`, `ribbon`) and the hero library, and write it into `RESEARCH.md`. Name which bespoke ComfyUI and Blender assets the dash will carry, since the research lists none.
 - Done when: the inventory and the asset choice are in `RESEARCH.md`.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 10.5 answers KPR1 to KPR3 and KPR5, but KPR4 is NOT ASSESSED and no bespoke ComfyUI or Blender asset is named (procedural only).
 
 ### 4. Step 2: Penpot board
 On page `07 · ArNavWayfinder`, decide RESEARCH §9: the ghost in `inkMuted` beside the gear, the ghost lead max(150 m, 4 s × v), the drift swing of the road view by β, the driving-line bytes only after check C, metres or feet, persisting the memory across sessions, the hood layout (vanishing point near y −100, chevrons near y −206), the gate thresholds, the pace light. Draw 4 states per view as separate pieces, with the ghost merge, arch flattening and the chevron-only strobe in the motion notes; check both envelopes and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\ar_nav_wayfinder\boards\`.
 - Done when: the page has 4 states per view and the motion notes, the IDs are in `README.md`, and the exports are on D:.
 - Done: no
+Open (2026-12-09): boards exist with ids in README.md and exports on D: (cockpit R1_A to R1_D, hood R1H_A to R1H_D), but no motion notes (ghost merge, arch flattening, chevron-only strobe) are on the boards or in README.md, and RESEARCH.md section 9 is not decided.
 
 ### 5. Step 3: ComfyUI
 At least one bespoke ComfyUI asset, visibly used, chosen on the board (for example the dithered ground inside the rails at 6% luminance or less, RESEARCH §5 item 8 b), vetted at 1:1 (`KPR8`, `KPR9`).

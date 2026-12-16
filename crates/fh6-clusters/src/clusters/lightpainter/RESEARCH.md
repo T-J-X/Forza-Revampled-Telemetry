@@ -210,3 +210,99 @@ Lamps and art:
 - YCAM, Ryoji Ikeda, test pattern [nº1] (2008): https://special.ycam.jp/datamatics/en/testpattern.html
 
 Repo: `CATALOG.md` (brief, Apple Vision row, Flash and telemetry, maths row, siblings), `CLUSTER_PROMPT.md`, `docs/design/families/adas-hud.md`, `docs/design/TOKENS.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs` and `trail.rs`, `crates/fh6-kit/src/cluster.rs`, `tokens.rs`, `paint.rs`, `painter.rs`, `scene.rs`, `shape.rs`; sibling notes `ar_nav_wayfinder/RESEARCH.md`, `geodesic_well/RESEARCH.md`, `vision_spatial_glass/RESEARCH.md` (branch `origin/claude/project-thread-cx5bbu`); PREBUILD.md and kits.rs on `origin/claude/project-thread-ib67x9` (read through the GitHub connector).
+
+## 11. Ahead of the build (orch-apple-vision, 2026-12-01)
+
+Step 1 finished ahead of the build thread by the Apple Vision orchestrator. Labels as above: **Cited** (read on the URL on 2026-12-01), **Computed** (inputs shown; worked in a scratch node script outside the repo), **Our reading**. Where this section differs from sections 1 to 10, this section wins.
+
+### 11.1 Facts checked against sources
+
+| # | Fact | Label and source |
+|---|---|---|
+| V1 | B5 confirmed: traffic paints white headlight trails coming towards the camera and red tail-light trails going away; standing between both directions puts both in one frame | Cited, Australian Photography, "The art of light" (https://www.australianphotography.com/photo-tips/the-art-of-light-how-to-shoot-light-trail-images). Also seen in R02 (Maloja, below) |
+| V2 | Over-long exposures let headlights "burn a white patch" and dense traffic merges into one bright area (the blow-out this brief's Risk line names) | Cited, same article |
+| V3 | Minimum shutter time = the time a car takes to cross the frame (B2 holds); at night no ND filter is needed for 30 s and longer; f/8 to f/11 is the usual aperture | Cited, same article |
+| V4 | ND2, ND4, ND8 = 1, 2, 3 stops (each halves the light once more) | Cited via search summary of the Nikon USA long-exposure page; the page itself returned 404 on 2026-12-01, so treat as Our reading backed by the ND factor definition (stops = log2 factor) |
+| V5 | Real trails are two thin parallel lines per car (one per lamp), not one fat ribbon; LED lamps leave a dashed trail (PWM flicker) | Our reading of R02 at full size (foreground red trail is visibly dashed; pairs of lines in every bend) |
+| V6 | The benchmark's colour is a clipped warm white-amber core with red only as a thin inner fringe; far switchbacks are hairline-thin, near ones wide (width from distance, B10 holds) | Our reading of R01 (Imaggeo 16977 preview) |
+| V7 | Data-logger track maps colour the driven path by a channel: AiM RaceStudio 3 can "colour the channel in the track map using max and min values as reference" | Cited, AiM RaceStudio 3 manual, Analysis (https://www.aim-sportline.com/docs/racestudio3/manual/html/analysis.html) |
+| V8 | MoTeC's older Interpreter shows a Bathurst lap with throttle usage, gear-change points, max/min speeds and braking points on the track map (markers on the path: the precedent for the gear notch and brake core) | Cited, MoTeC Interpreter manual p. 19 (https://www.manualsdir.com/manuals/322348/motec-interpreter.html?page=19). The MoTeC i2 product page did not render; i2's colour-gradient track report is search-summary only, unconfirmed |
+| V9 | visionOS world anchoring: ARKit `WorldAnchor` is "a fixed location in a person's surroundings" (visionOS 1.0+), created from a position and orientation in world space | Cited, Apple developer docs (https://developer.apple.com/documentation/arkit/worldanchor). Lightpainter's tripod is exactly this: a pose fixed in game-world metres that the head moves past |
+| V10 | FH6 Data Out: one fixed 324-byte format (no Sled/Dash choice), PositionX/Y/Z present as f32 | Search summary of the official FH6 Data Out page (support.forza.net article 51744149102611); the page answered 403, so unconfirmed. Units "metres" come from community FH4/FH5 code. **The offsets 244/248/252 are not covered by the 20 synthetic goldens (mock-udp does not write position, AGENTS.md rule 1), so position is unverified until the real-game check C logs it, including which way +y points** |
+| V11 | Packet rate 60 Hz | Our reading only: `mock-udp` defaults to 60 Hz (`tools/mock-udp/src/main.rs`) and `docs/perf/*` bench at 60 Hz; no official source read. Spacing maths below assumes 60 Hz and must be rechecked at check C |
+
+Corrections to sections 1 to 10:
+- **`fh6_core::trail` stores x and z only** (`Point { x, z }`, `crates/fh6-core/src/trail.rs`). The brief's "true elevation from y" is impossible with it as it stands; the node needs y.
+- **Full 2 km framing is not legible** (Computed): with f = 1978.18 px (cockpit, 40° horizontal) a 2,048 m straight seen side-on fits the 1440 px width only from D = 2048 × 1978.18 ÷ 1440 = 2,813 m, where 1 m = 0.70 px and a 2 m node 1.4 px. Section 4's D 150 to 1,200 m is right for drawing; the consequence is that the oldest part of the trail runs out of frame, which is fine because the fade by distance already takes it to 0 at 2,048 m. Do not chase "all 2 km in frame".
+- Self-overlap: the risk is not white blow-out under Normal blend (source-over of one hue never exceeds that hue) but alpha stacking: at the 160 cap (0.627) two crossings reach 0.861 and three 0.948 under Normal or Screen; Add reaches 1.0 and clips toward white (Computed). Segment joints of tapered `Shape::Line` runs overlap at every node, so Normal/Screen also leave a bead per node. See 11.4.
+- PorscheAnalog, one of the five goldens, was called "amater hour" by TJX on 2026-12-01 (memory note `porsche-analog-amateur-hour`): it is no longer a quality model, only a reference for what not to accept.
+
+### 11.2 Photos fetched
+
+In `D:\FH6\dashes\lightpainter\references\` with `SOURCES.md` (file, URL, what it shows, licence and credit). Image files only; nothing was run.
+
+| File | Shows | Licence |
+|---|---|---|
+| R01_stelvio_night_trail_imaggeo16977.webp | The benchmark (Stelvio, 240 s), 2048 px preview | CC BY-ND 3.0, Roberta Paranunzio / EGU Imaggeo (no derivatives: reference only) |
+| R02_maloja_light_trails.jpg | Maloja hairpins from above: red away, white towards, paired lamp lines, dashed LED trail | CC BY-SA 4.0, Kuhnmi |
+| R04_midnight_drive_golden.jpg | Night trails on a winding road, Golden, Colorado | CC BY 2.0, Zach Dischner |
+| R05_toronto_trails_cn_tower.jpg | Highway trails from the CN Tower: a high fixed camera on a road network (our camera model) | CC BY 4.0, VynedJ |
+| R06_stelvio_eastern_ramp_day.jpg | The benchmark's hairpin stack by day | CC BY-SA 4.0, kallerna |
+| R09_aperture_spike_comparison.png | Diffraction spikes by blade count (B8) | CC BY-SA 3.0, Cmglee |
+
+Four more Commons files are listed in `SOURCES.md` as not fetched (Wikimedia rate limit, HTTP 429): diffraction spikes at f/16, Stelvio turns from above, Wayanad Churam at night, highway at 8 s through a windshield.
+
+### 11.3 Gates
+
+**5-golden benchmark inspection** (`docs/DESIGN_BAR.md` §1; the `02_mid_cruise` goldens viewed, findings and yes/no only):
+- All five draw on true `#000000` with no field outside the hardware: yes. Lightpainter keeps the black field; its streak is the only large lit area and must stay rank 4.
+- The gear is the largest single glyph in every golden: yes (LiquidGlass dome, BoschDdu wedge, Gt7HoodPro beside speed, RetroCyber 7-segment, PorscheAnalog hub). Lightpainter's cap-170 gear must still out-weigh the streak at thumbnail size: open until the board.
+- Gt7HoodPro hood: speed and gear sit side by side as one centred couplet with a hairline divider and no box: yes. This is the closest golden to Lightpainter's couplet; copy its spacing discipline, not its plinth.
+- BoschDdu: tick scale and figures on a strict grid in tabular digits: yes. The exposure meter takes this discipline (fixed tick pitch, tabular caption).
+- Any golden with world-anchored content or real parallax: no. None of the five shows the Apple Vision trait; the category's own references are `StarSailOrigami` (goldens on `main`) and `VisionSpatialGlass`.
+- Any golden that blinks an area rather than one strip: no. Lightpainter strobes only the shutter strip.
+
+**Kit and prebuild reuse gate** (`kit-and-prebuild-reuse-gate`, pre-Penpot lines):
+- `KPR1`: yes. No `assets/clusters/lightpainter/` folder and no prebuild manifest; `PREBUILD.md` line 25 and `tools/asset-forge/src/prebuild/kits.rs` line 15 list Lightpainter as procedural only.
+- `KPR2`: yes. Mapping: `perspective::Camera25::chase(eye, pitch, fx, fy, center_x, horizon_y)` with `project` (near plane 0.1 m) for the trail, after the dash rotates world points by the tripod's azimuth (Camera25 has pitch but no yaw); `shape::Shape::Line` (tapered) for the streak, `Shape::Polyline` (constant width) for the rim and the curtain; `anim::Spring` for width, brightness and the axle split, `anim::Hysteresis` for the meter cursor (60 rpm), `anim::Strobe` / `StrobeClock` for the limiter; `Painter::layer` with `bloom: None` for the streak and with bloom for the cursor, blades and gear; `pool.rs` `Pool` (max 6) as the legibility pool behind the couplet; `noise.rs` is not needed (grain comes from the blue-noise tile). The mesh pass is not usable for the streak: `Meshes::upload` takes a `MeshData` at load time, not a per-frame strip.
+- `KPR3`: yes. Reuse `common::hero_gear::HeroGear` (gear), `common::speed::TabularSpeed` (speed), `common::label` (`micro_label`, `metric`) for the caption, `common::shift::draw_pod` / `PodStyle` for the nine blade pods, `common::tach::LimiterCue` for the strip strobe, `housing.rs` (no housing: `Some(false)`), `review.rs` `STATES` / `sequence_frame` / `Driver`. Do not reuse `common::adas_road::AdasRoad` (chase road, traffic) or `common::ribbon::PathRibbon` (129-point path, constant style): both would blur Lightpainter into TeslaAdas or the Liquid Glass ribbon.
+- `KPR4`: NOT ASSESSED (pre-cloud). Planned: the 18-point star and the clip LUT are asset-forge calculations, the blade sprite uses `hero/` `Part` + `Mat` (brushed titanium is in the cookbook), the grain tile uses `hero/sdxl.rs`.
+- `KPR5`: yes, two departures written down: a kit `BlendMode::Max` (11.4) and a 3D trail ring in `fh6-core` (11.5). Both are shared code for the coordinator.
+- `KPR8`, `KPR9`: NOT ASSESSED until assets exist. The grain prompt must describe only the raw material ("photographic film grain, dark frame noise"), never gauges.
+- Findings: `assets/glass/blue_noise_128.png` exists and is the dither tile the brief names; no other shared asset applies.
+
+### 11.4 Self-overlap: the cheapest correct fix
+
+Confirmed: `BlendMode` is `Normal`, `Add`, `Screen`, `Multiply` (`crates/fh6-kit/src/paint.rs` lines 13 to 32); `renderer.rs` `blend_state` builds every mode with `BlendOperation::Add`; `shape_pipelines = BlendMode::ALL.map(make_shape)` (renderer.rs line 641). Cheapest correct route (Our reading): add `BlendMode::Max` to the kit. It is one enum variant, one entry in `ALL` (5 modes), and one arm `BlendComponent { src_factor: One, dst_factor: One, operation: Max }` for colour and alpha; the pipeline map then builds one more shape pipeline at start-up, nothing per frame. WebGPU requires both factors to be `One` with `Min`/`Max` (check against the wgpu 30 `BlendOperation` docs through context7 before writing it). With premultiplied colour, max(src, dst) keeps every crossing and every segment joint at exactly the 160 cap, so no bead, no stacking, no white. Draw the streak first in its own layer (Max compares against everything already in the target) and never into bloom. Fallback if the coordinator refuses the kit change: Normal blend, colour quantised to runs, alpha cap lowered to 110 so a triple crossing stays at 0.82 (Computed: 1 − (1 − 0.431)³), and accept the joint beads; this is worse and must be written in the handover.
+
+### 11.5 What the trail needs beyond the sibling pass
+
+The sibling pass's five needs stand (allocation-free oldest-first view instead of `get_history_nodes`, a brake byte per node, resets on race start / car change / rewind jump, `populate_procedural_touge` out of live frames, a review pre-roll that integrates position). Lightpainter needs more:
+- **Capacity (Computed, 60 Hz assumed):** nodes append when ≥ 2 m from the last, so spacing is 2 m below 20 m/s (2.0 m at 5 and 20 m/s), 2.5 m at 50 m/s, 2.78 m at 83 m/s, 3.33 m at 100 m/s. 2,048 m at the 2 m minimum needs 1,025 nodes. **The 120-point ring covers 238 m (11.6% of 2 km) and is not enough**; WindshieldHud's 120 points (35 m behind) cannot be shared with it. Use a separate 1,024-node ring (2,046 m at 2 m; up to 3.4 km at 100 m/s, so trim by arc length, not by count). 
+- **Node layout:** x, y, z f32 (12 B), cumulative arc length f32 (4), time u32 (4), speed f16 (2), throttle, brake, β (i8, 1°), g_lat (i8), gear, flags (6 × u8) = 28 B, 32 B aligned: 32 KiB, preallocated in the dash struct or a generic `fh6_core::trail` with a const node count.
+- **y is required** (the existing node drops it), and so is the arc length per node (fade by distance, caption "2.0 km").
+- **Per-node flags:** upshift (gear notch), brake onset (star), facing toward/away from the tripod (rim colour). The tripod facing must be computed from node-to-node heading, not from the packet's `yaw`, because orientation is not in the goldens either.
+- **Rewind:** the 100 m teleport reset does not catch a rewind (usually tens of metres back). Truncate to the nearest older node within 6 m, as section 6 says; unconfirmed how FH6 rewinds (check C).
+- **Review and dash gates:** `review.rs` telemetry leaves position at 0, so a review state shows a single dot. The review states need a deterministic pre-roll (integrate `speed_ms` and `angular_velocity_y` over the last 2 km into the ring at construction, in the review path only, labelled as a review aid). `dash_gates` scenarios already move the position along the velocity (`docs/TELEMETRY_USAGE_MATRIX.md`, Scenarios), which only grows a few nodes: enough for G2/G3 to see position change the render.
+- **Matrix row:** grows from `rpm`, `max_rpm`, `gear`, `speed` to `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `velocity`, `position`, `timestamp`, `race_on`, `car_ordinal` (car change resets the ring). `puddle` only if the wet copy is kept; `distance_traveled` and `orientation` are not needed.
+- **Hardcoded stand-ins (rule 2):** the 2.7 m wheelbase is a model constant, not telemetry (the packet has no wheelbase); acceptable only named as `MODEL_WHEELBASE_M` with a doc line, or keyed by `car_ordinal` from the car database. Nothing else in the plan stands in for a live value. `Signals` already carries `position`, `slip_deg` (smoothed), `yaw_rate`, `idle_rpm`, `shift_rpm`, `car_ordinal`; `car_slip_angle_rad` in `telemetry.rs` already ramps β in below 3 m/s.
+
+### 11.6 Budgets (Computed)
+
+Instances: two axle trails at 1,023 segments, plus core, veil and rim runs, about 5,115 of `MAX_INSTANCES` 16,384. At D = 1,200 m a 2 m node is 3.3 px: draw every second node (512 segments) so no segment is under 6 px. Paints: `MAX_PAINTS` 2,048, deduplicated only against the previous paint, so quantise colour into runs (32 levels per role). Exposure meter: limiter at +0.044 stop for the default 0.97 shift point on any car (9,000, 7,500, 18,000 and 4,500 rpm all give log2(1 ÷ 0.97) = 0.044), +0.363 stop for a 7,000-of-9,000 shift.
+
+### 11.7 The build thread can skip
+
+- The reference pass and the photo fetch (11.2), the 5-golden inspection and `KPR1`–`KPR3`, `KPR5` (11.3).
+- The EV-versus-stops question, the limiter position and the third-stop tick table (sections 4 and 11.6).
+- The capacity question: 1,024 nodes of 32 B, trimmed by arc length (11.5).
+- The blend question: ask the coordinator for `BlendMode::Max` (11.4) on day one.
+- Choosing between `AdasRoad`, `PathRibbon` and the mesh pass for the streak: none of them; tapered `Shape::Line` runs under Max.
+
+### 11.8 Open
+
+1. Check C (real game): position offsets 244..255, +y up or down, metres, the packet rate, and what a rewind does to position and `timestamp_ms`.
+2. Coordinator: `BlendMode::Max` in `fh6-kit` and a 3D, larger, allocation-free `fh6_core::trail` (or a dash-private ring); WindshieldHud and ArNavWayfinder want the same module with other capacities.
+3. Board: tripod placement rule (where it stands when re-placed, and whether the 300 ms ease reads as a cut); brightness from throttle (brief) or physical dwell (section 9.2); axle split ×6 or near-field only.
+4. Brief text: "−3 to +3 EV" becomes "−3 stops to the limiter, over-range mark beyond" (the pre-research correction stands).
+5. Fetch the four rate-limited Commons files later (`SOURCES.md`).

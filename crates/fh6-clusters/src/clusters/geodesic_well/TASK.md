@@ -21,16 +21,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 Search the web first. Fetch the GP-B concept art and logo and check B1 to B6 at 1:1; confirm the Monge curvature formula in a printed source if one can be read; open the leads (Quilez's filterable grid, NASA's GP-B page); measure the benchmark's camera pitch; add the DGM15 pre-flight charts (line crossing rate and cell size against speed, the 6 px fade pitch, the polyline chunk count against the 0.3 ms CPU share) and the sibling check against `ArNavWayfinder`, `VisionSpatialGlass` and `ChronoEventHorizon`; save the fetched images to `D:\FH6\dashes\geodesic_well\research\`.
 - Done when: RESEARCH.md holds the checked benchmark, the charts and the sibling check, each with its source.
 - Done: no
+Open (2026-12-09): the DGM15 pre-flight charts (line crossing rate and cell size against speed, 6 px fade pitch, polyline chunk count against the CPU share) are not in RESEARCH.md as charts, the benchmark's camera pitch is still unmeasured, and the sibling check against ArNavWayfinder, VisionSpatialGlass and ChronoEventHorizon is only the short paragraph in section 1.
 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over `fh6_kit::perspective`, the shapes and springs, `blue_noise_128.png` and `common/`; name the bespoke ComfyUI and Blender assets the exit criteria need, or record why none fits.
 - Done when: RESEARCH.md has the five-golden notes, the KPR1 to KPR5 inventory and the asset decision.
-- Done: no
+- Done: yes (2026-12-09: RESEARCH.md section 11.3 five-golden notes, 11.4 KPR1 to KPR5 (KPR4 yes, no asset needed, procedural only))
 
 ### 3. Penpot board (step 2)
 Create `07 · GeodesicWell` and draw both views on the 3840 × 2160 board: the lattice floor (24 px near pitch, 2 px hairlines at alpha 46, 120 px dissolve), the well, the 28 px puck with its β notch, the κ_g path 1.5 s long, the ring at ρ = s, twelve 20 px pods at y −292, the gear at (0, −160), speed left, boost and lap right; idle, cruise, pull, limiter, braking and drift with the rim tear; the four review states per view and the motion notes. Decide RESEARCH.md §9 items 1 to 10 (well direction, puck fixed and well sliding, depth law, camera pitch per view, cell LOD, comfort switch default). Check AHP11 in both envelopes. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with both views, the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\geodesic_well\boards\`.
-- Done: no
+- Done: yes (2026-12-09: page 07 · GeodesicWell, cockpit R1_A to R1_D and hood R1H_A to R1H_D with ids in README.md, exports on D: boards\R1 and R1_hood, grip-loss rim tear state; review open)
 
 ### 4. ComfyUI asset (step 3)
 Make the asset named at item 2 on the cloud lane with a raw-material prompt (KPR9) and vet it at 1:1 (KPR8), or carry the "no" and its reason to the handover.

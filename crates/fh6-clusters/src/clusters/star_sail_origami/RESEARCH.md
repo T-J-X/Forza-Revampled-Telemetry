@@ -242,3 +242,175 @@ Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, category note, Apple Vision maths row, Flash and telemetry, glass rule), `CLUSTER_PROMPT.md` (the bar, asset rules), `docs/design/families/sci-fi.md`, `docs/design/TOKENS.md`, `data/design_tokens.json` (light, parallax, ribbon), `docs/specs/optics.md` §1, §3, §7, §8, `crates/fh6-clusters/src/common/mod.rs` (VirtualLight), `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-clusters/src/clusters/liquid_glass/RESEARCH.md` (WWDC25 A2, A7), sibling notes `geodesic_well`, `lightpainter`, `solaris_warp_core`, `aero_plasma_blade`; PR #18 `PREBUILD.md` on `claude/project-thread-ib67x9` via the GitHub connector.
 
 Leads not opened: JAXA 2DSA results and photos; Miura 1985 report; Schenk and Guest SI (eq. 20, graded cells); an aluminium optical-constants table for the Fresnel gap; ACS3 and IKAROS sail coatings; WWDC25 session 219 directly (cited via the pilot note).
+
+## 11. Ahead of the build (orch-apple-vision, 2026-12-01)
+
+**Complete (2026-12-08).** Paused on 2026-12-01 under the pace rule; closed on 2026-12-08 by 11.8 (the JAXA 2DSA search, one more photo, the 1:1 look and "Our reading" of the surface, the wings decision and the board direction). What 11.8 could not close is carried forward in 11.7 with its owner. Done on 2026-12-01: facts and maths checked, eleven photos with SOURCES.md, the 5-golden inspection and the reuse gate.
+
+Step 1 done ahead of the build thread by the Apple Vision orchestrator's research subagent. Same labels as above: **Cited** (page read on 2026-12-01, URL in the line), **Computed** (worked out with a small Node.js script in the session scratchpad, not in the repo; inputs shown), **Our reading** (a proposal, open to the direction check). Nothing was built, rendered or committed.
+
+### 11.1 Facts checked, corrected or filled
+
+**Maths: every number of section 4 re-derived, all hold (Computed, a = b = 1, γ = 60°).** At θ = 30°: H = 0.433013, S = 0.832050, L = 0.901388, V = 0.554700. ν_SL = −cos²θ tan²γ: −1.76047 at 40° (a numerical −d ln L / d ln S gives −1.76047 too), −2.25000 at 30°. Edge lengths |u| = b and |w| = a hold to 4.4e−16 over 0 to 90°. The inverse θ(s) = arccos(s / (tan γ √(1 − s²))) round-trips to 2.6e−13 rad. Facet shading at rest (azimuth −135°, elevation 40°), families (+,+), (+,−), (−,+), (−,−): θ 0° all 0.6428; 30° 0.1811 / 0.6318 / 0.4816 / 0.9323; 60° 0 / 0.2739 / 0.3689 / 0.9831; 86.18° 0 / 0 / 0.5178 / 0.6417. The catalog maths row and section 4 stand as written.
+
+**Benchmark (Cited, re-checked).** SFU launched 18 March 1995 and was retrieved on STS-72 in January 1996; its 2D array was a Miura-folded planar structure deployed and stowed in orbit (Highlighting Japan, https://www.gov-online.go.jp/eng/publicity/book/hlj/html/202112/202112_05_en.html; JPL, https://www.jpl.nasa.gov/news/solar-power-origami-style/). The deployment year stays 1995 (JPL, ISAS); Wikipedia's 1996 is still unconfirmed against JAXA's 2DSA results, which no search result reproduced. **Correction to section 2:** no free-licence photo of the 2DSA unfolded exists on Commons; the NASA STS-72 photos (`ref_01`, `ref_02`) show the bus after the large arrays were jettisoned, so the fold's look comes from `ref_04` to `ref_06` (paper Miura sheets, crease pattern, folding animation) and the surface from `ref_08` (Our reading of the photos).
+
+**Material (Cited and Our reading).** ACS3: launched 23 April 2024, about 80 m² when unfurled, booms of flexible polymer and carbon fibre, fully deployed by 29 August 2024 (NASA, https://www.nasa.gov/mission/acs3/). NEA Scout: an 86 m² aluminium-coated sail, secondary payload on Artemis I (16 November 2022); NASA never established contact after separation (JPL, https://www.jpl.nasa.gov/news/nasa-solar-sail-asteroid-mission-readies-for-launch-on-artemis-i; Space.com, https://space.com/artemis-1-cubesat-nea-scout-asteroid-silent). The ACS3 onboard frame (`ref_08`, NASA, public domain) is the best picture of a sail's surface: a finely crinkled mirror, **black where it reflects space, white where it reflects the Sun, with a hard edge between**. That confirms B8 and the facet idea: dark facets read as true black on the OLED, lit ones as bright film, nothing in between needs a tint. The exact coatings of IKAROS and ACS3 stay unconfirmed.
+
+**Light azimuth (section 9 item 4): resolved.** `data/design_tokens.json` `light.azimuthDeg` now reads `"-135 + 25 * clamp(gLat / 1.5, -1, 1)"`, the same as `common::VirtualLight` (`crates/fh6-clusters/src/common/mod.rs`). Only the brief's Telemetry line still says 135; the build uses −135.
+
+**Telemetry, field by field against `crates/fh6-core/src/telemetry.rs`, `fh6_kit::Signals` (`crates/fh6-kit/src/cluster.rs`) and `docs/TELEMETRY_USAGE_MATRIX.md` (Cited from the repo):**
+
+| Brief input | Field(s) | Where the dash gets it | Matrix key | Status |
+|---|---|---|---|---|
+| sail span, strip | `current_engine_rpm`, `engine_idle_rpm`, `engine_max_rpm` | `Signals::rpm`, `idle_rpm`, `max_rpm`, `shift_rpm`, `shift_fraction` | `rpm`, `idle_rpm`, `max_rpm` | golden-verified |
+| gear, speed | `gear`, `speed_ms` | `Signals::gear`, `speed` | `gear`, `speed` | golden-verified |
+| light vector, sun-sensor spot | `acceleration_x`, `acceleration_z` | `Signals::g_lat`, `g_long`; `common::gball::felt_force` | `g_lat`, `g_long` | golden-verified |
+| parallax tilt (pitch, roll) | `pitch`, `roll` | `input.telemetry` (not in `Signals`) | `orientation` | decoded, **not** among the fields `mock-udp` writes, so unverified until check C (AGENTS rule 1); fallback TOKENS `motion.springs.parallax` from felt G (verified), which section 5 already names |
+| bus crescent | `boost_psi` | `input.telemetry` | `boost` | golden-verified |
+| cell strip (optional) | `power_watts` | `input.telemetry` | `power` | golden-verified |
+| edge steering (optional) | `steer` | `input.telemetry` | `steer` | golden-verified |
+| dust pinholes (optional) | `smashable_vel_diff` | `input.telemetry` | not in the matrix key list read here | decoded, unverified; drop unless check C confirms it |
+
+- **Matrix row today:** `StarSailOrigami` lists `rpm`, `max_rpm`, `gear`, `speed` (the scaffold). The build commit lists at least `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `boost`, plus `orientation`, `power` and `steer` only if those parts ship.
+- **Stand-ins (AGENTS rule 2).** None in the brief. Two derived values must be labelled as such: the EV fallback "power ÷ session peak power" (section 6, MODEL) and section 5 item 7's "session timer from the timestamp", which would show a number the game did not send as a lap: recommended now, **drop item 7** (lap progress has no driving job on this dash).
+- **Costume check (catalog risk line, Gt3RsApogee's rule: every space part must do a driving job).** Sail = tach (rank 3). Bus capsule = gear lens (rank 1). Sun sensor = G meter (rank 4). Pods = shift strip. Crescent = boost. Optional cell strip = power. Dust pinholes and lap arc do no driving job: cut.
+
+### 11.2 Photos fetched
+
+Eleven image files in `D:\FH6\dashes\star_sail_origami\references\` with `SOURCES.md` (Commons page, author, licence from the Commons API, size, SHA-256).
+
+| File | Shows | Licence |
+|---|---|---|
+| `ref_01_benchmark_sfu_retrieved_sts72.jpg` | SFU on the Shuttle arm, STS-72 | NASA, public domain |
+| `ref_02_sfu_close_sts72.jpg` | SFU close view, STS-72 | NASA, public domain |
+| `ref_03_sfu_museum_tokyo.jpg` | Recovered SFU in Tokyo: machined frame | Daderot, CC0 |
+| `ref_04_miura_ori_tessellations.jpg` | Paper Miura sheets under one light: the four-family tone pattern | Origamicke, CC BY-SA 4.0 |
+| `ref_05_miura_ori_crease_pattern.png` | Miura crease pattern | Dmcq, CC BY-SA 3.0 |
+| `ref_06_miura_ori_folding.gif` | One-motion folding animation | MetaNest, CC BY-SA 3.0 |
+| `ref_07_acs3_langley_deployment_test.jpg` | ACS3 ground deployment | NASA, public domain |
+| `ref_08_acs3_onboard_sail_in_orbit.png` | ACS3 sail in orbit: crinkled mirror, black/white | NASA, public domain |
+| `ref_09_nanosail_d_deployed.jpg` | NanoSail-D deployed (ground) | NASA/MSFC, public domain |
+| `ref_10_nea_scout_concept.jpg` | NEA Scout bus and sail (concept) | NASA, public domain |
+| `ref_11_ikaros_illustration.jpg` | IKAROS square membrane (illustration) | Mirecki, CC BY-SA 3.0 |
+
+Not fetched: JAXA's 2DSA and IKAROS DCAM2 photos (JAXA copyright; the pages stay cited in sections 2 and 10).
+
+### 11.3 5-golden benchmark inspection (`docs/DESIGN_BAR.md` §1)
+
+Inspected `tests/golden/images/` `LiquidGlass_03_redline_strobe`, `PorscheAnalog_02_mid_cruise`, `Gt7HoodPro_hood_02_mid_cruise` at the size the viewer gave, and the composition notes of `BoschDdu` and `RetroCyber` from `docs/DESIGN_BAR.md` §1 and the sibling note `geodesic_well` §11.3 (same goldens). Findings and yes/no only.
+
+- LiquidGlass: true-black field, one bright centred hero in a clear lens, everything else dimmer: yes, applies (bus capsule = the gear lens; sail facets capped at 35% luminance).
+- LiquidGlass: the strip of discrete pods above, the hero below it: yes, applies (16-pod strip over the capsule).
+- PorscheAnalog: rendered hardware depth with a lit focal hub: yes in spirit (the folded sheet's Lambert shading is the depth; the capsule is the lit hub); Blender hardware: no (no housing on this dash).
+- BoschDdu: strict grid and tabular figures: yes (the Miura lattice is the grid; tabular speed).
+- Gt7HoodPro: hood legibility from black keylines and no boxes, shift strip dark until it stages: yes (1 px dark keyline on gear and speed over lit facets; pods `inkGhost` until lit).
+- RetroCyber: VFD cavity, scanlines, phosphor: no, does not apply (Sci-Fi family's FUI dialect, not VFD).
+- Every golden shows a logo zone (`TJX`): yes, so this dash needs `common::label::logo_zone`.
+- Detail at 1:1: NOT ASSESSED (the build thread's `visual-review` does it at the direction check).
+
+### 11.4 Kit & Prebuild Reuse Gate (pre-Penpot)
+
+- `KPR1`: yes. `assets/clusters/star_sail_origami/prebuild/manifest.json` lists one item, `brushed_film_hairline` (Blender swatch, 4096², seamless, + `_normal` + `_rmh`, MIT, master on Drive `star_sail_origami/prebuild/swatches/`); `PREBUILD.md` line 215; `tools/asset-forge/src/prebuild/kits.rs` line 788 (`mat::brushed(metal::ALUMINIUM)`). `tools/asset-forge/src/recipes/star_sail_origami.rs` is empty ("none yet"). The Drive master was not opened at 1:1.
+- `KPR2`: yes. Facets → `Shape::Polygon` in the shape pass (`crates/fh6-kit/src/shape.rs` line 522, painter line 504), colour per facet from 48 CPU dot products (four normals per frame); rims → `Shape::Polyline`; capsule → `fh6_kit::OpticalGlass` (`paint.rs` line 587) on `common::glass_plate::squircle`; facet glint → `optics::ggx_specular` on the half vector; aluminium Fresnel → `optics::Conductor` (it has `mercury()`, `chromium()`, `grey(n, k)`, no aluminium); light → `common::VirtualLight`; springs → `anim::Spring` (`ribbon` with feed-forward, `fast`, `gBall`, `light`), `Hysteresis` for speed, `StrobeClock` through `ShiftLights`; legibility → `fh6_kit::pool` or `glass_plate::dimming_pad`; dark-facet dither → `assets/glass/blue_noise_128.png`. Not used on purpose: the mesh pass (`mesh.wgsl` shades "unlit or matcap", not Lambert from the one light, and 48 flat quads need no depth buffer); `perspective::Camera25` (the sail is seen orthographically; depth is the fold's own H); fluid, particles, noise, scrim.
+- `KPR3`: yes. `common::ShiftLights::new(16)` with `shift::PodStyle`; `common::hero_gear::HeroGear`; `common::speed::TabularSpeed`; `common::label::{micro_label, metric, logo_zone}`; `common::gball::felt_force` (clamps at 1.65 g; the light clamps at 1.5 g in `VirtualLight`, fine); `common::glass_plate::{squircle, GlassPlate, dimming_pad, legibility_halo}`; `common::type_sets::SCI_FI`. `housing.rs`: no housing (frameless). `review.rs`: `ReviewState`, `STATES`, `sequence_frame`, `Driver`; `RACE_PAGE` / `LapTracker` not needed.
+- `KPR4`: yes for the plan: no Blender or ComfyUI job is queued by this pass; the two LIBRARY GAPs of section 8 stand.
+- `KPR5`: yes. Departures written down: the Miura solver and facet shading are dash-private (no kit equivalent), justified in section 4. Aluminium Fresnel: the kit's route is a new `Metal::Aluminium` table (measured n, k, e.g. Rakić 1995) in `optics.rs` plus `docs/specs/optics.md` §3, source first; until then `Conductor::grey(n, k)` at one quoted wavelength, labelled. That request goes to the coordinator (kit is shared).
+- `KPR6`, `KPR7`, `KPR9`: NOT ASSESSED (closing checks; nothing built).
+- `KPR8`: NOT ASSESSED at 1:1. Finding at sheet size (`prebuild/sheet.png`): `brushed_film_hairline` is a straight machined hairline, while the real sail (`ref_08`) is a random fine crinkle. Recommended: do not use it as the facet surface; the crinkle height map gap (section 8) is the right asset, and with no asset the facets stay flat Lambert plus GGX glint, which already reads.
+- Finding: section 8's "Saira MSDF atlas" is on disk: `assets/fonts/saira`, `saira-condensed`, `chakra-petch`, `b612-mono` are all OFL and present.
+
+### 11.5 Layout numbers for the board (Computed; Our reading for the choices)
+
+Recommended change of the brief's geometry: **two wings, root at the capsule edges**, 12 panels each (still 24 across, 2 rows, 48 facets). The brief's centred 180 px stack would sit entirely behind a 300 px capsule at idle, so the idle tach would be invisible; two wings from the bus are also how SFU, NEA Scout and every array-on-a-bus spacecraft look. b = 51.0 px per facet side, γ = 60°, stack 7.5 px per panel.
+
+| f (rpm fraction) | Wing span | Outer edge (cockpit, x from 1920) | θ | Depth H (a = 70) | Sheet height 2L (a = 70 / hood a = 56) |
+|---|---|---|---|---|---|
+| 0 | 90 | ±240 | 85.08° | 60.4 | 70.8 / 56.6 |
+| 0.25 | 200 | ±350 | 78.48° | 59.4 | 74.1 / 59.3 |
+| 0.50 | 310 | ±460 | 70.17° | 57.0 | 81.2 / 64.9 |
+| 0.75 | 420 | ±570 | 56.99° | 50.8 | 96.2 / 77.0 |
+| 0.90 | 486 | ±636 | 41.03° | 39.8 | 115.2 / 92.1 |
+| 0.97 | 516.8 | ±666.8 | 24.46° | 25.1 | 130.7 / 104.6 |
+| 0.985 (lock latch) | 523.4 | ±673.4 | 17.67° | 18.4 | 135.1 / 108.1 |
+| 1 | 530 | ±680 | 0° | 0 | 140 / 112 |
+
+Hood wings root at ±125 (250 px capsule) and reach ±655. Parallax at the idle depth H = 60.5: 1.06 px at 1°, 3.17 px at 3° tilt (H sin δ). Fill tones: 0.35 linear = `#A0A0A0` (cap), deploy-lock 0.225 = `#828282`, rims 70% white = `#FFFFFF` at alpha 179.
+
+### 11.6 The build thread can skip
+
+- Re-deriving section 4 (all numbers reproduced in 11.1); the section 4 test list stands.
+- Fetching references (eleven images with licences on `D:`).
+- The 5-golden inspection at composition level and the pre-Penpot reuse gate (11.3, 11.4).
+- The light-azimuth question (tokens and code agree on −135°).
+- Searching the kit and `common/` for the strip, gear, speed, glass capsule, light and springs (11.4 lists what to import).
+
+### 11.7 Open
+
+Status on 2026-12-08 (the 2026-12-01 items, each closed or carried forward):
+
+1. Two wings from the capsule against one centred stack: **settled in 11.8.2, recommend two wings** (the lead still confirms; it changes the brief's text, not the maths row).
+2. `orientation` (pitch, roll) unverified until check C: **carried forward to the build thread** (needs the real game); the parallax ships on felt G until then (11.8.4).
+3. Aluminium optical constants for the glint (`Metal::Aluminium`): **carried forward to the coordinator** (the kit's material table is shared code); until then `Conductor::grey(n, k)` at one quoted wavelength, labelled.
+4. Capsule glass: **settled as a recommendation in 11.8.4**: the kit's default sapphire (n_d 1.768), because its rim shows on OLED black; fused silica (section 9 item 6) stays an option for the board to try.
+5. Type: **settled as a recommendation in 11.8.4**: Saira for gear and speed as the brief says, Chakra Petch 500 for labels.
+6. Section 5 items 6 and 7 (dust pinholes, lap arc): cut as costume (11.1); unchanged.
+7. SFU 2DSA deployment year and photos: **partly closed in 11.8.1**. The year stays unconfirmed (1995 or 1996); the JAXA 2DSA page itself could not be opened from here (archive.org is not reachable), so reading it is **carried forward to the build thread** with the two archived URLs in 11.8.1. No free-licence photo of the 2D array exists.
+8. 1:1 look at the photos: **done for `ref_04`, `ref_08`, `ref_12` in 11.8.3.** Board direction: **written in 11.8.4 as a text direction; the Penpot board itself is built by the build thread**. 1:1 look at the `brushed_film_hairline` master and at the goldens: **carried forward to the build thread's `visual-review` (the master is on Drive and was not opened here)**.
+9. New, **carried forward to the build thread**: the crinkle height map (LIBRARY GAP, section 8) is only worth making if the board keeps the sparse sparkle of 11.8.3; with no map the facets stay flat Lambert plus the GGX glint.
+
+### 11.8 Closing pass (2026-12-08)
+
+Labels as above. No GPU, no cargo; one image downloaded, nothing committed.
+
+**11.8.1 JAXA 2D Array (SFU 2DSA): what the public pages say.**
+- The ISAS SFU page names "2DSA (Two Dimensional Solar Array Experiments)" in its payload and results lists, gives launch on 18 March 1995, and has no 2DSA date, result or photo (Cited, https://www.isas.jaxa.jp/en/missions/spacecraft/past/sfu.html, read 2026-12-08). On that page the solar-array paddles' stowing failed during the 1996 retrieval (no stowing-verification signal; stowing abandoned); that is the paddles, not the 2D array (Our reading of the text).
+- Wikipedia says the 2D Array "was launched as a small module inside of the SFU" and was deployed to show that large structures could be built in space; it gives no deployment date there, while its Miura-fold page says "The 1996 [Space Flyer Unit] deployed the 2D Array from a Miura folded configuration" (Cited, https://en.wikipedia.org/wiki/Space_Flyer_Unit and https://en.wikipedia.org/wiki/Miura_fold). The 1996 there is therefore the SFU's mission year, not a dated deployment: **the 2DSA deployment year stays unconfirmed**; the safe wording in the dash's docs is "flown on the Space Flyer Unit (launched 1995, retrieved January 1996)".
+- Purpose (Cited, Space Solar Power Review 7(1), 1988, https://ssi.org/wp-content/fbs/ssisp_v07n01_1988/80): to verify "the effectiveness of tension-stabilized large planar space structures in space", for solar arrays, solar sails and reflectors; a 2-D deployable array opens in two directions at once. A search summary of another page describes a roughly 10 m diamond-shaped membrane folded Miura-ori; that page was not opened, so the size is **unconfirmed**.
+- The primary JAXA page is cited by Wikipedia as `http://www.isas.jaxa.jp/e/enterp/missions/complate/sfu/2dsa.shtml`, archived at `https://web.archive.org/web/20070731062113/http://www.isas.jaxa.jp/e/enterp/missions/complate/sfu/2dsa.shtml` and `https://web.archive.org/web/20051125174630/http://www.isas.jaxa.jp/e/enterp/missions/complate/sfu/2dsa.shtml`. This session's fetch tool refused archive.org, so neither was read: **carried forward to a build-thread session that can open them** (date, size, results).
+- Photos: the Commons category Space Flyer Unit lists 11 files and none shows the 2D array (Cited, Commons API listing, 2026-12-08). One new image saved: `ref_12_sfu_approach_sts72.jpg` (NASA STS072-720-042, public domain, https://commons.wikimedia.org/wiki/File:STS072-720-042.jpg; fetched 1920x1154 from the 2466x1482 original; SHA-256 `0dcd44773f695daf37c0d67b1addd999e1e2722fb72e4727b2f803de2ad5fb17`). `SOURCES.md` was not edited by this pass; add this row there. Two images of the three allowed were not needed.
+
+**11.8.2 The board's open choice: two wings or one centred stack. Recommendation: two wings.**
+- Computed, capsule 270 px and the 1360 px stack of the brief: a centred stack hides under the capsule until its span passes 270 px, i.e. f below 0.076 (180 + 1180 f = 270), and 270/1360 = 19.9% of the full sheet is behind the capsule at every rpm. The wings (11.5) keep the whole sheet visible from f = 0.
+- Computed, the legibility cost of the stack: 24 lit facets of up to 0.35 luminance sit directly behind the gear numeral at all times; with wings the field behind the gear is pure OLED black, so the gear's contrast is the numeral against black (the blur gate asks 7:1 for the gear). Our reading.
+- The wings are how the benchmark reads: SFU in `ref_12` has two long arrays out of a central bus (Our reading of the photo); a sail rooted at a bus is the one thing a viewer recognises in a thumbnail.
+- The wings give the tach a zero at the capsule rim and growth outward to both sides; one value is shown twice, mirrored, as one object (it is one rev display, mirrored, not two readings; if the lead counts it as two, drop the left wing and keep one: the maths is unchanged).
+- Cost of the wings: the brief's text changes (a split sheet), and the sheet is 12 panels a side, 48 facets in all (unchanged), rooted at the bus axle `capsule radius + 15 px` (cockpit ±150, hood ±125).
+
+**11.8.3 Our reading of the surface (1:1 look at `ref_04`, `ref_08`, `ref_12`, Read tool at the file size).**
+- `ref_08` (ACS3 in orbit): the film is a mirror with fine, random, irregular crinkle whose ridges run in streaks along the rows. Where it mirrors space it is black with scattered pinpoint glints; where it mirrors the lit bay it is clipped white and streaky; the border between the two is hard, with almost no grey between. So: **black where it reflects space, specular and streaked where it reflects the light.**
+- `ref_04` (paper Miura sheets, one key light): each facet is a clean flat tile of one tone, edges and ridges crisp and straight, soft grey gradient only from room light; four tones recur (white, light grey, mid grey, near black). This is the Lambert look the maths gives, without any texture inside a facet.
+- `ref_12` (SFU approaching): a gold bus with silver panels, two long dark-red arrays of fine pleat ribs, on pure black. Our reading: nothing in it asks for gold; the sail stays neutral silver film (Gt3RsApogee owns gold).
+- **Our reading for the dash:** each facet is one flat Lambert tone; the dark families go to true black (`#000000`, not a dark grey) when n·l is 0; film character comes from a sparse sparkle (a few 1 to 2 px glints in the dark facets, thresholded from `blue_noise_128`) and the GGX glint of section 4, never a texture across a lit facet. A crinkle map is optional polish (11.7 item 9).
+
+**11.8.4 Board direction (absolute 4K px; Our reading, every number open to the direction check).**
+
+Shared. One cross-shaped silhouette, centred on the anchor: a horizontal pleated sheet through the middle, a clear glass capsule at its axle, a shift cue above and a speed chip below, so it does not use the skeleton "speed left, gear centre, figures right, picture below" of `ArNavWayfinder`, `GeodesicWell` and `Lightpainter`, and it differs from `TreadSeismograph` (gear and speed as margin stamps either side of four converging ground traces): here gear and speed are on the vertical axis, the picture is the horizontal band behind the gear, and nothing converges. Frameless, no housing, procedural.
+
+Cockpit (envelope 1440x560 from (1200, 1515), anchor (1920, 1835)):
+- Capsule: clear optical glass, a 270 px squircle, centre (1920, 1835), x 1785 to 2055, y 1700 to 1970. Kit `OpticalGlass`, sapphire, no frost, no tint, no painted rim; the rim is the Fresnel rise at the bevel; a dome over the gear (about 1.15 times).
+- Wings: b = 51 px, γ = 60°, 12 panels a side, a = 70 px, rooted at x = 1920 ± 150, centre line y = 1835 (sheet y 1800 to 1870 at idle, 1765 to 1905 flat). Wing span W = 90 + 440 f per side, f = (rpm − idle) / (shift − idle), on the `ribbon` spring with feed-forward. Outer edges (Computed, 11.5): 1680 and 2160 at f = 0, 1240 and 2600 at f = 1 (40 px inside the envelope on each side).
+- Fold angle from rpm: the span is the linear quantity. Per panel S = W / 12, s = S / b, θ = arccos(s / (tan 60° · √(1 − s²))): 85.08° at f = 0, 70.17° at 0.5, 41.03° at 0.9, 24.46° at 0.97, 0° (flat) at 1. The tach is linear in span because θ is the inverse, never the input.
+- Facets: E = E₀ max(0, n·l), n from the four-family formula of section 4 (flip ρ for the screen's y-down axis), l = (−0.54168, −0.54168, 0.64279) at rest (azimuth −135° + 25° clamp(g_lat / 1.5, −1, 1), elevation 40°). Fill = 0.35 E/E₀ in linear light, neutral film tone: at most `#A0A0A0`, `#000000` for a facet with n·l ≤ 0, deploy lock `#828282`. Edges: 1 px dark keyline `#000000` at alpha 230 on lit facets.
+- Depths (parallax proof, Computed: shift = depth × sin δ, 3° tilt = 0.0523 per px of depth): sail plane z = 0 (ridges stand up to 60 px, valleys at 0), gear numeral z = 90 px in front (4.7 px shift at 3°), capsule glass front z = 120 px (6.3 px), speed chip z = 140 px (7.3 px). The shift comes from `orientation` when check C passes, else from felt G on `motion.springs.parallax` (verified); a lateral-G pair of renders shows capsule, numeral and chip sliding against the sail, which is the category's proof. The sail also gains depth as the fold changes (ridges 60.4 px at idle, 0 at lock), so the parallax fades with the sail flattening; at the lock only the capsule, numeral and chip carry depth.
+- Gear (rank 1): Saira 600, cap height 170 px (font about 243 px), centred (1920, 1835), `#FFFFFF`, drawn under the glass so the dome magnifies it to about 195 px (inside the tokens' 0.35 to 0.55 of cluster height: 196 to 308 at 560, to be checked at the board). R, N, 1 to 10, 11+ as the number.
+- Speed (rank 2): Saira 300, cap height 72 px (0.42 of the gear, inside 0.4 to 0.56; font about 103 px), tabular, 0.6 hysteresis, `#FFFFFF`, on a small clear-glass chip (an ornament in the visionOS sense, its own depth) 220 x 100, x 1810 to 2030, y 1975 to 2075, with the unit as a Chakra Petch 500 label, cap 18 px, `#008875`. The chip touches the envelope's lower edge.
+- Rev (rank 3, the only rev display): the wings. Under the sail a hairline scale: ticks at equal spans (linear), 1 px `#7C7C7C` (relative luminance 0.20), the shift tick `#E02784`; no numbers on the scale.
+- Shift and limiter cue (not a second rev display): 16 pods, 36 px tall, 36 wide, 10 apart (726 px wide), x 1557 to 2283, y 1630 to 1666. Unlit pods are `#595959` hairline cells so the strip keeps its form on black. They light outside-in only over the last 20% of span (f 0.80 to 1.0, one pod per 1.25% of f), with 120 rpm off hysteresis. Limiter: the pods strobe 10 Hz at 50% duty (2 Hz breath with reduced flash), `#FF2E97`.
+- Glint and deploy lock: at f about 0.97 the (−,−) family glints by itself (section 4); at the latch (f at or above 0.985 on, below 0.95 off, held θ = 0) the whole sail goes flat and takes one even tone (`#828282`), the two outer edges take `#FF2E97` steadily (1 px, alpha 179; this is the sail's only emissive part besides the leading lit facet), and only the pods strobe. The lock is geometric (all facets equal) as well as tinted.
+- Gear change: the numeral follows TOKENS (old to 0.92 and out in 50 ms, new from 1.12 with a 24 px slide on `fast`, one-frame 60% rim flash); the sail retracts with the rpm; a rim shading pulse runs inward at 4000 px/s. Shading only.
+- Sun-sensor G meter (rank 4): a 76 px quadrant ring at x 2085 to 2161, y 1985 to 2061 (right of the chip), four quadrant fills by difference over sum, spot at the felt G with a 500 ms trail, static ring `#008875`, no glow. The logo zone (`common::label::logo_zone`) is the mirror square at x 1679 to 1755, y 1985 to 2061, on no working element.
+- Boost: an instrument light under the capsule from `boost`, clipped to the capsule's lower rim, `#00F5D4` at the live level (live, not static).
+
+Hood (envelope 1760x400 from (1040, 1540), anchor (1920, 1760)): same cross at smaller size.
+- Capsule 220 px, centre (1920, 1760), x 1810 to 2030, y 1650 to 1870; wings a = 56 px, root x = 1920 ± 125, centre y = 1760 (sheet y 1704 to 1816 flat), outer edges 1795 and 2045 at f = 0, 1265 and 2575 at f = 1 (envelope 1040 to 2800; there is room for b = 51 as is).
+- Gear Saira 600, cap 120 (font about 171, about 138 under the dome), speed Saira 300, cap 48 on a chip 190 x 64, x 1825 to 2015, y 1876 to 1940 (on the envelope's lower edge); pods 36 px at y 1590 to 1626, same x range; G meter and logo zone 64 px squares flanking the chip at x 2030 to 2094 and 1746 to 1810, y 1876 to 1940.
+- Hood legibility: black keyline on gear and speed (`type.keyline`: inner 8, outer 24, alpha 230 for the gear), facets already black or at most `#A0A0A0`; a bright bonnet needs the daylight check at the board. Parallax is the same, with depth and tilt unchanged.
+
+Colours (Sci-Fi palette, `data/design_tokens.json`): primary `#00F5D4` (live rim and boost light), secondary `#FEE440` (not used on this dash, kept free so the sail stays silver, never gold), accent and shift `#FF2E97`. Static parts are held to relative luminance 0.20 or less (Computed with sRGB to linear): `#00F5D4` is 0.70, so its static form is `#008875` (0.189, 4.8:1 on black); `#FF2E97` is 0.254, so its static tick is `#E02784` (0.190); neutral hairlines `#7C7C7C` (0.20) and unlit pods `#595959` (0.10). The numerals and the lit facets are live pixels, not static parts.
+
+Type (OFL, from `assets/fonts`): Saira 600 gear, Saira 300 speed, Chakra Petch 500 for labels; live readouts are at least 26 px (speed font about 103 px, label cap 18 px is a static label, 17.7 px or more); nothing below `type.scale.nano`.
+
+Risks the board checks: (1) the 16-pod strip may be read as a second rev display; it lights only over the last 20% and is a shift cue, and the category rule is one rev display; (2) the 10 Hz strobe is the tokens' value and above 3 Hz, so the flash audit (WCAG 2.3.1) must pass on the pod area, or the pods fall back to the 2 Hz breath; (3) the gear cap 170 is just under the tokens' lower 196 before the dome (about 195 after), to be measured on the render; (4) 40 px envelope margin on each side leaves the wings little room for the OLED care orbit; the build thread checks the orbit against the envelope (cockpit) before fixing b.
+
+**11.8.5 Board round 1 (orch-apple-vision, 2026-12-08).** Drawn from 11.8.4 and imported to Penpot (ids in README.md). Departures, Our reading: the cross sits 20 px above the anchor in the cockpit (12 px in the hood) so the speed chip clears the capsule by 15 px and the envelope's lower edge by 10 px; the chip is 296 x 100 (hood 220 x 64) with 26 px corners, and the unit label sits beside the right-aligned tabular digits inside it; the G meter and logo squares moved out to x 2090 and 1674 (hood 2046 and 1730). Correction to 11.8.4 (Computed): the hood wings' outer edges at f = 0 are 1705 and 2135 (root ± 90); 1795 and 2045 are the roots. The projected sheet height is 2L + V, not 2L (the zig-zag offset V = b / √D adds 25.5 px flat and 50.4 px at idle), so the flat cockpit sheet spans 165.5 px. Sparkle is drawn only in dark facets wider than 16 px (at idle the facets are 7.5 px slivers and the sparkle read as dust). `ref_12` now has its row in `SOURCES.md`.
