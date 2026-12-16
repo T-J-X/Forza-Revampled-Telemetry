@@ -22,16 +22,18 @@ Design sign-off issue: not opened yet (2026-12-01)
 Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Find JAXA 2DSA deployment frames and settle the deployment date; read Miura 1985 and the Schenk and Guest SI (eq. 20); confirm the sail coatings and an aluminium optical-constants source (DGM10); add the five-golden notes and confirm the sibling check (`Gt3RsApogee` owns gold foil).
 - Done when: `RESEARCH.md` has the benchmark frames, the confirmed constants, the golden notes and the sibling check with sources.
 - Done: no
+Open (2026-12-09): RESEARCH.md section 11 has the re-checked constants, golden notes (11.3) and the sibling paragraph, but the SFU 2DSA deployment date is unconfirmed, no photo of the 2D array exists, and the Miura 1985 and Schenk and Guest reads and the aluminium optical-constants source are carried forward.
 
 ### 2. Step 1b: reuse gate
 KPR1 to KPR5 in `RESEARCH.md`: `brushed_film_hairline`, `OpticalGlass`, `VirtualLight`, `ShiftLights`, `gball`, `TabularSpeed`, `HeroGear`, the blue-noise tile, `star_field_tile` if used. Ask the coordinator for the aluminium entry in `optics.md` §3.
 - Done when: the inventory and the request are recorded.
-- Done: no
+- Done: yes (2026-12-09: RESEARCH.md section 11.4, KPR1 to KPR5 answered and the aluminium request to the coordinator recorded (KPR5, 11.7 item 3))
 
 ### 3. Step 2: Penpot board
 Create `07 · StarSailOrigami` with a cockpit board and a hood board: the 2 × 24 facet sheet at the 180 px stack, half span and the 1360 px full span (sheet height 66 to 131 px), the squircle capsule on the bus with the gear (Saira 600, cap 200), the 36 px 16-pod strip, tabular speed (Saira 300, cap 96), the sun-sensor meter; four states per view; motion notes for unfold, glint, deploy lock and retraction. Decide RESEARCH.md §9: facet size a and γ, capsule material, latch thresholds (0.985 on, 0.95 off proposed), the limiter option (glint then lock recommended). Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\star_sail_origami\boards\`.
 - Done when: both boards fit their envelopes, pass AHP11 and the board checks of `driver-glance-and-motion-audit`, and the IDs are in `README.md`.
 - Done: no
+Open (2026-12-09): cockpit and hood boards R1_A to R1_D and R1H_A to R1H_D have ids in README.md, but no AHP11 or driver-glance-and-motion-audit board check is recorded and the reviewers' findings are not yet on disk.
 
 ### 4. Step 3: ComfyUI film crinkle
 Build the 4096² seamless crinkled aluminised polyimide height map on the cloud lane; raw-material prompt; vet at 1:1 (KPR8, KPR9).
