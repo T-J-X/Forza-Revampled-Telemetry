@@ -70,3 +70,8 @@ Write `HANDOVER.md`, walk the closing checklist, run the six-lead panel and its 
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+
+## Now (2026-12-16 09:45 UTC)
+- Current step: board r2 at R0 with Lead · Design (`D:\FH6\orchestrators\reviewers\requests\20261216-0914_IsochromaticLoadPath_board_r2_R0.md`); P1 posted; Penpot page `07 · IsochromaticLoadPath` holds the five r2 boards (ids in README.md).
+- Next: fix the R0 findings on the board (P2), then the ComfyUI polycarbonate wear plate and the asset-forge recipe for the Blender plate, then Tools · Asset check.
+- Blockers: none. No code until the board and its plates pass.
