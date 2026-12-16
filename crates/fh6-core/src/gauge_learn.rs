@@ -39,7 +39,7 @@
 //! gives (`(bins - 1) / (frames - 1)`) and rescaled to 0..1. Components under
 //! [`LearnParams::min_rpm_link`] are dropped: a static logo, a clock, or an edge that only
 //! shimmers with the camera. The kept components are fitted largest first, at most
-//! [`MAX_SHAPES`].
+//! [`MAX_LEARNED`].
 //!
 //! **Fit:** the bounds of a component skip end rows and columns that hold under 5% of its
 //! busiest row or column (a stray sample the close joined on). A component becomes a
@@ -64,14 +64,18 @@
 //!
 //! **Confidence** (0..1) is the product of factors for the RPM range covered, the frame count,
 //! the score contrast between the kept components and the rest, the RPM link, camera shake, a
-//! shape touching the window's edge and more candidates than [`MAX_SHAPES`]; below
+//! shape touching the window's edge and more candidates than [`MAX_LEARNED`]; below
 //! [`LearnParams::low_confidence`] the weakest factor is named in [`Learned::reason`].
 //! Invalid input is a [`LearnError`]: fewer than 30 frames, under 1500 rpm of range, mismatched
 //! lengths, no gauge found.
 
-use crate::stencil::{GaugeShape, Stencil, MARGIN_MAX, MAX_SHAPES};
+use crate::stencil::{GaugeShape, Stencil, MARGIN_MAX};
 use std::f32::consts::PI;
 use std::fmt;
+
+/// Most dials one calibration keeps, largest first (a tach, a speedo, a screen and one more). A
+/// [`Stencil`] holds more, for the binnacle's own outline.
+pub const MAX_LEARNED: usize = 4;
 
 /// Most components, largest first, that pass the area test and get the second pass.
 const MAX_CANDIDATES: usize = 12;
@@ -256,7 +260,7 @@ impl fmt::Display for Weakness {
 /// What [`learn`] found.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Learned {
-    /// One to [`MAX_SHAPES`] shapes as fitted, without the margin, in 4K px.
+    /// One to [`MAX_LEARNED`] shapes as fitted, without the margin, in 4K px.
     pub stencil: Stencil,
     /// Suggested margin to grow the shapes by: `margin_base_px + margin_sigma_mult * jitter_px`,
     /// at most [`MARGIN_MAX`].
@@ -447,7 +451,7 @@ pub fn learn(frames: &Frames<'_>, params: &LearnParams) -> Result<Learned, Learn
         return Err(LearnError::NoGauge);
     }
     let kept_total = kept.len();
-    kept.truncate(MAX_SHAPES);
+    kept.truncate(MAX_LEARNED);
 
     let mut stencil = Stencil::EMPTY;
     let mut jitter = 0.0f32;
@@ -507,7 +511,7 @@ pub fn learn(frames: &Frames<'_>, params: &LearnParams) -> Result<Learned, Learn
         (Weakness::TouchesWindowEdge, if touches { 0.6 } else { 1.0 }),
         (
             Weakness::TooManyCandidates,
-            if kept_total > MAX_SHAPES { 0.8 } else { 1.0 },
+            if kept_total > MAX_LEARNED { 0.8 } else { 1.0 },
         ),
     ]
     .map(|(why, v)| (why, finite_or(v, 0.0).clamp(0.0, 1.0)));

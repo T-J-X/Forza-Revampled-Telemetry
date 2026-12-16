@@ -1,5 +1,5 @@
 //! The Gauge Stencil (Scrim v3, `docs/design/SCRIM_FIT.md` §2): the outline of a car's own
-//! factory dials, as one to four simple shapes in 4K reference screen pixels.
+//! factory dials, as one to [`MAX_SHAPES`] simple shapes in 4K reference screen pixels.
 //!
 //! The dash blocker's carbon plate is cut to this outline, so only the factory dial glass is
 //! covered and the wheel void below it belongs to the custom cluster. A car's shapes are
@@ -14,8 +14,9 @@ use serde::ser::{SerializeSeq, Serializer};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// Most shapes a stencil holds (a tach, a speedo, a screen and one more).
-pub const MAX_SHAPES: usize = 4;
+/// Most shapes a stencil holds: the four dials a calibration can learn, the binnacle's body and
+/// lip, and two spare.
+pub const MAX_SHAPES: usize = 8;
 
 /// The factory dial cavity on the reference cockpit at 4K: x 1705–2150, y 1405–1585
 /// (Scrim v3 board, measured on the reference photo, ±8 px; re-measure on real-game captures).
@@ -226,8 +227,9 @@ impl GaugeShape {
     }
 }
 
-/// One to four [`GaugeShape`]s (none means "not learned": draw [`Stencil::default_plate`]).
-/// In JSON it is a plain list; extra or invalid shapes are dropped on load.
+/// One to [`MAX_SHAPES`] [`GaugeShape`]s (none means "not learned": draw
+/// [`Stencil::default_plate`]). In JSON it is a plain list; extra or invalid shapes are dropped on
+/// load with a warning.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Stencil {
     shapes: [GaugeShape; MAX_SHAPES],
@@ -257,15 +259,13 @@ impl Stencil {
         len: 0,
     };
 
-    /// The stencil from up to [`MAX_SHAPES`] valid shapes (the rest are dropped).
+    /// The stencil from up to [`MAX_SHAPES`] valid shapes (the rest are dropped with a warning:
+    /// a dropped shape is a factory dial left uncovered).
     #[must_use]
     pub fn from_shapes(shapes: &[GaugeShape]) -> Self {
         let mut s = Self::EMPTY;
-        for shape in shapes.iter().filter(|s| s.is_valid()) {
-            if !s.push(*shape) {
-                break;
-            }
-        }
+        let dropped = shapes.iter().filter(|shape| !s.push(**shape)).count();
+        warn_dropped(dropped);
         s
     }
 
@@ -364,6 +364,17 @@ impl Stencil {
     }
 }
 
+/// Says so when shapes did not fit or were broken.
+fn warn_dropped(dropped: usize) {
+    if dropped > 0 {
+        tracing::warn!(
+            dropped,
+            max = MAX_SHAPES,
+            "gauge shapes dropped: part of a factory dial may show"
+        );
+    }
+}
+
 impl Serialize for Stencil {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(Some(self.shapes().len()))?;
@@ -384,12 +395,14 @@ impl<'de> Deserialize<'de> for Stencil {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Stencil, A::Error> {
                 let mut s = Stencil::EMPTY;
+                let mut dropped = 0;
                 while let Some(shape) = seq.next_element::<serde_json::Value>()? {
                     // An unknown or broken shape is skipped, not fatal: the rest still load.
-                    if let Ok(shape) = serde_json::from_value::<GaugeShape>(shape) {
-                        s.push(shape);
+                    if !serde_json::from_value::<GaugeShape>(shape).is_ok_and(|shape| s.push(shape)) {
+                        dropped += 1;
                     }
                 }
+                warn_dropped(dropped);
                 Ok(s)
             }
         }
@@ -400,6 +413,23 @@ impl<'de> Deserialize<'de> for Stencil {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_binnacle_fill_holds_four_learned_dials_as_well() {
+        let dial = |x: f32| GaugeShape::Circle {
+            cx: x,
+            cy: 1500.0,
+            r: 80.0,
+        };
+        let mut s = Stencil::default_plate();
+        for x in [1400.0, 1700.0, 2100.0, 2400.0] {
+            assert!(s.push(dial(x)), "the dial at {x} fits beside the body and the lip");
+        }
+        assert_eq!(s.shapes().len(), 6);
+        assert!(s.distance(2400.0, 1500.0) < 0.0, "the last dial is covered");
+        let json = serde_json::to_string(&s).expect("serialize");
+        assert_eq!(serde_json::from_str::<Stencil>(&json).expect("load"), s);
+    }
 
     #[test]
     fn the_default_plate_covers_the_reference_dials_with_the_margin() {

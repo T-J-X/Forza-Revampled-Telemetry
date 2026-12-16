@@ -353,8 +353,9 @@ fn draw_plate(
             };
             // One texel per device pixel at any screen size: the flakes keep the size the asset
             // check passed.
-            let side = PLATE_TILE * p.device_px();
-            let tile = Rect::from_xywh(lo.x, lo.y, side, side);
+            // A plate wider than the tile stretches it instead of repeating it: the tile's edges do
+            // not match, so a repeat shows as a hard seam.
+            let tile = plate_tile(lo, hi, smooth, px);
             let tint = Color::linear(tone, tone, tone, 1.0).fade(o * look.fade.clamp(0.0, 1.0));
             p.fill(&shape, ImagePaint::new(body, tile).repeat().tint(tint));
         }
@@ -396,6 +397,16 @@ fn draw_plate(
             }
         }
     });
+}
+
+/// Where the plate's face is laid: one square tile over the whole plate, its swell from the smooth
+/// union included, so it never repeats inside the outline. `px` is one device pixel in 4K
+/// reference px.
+fn plate_tile(lo: Vec2, hi: Vec2, smooth: f32, px: f32) -> Rect {
+    let swell = smooth.max(0.0) * std::f32::consts::LN_2 * MAX_SHAPES.ilog2() as f32;
+    let need = (hi.x - lo.x).max(hi.y - lo.y) + 2.0 * swell;
+    let side = (PLATE_TILE * px).max(need);
+    Rect::from_xywh(lo.x - swell, lo.y - swell, side, side)
 }
 
 fn blob_bounds(pieces: &[Piece]) -> Option<(Vec2, Vec2)> {
@@ -567,6 +578,20 @@ pub fn draw_wash(p: &mut Painter<'_>, fit: &ScrimFit, wash: Wash) {
 mod tests {
     use super::*;
     use fh6_core::fit::FitView;
+
+    #[test]
+    fn the_plate_face_never_repeats_inside_a_wide_plate() {
+        // The 1983 Skyline's binnacle, 2060 px wide: wider than one 2048 px tile.
+        let (lo, hi) = (vec2(880.0, 1654.0), vec2(2940.0, 2160.0));
+        for px in [1.0, 2.0] {
+            let tile = plate_tile(lo, hi, LIP_FUSE, px);
+            assert!(tile.min.x <= lo.x && tile.min.y <= lo.y, "{tile:?}");
+            assert!(tile.max.x >= hi.x && tile.max.y >= hi.y, "{tile:?}");
+        }
+        // A plate that fits keeps one texel per device pixel.
+        let small = plate_tile(vec2(1672.0, 1415.0), vec2(2188.0, 1620.0), LIP_FUSE, 1.0);
+        assert!((small.max.x - small.min.x - PLATE_TILE).abs() < 0.01);
+    }
 
     #[test]
     fn dome_matches_the_fit() {

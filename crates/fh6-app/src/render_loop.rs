@@ -1232,6 +1232,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 user_hidden: control.user_hidden(),
                 live_preview,
                 bypass,
+                // The plate shows whole from its first frame: a fade would let the factory
+                // needles through. The OSD draws no plate until a blocker row has focus.
+                covers_dials: !osd_open && ScrimFit::from_config(&cfg, camera_view.fit_view()).visible(),
             },
             dt,
         );
