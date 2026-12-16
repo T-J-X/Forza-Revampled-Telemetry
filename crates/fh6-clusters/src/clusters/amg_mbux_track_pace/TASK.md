@@ -2,6 +2,12 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+- Step 2 (Penpot board): board v3 made and posted, R0 requested from orch-supercar (09:30). Waiting for R0, then Lead · Design.
+- Next: plates (Blender dome lens and ring, glass wing rims; ComfyUI floor halftone glass face, map dark glass) on the 3070 through gpu-lock, then Tools · Asset check.
+- Blockers: none. RL17 NOT ASSESSED (no top-gear / EV flag on Signals).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
