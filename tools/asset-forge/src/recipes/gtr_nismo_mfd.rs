@@ -23,6 +23,7 @@ use crate::blender;
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::img::{self, Img};
+use crate::ledger::fingerprint;
 use serde_json::json;
 use std::fmt::Write as _;
 
@@ -42,13 +43,14 @@ const ROLL_CAP: f32 = 0.34;
 /// Width of the histogram bins the pile check compares at the top of the shoulder.
 const PILE_BIN: f32 = 0.005;
 /// The face tile: `FACE_TOWS` tows across `FACE_SIZE` px (a multiple of 4, so the 2x2 twill
-/// repeats seamlessly at the tile edge).
+/// repeats at the tile edge; every noise below is periodic on the tile too).
 const FACE_SIZE: usize = 1024;
 const FACE_TOWS: usize = 64;
 const FACE_SEED: u32 = 3302;
-/// The weft tows (along x) catch less of the key than the warp tows (along y): real twill shows
-/// both directions, the cross tows dimmer, and that is what makes the diagonal read.
-const FACE_WEFT: f32 = 0.6;
+/// Tow boundaries wander by up to this share of a tow (wavy fibres, uneven widths).
+const FACE_JITTER: f32 = 0.09;
+/// Low-frequency drape of the sheet (height in tile widths), so the sheen flows over the tile.
+const FACE_DRAPE: f32 = 0.4;
 /// The modulation the dash multiplies by the face colour: tow valleys at 0.45, tow crowns at 1.0.
 const FACE_RANGE: (f32, f32) = (0.45, 1.0);
 
@@ -240,77 +242,196 @@ fn hash(mut v: u32) -> f32 {
     (v >> 8) as f32 / 16_777_216.0
 }
 
-/// Smooth 1-D value noise in 0..1 with period `period` (integer lattice), seeded by `seed`.
-fn noise1(x: f32, period: u32, seed: u32) -> f32 {
-    let i = x.floor();
-    let f = x - i;
-    let i = i as i64;
-    let p = i64::from(period.max(1));
-    let a = hash(seed.wrapping_mul(9_781).wrapping_add(i.rem_euclid(p) as u32));
-    let b = hash(seed.wrapping_mul(9_781).wrapping_add((i + 1).rem_euclid(p) as u32));
-    let t = f * f * (3.0 - 2.0 * f);
-    a + (b - a) * t
+fn lattice(i: i64, j: i64, gx: i64, gy: i64, seed: u32) -> f32 {
+    let (i, j) = (i.rem_euclid(gx) as u32, j.rem_euclid(gy) as u32);
+    hash(i.wrapping_mul(73_856_093) ^ j.wrapping_mul(19_349_663) ^ seed)
 }
 
-/// The face print: a 2x2 twill drawn tow by tow. Each top tow is a flat ribbon with soft edges, dims
-/// where it dives under the cross tow, carries fibre striations along its length and a small
-/// per-tow shade; the weft is dimmer than the warp. Mapped to `range` (2nd to 98th percentile).
-fn face_twill(n: usize, tows: usize, range: (f32, f32)) -> Img {
-    let cell = n as f32 / tows as f32;
-    let tows_u = tows as u32;
-    let mut v = vec![0.0f32; n * n];
+/// Smooth 2-D value noise in 0..1 at (`x`, `y`) in lattice units, periodic every `gx` by `gy`.
+fn noise2(x: f32, y: f32, gx: u32, gy: u32, seed: u32) -> f32 {
+    let (xf, yf) = (x.floor(), y.floor());
+    let (fx, fy) = (x - xf, y - yf);
+    let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let (i, j) = (xf as i64, yf as i64);
+    let (gx, gy) = (i64::from(gx.max(1)), i64::from(gy.max(1)));
+    let a = lattice(i, j, gx, gy, seed);
+    let b = lattice(i + 1, j, gx, gy, seed);
+    let c = lattice(i, j + 1, gx, gy, seed);
+    let d = lattice(i + 1, j + 1, gx, gy, seed);
+    let top = a + (b - a) * sx;
+    let bottom = c + (d - c) * sx;
+    top + (bottom - top) * sy
+}
+
+/// Octaves of [`noise2`] on a `g` x `g` lattice over the tile at (`u`, `v`) in tile units,
+/// centred on 0 (about -0.5..0.5).
+fn fbm2(u: f32, v: f32, g: u32, seed: u32, octaves: u32) -> f32 {
+    let (mut sum, mut amp, mut total) = (0.0, 1.0, 0.0);
+    for o in 0..octaves {
+        let gg = g << o;
+        sum += amp * (noise2(u * gg as f32, v * gg as f32, gg, gg, seed.wrapping_add(o * 101)) - 0.5);
+        total += amp;
+        amp *= 0.5;
+    }
+    sum / total
+}
+
+/// A 5-tap binomial blur of an `n` x `n` field that wraps at the edges.
+fn blur_wrap(f: &[f32], n: usize) -> Vec<f32> {
+    const K: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
+    let mut tmp = vec![0.0f32; n * n];
+    let mut out = vec![0.0f32; n * n];
     for y in 0..n {
         for x in 0..n {
-            let (gx, gy) = ((x as f32 + 0.5) / cell, (y as f32 + 0.5) / cell);
-            let (i, j) = (gx.floor() as usize, gy.floor() as usize);
-            let (fx, fy) = (gx.fract(), gy.fract());
-            let m = (i + j) % 4;
-            // warp (fibres along y) on top for m 0..1, weft (fibres along x) for m 2..3
-            let (warp, across, s, tow, along) = if m < 2 {
-                (true, fx, (m as f32 + fy) / 2.0, i as u32, gy)
-            } else {
-                (false, fy, ((m - 2) as f32 + fx) / 2.0, j as u32, gx)
-            };
-            let crown = 1.0 - (2.0 * across - 1.0).abs().powi(4);
-            let dive = 0.7 + 0.3 * (std::f32::consts::PI * s).sin().max(0.0).sqrt();
-            let seed = FACE_SEED ^ if warp { 0x5157 } else { 0xa3e1 };
-            // about 22 striations per tow, drifting slowly along it
-            let drift = noise1(along * 0.75, tows_u, seed ^ tow.wrapping_mul(131)) - 0.5;
-            let fibre = noise1((across + 0.04 * drift) * 22.0 + tow as f32 * 22.0, 22 * tows_u, seed);
-            let shade = 0.96 + 0.08 * hash(seed ^ tow.wrapping_mul(2_654_435_761));
-            let dir = if warp { 1.0 } else { FACE_WEFT };
-            v[y * n + x] = dir * shade * (0.5 + 0.5 * crown * dive) * (0.9 + 0.2 * fibre);
+            tmp[y * n + x] = (0..5).map(|k| K[k] * f[y * n + (x + n + k - 2) % n]).sum();
         }
     }
-    let mut sorted = v.clone();
+    for y in 0..n {
+        for x in 0..n {
+            out[y * n + x] = (0..5).map(|k| K[k] * tmp[((y + n + k - 2) % n) * n + x]).sum();
+        }
+    }
+    out
+}
+
+fn norm3(v: [f32; 3]) -> [f32; 3] {
+    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
+    [v[0] / l, v[1] / l, v[2] / l]
+}
+
+fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The face print: a 2x2 twill as a lit heightfield. The tow boundaries wander (`jitter`), so
+/// fibres run wavy and widths vary; each top tow is crowned across its width and sinks where it
+/// dives under the cross tow; the sheet drapes at low frequency (`drape`). The sheen is anisotropic,
+/// from each tow's fibre tangent (Kajiya-Kay) times its surface normal, so the warp and the weft
+/// catch the key differently and no stripe is baked in. Mapped to `range` (2nd to 98th
+/// percentile). Asset check sent the flat-ribbon twill BACK on 2026-12-16 (it read as sticks:
+/// flat rectangles, straight stripes, an exact 64 px stamp).
+fn face_twill(n: usize, tows: usize, jitter: f32, drape: f32, range: (f32, f32)) -> Img {
+    use std::f32::consts::PI;
+    let cell = n as f32 / tows as f32;
+    let nf = n as f32;
+    let len = n * n;
+    let (mut wob_u, mut wob_v) = (vec![0.0f32; len], vec![0.0f32; len]);
+    let (mut height, mut crown_of, mut warp_of) = (vec![0.0f32; len], vec![0.0f32; len], vec![false; len]);
+    for y in 0..n {
+        for x in 0..n {
+            let k = y * n + x;
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            wob_u[k] = 2.0 * jitter * fbm2(px / nf, py / nf, 16, FACE_SEED.wrapping_add(1), 2);
+            wob_v[k] = 2.0 * jitter * fbm2(px / nf, py / nf, 16, FACE_SEED.wrapping_add(2), 2);
+            let (u, v) = (px / cell + wob_u[k], py / cell + wob_v[k]);
+            let (i, j) = (u.floor() as i64, v.floor() as i64);
+            let (fu, fv) = (u - u.floor(), v - v.floor());
+            let m = (i + j).rem_euclid(4);
+            let warp = m < 2;
+            let (across, s) = if warp {
+                (fu, (m as f32 + fv) / 2.0)
+            } else {
+                (fv, ((m - 2) as f32 + fu) / 2.0)
+            };
+            let crown = (1.0 - (2.0 * across - 1.0).powi(2)).max(0.0).powf(0.35);
+            let dive = (PI * s.clamp(0.0, 1.0)).sin().max(0.0).sqrt();
+            height[k] = 2.2 * crown * (0.35 + 0.65 * dive);
+            crown_of[k] = crown;
+            warp_of[k] = warp;
+        }
+    }
+    let mut h = blur_wrap(&height, n);
+    for y in 0..n {
+        for x in 0..n {
+            let (u, v) = ((x as f32 + 0.5) / nf, (y as f32 + 0.5) / nf);
+            h[y * n + x] += drape * nf / 2.0 * fbm2(u, v, 2, FACE_SEED.wrapping_add(7), 2);
+        }
+    }
+    let light = norm3([-0.45, -0.25, 0.86]);
+    let half = norm3([light[0], light[1], light[2] + 1.0]);
+    let fine_n = (n as f32 / 1.6) as u32;
+    let fine_l = (n as f32 / 40.0).round().max(1.0) as u32;
+    let mut val = vec![0.0f32; len];
+    for y in 0..n {
+        for x in 0..n {
+            let k = y * n + x;
+            let (xl, xr, yu, yd) = (
+                y * n + (x + n - 1) % n,
+                y * n + (x + 1) % n,
+                ((y + n - 1) % n) * n + x,
+                ((y + 1) % n) * n + x,
+            );
+            let (gx, gy) = ((h[xr] - h[xl]) / 2.0, (h[yd] - h[yu]) / 2.0);
+            let normal = norm3([-gx, -gy, 1.0]);
+            let warp = warp_of[k];
+            let (u, v) = ((x as f32 + 0.5) / nf, (y as f32 + 0.5) / nf);
+            // fibre bundles: a tiny tangent jitter stretched along the fibre
+            let fine = if warp {
+                noise2(
+                    u * fine_n as f32,
+                    v * fine_l as f32,
+                    fine_n,
+                    fine_l,
+                    FACE_SEED.wrapping_add(11),
+                )
+            } else {
+                noise2(
+                    u * fine_l as f32,
+                    v * fine_n as f32,
+                    fine_l,
+                    fine_n,
+                    FACE_SEED.wrapping_add(11),
+                )
+            } - 0.5;
+            let mut t = if warp {
+                [-(wob_u[yd] - wob_u[yu]) / 2.0 * cell + 0.08 * fine, 1.0, 0.0]
+            } else {
+                [1.0, -(wob_v[xr] - wob_v[xl]) / 2.0 * cell + 0.08 * fine, 0.0]
+            };
+            t[2] = t[0] * gx + t[1] * gy;
+            let t = norm3(t);
+            let th = dot3(t, half);
+            let spec = (1.0 - th * th).max(0.0).sqrt().powi(6) * dot3(normal, half).max(0.0).powi(24);
+            let diffuse = dot3(normal, light).max(0.0);
+            let gap = (crown_of[k] * 4.0).min(1.0);
+            val[k] = (0.12 * diffuse + spec) * (0.35 + 0.65 * gap);
+        }
+    }
+    let mut sorted = val.clone();
     sorted.sort_by(f32::total_cmp);
     let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
     let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
-    let spread = (hi - lo).max(1e-4);
+    let spread = (hi - lo).max(1e-6);
     Img::from_fn(n, n, 3, |x, y| {
-        let t = range.0 + (range.1 - range.0) * ((v[y * n + x] - lo) / spread).clamp(0.0, 1.0);
+        let t = range.0 + (range.1 - range.0) * ((val[y * n + x] - lo) / spread).clamp(0.0, 1.0);
         [t, t, t, 0.0]
     })
 }
 
-/// Builds the set: the face print, then the Blender parts, then the ledger.
+/// Builds the set: the face print, then the Blender parts, then the folder ledger. `--only <text>`
+/// builds just the files whose name contains it (`--only face_carbon` needs no GPU) and replaces
+/// only their rows in the folder's `ASSETS.md`.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("gtr_nismo_mfd")?;
+    let only = ctx.only.clone();
+    let wants = |name: &str| only.as_deref().is_none_or(|o| name.contains(o));
     let mut rows = Vec::new();
 
     // The carbon face print.
-    let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_RANGE);
-    let face_bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_carbon.png")), false, false)?;
-    rows.push(format!(
-        "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill 2x2 twill, {FACE_TOWS} tows per tile, weft {FACE_WEFT} of warp, seed={FACE_SEED}, {}–{} multiplier, tile seam score {:.2} | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
+    if wants("face_carbon.png") {
+        let face = face_twill(FACE_SIZE, FACE_TOWS, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
+        let face_bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_carbon.png")), false, false)?;
+        rows.push(format!(
+        "| `face_carbon.png` | grey modulation, tileable | {s}x{s} | {} KB | asset-forge:gtr_nismo_mfd::face_twill 2x2 twill as a lit heightfield (crowned tows, boundary jitter {FACE_JITTER}, drape {FACE_DRAPE}, anisotropic fibre sheen), {FACE_TOWS} tows per tile, seed={FACE_SEED}, {}–{} multiplier, tile seam score {:.2} | MIT (asset-forge) | the tach face's carbon print, multiplied by the face colour (OSD `GtrNismoMfdFace`) |",
         face_bytes / 1024,
         FACE_RANGE.0,
         FACE_RANGE.1,
         img::tile_seam_score(&face),
         s = FACE_SIZE
     ));
+    }
 
     // Blender: each part in every light key, highlights rolled off.
     // (stem, kind, width, height, rim width)
@@ -320,6 +441,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         ("mfm_bezel", "mfm", 380.0, 360.0, 0.0),
     ];
     for (stem, kind, w, h, rim) in parts {
+        if !wants(stem) {
+            continue;
+        }
         let out = scratch.join(stem);
         let params = json!({
             "out": out.to_string_lossy(),
@@ -330,8 +454,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "samples": SAMPLES,
             "lights": LIGHTS.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
         });
-        println!("  blender {stem}");
-        blender::run(&ctx.paths, &format!("gtr_nismo_mfd_{stem}"), PART, &params)?;
+        // The EXRs are reused while the script and its parameters are unchanged (a face-only edit
+        // does not re-render the rims).
+        let fp = fingerprint(&[PART.as_bytes(), params.to_string().as_bytes()]);
+        let fp_path = scratch.join(format!("{stem}.fp"));
+        let cached = LIGHTS
+            .iter()
+            .all(|(n, _)| out.join(format!("{stem}_{n}.exr")).is_file())
+            && std::fs::read_to_string(&fp_path).map(|s| s == fp).unwrap_or(false);
+        if cached {
+            println!("  blender {stem}: cached EXRs");
+        } else {
+            println!("  blender {stem}");
+            blender::run(&ctx.paths, &format!("gtr_nismo_mfd_{stem}"), PART, &params)?;
+            img::write_file(&fp_path, fp.as_bytes())?;
+        }
         let mut srcs = Vec::new();
         for (n, _) in LIGHTS {
             srcs.push((n, img::load_exr(&out.join(format!("{stem}_{n}.exr")))?.to_channels(4)));
@@ -371,15 +508,37 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             ));
         }
     }
-    let mut md = String::from(
+    let path = ctx.abs(&format!("{DIR}/ASSETS.md"));
+    let md = if only.is_some() {
+        merge_rows(&std::fs::read_to_string(&path).unwrap_or_default(), &rows)
+    } else {
+        let mut md = String::from(
         "# GtrNismoMfd assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters gtr_nismo_mfd build --set gtr_nismo_mfd` (recipe `tools/asset-forge/src/recipes/gtr_nismo_mfd.rs`). Each Blender part is centred on its board position (tach 1845,1810; pod 2180,1655; MFM 1212,1640 top-left). The dash draws a procedural fallback when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
-    for r in rows {
-        let _ = writeln!(md, "{r}");
-    }
-    img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
+        for r in &rows {
+            let _ = writeln!(md, "{r}");
+        }
+        md
+    };
+    img::write_file(&path, md.as_bytes())?;
     println!("  wrote {DIR}/");
     Ok(())
+}
+
+/// The folder ledger `old` with each row of `rows` in place of the row for the same file (the
+/// first cell), or added at the end when the file has none.
+fn merge_rows(old: &str, rows: &[String]) -> String {
+    let key = |line: &str| line.split('|').nth(1).map(|c| c.trim().to_owned());
+    let mut lines: Vec<String> = old.lines().map(str::to_owned).collect();
+    for r in rows {
+        match lines.iter().position(|l| l.starts_with("| `") && key(l) == key(r)) {
+            Some(i) => lines[i] = r.clone(),
+            None => lines.push(r.clone()),
+        }
+    }
+    let mut md = lines.join("\n");
+    md.push('\n');
+    md
 }
 
 #[cfg(test)]
@@ -433,18 +592,54 @@ mod tests {
     }
 
     #[test]
-    fn the_twill_tiles_and_shows_both_directions() {
-        let n = 64;
-        let face = face_twill(n, 16, FACE_RANGE);
-        // seamless: the weave period divides the tile, so column 0 continues column n-1 as any
-        // two neighbouring columns do
-        let col = |x: usize| (0..n).map(|y| face.get(x, y, 0)).sum::<f32>() / n as f32;
-        let edge = (col(0) - col(n - 1)).abs();
-        let inner = (col(n / 2) - col(n / 2 - 1)).abs();
-        assert!(edge < inner + 0.05, "edge {edge} inner {inner}");
+    fn the_twill_tiles_and_stays_in_range() {
+        let n = 128;
+        let face = face_twill(n, 8, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
+        // seamless: the step across the tile edge is no bigger than steps inside the tile
+        let step = |a: usize, b: usize| {
+            (0..n)
+                .map(|y| (face.get(a, y, 0) - face.get(b, y, 0)).abs())
+                .sum::<f32>()
+                / n as f32
+        };
+        let inner = (1..n).map(|x| step(x, x - 1)).fold(0.0f32, f32::max);
+        assert!(
+            step(0, n - 1) <= inner + 1e-4,
+            "edge {} inner max {inner}",
+            step(0, n - 1)
+        );
         let lo = face.data.iter().copied().fold(f32::MAX, f32::min);
         let hi = face.data.iter().copied().fold(f32::MIN, f32::max);
         assert!(lo >= FACE_RANGE.0 - 1e-5 && hi <= FACE_RANGE.1 + 1e-5);
+    }
+
+    #[test]
+    fn merge_rows_replaces_the_row_of_the_same_file() {
+        let old = "# t\n\n| File | x |\n|---|---|\n| `a.png` | old |\n| `b.png` | keep |\n";
+        let md = merge_rows(old, &["| `a.png` | new |".to_owned(), "| `c.png` | add |".to_owned()]);
+        assert_eq!(
+            md,
+            "# t\n\n| File | x |\n|---|---|\n| `a.png` | new |\n| `b.png` | keep |\n| `c.png` | add |\n"
+        );
+    }
+
+    #[test]
+    fn the_twill_is_not_a_stamp() {
+        // one weave period (4 tows) apart, the print differs nearly as much as at a random offset
+        let (n, tows) = (256, 16);
+        let face = face_twill(n, tows, FACE_JITTER, FACE_DRAPE, FACE_RANGE);
+        let diff = |dx: usize, dy: usize| {
+            let mut s = 0.0;
+            for y in 0..n {
+                for x in 0..n {
+                    s += (face.get(x, y, 0) - face.get((x + dx) % n, (y + dy) % n, 0)).abs();
+                }
+            }
+            s / (n * n) as f32
+        };
+        let period = diff(4 * n / tows, 0);
+        let random = diff(53, 37);
+        assert!(period > 0.25 * random, "period {period} random {random}");
     }
 
     #[test]

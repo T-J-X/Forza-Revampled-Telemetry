@@ -51,3 +51,15 @@ Lead · Design held r5 on the limiter on-phase only: the strobe measured 44x44 p
 - Measured per plate: opaque p95 0.172-0.186, max 0.34, and the top 0.005 bin always holds fewer pixels than the bin below (tach 32-34 vs 48-51, pod 14-15 vs 24-30, MFM none).
 - The face is a 2x2 twill drawn by the recipe: 64 tows per 1024 tile, weft 0.6 of warp, seamless by construction.
 - Sheets: `D:\FH6\dashes\gtr_nismo_mfd\plates_v3\`.
+
+## 2026-12-16 · Face v4 (Asset check BACK on face_carbon)
+
+- Asset check passed the three rim plates of v3 (no pile at 0.345-0.355, max 0.342). It sent face_carbon BACK as "sticks": flat rectangular tows, straight fibre stripes, and an exact 64 px stamp (a shift by one weave repeat differed by 0.023, against 0.155 at a random offset).
+- v4 draws the twill as a lit heightfield, with every noise periodic on the tile:
+  - crowned tows that sink where they dive under the cross tow;
+  - tow boundaries that wander by up to 9 %, so the fibres run wavy and the widths vary;
+  - a low-frequency drape;
+  - anisotropic sheen from each fibre's tangent times its surface normal, with no stripe baked in.
+- Measured: a shift by one weave repeat differs by 0.066, against 0.186 at a random offset (ratio 0.35, was 0.15). The tile edge steps like any other tow boundary.
+- The classic `carbon_twill` already on main reads as sticks too, so it was not reused.
+- The recipe now honours `--only`. `build --set gtr_nismo_mfd --only face_carbon` rebuilds just the face on the CPU and replaces only its own row in the folder ledger. The Blender EXRs are cached by a fingerprint of the script and its parameters.
