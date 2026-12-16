@@ -20,7 +20,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 0. First render: two plate checks from stage 4 (Lead · Design, 2026-12-15)
 On the first `preview-export --cluster CarplayIsland` render: (a) crop a lens rim 1:1; if curved cabin lines show at the grazing rim, drop the cyclorama radiance from 0.3 to 0.15 and re-bake; (b) the glance rim brightness is at least the R7 board's; the runtime `studio_env.png` peaks at 0.342, so if rims read short, raise the kit's studio intensity or use the EXR HDR range. Findings: `D:\FH6\dashes\carplay_island\boards\plates_stage4_review_orch-reviewers\FINDINGS.md`.
 - Done when: both checks are answered yes with crops in HANDOVER.md.
-- Done: no
+- Done: yes (2026-12-16, render r2 on the RTX 3070 Ti: (a) yes, the speed lens rim at 2× shows two clean hairlines and no cabin lines, `D:\FH6\dashes\carplay_island\renders\2026-12-16_r2\CarplayIsland\review\rim_speed_tl_2x.png`, so the radiance stays at 0.3; (b) yes, the rim reads as bright as the R7 Blender sheet's; the crops go into HANDOVER.md with the direction check)
 
 ### 1. Check and extend the research (step 1)
 Confirm R1 to R17 against their sources; read the Aston Martin press release and the 2026 maker list that the budget skipped; measure the dial diameter to gap ratio from Apple's ref 01 (already on `D:\FH6\dashes\carplay_island\references\`) and compare it with the brief's Ø400 at ±390; confirm the `fuel` and `tyre_temp` offsets (check C) before the fuel and TYRE arcs rely on them; record the five-golden notes and the sibling check against `AmgMbuxClassic`, `LiquidGlass` and `VisionSpatialGlass`.
