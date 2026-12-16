@@ -671,14 +671,14 @@ mod m {
         match super::skin().as_str() {
             "black_titanium" => satin([0.085, 0.086, 0.096], 0.36),
             "rose_gold" => satin([0.80, 0.45, 0.33], 0.30),
-            "white_ceramic" => mat::enamel([0.46, 0.46, 0.45]).rough(0.3),
+            "white_ceramic" => mat::enamel([0.56, 0.565, 0.57]).rough(0.3),
             "obsidian" => mat::piano_black(),
-            "burnt_titanium" => satin([0.40, 0.365, 0.33], 0.33),
+            "burnt_titanium" => satin([0.52, 0.36, 0.21], 0.30),
             "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
                 .set("coat", 1.0)
                 .set("coat_rough", 0.10)
                 .set("dark", 0.0025)
-                .set("light", 0.14)
+                .set("light", 0.26)
                 .set("direction", super::SKIN_DIRECTION)
                 .set("aniso", 0.55),
             _ => satin([0.84, 0.88, 0.95], 0.3),
@@ -692,6 +692,13 @@ mod m {
             return mat::machined_alu()
                 .color([0.13, 0.13, 0.14])
                 .rough(0.32)
+                .named("bezel_satin");
+        }
+        // Heated titanium: straw and bronze on the arms, blue on the rings.
+        if super::skin() == "burnt_titanium" {
+            return mat::machined_alu()
+                .color([0.15, 0.21, 0.52])
+                .rough(0.28)
                 .named("bezel_satin");
         }
         if super::skin() == "white_ceramic" {
@@ -851,8 +858,8 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
     sc.add(Part::extrude(
         &format!("{name}_star"),
         rotated(outline(star), deg, at),
-        z + 0.62,
-        0.12,
+        z + 0.6,
+        0.7,
         0.0,
         m::recess(),
     ));
