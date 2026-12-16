@@ -192,6 +192,15 @@ const BLADE: &str = "blade";
 const BLADE_EXPOSURE: f32 = -2.0;
 /// The most of the blade that may clip to white.
 const BLADE_CLIP_MAX: f32 = 0.10;
+/// The static plates' highlight roll-off (linear luminance): glints above the knee roll off
+/// towards the cap and never reach it (`img::cap_highlights`; Lead · Design's static-highlight
+/// rule, peak under 0.35).
+const HIGHLIGHT_KNEE: f32 = 0.2;
+const HIGHLIGHT_CAP: f32 = 0.34;
+/// Seed of the ±0.5 LSB dither every runtime file gets before its 8-bit quantise.
+const DITHER_SEED: u32 = 0x00A3_C1A5;
+/// No static runtime pixel may reach this linear luminance (Tools · Asset check A10).
+const STATIC_PEAK_MAX: f32 = 0.35;
 
 /// The dial paint's albedo (linear) at the centre and at the rim [`FACE_R`], eased by
 /// (r / R)^[`FACE_GRADE_POW`]. The board's face over black is about sRGB (5, 7, 14) at the centre
@@ -287,7 +296,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             // Box-filtered to 1:1 (colour averaged in linear light weighted by coverage, as
             // `porsche_analog::runtime_png`) and measured before it is written: a static plate
             // over the cap never reaches the files git keeps.
-            let small = img::box_down(&img::load(beauty)?, k as usize);
+            let mut small = img::box_down(&img::load(beauty)?, k as usize);
+            if !live {
+                // The chrome lips' baked glints roll off under the static-highlight cap (Tools ·
+                // Asset check, plates v2 A10): the two-step lip keeps its form, never its clip.
+                img::cap_highlights(&mut small, HIGHLIGHT_KNEE, HIGHLIGHT_CAP);
+            }
             let p95 = luminance_p95(&small);
             if !live && p95 > LIMIT_P95 {
                 return Err(tool_err(
@@ -326,6 +340,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             } else {
                 String::new()
             };
+            // Last before the 8-bit quantise: the navy faces' smooth grade would otherwise store
+            // as one-level contour rings (Tools · Asset check, plates v2 A11).
+            img::dither_8bit(&mut small, DITHER_SEED + i as u32);
+            let peak = luminance_peak(&small);
+            if !live && peak >= STATIC_PEAK_MAX {
+                return Err(tool_err(
+                    "amg_mbux_classic",
+                    format!("{name}: a baked highlight peaks at {peak:.3} (static peak under {STATIC_PEAK_MAX})"),
+                ));
+            }
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             rows.push(format!(
                 "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {rw}x{rh} | {kb} KB | blender:hero (amg_mbux_classic::{stem}, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1; {rig}) seed=0 (Cycles seed fixed, not animated); luminance p95 {p95:.3}{cap}{face} | MIT (asset-forge) | {used}. Master `{stem}/{master}` |",
@@ -344,7 +368,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 cap = if live {
                     " (live part, not capped)".to_string()
                 } else {
-                    format!(" (cap {LIMIT_P95})")
+                    format!(" (cap {LIMIT_P95}); peak {peak:.3} (highlights rolled off from {HIGHLIGHT_KNEE} towards {HIGHLIGHT_CAP}, static peak under {STATIC_PEAK_MAX})")
                 },
                 used = job.used,
                 master = file_name(beauty),
@@ -359,7 +383,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // The cluster's own ledger.
     let mut md = String::from(
-        "# AmgMbuxClassic assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_classic build --set amg_mbux_classic` (recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs`, hero library `tools/asset-forge/src/hero/`), from board v3.2 (`D:\\FH6\\dashes\\amg_mbux_classic\\boards\\v3_2\\`). Every file is hardware only: the numerals, ticks, scale band, red shift-to-limit sector, needle angle, the needle's hot core, afterglow and every readout are the cluster's live vectors. Every static plate was measured after box-filtering and is under the static cap (relative luminance p95 0.20 or less over the pixels with alpha of a half or more); the build refuses to write one over it. Cycles renders with its seed fixed at 0. The cluster draws a procedural fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgMbuxClassic assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_classic build --set amg_mbux_classic` (recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs`, hero library `tools/asset-forge/src/hero/`), from board v3.3 (`D:\\FH6\\dashes\\amg_mbux_classic\\boards\\v3_3\\`). Every file is hardware only: the numerals, ticks, scale band, red shift-to-limit sector, needle angle, the needle's hot core, afterglow and every readout are the cluster's live vectors. Every static plate was measured after box-filtering and is under the static cap (relative luminance p95 0.20 or less over the pixels with alpha of a half or more); the build refuses to write one over it. Every static plate's baked highlights roll off under 0.35 linear luminance (`img::cap_highlights`), and every file is dithered by up to half an 8-bit step before it is quantised (`img::dither_8bit`), so the navy faces store without contour rings. Cycles renders with its seed fixed at 0. The cluster draws a procedural fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
@@ -378,6 +402,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 fn luminance(im: &Img, x: usize, y: usize) -> f32 {
     let ch = |c: usize| img::srgb_decode(im.get(x, y, c.min(im.c.saturating_sub(1))));
     0.2126 * ch(0) + 0.7152 * ch(1) + 0.0722 * ch(2)
+}
+
+/// The highest relative luminance of any pixel with some alpha (or of any pixel, with none).
+fn luminance_peak(im: &Img) -> f32 {
+    let mut peak = 0.0_f32;
+    for y in 0..im.h {
+        for x in 0..im.w {
+            if im.c <= 3 || im.get(x, y, 3) > 0.0 {
+                peak = peak.max(luminance(im, x, y));
+            }
+        }
+    }
+    peak
 }
 
 /// The share of the covered pixels whose brightest channel is clipped (sRGB 0.98 or more).
