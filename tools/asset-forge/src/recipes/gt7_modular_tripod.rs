@@ -193,11 +193,13 @@ const MATRIX_CELLS: usize = 256;
 const MATRIX_TILE_PX: f32 = 1024.0;
 const MATRIX_FILL: f32 = 0.75;
 const MATRIX_SEED: u32 = 400_401;
-/// The smoked glass's albedo range under the relief: near black, the board's `podGlass`
-/// (#08090A to #17181B) less the coat's own reflection.
-const GLASS_ALBEDO: [f32; 2] = [0.0025, 0.006];
-/// The relief's bump: faint, so the matrix reads as a fine texture in the coat, never as grain.
-const MATRIX_BUMP: f32 = 0.2;
+/// The smoked glass's albedo range under the relief: near black, RackFocus's obsidian range
+/// (Asset check A4 passed at a face median of 0.0044). Plate v1 at 0.0025..0.006 under a rough
+/// coat read as a grey card (median 0.019).
+const GLASS_ALBEDO: [f32; 2] = [0.0008, 0.004];
+/// The relief's bump: faint, so the matrix reads as a fine texture in the coat, never as grain
+/// (plate v1 at 0.2 read as a woven mesh at 1:1).
+const MATRIX_BUMP: f32 = 0.06;
 
 /// The share of the band rig's uniform world and overhead sky the plates keep: every flat face
 /// mirrors them, which put one even grey on RackFocus's slab (Asset check A4); the window and
@@ -372,15 +374,18 @@ fn matrix_value(x: usize, y: usize) -> f32 {
     (inside * dome * cell + etch + 0.04).clamp(0.0, 1.0)
 }
 
-/// The smoked anti-glare glass of the pod, dial faces and MFD window: near-black glass under a
-/// rough (anti-glare) coat, its albedo and a fine bump from the micro-matrix.
+/// The smoked anti-glare glass of the pod, dial faces and MFD window: near-black glass with an
+/// AR-coated surface (specular 0.25, F0 about 0.02) under a satin coat, its albedo and a fine bump
+/// from the micro-matrix. Plate v1's rough coat (0.35) and base (0.3) spread the studio's lights
+/// over every flat face as one grey veil; a satin coat keeps them as feathered bands (RackFocus's
+/// stage 4 numbers) and the faces mirror the black world.
 fn smoked_glass(relief: &str) -> Mat {
     Mat::new("dielectric", "gt7mt_smoked_antiglare_glass")
         .color([0.004, 0.004, 0.0045])
-        .rough(0.3)
-        .set("spec", 0.3)
+        .rough(0.14)
+        .set("spec", 0.25)
         .set("coat", 1.0)
-        .set("coat_rough", 0.35)
+        .set("coat_rough", 0.12)
         .set("relief", relief)
         .set("relief_tile_px", MATRIX_TILE_PX)
         .set("relief_from", serde_json::json!([0.0, 1.0]))
