@@ -35,3 +35,13 @@ Page `07 · BugattiTourbillon` (`1f56c9c2-6544-80e9-8009-07e252a738b7`) in the m
 | Vector, 01 / 03 / 04 (SVG import; 02 did not land) | `1f56c9c2-6544-80e9-8009-07e845a40428`, `…07e84b2b2491`, `…07e850ec6fd1` |
 
 The board's vector source, its 4K renders and 1:1 envelope crops are in `D:\FH6\dashes\bugatti_tourbillon\boards\v1\` (`gen.mjs` writes the SVGs). Penpot's export did not answer on 2026-12-01, so the PNGs there are the review evidence.
+
+### Board v2.7 (1:1 with the real cluster in mph; Lead · Design R0 PASS, 2026-12-16)
+Image boards at y 11000 on the same page, from `D:\FH6\dashes\bugatti_tourbillon\boards\v2.7\` (`gen27.mjs`):
+
+| Board | ID |
+|---|---|
+| `01_rest` | `59651fc1-7154-80a4-8009-1ae81d6b8c4c` |
+| `02_mid_cruise` | `59651fc1-7154-80a4-8009-1ae81d8c1ca4` |
+| `04_shift` (at shift, under limiter) | `59651fc1-7154-80a4-8009-1ae81dad5ece` |
+| `05_limiter` | `59651fc1-7154-80a4-8009-1ae81dcc757e` |

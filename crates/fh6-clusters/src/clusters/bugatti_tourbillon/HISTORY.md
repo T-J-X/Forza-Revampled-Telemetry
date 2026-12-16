@@ -38,3 +38,12 @@ TJX on the first code render: "yoo nice dont drift from the real one needs 1:1 w
 - the window is the real one: the speed centred with its leading zeros dimmed, the gear a small letter at the left (cap 15), the unit under the speed;
 - every hand is white polished steel with a lume insert.
 This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at cap 58 or more, and the rev hand's accent tip. A ruling on each was asked in `reviewers\requests\20261216-0848_BugattiTourbillon_board_v2.7_R0.md`.
+
+## 2026-12-16 11:40 UTC: plate v3 and the lacquer hands committed with what the render uses
+
+- Plate v3 (Lead · Design stage 4 and Asset check BACK on v2): each sub-dial face is set to one mean linear luminance, `FACE_MEAN` 0.03 (the lower face had rendered at 0.017); measured after the re-bake 0.0294 to 0.0297 on all three faces; body p95 0.075 to 0.090, max 0.328, glint p95 0.188 to 0.192.
+- Every hand is white lacquer (`mat::enamel`) instead of polished steel, which mirrored the dark studio in the swing keys and left only the lume lit; the real batons are white (RESEARCH.md §11.2 item 2).
+- RESEARCH.md §11.v (boards v2.5 to v2.7 and the build, with TJX's words) and the Classic Analog family line on the rubies (RL21) land in this commit with the recipe, the assets and HANDOVER.md's frozen expectations.
+- Board v2.7 is on Penpot page `07 · BugattiTourbillon` (README.md lists the board IDs).
+- orch-hypercar's gate pre-walk at b40389d2 (8 NO, 4 PENDING; `D:\FH6\dashes\bugatti_tourbillon\review\gate_prewalk_b40389d2\GATE-PREWALK.md`) is worked next: board v2.8, then code.
+

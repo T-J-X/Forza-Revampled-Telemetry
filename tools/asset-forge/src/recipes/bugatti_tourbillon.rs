@@ -19,17 +19,23 @@
 //!   outer edge from the car's live shift rpm to its limiter, drawn smaller on a narrow band). The
 //!   cluster turns them at run time, so none of them is baked into the plate.
 //!
-//! - **Sub-dial grain (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of frosted
-//!   black dial paint, made neutral (luminance only) and read by the left dial's three sub-dial
-//!   faces as their colour and fine relief. It replaces the procedural clous de Paris, whose
-//!   pyramids read in one key and vanished in another (Lead · Design's stage-4 look,
-//!   2026-12-15: "keep the face texture constant; the key should move only the light"): a grain
-//!   in the albedo stays the same in every key.
+//! - **Sub-dial frost (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of frosted
+//!   black dial paint, made neutral (luminance only, evened over 16 texture px so no blotch
+//!   survives) and laid as a fine frost under the clous de Paris of the left dial's three
+//!   sub-dials: each face reads its own untiled window of the master ([`FROST_WINDOWS`], inside a
+//!   quadrant, clear of the corners and the seam-repaint cross; Asset check, 2026-12-16) at
+//!   [`FROST_SCALE`] master px per 4K px, so its grain is 1 to 2 px and no repeat shows.
+//! - **The sub-dial faces are baked constant across the keys** (Lead · Design, stage 4,
+//!   2026-12-15 and 2026-12-16: the clous pyramids read in one key and vanished in another;
+//!   "bake the clous so its pattern is constant across keys and only a gentle sheen moves"): the
+//!   rest key's faces, with the frost, go into all three keys, and the swing keys add only a
+//!   sheen across each face towards their light ([`bake_sub_faces`]).
 //!
-//! The plate's light balance (Lead · Design, stage 4, 2026-12-15): the body is taken down to a
-//! p95 of about 0.08 linear and only the brightest mirror glints of the anglage, the bridges and
-//! the hub (the sharp streaks) rise towards 0.34; everything else rolls off under 0.2, so the
-//! glint p95 stays at or under 0.20 ([`balance_plate`]).
+//! The plate's light balance (Lead · Design, stage 4): the plate renders [`PLATE_STOPS`] down so
+//! the 16-bit master keeps the mirror glints that Standard view would clip at 1.0; the body is
+//! taken down to a p95 of about 0.08 linear and rolls off under 0.2, and only the brightest raw
+//! glints of the anglage, the bridges and the hub become streaks on a soft knee, so only their
+//! tips reach 0.30 to 0.35 and the glint p95 stays at or under 0.20 ([`balance_plate`]).
 //!
 //! Not here: the printed marks, numerals and the red sector (the kit draws them), the sapphire
 //! crystal (the kit's `OpticalGlass`), the engraved TOURS MINUTE X1000 (the kit's
@@ -56,7 +62,7 @@ const DIR: &str = "assets/clusters/bugatti_tourbillon";
 /// Cycles samples.
 const SAMPLES: u32 = 256;
 
-/// The ComfyUI sub-dial texture. The prompt names only the surface (a prompt that names a dial
+/// The ComfyUI sub-dial frost. The prompt names only the surface (a prompt that names a dial
 /// makes SDXL draw whole gauges into the grain).
 const SUB_GRAIN: Recipe = Recipe {
     name: "bugatti_tourbillon_sub_grain",
@@ -69,31 +75,53 @@ const SUB_GRAIN: Recipe = Recipe {
                fabric, leather pores, carbon weave, glossy reflections, stripes, brushed lines",
     seed: 25_025,
 };
-/// Size of the sub-dial texture (master and the one Blender reads).
+/// Size of the sub-dial frost master.
 const GRAIN_SIZE: usize = 4096;
-/// One repeat of the grain on the sub-dials (local px).
-const GRAIN_TILE: f32 = 768.0;
 /// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units).
 const GRAIN_SPREAD: f32 = 0.08;
-/// The window (texture px) over which the grain's mean and spread are evened out.
-const GRAIN_WINDOW: usize = 48;
-/// The faces' relief (the leather material's grain parameter).
-const GRAIN_RELIEF: f32 = 2.0;
+/// The window (texture px) over which the grain's mean and spread are evened out: 16 texture px
+/// are 2 px at [`FROST_SCALE`], so no blotch of the SDXL macro survives (Asset check,
+/// 2026-12-16: "no blotches over about 3 px").
+const GRAIN_WINDOW: usize = 16;
 /// Version of the grain normalisation, part of the neutral grain's file name.
-const GRAIN_NORMALISE: &[u8] = b"bugatti_tourbillon neutral sub grain v1";
-/// The sub-dial albedo is this tint over the neutral grain (mean 0.214 linear): about 0.01,
-/// frosted black.
-const SUB_TINT: [f32; 3] = [0.045, 0.048, 0.055];
-/// The plate's exposure before the highlight roll-off (linear scale): the body's p95 lands at
-/// about 0.08 (Lead · Design, stage 4: 0.06 to 0.10).
+const GRAIN_NORMALISE: &[u8] = b"bugatti_tourbillon neutral sub grain v2";
+/// Master px per 4K px of the frost: a face (112 px) reads 896 master px.
+const FROST_SCALE: f32 = 8.0;
+/// The mean linear luminance of each sub-dial face (Asset check, 2026-12-16: "keep the mean at
+/// about 0.03"): the three faces are the same dial on the real car, so each is brought to this
+/// mean from the rest key, whatever the light did to it (the lower face rendered at 0.017).
+const FACE_MEAN: f32 = 0.03;
+/// Each master px of the frost is held within this many standard deviations of the neutral
+/// mean before the 8:1 average.
+const FROST_CLAMP: f32 = 2.0;
+/// Where each sub-dial's window is centred in the master (fractions of its size): the middles of
+/// three quadrants, so every window stays clear of the corners (SDXL's grid objects) and of the
+/// seam-repaint cross at the half, and no two faces share a pixel.
+const FROST_WINDOWS: [[f32; 2]; 3] = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75]];
+/// The frost's swing in luminance per standard deviation of the neutral grain.
+const FROST: f32 = 0.22;
+/// The sheen a swing key adds across a sub-dial face (luminance swing at the rim, per unit of
+/// the key's move).
+const SHEEN: f32 = 0.18;
+/// The baked face's radius (local px): inside the sub-dial ring's inner edge.
+const FACE_R: f32 = g::SUB_R - 1.0;
+/// The plate renders this many stops down (Blender view exposure), so the 16-bit master keeps
+/// the glints above 1.0 that Standard view would clip; [`balance_plate`] scales them back.
+const PLATE_STOPS: f32 = -3.0;
+/// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
+/// be at 0 stops): the body's p95 lands at about 0.08 (Lead · Design, stage 4: 0.06 to 0.10).
 const PLATE_EXPOSURE: f32 = 0.5;
-/// Raw linear luminance from which a mirror glint becomes a streak (full at [`STREAK_TO`]).
+/// Raw linear luminance (at 0 stops) from which a mirror glint becomes a streak (fully at
+/// [`STREAK_TO`]).
 const STREAK_FROM: f32 = 0.8;
 /// See [`STREAK_FROM`].
-const STREAK_TO: f32 = 1.0;
-/// The body's highlight roll-off (knee, cap) and the streaks' (knee, cap), linear.
+const STREAK_TO: f32 = 1.6;
+/// The body's highlight roll-off (knee, cap), linear.
 const BODY_CAP: (f32, f32) = (0.1, 0.2);
-const STREAK_CAP: (f32, f32) = (0.2, 0.345);
+/// The streaks' soft knee (knee, ceiling, scale), linear: identity to the knee, then
+/// `knee + (ceiling - knee) x / (x + scale)`, so the bulk of a streak sits low and only its
+/// brightest tips reach 0.30 to 0.35 (Lead · Design, 2026-12-16: "knee, not clamp").
+const STREAK_KNEE: (f32, f32, f32) = (0.12, 0.355, 0.5);
 
 /// The board's layout in local 4K px round the cockpit anchor (1920, 1835), y down. Board v2.4
 /// (the layout of v2.3) builds it from a 1000 px design width `W` with its top at 1539: the centre dial at
@@ -350,10 +378,11 @@ fn dial_bezel(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r_in: f32, w: f3
 }
 
 /// The cockpit movement plate.
-fn plate_scene(grain: &Path) -> Scene {
+fn plate_scene() -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new("bugatti_plate_cockpit", fr);
     sc.samples = SAMPLES;
+    sc.rig.exposure = PLATE_STOPS;
     sc.passes = Passes {
         beauty: true,
         swing: true,
@@ -467,7 +496,8 @@ fn plate_scene(grain: &Path) -> Scene {
     ));
     sc.add(Part::extrude("window", window(0.0), z + 4.8, 0.3, 0.0, m::recess()));
     dial_bezel(&mut sc, "centre_bezel", [cx, cy], top, r, 12.0);
-    // Left dial: plate, three frosted sub-dials (the ComfyUI grain) in steel rings, bezel.
+    // Left dial: plate, three clous-de-Paris sub-dials in satin steel rings, bezel (the faces are
+    // baked constant across the keys afterwards, with the ComfyUI frost: `bake_sub_faces`).
     let [lx, ly, lr] = g::L;
     sc.add(Part::face(
         "left_plate",
@@ -482,13 +512,7 @@ fn plate_scene(grain: &Path) -> Scene {
             *s,
             z + 0.3,
             g::SUB_R,
-            mat::leather([0.01, 0.01, 0.011], GRAIN_RELIEF)
-                .named("sub_frosted")
-                .set("texture", grain.to_string_lossy().to_string())
-                .set("tile_px", GRAIN_TILE)
-                .set("tint", serde_json::json!(SUB_TINT))
-                .set("sheen", 0.0)
-                .rough(0.55),
+            mat::guilloche([0.011, 0.012, 0.014], "clous", 4.0).named("sub_clous"),
         ));
         sc.add(Part::ring(
             &format!("sub{i}_ring"),
@@ -497,7 +521,9 @@ fn plate_scene(grain: &Path) -> Scene {
             g::SUB_R,
             g::SUB_R + 4.0,
             2.0,
-            mat::polished([0.11, 0.12, 0.13]).named("sub_ring"),
+            // Satin, so the key's highlight runs round the thin ring as one soft arc instead of
+            // breaking into speckles (Lead · Design, 2026-12-16).
+            mat::polished([0.11, 0.12, 0.13]).rough(0.3).named("sub_ring"),
         ));
         sc.add(Part::dome(
             &format!("sub{i}_pin"),
@@ -654,9 +680,10 @@ fn sprites() -> Vec<Sprite> {
     let cr = g::C[2];
     let sub = g::SUB_R;
     let rr = g::RT[2];
-    let steel = || mat::polished(metal::STEEL).named("hand_steel");
-    let dark = || mat::polished(metal::BLACK_CHROME).named("hand_dark");
-    let accent = mat::enamel([0.79, 0.45, 0.07]).named("hand_accent");
+    // The real hands are white batons (RESEARCH.md §11.2 item 2): white lacquer over the blade, as
+    // PorscheAnalog's hands, so the body stays white in every light key (polished steel mirrored the
+    // dark studio in the swing keys and left only the lume lit).
+    let lacquer = || mat::enamel([0.86, 0.86, 0.84]).named("hand_lacquer");
     // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
     // (no glow) and lit: the largest size. The cluster places seven by the car's shift and limiter rpm
     // and scales them down on a narrow band (board v2.5b: chaton r = min(7, 0.48 x pitch)).
@@ -728,41 +755,25 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
-            what: "the rev hand (0.60 R, polished steel, accent tip from 0.40 R)",
-            parts: hand(
-                "hand_rpm",
-                0.60 * cr,
-                0.08 * cr,
-                8.0,
-                steel(),
-                Some((0.40 * cr, accent.clone())),
-                false,
-            ),
+            what: "the rev hand (0.60 R, white lacquered baton with a lume insert, as the real car's)",
+            parts: hand("hand_rpm", 0.60 * cr, 0.08 * cr, 8.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (0.74 * cr + 6.0),
-            what: "the speed hand (0.74 R, dark polished stem, lume beyond 0.62 R)",
-            parts: hand(
-                "hand_speed",
-                0.74 * cr,
-                0.12 * cr,
-                7.0,
-                dark(),
-                Some((0.62 * cr, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))),
-                false,
-            ),
+            what: "the speed hand (0.74 R, white lacquered baton with a lume insert, as the real car's)",
+            parts: hand("hand_speed", 0.74 * cr, 0.12 * cr, 7.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_sub",
             size: 2.0 * (0.8 * sub + 6.0),
-            what: "a sub-dial hand (0.8 of the sub-dial radius, lume tip)",
+            what: "a sub-dial hand (0.8 of the sub-dial radius, white lacquer with a lume tip)",
             parts: hand(
                 "hand_sub",
                 0.8 * sub,
                 0.12 * sub,
                 3.5,
-                steel(),
+                lacquer(),
                 Some((0.5 * sub, mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"))),
                 false,
             ),
@@ -770,22 +781,14 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
-            what: "the power hand (0.80 of the right dial's radius)",
-            parts: hand(
-                "hand_power",
-                0.80 * rr,
-                0.10 * rr,
-                5.0,
-                steel(),
-                Some((0.55 * rr, accent.clone())),
-                false,
-            ),
+            what: "the power hand (0.80 of the right dial's radius, white lacquered baton with a lume insert)",
+            parts: hand("hand_power", 0.80 * rr, 0.10 * rr, 5.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_torque",
             size: 2.0 * (0.50 * rr + 6.0),
-            what: "the torque hand (0.50 of the right dial's radius)",
-            parts: hand("hand_torque", 0.50 * rr, 0.08 * rr, 4.0, steel(), None, true),
+            what: "the torque hand (0.50 of the right dial's radius, white lacquered baton with a lume insert)",
+            parts: hand("hand_torque", 0.50 * rr, 0.08 * rr, 4.0, lacquer(), None, true),
         },
     ]
 }
@@ -800,24 +803,58 @@ fn keep(
     what: &str,
     rows: &mut Vec<String>,
 ) -> Result<()> {
+    let mut ims = Vec::with_capacity(out.beauty.len());
+    for path in &out.beauty {
+        let mut im = img::load(path)?.to_channels(4);
+        // Lead · Design's static-highlight rule (2026-12-15): a static part's peak stays under
+        // 0.35 and its glint p95 at or under 0.20. The smoked chaton is a static state (asset
+        // check A10) and rolls off under 0.195. The live parts (hands, train, lit chatons) move
+        // or change state, so they keep their glints. The plate has its own path (`keep_plate`).
+        if file == "shift_chaton_off" {
+            img::cap_highlights(&mut im, 0.1, 0.195);
+        }
+        ims.push(im);
+    }
+    save_keys(ctx, sc, &ims, file, what, rows)
+}
+
+/// The plate's keys: each balanced ([`balance_plate`]), then the sub-dial faces baked from the
+/// rest key with the frost ([`bake_sub_faces`]).
+fn keep_plate(
+    ctx: &Ctx,
+    sc: &Scene,
+    out: &crate::hero::Rendered,
+    frost: &Path,
+    what: &str,
+    rows: &mut Vec<String>,
+) -> Result<()> {
+    let mut ims = Vec::with_capacity(out.beauty.len());
+    for path in &out.beauty {
+        let mut im = img::load(path)?.to_channels(4);
+        balance_plate(&mut im);
+        ims.push(im);
+    }
+    let frost = img::load(frost)?;
+    if let Some(rest) = ims.first().cloned() {
+        let rest_az = crate::hero::rig::SWING[0];
+        let azimuths: Vec<f32> = core::iter::once(rest_az).chain(sc.swing.iter().copied()).collect();
+        for (i, im) in ims.iter_mut().enumerate() {
+            let az = azimuths.get(i).copied().unwrap_or(rest_az);
+            bake_sub_faces(im, &rest, &frost, az - rest_az, az);
+        }
+    }
+    save_keys(ctx, sc, &ims, "plate_cockpit", what, rows)
+}
+
+/// Writes the keys `ims` of `file` and their ledger rows.
+fn save_keys(ctx: &Ctx, sc: &Scene, ims: &[img::Img], file: &str, what: &str, rows: &mut Vec<String>) -> Result<()> {
     let keys: Vec<f32> = core::iter::once(crate::hero::rig::SWING[0])
         .chain(sc.swing.iter().copied())
         .collect();
-    for (i, path) in out.beauty.iter().enumerate() {
-        let mut im = img::load(path)?.to_channels(4);
-        // Lead · Design's static-highlight rule (2026-12-15): a static part's peak stays under
-        // 0.35 and its glint p95 at or under 0.20. The plate keeps a dark body with sparse sharp
-        // streaks (stage 4); the smoked chaton is a static state too (asset check A10) and rolls
-        // off under 0.195. The live parts (hands, train, lit chatons) move or change state, so
-        // they keep their glints.
-        if file == "plate_cockpit" {
-            balance_plate(&mut im);
-        } else if file == "shift_chaton_off" {
-            img::cap_highlights(&mut im, 0.1, 0.195);
-        }
+    for (i, im) in ims.iter().enumerate() {
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
-        let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
+        let bytes = img::save_png(im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
             "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1) {what}; key azimuth {:.0}° | MIT (asset-forge) | {what} |",
             im.w,
@@ -830,10 +867,11 @@ fn keep(
     Ok(())
 }
 
-/// The plate's light balance (straight alpha, sRGB-encoded): exposure [`PLATE_EXPOSURE`], then
-/// every pixel rolls off under [`BODY_CAP`], except the brightest raw glints (from
-/// [`STREAK_FROM`], fully at [`STREAK_TO`]), which roll off under [`STREAK_CAP`] instead. The hue
-/// is kept (the linear RGB is scaled); alpha is untouched.
+/// The plate's light balance (straight alpha, sRGB-encoded, rendered [`PLATE_STOPS`] down):
+/// back to the light at 0 stops, exposure [`PLATE_EXPOSURE`], then every pixel rolls off under
+/// [`BODY_CAP`], except the brightest raw glints (from [`STREAK_FROM`], fully at
+/// [`STREAK_TO`]), which take the soft [`STREAK_KNEE`] instead. The hue is kept (the linear RGB
+/// is scaled); alpha is untouched.
 fn balance_plate(im: &mut img::Img) {
     let c = im.c;
     if c < 3 {
@@ -847,27 +885,128 @@ fn balance_plate(im: &mut img::Img) {
             knee + span * (1.0 - (-(y - knee) / span).exp())
         }
     };
+    let (knee, ceil, scale) = STREAK_KNEE;
+    let streak = |z: f32| {
+        if z <= knee {
+            z
+        } else {
+            let x = z - knee;
+            knee + (ceil - knee) * x / (x + scale)
+        }
+    };
+    let stops = 2f32.powf(-PLATE_STOPS);
     for px in im.data.chunks_exact_mut(c) {
-        let lin = [img::srgb_decode(px[0]), img::srgb_decode(px[1]), img::srgb_decode(px[2])];
-        let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-        if y <= 0.0 {
+        let lin = [
+            img::srgb_decode(px[0]),
+            img::srgb_decode(px[1]),
+            img::srgb_decode(px[2]),
+        ];
+        let y_m = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        if y_m <= 0.0 {
             continue;
         }
+        let y = y_m * stops;
         let z = y * PLATE_EXPOSURE;
         let s = ((y - STREAK_FROM) / (STREAK_TO - STREAK_FROM)).clamp(0.0, 1.0);
         let s = s * s * (3.0 - 2.0 * s);
         let base = roll(z, BODY_CAP);
-        let out = base + (roll(z, STREAK_CAP) - base) * s;
-        let k = out / y;
+        let out = base + (streak(z) - base) * s;
+        let k = out / y_m;
         for (v, l) in px.iter_mut().zip(lin) {
             *v = img::srgb_encode(l * k);
         }
     }
 }
 
+/// Bakes the left dial's three sub-dial faces of `im` from the rest key `rest`, so their clous
+/// and frost are the same in every key: inside [`FACE_R`] (a 1 px feathered edge) each pixel is
+/// the rest key's brought to [`FACE_MEAN`], times the frost (the face's own window of the neutral grain `frost`,
+/// [`FROST_WINDOWS`] at [`FROST_SCALE`], [`FROST`] per standard deviation), times a sheen of [`SHEEN`] across the face towards
+/// the key at screen azimuth `az` that has moved `moved` degrees from the rest key (none at
+/// rest). The result rolls off under [`BODY_CAP`]: a face is static.
+fn bake_sub_faces(im: &mut img::Img, rest: &img::Img, frost: &img::Img, moved: f32, az: f32) {
+    if im.c < 3 || rest.w != im.w || rest.h != im.h || frost.w == 0 || frost.h == 0 {
+        return;
+    }
+    let [ex, ey, _, _] = frame::COCKPIT.envelope;
+    let (a0, a1) = ((az - moved).to_radians(), az.to_radians());
+    let dir = [a1.cos() - a0.cos(), a1.sin() - a0.sin()];
+    let roll = |y: f32| {
+        let (knee, cap) = BODY_CAP;
+        if y <= knee {
+            y
+        } else {
+            let span = cap - knee;
+            knee + span * (1.0 - (-(y - knee) / span).exp())
+        }
+    };
+    // One 4K px of frost: the mean of its FROST_SCALE x FROST_SCALE master px, each first held
+    // within FROST_CLAMP standard deviations of the neutral mean, so a pale blob of the SDXL macro
+    // that survived the evening cannot make a fleck (Asset check, 2026-12-16), and the 8:1 step
+    // does not alias.
+    let n = FROST_SCALE as usize;
+    let (lo, hi) = (0.5 - FROST_CLAMP * GRAIN_SPREAD, 0.5 + FROST_CLAMP * GRAIN_SPREAD);
+    let grain = |win: [f32; 2], dx: f32, dy: f32| {
+        let u = win[0] * frost.w as f32 + (dx - 0.5) * FROST_SCALE;
+        let v = win[1] * frost.h as f32 + (dy - 0.5) * FROST_SCALE;
+        let (x0, y0) = (u.max(0.0) as usize, v.max(0.0) as usize);
+        let mut sum = 0.0;
+        for y in y0..y0 + n {
+            for x in x0..x0 + n {
+                sum += frost.get(x.min(frost.w - 1), y.min(frost.h - 1), 0).clamp(lo, hi);
+            }
+        }
+        sum / (n * n) as f32
+    };
+    for (s, win) in g::SUBS.iter().zip(FROST_WINDOWS) {
+        let (cx, cy) = (s[0] - ex, s[1] - ey);
+        let x0 = (cx - FACE_R - 1.0).floor().max(0.0) as usize;
+        let y0 = (cy - FACE_R - 1.0).floor().max(0.0) as usize;
+        let x1 = ((cx + FACE_R + 1.0).ceil() as usize).min(im.w);
+        let y1 = ((cy + FACE_R + 1.0).ceil() as usize).min(im.h);
+        // The face's mean in the rest key, inside the feather, and the gain to FACE_MEAN.
+        let (mut sum, mut count) = (0.0f32, 0u32);
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - cy);
+                if dx * dx + dy * dy <= (FACE_R - 1.0) * (FACE_R - 1.0) {
+                    let lin = [0, 1, 2].map(|ch| img::srgb_decode(rest.get(px, py, ch)));
+                    sum += 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+                    count += 1;
+                }
+            }
+        }
+        let mean = if count > 0 { sum / count as f32 } else { 0.0 };
+        let gain = if mean > 1e-5 {
+            (FACE_MEAN / mean).clamp(0.5, 2.5)
+        } else {
+            1.0
+        };
+        for py in y0..y1 {
+            for px in x0..x1 {
+                let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - cy);
+                let cover = (FACE_R - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+                if cover <= 0.0 {
+                    continue;
+                }
+                let lin = [0, 1, 2].map(|ch| img::srgb_decode(rest.get(px, py, ch)));
+                let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+                let f = (1.0 + FROST * (grain(win, dx, dy) - 0.5) / GRAIN_SPREAD).clamp(0.3, 1.7);
+                let sheen = 1.0 + SHEEN * (dx * dir[0] + dy * dir[1]) / FACE_R;
+                let want = y * gain * f * sheen.max(0.0);
+                let k = if y > 0.0 { roll(want) / y } else { 0.0 };
+                for (ch, l) in lin.iter().enumerate() {
+                    let old = img::srgb_decode(im.get(px, py, ch));
+                    im.set(px, py, ch, img::srgb_encode(old + (l * k - old) * cover));
+                }
+            }
+        }
+    }
+}
+
 /// A neutral copy of the SDXL grain in `dir` ([`img::neutral_luma`]): luminance only, its mean
-/// at mid grey and one standard deviation at [`GRAIN_SPREAD`], so the faces' brightness comes
-/// from [`SUB_TINT`] and not from how dark SDXL drew the surface. Named by a fingerprint of the
+/// at mid grey and one standard deviation at [`GRAIN_SPREAD`], so the frost only modulates the
+/// clous and never sets how bright the faces are. Named by a fingerprint of the
 /// source and of these settings, so the plate re-renders when either changes.
 fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
@@ -886,34 +1025,34 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// Builds the sub-dial grain (ComfyUI), the movement plate and the sprites (Blender), and writes
+/// Builds the sub-dial frost (ComfyUI), the movement plate and the sprites (Blender), and writes
 /// the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("bugatti_tourbillon")?;
     let mut rows = Vec::new();
-    // 1. ComfyUI: the sub-dial grain, made neutral so the faces' brightness is the material's.
-    println!("  comfyui sub-dial grain ({GRAIN_SIZE} px, seed {})", SUB_GRAIN.seed);
+    // 1. ComfyUI: the sub-dial frost, made neutral so it only modulates the clous.
+    println!("  comfyui sub-dial frost ({GRAIN_SIZE} px, seed {})", SUB_GRAIN.seed);
     let sdxl = texture::make_texture(&ctx.paths, &SUB_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
     let grain = neutral_grain(&sdxl, &scratch.join("textures"))?;
     rows.push(format!(
-        "| (no runtime file: rendered into the plate's sub-dial faces) | seamless sub-dial texture | {s}x{s} | master | comfyui:bugatti_tourbillon::SUB_GRAIN (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed}, made neutral (`{neutral}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and fine relief of the left dial's three sub-dial faces (one repeat per {GRAIN_TILE} px). Master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\comfyui\\{name}.png` |",
+        "| (no runtime file: baked into the plate's sub-dial faces) | seamless sub-dial frost | {s}x{s} | master | comfyui:bugatti_tourbillon::SUB_GRAIN (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed}, made neutral over {GRAIN_WINDOW} px (`{neutral}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | a fine frost under the clous de Paris of the left dial's three sub-dial faces (each its own untiled window, centred at {FROST_WINDOWS:?} of the master, {FROST_SCALE} master px per 4K px, {FROST} per standard deviation), the same in every key. Master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\comfyui\\{name}.png` |",
         s = GRAIN_SIZE,
         seed = SUB_GRAIN.seed,
         neutral = grain.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
         name = SUB_GRAIN.name,
     ));
     // 2. Blender: the plate and the sprites.
-    let plate = plate_scene(&grain);
+    let plate = plate_scene();
     println!("  blender movement plate (cockpit, {} parts)", plate.parts.len());
     let out = plate.render(&ctx.paths, &scratch.join("plate_cockpit"))?;
-    keep(
+    keep_plate(
         ctx,
         &plate,
         &out,
-        "plate_cockpit",
-        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, titanium X bridges, ruby bearings, logo recess, window, frosted sub-dials (ComfyUI grain); dark body with sparse streaks",
+        &grain,
+        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, titanium X bridges, ruby bearings, logo recess, window, clous sub-dials with a ComfyUI frost, baked constant across keys; dark body with soft-kneed streaks",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -988,8 +1127,76 @@ mod tests {
     }
 
     #[test]
+    fn the_sub_faces_are_the_rest_keys_in_every_key() {
+        let [_, _, ew, eh] = frame::COCKPIT.envelope;
+        let (w, h) = (ew as usize, eh as usize);
+        let flat = |v: f32| img::Img {
+            w,
+            h,
+            c: 4,
+            data: [v, v, v, 1.0].repeat(w * h),
+        };
+        let mut rest = flat(0.2);
+        let mut swing = flat(0.6);
+        let frost = img::Img {
+            w: 4,
+            h: 4,
+            c: 4,
+            data: [0.5, 0.5, 0.5, 1.0].repeat(16),
+        };
+        let [ex, ey, _, _] = frame::COCKPIT.envelope;
+        // The lower face rendered darker in the rest key: every face still ends at FACE_MEAN.
+        let low = g::SUBS[2];
+        let (lx, ly) = ((low[0] - ex) as usize, (low[1] - ey) as usize);
+        let r = g::SUB_R as usize;
+        for y in ly - r..ly + r {
+            for x in lx - r..lx + r {
+                for ch in 0..3 {
+                    rest.set(x, y, ch, 0.15);
+                }
+            }
+        }
+        bake_sub_faces(&mut swing, &rest, &frost, 0.0, -135.0);
+        let s = g::SUBS[0];
+        let (cx, cy) = ((s[0] - ex) as usize, (s[1] - ey) as usize);
+        // The face's centre is the rest key's at FACE_MEAN; outside the face (on its outer side,
+        // away from the neighbouring sub-dial) the swing key is untouched.
+        assert!((img::srgb_decode(swing.get(cx, cy, 0)) - FACE_MEAN).abs() < 1e-4);
+        assert!((img::srgb_decode(swing.get(lx, ly, 0)) - FACE_MEAN).abs() < 1e-4);
+        assert!((swing.get(cx - g::SUB_R as usize - 3, cy, 0) - 0.6).abs() < 1e-6);
+        // A swing key adds a sheen: one side of the face brighter than the other.
+        let mut moved = flat(0.6);
+        bake_sub_faces(&mut moved, &rest, &frost, 25.0, -110.0);
+        let r = (FACE_R * 0.8) as usize;
+        assert!((moved.get(cx + r, cy, 0) - moved.get(cx - r, cy, 0)).abs() > 1e-3);
+    }
+
+    #[test]
+    fn the_streak_knee_keeps_the_static_rule() {
+        let px = |y_m: f32| {
+            let v = img::srgb_encode(y_m);
+            let mut im = img::Img {
+                w: 1,
+                h: 1,
+                c: 4,
+                data: vec![v, v, v, 1.0],
+            };
+            balance_plate(&mut im);
+            img::srgb_decode(im.get(0, 0, 0))
+        };
+        // The body (0 stops: 0.16 -> 0.08 at exposure 0.5) and a body highlight under the cap.
+        let stops = 2f32.powf(PLATE_STOPS);
+        assert!((px(0.16 * stops) - 0.08).abs() < 1e-3);
+        assert!(px(0.7 * stops) < 0.2);
+        // Streaks: rising but soft, never over 0.355, and a mid streak well under the tips.
+        let (a, b, c) = (px(2.0 * stops), px(6.0 * stops), px(1.0));
+        assert!(a < b && b < c && c < 0.355, "{a} {b} {c}");
+        assert!(a < 0.30);
+    }
+
+    #[test]
     fn the_scene_and_sprites_are_complete() {
-        let sc = plate_scene(Path::new("grain.png"));
+        let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
         assert_eq!(sp.len(), 11);

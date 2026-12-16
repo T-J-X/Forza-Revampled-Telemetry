@@ -1,0 +1,51 @@
+# HANDOVER: Dash · BugattiTourbillon (catalog row 25)
+
+Build #25 · Hypercar · target `recreation` · Classic Analog family · cockpit view only. Thread "Build BugattiTourbillon dash" (orch-hypercar brief #25), branch `claude/admiring-cray-fd889f`, draft PR #135. The six-lead review panel is orch-hypercar's to run (brief #25: "Never start the six-lead panel"); this handover is the draft it reviews.
+
+## Frozen expectations (fh6-visual-review step 1)
+
+Written on 2026-12-16 at 10:47 UTC, before this round's renders (board v2.7, plate v3, preview-export of that head) were opened. Later answers never edit this section; a changed tolerance is logged under it with its reason.
+
+### Rank order
+1. The shift rubies (seven in gold chatons on the rev ring's chapter, from the car's shift rpm to its limiter), and the gear: a small white letter at the left of the window (cap 15, the real car's size, TJX's 1:1 rule).
+2. The speed: the window's three digits (cap 37, leading zeros dimmed), and the long speed hand on the outer MPH scale.
+3. The rev hand on the inner rev ring, with the red inlay from shift to limiter.
+4. The secondary visual: the right power pair, the left clover (tyre temperatures, boost, fuel), the gear train behind the face.
+5. The housing, bezels, plate, engravings and labels.
+
+Known departure from the family's gear-first rule, frozen here so it is not discovered later: the gear is smaller than the family's ≥ 40 px (V8) because the real window's gear letter is small and TJX asked for 1:1 on 2026-12-16 ("dont drift from the real one needs 1:1"). The rubies carry the shift.
+
+### Feature inventory of the real display, with tolerances (RESEARCH.md §1.1 and §11.2, references 02, 11 and 12)
+| # | Feature | Reference value | Tolerance |
+|---|---|---|---|
+| F1 | Number and layout of dials | three: large centre, a satellite each side about two thirds of its radius, set lower | count exact; satellite radius 0.60 to 0.72 of the centre's; satellites' centres below the centre dial's |
+| F2 | Centre hands | two concentric white batons with lume and a short tail on a polished hub; speed hand longer, reaching the speed numerals; rev hand to the inner ring; speed hand's boss on top | both white (no coloured tip); speed tip beyond the rev ring; order as reference 02 |
+| F3 | Speed scale (MPH plate, ref 12) | 0 to 360 mph, numerals every 30 (13), ticks every 10, upright, about 262° from about −131° | numerals 13 exact, ticks 37 exact; sweep 262° ± 4°; start −131° ± 3° |
+| F4 | Speed unit on the dial | printed small beside the 0 | between 0 and the first numeral, smaller than the numerals |
+| F5 | Rev scale | inner ring, numerals 1 to 10, 270° from −135°, `TOURS MINUTE X1000` | 270° ± 3°; label present; the scale's top follows the car (CATALOG "Rev scales follow the car"), so 10 for the board car |
+| F6 | Red zone | a short red arc on the rev ring's edge near the top of the scale, red `10`; no red on the speed scale | red only on the rev ring; the arc follows the car's shift rpm to limiter (RL15, a logged departure) |
+| F7 | Window | dark D-shaped lens at 6 o'clock under the rev ring: gear letter small at the left, speed large and centred with leading zeros, unit small below | position and order exact; speed digits white; leading zeros dimmer than lit digits |
+| F8 | Centre skeleton | four-arm X bridge, polished centre block, wheels with ruby jewels between the arms, EB cut-out at 9 o'clock | X bridge and four jewels present; the logo zone at 9 o'clock |
+| F9 | Left satellite | three small dials in a clover inside one bezel: two-hand temperature dial (50/90/130, mirrored), charge, fuel (0 to 1, red low end) | three sub-dials, four hands; mapped to tyre temps, boost and fuel (logged departure) |
+| F10 | Right satellite | two hands on one centre: V16 power 0 to 1000 outer, EV 0 to 10 ×100 inner | two hands, two scales; mapped to power and torque (logged departure) |
+| F11 | Case | one sculpted aluminium housing, polished edges, brushed flats; two triangular openings above the satellites, two below the centre dial; a polished bezel per dial; sapphire crystal | openings present (4); one housing; no extra backing panel |
+| F12 | Colours | black faces, charcoal chapter ring, darker rev ring, white numerals and hands, red only hot and low, pink-red rubies, silver aluminium | `probe` hue for numerals neutral (white, saturation under 0.10); red only in F6 and F9 low ends; rubies pink-red |
+| F13 | Typeface | DIN-like condensed grotesque, upright; window digits tall and rounded | follows `input.fonts.display` / the family's `dial` face |
+| F14 | Shift lights | none on the real car | the seven rubies are a logged departure (RESEARCH.md §11.v, the golden rule) |
+
+### Key frames
+- Sequence (`fh6_clusters::review::sequence_frame`): idle 0-9 (start-up settle), pull in 3rd 10-29, data at the limiter from frame 29 or 30, strobe 30-41 (only the rubies strobe; the inlay stays steady), upshift to 4th 42-44 (the rubies go dark below the shift's hysteresis on frame 42 or 43; the rev hand drops), pull in 4th 45-59.
+- States: `01_idle` all rubies smoked, inlay at rest level; `02_mid_cruise` rest or build-up per its rpm; `03_redline_strobe` limiter; `04_drift_braking` with the light key swung by lateral G.
+- Blur levels: the tokens' blur gate (960x540, sigma 1.5) and `glance`'s squint view; the blind read at the tool's size.
+
+### TJX's rejection patterns, to check against named crops
+- (a) Looks nothing like the real car's display; drifts from the real one (TJX 2026-12-16: "dont drift from the real one needs 1:1 we do mph"); a km/h scale converted to mph instead of the real MPH plate.
+- (b) Faint textures on vector shapes; materials that show only at 2x.
+- (c) One slab with blobs stuck on, or a backing panel the real display does not have.
+- (d) Flat modern widgets instead of the "2027 future" bar.
+- (e) Glass: not applicable as a glass dash; the crystal must not tint or frost the face.
+- (f) The rev limiter stuck on as dots instead of built into the form (TJX 2026-12-09 on AmgOneF1: "it should be built into the aesthetic instead of just dots").
+- (g) A recreation that copies the house style over the real look (TJX on AmgOneF1, 2026-11-29: "nothing like the real life version").
+
+### Tolerance changes logged after freezing
+None yet.
