@@ -30,22 +30,22 @@ Confirm each Cited point of [RESEARCH.md](RESEARCH.md); get one clear Out Run sc
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; `chrome_matcap`, `chrome_fresnel`, `assets/scifi/` masks, `common/`, the hero library) and write it into `RESEARCH.md`. Send the five `LIBRARY GAP` lines (slot-mask tile, P22 grain, halation kernel, faceplate swatch, ABS dash-hood swatch) to the pre-build thread through the coordinator.
 - Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
-- Done: no
+- Done: yes (RESEARCH.md `KPR1` to `KPR5` and the five `LIBRARY GAP` lines)
 
 ### 4. Step 2: Penpot board
 On page `07 · SynthwaveOutrun`, decide RESEARCH §9: the CRT dialect, the sun's colour role against the family's magenta rule, a 4 px scanline pitch (6 px the alternative), the mask strength, black outside lit content, rectangular content with curvature only in the reflection, the κ clamp, the ridge sampled every 5 m. Draw 4 states per view (1400 × 520 cockpit and 1700 × 400 hood letterboxes) as separate pieces, with the sunrise, beam overdrive, raster repaint and boot in the motion notes; check both envelopes and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\synthwave_outrun\boards\`.
 - Done when: the page has 4 states per view and the motion notes, the IDs are in `README.md`, and the exports are on D:.
-- Done: no
+- Done: yes (board R3 passed 2026-12-09, spec 490420ef; exports in `D:\FH6\dashes\synthwave_outrun\boards\r3\`)
 
 ### 5. Step 3: ComfyUI
 The P22 phosphor screen grain (a 3 to 5% modulation of lit areas) and the ABS dash-plastic grain, raw-material prompts only, vetted at 1:1 (`KPR8`, `KPR9`).
 - Done when: each has an `ASSETS.md` row, is visible in the render, and its master is in `D:\FH6\dashes\synthwave_outrun\masters\`.
-- Done: no
+- Done: no: no P22 grain or ABS grain plate was made; the CRT reads at 1:1 from the computed mask, the analytic scanlines and the Blender recess, and the handover reports it as a departure
 
 ### 6. Step 4: Blender and computed parts
 The CRT faceplate swatch and the ABS dash-hood swatch in Blender; the slot-mask tile and the halation kernel computed in asset-forge.
 - Done when: the runtime files are in `assets/clusters/synthwave_outrun/` with `ASSETS.md` rows and the masters are on D:.
-- Done: no
+- Done: yes (orch-retro, 2026-12-16: `crt_bezel_l160.png`, `crt_bezel_l110.png`, `crt_glass.png` from Blender and `crt_mask.png` computed, in `assets/clusters/synthwave_outrun/` with `ASSETS.md`; masters in `D:\FH6\dashes\synthwave_outrun\`)
 
 ### 7. Step 5: first build and direction check
 Replace the scaffold with a first build: the tube bezel and faceplate at full strength, the sun, grid, gear and speed live with analytic scanlines; render `02_mid_cruise` in the cockpit composite; run the direction check against the Out Run and Electro Multivision photos with the Retro rule; post `DIRECTION CHECK SynthwaveOutrun`.
@@ -53,7 +53,7 @@ Replace the scaffold with a first build: the tube bezel and faceplate at full st
 - Done: no
 
 ### 8. Step 6: build
-Finish the `Cluster`: 14 slats lit at idle + (shift − idle) × k ÷ 14 with 75 rpm release hysteresis, one slat at 20% luminance or less at idle, the crown strip, the steady horizon heat with beam overdrive, the chrome speed with a horizon cut, the grid scrolled by distance and bent by κ (clamped), the ridge from the car's own elevation, the boot, the attract mode or standby raster when parked, the hood view, the six `config.extra` keys. Unit tests: the values in [AGENTS.md](AGENTS.md), "Done means".
+Finish the `Cluster`: 14 slats lit at idle + (shift − idle) × k ÷ 14 with the tokens' 120 rpm release hysteresis (the rev-limiter law; the brief said 75), one slat at 20% luminance or less at idle, the crown strip, the steady horizon heat with beam overdrive, the chrome speed with a horizon cut, the grid scrolled by distance and bent by κ (clamped), the ridge from the car's own elevation, the boot, the attract mode or standby raster when parked, the hood view, the six `config.extra` keys. Unit tests: the values in [AGENTS.md](AGENTS.md), "Done means".
 - Done when: `mod.rs` holds no `Scaffold::new` and `cargo test -p fh6-clusters synthwave_outrun` passes.
 - Done: no
 
