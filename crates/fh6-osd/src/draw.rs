@@ -151,8 +151,9 @@ pub struct DrawInput<'a> {
     pub live_name: &'static str,
     /// Where the live data comes from.
     pub status: LiveStatus,
-    /// Carousel cells, in order −2..=+2 around the selected cluster (may be empty).
-    pub thumbs: &'a [Option<Thumb<'a>>; 5],
+    /// The Cluster card's live thumbnails, in order −1, 0, +1 around the selected cluster (empty
+    /// unless the Cluster row has focus).
+    pub thumbs: &'a [Option<Thumb<'a>>; 3],
     /// The studio environment the glass mirrors (the Liquid Glass cluster's,
     /// [`liquid_glass::load_studio`]); `None` mirrors the kit's analytic studio.
     pub env: Option<ImageId>,
@@ -185,21 +186,23 @@ pub struct RowGeom {
 }
 
 /// A row's height; a focused row with a help line grows so the 34 px help, descenders
-/// included, stays 36 px inside the focus rim (under the level face, off the rounded edge).
-fn row_height(kind: RowKind, help_shown: bool) -> f32 {
-    match (kind, help_shown) {
-        (RowKind::Slider(_), false) => 196.0,
-        (RowKind::Slider(_), true) => 292.0,
-        (RowKind::Carousel, _) => 332.0,
-        (RowKind::Info, false) => 148.0,
-        (_, false) => 140.0,
-        (_, true) => 204.0,
+/// included, stays 36 px inside the focus rim (under the level face, off the rounded edge). The
+/// focused Cluster row is its card; unfocused it is a one-line row.
+fn row_height(kind: RowKind, focused: bool, help_shown: bool) -> f32 {
+    match (kind, focused, help_shown) {
+        (RowKind::Carousel, true, _) => CARD_H,
+        (RowKind::Slider(_), _, false) => 196.0,
+        (RowKind::Slider(_), _, true) => 292.0,
+        (RowKind::Info, _, false) => 148.0,
+        (_, _, false) => 140.0,
+        (_, _, true) => 204.0,
     }
 }
 
-/// Where a row's content sits below its top: the label's cap middle, the slider track or the
-/// carousel's centre, and the help line. Each kind's content is centred in its row, so on the
-/// focused platter it sits as far from the top rim as from the bottom one.
+/// Where a row's content sits below its top: the label's cap middle, the slider track, and the
+/// help line. Each kind's content is centred in its row, so on the focused platter it sits as
+/// far from the top rim as from the bottom one. The Cluster card places its own parts
+/// ([`cluster_card`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RowPlace {
     label: f32,
@@ -207,14 +210,14 @@ struct RowPlace {
     help: f32,
 }
 
-fn row_place(kind: RowKind, help_shown: bool) -> RowPlace {
-    let (label, track, help) = match (kind, help_shown) {
-        (RowKind::Slider(_), false) => (64.0, 140.0, 0.0),
-        (RowKind::Slider(_), true) => (66.0, 144.0, 228.0),
-        (RowKind::Carousel, _) => (56.0, 206.0, 0.0),
-        (RowKind::Info, false) => (74.0, 0.0, 0.0),
-        (_, false) => (70.0, 0.0, 0.0),
-        (_, true) => (66.0, 0.0, 136.0),
+fn row_place(kind: RowKind, focused: bool, help_shown: bool) -> RowPlace {
+    let (label, track, help) = match (kind, focused, help_shown) {
+        (RowKind::Carousel, true, _) => (CARD_HEAD_Y, 0.0, 0.0),
+        (RowKind::Slider(_), _, false) => (64.0, 140.0, 0.0),
+        (RowKind::Slider(_), _, true) => (66.0, 144.0, 228.0),
+        (RowKind::Info, _, false) => (74.0, 0.0, 0.0),
+        (_, _, false) => (70.0, 0.0, 0.0),
+        (_, _, true) => (66.0, 0.0, 136.0),
     };
     RowPlace { label, track, help }
 }
@@ -235,7 +238,7 @@ pub fn geometry(rows: &RowList, fit: &dyn CockpitFit, edit: &EditState, focus: u
         let gap = if focused { FOCUS_GAP } else { 0.0 };
         y += gap;
         let help_shown = focused && model::help(*row, edit).is_some();
-        let h = row_height(model::kind(*row, fit), help_shown);
+        let h = row_height(model::kind(*row, fit), focused, help_shown);
         out[i] = RowGeom {
             top: y,
             h,
@@ -345,8 +348,13 @@ struct Ink {
     /// never so grey that the field reads as a slate or navy box.
     field: Color,
     text: FontId,
+    /// The text family at [`STRONG_WEIGHT`] (the Cluster card's centre name), or the text face.
+    strong: FontId,
     display: FontId,
 }
+
+/// The weight of the Cluster card's centre name (Titillium Web SemiBold, as on the board).
+const STRONG_WEIGHT: u16 = 600;
 
 impl Ink {
     fn ink(&self) -> Color {
@@ -561,12 +569,21 @@ pub fn live_layout(base: &Layout, anim: &OsdAnim, frame: Frame) -> Layout {
 pub fn ui(p: &mut Painter<'_>, inp: &DrawInput<'_>) {
     let pal = *p.palette();
     let (acc, acc_text) = osd_accent(&pal, inp.fallback_accent);
+    let text = p.fonts().role(FontRole::Text);
+    let strong = {
+        let fonts = p.fonts();
+        fonts
+            .desc(text)
+            .and_then(|d| fonts.find(&d.family, STRONG_WEIGHT, false))
+            .unwrap_or(text)
+    };
     let ink = Ink {
         pal,
         acc,
         acc_text,
         field: field_colour(acc),
-        text: p.fonts().role(FontRole::Text),
+        text,
+        strong,
         display: p.fonts().role(FontRole::Display),
     };
     let open = inp.anim.open.progress();
@@ -1228,7 +1245,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
     let kind = model::kind(row, inp.fit);
     let help = if focused { model::help(row, &inp.ctl.edit) } else { None };
-    let place = row_place(kind, help.is_some());
+    let place = row_place(kind, focused, help.is_some());
     let ly = top + place.label;
     // Focus reads by size as well as by the platter: the focused label and value are a step up.
     let (label_cap, value_cap) = if focused {
@@ -1237,7 +1254,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
         (LABEL_CAP, VALUE_CAP)
     };
     let label_paint = if focused { ink.ink() } else { ink.label() };
-    let label = p.text(
+    p.text(
         vec2(TX, ly),
         model::label(row, inp.fit),
         &ink.style(ink.text, label_cap, label_paint, Align::Left),
@@ -1338,8 +1355,11 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             p.fill(&Shape::circle(knob, 18.0), knob_paint);
             p.text(vec2(pill.min.x - 24.0, ly), value.as_str(), &vstyle);
         }
+        // Focused, the Cluster row is its card: the count, three live thumbnails and their names.
+        RowKind::Carousel if focused => cluster_card(p, inp, ink, top, ly),
         RowKind::Choice | RowKind::Carousel => {
             // Both chevrons always show (left and right adjust this row); accent when focused.
+            // Unfocused, the Cluster row reads like a choice: "Liquid Glass · 1 of 1".
             let r = p.text(vec2(VX, ly), value.as_str(), &vstyle);
             let chev = if focused { ink.accent() } else { ink.quiet() };
             chevron(p, vec2(chevron_tip, ly), 1.0, chev);
@@ -1364,9 +1384,8 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             }
         }
     }
-    if kind == RowKind::Carousel {
-        carousel(p, inp, ink, top + place.track, vec2(label.max.x + 28.0, ly), focused);
-    } else if let Some(help) = help {
+    // The Cluster card has no help line: its count and names say what left and right do.
+    if let Some(help) = help.filter(|_| kind != RowKind::Carousel) {
         // On the lit platter secondary ink drops under 4.5:1: help is in full ink.
         p.text(
             vec2(TX, top + place.help),
@@ -1417,61 +1436,194 @@ fn chevron(p: &mut Painter<'_>, tip: Vec2, dir: f32, paint: Color) {
     p.fill(&Shape::Polygon { points: &pts }, paint);
 }
 
-/// Live thumbnails of the neighbouring clusters (−2..=+2) round `cy`, the selected one larger,
-/// 52 px inside the platter's outline at both ends; the "n / 48" counter follows the row's
-/// label (`counter_at`: its left end and cap middle).
-fn carousel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cy: f32, counter_at: Vec2, focused: bool) {
-    const BIG: Vec2 = vec2(330.0, 176.0);
-    const SMALL: Vec2 = vec2(178.0, 104.0);
-    const GAP: f32 = 16.0;
-    // Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the
-    // speed and the shapes.
-    const THUMB_MIN_TEXT_PX: f32 = 12.0;
-    let mid = (CX0 + CX1) * 0.5;
-    let offsets = [
-        -(BIG.x * 0.5 + GAP + SMALL.x * 1.5 + GAP),
-        -(BIG.x * 0.5 + GAP + SMALL.x * 0.5),
-        0.0,
-        BIG.x * 0.5 + GAP + SMALL.x * 0.5,
-        BIG.x * 0.5 + GAP + SMALL.x * 1.5 + GAP,
-    ];
-    for (i, cell) in inp.thumbs.iter().enumerate() {
-        let size = if i == 2 { BIG } else { SMALL };
-        let centre = vec2(mid + offsets[i], cy);
-        let rect = Rect::from_center_size(centre, size);
-        p.fill(&Shape::round_rect(rect, 18.0), Color::BLACK.with_alpha(0.62));
-        if let Some(t) = cell {
-            p.save();
-            p.clip(rect, 18.0);
-            let world = p.current_transform();
-            let s = world.scale_factor() * size.x / ENVELOPE_W;
-            let c = world.apply(centre + vec2(0.0, size.y * 0.06));
-            // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
-            p.set_backdrops(false);
-            p.set_min_text_px(THUMB_MIN_TEXT_PX * world.scale_factor());
-            p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
-            let layout = Layout::centered(c, s, inp.frame.size);
-            t.cluster.draw(p, &layout);
-            p.restore();
-        }
-        // The selected thumbnail's size marks it, focused or not: the platter is the focus, so
-        // no second ring.
-        p.stroke(&Shape::round_rect(rect, 18.0), ink.hair(), Stroke::rim_px(1.0));
+// ----- the Cluster card (orch-osd board OSD+2 round 3) ---------------------------------------
+//
+// Every place is below the focused row's top, which is the platter's top edge.
+
+/// The focused Cluster row's height: its card, the platter's padding included.
+const CARD_H: f32 = 638.0;
+/// The card's header, the label left and the count right: their cap middle.
+const CARD_HEAD_Y: f32 = 66.0;
+/// The count's right edge: the column of the other rows' chevron tips, 52 px inside the
+/// platter's outline.
+const COUNT_RIGHT: f32 = CX1 - 28.0;
+/// The centre card (the selected dash): size and centre.
+const CENTRE_W: f32 = 600.0;
+const CENTRE_H: f32 = 256.0;
+const CENTRE_Y: f32 = 338.0;
+/// The side cards (the previous and next shipped dash): size, the gap to the centre card, and how
+/// far their centres sit above the centre card's.
+const SIDE_W: f32 = 300.0;
+const SIDE_H: f32 = 126.0;
+const SIDE_GAP: f32 = 24.0;
+const SIDE_RISE: f32 = 30.0;
+
+/// How a card of the Cluster card is drawn: corner radius, its face (black's alpha), and its rim,
+/// `rim_px` device pixels wide, in muted ink (`bright_rim`, the centre card) or hairline ink.
+#[derive(Debug, Clone, Copy)]
+struct CardLook {
+    radius: f32,
+    face: f32,
+    rim_px: f32,
+    bright_rim: bool,
+}
+
+/// The centre card: an opaque face and a 3 px muted rim that marks the selected dash.
+const CENTRE_LOOK: CardLook = CardLook {
+    radius: 20.0,
+    face: 1.0,
+    rim_px: 3.0,
+    bright_rim: true,
+};
+/// A side card: a 62% face and a 2 px hairline rim.
+const SIDE_LOOK: CardLook = CardLook {
+    radius: 16.0,
+    face: 0.62,
+    rim_px: 2.0,
+    bright_rim: false,
+};
+/// How far a side card's centre sits from the column's middle.
+const SIDE_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP + SIDE_W * 0.5;
+/// A neighbour from another category: its category's name over its card (cap middle), and a
+/// divider between it and the centre card, halfway across the gap, from `DIVIDER_TOP` to
+/// `DIVIDER_BOTTOM`, `DIVIDER_W` wide.
+const CROSSING_LABEL_Y: f32 = 196.0;
+const DIVIDER_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP * 0.5;
+const DIVIDER_TOP: f32 = 171.0;
+const DIVIDER_BOTTOM: f32 = 508.0;
+const DIVIDER_W: f32 = 2.0;
+/// A side card's name: cap (the ten-foot floor; it never shrinks), the first line's cap middle,
+/// the second line's spacing, and the widest one line may be (the card plus 12 px each side).
+const SIDE_NAME_CAP: f32 = 34.0;
+const SIDE_NAME_Y: f32 = 411.0;
+const SIDE_NAME_LEAD: f32 = 50.0;
+const SIDE_NAME_W: f32 = SIDE_W + 24.0;
+/// The centre name: cap middle, its cap, and the least it steps down to (1 px at a time) to keep
+/// within the centre card's width.
+const CENTRE_NAME_Y: f32 = 523.0;
+const CENTRE_NAME_CAP: f32 = 46.0;
+const CENTRE_NAME_MIN_CAP: f32 = 40.0;
+/// Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the speed
+/// and the shapes.
+const THUMB_MIN_TEXT_PX: f32 = 12.0;
+
+/// The largest cap from `start` down to `floor`, in 1 px steps, at which `width(cap)` is within
+/// `max_w`; `floor` when none is.
+fn fit_cap(start: f32, floor: f32, max_w: f32, mut width: impl FnMut(f32) -> f32) -> f32 {
+    let mut cap = start;
+    while cap > floor && width(cap) > max_w {
+        cap = (cap - 1.0).max(floor);
     }
+    cap
+}
+
+/// A side card's name: one line when it is within `max_w`, else two lines split at the space
+/// that keeps the longer line shortest. Never cut short: a name with no space stays one line.
+fn split_name(name: &str, max_w: f32, width: impl Fn(&str) -> f32) -> (&str, Option<&str>) {
+    if width(name) <= max_w {
+        return (name, None);
+    }
+    let mut best: Option<(f32, usize)> = None;
+    for (i, _) in name.match_indices(' ') {
+        let longer = width(&name[..i]).max(width(&name[i + 1..]));
+        if best.is_none_or(|(w, _)| longer < w) {
+            best = Some((longer, i));
+        }
+    }
+    match best {
+        Some((_, i)) => (&name[..i], Some(&name[i + 1..])),
+        None => (name, None),
+    }
+}
+
+/// The focused Cluster row's card: the count right of the label ("2 of 3", the dash's place
+/// among its category's shipped dashes), the selected dash's live thumbnail with its name under
+/// it, and the previous and next shipped dash at either side, smaller and a little higher, each
+/// named under its card. A neighbour from another category carries that category's name over its
+/// card and a divider between it and the centre card. `ly` is the header's cap middle.
+fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, ly: f32) {
     let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
-    // Out of the shipped dashes the carousel offers; a saved dash that has not shipped has no place.
-    let (place, shipped) = model::carousel_place(theme);
-    let mut l = Line::new();
-    let _ = match place {
-        Some(i) => write!(l, "{i} / {shipped}"),
-        None => write!(l, "\u{2013} / {shipped}"),
-    };
-    let paint = if focused { ink.ink() } else { ink.muted() };
+    let category = model::theme_category(theme);
+    let mut count = Line::new();
+    model::write_place(theme, &mut count);
     p.text(
-        counter_at,
-        l.as_str(),
-        &ink.style(ink.text, HELP_CAP, paint, Align::Left),
+        vec2(COUNT_RIGHT, ly),
+        count.as_str(),
+        &ink.style(ink.text, FOCUS_CAP, ink.ink(), Align::Right),
     );
+
+    let mid = (CX0 + CX1) * 0.5;
+    let side_y = top + CENTRE_Y - SIDE_RISE;
+    let side_style = ink.style(ink.text, SIDE_NAME_CAP, ink.ink(), Align::Center);
+    for (cell, step) in [(&inp.thumbs[0], -1), (&inp.thumbs[2], 1)] {
+        let side = model::theme_step(theme, step);
+        if side == theme {
+            // One shipped dash: it has no neighbours.
+            continue;
+        }
+        let dir = step as f32;
+        let x = mid + dir * SIDE_DX;
+        let rect = Rect::from_center_size(vec2(x, side_y), vec2(SIDE_W, SIDE_H));
+        thumb_card(p, inp, ink, rect, SIDE_LOOK, cell.as_ref());
+        let name = model::theme_label(side);
+        let (first, second) = split_name(name, SIDE_NAME_W, |s| p.measure(s, &side_style).width);
+        p.text(vec2(x, top + SIDE_NAME_Y), first, &side_style);
+        if let Some(second) = second {
+            p.text(vec2(x, top + SIDE_NAME_Y + SIDE_NAME_LEAD), second, &side_style);
+        }
+        let side_category = model::theme_category(side);
+        if side_category != category {
+            if let Some(c) = side_category {
+                p.text(vec2(x, top + CROSSING_LABEL_Y), c.label(), &side_style);
+            }
+            let dx = mid + dir * DIVIDER_DX;
+            p.fill(
+                &Shape::line(vec2(dx, top + DIVIDER_TOP), vec2(dx, top + DIVIDER_BOTTOM), DIVIDER_W),
+                ink.hair(),
+            );
+        }
+    }
+
+    let centre = Rect::from_center_size(vec2(mid, top + CENTRE_Y), vec2(CENTRE_W, CENTRE_H));
+    thumb_card(p, inp, ink, centre, CENTRE_LOOK, inp.thumbs[1].as_ref());
+    let name = model::theme_label(theme);
+    let style = |cap: f32| ink.style(ink.strong, cap, ink.ink(), Align::Center);
+    let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| {
+        p.measure(name, &style(cap)).width
+    });
+    p.text(vec2(mid, top + CENTRE_NAME_Y), name, &style(cap));
+}
+
+/// One card of the Cluster card: a dark face, the dash drawn live inside it when its thumbnail
+/// is ready, and its rim (`look`).
+fn thumb_card(
+    p: &mut Painter<'_>,
+    inp: &DrawInput<'_>,
+    ink: &Ink,
+    rect: Rect,
+    look: CardLook,
+    cell: Option<&Thumb<'_>>,
+) {
+    let radius = look.radius;
+    p.fill(&Shape::round_rect(rect, radius), Color::BLACK.with_alpha(look.face));
+    if let Some(t) = cell {
+        let size = rect.size();
+        let centre = rect.center();
+        p.save();
+        p.clip(rect, radius);
+        let world = p.current_transform();
+        let s = world.scale_factor() * size.x / ENVELOPE_W;
+        let c = world.apply(centre + vec2(0.0, size.y * 0.06));
+        // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
+        p.set_backdrops(false);
+        p.set_min_text_px(THUMB_MIN_TEXT_PX * world.scale_factor());
+        p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
+        let layout = Layout::centered(c, s, inp.frame.size);
+        t.cluster.draw(p, &layout);
+        p.restore();
+    }
+    let rim = if look.bright_rim { ink.muted() } else { ink.hair() };
+    p.stroke(&Shape::round_rect(rect, radius), rim, Stroke::rim_px(look.rim_px));
 }
 
 fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
@@ -2074,9 +2226,10 @@ mod tests {
                 let mut value = Line::new();
                 model::format_value(*row, ctl.ctx(&cfg, &fit), &mut value);
                 let value = fonts.measure(value.as_str(), &focus).width;
-                // What sits right of the value: both chevrons, a switch, or the carousel counter.
+                // What sits right of the value: both chevrons or a switch. Unfocused, the Cluster
+                // row reads as a choice; focused it is its card.
                 let extra = match model::kind(*row, &fit) {
-                    RowKind::Choice => 2.0 * 36.0 + 18.0,
+                    RowKind::Choice | RowKind::Carousel => 2.0 * 36.0 + 18.0,
                     RowKind::Toggle => 96.0 + 24.0,
                     RowKind::Action => 36.0,
                     _ => 0.0,
@@ -2090,6 +2243,151 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_unfocused_cluster_row_fits_every_dash_name_and_count() {
+        let (fonts, text) = shipped_fonts();
+        let label = fonts.measure("Cluster", &TextStyle::new(text, LABEL_CAP)).width;
+        let value_style = TextStyle::new(text, VALUE_CAP);
+        let ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        for e in &fh6_clusters::catalog::CATALOG {
+            let cfg = AppConfig {
+                cockpit_hud_style: e.theme,
+                ..AppConfig::default()
+            };
+            let mut value = Line::new();
+            model::format_value(RowId::Cluster, ctl.ctx(&cfg, &fit), &mut value);
+            assert!(value.as_str().starts_with(e.display), "{}", value.as_str());
+            let w = fonts.measure(value.as_str(), &value_style).width;
+            let room = (VX - TX) - (label + 48.0 + w + 2.0 * 36.0 + 18.0);
+            assert!(room >= 0.0, "{}: {} px short", value.as_str(), -room);
+        }
+    }
+
+    #[test]
+    fn the_focused_cluster_row_is_its_card_and_unfocused_one_line() {
+        let cfg = AppConfig::default();
+        let mut ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        assert!(ctl.focus_row(Tab::Cluster, RowId::Cluster, &cfg, &fit));
+        let rows = model::rows(Tab::Cluster, ctl.ctx(&cfg, &fit));
+        let at = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::Cluster)
+            .expect("a Cluster row");
+        let (geo, total) = geometry(&rows, &fit, &ctl.edit, at);
+        assert_eq!(geo[at].h, CARD_H);
+        assert_eq!(geo[at].gap, FOCUS_GAP);
+        // The card, with the clear space it keeps, fits the viewport and scrolls into full view.
+        const { assert!(CARD_H + 2.0 * (FOCUS_GAP + EDGE_FADE) <= ROWS_Y1 - ROWS_Y0) };
+        let s = scroll_target(&geo[..rows.len()], at, total);
+        let top = ROWS_Y0 + geo[at].top - s;
+        assert!((edge_fade(top, top + CARD_H) - 1.0).abs() < 1e-3);
+        // Unfocused it is an ordinary one-line row.
+        let (geo, _) = geometry(&rows, &fit, &ctl.edit, 0);
+        assert_eq!(geo[at].h, 140.0);
+        assert_eq!(row_place(RowKind::Carousel, false, false).label, 70.0);
+    }
+
+    #[test]
+    fn the_cluster_card_keeps_its_parts_apart_and_inside_the_platter() {
+        // Every part is a constant, so this is checked when the tests build.
+        const MID: f32 = (CX0 + CX1) * 0.5;
+        const INSET: f32 = 52.0;
+        const SIDE_TOP: f32 = CENTRE_Y - SIDE_RISE - SIDE_H * 0.5;
+        const SIDE_BOTTOM: f32 = CENTRE_Y - SIDE_RISE + SIDE_H * 0.5;
+        // Titillium Web's descender is 0.4 of its cap; 0.45 leaves a margin.
+        const SECOND_LINE_LOW: f32 = SIDE_NAME_Y + SIDE_NAME_LEAD + SIDE_NAME_CAP * (0.5 + 0.45);
+        const {
+            // Text sits 52 px inside the platter's outline horizontally and 36 px vertically.
+            assert!(MID - SIDE_DX - SIDE_NAME_W * 0.5 >= GLASS_X0 + INSET - 0.5);
+            assert!(MID + SIDE_DX + SIDE_NAME_W * 0.5 <= GLASS_X1 - INSET + 0.5);
+            assert!(COUNT_RIGHT <= GLASS_X1 - INSET);
+            assert!(CARD_HEAD_Y - FOCUS_CAP * 0.5 >= 36.0);
+            assert!(CENTRE_NAME_Y + CENTRE_NAME_CAP * (0.5 + 0.45) <= CARD_H - 36.0);
+            // The cards keep their gap; each divider lies in it.
+            assert!(SIDE_DX - SIDE_W * 0.5 - CENTRE_W * 0.5 >= SIDE_GAP - 0.01);
+            assert!(DIVIDER_DX > CENTRE_W * 0.5 && DIVIDER_DX < SIDE_DX - SIDE_W * 0.5);
+            // Top to bottom: the header, a crossing's category name, the side card, its name (two
+            // lines at most), the centre card, then the centre name.
+            assert!(CARD_HEAD_Y + FOCUS_CAP * 0.5 < DIVIDER_TOP);
+            assert!(DIVIDER_TOP < CROSSING_LABEL_Y - SIDE_NAME_CAP * 0.5);
+            assert!(CROSSING_LABEL_Y + SIDE_NAME_CAP * 0.5 + 24.0 <= SIDE_TOP);
+            assert!(SIDE_BOTTOM + 16.0 <= SIDE_NAME_Y - SIDE_NAME_CAP * 0.5);
+            assert!(SECOND_LINE_LOW < CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            assert!(CENTRE_Y + CENTRE_H * 0.5 + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            // The ten-foot floor holds for every name.
+            assert!(SIDE_NAME_CAP >= 34.0 && CENTRE_NAME_MIN_CAP >= 34.0);
+        }
+    }
+
+    #[test]
+    fn a_side_name_takes_two_balanced_lines_only_when_it_must() {
+        // Ten units a character, so the arithmetic is plain.
+        let w = |s: &str| s.chars().count() as f32 * 10.0;
+        assert_eq!(split_name("Tesla ADAS", 324.0, w), ("Tesla ADAS", None));
+        assert_eq!(
+            split_name("Vision Spatial Glass", 150.0, w),
+            ("Vision", Some("Spatial Glass"))
+        );
+        assert_eq!(
+            split_name("AMG MBUX Superscreen", 150.0, w),
+            ("AMG MBUX", Some("Superscreen"))
+        );
+        assert_eq!(
+            split_name("Shibuya Chromatic Prisma", 200.0, w),
+            ("Shibuya", Some("Chromatic Prisma"))
+        );
+        // No space: one line, never cut short.
+        assert_eq!(
+            split_name("Supercalifragilistic", 100.0, w),
+            ("Supercalifragilistic", None)
+        );
+        // With the shipped face at the card's 34 px: the board's long names.
+        let (fonts, text) = shipped_fonts();
+        let style = TextStyle::new(text, SIDE_NAME_CAP);
+        let measure = |s: &str| fonts.measure(s, &style).width;
+        assert_eq!(split_name("Tesla ADAS", SIDE_NAME_W, measure), ("Tesla ADAS", None));
+        assert_eq!(split_name("Retro Cyber", SIDE_NAME_W, measure), ("Retro Cyber", None));
+        for (name, a, b) in [
+            ("AMG MBUX Superscreen", "AMG MBUX", "Superscreen"),
+            ("AMG MBUX Supersport", "AMG MBUX", "Supersport"),
+            ("Vision Spatial Glass", "Vision", "Spatial Glass"),
+        ] {
+            assert_eq!(split_name(name, SIDE_NAME_W, measure), (a, Some(b)));
+            assert!(measure(a) <= SIDE_NAME_W && measure(b) <= SIDE_NAME_W, "{name}");
+        }
+        // Every catalog name is shown whole, on one line or two, and a one-line name that is too
+        // wide has no space to break at.
+        for e in &fh6_clusters::catalog::CATALOG {
+            match split_name(e.display, SIDE_NAME_W, measure) {
+                (a, None) => {
+                    assert_eq!(a, e.display);
+                    assert!(measure(a) <= SIDE_NAME_W || !a.contains(' '), "{}", e.display);
+                }
+                (a, Some(b)) => assert_eq!(format!("{a} {b}"), e.display),
+            }
+        }
+    }
+
+    #[test]
+    fn the_centre_name_steps_down_to_fit_but_never_under_its_floor() {
+        let fit = |per_px: f32| fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| cap * per_px);
+        assert_eq!(fit(10.0), CENTRE_NAME_CAP, "fits at once");
+        assert_eq!(fit(14.0), 42.0, "1 px steps: 42 is the first that fits");
+        assert_eq!(fit(15.0), 40.0, "fits exactly at the floor");
+        assert_eq!(fit(20.0), CENTRE_NAME_MIN_CAP, "too long: stays at the floor");
+        // With the shipped face: every name either fits the centre card or sits at the floor.
+        let (fonts, text) = shipped_fonts();
+        for e in &fh6_clusters::catalog::CATALOG {
+            let width = |cap: f32| fonts.measure(e.display, &TextStyle::new(text, cap)).width;
+            let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, width);
+            assert!((CENTRE_NAME_MIN_CAP..=CENTRE_NAME_CAP).contains(&cap));
+            assert!(width(cap) <= CENTRE_W || cap == CENTRE_NAME_MIN_CAP, "{}", e.display);
         }
     }
 

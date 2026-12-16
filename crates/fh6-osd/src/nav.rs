@@ -560,15 +560,16 @@ mod tests {
     #[test]
     fn up_wraps_on_press_and_clamps_while_held() {
         let mut r = Rig::new();
+        let last = model::rows(Tab::Cluster, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
         r.tap(0, UP);
-        assert_eq!(r.ctl.focus_index(), 5, "wrapped to the last Cluster row");
+        assert_eq!(r.ctl.focus_index(), last, "wrapped to the last Cluster row");
         // Hold down: first press moves, repeats clamp at the end.
         r.frame(100, DOWN, 0);
         assert_eq!(r.ctl.focus_index(), 0, "press wraps from the last row");
         for t in (116..2000).step_by(16) {
             r.frame(t, 0, 0);
         }
-        assert_eq!(r.ctl.focus_index(), 5, "repeats stop at the end");
+        assert_eq!(r.ctl.focus_index(), last, "repeats stop at the end");
     }
 
     #[test]
@@ -717,15 +718,45 @@ mod tests {
     }
 
     #[test]
-    fn edit_view_and_carousel_follow_each_other() {
+    fn edit_view_category_and_carousel_follow_each_other() {
         let mut r = Rig::new();
         r.tap(0, RIGHT); // Edit view: Hood
         assert_eq!(r.ctl.edit.view, View::Hood);
         r.tap(100, DOWN);
+        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::Category));
         let before = model::theme_for_view(&r.cfg, View::Hood);
         let o = r.tap(200, RIGHT);
         assert!(o.changed);
-        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(before, 1));
+        let picked = model::category_step(before, 1);
+        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), picked);
+        r.tap(300, DOWN);
+        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::Cluster));
+        let o = r.tap(400, RIGHT);
+        assert!(o.changed);
+        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(picked, 1));
+    }
+
+    #[test]
+    fn the_category_row_steps_once_per_press() {
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::Category, &r.cfg, &r.fit));
+        let before = model::theme_for_view(&r.cfg, View::Cockpit);
+        // Held past the repeat delay, a choice row still steps once.
+        r.frame(0, RIGHT, 0);
+        for t in (16..1000).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed, "no repeat at {t} ms");
+        }
+        assert_eq!(
+            model::theme_for_view(&r.cfg, View::Cockpit),
+            model::category_step(before, 1)
+        );
+        // A, B, X and Y never step it.
+        r.frame(1016, 0, RIGHT);
+        let now = model::theme_for_view(&r.cfg, View::Cockpit);
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000].into_iter().enumerate() {
+            assert!(!r.tap(1100 + i as u64 * 100, b).changed);
+        }
+        assert_eq!(model::theme_for_view(&r.cfg, View::Cockpit), now);
     }
 
     #[test]

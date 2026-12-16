@@ -100,6 +100,15 @@ const REVIEW_CHARM: CharmDecl = CharmDecl {
     ..CharmDecl::NONE
 };
 
+/// Makes `theme` the cockpit dash, opens the OSD again with it (as the overlay would) and focuses
+/// the Cluster row, so its card shows `theme` with its neighbours.
+fn cluster_card_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme) -> Duration {
+    cfg.cockpit_hud_style = theme;
+    host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+    focus(host, cfg, Tab::Cluster, RowId::Cluster);
+    Duration::ZERO
+}
+
 /// Gives `theme` the review lane, turns its charm on with `style`, and focuses `row`.
 fn charm_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme, style: CharmId, row: RowId) {
     cfg.cockpit_hud_style = theme;
@@ -112,7 +121,7 @@ fn charm_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme, sty
 const STATES: &[OsdState] = &[
     OsdState {
         name: "01_cluster_carousel",
-        caption: "Cluster tab · carousel focused (live thumbnails)",
+        caption: "Cluster tab · the Cluster card focused (three live thumbnails, the count within the category)",
         drive: false,
         setup: |h, c| {
             focus(h, c, Tab::Cluster, RowId::Cluster);
@@ -329,6 +338,38 @@ const STATES: &[OsdState] = &[
             charm_state(h, c, ClusterTheme::AmgMbuxSuperscreen, CharmId::BrandFob, RowId::CharmStyle);
             Duration::ZERO
         },
+    },
+    OsdState {
+        name: "23_cluster_category",
+        caption: "Cluster tab · the Category row focused: left and right pick a category with a shipped dash, the Cluster row under it one line",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Cluster, RowId::Category);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "24_cluster_card_same_category",
+        caption: "Cluster tab · Bosch DDU: its neighbours in the same category, the count within the category",
+        drive: false,
+        setup: |h, c| cluster_card_state(h, c, ClusterTheme::BoschDdu),
+    },
+    OsdState {
+        name: "25_cluster_card_wrap",
+        caption: "Cluster tab · the first shipped dash: its left neighbour wraps round to the last category, named over a divider",
+        drive: false,
+        setup: |h, c| {
+            let first = fh6_clusters::catalog::shipped()
+                .first()
+                .map_or(ClusterTheme::LiquidGlass, |e| e.theme);
+            cluster_card_state(h, c, first)
+        },
+    },
+    OsdState {
+        name: "26_cluster_card_long_names",
+        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the centre name stepped down and the side names on two lines",
+        drive: false,
+        setup: |h, c| cluster_card_state(h, c, ClusterTheme::AmgMbuxSupersport),
     },
 ];
 
