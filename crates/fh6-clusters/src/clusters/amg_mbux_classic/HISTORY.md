@@ -30,3 +30,13 @@ By the thread "Dash docs + FH6 drive": `AGENTS.md`, `SKILLS.md`, `HISTORY.md` an
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\amg_mbux_classic\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\amg_mbux_classic\research\references\`, and everything else to `D:\FH6\dashes\amg_mbux_classic\masters\google-drive\`. On Drive the folder held: `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-09 to 2026-12-15 · Boards v3 to v3.3 (orch-supercar)
+Orch-supercar drew the board from TJX's twin-gauge reference (`D:\FH6\orchestrators\references\tjx-reference-dual-gauge-cluster.webp`), "made better": twin round gauges, a centre page with the car's own driven trail (FH6 sends no map), side arcs, a PRNDS strip. Lead · Design's R0 of v3 dropped the dot row (the rev device became the rev counter's red sector) and v3.2's R0 put the sector across the tick zone, hot at the shift point with the needle over it. Board v3.3 passed R0 on 2026-12-15. The pre-research's engine-data page and gear run-out tick are not on it.
+
+### 2026-12-15 · Plates v1 (orch-supercar)
+Recipe `6dc53738` on `claude/orch-supercar-a5cb30`. Orch-supercar's 1:1 read did not pass them: grey scratched faces (the SDXL grain), rim lift about 1.05x, `arc_fuel_0` over the static cap.
+
+### 2026-12-16 · This dash's own chat; plates v2 and v3
+TJX in the build chat: "work". Worktree `dash-amg-mbux-classic`, branch `claude/dash-amg-mbux-classic`, draft PR 145. Plates v2 (`7713088f`): smooth navy faces graded to the rim (2.5x), the blade at −2 stops; Tools · Asset check BACK (A10 lips clip, A11 face banding). Plates v3 (`4724eab7`): `img::cap_highlights` (peak 0.342) and `img::dither_8bit`; Asset check PASS (Check 2). Then the board v3.3 build replaced the scaffold. `AGENTS.md` "Done means" now follows board v3.3: ±135° sweeps, the rev end rounded from the limiter plus 250 rpm (the board's 8,700 gives 9,000), and no torque or run-out tests (neither is on the board). The shared trail buffer (`fh6_core::trail`) got an allocation-free `node(i)` and `Debug`/`Clone` so the dash can draw it.
+

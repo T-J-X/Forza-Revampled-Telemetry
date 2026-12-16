@@ -121,8 +121,8 @@ Every other dash's inputs are reachable in the common scenarios.
 
 ## Dashes
 
-Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
+Eleven dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport, AMG MBUX Classic). The other 63 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
 the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
@@ -130,6 +130,11 @@ AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ 
 idle as the floor of n). It does not read the packet's `torque`, which is unverified: no golden
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
+
+AMG MBUX Classic reads `g_lat` twice: through the virtual light that turns its plates, and with
+`speed` to dead-reckon the centre page's driven trail (the turn rate is the lateral acceleration over
+the speed), so it does not read the world `position`, whose offsets are not checked against the real
+game yet. `race_progress` gives the trail page's distance and lap time.
 
 | Theme | Dash | Reads |
 |---|---|---|
@@ -193,7 +198,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimInputTrace` | Sim Input Trace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
-| `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed` |
+| `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `tyre_temp`, `fuel`, `race_progress` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
 | `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
