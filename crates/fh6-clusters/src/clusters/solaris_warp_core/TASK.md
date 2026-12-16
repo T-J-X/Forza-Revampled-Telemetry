@@ -31,16 +31,18 @@ Inspect the five shipped goldens at 1:1, with `RetroCyber` as the family's finis
 Create `07 · SolarisWarpCore` and draw on the 3840 × 2160 board: two columns 380 px tall, 90 px wide and 520 px apart, each ringed by ten circular hoops with a heavier end pair, 1 px titanium rims, black between; the filament at 40 px and pinched to 22 px; the gear (Saira Condensed 800, cap 220) between the columns under the 36 px 12-pod strip; speed (Saira Condensed 700, cap 96) under it; four unglowing tyre-thermal cells at the column bases; power and torque micro-labels; the arc bridge at the shift point; the boot in 5 steps and the upshift cascade as motion notes; the four review states. Decide RESEARCH.md §9 items 1 to 9 (hoop shape, end coils, core colour, fallback, NA cars and the vacuum label). Check AHP11. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with the states and the signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\solaris_warp_core\boards\`.
 - Done: yes (2026-12-09, orch-sci-fi: round 2; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
+- Rework: open (2026-12-16, Lead · Design: the 12-pod strip fails the rev-limiter law; round 5 moves the stages into the shift arc's 12 segments with a keystone-only limiter strobe, `D:\FH6\dashes\solaris_warp_core\boards\r4_pod_strip_ruling_orch-reviewers\FINDINGS.md`; R0 before the code render)
+- Rework: done (2026-12-16 13:2x, Lead · Design: board r5 PASS 5/5, cleared for code and the direction-check render; `boards\r5_review_orch-reviewers\FINDINGS.md`)
 
 ### 4. ComfyUI texture (step 3)
 Make `plasma_striation_luma_4096`, seamless 4096² greyscale filamentary striations along one axis, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 for tiling and edges (KPR8).
 - Done when: it is in `assets/clusters/solaris_warp_core/` with its ledger row and master on D:.
-- Done: no
+- Done: yes (2026-12-16: v1 rejected in self-review for tangled fibres; v2, an SDXL restyle of a computed axial source on the local lane, passed Tools · Asset check (Check 2) and Lead · Design's look (as a 0.70 to 1.0 multiplier); runtime at `a0512aa9`, loaded by `draw_striation`.)
 
 ### 5. Blender hardware (step 4)
 Render `mirror_coil_hoop` through the hero library: a circular titanium coil seen from slightly above, a wound-conductor band in a machined case, central and end weights, off and lit, rest and two G-swing keys, faces at or under 0.20 luminance with a light-driven 1 px rim.
 - Done when: the sprites are in `assets/clusters/solaris_warp_core/` with ledger rows and masters on D:.
-- Done: no
+- Done: yes (2026-12-16: v2 hoop back, hoop front and end winding at three keys, commit `7208a8ee`; Tools · Asset check PASS, Check 1; Lead · Design PASS for code, 5/5)
 
 ### 6. First build and direction check (step 5)
 Replace the scaffold with a first build: the hoop sprites at full strength, the plasma model from rpm and boost, the live data roughed in. Render `02_mid_cruise`, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with the GDT figure and the Sci-Fi sibling sheet, and post `DIRECTION CHECK SolarisWarpCore`.
