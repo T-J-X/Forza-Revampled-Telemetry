@@ -1,45 +1,627 @@
 //! Cymatic Resonance Field (`ClusterTheme::CymaticResonanceField`), catalog row 28.
 //! Psychedelic category, Fluid / Generative family, cockpit and hood.
 //!
-//! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
-//! dash thread replaces this module with the dash described in `spec.md`
-//! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
-use crate::common::scaffold::Scaffold;
-use fh6_core::ClusterTheme;
-use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FrameInput, Layout, Painter};
+//! A black machined Chladni plate, seen tilted, with dry sand settled on the nodal lines of the
+//! true free-plate modes (`plate.rs`). The rpm tunes the plate: one of nine modes sounds, (6,0)
+//! at the shift point. A band change re-forms the sand onto the new figure; an upshift or
+//! downshift throws it (one forced hop of the whole plate) and it lands on the new figure. At
+//! idle nothing moves.
+//!
+//! The rev indication is built into the plate (rev-limiter spec RL1): the plate's smoked-glass
+//! sand lip carries 2 × 24 light cells that fill from the front up both sides and meet at the
+//! back rim under the gear; a steady shift lamp from the shift point; only the limiter strobes,
+//! while the sand warms steadily (`lip.rs`).
+//!
+//! Penpot: page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`), board
+//! round r1 (rows y 4800 cockpit and 7200 hood).
+//!
+//! Zones (local 4K px round the view's anchor, y down):
+//!
+//! | Zone | Cockpit | Hood | Rank |
+//! |---|---|---|---|
+//! | Z1 gear (Exo 2 800) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
+//! | Z1 lip ring (2 × 24 cells, meeting under the gear) | R a + 8, face 16 | R a + 8, face 13 | 1 |
+//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −205) | cap 96 at (840, −10) | 2 |
+//! | Z3 numerals (left arm, outside the lip) | cap 22 | none | 3 |
+//! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
+//! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−700, −10) | 5 |
+//! | Z5 micro-label (live mode, right edge) | (700, 215) | (860, 150) | 5 |
+mod lip;
+mod plate;
+mod sand;
 
-/// Cymatic Resonance Field (scaffold).
+use crate::common::hero_gear::HeroGear;
+use crate::common::speed::TabularSpeed;
+use crate::common::VirtualLight;
+use fh6_kit::cluster::Setup;
+use fh6_kit::logo::{self, LogoStyle};
+use fh6_kit::{
+    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint,
+    LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
+};
+use lip::{Lip, RingGeom};
+use plate::MODES;
+
+/// The layout of one view (local 4K px round the anchor, y down).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Geom {
+    /// Plate radius and the cosine of its tilt (the vertical squash).
+    a: f32,
+    tilt_cos: f32,
+    /// Plate centre.
+    plate_c: Vec2,
+    /// The lip ring: its radius past the plate's and its face height.
+    lip_dr: f32,
+    lip_h: f32,
+    /// Gear centre and cap height.
+    gear: Vec2,
+    gear_cap: f32,
+    /// Speed: right edge and cap-middle y; cap height; unit cap height.
+    speed: Vec2,
+    speed_cap: f32,
+    unit_cap: f32,
+    /// Logo zone.
+    logo: Rect,
+    /// Micro-label: right edge and cap-middle y.
+    micro: Vec2,
+    /// Numeral cap height on the lip's left arm (0: no numerals).
+    num_cap: f32,
+}
+
+impl Geom {
+    /// The lip ring's placement.
+    fn ring(&self) -> RingGeom {
+        RingGeom {
+            center: self.plate_c,
+            r: self.a + self.lip_dr,
+            tilt_cos: self.tilt_cos,
+            h: self.lip_h,
+        }
+    }
+}
+
+/// The cockpit view.
+const COCKPIT: Geom = Geom {
+    a: 560.0,
+    tilt_cos: 0.241_922, // cos 76°
+    plate_c: vec2(0.0, 45.0),
+    lip_dr: 8.0,
+    lip_h: 16.0,
+    gear: vec2(0.0, -205.0),
+    gear_cap: 150.0,
+    speed: vec2(570.0, -205.0),
+    speed_cap: 112.0,
+    unit_cap: 22.0,
+    logo: Rect {
+        min: vec2(-570.0, -260.0),
+        max: vec2(-270.0, -150.0),
+    },
+    micro: vec2(700.0, 215.0),
+    num_cap: 22.0,
+};
+
+/// The hood view.
+const HOOD: Geom = Geom {
+    a: 500.0,
+    tilt_cos: 0.173_648, // cos 80°
+    plate_c: vec2(0.0, 55.0),
+    lip_dr: 8.0,
+    lip_h: 13.0,
+    gear: vec2(0.0, -140.0),
+    gear_cap: 110.0,
+    speed: vec2(840.0, -10.0),
+    speed_cap: 96.0,
+    unit_cap: 20.0,
+    logo: Rect {
+        min: vec2(-830.0, -50.0),
+        max: vec2(-570.0, 30.0),
+    },
+    micro: vec2(860.0, 150.0),
+    num_cap: 0.0,
+};
+
+fn geom(view: View) -> &'static Geom {
+    match view {
+        View::Hood => &HOOD,
+        View::Cockpit | View::Chase => &COCKPIT,
+    }
+}
+
+/// Plate radius of the rendered plate image (`assets/.../plate_*.png`) and its frame's side.
+const PLATE_IMAGE_R: f32 = 560.0;
+const PLATE_IMAGE_SIDE: f32 = 1160.0;
+/// Key azimuths of each render: rest, then the swing to each side.
+const AZIMUTHS: usize = 3;
+const REST_DEG: f32 = -135.0;
+const SWING_DEG: f32 = 25.0;
+
+/// A band change re-forms the sand over this long (s): a design time, about ten times faster
+/// than real sand (RESEARCH.md §11, R3).
+const REFORM_S: f32 = 0.3;
+/// A gear change throws the sand for this long (s): take-off to landing.
+const THROW_S: f32 = 0.12;
+/// The throw's peak height (px of plate-normal travel).
+const THROW_H: f32 = 34.0;
+/// The figure's angle follows the felt lateral force when it forms: ±20° at 1 g.
+const THETA_PER_G: f32 = 20.0;
+/// The sand's light: the ink leaning this far to the palette's primary, at the brief's cap of
+/// 20% luminance.
+const SAND_HUE: f32 = 0.18;
+const SAND_LUMINANCE: f32 = 0.20;
+/// On the limiter the sand warms toward the shift colour (same luminance), steadily: it eases
+/// in and out over this long (s), so it never flashes.
+const WARM_S: f32 = 0.25;
+const WARM_HUE: f32 = 0.8;
+
+/// The faces.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Faces {
+    gear: FontId,
+    speed: FontId,
+    label: FontId,
+    numeral: FontId,
+    wide: FontId,
+    role_display: FontId,
+}
+
+/// The rendered hardware (`None` where a file is missing; each has a fallback).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Sprites {
+    plate: [Option<ImageId>; AZIMUTHS],
+}
+
+/// Loads `assets/clusters/cymatic_resonance_field/<name>` when it is there.
+fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
+    let path = setup
+        .assets?
+        .join("clusters")
+        .join("cymatic_resonance_field")
+        .join(name);
+    if !path.is_file() {
+        return None;
+    }
+    match setup.images.load_file(setup.device, setup.queue, &path, None) {
+        Ok(image) => Some(image),
+        Err(error) => {
+            tracing::warn!(asset = %path.display(), %error, "a CymaticResonanceField asset did not load");
+            None
+        }
+    }
+}
+
+/// Weights of the renders (rest, −25°, +25°) for the virtual light's `angle` (radians).
+fn light_weights(angle: f32) -> [f32; AZIMUTHS] {
+    let d = (angle.to_degrees() - REST_DEG) / SWING_DEG;
+    if !d.is_finite() {
+        return [1.0, 0.0, 0.0];
+    }
+    let d = d.clamp(-1.0, 1.0);
+    [1.0, (-d).max(0.0), d.max(0.0)]
+}
+
+/// Draws a set of azimuth renders over `rect`: the rest render at 1 minus the swing weights,
+/// each swing render added at its weight (nothing is under them, so adding light is exact).
+fn blend(p: &mut Painter<'_>, set: &[Option<ImageId>; AZIMUTHS], rect: Rect, w: &[f32; AZIMUTHS]) -> bool {
+    let Some(base) = set[0] else {
+        return false;
+    };
+    let mut swing = 0.0;
+    for (image, &weight) in set.iter().zip(w).skip(1) {
+        if image.is_some() && weight > 0.003 {
+            swing += weight.clamp(0.0, 1.0);
+        }
+    }
+    let swing = swing.min(1.0);
+    if swing < 1.0 {
+        p.scoped(|p| {
+            p.set_opacity(1.0 - swing);
+            p.fill(&Shape::rect(rect), ImagePaint::new(base, rect));
+        });
+    }
+    for (image, &weight) in set.iter().zip(w).skip(1) {
+        if let Some(image) = image {
+            if weight > 0.003 {
+                p.scoped(|p| {
+                    p.set_blend(BlendMode::Add);
+                    p.set_opacity(weight.min(1.0));
+                    p.fill(&Shape::rect(rect), ImagePaint::new(*image, rect));
+                });
+            }
+        }
+    }
+    true
+}
+
+/// Cymatic Resonance Field.
 #[derive(Debug, Clone)]
 pub struct CymaticResonanceField {
-    scaffold: Scaffold,
+    faces: Faces,
+    sig: Signals,
+    palette: Palette,
+    view: View,
+    fresh: bool,
+    light: VirtualLight,
+    gear: HeroGear,
+    speed: TabularSpeed,
+    lip: Lip,
+    /// The tokens' shift release hysteresis (rpm).
+    hysteresis_rpm: f32,
+    /// The sand's warmth on the limiter, 0..=1.
+    warm: f32,
+    logo: Logo,
+    sprites: Sprites,
+    /// Each mode's settled sand (white coverage maps).
+    figures: [Option<ImageId>; MODES.len()],
+    /// The hysteresis-held mode the rpm asks for.
+    tuned: usize,
+    /// The figure on the plate and the one it re-forms or was thrown from.
+    figure: usize,
+    prev: usize,
+    /// Re-form and throw progress (0..=1; 1 = done).
+    reform: f32,
+    throw: f32,
+    /// The figure's angle (radians), latched when it forms, and the previous figure's.
+    theta: f32,
+    theta_prev: f32,
+    /// The live angle a figure would take now.
+    theta_live: f32,
+    /// The gear the sand last formed under.
+    last_gear: Gear,
 }
 
 impl CymaticResonanceField {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster: faces, the rendered hardware and the sand of every mode.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::CymaticResonanceField),
+        let mut sprites = Sprites::default();
+        for (k, slot) in sprites.plate.iter_mut().enumerate() {
+            *slot = load(setup, &format!("plate_{k}.png"));
         }
+        let mut figures = [None; MODES.len()];
+        let side = sand::SIDE as u32;
+        for (slot, fig) in figures.iter_mut().zip(sand::figures()) {
+            let mut rgba = Vec::with_capacity(fig.coverage.len() * 4);
+            for &c in &fig.coverage {
+                rgba.extend_from_slice(&[255, 255, 255, c]);
+            }
+            *slot = Some(
+                setup
+                    .images
+                    .upload_rgba8(setup.device, setup.queue, side, side, &rgba, "crf_sand"),
+            );
+        }
+        let t: &Tokens = setup.tokens;
+        let display = setup.fonts.role(FontRole::Display);
+        let text = setup.fonts.role(FontRole::Text);
+        let faces = Faces {
+            gear: setup.fonts.find("Exo 2", 800, false).unwrap_or(display),
+            speed: setup.fonts.find("Exo 2", 300, false).unwrap_or(display),
+            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            numeral: setup
+                .fonts
+                .find("Barlow Semi Condensed", 600, false)
+                .unwrap_or_else(|| setup.fonts.role(FontRole::Dial)),
+            wide: setup.fonts.role(FontRole::Wide),
+            role_display: display,
+        };
+        Self {
+            faces,
+            sig: Signals::default(),
+            palette: Palette::family(t, "fluidGenerative"),
+            view: View::Cockpit,
+            fresh: true,
+            light: VirtualLight::new(t),
+            gear: HeroGear::new(t),
+            speed: TabularSpeed::new(),
+            lip: Lip::default(),
+            hysteresis_rpm: t.rev_stages.hysteresis_rpm,
+            warm: 0.0,
+            logo: Logo::default(),
+            sprites,
+            figures,
+            tuned: 0,
+            figure: 0,
+            prev: 0,
+            reform: 1.0,
+            throw: 1.0,
+            theta: 0.0,
+            theta_prev: 0.0,
+            theta_live: 0.0,
+            last_gear: Gear::Neutral,
+        }
+    }
+
+    /// The sand's colour at the luminance cap, warmed toward the shift colour on the limiter.
+    fn sand_color(&self) -> Color {
+        let cool = self
+            .palette
+            .roles
+            .ink
+            .lerp(self.palette.primary, SAND_HUE)
+            .with_alpha(1.0);
+        let c = cool.lerp(self.palette.shift.with_alpha(1.0), self.warm.clamp(0.0, 1.0) * WARM_HUE);
+        lip::at_luminance(c, SAND_LUMINANCE)
+    }
+
+    /// The plate's local transform for a figure at angle `theta`: rotate on the plate, then
+    /// tilt (the vertical squash), then move to the plate's centre.
+    fn plate_xf(g: &Geom, theta: f32, scale: f32) -> Affine {
+        Affine::rotate(theta)
+            .then(&Affine::scale_xy(scale, scale * g.tilt_cos))
+            .then(&Affine::translate(g.plate_c))
     }
 }
 
 impl Cluster for CymaticResonanceField {
     fn update(&mut self, input: &FrameInput<'_>) {
-        self.scaffold.update(input);
+        let dt = if input.dt.is_finite() {
+            input.dt.clamp(0.0, 0.25)
+        } else {
+            0.0
+        };
+        let sig = *input.signals;
+        self.sig = sig;
+        self.palette = *input.palette;
+        self.view = input.view;
+        if input.fonts.display != self.faces.role_display {
+            self.faces.gear = input.fonts.display;
+            self.faces.speed = input.fonts.display;
+            self.faces.role_display = input.fonts.display;
+        }
+        if self.logo != *input.logo {
+            self.logo.clone_from(input.logo);
+        }
+
+        self.lip
+            .update(&sig, self.hysteresis_rpm, input.t, dt, input.reduced_flash);
+        let warm_to = if self.lip.on_limiter() { 1.0 } else { 0.0 };
+        let step = dt / WARM_S;
+        self.warm = if warm_to > self.warm {
+            (self.warm + step).min(warm_to)
+        } else {
+            (self.warm - step).max(warm_to)
+        };
+        self.light.update(sig.g_lat, dt);
+        self.speed.update(sig.speed);
+
+        // The figure's angle a re-form would latch now.
+        let g_lat = if sig.g_lat.is_finite() {
+            sig.g_lat.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        self.theta_live = (g_lat * THETA_PER_G).to_radians();
+
+        self.tuned = plate::step_mode(self.tuned, sig.rpm, sig.shift_rpm);
+        if self.fresh {
+            // Built mid-race: the sand already lies on the figure the rpm asks for.
+            self.gear.snap(sig.gear);
+            self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
+            self.figure = self.tuned;
+            self.prev = self.tuned;
+            self.theta = self.theta_live;
+            self.theta_prev = self.theta_live;
+            self.last_gear = sig.gear;
+            self.warm = warm_to;
+            self.fresh = false;
+        }
+        self.gear.update(sig.gear, 0.0, dt);
+        if sig.gear != self.last_gear {
+            self.last_gear = sig.gear;
+            // A gear change throws the sand: it takes off from the old figure and lands on the
+            // figure the new rpm asks for.
+            self.prev = self.figure;
+            self.theta_prev = self.theta;
+            self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
+            self.figure = self.tuned;
+            self.theta = self.theta_live;
+            self.throw = 0.0;
+            self.reform = 1.0;
+        } else if self.tuned != self.figure && self.throw >= 1.0 && self.reform >= 1.0 {
+            // A band change re-forms the sand onto the new figure.
+            self.prev = self.figure;
+            self.theta_prev = self.theta;
+            self.figure = self.tuned;
+            self.theta = self.theta_live;
+            self.reform = 0.0;
+        }
+        self.reform = (self.reform + dt / REFORM_S).min(1.0);
+        self.throw = (self.throw + dt / THROW_S).min(1.0);
     }
 
-    fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
-        self.scaffold.draw(p, layout);
+    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+        let g = geom(self.view);
+        let pal = self.palette;
+        self.draw_plate(p, g, &pal);
+        self.draw_sand(p, g);
+        self.draw_lip(p, g, &pal);
+        self.draw_readouts(p, g, &pal);
     }
 
     fn animating(&self) -> bool {
-        self.scaffold.animating()
+        self.reform < 1.0
+            || self.throw < 1.0
+            || self.lip.animating()
+            || self.gear.animating()
+            || (self.warm > 0.0 && self.warm < 1.0)
+    }
+}
+
+impl CymaticResonanceField {
+    /// Rank 4: the rendered plate (or its fallback), squashed by the tilt.
+    fn draw_plate(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let w = light_weights(self.light.angle());
+        p.scoped(|p| {
+            p.transform(&Self::plate_xf(g, 0.0, g.a / PLATE_IMAGE_R));
+            let rect = Rect::from_center_size(Vec2::ZERO, Vec2::splat(PLATE_IMAGE_SIDE));
+            if !blend(p, &self.sprites.plate, rect, &w) {
+                // Fallback: a dark disc with a lit chamfer and a centre nut.
+                let r = PLATE_IMAGE_R;
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, r),
+                    pal.roles.ink.intensity(0.035).with_alpha(1.0),
+                );
+                p.fill(&Shape::ring(Vec2::ZERO, r - 3.0, 6.0), pal.roles.ink.intensity(0.16));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, 30.0),
+                    pal.roles.ink.intensity(0.12).with_alpha(1.0),
+                );
+            }
+        });
+    }
+
+    /// Rank 4: the sand. A re-form fades the old figure into the new one (light added, so a
+    /// grain both share keeps its light); a throw lifts every grain off the old figure and sets
+    /// it down on the new one.
+    fn draw_sand(&self, p: &mut Painter<'_>, g: &Geom) {
+        let sand = self.sand_color();
+        let rect = Rect::from_center_size(Vec2::ZERO, Vec2::splat(2.0));
+        let layer = |p: &mut Painter<'_>, k: usize, theta: f32, weight: f32| {
+            let Some(image) = self.figures.get(k).copied().flatten() else {
+                return;
+            };
+            if weight <= 0.003 {
+                return;
+            }
+            p.scoped(|p| {
+                p.transform(&Self::plate_xf(g, theta, g.a));
+                p.set_blend(BlendMode::Add);
+                p.set_opacity(weight.min(1.0));
+                let mut paint = ImagePaint::new(image, rect);
+                paint.tint = sand;
+                p.fill(&Shape::rect(rect), paint);
+            });
+        };
+        if self.throw < 1.0 {
+            let t = self.throw;
+            layer(p, self.prev, self.theta_prev, 1.0 - (t / 0.15).min(1.0));
+            layer(p, self.figure, self.theta, ((t - 0.6) / 0.4).clamp(0.0, 1.0));
+            self.draw_spray(p, g, sand, t);
+        } else if self.reform < 1.0 {
+            let k = self.reform;
+            layer(p, self.prev, self.theta_prev, 1.0 - k);
+            layer(p, self.figure, self.theta, k);
+        } else {
+            layer(p, self.figure, self.theta, 1.0);
+        }
+    }
+
+    /// The thrown grains in flight: each leaves its place on the old figure and lands on the new
+    /// one, on a ballistic arc normal to the plate.
+    fn draw_spray(&self, p: &mut Painter<'_>, g: &Geom, sand: Color, t: f32) {
+        let figs = sand::figures();
+        let (Some(from), Some(to)) = (figs.get(self.prev), figs.get(self.figure)) else {
+            return;
+        };
+        let xf_from = Self::plate_xf(g, self.theta_prev, g.a);
+        let xf_to = Self::plate_xf(g, self.theta, g.a);
+        let lift = 4.0 * THROW_H * t * (1.0 - t) * (1.0 - g.tilt_cos * g.tilt_cos).sqrt();
+        let ink = sand.intensity(1.6);
+        p.layer(LayerOptions::bloom(), |p| {
+            for (a, b) in from.grains.iter().zip(&to.grains) {
+                let s0 = xf_from.apply(vec2(a[0], a[1]));
+                let s1 = xf_to.apply(vec2(b[0], b[1]));
+                let at = s0 + (s1 - s0) * t - vec2(0.0, lift);
+                p.fill(&Shape::circle(at, 1.4), ink);
+            }
+        });
+    }
+
+    /// Ranks 1 and 3: the lip ring (glass, printed red, ticks, then its light) and the numerals
+    /// on its left arm.
+    fn draw_lip(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let ring = g.ring();
+        self.lip.draw_body(p, &ring, pal);
+        self.lip.draw_light(p, &ring, pal);
+        if g.num_cap > 0.0 {
+            let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
+            self.lip
+                .draw_numerals(p, &ring, &style, pal.roles.ink_muted, pal.roles.ink_label);
+        }
+    }
+
+    /// Ranks 1, 2 and 5: the gear, the speed and its unit, the logo zone and the live mode.
+    fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let roles = pal.roles;
+        self.gear.draw(p, g.gear, self.faces.gear, g.gear_cap, pal);
+        let digits = TextStyle::new(self.faces.speed, g.speed_cap)
+            .paint(roles.ink)
+            .align(Align::Right, VAlign::CapMiddle)
+            .tabular();
+        p.number(g.speed, self.speed.value(), 3, &digits, None);
+        let unit = TextStyle::new(self.faces.label, g.unit_cap)
+            .paint(roles.ink_label)
+            .tracking(0.12)
+            .align(Align::Right, VAlign::CapTop);
+        p.text(
+            vec2(g.speed.x, g.speed.y + g.speed_cap * 0.5 + 22.0),
+            self.sig.unit.label(),
+            &unit,
+        );
+        let style = LogoStyle {
+            tint: roles.ink_label,
+            text: roles.ink_label.into(),
+            cap: g.unit_cap * 1.3,
+            ..LogoStyle::new(self.faces.wide)
+        };
+        logo::draw(p, g.logo, &self.logo, &style);
+        let micro = TextStyle::new(self.faces.label, 18.0)
+            .paint(roles.ink_label)
+            .tracking(0.12)
+            .align(Align::Right, VAlign::CapMiddle);
+        if let Some(md) = MODES.get(self.figure) {
+            p.text(g.micro, md.label, &micro);
+        }
     }
 }
 
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(CymaticResonanceField::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_zone_stays_in_its_envelope() {
+        for (g, env) in [
+            (&COCKPIT, Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0)),
+            (&HOOD, Rect::from_xywh(-880.0, -220.0, 1760.0, 400.0)),
+        ] {
+            let inside = |q: Vec2, what: &str| {
+                assert!(env.contains(q), "{what} at {q:?} leaves {env:?}");
+            };
+            let ring = g.ring();
+            // The lip ring at its sides, its front foot and its back top.
+            inside(ring.foot(core::f32::consts::PI), "lip left");
+            inside(ring.foot(0.0), "lip right");
+            inside(ring.foot(core::f32::consts::FRAC_PI_2), "lip front");
+            let back_top = ring.foot(-core::f32::consts::FRAC_PI_2) - vec2(0.0, g.lip_h + 12.0);
+            inside(back_top, "lip back top");
+            // The numerals outside the left arm.
+            if g.num_cap > 0.0 {
+                let gap = 22.0 + g.num_cap * 0.6 + g.num_cap * 0.5;
+                for phi in [core::f32::consts::FRAC_PI_2, core::f32::consts::PI] {
+                    inside(ring.foot(phi) + ring.normal(phi) * gap, "numeral");
+                }
+            }
+            // The gear clears the lip's back, with air.
+            assert!(
+                g.gear.y + g.gear_cap * 0.5 + 10.0 < back_top.y + 12.0 - 2.0,
+                "gear over the lip"
+            );
+            inside(g.gear - vec2(0.0, g.gear_cap * 0.5), "gear top");
+            inside(g.logo.min, "logo");
+            inside(g.logo.max, "logo");
+            inside(g.micro, "micro-label");
+        }
+    }
+
+    #[test]
+    fn the_weights_follow_the_swing() {
+        assert_eq!(light_weights(REST_DEG.to_radians()), [1.0, 0.0, 0.0]);
+        assert_eq!(light_weights(f32::NAN), [1.0, 0.0, 0.0]);
+    }
 }
