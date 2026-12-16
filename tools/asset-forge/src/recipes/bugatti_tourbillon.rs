@@ -81,6 +81,33 @@ const SUB_GRAIN: Recipe = Recipe {
                fabric, leather pores, carbon weave, glossy reflections, stripes, brushed lines",
     seed: 25_025,
 };
+/// The digital skin's housing stone (TJX, 2026-12-16: the digital "really needs to go through comfy
+/// ui and blender").
+const OBSIDIAN: Recipe = Recipe {
+    name: "bugatti_tourbillon_obsidian",
+    prompt: "extreme macro photograph of a flat polished slab of natural black obsidian volcanic glass, \
+             deep black stone with faint soft smoky grey flow bands and a few fine silver mineral \
+             specks, completely flat surface filling the whole frame, top-down, even soft diffuse \
+             light, seamless tileable texture, physically based material scan",
+    negative: "marble veins, white veins, cracks, gold, brown, blue, carbon weave, fabric, dust, \
+               scratches, reflections, window reflection, edges, shards, rock pile, gauge, circle, text",
+    seed: 25_071,
+};
+/// The ice inside the digital skin's light guides.
+const GLACIER: Recipe = Recipe {
+    name: "bugatti_tourbillon_glacier_ice",
+    prompt: "extreme macro photograph of clear compressed glacier ice, dense fine trapped air bubbles \
+             and hairline fractures suspended in pale blue ice, backlit evenly, flat surface filling \
+             the whole frame, top-down, seamless tileable texture, physically based material scan",
+    negative: "snow, water drops, ocean, sky, landscape, icicle, cube, large cracks, dark areas, dirt, \
+               text, circle, gauge, vignette",
+    seed: 25_083,
+};
+/// Where the digital skin's ComfyUI masters go, and where Blender reads the stone.
+const DIGITAL_MASTERS: &str = r"D:\FH6\dashes\bugatti_tourbillon\masters\comfyui";
+/// Light groups of the digital skin: ten rev segments, the frame line, four boost, two power and
+/// two torque groups. Three render at once, as the red, green and blue of one pass.
+const DIGITAL_GROUPS: usize = 19;
 /// Size of the sub-dial frost master.
 const GRAIN_SIZE: usize = 4096;
 /// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units).
@@ -671,8 +698,20 @@ mod m {
         match super::skin().as_str() {
             "black_titanium" => satin([0.085, 0.086, 0.096], 0.36),
             "rose_gold" => satin([0.80, 0.45, 0.33], 0.30),
-            "white_ceramic" => mat::enamel([0.56, 0.565, 0.57]).rough(0.3),
-            "obsidian" => mat::piano_black(),
+            // Pearl under a polished glaze: half metallic, so its curves keep their shading.
+            "white_ceramic" => satin([0.95, 0.94, 0.91], 0.40)
+                .set("metallic", 0.55)
+                .set("coat", 1.0)
+                .set("coat_rough", 0.05),
+            "obsidian" => mat::forged(
+                &format!(r"{}\{}.png", super::DIGITAL_MASTERS, super::OBSIDIAN.name),
+                700.0,
+            )
+            .set("coat", 1.0)
+            .set("coat_rough", 0.03)
+            .set("dark", 0.002)
+            .set("light", 0.05)
+            .set("sparkle", 0.6),
             "burnt_titanium" => satin([0.52, 0.36, 0.21], 0.30),
             "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
                 .set("coat", 1.0)
@@ -684,6 +723,19 @@ mod m {
             _ => satin([0.84, 0.88, 0.95], 0.3),
         }
         .named("housing_satin")
+    }
+    /// A movement metal in the skin's own colour: `steel` for the real car, else the skin's metal at
+    /// the same brightness, so every contrast measured on the steel holds.
+    fn tone(steel: [f32; 3]) -> [f32; 3] {
+        let hue = match super::skin().as_str() {
+            "white_ceramic" => [1.36, 0.95, 0.42],
+            "rose_gold" => [1.38, 0.90, 0.72],
+            "burnt_titanium" => [1.16, 0.98, 0.78],
+            "black_titanium" => [0.66, 0.67, 0.71],
+            "forged_carbon" => [0.80, 0.80, 0.82],
+            _ => [1.0; 3],
+        };
+        [0, 1, 2].map(|i| (steel[i] * hue[i]).min(0.97))
     }
     /// The three bezels: the housing's metal, except on the forged carbon skin, whose flakes are
     /// noise on so thin a ring, so it takes a dark satin metal.
@@ -697,13 +749,13 @@ mod m {
         // Heated titanium: straw and bronze on the arms, blue on the rings.
         if super::skin() == "burnt_titanium" {
             return mat::machined_alu()
-                .color([0.15, 0.21, 0.52])
+                .color([0.17, 0.20, 0.40])
                 .rough(0.28)
                 .named("bezel_satin");
         }
         if super::skin() == "white_ceramic" {
             return mat::machined_alu()
-                .color([0.86, 0.62, 0.30])
+                .color([0.93, 0.66, 0.30])
                 .rough(0.28)
                 .named("bezel_satin");
         }
@@ -716,7 +768,7 @@ mod m {
             "rose_gold" => [0.96, 0.60, 0.45],
             "white_ceramic" => [0.98, 0.72, 0.36],
             "obsidian" => [0.12, 0.12, 0.135],
-            "burnt_titanium" => [0.16, 0.27, 0.86],
+            "burnt_titanium" => [0.30, 0.36, 0.72],
             "forged_carbon" => [0.40, 0.40, 0.42],
             _ => metal::ALUMINIUM,
         };
@@ -739,7 +791,7 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray([0.38, 0.385, 0.40])
+        mat::sunray(tone([0.38, 0.385, 0.40]))
             .set("aniso", 0.45)
             .rough(0.38)
             .set("grain", 0.5)
@@ -747,26 +799,33 @@ mod m {
     }
     /// The bright rev ring and the power dial's inner ring: turned steel (reference 02).
     pub fn rev_ring() -> Mat {
-        mat::spun([0.50, 0.51, 0.53]).rough(0.24).named("rev_ring")
+        mat::spun(tone([0.50, 0.51, 0.53])).rough(0.24).named("rev_ring")
     }
     /// The number rings: satin black lacquer.
     pub fn number_ring() -> Mat {
-        mat::spun([0.085, 0.086, 0.092]).rough(0.42).named("number_ring")
+        // Two skins give the dials a deep lacquer in their stones' colour, as dark as the black one.
+        let lacquer = match super::skin().as_str() {
+            "white_ceramic" => [0.018, 0.115, 0.066],
+            "rose_gold" => [0.040, 0.075, 0.190],
+            "burnt_titanium" => [0.105, 0.060, 0.150],
+            _ => [0.085, 0.086, 0.092],
+        };
+        mat::spun(lacquer).rough(0.42).named("number_ring")
     }
     /// The grey tick ring, the 12 o'clock cock and the window's surround.
     pub fn tick_ring() -> Mat {
-        mat::spun([0.16, 0.165, 0.175]).rough(0.36).named("tick_ring")
+        mat::spun(tone([0.16, 0.165, 0.175])).rough(0.36).named("tick_ring")
     }
     /// The screwed tabs that carry the rings.
     pub fn tab_steel() -> Mat {
         mat::machined_alu()
-            .color([0.50, 0.508, 0.525])
+            .color(tone([0.50, 0.508, 0.525]))
             .rough(0.34)
             .named("tab_steel")
     }
     /// The left pod's carrier plate.
     pub fn carrier() -> Mat {
-        mat::spun([0.42, 0.428, 0.445]).rough(0.4).named("left_carrier")
+        mat::spun(tone([0.42, 0.428, 0.445])).rough(0.4).named("left_carrier")
     }
     /// The hands' white inlay.
     pub fn lacquer() -> Mat {
@@ -776,13 +835,13 @@ mod m {
     /// the hub (blind read of 2026-12-16: dark stems made the white batons look detached).
     pub fn hand_steel() -> Mat {
         mat::machined_alu()
-            .color([0.88, 0.90, 0.94])
+            .color(tone([0.88, 0.90, 0.94]))
             .rough(0.34)
             .named("hand_steel")
     }
     /// The skeleton deep in the open gap.
     pub fn skeleton() -> Mat {
-        mat::polished([0.66, 0.67, 0.70]).rough(0.34).named("skeleton")
+        mat::polished(tone([0.66, 0.67, 0.70])).rough(0.34).named("skeleton")
     }
     /// The movement's floor, far down and nearly black.
     pub fn floor() -> Mat {
@@ -790,15 +849,39 @@ mod m {
     }
     /// The hub's polished turned centre (reference 04).
     pub fn hub_turned() -> Mat {
-        mat::spun(metal::STEEL).rough(0.2).named("hub_turned")
+        mat::spun(tone(metal::STEEL)).rough(0.2).named("hub_turned")
     }
     /// Dark brushed titanium (board v2.9a: #5A6067 to #1E2124 across the arm, so the power and
     /// torque hands never merge with it; reference 02 shows a dark X on the right dial).
     pub fn titanium() -> Mat {
         mat::machined_alu()
-            .color([0.17, 0.20, 0.225])
+            .color(tone([0.17, 0.20, 0.225]))
             .rough(0.36)
             .named("titanium_blue")
+    }
+
+    /// The digital skin's dark machined hardware: channel walls, hubs and compressor vanes.
+    pub fn gunmetal() -> Mat {
+        mat::machined_alu()
+            .color([0.20, 0.205, 0.22])
+            .rough(0.30)
+            .named("gunmetal")
+    }
+    /// A light guide of the digital skin: clear ice-white acrylic, lit in `pass` in the colour
+    /// channel that carries its group, dark otherwise.
+    pub fn guide(group: usize, pass: Option<usize>) -> Mat {
+        let mut c = [0.0_f32; 3];
+        match pass {
+            Some(p) if group / 3 == p => {
+                c[group % 3] = 1.0;
+                mat::led_cap(c, 0.9).named(&format!("guide_lit_{}", group % 3))
+            }
+            _ => mat::led_cap([0.30, 0.33, 0.36], 0.0).rough(0.12).named("guide"),
+        }
+    }
+    /// The digital skin's screens: black glass.
+    pub fn screen() -> Mat {
+        mat::piano_black().named("screen_glass")
     }
 
     /// Recess black.
@@ -808,7 +891,7 @@ mod m {
     }
     /// The gear train's steel (circular graining).
     pub fn train() -> Mat {
-        mat::spun([0.30, 0.312, 0.335]).rough(0.27).named("train_steel")
+        mat::spun(tone([0.30, 0.312, 0.335])).rough(0.27).named("train_steel")
     }
 }
 
@@ -865,10 +948,10 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
     ));
 }
 
-/// The cockpit movement plate.
-fn plate_scene() -> Scene {
+/// The housing with its four milled openings, lit by the plate's rig; the dials go in it.
+fn housing_scene(name: &str) -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
-    let mut sc = Scene::new("bugatti_plate_cockpit", fr);
+    let mut sc = Scene::new(name, fr);
     sc.samples = SAMPLES;
     sc.rig.exposure = PLATE_STOPS;
     // A soft surround (reference 02 stands in a bright cabin): without it every rounded border
@@ -899,26 +982,50 @@ fn plate_scene() -> Scene {
             .fold(f32::MAX, f32::min)
     };
     let voids = opening_holes();
+    // Reference 02: the casting runs on under the main dial as one slim strip ([`STRIP`] px), so
+    // its edge is the traced hull filleted with a circle just outside the dial.
+    let edge = |x: f32, y: f32| {
+        let band = g::C[2] + 2.0 + STRIP - (x - g::C[0]).hypot(y - g::C[1]);
+        -smin(-inner_distance(&shell, x, y), -band, 10.0)
+    };
+    let main = |x: f32, y: f32| (x - g::C[0]).hypot(y - g::C[1]) - g::C[2] - 2.0;
+    let pods = |x: f32, y: f32| {
+        let q = |c: [f32; 3]| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0;
+        q(g::L).min(q(g::RT))
+    };
     let outside = |o: &[Outline], x: f32, y: f32| o.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
     let body = |x: f32, y: f32| {
-        let (e, q) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0));
-        // The rolled tube round each dial (reference 02: broad, bright, standing proud). It runs
-        // out softly into the flank, as a casting does.
-        let tube = (1.0 - ((q - 8.0) / 10.5).powi(2)).max(0.0).powf(1.3);
-        // A fine rail along the outer edge, a groove inside it.
-        let clear = ease(16.0, 24.0, q);
+        let (e, c, p) = (edge(x, y).max(0.0), main(x, y).max(0.0), pods(x, y).max(0.0));
+        // Reference 02: the face runs flat into the main dial and stops at one fine chamfer; only
+        // the pods carry a rolled rim, one broad swell that runs out into the flank with no crease.
+        let width = if p < 8.0 { 8.0 } else { 15.0 };
+        let tube = (-((p - 8.0) / width).powi(2)).exp();
+        let chamfer = 1.4 * (1.0 - c / 1.4).max(0.0);
+        // A fine rail along the outer edge, a groove inside it; it runs on over the main dial.
+        let clear = ease(20.0, 32.0, p) * ease(2.0, 9.0, c);
         let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * ease(2.5, 0.0, (e - 7.0).abs()));
-        HOUSING_Z + round_over(e, 7.0) + 5.0 * ease(0.0, 30.0, e.min(q)) + 10.0 * tube + rail
+        // Where a skin sets the rims in their own metal, a fine joint parts the two.
+        let joint = if two_metals() {
+            1.3 * ease(1.1, 0.0, rim_edge(c, p).abs())
+        } else {
+            0.0
+        };
+        HOUSING_Z + round_over(e, 7.0) + 4.0 * ease(0.0, 30.0, e.min(p)) + 8.0 * tube + rail - chamfer - joint
     };
     let (bx0, by0, bx1, by1) = shell.bounds();
     let housing = cast(
-        [bx0 - 3.0, by0 - 3.0, bx1 + 3.0, by1 + 3.0],
-        0.8,
+        [
+            bx0 - 3.0,
+            by0 - 3.0,
+            bx1 + 3.0,
+            by1.max(g::C[1] + g::C[2] + STRIP + 2.0) + 3.0,
+        ],
+        0.6,
         -10.0,
-        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(outside(&holes, x, y)),
+        |x, y| edge(x, y).min(rim(x, y)).min(outside(&holes, x, y)),
         |x, y, _| body(x, y),
-        // The rolled tubes round the dials take the bezels' metal (a skin may set it apart).
-        |x, y, _| if rim(x, y) < 18.0 { 3 } else { 0 },
+        // The rims round the dials take the bezels' metal (a skin may set it apart).
+        |x, y, _| if rim_edge(main(x, y), pods(x, y)) < 0.0 { 3 } else { 0 },
     );
     sc.add(Part::mesh(
         "housing",
@@ -960,7 +1067,226 @@ fn plate_scene() -> Scene {
             vec![m::bezel(), m::anglage(), m::wall(), m::bevel()],
         ));
     }
+    sc
+}
 
+/// A band of an annulus round `at` from angle `a0` to `a1` (degrees clockwise from 12 o'clock), its
+/// outer side swept on by `lean` degrees.
+fn band(at: [f32; 2], radii: [f32; 2], a0: f32, a1: f32, lean: f32) -> Outline {
+    let n = (((a1 - a0).abs() / 1.5).ceil() as usize).max(3);
+    let p = |r: f32, a: f32| {
+        let (s, c) = a.to_radians().sin_cos();
+        [at[0] + r * s, at[1] - r * c]
+    };
+    let [inner, outer] = radii;
+    let mut v: Vec<[f32; 2]> = (0..=n)
+        .map(|k| p(inner, a0 + (a1 - a0) * k as f32 / n as f32))
+        .collect();
+    v.extend((1..4).map(|k| {
+        let u = k as f32 / 4.0;
+        p(inner + (outer - inner) * u, a1 + lean * u)
+    }));
+    v.extend(
+        (0..=n)
+            .rev()
+            .map(|k| p(outer, a0 + (a1 - a0) * k as f32 / n as f32 + lean)),
+    );
+    v.extend((1..4).rev().map(|k| {
+        let u = k as f32 / 4.0;
+        p(inner + (outer - inner) * u, a0 + lean * u)
+    }));
+    outline(v)
+}
+
+/// The digital skin: black glass screens in the obsidian housing, every lit element a real light
+/// guide sunk in a machined channel. `pass` lights one triple of the [`DIGITAL_GROUPS`], so the
+/// light on the stone, the walls and the glass is Blender's; `None` is the dash under the studio.
+fn digital_scene(pass: Option<usize>) -> Scene {
+    let mut sc = housing_scene("bugatti_digital");
+    let ring = |sc: &mut Scene, name: &str, at: [f32; 2], z: f32, a: f32, b: f32, h: f32, mat: Mat| {
+        sc.add(Part::ring(name, at, z, a, b, h, mat));
+    };
+    // The light line: a guide sunk in the housing's edges, clear of the dials.
+    let (shell, holes) = (hull(), openings());
+    let clear = |x: f32, y: f32| {
+        [g::C, g::L, g::RT]
+            .iter()
+            .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 26.0)
+            .fold(f32::MAX, f32::min)
+    };
+    let line = |x: f32, y: f32| {
+        let d = holes
+            .iter()
+            .map(|h| -inner_distance(h, x, y))
+            .fold(inner_distance(&shell, x, y), f32::min);
+        (1.3 - (d - 8.0).abs()).min(clear(x, y))
+    };
+    let (x0, y0, x1, y1) = shell.bounds();
+    let strip = cast(
+        [x0, y0, x1, y1],
+        0.5,
+        10.0,
+        line,
+        |x, y, _| HOUSING_Z + 10.8 + 0.8 * ease(0.0, 1.0, line(x, y)),
+        |_, _, _| 0,
+    );
+    sc.add(Part::mesh(
+        "light_line",
+        [0.0, 0.0],
+        0.0,
+        strip,
+        vec![m::guide(10, pass)],
+    ));
+    for (name, c) in [("main", g::C), ("left", g::L), ("right", g::RT)] {
+        sc.add(Part::face(
+            &format!("{name}_floor"),
+            [c[0], c[1]],
+            0.0,
+            c[2],
+            m::floor(),
+        ));
+    }
+    // Main dial: the rev guide in ten segments with a steel pin at every thousand, on a chapter ring.
+    let at = [g::C[0], g::C[1]];
+    ring(&mut sc, "chapter", at, 3.0, 186.0, 206.0, 9.0, m::gunmetal());
+    ring(&mut sc, "rev_inner", at, 3.0, 163.0, 168.0, 9.0, m::gunmetal());
+    sc.add(Part::dome(
+        "rev_screen",
+        at,
+        3.0,
+        162.0,
+        5.0,
+        2.0,
+        [m::screen(), m::anglage()],
+    ));
+    for k in 0..=50 {
+        let a = -131.0 + 5.24 * k as f32;
+        let major = k % 5 == 0;
+        let (half, w) = if major { (6.0, 2.2) } else { (3.0, 1.1) };
+        let bar = Outline::rrect(at[0], at[1] - 196.0, w, 2.0 * half, 0.4, 2);
+        sc.add(Part::extrude(
+            &format!("tick_{k}"),
+            rotated(bar, a, at),
+            11.8,
+            0.7,
+            0.2,
+            m::lacquer(),
+        ));
+        if major {
+            let pin = Outline::rrect(at[0], at[1] - 177.0, 1.6, 17.0, 0.4, 2);
+            sc.add(Part::extrude(
+                &format!("pin_{k}"),
+                rotated(pin, a, at),
+                3.0,
+                8.5,
+                0.4,
+                m::hand_steel(),
+            ));
+        }
+    }
+    for k in 0..10 {
+        let a = -131.0 + 26.2 * k as f32;
+        let seg = band(at, [171.0, 182.0], a + 0.65, a + 25.55, 0.0);
+        sc.add(Part::extrude(
+            &format!("rev_{k}"),
+            seg,
+            3.0,
+            6.0,
+            2.0,
+            m::guide(k, pass),
+        ));
+    }
+    // Boost: a compressor wheel, twenty lit blades between machined vanes, 0.1 bar each.
+    let at = [g::L[0], g::L[1]];
+    ring(&mut sc, "boost_shroud", at, 2.0, 125.0, 133.0, 11.0, m::gunmetal());
+    ring(&mut sc, "boost_hub", at, 2.0, 88.0, 94.0, 10.0, m::gunmetal());
+    sc.add(Part::dome(
+        "boost_screen",
+        at,
+        3.0,
+        87.0,
+        4.0,
+        1.5,
+        [m::screen(), m::anglage()],
+    ));
+    for k in 0..=20 {
+        let a = -140.46 + 13.5 * k as f32;
+        let vane = band(at, [93.0, 126.0], a - 1.0, a + 1.0, 13.8);
+        sc.add(Part::extrude(&format!("vane_{k}"), vane, 1.0, 10.0, 1.2, m::gunmetal()));
+        if k < 20 {
+            let blade = band(at, [96.0, 123.0], a + 3.2, a + 10.3, 11.3);
+            sc.add(Part::extrude(
+                &format!("blade_{k}"),
+                blade,
+                1.0,
+                5.5,
+                2.0,
+                m::guide(11 + k / 5, pass),
+            ));
+        }
+    }
+    // Power (one solid guide) and torque (28 steps) climb either side and meet at the top.
+    let at = [g::RT[0], g::RT[1]];
+    ring(&mut sc, "power_outer", at, 2.0, 119.0, 129.0, 10.0, m::gunmetal());
+    ring(&mut sc, "power_inner", at, 2.0, 99.0, 105.0, 9.0, m::gunmetal());
+    sc.add(Part::dome(
+        "power_screen",
+        at,
+        3.0,
+        98.0,
+        4.0,
+        1.5,
+        [m::screen(), m::anglage()],
+    ));
+    for k in 0..2 {
+        let a = -135.0 + 65.5 * k as f32;
+        let seg = band(at, [107.5, 116.5], a, a + 65.5, 0.0);
+        sc.add(Part::extrude(
+            &format!("power_{k}"),
+            seg,
+            2.0,
+            5.5,
+            1.6,
+            m::guide(15 + k, pass),
+        ));
+    }
+    let cell = 131.0 / 28.0;
+    for k in 0..28 {
+        let a = 135.0 - cell * (k as f32 + 1.0);
+        let seg = band(at, [107.5, 116.5], a + 0.6, a + cell - 0.6, 0.0);
+        sc.add(Part::extrude(
+            &format!("torque_{k}"),
+            seg,
+            2.0,
+            5.5,
+            1.2,
+            m::guide(17 + k / 14, pass),
+        ));
+    }
+    let pin = Outline::rrect(at[0], at[1] - 112.0, 4.0, 14.0, 0.8, 3);
+    sc.add(Part::extrude("power_pin", pin, 2.0, 8.5, 0.6, m::hand_steel()));
+    sc.passes.swing = pass.is_none();
+    sc.passes.emission = pass.is_some();
+    sc
+}
+
+/// The metal under the main dial, between its recess and the housing's lower edge (px, reference 02).
+const STRIP: f32 = 8.0;
+
+/// Whether the skin sets the rims round the dials in a metal of their own.
+fn two_metals() -> bool {
+    matches!(skin().as_str(), "white_ceramic" | "forged_carbon" | "burnt_titanium")
+}
+
+/// How far a point lies outside the rims (negative inside): `STRIP` px round the main dial, 17 px
+/// round the pods. `c` and `p` are its distances from the two recesses.
+fn rim_edge(c: f32, p: f32) -> f32 {
+    (c - STRIP).min(p - 17.0)
+}
+
+/// The cockpit movement plate.
+fn plate_scene() -> Scene {
+    let mut sc = housing_scene("bugatti_plate_cockpit");
     // Centre dial, back to front (radii measured on reference 02): the black movement floor, the
     // sunk black number ring, the grey tick ring, the skeleton in the open gap, the X and the hub,
     // the raised bright rev ring with its polished inner bezel, the screwed tabs, the window.
@@ -1684,16 +2010,8 @@ fn sprites() -> Vec<Sprite> {
     ]
 }
 
-/// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
-/// ledger row each.
-fn keep(
-    ctx: &Ctx,
-    sc: &Scene,
-    out: &crate::hero::Rendered,
-    file: &str,
-    what: &str,
-    rows: &mut Vec<String>,
-) -> Result<()> {
+/// A sprite's keys, its highlights levelled.
+fn sprite_keys(out: &crate::hero::Rendered, file: &str) -> Result<Vec<img::Img>> {
     let mut ims = Vec::with_capacity(out.beauty.len());
     for path in &out.beauty {
         let mut im = img::load(path)?.to_channels(4);
@@ -1712,6 +2030,20 @@ fn keep(
     if file.starts_with("hand_") {
         level_hand(&mut ims);
     }
+    Ok(ims)
+}
+
+/// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
+/// ledger row each.
+fn keep(
+    ctx: &Ctx,
+    sc: &Scene,
+    out: &crate::hero::Rendered,
+    file: &str,
+    what: &str,
+    rows: &mut Vec<String>,
+) -> Result<()> {
+    let ims = sprite_keys(out, file)?;
     save_keys(ctx, sc, &ims, file, what, rows)
 }
 
@@ -1994,6 +2326,108 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
+/// Which layer of the exploded view a plate part belongs to, from the back (0) to the housing (4).
+fn layer_of(name: &str) -> usize {
+    let is = |list: &[&str]| list.iter().any(|p| name.starts_with(p));
+    if is(&["housing", "opening"]) {
+        4
+    } else if is(&["movement_floor", "left_floor", "right_floor", "window"]) {
+        0
+    } else if is(&["gap_wheel", "spring"]) {
+        1
+    } else if is(&["speed_", "tick_", "left_", "sub", "right_numbers", "right_lip"]) {
+        2
+    } else {
+        3
+    }
+}
+
+/// The exploded view's layers (TJX, 2026-12-16): the plate's parts in five groups, each rendered alone
+/// from the same tilted lens, so a graphic can lift them apart. To the FH6 drive; no asset is touched.
+fn build_exploded(ctx: &Ctx, scratch: &Path) -> Result<()> {
+    let dir = Path::new(r"D:\FH6\dashes\bugatti_tourbillon\skins\exploded");
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    let plate = plate_scene();
+    for layer in 0..5 {
+        let mut sc = plate.clone();
+        sc.name = format!("bugatti_exploded_{layer}");
+        sc.frame = Frame::rect(-760.0, -360.0, 1520.0, 640.0)
+            .scaled(2.0)
+            .persp(150.0, 52.0);
+        sc.parts.retain(|p| layer_of(&p.name) == layer);
+        if layer == 0 {
+            // The floor is pure black in the dash; here it shows as the plate it is.
+            for p in &mut sc.parts {
+                if p.name.ends_with("floor") {
+                    p.mats = vec![m::gunmetal()];
+                }
+            }
+        }
+        sc.passes.swing = false;
+        let names: Vec<&str> = sc.parts.iter().map(|p| p.name.as_str()).collect();
+        println!("  blender exploded layer {layer}: {}", names.join(" "));
+        let out = sc.render(&ctx.paths, &scratch.join(&sc.name))?;
+        for path in &out.beauty {
+            let mut im = img::load(path)?.to_channels(4);
+            balance_plate(&mut im);
+            img::save_png(&im, &dir.join(format!("layer_{layer}.png")), false, true)?;
+        }
+    }
+    Ok(())
+}
+
+/// The digital study: two ComfyUI textures, the dash under the studio and one pass per three light
+/// groups, to the dash's folder on the FH6 drive; no asset is touched.
+fn build_digital(ctx: &Ctx, scratch: &Path) -> Result<()> {
+    let masters = Path::new(DIGITAL_MASTERS);
+    std::fs::create_dir_all(masters).map_err(|e| io_err(masters, e))?;
+    let dir = Path::new(r"D:\FH6\dashes\bugatti_tourbillon\skins\obsidian");
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    for recipe in [&OBSIDIAN, &GLACIER] {
+        println!("  comfyui {} (seed {})", recipe.name, recipe.seed);
+        let made = texture::make_texture(&ctx.paths, recipe, GRAIN_SIZE, &scratch.join("textures"))?;
+        let to = masters.join(format!("{}.png", recipe.name));
+        std::fs::copy(&made, &to).map_err(|e| io_err(&to, e))?;
+    }
+    println!("  blender digital dash");
+    let out = digital_scene(None).render(&ctx.paths, &scratch.join("digital"))?;
+    for (i, path) in out.beauty.iter().enumerate() {
+        let mut im = img::load(path)?.to_channels(4);
+        balance_plate(&mut im);
+        img::save_png(&im, &dir.join(format!("plate_cockpit_k{i}.png")), false, true)?;
+    }
+    for pass in 0..DIGITAL_GROUPS.div_ceil(3) {
+        println!("  blender digital light pass {pass}");
+        let out = digital_scene(Some(pass)).render(&ctx.paths, &scratch.join(format!("digital_light_{pass}")))?;
+        if let Some(path) = &out.emission {
+            let to = dir.join(format!("light_{pass}.png"));
+            std::fs::copy(path, &to).map_err(|e| io_err(&to, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// A sprite's scene: a square frame with the pivot at its centre.
+fn sprite_scene(sp: &Sprite) -> Scene {
+    let mut sc = Scene::new(&format!("bugatti_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
+    sc.samples = SAMPLES;
+    sc.passes = Passes {
+        beauty: true,
+        swing: true,
+        data: false,
+        ao: false,
+        rmh: false,
+        emission: false,
+    };
+    for p in &sp.parts {
+        sc.add(p.clone());
+    }
+    if sp.file.starts_with("hand_") {
+        sc.rig.exposure = PLATE_STOPS;
+    }
+    sc
+}
+
 /// Builds the sub-dial frost (ComfyUI), the movement plate and the sprites (Blender), and writes
 /// the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -2001,6 +2435,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("bugatti_tourbillon")?;
     let skin = skin();
+    if skin == "obsidian" {
+        return build_digital(ctx, &scratch);
+    }
+    if skin == "exploded" {
+        return build_exploded(ctx, &scratch);
+    }
     if !skin.is_empty() {
         // A study: only the plate, to the dash's folder on the FH6 drive; no asset is touched.
         let plate = plate_scene();
@@ -2012,6 +2452,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let mut im = img::load(path)?.to_channels(4);
             balance_plate(&mut im);
             img::save_png(&im, &dir.join(format!("plate_cockpit_k{i}.png")), false, true)?;
+        }
+        for sp in sprites() {
+            println!("  blender sprite {}, skin {skin}", sp.file);
+            let out = sprite_scene(&sp).render(&ctx.paths, &scratch.join(format!("{}_{skin}", sp.file)))?;
+            for (i, im) in sprite_keys(&out, sp.file)?.iter().enumerate() {
+                img::save_png(im, &dir.join(format!("{}_k{i}.png", sp.file)), false, true)?;
+            }
         }
         return Ok(());
     }
@@ -2040,23 +2487,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &mut rows,
     )?;
     for sp in sprites() {
-        let mut sc = Scene::new(&format!("bugatti_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
-        sc.samples = SAMPLES;
-        sc.passes = Passes {
-            beauty: true,
-            swing: true,
-            data: false,
-            ao: false,
-            rmh: false,
-            emission: false,
-        };
-        for p in sp.parts {
-            sc.add(p);
-        }
+        let sc = sprite_scene(&sp);
         println!("  blender sprite {}", sp.file);
-        if sp.file.starts_with("hand_") {
-            sc.rig.exposure = PLATE_STOPS;
-        }
         let out = sc.render(&ctx.paths, &scratch.join(sp.file))?;
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
