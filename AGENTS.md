@@ -218,10 +218,7 @@ All four follow the `fh6-hmi-design-rules` skill: the 7 rules, the rank order, O
 ### 3C: Retro-Futurist VFD & Cyberpunk Art Director (`RetroCyber`, `SynthwaveOutrun`)
 - Background in synthwave and cyberpunk hardware: Quadra Turbo-R V-Tech, Countach, Vector W8.
 - **Mandate:**
-  - a 45° chamfered cybernetic bezel around a pitch-black `#000000` VFD cavity with 2 px horizontal scanlines
-  - a 24-segment stepped chevron rev arc: 14 cyan → 6 yellow → 4 neon magenta
-  - a ghost `888` 7-segment speedometer
-  - an octagonal `[ 4 ]` gear bay
+  - RetroCyber recreates the Toyota Supra A70 Panoramic Digital Meter: a stepped smoked lens over a `#000000` VFD cavity, a bowed constant-height tach band between a ticked scale arc and a curved baseline with white numerals, the red-zone arc as the built-in shift and limiter cue (steady segments, only the last strobes), a ghost `888` seven-segment speed, an amber gear in the same segment set, slanted outline bar gauges with A70 pictograms (Lead · Design ruling, 2026-12-16).
 
 ### 3D: Tesla FSD 3D Multi-Car ADAS & Vector Visualisation Director (`TeslaAdas`)
 - Background in autonomous-vehicle visualisation: Tesla FSD "Mind of Car" and Mercedes MBUX AR.
