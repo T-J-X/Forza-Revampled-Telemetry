@@ -2,6 +2,16 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+- **Code, first build (14:4x, WIP pushed):** `mod.rs` replaces the scaffold; `tree.rs` ports the r6 generator (seed 370037; trunk 13.008 px, 37 spines, as the board); 12 lib tests pass. The recipe writes the runtime haze (`neuropil_haze_1440x560.png`) from the passed master on the CPU (`--only neuropil_haze_1440`, no GPU lock).
+- **Paused for Bugatti (Project Lead, 14:4x):** the clippy + release preview-export run on the build lane was stopped and its slot released. **Re-run after Bugatti posts MERGED or after the 12-22 reset:** (1) build lane: `cargo fmt --all`, clippy `-D warnings` on fh6-clusters and asset-forge, release asset-forge and preview-export; (2) no lock: `asset-forge --masters neural_cyber_synapse build --set neural_cyber_synapse --only neuropil_haze_1440`, then restore the shared ledgers; (3) local lane: `preview-export --cluster NeuralCyberSynapse`, then DIRECTION CHECK.
+- Thread: "Build NeuralCyberSynapse dash" (one chat per dash), branch `claude/dash-neural-cyber-synapse-914124`; reports to orch-sci-fi by mailbox row.
+- Board: r5 passed Lead · Design's re-gates; r6 (the non-mirrored Rall tree, RESEARCH §11.9) drawn offline and sent for a re-check; Penpot gets r6 after the yes.
+- Assets: recipe written (ComfyUI neuropil candidates; Blender bouton off/on, soma shell, vesicle); jobs queued on the local card. No dash code until the plates pass Tools · Asset check and Lead · Design's 1:1 look check.
+
+- Plates r2 (2026-12-16 13:11): r1 rejected at my own 1:1 vet; r2 sprites at 8139f7fc, neuropil haze_a picked (master only). Waiting on Tools · Asset check (INBOX row), then Lead · Design stage 4. No dash code until both pass.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold.
