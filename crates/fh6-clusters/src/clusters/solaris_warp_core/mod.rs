@@ -4,10 +4,11 @@
 //! Two magnetic-mirror plasma columns stand either side of the gear: each column is ten
 //! brushed-titanium coils (the central eight hoops and a heavier end winding at each cap) with a
 //! teal plasma filament held between them. The revs raise the filament from the bottom coil
-//! towards the top; boost pinches it (thinner, brighter); lateral G leans it; at the shift point an
-//! arc bridges the two columns over the gear and the twelve-pod strip above them turns to the
-//! shift colour; on the limiter only the strip strobes. Penpot board round 4
-//! (`D:\FH6\dashes\solaris_warp_core\boards\r4_*.png`, `README.md`), geometry from `RESEARCH.md`
+//! towards the top; boost pinches it (thinner, brighter); lateral G leans it. The arc between the
+//! columns' tops is the rev counter: its twelve segments light outside-in from both caps, at the
+//! shift point they close into one steady arc over the gear, and on the limiter only the keystone
+//! in the arc's crown strobes. Penpot board round 5
+//! (`D:\FH6\dashes\solaris_warp_core\boards\r5_*.png`, `README.md`), geometry from `RESEARCH.md`
 //! 11.5, physics from section 4 ([`model`]).
 //!
 //! The coils are the Blender sprites (`assets/clusters/solaris_warp_core/{hoop_back,hoop_front,
@@ -17,10 +18,11 @@
 //! the files the coils are procedural ellipses. The dash has no housing: it floats on black.
 //!
 //! Glance ranks:
-//! 1. The gear (Saira Condensed 800, cap 220) between the columns, and the shift cue: the strip
-//!    of twelve pods filling outside-in in the rev stages and the arc bridge between the columns'
-//!    tops at the shift point (both steady, released 100 rpm under it; only the strip strobes on
-//!    the limiter, `ShiftLights::update_split`).
+//! 1. The gear (Saira Condensed 800, cap 220) between the columns, and the shift cue built into
+//!    the arc over it (`ShiftLights::update_split`): the twelve segments fill outside-in in the rev
+//!    stages; from the shift point the arc is closed and steady in the shift colour (released
+//!    100 rpm under it, the keystone dark); on the limiter the arc stays steady and only the 30 px
+//!    keystone strobes, white-hot on, an 18% ember off (a 2 Hz breath with reduced flash).
 //! 2. Speed (Saira Condensed 700, cap 96) under the gear, its unit under it.
 //! 3. The plasma: height = (rpm − idle) ÷ (shift − idle) of the column on the ribbon spring; width
 //!    from the pinch law a = 40 × (1 + 0.48968 b⁺)^(−3/2) px; core level ∝ a^(−8/3) tone-mapped
@@ -46,9 +48,9 @@
 //!
 //! | Zone | Element | Geometry |
 //! |---|---|---|
-//! | Z1 | strip | 12 pods 48 × 36 at y −318..−282, x −350..350, pitch 58.333 |
 //! | Z3 | columns | centres x ±305, hoops 110 wide on y −256 + 42.222 k (k 0..9), end windings at k 0 and 9 |
-//! | Z1 | arc bridge | circle through (−260, −244), (0, −268), (260, −244); 6 px core |
+//! | Z1 | rev arc | circle through (−260, −244), (0, −268), (260, −244); 10 px band; 6 segments a side, 5 px gaps, a 36 px slot in the crown |
+//! | Z1 | keystone | 30 px wedge in the crown slot, radial R − 6 .. R + 10 (top y −278) |
 //! | Z1 | gear | cap middle (0, −80), cap 220 |
 //! | Z2 | speed | cap middle (0, 104), cap 96; unit cap top 176, cap 22 |
 //! | Z4 | thermal cells | x ∓350..∓260; front y 148..164, rear 168..184; four bars each |
@@ -71,8 +73,8 @@ use fh6_kit::{
 };
 use model::MirrorField;
 
-/// Pods in the strip.
-const PODS: u32 = 12;
+/// Segments of the rev arc (six a side, lit outside-in).
+const SEGMENTS: u32 = 12;
 /// Scale of the layout in the hood view (the strip's top and the torque line fit the hood
 /// envelope's y −220..180).
 const HOOD_SCALE: f32 = 0.68;
@@ -105,16 +107,26 @@ const KNOT_H: f32 = 10.0;
 const KNOT_LEVEL: f32 = 0.25;
 /// The plasma's glow (sigma, intensity).
 const PLASMA_GLOW: (f32, f32) = (14.0, 0.55);
-/// The arc bridge's core width and glow.
-const ARC_W: f32 = 6.0;
-/// See [`ARC_W`].
+/// The closed arc's glow (shift point and limiter, steady).
 const ARC_GLOW: (f32, f32) = (10.0, 0.7);
-/// A lit pod's glow.
-const POD_GLOW: (f32, f32) = (9.0, 0.5);
-/// An unlit pod's tinted fill and rim (screen level over clear pixels).
-const POD_UNLIT: f32 = 0.07;
-/// See [`POD_UNLIT`].
-const POD_UNLIT_RIM: f32 = 0.20;
+/// A lit segment's glow.
+const SEG_GLOW: (f32, f32) = (9.0, 0.5);
+/// An unlit segment's tinted fill and rim (screen level over clear pixels).
+const SEG_UNLIT: f32 = 0.07;
+/// See [`SEG_UNLIT`].
+const SEG_UNLIT_RIM: f32 = 0.20;
+/// The dark keystone's titanium fill and rim (screen level over clear pixels).
+const KEY_DARK: f32 = 0.05;
+/// See [`KEY_DARK`].
+const KEY_RIM: f32 = 0.35;
+/// The keystone's ember between limiter flashes (white, screen level).
+const KEY_EMBER: f32 = 0.18;
+/// The keystone's glow when lit (white-hot; kept tight so the strobe stays under 42 px).
+const KEY_GLOW: (f32, f32) = (3.0, 0.5);
+/// Titanium grey of the keystone (#9AA3AD, as board round 5).
+fn titanium() -> Color {
+    Color::srgb8(0x9A, 0xA3, 0xAD, 255)
+}
 /// Labels and units: the static print level (≈ 0.19 relative luminance, under the OLED cap).
 const PRINT: f32 = 0.48;
 /// The procedural coils' level (no sprites).
@@ -153,16 +165,6 @@ const W_PER_HP: f32 = 745.7;
 mod g {
     use fh6_kit::{vec2, Rect, Vec2};
 
-    /// The strip: pod size, centre line, first centre and pitch.
-    pub const POD: Vec2 = vec2(48.0, 36.0);
-    /// See [`POD`].
-    pub const POD_Y: f32 = -300.0;
-    /// See [`POD`].
-    pub const POD_X0: f32 = -320.833;
-    /// See [`POD`].
-    pub const POD_PITCH: f32 = 58.333;
-    /// The pods' corner radius.
-    pub const POD_R: f32 = 7.0;
     /// The columns' centre lines.
     pub const COL_X: [f32; 2] = [-305.0, 305.0];
     /// The top and bottom coil lines and the column's centre.
@@ -231,11 +233,6 @@ mod g {
     /// See [`MODEL_X`].
     pub const MODEL_LABEL_CAP: f32 = 22.0;
 
-    /// The centre of strip pod `i`.
-    pub fn pod(i: usize) -> Vec2 {
-        vec2(POD_X0 + POD_PITCH * i as f32, POD_Y)
-    }
-
     /// The line of coil `k` (0 the top end winding, 9 the bottom one).
     pub fn coil_y(k: usize) -> f32 {
         COL_TOP + (COL_BOT - COL_TOP) * k as f32 / (COILS - 1) as f32
@@ -251,6 +248,63 @@ mod g {
         let right = (ARC_END.y - ARC_C.y).atan2(ARC_END.x - ARC_C.x);
         let left = (ARC_END.y - ARC_C.y).atan2(-ARC_END.x - ARC_C.x);
         (left, right - left)
+    }
+
+    /// The rev arc's band width.
+    pub const ARC_BAND: f32 = 10.0;
+    /// The gap between segments (px along the arc).
+    pub const SEG_GAP: f32 = 5.0;
+    /// Half the crown slot the keystone sits in (px along the chord).
+    pub const SLOT_HALF: f32 = 18.0;
+    /// Half the keystone's width (px along the chord): 30 px, under the 42 px strobe limit.
+    pub const KEY_HALF: f32 = 15.0;
+    /// The keystone's radial extent: from `ARC_R − KEY_IN` to `ARC_R + KEY_OUT`.
+    pub const KEY_IN: f32 = 6.0;
+    /// See [`KEY_IN`].
+    pub const KEY_OUT: f32 = 10.0;
+
+    /// Half the angle of the crown slot, gap included (radians).
+    fn slot_half() -> f32 {
+        (SLOT_HALF / ARC_R).asin() + SEG_GAP / ARC_R
+    }
+
+    /// The angle of one segment (radians): six a side between the cap and the crown slot.
+    fn segment_angle() -> f32 {
+        let (_, sweep) = arc_angles();
+        (sweep * 0.5 - slot_half() - 5.0 * SEG_GAP / ARC_R) / 6.0
+    }
+
+    /// Segment `i` of the twelve (0 and 11 at the caps, lit first; 5 and 6 beside the keystone):
+    /// its start angle and sweep.
+    pub fn segment(i: usize) -> (f32, f32) {
+        let (start, sweep) = arc_angles();
+        let seg = segment_angle();
+        let step = seg + SEG_GAP / ARC_R;
+        if i < 6 {
+            (start + i as f32 * step, seg)
+        } else {
+            let k = (11 - i.min(11)) as f32;
+            (start + sweep - k * step - seg, seg)
+        }
+    }
+
+    /// The closed arc's two halves (cap to crown slot): start angle and sweep.
+    pub fn closed_half(right: bool) -> (f32, f32) {
+        let (start, sweep) = arc_angles();
+        let half = sweep * 0.5 - slot_half();
+        if right {
+            (start + sweep - half, half)
+        } else {
+            (start, half)
+        }
+    }
+
+    /// The keystone in the crown: start angle, sweep, centre radius and radial thickness.
+    pub fn keystone() -> (f32, f32, f32, f32) {
+        let (start, sweep) = arc_angles();
+        let half = (KEY_HALF / ARC_R).asin();
+        let radius = ARC_R + (KEY_OUT - KEY_IN) * 0.5;
+        (start + sweep * 0.5 - half, 2.0 * half, radius, KEY_IN + KEY_OUT)
     }
 }
 
@@ -496,7 +550,7 @@ impl SolarisWarpCore {
             view: View::Cockpit,
             light: VirtualLight::new(t),
             light_moving: false,
-            shift: ShiftLights::new(PODS),
+            shift: ShiftLights::new(SEGMENTS),
             hysteresis_rpm: t.rev_stages.hysteresis_rpm,
             gear: HeroGear::new(t),
             speed: 0,
@@ -582,9 +636,9 @@ impl SolarisWarpCore {
         }
     }
 
-    /// The colour of strip pod `i` while unlit (its rev stage, dim).
-    fn pod_stage(i: usize, pal: &Palette) -> Color {
-        let half = (PODS - 1) as f32 * 0.5;
+    /// The colour of arc segment `i` while unlit (its rev stage, dim).
+    fn segment_stage(i: usize, pal: &Palette) -> Color {
+        let half = (SEGMENTS - 1) as f32 * 0.5;
         let k = (i as f32 - half).abs();
         let rank = 1.0 - (k - 0.5) / (half - 0.5);
         let start = pal.stages[0];
@@ -729,15 +783,14 @@ impl Cluster for SolarisWarpCore {
         let scale = if self.view == View::Hood { HOOD_SCALE } else { 1.0 };
         p.scoped(|p| {
             p.scale(scale);
-            self.draw_strip(p, &pal);
             for c in 0..2 {
                 self.draw_coils(p, c, Half::Back);
                 self.draw_plasma(p, c, &pal);
             }
-            self.draw_arc(p, &pal);
             for c in 0..2 {
                 self.draw_coils(p, c, Half::Front);
             }
+            self.draw_rev_arc(p, &pal);
             self.draw_pulses(p, &pal);
             self.draw_readouts(p, &pal);
             self.draw_cells(p, &pal);
@@ -928,40 +981,63 @@ impl SolarisWarpCore {
         }
     }
 
-    /// The arc bridge between the columns' tops at the shift point (steady, the shift lamp).
-    fn draw_arc(&self, p: &mut Painter<'_>, pal: &Palette) {
-        if !self.shift.over_shift() {
-            return;
-        }
-        let (start, sweep) = g::arc_angles();
-        let shape = Shape::arc(g::ARC_C, g::ARC_R, ARC_W, start, sweep, Cap::Round);
-        let lamp = pal.shift_lamp();
-        p.glow(&shape, lamp, Glow::new(ARC_GLOW.0, ARC_GLOW.1));
-        p.fill(&shape, lamp);
-    }
-
-    /// The strip: outside-in in the rev stages, the shift lamp from the shift point; unlit pods
-    /// show their stage dim.
-    fn draw_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
+    /// The rev arc between the columns' tops (board round 5). Under the shift point its twelve
+    /// segments light outside-in in the rev stages (unlit ones show their stage dim); from the
+    /// shift point the arc is closed and steady in the shift lamp. The keystone in the crown is
+    /// dark titanium until the limiter, where it alone strobes: white-hot on, an 18% ember off.
+    fn draw_rev_arc(&self, p: &mut Painter<'_>, pal: &Palette) {
         let hair = self.hairline();
-        for i in 0..PODS as usize {
-            let rect = Rect::from_center_size(g::pod(i), g::POD);
-            let shape = Shape::round_rect(rect, g::POD_R);
-            match self.shift.color_of(i, pal) {
-                Some(color) => {
-                    p.glow(&shape, color, Glow::new(POD_GLOW.0, POD_GLOW.1));
-                    p.fill(&shape, color);
-                }
-                None => {
-                    let stage = Self::pod_stage(i, pal);
-                    p.fill(&shape, stage.with_alpha(over_clear(POD_UNLIT)));
-                    p.stroke(
-                        &shape,
-                        stage.with_alpha(over_clear(POD_UNLIT_RIM)),
-                        Stroke::rim_px(hair),
-                    );
+        if self.shift.over_shift() {
+            let lamp = pal.shift_lamp();
+            for right in [false, true] {
+                let (start, sweep) = g::closed_half(right);
+                let shape = Shape::arc(g::ARC_C, g::ARC_R, g::ARC_BAND, start, sweep, Cap::Butt);
+                p.glow(&shape, lamp, Glow::new(ARC_GLOW.0, ARC_GLOW.1));
+                p.fill(&shape, lamp);
+            }
+        } else {
+            for i in 0..SEGMENTS as usize {
+                let (start, sweep) = g::segment(i);
+                let shape = Shape::arc(g::ARC_C, g::ARC_R, g::ARC_BAND, start, sweep, Cap::Butt);
+                match self.shift.color_of(i, pal) {
+                    Some(color) => {
+                        p.glow(&shape, color, Glow::new(SEG_GLOW.0, SEG_GLOW.1));
+                        p.fill(&shape, color);
+                    }
+                    None => {
+                        let stage = Self::segment_stage(i, pal);
+                        p.fill(&shape, stage.with_alpha(over_clear(SEG_UNLIT)));
+                        p.stroke(
+                            &shape,
+                            stage.with_alpha(over_clear(SEG_UNLIT_RIM)),
+                            Stroke::rim_px(hair),
+                        );
+                    }
                 }
             }
+        }
+        let (start, sweep, radius, width) = g::keystone();
+        let key = Shape::arc(g::ARC_C, radius, width, start, sweep, Cap::Butt);
+        let white = pal.roles.ink.with_alpha(1.0);
+        if self.shift.strobing() {
+            // The strip logic's strobe (or its breath) on pod 0 is the keystone's: lit when the
+            // pod shows, the ember between.
+            let lamp = pal.shift_lamp();
+            let on = self
+                .shift
+                .color_of(0, pal)
+                .map_or(0.0, |c| (c.a / lamp.a.max(1e-3)).clamp(0.0, 1.0));
+            let level = KEY_EMBER + (1.0 - KEY_EMBER) * on;
+            if on > 0.0 {
+                p.glow(&key, white.fade(on), Glow::new(KEY_GLOW.0, KEY_GLOW.1));
+            }
+            p.fill(&key, white.with_alpha(over_clear(level)));
+            if on <= 0.0 {
+                p.stroke(&key, titanium().with_alpha(over_clear(KEY_RIM)), Stroke::rim_px(hair));
+            }
+        } else {
+            p.fill(&key, titanium().with_alpha(over_clear(KEY_DARK)));
+            p.stroke(&key, titanium().with_alpha(over_clear(KEY_RIM)), Stroke::rim_px(hair));
         }
     }
 
@@ -1138,11 +1214,13 @@ mod tests {
             min: vec2(-880.0, -220.0),
             max: vec2(880.0, 180.0),
         };
-        let top = g::POD_Y - g::POD.y * 0.5;
+        let top = g::ARC_C.y - g::ARC_R - g::KEY_OUT;
         let bottom = g::READOUT_TOP + g::READOUT_CAP + 6.0;
         let corners = [
-            vec2(g::pod(0).x - g::POD.x * 0.5, top),
-            vec2(g::pod(11).x + g::POD.x * 0.5, top),
+            vec2(-g::KEY_HALF, top),
+            vec2(g::KEY_HALF, top),
+            g::ARC_END - vec2(2.0 * g::ARC_END.x, 0.0),
+            g::ARC_END,
             vec2(g::COL_X[0] - g::END_SPRITE.x * 0.5, bottom),
             vec2(g::COL_X[1] + g::END_SPRITE.x * 0.5, bottom),
             g::LOGO.min,
@@ -1156,10 +1234,42 @@ mod tests {
     }
 
     #[test]
-    fn the_strip_spans_both_columns_outer_walls() {
-        assert!((g::pod(0).x - g::POD.x * 0.5 - -345.0).abs() < 1.0);
-        assert!((g::pod(11).x + g::POD.x * 0.5 - 345.0).abs() < 1.0);
-        assert!((g::pod(6).x - g::pod(5).x - g::POD_PITCH).abs() < 1e-3);
+    fn the_rev_arc_segments_match_board_round_5() {
+        let (start, sweep) = g::arc_angles();
+        let along = |a: f32| a * g::ARC_R;
+        // Twelve equal segments of about 35.6 px, 5 px apart, from the caps to the crown slot.
+        let (s0, w0) = g::segment(0);
+        assert!((s0 - start).abs() < 1e-6);
+        assert!((along(w0) - 35.6).abs() < 0.2, "{}", along(w0));
+        let (s11, w11) = g::segment(11);
+        assert!((s11 + w11 - (start + sweep)).abs() < 1e-5);
+        for i in 0..12 {
+            let (s, w) = g::segment(i);
+            assert!((w - w0).abs() < 1e-6);
+            if i != 5 && i != 11 {
+                let (next, _) = g::segment(i + 1);
+                assert!((along(next - s - w) - g::SEG_GAP).abs() < 1e-2, "gap after {i}");
+            }
+        }
+        // Segments are mirror images about the crown (pod i and 11 − i are the same stage).
+        let crown = start + sweep * 0.5;
+        for i in 0..6 {
+            let (a, w) = g::segment(i);
+            let (b, _) = g::segment(11 - i);
+            assert!(((crown - (a + w)) - (b - crown)).abs() < 1e-6);
+        }
+        // The keystone sits in the crown slot with air either side and stays under 42 px.
+        let (k0, kw, kr, kt) = g::keystone();
+        assert!((k0 + kw * 0.5 - crown).abs() < 1e-6);
+        let (s5, w5) = g::segment(5);
+        assert!(along(k0 - (s5 + w5)) > 7.9, "{}", along(k0 - (s5 + w5)));
+        assert!(2.0 * g::KEY_HALF <= 42.0 && kt <= 42.0);
+        assert!((kr - kt * 0.5 - (g::ARC_R - g::KEY_IN)).abs() < 1e-3);
+        // The closed halves span cap to slot and match the segments' outer ends.
+        let (l0, lw) = g::closed_half(false);
+        let (r0, rw) = g::closed_half(true);
+        assert!((l0 - start).abs() < 1e-6 && (r0 + rw - (start + sweep)).abs() < 1e-5);
+        assert!((l0 + lw - (s5 + w5)).abs() < 1e-5, "{} {}", l0 + lw, s5 + w5);
     }
 
     #[test]

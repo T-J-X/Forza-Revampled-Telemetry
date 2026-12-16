@@ -32,6 +32,7 @@ Create `07 · SolarisWarpCore` and draw on the 3840 × 2160 board: two columns 3
 - Done when: the page exists with the states and the signature moments, IDs are in README.md, and exports are in `D:\FH6\dashes\solaris_warp_core\boards\`.
 - Done: yes (2026-12-09, orch-sci-fi: round 2; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
 - Rework: open (2026-12-16, Lead · Design: the 12-pod strip fails the rev-limiter law; round 5 moves the stages into the shift arc's 12 segments with a keystone-only limiter strobe, `D:\FH6\dashes\solaris_warp_core\boards\r4_pod_strip_ruling_orch-reviewers\FINDINGS.md`; R0 before the code render)
+- Rework: done (2026-12-16 13:2x, Lead · Design: board r5 PASS 5/5, cleared for code and the direction-check render; `boards\r5_review_orch-reviewers\FINDINGS.md`)
 
 ### 4. ComfyUI texture (step 3)
 Make `plasma_striation_luma_4096`, seamless 4096² greyscale filamentary striations along one axis, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 for tiling and edges (KPR8).
