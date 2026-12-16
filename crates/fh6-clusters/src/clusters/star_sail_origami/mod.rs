@@ -74,11 +74,16 @@ const UNFOLD_S: f32 = 0.30;
 /// The sun-sensor trail: dots, and the spacing between them (s); five dots over 500 ms.
 const TRAIL: usize = 5;
 const TRAIL_STEP: f32 = 0.1;
-/// The film crinkle (`film_crinkle_shade.png`, Tools · Asset check Check 1): its size on screen
-/// (px per 2048 px tile) and its linear mean. A facet under it is filled at `tone / mean` and the
-/// tile Multiplies it, so the facet keeps its mean tone and the film shows light and dark.
+/// The film crinkle v4 (`film_crinkle_shade.png` and `film_crinkle_spec.png`): its size on screen
+/// (px per 2048 px tile) and the diffuse tile's linear mean. A facet under it is filled at
+/// `tone / mean` and the diffuse tile Multiplies it, so the facet keeps its mean tone with a gentle
+/// ±14 % film. The specular tile (the crease ridges facing the key) is then Added at a gain that
+/// keeps the facet at [`CRINKLE_PEAK`] or under: `CRINKLE_PEAK - tone / mean`, at most
+/// [`CRINKLE_SPEC_MAX`].
 const CRINKLE_TILE_PX: f32 = 1024.0;
 const CRINKLE_MEAN: f32 = 0.55;
+const CRINKLE_PEAK: f32 = 0.35;
+const CRINKLE_SPEC_MAX: f32 = 0.22;
 
 /// Where everything sits in one view, in local px around the anchor (4K authoring space).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -190,6 +195,12 @@ fn finite_or(v: f32, fallback: f32) -> f32 {
     } else {
         fallback
     }
+}
+
+/// The specular film's gain over a facet filled at `fill` (its diffuse tile peaks near 1.0), so the
+/// brightest crease stays at [`CRINKLE_PEAK`] or under.
+fn spec_gain(fill: f32) -> f32 {
+    (CRINKLE_PEAK - fill).clamp(0.0, CRINKLE_SPEC_MAX)
 }
 
 /// Where facet (`wing`, `col`, `row`) samples the film tile: a fixed scatter in 0..1 on each axis
@@ -337,6 +348,7 @@ pub struct StarSailOrigami {
     fresh: bool,
     logo: Logo,
     crinkle: Option<ImageId>,
+    crinkle_spec: Option<ImageId>,
 }
 
 /// Loads `assets/clusters/star_sail_origami/<name>`; `None` draws the plain Lambert facets.
@@ -360,6 +372,7 @@ impl StarSailOrigami {
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
         let crinkle = load_asset(setup, "film_crinkle_shade.png");
+        let crinkle_spec = load_asset(setup, "film_crinkle_spec.png");
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "sciFi");
         let display = setup.fonts.role(FontRole::Display);
@@ -398,6 +411,7 @@ impl StarSailOrigami {
             fresh: true,
             logo: Logo::default(),
             crinkle,
+            crinkle_spec,
         }
     }
 
@@ -633,6 +647,14 @@ impl StarSailOrigami {
                                 p.set_blend(BlendMode::Multiply);
                                 p.fill(&shape, ImagePaint::new(img, rect).repeat());
                             });
+                            let gain = spec_gain(fill);
+                            if let Some(spec) = self.crinkle_spec.filter(|_| gain > 0.0) {
+                                p.scoped(|p| {
+                                    p.set_blend(BlendMode::Add);
+                                    let tint = Color::linear(gain, gain, gain, 1.0);
+                                    p.fill(&shape, ImagePaint::new(spec, rect).repeat().tint(tint));
+                                });
+                            }
                         }
                         None => p.fill(&shape, Color::linear(tone, tone, tone, 1.0)),
                     }
@@ -1018,6 +1040,19 @@ mod tests {
         assert!((n[2] - 1.0).abs() < 1e-6);
         let n = facet_normal((vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0));
         assert_eq!(n, [0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn the_film_spec_keeps_a_facet_under_its_peak() {
+        for fill in [0.0_f32, 0.05, 0.13, 0.2, 0.3, 0.35, 0.6, 1.0] {
+            let g = spec_gain(fill);
+            assert!((0.0..=CRINKLE_SPEC_MAX).contains(&g), "gain {g} at {fill}");
+            // The diffuse tile peaks near 1.0 and the spec tile at 1.0: fill + gain stays at the peak.
+            assert!(
+                fill.min(CRINKLE_PEAK) + g <= CRINKLE_PEAK + 1e-6,
+                "fill {fill} gain {g}"
+            );
+        }
     }
 
     #[test]
