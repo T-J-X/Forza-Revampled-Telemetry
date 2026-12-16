@@ -194,6 +194,10 @@ const FACE_FRAME: [f32; 4] = [-800.0, -114.0, 1600.0, 294.0];
 /// vertical scale k = ease(t) (tilt = acos k), lit by the plate rig, so the light runs across the
 /// glass as it opens.
 const FACE_KEYS: [(&str, f32); 4] = [("f1", 0.2), ("f2", 0.45), ("f3", 0.7), ("f4", 0.9)];
+/// The face's glints stay under the static-glint cap (relative luminance, linear), as Asset check
+/// asked of plates v3 (its corners had 4 to 6 px above 0.35), and its dark ramp is dithered before
+/// the 8-bit quantise (plates v3's f4 showed one-level steps at stretch).
+const FACE_GLINT_CAP: f32 = 0.35;
 /// The fold line (hood-local y; 4K y 1650, the board's FOLD_Y): the hinge's axis.
 const FOLD_Y: f32 = -110.0;
 /// The piano hinge on the strip's lower rail: x span (inside the rail's straight run, which
@@ -276,7 +280,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let folder = master_dir(&job.scene);
         for (i, beauty) in out.beauty.iter().enumerate() {
             let name = runtime_name(job.stem, i);
-            let small = img::box_down(&img::load(beauty)?, job.down());
+            let mut small = img::box_down(&img::load(beauty)?, job.down());
+            if job.fold_k.is_some() {
+                finish_face(&mut small);
+            }
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             rows.push(blender_row(&job, i, &name, beauty, bytes));
             let az = key_azimuth(&job.scene, i);
@@ -386,6 +393,47 @@ fn jobs() -> Vec<Job> {
         });
     }
     v
+}
+
+/// The face's runtime finish: every pixel brighter than [`FACE_GLINT_CAP`] is scaled down to it in
+/// linear light (hue kept), then the colour gets a seeded triangular dither of one 8-bit level, so
+/// the soft ramp quantises without steps. Transparent pixels are left alone; the result is the
+/// same on every run.
+fn finish_face(im: &mut img::Img) {
+    if im.c < 3 {
+        return;
+    }
+    let hash = |x: usize, y: usize, k: u32| {
+        let mut h =
+            (x as u32).wrapping_mul(0x9E37_79B9) ^ (y as u32).wrapping_mul(0x85EB_CA6B) ^ k.wrapping_mul(0xC2B2_AE35);
+        h ^= h >> 16;
+        h = h.wrapping_mul(0x7FEB_352D);
+        h ^= h >> 15;
+        h = h.wrapping_mul(0x846C_A68B);
+        h ^= h >> 16;
+        (h >> 8) as f32 / (1u32 << 24) as f32
+    };
+    for y in 0..im.h {
+        for x in 0..im.w {
+            if im.c == 4 && im.get(x, y, 3) <= 0.0 {
+                continue;
+            }
+            let l = img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2));
+            let d = (hash(x, y, 1) + hash(x, y, 2) - 1.0) / 255.0;
+            for ch in 0..3 {
+                let v = im.get(x, y, ch);
+                let out = if l > FACE_GLINT_CAP {
+                    // Capped: scaled in linear light, then floored to an 8-bit level so the
+                    // quantise cannot lift it back over the cap (no dither on these few px).
+                    let enc = img::srgb_encode(img::srgb_decode(v) * FACE_GLINT_CAP / l);
+                    (enc * 255.0).floor() / 255.0
+                } else {
+                    (v + d).clamp(0.0, 1.0)
+                };
+                im.set(x, y, ch, out);
+            }
+        }
+    }
 }
 
 /// The runtime stem of the face at unfold key frame `key`.
@@ -1269,6 +1317,30 @@ mod tests {
         let slab = face_slab();
         let n = slab.faces.len();
         assert!(normal(&slab, &slab.faces[n - 2])[2] > 0.0 && normal(&slab, &slab.faces[n - 1])[2] < 0.0);
+    }
+
+    #[test]
+    fn the_face_finish_caps_glints_and_dithers_the_ramp_the_same_every_run() {
+        // A ramp from black to past the cap, opaque, with one transparent pixel.
+        let mut a = img::Img::from_fn(64, 4, 4, |x, _| {
+            let v = x as f32 / 63.0;
+            [v, v, v, if x == 0 { 0.0 } else { 1.0 }]
+        });
+        let mut b = a.clone();
+        finish_face(&mut a);
+        finish_face(&mut b);
+        assert_eq!(a, b, "the dither is seeded");
+        assert_eq!(a.get(0, 0, 3), 0.0);
+        for y in 0..a.h {
+            for x in 1..a.w {
+                let q = |ch: usize| (a.get(x, y, ch) * 255.0).round() / 255.0;
+                let l = img::luma(q(0), q(1), q(2));
+                assert!(l <= FACE_GLINT_CAP + 1e-3, "({x}, {y}) {l} after the quantise");
+            }
+        }
+        // Below the cap the dither stays within one 8-bit level.
+        let src = 20.0 / 63.0;
+        assert!((a.get(20, 1, 0) - src).abs() <= 1.0 / 255.0 + 1e-6);
     }
 
     #[test]
