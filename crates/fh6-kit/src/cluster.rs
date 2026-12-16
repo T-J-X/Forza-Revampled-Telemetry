@@ -324,6 +324,26 @@ pub fn effective_shift_rpm(limiter_rpm: f32, shift_pct: f32) -> f32 {
     }
 }
 
+/// Width in rpm of the steady shift state under the limiter's entry for an automatic shift point
+/// (a learned one, or 0.99 x a known limiter): one shift release hysteresis (tokens
+/// `revStages.hysteresisRpm`, 120; [`crate::tokens::RevStages::DEFAULT_HYSTERESIS_RPM`]).
+pub const AUTO_SHIFT_WINDOW_RPM: f32 = crate::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
+
+/// The highest shift rpm an automatic shift point (learned, or limiter-only) may take for
+/// `limiter_rpm`: [`AUTO_SHIFT_WINDOW_RPM`] under the limiter's entry threshold, so the steady
+/// shift state (RL5) always shows before the limiter state. Without the window, 0.99 x a learned
+/// cut is clamped to the limiter's entry itself, and the shift and limiter states come on the
+/// same frame (adoption audit, risk 1). With no usable limiter there is no cap (`f32::MAX`).
+#[must_use]
+pub fn auto_shift_cap(limiter_rpm: f32) -> f32 {
+    let limiter = finite_or(limiter_rpm, 0.0);
+    if limiter >= MIN_LIMITER_RPM {
+        (LIMITER_IN_PCT * limiter - AUTO_SHIFT_WINDOW_RPM).max(0.5 * limiter)
+    } else {
+        f32::MAX
+    }
+}
+
 /// Turns raw telemetry into [`Signals`], smoothing the noisy channels (G, slip).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SignalSmoother {
@@ -517,6 +537,13 @@ fn rev_thresholds(
         shift.min(LIMITER_IN_PCT * limiter_rpm)
     } else {
         shift
+    };
+    // An automatic point (learned, or 0.99 x the known limiter) keeps a steady shift window under
+    // the limiter's entry (RL5; adoption audit risk 1). A driver's own point (profile, OSD) and
+    // the fallback are left as they are.
+    let shift_rpm = match source {
+        ShiftSource::Learned | ShiftSource::LimiterOnly => shift_rpm.min(auto_shift_cap(limiter_rpm)),
+        ShiftSource::Profile | ShiftSource::Manual | ShiftSource::Fallback => shift_rpm,
     };
     let top_gear = forward.is_some_and(|g| revs.is_top_gear(g));
     RevThresholds {
@@ -976,8 +1003,9 @@ mod tests {
                 SignalSmoother::new().update_with_revs(&geared(3000.0, 11_000.0, gear, car), cfg, &t, revs, 0.016);
             (sig.shift_rpm, sig.shift_source, sig.limiter_rpm)
         };
-        // Learned point for gear 1; limiter-only for gear 3: 0.99 x the learned cut, held to the
-        // limiter's "in" point (0.985 x) so the cue is lit whenever the limiter state is (RL6).
+        // Learned point for gear 1; limiter-only for gear 3: 0.99 x the learned cut, held one
+        // steady window (120 rpm) under the limiter's "in" point (0.985 x), so the cue is lit
+        // whenever the limiter state is (RL6) and the steady shift state shows first (RL5).
         let revs = CarRevs {
             car_ordinal: car,
             learned: l,
@@ -987,7 +1015,7 @@ mod tests {
         assert_eq!(
             shift(&revs, &auto, 3),
             (
-                LIMITER_IN_PCT.min(LIMITER_ONLY_PCT) * 10_000.0,
+                (LIMITER_IN_PCT.min(LIMITER_ONLY_PCT) * 10_000.0 - AUTO_SHIFT_WINDOW_RPM),
                 ShiftSource::LimiterOnly,
                 10_000.0
             )
@@ -1150,5 +1178,65 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn rl5_an_automatic_shift_point_keeps_a_steady_window_before_the_limiter() {
+        // Adoption audit risk 1: 0.99 x a learned cut, or a learned gear with no crossing, used to
+        // be clamped onto the limiter's entry itself, so the shift and limiter states came on the
+        // same frame. A learned or limiter-only point now sits one window under that entry.
+        let t = Tokens::default();
+        let cfg = AppConfig::default();
+        for cut in [4_500.0, 7_200.0, 9_000.0, 18_000.0] {
+            let display_gap = 1.08 * cut;
+            for revs in [
+                CarRevs {
+                    car_ordinal: 5,
+                    learned: learned(5, cut, &[], 0),
+                    ..CarRevs::default()
+                },
+                CarRevs {
+                    car_ordinal: 5,
+                    learned: learned(5, cut, &[0.99 * cut, 0.99 * cut, 0.99 * cut], 0),
+                    ..CarRevs::default()
+                },
+            ] {
+                let mut s = SignalSmoother::new();
+                let (mut shift_frame, mut limiter_frame) = (None, None);
+                for i in 0..3_000u32 {
+                    let rpm = cut * (0.8 + 0.2 * i as f32 / 3_000.0);
+                    let sig = s.update_with_revs(&geared(rpm, display_gap, 2, 5), &cfg, &t, &revs, 0.016);
+                    assert!(
+                        sig.shift_rpm <= LIMITER_IN_PCT * cut - AUTO_SHIFT_WINDOW_RPM + 1e-3,
+                        "{cut}: {} {:?}",
+                        sig.shift_rpm,
+                        sig.shift_source
+                    );
+                    if sig.rpm >= sig.shift_rpm {
+                        shift_frame.get_or_insert(i);
+                    }
+                    if sig.on_limiter {
+                        limiter_frame.get_or_insert(i);
+                    }
+                }
+                let (shift, limiter) = (shift_frame.unwrap_or(u32::MAX), limiter_frame.unwrap_or(0));
+                assert!(shift < limiter, "{cut}: a steady shift window exists ({shift} < {limiter})");
+            }
+        }
+        // A driver's own point and the fallback are unchanged.
+        let profile = CarRevs {
+            car_ordinal: 5,
+            overrides: RevOverrides {
+                limiter_rpm: Some(9_000.0),
+                shift_rpm: Some(8_900.0),
+                ..RevOverrides::default()
+            },
+            ..CarRevs::default()
+        };
+        let sig = SignalSmoother::new().update_with_revs(&geared(3_000.0, 9_000.0, 2, 5), &cfg, &t, &profile, 0.016);
+        assert_eq!((sig.shift_rpm, sig.shift_source), (LIMITER_IN_PCT * 9_000.0, ShiftSource::Profile));
+        let plain = SignalSmoother::new().update(&geared(3_000.0, 8_700.0, 2, 5), &cfg, &t, 0.016);
+        assert_eq!(plain.shift_rpm, effective_shift_rpm(8_700.0, 0.97));
+        assert!(auto_shift_cap(0.0) > 1e30 && auto_shift_cap(f32::NAN) > 1e30);
     }
 }

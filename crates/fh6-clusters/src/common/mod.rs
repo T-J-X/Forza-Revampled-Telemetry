@@ -114,6 +114,8 @@ impl ShiftLights {
     /// shift lamp (no strobe, no breath), released only once the rpm falls `hysteresis_rpm`
     /// (tokens `revStages.hysteresisRpm`) under the shift rpm; only `on_limiter` (normally
     /// [`Signals::on_limiter`]) strobes, lit on its first frame, and it implies the shift.
+    /// With [`Signals::no_shift_cue`] set (the top gear, or a car with no shift cue; RL17) the
+    /// strip shows no build-up stage and no shift lamp, only the limiter.
     #[allow(clippy::too_many_arguments)]
     pub fn update_split(
         &mut self,
@@ -130,6 +132,15 @@ impl ShiftLights {
         let hysteresis = fh6_kit::math::finite_or(hysteresis_rpm, 0.0).max(0.0);
         self.split = true;
         self.limiter = on_limiter;
+        if sig.no_shift_cue {
+            // RL17: no gear to shift to (the top gear, or a car with no shift cue). No build-up
+            // stage and no steady shift lamp; the limiter still lights and strobes the strip
+            // (`Signals::no_shift_cue`: "the limiter state still shows").
+            self.over_shift = on_limiter;
+            self.follow(if on_limiter { 1.0 } else { 0.0 }, dt);
+            self.run_strobe(self.limiter, t, dt, reduced_flash);
+            return;
+        }
         self.over_shift = if shift_rpm < 1.0 {
             on_limiter
         } else if on_limiter || rpm >= shift_rpm {
@@ -419,5 +430,34 @@ mod tests {
         assert_eq!(s.value(), 118);
         s.update(1500.0);
         assert_eq!(s.value(), 999);
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_shows_no_stage_and_no_shift_lamp_but_the_limiter() {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "raceDash");
+        let at = |rpm: f32, no_shift_cue: bool| Signals {
+            rpm,
+            max_rpm: 8700.0,
+            limiter_rpm: 8700.0,
+            shift_rpm: 8439.0,
+            shift_fraction: rpm / 8439.0,
+            no_shift_cue,
+            ..Signals::default()
+        };
+        let hyst = t.rev_stages.hysteresis_rpm;
+        for rpm in [6500.0, 7800.0, 8450.0, 8560.0] {
+            let mut s = ShiftLights::new(15);
+            s.update_split(&at(rpm, true), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!(!s.over_shift && (0..15).all(|i| s.pod_color(i, &pal).is_none()), "{rpm}");
+            let mut cued = ShiftLights::new(15);
+            cued.update_split(&at(rpm, false), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
+            assert!((0..15).any(|i| cued.pod_color(i, &pal).is_some()), "{rpm} lights with a cue");
+        }
+        // On the limiter the strip still strobes, lit on its first frame.
+        let mut s = ShiftLights::new(15);
+        s.update_split(&at(8680.0, true), true, hyst, &pal, 0.0, 1.0 / 60.0, false);
+        assert!(s.over_shift && s.animating());
+        assert_eq!(s.pod_color(7, &pal), Some(pal.shift_lamp()));
     }
 }
