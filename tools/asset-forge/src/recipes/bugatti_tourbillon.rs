@@ -56,6 +56,7 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{self, Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
+use crate::hero::rig::Light;
 use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img;
@@ -101,7 +102,7 @@ const FACE_MEAN: f32 = 0.03;
 const FACE_GAIN_MAX: f32 = 4.0;
 /// The speed hand's length as a share of the centre radius (board v2.8: reference 02 measured
 /// with a protractor, the real tip reaches the speed scale).
-const SPEED_HAND: f32 = 0.84;
+const SPEED_HAND: f32 = 0.80;
 /// The centre wheel's pitch radius: its tips at the cluster's `CENTRE_WHEEL_R` (0.30 R less a
 /// wheel's pitch radius less 1 px).
 const CENTRE_PITCH_R: f32 = 0.30 * g::C[2] - g::WHEEL[0] - 1.0 - 2.5;
@@ -116,7 +117,7 @@ const FROST_CLAMP: f32 = 2.0;
 /// seam-repaint cross at the half, and no two faces share a pixel.
 const FROST_WINDOWS: [[f32; 2]; 3] = [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75]];
 /// The frost's swing in luminance per standard deviation of the neutral grain.
-const FROST: f32 = 0.22;
+const FROST: f32 = 0.08;
 /// The sheen a swing key adds across a sub-dial face (luminance swing at the rim, per unit of
 /// the key's move).
 const SHEEN: f32 = 0.18;
@@ -201,8 +202,8 @@ mod g {
     pub const SUB_R: f32 = 57.0;
     /// See [`SUB_R`].
     pub const SUBS: [[f32; 2]; 3] = [[-414.5, 30.2], [-289.6, 27.1], [-347.0, 135.7]];
-    /// Gear-train wheel radius (0.095 R) and teeth; its centres sit at 0.30 R, 0°, 90° and 180°.
-    pub const WHEEL: [f32; 2] = [19.95, 24.0];
+    /// Gear-train wheel radius (reference 02: 0.124 R) and teeth; its centres sit at 0.283, 0.337 and 0.263 R, 0°, 90° and 180°.
+    pub const WHEEL: [f32; 2] = [26.0, 30.0];
 }
 
 /// A point at `r` px and `deg` degrees clockwise from 12 o'clock round `(cx, cy)` (the board's `P`).
@@ -517,7 +518,7 @@ mod m {
     }
     /// The polished anglage round the housing, the openings and every bezel's edge.
     pub fn anglage() -> Mat {
-        mat::polished(metal::ALUMINIUM).rough(0.1).named("anglage_polished")
+        mat::polished(metal::ALUMINIUM).rough(0.22).named("anglage_polished")
     }
     /// A bezel's walls.
     pub fn wall() -> Mat {
@@ -526,7 +527,10 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::brushed([0.20, 0.20, 0.21]).rough(0.32).named("bridge_steel")
+        mat::brushed([0.29, 0.29, 0.30])
+            .rough(0.36)
+            .set("grain", 0.5)
+            .named("bridge_steel")
     }
     /// The bright rev ring and the power dial's inner ring: turned steel (reference 02).
     pub fn rev_ring() -> Mat {
@@ -534,7 +538,7 @@ mod m {
     }
     /// The number rings: satin black lacquer.
     pub fn number_ring() -> Mat {
-        mat::piano_black().set("coat_rough", 0.3).named("number_ring")
+        mat::matte([0.006, 0.006, 0.007]).rough(0.55).named("number_ring")
     }
     /// The grey tick ring, the 12 o'clock cock and the window's surround.
     pub fn tick_ring() -> Mat {
@@ -546,15 +550,15 @@ mod m {
     }
     /// The left pod's carrier plate.
     pub fn carrier() -> Mat {
-        mat::spun([0.20, 0.205, 0.215]).rough(0.4).named("left_carrier")
+        mat::spun([0.30, 0.305, 0.315]).rough(0.4).named("left_carrier")
     }
     /// The skeleton deep in the open gap.
     pub fn skeleton() -> Mat {
-        mat::polished([0.22, 0.22, 0.23]).rough(0.3).named("skeleton")
+        mat::polished([0.45, 0.45, 0.47]).rough(0.3).named("skeleton")
     }
     /// The movement's floor, far down and nearly black.
     pub fn floor() -> Mat {
-        mat::matte([0.004, 0.004, 0.005]).named("movement_floor")
+        mat::emissive([0.0, 0.0, 0.0], 0.0).named("movement_floor")
     }
     /// A screw head (the housing's fasteners).
     pub fn screw() -> Mat {
@@ -640,6 +644,14 @@ fn plate_scene() -> Scene {
     let mut sc = Scene::new("bugatti_plate_cockpit", fr);
     sc.samples = SAMPLES;
     sc.rig.exposure = PLATE_STOPS;
+    // A soft surround (reference 02 stands in a bright cabin): without it every rounded border
+    // and dial rim mirrored the dark studio and the pods' rims fell to black.
+    let span = fr.w.max(fr.h);
+    for (name, az) in [("cyc_n", -90.0_f32), ("cyc_e", 0.0), ("cyc_s", 90.0), ("cyc_w", 180.0)] {
+        sc.rig
+            .lights
+            .push(Light::soft(name, az, 30.0, span * 2.2, span * 1.3, 0.30));
+    }
     sc.passes = Passes {
         beauty: true,
         swing: true,
@@ -674,7 +686,7 @@ fn plate_scene() -> Scene {
                 + 7.0 * (1.0 - (-d / 30.0).exp())
                 + 5.0 * (swell * swell * (3.0 - 2.0 * swell))
         },
-        |x, y, d| u8::from(rim(x, y) < 16.0 || d < 4.5),
+        |_, _, d| u8::from(d < 3.0),
     );
     sc.add(Part::mesh(
         "housing",
@@ -732,6 +744,42 @@ fn plate_scene() -> Scene {
             m::skeleton(),
         ));
     }
+    for (i, a) in [-19.0_f32, 20.0, 79.0, 101.0, 262.0, 281.0].iter().enumerate() {
+        sc.add(Part::mesh(
+            &format!("gap_wheel{i}"),
+            polar(cx, cy, r * 0.64, *a),
+            3.0,
+            toothed_rim(7.0, 10.0, 13.0, 16, 2.0),
+            vec![m::skeleton()],
+        ));
+    }
+    // A pierced triangular bridge in each quarter of the X carries its jewel (reference 02).
+    for a in [0.0_f32, 90.0, 180.0, 270.0] {
+        let t = [[-0.21 * r, -0.42 * r], [0.21 * r, -0.42 * r], [0.0, -0.10 * r]];
+        let (body, hole) = (
+            rounded(&t, 5.0),
+            rounded(&t.map(|p| [p[0] * 0.62, (p[1] + 0.313 * r) * 0.62 - 0.313 * r]), 3.0),
+        );
+        let (sn, cs) = a.to_radians().sin_cos();
+        let mut bridge = cast(
+            [-0.23 * r, -0.44 * r, 0.23 * r, -0.08 * r],
+            1.0,
+            0.0,
+            |x, y| inner_distance(&body, x, y).min(-inner_distance(&hole, x, y)),
+            |_, _, d| 2.0 + round_over(d, 1.5),
+            |_, _, d| u8::from(d < 1.0),
+        );
+        for v in &mut bridge.verts {
+            *v = [v[0] * cs - v[1] * sn, v[0] * sn + v[1] * cs, v[2]];
+        }
+        sc.add(Part::mesh(
+            &format!("jewel_bridge_{a:.0}"),
+            [cx, cy],
+            1.0,
+            bridge,
+            vec![m::skeleton(), m::anglage(), m::wall()],
+        ));
+    }
     let cock = Outline::rrect(cx, cy - r * 0.645, r * 0.17, r * 0.15, 6.0, 5);
     sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.2, m::tick_ring()));
     bearing(&mut sc, "jewel12", [cx, cy - r * 0.644], 7.2, 0.026 * r);
@@ -787,7 +835,7 @@ fn plate_scene() -> Scene {
     );
     sc.add(Part::extrude(
         "hub_plate",
-        Outline::rrect(cx, cy, 44.0, 44.0, 6.0, 4),
+        Outline::rrect(cx, cy, 32.0, 32.0, 15.0, 8),
         10.0,
         4.0,
         1.0,
@@ -817,14 +865,7 @@ fn plate_scene() -> Scene {
     // The window stands under the rev ring, whose lower edge overlaps its flat top.
     sc.add(Part::extrude("window_rim", window(3.0), 8.0, 6.5, 2.4, m::tick_ring()));
     sc.add(Part::extrude("window_lip", window(1.2), 9.0, 6.0, 0.8, m::anglage()));
-    sc.add(Part::extrude(
-        "window",
-        window(0.0),
-        10.0,
-        5.4,
-        0.0,
-        mat::piano_black().set("coat_rough", 0.15).named("window_lens"),
-    ));
+    sc.add(Part::extrude("window", window(0.0), 10.0, 5.4, 0.0, m::recess()));
 
     // Left pod: a screwed grey carrier with three curved openings, the sub-dials sunk in it.
     let [lx, ly, lr] = g::L;
@@ -1195,14 +1236,14 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
-            what: "the rev hand (0.60 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: hand("hand_rpm", 0.60 * cr, 0.08 * cr, 8.0, lacquer(), None, true),
+            what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
+            parts: hand("hand_rpm", 0.575 * cr, 0.14 * cr, 11.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
-            what: "the speed hand (0.84 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: hand("hand_speed", SPEED_HAND * cr, 0.12 * cr, 7.0, lacquer(), None, true),
+            what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
+            parts: hand("hand_speed", SPEED_HAND * cr, 0.13 * cr, 12.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_sub",
