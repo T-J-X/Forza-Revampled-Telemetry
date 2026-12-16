@@ -1101,12 +1101,17 @@ pub fn plate_study(
         let dir = out.join("plate-study").join(name);
         fs::create_dir_all(&dir)?;
         // Only a car whose backdrop has the game's framing is shown with the dashes (at today's
-        // size and place); a press photo of the cabin gets its plates alone.
-        let dashes: &[ClusterTheme] = if car["dashes"].as_bool().unwrap_or(false) {
-            &STUDY_DASHES
-        } else {
-            &[]
+        // size and place); a press photo of the cabin gets its plates alone. `"dashes": true`
+        // shows the study's three; a list of names shows those (the fit board's shipped dashes).
+        let listed: Vec<ClusterTheme> = match &car["dashes"] {
+            serde_json::Value::Array(names) => names
+                .iter()
+                .map(|n| serde_json::from_value::<ClusterTheme>(n.clone()))
+                .collect::<std::result::Result<_, _>>()?,
+            serde_json::Value::Bool(true) => STUDY_DASHES.to_vec(),
+            _ => Vec::new(),
         };
+        let dashes: &[ClusterTheme] = &listed;
         let (x, y, w, h) = if dashes.is_empty() {
             plate_crop(&hug, &fill).ok_or_else(|| format!("plate study: {name} has an empty stencil"))?
         } else {
