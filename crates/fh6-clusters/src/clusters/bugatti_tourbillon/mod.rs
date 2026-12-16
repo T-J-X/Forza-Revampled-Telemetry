@@ -4,23 +4,23 @@
 //!
 //! The Blender movement plate (`art.rs`, recipe `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`)
 //! is drawn at full strength and cross-faded across its three key lights by lateral G; the
-//! printed scales, the live hands, the visible gear train and the seven shift rubies are drawn on
-//! top.
+//! printed scales, the live hands, the visible gear train and the red zone are drawn on top
+//! (board v2.9: the real car's bright aluminium and white numerals; TJX, 2026-12-16).
 //!
 //! Zone table (local 4K px round the cockpit anchor (1920, 1835); the envelope is 1440 × 560
 //! from (−720, −320)):
 //!
 //! | Zone | Part | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the outer scale (0.70–0.78 R, numerals at 0.87 R), revs on the raised ring (ticks 0.60–0.66 R, numerals at 0.545 R), the red inlay and the seven rubies at 0.68–0.695 R from the live shift rpm to the limiter, the gear train inside 0.48 R (three wheels and the 40-tooth centre wheel), the fourth ruby at 9 o'clock (0.42 R) with the logo zone beside it, the window at 6 o'clock (gear and speed) |
+//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the outer scale (0.70–0.78 R, numerals at 0.87 R), revs on the raised ring (ticks 0.60–0.66 R, numerals at 0.545 R), the red zone at 0.695 R from the live shift rpm to the limiter, the gear train inside 0.48 R (three wheels and the 40-tooth centre wheel), the fourth ruby at 9 o'clock (0.42 R) with the logo zone beside it, the window at 6 o'clock (gear and speed) |
 //! | L | left dial | (−350, 64) | R 140 | rank 4: tyre temperatures (two white batons, the rear shorter), boost, fuel on three sub-dials (R 57) |
 //! | RT | right dial | (350, 64) | R 135 | rank 4: power (outer, 0.80–0.92 R) and torque (inner, 0.50–0.57 R, numerals 2 to 10), a wheel under each of its four rubies |
 //!
 //! Signature moments:
-//! - **The limiter:** only the seven rubies strobe (white-hot on, smoked off, 10 Hz on the shared
-//!   strobe), the red inlay under them lights full and steady through the limiter, the window's
-//!   rim holds a steady accent from the shift point, and the gear pulses at 2 Hz on the limiter
-//!   (HeroGear; rev-limiter spec RL4, RL13, RL20; `jewels.rs`).
+//! - **The limiter:** the real dial's red zone is the rev instrument (`zone.rs`): it brightens
+//!   in three steps, lights full and steady at the shift with the gear in the window turning red,
+//!   and on the limiter only its last 28 px strobe white-hot (dark on the off phase, 10 Hz on the
+//!   shared strobe) while the gear pulses at 2 Hz (HeroGear; rev-limiter spec RL4, RL13, RL20).
 //! - **The retrograde drop:** on an upshift the rev hand falls back on its spring and every wheel,
 //!   the pinion and the rack of its train run back with it at their ratios (`train.rs`), while
 //!   the window shows the new gear. At idle the movement is still.
@@ -32,8 +32,8 @@
 //! the game sends nothing).
 mod art;
 mod draw;
-mod jewels;
 mod train;
+mod zone;
 
 use crate::common::hero_gear::HeroGear;
 use crate::common::speed::TabularSpeed;
@@ -46,8 +46,8 @@ use fh6_kit::{
     vec2, Cluster, FontId, FontRole, FrameInput, Layout, Logo, LogoZone, Painter, Palette, Signals, Smoothed,
     SpeedUnit, Spring, SpringSpec, Tokens, Vec2, View,
 };
-use jewels::JewelRow;
 use train::TrainAngles;
+use zone::RedZone;
 
 /// The centre dial: centre and radius (local px).
 const C: Vec2 = Vec2 { x: 0.0, y: -76.0 };
@@ -65,16 +65,16 @@ const SUBS: [Vec2; 3] = [
     Vec2 { x: -343.0, y: 131.2 },
 ];
 const SUB_R: f32 = 57.0;
-/// The window at 6 o'clock: top y, bottom y (before the sag), top width, side inset, the sag's
-/// control point below the bottom.
+/// The window at 6 o'clock, the real car's D-shaped lens (board v2.9, reference 02; the plate's
+/// recipe draws the same): the straight top's y, its half width, the round bottom's radius and the
+/// top corners' drop.
 const WIN_TOP: f32 = 43.7;
-const WIN_BOTTOM: f32 = 97.7;
-const WIN_W: f32 = 243.6;
-const WIN_INSET: f32 = 18.0;
-const WIN_SAG: f32 = 141.7;
-/// Points of the window's outline (the top edge, the right side, the sagging bottom, the left
-/// side), for the accent rim.
-const WIN_POINTS: usize = 14;
+const WIN_HALF: f32 = 121.8;
+const WIN_ROUND: f32 = 139.65;
+const WIN_CORNER: f32 = 10.0;
+/// Points of the window's outline (the top edge's two ends, then the round bottom from right to
+/// left), for the plate's procedural fallback.
+const WIN_POINTS: usize = 26;
 /// The fourth ruby at 9 o'clock in its own setting (board v2.8, reference 04), as a share of R.
 const JEWEL9_R: f32 = 0.42;
 /// The logo zone beside it, between the ruby (its setting ends at x -80) and the centre wheel's
@@ -82,9 +82,8 @@ const JEWEL9_R: f32 = 0.42;
 /// both by 2 px or more, so nothing turning ever covers the emblem; no recess or rim).
 const LOGO_C: Vec2 = Vec2 { x: -63.0, y: -76.0 };
 const LOGO_SIZE: Vec2 = Vec2 { x: 28.0, y: 44.0 };
-/// The rubies' ring and the red inlay's ring.
-const RUBY_RING: f32 = 0.68 * R;
-const INLAY_RING: f32 = 0.695 * R;
+/// The red zone's ring (board v2.9: the real dial's red zone on the rev ring's edge).
+const ZONE_RING: f32 = 0.695 * R;
 /// The gear train: the three 24-tooth wheels sit 0.30 R from the hub at 12, 3 and 6 o'clock.
 const WHEEL_ORBIT: f32 = 0.30 * R;
 const WHEEL_AT_DEG: [f32; 3] = [0.0, 90.0, 180.0];
@@ -214,19 +213,17 @@ fn at(c: Vec2, r: f32, deg: f32) -> Vec2 {
 
 /// The window's outline (local px).
 fn window_outline() -> [Vec2; WIN_POINTS] {
-    let half = WIN_W * 0.5;
+    let (sx, sy) = (WIN_HALF - 1.0, WIN_TOP + WIN_CORNER);
+    let cy = sy - (WIN_ROUND * WIN_ROUND - sx * sx).max(0.0).sqrt();
+    let a0 = (sy - cy).atan2(sx);
+    let a1 = core::f32::consts::PI - a0;
     let mut pts = [Vec2::ZERO; WIN_POINTS];
-    pts[0] = vec2(-half, WIN_TOP);
-    pts[1] = vec2(half, WIN_TOP);
-    // The bottom: a quadratic from the right side's foot to the left's, sagging through WIN_SAG.
-    let a = vec2(half - WIN_INSET, WIN_BOTTOM);
-    let b = vec2(-half + WIN_INSET, WIN_BOTTOM);
-    let ctrl = vec2(0.0, WIN_SAG);
+    pts[0] = vec2(-WIN_HALF + WIN_CORNER, WIN_TOP);
+    pts[1] = vec2(WIN_HALF - WIN_CORNER, WIN_TOP);
     let n = WIN_POINTS - 2;
     for (i, slot) in pts.iter_mut().skip(2).enumerate() {
-        let t = i as f32 / (n - 1) as f32;
-        let u = 1.0 - t;
-        *slot = a * (u * u) + ctrl * (2.0 * u * t) + b * (t * t);
+        let a = a0 + (a1 - a0) * i as f32 / (n - 1) as f32;
+        *slot = vec2(WIN_ROUND * a.cos(), cy + WIN_ROUND * a.sin());
     }
     pts
 }
@@ -279,7 +276,7 @@ pub struct BugattiTourbillon {
     speed_hand: Spring,
     speed: TabularSpeed,
     gear: HeroGear,
-    jewels: JewelRow,
+    zone: RedZone,
     /// The limiter strobe's own clock (s since `on_limiter` came on) and last frame's flag.
     strobe_t: f32,
     limiter_seen: bool,
@@ -341,7 +338,7 @@ impl BugattiTourbillon {
             speed_hand: Spring::new(t.springs.needle, 0.0),
             speed: TabularSpeed::new(),
             gear: HeroGear::new(t),
-            jewels: JewelRow::new(&t.rev_stages),
+            zone: RedZone::new(&t.rev_stages),
             strobe_t: 0.0,
             limiter_seen: false,
             train: TrainAngles::default(),
@@ -513,7 +510,7 @@ impl Cluster for BugattiTourbillon {
         } else {
             0.0
         };
-        self.jewels
+        self.zone
             .update(&sig, &self.palette, self.strobe_t, dt, input.reduced_flash);
 
         self.speed.update(sig.speed);
@@ -537,7 +534,7 @@ impl Cluster for BugattiTourbillon {
 
     fn animating(&self) -> bool {
         let rpm = finite_or(self.sig.rpm, 0.0).clamp(0.0, self.scale.top());
-        self.jewels.animating()
+        self.zone.animating()
             || self.gear.animating()
             || !self.rev.settled(rpm, 1.0)
             || !self.speed_hand.settled(finite_or(self.sig.speed, 0.0), 0.05)
@@ -569,9 +566,9 @@ mod tests {
     }
 
     #[test]
-    fn the_red_zone_and_rubies_follow_the_live_limiter_at_every_car() {
-        // RL15/RL16: the band runs from the live shift rpm to the live limiter and never sits on a
-        // rounded scale end; the numerals keep their spacing.
+    fn the_red_zone_follows_the_live_limiter_at_every_car() {
+        // RL15/RL16: the zone runs from the live shift rpm to the live limiter and never sits on a
+        // rounded scale end; its flashing tip fits inside the zone; the numerals keep their spacing.
         for lim in [
             4500.0_f32, 7000.0, 7050.0, 8700.0, 9500.0, 12_000.0, 18_000.0, 21_000.0, 24_500.0, 30_000.0, 39_500.0,
         ] {
@@ -581,16 +578,9 @@ mod tests {
             assert!(a < REV_START_DEG + 270.0 - 0.5, "limiter {lim} at the stop");
             for pct in [0.80_f32, 0.92, 0.97, 1.0] {
                 let shift = lim * pct;
-                let row = jewels::row_geometry(shift, lim, RUBY_RING, s.deg_per_k);
-                // The last stone sits on the limiter; the first on the shift, or below it when
-                // the band is narrower than the finest row.
-                assert!((row.rpm[jewels::STONES - 1] - lim).abs() < 1e-2);
-                assert!(row.rpm[0] <= shift + 1e-2 && row.rpm[0] >= 0.0);
-                assert!(
-                    row.chaton_r >= 0.48 * jewels::MIN_PITCH_PX - 1e-3,
-                    "lim {lim} pct {pct}"
-                );
-                assert!(row.rpm.windows(2).all(|w| w[1] > w[0]));
+                let a0 = s.angle(shift);
+                assert!(a0 <= a + 1e-3, "lim {lim} pct {pct}");
+                assert!(zone::tip_deg(ZONE_RING) > 0.0 && zone::tip_deg(ZONE_RING) < 15.0);
             }
             // Numeral spacing along the ring at 0.545 R stays over 18 px.
             let spacing = (0.545 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
@@ -653,8 +643,8 @@ mod tests {
     fn the_window_outline_is_closed_and_inside_the_centre_dial() {
         let w = window_outline();
         for p in w {
-            assert!(p.x.abs() <= WIN_W * 0.5 + 1e-3);
-            assert!(p.y >= WIN_TOP - 1e-3 && p.y <= WIN_SAG);
+            assert!(p.x.abs() <= WIN_HALF + 1e-3);
+            assert!(p.y >= WIN_TOP - 1e-3 && p.y <= 123.0, "{p:?}");
             assert!((p - C).length() <= R + 1.0, "{p:?} outside the dial");
         }
     }

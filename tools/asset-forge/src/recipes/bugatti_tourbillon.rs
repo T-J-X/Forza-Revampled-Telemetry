@@ -1,25 +1,25 @@
 //! BugattiTourbillon's bespoke assets (`assets/clusters/bugatti_tourbillon/`, ledger
-//! `assets/clusters/bugatti_tourbillon/ASSETS.md`), set `bugatti_tourbillon`, drawn from board v2.4
-//! (the plate) and v2.5 (the shift chatons; `D:\FH6\dashes\bugatti_tourbillon\boards\v2.5\NOTES.md`)
-//! (`crates/fh6-clusters/src/clusters/bugatti_tourbillon/RESEARCH.md` §11.y to §11.zzz; renders
-//! and generator in `D:\FH6\dashes\bugatti_tourbillon\boards\v2.4\`).
+//! `assets/clusters/bugatti_tourbillon/ASSETS.md`), set `bugatti_tourbillon`, drawn from board v2.9
+//! (the realism rework TJX asked for on 2026-12-16; `D:\FH6\dashes\bugatti_tourbillon\boards\v2.9\`)
+//! over the layout of board v2.4 (`crates/fh6-clusters/src/clusters/bugatti_tourbillon/RESEARCH.md`
+//! §11.y to §11.zzz).
 //!
 //! - **Movement plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope: the machined housing (one smooth union of the three dials, a
-//!   polished anglage round its edge, dark brushed flats) with its four triangular openings; the
-//!   stepped polished bezels of the three dials; the dial plates; the raised rev ring; the brushed
-//!   steel X bridge and its square hub plate with a turned centre; the fourth ruby at 9 o'clock in
-//!   its setting, beside the logo zone (board v2.8, reference 04); the gear/speed window; the left
-//!   dial's three plain black sub-dials in their rings; the right dial's titanium X and its four ruby
-//!   bearing jewels in gold chatons. Rendered at the rest key and the two G-swing keys; the
-//!   cluster blends them with lateral G.
+//!   polished anglage round its edge, bright brushed aluminium flats, as the real car's) with its
+//!   four chamfered triangular openings; the stepped polished bezels of the three dials; the black
+//!   speed ring, the brushed grey rev ring and the polished inner ring round the movement; the
+//!   polished X bridge and its square hub plate with a turned centre; the fourth ruby at 9 o'clock
+//!   in its setting, beside the logo zone (board v2.8, reference 04); the D-shaped window lens; the
+//!   left dial's three plain black sub-dials sunk in polished bezels; the right dial's titanium X
+//!   and its four ruby bearing jewels in gold chatons. Rendered at the rest key and the two G-swing
+//!   keys; the cluster blends them with lateral G.
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
 //!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 40-tooth
-//!   centre wheel, the hands' turned hub cap, the 10-leaf
-//!   pinion, the rack, the hands (rev, speed, the three sub-dial hands, power and torque), and the
-//!   shift rubies' gold chaton, smoked and lit (board v2.5b: seven in one row on the chapter ring's
-//!   outer edge from the car's live shift rpm to its limiter, drawn smaller on a narrow band). The
-//!   cluster turns them at run time, so none of them is baked into the plate.
+//!   centre wheel, the right dial's 18-tooth wheel, the hands' turned hub cap, the 10-leaf pinion,
+//!   the rack and the hands (rev, speed, the three sub-dial hands, power and torque). The cluster
+//!   turns them at run time, so none of them is baked into the plate. The rev instrument is the
+//!   real dial's red zone, which the kit draws (board v2.9: no shift rubies).
 //!
 //! - **Sub-dial frost (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of frosted
 //!   black dial paint, made neutral (luminance only, evened over 16 texture px so no blotch
@@ -33,11 +33,14 @@
 //!   rest key's faces, with the frost, go into all three keys, and the swing keys add only a
 //!   sheen across each face towards their light ([`bake_sub_faces`]).
 //!
-//! The plate's light balance (Lead · Design, stage 4): the plate renders [`PLATE_STOPS`] down so
-//! the 16-bit master keeps the mirror glints that Standard view would clip at 1.0; the body is
-//! taken down to a p95 of about 0.08 linear and rolls off under 0.2, and only the brightest raw
-//! glints of the anglage, the bridges and the hub become streaks on a soft knee, so only their
-//! tips reach 0.30 to 0.35 and the glint p95 stays at or under 0.20 ([`balance_plate`]).
+//! The plate's light balance (board v2.9, TJX 2026-12-16: the real car's bright aluminium wins
+//! over the 0.20 static cap: "if you pause everything until this is finished ... then you will
+//! render and do it"): the plate renders [`PLATE_STOPS`] down so the 16-bit master keeps the
+//! mirror glints that Standard view would clip at 1.0; the brushed aluminium body is brought to
+//! about 0.30 linear (Lead · Design, board v2.9 R0: the lit pixels' median at or under 0.30) and
+//! rolls off under [`BODY_CAP`]'s cap, and only the brightest raw glints of the polished anglage,
+//! the bridge bevels and the hub become streaks on a soft knee that tops out under 0.75 (fix 2:
+//! "highlights through a knee to <= 0.75, never a flat fill") ([`balance_plate`]).
 //!
 //! Not here: the printed marks, numerals and the red sector (the kit draws them), the sapphire
 //! crystal (the kit's `OpticalGlass`), the engraved TOURS MINUTE X1000 (the kit's
@@ -123,19 +126,19 @@ const FACE_R: f32 = g::SUB_R - 1.0;
 /// the glints above 1.0 that Standard view would clip; [`balance_plate`] scales them back.
 const PLATE_STOPS: f32 = -3.0;
 /// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
-/// be at 0 stops): the body's p95 lands at about 0.08 (Lead · Design, stage 4: 0.06 to 0.10).
-const PLATE_EXPOSURE: f32 = 0.5;
+/// be at 0 stops): the brushed aluminium body lands at about 0.30 (board v2.9 R0).
+const PLATE_EXPOSURE: f32 = 0.38;
 /// Raw linear luminance (at 0 stops) from which a mirror glint becomes a streak (fully at
 /// [`STREAK_TO`]).
-const STREAK_FROM: f32 = 0.8;
+const STREAK_FROM: f32 = 1.6;
 /// See [`STREAK_FROM`].
-const STREAK_TO: f32 = 1.6;
+const STREAK_TO: f32 = 3.2;
 /// The body's highlight roll-off (knee, cap), linear.
-const BODY_CAP: (f32, f32) = (0.1, 0.2);
+const BODY_CAP: (f32, f32) = (0.45, 0.7);
 /// The streaks' soft knee (knee, ceiling, scale), linear: identity to the knee, then
-/// `knee + (ceiling - knee) x / (x + scale)`, so the bulk of a streak sits low and only its
-/// brightest tips reach 0.30 to 0.35 (Lead · Design, 2026-12-16: "knee, not clamp").
-const STREAK_KNEE: (f32, f32, f32) = (0.12, 0.355, 0.5);
+/// `knee + (ceiling - knee) x / (x + scale)`, so a polished edge rises towards 0.75 without a
+/// hard clip ("knee, not clamp", Lead · Design 2026-12-16; board v2.9 R0 fix 2).
+const STREAK_KNEE: (f32, f32, f32) = (0.55, 0.75, 0.5);
 
 /// The board's layout in local 4K px round the cockpit anchor (1920, 1835), y down. Board v2.4
 /// (the layout of v2.3) builds it from a 1000 px design width `W` with its top at 1539: the centre dial at
@@ -165,8 +168,9 @@ mod g {
         [[-240.0, -206.2], [-318.0, -113.8], [-236.0, -80.2]],
         [[-200.0, 138.0], [-126.0, 62.6], [-88.2, 150.0]],
     ];
-    /// The window (gear and speed): top y, bottom y, top width, side inset, bottom sag.
-    pub const WIN: [f32; 5] = [43.7, 127.7, 243.6, 18.0, 14.0];
+    /// The window (gear and speed), the real car's D-shaped lens (board v2.9, reference 02): the
+    /// straight top's y, its half width, the round bottom's radius and the top corners' radius.
+    pub const WIN: [f32; 4] = [43.7, 121.8, 139.65, 10.0];
     /// The fourth ruby at 9 o'clock, as a share of the centre radius (board v2.8, reference 04);
     /// the logo zone sits beside it, between the ruby and the hub plate.
     pub const JEWEL9_R: f32 = 0.42;
@@ -228,22 +232,38 @@ fn hull(pad: f32) -> Outline {
     outline(Outline::circle_union(&circles, g::HULL_K, (0.0, -40.0), 900).points)
 }
 
-/// The window's outline (the board's trapezoid with a sagging bottom), grown by `pad` px.
+/// The window's outline (board v2.9: the real D-shaped lens, a straight top with rounded corners
+/// over a round bottom), grown by `pad` px.
 fn window(pad: f32) -> Outline {
-    let [y0, y1, w, inset, sag] = g::WIN;
-    let (hx, top, low) = (w * 0.5 + pad, y0 - pad, y1 - 30.0);
-    let mut pts = vec![[-hx, top], [hx, top], [hx - inset, low]];
-    // The quadratic bottom from (hx - inset, low) through the control (0, y1 + sag).
-    let (p0, c, p2) = ([hx - inset, low], [0.0, y1 + sag + pad], [-(hx - inset), low]);
-    for k in 1..24 {
-        let t = k as f32 / 24.0;
+    let [top, half, round, corner] = g::WIN;
+    let (top, half, round) = (top - pad, half + pad, round + pad);
+    // The bottom arc meets each side `corner` px under the top, at x = +/-(half - 1).
+    let (sx, sy) = (half - 1.0, top + corner);
+    let cy = sy - (round * round - sx * sx).max(0.0).sqrt();
+    let a0 = (sy - cy).atan2(sx);
+    let a1 = core::f32::consts::PI - a0;
+    let mut pts = vec![[-half + corner, top], [half - corner, top]];
+    // The right corner: a quadratic from the top edge into the arc's start.
+    for k in 1..6 {
+        let t = k as f32 / 6.0;
         let u = 1.0 - t;
         pts.push([
-            u * u * p0[0] + 2.0 * u * t * c[0] + t * t * p2[0],
-            u * u * p0[1] + 2.0 * u * t * c[1] + t * t * p2[1],
+            u * u * (half - corner) + 2.0 * u * t * half + t * t * sx,
+            u * u * top + 2.0 * u * t * top + t * t * sy,
         ]);
     }
-    pts.push([-(hx - inset), low]);
+    for k in 0..=32 {
+        let a = a0 + (a1 - a0) * k as f32 / 32.0;
+        pts.push([round * a.cos(), cy + round * a.sin()]);
+    }
+    for k in 1..6 {
+        let t = k as f32 / 6.0;
+        let u = 1.0 - t;
+        pts.push([
+            u * u * -sx + 2.0 * u * t * -half + t * t * (-half + corner),
+            u * u * sy + 2.0 * u * t * top + t * t * top,
+        ]);
+    }
     outline(pts)
 }
 
@@ -303,19 +323,18 @@ fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> 
 mod m {
     use super::{mat, metal, Mat};
 
-    /// The housing's flats: dark brushed metal (the board's static budget keeps them under 20%).
+    /// The housing's flats: bright brushed aluminium, milled from billet as the real car's
+    /// (board v2.9, reference 02; TJX 2026-12-16 lifted the 0.20 cap for this dash).
     pub fn housing() -> Mat {
-        mat::brushed([0.104, 0.104, 0.116]).rough(0.42).named("housing_brushed")
+        mat::brushed([0.58, 0.59, 0.61]).rough(0.34).named("housing_brushed")
     }
-    /// The polished anglage round the housing and on every bezel's edge.
+    /// The polished anglage round the housing, the openings and every bezel's edge.
     pub fn anglage() -> Mat {
-        mat::polished([0.112, 0.114, 0.12])
-            .rough(0.24)
-            .named("anglage_polished")
+        mat::polished(metal::ALUMINIUM).rough(0.1).named("anglage_polished")
     }
-    /// A bezel's dark turned top.
+    /// A bezel's bright turned top.
     pub fn bezel_top() -> Mat {
-        mat::spun(metal::GUNMETAL).rough(0.32).named("bezel_top_spun")
+        mat::spun([0.66, 0.67, 0.69]).rough(0.24).named("bezel_top_spun")
     }
     /// A bezel's walls.
     pub fn wall() -> Mat {
@@ -325,18 +344,28 @@ mod m {
     pub fn plate(c: [f32; 3], name: &str) -> Mat {
         mat::spun(c).rough(0.45).named(name)
     }
-    /// The centre X bridge and hub plate: brushed steel (board v2.8; reference 02 shows bright
-    /// brushed bridges), darker than bare steel so the plate's roll-off keeps its body static-safe.
+    /// The centre X bridge's and hub plate's flat faces: dark polished steel that mirrors the dark
+    /// cabin (board v2.9 R0 fix 3: faces at or under 0.12, so the white hands never merge with
+    /// them); their bright bevels are an anglage underlay ([`bridge_bevel`]).
     pub fn bridge_steel() -> Mat {
-        mat::brushed([0.40, 0.39, 0.37]).rough(0.32).named("bridge_steel")
+        mat::polished([0.05, 0.05, 0.055]).rough(0.2).named("bridge_steel")
+    }
+    /// The bridges' bright bevels (reference 02).
+    pub fn bridge_bevel() -> Mat {
+        mat::polished(metal::ALUMINIUM).rough(0.12).named("bridge_bevel")
+    }
+    /// A screw head (the housing's fasteners).
+    pub fn screw() -> Mat {
+        mat::polished(metal::STEEL).rough(0.16).named("screw")
     }
     /// The hub's polished turned centre (reference 04).
     pub fn hub_turned() -> Mat {
         mat::spun(metal::STEEL).rough(0.2).named("hub_turned")
     }
-    /// Brushed titanium, darkened to the board's #5E646B.
+    /// Dark brushed titanium (board v2.9a: #5A6067 to #1E2124 across the arm, so the power and
+    /// torque hands never merge with it; reference 02 shows a dark X on the right dial).
     pub fn titanium() -> Mat {
-        mat::brushed([0.24, 0.22, 0.20]).rough(0.3).named("titanium_brushed")
+        mat::brushed([0.10, 0.095, 0.09]).rough(0.3).named("titanium_brushed")
     }
     /// The ruby of a bearing jewel (the pre-build kit's ruby).
     pub fn ruby() -> Mat {
@@ -426,7 +455,32 @@ fn plate_scene() -> Scene {
         m::anglage(),
     ));
     sc.add(Part::extrude("housing", hull(0.0), -4.0, top + 4.0, 3.0, m::housing()));
-    // The four triangular openings: a polished chamfer round a black recess.
+    // The housing's fasteners (board v2.9 R0 fix 4): four slotted screw heads on the flats between
+    // the dials, clear of the bezels and the openings.
+    for (i, at) in [[-255.0_f32, -70.0], [255.0, -70.0], [-150.0, 185.0], [150.0, 185.0]]
+        .iter()
+        .enumerate()
+    {
+        sc.add(Part::dome(
+            &format!("screw{i}"),
+            *at,
+            top + 4.0,
+            4.0,
+            1.4,
+            0.6,
+            [m::screw(), m::anglage()],
+        ));
+        let slot = Outline::rrect(at[0], at[1], 6.4, 1.1, 0.4, 2);
+        sc.add(Part::extrude(
+            &format!("screw{i}_slot"),
+            rotated(slot, 35.0 + 50.0 * i as f32, *at),
+            top + 5.5,
+            0.3,
+            0.0,
+            m::recess(),
+        ));
+    }
+    // The four triangular openings: a polished chamfer, a dark machined step, then black depth.
     for tri in g::TRI {
         for sx in [1.0_f32, -1.0] {
             let t: [[f32; 2]; 3] = core::array::from_fn(|i| [tri[i][0] * sx, tri[i][1]]);
@@ -437,11 +491,19 @@ fn plate_scene() -> Scene {
             );
             sc.add(Part::extrude(
                 &format!("opening_{tag}_chamfer"),
-                grown(&t, 3.5),
+                grown(&t, 6.0),
                 top - 1.0,
                 2.4,
-                1.6,
+                2.4,
                 m::anglage(),
+            ));
+            sc.add(Part::extrude(
+                &format!("opening_{tag}_wall"),
+                grown(&t, 2.5),
+                top - 0.4,
+                2.0,
+                0.6,
+                mat::brushed([0.05, 0.05, 0.055]).rough(0.3).named("opening_wall"),
             ));
             sc.add(Part::extrude(
                 &format!("opening_{tag}"),
@@ -461,7 +523,9 @@ fn plate_scene() -> Scene {
         [cx, cy],
         z,
         r,
-        m::plate([0.013, 0.014, 0.018], "centre_plate"),
+        // Board v2.9: the speed ring is black lacquer, as the real dial (a satin coat, so its
+        // reflection stays soft under the numerals).
+        mat::piano_black().set("coat_rough", 0.3).named("speed_lacquer"),
     ));
     sc.add(Part::ring(
         "rev_ring",
@@ -470,11 +534,38 @@ fn plate_scene() -> Scene {
         r * 0.48,
         r * 0.68,
         3.0,
-        m::plate([0.025, 0.027, 0.032], "rev_ring"),
+        // Board v2.9: a brushed grey sunray rev ring (reference 02).
+        mat::sunray([0.16, 0.17, 0.18]).named("rev_ring"),
+    ));
+    // Board v2.9: the polished inner ring round the movement (reference 02).
+    sc.add(Part::ring(
+        "inner_ring",
+        [cx, cy],
+        z,
+        r * 0.475,
+        r * 0.505,
+        3.6,
+        m::anglage(),
     ));
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         let len = r * 0.47;
         let arm = Outline::rrect(cx, cy - len * 0.5, r * 0.08, len + r * 0.08, r * 0.04, 6);
+        let bevel = Outline::rrect(
+            cx,
+            cy - len * 0.5,
+            r * 0.08 + 3.6,
+            len + r * 0.08 + 3.6,
+            r * 0.04 + 1.8,
+            6,
+        );
+        sc.add(Part::extrude(
+            &format!("x_bridge_{a:.0}_bevel"),
+            rotated(bevel, a, [cx, cy]),
+            z + 0.8,
+            2.8,
+            1.6,
+            m::bridge_bevel(),
+        ));
         sc.add(Part::extrude(
             &format!("x_bridge_{a:.0}"),
             rotated(arm, a, [cx, cy]),
@@ -486,6 +577,14 @@ fn plate_scene() -> Scene {
     }
     // Board v2.8 (reference 04): a square hub plate with a polished turned centre, and the fourth
     // ruby at 9 o'clock in its own setting (0.42 R), the logo zone beside it with no recess or rim.
+    sc.add(Part::extrude(
+        "hub_plate_bevel",
+        Outline::rrect(cx, cy, 47.6, 47.6, 7.8, 4),
+        z + 0.8,
+        3.2,
+        1.6,
+        m::bridge_bevel(),
+    ));
     sc.add(Part::extrude(
         "hub_plate",
         Outline::rrect(cx, cy, 44.0, 44.0, 6.0, 4),
@@ -520,9 +619,17 @@ fn plate_scene() -> Scene {
         z + 3.2,
         1.6,
         0.8,
-        mat::polished(metal::GUNMETAL).named("window_rim"),
+        mat::polished(metal::ALUMINIUM).rough(0.12).named("window_rim"),
     ));
-    sc.add(Part::extrude("window", window(0.0), z + 4.8, 0.3, 0.0, m::recess()));
+    // Board v2.9: a glossy black glass lens with a soft reflection (reference 02).
+    sc.add(Part::extrude(
+        "window",
+        window(0.0),
+        z + 4.8,
+        0.3,
+        0.0,
+        mat::piano_black().set("coat_rough", 0.15).named("window_lens"),
+    ));
     dial_bezel(&mut sc, "centre_bezel", [cx, cy], top, r, 12.0);
     // Left dial: plate, three plain black sub-dials in satin steel rings, bezel (board v2.8,
     // references 02 and 07: the real faces are plain; they are baked constant across the keys
@@ -549,11 +656,11 @@ fn plate_scene() -> Scene {
             *s,
             z,
             g::SUB_R,
-            g::SUB_R + 4.0,
-            2.0,
-            // Satin, so the key's highlight runs round the thin ring as one soft arc instead of
-            // breaking into speckles (Lead · Design, 2026-12-16).
-            mat::polished([0.11, 0.12, 0.13]).rough(0.3).named("sub_ring"),
+            g::SUB_R + 6.0,
+            2.6,
+            // Board v2.9: each sub-dial sunk in a polished bezel (reference 02); satin enough that
+            // the key's highlight runs round it as one soft arc (Lead · Design, 2026-12-16).
+            mat::polished(metal::ALUMINIUM).rough(0.2).named("sub_ring"),
         ));
         sc.add(Part::dome(
             &format!("sub{i}_pin"),
@@ -603,7 +710,7 @@ fn plate_scene() -> Scene {
         9.0,
         2.5,
         1.0,
-        [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()],
+        [mat::polished(metal::STEEL).named("hub_cap"), m::anglage()],
     ));
     dial_bezel(&mut sc, "right_bezel", [rx, ry], top, rr, 9.0);
     sc
@@ -769,56 +876,9 @@ fn sprites() -> Vec<Sprite> {
     // PorscheAnalog's hands, so the body stays white in every light key (polished steel mirrored the
     // dark studio in the swing keys and left only the lume lit).
     let lacquer = || mat::enamel([0.86, 0.86, 0.84]).named("hand_lacquer");
-    // Board v2.5: a shift ruby (r 4.4 px) in a polished gold chaton (r 7 px) on a dark seat, smoked
-    // (no glow) and lit: the largest size. The cluster places seven by the car's shift and limiter rpm
-    // and scales them down on a narrow band (board v2.5b: chaton r = min(7, 0.48 x pitch)).
-    let chaton = |colour: [f32; 3], emit: [f32; 3], glow: f32, collar: Mat| {
-        vec![
-            Part::ring("shift_chaton", [0.0, 0.0], 0.0, 4.0, 7.0, 1.8, collar),
-            Part::face("shift_seat", [0.0, 0.0], 0.1, 4.0, m::recess()),
-            Part::jewel(
-                "shift_ruby",
-                [0.0, 0.0],
-                0.4,
-                4.4,
-                2.0,
-                0.6,
-                12,
-                [
-                    mat::jewel(colour, glow, 4.4)
-                        .set("emit", serde_json::json!(emit))
-                        .named("shift_ruby"),
-                    m::chaton(),
-                ],
-            ),
-        ]
-    };
     vec![
-        // Board v2.6: smoked (a dark stone, no glow), lit pink (the build-up and the shift) and
-        // white-hot (the limiter's on phase: the core blows to white inside the ruby rim).
-        Sprite {
-            file: "shift_chaton_off",
-            size: 22.0,
-            what: "a shift ruby in its gold chaton, smoked (board v2.6)",
-            parts: chaton(
-                [0.05, 0.004, 0.008],
-                [1.0, 1.0, 1.0],
-                0.0,
-                mat::brushed([0.22, 0.15, 0.07]).named("chaton_antique"),
-            ),
-        },
-        Sprite {
-            file: "shift_chaton_lit",
-            size: 22.0,
-            what: "a shift ruby in its gold chaton, lit pink (board v2.6)",
-            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.18, 0.36], 0.8, m::chaton()),
-        },
-        Sprite {
-            file: "shift_chaton_hot",
-            size: 22.0,
-            what: "a shift ruby in its gold chaton, white-hot on the limiter (board v2.6)",
-            parts: chaton([0.42, 0.012, 0.03], [1.0, 0.89, 0.92], 3.0, m::chaton()),
-        },
+        // Board v2.9: no shift rubies (the real dial's red zone is the rev instrument; the kit
+        // draws it), so no chaton sprites.
         Sprite {
             file: "wheel24",
             size: 2.0 * (r + 6.0),
@@ -917,12 +977,15 @@ fn keep(
     let mut ims = Vec::with_capacity(out.beauty.len());
     for path in &out.beauty {
         let mut im = img::load(path)?.to_channels(4);
-        // Lead · Design's static-highlight rule (2026-12-15): a static part's peak stays under
-        // 0.35 and its glint p95 at or under 0.20. The smoked chaton is a static state (asset
-        // check A10) and rolls off under 0.195. The live parts (hands, train, lit chatons) move
-        // or change state, so they keep their glints. The plate has its own path (`keep_plate`).
-        if file == "shift_chaton_off" {
-            img::cap_highlights(&mut im, 0.1, 0.195);
+        // The plate has its own path (`keep_plate`).
+        // Asset check 2026-12-16 (Check 4 nit): 2 to 23 % of the movement sprites' pixels clipped
+        // at 255. Their steel now rolls off on a soft knee under white, so a polished flank keeps
+        // its gradient when the kit lifts the train to board v2.9's bright steel.
+        if matches!(
+            file,
+            "wheel24" | "wheel40" | "wheel18" | "pinion10" | "rack" | "hub_cap"
+        ) {
+            img::cap_highlights(&mut im, 0.7, 0.95);
         }
         ims.push(im);
     }
@@ -1170,7 +1233,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         &grain,
-        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, a brushed steel X bridge and a square hub plate with a turned centre, ruby bearings with the fourth at 9 o'clock, window, plain black sub-dials with a ComfyUI frost, baked constant across keys; dark body with soft-kneed streaks",
+        "the cockpit movement plate (board v2.9): bright brushed aluminium housing with polished anglage and four chamfered openings, three stepped bezels, a black speed ring, a brushed grey rev ring, a polished inner ring and a polished X bridge over the skeleton's black, a square hub plate with a turned centre, ruby bearings with the fourth at 9 o'clock, the D-shaped window lens, plain black sub-dials in polished bezels with a ComfyUI frost, baked constant across keys; bright satin body with soft-kneed polish streaks",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -1241,6 +1304,7 @@ mod tests {
     fn outlines_wind_like_the_library() {
         assert!(hull(0.0).area() > 0.0);
         assert!(window(0.0).area() > 0.0);
+        assert!(window(2.0).area() > window(0.0).area());
         assert!(Outline::rrect(0.0, 0.0, 10.0, 10.0, 2.0, 4).area() > 0.0);
     }
 
@@ -1290,7 +1354,7 @@ mod tests {
     }
 
     #[test]
-    fn the_streak_knee_keeps_the_static_rule() {
+    fn the_balance_gives_bright_satin_and_polish_without_a_clip() {
         let px = |y_m: f32| {
             let v = img::srgb_encode(y_m);
             let mut im = img::Img {
@@ -1302,14 +1366,14 @@ mod tests {
             balance_plate(&mut im);
             img::srgb_decode(im.get(0, 0, 0))
         };
-        // The body (0 stops: 0.16 -> 0.08 at exposure 0.5) and a body highlight under the cap.
+        // The body (0 stops: 0.8 -> 0.30 at exposure 0.38) and a body highlight under the cap.
         let stops = 2f32.powf(PLATE_STOPS);
-        assert!((px(0.16 * stops) - 0.08).abs() < 1e-3);
-        assert!(px(0.7 * stops) < 0.2);
-        // Streaks: rising but soft, never over 0.355, and a mid streak well under the tips.
-        let (a, b, c) = (px(2.0 * stops), px(6.0 * stops), px(1.0));
-        assert!(a < b && b < c && c < 0.355, "{a} {b} {c}");
-        assert!(a < 0.30);
+        assert!((px(0.8 * stops) - 0.304).abs() < 0.01, "{}", px(0.8 * stops));
+        assert!(px(1.3 * stops) < 0.7);
+        // Streaks: rising but soft, never over 0.75 (board v2.9 R0 fix 2), a mid streak under the tips.
+        let (a, b, c) = (px(3.0 * stops), px(6.0 * stops), px(1.0));
+        assert!(a < b && b < c && c < 0.75, "{a} {b} {c}");
+        assert!(a > 0.6);
     }
 
     #[test]
@@ -1317,7 +1381,7 @@ mod tests {
         let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
-        assert_eq!(sp.len(), 14);
+        assert_eq!(sp.len(), 11);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
         let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
         assert_eq!(rim.verts.len(), 4 * 24 * 7);

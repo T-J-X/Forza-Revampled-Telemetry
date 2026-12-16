@@ -54,9 +54,6 @@ pub struct Art {
     pub hand_sub: Sprite,
     pub hand_power: Sprite,
     pub hand_torque: Sprite,
-    pub chaton_off: Sprite,
-    pub chaton_lit: Sprite,
-    pub chaton_hot: Sprite,
 }
 
 /// Loads one file under `assets/clusters/bugatti_tourbillon/`, when the assets folder is known
@@ -106,9 +103,6 @@ impl Art {
             hand_sub: sprite("hand_sub", 103.0),
             hand_power: sprite("hand_power", 228.0),
             hand_torque: sprite("hand_torque", 147.0),
-            chaton_off: sprite("shift_chaton_off", 22.0),
-            chaton_lit: sprite("shift_chaton_lit", 22.0),
-            chaton_hot: sprite("shift_chaton_hot", 22.0),
             plate: set(setup, "plate_cockpit"),
         }
     }

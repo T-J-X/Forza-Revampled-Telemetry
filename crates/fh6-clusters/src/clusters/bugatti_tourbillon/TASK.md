@@ -2,20 +2,18 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-16 (11:45 UTC)
+## State on 2026-12-16 (13:40 UTC)
 
-- Status on `main`: ☐ (the scaffold). On branch `claude/admiring-cray-fd889f` (draft PR #135), `07720e40` holds the dash at board v2.7 with plate v3 and the lacquer hands.
-- Board: v2.8 (orch-hypercar's gate pre-walk) got Lead · Design's R0 at 11:27, all yes except RL13. v2.8a fixes RL13 and Name mode; the re-check was asked at 11:39 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.8a\`).
-- Code and recipe for v2.8a are written and checked on the build lane. They are not committed until the re-check passes.
-- Then, in order:
-  1. plate v3.1 and the new sprites on the 3070 (behind merge jobs);
-  2. preview-export with logo zones Name, Both and a Toyota (car 247), and the live bench;
-  3. one commit;
-  4. one Asset check row for plate v3.1 and all the sprites;
-  5. Lead · Design's stage 4;
-  6. goldens twice on WSL lavapipe, `dash_gates`, the closing review and R1-READY to orch-hypercar.
-- The six-lead panel is orch-hypercar's to run after R1-READY.
-- Weekly cap at about 14:30 UTC (Project Lead, 12-16): by 14:15 at the latest, write the exact next step here, commit the work in progress as TJX, push, and release every gpu-lock seat (BRIEFING, "Before the weekly cap"). The panel picks up from there after the reset (12-22 13:00 UTC).
+- Status on `main`: ☐ (the scaffold). Draft PR #135, branch `claude/admiring-cray-fd889f`.
+- **Board first** (TJX, 13:20, in Lead · Design's chat: "it does wowrk biy biulding a board first is usually better when this complex"). No code or recipe change beyond what the plate renders need until the board passes R0.
+- Board v2.9a (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.9a\`, Penpot page `07 · BugattiTourbillon` at y 20560 and 25300) carries Lead · Design's four fixes, with the 13:27 plate at 1:1 beside ref 02. **Its blind read fails** (`review\v2.9a\BLIND_2526.md`): gear and speed 8/8; revs called high 0/6; the rpm hand is lost in the X's bright bevels. R0 has not been asked.
+- The code and recipe of v2.9a are committed as work in progress: the release build compiles and renders. The dash tests, the recipe tests, clippy, `dash_gates` and the goldens have **not** run on it.
+- **Exact next step, board v2.9b:**
+  1. X arms as one broad satin face (0.10 to 0.12), bevels at or under 0.20 (Lead · Design was asked at 13:33).
+  2. Wider tapered hands; the red zone wider, its halo only round the lit part (the off phase now leaves a black bar in a red halo).
+  3. Plate: a sculpted, rounded housing with thick polished bezels; openings cut through with lit walls and clipped by the centre dial's circle (their edges now run through it); the speed ring blacker than the window lens; a lighter rev ring (now 0.038).
+  4. Render the plate (normal priority: the one-off merge slots are used up), composite, and run a new blind read: revs high in at least 7/8, hands 8/8.
+  5. Lead · Design's R0, then code, the gates, goldens twice on WSL lavapipe, and R1-READY to orch-hypercar, who runs the panel.
 
 ## What is left, in order
 
@@ -26,7 +24,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Done: yes (RESEARCH.md §11.5).
 
 ### 3. Draw the board (step 2)
-- Done: yes (boards v1.1 to v2.8a; Penpot page `07 · BugattiTourbillon`; v2.8a R0 PASS, Lead · Design 2026-12-16 11:39).
+- Done: no. The realism rework reopened it: v2.8a passed R0 at 11:39, v2.9 was held at 12:54, and v2.9a fails its blind read (13:35).
 
 ### 4. Blender and ComfyUI assets (steps 3 and 4)
 - Done: no, until Asset check passes plate v3 and the sprites, and Lead · Design passes stage 4.
@@ -49,3 +47,4 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+- Asset check 12-16 (Check 4): plate v3.2 and the 14 sprite stems PASS at 9efbe36f. Nit: 2-23% of the movement sprites' pixels clip at 255 (rack k1 23%), so bake `cap_highlights` into the next re-render.

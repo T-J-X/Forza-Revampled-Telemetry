@@ -118,3 +118,37 @@ This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at
   - p50 0.069, p95 0.181; no pixel above 0.35 except the live hands;
   - `static`: p95 0.170, yes; static dimmer than live, yes;
   - GPU p50 0.213 ms, p99 0.217 ms.
+
+## 2026-12-16 12:44 to 13:15 · board v2.9 and v2.9a, the realism rework TJX asked for
+
+- TJX looked at the states sheet and asked "do you think realistic ?". The answer was "No, not yet". The cold reviewer's blind read 2518 found a dull charcoal housing, flat openings, flat cogs under a flat X, grey numerals, a ruby column that read as "a separate stack of beads", a pasted-on yellow window frame, and a cluster that read as a dim grey mass.
+- TJX then said: "if you pause everything until this is finished ... then you will render and do it". So on this dash the real car's bright aluminium and white numerals win over the 0.20 static cap; OLED care is the app's pixel orbit and idle dim.
+- Board v2.9 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.9\`):
+  - the housing and bezels are bright aluminium, and the speed ring is black with white numerals;
+  - the rev ring is brushed grey with a polished inner ring;
+  - the window is the real D-shaped lens, and the amber rim is gone;
+  - the sub-dials are sunk in polished bezels, and the right dial has the blue CHARGE arc;
+  - **the rev instrument is the real dial's red zone** (golden rule: the device the reference has), and the ruby row is gone.
+- Lead · Design R0 at 12:54 held on three fixes, with direction yes. In the Lead · Design chat TJX added "it looks like it misses alot of materials also", which became fix 4: the board must show the Blender materials, composited at 1:1 beside ref 02.
+- Board v2.9a (`boards\v2.9a\`) and code:
+  - (1) the strobing tip is 28 px with a 2 px glow and white on its on phase: measured 19 x 32 px, 2 red px;
+  - (2) the numerals are a constant 0.74, under the 0.75 print cap. Static lit pixels measure median 0.17, p95 0.73, p99 0.76;
+  - (3) the X bridge and hub plate have dark faces (≤ 0.12) over bright bevels, the hands have a 2 px dark outline, and the right dial's X is dark titanium;
+  - (4) recipe materials:
+    - brushed aluminium housing, polished anglage, four slotted screws, machined dark walls in the openings;
+    - black lacquer speed ring, sunray rev ring, glossy black D lens;
+    - plate balance body about 0.30, highlights soft-kneed to 0.75;
+    - the Asset check nit: the train sprites roll off under white (`cap_highlights` 0.7 / 0.95).
+- Code: `jewels.rs` became `zone.rs` (`RedZone`: the same latch, hysteresis and stages):
+  - rest is the printed line, and the build-up has three brighter steps;
+  - at the shift the zone is full with a glow and the gear turns red (RL20);
+  - on the limiter only the last 28 px strobe white-hot.
+  - The chaton sprites and `shift_chaton_*` assets are removed.
+
+## 2026-12-16 13:35 · v2.9a rendered; its blind read fails
+
+- Plate v3.3 and the sprites rendered at 13:25, and the kit render at 13:27. Static lit p99 0.742, X faces 0.013, housing top 0.27.
+- Blind read 2526 (cold reviewer): gear 8/8 and speed 8/8; frames at 82 % and over called high outright 0/6; the rpm hand never read with confidence. "I could not tell the hands from the four grey X bars of the movement."
+- Cause: the X's dark faces leave two thin bright bevel lines per arm, the same form as a hand.
+- Defects found on the render: the limiter's off phase leaves a black bar in a red halo; the lower triangles' edges run through the centre dial; the speed ring and the window lens have the same grey.
+- TJX at 13:20, in Lead · Design's chat: "it does wowrk biy biulding a board first is usually better when this complex". Code waits for the board.
