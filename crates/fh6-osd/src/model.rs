@@ -644,13 +644,14 @@ pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
             Some(c) if c.mode == RevsMode::Manual => RowKind::Slider(revs::redline_spec(c)),
             _ => RowKind::Info,
         },
+        // With no shift cue (lights off, or an EV) there is no shift point to set (RL17).
         RowId::CarShift => match car {
-            Some(c) if c.mode == RevsMode::Manual => RowKind::Slider(revs::shift_spec(c)),
+            Some(c) if c.mode == RevsMode::Manual && !c.no_shift_cue() => RowKind::Slider(revs::shift_spec(c)),
             _ => RowKind::Info,
         },
         RowId::ShiftLights => match car {
-            Some(_) => RowKind::Toggle,
-            None => RowKind::Info,
+            Some(c) if !c.ev => RowKind::Toggle,
+            _ => RowKind::Info,
         },
         RowId::Relearn => RowKind::Action,
         RowId::EditView
@@ -833,7 +834,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
-        RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
+        RowId::LimiterStyle => "Breathes at 2 Hz instead of the 10 Hz strobe; never off",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
         RowId::PaletteLock => "Off: a new palette for every car",
@@ -862,6 +863,13 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     };
     let manual = car.mode == RevsMode::Manual;
     let _ = match row {
+        // An EV has one gear: no shift cue, whatever is set (RL17); the limiter still shows.
+        RowId::CarShift | RowId::ShiftLights if car.ev => {
+            out.write_str("One gear: no shift lights; the limiter still shows")
+        }
+        RowId::CarShift if !car.shift_lights => {
+            out.write_str("Shift lights are off on this car \u{b7} turn them on to set it")
+        }
         RowId::Revs if manual => out.write_str("Your numbers for this car \u{b7} Auto learns them"),
         RowId::Revs => match car.learned_redline_rpm {
             Some(r) => {
@@ -904,7 +912,7 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
             revs::ShiftFrom::EveryCar => "The Every car shift point \u{b7} Manual changes it",
             _ => "Default: 97% of the redline until this car is learned",
         }),
-        RowId::ShiftLights => out.write_str("Off: no shift lights on this car; the redline stays"),
+        RowId::ShiftLights => out.write_str("Off: no shift lights on this car; the limiter still shows"),
         RowId::Relearn => out.write_str("Right forgets this car's revs; it learns them again"),
         _ => Ok(()),
     };
@@ -917,7 +925,7 @@ pub fn tag(row: RowId, ctx: Ctx<'_>) -> Option<&'static str> {
     let car = ctx.edit.revs.car()?;
     match row {
         RowId::Redline => Some(car.redline_from.tag()),
-        RowId::CarShift => Some(car.shift_from.tag()),
+        RowId::CarShift if !car.no_shift_cue() => Some(car.shift_from.tag()),
         _ => None,
     }
 }
@@ -1183,8 +1191,11 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 PowerUnit::Hp => "hp",
                 PowerUnit::Kw => "kW",
             }),
+            // The set (board OSD revs round 1d, Lead · Design C1): 10 Hz strobe (RL13) or the 2 Hz
+            // breath, which is reduced_flash (RL14); never off. Steady joins when the host
+            // carries a limiter style.
             RowId::LimiterStyle => out.write_str(if cfg.reduced_flash {
-                "Gentle pulse"
+                "2 Hz breath"
             } else {
                 "10 Hz strobe"
             }),
@@ -1233,6 +1244,10 @@ pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
             revs::write_rpm(c.redline_rpm, out);
             out.write_str(" rpm")
         }
+        // The echo drops the "(EV)": the help line under the row says why.
+        (RowId::CarShift, Some(c)) if c.ev => out.write_str(if share { "No shift cue (EV)" } else { "No shift cue" }),
+        (RowId::CarShift, Some(c)) if !c.shift_lights => out.write_str("No shift cue"),
+        (RowId::ShiftLights, Some(c)) if c.ev => out.write_str("Off (EV)"),
         (RowId::CarShift, Some(c)) => {
             revs::write_rpm(c.shift_rpm, out);
             let _ = out.write_str(" rpm");
@@ -2406,6 +2421,74 @@ mod tests {
             write_share(share, &mut line);
             assert_eq!(line.as_str(), text);
         }
+    }
+
+    #[test]
+    fn a_car_with_no_shift_cue_says_so_and_has_no_shift_point_to_set() {
+        // Board OSD revs round 1d (Lead · Design C2, C3; rev-limiter spec RL17).
+        let base = AppConfig::default();
+        let mut line = Line::new();
+        let ev = revs::FixedRevs::car("2020 Porsche Taycan Turbo S", 0.0, 16000.0, None).ev();
+        let mut edit = revs_edit(&ev);
+        let c = ctx(&base, &edit);
+        format_value(RowId::CarShift, c, &mut line);
+        assert_eq!(line.as_str(), "No shift cue (EV)");
+        revs_value(RowId::CarShift, &edit, &mut line, false);
+        assert_eq!(line.as_str(), "No shift cue", "the echo drops the (EV)");
+        format_value(RowId::ShiftLights, c, &mut line);
+        assert_eq!(line.as_str(), "Off (EV)");
+        assert_eq!(
+            kind(RowId::ShiftLights, c),
+            RowKind::Info,
+            "an EV's lights cannot be turned on"
+        );
+        assert_eq!(tag(RowId::CarShift, c), None);
+        assert!(help_line(RowId::CarShift, c, &mut line));
+        assert!(line.as_str().contains("the limiter still shows"), "{}", line.as_str());
+        edit.revs = {
+            let mut m = ev;
+            m.apply(RevsEdit::Mode(RevsMode::Manual));
+            m.apply(RevsEdit::ShiftLights(true));
+            m.view()
+        };
+        let c = ctx(&base, &edit);
+        assert_eq!(
+            kind(RowId::CarShift, c),
+            RowKind::Info,
+            "Manual: still no shift point on an EV"
+        );
+        assert!(edit.revs.car().is_some_and(|c| c.no_shift_cue()), "the lights stay off");
+
+        let mut gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        gt3.apply(RevsEdit::ShiftLights(false));
+        let edit = revs_edit(&gt3);
+        let c = ctx(&base, &edit);
+        format_value(RowId::CarShift, c, &mut line);
+        assert_eq!(line.as_str(), "No shift cue");
+        format_value(RowId::ShiftLights, c, &mut line);
+        assert_eq!(line.as_str(), "Off");
+        assert!(help_line(RowId::ShiftLights, c, &mut line));
+        assert!(line.as_str().contains("the limiter still shows"), "{}", line.as_str());
+        assert_eq!(
+            kind(RowId::ShiftLights, c),
+            RowKind::Toggle,
+            "and can be turned on again"
+        );
+    }
+
+    #[test]
+    fn the_limiter_light_set_is_named_and_never_off() {
+        // Lead · Design C1: 10 Hz strobe (RL13) or the 2 Hz breath, which is reduced_flash (RL14).
+        let mut cfg = AppConfig::default();
+        let edit = EditState::default();
+        let mut line = Line::new();
+        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "10 Hz strobe");
+        cfg.reduced_flash = true;
+        format_value(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "2 Hz breath");
+        assert!(help_line(RowId::LimiterStyle, ctx(&cfg, &edit), &mut line));
+        assert!(line.as_str().contains("never off"), "{}", line.as_str());
     }
 
     #[test]

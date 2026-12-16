@@ -111,6 +111,9 @@ pub struct CarRevsView {
     pub learned_shift_rpm: Option<f32>,
     /// Shift lights on this car (off: the profile's `NoShiftCue`).
     pub shift_lights: bool,
+    /// The car has no gears to shift (an EV, once the API verifies it): no shift cue at all,
+    /// whatever the driver set (rev-limiter spec RL17).
+    pub ev: bool,
 }
 
 impl CarRevsView {
@@ -118,6 +121,13 @@ impl CarRevsView {
     #[must_use]
     pub fn learned(&self) -> bool {
         self.learned_redline_rpm.is_some()
+    }
+
+    /// True when the car shows no shift cue: its shift lights are off, or it is an EV (RL17).
+    /// The redline and the limiter still show.
+    #[must_use]
+    pub fn no_shift_cue(&self) -> bool {
+        self.ev || !self.shift_lights
     }
 
     /// The shift point as a share of the redline the car uses (0..1).
@@ -245,9 +255,19 @@ impl FixedRevs {
                 learned_redline_rpm: learned.map(|l| l.0),
                 learned_shift_rpm: learned.map(|l| l.1),
                 shift_lights: true,
+                ev: false,
             }),
             auto,
         }
+    }
+
+    /// The same car flagged as an EV: no shift cue (previews and tests).
+    #[must_use]
+    pub fn ev(mut self) -> Self {
+        if let RevsView::Car(c) = &mut self.view {
+            c.ev = true;
+        }
+        self
     }
 }
 
@@ -287,7 +307,9 @@ impl RevsBackend for FixedRevs {
             RevsEdit::Shift(v) if car.mode == RevsMode::Manual => {
                 car.shift_rpm = shift_spec(car).snap(v);
             }
-            RevsEdit::ShiftLights(on) => car.shift_lights = on,
+            // An EV has no shift lights to turn on.
+            RevsEdit::ShiftLights(on) if !car.ev => car.shift_lights = on,
+            RevsEdit::ShiftLights(_) => {}
             RevsEdit::Relearn => {
                 car.learned_redline_rpm = None;
                 car.learned_shift_rpm = None;

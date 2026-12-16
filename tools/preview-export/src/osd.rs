@@ -452,6 +452,34 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| revs_state(h, c, review_car(true), RowId::ShiftPoint),
     },
+    OsdState {
+        name: "35_revs_ev_no_shift_cue",
+        caption: "Cluster tab · an EV: the Shift point row says No shift cue (EV), the rev map has no shift stage",
+        drive: false,
+        setup: |h, c| {
+            let ev = FixedRevs::car("2020 Porsche Taycan Turbo S", 0.0, 16000.0, None).ev();
+            revs_state(h, c, ev, RowId::CarShift)
+        },
+    },
+    OsdState {
+        name: "36_revs_shift_lights_off",
+        caption: "Cluster tab · Shift lights Off on this car: no shift cue, the limiter still shows",
+        drive: false,
+        setup: |h, c| {
+            let mut gt3 = review_car(true);
+            gt3.apply(RevsEdit::ShiftLights(false));
+            revs_state(h, c, gt3, RowId::ShiftLights)
+        },
+    },
+    OsdState {
+        name: "37_limiter_light_breath",
+        caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
+        drive: false,
+        setup: |h, c| {
+            c.reduced_flash = true;
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.

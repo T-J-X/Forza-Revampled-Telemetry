@@ -837,7 +837,9 @@ fn rev_map(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, car:
             ink.muted(),
         );
     }
-    if car.shift_lights {
+    // No shift cue (lights off, or an EV): no stages and no shift tick; the redline and the
+    // limiter stay (board OSD revs round 1d, RL17).
+    if !car.no_shift_cue() {
         for (k, r) in revs::LIGHT_STAGES.iter().zip(REV_MAP_STAGE_R) {
             p.fill(
                 &Shape::circle(vec2(x(car.shift_rpm * k), y - REV_MAP_STAGE_RISE), r),
@@ -1452,7 +1454,8 @@ fn defaults() -> &'static AppConfig {
 /// the colour rows.
 fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
     match (row, inp.ctl.edit.revs.car()) {
-        (RowId::Hue | RowId::Saturation | RowId::Brightness, _) => None,
+        // Auto is the Every car shift point's default, and it is no place on the scale.
+        (RowId::Hue | RowId::Saturation | RowId::Brightness | RowId::ShiftPoint, _) => None,
         (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
         (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
         _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
@@ -1535,7 +1538,14 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             let track = Rect::from_xywh(TX, ty - 5.0, VX - TX, 10.0);
             // The knob travels inside the track, so at either end it stays within the column.
             let x_at = |v: f32| TX + KNOB_R + (VX - TX - 2.0 * KNOB_R) * spec.fraction(v);
-            let thumb = vec2(x_at(model::slider_value(row, ctx)), ty);
+            // Auto (the Every car shift point) is no place on the scale: no knob and no fill
+            // (board OSD revs round 1d); a % puts the knob back from 80%.
+            let auto = row == RowId::ShiftPoint && inp.cfg.shift_point_pct.is_none();
+            let thumb = if auto {
+                vec2(track.min.x, ty)
+            } else {
+                vec2(x_at(model::slider_value(row, ctx)), ty)
+            };
             if row == RowId::Hue {
                 // On a dark bed, so its blue-to-magenta half keeps a body over the platter's light.
                 let bed = track.expand(4.0);
@@ -1567,7 +1577,9 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     ink.muted(),
                 );
             }
-            if focused {
+            if auto {
+                // No knob.
+            } else if focused {
                 // The energise light: only while the value changes (no ring, no glow at rest).
                 let energy = inp.anim.energy.value().clamp(0.0, 1.0);
                 if energy > 0.01 {
