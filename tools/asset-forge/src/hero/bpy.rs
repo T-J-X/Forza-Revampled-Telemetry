@@ -294,6 +294,16 @@ def mat_forged(d, tex):
 def mat_dielectric(d):
     m, nt, bs = principled(d['name'])
     setin(bs, 'Base Color', d.get('color', (0.5, 0.5, 0.5)))
+    if 'rim_color' in d:
+        # A radial grade about the part's own origin: color at the centre to rim_color at
+        # grade_r px, eased by (r / grade_r)^grade_pow (a dial face lighter towards its rim).
+        x, y, z, r, th = coords(nt)
+        t = M(nt, 'POWER', M(nt, 'MINIMUM', M(nt, 'DIVIDE', r, max(d.get('grade_r', 100.0), 1e-3)), 1.0), d.get('grade_pow', 1.0))
+        mix = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+        lk(nt, t, mix.inputs[0])
+        mix.inputs[6].default_value = tuple(list(d.get('color', (0.5, 0.5, 0.5))) + [1.0])
+        mix.inputs[7].default_value = tuple(list(d['rim_color']) + [1.0])
+        lk(nt, mix.outputs[2], bs.inputs['Base Color'])
     setin(bs, 'Metallic', 0.0)
     setin(bs, 'Roughness', d.get('rough', 0.5))
     if 'spec' in d:

@@ -48,10 +48,10 @@ const MASTERS_SUB: &str = "porsche_analog";
 
 /// Render scale of every scene (image px per 4K px). The runtime files are the same pictures
 /// box-filtered to 1 px per 4K px, so nothing is scaled up when the cluster draws them.
-const MASTER_SCALE: f32 = 2.0;
+pub(crate) const MASTER_SCALE: f32 = 2.0;
 /// Cycles samples of the tubes and of the needles.
-const TUBE_SAMPLES: u32 = 256;
-const SPRITE_SAMPLES: u32 = 192;
+pub(crate) const TUBE_SAMPLES: u32 = 256;
+pub(crate) const SPRITE_SAMPLES: u32 = 192;
 /// Empty margin round a tube in its sprite (px), for the bezel's soft edge and its fillets.
 const TUBE_MARGIN: f32 = 8.0;
 
@@ -487,7 +487,7 @@ fn pointer() -> Scene {
 }
 
 /// The key azimuth (degrees) of beauty pass `i` of `scene`.
-fn key_azimuth(scene: &Scene, i: usize) -> f32 {
+pub(crate) fn key_azimuth(scene: &Scene, i: usize) -> f32 {
     if i == 0 {
         SWING[0]
     } else {
@@ -527,7 +527,7 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
 }
 
 /// Notes the data passes of a scene (normal, height, AO) as masters.
-fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, String)>) {
+pub(crate) fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, String)>) {
     for (p, what) in [
         (&r.normal, "tangent-space normal (16-bit)"),
         (&r.height, "height (16-bit)"),
@@ -540,7 +540,7 @@ fn note_data_masters(stem: &str, r: &Rendered, masters: &mut Vec<(PathBuf, Strin
 }
 
 /// A path's file name.
-fn file_name(p: &Path) -> String {
+pub(crate) fn file_name(p: &Path) -> String {
     p.file_name()
         .map_or_else(String::new, |s| s.to_string_lossy().to_string())
 }
