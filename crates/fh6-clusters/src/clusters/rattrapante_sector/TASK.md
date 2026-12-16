@@ -16,6 +16,14 @@ No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no
 
 Design sign-off issue: not opened yet (2026-12-01)
 
+## State on 2026-12-16
+
+- Thread: the chat "Build RattrapanteSector dash" (since 07:12 UTC, TJX "work"), branch `claude/dash-rattrapante_sector`, draft PR #143.
+- Board v3: R0 PASS (Lead · Design, 06:07), `D:\FH6\dashes\rattrapante_sector\boards\v3\`; it replaces the 15-baton chord and the linear 110° fan with the piecewise scale (idle −55°, shift 12 o'clock, limiter +20°).
+- No ComfyUI asset: every surface is a Blender material (item 5 is not needed).
+- Blender plate v1.4 and sprites at f2f793ec: Asset check BACK on the rail crest only (plateau at 0.19), re-graded at knee 0.2 / ceiling 0.34 with dither (plate v1.5); everything else yes. Stage-4 look requested from Lead · Design.
+- Dash code v1 (item 8, first cut): `geom.rs` (board geometry, scale, envelope tests), `catchup.rs` (capture, ratio confirm, hold, snap, shot ring, with tests), `mod.rs` (draw).
+
 ## What is left, in order
 
 ### 1. Open the thread and keep a before
