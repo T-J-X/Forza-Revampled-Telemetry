@@ -15,6 +15,14 @@ No findings recorded for this dash (`D:\FH6\audit\2026-12-01\findings.md` has no
 
 Design sign-off issue: not opened yet (2026-12-01)
 
+## State on 2026-12-16
+
+- Build chat "Build RevueltoCorsa dash" (worktree branch `claude/dash-revuelto-corsa-db63c0`), orchestrator orch-supercar.
+- Current step: 4, the board. Board v3 drawn and self-checked (`D:\FH6\dashes\revuelto_corsa\boards\v3\check\CHECK_v3.md`); P1 posted; R0 requested from orch-supercar. Penpot page `07 · RevueltoCorsa`: upload of the v3 frames queued on the penpot lane.
+- Next: R0 answer (fix on the board if any no), then Lead · Design; then plates (ComfyUI hex tiles and forged composite, Blender rotors and light-guide profile) on the 3070 through gpu-lock, then Tools · Asset check.
+- Blockers: none; the Penpot seat queue is long.
+- Step 5's "--lane cloud" is closed (AGENTS rule 15): plates run on the local lane.
+
 ## What is left, in order
 
 ### 1. Check and extend the research
@@ -35,7 +43,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `
 ### 4. Penpot board
 Take a Penpot copy and draw page `07 · RevueltoCorsa`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, in the Corsa look and the Strada look. Show the honeycomb ground, the Corsa arc (chord 0.73 of the width, sagitta 0.091 of the chord, numerals 0 to 10, red end, lit marker), the Y shift strip from (±390, −300) to the pod's crown, the 300 px hexagon pod with the outlined gear and its neighbouring gears, speed under the pod, the two wing panels (power right, pedals and G left), and the replacements (Ricarica cell MODEL, THRUST rotor, tyre strips). Check a 4-digit power value and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\revuelto_corsa\boards\`, write the zone table in `mod.rs`.
 - Done when: both looks' four states are on the page, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: no
+- Done: no (v3 drawn and exported 2026-12-16; Penpot upload and IDs pending, R0 open)
 
 ### 5. ComfyUI asset
 Make the hexagonal mesh for the wing panels (and, if needed, the larger-chip forged composite), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`).
