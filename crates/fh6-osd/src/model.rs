@@ -832,7 +832,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Auto: each car's own \u{b7} a share replaces the learned ones",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} a % here replaces learned ones",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
@@ -895,13 +895,14 @@ pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
             Ok(())
         }
         RowId::Redline => out.write_str(match car.redline_from {
-            revs::RedlineFrom::Learned => "Learned \u{b7} set Revs to Manual to change it",
+            // The tag already says Learned (board OSD revs round 1c).
+            revs::RedlineFrom::Learned => "Set Revs to Manual to change it",
             _ => "The game's figure until learned \u{b7} Manual changes it",
         }),
         RowId::CarShift => out.write_str(match car.shift_from {
-            revs::ShiftFrom::Learned => "Learned \u{b7} set Revs to Manual to change it",
+            revs::ShiftFrom::Learned => "Set Revs to Manual to change it",
             revs::ShiftFrom::EveryCar => "The Every car shift point \u{b7} Manual changes it",
-            _ => "97% of the redline until learned \u{b7} Manual changes it",
+            _ => "Default: 97% of the redline until this car is learned",
         }),
         RowId::ShiftLights => out.write_str("Off: no shift lights on this car; the redline stays"),
         RowId::Relearn => out.write_str("Right forgets this car's revs; it learns them again"),
@@ -1209,8 +1210,19 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
     };
 }
 
-/// Writes the current car's revs row value into `out`: "Auto", "9,000 rpm", "8,900 rpm · 99% of
-/// redline" (`share` false drops the share, for the echo), "On", or a dash before a car.
+/// A share of the redline as a percentage, with one decimal when it is not whole ("96.7%",
+/// "97%"): 8,700 and 8,750 rpm on a 9,000 redline must not both read 97% (board OSD revs 1c).
+pub fn write_share(share: f32, out: &mut Line) {
+    let tenths = (share * 1000.0).round();
+    let _ = if tenths % 10.0 == 0.0 {
+        write!(out, "{:.0}%", tenths / 10.0)
+    } else {
+        write!(out, "{:.1}%", tenths / 10.0)
+    };
+}
+
+/// Writes the current car's revs row value into `out`: "Auto", "9,000 rpm", "8,900 rpm · 98.9% of
+/// redline" (`share` false drops the share, for the echo), "On", or "No car" before a car.
 pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
     out.clear();
     let car = edit.revs.car();
@@ -1225,11 +1237,14 @@ pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
             revs::write_rpm(c.shift_rpm, out);
             let _ = out.write_str(" rpm");
             if share {
-                let _ = write!(out, " \u{b7} {:.0}% of redline", c.shift_share() * 100.0);
+                let _ = out.write_str(" \u{b7} ");
+                write_share(c.shift_share(), out);
+                let _ = out.write_str(" of redline");
             }
             Ok(())
         }
-        (RowId::ShiftLights, c) => out.write_str(if c.is_none_or(|c| c.shift_lights) { "On" } else { "Off" }),
+        (RowId::ShiftLights, Some(c)) => out.write_str(if c.shift_lights { "On" } else { "Off" }),
+        (RowId::ShiftLights, None) => out.write_str("No car"),
         // Words, not a dash: a thin "–" in the quiet ink blurs away at the glance gate (3.5:1).
         (RowId::Redline | RowId::CarShift, None) => out.write_str("No car"),
         _ => Ok(()),
@@ -2350,7 +2365,7 @@ mod tests {
         assert_eq!(kind(RowId::Redline, c), RowKind::Info, "Auto: information");
         assert_eq!(tag(RowId::Redline, c), Some("Learned"));
         format_value(RowId::CarShift, c, &mut line);
-        assert_eq!(line.as_str(), "8,900 rpm \u{b7} 99% of redline");
+        assert_eq!(line.as_str(), "8,900 rpm \u{b7} 98.9% of redline");
         for row in [
             RowId::Revs,
             RowId::Redline,
@@ -2376,6 +2391,21 @@ mod tests {
             adjust_with(RowId::Revs, 1, 1, &mut cfg, &mut e, &mut fit, &mut no_car),
             Effect::default()
         );
+    }
+
+    #[test]
+    fn shares_show_a_decimal_only_when_not_whole() {
+        let mut line = Line::new();
+        for (share, text) in [
+            (8700.0 / 9000.0, "96.7%"),
+            (8750.0 / 9000.0, "97.2%"),
+            (0.97, "97%"),
+            (1.0, "100%"),
+        ] {
+            line.clear();
+            write_share(share, &mut line);
+            assert_eq!(line.as_str(), text);
+        }
     }
 
     #[test]

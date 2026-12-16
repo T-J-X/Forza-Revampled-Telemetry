@@ -722,11 +722,13 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
         return;
     }
     let up = ECHO_LIFT * lift;
-    p.text(
-        vec2(cx, 740.0 - up),
-        model::label(row, inp.fit),
-        &centered(ink.echo_label()),
-    );
+    // The Every car shift point says so: the current car's section has a Shift point too.
+    let echo_label = if row == RowId::ShiftPoint && inp.ctl.edit.revs.shown() {
+        "Shift point \u{b7} every car"
+    } else {
+        model::label(row, inp.fit)
+    };
+    p.text(vec2(cx, 740.0 - up), echo_label, &centered(ink.echo_label()));
     let mut value = Line::new();
     if model::is_revs_row(row) {
         // The value without its share of the redline (the rev map under it shows that), and
@@ -737,7 +739,12 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
                 echo_value(p, ink, vec2(cx, 860.0 - up), value.as_str(), "rpm", ink.ink());
                 rev_map(p, inp, ink, row, car, cx, REV_MAP_Y - up);
             }
-            None => echo_value(p, ink, vec2(cx, 860.0 - up), "No car yet", "", ink.ink()),
+            None => {
+                // The row's own value, and what is missing under it (board OSD revs round 1c).
+                model::revs_value(row, &inp.ctl.edit, &mut value, false);
+                echo_value(p, ink, vec2(cx, 860.0 - up), value.as_str(), "", ink.ink());
+                echo_line(p, ink, cx, 1000.0 - up, "No car yet: drive one and its revs show here");
+            }
         }
         return;
     }
@@ -748,6 +755,19 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
         ""
     };
     echo_value(p, ink, vec2(cx, 860.0 - up), value.as_str(), unit, ink.ink());
+    if row == RowId::ShiftPoint {
+        // Auto is no place on the scale: no empty track, but what Auto means and what wins.
+        let auto = inp.cfg.shift_point_pct.is_none();
+        let line = if auto {
+            "Each car's own: learned, or yours where you set it"
+        } else {
+            "Every car, except where you set your own"
+        };
+        echo_line(p, ink, cx, if auto { 1000.0 } else { 1040.0 } - up, line);
+        if auto {
+            return;
+        }
+    }
     if let RowKind::Slider(spec) = kind {
         let f = spec.fraction(model::slider_value(row, ctx));
         let track = Rect::from_xywh(cx - 360.0, 966.0 - up, 720.0, 8.0);
@@ -771,6 +791,15 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
     if row == RowId::ClusterHeight {
         default_height_line(p, inp, ink);
     }
+}
+
+/// A line of words under the echo's value, centred on `cx` at cap middle `y`.
+fn echo_line(p: &mut Painter<'_>, ink: &Ink, cx: f32, y: f32, words: &str) {
+    p.text(
+        vec2(cx, y),
+        words,
+        &ink.style(ink.strong, TAG_CAP, ink.label(), Align::Center),
+    );
 }
 
 /// The rev map's line (4K px below the top), its half width, the shift-light stages' rise
@@ -817,15 +846,15 @@ fn rev_map(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, car:
         }
         let first = x(car.shift_rpm * revs::LIGHT_STAGES[0]);
         p.text(
-            vec2(first - 24.0, y - REV_MAP_STAGE_RISE),
+            vec2(first - 40.0, y - REV_MAP_STAGE_RISE),
             "Lights",
             &tag(ink.tag(), Align::Right),
         );
         let sx = x(car.shift_rpm);
         p.fill(
             &Shape::rect(Rect::from_points(
-                vec2(sx - 3.0, y - REV_MAP_MARK),
-                vec2(sx + 3.0, y + 4.0),
+                vec2(sx - 4.0, y - REV_MAP_MARK),
+                vec2(sx + 4.0, y + 4.0),
             )),
             ink.acc,
         );
@@ -841,10 +870,12 @@ fn rev_map(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, car:
             &tag(ink.accent(), Align::Right),
         );
     }
-    let mark = Rect::from_points(vec2(x1 - 3.0, y - 4.0), vec2(x1 + 3.0, y + REV_MAP_MARK));
+    // 8 px marks; the game's redline hollow at 12 px with a 3 px rim, so hollow reads from the
+    // couch (board OSD revs round 1c).
+    let mark = Rect::from_points(vec2(x1 - 4.0, y - 4.0), vec2(x1 + 4.0, y + REV_MAP_MARK + 4.0));
     let warning = ink.pal.roles.warning;
     if car.redline_from == revs::RedlineFrom::Game {
-        p.stroke(&Shape::rect(mark.expand(1.0)), warning, Stroke::inner(2.0));
+        p.stroke(&Shape::rect(mark.expand(2.0)), warning, Stroke::inner(3.0));
     } else {
         p.fill(&Shape::rect(mark), warning);
     }
@@ -1482,7 +1513,11 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     // (secondary measured 3.9:1 at the blur gate).
     // The focused value is the accent lifted toward white: plain accent on the lit platter
     // measured 4.4:1 at the blur gate.
-    let value_paint = if focused {
+    let value_paint = if focused && matches!(kind, RowKind::Info) {
+        // A value left and right cannot change is white, as its label: the accent says it moves
+        // (board OSD revs round 1c).
+        ink.ink()
+    } else if focused {
         ink.accent().lerp(ink.ink(), FOCUS_VALUE_LIFT)
     } else if quiet {
         ink.tag()
