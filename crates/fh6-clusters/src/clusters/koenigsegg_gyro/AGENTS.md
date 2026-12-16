@@ -68,7 +68,7 @@ On the audit that started these files, recorded in `D:\FH6\audit\2026-12-01\find
 - Signature moment: the frame turns with `steer` while the round central zone, the gear and the speed stay level (the Jesko's counter-rotation); in a drift the pendulum G-meter swings the other way.
 - Limiter: only the shift strip strobes (recommended: the two indicator arrows fill and strobe). Gear change: a one-frame Light Speed swap with a short afterglow (RESEARCH.md §7).
 - Recognisable parts: the polished 5:3 window, the round level zone with the segment ring and lime arcs, the gear at 12, the rpm band, the POWER (kW) and BOOST (bar) arcs, the speed stack, the four corner gauges, the car's logo or custom name in place of the engraved model name.
-- Unit tests assert, without a GPU: θ = clamp(steer ÷ 127) × 522° (185.0° at steer 45, ±522° at ±127, or the clamp the board picks); the level content's screen angle is 0; pendulum 45.00° at 1 g and 0 at rest; boost 12 psi = 0.83 bar; the 480 × 288 window's rotated height stays ≤ 560 at every angle.
+- Unit tests assert, without a GPU: θ = the board v3 clamp, steer × 0.1 limited to ±4° (orch-hypercar ruling, 2026-12-16; ±522° is the real wheel lock, not the frame tilt); the level content's screen angle is 0; pendulum 45.00° at 1 g and 0 at rest; boost 12 psi = 0.83 bar; the 660 × 396 screen and its frame stay inside the 1440×560 envelope at every angle.
 - Cockpit view only, inside the 1440×560 envelope.
 - The rest: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) "Exit criteria".
 
