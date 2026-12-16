@@ -40,6 +40,8 @@ use std::fmt::Write as _;
 const DIR: &str = "assets/clusters/t50_floodlit";
 /// Cycles samples.
 const SAMPLES: u32 = 256;
+/// Masters render at 2 px per 4K px (A8) and are box-filtered to the 1:1 runtime files.
+const MASTER_SCALE: f32 = 2.0;
 
 /// Board v3's layout in local 4K px round the cockpit anchor (1920, 1835), y down: a 440 px dial
 /// whose centre is at y 1785, the pod tube `0.6 D` round it, the 420x268 panes either side.
@@ -402,10 +404,9 @@ mod m {
     /// v3.1's satin (roughness 0.28) still mirrored the overhead studio at 0.134 on the flat top,
     /// so the coat is rough enough to spread it: the key swings a broad sheen across the top.
     pub fn bezel() -> Mat {
-        mat::matte([0.005, 0.0053, 0.006])
-            .rough(0.4)
-            .set("ior", 1.3)
-            .named("bezel_machined")
+        // Turned dark gunmetal: the concentric grain throws a sheen across the ring that swings
+        // with the key (board v4.1 about 12x round the ring; the matte coat of v3.6 was 3x).
+        mat::spun([0.03, 0.031, 0.034]).rough(0.34).named("bezel_turned")
     }
     /// The smoked lamp lenses set into the bezel (about #15110F): a low glossy dome so one soft
     /// reflection runs along each.
@@ -443,7 +444,7 @@ mod m {
 /// The cockpit pod plate.
 fn plate_scene() -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
-    let mut sc = Scene::new("t50_plate_cockpit", fr);
+    let mut sc = Scene::new("t50_plate_cockpit", fr.scaled(MASTER_SCALE));
     sc.samples = SAMPLES;
     sc.passes = Passes {
         beauty: true,
@@ -664,9 +665,11 @@ fn sprites() -> Vec<Sprite> {
             // reads red. It ends 1.6 px wide, not in a hairline point.
             tip_blade(r),
             vec![
-                mat::enamel([0.32, 0.012, 0.012])
-                    .rough(0.4)
-                    .set("coat", 0.0)
+                // Signal red (board #E0262B): a matte paint with a weak specular, so the key
+                // does not wash it towards coral as the enamel's sheen did (v3.6 205,75,75).
+                mat::matte([0.42, 0.004, 0.006])
+                    .rough(0.75)
+                    .set("ior", 1.1)
                     .named("tip_red"),
                 mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
                 m::wall(),
@@ -730,7 +733,7 @@ fn keep(
         .chain(sc.swing.iter().copied())
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
-        let mut im = img::load(path)?.to_channels(4);
+        let mut im = img::box_down(&img::load(path)?.to_channels(4), MASTER_SCALE.round().max(1.0) as usize);
         // Static parts roll their baked highlights off from 0.1 to under 0.195 (0.2 after 8-bit
         // rounding), so every glint's own p95 stays at or under 0.2 (Lead · Design, 2026-12-15);
         // the needle is live and exempt from that rule, but its milled blade rolls off from 0.45
@@ -775,7 +778,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &mut rows
     )?;
     for sp in sprites() {
-        let mut sc = Scene::new(&format!("t50_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
+        let mut sc = Scene::new(
+            &format!("t50_{}", sp.file),
+            Frame::square(0.0, 0.0, sp.size).scaled(MASTER_SCALE),
+        );
         sc.samples = SAMPLES;
         sc.passes = Passes {
             beauty: true,
