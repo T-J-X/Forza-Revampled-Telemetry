@@ -227,7 +227,9 @@ def mat_carbon(d):
         lk(nt, vec3(nt, M(nt, 'MULTIPLY', lit, base[0]), M(nt, 'MULTIPLY', lit, base[1]), M(nt, 'MULTIPLY', lit, base[2])), bs.inputs['Base Color'])
         r0 = d.get('rough', 0.3)
         lk(nt, M(nt, 'SUBTRACT', r0 * 1.4, M(nt, 'MULTIPLY', along, r0 * 0.5)), bs.inputs['Roughness'])
-    bump(nt, bs, h, 0.6, t * 0.15)
+    # A softer bump with tapered floats: where a float's side meets a cross tow the height steps,
+    # and at full strength those steps catch the key as bright T-shaped edges.
+    bump(nt, bs, h, 0.3 if d.get('floats') else 0.6, t * 0.15)
     setin(bs, 'Anisotropic', d.get('aniso', 0.8))
     lk(nt, vec3(nt, o, M(nt, 'SUBTRACT', 1.0, o), 0.0), bs.inputs['Tangent'])
     setin(bs, 'Coat Weight', 1.0)

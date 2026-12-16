@@ -31,7 +31,7 @@
 //!   round crest, so its slopes run from flat to about 36 degrees and the chrome shades as a
 //!   gradient (plates v1's two flat facets clipped to one flat white half and one flat grey
 //!   half). Two blade strips sit 65 degrees either side of the key, the chrome is rough enough
-//!   (0.26) that highlights roll off, and in every one of its eight key azimuths (every 45
+//!   (0.3) that highlights roll off, and in every one of its eight key azimuths (every 45
 //!   degrees, as PorscheAnalog's needles) a slope mirrors the key or a strip. It renders at 4 px
 //!   per 4K px and ships at 2 px per 4K px (drawn at half size), so it holds when rotated.
 //!   The kit rotates the sprite to the live rpm and picks the render whose key matches the
@@ -96,8 +96,9 @@ const RIG_POWER: f32 = 0.5;
 const SKY_SHARE: f32 = 0.35;
 const HDRI_SHARE: f32 = 0.5;
 /// The chrome needle is live (it moves with the rpm) and is lit brighter than the plates, so its
-/// crest and edges read; plates v1 at 0.9 with flat facets clipped one half to flat white.
-const NEEDLE_POWER: f32 = 0.6;
+/// crest and edges read; plates v1 at 0.9 with flat facets clipped one half to flat white, and
+/// plates v2 at 0.6 still clipped 10 to 34 % of the blade's pixels.
+const NEEDLE_POWER: f32 = 0.4;
 
 /// The ring's centre, round the hood anchor (4K (1920, 1812)). The ring scene is built round
 /// this point (its own origin), and the cluster draws the ring and needle sprites here.
@@ -148,7 +149,7 @@ const NEEDLE_SCALE: f32 = 4.0;
 const NEEDLE_RUNTIME: usize = 2;
 const NEEDLE_FRAME: [f32; 4] = [-8.0, -128.0, 16.0, 48.0];
 /// Rough enough chrome that a highlight rolls off along the crown rather than clipping.
-const NEEDLE_ROUGH: f32 = 0.26;
+const NEEDLE_ROUGH: f32 = 0.3;
 /// The needle is rendered with the key every 45 degrees from the rest azimuth (-135), as
 /// PorscheAnalog's needles: the kit picks the render whose key matches its angle.
 const NEEDLE_SWING: [f32; 7] = [-90.0, -45.0, 0.0, 45.0, 90.0, 135.0, 180.0];
@@ -172,9 +173,10 @@ const STRIP_R: f32 = 8.0;
 /// The strip's rim: width, height, top-edge round-over and drop (none: no glass edge to hide).
 /// Its lower rail runs y -115..-105, centred on the fold.
 const STRIP_RIM: [f32; 4] = [10.0, 4.5, 1.5, 0.0];
-/// The rim's carbon: one tow of the 2x2 twill in px, so about two and a half tows cross the
-/// rail and the weave resolves at 1:1.
-const CARBON_TOW: f32 = 4.0;
+/// The rim's carbon: one tow of the 2x2 twill in px. A whole 2x2 repeat (four tows) fits across
+/// the 10 px rail, so the diagonal forms at 1:1; at 4 px (plates v1 and v2) a repeat was wider
+/// than the rail and only its T-shaped pieces showed (A11).
+const CARBON_TOW: f32 = 2.5;
 /// The fold-only screen face (Lead · Design, 2026-12-15: drawn during the unfold, faded to 0 by
 /// its end, never in the open state): an anti-glare display glass hung from the hinge, from 4 px
 /// under the fold line to 4 px above the envelope's foot, x -790..790 (the board's side panels
@@ -916,7 +918,7 @@ mod tests {
     const BOARD_FOLD_Y: f32 = 1650.0;
     const BOARD_SPEED: [f32; 5] = [2090.0, 1790.0, 170.0, 76.0, 14.0];
     /// How far (degrees) from a light a mirror direction may be and still catch it on the
-    /// slightly rough chrome: about the GGX lobe's reach at roughness 0.18.
+    /// slightly rough chrome: a conservative reach for the GGX lobe at roughness 0.3.
     const LOBE_DEG: f32 = 3.0;
 
     /// Newell's normal of face `f` in Blender's y-up (y flipped back).
@@ -1430,8 +1432,9 @@ mod tests {
             .and_then(|p| p.mats.first())
             .and_then(|m| m.v.get("floats").and_then(Value::as_f64));
         assert_eq!(floats, Some(1.0));
-        // At least two tows across the rail, each at least 3 px at 1:1.
-        const { assert!(STRIP_RIM[0] / CARBON_TOW >= 2.0 && CARBON_TOW >= 3.0) };
+        // A whole 2x2 repeat (four tows) across the rail, each tow at least 2 px at 1:1 (5 px
+        // in the 2x master, where its bulge resolves).
+        const { assert!(STRIP_RIM[0] / CARBON_TOW >= 4.0 && CARBON_TOW >= 2.0) };
     }
 
     #[test]
