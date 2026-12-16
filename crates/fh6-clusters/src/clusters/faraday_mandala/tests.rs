@@ -1048,3 +1048,68 @@ fn a_flat_unlit_metal_is_a_black_fill_and_waves_bring_the_glass_back() {
     }
     assert!(!c.metal_dark, "waves under load draw the optical metal");
 }
+
+#[test]
+fn the_arc_tops_out_at_the_cars_own_limiter() {
+    // Car-aware revs (8cf4f0a3): the band, its ticks, the numerals and the redline's end run to
+    // `limiter_rpm`, not the engine's max; with no limiter the engine's max stands in.
+    let sig = Signals {
+        limiter_rpm: 8000.0,
+        shift_rpm: 7760.0,
+        ..revs(8000.0)
+    };
+    assert_eq!(FaradayMandala::scale_top(&sig), 8000.0);
+    assert_eq!(FaradayMandala::arc_fraction(&sig, 8000.0), 1.0);
+    assert!((FaradayMandala::arc_fraction(&sig, 4000.0) - 0.5).abs() < 1e-6);
+    let none = Signals {
+        limiter_rpm: 0.0,
+        ..revs(4350.0)
+    };
+    assert_eq!(FaradayMandala::scale_top(&none), 8700.0);
+    assert!((FaradayMandala::arc_fraction(&none, 4350.0) - 0.5).abs() < 1e-6);
+}
+
+#[test]
+fn with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes() {
+    // RL17 (car-aware revs): in top gear, or on a car with no shift cue, no stage and no shift
+    // colour, but the limiter still turns the band white-hot and strobes its end.
+    let (mut c, d) = (bare(), Drive::new());
+    let cue_off = |rpm: f32| Signals {
+        no_shift_cue: true,
+        top_gear: true,
+        ..revs(rpm)
+    };
+    for _ in 0..20 {
+        d.step(&mut c, &cue_off(8500.0), 1.0 / 60.0);
+    }
+    assert!(!c.at_shift(), "no shift colour without a shift cue");
+    assert_eq!(c.lights.level(), 0.0, "no stages without a shift cue");
+    d.step(&mut c, &cue_off(8700.0), 1.0 / 60.0);
+    assert!(c.on_limiter && c.strobe_light() > 0.0, "the limiter still strobes");
+}
+
+#[test]
+fn a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter() {
+    // Car-aware revs: a car whose cut is 8,000 rpm against an EngineMaxRpm of 8,700. The shared
+    // latch (`on_limiter`, 0.985 of `limiter_rpm`) starts the cut's hold, the white-hot band and
+    // the strobe there; the band fills the whole arc at the car's own limiter.
+    let (mut c, d) = (bare(), Drive::new());
+    let car = |rpm: f32| Signals {
+        limiter_rpm: 8000.0,
+        shift_rpm: 7760.0,
+        shift_fraction: rpm / 7760.0,
+        on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8000.0,
+        ..revs(rpm)
+    };
+    for i in 0..30 {
+        d.step(&mut c, &car(7000.0 + 30.0 * i as f32), 1.0 / 60.0);
+    }
+    d.step(&mut c, &car(7990.0), 1.0 / 60.0);
+    assert!(
+        c.on_limiter,
+        "the limiter at the car's cut, 700 rpm under the engine's max"
+    );
+    assert!(c.cut > 0.0, "the cut's hold starts on the car's own limiter");
+    assert!(c.strobe_light() > 0.0, "the strobe starts on the car's own limiter");
+    assert_eq!(FaradayMandala::arc_fraction(&c.sig, 8000.0), 1.0);
+}

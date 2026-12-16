@@ -546,19 +546,30 @@ impl FaradayMandala {
             .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
     }
 
-    /// Where `rpm` sits on the rev arc: 0 rpm is 0, the max rpm 1 (0 with no range).
+    /// The top of the rev arc: the car's own limiter (`Signals::limiter_rpm`, car-aware revs: the
+    /// profile's, the learned cut, else the engine's max), or the engine's max when it gives none.
+    fn scale_top(sig: &Signals) -> f32 {
+        if sig.limiter_rpm.is_finite() && sig.limiter_rpm > sig.idle_rpm.max(0.0) + 1.0 {
+            sig.limiter_rpm
+        } else {
+            sig.max_rpm
+        }
+    }
+
+    /// Where `rpm` sits on the rev arc: 0 rpm is 0, the car's limiter 1 (0 with no range).
     fn arc_fraction(sig: &Signals, rpm: f32) -> f32 {
-        let f = rpm / sig.max_rpm;
-        if sig.max_rpm > 1.0 && f.is_finite() {
+        let top = Self::scale_top(sig);
+        let f = rpm / top;
+        if top > 1.0 && f.is_finite() {
             f.clamp(0.0, 1.0)
         } else {
             0.0
         }
     }
 
-    /// Where the revs sit between idle and max (0..=1), for the decay speed.
+    /// Where the revs sit between idle and the car's limiter (0..=1), for the decay speed.
     fn rev_fraction(sig: &Signals) -> f32 {
-        let f = (sig.rpm - sig.idle_rpm) / (sig.max_rpm - sig.idle_rpm).max(1.0);
+        let f = (sig.rpm - sig.idle_rpm) / (Self::scale_top(sig) - sig.idle_rpm).max(1.0);
         if f.is_finite() {
             f.clamp(0.0, 1.0)
         } else {
@@ -801,6 +812,8 @@ impl Cluster for FaradayMandala {
         self.rpm_shown = self.rpm_readout.update(sig.rpm).clamp(0, 99_999);
         let max = sig.max_rpm.max(sig.idle_rpm + 1.0);
         // The zoom is the car's: solved again only when the max rpm or the cylinder count changes.
+        // It stays on the engine's max (the cell cap's rpm), not the car-aware limiter: it sizes the
+        // physics, and marks no rev stage.
         if self.zoom_for != (sig.max_rpm, self.cylinders) {
             self.zoom_for = (sig.max_rpm, self.cylinders);
             self.zoom = physics::px_per_mm(sig.max_rpm, self.cylinders);
@@ -945,8 +958,9 @@ impl FaradayMandala {
     fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         // The scale's static marks outside the channel, all under the static cap: a tick at each
         // half-thousand between the numerals, the stage zone (the first stage to the shift rpm)
-        // in the stage colour, and the redline (shift rpm to max) wider, so it survives the glance.
-        let max = self.sig.max_rpm;
+        // in the stage colour (none under `no_shift_cue`: top gear or a car with no shift cue, RL17),
+        // and the redline (shift rpm to the car's limiter, the arc's end) wider, so it survives the glance.
+        let max = Self::scale_top(&self.sig);
         if max.is_finite() && max > 1.0 {
             let tick = ink_at_most(pal.roles.ink, TICK_LUMA);
             let mut rpm = 500.0;
@@ -969,7 +983,7 @@ impl FaradayMandala {
         }
         let red = Self::arc_fraction(&self.sig, self.sig.shift_rpm);
         let onset = Self::arc_fraction(&self.sig, self.sig.shift_rpm * pal.stages[0]);
-        if red > onset && REDLINE_R * g.arc_sweep * (red - onset) >= 1.0 {
+        if !self.sig.no_shift_cue && red > onset && REDLINE_R * g.arc_sweep * (red - onset) >= 1.0 {
             let start = pal.stages[0];
             // v22c (gate round 11, GF2): the stage mark under `TICK_LUMA`, with room for the band's glow.
             let zone = ink_at_most(pal.rev_stage(start + 0.5 * (1.0 - start)), TICK_LUMA);
@@ -1158,9 +1172,9 @@ impl FaradayMandala {
         });
     }
 
-    /// Rank 5: thousands of rpm round the band, 0 at the arc's start and the max rpm at its end.
+    /// Rank 5: thousands of rpm round the band, 0 at the arc's start and the car's limiter at its end.
     fn draw_scale(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let max = self.sig.max_rpm;
+        let max = Self::scale_top(&self.sig);
         // At hood scale the numerals fall under the 17.7 px floor (V8): the scale is left out
         // there, with the response line (closing panel v15, finding 53).
         if !(max.is_finite() && max > 1.0) || self.view == View::Hood {
