@@ -18,4 +18,5 @@ pub mod process_watcher;
 pub mod refraction;
 pub mod render_loop;
 pub mod resources;
+pub mod shift_save;
 pub mod widget_server;

@@ -10,6 +10,9 @@
 //! - Warm frames allocate nothing: after one pass through the review sequence, `update`,
 //!   `animating` and `draw` make no heap allocation (AGENTS.md: no per-frame allocation).
 //!   `Kit::render` is not measured here; the host CPU phase measures the whole frame on a GPU.
+//! - Car-aware revs: every dash is driven through model cars' pulls (`fh6_core::shift_sim`) with a
+//!   learned table or a profile (limiters from 3,400 to 24,000 rpm, a top gear, an EV with no shift
+//!   cue): its frames stay finite with no repairs, and its warm frames allocate nothing.
 //! - Every dash builds and draws with no asset folder (the fallback path), hostile packets
 //!   included.
 //! - Charm lane: every dash's charm declaration (`common::charm::declaration`) passes CH2 of the
@@ -35,6 +38,8 @@ use fh6_clusters::catalog;
 use fh6_clusters::common::charm;
 use fh6_clusters::registry::REGISTRY;
 use fh6_clusters::review::{sequence_frame, DriveContext, Driver, SEQUENCE_DT, SEQUENCE_FRAMES, STATES};
+use fh6_core::shift_learn::{CarRevs, LearnedRevs, RevOverrides};
+use fh6_core::shift_sim::{SimCar, SimDrive, SimScript};
 use fh6_core::telemetry::{decode, encode, MAX_ABS, PACKET_LEN};
 use fh6_core::{AppConfig, ClusterTheme, FH6TelemetryData, PowerUnit, SpeedUnit};
 use fh6_kit::math::repairs;
@@ -1746,4 +1751,146 @@ fn charm_step(
         reduced_flash: false,
     };
     pendant.update(&input);
+}
+
+// --- Car-aware revs (rev-limiter spec 5.5 item 8; G5 and the warm-frame rule) -----------------
+
+/// The car-aware revs cases every dash is driven through: a model car's pull
+/// (`fh6_core::shift_sim`) with what the overlay would know of it (a learned table, a profile's
+/// limiter, gear count or no-cue flag), at limiters from 3,400 to 24,000 rpm.
+fn car_aware_cases() -> Vec<(&'static str, SimCar, CarRevs)> {
+    let learned = |car: SimCar, cut: f32, shift: f32, top: u8| LearnedRevs {
+        car_ordinal: car.ordinal,
+        cut_rpm: cut,
+        shift_rpm: [shift; 10],
+        max_gear_seen: car.gears,
+        top_gear: top,
+        ..LearnedRevs::default()
+    };
+    let profile = |car: SimCar, o: RevOverrides| CarRevs {
+        car_ordinal: car.ordinal,
+        overrides: o,
+        ..CarRevs::default()
+    };
+    let screamer = SimCar::NA_SCREAMER;
+    let gap = SimCar::DISPLAY_GAP;
+    vec![
+        (
+            "learned na_screamer, top gear 7",
+            screamer,
+            CarRevs {
+                car_ordinal: screamer.ordinal,
+                learned: learned(screamer, 9_000.0, 8_600.0, 7),
+                ..CarRevs::default()
+            },
+        ),
+        (
+            "display_gap, profile limiter 7,400 under EngineMaxRpm 8,000",
+            gap,
+            profile(
+                gap,
+                RevOverrides {
+                    limiter_rpm: Some(7_400.0),
+                    gear_count: Some(gap.gears),
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+        (
+            "diesel_governed, learned cut 3,400",
+            SimCar::DIESEL_GOVERNED,
+            CarRevs {
+                car_ordinal: SimCar::DIESEL_GOVERNED.ordinal,
+                learned: learned(SimCar::DIESEL_GOVERNED, 3_400.0, 2_950.0, 0),
+                ..CarRevs::default()
+            },
+        ),
+        (
+            "ev_single, no shift cue",
+            SimCar::EV_SINGLE,
+            profile(
+                SimCar::EV_SINGLE,
+                RevOverrides {
+                    no_shift_cue: true,
+                    gear_count: Some(1),
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+        (
+            "hybrid_11k, profile limiter 24,000 and per-gear points",
+            SimCar::HYBRID_11K,
+            profile(
+                SimCar::HYBRID_11K,
+                RevOverrides {
+                    limiter_rpm: Some(24_000.0),
+                    shift_rpm_by_gear: [9_800.0, 9_900.0, 10_000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    ..RevOverrides::default()
+                },
+            ),
+        ),
+    ]
+}
+
+/// Packets of a model car's pull: the first 15 s (several gears, the limiter and upshifts).
+fn pull_packets(car: SimCar) -> Vec<FH6TelemetryData> {
+    let mut d = SimDrive::new(car, SimScript::Pull);
+    std::iter::from_fn(|| d.step(SEQUENCE_DT)).take(900).collect()
+}
+
+#[test]
+fn car_aware_revs_stay_finite_and_warm_frames_do_not_allocate() {
+    let cases: Vec<_> = car_aware_cases()
+        .into_iter()
+        .map(|(name, car, revs)| (name, revs, pull_packets(car)))
+        .collect();
+    let failures = for_each_dash(true, 2, |nk, entry| {
+        let mut failures = Vec::new();
+        let drive = Drive::new(nk, entry);
+        let theme = entry.theme.name();
+        for view in designed_views(entry) {
+            let layout = Layout::from_config(&drive.config, &nk.tokens, view, TARGET);
+            let ctx = drive.ctx(view);
+            for (name, revs, packets) in &cases {
+                let what = format!("{theme}, {view:?}, {name}");
+                let mut cluster = nk.make(entry, true);
+                let mut driver = Driver::with_revs(*revs);
+                let warm = packets.len().saturating_sub(240);
+                for (i, packet) in packets.iter().enumerate() {
+                    let since = repairs();
+                    driver.step(cluster.as_mut(), packet, &ctx, SEQUENCE_DT);
+                    if i >= warm || i % 60 == 0 {
+                        nk.draw_complete(cluster.as_ref(), &layout);
+                        check_frame(nk, &format!("{what}, packet {i}"), since, &mut failures);
+                    }
+                }
+                // The last 4 s again, slightly changed, measured.
+                let mut worst = (0, 0);
+                for (i, packet) in packets.iter().enumerate().skip(warm) {
+                    let packet = FH6TelemetryData {
+                        current_engine_rpm: packet.current_engine_rpm + 7.0,
+                        speed_ms: packet.speed_ms * 1.003,
+                        ..packet.clone()
+                    };
+                    let info = allocation_counter::measure(|| {
+                        driver.step(cluster.as_mut(), &packet, &ctx, SEQUENCE_DT);
+                        std::hint::black_box(cluster.animating());
+                        let mut p = nk.kit.begin_frame(&layout);
+                        cluster.draw(&mut p, &layout);
+                    });
+                    if info.count_total > worst.1 {
+                        worst = (i, info.count_total);
+                    }
+                }
+                if worst.1 > 0 {
+                    failures.push(format!(
+                        "{what}: {} heap allocations in warm packet {}",
+                        worst.1, worst.0
+                    ));
+                }
+            }
+        }
+        failures
+    });
+    assert!(failures.is_empty(), "car-aware revs failures:\n{}", failures.join("\n"));
 }
