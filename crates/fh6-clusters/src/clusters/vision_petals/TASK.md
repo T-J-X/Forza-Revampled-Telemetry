@@ -43,7 +43,7 @@ Audit: the layout repeats the concept skeleton. Hold the board beside `VernierLo
 - Done: no
 
 ### 5. Finish the assets
-Rerun `asset-forge --lane cloud build --set vision_petals` under `gpu-lock run --lane cloud` (cached plate and faces; it only resamples). Vet the panorama and the environment at 1:1 (`KPR8`). Commit `studio_env.png` with its `ASSETS.md`; put the masters in `D:\FH6\dashes\vision_petals\masters\`; record `cloud spend` (about $0.20 so far).
+Runpod is closed (TJX, 2026-12-08): build on the local lane, `asset-forge build --set vision_petals` under `gpu-lock run`. The cached plate failed the 1:1 check on 2026-12-16 (a gravel path drawn down the seam and dark edge columns), so the recipe was fixed and the plate and the Blender studio are rebuilt. Vet the panorama and the environment at 1:1 (`KPR8`). Commit `studio_env.png` with its `ASSETS.md`; put the masters in `D:\FH6\dashes\vision_petals\masters\`; record the cloud spend of the first build (about $0.20).
 - Done when: `assets/clusters/vision_petals/ASSETS.md` lists each file with recipe, seed, licence and master, and the files are tracked.
 - Done: no
 

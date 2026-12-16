@@ -283,6 +283,14 @@ $$a = 1 - E\bigl((1 - \bar F)\,\bar T\bigr)\,(1 - a_B)$$
 
 with $a_B$ the alpha of the kit's own layers under the piece and the bars the mean over the three channels. Glass never fills its footprint with an opaque colour, so off pixels stay off.
 
+**Pieces that overlap in one layer.** A glass layer bends the scene as it was when the layer began, and each piece writes its change of that scene, $L_i - B$, added to the target (`optic_glass` returns the value less the backdrop; the blend is additive). Under $k$ overlapping pieces a pixel shows $B + \sum_i (L_i - B)$. So every piece's rim shows wherever it lies, but the stack's transmission is first order in each piece's loss: $k$ flat pieces of transmittance $T_1$ pass $1 - k(1 - T_1)$, not $T_1^k$. The error is $\binom{k}{2}(1 - T_1)^2$ to second order: 0.7 points for two sapphire pieces, 4.3 points for four.
+
+**Stacked floating pieces** (`VisionPetals`). Pieces that float over a light with an air gap under each have two faces each, and with no interreflection $k$ of them pass $T_2^k$, with $T_2 = (1 - R_0)^2 e^{-\sigma\ell}$ [S45]. Interreflections between the plates raise this; Stokes's pile-of-plates result in ray optics is $\tau_k = \tau_1 / (\tau_1 + k(1 - \tau_1))$ with $\tau_1 = (1 - R_0)/(1 + R_0)$ for a lossless plate [S45], 0.750 for two lossless sapphire plates against $(1 - R_0)^4$ = 0.726. A cluster draws such a stack in two parts:
+- the underside, the face towards the light, as a multiply by $1 - R_0$ per piece under the glass layer (`BlendMode::Multiply`): multiplies compound exactly, so this part passes $(1 - R_0)^k$;
+- the top face, the bend, the absorption and the rim, as the piece itself in the glass layer (the contact model, one face, $T_1 = (1 - R_0) e^{-\sigma\ell}$).
+
+The light under $k$ pieces is then $B\,(1 - R_0)^k\,(1 - k(1 - T_1))$. One piece is exact ($T_2$). For sapphire with $\sigma\ell$ = 0.0082 (clarity 0.96 over 80 px, $\ell$ = 16 px) it gives 0.845, 0.708, 0.587 and 0.480 for $k$ = 1 to 4, against $T_2^k$ = 0.845, 0.714, 0.603 and 0.510 (tested in `vision_petals`). The overlay multiplies encoded values, but a multiply inside the frame works on linear light, so the factor is linear $1 - R_0$.
+
 ## 9. Thin-film coating
 
 For a cluster that wants a coated crystal. The Liquid Glass family is uncoated, because a coating removes the reflections that make it read as glass.
@@ -463,5 +471,7 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S42]** M. McLamb et al., arXiv 1909.12955 (2019), the light-guide extraction rule (each region takes a growing share of what is left; their printed Eq. 5 drops a sign), and US patent 6,481,131, "LED illuminated plaque" (2002), for the edge-lit engraved slab; both as read by the LumenEtch research.
 - **[S43]** Wikipedia, "Numerical aperture", fibre-optics section, https://en.wikipedia.org/wiki/Numerical_aperture (citing the RP Photonics entry), and the Fiber Optic Association's guide (light leaves the tip in the NA cone; side-glow fibre scatters on purpose); as read by the FibreOpticCorona research, `crates/fh6-clusters/src/clusters/fibre_optic_corona/RESEARCH.md` §4 (2026-11-28).
 - **[S44]** R. Paschotta, "Bend losses", RP Photonics Encyclopedia, https://www.rp-photonics.com/bend_losses.html, and C. P. Achenbach and J. H. Cobb, arXiv nucl-ex/0606024 (ray-traced loss in curved multimode fibres, under 10% beyond 65 fibre radii); the 2D meridional model and its table are the FibreOpticCorona research's (§4.3), reproduced here by exact integration.
+
+- **[S45]** G. G. Stokes, "On the intensity of the light reflected from or transmitted through a pile of plates", Proc. R. Soc. Lond. 11, 545-556 (1862); Y. Lu, C. Miniatura and B.-G. Englert, "Average transmission probability of a random stack", arXiv 0907.5557 (2009), eq. 4, https://ar5iv.labs.arxiv.org/html/0907.5557; as read by the VisionPetals research, `crates/fh6-clusters/src/clusters/vision_petals/RESEARCH.md` §4 and §12 (2026-11-28 and 2026-11-29).
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).
