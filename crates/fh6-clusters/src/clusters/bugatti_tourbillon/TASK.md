@@ -74,3 +74,11 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
 - Asset check 12-16 (Check 4): plate v3.2 and the 14 sprite stems PASS at 9efbe36f. Nit: 2-23% of the movement sprites' pixels clip at 255 (rack k1 23%), so bake `cap_highlights` into the next re-render.
+
+## TJX, 2026-12-16, 15:58 to 16:11 UTC
+
+- "yes the bevel in the middle i think could be tidied with the outer body dont you think? the same for the digital it really needs to go through comfy ui and blender": the housing runs flat into the main dial (round 18, reference 02); the digital is modelled in Blender with ComfyUI stone and ice (`digital_scene`).
+- "yes also middle main circle bevel look at the bottom with the body what do you think": one slim strip of metal runs under the main dial, as on the real car.
+- "we can do way better like with the white gold way better": each skin's metals now run through the whole movement and its sprites; white and gold has emerald dials.
+- "in the left cluster this text thats in the fabric can we change to "Crafted by TJX"  keep "1/250" just make this cleaner and the other cluster Change this V16 to idk something creative and fitting": CRAFTED left and BY TJX right of the bottom, as a watch splits SWISS MADE; 1/250 stays; the right dial reads FORCE VIVE (living force, the old name for the energy of motion).
+- "also can you present a graphic of the first model but blown up showing each layer right at the end": an exploded view of the aluminium dash, sent last (`build_exploded`).

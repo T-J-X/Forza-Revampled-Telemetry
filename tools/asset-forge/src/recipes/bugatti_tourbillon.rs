@@ -728,7 +728,7 @@ mod m {
     /// the same brightness, so every contrast measured on the steel holds.
     fn tone(steel: [f32; 3]) -> [f32; 3] {
         let hue = match super::skin().as_str() {
-            "white_ceramic" => [1.36, 0.95, 0.42],
+            "white_ceramic" => [1.62, 1.00, 0.40],
             "rose_gold" => [1.38, 0.90, 0.72],
             "burnt_titanium" => [1.16, 0.98, 0.78],
             "black_titanium" => [0.66, 0.67, 0.71],
