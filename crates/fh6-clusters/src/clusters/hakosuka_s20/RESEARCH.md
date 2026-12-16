@@ -56,22 +56,25 @@ TJX (10:55): "you can change for example needle color etc". Each change stays ph
 | Tell-tale colour | Red (period, Cited MGA) | Any palette colour except the needle's | palette `accent` |
 
 ## 2. Reference photos
-| # | What it shows | Direct image URL | Source page |
-|---|---|---|---|
-| PH1 | KPGC10 interior, Nissan press photo: row of chrome-rimmed cowls, walnut console, wood knob, alloy-spoke wheel | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/627565a0-3e22-4268-8396-aa163f05ce37/art-mg-nissankpgc10+06.jpg | https://supercarnostalgia.com/blog/nissan-kpgc-10-skyline-2000-gt-r |
-| PH2 | PGC10 dash front-on, Nissan press photo: tach and speedometer, TEMP dial, AMP and FUEL on the console, clock, walnut fascia | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/cfcd2747-45c4-4cfd-be99-206d175299b5/art-mg-nissanpgc10skylinegtr09.jpg | https://supercarnostalgia.com/blog/nissan-pgc-10-skyline-2000-gt-r |
-| PH3 | PGC10 interior from the passenger door: wood fascia strip, console gauges | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/e4980fd4-5d90-46f8-b36e-3a4fda59849a/art-mg-nissanpgc10skylinegtr08.jpg | same page |
-| PH4 | KPGC10 at the Toyota Automobile Museum, interior from the left door: the deep tube cowls in profile, chrome rims, black dash | https://upload.wikimedia.org/wikipedia/commons/4/46/Nissan_KPGC10_Skyline_2000GT-R_%2824063010223%29.jpg | https://commons.wikimedia.org/wiki/Category:Nissan_Skyline_2000GT-R_(KPGC10)_in_the_Toyota_Automobile_Museum |
-| PH5 | KPGC10 museum car, seats and cabin (not yet viewed for the dash) | https://commons.wikimedia.org/wiki/File:Nissan_KPGC10_Skyline_2000GT-R_(24063010240).jpg | same category |
-| PH6 | KPGC10 exterior lead photo (car identity for the board) | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/21812931-a732-4e32-a8ff-8fe2e8fd34d2/art-mg-nissankpgc10+04.jpg | SCN-K |
-| PH7 | Nissan Heritage Collection KPGC10, high-resolution 2,400 × 1,800 download (exterior) | via the page's "High resolution image" link | https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_hardtop_2000gt-r.html |
-| PH8 | Smiths Chronometric telltale tachometer in an MGA Twin Cam: red tell-tale needle beside the white main needle | photo on the page | https://www.mgaguru.com/mgtech/dash/dt130.htm |
-| PH9 | Period racing rev counter (Bluebird record car), museum object (not yet viewed) | photo on the page | https://collection.sciencemuseumgroup.org.uk/objects/co25303/bluebird-rev-counter-tachometer-component-object |
-| PH10 | S30 Z gauge internals: the green filter domes and bayonet bulbs (period Nissan night lighting) | photos in the first post | https://www.classiczcars.com/forums/topic/38995-diy-brighter-gauge-lights/ |
-| PH11 | Mechanical counter wheels, both sides, showing the carry tooth (drum counter reference) | figure at the top of the article | https://en.wikipedia.org/wiki/Mechanical_counter |
-| PH12 | 1974 Suzuki GT750 binnacle with the first motorcycle gear indicator (a red LED "8" under a green lens), the nearest period gear readout | photos on the page | https://www.oldjapanesebikes.com/GT750_field_guide/page-A58 |
+| # | What it shows | Direct image URL | Source page | Saved (D:, 2026-12-01) |
+|---|---|---|---|---|
+| PH1 | KPGC10 interior, Nissan press photo: row of round cowls, walnut console, wood knob, alloy-spoke wheel | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/627565a0-3e22-4268-8396-aa163f05ce37/art-mg-nissankpgc10+06.jpg | https://supercarnostalgia.com/blog/nissan-kpgc-10-skyline-2000-gt-r | `D:\FH6\dashes\hakosuka_s20\references\ref_01_kpgc10_interior_press.jpg` (900x675) |
+| PH2 | PGC10 dash front-on, Nissan press photo: tach and speedometer, TEMP dial, AMP and FUEL on the console, clock, walnut fascia | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/cfcd2747-45c4-4cfd-be99-206d175299b5/art-mg-nissanpgc10skylinegtr09.jpg | https://supercarnostalgia.com/blog/nissan-pgc-10-skyline-2000-gt-r | `...\ref_02_pgc10_dash_front_press.jpg` (900x1100) |
+| PH3 | PGC10 interior from the passenger door: wood fascia strip, console gauges | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/e4980fd4-5d90-46f8-b36e-3a4fda59849a/art-mg-nissanpgc10skylinegtr08.jpg | same page | `...\ref_03_pgc10_interior_door_press.jpg` (900x1100) |
+| PH4 | KPGC10 at the Toyota Automobile Museum, interior from the left door: the deep cowls in profile (small stacked pair inboard, tach, speedometer), black dash | https://upload.wikimedia.org/wikipedia/commons/4/46/Nissan_KPGC10_Skyline_2000GT-R_%2824063010223%29.jpg | https://commons.wikimedia.org/wiki/Category:Nissan_Skyline_2000GT-R_(KPGC10)_in_the_Toyota_Automobile_Museum | `...\ref_04_kpgc10_museum_cowls.jpg` (1920x1280 Commons thumbnail; the original gave HTTP 429) |
+| PH5 | KPGC10 museum car, seats and door card; viewed 2026-12-01: no gauges in frame | https://commons.wikimedia.org/wiki/File:Nissan_KPGC10_Skyline_2000GT-R_(24063010240).jpg | same category | `...\ref_05_kpgc10_museum_cabin.jpg` (1920x1280) |
+| PH6 | KPGC10 exterior lead photo (car identity for the board) | https://images.squarespace-cdn.com/content/v1/5caed8960cf57d49530e8c60/21812931-a732-4e32-a8ff-8fe2e8fd34d2/art-mg-nissankpgc10+04.jpg | SCN-K | `...\ref_06_kpgc10_exterior_press.jpg` (900x600) |
+| PH7 | Nissan Heritage Collection KPGC10, high-resolution exterior | https://www.nissan-global.com/EN/HERITAGE_COLLECTION/img/modelDetail/401/high.jpg | https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_hardtop_2000gt-r.html | `...\ref_07_kpgc10_heritage_exterior_high.jpg` (2400x1800) |
+| PH8 | Smiths Chronometric telltale tachometer in an MGA Twin Cam: red tell-tale needle beside the white main needle | https://www.mgaguru.com/mgtech/dash/pics/tt_tach_1.jpg, `.../tt_tach_2.jpg` | https://www.mgaguru.com/mgtech/dash/dt130.htm | `...\ref_08a_...jpg` (560x360), `...\ref_08b_smiths_telltale_tach_mga.jpg` (620x680) |
+| PH9 | Period racing rev counter (Bluebird record car), museum object; only a 360x240 thumbnail is served | https://coimages.sciencemuseumgroup.org.uk/746/591/large_thumbnail_smg00651229.jpg | https://collection.sciencemuseumgroup.org.uk/objects/co25303/bluebird-rev-counter-tachometer-component-object | `...\ref_09_bluebird_rev_counter_smg.jpg` (360x240) |
+| PH10 | S30 Z gauge internals: the green filter domes and bayonet bulbs (period Nissan night lighting) | photos in the first post (Flickr) | https://www.classiczcars.com/forums/topic/38995-diy-brighter-gauge-lights/ | not saved: both Flickr hosts refused the fetch; the thread's text stays cited (CZC) |
+| PH11 | Mechanical counter wheels with the carry tooth (drum counter reference) | https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/CountersMechanical.agr.jpg/960px-CountersMechanical.agr.jpg | https://en.wikipedia.org/wiki/Mechanical_counter | `...\ref_11_mechanical_counter_wheels.jpg` (960x765) |
+| PH12 | 1974 Suzuki GT750 binnacle with the first motorcycle gear indicator, the nearest period gear readout | https://www.oldjapanesebikes.com/GT750_field_guide/img/page-A58/1974_GT750_gauges.jpg | https://www.oldjapanesebikes.com/GT750_field_guide/page-A58 | `...\ref_12_gt750_gear_indicator_1974_ojb.jpg` (500x375) |
+| PH13 | **New.** KPGC10-001445 (RM Monterey 2014): speedometer close-up, 0-240 km/h, trip and odometer drums, orange needle, plus the edges of the tach and the right-hand small pair | https://cdn.rmsothebys.com/2/5/1/5/f/9/2515f976b1f401196a57e65cd47a2fddbc344175.webp | RM (section 10) | `...\ref_13_kpgc10_001445_speedo_closeup_rm.webp` (1920x1440) |
+| PH14 | **New.** KPGC10-001445 interior: the six-cowl binnacle in order, black dash, walnut radio surround and console (also `ref_15` wider, `ref_16` speedo, `ref_17` cabin) | https://cdn.rmsothebys.com/2/5/9/a/a/2/259aa271dc615e954161b73561b3d81cb227b43d.webp | RM | `...\ref_14_kpgc10_001445_interior_rm.webp` (1920x1440), `ref_15` to `ref_17` |
+| PH15 | **New.** Pivot "旧車GAUGE" reproductions of the Hakosuka 10,000 rpm tachometer face, which the maker says recreates the factory design: late KG-HB1 (white needle), late KG-HB1Y (orange needle), early KG-HA1, an angled view, and a fitting image in a late C10 (2000GT) binnacle | https://car.watch.impress.co.jp/img/car/docs/1485/447/009_o.jpg (also 008, 006, 013, 011) | https://car.watch.impress.co.jp/docs/news/1485447.html (PIV) | `...\ref_18` to `ref_22_pivot_*.jpg` (1920x1920 and 1920x1200) |
 
-Drive `references` folder: https://drive.google.com/drive/folders/1M2sTeOg-jVnK9joLyU7YXtaupuBkSXqd (holds `SOURCES.md`; the PC fetches the listed URLs). PH1 to PH3 are Nissan copyright, for reference only.
+Every saved file, with its URL, credit and pixel size, is listed in `D:\FH6\dashes\hakosuka_s20\references\SOURCES.md` (22 photos; `...` above is that folder). The Drive `references` folder (https://drive.google.com/drive/folders/1M2sTeOg-jVnK9joLyU7YXtaupuBkSXqd) held only `SOURCES.md` and an empty `FETCHED.md`; both are copied beside the photos. PH1 to PH3, PH13 to PH15 are copyright (Nissan, RM Sotheby's, Pivot), for reference only.
 
 ## 3. How the real thing behaves, with motion notes
 | State | Real behaviour | Label |
@@ -202,7 +205,109 @@ LIBRARY GAP: matt printed dial-face swatch, 2048² disc, black ink on board with
 - Science Museum Group, Bluebird rev counter, https://collection.sciencemuseumgroup.org.uk/objects/co25303/bluebird-rev-counter-tachometer-component-object
 - CZC: Classic Z Car Club, "DIY: Brighter Gauge Lights", https://www.classiczcars.com/forums/topic/38995-diy-brighter-gauge-lights/
 - OJB: Old Japanese Bikes, GT750 field guide, gear indicator, https://www.oldjapanesebikes.com/GT750_field_guide/page-A58
+- PIV: Impress Car Watch, Pivot "旧車GAUGE" reproduction tachometers for the Hakosuka, Kenmeri and S30Z (models KG-HA1, HA8, HB1, HB1Y, HB8; "the dial reproduces the period design"; white or orange needle), https://car.watch.impress.co.jp/docs/news/1485447.html (read 2026-12-01)
 
 **Photos**
-- PH1 to PH12 as listed in section 2; Wikimedia Commons category, https://commons.wikimedia.org/wiki/Category:Nissan_Skyline_(C10)_GT-R
+- PH1 to PH15 as listed in section 2; Wikimedia Commons category, https://commons.wikimedia.org/wiki/Category:Nissan_Skyline_(C10)_GT-R
 - Earlier lead: `/mnt/project-files/dash-research/webcheck/HakosukaS20.md`
+
+## 11. Research-ahead (orch-retro, 2026-12-01)
+
+Step 1 finished ahead of the dash thread. Labels as at the top of this note: **Cited** (source key), **Seen** (read off a photo, with the file on D:), **Computed** (working shown), **Our reading**. Photos are in `D:\FH6\dashes\hakosuka_s20\references\` (listed in section 2 and that folder's `SOURCES.md`). Colours were sampled as averages of small pixel boxes (System.Drawing, 3x3 to 17x17 px) in the files named; studio product photos give the print's own colours, cabin photos under flash or daylight are lifted and only bound the real values.
+
+### 11.1 What was checked and corrected
+| Item | Before | Now | Label |
+|---|---|---|---|
+| R1 | Six gauges, two big, four small stacked on either side | Confirmed: one row of six round cowls at one height, from the centre console outward **small pair (stacked two high) - tachometer - speedometer - small pair (stacked two high)** | Seen PH14 (`ref_14`, `ref_15`), PH4 (`ref_04`); agrees with SCN-K |
+| R4 | "Small cowls stacked two high on the centre side of the big pair" | **Corrected:** a stacked pair on each side, inboard of the tach and outboard of the speedometer. The cowls are hoods in one black grained moulding; neighbouring cowls touch along a thin web, no lens overlaps another | Seen PH14, PH4, PH15 `ref_21`; "one moulding" is Our reading |
+| Order of the big pair | Open (section 9 item 7); catalog layout puts the speedometer left (−290) and the tachometer right (+290) | **Tachometer inboard (left), speedometer outboard (right)** on the KPGC10 (RHD), as on the PGC10 (PH2). The catalog layout is mirrored against the real car | Seen PH14 (`ref_14`: "0 10 20 30" on the left dial, "0 20 40 60" on the right), PH2 |
+| R7 | ×100 scale, unconfirmed | Confirmed: numerals 0, 10, 20 ... 100 every 1,000 rpm, `X100` and `RPM` printed under the hub, long ticks every 1,000 rpm and short ticks every 500 | Seen PH15 `ref_18`, `ref_20` (late), `ref_19` (early); PH2 agrees at low resolution |
+| Tach sweep | 240° to 270° proposed | **250°**: the 0 and 100 ticks sit 35° below the horizontal (0 tick at dx −400, dy +280 px from the hub in the 1920 px `ref_18`; atan(280/400) = 35.0°), so θ = −125° + 25° per 1,000 rpm from 12 o'clock; 7,000 rpm at +50°, 7,500 rpm at +62.5° | Computed from PH15 |
+| R8 red zone | Unconfirmed | **Late face (from about 1970, the KPGC10's period): yellow band 7,000 to 7,500 rpm, red band 7,500 to 10,000 rpm. Early face: red 7,500 to 10,000, no yellow.** The band sits inside the tick ring, about 0.13 R wide. The bands follow `EngineMaxRpm` and the car's shift rpm (house rule) | Cited PIV and Seen PH15 (reproduction faces of the factory design); no sharp photo of an original KPGC10 tach face was found, so "the original is the same" is Our reading |
+| R9 speedometer | 240 km/h unconfirmed | **Confirmed 0 to 240 km/h**: numerals every 20 outside the tick ring, long ticks every 20, short every 10, `Km/h` under the hub, a yellow band from 100 km/h and a red band to 240; a **trip meter window above the hub** (four drums plus a tenths drum with a coloured figure) and an **odometer window below the hub** (five white-on-black drums with thin dividers); a red `CHG` lamp at the bottom; sweep about 270° (0 tick 43.5° and 240 tick 47.8° below the horizontal in an oblique photo) | Seen PH13 (`ref_13`), PH15 `ref_21`; sweep Computed, approximate |
+| Speedometer bands | none | The yellow-to-red change is at about 160 to 165 km/h on `ref_21` (a late 2000GT binnacle) and about 190 to 195 km/h on `ref_13` (the GT-R, its red faded). **Open** | Seen |
+| R10 needles | "Pale baton, unconfirmed" | **Orange baton needle with a tail** (about 0.30 R behind the pivot) on a **black hub cap ringed in bright metal** (cap about 0.31 R across), two face screws either side of the hub at about 0.51 R. KPGC10-001445 has orange needles on the tach, the speedometer and the small gauges; Pivot sells the late 10,000 rpm face with a white needle (HB1) and an orange one (HB1Y). Default **orange**, white as the period option | Seen PH13, PH14, PH15; proportions measured on `ref_18` (Our reading at ±10%) |
+| Typeface | "Plain grotesque, Barlow Semi Condensed 500 closest" | **Tall condensed grotesque, light to regular weight**: digit width about 0.5 of its height (a "5" 45 px wide by 90 px tall on `ref_18`), round-shouldered 2, 3 and 5, a **7 with a curved stem**, flat-topped 1; numeral cap about 0.18 R, set **outside** the tick ring. Barlow Semi Condensed is wider than the print; Barlow Condensed 400 is closer; no OFL face has the curved 7 (Our reading; check on the board) | Seen PH15, PH13 |
+| Warning lamps on the faces | not listed | Late tach face: `BRAKE` (red) and `BEAM` (blue) lamp windows under `RPM`; early face: `BRAKE` only; speedometer: `CHG` (red) | Seen PH15, PH13 |
+| Small gauges | "TEMP, OIL, FUEL, AMP" | Confirmed as small sector faces: a short arc of about 90° at the top with three numerals (OIL: 0, 3, 6 kg/cm²), the pivot low in the face, the label on a raised inner plate; right-hand pair on the GT-R reads a temperature scale with "50" (upper) and fuel (lower). Which of AMP and OIL sits on top of the inboard pair is **open** | Seen PH15 `ref_21` (2000GT), PH13 edge (GT-R) |
+| Cowl rims | "Thin polished chrome, 3 to 5% of the radius" | A thin bright lip at the mouth of a black grained hood: bright in the Nissan press photo (PH1), dull grey on KPGC10-001445 (PH14). About 1 to 2% of the cowl diameter (5 to 8 px at Ø452; the prebuilt ring's 8 px fits) | Seen; width Our reading |
+| R15, R16 wood | Black dash, walnut console | Confirmed on KPGC10-001445: black padded dash and binnacle; walnut veneer on the radio surround, the console panels and the knob | Seen PH14, PH15 `ref_15` |
+| R5 deep cowls | Cited CF | Confirmed: the top of each face is in the hood's shadow | Seen PH4, PH14 |
+| Production | 1,197 | Unchanged; Classic Driver estimates about 1,113 coupes (a third figure); keep the catalog's 1,197 | Cited (search result, classicdriver.com lot 371083) |
+
+KPGC10-001445 was called "slightly over-restored" in sale coverage, so its faces may be restored parts (Our reading: they match the reproductions and the period press photos).
+
+**Sampled colours** (the defaults the board starts from):
+| Part | Hex | Where |
+|---|---|---|
+| Dial face (matt black print) | `#202020` (studio); `#232324` in the museum cabin | `ref_20` box at (700,1300); `ref_04` |
+| Numerals and ticks | `#F6F6F6` new print; `#D4DBCB` aged, under flash | `ref_20` "50"; `ref_13` "80" |
+| Tach yellow band | `#EEDB02` | `ref_20` |
+| Tach red band | `#B82429` | `ref_20` |
+| Speedometer yellow / red | `#B6B025` / `#A2131A` | `ref_21` |
+| Needle, orange | `#DB8D04` new; `#C8A126` on the real car under flash | `ref_20`; `ref_13` |
+| Needle, white option | `#A9A9A9` under the studio light (reads as satin white paint) | `ref_18` |
+| Hub cap | `#1C1C1E` with a bright metal ring | `ref_20` |
+| BRAKE / BEAM lamp lenses | `#AD0306` / `#025696` | `ref_20` |
+| Dash and cowl PVC | `#161514` to `#31312F` lit (albedo near `#1A1A19`, Our reading) | `ref_15`, `ref_04` |
+| Walnut | `#583923` (PGC10 fascia), `#7E5F28` to `#685036` (lit console) | `ref_02`, `ref_15`, `ref_21` |
+| Night lamp tint | not sampled (no night photo found); green filter (R11, R12) | open |
+
+### 11.2 Photos on D:
+22 photos in `D:\FH6\dashes\hakosuka_s20\references\` (`ref_01` to `ref_22`, PH1 to PH15 in section 2), plus `SOURCES.md` (this pass), `SOURCES_drive_2026-11-28.md` and `FETCHED.md` copied from Drive. The key ones: `ref_13` (GT-R speedometer close-up), `ref_14` and `ref_15` (GT-R binnacle order), `ref_18` and `ref_20` (the late 10,000 rpm face, white and orange needle), `ref_21` (a late C10 binnacle with the small sector gauges). Not saved: PH10 (Flickr refused both hosts), Commons originals (HTTP 429; 1920 px thumbnails saved), Gooding gallery (no image URLs served).
+
+### 11.3 Five-golden inspection (`docs/DESIGN_BAR.md` §1)
+Viewed `tests/golden/images/{LiquidGlass,PorscheAnalog,BoschDdu,RetroCyber}_01_idle.png`, `LiquidGlass_hood_01_idle.png`, `RetroCyber_hood_01_idle.png` and `Gt7HoodPro_hood_01_idle.png`.
+- **LiquidGlass.** Take: true black between objects and a dark-field catchlight on a thin rim (for the bright lip of each cowl). Avoid: any glass drop, dome or refraction; the Hakosuka's lenses are flat glass at the back of a hood (R5).
+- **PorscheAnalog** (TJX 2026-12-01: "amater hour"). Avoid every point TJX named: no overlapping dials (the cowls touch along a web and never overlap), no plastic-looking bezels (a dark grained hood with a thin bright metal lip), no flat faces (printed board in a deep hood, the top in shadow, lamp light falling off across it), no gear lens over the tachometer (the gear lives in its own bay between the big pair), and speed shown once (see open question 1). Also avoid its 270° centred tach with lume needle: this dash has two equal big dials, a 250° tach and painted needles with no lume.
+- **BoschDdu.** Take: strict alignment and hierarchy; the jewelled lamp caps as real lens hardware. Avoid: tiles, a screen or a dark glass panel.
+- **Gt7HoodPro.** Take: the shift strip dark until it is needed; legibility from keylines, not boxes. Avoid: frameless modern type and floating parts.
+- **RetroCyber.** Take: the period light source rendered as it really lit (there phosphor and grain; here a bulb behind a green filter, uneven across the face, R11, R12). Avoid: segment digits, scanlines and any emissive display; every figure here is printed or on a drum.
+
+### 11.4 Kit and prebuild reuse gate (pre-Penpot part)
+- `KPR1`: yes. `assets/clusters/hakosuka_s20/prebuild/manifest.json` (build 48, six items, `deferred` empty), `README.md`, `sheet.png` and `sprites/` read; the masters are in the Drive folder `hakosuka_s20/prebuild/`.
+- `KPR2`: yes, mapped. Needle and drum springs: `fh6_kit::anim` (`Spring`, `Hysteresis` for the units drum, `Strobe`/`StrobeClock` for the lamp limiter); drums as meshes: `mesh.rs` + `mesh.wgsl` (glTF), with a flipbook fallback through `ImagePaint`; cowl lip catchlight: `fresnel_metal3`, `ring_light`, `RingLight`; flat lens: `optics.rs` glass at normal incidence (no dome); lamp falloff across the face: `paint.rs` `Gradient`/`ImagePaint` with the computed mask; face print and drum figures: `text.rs` MSDF; ticks: `shape.rs` `TickRing`; legibility under the gear drum: `pool.rs`; brand logo: `logo.rs` `CarLogo`.
+- `KPR3`: yes, listed. `common/label.rs` (`logo_zone`, `micro_label`), `common/bezel.rs` (`Bezel`, `lit_rim`) for the lip if its forms fit, `common/shift.rs` (`PodShape`, `draw_pod`) as the lamp jewels' fallback, `housing.rs` (`default_for`, `shown`, `set`) for the binnacle moulding as an optional housing, `review.rs` (`STATES`, `sequence_frame`, `DriveContext`). `review::RACE_PAGE` is not on this head (grep), so no race page. `common/needle_dial.rs` `NeedleDial` is **not** a fit as it stands: its `DialMode::Symmetric` is a fixed 270° face with a lume core, a red wash and a sapphire crescent (the PorscheAnalog look). The dash needs a 250° tach, a 270° speedometer, painted needles with tails, a tell-tale and print outside the ticks; the thread should add a sweep option to `DialScale` (shared, ask the coordinator) or keep a small private dial with that reason written down (`KPR5`).
+- `KPR4`: NOT ASSESSED (pre-cloud gate; no recipe yet). The hero library has `Part::bezel`, `face`, `ring`, `crystal`, `jewel`, `mesh`, `geom::blade` needles and `mat::leather`, `polished`, `ink`, `matte`, `glass`, `jewel`, `emissive`; no wood material, so the walnut stays a LIBRARY GAP (section 8).
+- `KPR5`: yes for this pass; departures named: the private or extended dial (above), the drums, the walnut and PVC textures (section 8 gaps).
+- `KPR8`: viewed at 1:1. `tube_ring_420_0.png`: the ring is clean with no alpha fringe, but the disc inside is a flat opaque grey (`#3D3D3C` to `#40403F`, sampled) with no hood depth, so use the ring only and draw the face and the hood shadow separately. `small_dial_ring_150_0.png`: clean ring, transparent centre, usable as is (its 166 px outer size fits the proposed Ø150 faces). `jewel_lamp_28_off`/`_on`: soft and milky at 36 px, the off state reads light grey, not dark: reject for a dark-until-needed shift row unless re-rendered darker; fallback `common/shift.rs` pods. `worn_steering_wood` (sheet): open rustic grain with a knot, not the straight-grain lacquered walnut veneer of the car: reject for the surround. `crackle_black_paint`: wrong material (R17): reject here (ZNismoSport only).
+- `KPR9`: NOT ASSESSED (no new SDXL prompt yet). Rule for the walnut and PVC prompts: describe the raw material only.
+- `KPR6`, `KPR7`: closing only.
+
+### 11.5 Sibling separation
+No two Retro dashes share a skeleton. `PorscheAnalog` is five overlapping tubes with a dominant centre tachometer and a gear lens on it; this dash is a straight row of six touching but separate cowls with two equal big dials and the gear in its own bay. `SkylineR34Mfd` is one central tachometer with MFD tiles floating around it; here there is no central dial and no screen. `RetroCyber` is one wide VFD cavity of segments and bars (Supra A70); here nothing emits but bulbs and nothing is a segment. `GlyphDotMatrix` is a field of LED dots; here every figure is printed or on a drum. `GtrNismoMfd` is a centre tachometer with six user slots around it; here the six places are fixed period instruments in one row. `SynthwaveOutrun` is a letterbox horizon with a sliced sun; this dash has no scene. `ZNismoSport` is a screen with three pods standing above it; here there is no screen and the small dials sit level with the big pair, stacked two high.
+
+### 11.6 Proposed board layout (cockpit, 4K)
+Anchor (1920, 1835); envelope 1440 x 560 from (1200, 1515), so x 1200 to 2640 and y 1515 to 2075. The real order is kept (tach inboard-left, speedometer outboard-right); the departure is the gear bay between the big pair, which the real car does not have.
+| Zone | Rank | Box (4K px) | Period technology | Default colour |
+|---|---|---|---|---|
+| Gear drum bay | 1 | window 116 x 212 centred (1920, 1795), in a 148 px bay between the two big cowls | white figures on a black 12-face drum (R, N, 1 to 10) behind flat glass, cap 170 in a condensed grotesque (a period-width digit is about 85 px wide, Computed 0.5 x 170) | figures `#F6F6F6` on `#101010`; the brightest part of the dash |
+| Speed drums (speedometer odometer window) | 2 | window about 200 x 128 centred (2220, 1915), below the hub as the real odometer | three white-on-black drums, cap 96, the units drum held with hysteresis | as above |
+| Shift lamp row | 3 | 10 jewels Ø28 on 740 x 28 centred (1920, 1545) | glass pilot jewels over bulbs, about 40 ms glow-up and fade (R12, section 7) | off: dark `#1A1A19` glass; on: amber then red (Our reading); dark until the pull |
+| Tachometer cowl, tell-tale | 3 | face Ø420 at (1620, 1815); cowl outer Ø452 (x 1394 to 1846, y 1589 to 2041) | printed face, 250° (0 to 100 x100), yellow 70 to 75, red 75 to 100, orange baton needle with tail, thin red tell-tale on the same arbor, `BRAKE` and `BEAM` lamp windows | face `#202020`, print `#F6F6F6`, bands `#EEDB02`/`#B82429`, needle `#DB8D04` |
+| Speedometer cowl | 2 (frame of the drums) | face Ø420 at (2220, 1815); outer x 1994 to 2446 | printed face 0 to 240 km/h, about 270°, yellow from 100, red to 240, trip drums above the hub carrying the real distance (`distance_traveled`), `CHG` lamp | bands `#B6B025`/`#A2131A`; needle `#DB8D04` |
+| Small pair, inboard | 4 | Ø150 faces (outer Ø166) at (1307, 1729) and (1307, 1901) | sector gauges, label on a raised plate: AMP (centre-zero, longitudinal G) and OIL (torque in kgf·m) (section 5) | as the big faces |
+| Small pair, outboard | 4 | Ø150 at (2533, 1729) and (2533, 1901) | TEMP (tyre temperature) and FUEL (real) | as above |
+| Logo zone and driver name | 5 | 110 x 70 centred (1920, 1985), under the gear window in the bay | printed badge plate | `#F6F6F6` on the face black |
+| Binnacle moulding | 5 | one black grained hood joining the six cowls, about x 1210 to 2630, y 1525 to 2065 | padded PVC, leather grain, the cowls' hoods | `#1A1A19`; optional (`housing.rs`) |
+
+Rank order: gear (drum window brightest), then speed (drums), then the shift lamps with the tach needle and tell-tale. Every element is inside the envelope (right-hand small cowls end at x 2616, cowl bottoms at y 2041).
+
+**OSD keys** (`config.extra`, all of section 1.3 kept, defaults updated by 11.1): `HakosukaNeedle` = `orange` (default, `#DB8D04`) / `white` (period HB1) / `palette`; `HakosukaFace` = `black` (default `#202020`) / `grey` / `white`; `HakosukaLamp` = `green` (default filter) / `bulb` / `amber` / `blue` / `palette`; `HakosukaLampLevel` (4 steps, never under the contrast gate); `HakosukaBezel` = `chrome` (default lip) / `black` / `alu`; `HakosukaSurround` = `kpgc10` (default) / `black` / `pgc10`. The tell-tale takes palette `accent`, at least 25° of hue from the needle.
+
+### 11.7 Open questions left
+1. **Speed shown twice.** The catalog puts speed on drums inside a speedometer that keeps its needle; TJX named "speed shown twice" as a PorscheAnalog fault on 2026-12-01. The board must show the choice: (a) the catalog layout (needle and drums); (b) the needle only, with the drums carrying the real distance (period true, but the speed readout loses its rank 2 drums). Our reading: (a) is the brief, (b) is the period; ask in the direction check.
+2. Tell-tale reset mechanism (knob through the glass or the bezel): no source found.
+3. Which of AMP and OIL is on top of the inboard pair on the GT-R, and the AMP, TEMP and FUEL face scales.
+4. The speedometer's yellow-to-red change (about 160 to 165 vs 190 to 195 km/h).
+5. Needle colour by production run (white HB1 vs orange HB1Y); the default stays orange from the photographed GT-R.
+6. The night lamp tint as a hex (no night photo of the binnacle found).
+7. Bright or dull cowl lip (press photo vs KPGC10-001445).
+8. No OFL face has the period curved-stem 7; pick on the board between Barlow Condensed and the family font.
+
+### 11.8 What the build thread can now skip
+- Fetching photos: 22 are on D: with `SOURCES.md` (only PH10 is missing, refused by Flickr).
+- Finding the binnacle order, the tach scale, sweep and red zone, the speedometer range and its drum windows, the needle and hub, the warning lamps and the print's typeface: done above (11.1).
+- Sampling the default colours (11.1).
+- The five-golden inspection (11.3), the pre-Penpot reuse gate (11.4) and the sibling separation (11.5).
+- A first layout inside the envelope with every zone's box (11.6). The thread still runs its own direction check and draws the board; the open questions (11.7) go to that check.
