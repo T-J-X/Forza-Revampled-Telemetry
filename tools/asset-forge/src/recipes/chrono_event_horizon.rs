@@ -468,7 +468,11 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
         }
     }
-    if ctx.only.as_deref().is_none_or(|o| "lit_disk".contains(o) || o.contains("lit_disk")) {
+    if ctx
+        .only
+        .as_deref()
+        .is_none_or(|o| "lit_disk".contains(o) || o.contains("lit_disk"))
+    {
         lit_disk(ctx, &scratch)?;
     }
     Ok(())

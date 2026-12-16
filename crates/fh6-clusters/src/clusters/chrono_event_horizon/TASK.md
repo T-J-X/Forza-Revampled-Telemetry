@@ -34,8 +34,8 @@ Page `07 · ChronoEventHorizon`: settle RESEARCH.md §9 items 1 to 5 (78° at 11
 
 ### 4. ComfyUI and Blender assets (steps 3 and 4)
 Vet `accretion_shear_filaments` at 1:1 (KPR8); add its Keplerian flow map or advect per annulus in code; make the bespoke Blender asset the board calls for. Nothing baked draws the figure.
-- Done when: each asset is in `assets/clusters/chrono_event_horizon/` with an ASSETS.md row and its master on D:. (2026-12-16: no runtime asset is needed. The grain is procedural (§12.7), and the Blender step is the lit-disk reference plate, masters on D:, waiting for stage 4 at Asset check and Lead · Design.)
-- Done: no
+- Done when: each asset is in `assets/clusters/chrono_event_horizon/` with an ASSETS.md row and its master on D:. (2026-12-16: no runtime asset is needed. The grain is procedural (§12.7), and the Blender step is the lit-disk reference plate, masters on D:, waiting for stage 4 at Asset check and Lead · Design.) Stage 4 passed on 2026-12-16 (Asset check Check 1; Lead · Design with (a), applied and re-rendered, P5).
+- Done: yes (2026-12-16: the plate is the code's reference; the dash draws the disk procedurally)
 
 ### 5. First build and direction check (step 5)
 Replace the scaffold with the shadow, disk and arch roughed in; render `02_mid_cruise` in the cockpit composite; check the shadow at 0% scrim; post `DIRECTION CHECK ChronoEventHorizon`.
