@@ -37,7 +37,7 @@ Create `07 · SolarisWarpCore` and draw on the 3840 × 2160 board: two columns 3
 ### 4. ComfyUI texture (step 3)
 Make `plasma_striation_luma_4096`, seamless 4096² greyscale filamentary striations along one axis, on the cloud lane with a raw-material prompt (KPR9); vet it at 1:1 for tiling and edges (KPR8).
 - Done when: it is in `assets/clusters/solaris_warp_core/` with its ledger row and master on D:.
-- Done: no (2026-12-16: v1, SDXL txt2img, rejected in self-review for tangled fibres; v2 restyles a computed axial source on the local lane, then Tools · Asset check and Lead · Design. The dash does not load it until both pass.)
+- Done: yes (2026-12-16: v1 rejected in self-review for tangled fibres; v2, an SDXL restyle of a computed axial source on the local lane, passed Tools · Asset check (Check 2) and Lead · Design's look (as a 0.70 to 1.0 multiplier); runtime at `a0512aa9`, loaded by `draw_striation`.)
 
 ### 5. Blender hardware (step 4)
 Render `mirror_coil_hoop` through the hero library: a circular titanium coil seen from slightly above, a wound-conductor band in a machined case, central and end weights, off and lit, rest and two G-swing keys, faces at or under 0.20 luminance with a light-driven 1 px rim.

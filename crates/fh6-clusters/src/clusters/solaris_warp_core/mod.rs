@@ -67,9 +67,9 @@ use crate::common::tyre_slip::TyreStep;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Spring, Stroke, TextStyle,
-    Tokens, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
+    ImageId, ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Spring, Stroke,
+    TextStyle, Tokens, VAlign, Vec2, View,
 };
 use model::MirrorField;
 
@@ -105,6 +105,16 @@ const KNOTS: usize = 3;
 const KNOT_H: f32 = 10.0;
 /// See [`KNOTS`].
 const KNOT_LEVEL: f32 = 0.25;
+/// The striation tile's multiplier range over the filament (Lead · Design, 2026-12-16: about
+/// 0.70 to 1.0; the full range would cut the filament into stripes).
+const STRIATION: (f32, f32) = (0.70, 1.0);
+/// The tile's darkest and brightest values as stored (sRGB, measured on the v2 runtime file).
+const STRIATION_SRGB: (f32, f32) = (0.251, 0.902);
+/// The tile's size on screen (px, 1:1 texels) and how many striation wavelengths it scrolls per
+/// tile (the tile moves 1024 px per 16 m: slow enough to read at speed, still idle-still).
+const STRIATION_TILE: f32 = 1024.0;
+/// See [`STRIATION_TILE`].
+const STRIATION_SLOW: f32 = 4.0;
 /// The plasma's glow (sigma, intensity).
 const PLASMA_GLOW: (f32, f32) = (14.0, 0.55);
 /// The closed arc's glow (shift point and limiter, steady).
@@ -382,6 +392,19 @@ fn latched(current: Option<TyreStep>, c: f32) -> TyreStep {
     }
 }
 
+/// The multiply pass's tint for the striation tile: the kit's multiply is
+/// `dst × (tint × texel + 1 − alpha)` (premultiplied), and the tile samples in linear light, so a
+/// premultiplied grey `tint` with alpha `keep` maps the tile's darkest texel to `STRIATION.0` and
+/// its brightest to `STRIATION.1`. The tint alone is brighter than white straight (about 1.26), but
+/// the sampled source `tint × texel` stays at or under its alpha. Returns (premultiplied grey, alpha).
+fn striation_tint() -> (f32, f32) {
+    let lo = fh6_kit::color::srgb_to_linear(STRIATION_SRGB.0);
+    let hi = fh6_kit::color::srgb_to_linear(STRIATION_SRGB.1);
+    let tint = (STRIATION.1 - STRIATION.0) / (hi - lo).max(1e-3);
+    let keep = 1.0 - (STRIATION.0 - tint * lo);
+    (tint, keep.clamp(1e-3, 1.0))
+}
+
 /// A tyre temperature as sent, in °C, or `None` when the game sends none.
 fn tyre_celsius(raw: f32) -> Option<f32> {
     if !raw.is_finite() || raw <= 0.0 {
@@ -444,6 +467,8 @@ pub struct SolarisWarpCore {
     targets: [f32; 3],
     /// The striations' phase (0..1), the last distance seen, and whether it moved last update.
     phase: f32,
+    /// The striation tile's scroll (0..1 of a tile), advanced with the phase.
+    scroll: f32,
     last_distance: f32,
     phase_moved: bool,
     /// The filament outlines per column and layer (computed in `update`, drawn in `draw`).
@@ -457,6 +482,8 @@ pub struct SolarisWarpCore {
     half_front: [Vec2; HALF_PTS],
     full: [Vec2; FULL_PTS],
     sprites: Option<Sprites>,
+    /// The ComfyUI striation tile (`plasma_striation_luma.png`), or `None` for the procedural knots.
+    striation: Option<ImageId>,
     /// Boot clock (s since the race flag rose), or `None` when no boot runs.
     boot: Option<f32>,
     /// The upshift cascade's window this frame: (previous, now) seconds since the gear change.
@@ -520,6 +547,7 @@ impl SolarisWarpCore {
             (Some(back), Some(front), Some(end)) => Some(Sprites { back, front, end }),
             _ => None,
         };
+        let striation = load("clusters/solaris_warp_core/plasma_striation_luma.png");
         let ellipse = |a0: f32, a1: f32, i: usize, n: usize| {
             let a = a0 + (a1 - a0) * i as f32 / (n - 1) as f32;
             vec2(g::COIL_RX * a.cos(), g::COIL_RY * a.sin())
@@ -560,6 +588,7 @@ impl SolarisWarpCore {
             push: Spring::new(t.springs.default, 0.0),
             targets: [MIN_PLASMA_H, model::REST_RADIUS, 0.0],
             phase: 0.0,
+            scroll: 0.0,
             last_distance: 0.0,
             phase_moved: false,
             outline: [[[Vec2::ZERO; PTS]; 3]; 2],
@@ -569,6 +598,7 @@ impl SolarisWarpCore {
             half_front,
             full,
             sprites,
+            striation,
             boot: None,
             cascade: None,
             reduced_flash: false,
@@ -748,6 +778,7 @@ impl Cluster for SolarisWarpCore {
         let phase = model::advect(self.phase, dd, bp);
         self.phase_moved = phase != self.phase;
         self.phase = phase;
+        self.scroll = model::advect(self.scroll, dd / STRIATION_SLOW, bp);
         self.build_outline();
 
         // The thermal cells: FL, FR, RL, RR.
@@ -961,7 +992,11 @@ impl SolarisWarpCore {
                 along(color, over_clear(level * share)),
             );
         }
-        // Striation knots ride up the filament with the distance travelled.
+        if let Some(image) = self.striation {
+            self.draw_striation(p, c, image);
+            return;
+        }
+        // Without the tile, striation knots ride up the filament with the distance travelled.
         let h = self.shown_h;
         let w = self.radius.value() * 0.5 * LAYERS[2].0 * 1.6;
         for i in 0..KNOTS {
@@ -979,6 +1014,28 @@ impl SolarisWarpCore {
                 core.with_alpha(over_clear(a.clamp(0.0, 1.0))),
             );
         }
+    }
+
+    /// The ComfyUI striation tile over column `c`'s filament: a multiply pass that maps the tile
+    /// to [`STRIATION`], scrolled up the column by the distance travelled (never by the clock).
+    fn draw_striation(&self, p: &mut Painter<'_>, c: usize, image: ImageId) {
+        let (tint, keep) = striation_tint();
+        // Each column shows its own slice of the tile.
+        let x0 = g::COL_X[c] - STRIATION_TILE * 0.5 + c as f32 * STRIATION_TILE * 0.37;
+        let y0 = g::COL_BOT - STRIATION_TILE * (1.0 + self.scroll);
+        let rect = Rect::from_xywh(x0, y0, STRIATION_TILE, STRIATION_TILE);
+        let sheath = Shape::Polygon {
+            points: &self.outline[c][0],
+        };
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Multiply);
+            p.fill(
+                &sheath,
+                ImagePaint::new(image, rect)
+                    .repeat()
+                    .tint(Color::linear(tint / keep, tint / keep, tint / keep, keep)),
+            );
+        });
     }
 
     /// The rev arc between the columns' tops (board round 5). Under the shift point its twelve
@@ -1270,6 +1327,25 @@ mod tests {
         let (r0, rw) = g::closed_half(true);
         assert!((l0 - start).abs() < 1e-6 && (r0 + rw - (start + sweep)).abs() < 1e-5);
         assert!((l0 + lw - (s5 + w5)).abs() < 1e-5, "{} {}", l0 + lw, s5 + w5);
+    }
+
+    #[test]
+    fn the_striation_tile_multiplies_between_0_70_and_1_0() {
+        let (tint, keep) = striation_tint();
+        let factor = |srgb: f32| tint * fh6_kit::color::srgb_to_linear(srgb) + 1.0 - keep;
+        assert!(
+            (factor(STRIATION_SRGB.0) - 0.70).abs() < 1e-4,
+            "{}",
+            factor(STRIATION_SRGB.0)
+        );
+        assert!(
+            (factor(STRIATION_SRGB.1) - 1.0).abs() < 1e-4,
+            "{}",
+            factor(STRIATION_SRGB.1)
+        );
+        // The sampled source stays a valid premultiplied colour (the brightest texel ≤ alpha).
+        let top = tint * fh6_kit::color::srgb_to_linear(STRIATION_SRGB.1);
+        assert!(top <= keep + 1e-4 && keep <= 1.0, "{top} {keep}");
     }
 
     #[test]
