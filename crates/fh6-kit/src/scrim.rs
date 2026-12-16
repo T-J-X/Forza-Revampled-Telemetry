@@ -329,9 +329,18 @@ fn draw_plate(
         .map_or_else(|| plate_fuse(&fit.stencil), |f| f.max(0.0));
     let shape = Shape::Blob { pieces, smooth };
     let Some((lo, hi)) = blob_bounds(pieces) else { return };
+    let centres = p
+        .images()
+        .scrim_fasteners(&fit.stencil, smooth, || fastener_centres(pieces, smooth));
     p.scoped(|p| {
         p.transform(&reference_to_local(fit));
-        p.stroke(&shape, Color::BLACK.with_alpha(0.9 * o), Stroke::outer(PLATE_GAP));
+        // Strokes that carry an edge keep at least one device pixel at any screen size.
+        let px = p.device_px();
+        p.stroke(
+            &shape,
+            Color::BLACK.with_alpha(0.9 * o),
+            Stroke::outer(PLATE_GAP.max(px)),
+        );
         // The flat dark base, then the carbon at `look.fade` over it with the same median: the
         // flakes keep their pattern but lose most of their contrast.
         let m = look.median(fit.cowl_luma);
@@ -373,8 +382,8 @@ fn draw_plate(
             .stop(0.0, Color::linear(e, e, e, o))
             .stop(0.45, Color::linear(e * 0.35, e * 0.35, e * 0.35, o))
             .stop(1.0, Color::linear(e * 0.12, e * 0.12, e * 0.12, o));
-        p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE));
-        if let (Some(dzus), Some(centres)) = (dzus, fastener_centres(pieces, smooth)) {
+        p.stroke(&shape, edge, Stroke::inner(PLATE_EDGE.max(px)));
+        if let (Some(dzus), Some(centres)) = (dzus, centres) {
             let size = vec2(FASTENER, FASTENER);
             // Anodising tints the metal (a multiply: it never brightens the capped fastener).
             let tint = look

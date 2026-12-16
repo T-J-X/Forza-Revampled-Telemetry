@@ -8,8 +8,9 @@
 //! profile in `car_profiles.json`, which the config watcher then reloads. Nothing runs at drive
 //! time: the capture stops when the learn ends.
 //!
-//! The render thread only calls [`GaugeLearner::tick`] and [`GaugeLearner::status`], which never
-//! block (an atomic and a `try_lock`).
+//! The render thread only calls [`GaugeLearner::tick`] and [`GaugeLearner::status`]. They wait
+//! on nothing the worker does: the arm time and the status read are a `try_lock`, and a status
+//! change takes the status lock, which every holder keeps only to copy one value.
 use fh6_core::gauge_learn::{self, Frames, LearnParams};
 use fh6_core::profiles::{CarProfilesFile, ProfilesError};
 use fh6_core::stencil::ref_to_target;

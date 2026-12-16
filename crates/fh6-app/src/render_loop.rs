@@ -793,9 +793,9 @@ impl Loop {
     /// frame (hide). `None` when nothing was presented; otherwise the outcome, the time spent
     /// drawing into the kit's arena (before `render_with`) and the kit's own render time.
     ///
-    /// The OLED idle dim turns down the light of the wash and of the cluster ([`dim_dash`]). The
-    /// scrim is black, so it stays as it is: a faded scrim would uncover the game's own gauges
-    /// behind an idle dash.
+    /// The OLED idle dim turns down the light of the wash, the cluster and the scrim's carbon
+    /// plate ([`dim_dash`] over [`lit_area`], which takes in the plate's bounds), never their
+    /// coverage: a faded scrim would uncover the game's own gauges behind an idle dash.
     fn render(
         &mut self,
         fade: Fade,
@@ -1671,6 +1671,31 @@ mod tests {
         for lip in [vec2(0.0, -545.0), vec2(-640.0, -404.0), vec2(640.0, -404.0)] {
             assert!(lit.contains(lip), "the wash at {lip:?} is dimmed with the dash");
         }
+    }
+
+    #[test]
+    fn the_idle_dim_covers_the_carbon_plate() {
+        // The default scrim since Scrim v3 is the carbon plate, which reaches past the cluster's
+        // glow: the dim must take in all of it, or part of the plate would stay at full light
+        // beside a dimmed dash.
+        let cfg = AppConfig {
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        assert_eq!(cfg.oem_dash_style, fh6_core::ScrimStyle::CarbonFrosted);
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let plate = scrim::bounds(&fit);
+        assert!(
+            plate.max.x > plate.min.x && plate.max.y > plate.min.y,
+            "the plate has an area: {plate:?}"
+        );
+        let lit = lit_area(&layout, 96.0, Some(&fit));
+        assert_eq!(
+            lit.union(&plate),
+            lit,
+            "the dimmed area {lit:?} holds the plate {plate:?}"
+        );
     }
 
     /// A stand-in for the render thread: `body` holds the watch as the render loop does.

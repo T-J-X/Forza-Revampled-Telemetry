@@ -1054,10 +1054,11 @@ fn plate_crop(hug: &fh6_core::Stencil, fill: &fh6_core::Stencil) -> Option<(u32,
 
 /// The plate study (`--fit --plate-study FILE`; TJX via the Project Lead, 2026-12-15: "OSD do
 /// way more research into the best way"). For every car in `FILE` (a JSON array of
-/// `{"name", "backdrop", "hug", "fill"}`, the stencils in 4K reference px as in
+/// `{"name", "backdrop", "hug", "fill", "dashes"}`, the stencils in 4K reference px as in
 /// `car_profiles.json`): the stock binnacle, then the frosted plate cut to the car's dials (hug)
-/// and filling the binnacle (fill), each at 73% and 100%, alone and (for a car marked
-/// `"dashes": true`) under three dashes at today's size and place →
+/// and filling the binnacle (fill), each at 73% and 100%, alone and under the car's dashes at
+/// today's size and place (`"dashes": true` for the study's three, a list of dash names for
+/// those, absent or `false` for none) →
 /// `plate-study/<car>/<option>_<dash>.png`, plus the overlay alone (premultiplied) as
 /// `ov_<option>.png` and each dash alone as `mask_<dash>.png` for measuring. A car with the
 /// dashes is cropped to [`STUDY_CROP`], one without to [`plate_crop`]; `crop.txt` says which.
@@ -1106,10 +1107,19 @@ pub fn plate_study(
         let listed: Vec<ClusterTheme> = match &car["dashes"] {
             serde_json::Value::Array(names) => names
                 .iter()
-                .map(|n| serde_json::from_value::<ClusterTheme>(n.clone()))
+                .map(|n| {
+                    serde_json::from_value::<ClusterTheme>(n.clone())
+                        .map_err(|e| format!("plate study: {name}: {n} is not a dash name: {e}"))
+                })
                 .collect::<std::result::Result<_, _>>()?,
             serde_json::Value::Bool(true) => STUDY_DASHES.to_vec(),
-            _ => Vec::new(),
+            serde_json::Value::Null | serde_json::Value::Bool(false) => Vec::new(),
+            other => {
+                return Err(format!(
+                    "plate study: {name}: \"dashes\" is true, false or a list of dash names, not {other}"
+                )
+                .into())
+            }
         };
         let dashes: &[ClusterTheme] = &listed;
         let (x, y, w, h) = if dashes.is_empty() {
@@ -1148,6 +1158,9 @@ pub fn plate_study(
             ("fill100", fill, 100, base),
             ("fill100dark", fill, 100, scrim::PlateLook::DARK),
             ("fill100lip", fill, 100, scrim::PlateLook::DEFAULT),
+            // The shipped look on a learned stencil's shapes (circles and rounded rectangles, no
+            // arch): the lip shadow falls back to its level band there.
+            ("hug100lip", hug, 100, scrim::PlateLook::DEFAULT),
         ];
         for (option, stencil, pct, look) in options {
             ctx.look = look;

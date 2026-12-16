@@ -64,6 +64,14 @@ struct FileKey {
     modified: Option<SystemTime>,
 }
 
+/// One plate shape's fastener centres (see [`Images::scrim_fasteners`]).
+#[derive(Debug, Clone, Copy)]
+struct ScrimFasteners {
+    stencil: fh6_core::Stencil,
+    smooth: f32,
+    centres: Option<[crate::math::Vec2; 4]>,
+}
+
 /// Every image the kit can draw. Slot 0 is a 1x1 white texel used by draws without an image.
 #[derive(Debug)]
 pub struct Images {
@@ -77,6 +85,9 @@ pub struct Images {
     bc: bool,
     /// The dash blocker's carbon plate pieces (`scrim::load_plates`), none until loaded.
     scrim: crate::scrim::ScrimPlates,
+    /// The plate's fastener centres with the stencil and blend they were found for: finding them
+    /// walks the plate's distance field, so it runs once per plate shape, not every frame.
+    scrim_fasteners: std::cell::Cell<Option<ScrimFasteners>>,
 }
 
 /// Most images that can be loaded.
@@ -104,6 +115,7 @@ impl Images {
             max_dim: device.limits().max_texture_dimension_2d,
             bc: device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
             scrim: crate::scrim::ScrimPlates::default(),
+            scrim_fasteners: std::cell::Cell::new(None),
         };
         images.upload_rgba8(device, queue, 1, 1, &[255, 255, 255, 255], "white");
         images
@@ -131,6 +143,28 @@ impl Images {
     /// Keeps the dash blocker's carbon plate pieces for [`crate::scrim::draw_scrim`].
     pub fn set_scrim_plates(&mut self, plates: crate::scrim::ScrimPlates) {
         self.scrim = plates;
+    }
+
+    /// The fastener centres for `stencil` and the blend `smooth`, found with `find` only when the
+    /// plate's shape changed since the last call.
+    pub(crate) fn scrim_fasteners(
+        &self,
+        stencil: &fh6_core::Stencil,
+        smooth: f32,
+        find: impl FnOnce() -> Option<[crate::math::Vec2; 4]>,
+    ) -> Option<[crate::math::Vec2; 4]> {
+        if let Some(c) = self.scrim_fasteners.get() {
+            if c.stencil == *stencil && c.smooth.to_bits() == smooth.to_bits() {
+                return c.centres;
+            }
+        }
+        let centres = find();
+        self.scrim_fasteners.set(Some(ScrimFasteners {
+            stencil: *stencil,
+            smooth,
+            centres,
+        }));
+        centres
     }
 
     /// Size in texels.
