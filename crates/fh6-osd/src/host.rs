@@ -593,6 +593,65 @@ mod gates {
         dir
     }
 
+    /// Counts what a live revs backend saves.
+    #[derive(Debug, Clone, Default)]
+    struct Saves(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl crate::revs::RevsStore for Saves {
+        fn save(&self, _ordinal: i32, _revs: fh6_core::shift_learn::RevOverrides) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        fn relearn(&self, _ordinal: i32) {}
+    }
+
+    #[test]
+    fn the_live_revs_rows_are_reached_from_the_top_and_save_an_edit() {
+        // As the overlay does: a live backend synced to a learned car, the OSD opened, D-pad up
+        // from the first row (it wraps to the last) to Revs, and right for Manual.
+        let saves = Saves::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.set_revs(Box::new(crate::revs::LiveRevs::new(saves.clone())));
+        let learned = fh6_core::shift_learn::LearnedRevs {
+            car_ordinal: 3781,
+            cut_rpm: 9050.0,
+            ..Default::default()
+        };
+        let mut cfg = AppConfig::default();
+        let now = RevsNow {
+            car_ordinal: 3781,
+            car_name: "2023 Porsche 911 GT3 RS",
+            engine_max_rpm: 9000.0,
+            engine_idle_rpm: 950.0,
+            learned: &learned,
+            profile: None,
+            profiles_enabled: true,
+            every_car_pct: None,
+        };
+        host.sync_revs(&now);
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        host.sync_revs(&now);
+        let rows = model::rows(Tab::Cluster, host.ctl.ctx(&cfg, host.fit()));
+        let revs_at = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::Revs)
+            .expect("a Revs row");
+        let ups = rows.as_slice().len() - revs_at;
+        let mut t = 1000;
+        for _ in 0..ups {
+            press(&mut host, &mut cfg, t, crate::nav::UP, crate::nav::UP);
+            press(&mut host, &mut cfg, t + 100, 0, 0);
+            host.sync_revs(&now);
+            t += 400;
+        }
+        assert_eq!(host.ctl.focused_row(&cfg, host.fit()), Some(RowId::Revs), "{ups} ups");
+        press(&mut host, &mut cfg, t, crate::nav::RIGHT, crate::nav::RIGHT);
+        press(&mut host, &mut cfg, t + 100, 0, 0);
+        assert_eq!(saves.0.load(std::sync::atomic::Ordering::Relaxed), 1, "Manual saved");
+        assert_eq!(host.revs().car().map(|c| c.mode), Some(crate::revs::RevsMode::Manual));
+    }
+
     fn press(host: &mut OsdHost, cfg: &mut AppConfig, t_ms: u64, held: u16, pressed: u16) {
         let input = NavInput {
             held,
