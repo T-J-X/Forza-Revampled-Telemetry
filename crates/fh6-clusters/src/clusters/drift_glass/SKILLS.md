@@ -45,6 +45,12 @@ From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../
 - Page `07 · DriftGlass` (`0642f537-df59-8061-8008-fdd49305139b`) in the master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`; see [docs/design/PENPOT.md](../../../../../docs/design/PENPOT.md).
 - v3 boards (`BOARD.md` on the branch): `01_idle · v3` `93a2be9b-27c0-8018-8009-04dafb23f56c`, `02_mid_cruise · v3` `93a2be9b-27c0-8018-8009-04dafcb6d36a`, `03_redline_strobe · v3` `93a2be9b-27c0-8018-8009-04db00746e45`, `04_drift_braking · v3` `93a2be9b-27c0-8018-8009-04db04f4edaf`, signature `93a2be9b-27c0-8018-8009-04dc71d68c4c`, motion `93a2be9b-27c0-8018-8009-04dd4618ede3`.
 - Export boards to `D:\FH6\dashes\drift_glass\boards\` (empty on 2026-12-01; the four existing exports sit under `renders\scratch-slot-8-drift\mockups\DriftGlass\board\`).
+- The live boards are v7 (`BOARD.md`, "Boards (v7)"): six cockpit states at y 18000, four hood states at y 20400 and the chase composite at y 22800. v6 stays at y 15600.
+- Take a seat with `gpu-lock take --lane penpot` as a background command, and work on the seat its output names (`LOCKED penpot-N.lock`).
+- `export_shape` often times out on 4K boards. In the plugin, `await shape.export({type:"png", scale:1})` takes about 15 s. POST its bytes as base64 to a small node receiver on 127.0.0.1 that writes `mockups/DriftGlass/board/` (the same CORS route as the large-SVG import). Export two or three boards per call, so each call stays under the tool's time limit.
+- A writer restart wipes `storage`. Keep the board helpers in a scratch `.js` file that the same receiver serves, and reload them with one `fetch` and `eval`. Wrap them as `(async function(storage, penpot){...})` and call it with both, because the eval'd code does not see the plugin's `storage`.
+- Text strokes on figures under 40 px fill the glyphs black in the export. Outline only figures of 40 px and up (the chase view's black ring), and give the small labels opacity instead.
+- With no FH chase frame on disk, the stand-in is a chase frame another dash already fetched (`D:\FH6\dashes\gt7_cockpit_pro\research\references\ref_04_04_gt7_chase_view.jpg`). Scale it so its own HUD falls outside the frame, and label it as a stand-in. Downloading a frame needs TJX's yes.
 
 ## Review commands
 
@@ -58,3 +64,22 @@ From `RESEARCH.md` §14.3 (v2) and the v3 board, with [the shared inventory](../
 | `FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters drift_glass`, then the same without the variable twice | WSL lavapipe only |
 | `cargo run --release -p preview-export -- --osd` (carousel, logo, custom name) | local GPU |
 | Live bench: `cargo run --release -p mock-udp -- --scenario bmw_m4_cs --port 8000 --duration 120 --rate-hz 60` with `cargo run --release -p fh6-app --bin FH6_WheelDash -- --demo --cluster DriftGlass --stats --bench-seconds 60 --bench-out mockups/DriftGlass/live_bench.md`, plus the same on a scaffold dash and with `--scenario parked` | local GPU; tell TJX first |
+
+## Who to ask, and the asset gate (2026-12-09)
+
+| Problem or step | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
+| Penpot writers, seats or the MCP version | Tools · Penpot |
+| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
+| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board or this dash's row | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+
+- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
+- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
+- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.
