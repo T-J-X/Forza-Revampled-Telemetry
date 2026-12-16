@@ -348,3 +348,20 @@ It still owns: the direction check, the Penpot board from 11.2, the per-frame mo
   - **Use:** inside the attitude window only, below the conformal horizon line, rolled and offset with the ladder (fixed and level until check C confirms the angles), tinted the stroke hue, the window's faded edges as its mask, and capped at 0.20 relative luminance as a static part. Never presented as sensor data: no target, track, map or traffic on it (family honesty rule).
   - Not made: the visor reflection plate (section 8 gap 2): at alpha 12 it would be invisible on the OLED, and anything brighter is a painted optic. The stroke glow LUT (gap 1): dropped for `Painter::glow` (KPR5).
 - **Board:** the band is a visible change, so board r4 adds it to the attitude window in all four states and the hood before any code, and goes back to orch-sci-fi's R0 and Lead · Design's look check with the plates.
+
+### 11.10 TJX's answers: 1 m and the real yellow-green (2026-12-16)
+
+Passed on by the Project Lead, asked in its chat at about 13:30 UTC:
+- Viewing distance, TJX: "About 1 m" from the 55" C1 (11.8 question 1 assumed 1.5 m).
+- Green, TJX: "Real yellow-green": `#66FF4D` is the default stroke colour (the board's hue; 11.8 question 3), still configurable (D8).
+
+**Size check at 1 m** (11.2 table, row 1.0 m: 3.15 px per mrad, 55 px per degree; the board r3 exports measured at 3x):
+| Element | On board r3 | At 1 m | Gate | Answer |
+|---|---|---|---|---|
+| Stroke (boxes, brackets, rungs, ticks) | 4 px | 1.27 mrad | handbook floor 0.5 mrad; real line 1.3 to 1.7 mrad | yes; TJX allows finer: **3 px** (0.95 mrad, 1.9 x the floor) for every stroke from board r4 |
+| Smallest type: `MPH`, `MAX 1.1`, `SH 7,600` | cap about 26 px | 28′ | 24′ minimum | yes (at 1.5 m it was 19′, a no) |
+| G and lap readouts | cap about 32 px | 35′ | 24′; live readout 4.5:1 in the blur gate | yes; keep the size, the contrast margin (G 4.6:1) needs it |
+| Speed and rpm numerals | cap 72 to 96 px | 79′ to 105′ | real digits 43′ = 39 px | yes |
+| Gear | cap 170 px | 3.1° | rank 1 | yes |
+
+Type stays as drawn: at 1 m every size passes, and the blur gate (960 x 540 at sigma 1.5) does not change with distance. Only the stroke weight goes finer, 4 to 3 px; board r4 re-runs the glance gate on the thinner boxes and rungs before R0.

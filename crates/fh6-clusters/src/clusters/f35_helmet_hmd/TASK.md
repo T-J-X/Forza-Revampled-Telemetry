@@ -10,6 +10,13 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Code: scaffold only. Goldens: eight of the scaffold frame (cockpit and hood).
 - Thread, branch, pull request: none.
 
+## State on 2026-12-16 (build chat)
+
+- Board r3 passed orch-reviewers' re-gate (2026-12-09); the build chat re-checked SHIFT and hood G: yes (`RESEARCH.md` 11.9).
+- TJX, 2026-12-16 (through the Project Lead): viewing distance "About 1 m"; green "Real yellow-green" (`#66FF4D` default, configurable). Size check at 1 m: type passes as drawn, strokes go from 4 to 3 px on board r4 (`RESEARCH.md` 11.10).
+- Bespoke assets: ComfyUI night cloud-deck tile (rounds 1 and 2 rejected on the chat's own 1:1 vet, round 3 queued) and the Blender perspective deck band; board r4 adds the band and the 3 px strokes before R0.
+- Draft pull request: #166.
+
 ## Audit 2026-12-01
 
 No findings recorded for this dash.

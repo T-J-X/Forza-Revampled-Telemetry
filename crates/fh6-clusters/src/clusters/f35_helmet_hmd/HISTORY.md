@@ -36,3 +36,6 @@ The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in
 
 ### 2026-12-16 · Build chat opened
 The build chat "Build F35HelmetHmd dash" (worktree branch `claude/dash-f35-helmet-hmd-961739`) started from orch-sci-fi's brief: board r3 passed (orch-reviewers' re-gate 2026-12-09); the SHIFT and hood G re-checks were left open; the green and the TV viewing distance wait on TJX. The chat re-checked both open points on the r3 exports (yes, both; `RESEARCH.md` 11.9), posted P1 (`D:\FH6\dashes\f35_helmet_hmd\POSTS.md`), and decided the bespoke assets: a ComfyUI night cloud-deck tile and a Blender perspective deck band from it, shown dim inside the attitude window (replacement B of the DAS video).
+
+### 2026-12-16 · TJX: 1 m and the real yellow-green
+Through the Project Lead (asked in its chat about 13:30 UTC). TJX: viewing distance "About 1 m"; green "Real yellow-green". `#66FF4D` stays the default (configurable). The build chat's size check at 1 m (`RESEARCH.md` 11.10): every type size passes as drawn; strokes go from 4 to 3 px on board r4.
