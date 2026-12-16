@@ -449,10 +449,16 @@ mod tests {
         for rpm in [6500.0, 7800.0, 8450.0, 8560.0] {
             let mut s = ShiftLights::new(15);
             s.update_split(&at(rpm, true), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
-            assert!(!s.over_shift && (0..15).all(|i| s.pod_color(i, &pal).is_none()), "{rpm}");
+            assert!(
+                !s.over_shift && (0..15).all(|i| s.pod_color(i, &pal).is_none()),
+                "{rpm}"
+            );
             let mut cued = ShiftLights::new(15);
             cued.update_split(&at(rpm, false), false, hyst, &pal, 0.0, 1.0 / 60.0, false);
-            assert!((0..15).any(|i| cued.pod_color(i, &pal).is_some()), "{rpm} lights with a cue");
+            assert!(
+                (0..15).any(|i| cued.pod_color(i, &pal).is_some()),
+                "{rpm} lights with a cue"
+            );
         }
         // On the limiter the strip still strobes, lit on its first frame.
         let mut s = ShiftLights::new(15);

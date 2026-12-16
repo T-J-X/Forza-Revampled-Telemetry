@@ -1220,7 +1220,10 @@ mod tests {
                     }
                 }
                 let (shift, limiter) = (shift_frame.unwrap_or(u32::MAX), limiter_frame.unwrap_or(0));
-                assert!(shift < limiter, "{cut}: a steady shift window exists ({shift} < {limiter})");
+                assert!(
+                    shift < limiter,
+                    "{cut}: a steady shift window exists ({shift} < {limiter})"
+                );
             }
         }
         // A driver's own point and the fallback are unchanged.
@@ -1234,7 +1237,10 @@ mod tests {
             ..CarRevs::default()
         };
         let sig = SignalSmoother::new().update_with_revs(&geared(3_000.0, 9_000.0, 2, 5), &cfg, &t, &profile, 0.016);
-        assert_eq!((sig.shift_rpm, sig.shift_source), (LIMITER_IN_PCT * 9_000.0, ShiftSource::Profile));
+        assert_eq!(
+            (sig.shift_rpm, sig.shift_source),
+            (LIMITER_IN_PCT * 9_000.0, ShiftSource::Profile)
+        );
         let plain = SignalSmoother::new().update(&geared(3_000.0, 8_700.0, 2, 5), &cfg, &t, 0.016);
         assert_eq!(plain.shift_rpm, effective_shift_rpm(8_700.0, 0.97));
         assert!(auto_shift_cap(0.0) > 1e30 && auto_shift_cap(f32::NAN) > 1e30);
