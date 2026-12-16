@@ -175,7 +175,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `GeodesicWell` | Geodesic Well | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Lightpainter` | Lightpainter | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TreadSeismograph` | Tread Seismograph | `rpm`, `max_rpm`, `gear`, `speed` |
-| `StarSailOrigami` | Star Sail Origami | `rpm`, `max_rpm`, `gear`, `speed` |
+| `StarSailOrigami` | Star Sail Origami | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `boost` |
 | `ArcLadderCascade` | Arc Ladder Cascade | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AuroraVeil` | Aurora Veil | `rpm`, `max_rpm`, `gear`, `speed` |
 | `IsochromaticLoadPath` | Isochromatic Load Path | `rpm`, `max_rpm`, `gear`, `speed` |
