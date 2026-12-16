@@ -4,8 +4,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## State on 2026-12-16
 
-- Step 2 (Penpot board): board v3 made and posted, R0 requested from orch-supercar (09:30). R0 came back HOLD (2) at 11:33 (stage-3 band 4.2:1; hood timers touching). Board v3.1 fixes both: stage 3 is 6.3/7.2:1, the build-up rises, and the timers have 65 px clear. P2 is posted, and R0 was re-filed at 11:24. Waiting for R0 on v3.1, then Lead · Design. The v3.1 Penpot import is queued on the penpot lane, which is at its cap.
-- Next: plates (Blender dome lens and ring, glass wing rims; ComfyUI floor halftone glass face, map dark glass) on the 3070 through gpu-lock, then Tools · Asset check.
+- Step 2 (Penpot board): board v3 → R0 HOLD (2) → v3.1 R0 PASS (orch-supercar 12:00) → Lead · Design Q1-Q3 yes, HOLD on RL13 (whole cell row strobed) → board v3.2 (only the 34x16 px pill strobes) re-filed with Lead · Design. Waiting for its pass; then render the plates.
+- Next: plates on the 3070 through gpu-lock. The recipe `tools/asset-forge/src/recipes/amg_mbux_track_pace.rs` is written, and its test + clippy are queued on the build lane. Then a 1:1 check that the floor and map read as glass, then Tools · Asset check.
 - Blockers: none. RL17 NOT ASSESSED (no top-gear / EV flag on Signals).
 
 ## State on 2026-12-01
