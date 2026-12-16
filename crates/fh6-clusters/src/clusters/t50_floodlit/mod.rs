@@ -209,8 +209,9 @@ const PEAK_INK: [u8; 3] = [0xC8, 0xCC, 0xD0];
 const TRACK: [u8; 3] = [0x2A, 0x2D, 0x31];
 /// The panes' figures and lit segments.
 const FIGURE: [u8; 3] = [0xF2, 0xF2, 0xF2];
-/// The speed's leading zeros (the real screen's faint cells).
-const LEAD_ALPHA: f32 = 0.12;
+/// The speed's leading zeros as they show on screen (board v4.1: 18% of the figure), through
+/// [`on_screen`] over the pane's own black.
+const LEAD_ALPHA: f32 = 0.18;
 /// The red zone below the limiter, and on it.
 const RED_ALPHA: f32 = 0.40;
 /// See [`RED_ALPHA`].
@@ -910,10 +911,13 @@ impl Cluster for T50Floodlit {
             }
         }
         self.draw_gear_ring(p);
+        // The shared gear colours (R in `warning`, N at 72% ink), warmed toward the lamps at the
+        // shift (board v4.1).
+        let base = self.gear.color(&pal);
         let gear_ink = if self.stage == Stage::Shift {
-            Color::WHITE.lerp(pal.primary, 0.18)
+            base.lerp(pal.primary, 0.18)
         } else {
-            Color::WHITE
+            base
         };
         self.gear.draw_with(p, c, self.faces.gear, g::GEAR_CAP, gear_ink);
 
@@ -1284,7 +1288,7 @@ impl T50Floodlit {
             .paint(figure)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        let faint = digits.paint(figure.with_alpha(LEAD_ALPHA));
+        let faint = digits.paint(figure.with_alpha(on_screen(LEAD_ALPHA)));
         let v = self.speed_value.clamp(0, 999);
         let cells = [v / 100, (v / 10) % 10, v % 10];
         let lead = if v < 10 {
@@ -1514,6 +1518,43 @@ mod tests {
         }
         // Pointing at the lamp, the shadow falls back toward the hub (nearer than the tip).
         assert!((st - c).length() < (tip - c).length());
+    }
+
+    /// RESEARCH.md §4: the penumbra of a blocker at height `h` under a lamp `w_light` wide at
+    /// height `big_h` on parallel planes (Fernando, PCSS): h·W ÷ (H − h).
+    fn penumbra_width(h: f32, w_light: f32, big_h: f32) -> f32 {
+        h * w_light / (big_h - h)
+    }
+
+    /// RESEARCH.md §4: a point lamp at height `big_h` lights a face point `rho` px away (in the
+    /// plane) as cos θ ÷ d² = H ÷ (H² + ρ²)^(3/2).
+    fn irradiance(big_h: f32, rho: f32) -> f32 {
+        big_h / (big_h * big_h + rho * rho).powf(1.5)
+    }
+
+    /// The research model's two lamps at ±35° from 12 on the Ø480 dial's rim, height 80 px.
+    fn both_lamps(p: Vec2) -> f32 {
+        [-35.0_f32, 35.0]
+            .into_iter()
+            .map(|a| irradiance(80.0, (p - polar(Vec2::ZERO, 240.0, a)).length()))
+            .sum()
+    }
+
+    #[test]
+    fn research_penumbra_falloff_and_torque() {
+        // Penumbra: 2.67 px for H 80, h 8 and a 24 px lamp.
+        assert!(close(penumbra_width(8.0, 24.0, 80.0), 2.67, 0.01));
+        // Falloff with both lamps against a numeral at 12 o'clock (r 200): 0.052 at 6 o'clock,
+        // 0.250 at the centre, 0.218 at 3 o'clock, 0.071 at 7:30.
+        let top = both_lamps(polar(Vec2::ZERO, 200.0, 0.0));
+        let rel = |angle: f32, r: f32| both_lamps(polar(Vec2::ZERO, r, angle)) / top;
+        assert!(close(rel(180.0, 200.0), 0.052, 0.001), "{}", rel(180.0, 200.0));
+        assert!(close(rel(0.0, 0.0), 0.250, 0.001));
+        assert!(close(rel(90.0, 200.0), 0.218, 0.001));
+        assert!(close(rel(225.0, 200.0), 0.071, 0.001));
+        // Torque from power and revs, τ = P·60 ÷ (2π n): 487.6 kW at 11,500 rpm is 404.9 Nm.
+        let torque = |watts: f32, rpm: f32| watts * 60.0 / (2.0 * core::f32::consts::PI * rpm);
+        assert!(close(torque(487_600.0, 11_500.0), 404.9, 0.1));
     }
 
     #[test]
