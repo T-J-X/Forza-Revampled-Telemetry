@@ -294,7 +294,11 @@ fn write_grouped(out: &mut StackStr<16>, value: i64) {
 
 /// Loads this dash's studio environment, when the assets folder holds it.
 fn load_studio(setup: &mut Setup<'_>) -> Option<ImageId> {
-    let path = setup.assets?.join("clusters").join("carplay_island").join("studio_env.png");
+    let path = setup
+        .assets?
+        .join("clusters")
+        .join("carplay_island")
+        .join("studio_env.png");
     if !path.is_file() {
         tracing::debug!(path = %path.display(), "no CarPlay Island studio: the analytic studio lights the glass");
         return None;
@@ -497,7 +501,11 @@ impl CarplayIsland {
 
 impl Cluster for CarplayIsland {
     fn update(&mut self, input: &FrameInput<'_>) {
-        let dt = if input.dt.is_finite() { input.dt.clamp(0.0, 0.25) } else { 0.0 };
+        let dt = if input.dt.is_finite() {
+            input.dt.clamp(0.0, 0.25)
+        } else {
+            0.0
+        };
         let sig = *input.signals;
         if sig.race_on && !self.sig.race_on && !self.show.running() {
             self.show.restart();
@@ -608,7 +616,9 @@ impl Cluster for CarplayIsland {
             || self.gball.animating()
             || self.session.toast_left > 0.0
             || !self.island.settled(self.island_target, 0.2)
-            || !self.neck.settled(if self.stage == Stage::Limiter { 1.0 } else { 0.0 }, 0.002)
+            || !self
+                .neck
+                .settled(if self.stage == Stage::Limiter { 1.0 } else { 0.0 }, 0.002)
             || !self.rev_band.settled(self.rev_band.value(), 1e-4)
             || self.rev_band.velocity().abs() > 1e-4
             || self.speed_band.velocity().abs() > 1e-4
@@ -648,7 +658,10 @@ impl CarplayIsland {
         };
         let mut buf: StackStr<16> = StackStr::new();
         for c in [g.speed, g.rev] {
-            p.fill(&Shape::arc(c, DIAL.band_r, DIAL.band_w, start, sweep, Cap::Round), track);
+            p.fill(
+                &Shape::arc(c, DIAL.band_r, DIAL.band_w, start, sweep, Cap::Round),
+                track,
+            );
             p.stroke(
                 &Shape::circle(c, DIAL.lens_r),
                 roles.ink.intensity(0.04),
@@ -675,10 +688,18 @@ impl CarplayIsland {
         for i in 0..=labels {
             let v = label_step * i as f32;
             let a = start + sweep * v / top;
-            let ink = if i > 0 && v <= reached { numeral_lit } else { numeral_dim };
+            let ink = if i > 0 && v <= reached {
+                numeral_lit
+            } else {
+                numeral_dim
+            };
             buf.clear();
             let _ = write!(buf, "{}", v as i64);
-            p.text(Vec2::polar(g.speed, DIAL.numeral_r, a), buf.as_str(), &numeral_style(ink));
+            p.text(
+                Vec2::polar(g.speed, DIAL.numeral_r, a),
+                buf.as_str(),
+                &numeral_style(ink),
+            );
         }
 
         // Rev dial: ticks every 500 rpm, numerals every 1000 (2000 above 10,000), the shift zone
@@ -686,12 +707,20 @@ impl CarplayIsland {
         let rev_top = self.rev_top();
         let step = if rev_top > 10_000.0 { 2000.0 } else { 1000.0 };
         let shift = self.sig.shift_rpm;
-        let limiter = if self.sig.limiter_rpm > 0.0 { self.sig.limiter_rpm } else { self.sig.max_rpm };
+        let limiter = if self.sig.limiter_rpm > 0.0 {
+            self.sig.limiter_rpm
+        } else {
+            self.sig.max_rpm
+        };
         let zone_from = (shift / rev_top).clamp(0.0, 1.0);
         let zone_to = (limiter / rev_top).clamp(0.0, 1.0);
         let over = self.stage.over_shift();
         if zone_to - zone_from > 1e-3 && !self.sig.no_shift_cue {
-            let zone = if over { pal.shift.intensity(0.55) } else { pal.shift.intensity(0.16) };
+            let zone = if over {
+                pal.shift.intensity(0.55)
+            } else {
+                pal.shift.intensity(0.16)
+            };
             p.fill(
                 &Shape::arc(
                     g.rev,
@@ -770,7 +799,10 @@ impl CarplayIsland {
             let s = self.speed_band.value().clamp(0.0, 1.0);
             band(p, g.speed, 0.0, s, pal.primary);
             if s > 0.002 {
-                p.fill(&Shape::circle(Vec2::polar(g.speed, DIAL.band_r, start + sweep * s), 5.0), head);
+                p.fill(
+                    &Shape::circle(Vec2::polar(g.speed, DIAL.band_r, start + sweep * s), 5.0),
+                    head,
+                );
             }
             // Rev band: primary to the shift point, the shift colour past it.
             let r = self.rev_band.value().clamp(0.0, 1.0);
@@ -782,7 +814,10 @@ impl CarplayIsland {
                 band(p, g.rev, shift, r, pal.shift);
             }
             if r > 0.002 {
-                p.fill(&Shape::circle(Vec2::polar(g.rev, DIAL.band_r, start + sweep * r), 5.0), head);
+                p.fill(
+                    &Shape::circle(Vec2::polar(g.rev, DIAL.band_r, start + sweep * r), 5.0),
+                    head,
+                );
             }
         });
         // The lamps are the one light source that glows in full.
@@ -796,7 +831,8 @@ impl CarplayIsland {
             pal.roles.ink,
             None,
         );
-        self.gear.draw(p, vec2(g.rev.x, g.gear_y), self.faces.gear, g.gear_cap, pal);
+        self.gear
+            .draw(p, vec2(g.rev.x, g.gear_y), self.faces.gear, g.gear_cap, pal);
     }
 
     /// The island's lamps under its glass.
@@ -819,11 +855,19 @@ impl CarplayIsland {
         }
         let lit = self.stage.lit_a_side();
         let reach = self.island.value().clamp(ISLAND_REST, ISLAND_FULL);
-        let color = if self.stage.over_shift() { pal.shift } else { pal.primary };
+        let color = if self.stage.over_shift() {
+            pal.shift
+        } else {
+            pal.primary
+        };
         let off = static_ink(pal.roles.ink_ghost, 0.25);
         for i in 0..SEATS {
             let x = Geom::seat_x(i);
-            let k = if x < 0.0 { (-x / SEAT_PITCH + 0.5).round() as usize } else { (x / SEAT_PITCH + 0.5).round() as usize };
+            let k = if x < 0.0 {
+                (-x / SEAT_PITCH + 0.5).round() as usize
+            } else {
+                (x / SEAT_PITCH + 0.5).round() as usize
+            };
             let c = vec2(x + dx, y);
             if k <= lit {
                 p.fill(
@@ -849,7 +893,11 @@ impl CarplayIsland {
         let (dx, _) = self.offsets();
         let c = g.car + vec2(dx, 0.0);
         // G rings and the plan-view car.
-        p.stroke(&Shape::circle(c, G_RING), static_ink(roles.hairline, 0.35), fh6_kit::Stroke::new(1.5));
+        p.stroke(
+            &Shape::circle(c, G_RING),
+            static_ink(roles.hairline, 0.35),
+            fh6_kit::Stroke::new(1.5),
+        );
         let body = [
             c + vec2(-33.0, -86.0),
             c + vec2(-18.0, -104.0),
@@ -863,7 +911,10 @@ impl CarplayIsland {
             c + vec2(-40.0, 100.0),
         ];
         // A near-black navy body (board R7), its outline the only light on it.
-        p.fill(&Shape::Polygon { points: &body }, roles.oled_black.lerp(pal.primary, 0.035));
+        p.fill(
+            &Shape::Polygon { points: &body },
+            roles.oled_black.lerp(pal.primary, 0.035),
+        );
         p.fill(
             &Shape::Polyline {
                 points: &body,
@@ -873,9 +924,20 @@ impl CarplayIsland {
             static_ink(roles.ink_muted, 0.5),
         );
         let glass_ink = static_ink(roles.hairline, 0.14);
-        let screen = [c + vec2(-28.0, -34.0), c + vec2(0.0, -46.0), c + vec2(28.0, -34.0), c + vec2(26.0, -2.0), c + vec2(-26.0, -2.0)];
+        let screen = [
+            c + vec2(-28.0, -34.0),
+            c + vec2(0.0, -46.0),
+            c + vec2(28.0, -34.0),
+            c + vec2(26.0, -2.0),
+            c + vec2(-26.0, -2.0),
+        ];
         p.fill(&Shape::Polygon { points: &screen }, glass_ink);
-        let rear = [c + vec2(-26.0, 56.0), c + vec2(26.0, 56.0), c + vec2(28.0, 76.0), c + vec2(-28.0, 76.0)];
+        let rear = [
+            c + vec2(-26.0, 56.0),
+            c + vec2(26.0, 56.0),
+            c + vec2(28.0, 76.0),
+            c + vec2(-28.0, 76.0),
+        ];
         p.fill(&Shape::Polygon { points: &rear }, glass_ink);
 
         // Tyres and their temperatures.
@@ -891,9 +953,16 @@ impl CarplayIsland {
             if let Some(t) = temp {
                 let mut buf: StackStr<16> = StackStr::new();
                 let _ = write!(buf, "{}°C", t.clamp(-99, 999));
-                let style = TextStyle::new(if hot { self.faces.figures_bold } else { self.faces.figures }, temp_cap)
-                    .paint(if hot { roles.caution } else { roles.ink })
-                    .align(Align::Center, VAlign::CapMiddle);
+                let style = TextStyle::new(
+                    if hot {
+                        self.faces.figures_bold
+                    } else {
+                        self.faces.figures
+                    },
+                    temp_cap,
+                )
+                .paint(if hot { roles.caution } else { roles.ink })
+                .align(Align::Center, VAlign::CapMiddle);
                 let at = c + vec2(sx * 132.0, if sy < 0.0 { -62.0 } else { 62.0 });
                 p.text(at, buf.as_str(), &style);
                 if hot {
@@ -912,7 +981,10 @@ impl CarplayIsland {
 
         // The toast: a new top speed.
         if self.session.toast_left > 0.0 {
-            let k = (self.session.toast_left / 0.25).min(1.0).min((TOAST_S - self.session.toast_left) / 0.15 + 0.0).clamp(0.0, 1.0);
+            let k = (self.session.toast_left / 0.25)
+                .min(1.0)
+                .min((TOAST_S - self.session.toast_left) / 0.15 + 0.0)
+                .clamp(0.0, 1.0);
             let mut buf: StackStr<48> = StackStr::new();
             let _ = write!(
                 buf,
@@ -1038,14 +1110,20 @@ impl CarplayIsland {
         }
         if let Some(fuel) = self.fuel {
             if fuel > 0.01 {
-                p.fill(&Shape::arc(g.speed, DIAL.foot_r, DIAL.foot_w, a0, sweep * fuel, Cap::Round), fill);
+                p.fill(
+                    &Shape::arc(g.speed, DIAL.foot_r, DIAL.foot_w, a0, sweep * fuel, Cap::Round),
+                    fill,
+                );
             }
         }
         if let Some(t) = self.tyres {
             let hottest = t.iter().copied().max().unwrap_or(0) as f32;
             let f = ((hottest - TYRE_SCALE_C.0) / (TYRE_SCALE_C.1 - TYRE_SCALE_C.0)).clamp(0.0, 1.0);
             let ink = if hottest >= TYRE_HOT_C { roles.caution } else { fill };
-            p.fill(&Shape::circle(Vec2::polar(g.rev, DIAL.foot_r, a0 + sweep * f), 6.0), ink);
+            p.fill(
+                &Shape::circle(Vec2::polar(g.rev, DIAL.foot_r, a0 + sweep * f), 6.0),
+                ink,
+            );
         }
     }
 }
@@ -1090,8 +1168,14 @@ mod tests {
         let span = Geom::seat_x(SEATS - 1) - Geom::seat_x(0);
         assert!((span - 696.0).abs() < 0.01, "span {span}");
         assert!((Geom::seat_offset(1) - 38.667).abs() < 0.01);
-        assert!(Geom::seat_offset(5) + LAMP.x * 0.5 <= ISLAND_FULL, "the last lamp fits the full island");
-        assert!(Geom::seat_offset(1) + LAMP.x * 0.5 <= ISLAND_REST, "the centre lamps fit the rest pill");
+        assert!(
+            Geom::seat_offset(5) + LAMP.x * 0.5 <= ISLAND_FULL,
+            "the last lamp fits the full island"
+        );
+        assert!(
+            Geom::seat_offset(1) + LAMP.x * 0.5 <= ISLAND_REST,
+            "the centre lamps fit the rest pill"
+        );
     }
 
     #[test]
@@ -1111,10 +1195,19 @@ mod tests {
         assert_eq!(s, Stage::Shift, "held inside the release band");
         s = next_stage(s, &sig(8270.0), stage1);
         assert!(matches!(s, Stage::Build(_)), "released below the band: {s:?}");
-        let lim = Signals { on_limiter: true, ..sig(8650.0) };
+        let lim = Signals {
+            on_limiter: true,
+            ..sig(8650.0)
+        };
         assert_eq!(next_stage(s, &lim, stage1), Stage::Limiter);
-        let top = Signals { no_shift_cue: true, ..sig(8500.0) };
-        assert!(!next_stage(Stage::Rest, &top, stage1).over_shift(), "no shift cue in top gear (RL17)");
+        let top = Signals {
+            no_shift_cue: true,
+            ..sig(8500.0)
+        };
+        assert!(
+            !next_stage(Stage::Rest, &top, stage1).over_shift(),
+            "no shift cue in top gear (RL17)"
+        );
     }
 
     #[test]
