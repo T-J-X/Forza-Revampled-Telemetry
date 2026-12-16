@@ -7,7 +7,7 @@
 //!
 //! | Zone | What | Board px | Rank |
 //! |---|---|---|---|
-//! | Plate | the Blender binnacle: fluted crescent, two dials, screen recess, plaque | 0, 0, 1440 × 560 | 5 |
+//! | Plate | the Blender binnacle (plate v6): fluted crescent with the LIFTER lobe, two dials (satin-black chapter ring, polished silver dome centre), screen recess, plaque | 0, 0, 1440 × 560 | 5 |
 //! | Tach | rev counter, left; chapter ring carries the rev indication | centre (261, 337), D 340 | 2 |
 //! | Speedometer | right; its needle is the one speed readout (v2 item 1) | centre (1179, 337), D 340 | 3 |
 //! | Screen | black, sparse readouts in two columns | 499, 31, 442 × 401 | 4 |

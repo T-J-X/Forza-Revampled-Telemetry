@@ -73,7 +73,7 @@ Design Council hat **3B** (the phase 7 `AGENTS.md` maps Classic Analog to 3B). R
 | Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `power`, `boost`, `tyre_temp`, `fuel`, `race_progress` |
 | Goldens | `tests/golden/images/PaganiHorologerie_01_idle.png` to `_04_drift_braking.png`; copies in `D:\FH6\dashes\pagani_horologerie\renders\goldens-main\` | 4 files on the R1-fix build (2026-12-16, plate v5.1, sprites v5.2, board v3.4); the D: copies are `main`'s scaffold goldens |
 | Renders, product page | `mockups/PaganiHorologerie/` (not in git); `D:\FH6\dashes\pagani_horologerie\renders\` | dash renders on the R1-fix build; dated plate renders on D: |
-| Boards | `D:\FH6\dashes\pagani_horologerie\boards\` | v1, v2, v3, v3.1 to v3.4 and their review folders |
+| Boards | `D:\FH6\dashes\pagani_horologerie\boards\` | v1, v2, v3, v3.1 to v3.5 and their review folders |
 | Handover shots | `docs/handover-shots/cluster-pagani_horologerie-*.png` | before-after, states, board-vs-render, rev-stages-squint (2026-12-16) |
 
 ## Organisation and gates (2026-12-09)

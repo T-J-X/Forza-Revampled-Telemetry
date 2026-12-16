@@ -12,6 +12,22 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
 - Code: first build on plate v4.2 (2026-12-15, `ae62889a`, R1-ready): the scaffold is replaced. Models with unit tests: `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4 on WSL lavapipe, checked twice, byte-identical. Open: RL13 height (lip and ring strobe taller than 42 px, asked Lead · Design), plate v4.3 drop-in.
 
+## 2026-12-16 (gate round 2 NO at 1023ebf6, and Lead · Design's R3 ruling; GO from orch-hypercar 08:20)
+
+- Gate report: `D:\FH6\dashes\pagani_horologerie\review\r1_regate_1023ebf6\GATE-R1-R12-round2.md`; ruling: `D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\LEAD-DESIGN-R3-RULING.md`.
+- (1) blend(): the rest key covers once with full alpha and the swing keys add colour only, so the hub and bridge stay opaque in every key. Done: yes (code); renders pending.
+- (2) Needle freeze after the upshift: the spring is re-seated when it leaves the span between the shown value and the data. Done: yes (unit test `after_the_upshift_drop_the_needle_follows_the_climb_on_the_next_frame`).
+- (3) Needles fade before the figures; print brighter than the needle: a lit cream-white core on each needle (board v3.5). Done: yes (code); the blur-gate measurement is pending the renders.
+- (4) Build-up arc in the board's cream (`Hue::Ink` = #E8DEC8). Done: yes.
+- (5) Plaque glyph boxes at 1080p: the plaque is not drawn under 6 px cap. Done: yes (code); goldens pending.
+- (6) Drum glyphs under the lip: an opaque bed under the lip band, clipped to the window. Done: yes (code).
+- (7) Parked GPU: no tool times a dimmed frame; the handover labels the proxy and marks the dimmed p50/p99 NOT ASSESSED with the gap. Done: no (pending the handover).
+- (8) Fresh blind read with build-up, shift and limiter frames: pending the renders. Done: no.
+- (9) Docs: family spec RL13 (c), geom zone table, faces, RESEARCH departures. Done: yes; HANDOVER lines pending.
+- (10) Recipe on this branch (`cdf3c1f0`'s `pagani_horologerie.rs` and the IOR line in `bpy.rs`); the thread owns it now. Done: yes.
+- R3 ruling: board v3.5 (Penpot page 07, rows y 26200 and 28600; P1 posted), then plate v6 in the recipe (satin-black spun ring, polished silver dome centre, hub radius 36, plaque at 62 px, fluted crescent with the new hero `flute` pattern, LIFTER lobe) and the lit rim and LIFTER engraving in code. Done: board yes; plate v6 render, Asset check, Lead · Design stage 4: no.
+- Then: goldens, workspace gate, HANDOVER, R1-READY for gate round 3.
+
 ## 2026-12-16 (R1 gate fixes, after NOT READY at 182a5b4d)
 
 - Gate report: `D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\GATE-R1-R12.md` (yes: R1, R12, RL13 (c)).

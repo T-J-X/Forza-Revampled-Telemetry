@@ -6,7 +6,8 @@ Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26
 
 | Item | State on 2026-12-16 |
 |---|---|
-| Board | v3 (R0 PASS, Lead · Design, `D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`), v3.1 (OIL becomes TORQUE, the mode label is removed), v3.2 (RL13 (c)), v3.3 and v3.4 (the R1 fixes; IDs in `README.md`) |
+| Board | v3 (R0 PASS, Lead · Design, `D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`), v3.1 (OIL becomes TORQUE, the mode label is removed), v3.2 (RL13 (c)), v3.3 and v3.4 (the R1 fixes; IDs in `README.md`), v3.5 (Lead · Design R3 and gate round 2) |
+| Board order | Stated plainly (gate round 2, R8): board v3.4 was drawn **after** the R1 code. Its file times show the code's renders first; the board recorded what the code already did, so the R1 round did not follow "board first". Board v3.5 was drawn and posted (P1, 08:08 UTC) before any of this round's code or plate v6. |
 | Plate | v3 BACK; v4.2 (`7a9593c0`) PASS at Tools · Asset check (Check 2) and Lead · Design's stage-4 look (`plates_v42_stage4_review_orch-reviewers\FINDINGS.md`); v4.3 BACK (Check 3: the disc's grooves crossed the porthole with a hard chord); **v5.1** (`b17d3a80`) PASS at Tools · Asset check (Check 4, 2026-12-16: the porthole bored through the face and cone, a flat dark floor at face level, a polished ring with a key-side shadow; plate static 0.061, max 0.197), in at `d63b679b`. The floor is a flat dark fill: its bead grain is under one 8-bit code, so no bead-blast texture is claimed |
 | Sprites | v5.2 (`cdf3c1f0`) PASS at Tools · Asset check (Check 5): the hub as its own sprite, a blade-only needle, the ring-lit crown wheel |
 | Code | first build on plate v4.2 (`67fa1333`, `4a0bd4fb`); RL13 option (c) (`fdf982dd`); plate v5.1 and the sweep fix (`d63b679b`); the R1 fixes (`68e9eb50` and this head) |
@@ -58,7 +59,7 @@ h2_limiter_held    0.257 ms GPU   18 draws   185 instances
 sequence: 60 frames, GPU p50 0.255 ms, p99 0.258 ms
 ```
 
-Goldens on plate v5.1 (2026-12-16): the same three steps (Write, Check, Check, each `1 passed`, then `sha256sum -c` OK for all four PNGs). Goldens on plate v4.2: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, then `Check` twice (1 passed each, no `.actual.png`), then a second write whose SHA-256 matched the first for all four PNGs. `cargo test -p fh6-clusters` (Windows): every suite passed, dash_gates 10/10.
+Goldens on plate v5.1 (2026-12-16): written twice on WSL lavapipe with the same SHA-256 for all four PNGs (`sha256sum -c` OK), then `Check` twice (`1 passed` each, no `.actual.png`). Goldens on plate v4.2: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, then `Check` twice (1 passed each, no `.actual.png`), then a second write whose SHA-256 matched the first for all four PNGs. `cargo test -p fh6-clusters` (Windows): every suite passed, dash_gates 10/10.
 
 Workspace gate on plate v5.1 (2026-12-16, head after `d63b679b` with the new goldens): `cargo check --workspace --all-targets` rc 0; `cargo test --workspace` rc 0, no failure (fh6-clusters lib 461 passed); `cargo clippy --workspace --all-targets -- -D warnings` rc 0; `cargo fmt --all -- --check` rc 0; `cargo test -p fh6-clusters --test dash_gates` 10 passed.
 
@@ -146,7 +147,7 @@ Honest note: while checking the code against board v3.3 I had already seen `02_m
   4. ×1000 and mph plaques small and crossed by the tach needle. **Not fixed, by design**: the units are engraved labels, not readouts (13 px at 0.7, board v3.3), and the needle turns over the cone as on the real dial.
   5. Cluster small in the frame, the figures and numerals hard to read in one look. **Fixed in part**: the numerals and labels now pass the 4.5:1 blur gate (below); the cluster's size is the catalog's cockpit envelope.
   6. No digital speed. **Not fixed, by design**: the one-speed ruling of the v2 review (the needle is the one speed readout).
-  7. The drum's clipped neighbours read as stray marks ("2" as "<", "R" as "K"). **Fixed** (board v3.4, then code): whole glyphs at a 102 px pitch, the cylinder fading over the outer 8% (`review/drum_v34.png`).
+  7. The drum's clipped neighbours read as stray marks ("2" as "<", "R" as "K"). **Fixed** (code, recorded in board v3.4 afterwards; see "Board order" in `## State`): whole glyphs at a 102 px pitch, the cylinder fading over the outer 8% (`review/drum_v34.png`).
   8. The red arc thin and late; nothing lit at 7,300 rpm. **Not fixed**: the build-up starts at the tokens' stage2 × the shift rpm (RL spec, R1 gate RL lines yes); 7,100 rpm on the 8,700 rpm review car is below it.
   9. The limiter mark is a small red tick past 9. **Not fixed, by design**: the red zone runs from the live shift rpm (RL15); on the review car it is short.
   10. LAT G 0.12 g at idle in the sequence and 0.00 in the idle state. **Explained by data**: the review sequence holds lateral G at 0.12 g.
@@ -231,7 +232,7 @@ At the R1 fixes (2026-12-16), on the build with plate v5.1, sprites v5.2 and boa
 - The preview harness fixes power at 310 kW × throttle × rpm / limiter, so no render can show a four-digit torque; board v3.3 07 and the unit tests stand in (a shared-tool gap).
 - Open with Lead · Design: the plate's recreation gaps (clous faces, plain crescent, lit rim), behind V13, V17 and closing line 27. No ComfyUI asset (line 32).
 - Fixed 2026-12-16: the sweep used to start on the first racing frame, and its 650 ms outlasted the review warm-up (30 frames), so every still and the v4.2 goldens showed the needles part-way back from full scale (01_idle at 3,100 rpm and 75 mph) and both crown wheels as the soft "too fast" disc. Now it waits for the rising edge (`a_dash_built_mid_race_never_sweeps`).
-- Fixed 2026-12-16: the drum's neighbours were cut by the window and read as stray marks ("<", "K"); they now sit whole at a 102 px pitch and fade with the cylinder (board v3.4).
+- Fixed 2026-12-16: the drum's neighbours were cut by the window and read as stray marks ("<", "K"); they now sit whole at a 102 px pitch and fade with the cylinder (code first, then recorded in board v3.4).
 - Flash audit, RL13 option (c) (Lead · Design 2026-12-15 16:23; board v3.2 on Penpot page 07, files in `D:\FH6\dashes\pagani_horologerie\boards\v3.2\`): on the limiter the ring sector and the drum lip hold steady red; only the tip at the sector's limiter end strobes (11° of dial, a 31 px chord, white-hot `#FFE8EC` lit, red-dark `#3A1612` off, behind a black seam). Board on/off diff: changed box 23 × 33 px, 0 red px. Dash sequence (`visual-review flash mockups/PaganiHorologerie/sequence --frames 30-41`): tallest flashing part 21 px (≤ 42: yes), worst 10° field 407 of 21,526 px² (yes), red flash 1 px at 30 Hz where the needle crosses the red zone as it bounces on the cut (not the tip). Before (c), the lip and ring strobed red over 174 × 185 px (a no).
 
 ## Closing review
@@ -283,13 +284,13 @@ Answered at the R1 fixes (2026-12-16) on this head, line by line against `CLUSTE
 36. yes: `mockups/PaganiHorologerie/index.html`, written by `preview-export`.
 37. yes: 60 s with `mock-udp` streaming, no error; 5730 frames; receive-to-present and CPU rows are in Verification output; `motion`: 0 stalls, 0 spikes.
 38. yes: findings and yes/no only; no scores.
-39. yes: V1 to V26 under `## Visual review`, with V5, V13 and V17 reported as noes.
+39. no, reported (V17 pending): V1 to V26 are answered under `## Visual review`; V5, V13 and V17 are noes, and V17 waits for plate v6 and its Lead · Design stage-4 look (gate round 2).
 40. Pending: orch-hypercar runs the six-lead panel after R1.
 
 **E. Visual quality bar and reuse**
 41. yes: RESEARCH.md's reuse gate (KPR) names each kit and `common/` part with its reason for use or not; every master was checked at 1:1 by Tools · Asset check.
 42. yes, with the reported noes: reference against render in both orders (`D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\r3_r9_parity\`), before and after (`review/before_after_goldens.png`), the envelope bounds (`stretch`), a four-digit torque that fits (board v3.3 07, `const` assert on `ROW_ROOM` and `a_row_too_wide_for_its_column_shrinks_and_one_that_fits_does_not`), and the square emblem (`review/emblem_square_vs_wide.png`). The materials item is the crescent and the dark faces (line 27).
-43. yes: linear luminance (`static` p95 0.090; the over-cap areas named under V11), true-black floor (`stretch`), no glass (NOT ASSESSED), the fuel row hidden at 0.995 or more (`fuel_hides_when_full_or_not_sent_and_warns_when_low`), parked GPU 0.158 ms (01_idle) and CPU 0.739 ms p50 (parked bench). The hood daylight check is NOT ASSESSED: cockpit only.
+43. yes: linear luminance (`static` p95 0.090; the over-cap areas named under V11), true-black floor (`stretch`), no glass (NOT ASSESSED), the fuel row hidden at 0.995 or more (`fuel_hides_when_full_or_not_sent_and_warns_when_low`), parked GPU: NOT ASSESSED as a dimmed p50/p99. No tool times the dash under the idle dim: `preview-export` times one frame per state with no dim, and `bench-render` has no parked or dimmed scenario (a shared-tool request). The proxy is 01_idle's single-frame GPU time, 0.158 ms (gate round 2, OOP9); the parked CPU is 0.739 ms p50 (live bench, `parked`). The hood daylight check is NOT ASSESSED: cockpit only.
 44. yes, except the cadence: blur gate yes; transitions land on the data's frame (RL9); flash yes (tallest 21 px, worst field 656 of 21,526 px²); `cvd` yes (RL19); limiters 4,500 to 24,000 rpm in `scale.rs`; gear 10 rolls on the drum (`drum.rs` tests); goldens only on WSL lavapipe, no `*.actual.png` staged; the cockpit-to-hood switch is NOT ASSESSED (cockpit only). **No, reported**: the 20 to 30 minute progress cadence was not kept through the long GPU runs.
 45. yes: plate v5.1 (`b17d3a80`, Asset check PASS Check 4) and sprites v5.2 (`cdf3c1f0`, PASS Check 5).
 

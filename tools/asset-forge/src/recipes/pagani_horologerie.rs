@@ -5,9 +5,11 @@
 //!
 //! - **Binnacle plate (Blender, Cycles, the hero library):** the cockpit view's static hardware at
 //!   1:1 over the whole envelope: the crescent binnacle that wraps both dials and rises in a brow
-//!   over the screen, in dark satin bead-blasted aluminium (plate v4: no flutes), and its polished edge; the screen's black recess; the two shoulder slots; the oval logo plaque; the LIFTER button; and the two
-//!   dials: a ribbed collar, a polished rim, a clous-de-Paris face, a turned cone, the engraved
-//!   oval plaque and the 6 o'clock porthole's ring and well. Rendered at the rest key and the two
+//!   over the screen, in dark aluminium with fine diagonal flutes (plate v6, Lead · Design R3: ref_01's
+//!   fluting, 3.54 px, lattice-locked), and its polished edge; the screen's black recess; the two
+//!   shoulder slots; the oval logo plaque; the LIFTER button on a lobe of the binnacle; and the two
+//!   dials: a ribbed collar, a polished rim, a satin-black spun chapter ring, a polished domed
+//!   silver centre, the engraved oval plaque and the 6 o'clock porthole's ring and well. Rendered at the rest key and the two
 //!   G-swing keys; the cluster blends them with lateral G.
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the needle with its hub,
 //!   the porthole's 30-tooth crown wheel, and the porthole bridge with its blued screws and
@@ -26,9 +28,19 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{self, BezelSpec, Mesh, Outline, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use crate::img;
 use std::fmt::Write as _;
+
+/// The crescent's flute pitch: one period on every 5 px of x + y (plate v6).
+const FLUTE_PITCH: f32 = 5.0 / core::f32::consts::SQRT_2;
+/// The LIFTER button's lobe (plate v6, R3 item 4): the binnacle's outline grows round a circle of
+/// this radius at the button, with a fillet, so the button sits on the binnacle and not on black.
+const LIFTER_LOBE_R: f32 = 42.0;
+const LIFTER_FILLET: f32 = 14.0;
+/// The engraved plaque's height above the pivot (plate v6: 62 px, clear of the 0.17 hub).
+const PLAQUE_RISE: f32 = 62.0;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/pagani_horologerie";
@@ -165,9 +177,9 @@ fn binnacle(pad: f32) -> Outline {
         line.push([(RX - R * 0.6) + (LX + R * 0.6 - (RX - R * 0.6)) * t, BOT]);
     }
     p.extend(line);
-    cubic(&mut p, [LX + R * 0.6, BOT], [LX, BOT + 10.0], [XL, BOT], [XL, DY], 30);
+    cubic(&mut p, [LX + R * 0.6, BOT], [LX, BOT + 10.0], [XL, BOT], [XL, DY], 120);
     p.pop();
-    let o = outline(p);
+    let o = outline(lifter_lobe(p));
     if pad == 0.0 {
         return o;
     }
@@ -183,6 +195,41 @@ fn binnacle(pad: f32) -> Outline {
         })
         .collect();
     outline(pts)
+}
+
+/// The LIFTER button's centre (below the left dial).
+fn lifter_at() -> [f32; 2] {
+    polar(g::LX, g::DY, g::R + 50.0, -140.0)
+}
+
+/// The lobe's centre: a little out and down from the button, so the rim runs round it evenly.
+fn lobe_at() -> [f32; 2] {
+    let b = lifter_at();
+    [b[0] - 6.0, b[1] + 4.0]
+}
+
+/// Grows the outline round the LIFTER lobe (plate v6, Lead · Design R3 item 4): a point closer to
+/// the lobe's centre than its radius moves out to a smooth maximum of its distance and the radius
+/// (a fillet of [`LIFTER_FILLET`]), faded out by three fillets away, so the outline wraps the lobe
+/// and blends back into the crescent with no kink.
+fn lifter_lobe(points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
+    let c = lobe_at();
+    let (r, k) = (LIFTER_LOBE_R, LIFTER_FILLET);
+    points
+        .into_iter()
+        .map(|q| {
+            let (dx, dy) = (q[0] - c[0], q[1] - c[1]);
+            let d = (dx * dx + dy * dy).sqrt();
+            if d < 1e-3 || d > r + 3.0 * k {
+                return q;
+            }
+            let smax = (d + r + ((d - r) * (d - r) + k * k).sqrt()) * 0.5;
+            let t = ((r + 3.0 * k - d) / k).clamp(0.0, 1.0);
+            let fade = t * t * (3.0 - 2.0 * t);
+            let to = d + (smax - d).max(0.0) * fade;
+            [c[0] + dx / d * to, c[1] + dy / d * to]
+        })
+        .collect()
 }
 
 /// A toothed rim (teeth from `r_root` to `r_tip` on an annulus from `r_in`), `thick` px tall,
@@ -232,12 +279,17 @@ fn toothed_rim(r_in: f32, r_root: f32, r_tip: f32, teeth: usize, thick: f32) -> 
 
 /// The materials.
 mod m {
-    use super::{mat, Mat};
+    use super::{mat, Mat, FLUTE_PITCH};
 
-    /// The binnacle's body: dark satin, bead-blasted aluminium with no regular grooves
-    /// (asset check 1, A4/A11: ref_01 has no flutes on the crescent).
+    /// The binnacle's body (plate v6, Lead · Design R3 item 2): dark aluminium with fine diagonal
+    /// flutes as on ref_01, 5 / sqrt(2) px apart (locked to the pixel lattice, no beat), shallow,
+    /// with an anisotropic highlight along them that moves with the key.
     pub fn body() -> Mat {
-        mat::anodised([0.022, 0.023, 0.025]).rough(0.48).named("binnacle_satin")
+        mat::guilloche([0.030, 0.031, 0.034], "flute", FLUTE_PITCH)
+            .rough(0.40)
+            .set("depth", 0.45)
+            .set("aniso", 0.8)
+            .named("binnacle_fluted")
     }
     /// Polished steel (edges, rims, chrome).
     pub fn chrome() -> Mat {
@@ -256,19 +308,17 @@ mod m {
     pub fn wall() -> Mat {
         mat::matte([0.010, 0.010, 0.011]).named("wall")
     }
-    /// The dial face: clous de Paris on near-black at 16 px. The face is turned 45 degrees, so
-    /// the two groove sets run square to the screen and both catch the diagonal key: every
-    /// pyramid shows a lit and a shaded pair of facets (asset check 1, A11). Satin, not polished
-    /// (v4.3): at roughness 0.2 the k2 key mirrored off the left face's upward facets and the grid
-    /// read as white sawtooth rows (Lead · Design stage 4).
+    /// The chapter ring (plate v6, Lead · Design R3 item 1): satin black, spun, so the key draws
+    /// a soft radial streak across it (no clous: the Utopia's ring is plain).
     pub fn face() -> Mat {
-        mat::guilloche([0.014, 0.014, 0.015], "clous", 16.0)
-            .rough(0.46)
-            .named("dial_clous")
+        mat::spun([0.013, 0.0133, 0.0142]).rough(0.42).named("dial_satin_black")
     }
-    /// The turned cone.
+    /// The centre (plate v6, R3 item 1): polished silver, domed, mirroring the studio's softbox as
+    /// one crisp band. Polished, not spun: a spun grain smeared the band into blotchy arcs. The
+    /// silver's reflectance is held at 0.3 so the body sits near 0.1 and only the band reaches the
+    /// 0.195 static cap (at 0.62 the whole dome reflected 0.36 and the cap flattened it to one grey).
     pub fn cone() -> Mat {
-        mat::spun([0.05, 0.052, 0.056]).rough(0.3).named("cone_spun")
+        mat::polished([0.30, 0.305, 0.315]).rough(0.10).named("centre_silver")
     }
     /// The movement's steel.
     pub fn train() -> Mat {
@@ -321,27 +371,42 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
             m::chrome(),
         ],
     ));
-    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()).rotated(45.0));
-    // Cone: turned, rising 9 px to the hub.
+    // The porthole at 6 o'clock (v4.7, pre-check of v4.6): a bore through the face and the cone,
+    // so its floor sits under the turned cone and nothing of the dial runs on inside it.
+    let [dy, pr] = g::PORT;
+    // The satin-black chapter ring (spun, so it is not turned: its grain is round the pivot).
+    sc.add(Part::mesh(
+        &format!("{tag}_face"),
+        [cx, cy],
+        z,
+        bored(&|_| 0.0, r, [0.0, dy], pr + 4.0, None, 1536, 2),
+        vec![m::face(), m::face()],
+    ));
+    // The centre: a polished silver dome rising 16 px to the hub, with the porthole's bore and its
+    // turned wall.
     let cone = Profile::new()
-        .sharp(0.0, 9.0, 0)
-        .round(0.33 * g::D * 0.4, 7.0, 0, 6.0)
+        .sharp(0.0, 16.0, 0)
+        .round(0.33 * g::D * 0.5, 12.5, 0, 24.0)
+        .round(0.33 * g::D * 0.86, 5.0, 0, 10.0)
         .sharp(0.33 * g::D, 0.8, 0)
         .sharp(0.33 * g::D, 0.0, 0)
         .build();
-    sc.add(Part::lathe(
+    let height = |q: f32| profile_z(&cone, q);
+    sc.add(Part::mesh(
         &format!("{tag}_cone"),
         [cx, cy],
         z + 0.2,
-        cone,
-        vec![m::cone()],
+        bored(&height, 0.33 * g::D, [0.0, dy], pr + 5.0, Some(-0.2), 2048, 28),
+        vec![m::cone(), m::cone()],
     ));
-    // The engraved oval plaque above the hub.
-    let (py, rx, ry) = (cy - r * 0.25, r * 0.2, r * 0.06);
+    // The engraved oval plaque above the hub, standing on the dome: its base is the dome's height
+    // at the plaque's inner edge (the dome falls away outward, so the outer edge stands proud).
+    let (py, rx, ry) = (cy - PLAQUE_RISE, r * 0.2, r * 0.06);
+    let pz = z + 0.2 + profile_z(&cone, PLAQUE_RISE - ry - 1.5) - 0.3;
     sc.add(Part::extrude(
         &format!("{tag}_plaque_rim"),
         ellipse(cx, py, rx + 1.5, ry + 1.5, 48),
-        z + 6.5,
+        pz,
         1.4,
         0.6,
         m::chrome(),
@@ -349,32 +414,149 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
     sc.add(Part::extrude(
         &format!("{tag}_plaque"),
         ellipse(cx, py, rx, ry, 48),
-        z + 7.9,
+        pz + 1.4,
         0.3,
         0.0,
         mat::spun([0.04, 0.042, 0.046]).named("plaque"),
     ));
-    // The porthole at 6 o'clock: a recessed sub-register (v4.3, stage-4 "hoop" question): a dark
-    // frosted floor the crown wheel turns on, under a polished ring tall enough to throw an inner
-    // shadow onto it, so it reads as a well in the face rather than a loose hoop.
-    let [dy, pr] = g::PORT;
+    // In the bore: a polished ring set into the face (3.6 px proud, under two thirds of the dial rim, its
+    // outer side chamfered down so it throws no ring of shadow on the chapter ring), a dark turned wall
+    // inside it, and a bead-blast near-black floor at face level (about 0.005), darker than the centre and the ring.
+    // From above, the cone's turned wall drops into the bore on the hub side and the ring's wall
+    // shades the floor on the key side: a well, not a cap (v4.6 stood 6.6 px over the face).
     let at = [cx, cy + dy];
     sc.add(Part::face(
         &format!("{tag}_port_well"),
         at,
-        z + 0.3,
+        z + 0.05,
         pr + 2.0,
-        mat::spun([0.026, 0.027, 0.03]).rough(0.55).named("port_floor"),
+        Mat::new("metal", "port_floor")
+            .color([0.006, 0.0062, 0.0068])
+            .rough(0.6)
+            .set("finish", "bead")
+            .set("grain", 1.0)
+            .named("port_floor_frosted"),
     ));
-    sc.add(Part::ring(
+    let ring = Profile::new()
+        .sharp(pr + 1.0, -0.6, 0)
+        .round(pr + 1.0, 3.6, 1, 0.7)
+        .round(pr + 2.6, 3.6, 1, 0.8)
+        .sharp(pr + 6.5, 0.0, 1)
+        .sharp(pr + 6.5, -0.6, 1)
+        .build();
+    sc.add(Part::lathe(
         &format!("{tag}_port_ring"),
         at,
-        z + 0.3,
-        pr + 1.0,
-        pr + 5.0,
-        6.0,
-        m::chrome(),
+        z,
+        ring,
+        vec![
+            // A vertical inner wall that throws the key-side shadow onto the floor. Plates v4.9
+            // (a 1.8 px flare) and v5.0 (a 4 px matte chamfer) tried to show the wall from
+            // above: the flare stayed invisible and lost the shadow, and the chamfer read as
+            // one wide flat bright ring at 1:1.
+            mat::spun([0.012, 0.0125, 0.014]).rough(0.45).named("port_wall"),
+            m::chrome(),
+        ],
     ));
+}
+
+/// `p` turned `deg` degrees counter-clockwise on screen round the origin: where a point has to sit
+/// on a part turned `deg` clockwise ([`Part::rotated`]) to land at `p`.
+#[cfg(test)]
+fn unturned(p: [f32; 2], deg: f32) -> [f32; 2] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [p[0] * c + p[1] * s, -p[0] * s + p[1] * c]
+}
+
+/// The height of a built lathe profile at radius `r` (its outward walk; walls are skipped).
+fn profile_z(p: &Profile, r: f32) -> f32 {
+    for w in p.points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b.r > a.r && r >= a.r && r <= b.r {
+            return a.z + (r - a.r) / (b.r - a.r) * (b.z - a.z);
+        }
+    }
+    p.points.last().map_or(0.0, |q| q.z)
+}
+
+/// A turned surface round the origin, `height(r)` px high out to `r_out`, with a round hole of
+/// radius `hr` at `hole` (local px) bored through it. Built ray by ray from the axis (`rays`
+/// rays, `steps` points along each run): a ray through the hole stops at the hole's near edge and
+/// starts again at its far edge, so both circles are exact. `wall_to` adds the bore's wall from
+/// the near edge down to that height. Every polygon is slot 1, which Blender turns to face up.
+fn bored(
+    height: &dyn Fn(f32) -> f32,
+    r_out: f32,
+    hole: [f32; 2],
+    hr: f32,
+    wall_to: Option<f32>,
+    rays: usize,
+    steps: usize,
+) -> Mesh {
+    let d = hole[0].hypot(hole[1]);
+    let ah = hole[1].atan2(hole[0]);
+    let tangent = (d * d - hr * hr).max(0.0).sqrt();
+    let block = 2 * steps + 2;
+    let mut verts = vec![[0.0, 0.0, height(0.0)]];
+    let mut ends = Vec::with_capacity(rays);
+    for k in 0..rays {
+        let phi = std::f32::consts::TAU * k as f32 / rays as f32;
+        let (s, c) = phi.sin_cos();
+        let (q, p) = (phi - ah).sin_cos();
+        let (q, p) = (d * q, d * p);
+        let hit = p > 0.0 && q.abs() < hr;
+        let (r1, r2) = if hit {
+            let w = (hr * hr - q * q).sqrt();
+            (p - w, p + w)
+        } else {
+            (tangent, tangent)
+        };
+        let (a_end, b0) = (r1.min(r_out), r2.min(r_out));
+        for i in 1..=steps {
+            let r = a_end * i as f32 / steps as f32;
+            verts.push([r * c, r * s, height(r)]);
+        }
+        // A ray whose far run is empty (the hole reaches past `r_out`) parks that run on the near
+        // edge, unused, so no vertex sits in the hole.
+        let far = b0 < r_out - 1e-4;
+        for i in 0..=steps {
+            let r = if far {
+                b0 + (r_out - b0) * i as f32 / steps as f32
+            } else {
+                a_end
+            };
+            verts.push([r * c, r * s, height(r)]);
+        }
+        verts.push([a_end * c, a_end * s, wall_to.unwrap_or(0.0)]);
+        ends.push((hit && a_end < r_out, far));
+    }
+    let at = |k: usize, j: usize| (1 + k * block + j) as u32;
+    let mut faces = Vec::new();
+    for k in 0..rays {
+        let k1 = (k + 1) % rays;
+        faces.push(vec![0, at(k, 0), at(k1, 0)]);
+        for i in 0..steps - 1 {
+            faces.push(vec![at(k, i), at(k, i + 1), at(k1, i + 1), at(k1, i)]);
+        }
+        // The far run joins its neighbour only where both have one: where the hole crosses `r_out`
+        // that leaves a wedge under one ray's spacing, over the face.
+        if ends[k].1 && ends[k1].1 {
+            for i in steps..2 * steps {
+                faces.push(vec![at(k, i), at(k, i + 1), at(k1, i + 1), at(k1, i)]);
+            }
+        }
+        if wall_to.is_some() && ends[k].0 && ends[k1].0 {
+            let (e, w) = (steps - 1, 2 * steps + 1);
+            faces.push(vec![at(k, e), at(k, w), at(k1, w), at(k1, e)]);
+        }
+    }
+    let mats = vec![1; faces.len()];
+    Mesh {
+        verts,
+        faces,
+        mats,
+        smooth: true,
+    }
 }
 
 /// The cockpit binnacle plate.
@@ -462,8 +644,8 @@ fn plate_scene() -> Scene {
         0.0,
         mat::spun([0.06, 0.062, 0.066]).named("logo_plaque"),
     ));
-    // The LIFTER button below the left dial.
-    let b = polar(LX, DY, R + 50.0, -140.0);
+    // The LIFTER button below the left dial, on the binnacle's lobe (plate v6).
+    let b = lifter_at();
     sc.add(Part::face(
         "lifter_well",
         b,
@@ -486,12 +668,42 @@ fn plate_scene() -> Scene {
     sc
 }
 
+/// The hub dome's radius (plate v6, R3 item 1): 0.17 of the dial's 420 px outer ring across, as
+/// on the car (it was 0.085 D, about 0.12 of the ring at 1:1).
+const HUB_R: f32 = 36.0;
+
 /// One sprite: a square ortho frame of `size` px round the pivot at the origin.
 struct Sprite {
     file: &'static str,
     size: f32,
     what: &'static str,
     parts: Vec<Part>,
+    /// Lit evenly from all round (`ring_rig`), for a sprite the cluster turns whole: a keyed
+    /// highlight would turn with it.
+    ring_lit: bool,
+}
+
+/// Twelve equal soft lights all round at 50 degrees up, a dim sky and no key: a part lit with
+/// no direction, so the cluster can turn its sprite without its highlight turning too (the
+/// crown wheel, R1 gate OOP3). The swing keys turn the ring by 25 degrees, which leaves it the
+/// same to within its 30-degree pitch.
+fn ring_rig(span: f32) -> Rig {
+    const NAMES: [&str; 12] = [
+        "ring00", "ring01", "ring02", "ring03", "ring04", "ring05", "ring06", "ring07", "ring08", "ring09", "ring10",
+        "ring11",
+    ];
+    let s = span.max(100.0);
+    Rig {
+        lights: NAMES
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| Light::soft(n, 30.0 * k as f32, 50.0, s * 2.2, s * 0.5, 0.22))
+            .collect(),
+        hdri: 0.08,
+        hdri_rot: 0.0,
+        target: [0.0, 0.0, 0.0],
+        exposure: 0.0,
+    }
 }
 
 /// The sprites the cluster turns at run time.
@@ -504,28 +716,30 @@ fn chaton_gold() -> Mat {
 fn sprites() -> Vec<Sprite> {
     let (r, d) = (g::R, g::D);
     let pr = g::PORT[1];
-    let needle = vec![
-        Part::mesh(
-            "needle",
-            [0.0, 0.0],
-            2.0,
-            geom::blade(-0.04 * d, 0.92 * r, 0.06 * d * 0.2, 0.06, 1.4, 0.0),
-            vec![
-                mat::brushed([0.70, 0.78, 0.92]).rough(0.30).named("needle_ice"),
-                mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
-                m::wall(),
-            ],
-        ),
-        Part::dome(
-            "hub",
-            [0.0, 0.0],
-            3.0,
-            0.085 * d,
-            7.0,
-            2.0,
-            [mat::polished(metal::GUNMETAL).named("hub_cap"), m::chrome()],
-        ),
-    ];
+    let needle = vec![Part::mesh(
+        "needle",
+        [0.0, 0.0],
+        2.0,
+        geom::blade(-0.04 * d, 0.92 * r, 0.06 * d * 0.2, 0.06, 1.4, 0.0),
+        vec![
+            // A lit icy blade: brighter and rougher than v4.2's (peak 150-160 sRGB, with
+            // flat white plateaus in k1), rolled off under 0.75 in `keep`.
+            mat::brushed([0.82, 0.88, 0.98]).rough(0.42).named("needle_ice"),
+            mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
+            m::wall(),
+        ],
+    )];
+    // The hub is its own sprite, drawn unturned so its key highlight stays with the key (R1
+    // gate OOP3, V18 L4); satin, so the highlight rolls off softly (M7).
+    let hub = vec![Part::dome(
+        "hub",
+        [0.0, 0.0],
+        3.0,
+        HUB_R,
+        8.5,
+        2.2,
+        [mat::polished(metal::GUNMETAL).rough(0.26).named("hub_cap"), m::chrome()],
+    )];
     let mut wheel = vec![
         Part::mesh(
             "crown_rim",
@@ -605,21 +819,31 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "needle",
             size: 2.0 * (0.92 * r + 6.0),
-            what: "the needle (to 0.92 R, icy polished steel) and its hub",
+            what: "the needle blade and counterweight (to 0.92 R, lit icy brushed steel), turned by the cluster",
             parts: needle,
+            ring_lit: false,
+        },
+        Sprite {
+            file: "hub",
+            size: 2.0 * (HUB_R + 4.0),
+            what: "the needle hub (satin gunmetal dome, chrome rim, 0.17 of the dial's outer ring: plate v6), drawn unturned over the needle",
+            parts: hub,
+            ring_lit: false,
         },
         Sprite {
             file: "crown_wheel",
             size: 2.0 * (pr + 4.0),
-            what: "the porthole's 30-tooth crown wheel with five spokes",
+            what: "the porthole's 30-tooth crown wheel with five spokes, lit evenly all round so it can turn",
             parts: wheel,
+            ring_lit: true,
         },
         Sprite {
             file: "port_bridge",
             size: 2.0 * (pr + 4.0),
             what: "the porthole bridge: blued screws and a sapphire jewel in a dark satin gold chaton (v4.2), drawn above the wheel",
             parts: bridge,
-        },
+            ring_lit: false,
+        }
     ]
 }
 
@@ -638,15 +862,17 @@ fn keep(
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::load(path)?.to_channels(4);
-        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15); the
+        // Static parts roll their baked highlights off from 0.1 to under 0.195 (0.2 after 8-bit rounding), so every glint's own p95 stays
+        // at or under 0.2 and the peak well under 0.35 (Lead · Design, 2026-12-15); the
         // needles are live and exempt.
-        if !file.starts_with("needle") {
-            img::cap_highlights(&mut im, 0.2, 0.34);
-        }
+        // The needle blade is live and exempt from that rule, but rolls off from 0.45 to under
+        // 0.75 so no key bakes a flat white plateau (R1 gate V18 M7).
         let cap = if file.starts_with("needle") {
-            ""
+            img::cap_highlights(&mut im, 0.45, 0.75);
+            ", blade highlights rolled off under 0.75"
         } else {
-            ", highlights soft-capped under 0.35"
+            img::cap_highlights(&mut im, 0.1, 0.195);
+            ", highlights rolled off under 0.2"
         };
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
@@ -657,7 +883,7 @@ fn keep(
             im.h,
             bytes / 1024,
             sc.name,
-            keys.get(i).copied().unwrap_or(0.0),
+            keys.get(i).copied().unwrap_or(0.0)
         ));
     }
     Ok(())
@@ -677,11 +903,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
-        &mut rows,
+        "the cockpit binnacle plate: finely fluted crescent (diagonal, 3.54 px) with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button on a filleted lobe, two dials (ribbed collar, polished rim, satin-black spun chapter ring, polished domed silver centre, plaque, and the 6 o'clock porthole: bored through the ring and centre, a flat dark floor at face level under a polished ring, where the live crown wheel turns)",
+        &mut rows
     )?;
     for sp in sprites() {
         let mut sc = Scene::new(&format!("pagani_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
+        if sp.ring_lit {
+            sc.rig = ring_rig(sp.size);
+        }
         sc.samples = SAMPLES;
         sc.passes = Passes {
             beauty: true,
@@ -699,7 +928,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n"
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -732,7 +961,78 @@ mod tests {
     fn the_scene_and_sprites_are_complete() {
         assert_eq!(plate_scene().parts.len(), 29);
         let sp = sprites();
-        assert_eq!(sp.len(), 3);
+        assert_eq!(sp.len(), 4);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
+        // Only the crown wheel, which the cluster turns whole, is lit with no direction; the
+        // hub is its own sprite, not part of the turned needle.
+        let ring: Vec<_> = sp.iter().filter(|s| s.ring_lit).map(|s| s.file).collect();
+        assert_eq!(ring, ["crown_wheel"]);
+        assert!(sp.iter().any(|s| s.file == "hub"));
+        let needle = sp.iter().find(|s| s.file == "needle").map(|s| s.parts.len());
+        assert_eq!(needle, Some(1));
+        // The ring rig: twelve equal lights, 30 degrees apart.
+        let rig = ring_rig(80.0);
+        assert_eq!(rig.lights.len(), 12);
+        assert!(rig.lights.iter().all(|l| (l.power - rig.lights[0].power).abs() < 1e-6));
+        assert!((rig.lights[1].az - rig.lights[0].az - 30.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn the_lifter_button_sits_on_the_binnacle_lobe() {
+        // Lead · Design R3 item 4: nothing of the button hangs over black. Every point of its
+        // chrome ring (31 px) plus 6 px of face lies inside the outline.
+        let o = binnacle(0.0);
+        let inside = |q: [f32; 2]| {
+            let n = o.points.len();
+            let mut c = false;
+            for i in 0..n {
+                let (a, b) = (o.points[i], o.points[(i + 1) % n]);
+                if (a[1] > q[1]) != (b[1] > q[1]) && q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+                    c = !c;
+                }
+            }
+            c
+        };
+        let b = lifter_at();
+        for k in 0..72 {
+            let a = k as f32 * 5.0;
+            assert!(
+                inside(polar(b[0], b[1], 37.0, a)),
+                "the button's edge at {a} degrees is over black"
+            );
+        }
+    }
+
+    #[test]
+    fn the_porthole_is_bored_through_the_face_and_the_cone() {
+        let [dy, pr] = g::PORT;
+        // Turned back by the face's 45 degrees, the bore lands on the porthole.
+        let b = unturned([0.0, dy], 45.0);
+        let (s, c) = 45.0_f32.to_radians().sin_cos();
+        let on_screen = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
+        assert!(on_screen[0].abs() < 1e-3 && (on_screen[1] - dy).abs() < 1e-3);
+        let r = g::R;
+        let face = bored(&|_| 0.0, r, b, pr + 4.0, None, 1536, 2);
+        let cone = bored(
+            &|q| 9.0 - q * 0.07,
+            0.33 * g::D,
+            [0.0, dy],
+            pr + 5.0,
+            Some(-0.2),
+            2048,
+            28,
+        );
+        for (m, hole, hr, r_out) in [(&face, b, pr + 4.0, r), (&cone, [0.0, dy], pr + 5.0, 0.33 * g::D)] {
+            // Nothing of the surface sits inside the bore or past its rim, and the bore's edge is round.
+            let dist = |v: &[f32; 3]| (v[0] - hole[0]).hypot(v[1] - hole[1]);
+            assert!(m.verts.iter().all(|v| dist(v) > hr - 0.01));
+            assert!(m.verts.iter().all(|v| v[0].hypot(v[1]) < r_out + 0.01));
+            assert!(m.verts.iter().filter(|v| (dist(v) - hr).abs() < 0.01).count() > 100);
+            assert_eq!(m.faces.len(), m.mats.len());
+            let n = m.verts.len() as u32;
+            assert!(m.faces.iter().flatten().all(|&i| i < n));
+        }
+        // The cone's bore has its wall down to the face.
+        assert!(cone.verts.iter().any(|v| (v[2] + 0.2).abs() < 1e-6));
     }
 }

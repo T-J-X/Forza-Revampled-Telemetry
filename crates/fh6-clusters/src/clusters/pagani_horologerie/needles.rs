@@ -18,8 +18,11 @@ pub const SWEEP_DOWN_S: f32 = 0.30;
 /// (+10° on the climb, −15° after the upshift drop, DGM4). The needle keeps the period and the
 /// feed-forward but is critically damped (ζ at least 1), and what it shows only ever moves
 /// toward the data: each frame it takes the spring's value held between where it was and the
-/// target, so a fast drop or a noisy rate never reads past the data. A departure from the
-/// family's ζ 0.75, recorded in the handover.
+/// target, so a fast drop or a noisy rate never reads past the data. When the spring leaves that
+/// span (the feed-forward of a one-frame upshift drop throws it far below the data), it is
+/// re-seated where the needle shows, so the needle follows the next climb on the next frame
+/// instead of waiting for the spring to come back (gate round 2, V21: frozen for 4 frames). A
+/// departure from the family's ζ 0.75, recorded in the handover.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Needle {
     spring: Spring,
@@ -54,7 +57,11 @@ impl Needle {
         self.spring
             .update_tracking(target, finite_or(rate, 0.0), finite_or(dt, 0.0).max(0.0));
         let (lo, hi) = (self.shown.min(target), self.shown.max(target));
-        self.shown = finite_or(self.spring.value(), target).clamp(lo, hi);
+        let sprung = finite_or(self.spring.value(), target);
+        self.shown = sprung.clamp(lo, hi);
+        if sprung < lo || sprung > hi {
+            self.spring.reset(self.shown);
+        }
     }
 
     /// The value the needle shows.
@@ -240,5 +247,33 @@ mod tests {
             assert!(n.value() >= rpm - 1e-3, "drop frame {f}: {} under {rpm}", n.value());
         }
         assert!((n.value() - rpm).abs() < 1.0, "it settles on the data");
+    }
+
+    #[test]
+    fn after_the_upshift_drop_the_needle_follows_the_climb_on_the_next_frame() {
+        // Gate round 2, V21: the review sequence's upshift (8,600 to 6,396 rpm in one frame,
+        // then 6,420, 6,434, 6,472, 6,530 ...). The needle froze at 6,396 for four frames while
+        // the spring came back from the drop's feed-forward.
+        let mut n = Needle::new(Tokens::default().springs.needle);
+        let mut prev = 8_600.0f32;
+        n.update(prev, 0.0, DT);
+        for _ in 0..10 {
+            n.update(prev, 0.0, DT);
+        }
+        let climb = [
+            6_396.0f32, 6_420.0, 6_434.0, 6_472.0, 6_530.0, 6_600.0, 6_680.0, 6_770.0,
+        ];
+        for (f, &rpm) in climb.iter().enumerate() {
+            n.update(rpm, (rpm - prev) / DT, DT);
+            assert!(n.value() <= prev.max(rpm) + 1e-3, "frame {f}: past the data");
+            if f > 0 {
+                assert!(
+                    n.value() >= prev - 1e-3,
+                    "frame {f}: {} is more than a frame behind {rpm} (last {prev})",
+                    n.value()
+                );
+            }
+            prev = rpm;
+        }
     }
 }

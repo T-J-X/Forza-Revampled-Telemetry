@@ -37,10 +37,11 @@ const PRINT_INK: u32 = 0x00E8_DEC8;
 /// Cap heights (board font sizes × 0.7).
 const NUMERAL_CAP_TACH: f32 = R * 0.22 * 0.7;
 const NUMERAL_CAP_SPEED: f32 = R * 0.15 * 0.7;
-/// The unit engraved in the cone's plaque (board v3.3: 13 px at 0.7, centred 43 px above the pivot).
+/// The unit engraved in the centre's plaque (board v3.5: 13 px at 0.7, centred 62 px above the
+/// pivot, clear of plate v6's larger hub).
 const UNIT_CAP: f32 = 9.1;
 const UNIT_OPACITY: f32 = 0.7;
-const PLAQUE_RISE: f32 = 43.0;
+const PLAQUE_RISE: f32 = 62.0;
 /// The screen rows (board v3.3: label 19 px in cream at 0.8, figure 32 px, unit 20 px).
 const ROW_LABEL_CAP: f32 = 15.4;
 const ROW_LABEL_OPACITY: f32 = 1.0;
@@ -52,6 +53,29 @@ const NEIGHBOUR_CAP: f32 = 34.0;
 /// The hub lamp (Lead · Design R0): a lume ring round the needle's hub.
 const HUB_LAMP_R: f32 = 13.0;
 const HUB_LAMP_W: f32 = 3.0;
+/// The lip's halo (board v3.2: 18 px at 0.2) and the margin its opaque bed adds round the band.
+const LIP_HALO_W: f32 = 18.0;
+const LIP_BED_MARGIN: f32 = 2.0;
+/// The smallest plaque unit drawn, in screen pixels of cap height: below it MSDF glyphs fill
+/// their quads (light boxes in the 1080p goldens, gate round 2 V26), and the text is unreadable.
+const PLAQUE_MIN_PX: f32 = 6.0;
+/// The needle's lit core (board v3.5, gate round 2 DGM1 and OOP5): a cream-white lume bar from
+/// the pivot to 144.5 px, 7.2 px wide at the root and 3.2 px at the tip, brighter (Y 0.86) than
+/// the dial print (0.74) and wide enough to outlast the screen figures at the 960x540 blur gate.
+const LUME: u32 = 0x00F6_F0E2;
+const LUME_LEN: f32 = 144.5;
+const LUME_ROOT_W: f32 = 7.2;
+const LUME_TIP_W: f32 = 3.2;
+/// The lit outer rim (Lead · Design R3): a 3 px light ring at the dial's edge, white at the top to
+/// lavender at the bottom, at 0.19 (under the 0.20 static cap; the dash has no lit night state).
+const LIT_RIM_R: f32 = 171.0;
+const LIT_RIM_W: f32 = 3.0;
+const LIT_RIM_LEVEL: f32 = 0.19;
+const LAVENDER: u32 = 0x00B9_A8FF;
+/// The LIFTER engraving on the binnacle lobe (board v3.5): darker than the fluted face, as a cut.
+const LIFTER_AT: [f32; 2] = [106.0, 543.0];
+const LIFTER_CAP: f32 = 7.7;
+const LIFTER_INK: u32 = 0x0028_282A;
 /// The fallback hardware: shares of the ink's light.
 const FALLBACK_FACE: f32 = 0.045;
 const FALLBACK_RIM: f32 = 0.16;
@@ -61,7 +85,7 @@ const FALLBACK_RIM: f32 = 0.16;
 pub(super) struct Faces {
     /// The gear (Saira Condensed 700).
     pub gear: FontId,
-    /// Dial numerals (Saira Semi Condensed 600, board v3.3: the 4.5:1 blur gate).
+    /// Dial numerals (Saira Semi Condensed 700, board v3.3: the 4.5:1 blur gate).
     pub numeral: FontId,
     /// The screen's values (Saira Condensed 600, narrower, so a 4-digit torque clears the drum).
     pub value: FontId,
@@ -74,7 +98,7 @@ pub(super) struct Faces {
 /// The board's sRGB colour of a stage hue, through the palette's roles where one exists.
 fn hue(pal: &Palette, h: Hue) -> Color {
     match h {
-        Hue::Ink => pal.roles.ink,
+        Hue::Ink => Color::rgb_u32(PRINT_INK),
         Hue::Warm => Color::rgb_u32(Hue::Warm.rgb()),
         Hue::Red => pal.roles.warning,
     }
@@ -95,37 +119,55 @@ pub(super) fn fit(envelope: Rect) -> (f32, Vec2) {
     (k, envelope.center() - band.center() * k)
 }
 
-/// Draws `keys[0]` over `rect` at `1 - swing` and each swing key added at its own weight, so the
-/// weights add to one coverage. False when the rest key is missing.
+/// Cross-fades the light keys of one sprite over `rect` (gate round 2, AHP12): the rest key is
+/// drawn source-over with its colour scaled to `1 - swing` and its full alpha, so the sprite covers
+/// what lies under it exactly once in every key; each swing key then adds only its colour, at its
+/// weight, with no alpha. The weights sum to one, so the colour is the weighted mix of the keys and
+/// an occluder (the hub over the blade, the bridge over the wheel) stays opaque however the light
+/// swings. The keys share one alpha mask (one render, three lights). False when the rest key is
+/// missing.
 fn blend(p: &mut Painter<'_>, keys: &Keys, rect: Rect, w: &[f32; KEYS]) -> bool {
     let Some(base) = keys[0] else {
         return false;
     };
-    let mut swing = 0.0;
+    let mut total = 0.0;
     for (image, &weight) in keys.iter().zip(w).skip(1) {
         if image.is_some() && weight > 0.003 {
-            swing += weight.clamp(0.0, 1.0);
+            total += weight.clamp(0.0, 1.0);
         }
     }
-    let swing: f32 = swing.min(1.0);
-    if swing < 1.0 {
-        p.scoped(|p| {
-            p.set_opacity(1.0 - swing);
-            p.fill(&Shape::rect(rect), ImagePaint::new(base, rect));
-        });
+    // Weights over one are scaled down so the mix never brightens the sprite.
+    let norm = if total > 1.0 { 1.0 / total } else { 1.0 };
+    let swing = (total * norm).clamp(0.0, 1.0);
+    let rest = 1.0 - swing;
+    p.fill(
+        &Shape::rect(rect),
+        ImagePaint::new(base, rect).tint(colour_only(rest, 1.0)),
+    );
+    if swing <= 0.0 {
+        return true;
     }
-    for (image, &weight) in keys.iter().zip(w).skip(1) {
-        if let Some(image) = image {
-            if weight > 0.003 {
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Add);
-                    p.set_opacity(weight.min(1.0));
-                    p.fill(&Shape::rect(rect), ImagePaint::new(*image, rect));
-                });
+    p.scoped(|p| {
+        p.set_blend(BlendMode::Add);
+        for (image, &weight) in keys.iter().zip(w).skip(1) {
+            if let Some(image) = image {
+                if weight > 0.003 {
+                    let k = weight.clamp(0.0, 1.0) * norm;
+                    p.fill(
+                        &Shape::rect(rect),
+                        ImagePaint::new(*image, rect).tint(colour_only(k, 0.0)),
+                    );
+                }
             }
         }
-    }
+    });
     true
+}
+
+/// An image tint that scales the texel's colour by `k` and its alpha by `a` (the tint multiplies
+/// the premultiplied texel component by component).
+fn colour_only(k: f32, a: f32) -> Color {
+    Color { r: k, g: k, b: k, a }
 }
 
 /// [`blend`] turned by `angle` (radians, clockwise) about the frame's centre.
@@ -170,12 +212,18 @@ impl PaganiHorologerie {
             self.draw_porthole(p, &pal, speed_port, self.speed_wheel, &self.speed_spin, &w);
             self.draw_needle(p, &pal, speed_frame, speed_hub, self.speed_angle, &w);
             logo_zone(p, br(geom::LOGO), &self.logo, self.faces.wide, LogoVariant::Dial, &pal);
+            let engraved = TextStyle::new(self.faces.label, LIFTER_CAP)
+                .paint(Color::rgb_u32(LIFTER_INK))
+                .align(Align::Center, VAlign::CapMiddle)
+                .tracking(0.06);
+            p.text(b(LIFTER_AT), "LIFTER", &engraved);
         });
     }
 
     /// The tach's chapter ring (the rev indication), ticks, numerals and unit.
     fn draw_tach(&self, p: &mut Painter<'_>, pal: &Palette) {
         let c = b(geom::TACH_C);
+        lit_rim(p, c);
         let s = self.rev_scale;
         let look = self.rev.look();
         let level = self.rev.level();
@@ -263,6 +311,7 @@ impl PaganiHorologerie {
     /// The speedometer's ticks, numerals and unit.
     fn draw_speedo(&self, p: &mut Painter<'_>) {
         let c = b(geom::SPEED_C);
+        lit_rim(p, c);
         let s = Scale::speed(self.sig.unit);
         let print = Color::rgb_u32(PRINT_INK);
         for i in 0..s.ticks() {
@@ -302,26 +351,32 @@ impl PaganiHorologerie {
     fn draw_needle(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, hub: Rect, angle: f32, w: &[f32; KEYS]) {
         let turn = angle + core::f32::consts::FRAC_PI_2;
         let blade = blend_turned(p, &self.sprites.needle, frame, w, turn);
+        let c = frame.center();
         if !blade {
-            let c = frame.center();
             p.fill(&Shape::line(c, polar(c, R * 0.92, angle), 3.0), pal.roles.ink);
         }
+        p.fill(
+            &Shape::needle(c, angle, LUME_LEN, 0.0, LUME_ROOT_W, LUME_TIP_W),
+            Color::rgb_u32(LUME),
+        );
         // The hub stays put under the key light while the blade turns beneath it.
         if !blend(p, &self.sprites.hub, hub, w) && !blade {
             p.fill(&Shape::circle(frame.center(), 9.0), hw(pal, 0.5));
         }
     }
 
-    /// The hub lamp (R0): warm and steady from the shift on, never strobing.
+    /// The hub lamp (R0): steady from the shift on, warm at the shift and red on the limiter
+    /// (gate round 2, RL12), never strobing.
     fn draw_hub_lamp(&self, p: &mut Painter<'_>, c: Vec2) {
         let lamp = self.rev.hub_lamp();
+        let Some(hue) = self.rev.look().hub else { return };
         if lamp <= 0.0 {
             return;
         }
-        let warm = Color::rgb_u32(Hue::Warm.rgb());
+        let light = Color::rgb_u32(hue.rgb());
         let ring = Shape::ring(c, HUB_LAMP_R, HUB_LAMP_W);
-        p.glow(&ring, warm.fade(lamp), Glow::new(6.0, 0.6));
-        p.fill(&ring, warm.fade(lamp));
+        p.glow(&ring, light.fade(lamp), Glow::new(6.0, 0.6));
+        p.fill(&ring, light.fade(lamp));
     }
 
     /// A porthole: the crown wheel turned by `wheel` (radians) under its bridge, or a procedural
@@ -401,6 +456,15 @@ impl PaganiHorologerie {
                     .stop(1.0 - DRUM_RIM_FADE, Color::BLACK.fade(0.0))
                     .stop(1.0, Color::BLACK),
             );
+            // The lip is the window's frame, in front of the cylinder: a glyph rolling across it
+            // passes under its band, never over it (gate round 2, V23). The bed is clipped to the
+            // drum, so it never darkens the screen round the window.
+            let bed = look.lip_width.max(if look.lip_halo { LIP_HALO_W } else { 0.0 }) + LIP_BED_MARGIN;
+            p.stroke(
+                &Shape::round_rect(br(geom::DRUM_LIP), 8.0),
+                Color::BLACK,
+                Stroke::new(bed),
+            );
         });
         // The lip: dark at rest and in the build-up, warm at the shift, red and strobing on the limiter.
         let lip_rect = br(geom::DRUM_LIP);
@@ -410,7 +474,7 @@ impl PaganiHorologerie {
                 let col = hue(pal, h);
                 let level = self.rev.lip();
                 if look.lip_halo {
-                    p.stroke(&lip, col.fade(0.2 * level), Stroke::new(18.0));
+                    p.stroke(&lip, col.fade(0.2 * level), Stroke::new(LIP_HALO_W));
                 }
                 p.stroke(&lip, col.fade(level), Stroke::new(look.lip_width));
             }
@@ -481,13 +545,26 @@ fn fit_scale(width: f32, room: f32) -> f32 {
     }
 }
 
+/// The lit outer rim round a dial centred on `c` (Lead · Design R3, ref_02/03).
+fn lit_rim(p: &mut Painter<'_>, c: Vec2) {
+    p.fill(
+        &Shape::ring(c, LIT_RIM_R, LIT_RIM_W),
+        Gradient::linear(vec2(c.x, c.y - LIT_RIM_R), vec2(c.x, c.y + LIT_RIM_R))
+            .stop(0.0, Color::WHITE.fade(LIT_RIM_LEVEL))
+            .stop(1.0, Color::rgb_u32(LAVENDER).fade(LIT_RIM_LEVEL)),
+    );
+}
+
 /// The dial's unit, engraved centred in the cone's oval plaque (board v3.3, R1 gate AHP12).
 fn plaque(p: &mut Painter<'_>, faces: &Faces, c: Vec2, text: &str) {
     let style = TextStyle::new(faces.label, UNIT_CAP)
         .paint(Color::rgb_u32(PRINT_INK).fade(UNIT_OPACITY))
         .align(Align::Center, VAlign::CapMiddle)
         .tracking(0.06);
-    p.text(c + vec2(0.0, -PLAQUE_RISE), text, &style);
+    p.scoped(|p| {
+        p.set_min_text_px(PLAQUE_MIN_PX);
+        p.text(c + vec2(0.0, -PLAQUE_RISE), text, &style);
+    });
 }
 
 /// The procedural plate: both dial faces and the screen recess as dark hardware with thin rims,

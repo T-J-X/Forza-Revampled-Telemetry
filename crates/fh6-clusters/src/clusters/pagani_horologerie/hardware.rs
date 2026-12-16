@@ -23,8 +23,8 @@ const DIR: &str = "pagani_horologerie";
 const PLATE: &str = "plate_cockpit_k";
 const NEEDLE: &str = "needle_k";
 const HUB: &str = "hub_k";
-/// The hub sprite's side (px).
-pub const HUB_SIDE: f32 = 66.0;
+/// The hub sprite's side (px): plate v6, the dome 0.17 of the dial's outer ring (Lead · Design R3).
+pub const HUB_SIDE: f32 = 80.0;
 const CROWN: &str = "crown_wheel_k";
 const BRIDGE: &str = "port_bridge_k";
 
@@ -172,7 +172,7 @@ mod tests {
         for (stem, w, h) in [
             (PLATE, 1440, 560),
             (NEEDLE, 325, 325),
-            (HUB, 66, 66),
+            (HUB, 80, 80),
             (CROWN, 110, 110),
             (BRIDGE, 110, 110),
         ] {

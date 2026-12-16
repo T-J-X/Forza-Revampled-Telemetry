@@ -198,7 +198,9 @@ impl RevState {
 /// Which of the board's three lights a part shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hue {
-    /// The printed ink, `#D9CDB4` (the build-up arc; drawn in the palette's ink role); the lip's unlit edge is [`LIP_DARK`].
+    /// The dials' cream print, `#E8DEC8` (board v3.4 `C.ink`): the build-up arc, at
+    /// [`BUILD_LEVEL`] (gate round 2, R8: the board's cream, not the palette's cool ink). The
+    /// lip's unlit edge is [`LIP_DARK`].
     Ink,
     /// The shift's warm, `#FFE9C2`, steady.
     Warm,
@@ -211,7 +213,7 @@ impl Hue {
     #[must_use]
     pub const fn rgb(self) -> u32 {
         match self {
-            Self::Ink => 0x00D9_CDB4,
+            Self::Ink => 0x00E8_DEC8,
             Self::Warm => 0x00FF_E9C2,
             Self::Red => 0x00FF_2A1E,
         }
@@ -271,7 +273,13 @@ impl Look {
             },
             lip_width: if lit { 4.0 } else { 1.5 },
             lip_halo: matches!(stage, Stage::Limiter),
-            hub: if lit { Some(Hue::Warm) } else { None },
+            // Warm at the shift, steady red on the limiter (gate round 2, RL12: a still limiter frame
+            // reads one red ring, lip and hub, not "high revs"); it never strobes (RL13 (c)).
+            hub: match stage {
+                Stage::Shift => Some(Hue::Warm),
+                Stage::Limiter => Some(Hue::Red),
+                Stage::Rest | Stage::Build => None,
+            },
         }
     }
 }
@@ -500,7 +508,11 @@ mod tests {
         let lim = Look::of(Stage::Limiter);
         assert_eq!((lim.ring, lim.lip), (Some(Hue::Red), Some(Hue::Red)));
         assert_eq!((lim.zone_opacity, lim.lip_halo), (1.0, true));
-        assert_eq!(lim.hub, Some(Hue::Warm), "R0: the hub lamp never turns red");
+        assert_eq!(
+            lim.hub,
+            Some(Hue::Red),
+            "RL12: the hub lamp holds steady red on the limiter"
+        );
         assert_eq!(
             (Hue::Warm.rgb(), Hue::Red.rgb(), LIP_DARK),
             (0xFF_E9C2, 0xFF_2A1E, 0x3A_3D42)
