@@ -33,3 +33,4 @@ Page "07 · LfaV10Nurburgring" (`7d82493a-995e-805c-8009-10eb88d6a22b`) in "FH6 
 - v3.2 (2026-12-16, Lead · Design's terms; R0 PASS): 8 boards from y 17000.
   - Sheets: ladder `1e3f8e34-3e20-80a9-8009-1aeb9bccdf29`, luminance and deuteranopia `…1aeb9ce995ee`, lamp on/off `…1aeb9d7acaee`.
   - States: limiter on `…1aeb9f858003`, limiter off `…1aebad678301`, 01 idle `…1aebaf62b868`, Dark shift `…1aebb147c6e5`, Dim cruise `…1aebb3456f33`.
+- v3.3 (2026-12-16, B3 keystone; R0 B3 PASS): 4 boards at y 21800. They are the keystone on/off sheet `e61af2be-7bc3-8038-8009-1aed907f9c66`, the diff heat `…1aed921a0d71`, limiter on `…1aed947424a6` and limiter off `…1aed968f1e90`.
