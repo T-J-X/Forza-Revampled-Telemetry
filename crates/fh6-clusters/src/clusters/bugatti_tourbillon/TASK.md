@@ -8,12 +8,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - **Board first** (TJX, 13:20, in Lead · Design's chat: "it does wowrk biy biulding a board first is usually better when this complex"). No code or recipe change beyond what the plate renders need until the board passes R0.
 - Board v2.9a (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.9a\`, Penpot page `07 · BugattiTourbillon` at y 20560 and 25300) carries Lead · Design's four fixes, with the 13:27 plate at 1:1 beside ref 02. **Its blind read fails** (`review\v2.9a\BLIND_2526.md`): gear and speed 8/8; revs called high 0/6; the rpm hand is lost in the X's bright bevels. R0 has not been asked.
 - The code and recipe of v2.9a are committed as work in progress: the release build compiles and renders. The dash tests, the recipe tests, clippy, `dash_gates` and the goldens have **not** run on it.
+- **TJX at 13:36: "your missing fdepth, materials, cluster accuracy".** Ref 02 was traced (`boards\\v2.9b\\MEASURED.md`). The v2.9a hull, all four openings, the rev ring, the window and the left carrier are wrong; the dial centres and radii are right.
 - **Exact next step, board v2.9b:**
-  1. X arms as one broad satin face (0.10 to 0.12), bevels at or under 0.20 (Lead · Design was asked at 13:33).
-  2. Wider tapered hands; the red zone wider, its halo only round the lit part (the off phase now leaves a black bar in a red halo).
-  3. Plate: a sculpted, rounded housing with thick polished bezels; openings cut through with lit walls and clipped by the centre dial's circle (their edges now run through it); the speed ring blacker than the window lens; a lighter rev ring (now 0.038).
-  4. Render the plate (normal priority: the one-off merge slots are used up), composite, and run a new blind read: revs high in at least 7/8, hands 8/8.
-  5. Lead · Design's R0, then code, the gates, goldens twice on WSL lavapipe, and R1-READY to orch-hypercar, who runs the panel.
+  1. The recipe's plate is rewritten from the trace (one sculpted casting with real openings, sunk dials, raised rev ring over an open movement, screwed tabs, left carrier). It has not been compiled. Build and test it on the build lane, then render it on the local lane (both queued at 13:38, normal priority).
+  2. Move the board's prints to the traced radii: rev numerals 0.52 R, tick ring 0.705 to 0.77 R, red line 0.47 R, the window's new shape. Wider tapered hands, and the halo only round the lit part of the red line.
+  3. Composite the plate at 1:1 beside ref 02, post it to TJX, then a new blind read (revs high in at least 7/8, the rpm hand 8/8) and Lead · Design's R0.
+  4. Then code, the gates, goldens twice on WSL lavapipe, and R1-READY to orch-hypercar.
 
 ## What is left, in order
 
