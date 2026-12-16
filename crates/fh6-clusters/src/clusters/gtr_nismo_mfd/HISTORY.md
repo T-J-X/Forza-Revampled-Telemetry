@@ -30,3 +30,16 @@ Written by the thread "Dash docs + FH6 drive" from the fact packet, `RESEARCH.md
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\gtr_nismo_mfd\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\gtr_nismo_mfd\research\references\`, and everything else to `D:\FH6\dashes\gtr_nismo_mfd\masters\google-drive\`. On Drive the folder held: `hero_prebuild_gtr_nismo_mfd_carbon_twill_surround`, `hero_prebuild_gtr_nismo_mfd_tach_ring_460`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-09 · Board R4 (refine)
+Lead · Efficiency's refine row 24: numerals on a black print ring ("3" now 2.8:1), the Blender rims and MFM bezel on the board, a thin NISMO red band; static at or under 0.20; "1" at 2.4:1 still open. Sent to Lead · Design for R0 (reviewers request, Round 4).
+
+### 2026-12-16 · Build chat opened; board R5
+The chat "Build GtrNismoMfd dash" opened (started by orch-retro). It was parked by the 07:05 usage order and unparked at 07:45 by orch-retro's mailbox row quoting TJX at 07:47: "thats fine we might aswell spank alot out". Board R5 (`D:\FH6\dashes\gtr_nismo_mfd\boards\r5\`):
+- every tach numeral has a 3 px stroke in its own colour, so "1" goes from 2.4:1 to 3.0:1 and all numerals read 2.6 to 3.9:1;
+- the four rev stages of the rev-limiter law on the car's own in-dial upshift lamp: rest, yellow build-up, steady red shift (red arc from shift_rpm to limiter_rpm at 5.3:1, gear frame lit), and a limiter where only the lamp strobes and the gear pulses;
+- a glint clamp on the chrome rims, because lighting the gear frame showed R4's rim highlights at 1.0 (static p95 now tach 0.195, MFM 0.195, pod 0.168).
+P1 and P2 posted (`D:\FH6\dashes\gtr_nismo_mfd\POSTS.md`); R0 asked (request 20261216-0802). `origin/main` merged into the branch (387bc1f3). Plates v2 recipe written: three light keys, a highlight roll-off under 0.30, and a ComfyUI carbon-twill face print.
+
+### 2026-12-16 · Board r5 R0 HOLD, r5.1 R0 PASS
+Lead · Design held r5 on the limiter on-phase only: the strobe measured 44x44 px and its on frame was the same picture as shift. It also turned down the flat glint clamp (it wanted a knee to 0.35) and asked for the numerals to light by the live span. r5.1 (`boards\r5_1\`) made the on-phase bars white-hot `#FFE8EC` with a red edge (strobe 38x38 px), lit numerals and ticks by the shift-to-limiter span (6,000-shift car shown), and knee-mapped the rims (static p95 0.195 / 0.195 / 0.173). **R0 PASS** on r5.1. Its condition: plates v2 show no pile at the 0.35 cap, at Asset check and at Lead · Design stage 4. Code starts after the plates pass.
