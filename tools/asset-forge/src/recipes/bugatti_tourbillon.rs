@@ -132,35 +132,10 @@ const PLATE_STOPS: f32 = -3.0;
 fn skin() -> String {
     std::env::var("BUGATTI_SKIN").unwrap_or_default()
 }
-/// The forged carbon skin's flakes (TJX, 2026-12-16: "you can use comfy ui for 2d"): cool, clean
-/// and even, after the first tile read as rust.
-const SKIN_FLAKES: Recipe = Recipe {
-    name: "bugatti_tourbillon_forged_flakes",
-    prompt: "top-down macro photograph of a polished forged carbon fibre composite panel, chopped \
-             carbon tow chips pressed flat in random directions, large angular overlapping flakes, \
-             black and cool graphite grey, silky satin sheen that differs from flake to flake, \
-             clean new hypercar part, completely flat surface filling the whole frame, even soft \
-             light, seamless tileable texture, physically based material scan",
-    negative: "rust, brown, orange, warm colours, chipped paint, scratches, dirt, stone, marble, \
-               granite, camouflage, leaves, woven carbon, twill, weave, text, logo, frame, border, \
-               edges, cracks, holes, bright white, glare",
-    seed: 26_061,
-};
-/// The digital skin's light: folded silk of light, warped along the rev ring by the study script.
-const SKIN_SILK: Recipe = Recipe {
-    name: "bugatti_tourbillon_silk_light",
-    prompt: "abstract flowing translucent ribbons of soft light on pure black, thin folded silk \
-             veils, smooth long horizontal waves from left to right, fine luminous edges, gentle \
-             gradients, elegant minimal, white light, monochrome, high detail, long exposure light \
-             painting",
-    negative: "colour, text, logo, people, face, grid, noise, grain, particles, sparkles, stars, \
-               smoke, fire, bright background, grey background, hard edges, lens flare",
-    seed: 26_062,
-};
-/// Where the studies' textures go.
-const SKIN_TEXTURES: &str = r"D:\FH6\dashes\bugatti_tourbillon\skins\textures";
-const SKIN_CARBON: &str = r"D:\FH6\dashes\bugatti_tourbillon\skins\textures\forged_flakes.png";
-const SKIN_CARBON_TILE: f32 = 700.0;
+/// The forged carbon skin's flakes and fibre directions: the scrim's tile, which TJX liked.
+const SKIN_CARBON: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
+const SKIN_DIRECTION: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
+const SKIN_CARBON_TILE: f32 = 900.0;
 /// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
 /// be at 0 stops): the brushed aluminium body lands at about 0.30 (board v2.9 R0).
 const PLATE_EXPOSURE: f32 = 0.38;
@@ -703,7 +678,9 @@ mod m {
                 .set("coat", 1.0)
                 .set("coat_rough", 0.10)
                 .set("dark", 0.0025)
-                .set("light", 0.20),
+                .set("light", 0.14)
+                .set("direction", super::SKIN_DIRECTION)
+                .set("aniso", 0.55),
             _ => satin([0.84, 0.88, 0.95], 0.3),
         }
         .named("housing_satin")
@@ -1057,9 +1034,32 @@ fn plate_scene() -> Scene {
             m::skeleton(),
         );
     }
-    let cock = Outline::rrect(cx, cy - r * 0.645, r * 0.17, r * 0.15, 6.0, 5);
-    sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.2, m::tab_steel()));
-    bearing(&mut sc, "jewel12", [cx, cy - r * 0.644], 7.2, 0.026 * r);
+    // The top jewel's cock, traced at 16x on reference 02 (px from the jewel): clipped shoulders and
+    // feet that run out into the rev ring.
+    let cock = outline(
+        [
+            [-8.3_f32, -11.5],
+            [9.0, -11.5],
+            [11.6, -8.0],
+            [13.8, -2.6],
+            [13.9, 3.2],
+            [15.0, 5.6],
+            [17.9, 7.7],
+            [28.8, 12.8],
+            [28.8, 16.0],
+            [-22.0, 16.0],
+            [-21.0, 11.8],
+            [-16.9, 10.2],
+            [-15.4, 7.7],
+            [-15.8, -2.0],
+            [-13.4, -6.1],
+        ]
+        .iter()
+        .map(|q| [cx + q[0], cy - r * 0.644 + q[1]])
+        .collect(),
+    );
+    sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.4, m::tab_steel()));
+    bearing(&mut sc, "jewel12", [cx, cy - r * 0.644], 7.2, 0.030 * r);
     // The X and its rim are one milled piece with rounded windows (reference 02).
     sc.add(Part::mesh(
         "x_frame",
@@ -1381,6 +1381,22 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, whit
         Part::extrude(&format!("{name}_arrow"), arrow, 2.0, 2.4, 1.0, m::hand_steel()),
         Part::extrude(&format!("{name}_stem"), stem, 2.0, 2.4, 1.4, m::hand_steel()),
         Part::extrude(name, baton, 2.4, 4.6, 3.0, white),
+        // The fine dark slot down the real hands' white batons (reference 02).
+        Part::extrude(
+            &format!("{name}_slot"),
+            Outline::rrect(
+                0.0,
+                -(from + 5.0 + len - 1.9 * w) * 0.5,
+                (w * 0.13).max(1.2),
+                len - 1.9 * w - from - 5.0,
+                0.5,
+                2,
+            ),
+            6.85,
+            0.25,
+            0.0,
+            m::recess(),
+        ),
         Part::dome(
             &format!("{name}_cap"),
             [0.0, 0.0],
@@ -1933,31 +1949,6 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
-/// `im` as neutral grey, its luminance stretched from the `range` quantiles to black and white.
-fn grey_levels(im: &img::Img, range: (f32, f32)) -> img::Img {
-    let lum = |x: usize, y: usize| {
-        if im.c < 3 {
-            im.get(x, y, 0)
-        } else {
-            0.2126 * im.get(x, y, 0) + 0.7152 * im.get(x, y, 1) + 0.0722 * im.get(x, y, 2)
-        }
-    };
-    let mut all: Vec<f32> = (0..im.h)
-        .flat_map(|y| (0..im.w).map(move |x| (x, y)))
-        .map(|(x, y)| lum(x, y))
-        .collect();
-    all.sort_by(f32::total_cmp);
-    let at = |q: f32| {
-        let i = (q * all.len().saturating_sub(1) as f32) as usize;
-        all.get(i).copied().unwrap_or(0.0)
-    };
-    let (lo, hi) = (at(range.0), at(range.1));
-    img::Img::from_fn(im.w, im.h, 3, |x, y| {
-        let v = ((lum(x, y) - lo) / (hi - lo).max(1.0e-4)).clamp(0.0, 1.0);
-        [v, v, v, 1.0]
-    })
-}
-
 /// Builds the sub-dial frost (ComfyUI), the movement plate and the sprites (Blender), and writes
 /// the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -1967,21 +1958,6 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let skin = skin();
     if !skin.is_empty() {
         // A study: only the plate, to the dash's folder on the FH6 drive; no asset is touched.
-        let study = match skin.as_str() {
-            "forged_carbon" => Some((&SKIN_FLAKES, "forged_flakes.png", (0.02, 0.98))),
-            "silk_light" => Some((&SKIN_SILK, "silk_light.png", (0.30, 0.998))),
-            _ => None,
-        };
-        if let Some((recipe, file, range)) = study {
-            println!("  comfyui {} ({GRAIN_SIZE} px, seed {})", recipe.name, recipe.seed);
-            let made = texture::make_texture(&ctx.paths, recipe, GRAIN_SIZE, &scratch.join("textures"))?;
-            let dir = Path::new(SKIN_TEXTURES);
-            std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-            img::save_png(&grey_levels(&img::load(&made)?, range), &dir.join(file), true, true)?;
-            if skin == "silk_light" {
-                return Ok(());
-            }
-        }
         let plate = plate_scene();
         println!("  blender movement plate, skin {skin}");
         let out = plate.render(&ctx.paths, &scratch.join(format!("skin_{skin}")))?;
