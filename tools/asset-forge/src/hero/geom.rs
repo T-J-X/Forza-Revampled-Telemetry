@@ -533,9 +533,143 @@ pub fn blade(base: f32, tip: f32, half_w: f32, widest: f32, ridge: f32, lume_w: 
     mesh
 }
 
+/// The unit outward normal of side `i` (0..6) of a regular hexagon in the y-down plane. A
+/// flat-top hexagon has its corners at 0°, 60°, … and its sides facing 30°, 90°, …; a
+/// pointy-top one is turned 30°: corners at 30°, 90°, … and sides facing 0°, 60°, ….
+/// Side 1 of a flat-top hexagon is its bottom flat and side 4 its top flat.
+#[must_use]
+pub fn hex_normal(i: usize, flat_top: bool) -> [f32; 2] {
+    let a = ((if flat_top { 30.0 } else { 0.0 }) + 60.0 * (i % 6) as f32).to_radians();
+    [a.cos(), a.sin()]
+}
+
+/// The six corners of a hexagon whose side `i` lies `offsets[i]` px from the centre along
+/// [`hex_normal`]`(i)`. Corner `i` joins side `i` and side `i + 1`. Six equal offsets `a` give
+/// the regular hexagon of apothem `a` (circumradius `a / cos 30°`); unequal offsets make the
+/// walls of one pair thicker while every corner stays mitred.
+#[must_use]
+pub fn hex_corners(offsets: [f32; 6], flat_top: bool) -> [[f32; 2]; 6] {
+    let mut out = [[0.0; 2]; 6];
+    for (i, o) in out.iter_mut().enumerate() {
+        let j = (i + 1) % 6;
+        let (na, nb) = (hex_normal(i, flat_top), hex_normal(j, flat_top));
+        let (ca, cb) = (offsets[i], offsets[j]);
+        let det = na[0] * nb[1] - na[1] * nb[0];
+        *o = [(ca * nb[1] - cb * na[1]) / det, (na[0] * cb - nb[0] * ca) / det];
+    }
+    out
+}
+
+impl Outline {
+    /// A regular hexagon of circumradius `r` (half the corner-to-corner size) centred on
+    /// `(cx, cy)`, flat-top or pointy-top (see [`hex_normal`]).
+    #[must_use]
+    pub fn hexagon(cx: f32, cy: f32, r: f32, flat_top: bool) -> Self {
+        let a = r * (PI / 6.0).cos();
+        let points = hex_corners([a; 6], flat_top)
+            .iter()
+            .map(|p| [cx + p[0], cy + p[1]])
+            .collect();
+        Self { points }
+    }
+}
+
+/// A hexagonal sweep, the hexagon's counterpart of a lathe profile: each profile point
+/// `(d, z, slot)` is the hexagon whose side `i` is inset `d × side_scale[i]` px from a regular
+/// hexagon of apothem `apothem`, at height `z` px; consecutive points are joined by one flat quad
+/// per side, so walls, chamfers and lips stay mitred at the corners. A point inset to the centre
+/// (`d ≥ apothem`) is one vertex that closes the sweep with a fan. `slot` is the material of the
+/// band from that point to the next. Honeycomb cells, hexagonal capsules and bezels, hexagonal
+/// pods and pillow caps are all sweeps (one hexagon set, shared with RevueltoCorsa).
+#[must_use]
+pub fn hex_sweep(apothem: f32, flat_top: bool, side_scale: [f32; 6], profile: &[(f32, f32, u8)], smooth: bool) -> Mesh {
+    let mut m = Mesh {
+        smooth,
+        ..Mesh::default()
+    };
+    // Each ring: its first vertex index, and whether it is a single centre vertex.
+    let mut rings: Vec<(u32, bool)> = Vec::with_capacity(profile.len());
+    for &(d, z, _) in profile {
+        let first = m.verts.len() as u32;
+        if d >= apothem * 0.999 {
+            m.verts.push([0.0, 0.0, z]);
+            rings.push((first, true));
+        } else {
+            let offs: [f32; 6] = std::array::from_fn(|i| (apothem - d * side_scale[i]).max(0.0));
+            for c in hex_corners(offs, flat_top) {
+                m.verts.push([c[0], c[1], z]);
+            }
+            rings.push((first, false));
+        }
+    }
+    for k in 0..profile.len().saturating_sub(1) {
+        let ((a, a_centre), (b, b_centre)) = (rings[k], rings[k + 1]);
+        let slot = profile[k].2;
+        for j in 0..6u32 {
+            let j1 = (j + 1) % 6;
+            let face = match (a_centre, b_centre) {
+                (false, false) => vec![a + j, a + j1, b + j1, b + j],
+                (false, true) => vec![a + j, a + j1, b],
+                (true, false) => vec![a, b + j1, b + j],
+                (true, true) => continue,
+            };
+            m.faces.push(face);
+            m.mats.push(slot);
+        }
+    }
+    m
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_regular_hexagon_has_the_right_apothem_and_circumradius() {
+        for flat in [true, false] {
+            let o = Outline::hexagon(0.0, 0.0, 22.0, flat);
+            assert_eq!(o.points.len(), 6);
+            for p in &o.points {
+                assert!(((p[0] * p[0] + p[1] * p[1]).sqrt() - 22.0).abs() < 1e-3);
+            }
+            // Area of a regular hexagon: 3√3/2 r².
+            assert!((o.area().abs() - 1.5 * 3f32.sqrt() * 22.0 * 22.0).abs() < 0.05);
+        }
+        // Flat-top: a corner on +x; pointy-top: a corner straight up or down.
+        let f = Outline::hexagon(0.0, 0.0, 10.0, true);
+        assert!(f.points.iter().any(|p| (p[0] - 10.0).abs() < 1e-3 && p[1].abs() < 1e-3));
+        let t = Outline::hexagon(0.0, 0.0, 10.0, false);
+        assert!(t
+            .points
+            .iter()
+            .any(|p| p[0].abs() < 1e-3 && (p[1].abs() - 10.0).abs() < 1e-3));
+    }
+
+    #[test]
+    fn a_doubled_wall_pair_is_twice_as_thick_and_the_sweep_closes_at_the_centre() {
+        let a = 19.05;
+        let scale = [1.0, 2.0, 1.0, 1.0, 2.0, 1.0];
+        let m = hex_sweep(
+            a,
+            true,
+            scale,
+            &[(0.0, 0.0, 0), (0.0, 8.0, 0), (1.0, 8.0, 0), (1.0, 0.0, 0)],
+            false,
+        );
+        assert_eq!(m.verts.len(), 24);
+        assert_eq!(m.faces.len(), 18);
+        // The inner ring (indices 12..18) sits 2 px in on the bottom flat (side 1) and 1 px in
+        // on a slanted side (side 0).
+        let inner = &m.verts[12..18];
+        let reach = |n: [f32; 2]| inner.iter().map(|v| v[0] * n[0] + v[1] * n[1]).fold(f32::MIN, f32::max);
+        assert!((reach(hex_normal(1, true)) - (a - 2.0)).abs() < 1e-3);
+        assert!((reach(hex_normal(0, true)) - (a - 1.0)).abs() < 1e-3);
+        let cap = hex_sweep(a, false, [1.0; 6], &[(0.0, 0.0, 0), (a, 3.0, 1)], true);
+        assert_eq!(cap.verts.len(), 7);
+        assert_eq!(cap.faces.len(), 6);
+        assert!(cap.faces.iter().all(|f| f.len() == 3));
+        assert_eq!(cap.faces.len(), cap.mats.len());
+    }
 
     #[test]
     fn bezel_profile_spans_the_ring_and_rises_to_its_height() {
