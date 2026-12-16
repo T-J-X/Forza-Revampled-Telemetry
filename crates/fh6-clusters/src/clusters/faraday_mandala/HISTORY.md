@@ -103,3 +103,18 @@ Orchestrator · Abstract's gate on `9556b168` said GATE NO, with six items befor
 - The faster-than-3 Hz area is within the limit (15065 of 21526). The strip-height line over the whole second stays no (129 px of contour sparkle in the pulls) and is reported.
 - RL16 was checked on renders at 4,500 and 12,000 rpm limiters. RL17 is NOT ASSESSED, because `Signals` has no top-gear or EV flag.
 - Goldens on WSL lavapipe (`59837a9a`), the workspace gate (fmt in `3225a5a1`) and the live bench (shares of 0.039, 0.100 and 0.139 ms). READY FOR GATE was posted again.
+
+### 2026-12-15 · Round 10 (plate v19 and v19b, code v20 to v21b)
+The re-panel on `f58ac408` said not ready to merge (`HANDOVER.md`, `## Review panel (re-panel on f58ac408 …)`).
+- Plate v19 and v19b: anti-reflection black-glass windows, flat smoked lenses in black chrome bezels, a cooler milky opal under etch v3 (seed 73527), the hero sky off the mirror direction, highlights rolled off under 0.35. Asset check: Check 4 BACK, then v19b PASS (Check 5).
+- Code v20: a broad key on the wave flanks with a meniscus crescent (G11, G12), the limiter's cut to a flat black mirror held 0.4 s (G2, RL4), no snap at the shift point and a 4 Hz crest rate (G3), and the record items.
+- The verification on `79272e39` stopped on one failure: the cut killed the pull after the upshift. v21 (`a8137658`) ended the cut on a gear change; the render showed it did not reach the sequence, and v21b (`7bc2f6b4`) tied the hold to the gear it was hit in (`cut_gear`). The second pass (`433489da`) passed: render, goldens twice byte-identical, workspace gate, dash_gates, live bench.
+- The cold reviewer read the 11 lamps as a separate row of dots. TJX asked in the thread: "Isn't the Rev counter the animation ?" Lead · Design ruled A (lamps go) under the rev-limiter law.
+
+### 2026-12-16 · Round 11 (board r11, plate v22, code v22 and v22b)
+Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
+- Board r11 (`516d8991-3899-8088-8009-1aba0f0597de`): rest, build-up, shift, limiter on and off; P1 posted, R0 row 08:05.
+- Plate v22 (`945a3550`): the crown, the lenses and their bezels leave the recipe. Asset check PASS (Check 6).
+- Code v22 (`c610483d`): the band is the one rev instrument: held under the shift colour's light in the build-up, the steady shift colour from the shift point, white-hot on the limiter, and only its last 9° at the limiter end strobes, white with no glow (departure 29).
+- The v22 render's held shift flashed over a quarter of a 10° field in the waves: the ring the metal mirrors had lost its 0.7 and 0.40 steps. v22b (`e06a7480`) put them back, as the board shows.
+- The 27-frame limiter hold (held frames 45 to 71): only the strobe segment flashes, 617 px at 10 Hz, 3 on and 3 off, 27 px tall, no red, nothing between 3 and 6 Hz. Over the one second of held frames 12 to 71 the WCAG count is yes (worst field 1,115 px²).

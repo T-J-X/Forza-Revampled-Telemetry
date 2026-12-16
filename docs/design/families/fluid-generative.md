@@ -38,10 +38,10 @@ The family member that does not use the KineticLiquidMetal layout grammar above;
 
 | Zone | Element | Geometry |
 |---|---|---|
-| Z1 | 11 smoked shift lamps on a brushed crown | crown R 298 over the dish, 11.2° apart, Ø27 |
+| Z1 | no shift lamps (departure 29, board r11): the band below carries the shift and the limiter | — |
 | Z1 | gear in the dish's still zone | (0, 0), Saira Condensed 700 cap 116, still zone R 94 easing to 124 (departure 12: not the family's `fluid` 800) |
-| Z3 | lamp band: an etched opal diffuser | R 222..238, 270° from 7:30 clockwise; the whole ring takes the shift colour from the shift rpm (departure 13: not a glow under the redline end only) |
-| Z4 | liquid metal dish, Faraday standing waves | R 203 in a chrome lip to R 216; strobed at the crest; flat black mirror on the limiter (departure 26) |
+| Z3 | rev band: an etched opal diffuser, the dash's one rev instrument | R 222..238, 270° from 7:30 clockwise; the whole ring takes the shift colour from the shift rpm (departure 13: not a glow under the redline end only), white-hot on the limiter, and only its last 9° at the limiter end strobes (departure 29) |
+| Z4 | liquid metal dish, Faraday standing waves | R 203 in a chrome lip to R 216; strobed at the crest; flat black mirror on the limiter (departure 26); the ring it mirrors dims to 0.7 in the build-up and 0.40 from the shift |
 | Z2 | speed and rpm | in two piano-black pods joined to the dish by brushed necks, x ±440 |
 
 ## Phase 6 assets
