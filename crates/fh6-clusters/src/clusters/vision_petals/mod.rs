@@ -16,32 +16,36 @@
 //! pitch, so it ends on its own symmetry. Light under k petals is
 //! `B (1 − R₀)^k (1 − k (1 − T₁))` (optics.md §8, "Stacked floating pieces").
 //!
-//! Zone table (local 4K px round the cockpit anchor; y down):
+//! Zone table (local 4K px round the cockpit anchor; y down; board v3.1, R0 yes 2026-12-16):
 //!
 //! | Zone | Outline | Centre | Size | Glass (rise / edge / base) | Holds |
 //! |---|---|---|---|---|---|
-//! | Flower | N discs | d from (0, −10) | R 100 | dome 26 / whole / 10 (a shallow lens) | rank 4: the pool of light under it, its 1000 rpm rings |
-//! | Core | disc | (0, −10) | r 80, black 0.92 | – | the base of rank 1 |
-//! | Gear lens | disc | (0, −10) | r 86 | dome 30 / whole / 10, second layer | rank 1: the gear, cap 104 (two characters 80), seen about 1.1 times larger |
-//! | Beads | 10 discs | y −298, x −315..315, step 70 | r 13 | dome 13 / whole / 4 | rank 1: the shift lights, outside-in |
-//! | Limit ring | arc | r 250 round (0, −10), 150° to 390° | 6 wide | – | rank 3: the rpm fill from idle, the redline, a tick per 1000 rpm outside it, numerals at r 228 inside it, ×1000 at (0, 222) |
-//! | Speed | text | right edge x 600, y −10 | cap 96 | – | rank 2: tabular speed, its unit under it, the rpm readout |
-//! | G lens | disc | (−480, −10) | r 56 | dome 28 / whole / 12 | rank 4: the G light (felt force) |
-//! | Logo zone | rect | (−480, 124) | 240 × 48 | – | rank 5: the car's logo, else the brand or the custom name |
+//! | Flower | N discs | d from (0, −10) | R 110 | dome 28 / whole / 10 (a shallow lens) | rank 4: the pool of light under it and the one 1000 rpm ring scale, which each dome bends, so the rings break at every petal edge |
+//! | Core | disc | (0, −10) | r 70, black 0.92 | – | the base of rank 1 |
+//! | Gear lens | disc | (0, −10) | r 80 | dome 24 / whole / 8, second layer | rank 1: the gear, cap 78 (two characters 56); under its edge the steady shift ring (r 75, 5 wide) |
+//! | Corolla | ring | (0, −10) | r 234, 10 wide | – | rank 1, the rev instrument: dark at rest, a build-up arc from 12 o'clock, the whole ring in the shift lamp at the shift point, segments that strobe on the limiter |
+//! | Speed dome | disc | (450, −18) | r 112 | dome 14 / whole / 6 | rank 2: tabular speed (cap 45) and its unit, under the glass |
+//! | G level | disc | (−420, −44) | r 78 | dome 26 / whole / 8 | rank 4: a bubble level over 0.5 g and 1 g rings; the value under it |
+//! | Logo zone | rect | (−420, 124) | 240 × 64 | – | rank 5: the car's logo, else the brand or the custom name |
 //!
-//! Draw order: the limit ring and its numerals; the pool of light under the flower, its 1000 rpm
-//! rings and the petals' undersides (multiplies); on the limiter the edge light under every
-//! petal's rim; the bead lights; the G light; then one glass layer with the petals, the beads and
-//! the G lens; then the black core and the gear; then the gear lens alone in a second glass layer
-//! (at the shift point every petal rim runs through the middle, so the gear has a lens of its
-//! own); last the speed, the labels and the logo, which no glass covers.
+//! Draw order: the pool of light inside the petal discs, then the ring scale added over black and
+//! pool alike, then the petals' undersides (multiplies) and the steady shift light under every
+//! rim; the corolla; the seats of the speed and the G level, the speed, its unit and the G bubble;
+//! then one glass layer with the petals, the speed dome and the G lens; then the black core, the
+//! shift ring and the gear; then the gear lens alone in a second glass layer (at the shift point
+//! every petal rim runs through the middle, so the gear has a lens of its own); last the G value
+//! and the logo, which no glass covers.
 //!
 //! Signature moments:
 //! - **Bloom:** the opening follows the rpm (a 60 rpm backlash, then the tokens' ribbon spring with
 //!   feed-forward), so the flower opens and turns as the revs climb and closes back on a lift.
-//! - **Limiter:** d is clamped at R, so the figure holds still (the held breath); only the beads
-//!   strobe (10 Hz, `common::ShiftLights`, on their own clock that starts lit); a steady edge light
-//!   in the `shift` colour runs under every petal's rim.
+//! - **Rev instrument** (`REV-LIMITER-SPEC.md`, built into the flower's own corolla): from stage 1
+//!   an arc grows clockwise from 12 o'clock in the stage colours; at the shift rpm the whole ring
+//!   takes the shift lamp (its brightest frame, RL11) with a steady ring round the gear and
+//!   steady rims on every petal, held until the rpm falls the tokens' 120 rpm under the shift
+//!   rpm; only `on_limiter` strobes (10 Hz, `common::ShiftLights::update_split`, lit on its first
+//!   frame), as max(3, N) segments, and the gear pulses at 2 Hz after 0.5 s (`HeroGear`).
+//! - **Limiter:** d is clamped at R, so the figure holds still (the held breath).
 //! - **Upshift:** the pitch moves from 360°/(N − 1) to 360°/N on the `snap` spring. The new petal
 //!   starts exactly on petal 0, its neighbour across the ring, and unfolds from it while the revs
 //!   drop and the flower closes by a quarter to two fifths. A downshift folds the last petal back
@@ -51,72 +55,79 @@
 //! - **Show:** the glass grows in over 200 ms (`OpticalGlass::materialize`), never its opacity.
 //! - **Reduced flash:** the strobe becomes the 2 Hz breath.
 //!
-//! Telemetry: rpm (current, idle, maximum), the tokens' shift point, gear, throttle, speed,
+//! Telemetry: rpm (current, idle), the shift rpm, the limiter flag, gear, throttle, speed,
 //! acceleration and body slip (from local velocity). Nothing is synthesised.
 use crate::clusters::liquid_glass::{aim_studio, studio_glass};
 use crate::common::hero_gear::HeroGear;
-use crate::common::shift::LimiterCue;
 use crate::common::speed::TabularSpeed;
 use crate::common::{ShiftLights, VirtualLight};
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::optics::{absorption_coefficient, normal_reflectance};
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
-    ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals, Smoothed, Spring,
-    Strobe, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
+    deg, vec2, Align, BlendMode, Bloom, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
+    Hysteresis, ImageId, LayerOptions, Layout, Logo, OpticalGlass, Painter, Palette, Piece, Rect, Shape, Signals,
+    Smoothed, Spring, Stroke, TextStyle, Tokens, Tween, VAlign, Vec2, View,
 };
 
 /// Most petals (tenth gear).
 const MAX_PETALS: usize = 10;
-/// Shift-light beads.
-const BEADS: usize = 10;
-/// Most ticks on the limit ring (one per 1000 rpm).
-const MAX_TICKS: usize = 21;
+/// Most rings in the 1000 rpm scale.
+const MAX_RINGS: usize = 21;
 /// Opacity (linear) of the black core under the gear.
 const CORE_ALPHA: f32 = 0.92;
-/// Lateral or longitudinal G at which the light rig, the shear and the G light reach their limits.
+/// Lateral or longitudinal G at which the light rig and the shear reach their limits.
 const G_LIMIT: f32 = 1.5;
 /// Shear of the near and far petal depths per g of lateral acceleration (px).
 const SHEAR_PX_PER_G: [f32; 2] = [2.0, 4.0];
 /// Width of the opening's backlash (rpm): wider than the engine's bounce on the limiter, so the
 /// flower holds still there; a pull is followed at most 30 rpm behind.
 const REV_BAND: f32 = 60.0;
-/// The pool of light under the flower: its floor and what the throttle adds, as intensity of the
-/// palette's primary at the middle; the rim of the pool keeps `POOL_EDGE` of the middle.
-const POOL_FLOOR: f32 = 0.30;
-const POOL_GAIN: f32 = 0.45;
-const POOL_EDGE: f32 = 0.55;
-/// Light the 1000 rpm rings in the pool keep (a multiply), and their width (px).
-const RING_KEEP: f32 = 0.45;
+/// The pool of light under the flower (board v3.1): its stops as (place, colour, linear level),
+/// the colour 0 the palette's secondary and 1 its primary. The board's sRGB factors 0.55, 0.40,
+/// 0.16 and 0.10 are these levels in linear light.
+const POOL_STOPS: [(f32, u8, f32); 4] = [(0.0, 0, 0.268), (0.30, 1, 0.133), (0.909, 1, 0.0177), (1.0, 1, 0.0063)];
+/// The pool's reach past the open flower (px).
+const POOL_PAST: f32 = 20.0;
+/// What the throttle does to the pool: its level with the throttle closed, and what a full
+/// throttle adds (1.0 is the board).
+const POOL_FLOOR: f32 = 0.8;
+const POOL_GAIN: f32 = 0.2;
+/// The ring scale: a share of the palette's light between primary and secondary, its linear level
+/// over black (the board's 0.60 opacity) and its width (px).
+const RING_MIX: f32 = 0.45;
+const RING_LEVEL: f32 = 0.325;
 const RING_PX: f32 = 2.0;
-/// The edge light under every petal's rim on the limiter: its radius inside the outline (px; the
-/// bevel bends it out to the rim), width and brightness.
+/// The steady shift light under every petal's rim: its radius inside the outline (px; the bevel
+/// bends it out to the rim), width and brightness.
 const EDGE_INSET: f32 = 14.0;
 const EDGE_PX: f32 = 3.0;
-const EDGE_LEVEL: f32 = 0.85;
-/// Share of the shift colour's light the beads keep in the strobe's dark phase.
+const EDGE_LEVEL: f32 = 0.55;
+/// The corolla's segments on the limiter: the fewest, the gap between them (degrees), and the
+/// light they keep of the shift lamp.
+const MIN_SEGMENTS: usize = 3;
+const SEGMENT_GAP_DEG: f32 = 18.0;
+const LIMITER_LEVEL: f32 = 0.9;
+/// The halo round the corolla's light: its opacity at the build-up and the shift point.
+const BUILD_HALO: f32 = 0.25;
+const SHIFT_HALO: f32 = 0.30;
 /// The rank-1 lights' bloom: threshold and intensity (the tokens' are 0.7 and 0.8).
 const QUIET_BLOOM: (f32, f32) = (0.75, 0.35);
 /// Share of the key light the clear gear lens keeps: its glint stays off the numeral's strokes.
 const LENS_KEY_SHARE: f32 = 0.35;
-const STROBE_FLOOR: f32 = 0.2;
-/// Added to the strobe's clock (s), so a phase edge that falls on a frame lands the same way
-/// every time (the pilot's `STROBE_LEAD`).
-const STROBE_LEAD: f32 = 1e-4;
 /// Pitch (degrees) within which a folding petal is taken out.
 const FOLD_DONE_DEG: f32 = 0.5;
 /// The brightest a part that never changes may show on black, as relative luminance (tokens
 /// `motion.idle.staticLumaMaxPct`; 4.8:1 on black at 0.19).
 const STATIC_LUMA: f32 = 0.19;
-/// Brightness of the rpm readout and the tach numerals as a share of the ink.
-const DATA_LEVEL: f32 = 0.86;
+/// Brightness of the speed as a share of the ink (the board's (206, 212, 222)).
+const SPEED_LEVEL: f32 = 0.69;
 /// Smallest cap height of a label (px): about 16 arcmin at 1.5 m on the 55-inch panel.
 const MIN_CAP: f32 = 22.0;
-/// How far the rpm readout's raw input must move before its digits change (rpm).
-const RPM_HOLD: f32 = 100.0;
-/// Shortest arc worth drawing (px along the ring).
-const MIN_ARC_PX: f32 = 1.0;
+/// How far the G value must move before its tenths change (tenths of a g).
+const G_HOLD: f32 = 0.6;
+/// Shortest arc worth drawing (degrees).
+const MIN_SWEEP_DEG: f32 = 2.0;
 
 /// Geometry of the cockpit view (local 4K px round the anchor): the zone table above, as data.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -130,82 +141,92 @@ struct Geom {
     lens_r: f32,
     lens_rise: f32,
     lens_base: f32,
+    /// The steady shift ring round the gear, under the lens's edge.
+    cue_r: f32,
+    cue_w: f32,
     gear_cap: f32,
     gear_cap_two: f32,
-    bead_y: f32,
-    bead_x0: f32,
-    bead_step: f32,
-    bead_r: f32,
-    bead_light_r: f32,
-    ring_r: f32,
-    ring_w: f32,
-    ring_start_deg: f32,
-    ring_sweep_deg: f32,
-    tick_in: f32,
-    tick_out: f32,
-    /// The numerals sit inside the ring, between it and the open flower.
-    numeral_r: f32,
-    numeral_cap: f32,
-    /// The scale's unit (×1000) under the flower.
-    scale_label_y: f32,
-    speed_right: f32,
-    speed_y: f32,
+    /// The corolla: the rev instrument round the open flower.
+    corolla_r: f32,
+    corolla_w: f32,
+    build_w: f32,
+    build_halo_w: f32,
+    shift_halo_w: f32,
+    limiter_w: f32,
+    speed: Vec2,
+    speed_r: f32,
+    speed_rise: f32,
+    speed_base: f32,
     speed_cap: f32,
-    unit_y: f32,
-    rpm_y: f32,
-    rpm_cap: f32,
+    unit_dy: f32,
     g_lens: Vec2,
     g_lens_r: f32,
-    g_label_y: f32,
+    g_rise: f32,
+    g_base: f32,
+    /// The 0.5 g and 1 g rings of the level.
+    g_rings: [f32; 2],
+    bubble_r: f32,
+    halo_r: f32,
+    g_value_y: f32,
     logo: Vec2,
     logo_size: Vec2,
 }
 
 const COCKPIT: Geom = Geom {
     center: vec2(0.0, -10.0),
-    petal_r: 100.0,
-    petal_rise: 26.0,
+    petal_r: 110.0,
+    petal_rise: 28.0,
     petal_base: 10.0,
-    core_r: 80.0,
-    lens_r: 86.0,
-    lens_rise: 30.0,
-    lens_base: 10.0,
-    gear_cap: 104.0,
-    gear_cap_two: 80.0,
-    bead_y: -298.0,
-    bead_x0: -315.0,
-    bead_step: 70.0,
-    bead_r: 13.0,
-    bead_light_r: 9.5,
-    ring_r: 250.0,
-    ring_w: 6.0,
-    ring_start_deg: 150.0,
-    ring_sweep_deg: 240.0,
-    tick_in: 257.0,
-    tick_out: 267.0,
-    numeral_r: 228.0,
-    numeral_cap: 22.0,
-    scale_label_y: 222.0,
-    speed_right: 600.0,
-    speed_y: -10.0,
-    speed_cap: 96.0,
-    unit_y: 68.0,
-    rpm_y: 124.0,
-    rpm_cap: 34.0,
-    g_lens: vec2(-480.0, -10.0),
-    g_lens_r: 56.0,
-    g_label_y: 68.0,
-    logo: vec2(-480.0, 124.0),
-    logo_size: vec2(240.0, 48.0),
+    core_r: 70.0,
+    lens_r: 80.0,
+    lens_rise: 24.0,
+    lens_base: 8.0,
+    cue_r: 75.0,
+    cue_w: 5.0,
+    gear_cap: 78.0,
+    gear_cap_two: 56.0,
+    corolla_r: 234.0,
+    corolla_w: 10.0,
+    build_w: 7.0,
+    build_halo_w: 18.0,
+    shift_halo_w: 26.0,
+    limiter_w: 8.0,
+    speed: vec2(450.0, -18.0),
+    speed_r: 112.0,
+    speed_rise: 14.0,
+    speed_base: 6.0,
+    speed_cap: 45.0,
+    unit_dy: 50.0,
+    g_lens: vec2(-420.0, -44.0),
+    g_lens_r: 78.0,
+    g_rise: 26.0,
+    g_base: 8.0,
+    g_rings: [30.0, 60.0],
+    bubble_r: 16.0,
+    halo_r: 28.0,
+    g_value_y: 57.0,
+    logo: vec2(-420.0, 124.0),
+    logo_size: vec2(240.0, 64.0),
 };
 
 impl Geom {
-    fn bead_center(&self, i: usize) -> Vec2 {
-        vec2(self.bead_x0 + self.bead_step * i as f32, self.bead_y)
-    }
-
     fn logo_zone(&self) -> Rect {
         Rect::from_center_size(self.logo, self.logo_size)
+    }
+
+    /// The bubble's offset in the level for a felt force of `g` (g units; x right, y down): one
+    /// g reaches the 1 g ring, and the bubble stops there.
+    fn bubble_offset(&self, g: Vec2) -> Vec2 {
+        let px = g * self.g_rings[1];
+        let len = px.length();
+        if !len.is_finite() {
+            return Vec2::ZERO;
+        }
+        if len > self.g_rings[1] {
+            px * (self.g_rings[1] / len)
+        } else {
+            px
+        }
     }
 }
 
@@ -280,8 +301,8 @@ fn backlash(held: f32, raw: f32, band: f32) -> f32 {
     }
 }
 
-/// A soft bloom for the rank-1 lights (the beads, the gear on the limiter): only their cores
-/// bloom, gently, so the halo stays inside the envelope.
+/// A soft bloom for the rank-1 lights (the corolla's light): only their cores bloom, gently, so
+/// the halo stays inside the envelope.
 fn quiet_bloom() -> LayerOptions {
     LayerOptions {
         bloom: Some(Bloom {
@@ -292,12 +313,49 @@ fn quiet_bloom() -> LayerOptions {
     }
 }
 
-/// `x / G_LIMIT` clamped to −1..=1; 0 when not a number.
-fn g_share(x: f32) -> f32 {
+/// `x` clamped to ±`limit`; 0 when not a number.
+fn finite_clamp(x: f32, limit: f32) -> f32 {
     if x.is_finite() {
-        (x / G_LIMIT).clamp(-1.0, 1.0)
+        x.clamp(-limit, limit)
     } else {
         0.0
+    }
+}
+
+/// The G value as three characters, `d.t`, from tenths of a g (9.9 at most).
+fn g_text(tenths: i64, out: &mut [u8; 3]) -> &str {
+    let t = tenths.clamp(0, 99) as u8;
+    *out = [b'0' + t / 10, b'.', b'0' + t % 10];
+    core::str::from_utf8(out).unwrap_or("0.0")
+}
+
+/// What the corolla shows this frame (`REV-LIMITER-SPEC.md` RL4: four states that differ by
+/// shape, not only by hue).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Corolla {
+    /// Dark housing.
+    Rest,
+    /// The build-up: an arc from 12 o'clock over this share of the ring, in this colour.
+    Build(f32, Color),
+    /// The shift point: the whole ring in the shift lamp.
+    Shift(Color),
+    /// The limiter: segments, lit in this colour, or dark in the strobe's off phase.
+    Limiter(Option<Color>),
+}
+
+/// The corolla's state from the shift lights (`update_split`: the steady shift and the limiter
+/// strobe apart).
+fn corolla_of(lights: &ShiftLights, pal: &Palette) -> Corolla {
+    if lights.strobing() {
+        Corolla::Limiter(lights.color_of(0, pal).map(|c| c.intensity(LIMITER_LEVEL)))
+    } else if lights.over_shift() {
+        Corolla::Shift(pal.shift_lamp())
+    } else if lights.level() > 0.0 {
+        let start = pal.stages[0];
+        let share = lights.level().clamp(0.0, 1.0);
+        Corolla::Build(share, pal.rev_stage(start + share * (1.0 - start)))
+    } else {
+        Corolla::Rest
     }
 }
 
@@ -363,71 +421,11 @@ impl Petals {
     }
 }
 
-/// The beads' lights: `common::ShiftLights` run on the strip's own clock, which starts at the
-/// shift point (the pilot's `Strip`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Strip {
-    lights: ShiftLights,
-    since: Option<f32>,
-    calm: bool,
-}
-
-impl Strip {
-    fn new() -> Self {
-        Self {
-            lights: ShiftLights::new(BEADS as u32),
-            since: None,
-            calm: false,
-        }
-    }
-
-    fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        let over = sig.shift_fraction >= 1.0;
-        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
-        self.since = match (over, self.since) {
-            (false, _) => None,
-            (true, None) => Some(0.0),
-            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
-        };
-        self.calm = reduced_flash;
-        self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
-    }
-
-    fn clock(&self) -> f32 {
-        self.since.map_or(0.0, |t| t + STROBE_LEAD)
-    }
-
-    fn over_shift(&self) -> bool {
-        self.lights.over_shift()
-    }
-
-    fn animating(&self) -> bool {
-        self.lights.animating()
-    }
-
-    /// The light under bead `i` this frame (past the shift point the dark phase keeps
-    /// [`STROBE_FLOOR`] of the shift colour).
-    fn light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.lights.over_shift() {
-            return self.lights.color_of(i, pal);
-        }
-        let level = if self.calm {
-            Strobe::breath(self.clock()).max(STROBE_FLOOR)
-        } else if self.lights.color_of(i, pal).is_some() {
-            1.0
-        } else {
-            STROBE_FLOOR
-        };
-        Some(pal.shift.intensity(level))
-    }
-}
-
 /// The faces this cluster sets (resolved once; a user display font replaces the numerals).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
     gear: FontId,
     speed: FontId,
-    metric: FontId,
     label: FontId,
     wide: FontId,
     role_display: FontId,
@@ -440,8 +438,8 @@ pub struct VisionPetals {
     sig: Signals,
     palette: Palette,
     view: View,
-    /// This frame's glass for the petals, beads and G lens (the token material, leaning to the
-    /// palette's hue), and the clear glass of the gear lens.
+    /// This frame's glass for the petals, the speed dome and the G lens (the token material,
+    /// leaning to the palette's hue), and the clear glass of the gear lens.
     glass: OpticalGlass,
     clear: OpticalGlass,
     /// `1 − R₀` of the glass: what a petal's underside passes.
@@ -464,12 +462,14 @@ pub struct VisionPetals {
     pool_target: f32,
     gear: HeroGear,
     speed: TabularSpeed,
-    rpm_held: Hysteresis,
-    rpm_shown: i64,
-    strip: Strip,
-    cue: LimiterCue,
+    /// The rev instrument's stages: steady shift and limiter strobe apart (`update_split`).
+    lights: ShiftLights,
+    /// The G bubble's offset in the level (px) and its target.
     spot: [Spring; 2],
     spot_target: [f32; 2],
+    /// The G value in tenths of a g, held.
+    g_held: Hysteresis,
+    g_shown: i64,
     defocus: Smoothed<f32>,
     show: Tween,
     fresh: bool,
@@ -490,9 +490,8 @@ impl VisionPetals {
         let display = setup.fonts.role(FontRole::Display);
         let text = setup.fonts.role(FontRole::Text);
         let faces = Faces {
-            gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
+            gear: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
             speed: setup.fonts.find("Saira", 500, false).unwrap_or(display),
-            metric: setup.fonts.find("Saira", 400, false).unwrap_or(display),
             label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
             wide: setup.fonts.role(FontRole::Wide),
             role_display: display,
@@ -522,12 +521,11 @@ impl VisionPetals {
             pool_target: POOL_FLOOR,
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            rpm_held: Hysteresis::new(0.0, RPM_HOLD),
-            rpm_shown: 0,
-            strip: Strip::new(),
-            cue: LimiterCue::new(),
+            lights: ShiftLights::new(2),
             spot: [Spring::new(t.springs.g_ball, 0.0), Spring::new(t.springs.g_ball, 0.0)],
             spot_target: [0.0; 2],
+            g_held: Hysteresis::new(0.0, G_HOLD),
+            g_shown: 0,
             defocus: Smoothed::new(0.0, 0.12),
             show,
             fresh: true,
@@ -586,7 +584,6 @@ impl Cluster for VisionPetals {
         if input.fonts.display != self.faces.role_display {
             self.faces.gear = input.fonts.display;
             self.faces.speed = input.fonts.display;
-            self.faces.metric = input.fonts.display;
             self.faces.role_display = input.fonts.display;
         }
         if self.logo != *input.logo {
@@ -610,20 +607,26 @@ impl Cluster for VisionPetals {
         };
         self.open.update_tracking(self.open_target, rate / span, dt);
 
-        self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        self.cue.update(self.strip.over_shift(), 0.25, dt);
+        // The rev instrument: the steady shift and the limiter strobe apart (spec S2).
+        self.lights.update_split(
+            &sig,
+            sig.on_limiter,
+            input.tokens.rev_stages.hysteresis_rpm,
+            &self.palette,
+            input.t,
+            dt,
+            input.reduced_flash,
+        );
         if self.fresh {
             self.gear.snap(sig.gear);
             self.petals.snap(sig.gear);
             self.open.reset(self.open_target);
             self.fresh = false;
         }
-        self.gear.update(sig.gear, self.cue.held(), dt);
+        self.gear.update_on_limiter(sig.gear, sig.on_limiter, dt);
         self.petals.update(sig.gear, dt);
         self.show.update(dt);
         self.speed.update(sig.speed);
-        let held = self.rpm_held.update(sig.rpm) as f32;
-        self.rpm_shown = ((held / 100.0).round() * 100.0).clamp(0.0, 99_900.0) as i64;
 
         // The pool of light follows the throttle.
         let throttle = if sig.throttle.is_finite() {
@@ -634,17 +637,19 @@ impl Cluster for VisionPetals {
         self.pool_target = POOL_FLOOR + POOL_GAIN * throttle;
         self.pool.update(self.pool_target, dt);
 
-        // Felt force: accelerating right pushes the petals and the G light left.
-        let lat = g_share(sig.g_lat);
-        let long = g_share(sig.g_long);
+        // Felt force: accelerating right pushes the petals and the G bubble left.
+        let lat = finite_clamp(sig.g_lat, G_LIMIT);
+        let long = finite_clamp(sig.g_long, G_LIMIT);
         for (k, px) in SHEAR_PX_PER_G.iter().enumerate() {
-            self.shear_target[k] = -lat * G_LIMIT * px;
+            self.shear_target[k] = -lat * px;
             self.shear[k].update(self.shear_target[k], dt);
         }
-        let reach = geom(self.view).g_lens_r * 0.5;
-        self.spot_target = [-lat * reach, long * reach];
+        let bubble = geom(self.view).bubble_offset(vec2(-lat, long));
+        self.spot_target = [bubble.x, bubble.y];
         self.spot[0].update(self.spot_target[0], dt);
         self.spot[1].update(self.spot_target[1], dt);
+        let felt = vec2(finite_clamp(sig.g_lat, 9.9), finite_clamp(sig.g_long, 9.9)).length();
+        self.g_shown = self.g_held.update(felt * 10.0);
         let slip = if sig.slip_deg.is_finite() {
             ((sig.slip_deg.abs() - 3.0) / 15.0).clamp(0.0, 1.0)
         } else {
@@ -655,7 +660,7 @@ impl Cluster for VisionPetals {
         // The light rig: lateral G swings it, acceleration leans the key light.
         let op = &input.tokens.optics;
         self.light.update(sig.g_lat, dt);
-        self.lean_target = [long * G_LIMIT * op.tilt_per_g, lat * G_LIMIT * op.tilt_per_g];
+        self.lean_target = [long * op.tilt_per_g, lat * op.tilt_per_g];
         self.lean[0].update(self.lean_target[0], dt);
         self.lean[1].update(self.lean_target[1], dt);
         let token_glass = input.tokens.optical_glass(&self.palette);
@@ -680,20 +685,19 @@ impl Cluster for VisionPetals {
         let mut centers = [Vec2::ZERO; MAX_PETALS];
         let n = self.petal_centers(g, &mut centers);
         let petals = &centers[..n];
-        self.draw_ring(p, g, &pal);
         self.draw_pool(p, g, &pal, petals);
-        self.draw_beads(p, g, &pal);
-        self.draw_g(p, g, &pal);
+        self.draw_corolla(p, g, &pal);
+        self.draw_speed(p, g, &pal);
+        self.draw_level(p, g, &pal);
         self.draw_glass(p, g, petals);
         self.draw_gear(p, g, &pal);
-        self.draw_readouts(p, g, &pal);
+        self.draw_labels(p, g, &pal);
     }
 
     fn animating(&self) -> bool {
         self.show.running()
-            || self.strip.animating()
+            || self.lights.animating()
             || self.gear.animating()
-            || self.cue.animating()
             || self.petals.animating()
             || !self.open.settled(self.open_target, 0.001)
             || !self.pool.settled(self.pool_target, 0.002)
@@ -718,115 +722,25 @@ impl VisionPetals {
         n
     }
 
-    /// Rank 3: the limit ring round the flower and its numerals.
-    fn draw_ring(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let roles = pal.roles;
-        let sig = &self.sig;
-        let max = sig.max_rpm;
-        if max.is_nan() || max <= 0.0 {
-            return;
-        }
-        let start = deg(g.ring_start_deg);
-        let sweep = deg(g.ring_sweep_deg);
-        let red = (sig.shift_rpm / max).clamp(0.0, 1.0);
-        // The rpm through the opening's backlash: the engine's bounce on the limiter leaves the
-        // fill still. The fill starts at idle, so nothing in it is lit at every rpm.
-        let rf = (self.rev_rpm / max).clamp(0.0, 1.0);
-        let idle = if sig.idle_rpm.is_finite() {
-            (sig.idle_rpm / max).clamp(0.0, red)
-        } else {
-            0.0
-        };
-        let long_enough = |share: f32| g.ring_r * sweep * share >= MIN_ARC_PX;
-        let static_line = static_ink(roles.ink).intensity(0.5);
-        if long_enough(red) {
-            p.fill(&Shape::arc(g.center, g.ring_r, 2.0, start, sweep * red, Cap::Butt), static_line);
-        }
-        if long_enough(1.0 - red) {
-            p.fill(
-                &Shape::arc(g.center, g.ring_r, g.ring_w, start + sweep * red, sweep * (1.0 - red), Cap::Butt),
-                roles.warning.intensity(0.35),
-            );
-        }
-        let cool = rf.min(red);
-        if long_enough(cool - idle) {
-            let head = (0.06_f32).min(cool - idle);
-            p.fill(
-                &Shape::arc(g.center, g.ring_r, g.ring_w, start + sweep * idle, sweep * (cool - head - idle), Cap::Round),
-                pal.primary.intensity(0.5),
-            );
-            let (h0, h1) = (
-                Vec2::polar(g.center, g.ring_r, start + sweep * (cool - head)),
-                Vec2::polar(g.center, g.ring_r, start + sweep * cool),
-            );
-            p.fill(
-                &Shape::arc(g.center, g.ring_r, g.ring_w, start + sweep * (cool - head), sweep * head, Cap::Round),
-                Gradient::linear(h0, h1)
-                    .stop(0.0, pal.primary.intensity(0.5))
-                    .stop(1.0, pal.primary),
-            );
-        }
-        if long_enough(rf - red) {
-            p.fill(
-                &Shape::arc(g.center, g.ring_r, g.ring_w, start + sweep * red, sweep * (rf - red), Cap::Butt),
-                roles.warning,
-            );
-        }
-        // A tick outside the ring and a numeral inside it every 1000 rpm.
-        let label = static_ink(roles.ink);
-        let numeral = TextStyle::new(self.faces.metric, g.numeral_cap)
-            .paint(label)
-            .align(Align::Center, VAlign::CapMiddle);
-        let hot = TextStyle {
-            ..numeral
-        }
-        .paint(roles.warning.intensity(0.8));
-        for k in 0..MAX_TICKS {
-            let rpm = k as f32 * 1000.0;
-            if rpm > max {
-                break;
-            }
-            let fr = rpm / max;
-            let a = start + sweep * fr;
-            let lit = fr <= rf;
-            let over = fr > red;
-            let ink = match (over, lit) {
-                (true, _) => roles.warning.intensity(0.6),
-                (false, true) => roles.ink.intensity(0.6),
-                (false, false) => static_line,
-            };
-            p.fill(
-                &Shape::line(Vec2::polar(g.center, g.tick_in, a), Vec2::polar(g.center, g.tick_out, a), 2.0),
-                ink,
-            );
-            let at = Vec2::polar(g.center, g.numeral_r, a);
-            p.number(at, k as i64, 1 + u8::from(k >= 10), if over { &hot } else { &numeral }, None);
-        }
-        let unit = TextStyle::new(self.faces.label, self.label_cap)
-            .paint(label)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(g.center.x, g.scale_label_y), "{d7}1000", &unit);
-    }
-
-    /// Rank 4, under the glass: the pool of light (the union of the petal discs, brighter at the
-    /// middle), the 1000 rpm rings in it, the petals' undersides, and on the limiter the edge
-    /// light under every rim.
+    /// Rank 4, under the glass: the pool of light inside the petal discs (one gradient centred on
+    /// the flower), the one 1000 rpm ring scale added over black and pool alike (a petal tip
+    /// reaches ring k at k × 1000 rpm: radius R (1 + opening(k × 1000))), the petals' undersides,
+    /// and from the shift point the steady shift light under every rim.
     fn draw_pool(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, petals: &[Vec2]) {
         let level = self.pool.value().clamp(0.0, 1.0);
-        let reach = 2.0 * g.petal_r + 8.0;
-        let pool = Gradient::radial(g.center, reach)
-            .stop(0.0, pal.secondary.intensity(level))
-            .stop(0.5, pal.primary.intensity(level * (0.5 + 0.5 * POOL_EDGE)))
-            .stop(1.0, pal.primary.intensity(level * POOL_EDGE));
+        let mut pool = Gradient::radial(g.center, 2.0 * g.petal_r + POOL_PAST);
+        for (at, which, k) in POOL_STOPS {
+            let c = if which == 0 { pal.secondary } else { pal.primary };
+            pool = pool.stop(at, c.intensity(k * level));
+        }
         for c in petals {
             p.fill(&Shape::circle(*c, g.petal_r - 1.0), pool);
         }
+        let sig = &self.sig;
+        let ring = static_ink(pal.primary.lerp(pal.secondary, RING_MIX).intensity(RING_LEVEL));
         p.scoped(|p| {
-            p.set_blend(BlendMode::Multiply);
-            // The petal tips reach ring k at k x 1000 rpm: radius R (1 + opening(k x 1000)).
-            let sig = &self.sig;
-            for k in 1..MAX_TICKS {
+            p.set_blend(BlendMode::Add);
+            for k in 1..MAX_RINGS {
                 let rpm = k as f32 * 1000.0;
                 if rpm >= sig.shift_rpm {
                     break;
@@ -837,20 +751,25 @@ impl VisionPetals {
                 }
                 p.stroke(
                     &Shape::circle(g.center, g.petal_r * (1.0 + f)),
-                    Color::WHITE.intensity(RING_KEEP),
+                    ring,
                     Stroke::new(RING_PX),
                 );
             }
+        });
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Multiply);
             // Each petal's underside passes 1 − R₀ of the light under it; multiplies compound,
             // so k petals pass (1 − R₀)^k.
             for c in petals {
-                p.fill(&Shape::circle(*c, g.petal_r - 1.0), Color::WHITE.intensity(self.underside));
+                p.fill(
+                    &Shape::circle(*c, g.petal_r - 1.0),
+                    Color::WHITE.intensity(self.underside),
+                );
             }
         });
-        let heat = self.cue.level();
-        if heat > 0.01 {
-            // Not bloomed: the rims carry it, and a bloom of five rings would spill past the envelope.
-            let edge = pal.shift.intensity(EDGE_LEVEL * heat);
+        if self.lights.over_shift() {
+            // Steady at the shift point and on the limiter alike; not bloomed, the rims carry it.
+            let edge = pal.shift_lamp().intensity(EDGE_LEVEL);
             for c in petals {
                 p.stroke(
                     &Shape::circle(*c, (g.petal_r - EDGE_INSET).max(1.0)),
@@ -861,56 +780,102 @@ impl VisionPetals {
         }
     }
 
-    /// Rank 1: the light under each bead (`common::ShiftLights` owns the stages, the fill order
-    /// and the strobe). An unlit bead is clear glass over black.
-    fn draw_beads(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        p.layer(quiet_bloom(), |p| {
-            for i in 0..BEADS {
-                if let Some(color) = self.strip.light(i, pal) {
-                    let c = g.bead_center(i);
-                    p.fill(
-                        &Shape::circle(c, g.bead_light_r),
-                        Gradient::radial(c, g.bead_light_r)
-                            .stop(0.0, color.lerp(pal.roles.ink, 0.35))
-                            .stop(0.6, color)
-                            .stop(1.0, color),
-                    );
+    /// Rank 1: the corolla round the open flower, the rev instrument (RL4: rest, build-up, shift,
+    /// limiter differ by shape; RL11: the shift ring is its brightest frame).
+    fn draw_corolla(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let c = g.center;
+        let r = g.corolla_r;
+        p.stroke(
+            &Shape::circle(c, r),
+            Color::srgb8(0x0E, 0x1A, 0x26, 255),
+            Stroke::new(g.corolla_w),
+        );
+        p.stroke(
+            &Shape::circle(c, r + g.corolla_w * 0.5),
+            pal.roles.ink.with_alpha(0.10),
+            Stroke::new(1.0),
+        );
+        let top = deg(-90.0);
+        match corolla_of(&self.lights, pal) {
+            Corolla::Rest => {}
+            Corolla::Build(share, color) => {
+                let sweep = deg((359.0 * share).max(MIN_SWEEP_DEG));
+                p.fill(
+                    &Shape::arc(c, r, g.build_halo_w, top, sweep, Cap::Round),
+                    color.fade(BUILD_HALO),
+                );
+                p.layer(quiet_bloom(), |p| {
+                    p.fill(&Shape::arc(c, r, g.build_w, top, sweep, Cap::Round), color);
+                });
+            }
+            Corolla::Shift(lamp) => {
+                p.stroke(&Shape::circle(c, r), lamp.fade(SHIFT_HALO), Stroke::new(g.shift_halo_w));
+                p.layer(quiet_bloom(), |p| {
+                    p.stroke(&Shape::circle(c, r), lamp, Stroke::new(g.corolla_w));
+                });
+            }
+            Corolla::Limiter(lit) => {
+                let n = self.petals.target.max(MIN_SEGMENTS);
+                let step = 360.0 / n as f32;
+                let seg = deg(step - SEGMENT_GAP_DEG);
+                let paint = lit.unwrap_or(Color::srgb8(0x1A, 0x24, 0x33, 255));
+                let draw = |p: &mut Painter<'_>| {
+                    for j in 0..n {
+                        let a = deg(-90.0 + j as f32 * step + SEGMENT_GAP_DEG * 0.5);
+                        p.fill(&Shape::arc(c, r, g.limiter_w, a, seg, Cap::Butt), paint);
+                    }
+                };
+                if lit.is_some() {
+                    p.layer(quiet_bloom(), draw);
+                } else {
+                    draw(p);
                 }
             }
-        });
-    }
-
-    /// Rank 4: the G light under its lens: where the force is felt (1.5 g reaches half the
-    /// radius), a point while the tyres grip and a ring while the car slides, over a crosshair.
-    fn draw_g(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let roles = pal.roles;
-        let d = self.defocus.value().clamp(0.0, 1.0);
-        let scale = static_ink(roles.ink).intensity(0.35);
-        let arm = g.g_lens_r * 0.62;
-        for v in [vec2(arm, 0.0), vec2(0.0, arm)] {
-            p.fill(&Shape::line(g.g_lens - v, g.g_lens + v, 1.0), scale);
         }
-        p.stroke(&Shape::circle(g.g_lens, g.g_lens_r / 6.0), scale, Stroke::rim_px(1.0));
-        let c = g.g_lens + vec2(self.spot[0].value(), self.spot[1].value());
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            let point = g.g_lens_r * 0.4;
-            p.fill(
-                &Shape::circle(c, point),
-                Gradient::radial(c, point)
-                    .stop(0.0, roles.ink.intensity(0.95 * (1.0 - d)))
-                    .stop(0.3, roles.ink.intensity(0.6 * (1.0 - d)))
-                    .stop(0.55, pal.primary.intensity(0.4 * (1.0 - d)))
-                    .stop(1.0, pal.primary.with_alpha(0.0)),
-            );
-            if d > 0.01 {
-                let ring = g.g_lens_r * (0.1 + 0.16 * d);
-                p.stroke(&Shape::circle(c, ring), roles.ink.intensity(0.7 * d), Stroke::new((ring * 0.35).max(1.0)));
-            }
-        });
     }
 
-    /// All the petals, the beads and the G lens in one glass layer, then the black core over the
+    /// Rank 2, under the speed dome: its dark seat, the tabular speed and its unit.
+    fn draw_speed(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let roles = pal.roles;
+        p.fill(&Shape::circle(g.speed, g.speed_r), Color::srgb8(3, 7, 11, 255));
+        let digits = TextStyle::new(self.faces.speed, g.speed_cap)
+            .paint(roles.ink.intensity(SPEED_LEVEL))
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
+        p.number(g.speed, self.speed.value(), 1, &digits, None);
+        let unit = TextStyle::new(self.faces.label, self.label_cap)
+            .paint(static_ink(roles.ink))
+            .tracking(self.tracking)
+            .align(Align::Center, VAlign::CapMiddle);
+        p.text(g.speed + vec2(0.0, g.unit_dy), self.sig.unit.label(), &unit);
+    }
+
+    /// Rank 4, under the G lens: a bubble level. Its seat, a crosshair, the 0.5 g and 1 g rings,
+    /// and the bubble where the force is felt (one g on the 1 g ring); a ring while the car slides.
+    fn draw_level(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let roles = pal.roles;
+        let at = g.g_lens;
+        p.fill(&Shape::circle(at, g.g_lens_r), Color::srgb8(3, 7, 11, 255));
+        let scale = static_ink(roles.ink);
+        for r in g.g_rings {
+            p.stroke(&Shape::circle(at, r), scale.fade(0.7), Stroke::new(1.4));
+        }
+        let arm = g.g_lens_r - 10.0;
+        for v in [vec2(arm, 0.0), vec2(0.0, arm)] {
+            p.fill(&Shape::line(at - v, at + v, 1.0), scale.fade(0.35));
+        }
+        let d = self.defocus.value().clamp(0.0, 1.0);
+        let c = at + vec2(self.spot[0].value(), self.spot[1].value());
+        let bubble = pal.secondary.lerp(roles.ink, 0.5);
+        p.fill(&Shape::circle(c, g.halo_r), pal.primary.fade(0.30));
+        p.fill(&Shape::circle(c, g.bubble_r), bubble.fade(1.0 - 0.6 * d));
+        if d > 0.01 {
+            let ring = g.bubble_r * (1.2 + 0.6 * d);
+            p.stroke(&Shape::circle(c, ring), roles.ink.intensity(0.7 * d), Stroke::new(2.0));
+        }
+    }
+
+    /// The petals, the speed dome and the G lens in one glass layer, then the black core over the
     /// petals' middles. Every petal is its own piece: they never share a blob group, so they
     /// never merge.
     fn draw_glass(&self, p: &mut Painter<'_>, g: &Geom, petals: &[Vec2]) {
@@ -919,13 +884,12 @@ impl VisionPetals {
         for (piece, c) in pieces.iter_mut().zip(petals) {
             *piece = Piece::circle(*c, g.petal_r).dome(g.petal_rise, g.petal_base);
         }
-        let mut beads = [Piece::circle(Vec2::ZERO, 1.0); BEADS];
-        for (i, piece) in beads.iter_mut().enumerate() {
-            *piece = Piece::circle(g.bead_center(i), g.bead_r).dome(g.bead_r, 4.0);
-        }
-        let g_lens = [Piece::circle(g.g_lens, g.g_lens_r).dome(g.g_lens_r * 0.5, 12.0)];
+        let domes = [
+            Piece::circle(g.speed, g.speed_r).dome(g.speed_rise, g.speed_base),
+            Piece::circle(g.g_lens, g.g_lens_r).dome(g.g_rise, g.g_base),
+        ];
         p.layer(LayerOptions::glass(0.0), |p| {
-            for piece in &pieces[..petals.len()] {
+            for piece in pieces[..petals.len()].iter().chain(&domes) {
                 p.fill(
                     &Shape::Blob {
                         pieces: core::slice::from_ref(piece),
@@ -934,22 +898,6 @@ impl VisionPetals {
                     glass,
                 );
             }
-            for piece in &beads {
-                p.fill(
-                    &Shape::Blob {
-                        pieces: core::slice::from_ref(piece),
-                        smooth: 0.0,
-                    },
-                    glass,
-                );
-            }
-            p.fill(
-                &Shape::Blob {
-                    pieces: &g_lens,
-                    smooth: 0.0,
-                },
-                glass,
-            );
         });
         let black = self.palette.roles.oled_black.with_alpha(CORE_ALPHA);
         p.glow(
@@ -963,21 +911,22 @@ impl VisionPetals {
         );
     }
 
-    /// Rank 1: the gear on its core, under a clear dome of its own.
+    /// Rank 1: the steady shift ring and the gear on its core, under a clear dome of its own
+    /// (the gear pulses at 2 Hz on a held limiter: `HeroGear::update_on_limiter`).
     fn draw_gear(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        if self.lights.over_shift() {
+            p.stroke(
+                &Shape::circle(g.center, g.cue_r),
+                pal.shift_lamp(),
+                Stroke::new(g.cue_w),
+            );
+        }
         let cap = if self.gear.gear().label().len() > 1 {
             g.gear_cap_two
         } else {
             g.gear_cap
         };
         self.gear.draw(p, g.center, self.faces.gear, cap, pal);
-        let heat = self.cue.level();
-        if heat > 0.01 {
-            p.layer(quiet_bloom(), |p| {
-                let c = self.gear.color(pal).fade(0.35 * heat);
-                self.gear.draw_with(p, g.center, self.faces.gear, cap, c);
-            });
-        }
         let lens = [Piece::circle(g.center, g.lens_r).dome(g.lens_rise, g.lens_base)];
         let clear = self.clear;
         p.layer(LayerOptions::glass(0.0), |p| {
@@ -991,45 +940,25 @@ impl VisionPetals {
         });
     }
 
-    /// Rank 2 and below, in the open: the speed, its unit, the rpm readout, the G label and the
-    /// logo zone.
-    fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+    /// In the open: the G value under its level and the logo zone.
+    fn draw_labels(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let label_ink = static_ink(roles.ink);
-        let digits = TextStyle::new(self.faces.speed, g.speed_cap)
-            .paint(roles.ink)
+        let value = TextStyle::new(self.faces.speed, MIN_CAP)
+            .paint(roles.ink.intensity(SPEED_LEVEL))
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
-        p.number(vec2(g.speed_right, g.speed_y), self.speed.value(), 3, &digits, None);
+        let mut buf = [0_u8; 3];
+        p.text(
+            vec2(g.g_lens.x - 4.0, g.g_value_y),
+            g_text(self.g_shown, &mut buf),
+            &value,
+        );
         let unit = TextStyle::new(self.faces.label, self.label_cap)
             .paint(label_ink)
             .tracking(self.tracking)
-            .align(Align::Right, VAlign::CapMiddle);
-        p.text(vec2(g.speed_right, g.unit_y), self.sig.unit.label(), &unit);
-        // The rpm readout to the nearest 100, its label after it.
-        let rpm_label = TextStyle::new(self.faces.label, self.label_cap)
-            .paint(label_ink)
-            .tracking(self.tracking)
-            .align(Align::Right, VAlign::CapMiddle);
-        let label_w = p.measure("RPM", &rpm_label).width;
-        p.text(vec2(g.speed_right, g.rpm_y), "RPM", &rpm_label);
-        let rpm_style = TextStyle::new(self.faces.metric, g.rpm_cap)
-            .paint(roles.ink.intensity(DATA_LEVEL))
-            .align(Align::Right, VAlign::CapMiddle)
-            .tabular();
-        // To the nearest 100 the last two figures are always 0: a static part, drawn in the static
-        // ink, so only the figures that change are bright.
-        let zeros_style = TextStyle { ..rpm_style }.paint(label_ink);
-        let zeros = p.text(vec2(g.speed_right - label_w - 12.0, g.rpm_y), "00", &zeros_style);
-        let hundreds = self.rpm_shown / 100;
-        if hundreds > 0 {
-            p.number(vec2(zeros.min.x, g.rpm_y), hundreds, 3, &rpm_style, None);
-        }
-        let g_label = TextStyle::new(self.faces.label, self.label_cap)
-            .paint(label_ink)
-            .tracking(self.tracking)
-            .align(Align::Center, VAlign::CapMiddle);
-        p.text(vec2(g.g_lens.x, g.g_label_y), "G", &g_label);
+            .align(Align::Left, VAlign::CapMiddle);
+        p.text(vec2(g.g_lens.x + 4.0, g.g_value_y), "G", &unit);
         let style = LogoStyle {
             tint: label_ink,
             text: label_ink.into(),
@@ -1102,7 +1031,7 @@ mod tests {
 
     #[test]
     fn neighbouring_centres_at_the_shift_point_are_2r_sin_pi_over_n() {
-        for (n, want) in [(2, 2.0), (3, 1.7321), (4, 1.4142), (6, 1.0), (10, 0.6180)] {
+        for (n, want) in [(2, 2.0), (3, 1.7321), (4, std::f32::consts::SQRT_2), (6, 1.0), (10, 0.6180)] {
             let c = centers(n, 1.0);
             let gap = (c[1] - c[0]).length() / R;
             assert!((gap - want).abs() < 1e-3, "n {n}: {gap}");
@@ -1186,7 +1115,7 @@ mod tests {
         // The drawn stack of two is within 0.8 points of T2², of three within 2.1.
         assert!((stack_transmission(2, r0, top) - t2 * t2).abs() < 0.008);
         assert!((stack_transmission(3, r0, top) - t2.powi(3)).abs() < 0.021);
-        for (k, want) in [(1, 0.836), (2, 0.692), (3, 0.565), (4, 0.453)] {
+        for (k, want) in [(1, 0.836), (2, 0.691), (3, 0.563), (4, 0.451)] {
             assert!((stack_transmission(k, r0, top) - want).abs() < 0.002, "k {k}");
         }
         // Every extra petal passes less light: the depths read.
@@ -1204,41 +1133,125 @@ mod tests {
             assert!(env.contains(r.min) && env.contains(r.max), "{what} {r:?} in {env:?}");
         };
         let reach = 2.0 * g.petal_r + SHEAR_PX_PER_G[1] * G_LIMIT;
-        inside(Rect::from_center_size(g.center, Vec2::splat(2.0 * reach)), "open flower");
-        for i in 0..BEADS {
-            inside(Rect::from_center_size(g.bead_center(i), Vec2::splat(2.0 * g.bead_r)), "bead");
-        }
-        inside(Rect::from_center_size(g.g_lens, Vec2::splat(2.0 * g.g_lens_r)), "G lens");
-        inside(g.logo_zone(), "logo zone");
-        // The ring's ticks and its numerals.
-        for k in 0..=9 {
-            let a = deg(g.ring_start_deg + g.ring_sweep_deg * k as f32 / 9.0);
-            let tick = Vec2::polar(g.center, g.tick_out, a);
-            assert!(env.contains(tick), "tick {tick:?}");
-            let at = Vec2::polar(g.center, g.numeral_r, a);
-            inside(Rect::from_center_size(at, Vec2::splat(g.numeral_cap * 1.6)), "numeral");
-        }
-        // Speed: three digits of cap 96 left of its right edge.
         inside(
-            Rect::from_xywh(g.speed_right - 3.0 * 0.6 * g.speed_cap / 0.7, g.speed_y - 48.0, 3.0 * 0.6 * g.speed_cap / 0.7, 96.0),
-            "speed",
+            Rect::from_center_size(g.center, Vec2::splat(2.0 * reach)),
+            "open flower",
+        );
+        let corolla = g.corolla_r + g.shift_halo_w * 0.5;
+        inside(
+            Rect::from_center_size(g.center, Vec2::splat(2.0 * corolla)),
+            "corolla and its halo",
+        );
+        inside(
+            Rect::from_center_size(g.speed, Vec2::splat(2.0 * g.speed_r)),
+            "speed dome",
+        );
+        inside(
+            Rect::from_center_size(g.g_lens, Vec2::splat(2.0 * g.g_lens_r)),
+            "G lens",
+        );
+        inside(g.logo_zone(), "logo zone");
+        inside(
+            Rect::from_center_size(vec2(g.g_lens.x, g.g_value_y), vec2(120.0, MIN_CAP * 1.6)),
+            "G value",
         );
     }
 
     #[test]
-    fn the_beads_clear_the_ring_and_the_open_flower_clears_the_ring() {
+    fn the_corolla_clears_the_open_flower_and_the_domes_clear_the_corolla() {
         let g = &COCKPIT;
-        let ring_top = g.center.y - g.tick_out;
-        assert!(g.bead_y + g.bead_r < ring_top, "beads overlap the ticks");
-        assert!(2.0 * g.petal_r + SHEAR_PX_PER_G[1] * G_LIMIT < g.ring_r - g.ring_w, "flower reaches the ring");
-        // The numerals sit between the open flower and the ring (a figure reaches 0.8 of its cap
-        // from its centre, corner to corner).
         let open = 2.0 * g.petal_r + SHEAR_PX_PER_G[1] * G_LIMIT;
-        assert!(g.numeral_r - 0.8 * g.numeral_cap > open, "numerals under the open flower");
-        assert!(g.numeral_r + 0.8 * g.numeral_cap < g.ring_r - g.ring_w * 0.5, "numerals on the ring");
-        // The speed and the G lens clear the ring's ticks.
-        assert!(g.speed_right - 3.0 * 0.6 * g.speed_cap / 0.7 > g.center.x + g.tick_out);
-        assert!(g.g_lens.x + g.g_lens_r < g.center.x - g.tick_out);
+        assert!(
+            open < g.corolla_r - g.corolla_w * 0.5,
+            "the open flower reaches the corolla"
+        );
+        let corolla = g.corolla_r + g.shift_halo_w * 0.5;
+        assert!(
+            g.speed.x - g.speed_r > g.center.x + corolla,
+            "speed dome on the corolla"
+        );
+        assert!(g.g_lens.x + g.g_lens_r < g.center.x - corolla, "G lens on the corolla");
+        // The shift ring round the gear lies under the lens and outside the core.
+        assert!(g.cue_r - g.cue_w * 0.5 > g.core_r && g.cue_r + g.cue_w * 0.5 < g.lens_r);
+        // The logo zone sits under the G value.
+        assert!(g.logo_zone().min.y > g.g_value_y + MIN_CAP);
+        // The bubble and its halo stay inside the G lens at its stop.
+        assert!(g.g_rings[1] + g.halo_r < g.g_lens_r + 12.0 && g.g_rings[1] + g.bubble_r < g.g_lens_r);
+    }
+
+    fn lights_at(rpm: f32, on_limiter: bool, t: f32, prev: Option<ShiftLights>) -> ShiftLights {
+        let pal = Palette::family(&Tokens::default(), "liquidGlass");
+        let sig = Signals {
+            rpm,
+            idle_rpm: 800.0,
+            shift_rpm: 8439.0,
+            on_limiter,
+            ..Signals::default()
+        };
+        let mut l = prev.unwrap_or_else(|| ShiftLights::new(2));
+        l.update_split(&sig, on_limiter, 120.0, &pal, t, 1.0 / 60.0, false);
+        l
+    }
+
+    #[test]
+    fn the_corolla_has_four_states_and_the_shift_ring_is_the_brightest() {
+        let pal = Palette::family(&Tokens::default(), "liquidGlass");
+        assert_eq!(corolla_of(&lights_at(3000.0, false, 0.0, None), &pal), Corolla::Rest);
+        let build = corolla_of(&lights_at(7600.0, false, 0.0, None), &pal);
+        let Corolla::Build(share, _) = build else {
+            panic!("{build:?}");
+        };
+        assert!(share > 0.0 && share < 1.0, "{share}");
+        let shift = corolla_of(&lights_at(8460.0, false, 0.0, None), &pal);
+        let Corolla::Shift(lamp) = shift else {
+            panic!("{shift:?}");
+        };
+        // The limiter starts lit, and its segments are dimmer than the whole shift ring (RL11).
+        let lim = corolla_of(&lights_at(8680.0, true, 0.0, None), &pal);
+        let Corolla::Limiter(Some(lit)) = lim else {
+            panic!("{lim:?}");
+        };
+        assert!(lit.luminance() < lamp.luminance());
+        // The shift look holds 120 rpm under the shift rpm and lets go below that.
+        let held = lights_at(8460.0, false, 0.0, None);
+        assert!(matches!(
+            corolla_of(&lights_at(8360.0, false, 0.0, Some(held)), &pal),
+            Corolla::Shift(_)
+        ));
+        assert!(!matches!(
+            corolla_of(&lights_at(8300.0, false, 0.0, Some(held)), &pal),
+            Corolla::Shift(_)
+        ));
+    }
+
+    #[test]
+    fn only_the_limiter_strobes() {
+        let pal = Palette::family(&Tokens::default(), "liquidGlass");
+        let mut l = lights_at(8680.0, true, 0.0, None);
+        let mut dark = false;
+        for k in 1..30 {
+            l = lights_at(8680.0, true, k as f32 / 60.0, Some(l));
+            dark |= matches!(corolla_of(&l, &pal), Corolla::Limiter(None));
+        }
+        assert!(dark, "the limiter never went dark");
+        let mut s = lights_at(8460.0, false, 0.0, None);
+        for k in 1..30 {
+            s = lights_at(8460.0, false, k as f32 / 60.0, Some(s));
+            assert!(matches!(corolla_of(&s, &pal), Corolla::Shift(_)));
+        }
+    }
+
+    #[test]
+    fn the_bubble_stops_on_the_one_g_ring_and_the_value_reads_tenths() {
+        let g = &COCKPIT;
+        assert!((g.bubble_offset(vec2(0.5, 0.0)).x - g.g_rings[0]).abs() < 1e-3);
+        assert!((g.bubble_offset(vec2(3.0, 4.0)).length() - g.g_rings[1]).abs() < 1e-3);
+        assert_eq!(g.bubble_offset(vec2(f32::NAN, 0.0)), Vec2::ZERO);
+        let mut buf = [0_u8; 3];
+        assert_eq!(g_text(9, &mut buf), "0.9");
+        assert_eq!(g_text(12, &mut buf), "1.2");
+        assert_eq!(g_text(250, &mut buf), "9.9");
+        assert_eq!(g_text(-3, &mut buf), "0.0");
     }
 
     #[test]
@@ -1260,7 +1273,11 @@ mod tests {
         let seen = clear + sight.offset.x;
         // The gear glyph's half height, and half the width of "10" at its smaller cap (two figures
         // of about 0.47 em each, the cap being 0.7 em: 0.67 of the cap).
-        assert!(g.gear_cap * 0.5 < seen, "gear half cap {} beyond {seen}", g.gear_cap * 0.5);
+        assert!(
+            g.gear_cap * 0.5 < seen,
+            "gear half cap {} beyond {seen}",
+            g.gear_cap * 0.5
+        );
         assert!(g.gear_cap_two * 0.68 < seen, "two-character gear beyond {seen}");
         // The black core covers everything the lens shows of the middle.
         assert!(g.core_r > seen);

@@ -39,3 +39,27 @@ TJX's rejection patterns to check against named crops: (a) nothing like the benc
 
   A Cycles render of clear sapphire domes (n 1.768) over the same ring scale is the optics evidence. The domes read only by the ring breaks and the studio glints, so the code follows that render, not the board's darker pool. Answers: `review\R0_board_v3.1_answers.md`.
 - Render of the current (v2) code on the local GPU (preview-export, GPU p50 0.372 ms): the petals still read as opaque blue discs, and a raw `{d7}1000` format token is drawn under the flower (`mod.rs` line 809, the scale-unit label). The v3.1 code drops that label.
+- 2026-12-16 ~09:20 UTC. R0 on board v3.1: yes, go to plates (`D:\FH6\dashes\vision_petals\review\R0_board_v3.1.md`). Carried items N1 to N4:
+  - N2, where the blue comes from: it is the light pool under the flower, not a tint in the glass. A radial emitter (`pool`: pale secondary at the centre, palette primary toward the rim, dark at 2R + 24) sits under the domes. The sapphire stays clear, n 1.768 with no body tint (family 3A). The Cycles evidence has the same emissive pool disc under clear glass, and it reads blue there too. The board darkens each petal a little more than Cycles does (a black 0.077 per face plus the rim band). The code draws the pool with the palette's primary and lets `OpticalGlass` transmit it, so the code matches the board's hue; the per-face loss is the physical 0.923 (optics.md §8).
+  - N3, the static check over the four v3.1 state boards (`visual-review static`, cockpit view): areas 1 to 5 are over the 0.20 cap at 0.920. They are live numerals that share strokes across the four pictures, not static ink:
+    - areas 1, 3 and 4 (around 1907 to 1939, 1793 to 1861) are the gear numeral N, 4, 5 and 3, whose vertical stems overlap at the core;
+    - areas 2 and 5 (around 1466 to 1493, 1885 to 1901) are the G value 0.0, 0.1, 0.3 and 1.0 sharing their first digit and point.
+
+    This is the known false positive of a four-picture static check, and it clears with the sequence folder. The static structure is at or below 0.20 (p95 0.164); the wordmark and name are 0.200.
+  - N4: the generator and lens scratch moved from E: (pagefile only) to `C:\FH6\dashes\vision_petals\scratch\` and are archived at `D:\FH6\dashes\vision_petals\archive\scratch-2026-12-16\` (diff-checked identical). The E: copy is removed.
+  - N1: optics evidence v2 is queued on the local GPU. It uses lathe-turned domes with a flat base and a 0.05 R straight edge, smooth shading with creases at 40°, 1536 samples, clamped direct 4 and indirect 1.5, glossy blur, no caustics, and a dim overhead softbox so each dome reads as an object.
+- 2026-12-16 ~13:00 UTC. Plates and optics after R0 yes.
+  - Dusk plate v3 (seed 51203, seam denoise 0.55, half width 0.07) fails the 1:1 check. There is a luminance step at the left/right wrap, because the 4x upscaler pads the borders. Hikers and a bush were also drawn on the peak and in the lake. The recipe now joins the wrap over 48 columns (`join_wrap`, with a unit test) and bans people, hikers, figures, trees, bushes and islands in the negative. Plate v4 is queued.
+  - N1 optics evidence v3 and v4 drop the square overhead softbox, which drew white rectangles. A horizon ring in the world, visible to rays but not the camera, gives each dome edge a thin rim. That fixed the glints. The overlapping stacked domes still showed facet shards over the black core, and G8 a swirl, so v5 fuses the drops into one body by voxel union and smoothing (the family's liquid smooth union) and has no inner faces. v5 is queued.
+- 2026-12-16 ~13:10 UTC. The v3.1 board is in the code (`mod.rs`):
+  - R is now 110 and the core 70. The beads, limit arc, tick numerals, rpm readout and the broken `{d7}1000` label are gone.
+  - The ring scale is added over black and pool alike, so each dome bends it and the rings break at every petal edge.
+  - The corolla (r 234) is the rev instrument, driven by `ShiftLights::update_split`. It is dark at rest. The build-up arc runs from 12 o'clock in the stage colours. At the shift point the whole ring takes the shift lamp, with steady rims on the petals and a steady ring round the gear, released 120 rpm under the shift rpm. Only `on_limiter` strobes, as max(3, N) segments, and `HeroGear::update_on_limiter` pulses the gear.
+  - The speed sits under a low dome at (450, −18), and the G bubble level (0.5 g and 1 g rings) at (−420, −44) with its value under it. The logo zone is under the G value.
+  - The pool uses the board's stops in linear light, and the throttle moves it from 0.8 to 1.0 of the board. That makes N2 hold in code: the blue is the pool under clear glass.
+  - Tests cover the corolla's four states, RL11 (shift is the brightest), the 120 rpm hold, that only the limiter strobes, the envelope and clearances, and the bubble stop.
+  - Departures from the board:
+    - The G rings' "0.5" and "1" labels are dropped, because at 13 px they are under the dash's 22 px label minimum; the value under the level gives the number.
+    - The MPH unit and the G value use the 22 px minimum cap.
+    - The limiter gear pulse is the kit's `HeroGear` pulse (25% dim at 2 Hz), not the board's ×1.06 size.
+    - The petals' Fresnel darkening and rims come from `OpticalGlass`, not painted, by the glass rule.
