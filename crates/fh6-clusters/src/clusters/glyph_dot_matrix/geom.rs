@@ -1,17 +1,7 @@
-//! The zone table (Penpot page `07 · GlyphDotMatrix`, board round 6): every size and position in
-//! local 4K px around the cockpit anchor (1920, 1835). The board's 4K coordinates minus the
-//! anchor give these numbers. Cockpit only; the envelope is (-720, -320, 1440, 560).
+//! The zone table (board round 7, `D:\FH6\dashes\glyph_dot_matrix\boards\r7\`): every size and
+//! position in local 4K px around the cockpit anchor (1920, 1835). The board's 4K coordinates
+//! minus the anchor give these numbers. Cockpit only; the envelope is (-720, -320, 1440, 560).
 use fh6_kit::{vec2, Rect, Vec2};
-
-/// The 11 shift super-dots on their lamp strip.
-pub(super) const LAMPS: usize = 11;
-/// Lamp pitch and lens diameter.
-pub(super) const LAMP_PITCH: f32 = 72.0;
-pub(super) const LAMP_D: f32 = 30.0;
-/// The first lamp's centre.
-pub(super) const LAMP_0: Vec2 = Vec2::new(-360.0, -283.0);
-/// The lamp strip's housing (x, y, w, h).
-pub(super) const LAMP_STRIP: [f32; 4] = [-380.0, -304.0, 760.0, 42.0];
 
 /// The gear's 5 × 7 epoxy module.
 pub(super) const GEAR_MODULE: [f32; 4] = [-108.0, -235.0, 216.0, 288.0];
@@ -41,6 +31,9 @@ pub(super) const BAR_PITCH: f32 = 18.0;
 pub(super) const BAR_D: f32 = 14.0;
 pub(super) const BAR_X0: f32 = -574.0;
 pub(super) const BAR_ROWS: [f32; 3] = [107.0, 125.0, 143.0];
+/// The limiter strobe (rev-limiter RL13): the middle-row lenses of the bar's last columns, one
+/// element 14 px tall inside the bar's own form.
+pub(super) const LIMITER_COLS: usize = 2;
 pub(super) const BRAKE_Y: f32 = 170.0;
 /// The bar strip's housing (eight modules) and the brake strip.
 pub(super) const BAR_STRIP: [f32; 4] = [-590.0, 87.0, 1180.0, 70.0];
@@ -83,12 +76,6 @@ pub(super) const LOGO_ZONE: [f32; 4] = [512.0, -248.0, 192.0, 96.0];
 #[must_use]
 pub(super) fn rect(z: [f32; 4]) -> Rect {
     Rect::from_xywh(z[0], z[1], z[2], z[3])
-}
-
-/// Lamp `k`'s centre.
-#[must_use]
-pub(super) fn lamp(k: usize) -> Vec2 {
-    LAMP_0 + vec2(LAMP_PITCH * k as f32, 0.0)
 }
 
 /// The gear lens at `row`, `col`.
@@ -137,8 +124,7 @@ pub(super) fn drive_dot(ch: usize, row: usize, col: usize) -> Vec2 {
 
 /// Every drawn zone, for the envelope test.
 #[cfg(test)]
-pub(super) const ZONES: [[f32; 4]; 7] = [
-    LAMP_STRIP,
+pub(super) const ZONES: [[f32; 4]; 6] = [
     GEAR_MODULE,
     SPEED_PACKAGE,
     BAR_STRIP,
@@ -199,7 +185,6 @@ mod tests {
         let r = |z| rect(z);
         let pairs = [
             (GEAR_MODULE, SPEED_PACKAGE),
-            (LAMP_STRIP, GEAR_MODULE),
             (GEAR_MODULE, BAR_STRIP),
             (SPEED_PACKAGE, LOGO_ZONE),
         ];
@@ -208,8 +193,17 @@ mod tests {
             let apart = a.max.x <= b.min.x || b.max.x <= a.min.x || a.max.y <= b.min.y || b.max.y <= a.min.y;
             assert!(apart, "{a:?} {b:?}");
         }
-        // The dyno's crown clears the lamp strip, and its right edge the gear module.
+        // The dyno's right edge clears the gear module, and its crown stays inside the envelope.
         assert!(dyno_dot(BAR_COLS - 1, 0.0).x + DYNO_DOT_R < GEAR_MODULE[0]);
-        assert!(dyno_dot(0, DYNO_ROWS as f32 + 2.0).y - DYNO_DOT_R > LAMP_STRIP[1] + LAMP_STRIP[3]);
+        assert!(dyno_dot(0, DYNO_ROWS as f32 + 2.0).y - DYNO_DOT_R > ENVELOPE[1]);
+    }
+
+    #[test]
+    fn the_limiter_strobe_is_one_small_element_inside_the_bar() {
+        // RL13: at most 42 px on its longest side; here two lenses at the bar's end (32 x 14).
+        const { assert!(LIMITER_COLS >= 1 && LIMITER_COLS <= 4) };
+        let w = BAR_PITCH * (LIMITER_COLS - 1) as f32 + BAR_D;
+        assert!(BAR_D <= 42.0 && w <= 42.0, "{w}");
+        assert!(bar_x(BAR_COLS - LIMITER_COLS) > rect(BAR_STRIP).min.x);
     }
 }

@@ -1,6 +1,6 @@
 //! The rendered hardware from `assets/clusters/glyph_dot_matrix/` (recipe
-//! `tools/asset-forge/src/recipes/glyph_dot_matrix.rs`): the lamp strip, the gear's epoxy module,
-//! the HDSP speed package and the bar strip, each rendered unlit at two key-light azimuths
+//! `tools/asset-forge/src/recipes/glyph_dot_matrix.rs`): the gear's epoxy module, the HDSP speed
+//! package and the bar strip, each rendered unlit at two key-light azimuths
 //! (−160° and −110°) and cross-faded by the virtual light, plus the ComfyUI filter sheet. Every
 //! part has a procedural fallback, drawn when its file is missing.
 use super::geom::{self, rect};
@@ -34,7 +34,6 @@ impl Part {
 /// The loaded hardware (`None` where a file is missing).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Hardware {
-    lamps: Part,
     gear: Part,
     package: Part,
     bar: Part,
@@ -69,7 +68,6 @@ impl Hardware {
     /// Loads every part once.
     pub fn load(setup: &mut Setup<'_>) -> Self {
         Self {
-            lamps: part(setup, "lamp_strip", geom::LAMP_STRIP),
             gear: part(setup, "gear_module", geom::GEAR_MODULE),
             package: part(setup, "hdsp_package", geom::SPEED_PACKAGE),
             bar: part(
@@ -86,7 +84,6 @@ impl Hardware {
     pub fn none() -> Self {
         let empty = |zone| Part { a: None, b: None, zone };
         Self {
-            lamps: empty(geom::LAMP_STRIP),
             gear: empty(geom::GEAR_MODULE),
             package: empty(geom::SPEED_PACKAGE),
             bar: empty(geom::BAR_STRIP),
@@ -98,7 +95,7 @@ impl Hardware {
     /// (the OSD face colour; white keeps the render).
     pub fn draw(&self, p: &mut Painter<'_>, light: f32, face: Color) {
         let w = light_weight(light);
-        for part in [&self.lamps, &self.gear, &self.package, &self.bar] {
+        for part in [&self.gear, &self.package, &self.bar] {
             if !draw_part(p, part, w, face) {
                 fallback(p, part.zone, face);
                 wells(p, part.zone);
@@ -186,11 +183,7 @@ fn fallback(p: &mut Painter<'_>, zone: [f32; 4], face: Color) {
 fn wells(p: &mut Painter<'_>, zone: [f32; 4]) {
     let lens = Color::linear(0.010, 0.010, 0.011, 1.0);
     let die = Color::linear(0.008, 0.008, 0.010, 1.0);
-    if zone == geom::LAMP_STRIP {
-        for k in 0..geom::LAMPS {
-            p.fill(&Shape::circle(geom::lamp(k), geom::LAMP_D * 0.5), lens);
-        }
-    } else if zone == geom::GEAR_MODULE {
+    if zone == geom::GEAR_MODULE {
         for row in 0..super::glyphs::ROWS {
             for col in 0..super::glyphs::COLS {
                 p.fill(&Shape::circle(geom::gear_lens(row, col), geom::GEAR_D * 0.5), lens);

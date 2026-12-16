@@ -14,15 +14,15 @@
 //!   ceramic carrier, a dark cavity floor, 140 square dice on gold pads, gold bond wires, a
 //!   driver die between the characters of each pair, and a glass lid over it all.
 //! - **Gear module (Blender):** the single-character 5×7 epoxy module with 35 lens wells and
-//!   flat grey diffused lenses (TA07/TA12 class).
-//! - **Lamp strip (Blender):** the 11 shift super-dot wells in a black rail.
+//!   flat grey diffused lenses (TA07/TA12 class), in a raised moulded bezel frame with a deep
+//!   bevel (v2, board r7: the first build's housing read as a flat slab).
 //! - **Bar strip (Blender):** the 64×3 rev bar in eight moulded modules, with its own brake row.
 //!
 //! Each part is rendered top-down and orthographic at 2 px per 4K px, once per key-light azimuth
 //! (−160° and −110°, the same swing as the Retro family's other plates; the dash blends the two
-//! with lateral G), with a transparent film. The geometry is the reviewed Penpot board, round 5
-//! (2026-12-08, `D:\FH6\dashes\glyph_dot_matrix\boards\r5\`): if the build thread moves a part,
-//! it changes the numbers here and re-runs the set.
+//! with lateral G), with a transparent film. The geometry is the reviewed board, round 7
+//! (2026-12-16, `D:\FH6\dashes\glyph_dot_matrix\boards\r7\`; r5 and r6 had a lamp strip, now
+//! gone): if the build thread moves a part, it changes the numbers here and re-runs the set.
 //!
 //! `cargo run --release -p asset-forge -- --masters glyph_dot_matrix build --set glyph_dot_matrix`.
 //! The SDXL renders are cached in the forge scratch by their fingerprints; the Blender renders are
@@ -58,13 +58,13 @@ struct PartSpec {
     name: &'static str,
     /// Width and height (4K local px).
     size: (f32, f32),
-    /// Top-left on the 3840x2160 board (round 5).
+    /// Top-left on the 3840x2160 board (round 7).
     at: (f32, f32),
     /// What the dash uses it for (the ledger's last column).
     use_: &'static str,
 }
 
-const PARTS: [PartSpec; 4] = [
+const PARTS: [PartSpec; 3] = [
     PartSpec {
         name: "hdsp_package",
         size: (376.0, 160.0),
@@ -76,12 +76,6 @@ const PARTS: [PartSpec; 4] = [
         size: (216.0, 288.0),
         at: (1812.0, 1600.0),
         use_: "the gear's 5×7 epoxy module under the procedural lit lenses (30 px pitch, 24 px lenses)",
-    },
-    PartSpec {
-        name: "lamp_strip",
-        size: (760.0, 42.0),
-        at: (1540.0, 1531.0),
-        use_: "the rail of the 11 shift super-dots under the procedural lamps (72 px pitch, 30 px lenses)",
     },
     PartSpec {
         name: "bar_strip",
@@ -289,21 +283,18 @@ if KIND == 'hdsp_package':
     wires('bond_wires', spans, 6.7, 4.0, 0.45, GOLD)
     slab('lid', 5.0, 5.0, W - 10.0, H - 10.0, 4.0, 14.0, 1.6, 0.6, LID)
 elif KIND == 'gear_module':
-    body = slab('body', 0.0, 0.0, W, H, 6.0, 0.0, 10.0, 1.6, EPOXY)
+    # v2: a deeper outer bevel, and a raised moulded bezel frame round the lens face (8 px wide,
+    # 5 px proud of it), so the module reads as a moulded part, not a flat slab.
+    body = slab('body', 0.0, 0.0, W, H, 6.0, 0.0, 10.0, 3.2, EPOXY)
     face = slab('face', 8.0, 8.0, W - 16.0, H - 16.0, 3.0, 10.0, 1.0, 0.4, EPOXY)
+    for (fx, fy, fw, fh) in ((0.0, 0.0, W, 8.0), (0.0, H - 8.0, W, 8.0), (0.0, 0.0, 8.0, H), (W - 8.0, 0.0, 8.0, H)):
+        slab('frame_%d_%d' % (fx, fy), fx, fy, fw, fh, 2.0, 10.0, 5.0, 1.6, EPOXY)
     holes = [(48.0 + c * 30.0, 54.0 + r * 30.0, 27.0) for r in range(7) for c in range(5)]
     drill(face, holes, 3.0)
     drill(body, holes, 3.0)
     for (cx, cy, _) in holes:
         disc('well_%d_%d' % (cx, cy), cx, cy, 27.0, 7.0, 0.2, 0.0, WELL)
         disc('lens_%d_%d' % (cx, cy), cx, cy, 24.0, 7.2, 1.6, 0.9, LENS)
-elif KIND == 'lamp_strip':
-    rail = slab('rail', 0.0, 0.0, W, H, 4.0, 0.0, 8.0, 1.2, EPOXY)
-    holes = [(20.0 + 72.0 * k, 21.0, 34.0) for k in range(11)]
-    drill(rail, holes, 3.0)
-    for (cx, cy, _) in holes:
-        disc('well_%d' % cx, cx, cy, 34.0, 5.0, 0.2, 0.0, WELL)
-        disc('lens_%d' % cx, cx, cy, 30.0, 5.2, 1.8, 1.0, LENS)
 elif KIND == 'bar_strip':
     holes = []
     for m in range(8):
@@ -329,7 +320,8 @@ elif KIND == 'bar_strip':
 else:
     raise SystemExit('unknown kind ' + KIND)
 
-studio_world(sc, strength=0.35, rotation=0.0, visible=False)
+# The gear module takes a brighter world (v2), so its bevel and frame read without zooming.
+studio_world(sc, strength=(0.9 if KIND == 'gear_module' else 0.35), rotation=0.0, visible=False)
 span_x = W + 2.0 * MARGIN
 span_y = H + 2.0 * MARGIN
 resolution(sc, round(span_x * S), round(span_y * S))
@@ -410,7 +402,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     ));
     let mut grain_notes = Vec::new();
     let mut grain_paths = Vec::new();
-    for (name, prompt, seed) in [("ceramic", CERAMIC_PROMPT, CERAMIC_SEED), ("epoxy", EPOXY_PROMPT, EPOXY_SEED)] {
+    for (name, prompt, seed) in [
+        ("ceramic", CERAMIC_PROMPT, CERAMIC_SEED),
+        ("epoxy", EPOXY_PROMPT, EPOXY_SEED),
+    ] {
         let raw = sdxl_cached(ctx, &scratch, name, prompt, GRAIN_NEGATIVE, seed)?;
         let grain = modulation(&raw, GRAIN_SIZE, (0.0, 1.0));
         let path = scratch.join(format!("{name}_grain.png"));
@@ -456,7 +451,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
                 use_ = part.use_,
             ));
             if i == 0 {
-                over(&mut preview, &img::box_down(&im, SCALE as usize), part.at.0 - MARGIN, part.at.1 - MARGIN);
+                over(
+                    &mut preview,
+                    &img::box_down(&im, SCALE as usize),
+                    part.at.0 - MARGIN,
+                    part.at.1 - MARGIN,
+                );
             }
         }
     }

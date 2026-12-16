@@ -1,23 +1,24 @@
 //! Glyph Dot Matrix (`ClusterTheme::GlyphDotMatrix`), catalog row 6, build #21.
 //! Retro category, Modern Digital 2027 family, cockpit only.
 //!
-//! A 1980s LED dot-matrix display drawn as the real parts (`spec.md`, board round 6): a 5 × 7
+//! A 1980s LED dot-matrix display drawn as the real parts (`spec.md`, board round 7): a 5 × 7
 //! epoxy module for the gear, an HDSP-2000-class 4-character package for the speed, a 64 × 3
-//! scoreboard dot bar with a brake row, a lamp strip of 11 super-dots, and a self-drawing dyno.
+//! scoreboard dot bar with a brake row, and a self-drawing dyno.
 //! The hardware is the rendered Blender set (`hardware`); the light is procedural: every lit dot,
 //! die and lens is drawn here, with original 5 × 7 bitmaps (`glyphs`) and the learned curves
 //! (`dyno`). Zones are in `geom`.
 //!
-//! Rev indication (rev-limiter law, one instrument on the shared `Signals`): the bar fills from
-//! idle and turns to the shift colour at `shift_rpm`; the super-dots fill outside-in toward the
-//! gear from the first stage, all show steady at the shift point (and the gear's lit lenses take
-//! the shift colour, the steady cue at the gear), and only `on_limiter` strobes them at 10 Hz,
-//! lit on its first frame.
+//! Rev indication (rev-limiter law; board r7 after Lead · Design's RL1 ruling): one instrument,
+//! the bar, on the shared `Signals`. Its fill is the build-up. From `shift_rpm` the whole red
+//! zone lights steady with a white-hot head, and the gear window's rim lights in the shift colour
+//! (the steady cue at the gear, RL20). Only `on_limiter` strobes, one white-hot element at the
+//! bar's end (the middle row of its last columns) at 10 Hz, lit on its first frame, over the
+//! steady red zone.
 //!
 //! OSD options (`config.extra`, DESIGN_BAR §3; the first value is the default):
 //! - `GlyphDotMatrixLed`: `yellow` (583 nm), `hered` (635 nm), `red` (655 nm), `green`
 //!   (569 nm), `custom` (the palette's primary): the display's LED colour.
-//! - `GlyphDotMatrixShiftLed`: `hered`, `yellow`, `green`: the super-dots and the red zone.
+//! - `GlyphDotMatrixShiftLed`: `hered`, `yellow`, `green`: the red zone and the gear rim.
 //! - `GlyphDotMatrixFilter`: `grey`, `red`, `purple`, `amber`, `none`: the contrast filter.
 //! - `GlyphDotMatrixFace`: `black_epoxy`, `plum_ceramic`, `grey_face`: the face colour.
 //! - `GlyphDotMatrixDie`: `auto`, `round`, `square`: the speed package's die form.
@@ -46,11 +47,14 @@ use hardware::Hardware;
 const RASTER_S: f32 = 0.05;
 /// A re-rastering row's light before it pops.
 const RASTER_LOW: f32 = 0.6;
-/// The super-dots' release time constant (tokens: release ≤ 50 ms).
-const RELEASE_TAU: f32 = 0.025;
-/// The strobe's off phase keeps this share of the lamps' light, so a still of the limiter never
-/// reads as idle (the lens catching light).
-const STROBE_OFF: f32 = 0.2;
+/// The limiter element's white-hot: white with this share of the display colour (warm, as a
+/// driven-hard LED looks), never a saturated red (RL13).
+const WHITE_HOT_TINT: f32 = 0.12;
+/// The limiter's off phase (Lead · Design R0, RL4): the strobe lenses keep a warm ember, the
+/// shift colour half way to the white-hot, so limiter-off never looks like shift. It also sits
+/// at half the lit lens's luminance, so it reads in the luminance-only and CVD views too (RL19).
+const EMBER_MIX: f32 = 0.5;
+const EMBER_Y: f32 = 0.5;
 /// Static print (scale, labels, legend, unlit shy cells): relative luminance, at or under the
 /// 0.20 static cap (spec.md, decided 2026-12-09).
 const STATIC_LUM: f32 = 0.17;
@@ -72,6 +76,11 @@ const BOOST_SEEN_PSI: f32 = 0.5;
 const SPEED_HYSTERESIS: f32 = 0.6;
 /// The bar moves by whole columns once the value moves by this many columns.
 const BAR_HYSTERESIS: f32 = 0.6;
+/// The gear window's lit rim (the RL20 shift cue): its offset from the window (inside the
+/// module's 8 px border), its line width and its soft spill.
+const GEAR_RIM_INSET: f32 = 4.0;
+const GEAR_RIM_W: f32 = 3.0;
+const GEAR_RIM_GLOW: f32 = 10.0;
 /// Rows of the dyno the torque curve may use (torque sits under the power peak's height).
 const TORQUE_SHARE: f32 = 0.85;
 
@@ -229,11 +238,11 @@ impl Options {
     }
 }
 
-/// The super-dots: outside-in fill from the first stage, steady at the shift point, a 10 Hz
-/// strobe only on the limiter (rev-limiter spec RL4 to RL10, RL13, RL14, RL17).
+/// The rev states the bar shows (rev-limiter spec RL4 to RL10, RL13, RL14, RL17): the fill is
+/// the build-up; from the shift point the red zone lights steady and the gear window's rim
+/// lights; on the limiter one white-hot element at the bar's end strobes at 10 Hz over it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Lamps {
-    level: f32,
+struct Revs {
     over_shift: bool,
     limiter: bool,
     clock: StrobeClock,
@@ -241,10 +250,9 @@ struct Lamps {
     breath: f32,
 }
 
-impl Lamps {
+impl Revs {
     fn new() -> Self {
         Self {
-            level: 0.0,
             over_shift: false,
             limiter: false,
             clock: StrobeClock::default(),
@@ -253,8 +261,7 @@ impl Lamps {
         }
     }
 
-    /// Advances with this frame's rpm, the shift and limiter states and the build-up's first
-    /// stage (a fraction of the shift rpm).
+    /// Advances with this frame's rpm and the shift and limiter states.
     #[allow(clippy::too_many_arguments)]
     fn update(
         &mut self,
@@ -263,7 +270,6 @@ impl Lamps {
         on_limiter: bool,
         cue: bool,
         hysteresis: f32,
-        start: f32,
         t: f32,
         dt: f32,
         reduced_flash: bool,
@@ -280,19 +286,6 @@ impl Lamps {
         } else {
             self.over_shift
         };
-        let target = if self.over_shift || on_limiter {
-            1.0
-        } else if cue && shift >= 1.0 {
-            ((rpm / shift - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        if target >= self.level {
-            self.level = target;
-        } else {
-            let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
-            self.level += (target - self.level) * k;
-        }
         self.clock.update(on_limiter, dt);
         if reduced_flash {
             self.on = true;
@@ -303,27 +296,22 @@ impl Lamps {
         }
     }
 
-    /// The light of lamp `k` (0 = unlit), and whether it shows the shift colour.
-    fn lamp(&self, k: usize) -> (f32, bool) {
-        let half = (geom::LAMPS - 1) as f32 * 0.5;
-        let d = (k as f32 - half).abs();
-        // 0 for the outermost pair, 1 for the centre lamp: they light outside-in.
-        let rank = 1.0 - d / half.max(0.5);
-        if self.level <= 0.0 || self.level < rank - 1e-4 {
-            return (0.0, false);
-        }
-        let shift = self.over_shift || self.limiter;
-        let light = if self.limiter && !self.on {
-            STROBE_OFF
+    /// True on the limiter's off phase: the strobe lenses show the ember.
+    fn ember(&self) -> bool {
+        self.limiter && !self.on
+    }
+
+    /// The limiter element's white-hot share this frame: 0 shows the steady bar under it.
+    fn strobe(&self) -> f32 {
+        if !self.limiter || !self.on {
+            0.0
         } else {
             self.breath
-        };
-        // In the build-up the outer two pairs are the display colour, the inner lamps red.
-        (light, shift || rank > 0.3)
+        }
     }
 
     fn animating(&self) -> bool {
-        self.limiter || (self.level > 0.0 && self.level < 1.0)
+        self.limiter
     }
 }
 
@@ -341,7 +329,7 @@ pub struct GlyphDotMatrix {
     wide: FontId,
     opts: Options,
     light: VirtualLight,
-    lamps: Lamps,
+    revs: Revs,
     dyno: Dyno,
     gear: Gear,
     raster: Tween,
@@ -380,7 +368,7 @@ impl GlyphDotMatrix {
             wide,
             opts: Options::default(),
             light: VirtualLight::new(setup.tokens),
-            lamps: Lamps::new(),
+            revs: Revs::new(),
             dyno: Dyno::new(),
             gear: Gear::Neutral,
             raster: Tween::new(RASTER_S),
@@ -469,14 +457,12 @@ impl Cluster for GlyphDotMatrix {
             .sample(self.rpm, self.power, self.throttle, matches!(s.gear, Gear::Forward(_)));
 
         let hysteresis = input.tokens.rev_stages.hysteresis_rpm;
-        let start = input.palette.stages[0];
-        self.lamps.update(
+        self.revs.update(
             self.rpm,
             self.shift_rpm,
             s.on_limiter,
             !s.no_shift_cue,
             hysteresis,
-            start,
             input.t,
             dt,
             input.reduced_flash,
@@ -514,17 +500,21 @@ impl Cluster for GlyphDotMatrix {
         self.draw_speed(p, led, ink);
         self.draw_shy(p, led, ink);
 
-        // Rank 1 and the only bloom: the gear's lenses and the super-dots.
-        let over = self.lamps.over_shift || self.lamps.limiter;
-        let gear_color = if over { shift } else { led };
+        // Rank 1 and the only bloom: the gear's lenses and its window rim. The gear keeps the
+        // display colour in every state (7:1 at a glance; red lenses would fall to 4:1), so the
+        // steady shift cue at the gear (RL20) is its window rim lit in the shift colour, from the
+        // shift point through the limiter, never strobed; without a shift cue (RL17) it stays dark.
+        let over = self.revs.over_shift;
         p.layer(LayerOptions::bloom(), |p| {
-            self.draw_gear(p, gear_color);
-            self.draw_lamps(p, led, shift);
+            if over {
+                draw_gear_rim(p, shift);
+            }
+            self.draw_gear(p, led);
         });
     }
 
     fn animating(&self) -> bool {
-        self.lamps.animating() || self.raster.running()
+        self.revs.animating() || self.raster.running()
     }
 }
 
@@ -566,6 +556,26 @@ fn lens(p: &mut Painter<'_>, c: Vec2, d: f32, body: Color, k: f32, halo: bool) {
             .stop(0.45, b)
             .stop(1.0, b.intensity(0.78)),
     );
+}
+
+/// The ember lens over `base`: its colour and its light, at [`EMBER_Y`] of `base`'s luminance.
+fn ember_lens(base: Color, white_hot: Color) -> (Color, f32) {
+    let body = base.lerp(white_hot, EMBER_MIX);
+    let y = body.luminance();
+    let k = if y > 1e-6 { EMBER_Y * base.luminance() / y } else { 0.0 };
+    (body, k.clamp(0.0, 1.0))
+}
+
+/// The gear window's rim lit in the shift colour: a light pipe round the window inside the
+/// module's border, with a soft spill on the housing.
+fn draw_gear_rim(p: &mut Painter<'_>, shift: Color) {
+    let window = geom::rect(geom::GEAR_WINDOW).expand(GEAR_RIM_INSET);
+    p.stroke(
+        &Shape::round_rect(window, 6.0),
+        shift.intensity(0.22),
+        Stroke::new(GEAR_RIM_GLOW),
+    );
+    p.stroke(&Shape::round_rect(window, 6.0), shift, Stroke::new(GEAR_RIM_W));
 }
 
 /// A lit square die (HDSP): body, hot core and a tight halo on the ceramic.
@@ -612,22 +622,6 @@ impl GlyphDotMatrix {
         }
     }
 
-    fn draw_lamps(&self, p: &mut Painter<'_>, led: Color, shift: Color) {
-        for k in 0..geom::LAMPS {
-            let (light, red) = self.lamps.lamp(k);
-            if light > 0.0 {
-                lens(
-                    p,
-                    geom::lamp(k),
-                    geom::LAMP_D,
-                    if red { shift } else { led },
-                    light,
-                    true,
-                );
-            }
-        }
-    }
-
     fn draw_bar(&self, p: &mut Painter<'_>, led: Color, shift: Color, ink: Color) {
         let Some(_) = self.column(self.limiter) else {
             return;
@@ -635,11 +629,17 @@ impl GlyphDotMatrix {
         let lit = usize::try_from(self.bar_lit).unwrap_or(0);
         let red_from = self.shift_col();
         let peak = self.peak_col();
+        // Shift and limiter: the whole red zone lit steady, the head white-hot (RL4, RL5).
+        let over = self.revs.over_shift;
+        let white_hot = Color::WHITE.lerp(led, WHITE_HOT_TINT);
+        // Limiter: one element, the middle row of the last columns, strobes white-hot (RL13).
+        let strobe = self.revs.strobe();
+        let strobe_from = geom::BAR_COLS - geom::LIMITER_COLS;
         for k in 0..geom::BAR_COLS {
             let red = k >= red_from;
             let x = geom::bar_x(k);
-            if k < lit {
-                let head = k + 2 >= lit;
+            if k < lit || (over && red) {
+                let head = k < lit && k + 2 >= lit;
                 let body = if head || red {
                     1.0
                 } else if peak.is_some_and(|pk| k > pk) {
@@ -647,8 +647,13 @@ impl GlyphDotMatrix {
                 } else {
                     BAR_BODY
                 };
+                let color = match (head && over, red) {
+                    (true, _) => white_hot,
+                    (false, true) => shift,
+                    (false, false) => led,
+                };
                 for y in geom::BAR_ROWS {
-                    lens(p, vec2(x, y), geom::BAR_D, if red { shift } else { led }, body, false);
+                    lens(p, vec2(x, y), geom::BAR_D, color, body, false);
                 }
             } else if lit == 0 && k == 0 {
                 // Power on: the first column lights at idle.
@@ -659,6 +664,20 @@ impl GlyphDotMatrix {
                 // The red zone's unlit lenses: the red filter dye, far under the static cap.
                 for y in geom::BAR_ROWS {
                     p.fill(&Shape::circle(vec2(x, y), geom::BAR_D * 0.5), lum_to(shift, 0.012));
+                }
+            }
+        }
+        // Over whatever the bar shows there, so the strobe needs no rpm of its own.
+        let ember = self.revs.ember();
+        if strobe > 0.0 || ember {
+            for k in strobe_from..geom::BAR_COLS {
+                let base = if k >= red_from { shift } else { led };
+                let c = vec2(geom::bar_x(k), geom::BAR_ROWS[1]);
+                if ember {
+                    let (body, k) = ember_lens(base, white_hot);
+                    lens(p, c, geom::BAR_D, body, k, false);
+                } else {
+                    lens(p, c, geom::BAR_D, base.lerp(white_hot, strobe), 1.0, true);
                 }
             }
         }
