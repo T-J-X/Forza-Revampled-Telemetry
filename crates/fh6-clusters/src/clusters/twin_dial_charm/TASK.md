@@ -25,7 +25,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `
 ### 3. Penpot board
 Take a Penpot copy and draw page `07 · TwinDialCharm`: 3840×2160 boards, cockpit envelope 1440×560 from (1200, 1515) and hood envelope 1760×400 from (1040, 1540), four states each, the centre page in nav and menu modes, the period shift lamp, and the charm's hang (anchor, length, clearance, rest pose, damping, limits). Review it with `fh6-visual-review`, then Lead · Design. Write IDs into `README.md`, export to `D:\FH6\dashes\twin_dial_charm\boards\`.
 - Done when: the board has passed Lead · Design and its IDs are in `README.md`.
-- Done: no. Board r2 is drawn, self-reviewed (glance, static, cvd, one cold reviewer) and its IDs are in `README.md`; sent to orch-retro for R0 and to Lead · Design on 2026-12-15.
+- Done: yes. Lead · Design passed board r2 at R0 on 2026-12-15 (`boards\r2_review_orch-reviewers\FINDINGS.md`). Its condition, CH2 at ±28°, is met on board r2.1 (2026-12-16; ids in `README.md`), and both departures are logged in `RESEARCH.md` §4.5. Carried to code: the RL13 flash audit on the whole-track strobe, with the red-sector-only fallback (§4.5), and the fob turning with its cord (§6).
 
 ### 4. ComfyUI and Blender assets
 The period dial-face print and panel surfaces (ComfyUI); the dial cowls, needles, hub caps, crystals and shift lamp (Blender), at 4K, through `gpu-lock`.

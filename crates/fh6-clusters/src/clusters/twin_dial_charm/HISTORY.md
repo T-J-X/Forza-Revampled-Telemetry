@@ -16,3 +16,9 @@ The coordinator added this dash as catalog row 74, build #74, `ClusterTheme` val
 - Board r2 on Penpot page `07 · TwinDialCharm` (board `8ec33d86-e388-8030-8009-19c15c8771b1`), export `D:\FH6\dashes\twin_dial_charm\boards\r2_board.png`.
 - Self-review: at the 960×540 glance, gear 7.2–8.2:1 and speed 5.8–6.9:1 in all four states of both views; static p95 0.059; the cvd views read by brightness and position. One cold reviewer named "a 1980s–90s BMW cluster" unprompted. Its findings were fixed before the board was sent: 7-segment ghosts too bright (gear 4 read as 8), the speed window clipped "200", a mixed MPH/km/h face and a KM trail, build-up amber too close to the print, quarter gauges upside down, the hood LCD floating, flat faces.
 - Sent to orch-retro for R0 and to Lead · Design, with a request for a FIT-LIST row and a centre-notch charm lane.
+
+## 2026-12-16 · R0 passed; board r2.1
+
+- Lead · Design passed board r2 at R0 (2026-12-15). It ruled both departures yes (the lit caution zone, the 928 arrow) and accepted the CentreNotch charm lane on one condition: CH2 must hold at the Full clamp of ±28°.
+- Board r2.1 (Penpot `9ebac1f5-b2a4-8051-8009-1ab75c114213`) meets that condition. Every glance zone is 281 px or more from the swept hull, so the dash needs no 18° clamp. r2.1 also fixes the fob's tilt: r2 turned it against its cord, and r2.1 turns it with the cord.
+- Carried to code: the RL13 flash audit on the whole-track strobe, with the red-sector fallback.

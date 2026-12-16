@@ -169,6 +169,17 @@ The tachometer carries the revs with its own period parts and nothing else:
 ### 4.4 Start-up
 The E34 self-test (C9) is a workshop mode, not a key-on sweep. The dash does not play it in the game, because the needles show live values from the first frame (directive 9).
 
+### 4.5 Departures ruled at R0 (Lead · Design, 2026-12-15)
+
+Lead · Design passed board r2 at R0 (`D:\FH6\dashes\twin_dial_charm\boards\r2_review_orch-reviewers\FINDINGS.md`) and asked for both departures to be logged here:
+
+| Departure | Ruling | Why it stays retro |
+|---|---|---|
+| The printed caution zone is lit from behind in three steps (§4.1, "Our reading") | RL21: yes, ruled. It is the smallest change that lets the car's own device show the stages, and it keeps to the retro rule. TJX was not asked, and no session answers for TJX. | The period's light source lights the zones, through the zone's own backlit film (C12) |
+| The 928 upshift arrow in the gear field, re-timed from an economy hint to the shift point (§4.1) | RL21: yes. It is a cited period device (SAE 852340; the 1990 Firebird ECM shift light) and is in the reference era. | A lamp the era had, in the place the 928 put its gear field |
+
+Carried to code: the RL13 flash audit on the held limiter. The whole track strobes from 0.75 × shift up (about 71°), so the worst 10° field must be under 25 %. If it is not, only the red sector (shift to limiter) strobes, and the caution zone holds steady.
+
 ## 5. Telemetry: what drives each part (97% rule)
 
 The packet fields come from `crates/fh6-core/src/telemetry.rs`. Which fields are verified comes from CATALOG.md, "Decoded telemetry only".
@@ -225,6 +236,13 @@ The shared charm is Lead · Design's (`D:\FH6\orchestrators\reviewers\charm\CHAR
   - centre page: starts at y 1771, below the lane box
 
   Every one of these sits outside the lane box. The board measures each one.
+- **CH2 at the Full clamp ±28° (board r2.1, Computed, 2026-12-16):** this was Lead · Design's R0 condition. `hull_check.py` sweeps the cord and the C5 box (44 × 96 × 1.04) from −28° to +28° in 0.5° steps, then measures each zone's distance to the convex hull.
+  - Hull: x 1792..2048, y 1527..1758.
+  - CH2 glance zones: the rev device's zone track with its strobe glow is 462 px away, the gear field and arrow 288 px, the digital speed 281 px, the tyre warning needle 541 px, and the SI lamp row 286 px.
+  - Reported, not glance zones: the dial faces are 83 px away and the centre LCD 42 px.
+  - Every distance is more than 24 px, so CH2 holds at ±28° and the dash declares no 18° clamp.
+  - Plate: `D:\FH6\dashes\twin_dial_charm\boards\r2_1\png\hull_28.png` with `hull_28.txt`.
+- **Charm tilt (board r2.1):** board r2 turned the fob against its cord at a swing (it rotated by −θ). r2.1 turns it with the cord (+θ). The code must do the same: the sprite's down axis lies along the cord.
 - **Rest pose:** hanging straight down from the hook, in front of the cowl's dark notch between the two lobes. The charm's top is at y 1657 and its bottom at 1757. It is never in front of a lit face.
 - **Swing:** the shared spring, with ω = 2π · 1.1 Hz, ζ 0.18 (Full) or 0.30 (Calm, default), clamp ±28° or ±18°. No dash-specific damping.
 - **Limits:** under braking the charm swings away and reads 6% smaller (CHARM-SPEC §4), so its bottom rises. No limit beyond the shared ones.
