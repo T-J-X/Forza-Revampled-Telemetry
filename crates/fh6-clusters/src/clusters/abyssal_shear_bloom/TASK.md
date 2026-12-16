@@ -10,6 +10,13 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Goldens: four scaffold goldens, which the real dash replaces.
 - Thread, branch, pull request: none.
 
+## State on 2026-12-16
+
+- Board r2 drawn (Noctiluca tentacle + cell), P1 posted, R0 requested from Lead · Design (`reviewers\requests\20261216-0945_AbyssalShearBloom_board_r2_R0.md`). Penpot import queued (penpot lane).
+- Current step: step 2, waiting on R0; any no goes back to the board.
+- Next: ComfyUI plankton grain, Blender glass membrane/tentacle walls and pole photophore (local lane), Tools · Asset check, then code. Shared code needed at code time: a Fluid encoder hook and a velocity view (ask the coordinator).
+- Step 3 below describes the old r1 layout (wings, lens, lozenges); r2 replaces it. The R0 request lists the departures.
+
 ## Audit 2026-12-01
 
 No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.

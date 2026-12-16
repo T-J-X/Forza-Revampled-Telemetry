@@ -30,3 +30,16 @@ By the thread "Dash docs + FH6 drive", on TJX's request of 2026-12-01 (recorded 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\abyssal_shear_bloom\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\abyssal_shear_bloom\research\references\`, and everything else to `D:\FH6\dashes\abyssal_shear_bloom\masters\google-drive\`. On Drive the folder held: `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-08 · Board r1 (render-svg), reviewed 2026-12-09
+orch-psychedelic drew r1 (state 02 only, `D:\FH6\dashes\abyssal_shear_bloom\boards\r1_02_mid_cruise.png`). Review (`boards\R1_review_orch-reviewers\FINDINGS.md`): not passed. Its swept pale-blue wings into a round gear lens repeat the rejected Gt7HoodPro (TV2, TV5 no). The light did not read as light in a medium, the lens was a plain disc, the lagoon frame and the outline lozenges hit the "flat outline sheet" pattern, and Exo 2 had a glyph notch. Open: items 1–7.
+
+### 2026-12-16 · Build chat opened; board r2 drawn; P1 posted; R0 requested
+Build chat `Build AbyssalShearBloom dash` started by orch-psychedelic (TJX 2026-12-16 07:47 UTC: "thats fine we might aswell spank alot out").
+- **Board r2** is a new composition: one long channel (the tentacle) feeding one oval cell, the silhouette of *Noctiluca scintillans*. No wings, no gear lens and no bead row.
+  - Gear and speed float in the cell's zero-shear core.
+  - Light is only k·max(γ̇ − γ̇₀, 0)², p = 2 (RESEARCH §9 open question decided): Poiseuille wall layers in the tentacle behind a parabolic meniscus (the apex is the rpm reading), Coanda wall jets on the membrane, and thresholded Lamb–Oseen pairs for slip at four membrane ports.
+  - The light scatters in the medium at four scales, in 475 nm dinoflagellate blue.
+- **Rev limiter** is the form. Tentacle 0 → 0.75·shift; membrane 0.75·shift → shift (145°) → limiter (the pole). Shift: steady, brightest, and the gear takes the hot tint. Limiter: two collision eddies, and only the pole photophore strobes 10 Hz.
+- **Departures D1–D5** are in the R0 request: no lens, no lozenges, a piecewise scale, an off-centre cell, ports instead of paddles.
+- **Files:** 4K frames of states 01, 02, 03a–d and 04 in `D:\FH6\dashes\abyssal_shear_bloom\boards\r2\`, and the sheet `AbyssalShearBloom_board_r2_P1.png` (P1, POSTS.md). The R0 request is `D:\FH6\orchestrators\reviewers\requests\20261216-0945_AbyssalShearBloom_board_r2_R0.md`. The Penpot import is queued on the penpot lane.
