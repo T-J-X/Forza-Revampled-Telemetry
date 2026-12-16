@@ -93,6 +93,9 @@ const FROST_SCALE: f32 = 8.0;
 /// about 0.03"): the three faces are the same dial on the real car, so each is brought to this
 /// mean from the rest key, whatever the light did to it (the lower face rendered at 0.017).
 const FACE_MEAN: f32 = 0.03;
+/// The most the bake lifts a face towards [`FACE_MEAN`] (the plain faces render darker than the
+/// old guilloché, about 0.006 at the rest key before the bake).
+const FACE_GAIN_MAX: f32 = 4.0;
 /// The speed hand's length as a share of the centre radius (board v2.8: reference 02 measured
 /// with a protractor, the real tip reaches the speed scale).
 const SPEED_HAND: f32 = 0.84;
@@ -538,7 +541,8 @@ fn plate_scene() -> Scene {
             *s,
             z + 0.3,
             g::SUB_R,
-            m::plate([0.011, 0.012, 0.014], "sub_face"),
+            // Plain frosted black paint (a dielectric, no spun grain), as the real faces.
+            mat::matte([0.03, 0.031, 0.035]).rough(0.6).named("sub_face"),
         ));
         sc.add(Part::ring(
             &format!("sub{i}_ring"),
@@ -1091,7 +1095,7 @@ fn bake_sub_faces(im: &mut img::Img, rest: &img::Img, frost: &img::Img, moved: f
         }
         let mean = if count > 0 { sum / count as f32 } else { 0.0 };
         let gain = if mean > 1e-5 {
-            (FACE_MEAN / mean).clamp(0.5, 2.5)
+            (FACE_MEAN / mean).clamp(0.5, FACE_GAIN_MAX)
         } else {
             1.0
         };
