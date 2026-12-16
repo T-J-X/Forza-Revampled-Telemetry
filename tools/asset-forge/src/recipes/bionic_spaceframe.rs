@@ -920,7 +920,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         ));
     }
     let mut md = String::from(
-        "# BionicSpaceframe assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters bionic_spaceframe build --set bionic_spaceframe` (recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, plate v1 from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), anchor-relative px). `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural frame when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# BionicSpaceframe assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters bionic_spaceframe build --set bionic_spaceframe` (recipe `tools/asset-forge/src/recipes/bionic_spaceframe.rs`, plate v2 from board v3, the dark satin rig: hero rig x0.4, overhead skies x0.35). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), anchor-relative px). `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural frame when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
