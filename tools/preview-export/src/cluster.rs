@@ -28,9 +28,10 @@ use fh6_clusters::review::{
 };
 use fh6_core::{AppConfig, FitView, ScrimFit};
 use fh6_gpu::GpuContext;
+use fh6_kit::color::srgb_to_linear;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
-use fh6_kit::{Cluster, FrameStats, Kit, Layout, Logo, Palette, Tokens, View};
+use fh6_kit::{BlendMode, Cluster, Color, FrameStats, Kit, Layout, Logo, Palette, Shape, Tokens, View};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -315,6 +316,51 @@ pub fn run(
                 badges,
             });
         }
+    }
+
+    // The parked, idle-dimmed frame (OOP9), as the app draws it (`render_loop::dim_dash`): the
+    // idle state, its light turned down to the config's dim floor by a multiply over the envelope,
+    // and no bloom, which no draw can dim. Its GPU time is the parked and dimmed cost.
+    if let (Some(idle), Some((view, _))) = (STATES.first(), views(cat).first().copied()) {
+        let layout = Layout::from_config(&cfg, tokens, view, (W, H));
+        let crop = envelope_crop(&layout, 48.0);
+        let ctx = DriveContext {
+            config: &cfg,
+            palette: &palette,
+            tokens,
+            fonts,
+            logo,
+            view,
+            reduced_flash: false,
+        };
+        let started = Instant::now();
+        let mut cluster = sh.build(entry, assets);
+        Driver::new().settle_for(cluster.as_mut(), idle, &ctx, frames, DT, max_rpm);
+        let light = srgb_to_linear(cfg.oled_dimmer_min_alpha.clamp(0.0, 1.0));
+        sh.kit.set_bloom(false);
+        let shot = sh.render(&layout, |p| {
+            cluster.draw(p, &layout);
+            p.scoped(|p| {
+                p.set_blend(BlendMode::Multiply);
+                p.fill(&Shape::rect(layout.envelope), Color::BLACK.with_alpha(1.0 - light));
+            });
+        });
+        sh.kit.set_bloom(true);
+        let shot = shot?;
+        let shown = shot.img.over([0, 0, 0]);
+        shown.save_png(&dir.join("parked_dimmed.png"))?;
+        shown
+            .crop(crop.0, crop.1, crop.2, crop.3)
+            .save_png(&dir.join("parked_dimmed_crop.png"))?;
+        println!(
+            "  {:<24} {:>6.3} ms GPU  {:>3} draws  {:>4} instances  ({:.1} s; dim floor {:.2}, no bloom)",
+            "parked_dimmed",
+            shot.gpu_ms.unwrap_or(f64::NAN),
+            shot.stats.draw_calls,
+            shot.stats.instances,
+            started.elapsed().as_secs_f32(),
+            cfg.oled_dimmer_min_alpha
+        );
     }
 
     // The motion sequence, in the first view the cluster is designed for.

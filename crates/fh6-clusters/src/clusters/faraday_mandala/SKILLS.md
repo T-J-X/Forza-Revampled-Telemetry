@@ -33,15 +33,15 @@ From the branch's `RESEARCH.md` §5 and the brief; the kit guide is [docs/kit/RE
 - **Pre-build kit** (`assets/clusters/faraday_mandala/prebuild/manifest.json`, on `main`, all computed on the CPU): `liquid_metal_studio_env` (what the metal mirrors, gain 16), `liquid_metal_env_band` (256×1 HDR band), `mercury_matcap`, `mercury_fresnel`, `chrome_matcap`. Left to the thread: the wave field and its normals (live maths), and the rim hardware.
 - **Recipe:** `tools/asset-forge/src/recipes/faraday_mandala.rs`: 11 lines (empty) on `main`; on the branch it builds the opal frost (ComfyUI) and the dish hardware plates (`faraday_mandala::hardware_scene`, Cycles 384 samples). The dash worktree has an uncommitted edit to the recipe on 2026-12-01.
 - **Commands:**
-  - `cargo run --release -p asset-forge -- --lane cloud --masters faraday_mandala build --set faraday_mandala`
-  - `cargo run --release -p asset-forge -- --lane cloud prebuild faraday_mandala`
+  - `gpu-lock run --lane local --thread "Build FaradayMandala dash" -- cargo run --release -p asset-forge -- --masters faraday_mandala build --set faraday_mandala` (the PC's 3070 Ti; the cloud lane is closed since 2026-12-08, AGENTS.md rule 15)
+  - `gpu-lock run --lane local --thread "Build FaradayMandala dash" -- cargo run --release -p asset-forge -- prebuild faraday_mandala`
 - **Called for by the brief:** Blender: the dish, a machined anodised rim, the studio the metal reflects, three light azimuths; ComfyUI: none draws the figure, a fine brushed finish for the rim; MSDF atlases for Exo 2 300 and 800.
 - **Masters:** `D:\FH6\dashes\faraday_mandala\masters\` first; Google Drive `FH6 WheelDash v2 - 4K Masters\faraday_mandala\` as the fallback.
 
 ## Penpot
 
 - Page `07 · FaradayMandala` in the master file (see [PENPOT.md](../../../../../docs/design/PENPOT.md)); page ID not recorded.
-- Boards recorded in the branch's `README.md`: cockpit 01_idle `65dba100-933b-8017-8009-03d1c9cd86a6`, 02_mid_cruise `65dba100-933b-8017-8009-03d21cbcd26f`, 03_redline_strobe `93a2be9b-27c0-8018-8009-04d2fcfde31a`, 04_drift_braking `93a2be9b-27c0-8018-8009-04d31015e0d9`, notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`.
+- Boards: the current ids are in `README.md` (v16 with the v17 markup since 2026-12-09). The first boards recorded there were: cockpit 01_idle `65dba100-933b-8017-8009-03d1c9cd86a6`, 02_mid_cruise `65dba100-933b-8017-8009-03d21cbcd26f`, 03_redline_strobe `93a2be9b-27c0-8018-8009-04d2fcfde31a`, 04_drift_braking `93a2be9b-27c0-8018-8009-04d31015e0d9`, notes `93a2be9b-27c0-8018-8009-04d3f6ea2490`.
 - Export boards to `D:\FH6\dashes\faraday_mandala\boards\` (empty on 2026-12-01).
 
 ## Review commands
@@ -65,3 +65,22 @@ Run from the repo root. `GL` stands for `"$USERPROFILE/Documents/Dash_Tools/bin/
 | `$VR static` on the four states plus the sequence | none |
 | `$VR sheet <Faraday-wave plate> mockups/FaradayMandala/02_mid_cruise.png@cockpit --labels "real|render"` | none |
 | `$VR blind mockups/FaradayMandala --seed <new n> --anchor cockpit --mask <logo zone>` | none |
+
+## Who to ask, and the asset gate (2026-12-09)
+
+| Problem or step | Ask |
+|---|---|
+| ComfyUI (127.0.0.1:8188, models, nodes, VRAM) or a stuck ComfyUI job | Tools · ComfyUI |
+| Blender 5.3, the hero library, the Blender MCP bridge (127.0.0.1:9876) or a stuck Blender job | Tools · Blender |
+| Penpot writers, seats or the MCP version | Tools · Penpot |
+| A new 4K master or plate, before the dash uses it | Tools · Asset check (A1 to A10: PASS or BACK with crops) |
+| A design call, a board review or the rev-limiter rule | Lead · Design (reviewers) |
+| The ship board or this dash's row | Lead · Tracking |
+| Usage, models and effort, the 3070 lane, RAM or disk | Lead · Efficiency & models |
+| Anything TJX must see | Lead · TJX desk |
+
+Session ids are in the root [AGENTS.md](../../../../../AGENTS.md), "Organisation (2026-12-09)". Send tool problems straight to the owner, never to the lead or TJX.
+
+- **Steps 3 and 4 (ComfyUI, Blender):** a master goes to Tools · Asset check before any code or board uses it.
+- **Step 10 (panel):** the six seats are parallel Agent calls, then the checker.
+- **Rev limiter:** TJX's golden rule (2026-12-09): "we dont just randomly slam a rev limiter on any dash. if retro or bespoke we keep wit that. if built in like mbux we use that but better." The rev indication comes from the dash's own reference (the real display, or the concept's own idea); a generic shift-light row, strip or set of pods is never added where the reference has none. Retro or bespoke: keep that exact device and make it read better. Built in (MBUX tunnel walls, GT7 lens slots, the DDU brow lenses): use that same element, better lit, better timed and better staged. Where the real display shows no revs (Tesla): take the cue from something the reference does have. RL1 to RL22 are checked against this rule first, and the rule wins. The rev limiter also follows the rev-limiter law: RL1 to RL22, section 4 of `D:\FH6\orchestrators\rev-limiter-audit\REV-LIMITER-SPEC.md`, answered as lines 46 to 67 of the closing checklist in `CLUSTER_PROMPT.md`. In short: it is built into the dash's own form, never a separate row of dots or pods; one instrument with four states (rest, build-up, shift, limiter); only the limiter strobes; every stage reads the shared Signals values (shift_rpm, limiter_rpm, on_limiter), never a constant of the dash's own.

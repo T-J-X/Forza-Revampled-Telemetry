@@ -762,7 +762,8 @@ const MAX_WAVE_AMPLITUDE: f32 = 1.0e4;
 /// the wave count; `g0` = centre, wavenumber, still radius; `g1.x` = still width; `colors[i]` =
 /// unit direction, amplitude and phase of wave `i` (at most [`crate::MAX_STANDING_WAVES`], so
 /// `colors[6]` and `colors[7]` are free); `colors[6]` = the ring's angle off axis, half width,
-/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance; `g2` = the
+/// arc start and arc span (clamped to a whole turn); `colors[7].xyz` = its radiance and `.w` its
+/// soft edge; `g1.yzw` = its base glow; `g2` = the
 /// brushed finish's roughness along and across the grooves, the grooves' mode (0 along the
 /// outline, 1 fixed, 2 concentric, 3 radial) and fixed angle, `g3.xy` its centre. The
 /// wavenumber and amplitudes are clamped to [`MAX_WAVENUMBER`] and [`MAX_WAVE_AMPLITUDE`].
@@ -809,8 +810,11 @@ fn extra_record(gl: &OpticalGlass) -> (Option<GpuPaint>, u32) {
             finite_or(r.radiance[0], 0.0).max(0.0),
             finite_or(r.radiance[1], 0.0).max(0.0),
             finite_or(r.radiance[2], 0.0).max(0.0),
-            0.0,
+            finite_or(r.soft, 0.0).clamp(0.0, core::f32::consts::FRAC_PI_4),
         ];
+        g.g1[1] = finite_or(r.base[0], 0.0).max(0.0);
+        g.g1[2] = finite_or(r.base[1], 0.0).max(0.0);
+        g.g1[3] = finite_or(r.base[2], 0.0).max(0.0);
     }
     if let Some(b) = gl.brushed {
         flags |= optic_flag::BRUSHED;

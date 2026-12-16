@@ -492,6 +492,15 @@ pub struct RingLight {
     pub arc_to: f32,
     /// Radiance per channel (linear; the studio's key strip is 8).
     pub radiance: [f32; 3],
+    /// The half width of the band's soft edge (radians). A lamp behind a diffuser does not end
+    /// on a knife edge, so each edge rolls off over twice this angle: a trapezoid across the band,
+    /// its peak kept while this is under half the width. The lit arc's ends roll off over the same
+    /// angle. 0, the default, leaves only the footprint's box filter.
+    pub soft: f32,
+    /// Radiance per channel of the whole ring, lit arc or not (linear): an unlit diffuser still
+    /// glows faintly with the light it carries, so a facet that mirrors an unlit stretch shows it
+    /// dimly. It has the band's profile; 0, the default, is a dark ring.
+    pub base: [f32; 3],
 }
 
 impl RingLight {
@@ -504,6 +513,8 @@ impl RingLight {
             arc_from: 0.0,
             arc_to: core::f32::consts::TAU,
             radiance,
+            soft: 0.0,
+            base: [0.0; 3],
         }
     }
 
@@ -515,11 +526,27 @@ impl RingLight {
         self
     }
 
+    /// Rolls the band's edges and the arc's ends off over twice `soft` (radians).
+    #[must_use]
+    pub fn soft(mut self, soft: f32) -> Self {
+        self.soft = soft;
+        self
+    }
+
+    /// Gives the whole ring a faint radiance `base` (linear, per channel) beside the lit arc's.
+    #[must_use]
+    pub fn base(mut self, base: [f32; 3]) -> Self {
+        self.base = base;
+        self
+    }
+
     /// Whether the ring gives any light.
     #[must_use]
     pub fn is_active(&self) -> bool {
         let span = finite_or(self.arc_to, 0.0) - finite_or(self.arc_from, 0.0);
-        self.radiance.iter().any(|&c| finite_or(c, 0.0) > 0.0) && finite_or(self.width, 0.0) > 0.0 && span > 0.0
+        let lit = self.radiance.iter().any(|&c| finite_or(c, 0.0) > 0.0) && span > 0.0;
+        let glows = self.base.iter().any(|&c| finite_or(c, 0.0) > 0.0);
+        finite_or(self.width, 0.0) > 0.0 && (lit || glows)
     }
 
     /// The tilt of a mirror facet that mirrors the ring's centre line: half its angle off axis.
@@ -529,36 +556,42 @@ impl RingLight {
     }
 
     /// The radiance the ring sends back along the unit screen direction `dir` (x right, y down,
-    /// z towards the viewer), box-filtered over a footprint `spread` radians wide: the CPU
-    /// mirror of the shader's `ring_light`.
+    /// z towards the viewer), box-filtered over a footprint `spread` radians wide or over its soft
+    /// edge, whichever is wider: the CPU mirror of the shader's `ring_light`.
     #[must_use]
     pub fn radiance_toward(&self, dir: Vec3, spread: f32) -> [f32; 3] {
-        let share = ring_share(
+        let (arc, band) = ring_share(
             dir,
             spread,
             self.angle_off_axis,
             0.5 * self.width.max(0.0),
             self.arc_from,
             self.arc_to - self.arc_from,
+            finite_or(self.soft, 0.0).max(0.0),
         );
-        self.radiance.map(|c| c.max(0.0) * share)
+        core::array::from_fn(|i| self.radiance[i].max(0.0) * arc + self.base[i].max(0.0) * band)
     }
 }
 
-/// The share of a ring at `alpha` off the view axis, `half` wide on each side and lit over `span`
-/// radians clockwise from `from`, that a footprint `spread` wide round `dir` sees: the band and
-/// the arc each box-filtered (the shader's `ring_light`, line for line).
-fn ring_share(dir: Vec3, spread: f32, alpha: f32, half: f32, from: f32, span: f32) -> f32 {
+/// The shares of a ring at `alpha` off the view axis, `half` wide on each side and lit over
+/// `span` radians clockwise from `from`, that a footprint `spread` wide round `dir` sees: the lit
+/// arc's share and the whole band's (for the base glow). The band and the arc are each
+/// box-filtered over the footprint or the soft edge `soft`, whichever is wider (the shader's
+/// `ring_light`, line for line).
+fn ring_share(dir: Vec3, spread: f32, alpha: f32, half: f32, from: f32, span: f32, soft: f32) -> (f32, f32) {
     use core::f32::consts::{PI, TAU};
-    if span <= 0.0 || half <= 0.0 {
-        return 0.0;
+    if half <= 0.0 {
+        return (0.0, 0.0);
     }
-    let s = (0.5 * spread).max(5.0e-4);
+    let s = (0.5 * spread).max(soft).max(5.0e-4);
     let theta = dir.z.clamp(-1.0, 1.0).acos();
     let x = theta - alpha;
-    let band = ((x + half).clamp(-s, s) - (x - half).clamp(-s, s)) / (2.0 * s);
-    if band <= 0.0 || span >= TAU {
-        return band.max(0.0);
+    let band = (((x + half).clamp(-s, s) - (x - half).clamp(-s, s)) / (2.0 * s)).max(0.0);
+    if band <= 0.0 || span <= 0.0 {
+        return (0.0, band);
+    }
+    if span >= TAU {
+        return (band, band);
     }
     let sa = (s / alpha.sin().max(1.0e-3)).min(PI);
     let rel = dir.y.atan2(dir.x) - from;
@@ -567,7 +600,7 @@ fn ring_share(dir: Vec3, spread: f32, alpha: f32, half: f32, from: f32, span: f3
     for c in [-TAU, 0.0, TAU] {
         arc += ((t + sa).min(c + span) - (t - sa).max(c)).max(0.0);
     }
-    band * (arc / (2.0 * sa)).min(1.0)
+    (band * (arc / (2.0 * sa)).min(1.0), band)
 }
 
 /// Screen azimuth of the key light at rest: up and to the left (tokens `light.azimuthDeg`).
@@ -1021,5 +1054,68 @@ mod tests {
             let want = (width / spread.max(1.0e-3)).min(1.0);
             assert!((peak - want).abs() < 1e-3, "spread {spread}: peak {peak} vs {want}");
         }
+    }
+
+    #[test]
+    fn a_soft_ring_rolls_its_edges_off_and_keeps_its_light() {
+        use crate::math::deg;
+        // A soft edge under half the width keeps the band's peak, rolls each edge off over twice
+        // its angle (half the light exactly on the edge line) and adds or loses no light; the lit
+        // arc's end rolls off too. Soft 0 is the hard ring.
+        let width = deg(3.0);
+        let soft = deg(0.6);
+        let hard = RingLight::new(deg(10.0), width, [1.0; 3]).arc(0.0, deg(180.0));
+        let ring = hard.soft(soft);
+        let at = |r: &RingLight, theta: f32, phi: f32| r.radiance_toward(toward(theta, phi), 0.0)[0];
+        assert!((at(&ring, deg(10.0), deg(90.0)) - 1.0).abs() < 1e-4, "peak kept");
+        assert!(
+            (at(&ring, deg(11.5), deg(90.0)) - 0.5).abs() < 1e-3,
+            "half on the edge line"
+        );
+        assert!(
+            at(&ring, deg(11.3), deg(90.0)) > 0.5 && at(&ring, deg(11.3), deg(90.0)) < 1.0,
+            "a ramp, not a step"
+        );
+        assert!(
+            (at(&hard, deg(11.3), deg(90.0)) - 1.0).abs() < 1e-4,
+            "the hard ring steps"
+        );
+        assert!(at(&ring, deg(12.2), deg(90.0)) == 0.0, "nothing past the ramp");
+        let step = 1.0e-5;
+        let mut total = 0.0_f64;
+        let mut theta = deg(4.0);
+        while theta < deg(16.0) {
+            total += f64::from(at(&ring, theta, deg(90.0))) * f64::from(step);
+            theta += step;
+        }
+        assert!(((total as f32) - width).abs() / width < 2e-3, "{total} vs {width}");
+        // The arc's end at 180°: half lit on the line, rising inside it, falling outside.
+        let end = at(&ring, deg(10.0), deg(180.0));
+        assert!((end - 0.5).abs() < 1e-3, "end {end}");
+        assert!(at(&ring, deg(10.0), deg(178.5)) > end && at(&ring, deg(10.0), deg(181.5)) < end);
+    }
+
+    #[test]
+    fn a_ring_base_glows_over_the_whole_ring_and_only_on_it() {
+        use crate::math::deg;
+        // The base glows wherever the band is, lit arc or not, and adds to the lit arc's light;
+        // off the band it is dark. A ring with only a base is active; one with neither is not.
+        let ring = RingLight::new(deg(10.0), deg(3.0), [1.0, 0.5, 0.2])
+            .arc(0.0, deg(90.0))
+            .base([0.05, 0.04, 0.03]);
+        let at = |theta: f32, phi: f32| ring.radiance_toward(toward(theta, phi), 0.0);
+        assert_eq!(
+            at(deg(10.0), deg(200.0)),
+            [0.05, 0.04, 0.03],
+            "unlit stretch shows the base"
+        );
+        let lit = at(deg(10.0), deg(45.0));
+        assert!((lit[0] - 1.05).abs() < 1e-5 && (lit[2] - 0.23).abs() < 1e-5, "{lit:?}");
+        assert_eq!(at(deg(20.0), deg(200.0)), [0.0; 3], "off the band");
+        let glow_only = RingLight::new(deg(10.0), deg(3.0), [0.0; 3])
+            .arc(0.0, 0.0)
+            .base([0.1; 3]);
+        assert!(glow_only.is_active());
+        assert!(!RingLight::new(deg(10.0), deg(3.0), [0.0; 3]).is_active());
     }
 }
