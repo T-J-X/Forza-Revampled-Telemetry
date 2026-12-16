@@ -7,7 +7,7 @@ use super::art::{self, Sprite, KEYS};
 use super::jewels::{self, Stone};
 use super::train;
 use super::{
-    at, BugattiTourbillon, C, CENTRE_WHEEL_R, INLAY_RING, JEWEL9_R, L, LOGO_C, LOGO_SIDE, LR, PINION_OFFSET,
+    at, BugattiTourbillon, C, CENTRE_WHEEL_R, INLAY_RING, JEWEL9_R, L, LOGO_C, LOGO_SIZE, LR, PINION_OFFSET,
     POWER_START_DEG, POWER_SWEEP_DEG, R, RACK_X, RT, RTR, RUBY_RING, SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R,
     TORQUE_START_DEG, TORQUE_SWEEP_DEG, WHEEL_AT_DEG, WHEEL_ORBIT, WHEEL_PHASE,
 };
@@ -62,6 +62,14 @@ const Y_RED: f32 = 0.17;
 const INLAY_REST: f32 = 0.55;
 /// The steel of the procedural train (the fallback when its sprites are missing).
 const LEVEL_STEEL: f32 = 0.14;
+/// The movement's sprites (the wheels, pinion and rack) are drawn at this share of the ink, so
+/// their p95 (0.75 to 0.91 across the keys) stays under [`STATIC_CAP`] and their catchlights
+/// under 0.21: the board's train (#7E848B, about 0.23) and the dash's bar ("the movement stays at
+/// or under 0.20"). The hands stay white: they carry the data.
+const LEVEL_TRAIN: f32 = 0.22;
+/// The polished hub cap over the hands never moves, so it is static: its sprite's p95 (0.60 to
+/// 0.68 across the keys) times this stays under [`STATIC_CAP`] (V11, Lead · Design ruling 3).
+const LEVEL_HUB_CAP: f32 = 0.27;
 /// The right dial's wheels under its rubies turn at this many times the power hand's angle.
 const RIGHT_WHEEL_RATIO: f32 = 2.0;
 /// The rear tyre's baton is this share of the front's (two white batons, the rear the shorter).
@@ -92,6 +100,14 @@ const COUPLE_CAP: f32 = 7.6;
 const PLAQUE_CAP: f32 = 7.7;
 const PLAQUE_W: f32 = 90.0;
 const PLAQUE_MIN_CAP: f32 = 5.0;
+/// A logo wider than this (width over height) is a wordmark: it cannot read in the 28 px wide zone
+/// beside the ruby, so it is engraved on the 1 / 250 plate, at most [`PLAQUE_W`] by this high.
+const WORDMARK_ASPECT: f32 = 1.75;
+const WORDMARK_H: f32 = 12.0;
+/// With both a wordmark and the driver's name on the plate, the two lines sit this far above and
+/// below its centre, and the name takes this cap.
+const PLAQUE_LINE: f32 = 6.5;
+const PLAQUE_NAME_CAP: f32 = 6.5;
 /// The unit printed on the dial between 0 and the first numeral (radius as a share of R, cap).
 const DIAL_UNIT_R: f32 = 0.905;
 const DIAL_UNIT_CAP: f32 = 8.0;
@@ -434,7 +450,8 @@ impl BugattiTourbillon {
             w,
         );
         let rack = C + vec2(RACK_X, t.rack_px);
-        if !art::turned(p, &self.art.rack, rack, 0.0, 1.0, Color::WHITE, w) {
+        let train = pal.roles.ink.intensity(LEVEL_TRAIN);
+        if !art::turned(p, &self.art.rack, rack, 0.0, 1.0, train, w) {
             p.fill(&Shape::rect(Rect::from_xywh(rack.x, rack.y - 29.4, 5.0, 58.8)), steel);
         }
     }
@@ -456,13 +473,14 @@ impl BugattiTourbillon {
         steel: Color,
         w: [f32; KEYS],
     ) {
+        let train = self.palette.roles.ink.intensity(LEVEL_TRAIN);
         if blur {
             p.scoped(|p| {
                 p.set_opacity(0.5);
-                art::turned(p, sprite, c, turn, 1.0, Color::WHITE, w);
+                art::turned(p, sprite, c, turn, 1.0, train, w);
             });
             p.stroke(&Shape::circle(c, pitch_r), steel, Stroke::new(4.0));
-        } else if !art::turned(p, sprite, c, turn, 1.0, Color::WHITE, w) {
+        } else if !art::turned(p, sprite, c, turn, 1.0, train, w) {
             p.stroke(&Shape::circle(c, pitch_r), steel, Stroke::new(3.0));
             p.fill(&Shape::circle(c, 2.5), self.palette.roles.warning.intensity(0.3));
         }
@@ -518,12 +536,56 @@ impl BugattiTourbillon {
             // Name mode: the name is on the 1 / 250 plate and the ruby stands alone (board v2.8a).
             return;
         }
-        let zone = Rect::from_center_size(LOGO_C, Vec2::splat(LOGO_SIDE));
+        if self.logo_brand.loading || self.wordmark(p) {
+            // A wordmark goes on the plate (`draw_plaque`); the ruby stands alone.
+            return;
+        }
+        self.engrave_logo(p, Rect::from_center_size(LOGO_C, LOGO_SIZE), pal);
+    }
+
+    /// The brand's logo in `zone`, through the shared engraved logo zone, at the static cap
+    /// because it never changes in a race.
+    fn engrave_logo(&self, p: &mut Painter<'_>, zone: Rect, pal: &Palette) {
         let level = (STATIC_CAP / pal.roles.ink.luminance().max(1e-3)).min(1.0);
         p.scoped(|p| {
             p.set_opacity(level);
             logo_zone(p, zone, &self.logo_brand, self.faces.wide, LogoVariant::Dial, pal);
         });
+    }
+
+    /// True when the brand shows as a wordmark (see [`is_wordmark`]): it goes on the 1 / 250 plate.
+    fn wordmark(&self, p: &Painter<'_>) -> bool {
+        let size = self.logo_brand.image.and_then(|image| p.images().source_size(image));
+        is_wordmark(self.logo_brand.image.is_some(), size, &self.logo_brand.brand_name)
+    }
+
+    /// The 1 / 250 plate at the top of the left dial (board v2.8a and v2.8b): the driver's name
+    /// in Name or Both mode, a wordmark brand's logo, both on two lines, or "1 / 250".
+    fn draw_plaque(&self, p: &mut Painter<'_>, pal: &Palette, font: fh6_kit::FontId, color: Color) {
+        let plaque = L + vec2(0.0, -LR + 12.0);
+        let name = self.plaque_name();
+        let wordmark = self.logo.zone != LogoZone::Name && !self.logo_brand.loading && self.wordmark(p);
+        let set_name = |p: &mut Painter<'_>, at: Vec2, name: &str, cap: f32| {
+            let wide = p.measure(name, &TextStyle::new(font, cap)).width;
+            let cap = if wide > PLAQUE_W {
+                (cap * PLAQUE_W / wide).max(PLAQUE_MIN_CAP)
+            } else {
+                cap
+            };
+            label(p, at, name, font, cap, color, 0.0);
+        };
+        match (wordmark, name) {
+            (true, Some(name)) => {
+                let mark = Rect::from_center_size(plaque - vec2(0.0, PLAQUE_LINE), vec2(PLAQUE_W, WORDMARK_H));
+                self.engrave_logo(p, mark, pal);
+                set_name(p, plaque + vec2(0.0, PLAQUE_LINE), name, PLAQUE_NAME_CAP);
+            }
+            (true, None) => {
+                self.engrave_logo(p, Rect::from_center_size(plaque, vec2(PLAQUE_W, WORDMARK_H)), pal);
+            }
+            (false, Some(name)) => set_name(p, plaque, name, PLAQUE_CAP),
+            (false, None) => label(p, plaque, "1 / 250", font, PLAQUE_CAP, color, 0.0),
+        }
     }
 
     /// The driver's name, when the logo setting shows it (Name or Both, with a name set).
@@ -568,8 +630,9 @@ impl BugattiTourbillon {
             SpeedUnit::Kmh => "km/h",
             SpeedUnit::Mph => "mph",
         };
+        // The unit never changes in a drive: a static print at the labels' level (board v2.8b).
         let style = TextStyle::new(self.faces.label, UNIT_CAP)
-            .paint(pal.roles.ink_muted)
+            .paint(printed(pal.roles.ink, Y_LABEL))
             .align(Align::Center, VAlign::CapTop);
         p.text(vec2(SPEED_AT.x, UNIT_TOP), unit, &style);
         if jewels::rim_lit(self.jewels.phase()) {
@@ -602,20 +665,8 @@ impl BugattiTourbillon {
         // HORLOGERIE SUISSE at about 7:30, upright along the bottom (reference 07).
         arc_text(p, L, LR + 6.5, -137.0, false, "HORLOGERIE SUISSE", &engrave, 0.0);
         arc_text(p, L, LR + 13.0, 117.5, false, "HYBRIDE RECHARGEABLE", &engrave, 0.0);
-        // The 1 / 250 plate, or the driver's name engraved on it (board v2.8a).
-        let plaque = L + vec2(0.0, -LR + 12.0);
-        match self.plaque_name() {
-            Some(name) => {
-                let wide = p.measure(name, &TextStyle::new(font, PLAQUE_CAP)).width;
-                let cap = if wide > PLAQUE_W {
-                    (PLAQUE_CAP * PLAQUE_W / wide).max(PLAQUE_MIN_CAP)
-                } else {
-                    PLAQUE_CAP
-                };
-                label(p, plaque, name, font, cap, lab, 0.0);
-            }
-            None => label(p, plaque, "1 / 250", font, PLAQUE_CAP, lab, 0.0),
-        }
+        // The 1 / 250 plate: "1 / 250", the driver's name, a wordmark brand, or both.
+        self.draw_plaque(p, pal, font, lab);
 
         // Tyres: front over the top half, rear over the bottom, 50 to 130 °C.
         let s = SUBS[0];
@@ -728,17 +779,11 @@ impl BugattiTourbillon {
         let lab = printed(ink, Y_LABEL);
         let rev_ink = printed(ink, Y_REV);
         let turn = (self.sat[0].value() * POWER_SWEEP_DEG * RIGHT_WHEEL_RATIO).to_radians();
-        // Without the sprite the plate's baked rubies show alone (no procedural wheel).
+        // Without the sprite the plate's baked rubies show alone (no procedural wheel). The
+        // movement's level, as the centre dial's train (a wheel's ruby stays put as it turns).
+        let train = ink.intensity(LEVEL_TRAIN);
         for deg in [0.0_f32, 90.0, 180.0, 270.0] {
-            art::turned(
-                p,
-                &self.art.wheel_right,
-                at(RT, 0.28 * RTR, deg),
-                turn,
-                1.0,
-                Color::WHITE,
-                w,
-            );
+            art::turned(p, &self.art.wheel_right, at(RT, 0.28 * RTR, deg), turn, 1.0, train, w);
         }
         let font = self.faces.dial;
         let small = self.nano_cap.max(6.5);
@@ -840,9 +885,98 @@ impl BugattiTourbillon {
                 ink,
             );
         }
-        if !art::turned(p, &self.art.hub_cap, C, 0.0, 1.0, Color::WHITE, w) {
+        let cap = pal.roles.ink.intensity(LEVEL_HUB_CAP);
+        if !art::turned(p, &self.art.hub_cap, C, 0.0, 1.0, cap, w) {
             p.fill(&Shape::circle(C, 10.0), printed(ink, Y_ENGRAVE));
             p.stroke(&Shape::circle(C, 10.0), printed(ink, Y_HUB), Stroke::new(1.0));
         }
+    }
+}
+
+/// True when a brand's logo is a wordmark, which cannot read in the 28 x 44 px zone beside the ruby
+/// and is engraved on the 1 / 250 plate instead: its art (the loaded image's own size) is wider
+/// than [`WORDMARK_ASPECT`], or it has no image and shows its name. An image whose size is not
+/// known yet stays in the zone, where the kit fits it whole.
+fn is_wordmark(has_image: bool, size: Option<(u32, u32)>, brand_name: &str) -> bool {
+    if has_image {
+        size.is_some_and(|(w, h)| w as f32 > WORDMARK_ASPECT * h.max(1) as f32)
+    } else {
+        !brand_name.trim().is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_wordmark, LOGO_SIZE, PLAQUE_W, WORDMARK_ASPECT, WORDMARK_H};
+    use std::path::Path;
+
+    /// A PNG's width and height from its IHDR chunk (bytes 16..24, big-endian).
+    fn png_size(path: &Path) -> (u32, u32) {
+        let bytes = std::fs::read(path).expect("read the logo");
+        assert!(
+            bytes.len() >= 24 && &bytes[12..16] == b"IHDR",
+            "{} is not a PNG",
+            path.display()
+        );
+        let be = |at: usize| u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+        (be(16), be(20))
+    }
+
+    /// The size of `(w, h)` fitted whole into `boxed` (the kit's logo fit never crops).
+    fn contain(boxed: (f32, f32), (w, h): (u32, u32)) -> (f32, f32) {
+        let (w, h) = (w.max(1) as f32, h.max(1) as f32);
+        let k = (boxed.0 / w).min(boxed.1 / h);
+        (w * k, h * k)
+    }
+
+    /// Board v2.8b and Lead · Design's ruling of 12-16 12:14: every brand's dial art lands where it
+    /// reads whole. An emblem fits the 28 x 44 px zone at 16 px or more on its short side; a
+    /// wordmark goes to the plate at 7 px tall or more; nothing is cropped.
+    #[test]
+    fn every_brand_logo_lands_whole_and_legible() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logos");
+        let mut seen = (0, 0);
+        for entry in std::fs::read_dir(&dir).expect("assets/logos") {
+            let path = entry.expect("entry").path();
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
+            if !name.ends_with("_dial.png") {
+                continue;
+            }
+            let size = png_size(&path);
+            if is_wordmark(true, Some(size), "") {
+                let (w, h) = contain((PLAQUE_W, WORDMARK_H), size);
+                assert!(
+                    w <= PLAQUE_W + 1e-3 && h <= WORDMARK_H + 1e-3,
+                    "{name} overflows the plate"
+                );
+                assert!(h >= 7.0, "{name} is {h:.1} px tall on the plate");
+                seen.1 += 1;
+            } else {
+                let (w, h) = contain((LOGO_SIZE.x, LOGO_SIZE.y), size);
+                assert!(
+                    w <= LOGO_SIZE.x + 1e-3 && h <= LOGO_SIZE.y + 1e-3,
+                    "{name} overflows the zone"
+                );
+                assert!(
+                    w.min(h) >= LOGO_SIZE.x / WORDMARK_ASPECT - 1e-3,
+                    "{name} is {:.1} px on its short side",
+                    w.min(h)
+                );
+                seen.0 += 1;
+            }
+        }
+        assert!(seen.0 > 0 && seen.1 > 0, "both places are used: {seen:?}");
+    }
+
+    #[test]
+    fn the_wordmark_rule_reads_the_art_or_the_name() {
+        // Porsche's dial art (1024 x 128) and Toyota's (1024 x 758), as in assets/logos.
+        assert!(is_wordmark(true, Some((1024, 128)), "Porsche"));
+        assert!(!is_wordmark(true, Some((1024, 758)), "Toyota"));
+        // A brand with no art shows its name, a wordmark; nothing at all is not one.
+        assert!(is_wordmark(false, None, "Hennessey"));
+        assert!(!is_wordmark(false, None, "  "));
+        // Art whose size is not known yet stays in the zone, fitted whole by the kit.
+        assert!(!is_wordmark(true, None, "Porsche"));
     }
 }

@@ -77,10 +77,11 @@ const WIN_SAG: f32 = 141.7;
 const WIN_POINTS: usize = 14;
 /// The fourth ruby at 9 o'clock in its own setting (board v2.8, reference 04), as a share of R.
 const JEWEL9_R: f32 = 0.42;
-/// The logo zone beside it, between the ruby and the hub plate: centre and side (board v2.8: a
-/// square emblem gets 44 px; no recess or rim).
-const LOGO_C: Vec2 = Vec2 { x: -52.0, y: -76.0 };
-const LOGO_SIDE: f32 = 44.0;
+/// The logo zone beside it, between the ruby (its setting ends at x -80) and the centre wheel's
+/// teeth (they reach x -47 on this row): centre and size (board v2.8b r3: 28 x 44 px, clear of
+/// both by 2 px or more, so nothing turning ever covers the emblem; no recess or rim).
+const LOGO_C: Vec2 = Vec2 { x: -63.0, y: -76.0 };
+const LOGO_SIZE: Vec2 = Vec2 { x: 28.0, y: 44.0 };
 /// The rubies' ring and the red inlay's ring.
 const RUBY_RING: f32 = 0.68 * R;
 const INLAY_RING: f32 = 0.695 * R;
@@ -101,6 +102,10 @@ const WHEEL_PHASE: [f32; 3] = [0.0, 5.0, 11.0];
 // The rack and the wheels stay inside the open face (0.48 R).
 const _: () = assert!(RACK_X + 6.0 < 0.48 * R);
 const _: () = assert!(WHEEL_ORBIT + train::WHEEL_PITCH_PX + 3.0 < 0.48 * R);
+// The logo zone clears the centre wheel's teeth (pitch radius plus their 3 px tip, and 1 px) and
+// the 9 o'clock ruby's setting (its radius is under 10 px), so nothing turning covers the emblem.
+const _: () = assert!(LOGO_C.x + 0.5 * LOGO_SIZE.x <= -(CENTRE_WHEEL_R + 4.0));
+const _: () = assert!(LOGO_C.x - 0.5 * LOGO_SIZE.x >= -(JEWEL9_R * R) + 10.0);
 
 /// The rev hand's full sweep: from −135° (zero) over 270°.
 const REV_START_DEG: f32 = -135.0;
@@ -265,7 +270,7 @@ pub struct BugattiTourbillon {
     palette: Palette,
     view: View,
     logo: Logo,
-    /// The same logo set to show the brand only: the 44 px zone beside the 9 o'clock ruby takes
+    /// The same logo set to show the brand only: the 28 x 44 px zone beside the 9 o'clock ruby takes
     /// no name (board v2.8a: the driver's name goes on the 1 / 250 plate).
     logo_brand: Logo,
     scale: RevScale,

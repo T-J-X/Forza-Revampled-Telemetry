@@ -15,6 +15,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
   5. Lead · Design's stage 4;
   6. goldens twice on WSL lavapipe, `dash_gates`, the closing review and R1-READY to orch-hypercar.
 - The six-lead panel is orch-hypercar's to run after R1-READY.
+- Weekly cap at about 14:30 UTC (Project Lead, 12-16): by 14:15 at the latest, write the exact next step here, commit the work in progress as TJX, push, and release every gpu-lock seat (BRIEFING, "Before the weekly cap"). The panel picks up from there after the reset (12-22 13:00 UTC).
 
 ## What is left, in order
 

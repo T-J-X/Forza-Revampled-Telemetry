@@ -13,7 +13,7 @@ Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALO
 - the window, the scales and the hands are 1:1 with the real MPH car (0 to 360 mph by 30; speed hand 0.84 R, rev hand 0.60 R, all white);
 - the plate's sub-dial faces are plain black with a fine frost;
 - a brushed-steel X bridge, a square hub plate with a turned centre and a turned hub cap;
-- the fourth ruby at 9 o'clock, with the 44 px logo zone beside it;
+- the fourth ruby at 9 o'clock, with the 28 x 44 px logo zone beside it (art wider than 1.75:1 goes to the 1 / 250 plate);
 - the 40-tooth centre wheel and the right dial's four wheels are sprites;
 - every static print is at or under 0.19 luminance;
 - the red inlay is steady through the limiter, and only the last rubies flash (box 21x35 px);

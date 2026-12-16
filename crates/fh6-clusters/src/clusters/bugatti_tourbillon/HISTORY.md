@@ -51,7 +51,7 @@ This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at
 - Board v2.8 (orch-hypercar's pre-walk at b40389d2). Changes:
   - plain frosted sub-dial faces;
   - a brushed-steel X bridge and a square hub plate with a turned centre;
-  - the fourth ruby at 9 o'clock with the 44 px logo zone beside it;
+  - the fourth ruby at 9 o'clock with the 44 px logo zone beside it (28 x 44 since board v2.8b r3);
   - speed hand 0.84 R;
   - every static print at or under 0.19;
   - speed ticks clear of the rubies;
@@ -78,3 +78,43 @@ This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at
   - `hand_speed` at 0.84 R;
   - `bake_sub_faces` returns an error on a size mismatch instead of doing nothing.
 - RESEARCH.md §11.5 now matches the code, and §11.v has the v2.8 rows and the corrected inlay row. spec.md has the current design.
+
+## 2026-12-16 12:20 · board v2.8b (wordmark brands on the plate), plate v3.2
+
+- The 12:01 code render showed the default car's logo (Porsche, car 3667) as a 44 x 5 px bar in the zone, because the shared library's Porsche "dial" art is an 8:1 wordmark. 60 of the 91 brands' dial art is wider than 2.5:1.
+- Board v2.8b: art wider than 2.5:1, or a brand with no art, is engraved on the 1 / 250 plate at 90 px wide, and the 9 o'clock ruby stands alone. In Both mode the wordmark and the driver's name share the plate on two lines. Square emblems stay in the zone.
+  - Lead · Design 12:14: yes, with one fix: the board's Toyota example must be the real emblem, not clipped text.
+  - Board r2 shows the shipped Toyota dial art fitted whole (`boards\v2.8b\`).
+- Code:
+  - `is_wordmark()` reads the loaded art's own size;
+  - `draw_plaque()` covers 1 / 250, the name, the wordmark, or both;
+  - test `every_brand_logo_lands_whole_and_legible` walks all 91 `assets/logos/*_dial.png`;
+  - test `the_wordmark_rule_reads_the_art_or_the_name`.
+- Plate v3.2: the 12:01 plate v3.1 measured sub-dial face means of 0.013 to 0.014, against a target of 0.03.
+  - Cause: the plain `m::plate` metal faces rendered at about 0.006 before the bake, and the bake's lift was capped at 2.5 (0.0139 / 2.5).
+  - Fix: the faces are now plain frosted black paint (`mat::matte`, roughness 0.6), and the lift cap is 4.0.
+
+## 2026-12-16 12:40 · board v2.8b r3 (logo zone clear of the train, static prints at the board level)
+
+- Measured on the 12:20 code render:
+  - with car 247 (Toyota), the centre wheel's teeth (out to x -47) covered the zone's right 15 px and clipped "TOYOTA";
+  - `visual-review static` put the window's "mph" at 0.575, because board v2.8a drew it at #D0D4DA;
+  - the movement sprites drew at full white (p95 0.48 to 0.86), while the board paints the train at #7E848B.
+- Board r3 (`boards\v2.8b\`, Penpot page `07 · BugattiTourbillon` at y 18200):
+  - the logo zone is 28 x 44 at (-63, -76), clear of the 9 o'clock ruby's setting (x -80) and the teeth;
+  - art wider than 1.75:1 goes to the plate, so every emblem keeps at least 16 px on its short side;
+  - "mph" is at the labels' level;
+  - the train is #767C83 (Y 0.199).
+- Lead · Design 12:30:
+  - (1) yes, with a nit: the dial art's 4 px "TOYOTA" line cannot be read. That art is the shared logo library's, and no emblem-only Toyota dial art exists, so this is reported as a shared-code request;
+  - (2) yes;
+  - (3) yes, on condition that the train is at or under 0.20 and its glints at or under 0.35, measured on the code render.
+- Code:
+  - `LOGO_SIZE` 28 x 44 and `WORDMARK_ASPECT` 1.75;
+  - const asserts keep the zone clear of the wheel's teeth and the ruby;
+  - the movement sprites are tinted `ink.intensity(0.22)` and the hub cap 0.27;
+  - the unit is printed at `Y_LABEL`.
+- Measured on the 12:36 render (`01_idle`, centre train annulus with the hands masked):
+  - p50 0.069, p95 0.181; no pixel above 0.35 except the live hands;
+  - `static`: p95 0.170, yes; static dimmer than live, yes;
+  - GPU p50 0.213 ms, p99 0.217 ms.

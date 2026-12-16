@@ -57,3 +57,10 @@ Image boards at y 13500 and 15800 on the same page, from `D:\FH6\dashes\bugatti_
 | v2.8 `01_rest` | `59651fc1-7154-80a4-8009-1aee7c71688a` |
 | v2.8a `04_shift` | `59651fc1-7154-80a4-8009-1aee7c98d8c7` |
 | v2.8 `06_drift_braking` (fuel full, hand dimmed) | `59651fc1-7154-80a4-8009-1aee7cc4cf96` |
+
+Image boards at y 18200, from `D:\FH6\dashes\bugatti_tourbillon\boards\v2.8b\` (`gen28b.mjs`; Lead · Design yes at 12:14 and 12:30):
+
+| Board | ID |
+|---|---|
+| v2.8b r3 `02_mid_cruise` (logo zone 28x44 at (-63,-76), "mph" at the labels' level, train #767C83) | `6b4239db-9c37-8024-8009-1afa9b47284d` |
+| v2.8b r3 `08_wordmark_brand` (art wider than 1.75:1 on the 1 / 250 plate) | `6b4239db-9c37-8024-8009-1afaa4c620a2` |

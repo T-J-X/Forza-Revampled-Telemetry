@@ -288,7 +288,7 @@ Rewritten on 2026-12-16 (board v2.8a) to say what the code and the recipe actual
 | `fh6-kit` `cluster::MIN_LIMITER_RPM` | yes | `has_band`: under it there is no red zone and no ruby row (RL16) |
 | `fh6-kit` mesh pass (glTF) | no | the train is Blender sprites turned at run time (wheels, pinion, rack, hands), cheaper than a mesh pass and lit by the same studio as the plate |
 | `fh6-kit` optics (`OpticalGlass`, sapphire) | no | not drawn: over a still dial a crystal adds only static reflections, which the plate's static cap would have to absorb; the real cluster's crystal is clear and reads as no glass in references 02, 04 and 07. Reported as a departure in HANDOVER.md |
-| `fh6-kit` logo (`CarLogo`, host side) and `common::label::logo_zone` | yes | the 44 px zone beside the 9 o'clock ruby always draws through the shared `logo_zone` (dial variant), at the static cap; Name mode puts the driver's name on the 1 / 250 plate (board v2.8a) |
+| `fh6-kit` logo (`CarLogo`, host side) and `common::label::logo_zone` | yes | the 28 x 44 px zone beside the 9 o'clock ruby always draws through the shared `logo_zone` (dial variant), at the static cap; Name mode puts the driver's name on the 1 / 250 plate (board v2.8a) |
 | `common::shift::ShiftLights` | yes | inside `jewels.rs`: the strobe clock, the tokens' hysteresis and the reduced-flash breath (RL8, RL14); the row's own pictures sit on top |
 | `common::hero_gear::HeroGear` | yes | the window's gear letter and its 2 Hz limiter pulse (`update_on_limiter`, RL20) |
 | `common::speed::TabularSpeed`, `common::VirtualLight` | yes | the window's speed digits; the one light swung by lateral G that picks the plate's keys |
