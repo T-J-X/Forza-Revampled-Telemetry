@@ -26,9 +26,9 @@ use std::path::Path;
 use std::time::Duration;
 
 /// The moulded plastic: a material only, never an object (SDXL draws whatever the prompt names).
-const PLASTIC_PROMPT: &str = "extreme macro photograph of matte black injection moulded plastic surface, fine uniform leather grain stipple, soft satin sheen, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
-const GRAIN_NEGATIVE: &str = "text, letters, numbers, digits, dots, grid, pixels, watermark, logo, frame, border, vignette, gradient, shadow, scratches, objects, people, lowres, blurry, jpeg artifacts, color";
-const PLASTIC_SEED: u64 = 5702;
+const PLASTIC_PROMPT: &str = "extreme macro photograph of matte black textured plastic, uniform fine sandblasted stipple grain, evenly distributed tiny bumps, completely flat surface, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
+const GRAIN_NEGATIVE: &str = "folds, wrinkles, creases, waves, ridges, grooves, leather, fabric, text, letters, numbers, digits, dots, grid, pixels, watermark, logo, frame, border, vignette, gradient, shadow, scratches, objects, people, lowres, blurry, jpeg artifacts, color";
+const PLASTIC_SEED: u64 = 5703;
 /// The Blender input grain and the shipped face-paint tile (px, square).
 const GRAIN_SIZE: usize = 1024;
 const FACE_SIZE: usize = 512;
@@ -41,7 +41,9 @@ const MARGIN: f32 = 6.0;
 const SAMPLES: u32 = 128;
 const BLENDER_SEED: u32 = 5701;
 /// Degrees the hardware leans toward the camera (the driver looks down on the dash-top pods).
-const TILT_DEG: f32 = 10.0;
+const TILT_DEG: f32 = 14.0;
+/// Strength of the studio world: satin black needs far less than chrome (0.9).
+const WORLD: f32 = 0.35;
 /// Pod centres from the middle pod, board px (board R4: 1745, 1920, 2095 at y 1605).
 const POD_PITCH: f32 = 175.0;
 /// Half width of the dash-top lip and where its end fade starts, board px from the middle pod.
@@ -120,8 +122,10 @@ def lathe(name, prof, segs, zone):
         f.smooth = True
     return mesh_obj(name, bm)
 
-def visor(name, ri, ro, a0, a1, zb, zf0, zf1, segs=96):
-    # The brow over a cowl: an arc shell that reaches furthest forward at 12 o'clock.
+def visor(name, rb, thick, a0, a1, zb, zf0, zf1, segs=96):
+    # The brow over a cowl: an arc shell on the cowl body (radius rb) that is thickest and reaches
+    # furthest forward at 12 o'clock, and runs flush into the body at both ends.
+    ri = rb - 1.0
     bm = bmesh.new()
     rings = []
     for i in range(segs + 1):
@@ -129,7 +133,7 @@ def visor(name, ri, ro, a0, a1, zb, zf0, zf1, segs=96):
         a = math.radians(a0 + (a1 - a0) * t)
         s = math.sin(math.pi * t)
         zf = zf0 + (zf1 - zf0) * (s ** 1.3)
-        r_out = ro + 1.5 * s
+        r_out = rb + thick * (s ** 0.6)
         c, si = math.cos(a), math.sin(a)
         rings.append([
             bm.verts.new((r_out * c, r_out * si, zb)),
@@ -177,26 +181,26 @@ link(rig)
 parts = []
 
 if KIND == 'binnacle':
-    BODY = satin('cowl_body', (0.020, 0.020, 0.022), 0.50, grain=0.18)
-    BEZEL = satin('cowl_bezel', (0.060, 0.060, 0.064), 0.34)
+    BODY = satin('cowl_body', (0.010, 0.010, 0.011), 0.48, grain=0.18)
+    BEZEL = satin('cowl_bezel', (0.070, 0.070, 0.073), 0.28)
     BORE = satin('cowl_bore', (0.008, 0.008, 0.009), 0.70)
-    LIP = satin('dash_lip', (0.024, 0.023, 0.024), 0.72, grain=0.25)
+    LIP = satin('dash_lip', (0.012, 0.011, 0.012), 0.70, grain=0.25)
     # Profile from the face bore out over the bezel ring, the groove and the cowl's front roll.
-    prof = [(70.5, -2.0), (70.5, 8.0), (71.2, 10.5), (72.5, 12.2), (74.5, 13.3), (77.0, 13.6),
-            (79.0, 13.0), (80.2, 11.5), (80.8, 9.5), (81.6, 9.6), (82.0, 11.5), (83.2, 13.0),
-            (84.6, 13.6), (85.6, 12.8), (86.2, 11.0), (86.3, 6.0), (86.3, -40.0)]
+    prof = [(70.5, -2.0), (70.5, 8.0), (71.0, 10.2), (72.0, 11.8), (73.6, 12.8), (75.4, 13.0),
+            (77.0, 12.4), (77.9, 11.0), (78.4, 9.2), (79.2, 9.3), (79.8, 11.2), (80.8, 12.6),
+            (81.6, 12.4), (82.0, 11.0), (82.1, 6.0), (82.1, -40.0)]
     def zone(r, z):
-        if r < 71.6:
+        if r < 71.4:
             return 2
-        if r < 80.5 and z > 9.0:
+        if r < 78.2 and z > 9.0:
             return 1
         return 0
     cowl = lathe('cowl', prof, 192, zone)
     for m in (BODY, BEZEL, BORE):
         cowl.data.materials.append(m)
-    brow = visor('visor', 84.4, 90.0, -12.0, 192.0, -6.0, 13.8, 40.0)
+    brow = visor('visor', 82.1, 4.5, -14.0, 194.0, -6.0, 12.0, 40.0)
     brow.data.materials.append(BODY)
-    hole = holdout_disc('bore_holdout', 72.0, -1.0)
+    hole = holdout_disc('bore_holdout', 71.5, -1.0)
     for i, x in enumerate(ARGS['pods']):
         for src in (cowl, brow, hole):
             ob = src if i == 0 else src.copy()
@@ -205,12 +209,12 @@ if KIND == 'binnacle':
             ob.location = (float(x), 0.0, 0.0)
             parts.append(ob)
     half = float(ARGS['lip_half'])
-    lip = plate_mesh('lip', outline('rrect', 2.0 * half, 12.0, 2.0, segs=6), 70.0, 2.2, segs=6)
-    lip.location = (0.0, -86.0, -66.0)
+    lip = plate_mesh('lip', outline('rrect', 2.0 * half, 12.0, 2.0, segs=6), 30.0, 2.2, segs=6)
+    lip.location = (0.0, -86.0, -26.0)
     lip.data.materials.append(LIP)
     parts.append(lip)
 else:
-    CAP = satin('hub_cap', (0.012, 0.012, 0.013), 0.42, coat=0.35)
+    CAP = satin('hub_cap', (0.010, 0.006, 0.007), 0.60)
     prof = [(0.0, 9.0), (5.0, 8.8), (10.0, 8.0), (14.0, 6.6), (17.0, 4.6), (18.6, 2.4), (19.0, 0.8), (19.0, -1.0)]
     cap = lathe('cap', prof, 96, lambda r, z: 0)
     cap.data.materials.append(CAP)
@@ -221,7 +225,7 @@ for ob in parts:
 rig.rotation_euler = (TILT, 0.0, 0.0)
 bpy.context.view_layer.update()
 
-studio_world(sc, strength=0.9, visible=False)
+studio_world(sc, strength=ARGS['world'], visible=False)
 key = None
 for (name, az) in ARGS['lights']:
     if key is not None:
@@ -233,6 +237,29 @@ for (name, az) in ARGS['lights']:
     save(sc, os.path.join(OUT, '%s_%s.png' % (ARGS['stem'], name)), depth='8', mode='RGBA')
 done()
 "#;
+
+/// Static highlights above this relative luminance are rolled off ...
+const KNEE: f32 = 0.26;
+/// ... toward this ceiling, under Asset check's 0.35 cap for static hardware (A10).
+const CEILING: f32 = 0.33;
+
+/// Rolls the static highlights off with a soft knee: linear luminance above [`KNEE`] is
+/// compressed toward [`CEILING`], keeping each pixel's hue (straight alpha, sRGB-encoded).
+fn roll_off_highlights(im: &mut Img) {
+    for px in im.data.chunks_exact_mut(4) {
+        let lin = [img::srgb_decode(px[0]), img::srgb_decode(px[1]), img::srgb_decode(px[2])];
+        let l = img::luma(px[0], px[1], px[2]);
+        if l <= KNEE {
+            continue;
+        }
+        let room = CEILING - KNEE;
+        let target = KNEE + room * (1.0 - (-(l - KNEE) / room).exp());
+        let k = target / l;
+        for (c, v) in px.iter_mut().take(3).zip(lin) {
+            *c = img::srgb_encode(v * k);
+        }
+    }
+}
 
 /// Fades the dash-top lip out at both ends: columns from `LIP_FADE_FROM` to `LIP_HALF` board px
 /// either side of the middle pod (only the lip reaches that far out).
@@ -289,10 +316,17 @@ fn sdxl_cached(ctx: &Ctx, scratch: &Path, name: &str, prompt: &str, negative: &s
     Ok(img::load(&raw_path)?.to_channels(3))
 }
 
-/// A grey modulation from an SDXL macro: luma, seamless, high-passed (the 1/32-scale blur
+/// A grey modulation from an SDXL macro (its middle half): luma, seamless, high-passed (the 1/32-scale blur
 /// removes lighting gradients), then the 2nd..98th percentile mapped to `range`.
-fn modulation(raw: &Img, n: usize, range: (f32, f32)) -> Img {
-    let small = raw.resize(n, n, false);
+fn modulation(raw: &Img, n: usize, range: (f32, f32), middle: bool) -> Img {
+    // `middle`: the middle half of the 4x master (larger grain, for Blender); otherwise the whole
+    // master, whose stipple comes out 1 to 2 px at the face tile's size.
+    let src = if middle && raw.w >= 2 * n && raw.h >= 2 * n {
+        raw.crop(raw.w / 4, raw.h / 4, raw.w / 2, raw.h / 2)
+    } else {
+        raw.clone()
+    };
+    let small = src.resize(n, n, false);
     let grey = Img::from_fn(n, n, 1, |x, y| {
         let v = img::luma(small.get(x, y, 0), small.get(x, y, 1), small.get(x, y, 2));
         [v, 0.0, 0.0, 0.0]
@@ -324,14 +358,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     // ComfyUI: one macro of the moulded plastic, as the Blender grain and the shipped face paint.
     let raw = sdxl_cached(ctx, &scratch, "plastic", PLASTIC_PROMPT, GRAIN_NEGATIVE, PLASTIC_SEED)?;
-    let grain = modulation(&raw, GRAIN_SIZE, (0.0, 1.0));
+    let grain = modulation(&raw, GRAIN_SIZE, (0.0, 1.0), true);
     let grain_path = scratch.join("plastic_grain.png");
     img::save_png(&grain, &grain_path, false, true)?;
     let grain_note = format!(
         "plastic grain comfyui:workflows/sdxl_plate.json seed={PLASTIC_SEED} → grey, seamless, high-pass, tile seam score {:.2}",
         img::tile_seam_score(&grain)
     );
-    let face = modulation(&raw, FACE_SIZE, FACE_RANGE);
+    let face = modulation(&raw, FACE_SIZE, FACE_RANGE, false);
     let bytes = img::save_png(&face, &ctx.abs(&format!("{DIR}/face_grain.png")), false, true)?;
     rows.push(format!(
         "| `face_grain.png` | grey modulation, tileable | {s}x{s} | {} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={PLASTIC_SEED} prompt=\"{PLASTIC_PROMPT}\" → grey, seamless, high-pass, {}–{} display level, tile seam score {:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the matte paint of the three pod faces (multiplied under the print) |",
@@ -358,6 +392,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "margin": MARGIN, "scale": SCALE,
             "samples": SAMPLES,
             "tilt": TILT_DEG,
+            "world": WORLD,
             "pods": [-POD_PITCH, 0.0, POD_PITCH],
             "lip_half": LIP_HALF,
             "grain": grain_path.to_string_lossy(),
@@ -371,6 +406,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             if kind == "binnacle" {
                 fade_lip_ends(&mut im, w + 2.0 * MARGIN);
             }
+            roll_off_highlights(&mut im);
             let rel = format!("{DIR}/{file}");
             let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
             rows.push(format!(
