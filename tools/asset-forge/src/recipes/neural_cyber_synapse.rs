@@ -112,6 +112,18 @@ const SEAM_BAND: f32 = 0.22;
 /// Version of the Rust post-process, part of each plate's cache fingerprint.
 const POST_VERSION: &str = "ncs-defocus-v1";
 
+/// The candidate that passed Tools · Asset check and Lead · Design's stage 4 (2026-12-16):
+/// `_a`, seed 370111.
+const HAZE_PICK: usize = 0;
+/// The runtime haze file: the envelope's 1:1 crop of the picked plate.
+const HAZE_FILE: &str = "neuropil_haze_1440x560.png";
+/// Size of the runtime haze (4K px): the cockpit envelope, drawn 1:1 from its top-left corner.
+const HAZE_W: usize = 1440;
+/// See [`HAZE_W`].
+const HAZE_H: usize = 560;
+/// Feather of the haze's edges (4K px, smoothstep), as Lead · Design passed it at stage 4.
+const HAZE_FEATHER: f32 = 160.0;
+
 /// The soma's membrane: thin glass, frosted just enough (roughness 0.24) that the studio's
 /// softboxes read as soft sheen, not as mirrored squares (round 1 at 0.04 showed the key and the
 /// sky as two hard grey squares across the cell body).
@@ -271,11 +283,41 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
 
+    let mut md = String::from(
+        "# NeuralCyberSynapse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters neural_cyber_synapse build --set neural_cyber_synapse` (recipe `tools/asset-forge/src/recipes/neural_cyber_synapse.rs`). Every file is neutral white; the dash tints it with the palette. Suffix `_0` is the rest key, `_1` and `_2` the G-swing keys.\n\n| File | Size | Bytes | Generator | Licence | Used for |\n|---|---|---|---|---|---|\n",
+    );
+
+    // The runtime haze: a CPU crop of the picked plate. It reads the plate already on disk (the
+    // scratch copy, else the master) and only renders it when neither exists.
+    let pick = &PLATES[HAZE_PICK];
+    let mut haze_row = None;
+    if wanted(pick.name) || wanted(HAZE_FILE) {
+        let on_disk = [
+            Some(tex_dir.join(format!("{}.png", pick.name))),
+            masters
+                .as_ref()
+                .map(|d| d.join("comfyui").join(format!("{}.png", pick.name))),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|p| p.is_file());
+        let source = match on_disk {
+            Some(p) => p,
+            None => neuropil_plate(&ctx.paths, pick, PLATE_SIZE, &tex_dir)?,
+        };
+        let haze = runtime_haze(&img::load(&source)?);
+        let bytes = img::save_png(&haze, &out_dir.join(HAZE_FILE), false, false)?;
+        let row = format!(
+            "| `{HAZE_FILE}` | {HAZE_W}x{HAZE_H} | {bytes} | comfyui:sdxl base 1.0 + refiner (`{}`, seed {}) + the recipe's defocus and seamless pass; this file is the 1:1 crop from its top-left corner, white with the luminance times a {HAZE_FEATHER} px smoothstep feather in alpha | CreativeML Open RAIL++-M | neuropil haze under the tree (drawn at 3% primary by default) |",
+            pick.name, pick.seed,
+        );
+        let _ = writeln!(md, "{row}");
+        haze_row = Some(row);
+        println!("  wrote {DIR}/{HAZE_FILE} ({bytes} bytes) from {}", source.display());
+    }
+
     // Blender last: the sprites, rest key then the two G-swing keys.
     let mut rendered: Vec<(PathBuf, String)> = Vec::new();
-    let mut md = String::from(
-        "# NeuralCyberSynapse assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters neural_cyber_synapse build --set neural_cyber_synapse` (recipe `tools/asset-forge/src/recipes/neural_cyber_synapse.rs`). Every sprite is neutral white; the dash tints it with the palette. Suffix `_0` is the rest key, `_1` and `_2` the G-swing keys.\n\n| File | Size | Bytes | Generator | Licence | Used for |\n|---|---|---|---|---|---|\n",
-    );
     let k = MASTER_SCALE.round().max(1.0) as usize;
     for (stem, scene, what) in &sprites() {
         if !wanted(stem) {
@@ -305,10 +347,16 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let _ = writeln!(md, "\n{previews} preview(s) written beside the masters.");
         let _ = writeln!(
             md,
-            "\nThe neuropil candidates (`neural_cyber_synapse_neuropil_haze_a` to `_d`, ComfyUI SDXL base 1.0 + refiner, seeds 370111 to 370114, then the recipe's defocus and seamless pass, CreativeML Open RAIL++-M) are masters only until one passes Tools · Asset check."
+            "\nThe neuropil candidates (`neural_cyber_synapse_neuropil_haze_a` to `_d`, ComfyUI SDXL base 1.0 + refiner, seeds 370111 to 370114, then the recipe's defocus and seamless pass, CreativeML Open RAIL++-M) are 4096 px masters; `_a` passed Tools · Asset check and Lead · Design on 2026-12-16 and is the only one shipped."
         );
         img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
         println!("  wrote {DIR}/ ({} runtime files + ASSETS.md)", rendered.len());
+    } else if let Some(row) = haze_row {
+        // Only the haze was built: put its row into the ledger the last full build wrote.
+        let ledger = ctx.abs(&format!("{DIR}/ASSETS.md"));
+        let old = std::fs::read_to_string(&ledger).map_err(|e| io_err(&ledger, e))?;
+        img::write_file(&ledger, with_row(&old, &row, HAZE_FILE).as_bytes())?;
+        println!("  updated {DIR}/ASSETS.md (haze row)");
     }
     Ok(())
 }
@@ -371,6 +419,48 @@ fn defocus(base: &Img, size: usize) -> Img {
         *v = ((*v - lo) / span).clamp(0.0, 1.0);
     }
     seamless
+}
+
+/// The runtime haze: the top-left [`HAZE_W`] x [`HAZE_H`] of the plate, white, with its
+/// luminance times a [`HAZE_FEATHER`] px smoothstep feather (to the nearest edge) in alpha. The
+/// dash tints it with the palette's primary at a few per cent, so the haze adds light over black
+/// as the stage-4 composite did.
+fn runtime_haze(plate: &Img) -> Img {
+    let w = HAZE_W.min(plate.w);
+    let h = HAZE_H.min(plate.h);
+    Img::from_fn(w, h, 4, |x, y| {
+        let lum = plate.get(x, y, 0).clamp(0.0, 1.0);
+        let d = x.min(w - 1 - x).min(y).min(h - 1 - y) as f32;
+        let t = (d / HAZE_FEATHER).clamp(0.0, 1.0);
+        [1.0, 1.0, 1.0, lum * t * t * (3.0 - 2.0 * t)]
+    })
+}
+
+/// `ledger` with the table row for `file` replaced by `row`, or added after the table's last row.
+fn with_row(ledger: &str, row: &str, file: &str) -> String {
+    let key = format!("| `{file}` |");
+    let mut out = String::with_capacity(ledger.len() + row.len() + 1);
+    let mut placed = false;
+    let mut in_table = false;
+    for line in ledger.lines() {
+        if line.starts_with(&key) {
+            continue;
+        }
+        let is_row = line.starts_with('|');
+        if in_table && !is_row && !placed {
+            out.push_str(row);
+            out.push('\n');
+            placed = true;
+        }
+        in_table = is_row;
+        out.push_str(line);
+        out.push('\n');
+    }
+    if !placed {
+        out.push_str(row);
+        out.push('\n');
+    }
+    out
 }
 
 /// The values at fractions `a` and `b` of the sorted data (a histogram of 4096 bins over 0..1).
@@ -482,7 +572,37 @@ mod tests {
     }
 
     #[test]
-    fn static_parts_stay_dimmer_than_lit_parts() {
-        assert!(STATIC_POWER < LIT_POWER);
+    fn runtime_haze_is_the_feathered_envelope_crop() {
+        let plate = Img::from_fn(2048, 2048, 4, |x, y| {
+            let v = ((x * 7 + y * 3) % 100) as f32 / 99.0;
+            [v, v, v, 1.0]
+        });
+        let haze = runtime_haze(&plate);
+        assert_eq!((haze.w, haze.h, haze.c), (HAZE_W, HAZE_H, 4));
+        // The edges are transparent, the middle keeps the plate's value.
+        for (x, y) in [(0, 0), (HAZE_W - 1, 300), (700, 0), (700, HAZE_H - 1)] {
+            assert!(haze.get(x, y, 3) < 1e-6, "edge ({x}, {y})");
+        }
+        let (x, y) = (720, 280);
+        assert!((haze.get(x, y, 3) - plate.get(x, y, 0)).abs() < 1e-6);
+        assert!((haze.get(x, y, 0) - 1.0).abs() < 1e-6, "white colour");
+        // Half the feather in: smoothstep(0.5) = 0.5.
+        let v = plate.get(80, 280, 0);
+        assert!((haze.get(80, 280, 3) - 0.5 * v).abs() < 1e-5);
     }
+
+    #[test]
+    fn the_haze_row_replaces_or_joins_the_table() {
+        let ledger = "# T\n\n| File | Size |\n|---|---|\n| `a.png` | 1 |\n\nfooter\n";
+        let added = with_row(ledger, "| `h.png` | 2 |", "h.png");
+        assert_eq!(
+            added,
+            "# T\n\n| File | Size |\n|---|---|\n| `a.png` | 1 |\n| `h.png` | 2 |\n\nfooter\n"
+        );
+        let replaced = with_row(&added, "| `h.png` | 3 |", "h.png");
+        assert_eq!(replaced, added.replace("| `h.png` | 2 |", "| `h.png` | 3 |"));
+    }
+
+    /// The static parts stay dimmer than the lit parts (checked when the crate compiles).
+    const _: () = assert!(STATIC_POWER < LIT_POWER);
 }
