@@ -8,6 +8,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Board: r5 passed Lead · Design's re-gates; r6 (the non-mirrored Rall tree, RESEARCH §11.9) drawn offline and sent for a re-check; Penpot gets r6 after the yes.
 - Assets: recipe written (ComfyUI neuropil candidates; Blender bouton off/on, soma shell, vesicle); jobs queued on the local card. No dash code until the plates pass Tools · Asset check and Lead · Design's 1:1 look check.
 
+- Plates r2 (2026-12-16 13:11): r1 rejected at my own 1:1 vet; r2 sprites at 8139f7fc, neuropil haze_a picked (master only). Waiting on Tools · Asset check (INBOX row), then Lead · Design stage 4. No dash code until both pass.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold.
