@@ -4,10 +4,11 @@
 //!
 //! Four pictures (RL4), each a different still (RL12):
 //! - **rest:** all seven smoked;
-//! - **build-up:** 2, 4 then 6 stones light at 0.75, 0.85 and 0.93 of the shift rpm, each step
-//!   released [`STEP_HYSTERESIS_RPM`] under its threshold;
+//! - **build-up:** 2, 4 then 6 stones light at the tokens' stages 1 to 3 of the shift rpm (0.75,
+//!   0.85 and 0.93), each step released the tokens' hysteresis (`revStages.hysteresisRpm`, 120)
+//!   under its threshold;
 //! - **shift:** all seven steady pink (the shared [`ShiftLights::update_split`] latch, released
-//!   [`STEP_HYSTERESIS_RPM`] under the shift rpm);
+//!   the same hysteresis under the shift rpm, RL10);
 //! - **limiter:** all seven strobe white-hot on the shared limiter strobe (only
 //!   [`Signals::on_limiter`] keys it, RL5 and RL7), smoked on the off phase.
 //!
@@ -15,16 +16,14 @@
 //! for where to draw.
 use crate::common::ShiftLights;
 use fh6_kit::math::finite_or;
+use fh6_kit::tokens::RevStages;
 use fh6_kit::{Palette, Signals};
 
 /// The number of shift rubies.
 pub const STONES: usize = 7;
 
-/// The build-up steps: `(fraction of the shift rpm, stones lit)`.
-pub const STEPS: [(f32, usize); 3] = [(0.75, 2), (0.85, 4), (0.93, 6)];
-
-/// How far under a threshold the rpm must fall before a lit step (or the shift) lets go.
-pub const STEP_HYSTERESIS_RPM: f32 = 150.0;
+/// Stones lit at the build-up's three steps (the tokens' stages 1, 2 and 3).
+pub const STEP_STONES: [usize; 3] = [2, 4, 6];
 
 /// What a stone shows this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,22 +55,33 @@ pub enum Phase {
 #[derive(Debug, Clone)]
 pub struct JewelRow {
     lights: ShiftLights,
+    /// The build-up's thresholds (fractions of the shift rpm) and the release hysteresis (rpm),
+    /// from the tokens' `revStages`.
+    stages: [f32; 3],
+    hysteresis: f32,
     steps: [bool; 3],
     phase: Phase,
 }
 
 impl Default for JewelRow {
     fn default() -> Self {
-        Self::new()
+        Self::new(&RevStages::default())
     }
 }
 
 impl JewelRow {
-    /// A row at rest.
+    /// A row at rest, staged by the tokens' `revStages`.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(stages: &RevStages) -> Self {
+        let frac = |v: f32, d: f32| if v.is_finite() && v > 0.0 { v } else { d };
         Self {
             lights: ShiftLights::new(1),
+            stages: [
+                frac(stages.stage1, 0.75),
+                frac(stages.stage2, 0.85),
+                frac(stages.stage3, 0.93),
+            ],
+            hysteresis: finite_or(stages.hysteresis_rpm, RevStages::DEFAULT_HYSTERESIS_RPM).max(0.0),
             steps: [false; 3],
             phase: Phase::Rest,
         }
@@ -80,17 +90,31 @@ impl JewelRow {
     /// Advances with this frame's signals. `reduced_flash` softens the limiter strobe the shared
     /// way (it never changes which picture is shown).
     pub fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
+        if sig.no_shift_cue {
+            // RL17: top gear (or a car with no cue): no shift picture and no strobe.
+            let quiet = Signals {
+                shift_rpm: 0.0,
+                on_limiter: false,
+                ..*sig
+            };
+            self.lights
+                .update_split(&quiet, false, self.hysteresis, palette, t, dt, reduced_flash);
+            self.steps = [false; 3];
+            self.phase = Phase::Rest;
+            return;
+        }
         self.lights
-            .update_split(sig, sig.on_limiter, STEP_HYSTERESIS_RPM, palette, t, dt, reduced_flash);
+            .update_split(sig, sig.on_limiter, self.hysteresis, palette, t, dt, reduced_flash);
         let rpm = finite_or(sig.rpm, 0.0);
         let shift = finite_or(sig.shift_rpm, 0.0);
-        for (lit, (f, _)) in self.steps.iter_mut().zip(STEPS) {
+        let hysteresis = self.hysteresis;
+        for (lit, f) in self.steps.iter_mut().zip(self.stages) {
             let at = f * shift;
             *lit = if shift < 1.0 {
                 false
             } else if rpm >= at {
                 true
-            } else if rpm < at - STEP_HYSTERESIS_RPM {
+            } else if rpm < at - hysteresis {
                 false
             } else {
                 *lit
@@ -108,9 +132,9 @@ impl JewelRow {
             match self
                 .steps
                 .iter()
-                .zip(STEPS)
+                .zip(STEP_STONES)
                 .filter(|(on, _)| **on)
-                .map(|(_, (_, n))| n)
+                .map(|(_, n)| n)
                 .max()
             {
                 Some(n) => Phase::BuildUp(n),
@@ -137,6 +161,16 @@ impl JewelRow {
         }
     }
 
+    /// The limiter lamp's level this frame (1 on the strobe's on phase, the 2 Hz breath with
+    /// reduced flash, 0 off the limiter or on the off phase).
+    #[must_use]
+    pub fn limiter_level(&self, palette: &Palette) -> f32 {
+        if !self.lights.strobing() {
+            return 0.0;
+        }
+        self.lights.color_of(0, palette).map_or(0.0, |c| c.a.clamp(0.0, 1.0))
+    }
+
     /// True while the row must keep rendering between packets (the limiter strobe).
     #[must_use]
     pub fn animating(&self) -> bool {
@@ -148,7 +182,8 @@ impl JewelRow {
 /// radius `ring`) of the stone and its chaton.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowGeometry {
-    /// The rpm each stone marks, from the shift rpm to the limiter rpm.
+    /// The rpm each stone marks, ending at the limiter rpm: from the shift rpm, or from lower
+    /// down when the live band is narrower than the smallest row.
     pub rpm: [f32; STONES],
     /// The ruby's radius, px.
     pub stone_r: f32,
@@ -156,18 +191,39 @@ pub struct RowGeometry {
     pub chaton_r: f32,
 }
 
-/// The row for a car: seven stones evenly from `shift_rpm` to `limiter_rpm` on a ring of radius
-/// `ring_px`, where `deg_per_krpm` is the rev scale's sweep per 1,000 rpm. The stones are
-/// sized to the band (board v2.5b: stone r = min(4.4, 0.32 x pitch), chaton r = min(7, 0.48 x
-/// pitch), at 4K), so a narrow band gives a fine jewelled arc, never overlapping beads. A band
-/// that is empty or reversed collapses onto the limiter.
+/// True when the window's rim holds its steady accent: from the shift and through the limiter's
+/// both phases (RL20). It reads the row's phase, so it changes on the rubies' frame (RL2).
+#[must_use]
+pub fn rim_lit(phase: Phase) -> bool {
+    matches!(phase, Phase::Shift | Phase::LimiterOn | Phase::LimiterOff)
+}
+
+/// The smallest stone pitch (px at 4K): the board car's (shift 8,600, limiter 9,400 on a 10k
+/// scale), the finest row Lead · Design passed at R0.
+pub const MIN_PITCH_PX: f32 = 8.9;
+
+/// The row for a car: seven stones on a ring of radius `ring_px`, the last at `limiter_rpm`,
+/// where `deg_per_krpm` is the rev scale's sweep per 1,000 rpm. They run evenly from
+/// `shift_rpm` when the band allows [`MIN_PITCH_PX`]; a narrower band (a car on the default 97 %
+/// shift point, or a shift at the limiter) keeps that pitch and starts the row below the shift,
+/// in the build-up zone, so the stones never collapse into a stripe. The red inlay still runs
+/// exactly from the shift to the limiter (RL15). Sizes follow the board (v2.5b: stone r =
+/// min(4.4, 0.32 x pitch), chaton r = min(7, 0.48 x pitch)), so the beads never overlap.
 #[must_use]
 pub fn row_geometry(shift_rpm: f32, limiter_rpm: f32, ring_px: f32, deg_per_krpm: f32) -> RowGeometry {
     let lim = finite_or(limiter_rpm, 0.0).max(0.0);
     let shift = finite_or(shift_rpm, 0.0).clamp(0.0, lim);
-    let step = (lim - shift) / (STONES - 1) as f32;
-    let rpm = core::array::from_fn(|i| shift + step * i as f32);
-    let pitch = finite_or(ring_px, 0.0).max(0.0) * (finite_or(deg_per_krpm, 0.0) * step / 1000.0).to_radians().abs();
+    let gaps = (STONES - 1) as f32;
+    let px_per_rpm = finite_or(ring_px, 0.0).max(0.0) * (finite_or(deg_per_krpm, 0.0).abs() / 1000.0).to_radians();
+    let min_step = if px_per_rpm > 0.0 {
+        MIN_PITCH_PX / px_per_rpm
+    } else {
+        0.0
+    };
+    let step = ((lim - shift) / gaps).max(min_step).min(lim / gaps);
+    let first = lim - gaps * step;
+    let rpm = core::array::from_fn(|i| first + step * i as f32);
+    let pitch = px_per_rpm * step;
     RowGeometry {
         rpm,
         stone_r: (0.32 * pitch).min(4.4),
@@ -205,7 +261,7 @@ mod tests {
     #[test]
     fn the_four_pictures_follow_the_board() {
         let pal = Palette::family(&Tokens::default(), "classicAnalog");
-        let mut row = JewelRow::new();
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
         assert_eq!(run(&mut row, &pal, 850.0, false), Phase::Rest);
         assert!(lit(&row).iter().all(|s| *s == Stone::Smoked));
         // 0.75, 0.85 and 0.93 of 8,600.
@@ -231,9 +287,9 @@ mod tests {
     }
 
     #[test]
-    fn steps_and_the_shift_hold_for_150_rpm() {
+    fn steps_and_the_shift_hold_for_the_tokens_hysteresis() {
         let pal = Palette::family(&Tokens::default(), "classicAnalog");
-        let mut row = JewelRow::new();
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
         assert_eq!(run(&mut row, &pal, 8650.0, false), Phase::Shift);
         // 100 rpm under the shift point: still the shift.
         assert_eq!(run(&mut row, &pal, 8500.0, false), Phase::Shift);
@@ -248,7 +304,7 @@ mod tests {
     #[test]
     fn hostile_signals_rest() {
         let pal = Palette::family(&Tokens::default(), "classicAnalog");
-        let mut row = JewelRow::new();
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
         let mut s = sig(f32::NAN, false);
         s.shift_rpm = 0.0;
         row.update(&s, &pal, 0.0, DT, false);
@@ -259,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn the_row_spans_the_live_band_and_shrinks_when_narrow() {
+    fn the_row_ends_at_the_limiter_and_never_collapses() {
         // The board car: ring 0.68 x 210 px, 27 deg per 1,000 rpm.
         let g = row_geometry(8600.0, 9400.0, 0.68 * 210.0, 27.0);
         assert!((g.rpm[0] - 8600.0).abs() < 1e-3);
@@ -270,11 +326,104 @@ mod tests {
         // A wide band caps at the board's sizes.
         let w = row_geometry(6000.0, 9000.0, 0.68 * 210.0, 27.0);
         assert!((w.stone_r - 4.4).abs() < 1e-4 && (w.chaton_r - 7.0).abs() < 1e-4);
-        // Shift above the limiter collapses onto the limiter, size zero.
+        // A 97 % shift (a 282 rpm band) keeps the board's finest pitch and ends at the limiter.
+        let d = row_geometry(9400.0 * 0.97, 9400.0, 0.68 * 210.0, 27.0);
+        assert!((d.rpm[6] - 9400.0).abs() < 1e-3);
+        assert!(d.rpm[0] < 9400.0 * 0.97);
+        assert!((d.chaton_r - 0.48 * MIN_PITCH_PX).abs() < 1e-3, "{d:?}");
+        // A shift at or above the limiter (OSD shift point 1.00) still shows the row.
         let z = row_geometry(9500.0, 9400.0, 142.8, 27.0);
-        assert!(z.rpm.iter().all(|r| (*r - 9400.0).abs() < 1e-3));
-        assert!(z.chaton_r == 0.0);
+        assert!((z.rpm[6] - 9400.0).abs() < 1e-3 && z.rpm[0] > 0.0);
+        assert!(z.chaton_r > 4.0);
         let n = row_geometry(f32::NAN, f32::INFINITY, f32::NAN, 27.0);
         assert!(n.rpm.iter().all(|r| r.is_finite()) && n.stone_r.is_finite());
+    }
+
+    #[test]
+    fn no_shift_cue_shows_no_shift_and_no_strobe() {
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        let quiet = Signals {
+            no_shift_cue: true,
+            ..sig(9400.0, true)
+        };
+        for _ in 0..30 {
+            row.update(&quiet, &pal, 0.0, DT, false);
+            assert_eq!(row.phase(), Phase::Rest);
+            assert_eq!(row.limiter_level(&pal), 0.0);
+        }
+    }
+
+    #[test]
+    fn rl6_the_limiter_implies_the_shift_at_every_osd_shift_point() {
+        // OSD shift points 0.80, 0.97 and 1.00 of the limiter: the limiter look never shows
+        // without the shift having been reached, and the shift never comes after the limiter.
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        for pct in [0.80_f32, 0.97, 1.00] {
+            let lim = 9400.0;
+            let shift = lim * pct;
+            let mut row = JewelRow::new(&Tokens::default().rev_stages);
+            let mut seen_limiter = false;
+            let mut rpm = 5000.0;
+            while rpm <= lim {
+                let on = rpm >= lim;
+                let s = Signals {
+                    rpm,
+                    shift_rpm: shift,
+                    limiter_rpm: lim,
+                    shift_fraction: rpm / shift,
+                    on_limiter: on,
+                    ..Signals::default()
+                };
+                row.update(&s, &pal, 0.0, DT, false);
+                match row.phase() {
+                    Phase::LimiterOn | Phase::LimiterOff => seen_limiter = true,
+                    Phase::Shift => assert!(!seen_limiter, "shift after the limiter at {pct}"),
+                    _ => assert!(!on, "limiter without its look at {pct}"),
+                }
+                rpm += 25.0;
+            }
+            assert!(seen_limiter);
+        }
+    }
+
+    #[test]
+    fn rl7_two_seconds_past_the_shift_never_shows_the_limiter() {
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        for i in 0..240 {
+            let rpm = 8700.0 + (i % 40) as f32 * 15.0;
+            assert_eq!(run(&mut row, &pal, rpm, false), Phase::Shift);
+            assert_eq!(row.limiter_level(&pal), 0.0);
+        }
+    }
+
+    #[test]
+    fn rl2_every_rev_element_changes_on_the_same_frame() {
+        // The rubies, the inlay's level and the window rim all read this one row, so they
+        // change together: the rim is lit exactly from the frame the phase reaches the shift,
+        // and the inlay is full exactly on the strobe's on phase.
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        let mut prev = Phase::Rest;
+        for (rpm, on) in [
+            (8590.0, false),
+            (8600.0, false),
+            (9400.0, true),
+            (9400.0, true),
+            (8000.0, false),
+        ] {
+            let phase = run(&mut row, &pal, rpm, on);
+            let rim = rim_lit(phase);
+            let stones_lit = lit(&row).iter().any(|s| *s != Stone::Smoked);
+            match phase {
+                Phase::Shift => assert!(rim && stones_lit),
+                Phase::LimiterOn => assert!(rim && row.limiter_level(&pal) > 0.99),
+                Phase::LimiterOff => assert!(rim && !stones_lit && row.limiter_level(&pal) == 0.0),
+                _ => assert!(!rim),
+            }
+            prev = phase;
+        }
+        assert_eq!(prev, Phase::BuildUp(6));
     }
 }
