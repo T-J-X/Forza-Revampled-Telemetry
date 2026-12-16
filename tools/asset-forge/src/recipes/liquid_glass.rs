@@ -856,6 +856,85 @@ fn sample_cube(faces: &[Img], d: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+/// Outputs of [`render_studio_env`]: the 16-bit linear octahedral master, the sRGB 8-bit
+/// runtime copy, and the six rendered cube face EXR paths.
+pub(crate) struct StudioEnvOutputs {
+    pub env_master: Img,
+    pub env_runtime: Img,
+    pub face_paths: Vec<(&'static str, PathBuf)>,
+    pub generator: String,
+}
+
+/// Renders a bespoke six-face Blender studio environment around a 2:1 `plate_path` panorama
+/// using [`STUDIO`], resampled into an octahedral map (`master_size`² 16-bit linear master +
+/// `runtime_size`² sRGB runtime) cleared within 44° of the viewer.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_studio_env(
+    paths: &crate::paths::Paths,
+    tag: &str,
+    plate_path: &Path,
+    plate_radiance: f32,
+    seed: u64,
+    face_size: usize,
+    samples: u32,
+    master_size: usize,
+    runtime_size: usize,
+    scratch: &Path,
+) -> Result<StudioEnvOutputs> {
+    std::fs::create_dir_all(scratch).map_err(|e| io_err(scratch, e))?;
+    let soft_plate = soften_plate(plate_path, scratch)?;
+    let params = json!({
+        "out": scratch.to_string_lossy(),
+        "seed": seed,
+        "size": face_size,
+        "fov": FACE_FOV_DEG,
+        "samples": samples,
+        "plate": soft_plate.to_string_lossy(),
+        "plate_radiance": plate_radiance,
+        "panels": PANELS.iter().map(|p| json!({
+            "name": p.name, "c": p.c, "tx": p.tx, "ty": p.ty, "half": p.half,
+            "radiance": p.radiance, "soft": p.soft, "grid": p.grid,
+        })).collect::<Vec<_>>(),
+        "ring": json!({
+            "elev_deg": RING_ELEV_DEG, "base": RING_BASE, "key": RING_KEY, "far": RING_FAR,
+            "key_az": RING_KEY_AZ_DEG, "far_az": RING_FAR_AZ_DEG, "power": RING_POWER,
+        }),
+        "faces": FACES.iter().map(|(n, f, u)| json!([n, f, u])).collect::<Vec<_>>(),
+    });
+    let plate_bytes = crate::ctx::read(&soft_plate)?;
+    let fp = fingerprint(&[STUDIO.as_bytes(), params.to_string().as_bytes(), &plate_bytes]);
+    let fp_path = scratch.join("studio.fp");
+    let faces_exist = FACES
+        .iter()
+        .all(|(n, _, _)| scratch.join(format!("studio_{n}.exr")).is_file());
+    if !(faces_exist && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp)) {
+        blender::run(paths, tag, STUDIO, &params)?;
+        img::write_file(&fp_path, fp.as_bytes())?;
+    }
+    let mut face_paths = Vec::with_capacity(FACES.len());
+    let mut faces = Vec::with_capacity(FACES.len());
+    for (name, _, _) in FACES {
+        let path = scratch.join(format!("studio_{name}.exr"));
+        faces.push(img::load_exr(&path)?.to_channels(3));
+        face_paths.push((name, path));
+    }
+    let env_master = environment_sized(&faces, master_size);
+    let env_runtime = encode_env(&env_master.resize(runtime_size, runtime_size, false));
+    let generator = format!(
+        "blender:liquid_glass::STUDIO (Cycles, 6 faces {face_size} px, fov {FACE_FOV_DEG}°, {samples} samples, seed={seed}): \
+         horizon ring 0..{RING_ELEV_DEG}°, key strip 74x9° radiance 8, strip 105x7° radiance 4.7, \
+         cyclorama with softened ComfyUI plate (sigma {PLATE_SOFTEN_PX} px) at radiance {plate_radiance}; \
+         resampled to octahedral ({master_size}² master / {runtime_size}² runtime), cleared within {}° of viewer",
+        VIEWER_CLEAR.0
+    );
+    Ok(StudioEnvOutputs {
+        env_master,
+        env_runtime,
+        face_paths,
+        generator,
+    })
+}
+
 /// The runtime environment map: [`environment`]'s linear values sRGB-encoded for 8 bits.
 fn encode_env(env: &Img) -> Img {
     let mut out = env.clone();
@@ -868,7 +947,10 @@ fn encode_env(env: &Img) -> Img {
 /// Resamples the cube faces into the octahedral map (2x2 supersampled), clears the cone round
 /// the viewer and stores linear radiance / [`ENV_RANGE`], clamped to 0..1.
 fn environment(faces: &[Img]) -> Img {
-    let n = ENV_SIZE;
+    environment_sized(faces, ENV_SIZE)
+}
+
+fn environment_sized(faces: &[Img], n: usize) -> Img {
     let (clear0, clear1) = (VIEWER_CLEAR.0.to_radians().cos(), VIEWER_CLEAR.1.to_radians().cos());
     Img::from_fn(n, n, 3, |x, y| {
         let mut acc = [0.0_f32; 3];

@@ -2,7 +2,7 @@
 //! instrument hardware at a position in local px, with its materials per slot. A [`super::Scene`]
 //! renders any set of parts together, so bezels shadow faces and crystals refract dials.
 use super::frame::PX;
-use super::geom::{self, BezelSpec, Mesh, Outline, Profile};
+use super::geom::{self, BezelSpec, Mesh, Outline, Profile, WatchWheelSpec};
 use super::mat::Mat;
 use serde_json::{json, Value};
 
@@ -184,6 +184,13 @@ impl Part {
         Self::new(name, at, z, Shape::Mesh(mesh), mats)
     }
 
+    /// Parametric involute watch wheel or pinion with three materials:
+    /// `[face, polished anglage & flanks, underside/bore]`.
+    #[must_use]
+    pub fn watch_wheel(name: &str, at: [f32; 2], z: f32, spec: &WatchWheelSpec, mats: [Mat; 3]) -> Self {
+        Self::mesh(name, at, z, geom::watch_wheel(spec), mats.to_vec())
+    }
+
     /// Rotated `deg` clockwise on screen about its position.
     #[must_use]
     pub fn rotated(mut self, deg: f32) -> Self {
@@ -329,5 +336,23 @@ mod tests {
         // Perimeter ≈ 2(320 + 120) + 2π·40 ≈ 1131 px → about 94 stitches.
         assert!((90..=96).contains(&count), "{count}");
         assert_eq!(m.faces.len(), m.mats.len());
+    }
+
+    #[test]
+    fn watch_wheel_part_emits_three_material_slots() {
+        let w = Part::watch_wheel(
+            "fourth_wheel",
+            [0.0, 0.0],
+            2.0,
+            &WatchWheelSpec::wheel(60, 72.0, 5),
+            [
+                mat::guilloche(mat::metal::STEEL, "stripes", 4.0),
+                mat::polished(mat::metal::GOLD),
+                mat::brushed(mat::metal::TITANIUM),
+            ],
+        );
+        let j = w.to_json();
+        assert_eq!(j["type"], "mesh");
+        assert_eq!(j["mats"].as_array().map(Vec::len), Some(3));
     }
 }

@@ -172,9 +172,29 @@ pub fn seam_mask(w: usize, h: usize, band: f32) -> Img {
 
 /// Generates the cookbook texture `r` as a seamless tile of `size` px (sRGB PNG in `dir`).
 pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Result<PathBuf> {
+    make_texture_sized(paths, r, size, size, true, dir)
+}
+
+/// Generates a texture of explicit `(width, height)` (e.g. 4096² seamless 2D tile, 4096×2048
+/// equirectangular panorama seamless in X, or 4096×1024 cloud/wave strip seamless in X).
+pub fn make_texture_sized(
+    paths: &Paths,
+    r: &Recipe,
+    width: usize,
+    height: usize,
+    tile_y: bool,
+    dir: &Path,
+) -> Result<PathBuf> {
     let out = dir.join(format!("{}.png", r.name));
     let mut job = Job::new(r.prompt, &format!("{NEGATIVE}, {}", r.negative), r.seed);
     job.prefix = format!("hero_{}", r.name);
+    if width != height || !tile_y {
+        let ratio = (height as f32 / width.max(1) as f32).clamp(0.2, 1.0);
+        let jw = ((1_048_576.0 / ratio).sqrt() as u32 / 8 * 8).clamp(512, 1408);
+        let jh = ((jw as f32 * ratio) as u32 / 8 * 8).max(256);
+        job.size = (jw, jh);
+        job.steps = 32;
+    }
     let (fresh, fp) = cached(&out, &job);
     if fresh {
         return Ok(out);
@@ -183,16 +203,30 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     let models = Models::probe(&c);
     job.refiner = models.refiner.clone().map(|m| (m, 0.8));
     let base = first_image(c.run_retry(&sdxl::build(&job), Duration::from_secs(900))?, r.name)?;
-    // Seam pass: roll by half, repaint the centre cross, keep everything else.
-    let rolled = half_offset(&base.to_channels(3));
+    // Seam pass: roll by half along tiled axis/axes, repaint the centre seam, keep everything else.
+    let base3 = base.to_channels(3);
+    let (rolled, mask) = if tile_y {
+        let r_img = half_offset(&base3);
+        let m_img = seam_mask(r_img.w, r_img.h, 0.08);
+        (r_img, m_img)
+    } else {
+        let (w, h) = (base3.w, base3.h);
+        let r_img = Img::from_fn(w, h, 3, |x, y| {
+            let sx = (x + w / 2) % w;
+            [base3.get(sx, y, 0), base3.get(sx, y, 1), base3.get(sx, y, 2), 1.0]
+        });
+        let m_img = Img::from_fn(w, h, 3, |x, _| {
+            let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
+            let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
+            [v, v, v, 1.0]
+        });
+        (r_img, m_img)
+    };
     let up = c.upload_image(
         &format!("{}_rolled.png", r.name),
         &img::encode_png(&rolled, false, true)?,
     )?;
-    let mk = c.upload_image(
-        &format!("{}_seam.png", r.name),
-        &img::encode_png(&seam_mask(rolled.w, rolled.h, 0.08), false, false)?,
-    )?;
+    let mk = c.upload_image(&format!("{}_seam.png", r.name), &img::encode_png(&mask, false, false)?)?;
     let mut seam = job.clone();
     seam.init = Some((up, 0.55));
     seam.mask = Some(mk);
@@ -201,10 +235,14 @@ pub fn make_texture(paths: &Paths, r: &Recipe, size: usize, dir: &Path) -> Resul
     let tiled = first_image(c.run_retry(&sdxl::build(&seam), Duration::from_secs(900))?, r.name)?;
     c.free();
     let mut t = tiled.to_channels(3);
-    if t.w != size || t.h != size {
-        t = t.resize(size, size, true);
+    if t.w != width || t.h != height {
+        t = t.resize(width, height, tile_y);
     }
-    let t = img::make_seamless(&t, 0.04);
+    let t = if tile_y {
+        img::make_seamless(&t, 0.04)
+    } else {
+        img::make_seamless_x(&t, 0.02)
+    };
     std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     img::save_png(&t, &out, false, true)?;
     stamp(&out, &fp)?;
