@@ -9,6 +9,11 @@
 //!   value height, framed by a 1 px hairline (no fill) or left open above a fading divider.
 //! - [`format_fixed`] and [`draw_fixed`]: allocation-free fixed-point numbers for tiles and
 //!   readouts (`Painter::number` covers integers only).
+//! - [`LapTracker`], [`RaceFields`], [`lap_text`], [`gap_text`]: shared race lap timer and live
+//!   delta tracker, re-exported from [`crate::common::lap`].
+pub use crate::common::lap::{
+    gap_text, lap_text, LapTracker, RaceFields, LAP_BASE, LAP_HOLD_S, TRACE_LEN, TRACE_STEP_M,
+};
 use fh6_kit::math::finite_or;
 use fh6_kit::{
     vec2, Align, Color, FontId, Glow, Gradient, Hysteresis, Painter, Palette, Rect, Shape, Signals, Stroke, TextStyle,
@@ -36,12 +41,17 @@ const GLINT_ALPHA: f32 = 0.30;
 /// Lamps count as lit above this level.
 const LIT_LEVEL: f32 = 0.5;
 
-/// TC lamp: rear slip ratio above this with throttle (race-dash.md "Alarm lamps").
-pub const TC_REAR_SLIP: f32 = 0.15;
+/// TC lamp: rear slip ratio above this with throttle (race-dash.md "Alarm lamps"). FH6 sends
+/// the slip ratio normalised, 0 for full grip and above 1.0 past the grip limit (FH6 Data Out;
+/// RackFocus `RESEARCH.md` section 5), so the lamp's threshold is the limit itself; the 0.15 it
+/// had read as a raw ratio, which in these units is near full grip (corrected 2026-11-28).
+pub const TC_REAR_SLIP: f32 = 1.0;
 /// TC lamp: throttle above this fraction.
 pub const TC_THROTTLE: f32 = 0.20;
-/// ABS lamp: front slip ratio above this with the brake applied (the slip outline's caution edge).
-pub const ABS_FRONT_SLIP: f32 = 0.08;
+/// ABS lamp: front slip ratio above this with the brake applied: the grip limit in FH6's
+/// normalised slip ratio, as for [`TC_REAR_SLIP`] (it was 0.08, a raw ratio and the tyre quad's
+/// caution edge; corrected 2026-11-28).
+pub const ABS_FRONT_SLIP: f32 = 1.0;
 /// ABS lamp: brake above this fraction.
 pub const ABS_BRAKE: f32 = 0.20;
 /// TYRE lamp: any tyre at or above this temperature in °C (tokens `colorRoles.thermal`, overheated).
@@ -661,11 +671,12 @@ mod tests {
 
     #[test]
     fn alarm_conditions() {
-        assert!(tc_condition(0.2, 0.5));
-        assert!(!tc_condition(0.2, 0.1), "no TC without throttle");
-        assert!(!tc_condition(0.1, 0.9));
-        assert!(abs_condition(-0.09, 0.62), "slip sign is ignored");
-        assert!(!abs_condition(0.09, 0.1));
+        assert!(tc_condition(1.2, 0.5));
+        assert!(!tc_condition(1.2, 0.1), "no TC without throttle");
+        assert!(!tc_condition(0.9, 0.9));
+        assert!(abs_condition(-1.09, 0.62), "slip sign is ignored");
+        assert!(!abs_condition(1.09, 0.1));
+        assert!(!abs_condition(0.9, 0.8));
         assert!(tyre_condition(&[90.0, 95.0, 113.0, 99.0]));
         assert!(!tyre_condition(&[90.0, f32::NAN, 111.0, 99.0]));
         let sig = Signals {

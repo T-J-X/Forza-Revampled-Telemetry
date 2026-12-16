@@ -909,6 +909,32 @@ pub fn view_through(profile: &Profile, inset: f32, outward: Vec2, eta: f32) -> S
     }
 }
 
+// ------------------------------------------------------------------- the plane under the piece
+
+/// How far from the surface point, along the outward direction, the view ray mirrored at
+/// `inset` meets the content plane (`docs/specs/optics.md` §7, the plane under the piece):
+/// `D = (h + b) |r_xy| / −r_z`, in local units. 0 at the rim, unbounded as the face's tilt falls
+/// to 45°. `None` where the face tilts 45° or less: the mirrored ray rises and sees the studio.
+#[must_use]
+pub fn plane_reach(profile: &Profile, inset: f32) -> Option<f32> {
+    let inset = inset.max(0.0);
+    let n = profile.normal(inset, vec2(1.0, 0.0));
+    let r_xy = 2.0 * n.z * n.x;
+    let r_z = 2.0 * n.z * n.z - 1.0;
+    (r_z < 0.0).then(|| (profile.height(inset) + profile.base.max(0.0)) * r_xy / -r_z)
+}
+
+/// The footprint on the content plane, across the slope, of one pixel `pixel` local units wide
+/// centred at `inset` (`docs/specs/optics.md` §7): how far the mirrored hit point moves outwards
+/// over the pixel, `D(s + ½) − D(s − ½) − 1` pixel. A finite difference, because `dD/ds` is
+/// unbounded at the rim. `None` when the pixel's inner edge mirrors the studio.
+#[must_use]
+pub fn plane_footprint(profile: &Profile, inset: f32, pixel: f32) -> Option<f32> {
+    let inner = plane_reach(profile, inset + 0.5 * pixel)?;
+    let outer = plane_reach(profile, inset - 0.5 * pixel)?;
+    Some(inner - outer - pixel)
+}
+
 // ------------------------------------------------------------------- contact magnifier
 
 /// Paraxial magnification of a contact magnifier (optics.md §4, contact magnifier): a lens of
@@ -2251,6 +2277,52 @@ mod tests {
             1.0,
             0.0,
             "the flat top faces the viewer",
+        );
+    }
+
+    #[test]
+    fn the_mirrored_plane_reach_and_its_footprint() {
+        // optics.md §7, the plane under the piece. On a hemisphere of radius R on a base b the
+        // face at radius r tilts by θ = asin(r / R) and stands R cos θ above the rim, so the ray
+        // it mirrors falls at 2θ − 90° below the horizontal and meets the plane
+        // (R cos θ + b) / tan(2θ − 90°) further out.
+        let (radius, base) = (50.0_f32, 6.0_f32);
+        let p = Profile {
+            thickness: radius,
+            bevel: radius,
+            base,
+            exponent: 2.0,
+        };
+        for r in [36.0_f32, 40.0, 45.0, 49.0, 49.9] {
+            let theta = (r / radius).asin();
+            let want = (radius * theta.cos() + base) / (2.0 * theta - core::f32::consts::FRAC_PI_2).tan();
+            let got = plane_reach(&p, radius - r).expect("past 45° the ray meets the plane");
+            close(got, want, 1e-3 * want.max(1.0), "reach on the hemisphere");
+        }
+        // At the rim the ray grazes down onto the plane right under it; inside 45° (θ = 36.9° at
+        // r = 30) it rises to the studio.
+        close(plane_reach(&p, 0.0).unwrap_or(f32::NAN), 0.0, 1e-4, "rim");
+        assert!(plane_reach(&p, radius - 30.0).is_none(), "36.9° mirrors the studio");
+        // The footprint of one pixel: finite half a pixel in from the rim (dD/ds is unbounded
+        // there), and growing without bound towards 45°, where one pixel sweeps thousands.
+        let rim = plane_footprint(&p, 0.5, 1.0).expect("at the rim");
+        let theta = (49.0_f32 / radius).asin();
+        let d1 = (radius * theta.cos() + base) / (2.0 * theta - core::f32::consts::FRAC_PI_2).tan();
+        close(
+            rim,
+            d1 - 1.0,
+            1e-3 * d1,
+            "at the rim it is D one pixel in, less the pixel",
+        );
+        let mid = plane_footprint(&p, radius - 45.0, 1.0).expect("64°");
+        let near = plane_footprint(&p, radius - 36.0, 1.0).expect("46°");
+        assert!(
+            mid > 1.0 && near > 100.0 * mid,
+            "the footprint grows towards 45°: {mid}, {near}"
+        );
+        assert!(
+            plane_footprint(&p, radius - 35.5, 1.0).is_none(),
+            "a pixel reaching 45° has none"
         );
     }
 

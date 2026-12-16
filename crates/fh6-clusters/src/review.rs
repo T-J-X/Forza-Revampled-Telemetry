@@ -1,8 +1,14 @@
 //! Review telemetry shared by the golden tests, `preview-export` and the cluster chats: the four
 //! review states (tokens `states`), the 60-frame motion sequence, and a [`Driver`] that feeds a
 //! cluster exactly as the overlay does (smoothed signals, real `dt`).
+//!
+//! The four states carry no race fields (free roam, where FH6 sends them at zero). A dash with a
+//! race page ([`RACE_PAGE`]) is also reviewed on the same four states in a race
+//! ([`RACE_STATES`], [`Driver::settle_race`]): on the grid, then three moments of lap 3 of a
+//! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
+use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
-use fh6_kit::{Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,6 +88,72 @@ pub const STATES: [ReviewState; 4] = [
     },
 ];
 
+/// Held rev-limiter review states (rev-limiter spec S7 and RL22): extra review renders, never
+/// golden states. "At shift, under limiter": 8,500 of 8,700, past the default shift point
+/// (0.97 x 8,700 = 8,439) and under the limiter's entry (0.985 x 8,700 = 8,569.5), so the steady
+/// shift state shows. The [`STATES`] and their goldens are unchanged.
+pub const SHIFT_HELD: ReviewState = ReviewState {
+    name: "h1_shift_held",
+    rpm: 8500.0,
+    gear: 5,
+    mph: 149.0,
+    throttle: 1.0,
+    brake: 0.0,
+    g_lat: 0.05,
+    g_long: 0.44,
+    slip_deg: 0.0,
+};
+
+/// The held limiter state (spec S7): the 03 state's 8,680 of 8,700, settled for
+/// [`HELD_SETTLE_FRAMES`] so it shows a long stay on the limiter (the hero gear pulse starts
+/// after 0.5 s).
+pub const LIMITER_HELD: ReviewState = ReviewState {
+    name: "h2_limiter_held",
+    rpm: 8680.0,
+    gear: 5,
+    mph: 152.0,
+    throttle: 1.0,
+    brake: 0.0,
+    g_lat: 0.05,
+    g_long: 0.42,
+    slip_deg: 0.0,
+};
+
+/// The two held rev-limiter states, in order.
+pub const HELD_STATES: [ReviewState; 2] = [SHIFT_HELD, LIMITER_HELD];
+
+/// Frames a held state settles at 60 Hz: one second on the state. An even count of frames
+/// past whole strobe periods lands the 10 Hz strobe on an on-phase (the 61st frame is 1.0 s in).
+pub const HELD_SETTLE_FRAMES: u32 = 60;
+
+/// A wet fifth state that a dash opts into with [`wet_states`] (AmgMbuxSuperscreen's v5 rain).
+/// It is not a tokens state, so no other dash's goldens or review sets change.
+pub const RAIN_CRUISE: ReviewState = ReviewState {
+    name: "05_rain_cruise",
+    rpm: 4600.0,
+    gear: 4,
+    mph: 96.0,
+    throttle: 0.30,
+    brake: 0.0,
+    g_lat: 0.10,
+    g_long: 0.05,
+    slip_deg: 0.0,
+};
+
+/// The wet review states `theme` opts into (empty for every other dash). They are settled with
+/// [`Driver::settle_wet`], whose packets cross puddles, because FH6 sends no weather.
+#[must_use]
+pub fn wet_states(theme: ClusterTheme) -> &'static [ReviewState] {
+    match theme {
+        ClusterTheme::AmgMbuxSuperscreen => &[RAIN_CRUISE],
+        _ => &[],
+    }
+}
+
+/// Frames a wet state needs to settle at 60 Hz: puddles long enough for a dash's rain to come on
+/// and finish fading in.
+pub const WET_SETTLE_FRAMES: u32 = 720;
+
 const G: f32 = 9.80665;
 const MPH_TO_MS: f32 = 1.0 / 2.236_936_3;
 
@@ -109,6 +181,165 @@ impl ReviewState {
             brake: (self.brake * 255.0).round() as u8,
             car_ordinal: 0,
             ..Default::default()
+        }
+    }
+}
+
+/// The dashes reviewed on [`RACE_STATES`] as well (goldens `<Theme>_race_<state>.png`,
+/// `preview-export`'s `race_<state>` renders): those that read the game's race fields.
+pub const RACE_PAGE: &[ClusterTheme] = &[ClusterTheme::BoschDdu];
+
+/// The review circuit's lap (m) and the reference lap's time (s), driven at an even pace.
+pub const RACE_LAP_M: f32 = 3200.0;
+pub const RACE_REF_S: f32 = 92.418;
+/// The fuel at the start of lap 2 and the share of the tank a lap uses.
+const RACE_FUEL_LAP2: f32 = 0.83;
+const RACE_FUEL_PER_LAP: f32 = 0.07;
+/// Packets per lap while the review drives one (about 3 a second, so the lap is logged at every
+/// 8 m step by interpolation and a settle takes a fraction of a second of CPU).
+const RACE_PACKETS_PER_LAP: u32 = 300;
+
+/// A review state in a race: where it stands on the lap and what the race fields read there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RaceState {
+    /// On the grid before the start (lap 1, every timer at zero), or on lap 3.
+    pub grid: bool,
+    /// Share of lap 3 driven (0..1).
+    pub lap_x: f32,
+    /// Lap 3 against the reference at that point (s; negative is gaining).
+    pub delta: f32,
+    /// Tyre temperatures in the packet's assumed unit, °F (FL FR RL RR; check C confirms it).
+    pub tyre_f: [f32; 4],
+    /// Normalised slip ratio and combined slip (1.0 is the grip limit), FL FR RL RR.
+    pub slip_ratio: [f32; 4],
+    pub combined_slip: [f32; 4],
+    /// Race position.
+    pub position: u8,
+}
+
+/// [`STATES`] in a race, in the same order: the grid (cold tyres, a nearly full tank), cruise on
+/// lap 3 gaining on the reference, the limiter just behind it, and the drift on hot rear tyres
+/// past the grip limit, losing time.
+pub const RACE_STATES: [RaceState; 4] = [
+    RaceState {
+        grid: true,
+        lap_x: 0.0,
+        delta: 0.0,
+        tyre_f: [77.0, 77.0, 78.0, 78.0],
+        slip_ratio: [0.0; 4],
+        combined_slip: [0.0; 4],
+        position: 6,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.42,
+        delta: -0.31,
+        tyre_f: [183.0, 186.0, 192.0, 194.0],
+        slip_ratio: [0.02, 0.02, 0.06, 0.06],
+        combined_slip: [0.21, 0.24, 0.30, 0.32],
+        position: 2,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.55,
+        delta: 0.12,
+        tyre_f: [190.0, 192.0, 201.0, 203.0],
+        slip_ratio: [0.03, 0.03, 0.38, 0.41],
+        combined_slip: [0.12, 0.14, 0.52, 0.55],
+        position: 2,
+    },
+    RaceState {
+        grid: false,
+        lap_x: 0.71,
+        delta: 0.84,
+        tyre_f: [203.0, 211.0, 229.0, 236.0],
+        slip_ratio: [0.08, 0.11, 1.18, 1.26],
+        combined_slip: [0.62, 0.81, 1.36, 1.44],
+        position: 3,
+    },
+];
+
+/// The race fields of `race` on lap `lap` (from 0, as Forza counts) at share `x` of it, the lap
+/// timer at `timer` (s), laid over `base`.
+fn race_fields(mut t: FH6TelemetryData, race: &RaceState, lap: u16, x: f32, timer: f32) -> FH6TelemetryData {
+    [t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr] = race.tyre_f;
+    [
+        t.tire_slip_ratio_fl,
+        t.tire_slip_ratio_fr,
+        t.tire_slip_ratio_rl,
+        t.tire_slip_ratio_rr,
+    ] = race.slip_ratio;
+    [
+        t.tire_combined_slip_fl,
+        t.tire_combined_slip_fr,
+        t.tire_combined_slip_rl,
+        t.tire_combined_slip_rr,
+    ] = race.combined_slip;
+    t.race_position = race.position;
+    // A rear-driven race car, as a DDU is fitted to, so rear wheelspin drives the TC column.
+    t.drivetrain_type = 1;
+    if race.grid {
+        t.fuel = RACE_FUEL_LAP2 + RACE_FUEL_PER_LAP * 2.0;
+        return t;
+    }
+    let laps_done = f32::from(lap.saturating_sub(1)) + x;
+    t.fuel = RACE_FUEL_LAP2 - RACE_FUEL_PER_LAP * laps_done;
+    t.lap_number = lap;
+    t.current_lap = timer;
+    t.current_race_time = 95.0 + RACE_REF_S * laps_done + (timer - RACE_REF_S * x);
+    t.distance_traveled = RACE_LAP_M * (f32::from(lap) + x);
+    if lap >= 2 {
+        t.best_lap = RACE_REF_S;
+        t.last_lap = RACE_REF_S;
+    } else {
+        // Lap 1 was slower, and is lap 2's last and best so far.
+        t.best_lap = 95.0;
+        t.last_lap = 95.0;
+    }
+    t
+}
+
+impl ReviewState {
+    /// The packet for this state in a race (see [`RACE_STATES`]), settled where the state stands
+    /// on lap 3 (or on the grid).
+    #[must_use]
+    pub fn race_telemetry(&self, race: &RaceState) -> FH6TelemetryData {
+        let timer = RACE_REF_S * race.lap_x + race.delta;
+        race_fields(self.telemetry(), race, 2, race.lap_x, timer)
+    }
+
+    /// This state's packet for a car whose `EngineMaxRpm` is `limiter_rpm` (spec S7: low- and
+    /// high-rpm cars): the engine, idle and live rpm scale by `limiter_rpm / 8,700`, so every
+    /// state keeps its place against the limiter (03 stays on it, [`SHIFT_HELD`] stays between
+    /// the shift point and the limiter). At 8,700 it is exactly [`ReviewState::telemetry`]; a
+    /// value that is not finite, or under 1,000 rpm, gives that too.
+    #[must_use]
+    pub fn telemetry_for(&self, limiter_rpm: f32) -> FH6TelemetryData {
+        let data = self.telemetry();
+        if !limiter_rpm.is_finite() || limiter_rpm < 1000.0 || limiter_rpm == LIMITER_RPM {
+            return data;
+        }
+        let k = limiter_rpm / LIMITER_RPM;
+        FH6TelemetryData {
+            engine_max_rpm: limiter_rpm,
+            engine_idle_rpm: IDLE_RPM * k,
+            current_engine_rpm: self.rpm * k,
+            ..data
+        }
+    }
+
+    /// This state's packet `frame` frames into a wet drive: the packet clock runs (16 ms a frame),
+    /// and all four wheels cross a puddle for 6 frames out of every 30.
+    #[must_use]
+    pub fn wet_telemetry(&self, frame: u32) -> FH6TelemetryData {
+        let puddle = i32::from(frame % 30 < 6);
+        FH6TelemetryData {
+            timestamp_ms: frame.saturating_mul(16).saturating_add(16),
+            wheel_in_puddle_fl: puddle,
+            wheel_in_puddle_fr: puddle,
+            wheel_in_puddle_rl: puddle,
+            wheel_in_puddle_rr: puddle,
+            ..self.telemetry()
         }
     }
 }
@@ -164,6 +395,73 @@ pub fn sequence_frame(i: u32) -> FH6TelemetryData {
     }
 }
 
+/// Frames in the held rev-limiter sequence (60 Hz, 1.6 s).
+pub const HELD_SEQUENCE_FRAMES: u32 = 96;
+/// The held sequence's first frame "at shift, under limiter" (spec S7).
+pub const HELD_SHIFT_FRAMES: std::ops::Range<u32> = 12..42;
+/// The held sequence's limiter hold: 27 frames, more than the 21 the flash audit needs (RL13).
+pub const HELD_LIMITER_FRAMES: std::ops::Range<u32> = 45..72;
+
+/// Frame `i` of the held rev-limiter sequence (spec S7, RL22) for a car whose `EngineMaxRpm` is
+/// `limiter_rpm` (8,700 is the review car; the rpm scale with it): a full-throttle pull in 4th
+/// (0–11), held at the shift point under the limiter, wobbling 30 rpm either side of 8,500
+/// ([`HELD_SHIFT_FRAMES`], 12–41), up to the limiter (42–44), bouncing off it
+/// ([`HELD_LIMITER_FRAMES`], 45–71), the upshift to 5th (72–74), then pulling in 5th (75–95).
+/// An extra review sequence: the 60-frame [`sequence_frame`] and the goldens are unchanged.
+#[must_use]
+pub fn held_sequence_frame(i: u32, limiter_rpm: f32) -> FH6TelemetryData {
+    let limiter = if limiter_rpm.is_finite() && limiter_rpm >= 1000.0 {
+        limiter_rpm
+    } else {
+        LIMITER_RPM
+    };
+    let k = limiter / LIMITER_RPM;
+    let i = i.min(HELD_SEQUENCE_FRAMES - 1);
+    let f = i as f32;
+    let smooth = |a: f32, b: f32, t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        a + (b - a) * t * t * (3.0 - 2.0 * t)
+    };
+    let (rpm, gear, mph, throttle, g_long) = if i < HELD_SHIFT_FRAMES.start {
+        let t = f / (HELD_SHIFT_FRAMES.start - 1) as f32;
+        (smooth(6500.0, 8500.0, t), 4, smooth(110.0, 128.0, t), 1.0, 0.5)
+    } else if i < HELD_SHIFT_FRAMES.end {
+        let wobble = if i.is_multiple_of(2) { 8470.0 } else { 8530.0 };
+        (wobble, 4, 128.5, 0.9, 0.2)
+    } else if i < HELD_LIMITER_FRAMES.start {
+        let t = (f - HELD_SHIFT_FRAMES.end as f32) / 2.0;
+        (smooth(8530.0, 8680.0, t), 4, 129.0, 1.0, 0.3)
+    } else if i < HELD_LIMITER_FRAMES.end {
+        let bounce = if i.is_multiple_of(2) { 8690.0 } else { 8640.0 };
+        (bounce, 4, 129.5, 1.0, 0.05)
+    } else if i < HELD_LIMITER_FRAMES.end + 3 {
+        let t = (f - HELD_LIMITER_FRAMES.end as f32) / 2.0;
+        (smooth(8600.0, 6900.0, t), 5, 130.0, 0.25, -0.05)
+    } else {
+        let t = (f - (HELD_LIMITER_FRAMES.end + 3) as f32) / 20.0;
+        (smooth(6900.0, 7500.0, t), 5, smooth(130.0, 137.0, t), 1.0, 0.4)
+    };
+    let speed = mph * MPH_TO_MS;
+    FH6TelemetryData {
+        is_race_on: 1,
+        timestamp_ms: i.saturating_mul(16).saturating_add(16),
+        engine_max_rpm: limiter,
+        engine_idle_rpm: IDLE_RPM * k,
+        current_engine_rpm: rpm * k,
+        speed_ms: speed,
+        velocity_z: speed,
+        acceleration_x: 0.05 * G,
+        acceleration_z: g_long * G,
+        angular_velocity_y: if speed > 2.0 { 0.05 * G / speed } else { 0.0 },
+        power_watts: 310_000.0 * throttle * (rpm / LIMITER_RPM),
+        boost_psi: 18.0 * throttle - 2.0,
+        gear,
+        accel: (throttle * 255.0).round() as u8,
+        car_ordinal: 0,
+        ..Default::default()
+    }
+}
+
 /// What a [`Driver`] passes to every `update` besides the telemetry.
 #[derive(Debug, Clone, Copy)]
 pub struct DriveContext<'a> {
@@ -188,6 +486,7 @@ pub struct DriveContext<'a> {
 pub struct Driver {
     smoother: SignalSmoother,
     t: f32,
+    revs: CarRevs,
 }
 
 impl Driver {
@@ -195,6 +494,17 @@ impl Driver {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A driver at t = 0 that feeds a car's revs (car-aware revs: its profile and learned
+    /// table), as the overlay does for the car being driven. [`Driver::new`] feeds none (today's
+    /// values).
+    #[must_use]
+    pub fn with_revs(revs: CarRevs) -> Self {
+        Self {
+            revs,
+            ..Self::default()
+        }
     }
 
     /// Seconds fed so far.
@@ -205,7 +515,9 @@ impl Driver {
 
     /// One `update` with `data`, then advances the clock by `dt`.
     pub fn step(&mut self, cluster: &mut dyn Cluster, data: &FH6TelemetryData, ctx: &DriveContext<'_>, dt: f32) {
-        let signals = self.smoother.update(data, ctx.config, ctx.tokens, dt);
+        let signals = self
+            .smoother
+            .update_with_revs(data, ctx.config, ctx.tokens, &self.revs, dt);
         cluster.update(&FrameInput {
             telemetry: data,
             signals: &signals,
@@ -222,6 +534,21 @@ impl Driver {
         self.t += dt;
     }
 
+    /// Settles `cluster` on a wet review state ([`wet_states`]): `frames + 1` updates at `dt` with
+    /// [`ReviewState::wet_telemetry`] packets.
+    pub fn settle_wet(
+        &mut self,
+        cluster: &mut dyn Cluster,
+        state: &ReviewState,
+        ctx: &DriveContext<'_>,
+        frames: u32,
+        dt: f32,
+    ) {
+        for frame in 0..=frames {
+            self.step(cluster, &state.wet_telemetry(frame), ctx, dt);
+        }
+    }
+
     /// Settles `cluster` on a review state: `frames + 1` updates at `dt` (springs settle, the
     /// strobe lands on its on-phase for the redline state at the default 30 frames).
     pub fn settle(
@@ -233,6 +560,61 @@ impl Driver {
         dt: f32,
     ) {
         let data = state.telemetry();
+        for _ in 0..=frames {
+            self.step(cluster, &data, ctx, dt);
+        }
+    }
+
+    /// Settles `cluster` on a review state in a race (the `index` of [`STATES`] and
+    /// [`RACE_STATES`]): from the grid, lap 2 is driven whole at the reference's even pace (the
+    /// dash's reference lap), the line is crossed, lap 3 is driven to the state's point with its
+    /// delta growing evenly, and then the state settles as in [`Driver::settle`]. The laps run in
+    /// steps of real time, so a hold after the line has run out by the state.
+    pub fn settle_race(
+        &mut self,
+        cluster: &mut dyn Cluster,
+        index: usize,
+        ctx: &DriveContext<'_>,
+        frames: u32,
+        dt: f32,
+    ) {
+        let i = index.min(STATES.len() - 1);
+        let (state, race) = (&STATES[i], &RACE_STATES[i]);
+        let cruise = STATES[1].telemetry();
+        if !race.grid {
+            let step = RACE_REF_S / RACE_PACKETS_PER_LAP as f32;
+            for k in 0..RACE_PACKETS_PER_LAP {
+                let x = k as f32 / RACE_PACKETS_PER_LAP as f32;
+                let t = race_fields(cruise.clone(), &RACE_STATES[1], 1, x, RACE_REF_S * x);
+                self.step(cluster, &t, ctx, step);
+            }
+            let n = (RACE_PACKETS_PER_LAP as f32 * race.lap_x).ceil().max(1.0) as u32;
+            for k in 0..=n {
+                let x = race.lap_x * k as f32 / n as f32;
+                let timer = RACE_REF_S * x + race.delta * (k as f32 / n as f32);
+                let t = race_fields(cruise.clone(), &RACE_STATES[1], 2, x, timer);
+                self.step(cluster, &t, ctx, step);
+            }
+        }
+        let data = state.race_telemetry(race);
+        for _ in 0..=frames {
+            self.step(cluster, &data, ctx, dt);
+        }
+    }
+
+    /// [`Driver::settle`] for a car whose `EngineMaxRpm` is `limiter_rpm`
+    /// ([`ReviewState::telemetry_for`]; spec S7). At 8,700 it is [`Driver::settle`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn settle_for(
+        &mut self,
+        cluster: &mut dyn Cluster,
+        state: &ReviewState,
+        ctx: &DriveContext<'_>,
+        frames: u32,
+        dt: f32,
+        limiter_rpm: f32,
+    ) {
+        let data = state.telemetry_for(limiter_rpm);
         for _ in 0..=frames {
             self.step(cluster, &data, ctx, dt);
         }
@@ -253,6 +635,97 @@ mod tests {
         assert_eq!(after.gear, 4);
         assert!(after.current_engine_rpm < 6500.0);
         assert_eq!(sequence_frame(500).gear, sequence_frame(59).gear);
+    }
+
+    #[test]
+    fn race_states_stand_on_lap_three_after_a_whole_reference_lap() {
+        assert_eq!(RACE_STATES.len(), STATES.len());
+        let grid = STATES[0].race_telemetry(&RACE_STATES[0]);
+        assert_eq!((grid.lap_number, grid.current_lap, grid.best_lap), (0, 0.0, 0.0));
+        assert!(grid.race_position > 0 && grid.fuel < 1.0 && grid.fuel > 0.95);
+        let cruise = STATES[1].race_telemetry(&RACE_STATES[1]);
+        assert_eq!(cruise.lap_number, 2);
+        assert_eq!(cruise.best_lap, RACE_REF_S);
+        assert!((cruise.current_lap - (RACE_REF_S * 0.42 - 0.31)).abs() < 1e-4);
+        assert!((cruise.distance_traveled - RACE_LAP_M * 2.42).abs() < 0.01);
+        // The free-roam states carry no race fields.
+        let free = STATES[1].telemetry();
+        assert_eq!(
+            (free.lap_number, free.current_lap, free.fuel, free.tire_temp_fl),
+            (0, 0.0, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn only_the_rain_dash_opts_into_a_wet_state_and_its_packets_cross_puddles() {
+        assert_eq!(wet_states(ClusterTheme::AmgMbuxSuperscreen), &[RAIN_CRUISE]);
+        assert!(wet_states(ClusterTheme::LiquidGlass).is_empty());
+        let (a, b) = (RAIN_CRUISE.wet_telemetry(0), RAIN_CRUISE.wet_telemetry(10));
+        assert_eq!(a.wheels_in_puddle(), 4);
+        assert_eq!(b.wheels_in_puddle(), 0);
+        assert!(b.timestamp_ms > a.timestamp_ms, "the packet clock runs");
+        assert_eq!(b.current_engine_rpm, RAIN_CRUISE.rpm);
+    }
+
+    fn signals_of(data: &FH6TelemetryData, smoother: &mut SignalSmoother) -> fh6_kit::Signals {
+        smoother.update(data, &AppConfig::default(), &Tokens::default(), SEQUENCE_DT)
+    }
+
+    #[test]
+    fn held_states_show_the_shift_under_the_limiter_and_the_limiter() {
+        for limiter in [4500.0, 7000.0, 7050.0, LIMITER_RPM, 9500.0, 12000.0, 18000.0, 21000.0] {
+            let mut s = SignalSmoother::new();
+            let shift = signals_of(&SHIFT_HELD.telemetry_for(limiter), &mut s);
+            assert!(
+                shift.shift_fraction >= 1.0 && !shift.on_limiter,
+                "{limiter}: at shift, under limiter"
+            );
+            let mut s = SignalSmoother::new();
+            let lim = signals_of(&LIMITER_HELD.telemetry_for(limiter), &mut s);
+            assert!(lim.on_limiter, "{limiter}: on the limiter");
+            let mut s = SignalSmoother::new();
+            assert!(
+                signals_of(&STATES[2].telemetry_for(limiter), &mut s).on_limiter,
+                "{limiter}: 03"
+            );
+        }
+    }
+
+    #[test]
+    fn the_review_car_is_unchanged() {
+        // The golden states' packets at 8,700 are exactly today's.
+        for state in &STATES {
+            assert_eq!(state.telemetry_for(LIMITER_RPM), state.telemetry());
+            assert_eq!(state.telemetry_for(f32::NAN), state.telemetry());
+        }
+        assert_eq!(
+            STATES.map(|s| s.name),
+            ["01_idle", "02_mid_cruise", "03_redline_strobe", "04_drift_braking"]
+        );
+    }
+
+    #[test]
+    fn held_sequence_holds_each_segment() {
+        for limiter in [4500.0, LIMITER_RPM, 18000.0] {
+            let mut s = SignalSmoother::new();
+            let mut held_shift = 0;
+            let mut held_limiter = 0;
+            for i in 0..HELD_SEQUENCE_FRAMES {
+                let sig = signals_of(&held_sequence_frame(i, limiter), &mut s);
+                if HELD_SHIFT_FRAMES.contains(&i) {
+                    assert!(sig.shift_fraction >= 1.0 && !sig.on_limiter, "{limiter} frame {i}");
+                    held_shift += 1;
+                }
+                if HELD_LIMITER_FRAMES.contains(&i) {
+                    assert!(sig.on_limiter, "{limiter} frame {i}");
+                    held_limiter += 1;
+                }
+            }
+            assert!(held_shift >= 30 && held_limiter >= 21);
+            let after = held_sequence_frame(HELD_SEQUENCE_FRAMES - 1, limiter);
+            assert_eq!(after.gear, 5);
+            assert!((after.engine_max_rpm - limiter).abs() < 1e-3);
+        }
     }
 
     #[test]

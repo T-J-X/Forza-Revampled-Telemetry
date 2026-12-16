@@ -1,0 +1,103 @@
+# KineticLiquidMetal: task
+
+Rule: from 2026-12-01 the dash's own thread ("Build KineticLiquidMetal dash") owns this file and keeps it current; each item has a "Done:" line that is yes or no.
+
+## State on 2026-12-01
+
+- On `main`: ◐ in progress; `mod.rs` is the scaffold, the goldens are the scaffold's, the prebuild kit is in `assets/clusters/kinetic_liquid_metal/prebuild/`.
+- On the branch `claude/project-thread-nrluim` (draft PR #16, head affdf34d): `RESEARCH.md`, `physics.rs` with tests, the blob module v3, `track.png`, a draft `HANDOVER.md`.
+- Penpot: blob boards v2 (4 states and the motion notes). Renders: v3 of 2026-11-29 in the branch worktree and on D:.
+- Direction check v3 half done: cold look, cold reviewer and six panel seats recorded; the checker, the decision and the post are owed.
+- The thread is paused by the coordinator ("Pace, 3 at once") and resumes only on its message.
+
+## Audit 2026-12-01
+
+From `D:\FH6\audit\2026-12-01\findings.md` (crop of 2026-11-29); each is an item below:
+- The liquid-metal knob is the one strong part (keep it; item 4 makes it read as liquid).
+- The rev arc is grey with a thin highlight; where the fill ends is hard to see (item 9).
+- LAT G, LONG G, SLIP and speed are bare text; the BRK bar is an empty outline (item 10).
+- The shared concept skeleton: a gear lens in the middle, speed as plain text on the right, beads above, a wordmark below (item 10).
+
+Design sign-off issue: not opened yet (2026-12-01)
+
+## What is left, in order
+
+### 1. Run the owed panel checker
+Run `review-panel-checker` once on the six v3 seats' findings (branch `HANDOVER.md`, "Review panel (direction check, v3)"), with the thread's notes for the checker. Record each finding as confirmed or not.
+- Done when: `HANDOVER.md` holds the checker's answer for every seat finding.
+- Done: no
+
+### 2. Decide and post the direction check
+Write go, go with changes or no-go with each finding and what is done about it, then post `DIRECTION CHECK KineticLiquidMetal` once, with the Penpot page name and board IDs.
+- Done when: the decision is in `HANDOVER.md` and the post is in the thread.
+- Done: no
+
+### 3. Make the oil film visible
+Apply the film to the lit reflection instead of multiplying the whole dark mirror, and sample the table by normal or a rim row (or report the kit gap). Keep it a pastel sheen; colour only on the drop and the thread.
+- Done when: `probe` on the drop at 1:1 shows hue bands without a stretch, and `04_drift_braking` shows them running sideways down the felt G.
+- Done: no
+
+### 4. Make the drop read as liquid, not a machined knob
+Shade the drop from one polar outline r(θ); keep the bevel no wider than the points' inradius so no radial seam runs along a point; let the point count follow the pull (fix `from_n` staying at idle's 3 through frames 10–28, QA V21); keep the far-side points under the lean.
+- Done when: 1:1 crops show no radial creases, and the counted points match the frozen ladder (3, 9, 13, 11 in states 01–04).
+- Done: no
+
+### 5. Build the limiter as the research and board specify
+Fingering with the D ≈ 1.3 outline and satellites beyond the crests (their own pass, not inside the 26 px union); drive every drop input on the limiter from held values so nothing toggles at 30 Hz; keep the drop inside `TIP_MAX` with a test on the drawn outline so it never covers numerals 2 to 8; reduced-flash mode drops the 5 Hz drip pinch.
+- Done when: `flash --frames 30-41` and `motion` show no drop change from the 50 rpm bounce, and `03_redline_strobe` shows fingers and satellites with every numeral clear.
+- Done: no
+
+### 6. Gear leads speed
+Gear cap 120 sits under speed cap 132; the family spec says gear 200, speed 104. Raise the gear (and draw it in a bloom layer as `HeroGear` asks) or log the departure with its reason.
+- Done when: the 03 squint keeps the gear above the speed, or the handover logs the change.
+- Done: no
+
+### 7. Fix the glass boss and the static parts
+Make the boss `OpticalGlass` or remove its static ring and lip arc; route every static part (boss rim p95 0.597, lip arc p95 0.670, logo p95 0.71) through `static_ink`; remove the literal `Color::WHITE` mixes (mod.rs 822, 946, 1027, 1049, 1095) and use palette roles, including the family's `primary` fresnel kicker.
+- Done when: `visual-review static` over the four states and frames 10–59 keeps unchanged pixels at or under 0.20, and the module has no literal colour in `draw()`.
+- Done: no
+
+### 8. Re-make the track, collar and grain
+Re-render the track and collar in Blender with a metal material, lit chamfers, a contact line and G-swing keys; stop the black core painting over the collar (core radius `BOSS_R`); replace or regenerate the SDXL grain as a raw-material prompt and vet it at 1:1; ledger rows that name the models; masters and `ASSETS.md` in step, retired thermometer masters in `retired_thermometer\`.
+- Done when: the track reads as metal at full frame without zoom and the 1:1 vetting note is in `RESEARCH.md`.
+- Done: no
+
+### 9. Make the tach thread readable
+Give the thread a lit meniscus tip, set the blend to Normal before the shift stretch (it draws as a dull brown patch under Multiply), and make the filled thread distinct from the empty track (tip at least 3:1 in every state).
+- Done when: the glance gate passes the thread tip in all four states and the cold reviewer can read the rpm from the thread.
+- Done: no
+
+### 10. Give the flanks instruments of the same liquid
+Replace the bare LAT G, LONG G, SLIP and speed text and the empty BRK outline with instruments made of the drop's own physics (for example the family's Z4 tilting pool for G, BRK filled with the mirror metal), on the board first. Labels at about 0.18 luminance; LAT G signed; no "+0.00" at idle; flanks pulled in about 60 px from the scrim edge.
+- Done when: board and render show each readout in an instrument, and the audit's skeleton finding no longer holds on a `visual-review sheet` beside `VernierLoupe`, `VisionPetals` and `FaradayMandala`.
+- Done: no
+
+### 11. Fix the bead strip
+Coalesced bar no taller than 42 px with its glow (it is 51 px); unlit beads visible as the smallest dark beads; bead colours follow the research (silver, no colour change) or the change is logged; `StrobeClock::update(self.lights.over_shift(), dt)` replaces `Strip`.
+- Done when: `flash` passes with the bar's glowing height asserted in a test.
+- Done: no
+
+### 12. Bring GPU under budget
+v3: `03_redline_strobe` 0.675 ms, sequence p50 0.503, p99 0.958 ms. Split the blob (satellites, thread arc, bead bar), time each pass, measure the V12 worst case (33 pieces) and the parked state.
+- Done when: every per-state GPU line and the sequence p99 from `preview-export` are under 0.5 ms, and the parked bench is under 0.5 ms.
+- Done: no
+
+### 13. Correct RESEARCH.md
+Add a blob benchmark section with a feature table and a measured-value column; mark the thermometer and crown sections retired (line 47 still says the dash takes the crown); fix the film-law citation and tell the coordinator about `optics.md` [S46]; label the inferences; log the departures from the maths row (film stops at 300 nm after 2.25 s; smooth-union capsules in place of the metaball skin; `SLIDE_MAX` 16 px against 0.5 R); add `FaradayMandala` and `CymaticResonanceField` to the sibling check; copy the five research figures and a `SOURCES.md` to `D:\FH6\dashes\kinetic_liquid_metal\research\`.
+- Done when: the research scout's findings 1–5, 9, 13, 14 and 18 are each fixed or logged.
+- Done: no
+
+### 14. Code hygiene from the Rust and QA seats
+Recipe: `const { assert!(…) }` at line 429 and rustfmt from the repo root; mark `num_cylinders` unverified in the handover and the matrix row (fallback the virtual four); `G_HOLD` about 5 hundredths; fill the film table from `physics::film_rgb` in `new()`; test gear "10" in the boss and that an OSD close never replays a gear change; fix the stale doc comments (zone table, `TRACK_LEVEL`, film and Lamb comments).
+- Done when: `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings` and `rustfmt --check` on the module and recipe are clean, and the new tests pass.
+- Done: no
+
+### 15. Report shared-code items to the coordinator
+The Exo 2 MSDF notch in "4" and "9"; the `common::liquid` tilt law (vertical g, not longitudinal); kit support to sample a film table by normal.
+- Done when: each is named in `HANDOVER.md` and sent to the coordinator.
+- Done: no
+
+### 16. Re-render, then finish steps 6 to 10
+After items 3–14 go on the board and through ComfyUI and Blender, render a new version, then: goldens on lavapipe in WSL written and checked twice; `dash_gates`; the live bench with a scaffold baseline; the OSD live view (carousel, brand logo on car change, custom name); the product page; handover shots and the before and after pair; the closing review V1–V26 and the four audit skills; the six-lead panel and checker; `REVIEW PANEL KineticLiquidMetal`; the merge by AGENTS.md rule 16; cloud spend recorded.
+- Done when: the Done rule of CATALOG.md holds on `origin/main` and `MERGED KineticLiquidMetal · <sha>` is posted.
+- Done: no

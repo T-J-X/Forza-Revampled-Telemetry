@@ -1403,21 +1403,29 @@ mod tests {
     }
 
     /// Exo 2's variable "4" draws its stem across its bar as two overlapping contours, which
-    /// cracked along the hidden edges before the overlap repair (2026-11-29).
+    /// cracked along the hidden edges before the overlap repair (2026-11-29), and showed a notch
+    /// where the bar's lower edge meets the stem at weight 800 (KineticLiquidMetal's gear) until
+    /// the repair read the field as the GPU does (`a4e03309`). Every glyph is checked, and every
+    /// failure listed.
     #[test]
     fn overlapping_contours_render_without_cracks() {
+        let mut failures: Vec<String> = Vec::new();
         for (file, weight, ch) in [
             ("exo-2/Exo2[wght].ttf", 500.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, '4'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'A'),
+            ("exo-2/Exo2[wght].ttf", 800.0, 'H'),
             ("unbounded/Unbounded[wght].ttf", 600.0, '4'),
             ("jost/Jost[wght].ttf", 500.0, '4'),
         ] {
-            assert_no_cracks(file, weight, ch);
+            failures.extend(crack_in(file, weight, ch));
         }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// Renders `ch` of the pack face `file` at `weight` and checks that its overlapping contours
-    /// left no crack.
-    fn assert_no_cracks(file: &str, weight: f32, ch: char) {
+    /// Renders `ch` of the pack face `file` at `weight` and reads its field as the GPU does;
+    /// `Some` describes the worst crack or interior seam its overlapping contours left.
+    fn crack_in(file: &str, weight: f32, ch: char) -> Option<String> {
         let bytes = pack_font(file);
         let mut face = ttf_parser::Face::parse(&bytes, 0).unwrap();
         face.set_variation(Tag::from_bytes(b"wght"), weight);
@@ -1437,8 +1445,12 @@ mod tests {
         });
         assert!(outline.has_overlap(), "{file} {ch} has overlapping contours");
         // No crack: no point 0.6 texel inside the outline (checked on a ring) reads outside it, which
-        // would show as a hairline where a hidden edge meets the outline, and every point 1.5 texels
-        // inside reads at least 0.75 texel inside.
+        // would show as a hairline where a hidden edge meets the outline. No seam: a point deeper
+        // inside (the deepest ring of 1 to 3.5 texels that fits) reads at least 0.3 texel inside at
+        // 1 texel, 0.75 at 1.5, and 0.4 of its depth deeper in. A hidden edge reads near zero
+        // wherever it runs, so a seam fails at every depth; an MSDF's own pseudo-distance inside
+        // a stroke stays above these (the lowest seen: Jost 500 "4", 0.39 at 1 texel, 0.80 at 1.5,
+        // 1.46 at 3; 2026-12-01).
         let within = |cx: f64, cy: f64, radius: f64| {
             (0..16).all(|i| {
                 let a = f64::from(i) * std::f64::consts::TAU / 16.0;
@@ -1457,13 +1469,24 @@ mod tests {
             (a, (a + 1).min(last), (p - p.floor()).clamp(0.0, 1.0))
         };
         let mut checked = 0;
+        // The worst sample: how far it reads below what is expected, where, the reading, the depth.
+        let mut worst = (0.0f64, 0.0, 0.0, 0.0, 0.0);
+        let mut failed = false;
         for j in 0..r.h * 4 {
             for i in 0..r.w * 4 {
                 let (sx, sy) = ((f64::from(i) + 0.5) / 4.0, (f64::from(j) + 0.5) / 4.0);
                 if !crate::glyph_overlap::inside(&outline, sx, sy) || !within(sx, sy, 0.6) {
                     continue;
                 }
-                let (depth, least) = if within(sx, sy, 1.5) { (1.5, 0.75) } else { (0.6, 0.0) };
+                let depth = [3.5, 3.0, 2.5, 2.0, 1.5, 1.0]
+                    .into_iter()
+                    .find(|&d| within(sx, sy, d))
+                    .unwrap_or(0.6);
+                let least = match depth {
+                    d if d >= 1.5 => (0.4 * d).max(0.75),
+                    d if d >= 1.0 => 0.3,
+                    _ => 0.0,
+                };
                 let ((x0, x1, tx), (y0, y1, ty)) = (span(sx - 0.5, r.w), span(sy - 0.5, r.h));
                 let mut v = [0.0f64; 3];
                 for (c, slot) in v.iter_mut().enumerate() {
@@ -1472,14 +1495,21 @@ mod tests {
                     *slot = top * (1.0 - ty) + bottom * ty;
                 }
                 let read = (v[0].max(v[1]).min(v[0].min(v[1]).max(v[2])) - 0.5) * range;
-                assert!(
-                    read > least,
-                    "{file} {ch}: crack at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, more than {least} expected"
-                );
+                if read <= least && (!failed || least - read > worst.0) {
+                    worst = (least - read, sx, sy, read, depth);
+                    failed = true;
+                }
                 checked += 1;
             }
         }
-        assert!(checked > 1000, "checked {checked} samples");
+        assert!(checked > 1000, "{file} {ch}: checked {checked} samples");
+        let (short, sx, sy, read, depth) = worst;
+        failed.then(|| {
+            format!(
+                "{file} {weight} {ch:?}: crack or seam at ({sx:.2}, {sy:.2}): reads {read:.2} texels inside at depth {depth}, \
+                 {short:.2} short. The overlap repair that reads the field as the GPU does (a4e03309) guards this."
+            )
+        })
     }
 
     #[test]
