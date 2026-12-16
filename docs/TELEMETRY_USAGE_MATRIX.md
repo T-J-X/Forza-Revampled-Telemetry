@@ -202,7 +202,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `RevueltoCorsa` | Revuelto Corsa | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ZNismoSport` | Z Nismo Sport | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GoldenAngle` | Golden Angle | `rpm`, `max_rpm`, `gear`, `speed` |
-| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed` |
+| `MclarenSlimDisplay` | McLaren Slim Display | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `drivetrain`, `power`, `boost`, `tyre_temp`, `race_progress` |
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
