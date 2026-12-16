@@ -58,8 +58,8 @@ const STRIP_FADE: f32 = 0.15;
 /// animation, so closing the OSD never replays a shift. The host caps `dt` at 0.1 s, so the gap
 /// must sit under that (the siblings' `RESUME_DT`).
 const STALE_GAP: f32 = 0.09;
-/// The red gate goes dark again this far under its rpm.
-const GATE_HYSTERESIS_RPM: f32 = 100.0;
+/// The red gate goes dark again this far under its rpm (tokens `revStages.hysteresisRpm`).
+const GATE_HYSTERESIS_RPM: f32 = fh6_kit::tokens::RevStages::DEFAULT_HYSTERESIS_RPM;
 /// The red gate's level while the rpm is below it.
 const GATE_REST: f32 = 0.8;
 /// Inside the red gate the walls ignore rpm dips smaller than this (the limiter's bounce).
@@ -243,6 +243,9 @@ pub struct AmgMbuxSupersport {
     deep: Color,
     /// The rpm is in the red gate (with hysteresis).
     in_gate: bool,
+    /// Where the red gate starts (rpm): the car's shift point (`Signals::shift_rpm`, car-aware
+    /// revs), or the scale's own measured share when the packet names none.
+    gate_rpm: f32,
     /// The rpm the walls show (the live rpm, held through small dips inside the red gate).
     wall_rpm: f32,
     /// How long the walls have held through a dip (s).
@@ -350,6 +353,7 @@ impl AmgMbuxSupersport {
             primary: Color::TRANSPARENT,
             deep: Color::TRANSPARENT,
             in_gate: false,
+            gate_rpm: RevScale::new(8000.0).red_rpm(),
             wall_rpm: 0.0,
             wall_held: 0.0,
         }
@@ -540,7 +544,14 @@ impl Cluster for AmgMbuxSupersport {
         // `WALL_DEADBAND_RPM`: a limiter's bounce would otherwise swing the tall wall fronts at
         // its rate (a 30 Hz shimmer in the review sequence). Rising rpm and real falls pass at
         // once; outside the gate the walls follow every rpm.
-        let red = self.scale.red_rpm();
+        // The red gate starts at the car's shift point (RL15: never a rounded scale share), held
+        // inside the scale's end.
+        let red = if sane && s.shift_rpm > 1.0 {
+            s.shift_rpm.min(self.scale.end as f32 * 1000.0)
+        } else {
+            self.scale.red_rpm()
+        };
+        self.gate_rpm = red;
         // The hold lasts at most `WALL_HOLD_MAX` s, so a slow real fall is never hidden.
         let held = s.rpm >= red
             && self.wall_rpm >= red
@@ -573,13 +584,10 @@ impl Cluster for AmgMbuxSupersport {
                 self.wall.reset(target);
             }
         }
-        // The red gate's state, from the rpm itself with a little hysteresis, so it never lights
-        // early from the wall's position or flickers on the limiter's bounce.
-        if s.rpm >= red {
-            self.in_gate = true;
-        } else if s.rpm < red - GATE_HYSTERESIS_RPM {
-            self.in_gate = false;
-        }
+        // The red gate's state, from the rpm itself with the tokens' hysteresis, so it never
+        // lights early from the wall's position or flickers on the limiter's bounce. With no gear
+        // to shift to (RL17) only the limiter lights it.
+        self.in_gate = gate_state(self.in_gate, &s, red);
         self.light.update(s.g_lat, dt);
         self.load.update((s.throttle * s.rpm_fraction).clamp(0.0, 1.0), dt);
         self.heat.update(s.throttle.clamp(0.0, 1.0), dt);
@@ -1079,7 +1087,7 @@ impl AmgMbuxSupersport {
         let static_ink = pal.roles.ink.intensity(STATIC_INK);
         let hot = pal.roles.caution.lerp(pal.roles.ink, 0.55);
         let gate = pal.roles.warning;
-        let red_rpm = self.scale.red_rpm();
+        let red_rpm = self.gate_rpm;
         let r_red = g.radius(self.scale.fraction(red_rpm));
         let end_rpm = self.scale.end as f32 * 1000.0;
         let face = self.scale_face();
@@ -1812,6 +1820,21 @@ pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(AmgMbuxSupersport::new(setup))
 }
 
+/// The red gate's state this frame: lit from `red` (the shift point) or on the limiter, dark
+/// again `GATE_HYSTERESIS_RPM` under `red`; with no gear to shift to (RL17) only the limiter lights
+/// it.
+fn gate_state(was: bool, s: &Signals, red: f32) -> bool {
+    if s.no_shift_cue {
+        s.on_limiter
+    } else if s.rpm >= red || s.on_limiter {
+        true
+    } else if s.rpm < red - GATE_HYSTERESIS_RPM {
+        false
+    } else {
+        was
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1848,6 +1871,26 @@ mod tests {
         assert_eq!(Centre::from_config(&cfg), Centre::Engine);
         cfg.extra.insert(CENTRE_KEY.into(), 3.into());
         assert_eq!(Centre::from_config(&cfg), Centre::Gear);
+    }
+
+    #[test]
+    fn rl15_the_gate_lights_at_the_shift_point_and_rl17_only_on_the_limiter_in_top_gear() {
+        let at = |rpm: f32, no_shift_cue: bool| Signals {
+            rpm,
+            shift_rpm: 8439.0,
+            limiter_rpm: 8700.0,
+            on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
+            no_shift_cue,
+            ..Signals::default()
+        };
+        // Lit from the shift point, held through a 120 rpm dip, dark below it.
+        assert!(!gate_state(false, &at(8400.0, false), 8439.0));
+        assert!(gate_state(false, &at(8439.0, false), 8439.0));
+        assert!(gate_state(true, &at(8330.0, false), 8439.0));
+        assert!(!gate_state(true, &at(8310.0, false), 8439.0));
+        // Top gear: no shift cue, only the limiter lights it.
+        assert!(!gate_state(true, &at(8500.0, true), 8439.0));
+        assert!(gate_state(false, &at(8680.0, true), 8439.0));
     }
 
     #[test]
