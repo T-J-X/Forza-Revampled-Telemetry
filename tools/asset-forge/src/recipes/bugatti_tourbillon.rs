@@ -107,7 +107,7 @@ const SPEED_HAND: f32 = 0.80;
 /// wheel's pitch radius less 1 px).
 const CENTRE_PITCH_R: f32 = 0.30 * g::C[2] - g::WHEEL[0] - 1.0 - 2.5;
 /// The right dial's four wheels under its rubies (board v2.8): pitch radius and the ruby's.
-const RIGHT_WHEEL_R: f32 = 0.085 * g::RT[2];
+const RIGHT_WHEEL_R: f32 = 0.125 * g::RT[2];
 const RIGHT_JEWEL_R: f32 = 0.04 * g::RT[2];
 /// Each master px of the frost is held within this many standard deviations of the neutral
 /// mean before the 8:1 average.
@@ -157,7 +157,7 @@ mod g {
     /// The housing's left half outline, measured on reference 02 (board v2.9b) as offsets from the
     /// centre dial in photo px ([`REF`] scales them): the top, down the straight flank, round the
     /// pod, then the concave underside. The right half mirrors it.
-    pub const HULL: [[f32; 2]; 29] = [
+    pub const HULL: [[f32; 2]; 32] = [
         [0.0, -225.0],
         [-52.0, -220.0],
         [-92.0, -208.0],
@@ -181,19 +181,37 @@ mod g {
         [-393.0, 281.0],
         [-341.0, 288.0],
         [-293.0, 282.0],
-        [-250.0, 268.0],
-        [-200.0, 255.0],
-        [-160.0, 238.0],
-        [-110.0, 221.0],
-        [-55.0, 211.0],
-        [0.0, 208.0],
+        [-250.0, 270.0],
+        [-215.0, 264.0],
+        [-190.0, 261.0],
+        [-169.0, 256.0],
+        [-140.0, 243.0],
+        [-115.0, 232.0],
+        [-82.0, 222.0],
+        [-49.0, 214.0],
+        [0.0, 209.0],
     ];
     /// Photo px of reference 02 to local px (the centre dial's 205 px are 210 here).
     pub const REF: f32 = 1.0244;
-    /// The left pair of openings (photo offsets) and their corner radius; the right pair mirrors.
-    pub const TRI: [([[f32; 2]; 3], f32); 2] = [
-        ([[-207.0, -123.0], [-329.0, -45.0], [-225.0, 9.0]], 15.0),
-        ([[-162.0, 152.0], [-198.0, 252.0], [-90.0, 200.0]], 8.0),
+    /// The left pair of openings (photo offsets, traced at 5x on reference 02: the outer edge of
+    /// the bright lip) and their corner radius; the right pair mirrors.
+    pub const UPPER: [[f32; 2]; 7] = [
+        [-224.0, -115.0],
+        [-198.0, -108.0],
+        [-216.0, -55.0],
+        [-220.0, -7.0],
+        [-235.0, 2.0],
+        [-312.0, -33.0],
+        [-310.0, -53.0],
+    ];
+    /// See [`UPPER`].
+    pub const LOWER: [[f32; 2]; 6] = [
+        [-167.0, 161.0],
+        [-152.0, 160.0],
+        [-95.0, 197.0],
+        [-99.0, 207.0],
+        [-169.0, 247.0],
+        [-194.0, 238.0],
     ];
     /// The fourth ruby at 9 o'clock, as a share of the centre radius (board v2.8, reference 04);
     /// the logo zone sits beside it, between the ruby and the hub plate.
@@ -291,29 +309,102 @@ fn hull() -> Outline {
     outline(pts)
 }
 
-/// The housing's four openings.
+/// The housing's four openings (the outer edge of each lip).
 fn openings() -> Vec<Outline> {
     let mut v = Vec::new();
-    for (tri, r) in g::TRI {
-        for sx in [1.0_f32, -1.0] {
-            let t = tri.map(|p| [g::C[0] + sx * p[0] * g::REF, g::C[1] + p[1] * g::REF]);
-            v.push(rounded(&t, r));
-        }
+    for sx in [1.0_f32, -1.0] {
+        let at = |p: &[f32; 2]| [g::C[0] + sx * p[0] * g::REF, g::C[1] + p[1] * g::REF];
+        v.push(rounded(&g::UPPER.iter().map(at).collect::<Vec<_>>(), 9.0));
+        v.push(rounded(&g::LOWER.iter().map(at).collect::<Vec<_>>(), 6.0));
     }
     v
 }
 
-/// The left pod's three carrier openings (reference 02): the curved gaps between the sub-dials.
-fn carrier_openings() -> Vec<Outline> {
-    let [lx, ly, _] = g::L;
-    [
-        [[-54.0, -104.0], [45.0, -105.0], [-2.0, -66.0]],
-        [[-118.0, 10.0], [-58.0, 34.0], [-62.0, 98.0]],
-        [[116.0, 6.0], [61.0, 34.0], [68.0, 96.0]],
-    ]
-    .iter()
-    .map(|t| rounded(&t.map(|p| [lx + p[0] * g::REF, ly + p[1] * g::REF]), 6.0))
-    .collect()
+/// Smooth minimum: a fillet of about `k` px where two borders meet.
+fn smin(a: f32, b: f32, k: f32) -> f32 {
+    let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
+    b + (a - b) * h - k * h * (1.0 - h)
+}
+
+/// A smooth step from 0 (at `a`) to 1 (at `b`).
+fn ease(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The left carrier's curved openings as one distance (positive inside): between the pod's outer
+/// band and the three sub-dials (reference 02).
+fn carrier_window(x: f32, y: f32) -> f32 {
+    let [lx, ly, lr] = g::L;
+    let rr = (x - lx).hypot(y - ly);
+    let subs = g::SUBS
+        .iter()
+        .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 12.0)
+        .fold(f32::MAX, f32::min);
+    smin(smin(0.82 * lr - rr, subs, 5.0), rr - 0.36 * lr, 3.0)
+}
+
+/// The four rounded windows between the arms of an X of half-width `arm` inside radius `r`
+/// (positive inside a window), centred on the origin.
+fn x_windows(x: f32, y: f32, r: f32, arm: f32, fillet: f32) -> f32 {
+    let bar = (x - y).abs().min((x + y).abs()) * core::f32::consts::FRAC_1_SQRT_2;
+    smin(r - x.hypot(y), bar - arm, fillet)
+}
+
+/// A pierced disc: radius `outer`, four rounded windows to `r`, its edges rounded over `edge` px.
+fn x_frame(outer: f32, r: f32, arm: f32, fillet: f32, h: f32, edge: f32) -> Mesh {
+    cast(
+        [-outer - 2.0, -outer - 2.0, outer + 2.0, outer + 2.0],
+        1.0,
+        0.0,
+        |x, y| (outer - x.hypot(y)).min(-x_windows(x, y, r, arm, fillet)),
+        |_, _, d| h + round_over(d, edge),
+        |_, _, d| u8::from(d < 1.6),
+    )
+}
+
+/// A ring with a round top (a rolled bezel) from radius `a` to `b`, its crown `h` high.
+fn tube_ring(a: f32, b: f32, h: f32) -> Mesh {
+    cast(
+        [-b - 2.0, -b - 2.0, b + 2.0, b + 2.0],
+        1.0,
+        0.0,
+        |x, y| (b - x.hypot(y)).min(x.hypot(y) - a),
+        |_, _, d| {
+            let w = (b - a) * 0.5;
+            h * (1.0 - (1.0 - (d / w).min(1.0)).powi(2)).max(0.0).sqrt()
+        },
+        |_, _, _| 0,
+    )
+}
+
+/// The V bracket that carries a ruby over its wheel (reference 02): two legs from the rim to a
+/// boss at `at` from the centre, pointing to `deg`.
+fn jewel_bracket(at: f32, deg: f32) -> Mesh {
+    let r = g::C[2];
+    let leg = |x: f32, y: f32, sx: f32| {
+        let (ax, ay, bx, by) = (sx * 0.17 * r, -0.445 * r, sx * 0.035 * r, -at);
+        let (ex, ey) = (bx - ax, by - ay);
+        let t = (((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)).clamp(0.0, 1.0);
+        0.030 * r - (x - ax - ex * t).hypot(y - ay - ey * t)
+    };
+    let mut m = cast(
+        [-0.24 * r, -0.49 * r, 0.24 * r, -at + 0.1 * r],
+        0.8,
+        0.0,
+        |x, y| {
+            let legs = -smin(-leg(x, y, 1.0), -leg(x, y, -1.0), 3.0);
+            let body = -smin(-legs, x.hypot(y + at) - 0.070 * r, 4.0);
+            body.min(0.45 * r - x.hypot(y))
+        },
+        |_, _, d| 2.5 + round_over(d, 2.2),
+        |_, _, d| u8::from(d < 1.0),
+    );
+    let (sn, cs) = deg.to_radians().sin_cos();
+    for v in &mut m.verts {
+        *v = [v[0] * cs - v[1] * sn, v[0] * sn + v[1] * cs, v[2]];
+    }
+    m
 }
 
 /// Signed distance from `(x, y)` to an outline: positive inside.
@@ -520,6 +611,11 @@ mod m {
     pub fn anglage() -> Mat {
         mat::polished(metal::ALUMINIUM).rough(0.22).named("anglage_polished")
     }
+    /// The inner bevels of the housing's and the carrier's openings: the same metal, machined and
+    /// in shade.
+    pub fn bevel() -> Mat {
+        mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("bevel_steel")
+    }
     /// A bezel's walls.
     pub fn wall() -> Mat {
         mat::matte([0.012, 0.012, 0.014]).named("wall")
@@ -534,11 +630,11 @@ mod m {
     }
     /// The bright rev ring and the power dial's inner ring: turned steel (reference 02).
     pub fn rev_ring() -> Mat {
-        mat::spun([0.50, 0.51, 0.53]).rough(0.3).named("rev_ring")
+        mat::spun([0.50, 0.51, 0.53]).rough(0.24).named("rev_ring")
     }
     /// The number rings: satin black lacquer.
     pub fn number_ring() -> Mat {
-        mat::matte([0.006, 0.006, 0.007]).rough(0.55).named("number_ring")
+        mat::spun([0.085, 0.086, 0.092]).rough(0.42).named("number_ring")
     }
     /// The grey tick ring, the 12 o'clock cock and the window's surround.
     pub fn tick_ring() -> Mat {
@@ -671,29 +767,49 @@ fn plate_scene() -> Scene {
             .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0)
             .fold(f32::MAX, f32::min)
     };
+    // Distance outside the nearest opening's lip (negative on the inner bevel).
     let lips = |x: f32, y: f32| holes.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
+    // The inner bevel runs this far in from the lip before the hole falls away.
+    const BEVEL: f32 = 8.0;
     let (bx0, by0, bx1, by1) = shell.bounds();
     let housing = cast(
         [bx0 - 3.0, by0 - 3.0, bx1 + 3.0, by1 + 3.0],
-        1.5,
+        1.25,
         -8.0,
-        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(lips(x, y)),
-        |x, y, d| {
-            // The rounded border, a soft crown over the body, and the swell of the dial rims.
-            let swell = (1.0 - (rim(x, y) - 8.0).abs() / 9.0).max(0.0);
-            HOUSING_Z
-                + round_over(d, 8.0)
-                + 7.0 * (1.0 - (-d / 30.0).exp())
-                + 5.0 * (swell * swell * (3.0 - 2.0 * swell))
+        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(lips(x, y) + BEVEL),
+        |x, y, _| {
+            let (e, q, l) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0), lips(x, y));
+            // The rolled tube round each dial (reference 02: broad, bright, standing proud).
+            let tube = (1.0 - ((q - 8.0) / 9.5).powi(2)).max(0.0).sqrt();
+            // A fine rail along the outer edge, a groove inside it.
+            let clear = ease(16.0, 24.0, q);
+            let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * (1.0 - ((e - 7.0) / 2.5).abs()).max(0.0));
+            // The lip stands proud of the body, then rounds over into the bevel.
+            let lip = 3.0 * (1.0 - ((l - 2.0) / 4.0).powi(2)).max(0.0);
+            let body = HOUSING_Z + round_over(e, 7.0) + 5.0 * ease(0.0, 30.0, e.min(q)) + 10.0 * tube + rail;
+            if l >= 0.0 {
+                body + lip
+            } else {
+                let t = -l / BEVEL;
+                // A rounded shoulder for the first third, then a steep machined bevel.
+                body + lip - 5.0 * ease(0.0, 0.4, t) - 24.0 * ease(0.3, 1.0, t)
+            }
         },
-        |_, _, d| u8::from(d < 3.0),
+        |x, y, _| {
+            let (e, l) = (inner_distance(&shell, x, y), lips(x, y));
+            if l < -3.0 {
+                3
+            } else {
+                u8::from(e < 3.0 || (-3.0..3.5).contains(&l) || rim(x, y) < 2.5)
+            }
+        },
     );
     sc.add(Part::mesh(
         "housing",
         [0.0, 0.0],
         0.0,
         housing,
-        vec![m::housing(), m::anglage(), m::wall()],
+        vec![m::housing(), m::anglage(), m::wall(), m::bevel()],
     ));
 
     // Centre dial, back to front (radii measured on reference 02): the black movement floor, the
@@ -704,7 +820,16 @@ fn plate_scene() -> Scene {
         sc.add(Part::ring(name, at, z, a, b, h, mat));
     };
     sc.add(Part::face("movement_floor", [cx, cy], 0.0, r, m::floor()));
-    ring(&mut sc, "speed_ring", [cx, cy], 8.0, r * 0.77, r, 5.0, m::number_ring());
+    ring(
+        &mut sc,
+        "speed_ring",
+        [cx, cy],
+        8.0,
+        r * 0.77,
+        r * 0.968,
+        5.0,
+        m::number_ring(),
+    );
     ring(
         &mut sc,
         "tick_ring",
@@ -717,99 +842,104 @@ fn plate_scene() -> Scene {
     );
     ring(
         &mut sc,
+        "speed_groove",
+        [cx, cy],
+        9.0,
+        r * 0.945,
+        r * 0.952,
+        4.6,
+        m::tick_ring(),
+    );
+    ring(
+        &mut sc,
         "speed_lip",
         [cx, cy],
         8.0,
-        r * 0.982,
-        r + 1.5,
-        7.0,
+        r * 0.962,
+        r * 0.972,
+        5.6,
+        m::rev_ring(),
+    );
+    ring(
+        &mut sc,
+        "tick_lip",
+        [cx, cy],
+        6.0,
+        r * 0.699,
+        r * 0.708,
+        5.2,
         m::anglage(),
     );
-    // The skeleton: a fixed toothed ring, bridge plates and spokes, deep in the gap.
-    sc.add(Part::mesh(
-        "skeleton_gear",
-        [cx, cy],
-        1.0,
-        toothed_rim(r * 0.60, r * 0.645, r * 0.67, 96, 2.0),
-        vec![m::skeleton()],
-    ));
-    for (i, a) in [-28.0_f32, 24.0, 68.0, 112.0, 248.0, 292.0].iter().enumerate() {
-        let spoke = Outline::rrect(cx, cy - r * 0.645, r * 0.035, r * 0.13, 2.0, 3);
-        sc.add(Part::extrude(
-            &format!("skeleton_spoke{i}"),
-            rotated(spoke, *a, [cx, cy]),
-            2.5,
-            2.0,
-            0.6,
-            m::skeleton(),
-        ));
-    }
-    for (i, a) in [-19.0_f32, 20.0, 79.0, 101.0, 262.0, 281.0].iter().enumerate() {
+    // The open gap (reference 02): black, with parts of wheels, racks and thin springs crossing it.
+    for (i, (a, at, rad)) in [
+        (-31.0_f32, 0.60_f32, 21.0_f32),
+        (27.0, 0.60, 22.0),
+        (68.0, 0.70, 20.0),
+        (112.0, 0.60, 15.0),
+        (212.0, 0.66, 19.0),
+        (256.0, 0.70, 22.0),
+        (285.0, 0.61, 16.0),
+    ]
+    .iter()
+    .enumerate()
+    {
         sc.add(Part::mesh(
             &format!("gap_wheel{i}"),
-            polar(cx, cy, r * 0.64, *a),
-            3.0,
-            toothed_rim(7.0, 10.0, 13.0, 16, 2.0),
+            polar(cx, cy, r * at, *a),
+            2.0,
+            toothed_rim(rad - 7.0, rad - 3.0, *rad, (rad * 1.15) as usize, 2.2),
             vec![m::skeleton()],
         ));
     }
-    // A pierced triangular bridge in each quarter of the X carries its jewel (reference 02).
-    for a in [0.0_f32, 90.0, 180.0, 270.0] {
-        let t = [[-0.21 * r, -0.42 * r], [0.21 * r, -0.42 * r], [0.0, -0.10 * r]];
-        let (body, hole) = (
-            rounded(&t, 5.0),
-            rounded(&t.map(|p| [p[0] * 0.62, (p[1] + 0.313 * r) * 0.62 - 0.313 * r]), 3.0),
-        );
-        let (sn, cs) = a.to_radians().sin_cos();
-        let mut bridge = cast(
-            [-0.23 * r, -0.44 * r, 0.23 * r, -0.08 * r],
+    for (i, (a, at, rad)) in [
+        (305.0_f32, 0.52_f32, 78.0_f32),
+        (62.0, 0.50, 84.0),
+        (108.0, 0.62, 62.0),
+        (232.0, 0.55, 70.0),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let q = polar(cx, cy, r * at, *a);
+        ring(
+            &mut sc,
+            &format!("spring{i}"),
+            q,
             1.0,
-            0.0,
-            |x, y| inner_distance(&body, x, y).min(-inner_distance(&hole, x, y)),
-            |_, _, d| 2.0 + round_over(d, 1.5),
-            |_, _, d| u8::from(d < 1.0),
+            rad - 1.9,
+            *rad,
+            1.4,
+            m::skeleton(),
         );
-        for v in &mut bridge.verts {
-            *v = [v[0] * cs - v[1] * sn, v[0] * sn + v[1] * cs, v[2]];
-        }
-        sc.add(Part::mesh(
-            &format!("jewel_bridge_{a:.0}"),
-            [cx, cy],
-            1.0,
-            bridge,
-            vec![m::skeleton(), m::anglage(), m::wall()],
-        ));
     }
     let cock = Outline::rrect(cx, cy - r * 0.645, r * 0.17, r * 0.15, 6.0, 5);
     sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.2, m::tick_ring()));
     bearing(&mut sc, "jewel12", [cx, cy - r * 0.644], 7.2, 0.026 * r);
+    // The X and its rim are one milled piece with rounded windows (reference 02).
+    sc.add(Part::mesh(
+        "x_frame",
+        [cx, cy],
+        8.0,
+        x_frame(0.468 * r, 0.428 * r, 0.054 * r, 9.0, 3.0, 2.4),
+        vec![m::bridge_steel(), m::anglage(), m::wall()],
+    ));
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
-        // One broad steel face per arm (Lead - Design 13:40: 0.10 to 0.12, grain along the arm).
-        let arm = Outline::rrect(cx, cy - r * 0.24, r * 0.107, r * 0.48, 1.5, 3);
-        sc.add(Part::extrude(
-            &format!("x_bridge_{a:.0}"),
-            rotated(arm, a, [cx, cy]),
-            8.0,
-            4.0,
-            1.0,
-            m::bridge_steel(),
-        ));
-        // Its screwed tab outside the rev ring.
-        let tab = Outline::rrect(cx, cy - r * 0.635, r * 0.117, r * 0.16, 1.5, 3);
+        // A screwed tab lies over the rev ring, from the rim's bezel out to the tick ring.
+        let tab = Outline::rrect(cx, cy - r * 0.60, r * 0.117, r * 0.225, 2.0, 3);
         sc.add(Part::extrude(
             &format!("x_tab_{a:.0}"),
             rotated(tab, a, [cx, cy]),
-            14.0,
+            16.0,
             5.0,
-            1.0,
+            1.4,
             m::tab_steel(),
         ));
         screw(
             &mut sc,
             &format!("x_screw_{a:.0}"),
-            polar(cx, cy, r * 0.63, a),
-            19.0,
-            4.4,
+            polar(cx, cy, r * 0.645, a),
+            21.0,
+            4.6,
             a,
         );
     }
@@ -823,16 +953,13 @@ fn plate_scene() -> Scene {
         6.0,
         m::rev_ring(),
     );
-    ring(
-        &mut sc,
-        "inner_ring",
+    sc.add(Part::mesh(
+        "inner_bezel",
         [cx, cy],
-        12.0,
-        r * 0.43,
-        r * 0.465,
-        8.5,
-        m::anglage(),
-    );
+        14.0,
+        tube_ring(r * 0.428, r * 0.470, 8.0),
+        vec![m::rev_ring()],
+    ));
     sc.add(Part::extrude(
         "hub_plate",
         Outline::rrect(cx, cy, 32.0, 32.0, 15.0, 8),
@@ -863,35 +990,46 @@ fn plate_scene() -> Scene {
     );
     bearing(&mut sc, "jewel9", jewel9, 6.0, 0.028 * r);
     // The window stands under the rev ring, whose lower edge overlaps its flat top.
-    sc.add(Part::extrude("window_rim", window(3.0), 8.0, 6.5, 2.4, m::tick_ring()));
-    sc.add(Part::extrude("window_lip", window(1.2), 9.0, 6.0, 0.8, m::anglage()));
-    sc.add(Part::extrude("window", window(0.0), 10.0, 5.4, 0.0, m::recess()));
+    sc.add(Part::extrude("window_rim", window(7.0), 7.0, 8.0, 3.0, m::rev_ring()));
+    sc.add(Part::extrude("window_lip", window(1.8), 9.5, 5.8, 0.6, m::bevel()));
+    sc.add(Part::extrude("window", window(0.0), 10.0, 5.6, 0.0, m::recess()));
 
     // Left pod: a screwed grey carrier with three curved openings, the sub-dials sunk in it.
     let [lx, ly, lr] = g::L;
     sc.add(Part::face("left_floor", [lx, ly], 0.0, lr, m::floor()));
-    let gaps = carrier_openings();
     let carrier = cast(
         [lx - lr, ly - lr, lx + lr, ly + lr],
-        1.5,
+        1.0,
         0.0,
         |x, y| {
             let subs = g::SUBS
                 .iter()
-                .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 1.0)
+                .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 1.5)
                 .fold(f32::MAX, f32::min);
-            let cut = gaps.iter().map(|o| -inner_distance(o, x, y)).fold(f32::MAX, f32::min);
-            (lr - 1.0 - (x - lx).hypot(y - ly)).min(subs).min(cut)
+            (lr - 5.5 - (x - lx).hypot(y - ly))
+                .min(subs)
+                .min(6.0 - carrier_window(x, y))
         },
-        |_, _, d| 9.0 + round_over(d, 3.5),
-        |_, _, d| u8::from(d < 1.6),
+        |x, y, d| {
+            let w = carrier_window(x, y);
+            // A raised pad round each window behind a fine groove, then the window's own bevel.
+            let pad = 3.0 * ease(-13.0, -11.0, w) - 1.6 * (1.0 - ((w + 14.0) / 1.6).abs()).max(0.0);
+            9.0 + round_over(d, 2.5) + pad - 9.0 * ease(0.0, 6.0, w)
+        },
+        |x, y, d| {
+            if carrier_window(x, y) > 0.8 {
+                3
+            } else {
+                u8::from(d < 1.2)
+            }
+        },
     );
     sc.add(Part::mesh(
         "left_carrier",
         [0.0, 0.0],
         0.0,
         carrier,
-        vec![m::carrier(), m::anglage(), m::wall()],
+        vec![m::carrier(), m::anglage(), m::wall(), m::bevel()],
     ));
     for (i, q) in [
         [-66.0_f32, -102.0],
@@ -909,7 +1047,7 @@ fn plate_scene() -> Scene {
             &mut sc,
             &format!("left_screw{i}"),
             at,
-            12.5,
+            14.4,
             4.6,
             35.0 + 50.0 * i as f32,
         );
@@ -943,7 +1081,7 @@ fn plate_scene() -> Scene {
         [rx, ry],
         8.0,
         rr * 0.78,
-        rr,
+        rr * 0.955,
         5.0,
         m::number_ring(),
     );
@@ -952,9 +1090,19 @@ fn plate_scene() -> Scene {
         "right_lip",
         [rx, ry],
         8.0,
-        rr * 0.975,
-        rr + 1.5,
-        7.0,
+        rr * 0.945,
+        rr * 0.962,
+        5.8,
+        m::rev_ring(),
+    );
+    ring(
+        &mut sc,
+        "right_inner_lip",
+        [rx, ry],
+        8.0,
+        rr * 0.774,
+        rr * 0.787,
+        5.6,
         m::anglage(),
     );
     ring(
@@ -962,32 +1110,27 @@ fn plate_scene() -> Scene {
         "right_ring",
         [rx, ry],
         11.0,
-        rr * 0.49,
-        rr * 0.66,
+        rr * 0.48,
+        rr * 0.665,
         5.0,
         m::rev_ring(),
     );
-    ring(
-        &mut sc,
-        "right_ring_lip",
+    sc.add(Part::mesh(
+        "right_x_frame",
         [rx, ry],
-        11.0,
-        rr * 0.46,
-        rr * 0.495,
         7.0,
-        m::anglage(),
-    );
+        x_frame(0.49 * rr, 0.43 * rr, 0.075 * rr, 7.0, 4.0, 2.0),
+        vec![m::titanium(), m::anglage(), m::wall()],
+    ));
+    sc.add(Part::mesh(
+        "right_bezel",
+        [rx, ry],
+        13.0,
+        tube_ring(rr * 0.452, rr * 0.492, 5.0),
+        vec![m::rev_ring()],
+    ));
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
-        let arm = Outline::rrect(rx, ry - rr * 0.25, rr * 0.12, rr * 0.5, 1.5, 3);
-        sc.add(Part::extrude(
-            &format!("right_x_{a:.0}"),
-            rotated(arm, a, [rx, ry]),
-            6.0,
-            4.0,
-            1.0,
-            m::titanium(),
-        ));
-        let tab = Outline::rrect(rx, ry - rr * 0.72, rr * 0.13, rr * 0.16, 1.5, 3);
+        let tab = Outline::rrect(rx, ry - rr * 0.67, rr * 0.13, rr * 0.26, 2.0, 3);
         sc.add(Part::extrude(
             &format!("right_tab_{a:.0}"),
             rotated(tab, a, [rx, ry]),
@@ -1186,7 +1329,34 @@ fn sprites() -> Vec<Sprite> {
     // PorscheAnalog's hands, so the body stays white in every light key (polished steel mirrored the
     // dark studio in the swing keys and left only the lume lit).
     let lacquer = || mat::enamel([0.86, 0.86, 0.84]).named("hand_lacquer");
+    // Reference 02: each wheel turns behind a V bracket with its ruby, so the brackets are a still
+    // sprite the cluster draws over the wheels (12, 3 and 6 o'clock; the logo zone has 9 o'clock).
+    let mut brackets = Vec::new();
+    for (k, (at, deg)) in [(0.283_f32, 0.0_f32), (0.337, 90.0), (0.263, 180.0)].iter().enumerate() {
+        brackets.push(Part::mesh(
+            &format!("bracket{k}"),
+            [0.0, 0.0],
+            6.0,
+            jewel_bracket(at * cr, *deg),
+            vec![m::tab_steel(), m::anglage(), m::wall()],
+        ));
+        let mut bsc = Scene::new("tmp", Frame::square(0.0, 0.0, 8.0));
+        bearing(
+            &mut bsc,
+            &format!("bracket{k}_jewel"),
+            polar(0.0, 0.0, at * cr, *deg),
+            10.4,
+            0.036 * cr,
+        );
+        brackets.extend(bsc.parts);
+    }
     vec![
+        Sprite {
+            file: "brackets",
+            size: 2.0 * (0.45 * cr + 4.0),
+            what: "the three V brackets and their rubies over the turning wheels (reference 02; still)",
+            parts: brackets,
+        },
         // Board v2.9: no shift rubies (the real dial's red zone is the rev instrument; the kit
         // draws it), so no chaton sprites.
         Sprite {
@@ -1293,7 +1463,7 @@ fn keep(
         // its gradient when the kit lifts the train to board v2.9's bright steel.
         if matches!(
             file,
-            "wheel24" | "wheel40" | "wheel18" | "pinion10" | "rack" | "hub_cap"
+            "brackets" | "wheel24" | "wheel40" | "wheel18" | "pinion10" | "rack" | "hub_cap"
         ) {
             img::cap_highlights(&mut im, 0.7, 0.95);
         }
@@ -1616,7 +1786,7 @@ mod tests {
     #[test]
     fn outlines_wind_like_the_library() {
         assert!(hull().area() > 0.0);
-        assert!(openings().iter().chain(&carrier_openings()).all(|o| o.area() > 0.0));
+        assert!(openings().iter().all(|o| o.area() > 0.0));
         assert!(window(0.0).area() > 0.0);
         assert!(window(2.0).area() > window(0.0).area());
         assert!(Outline::rrect(0.0, 0.0, 10.0, 10.0, 2.0, 4).area() > 0.0);
@@ -1695,7 +1865,7 @@ mod tests {
         let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
-        assert_eq!(sp.len(), 11);
+        assert_eq!(sp.len(), 12);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
         let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
         assert_eq!(rim.verts.len(), 4 * 24 * 7);
