@@ -20,7 +20,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research
 Read `RESEARCH.md` in full and check each point against its source. Read the 1819 kaleidoscope treatise (Gutenberg or the archive.org scan) for light loss and the polyangular scope; find a photo taken through a Bush eyepiece; check a protected-aluminium reflectance curve at grazing angles. Re-run the copy count, R^n table and pendulum frequencies of §4. Check whether FH6 reports N mid-shift (§6). Fetch the 14 reference images to `D:\FH6\dashes\kaleidoscope_mirror\research\`. Add the `DGM15` pre-flight charts and the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each pre-research point kept or corrected, with the charts and golden notes; the photos are on the FH6 drive.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 2. Refresh the stale spec
 Ask the coordinator to refresh `spec.md`'s body (0.25 m chips, "between 1 Hz and 0.5 Hz", "8% per bounce") to the catalog's 0.36 m and R wording, or list it as a departure.
@@ -30,7 +30,7 @@ Ask the coordinator to refresh `spec.md`'s body (0.25 m chips, "between 1 Hz and
 ### 3. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the two kit items, the `liquid_glass` studio plate, the `hakosuka_s20` jewel lamps, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, Exo 2 and Barlow Semi Condensed. Vet `chip_glass_inclusions` at the chips' runtime size (`KPR8`).
 - Done when: the inventory has a yes or no per KPR line and the downsized inclusion map is judged.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 4. Penpot board
 Take a Penpot copy and draw page `07 · KaleidoscopeMirror`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states, and the figure at gears 1, 2, 3 and 6. Show the ten lamps at y −300, the Ø190 true-black core with the gear, the Ø380 figure at (0, −30), the 240° arc at r 215, speed at (+390, −30) and the felt force at (−390, −30). Decide §9 items 1 (neutral and reverse), 2 (EVs), 3 (R), 5 (direct wedge at 6 o'clock), 7 (chip pivots) and 9 (damping) on the board, and the gear-change form (G1 fade or G2 hinge). Check `1000+ HP` and a square emblem (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\kaleidoscope_mirror\boards\`, and write the zone table in `mod.rs`.

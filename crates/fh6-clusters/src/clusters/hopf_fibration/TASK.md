@@ -21,12 +21,12 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Step 1: check and extend the pre-research
 Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). Confirm the benchmark's look on the image (tubes, colour by base point, base-sphere inset, the central line); read the leads marked "not opened"; add the five-golden notes, the DGM15 pre-flight charts (θ range per car is the same fraction, so chart the tilt cap against G across rev ranges, the far-strand aliasing on WOLED, the cost of 384 instances per pass) and confirm the sibling check.
 - Done when: `RESEARCH.md` has the confirmed benchmark, charts, golden notes and sibling check with sources.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: RESEARCH.md section "Research-ahead check" checks and extends the research, with sources)
 
 ### 2. Step 1b: reuse gate
 Run KPR1 to KPR5 and record it: the `liquid_glass` studio plate, `ShiftLights`, `tach` arc, `TabularSpeed`, `HeroGear`, `gball` for the base sphere, the 28 px lamp lenses of `hakosuka_s20` or the `shift_led_32` caps. Send the LIBRARY GAP lines to the coordinator.
 - Done when: the inventory is in `RESEARCH.md`.
-- Done: no
+- Done: yes (2026-12-09, orch-abstract: KPR lines in RESEARCH.md "Research-ahead check", reuse gate read-only, pre-Penpot)
 
 ### 3. Step 2: Penpot board
 Create `07 · HopfFibration` with the torus thin (idle), fat (shift point) and leaning (1 g), the four states, the fixed rim ellipse with numerals just outside the 720×330 box, lamps at y −300 (760×28), gear at (0, −180) cap 150, speed at (+260, −180), the felt-force number at (−260, −180). Decide RESEARCH.md §9: zoom policy (recommended: scale from θ only, 30% headroom for the swell), ring hue by φ, the base-sphere inset, the faint unit-circle hairline. Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\hopf_fibration\boards\`.
