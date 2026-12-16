@@ -130,3 +130,6 @@ Reported, not changed (unchanged from v16d):
 - S18: `figure_zone` takes the host's layout view by design.
 - S17: the prompt's "seamless tileable" is dropped at the next etch regeneration.
 - The cold reviewer's "ball bearing" read of the unlit lamps: a plate look to take to Tools · Blender with the next plate.
+
+## Paused (2026-12-16 14:35 UTC, Project Lead: usage at 91%, Bugatti first)
+GATE YES at `249c2131` (v23, Orchestrator · Abstract, 14:50). Next, on the Project Lead's ring: the six-lead review panel and its checker on `249c2131`, then the rule-16 merge (fetch and merge `origin/main`, the gates, push to `main`), MERGED, queue row 3 DONE, then #131. No lane is held.
