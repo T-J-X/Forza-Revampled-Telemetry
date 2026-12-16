@@ -30,27 +30,27 @@ KPR1 to KPR5 in RESEARCH.md: no kit on `main`; `shift_led_32_*` and `antiglare_m
 ### 3. Draw the Penpot board (step 2)
 Page `07 · GlyphDotMatrix`: the 11 super-dots, the gear cell (5 × 7 on 30 px, 150 × 210 px, at X 1920), speed in three cells on 16 px (272 px wide) 280 px right, the 64 × 3 bar (1,152 px), the dyno under gear and speed at ≤ 30% luminance, wells only inside cells and tracks, the tilted filter; the four states, the self-drawing dyno and the re-raster; answers to RESEARCH.md §9 items 1 to 10.
 - Done when: the page exists with four states and the signature moment, and its IDs are in README.md.
-- Done: no
+- Done: yes (orch-retro, board r6; the gear rim cue goes into r7, 2026-12-16)
 
 ### 4. Make the bespoke assets (steps 3 and 4)
 ComfyUI: the filter's micro-scratch layer, raw material only, vetted at 1:1. Blender: the domed LED lens in a black well (30 px, and 16 / 18 px; off and on), the black module face with recessed wells, the 45° louvre, and one lit lens reduced to a radial halo table per filter tint. Computed: exact filter transmission per tint.
 - Done when: each asset is in `assets/clusters/glyph_dot_matrix/` with an ASSETS.md row and its master on D:, and at least one ComfyUI and one Blender asset are visibly used.
-- Done: no
+- Done: yes for the first set (orch-retro, 3070, `assets/clusters/glyph_dot_matrix/`); lamp strip and gear housing v2 asked for on 2026-12-16
 
 ### 5. First build and direction check (step 5)
 Replace the scaffold with the dot fields over the wells and filter; render `02_mid_cruise` in the cockpit composite; check moiré at 1:1 and the gear's rank; real-vs-render against a lit LED module; post `DIRECTION CHECK GlyphDotMatrix`.
 - Done when: the decision and findings are in HANDOVER.md and the post is made.
-- Done: no
+- Done: yes (2026-12-16: go with changes, HANDOVER.md "Direction check")
 
 ### 6. Build the dash (step 6)
 Original 5 × 7 bitmaps for R, N and 1 to 10 (two cells at 22 px pitch for 11 and above, or the clamp of RESEARCH.md §6); the dyno with bin filling between samples, a power spike cap at 1.5 × the running 95th percentile and the airborne check; torque from `torque` with the power derivation as fallback; the operating point and crown; the 60% shift hint; the super-dot strobe with lit rims on off frames; the replacements of RESEARCH.md §5 (pull counter, throttle column, race clock only in races); the Retro `config.extra` keys (`GlyphDotMatrixFilter`, `GlyphDotMatrixLouvre`, `GlyphDotMatrixGhost`, `GlyphDotMatrixDot`) in `spec.md` and `mod.rs`; logo zone, custom name, OSD carousel entry.
 - Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
-- Done: no
+- Done: no (in progress: `mod.rs` has no `Scaffold::new` since 0cd7caef; the gear rim fix and the v2 sprites are pending)
 
 ### 7. Test the maths (step 7)
 The values of AGENTS.md "Done means", asserted without a GPU, plus power and decoded torque agreeing within the tolerance check C sets.
 - Done when: `cargo test -p fh6-clusters glyph_dot_matrix` passes with them.
-- Done: no
+- Done: yes (29 tests, 2026-12-16; the speed width follows board r6: HDSP dice at 14 px pitch in a 376 px package, not the brief's 272 px on 16 px)
 
 ### 8. Verify (step 7)
 `preview-export` under 0.5 ms GPU p99 (est. 0.05 ms); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; tiles, glance, flash, static and cvd; the sibling sheet; every filter and colour choice still reads.
