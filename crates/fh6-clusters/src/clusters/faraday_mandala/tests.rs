@@ -40,11 +40,6 @@ fn every_piece_stays_inside_the_cockpit_envelope() {
     let low = g.dish.y + outer * (g.arc_start.sin()).max((g.arc_start + g.arc_sweep).sin());
     assert!(low <= ENVELOPE.max.y, "scale reaches y {low}");
     assert!(g.dish.y + g.band_r + g.band_w * 0.5 <= ENVELOPE.max.y, "band");
-    for i in 0..LAMPS {
-        let at = g.dish + hardware::lamp_centre(i);
-        let cap = Rect::from_center_size(at, vec2(2.0, 2.0) * hardware::LAMP_R);
-        assert!(inside(cap), "lamp {i} at {at:?}");
-    }
     assert!(inside(g.logo));
     assert!(g.response.y + g.label_cap <= ENVELOPE.max.y);
 }
@@ -85,8 +80,8 @@ fn the_readouts_sit_in_their_windows_and_the_gear_in_the_still_zone() {
         "rpm over the response line"
     );
     assert!(g.response.x > left.min.x && g.response.y + g.label_cap * 0.5 < left.max.y);
-    // The scale's numerals stay inside the crown's track, the redline outside the ticks.
-    assert!(g.scale_r + g.scale_cap * 0.5 < hardware::CROWN_R - hardware::CROWN_W * 0.5);
+    // The scale's numerals stay inside the plate's frame, the redline outside the ticks.
+    assert!(g.dish.y - g.scale_r - g.scale_cap * 0.5 > hardware::FRAME.min.y);
     assert!(REDLINE_R - REDLINE_W * 0.5 >= TICK_R.1 && REDLINE_R + REDLINE_W * 0.5 < g.scale_r - g.scale_cap * 0.5);
 }
 
@@ -102,13 +97,8 @@ fn the_plate_geometry_matches_the_recipe() {
         f.min.x, f.min.y, f.max.x, f.max.y
     ));
     has(&format!("pub const METAL_R: f32 = {:.1};", hardware::METAL_R));
-    has(&format!("pub const CROWN_R: f32 = {:.1};", hardware::CROWN_R));
-    has(&format!(
-        "pub const LAMP_STEP_DEG: f32 = {:.1};",
-        hardware::LAMP_STEP_DEG
-    ));
-    has(&format!("pub const LAMP_R: f32 = {:.1};", hardware::LAMP_R));
-    has(&format!("pub const LAMPS: usize = {};", hardware::LAMPS));
+    // Board r11 (v22): no crown of lamps in the plate.
+    assert!(!recipe.contains("pub const LAMPS") && !recipe.contains("fn crown_outline"));
     let w = hardware::WINDOW;
     has(&format!(
         "pub const WINDOW: [f32; 4] = [{:.1}, {:.1}, {:.1}, {:.1}];",
@@ -313,13 +303,13 @@ fn under_reduced_flash_the_phase_does_not_slip_and_the_sign_holds() {
 fn lift_brings_a_dim_stage_to_the_floor_and_keeps_its_coverage() {
     let ink = Color::linear(1.0, 1.0, 1.0, 1.0);
     let red = Color::linear(1.0, 0.05, 0.02, 1.0);
-    let lifted = lift(red, ink, LAMP_MIN_LUMA);
-    assert!((lifted.luminance() - LAMP_MIN_LUMA).abs() < 1e-3);
+    let lifted = lift(red, ink, 0.5);
+    assert!((lifted.luminance() - 0.5).abs() < 1e-3);
     assert!(lifted.r >= lifted.g, "still red");
-    let faded = lift(red.fade(0.5), ink, LAMP_MIN_LUMA);
+    let faded = lift(red.fade(0.5), ink, 0.5);
     assert!((faded.a - 0.5).abs() < 1e-6);
     let green = Color::linear(0.1, 0.9, 0.2, 1.0);
-    assert_eq!(lift(green, ink, LAMP_MIN_LUMA), green);
+    assert_eq!(lift(green, ink, 0.5), green);
 }
 
 #[test]
@@ -455,7 +445,7 @@ fn the_limiter_bounce_holds_the_readouts_and_the_band() {
 }
 
 #[test]
-fn the_band_turns_on_the_lamps_frame() {
+fn the_band_turns_on_the_shift_latch_frame() {
     let (mut c, d) = (bare(), Drive::new());
     for rpm in [7000.0, 7800.0, 8400.0] {
         d.step(&mut c, &revs(rpm), 1.0 / 60.0);
@@ -464,7 +454,7 @@ fn the_band_turns_on_the_lamps_frame() {
     d.step(&mut c, &revs(8445.0), 1.0 / 60.0);
     assert!(
         c.at_shift() && c.lights.over_shift(),
-        "band and lamps turn on the same frame"
+        "the band turns on the kit's shift latch frame"
     );
 }
 
@@ -554,28 +544,60 @@ fn the_legend_sits_under_the_0_inside_the_envelope_and_off_the_pods() {
 }
 
 #[test]
-fn the_ring_is_steady_at_the_shift_point_and_strobes_only_on_the_limiter() {
+fn the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter() {
     let (mut c, d) = (bare(), Drive::new());
     let pal = c.palette;
-    // Over the shift rpm (8,439) but under the limiter (8,570): every lamp lit, every frame.
+    // Over the shift rpm (8,439) but under the limiter (8,570): the band in the steady shift
+    // colour, its end never strobing (RL5).
     for i in 0..30 {
         d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
         assert!(c.at_shift() && !c.on_limiter, "frame {i}");
-        assert!(
-            (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_some()),
-            "frame {i}: a lamp went dark"
-        );
+        assert_eq!(c.band_color(&pal), pal.shift, "frame {i}");
+        assert_eq!(c.strobe_light(), 0.0, "frame {i}: the strobe ran at the shift point");
         assert!(c.cut == 0.0, "frame {i}: the cut came before the limiter");
     }
-    // On the limiter: lit on its first frame, then dark frames come.
+    // On the limiter: lit on its first frame (RL9), then dark frames come (RL13).
     d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-    assert!(c.on_limiter && c.lamp_light(5, &pal).is_some(), "the strobe starts lit");
+    assert!(c.on_limiter && c.strobe_light() == 1.0, "the strobe starts lit");
     let mut dark = false;
     for _ in 0..12 {
         d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
-        dark |= c.lamp_light(5, &pal).is_none();
+        dark |= c.strobe_light() == 0.0;
     }
-    assert!(dark, "the ring does not strobe on the limiter");
+    assert!(dark, "the band's end does not strobe on the limiter");
+}
+
+#[test]
+fn the_strobe_is_a_short_white_end_of_the_band() {
+    // Ruling A: the strobe is a segment of the band at the limiter end, at most 42 px tall (RL13),
+    // lit white (no saturated red), and the limiter band itself is white-hot, apart from the shift
+    // by more than hue (RL19).
+    let g = COCKPIT;
+    let end = g.arc_start + g.arc_sweep;
+    let a0 = end - deg(STROBE_DEG);
+    let (r0, r1) = (g.band_r - g.band_w * 0.5, g.band_r + g.band_w * 0.5);
+    let ys = [r0, r1]
+        .into_iter()
+        .flat_map(|r| (0..=16).map(move |k| r * (a0 + (end - a0) * k as f32 / 16.0).sin()));
+    let (lo, hi) = ys.fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+    assert!(hi - lo <= 42.0, "the strobe stands {} px tall", hi - lo);
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    let (shift, _) = c.band_light(&pal);
+    d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    assert!(c.on_limiter);
+    let (hot, core) = c.band_light(&pal);
+    assert!(
+        hot.luminance() > shift.luminance() + 0.2,
+        "white-hot is brighter than the shift"
+    );
+    let (r, g, b) = hot.straight_rgb();
+    assert!(
+        b > 0.4 * r && g > 0.5 * r,
+        "the limiter band is near white, not red: {r} {g} {b}"
+    );
+    assert!(core.luminance() >= hot.luminance());
 }
 
 #[test]
@@ -604,37 +626,41 @@ fn the_figure_zone_is_the_metal() {
 }
 
 #[test]
-fn the_shift_lamps_are_the_brightest_the_ring_shows() {
-    // RL11: every part of a shift lamp (core and dome edge) is at least as bright as the same part
-    // of any build-up lamp.
+fn the_shift_band_is_the_brightest_the_band_shows_before_the_limiter() {
+    // RL11: the shift band's body and middle are at least as bright as any build-up band's.
     let (mut c, d) = (bare(), Drive::new());
     let pal = c.palette;
-    let ink = pal.roles.ink;
-    // The stops are the ones `draw_lamps` paints (`lamp_stops`), not a copy of its formula.
-    let mut most = [0.0_f32; 3];
+    // The colours are the ones `draw_band` paints (`band_light`), not a copy of its formula.
+    let mut most = [0.0_f32; 2];
     let mut rpm = 5000.0;
+    let mut built = false;
     while rpm < 8430.0 {
         d.step(&mut c, &revs(rpm), 1.0 / 60.0);
         assert!(!c.at_shift(), "{rpm} rpm is under the shift point");
-        for l in (0..LAMPS).filter_map(|l| c.lamp_light(l, &pal)) {
-            let stops = lamp_stops(l, ink, false, build_cap(&pal));
-            for (m, s) in most.iter_mut().zip(stops) {
-                *m = m.max(s.luminance());
-            }
+        if c.lights.level() > 0.0 {
+            built = true;
+            let (body, hot) = c.band_light(&pal);
+            most[0] = most[0].max(body.luminance());
+            most[1] = most[1].max(hot.luminance());
         }
         rpm += 50.0;
     }
-    assert!(most[2] > 0.0, "no build-up lamp lit");
-    // The shift state's light, as the lamps show it held over the shift point.
+    assert!(built, "no build-up frame");
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
     assert!(c.at_shift() && !c.on_limiter);
-    let Some(light) = c.lamp_light(0, &pal) else {
-        panic!("a shift lamp is dark");
-    };
-    let shift = lamp_stops(light, ink, true, build_cap(&pal));
-    for (part, (s, m)) in ["core", "mid", "dome edge"].iter().zip(shift.iter().zip(most)) {
-        assert!(s.luminance() >= m, "{part} {} under the build-up's {m}", s.luminance());
-    }
+    let (body, hot) = c.band_light(&pal);
+    assert!(
+        body.luminance() >= most[0],
+        "body {} under the build-up's {}",
+        body.luminance(),
+        most[0]
+    );
+    assert!(
+        hot.luminance() >= most[1],
+        "middle {} under the build-up's {}",
+        hot.luminance(),
+        most[1]
+    );
 }
 
 #[test]
@@ -653,8 +679,8 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(!c.on_limiter || c.at_shift(), "shift point {pct}, {rpm} rpm");
         }
-        // Held on the limiter, every element shows the shift colour (or is dark in the strobe's
-        // off phase): no lamp, band or ring keeps a build-up colour (RL6).
+        // Held on the limiter, the band and the ring show the limiter's white-hot shift colour:
+        // neither keeps a build-up colour (RL6).
         let pal = c.palette;
         for i in 0..24 {
             let sig = Signals {
@@ -664,10 +690,10 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
             };
             d.step(&mut c, &sig, 1.0 / 60.0);
             assert!(c.on_limiter, "shift point {pct}, frame {i}");
-            assert_eq!(c.band_color(&pal), pal.shift, "shift point {pct}, frame {i}: band");
-            assert!(
-                (0..LAMPS).all(|l| c.lamp_light(l, &pal).is_none_or(|x| x == pal.shift)),
-                "shift point {pct}, frame {i}: a lamp left the shift colour"
+            assert_eq!(
+                c.band_color(&pal),
+                pal.shift.lerp(pal.roles.ink, LIMIT_WHITE),
+                "shift point {pct}, frame {i}: band"
             );
         }
     }
@@ -677,15 +703,13 @@ fn the_limiter_implies_the_shift_at_every_osd_shift_point() {
 fn under_reduced_flash_the_limiter_breathes_and_never_goes_dark() {
     let (mut c, mut d) = (bare(), Drive::new());
     d.reduced_flash = true;
-    let pal = c.palette;
     let mut alphas = Vec::new();
     for i in 0..60 {
         d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
         assert!(c.on_limiter);
-        let Some(light) = c.lamp_light(0, &pal) else {
-            panic!("frame {i}: a lamp went dark under reduced flash");
-        };
-        alphas.push(light.a);
+        let light = c.strobe_light();
+        assert!(light > 0.0, "frame {i}: the band's end went dark under reduced flash");
+        alphas.push(light);
     }
     // A breath, not a strobe: no frame-to-frame jump, and it does move over the second.
     let (lo, hi) = alphas
@@ -716,33 +740,44 @@ fn the_rpm_readout_shows_the_packet_to_the_unit_and_holds_through_the_bounce() {
 }
 
 #[test]
-fn the_band_steps_down_while_the_lamps_fill_and_again_at_the_shift() {
+fn the_band_holds_under_the_shift_through_the_stages_and_leads_from_the_shift() {
     let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0);
-    assert_eq!(c.band_level(), 1.0, "cruise: the band at full light");
+    let (cruise, _) = c.band_light(&pal);
+    assert!(
+        (cruise.luminance() - BAND_LUMA).abs() < 1e-3,
+        "cruise: the band at its own light"
+    );
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0 && !c.at_shift());
-    assert_eq!(c.band_level(), BUILD_BAND, "build-up");
+    let (build, _) = c.band_light(&pal);
+    assert!(
+        build.luminance() < pal.shift.luminance(),
+        "build-up under the shift colour"
+    );
     d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
-    assert_eq!(c.band_level(), SHIFT_BAND, "shift");
+    let (shift, hot) = c.band_light(&pal);
+    assert!(shift.luminance() > build.luminance() && hot.luminance() >= SHIFT_CORE_LUMA - 1e-3);
 }
 
 #[test]
-fn after_a_build_up_the_lamps_the_band_and_the_readouts_return_to_rest() {
-    // v17g panel, U1: the shared release stalled at a subnormal, so the outer lamps stayed lit,
+fn after_a_build_up_the_band_and_the_readouts_return_to_rest() {
+    // v17g panel, U1: the shared release stalled at a subnormal, so the stage stayed lit,
     // the band at the build-up level and the speed stepped down for the rest of the session.
     let (mut c, d) = (bare(), Drive::new());
     d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
     assert!(c.lights.level() > 0.0);
     d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
     assert_eq!(c.lights.level(), 0.0, "a zero release drops the stage on the frame");
-    assert_eq!(c.band_level(), 1.0);
     let pal = c.palette;
+    let (rest, _) = c.band_light(&pal);
     assert!(
-        (0..LAMPS).all(|i| c.lamp_light(i, &pal).is_none()),
-        "a lamp stays lit at rest"
+        (rest.luminance() - BAND_LUMA).abs() < 1e-3,
+        "the band did not return to its own light"
     );
+    assert!(!c.at_shift());
 }
 
 #[test]
@@ -924,43 +959,9 @@ fn a_car_with_no_range_above_idle_leaves_the_surface_flat() {
 }
 
 #[test]
-fn the_scale_numerals_keep_clear_of_the_crown_lamps() {
-    // v16d panel, D12: the "3" crowded lamp 2. Every numeral drawn keeps `LAMP_CLEAR` from every
-    // lamp, moving in by at most `LAMP_PULL`; for no limiter does the scale lose more than two to
-    // the lamps.
+fn the_scale_numerals_clear_the_ticks_and_the_plate_frame() {
+    // v22: with the crown gone every numeral sits at the scale's radius, clear of the ticks.
     let g = &COCKPIT;
-    let mut crowded_before = 0;
-    for max in [
-        4500.0_f32, 6500.0, 7000.0, 7050.0, 8000.0, 8700.0, 9500.0, 12_000.0, 16_000.0,
-    ] {
-        let step = if max > 12_000.0 { 2.0 } else { 1.0 };
-        let mut lost = 0;
-        for n in 0..=MAX_NUMERALS {
-            let rpm = n as f32 * step * 1000.0;
-            if rpm > max + 1.0 {
-                break;
-            }
-            let cells = if n as f32 * step >= 10.0 { 2 } else { 1 };
-            let a = g.arc_start + g.arc_sweep * (rpm / max);
-            let at_scale = Vec2::polar(Vec2::ZERO, g.scale_r, a);
-            if numeral_lamp_gap(at_scale, cells, g.scale_cap) < LAMP_CLEAR {
-                crowded_before += 1;
-            }
-            match numeral_radius(a, g.scale_r, cells, g.scale_cap) {
-                Some(r) => {
-                    assert!(r <= g.scale_r && r >= g.scale_r - LAMP_PULL, "{max}/{n}: r {r}");
-                    let gap = numeral_lamp_gap(Vec2::polar(Vec2::ZERO, r, a), cells, g.scale_cap);
-                    assert!(gap >= LAMP_CLEAR, "{max}/{n}: {gap} px from a lamp");
-                    // The glyph's inner edge still clears the ticks' outer end.
-                    assert!(r - g.scale_cap * 0.5 > TICK_R.1, "{max}/{n}: on the ticks at r {r}");
-                }
-                None => lost += 1,
-            }
-        }
-        assert!(lost <= 2, "{max}: {lost} numerals lost to the lamps");
-    }
-    assert!(
-        crowded_before > 0,
-        "the rule changes nothing: re-check LAMP_CLEAR against the plate"
-    );
+    assert!(g.scale_r - g.scale_cap * 0.5 > TICK_R.1);
+    assert!(g.dish.y - g.scale_r - g.scale_cap > hardware::FRAME.min.y);
 }

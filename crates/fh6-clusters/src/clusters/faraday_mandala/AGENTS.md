@@ -64,6 +64,7 @@ On the family and category:
   - Maths to assert in tests (no GPU, `physics.rs` and `tests.rs` on the branch): the wavelengths of the maths row (with the branch's correction at 800 rpm), the symmetry turns of 90°, 60° and 30°, A ∝ √ε with ε = throttle − 0.05, the cell cap, and the cylinder fallback.
   - Recognisable parts: a dish of black liquid metal lit only by thin contours from its ring of lamps, as in a Faraday-wave photograph; the chrome lip, the lamp band and the 11 lamps as rendered hardware.
   - Cockpit view only.
+- **Ruling A (Lead · Design, 2026-12-15; board r11, v22):** the 11 shift lamps and their crown are gone (rev-limiter law: no row of dots beside the design). The band round the dish carries the rpm, the steady shift colour and the white-hot limiter, and only its last 9° at the limiter end strobes. Where this file names the lamp row, the lamps or the lamp caps, read that band and its end segment. TJX may overrule the ruling; his words in the dash thread so far: "Isn't the Rev counter the animation ?"
 - Everything else: [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md), "Exit criteria".
 
 ## Where things are

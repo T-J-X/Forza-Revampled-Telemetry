@@ -8,17 +8,18 @@
 //! of galinstan, and the throttle sets how steeply the waves stand (`physics`). The dish is lit the
 //! way a Faraday-wave photograph is, by a ring of lamps round it: a mirror facet only shines where
 //! its tilt sends a lamp into the eye, so the pattern shows as thin contours of light on black
-//! metal, and the ring of lamps is the rev ring, so the metal mirrors only its lit arc. Research:
+//! metal, and the ring of lamps is the rev ring, so the metal mirrors only its lit arc. The
+//! ring's diffuser, the band round the dish, is the rev counter: it carries the rpm, the shift and
+//! the limiter (v22, board r11: Lead · Design's ruling A took the crown of shift lamps off). Research:
 //! `RESEARCH.md`. Board: Penpot page `07 · FaradayMandala`.
 //!
 //! Zone table (local 4K px round the cockpit anchor, y down):
 //!
 //! | Zone | Shape | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | Shift lamps | 11 caps Ø27, lit Ø22 | crown R 298, 11.2° apart over the dish | Ø27 | rank 1: fill outside-in, strobe on the limiter |
 //! | Gear | text | (0, 0), in the dish's still zone (R 94, easing out to 124) | cap 116 | rank 1: the gear (Saira Condensed 700) |
 //! | Speed | text | right pod window, unit's right edge x 595 | cap 60 | rank 2: tabular speed (Exo 2 400), its unit (cap 26) right-aligned in the window and the digits to its left |
-//! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (the shift colour from the shift point); it steps down while the lamps fill and again from the shift point |
+//! | Lamp band | arc band | (0, 0) | R 222..238, 270° from 7:30 clockwise | rank 3, rank 1 from the shift: the lit arc is the rpm, 0 to `EngineMaxRpm`, in the palette's primary (held under the shift colour's light from the first stage), the steady shift colour from the shift point, white-hot on the limiter with its end strobing |
 //! | Rpm | text | left pod window, right edge x −353 | cap 44 | rank 3: the rpm to the unit, held through the limiter bounce by a 100 rpm hysteresis |
 //! | Scale | text | R 264 | cap 20 | rank 5: thousands of rpm, "×1000" under the 0; no numeral on a neck |
 //! | Dish | disc | (0, 0) | R 203, chrome lip to R 216 | rank 4: the liquid metal and its standing waves, still round the gear |
@@ -26,12 +27,13 @@
 //! | Logo | rect | (440, 182) | 320 × 56 | rank 5: the car's logo or the custom name |
 //!
 //! Signature moments:
-//! - **Limiter:** from the shift rpm the lamp band holds the steady `shift` colour, so every
-//!   contour the metal mirrors turns that colour too: the optics carry the cue into the figure.
-//!   On the limiter the cut stops the forcing: the waves decay over a quarter second and the
-//!   metal lies flat, a black mirror with only its meniscus lit, held through the limiter's bounce
-//!   (v20, RL4: the limiter's still differs from the shift's). Only the lamp row strobes
-//!   (`common::ShiftLights`, on its own clock).
+//! - **Shift and limiter (v22):** from the shift rpm the lamp band holds the steady `shift`
+//!   colour, its brightest steady light, so every contour the metal mirrors turns that colour too:
+//!   the optics carry the cue into the figure. On the limiter the cut stops the forcing: the waves
+//!   decay over a quarter second and the metal lies flat, a black mirror with only its meniscus
+//!   lit, held through the limiter's bounce (RL4: the limiter's still differs from the shift's),
+//!   and the band runs white-hot. Only the band's last `STROBE_DEG` at the limiter end strobes
+//!   (10 Hz, white on and dark off, on the dash's own clock), and the gear pulses.
 //! - **Gear change:** the new wavelength regrows inwards from about half the metal's radius, as the meniscus at a wall
 //!   sends the first waves (G2), and the strobe slips half a response period as the clutch bites,
 //!   so the surface stands again as its own negative (G1): hexagons turn into their honeycomb.
@@ -76,8 +78,6 @@ struct Geom {
     /// The rev arc: its start (screen azimuth, clockwise from 3 o'clock) and sweep.
     arc_start: f32,
     arc_sweep: f32,
-    /// The lit shift lamp's radius (the caps sit on the crown, `hardware::lamp_centre`).
-    lamp_r: f32,
     /// The gear (in the dish's still zone, its radius and ease) and the speed (its unit's right
     /// edge and the digits' middle: the unit is right-aligned there and the digits sit left of
     /// it, so a wider unit, km/h, moves the digits, never out of the window).
@@ -105,7 +105,6 @@ const COCKPIT: Geom = Geom {
     scale_cap: 20.0,
     arc_start: 0.75 * PI,
     arc_sweep: 1.5 * PI,
-    lamp_r: 11.0,
     gear: Vec2 { x: 0.0, y: 0.0 },
     gear_cap: 116.0,
     // v20: 94 (from 90), so the "10" entering at 1.12 with its slide stays inside the veil's black
@@ -139,8 +138,9 @@ const RESUME_DT: f32 = 0.09;
 /// Frames between two reads of the OSD cylinder setting.
 const SETTING_FRAMES: u32 = 60;
 
-/// The shift lamps.
-const LAMPS: usize = hardware::LAMPS;
+/// The kit's shift stages the band's thresholds come from (`common::ShiftLights`: only its
+/// stage level and shift latch are read; no lamp is drawn since v22, board r11).
+const STAGES: u32 = 11;
 /// The steepest tilt the waves reach at full throttle (`RESEARCH.md` §4 L1).
 const MAX_TILT_DEG: f32 = 12.0;
 // Every tilt stays under 22°, below which the studio mirrors black (optics.md §7), so the only
@@ -197,17 +197,27 @@ const MENISCUS: [(f32, f32); 6] = [
 const MENISCUS_W: f32 = 2.2;
 const MENISCUS_HALF_DEG: f32 = 38.0;
 const MENISCUS_LUMA: f32 = 0.17;
-/// From the shift rpm on the lamp row leads (rank 1): the key light and the lamp band step down
-/// to these shares, so neither the band nor a glint outshines the strobing lamps.
+/// From the shift rpm on the band leads (rank 1): the key light steps down to this share, so no
+/// glint on the metal outshines the lit band.
 const SHIFT_KEY: f32 = 0.15;
-const SHIFT_BAND: f32 = 0.40;
-/// While the shift lamps fill (build-up) the band and the ring it lends the metal step down to
-/// this share, so the lit build-up lamps (rank 1, held under `LAMP_BUILD_LUMA`) lead the band
-/// (rank 3) at the glance (closing panel v15, finding 3; 0.5 tied them in the v16 render, 0.244
-/// each in state 04). v17: 0.7 (0.55 left the head 2.6:1 at frame 56, 0.65 2.9:1), with the lamps' core widened (`LAMP_CORE`) so they still lead, and
-/// the unlit channel smoked (`CHANNEL_SMOKE`), so the band's head keeps 3:1 over its own channel
-/// on the brighter v17 opal (v16d panel, U2).
-const BUILD_BAND: f32 = 0.7;
+/// v22: from the first shift stage the lit band (primary) is held under this share of the shift
+/// colour's own luminance, so the shift frame is the brightest the band ever shows (RL11). It
+/// replaces v17's `BUILD_BAND` step-down, which made way for the build-up lamps.
+const BUILD_HOLD: f32 = 0.98;
+/// Below the shift the band's middle is this many times its body, in its own hue.
+const BUILD_MIDDLE: f32 = 1.3;
+/// v22: the shift band's hot middle, lifted towards the ink to this luminance while its body
+/// keeps the saturated shift colour, as an LED's core runs white inside its colour.
+const SHIFT_CORE_LUMA: f32 = 0.6;
+/// v22: on the limiter the band runs white-hot (ruling A): the shift colour this far towards the
+/// ink, at this luminance, its middle lifted to the next, so it differs from the shift by more
+/// than hue (RL19) and holds no saturated red.
+const LIMIT_WHITE: f32 = 0.75;
+const LIMIT_LUMA: f32 = 0.7;
+const LIMIT_CORE_LUMA: f32 = 0.9;
+/// v22: the strobe is the band's last stretch at the limiter end (degrees): at R 230 a 9° arc
+/// at the scale's 4:30 end stands about 30 px tall, under RL13's 42.
+const STROBE_DEG: f32 = 9.0;
 /// The black over the whole opal channel before the lit arc is added: the v17 opal (base 0.026,
 /// so its etch can be named) lifted the unlit channel to 0.036 at the glance, which took the
 /// band's head to 2.3:1 over it.
@@ -219,30 +229,17 @@ const CHANNEL_SMOKE: f32 = 0.25;
 /// strong at the head (a share of the band's light), falling to nothing.
 const SCATTER_DEG: f32 = 9.0;
 const SCATTER: f32 = 0.15;
-/// Where the lamp's hot core gives way to its body, as a share of the lens radius.
-const LAMP_CORE: f32 = 0.65;
-const _: () = assert!(SHIFT_BAND < BUILD_BAND && BUILD_BAND < 1.0);
-/// The shift and limiter states' lamp light (luminance its core is lifted to): above every
-/// build-up stage's, so the shift frame is the brightest the ring ever shows (RL11).
-const LAMP_SHIFT_LUMA: f32 = 0.7;
-/// The most luminance a build-up lamp's light may have, under the shift lamps' (RL11). At 0.2 the
-/// lit lamps fell under the speed at the glance (v16d panel, D1 and U1).
-const LAMP_BUILD_LUMA: f32 = 0.45;
-/// While a lamp is lit, the speed and rpm digits step down to this share of their light, as the
-/// band and the key already do, so the lamp row (rank 1) leads them at the glance; at 0.5 the speed
+const _: () = assert!(BUILD_HOLD < 1.0 && LIMIT_LUMA > SHIFT_CORE_LUMA && LIMIT_CORE_LUMA > LIMIT_LUMA);
+/// From the shift point (v22: while the band leads; until v21 while a lamp was lit), the speed and
+/// rpm digits step down to this share of their light, as the key already does, so the rev cue
+/// (rank 1) leads them at the glance; at 0.5 the speed
 /// still stands about 5:1 at the blur gate (v16d panel, D1 and U1). v17: 0.56 for the speed (0.62 tied the lamps at frames 53 and 56); the
 /// rpm digits, a smaller cap over a window whose glass sweep shows, step down less (at 0.62 they
 /// fell to 4.0:1 in state 04), and still stand under the lit lamps. v18: the speed (rank 2) at 0.62 and
 /// the rpm (rank 3) at 0.68, so the speed leads the rpm again while the lamps still lead both (v17g
 /// panel, D7 and U4: at 0.56 and 0.70 the rpm read brighter than the speed).
-const READOUT_UNDER_LAMPS: f32 = 0.62;
-const RPM_UNDER_LAMPS: f32 = 0.68;
-/// The lit lens's surface glint: its distance from the lens's centre and its radius as shares
-/// of the lens's radius, and its light as a share of the ink, added over the lit lens.
-const LAMP_GLINT: (f32, f32, f32) = (0.45, 0.22, 0.35);
-/// The lit lens's light spills onto the crown round it: the light's radius as a share of the
-/// lens's, so the lit area stays under the strip height (2 × 11 × 1.6 = 35 px of 42).
-const LAMP_SPILL: f32 = 1.6;
+const READOUT_UNDER_SHIFT: f32 = 0.62;
+const RPM_UNDER_SHIFT: f32 = 0.68;
 /// The veil over the still zone's ease (`FaradayMandala::draw_metal`): opaque black over this share
 /// of the ease, then this opacity at the second share, then clear at its outer edge. At 0.6 over
 /// the ease's inner half the closed ring of frame 14 still showed, and at 0.55 a faint trace (v18d).
@@ -250,15 +247,6 @@ const VEIL: (f32, f32, f32) = (0.8, 0.95, 0.3);
 /// The necks cross the scale at 9 and 3 o'clock: the scale's marks leave a gap this much wider
 /// than a neck's half height (px), so no tick or zone arc lies on the brushed metal.
 const NECK_CLEAR: f32 = 4.0;
-/// A scale numeral keeps this clear gap (px) from every crown lamp, so the lamps read as their own
-/// row and not as the scale's marks (v16d panel, D12: the "3" crowded lamp 2). A numeral that
-/// would come closer moves in by up to `LAMP_PULL` towards the ticks (whose outer end its glyph
-/// still clears), and is left out if that is not enough; the ticks carry that thousand.
-const LAMP_CLEAR: f32 = 8.0;
-const LAMP_PULL: f32 = 5.0;
-/// The least luminance a lit shift lamp's light may have: the red and shift stages are lifted
-/// towards the ink to it, so they read as bright as the green stage (and to a protanope as lit).
-const LAMP_MIN_LUMA: f32 = 0.5;
 /// The pattern's centre of symmetry sits this far off the dish's centre (px), so the ordered
 /// twelve-fold state is not a centred rosette (a plate figure).
 const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
@@ -266,7 +254,7 @@ const PATTERN_SHIFT: Vec2 = Vec2 { x: 37.0, y: -23.0 };
 /// passing a point is a flash there, so the wavenumber slews to keep every point under WCAG
 /// 2.3.1's 3 Hz (gate round 1, DGM7: a 20-frame pull moved the rings past the rim at up to
 /// 30 Hz). On a fast pull the pattern trails the rpm for a moment, as a stroboscope regains lock;
-/// the digits and lamps still show the rpm in the frame.
+/// the digits and the band still show the rpm in the frame.
 /// v20: 4 (from 2.5), so the climb through the bands shows on a pull instead of trailing it and
 /// catching up at the shift point (re-panel on f58ac408, G3); half under reduced flash.
 const CREST_RATE_HZ: f32 = 4.0;
@@ -304,7 +292,7 @@ fn stands(was: bool, throttle: f32) -> bool {
 const GROW_S: f32 = 0.12;
 const DECAY_S: f32 = 0.25;
 /// v20: the limiter cuts the forcing, so the waves decay (`DECAY_S`) and the metal lies flat while
-/// the lamps strobe (re-panel on f58ac408, G2 and RL4: the shift and limiter stills were one
+/// the limiter strobes (re-panel on f58ac408, G2 and RL4: the shift and limiter stills were one
 /// picture). The cut holds this long after each limiter frame, so a bounce off the limiter keeps
 /// the surface down instead of pumping it (s). v21: the hold belongs to the limiter's gear, so off
 /// the limiter in the next gear it ends at once and the pull stands (v20 drew frames 42-65 flat).
@@ -332,15 +320,13 @@ const PRINT_LUMA: f32 = 0.195;
 /// v19: the scale's ticks, under the static cap with room for the band's glow that reaches them
 /// (the static check's areas 7 and 8 read 0.207 at the shared 0.19).
 const TICK_LUMA: f32 = 0.16;
-/// The lamp band's lit arc: its luminance, the same below and at the shift rpm, added as light over
-/// the rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart
-/// from the neutral lip in hue, and stays under the lit lamps' cores (rank 3 under rank 1).
-/// v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal (the v20 plate's); still under
-/// the build-up lamps (0.315 against `LAMP_BUILD_LUMA`) and the shift lamps.
+/// The lamp band's lit arc below the first shift stage: its luminance, added as light over the
+/// rendered opal (about 0.025), so it stands at least 3:1 against its own channel and apart from
+/// the neutral lip in hue. v19: 0.45 (from 0.32), so the head keeps 3:1 over the milky opal.
 const BAND_LUMA: f32 = 0.45;
 /// The lit arc's leading end feathers over this angle (degrees).
 const FEATHER_DEG: f32 = 1.2;
-/// The scale's ticks (inner and outer radius, width) and the lamps' zone arc's width.
+/// The scale's ticks (inner and outer radius, width) and the stage zone arc's width.
 const TICK_R: (f32, f32) = (242.0, 247.0);
 const TICK_W: f32 = 2.0;
 const ZONE_W: f32 = 6.0;
@@ -415,7 +401,7 @@ pub struct FaradayMandala {
     strobe: StrobeClock,
     /// The limiter state this frame: the shared `Signals::on_limiter` latch (rev-limiter law RL4
     /// to RL9, `REV-LIMITER-SPEC.md` §4). Only the limiter strobes and melts the lattice; at the
-    /// shift point the lamp ring is steady.
+    /// shift point the band is steady.
     on_limiter: bool,
     /// The faces `new()` chose, restored when the user's display font goes back to the default.
     default_faces: Faces,
@@ -499,8 +485,8 @@ impl FaradayMandala {
             lean: Spring::new(t.springs.fluid_slosh, 0.0),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            // A lamp goes out on the frame its stage is left, as a real LED does (v17g panel, U3).
-            lights: ShiftLights::new(LAMPS as u32).with_release(0.0),
+            // A stage ends on the frame it is left (v17g panel, U3).
+            lights: ShiftLights::new(STAGES).with_release(0.0),
             cue: LimiterCue::new(),
             strobe: StrobeClock::default(),
             on_limiter: false,
@@ -560,53 +546,62 @@ impl FaradayMandala {
     }
 
     /// The shift state: over the shift point, or on the limiter, which always implies it (RL6).
-    /// The band, the ring and the metal's contours turn on the same threshold as the lamp row
-    /// (closing panel, 2026-12-08: the band followed the held rpm and could turn a frame after the
-    /// lamps).
+    /// The band, the ring and the metal's contours turn on the kit's shift latch, not on the held
+    /// rpm (closing panel, 2026-12-08: the held rpm could turn them a frame late).
     fn at_shift(&self) -> bool {
         self.lights.over_shift() || self.on_limiter
     }
 
-    /// The share of its full light the band, and the ring it lends the metal, show: all of it
-    /// before the first lamp lights, `BUILD_BAND` while the lamps fill, `SHIFT_BAND` from the
-    /// shift point, so the lamp row (rank 1) leads the band (rank 3) whenever it is lit.
-    fn band_level(&self) -> f32 {
-        if self.at_shift() {
-            SHIFT_BAND
-        } else if self.lights.level() > 0.0 {
-            BUILD_BAND
+    /// The band's light this frame (v22, ruling A): its body and its hot middle. Below the first
+    /// stage the primary at `BAND_LUMA`; through the stages the primary held under the shift
+    /// colour's light (`BUILD_HOLD`, RL11); from the shift point the saturated shift colour with
+    /// its middle lifted to `SHIFT_CORE_LUMA`; on the limiter white-hot (`LIMIT_WHITE`).
+    fn band_light(&self, pal: &Palette) -> (Color, Color) {
+        let ink = pal.roles.ink;
+        if self.on_limiter {
+            let c = at_luminance(pal.shift.lerp(ink, LIMIT_WHITE), LIMIT_LUMA);
+            (c, lift(c, ink, LIMIT_CORE_LUMA))
+        } else if self.at_shift() {
+            let c = at_luminance(pal.shift, 1.0);
+            (c, lift(c, ink, SHIFT_CORE_LUMA))
         } else {
-            1.0
+            // Through the stages the band's middle (1.3 times its body, in its hue) reaches at most
+            // the shift colour's own light (RL11).
+            let body = if self.lights.level() > 0.0 {
+                BAND_LUMA.min(pal.shift.luminance() * BUILD_HOLD / BUILD_MIDDLE)
+            } else {
+                BAND_LUMA
+            };
+            let c = at_luminance(pal.primary, body);
+            (c, c.intensity(BUILD_MIDDLE))
         }
     }
 
-    /// The colour of the lit band and of the ring of lamps the metal mirrors: the palette's
-    /// primary, or the steady shift colour from the shift point on.
+    /// The colour of the ring the metal mirrors: the band's, as the palette gives it (the metal's
+    /// own radiance sets its level).
     fn band_color(&self, pal: &Palette) -> Color {
-        if self.at_shift() {
+        if self.on_limiter {
+            pal.shift.lerp(pal.roles.ink, LIMIT_WHITE)
+        } else if self.at_shift() {
             pal.shift
         } else {
             pal.primary
         }
     }
 
-    /// Light of shift lamp `i`: the kit's fill outside-in, its limiter strobe (dark in the off
-    /// phase, so the smoked cap shows) and its breath under reduced flash.
-    fn lamp_light(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if !self.at_shift() {
-            return self.lights.color_of(i, pal);
-        }
-        // From the shift point every lamp is lit in the steady shift colour; only on the
-        // limiter does the ring strobe (10 Hz, lit on its first frame), or breathe under reduced
-        // flash.
+    /// The strobe at the band's limiter end: its light this frame (0 dark, 1 lit). Only on the
+    /// limiter: 10 Hz, lit on its first frame, or the 2 Hz breath under reduced flash (RL13, RL14).
+    fn strobe_light(&self) -> f32 {
         if !self.on_limiter {
-            return Some(pal.shift);
+            return 0.0;
         }
         let t = self.strobe.t();
         if self.calm {
-            Some(pal.shift.fade(fh6_kit::Strobe::breath(t)))
+            fh6_kit::Strobe::breath(t)
+        } else if fh6_kit::Strobe::LIMITER.lit(&self.strobe) {
+            1.0
         } else {
-            fh6_kit::Strobe::LIMITER.lit(&self.strobe).then_some(pal.shift)
+            0.0
         }
     }
 
@@ -624,7 +619,7 @@ impl FaradayMandala {
         // The key lamp is the stroboscope: it fires only on the slope actually drawn (the throttle's
         // tilt, through the flip's sign and over the share of the dish the regrowth has reached),
         // so flat metal is a black mirror and the glints grow with the waves. From the shift rpm
-        // on it steps down so the lamp row leads.
+        // on it steps down so the band leads.
         let sign = self.change.sign();
         let shown = (self.tilt / deg(MAX_TILT_DEG)).clamp(0.0, 1.0) * sign.abs() * self.change.waved_share(g.metal_r);
         let armed = shown.sqrt() * if self.at_shift() { SHIFT_KEY } else { 1.0 };
@@ -659,11 +654,11 @@ impl FaradayMandala {
         waves = waves.still(still, ease);
         self.veil = (still, ease);
         metal.standing = waves;
-        // The lamp ring: lit over the rpm arc, in the lamp colour, with soft edges, and the rest of
-        // the diffuser glowing faintly in the same colour.
+        // The lamp ring: lit over the rpm arc, in the band's colour, with soft edges, and the rest
+        // of the diffuser glowing faintly in the same colour.
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         let c = self.band_color(&self.palette);
-        let level = RING_RADIANCE * self.band_level();
+        let level = RING_RADIANCE;
         let [gr, gg, gb] = metal.env_gain.map(|v| level / v.max(1e-3));
         let radiance = [c.r * gr, c.g * gg, c.b * gb];
         metal.ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), radiance)
@@ -716,13 +711,13 @@ impl Cluster for FaradayMandala {
         self.cylinders = physics::cylinders(input.telemetry.num_cylinders, setting);
         self.cylinders_known = physics::cylinders_known(input.telemetry.num_cylinders, setting);
 
-        // The shift lamps fill on the kit's stages; the limiter latch runs the strobe clock from the
+        // The kit's stages and shift latch set the band's state; the limiter latch runs the strobe clock from the
         // frame the limiter is reached, and the gear's limiter cue.
         self.on_limiter = sig.on_limiter;
         let over = self.on_limiter;
         let t = self.strobe.update(over, dt);
         // The shift holds until the rpm falls the tokens' hysteresis under the shift point (v17g
-        // panel, U2); only the limiter strobes, on the dash's own clock (`lamp_light`).
+        // panel, U2); only the limiter strobes, on the dash's own clock (`strobe_light`).
         self.lights.update_split(
             &sig,
             sig.on_limiter,
@@ -870,7 +865,6 @@ impl Cluster for FaradayMandala {
             self.draw_band(p, &g, &pal);
             self.draw_metal(p, &g, &pal);
             self.draw_scale(p, &g, &pal);
-            self.draw_lamps(p, &g, &pal);
             self.draw_readouts(p, &g, &pal);
         });
     }
@@ -901,11 +895,12 @@ impl Cluster for FaradayMandala {
 }
 
 impl FaradayMandala {
-    /// Rank 3: the lit arc of the lamp band, over the rendered diffuser, with a soft halo.
+    /// Rank 3 (rank 1 from the shift): the lit arc of the lamp band, over the rendered diffuser,
+    /// with a soft halo, and on the limiter its strobing end.
     fn draw_band(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         // The scale's static marks outside the channel, all under the static cap: a tick at each
-        // half-thousand between the numerals, the lamps' zone (their onset to the shift rpm) in
-        // the stage colour, and the redline (shift rpm to max) wider, so it survives the glance.
+        // half-thousand between the numerals, the stage zone (the first stage to the shift rpm)
+        // in the stage colour, and the redline (shift rpm to max) wider, so it survives the glance.
         let max = self.sig.max_rpm;
         if max.is_finite() && max > 1.0 {
             let tick = ink_at_most(pal.roles.ink, TICK_LUMA);
@@ -958,15 +953,26 @@ impl FaradayMandala {
         if g.band_r * g.arc_sweep * lit < 1.0 {
             return;
         }
-        // While the lamps fill and from the shift point the band steps down (`band_level`), so
-        // the lamp ring leads whenever it is lit (closing panel v14f and v15). It is added as
-        // light over the rendered opal, as lamps behind a diffuser are, so the diffuser's grain
-        // still shows.
-        let level = BAND_LUMA * self.band_level();
-        let c = at_luminance(self.band_color(pal), level);
+        // The band's light for its state (`band_light`), added as light over the rendered opal,
+        // as lamps behind a diffuser are, so the diffuser's grain still shows. On the limiter the
+        // lit arc stops short of the scale's end by the strobe's stretch, which is drawn lit or
+        // dark on its own (v22, ruling A).
+        let (c, hot) = self.band_light(pal);
+        let strobe = deg(STROBE_DEG).min(g.arc_sweep);
+        let body = if self.on_limiter {
+            (g.arc_sweep * lit).min(g.arc_sweep - strobe)
+        } else {
+            g.arc_sweep * lit
+        };
         p.scoped(|p| {
             p.set_blend(BlendMode::Add);
-            Self::draw_lit_arc(p, g, c, lit);
+            if body * g.band_r >= 1.0 {
+                Self::draw_lit_arc(p, g, c, hot, body);
+            }
+            if self.on_limiter {
+                Self::draw_strobe(p, g, pal.roles.ink, strobe, self.strobe_light());
+                return;
+            }
             // v19: the light the opal carries past the head (`SCATTER`), fading over
             // `SCATTER_DEG` and never past the end of the scale.
             let head = g.arc_start + g.arc_sweep * lit;
@@ -984,11 +990,10 @@ impl FaradayMandala {
         });
     }
 
-    /// The lit arc of the band in colour `c` over `lit` of the rev arc: its body with a soft glow
-    /// round it (sigma 0.3 of the band's width, about 5 px), its hot core,
-    /// and both ends feathered.
-    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, lit: f32) {
-        let sweep = g.arc_sweep * lit;
+    /// The lit arc of the band in colour `c` over `sweep` (radians) from the arc's start: its body
+    /// with a soft glow round it (sigma 0.3 of the band's width, about 5 px), its middle `hot`, and
+    /// both ends feathered.
+    fn draw_lit_arc(p: &mut Painter<'_>, g: &Geom, c: Color, hot: Color, sweep: f32) {
         // Both ends feather over `FEATHER_DEG` in three steps, as a lamp leaks into its neighbour
         // under the diffuser: the start at 0 rpm too, so the arc never starts on a hard cut
         // (closing panel v15, finding 48).
@@ -1021,15 +1026,40 @@ impl FaradayMandala {
         // ink, falling off to its walls (closing panel v14f: a hard core stripe over a flat body).
         let outer = g.band_r + g.band_w * 0.5;
         let inner = g.band_r - g.band_w * 0.5;
-        // The middle keeps the band's hue: lerping it towards the ink washed the shift orange to
-        // salmon (v16d panel, D10).
-        let hot = c.intensity(1.3);
+        // Below the shift the middle keeps the band's hue: lerping it towards the ink washed the
+        // shift orange to salmon (v16d panel, D10). From the shift only the middle runs hot.
         p.fill(
             &arc,
             Gradient::radial(g.dish, outer)
                 .stop(inner / outer, c.intensity(0.7))
                 .stop(g.band_r / outer, hot)
                 .stop(1.0, c.intensity(0.7)),
+        );
+    }
+
+    /// The strobe at the band's limiter end: the last `sweep` of the rev arc, light `ink` at
+    /// `light` (0 dark: the smoked channel shows; 1 lit white, no saturated red). It has no glow,
+    /// so no halo pulses beyond it (RL13), and its ends are cut square, as one lamp segment.
+    fn draw_strobe(p: &mut Painter<'_>, g: &Geom, ink: Color, sweep: f32, light: f32) {
+        if light <= 0.0 || sweep * g.band_r < 1.0 {
+            return;
+        }
+        let c = ink.intensity(light.clamp(0.0, 1.0));
+        let outer = g.band_r + g.band_w * 0.5;
+        let inner = g.band_r - g.band_w * 0.5;
+        p.fill(
+            &Shape::arc(
+                g.dish,
+                g.band_r,
+                g.band_w,
+                g.arc_start + g.arc_sweep - sweep,
+                sweep,
+                Cap::Butt,
+            ),
+            Gradient::radial(g.dish, outer)
+                .stop(inner / outer, c.intensity(0.75))
+                .stop(g.band_r / outer, c)
+                .stop(1.0, c.intensity(0.75)),
         );
     }
 
@@ -1103,10 +1133,7 @@ impl FaradayMandala {
             }
             let a = g.arc_start + g.arc_sweep * (rpm / max);
             let cells = if n * step >= 10 { 2 } else { 1 };
-            let Some(r) = numeral_radius(a, g.scale_r, cells, g.scale_cap) else {
-                continue;
-            };
-            let at = Vec2::polar(g.dish, r, a);
+            let at = Vec2::polar(g.dish, g.scale_r, a);
             // A numeral that would land on a neck is left out: the ticks carry that thousand,
             // and no decal sits on the brushed metal (closing panel v15, finding 9).
             if numeral_on_neck(at - g.dish, cells, g.scale_cap) {
@@ -1126,50 +1153,6 @@ impl FaradayMandala {
         }
     }
 
-    /// Rank 1: the ring of lamps. A lit lamp is light inside its rendered lens: an emission core
-    /// falling off through the smoked dome and spilling onto the crown round it, added over the
-    /// plate (rev-limiter law RL3), so the lens's own rendered glint and rim still show.
-    fn draw_lamps(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let shift = self.at_shift();
-        let reach = g.lamp_r * LAMP_SPILL;
-        // The key's azimuth (screen convention: the direction from the dish toward the light).
-        let key = self.light.angle();
-        let (s, co) = key.sin_cos();
-        // v20: the unlit lens is the plate's own: a flat smoked face under its polished collar,
-        // with no smoke or glint painted over it (re-panel on f58ac408, G14).
-        p.scoped(|p| {
-            p.set_blend(BlendMode::Add);
-            for i in 0..LAMPS {
-                let at = g.dish + hardware::lamp_centre(i);
-                let Some(c) = self.lamp_light(i, pal) else {
-                    continue;
-                };
-                // The lit lens keeps its surface: one small glint on the key side, which follows
-                // the studio's key with lateral G (v17g panel, D5 and E2).
-                let glint = at + vec2(co, s) * (g.lamp_r * LAMP_GLINT.0);
-                let gr = g.lamp_r * LAMP_GLINT.1;
-                p.fill(
-                    &Shape::circle(glint, gr),
-                    Gradient::radial(glint, gr)
-                        .stop(0.0, pal.roles.ink.intensity(LAMP_GLINT.2))
-                        .stop(1.0, Color::TRANSPARENT),
-                );
-                {
-                    let [core, mid, dome, spill] = lamp_stops(c, pal.roles.ink, shift, build_cap(pal));
-                    let edge = g.lamp_r / reach;
-                    p.fill(
-                        &Shape::circle(at, reach),
-                        Gradient::radial(at, reach)
-                            .stop(0.0, core)
-                            .stop(edge * LAMP_CORE, mid)
-                            .stop(edge, dome)
-                            .stop(1.0, spill),
-                    );
-                }
-            }
-        });
-    }
-
     /// Ranks 1, 2, 3 and 5: the gear in the dish's still zone, the speed and its unit in the right
     /// pod, the rpm and the response line in the left pod, and the logo.
     fn draw_readouts(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
@@ -1177,11 +1160,10 @@ impl FaradayMandala {
         // v20: the windows are the plate's piano-black glass with one reflection band each; no
         // smoke is painted over them (re-panel on f58ac408, G15).
         self.gear.draw(p, g.dish + g.gear, self.faces.gear, g.gear_cap, pal);
-        let lamps_lit = self.at_shift() || self.lights.level() > 0.0;
-        let (live_ink, rpm_ink) = if lamps_lit {
+        let (live_ink, rpm_ink) = if self.at_shift() {
             (
-                roles.ink.intensity(READOUT_UNDER_LAMPS),
-                roles.ink.intensity(RPM_UNDER_LAMPS),
+                roles.ink.intensity(READOUT_UNDER_SHIFT),
+                roles.ink.intensity(RPM_UNDER_SHIFT),
             )
         } else {
             (roles.ink, roles.ink)
@@ -1388,43 +1370,8 @@ fn at_luminance(c: Color, target: f32) -> Color {
     c.intensity((target / l).min(1.0 / top))
 }
 
-/// A lit lamp's light, light `c`, from its centre out: the emission core, the mid lens, the dome's
-/// edge and the spill's transparent end (RL3). A build-up lamp is held under the shift lamps'
-/// light: a green light has three times a red one's luminance, so unheld the last green outshines
-/// the shift at a glance (RL11); the shift (`shift`) keeps its saturated colour and the higher lift.
-fn lamp_stops(c: Color, ink: Color, shift: bool, build_cap: f32) -> [Color; 4] {
-    let luma = if shift { LAMP_SHIFT_LUMA } else { LAMP_MIN_LUMA };
-    let c = if shift { c } else { hold_under(c, build_cap) };
-    [
-        lift(c.lerp(ink, 0.35), ink, luma),
-        // The body keeps the LED's saturated colour; only the small core runs hot towards white
-        // (v16d panel, D10: a lifted body read pink-white and mint).
-        c,
-        c.intensity(0.7),
-        c.fade(0.0),
-    ]
-}
-
-/// The most luminance a build-up lamp's saturated body may have: `LAMP_BUILD_LUMA`, and never
-/// more than the shift colour's own, so the shift lamps stay the brightest (RL11) while both keep
-/// their hue.
-fn build_cap(pal: &Palette) -> f32 {
-    // Just under, so float rounding never lifts a build-up lamp over the shift.
-    LAMP_BUILD_LUMA.min(pal.shift.luminance() * 0.98)
-}
-
-/// `c` dimmed (its hue kept) so its luminance is at most `top`.
-fn hold_under(c: Color, top: f32) -> Color {
-    let l = c.luminance();
-    if l > top && l > 1e-6 {
-        c.intensity(top / l)
-    } else {
-        c
-    }
-}
-
 /// `c` lifted towards `ink` until its (straight) luminance reaches `floor`, unchanged when it is
-/// already there, keeping its coverage (the house breath fades the lamp by coverage).
+/// already there, keeping its coverage.
 fn lift(c: Color, ink: Color, floor: f32) -> Color {
     let (l, top) = (c.luminance(), ink.luminance());
     if c.a <= 1e-6 || l >= floor || top <= l {
@@ -1470,28 +1417,6 @@ fn numeral_on_neck(at: Vec2, cells: u8, cap: f32) -> bool {
     [-1.0_f32, 1.0]
         .into_iter()
         .any(|sx| !hardware::side_rect(hardware::NECK, sx).intersect(&numeral).is_empty())
-}
-
-/// The clear gap (px) between a scale numeral's glyph box, centred at `at` (local to the dish), and
-/// the nearest crown lamp's body.
-fn numeral_lamp_gap(at: Vec2, cells: u8, cap: f32) -> f32 {
-    let half = vec2(cap * 0.35 * f32::from(cells), cap * 0.5);
-    (0..hardware::LAMPS)
-        .map(|i| {
-            let d = hardware::lamp_centre(i) - at;
-            let out = vec2((d.x.abs() - half.x).max(0.0), (d.y.abs() - half.y).max(0.0));
-            out.length() - hardware::LAMP_R
-        })
-        .fold(f32::INFINITY, f32::min)
-}
-
-/// The radius a scale numeral at azimuth `a` is drawn at: the scale's own, or moved in (by whole
-/// pixels, at most `LAMP_PULL`) until it keeps `LAMP_CLEAR` from the lamps; `None` when no
-/// radius in that range does, so the numeral is left out.
-fn numeral_radius(a: f32, scale_r: f32, cells: u8, cap: f32) -> Option<f32> {
-    (0..=LAMP_PULL as u8)
-        .map(|pull| scale_r - f32::from(pull))
-        .find(|&r| numeral_lamp_gap(Vec2::polar(Vec2::ZERO, r, a), cells, cap) >= LAMP_CLEAR)
 }
 
 /// The angular half-gap (radians) a neck leaves in a scale mark at radius `r`.

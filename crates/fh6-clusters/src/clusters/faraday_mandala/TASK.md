@@ -2,6 +2,17 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Round 11 (board r11, plate v22, code v22), started 2026-12-16 08:20 UTC on Orchestrator · Abstract's ROUND 11 GO
+
+The order: Lead · Design's lamp-row ruling A (`D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md`): the lamps go; the shift colour on the dish's own ring, white-hot at the cut; the limiter is the metal's cut (the flat mirror, as built); any strobe is a rim segment of at most 42 px at the limiter end, white-hot on, dark off, no saturated red. Then a limiter hold of at least 21 frames (the held sequence, frames 45 to 71), the checklist re-walk and READY FOR GATE with every number pointing at its log. TJX's own words so far: "Isn't the Rev counter the animation ?"; no other answer from TJX in this chat.
+
+1. Board r11 (`516d8991-3899-8088-8009-1aba0f0597de`, export `D:\FH6\dashes\faraday_mandala\boards\r11_board.png`): rest, build-up, shift, limiter on and off. P1 posted, R0 row to Orchestrator · Abstract 08:05. Done: yes.
+2. Plate v22 (`945a3550`): the crown, lenses and bezels removed from the recipe; static p95 0.040 / 0.048 / 0.046, max 0.342. P4 posted; Asset check row 08:32. Done: yes (Asset check verdict pending).
+3. Code v22: the lamps, the fallback's crown and their tests removed; `band_light` (build-up held under the shift colour's light, shift at the full shift colour, limiter white-hot), `draw_strobe` (the band's last 9 degrees at the limiter end, white, no glow), new tests for the strobe's size and colour and for RL11. Done: no (building).
+4. Render and measure (glance on the states and held frames, flash on held frames 45 to 71, motion, static, stretch, cvd), P6 post. Done: no.
+5. Goldens on WSL lavapipe twice, workspace gate, dash_gates, live bench. Done: no.
+6. Checklist re-walk in HANDOVER, the f58ac408 checker items answered, READY FOR GATE. Done: no.
+
 ## Round 10 (plate v19, code v20), started 2026-12-15 17:40 UTC after REVIEW PANEL NOT READY on `f58ac408`
 
 The Project Lead's order (12-15 18:10): plates only overnight, no panel or gate until TJX is back; a new ETA once the plates pass Tools · Asset check. Board: Penpot page `07 · FaradayMandala`, round-10 notes.
