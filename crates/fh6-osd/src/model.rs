@@ -1018,7 +1018,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 Ok(())
             }
             RowId::FactorySwatches => out.write_str("Auto"),
-            RowId::FaceButtons => out.write_str("Never used here"),
+            RowId::FaceButtons => out.write_str("Never used by the overlay"),
             _ => Ok(()),
         },
     };

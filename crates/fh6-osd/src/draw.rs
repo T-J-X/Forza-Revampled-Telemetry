@@ -399,6 +399,12 @@ impl Ink {
     fn label(&self) -> Color {
         self.pal.roles.ink.with_alpha(LABEL_INK)
     }
+    /// A tag over a card (a neighbour's category): 82% ink in SemiBold, a step under the names
+    /// and still over 4.5:1 at the blur gate on a short word ("Sci-Fi"; the muted ink measured
+    /// 4.0:1 there).
+    fn tag(&self) -> Color {
+        self.pal.roles.ink.with_alpha(TAG_INK)
+    }
     fn style(&self, font: FontId, cap: f32, paint: Color, align: Align) -> TextStyle {
         TextStyle::new(font, cap).paint(paint).align(align, VAlign::CapMiddle)
     }
@@ -414,9 +420,10 @@ impl Ink {
     }
 }
 
-/// The quiet ink's share of full ink, and the label ink's.
+/// The quiet ink's share of full ink, the label ink's and the tag ink's.
 const QUIET_INK: f32 = 0.21;
 const LABEL_INK: f32 = 0.95;
+const TAG_INK: f32 = 0.82;
 /// A dark mark on a lit accent (a switch's knob, the focused key's letter, a thumb's ring): the
 /// palette's OLED black.
 fn on_accent(ink: &Ink) -> Color {
@@ -1548,13 +1555,14 @@ const SIDE_LOOK: CardLook = CardLook {
 };
 /// How far a side card's centre sits from the column's middle.
 const SIDE_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP + SIDE_W * 0.5;
-/// A neighbour from another category: its category's name over its card (cap middle), and a
+/// A neighbour from another category: its category's name over its card (cap middle) in SemiBold
+/// and tag ink, a tag rather than a third line of the dash's name (the cold read of 2026-12-16), and a
 /// divider between it and the centre card, halfway across the gap, from `DIVIDER_TOP` to
-/// `DIVIDER_BOTTOM`, `DIVIDER_W` wide.
+/// `DIVIDER_BOTTOM` (the centre card's bottom, clear of a long centre name), `DIVIDER_W` wide.
 const CROSSING_LABEL_Y: f32 = 196.0;
 const DIVIDER_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP * 0.5;
 const DIVIDER_TOP: f32 = 171.0;
-const DIVIDER_BOTTOM: f32 = 508.0;
+const DIVIDER_BOTTOM: f32 = CENTRE_Y + CENTRE_H * 0.5;
 const DIVIDER_W: f32 = 2.0;
 /// A side card's name: cap (the ten-foot floor; it never shrinks), the first line's cap middle,
 /// the second line's spacing, and the widest one line may be (the card plus 12 px each side).
@@ -1623,6 +1631,7 @@ fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, l
     let mid = (CX0 + CX1) * 0.5;
     let side_y = top + CENTRE_Y - SIDE_RISE;
     let side_style = ink.style(ink.text, SIDE_NAME_CAP, ink.ink(), Align::Center);
+    let tag_style = ink.style(ink.strong, SIDE_NAME_CAP, ink.tag(), Align::Center);
     for (cell, step) in [(&inp.thumbs[0], -1), (&inp.thumbs[2], 1)] {
         let side = model::theme_step(theme, step);
         if side == theme {
@@ -1642,7 +1651,7 @@ fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, l
         let side_category = model::theme_category(side);
         if side_category != category {
             if let Some(c) = side_category {
-                p.text(vec2(x, top + CROSSING_LABEL_Y), c.label(), &side_style);
+                p.text(vec2(x, top + CROSSING_LABEL_Y), c.label(), &tag_style);
             }
             let dx = mid + dir * DIVIDER_DX;
             p.fill(
@@ -1852,13 +1861,15 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
 }
 
 /// A button the hint bar names, drawn from kit shapes (no glyph art): the D-pad as an open
-/// cross, a shoulder button as a keycap pill with its letters, and the View and Menu glyphs.
+/// cross, a shoulder button as a keycap pill with its letters, the View and Menu glyphs, and a
+/// slash between two buttons that each do it ("View / Menu").
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Glyph {
     Dpad,
     Key(&'static str),
     View,
     Menu,
+    Or,
 }
 
 /// One hint: the buttons it names (none for a plain instruction), then what they do.
@@ -1870,7 +1881,7 @@ fn hints(mode: Mode) -> &'static [Hint] {
         Mode::Browse => &[
             (&[Glyph::Dpad], "Move \u{b7} adjust"),
             (&[Glyph::Key("LB"), Glyph::Key("RB")], "Tabs"),
-            (&[Glyph::View, Glyph::Menu], "Close"),
+            (&[Glyph::View, Glyph::Or, Glyph::Menu], "Close"),
         ],
         Mode::Keyboard => &[
             (&[Glyph::Key("RB")], "Type"),
@@ -1898,6 +1909,8 @@ const VIEW_R: f32 = 4.0;
 const MENU_W: f32 = 36.0;
 const MENU_PITCH: f32 = 12.0;
 const MENU_LINE: f32 = 4.0;
+/// The slash between two buttons: its run across (it rises the hint cap).
+const OR_W: f32 = 14.0;
 /// Every outlined glyph's line.
 const GLYPH_LINE: f32 = 3.0;
 /// Spaces: between two keycaps, between two other glyphs, from a glyph to its word (the D-pad,
@@ -1917,6 +1930,7 @@ impl Glyph {
             Glyph::Key(letters) => fonts.measure(letters, key).width + 2.0 * KEYCAP_PAD,
             Glyph::View => VIEW_SQUARE.x + VIEW_OFFSET.x,
             Glyph::Menu => MENU_W,
+            Glyph::Or => OR_W,
         }
     }
 
@@ -1927,7 +1941,7 @@ impl Glyph {
             (_, Some(_)) => GLYPH_GAP,
             (Glyph::Dpad, None) => DPAD_TO_WORD,
             (Glyph::Key(_), None) => KEYCAP_TO_WORD,
-            (Glyph::View | Glyph::Menu, None) => ICON_TO_WORD,
+            (Glyph::View | Glyph::Menu | Glyph::Or, None) => ICON_TO_WORD,
         }
     }
 }
@@ -2041,6 +2055,18 @@ fn glyph(p: &mut Painter<'_>, g: Glyph, x: f32, cy: f32, paint: Color, key: &Tex
                 let r = Rect::from_xywh(x + o.x, y0 + o.y, VIEW_SQUARE.x, VIEW_SQUARE.y);
                 p.stroke(&Shape::round_rect(r, VIEW_R), paint, Stroke::inner(GLYPH_LINE));
             }
+        }
+        Glyph::Or => {
+            p.fill(
+                &Shape::Line {
+                    a: vec2(x, cy + HINT_CAP * 0.5),
+                    b: vec2(x + OR_W, cy - HINT_CAP * 0.5),
+                    width_a: GLYPH_LINE,
+                    width_b: GLYPH_LINE,
+                    cap: Cap::Butt,
+                },
+                paint,
+            );
         }
         Glyph::Menu => {
             for k in [-1.0, 0.0, 1.0] {
@@ -2493,6 +2519,13 @@ mod tests {
         let key = TextStyle::new(strong, HINT_CAP);
         let lb = fonts.measure("LB", &key).width + 2.0 * KEYCAP_PAD;
         assert!((pieces[3].1 - pieces[2].1 - (lb + KEYCAP_GAP)).abs() < 1e-3);
+        // View or Menu closes: a slash between them says either (the cold read of 2026-12-16).
+        let glyphs: Vec<HintPiece> = pieces[5..8].iter().map(|(g, _)| *g).collect();
+        assert_eq!(
+            glyphs,
+            [Glyph::View, Glyph::Or, Glyph::Menu].map(HintPiece::Glyph).to_vec()
+        );
+        assert!((pieces[7].1 - pieces[6].1 - (OR_W + GLYPH_GAP)).abs() < 1e-3);
     }
 
     #[test]
@@ -2644,6 +2677,8 @@ mod tests {
             assert!(SIDE_BOTTOM + 16.0 <= SIDE_NAME_Y - SIDE_NAME_CAP * 0.5);
             assert!(SECOND_LINE_LOW < CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
             assert!(CENTRE_Y + CENTRE_H * 0.5 + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            // A divider ends 16 px or more above the centre name's caps.
+            assert!(DIVIDER_BOTTOM + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
             // The ten-foot floor holds for every name.
             assert!(SIDE_NAME_CAP >= 34.0 && CENTRE_NAME_MIN_CAP >= 34.0);
         }
