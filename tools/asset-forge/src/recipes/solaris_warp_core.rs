@@ -53,17 +53,24 @@ const GAIN: f32 = 1.0;
 const KNEE: f32 = 0.12;
 /// Linear luminance the knee rolls off towards and never reaches (under the gate's 0.35).
 const CEIL: f32 = 0.32;
-/// The plasma striation plate (KPR9: raw material words only).
+/// The plasma striation plate (KPR9: raw material words only). SDXL restyles a computed axial
+/// layout ([`striation_source`]): a free txt2img drew tangled fibres in every direction (v1,
+/// rejected in the thread's own pre-check, 2026-12-16).
 const STRIATION: Recipe = Recipe {
     name: "solaris_plasma_striation",
-    prompt: "long exposure photograph of a glowing ionised gas discharge, thousands of fine parallel \
-             luminous filaments and wispy streamers running straight from top to bottom, soft \
-             irregular striations, uneven density, monochrome, pure black background, macro, \
-             seamless tileable texture",
-    negative: "gauge, dial, instrument, glass tube, electrodes, lightning bolt, sparks, branches, \
-               spiral, horizontal lines, diagonal lines, grid, colour, rainbow, stars, bokeh, person",
+    prompt: "long exposure photograph of a glowing ionised gas column, soft vertical streaks of light, \
+             smooth luminous gas with faint parallel striations running top to bottom, uneven density, \
+             gentle glow, monochrome, pure black background, macro, seamless tileable texture",
+    negative: "gauge, dial, instrument, glass tube, electrodes, lightning bolt, sparks, branches, hair, \
+               fur, cobweb, spider web, fibres, threads, tangled, feathers, spiral, horizontal lines, \
+               diagonal lines, grid, colour, rainbow, stars, bokeh, person",
     seed: 46_024,
 };
+/// Denoise of the restyle over the computed layout: enough for SDXL's glow and grain, little
+/// enough that the streaks stay axial.
+const STRIATION_DENOISE: f32 = 0.45;
+/// Streaks in the computed layout.
+const STRIATION_STREAKS: usize = 90;
 /// One standard deviation of the neutral striation luma about mid grey.
 const STRIATION_SPREAD: f32 = 0.16;
 /// Wrapping window (texels of the 4096 px master) that evens the striations' mean and contrast.
@@ -282,10 +289,79 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
+/// A repeatable stream of values in [0, 1) (splitmix64).
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        (z >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.next()
+    }
+}
+
+/// The computed layout SDXL restyles: [`STRIATION_STREAKS`] soft streaks along y, each a gaussian
+/// ridge across x whose centre wanders a few px and whose strength rises and falls along y, over a
+/// wide haze of the same streaks. Every term is periodic in 1024 px both ways, so it tiles.
+fn striation_source() -> Img {
+    const N: usize = 1024;
+    let n = N as f32;
+    let mut rng = Rng(STRIATION.seed);
+    let mut acc = vec![0.0_f32; N * N];
+    for _ in 0..STRIATION_STREAKS {
+        let x0 = rng.range(0.0, n);
+        let sigma = rng.range(0.8_f32.ln(), 7.0_f32.ln()).exp();
+        let amp = rng.next().powi(2).max(0.01);
+        let (k1, k2) = ((1.0 + rng.range(0.0, 3.0).floor()), (2.0 + rng.range(0.0, 4.0).floor()));
+        let (a1, a2) = (rng.range(1.0, 6.0), rng.range(0.3, 2.0));
+        let (p1, p2) = (rng.range(0.0, TAU), rng.range(0.0, TAU));
+        let m = 1.0 + rng.range(0.0, 4.0).floor();
+        let (ps, pw) = (rng.range(0.0, TAU), rng.range(1.0, 4.0));
+        let reach = (sigma * 4.0).ceil() as i64;
+        for y in 0..N {
+            let fy = y as f32 / n;
+            let xc = x0 + a1 * (TAU * k1 * fy + p1).sin() + a2 * (TAU * k2 * fy + p2).sin();
+            let strength = amp * (0.25 + 0.75 * (0.5 + 0.5 * (TAU * m * fy + ps).sin()).powf(pw));
+            let c = xc.round() as i64;
+            for dx in -reach..=reach {
+                let xi = (c + dx).rem_euclid(N as i64) as usize;
+                let d = (c + dx) as f32 - xc;
+                acc[y * N + xi] += strength * (-0.5 * (d / sigma).powi(2)).exp();
+            }
+        }
+    }
+    let streaks = Img {
+        w: N,
+        h: N,
+        c: 1,
+        data: acc,
+    };
+    let haze = crate::procedural::blur(&streaks, 20.0, true);
+    Img::from_fn(N, N, 3, |x, y| {
+        let v = 1.0 - (-(streaks.get(x, y, 0) * 0.8 + haze.get(x, y, 0) * 1.2)).exp();
+        let e = img::srgb_encode(v.clamp(0.0, 1.0));
+        [e, e, e, 1.0]
+    })
+}
+
 /// Generates the plasma striation tile (ComfyUI, cached by its graph), its neutral luma master
 /// and the runtime copy, and adds the ledger row.
 fn striation(ctx: &Ctx, scratch: &std::path::Path, out_dir: &std::path::Path, md: &mut String) -> Result<()> {
-    let tile = texture::make_texture(&ctx.paths, &STRIATION, 4096, &scratch.join("comfyui"))?;
+    let tile = texture::restyle_texture(
+        &ctx.paths,
+        &striation_source(),
+        &STRIATION,
+        STRIATION_DENOISE,
+        4096,
+        &scratch.join("comfyui"),
+    )?;
     let neutral = img::neutral_luma(&img::load(&tile)?, STRIATION_WINDOW, STRIATION_SPREAD).to_channels(1);
     if let Ok(d) = crate::lane::masters_dir(MASTERS_SUB) {
         let d = d.join("comfyui");
@@ -300,7 +376,7 @@ fn striation(ctx: &Ctx, scratch: &std::path::Path, out_dir: &std::path::Path, md
     let bytes = img::save_png(&small, &out_dir.join(name), false, false)?;
     let _ = writeln!(
         md,
-        "| `{name}` | {STRIATION_RUNTIME}x{STRIATION_RUNTIME} | {bytes} | comfyui:sdxl (seed {}, seam pass, 4x-UltraSharp, neutral luma window {STRIATION_WINDOW} spread {STRIATION_SPREAD}; master 4096 px) | CreativeML Open RAIL++-M output (SDXL); upscaler 4x-UltraSharp, non-commercial (kept, TJX 2026-12-09); MIT (asset-forge) | the plasma filament's striation dressing, scrolled by distance |",
+        "| `{name}` | {STRIATION_RUNTIME}x{STRIATION_RUNTIME} | {bytes} | comfyui:sdxl restyle at denoise {STRIATION_DENOISE} of a computed axial layout ({STRIATION_STREAKS} streaks; seed {}), seam pass, 4x-UltraSharp, neutral luma window {STRIATION_WINDOW} spread {STRIATION_SPREAD}; master 4096 px) | CreativeML Open RAIL++-M output (SDXL); upscaler 4x-UltraSharp, non-commercial (kept, TJX 2026-12-09); MIT (asset-forge) | the plasma filament's striation dressing, scrolled by distance |",
         STRIATION.seed,
     );
     println!("  wrote {DIR}/{name}");
@@ -337,6 +413,24 @@ mod tests {
         assert_eq!(half.faces.len() - quads(&half), 2);
         let full = ring_arc(0.0, TAU, 0.0);
         assert_eq!(full.faces.len(), quads(&full));
+    }
+
+    #[test]
+    fn the_striation_source_runs_along_y_and_tiles() {
+        let src = striation_source();
+        let at = |x: usize, y: usize| src.get(x % src.w, y % src.h, 0);
+        let (mut along, mut across, mut wrap_x, mut wrap_y) = (0.0, 0.0, 0.0, 0.0);
+        for i in 0..src.w {
+            along += (at(i, 10) - at(i, 11)).abs();
+            across += (at(10, i) - at(11, i)).abs();
+            wrap_x += (at(src.w - 1, i) - at(0, i)).abs();
+            wrap_y += (at(i, src.h - 1) - at(i, 0)).abs();
+        }
+        assert!(across > along * 4.0, "streaks run along y: {along} vs {across}");
+        assert!(
+            wrap_x < across * 1.5 && wrap_y < across * 1.5,
+            "{wrap_x} {wrap_y} {across}"
+        );
     }
 
     #[test]

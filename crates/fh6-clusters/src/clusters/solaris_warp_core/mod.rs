@@ -1,45 +1,1241 @@
-//! Solaris Warp Core (`ClusterTheme::SolarisWarpCore`), catalog row 24.
-//! Sci-Fi category, Sci-Fi family, cockpit.
+//! Solaris Warp Core (`ClusterTheme::SolarisWarpCore`), catalog row 24: Sci-Fi category, Sci-Fi
+//! family, cockpit (the hood view draws the same layout at [`HOOD_SCALE`]).
 //!
-//! **Scaffold.** Draws the shared Phase 7 under-construction frame (`common::scaffold`) until the
-//! dash thread replaces this module with the dash described in `spec.md`
-//! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
-use crate::common::scaffold::Scaffold;
-use fh6_core::ClusterTheme;
-use fh6_kit::cluster::Setup;
-use fh6_kit::{Cluster, FrameInput, Layout, Painter};
+//! Two magnetic-mirror plasma columns stand either side of the gear: each column is ten
+//! brushed-titanium coils (the central eight hoops and a heavier end winding at each cap) with a
+//! teal plasma filament held between them. The revs raise the filament from the bottom coil
+//! towards the top; boost pinches it (thinner, brighter); lateral G leans it; at the shift point an
+//! arc bridges the two columns over the gear and the twelve-pod strip above them turns to the
+//! shift colour; on the limiter only the strip strobes. Penpot board round 4
+//! (`D:\FH6\dashes\solaris_warp_core\boards\r4_*.png`, `README.md`), geometry from `RESEARCH.md`
+//! 11.5, physics from section 4 ([`model`]).
+//!
+//! The coils are the Blender sprites (`assets/clusters/solaris_warp_core/{hoop_back,hoop_front,
+//! end_winding}_{0,1,2}.png`, recipe `tools/asset-forge/src/recipes/solaris_warp_core.rs`): each
+//! hoop is a back half drawn behind the plasma and a front half over it, one render per key-light
+//! azimuth (−135°, −160°, −110°) crossfaded by the virtual light (lateral G swings it 25°). Without
+//! the files the coils are procedural ellipses. The dash has no housing: it floats on black.
+//!
+//! Glance ranks:
+//! 1. The gear (Saira Condensed 800, cap 220) between the columns, and the shift cue: the strip
+//!    of twelve pods filling outside-in in the rev stages and the arc bridge between the columns'
+//!    tops at the shift point (both steady, released 100 rpm under it; only the strip strobes on
+//!    the limiter, `ShiftLights::update_split`).
+//! 2. Speed (Saira Condensed 700, cap 96) under the gear, its unit under it.
+//! 3. The plasma: height = (rpm − idle) ÷ (shift − idle) of the column on the ribbon spring; width
+//!    from the pinch law a = 40 × (1 + 0.48968 b⁺)^(−3/2) px; core level ∝ a^(−8/3) tone-mapped
+//!    under 70%; brightness along the column × the mirror's local trapped fraction; it leans up to
+//!    18 px with the felt lateral force. Its striations advance only with distance travelled and
+//!    boost, never with the clock: a parked car revving in neutral stays still.
+//! 4. The tyre thermal cells under each column (front over rear; one to four bars in the step
+//!    colour), torque (left) and power (right) under them.
+//! 5. The car's logo zone on the left flank and the MODEL readout (the Bennett temperature ratio
+//!    T ÷ T₀ = (I ÷ I₀)², "PINCH MODEL") on the right flank.
+//!
+//! Motion: an upshift runs a 60% rim flash down the coils, top to bottom, inside 50 ms (none with
+//! reduced flash); when the race starts (the race flag rises) the coils energise in pairs from the
+//! base in five 100 ms steps and the plasma follows.
+//!
+//! Telemetry: rpm, idle, the shift point and the limiter (`Signals`), gear, speed, lateral G,
+//! boost, distance travelled, power, torque (unit unstated on the FH6 page; Forza Motorsport sends
+//! N·m; zero or missing falls back to P × 60 ÷ (2π rpm), hidden under 300 rpm) and the four tyre
+//! temperatures (read as °F, as Forza titles send them, and stepped in °C).
+//!
+//! Zone table (local 4K px around the cockpit anchor (1920, 1835); the envelope is
+//! x −720..720, y −320..240):
+//!
+//! | Zone | Element | Geometry |
+//! |---|---|---|
+//! | Z1 | strip | 12 pods 48 × 36 at y −318..−282, x −350..350, pitch 58.333 |
+//! | Z3 | columns | centres x ±305, hoops 110 wide on y −256 + 42.222 k (k 0..9), end windings at k 0 and 9 |
+//! | Z1 | arc bridge | circle through (−260, −244), (0, −268), (260, −244); 6 px core |
+//! | Z1 | gear | cap middle (0, −80), cap 220 |
+//! | Z2 | speed | cap middle (0, 104), cap 96; unit cap top 176, cap 22 |
+//! | Z4 | thermal cells | x ∓350..∓260; front y 148..164, rear 168..184; four bars each |
+//! | Z4 | torque, power | centred x ∓305, cap top 196, cap 20 |
+//! | Z5 | logo zone | 220 × 44 centred (−535, −66) |
+//! | Z5 | MODEL | left edge x 440; value cap middle −84, label cap top −60 |
+pub mod model;
 
-/// Solaris Warp Core (scaffold).
+use crate::common::bezel::over_clear;
+use crate::common::gball::felt_force;
+use crate::common::hero_gear::HeroGear;
+use crate::common::label::{logo_zone, LogoVariant};
+use crate::common::tyre_slip::TyreStep;
+use crate::common::{ShiftLights, VirtualLight};
+use fh6_kit::cluster::Setup;
+use fh6_kit::{
+    deg, vec2, Align, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
+    ImagePaint, Layout, Logo, Painter, Palette, PowerUnit, Rect, Shape, Signals, Smoothed, Spring, Stroke, TextStyle,
+    Tokens, VAlign, Vec2, View,
+};
+use model::MirrorField;
+
+/// Pods in the strip.
+const PODS: u32 = 12;
+/// Scale of the layout in the hood view (the strip's top and the torque line fit the hood
+/// envelope's y −220..180).
+const HOOD_SCALE: f32 = 0.68;
+/// The sprites' key-light azimuths (degrees), in file order k0, k1, k2 (`hero::rig::SWING`).
+const BAKED_LIGHTS: [f32; 3] = [-135.0, -160.0, -110.0];
+/// A gap in `dt` longer than this (s) means the stream paused (the host caps `dt` at 0.1 s).
+const RESUME_DT: f32 = 0.09;
+/// Plasma segments along the filament (each side of its outline has one more point).
+const SEG: usize = 24;
+/// Points in one filament outline.
+const PTS: usize = 2 * (SEG + 1);
+/// The filament's layers: half-width share and level share (sheath, body, core).
+const LAYERS: [(f32, f32); 3] = [(1.0, 0.30), (0.55, 0.70), (0.18, 1.0)];
+/// The filament's lowest height (px): a glow just above the bottom winding at idle.
+const MIN_PLASMA_H: f32 = 30.0;
+/// The share of the filament's top over which it tapers to its tip.
+const TIP: f32 = 0.22;
+/// The trapped fraction's floor in the brightness (so the filament never vanishes above the
+/// end windings, which cover the throats).
+const TRAPPED_FLOOR: f32 = 0.30;
+/// The farthest the filament's top leans (px) and the felt G that takes it there.
+const PUSH_PX: f32 = 18.0;
+/// See [`PUSH_PX`].
+const PUSH_FULL_G: f32 = 1.5;
+/// Striation knots per filament, their height (px) and level over the core.
+const KNOTS: usize = 3;
+/// See [`KNOTS`].
+const KNOT_H: f32 = 10.0;
+/// See [`KNOTS`].
+const KNOT_LEVEL: f32 = 0.25;
+/// The plasma's glow (sigma, intensity).
+const PLASMA_GLOW: (f32, f32) = (14.0, 0.55);
+/// The arc bridge's core width and glow.
+const ARC_W: f32 = 6.0;
+/// See [`ARC_W`].
+const ARC_GLOW: (f32, f32) = (10.0, 0.7);
+/// A lit pod's glow.
+const POD_GLOW: (f32, f32) = (9.0, 0.5);
+/// An unlit pod's tinted fill and rim (screen level over clear pixels).
+const POD_UNLIT: f32 = 0.07;
+/// See [`POD_UNLIT`].
+const POD_UNLIT_RIM: f32 = 0.20;
+/// Labels and units: the static print level (≈ 0.19 relative luminance, under the OLED cap).
+const PRINT: f32 = 0.48;
+/// The procedural coils' level (no sprites).
+const COIL_LEVEL: f32 = 0.40;
+/// Coils not yet energised during the boot.
+const UNPOWERED: f32 = 0.35;
+/// Boot: steps (pairs of coils from the base) and each step's length (s).
+const BOOT_STEPS: usize = 5;
+/// See [`BOOT_STEPS`].
+const BOOT_STEP_S: f32 = 0.10;
+/// An energised coil's pulse (peak level, decay s) and how long it shows (s).
+const BOOT_PULSE: (f32, f32, f32) = (0.5, 0.06, 0.25);
+/// Upshift cascade: the time it takes to run down all ten coils (s) and the flash level.
+const CASCADE_S: f32 = 0.05;
+/// See [`CASCADE_S`].
+const CASCADE_LEVEL: f32 = 0.60;
+/// Thermal cells: bars per cell, the unlit bar level and the step crossfade (s; tokens
+/// `durations.crossfade` when it is set).
+const BARS: usize = 4;
+/// See [`BARS`].
+const BAR_UNLIT: f32 = 0.10;
+/// Tyre temperatures arrive in °F (Forza titles have sent °F; the FH6 page states no unit).
+const TYRE_TEMP_IN_F: bool = true;
+/// A thermal step changes only this far (°C) past its edge.
+const THERMAL_HYST_C: f32 = 2.0;
+/// Readout hysteresis (display units) and the power's smoothing (s).
+const READOUT_STEP: f32 = 5.0;
+/// See [`READOUT_STEP`].
+const POWER_TAU: f32 = 0.10;
+/// Torque falls back to power over angular speed above this rpm and hides below it.
+const TORQUE_MIN_RPM: f32 = 300.0;
+/// Watts per mechanical horsepower.
+const W_PER_HP: f32 = 745.7;
+
+/// Geometry (local 4K px around the cockpit anchor). See the zone table in the module docs.
+mod g {
+    use fh6_kit::{vec2, Rect, Vec2};
+
+    /// The strip: pod size, centre line, first centre and pitch.
+    pub const POD: Vec2 = vec2(48.0, 36.0);
+    /// See [`POD`].
+    pub const POD_Y: f32 = -300.0;
+    /// See [`POD`].
+    pub const POD_X0: f32 = -320.833;
+    /// See [`POD`].
+    pub const POD_PITCH: f32 = 58.333;
+    /// The pods' corner radius.
+    pub const POD_R: f32 = 7.0;
+    /// The columns' centre lines.
+    pub const COL_X: [f32; 2] = [-305.0, 305.0];
+    /// The top and bottom coil lines and the column's centre.
+    pub const COL_TOP: f32 = -256.0;
+    /// See [`COL_TOP`].
+    pub const COL_BOT: f32 = 124.0;
+    /// See [`COL_TOP`].
+    pub const COL_MID: f32 = -66.0;
+    /// Coils per column.
+    pub const COILS: usize = 10;
+    /// Sprite sizes: a hoop half and an end winding (the recipe's frames).
+    pub const HOOP_SPRITE: Vec2 = vec2(128.0, 32.0);
+    /// See [`HOOP_SPRITE`].
+    pub const END_SPRITE: Vec2 = vec2(128.0, 52.0);
+    /// The procedural coil: ellipse radii of the bar's centre line, bar width, end turns' pitch.
+    pub const COIL_RX: f32 = 49.0;
+    /// See [`COIL_RX`].
+    pub const COIL_RY: f32 = 5.1;
+    /// See [`COIL_RX`].
+    pub const COIL_BAR: f32 = 11.0;
+    /// See [`COIL_RX`].
+    pub const TURN_PITCH: f32 = 10.0;
+    /// The arc bridge: the circle through (−260, −244), (0, −268) and (260, −244).
+    pub const ARC_C: Vec2 = vec2(0.0, 1152.33);
+    /// See [`ARC_C`].
+    pub const ARC_R: f32 = 1420.33;
+    /// See [`ARC_C`].
+    pub const ARC_END: Vec2 = vec2(260.0, -244.0);
+    /// The gear (cap middle) and its cap.
+    pub const GEAR: Vec2 = vec2(0.0, -80.0);
+    /// See [`GEAR`].
+    pub const GEAR_CAP: f32 = 220.0;
+    /// The speed (cap middle) and its cap; the unit's cap top and cap.
+    pub const SPEED: Vec2 = vec2(0.0, 104.0);
+    /// See [`SPEED`].
+    pub const SPEED_CAP: f32 = 96.0;
+    /// See [`SPEED`].
+    pub const UNIT: Vec2 = vec2(0.0, 176.0);
+    /// See [`SPEED`].
+    pub const UNIT_CAP: f32 = 22.0;
+    /// Thermal cells: half the cell width round the column's centre, front and rear rows, bar gap.
+    pub const CELL_HALF_W: f32 = 45.0;
+    /// See [`CELL_HALF_W`].
+    pub const CELL_ROWS: [(f32, f32); 2] = [(148.0, 164.0), (168.0, 184.0)];
+    /// See [`CELL_HALF_W`].
+    pub const BAR_GAP: f32 = 4.0;
+    /// Torque and power: cap top and cap; the gap round the column's centre between value and unit.
+    pub const READOUT_TOP: f32 = 196.0;
+    /// See [`READOUT_TOP`].
+    pub const READOUT_CAP: f32 = 20.0;
+    /// See [`READOUT_TOP`].
+    pub const READOUT_GAP: f32 = 5.0;
+    /// The logo zone.
+    pub const LOGO: Rect = Rect {
+        min: vec2(-645.0, -88.0),
+        max: vec2(-425.0, -44.0),
+    };
+    /// The MODEL readout: left edge, the value's cap middle and cap, the label's cap top and cap.
+    pub const MODEL_X: f32 = 440.0;
+    /// See [`MODEL_X`].
+    pub const MODEL_VALUE_Y: f32 = -84.0;
+    /// See [`MODEL_X`].
+    pub const MODEL_VALUE_CAP: f32 = 24.0;
+    /// See [`MODEL_X`].
+    pub const MODEL_LABEL_Y: f32 = -60.0;
+    /// See [`MODEL_X`].
+    pub const MODEL_LABEL_CAP: f32 = 22.0;
+
+    /// The centre of strip pod `i`.
+    pub fn pod(i: usize) -> Vec2 {
+        vec2(POD_X0 + POD_PITCH * i as f32, POD_Y)
+    }
+
+    /// The line of coil `k` (0 the top end winding, 9 the bottom one).
+    pub fn coil_y(k: usize) -> f32 {
+        COL_TOP + (COL_BOT - COL_TOP) * k as f32 / (COILS - 1) as f32
+    }
+
+    /// True for the end windings.
+    pub fn is_end(k: usize) -> bool {
+        k == 0 || k == COILS - 1
+    }
+
+    /// The arc bridge's start angle and sweep (radians, clockwise from 3 o'clock).
+    pub fn arc_angles() -> (f32, f32) {
+        let right = (ARC_END.y - ARC_C.y).atan2(ARC_END.x - ARC_C.x);
+        let left = (ARC_END.y - ARC_C.y).atan2(-ARC_END.x - ARC_C.x);
+        (left, right - left)
+    }
+}
+
+/// Points of a half ellipse (procedural coil halves) and a full one (flashes, end turns).
+const HALF_PTS: usize = 17;
+/// See [`HALF_PTS`].
+const FULL_PTS: usize = 33;
+
+/// Faces resolved at build time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Faces {
+    gear: FontId,
+    digits: FontId,
+    label: FontId,
+    role_display: FontId,
+    wide: FontId,
+}
+
+/// The coil sprites, three light keys each, when all nine load.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Sprites {
+    back: [ImageId; 3],
+    front: [ImageId; 3],
+    end: [ImageId; 3],
+}
+
+/// One tyre's thermal cell: the latched step, the step it fades from and the fade.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Cell {
+    step: Option<TyreStep>,
+    from: Option<TyreStep>,
+    fade: f32,
+}
+
+impl Cell {
+    const OFF: Self = Self {
+        step: None,
+        from: None,
+        fade: 1.0,
+    };
+
+    /// Feeds a temperature (°C, or `None` when the game sends none).
+    fn update(&mut self, celsius: Option<f32>, crossfade: f32, dt: f32) {
+        let next = celsius.map(|c| latched(self.step, c));
+        if next != self.step {
+            self.from = self.step;
+            self.step = next;
+            self.fade = 0.0;
+        }
+        self.fade = (self.fade + dt.max(0.0) / crossfade.max(1e-3)).min(1.0);
+    }
+
+    fn animating(&self) -> bool {
+        self.fade < 1.0
+    }
+}
+
+/// The order of a thermal step, coolest first.
+fn rank(step: TyreStep) -> usize {
+    match step {
+        TyreStep::Cool => 0,
+        TyreStep::Optimal => 1,
+        TyreStep::Hot => 2,
+        TyreStep::Critical => 3,
+    }
+}
+
+/// The thermal step for `c` °C, changing from `current` only [`THERMAL_HYST_C`] past an edge.
+fn latched(current: Option<TyreStep>, c: f32) -> TyreStep {
+    let raw = TyreStep::from_celsius(c);
+    match current {
+        Some(cur) if rank(raw) > rank(cur) && rank(TyreStep::from_celsius(c - THERMAL_HYST_C)) <= rank(cur) => cur,
+        Some(cur) if rank(raw) < rank(cur) && rank(TyreStep::from_celsius(c + THERMAL_HYST_C)) >= rank(cur) => cur,
+        _ => raw,
+    }
+}
+
+/// A tyre temperature as sent, in °C, or `None` when the game sends none.
+fn tyre_celsius(raw: f32) -> Option<f32> {
+    if !raw.is_finite() || raw <= 0.0 {
+        return None;
+    }
+    Some(if TYRE_TEMP_IN_F {
+        (raw - 32.0) * (5.0 / 9.0)
+    } else {
+        raw
+    })
+}
+
+/// Torque (N·m) from the packet, else from power and rpm; `None` under [`TORQUE_MIN_RPM`].
+fn torque_nm(torque: f32, power_w: f32, rpm: f32) -> Option<f32> {
+    let rpm = if rpm.is_finite() { rpm } else { 0.0 };
+    if rpm < TORQUE_MIN_RPM {
+        return None;
+    }
+    if torque.is_finite() && torque > 0.0 {
+        return Some(torque);
+    }
+    let p = if power_w.is_finite() { power_w.max(0.0) } else { 0.0 };
+    Some(p * 60.0 / (std::f32::consts::TAU * rpm))
+}
+
+/// Writes "×" and `hundredths` as `d.dd` into `buf`; returns the length used.
+fn format_ratio(hundredths: i64, buf: &mut [u8; 8]) -> usize {
+    let v = hundredths.clamp(0, 999);
+    let digits = [(v / 100) as u8, ((v / 10) % 10) as u8, (v % 10) as u8];
+    let times = "×".as_bytes();
+    buf[..times.len()].copy_from_slice(times);
+    let mut n = times.len();
+    buf[n] = b'0' + digits[0];
+    buf[n + 1] = b'.';
+    buf[n + 2] = b'0' + digits[1];
+    buf[n + 3] = b'0' + digits[2];
+    n += 4;
+    n
+}
+
+/// The Solaris Warp Core cluster.
 #[derive(Debug, Clone)]
 pub struct SolarisWarpCore {
-    scaffold: Scaffold,
+    faces: Faces,
+    own_faces: Faces,
+    sig: Signals,
+    palette: Palette,
+    view: View,
+    light: VirtualLight,
+    light_moving: bool,
+    shift: ShiftLights,
+    hysteresis_rpm: f32,
+    gear: HeroGear,
+    speed: i64,
+    field: MirrorField,
+    /// The filament's height (px), radius (px) and lean (px) on their springs.
+    height: Spring,
+    radius: Spring,
+    push: Spring,
+    targets: [f32; 3],
+    /// The striations' phase (0..1), the last distance seen, and whether it moved last update.
+    phase: f32,
+    last_distance: f32,
+    phase_moved: bool,
+    /// The filament outlines per column and layer (computed in `update`, drawn in `draw`).
+    outline: [[[Vec2; PTS]; 3]; 2],
+    /// The filament's tip per column (its axis point at the top) and its base.
+    tip: [Vec2; 2],
+    /// The filament's height actually drawn (boot included).
+    shown_h: f32,
+    /// Procedural coil shapes (unit ellipses at the origin).
+    half_back: [Vec2; HALF_PTS],
+    half_front: [Vec2; HALF_PTS],
+    full: [Vec2; FULL_PTS],
+    sprites: Option<Sprites>,
+    /// Boot clock (s since the race flag rose), or `None` when no boot runs.
+    boot: Option<f32>,
+    /// The upshift cascade's window this frame: (previous, now) seconds since the gear change.
+    cascade: Option<(f32, f32)>,
+    reduced_flash: bool,
+    cells: [Cell; 4],
+    crossfade: f32,
+    power_w: Smoothed<f32>,
+    power_settling: bool,
+    power_shown: Hysteresis,
+    power_value: i64,
+    torque_shown: Hysteresis,
+    torque_value: Option<i64>,
+    model_shown: Hysteresis,
+    model_text: [u8; 8],
+    model_len: usize,
+    logo: Logo,
+    tracking: f32,
+    fresh: bool,
 }
 
 impl SolarisWarpCore {
-    /// Builds the cluster (loads nothing yet).
+    /// Builds the cluster: faces, the mirror field and the optional Blender coil sprites.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        Self {
-            scaffold: Scaffold::new(setup, ClusterTheme::SolarisWarpCore),
+        let t: &Tokens = setup.tokens;
+        let display = setup.fonts.role(FontRole::Display);
+        let text = setup.fonts.role(FontRole::Text);
+        let faces = Faces {
+            gear: setup.fonts.find("Saira Condensed", 800, false).unwrap_or(display),
+            digits: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
+            label: setup.fonts.find("Saira", 600, false).unwrap_or(text),
+            role_display: display,
+            wide: setup.fonts.role(FontRole::Wide),
+        };
+        let mut load = |rel: &str| {
+            setup.assets.and_then(|a| {
+                let path = a.join(rel);
+                path.is_file()
+                    .then(
+                        || match setup.images.load_file(setup.device, setup.queue, &path, None) {
+                            Ok(id) => Some(id),
+                            Err(e) => {
+                                tracing::warn!("SolarisWarpCore: {} not loaded: {e}", path.display());
+                                None
+                            }
+                        },
+                    )
+                    .flatten()
+            })
+        };
+        let mut keys = |stem: &str| match (
+            load(&format!("clusters/solaris_warp_core/{stem}_0.png")),
+            load(&format!("clusters/solaris_warp_core/{stem}_1.png")),
+            load(&format!("clusters/solaris_warp_core/{stem}_2.png")),
+        ) {
+            (Some(a), Some(b), Some(c)) => Some([a, b, c]),
+            _ => None,
+        };
+        let sprites = match (keys("hoop_back"), keys("hoop_front"), keys("end_winding")) {
+            (Some(back), Some(front), Some(end)) => Some(Sprites { back, front, end }),
+            _ => None,
+        };
+        let ellipse = |a0: f32, a1: f32, i: usize, n: usize| {
+            let a = a0 + (a1 - a0) * i as f32 / (n - 1) as f32;
+            vec2(g::COIL_RX * a.cos(), g::COIL_RY * a.sin())
+        };
+        let pi = std::f32::consts::PI;
+        let mut half_back = [Vec2::ZERO; HALF_PTS];
+        let mut half_front = [Vec2::ZERO; HALF_PTS];
+        let mut full = [Vec2::ZERO; FULL_PTS];
+        for (i, q) in half_back.iter_mut().enumerate() {
+            *q = ellipse(pi, 2.0 * pi, i, HALF_PTS);
         }
+        for (i, q) in half_front.iter_mut().enumerate() {
+            *q = ellipse(0.0, pi, i, HALF_PTS);
+        }
+        for (i, q) in full.iter_mut().enumerate() {
+            *q = ellipse(0.0, 2.0 * pi, i, FULL_PTS);
+        }
+        let crossfade = if t.durations.crossfade > 0.0 {
+            t.durations.crossfade
+        } else {
+            0.15
+        };
+        let mut dash = Self {
+            faces,
+            own_faces: faces,
+            sig: Signals::default(),
+            palette: Palette::family(t, "sciFi"),
+            view: View::Cockpit,
+            light: VirtualLight::new(t),
+            light_moving: false,
+            shift: ShiftLights::new(PODS),
+            hysteresis_rpm: t.rev_stages.hysteresis_rpm,
+            gear: HeroGear::new(t),
+            speed: 0,
+            field: MirrorField::new(),
+            height: Spring::new(t.springs.ribbon, MIN_PLASMA_H),
+            radius: Spring::new(t.springs.default, model::REST_RADIUS),
+            push: Spring::new(t.springs.default, 0.0),
+            targets: [MIN_PLASMA_H, model::REST_RADIUS, 0.0],
+            phase: 0.0,
+            last_distance: 0.0,
+            phase_moved: false,
+            outline: [[[Vec2::ZERO; PTS]; 3]; 2],
+            tip: [Vec2::ZERO; 2],
+            shown_h: MIN_PLASMA_H,
+            half_back,
+            half_front,
+            full,
+            sprites,
+            boot: None,
+            cascade: None,
+            reduced_flash: false,
+            cells: [Cell::OFF; 4],
+            crossfade,
+            power_w: Smoothed::new(0.0, POWER_TAU),
+            power_settling: false,
+            power_shown: Hysteresis::new(0.0, READOUT_STEP),
+            power_value: 0,
+            torque_shown: Hysteresis::new(0.0, READOUT_STEP),
+            torque_value: None,
+            model_shown: Hysteresis::new(100.0, 1.0),
+            model_text: [0; 8],
+            model_len: 0,
+            logo: Logo::default(),
+            tracking: t.type_scale.label_tracking,
+            fresh: true,
+        };
+        dash.model_len = format_ratio(100, &mut dash.model_text);
+        dash.build_outline();
+        dash
+    }
+
+    fn hairline(&self) -> f32 {
+        if self.view == View::Hood {
+            1.0 / HOOD_SCALE
+        } else {
+            1.0
+        }
+    }
+
+    /// The boot's progress: coil `k` is energised, and when (s into the boot) it was.
+    fn energised_at(k: usize) -> f32 {
+        // Pairs from the base: coils 9 and 8 first, 1 and 0 last.
+        let pair = (g::COILS - 1 - k) / 2;
+        pair as f32 * BOOT_STEP_S
+    }
+
+    /// The boot's length before the plasma rises.
+    fn boot_len() -> f32 {
+        BOOT_STEPS as f32 * BOOT_STEP_S
+    }
+
+    /// Recomputes the filament outlines from the springs (allocation-free).
+    fn build_outline(&mut self) {
+        let h = self.shown_h.clamp(0.0, model::COLUMN_H);
+        let half = self.radius.value().max(1.0) * 0.5;
+        let push = self.push.value();
+        for (c, &cx) in g::COL_X.iter().enumerate() {
+            for (layer, &(share, _)) in LAYERS.iter().enumerate() {
+                let pts = &mut self.outline[c][layer];
+                for s in 0..=SEG {
+                    let u = s as f32 / SEG as f32;
+                    let y = g::COL_BOT - h * u;
+                    let z = y - g::COL_MID;
+                    let tip = ((1.0 - u) / TIP).clamp(0.0, 1.0);
+                    let tip = tip * tip * (3.0 - 2.0 * tip);
+                    let w = half * share * self.field.flux_radius(z) * tip;
+                    let x = cx + push * u;
+                    pts[s] = vec2(x - w, y);
+                    pts[PTS - 1 - s] = vec2(x + w, y);
+                }
+            }
+            self.tip[c] = vec2(cx + push, g::COL_BOT - h);
+        }
+    }
+
+    /// The colour of strip pod `i` while unlit (its rev stage, dim).
+    fn pod_stage(i: usize, pal: &Palette) -> Color {
+        let half = (PODS - 1) as f32 * 0.5;
+        let k = (i as f32 - half).abs();
+        let rank = 1.0 - (k - 0.5) / (half - 0.5);
+        let start = pal.stages[0];
+        pal.rev_stage(start + rank.clamp(0.0, 1.0) * (1.0 - start))
     }
 }
 
 impl Cluster for SolarisWarpCore {
     fn update(&mut self, input: &FrameInput<'_>) {
-        self.scaffold.update(input);
+        let dt = input.dt.max(0.0);
+        let sig = *input.signals;
+        let tm = input.telemetry;
+        let race_edge = sig.race_on && !self.sig.race_on;
+        let snap = self.fresh || sig.race_on != self.sig.race_on || input.dt >= RESUME_DT;
+        // A freshly built dash (a view switch rebuilds it) shows its coils at once; the boot runs
+        // when the race starts under a built dash.
+        if race_edge && !self.fresh {
+            self.boot = Some(0.0);
+        } else if let Some(b) = self.boot {
+            let b = b + dt;
+            self.boot = (b < Self::boot_len() + BOOT_PULSE.2).then_some(b);
+        }
+        self.fresh = false;
+        self.sig = sig;
+        self.palette = *input.palette;
+        self.view = input.view;
+        self.reduced_flash = input.reduced_flash;
+        if input.fonts.display != self.faces.role_display {
+            self.faces = if input.fonts.display == self.own_faces.role_display {
+                self.own_faces
+            } else {
+                Faces {
+                    gear: input.fonts.display,
+                    digits: input.fonts.display,
+                    role_display: input.fonts.display,
+                    ..self.own_faces
+                }
+            };
+        }
+        self.faces.wide = input.fonts.wide;
+        let logo_changed = self.logo.zone != input.logo.zone
+            || self.logo.image != input.logo.image
+            || self.logo.loading != input.logo.loading
+            || self.logo.brand_name != input.logo.brand_name
+            || self.logo.custom_name != input.logo.custom_name;
+        if logo_changed {
+            self.logo.clone_from(input.logo);
+        }
+
+        let light_before = self.light.angle();
+        self.light.update(sig.g_lat, dt);
+        self.light_moving = (self.light.angle() - light_before).abs() > 1e-5;
+        self.shift.update_split(
+            &sig,
+            sig.on_limiter,
+            self.hysteresis_rpm,
+            &self.palette,
+            input.t,
+            dt,
+            input.reduced_flash,
+        );
+        let before = self.gear.gear();
+        if snap {
+            self.gear.snap(sig.gear);
+        } else {
+            self.gear.update(sig.gear, 0.0, dt);
+        }
+        // The upshift cascade's window: from the gear change for CASCADE_S.
+        self.cascade = (!snap && self.gear.was_upshift() && self.gear.since_change() <= CASCADE_S + dt).then(|| {
+            let now = self.gear.since_change();
+            let prev = if self.gear.gear() != before { -1.0 } else { now - dt };
+            (prev, now)
+        });
+        let speed = if sig.speed.is_finite() { sig.speed.max(0.0) } else { 0.0 };
+        self.speed = (speed.round() as i64).clamp(0, 999);
+
+        // The plasma.
+        let bp = model::boost_plus(tm.boost_psi);
+        let h = model::COLUMN_H * model::height_fraction(sig.rpm, sig.idle_rpm, sig.shift_rpm);
+        let felt = felt_force(sig.g_lat, sig.g_long).x;
+        self.targets = [
+            h.max(MIN_PLASMA_H),
+            model::pinch_radius(bp),
+            (felt / PUSH_FULL_G).clamp(-1.0, 1.0) * PUSH_PX,
+        ];
+        if snap {
+            self.height.reset(self.targets[0]);
+            self.radius.reset(self.targets[1]);
+            self.push.reset(self.targets[2]);
+        } else {
+            self.height.update(self.targets[0], dt);
+            self.radius.update(self.targets[1], dt);
+            self.push.update(self.targets[2], dt);
+        }
+        let boot_share = match self.boot {
+            Some(b) => ((b - Self::boot_len()) / BOOT_PULSE.2).clamp(0.0, 1.0),
+            None => 1.0,
+        };
+        self.shown_h = self.height.value().clamp(0.0, model::COLUMN_H) * boot_share;
+        let distance = tm.distance_traveled;
+        let dd = if snap {
+            0.0
+        } else {
+            model::distance_step(self.last_distance, distance, sig.speed_ms, dt)
+        };
+        self.last_distance = if distance.is_finite() { distance } else { 0.0 };
+        let phase = model::advect(self.phase, dd, bp);
+        self.phase_moved = phase != self.phase;
+        self.phase = phase;
+        self.build_outline();
+
+        // The thermal cells: FL, FR, RL, RR.
+        let temps = [tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr];
+        for (cell, raw) in self.cells.iter_mut().zip(temps) {
+            cell.update(tyre_celsius(raw), self.crossfade, dt);
+        }
+
+        // Power, torque and the MODEL readout.
+        let raw = if tm.power_watts.is_finite() {
+            tm.power_watts.max(0.0)
+        } else {
+            0.0
+        };
+        let w = self.power_w.update(raw, dt);
+        self.power_settling = (w - raw).abs() > 1.0;
+        let shown = match sig.power_unit {
+            PowerUnit::Hp => raw / W_PER_HP,
+            PowerUnit::Kw => raw / 1000.0,
+        };
+        self.power_value = self.power_shown.update(shown).clamp(0, 9999);
+        self.torque_value =
+            torque_nm(tm.torque, raw, sig.rpm).map(|nm| self.torque_shown.update(nm.min(9999.0)).clamp(0, 9999));
+        let i_ratio = (self.radius.value() / model::REST_RADIUS)
+            .max(1e-3)
+            .powf(-(model::GAMMA - 1.0));
+        let hundredths = self.model_shown.update(model::temperature_ratio(i_ratio) * 100.0);
+        self.model_len = format_ratio(hundredths, &mut self.model_text);
     }
 
-    fn draw(&self, p: &mut Painter<'_>, layout: &Layout) {
-        self.scaffold.draw(p, layout);
+    fn draw(&self, p: &mut Painter<'_>, _layout: &Layout) {
+        let pal = self.palette;
+        let scale = if self.view == View::Hood { HOOD_SCALE } else { 1.0 };
+        p.scoped(|p| {
+            p.scale(scale);
+            self.draw_strip(p, &pal);
+            for c in 0..2 {
+                self.draw_coils(p, c, Half::Back);
+                self.draw_plasma(p, c, &pal);
+            }
+            self.draw_arc(p, &pal);
+            for c in 0..2 {
+                self.draw_coils(p, c, Half::Front);
+            }
+            self.draw_pulses(p, &pal);
+            self.draw_readouts(p, &pal);
+            self.draw_cells(p, &pal);
+            self.draw_flanks(p, &pal);
+        });
     }
 
     fn animating(&self) -> bool {
-        self.scaffold.animating()
+        let springs = !self.height.settled(self.targets[0], 0.05)
+            || !self.radius.settled(self.targets[1], 0.01)
+            || !self.push.settled(self.targets[2], 0.01);
+        self.shift.animating()
+            || self.gear.animating()
+            || springs
+            || self.light_moving
+            || self.phase_moved
+            || self.boot.is_some()
+            || self.cascade.is_some()
+            || self.power_settling
+            || self.cells.iter().any(Cell::animating)
+    }
+}
+
+/// Which part of the coils a pass draws: the back halves (behind the plasma), or the front halves
+/// and the end windings (over it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Half {
+    Back,
+    Front,
+}
+
+impl SolarisWarpCore {
+    /// The rest key and the swing key with its weight, from the virtual light.
+    fn swing(&self) -> (usize, f32) {
+        let light = self.light.angle();
+        let (other, t) = if light < deg(BAKED_LIGHTS[0]) {
+            (
+                1,
+                (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[1] - BAKED_LIGHTS[0]),
+            )
+        } else {
+            (
+                2,
+                (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[2] - BAKED_LIGHTS[0]),
+            )
+        };
+        (other, t.clamp(0.0, 1.0))
+    }
+
+    /// One sprite at the rest key with the swing key crossfaded over it.
+    fn sprite(p: &mut Painter<'_>, keys: [ImageId; 3], rect: Rect, swing: (usize, f32)) {
+        let shape = Shape::rect(rect);
+        p.fill(
+            &shape,
+            ImagePaint::new(keys[0], rect).tint(Color::linear(1.0, 1.0, 1.0, 1.0)),
+        );
+        let (other, t) = swing;
+        if t > 1e-3 {
+            // `Color::linear` premultiplies: the swing key lands at weight t over the rest key.
+            p.fill(
+                &shape,
+                ImagePaint::new(keys[other], rect).tint(Color::linear(1.0, 1.0, 1.0, t)),
+            );
+        }
+    }
+
+    /// The opacity of coil `k` during the boot (dim until it is energised).
+    fn coil_opacity(&self, k: usize) -> f32 {
+        match self.boot {
+            Some(b) if b < Self::energised_at(k) => UNPOWERED,
+            _ => 1.0,
+        }
+    }
+
+    /// The coils of column `c`: back halves, or front halves and end windings.
+    fn draw_coils(&self, p: &mut Painter<'_>, c: usize, half: Half) {
+        let cx = g::COL_X[c];
+        let swing = self.swing();
+        let ink = self.palette.roles.ink;
+        for k in 0..g::COILS {
+            let end = g::is_end(k);
+            if end && half == Half::Back {
+                continue;
+            }
+            let center = vec2(cx, g::coil_y(k));
+            p.scoped(|p| {
+                p.set_opacity(self.coil_opacity(k));
+                match self.sprites {
+                    Some(s) => {
+                        let (keys, size) = match (end, half) {
+                            (true, _) => (s.end, g::END_SPRITE),
+                            (false, Half::Back) => (s.back, g::HOOP_SPRITE),
+                            (false, Half::Front) => (s.front, g::HOOP_SPRITE),
+                        };
+                        Self::sprite(p, keys, Rect::from_center_size(center, size), swing);
+                    }
+                    None => {
+                        p.translate(center);
+                        let paint = ink.with_alpha(over_clear(COIL_LEVEL));
+                        if end {
+                            for dy in [-g::TURN_PITCH, 0.0, g::TURN_PITCH] {
+                                p.scoped(|p| {
+                                    p.translate(vec2(0.0, dy));
+                                    p.fill(
+                                        &Shape::Polyline {
+                                            points: &self.full,
+                                            width: g::COIL_BAR,
+                                            closed: true,
+                                        },
+                                        paint,
+                                    );
+                                });
+                            }
+                        } else {
+                            let points: &[Vec2] = match half {
+                                Half::Back => &self.half_back,
+                                Half::Front => &self.half_front,
+                            };
+                            p.fill(
+                                &Shape::Polyline {
+                                    points,
+                                    width: g::COIL_BAR,
+                                    closed: false,
+                                },
+                                paint,
+                            );
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /// The filament of column `c`: glow, sheath, body and core, then the striation knots.
+    fn draw_plasma(&self, p: &mut Painter<'_>, c: usize, pal: &Palette) {
+        let level = model::core_level(self.radius.value());
+        let top = vec2(0.0, g::COL_TOP);
+        let bottom = vec2(0.0, g::COL_BOT);
+        // Brightness along the column follows the mirror's local trapped fraction.
+        let along = |color: Color, k: f32| {
+            let mut grad = Gradient::linear(top, bottom);
+            for z in [-188.0, -170.0, -140.0, -60.0, 60.0, 140.0, 170.0, 188.0] {
+                let trapped = self.field.trapped(z);
+                let a = k * (TRAPPED_FLOOR + (1.0 - TRAPPED_FLOOR) * trapped / model::trapped_fraction(4.0));
+                grad = grad.stop(
+                    (z + model::COLUMN_H * 0.5) / model::COLUMN_H,
+                    color.with_alpha(a.clamp(0.0, 1.0)),
+                );
+            }
+            grad
+        };
+        let primary = pal.primary;
+        let core = primary.lerp(pal.roles.ink, 0.55);
+        let sheath = Shape::Polygon {
+            points: &self.outline[c][0],
+        };
+        p.glow(
+            &sheath,
+            primary.with_alpha(over_clear(level * 0.6)),
+            Glow::new(PLASMA_GLOW.0, PLASMA_GLOW.1),
+        );
+        for (layer, &(_, share)) in LAYERS.iter().enumerate() {
+            let color = if layer == 2 { core } else { primary };
+            p.fill(
+                &Shape::Polygon {
+                    points: &self.outline[c][layer],
+                },
+                along(color, over_clear(level * share)),
+            );
+        }
+        // Striation knots ride up the filament with the distance travelled.
+        let h = self.shown_h;
+        let w = self.radius.value() * 0.5 * LAYERS[2].0 * 1.6;
+        for i in 0..KNOTS {
+            let u = (self.phase + i as f32 / KNOTS as f32).rem_euclid(1.0);
+            let y = g::COL_BOT - h * u * (1.0 - TIP);
+            let x = g::COL_X[c] + self.push.value() * u * (1.0 - TIP);
+            let z = y - g::COL_MID;
+            let a = KNOT_LEVEL * level * self.field.trapped(z) / model::trapped_fraction(4.0);
+            let wz = w * self.field.flux_radius(z);
+            p.fill(
+                &Shape::round_rect(
+                    Rect::from_center_size(vec2(x, y), vec2(2.0 * wz, KNOT_H)),
+                    wz.min(KNOT_H * 0.5),
+                ),
+                core.with_alpha(over_clear(a.clamp(0.0, 1.0))),
+            );
+        }
+    }
+
+    /// The arc bridge between the columns' tops at the shift point (steady, the shift lamp).
+    fn draw_arc(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.shift.over_shift() {
+            return;
+        }
+        let (start, sweep) = g::arc_angles();
+        let shape = Shape::arc(g::ARC_C, g::ARC_R, ARC_W, start, sweep, Cap::Round);
+        let lamp = pal.shift_lamp();
+        p.glow(&shape, lamp, Glow::new(ARC_GLOW.0, ARC_GLOW.1));
+        p.fill(&shape, lamp);
+    }
+
+    /// The strip: outside-in in the rev stages, the shift lamp from the shift point; unlit pods
+    /// show their stage dim.
+    fn draw_strip(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let hair = self.hairline();
+        for i in 0..PODS as usize {
+            let rect = Rect::from_center_size(g::pod(i), g::POD);
+            let shape = Shape::round_rect(rect, g::POD_R);
+            match self.shift.color_of(i, pal) {
+                Some(color) => {
+                    p.glow(&shape, color, Glow::new(POD_GLOW.0, POD_GLOW.1));
+                    p.fill(&shape, color);
+                }
+                None => {
+                    let stage = Self::pod_stage(i, pal);
+                    p.fill(&shape, stage.with_alpha(over_clear(POD_UNLIT)));
+                    p.stroke(
+                        &shape,
+                        stage.with_alpha(over_clear(POD_UNLIT_RIM)),
+                        Stroke::rim_px(hair),
+                    );
+                }
+            }
+        }
+    }
+
+    /// The boot's energising pulses and the upshift cascade's rim flashes.
+    fn draw_pulses(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let ring = |p: &mut Painter<'_>, center: Vec2, color: Color| {
+            p.scoped(|p| {
+                p.translate(center);
+                p.fill(
+                    &Shape::Polyline {
+                        points: &self.full,
+                        width: 3.0,
+                        closed: true,
+                    },
+                    color,
+                );
+            });
+        };
+        if let Some(b) = self.boot {
+            for k in 0..g::COILS {
+                let dt = b - Self::energised_at(k);
+                if !(0.0..BOOT_PULSE.2).contains(&dt) {
+                    continue;
+                }
+                let a = BOOT_PULSE.0 * (-dt / BOOT_PULSE.1).exp();
+                for cx in g::COL_X {
+                    ring(p, vec2(cx, g::coil_y(k)), pal.primary.with_alpha(over_clear(a)));
+                }
+            }
+        }
+        if let Some((prev, now)) = self.cascade {
+            if self.reduced_flash {
+                return;
+            }
+            for k in 0..g::COILS {
+                // Coil k (top first) flashes on the one frame whose window holds its moment.
+                let at = CASCADE_S * k as f32 / (g::COILS - 1) as f32;
+                if at > prev && at <= now {
+                    for cx in g::COL_X {
+                        ring(
+                            p,
+                            vec2(cx, g::coil_y(k)),
+                            pal.roles.ink.with_alpha(over_clear(CASCADE_LEVEL)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Gear, speed and its unit.
+    fn draw_readouts(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let roles = pal.roles;
+        self.gear.draw(p, g::GEAR, self.faces.gear, g::GEAR_CAP, pal);
+        let cells = if self.speed >= 100 {
+            3
+        } else if self.speed >= 10 {
+            2
+        } else {
+            1
+        };
+        let style = TextStyle::new(self.faces.digits, g::SPEED_CAP)
+            .paint(roles.ink)
+            .align(Align::Center, VAlign::CapMiddle)
+            .tabular();
+        p.number(g::SPEED, self.speed, cells, &style, None);
+        let unit = TextStyle::new(self.faces.label, g::UNIT_CAP)
+            .paint(roles.ink.with_alpha(over_clear(PRINT)))
+            .tracking(self.tracking)
+            .align(Align::Center, VAlign::CapTop);
+        p.text(g::UNIT, self.sig.unit.label(), &unit);
+    }
+
+    /// The thermal cells (front row over rear; FL and RL left, FR and RR right), then torque
+    /// (left) and power (right).
+    fn draw_cells(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let bar_w = (2.0 * g::CELL_HALF_W - g::BAR_GAP * (BARS - 1) as f32) / BARS as f32;
+        // Cells in [FL, FR, RL, RR] order: column = index % 2, row = index / 2.
+        for (i, cell) in self.cells.iter().enumerate() {
+            let cx = g::COL_X[i % 2];
+            let (y0, y1) = g::CELL_ROWS[i / 2];
+            let lit = |s: Option<TyreStep>| s.map_or(0, |s| rank(s) + 1);
+            let (n_from, n_to) = (lit(cell.from), lit(cell.step));
+            let color_of = |s: Option<TyreStep>| s.map_or(pal.primary, |s| s.color(pal));
+            let color = color_of(cell.from).lerp(color_of(cell.step), cell.fade);
+            for b in 0..BARS {
+                let x0 = cx - g::CELL_HALF_W + b as f32 * (bar_w + g::BAR_GAP);
+                let rect = Rect::from_xywh(x0, y0, bar_w, y1 - y0);
+                let on_from = if b < n_from { 1.0 - cell.fade } else { 0.0 };
+                let on_to = if b < n_to { cell.fade } else { 0.0 };
+                let on = (on_from + on_to).clamp(0.0, 1.0);
+                let shape = Shape::round_rect(rect, 2.0);
+                p.fill(&shape, color.with_alpha(over_clear(BAR_UNLIT)));
+                if on > 1e-3 {
+                    p.fill(&shape, color.with_alpha(on));
+                }
+            }
+        }
+        let value = TextStyle::new(self.faces.label, g::READOUT_CAP)
+            .paint(pal.roles.ink)
+            .align(Align::Right, VAlign::CapTop)
+            .tabular();
+        let unit = TextStyle::new(self.faces.label, g::READOUT_CAP)
+            .paint(pal.roles.ink)
+            .tracking(self.tracking)
+            .align(Align::Left, VAlign::CapTop);
+        let readout = |p: &mut Painter<'_>, cx: f32, v: i64, label: &str| {
+            let digits = if v >= 1000 {
+                4
+            } else if v >= 100 {
+                3
+            } else if v >= 10 {
+                2
+            } else {
+                1
+            };
+            p.number(
+                vec2(cx + 20.0 - g::READOUT_GAP, g::READOUT_TOP),
+                v,
+                digits,
+                &value,
+                None,
+            );
+            p.text(vec2(cx + 20.0 + g::READOUT_GAP, g::READOUT_TOP), label, &unit);
+        };
+        if let Some(nm) = self.torque_value {
+            readout(p, g::COL_X[0], nm, "NM");
+        }
+        let unit_label = match self.sig.power_unit {
+            PowerUnit::Hp => "HP",
+            PowerUnit::Kw => "KW",
+        };
+        readout(p, g::COL_X[1], self.power_value, unit_label);
+    }
+
+    /// The logo zone (left flank) and the MODEL readout (right flank).
+    fn draw_flanks(&self, p: &mut Painter<'_>, pal: &Palette) {
+        if !self.logo.loading {
+            p.scoped(|p| {
+                p.set_opacity(over_clear(PRINT));
+                logo_zone(p, g::LOGO, &self.logo, self.faces.wide, LogoVariant::Full, pal);
+            });
+        }
+        let text = std::str::from_utf8(&self.model_text[..self.model_len]).unwrap_or("");
+        let value = TextStyle::new(self.faces.label, g::MODEL_VALUE_CAP)
+            .paint(pal.roles.ink)
+            .align(Align::Left, VAlign::CapMiddle)
+            .tabular();
+        p.text(vec2(g::MODEL_X, g::MODEL_VALUE_Y), text, &value);
+        let label = TextStyle::new(self.faces.label, g::MODEL_LABEL_CAP)
+            .paint(pal.roles.ink.with_alpha(over_clear(PRINT)))
+            .tracking(self.tracking)
+            .align(Align::Left, VAlign::CapTop);
+        p.text(vec2(g::MODEL_X, g::MODEL_LABEL_Y), "PINCH MODEL", &label);
     }
 }
 
 /// The registry constructor (`registry::REGISTRY`).
 pub fn make(setup: &mut Setup<'_>) -> Box<dyn Cluster> {
     Box::new(SolarisWarpCore::new(setup))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_zone_fits_the_cockpit_and_hood_envelopes() {
+        let cockpit = Rect {
+            min: vec2(-720.0, -320.0),
+            max: vec2(720.0, 240.0),
+        };
+        let hood = Rect {
+            min: vec2(-880.0, -220.0),
+            max: vec2(880.0, 180.0),
+        };
+        let top = g::POD_Y - g::POD.y * 0.5;
+        let bottom = g::READOUT_TOP + g::READOUT_CAP + 6.0;
+        let corners = [
+            vec2(g::pod(0).x - g::POD.x * 0.5, top),
+            vec2(g::pod(11).x + g::POD.x * 0.5, top),
+            vec2(g::COL_X[0] - g::END_SPRITE.x * 0.5, bottom),
+            vec2(g::COL_X[1] + g::END_SPRITE.x * 0.5, bottom),
+            g::LOGO.min,
+            g::LOGO.max,
+            vec2(g::MODEL_X + 240.0, g::MODEL_LABEL_Y + g::MODEL_LABEL_CAP),
+        ];
+        for c in corners {
+            assert!(cockpit.contains(c), "{c:?} in the cockpit envelope");
+            assert!(hood.contains(c * HOOD_SCALE), "{c:?} in the hood envelope");
+        }
+    }
+
+    #[test]
+    fn the_strip_spans_both_columns_outer_walls() {
+        assert!((g::pod(0).x - g::POD.x * 0.5 - -345.0).abs() < 1.0);
+        assert!((g::pod(11).x + g::POD.x * 0.5 - 345.0).abs() < 1.0);
+        assert!((g::pod(6).x - g::pod(5).x - g::POD_PITCH).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_coils_sit_on_the_boards_lines() {
+        assert_eq!(g::coil_y(0), -256.0);
+        assert_eq!(g::coil_y(9), 124.0);
+        assert!((g::coil_y(1) - -213.778).abs() < 1e-2);
+        assert!(g::is_end(0) && g::is_end(9) && !g::is_end(4));
+        // The model's loops and the drawn coils are the same lines.
+        for k in 0..g::COILS {
+            assert!((g::coil_y(k) - g::COL_MID - model::loop_z(k)).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn the_arc_bridge_runs_through_its_three_points() {
+        let (start, sweep) = g::arc_angles();
+        let at = |a: f32| g::ARC_C + vec2(a.cos(), a.sin()) * g::ARC_R;
+        let a = at(start);
+        let b = at(start + sweep);
+        let mid = at(start + sweep * 0.5);
+        assert!((a - vec2(-260.0, -244.0)).length() < 0.5, "{a:?}");
+        assert!((b - vec2(260.0, -244.0)).length() < 0.5, "{b:?}");
+        assert!((mid - vec2(0.0, -268.0)).length() < 0.5, "{mid:?}");
+        assert!(
+            (sweep.to_degrees() - 2.0 * 10.548).abs() < 0.01,
+            "{}",
+            sweep.to_degrees()
+        );
+    }
+
+    #[test]
+    fn the_boot_energises_pairs_from_the_base() {
+        assert_eq!(SolarisWarpCore::energised_at(9), 0.0);
+        assert_eq!(SolarisWarpCore::energised_at(8), 0.0);
+        assert!((SolarisWarpCore::energised_at(7) - BOOT_STEP_S).abs() < 1e-6);
+        assert!((SolarisWarpCore::energised_at(0) - 4.0 * BOOT_STEP_S).abs() < 1e-6);
+    }
+
+    #[test]
+    fn thermal_steps_latch_with_hysteresis() {
+        let warm = TyreStep::from_celsius(85.0);
+        // Just over an edge does not step up; well past it does.
+        let edge = (40..140)
+            .map(|c| c as f32)
+            .find(|&c| rank(TyreStep::from_celsius(c)) > rank(warm))
+            .unwrap_or(100.0);
+        assert_eq!(rank(latched(Some(warm), edge + 0.5)), rank(warm));
+        assert!(rank(latched(Some(warm), edge + THERMAL_HYST_C + 0.5)) > rank(warm));
+        assert_eq!(latched(None, edge + 0.5), TyreStep::from_celsius(edge + 0.5));
+    }
+
+    #[test]
+    fn tyres_read_fahrenheit_and_missing_temperatures_hide() {
+        assert_eq!(tyre_celsius(0.0), None);
+        assert_eq!(tyre_celsius(f32::NAN), None);
+        assert!((tyre_celsius(212.0).unwrap_or(0.0) - 100.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn torque_falls_back_to_power_and_hides_at_rest() {
+        assert_eq!(torque_nm(400.0, 0.0, 200.0), None);
+        assert_eq!(torque_nm(400.0, 0.0, 5000.0), Some(400.0));
+        // 300 kW at 6000 rpm is 477.5 N·m.
+        let nm = torque_nm(0.0, 300_000.0, 6000.0).unwrap_or(0.0);
+        assert!((nm - 477.46).abs() < 0.1, "{nm}");
+    }
+
+    #[test]
+    fn the_model_ratio_formats_without_allocating() {
+        let mut buf = [0u8; 8];
+        let n = format_ratio(182, &mut buf);
+        assert_eq!(std::str::from_utf8(&buf[..n]), Ok("×1.82"));
+        let n = format_ratio(100, &mut buf);
+        assert_eq!(std::str::from_utf8(&buf[..n]), Ok("×1.00"));
+        let n = format_ratio(5000, &mut buf);
+        assert_eq!(std::str::from_utf8(&buf[..n]), Ok("×9.99"));
+    }
 }
