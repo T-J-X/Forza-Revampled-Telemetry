@@ -131,6 +131,8 @@ idle as the floor of n). It does not read the packet's `torque`, which is unveri
 packet carries it and its unit is not stated. Its `boost` shows on the `engine` centre page
 (`config.extra["AmgMbuxSupersportCentre"]`), which no gate scenario picks, so `boost` is not in its row.
 
+Vernier Loupe also reads `idle_rpm`, `throttle`, `power`, `torque` and `car_ordinal`: they teach its operating band (peak torque and peak power learned in rpm bins from frames at 90% throttle or more, reset on a new car), which shows only after a wide-open pull has filled 60% of the bins from idle to max. No gate scenario is long enough to teach it, so the gate cannot see them and they are not in its row. Its `tyre_combined_slip` (the G-lens's rim) and `torque` are decoded but unverified (AGENTS.md rule 1: the golden packets cover only the fields `mock-udp` writes) until the real-game check C; four zero slips fall back to body slip from `velocity`, and a zero torque to power.
+
 | Theme | Dash | Reads |
 |---|---|---|
 | `LiquidGlass` | Liquid Glass | `race_on`, `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
@@ -163,7 +165,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `CymaticResonanceField` | Cymatic Resonance Field | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ChronoMultiverse` | Chrono Multiverse | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LumenEtch` | Lumen Etch | `rpm`, `max_rpm`, `gear`, `speed` |
-| `VernierLoupe` | Vernier Loupe | `rpm`, `max_rpm`, `gear`, `speed` |
+| `VernierLoupe` | Vernier Loupe | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `g_long`, `velocity`, `tyre_combined_slip` |
 | `DichroicLouvre` | Dichroic Louvre | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FibreOpticCorona` | Fibre-Optic Corona | `rpm`, `max_rpm`, `gear`, `speed` |
 | `ApertureNine` | Aperture Nine | `rpm`, `max_rpm`, `gear`, `speed` |

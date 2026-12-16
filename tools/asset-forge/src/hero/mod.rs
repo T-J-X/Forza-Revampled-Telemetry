@@ -27,6 +27,7 @@ pub mod rig;
 pub mod scrim;
 pub mod sdxl;
 pub mod smoke;
+pub mod studio;
 pub mod texture;
 
 use crate::error::{io_err, Result};

@@ -269,6 +269,11 @@ pub enum Refraction {
     /// The captured game frame behind the overlay (`refraction_source`), plus our own layers.
     /// Falls back to [`Refraction::OwnLayers`] when no source is attached.
     World,
+    /// The frame's detail plane ([`crate::Painter::detail_plane`]) inside its rectangle: what
+    /// lies under a magnifier, drawn at several texels per pixel, so the glass shows it sharp at
+    /// any power. Outside the rectangle, and in a frame without a detail plane, it is
+    /// [`Refraction::OwnLayers`]. Optical glass only: [`Glass`] treats it as `OwnLayers`.
+    Detail,
 }
 
 /// What optical glass reflects (`docs/specs/optics.md` §7).

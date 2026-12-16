@@ -191,7 +191,35 @@ pub(crate) struct Segment {
     /// blurred layer is blurred and composited only inside it, so a small blurred layer stays
     /// cheap when something else (the OSD) makes the work rectangle the whole screen.
     pub bounds: Rect,
+    /// `Some` when the segment holds the frame's detail plane ([`crate::Painter::detail_plane`]):
+    /// its draws go to the detail target, not the scene, and are in its texels.
+    pub detail: Option<DetailPlane>,
 }
+
+/// The frame's detail plane: what lies under a magnifier, drawn at `density` texels per target
+/// pixel into its own target, which optical glass with [`crate::Refraction::Detail`] reads instead
+/// of the backdrop inside `rect` (`docs/specs/optics.md` §4, the magnifier).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct DetailPlane {
+    /// The plane's rectangle in target pixels.
+    pub rect: Rect,
+    /// Texels per target pixel.
+    pub density: f32,
+}
+
+impl DetailPlane {
+    /// The texels the plane needs (width, height).
+    pub(crate) fn texels(&self) -> (u32, u32) {
+        let w = (self.rect.width() * self.density).ceil().max(1.0) as u32;
+        let h = (self.rect.height() * self.density).ceil().max(1.0) as u32;
+        (w, h)
+    }
+}
+
+/// Most texels on a side of the detail plane's target.
+pub(crate) const MAX_DETAIL_TEXELS: u32 = 2048;
+/// Highest density of the detail plane (texels per target pixel).
+pub(crate) const MAX_DETAIL_DENSITY: f32 = 4.0;
 
 /// Packs bloom (intensity, threshold) into one `u32` as two f16 halves.
 pub(crate) fn pack_bloom(bloom: Option<Bloom>) -> u32 {
@@ -478,6 +506,12 @@ impl Scene {
                 None => h.write_u8(0),
             }
             floats(&mut h, &s.mirror.to_array());
+            // Only a detail segment adds to the hash, so every other scene keeps its fingerprint.
+            if let Some(d) = s.detail {
+                h.write_u8(2);
+                floats(&mut h, &d.rect.to_array());
+                floats(&mut h, &[d.density]);
+            }
         }
         let mut handles: Vec<u32> = Vec::new();
         h.write_u32(mesh_ranks.last().copied().unwrap_or(0));
@@ -623,6 +657,7 @@ mod tests {
             backdrop_px: None,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            detail: None,
         });
         s.meshes.push(mesh(7));
         s
@@ -758,6 +793,7 @@ mod tests {
             backdrop_px: Some(f32::INFINITY),
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            detail: None,
         });
         assert_eq!(s.non_finite_count(), 8);
         let mut m = mesh(0);

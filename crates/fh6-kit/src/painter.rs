@@ -12,8 +12,9 @@ use crate::paint::{
 };
 use crate::palette::Palette;
 use crate::scene::{
-    pack_bloom, Bloom, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS, MAX_INSTANCES,
-    MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS, MAX_SEGMENTS,
+    pack_bloom, Bloom, DetailPlane, DrawCmd, GpuClip, GpuPaint, Instance, LayerOptions, Scene, Segment, MAX_CLIPS,
+    MAX_DETAIL_DENSITY, MAX_DETAIL_TEXELS, MAX_INSTANCES, MAX_MESHES, MAX_MISSING, MAX_PAINTS, MAX_POINTS,
+    MAX_SEGMENTS,
 };
 use crate::shape::{
     encode_piece, encode_simple, flag, kind, mode, Encoded, Glow, Piece, Shadow, Shape, Stroke, StrokeAlign,
@@ -47,6 +48,8 @@ pub(crate) mod paint_kind {
 struct SegmentKey {
     blur_px: f32,
     backdrop_px: Option<f32>,
+    /// Draws go to the frame's detail plane (`Painter::detail_plane`).
+    detail: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -62,6 +65,8 @@ struct State {
     backdrops: bool,
     /// Text whose cap height comes out smaller than this many target pixels is not drawn.
     min_text_px: f32,
+    /// The detail plane the draws go to, inside `Painter::detail_plane`.
+    detail: Option<DetailPlane>,
 }
 
 /// Records one frame of drawing. Created by [`crate::Kit::begin_frame`].
@@ -107,9 +112,11 @@ impl<'f> Painter<'f> {
                 segment: SegmentKey {
                     blur_px: 0.0,
                     backdrop_px: None,
+                    detail: false,
                 },
                 backdrops: true,
                 min_text_px: 0.0,
+                detail: None,
             },
             stack: [None; MAX_DEPTH],
             depth: 0,
@@ -164,7 +171,10 @@ impl<'f> Painter<'f> {
             // Leaving a glass layer does not need a new pass: the backdrop was snapshotted when the
             // layer began, so later draws continue in the same segment. A blur change does.
             let blur_changed = saved.segment.blur_px != self.state.segment.blur_px;
-            if blur_changed || saved.segment.backdrop_px.is_some() && saved.segment != self.state.segment {
+            if blur_changed
+                || saved.segment.detail != self.state.segment.detail
+                || saved.segment.backdrop_px.is_some() && saved.segment != self.state.segment
+            {
                 self.segment_open = false;
             }
             self.state = saved;
@@ -283,6 +293,13 @@ impl<'f> Painter<'f> {
     /// draws. Layers nest; inner options replace outer ones for their draws.
     pub fn layer<R>(&mut self, opts: LayerOptions, f: impl FnOnce(&mut Self) -> R) -> R {
         self.save();
+        if self.state.detail.is_some() {
+            // The detail plane is one plain pass: no blur, backdrop or bloom in it.
+            self.set_opacity(opts.opacity);
+            let r = f(self);
+            self.restore();
+            return r;
+        }
         let s = self.state.xf.scale_factor();
         let key = SegmentKey {
             blur_px: opts.blur.map_or(0.0, |b| finite_or(b, 0.0).max(0.0) * s),
@@ -290,6 +307,7 @@ impl<'f> Painter<'f> {
                 .backdrop
                 .filter(|_| self.state.backdrops)
                 .map(|b| finite_or(b.frost_sigma, 0.0).max(0.0) * s),
+            detail: false,
         };
         if key != self.state.segment || key.backdrop_px.is_some() {
             self.state.segment = key;
@@ -297,6 +315,56 @@ impl<'f> Painter<'f> {
         }
         self.state.bloom = opts.bloom;
         self.set_opacity(opts.opacity);
+        let r = f(self);
+        self.restore();
+        r
+    }
+
+    /// Runs `f` on the frame's detail plane: what lies under a magnifier, drawn at `density`
+    /// texels per target pixel into its own target. Optical glass whose
+    /// [`crate::OpticalGlass::refraction`] is [`crate::Refraction::Detail`] reads it inside
+    /// `rect` (local units) instead of the backdrop, so a ×3 lens shows fine print sharp, where
+    /// the backdrop at one texel a pixel would show it three times blurred
+    /// (`docs/specs/optics.md` §4). Draw the plane before the glass that reads it.
+    ///
+    /// `f` draws in the usual local units; the plane is one plain pass, so layers inside it
+    /// keep only their opacity (no blur, backdrop or bloom), meshes are not drawn and clips
+    /// start afresh. One plane per frame. When the plane cannot be made (a second call in the
+    /// frame, a rectangle that is empty, not finite or larger than the target allows), `f`
+    /// draws into the scene as usual and the glass refracts it from the backdrop.
+    pub fn detail_plane<R>(&mut self, rect: Rect, density: f32, f: impl FnOnce(&mut Self) -> R) -> R {
+        let world = self.state.xf.apply_rect(&rect);
+        let density = finite_or(density, 1.0).clamp(1.0, MAX_DETAIL_DENSITY);
+        let plane = DetailPlane { rect: world, density };
+        let (w, h) = plane.texels();
+        let taken = self.state.detail.is_some() || self.scene.segments.iter().any(|s| s.detail.is_some());
+        let usable = world.min.is_finite()
+            && world.max.is_finite()
+            && !world.is_empty()
+            && w <= MAX_DETAIL_TEXELS
+            && h <= MAX_DETAIL_TEXELS
+            && self.scene.segments.len() < MAX_SEGMENTS;
+        if taken || !usable {
+            self.scene.dropped += 1;
+            return f(self);
+        }
+        self.save();
+        // Target pixels to the plane's texels, after the current transform.
+        let to_plane = Affine::translate(vec2(-world.min.x, -world.min.y)).then(&Affine::scale(density));
+        self.state.xf = self.state.xf.then(&to_plane);
+        self.state.clip = 0;
+        self.state.clip_rect = None;
+        self.state.bloom = None;
+        self.state.detail = Some(plane);
+        self.state.segment = SegmentKey {
+            blur_px: 0.0,
+            backdrop_px: None,
+            detail: true,
+        };
+        self.segment_open = false;
+        // An empty plane still gets its segment, so the glass reads a cleared plane, never the
+        // backdrop's unmagnified copy of what `f` chose not to draw.
+        self.ensure_segment();
         let r = f(self);
         self.restore();
         r
@@ -575,6 +643,7 @@ impl<'f> Painter<'f> {
             backdrop_px: self.state.segment.backdrop_px,
             mirror: Rect::EMPTY,
             bounds: Rect::EMPTY,
+            detail: self.state.detail.filter(|_| self.state.segment.detail),
         });
         self.segment_open = true;
         true
@@ -586,7 +655,10 @@ impl<'f> Painter<'f> {
     /// (`blur_region`), so every kind of draw must come through here.
     fn mark_drawn(&mut self, world: &Rect) {
         let drawn = world.expand(self.state.segment.blur_px * 3.0);
-        self.scene.bounds = self.scene.bounds.union(&drawn);
+        // The detail plane's draws are in its own texels: they never widen the frame.
+        if self.state.detail.is_none() {
+            self.scene.bounds = self.scene.bounds.union(&drawn);
+        }
         if let Some(seg) = self.scene.segments.last_mut() {
             seg.bounds = seg.bounds.union(&drawn);
         }
@@ -899,6 +971,7 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
                 match gl.refraction {
                     Refraction::OwnLayers => 0.0,
                     Refraction::World => 1.0,
+                    Refraction::Detail => 0.0,
                 },
             ];
             g.g3 = [w as f32, h as f32, 0.0, 0.0];
@@ -943,6 +1016,7 @@ fn gpu_paint(paint: &Paint, images: &Images) -> GpuPaint {
                 match gl.refraction {
                     Refraction::OwnLayers => 0.0,
                     Refraction::World => 1.0,
+                    Refraction::Detail => 2.0,
                 },
             ];
             g.colors[1] = [

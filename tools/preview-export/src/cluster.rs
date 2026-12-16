@@ -42,6 +42,8 @@ const MAX_GLYPH_PASSES: usize = 16;
 /// one-off cost (the first sampling of a new 4K texture, another process on the GPU) does not
 /// stand in for the frame time.
 const TIMED_FRAMES: usize = 5;
+/// Frames timed for the parked car, lit and dimmed (OOP9).
+const PARKED_FRAMES: usize = 120;
 
 /// The GPU, kit and target for one export.
 struct Shooter<'a> {
@@ -290,6 +292,12 @@ pub fn run(
                     .save_png(&dir.join("_thumbs").join(&file))?;
                 cockpit = Some(file);
             }
+            if view == View::Hood {
+                // Over a white bonnet, the daylight worst case for the hood's backing (OOP6).
+                shot.img
+                    .over([255, 255, 255])
+                    .save_png(&dir.join(format!("{stem}_white.png")))?;
+            }
             let figure = figure_pixels(cat, cluster.as_ref(), &layout);
             let badges = Badges::compute(&shot.img, &palette, tokens, &shot.stats, shot.gpu_ms, figure);
             println!(
@@ -358,6 +366,49 @@ pub fn run(
             .save_png(&dir.join("held_sequence").join(format!("frame_{i:02}.png")))?;
     }
     println!("  held sequence: {HELD_SEQUENCE_FRAMES} frames (EngineMaxRpm {max_rpm:.0})");
+    // The parked car (OOP9): state 01 idle held still for PARKED_FRAMES frames, as drawn by the
+    // overlay before and after the OLED idle dim: lit with bloom, then dimmed to
+    // `OledDimmerMinAlpha` with no bloom (fh6-app's `dim_dash` over the envelope and the glow's
+    // reach). GPU p50 and p99 of each.
+    let parked = STATES[0].telemetry_for(max_rpm);
+    let mut parked_ms = [(None, None); 2];
+    for (slot, dimmed) in [false, true].into_iter().enumerate() {
+        let mut cluster = sh.build(entry, assets);
+        let mut driver = Driver::new();
+        driver.settle_for(cluster.as_mut(), &STATES[0], &ctx, frames, DT, max_rpm);
+        sh.kit.set_bloom(!dimmed);
+        let light = fh6_kit::color::srgb_to_linear(cfg.oled_dimmer_min_alpha.clamp(0.0, 1.0));
+        let area = layout.envelope.expand(tokens.glow.max_bloom_radius.max(0.0));
+        let mut times = Vec::with_capacity(PARKED_FRAMES);
+        for _ in 0..PARKED_FRAMES {
+            driver.step(cluster.as_mut(), &parked, &ctx, DT);
+            let shot = sh.render(&layout, |p| {
+                cluster.draw(p, &layout);
+                if dimmed {
+                    p.scoped(|p| {
+                        p.set_blend(fh6_kit::BlendMode::Multiply);
+                        p.fill(
+                            &fh6_kit::Shape::rect(area),
+                            fh6_kit::Color::BLACK.with_alpha(1.0 - light),
+                        );
+                    });
+                }
+            })?;
+            if let Some(ms) = shot.gpu_ms {
+                times.push(ms);
+            }
+        }
+        sh.kit.set_bloom(true);
+        times.sort_by(f64::total_cmp);
+        parked_ms[slot] = (percentile(&times, 0.5), percentile(&times, 0.99));
+    }
+    for ((p50, p99), what) in parked_ms.into_iter().zip(["lit, bloom", "dimmed, no bloom"]) {
+        println!(
+            "  parked ({what}): {PARKED_FRAMES} frames, GPU p50 {:.3} ms, p99 {:.3} ms",
+            p50.unwrap_or(f64::NAN),
+            p99.unwrap_or(f64::NAN)
+        );
+    }
     gpu_times.sort_by(f64::total_cmp);
     let p50 = percentile(&gpu_times, 0.5);
     let p99 = percentile(&gpu_times, 0.99);
