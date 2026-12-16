@@ -20,8 +20,17 @@
 //!   over the slot of a holder that is hung past its time limit).
 //!
 //! An id is the time the run joined in nanoseconds, then its process id, both zero-padded, so
-//! the names sort in the order the runs joined. Only the first waiting run in that order takes a
-//! free slot, so the lock goes to whoever asked first, within one poll of its release.
+//! the names sort in the order the runs joined. Each place has a class ([`Priority`], the
+//! ticket's `priority:` line): every `merge` waiter is in line ahead of every `normal` one, and
+//! within a class the order is the order they joined. Only the first waiting run in that line
+//! takes a free slot, so the lock goes to whoever asked first in the highest class, within one
+//! poll of its release. A holder is never pre-empted: the class only orders the waiters.
+//!
+//! The `priority:` line is new (2026-12-09); a ticket or lock file without it, written by an
+//! older `gpu-lock`, is `normal`. An older `gpu-lock` ignores the line and keeps its own
+//! first-come order, so while one still waits, it and the first `merge` waiter may both reach for
+//! a free slot; the lock file is made with `create_new`, so exactly one of them gets it, and
+//! somebody always does (README, "Merge priority").
 //!
 //! The process that waits is the process that holds: `run` holds while its command runs, and
 //! `take` holds until `release`. Nothing is left running in the background, which matters on
@@ -156,6 +165,48 @@ impl Kind {
         } else {
             Self::Run
         }
+    }
+}
+
+/// The class a place waits in. Every `merge` waiter is in line ahead of every `normal` one;
+/// within a class, first come, first served. The class orders the waiters only: it never takes a
+/// slot from its holder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Priority {
+    /// A dash chat whose next step is its closing review, review panel or merge gate, or an
+    /// orchestrator gating one (`SKILLS.md` section 5).
+    Merge,
+    /// Every other job, and every ticket or lock file written before the class existed.
+    #[default]
+    Normal,
+}
+
+impl Priority {
+    /// The classes in the order they are served.
+    pub const SERVED: [Self; 2] = [Self::Merge, Self::Normal];
+
+    /// `merge` or `normal`, in any case.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "merge" => Some(Self::Merge),
+            "normal" => Some(Self::Normal),
+            _ => None,
+        }
+    }
+
+    /// The name used in commands, the files, `status` and the log.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Merge => "merge",
+            Self::Normal => "normal",
+        }
+    }
+
+    /// A file's `priority:` value: missing (an older `gpu-lock` wrote it) or unknown is `normal`.
+    fn read(value: Option<&str>) -> Self {
+        value.and_then(Self::parse).unwrap_or_default()
     }
 }
 
@@ -353,6 +404,11 @@ pub struct Ticket {
     pub who: Who,
     /// `run` or `take`.
     pub kind: Kind,
+    /// Its class; `normal` for a ticket an older `gpu-lock` wrote.
+    pub priority: Priority,
+    /// Its ticket has no `priority:` line: an older `gpu-lock`, which orders the line by joining
+    /// alone, wrote it (or it is being written this moment).
+    pub legacy: bool,
     /// When it joined, in seconds since the epoch (0 if its ticket could not be read).
     pub joined: u64,
     /// It was asked to let go and is leaving.
@@ -368,6 +424,8 @@ fn read_ticket(dir: &Path, id: &str) -> Ticket {
             field(&text, "job").unwrap_or("(unreadable)"),
         ),
         kind: field(&text, "kind").map_or(Kind::Run, Kind::parse),
+        priority: Priority::read(field(&text, "priority")),
+        legacy: field(&text, "priority").is_none(),
         joined: field(&text, "joined").and_then(|v| v.parse().ok()).unwrap_or(0),
         leaving: place_file(dir, id, "release").exists(),
     }
@@ -386,6 +444,9 @@ pub struct SlotLock {
     pub until: Option<u64>,
     /// How the holder holds it; `None` for a lock file made by hand.
     pub kind: Option<Kind>,
+    /// The class its holder waited in; `normal` for a lock file an older `gpu-lock` wrote, or
+    /// one made by hand.
+    pub priority: Priority,
     /// The process id of the job a `run` started.
     pub job_pid: Option<u32>,
     /// Seconds since the file was written.
@@ -406,6 +467,7 @@ impl SlotLock {
             ticket: field(text, "ticket").filter(|id| valid_id(id)).map(str::to_owned),
             until: field(text, "until_unix").and_then(|v| v.parse().ok()),
             kind: field(text, "kind").map(Kind::parse),
+            priority: Priority::read(field(text, "priority")),
             job_pid: field(text, "job_pid").and_then(|v| v.parse().ok()),
             age,
             held: field(text, "took_unix")
@@ -416,17 +478,19 @@ impl SlotLock {
     }
 }
 
-/// The text of a lock file the queue writes.
+/// The text of a lock file the queue writes. The `priority:` line comes after every line an
+/// older `gpu-lock` writes, and asset-forge reads only the first three.
 #[must_use]
-pub fn lock_text(who: &Who, took: u64, id: &str, until: u64, kind: Kind) -> String {
+pub fn lock_text(who: &Who, took: u64, id: &str, until: u64, kind: Kind, priority: Priority) -> String {
     format!(
-        "thread: {}\nstarted: {}\njob: {}\nticket: {id}\ntook_unix: {took}\nuntil: {}\nuntil_unix: {until}\nkind: {}\npid: {}\n",
+        "thread: {}\nstarted: {}\njob: {}\nticket: {id}\ntook_unix: {took}\nuntil: {}\nuntil_unix: {until}\nkind: {}\npid: {}\npriority: {}\n",
         who.thread,
         clock::utc(took),
         who.job,
         clock::utc(until),
         kind.name(),
-        std::process::id()
+        std::process::id(),
+        priority.name()
     )
 }
 
@@ -493,11 +557,23 @@ impl View {
             .any(|lock| lock.ticket.as_deref() == Some(id))
     }
 
-    /// The places that wait for a slot, in the order they joined.
+    /// The places that wait for a slot, in line: every `merge` waiter first, then every `normal`
+    /// one, each class in the order they joined.
     pub fn waiting(&self) -> impl Iterator<Item = &Ticket> {
+        Priority::SERVED.into_iter().flat_map(move |class| {
+            self.tickets
+                .iter()
+                .filter(move |ticket| ticket.priority == class && !ticket.leaving && !self.named(&ticket.id))
+        })
+    }
+
+    /// The waiter that joined first, whatever its class: the one an older `gpu-lock` takes to be
+    /// first in line.
+    #[must_use]
+    pub fn first_to_join(&self) -> Option<&Ticket> {
         self.tickets
             .iter()
-            .filter(|ticket| !ticket.leaving && !self.named(&ticket.id))
+            .find(|ticket| !ticket.leaving && !self.named(&ticket.id))
     }
 
     /// A waiting place's position in line, from 1.
@@ -612,6 +688,8 @@ pub struct Place {
     pub who: Who,
     /// How it will hold its slot.
     pub kind: Kind,
+    /// The class it waits in.
+    pub priority: Priority,
     /// The lane it waits for.
     pub lane: Lane,
     joined: u64,
@@ -619,12 +697,20 @@ pub struct Place {
 }
 
 impl Place {
-    /// Joins the end of `lane`'s queue. `id` is given by `take`, which made the id for its holder.
+    /// Joins the end of its class in `lane`'s queue. `id` is given by `take`, which made the id
+    /// for its holder.
     ///
     /// # Errors
     ///
     /// When the queue folder or the place's files cannot be written.
-    pub fn join(home: &Home, lane: Lane, who: Who, kind: Kind, id: Option<String>) -> io::Result<Self> {
+    pub fn join(
+        home: &Home,
+        lane: Lane,
+        who: Who,
+        kind: Kind,
+        priority: Priority,
+        id: Option<String>,
+    ) -> io::Result<Self> {
         let dir = home.queue(lane);
         fs::create_dir_all(&dir)?;
         let id = id.filter(|id| valid_id(id)).unwrap_or_else(new_id);
@@ -642,6 +728,7 @@ impl Place {
             id,
             who,
             kind,
+            priority,
             lane,
             joined: clock::now_secs(),
             live: Some(live),
@@ -701,14 +788,17 @@ impl Place {
         Ok(())
     }
 
+    /// The ticket: the lines an older `gpu-lock` writes and reads, then `priority:`, which an
+    /// older one ignores.
     fn ticket_text(&self) -> String {
         format!(
-            "thread: {}\njob: {}\nkind: {}\njoined: {}\npid: {}\n",
+            "thread: {}\njob: {}\nkind: {}\njoined: {}\npid: {}\npriority: {}\n",
             self.who.thread,
             self.who.job,
             self.kind.name(),
             self.joined,
-            std::process::id()
+            std::process::id(),
+            self.priority.name()
         )
     }
 }
@@ -773,7 +863,14 @@ impl Hold {
     }
 
     fn text(&self, place: &Place) -> String {
-        let mut text = lock_text(&place.who, self.took, place.id(), self.until.get(), place.kind);
+        let mut text = lock_text(
+            &place.who,
+            self.took,
+            place.id(),
+            self.until.get(),
+            place.kind,
+            place.priority,
+        );
         if let Some(pid) = self.job_pid.get() {
             text.push_str(&format!("job_pid: {pid}\n"));
         }
@@ -879,12 +976,22 @@ impl Hold {
             self.slot,
             "released",
             &place.who,
-            &format!("{why}, after {}", clock::span(held)),
+            &format!("{why}, after {}; priority {}", clock::span(held), place.priority.name()),
         );
     }
 }
 
-/// Takes the first free or stale slot for `place`, if `place` is first in line.
+/// Takes the first free or stale slot for `place`, if `place` is first in line ([`View::waiting`]:
+/// `merge` before `normal`, then joining order). A slot that counts as held is never taken,
+/// whatever the class. The lock file is made with `create_new`, so when two runs both think they
+/// are first (an older `gpu-lock` that orders by joining alone, next to a `merge` waiter), one of
+/// them gets it and the other waits on.
+///
+/// Taking over a stale slot (read, remove, create) is not one atomic step, so two runs that both
+/// did it at once could remove each other's new lock file. Only one run may do it: when the
+/// waiter that joined first wrote its ticket with an older `gpu-lock`, that run takes itself to
+/// be first and takes stale slots over, and this one, first only by its class, takes free slots
+/// alone.
 ///
 /// # Errors
 ///
@@ -899,11 +1006,15 @@ pub fn try_take(
     if view.waiting().next().map(|ticket| ticket.id.as_str()) != Some(place.id()) {
         return Ok(None);
     }
+    let leave_stale_to_older = view
+        .first_to_join()
+        .is_some_and(|first| first.legacy && first.id != place.id());
     for (name, slot) in &view.slots {
         let path = home.slot(name);
         match slot {
             Slot::Held(_) => continue,
             Slot::Free => {}
+            Slot::Stale(..) if leave_stale_to_older => continue,
             // Just after this PC wakes from sleep every heartbeat looks old: give the holders time to beat.
             Slot::Stale(_, Stale::NoHeartbeat) if !trust_beats => continue,
             Slot::Stale(lock, why) => {
@@ -937,7 +1048,7 @@ pub fn try_take(
         }
         let took = clock::now_secs();
         let until = took.saturating_add(limit_secs);
-        let text = lock_text(&place.who, took, place.id(), until, place.kind);
+        let text = lock_text(&place.who, took, place.id(), until, place.kind, place.priority);
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(mut file) => {
                 if let Err(error) = file.write_all(text.as_bytes()) {
@@ -952,15 +1063,15 @@ pub fn try_take(
                     "took",
                     &place.who,
                     &format!(
-                        "after {} in line; limit {}",
+                        "after {} in line; limit {}; priority {}",
                         clock::span(waited),
-                        clock::span(limit_secs)
+                        clock::span(limit_secs),
+                        place.priority.name()
                     ),
                 );
                 return Ok(Some(Hold::new(name, took, until)));
             }
-            // A lock file made by hand got there first: wait for it like any other.
-            // A lock file made by hand got there first, or Windows still has the old file
+            // A lock file made by hand or another run got there first, or Windows still has the old file
             // "delete pending" (access denied): try again on the next look.
             Err(_) => continue,
         }
@@ -1076,7 +1187,14 @@ mod tests {
 
     #[test]
     fn a_lock_file_keeps_the_three_lines_asset_forge_reads_first() {
-        let text = lock_text(&who("T"), 1_795_846_800, "1-2", 1_795_850_400, Kind::Take);
+        let text = lock_text(
+            &who("T"),
+            1_795_846_800,
+            "1-2",
+            1_795_850_400,
+            Kind::Take,
+            Priority::Merge,
+        );
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "thread: T");
         assert_eq!(lines[1], "started: 2026-11-28T06:20:00Z");
@@ -1085,7 +1203,11 @@ mod tests {
         assert_eq!(lock.ticket.as_deref(), Some("1-2"));
         assert_eq!(lock.until, Some(1_795_850_400));
         assert_eq!(lock.kind, Some(Kind::Take));
+        assert_eq!(lock.priority, Priority::Merge);
         assert_eq!(lock.who, who("T"));
+        // The class is the last line, after every line an older gpu-lock writes.
+        assert_eq!(lines.last(), Some(&"priority: merge"));
+        assert_eq!(lines[lines.len() - 2], format!("pid: {}", std::process::id()));
     }
 
     #[test]
@@ -1112,6 +1234,7 @@ mod tests {
             "123-456",
             clock::now_secs() + 600,
             Kind::Run,
+            Priority::Normal,
         );
         fs::write(home.slot("gpu.lock"), text).unwrap();
         let view = scan(&home, Lane::Local, None);
@@ -1122,10 +1245,10 @@ mod tests {
     #[test]
     fn a_lock_with_no_heartbeat_for_two_minutes_is_stale_but_not_just_after_a_wake() {
         let home = home("beat");
-        let holder = Place::join(&home, Lane::Local, who("H"), Kind::Run, None).unwrap();
+        let holder = Place::join(&home, Lane::Local, who("H"), Kind::Run, Priority::Normal, None).unwrap();
         let view = scan(&home, Lane::Local, Some(holder.id()));
         let _hold = try_take(&home, &view, &holder, 600, true).unwrap().unwrap();
-        let waiter = Place::join(&home, Lane::Local, who("W"), Kind::Run, None).unwrap();
+        let waiter = Place::join(&home, Lane::Local, who("W"), Kind::Run, Priority::Normal, None).unwrap();
         assert!(matches!(scan(&home, Lane::Local, None).slots[0].1, Slot::Held(_)));
         let file = File::options().write(true).open(home.slot("gpu.lock")).unwrap();
         file.set_modified(SystemTime::now() - Duration::from_secs(NO_BEAT_STALE_SECS + 5))
@@ -1148,9 +1271,9 @@ mod tests {
     #[test]
     fn places_leave_when_dropped_and_the_first_in_line_takes_the_slot() {
         let home = home("order");
-        let first = Place::join(&home, Lane::Local, who("A"), Kind::Run, None).unwrap();
+        let first = Place::join(&home, Lane::Local, who("A"), Kind::Run, Priority::Normal, None).unwrap();
         std::thread::sleep(Duration::from_millis(2));
-        let second = Place::join(&home, Lane::Local, who("B"), Kind::Run, None).unwrap();
+        let second = Place::join(&home, Lane::Local, who("B"), Kind::Run, Priority::Normal, None).unwrap();
         let view = scan(&home, Lane::Local, Some(second.id()));
         assert_eq!(view.place_of(first.id()), Some(1));
         assert_eq!(view.place_of(second.id()), Some(2));
@@ -1203,7 +1326,7 @@ mod tests {
     #[test]
     fn the_time_limit_and_a_request_end_a_hold() {
         let home = home("tick");
-        let mut place = Place::join(&home, Lane::Local, who("A"), Kind::Take, None).unwrap();
+        let mut place = Place::join(&home, Lane::Local, who("A"), Kind::Take, Priority::Normal, None).unwrap();
         let view = scan(&home, Lane::Local, Some(place.id()));
         let hold = try_take(&home, &view, &place, 600, true).unwrap().unwrap();
         assert_eq!(hold.tick(&home, &mut place), Tick::Keep);
@@ -1226,6 +1349,183 @@ mod tests {
         hold.release(&home, &place, "done");
         assert!(!home.slot("gpu.lock").exists());
         drop(place);
+        done(&home);
+    }
+
+    fn join(home: &Home, lane: Lane, thread: &str, priority: Priority) -> Place {
+        // Ids are nanoseconds: a short sleep keeps the joining order unambiguous.
+        std::thread::sleep(Duration::from_millis(2));
+        Place::join(home, lane, who(thread), Kind::Run, priority, None).unwrap()
+    }
+
+    fn line(view: &View) -> Vec<String> {
+        view.waiting().map(|ticket| ticket.who.thread.clone()).collect()
+    }
+
+    /// A waiter as the `gpu-lock` shipped before the class existed leaves it: the ticket's text
+    /// exactly as that version writes it, and its `.live` locked for as long as the returned
+    /// handle lives. The id sorts before every id `new_id` makes today.
+    fn older_waiter(home: &Home, lane: Lane, thread: &str) -> (String, File) {
+        let dir = home.queue(lane);
+        fs::create_dir_all(&dir).unwrap();
+        let id = "000000000000000000000001-0000000001".to_owned();
+        let live = File::create(place_file(&dir, &id, "live")).unwrap();
+        live.try_lock().unwrap();
+        fs::write(
+            place_file(&dir, &id, "ticket"),
+            format!("thread: {thread}\njob: an older job\nkind: run\njoined: 1796837312\npid: 34400\n"),
+        )
+        .unwrap();
+        (id, live)
+    }
+
+    #[test]
+    fn the_classes_parse_and_merge_is_served_first() {
+        assert_eq!(Priority::parse("merge"), Some(Priority::Merge));
+        assert_eq!(Priority::parse(" Normal "), Some(Priority::Normal));
+        assert_eq!(Priority::parse("urgent"), None);
+        assert_eq!(Priority::default(), Priority::Normal);
+        assert_eq!(Priority::SERVED, [Priority::Merge, Priority::Normal]);
+        assert_eq!(Priority::read(None), Priority::Normal, "no line: an older gpu-lock");
+        assert_eq!(Priority::read(Some("sometime")), Priority::Normal);
+        assert_eq!(Priority::Merge.name(), "merge");
+    }
+
+    #[test]
+    fn a_merge_waiter_is_ahead_of_every_normal_waiter_and_each_class_keeps_its_order() {
+        let home = home("classes");
+        let n1 = join(&home, Lane::Local, "N1", Priority::Normal);
+        let n2 = join(&home, Lane::Local, "N2", Priority::Normal);
+        let m1 = join(&home, Lane::Local, "M1", Priority::Merge);
+        let n3 = join(&home, Lane::Local, "N3", Priority::Normal);
+        let m2 = join(&home, Lane::Local, "M2", Priority::Merge);
+        let view = scan(&home, Lane::Local, None);
+        assert_eq!(line(&view), ["M1", "M2", "N1", "N2", "N3"]);
+        assert_eq!(view.place_of(m2.id()), Some(2));
+        assert_eq!(view.place_of(n1.id()), Some(3));
+        assert_eq!(view.first_to_join().map(|t| t.who.thread.as_str()), Some("N1"));
+        // Only the first merge waiter may take the free slot.
+        for other in [&n1, &n2, &n3, &m2] {
+            assert!(try_take(&home, &view, other, 60, true).unwrap().is_none());
+        }
+        let hold = try_take(&home, &view, &m1, 60, true).unwrap().unwrap();
+        let view = scan(&home, Lane::Local, None);
+        assert_eq!(line(&view), ["M2", "N1", "N2", "N3"]);
+        assert!(matches!(&view.slots[0].1, Slot::Held(lock) if lock.priority == Priority::Merge));
+        hold.release(&home, &m1, "done");
+        drop((n1, n2, n3, m1, m2));
+        done(&home);
+    }
+
+    #[test]
+    fn a_merge_waiter_never_pre_empts_the_holder() {
+        let home = home("holder");
+        let mut holder = join(&home, Lane::Local, "H", Priority::Normal);
+        let view = scan(&home, Lane::Local, Some(holder.id()));
+        let hold = try_take(&home, &view, &holder, 600, true).unwrap().unwrap();
+        let merge = join(&home, Lane::Local, "M", Priority::Merge);
+        let view = scan(&home, Lane::Local, Some(merge.id()));
+        assert_eq!(view.place_of(merge.id()), Some(1));
+        assert!(try_take(&home, &view, &merge, 60, true).unwrap().is_none());
+        assert!(!holder.asked_to_let_go(), "nobody asks the holder to go");
+        assert_eq!(hold.tick(&home, &mut holder), Tick::Keep);
+        assert_eq!(view.slot_of(holder.id()).map(|(name, _)| name), Some("gpu.lock"));
+        hold.release(&home, &holder, "done");
+        let view = scan(&home, Lane::Local, Some(merge.id()));
+        let next = try_take(&home, &view, &merge, 60, true).unwrap().unwrap();
+        assert_eq!(next.slot, "gpu.lock");
+        next.release(&home, &merge, "done");
+        drop((holder, merge));
+        done(&home);
+    }
+
+    #[test]
+    fn a_new_ticket_keeps_the_older_lines_and_adds_its_class_last() {
+        let home = home("ticketlines");
+        let place = join(&home, Lane::Build, "M", Priority::Merge);
+        let text = fs::read_to_string(place_file(&home.queue(Lane::Build), place.id(), "ticket")).unwrap();
+        let keys: Vec<&str> = text.lines().filter_map(|l| l.split(':').next()).collect();
+        assert_eq!(keys, ["thread", "job", "kind", "joined", "pid", "priority"]);
+        assert_eq!(text.lines().last(), Some("priority: merge"));
+        let view = scan(&home, Lane::Build, None);
+        assert_eq!(view.tickets[0].priority, Priority::Merge);
+        assert!(!view.tickets[0].legacy);
+        drop(place);
+        done(&home);
+    }
+
+    #[test]
+    fn a_ticket_and_a_lock_file_an_older_gpu_lock_wrote_read_as_normal() {
+        let home = home("older");
+        let (old_id, old_live) = older_waiter(&home, Lane::Local, "Old");
+        let normal = join(&home, Lane::Local, "N", Priority::Normal);
+        let merge = join(&home, Lane::Local, "M", Priority::Merge);
+        let view = scan(&home, Lane::Local, None);
+        let old = view.tickets.iter().find(|t| t.id == old_id).unwrap();
+        assert_eq!(old.priority, Priority::Normal);
+        assert!(old.legacy);
+        assert_eq!(old.who.thread, "Old");
+        assert_eq!(
+            line(&view),
+            ["M", "Old", "N"],
+            "the older waiter keeps its joining place among the normal ones"
+        );
+        // A lock file as the older gpu-lock writes it: no class line.
+        let older_lock = format!(
+            "thread: Old\nstarted: x\njob: y\nticket: {old_id}\ntook_unix: {}\nuntil: x\nuntil_unix: {}\nkind: run\npid: 1\n",
+            clock::now_secs(),
+            clock::now_secs() + 600
+        );
+        fs::write(home.slot("gpu.lock"), older_lock).unwrap();
+        let view = scan(&home, Lane::Local, None);
+        assert!(
+            matches!(&view.slots[0].1, Slot::Held(lock) if lock.priority == Priority::Normal && lock.kind == Some(Kind::Run)),
+            "{:?}",
+            view.slots[0].1
+        );
+        assert_eq!(line(&view), ["M", "N"], "the older holder is out of the line");
+        drop((normal, merge, old_live));
+        done(&home);
+    }
+
+    #[test]
+    fn a_run_first_only_by_its_class_leaves_a_stale_slot_to_an_older_gpu_lock_first_by_joining() {
+        let home = home("olderstale");
+        let (_old_id, old_live) = older_waiter(&home, Lane::Local, "Old");
+        let merge = join(&home, Lane::Local, "M", Priority::Merge);
+        // A lock file whose holder is gone: stale.
+        let gone = lock_text(
+            &who("Gone"),
+            clock::now_secs(),
+            "123-456",
+            clock::now_secs() + 600,
+            Kind::Run,
+            Priority::Normal,
+        );
+        fs::write(home.slot("gpu.lock"), &gone).unwrap();
+        let view = scan(&home, Lane::Local, Some(merge.id()));
+        assert!(matches!(view.slots[0].1, Slot::Stale(_, Stale::HolderGone)));
+        assert_eq!(view.place_of(merge.id()), Some(1));
+        assert!(try_take(&home, &view, &merge, 60, true).unwrap().is_none());
+        assert_eq!(
+            fs::read_to_string(home.slot("gpu.lock")).unwrap(),
+            gone,
+            "left for the older run"
+        );
+        // The older run takes it over (simulated: its takeover removes the file); a free slot the
+        // merge run may race for, because `create_new` lets only one of them make it.
+        fs::remove_file(home.slot("gpu.lock")).unwrap();
+        let view = scan(&home, Lane::Local, Some(merge.id()));
+        let hold = try_take(&home, &view, &merge, 60, true).unwrap().unwrap();
+        hold.release(&home, &merge, "done");
+        // With no older waiter first by joining, the merge run takes a stale slot over itself.
+        drop(old_live);
+        fs::write(home.slot("gpu.lock"), &gone).unwrap();
+        let view = scan(&home, Lane::Local, Some(merge.id()));
+        assert!(view.first_to_join().is_some_and(|first| first.id == merge.id()));
+        let hold = try_take(&home, &view, &merge, 60, true).unwrap().unwrap();
+        hold.release(&home, &merge, "done");
+        drop(merge);
         done(&home);
     }
 }

@@ -5,8 +5,10 @@
 //! [`Line`], so nothing here allocates per frame.
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
+use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
+use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
-use fh6_core::{AppConfig, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
+use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit, SpeedUnit};
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
@@ -122,10 +124,20 @@ impl Tab {
 pub enum RowId {
     /// Which view the Cluster rows edit (cockpit, hood, chase).
     EditView,
+    /// The edited view's dash's category: steps through the categories that have a shipped
+    /// dash and selects each one's first.
+    Category,
     /// The cluster carousel for the edited view.
     Cluster,
     /// The edited view's dash draws its housing (shown only for a dash that has one).
     Housing,
+    /// The edited view's dash hangs its charm pendant (shown only for a dash that offers one in
+    /// that view: a fit-list "yes" with a declared lane).
+    Charm,
+    /// Which of the dash's charms hangs (shown while its charm is on).
+    CharmStyle,
+    /// Full, Calm or Still, for every charm (shown while the dash's charm is on).
+    CharmSwing,
     /// Auto, Clear or Rain, for every dash that draws weather (shown only for such a dash).
     Weather,
     /// mph / km/h.
@@ -196,6 +208,9 @@ pub enum RowId {
     AutoPause,
     /// The stats overlay.
     Stats,
+    /// What the face buttons do in the car (info): A, B, X and Y belong to the manual gearbox, so
+    /// the row only pictures them; nothing in the OSD reads, binds or requires them.
+    FaceButtons,
 }
 
 /// A slider's range.
@@ -384,6 +399,9 @@ pub struct EditState {
     /// The anchor height the live view really uses for the edited view (a car profile may move
     /// it); `None` = the config's own anchor.
     pub live_anchor_y: Option<f32>,
+    /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
+    /// tests only (`preview-export`'s charm review states): the overlay never sets it.
+    pub charm_override: Option<(ClusterTheme, CharmDecl)>,
 }
 
 impl Default for EditState {
@@ -397,6 +415,7 @@ impl Default for EditState {
             camera: CameraApply::NextLaunch,
             profile_override: false,
             live_anchor_y: None,
+            charm_override: None,
         }
     }
 }
@@ -437,6 +456,24 @@ impl EditState {
     }
 }
 
+/// The charm declaration of `theme` as the OSD sees it: the preview override when it names
+/// `theme`, else the dash's own.
+#[must_use]
+pub fn charm_declaration(edit: &EditState, theme: ClusterTheme) -> CharmDecl {
+    match edit.charm_override {
+        Some((t, decl)) if t == theme => decl,
+        _ => charm::declaration(theme),
+    }
+}
+
+/// The lane and the charms the edited view's dash offers, when it offers a charm: a fit-list
+/// "yes" that declares a lane for the view. `None` hides the Charm rows.
+#[must_use]
+pub fn charm_offer(cfg: &AppConfig, edit: &EditState) -> Option<(CharmLane, &'static CharmFit)> {
+    let theme = theme_for_view(cfg, edit.view);
+    charm::offered(theme, edit.view, &charm_declaration(edit, theme))
+}
+
 /// Everything a row reads.
 #[derive(Clone, Copy)]
 pub struct Ctx<'a> {
@@ -455,10 +492,18 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
     match tab {
         Tab::Cluster => {
             r.push(RowId::EditView);
+            r.push(RowId::Category);
             r.push(RowId::Cluster);
             let theme = theme_for_view(ctx.cfg, ctx.edit.view);
             if fh6_clusters::housing::has_housing(theme) {
                 r.push(RowId::Housing);
+            }
+            if charm_offer(ctx.cfg, ctx.edit).is_some() {
+                r.push(RowId::Charm);
+                if ctx.cfg.charm(theme) {
+                    r.push(RowId::CharmStyle);
+                    r.push(RowId::CharmSwing);
+                }
             }
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
@@ -529,7 +574,13 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             }
         }
         Tab::Controls => {
-            for id in [RowId::OsdButton, RowId::HoldTime, RowId::AutoPause, RowId::Stats] {
+            for id in [
+                RowId::OsdButton,
+                RowId::HoldTime,
+                RowId::AutoPause,
+                RowId::Stats,
+                RowId::FaceButtons,
+            ] {
                 r.push(id);
             }
         }
@@ -542,6 +593,7 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
 pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
     match row {
         RowId::EditView
+        | RowId::Category
         | RowId::Weather
         | RowId::SpeedUnit
         | RowId::PowerUnit
@@ -551,7 +603,9 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::Preset
         | RowId::Font
         | RowId::LogoZone
-        | RowId::BlockerStyle => RowKind::Choice,
+        | RowId::BlockerStyle
+        | RowId::CharmStyle
+        | RowId::CharmSwing => RowKind::Choice,
         RowId::Cluster => RowKind::Carousel,
         RowId::ShiftPoint => RowKind::Slider(SHIFT),
         RowId::Hue => RowKind::Slider(HUE),
@@ -571,11 +625,12 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::GlassRefraction
         | RowId::ShowLogo
         | RowId::Housing
+        | RowId::Charm
         | RowId::CameraPatch
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
         RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::LearnGauges | RowId::OsdButton => RowKind::Action,
-        RowId::FactorySwatches => RowKind::Info,
+        RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
     }
 }
 
@@ -584,8 +639,12 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
 pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     match row {
         RowId::EditView => "Edit view",
+        RowId::Category => "Category",
         RowId::Cluster => "Cluster",
         RowId::Housing => "Housing",
+        RowId::Charm => "Charm",
+        RowId::CharmStyle => "Charm style",
+        RowId::CharmSwing => "Charm swing",
         RowId::Weather => "Weather",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
@@ -624,6 +683,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
         RowId::Stats => "Stats overlay",
+        RowId::FaceButtons => "Face buttons",
     }
 }
 
@@ -641,6 +701,7 @@ pub fn section(row: RowId) -> Option<&'static str> {
         RowId::BlockerStyle => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
+        RowId::FaceButtons => "Gearbox",
         _ => return None,
     })
 }
@@ -660,6 +721,11 @@ pub const PROFILE_OVERRIDE_NOTE: &str = "This car's profile overrides this setti
 /// A one-line explanation shown under the focused row.
 #[must_use]
 pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
+    // The face buttons' row says what each button does on its own second line, and no car
+    // profile overrides it.
+    if row == RowId::FaceButtons {
+        return None;
+    }
     if edit.profile_override {
         return Some(PROFILE_OVERRIDE_NOTE);
     }
@@ -668,8 +734,12 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
     }
     Some(match row {
         RowId::EditView => "The live view follows the view you edit",
+        RowId::Category => "Left and right pick a category",
         RowId::Cluster => "Left and right browse every cluster",
         RowId::Housing => "Off: the dash floats on black",
+        RowId::Charm => "A pendant that swings with the car, for this dash",
+        RowId::CharmStyle => "Left and right pick this dash's charm",
+        RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
         RowId::ShiftPoint => "Where the shift lights reach the last stage",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
@@ -706,10 +776,11 @@ pub fn set_theme_for_view(cfg: &mut AppConfig, view: View, theme: ClusterTheme) 
 /// The theme `steps` along the shipped dashes ([`fh6_clusters::catalog::shipped`], in carousel
 /// order), wrapping: the carousel offers only dashes that have merged (TJX, 2026-12-09). A saved
 /// dash that has not shipped stays where it is at 0 steps, and a step from it lands on the
-/// first (or, backwards, the last) shipped dash. With nothing shipped the theme stays.
+/// first (or, backwards, the last) shipped dash. With nothing shipped the theme stays. The
+/// Cluster card's side cards are the dashes one step either way.
 #[must_use]
 pub fn theme_step(theme: ClusterTheme, steps: i32) -> ClusterTheme {
-    let shipped = fh6_clusters::catalog::shipped();
+    let shipped = catalog::shipped();
     let n = shipped.len() as i32;
     if n == 0 {
         return theme;
@@ -723,15 +794,75 @@ pub fn theme_step(theme: ClusterTheme, steps: i32) -> ClusterTheme {
     shipped[at.rem_euclid(n) as usize].theme
 }
 
-/// Where `theme` sits in the carousel: its place (1-based) among the shipped dashes, if it has
-/// shipped, and how many have.
+/// The category `theme` is listed in (every catalog dash has one).
 #[must_use]
-pub fn carousel_place(theme: ClusterTheme) -> (Option<usize>, usize) {
-    let shipped = fh6_clusters::catalog::shipped();
-    (
-        shipped.iter().position(|e| e.theme == theme).map(|i| i + 1),
-        shipped.len(),
-    )
+pub fn theme_category(theme: ClusterTheme) -> Option<Category> {
+    catalog::entry(theme).map(|e| e.category)
+}
+
+/// The first shipped dash of `category` (by shelf), if one has shipped.
+#[must_use]
+pub fn first_shipped_in(category: Category) -> Option<ClusterTheme> {
+    catalog::shipped()
+        .iter()
+        .find(|e| e.category == category)
+        .map(|e| e.theme)
+}
+
+/// The dash the Category row selects `steps` categories along from `theme`'s: each step moves to
+/// the next category (in [`CAROUSEL_CATEGORIES`] order, wrapping) that has a shipped dash, and
+/// lands on that category's first shipped dash. A saved dash that has not shipped steps from
+/// its own category the same way. With nothing shipped, or at 0 steps, the theme stays.
+#[must_use]
+pub fn category_step(theme: ClusterTheme, steps: i32) -> ClusterTheme {
+    let Some(start) = theme_category(theme) else {
+        return theme;
+    };
+    let Some(mut at) = CAROUSEL_CATEGORIES.iter().position(|c| *c == start) else {
+        return theme;
+    };
+    if steps == 0 {
+        return theme;
+    }
+    let n = CAROUSEL_CATEGORIES.len() as i32;
+    let dir = steps.signum();
+    for _ in 0..steps.unsigned_abs() {
+        let next = (1..=n)
+            .map(|k| (at as i32 + dir * k).rem_euclid(n) as usize)
+            .find(|i| first_shipped_in(CAROUSEL_CATEGORIES[*i]).is_some());
+        let Some(next) = next else {
+            return theme;
+        };
+        at = next;
+    }
+    first_shipped_in(CAROUSEL_CATEGORIES[at]).unwrap_or(theme)
+}
+
+/// Where `theme` sits in its category: its place (1-based) among the category's shipped dashes,
+/// if it has shipped, and how many of the category's dashes have.
+#[must_use]
+pub fn category_place(theme: ClusterTheme) -> (Option<usize>, usize) {
+    let Some(category) = theme_category(theme) else {
+        return (None, 0);
+    };
+    let mut place = None;
+    let mut n = 0;
+    for e in catalog::shipped().iter().filter(|e| e.category == category) {
+        n += 1;
+        if e.theme == theme {
+            place = Some(n);
+        }
+    }
+    (place, n)
+}
+
+/// Writes `theme`'s place in its category into `out` (appended): "2 of 3", or "– of 3" for a dash
+/// that has not shipped.
+pub fn write_place(theme: ClusterTheme, out: &mut Line) {
+    let _ = match category_place(theme) {
+        (Some(i), n) => write!(out, "{i} of {n}"),
+        (None, n) => write!(out, "\u{2013} of {n}"),
+    };
 }
 
 /// The display name of a cluster: its catalog row's (`fh6_clusters::catalog`, the only copy).
@@ -854,7 +985,22 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
             RowId::BlockerStyle => out.write_str(cfg.oem_dash_style.label()),
-            RowId::Cluster => out.write_str(theme_label(theme_for_view(cfg, edit.view))),
+            RowId::CharmStyle => {
+                let theme = theme_for_view(cfg, edit.view);
+                let charm = charm_offer(cfg, edit).and_then(|(_, f)| charm::chosen(cfg, theme, f));
+                out.write_str(charm.map_or("None", CharmId::label))
+            }
+            RowId::CharmSwing => out.write_str(cfg.charm_swing().name()),
+            RowId::Category => {
+                out.write_str(theme_category(theme_for_view(cfg, edit.view)).map_or("", Category::label))
+            }
+            RowId::Cluster => {
+                // The unfocused row's one line; the focused row draws its card instead.
+                let theme = theme_for_view(cfg, edit.view);
+                let r = write!(out, "{} \u{b7} ", theme_label(theme));
+                write_place(theme, out);
+                r
+            }
             RowId::SpeedUnit => out.write_str(match cfg.speed_unit {
                 SpeedUnit::Mph => "mph",
                 SpeedUnit::Kmh => "km/h",
@@ -885,6 +1031,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 Ok(())
             }
             RowId::FactorySwatches => out.write_str("Auto"),
+            RowId::FaceButtons => out.write_str("Never used by the overlay"),
             _ => Ok(()),
         },
     };
@@ -905,6 +1052,7 @@ pub fn logo_zone_label(zone: LogoZone) -> &'static str {
 pub fn toggle_value(row: RowId, cfg: &AppConfig, view: View) -> bool {
     match row {
         RowId::Housing => fh6_clusters::housing::shown(cfg, theme_for_view(cfg, view)),
+        RowId::Charm => cfg.charm(theme_for_view(cfg, view)),
         RowId::PaletteLock => cfg.palette_seed.is_some(),
         RowId::GlassRefraction => cfg.glass_refraction,
         RowId::ShowLogo => cfg.show_logo,
@@ -985,6 +1133,7 @@ pub fn adjust(
             let on = !toggle_value(row, cfg, edit.view);
             match row {
                 RowId::Housing => fh6_clusters::housing::set(cfg, theme_for_view(cfg, edit.view), on),
+                RowId::Charm => cfg.set_charm(theme_for_view(cfg, edit.view), on),
                 RowId::PaletteLock => cfg.palette_seed = on.then(|| new_seed(0)),
                 RowId::GlassRefraction => cfg.glass_refraction = on,
                 RowId::ShowLogo => cfg.show_logo = on,
@@ -998,8 +1147,9 @@ pub fn adjust(
                 _ => return Effect::default(),
             }
             Effect {
-                // The Logo shows row comes and goes with the logo.
-                rows: row == RowId::ShowLogo,
+                // The Logo shows row comes and goes with the logo, the charm's style and swing
+                // rows with the charm.
+                rows: matches!(row, RowId::ShowLogo | RowId::Charm),
                 ..Effect::CHANGED
             }
         }
@@ -1042,17 +1192,13 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
                 ..Effect::default()
             }
         }
+        RowId::Category => {
+            let next = category_step(theme_for_view(cfg, edit.view), d);
+            select_theme(cfg, edit, next)
+        }
         RowId::Cluster => {
-            let before = theme_for_view(cfg, edit.view);
-            let next = theme_step(before, d);
-            set_theme_for_view(cfg, edit.view, next);
-            Effect {
-                changed: true,
-                // The Housing and Weather rows come and go with the dash.
-                rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
-                    || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next),
-                ..Effect::default()
-            }
+            let next = theme_step(theme_for_view(cfg, edit.view), d);
+            select_theme(cfg, edit, next)
         }
         RowId::BlockerStyle => {
             cfg.oem_dash_style = cfg.oem_dash_style.step(d);
@@ -1060,6 +1206,24 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
         }
         RowId::Weather => {
             cfg.weather = cfg.weather().step(d);
+            Effect::CHANGED
+        }
+        RowId::CharmStyle => {
+            let theme = theme_for_view(cfg, edit.view);
+            let Some((_, fit)) = charm_offer(cfg, edit) else {
+                return Effect::default();
+            };
+            let next = charm::chosen(cfg, theme, fit).and_then(|c| charm::step_charm(fit.charms, c, d));
+            match next {
+                Some(c) if cfg.charm_style(theme) != Some(c) => {
+                    cfg.set_charm_style(theme, c);
+                    Effect::CHANGED
+                }
+                _ => Effect::default(),
+            }
+        }
+        RowId::CharmSwing => {
+            cfg.charm_swing = cfg.charm_swing().step(d);
             Effect::CHANGED
         }
         RowId::SpeedUnit => {
@@ -1130,6 +1294,25 @@ fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) 
             Effect::CHANGED
         }
         _ => Effect::default(),
+    }
+}
+
+/// Makes `next` the edited view's dash (the Category and Cluster rows).
+fn select_theme(cfg: &mut AppConfig, edit: &EditState, next: ClusterTheme) -> Effect {
+    let before = theme_for_view(cfg, edit.view);
+    let offered_before = charm_offer(cfg, edit).is_some();
+    let charm_before = offered_before && cfg.charm(before);
+    set_theme_for_view(cfg, edit.view, next);
+    let offered_next = charm_offer(cfg, edit).is_some();
+    let charm_next = offered_next && cfg.charm(next);
+    Effect {
+        changed: true,
+        // The Housing, Charm and Weather rows come and go with the dash.
+        rows: fh6_clusters::housing::has_housing(before) != fh6_clusters::housing::has_housing(next)
+            || fh6_clusters::weather::supported(before) != fh6_clusters::weather::supported(next)
+            || offered_before != offered_next
+            || charm_before != charm_next,
+        ..Effect::default()
     }
 }
 
@@ -1271,6 +1454,100 @@ mod tests {
     }
 
     #[test]
+    fn charm_rows_show_for_no_dash_today() {
+        let cfg = AppConfig::default();
+        for view in [View::Cockpit, View::Hood, View::Chase] {
+            for e in &fh6_clusters::catalog::CATALOG {
+                let mut cfg = cfg.clone();
+                set_theme_for_view(&mut cfg, view, e.theme);
+                cfg.set_charm(e.theme, true);
+                let edit = EditState {
+                    view,
+                    ..EditState::default()
+                };
+                let list = rows(Tab::Cluster, ctx(&cfg, &edit));
+                for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+                    assert!(!list.as_slice().contains(&row), "{} {view:?}: {row:?}", e.display);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn charm_rows_follow_a_declared_lane_and_pick_only_the_dash_charms() {
+        use fh6_clusters::common::charm::{CharmDecl, CharmLane};
+        let mut cfg = AppConfig::default();
+        let mut fit = ConfigOnlyFit;
+        let theme = ClusterTheme::AmgMbuxSuperscreen;
+        cfg.cockpit_hud_style = theme;
+        let mut edit = EditState {
+            charm_override: Some((
+                theme,
+                CharmDecl {
+                    cockpit: Some(CharmLane::CockpitLeft),
+                    ..CharmDecl::NONE
+                },
+            )),
+            ..EditState::default()
+        };
+        let list = |cfg: &AppConfig, edit: &EditState| rows(Tab::Cluster, ctx(cfg, edit));
+        let at = |cfg: &AppConfig, edit: &EditState, row| list(cfg, edit).as_slice().iter().position(|r| *r == row);
+        assert_eq!(
+            at(&cfg, &edit, RowId::Charm),
+            at(&cfg, &edit, RowId::Housing).map(|i| i + 1)
+        );
+        assert_eq!(at(&cfg, &edit, RowId::CharmStyle), None, "style shows only while on");
+        assert!(!toggle_value(RowId::Charm, &cfg, edit.view), "off by default");
+
+        let e = adjust(RowId::Charm, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed && e.rows);
+        assert!(cfg.charm(theme));
+        assert_eq!(
+            at(&cfg, &edit, RowId::CharmStyle),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 1)
+        );
+        assert_eq!(
+            at(&cfg, &edit, RowId::CharmSwing),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 2)
+        );
+        assert_eq!(
+            at(&cfg, &edit, RowId::Weather),
+            at(&cfg, &edit, RowId::Charm).map(|i| i + 3)
+        );
+
+        // The picker steps through this dash's two charms only (brand fob, sapphire drop).
+        let mut line = Line::new();
+        format_value(RowId::CharmStyle, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Brand fob");
+        adjust(RowId::CharmStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::SapphireDrop));
+        adjust(RowId::CharmStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::BrandFob));
+        adjust(RowId::CharmStyle, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_style(theme), Some(CharmId::SapphireDrop));
+
+        format_value(RowId::CharmSwing, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Calm");
+        adjust(RowId::CharmSwing, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_swing(), fh6_core::CharmSwing::Still);
+        adjust(RowId::CharmSwing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        adjust(RowId::CharmSwing, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.charm_swing(), fh6_core::CharmSwing::Full);
+
+        // The hood view: a 3D dash shows no charm there, even with a hood lane.
+        edit.view = View::Hood;
+        cfg.bonnet_hud_style = theme;
+        assert_eq!(at(&cfg, &edit, RowId::Charm), None);
+        for row in [RowId::Charm, RowId::CharmStyle, RowId::CharmSwing] {
+            assert!(!label(row, &fit).is_empty());
+            assert!(help(row, &edit).is_some());
+        }
+        assert_eq!(kind(RowId::Charm, &fit), RowKind::Toggle);
+        assert_eq!(kind(RowId::CharmStyle, &fit), RowKind::Choice);
+        assert_eq!(kind(RowId::CharmSwing, &fit), RowKind::Choice);
+    }
+
+    #[test]
     fn housing_row_follows_the_edited_dash_and_toggles_its_choice() {
         let mut cfg = AppConfig::default();
         let mut edit = EditState::default();
@@ -1355,14 +1632,16 @@ mod tests {
         assert!(shipped.len() >= 10, "the ten of 2026-12-09");
         // A full lap forwards visits every shipped dash once, in carousel order, and comes back.
         let first = shipped[0].theme;
+        let last = shipped[shipped.len() - 1].theme;
         let mut t = first;
-        for (i, e) in shipped.iter().enumerate() {
+        for e in shipped {
             assert_eq!(t, e.theme);
-            assert_eq!(carousel_place(t), (Some(i + 1), shipped.len()));
             t = theme_step(t, 1);
         }
         assert_eq!(t, first, "wraps");
-        assert_eq!(theme_step(first, -1), shipped[shipped.len() - 1].theme);
+        // The side cards' neighbours wrap at both ends of the shipped list.
+        assert_eq!(theme_step(first, -1), last);
+        assert_eq!(theme_step(last, 1), first);
         // A saved dash that has not shipped still loads: it stays at 0 steps and has no place,
         // and a step from it lands on the first or the last shipped dash.
         if let Some(unshipped) = ClusterTheme::all()
@@ -1371,11 +1650,150 @@ mod tests {
             .find(|t| !fh6_clusters::catalog::is_shipped(*t))
         {
             assert_eq!(theme_step(unshipped, 0), unshipped);
-            assert_eq!(carousel_place(unshipped), (None, shipped.len()));
+            assert_eq!(category_place(unshipped).0, None);
             assert_eq!(theme_step(unshipped, 1), first);
             assert_eq!(theme_step(unshipped, 2), theme_step(first, 1));
-            assert_eq!(theme_step(unshipped, -1), shipped[shipped.len() - 1].theme);
+            assert_eq!(theme_step(unshipped, -1), last);
         }
+    }
+
+    /// The categories with a shipped dash, in carousel order.
+    fn shipped_categories() -> Vec<Category> {
+        CAROUSEL_CATEGORIES
+            .into_iter()
+            .filter(|c| fh6_clusters::catalog::shipped().iter().any(|e| e.category == *c))
+            .collect()
+    }
+
+    #[test]
+    fn the_count_is_the_place_within_the_category_shipped_dashes() {
+        let shipped = fh6_clusters::catalog::shipped();
+        for c in shipped_categories() {
+            let in_cat: Vec<_> = shipped.iter().filter(|e| e.category == c).collect();
+            for (i, e) in in_cat.iter().enumerate() {
+                assert_eq!(category_place(e.theme), (Some(i + 1), in_cat.len()), "{}", e.display);
+                let mut line = Line::new();
+                write_place(e.theme, &mut line);
+                assert_eq!(line.as_str(), format!("{} of {}", i + 1, in_cat.len()));
+            }
+        }
+        // A dash that has not shipped has no place, out of its category's shipped dashes.
+        for e in fh6_clusters::catalog::CATALOG
+            .iter()
+            .filter(|e| !fh6_clusters::catalog::is_shipped(e.theme))
+        {
+            let n = shipped.iter().filter(|s| s.category == e.category).count();
+            assert_eq!(category_place(e.theme), (None, n), "{}", e.display);
+            let mut line = Line::new();
+            write_place(e.theme, &mut line);
+            assert_eq!(line.as_str(), format!("\u{2013} of {n}"));
+        }
+    }
+
+    #[test]
+    fn the_category_row_steps_only_through_categories_with_a_shipped_dash() {
+        let shipped = fh6_clusters::catalog::shipped();
+        let cats = shipped_categories();
+        assert!(!cats.is_empty());
+        // From any shipped dash, right lands on the next category with a shipped dash (wrapping)
+        // and on its first shipped dash, by shelf; left on the one before.
+        for e in shipped {
+            let at = cats
+                .iter()
+                .position(|c| *c == e.category)
+                .expect("its category has shipped");
+            let next = cats[(at + 1) % cats.len()];
+            let prev = cats[(at + cats.len() - 1) % cats.len()];
+            let right = category_step(e.theme, 1);
+            let left = category_step(e.theme, -1);
+            assert_eq!(theme_category(right), Some(next), "{}", e.display);
+            assert_eq!(theme_category(left), Some(prev), "{}", e.display);
+            assert_eq!(Some(right), first_shipped_in(next));
+            assert_eq!(Some(left), first_shipped_in(prev));
+            let first_of_next = shipped.iter().find(|s| s.category == next).map(|s| s.theme);
+            assert_eq!(Some(right), first_of_next, "the first shipped dash by shelf");
+            assert_eq!(category_place(right).0, Some(1));
+            assert_eq!(category_step(e.theme, 0), e.theme);
+        }
+        // A full lap visits every category with a shipped dash once, in order, and comes back.
+        let start = shipped[0].theme;
+        let mut t = start;
+        for c in &cats {
+            assert_eq!(theme_category(t), Some(*c));
+            t = category_step(t, 1);
+        }
+        assert_eq!(t, start, "wraps");
+        assert_eq!(category_step(start, cats.len() as i32), start);
+        // No category without a shipped dash is ever offered.
+        for c in CAROUSEL_CATEGORIES.into_iter().filter(|c| !cats.contains(c)) {
+            assert_eq!(first_shipped_in(c), None);
+        }
+        // A saved dash that has not shipped steps from its own category to the next one (or the
+        // one before) that has a shipped dash.
+        for e in fh6_clusters::catalog::CATALOG
+            .iter()
+            .filter(|e| !fh6_clusters::catalog::is_shipped(e.theme))
+        {
+            let at = CAROUSEL_CATEGORIES
+                .iter()
+                .position(|c| *c == e.category)
+                .expect("listed");
+            let n = CAROUSEL_CATEGORIES.len();
+            let after = (1..=n)
+                .map(|k| CAROUSEL_CATEGORIES[(at + k) % n])
+                .find(|c| cats.contains(c));
+            let before = (1..=n)
+                .map(|k| CAROUSEL_CATEGORIES[(at + n * 2 - k) % n])
+                .find(|c| cats.contains(c));
+            assert_eq!(theme_category(category_step(e.theme, 1)), after, "{}", e.display);
+            assert_eq!(theme_category(category_step(e.theme, -1)), before, "{}", e.display);
+            assert_eq!(category_step(e.theme, 0), e.theme);
+        }
+    }
+
+    #[test]
+    fn the_category_row_shows_the_dash_category_and_selects_its_first_dash() {
+        let mut cfg = AppConfig::default();
+        let mut edit = EditState::default();
+        let mut fit = ConfigOnlyFit;
+        let list = rows(Tab::Cluster, ctx(&cfg, &edit));
+        assert_eq!(
+            &list.as_slice()[..3],
+            [RowId::EditView, RowId::Category, RowId::Cluster]
+        );
+        assert_eq!(kind(RowId::Category, &fit), RowKind::Choice);
+        assert_eq!(label(RowId::Category, &fit), "Category");
+        assert_eq!(help(RowId::Category, &edit), Some("Left and right pick a category"));
+
+        let shipped = fh6_clusters::catalog::shipped();
+        cfg.cockpit_hud_style = shipped[shipped.len() - 1].theme;
+        let mut line = Line::new();
+        format_value(RowId::Category, ctx(&cfg, &edit), &mut line);
+        let cat = theme_category(cfg.cockpit_hud_style).expect("a category");
+        assert_eq!(line.as_str(), cat.label());
+        // The unfocused Cluster row: the name and the place within the category.
+        format_value(RowId::Cluster, ctx(&cfg, &edit), &mut line);
+        let mut place = Line::new();
+        write_place(cfg.cockpit_hud_style, &mut place);
+        assert_eq!(
+            line.as_str(),
+            format!("{} \u{b7} {}", theme_label(cfg.cockpit_hud_style), place.as_str())
+        );
+
+        // Right from the last shipped dash wraps to the first category's first dash.
+        let e = adjust(RowId::Category, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert!(e.changed);
+        assert_eq!(
+            cfg.cockpit_hud_style,
+            category_step(shipped[shipped.len() - 1].theme, 1)
+        );
+        // It edits the edited view only.
+        edit.view = View::Hood;
+        cfg.bonnet_hud_style = shipped[0].theme;
+        let cockpit = cfg.cockpit_hud_style;
+        adjust(RowId::Category, -1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.bonnet_hud_style, category_step(shipped[0].theme, -1));
+        assert_eq!(cfg.cockpit_hud_style, cockpit);
     }
 
     /// A backend that offers the resync action and records the camera it was asked for.

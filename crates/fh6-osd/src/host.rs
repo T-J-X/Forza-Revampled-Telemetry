@@ -16,7 +16,7 @@ use crate::anim::{AnimTargets, OsdAnim};
 use crate::draw::{self, DrawInput, Frame, LiveStatus, Thumb};
 use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
-use crate::model::{self, Tab};
+use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme};
@@ -24,8 +24,10 @@ use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, T
 use std::path::Path;
 use std::time::Duration;
 
-/// Thumbnail clusters kept alive (the five shown plus a few recent ones).
-const THUMB_CACHE: usize = 9;
+/// Thumbnails the Cluster card shows: the selected dash and the shipped dash either side.
+const THUMBS: usize = 3;
+/// Thumbnail clusters kept alive (the three shown plus a few recent ones).
+const THUMB_CACHE: usize = 7;
 
 /// The OSD as a render loop sees it.
 pub struct OsdHost {
@@ -35,7 +37,7 @@ pub struct OsdHost {
     pub anim: OsdAnim,
     fit: Box<dyn CockpitFit>,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
-    order: [Option<ClusterTheme>; 5],
+    order: [Option<ClusterTheme>; THUMBS],
     last_tab: Tab,
     /// The studio the OSD's glass mirrors (the Liquid Glass cluster's, so both look like one
     /// material); `None` falls back to the kit's analytic studio.
@@ -70,8 +72,8 @@ impl OsdHost {
             ctl: OsdController::new(),
             anim: OsdAnim::new(tokens),
             fit,
-            thumbs: Vec::with_capacity(THUMB_CACHE + 1),
-            order: [None; 5],
+            thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
+            order: [None; THUMBS],
             last_tab: Tab::Cluster,
             env: None,
             drive: None,
@@ -162,8 +164,11 @@ impl OsdHost {
         out
     }
 
-    fn carousel_visible(&self) -> bool {
-        self.ctl.tab() == Tab::Cluster && self.ctl.mode() == Mode::Browse
+    /// The Cluster card shows: its row has focus (unfocused it is one line, with no thumbnails).
+    fn carousel_visible(&self, cfg: &AppConfig) -> bool {
+        self.ctl.tab() == Tab::Cluster
+            && self.ctl.mode() == Mode::Browse
+            && self.ctl.focused_row(cfg, &*self.fit) == Some(RowId::Cluster)
     }
 
     /// Loads the studio the glass mirrors and the driving position's layers, once. They are
@@ -186,14 +191,14 @@ impl OsdHost {
     /// [`OsdHost::prepare`] makes them again.
     pub fn device_changed(&mut self) {
         self.thumbs.clear();
-        self.order = [None; 5];
+        self.order = [None; THUMBS];
         self.env = None;
         self.drive = None;
         self.loaded = false;
     }
 
-    /// Creates the carousel's clusters if the selection moved, and loads the OSD's assets if
-    /// [`OsdHost::load_assets`] has not. Call before `begin_frame`.
+    /// Creates the Cluster card's clusters if the selection moved while its row has focus, and
+    /// loads the OSD's assets if [`OsdHost::load_assets`] has not. Call before `begin_frame`.
     pub fn prepare(
         &mut self,
         kit: &mut Kit,
@@ -203,13 +208,13 @@ impl OsdHost {
         cfg: &AppConfig,
     ) {
         self.load_assets(kit, device, queue, assets);
-        if !self.carousel_visible() {
+        if !self.carousel_visible(cfg) {
             return;
         }
         let selected = model::theme_for_view(cfg, self.ctl.edit.view);
-        let mut order = [None; 5];
+        let mut order = [None; THUMBS];
         for (i, slot) in order.iter_mut().enumerate() {
-            *slot = Some(model::theme_step(selected, i as i32 - 2));
+            *slot = Some(model::theme_step(selected, i as i32 - 1));
         }
         if order == self.order {
             return;
@@ -238,7 +243,7 @@ impl OsdHost {
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
         let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.update(&to, input.dt);
-        if self.carousel_visible() {
+        if self.carousel_visible(cfg) {
             for (theme, cluster) in &mut self.thumbs {
                 if self.order.contains(&Some(*theme)) {
                     cluster.update(input);
@@ -295,8 +300,8 @@ impl OsdHost {
         live_name: &'static str,
         status: LiveStatus,
     ) {
-        let mut thumbs: [Option<Thumb<'_>>; 5] = [None; 5];
-        if self.carousel_visible() {
+        let mut thumbs: [Option<Thumb<'_>>; THUMBS] = [None; THUMBS];
+        if self.carousel_visible(cfg) {
             for (slot, theme) in thumbs.iter_mut().zip(self.order) {
                 let Some(theme) = theme else { continue };
                 *slot = self.thumbs.iter().find(|(t, _)| *t == theme).map(|(t, c)| Thumb {
@@ -543,9 +548,13 @@ mod gates {
     type State = (&'static str, fn(&mut OsdHost, &mut AppConfig) -> Duration);
 
     /// One state per kind of row and per mode: what `preview-export --osd` renders.
-    const STATES: [State; 9] = [
+    const STATES: [State; 10] = [
         ("the carousel", |h, c| {
             assert!(h.focus_row(Tab::Cluster, RowId::Cluster, c));
+            Duration::ZERO
+        }),
+        ("the category row", |h, c| {
+            assert!(h.focus_row(Tab::Cluster, RowId::Category, c));
             Duration::ZERO
         }),
         ("a hue slider", |h, c| {
@@ -702,15 +711,17 @@ mod gates {
         host.load_assets(&mut old.kit, &old.device, &old.queue, assets);
         let loaded = (host.env, host.drive);
         assert!(loaded.0.is_some() && loaded.1.is_some(), "the stand-in files load");
-        // `prepare` finds them loaded and reads nothing again; it builds the carousel.
+        // `prepare` finds them loaded and reads nothing again; it builds the Cluster card: the
+        // selected dash and its neighbours (fewer while fewer than three dashes have shipped).
+        let shown = fh6_clusters::catalog::shipped().len().clamp(1, THUMBS);
         host.prepare(&mut old.kit, &old.device, &old.queue, assets, &cfg);
         assert_eq!((host.env, host.drive), loaded);
-        assert_eq!(host.thumbs.len(), 5);
+        assert_eq!(host.thumbs.len(), shown);
 
         // The device is lost: nothing made for the old kit is kept.
         host.device_changed();
         assert!(host.env.is_none() && host.drive.is_none() && !host.loaded);
-        assert!(host.thumbs.is_empty() && host.order == [None; 5]);
+        assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
 
         // The new kit gets its own images and its own carousel.
         let mut new = NoopKit::new();
@@ -727,12 +738,27 @@ mod gates {
         ] {
             assert_eq!(new.kit.images().size(image), Some((4, 4)));
         }
-        assert_eq!(host.thumbs.len(), 5);
+        assert_eq!(host.thumbs.len(), shown);
 
         // Without an assets folder nothing loads, and nothing is looked for again each frame.
         host.device_changed();
         host.load_assets(&mut new.kit, &new.device, &new.queue, None);
         assert!(host.loaded && host.env.is_none() && host.drive.is_none());
+
+        // Only the focused Cluster row shows its card: with another row focused no thumbnail is
+        // made, and the card's three come when the row takes focus.
+        assert!(host.focus_row(Tab::Cluster, RowId::Category, &cfg));
+        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert!(host.thumbs.is_empty() && host.order == [None; THUMBS]);
+        assert!(host.focus_row(Tab::Cluster, RowId::Cluster, &cfg));
+        host.prepare(&mut new.kit, &new.device, &new.queue, None, &cfg);
+        assert_eq!(host.thumbs.len(), shown);
+        let selected = model::theme_for_view(&cfg, View::Cockpit);
+        assert_eq!(
+            host.order,
+            [-1, 0, 1].map(|d| Some(model::theme_step(selected, d))),
+            "the previous, the selected and the next shipped dash"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

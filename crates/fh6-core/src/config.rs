@@ -597,6 +597,169 @@ serde_by_name!(
     "a dash blocker style (Off, Dome, CarbonGloss or CarbonFrosted)"
 );
 
+/// One of the six charms a dash may hang in its charm lane (`CharmStyle`; spec
+/// `docs/specs/charm.md`, charms C1 to C6). Which charms a dash offers is the fit list in
+/// `fh6_clusters::common::charm`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum CharmId {
+    /// C1: a silk amulet pouch on a knotted cord (`"Omamori"`).
+    Omamori,
+    /// C2: a hanging strap ring (`"TsurikawaRing"`).
+    TsurikawaRing,
+    /// C3: a sapphire teardrop on a fine cable (`"SapphireDrop"`).
+    SapphireDrop,
+    /// C4: a machined titanium mini piston on a ball chain (`"TitaniumPiston"`).
+    TitaniumPiston,
+    /// C5: a leather key fob with the driven car's brand roundel (`"BrandFob"`).
+    BrandFob,
+    /// C6: a crystal shard on a thin chain (`"PrismShard"`).
+    PrismShard,
+}
+
+impl CharmId {
+    /// Every charm, C1 to C6.
+    pub const ALL: [CharmId; 6] = [
+        CharmId::Omamori,
+        CharmId::TsurikawaRing,
+        CharmId::SapphireDrop,
+        CharmId::TitaniumPiston,
+        CharmId::BrandFob,
+        CharmId::PrismShard,
+    ];
+
+    /// The config name (`"Omamori"`, `"TsurikawaRing"`, ...).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "Omamori",
+            CharmId::TsurikawaRing => "TsurikawaRing",
+            CharmId::SapphireDrop => "SapphireDrop",
+            CharmId::TitaniumPiston => "TitaniumPiston",
+            CharmId::BrandFob => "BrandFob",
+            CharmId::PrismShard => "PrismShard",
+        }
+    }
+
+    /// The spec's code (`"C1"` to `"C6"`).
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "C1",
+            CharmId::TsurikawaRing => "C2",
+            CharmId::SapphireDrop => "C3",
+            CharmId::TitaniumPiston => "C4",
+            CharmId::BrandFob => "C5",
+            CharmId::PrismShard => "C6",
+        }
+    }
+
+    /// The name the OSD shows (`"Omamori"`, `"Tsurikawa ring"`, ...).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            CharmId::Omamori => "Omamori",
+            CharmId::TsurikawaRing => "Tsurikawa ring",
+            CharmId::SapphireDrop => "Sapphire drop",
+            CharmId::TitaniumPiston => "Titanium piston",
+            CharmId::BrandFob => "Brand fob",
+            CharmId::PrismShard => "Prism shard",
+        }
+    }
+}
+
+impl FromStr for CharmId {
+    type Err = ParseSettingError;
+
+    /// A charm's config name or its spec code (`C1` to `C6`), in any case and with surrounding
+    /// spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        CharmId::ALL
+            .into_iter()
+            .find(|c| c.name().eq_ignore_ascii_case(s) || c.code().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "charm" })
+    }
+}
+
+impl fmt::Display for CharmId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(
+    CharmId,
+    "a charm (Omamori, TsurikawaRing, SapphireDrop, TitaniumPiston, BrandFob or PrismShard)"
+);
+
+/// How the charm pendant swings (`CharmSwing`): one global choice for every dash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CharmSwing {
+    /// Damping ratio 0.18, clamp ±28° (`"Full"`).
+    Full,
+    /// Damping ratio 0.30, clamp ±18° (`"Calm"`, the default).
+    #[default]
+    Calm,
+    /// Parked at its rest pose (`"Still"`).
+    Still,
+}
+
+impl CharmSwing {
+    /// Every option, in the order the OSD steps through them.
+    pub const ALL: [CharmSwing; 3] = [CharmSwing::Full, CharmSwing::Calm, CharmSwing::Still];
+
+    /// The config name, which the OSD shows too (`"Full"`, `"Calm"`, `"Still"`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            CharmSwing::Full => "Full",
+            CharmSwing::Calm => "Calm",
+            CharmSwing::Still => "Still",
+        }
+    }
+
+    /// The option `steps` along [`CharmSwing::ALL`], wrapping.
+    #[must_use]
+    pub fn step(self, steps: i32) -> CharmSwing {
+        let idx: i64 = match self {
+            CharmSwing::Full => 0,
+            CharmSwing::Calm => 1,
+            CharmSwing::Still => 2,
+        };
+        let next = (idx + i64::from(steps)).rem_euclid(Self::ALL.len() as i64);
+        Self::ALL[next as usize]
+    }
+}
+
+impl FromStr for CharmSwing {
+    type Err = ParseSettingError;
+
+    /// An option's config name, in any case and with surrounding spaces ignored.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseSettingError`] for any other name.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        CharmSwing::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(s))
+            .ok_or(ParseSettingError { setting: "charm swing" })
+    }
+}
+
+impl fmt::Display for CharmSwing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+serde_by_name!(CharmSwing, "a charm swing (Full, Calm or Still)");
+
 /// Every user setting of the overlay, as stored in `config.json`.
 ///
 /// Load it with [`AppConfig::try_load`], [`AppConfig::load`] or [`AppConfig::from_json_str`].
@@ -745,11 +908,23 @@ pub struct AppConfig {
     /// whether a dash that has a housing (a slab, bezel or wheel face round its display) draws
     /// it. A dash with no entry uses its own default (`fh6_clusters::housing`). Read it with
     /// [`AppConfig::housing`].
-    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "housing_lenient")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "on_off_map_lenient")]
     pub housing: BTreeMap<String, bool>,
     /// The weather for every dash that draws it (`"Weather": "Rain"`; Auto, Clear or Rain). Read
     /// it with [`AppConfig::weather`]; which dashes draw weather is `fh6_clusters::weather`.
     pub weather: WeatherMode,
+    /// The charm pendant per dash, by dash name (`"Charm": {"LiquidGlass": true}`): on or off,
+    /// off for a dash with no entry. Only a dash that can take a charm shows it
+    /// (`fh6_clusters::common::charm`). Read it with [`AppConfig::charm`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "on_off_map_lenient")]
+    pub charm: BTreeMap<String, bool>,
+    /// The charm each dash hangs, by dash name (`"CharmStyle": {"LiquidGlass": "SapphireDrop"}`);
+    /// a dash with no entry hangs the first charm it offers. Read it with
+    /// [`AppConfig::charm_style`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "charm_style_lenient")]
+    pub charm_style: BTreeMap<String, CharmId>,
+    /// How every charm swings (`"CharmSwing": "Calm"`; Full, Calm or Still).
+    pub charm_swing: CharmSwing,
 
     // OSD and controller.
     /// Pause the game while the OSD is open.
@@ -925,6 +1100,9 @@ impl Default for AppConfig {
             game_install_dir: String::new(),
             housing: BTreeMap::new(),
             weather: WeatherMode::Auto,
+            charm: BTreeMap::new(),
+            charm_style: BTreeMap::new(),
+            charm_swing: CharmSwing::Calm,
             extra: Map::new(),
         }
     }
@@ -979,6 +1157,34 @@ impl AppConfig {
     #[must_use]
     pub fn weather(&self) -> WeatherMode {
         self.weather
+    }
+
+    /// Whether the driver turned `theme`'s charm pendant on (off when they made no choice).
+    #[must_use]
+    pub fn charm(&self, theme: ClusterTheme) -> bool {
+        self.charm.get(theme.name()).copied().unwrap_or(false)
+    }
+
+    /// Records the driver's charm choice for `theme`.
+    pub fn set_charm(&mut self, theme: ClusterTheme, on: bool) {
+        self.charm.insert(theme.name().to_string(), on);
+    }
+
+    /// The charm the driver picked for `theme`, or `None` when they picked none.
+    #[must_use]
+    pub fn charm_style(&self, theme: ClusterTheme) -> Option<CharmId> {
+        self.charm_style.get(theme.name()).copied()
+    }
+
+    /// Records the charm the driver picked for `theme`.
+    pub fn set_charm_style(&mut self, theme: ClusterTheme, charm: CharmId) {
+        self.charm_style.insert(theme.name().to_string(), charm);
+    }
+
+    /// How every charm swings (Calm by default).
+    #[must_use]
+    pub fn charm_swing(&self) -> CharmSwing {
+        self.charm_swing
     }
 
     /// The listening and forwarding ports, with invalid values replaced by the defaults.
@@ -1323,10 +1529,31 @@ fn migrate_key_spellings(raw: &mut Map<String, Value>) {
     }
 }
 
-/// The `Housing` map, keeping each entry that reads as on or off (`true`, `false`, or the text
-/// `on`, `off`, `true`, `false` in any case) and dropping any other, so one bad entry loses only
-/// itself. Anything but an object reads as no choices.
-fn housing_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, bool>, D::Error> {
+/// The `CharmStyle` map, keeping each entry that names a charm ([`CharmId`]'s `FromStr`) and
+/// dropping any other with a warning, so one bad entry loses only itself. Anything but an object
+/// reads as no choices.
+fn charm_style_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, CharmId>, D::Error> {
+    let raw = Value::deserialize(d)?;
+    let Value::Object(map) = raw else {
+        tracing::warn!(value = ?raw, "CharmStyle is not an object; no charm choices loaded");
+        return Ok(BTreeMap::new());
+    };
+    Ok(map
+        .into_iter()
+        .filter_map(|(k, v)| {
+            let charm = v.as_str().and_then(|s| s.parse::<CharmId>().ok());
+            if charm.is_none() {
+                tracing::warn!(dash = %k, value = ?v, "CharmStyle entry dropped: not a charm");
+            }
+            charm.map(|c| (k, c))
+        })
+        .collect())
+}
+
+/// An on/off map by dash name (`Housing`, `Charm`), keeping each entry that reads as on or off
+/// (`true`, `false`, or the text `on`, `off`, `true`, `false` in any case) and dropping any
+/// other, so one bad entry loses only itself. Anything but an object reads as no choices.
+fn on_off_map_lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, bool>, D::Error> {
     let raw = Value::deserialize(d)?;
     let Value::Object(map) = raw else {
         return Ok(BTreeMap::new());
@@ -2033,6 +2260,66 @@ mod tests {
         let json = serde_json::to_string(&cfg).expect("serializes");
         assert!(json.contains(r#""Weather":"Clear""#), "{json}");
         assert_eq!(load(&json).weather(), WeatherMode::Clear);
+    }
+
+    #[test]
+    fn charm_is_off_by_default_per_dash_and_bad_entries_drop_alone() {
+        let d = AppConfig::default();
+        assert!(!d.charm(ClusterTheme::LiquidGlass), "off by default everywhere");
+        assert_eq!(d.charm_style(ClusterTheme::LiquidGlass), None);
+        assert_eq!(d.charm_swing(), CharmSwing::Calm, "Calm is the default swing");
+        let json = serde_json::to_string(&d).expect("serializes");
+        assert!(!json.contains("\"Charm\""), "an empty map is not written: {json}");
+        assert!(!json.contains("CharmStyle"), "an empty map is not written: {json}");
+        assert!(json.contains(r#""CharmSwing":"Calm""#), "{json}");
+
+        let cfg = load(
+            r#"{"Charm": {"LiquidGlass": true, "DriftGlass": "on", "BoschDdu": 7},
+                "CharmStyle": {"LiquidGlass": "SapphireDrop", "DriftGlass": "c2", "HakosukaS20": "Dice"},
+                "CharmSwing": "Wild", "ShowStats": true}"#,
+        );
+        assert!(cfg.charm(ClusterTheme::LiquidGlass));
+        assert!(cfg.charm(ClusterTheme::DriftGlass), "text on reads as on");
+        assert!(!cfg.charm(ClusterTheme::BoschDdu), "a bad entry drops alone");
+        assert_eq!(cfg.charm_style(ClusterTheme::LiquidGlass), Some(CharmId::SapphireDrop));
+        assert_eq!(
+            cfg.charm_style(ClusterTheme::DriftGlass),
+            Some(CharmId::TsurikawaRing),
+            "the spec code reads too"
+        );
+        assert_eq!(cfg.charm_style(ClusterTheme::HakosukaS20), None, "not a charm: dropped");
+        assert_eq!(
+            cfg.charm_swing(),
+            CharmSwing::Calm,
+            "an unknown swing takes the default"
+        );
+        assert!(cfg.show_stats, "and the rest of the file still loads");
+        assert!(load(r#"{"CharmStyle": "SapphireDrop"}"#).charm_style.is_empty());
+        assert_eq!(load(r#"{"CharmSwing": " still "}"#).charm_swing(), CharmSwing::Still);
+
+        let mut cfg = AppConfig::default();
+        cfg.set_charm(ClusterTheme::AmgMbuxClassic, true);
+        cfg.set_charm_style(ClusterTheme::AmgMbuxClassic, CharmId::BrandFob);
+        cfg.charm_swing = CharmSwing::Full;
+        let back = load(&serde_json::to_string(&cfg).expect("serializes"));
+        assert!(back.charm(ClusterTheme::AmgMbuxClassic));
+        assert_eq!(back.charm_style(ClusterTheme::AmgMbuxClassic), Some(CharmId::BrandFob));
+        assert_eq!(back.charm_swing(), CharmSwing::Full);
+    }
+
+    #[test]
+    fn charm_names_and_steps_are_one_table() {
+        for c in CharmId::ALL {
+            assert_eq!(c.name().parse::<CharmId>(), Ok(c));
+            assert_eq!(c.code().parse::<CharmId>(), Ok(c));
+            assert!(!c.label().is_empty());
+        }
+        assert_eq!(CharmSwing::Calm.step(1), CharmSwing::Still);
+        assert_eq!(CharmSwing::Full.step(-1), CharmSwing::Still);
+        assert_eq!(CharmSwing::Still.step(1), CharmSwing::Full);
+        for s in CharmSwing::ALL {
+            assert_eq!(s.name().parse::<CharmSwing>(), Ok(s));
+        }
     }
 
     #[test]

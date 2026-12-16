@@ -67,6 +67,7 @@
   "ReducedFlash": false,
   "GlassRefraction": false,
   "Weather": "Auto",
+  "CharmSwing": "Calm",
   "OsdAutoPauseGame": true,
   "OsdToggleMask": 32,
   "OsdHoldMs": 400,

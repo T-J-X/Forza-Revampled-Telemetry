@@ -15,8 +15,9 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId, LayerOptions,
-    Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
+    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2,
+    View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -43,7 +44,6 @@ const TABS_Y: f32 = 276.0;
 const ROWS_Y0: f32 = 424.0;
 const ROWS_Y1: f32 = 1736.0;
 const HINT_Y: f32 = 1846.0;
-const NOTE_Y: f32 = 1972.0;
 /// Ten-foot type (ISO 15008 at 2.2 m on a 55" 4K screen, 1 px = 0.317 mm): no text under a
 /// 34 px cap (16 arcmin), rows and values at 42 (20 arcmin), the focused row's label and value at
 /// 46, so focus also reads by size.
@@ -83,8 +83,14 @@ const DRIVE_MIN_SCALE: f32 = 0.6;
 const DEFAULT_SEAT_MM: f32 = -45.0;
 /// Black pool behind the live cluster.
 const LIVE_SCRIM: f32 = 0.35;
-/// Cluster envelope width the thumbnails are fitted to (tokens cockpit envelope).
-const ENVELOPE_W: f32 = 1440.0;
+/// The envelope a thumbnail is fitted to, as in the tokens' `layout` (4K px, local to the
+/// anchor, x y w h): the cockpit's, or the hood's for a dash made for the hood alone
+/// ([`thumb_envelope`]).
+const COCKPIT_ENVELOPE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
+const HOOD_ENVELOPE: [f32; 4] = [-880.0, -220.0, 1760.0, 400.0];
+/// The share of a card the envelope fills, so a dash drawn to its envelope's edge (Bonnet Line)
+/// keeps clear of the card's rim.
+const THUMB_FILL: f32 = 0.96;
 
 /// Screen geometry for a target size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -151,8 +157,9 @@ pub struct DrawInput<'a> {
     pub live_name: &'static str,
     /// Where the live data comes from.
     pub status: LiveStatus,
-    /// Carousel cells, in order −2..=+2 around the selected cluster (may be empty).
-    pub thumbs: &'a [Option<Thumb<'a>>; 5],
+    /// The Cluster card's live thumbnails, in order −1, 0, +1 around the selected cluster (empty
+    /// unless the Cluster row has focus).
+    pub thumbs: &'a [Option<Thumb<'a>>; 3],
     /// The studio environment the glass mirrors (the Liquid Glass cluster's,
     /// [`liquid_glass::load_studio`]); `None` mirrors the kit's analytic studio.
     pub env: Option<ImageId>,
@@ -185,21 +192,27 @@ pub struct RowGeom {
 }
 
 /// A row's height; a focused row with a help line grows so the 34 px help, descenders
-/// included, stays 36 px inside the focus rim (under the level face, off the rounded edge).
-fn row_height(kind: RowKind, help_shown: bool) -> f32 {
-    match (kind, help_shown) {
-        (RowKind::Slider(_), false) => 196.0,
-        (RowKind::Slider(_), true) => 292.0,
-        (RowKind::Carousel, _) => 332.0,
-        (RowKind::Info, false) => 148.0,
-        (_, false) => 140.0,
-        (_, true) => 204.0,
+/// included, stays 36 px inside the focus rim (under the level face, off the rounded edge). The
+/// focused Cluster row is its card; unfocused it is a one-line row. The face buttons' row always
+/// holds its second line.
+fn row_height(row: RowId, kind: RowKind, focused: bool, help_shown: bool) -> f32 {
+    if row == RowId::FaceButtons {
+        return FACE_ROW_H;
+    }
+    match (kind, focused, help_shown) {
+        (RowKind::Carousel, true, _) => CARD_H,
+        (RowKind::Slider(_), _, false) => 196.0,
+        (RowKind::Slider(_), _, true) => 292.0,
+        (RowKind::Info, _, false) => 148.0,
+        (_, _, false) => 140.0,
+        (_, _, true) => 204.0,
     }
 }
 
-/// Where a row's content sits below its top: the label's cap middle, the slider track or the
-/// carousel's centre, and the help line. Each kind's content is centred in its row, so on the
-/// focused platter it sits as far from the top rim as from the bottom one.
+/// Where a row's content sits below its top: the label's cap middle, the slider track (or the
+/// face buttons' line), and the help line. Each kind's content is centred in its row, so on the
+/// focused platter it sits as far from the top rim as from the bottom one. The Cluster card
+/// places its own parts ([`cluster_card`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RowPlace {
     label: f32,
@@ -207,14 +220,21 @@ struct RowPlace {
     help: f32,
 }
 
-fn row_place(kind: RowKind, help_shown: bool) -> RowPlace {
-    let (label, track, help) = match (kind, help_shown) {
-        (RowKind::Slider(_), false) => (64.0, 140.0, 0.0),
-        (RowKind::Slider(_), true) => (66.0, 144.0, 228.0),
-        (RowKind::Carousel, _) => (56.0, 206.0, 0.0),
-        (RowKind::Info, false) => (74.0, 0.0, 0.0),
-        (_, false) => (70.0, 0.0, 0.0),
-        (_, true) => (66.0, 0.0, 136.0),
+fn row_place(row: RowId, kind: RowKind, focused: bool, help_shown: bool) -> RowPlace {
+    if row == RowId::FaceButtons {
+        return RowPlace {
+            label: FACE_LABEL_Y,
+            track: FACE_LINE_Y,
+            help: 0.0,
+        };
+    }
+    let (label, track, help) = match (kind, focused, help_shown) {
+        (RowKind::Carousel, true, _) => (CARD_HEAD_Y, 0.0, 0.0),
+        (RowKind::Slider(_), _, false) => (64.0, 140.0, 0.0),
+        (RowKind::Slider(_), _, true) => (66.0, 144.0, 228.0),
+        (RowKind::Info, _, false) => (74.0, 0.0, 0.0),
+        (_, _, false) => (70.0, 0.0, 0.0),
+        (_, _, true) => (66.0, 0.0, 136.0),
     };
     RowPlace { label, track, help }
 }
@@ -235,7 +255,7 @@ pub fn geometry(rows: &RowList, fit: &dyn CockpitFit, edit: &EditState, focus: u
         let gap = if focused { FOCUS_GAP } else { 0.0 };
         y += gap;
         let help_shown = focused && model::help(*row, edit).is_some();
-        let h = row_height(model::kind(*row, fit), help_shown);
+        let h = row_height(*row, model::kind(*row, fit), focused, help_shown);
         out[i] = RowGeom {
             top: y,
             h,
@@ -345,8 +365,13 @@ struct Ink {
     /// never so grey that the field reads as a slate or navy box.
     field: Color,
     text: FontId,
+    /// The text family at [`STRONG_WEIGHT`] (the Cluster card's centre name), or the text face.
+    strong: FontId,
     display: FontId,
 }
+
+/// The weight of the Cluster card's centre name (Titillium Web SemiBold, as on the board).
+const STRONG_WEIGHT: u16 = 600;
 
 impl Ink {
     fn ink(&self) -> Color {
@@ -374,6 +399,12 @@ impl Ink {
     fn label(&self) -> Color {
         self.pal.roles.ink.with_alpha(LABEL_INK)
     }
+    /// A tag over a card (a neighbour's category): 82% ink in SemiBold, a step under the names
+    /// and still over 4.5:1 at the blur gate on a short word ("Sci-Fi"; the muted ink measured
+    /// 4.0:1 there).
+    fn tag(&self) -> Color {
+        self.pal.roles.ink.with_alpha(TAG_INK)
+    }
     fn style(&self, font: FontId, cap: f32, paint: Color, align: Align) -> TextStyle {
         TextStyle::new(font, cap).paint(paint).align(align, VAlign::CapMiddle)
     }
@@ -389,9 +420,10 @@ impl Ink {
     }
 }
 
-/// The quiet ink's share of full ink, and the label ink's.
+/// The quiet ink's share of full ink, the label ink's and the tag ink's.
 const QUIET_INK: f32 = 0.21;
 const LABEL_INK: f32 = 0.95;
+const TAG_INK: f32 = 0.82;
 /// A dark mark on a lit accent (a switch's knob, the focused key's letter, a thumb's ring): the
 /// palette's OLED black.
 fn on_accent(ink: &Ink) -> Color {
@@ -561,12 +593,21 @@ pub fn live_layout(base: &Layout, anim: &OsdAnim, frame: Frame) -> Layout {
 pub fn ui(p: &mut Painter<'_>, inp: &DrawInput<'_>) {
     let pal = *p.palette();
     let (acc, acc_text) = osd_accent(&pal, inp.fallback_accent);
+    let text = p.fonts().role(FontRole::Text);
+    let strong = {
+        let fonts = p.fonts();
+        fonts
+            .desc(text)
+            .and_then(|d| fonts.find(&d.family, STRONG_WEIGHT, false))
+            .unwrap_or(text)
+    };
     let ink = Ink {
         pal,
         acc,
         acc_text,
         field: field_colour(acc),
-        text: p.fonts().role(FontRole::Text),
+        text,
+        strong,
         display: p.fonts().role(FontRole::Display),
     };
     let open = inp.anim.open.progress();
@@ -1228,7 +1269,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
     let kind = model::kind(row, inp.fit);
     let help = if focused { model::help(row, &inp.ctl.edit) } else { None };
-    let place = row_place(kind, help.is_some());
+    let place = row_place(row, kind, focused, help.is_some());
     let ly = top + place.label;
     // Focus reads by size as well as by the platter: the focused label and value are a step up.
     let (label_cap, value_cap) = if focused {
@@ -1237,7 +1278,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
         (LABEL_CAP, VALUE_CAP)
     };
     let label_paint = if focused { ink.ink() } else { ink.label() };
-    let label = p.text(
+    p.text(
         vec2(TX, ly),
         model::label(row, inp.fit),
         &ink.style(ink.text, label_cap, label_paint, Align::Left),
@@ -1338,16 +1379,26 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             p.fill(&Shape::circle(knob, 18.0), knob_paint);
             p.text(vec2(pill.min.x - 24.0, ly), value.as_str(), &vstyle);
         }
+        // Focused, the Cluster row is its card: the count, three live thumbnails and their names.
+        RowKind::Carousel if focused => cluster_card(p, inp, ink, top, ly),
         RowKind::Choice | RowKind::Carousel => {
             // Both chevrons always show (left and right adjust this row); accent when focused.
+            // Unfocused, the Cluster row reads like a choice: "Liquid Glass · 1 of 1".
             let r = p.text(vec2(VX, ly), value.as_str(), &vstyle);
             let chev = if focused { ink.accent() } else { ink.quiet() };
             chevron(p, vec2(chevron_tip, ly), 1.0, chev);
             chevron(p, vec2(r.min.x - 36.0, ly), -1.0, chev);
+            if row == RowId::CharmStyle {
+                charm_strip(p, inp, ink, r.min.x - 72.0, ly, focused);
+            }
         }
         RowKind::Action => {
             p.text(vec2(VX, ly), value.as_str(), &vstyle);
             chevron(p, vec2(chevron_tip, ly), 1.0, value_paint);
+        }
+        RowKind::Info if row == RowId::FaceButtons => {
+            p.text(vec2(VX, ly), value.as_str(), &vstyle);
+            face_buttons(p, ink, top + place.track);
         }
         RowKind::Info => {
             let pal = ink.pal;
@@ -1361,9 +1412,8 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             }
         }
     }
-    if kind == RowKind::Carousel {
-        carousel(p, inp, ink, top + place.track, vec2(label.max.x + 28.0, ly), focused);
-    } else if let Some(help) = help {
+    // The Cluster card has no help line: its count and names say what left and right do.
+    if let Some(help) = help.filter(|_| kind != RowKind::Carousel) {
         // On the lit platter secondary ink drops under 4.5:1: help is in full ink.
         p.text(
             vec2(TX, top + place.help),
@@ -1373,66 +1423,303 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     }
 }
 
+/// The face buttons' row (Controls, Gearbox): its height, its label's cap middle and its second
+/// line's centre below the row's top, 84 px under the label (board OSD+4 round 1). Focused, the
+/// rings' lowest point stays 38 px inside the platter's rim.
+const FACE_ROW_H: f32 = 220.0;
+const FACE_LABEL_Y: f32 = 66.0;
+const FACE_LINE_Y: f32 = 150.0;
+/// A face button's ring: its radius and line, the space from the ring to its word, and from the
+/// word to the next ring.
+const FACE_RING_R: f32 = 32.0;
+const FACE_RING_LINE: f32 = 3.0;
+const FACE_WORD_GAP: f32 = 16.0;
+const FACE_NEXT_GAP: f32 = 32.0;
+/// The face buttons' line is secondary to its row: ink at this share, a step under label ink
+/// (5.7:1 at the glance gate on the lit platter; 82% measured 5.3:1 there, secondary ink 4.6:1).
+const FACE_INK: f32 = 0.9;
+/// What each face button does in the car, in the order the line shows them.
+const FACE_BUTTONS: [(&str, &str); 4] = [
+    ("B", "upshift"),
+    ("X", "downshift"),
+    ("A", "handbrake"),
+    ("Y", "rewind"),
+];
+
+/// The face buttons' line at `cy`: each button a ring with its letter, then what it does in the
+/// car. Pictures only: the OSD never reads A, B, X or Y.
+fn face_buttons(p: &mut Painter<'_>, ink: &Ink, cy: f32) {
+    let paint = ink.pal.roles.ink.with_alpha(FACE_INK);
+    let letter = ink.style(ink.strong, HINT_CAP, paint, Align::Center);
+    let word = ink.style(ink.text, HINT_CAP, paint, Align::Left);
+    let mut x = TX;
+    for (button, does) in FACE_BUTTONS {
+        let c = vec2(x + FACE_RING_R, cy);
+        p.stroke(&Shape::circle(c, FACE_RING_R), paint, Stroke::inner(FACE_RING_LINE));
+        p.text(c, button, &letter);
+        let r = p.text(vec2(c.x + FACE_RING_R + FACE_WORD_GAP, cy), does, &word);
+        x = r.max.x + FACE_NEXT_GAP;
+    }
+}
+
+/// The Charm style row's picker: the charms the edited dash offers (only those), drawn flat and
+/// right-aligned to `right`, the chosen one outlined. While the row is focused the chosen charm
+/// swings a little as the value changes (the row's energy light), and settles.
+fn charm_strip(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, right: f32, ly: f32, focused: bool) {
+    use fh6_clusters::common::charm;
+    let Some((_, fit)) = model::charm_offer(inp.cfg, &inp.ctl.edit) else {
+        return;
+    };
+    let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
+    let chosen = charm::chosen(inp.cfg, theme, fit);
+    const CELL: f32 = 64.0;
+    const ICON: f32 = 48.0;
+    let swing = if focused {
+        0.35 * inp.anim.energy.value().clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    for (i, c) in fit.charms.iter().rev().enumerate() {
+        let centre = vec2(right - CELL * 0.5 - i as f32 * (CELL + 12.0), ly);
+        let cell = Rect::from_center_size(centre, vec2(CELL, CELL));
+        let picked = chosen == Some(*c);
+        if picked {
+            let outline = if focused { ink.accent() } else { ink.muted() };
+            p.stroke(&Shape::round_rect(cell, 12.0), outline, Stroke::inner(2.0));
+        }
+        let colours = charm::ink(*c, ink.pal.shift);
+        p.save();
+        p.translate(vec2(centre.x, cell.min.y + (CELL - ICON) * 0.5));
+        if picked && swing > 0.0 {
+            p.rotate_about(-swing, Vec2::ZERO);
+        }
+        charm::draw_flat(p, *c, ICON, &colours, &charm::Fob::default());
+        p.restore();
+    }
+}
+
 fn chevron(p: &mut Painter<'_>, tip: Vec2, dir: f32, paint: Color) {
     let pts = [tip, tip + vec2(-18.0 * dir, -16.0), tip + vec2(-18.0 * dir, 16.0)];
     p.fill(&Shape::Polygon { points: &pts }, paint);
 }
 
-/// Live thumbnails of the neighbouring clusters (−2..=+2) round `cy`, the selected one larger,
-/// 52 px inside the platter's outline at both ends; the "n / 48" counter follows the row's
-/// label (`counter_at`: its left end and cap middle).
-fn carousel(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cy: f32, counter_at: Vec2, focused: bool) {
-    const BIG: Vec2 = vec2(330.0, 176.0);
-    const SMALL: Vec2 = vec2(178.0, 104.0);
-    const GAP: f32 = 16.0;
-    // Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the
-    // speed and the shapes.
-    const THUMB_MIN_TEXT_PX: f32 = 12.0;
-    let mid = (CX0 + CX1) * 0.5;
-    let offsets = [
-        -(BIG.x * 0.5 + GAP + SMALL.x * 1.5 + GAP),
-        -(BIG.x * 0.5 + GAP + SMALL.x * 0.5),
-        0.0,
-        BIG.x * 0.5 + GAP + SMALL.x * 0.5,
-        BIG.x * 0.5 + GAP + SMALL.x * 1.5 + GAP,
-    ];
-    for (i, cell) in inp.thumbs.iter().enumerate() {
-        let size = if i == 2 { BIG } else { SMALL };
-        let centre = vec2(mid + offsets[i], cy);
-        let rect = Rect::from_center_size(centre, size);
-        p.fill(&Shape::round_rect(rect, 18.0), Color::BLACK.with_alpha(0.62));
-        if let Some(t) = cell {
-            p.save();
-            p.clip(rect, 18.0);
-            let world = p.current_transform();
-            let s = world.scale_factor() * size.x / ENVELOPE_W;
-            let c = world.apply(centre + vec2(0.0, size.y * 0.06));
-            // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
-            p.set_backdrops(false);
-            p.set_min_text_px(THUMB_MIN_TEXT_PX * world.scale_factor());
-            p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
-            let layout = Layout::centered(c, s, inp.frame.size);
-            t.cluster.draw(p, &layout);
-            p.restore();
-        }
-        // The selected thumbnail's size marks it, focused or not: the platter is the focus, so
-        // no second ring.
-        p.stroke(&Shape::round_rect(rect, 18.0), ink.hair(), Stroke::rim_px(1.0));
+// ----- the Cluster card (orch-osd board OSD+2 round 3) ---------------------------------------
+//
+// Every place is below the focused row's top, which is the platter's top edge.
+
+/// The focused Cluster row's height: its card, the platter's padding included.
+const CARD_H: f32 = 638.0;
+/// The card's header, the label left and the count right: their cap middle.
+const CARD_HEAD_Y: f32 = 66.0;
+/// The count's right edge: the column of the other rows' chevron tips, 52 px inside the
+/// platter's outline.
+const COUNT_RIGHT: f32 = CX1 - 28.0;
+/// The centre card (the selected dash): size and centre.
+const CENTRE_W: f32 = 600.0;
+const CENTRE_H: f32 = 256.0;
+const CENTRE_Y: f32 = 338.0;
+/// The side cards (the previous and next shipped dash): size, the gap to the centre card, and how
+/// far their centres sit above the centre card's.
+const SIDE_W: f32 = 300.0;
+const SIDE_H: f32 = 126.0;
+const SIDE_GAP: f32 = 24.0;
+const SIDE_RISE: f32 = 30.0;
+
+/// How a card of the Cluster card is drawn: corner radius, its face (black's alpha), and its rim,
+/// `rim_px` device pixels wide, in muted ink (`bright_rim`, the centre card) or hairline ink.
+#[derive(Debug, Clone, Copy)]
+struct CardLook {
+    radius: f32,
+    face: f32,
+    rim_px: f32,
+    bright_rim: bool,
+    /// Text under this cap height (target px) is left out of the card's dash.
+    min_text_px: f32,
+}
+
+/// The centre card: an opaque face and a 3 px muted rim that marks the selected dash.
+const CENTRE_LOOK: CardLook = CardLook {
+    radius: 20.0,
+    face: 1.0,
+    rim_px: 3.0,
+    bright_rim: true,
+    min_text_px: CENTRE_MIN_TEXT_PX,
+};
+/// A side card: a 62% face and a 2 px hairline rim.
+const SIDE_LOOK: CardLook = CardLook {
+    radius: 16.0,
+    face: 0.62,
+    rim_px: 2.0,
+    bright_rim: false,
+    min_text_px: THUMB_MIN_TEXT_PX,
+};
+/// How far a side card's centre sits from the column's middle.
+const SIDE_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP + SIDE_W * 0.5;
+/// A neighbour from another category: its category's name over its card (cap middle) in SemiBold
+/// and tag ink, a tag rather than a third line of the dash's name (the cold read of 2026-12-16), and a
+/// divider between it and the centre card, halfway across the gap, from `DIVIDER_TOP` to
+/// `DIVIDER_BOTTOM` (the centre card's bottom, clear of a long centre name), `DIVIDER_W` wide.
+const CROSSING_LABEL_Y: f32 = 196.0;
+const DIVIDER_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP * 0.5;
+const DIVIDER_TOP: f32 = 171.0;
+const DIVIDER_BOTTOM: f32 = CENTRE_Y + CENTRE_H * 0.5;
+const DIVIDER_W: f32 = 2.0;
+/// A side card's name: cap (the ten-foot floor; it never shrinks), the first line's cap middle,
+/// the second line's spacing, and the widest one line may be (the card plus 12 px each side).
+const SIDE_NAME_CAP: f32 = 34.0;
+const SIDE_NAME_Y: f32 = 411.0;
+const SIDE_NAME_LEAD: f32 = 50.0;
+const SIDE_NAME_W: f32 = SIDE_W + 24.0;
+/// The centre name: cap middle, its cap, and the least it steps down to (1 px at a time) to keep
+/// within the centre card's width.
+const CENTRE_NAME_Y: f32 = 523.0;
+const CENTRE_NAME_CAP: f32 = 46.0;
+const CENTRE_NAME_MIN_CAP: f32 = 40.0;
+/// Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the speed
+/// and the shapes.
+const THUMB_MIN_TEXT_PX: f32 = 12.0;
+/// The centre card's text floor: it shows the chosen dash at 0.42x, where a 12 px floor left
+/// its labels and pods empty (audit W6); at 7 px they draw, as on the board, while the live view
+/// beside the panel shows the dash at full size.
+const CENTRE_MIN_TEXT_PX: f32 = 7.0;
+
+/// The largest cap from `start` down to `floor`, in 1 px steps, at which `width(cap)` is within
+/// `max_w`; `floor` when none is.
+fn fit_cap(start: f32, floor: f32, max_w: f32, mut width: impl FnMut(f32) -> f32) -> f32 {
+    let mut cap = start;
+    while cap > floor && width(cap) > max_w {
+        cap = (cap - 1.0).max(floor);
     }
+    cap
+}
+
+/// A side card's name: one line when it is within `max_w`, else two lines split at the space
+/// that keeps the longer line shortest. Never cut short: a name with no space stays one line.
+fn split_name(name: &str, max_w: f32, width: impl Fn(&str) -> f32) -> (&str, Option<&str>) {
+    if width(name) <= max_w {
+        return (name, None);
+    }
+    let mut best: Option<(f32, usize)> = None;
+    for (i, _) in name.match_indices(' ') {
+        let longer = width(&name[..i]).max(width(&name[i + 1..]));
+        if best.is_none_or(|(w, _)| longer < w) {
+            best = Some((longer, i));
+        }
+    }
+    match best {
+        Some((_, i)) => (&name[..i], Some(&name[i + 1..])),
+        None => (name, None),
+    }
+}
+
+/// The focused Cluster row's card: the count right of the label ("2 of 3", the dash's place
+/// among its category's shipped dashes), the selected dash's live thumbnail with its name under
+/// it, and the previous and next shipped dash at either side, smaller and a little higher, each
+/// named under its card. A neighbour from another category carries that category's name over its
+/// card and a divider between it and the centre card. `ly` is the header's cap middle.
+fn cluster_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, top: f32, ly: f32) {
     let theme = model::theme_for_view(inp.cfg, inp.ctl.edit.view);
-    // Out of the shipped dashes the carousel offers; a saved dash that has not shipped has no place.
-    let (place, shipped) = model::carousel_place(theme);
-    let mut l = Line::new();
-    let _ = match place {
-        Some(i) => write!(l, "{i} / {shipped}"),
-        None => write!(l, "\u{2013} / {shipped}"),
-    };
-    let paint = if focused { ink.ink() } else { ink.muted() };
+    let category = model::theme_category(theme);
+    let mut count = Line::new();
+    model::write_place(theme, &mut count);
     p.text(
-        counter_at,
-        l.as_str(),
-        &ink.style(ink.text, HELP_CAP, paint, Align::Left),
+        vec2(COUNT_RIGHT, ly),
+        count.as_str(),
+        &ink.style(ink.text, FOCUS_CAP, ink.ink(), Align::Right),
     );
+
+    let mid = (CX0 + CX1) * 0.5;
+    let side_y = top + CENTRE_Y - SIDE_RISE;
+    let side_style = ink.style(ink.text, SIDE_NAME_CAP, ink.ink(), Align::Center);
+    let tag_style = ink.style(ink.strong, SIDE_NAME_CAP, ink.tag(), Align::Center);
+    for (cell, step) in [(&inp.thumbs[0], -1), (&inp.thumbs[2], 1)] {
+        let side = model::theme_step(theme, step);
+        if side == theme {
+            // One shipped dash: it has no neighbours.
+            continue;
+        }
+        let dir = step as f32;
+        let x = mid + dir * SIDE_DX;
+        let rect = Rect::from_center_size(vec2(x, side_y), vec2(SIDE_W, SIDE_H));
+        thumb_card(p, inp, ink, rect, SIDE_LOOK, cell.as_ref());
+        let name = model::theme_label(side);
+        let (first, second) = split_name(name, SIDE_NAME_W, |s| p.measure(s, &side_style).width);
+        p.text(vec2(x, top + SIDE_NAME_Y), first, &side_style);
+        if let Some(second) = second {
+            p.text(vec2(x, top + SIDE_NAME_Y + SIDE_NAME_LEAD), second, &side_style);
+        }
+        let side_category = model::theme_category(side);
+        if side_category != category {
+            if let Some(c) = side_category {
+                p.text(vec2(x, top + CROSSING_LABEL_Y), c.label(), &tag_style);
+            }
+            let dx = mid + dir * DIVIDER_DX;
+            p.fill(
+                &Shape::line(vec2(dx, top + DIVIDER_TOP), vec2(dx, top + DIVIDER_BOTTOM), DIVIDER_W),
+                ink.hair(),
+            );
+        }
+    }
+
+    let centre = Rect::from_center_size(vec2(mid, top + CENTRE_Y), vec2(CENTRE_W, CENTRE_H));
+    thumb_card(p, inp, ink, centre, CENTRE_LOOK, inp.thumbs[1].as_ref());
+    let name = model::theme_label(theme);
+    let style = |cap: f32| ink.style(ink.strong, cap, ink.ink(), Align::Center);
+    let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| {
+        p.measure(name, &style(cap)).width
+    });
+    p.text(vec2(mid, top + CENTRE_NAME_Y), name, &style(cap));
+}
+
+/// One card of the Cluster card: a dark face, the dash drawn live inside it when its thumbnail
+/// is ready, and its rim (`look`).
+fn thumb_card(
+    p: &mut Painter<'_>,
+    inp: &DrawInput<'_>,
+    ink: &Ink,
+    rect: Rect,
+    look: CardLook,
+    cell: Option<&Thumb<'_>>,
+) {
+    let radius = look.radius;
+    p.fill(&Shape::round_rect(rect, radius), Color::BLACK.with_alpha(look.face));
+    if let Some(t) = cell {
+        let size = rect.size();
+        let centre = rect.center();
+        p.save();
+        p.clip(rect, radius);
+        let world = p.current_transform();
+        // The dash's own envelope fills the card (a hood dash's is wider than the cockpit's), its
+        // centre on the card's centre.
+        let (view, env) = thumb_envelope(t.theme);
+        let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
+        let s = world.scale_factor() * local;
+        let c = world.apply(centre - env.center() * local);
+        // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
+        p.set_backdrops(false);
+        p.set_min_text_px(look.min_text_px * world.scale_factor());
+        p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
+        let mut layout = Layout::centered(c, s, inp.frame.size);
+        layout.view = view;
+        layout.envelope = env;
+        t.cluster.draw(p, &layout);
+        p.restore();
+    }
+    let rim = if look.bright_rim { ink.muted() } else { ink.hair() };
+    p.stroke(&Shape::round_rect(rect, radius), rim, Stroke::rim_px(look.rim_px));
+}
+
+/// The view and envelope a thumbnail of `theme` draws in: the hood's for a dash whose catalog row
+/// offers the hood alone (Bonnet Line), else the cockpit's.
+fn thumb_envelope(theme: ClusterTheme) -> (View, Rect) {
+    let hood_only =
+        fh6_clusters::catalog::entry(theme).is_some_and(|e| e.views.hood && !e.views.cockpit && !e.views.raised_hud);
+    let ([x, y, w, h], view) = if hood_only {
+        (HOOD_ENVELOPE, View::Hood)
+    } else {
+        (COCKPIT_ENVELOPE, View::Cockpit)
+    };
+    (view, Rect::from_xywh(x, y, w, h))
 }
 
 fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
@@ -1573,67 +1860,230 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     );
 }
 
-/// The hint bar's keycap chips and what each does, for `mode`. Chips only name buttons the menu
-/// really uses; the remapper has none to name (it shows [`REMAP_HINT`]).
-fn hints(mode: Mode) -> &'static [(&'static str, &'static str)] {
+/// A button the hint bar names, drawn from kit shapes (no glyph art): the D-pad as an open
+/// cross, a shoulder button as a keycap pill with its letters, the View and Menu glyphs, and a
+/// slash between two buttons that each do it ("View / Menu").
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Glyph {
+    Dpad,
+    Key(&'static str),
+    View,
+    Menu,
+    Or,
+}
+
+/// One hint: the buttons it names (none for a plain instruction), then what they do.
+type Hint = (&'static [Glyph], &'static str);
+
+/// The hint bar's hints for `mode`. They name only buttons the menu really uses.
+fn hints(mode: Mode) -> &'static [Hint] {
     match mode {
-        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Close")],
-        Mode::Keyboard => &[("RB", "Type"), ("LB", "Delete"), ("MENU", "Done"), ("VIEW", "Cancel")],
-        Mode::Remap => &[],
+        Mode::Browse => &[
+            (&[Glyph::Dpad], "Move \u{b7} adjust"),
+            (&[Glyph::Key("LB"), Glyph::Key("RB")], "Tabs"),
+            (&[Glyph::View, Glyph::Or, Glyph::Menu], "Close"),
+        ],
+        Mode::Keyboard => &[
+            (&[Glyph::Key("RB")], "Type"),
+            (&[Glyph::Key("LB")], "Delete"),
+            (&[Glyph::Menu], "Done"),
+            (&[Glyph::View], "Cancel"),
+        ],
+        Mode::Remap => &[(&[], "Hold 1 s"), (&[Glyph::Dpad], "Left cancels")],
     }
 }
 
-const REMAP_HINT: &str = "Hold 1 s · D-pad left cancels";
-/// The gearbox note under the hint bar.
-const GEARBOX_NOTE: &str = "A, B, X and Y stay with your gearbox.";
-/// A keycap chip's text (cap and tracking), its padding, the space after it and between hints.
-const CHIP_CAP: f32 = 34.0;
-const CHIP_TRACKING: f32 = 0.06;
-const CHIP_H: f32 = 64.0;
-const CHIP_PAD: f32 = 28.0;
-const AFTER_CHIP: f32 = 16.0;
-const BETWEEN_HINTS: f32 = 24.0;
+/// The first hint's left edge (board OSD+4 round 1): the hints read from the left of the bar.
+const HINT_X0: f32 = TX + 22.0;
+/// The D-pad's size, and its arms' width as a share of it.
+const DPAD_SIZE: f32 = 52.0;
+const DPAD_ARM: f32 = 0.36;
+/// A keycap's height, and the space either side of its letters.
+const KEYCAP_H: f32 = 66.0;
+const KEYCAP_PAD: f32 = 23.0;
+/// The View glyph: two rounded squares, the second this far right and down of the first.
+const VIEW_SQUARE: Vec2 = vec2(28.0, 24.0);
+const VIEW_OFFSET: Vec2 = vec2(14.0, 12.0);
+const VIEW_R: f32 = 4.0;
+/// The Menu glyph: three lines (length, spacing, width).
+const MENU_W: f32 = 36.0;
+const MENU_PITCH: f32 = 12.0;
+const MENU_LINE: f32 = 4.0;
+/// The slash between two buttons: its run across (it rises the hint cap).
+const OR_W: f32 = 14.0;
+/// Every outlined glyph's line.
+const GLYPH_LINE: f32 = 3.0;
+/// Spaces: between two keycaps, between two other glyphs, from a glyph to its word (the D-pad,
+/// a keycap, the View and Menu glyphs), and between hints.
+const KEYCAP_GAP: f32 = 10.0;
+const GLYPH_GAP: f32 = 18.0;
+const DPAD_TO_WORD: f32 = 16.0;
+const KEYCAP_TO_WORD: f32 = 18.0;
+const ICON_TO_WORD: f32 = 24.0;
+const BETWEEN_HINTS: f32 = 56.0;
 
-/// The hint bar's width for `hints`, measured with `fonts`.
-fn hints_width(fonts: &Fonts, text: FontId, hints: &[(&str, &str)]) -> f32 {
-    let text_style = TextStyle::new(text, HINT_CAP);
-    let chip_style = TextStyle::new(text, CHIP_CAP).tracking(CHIP_TRACKING);
-    hints.iter().enumerate().fold(0.0, |w, (i, (chip, label))| {
-        let gap = if i == 0 { 0.0 } else { BETWEEN_HINTS };
-        w + gap
-            + fonts.measure(chip, &chip_style).width
-            + CHIP_PAD
-            + AFTER_CHIP
-            + fonts.measure(label, &text_style).width
-    })
+impl Glyph {
+    /// Its width; a keycap's follows its letters (`key`: their style).
+    fn width(self, fonts: &Fonts, key: &TextStyle) -> f32 {
+        match self {
+            Glyph::Dpad => DPAD_SIZE,
+            Glyph::Key(letters) => fonts.measure(letters, key).width + 2.0 * KEYCAP_PAD,
+            Glyph::View => VIEW_SQUARE.x + VIEW_OFFSET.x,
+            Glyph::Menu => MENU_W,
+            Glyph::Or => OR_W,
+        }
+    }
+
+    /// The space after it: to `next`, the next glyph of the same hint, or to the hint's word.
+    fn gap_to(self, next: Option<Glyph>) -> f32 {
+        match (self, next) {
+            (Glyph::Key(_), Some(Glyph::Key(_))) => KEYCAP_GAP,
+            (_, Some(_)) => GLYPH_GAP,
+            (Glyph::Dpad, None) => DPAD_TO_WORD,
+            (Glyph::Key(_), None) => KEYCAP_TO_WORD,
+            (Glyph::View | Glyph::Menu | Glyph::Or, None) => ICON_TO_WORD,
+        }
+    }
 }
 
+/// A piece of the hint bar: a glyph or a word.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum HintPiece {
+    Glyph(Glyph),
+    Word(&'static str),
+}
+
+/// The most pieces a hint bar holds (the browse and keyboard bars have 8).
+const MAX_HINT_PIECES: usize = 10;
+
+/// `hints` laid out from [`HINT_X0`]: each piece with its left edge, how many pieces there are,
+/// and the right end. Words are measured in `text` and keycap letters in `strong`, at the hint
+/// cap.
+fn place_hints(
+    fonts: &Fonts,
+    text: FontId,
+    strong: FontId,
+    hints: &[Hint],
+) -> ([(HintPiece, f32); MAX_HINT_PIECES], usize, f32) {
+    let word = TextStyle::new(text, HINT_CAP);
+    let key = TextStyle::new(strong, HINT_CAP);
+    let mut out = [(HintPiece::Word(""), 0.0); MAX_HINT_PIECES];
+    let mut n = 0;
+    let mut x = HINT_X0;
+    for (i, &(glyphs, what)) in hints.iter().enumerate() {
+        if i > 0 {
+            x += BETWEEN_HINTS;
+        }
+        for (j, &g) in glyphs.iter().enumerate() {
+            if let Some(slot) = out.get_mut(n) {
+                *slot = (HintPiece::Glyph(g), x);
+                n += 1;
+            }
+            x += g.width(fonts, &key) + g.gap_to(glyphs.get(j + 1).copied());
+        }
+        if let Some(slot) = out.get_mut(n) {
+            *slot = (HintPiece::Word(what), x);
+            n += 1;
+        }
+        x += fonts.measure(what, &word).width;
+    }
+    (out, n, x)
+}
+
+/// The hint bar: each hint's button glyphs, then what they do, in hint ink at the hint cap.
 fn hint_bar(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
-    let text_style = ink.style(ink.text, HINT_CAP, ink.label(), Align::Left);
-    let mode = inp.ctl.mode();
-    if mode == Mode::Remap {
-        p.text(vec2((CX0 + CX1) * 0.5, HINT_Y), REMAP_HINT, &centered(text_style));
+    let paint = ink.label();
+    let word = ink.style(ink.text, HINT_CAP, paint, Align::Left);
+    let key = ink.style(ink.strong, HINT_CAP, paint, Align::Center);
+    let (pieces, n, _) = place_hints(p.fonts(), ink.text, ink.strong, hints(inp.ctl.mode()));
+    for &(piece, x) in pieces.iter().take(n) {
+        match piece {
+            HintPiece::Word(w) => {
+                p.text(vec2(x, HINT_Y), w, &word);
+            }
+            HintPiece::Glyph(g) => glyph(p, g, x, HINT_Y, paint, &key),
+        }
     }
-    let hints = hints(mode);
-    let chip_style = ink
-        .style(ink.text, CHIP_CAP, ink.ink(), Align::Center)
-        .tracking(CHIP_TRACKING);
-    // The chips are centred in the bar, so it holds no empty end.
-    let width = hints_width(p.fonts(), ink.text, hints);
-    let mut x = ((CX0 + CX1) - width) * 0.5;
-    for (chip, text) in hints {
-        let w = p.measure(chip, &chip_style).width + CHIP_PAD;
-        let rect = Rect::from_xywh(x, HINT_Y - CHIP_H * 0.5, w, CHIP_H);
-        p.stroke(&Shape::round_rect(rect, 14.0), ink.muted(), Stroke::inner(2.0));
-        p.text(rect.center(), chip, &chip_style);
-        let r = p.text(vec2(rect.max.x + AFTER_CHIP, HINT_Y), text, &text_style);
-        x = r.max.x + BETWEEN_HINTS;
+}
+
+/// Draws `g` with its left edge at `x`, centred on `cy`; a keycap's letters are set in `key`.
+fn glyph(p: &mut Painter<'_>, g: Glyph, x: f32, cy: f32, paint: Color, key: &TextStyle) {
+    match g {
+        Glyph::Dpad => {
+            // The cross's outline, its line half a line inside the glyph's size: the centre stays
+            // open.
+            let c = vec2(x + DPAD_SIZE * 0.5, cy);
+            let a = DPAD_SIZE * DPAD_ARM * 0.5 - GLYPH_LINE * 0.5;
+            let l = DPAD_SIZE * 0.5 - GLYPH_LINE * 0.5;
+            let points = [
+                (-a, -l),
+                (a, -l),
+                (a, -a),
+                (l, -a),
+                (l, a),
+                (a, a),
+                (a, l),
+                (-a, l),
+                (-a, a),
+                (-l, a),
+                (-l, -a),
+                (-a, -a),
+            ]
+            .map(|(dx, dy)| c + vec2(dx, dy));
+            p.fill(
+                &Shape::Polyline {
+                    points: &points,
+                    width: GLYPH_LINE,
+                    closed: true,
+                },
+                paint,
+            );
+        }
+        Glyph::Key(letters) => {
+            let w = p.measure(letters, key).width + 2.0 * KEYCAP_PAD;
+            let rect = Rect::from_xywh(x, cy - KEYCAP_H * 0.5, w, KEYCAP_H);
+            p.stroke(
+                &Shape::round_rect(rect, KEYCAP_H * 0.5),
+                paint,
+                Stroke::inner(GLYPH_LINE),
+            );
+            p.text(rect.center(), letters, key);
+        }
+        Glyph::View => {
+            let y0 = cy - (VIEW_SQUARE.y + VIEW_OFFSET.y) * 0.5;
+            for o in [vec2(0.0, 0.0), VIEW_OFFSET] {
+                let r = Rect::from_xywh(x + o.x, y0 + o.y, VIEW_SQUARE.x, VIEW_SQUARE.y);
+                p.stroke(&Shape::round_rect(r, VIEW_R), paint, Stroke::inner(GLYPH_LINE));
+            }
+        }
+        Glyph::Or => {
+            p.fill(
+                &Shape::Line {
+                    a: vec2(x, cy + HINT_CAP * 0.5),
+                    b: vec2(x + OR_W, cy - HINT_CAP * 0.5),
+                    width_a: GLYPH_LINE,
+                    width_b: GLYPH_LINE,
+                    cap: Cap::Butt,
+                },
+                paint,
+            );
+        }
+        Glyph::Menu => {
+            for k in [-1.0, 0.0, 1.0] {
+                let y = cy + k * MENU_PITCH;
+                p.fill(
+                    &Shape::Line {
+                        a: vec2(x, y),
+                        b: vec2(x + MENU_W, y),
+                        width_a: MENU_LINE,
+                        width_b: MENU_LINE,
+                        cap: Cap::Butt,
+                    },
+                    paint,
+                );
+            }
+        }
     }
-    p.text(
-        vec2(TX, NOTE_Y),
-        GEARBOX_NOTE,
-        &ink.style(ink.text, HINT_CAP, ink.label(), Align::Left),
-    );
 }
 
 /// Hues (OKLCH degrees) whose light under the glass reads as a navy or violet box rather than
@@ -1704,6 +2154,16 @@ fn field_colour(acc: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thumbnails_fit_the_envelope_their_dash_draws_in() {
+        let (view, env) = thumb_envelope(ClusterTheme::Gt7HoodPro);
+        assert_eq!(view, View::Hood);
+        assert_eq!(env.width(), 1760.0);
+        let (view, env) = thumb_envelope(ClusterTheme::LiquidGlass);
+        assert_eq!(view, View::Cockpit);
+        assert_eq!(env.width(), 1440.0);
+    }
 
     #[test]
     fn accent_avoids_the_warning_red() {
@@ -2005,18 +2465,106 @@ mod tests {
         assert!(centres[4] + widths[4] * 0.5 <= CX1 - 28.0 + 0.5);
     }
 
+    /// The shipped text face and its SemiBold, which the OSD sets keycap letters, the face
+    /// buttons' letters and the Cluster card's centre name in.
+    fn shipped_fonts_and_strong() -> (Fonts, FontId, FontId) {
+        let (mut fonts, text) = shipped_fonts();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/titillium-web/TitilliumWeb-SemiBold.ttf"
+        );
+        let bytes = std::fs::read(path).expect("Titillium Web SemiBold is in assets/fonts");
+        let strong = fonts.load(bytes, Some(600)).expect("Titillium Web SemiBold loads");
+        (fonts, text, strong)
+    }
+
     #[test]
-    fn the_hint_bar_and_the_gearbox_note_fit_the_glass() {
-        let (fonts, text) = shipped_fonts();
-        // The bar's level face, inside its rounded ends.
-        let face = (GLASS_X1 - GLASS_X0) - 2.0 * HINT_H * 0.5;
-        for mode in [Mode::Browse, Mode::Keyboard, Mode::Remap] {
-            let w = hints_width(&fonts, text, hints(mode));
-            assert!(w <= face, "{mode:?} hints {w} px on a {face} px face");
+    fn the_hint_bar_reads_from_the_left_in_glyphs_and_fits_the_glass() {
+        let (fonts, text, strong) = shipped_fonts_and_strong();
+        // Text and glyphs keep 52 px inside the bar's outline at both ends; a keycap keeps
+        // 14 px round its letters and stays inside the bar.
+        const {
+            assert!(HINT_X0 >= GLASS_X0 + 52.0);
+            assert!(KEYCAP_H >= HINT_CAP + 2.0 * 14.0 && KEYCAP_H < HINT_H);
         }
-        let style = TextStyle::new(text, HINT_CAP);
-        assert!(fonts.measure(REMAP_HINT, &style).width <= face);
-        assert!(fonts.measure(GEARBOX_NOTE, &style).width <= VX - TX);
+        for mode in [Mode::Browse, Mode::Keyboard, Mode::Remap] {
+            let hints = hints(mode);
+            let (pieces, n, end) = place_hints(&fonts, text, strong, hints);
+            let expected: usize = hints.iter().map(|(g, _)| g.len() + 1).sum();
+            assert_eq!(n, expected, "{mode:?}: every glyph and word is placed");
+            assert!(end <= GLASS_X1 - 52.0, "{mode:?} ends at {end}");
+            assert_eq!(pieces[0].1, HINT_X0);
+            // Left to right, never overlapping.
+            assert!(pieces[..n].windows(2).all(|w| w[0].1 < w[1].1), "{mode:?}");
+            // Buttons are glyphs: no word names a button.
+            for (piece, _) in &pieces[..n] {
+                if let HintPiece::Word(w) = piece {
+                    for name in ["D-PAD", "D-pad", "LB", "RB", "VIEW", "MENU"] {
+                        assert!(!w.contains(name), "{mode:?}: \"{w}\" names {name}");
+                    }
+                }
+            }
+        }
+        // The browse bar as on the board: the D-pad, its words 16 px after it, and each keycap
+        // 23 px either side of its letters at the hint cap.
+        let (pieces, _, _) = place_hints(&fonts, text, strong, hints(Mode::Browse));
+        assert_eq!(pieces[0].0, HintPiece::Glyph(Glyph::Dpad));
+        assert_eq!(
+            pieces[1],
+            (
+                HintPiece::Word("Move \u{b7} adjust"),
+                HINT_X0 + DPAD_SIZE + DPAD_TO_WORD
+            )
+        );
+        let key = TextStyle::new(strong, HINT_CAP);
+        let lb = fonts.measure("LB", &key).width + 2.0 * KEYCAP_PAD;
+        assert!((pieces[3].1 - pieces[2].1 - (lb + KEYCAP_GAP)).abs() < 1e-3);
+        // View or Menu closes: a slash between them says either (the cold read of 2026-12-16).
+        let glyphs: Vec<HintPiece> = pieces[5..8].iter().map(|(g, _)| *g).collect();
+        assert_eq!(
+            glyphs,
+            [Glyph::View, Glyph::Or, Glyph::Menu].map(HintPiece::Glyph).to_vec()
+        );
+        assert!((pieces[7].1 - pieces[6].1 - (OR_W + GLYPH_GAP)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_face_buttons_row_holds_its_line_and_fits_the_column() {
+        let (fonts, text, strong) = shipped_fonts_and_strong();
+        // Its label and its line of rings sit 36 px inside the row, so inside the platter too.
+        const {
+            assert!(FACE_LABEL_Y - FOCUS_CAP * 0.5 >= 36.0);
+            assert!(FACE_LINE_Y + FACE_RING_R + 36.0 <= FACE_ROW_H);
+            assert!(FACE_LINE_Y - FACE_RING_R > FACE_LABEL_Y + FOCUS_CAP * 0.5 + 12.0);
+        }
+        let place = row_place(RowId::FaceButtons, RowKind::Info, true, false);
+        assert_eq!((place.label, place.track), (FACE_LABEL_Y, FACE_LINE_Y));
+        assert_eq!(row_height(RowId::FaceButtons, RowKind::Info, false, false), FACE_ROW_H);
+        assert_eq!(row_height(RowId::FactorySwatches, RowKind::Info, false, false), 148.0);
+        // The line of four rings and their words fits the column.
+        let word = TextStyle::new(text, HINT_CAP);
+        let letter = TextStyle::new(strong, HINT_CAP);
+        let mut x = TX;
+        for (button, does) in FACE_BUTTONS {
+            assert!(fonts.measure(button, &letter).width < 2.0 * (FACE_RING_R - FACE_RING_LINE) - 8.0);
+            x += 2.0 * FACE_RING_R + FACE_WORD_GAP + fonts.measure(does, &word).width + FACE_NEXT_GAP;
+        }
+        assert!(x - FACE_NEXT_GAP <= VX, "the line ends at {x}");
+        // Every Controls row, the gearbox row included, comes into full view when focused.
+        let cfg = AppConfig::default();
+        let ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        let rows = model::rows(Tab::Controls, ctl.ctx(&cfg, &fit));
+        assert_eq!(rows.as_slice().last(), Some(&RowId::FaceButtons));
+        for fi in 0..rows.len() {
+            let (geo, total) = geometry(&rows, &fit, &ctl.edit, fi);
+            let s = scroll_target(&geo[..rows.len()], fi, total);
+            let top = ROWS_Y0 + geo[fi].top - s;
+            assert!(
+                (edge_fade(top, top + geo[fi].h) - 1.0).abs() < 1e-3,
+                "row {fi} at scroll {s}"
+            );
+        }
     }
 
     #[test]
@@ -2035,9 +2583,10 @@ mod tests {
                 let mut value = Line::new();
                 model::format_value(*row, ctl.ctx(&cfg, &fit), &mut value);
                 let value = fonts.measure(value.as_str(), &focus).width;
-                // What sits right of the value: both chevrons, a switch, or the carousel counter.
+                // What sits right of the value: both chevrons or a switch. Unfocused, the Cluster
+                // row reads as a choice; focused it is its card.
                 let extra = match model::kind(*row, &fit) {
-                    RowKind::Choice => 2.0 * 36.0 + 18.0,
+                    RowKind::Choice | RowKind::Carousel => 2.0 * 36.0 + 18.0,
                     RowKind::Toggle => 96.0 + 24.0,
                     RowKind::Action => 36.0,
                     _ => 0.0,
@@ -2051,6 +2600,153 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_unfocused_cluster_row_fits_every_dash_name_and_count() {
+        let (fonts, text) = shipped_fonts();
+        let label = fonts.measure("Cluster", &TextStyle::new(text, LABEL_CAP)).width;
+        let value_style = TextStyle::new(text, VALUE_CAP);
+        let ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        for e in &fh6_clusters::catalog::CATALOG {
+            let cfg = AppConfig {
+                cockpit_hud_style: e.theme,
+                ..AppConfig::default()
+            };
+            let mut value = Line::new();
+            model::format_value(RowId::Cluster, ctl.ctx(&cfg, &fit), &mut value);
+            assert!(value.as_str().starts_with(e.display), "{}", value.as_str());
+            let w = fonts.measure(value.as_str(), &value_style).width;
+            let room = (VX - TX) - (label + 48.0 + w + 2.0 * 36.0 + 18.0);
+            assert!(room >= 0.0, "{}: {} px short", value.as_str(), -room);
+        }
+    }
+
+    #[test]
+    fn the_focused_cluster_row_is_its_card_and_unfocused_one_line() {
+        let cfg = AppConfig::default();
+        let mut ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        assert!(ctl.focus_row(Tab::Cluster, RowId::Cluster, &cfg, &fit));
+        let rows = model::rows(Tab::Cluster, ctl.ctx(&cfg, &fit));
+        let at = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::Cluster)
+            .expect("a Cluster row");
+        let (geo, total) = geometry(&rows, &fit, &ctl.edit, at);
+        assert_eq!(geo[at].h, CARD_H);
+        assert_eq!(geo[at].gap, FOCUS_GAP);
+        // The card, with the clear space it keeps, fits the viewport and scrolls into full view.
+        const { assert!(CARD_H + 2.0 * (FOCUS_GAP + EDGE_FADE) <= ROWS_Y1 - ROWS_Y0) };
+        let s = scroll_target(&geo[..rows.len()], at, total);
+        let top = ROWS_Y0 + geo[at].top - s;
+        assert!((edge_fade(top, top + CARD_H) - 1.0).abs() < 1e-3);
+        // Unfocused it is an ordinary one-line row.
+        let (geo, _) = geometry(&rows, &fit, &ctl.edit, 0);
+        assert_eq!(geo[at].h, 140.0);
+        assert_eq!(row_place(RowId::Cluster, RowKind::Carousel, false, false).label, 70.0);
+    }
+
+    #[test]
+    fn the_cluster_card_keeps_its_parts_apart_and_inside_the_platter() {
+        // Every part is a constant, so this is checked when the tests build.
+        const MID: f32 = (CX0 + CX1) * 0.5;
+        const INSET: f32 = 52.0;
+        const SIDE_TOP: f32 = CENTRE_Y - SIDE_RISE - SIDE_H * 0.5;
+        const SIDE_BOTTOM: f32 = CENTRE_Y - SIDE_RISE + SIDE_H * 0.5;
+        // Titillium Web's descender is 0.4 of its cap; 0.45 leaves a margin.
+        const SECOND_LINE_LOW: f32 = SIDE_NAME_Y + SIDE_NAME_LEAD + SIDE_NAME_CAP * (0.5 + 0.45);
+        const {
+            // Text sits 52 px inside the platter's outline horizontally and 36 px vertically.
+            assert!(MID - SIDE_DX - SIDE_NAME_W * 0.5 >= GLASS_X0 + INSET - 0.5);
+            assert!(MID + SIDE_DX + SIDE_NAME_W * 0.5 <= GLASS_X1 - INSET + 0.5);
+            assert!(COUNT_RIGHT <= GLASS_X1 - INSET);
+            assert!(CARD_HEAD_Y - FOCUS_CAP * 0.5 >= 36.0);
+            assert!(CENTRE_NAME_Y + CENTRE_NAME_CAP * (0.5 + 0.45) <= CARD_H - 36.0);
+            // The cards keep their gap; each divider lies in it.
+            assert!(SIDE_DX - SIDE_W * 0.5 - CENTRE_W * 0.5 >= SIDE_GAP - 0.01);
+            assert!(DIVIDER_DX > CENTRE_W * 0.5 && DIVIDER_DX < SIDE_DX - SIDE_W * 0.5);
+            // Top to bottom: the header, a crossing's category name, the side card, its name (two
+            // lines at most), the centre card, then the centre name.
+            assert!(CARD_HEAD_Y + FOCUS_CAP * 0.5 < DIVIDER_TOP);
+            assert!(DIVIDER_TOP < CROSSING_LABEL_Y - SIDE_NAME_CAP * 0.5);
+            assert!(CROSSING_LABEL_Y + SIDE_NAME_CAP * 0.5 + 24.0 <= SIDE_TOP);
+            assert!(SIDE_BOTTOM + 16.0 <= SIDE_NAME_Y - SIDE_NAME_CAP * 0.5);
+            assert!(SECOND_LINE_LOW < CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            assert!(CENTRE_Y + CENTRE_H * 0.5 + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            // A divider ends 16 px or more above the centre name's caps.
+            assert!(DIVIDER_BOTTOM + 16.0 <= CENTRE_NAME_Y - CENTRE_NAME_CAP * 0.5);
+            // The ten-foot floor holds for every name.
+            assert!(SIDE_NAME_CAP >= 34.0 && CENTRE_NAME_MIN_CAP >= 34.0);
+        }
+    }
+
+    #[test]
+    fn a_side_name_takes_two_balanced_lines_only_when_it_must() {
+        // Ten units a character, so the arithmetic is plain.
+        let w = |s: &str| s.chars().count() as f32 * 10.0;
+        assert_eq!(split_name("Tesla ADAS", 324.0, w), ("Tesla ADAS", None));
+        assert_eq!(
+            split_name("Vision Spatial Glass", 150.0, w),
+            ("Vision", Some("Spatial Glass"))
+        );
+        assert_eq!(
+            split_name("AMG MBUX Superscreen", 150.0, w),
+            ("AMG MBUX", Some("Superscreen"))
+        );
+        assert_eq!(
+            split_name("Shibuya Chromatic Prisma", 200.0, w),
+            ("Shibuya", Some("Chromatic Prisma"))
+        );
+        // No space: one line, never cut short.
+        assert_eq!(
+            split_name("Supercalifragilistic", 100.0, w),
+            ("Supercalifragilistic", None)
+        );
+        // With the shipped face at the card's 34 px: the board's long names.
+        let (fonts, text) = shipped_fonts();
+        let style = TextStyle::new(text, SIDE_NAME_CAP);
+        let measure = |s: &str| fonts.measure(s, &style).width;
+        assert_eq!(split_name("Tesla ADAS", SIDE_NAME_W, measure), ("Tesla ADAS", None));
+        assert_eq!(split_name("Retro Cyber", SIDE_NAME_W, measure), ("Retro Cyber", None));
+        for (name, a, b) in [
+            ("AMG MBUX Superscreen", "AMG MBUX", "Superscreen"),
+            ("AMG MBUX Supersport", "AMG MBUX", "Supersport"),
+            ("Vision Spatial Glass", "Vision", "Spatial Glass"),
+        ] {
+            assert_eq!(split_name(name, SIDE_NAME_W, measure), (a, Some(b)));
+            assert!(measure(a) <= SIDE_NAME_W && measure(b) <= SIDE_NAME_W, "{name}");
+        }
+        // Every catalog name is shown whole, on one line or two, and a one-line name that is too
+        // wide has no space to break at.
+        for e in &fh6_clusters::catalog::CATALOG {
+            match split_name(e.display, SIDE_NAME_W, measure) {
+                (a, None) => {
+                    assert_eq!(a, e.display);
+                    assert!(measure(a) <= SIDE_NAME_W || !a.contains(' '), "{}", e.display);
+                }
+                (a, Some(b)) => assert_eq!(format!("{a} {b}"), e.display),
+            }
+        }
+    }
+
+    #[test]
+    fn the_centre_name_steps_down_to_fit_but_never_under_its_floor() {
+        let fit = |per_px: f32| fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, |cap| cap * per_px);
+        assert_eq!(fit(10.0), CENTRE_NAME_CAP, "fits at once");
+        assert_eq!(fit(14.0), 42.0, "1 px steps: 42 is the first that fits");
+        assert_eq!(fit(15.0), 40.0, "fits exactly at the floor");
+        assert_eq!(fit(20.0), CENTRE_NAME_MIN_CAP, "too long: stays at the floor");
+        // With the shipped face: every name either fits the centre card or sits at the floor.
+        let (fonts, text) = shipped_fonts();
+        for e in &fh6_clusters::catalog::CATALOG {
+            let width = |cap: f32| fonts.measure(e.display, &TextStyle::new(text, cap)).width;
+            let cap = fit_cap(CENTRE_NAME_CAP, CENTRE_NAME_MIN_CAP, CENTRE_W, width);
+            assert!((CENTRE_NAME_MIN_CAP..=CENTRE_NAME_CAP).contains(&cap));
+            assert!(width(cap) <= CENTRE_W || cap == CENTRE_NAME_MIN_CAP, "{}", e.display);
         }
     }
 

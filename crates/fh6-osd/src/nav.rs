@@ -560,15 +560,16 @@ mod tests {
     #[test]
     fn up_wraps_on_press_and_clamps_while_held() {
         let mut r = Rig::new();
+        let last = model::rows(Tab::Cluster, r.ctl.ctx(&r.cfg, &r.fit)).len() - 1;
         r.tap(0, UP);
-        assert_eq!(r.ctl.focus_index(), 5, "wrapped to the last Cluster row");
+        assert_eq!(r.ctl.focus_index(), last, "wrapped to the last Cluster row");
         // Hold down: first press moves, repeats clamp at the end.
         r.frame(100, DOWN, 0);
         assert_eq!(r.ctl.focus_index(), 0, "press wraps from the last row");
         for t in (116..2000).step_by(16) {
             r.frame(t, 0, 0);
         }
-        assert_eq!(r.ctl.focus_index(), 5, "repeats stop at the end");
+        assert_eq!(r.ctl.focus_index(), last, "repeats stop at the end");
     }
 
     #[test]
@@ -636,6 +637,44 @@ mod tests {
         // ABXY held together with the D-pad: only the D-pad counts.
         r.frame(1000, DOWN | 0x1000, 0);
         assert_eq!(r.ctl.focus_index(), 1);
+    }
+
+    #[test]
+    fn the_gearbox_row_pictures_the_face_buttons_and_binds_nothing() {
+        let mut r = Rig::new();
+        let rows = model::rows(Tab::Controls, r.ctl.ctx(&r.cfg, &r.fit));
+        assert_eq!(
+            rows.as_slice().last(),
+            Some(&RowId::FaceButtons),
+            "the Controls tab ends on it"
+        );
+        assert_eq!(model::kind(RowId::FaceButtons, &r.fit), RowKind::Info);
+        assert_eq!(model::section(RowId::FaceButtons), Some("Gearbox"));
+        // Focused, nothing on the pad changes anything: left and right have nothing to adjust,
+        // and A, B, X and Y are stripped before any input is read.
+        assert!(r.ctl.focus_row(Tab::Controls, RowId::FaceButtons, &r.cfg, &r.fit));
+        let before = r.cfg.clone();
+        for (i, b) in [LEFT, RIGHT, 0x1000, 0x2000, 0x4000, 0x8000, 0xF000]
+            .into_iter()
+            .enumerate()
+        {
+            let o = r.tap(i as u64 * 100, b);
+            assert!(!o.changed && !o.close, "{b:#06x}");
+            assert_eq!(r.ctl.mode(), Mode::Browse);
+        }
+        assert_eq!(r.cfg, before);
+        // No row of any tab binds a face button: the one binding (the OSD button) keeps them out,
+        // whatever is held while it is captured.
+        assert_eq!(r.cfg.osd_toggle_mask & MASK_MANUAL_LOCK, 0);
+        assert!(r.ctl.focus_row(Tab::Controls, RowId::OsdButton, &r.cfg, &r.fit));
+        r.tap(1000, RIGHT);
+        assert_eq!(r.ctl.mode(), Mode::Remap);
+        r.frame(1100, 0xF000 | 0x0080, 0);
+        for t in (1116..2400).step_by(16) {
+            r.frame(t, 0, 0);
+        }
+        assert_eq!(r.cfg.osd_toggle_mask, 0x0080, "R3 alone is bound");
+        assert_eq!(r.cfg.osd_toggle_mask & MASK_MANUAL_LOCK, 0);
     }
 
     #[test]
@@ -717,15 +756,45 @@ mod tests {
     }
 
     #[test]
-    fn edit_view_and_carousel_follow_each_other() {
+    fn edit_view_category_and_carousel_follow_each_other() {
         let mut r = Rig::new();
         r.tap(0, RIGHT); // Edit view: Hood
         assert_eq!(r.ctl.edit.view, View::Hood);
         r.tap(100, DOWN);
+        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::Category));
         let before = model::theme_for_view(&r.cfg, View::Hood);
         let o = r.tap(200, RIGHT);
         assert!(o.changed);
-        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(before, 1));
+        let picked = model::category_step(before, 1);
+        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), picked);
+        r.tap(300, DOWN);
+        assert_eq!(r.ctl.focused_row(&r.cfg, &r.fit), Some(RowId::Cluster));
+        let o = r.tap(400, RIGHT);
+        assert!(o.changed);
+        assert_eq!(model::theme_for_view(&r.cfg, View::Hood), model::theme_step(picked, 1));
+    }
+
+    #[test]
+    fn the_category_row_steps_once_per_press() {
+        let mut r = Rig::new();
+        assert!(r.ctl.focus_row(Tab::Cluster, RowId::Category, &r.cfg, &r.fit));
+        let before = model::theme_for_view(&r.cfg, View::Cockpit);
+        // Held past the repeat delay, a choice row still steps once.
+        r.frame(0, RIGHT, 0);
+        for t in (16..1000).step_by(16) {
+            assert!(!r.frame(t, 0, 0).changed, "no repeat at {t} ms");
+        }
+        assert_eq!(
+            model::theme_for_view(&r.cfg, View::Cockpit),
+            model::category_step(before, 1)
+        );
+        // A, B, X and Y never step it.
+        r.frame(1016, 0, RIGHT);
+        let now = model::theme_for_view(&r.cfg, View::Cockpit);
+        for (i, b) in [0x1000u16, 0x2000, 0x4000, 0x8000].into_iter().enumerate() {
+            assert!(!r.tap(1100 + i as u64 * 100, b).changed);
+        }
+        assert_eq!(model::theme_for_view(&r.cfg, View::Cockpit), now);
     }
 
     #[test]

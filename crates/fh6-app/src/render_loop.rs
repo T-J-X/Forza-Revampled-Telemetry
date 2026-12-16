@@ -4,6 +4,7 @@
 use crate::latency::{caught_next_vsync, FrameStats, Percentiles, SAMPLE_CAPACITY};
 use crate::refraction::{RefractionSource, RETRY};
 use crate::resources::KitResources;
+use fh6_clusters::common::charm::Pendant;
 use fh6_core::oled_care::{OledCare, OledCareEngine, OledCareInputs};
 use fh6_core::{
     AppConfig, CarProfilesFile, ClusterTheme, ConfigHandle, FH6TelemetryData, ProfilesHandle, ScrimFit,
@@ -423,6 +424,10 @@ struct Active {
     view: View,
     family: Family,
     cluster: Box<dyn Cluster>,
+    /// The dash's charm pendant: updated after the cluster and drawn right after it, so it rides
+    /// the cluster's layout, fade and idle dim. Records nothing while the charm is off or the
+    /// dash declares no lane (every dash today).
+    charm: Pendant,
     born: Instant,
 }
 
@@ -648,8 +653,10 @@ impl Loop {
         let Some(gpu) = self.gpu.as_mut() else { return };
         let Some(kit) = gpu.kit.as_mut() else { return };
         let entry = fh6_clusters::registry::resolve(theme);
+        let mut charm = Pendant::new(theme);
         let cluster = {
             let mut setup = kit.setup(&gpu.ctx.device, &gpu.ctx.queue, self.resources.assets.as_deref());
+            charm.load_sprites(&mut setup);
             (entry.make)(&mut setup)
         };
         tracing::info!(%theme, cluster = entry.name, ?view, "cluster selected");
@@ -658,6 +665,7 @@ impl Loop {
             view,
             family: entry.family,
             cluster,
+            charm,
             born: Instant::now(),
         });
         self.palette_cache = None;
@@ -879,6 +887,7 @@ impl Loop {
                 }
                 if let Some(active) = self.active.as_ref() {
                     active.cluster.draw(&mut p, layout);
+                    active.charm.draw(&mut p, self.logo.logo());
                 }
                 // The OSD keeps the dash awake, so the dim only ever meets the plain dash.
                 let lit = lit_area(
@@ -1193,6 +1202,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         let view_shown = osd_open || camera_view != View::Chase || cfg.chase_hud_enabled;
         if vis.opacity <= 0.0 || !view_shown {
             oled.rest(dt);
+            // Hidden, paused or stale: the charm shows again at rest.
+            if let Some(active) = lp.active.as_mut() {
+                active.charm.rest();
+            }
             let layout = Layout::from_config(&cfg, &lp.resources.tokens, camera_view, lp.size);
             if osd_open {
                 // Hidden (the game lost focus): input meant for another window is dropped.
@@ -1217,7 +1230,10 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         keep_ticking = true;
         // OLED care runs on the loop's clock on every iteration, also when no new frame is drawn.
         let care = oled.update(OledCareInputs::from_frame(&cfg, data, input.buttons(), osd_open), dt);
-        let cluster_moving = lp.active.as_ref().is_some_and(|a| a.cluster.animating());
+        let cluster_moving = lp
+            .active
+            .as_ref()
+            .is_some_and(|a| a.cluster.animating() || a.charm.animating());
         if !(new_packet || vis.animating || synthetic || cluster_moving || osd_open || lp.active.is_none()) {
             continue;
         }
@@ -1275,6 +1291,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 reduced_flash: cfg.reduced_flash,
             };
             active.cluster.update(&input_frame);
+            active.charm.update(&input_frame);
             if osd_open {
                 if let Some(kit) = lp.gpu.as_ref().and_then(|g| g.kit.as_ref()) {
                     osd.host.update(&input_frame, kit, osd_frame, &rows_cfg);
