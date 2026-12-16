@@ -18,10 +18,10 @@
 //!   fallback without assets draws the same rims; only their colour (a warm dusk key, a cool far
 //!   strip) and the picture between them are this dash's.
 //!
-//! `cargo run --release -p asset-forge -- --lane cloud build --set vision_petals` (hold a cloud
-//! lock through `gpu-lock`; a build that finds both steps fresh uses no GPU). Every step is cached
-//! in the forge scratch by fingerprint. The 4K masters are copied to the Drive masters folder when
-//! it is mounted.
+//! `cargo run --release -p asset-forge -- build --set vision_petals` (hold the local GPU lock
+//! through `gpu-lock`; a build that finds both steps fresh uses no GPU). Every step is cached in
+//! the forge scratch by fingerprint. The 4K masters are copied to the dash's masters folder on
+//! the FH6 drive (`crate::lane::masters_dir`), else to the Drive masters folder.
 use crate::blender;
 use crate::comfy::Comfy;
 use crate::ctx::Ctx;
@@ -40,8 +40,7 @@ use std::time::Duration;
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/vision_petals";
-/// The Drive masters folder (override with `FH6_MASTERS`), and this dash's subfolder.
-const MASTERS: &str = r"G:\My Drive\FH6 WheelDash v2 - 4K Masters";
+/// This dash's name in the masters store.
 const MASTERS_SUB: &str = "vision_petals";
 
 /// The dusk plate. The prompt names only the place and the light (raw material, no instrument
@@ -52,8 +51,15 @@ const PLATE_PROMPT: &str = "360 degree equirectangular panorama of a calm still 
     wide equirectangular panorama";
 const PLATE_NEGATIVE: &str = "people, boat, building, car, text, logo, watermark, sun, moon, stars, bright \
     sky, daylight, lens flare, frame, border, vignette, cartoon, illustration, painting, blurry, \
-    jpeg artifacts";
-const PLATE_SEED: u64 = 51_203;
+    jpeg artifacts, path, road, trail, track, gravel, rocks, sand, beach, shore in the foreground, \
+    grain, noise";
+const PLATE_SEED: u64 = 51_207;
+/// How hard the seam column is repainted: low enough that the repaint keeps the lake and the
+/// sky it joins and invents nothing (0.55 drew a gravel path down the seam, 2026-12-16).
+const SEAM_DENOISE: f32 = 0.40;
+/// Half-width of the repainted seam band, as a share of the plate's width.
+const SEAM_HALF_WIDTH: f32 = 0.045;
+const _: () = assert!(SEAM_DENOISE <= 0.45);
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: the dusk horizon shows in the rounded edges
@@ -135,7 +141,7 @@ const FACES: [(&str, [f32; 3], [f32; 3]); 6] = [
 ];
 
 /// Builds the dusk plate, the Blender studio and the environment map, copies the masters to
-/// Drive and writes the cluster's ledger.
+/// the masters store and writes the cluster's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -146,7 +152,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     // 1. ComfyUI: the dusk plate (the picture on Blender's cyclorama).
     let plate_path = dusk_plate(ctx, &scratch)?;
     let plate_kb = std::fs::metadata(&plate_path).map_or(0, |m| m.len() / 1024);
-    copy_master(masters.as_deref(), &plate_path, "dusk_plate_master.png", &mut master_rows);
+    copy_master(
+        masters.as_deref(),
+        &plate_path,
+        "dusk_plate_master.png",
+        &mut master_rows,
+    );
     let soft_plate = soften_plate(&plate_path, &scratch)?;
 
     // 2. Blender: the studio as six cube faces.
@@ -212,16 +223,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         img::save_png(&env, &env_master, true, false)?;
         img::write_file(&env_fp_path, env_fp.as_bytes())?;
     }
-    copy_master(masters.as_deref(), &env_master, "studio_env_master.png", &mut master_rows);
+    copy_master(
+        masters.as_deref(),
+        &env_master,
+        "studio_env_master.png",
+        &mut master_rows,
+    );
     let env_kb = std::fs::metadata(&env_out).map_or(0, |m| m.len() / 1024);
 
     // The cluster's own ledger.
     let mut md = String::from(
-        "# VisionPetals assets\n\nBuilt by `cargo run --release -p asset-forge -- --lane cloud build --set vision_petals` (recipe `tools/asset-forge/src/recipes/vision_petals.rs`). The petals are computed by the kit (`docs/specs/optics.md`); this file is what their rims mirror. Without it the cluster uses the kit's analytic studio, which has the same lights in the same places.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# VisionPetals assets\n\nBuilt by `cargo run --release -p asset-forge -- build --set vision_petals` (recipe `tools/asset-forge/src/recipes/vision_petals.rs`). The petals are computed by the kit (`docs/specs/optics.md`); this file is what their rims mirror. Without it the cluster uses the kit's analytic studio, which has the same lights in the same places.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     let _ = writeln!(
         md,
-        "| (no runtime file: baked into `studio_env.png`) | dusk panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:vision_petals::dusk_plate (SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam column repainted at denoise 0.55, 4x-UltraSharp) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the dusk horizon and its mirror in the lake, seen as faint second reflections in every petal rim. Master `dusk_plate_master.png` |",
+        "| (no runtime file: baked into `studio_env.png`) | dusk panorama, seamless left to right | {}x{} | {plate_kb} KB (master) | comfyui:vision_petals::dusk_plate (SDXL base 1.0 + refiner when installed, 1408x704, 32 steps, seam column repainted at denoise {SEAM_DENOISE}, 4x-UltraSharp) seed={PLATE_SEED} prompt=\"{PLATE_PROMPT}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the picture on the cyclorama of the Blender studio: the dusk horizon and its mirror in the lake, seen as faint second reflections in every petal rim. Master `dusk_plate_master.png` |",
         PLATE_SIZE.0, PLATE_SIZE.1
     );
     let _ = writeln!(
@@ -230,7 +246,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         VIEWER_CLEAR.0,
         s = ENV_SIZE
     );
-    md.push_str("\n## 4K masters (Google Drive, `FH6 WheelDash v2 - 4K Masters/vision_petals/`)\n\n| File | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (FH6 drive, `FH6\\dashes\\vision_petals\\masters\\`; Google Drive `FH6 WheelDash v2 - 4K Masters/vision_petals/` when the drive is absent)\n\n| File | What it is |\n|---|---|\n");
     for r in master_rows {
         let _ = writeln!(md, "{r}");
     }
@@ -240,21 +256,19 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     Ok(())
 }
 
-/// The masters folder for this dash, when the Drive folder is mounted.
+/// The masters folder for this dash: on the FH6 drive when it is connected, else in the Drive
+/// masters folder; `None` (masters stay in the forge scratch) when neither store is present.
 fn masters_dir() -> Option<PathBuf> {
-    let root = std::env::var_os("FH6_MASTERS").map_or_else(|| PathBuf::from(MASTERS), PathBuf::from);
-    if !root.is_dir() {
-        println!(
-            "  masters folder {} is not mounted; masters stay in the forge scratch",
-            root.display()
-        );
-        return None;
+    match crate::lane::masters_dir(MASTERS_SUB) {
+        Ok(dir) => Some(dir),
+        Err(e) => {
+            println!("  {e}; masters stay in the forge scratch");
+            None
+        }
     }
-    let dir = root.join(MASTERS_SUB);
-    std::fs::create_dir_all(&dir).ok().map(|()| dir)
 }
 
-/// Copies a master to Drive (when mounted) and notes it for the ledger.
+/// Copies a master to the masters store (when present) and notes it for the ledger.
 fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<String>) {
     let what = match name {
         "dusk_plate_master.png" => "the ComfyUI dusk panorama on the Blender cyclorama",
@@ -271,7 +285,7 @@ fn copy_master(masters: Option<&Path>, src: &Path, name: &str, rows: &mut Vec<St
                 " (not copied: see the build log)"
             }
         },
-        None => " (not copied: Drive folder not mounted)",
+        None => " (not copied: no masters store connected)",
     };
     rows.push(format!("| `{name}` | {what}{state} |"));
 }
@@ -300,7 +314,8 @@ fn soften_plate(plate: &Path, scratch: &Path) -> Result<PathBuf> {
 }
 
 /// Generates the dusk panorama: txt2img near 1 MP, roll by half the width, repaint the seam
-/// column, 4x upscale, resize to [`PLATE_SIZE`], cross-fade the outer edge columns.
+/// column, 4x upscale, resize to [`PLATE_SIZE`]. The rolled plate's outer columns are the base's
+/// middle, so they already meet; nothing is blended across them.
 fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     let out = scratch.join("dusk_plate.png");
     let mut job = Job::new(PLATE_PROMPT, PLATE_NEGATIVE, PLATE_SEED);
@@ -308,7 +323,10 @@ fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     job.steps = 32;
     job.prefix = "fh6_vision_petals_plate".into();
     let graph = serde_json::to_string(&sdxl::build(&job)).map_err(|e| tool_err("comfyui", e.to_string()))?;
-    let fp = fingerprint(&[graph.as_bytes(), b"x-seam v1"]);
+    let fp = fingerprint(&[
+        graph.as_bytes(),
+        format!("x-seam v2 {SEAM_DENOISE} {SEAM_HALF_WIDTH}").as_bytes(),
+    ]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
         println!("  = comfyui dusk plate (fresh)");
@@ -335,14 +353,14 @@ fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
         [base.get(sx, y, 0), base.get(sx, y, 1), base.get(sx, y, 2), 1.0]
     });
     let mask = Img::from_fn(w, h, 3, |x, _| {
-        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * 0.06);
+        let dx = (x as f32 + 0.5 - w as f32 * 0.5).abs() / (w as f32 * SEAM_HALF_WIDTH);
         let v = 1.0 - img::smoothstep(0.6, 1.0, dx);
         [v, v, v, 1.0]
     });
     let up = c.upload_image("fh6_vp_plate_rolled.png", &img::encode_png(&rolled, false, true)?)?;
     let mk = c.upload_image("fh6_vp_plate_seam.png", &img::encode_png(&mask, false, false)?)?;
     let mut seam = job.clone();
-    seam.init = Some((up, 0.55));
+    seam.init = Some((up, SEAM_DENOISE));
     seam.mask = Some(mk);
     seam.upscale = Some(crate::paths::UPSCALER.into());
     seam.prefix = "fh6_vision_petals_plate_seam".into();
@@ -353,19 +371,7 @@ fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     .to_channels(3);
     c.free();
     let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
-    let (pw, ph) = (plate.w, plate.h);
-    let band = pw as f32 * 0.02;
-    let guarded = Img::from_fn(pw, ph, 3, |x, y| {
-        let d = (x as f32 + 0.5).min(pw as f32 - x as f32 - 0.5);
-        let k = img::smoothstep(0.0, band, d);
-        let sx = (x + pw / 2) % pw;
-        let mut px = [0.0_f32; 4];
-        for (ch, v) in px.iter_mut().enumerate().take(3) {
-            *v = plate.get(x, y, ch) * k + plate.get(sx, y, ch) * (1.0 - k);
-        }
-        px
-    });
-    img::save_png(&guarded, &out, false, true)?;
+    img::save_png(&plate, &out, false, true)?;
     img::write_file(&fp_path, fp.as_bytes())?;
     Ok(out)
 }
@@ -468,6 +474,13 @@ mod tests {
         assert!(VIEWER_CLEAR.0 >= 44.0);
         // And it must not eat the key panel's nearest edge (45.4° from the viewer).
         assert!(VIEWER_CLEAR.1 <= 45.4);
+    }
+
+    #[test]
+    fn the_negative_prompt_bans_a_path_and_grain() {
+        for word in ["path", "road", "trail", "grain"] {
+            assert!(PLATE_NEGATIVE.contains(word), "{word}");
+        }
     }
 
     #[test]
