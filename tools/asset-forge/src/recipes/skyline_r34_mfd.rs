@@ -1,24 +1,24 @@
 //! SkylineR34Mfd's bespoke assets (`assets/clusters/skyline_r34_mfd/`, ledger
 //! `assets/clusters/skyline_r34_mfd/ASSETS.md`): the physical hardware of the R34 GT-R's stock
-//! night meters and its Multi Function Display pod, rendered in Blender through the hero library
+//! night meters and its Multi Function Display housing, rendered in Blender through the hero library
 //! and drawn by the cluster at full strength under its live vectors (Penpot page
 //! `07 · SkylineR34Mfd`, `crates/fh6-clusters/src/clusters/skyline_r34_mfd/README.md`).
 //!
-//! Order (ComfyUI first, Blender last):
+//! Order (ComfyUI first, Blender last), board v4.1 (`D:\FH6\dashes\skyline_r34_mfd\boards\v4\`):
 //! - **Dial print (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of matte black
-//!   screen-printed film, made neutral (luminance only) before Blender reads it: the grain of
-//!   the tachometer's and the mini speedometer's faces.
-//! - **Pod plastic (ComfyUI):** a seamless 4096 px macro of moulded charcoal plastic with the
-//!   fine stipple of a late-1990s Japanese dashboard: the MFD pods and the window frames.
-//! - **Hardware (Blender, Cycles):** the tach face (a light grey print the cluster tints to the
-//!   face colour), the tach ring with the gear window's frame set into the oil-pressure slot, and
-//!   the hub cap, each its own sprite so the needle sits between face and cap; the tach needle
-//!   (eight azimuths, tinted by the cluster); the MFD tile pod and the small G pod (moulded
-//!   housing, a deep step down to the screen); the speed window's frame; the miniature of the
-//!   stock 0-180 km/h speedometer (face and bezel); and the shift lamps' smoked caps. Each is a
-//!   sprite at 1 px per 4K px (rendered at 2 px and box-filtered), at the key's rest azimuth and
-//!   its ±25° swing. The tach ring is rendered here: the library's `tach_ring_440` has the same
-//!   materials but is 40 px too small for the 480 px dial the board settled on.
+//!   paint, made neutral (luminance only) before Blender reads it: the grain of the tachometer's
+//!   and the speedometer's faces.
+//! - **Pod plastic (ComfyUI):** a seamless 4096 px macro of dark charcoal textured paint on
+//!   moulded plastic: the MFD housing.
+//! - **Hardware (Blender, Cycles):** the binnacle panel (satin brushed aluminium, an arch over each
+//!   dial); the tach face (a light grey print the cluster tints to the face colour), the tach ring
+//!   with the gear window's frame set into the oil-pressure slot, and the hub cap, each its own
+//!   sprite so the needle sits between face and cap; the speedometer's face, ring with the
+//!   odometer LCD window's frame, hub and needle; both needles at eight azimuths, tinted by the
+//!   cluster; the MFD housing (moulded body, screen step, joystick, button row) and its REV. LED.
+//!   Each is a sprite at 1 px per 4K px (rendered at 2 px and box-filtered), at the key's rest
+//!   azimuth and its ±25° swing. The tach ring is rendered here: the library's `tach_ring_440`
+//!   has the same materials but is 40 px too small for the 480 px dial.
 //!
 //! `cargo run --release -p asset-forge -- --lane cloud --masters skyline_r34_mfd build --set
 //! skyline_r34_mfd` (hold the lane's lock). The SDXL textures are cached by their fingerprints
@@ -26,7 +26,7 @@
 use crate::ctx::Ctx;
 use crate::error::{io_err, Result};
 use crate::hero::frame::Frame;
-use crate::hero::geom::{self, BezelSpec, Mesh};
+use crate::hero::geom::{self, BezelSpec, Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::SWING;
@@ -60,25 +60,39 @@ const FACE_SPRITE: f32 = 496.0;
 const HUB: (f32, f32, f32) = (28.0, 12.0, 2.0);
 /// Gear window in the oil-pressure slot, round the tach centre: top and bottom edge (y down),
 /// half width at the top and at the bottom, corner radius (local px; the cluster's `Geom`).
-pub const GEAR_WIN: (f32, f32, f32, f32, f32) = (44.0, 212.0, 92.0, 80.0, 14.0);
+pub const GEAR_WIN: (f32, f32, f32, f32, f32) = (46.0, 204.0, 82.0, 70.0, 14.0);
 /// The tach needle: tail past the pivot, tip, half width, ridge.
 const NEEDLE: (f32, f32, f32, f32) = (42.0, 204.0, 5.2, 2.8);
 /// Needles render with the key every 45° from the rest azimuth (−135°).
 const NEEDLE_SWING: [f32; 7] = [-90.0, -45.0, 0.0, 45.0, 90.0, 135.0, 180.0];
-/// MFD tile pod and G pod (outer w × h, corner radius); their screens open `POD_INSET` px in.
-pub const POD_TILE: (f32, f32, f32) = (440.0, 250.0, 22.0);
-pub const POD_G: (f32, f32, f32) = (180.0, 150.0, 22.0);
-pub const POD_INSET: f32 = 20.0;
-/// Speed window frame (outer w × h, corner radius); the LCD opens `SPEED_INSET` px in.
-pub const SPEED_WIN: (f32, f32, f32) = (340.0, 150.0, 18.0);
-pub const SPEED_INSET: f32 = 8.0;
-/// The miniature of the stock 0-180 km/h speedometer: face radius, bezel outer radius.
-pub const MINI: (f32, f32) = (58.0, 66.0);
-/// Mini dial hub cap (radius, height, collar).
-const MINI_HUB: (f32, f32, f32) = (9.0, 5.0, 1.5);
-/// Shift lamp cap: lens radius, height, collar; sprite side.
-const LAMP: (f32, f32, f32) = (14.0, 6.0, 2.0);
-const LAMP_SPRITE: f32 = 40.0;
+/// Board v4.1 (`D:\FH6\dashes\skyline_r34_mfd\boards\v4\README.md`), local px round the
+/// cockpit anchor. The speedometer: centre x, face radius, ring outer radius, sprite side.
+pub const SPEEDO: (f32, f32, f32, f32) = (478.0, 186.0, 200.0, 416.0);
+/// Its odometer LCD window, round the speedometer's centre: top edge, width, height, corner radius,
+/// and the moulded frame's width round it.
+pub const ODO_WIN: (f32, f32, f32, f32, f32) = (109.0, 136.0, 60.0, 6.0, 7.0);
+/// The speedometer needle: tail past the pivot, tip, half width, ridge; its hub cap.
+const SPEEDO_NEEDLE: (f32, f32, f32, f32) = (36.0, 168.0, 4.4, 2.4);
+const SPEEDO_HUB: (f32, f32, f32) = (22.0, 10.0, 2.0);
+/// The binnacle panel: an arch over each dial (centre x, centre y, radius) blended into a lower
+/// body (x0, x1, top, bottom, corner radius), the blend width, and the sprite's frame (x, y, w, h).
+pub const ARCH_TACH: (f32, f32, f32) = (20.0, -40.0, 264.0);
+pub const ARCH_SPEEDO: (f32, f32, f32) = (478.0, -40.0, 224.0);
+pub const PANEL_BODY: (f32, f32, f32, f32, f32) = (-238.0, 700.0, 20.0, 222.0, 40.0);
+const PANEL_BLEND: f32 = 24.0;
+pub const PANEL_FRAME: (f32, f32, f32, f32) = (-252.0, -316.0, 966.0, 548.0);
+/// The MFD housing (outer w x h, corner radius) and its centre; the screen opening (centre
+/// relative to the housing, w x h, the step's frame width); the REV. LED (lens radius, height,
+/// collar, bezel radius) and where it sits; the joystick (centre, ring radius); the button row
+/// (w x h, centre y, first centre x, pitch), all relative to the housing's centre.
+pub const MFD: (f32, f32, f32) = (470.0, 352.0, 26.0);
+pub const MFD_CENTRE: (f32, f32) = (-485.0, -20.0);
+pub const MFD_SCREEN: (f32, f32, f32, f32, f32) = (-48.0, -32.0, 334.0, 196.0, 10.0);
+pub const REV_LED: (f32, f32, f32, f32) = (11.0, 4.5, 1.5, 16.0);
+pub const REV_AT: (f32, f32) = (185.0, -114.0);
+pub const JOY_AT: (f32, f32, f32) = (177.0, -10.0, 34.0);
+pub const BUTTONS: (f32, f32, f32, f32, f32) = (72.0, 20.0, 104.0, -159.0, 82.0);
+const LED_SPRITE: f32 = 40.0;
 
 /// Corner points per quarter of every rounded frame contour.
 const CORNER_SEGS: usize = 8;
@@ -90,7 +104,9 @@ const _: () = {
     assert!(RING_R + 8.0 <= FACE_SPRITE * 0.5);
     assert!(NEEDLE.1 < FACE_R - 10.0);
     assert!(NEEDLE.0 > HUB.0);
-    assert!(POD_INSET * 2.0 < POD_G.1);
+    assert!(SPEEDO_NEEDLE.1 < SPEEDO.1 - 10.0);
+    assert!(SPEEDO.2 + 8.0 <= SPEEDO.3 * 0.5);
+    assert!(REV_LED.3 * 2.0 + 4.0 <= LED_SPRITE);
 };
 
 /// ComfyUI: the dial print. Names only the material (no instrument words, or SDXL draws gauges).
@@ -110,7 +126,7 @@ const DIAL_PRINT: Recipe = Recipe {
                glossy reflections",
     seed: 120_121,
 };
-/// ComfyUI: the moulded pod plastic (the MFD housing and the window frames). Rejected at 1:1
+/// ComfyUI: the moulded pod plastic (the MFD housing). Rejected at 1:1
 /// (KPR8): v1 (seed 120 102) came back as dune ridges and marbled streaks; v2 (seed 120 112) as
 /// sand patches with hard seam-repaint bars. v3 uses the same paint-macro wording, on a grey
 /// textured moulding.
@@ -163,14 +179,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             &print_raw,
             &print,
             &DIAL_PRINT,
-            "the colour and relief of the tach and mini speedometer faces",
+            "the colour and relief of the tach and speedometer faces",
             PRINT_TILE,
         ),
         (
             &plastic_raw,
             &plastic,
             &POD_PLASTIC,
-            "the moulded surface of the MFD pods and window frames",
+            "the moulded surface of the MFD housing",
             PLASTIC_TILE,
         ),
     ] {
@@ -208,39 +224,44 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             format!("tach hub cap (R {}): satin black chrome dome over the needle's root", HUB.0),
         ),
         (
-            needle(),
+            needle("needle", NEEDLE),
             "needle",
             "tach needle, white painted acrylic (tinted by the cluster), pointing up from the pivot; frame x -12..12, y -210..52 round the pivot".into(),
         ),
         (
-            pod("pod_tile", POD_TILE, &plastic),
-            "pod_tile",
-            format!("MFD tile pod {}x{}: moulded charcoal housing, a deep step down to the screen opening {POD_INSET} px in", POD_TILE.0, POD_TILE.1),
+            face("speedo_face", SPEEDO.1, &print),
+            "speedo_face",
+            format!("speedometer face (R {}): grained print rendered light grey, tinted to the face colour by the cluster; sprite {} px round the pivot", SPEEDO.1, 2.0 * SPEEDO.1 + 8.0),
         ),
         (
-            pod("pod_g", POD_G, &plastic),
-            "pod_g",
-            format!("MFD G pod {}x{}: as the tile pod", POD_G.0, POD_G.1),
+            speedo_bezel(),
+            "speedo_bezel",
+            format!("speedometer ring (R {} to {}): as the tach ring, with the odometer LCD window's moulded frame; sprite {} px round the pivot, empty inside", SPEEDO.1, SPEEDO.2, SPEEDO.3),
         ),
         (
-            speed_frame(&plastic),
-            "speed_frame",
-            format!("speed window frame {}x{}: moulded frame round the LCD, opening {SPEED_INSET} px in", SPEED_WIN.0, SPEED_WIN.1),
+            hub("speedo_hub", SPEEDO_HUB),
+            "speedo_hub",
+            format!("speedometer hub cap (R {}): satin black chrome", SPEEDO_HUB.0),
         ),
         (
-            face("mini_face", MINI.0, &print),
-            "mini_face",
-            format!("mini speedometer face (R {}): grained print rendered light grey, tinted by the cluster", MINI.0),
+            needle("speedo_needle", SPEEDO_NEEDLE),
+            "speedo_needle",
+            format!("speedometer needle, white painted acrylic (tinted by the cluster), pointing up from the pivot; frame x -12..12, y {}..{} round the pivot", -SPEEDO_NEEDLE.1 - 6.0, SPEEDO_NEEDLE.0 + 10.0),
         ),
         (
-            mini_bezel(),
-            "mini_bezel",
-            format!("mini speedometer bezel (R {} to {}): black plastic with a polished inner chamfer, and its hub cap; empty inside", MINI.0, MINI.1),
+            binnacle(),
+            "binnacle",
+            format!("binnacle panel: satin brushed aluminium with an arch over each dial, blended into the lower body; frame {PANEL_FRAME:?} (x, y, w, h, local px round the anchor); the dials are drawn over it"),
         ),
         (
-            lamp_cap(),
-            "lamp_cap",
-            format!("shift lamp cap, smoked dome lens (R {}) in a black collar, off; the cluster lights it", LAMP.0),
+            mfd_housing(&plastic),
+            "mfd_housing",
+            format!("MFD housing {}x{} at {MFD_CENTRE:?}: moulded charcoal with a deep step to the screen, the joystick's chrome ring and knob, the button row; the REV. LED is its own sprite", MFD.0, MFD.1),
+        ),
+        (
+            rev_led(),
+            "rev_led",
+            format!("REV. LED: smoked red dome lens (R {}) in a black bezel, unlit; the cluster lights it", REV_LED.0),
         ),
     ];
     for (scene, stem, what) in &jobs {
@@ -448,11 +469,11 @@ fn tach_bezel() -> Scene {
     s
 }
 
-/// The tach needle, pointing up from its pivot: white paint the cluster tints.
-fn needle() -> Scene {
-    let (tail, tip, half_w, ridge) = NEEDLE;
+/// A needle (tail, tip, half width, ridge), pointing up from its pivot: white paint the cluster
+/// tints.
+fn needle(stem: &str, (tail, tip, half_w, ridge): (f32, f32, f32, f32)) -> Scene {
     let mut s = Scene::new(
-        "skyline_r34_mfd_needle",
+        &format!("skyline_r34_mfd_{stem}"),
         Frame::rect(-12.0, -tip - 6.0, 24.0, tip + tail + 16.0).scaled(MASTER_SCALE),
     );
     s.samples = SPRITE_SAMPLES;
@@ -469,7 +490,7 @@ fn needle() -> Scene {
     let blade = geom::blade(-tail, tip, half_w, widest, ridge, 0.0);
     let paint = mat::enamel([0.86, 0.86, 0.84]).named("r34_needle_paint");
     s.add(Part::mesh(
-        "needle",
+        stem,
         [0.0, 0.0],
         0.0,
         blade,
@@ -482,89 +503,189 @@ fn needle() -> Scene {
     s
 }
 
-/// An MFD pod: the moulded housing with its rounded top edge and a deep step down to the screen.
-fn pod(stem: &str, (w, h, r): (f32, f32, f32), plastic: &Path) -> Scene {
-    let mut s = plate(
-        &format!("skyline_r34_mfd_{stem}"),
-        Frame::rect(-w * 0.5 - 6.0, -h * 0.5 - 6.0, w + 12.0, h + 12.0),
-    );
-    let profile = [
-        sec(0.0, 0.0, 0),
-        sec(0.0, 9.0, 0),
-        sec(1.5, 12.0, 0),
-        sec(4.0, 13.5, 0),
-        sec(13.0, 13.5, 0),
-        sec(15.5, 12.0, 0),
-        sec(16.0, 11.0, 1),
-        sec(16.5, 3.0, 1),
-        sec(18.0, 2.0, 1),
-        sec(POD_INSET, 2.0, 1),
-    ];
-    s.add(Part::mesh(
-        stem,
-        [0.0, 0.0],
-        0.0,
-        frame_mesh(0.0, 0.0, w, h, r, 0.0, &profile),
-        vec![plastic_mat(plastic), step_mat()],
-    ));
-    s
-}
-
-/// The speed window's frame: a thinner moulding round the LCD.
-fn speed_frame(plastic: &Path) -> Scene {
-    let (w, h, r) = SPEED_WIN;
-    let mut s = plate(
-        "skyline_r34_mfd_speed_frame",
-        Frame::rect(-w * 0.5 - 6.0, -h * 0.5 - 6.0, w + 12.0, h + 12.0),
-    );
-    let profile = [
-        sec(0.0, 0.0, 0),
-        sec(0.0, 4.0, 0),
-        sec(1.5, 6.5, 0),
-        sec(4.5, 7.0, 0),
-        sec(6.0, 5.5, 0),
-        sec(6.8, 1.0, 1),
-        sec(SPEED_INSET, 0.5, 1),
-    ];
-    s.add(Part::mesh(
-        "speed_frame",
-        [0.0, 0.0],
-        0.0,
-        frame_mesh(0.0, 0.0, w, h, r, 0.0, &profile),
-        vec![plastic_mat(plastic), step_mat()],
-    ));
-    s
-}
-
-/// The mini speedometer's bezel: black plastic with a polished inner chamfer, and its hub cap
-/// (the face is its own sprite, tinted by the cluster).
-fn mini_bezel() -> Scene {
-    let (face_r, outer) = MINI;
-    let mut s = plate(
-        "skyline_r34_mfd_mini_bezel",
-        Frame::square(0.0, 0.0, 2.0 * outer + 12.0),
-    );
-    let spec = BezelSpec {
+/// The speedometer's ring and its odometer LCD window's frame (empty inside, as the tach's).
+fn speedo_bezel() -> Scene {
+    let (_, face_r, ring_r, side) = SPEEDO;
+    let mut s = plate("skyline_r34_mfd_speedo_bezel", Frame::square(0.0, 0.0, side));
+    let ring = BezelSpec {
         r_in: face_r,
-        r_out: outer,
-        height: 7.0,
-        drop: 2.5,
-        chamfer_in: 2.4,
-        chamfer_out: 1.6,
-        fillet: 0.6,
+        r_out: ring_r,
+        height: 9.0,
+        drop: 3.0,
+        // The polished inner chamfer about 0.28 of the band, so the key side catches light (F26).
+        chamfer_in: 0.28 * (ring_r - face_r),
+        chamfer_out: 2.0,
+        fillet: 0.7,
         step: 0.0,
     };
-    s.add(Part::bezel("mini_bezel", [0.0, 0.0], 0.0, spec, ring_mats()));
-    let cap = mat::polished(metal::BLACK_CHROME).rough(0.32).named("r34_hub");
-    s.add(Part::dome(
-        "mini_hub",
+    s.add(Part::bezel("speedo_ring", [0.0, 0.0], 0.0, ring, ring_mats()));
+    let (top, w, h, r, band) = ODO_WIN;
+    let profile = [
+        sec(0.0, 0.0, 0),
+        sec(0.0, 3.0, 0),
+        sec(1.5, 5.0, 0),
+        sec(band * 0.55, 5.5, 0),
+        sec(band * 0.8, 4.0, 0),
+        sec(band * 0.95, 0.8, 1),
+        sec(band, 0.4, 1),
+    ];
+    let frame = frame_mesh(
+        0.0,
+        top + h * 0.5,
+        w + 2.0 * band,
+        h + 2.0 * band,
+        r + band,
+        0.0,
+        &profile,
+    );
+    s.add(Part::mesh(
+        "odometer_window_frame",
         [0.0, 0.0],
         0.0,
-        MINI_HUB.0,
-        MINI_HUB.1,
-        MINI_HUB.2,
-        [cap.clone(), cap],
+        frame,
+        vec![
+            mat::matte([0.016, 0.016, 0.018]).named("r34_window_frame").rough(0.45),
+            step_mat(),
+        ],
     ));
+    s
+}
+
+/// Signed distance (px, negative inside) to the binnacle panel's outline: an arch over each dial,
+/// smoothly blended into the rounded lower body.
+fn panel_sdf(x: f32, y: f32) -> f32 {
+    let circle = |(cx, cy, r): (f32, f32, f32)| ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() - r;
+    let (x0, x1, top, bottom, r) = PANEL_BODY;
+    let (hx, hy) = ((x1 - x0) * 0.5 - r, (bottom - top) * 0.5 - r);
+    let (dx, dy) = ((x - (x0 + x1) * 0.5).abs() - hx, (y - (top + bottom) * 0.5).abs() - hy);
+    let body = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - r;
+    geom::smin(
+        geom::smin(circle(ARCH_TACH), circle(ARCH_SPEEDO), PANEL_BLEND),
+        body,
+        PANEL_BLEND,
+    )
+}
+
+/// The binnacle panel's outline, sampled at `n` angles from a point well inside it (the shape is
+/// star-shaped from there), by bisecting the crossing of each ray.
+fn panel_outline(n: usize) -> Outline {
+    let origin = (249.0_f32, 30.0_f32);
+    let reach = 900.0_f32;
+    let mut points = Vec::with_capacity(n);
+    for i in 0..n {
+        let a = std::f32::consts::TAU * i as f32 / n as f32;
+        let (dx, dy) = (a.cos(), a.sin());
+        let (mut lo, mut hi) = (0.0_f32, reach);
+        for _ in 0..40 {
+            let mid = 0.5 * (lo + hi);
+            if panel_sdf(origin.0 + dx * mid, origin.1 + dy * mid) <= 0.0 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        points.push([origin.0 + dx * lo, origin.1 + dy * lo]);
+    }
+    Outline { points }
+}
+
+/// The binnacle panel: satin brushed aluminium (grain along x), a thin plate with a rounded edge.
+/// The dials sit over it in their own sprites; the cluster draws their wells' shade.
+fn binnacle() -> Scene {
+    let (x, y, w, h) = PANEL_FRAME;
+    let mut s = plate("skyline_r34_mfd_binnacle", Frame::rect(x, y, w, h));
+    let alu = mat::brushed([0.42, 0.43, 0.45]).rough(0.36).named("r34_binnacle_alu");
+    s.add(Part::extrude("binnacle", panel_outline(720), 0.0, 6.0, 2.5, alu));
+    s
+}
+
+/// The MFD housing round its own centre: the moulded charcoal body with a rounded edge, a deep
+/// step down to the screen opening, the joystick (a knurled satin-chrome ring round a black knob)
+/// the button row and the REV. LED's seat. The LED is its own sprite, so the cluster can light it.
+fn mfd_housing(plastic: &Path) -> Scene {
+    let (w, h, r) = MFD;
+    let mut s = plate(
+        "skyline_r34_mfd_mfd_housing",
+        Frame::rect(-w * 0.5 - 6.0, -h * 0.5 - 6.0, w + 12.0, h + 12.0),
+    );
+    let body = [
+        sec(0.0, 0.0, 0),
+        sec(0.0, 10.0, 0),
+        sec(2.0, 13.0, 0),
+        sec(6.0, 14.0, 0),
+        sec(w.min(h) * 0.5 - 1.0, 14.0, 0),
+    ];
+    s.add(Part::mesh(
+        "mfd_body",
+        [0.0, 0.0],
+        0.0,
+        frame_mesh(0.0, 0.0, w, h, r, 0.0, &body),
+        vec![plastic_mat(plastic), step_mat()],
+    ));
+    let (sx, sy, sw, sh, band) = MFD_SCREEN;
+    let step = [
+        sec(0.0, 14.0, 0),
+        sec(1.5, 15.5, 0),
+        sec(band * 0.45, 15.8, 0),
+        sec(band * 0.7, 14.0, 0),
+        sec(band * 0.85, 6.0, 1),
+        sec(band, 4.0, 1),
+    ];
+    s.add(Part::mesh(
+        "mfd_screen_step",
+        [0.0, 0.0],
+        0.0,
+        frame_mesh(sx, sy, sw + 2.0 * band, sh + 2.0 * band, 12.0, 0.0, &step),
+        vec![plastic_mat(plastic), step_mat()],
+    ));
+    let (jx, jy, jr) = JOY_AT;
+    s.add(Part::ring(
+        "joystick_ring",
+        [jx, jy],
+        14.0,
+        jr - 8.0,
+        jr,
+        5.0,
+        mat::knurled([0.62, 0.63, 0.65], 2.5, false)
+            .rough(0.28)
+            .named("r34_joystick_ring"),
+    ));
+    let knob = mat::matte([0.012, 0.012, 0.013]).named("r34_joystick_knob").rough(0.4);
+    s.add(Part::dome(
+        "joystick_knob",
+        [jx, jy],
+        14.0,
+        jr - 9.0,
+        8.0,
+        2.0,
+        [knob.clone(), knob],
+    ));
+    // The REV. LED's seat: a black counterbored collar the LED sprite drops into, so the
+    // sprite's edge lands on the housing's own part, not on bare plastic.
+    let (rx, ry) = REV_AT;
+    let seat_r = REV_LED.3;
+    s.add(Part::ring(
+        "rev_led_seat",
+        [rx, ry],
+        14.0,
+        seat_r - 3.0,
+        seat_r + 3.0,
+        1.2,
+        mat::matte([0.006, 0.006, 0.007]).named("r34_led_seat").rough(0.5),
+    ));
+    let (bw, bh, by, bx0, pitch) = BUTTONS;
+    let key = mat::matte([0.022, 0.022, 0.025]).named("r34_button").rough(0.5);
+    for k in 0..4 {
+        let bx = bx0 + pitch * k as f32;
+        s.add(Part::extrude(
+            &format!("mfd_button_{k}"),
+            Outline::rrect(bx, by, bw, bh, 5.0, 4),
+            14.0,
+            2.5,
+            1.0,
+            key.clone(),
+        ));
+    }
     s
 }
 
@@ -578,11 +699,13 @@ fn ring_mats() -> [Mat; 4] {
     ]
 }
 
-/// A shift lamp's smoked dome lens in its black collar, unlit.
-fn lamp_cap() -> Scene {
+/// The REV. LED (RESEARCH 8.9): a smoked red dome lens in a black bezel, unlit (the cluster lights
+/// it). The lens is a deep red, not the neutral grey v1's lamp lens read as (sign-off F31).
+fn rev_led() -> Scene {
+    let (lens_r, lens_h, collar, bezel_r) = REV_LED;
     let mut s = Scene::new(
-        "skyline_r34_mfd_lamp_cap",
-        Frame::square(0.0, 0.0, LAMP_SPRITE).scaled(MASTER_SCALE),
+        "skyline_r34_mfd_rev_led",
+        Frame::square(0.0, 0.0, LED_SPRITE).scaled(MASTER_SCALE),
     );
     s.rig = s.rig.clone().power(CABIN);
     s.samples = SPRITE_SAMPLES;
@@ -590,22 +713,22 @@ fn lamp_cap() -> Scene {
     s.passes = Passes::BEAUTY;
     s.passes.swing = true;
     s.add(Part::ring(
-        "lamp_collar",
+        "rev_led_bezel",
         [0.0, 0.0],
         0.0,
-        LAMP.0,
-        LAMP.0 + 3.0,
+        lens_r,
+        bezel_r,
         2.5,
         mat::matte([0.008, 0.008, 0.009]).named("r34_collar").rough(0.5),
     ));
-    let lens = mat::led_cap([0.06, 0.012, 0.012], 0.0).named("r34_lamp_lens");
+    let lens = mat::led_cap([0.09, 0.006, 0.008], 0.0).named("r34_rev_lens");
     s.add(Part::dome(
-        "lamp_lens",
+        "rev_led_lens",
         [0.0, 0.0],
         0.0,
-        LAMP.0,
-        LAMP.1,
-        LAMP.2,
+        lens_r,
+        lens_h,
+        collar,
         [lens.clone(), lens],
     ));
     s
@@ -672,8 +795,9 @@ mod tests {
 
     #[test]
     fn frame_contours_join_in_quads_and_the_opening_is_where_the_screen_goes() {
-        let profile = [sec(0.0, 0.0, 0), sec(0.0, 9.0, 0), sec(POD_INSET, 2.0, 1)];
-        let m = frame_mesh(0.0, 0.0, POD_TILE.0, POD_TILE.1, POD_TILE.2, 0.0, &profile);
+        let (w, h, r, inset) = (440.0, 250.0, 22.0, 20.0);
+        let profile = [sec(0.0, 0.0, 0), sec(0.0, 9.0, 0), sec(inset, 2.0, 1)];
+        let m = frame_mesh(0.0, 0.0, w, h, r, 0.0, &profile);
         let n = 4 * (CORNER_SEGS + 1);
         assert_eq!(m.verts.len(), n * 3);
         assert_eq!(m.faces.len(), n * 2);
@@ -681,8 +805,8 @@ mod tests {
         let inner = &m.verts[2 * n..];
         let max_x = inner.iter().map(|v| v[0]).fold(f32::MIN, f32::max);
         let max_y = inner.iter().map(|v| v[1]).fold(f32::MIN, f32::max);
-        assert!((max_x - (POD_TILE.0 * 0.5 - POD_INSET)).abs() < 0.01);
-        assert!((max_y - (POD_TILE.1 * 0.5 - POD_INSET)).abs() < 0.01);
+        assert!((max_x - (w * 0.5 - inset)).abs() < 0.01);
+        assert!((max_y - (h * 0.5 - inset)).abs() < 0.01);
     }
 
     #[test]
@@ -730,17 +854,68 @@ mod tests {
             face("tach_face", FACE_R, p),
             tach_bezel(),
             hub("hub", HUB),
-            pod("pod_tile", POD_TILE, p),
-            pod("pod_g", POD_G, p),
-            speed_frame(p),
-            face("mini_face", MINI.0, p),
-            mini_bezel(),
-            lamp_cap(),
+            face("speedo_face", SPEEDO.1, p),
+            speedo_bezel(),
+            hub("speedo_hub", SPEEDO_HUB),
+            binnacle(),
+            mfd_housing(p),
+            rev_led(),
         ] {
             assert_eq!(s.swing.len(), 2, "{}", s.name);
             let (w, h) = s.frame.resolution();
             assert!(w % 2 == 0 && h % 2 == 0, "{} renders whole 4K px", s.name);
         }
-        assert_eq!(needle().swing.len() + 1, 8);
+        assert_eq!(needle("needle", NEEDLE).swing.len() + 1, 8);
+        assert_eq!(needle("speedo_needle", SPEEDO_NEEDLE).swing.len() + 1, 8);
+    }
+
+    #[test]
+    fn the_binnacle_outline_holds_both_dials_and_stays_in_its_frame() {
+        let o = panel_outline(720);
+        let (fx, fy, fw, fh) = PANEL_FRAME;
+        for p in &o.points {
+            assert!(
+                p[0] > fx && p[0] < fx + fw && p[1] > fy && p[1] < fy + fh,
+                "{p:?} leaves the frame"
+            );
+        }
+        // Both dials' rings sit inside the panel, and the envelope (1440 x 560 round the anchor)
+        // holds the panel.
+        for (cx, cy, ring) in [(ARCH_TACH.0, ARCH_TACH.1, RING_R), (SPEEDO.0, -40.0, SPEEDO.2)] {
+            for k in 0..36 {
+                let a = (k as f32 * 10.0).to_radians();
+                assert!(panel_sdf(cx + ring * a.cos(), cy + ring * a.sin()) < 0.0);
+            }
+        }
+        assert!(o
+            .points
+            .iter()
+            .all(|p| p[0] >= -720.0 && p[0] <= 720.0 && p[1] >= -320.0 && p[1] <= 240.0));
+    }
+
+    #[test]
+    fn the_odometer_window_sits_in_the_speedometers_dead_zone() {
+        let (top, w, h, _, band) = ODO_WIN;
+        let (cx, cy) = (w * 0.5 + band, top + h + band);
+        assert!(cx.hypot(cy) < SPEEDO.2, "the frame's corner leaves the ring");
+        assert!((cx / cy).atan().to_degrees() < 45.0, "the frame reaches into the scale");
+    }
+
+    #[test]
+    fn the_rev_led_seat_sits_on_the_housing_clear_of_the_screen_and_the_joystick() {
+        let (w, h, r) = MFD;
+        let (rx, ry) = REV_AT;
+        let seat = REV_LED.3 + 3.0;
+        assert!(rx.abs() + seat <= w * 0.5 - r * 0.3 && ry.abs() + seat <= h * 0.5 - r * 0.3);
+        let (sx, sy, sw, sh, band) = MFD_SCREEN;
+        let (hx, hy) = (sw * 0.5 + band, sh * 0.5 + band);
+        assert!(
+            (rx - sx).abs() - seat > hx || (ry - sy).abs() - seat > hy,
+            "on the screen step"
+        );
+        let (jx, jy, jr) = JOY_AT;
+        assert!((rx - jx).hypot(ry - jy) > jr + seat + 8.0, "crowds the joystick");
+        let (_, bh, by, _, _) = BUTTONS;
+        assert!(ry + seat < by - bh * 0.5, "reaches the button row");
     }
 }
