@@ -7,7 +7,7 @@ use crate::resources::KitResources;
 use fh6_clusters::common::charm::Pendant;
 use fh6_core::oled_care::{OledCare, OledCareEngine, OledCareInputs};
 use fh6_core::{
-    AppConfig, CarProfilesFile, ClusterTheme, ConfigHandle, FH6TelemetryData, ProfilesHandle, ScrimFit,
+    AppConfig, CarProfilesFile, CarRevs, ClusterTheme, ConfigHandle, FH6TelemetryData, ProfilesHandle, ScrimFit,
     TelemetryReader, VisibilityController, VisibilityInputs,
 };
 use fh6_gpu::{FrameOutcome, GpuContext, GpuError, OverlaySurface};
@@ -22,7 +22,7 @@ use fh6_kit::{
 use fh6_osd::nav::NavInput;
 use fh6_osd::{
     model, AutoPause, CockpitFit, ConfigSaver, Frame, KeyboardInjector, LiveDynoGenerator, LiveStatus, OsdHost,
-    PauseInputs,
+    PauseInputs, RevsBackend, RevsNow,
 };
 use fh6_win::{ForegroundReader, OverlayHandle};
 use std::fmt::Write as _;
@@ -129,6 +129,8 @@ pub struct OsdSetup {
     pub injector: Box<dyn KeyboardInjector>,
     /// Camera files and scrim rows (Phase 8 backend, or config-only).
     pub fit: Box<dyn CockpitFit>,
+    /// The current car's revs rows (car-aware revs, or none).
+    pub revs: Box<dyn RevsBackend>,
 }
 
 /// Everything the render thread owns or reads.
@@ -987,6 +989,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         epoch: Instant::now(),
         kit_seen: 0,
     };
+    osd.host.set_revs(osd_setup.revs);
     let logo = CarLogo::start(&resources.logos);
     let mut lp = Loop {
         gpu: None,
@@ -1052,6 +1055,8 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
     // The car last seen in a racing packet: the dyno's frames (the OSD live view while paused)
     // name it, so they keep its profile and its colours.
     let mut last_car_ordinal = 0i32;
+    // The last raced car's EngineMaxRpm and EngineIdleRpm (a menu's packets carry zeros).
+    let mut last_engine = (0.0f32, 0.0f32);
 
     tracing::info!(?refresh, "render loop started");
     // The last local, so it is the first one dropped: a panic in the loop is reported before
@@ -1121,6 +1126,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         if fresh && race_on && frame.data.car_ordinal != 0 {
             last_car_ordinal = frame.data.car_ordinal;
+            last_engine = (frame.data.engine_max_rpm, frame.data.engine_idle_rpm);
         }
         let pause_inputs = PauseInputs {
             racing: fresh && race_on,
@@ -1142,17 +1148,54 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         // The OSD's working config (while open, and until the saved file reloads) is the base;
         // the car's profile overlays it.
         let base_cfg = osd.config_for_frame(&live_cfg, osd_open, wake);
+        let profiles_now = profiles.current();
+        if osd_open {
+            // The car-aware revs rows read the last raced car: its profile, what was learned of
+            // it and the Every car shift point. Copies and lookups; no allocation.
+            osd.host.sync_revs(&RevsNow {
+                car_ordinal: last_car_ordinal,
+                car_name: lp
+                    .resources
+                    .cars
+                    .car(last_car_ordinal)
+                    .map_or("", |c| c.model_name.as_str()),
+                engine_max_rpm: last_engine.0,
+                engine_idle_rpm: last_engine.1,
+                learned: &frame.learned,
+                profile: profiles_now.get(last_car_ordinal),
+                profiles_enabled: base_cfg.per_car_profile_enabled,
+                every_car_pct: base_cfg.shift_point_pct,
+            });
+        }
         let live_preview = osd_open;
         let synthetic = uses_dyno(bypass, live_preview, fresh, race_on);
         let synth_data;
         let data = if synthetic {
+            // The dyno runs on the current car's revs when the OSD knows them (its sample
+            // engine otherwise), and near the top while one of the car's revs rows has focus.
+            dyno.set_engine(osd.host.dyno_engine(), osd_open && osd.host.revs_focused(&base_cfg));
             synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
             &synth_data
         } else {
             &frame.data
         };
         // Per-car overrides switch with the car ordinal (cached; no allocation per frame).
-        let cfg = car_config.resolve(&base_cfg, &profiles.current(), data.car_ordinal);
+        let cfg = car_config.resolve(&base_cfg, &profiles_now, data.car_ordinal);
+        // Car-aware revs: this car's profile overrides (when profiles are on) and what the receive
+        // thread has learned of it. The dyno names the last raced car, so the live view shows its
+        // marks too, with the OSD's revs edits before their file reloads. Copy values; no
+        // allocation.
+        let car_revs = match (synthetic && osd_open).then(|| osd.host.car_revs()).flatten() {
+            Some(revs) => revs,
+            None => CarRevs::resolve(
+                base_cfg
+                    .per_car_profile_enabled
+                    .then(|| profiles_now.get(data.car_ordinal))
+                    .flatten(),
+                &frame.learned,
+                data.car_ordinal,
+            ),
+        };
         let vis = visibility.update(
             VisibilityInputs {
                 race_on,
@@ -1241,7 +1284,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         lp.update_refraction(&cfg, &layout, &game_process);
         let update_dt = (build_start - lp.last_update).as_secs_f32().min(MAX_DT);
         lp.last_update = build_start;
-        let signals = lp.smoother.update(data, &cfg, &lp.resources.tokens, update_dt);
+        let signals = lp
+            .smoother
+            .update_with_revs(data, &cfg, &lp.resources.tokens, &car_revs, update_dt);
         let font_override = lp.font_override;
         let fonts = lp
             .gpu
