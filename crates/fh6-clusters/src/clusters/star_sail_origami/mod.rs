@@ -786,9 +786,10 @@ impl StarSailOrigami {
         let dx = tilt * DEPTH_CHIP;
         let c = g.chip.center() + vec2(dx - g.chip.width() * 0.08, 0.0);
         self.speed.draw(p, c, self.speed_face, g.speed_cap, pal.roles.ink, None);
+        // The unit sits on the digits' baseline, so it stays inside the chip's glass.
         let unit = vec2(
             g.chip.max.x + dx - g.chip.width() * 0.2,
-            g.chip.center().y + g.speed_cap * 0.5,
+            c.y + 0.5 * g.speed_cap - g.unit_cap,
         );
         self.speed
             .draw_unit(p, unit, self.sig.unit.label(), self.label_face, g.unit_cap, 0.08, pal);
@@ -1040,6 +1041,19 @@ mod tests {
         assert!((n[2] - 1.0).abs() < 1e-6);
         let n = facet_normal((vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0));
         assert_eq!(n, [0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn the_speed_and_its_unit_stay_inside_the_chip() {
+        for g in [COCKPIT, HOOD] {
+            let cy = g.chip.center().y;
+            let (top, base) = (cy - 0.5 * g.speed_cap, cy + 0.5 * g.speed_cap);
+            // The unit's cap height ends on the digits' baseline.
+            let unit_bottom = cy + 0.5 * g.speed_cap - g.unit_cap + g.unit_cap;
+            assert!(top - g.chip.min.y >= 8.0, "digits too high");
+            assert!(g.chip.max.y - base >= 8.0, "digits too low");
+            assert!(g.chip.max.y - unit_bottom >= 8.0, "unit too low");
+        }
     }
 
     #[test]
