@@ -94,3 +94,17 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 - "i have 99% usage i just want this priority and the dashes etc nothing else".
 
 State: the code port of board v2.9c is written (draw.rs, train.rs, zone.rs, art.rs, mod.rs) and compiles. Next: compare its render with boards\v2.9c\round20, then dash_gates, clippy, stage 4, blind read, bench, goldens, HANDOVER.
+
+## State saved 2026-12-16 17:20 UTC (weekly usage at 99%; continue after the reset, 2026-12-22 13:00 UTC)
+
+Done: plate round 20 passed Asset check (the brackets at 0.90 ink are in the code, `LEVEL_BRACKETS`); Lead - Design R0 passed; board v2.9c is in code; 30 dash tests, 15 dash_gates and clippy on fh6-clusters pass. Code renders: `D:\FH6\dashes\bugatti_tourbillon\renders\code_v2.9c`. Only the aluminium skin is in this build.
+
+Next, in this order:
+
+1. orch-hypercar step (a) re-walk (`mail\BugattiTourbillon.md`, 17:45 row; crops in `review\gate_step_a_77a45c60\`): six hardware items go to the board first, in one round, with a Lead - Design R0 re-check on those lines only: speed hand length (0.80 in the recipe, 0.84 R in HANDOVER), power hand about 21 px short, racks and levers missing in the open ring, lower openings 13 to 20 px short, hull over the pods, square-emblem demo for the badge slot. Items 7 to 10 are code or doc only. Nothing merges before these are closed.
+2. Hand against cross arm on the code render, a rough reading: cruise 4.65:1, shift 4.49:1, idle 4.23:1 (term: 4.5:1). Measure it properly and lower the arms or lift the hands.
+3. Lead - Design stage 4 (asked 17:15) and the blind read on the code render, then ring (c).
+4. Flash audit, live bench, parked and dimmed GPU, goldens twice on WSL lavapipe, MEASURED, HISTORY, matrix row, HANDOVER, workspace gate, then ring (d); the panel; rule 16.
+5. After the merge: the Skin row in the OSD. Every other skin needs its own Asset check PASS first.
+
+The film: `D:\FH6\dashes\bugatti_tourbillon\video\making_of.mp4`, its edit in `film\edit\cut.py`. The menu chapter shows the Skin row as planned; the OSD does not have it yet.
