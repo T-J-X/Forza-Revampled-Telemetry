@@ -41,3 +41,14 @@ Round 2.1 (2026-12-09), same page, from y 4400. It answers the R2 lens findings:
 - Cockpit: R2_1_A `75ca64ea-6610-80dd-8009-114c0c285cf9`, R2_1_B `…114c0c826ca2`, R2_1_C `…114c0cda474d`, R2_1_D `…114c0d34dfca`, R2_1_B_rest `…114c0d90dde8`.
 - Hood: R2_1H_A `…114c0df3a80e`, R2_1H_B `…114c0e5e1211`, R2_1H_C `…114c0ebf2551`, R2_1H_D `…114c0f191a72`, R2_1H_B_rest `…114c0f737cb4`.
 - Files: `D:\FH6\dashes\star_sail_origami\boards\R2_1\` (with `frames\`).
+
+Round 3.1 (2026-12-16, the redraw for rev-limiter spec section 7; R0 PASS from Lead · Design), same page, from y 6600, imported as image boards at 1:1.
+- Changes:
+  - The pod row is gone: the sail is the only rev display. Its span is linear from idle to the limiter.
+  - Build-up lights the column creases in the primary colour, from the tips inward.
+  - Shift is steady: shift-colour creases, the middle ridge, and a ring on the capsule bevel.
+  - The limiter is the deploy lock: a flat sail with steady white rims. A 34 px apex jewel is its only strobe (RL13).
+- Cockpit: R3_1_A_cruise `59651fc1-7154-80a4-8009-1ae448b9717e`, R3_1_B_buildup `…1ae448ee2a29`, R3_1_C_shift `…1ae449237f42`, R3_1_D_limiter_on `…1ae4495079d8`, R3_1_D_limiter_off `…1ae449843b06`, R3_1_E_corner_tilt3 `…1ae449b0954b`, R3_1_E_rest_tilt0 `…1ae449e29ed0`.
+- Hood: R3_1H_A_cruise `…1ae44a15834d`, R3_1H_B_buildup `…1ae44a497c5f`, R3_1H_C_shift `…1ae44a7e6d11`, R3_1H_D_limiter_on `…1ae44ab1e856`, R3_1H_D_limiter_off `…1ae44ae47550`, R3_1H_E_corner_tilt3 `…1ae44b1892f0`, R3_1H_E_rest_tilt0 `…1ae44b4a356c`.
+- Limiter diff (P2): `…1ae44b7dcb3b`.
+- Files: `D:\FH6\dashes\star_sail_origami\boards\R3_1\` (with `frames\`). The R0 review is `D:\FH6\orchestrators\reviewers\requests\20261216-0840_StarSailOrigami_board_R3_R0.md`.

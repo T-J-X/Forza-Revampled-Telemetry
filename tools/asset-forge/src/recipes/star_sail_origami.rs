@@ -12,6 +12,18 @@
 //!   `mli_foil_crinkle_height` is a coarser blanket crinkle, so it is not reused. The runtime
 //!   copy is a 2048 px 16-bit grey height map; the 4096 px master and a lit 1:1 vetting crop go
 //!   to the masters folder.
+//! - **Film crinkle shade (the runtime file, `film_crinkle_v3b`):** Tools · Asset check passed v3
+//!   on 2026-12-16 with a condition: as a height Multiplied at 0.18 it is +/-1.5% and reads flat,
+//!   and its few outliers repeat as a lattice. The crinkle's character is in its slope, so the
+//!   runtime file is the height shaded by slope: clamped to its p1..p99 band, normals from the
+//!   wrapped central differences, lit by the dash's rest light (azimuth -135 deg, elevation
+//!   40 deg; `Signals` turns it by +/-25 deg, which the facets follow and the fine film does not)
+//!   as the lit master is (Lambert^1.5 plus a tight lobe), divided by the flat film's value. The
+//!   ratio is scaled so its linear mean is [`SHADE_MEAN`] with 1.0 as the ceiling (0.55 leaves
+//!   under 1% of the tile at the ceiling), so the dash
+//!   fills a facet at `tone / SHADE_MEAN` and Multiplies by the tile: the mean stays the facet's
+//!   tone and the film shows both its light and its dark. 8-bit sRGB grey, as the kit decodes
+//!   every PNG.
 //!
 //! The Blender asset of the dash is its pre-build kit swatch `brushed_film_hairline`
 //! (`prebuild/kits.rs`), already built; this recipe does not re-render it.
@@ -34,6 +46,17 @@ const RUNTIME: usize = 2048;
 const VERSION: &str = "film_crinkle_v3";
 /// Seed of the crinkle.
 const SEED: u64 = 700_203;
+/// The runtime shade's version (v3's height, shaded by slope).
+const SHADE_VERSION: &str = "film_crinkle_v3b";
+/// The shade tile's linear mean (the dash divides the facet tone by it).
+const SHADE_MEAN: f32 = 0.55;
+/// The dash's rest light in screen axes (x right, y down, z toward the viewer): azimuth -135 deg,
+/// elevation 40 deg (`miura::light_dir`).
+const REST_LIGHT: [f32; 3] = [-0.541_675, -0.541_675, 0.642_788];
+/// Height units to pixels for the slope: the height's 0..1 spans 0.02 of the tile's side, so the
+/// film's facets tilt about 10 deg (median; p95 27 deg). The vetting preview's 0.9 tilts them
+/// about 80 deg, which would clip half the tile to black or white.
+const SLOPE: f32 = 0.02;
 
 /// One octave of the crinkle: cells per tile side, weight, warp (in cells), crease width (in
 /// cells, where the facet tilt has faded to zero).
@@ -80,9 +103,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     println!("  procedural film crinkle height ({MASTER} px seamless, seed {SEED})");
     let grey = crinkle_height(MASTER, SEED);
-    let runtime = grey.resize(RUNTIME, RUNTIME, true);
-    let out = ctx.abs(&format!("{DIR}/film_crinkle_height.png"));
-    img::save_png(&runtime, &out, true, false)?;
+    let runtime = shade(&clamp_band(&grey.resize(RUNTIME, RUNTIME, true), 0.01, 0.99));
+    let out = ctx.abs(&format!("{DIR}/film_crinkle_shade.png"));
+    img::save_png(&runtime, &out, false, true)?;
+    let old = ctx.abs(&format!("{DIR}/film_crinkle_height.png"));
+    if old.is_file() {
+        std::fs::remove_file(&old).map_err(|e| io_err(&old, e))?;
+    }
 
     let mut master_note = String::new();
     match ctx.paths.masters.as_deref() {
@@ -105,6 +132,17 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             ) {
                 eprintln!("  crop not written: {e}");
             }
+            let sdir = dir.join(SHADE_VERSION);
+            std::fs::create_dir_all(&sdir).map_err(|e| io_err(&sdir, e))?;
+            let master_shade = shade(&clamp_band(&grey, 0.01, 0.99));
+            for (img, name) in [
+                (&master_shade, "film_crinkle_shade_master.png"),
+                (&master_shade.crop(1024, 1024, 1024, 1024), "crop_1to1_centre.png"),
+            ] {
+                if let Err(e) = img::save_png(img, &sdir.join(name), false, true) {
+                    eprintln!("  {name} not written: {e}");
+                }
+            }
         }
         None => master_note = " (not written: no `--masters` folder)".into(),
     }
@@ -120,14 +158,14 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         .join("; ");
     let _ = writeln!(
         md,
-        "| `film_crinkle_height.png` | height, 16-bit grey, linear, seamless | {RUNTIME}x{RUNTIME} | {kb} KB | procedural:star_sail_origami::crinkle_height ({MASTER} px master, toroidal Voronoi facets with tilt fading to the creases, periodic-noise warp; octaves {octs}; seed={SEED}), box-resampled | MIT (asset-forge, computed) | the facets' fine crinkle under the Lambert fill and the glint (RESEARCH.md section 8 LIBRARY GAP) |"
+        "| `film_crinkle_shade.png` | slope shade, 8-bit sRGB grey, linear mean {SHADE_MEAN}, ceiling 1.0, seamless | {RUNTIME}x{RUNTIME} | {kb} KB | procedural:star_sail_origami::crinkle_height ({MASTER} px master, toroidal Voronoi facets with tilt fading to the creases, periodic-noise warp; octaves {octs}; seed={SEED}), box-resampled, clamped to p1..p99, shaded by slope from the rest light (star_sail_origami::shade) | MIT (asset-forge, computed) | Multiplied over each Miura facet filled at tone / {SHADE_MEAN} (RESEARCH.md section 8 LIBRARY GAP; Asset check Check 1 condition) |"
     );
     let _ = write!(
         md,
-        "\n## 4K masters (`D:\\FH6\\dashes\\star_sail_origami\\masters\\{VERSION}\\`)\n\n| File | What it is |\n|---|---|\n| `film_crinkle_height_master.png` | the {MASTER} px height, 16-bit grey{master_note} |\n| `film_crinkle_lit_master.png` | the height lit as aluminium from azimuth -135 deg, elevation 45 deg (vetting only, sRGB) |\n| `crop_1to1_centre.png` | a 1024 px 1:1 crop of the lit master |\n"
+        "\n## 4K masters (`D:\\FH6\\dashes\\star_sail_origami\\masters\\{VERSION}\\`)\n\n| File | What it is |\n|---|---|\n| `film_crinkle_height_master.png` | the {MASTER} px height, 16-bit grey{master_note} |\n| `film_crinkle_lit_master.png` | the height lit as aluminium from azimuth -135 deg, elevation 45 deg (vetting only, sRGB) |\n| `crop_1to1_centre.png` | a 1024 px 1:1 crop of the lit master |\n\n`{SHADE_VERSION}\\` holds `film_crinkle_shade_master.png` (the {MASTER} px shade, sRGB) and its 1024 px 1:1 `crop_1to1_centre.png`.\n"
     );
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
-    println!("  wrote {DIR}/ (film_crinkle_height.png + ASSETS.md)");
+    println!("  wrote {DIR}/ (film_crinkle_shade.png + ASSETS.md)");
     Ok(())
 }
 
@@ -243,6 +281,61 @@ fn lit_preview(h: &img::Img) -> img::Img {
     })
 }
 
+/// `h` clamped to its `lo..hi` quantile band and stretched back to 0..1 (damps the few outlier
+/// wedges and pits that would repeat as a lattice).
+fn clamp_band(h: &img::Img, lo: f32, hi: f32) -> img::Img {
+    let mut sorted: Vec<f32> = h.data.iter().step_by(h.c).copied().collect();
+    sorted.sort_by(f32::total_cmp);
+    let q = |f: f32| sorted[((sorted.len() - 1) as f32 * f) as usize];
+    let (a, b) = (q(lo), q(hi));
+    let span = (b - a).max(1e-9);
+    let mut out = h.clone();
+    for v in &mut out.data {
+        *v = ((*v - a) / span).clamp(0.0, 1.0);
+    }
+    out
+}
+
+/// The film's brightness against the flat film's, lit from the rest light: Lambert^1.5 plus a
+/// tight lobe, as the lit master. 1.0 is the flat film.
+fn film_light(gx: f32, gy: f32) -> f32 {
+    let l = REST_LIGHT;
+    let len = (gx * gx + gy * gy + 1.0).sqrt();
+    let ndl = ((-gx * l[0] - gy * l[1] + l[2]) / len).max(0.0);
+    let v = |d: f32| 0.55 * d.powf(1.5) + 0.5 * d.powi(40);
+    v(ndl) / v(l[2])
+}
+
+/// The slope shade of height `h` (0..1, seamless): the film's light ratio, scaled so its mean
+/// under the 1.0 ceiling is [`SHADE_MEAN`].
+fn shade(h: &img::Img) -> img::Img {
+    let s = h.w as f32 * SLOPE;
+    let ratio = img::Img::from_fn(h.w, h.h, 1, |x, y| {
+        let (xi, yi) = (x as isize, y as isize);
+        let gx = (h.get_wrap(xi + 1, yi, 0) - h.get_wrap(xi - 1, yi, 0)) * s * 0.5;
+        let gy = (h.get_wrap(xi, yi + 1, 0) - h.get_wrap(xi, yi - 1, 0)) * s * 0.5;
+        [film_light(gx, gy), 0.0, 0.0, 0.0]
+    });
+    let n = ratio.data.len().max(1) as f32;
+    let mean_at = |k: f32| ratio.data.iter().map(|r| (r * k).min(1.0)).sum::<f32>() / n;
+    // The mean under the ceiling grows with k, so bisect for SHADE_MEAN.
+    let (mut lo, mut hi) = (0.0_f32, 64.0_f32);
+    for _ in 0..48 {
+        let mid = 0.5 * (lo + hi);
+        if mean_at(mid) < SHADE_MEAN {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let k = 0.5 * (lo + hi);
+    let mut out = ratio;
+    for v in &mut out.data {
+        *v = (*v * k).min(1.0);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,6 +359,21 @@ mod tests {
             step(255, 0),
             inside
         );
+    }
+
+    #[test]
+    fn the_shade_has_its_mean_and_ceiling_and_wraps() {
+        let h = clamp_band(&crinkle_height(256, SEED), 0.01, 0.99);
+        let s = shade(&h);
+        let n = s.data.len() as f32;
+        let mean = s.data.iter().sum::<f32>() / n;
+        assert!((mean - SHADE_MEAN).abs() < 1e-3, "mean {mean}");
+        assert!(s.data.iter().all(|v| (0.0..=1.0).contains(v)));
+        // A flat film is exactly its own light.
+        assert!((film_light(0.0, 0.0) - 1.0).abs() < 1e-6);
+        // It shows dark and light, not a flat veil.
+        let sd = (s.data.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / n).sqrt();
+        assert!(sd > 0.08, "sd {sd}");
     }
 
     #[test]

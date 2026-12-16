@@ -62,19 +62,23 @@ const G_LIMIT: f32 = 1.5;
 const DEPTH_GEAR: f32 = 90.0;
 const DEPTH_CAPSULE: f32 = 120.0;
 const DEPTH_CHIP: f32 = 140.0;
-/// The capsule's dome (px) and its glass base (the flat part under the bevel).
-const CAPSULE_RISE: f32 = 0.55;
-const CAPSULE_BASE: f32 = 10.0;
-const CHIP_RISE: f32 = 0.35;
-const CHIP_BASE: f32 = 6.0;
+/// The domes, as a fraction of the capsule half size and the chip height, and their glass bases (px):
+/// about 1.15x over the gear (LiquidGlass proportions, cap about half the lens), gentler over the
+/// speed so the figures and the unit stay inside the chip.
+const CAPSULE_RISE: f32 = 0.35;
+const CAPSULE_BASE: f32 = 24.0;
+const CHIP_RISE: f32 = 0.15;
+const CHIP_BASE: f32 = 12.0;
 /// The sail unfolds this long after the capsule has materialised (s).
 const UNFOLD_S: f32 = 0.30;
 /// The sun-sensor trail: dots, and the spacing between them (s); five dots over 500 ms.
 const TRAIL: usize = 5;
 const TRAIL_STEP: f32 = 0.1;
-/// The crinkle tile's size on screen (px per tile) and its strength in the facet fill.
-const CRINKLE_TILE_PX: f32 = 512.0;
-const CRINKLE_MIX: f32 = 0.18;
+/// The film crinkle (`film_crinkle_shade.png`, Tools · Asset check Check 1): its size on screen
+/// (px per 2048 px tile) and its linear mean. A facet under it is filled at `tone / mean` and the
+/// tile Multiplies it, so the facet keeps its mean tone and the film shows light and dark.
+const CRINKLE_TILE_PX: f32 = 1024.0;
+const CRINKLE_MEAN: f32 = 0.55;
 
 /// Where everything sits in one view, in local px around the anchor (4K authoring space).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -137,12 +141,12 @@ const COCKPIT: Geom = Geom {
     a: 70.0,
     capsule_half: 135.0,
     capsule_corner: 82.0,
-    gear_cap: 182.0,
+    gear_cap: 164.0,
     chip: Rect {
         min: Vec2::new(-148.0, 130.0),
         max: Vec2::new(148.0, 230.0),
     },
-    speed_cap: 72.0,
+    speed_cap: 64.0,
     unit_cap: 18.0,
     meter: Vec2::new(208.0, 180.0),
     meter_r: 36.0,
@@ -159,12 +163,12 @@ const HOOD: Geom = Geom {
     a: 56.0,
     capsule_half: 102.0,
     capsule_corner: 62.0,
-    gear_cap: 122.0,
+    gear_cap: 110.0,
     chip: Rect {
         min: Vec2::new(-100.0, 78.0),
         max: Vec2::new(100.0, 138.0),
     },
-    speed_cap: 46.0,
+    speed_cap: 41.0,
     unit_cap: 15.0,
     meter: Vec2::new(160.0, 108.0),
     meter_r: 30.0,
@@ -186,6 +190,13 @@ fn finite_or(v: f32, fallback: f32) -> f32 {
     } else {
         fallback
     }
+}
+
+/// Where facet (`wing`, `col`, `row`) samples the film tile: a fixed scatter in 0..1 on each axis
+/// (golden-ratio steps), so neighbouring facets never show the same patch.
+fn film_offset(wing: usize, col: usize, row: usize) -> Vec2 {
+    let k = (wing * 2 * PANELS + col * 2 + row) as f32;
+    vec2((k * 0.618_034).fract(), (k * 0.754_878 + 0.31).fract())
 }
 
 /// `v > k`, false for NaN (so `!above(..)` also catches NaN).
@@ -348,7 +359,7 @@ impl StarSailOrigami {
     /// Builds the cluster: faces, springs and the film crinkle (plain facets without it).
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
-        let crinkle = load_asset(setup, "film_crinkle_height.png");
+        let crinkle = load_asset(setup, "film_crinkle_shade.png");
         let t: &Tokens = setup.tokens;
         let palette = Palette::family(t, "sciFi");
         let display = setup.fonts.role(FontRole::Display);
@@ -596,10 +607,7 @@ impl StarSailOrigami {
         let hn = (hl[0] * hl[0] + hl[1] * hl[1] + hl[2] * hl[2]).sqrt().max(1e-6);
         let h = [hl[0] / hn, hl[1] / hn, hl[2] / hn];
         let lock = self.stage == Stage::Limiter;
-        let crinkle = self
-            .crinkle
-            .map(|img| ImagePaint::new(img, Rect::from_xywh(0.0, 0.0, CRINKLE_TILE_PX, CRINKLE_TILE_PX)).repeat());
-        for w in &sail.wings {
+        for (wi, w) in sail.wings.iter().enumerate() {
             for i in 0..PANELS {
                 for j in 0..2 {
                     let q = [w.pts[j][i], w.pts[j][i + 1], w.pts[j + 1][i + 1], w.pts[j + 1][i]];
@@ -613,15 +621,20 @@ impl StarSailOrigami {
                         FILL_BASE + FILL_GAIN * e + GLINT_GAIN * (-off * off).exp()
                     };
                     let shape = Shape::Polygon { points: &q };
-                    p.fill(&shape, Color::linear(tone, tone, tone, 1.0));
-                    if let Some(film) = crinkle {
-                        // The crinkle shades within the facet's own tone: light where the film
-                        // faces the key, never above it (an overlay at low strength).
-                        p.scoped(|p| {
-                            p.set_blend(BlendMode::Multiply);
-                            p.set_opacity(CRINKLE_MIX);
-                            p.fill(&shape, film);
-                        });
+                    match self.crinkle.filter(|_| !lock) {
+                        Some(img) => {
+                            // The film rides on the facet (its tile anchored at the facet's corner,
+                            // offset per facet so neighbours never repeat in step).
+                            let fill = (tone / CRINKLE_MEAN).min(1.0);
+                            p.fill(&shape, Color::linear(fill, fill, fill, 1.0));
+                            let o = film_offset(wi, i, j) * CRINKLE_TILE_PX;
+                            let rect = Rect::from_xywh(q[0].x - o.x, q[0].y - o.y, CRINKLE_TILE_PX, CRINKLE_TILE_PX);
+                            p.scoped(|p| {
+                                p.set_blend(BlendMode::Multiply);
+                                p.fill(&shape, ImagePaint::new(img, rect).repeat());
+                            });
+                        }
+                        None => p.fill(&shape, Color::linear(tone, tone, tone, 1.0)),
                     }
                     p.stroke(&shape, Color::BLACK.with_alpha(0.9), Stroke::new(1.0));
                 }
@@ -1005,6 +1018,25 @@ mod tests {
         assert!((n[2] - 1.0).abs() < 1e-6);
         let n = facet_normal((vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0), (vec2(0.0, 0.0), 0.0));
         assert_eq!(n, [0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn neighbouring_facets_sample_different_film() {
+        let mut all = Vec::new();
+        for w in 0..2 {
+            for i in 0..PANELS {
+                for j in 0..2 {
+                    let o = film_offset(w, i, j);
+                    assert!((0.0..1.0).contains(&o.x) && (0.0..1.0).contains(&o.y));
+                    all.push(o);
+                }
+            }
+        }
+        for (k, a) in all.iter().enumerate() {
+            for b in &all[k + 1..] {
+                assert!((a.x - b.x).abs() > 0.01 || (a.y - b.y).abs() > 0.01, "{a:?} {b:?}");
+            }
+        }
     }
 
     #[test]
