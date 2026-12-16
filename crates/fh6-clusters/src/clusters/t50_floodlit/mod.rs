@@ -1595,6 +1595,27 @@ mod tests {
     }
 
     #[test]
+    fn the_red_zone_runs_from_the_shift_to_the_limiter_at_every_limiter() {
+        // RL15 and RL16: the red zone runs from the live shift rpm to the live limiter (never a
+        // rounded scale end), and the numerals keep a legible spacing at every scale.
+        for lim in [
+            4_500.0, 7_000.0, 7_050.0, 8_700.0, 9_500.0, 12_000.0, 18_000.0, 21_500.0,
+        ] {
+            let top = scale_top(lim);
+            let shift = lim * 0.92;
+            let a0 = scale_angle(shift, top, g::START, g::SWEEP);
+            let a1 = scale_angle(lim, top, g::START, g::SWEEP);
+            assert!(a0 < a1, "{lim}: {a0} {a1}");
+            assert!(a1 <= g::START + g::SWEEP + 1e-3, "{lim}: past the scale end");
+            assert!(close(rpm_at_angle(a0, top, g::START, g::SWEEP), shift, 0.5), "{lim}");
+            assert!(close(rpm_at_angle(a1, top, g::START, g::SWEEP), lim, 0.5), "{lim}");
+            let step = numeral_step(top);
+            let gap = g::SWEEP.to_radians() * g::NUMERAL_R * (step as f32) / (top as f32);
+            assert!(gap >= 1.6 * g::NUMERAL_CAP, "{lim}: numerals {gap} px apart");
+        }
+    }
+
+    #[test]
     fn the_ticks_stay_clear_of_the_numerals() {
         // The cold reviewer saw ticks run into the numerals (2026-12-16): the longest tick ends
         // outside the numeral ring plus half a numeral's height and its shade.
