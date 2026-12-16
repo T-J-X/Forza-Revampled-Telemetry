@@ -396,7 +396,7 @@ fn carrier_window(x: f32, y: f32) -> f32 {
         .iter()
         .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 10.0)
         .fold(f32::MAX, f32::min);
-    smin(smin(0.845 * lr - rr, subs, 4.0), rr - 0.36 * lr, 3.0)
+    smin(smin(0.80 * lr - rr, subs, 4.0), rr - 0.36 * lr, 3.0)
 }
 
 /// The four rounded windows between the arms of an X of half-width `arm` inside radius `r`
@@ -660,7 +660,10 @@ mod m {
     /// (board v2.9, reference 02; TJX 2026-12-16 lifted the 0.20 cap for this dash).
     pub fn housing() -> Mat {
         // A fine satin, not a linear brush: the real casting reflects soft light with no streaks.
-        mat::machined_alu().rough(0.3).named("housing_satin")
+        mat::machined_alu()
+            .color([0.84, 0.88, 0.95])
+            .rough(0.3)
+            .named("housing_satin")
     }
     /// The polished anglage round the housing, the openings and every bezel's edge.
     pub fn anglage() -> Mat {
@@ -678,7 +681,7 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray([0.27, 0.27, 0.28])
+        mat::sunray([0.42, 0.425, 0.44])
             .rough(0.38)
             .set("grain", 0.5)
             .named("bridge_steel")
@@ -698,13 +701,13 @@ mod m {
     /// The screwed tabs that carry the rings.
     pub fn tab_steel() -> Mat {
         mat::machined_alu()
-            .color([0.34, 0.345, 0.355])
+            .color([0.50, 0.508, 0.525])
             .rough(0.34)
             .named("tab_steel")
     }
     /// The left pod's carrier plate.
     pub fn carrier() -> Mat {
-        mat::spun([0.30, 0.305, 0.315]).rough(0.4).named("left_carrier")
+        mat::spun([0.42, 0.428, 0.445]).rough(0.4).named("left_carrier")
     }
     /// The skeleton deep in the open gap.
     pub fn skeleton() -> Mat {
@@ -738,7 +741,7 @@ mod m {
     }
     /// The gear train's steel (circular graining).
     pub fn train() -> Mat {
-        mat::spun(metal::STEEL).rough(0.28).named("train_steel")
+        mat::spun([0.40, 0.415, 0.445]).rough(0.3).named("train_steel")
     }
 }
 
@@ -821,54 +824,67 @@ fn plate_scene() -> Scene {
             .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0)
             .fold(f32::MAX, f32::min)
     };
-    // Each opening is a milled pocket (reference 02): the casting rolls down from the outer edge to
-    // a dark ledge, a fine inner land catches the light, and the hole falls away. The band is
-    // uneven, about 10 px on the outer side and 4 to 5 px beside the dial, so the profile runs on
-    // the share of the way from the outer edge (0) to the hole (1), not on px.
     let voids = opening_holes();
     let outside = |o: &[Outline], x: f32, y: f32| o.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
-    let band = |x: f32, y: f32| {
-        let into = -outside(&holes, x, y);
-        if into <= 0.0 {
-            0.0
-        } else {
-            into / (into + outside(&voids, x, y).max(0.0)).max(1e-3)
-        }
+    let body = |x: f32, y: f32| {
+        let (e, q) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0));
+        // The rolled tube round each dial (reference 02: broad, bright, standing proud). It runs
+        // out softly into the flank, as a casting does.
+        let tube = (1.0 - ((q - 8.0) / 10.5).powi(2)).max(0.0).powf(1.3);
+        // A fine rail along the outer edge, a groove inside it.
+        let clear = ease(16.0, 24.0, q);
+        let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * ease(2.5, 0.0, (e - 7.0).abs()));
+        HOUSING_Z + round_over(e, 7.0) + 5.0 * ease(0.0, 30.0, e.min(q)) + 10.0 * tube + rail
     };
     let (bx0, by0, bx1, by1) = shell.bounds();
     let housing = cast(
         [bx0 - 3.0, by0 - 3.0, bx1 + 3.0, by1 + 3.0],
-        1.0,
+        0.8,
         -10.0,
-        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(outside(&voids, x, y)),
-        |x, y, _| {
-            let (e, q, t) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0), band(x, y));
-            // The rolled tube round each dial (reference 02: broad, bright, standing proud).
-            let tube = (1.0 - ((q - 8.0) / 9.5).powi(2)).max(0.0).sqrt();
-            // A fine rail along the outer edge, a groove inside it.
-            let clear = ease(16.0, 24.0, q);
-            let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * (1.0 - ((e - 7.0) / 2.5).abs()).max(0.0));
-            let body = HOUSING_Z + round_over(e, 7.0) + 5.0 * ease(0.0, 30.0, e.min(q)) + 10.0 * tube + rail;
-            // Roll-down, ledge, inner land, then the fall into the hole.
-            body - 6.5 * ease(0.0, 0.42, t) - 1.5 * ease(0.42, 0.60, t) + 2.2 * ease(0.62, 0.76, t)
-                - 11.0 * ease(0.86, 1.0, t)
-        },
-        |x, y, _| {
-            let t = band(x, y);
-            if (0.36..0.66).contains(&t) || t > 0.92 {
-                3
-            } else {
-                u8::from(inner_distance(&shell, x, y) < 2.0)
-            }
-        },
+        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(outside(&holes, x, y)),
+        |x, y, _| body(x, y),
+        |_, _, _| 0,
     );
     sc.add(Part::mesh(
         "housing",
         [0.0, 0.0],
         0.0,
         housing,
-        vec![m::housing(), m::anglage(), m::wall(), m::bevel()],
+        vec![m::housing(), m::anglage(), m::wall()],
     ));
+    // Each opening is a milled pocket (reference 02): the casting rolls over a broad soft edge down
+    // to a dark ledge, a fine inner land catches the light, and the hole falls away. The band is
+    // uneven, about 10 px on the outer side and 4 to 5 px beside the dial, so the profile runs on
+    // the share of the way from the outer edge (0) to the hole (1), not on px. It is a mesh of its
+    // own on a finer grid: at the housing's step these edges came out beaded.
+    for (k, (pocket, hole)) in holes.iter().zip(&voids).enumerate() {
+        let share = |x: f32, y: f32| {
+            let into = inner_distance(pocket, x, y).max(0.0);
+            into / (into - inner_distance(hole, x, y).min(0.0)).max(1e-3)
+        };
+        let (x0, y0, x1, y1) = pocket.bounds();
+        let milled = cast(
+            [x0 - 2.0, y0 - 2.0, x1 + 2.0, y1 + 2.0],
+            0.35,
+            -10.0,
+            // Half a pixel under the housing, so no gap can open between the two.
+            |x, y| (inner_distance(pocket, x, y) + 0.5).min(-inner_distance(hole, x, y)),
+            |x, y, _| {
+                let t = share(x, y);
+                let u = (t / 0.52).min(1.0);
+                body(x, y) - 0.02 - 6.0 * (1.0 - (1.0 - u * u).max(0.0).sqrt()) + 1.6 * ease(0.76, 0.88, t)
+                    - 3.0 * ease(0.90, 1.0, t)
+            },
+            |x, y, _| if (0.50..0.78).contains(&share(x, y)) { 3 } else { 0 },
+        );
+        sc.add(Part::mesh(
+            &format!("opening_{k}"),
+            [0.0, 0.0],
+            0.0,
+            milled,
+            vec![m::housing(), m::anglage(), m::wall(), m::bevel()],
+        ));
+    }
 
     // Centre dial, back to front (radii measured on reference 02): the black movement floor, the
     // sunk black number ring, the grey tick ring, the skeleton in the open gap, the X and the hub,
@@ -1615,7 +1631,7 @@ fn bake_ring_sheen(im: &mut img::Img, c: [f32; 3], band: (f32, f32), moved: f32)
             continue;
         }
         let a = x.atan2(-y) - (moved * 0.5).to_radians();
-        let gain = 1.0 + 0.34 * (2.0 * a).cos() * k;
+        let gain = 1.0 + 0.6 * (2.0 * a).cos() * k;
         for v in px.iter_mut().take(3) {
             *v = img::srgb_encode(img::srgb_decode(*v) * gain);
         }
