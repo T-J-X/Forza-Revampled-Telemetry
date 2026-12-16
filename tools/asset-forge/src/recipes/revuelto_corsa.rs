@@ -5,10 +5,12 @@
 //! the ")(" brackets).
 //!
 //! Order (texture first, Blender last):
-//! - **ComfyUI:** one seamless 4096 px macro of bead-blasted dark anodised alloy
-//!   ([`BEAD_BLAST`]), the satin grain of the hex tiles' faces. It drives `mat::forged`'s
-//!   luminance-to-colour, metal and roughness mapping between two dark levels, so the tiles read as
-//!   a real material at 1:1 and not as a flat procedural fill (asset check A11).
+//! - **Forged carbon (Tools · ComfyUI's shared tile, CPU procedural):** the hex tiles' faces are
+//!   forged carbon under a clear coat (Lead · Design, board v3.1 Q2: "must read as forged hex
+//!   weave at 1:1, not a printed pattern, with the clear-coat sheen"). They reuse the scrim's
+//!   shared tile v3b (`fc3.py` seed 93001, its layout and per-flake fibre-direction map), which
+//!   passed the asset check and which `Gt7CockpitPro` uses, after four SDXL rounds of forged
+//!   carbon failed that check (A4, A11).
 //! - **Blender (Cycles, ortho, 2 px per 4K px, box-filtered to 1:1):** one plate per look over
 //!   the cockpit envelope:
 //!   - the hex bowl of the real screen's background (ref_01, ref_05): raised hexagonal tiles
@@ -39,7 +41,6 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use std::fmt::Write as _;
@@ -53,23 +54,17 @@ const MASTERS_SUB: &str = "revuelto_corsa";
 /// The cockpit anchor on the 4K screen; the board is drawn in screen px, the plate in local px.
 const ANCHOR: [f32; 2] = [1920.0, 1835.0];
 
-/// The ComfyUI macro of the tiles' faces. The prompt names only the surface finish.
-const BEAD_BLAST: Recipe = Recipe {
-    name: "revuelto_corsa_bead_blast",
-    prompt: "extreme macro photograph of bead blasted dark graphite anodised aluminium, fine \
-             uniform matte satin grain of tiny glass bead impact pits, a completely flat metal \
-             surface filling the whole frame, top-down, even soft diffuse light, seamless \
-             tileable texture, physically based material scan, neutral dark grey",
-    negative: "machined lines, brushed streaks, scratches, dents, scuffs, screws, holes, edges, \
-               corners, reflections, specular highlights, colour tint, rust, corrosion, dust, \
-               fingerprints, fabric, leather pores, carbon weave, hexagons, gradient",
-    seed: 67_101,
-};
-/// Size of the macro (master and the file Blender reads).
-const TEXTURE_SIZE: usize = 4096;
-/// One repeat of the macro across the tiles, in 4K px (wider than the largest tile by far, so
-/// no two neighbouring tiles share a grain).
-const TEXTURE_TILE: f32 = 900.0;
+/// The shared forged-carbon tile (FH6 drive): layout and fibre direction.
+const SHARED_CARBON: &str = r"orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
+const SHARED_DIRECTION: &str = r"orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
+/// One repeat of the carbon across the bowl, in 4K px: flakes of a few px, so every tile (20 to
+/// 30 px across) carries several and no two neighbours share a pattern.
+const CARBON_TILE: f32 = 700.0;
+/// The carbon's levels (dark resin, brightest flake), the flakes' anisotropy and the clear coat.
+const CARBON_DARK: f32 = 0.004;
+const CARBON_LIGHT: f32 = 0.20;
+const CARBON_ANISO: f32 = 0.85;
+const CARBON_COAT_ROUGH: f32 = 0.06;
 
 /// The look of one plate: Corsa or Strada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,16 +257,16 @@ fn slot_glass() -> Mat {
     mat::piano_black().named("rc_slot_glass")
 }
 
-/// The tiles' satin graphite: the macro's luminance between two dark levels.
-fn tile_mat(texture: &Path) -> Mat {
-    mat::forged(&texture.to_string_lossy(), TEXTURE_TILE)
-        .named("rc_tile_graphite")
-        .set("dark", 0.030)
-        .set("light", 0.075)
-        .set("sparkle", 0.55)
-        .set("rough", 0.46)
-        .set("coat", 0.25)
-        .set("coat_rough", 0.30)
+/// The tiles' forged carbon under a clear coat; each flake's lobe follows its own fibre.
+fn tile_mat(carbon: &Path, direction: &Path) -> Mat {
+    mat::forged(&carbon.to_string_lossy(), CARBON_TILE)
+        .named("rc_tile_forged")
+        .set("dark", CARBON_DARK)
+        .set("light", CARBON_LIGHT)
+        .set("direction", direction.to_string_lossy().as_ref())
+        .set("aniso", CARBON_ANISO)
+        .set("coat", 1.0)
+        .set("coat_rough", CARBON_COAT_ROUGH)
 }
 
 /// The web between the tiles: a fine 2x2 twill (ref_01's under-pattern), dark.
@@ -451,7 +446,7 @@ fn slot(s: &mut Scene, name: &str, r: [f32; 4]) {
 }
 
 /// The plate of one look.
-pub(crate) fn plate(look: Look, texture: &Path) -> Scene {
+pub(crate) fn plate(look: Look, carbon: &Path, direction: &Path) -> Scene {
     let mut s = Scene::new(&format!("revuelto_corsa_plate_{}", look.tag()), plate_frame());
     s.samples = SAMPLES;
     s.passes = Passes {
@@ -469,8 +464,8 @@ pub(crate) fn plate(look: Look, texture: &Path) -> Scene {
         0.0,
         hex_bowl(look),
         vec![
-            tile_mat(texture),
-            tile_mat(texture).named("rc_tile_chamfer").set("light", 0.05),
+            tile_mat(carbon, direction),
+            tile_mat(carbon, direction).named("rc_tile_chamfer"),
         ],
     ));
     for (i, x) in PEDAL_X.iter().enumerate() {
@@ -656,17 +651,11 @@ fn copy_master(masters: &Path, sub: &str, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Collapses runs of whitespace (prompts in the ledger).
-fn squash(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Builds the set: the macro, then both plates at three key azimuths.
+/// Builds the set: both plates at three key azimuths over the shared forged carbon.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("revuelto_corsa")?;
-    let tex_dir = scratch.join("textures");
     let masters = ctx
         .paths
         .masters
@@ -674,22 +663,25 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         .or_else(|| crate::lane::masters_dir(MASTERS_SUB).ok());
     let mut rows: Vec<String> = Vec::new();
 
-    // 1. ComfyUI: the tiles' bead-blast macro.
-    let macro_tex = texture::make_texture(&ctx.paths, &BEAD_BLAST, TEXTURE_SIZE, &tex_dir)?;
-    if let Some(m) = &masters {
-        copy_master(m, "comfyui", &macro_tex)?;
-    }
+    // 1. The tiles' forged carbon: the scrim's shared tile (see [`SHARED_CARBON`]).
+    let shared = |rel: &str| {
+        crate::lane::fh6_drive_root()
+            .map(|root| root.join(rel))
+            .filter(|p| p.is_file())
+            .ok_or_else(|| {
+                crate::error::ForgeError::Usage(format!("the forged carbon tile {rel} is not on the FH6 drive"))
+            })
+    };
+    let carbon = shared(SHARED_CARBON)?;
+    let direction = shared(SHARED_DIRECTION)?;
     rows.push(format!(
-        "| (no runtime file: rendered into `plate_*`) | seamless bead-blast texture | {s}x{s} | master | comfyui:revuelto_corsa::BEAD_BLAST (SDXL base 1.0 + refiner when installed, 1024², dpmpp_2m karras, half-offset seam repaint at denoise 0.55, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\" | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the hex tiles' satin graphite (`mat::forged` levels 0.030..0.075, one repeat per {TEXTURE_TILE} px). Master `{file}` |",
-        s = TEXTURE_SIZE,
-        seed = BEAD_BLAST.seed,
-        prompt = squash(BEAD_BLAST.prompt),
-        file = file_name(&macro_tex),
+        "| (no runtime file: rendered into `plate_*`) | seamless forged-carbon texture | 4096x4096 | master | computed (the scrim's shared forged carbon v3b layout and direction map, by Tools · ComfyUI: CPU procedural, `fc3.py` seed 93001, no SDXL; passed the asset check; `D:\\FH6\\{SHARED_CARBON}` and `{SHARED_DIRECTION}`) | MIT (project) | the hex tiles' faces: `mat::forged` levels {CARBON_DARK}..{CARBON_LIGHT}, each flake's anisotropic lobe from the direction map ({CARBON_ANISO}), clear coat at roughness {CARBON_COAT_ROUGH}, one repeat per {CARBON_TILE} px. Master `{file}` |",
+        file = file_name(&carbon),
     ));
 
     // 2. Blender: one plate per look, three key azimuths each.
     for look in [Look::Corsa, Look::Strada] {
-        let scene = plate(look, &macro_tex);
+        let scene = plate(look, &carbon, &direction);
         let out = scene.render(&ctx.paths, &scratch.join(format!("plate_{}", look.tag())))?;
         for (i, beauty) in out.beauty.iter().enumerate() {
             let name = format!("plate_{}_{i}.png", look.tag());
@@ -756,7 +748,7 @@ mod tests {
     fn every_part_stays_inside_the_cockpit_envelope_band() {
         let [x, y, w, h] = frame::COCKPIT.envelope;
         for look in [Look::Corsa, Look::Strada] {
-            let s = plate(look, Path::new("macro.png"));
+            let s = plate(look, Path::new("carbon.png"), Path::new("direction.png"));
             // Every tile below the hardware's floor, every part's top above it.
             let bowl = hex_bowl(look);
             assert!(bowl.verts.iter().all(|v| v[2] <= 0.0), "{look:?}: a tile above z = 0");
