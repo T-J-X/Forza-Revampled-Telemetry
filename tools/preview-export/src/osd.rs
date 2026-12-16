@@ -371,6 +371,24 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| cluster_card_state(h, c, ClusterTheme::AmgMbuxSupersport),
     },
+    OsdState {
+        name: "27_controls_gearbox",
+        caption: "Controls tab · the Gearbox row focused: what each face button does in the car (pictures only; the OSD never reads A, B, X or Y)",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Controls, RowId::FaceButtons);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "28_controls_stats",
+        caption: "Controls tab · Stats overlay focused: the Gearbox row unfocused under it",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Controls, RowId::Stats);
+            Duration::ZERO
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.

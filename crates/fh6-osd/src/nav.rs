@@ -640,6 +640,44 @@ mod tests {
     }
 
     #[test]
+    fn the_gearbox_row_pictures_the_face_buttons_and_binds_nothing() {
+        let mut r = Rig::new();
+        let rows = model::rows(Tab::Controls, r.ctl.ctx(&r.cfg, &r.fit));
+        assert_eq!(
+            rows.as_slice().last(),
+            Some(&RowId::FaceButtons),
+            "the Controls tab ends on it"
+        );
+        assert_eq!(model::kind(RowId::FaceButtons, &r.fit), RowKind::Info);
+        assert_eq!(model::section(RowId::FaceButtons), Some("Gearbox"));
+        // Focused, nothing on the pad changes anything: left and right have nothing to adjust,
+        // and A, B, X and Y are stripped before any input is read.
+        assert!(r.ctl.focus_row(Tab::Controls, RowId::FaceButtons, &r.cfg, &r.fit));
+        let before = r.cfg.clone();
+        for (i, b) in [LEFT, RIGHT, 0x1000, 0x2000, 0x4000, 0x8000, 0xF000]
+            .into_iter()
+            .enumerate()
+        {
+            let o = r.tap(i as u64 * 100, b);
+            assert!(!o.changed && !o.close, "{b:#06x}");
+            assert_eq!(r.ctl.mode(), Mode::Browse);
+        }
+        assert_eq!(r.cfg, before);
+        // No row of any tab binds a face button: the one binding (the OSD button) keeps them out,
+        // whatever is held while it is captured.
+        assert_eq!(r.cfg.osd_toggle_mask & MASK_MANUAL_LOCK, 0);
+        assert!(r.ctl.focus_row(Tab::Controls, RowId::OsdButton, &r.cfg, &r.fit));
+        r.tap(1000, RIGHT);
+        assert_eq!(r.ctl.mode(), Mode::Remap);
+        r.frame(1100, 0xF000 | 0x0080, 0);
+        for t in (1116..2400).step_by(16) {
+            r.frame(t, 0, 0);
+        }
+        assert_eq!(r.cfg.osd_toggle_mask, 0x0080, "R3 alone is bound");
+        assert_eq!(r.cfg.osd_toggle_mask & MASK_MANUAL_LOCK, 0);
+    }
+
+    #[test]
     fn right_on_custom_name_opens_the_keyboard_and_menu_saves() {
         let mut r = Rig::new();
         assert!(r.ctl.focus_row(Tab::Type, RowId::CustomName, &r.cfg, &r.fit));

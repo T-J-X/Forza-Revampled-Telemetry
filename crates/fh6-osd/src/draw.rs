@@ -15,8 +15,9 @@ use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
 use fh6_kit::scrim::{self, Wash};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId, LayerOptions,
-    Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, Fonts, Glow, Gradient, ImageId,
+    LayerOptions, Layout, OpticalGlass, Painter, Palette, Piece, Pool, Rect, Shape, Stroke, TextStyle, VAlign, Vec2,
+    View,
 };
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -43,7 +44,6 @@ const TABS_Y: f32 = 276.0;
 const ROWS_Y0: f32 = 424.0;
 const ROWS_Y1: f32 = 1736.0;
 const HINT_Y: f32 = 1846.0;
-const NOTE_Y: f32 = 1972.0;
 /// Ten-foot type (ISO 15008 at 2.2 m on a 55" 4K screen, 1 px = 0.317 mm): no text under a
 /// 34 px cap (16 arcmin), rows and values at 42 (20 arcmin), the focused row's label and value at
 /// 46, so focus also reads by size.
@@ -193,8 +193,12 @@ pub struct RowGeom {
 
 /// A row's height; a focused row with a help line grows so the 34 px help, descenders
 /// included, stays 36 px inside the focus rim (under the level face, off the rounded edge). The
-/// focused Cluster row is its card; unfocused it is a one-line row.
-fn row_height(kind: RowKind, focused: bool, help_shown: bool) -> f32 {
+/// focused Cluster row is its card; unfocused it is a one-line row. The face buttons' row always
+/// holds its second line.
+fn row_height(row: RowId, kind: RowKind, focused: bool, help_shown: bool) -> f32 {
+    if row == RowId::FaceButtons {
+        return FACE_ROW_H;
+    }
     match (kind, focused, help_shown) {
         (RowKind::Carousel, true, _) => CARD_H,
         (RowKind::Slider(_), _, false) => 196.0,
@@ -205,10 +209,10 @@ fn row_height(kind: RowKind, focused: bool, help_shown: bool) -> f32 {
     }
 }
 
-/// Where a row's content sits below its top: the label's cap middle, the slider track, and the
-/// help line. Each kind's content is centred in its row, so on the focused platter it sits as
-/// far from the top rim as from the bottom one. The Cluster card places its own parts
-/// ([`cluster_card`]).
+/// Where a row's content sits below its top: the label's cap middle, the slider track (or the
+/// face buttons' line), and the help line. Each kind's content is centred in its row, so on the
+/// focused platter it sits as far from the top rim as from the bottom one. The Cluster card
+/// places its own parts ([`cluster_card`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RowPlace {
     label: f32,
@@ -216,7 +220,14 @@ struct RowPlace {
     help: f32,
 }
 
-fn row_place(kind: RowKind, focused: bool, help_shown: bool) -> RowPlace {
+fn row_place(row: RowId, kind: RowKind, focused: bool, help_shown: bool) -> RowPlace {
+    if row == RowId::FaceButtons {
+        return RowPlace {
+            label: FACE_LABEL_Y,
+            track: FACE_LINE_Y,
+            help: 0.0,
+        };
+    }
     let (label, track, help) = match (kind, focused, help_shown) {
         (RowKind::Carousel, true, _) => (CARD_HEAD_Y, 0.0, 0.0),
         (RowKind::Slider(_), _, false) => (64.0, 140.0, 0.0),
@@ -244,7 +255,7 @@ pub fn geometry(rows: &RowList, fit: &dyn CockpitFit, edit: &EditState, focus: u
         let gap = if focused { FOCUS_GAP } else { 0.0 };
         y += gap;
         let help_shown = focused && model::help(*row, edit).is_some();
-        let h = row_height(model::kind(*row, fit), focused, help_shown);
+        let h = row_height(*row, model::kind(*row, fit), focused, help_shown);
         out[i] = RowGeom {
             top: y,
             h,
@@ -1251,7 +1262,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
     let kind = model::kind(row, inp.fit);
     let help = if focused { model::help(row, &inp.ctl.edit) } else { None };
-    let place = row_place(kind, focused, help.is_some());
+    let place = row_place(row, kind, focused, help.is_some());
     let ly = top + place.label;
     // Focus reads by size as well as by the platter: the focused label and value are a step up.
     let (label_cap, value_cap) = if focused {
@@ -1378,6 +1389,10 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             p.text(vec2(VX, ly), value.as_str(), &vstyle);
             chevron(p, vec2(chevron_tip, ly), 1.0, value_paint);
         }
+        RowKind::Info if row == RowId::FaceButtons => {
+            p.text(vec2(VX, ly), value.as_str(), &vstyle);
+            face_buttons(p, ink, top + place.track);
+        }
         RowKind::Info => {
             let pal = ink.pal;
             for (i, c) in [pal.shift, pal.accent, pal.secondary, pal.primary]
@@ -1398,6 +1413,45 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             help,
             &ink.style(ink.text, HELP_CAP, ink.ink(), Align::Left),
         );
+    }
+}
+
+/// The face buttons' row (Controls, Gearbox): its height, its label's cap middle and its second
+/// line's centre below the row's top, 84 px under the label (board OSD+4 round 1). Focused, the
+/// rings' lowest point stays 38 px inside the platter's rim.
+const FACE_ROW_H: f32 = 220.0;
+const FACE_LABEL_Y: f32 = 66.0;
+const FACE_LINE_Y: f32 = 150.0;
+/// A face button's ring: its radius and line, the space from the ring to its word, and from the
+/// word to the next ring.
+const FACE_RING_R: f32 = 32.0;
+const FACE_RING_LINE: f32 = 3.0;
+const FACE_WORD_GAP: f32 = 16.0;
+const FACE_NEXT_GAP: f32 = 32.0;
+/// The face buttons' line is secondary to its row: ink at this share, a step under label ink
+/// (5.7:1 at the glance gate on the lit platter; 82% measured 5.3:1 there, secondary ink 4.6:1).
+const FACE_INK: f32 = 0.9;
+/// What each face button does in the car, in the order the line shows them.
+const FACE_BUTTONS: [(&str, &str); 4] = [
+    ("B", "upshift"),
+    ("X", "downshift"),
+    ("A", "handbrake"),
+    ("Y", "rewind"),
+];
+
+/// The face buttons' line at `cy`: each button a ring with its letter, then what it does in the
+/// car. Pictures only: the OSD never reads A, B, X or Y.
+fn face_buttons(p: &mut Painter<'_>, ink: &Ink, cy: f32) {
+    let paint = ink.pal.roles.ink.with_alpha(FACE_INK);
+    let letter = ink.style(ink.strong, HINT_CAP, paint, Align::Center);
+    let word = ink.style(ink.text, HINT_CAP, paint, Align::Left);
+    let mut x = TX;
+    for (button, does) in FACE_BUTTONS {
+        let c = vec2(x + FACE_RING_R, cy);
+        p.stroke(&Shape::circle(c, FACE_RING_R), paint, Stroke::inner(FACE_RING_LINE));
+        p.text(c, button, &letter);
+        let r = p.text(vec2(c.x + FACE_RING_R + FACE_WORD_GAP, cy), does, &word);
+        x = r.max.x + FACE_NEXT_GAP;
     }
 }
 
@@ -1797,67 +1851,213 @@ fn remap_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     );
 }
 
-/// The hint bar's keycap chips and what each does, for `mode`. Chips only name buttons the menu
-/// really uses; the remapper has none to name (it shows [`REMAP_HINT`]).
-fn hints(mode: Mode) -> &'static [(&'static str, &'static str)] {
+/// A button the hint bar names, drawn from kit shapes (no glyph art): the D-pad as an open
+/// cross, a shoulder button as a keycap pill with its letters, and the View and Menu glyphs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Glyph {
+    Dpad,
+    Key(&'static str),
+    View,
+    Menu,
+}
+
+/// One hint: the buttons it names (none for a plain instruction), then what they do.
+type Hint = (&'static [Glyph], &'static str);
+
+/// The hint bar's hints for `mode`. They name only buttons the menu really uses.
+fn hints(mode: Mode) -> &'static [Hint] {
     match mode {
-        Mode::Browse => &[("D-PAD", "Move · adjust"), ("LB RB", "Tabs"), ("VIEW / MENU", "Close")],
-        Mode::Keyboard => &[("RB", "Type"), ("LB", "Delete"), ("MENU", "Done"), ("VIEW", "Cancel")],
-        Mode::Remap => &[],
+        Mode::Browse => &[
+            (&[Glyph::Dpad], "Move \u{b7} adjust"),
+            (&[Glyph::Key("LB"), Glyph::Key("RB")], "Tabs"),
+            (&[Glyph::View, Glyph::Menu], "Close"),
+        ],
+        Mode::Keyboard => &[
+            (&[Glyph::Key("RB")], "Type"),
+            (&[Glyph::Key("LB")], "Delete"),
+            (&[Glyph::Menu], "Done"),
+            (&[Glyph::View], "Cancel"),
+        ],
+        Mode::Remap => &[(&[], "Hold 1 s"), (&[Glyph::Dpad], "Left cancels")],
     }
 }
 
-const REMAP_HINT: &str = "Hold 1 s · D-pad left cancels";
-/// The gearbox note under the hint bar.
-const GEARBOX_NOTE: &str = "A, B, X and Y stay with your gearbox.";
-/// A keycap chip's text (cap and tracking), its padding, the space after it and between hints.
-const CHIP_CAP: f32 = 34.0;
-const CHIP_TRACKING: f32 = 0.06;
-const CHIP_H: f32 = 64.0;
-const CHIP_PAD: f32 = 28.0;
-const AFTER_CHIP: f32 = 16.0;
-const BETWEEN_HINTS: f32 = 24.0;
+/// The first hint's left edge (board OSD+4 round 1): the hints read from the left of the bar.
+const HINT_X0: f32 = TX + 22.0;
+/// The D-pad's size, and its arms' width as a share of it.
+const DPAD_SIZE: f32 = 52.0;
+const DPAD_ARM: f32 = 0.36;
+/// A keycap's height, and the space either side of its letters.
+const KEYCAP_H: f32 = 66.0;
+const KEYCAP_PAD: f32 = 23.0;
+/// The View glyph: two rounded squares, the second this far right and down of the first.
+const VIEW_SQUARE: Vec2 = vec2(28.0, 24.0);
+const VIEW_OFFSET: Vec2 = vec2(14.0, 12.0);
+const VIEW_R: f32 = 4.0;
+/// The Menu glyph: three lines (length, spacing, width).
+const MENU_W: f32 = 36.0;
+const MENU_PITCH: f32 = 12.0;
+const MENU_LINE: f32 = 4.0;
+/// Every outlined glyph's line.
+const GLYPH_LINE: f32 = 3.0;
+/// Spaces: between two keycaps, between two other glyphs, from a glyph to its word (the D-pad,
+/// a keycap, the View and Menu glyphs), and between hints.
+const KEYCAP_GAP: f32 = 10.0;
+const GLYPH_GAP: f32 = 18.0;
+const DPAD_TO_WORD: f32 = 16.0;
+const KEYCAP_TO_WORD: f32 = 18.0;
+const ICON_TO_WORD: f32 = 24.0;
+const BETWEEN_HINTS: f32 = 56.0;
 
-/// The hint bar's width for `hints`, measured with `fonts`.
-fn hints_width(fonts: &Fonts, text: FontId, hints: &[(&str, &str)]) -> f32 {
-    let text_style = TextStyle::new(text, HINT_CAP);
-    let chip_style = TextStyle::new(text, CHIP_CAP).tracking(CHIP_TRACKING);
-    hints.iter().enumerate().fold(0.0, |w, (i, (chip, label))| {
-        let gap = if i == 0 { 0.0 } else { BETWEEN_HINTS };
-        w + gap
-            + fonts.measure(chip, &chip_style).width
-            + CHIP_PAD
-            + AFTER_CHIP
-            + fonts.measure(label, &text_style).width
-    })
+impl Glyph {
+    /// Its width; a keycap's follows its letters (`key`: their style).
+    fn width(self, fonts: &Fonts, key: &TextStyle) -> f32 {
+        match self {
+            Glyph::Dpad => DPAD_SIZE,
+            Glyph::Key(letters) => fonts.measure(letters, key).width + 2.0 * KEYCAP_PAD,
+            Glyph::View => VIEW_SQUARE.x + VIEW_OFFSET.x,
+            Glyph::Menu => MENU_W,
+        }
+    }
+
+    /// The space after it: to `next`, the next glyph of the same hint, or to the hint's word.
+    fn gap_to(self, next: Option<Glyph>) -> f32 {
+        match (self, next) {
+            (Glyph::Key(_), Some(Glyph::Key(_))) => KEYCAP_GAP,
+            (_, Some(_)) => GLYPH_GAP,
+            (Glyph::Dpad, None) => DPAD_TO_WORD,
+            (Glyph::Key(_), None) => KEYCAP_TO_WORD,
+            (Glyph::View | Glyph::Menu, None) => ICON_TO_WORD,
+        }
+    }
 }
 
+/// A piece of the hint bar: a glyph or a word.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum HintPiece {
+    Glyph(Glyph),
+    Word(&'static str),
+}
+
+/// The most pieces a hint bar holds (the browse and keyboard bars have 8).
+const MAX_HINT_PIECES: usize = 10;
+
+/// `hints` laid out from [`HINT_X0`]: each piece with its left edge, how many pieces there are,
+/// and the right end. Words are measured in `text` and keycap letters in `strong`, at the hint
+/// cap.
+fn place_hints(
+    fonts: &Fonts,
+    text: FontId,
+    strong: FontId,
+    hints: &[Hint],
+) -> ([(HintPiece, f32); MAX_HINT_PIECES], usize, f32) {
+    let word = TextStyle::new(text, HINT_CAP);
+    let key = TextStyle::new(strong, HINT_CAP);
+    let mut out = [(HintPiece::Word(""), 0.0); MAX_HINT_PIECES];
+    let mut n = 0;
+    let mut x = HINT_X0;
+    for (i, &(glyphs, what)) in hints.iter().enumerate() {
+        if i > 0 {
+            x += BETWEEN_HINTS;
+        }
+        for (j, &g) in glyphs.iter().enumerate() {
+            if let Some(slot) = out.get_mut(n) {
+                *slot = (HintPiece::Glyph(g), x);
+                n += 1;
+            }
+            x += g.width(fonts, &key) + g.gap_to(glyphs.get(j + 1).copied());
+        }
+        if let Some(slot) = out.get_mut(n) {
+            *slot = (HintPiece::Word(what), x);
+            n += 1;
+        }
+        x += fonts.measure(what, &word).width;
+    }
+    (out, n, x)
+}
+
+/// The hint bar: each hint's button glyphs, then what they do, in hint ink at the hint cap.
 fn hint_bar(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
-    let text_style = ink.style(ink.text, HINT_CAP, ink.label(), Align::Left);
-    let mode = inp.ctl.mode();
-    if mode == Mode::Remap {
-        p.text(vec2((CX0 + CX1) * 0.5, HINT_Y), REMAP_HINT, &centered(text_style));
+    let paint = ink.label();
+    let word = ink.style(ink.text, HINT_CAP, paint, Align::Left);
+    let key = ink.style(ink.strong, HINT_CAP, paint, Align::Center);
+    let (pieces, n, _) = place_hints(p.fonts(), ink.text, ink.strong, hints(inp.ctl.mode()));
+    for &(piece, x) in pieces.iter().take(n) {
+        match piece {
+            HintPiece::Word(w) => {
+                p.text(vec2(x, HINT_Y), w, &word);
+            }
+            HintPiece::Glyph(g) => glyph(p, g, x, HINT_Y, paint, &key),
+        }
     }
-    let hints = hints(mode);
-    let chip_style = ink
-        .style(ink.text, CHIP_CAP, ink.ink(), Align::Center)
-        .tracking(CHIP_TRACKING);
-    // The chips are centred in the bar, so it holds no empty end.
-    let width = hints_width(p.fonts(), ink.text, hints);
-    let mut x = ((CX0 + CX1) - width) * 0.5;
-    for (chip, text) in hints {
-        let w = p.measure(chip, &chip_style).width + CHIP_PAD;
-        let rect = Rect::from_xywh(x, HINT_Y - CHIP_H * 0.5, w, CHIP_H);
-        p.stroke(&Shape::round_rect(rect, 14.0), ink.muted(), Stroke::inner(2.0));
-        p.text(rect.center(), chip, &chip_style);
-        let r = p.text(vec2(rect.max.x + AFTER_CHIP, HINT_Y), text, &text_style);
-        x = r.max.x + BETWEEN_HINTS;
+}
+
+/// Draws `g` with its left edge at `x`, centred on `cy`; a keycap's letters are set in `key`.
+fn glyph(p: &mut Painter<'_>, g: Glyph, x: f32, cy: f32, paint: Color, key: &TextStyle) {
+    match g {
+        Glyph::Dpad => {
+            // The cross's outline, its line half a line inside the glyph's size: the centre stays
+            // open.
+            let c = vec2(x + DPAD_SIZE * 0.5, cy);
+            let a = DPAD_SIZE * DPAD_ARM * 0.5 - GLYPH_LINE * 0.5;
+            let l = DPAD_SIZE * 0.5 - GLYPH_LINE * 0.5;
+            let points = [
+                (-a, -l),
+                (a, -l),
+                (a, -a),
+                (l, -a),
+                (l, a),
+                (a, a),
+                (a, l),
+                (-a, l),
+                (-a, a),
+                (-l, a),
+                (-l, -a),
+                (-a, -a),
+            ]
+            .map(|(dx, dy)| c + vec2(dx, dy));
+            p.fill(
+                &Shape::Polyline {
+                    points: &points,
+                    width: GLYPH_LINE,
+                    closed: true,
+                },
+                paint,
+            );
+        }
+        Glyph::Key(letters) => {
+            let w = p.measure(letters, key).width + 2.0 * KEYCAP_PAD;
+            let rect = Rect::from_xywh(x, cy - KEYCAP_H * 0.5, w, KEYCAP_H);
+            p.stroke(
+                &Shape::round_rect(rect, KEYCAP_H * 0.5),
+                paint,
+                Stroke::inner(GLYPH_LINE),
+            );
+            p.text(rect.center(), letters, key);
+        }
+        Glyph::View => {
+            let y0 = cy - (VIEW_SQUARE.y + VIEW_OFFSET.y) * 0.5;
+            for o in [vec2(0.0, 0.0), VIEW_OFFSET] {
+                let r = Rect::from_xywh(x + o.x, y0 + o.y, VIEW_SQUARE.x, VIEW_SQUARE.y);
+                p.stroke(&Shape::round_rect(r, VIEW_R), paint, Stroke::inner(GLYPH_LINE));
+            }
+        }
+        Glyph::Menu => {
+            for k in [-1.0, 0.0, 1.0] {
+                let y = cy + k * MENU_PITCH;
+                p.fill(
+                    &Shape::Line {
+                        a: vec2(x, y),
+                        b: vec2(x + MENU_W, y),
+                        width_a: MENU_LINE,
+                        width_b: MENU_LINE,
+                        cap: Cap::Butt,
+                    },
+                    paint,
+                );
+            }
+        }
     }
-    p.text(
-        vec2(TX, NOTE_Y),
-        GEARBOX_NOTE,
-        &ink.style(ink.text, HINT_CAP, ink.label(), Align::Left),
-    );
 }
 
 /// Hues (OKLCH degrees) whose light under the glass reads as a navy or violet box rather than
@@ -2239,18 +2439,99 @@ mod tests {
         assert!(centres[4] + widths[4] * 0.5 <= CX1 - 28.0 + 0.5);
     }
 
+    /// The shipped text face and its SemiBold, which the OSD sets keycap letters, the face
+    /// buttons' letters and the Cluster card's centre name in.
+    fn shipped_fonts_and_strong() -> (Fonts, FontId, FontId) {
+        let (mut fonts, text) = shipped_fonts();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/titillium-web/TitilliumWeb-SemiBold.ttf"
+        );
+        let bytes = std::fs::read(path).expect("Titillium Web SemiBold is in assets/fonts");
+        let strong = fonts.load(bytes, Some(600)).expect("Titillium Web SemiBold loads");
+        (fonts, text, strong)
+    }
+
     #[test]
-    fn the_hint_bar_and_the_gearbox_note_fit_the_glass() {
-        let (fonts, text) = shipped_fonts();
-        // The bar's level face, inside its rounded ends.
-        let face = (GLASS_X1 - GLASS_X0) - 2.0 * HINT_H * 0.5;
-        for mode in [Mode::Browse, Mode::Keyboard, Mode::Remap] {
-            let w = hints_width(&fonts, text, hints(mode));
-            assert!(w <= face, "{mode:?} hints {w} px on a {face} px face");
+    fn the_hint_bar_reads_from_the_left_in_glyphs_and_fits_the_glass() {
+        let (fonts, text, strong) = shipped_fonts_and_strong();
+        // Text and glyphs keep 52 px inside the bar's outline at both ends; a keycap keeps
+        // 14 px round its letters and stays inside the bar.
+        const {
+            assert!(HINT_X0 >= GLASS_X0 + 52.0);
+            assert!(KEYCAP_H >= HINT_CAP + 2.0 * 14.0 && KEYCAP_H < HINT_H);
         }
-        let style = TextStyle::new(text, HINT_CAP);
-        assert!(fonts.measure(REMAP_HINT, &style).width <= face);
-        assert!(fonts.measure(GEARBOX_NOTE, &style).width <= VX - TX);
+        for mode in [Mode::Browse, Mode::Keyboard, Mode::Remap] {
+            let hints = hints(mode);
+            let (pieces, n, end) = place_hints(&fonts, text, strong, hints);
+            let expected: usize = hints.iter().map(|(g, _)| g.len() + 1).sum();
+            assert_eq!(n, expected, "{mode:?}: every glyph and word is placed");
+            assert!(end <= GLASS_X1 - 52.0, "{mode:?} ends at {end}");
+            assert_eq!(pieces[0].1, HINT_X0);
+            // Left to right, never overlapping.
+            assert!(pieces[..n].windows(2).all(|w| w[0].1 < w[1].1), "{mode:?}");
+            // Buttons are glyphs: no word names a button.
+            for (piece, _) in &pieces[..n] {
+                if let HintPiece::Word(w) = piece {
+                    for name in ["D-PAD", "D-pad", "LB", "RB", "VIEW", "MENU"] {
+                        assert!(!w.contains(name), "{mode:?}: \"{w}\" names {name}");
+                    }
+                }
+            }
+        }
+        // The browse bar as on the board: the D-pad, its words 16 px after it, and each keycap
+        // 23 px either side of its letters at the hint cap.
+        let (pieces, _, _) = place_hints(&fonts, text, strong, hints(Mode::Browse));
+        assert_eq!(pieces[0].0, HintPiece::Glyph(Glyph::Dpad));
+        assert_eq!(
+            pieces[1],
+            (
+                HintPiece::Word("Move \u{b7} adjust"),
+                HINT_X0 + DPAD_SIZE + DPAD_TO_WORD
+            )
+        );
+        let key = TextStyle::new(strong, HINT_CAP);
+        let lb = fonts.measure("LB", &key).width + 2.0 * KEYCAP_PAD;
+        assert!((pieces[3].1 - pieces[2].1 - (lb + KEYCAP_GAP)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_face_buttons_row_holds_its_line_and_fits_the_column() {
+        let (fonts, text, strong) = shipped_fonts_and_strong();
+        // Its label and its line of rings sit 36 px inside the row, so inside the platter too.
+        const {
+            assert!(FACE_LABEL_Y - FOCUS_CAP * 0.5 >= 36.0);
+            assert!(FACE_LINE_Y + FACE_RING_R + 36.0 <= FACE_ROW_H);
+            assert!(FACE_LINE_Y - FACE_RING_R > FACE_LABEL_Y + FOCUS_CAP * 0.5 + 12.0);
+        }
+        let place = row_place(RowId::FaceButtons, RowKind::Info, true, false);
+        assert_eq!((place.label, place.track), (FACE_LABEL_Y, FACE_LINE_Y));
+        assert_eq!(row_height(RowId::FaceButtons, RowKind::Info, false, false), FACE_ROW_H);
+        assert_eq!(row_height(RowId::FactorySwatches, RowKind::Info, false, false), 148.0);
+        // The line of four rings and their words fits the column.
+        let word = TextStyle::new(text, HINT_CAP);
+        let letter = TextStyle::new(strong, HINT_CAP);
+        let mut x = TX;
+        for (button, does) in FACE_BUTTONS {
+            assert!(fonts.measure(button, &letter).width < 2.0 * (FACE_RING_R - FACE_RING_LINE) - 8.0);
+            x += 2.0 * FACE_RING_R + FACE_WORD_GAP + fonts.measure(does, &word).width + FACE_NEXT_GAP;
+        }
+        assert!(x - FACE_NEXT_GAP <= VX, "the line ends at {x}");
+        // Every Controls row, the gearbox row included, comes into full view when focused.
+        let cfg = AppConfig::default();
+        let ctl = OsdController::new();
+        let fit = crate::fit::ConfigOnlyFit;
+        let rows = model::rows(Tab::Controls, ctl.ctx(&cfg, &fit));
+        assert_eq!(rows.as_slice().last(), Some(&RowId::FaceButtons));
+        for fi in 0..rows.len() {
+            let (geo, total) = geometry(&rows, &fit, &ctl.edit, fi);
+            let s = scroll_target(&geo[..rows.len()], fi, total);
+            let top = ROWS_Y0 + geo[fi].top - s;
+            assert!(
+                (edge_fade(top, top + geo[fi].h) - 1.0).abs() < 1e-3,
+                "row {fi} at scroll {s}"
+            );
+        }
     }
 
     #[test]
@@ -2333,7 +2614,7 @@ mod tests {
         // Unfocused it is an ordinary one-line row.
         let (geo, _) = geometry(&rows, &fit, &ctl.edit, 0);
         assert_eq!(geo[at].h, 140.0);
-        assert_eq!(row_place(RowKind::Carousel, false, false).label, 70.0);
+        assert_eq!(row_place(RowId::Cluster, RowKind::Carousel, false, false).label, 70.0);
     }
 
     #[test]

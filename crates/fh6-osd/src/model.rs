@@ -204,6 +204,9 @@ pub enum RowId {
     AutoPause,
     /// The stats overlay.
     Stats,
+    /// What the face buttons do in the car (info): A, B, X and Y belong to the manual gearbox, so
+    /// the row only pictures them; nothing in the OSD reads, binds or requires them.
+    FaceButtons,
 }
 
 /// A slider's range.
@@ -563,7 +566,13 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             }
         }
         Tab::Controls => {
-            for id in [RowId::OsdButton, RowId::HoldTime, RowId::AutoPause, RowId::Stats] {
+            for id in [
+                RowId::OsdButton,
+                RowId::HoldTime,
+                RowId::AutoPause,
+                RowId::Stats,
+                RowId::FaceButtons,
+            ] {
                 r.push(id);
             }
         }
@@ -612,7 +621,7 @@ pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
         | RowId::AutoPause
         | RowId::Stats => RowKind::Toggle,
         RowId::Reroll | RowId::CustomName | RowId::Resync | RowId::OsdButton => RowKind::Action,
-        RowId::FactorySwatches => RowKind::Info,
+        RowId::FactorySwatches | RowId::FaceButtons => RowKind::Info,
     }
 }
 
@@ -663,6 +672,7 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::HoldTime => "Hold time",
         RowId::AutoPause => "Pause game when open",
         RowId::Stats => "Stats overlay",
+        RowId::FaceButtons => "Face buttons",
     }
 }
 
@@ -680,6 +690,7 @@ pub fn section(row: RowId) -> Option<&'static str> {
         RowId::Scrim(0) => "Dash blocker",
         RowId::OsdButton => "OSD",
         RowId::Stats => "Overlay",
+        RowId::FaceButtons => "Gearbox",
         _ => return None,
     })
 }
@@ -699,6 +710,11 @@ pub const PROFILE_OVERRIDE_NOTE: &str = "This car's profile overrides this setti
 /// A one-line explanation shown under the focused row.
 #[must_use]
 pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
+    // The face buttons' row says what each button does on its own second line, and no car
+    // profile overrides it.
+    if row == RowId::FaceButtons {
+        return None;
+    }
     if edit.profile_override {
         return Some(PROFILE_OVERRIDE_NOTE);
     }
@@ -1002,6 +1018,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 Ok(())
             }
             RowId::FactorySwatches => out.write_str("Auto"),
+            RowId::FaceButtons => out.write_str("Never used here"),
             _ => Ok(()),
         },
     };
