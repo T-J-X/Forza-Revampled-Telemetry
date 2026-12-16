@@ -191,7 +191,10 @@ pub fn guilloche(base: [f32; 3], pattern: &str, pitch: f32) -> Mat {
         .set("depth", 1.0)
 }
 
-/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px.
+/// 2×2 twill carbon fibre with a deep clear coat; `tow` = tow width in px. Optional key `aniso`
+/// (default 0.8): the fibre's anisotropy. Lower it (about 0.4) when a single strip light leaves the
+/// tows that cross it black: real twill shows both directions, the cross tows dimmer, and that is
+/// what makes the diagonal read. A 3K 2×2 twill has a 2.0 mm tow pitch (12.5 ends per inch).
 #[must_use]
 pub fn carbon(tow: f32) -> Mat {
     Mat::new("carbon", "carbon")
@@ -204,7 +207,12 @@ pub fn carbon(tow: f32) -> Mat {
 /// macro of resin-cast chips): its luminance drives the colour between two dark levels, the
 /// fibre sparkle and the bump. `tile_px` is one texture tile in local px. Optional keys: `coat` (clear-coat
 /// weight, default 1.0), `sparkle` (the brightest chip's metallic, default 0.85), `dark` and `light`
-/// (the base-colour range, default 0.006 to 0.06). Without the file the
+/// (the base-colour range, default 0.006 to 0.06), `direction` (a fibre-direction map on the same
+/// tile, R = cos·0.5+0.5 and G = sin·0.5+0.5 with the angle measured y-down: each flake's
+/// anisotropic lobe follows its fibre, so the rig's key picks which flakes glint; use it with the
+/// texture's unlit layout, not a baked sheen), `aniso` (that lobe's strength, default 0.85) and
+/// `origin_px` (where a tile starts, default [0, 0]).
+/// Without the file the
 /// Blender side falls back to the procedural twill of [`carbon`].
 #[must_use]
 pub fn forged(texture: &str, tile_px: f32) -> Mat {
@@ -296,7 +304,8 @@ pub fn alcantara(color: [f32; 3]) -> Mat {
         .set("sheen", 1.0)
 }
 
-/// Matte rubber or plastic.
+/// Matte rubber or plastic. Optional key `spec` (Principled's specular level; unset keeps Blender's 0.5):
+/// 0 for a light trap such as a shadow gap, which must not catch the key.
 #[must_use]
 pub fn matte(color: [f32; 3]) -> Mat {
     Mat::new("dielectric", "matte").color(color).rough(0.75)

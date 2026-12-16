@@ -197,3 +197,142 @@ Plasma actuators
 
 Repo
 - `program/phases/07-cluster-factory/CATALOG.md` (brief, maths row, Flash and telemetry, siblings), `CLUSTER_PROMPT.md` (the bar, asset rules), `docs/design/families/sci-fi.md`, `docs/design/TOKENS.md` (hood envelope, motion), `.claude/skills/fh6-hmi-design-rules/SKILL.md`, `docs/TELEMETRY_USAGE_MATRIX.md`, `crates/fh6-core/src/telemetry.rs`, `crates/fh6-kit/src/cluster.rs`, PR #18 `PREBUILD.md`, sibling notes `solaris_warp_core/RESEARCH.md` and `neural_cyber_synapse/RESEARCH.md`, and `aero_smoke_tunnel/spec.md`.
+
+## 11. Ahead-of-build status (orch-sci-fi) — complete (orch-sci-fi, 2026-12-08)
+
+Step 1 only (no board, no code, no assets). 11.1 to 11.6 were done on 2026-12-01; the paused items were finished on 2026-12-08 and are in 11.7 (checks), 11.8 (board geometry, final) and 11.9 (what is left). Where 11.8 differs from the draft in 11.5, 11.8 holds.
+
+### 11.1 Sources checked
+
+| Point | Result on 2026-12-01 |
+|---|---|
+| K_p, K_v (4.1) | **Read from Polhamus TN D-3767** (PDF on D:, Fig. 6 p. 7 and Fig. 9 p. 10, measured on the 300 dpi scan): at A = 2.8008 **K_p = 2.75, K_v = 3.28** (±0.02). Calibration: at A = 2.309 (60°) the same reading gives K_p 2.45, K_v 3.23 against PSAS's 2.45 and 3.21; K_v at A = 0 reads 3.15 against the text's 3.14. They replace the estimates 2.81 and 3.33 (K_p differs by 0.06). Check (Computed): Eq. 13 with K_i = 1 ÷ (πA) gives K_v = 3.296, within 0.5% of the chart. Eqs. 5, 12, 13 and 15 re-read word for word. |
+| C_L test values (4.1) | Recomputed with 2.75 / 3.28 (Computed): α 5°: 0.2627 (vortex 9.4%); 10°: 0.5605 (17.4%); 15°: 0.8763 (24.2%); 20°: 1.1911 (30.3%); 25°: 1.4856 (35.7%). |
+| AR, Lamb-Oseen r_max, lituus (4.2, 4.3) | AR 2.80083 holds (Computed). Lamb-Oseen formula Cited (Wikipedia "Lamb–Oseen vortex"); the 1.1209 factor is ours (Computed, not stated there). Lituus Cited: Wikipedia "Lituus (mathematics)" defines θ ∝ 1 ÷ r², r = a ÷ √θ. |
+| Benchmark B1 to B4 (1) | Werlé HW009 caption Cited word for word via the Wayback snapshot of 2026-01-21 (live site 503, expired certificate): "the upper surface vortices break up naturally at high angle of attack", "quite similar to that observed by NASA during flight tests"; it adds the source Werlé, *Leonardo* 8(4), 1975, pp. 329–331. ONERA page Cited ("His photographs are a reference for the description of flows"; figure "Wall flows observed at the surface of a delta wing model"). Wikipedia "Delta wing" quotes hold. Commons CFD file holds (68% at 23°, Furman and Breitsamter 2006; trailing edge near 19°, Wentz and Kohlman 1968; CC0). |
+| DBD facts (4.4) | Corke, Post, Orlov re-read (Wayback copy of the ND PDF; the live server gives 403): "The ionized air appears blue", "extremely low, requiring a darkened space to view by eye", maximum extent "varies linearly with the voltage amplitude", 5 kHz optimum on 0.15 mm Kapton, 1–2 kHz on thick dielectrics. Orlov 2006: the plasma "exists only above the encapsulated electrode, appearing as the blue glow". Orlov's 150–200 m/s sweep velocity: not re-found in the text (it sits in a figure); stays Cited 2026-11-28. Portugal et al. 2022 quotes hold (steady glow at a distance; streamers "a few to hundreds of nanoseconds"; wall jet 1–10 m/s; corona spots "originate at the edge of the exposed electrode"); its licence is not confirmed. Wikipedia "Plasma actuator": saturation and "filamentary discharge" quote holds; "less than 10 m/s" holds. |
+| Reference 8 (which file is the glow) | Neither candidate: `Plasma_actuator1.tiff` and `Power_Plasma.tiff` are schematics. The Wikipedia caption "Glow of plasma actuator discharges" is `Streamwise.JPG` (Xunger, CC BY-SA 3.0): 12 parallel blue-violet lines with a visible filament grain. Reference 7 also shows the glow: violet, hugging the exposed electrode edge, on amber Kapton. |
+| Emission bands (was unconfirmed) | Cited via search results (Phys. D 47 485201 and others): SDBD emission in 300–800 nm is mainly the N₂ second positive system (337.1 nm, C→B) with the N₂⁺ first negative 391.4 nm line. Our reading: the visible blue-violet is the 360–430 nm part of those bands. |
+| Sideslip (3, drift row; was unconfirmed) | **Pre-research corrected.** Cited (search excerpts of NATO STO-MP-AVT-307-20, TUM mediaTUM 1639864, DTIC ADA361146; PDFs not readable by the fetcher): in sideslip the effective sweep falls on the **windward** side and rises on the leeward side, so the windward vortex is stronger and **bursts first** (further upstream); the leeward vortex is more stable. The note's "leeward one bursts first" is wrong. For the brief ("peel off the leeward tip"): physics says the windward side separates. Open question 1. |
+| Starting vortex (G3; was unconfirmed) | Cited: Wikipedia "Starting vortex" (forms "adjacent to the trailing edge" whenever speed or angle of attack changes; the bound vortex is "equal but opposite"); Kelvin's theorem derivation in MIT 16.01 notes (search result). |
+| Mach constant (5, item 2) | 343 m/s is air at 20 °C; sea-level standard (15 °C) is 340.3 m/s (Wikipedia "Speed of sound", table). The label "sea-level standard" must use 340.3, or the label says 20 °C. |
+| arXiv 2609.15957 | Exists: Ożański, "An analysis of aerodynamic properties of delta wings", 14 Sep 2026. |
+
+### 11.2 Reference photos
+
+`D:\FH6\dashes\aero_plasma_blade\references\` (created) with `SOURCES.md` (file, URL, licence, hash, what it shows): 17 files. The 5 Drive photos copied; the listed URL rows fetched (8a, 8b, 11, 13 Polhamus PDF; 4 via the Commons HARV forebody photo); 7 new (8c, 8d `Streamwise.JPG`, 14 Zanin delta-wing vortex topology, 15 NASA F-16XL laser-sheet vortex slices, 17 MARHy actuator, 18 Concorde from below, 19 F-16XL top view). Copyrighted, URL only: Werlé HW009, the ONERA delta-wing figure. Nothing written to the Drive.
+
+### 11.3 Five-golden inspection (DESIGN_BAR §1)
+
+| Golden | This dash takes | It avoids |
+|---|---|---|
+| `Gt7HoodPro` (hood) | the hood rule: everything floats on the bonnet with no box, every glyph and line carries a black keyline (its handover: a 2 px keyline was not enough for thin digits; it used a soft outer ring); dark-until-alert strip; gear and speed the two brightest masses | the plinth, grey slots, lamps, car chip: hardware pieces |
+| `LiquidGlass` (hood) | its hood order: a 16-pod strip at the crown over a wide swept light line, gear centred; true-black separation | glass lenses, pills, refraction |
+| `RetroCyber` (hood) | one emissive language, discrete stepped rev segments, only the strip strobes | the VFD cavity, scanlines, bezel, 7-segment digits |
+| `BoschDdu` | tabular discipline for the speed digits | housing, tiles, two accent colours |
+| `PorscheAnalog` | clear rank order gear > speed > rev | rendered hardware, needles, dial faces |
+
+The current `AeroPlasmaBlade` goldens are the scaffold; nothing is kept.
+
+### 11.4 Kit & prebuild reuse gate (pre-Penpot)
+
+- `KPR1`: yes. No `assets/clusters/aero_plasma_blade/` on this head, on `origin/main` or on `origin/claude/prebuild-followup-batch-a`; `PREBUILD.md` lists the dash as procedural only; Drive `aero_plasma_blade\` holds only `references\`; `D:\FH6\dashes\aero_plasma_blade\masters\` and `boards\` are empty; `recipes/aero_plasma_blade.rs` is the empty stub.
+- `KPR2`: yes. Edges, rims, spars, ticks: `Shape::Line` / `Shape::Polyline` (`sd_polyline`); filled steps: `Shape::Polygon`; apex chevron: `Shape::Chevron`; neon core, halo and bloom: `Painter::glow` (`shape::Glow`, tokens `glow.hot` three lobes) and the bloom pyramid; spirals: `Shape::Polyline` from the section 4.3 formula; type: `text.rs` MTSDF with B612 Mono and Saira Condensed ExtraBold (both in `assets/fonts/`); motion: `anim::Hysteresis` (steps), `Strobe` / `StrobeClock`, `Tween` (re-strike, flash), `Smoothed` (β, droop); `perspective::Camera25` only if the perspective option is chosen. Not needed: optics, fluid, particles, mesh, pools.
+- `KPR3`: yes. `common::ShiftLights` + `shift::PodStyle` / `LimiterCue` (crown strip, `draw_at` for two banks), `hero_gear::HeroGear`, `speed::TabularSpeed`, `VirtualLight` (G light), `label::micro_label`, `shy`, `logo_zone`, `glass_plate::legibility_halo` (keyline backing over a daylight bonnet). `housing.rs`: none for this theme (right). `review.rs`: `STATES`, `Driver`, `sequence_frame`; `RACE_PAGE` / `LapTracker` not on this head. `FH6TelemetryData::car_slip_angle_rad` already gives β with a low-speed taper.
+- `KPR4`: NOT ASSESSED (pre-cloud, no recipe).
+- `KPR5`: no. The four LIBRARY GAP lines of section 8 have no justification yet against the kit (`lamb_oseen_winding_lut` duplicates a closed form the CPU can evaluate for 9–60 polyline points per frame; `dye_filament_luma` dresses rank-4 hairlines that a 1 px stroke already draws). Hero library gap is real: `mat.rs` has `COPPER` but no polyimide (Kapton) material for the electrode sprite.
+- Findings: library gaps as listed; nothing duplicated yet.
+
+### 11.5 Board geometry (draft of 2026-12-01; superseded by 11.8 where they differ; hood-anchor-relative 4K px, + down; envelope x −880…880, y −220…180)
+
+Computed with the orthographic oblique view; the numbers stand, the composition is Our reading for the board.
+- **Planform:** apex (0, −214); tips (±850, +160) at rest, droop to +172; trailing edge y +160. Screen sweep 23.75°; 55° plan sweep needs root chord 850 × tan 55° = 1213.9, so sin ε = 374 ÷ 1213.9, **ε = 17.94°** (the note's 18.24° was for 380 px; 374 leaves the apex inside the strip band). Edge length 928.6 px, unit vector (±0.9154, 0.4028).
+- **Crown strip:** two 8-pod banks either side of the apex, y −220…−186 (34 px), pods 36 wide, 8 gaps, x ±120…±464 (overall span 928 ≥ 720). The apex pierces the gap like an arrowhead. Pods start at ±120 so the first edge tick (k = 1) clears them.
+- **Discharge:** 20 equal steps per edge, 46.4 px each (42 lit + 4 gap); halo inboard only (one-sided, section 9 item 5), crisp 1 px outboard edge. 1000-rpm ticks outboard, perpendicular to the edge, 10 px (every 5th 16 px), at d_k = 928.6 × k × 1000 ÷ max_rpm from the apex (103.2 px per 1000 rpm at 9000).
+- **Gear:** Saira Condensed 800, cap 190, centre (0, −73), top −168 (the triangle half-width there is 105 px), baseline +22.
+- **Speed:** B612 Mono, cap 96, top +52, baseline +148 (12 px above the trailing edge), centred on the spine.
+- **Streamlines:** 9 stations x = 0, ±170, ±340, ±510, ±680, from the leading edge (y = −214 + 0.44|x|) to the trailing edge; the centre one is the spine, hidden behind the gear and speed pads. **β swing is amplified by the view:** a plan angle β shows at atan(tan β ÷ sin ε) from vertical: 10° → 29.8°, 20° → 49.8°; so smooth β and clamp at ±35° plan (66° screen), not ±60°.
+- **Vortex spirals (limiter):** centred on the trailing edge stations x ±560 (about 0.66 of semi-span; Our reading, core position unconfirmed), 50 px above the trailing edge (y +110), radius ≤ 60, inside the envelope bottom.
+- **Hood legibility:** at 0% scrim over a daylight bonnet, every 1 px rim, spar, tick and streamline needs a dark underlay (2–3 px black keyline), gear and speed a `legibility_halo`; Gt7HoodPro found 2 px too thin for thin digits.
+- **Siblings:** one wide symmetric arrowhead of light across the hood, unlike ChronoEventHorizon's black-hole disc, F35HelmetHmd's boxes and ladder, SolarisWarpCore's twin columns, NeuralCyberSynapse's tree, EvaBioSync's hex wings and ArcLadderCascade's horseshoe. AeroSmokeTunnel: its car-in-a-tunnel smoke field is a cockpit box under the gear; ours are short rank-4 hairlines over the wing chord only, and the edge discharge and spirals carry the identity.
+
+### 11.6 What the build thread can skip (2026-12-01 list; the full list is in 11.9)
+
+Reading Polhamus Figs 6 and 9; re-checking the Cited points in 11.1; the reference 8 question; fetching photos (17 files on D:); the five-golden inspection and the pre-Penpot reuse gate (except KPR5's justification); the sideslip, emission-band, starting-vortex and Mach look-ups.
+
+### 11.7 Checks finished 2026-12-08 (orch-sci-fi)
+
+Scripts and outputs are in `D:\FH6\dashes\aero_plasma_blade\research\` (`font_advances.py`, `perspective_check.py`, `geometry_final.py`, `geometry_final_output.txt`). All are Computed unless marked.
+
+**Font fit (item 1).** Method: the advance widths and cap heights were read from the font files in `assets/fonts/` (the `hmtx`, `cmap` and `OS/2` tables, parsed with a short Python script), then scaled to the cap heights of the brief. Assumption (Our reading): the figures are as tall as the caps; the glyph outlines were not measured.
+- Saira Condensed ExtraBold: 1000 units per em, cap 688, so cap 190 px is a 276.2 px em. Digit advances run from 319 ("1") to 489 ("9"), so one digit is 88 to 135 px wide; "R" 499 (138 px), "N" 523 (144 px); "10" is 798 units, **220 px at full size and 176 px at 0.8 scale**. The kit forces fixed MSDF advances (TOKENS `tnumCheck`); if it forces the widest digit (489), "10" is 270 px, or 216 px at 0.8.
+- Room for the gear (the wing's inner width at the glyph top; edge y = −214 + 0.44 |x|): at the top of a cap-190 glyph (y −168) the width is 209 px. Widest single glyph "N" is 144 px, plus the gear keyline outer ring (`gearOuterPx` 24) on each side is 192 px, so it fits with 17 px spare. "10" at 0.8 scale has its top at y −130, where the width is 382 px: fits at 176 px, or 254 px with both rings, even with forced advances. Two digits at full size (220 px) would not fit with the ring, so the 0.8 scale for gears 10 and up is required, as 11.5 assumed.
+- B612 Mono (Regular and Bold alike): 2000 per em, cap 1500, every glyph advances 1300, so cap 96 px is a 128 px em and **every character is 83.2 px wide**: 3 digits 249.6 px, 4 characters 332.8 px. Pad of the speed: x ±125 (digits) and ±143 with its keyline outer ring (`outerPx` 18); the nearest streamline station is x ±170, so 27 px clear. At the speed's rows (y +52 to +148) the wing is 1209 to 1645 px wide: fits with room for a unit label right of the digits (x +140…+215, baseline +148).
+- Cap ratio speed ÷ gear = 96 ÷ 190 = 0.505, inside the 0.40 to 0.56 band of the tokens.
+
+**Perspective option (item 2), settled.** Under any projective view the leading edge stays a straight line and the apex, tips and trailing edge are fixed by the envelope, so **the planform vertices are the same in every option**; only the spacing of things placed along the chord changes. Tested with a pinhole camera behind the trailing edge, the tip half-width held at 850 and the screen height held at 374 (the planform of 11.5):
+| Eye distance behind the trailing edge | Eye height | Step length at tip → at apex (20 equal plan steps) | Ratio |
+|---|---|---|---|
+| 2400 | 1168 | 64.8 → 33.1 | 0.51 |
+| 3500 | 1525 | 59.4 → 36.2 | 0.61 |
+| 6000 | 2335 | 54.2 → 39.7 | 0.73 |
+| 12000 | 4279 | 50.4 → 42.8 | 0.85 |
+| orthographic oblique (11.5) | n/a | 46.4 → 46.4 | 1.00 |
+Edge length stays 929 px in all of them. At 6000 a plan chord fraction of 0.50 draws at 54% of the height from the trailing edge, 0.25 at 28%, 0.75 at 78%. **Decision (Our reading, recommended): orthographic oblique at ε = 17.94°.** It fits the envelope with the numbers of 11.8, gives equal-length steps, so a step is read as an equal rpm slice, and costs no camera. The `Camera25` option fits too (same vertices) but compresses the apex steps to 0.73 of the tip steps at its mildest sensible setting and gains only a depth cue; keep it only if the board shows a need.
+
+**Leading-edge vortex core position (item 3).** Cited: Pao and Lan, NASA CR-165847, "A vortex-filament and core model for wings with edge vortex separation" (University of Kansas, February 1982; NTRS 19820011292), section 3.7 and Fig. 27(a). Spanwise: the core model starts "at least at a location equal to 60 percent of the local semi-span of the wing (see references 4 and 22)", and their Fig. 27(a) at 24° on a 74° delta has the pressure peak "at about 60 percent of the local semispan", which "matches the vortex core location". So **the core lies at about 0.6 of the local semispan, a straight (conical) line from the apex** (the 0.6 is Cited; the straightness along the chord is Our reading from that model's conical start and the Commons CFD figure). Height, Cited from the same section (Eq. 83, which takes "the experimental values summarized by Smith", their reference 4; Smith not read): z_v ÷ local semispan = 0.154 a' + 0.1 for a' < 1.2, with a' = tan α ÷ tan ε and ε = 90° − sweep. For our 55° leading-edge sweep ε = 35° and a' < 1.2 up to α = 40°. **Computed:** z_v = 0.119 (α 5°), 0.139 (10°), 0.159 (15°), 0.180 (20°), 0.203 (25°) of the local semispan. Not found: a figure for the core's diameter (a search excerpt of an NTRS paper on breakdown gave about 30% of the local semispan, but the scanned PDF could not be read, so it is **Unconfirmed**; the board's spiral radius of at most 60 px is a design size, Our reading). Mapped to the board (11.8): at the trailing edge the core stands at x = ±510 and, at the limiter's 25°, 172 px above the wing plane, which is 164 px on screen.
+
+### 11.8 Board geometry (final; hood-anchor-relative 4K px, + down, x right; envelope x −880…880, y −220…180)
+
+Everything here is Computed from the 11.5 planform and the tokens; the composition is Our reading. Draw the left half and mirror it. Unit scale 1.0; at the user scale 1.40 the box is 2380 px wide, inside the 160 px side margins.
+
+**Planform (orthographic oblique, ε = 17.94°, 55° plan sweep, AR 2.801)**
+- Apex (0, −214). Tips (±850, +160) at rest, droop to (±850, +172). Trailing edge the line y = +160 between the tips (1700 px, straight; the model has no cut-out). Leading edges are the lines y = −214 + 0.44 |x|; edge length 928.6 px, unit vector (±0.9153, 0.4027); screen sweep 23.75° from horizontal.
+- Fuselage / spine: the vertical line x = 0 from the apex to the trailing edge, 2 px, hidden behind the gear and speed pads (11.5). It is the only interior line besides the three spars of the brief, which the board places (not fixed here).
+- Bloom and tip keylines: the 24 px bloom reaches x = ±874, inside ±880; the tip droop to +172 plus a 3 px keyline is +175, inside +180.
+
+**Discharge: 20 steps per leading edge, apex to tip.** Step boundaries are P_i = (42.5 i, −214 + 18.7 i), i = 0…20: P_1 (42.5, −195.3), P_10 (425, −27), P_19 (807.5, 141.3), P_20 (850, 160). Each step is 46.4 px long: 42 lit and a 4 px gap at its outboard end. Halo on the inboard side only, a crisp 1 px edge outboard.
+- 1000-rpm ticks on the outboard side, perpendicular to the edge, 10 px long (every 5th 16 px): tick k at distance d_k = 928.6 × k × 1000 ÷ max_rpm from the apex, point (0.9153 d_k, −214 + 0.4027 d_k). For max 9000 (k = 1…9): d = 103.2, 206.4, 309.5, 412.7, 515.9, 619.1, 722.3, 825.5, 928.6; points (94.4, −172.4), (188.9, −130.9), (283.3, −89.3), (377.8, −47.8), (472.2, −6.2), (566.7, 35.3), (661.1, 76.9), (755.6, 118.4), (850, 160, the tip). Tick 1 is the one nearest the crown strip: at max 9000 its 10 px tick ends at (98.5, −181.7), reaching y within 2 px of the strip's bottom line but 21 px left of the first pod, so it clears; at max 7000 tick 1 is at (121.5, −160.6) and ends at (125.5, −169.8), 14 px below the strip.
+
+**Crown strip: 16 pods in two banks of 8, around the apex.** y −218…−184 (34 px; moved down 2 px from the draft so the keyline stays inside the envelope), pods 36 wide with 8 px gaps, banks x ±120…±464, pod centres at |x| = 138, 182, 226, 270, 314, 358, 402, 446. The row spans 928 px (at least 720) with the 240 px gap at the centre, where the apex chevron (top −214, keyline to −217) pierces. The pods light outside-in toward the apex. Wing edge under the strip: y = −161 at x 120 and −10 at x 464, so the strip floats 23 px above the wing at its nearest point. Only the strip strobes at the limiter.
+
+**Gear and speed**
+- Gear: Saira Condensed ExtraBold (800), cap 190, centre (0, −73), top −168, baseline +22. Gear 10 and up: 0.8 scale, same baseline (top −130). Black keyline `gearInnerPx` 8 and `gearOuterPx` 24.
+- Speed: B612 Mono Bold, cap 96, top +52, baseline +148, three digits x −125…+125 centred on the spine; unit label (micro, rank 5) left-aligned at x +140, baseline +148. Keyline `innerPx` 6, `outerPx` 18.
+- Gap between gear baseline and speed top 30 px; the two black rings overlap, which is fine (both black).
+
+**Nine streamlines, default (β = 0) positions**, vertical on screen, from the leading edge to the trailing edge (y +160): x = 0 (spine, hidden), ±170 (from y −139, 299 px long), ±340 (from −64, 224 px), ±510 (from +10, 150 px), ±680 (from +85, 75 px). Plan-angle swing clamp ±35° (66° on screen, 11.5). Dye lines at rank-4 luminance, 1 px with a 3 px keyline, no glow. Clear of the gear (±88 + 24 at most) and the speed pad (±143).
+
+**Limiter spirals (leading-edge vortex cores), 11.7:** centres at (±510, −4), at the limiter's modelled α = 25°, radius at most 60 px, so x 450…570 and y −64…+56: clear of the strip (bottom −184) and the gear. The core stands above the wing plane, so the spiral overlaps the leading edge there (the edge at x = 510 is y +10); draw it over the edge with its own keyline, and hide the ±510 streamline while the spirals show. Core line for other stations (α 25°): (128, −161) at a quarter of the chord, (255, −109) at half, (382, −56) at three quarters, (510, −4) at the trailing edge. At lower α the spiral sits lower: y +14 at 20°, +31 at 15° (not drawn below the shift rpm).
+
+**Hood legibility, scrim 0%, daylight bonnet.** The Gt7HoodPro lesson (its handover, "Over a bright road"): a 2 px keyline is too thin for thin glyphs; it used a soft outer ring. Here:
+- Black keylines needed on: every 1 px rim, spar, the spine, the ticks and the streamlines (a 3 px black underlay, line centred; 4 px on the 1000-rpm ticks since they are short); the apex chevron; the spirals; the discharge's crisp outboard edge (its inboard halo is glow and needs none, but a black underlay behind the halo's first 12 px keeps the bright bonnet from washing it); every pod of the crown strip (a 2 px black rim, pods off are dark on black already but the rim is what shows on daylight).
+- Gear and speed: the token keylines (`keyline` in `design_tokens.json`) plus `glass_plate::legibility_halo` behind them; speed is the thin one, so give it the soft outer ring (12 copies at 1.7 widths, alpha 0.25) the Gt7HoodPro handover used.
+- Bloom and glow add nothing over a bright bonnet; the black keylines carry it. Keep the 24 px bloom at 0.12 as the family says.
+
+### 11.9 Left, and what the build thread can skip (as of 2026-12-08)
+
+Left (none needs more research before the board):
+1. Which tip separates in a slide: the brief says leeward, the physics says windward bursts first. Board decision (11.1, sideslip row).
+2. Discharge mapping: rpm ÷ max (idle shows 2 lit steps, ticks start at the apex as 0 rpm) or (rpm − idle) ÷ (max − idle) (idle dark). Board decision.
+3. Crown strip: two banks around the apex is fixed in 11.8 (the one-row alternative needs a 342 px planform and ε 16.4°); the board confirms or reverts.
+4. Mach label constant: 340.3 m/s "standard sea level" or 343 m/s "20 °C".
+5. KPR5: drop or justify the LUT and dye-filament gaps; the Kapton electrode gap stands.
+6. Spirals overlap the leading edge at the trailing end (11.8): the board decides to keep that (physically right, the core stands above the wing) or lower them to y +60 (then they no longer sit on the core).
+7. Core diameter is Unconfirmed (11.7); the board's radius is a design size.
+8. The figure height equals the cap height was assumed (11.7); the build thread checks the glyph boxes once the kit lays out the text.
+
+The build thread can skip: everything in 11.6; the font-width check (11.7); the perspective decision and the step-length ratio (11.7, orthographic oblique chosen); the vortex core position source (11.7); the planform, strip, gear, speed, streamline and tick coordinates (11.8), which the board can be drawn from directly; the hood keyline list (11.8).
+
+### 11.9 Board round 2 (orch-reviewers' round 1 findings, 2026-12-09)
+- Daylight: a dark ogive-nosed fuselage (black 0.86 to 0.92) sits behind gear, speed and MPH, so they read on any sky.
+- Planform: ogee leading edges (y = 1550 + 366 t + 24 sin 2πt, t = half-span fraction), a smoked wing body with a depth gradient, a rim and three vortex-sheet streaks per side. The rpm segments, ticks and numerals sit on the new edge. The straight hairlines are gone, except the sideslip flow lines in the drift state.
+- MPH 38 px bold at `#7B7B7B`, beside the speed. Redline spirals moved 42 px inboard, inside x 1040 to 2800. Crown pods are rounded lozenges.
+- Still open: the pods and discharge are painted (the build gives them real emitters). Exports `r2_*.png`.
+
+### 11.10 Board round 3 (orch-reviewers' round 2 findings, 2026-12-09)
+- Ogee amplitude 24 → 44 px: y = 1550 + 366 t + 44 sin 2πt; each rpm segment is turned to the curve's tangent.
+- Wing: smoked glass, dark blue at the leading edge and clearing toward the trailing edge, with one reflection band per side.
+- Unlit lamp pills: faint tinted glass with a thin rim, so they no longer outweigh the gear over a bright sky.
+- Exports `r3_*.png`.
+- Re-check of round 3: ogee and pills pass; glass partly (tinted panel: no visible reflection band, sky does not show through). Build item: draw the wing with `fh6_kit::OpticalGlass`, not a painted fill.
