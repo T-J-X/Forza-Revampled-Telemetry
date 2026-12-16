@@ -736,7 +736,10 @@ mod m {
             "forged_carbon" => [0.80, 0.80, 0.82],
             _ => [1.0; 3],
         };
-        [0, 1, 2].map(|i| (steel[i] * hue[i]).min(0.97))
+        // Over the cap, all three channels come down together: capping red alone turned gold green.
+        let full = [0, 1, 2].map(|i| steel[i] * hue[i]);
+        let over = full.iter().fold(0.97_f32, |m, v| m.max(*v)) / 0.97;
+        full.map(|v| v / over)
     }
     /// The three bezels: the housing's metal, except on the forged carbon skin, whose flakes are
     /// noise on so thin a ring, so it takes a dark satin metal.
