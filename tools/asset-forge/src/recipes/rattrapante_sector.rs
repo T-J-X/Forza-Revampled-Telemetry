@@ -389,8 +389,10 @@ fn lume_insert(tip: f32, ridge: f32) -> geom::Mesh {
     let pent = |r0: f32, w0: f32, w1: f32, rt: f32, z: f32| -> Vec<[f32; 3]> {
         vec![[-w0, -r0, z], [-w1, -b1, z], [0.0, -rt, z], [w1, -b1, z], [w0, -r0, z]]
     };
-    let mut verts = pent(i0 - 3.0, 2.0, 7.6, it + 4.0, ridge + 0.15);
-    verts.extend(pent(i0, 2.2, 6.4, it, ridge + 0.35));
+    // The surround stays 4 px inside the lance at its widest and the shaft keeps ~3.6 px of rose
+    // gold either side of it (Lead · Design stage 4, 2026-12-16: the board's 3-4 px border).
+    let mut verts = pent(i0 - 3.0, 1.4, 7.0, it + 4.0, ridge + 0.15);
+    verts.extend(pent(i0, 1.6, 5.8, it, ridge + 0.35));
     geom::Mesh {
         verts,
         faces: vec![vec![0, 1, 2, 3, 4], vec![5, 6, 7, 8, 9]],
@@ -476,7 +478,7 @@ mod m {
     }
     /// The hand: polished rose gold.
     pub fn hand_gold() -> Mat {
-        mat::polished(tone(ROSE, 0.3)).rough(0.22).named("hand_rose_gold")
+        mat::polished(tone(ROSE, 0.42)).rough(0.22).named("hand_rose_gold")
     }
     /// The hand's sunk lume surround.
     pub fn hand_dark() -> Mat {
@@ -638,7 +640,7 @@ fn sprites(v: &View) -> Vec<Sprite> {
             "hand",
             o,
             3.0,
-            lance(v.root, v.tip, 4.5, 10.0, 2.6),
+            lance(v.root, v.tip, 5.0, 11.0, 2.6),
             vec![m::hand_gold(), m::lume(), m::wall(), m::hand_dark()],
         ),
         Part::mesh(
@@ -743,9 +745,9 @@ fn side_bar(r0: f32, r1: f32, w: f32, h: f32) -> geom::Mesh {
     }
     let mut faces = Vec::new();
     let mut mats = Vec::new();
-    for i in 0..n - 1 {
+    for (i, q) in p.points.iter().enumerate().take(n - 1) {
         faces.push(vec![i as u32, (i + 1) as u32, (n + i + 1) as u32, (n + i) as u32]);
-        mats.push(p.points[i].mat);
+        mats.push(q.mat);
     }
     faces.push(vec![(n - 1) as u32, 0, n as u32, (2 * n - 1) as u32]);
     mats.push(2);
@@ -958,6 +960,28 @@ fn clamp_parts(gap: f32) -> Vec<Part> {
     parts
 }
 
+/// Adds a ±0.5 LSB triangular dither to the colour channels (encoded, 0..1) before the 8-bit
+/// quantise, so a soft roll-off does not band. Deterministic per pixel and `seed`.
+fn dither(im: &mut img::Img, seed: u32) {
+    let c = im.c;
+    for (n, px) in im.data.chunks_exact_mut(c).enumerate() {
+        for (ch, v) in px.iter_mut().take(3).enumerate() {
+            let h = |k: u32| {
+                let mut x =
+                    (n as u32).wrapping_mul(0x9E37_79B9) ^ seed.wrapping_mul(0x85EB_CA6B) ^ k.wrapping_mul(0xC2B2_AE35);
+                x ^= x >> 16;
+                x = x.wrapping_mul(0x7FEB_352D);
+                x ^= x >> 15;
+                x = x.wrapping_mul(0x846C_A68B);
+                x ^= x >> 16;
+                x as f32 / u32::MAX as f32
+            };
+            let t = h(2 * ch as u32) + h(2 * ch as u32 + 1) - 1.0;
+            *v = (*v + t * 0.5 / 255.0).clamp(0.0, 1.0);
+        }
+    }
+}
+
 /// Copies the rest key and the swing keys of `out` into the repo as `<file>_k<i>.png`, with a
 /// ledger row each.
 fn keep(
@@ -976,10 +1000,16 @@ fn keep(
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::box_down(&img::load(path)?.to_channels(4), MASTER_SCALE.round().max(1.0) as usize);
         // Static parts roll their baked highlights off from 0.1 to under 0.195 (Lead · Design,
-        // 2026-12-15); the hands turn every frame and roll off from 0.45 to under 0.8.
+        // 2026-12-15); the hands turn every frame and roll off from 0.45 to under 0.8. The plate's
+        // polished rail crest keeps its gradation with a knee of 0.2 under the 0.35 soft cap, dithered
+        // before the 8-bit quantise (Asset check, 2026-12-16: a 0.1 knee made a 6 px plateau at 0.19).
         let cap = if live {
             img::cap_highlights(&mut im, 0.45, 0.8);
             "live, highlights rolled off under 0.8"
+        } else if file.starts_with("plate_") {
+            img::cap_highlights(&mut im, 0.2, 0.34);
+            dither(&mut im, i as u32);
+            "highlights rolled off from 0.2 to under 0.34, dithered"
         } else {
             img::cap_highlights(&mut im, 0.1, 0.195);
             "highlights rolled off under 0.2"
@@ -1101,16 +1131,16 @@ mod tests {
 
     #[test]
     fn the_hand_tapers_to_a_point_at_its_tip() {
-        let h = lance(380.0, 842.0, 4.5, 10.0, 1.6);
+        let h = lance(380.0, 842.0, 5.0, 11.0, 1.6);
         check_mesh(&h);
         let tip = h.verts.iter().map(|v| -v[1]).fold(f32::MIN, f32::max);
         assert!((tip - 842.0).abs() < 1e-3);
         let wide = h.verts.iter().map(|v| v[0].abs()).fold(f32::MIN, f32::max);
-        assert!((wide - 10.0).abs() < 1e-4);
+        assert!((wide - 11.0).abs() < 1e-4);
         let l = lume_insert(842.0, 1.6);
         check_mesh(&l);
-        // The lume sits on the blade, inside the lance's outline.
-        assert!(l.verts.iter().all(|v| v[0].abs() <= 7.6 && -v[1] < 842.0));
+        // The lume sits on the blade with a rose-gold border of at least 3.5 px at its widest.
+        assert!(l.verts.iter().all(|v| v[0].abs() <= 11.0 - 3.5 && -v[1] < 842.0));
     }
 
     #[test]
