@@ -36,7 +36,7 @@
 //! The user's palette still sets the print ink and the reverse warning.
 //!
 //! The VFD layers: phosphor (unlit elements are opaque 7 % ghosts of their own phosphor, grained
-//! by the ComfyUI plate), the control-grid mesh and the filaments multiplied over the windows'
+//! by the computed powder plate), the control-grid mesh and the filaments multiplied over the windows'
 //! phosphor zones (so they modulate lit phosphor only), the 2 px scanlines, then the lens as
 //! optical glass (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`): cast PMMA with a neutral
 //! smoke, its rims bending the windows' edges, its face mirroring one soft studio band.
@@ -234,8 +234,10 @@ const CUE_HOT: u32 = 0xFFD8C8;
 const CUE_DIM: u32 = 0xC83020;
 /// The tip's on phase: unfiltered phosphor white.
 const TIP: u32 = 0xE8FFF4;
-/// The ComfyUI phosphor plate's tile (local px).
-const PLATE_TILE: f32 = 80.0;
+/// The phosphor plate's tile (local px): its 1024 px repeat over 512 local px, so the grains
+/// (0.7-1.9 plate px in radius) land at 1-2 device px at 4K and show at 1:1 (finding F21), and
+/// the repeat is too long to read.
+const PLATE_TILE: f32 = 512.0;
 /// Gain on lit phosphor under the grain plate.
 const PLATE_GAIN: f32 = 1.1;
 /// Hex-mesh tile size (local px).
@@ -981,7 +983,7 @@ fn at_luminance(c: Color, y: f32) -> Color {
     }
 }
 
-/// The phosphor paint for colour `c`: the ComfyUI grain plate tinted by `c` when present, else
+/// The phosphor paint for colour `c`: the computed grain plate tinted by `c` when present, else
 /// the flat colour.
 fn phosphor_paint(plate: Option<ImageId>, c: Color) -> Paint {
     match plate {

@@ -2,12 +2,14 @@
 //! `assets/clusters/retro_cyber/ASSETS.md`), for the Toyota Supra A70 Panoramic Digital Meter,
 //! rebuilt for the rework of issue #102 on the hero library (`tools/asset-forge/src/hero/`):
 //!
-//! - **Phosphor grain (ComfyUI, SDXL + 4x-UltraSharp):** [`texture::restyle_texture`] of a
-//!   computed, tileable powder layout ([`powder_source`]): SDXL restyles it as a fine powdery
-//!   granular coating (the prompt names the material, never the display, so SDXL draws no
-//!   object) and the hero seam pass keeps it seamless; then it is high-passed and mapped to a [`PLATE_RANGE`] display-level modulation.
-//!   The cluster tiles it through every lit bar and segment, so the phosphor glows unevenly
-//!   between the mesh cells. The 4096 px tile is kept as the master.
+//! - **Phosphor grain (computed, CPU, exact):** a tileable powder ([`powder_source`]) of
+//!   [`GRAINS`] soft grains of random size and brightness, computed at [`TEXTURE_SIZE`] px and
+//!   kept as the 16-bit master, then box-filtered, high-passed and mapped to a [`PLATE_RANGE`]
+//!   display-level modulation. The cluster tiles it through every lit bar and segment, so the
+//!   phosphor glows unevenly between the mesh cells. A VFD phosphor is a fine powder, which the
+//!   computed layout is; SDXL only added noise: a free txt2img drew shards and a seam cross, and a
+//!   restyle of this powder at denoise 0.38 with 4x-UltraSharp drew hatching inside the grains
+//!   and a band of other texture along two edges, a lattice when tiled (both 2026-12-16).
 //! - **Surround (Blender, Cycles, hero rig):** the A70's stepped moulding round the lens, one
 //!   scene per view: a rounded anodised-graphite moulding ([`Part::extrude`], [`mat::anodised`])
 //!   with a polished gunmetal lip on its inner edge ([`mat::polished`]), the stepped shoulder
@@ -18,7 +20,7 @@
 //!   the alpha, so the cluster draws the ring only.
 //!
 //! `cargo run --release -p asset-forge -- --masters retro_cyber build --set retro_cyber`, on the
-//! PC's card (rule 15) under `gpu-lock run --lane local`. The texture and the Blender scenes are
+//! PC's card (rule 15) under `gpu-lock run --lane local`. The Blender scenes are
 //! cached by their fingerprints, so a rebuild with nothing changed uses no GPU. The files are
 //! written straight to the cluster's folder with its own ledger; the shared `assets/ASSETS.md` is
 //! not touched.
@@ -29,7 +31,6 @@ use crate::hero::geom::Outline;
 use crate::hero::mat::{self, metal};
 use crate::hero::part::Part;
 use crate::hero::rig::Rig;
-use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use std::fmt::Write as _;
@@ -104,26 +105,14 @@ const HUMP_OVERLAP: f32 = 80.0;
 /// Points on each outline.
 const OUTLINE_POINTS: usize = 1440;
 
-/// The phosphor grain: a material, never an object (SDXL draws whatever the prompt names). A
-/// free txt2img drew shards and a seam cross (first build, 2026-12-16), so SDXL restyles a
-/// computed powder layout ([`powder_source`]) at [`RESTYLE_DENOISE`] instead.
-const PHOSPHOR: Recipe = Recipe {
-    name: "retro_cyber_phosphor",
-    prompt: "extreme macro photograph of a fine powdery granular mineral coating, tiny packed \
-             crystalline grains of uneven brightness, soft mottled sparkle, flat even diffuse light, \
-             monochrome grey, flat top-down, seamless tileable texture, material scan",
-    negative: "bubbles, foam, domes, spheres, cells, circles, droplets, pebbles, stones, \
-               objects, colour",
-    seed: 61_906,
-};
-/// How far SDXL may move off the computed layout.
-const RESTYLE_DENOISE: f32 = 0.38;
-/// Grains in the computed layout, and their radius range in source px (1024 px tile).
+/// The powder's seed (splitmix64).
+const PHOSPHOR_SEED: u64 = 61_906;
+/// Grains per 1024 px of plate, and their radius range in plate px.
 const GRAINS: usize = 150_000;
 const GRAIN_R: (f32, f32) = (0.7, 1.9);
-/// Master tile size (the 4x upscale).
+/// Master tile size: 4 master px per plate px.
 const TEXTURE_SIZE: usize = 4096;
-/// Shipped plate size (tiled at 80 local px in the cluster, so grains are 1–3 px).
+/// Shipped plate size (tiled at 512 local px in the cluster, so grains are 1–2 px at 4K).
 const PLATE_SIZE: usize = 1024;
 /// Display-level range of the modulation (darkest grain .. brightest): wide enough that the
 /// grain shows between the mesh cells at 1:1 (finding F21).
@@ -293,9 +282,10 @@ fn modulation(tile: &Img, n: usize, range: (f32, f32)) -> Img {
     })
 }
 
-/// A computed, tileable powder layout of `n` px: [`GRAINS`] soft round grains of random size
-/// and brightness on a dim ground, wrapped at the edges, from a fixed seed (splitmix64).
-fn powder_source(n: usize, seed: u64) -> Img {
+/// A computed, tileable powder of `n` px at `k` px per plate px: [`GRAINS`] soft round grains
+/// per 1024 plate px squared, of random size ([`GRAIN_R`] times `k`) and brightness, on a dim
+/// ground, wrapped at the edges, from a fixed seed (splitmix64).
+fn powder_source(n: usize, k: f32, seed: u64) -> Img {
     let mut state = seed;
     let mut next = move || {
         state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -306,9 +296,12 @@ fn powder_source(n: usize, seed: u64) -> Img {
     };
     let mut acc = vec![0.28_f32; n * n];
     let nf = n as f32;
-    for _ in 0..GRAINS {
+    let k = k.max(1e-3);
+    let side = nf / (1024.0 * k);
+    let grains = (GRAINS as f32 * side * side).round() as usize;
+    for _ in 0..grains {
         let (cx, cy) = (next() * nf, next() * nf);
-        let r = GRAIN_R.0 + (GRAIN_R.1 - GRAIN_R.0) * next() * next();
+        let r = k * (GRAIN_R.0 + (GRAIN_R.1 - GRAIN_R.0) * next() * next());
         let b = 0.25 + 0.75 * next();
         let reach = (r * 2.0).ceil() as isize;
         for dy in -reach..=reach {
@@ -343,7 +336,7 @@ fn copy_master(masters: &Path, sub: &str, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Builds the ComfyUI grain first, then the Blender surround of each view, and writes the
+/// Builds the computed grain first, then the Blender surround of each view, and writes the
 /// cluster's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
@@ -352,28 +345,24 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    // 1. ComfyUI: the phosphor grain.
-    let tex = texture::restyle_texture(
-        &ctx.paths,
-        &powder_source(1024, PHOSPHOR.seed),
-        &PHOSPHOR,
-        RESTYLE_DENOISE,
-        TEXTURE_SIZE,
-        &scratch.join("textures"),
-    )?;
-    let tile = img::load(&tex)?.to_channels(3);
-    let plate = modulation(&tile, PLATE_SIZE, PLATE_RANGE);
+    // 1. Computed: the phosphor grain (CPU, exact; no GPU).
+    let k = TEXTURE_SIZE as f32 / PLATE_SIZE as f32;
+    println!("  computed retro_cyber_phosphor ({TEXTURE_SIZE} px master)");
+    let master = powder_source(TEXTURE_SIZE, k, PHOSPHOR_SEED);
+    let tex = scratch.join("retro_cyber_phosphor_master.png");
+    img::save_png(&master, &tex, true, true)?;
+    let plate = modulation(&master, PLATE_SIZE, PLATE_RANGE);
     let rel = format!("{DIR}/phosphor_grain.png");
     let bytes = img::save_png(&plate, &ctx.abs(&rel), false, true)?;
     rows.push(format!(
-        "| `phosphor_grain.png` | grey modulation, tileable | {s}x{s} | {kb} KB | comfyui:hero::texture::restyle_texture over retro_cyber::powder_source ({grains} grains, r {gr0}–{gr1} px, seed {seed}) at denoise {RESTYLE_DENOISE} (SDXL base 1.0 + 4x-UltraSharp, half-offset seam repaint) seed={seed} prompt=\"{prompt}\" → grey, high-pass, {r0}–{r1} display level, tile seam score {score:.3} | CreativeML Open RAIL++-M output (SDXL); 4x-UltraSharp (CC BY-NC-SA 4.0, non-commercial, TJX 2026-12-09); MIT (asset-forge) | tinted fill of every lit bar and segment. Master `comfyui/{master}` |",
+        "| `phosphor_grain.png` | grey modulation, tileable | {s}x{s} | {kb} KB | computed:retro_cyber::powder_source ({grains} grains per 1024 px, r {gr0}–{gr1} plate px, seed {seed}) at {master_px} px, box-filtered to {s} px → grey, high-pass, {r0}–{r1} display level, tile seam score {score:.3} | MIT (asset-forge) | tinted fill of every lit bar and segment. Master `computed/{master}` |",
         s = PLATE_SIZE,
         kb = bytes / 1024,
-        seed = PHOSPHOR.seed,
+        seed = PHOSPHOR_SEED,
         grains = GRAINS,
         gr0 = GRAIN_R.0,
         gr1 = GRAIN_R.1,
-        prompt = PHOSPHOR.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
+        master_px = TEXTURE_SIZE,
         r0 = PLATE_RANGE.0,
         r1 = PLATE_RANGE.1,
         score = img::tile_seam_score(&plate),
@@ -381,10 +370,10 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     ));
     masters.push((
         tex.clone(),
-        format!("phosphor grain (ComfyUI, seamless {TEXTURE_SIZE} px)"),
+        format!("phosphor grain (computed, seamless, 16-bit, {TEXTURE_SIZE} px)"),
     ));
     if let Some(m) = &ctx.paths.masters {
-        copy_master(m, "comfyui", &tex)?;
+        copy_master(m, "computed", &tex)?;
     }
 
     // 2. Blender: the surround of each view, one plate per key azimuth.
@@ -517,8 +506,8 @@ mod tests {
 
     #[test]
     fn the_powder_source_is_fixed_by_its_seed_tiles_and_has_fine_grains() {
-        let a = powder_source(128, 7);
-        let b = powder_source(128, 7);
+        let a = powder_source(128, 1.0, 7);
+        let b = powder_source(128, 1.0, 7);
         assert_eq!(a.data, b.data);
         assert!(img::tile_seam_score(&a) < 2.0);
         let (lo, hi) = a
@@ -526,6 +515,11 @@ mod tests {
             .iter()
             .fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(*v), h.max(*v)));
         assert!(lo >= 0.27 && hi <= 1.0 && hi - lo > 0.4);
+        // At 2 px per plate px the same density and grain size, scaled.
+        let c = powder_source(256, 2.0, 7);
+        let mean = |i: &Img| i.data.iter().sum::<f32>() / i.data.len() as f32;
+        assert!((mean(&a) - mean(&c)).abs() < 0.03, "{} vs {}", mean(&a), mean(&c));
+        assert!(img::tile_seam_score(&c) < 2.0);
     }
 
     #[test]
