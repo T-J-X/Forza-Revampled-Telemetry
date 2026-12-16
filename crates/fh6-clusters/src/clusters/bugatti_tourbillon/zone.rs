@@ -1,18 +1,17 @@
-//! The red zone (board v2.9, `D:\FH6\dashes\bugatti_tourbillon\boards\v2.9\`): the dash's rev
-//! limiter is the real dial's own red zone on the rev ring's edge, from the car's live shift rpm to
-//! its limiter rpm (rev-limiter spec RL15). The real car has no shift lights; the earlier ruby row
-//! read to a cold reviewer as "a separate stack of beads", and TJX asked for the real look (TJX,
-//! 2026-12-16: "if you pause everything until this is finished ... then you will render and do
-//! it"). One instrument, four pictures (RL4), each a different still (RL12):
+//! The red line (board v2.9c): the dash's rev limiter is the real dial's own red zone, on the rev
+//! ring's polished inner bezel, from the car's live shift rpm to the end of its scale (rev-limiter
+//! spec RL15), over the ring that heats up with the revs (`draw.rs`). One instrument, four
+//! pictures (RL4), each a different still (RL12):
 //! - **rest:** the printed red line;
 //! - **build-up:** the same line brighter at the tokens' stages 1 to 3 of the shift rpm (0.75,
 //!   0.85 and 0.93), each step released the tokens' hysteresis (`revStages.hysteresisRpm`, 120)
 //!   under its threshold;
-//! - **shift:** the zone fully lit and steady, its light spilling onto the ring, and the gear in
+//! - **shift:** the zone fully lit and steady, its light spilling onto the ring, the rubies lit, and the gear in
 //!   the window takes its red (the shared [`ShiftLights::update_split`] latch, released the same
 //!   hysteresis under the shift rpm, RL10, RL20);
-//! - **limiter:** the zone holds lit and only its last [`TIP_PX`] strobe white-hot on the shared
-//!   limiter strobe (only [`Signals::on_limiter`] keys it, RL5, RL7, RL13), dark on the off phase.
+//! - **limiter:** the zone holds lit, the heated ring holds one steady red, and only the last
+//!   [`TIP_PX`] before the limiter flash white on the shared limiter strobe (only
+//!   [`Signals::on_limiter`] keys it, RL5, RL7, RL13), dark steel on the off phase.
 //!
 //! No allocation, no GPU: the cluster asks [`RedZone::level`], [`RedZone::tip`] and
 //! [`RedZone::gear_red`] per frame.
@@ -26,11 +25,12 @@ pub const LEVEL_REST: f32 = 0.3;
 /// The zone's level at the build-up's three steps (the tokens' stages 1, 2 and 3).
 pub const LEVEL_STEPS: [f32; 3] = [0.45, 0.62, 0.8];
 
-/// The flashing tip's arc length, in px at 4K: with its 7 px width and its glow it stays inside
+/// The flashing tip's arc length, in px at 4K: with its 7.4 px bed it stays inside
 /// [`STROBE_MAX_PX`].
 pub const TIP_PX: f32 = 28.0;
 /// The longest side of the box the flashing tip fills, in px at 4K (WCAG 2.3.1's small area:
 /// Lead · Design, board v2.8 R0, at most 42 px; 2 px of margin).
+#[cfg(test)]
 pub const STROBE_MAX_PX: f32 = 40.0;
 
 /// What the zone's last [`TIP_PX`] show this frame.
@@ -344,14 +344,12 @@ mod tests {
 
     #[test]
     fn only_the_tip_flashes_within_the_small_area() {
-        // The zone's ring, 0.695 x 210 px: the tip's chord, with its 7 px width and its glow
-        // (sigma 2, about 2 sigma each side), stays inside the small area.
-        let ring = 0.695 * 210.0;
-        let half = (tip_deg(ring) * 0.5).to_radians();
+        // The tip's chord on the line's ring and its 0.6 degree margins at each end, and the
+        // 7.4 px bed, stay inside the small area.
+        let ring = super::super::ZONE_RING;
+        let half = (tip_deg(ring) * 0.5 + 0.6).to_radians();
         let chord = 2.0 * ring * half.sin();
-        assert!((chord - TIP_PX).abs() < 0.5, "{chord}");
-        assert!(chord + 2.0 * 2.0 * 2.0 <= STROBE_MAX_PX, "{chord} px");
-        assert!(7.0 + 2.0 * 2.0 * 2.0 < STROBE_MAX_PX);
+        assert!(chord + 7.4 <= STROBE_MAX_PX, "{chord} px");
         assert_eq!(tip_deg(0.0), 0.0);
         assert_eq!(tip_deg(f32::NAN), 0.0);
     }

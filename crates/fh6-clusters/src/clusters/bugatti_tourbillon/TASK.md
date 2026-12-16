@@ -86,3 +86,11 @@ One chat per dash from research onwards. When any review is not happy (a no at t
 - 16:17, "if anythinng is every embossed or woven make sure to do that or imprinted instead of the crafted by TJX etx as white text": 1/250, CRAFTED and BY TJX are cut into the plate and 99 – ∞ stands on the power ring in polished metal, all modelled in Blender (`Lettering`), not printed.
 - 16:21, "lowkey digital did look good with oled black backgrounds": the digital skin's screens are pure black, `#000000`, behind every figure.
 - 16:30, "the exploded could be much better and in depth, explaining animation , the process and credit me in blender or comfy ui making this", then "dont forget the penpot drawings and the remakes always credit me or talk in first person like i": a making-of film outside the repo (`D:\FH6\dashes\bugatti_tourbillon\film\`): the layers one by one, the Penpot drawing, the remakes, Blender, ComfyUI, the seven skins; first person, credited to TJX only.
+
+## TJX 2026-12-16 17:02 to 17:10 UTC: skins in the OSD
+
+- "eta on films and also to change skin of this and analog to digital let the OSD do this": the OSD gets a Skin row for this dash (Aluminium by default, the other metals and colourways, Digital), live on the D-pad. Not built yet: needs a config field per dash, the skins' plates as runtime assets, and the OSD row (orch-osd).
+- "show how you can change skin also via the OSD in the video its like a showcase": a chapter in the making-of film.
+- "i have 99% usage i just want this priority and the dashes etc nothing else".
+
+State: the code port of board v2.9c is written (draw.rs, train.rs, zone.rs, art.rs, mod.rs) and compiles. Next: compare its render with boards\v2.9c\round20, then dash_gates, clippy, stage 4, blind read, bench, goldens, HANDOVER.

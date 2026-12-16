@@ -1,25 +1,23 @@
-//! Drawing, back to front: the plate, the centre dial's printed scales, the red zone, the gear
-//! train, the logo zone and the window, the two satellites, then the centre hands and their hub
-//! cap. Nothing here allocates: every string is a constant and every point is computed on the
-//! stack. The printed parts are the real dial's white numerals over black (board v2.9; TJX,
-//! 2026-12-16, lifted the 0.20 static cap for this dash), up to [`PRINT_CAP`]; the hands, the
-//! window's digits and the red zone are live.
+//! Drawing, back to front, as board v2.9c: the plate, the movement's wheels and their brackets, the
+//! centre dial's printed scales, the heat-coloured rev ring with its red line and its rubies, the
+//! window, the two satellites, then the centre hands and their hub cap. Nothing here allocates:
+//! every string is a constant and every point is computed on the stack. The printed parts are the
+//! real dial's white numerals over black (TJX, 2026-12-16, lifted the 0.20 static cap for this
+//! dash), up to [`PRINT_CAP`]; the hands, the window's digits, the ring and the rubies are live.
 use super::art::{self, Sprite, KEYS};
 use super::train;
-use super::zone::{self, Tip};
+use super::zone::{self, Phase, Tip};
 use super::{
-    at, BugattiTourbillon, C, CENTRE_WHEEL_R, JEWEL9_R, L, LOGO_C, LOGO_SIZE, LR, PINION_OFFSET, POWER_START_DEG,
-    POWER_SWEEP_DEG, R, RACK_X, RT, RTR, SPEED_START_DEG, SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG,
-    TORQUE_SWEEP_DEG, WHEEL_AT_DEG, WHEEL_ORBIT, WHEEL_PHASE, ZONE_RING,
+    at, BugattiTourbillon, C, L, LR, POWER_START_DEG, POWER_SWEEP_DEG, R, RT, RTR, RUBIES, RUBY_TOP, SPEED_START_DEG,
+    SPEED_SWEEP_DEG, SUBS, SUB_R, TORQUE_START_DEG, TORQUE_SWEEP_DEG, TYRE_HALF_SWEEP_DEG, WHEELS, ZONE_RING,
 };
 use crate::common::label::{logo_zone, LogoVariant};
-use core::f32::consts::{PI, TAU};
+use core::f32::consts::TAU;
 use fh6_core::PowerUnit;
 use fh6_kit::math::finite_or;
-use fh6_kit::shape::TickRing;
 use fh6_kit::{
-    vec2, Align, Cap, Color, Gear, Glow, LogoZone, Painter, Palette, Rect, Shape, SpeedUnit, Stroke, TextStyle, VAlign,
-    Vec2,
+    vec2, Align, BlendMode, Cap, Color, FontId, Gear, Glow, Gradient, LogoZone, Painter, Palette, Rect, Shadow, Shape,
+    SpeedUnit, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// The hood view draws the cockpit table at this scale (560 px tall → 392, inside the hood's
@@ -41,37 +39,81 @@ const SPEED_NUMS_MPH: [&str; 13] = [
 ];
 /// Leading zeros of the window's speed ("000" at rest, as the real car shows it).
 const LEADING_ZEROS: [&str; 3] = ["", "0", "00"];
-const POWER_NUMS_1K: [&str; 5] = ["200", "400", "600", "800", "1000"];
-const POWER_NUMS_2K: [&str; 5] = ["400", "800", "1200", "1600", "2000"];
+const POWER_NUMS_1K: [&str; 6] = ["0", "200", "400", "600", "800", "1000"];
+const POWER_NUMS_2K: [&str; 6] = ["0", "400", "800", "1200", "1600", "2000"];
+const TORQUE_NUMS: [&str; 6] = ["0", "2", "4", "6", "8", "10"];
 const BOOST_NUMS: [&str; 5] = ["0", "0.5", "1.0", "1.5", "2.0"];
 const FUEL_NUMS: [&str; 5] = ["0", "1/4", "1/2", "3/4", "1"];
 
-/// Board v2.9 (TJX, 2026-12-16: "do you think realistic ?", then "if you pause everything until
-/// this is finished ... then you will render and do it"): the real dial's white ceramic-filled
-/// numerals and bright polished steel win over the 0.20 static cap on this dash; OLED care is the
-/// app's pixel orbit and idle dim. A printed part never goes above this relative luminance (Lead ·
-/// Design, board v2.9 R0 fix 2: the numerals a constant at or under 0.75).
+/// The real dial's white ceramic-filled numerals win over the 0.20 static cap on this dash (TJX,
+/// 2026-12-16); OLED care is the app's pixel orbit and idle dim. A printed part never goes above
+/// this relative luminance (Lead · Design, board v2.9 R0 fix 2: a constant at or under 0.75).
 const PRINT_CAP: f32 = 0.75;
-/// Target luminances of the printed parts (board v2.9a: numerals and major ticks #E1E2E3, minor
-/// ticks #B3B4B6, the rev print #D8DADC, labels #C4C6C9, the polished hubs).
+/// Target luminances of the printed parts (board v2.9c: numerals and major ticks #E1E2E3, minor
+/// ticks #B3B4B6, labels #C4C6C9) and of the logo row (at most 0.67 on the board).
 const Y_PRINT: f32 = 0.74;
 const Y_MINOR: f32 = 0.45;
-const Y_REV: f32 = 0.68;
 const Y_LABEL: f32 = 0.55;
-/// Engraved into the bright aluminium: dark (board v2.9: #3A4047).
-const Y_ENGRAVE: f32 = 0.05;
-const Y_HUB: f32 = 0.5;
-/// Printed red (the red numerals, ticks and stops): the real dial's full red.
-const Y_RED: f32 = 0.22;
-/// The red zone: its width, its full light and the glow that spills onto the ring at the shift.
-const ZONE_W: f32 = 6.0;
-const ZONE_GLOW: (f32, f32) = (6.0, 0.45);
-/// The tip's white-hot core (no red: the zone holds steady red under it) and its glow, kept inside
-/// the small area with its glow (RL13; Lead · Design, board v2.9 R0 fix 1).
-const TIP_W: f32 = 7.0;
-const TIP_GLOW: (f32, f32) = (2.0, 0.5);
-/// The hands' dark outline (Lead · Design, board v2.9 R0 fix 3: they must not merge with the
-/// bridge's bright bevels): four copies of the sprite in black, this far out.
+const Y_LOGO: f32 = 0.66;
+/// The board's print colours: the red of a warning mark, the brighter red of a red figure.
+const RED: u32 = 0xE0262C;
+const RED_FIGURE: u32 = 0xFF3A30;
+
+/// Cap height of the two faces as a share of the em (the board sets sizes in em).
+const BARLOW_CAP: f32 = 0.70;
+const SAIRA_CAP: f32 = 0.688;
+
+/// A raised figure's cast shadow and its lower edge (offset, colour, alpha), as the real applied
+/// numerals (reference 01).
+const LIFT: [(Vec2, u32, f32); 2] = [
+    (Vec2 { x: 1.6, y: 2.6 }, 0x00_0000, 0.7),
+    (Vec2 { x: 0.8, y: 1.1 }, 0x6E_7278, 1.0),
+];
+
+/// The heat ring: its band on the raised rev ring (shares of R).
+const HEAT_R: (f32, f32) = (0.474, 0.572);
+/// Its gradient starts this far (degrees) before zero rpm, so the wrapped end never shows there.
+const HEAT_LEAD_DEG: f32 = 3.0;
+/// One heat stop: its place from zero rpm to the shift point, the colour that multiplies the ring's
+/// steel (so the brushing stays) and the light screened on top, both linear.
+type HeatStop = (f32, [f32; 3], [f32; 3]);
+/// Tempered steel from straw over bronze and purple to blue: board v2.9c's colours, solved for the
+/// plate's own steel (0.076 linear).
+const HEAT: [HeatStop; 7] = [
+    (0.00, [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]),
+    (0.20, [1.0, 0.727, 0.247], [0.083, 0.049, 0.017]),
+    (0.42, [1.0, 0.563, 0.145], [0.197, 0.038, 0.010]),
+    (0.60, [1.0, 0.404, 1.0], [0.136, 0.026, 0.138]),
+    (0.74, [0.647, 0.531, 1.0], [0.042, 0.035, 0.397]),
+    (0.88, [0.178, 0.828, 1.0], [0.011, 0.057, 0.561]),
+    (1.00, [0.133, 1.0, 1.0], [0.008, 0.076, 0.522]),
+];
+/// On the limiter the whole ring holds one steady red.
+const HEAT_LIMITER: [HeatStop; 3] = [
+    (0.00, [1.0, 0.241, 0.248], [0.383, 0.016, 0.017]),
+    (0.60, [1.0, 0.124, 0.098], [0.693, 0.008, 0.007]),
+    (1.00, [1.0, 0.125, 0.049], [0.784, 0.008, 0.003]),
+];
+
+/// The red line on the rev ring's polished inner bezel: its width, its dark bed and its print.
+const LINE_W: f32 = 4.2;
+const LINE_BED_W: f32 = 6.4;
+const LINE_PRINT: u32 = 0xA8_1016;
+/// The halo of its lit part (sigma, intensity).
+const LINE_GLOW: (f32, f32) = (4.0, 0.5);
+/// The flashing tip: its white core, and the dark steel it shows between flashes (no red changes).
+const TIP_W: f32 = 6.0;
+const TIP_BED_W: f32 = 7.4;
+const TIP_STEEL: u32 = 0x10_1114;
+
+/// A ruby lights over this share of the shift rpm above its threshold.
+const RUBY_RAMP: f32 = 0.02;
+const RUBY_PX: f32 = 7.8;
+const RUBY_TOP_PX: f32 = 6.6;
+const RUBY_RIGHT_PX: f32 = 5.4;
+
+/// The hands' dark outline (Lead · Design, board v2.9 R0 fix 3): four copies of the sprite in
+/// black, this far out; then their soft shadow, two more copies (offset, alpha).
 const HAND_OUTLINE_PX: f32 = 2.0;
 const HAND_OUTLINE: [Vec2; 4] = [
     Vec2 {
@@ -91,66 +133,75 @@ const HAND_OUTLINE: [Vec2; 4] = [
         y: -HAND_OUTLINE_PX,
     },
 ];
-/// The tip's dark off phase, as a share of the red.
-const TIP_DARK: f32 = 0.06;
-/// The gear's red from the shift (RL20), a share of the way from the zone's red to the ink, so it
-/// keeps its read on black.
+const CAST: [(Vec2, f32); 2] = [(Vec2 { x: 2.0, y: 3.5 }, 0.45), (Vec2 { x: 3.2, y: 5.4 }, 0.3)];
+
+/// The gear's red from the shift (RL20), a share of the way from the palette's red to the ink, so
+/// it keeps its read on black.
 const GEAR_RED_LIFT: f32 = 0.25;
 /// A full tank never drains in free roam: the fuel hand dims to this level (OOP10).
 const FUEL_FULL_LEVEL: f32 = 0.2;
-/// The steel of the procedural train (the fallback when its sprites are missing).
-const LEVEL_STEEL: f32 = 0.45;
-/// The movement's sprites (the wheels, pinion and rack) are drawn at this share of the ink: their
-/// p95 (0.75 to 0.91 across the keys) lands at about the board's bright steel (#AEB4BB, 0.45).
-/// The hands stay white: they carry the data.
-const LEVEL_TRAIN: f32 = 0.55;
-/// The polished hub cap over the hands, at full strength (board v2.9).
-const LEVEL_HUB_CAP: f32 = 1.0;
-/// The blue CHARGE arc on the right dial (board v2.9, reference 02): its band (degrees, at its
-/// radius as a share of the dial's), and its colours.
-const CHARGE_DEG: (f32, f32) = (-158.0, -124.0);
-const CHARGE_R: f32 = 0.53;
-const CHARGE_BLUE: u32 = 0x2E8CFF;
-const CHARGE_LABEL: u32 = 0x4FA2FF;
-/// The right dial's wheels under its rubies turn at this many times the power hand's angle.
-const RIGHT_WHEEL_RATIO: f32 = 2.0;
-/// The rear tyre's baton is this share of the front's (two white batons, the rear the shorter).
-const REAR_BATON: f32 = 0.78;
+/// The brackets over the wheels (Tools · Asset check, round 20: their median stays under 0.30).
+const LEVEL_BRACKETS: f32 = 0.90;
+/// The steel of the procedural wheels (the fallback when a sprite is missing).
+const LEVEL_STEEL: f32 = 0.3;
+
+/// The brake-charge scale on the right dial's steel ring (reference 02): three blue marks and the
+/// word (Lead · Design, R0 v2.9c: at label size and at least 2.5:1 on the steel).
+const CHARGE_DEG: [f32; 3] = [212.0, 197.0, 182.0];
+const CHARGE_BLUE: u32 = 0x2E_8CFF;
+const CHARGE_LABEL: u32 = 0x8F_D0FF;
+
 /// A two-digit gear ("10") at this share of the gear cap.
 const TWO_DIGIT_GEAR: f32 = 0.76;
-/// The window's readout as the real car sets it (measured on the straight-on reference 02, scaled
-/// by the speed numerals' radius; TJX, 2026-12-16: "dont drift from the real one needs 1:1"): the
-/// speed centred in three cells with its leading zeros dimmed, the gear letter small at the left
-/// (0.4 of the speed's cap), the unit small under the speed.
-const GEAR_CAP: f32 = 15.0;
-const GEAR_AT: Vec2 = Vec2 { x: -76.0, y: 62.0 };
-const SPEED_CAP: f32 = 37.0;
-const SPEED_AT: Vec2 = Vec2 { x: 2.0, y: 70.5 };
-const UNIT_CAP: f32 = 9.5;
-const UNIT_TOP: f32 = 91.5;
-/// The dimmed leading zeros, as a share of the speed's ink (board v2.8).
-const LEVEL_LEADING_ZERO: f32 = 0.6;
-/// The speed hand's length as a share of R (board v2.8, reference 02: to the speed scale).
-const SPEED_HAND: f32 = 0.84;
-/// The right dial's legends (board v2.8): PUISSANCE the larger, COUPLE under it.
-const PUISSANCE_CAP: f32 = 12.0;
-const COUPLE_CAP: f32 = 7.6;
-/// The 1 / 250 plate at the top of the left dial: its cap, and the widest the driver's name may
-/// set there before it is set smaller (board v2.8a), down to the smallest cap.
-const PLAQUE_CAP: f32 = 7.7;
-const PLAQUE_W: f32 = 90.0;
-const PLAQUE_MIN_CAP: f32 = 5.0;
-/// A logo wider than this (width over height) is a wordmark: it cannot read in the 28 px wide zone
-/// beside the ruby, so it is engraved on the 1 / 250 plate, at most [`PLAQUE_W`] by this high.
-const WORDMARK_ASPECT: f32 = 1.75;
-const WORDMARK_H: f32 = 12.0;
-/// With both a wordmark and the driver's name on the plate, the two lines sit this far above and
-/// below its centre, and the name takes this cap.
-const PLAQUE_LINE: f32 = 6.5;
-const PLAQUE_NAME_CAP: f32 = 6.5;
-/// The unit printed on the dial between 0 and the first numeral (radius as a share of R, cap).
-const DIAL_UNIT_R: f32 = 0.905;
-const DIAL_UNIT_CAP: f32 = 8.0;
+/// The window's readout as the real car sets it (reference 02): the speed centred in three cells
+/// with its leading zeros dimmed, the gear small at the left, the unit at the right, and the car's
+/// logo on the row under the speed (board v2.9c).
+const GEAR_CAP: f32 = 27.0 * SAIRA_CAP;
+const GEAR_AT: Vec2 = Vec2 { x: -76.0, y: 60.7 };
+const SPEED_CAP: f32 = 45.0 * SAIRA_CAP;
+const SPEED_AT: Vec2 = Vec2 { x: 0.0, y: 63.5 };
+const UNIT_CAP: f32 = 15.0 * BARLOW_CAP;
+const UNIT_AT: Vec2 = Vec2 { x: 76.0, y: 60.7 };
+/// The dimmed leading zeros, as a share of the speed's ink (board v2.9c: white at half opacity).
+const LEVEL_LEADING_ZERO: f32 = 0.22;
+/// A logo at least this much wider than high is a wordmark: it takes the row under the speed. A
+/// badge takes the window's right side, and the unit moves under the speed.
+const WORDMARK_ASPECT: f32 = 4.0;
+const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
+const ROW_SIZE: Vec2 = Vec2 { x: 102.0, y: 14.0 };
+const BADGE_AT: Vec2 = Vec2 { x: 76.0, y: 62.0 };
+const BADGE_SIZE: Vec2 = Vec2 { x: 53.0, y: 36.0 };
+const UNIT_UNDER_AT: Vec2 = Vec2 { x: 0.0, y: 90.5 };
+const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
+/// The driver's name (or a brand with no picture) on the row: its cap, its widest, its smallest cap.
+const NAME_CAP: f32 = 14.0 * SAIRA_CAP;
+const NAME_W: f32 = 94.0;
+const NAME_MIN_CAP: f32 = 5.0;
+/// Both, a wordmark and the name: two lines inside the lens (centres, and their own sizes).
+const PAIR_LOGO_AT: Vec2 = Vec2 { x: 0.0, y: 86.5 };
+const PAIR_LOGO_SIZE: Vec2 = Vec2 { x: 88.0, y: 11.0 };
+const PAIR_NAME_AT: Vec2 = Vec2 { x: 0.0, y: 97.0 };
+const PAIR_NAME_CAP: f32 = 6.5;
+const PAIR_NAME_W: f32 = 72.0;
+/// Both, a badge and the name: the badge shares the right side with the unit under it.
+const PAIR_BADGE_AT: Vec2 = Vec2 { x: 76.0, y: 54.5 };
+const PAIR_BADGE_SIZE: Vec2 = Vec2 { x: 46.0, y: 23.0 };
+const PAIR_UNIT_AT: Vec2 = Vec2 { x: 76.0, y: 73.0 };
+const PAIR_UNIT_CAP: f32 = 8.0;
+
+/// A line of text in the window: the text, its centre, its cap and its widest.
+type Line<'a> = (&'a str, Vec2, f32, f32);
+
+/// What the window shows beside the gear and the speed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Marks<'a> {
+    /// The brand's picture: its centre and box.
+    logo: Option<(Vec2, Vec2)>,
+    /// The driver's name, or a brand that has no picture.
+    text: Option<Line<'a>>,
+    /// The unit: its centre and cap.
+    unit: (Vec2, f32),
+}
 
 /// `color` scaled to luminance `y` (never above [`PRINT_CAP`]): the printed level of a static
 /// part whatever the palette's ink.
@@ -161,6 +212,12 @@ fn printed(color: Color, y: f32) -> Color {
     } else {
         color
     }
+}
+
+/// The colour `t` of the way from `a` to `b` (sRGB, 0 to 255 a channel).
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> Color {
+    let c = |i: usize| (a[i] + (b[i] - a[i]) * t) / 255.0;
+    Color::srgb(c(0), c(1), c(2), 1.0)
 }
 
 /// A tick from `r0` to `r1` round `c` at `deg` (clockwise from 12), `w` px wide.
@@ -177,31 +234,56 @@ fn tick(p: &mut Painter<'_>, c: Vec2, r0: f32, r1: f32, deg: f32, w: f32, color:
     );
 }
 
+/// An arc of radius `r` round `c` from `from` to `to` (degrees clockwise from 12), `w` px wide.
+fn band(c: Vec2, r: f32, from: f32, to: f32, w: f32) -> Shape<'static> {
+    Shape::arc(
+        c,
+        r,
+        w,
+        (from - 90.0).to_radians(),
+        (to - from).max(0.0).to_radians(),
+        Cap::Butt,
+    )
+}
+
 /// The longest engraving [`arc_text`] sets, in characters.
 const ARC_TEXT_MAX: usize = 24;
 
 /// A centred label, cap middle at `pos`.
-fn label(p: &mut Painter<'_>, pos: Vec2, text: &str, font: fh6_kit::FontId, cap: f32, color: Color, tracking: f32) {
-    let style = TextStyle::new(font, cap.max(1.0))
-        .paint(color)
-        .tracking(tracking)
-        .align(Align::Center, VAlign::CapMiddle);
-    p.text(pos, text, &style);
+fn label(p: &mut Painter<'_>, pos: Vec2, text: &str, font: FontId, cap: f32, color: Color) {
+    p.text(pos, text, &centred(font, cap, color));
 }
 
-/// `text` engraved along the arc of radius `r` round `c`, centred at `mid_deg` (clockwise from
-/// 12); `clockwise` sets the reading direction (tops out on the top arc, in on the bottom one).
-/// Each glyph is measured once, into a stack buffer (the engravings are short constants).
-fn arc_text(
-    p: &mut Painter<'_>,
-    c: Vec2,
-    r: f32,
-    mid_deg: f32,
-    clockwise: bool,
-    text: &str,
-    style: &TextStyle,
-    letter: f32,
-) {
+/// Centred text of cap height `cap`.
+fn centred(font: FontId, cap: f32, color: Color) -> TextStyle {
+    TextStyle::new(font, cap.max(1.0))
+        .paint(color)
+        .align(Align::Center, VAlign::CapMiddle)
+}
+
+/// `text` centred at `pos`, turned `turn_deg`, raised off the dial: its cast shadow and its lower
+/// edge fall the same way whatever the turn ([`LIFT`]).
+fn raised(p: &mut Painter<'_>, pos: Vec2, turn_deg: f32, text: &str, style: &TextStyle) {
+    let mut set = |pos: Vec2, style: &TextStyle| {
+        if turn_deg == 0.0 {
+            p.text(pos, text, style);
+        } else {
+            p.scoped(|p| {
+                p.rotate_about(turn_deg.to_radians(), pos);
+                p.text(pos, text, style);
+            });
+        }
+    };
+    for (offset, rgb, alpha) in LIFT {
+        set(pos + offset, &style.paint(Color::rgb_u32(rgb).with_alpha(alpha)));
+    }
+    set(pos, style);
+}
+
+/// Raised lettering along the arc of radius `r` round `c` (cap middle), centred at `mid_deg`, with
+/// its tops to the centre, as on the real ring's lower half. Each glyph is measured once, into a
+/// stack buffer (the engravings are short constants).
+fn arc_text(p: &mut Painter<'_>, c: Vec2, r: f32, mid_deg: f32, text: &str, style: &TextStyle, letter: f32) {
     let mut widths = [0.0_f32; ARC_TEXT_MAX];
     let mut total = 0.0;
     for (slot, (i, ch)) in widths.iter_mut().zip(text.char_indices()) {
@@ -210,22 +292,129 @@ fn arc_text(
             total += *slot;
         }
     }
-    let dir = if clockwise { 1.0 } else { -1.0 };
-    let span = (total / r.max(1.0)).to_degrees();
-    let mut s_deg = mid_deg - dir * span * 0.5;
+    let mut deg = mid_deg + (total * 0.5 / r.max(1.0)).to_degrees();
     for (w, (i, ch)) in widths.iter().copied().zip(text.char_indices()) {
         let Some(s) = text.get(i..i + ch.len_utf8()) else {
             continue;
         };
         let half = (w * 0.5 / r.max(1.0)).to_degrees();
-        let deg = s_deg + dir * half;
-        let pos = at(c, r, deg);
-        let turn = if clockwise { deg } else { deg + 180.0 };
+        deg -= half;
+        if ch != ' ' {
+            raised(p, at(c, r, deg), deg + 180.0, s, style);
+        }
+        deg -= half;
+    }
+}
+
+/// Where an upright figure of `size` stands on a dial so that its nearest edge is `r0` from the
+/// centre along its own ray: the same gap to its tick all the way round (board v2.9c).
+fn clear_of(c: Vec2, r0: f32, deg: f32, size: Vec2) -> Vec2 {
+    let (s, k) = deg.to_radians().sin_cos();
+    let (s, k) = (s.abs().max(1e-3), k.abs().max(1e-3));
+    at(c, r0 + (size.x * 0.5 / s).min(size.y * 0.5 / k), deg)
+}
+
+/// The turned steel of a small hub.
+fn steel(c: Vec2, r: f32) -> Gradient {
+    Gradient::linear(c - Vec2::splat(r), c + Vec2::splat(r))
+        .stop(0.0, Color::rgb_u32(0xA9_AFB6))
+        .stop(1.0, Color::rgb_u32(0x4A_4F55))
+}
+
+/// A bearing ruby as reference 02 shows it: a smooth dark stone, its pivot hole dark to the lower
+/// left, a hard glint to the upper right and a thin black shadow ring, no facets. `lit` (0 to 1)
+/// lights it from inside; `magenta` is the small one above the rev ring.
+fn ruby(p: &mut Painter<'_>, c: Vec2, r: f32, lit: f32, magenta: bool) {
+    let lit = lit.clamp(0.0, 1.0);
+    if lit > 0.02 {
+        let spill = Gradient::radial(c, r * 3.4)
+            .stop(0.0, Color::srgb(1.0, 0.165, 0.141, 0.85))
+            .stop(0.35, Color::srgb(0.878, 0.078, 0.11, 0.38))
+            .stop(1.0, Color::srgb(0.878, 0.078, 0.11, 0.0));
         p.scoped(|p| {
-            p.rotate_about(turn.to_radians(), pos);
-            p.text(pos, s, style);
+            p.set_blend(BlendMode::Screen);
+            p.set_opacity(lit * 0.9);
+            p.fill(&Shape::circle(c, r * 3.4), spill);
         });
-        s_deg += dir * 2.0 * half;
+    }
+    let (rim, mid, core) = if magenta {
+        ([70.0, 0.0, 40.0], [205.0, 8.0, 118.0], [150.0, 0.0, 80.0])
+    } else {
+        ([46.0, 0.0, 12.0], [150.0, 10.0, 38.0], [96.0, 4.0, 24.0])
+    };
+    let core = mix(core, [255.0, 120.0, 96.0], lit);
+    let stone = Gradient::radial(c - vec2(r * 0.08, 0.0), r * 1.12)
+        .stop(0.0, core)
+        .stop(0.34, core)
+        .stop(0.62, mix(mid, [255.0, 34.0, 40.0], lit))
+        .stop(0.86, mix(rim, [170.0, 0.0, 20.0], lit))
+        .stop(1.0, mix([14.0, 0.0, 4.0], [90.0, 0.0, 10.0], lit));
+    p.fill(&Shape::circle(c, r * 1.16), Color::rgb_u32(0x05_0405));
+    p.fill(&Shape::circle(c, r), stone);
+    p.fill(
+        &Shape::circle(c + vec2(-r * 0.12, r * 0.10), r * 0.27),
+        mix([8.0, 0.0, 3.0], [255.0, 200.0, 180.0], lit),
+    );
+    let glint = c + vec2(r * 0.14, -r * 0.10);
+    let along = Vec2::polar(Vec2::ZERO, r * 0.055, 38.0_f32.to_radians());
+    p.fill(
+        &Shape::Line {
+            a: glint - along,
+            b: glint + along,
+            width_a: r * 0.47,
+            width_b: r * 0.47,
+            cap: Cap::Round,
+        },
+        Color::WHITE.with_alpha(0.92),
+    );
+}
+
+/// A satellite's white baton: `len` px from its hub at `c` to its tip, `tail` px behind it, with a
+/// centre ridge, a 2 px dark edge and a shadow that always falls the same way. `level` dims it.
+fn baton(p: &mut Painter<'_>, c: Vec2, deg: f32, len: f32, tail: f32, level: f32) {
+    const W0: f32 = 5.0;
+    const W1: f32 = 3.4;
+    let body = [
+        c + vec2(-W0 * 0.35, tail),
+        c + vec2(W0 * 0.35, tail),
+        c + vec2(W0 * 0.5, 0.0),
+        c + vec2(W1 * 0.5, W1 - len),
+        c + vec2(0.0, -len),
+        c + vec2(-W1 * 0.5, W1 - len),
+        c + vec2(-W0 * 0.5, 0.0),
+    ];
+    let side = [body[4], body[3], body[2], c];
+    let turn = deg.to_radians();
+    let (s, k) = turn.sin_cos();
+    // The shadow's fall, (3, 5) px on the glass, in the hand's own frame.
+    let fall = vec2(3.0 * k + 5.0 * s, 5.0 * k - 3.0 * s);
+    p.scoped(|p| {
+        p.rotate_about(turn, c);
+        let shape = Shape::Polygon { points: &body };
+        p.shadow(&shape, Shadow::new(fall, 2.2, Color::BLACK.with_alpha(0.75)));
+        p.stroke(&shape, Color::BLACK, Stroke::new(4.0));
+        p.fill(&shape, Color::rgb_u32(0xE1_E2E3).intensity(level));
+        p.fill(
+            &Shape::Polygon { points: &side },
+            Color::rgb_u32(0xB9_BCC0).intensity(level),
+        );
+    });
+}
+
+/// A thin line icon: `points` round `c`, `w` px wide.
+fn icon(p: &mut Painter<'_>, c: Vec2, points: &[(f32, f32)], w: f32, color: Color) {
+    for pair in points.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        p.fill(&Shape::line(c + vec2(a.0, a.1), c + vec2(b.0, b.1), w), color);
+    }
+}
+
+/// One of a sub-dial's 24 steps: a dot, or a tick at every sixth.
+fn sub_mark(p: &mut Painter<'_>, s: Vec2, k: u32, deg: f32, color: Color) {
+    if k % 6 == 0 {
+        tick(p, s, 0.78 * SUB_R, 0.93 * SUB_R, deg, 2.8, color);
+    } else {
+        p.fill(&Shape::circle(at(s, 0.87 * SUB_R, deg), 1.15), color);
     }
 }
 
@@ -235,12 +424,15 @@ impl BugattiTourbillon {
         let pal = self.palette;
         let w = art::light_weights(self.light.angle());
         self.draw_plate(p, &pal, w);
-        self.draw_centre_print(p, &pal);
-        self.draw_zone(p, &pal);
-        self.draw_train(p, &pal, w);
-        self.draw_logo(p, &pal);
+        self.draw_movement(p, w);
+        self.draw_speed_scale(p, &pal);
+        self.draw_heat(p);
+        self.draw_rev_print(p, &pal);
+        self.draw_line(p, &pal);
+        self.draw_rubies(p);
         self.draw_window(p, &pal);
-        self.draw_left(p, &pal, w);
+        self.draw_tyres(p, &pal);
+        self.draw_boost_and_fuel(p, &pal);
         self.draw_right(p, &pal, w);
         self.draw_centre_hands(p, &pal, w);
     }
@@ -257,354 +449,236 @@ impl BugattiTourbillon {
             p.fill(&Shape::circle(c, r), face);
             p.stroke(&Shape::circle(c, r + 6.0), rim, Stroke::new(2.0));
         }
-        p.fill(&Shape::circle(C, 0.68 * R), pal.roles.ink.intensity(0.03));
-        p.fill(&Shape::circle(C, 0.48 * R), face);
-        let jewel9 = at(C, JEWEL9_R * R, 270.0);
-        p.fill(&Shape::circle(jewel9, 9.0), printed(pal.roles.ink, Y_HUB));
-        p.fill(&Shape::circle(jewel9, 5.9), printed(pal.roles.warning, Y_RED));
-        let win = &self.window;
-        p.fill(&Shape::Polygon { points: win }, pal.roles.oled_black);
+        p.stroke(
+            &Shape::circle(C, 0.5 * (HEAT_R.0 + HEAT_R.1) * R),
+            pal.roles.ink.intensity(0.076),
+            Stroke::new((HEAT_R.1 - HEAT_R.0) * R),
+        );
+        p.fill(&Shape::Polygon { points: &self.window }, pal.roles.oled_black);
     }
 
-    /// The centre dial's printed parts: the speed scale, the rev scale with its live red inlay,
-    /// and the engraved legend.
-    fn draw_centre_print(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let ink = pal.roles.ink;
-        let warm = ink.lerp(pal.accent, 0.15);
-        // Speed: ticks every 10, a long one at each numeral: every 50 km/h, every 30 mph.
-        let top = self.speed_top();
-        let tens = (top / 10.0).round() as u32;
-        let speed_deg = |v: f32| SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
-        let (nums, per): (&[&str], u32) = match self.sig.unit {
-            SpeedUnit::Kmh => (&SPEED_NUMS_KMH, 5),
-            SpeedUnit::Mph => (&SPEED_NUMS_MPH, 3),
-        };
-        for k in 0..=tens {
-            let major = k % per == 0;
-            let (r1, wd, y) = if major {
-                (0.78, 4.0, Y_PRINT)
-            } else {
-                (0.74, 2.0, Y_MINOR)
-            };
-            tick(p, C, 0.70 * R, r1 * R, speed_deg(k as f32 * 10.0), wd, printed(ink, y));
+    /// The three wheels under the centre rubies, which turn with the rev hand (`train.rs`), and the
+    /// brackets that carry the rubies over them.
+    fn draw_movement(&self, p: &mut Painter<'_>, w: [f32; KEYS]) {
+        for (r, deg, dir) in WHEELS {
+            let turn = dir * self.wheel_deg[0];
+            self.draw_wheel(p, &self.art.wheel, (at(C, r * R, deg), turn), self.blur[0], w);
         }
-        let step = per as f32 * 10.0;
-        for (i, text) in nums.iter().enumerate() {
-            let v = i as f32 * step;
-            if v > top + 0.5 {
-                break;
-            }
-            label(
-                p,
-                at(C, 0.87 * R, speed_deg(v)),
-                text,
-                self.faces.dial,
-                15.5,
-                printed(warm, Y_PRINT),
-                0.0,
-            );
-        }
-        // The unit, printed small between 0 and the first numeral, along the scale with its tops
-        // towards the centre (references 02, 07 and 12).
-        let unit_deg = speed_deg(step * 0.5);
-        let unit_at = at(C, DIAL_UNIT_R * R, unit_deg);
-        let dial_unit = match self.sig.unit {
-            SpeedUnit::Kmh => "KM/H",
-            SpeedUnit::Mph => "MPH",
-        };
-        p.scoped(|p| {
-            p.rotate_about((unit_deg + 180.0).to_radians(), unit_at);
-            label(
-                p,
-                unit_at,
-                dial_unit,
-                self.faces.label,
-                DIAL_UNIT_CAP,
-                printed(ink, Y_LABEL),
-                0.06,
-            );
-        });
+        let brackets = &self.art.brackets;
+        art::turned(p, brackets, C + CAST[0].0, 0.0, Color::BLACK.with_alpha(0.6), w);
+        art::turned(p, brackets, C, 0.0, Color::WHITE.intensity(LEVEL_BRACKETS), w);
+    }
 
-        // Revs: ticks every 500 rpm, red from the live shift rpm.
-        let scale = self.scale;
-        let (shift, lim) = self.band();
-        let band = lim > shift && Self::has_band(&self.sig);
-        let red = printed(pal.roles.warning, Y_RED);
-        let rev_ink = printed(ink, Y_REV);
-        let halves = scale.top_k * 2;
-        for h in 0..=halves {
-            let rpm = h as f32 * 500.0;
-            let whole = h % 2 == 0;
-            let color = if band && rpm >= shift { red } else { rev_ink };
-            let (r1, wd) = if whole { (0.66, 3.0) } else { (0.63, 2.0) };
-            tick(p, C, 0.60 * R, r1 * R, scale.angle(rpm), wd, color);
+    /// One wheel (its centre and its turn in degrees) over its soft shadow: its sprite (half
+    /// strength under a blur ring when its teeth would alias), or a ring when its files are missing.
+    fn draw_wheel(&self, p: &mut Painter<'_>, sprite: &Sprite, (c, deg): (Vec2, f32), blur: bool, w: [f32; KEYS]) {
+        let r = sprite.side * train::TIP_SHARE;
+        let rim = Shape::arc(c, r * 0.86, r * 0.26, 0.0, TAU, Cap::Butt);
+        p.shadow(&rim, Shadow::new(vec2(2.0, 3.5), 2.2, Color::BLACK.with_alpha(0.8)));
+        let steel = self.palette.roles.ink.intensity(LEVEL_STEEL);
+        let turn = deg.to_radians();
+        if blur {
+            p.scoped(|p| {
+                p.set_opacity(0.5);
+                art::turned(p, sprite, c, turn, Color::WHITE, w);
+            });
+            p.stroke(&Shape::circle(c, r * 0.93), steel.intensity(0.6), Stroke::new(r * 0.14));
+        } else if !art::turned(p, sprite, c, turn, Color::WHITE, w) {
+            p.stroke(&Shape::circle(c, r * 0.86), steel, Stroke::new(r * 0.2));
         }
-        let step = scale.numeral_step() as usize;
-        for k in (1..=scale.top_k as usize).step_by(step) {
+    }
+
+    /// The speed scale on the black ring: every 10 km/h or 6 mph, a long tick and a raised numeral
+    /// every 50 km/h or 30 mph, and the unit between 0 and the first numeral (reference 12).
+    fn draw_speed_scale(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let ink = pal.roles.ink;
+        let white = printed(ink, Y_PRINT);
+        let minor = printed(ink, Y_MINOR);
+        let top = self.speed_top();
+        let (nums, step, small, unit): (&[&str], f32, f32, &str) = match self.sig.unit {
+            SpeedUnit::Kmh => (&SPEED_NUMS_KMH, 50.0, 10.0, "KM/H"),
+            SpeedUnit::Mph => (&SPEED_NUMS_MPH, 30.0, 6.0, "MPH"),
+        };
+        let deg = |v: f32| SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
+        for k in 0..=(top / small).round() as u32 {
+            let a = deg(k as f32 * small);
+            if k % 5 == 0 {
+                tick(p, C, 0.705 * R, 0.762 * R, a, 4.0, white);
+            } else {
+                tick(p, C, 0.725 * R, 0.750 * R, a, 1.8, minor);
+            }
+        }
+        let cap = 22.5 * BARLOW_CAP;
+        let style = centred(self.faces.dial, cap, white);
+        for (i, text) in nums.iter().enumerate() {
+            let a = deg(i as f32 * step);
+            let size = vec2(p.measure(text, &style).width, cap);
+            raised(p, clear_of(C, 0.786 * R, a, size), 0.0, text, &style);
+        }
+        let a = deg(top * 0.039);
+        let pos = at(C, 0.875 * R, a);
+        p.scoped(|p| {
+            p.rotate_about((a + 180.0).to_radians(), pos);
+            label(p, pos, unit, self.faces.label, 11.5 * BARLOW_CAP, white);
+        });
+    }
+
+    /// The shift and limiter rpm the dial marks, when it marks a red line: a real shift point under
+    /// a real limiter.
+    fn band(&self) -> Option<(f32, f32)> {
+        let lim = Self::limiter_rpm(&self.sig);
+        let shift = finite_or(self.sig.shift_rpm, 0.0).clamp(0.0, lim);
+        (lim > shift && Self::has_band(&self.sig)).then_some((shift, lim))
+    }
+
+    /// The raised rev ring heats up behind the rev hand (TJX, 2026-12-16: "add out own unique 100x
+    /// better than the original spin on things"): the steel takes the colours a blued hand passes
+    /// through, straw at low revs to blue at the shift point, and ends in a crisp edge at the revs.
+    /// On the limiter the whole heated part holds one steady red (RL13).
+    fn draw_heat(&self, p: &mut Painter<'_>) {
+        let from = self.scale.angle(0.0);
+        let to = self.scale.angle(self.rev.value());
+        if to - from < 0.2 {
+            return;
+        }
+        let hottest = self.band().map_or(self.scale.top(), |(shift, _)| shift);
+        let reach = (self.scale.angle(hottest) - from).max(1.0);
+        let stops: &[HeatStop] = if matches!(self.zone.phase(), Phase::LimiterOn | Phase::LimiterOff) {
+            &HEAT_LIMITER
+        } else {
+            &HEAT
+        };
+        let start = (from - 90.0 - HEAT_LEAD_DEG).to_radians();
+        let mut metal = Gradient::conic(C, start);
+        let mut light = Gradient::conic(C, start);
+        for (u, mul, add) in stops {
+            let t = (HEAT_LEAD_DEG + u * reach) / 360.0;
+            metal = metal.stop(t, Color::linear(mul[0], mul[1], mul[2], 1.0));
+            light = light.stop(t, Color::linear(add[0], add[1], add[2], 1.0));
+        }
+        let ring = band(C, 0.5 * (HEAT_R.0 + HEAT_R.1) * R, from, to, (HEAT_R.1 - HEAT_R.0) * R);
+        p.scoped(|p| {
+            p.set_blend(BlendMode::Multiply);
+            p.fill(&ring, metal);
+            p.set_blend(BlendMode::Screen);
+            p.fill(&ring, light);
+        });
+    }
+
+    /// The raised ring's figures (thousands; those at or past the limiter red) and its legend.
+    fn draw_rev_print(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let white = printed(pal.roles.ink, Y_PRINT);
+        let limiter = self.band().map(|(_, lim)| lim);
+        for k in (0..=self.scale.top_k as usize).step_by(self.scale.numeral_step() as usize) {
             let Some(text) = NUMERALS.get(k) else {
                 break;
             };
             let rpm = k as f32 * 1000.0;
-            let color = if band && rpm >= shift { red } else { rev_ink };
-            label(
-                p,
-                at(C, 0.545 * R, scale.angle(rpm)),
-                text,
-                self.faces.dial,
-                12.5,
-                color,
-                0.0,
-            );
+            let color = if limiter.is_some_and(|lim| rpm >= lim) {
+                Color::rgb_u32(RED_FIGURE)
+            } else {
+                white
+            };
+            let style = centred(self.faces.dial, 18.0 * BARLOW_CAP, color);
+            raised(p, at(C, 0.522 * R, self.scale.angle(rpm)), 0.0, text, &style);
         }
-        // TOURS MINUTE X1000, engraved and filled light (board v2.9): a dark upper wall, a light
-        // lower lip, the filled floor.
-        let legend = C + vec2(0.0, 0.515 * R - 5.0);
-        let font = self.faces.label;
-        let tr = 0.13;
-        label(
-            p,
-            legend + vec2(0.0, -1.2),
-            "TOURS MINUTE X1000",
-            font,
-            10.5,
-            pal.roles.oled_black.with_alpha(0.9),
-            tr,
-        );
-        label(
-            p,
-            legend + vec2(0.0, 1.2),
-            "TOURS MINUTE X1000",
-            font,
-            10.5,
-            printed(ink, Y_LABEL),
-            tr,
-        );
-        label(
-            p,
-            legend,
-            "TOURS MINUTE X1000",
-            font,
-            10.5,
-            printed(ink, Y_REV * 0.88),
-            tr,
-        );
+        let legend = centred(self.faces.label, 8.0 * BARLOW_CAP, white);
+        arc_text(p, C, 0.520 * R, 180.0, "TOURS MINUTE X1000", &legend, 0.2);
     }
 
-    /// The shift and limiter rpm the dial marks.
-    fn band(&self) -> (f32, f32) {
-        let lim = Self::limiter_rpm(&self.sig);
-        let shift = finite_or(self.sig.shift_rpm, 0.0).clamp(0.0, lim);
-        (shift, lim)
-    }
-
-    /// The gear train behind the rev hand (`train.rs`): the centre wheel, the three wheels, the
-    /// pinion and the rack. A part that would alias this frame shows a blur ring instead of
-    /// teeth.
-    fn draw_train(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
-        let t = self.train;
-        let steel = pal.roles.ink.intensity(LEVEL_STEEL);
-        // The centre wheel: its sprite (board v2.8), or the procedural teeth over a thin rim.
-        let root = CENTRE_WHEEL_R - 3.0;
-        if self.art.centre_wheel.ready() {
-            self.draw_part(
-                p,
-                &self.art.centre_wheel,
-                C,
-                t.centre.to_radians(),
-                self.blur[2],
-                CENTRE_WHEEL_R - 2.5,
-                steel,
-                w,
-            );
-        } else if self.blur[2] {
-            p.stroke(&Shape::circle(C, root + 1.5), steel.intensity(0.7), Stroke::new(5.0));
-        } else {
-            let z = train::Z_CENTRE as u32;
-            let start = (t.centre - 90.0).to_radians();
-            let ring = TickRing::new(C, CENTRE_WHEEL_R, start, TAU * (z - 1) as f32 / z as f32, z).minor(4.0, 3.0);
-            p.fill(&Shape::Ticks(ring), steel);
-            p.stroke(&Shape::circle(C, root), steel, Stroke::new(2.0));
-        }
-        for (i, deg) in WHEEL_AT_DEG.iter().enumerate() {
-            let c = at(C, WHEEL_ORBIT, *deg);
-            let turn = (t.wheel + WHEEL_PHASE[i]).to_radians();
-            self.draw_part(
-                p,
-                &self.art.wheel,
-                c,
-                turn,
-                self.blur[0],
-                train::WHEEL_PITCH_PX,
-                steel,
-                w,
-            );
-        }
-        let pin = at(C, WHEEL_ORBIT, WHEEL_AT_DEG[0]) + PINION_OFFSET;
-        self.draw_part(
-            p,
-            &self.art.pinion,
-            pin,
-            t.pinion.to_radians(),
-            self.blur[1],
-            9.5,
-            steel,
-            w,
-        );
-        let rack = C + vec2(RACK_X, t.rack_px);
-        let train = pal.roles.ink.intensity(LEVEL_TRAIN);
-        if !art::turned(p, &self.art.rack, rack, 0.0, 1.0, train, w) {
-            p.fill(&Shape::rect(Rect::from_xywh(rack.x, rack.y - 29.4, 5.0, 58.8)), steel);
-        }
-    }
-
-    /// One turning part: its sprite (half strength under a blur ring when it would alias), or a
-    /// procedural ring when its files are missing.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "a part's sprite, pivot, turn, blur flag, pitch radius, steel and light keys"
-    )]
-    fn draw_part(
-        &self,
-        p: &mut Painter<'_>,
-        sprite: &Sprite,
-        c: Vec2,
-        turn: f32,
-        blur: bool,
-        pitch_r: f32,
-        steel: Color,
-        w: [f32; KEYS],
-    ) {
-        let train = self.palette.roles.ink.intensity(LEVEL_TRAIN);
-        if blur {
-            p.scoped(|p| {
-                p.set_opacity(0.5);
-                art::turned(p, sprite, c, turn, 1.0, train, w);
-            });
-            p.stroke(&Shape::circle(c, pitch_r), steel, Stroke::new(4.0));
-        } else if !art::turned(p, sprite, c, turn, 1.0, train, w) {
-            p.stroke(&Shape::circle(c, pitch_r), steel, Stroke::new(3.0));
-            p.fill(&Shape::circle(c, 2.5), self.palette.roles.warning.intensity(0.3));
-        }
-    }
-
-    /// The red zone on the rev ring's edge, from the live shift rpm to the limiter (RL15): the
-    /// dash's one rev instrument (`zone.rs`). Rest: the printed line. Build-up: brighter in three
-    /// steps. Shift: full, its light spilling onto the ring. Limiter: held full, and only its last
-    /// [`zone::TIP_PX`] strobe white-hot (RL13).
-    fn draw_zone(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let (shift, lim) = self.band();
-        if !(lim > shift && Self::has_band(&self.sig)) {
+    /// The red line on the ring's polished inner bezel, from the live shift rpm to the end of the
+    /// scale (RL15, `zone.rs`). Rest: the printed line. Build-up: brighter in three steps. Shift:
+    /// full, with its halo. Limiter: held full, and only its last [`zone::TIP_PX`] flash white over
+    /// dark steel (RL13).
+    fn draw_line(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let Some((shift, lim)) = self.band() else {
             return;
-        }
+        };
         let a0 = self.scale.angle(shift);
         let a1 = self.scale.angle(lim);
+        let end = self.scale.angle(self.scale.top());
+        p.fill(
+            &band(C, ZONE_RING, a0 - 0.8, end, LINE_BED_W),
+            Color::rgb_u32(0x05_0506),
+        );
+        p.fill(&band(C, ZONE_RING, a0, end, LINE_W), Color::rgb_u32(LINE_PRINT));
         let tip = self.zone.tip(pal);
         let held = if tip == Tip::Zone {
-            a1
+            end
         } else {
             (a1 - zone::tip_deg(ZONE_RING)).max(a0)
         };
-        let arc = |from: f32, to: f32, w: f32| {
-            Shape::arc(
-                C,
-                ZONE_RING,
-                w,
-                (from - 90.0).to_radians(),
-                (to - from).max(0.0).to_radians(),
-                Cap::Butt,
-            )
-        };
         let level = self.zone.level();
-        let red = pal.roles.warning;
         if level >= zone::LEVEL_STEPS[0] {
-            p.glow(
-                &arc(a0, a1, ZONE_W),
-                red.intensity(level),
-                Glow::new(ZONE_GLOW.0, ZONE_GLOW.1 * level),
-            );
+            let lit = band(C, ZONE_RING, a0, held, LINE_W);
+            let hot = Color::rgb_u32(RED_FIGURE);
+            let red = if level >= 1.0 { hot } else { Color::rgb_u32(RED) };
+            p.glow(&lit, hot, Glow::new(LINE_GLOW.0, LINE_GLOW.1 * level));
+            p.fill(&lit, red.with_alpha(level));
         }
-        p.fill(&arc(a0, held, ZONE_W), red.intensity(level));
-        match tip {
-            Tip::Zone => {}
-            Tip::Hot(k) => {
-                p.fill(&arc(held, a1, ZONE_W), red.intensity(TIP_DARK));
-                let hot = pal.roles.ink;
-                p.glow(&arc(held, a1, TIP_W), hot.fade(k), Glow::new(TIP_GLOW.0, TIP_GLOW.1));
-                p.fill(&arc(held, a1, TIP_W), hot.fade(k));
-            }
-            Tip::Dark => p.fill(&arc(held, a1, ZONE_W), red.intensity(TIP_DARK)),
+        if tip != Tip::Zone {
+            let bed = band(C, ZONE_RING, held - 0.6, a1 + 0.6, TIP_BED_W);
+            p.fill(&bed, Color::rgb_u32(TIP_STEEL));
+        }
+        if let Tip::Hot(k) = tip {
+            p.fill(&band(C, ZONE_RING, held, a1, TIP_W), pal.roles.ink.fade(k));
         }
     }
 
-    /// The logo zone beside the 9 o'clock ruby (board v2.8): the shared engraved logo zone (the
-    /// car's logo, its brand, the custom name, or both, as the driver set it), at the labels'
-    /// level because it never changes in a race.
-    fn draw_logo(&self, p: &mut Painter<'_>, pal: &Palette) {
-        if self.logo.zone == LogoZone::Name && self.plaque_name().is_some() {
-            // Name mode: the name is on the 1 / 250 plate and the ruby stands alone (board v2.8a).
-            return;
-        }
-        if self.logo_brand.loading || self.wordmark(p) {
-            // A wordmark goes on the plate (`draw_plaque`); the ruby stands alone.
-            return;
-        }
-        self.engrave_logo(p, Rect::from_center_size(LOGO_C, LOGO_SIZE), pal);
-    }
-
-    /// The brand's logo in `zone`, through the shared engraved logo zone, at the labels' level
-    /// because it never changes in a race.
-    fn engrave_logo(&self, p: &mut Painter<'_>, zone: Rect, pal: &Palette) {
-        let level = (Y_LABEL / pal.roles.ink.luminance().max(1e-3)).min(1.0);
-        p.scoped(|p| {
-            p.set_opacity(level);
-            logo_zone(p, zone, &self.logo_brand, self.faces.wide, LogoVariant::Dial, pal);
-        });
-    }
-
-    /// True when the brand shows as a wordmark (see [`is_wordmark`]): it goes on the 1 / 250 plate.
-    fn wordmark(&self, p: &Painter<'_>) -> bool {
-        let size = self.logo_brand.image.and_then(|image| p.images().source_size(image));
-        is_wordmark(self.logo_brand.image.is_some(), size, &self.logo_brand.brand_name)
-    }
-
-    /// The 1 / 250 plate at the top of the left dial (board v2.8a and v2.8b): the driver's name
-    /// in Name or Both mode, a wordmark brand's logo, both on two lines, or "1 / 250".
-    fn draw_plaque(&self, p: &mut Painter<'_>, pal: &Palette, font: fh6_kit::FontId, color: Color) {
-        let plaque = L + vec2(0.0, -LR + 12.0);
-        let name = self.plaque_name();
-        let wordmark = self.logo.zone != LogoZone::Name && !self.logo_brand.loading && self.wordmark(p);
-        let set_name = |p: &mut Painter<'_>, at: Vec2, name: &str, cap: f32| {
-            let wide = p.measure(name, &TextStyle::new(font, cap)).width;
-            let cap = if wide > PLAQUE_W {
-                (cap * PLAQUE_W / wide).max(PLAQUE_MIN_CAP)
-            } else {
-                cap
-            };
-            label(p, at, name, font, cap, color, 0.0);
+    /// The movement's rubies: the four round the hub light one by one into the shift, the small
+    /// magenta one above the ring last (board v2.9c). In top gear, or with no cue, none lights
+    /// (RL17).
+    fn draw_rubies(&self, p: &mut Painter<'_>) {
+        let share = match self.band() {
+            Some((shift, _)) if !self.sig.no_shift_cue => finite_or(self.sig.rpm, 0.0) / shift.max(1.0),
+            _ => 0.0,
         };
-        match (wordmark, name) {
-            (true, Some(name)) => {
-                let mark = Rect::from_center_size(plaque - vec2(0.0, PLAQUE_LINE), vec2(PLAQUE_W, WORDMARK_H));
-                self.engrave_logo(p, mark, pal);
-                set_name(p, plaque + vec2(0.0, PLAQUE_LINE), name, PLAQUE_NAME_CAP);
-            }
-            (true, None) => {
-                self.engrave_logo(p, Rect::from_center_size(plaque, vec2(PLAQUE_W, WORDMARK_H)), pal);
-            }
-            (false, Some(name)) => set_name(p, plaque, name, PLAQUE_CAP),
-            (false, None) => label(p, plaque, "1 / 250", font, PLAQUE_CAP, color, 0.0),
+        let lit = |from: f32| ((share - from) / RUBY_RAMP).clamp(0.0, 1.0);
+        for (r, deg, from) in RUBIES {
+            ruby(p, at(C, r * R, deg), RUBY_PX, lit(from), false);
         }
+        let (r, deg, from) = RUBY_TOP;
+        ruby(p, at(C, r * R, deg), RUBY_TOP_PX, lit(from), true);
     }
 
     /// The driver's name, when the logo setting shows it (Name or Both, with a name set).
-    fn plaque_name(&self) -> Option<&str> {
+    fn driver_name(&self) -> Option<&str> {
         let name = self.logo.custom_name.trim();
         (matches!(self.logo.zone, LogoZone::Name | LogoZone::Both) && !name.is_empty()).then_some(name)
     }
 
-    /// The window at 6 o'clock, as the real car's D-shaped lens: the speed in three cells with
-    /// dimmed leading zeros, the gear letter small at the left (in the zone's red from the shift,
-    /// RL20), the unit under the speed.
+    /// Where the window puts the car's logo (a picture of `size`), the driver's name and the unit.
+    fn marks(&self, size: Option<(u32, u32)>) -> Marks<'_> {
+        let row = |text| (text, ROW_AT, NAME_CAP, NAME_W);
+        let name = self.driver_name();
+        let size = size.filter(|_| name.is_none() || self.logo.zone == LogoZone::Both);
+        let (logo, text, unit) = match (size, name) {
+            (Some(size), None) if is_wordmark(size) => (Some((ROW_AT, ROW_SIZE)), None, (UNIT_AT, UNIT_CAP)),
+            (Some(_), None) => (Some((BADGE_AT, BADGE_SIZE)), None, (UNIT_UNDER_AT, UNIT_UNDER_CAP)),
+            (Some(size), Some(name)) if is_wordmark(size) => (
+                Some((PAIR_LOGO_AT, PAIR_LOGO_SIZE)),
+                Some((name, PAIR_NAME_AT, PAIR_NAME_CAP, PAIR_NAME_W)),
+                (UNIT_AT, UNIT_CAP),
+            ),
+            (Some(_), Some(name)) => (
+                Some((PAIR_BADGE_AT, PAIR_BADGE_SIZE)),
+                Some(row(name)),
+                (PAIR_UNIT_AT, PAIR_UNIT_CAP),
+            ),
+            (None, Some(name)) => (None, Some(row(name)), (UNIT_AT, UNIT_CAP)),
+            (None, None) => {
+                // No picture: the brand's name, once no picture is on its way.
+                let brand = self.logo_brand.brand_name.trim();
+                let shown = !brand.is_empty() && !self.logo_brand.loading;
+                (None, shown.then(|| row(brand)), (UNIT_AT, UNIT_CAP))
+            }
+        };
+        Marks { logo, text, unit }
+    }
+
+    /// The window at 6 o'clock, the real car's lens: the speed in three cells with dimmed leading
+    /// zeros, the gear small at the left (red from the shift, RL20), the unit, and the current
+    /// car's logo (a constant print).
     fn draw_window(&self, p: &mut Painter<'_>, pal: &Palette) {
         let gear = self.gear.gear();
         let cap = if matches!(gear, Gear::Forward(g) if g >= 10) {
@@ -618,10 +692,7 @@ impl BugattiTourbillon {
         } else {
             self.gear.draw(p, GEAR_AT, self.faces.gear, cap, pal);
         }
-        let style = TextStyle::new(self.faces.speed, SPEED_CAP)
-            .paint(pal.roles.ink)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+        let style = centred(self.faces.speed, SPEED_CAP, pal.roles.ink).tabular();
         let v = self.speed.value().clamp(0, 999);
         let field = p.number(SPEED_AT, v, 3, &style, None);
         let digits = if v >= 100 {
@@ -633,319 +704,264 @@ impl BugattiTourbillon {
         };
         let zeros = LEADING_ZEROS[3 - digits];
         if !zeros.is_empty() {
-            let dim = TextStyle::new(self.faces.speed, SPEED_CAP)
+            let dim = style
                 .paint(pal.roles.ink.intensity(LEVEL_LEADING_ZERO))
-                .align(Align::Left, VAlign::CapMiddle)
-                .tabular();
+                .align(Align::Left, VAlign::CapMiddle);
             p.text(vec2(field.min.x, SPEED_AT.y), zeros, &dim);
         }
+        let image = self.logo_brand.image.filter(|_| !self.logo_brand.loading);
+        let marks = self.marks(image.and_then(|image| p.images().source_size(image)));
         let unit = match self.sig.unit {
             SpeedUnit::Kmh => "km/h",
             SpeedUnit::Mph => "mph",
         };
-        // The unit never changes in a drive: a static print at the labels' level (board v2.8b).
-        let style = TextStyle::new(self.faces.label, UNIT_CAP)
-            .paint(printed(pal.roles.ink, Y_LABEL))
-            .align(Align::Center, VAlign::CapTop);
-        p.text(vec2(SPEED_AT.x, UNIT_TOP), unit, &style);
+        let (pos, cap) = marks.unit;
+        label(p, pos, unit, self.faces.label, cap, printed(pal.roles.ink, Y_LABEL));
+        if let Some((pos, size)) = marks.logo {
+            // The shared zone's dial variant is the ink at alpha 215.
+            let full = pal.roles.ink.luminance().max(1e-3) * 215.0 / 255.0;
+            let zone = Rect::from_center_size(pos, size);
+            p.scoped(|p| {
+                p.set_opacity((Y_LOGO / full).min(1.0));
+                logo_zone(p, zone, &self.logo_brand, self.faces.wide, LogoVariant::Dial, pal);
+            });
+        }
+        if let Some((text, pos, cap, widest)) = marks.text {
+            let style = centred(self.faces.gear, cap, printed(pal.roles.ink, Y_LOGO)).tracking(0.14);
+            let wide = p.measure(text, &style).width;
+            let cap = if wide > widest {
+                (cap * widest / wide).max(NAME_MIN_CAP)
+            } else {
+                cap
+            };
+            p.text(pos, text, &TextStyle { cap, ..style });
+        }
     }
 
-    /// The left dial: tyre temperatures (two white batons, the rear the shorter, and the coolant
-    /// icon), boost and fuel, and its engravings (board v2.8).
-    fn draw_left(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
-        let ink = pal.roles.ink;
-        let cool = printed(ink, Y_PRINT);
-        let red = printed(pal.roles.warning, Y_RED);
-        let lab = printed(ink, Y_LABEL);
-        let font = self.faces.label;
-        // The numerals follow the user's display font; the legends keep the label face.
-        let nums_font = self.faces.dial;
-        let small = self.nano_cap.max(6.5);
-        let engrave = TextStyle::new(font, 8.4)
-            .paint(printed(ink, Y_ENGRAVE))
-            .tracking(0.25)
-            .align(Align::Center, VAlign::CapMiddle);
-        // HORLOGERIE SUISSE at about 7:30, upright along the bottom (reference 07).
-        arc_text(p, L, LR + 6.5, -137.0, false, "HORLOGERIE SUISSE", &engrave, 0.0);
-        arc_text(p, L, LR + 13.0, 117.5, false, "HYBRIDE RECHARGEABLE", &engrave, 0.0);
-        // The 1 / 250 plate: "1 / 250", the driver's name, a wordmark brand, or both.
-        self.draw_plaque(p, pal, font, lab);
-
-        // Tyres: front over the top half, rear over the bottom, 50 to 130 °C.
+    /// The left dial's first sub-dial: tyre temperatures from 50 to 130 °C, the front over the top
+    /// half and the rear over the bottom. The maker's lettering round the dial is cut into the plate.
+    fn draw_tyres(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let white = printed(pal.roles.ink, Y_PRINT);
+        let red = Color::rgb_u32(RED);
+        let red_figure = Color::rgb_u32(RED_FIGURE);
+        let font = self.faces.dial;
+        let cap = 12.0 * BARLOW_CAP;
         let s = SUBS[0];
-        for k in 0..=8 {
-            let col = if k >= 7 { red } else { cool };
-            tick(p, s, 0.80 * SUB_R, 0.95 * SUB_R, -90.0 + k as f32 * 22.5, 2.0, col);
-            tick(p, s, 0.80 * SUB_R, 0.95 * SUB_R, -90.0 - k as f32 * 22.5, 2.0, col);
+        let half = |t: f32| TYRE_HALF_SWEEP_DEG * (2.0 * t - 1.0);
+        for k in 0..=24 {
+            let a = half(k as f32 / 24.0);
+            let color = if k >= 18 { red } else { white };
+            sub_mark(p, s, k, a, color);
+            sub_mark(p, s, k, 180.0 - a, color);
+        }
+        for side in [-1.0_f32, 1.0] {
+            let y = side * 12.0;
+            label(p, s + vec2(-0.50 * SUB_R, y), "50°", font, cap, white);
+            label(p, s + vec2(0.52 * SUB_R, y), "130°", font, cap, red_figure);
+            label(p, s + vec2(2.0, side * 0.58 * SUB_R), "90°", font, cap, white);
         }
         p.fill(
-            &Shape::line(s - vec2(0.95 * SUB_R, 0.0), s + vec2(0.95 * SUB_R, 0.0), 1.0),
-            ink.intensity(0.08),
+            &Shape::round_rect(Rect::from_center_size(s, vec2(1.72 * SUB_R, 5.0)), 1.5),
+            Color::rgb_u32(0x4A_4E54),
         );
-        let num = |p: &mut Painter<'_>, dx: f32, dy: f32, t: &str, c: Color| {
-            label(p, s + vec2(dx * SUB_R, dy * SUB_R), t, nums_font, small, c, 0.0);
-        };
-        num(p, -0.60, -0.13, "50", cool);
-        num(p, 0.56, -0.13, "130", red);
-        num(p, 0.0, -0.58, "90", cool);
-        num(p, -0.60, 0.22, "50", cool);
-        num(p, 0.56, 0.22, "130", red);
-        num(p, 0.0, 0.60, "90", cool);
-        // The coolant icon (a thermometer over waves), as the real dial's; no F, R or °C.
-        let icon = s + vec2(0.0, 0.36 * SUB_R);
-        p.fill(&Shape::line(icon + vec2(0.0, -9.0), icon, 1.4), lab);
-        p.fill(&Shape::line(icon + vec2(-1.8, -6.0), icon + vec2(1.8, -6.0), 1.2), lab);
-        p.fill(&Shape::line(icon + vec2(-1.8, -3.0), icon + vec2(1.8, -3.0), 1.2), lab);
-        p.fill(&Shape::circle(icon + vec2(0.0, 1.5), 2.2), lab);
-        for k in 0..4 {
-            let x0 = -9.0 + 4.5 * k as f32;
-            p.fill(
-                &Shape::arc(icon + vec2(x0 + 2.25, 6.5), 2.25, 1.2, PI, PI, Cap::Butt),
-                lab,
-            );
-        }
-        // Two white batons: the front over the top half, the rear (shorter) over the bottom.
-        let front = self.sat[2].value();
-        let rear = self.sat[3].value();
-        for (deg, scale, len) in [
-            (-90.0 + 180.0 * front, 1.0, 0.78),
-            (270.0 - 180.0 * rear, REAR_BATON, 0.78 * REAR_BATON),
-        ] {
-            if !art::turned(p, &self.art.hand_sub, s, deg.to_radians(), scale, Color::WHITE, w) {
-                p.fill(
-                    &Shape::needle(s, (deg - 90.0).to_radians(), len * SUB_R, 5.0, 3.0, 1.5),
-                    ink,
-                );
-            }
-        }
+        let up = s + vec2(1.0, -15.0);
+        icon(p, up, &[(-7.0, -2.0), (-4.0, 2.0), (2.0, 2.0), (7.0, -3.0)], 1.2, white);
+        icon(p, up, &[(-3.0, -1.0), (2.0, -1.0), (2.0, -4.0)], 1.2, white);
+        let down = s + vec2(1.0, 17.0);
+        icon(p, down, &[(0.0, -6.0), (0.0, 1.0)], 1.2, white);
+        icon(p, down, &[(0.0, -5.0), (3.0, -5.0)], 1.2, white);
+        icon(p, down, &[(0.0, -2.5), (3.0, -2.5)], 1.2, white);
+        let wave = [
+            (-7.0, 3.0),
+            (-4.7, 2.0),
+            (-2.4, 3.0),
+            (-0.1, 4.0),
+            (2.2, 3.0),
+            (4.5, 2.0),
+            (6.8, 3.0),
+        ];
+        icon(p, down, &wave, 1.2, white);
+        let reach = 0.82 * SUB_R;
+        baton(p, s, half(self.sat[2].value()), reach, 4.0, 1.0);
+        baton(p, s, 180.0 - half(self.sat[3].value()), reach, 4.0, 1.0);
+        self.draw_sub_hub(p, s);
+    }
 
-        // Boost (bar) and fuel.
-        for (slot, s, nums, legend, hand) in [
-            (1usize, SUBS[1], BOOST_NUMS, "BOOST bar", self.sat[4].value()),
-            (2, SUBS[2], FUEL_NUMS, "CARBURANT", self.sat[5].value()),
+    /// The left dial's other two sub-dials: boost (bar) and fuel.
+    fn draw_boost_and_fuel(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let white = printed(pal.roles.ink, Y_PRINT);
+        let red = Color::rgb_u32(RED);
+        for (s, nums, legend, hand, fuel) in [
+            (SUBS[1], BOOST_NUMS, "BOOST BAR", self.sat[4].value(), false),
+            (SUBS[2], FUEL_NUMS, "CARBURANT", self.sat[5].value(), true),
         ] {
-            let fuel = slot == 2;
+            for k in 0..=24 {
+                let color = if fuel && k < 6 { red } else { white };
+                sub_mark(p, s, k, -135.0 + 270.0 * k as f32 / 24.0, color);
+            }
             for (k, text) in nums.iter().enumerate() {
-                let col = if fuel && k == 0 { red } else { cool };
-                let deg = -120.0 + 60.0 * k as f32;
-                tick(p, s, 0.78 * SUB_R, 0.95 * SUB_R, deg, 2.5, col);
-                let cap = if k % 2 == 1 { small } else { small * 1.2 };
-                label(p, at(s, 0.55 * SUB_R, deg), text, nums_font, cap, col, 0.0);
+                let color = if fuel && k == 0 { red } else { white };
+                let pos = at(s, 0.56 * SUB_R, -135.0 + 67.5 * k as f32);
+                label(p, pos, text, self.faces.dial, 12.5 * BARLOW_CAP, color);
             }
-            // The legend sits clear of the ring (board v2.8).
-            label(p, s + vec2(0.0, 0.66 * SUB_R), legend, font, small * 0.9, lab, 0.08);
-            let icon = s + vec2(0.0, 0.30 * SUB_R);
+            let cap = 7.5 * BARLOW_CAP;
+            let style = centred(self.faces.label, cap, white).tracking(0.05);
+            p.text(s + vec2(0.0, 0.88 * SUB_R - 0.5 * cap), legend, &style);
             if fuel {
+                let c = s + vec2(0.0, 0.40 * SUB_R);
                 p.stroke(
-                    &Shape::rect(Rect::from_xywh(icon.x - 6.0, icon.y - 7.0, 9.0, 14.0)),
-                    lab,
-                    Stroke::new(1.6),
+                    &Shape::rect(Rect::from_xywh(c.x - 5.0, c.y - 6.0, 7.0, 12.0)),
+                    white,
+                    Stroke::new(1.3),
                 );
-                p.fill(&Shape::line(icon + vec2(3.0, -3.0), icon + vec2(7.0, 0.0), 1.6), lab);
-                p.fill(&Shape::line(icon + vec2(7.0, 0.0), icon + vec2(7.0, 7.0), 1.6), lab);
+                icon(p, c, &[(-3.4, -3.6), (0.4, -3.6)], 1.3, white);
+                let hose = [(2.0, -3.0), (5.0, -0.6), (5.0, 5.6), (3.6, 7.2), (2.0, 5.6)];
+                icon(p, c, &hose, 1.3, white);
             } else {
-                p.fill(
-                    &Shape::arc(icon, 7.0, 1.6, -core::f32::consts::PI, core::f32::consts::PI, Cap::Butt),
-                    lab,
-                );
-                p.fill(&Shape::line(icon, icon + vec2(4.0, -6.0), 1.6), lab);
+                let c = s + vec2(-1.0, 0.40 * SUB_R);
+                p.fill(&Shape::arc(c, 5.0, 1.3, 0.0, 0.75 * TAU, Cap::Butt), white);
+                icon(p, c, &[(5.0, 0.0), (5.0, -5.0), (8.0, -5.0)], 1.3, white);
+                p.fill(&Shape::circle(c, 1.5), white);
             }
-            let deg = -120.0 + 240.0 * hand;
             // A full tank never drains in free roam: the fuel hand dims to the static cap (OOP10).
-            let tint = if fuel && self.fuel_full {
-                Color::WHITE.intensity(FUEL_FULL_LEVEL)
-            } else {
-                Color::WHITE
-            };
-            if !art::turned(p, &self.art.hand_sub, s, deg.to_radians(), 1.0, tint, w) {
-                let body = if fuel && self.fuel_full {
-                    printed(ink, Y_PRINT)
-                } else {
-                    ink
-                };
-                p.fill(
-                    &Shape::needle(s, (deg - 90.0).to_radians(), 0.8 * SUB_R, 6.0, 3.0, 1.5),
-                    body,
-                );
-            }
-        }
-        for s in SUBS {
-            p.fill(&Shape::circle(s, 4.5), printed(ink, Y_HUB));
+            let level = if fuel && self.fuel_full { FUEL_FULL_LEVEL } else { 1.0 };
+            baton(p, s, -135.0 + 270.0 * hand, 0.82 * SUB_R, 5.0, level);
+            self.draw_sub_hub(p, s);
         }
     }
 
-    /// The right dial: a wheel under each of its four rubies, power on the outer scale, torque on
-    /// the inner one (board v2.8).
+    /// The turned hub over a sub-dial's hand.
+    fn draw_sub_hub(&self, p: &mut Painter<'_>, s: Vec2) {
+        p.fill(&Shape::circle(s, 5.5), steel(s, 5.5));
+        p.stroke(&Shape::circle(s, 5.5), Color::rgb_u32(0x0A_0A0B), Stroke::new(1.0));
+    }
+
+    /// The right dial: power on the black outer ring, torque on the steel inner one, the brake
+    /// charge's three blue marks, and a wheel under each of its four rubies that turns with the
+    /// power hand.
     fn draw_right(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
+        const RUBY_AT: [f32; 4] = [0.0, 90.0, 180.0, 270.0];
         let ink = pal.roles.ink;
-        let cool = printed(ink, Y_PRINT);
-        let lab = printed(ink, Y_LABEL);
-        let rev_ink = printed(ink, Y_REV);
-        let turn = (self.sat[0].value() * POWER_SWEEP_DEG * RIGHT_WHEEL_RATIO).to_radians();
-        // Without the sprite the plate's baked rubies show alone (no procedural wheel). The
-        // movement's level, as the centre dial's train (a wheel's ruby stays put as it turns).
-        let train = ink.intensity(LEVEL_TRAIN);
-        for deg in [0.0_f32, 90.0, 180.0, 270.0] {
-            art::turned(p, &self.art.wheel_right, at(RT, 0.28 * RTR, deg), turn, 1.0, train, w);
-        }
+        let white = printed(ink, Y_PRINT);
+        let minor = printed(ink, Y_MINOR);
         let font = self.faces.dial;
-        let small = self.nano_cap.max(6.5);
+        for deg in RUBY_AT {
+            let c = at(RT, 0.28 * RTR, deg);
+            self.draw_wheel(p, &self.art.wheel_right, (c, self.wheel_deg[1]), self.blur[1], w);
+        }
         let p_deg = |f: f32| POWER_START_DEG + POWER_SWEEP_DEG * f;
         let t_deg = |f: f32| TORQUE_START_DEG + TORQUE_SWEEP_DEG * f;
         for k in 0..=40 {
-            let major = k % 4 == 0;
-            let (r1, wd, col) = if major {
-                (0.92, 3.0, cool)
+            let (r1, wd, color) = if k % 4 == 0 {
+                (0.855, 3.0, white)
             } else {
-                (0.86, 1.5, printed(ink, Y_MINOR))
+                (0.840, 1.6, minor)
             };
-            tick(p, RT, 0.80 * RTR, r1 * RTR, p_deg(k as f32 / 40.0), wd, col);
+            tick(p, RT, 0.815 * RTR, r1 * RTR, p_deg(k as f32 / 40.0), wd, color);
         }
         let nums = if self.power_top > 1000.0 {
             POWER_NUMS_2K
         } else {
             POWER_NUMS_1K
         };
+        let style = centred(font, 14.0 * BARLOW_CAP, white);
         for (i, text) in nums.iter().enumerate() {
-            let deg = p_deg((i + 1) as f32 / 5.0);
-            let pos = at(RT, 0.70 * RTR, deg);
-            // Tangential, turned over in the lower half so every numeral reads upright.
-            let turn = if deg.abs() > 90.0 {
-                deg - 180.0 * deg.signum()
+            let deg = p_deg(i as f32 / 5.0);
+            // Along the ring, turned over in the lower half so every figure reads upright.
+            let turn = if deg.abs() > 100.0 { deg + 180.0 } else { deg };
+            raised(p, at(RT, 0.903 * RTR, deg), turn, text, &style);
+        }
+        for k in 0..=20 {
+            let (r1, wd, color) = if k % 4 == 0 {
+                (0.560, 2.6, white)
             } else {
-                deg
+                (0.545, 1.4, minor)
             };
-            p.scoped(|p| {
-                p.rotate_about(turn.to_radians(), pos);
-                label(p, pos, text, font, 9.5, cool, 0.0);
-            });
+            tick(p, RT, 0.520 * RTR, r1 * RTR, t_deg(k as f32 / 20.0), wd, color);
         }
-        for v in 0..=10 {
-            let (r1, wd) = if v % 2 == 0 { (0.57, 2.5) } else { (0.54, 1.5) };
-            tick(p, RT, 0.50 * RTR, r1 * RTR, t_deg(v as f32 / 10.0), wd, rev_ink);
+        let style = centred(font, 14.5 * BARLOW_CAP, white);
+        for (i, text) in TORQUE_NUMS.iter().enumerate() {
+            raised(p, at(RT, 0.612 * RTR, t_deg(i as f32 / 5.0)), 0.0, text, &style);
         }
-        // The real inner numerals: 2, 4, 6, 8, 10 (×100 N·m).
-        for (v, text) in [(0.2, "2"), (0.4, "4"), (0.6, "6"), (0.8, "8"), (1.0, "10")] {
-            label(p, at(RT, 0.44 * RTR, t_deg(v)), text, font, small, rev_ink, 0.0);
+        let blue = Color::rgb_u32(CHARGE_BLUE);
+        for deg in CHARGE_DEG {
+            tick(p, RT, 0.520 * RTR, 0.555 * RTR, deg, 2.4, blue);
         }
-        let legend = match self.sig.power_unit {
-            PowerUnit::Hp => "PUISSANCE V16 · HP",
-            PowerUnit::Kw => "PUISSANCE V16 · kW",
+        let charge = centred(self.faces.label, 11.0 * BARLOW_CAP, Color::rgb_u32(CHARGE_LABEL));
+        arc_text(p, RT, 0.612 * RTR, 197.0, "CHARGE", &charge, 0.4);
+        let unit = centred(self.faces.label, 9.0 * BARLOW_CAP, white);
+        arc_text(p, RT, 0.612 * RTR, 158.0, "NM X100", &unit, 0.2);
+        let power_unit = match self.sig.power_unit {
+            PowerUnit::Hp => "HP",
+            PowerUnit::Kw => "kW",
         };
-        // As the board: PUISSANCE the larger, COUPLE under it smaller.
-        label(
-            p,
-            RT + vec2(0.0, 0.80 * RTR),
-            legend,
-            self.faces.label,
-            PUISSANCE_CAP,
-            lab,
-            0.08,
-        );
-        label(
-            p,
-            RT + vec2(0.0, 0.64 * RTR),
-            "COUPLE ×100 Nm",
-            self.faces.label,
-            COUPLE_CAP,
-            lab,
-            0.04,
-        );
-        // The real dial's blue CHARGE arc (board v2.9, reference 02): a print.
-        let (c0, c1) = CHARGE_DEG;
-        p.fill(
-            &Shape::arc(
-                RT,
-                CHARGE_R * RTR,
-                4.0,
-                (c0 - 90.0).to_radians(),
-                (c1 - c0).to_radians(),
-                Cap::Butt,
-            ),
-            Color::rgb_u32(CHARGE_BLUE),
-        );
-        let charge_at = at(RT, (CHARGE_R - 0.11) * RTR, 0.5 * (c0 + c1) + 2.0);
+        let deg = p_deg(0.05);
+        let pos = at(RT, 0.905 * RTR, deg);
         p.scoped(|p| {
-            p.rotate_about((0.5 * (c0 + c1) + 90.0).to_radians(), charge_at);
-            label(
-                p,
-                charge_at,
-                "CHARGE",
-                self.faces.label,
-                6.5,
-                Color::rgb_u32(CHARGE_LABEL),
-                0.06,
-            );
+            p.rotate_about((deg + 180.0).to_radians(), pos);
+            label(p, pos, power_unit, self.faces.label, 10.0 * BARLOW_CAP, white);
         });
-        let torque = t_deg(self.sat[1].value());
-        if !art::turned(p, &self.art.hand_torque, RT, torque.to_radians(), 1.0, Color::WHITE, w) {
-            p.fill(
-                &Shape::needle(RT, (torque - 90.0).to_radians(), 0.54 * RTR, 8.0, 4.0, 2.0),
-                ink,
-            );
+        for deg in RUBY_AT {
+            ruby(p, at(RT, 0.28 * RTR, deg), RUBY_RIGHT_PX, 0.0, false);
         }
-        let power = p_deg(self.sat[0].value());
-        if !art::turned(p, &self.art.hand_power, RT, power.to_radians(), 1.0, Color::WHITE, w) {
-            p.fill(
-                &Shape::needle(RT, (power - 90.0).to_radians(), 0.86 * RTR, 12.0, 5.0, 2.0),
-                ink,
-            );
-        }
-        p.fill(&Shape::circle(RT, 8.0), printed(ink, Y_HUB));
+        self.draw_hand(p, &self.art.hand_power, (RT, p_deg(self.sat[0].value())), 0.82 * RTR, w);
+        self.draw_hand(
+            p,
+            &self.art.hand_torque,
+            (RT, t_deg(self.sat[1].value())),
+            0.52 * RTR,
+            w,
+        );
+        p.fill(&Shape::circle(RT, 9.0), steel(RT, 9.0));
+        p.stroke(&Shape::circle(RT, 9.0), Color::rgb_u32(0x11_1111), Stroke::new(1.0));
+        p.fill(&Shape::circle(RT, 4.0), Color::rgb_u32(0x26_292D));
     }
 
-    /// The centre hands, white as the real car's: revs (on the raised ring) under speed (0.84 R,
-    /// to the speed scale), and the turned hub cap over both.
+    /// One steel hand (its hub and its angle in degrees), `len` px long: its shadow and its dark
+    /// outline, then its sprite (or a plain needle when its files are missing).
+    fn draw_hand(&self, p: &mut Painter<'_>, sprite: &Sprite, (c, deg): (Vec2, f32), len: f32, w: [f32; KEYS]) {
+        let turn = deg.to_radians();
+        if !sprite.ready() {
+            let needle = Shape::needle(c, (deg - 90.0).to_radians(), len, 0.15 * len, 8.0, 3.0);
+            p.fill(&needle, self.palette.roles.ink);
+            return;
+        }
+        // Black copies need one key only: the light does not change a silhouette.
+        let flat = [1.0, 0.0, 0.0];
+        for (offset, alpha) in CAST {
+            art::turned(p, sprite, c + offset, turn, Color::BLACK.with_alpha(alpha), flat);
+        }
+        for offset in HAND_OUTLINE {
+            art::turned(p, sprite, c + offset, turn, Color::BLACK, flat);
+        }
+        art::turned(p, sprite, c, turn, Color::WHITE, w);
+    }
+
+    /// The centre hands: revs under speed, as the real car's (references 07 and 09), and the turned
+    /// hub cap over both.
     fn draw_centre_hands(&self, p: &mut Painter<'_>, pal: &Palette, w: [f32; KEYS]) {
-        let ink = pal.roles.ink;
         let rev = self.scale.angle(self.rev.value());
         let top = self.speed_top();
         let v = finite_or(self.speed_hand.value(), 0.0).clamp(0.0, top);
-        let sp = SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
-        // The dark outline under both hands first, so neither outline covers the other hand.
-        let dark = pal.roles.oled_black;
-        for (sprite, deg) in [(&self.art.hand_rpm, rev), (&self.art.hand_speed, sp)] {
-            if sprite.ready() {
-                for o in HAND_OUTLINE {
-                    art::turned(p, sprite, C + o, deg.to_radians(), 1.0, dark, w);
-                }
-            }
-        }
-        if !art::turned(p, &self.art.hand_rpm, C, rev.to_radians(), 1.0, Color::WHITE, w) {
-            p.fill(
-                &Shape::needle(C, (rev - 90.0).to_radians(), 0.60 * R, 0.08 * R, 8.0, 4.0),
-                ink,
-            );
-        }
-        if !art::turned(p, &self.art.hand_speed, C, sp.to_radians(), 1.0, Color::WHITE, w) {
-            p.fill(
-                &Shape::needle(C, (sp - 90.0).to_radians(), SPEED_HAND * R, 0.12 * R, 7.0, 3.0),
-                ink,
-            );
-        }
-        let cap = pal.roles.ink.intensity(LEVEL_HUB_CAP);
-        if !art::turned(p, &self.art.hub_cap, C, 0.0, 1.0, cap, w) {
-            p.fill(&Shape::circle(C, 10.0), printed(ink, Y_ENGRAVE));
-            p.stroke(&Shape::circle(C, 10.0), printed(ink, Y_HUB), Stroke::new(1.0));
+        let speed = SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
+        self.draw_hand(p, &self.art.hand_rpm, (C, rev), 0.575 * R, w);
+        self.draw_hand(p, &self.art.hand_speed, (C, speed), 0.80 * R, w);
+        if !art::turned(p, &self.art.hub_cap, C, 0.0, Color::WHITE, w) {
+            p.fill(&Shape::circle(C, 13.0), steel(C, 13.0));
+            p.fill(&Shape::circle(C, 4.0), pal.roles.oled_black);
         }
     }
 }
 
-/// True when a brand's logo is a wordmark, which cannot read in the 28 x 44 px zone beside the ruby
-/// and is engraved on the 1 / 250 plate instead: its art (the loaded image's own size) is wider
-/// than [`WORDMARK_ASPECT`], or it has no image and shows its name. An image whose size is not
-/// known yet stays in the zone, where the kit fits it whole.
-fn is_wordmark(has_image: bool, size: Option<(u32, u32)>, brand_name: &str) -> bool {
-    if has_image {
-        size.is_some_and(|(w, h)| w as f32 > WORDMARK_ASPECT * h.max(1) as f32)
-    } else {
-        !brand_name.trim().is_empty()
-    }
+/// True when a logo picture of this size is a wordmark (see [`WORDMARK_ASPECT`]).
+fn is_wordmark((w, h): (u32, u32)) -> bool {
+    w as f32 >= WORDMARK_ASPECT * h.max(1) as f32
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{is_wordmark, LOGO_SIZE, PLAQUE_W, WORDMARK_ASPECT, WORDMARK_H};
+    use super::super::WIN_ROUND;
+    use super::*;
     use std::path::Path;
 
     /// A PNG's width and height from its IHDR chunk (bytes 16..24, big-endian).
@@ -961,15 +977,15 @@ mod tests {
     }
 
     /// The size of `(w, h)` fitted whole into `boxed` (the kit's logo fit never crops).
-    fn contain(boxed: (f32, f32), (w, h): (u32, u32)) -> (f32, f32) {
+    fn contain(boxed: Vec2, (w, h): (u32, u32)) -> Vec2 {
         let (w, h) = (w.max(1) as f32, h.max(1) as f32);
-        let k = (boxed.0 / w).min(boxed.1 / h);
-        (w * k, h * k)
+        let k = (boxed.x / w).min(boxed.y / h);
+        vec2(w * k, h * k)
     }
 
-    /// Board v2.8b and Lead · Design's ruling of 12-16 12:14: every brand's dial art lands where it
-    /// reads whole. An emblem fits the 28 x 44 px zone at 16 px or more on its short side; a
-    /// wordmark goes to the plate at 7 px tall or more; nothing is cropped.
+    /// Every brand's dial art reads in the window (TJX, 2026-12-16: "we have the current cars logo
+    /// somewhere"): a wordmark on the row is 8 px tall or more, a badge 13 px or more on its short
+    /// side.
     #[test]
     fn every_brand_logo_lands_whole_and_legible() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logos");
@@ -981,25 +997,14 @@ mod tests {
                 continue;
             }
             let size = png_size(&path);
-            if is_wordmark(true, Some(size), "") {
-                let (w, h) = contain((PLAQUE_W, WORDMARK_H), size);
-                assert!(
-                    w <= PLAQUE_W + 1e-3 && h <= WORDMARK_H + 1e-3,
-                    "{name} overflows the plate"
-                );
-                assert!(h >= 7.0, "{name} is {h:.1} px tall on the plate");
+            if is_wordmark(size) {
+                let s = contain(ROW_SIZE, size);
+                assert!(s.y >= 8.0, "{name} is {:.1} px tall on the row", s.y);
                 seen.1 += 1;
             } else {
-                let (w, h) = contain((LOGO_SIZE.x, LOGO_SIZE.y), size);
-                assert!(
-                    w <= LOGO_SIZE.x + 1e-3 && h <= LOGO_SIZE.y + 1e-3,
-                    "{name} overflows the zone"
-                );
-                assert!(
-                    w.min(h) >= LOGO_SIZE.x / WORDMARK_ASPECT - 1e-3,
-                    "{name} is {:.1} px on its short side",
-                    w.min(h)
-                );
+                let s = contain(BADGE_SIZE, size);
+                let short = s.x.min(s.y);
+                assert!(short >= 13.0, "{name} is {short:.1} px on its short side");
                 seen.0 += 1;
             }
         }
@@ -1007,14 +1012,51 @@ mod tests {
     }
 
     #[test]
-    fn the_wordmark_rule_reads_the_art_or_the_name() {
+    fn a_wide_logo_is_a_wordmark() {
         // Porsche's dial art (1024 x 128) and Toyota's (1024 x 758), as in assets/logos.
-        assert!(is_wordmark(true, Some((1024, 128)), "Porsche"));
-        assert!(!is_wordmark(true, Some((1024, 758)), "Toyota"));
-        // A brand with no art shows its name, a wordmark; nothing at all is not one.
-        assert!(is_wordmark(false, None, "Hennessey"));
-        assert!(!is_wordmark(false, None, "  "));
-        // Art whose size is not known yet stays in the zone, fitted whole by the kit.
-        assert!(!is_wordmark(true, None, "Porsche"));
+        assert!(is_wordmark((1024, 128)));
+        assert!(!is_wordmark((1024, 758)));
+        assert!(is_wordmark((8, 0)), "no division by a zero height");
+    }
+
+    #[test]
+    fn every_window_mark_sits_inside_the_lens() {
+        for (pos, size) in [
+            (ROW_AT, vec2(NAME_W, NAME_CAP)),
+            (PAIR_LOGO_AT, PAIR_LOGO_SIZE),
+            (PAIR_NAME_AT, vec2(PAIR_NAME_W, PAIR_NAME_CAP)),
+            (BADGE_AT, BADGE_SIZE),
+            (PAIR_BADGE_AT, PAIR_BADGE_SIZE),
+            (UNIT_UNDER_AT, vec2(30.0, UNIT_UNDER_CAP)),
+            (UNIT_AT, vec2(36.0, UNIT_CAP)),
+            (SPEED_AT, vec2(64.0, SPEED_CAP)),
+        ] {
+            let corner = vec2(pos.x.abs() + size.x * 0.5, pos.y + size.y * 0.5);
+            assert!((corner - C).length() <= WIN_ROUND, "{pos:?} {size:?}");
+        }
+    }
+
+    #[test]
+    fn a_figure_keeps_its_gap_to_its_tick_all_the_way_round() {
+        let size = vec2(30.0, 16.0);
+        for deg in [-131.0_f32, -90.0, -45.0, 0.0, 30.0, 90.0, 131.0] {
+            let d = clear_of(Vec2::ZERO, 165.0, deg, size);
+            let dir = at(Vec2::ZERO, 1.0, deg);
+            // Walking back from the figure's middle along its ray, its box ends at 165 px.
+            let edge = (size.x * 0.5 / dir.x.abs().max(1e-3)).min(size.y * 0.5 / dir.y.abs().max(1e-3));
+            assert!((d.length() - edge - 165.0).abs() < 0.1, "{deg}");
+        }
+    }
+
+    #[test]
+    fn the_heat_stops_run_up_from_the_bare_steel() {
+        for stops in [&HEAT[..], &HEAT_LIMITER[..]] {
+            assert!(stops.len() <= 8, "the kit's gradient holds 8 stops");
+            assert!(stops.windows(2).all(|s| s[0].0 < s[1].0));
+            assert_eq!((stops[0].0, stops[stops.len() - 1].0), (0.0, 1.0));
+        }
+        // At zero rpm the ring is the bare steel: the heat adds nothing at rest.
+        assert_eq!(HEAT[0].1, [1.0; 3]);
+        assert_eq!(HEAT[0].2, [0.0; 3]);
     }
 }

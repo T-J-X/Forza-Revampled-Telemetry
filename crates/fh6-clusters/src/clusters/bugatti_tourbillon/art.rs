@@ -40,18 +40,16 @@ impl Sprite {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Art {
     pub plate: Set,
+    /// The 24-tooth wheel under each centre ruby.
     pub wheel: Sprite,
-    /// The 40-tooth centre wheel (board v2.8).
-    pub centre_wheel: Sprite,
-    /// The right dial's 18-tooth wheel under each of its rubies (board v2.8).
+    /// The 18-tooth wheel under each of the right dial's rubies.
     pub wheel_right: Sprite,
-    /// The hands' turned hub cap (board v2.8).
+    /// The four brackets that carry the centre rubies.
+    pub brackets: Sprite,
+    /// The centre hands' turned hub cap.
     pub hub_cap: Sprite,
-    pub pinion: Sprite,
-    pub rack: Sprite,
     pub hand_rpm: Sprite,
     pub hand_speed: Sprite,
-    pub hand_sub: Sprite,
     pub hand_power: Sprite,
     pub hand_torque: Sprite,
 }
@@ -92,15 +90,12 @@ impl Art {
             side,
         };
         Self {
-            wheel: sprite("wheel24", 52.0),
-            centre_wheel: sprite("wheel40", 91.0),
-            wheel_right: sprite("wheel18", 35.0),
+            wheel: sprite("wheel24", 64.0),
+            wheel_right: sprite("wheel18", 46.0),
+            brackets: sprite("brackets", 197.0),
             hub_cap: sprite("hub_cap", 30.0),
-            pinion: sprite("pinion10", 32.0),
-            rack: sprite("rack", 71.0),
             hand_rpm: sprite("hand_rpm", 264.0),
-            hand_speed: sprite("hand_speed", 365.0),
-            hand_sub: sprite("hand_sub", 103.0),
+            hand_speed: sprite("hand_speed", 348.0),
             hand_power: sprite("hand_power", 228.0),
             hand_torque: sprite("hand_torque", 147.0),
             plate: set(setup, "plate_cockpit"),
@@ -147,21 +142,12 @@ pub fn blend(p: &mut Painter<'_>, set: &Set, rect: Rect, tint: Color, w: [f32; K
 }
 
 /// Draws `sprite` centred on `pivot`, turned `turn` radians clockwise from its rest (a hand from
-/// pointing up), scaled by `scale`, tinted. False when a key is missing.
-pub fn turned(
-    p: &mut Painter<'_>,
-    sprite: &Sprite,
-    pivot: Vec2,
-    turn: f32,
-    scale: f32,
-    tint: Color,
-    w: [f32; KEYS],
-) -> bool {
+/// pointing up), tinted. False when a key is missing.
+pub fn turned(p: &mut Painter<'_>, sprite: &Sprite, pivot: Vec2, turn: f32, tint: Color, w: [f32; KEYS]) -> bool {
     if !sprite.ready() {
         return false;
     }
-    let side = (sprite.side * scale).max(1.0);
-    let rect = Rect::from_center_size(pivot, Vec2::splat(side));
+    let rect = Rect::from_center_size(pivot, Vec2::splat(sprite.side));
     p.scoped(|p| {
         p.rotate_about(turn, pivot);
         blend(p, &sprite.set, rect, tint, w);

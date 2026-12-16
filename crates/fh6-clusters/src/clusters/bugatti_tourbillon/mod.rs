@@ -1,29 +1,31 @@
 //! Bugatti Tourbillon (`ClusterTheme::BugattiTourbillon`), catalog row 9: Hypercar, Classic
-//! Analog family, cockpit only. A recreation of the Tourbillon's three-dial cluster (board v2.8,
-//! Penpot page `07 · BugattiTourbillon`; RESEARCH.md §11).
+//! Analog family, cockpit only. A recreation of the Tourbillon's three-dial cluster (board v2.9c,
+//! Penpot page `07 · BugattiTourbillon`; RESEARCH.md §11; the measurements in MEASURED.md).
 //!
-//! The Blender movement plate (`art.rs`, recipe `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`)
-//! is drawn at full strength and cross-faded across its three key lights by lateral G; the
-//! printed scales, the live hands, the visible gear train and the red zone are drawn on top
-//! (board v2.9: the real car's bright aluminium and white numerals; TJX, 2026-12-16).
+//! The Blender plate (`art.rs`, recipe `tools/asset-forge/src/recipes/bugatti_tourbillon.rs`) is the
+//! real car's aluminium housing and open movement, with the maker's lettering cut into it. It is
+//! cross-faded across its three key lights by lateral G; the printed scales, the turning wheels,
+//! the heat-coloured rev ring, the rubies and the live hands are drawn on top.
 //!
 //! Zone table (local 4K px round the cockpit anchor (1920, 1835); the envelope is 1440 × 560
 //! from (−720, −320)):
 //!
 //! | Zone | Part | Centre | Size | Holds |
 //! |---|---|---|---|---|
-//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the outer scale (0.70–0.78 R, numerals at 0.87 R), revs on the raised ring (ticks 0.60–0.66 R, numerals at 0.545 R), the red zone at 0.695 R from the live shift rpm to the limiter, the gear train inside 0.48 R (three wheels and the 40-tooth centre wheel), the fourth ruby at 9 o'clock (0.42 R) with the logo zone beside it, the window at 6 o'clock (gear and speed) |
-//! | L | left dial | (−350, 64) | R 140 | rank 4: tyre temperatures (two white batons, the rear shorter), boost, fuel on three sub-dials (R 57) |
-//! | RT | right dial | (350, 64) | R 135 | rank 4: power (outer, 0.80–0.92 R) and torque (inner, 0.50–0.57 R, numerals 2 to 10), a wheel under each of its four rubies |
+//! | C | centre dial | (0, −76) | R 210 | ranks 1–3: speed on the black outer ring (ticks 0.705–0.762 R, raised numerals outside 0.786 R), revs on the raised ring (0.474–0.572 R), which heats up to the rev hand, the red line at 0.478 R from the live shift rpm to the end of the scale, three wheels and four rubies round the hub, a small magenta ruby above the ring, and the window at 6 o'clock (gear, speed, unit, the car's logo) |
+//! | L | left dial | (−350, 64) | R 140 | rank 4: tyre temperatures (front and rear batons), boost, fuel on three sub-dials (R 57) |
+//! | RT | right dial | (350, 64) | R 135 | rank 4: power (outer, 0.815–0.855 R) and torque (inner, 0.52–0.56 R), a wheel under each of its four rubies |
 //!
 //! Signature moments:
-//! - **The limiter:** the real dial's red zone is the rev instrument (`zone.rs`): it brightens
-//!   in three steps, lights full and steady at the shift with the gear in the window turning red,
-//!   and on the limiter only its last 28 px strobe white-hot (dark on the off phase, 10 Hz on the
-//!   shared strobe) while the gear pulses at 2 Hz (HeroGear; rev-limiter spec RL4, RL13, RL20).
-//! - **The retrograde drop:** on an upshift the rev hand falls back on its spring and every wheel,
-//!   the pinion and the rack of its train run back with it at their ratios (`train.rs`), while
-//!   the window shows the new gear. At idle the movement is still.
+//! - **The heat and the limiter:** the steel rev ring takes the colours of tempered steel behind the
+//!   rev hand, straw to blue at the shift point, and the movement's rubies light one by one into the
+//!   shift. The red line brightens in three steps and lights full at the shift with the gear in the
+//!   window turning red (`zone.rs`). On the limiter the whole ring holds one steady red, only the
+//!   line's last 28 px flash white (10 Hz on the shared strobe), and the gear pulses at 2 Hz
+//!   (HeroGear; rev-limiter spec RL4, RL13, RL20).
+//! - **The retrograde drop:** on an upshift the rev hand falls back on its spring and the wheels under
+//!   the rubies run back with it (`train.rs`), while the window shows the new gear. At idle the
+//!   movement is still.
 //!
 //! Telemetry: rpm, the shift and limiter rpm, `on_limiter`, gear, speed and lateral G from
 //! `Signals`; power and boost from the packet (verified fields); torque derived from power and
@@ -46,7 +48,6 @@ use fh6_kit::{
     vec2, Cluster, FontId, FontRole, FrameInput, Layout, Logo, LogoZone, Painter, Palette, Signals, Smoothed,
     SpeedUnit, Spring, SpringSpec, Tokens, Vec2, View,
 };
-use train::TrainAngles;
 use zone::RedZone;
 
 /// The centre dial: centre and radius (local px).
@@ -60,54 +61,38 @@ const RT: Vec2 = Vec2 { x: 350.0, y: 64.0 };
 const RTR: f32 = 135.0;
 /// The left dial's sub-dials (tyre °C, boost, fuel) and their radius.
 const SUBS: [Vec2; 3] = [
-    Vec2 { x: -406.0, y: 16.4 },
-    Vec2 { x: -291.2, y: 22.0 },
-    Vec2 { x: -343.0, y: 131.2 },
+    Vec2 { x: -414.5, y: 30.2 },
+    Vec2 { x: -289.6, y: 27.1 },
+    Vec2 { x: -347.0, y: 135.7 },
 ];
 const SUB_R: f32 = 57.0;
-/// The window at 6 o'clock, the real car's D-shaped lens (board v2.9, reference 02; the plate's
-/// recipe draws the same): the straight top's y, its half width, the round bottom's radius and the
-/// top corners' drop.
-const WIN_TOP: f32 = 43.7;
-const WIN_HALF: f32 = 121.8;
-const WIN_ROUND: f32 = 139.65;
-const WIN_CORNER: f32 = 10.0;
+/// The window at 6 o'clock, the real car's lens (board v2.9c, reference 02; the plate has the same
+/// opening): the straight top's y and its half width, the shoulders, and the round bottom's radius
+/// about the dial's centre.
+const WIN_TOP: f32 = 32.0;
+const WIN_TOP_HALF: f32 = 74.0;
+const WIN_SHOULDER: Vec2 = Vec2 { x: 119.0, y: 62.0 };
+const WIN_ROUND: f32 = 180.0;
 /// Points of the window's outline (the top edge's two ends, then the round bottom from right to
 /// left), for the plate's procedural fallback.
 const WIN_POINTS: usize = 26;
-/// The fourth ruby at 9 o'clock in its own setting (board v2.8, reference 04), as a share of R.
-const JEWEL9_R: f32 = 0.42;
-/// The logo zone beside it, between the ruby (its setting ends at x -80) and the centre wheel's
-/// teeth (they reach x -47 on this row): centre and size (board v2.8b r3: 28 x 44 px, clear of
-/// both by 2 px or more, so nothing turning ever covers the emblem; no recess or rim).
-const LOGO_C: Vec2 = Vec2 { x: -63.0, y: -76.0 };
-const LOGO_SIZE: Vec2 = Vec2 { x: 28.0, y: 44.0 };
-/// The red zone's ring (board v2.9: the real dial's red zone on the rev ring's edge).
-const ZONE_RING: f32 = 0.695 * R;
-/// The gear train: the three 24-tooth wheels sit 0.30 R from the hub at 12, 3 and 6 o'clock.
-const WHEEL_ORBIT: f32 = 0.30 * R;
-const WHEEL_AT_DEG: [f32; 3] = [0.0, 90.0, 180.0];
-/// The pinion's offset from the 12 o'clock wheel (board v2.6: 1.5 and 0.55 wheel radii).
-const PINION_OFFSET: Vec2 = Vec2 {
-    x: 1.5 * train::WHEEL_PITCH_PX,
-    y: 0.55 * train::WHEEL_PITCH_PX,
-};
-/// The rack's x from the hub (its teeth meet the 3 o'clock wheel).
-const RACK_X: f32 = WHEEL_ORBIT + train::WHEEL_PITCH_PX + 1.3;
-/// The centre wheel's tip radius (it meshes the three wheels).
-const CENTRE_WHEEL_R: f32 = WHEEL_ORBIT - train::WHEEL_PITCH_PX - 1.0;
-/// Rest phases of the wheels (degrees), so the three do not look stamped from one frame.
-const WHEEL_PHASE: [f32; 3] = [0.0, 5.0, 11.0];
-// The rack and the wheels stay inside the open face (0.48 R).
-const _: () = assert!(RACK_X + 6.0 < 0.48 * R);
-const _: () = assert!(WHEEL_ORBIT + train::WHEEL_PITCH_PX + 3.0 < 0.48 * R);
-// The logo zone clears the centre wheel's teeth (pitch radius plus their 3 px tip, and 1 px) and
-// the 9 o'clock ruby's setting (its radius is under 10 px), so nothing turning covers the emblem.
-const _: () = assert!(LOGO_C.x + 0.5 * LOGO_SIZE.x <= -(CENTRE_WHEEL_R + 4.0));
-const _: () = assert!(LOGO_C.x - 0.5 * LOGO_SIZE.x >= -(JEWEL9_R * R) + 10.0);
+/// The red line's ring, the rev ring's polished inner bezel (board v2.9c).
+const ZONE_RING: f32 = 0.478 * R;
+/// The turning wheels under the centre rubies: radius (share of R), angle and direction.
+const WHEELS: [(f32, f32, f32); 3] = [(0.282, 0.0, 1.0), (0.335, 85.0, -1.0), (0.267, 180.0, 1.0)];
+/// The four rubies round the hub (radius as a share of R, angle), each where the real one sits, and
+/// the share of the shift rpm from which it lights; then the small magenta one above the rev ring.
+const RUBIES: [(f32, f32, f32); 4] = [
+    (0.282, 0.0, 0.80),
+    (0.335, 85.0, 0.86),
+    (0.267, 180.0, 0.92),
+    (0.342, 275.0, 0.97),
+];
+const RUBY_TOP: (f32, f32, f32) = (0.644, 0.0, 0.98);
 
 /// The rev hand's full sweep: from −135° (zero) over 270°.
 const REV_START_DEG: f32 = -135.0;
+const REV_SWEEP_DEG: f32 = 270.0;
 /// The speed scale: from −131° over 262°.
 const SPEED_START_DEG: f32 = -131.0;
 const SPEED_SWEEP_DEG: f32 = 262.0;
@@ -115,11 +100,13 @@ const SPEED_SWEEP_DEG: f32 = 262.0;
 /// and, on the MPH cluster (Bugatti's VP1 MPH plate, reference 12), to 360 mph (numerals every 30).
 const SPEED_TOP_KMH: f32 = 550.0;
 const SPEED_TOP_MPH: f32 = 360.0;
-/// The power scale: from −140° over 280°; torque from −120° over 240°.
-const POWER_START_DEG: f32 = -140.0;
-const POWER_SWEEP_DEG: f32 = 280.0;
-const TORQUE_START_DEG: f32 = -120.0;
-const TORQUE_SWEEP_DEG: f32 = 240.0;
+/// The power and torque scales: both from −135° over 270° (board v2.9c).
+const POWER_START_DEG: f32 = -135.0;
+const POWER_SWEEP_DEG: f32 = 270.0;
+const TORQUE_START_DEG: f32 = -135.0;
+const TORQUE_SWEEP_DEG: f32 = 270.0;
+/// The tyre scale runs this far each side of 12 o'clock (the front) and of 6 o'clock (the rear).
+const TYRE_HALF_SWEEP_DEG: f32 = 78.0;
 /// The torque scale's top (N·m; printed ×100).
 const TORQUE_TOP_NM: f32 = 1000.0;
 /// The rev scale's top is the next thousand above the limiter, within these bounds (thousands).
@@ -177,7 +164,7 @@ impl RevScale {
         let top_k = thousands.saturating_add(1).clamp(REV_TOP_MIN, REV_TOP_MAX);
         Self {
             top_k,
-            deg_per_k: train::HAND_SWEEP_DEG / top_k as f32,
+            deg_per_k: REV_SWEEP_DEG / top_k as f32,
         }
     }
 
@@ -213,17 +200,14 @@ fn at(c: Vec2, r: f32, deg: f32) -> Vec2 {
 
 /// The window's outline (local px).
 fn window_outline() -> [Vec2; WIN_POINTS] {
-    let (sx, sy) = (WIN_HALF - 1.0, WIN_TOP + WIN_CORNER);
-    let cy = sy - (WIN_ROUND * WIN_ROUND - sx * sx).max(0.0).sqrt();
-    let a0 = (sy - cy).atan2(sx);
+    let a0 = (WIN_SHOULDER.y - C.y).atan2(WIN_SHOULDER.x);
     let a1 = core::f32::consts::PI - a0;
     let mut pts = [Vec2::ZERO; WIN_POINTS];
-    pts[0] = vec2(-WIN_HALF + WIN_CORNER, WIN_TOP);
-    pts[1] = vec2(WIN_HALF - WIN_CORNER, WIN_TOP);
+    pts[0] = vec2(-WIN_TOP_HALF, WIN_TOP);
+    pts[1] = vec2(WIN_TOP_HALF, WIN_TOP);
     let n = WIN_POINTS - 2;
     for (i, slot) in pts.iter_mut().skip(2).enumerate() {
-        let a = a0 + (a1 - a0) * i as f32 / (n - 1) as f32;
-        *slot = vec2(WIN_ROUND * a.cos(), cy + WIN_ROUND * a.sin());
+        *slot = Vec2::polar(C, WIN_ROUND, a0 + (a1 - a0) * i as f32 / (n - 1) as f32);
     }
     pts
 }
@@ -267,8 +251,7 @@ pub struct BugattiTourbillon {
     palette: Palette,
     view: View,
     logo: Logo,
-    /// The same logo set to show the brand only: the 28 x 44 px zone beside the 9 o'clock ruby takes
-    /// no name (board v2.8a: the driver's name goes on the 1 / 250 plate).
+    /// The same logo set to show the brand only: the window places the driver's name itself.
     logo_brand: Logo,
     scale: RevScale,
     /// The rev hand (rpm) and the speed hand (display units).
@@ -280,9 +263,10 @@ pub struct BugattiTourbillon {
     /// The limiter strobe's own clock (s since `on_limiter` came on) and last frame's flag.
     strobe_t: f32,
     limiter_seen: bool,
-    /// The train this frame and whether each part's teeth blur (wheel, pinion, centre).
-    train: TrainAngles,
-    blur: [bool; 3],
+    /// The turn (degrees) of the centre wheels and of the right dial's, and whether their teeth blur
+    /// this frame.
+    wheel_deg: [f32; 2],
+    blur: [bool; 2],
     /// Power (shown unit), its learned peak and the printed scale top; torque (N·m).
     power: Smoothed<f32>,
     power_peak: f32,
@@ -296,7 +280,6 @@ pub struct BugattiTourbillon {
     fuel_full: bool,
     light: VirtualLight,
     window: [Vec2; WIN_POINTS],
-    nano_cap: f32,
 }
 
 impl BugattiTourbillon {
@@ -341,8 +324,8 @@ impl BugattiTourbillon {
             zone: RedZone::new(&t.rev_stages),
             strobe_t: 0.0,
             limiter_seen: false,
-            train: TrainAngles::default(),
-            blur: [false; 3],
+            wheel_deg: [0.0; 2],
+            blur: [false; 2],
             power: Smoothed::new(0.0, POWER_TAU_S),
             power_peak: 0.0,
             power_top: 1000.0,
@@ -353,7 +336,6 @@ impl BugattiTourbillon {
             fuel_full: false,
             light: VirtualLight::new(t),
             window: window_outline(),
-            nano_cap: t.type_scale.nano,
         }
     }
 
@@ -448,20 +430,19 @@ impl BugattiTourbillon {
         }
     }
 
-    /// The train from the rev hand, and which parts must blur this frame.
-    fn feed_train(&mut self, snap: bool) {
-        let hand_deg = self.scale.angle(self.rev.value()) - REV_START_DEG;
-        let next = train::angles(hand_deg);
-        self.blur = if snap {
-            [false; 3]
-        } else {
-            [
-                train::aliases(next.wheel - self.train.wheel, train::Z_WHEEL),
-                train::aliases(next.pinion - self.train.pinion, train::Z_PINION),
-                train::aliases(next.centre - self.train.centre, train::Z_CENTRE),
-            ]
-        };
-        self.train = next;
+    /// The wheels from the rev and power hands, and which of them must blur this frame.
+    fn feed_wheels(&mut self, snap: bool) {
+        let rev = self.scale.angle(self.rev.value()) - REV_START_DEG;
+        let power = self.sat[0].value() * POWER_SWEEP_DEG;
+        let next = [
+            train::wheel_deg(rev, train::RATIO),
+            train::wheel_deg(power, train::RATIO_RIGHT),
+        ];
+        let teeth = [train::Z_WHEEL, train::Z_WHEEL_RIGHT];
+        for (i, blur) in self.blur.iter_mut().enumerate() {
+            *blur = !snap && train::aliases(next[i] - self.wheel_deg[i], teeth[i]);
+        }
+        self.wheel_deg = next;
     }
 }
 
@@ -501,7 +482,6 @@ impl Cluster for BugattiTourbillon {
             finite_or(sig.rpm_rate, 0.0)
         };
         self.rev.update_tracking(rpm, rate, dt);
-        self.feed_train(snap);
 
         // The rubies: the shared split latch (shift steady, only `on_limiter` strobes), on the
         // strobe's own clock from the frame the limiter comes on.
@@ -519,6 +499,7 @@ impl Cluster for BugattiTourbillon {
         }
         self.speed_hand.update(finite_or(sig.speed, 0.0), dt);
         self.feed_satellites(input, snap, dt);
+        self.feed_wheels(snap);
         self.light.update(finite_or(sig.g_lat, 0.0), dt);
         self.limiter_seen = sig.on_limiter;
     }
@@ -580,10 +561,10 @@ mod tests {
                 let shift = lim * pct;
                 let a0 = s.angle(shift);
                 assert!(a0 <= a + 1e-3, "lim {lim} pct {pct}");
-                assert!(zone::tip_deg(ZONE_RING) > 0.0 && zone::tip_deg(ZONE_RING) < 15.0);
+                assert!(zone::tip_deg(ZONE_RING) > 0.0 && zone::tip_deg(ZONE_RING) < 17.0);
             }
-            // Numeral spacing along the ring at 0.545 R stays over 18 px.
-            let spacing = (0.545 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
+            // Numeral spacing along the ring at 0.522 R stays over 18 px.
+            let spacing = (0.522 * R) * (s.deg_per_k * s.numeral_step() as f32).to_radians();
             assert!(spacing > 18.0, "numerals {spacing} px apart at limiter {lim}");
         }
     }
@@ -643,18 +624,20 @@ mod tests {
     fn the_window_outline_is_closed_and_inside_the_centre_dial() {
         let w = window_outline();
         for p in w {
-            assert!(p.x.abs() <= WIN_HALF + 1e-3);
-            assert!(p.y >= WIN_TOP - 1e-3 && p.y <= 123.0, "{p:?}");
-            assert!((p - C).length() <= R + 1.0, "{p:?} outside the dial");
+            assert!(p.x.abs() <= WIN_SHOULDER.x + 3.0, "{p:?}");
+            assert!(p.y >= WIN_TOP - 1e-3 && p.y <= C.y + WIN_ROUND + 1e-3, "{p:?}");
+            assert!((p - C).length() <= R, "{p:?} outside the dial");
         }
     }
 
     #[test]
-    fn the_train_meshes_on_the_plate() {
-        // The three wheels touch the centre wheel and the pinion touches the 12 o'clock wheel.
-        assert!((WHEEL_ORBIT - CENTRE_WHEEL_R - train::WHEEL_PITCH_PX - 1.0).abs() < 1e-3);
-        let gap = PINION_OFFSET.length();
-        assert!(gap > train::WHEEL_PITCH_PX && gap < train::WHEEL_PITCH_PX + 14.0);
+    fn every_wheel_turns_under_a_ruby_and_the_rubies_light_in_order() {
+        for (w, r) in WHEELS.iter().zip(RUBIES) {
+            assert_eq!((w.0, w.1), (r.0, r.1));
+        }
+        let from = RUBIES.map(|r| r.2);
+        assert!(from.windows(2).all(|f| f[0] < f[1]) && from[3] < RUBY_TOP.2);
+        assert!(RUBY_TOP.2 + 0.02 <= 1.0, "every ruby is lit at the shift point");
     }
 
     #[test]
