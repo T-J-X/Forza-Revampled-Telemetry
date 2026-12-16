@@ -65,6 +65,11 @@ mod geom {
     /// Frame tilt per steer unit (degrees) and its clamp (variant A, orch-hypercar 2026-12-16).
     pub const TILT_PER_STEER: f32 = 0.1;
     pub const TILT_MAX: f32 = 4.0;
+    /// The carbon-twill hub under the post, round the pivot (the recipe's `g::HUB_*`): its arc's
+    /// top, the chord where the envelope cuts it, and half that chord.
+    pub const HUB_TOP: f32 = H * 0.5 + 8.0;
+    pub const HUB_BOT: f32 = 248.0;
+    pub const HUB_HALF: f32 = 140.0;
     /// The cockpit envelope in local px.
     pub const ENVELOPE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
 
@@ -909,7 +914,8 @@ fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
     p.stroke(&Shape::circle(c, r * 0.86), rim, Stroke::rim_px(1.5));
 }
 
-/// The frame without its render: a dark body with a thin bright edge and its post.
+/// The frame without its render: a dark body with a thin bright edge, its post, and the hub's
+/// top in front of the body's lower border.
 fn fallback_frame(p: &mut Painter<'_>, pal: &Palette) {
     let ink = pal.roles.ink;
     let body = Rect::from_xywh(C.x - W * 0.56, C.y - H * 0.5 - 0.09 * W, W * 1.12, H + 0.13 * W);
@@ -919,6 +925,25 @@ fn fallback_frame(p: &mut Painter<'_>, pal: &Palette) {
         p.fill(&shape, ink.intensity(0.006).with_alpha(1.0));
         p.stroke(&shape, ink.intensity(0.15), Stroke::rim_px(2.0));
     }
+    let hub = hub_outline();
+    let shape = Shape::Polygon { points: &hub };
+    p.fill(&shape, ink.intensity(0.012).with_alpha(1.0));
+    p.stroke(&shape, ink.intensity(0.15), Stroke::rim_px(2.0));
+}
+
+/// The hub's segment (`geom::HUB_*`) as a closed polygon round the cluster centre, on the stack.
+fn hub_outline() -> [Vec2; 17] {
+    use geom::{HUB_BOT, HUB_HALF, HUB_TOP};
+    let s = HUB_BOT - HUB_TOP;
+    let r = (HUB_HALF * HUB_HALF + s * s) / (2.0 * s);
+    let cy = HUB_TOP + r;
+    let t0 = (HUB_HALF / r).clamp(-1.0, 1.0).asin();
+    let mut pts = [C; 17];
+    for (i, q) in pts.iter_mut().enumerate() {
+        let t = -t0 + 2.0 * t0 * i as f32 / 16.0;
+        *q = C + vec2(r * t.sin(), cy - r * t.cos());
+    }
+    pts
 }
 
 /// `v`, or 0 when it is not a number, counted as a repair for the dash gates' G5.

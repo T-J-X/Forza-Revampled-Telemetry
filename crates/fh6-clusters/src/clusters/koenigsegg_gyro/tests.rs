@@ -28,13 +28,36 @@ fn the_turned_frame_stays_inside_the_envelope() {
     // The body's corners and the narrower post's, as the board draws them (with 5 px of rim).
     let (bx, by0, by1) = (W * 0.56 + 5.0, -H * 0.5 - 0.09 * W - 5.0, H * 0.5 + 0.04 * W + 5.0);
     let (px, py) = (W * 0.125 + 5.0, H * 0.5 + 0.07 * W + 5.0);
-    let body = [[-bx, by0], [bx, by0], [-bx, by1], [bx, by1], [-px, py], [px, py]];
+    // The hub's chord ends, where its segment reaches lowest and widest.
+    let (hx, hy) = (geom::HUB_HALF, geom::HUB_BOT);
+    let body = [
+        [-bx, by0],
+        [bx, by0],
+        [-bx, by1],
+        [bx, by1],
+        [-px, py],
+        [px, py],
+        [-hx, hy],
+        [hx, hy],
+    ];
     for deg in [-geom::TILT_MAX, geom::TILT_MAX] {
         let (s, co) = deg.to_radians().sin_cos();
         for [x, y] in body {
             let (rx, ry) = (C.x + x * co - y * s, C.y + x * s + y * co);
             assert!(rx > ex && rx < ex + ew && ry > ey && ry < ey + eh, "{rx} {ry}");
         }
+    }
+}
+
+#[test]
+fn the_fallback_hub_runs_from_its_arc_top_to_its_chord() {
+    let hub = hub_outline();
+    let top = hub.iter().map(|q| q.y - C.y).fold(f32::MAX, f32::min);
+    let ends = [hub[0], hub[16]];
+    assert!((top - geom::HUB_TOP).abs() < 0.5, "{top}");
+    for q in ends {
+        assert!((q.y - C.y - geom::HUB_BOT).abs() < 0.5, "{q:?}");
+        assert!(((q.x - C.x).abs() - geom::HUB_HALF).abs() < 0.5, "{q:?}");
     }
 }
 
