@@ -122,9 +122,10 @@ def lathe(name, prof, segs, zone):
         f.smooth = True
     return mesh_obj(name, bm)
 
-def visor(name, rb, thick, a0, a1, zb, zf0, zf1, segs=96):
+def visor(name, rb, thick, a0, a1, zb, zf0, zf1, curl=0.0, segs=96):
     # The brow over a cowl: an arc shell on the cowl body (radius rb) that is thickest and reaches
-    # furthest forward at 12 o'clock, and runs flush into the body at both ends.
+    # furthest forward at 12 o'clock, and runs flush into the body at both ends. Its front edge
+    # curls in by up to `curl` over the bezel, the hooded eyelid of the real Z's pods.
     ri = rb - 1.0
     bm = bmesh.new()
     rings = []
@@ -134,11 +135,12 @@ def visor(name, rb, thick, a0, a1, zb, zf0, zf1, segs=96):
         s = math.sin(math.pi * t)
         zf = zf0 + (zf1 - zf0) * (s ** 1.3)
         r_out = rb + thick * (s ** 0.6)
+        r_lip = ri - curl * (s ** 1.5)
         c, si = math.cos(a), math.sin(a)
         rings.append([
             bm.verts.new((r_out * c, r_out * si, zb)),
             bm.verts.new((r_out * c, r_out * si, zf)),
-            bm.verts.new((ri * c, ri * si, zf)),
+            bm.verts.new((r_lip * c, r_lip * si, zf)),
             bm.verts.new((ri * c, ri * si, zb)),
         ])
     for i in range(segs):
@@ -198,7 +200,7 @@ if KIND == 'binnacle':
     cowl = lathe('cowl', prof, 192, zone)
     for m in (BODY, BEZEL, BORE):
         cowl.data.materials.append(m)
-    brow = visor('visor', 82.1, 4.5, -14.0, 194.0, -6.0, 12.0, 40.0)
+    brow = visor('visor', 82.1, 8.0, -14.0, 194.0, -6.0, 12.0, 64.0, curl=6.0)
     brow.data.materials.append(BODY)
     hole = holdout_disc('bore_holdout', 71.5, -1.0)
     for i, x in enumerate(ARGS['pods']):
