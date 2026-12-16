@@ -13,14 +13,23 @@
 //!   faceted glass lens in a chrome collar, 32; `on` has a warm-white filament behind the lens
 //!   that the dash tints to the lamp colour (Blender).
 //!
-//! The dash draws the faces, the print, the needles, the drums and every live part with the kit;
+//! - `face_big_<light>.png` (420) and `face_small_<light>.png` (150): the printed card-stock dial
+//!   faces, rendered light grey so the dash tints them to the face colour (Blender).
+//! - `pvc_grain.png` and `stock_grain.png`: the ComfyUI raw-material grains (SDXL), the bump of
+//!   the cowls and of the faces.
+//!
+//! The dash draws the print, the needles, the drums and every live part with the kit;
 //! each part has a procedural fallback when its file is missing.
 use crate::blender;
+use crate::comfy::{self, Comfy};
 use crate::ctx::Ctx;
-use crate::error::{io_err, Result};
-use crate::img;
-use serde_json::json;
+use crate::error::{io_err, tool_err, Result};
+use crate::img::{self, Img};
+use crate::ledger::fingerprint;
+use serde_json::{json, Map};
 use std::fmt::Write as _;
+use std::path::Path;
+use std::time::Duration;
 
 const DIR: &str = "assets/clusters/hakosuka_s20";
 const SCALE: f32 = 2.0;
@@ -28,7 +37,19 @@ const MARGIN: f32 = 6.0;
 const SAMPLES: u32 = 128;
 const BLENDER_SEED: u32 = 4801;
 
-/// One part per call: `kind` is `cowl`, `bay`, `hub` or `jewel`.
+/// The black padded PVC of the dash and its cowls: a material only, never an object (SDXL draws
+/// whatever the prompt names; KPR9).
+const PVC_PROMPT: &str = "extreme macro photograph of matte black pebble grain vinyl leatherette surface, fine embossed leather grain, uniform small pebbles, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
+/// The card stock the faces are printed on.
+const STOCK_PROMPT: &str = "extreme macro photograph of matte uncoated card stock paper surface, fine cellulose fibre grain, subtle felt texture, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
+const GRAIN_NEGATIVE: &str = "text, letters, numbers, digits, symbols, grid, stitching, seams, watermark, logo, frame, border, vignette, gradient, shadow, scratches, objects, people, lowres, blurry, jpeg artifacts, color";
+const PVC_SEED: u64 = 4802;
+const STOCK_SEED: u64 = 4803;
+/// Grain texture size (a Blender input).
+const GRAIN_SIZE: usize = 1024;
+
+/// One part per call: `kind` is `face`, `cowl`, `bay`, `hub` or `jewel`. `pvc` and `stock` are
+/// the ComfyUI grains (paths; empty for the procedural stand-in).
 pub const PART: &str = r#"
 sc = reset()
 gpu_cycles(sc, samples=ARGS['samples'], denoise=True, bounces=8)
@@ -39,7 +60,7 @@ W, H = float(ARGS['w']), float(ARGS['h'])
 MARGIN, S = float(ARGS['margin']), float(ARGS['scale'])
 LIT = bool(ARGS.get('lit', False))
 
-def principled(name, base, rough, metallic=0.0, grain=0.0, transmission=0.0, ior=1.45):
+def principled(name, base, rough, metallic=0.0, grain=0.0, transmission=0.0, ior=1.45, tex='', tile=64.0):
     m, NT = new_mat(name)
     out = node(NT, 'ShaderNodeOutputMaterial')
     b = node(NT, 'ShaderNodeBsdfPrincipled')
@@ -53,15 +74,29 @@ def principled(name, base, rough, metallic=0.0, grain=0.0, transmission=0.0, ior
                 break
         b.inputs['IOR'].default_value = ior
     if grain > 0.0:
-        # a fine leather-like pebble: Voronoi distance as a bump
         tc = node(NT, 'ShaderNodeTexCoord')
-        vo = node(NT, 'ShaderNodeTexVoronoi')
-        vo.inputs['Scale'].default_value = 0.9
-        lk(NT, tc.outputs['Object'], vo.inputs['Vector'])
+        if tex and os.path.isfile(tex):
+            # the ComfyUI grain (a seamless grey modulation), tiled every `tile` 4K px
+            mp = node(NT, 'ShaderNodeMapping')
+            s = 1.0 / tile
+            mp.inputs['Scale'].default_value = (s, s, s)
+            im = node(NT, 'ShaderNodeTexImage')
+            im.image = bpy.data.images.load(tex, check_existing=True)
+            im.image.colorspace_settings.name = 'Non-Color'
+            im.extension = 'REPEAT'
+            lk(NT, tc.outputs['Object'], mp.inputs['Vector'])
+            lk(NT, mp.outputs['Vector'], im.inputs['Vector'])
+            height = im.outputs['Color']
+        else:
+            # procedural stand-in: a fine pebble from Voronoi distance
+            vo = node(NT, 'ShaderNodeTexVoronoi')
+            vo.inputs['Scale'].default_value = 0.9
+            lk(NT, tc.outputs['Object'], vo.inputs['Vector'])
+            height = vo.outputs['Distance']
         bp = node(NT, 'ShaderNodeBump')
         bp.inputs['Strength'].default_value = grain
         bp.inputs['Distance'].default_value = 0.4
-        lk(NT, vo.outputs['Distance'], bp.inputs['Height'])
+        lk(NT, height, bp.inputs['Height'])
         lk(NT, bp.outputs['Normal'], b.inputs['Normal'])
     lk(NT, b.outputs['BSDF'], out.inputs['Surface'])
     return m
@@ -114,15 +149,22 @@ resolution(sc, round(span_x * S), round(span_y * S))
 ortho_cam(sc, span_x, z=900.0, clip_end=2000.0)
 
 CHROME = principled('chrome', (0.55, 0.55, 0.57), 0.20, metallic=1.0)
-SATIN = principled('satin', (0.42, 0.42, 0.43), 0.34, metallic=1.0)
-COWL = principled('cowl_black', (0.018, 0.018, 0.017), 0.58, grain=0.25)
+SATIN = principled('satin', (0.16, 0.16, 0.165), 0.32, metallic=1.0)
+LIPCHROME = principled('lip_chrome', (0.70, 0.70, 0.72), 0.16, metallic=1.0)
+COWL = principled('cowl_black', (0.018, 0.018, 0.017), 0.58, grain=0.35, tex=ARGS.get('pvc', ''), tile=48.0)
 GLOSS = principled('cap_black', (0.012, 0.012, 0.013), 0.22)
 
-if KIND == 'cowl':
+if KIND == 'face':
+    # A printed dial face: flat matt card stock with its fibre grain, rendered light grey so
+    # the dash tints it to the face colour (default near black); the cowl's lip covers its edge.
+    STOCK = principled('stock', (0.78, 0.78, 0.77), 0.88, grain=0.12, tex=ARGS.get('stock', ''), tile=96.0)
+    face = plate_mesh('face', outline('ellipse', W, H, segs=48), 2.0, 0.6, segs=4)
+    face.data.materials.append(STOCK)
+elif KIND == 'cowl':
     LIP = float(ARGS['lip'])
     DEPTH = float(ARGS['depth'])
     FACE = float(ARGS['face'])
-    rim('lip', 'ellipse', W, H, 0.0, LIP, LIP, CHROME)
+    rim('lip', 'ellipse', W, H, 0.0, LIP, LIP, LIPCHROME)
     inner = W - 2.0 * LIP
     funnel('throat', outline('ellipse', inner, inner, segs=48), outline('ellipse', FACE, FACE, segs=48), 0.5, -DEPTH, COWL)
 elif KIND == 'bay':
@@ -187,6 +229,22 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let lights = [("l160", -160), ("l110", -110)];
     let parts = [
         Part {
+            stem: "face_big",
+            kind: "face",
+            w: 420.0,
+            h: 420.0,
+            extra: json!({}),
+            note: "tachometer and speedometer faces (printed card stock, tinted to the face colour)",
+        },
+        Part {
+            stem: "face_small",
+            kind: "face",
+            w: 150.0,
+            h: 150.0,
+            extra: json!({}),
+            note: "small dial faces (printed card stock, tinted to the face colour)",
+        },
+        Part {
             stem: "cowl_big",
             kind: "cowl",
             w: 452.0,
@@ -244,6 +302,26 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         },
     ];
     let mut rows = Vec::new();
+    // ComfyUI first: the two raw-material grains, shipped and fed to Blender.
+    let mut grains = Vec::new();
+    let mut grain_notes = Vec::new();
+    for (name, prompt, seed) in [("pvc", PVC_PROMPT, PVC_SEED), ("stock", STOCK_PROMPT, STOCK_SEED)] {
+        let raw = sdxl_cached(ctx, &scratch, name, prompt, GRAIN_NEGATIVE, seed)?;
+        let grain = modulation(&raw, GRAIN_SIZE);
+        let file = format!("{name}_grain.png");
+        let rel = format!("{DIR}/{file}");
+        let bytes = img::save_png(&grain, &ctx.abs(&rel), false, true)?;
+        let seam = img::tile_seam_score(&grain);
+        rows.push(format!(
+            "| `{file}` | grey modulation, tileable | {GRAIN_SIZE}x{GRAIN_SIZE} | {kb} KB | comfyui:workflows/sdxl_plate.json (SDXL base 1.0 + 4x-UltraSharp, dpmpp_2m karras 32 steps cfg 6.5) seed={seed} prompt=\"{prompt}\" -> grey, seamless, high-pass, tile seam score {seam:.2} | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the bump of the {use_} in the Blender parts |",
+            kb = bytes / 1024,
+            use_ = if name == "pvc" { "black padded PVC cowls and throats" } else { "printed card-stock dial faces" },
+        ));
+        grain_notes.push(format!("{name} grain seed={seed}"));
+        grains.push(ctx.abs(&rel));
+    }
+    let grain_note = grain_notes.join(", ");
+    let mut rows = Vec::new();
     for part in &parts {
         let stem = part.stem;
         let out = scratch.join(stem);
@@ -255,6 +333,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             "margin": MARGIN, "scale": SCALE,
             "samples": SAMPLES,
             "lights": lights.iter().map(|(n, a)| json!([n, a])).collect::<Vec<_>>(),
+            "pvc": grains[0].to_string_lossy(),
+            "stock": grains[1].to_string_lossy(),
         });
         if let (Some(dst), Some(src)) = (params.as_object_mut(), part.extra.as_object()) {
             for (k, v) in src {
@@ -269,7 +349,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let rel = format!("{DIR}/{file}");
             let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
             rows.push(format!(
-                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:hakosuka_s20::PART kind={kind} size={w}x{h} {extra} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED} | MIT (asset-forge) | {note}; the two lights blend by lateral G |",
+                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:hakosuka_s20::PART kind={kind} size={w}x{h} {extra} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; {grain_note} | MIT (asset-forge); grains CreativeML Open RAIL++-M output (SDXL) | {note}; the two lights blend by lateral G |",
                 kind = part.kind,
                 w = part.w,
                 h = part.h,
@@ -290,4 +370,67 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     img::write_file(&ctx.abs(&format!("{DIR}/ASSETS.md")), md.as_bytes())?;
     println!("  wrote {DIR}/");
     Ok(())
+}
+
+/// Runs the SDXL plate workflow for `prompt`, cached in `scratch` under `name` by its
+/// fingerprint (workflow, prompts and seed), and returns the raw image.
+fn sdxl_cached(ctx: &Ctx, scratch: &Path, name: &str, prompt: &str, negative: &str, seed: u64) -> Result<Img> {
+    let wf_path = ctx.paths.forge_dir().join("workflows").join("sdxl_plate.json");
+    let workflow = String::from_utf8_lossy(&crate::ctx::read(&wf_path)?).to_string();
+    let gen_fp = fingerprint(&[
+        workflow.as_bytes(),
+        prompt.as_bytes(),
+        negative.as_bytes(),
+        &seed.to_le_bytes(),
+    ]);
+    let raw_path = scratch.join(format!("{name}_raw.png"));
+    let raw_fp_path = raw_path.with_extension("fp");
+    let cached = raw_path.exists()
+        && std::fs::read_to_string(&raw_fp_path)
+            .map(|s| s == gen_fp)
+            .unwrap_or(false);
+    if !cached {
+        println!("  comfyui {name} (SDXL)");
+        let c = Comfy::connect(&ctx.paths)?;
+        let mut params = Map::new();
+        params.insert("prompt".into(), json!(prompt));
+        params.insert("negative".into(), json!(negative));
+        params.insert("seed".into(), json!(seed));
+        params.insert("steps".into(), json!(32));
+        params.insert("cfg".into(), json!(6.5));
+        params.insert("width".into(), json!(1024));
+        params.insert("height".into(), json!(1024));
+        params.insert("prefix".into(), json!(format!("fh6_hakosuka_s20_{name}")));
+        let wf = comfy::patch(&workflow, &params)?;
+        let images = c.run(&wf, Duration::from_secs(900))?;
+        let bytes = images.first().ok_or_else(|| tool_err("comfyui", "no image"))?;
+        img::write_file(&raw_path, bytes)?;
+        img::write_file(&raw_fp_path, gen_fp.as_bytes())?;
+    }
+    Ok(img::load(&raw_path)?.to_channels(3))
+}
+
+/// A grey modulation from an SDXL macro: luma, seamless, high-passed (the 1/32-scale blur
+/// removes lighting gradients), then the 2nd..98th percentile mapped to 0..1 (a bump height).
+fn modulation(raw: &Img, n: usize) -> Img {
+    let small = raw.resize(n, n, false);
+    let grey = Img::from_fn(n, n, 1, |x, y| {
+        let v = img::luma(small.get(x, y, 0), small.get(x, y, 1), small.get(x, y, 2));
+        [v, 0.0, 0.0, 0.0]
+    });
+    let tile = img::make_seamless(&grey, 0.2);
+    let low = tile.resize(n / 32, n / 32, true).resize(n, n, true);
+    let mut hp: Vec<f32> = (0..n * n).map(|i| tile.data[i] - low.data[i]).collect();
+    let mut sorted = hp.clone();
+    sorted.sort_by(f32::total_cmp);
+    let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
+    let hi = sorted[(sorted.len() as f32 * 0.98) as usize];
+    let span = (hi - lo).max(1e-4);
+    for v in &mut hp {
+        *v = ((*v - lo) / span).clamp(0.0, 1.0);
+    }
+    Img::from_fn(n, n, 3, |x, y| {
+        let v = hp[y * n + x];
+        [v, v, v, 0.0]
+    })
 }
