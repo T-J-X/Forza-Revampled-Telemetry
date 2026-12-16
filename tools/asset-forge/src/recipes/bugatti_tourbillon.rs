@@ -1577,11 +1577,50 @@ fn keep(
             file,
             "brackets" | "wheel24" | "wheel40" | "wheel18" | "pinion10" | "rack" | "hub_cap"
         ) {
-            img::cap_highlights(&mut im, 0.7, 0.95);
+            img::cap_highlights(&mut im, 0.55, 0.75);
         }
         ims.push(im);
     }
+    if file.starts_with("hand_") {
+        level_hand(&mut ims);
+    }
     save_keys(ctx, sc, &ims, file, what, rows)
+}
+
+/// The white of a lacquered hand, linear: 4.5:1 and more on the X's arms, and its bevels still show
+/// (at 0 stops the lacquer clipped to flat white, 57 to 84 % of the pixels on 2026-12-16).
+const HAND_WHITE: f32 = 0.74;
+
+/// Levels a hand's keys, rendered [`PLATE_STOPS`] down: the rest key's lacquer (the 75th percentile
+/// of its solid pixels) lands at [`HAND_WHITE`], every key takes the same scale, and the brightest
+/// facets roll off softly.
+fn level_hand(ims: &mut [img::Img]) {
+    let Some(rest) = ims.first().filter(|im| im.c >= 4) else {
+        return;
+    };
+    let mut lum: Vec<f32> = rest
+        .data
+        .chunks_exact(rest.c)
+        .filter(|px| px[3] > 0.9)
+        .map(|px| {
+            0.2126 * img::srgb_decode(px[0]) + 0.7152 * img::srgb_decode(px[1]) + 0.0722 * img::srgb_decode(px[2])
+        })
+        .collect();
+    if lum.is_empty() {
+        return;
+    }
+    lum.sort_by(f32::total_cmp);
+    let k = HAND_WHITE / lum[lum.len() * 3 / 4].max(1e-3);
+    for im in ims {
+        let c = im.c;
+        for px in im.data.chunks_exact_mut(c) {
+            for v in px.iter_mut().take(3) {
+                // Facets over 1 saturate here, then the roll-off below takes them to 0.8.
+                *v = img::srgb_encode(img::srgb_decode(*v) * k);
+            }
+        }
+        img::cap_highlights(im, 0.66, 0.85);
+    }
 }
 
 /// The plate's keys: each balanced ([`balance_plate`]), then the sub-dial faces baked from the
@@ -1872,6 +1911,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             sc.add(p);
         }
         println!("  blender sprite {}", sp.file);
+        if sp.file.starts_with("hand_") {
+            sc.rig.exposure = PLATE_STOPS;
+        }
         let out = sc.render(&ctx.paths, &scratch.join(sp.file))?;
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
