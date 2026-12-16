@@ -36,3 +36,12 @@ orch-supercar's subagents drew board v1 (`D:\FH6\dashes\lfa_v10_nurburgring\boar
 
 ### 2026-12-16 · Build chat opened; board v3
 The chat "Build LfaV10Nurburgring dash" took the dash (TJX 07:47: "thats fine we might aswell spank alot out"). v2 still kept the backing-panel wings, ran the needle across the speed digits and showed an opaque red face, so the chat drew board v3 from one generator (`boards\v3\gen_v3.mjs`, rendered by `visual-review render-svg`): the white SPORT annulus with its light lifted by the revs, the real red bath at the shift (ref 14), a tapered needle from inside the disc edge, the real wing arcs with no panels, a machined satin-titanium ring with 12 through-slots, the AUTO face and the OSD ring slide. The rev limiter is built into the face and the ring (REV-LIMITER-SPEC change row): an outer-edge rev-indicator band and slot pairs closing on 12 o'clock at 0.75, 0.85 and 0.93 of shift_rpm, a steady red bath at the shift, the 12 slots strobing at the limiter. Measured: glance 0 fails over 13 states (gear 13.0:1, speed 8.0:1, static print 2.5:1 or more), static p95 0.197, strobe 16 px tall, worst 10° field 1.2 %. CHECK table and departures D1 to D7: `boards\v3\check\CHECK_v3.md`. P1 posted (POSTS.md 08:42); R0 filed in `mail\orch-supercar.md`.
+
+## 2026-12-16 · R0 on board v3: HOLD (narrow); board v3.1
+- Orchestrator · Supercar (`review\R0_v3\R0.md` on D:) held board v3 for three board fixes and passed two rule calls to Lead · Design: A, RL18 against the real white face; B, RL11/S5 against the drop from white to the red bath.
+- v3.1 (`boards\v3_1\`) fixes the three items:
+  1. the rev-indicator band ends at the shift, so the red bath is whole as in ref 14;
+  2. the Rev Peak ghost is a dim needle-blue pointer on the band track only;
+  3. static print is bigger and bolder, minimum 2.657.
+- Glance: 0 fails over 208 reads. Static p95 0.197; flash unchanged. P2 posted, re-check row filed.
+- Carried to code: fade the wing fill-bar roots; the AUTO needle goes white or is logged as D8.
