@@ -1,5 +1,7 @@
 # The cloud GPU lane
 
+> **Closed on 2026-12-08.** TJX: "okay so as project manager we are no longer using runpod. we will do all modelling through comfyu ui and blender the same process as before on my local gpu as my funds ran out". Every asset-forge ComfyUI and Blender job now runs on the PC's card under `gpu.lock`, without `--lane cloud` (AGENTS.md rule 15, `SKILLS.md` section 5). Never use `--lane cloud`, `asset-forge cloud up` or `cloud cpu up`, the cloud lanes of `gpu-lock`, or the Runpod plugin or MCP tools to start anything; `lane.json` has `budget_usd: 0`, so asset-forge refuses a cloud job. This page stays as the record of how the lane worked.
+
 A rented 24 GB card that runs the same ComfyUI and the same Blender as this PC. Every asset-forge ComfyUI and Blender job runs there, two runs at a time on one pod, and the local RTX 3070 Ti keeps the kit's work: `preview-export` and the live bench (TJX, 2026-11-27: cloud first). The image goldens are written and checked on lavapipe in WSL on the PC only (`goldens.md`; TJX, 2026-11-29: "Cloud lavapipe only", and 2026-11-30: "WSL lavapipe here"), never on a pod or the card. TJX approved the lane on 2026-11-27. The rule for sharing the two lanes is in [SKILLS.md](../SKILLS.md), section 5.
 
 ## In one minute
@@ -13,7 +15,7 @@ cargo run --release -p asset-forge -- cloud down      # when your batch is done 
 ```
 
 - `--lane cloud` sends the run's ComfyUI and Blender work to the pod. Everything else stays on this PC, and the results land in the same folders as a local run. A recipe needs no change.
-- `--masters <snake_name>` also copies the files in each Blender job's output folder (not its sub-folders) and each ComfyUI image of 2048 px or more to `G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\`. It works on both lanes.
+- `--masters <snake_name>` also copies the files in each Blender job's output folder (not its sub-folders) and each ComfyUI image of 2048 px or more to `D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive, or to `G:\My Drive\FH6 WheelDash v2 - 4K Masters\<snake_name>\` when that disk is not connected. It works on both lanes.
 - The pod starts by itself when a job needs it, and is ready about 3 minutes later (measured below). It is deleted by `cloud down` when no other run uses it, or by itself 10 minutes after the last run ends.
 - Two runs can use the pod at once, for example two dash threads: the second joins the pod the first one started. Only one run at a time starts or installs a pod; a second one waits for it.
 - Only `asset-forge` jobs can run there. `preview-export` and everything else that draws with the kit need the local card.
@@ -156,7 +158,7 @@ Everything personal is outside the repo, in `%USERPROFILE%\Documents\Dash_Tools\
 | `provision.lock` | Held by the run that installs the shared disk, so two pods never install at once. |
 | `spend.jsonl` | One line per finished session: thread, job, GPU, start, end, seconds and dollars. |
 
-The spend log is also written as `shared\cloud-gpu-spend.csv` in the Drive masters folder, so it can be read from another machine.
+The spend log is also written as `shared\cloud-gpu-spend.csv` on the FH6 drive (`D:\FH6\shared\`; in the Drive masters folder when the disk is absent), so it can be read from another machine.
 
 Two things about the numbers in the spend log:
 

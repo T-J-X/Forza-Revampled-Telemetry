@@ -70,7 +70,7 @@ One builder covers every combination, so graphs are always valid:
    `img::tile_seam_score` printed — reject anything above the existing comfy set's QA line.
    (That number is a seam measurement in pixel values, not a review score.)
 5. All assets are 4K: keep the 4096² image as the master and write it to the dash's folder in
-   `G:\My Drive\FH6 WheelDash v2 - 4K Masters\` (the Google Drive desktop app syncs it). Git gets
+   `D:\FH6\dashes\<snake_name>\masters\` on the FH6 drive (the Google Drive folder `FH6 WheelDash v2 - 4K Masters` when the disk is absent). Git gets
    the compressed runtime file.
 
 Use the tile in Blender with `mat::leather(..).set("texture", path).set("tile_px", 520.0)`.

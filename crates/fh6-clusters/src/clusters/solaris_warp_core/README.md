@@ -19,3 +19,15 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters solaris_warp_core
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster SolarisWarpCore --stats
 ```
 `preview-export --cluster` writes `mockups/SolarisWarpCore/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (ahead of the build thread, orch-sci-fi, 2026-12-01)
+Penpot master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · SolarisWarpCore` `e6c95bd1-6edc-80d6-8009-07f05392ce4c`, round 3 (2026-12-09: edited in place; exports `r3_*.png`), drawn from `RESEARCH.md` §11:
+
+| Board | ID |
+|---|---|
+| 01 idle | `e6c95bd1-6edc-80d6-8009-07f0a604cf51` |
+| 02 mid cruise | `e6c95bd1-6edc-80d6-8009-07f053d58913` |
+| 03 redline | `e6c95bd1-6edc-80d6-8009-07f0a9f0d228` |
+| 04 drift + braking | `e6c95bd1-6edc-80d6-8009-07f0ade96d22` |
+
+The 3840 × 2160 exports and the 1:1 crops are in `D:\FH6\dashes\solaris_warp_core\boards\`; the reference photos are in `D:\FH6\dashes\solaris_warp_core\references\`.
