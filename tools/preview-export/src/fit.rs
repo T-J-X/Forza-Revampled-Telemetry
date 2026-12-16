@@ -1127,11 +1127,10 @@ pub fn plate_study(
         // or one filling the binnacle. "hug" is today's fused plate (the 56 px blend), "cut" a
         // true cut round the dials (the lip's 12 px blend); fill runs through 85% and 95% to show
         // where the factory dials stop reading; "fill100dark" is the next look up (out of the
-        // near-black band) for the OLED question; "fill100lip" adds the hood lip's shadow.
-        let (base, cut) = (
-            scrim::PlateLook::DEFAULT,
-            scrim::PlateLook::DEFAULT.fused(scrim::LIP_FUSE),
-        );
+        // near-black band) for the OLED question; "fill100lip" adds the hood lip's shadow (the
+        // shipped look, `PlateLook::DEFAULT`). The options compare against the plate without it.
+        let base = scrim::PlateLook::DARKEST;
+        let cut = base.fused(scrim::LIP_FUSE);
         let options = [
             ("stock", fh6_core::Stencil::EMPTY, 0, base),
             ("hug73", hug, 73, base),
@@ -1143,7 +1142,7 @@ pub fn plate_study(
             ("fill95", fill, 95, base),
             ("fill100", fill, 100, base),
             ("fill100dark", fill, 100, scrim::PlateLook::DARK),
-            ("fill100lip", fill, 100, base.with_lip_shadow(0.55)),
+            ("fill100lip", fill, 100, scrim::PlateLook::DEFAULT),
         ];
         for (option, stencil, pct, look) in options {
             ctx.look = look;

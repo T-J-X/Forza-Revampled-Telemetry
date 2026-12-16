@@ -116,8 +116,13 @@ impl PlateLook {
         fuse: None,
         lip_shadow: 0.0,
     };
-    /// What the overlay draws (TJX, 2026-12-15: "frosted darkest").
-    pub const DEFAULT: Self = Self::DARKEST;
+    /// What the overlay draws: the darkest look (TJX, 2026-12-15: "frosted darkest") with the
+    /// hood lip's shadow across the plate's top at [`LIP_SHADOW_ALPHA`] (the recommended plate of
+    /// the opacity and shape study; Lead · Design accepted the static lip shadow, 2026-12-16).
+    pub const DEFAULT: Self = Self {
+        lip_shadow: LIP_SHADOW_ALPHA,
+        ..Self::DARKEST
+    };
 
     /// The same look with the fasteners anodised in `colour`.
     #[must_use]
@@ -198,6 +203,8 @@ pub fn plate_fuse(stencil: &Stencil) -> f32 {
 }
 /// How far below the hood lip its shadow on the plate fades out (4K reference px).
 pub const LIP_SHADOW: f32 = 72.0;
+/// The hood lip's shadow at the lip in the shipped look (alpha; the study's "fill100lip").
+pub const LIP_SHADOW_ALPHA: f32 = 0.55;
 /// The dark shadow gap around the plate, under the cowl lip (Scrim v3 clean pass: 4 px).
 pub const PLATE_GAP: f32 = 4.0;
 /// The machined edge: one light line just inside the outline (clean pass: 2.5 px).
@@ -576,7 +583,12 @@ mod tests {
     #[test]
     fn plate_look_options_are_bounded() {
         let d = PlateLook::DEFAULT;
-        assert_eq!((d.fuse, d.lip_shadow), (None, 0.0), "the shipped look is unchanged");
+        assert_eq!(
+            (d.fuse, d.lip_shadow),
+            (None, LIP_SHADOW_ALPHA),
+            "the shipped look is the darkest plate with the hood lip's shadow"
+        );
+        assert_eq!(PlateLook { lip_shadow: 0.0, ..d }, PlateLook::DARKEST);
         assert_eq!(d.fused(-3.0).fuse, Some(0.0));
         assert_eq!(d.with_lip_shadow(2.0).lip_shadow, 1.0);
         assert_eq!(d.with_lip_shadow(f32::NAN).lip_shadow, 0.0);
