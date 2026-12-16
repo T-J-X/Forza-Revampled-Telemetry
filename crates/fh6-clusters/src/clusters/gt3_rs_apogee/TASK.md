@@ -2,6 +2,27 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+Direction: the 992.1 GT3 RS (the car sold with the Manthey Kit; TJX 2026-12-15, RESEARCH.md section 12); `spec.md` rewritten to it. Board v10.4 (`D:\FH6\dashes\gt3_rs_apogee\boards\v10_4\`) answers orch-supercar's R0 of v10.1 (8 items), v10.2 (4 items) and v10.3 (1 item) and passed orch-supercar's R0 (`D:\FH6\dashes\gt3_rs_apogee\review\R0_v10_4\R0.md`); Lead · Design passed it for plates and code (2026-12-16; their plate terms: the side screens read as angled glass, the counter bezel as machined metal). The Blender recipe `tools/asset-forge/src/recipes/gt3_rs_apogee.rs` is cut to v10.4 (light lacquer numeral ring for the Racing Yellow tint, hub r19, needle tail 22 / tip 246, the window's glossy cover with its straight top at +38, screens 840x456, pillar 568x500; the stroke script is dropped, the cluster draws the OFL wordmark, D12); not rendered yet (see Next step). Items 3 to 10 below still describe the superseded spaceflight dash and are re-cut when the board passes.
+
+**Paused 2026-12-16 17:15 UTC** (TJX: "Bugatti finishes today"; resumes at the 12-22 reset or when the Project Lead rings). No queue entry or lock is held. The PNGs in `assets/clusters/gt3_rs_apogee/` are the old v8 plates, untracked: do not commit or use them (copy: `D:\FH6\dashes\gt3_rs_apogee\plates\v8_before\`).
+
+**Next step, exactly:** the recipe's two tests, clippy and the release build passed on 2026-12-16. From the worktree root, render on the local lane: `gpu-lock run --thread Gt3RsApogee --lane local --minutes 90 --wait-minutes 240 -- C:\fh6-targets\gt3_rs_apogee\release\asset-forge.exe --masters gt3_rs_apogee build --set gt3_rs_apogee` (240 is the longest wait; re-queue if it runs out). Then, at 1:1: the screen's bevel p95 at or under 0.20 with peaks at or under 0.35 only on the arc facing the key (G29), one soft reflection, the bezel reads as machined metal, the ring tints to Racing Yellow. Post P3/P4, add the row to Tools · Asset check's `INBOX.md`, then Lead · Design stage 4. Dash code starts only after both pass.
+
+Carried to code from the R0 of v10.1 to v10.4:
+1. The speedometer pointer is clipped to the screen, not shortened (its corner touches the glass edge stroke at 171.6–178.4 km/h).
+2. The tyre degree sign is drawn larger or bolder; if check C finds °F, the conversion ships with the dash.
+3. Majors are about 1 px longer than minors; 1 px does not read, so lengthen them (Lead · Design).
+4. Thinnest static print: ring 7 at 2.62:1 and "1/min × 1000" at 2.69:1; the tyre figures keep a 0.49 live margin; gear 7.23:1 at the shift.
+5. The stage look switches on the stage flag on the crossing frame, not on the next 100-rpm tick (RL8, RL4).
+6. Gear "N" and ring "10" each get a few px more room.
+7. Lap and fuel hide rules as RESEARCH.md 12.1 writes them.
+
+## State on 2026-12-15
+
+Direction changed 2026-12-10 (HISTORY.md): the 2023 992.1 GT3 RS cluster; items 3 to 5 below are now the board v8 (Penpot, real vs board), the Blender rev counter (turned dial, bezel, needle, hub, dial print), screen glass and pillar. The ball, cage, transfer plot and docking lights are dropped. Board v8 is with Lead · Design. Branch `claude/dash-gt3-rs-apogee`.
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
