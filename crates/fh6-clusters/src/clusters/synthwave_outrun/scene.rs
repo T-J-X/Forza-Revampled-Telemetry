@@ -377,7 +377,7 @@ impl Phosphor {
 
 /// The speed's band finish (`SynthwaveOutrunChrome`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Chrome {
+pub enum Finish {
     /// Chrome bands cut by the horizon (the board's ramp; the 1990s EMV boot type, ref_16).
     #[default]
     Chrome,
@@ -442,7 +442,7 @@ pub struct Options {
     /// Phosphor set.
     pub phosphor: Phosphor,
     /// Speed finish.
-    pub chrome: Chrome,
+    pub chrome: Finish,
     /// Screen structure.
     pub mask: Mask,
     /// Scanline depth, 0..1 (the default 0.6 is the board's depth; above it the depth holds).
@@ -457,7 +457,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             phosphor: Phosphor::P22,
-            chrome: Chrome::Chrome,
+            chrome: Finish::Chrome,
             mask: Mask::Slot,
             scanlines: DEFAULT_SCANLINES,
             glass: FaceGlass::Dark,
@@ -505,11 +505,11 @@ impl Options {
                 Phosphor::P22
             },
             chrome: if is(chrome, "gold") {
-                Chrome::Gold
+                Finish::Gold
             } else if is(chrome, "flat") {
-                Chrome::Flat
+                Finish::Flat
             } else {
-                Chrome::Chrome
+                Finish::Chrome
             },
             mask: if is(mask, "aperture") {
                 Mask::Aperture
@@ -802,7 +802,7 @@ mod tests {
         cfg.extra.insert(KEY_BEZEL.into(), "cabinet".into());
         let o = Options::from_config(&cfg);
         assert_eq!(o.phosphor, Phosphor::P3);
-        assert_eq!(o.chrome, Chrome::Gold);
+        assert_eq!(o.chrome, Finish::Gold);
         assert_eq!(o.mask, Mask::Aperture);
         assert!(close(o.scanlines, 0.25, 1e-6));
         assert_eq!(o.glass, FaceGlass::None);

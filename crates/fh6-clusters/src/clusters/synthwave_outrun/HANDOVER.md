@@ -37,3 +37,23 @@ Idle 0-9 (one slat, crown dark); pull in 3rd 10-29 (slats and cells fill; the fu
 
 ### Tolerance changes logged after freezing
 None yet.
+
+## What was built
+- `mod.rs`: the `Cluster` (board R3, cockpit 1400 × 520 and hood 1700 × 384 screens) and its zone table (`Geo`, `COCKPIT`, `HOOD`). `scene.rs`: the pure maths (the grid's maths row, κ and its clamp, the beam profile, the faceplate halo), `RevStaging` (the sun's slats and the crown cells on the shared `Signals`), `ElevationTrail` (the ridge from the car's own height over distance) and `Options` (the six Retro keys).
+- `housing.rs`: `SynthwaveOutrun` defaults to its housing on (the moulded dash recess), so the OSD Housing row turns it off.
+- Colours: every scene colour is a palette role (`primary` grid and ridge, `secondary` sun cap and the ODO's warm ink, `accent` sun base and the night's tint, `shift` the limiter and the flat speed finish, `roles.caution` the brake tint, `roles.ink` the gear). Named material constants (the chrome and gold speed bands, the keyline and the ABS housing) are materials, not roles.
+
+## My calls (departures from the brief, the board and the family spec)
+1. Release hysteresis is the tokens' `rev_stages.hysteresis_rpm` (120 rpm), not the brief's 75: the rev-limiter law makes the tokens the source.
+2. The speed's darkest chrome band is lifted from the board's `#7A4AA8` (3.4:1 over black) to `#9A6AC8` so every band reaches 4.5:1.
+3. ODO, LAP and power readouts are dimmed to linear 0.25 so they stay under the 20% static OLED cap (the board shows them at full brightness); they still reach 4.94:1.
+4. The `delta` dot-triad mask in the research's library-gap line was dropped: `slot`, `aperture` and `none` cover the dialects, and no `delta` tile was made.
+5. No shut-down collapse animation: the host hides the dash within a frame when `IsRaceOn` drops (AGENTS rule 9), so a collapse would never be seen.
+6. Curvature is held at 40 m ahead (`CURVE_DEPTH_M`), so the vanishing point slides sideways in a bend instead of the far lines swinging off the screen.
+7. The ODO uses `distance_traveled` when the game sends it (> 0), else the distance integrated from speed; a view switch rebuilds the dash, so that fallback trip starts again.
+8. No ComfyUI P22 grain or ABS grain plate (TASK step 5): the tube reads at 1:1 from the computed slot mask, the analytic scanlines and the Blender recess.
+9. The Blender recess render (1452 × 572) is 6 px larger than the cockpit housing on each side; it is clipped to the housing rect, inside the envelope.
+
+## Known issues / debt
+- The OSD has no per-dash `config.extra` rows, so the six Retro options are set in `config.json` only. A shared OSD change, not made here.
+- The ridge is flat in the review renders: the review telemetry sends no height change.

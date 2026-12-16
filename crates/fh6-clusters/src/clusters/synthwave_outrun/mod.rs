@@ -76,7 +76,7 @@ use fh6_kit::{
     SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{
-    cross_lines, curve_shift, halo_diameter, kappa, line_offset, spot_width, Bezel, Chrome, ElevationTrail, FaceGlass,
+    cross_lines, curve_shift, halo_diameter, kappa, line_offset, spot_width, Bezel, ElevationTrail, FaceGlass, Finish,
     Mask, Options, RevStaging, CELLS, CELL_GREEN, CELL_RED, CURVE_DEPTH_M, EYE_M, FOCAL_PX, LANE_M, RIDGE_SHOWN, SLATS,
 };
 
@@ -362,13 +362,13 @@ fn odo_ink(pal: &Palette) -> Color {
 
 /// The speed's band stops for `chrome`, with the bands' cut at `cut` (0..1 down the cap);
 /// `flat` is the flat finish's one colour.
-fn band_stops(chrome: Chrome, cut: f32, flat: Color) -> [(f32, Color); 7] {
+fn band_stops(chrome: Finish, cut: f32, flat: Color) -> [(f32, Color); 7] {
     let low = |t: f32| cut + (1.0 - cut) * t;
     let offsets = [0.0, cut * 0.6, cut * 0.98, cut, low(0.24), low(0.7), 1.0];
     let colors = match chrome {
-        Chrome::Chrome => CHROME_BANDS.map(Color::rgb_u32),
-        Chrome::Gold => GOLD_BANDS.map(Color::rgb_u32),
-        Chrome::Flat => [flat; 7],
+        Finish::Chrome => CHROME_BANDS.map(Color::rgb_u32),
+        Finish::Gold => GOLD_BANDS.map(Color::rgb_u32),
+        Finish::Flat => [flat; 7],
     };
     let mut out = [(0.0, Color::WHITE); 7];
     for (o, (t, c)) in out.iter_mut().zip(offsets.into_iter().zip(colors)) {
@@ -1222,7 +1222,7 @@ mod tests {
             let first = cell_rect(g, 0);
             let last = cell_rect(g, CELLS - 1);
             assert!((first.min.x + last.max.x).abs() < 0.1, "centred");
-            assert!(CELL_PITCH > CELL_W + 4.0);
+            const { assert!(CELL_PITCH > CELL_W + 4.0) };
             assert!(first.min.x > g.logo.max.x, "the logo sits left of the crown");
         }
     }
@@ -1266,7 +1266,7 @@ mod tests {
 
     #[test]
     fn every_speed_band_passes_4_5_to_1_over_black() {
-        for chrome in [Chrome::Chrome, Chrome::Gold, Chrome::Flat] {
+        for chrome in [Finish::Chrome, Finish::Gold, Finish::Flat] {
             for (_, c) in band_stops(chrome, 0.5, Color::rgb_u32(OWN_COLORS[3]).text_safe()) {
                 assert!(
                     c.contrast_on_black() >= 4.5,
