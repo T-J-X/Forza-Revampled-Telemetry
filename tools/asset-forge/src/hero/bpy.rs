@@ -182,6 +182,16 @@ def mat_guilloche(d):
         lobes = M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'MULTIPLY', th, 12.0)), amp)
         w = M(nt, 'DIVIDE', M(nt, 'ADD', r, lobes), p / 6.2831853)
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
+    elif pat == 'flute':
+        # Diagonal flutes running along (1, -1), `pitch` px apart measured across them. A pitch of
+        # 5 / sqrt(2) puts one period on every 5 px of x + y, so the grooves lock to the pixel
+        # lattice and never beat. An anisotropic lobe along the flutes moves with the key.
+        w = M(nt, 'DIVIDE', M(nt, 'ADD', x, y), p * 1.41421356 / 6.2831853)
+        h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
+        setin(bs, 'Anisotropic', d.get('aniso', 0.8))
+        tn = node(nt, 'ShaderNodeVectorMath', operation='NORMALIZE')
+        lk(nt, vec3(nt, 1.0, -1.0, 0.0), tn.inputs[0])
+        lk(nt, tn.outputs[0], bs.inputs['Tangent'])
     elif pat == 'wave':
         w = M(nt, 'ADD', M(nt, 'DIVIDE', y, p / 6.2831853), M(nt, 'MULTIPLY', M(nt, 'SINE', M(nt, 'DIVIDE', x, p)), 1.8))
         h = M(nt, 'MULTIPLY_ADD', M(nt, 'SINE', w), 0.5, 0.5)
@@ -298,6 +308,8 @@ def mat_dielectric(d):
     setin(bs, 'Roughness', d.get('rough', 0.5))
     if 'spec' in d:
         setin(bs, 'Specular IOR Level', d['spec'])
+    if 'ior' in d:
+        setin(bs, 'IOR', d['ior'])
     if d.get('coat', 0.0) > 0:
         setin(bs, 'Coat Weight', d['coat'])
         setin(bs, 'Coat Roughness', d.get('coat_rough', 0.03))
