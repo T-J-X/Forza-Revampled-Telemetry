@@ -12,10 +12,10 @@
 //!   polished X bridge and its square hub plate with a turned centre; the fourth ruby at 9 o'clock
 //!   in its setting, beside the logo zone (board v2.8, reference 04); the D-shaped window lens; the
 //!   left dial's three plain black sub-dials sunk in polished bezels; the right dial's titanium X
-//!   and its four ruby bearing jewels in gold chatons. Rendered at the rest key and the two G-swing
+//!   and the dark seats of its ruby bearings (the cluster draws the rubies). Rendered at the rest key and the two G-swing
 //!   keys; the cluster blends them with lateral G.
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
-//!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 40-tooth
+//!   gear train (a toothed rim, crossed spokes, the dark seat of its ruby), the 40-tooth
 //!   centre wheel, the right dial's 18-tooth wheel, the hands' turned hub cap, the 10-leaf pinion,
 //!   the rack and the hands (rev, speed, the three sub-dial hands, power and torque). The cluster
 //!   turns them at run time, so none of them is baked into the plate. The rev instrument is the
@@ -126,6 +126,17 @@ const FACE_R: f32 = g::SUB_R - 1.0;
 /// The plate renders this many stops down (Blender view exposure), so the 16-bit master keeps
 /// the glints above 1.0 that Standard view would clip; [`balance_plate`] scales them back.
 const PLATE_STOPS: f32 = -3.0;
+/// The housing skin a study render asks for (`BUGATTI_SKIN`: black_titanium, rose_gold,
+/// burnt_titanium, forged_carbon, white_ceramic or obsidian; TJX, 2026-12-16: "different metals / materials / colorways").
+/// Unset for the shipped plate, which is the real car's aluminium.
+fn skin() -> String {
+    std::env::var("BUGATTI_SKIN").unwrap_or_default()
+}
+/// The forged carbon skin's flakes and fibre directions: the scrim's shared v3b tile, as GT7
+/// Cockpit Pro's pod uses it, and the size one tile covers.
+const SKIN_CARBON: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
+const SKIN_DIRECTION: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
+const SKIN_CARBON_TILE: f32 = 1100.0;
 /// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
 /// be at 0 stops): the brushed aluminium body lands at about 0.30 (board v2.9 R0).
 const PLATE_EXPOSURE: f32 = 0.38;
@@ -257,9 +268,6 @@ mod g {
         [-171.0, 200.0],
         [-164.0, 169.0],
     ];
-    /// The fourth ruby at 9 o'clock, as a share of the centre radius (board v2.8, reference 04);
-    /// the logo zone sits beside it, between the ruby and the hub plate.
-    pub const JEWEL9_R: f32 = 0.42;
     /// Sub-dial radius and centres (left dial).
     pub const SUB_R: f32 = 57.0;
     /// See [`SUB_R`].
@@ -660,14 +668,36 @@ mod m {
     /// (board v2.9, reference 02; TJX 2026-12-16 lifted the 0.20 cap for this dash).
     pub fn housing() -> Mat {
         // A fine satin, not a linear brush: the real casting reflects soft light with no streaks.
-        mat::machined_alu()
-            .color([0.84, 0.88, 0.95])
-            .rough(0.3)
-            .named("housing_satin")
+        let satin = |color: [f32; 3], rough: f32| mat::machined_alu().color(color).rough(rough);
+        match super::skin().as_str() {
+            "black_titanium" => satin([0.085, 0.086, 0.096], 0.36),
+            "rose_gold" => satin([0.80, 0.45, 0.33], 0.30),
+            "white_ceramic" => mat::enamel([0.80, 0.80, 0.785]).rough(0.24),
+            "obsidian" => mat::piano_black(),
+            "burnt_titanium" => satin([0.40, 0.365, 0.33], 0.33),
+            "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
+                .set("coat", 0.35)
+                .set("coat_rough", 0.30)
+                .set("dark", 0.004)
+                .set("light", 0.30)
+                .set("direction", super::SKIN_DIRECTION)
+                .set("aniso", 0.85),
+            _ => satin([0.84, 0.88, 0.95], 0.3),
+        }
+        .named("housing_satin")
     }
     /// The polished anglage round the housing, the openings and every bezel's edge.
     pub fn anglage() -> Mat {
-        mat::polished(metal::ALUMINIUM).rough(0.22).named("anglage_polished")
+        let edge = match super::skin().as_str() {
+            "black_titanium" => [0.24, 0.24, 0.265],
+            "rose_gold" => [0.96, 0.60, 0.45],
+            "white_ceramic" => [0.98, 0.80, 0.50],
+            "obsidian" => [0.12, 0.12, 0.135],
+            "burnt_titanium" => [0.16, 0.27, 0.86],
+            "forged_carbon" => [0.40, 0.40, 0.42],
+            _ => metal::ALUMINIUM,
+        };
+        mat::polished(edge).rough(0.22).named("anglage_polished")
     }
     /// The inner bevels of the housing's and the carrier's openings: the same metal, machined and
     /// in shade.
@@ -738,14 +768,7 @@ mod m {
             .rough(0.36)
             .named("titanium_blue")
     }
-    /// The ruby of a bearing jewel (the pre-build kit's ruby).
-    pub fn ruby() -> Mat {
-        mat::jewel([0.21, 0.001, 0.012], 0.0, 6.0).named("jewel_ruby")
-    }
-    /// A ruby's seat: dark steel (reference 02 shows no gold).
-    pub fn chaton() -> Mat {
-        mat::polished([0.16, 0.16, 0.17]).rough(0.25).named("chaton_steel")
-    }
+
     /// Recess black.
     pub fn recess() -> Mat {
         // Shading-free black: a glossy coat mirrors the studio softbox and reads mid-grey.
@@ -757,26 +780,17 @@ mod m {
     }
 }
 
-/// A ruby bearing jewel of radius `r` in a gold chaton at `at`, standing on `z`.
+/// The dark seat of a bearing ruby of radius `r` at `at`, standing on `z`. The cluster draws the
+/// ruby itself (board v2.9c: the rubies are its shift lights), so nothing red is baked.
 fn bearing(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32) {
-    sc.add(Part::ring(
-        &format!("{name}_chaton"),
+    sc.add(Part::dome(
+        &format!("{name}_seat"),
         at,
-        z,
-        r * 0.9,
-        r * 1.35,
-        1.6,
-        m::chaton(),
-    ));
-    sc.add(Part::jewel(
-        &format!("{name}_ruby"),
-        at,
-        z,
+        z - 0.2,
         r,
-        r * 0.45,
-        0.8,
-        8,
-        [m::ruby(), m::chaton()],
+        0.3,
+        0.1,
+        [m::recess(), m::recess()],
     ));
 }
 
@@ -1063,18 +1077,6 @@ fn plate_scene() -> Scene {
         1.0,
         [m::hub_turned(), m::anglage()],
     ));
-    let jewel9 = polar(cx, cy, r * g::JEWEL9_R, 270.0);
-    ring(
-        &mut sc,
-        "jewel9_setting",
-        jewel9,
-        5.0,
-        r * 0.03,
-        r * 0.045,
-        2.0,
-        m::tick_ring(),
-    );
-    bearing(&mut sc, "jewel9", jewel9, 6.0, 0.028 * r);
     // The window stands under the rev ring, whose lower edge overlaps its flat top.
     sc.add(Part::extrude("window_rim", window(7.0), 7.0, 8.0, 3.0, m::rev_ring()));
     sc.add(Part::extrude("window_lip", window(1.8), 9.5, 5.8, 0.6, m::bevel()));
@@ -1301,10 +1303,17 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
 }
 
 /// A centre hand (reference 02): a slim steel stem from the hub, a broad white baton from `from`
-/// to the pointed tip at `len`, and a steel arrow for the counterweight.
-fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, white: Mat) -> Vec<Part> {
+/// to the pointed tip at `len`, and a steel arrow for the counterweight. `hub` is the stem's half
+/// width at the hub: the rev hand's is wider than the speed hand's, so its edges show on both sides
+/// when the two cross (Lead · Design, 2026-12-16).
+fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, white: Mat) -> Vec<Part> {
     let h = w * 0.5;
-    let stem = outline(vec![[-3.4, 0.0], [-3.0, -from - 4.0], [3.0, -from - 4.0], [3.4, 0.0]]);
+    let stem = outline(vec![
+        [-hub, 0.0],
+        [-hub * 0.88, -from - 4.0],
+        [hub * 0.88, -from - 4.0],
+        [hub, 0.0],
+    ]);
     let baton = outline(vec![
         [-h, -from],
         [-h * 0.82, -len + w],
@@ -1312,14 +1321,15 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, white: Mat) ->
         [h * 0.82, -len + w],
         [h, -from],
     ]);
+    let (shaft, head) = (hub * 0.76, hub * 1.76);
     let arrow = outline(vec![
-        [-2.6, 0.0],
-        [2.6, 0.0],
-        [2.6, tail - 12.0],
-        [6.0, tail - 12.0],
+        [-shaft, 0.0],
+        [shaft, 0.0],
+        [shaft, tail - 12.0],
+        [head, tail - 12.0],
         [0.0, tail],
-        [-6.0, tail - 12.0],
-        [-2.6, tail - 12.0],
+        [-head, tail - 12.0],
+        [-shaft, tail - 12.0],
     ]);
     vec![
         Part::extrude(&format!("{name}_arrow"), arrow, 2.0, 2.4, 1.0, m::hand_steel()),
@@ -1389,7 +1399,7 @@ fn sprites() -> Vec<Sprite> {
             m::train(),
         ));
     }
-    // The right dial's wheel: 18 teeth, two spokes, the plate's ruby in its gold chaton on top
+    // The right dial's wheel: 18 teeth, two spokes, the dark seat of its ruby on top
     // (the sprite covers the baked jewel exactly, so the wheel turns under a still stone).
     let mut right_wheel = vec![Part::mesh(
         "right_wheel_rim",
@@ -1453,9 +1463,12 @@ fn sprites() -> Vec<Sprite> {
     // dark studio in the swing keys and left only the lume lit).
     let lacquer = || mat::enamel([0.80, 0.84, 0.90]).named("hand_lacquer");
     // Reference 02: each wheel turns behind a V bracket with its ruby, so the brackets are a still
-    // sprite the cluster draws over the wheels (12, 3 and 6 o'clock; the logo zone has 9 o'clock).
+    // sprite the cluster draws over the wheels (12, 3, 6 and 9 o'clock).
     let mut brackets = Vec::new();
-    for (k, (at, deg)) in [(0.283_f32, 0.0_f32), (0.337, 90.0), (0.263, 180.0)].iter().enumerate() {
+    for (k, (at, deg)) in [(0.282_f32, 0.0_f32), (0.335, 85.0), (0.267, 180.0), (0.342, 275.0)]
+        .iter()
+        .enumerate()
+    {
         brackets.push(Part::mesh(
             &format!("bracket{k}"),
             [0.0, 0.0],
@@ -1477,7 +1490,7 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "brackets",
             size: 2.0 * (0.45 * cr + 4.0),
-            what: "the three V brackets and their rubies over the turning wheels (reference 02; still)",
+            what: "the four V brackets over the turning wheels (reference 02; still; the kit draws their rubies)",
             parts: brackets,
         },
         // Board v2.9: no shift rubies (the real dial's red zone is the rev instrument; the kit
@@ -1485,7 +1498,7 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "wheel24",
             size: 2.0 * (r + 6.0),
-            what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, ruby bearing in a gold chaton",
+            what: "the gear train's 24-tooth wheel: toothed rim, crossed spokes, the dark seat of its ruby",
             parts: wheel,
         },
         Sprite {
@@ -1497,7 +1510,7 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "wheel18",
             size: 2.0 * (RIGHT_WHEEL_R + 6.0),
-            what: "the right dial's 18-tooth wheel, one under each of its four rubies, its ruby in a gold chaton as the plate's (board v2.8)",
+            what: "the right dial's 18-tooth wheel, one under each of its four rubies, with the ruby's dark seat",
             parts: right_wheel,
         },
         Sprite {
@@ -1530,13 +1543,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
             what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.17 * cr, 11.0, lacquer()),
+            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, 17.0, 6.6, lacquer()),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
             what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 12.0, lacquer()),
+            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 11.0, 3.4, lacquer()),
         },
         Sprite {
             file: "hand_sub",
@@ -1556,13 +1569,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
             what: "the power hand (0.80 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, 8.0, lacquer()),
+            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, 8.0, 3.4, lacquer()),
         },
         Sprite {
             file: "hand_torque",
             size: 2.0 * (0.50 * rr + 6.0),
             what: "the torque hand (0.50 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, 8.0, lacquer()),
+            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, 8.0, 3.4, lacquer()),
         },
     ]
 }
@@ -1883,6 +1896,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("bugatti_tourbillon")?;
+    let skin = skin();
+    if !skin.is_empty() {
+        // A study: only the plate, to the dash's folder on the FH6 drive; no asset is touched.
+        let plate = plate_scene();
+        println!("  blender movement plate, skin {skin}");
+        let out = plate.render(&ctx.paths, &scratch.join(format!("skin_{skin}")))?;
+        let dir = Path::new(r"D:\FH6\dashes\bugatti_tourbillon\skins").join(&skin);
+        std::fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
+        for (i, path) in out.beauty.iter().enumerate() {
+            let mut im = img::load(path)?.to_channels(4);
+            balance_plate(&mut im);
+            img::save_png(&im, &dir.join(format!("plate_cockpit_k{i}.png")), false, true)?;
+        }
+        return Ok(());
+    }
     let mut rows = Vec::new();
     // 1. ComfyUI: the sub-dial frost, made neutral so it only modulates the faces.
     println!("  comfyui sub-dial frost ({GRAIN_SIZE} px, seed {})", SUB_GRAIN.seed);
@@ -1904,7 +1932,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         &grain,
-        "the cockpit movement plate (board v2.9): bright brushed aluminium housing with polished anglage and four chamfered openings, three stepped bezels, a black speed ring, a brushed grey rev ring, a polished inner ring and a polished X bridge over the skeleton's black, a square hub plate with a turned centre, ruby bearings with the fourth at 9 o'clock, the D-shaped window lens, plain black sub-dials in polished bezels with a ComfyUI frost, baked constant across keys; bright satin body with soft-kneed polish streaks",
+        "the cockpit movement plate (board v2.9): bright brushed aluminium housing with polished anglage and four chamfered openings, three stepped bezels, a black speed ring, a brushed grey rev ring, a polished inner ring and a polished X bridge over the skeleton's black, a square hub plate with a turned centre, dark ruby seats, the D-shaped window lens, plain black sub-dials in polished bezels with a ComfyUI frost, baked constant across keys; bright satin body with soft-kneed polish streaks",
         &mut rows,
     )?;
     for sp in sprites() {
