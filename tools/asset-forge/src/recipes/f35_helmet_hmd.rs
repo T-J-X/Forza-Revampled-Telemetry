@@ -109,11 +109,13 @@ const SAMPLES: u32 = 256;
 /// Deck: plane half size (m), one texture tile (m), and the extinction length (m) that fades the
 /// far deck into the horizon glow.
 const DECK_HALF_M: f32 = 120_000.0;
-const TILE_M: f32 = 6000.0;
+const TILE_M: f32 = 14_000.0;
+/// The tile turned off the view axis (degrees), so its repeats do not line up into rows.
+const TILE_ROT_DEG: f32 = 23.0;
 const EXTINCTION_M: f32 = 26_000.0;
 /// Emission scale of the deck and of the horizon glow (linear, before the runtime normalise).
 const DECK_EMISSION: f32 = 1.0;
-const HORIZON_GLOW: f32 = 0.22;
+const HORIZON_GLOW: f32 = 0.08;
 
 /// Runtime band size (px): half the master, enough for the 560 x 240 window at 1:1 with the
 /// roll and pitch margins.
@@ -276,6 +278,7 @@ fn band_params(out: &Path, tile: &Path) -> serde_json::Value {
         "samples": SAMPLES,
         "deck_half": DECK_HALF_M,
         "tile_m": TILE_M,
+        "tile_rot_deg": TILE_ROT_DEG,
         "extinction": EXTINCTION_M,
         "deck_emission": DECK_EMISSION,
         "horizon_glow": HORIZON_GLOW,
@@ -475,9 +478,11 @@ out = nt.nodes.new('ShaderNodeOutputMaterial')
 emit = nt.nodes.new('ShaderNodeEmission')
 geo = nt.nodes.new('ShaderNodeNewGeometry')
 sep = nt.nodes.new('ShaderNodeSeparateXYZ')
-uvm = nt.nodes.new('ShaderNodeVectorMath')
-uvm.operation = 'SCALE'
-uvm.inputs['Scale'].default_value = 1.0 / float(ARGS['tile_m'])
+uvm = nt.nodes.new('ShaderNodeMapping')
+uvm.vector_type = 'POINT'
+s = 1.0 / float(ARGS['tile_m'])
+uvm.inputs['Scale'].default_value = (s, s, s)
+uvm.inputs['Rotation'].default_value = (0.0, 0.0, math.radians(float(ARGS['tile_rot_deg'])))
 tex = nt.nodes.new('ShaderNodeTexImage')
 tex.image = bpy.data.images.load(ARGS['tile'])
 tex.image.colorspace_settings.name = 'sRGB'
@@ -501,13 +506,12 @@ glow = nt.nodes.new('ShaderNodeMath'); glow.operation = 'MULTIPLY'
 glow.inputs[1].default_value = float(ARGS['horizon_glow'])
 add = nt.nodes.new('ShaderNodeMath'); add.operation = 'ADD'
 L = nt.links
-L.new(geo.outputs['Position'], uvm.inputs[0])
+L.new(geo.outputs['Position'], uvm.inputs['Vector'])
 L.new(uvm.outputs['Vector'], tex.inputs['Vector'])
 L.new(tex.outputs['Color'], lum.inputs['Color'])
 L.new(cam_data.outputs['View Distance'], div.inputs[0])
 L.new(div.outputs[0], neg.inputs[0])
-L.new(neg.outputs[0], ex.inputs[1])
-ex.inputs[0].default_value = math.e
+L.new(neg.outputs[0], ex.inputs[0])
 L.new(ex.outputs[0], inv.inputs[1])
 L.new(lum.outputs['Val'], near.inputs[0])
 L.new(ex.outputs[0], near.inputs[1])
