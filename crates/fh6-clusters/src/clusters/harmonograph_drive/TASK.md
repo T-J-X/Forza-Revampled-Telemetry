@@ -9,6 +9,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Board: none. Assets: none (no pre-build kit, no bespoke asset). Code: the scaffold. Goldens: 4, drawing the scaffold.
 - Thread, branch, pull request: none.
 
+## State on 2026-12-16
+
+- Thread `Build HarmonographDrive dash` open (orch-psychedelic), branch `claude/dash-harmonograph-drive-b08623`.
+- Board r2 posted (P1, 08:52 UTC) at `D:\FH6\dashes\harmonograph_drive\boards\r2\`; R0 requested from Lead · Design. Penpot import waits for a seat.
+- Next: R0 loop until pass, then stage 3 (Blender brass rail and bobs, U-channel; ComfyUI soot card), Asset check.
+
 ## Audit 2026-12-01
 
 No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`.
