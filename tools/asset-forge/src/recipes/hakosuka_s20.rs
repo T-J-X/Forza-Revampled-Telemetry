@@ -2,8 +2,8 @@
 //! binnacle's hardware (board R4, passed by orch-reviewers on 2026-12-09), each part a transparent
 //! PNG in two light swings.
 //!
-//! - `cowl_big_<light>.png`: a deep black instrument cowl with its thin chrome lip, outer
-//!   diameter 452 (tachometer and speedometer, Blender).
+//! - `cowl_big_<light>.png`: a deep cowl of black padded PVC with a rolled mouth and a thin
+//!   chrome ring deep inside round the face (KPGC10, ref_13), outer diameter 452 (tachometer and speedometer, Blender).
 //! - `cowl_small_<light>.png`: the same for the four small dials, outer diameter 166 (Blender).
 //! - `gear_bay_<light>.png`: the satin bezel and sloped black throat of the gear drum window,
 //!   128 x 224 (Blender).
@@ -161,12 +161,18 @@ if KIND == 'face':
     face = plate_mesh('face', outline('ellipse', W, H, segs=48), 2.0, 0.6, segs=4)
     face.data.materials.append(STOCK)
 elif KIND == 'cowl':
-    LIP = float(ARGS['lip'])
+    # As on the KPGC10 (ref_13): the tube's mouth is a rounded roll of the black padded PVC, and
+    # the one bright ring is the thin chrome bezel deep inside, round the face.
+    MOUTH = float(ARGS['mouth'])
+    RING = float(ARGS['ring'])
     DEPTH = float(ARGS['depth'])
     FACE = float(ARGS['face'])
-    rim('lip', 'ellipse', W, H, 0.0, LIP, LIP, LIPCHROME)
-    inner = W - 2.0 * LIP
-    funnel('throat', outline('ellipse', inner, inner, segs=48), outline('ellipse', FACE, FACE, segs=48), 0.5, -DEPTH, COWL)
+    rim('mouth', 'ellipse', W, H, 0.0, MOUTH, MOUTH * 1.2, COWL)
+    top = W - 2.0 * MOUTH
+    bot = FACE + 2.0 * RING
+    funnel('throat', outline('ellipse', top, top, segs=48), outline('ellipse', bot, bot, segs=48), 0.5, -DEPTH, COWL)
+    ring = rim('ring', 'ellipse', bot, bot, 0.0, RING, 2.0, LIPCHROME)
+    ring.location = (0.0, 0.0, -DEPTH)
 elif KIND == 'bay':
     R = float(ARGS['r'])
     BEZ = float(ARGS['bezel'])
@@ -249,7 +255,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             kind: "cowl",
             w: 452.0,
             h: 452.0,
-            extra: json!({ "lip": 6.0, "depth": 70.0, "face": 420.0 }),
+            extra: json!({ "mouth": 10.0, "ring": 4.0, "depth": 70.0, "face": 420.0 }),
             note: "tachometer (1620,1815) and speedometer (2220,1815) cowls",
         },
         Part {
@@ -257,7 +263,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             kind: "cowl",
             w: 166.0,
             h: 166.0,
-            extra: json!({ "lip": 4.0, "depth": 30.0, "face": 150.0 }),
+            extra: json!({ "mouth": 4.0, "ring": 3.0, "depth": 30.0, "face": 150.0 }),
             note: "small dial cowls (1307,1729) (1307,1901) (2533,1729) (2533,1901)",
         },
         Part {
