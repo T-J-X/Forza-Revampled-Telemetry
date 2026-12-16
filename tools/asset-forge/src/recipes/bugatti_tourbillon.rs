@@ -795,7 +795,7 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray(tone([0.38, 0.385, 0.40]))
+        mat::sunray(tone([0.342, 0.3465, 0.36]))
             .set("aniso", 0.45)
             .rough(0.38)
             .set("grain", 0.5)
@@ -846,9 +846,16 @@ mod m {
             .rough(0.34)
             .named("hand_steel")
     }
-    /// The skeleton deep in the open gap.
-    pub fn skeleton() -> Mat {
-        mat::polished(tone([0.66, 0.67, 0.70])).rough(0.34).named("skeleton")
+    /// The skeleton deep in the open gap, in two depths: the farther a wheel lies, the less light
+    /// reaches it, so the layers part (blind read of 2026-12-16: the movement read flat and busy).
+    pub fn skeleton(deep: bool) -> Mat {
+        if deep {
+            mat::polished(tone([0.22, 0.225, 0.24]))
+                .rough(0.36)
+                .named("skeleton_deep")
+        } else {
+            mat::polished(tone([0.46, 0.468, 0.49])).rough(0.32).named("skeleton")
+        }
     }
     /// The movement's floor, far down and nearly black.
     pub fn floor() -> Mat {
@@ -1486,7 +1493,7 @@ fn plate_scene() -> Scene {
             polar(cx, cy, r * at, *a),
             2.0,
             toothed_rim(rad - 7.0, rad - 3.0, *rad, (rad * 1.15) as usize, 2.2),
-            vec![m::skeleton()],
+            vec![m::skeleton(i % 2 == 1)],
         ));
     }
     for (i, (a, at, rad)) in [
@@ -1507,7 +1514,7 @@ fn plate_scene() -> Scene {
             rad - 2.8,
             *rad,
             1.8,
-            m::skeleton(),
+            m::skeleton(true),
         );
     }
     // The top jewel's cock, traced at 16x on reference 02 (px from the jewel): clipped shoulders and
