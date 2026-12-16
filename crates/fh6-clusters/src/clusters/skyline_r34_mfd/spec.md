@@ -14,3 +14,17 @@ Starting layout, detached parts. Rank 3: a Ø440 tachometer at (0, −20) as a r
 - **References:** Nissan Skyline GT-R (BNR34) owner's manual, MFD chapter; Nismo's MFD and combination-meter material and the Nismo Heritage Parts programme; owner photos and videos of the MFD's bar, line-graph and red-zone pages; `RetroCyber` in this catalog for period display materials
 - **Phase 6 assets:** Blender: the tachometer (ring, face, needle and hub cap) and the two tile housings as period plastics with three light azimuths. ComfyUI: the grain of a late-1990s liquid-crystal panel with its backlight bleed, and the dial-face print. MSDF atlases for Saira Condensed 600 and 800, Barlow Semi Condensed 500 and a period-style label face from the OFL pack. Procedural fallback for every part.
 - **Risk:** The MFD's real look cannot be rebuilt from memory: no tile is designed before its real page is in `RESEARCH.md`. A low-resolution period screen drawn at 4K can look like a bug: keep the pixel grid as a visible, deliberate texture and the numbers crisp above it. The gear window is small on the real car: here it must still reach cap 150 or more and win the glance. Red zones use `warning`, so the dial's own red needle and band stay within the red budget. Perf: one dial plate, two tiles and a 600-point line in chunks of 8, est. 0.25 ms.
+
+## As built: OSD options (`config.extra`, the Retro rule)
+
+The realistic period hardware is the default (the R34's stock night meters); the driver changes its parts from the OSD. Every printed part stays under the OLED static cap (relative luminance 0.17 on a dark face), so gear, speed and the lamps stay the brightest things in every choice.
+
+| Key | Values | Default | What it changes |
+|---|---|---|---|
+| `SkylineR34MfdPreset` | `StockNight`, `StockDay`, `NismoBlack`, `NismoWhite` | `StockNight` | the period colour set: night meters (cool-white print, crimson needles), day meters (orange-red needles), Nismo black (yellow print, orange needles, warm backlight), Nismo white (light face, black print, red needles) |
+| `SkylineR34MfdNeedle` | `#RRGGBB` | the preset's | the needles' painted acrylic (tach and mini speedometer) |
+| `SkylineR34MfdBacklight` | `#RRGGBB` | the preset's | the LCD backlight: gear, speed and the MFD's numerals |
+| `SkylineR34MfdFace` | `#RRGGBB` | the preset's | the printed dial faces (tach and mini speedometer), held under the static cap |
+| `SkylineR34MfdRedBoost` | number, ×100 kPa | 1.00 | the boost row's red zone (the real MFD's RED ZONE mode) |
+| `SkylineR34MfdRedTorque` | number, % | 98 | the torque-load row's red zone |
+| `SkylineR34MfdGraph` | `Boost`, `Throttle`, `Torque`, `G` | `Boost` | what the history page plots over 30 s |

@@ -1,0 +1,392 @@
+//! The dash's pure maths, testable without a GPU: the stock tachometer's scale for any car, the
+//! MFD's F-TORQUE gauge scale (read off the real dial, `RESEARCH.md` 16.1), the modelled ATTESA
+//! E-TS front torque (`RESEARCH.md` 9, 11 and 15, from verified telemetry only), boost in the
+//! late MFD's unit, the 30 s history and a small number formatter that never allocates.
+use core::f32::consts::{FRAC_PI_2, PI};
+use core::fmt::Write as _;
+use fh6_kit::StackStr;
+
+/// The stock tachometer sweeps 270°, from 0 at 7:30 to the scale's end at 4:30 (the straight night
+/// photo: 27° per 1,000 r/min on the 10,000 face).
+pub const SWEEP_DEG: f32 = 270.0;
+/// The red print starts at this share of the car's maximum rpm, rounded to 250 r/min: 8,000 on
+/// the review car's 8,700, as on the R34's own face.
+pub const RED_SHARE: f32 = 0.92;
+
+/// The tachometer's printed scale for one car (r/min).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TachScale {
+    /// The last numeral (a whole thousand).
+    pub end: f32,
+    /// Where the red print starts.
+    pub red: f32,
+}
+
+impl TachScale {
+    /// The scale for a car whose limiter is `max_rpm`: a thousand past the limiter's thousand
+    /// (8,700 → 10, the R34's own face), at least 4 and at most 20; red from [`RED_SHARE`].
+    #[must_use]
+    pub fn for_max(max_rpm: f32) -> Self {
+        let max = if max_rpm.is_finite() && max_rpm > 1000.0 {
+            max_rpm.min(19_000.0)
+        } else {
+            8000.0
+        };
+        let end = ((max / 1000.0).ceil() + 1.0).clamp(4.0, 20.0) * 1000.0;
+        let red = ((max * RED_SHARE) / 250.0).round() * 250.0;
+        Self { end, red: red.min(end) }
+    }
+
+    /// Screen angle (radians, clockwise from 3 o'clock) of `rpm`, clamped to the scale.
+    #[must_use]
+    pub fn angle(&self, rpm: f32) -> f32 {
+        let f = if rpm.is_finite() {
+            (rpm / self.end.max(1.0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        (-90.0 - SWEEP_DEG * 0.5 + SWEEP_DEG * f).to_radians()
+    }
+
+    /// The number of numerals (0 to the end).
+    #[must_use]
+    pub fn thousands(&self) -> u32 {
+        (self.end / 1000.0).round() as u32
+    }
+}
+
+/// The real F-TORQUE dial's scale (×10 N·m), measured clockwise from 6 o'clock in degrees
+/// (`RESEARCH.md` 16.1): about 15° per 10 N·m to 100 N·m, then about 3° per 10 N·m.
+pub const FTORQUE_SCALE: [(f32, f32); 12] = [
+    (0.0, 0.0),
+    (2.0, 28.0),
+    (4.0, 71.0),
+    (6.0, 105.0),
+    (8.0, 131.0),
+    (10.0, 154.0),
+    (15.0, 174.0),
+    (20.0, 197.0),
+    (25.0, 219.0),
+    (30.0, 237.0),
+    (40.0, 255.0),
+    (50.0, 272.0),
+];
+
+/// Degrees clockwise from 6 o'clock of `v` (×10 N·m) on the F-TORQUE dial, clamped to 0..50.
+#[must_use]
+pub fn ftorque_deg(v: f32) -> f32 {
+    let v = if v.is_finite() { v.clamp(0.0, 50.0) } else { 0.0 };
+    for pair in FTORQUE_SCALE.windows(2) {
+        let ((a0, d0), (a1, d1)) = (pair[0], pair[1]);
+        if v <= a1 {
+            return d0 + (d1 - d0) * (v - a0) / (a1 - a0);
+        }
+    }
+    FTORQUE_SCALE[FTORQUE_SCALE.len() - 1].1
+}
+
+/// Screen angle (radians) of `v` (×10 N·m) on the F-TORQUE dial.
+#[must_use]
+pub fn ftorque_angle(v: f32) -> f32 {
+    FRAC_PI_2 + ftorque_deg(v).to_radians()
+}
+
+/// Engine torque (N·m) from power and rpm, the verified fields: T = P ÷ ω. Zero below 500 r/min
+/// and on the overrun (negative power).
+#[must_use]
+pub fn engine_torque(power_watts: f32, rpm: f32) -> f32 {
+    if !power_watts.is_finite() || !rpm.is_finite() || rpm < 500.0 {
+        return 0.0;
+    }
+    (power_watts.max(0.0) / (rpm * PI / 30.0)).min(5000.0)
+}
+
+/// Boost in the late (kouki) MFD's unit, ×100 kPa, from psi.
+#[must_use]
+pub fn boost_x100kpa(psi: f32) -> f32 {
+    if psi.is_finite() {
+        (psi * 0.068_947_6).clamp(-1.0, 4.0)
+    } else {
+        0.0
+    }
+}
+
+/// The MFD's boost scale (×100 kPa): from vacuum to the stock unit's 1.2.
+pub const BOOST_MIN: f32 = -0.5;
+pub const BOOST_MAX: f32 = 1.2;
+
+/// Where `v` (×100 kPa) sits on the boost bar and graph (0..=1).
+#[must_use]
+pub fn boost_fraction(v: f32) -> f32 {
+    ((v - BOOST_MIN) / (BOOST_MAX - BOOST_MIN)).clamp(0.0, 1.0)
+}
+
+/// What drives the car's wheels (the packet's `drivetrain_type`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drive {
+    Front,
+    Rear,
+    All,
+}
+
+impl Drive {
+    /// From the packet (0 front, 1 rear, 2 all; anything else counts as rear).
+    #[must_use]
+    pub fn from_raw(raw: i32) -> Self {
+        match raw {
+            0 => Drive::Front,
+            2 => Drive::All,
+            _ => Drive::Rear,
+        }
+    }
+}
+
+/// The modelled ATTESA E-TS front share (`RESEARCH.md` 9 and 11), fed only by verified telemetry:
+/// a base of about 10 % (A2), more as the rear steps out (body slip from velocity), a little
+/// under load, less in hard cornering (A5), cut by the brake, never past 50:50 (A1). A first-order
+/// lag stands in for the clutch's pressure ramp. The gains are this dash's own: no source gives
+/// Nissan's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Attesa {
+    share: f32,
+}
+
+/// Base share, ceiling and gains of the model (see [`Attesa`]).
+pub const ATTESA_FLOOR: f32 = 0.10;
+pub const ATTESA_CEILING: f32 = 0.5;
+pub const ATTESA_SLIP_GAIN: f32 = 0.03;
+pub const ATTESA_SLIP_DEADBAND_DEG: f32 = 3.0;
+pub const ATTESA_LOAD_GAIN: f32 = 0.05;
+pub const ATTESA_LAT_GAIN: f32 = 0.12;
+pub const ATTESA_LAG_S: f32 = 0.08;
+/// Below this speed (m/s) body slip is noise: the model holds its base share.
+pub const ATTESA_MIN_SPEED: f32 = 3.0;
+
+/// One frame of the model's inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct AttesaInput {
+    pub slip_deg: f32,
+    pub speed_ms: f32,
+    pub throttle: f32,
+    pub brake: f32,
+    pub g_long: f32,
+    pub g_lat: f32,
+}
+
+impl Default for Attesa {
+    fn default() -> Self {
+        Self { share: ATTESA_FLOOR }
+    }
+}
+
+impl Attesa {
+    /// The share the system aims for this frame (0..=0.5).
+    #[must_use]
+    pub fn target(i: &AttesaInput) -> f32 {
+        let fin = |v: f32| if v.is_finite() { v } else { 0.0 };
+        let brake = fin(i.brake).clamp(0.0, 1.0);
+        let base = if fin(i.speed_ms) < ATTESA_MIN_SPEED {
+            ATTESA_FLOOR
+        } else {
+            ATTESA_FLOOR
+                + ATTESA_SLIP_GAIN * (fin(i.slip_deg).abs() - ATTESA_SLIP_DEADBAND_DEG).max(0.0)
+                + ATTESA_LOAD_GAIN * fin(i.g_long).max(0.0) * fin(i.throttle).clamp(0.0, 1.0)
+                - ATTESA_LAT_GAIN * fin(i.g_lat).abs().min(2.0)
+        };
+        (base.clamp(0.0, ATTESA_CEILING) * (1.0 - brake)).clamp(0.0, ATTESA_CEILING)
+    }
+
+    /// Advances the lag towards this frame's target and returns the share.
+    pub fn update(&mut self, i: &AttesaInput, dt: f32) -> f32 {
+        let target = Self::target(i);
+        let k = 1.0 - (-dt.max(0.0) / ATTESA_LAG_S).exp();
+        self.share += (target - self.share) * k;
+        self.share
+    }
+
+    /// Jumps to this frame's target (first frame, a new car).
+    pub fn snap(&mut self, i: &AttesaInput) {
+        self.share = Self::target(i);
+    }
+
+    /// The current share (0..=0.5).
+    #[must_use]
+    pub fn share(&self) -> f32 {
+        self.share
+    }
+}
+
+/// The front torque (×10 N·m, the dial's unit) for a drivetrain: the modelled share of the engine
+/// torque on all-wheel drive, all of it on front drive, none on rear drive.
+#[must_use]
+pub fn front_torque_x10(drive: Drive, share: f32, engine_nm: f32) -> f32 {
+    let t = engine_nm.max(0.0);
+    let front = match drive {
+        Drive::All => share.clamp(0.0, ATTESA_CEILING) * t,
+        Drive::Front => t,
+        Drive::Rear => 0.0,
+    };
+    front / 10.0
+}
+
+/// The 30 s line graph's samples (the real MFD's history page, `RESEARCH.md` 8.5).
+pub const HISTORY_LEN: usize = 600;
+/// One sample every 50 ms (20 Hz, the brief's 600 samples over 30 s).
+pub const HISTORY_DT: f32 = 0.05;
+
+/// A fixed ring buffer of samples, oldest first when read.
+#[derive(Debug, Clone)]
+pub struct History {
+    samples: [f32; HISTORY_LEN],
+    head: usize,
+    len: usize,
+    clock: f32,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self {
+            samples: [0.0; HISTORY_LEN],
+            head: 0,
+            len: 0,
+            clock: 0.0,
+        }
+    }
+}
+
+impl History {
+    /// Empties the history (a new car, a new build).
+    pub fn clear(&mut self) {
+        self.head = 0;
+        self.len = 0;
+        self.clock = 0.0;
+    }
+
+    /// Advances by `dt`, taking a sample of `value` every [`HISTORY_DT`].
+    pub fn update(&mut self, value: f32, dt: f32) {
+        let v = if value.is_finite() { value } else { 0.0 };
+        if self.len == 0 {
+            self.push(v);
+            return;
+        }
+        self.clock += dt.clamp(0.0, 1.0);
+        while self.clock >= HISTORY_DT {
+            self.clock -= HISTORY_DT;
+            self.push(v);
+        }
+    }
+
+    fn push(&mut self, v: f32) {
+        self.samples[self.head] = v;
+        self.head = (self.head + 1) % HISTORY_LEN;
+        self.len = (self.len + 1).min(HISTORY_LEN);
+    }
+
+    /// Number of samples held.
+    #[cfg(test)]
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// True when nothing has been sampled yet.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Sample `i` (0 = oldest held).
+    #[must_use]
+    pub fn get(&self, i: usize) -> f32 {
+        if i >= self.len {
+            return 0.0;
+        }
+        let start = (self.head + HISTORY_LEN - self.len) % HISTORY_LEN;
+        self.samples[(start + i) % HISTORY_LEN]
+    }
+
+    /// The largest sample of the `bucket`-sample group that ends `back` groups before the newest
+    /// (0 = the newest group): the graph keeps each peak when it draws fewer points than it holds.
+    #[must_use]
+    pub fn bucket_max(&self, back: usize, bucket: usize) -> Option<f32> {
+        let bucket = bucket.max(1);
+        let end = self.len.checked_sub(back * bucket)?;
+        if end == 0 {
+            return None;
+        }
+        let start = end.saturating_sub(bucket);
+        (start..end).map(|i| self.get(i)).reduce(f32::max)
+    }
+}
+
+/// A digital readout held with display hysteresis in steps of `step` (the kit's `Hysteresis`
+/// works on whole numbers, so the value is counted in steps).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Held {
+    hold: fh6_kit::Hysteresis,
+    step: f32,
+}
+
+impl Held {
+    /// A readout counted in `step` that moves only after `steps` steps of change.
+    #[must_use]
+    pub fn new(step: f32, steps: f32) -> Self {
+        Self {
+            hold: fh6_kit::Hysteresis::new(0.0, steps),
+            step: step.max(1e-6),
+        }
+    }
+
+    /// Feeds `value` and returns the value shown.
+    pub fn update(&mut self, value: f32) -> f32 {
+        let v = if value.is_finite() { value } else { 0.0 };
+        self.hold.update(v / self.step) as f32 * self.step
+    }
+
+    /// Starts over at `value`.
+    pub fn reset(&mut self, value: f32) {
+        let v = if value.is_finite() { value } else { 0.0 };
+        self.hold = fh6_kit::Hysteresis::new(v / self.step, self.hold.threshold);
+    }
+}
+
+/// A short label, formatted on the stack.
+pub type Label = StackStr<16>;
+
+/// `v` with `decimals` places, on the stack (no allocation).
+#[must_use]
+pub fn fixed(v: f32, decimals: usize) -> Label {
+    let mut s = Label::new();
+    let v = if v.is_finite() { v } else { 0.0 };
+    // A negative zero prints as "0.00", never "-0.00".
+    let v = if v.abs() < 0.5 * 10f32.powi(-(decimals as i32)) {
+        0.0
+    } else {
+        v
+    };
+    let _ = write!(s, "{v:.decimals$}");
+    s
+}
+
+/// Parses `#RRGGBB` (or `RRGGBB`) as an opaque sRGB colour without allocating; `None` otherwise.
+#[must_use]
+pub fn parse_hex(text: &str) -> Option<fh6_kit::Color> {
+    let digits = text.trim().trim_start_matches('#');
+    if digits.len() != 6 || !digits.is_ascii() {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(digits.get(i..i + 2)?, 16).ok();
+    Some(fh6_kit::Color::srgb8(byte(0)?, byte(2)?, byte(4)?, 255))
+}
+
+/// `c` dimmed, if needed, so its relative luminance is at most `cap` (the OLED static cap):
+/// printed parts never outshine the live data and never risk retention.
+#[must_use]
+pub fn cap_luma(c: fh6_kit::Color, cap: f32) -> fh6_kit::Color {
+    let l = c.luminance();
+    if l > cap && l > 0.0 {
+        c.intensity(cap / l)
+    } else {
+        c
+    }
+}
