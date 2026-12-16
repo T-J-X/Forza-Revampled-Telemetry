@@ -33,7 +33,7 @@ Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` over the kit (`perspective`),
 - Done: no
 
 ### 4. Step 2: Penpot board
-On page `07 · ArNavWayfinder`, decide RESEARCH §9: the ghost in `inkMuted` beside the gear, the ghost lead max(150 m, 4 s × v), the drift swing of the road view by β, the driving-line bytes only after check C, metres or feet, persisting the memory across sessions, the hood layout (vanishing point near y −100, chevrons near y −206), the gate thresholds, the pace light. Draw 4 states per view as separate pieces, with the ghost merge, arch flattening and the chevron-only strobe in the motion notes; check both envelopes and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\ar_nav_wayfinder\boards\`.
+On page `07 · ArNavWayfinder`, decide RESEARCH §9: the ghost in `inkMuted` beside the gear, the ghost lead max(150 m, 4 s × v), the drift swing of the road view by β, the driving-line bytes only after check C, metres or feet, persisting the memory across sessions, the hood layout (vanishing point near y −100), the gate thresholds, the pace light. Draw 4 states per view as separate pieces, with the ghost merge, arch flattening and the limiter beads (the only strobe, board R3.1) in the motion notes; check both envelopes and a square emblem (`AHP11`). Write the zone tables at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\ar_nav_wayfinder\boards\`.
 - Done when: the page has 4 states per view and the motion notes, the IDs are in `README.md`, and the exports are on D:.
 - Done: no
 
@@ -48,7 +48,7 @@ At least one bespoke Blender asset, visibly used, chosen on the board, rendered 
 - Done: no
 
 ### 7. Step 5: first build and direction check
-Replace the scaffold with a first build: the camera, the rails as the tach, the chevrons, the gear and speed live, the memory writing; render `02_mid_cruise` in the cockpit composite; run the direction check against the MBUX frames; post `DIRECTION CHECK ArNavWayfinder`.
+Replace the scaffold with a first build: the camera, the rails as the tach (shift look, gear sill, limiter beads; board R3.1), the gear and speed live, the memory writing; render `02_mid_cruise` in the cockpit composite; run the direction check against the MBUX frames; post `DIRECTION CHECK ArNavWayfinder`.
 - Done when: the decision and every finding are in the handover draft and the post is made.
 - Done: no
 
