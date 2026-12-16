@@ -90,6 +90,13 @@ const LIP_CHAMFER_ROUGH: f32 = 0.08;
 /// The runtime plates' highlight roll-off: knee and cap (linear luminance), as Lead · Design's
 /// static-highlight rule gives them (2026-12-15).
 const HIGHLIGHT_CAP: (f32, f32) = (0.2, 0.34);
+/// v22b plate (gate round 11, GF2): the chrome lip's highlights roll off under the static cap on
+/// their own (knee and cap, linear luminance), over the lip ring and `LIP_CAP_MARGIN` px either
+/// side. With the crown gone its catch line is a static area of its own (p95 0.230 with the lip
+/// strip at 0.012, `review/r11c`), and lowering the strip barely moved it. Under a 0.19 cap the
+/// rendered lip still read p95 0.205 (`review/r11d`), so the cap is 0.17.
+const LIP_CAP: (f32, f32) = (0.12, 0.17);
+const LIP_CAP_MARGIN: f32 = 2.0;
 /// The pods (mirrored left and right): centre |x|, width, height, corner radius; thickness. Their
 /// outer edge stops at x ±624, 70 px inside the v14 pods, clear of the car's centre screen (closing
 /// panels v14f and v15).
@@ -325,6 +332,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         // Static plate: baked highlights roll off under 0.35 (Lead · Design's static-highlight
         // rule, 2026-12-15; Tools · Asset check v19 Check 4: max 1.0 with 426-655 px over 0.35).
         img::cap_highlights(&mut small, HIGHLIGHT_CAP.0, HIGHLIGHT_CAP.1);
+        cap_lip(&mut small);
         let p95 = brightness_p95(&small);
         if p95 > LIMIT_P95 {
             return Err(tool_err(
@@ -629,6 +637,36 @@ fn key_azimuth(scene: &Scene, i: usize) -> f32 {
 
 /// The 95th percentile of relative luminance (linear) over the pixels of `im` whose alpha is at
 /// least one half (0 when there are none).
+/// Rolls the lip ring's highlights off under [`LIP_CAP`] in a 1:1 runtime plate (the dish centre
+/// at local (0, 0), so at pixel (-FRAME[0], -FRAME[1])).
+fn cap_lip(im: &mut Img) {
+    let (knee, cap) = LIP_CAP;
+    let span = cap - knee;
+    let (cx, cy) = (-FRAME[0], -FRAME[1]);
+    let (r0, r1) = (METAL_R - LIP_CAP_MARGIN, METAL_R + LIP_W + LIP_CAP_MARGIN);
+    if im.c < 3 || span <= 0.0 {
+        return;
+    }
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let r = (x as f32 + 0.5 - cx).hypot(y as f32 + 0.5 - cy);
+            if r < r0 || r > r1 {
+                continue;
+            }
+            let i = (y * im.w + x) * im.c;
+            let lin = [0, 1, 2].map(|k| img::srgb_decode(im.data[i + k]));
+            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            if l <= knee {
+                continue;
+            }
+            let k = (knee + span * (1.0 - (-(l - knee) / span).exp())) / l;
+            for (c, v) in lin.into_iter().enumerate() {
+                im.data[i + c] = img::srgb_encode(v * k);
+            }
+        }
+    }
+}
+
 fn brightness_p95(im: &Img) -> f32 {
     let mut all: Vec<f32> = Vec::new();
     for y in 0..im.h {
@@ -716,6 +754,28 @@ mod tests {
         assert!(-r >= y0 && r <= y1 && -r > x0 && r < x1, "the channel fits the frame");
         let (pw, ph) = (POD[0] + POD[1] * 0.5, POD[2] * 0.5);
         assert!(-pw > x0 && pw < x1 && -ph > y0 && ph < y1, "the pods fit the frame");
+    }
+
+    #[test]
+    fn the_lip_cap_keeps_the_lip_under_the_static_cap_and_leaves_the_rest() {
+        // Gate round 11, GF2: a white plate is rolled off on the lip ring only.
+        let (w, h) = ((FRAME[2] - FRAME[0]) as usize, (FRAME[3] - FRAME[1]) as usize);
+        let mut im = Img::new(w, h, 4);
+        im.data.fill(1.0);
+        cap_lip(&mut im);
+        let lum = |x: usize, y: usize| {
+            let i = (y * w + x) * 4;
+            let l = [0, 1, 2].map(|k| img::srgb_decode(im.data[i + k]));
+            0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+        };
+        let (cx, cy) = ((-FRAME[0]) as usize, (-FRAME[1]) as usize);
+        let lip = cx + (METAL_R + LIP_W * 0.5) as usize;
+        assert!(lum(lip, cy) <= LIP_CAP.1 + 1e-4, "lip {}", lum(lip, cy));
+        assert!((lum(cx, cy) - 1.0).abs() < 1e-4, "the metal's centre is left alone");
+        assert!(
+            (lum(cx + (METAL_R + LIP_W + 10.0) as usize, cy) - 1.0).abs() < 1e-4,
+            "the channel is left alone"
+        );
     }
 
     #[test]

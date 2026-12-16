@@ -214,14 +214,16 @@ const _: () = assert!(METAL_AT_SHIFT < METAL_IN_BUILD && METAL_IN_BUILD < 1.0);
 /// Below the first stage the band's middle is this many times its body, in its own hue.
 const REST_MIDDLE: f32 = 1.3;
 /// Through the stages the band's middle is this many times its body, in its own hue.
-/// v22c (gate round 11, GF4): 1.65 (from 1.3), and through the stages the body is held at
+/// v22c (gate round 11, GF4): 1.8 (from 1.3; 1.65 left state 04 at 2.9:1), and through the stages the body is held at
 /// `BUILD_HOLD` of the shift colour's light (no longer divided by this), so the build-up band
 /// stands 3:1 at the glance while its body stays under the shift band's and its middle under the
 /// shift band's middle (RL11).
-const BUILD_MIDDLE: f32 = 1.65;
+const BUILD_MIDDLE: f32 = 1.8;
 /// v22: the shift band's hot middle, lifted towards the ink to this luminance while its body
 /// keeps the saturated shift colour, as an LED's core runs white inside its colour.
-const SHIFT_CORE_LUMA: f32 = 0.6;
+/// v22c (gate round 11, GF4): 0.66 (from 0.6), so the shift band stays the brightest at the glance
+/// over the brighter build-up middle (RL11).
+const SHIFT_CORE_LUMA: f32 = 0.66;
 /// v22: on the limiter the band runs white-hot (ruling A): the shift colour this far towards the
 /// ink, at this luminance, its middle lifted to the next, so it differs from the shift by more
 /// than hue (RL19) and holds no saturated red.
