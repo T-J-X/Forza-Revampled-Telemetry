@@ -730,7 +730,8 @@ mod tests {
     fn the_scene_renders_the_swing_with_pods_and_the_grain_light_and_no_lamps() {
         let s = hardware_scene(Path::new("grain.png"));
         assert_eq!(s.rigs().len(), SWING.len());
-        assert_eq!(s.parts.len(), 3 + 10 + 1);
+        // Board r11: the crown and the 2 × 11 lamp parts are gone; 3 dish parts and 10 pod parts remain.
+        assert_eq!(s.parts.len(), 3 + 10);
         let text = s.to_json(Path::new("out")).to_string();
         assert!(
             !text.contains("fm_lamp") && !text.contains("fm_crown"),
