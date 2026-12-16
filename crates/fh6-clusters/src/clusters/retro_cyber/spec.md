@@ -2,6 +2,10 @@
 
 Copied from [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md) row 19 (★ RetroCyber — build #6 · cockpit+hood) by the Phase 7 setup chat. The catalog stays the source of truth; this copy is what the cluster chat builds against.
 
+> **2026-12-16 rework** (design sign-off issue #102, 36 findings; board R2 passed by Lead · Design): the tach is a bowed band of one-height bars hung under a ticked scale arc with a plain baseline; the rev limiter is the arc's red zone (segments light from the shift point, on the limiter all hold, the one before the last dims and only the last strobes, white on, dim red off, at most 42 px); the six-pod bracket is gone. Colours follow the A70's tubes: yellow-green bars, bluer-green speed and G, amber gear. Pictograms are drawn beside their labels; the G readout is filled segments with its leading `0.` at print level; 10th gear and up shows two cells; the lens is smoked PMMA in a Blender graphite moulding.
+>
+> **OSD key (DESIGN_BAR §3, Retro rule):** `config.extra["RetroCyberPhosphor"]`, the VFD tube colour (a physical filter or tube choice): `a70` (default: yellow-green bars `#8CB838`, digits `#3CE8B4`, gear `#FFB84A`), `bluegreen` (bars `#2EC89A`), `amber` (bars `#E89A2E`, digits `#FFB040`, ice-blue gear `#7CE8FF`) and `ice` (bars `#5AB8F0`, digits `#7CD8FF`, amber gear). Every choice keeps gear and digits at 7:1 or better on black; the red cue and white tip never change. The dash has no needle and no dial face, so it has no needle or face colour key.
+>
 > **2026-11-28 rebuild:** the dash now recreates the Toyota Supra A70 Panoramic Digital Meter. Where this brief and [RESEARCH.md](RESEARCH.md) differ (the octagon tube, the 15-pod strip and the chevrons are gone), RESEARCH.md and its list of deliberate changes win. The brief below is kept as the catalog wrote it.
 
 - **Family:** Sci-Fi (Design Council 3C), spec [docs/design/families/sci-fi.md](../../../../../docs/design/families/sci-fi.md), hero frames [docs/design/heroes/sci-fi/](../../../../../docs/design/heroes/sci-fi/)

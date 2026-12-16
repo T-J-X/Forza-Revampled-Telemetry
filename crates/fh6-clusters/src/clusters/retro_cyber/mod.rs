@@ -1,101 +1,149 @@
 //! Retro Cyber (`ClusterTheme::RetroCyber`), catalog row 19: the Sci-Fi family's pattern-setter
-//! (VFD dialect), cockpit + hood, build #6.
+//! (VFD dialect), cockpit + hood, build #6; reworked against the design sign-off's 36 findings
+//! (issue #102, board R2 passed by Lead · Design on 2026-12-16).
 //!
 //! A 2027 production revival of the **Toyota Supra A70 "Panoramic Digital Meter"** (1986–1993),
 //! the full-width vacuum-fluorescent panel Toyota's catalogue sold with "large VFD tubes in five
-//! colours" and a "horizontal tachometer" (`RESEARCH.md`). One long smoked lens in a slim
-//! graphite surround; behind it four separate VFD windows on true black, in the A70's order:
+//! colours" and a "horizontal tachometer" (`RESEARCH.md`). One long smoked PMMA lens in a graphite
+//! moulding (the Blender surround); behind it four separate VFD windows on true black, in the
+//! A70's order:
 //!
 //! 1. **Pedal window** (the A70's fuel window): two columns of thick horizontal segments,
-//!    throttle and brake.
-//! 2. **Centre window:** the horizontal tach (one upright bar per 250 rpm, the bar tops on a curve
-//!    that rises to the right, numerals on the same curve, red numerals in the red zone under a
-//!    bracket), the seven-segment speed below it with ghost 8s, lateral G where the A70 shows its
-//!    trip, and the gear (white phosphor) under the red zone.
-//! 3. **Slip window** (the A70's temperature bar): body slip angle, slanted top.
+//!    throttle and brake, each with its printed pictogram and bracket.
+//! 2. **Centre window:** the bowed tach band (one upright bar per 250 rpm, all of one height,
+//!    hung under a ticked scale arc with the numerals printed over it, a plain baseline under
+//!    it), the seven-segment speed below it with ghost 8s, lateral G where the A70 shows its
+//!    trip, and the gear.
+//! 3. **Slip window** (the A70's temperature bar): body slip angle.
 //! 4. **Gauge window** (the A70's oil and turbo slants): engine power and boost.
 //!
-//! The VFD layers: phosphor (unlit elements are opaque 7% ghosts of their own phosphor), the
-//! control-grid mesh and the filaments multiplied over the windows (so they modulate lit phosphor
-//! only), the 2 px scanlines, then the lens as optical glass (`fh6_kit::OpticalGlass`,
-//! `docs/specs/optics.md`): clear over black, its rims bending the windows' edges, its highlight
-//! following the virtual light.
+//! **The rev limiter is the scale arc's red zone** (the rev-limiter law, `RL1`–`RL22`): from the
+//! shift point the red arc's 250 rpm segments light hot red as the rpm passes them (the shift
+//! state, `Signals::shift_rpm`); on the limiter (`Signals::on_limiter`) every segment holds
+//! steady, the one before the last dims, and only the last segment strobes, unfiltered phosphor
+//! white on its on phase and dim red on its off phase, never dark (10 Hz, 50 %, opening on its
+//! on phase; a 2 Hz breath in reduced-flash mode). The tach bars step back to 60 % on the
+//! limiter. In the top gear or for a car with no shift cue (`Signals::no_shift_cue`, RL17) the
+//! segments do not build up; the limiter still shows.
+//!
+//! Colour: the A70's tube set, chosen in the OSD by `config.extra["RetroCyberPhosphor"]`:
+//! - `a70` (default): yellow-green bars and side gauges, bluer-green speed and G, amber gear;
+//! - `bluegreen`: a blue-green bar tube;
+//! - `amber`: an amber filter (amber bars and digits, ice-blue gear);
+//! - `ice`: an ice-blue filter (amber gear).
+//!
+//! Every choice keeps the gear at 7:1 or more on black and the red cue and white tip unchanged.
+//! The user's palette still sets the print ink and the reverse warning.
+//!
+//! The VFD layers: phosphor (unlit elements are opaque 7 % ghosts of their own phosphor, grained
+//! by the ComfyUI plate), the control-grid mesh and the filaments multiplied over the windows'
+//! phosphor zones (so they modulate lit phosphor only), the 2 px scanlines, then the lens as
+//! optical glass (`fh6_kit::OpticalGlass`, `docs/specs/optics.md`): cast PMMA with a neutral
+//! smoke, its rims bending the windows' edges, its face mirroring one soft studio band.
 //!
 //! Ranks:
-//! - 1: the gear (cockpit cap 190) and the shift bracket over the approach to the shift point
-//!   (pods fill left to right with the bars under them; at the shift point every pod takes the
-//!   shift colour and strobes on the strip's own clock; the gear keeps its white phosphor and
-//!   takes a soft glow, so it holds the 7:1 glance contrast).
+//! - 1: the gear (cockpit cap 190, two cells from 10th) and the red arc's cue.
 //! - 2: the speed (cap 128, ghost 8s, 0.6 hysteresis).
-//! - 3: the tach bars (whole bars switch; the next bar's duty follows the rpm between them).
-//! - 4: pedal columns, slip bar, power and boost slants, the G readout (5 Hz with hysteresis).
-//! - 5: tach numerals, printed labels, scale figures, lens and surround.
+//! - 3: the tach bars (whole bars switch; the next bar's duty follows the rpm between them; bars
+//!   below idle stay at ghost).
+//! - 4: pedal columns, slip bar, power and boost slants, the G readout (5 Hz with hysteresis;
+//!   its leading `0.` at print level).
+//! - 5: scale arc, ticks, numerals, printed labels, pictograms, scale figures, lens and surround.
 //!
 //! Signature: the **sector boot**. On the first observed `IsRaceOn` 0 → 1 after launch the
 //! filaments warm for 150 ms, then the panel lights left to right in 8 sectors of 40 ms as an
 //! all-segments self-test that settles to ghost (segments switch, they never fade in, as a VFD).
 //! Gear and speed are live from frame 1.
 //!
-//! Telemetry: rpm (bars, bracket, red zone from the shift point), gear, speed, throttle, brake,
-//! `boost_psi`, `power_watts` in the user's power unit, smoothed lateral G (readout, light) and
-//! body slip from velocity (`Signals::slip_deg`). Forza sends no fuel, temperatures, oil pressure
-//! or trip distance, so those A70 windows carry these verified fields in the same shapes.
+//! Telemetry: rpm, the limiter, shift point, limiter state and no-shift-cue flag (`Signals`),
+//! idle rpm, gear, speed, throttle, brake, `boost_psi`, `power_watts` in the user's power unit,
+//! smoothed lateral G (readout, light) and body slip from velocity (`Signals::slip_deg`). Forza
+//! sends no fuel, temperatures, oil pressure or trip distance, so those A70 windows carry these
+//! verified fields in the same shapes.
 //!
 //! ## Zone table (local 4K px around the anchor)
 //!
 //! | Zone | Element | Cockpit | Hood |
 //! |---|---|---|---|
-//! | Z5 | lens (surround 12 / 10 px outside) | (−700, −304)..(700, 210), r 36 | (−866, −208)..(866, 150), r 30 |
+//! | Z5 | lens (moulding 21 / 17 px outside) | (−698, −298)..(698, 210), r 36 | (−862, −202)..(862, 150), r 30 |
 //! | Z5 | stepped outline: strip top, raised part | y −172; x −550..340 | y −140; x −722..442 |
-//! | Z4 | pedal window | (−680, −150)..(−548, 160) | (−850, −120)..(−720, 106) |
-//! | Z3 | centre window | (−528, −294)..(318, 160) | (−700, −200)..(420, 106) |
-//! | Z3 | tach scale | x −490..290, baseline −96 → −130, bars 12 → 80 | x −660..380, baseline −60 → −84, bars 10 → 48 |
-//! | Z1 | shift bracket | 6 pods, 30 px tall, over the numerals | 6 pods, 20 px tall, over the numerals |
-//! | Z2 | speed | (−150, 40), cap 128 | (−330, 20), cap 96 |
-//! | Z1 | gear | (175, 20), cap 190 | (250, 26), cap 150 |
-//! | Z4 | G readout | (−420, 70), cap 62 | (−590, 40), cap 66 |
-//! | Z4 | slip window | (338, −150)..(418, 160) | (440, −120)..(520, 106) |
-//! | Z4 | gauge window | (436, −150)..(678, 160) | (540, −120)..(838, 106) |
-//! | Z5 | logo zone | (−490, −233)..(−310, −197) | (−660, −150)..(−510, −120) |
-//! | Z5 | printed labels | cap 18 at y 176 | cap 16 at y 120 |
+//! | Z4 | pedal window | (−676, −140)..(−556, 140) | (−850, −116)..(−740, 92) |
+//! | Z3 | centre window | (−540, −288)..(330, 140) | (−712, −192)..(432, 96) |
+//! | Z3 | tach band | x −470..300, arc y −138 → −150 sagging 30, band 54 | x −640..400, arc y −82 → −92 sagging 22, band 40 |
+//! | Z1 | red-arc cue | 12 px over, 8 px under the arc | 10 px over, 6 px under the arc |
+//! | Z2 | speed | (−98, 52), cap 128 | (−277, 24), cap 96 |
+//! | Z1 | gear | (211, 30), cap 190 | (274, 33), cap 118 |
+//! | Z4 | G readout | (−452, 85), cap 62 | (−624, 45), cap 54 |
+//! | Z4 | slip window | (352, −140)..(420, 140) | (462, −116)..(524, 92) |
+//! | Z4 | gauge window | (446, −140)..(676, 140) | (546, −116)..(840, 92) |
+//! | Z5 | logo zone | (−470, −294)..(−290, −260) | (−420, −196)..(−290, −168) |
+//! | Z5 | rule, labels | rule y 150, labels cap 18 at y 186 | rule y 100, labels cap 16 at y 132 |
 use crate::common::bezel::{lit_rim, on_screen};
 use crate::common::seg7::{
-    draw_scanlines, Emission, Phosphor, Reveal, Seg7Digit, Seg7Geometry, Seg7Number, Segments, Separator, DIAGONAL,
-    SCANLINE_PX,
+    draw_scanlines, Emission, Phosphor, Reveal, Seg7Digit, Seg7Geometry, Seg7Number, Segments, POINT, SCANLINE_PX,
 };
-use crate::common::shift::LimiterCue;
-use crate::common::{ShiftLights, SpeedReadout, VirtualLight};
+use crate::common::{SpeedReadout, VirtualLight};
+use fh6_core::config::AppConfig;
 use fh6_kit::cluster::Setup;
 use fh6_kit::color::{linear_to_srgb, srgb_to_linear};
 use fh6_kit::logo::LogoStyle;
+use fh6_kit::optics::{absorption_coefficient, Dispersion};
+use fh6_kit::shape::SEVEN_SEG_DIGITS;
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient, Hysteresis,
-    ImageId, ImagePaint, ImageWrap, LayerOptions, Layout, Logo, OpticalGlass, Paint, Painter, Palette, Piece,
-    PowerUnit, Rect, Shape, Signals, Smoothed, Strobe, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Gear, Glow, Gradient,
+    Hysteresis, ImageId, ImagePaint, ImageWrap, LayerOptions, Layout, Logo, OpticalGlass, Paint, Painter, Palette,
+    Piece, PowerUnit, Rect, Shape, Signals, Smoothed, Strobe, StrobeClock, TextStyle, Tokens, VAlign, Vec2, View,
 };
 
-/// Tach bars per 1,000 rpm (one per 250 rpm).
-const BARS_PER_K: usize = 4;
-/// The most thousands a scale shows (a 12,000 rpm limiter).
-const MAX_THOUSANDS: usize = 12;
+/// The `config.extra` key of the tube colour (the OSD's dash option).
+pub const PHOSPHOR_KEY: &str = "RetroCyberPhosphor";
+/// The finest bar step (rpm): one bar per 250 rpm up to a 12,000 rpm scale.
+const FINE_STEP: f32 = 250.0;
+/// Above [`FINE_THOUSANDS`] a bar is 500 rpm and the numerals go every 2,000.
+const WIDE_STEP: f32 = 500.0;
+/// The largest scale with one bar per 250 rpm (thousands).
+const FINE_THOUSANDS: usize = 12;
+/// The most thousands a scale shows (a 20,000 rpm limiter).
+const MAX_THOUSANDS: usize = 20;
 /// The fewest thousands a scale shows.
 const MIN_THOUSANDS: usize = 4;
+/// The most bars a scale has (12 × 4).
+const MAX_BARS: usize = 48;
+/// A packet's limiter below this is none known (the kit's `MIN_LIMITER_RPM`).
+const MIN_LIMITER: f32 = 1000.0;
+/// The scale drawn when no limiter is known.
+const DEFAULT_LIMITER: f32 = 8000.0;
+/// The most segments of the red arc's cue.
+const MAX_CUE: usize = 24;
 /// Bar width as a share of the bar pitch.
-const BAR_FILL: f32 = 0.56;
-/// Shift-bracket pods.
-const PODS: usize = 6;
-/// Gap between bracket pods as a share of the pod pitch.
-const POD_GAP: f32 = 0.22;
+const BAR_FILL: f32 = 0.62;
+/// Points along the scale arc and the baseline.
+const ARC_POINTS: usize = 49;
+/// Straight pieces along each edge of a cue segment.
+const CUE_SUB: usize = 4;
+/// Points of a cue segment's outline.
+const CUE_POINTS: usize = 2 * (CUE_SUB + 1);
+/// Gap between two cue segments (local px).
+const CUE_GAP: f32 = 3.0;
+/// Inset of a steady cue segment's hot core (local px).
+const CUE_CORE_INSET: f32 = 3.0;
+/// The strobing tip is at most this long (local px): with its height and anti-aliasing its
+/// longest side stays under Lead · Design's 42 px (board R2, call 2).
+const TIP_MAX: f32 = 36.0;
 /// Pedal segments per column.
 const PEDAL_ROWS: usize = 10;
 /// Slip-bar segments.
-const SLIP_STEPS: usize = 12;
+const SLIP_STEPS: usize = 10;
 /// Body slip that fills the slip bar (degrees).
-const SLIP_FULL_DEG: f32 = 48.0;
+const SLIP_FULL_DEG: f32 = 45.0;
 /// Segments per slanted gauge.
-const SLANT_STEPS: usize = 12;
-/// Slant of the power and boost gauges (degrees from upright, leaning right).
-const SLANT_DEG: f32 = 12.0;
+const SLANT_STEPS: usize = 11;
+/// Lean of a slanted gauge: its top is this share of its height to the right of its foot.
+const SLANT_LEAN: f32 = 0.2;
+/// Black between a side gauge's segments and its window's top and foot (local px).
+const AREA_INSET: f32 = 4.0;
+/// Width of a column segment at most (local px).
+const COLUMN_W: f32 = 36.0;
 /// The boost gauge's range (psi): the A70's turbo gauge also reads vacuum below 0.
 const BOOST_MIN_PSI: f32 = -10.0;
 /// See [`BOOST_MIN_PSI`].
@@ -131,7 +179,7 @@ const PHOSPHOR_DECAY_S: f32 = 0.05;
 const BOOT_S: f32 = FILAMENT_WARM_S + SECTORS as f32 * SECTOR_S + PHOSPHOR_DECAY_S;
 /// Boot filament luminance as seen on screen.
 const FILAMENT_WARM_LEVEL: f32 = 0.15;
-/// Neutral shows in ink at 72%.
+/// Neutral shows at 72 %.
 const NEUTRAL_LEVEL: f32 = 0.72;
 /// Parallax of the mesh and filament layers at full felt G (the phosphor is layer 0).
 const PARALLAX: [f32; 2] = [1.0, 3.0];
@@ -139,39 +187,53 @@ const PARALLAX: [f32; 2] = [1.0, 3.0];
 const PARALLAX_G: f32 = 1.5;
 /// Unlit VFD elements show this share of their phosphor's displayed brightness.
 const GHOST_LEVEL: f32 = 0.07;
-/// The bracket's halo (a local glow, not bloom, so it stays inside the window).
-const POD_GLOW: Glow = Glow {
-    sigma: 3.5,
-    intensity: 0.45,
-    fill_inside: false,
-};
 /// The tach bars' halo.
 const BAR_GLOW: Glow = Glow {
     sigma: 2.5,
     intensity: 0.3,
     fill_inside: false,
 };
-/// Rank-4 lit phosphor as seen on screen.
-const RANK4_LEVEL: f32 = 0.62;
-/// Static print (labels, numerals, figures) as seen on screen: at most 20% relative luminance.
-const PRINT_LEVEL: f32 = 0.46;
-/// Red-zone numerals as seen on screen (the warning role, dimmed like print).
-const RED_PRINT_LEVEL: f32 = 0.72;
-/// The red-zone line sits this far under the tach's baseline (local px).
-const RED_LINE_DROP: f32 = 6.0;
-/// Straight pieces of the red-zone line along the curved baseline.
-const RED_LINE_PARTS: usize = 6;
-/// Stroke of the red-zone line and of the limiter tick (device px): wide enough to read as the
-/// red zone at a glance (the closing cold reviewer could not find the limiter point at 3 px).
-const RED_LINE_PX: f32 = 5.0;
-/// See [`RED_LINE_PX`].
-const RED_TICK_PX: f32 = 6.0;
-/// The unlit bracket rail (the printed red line under the pods) as seen on screen.
-const RAIL_LEVEL: f32 = 0.18;
-/// The printed divider line as seen on screen (dimmer than the labels it sits over).
-const DIVIDER_LEVEL: f32 = 0.3;
-/// Height of the divider's risers between two windows (local px).
-const DIVIDER_RISE: f32 = 26.0;
+/// The red cue's halo (steady, never strobed).
+const CUE_GLOW: Glow = Glow {
+    sigma: 5.0,
+    intensity: 0.7,
+    fill_inside: false,
+};
+/// The strobing tip's halo, kept tight so the flashing area stays small.
+const TIP_GLOW: Glow = Glow {
+    sigma: 3.0,
+    intensity: 0.4,
+    fill_inside: false,
+};
+/// Lit tach bars on the limiter, as a share of their light: the band steps back so the cue leads.
+const LIMITER_BAR_LEVEL: f32 = 0.6;
+/// Rank-4 lit phosphor (side gauges, G readout) as seen on screen.
+const SIDE_LEVEL: f32 = 0.85;
+/// Static print (labels, numerals, figures, pictograms) at this relative luminance: 4.6:1 on
+/// black (F2 asks 4.5:1, 0.175) and under the 0.20 static cap.
+const PRINT_LUMINANCE: f32 = 0.181;
+/// The static scale arc, ticks and baseline: the bar tube's hue at this relative luminance.
+const SCALE_LUMINANCE: f32 = 0.18;
+/// Stroke of the scale arc (local px).
+const SCALE_STROKE: f32 = 3.0;
+/// Stroke of the baseline (local px).
+const BASE_STROKE: f32 = 2.5;
+/// Stroke of the printed rule, brackets, slant frames and pictograms (local px).
+const PRINT_STROKE: f32 = 2.5;
+/// The baseline sits this far under the band (local px).
+const BASE_DROP: f32 = 6.0;
+/// The numerals' baseline sits this far over the cue's top edge (local px).
+const NUMERAL_RISE: f32 = 7.0;
+/// The printed red zone (static, 0.097 relative luminance).
+const RED_ZONE: u32 = 0xA82616;
+/// A lit cue segment's body.
+const CUE_BODY: u32 = 0xFF4A2A;
+/// A lit cue segment's hot core.
+const CUE_HOT: u32 = 0xFFD8C8;
+/// The dim segment before the tip, and the tip's off phase: lit, never dark.
+const CUE_DIM: u32 = 0xC83020;
+/// The tip's on phase: unfiltered phosphor white.
+const TIP: u32 = 0xE8FFF4;
 /// The ComfyUI phosphor plate's tile (local px).
 const PLATE_TILE: f32 = 80.0;
 /// Gain on lit phosphor under the grain plate.
@@ -184,41 +246,37 @@ const MESH_STRENGTH: f32 = 0.42;
 const FILAMENT_DARK: f32 = 0.55;
 /// Filament heights as shares of each window's height.
 const FILAMENTS: [f32; 3] = [0.2, 0.5, 0.8];
-/// Surround face levels on the lit and far side, as seen on screen (satin graphite).
+/// Fallback surround face levels on the lit and far side, as seen on screen (satin graphite).
 const SURROUND_LIT: f32 = 0.2;
 /// See [`SURROUND_LIT`].
 const SURROUND_DARK: f32 = 0.07;
-/// The lens mirrors the studio at this share of the tokens' environment gain: the car's cabin
-/// is dark, and a flat face mirroring the full studio greys the VFD windows' black (rejection
-/// pattern e). The rims, at grazing incidence, still mirror it.
-const LENS_ENV: f32 = 0.012;
-/// The key light on the lens at this share of the tokens' irradiance: at full strength the far
-/// tail of its lobe lifted the whole flat face to 1 to 4 of 255; the rims, whose normals turn
-/// towards the light, keep a crisp highlight.
+/// The lens mirrors the studio at this share of the tokens' environment gain: one soft band
+/// over the upper part of a dark cabin's lens, too dim to grey the windows' black.
+const LENS_ENV: f32 = 0.035;
+/// The key light on the lens at this share of the tokens' irradiance: the rims, whose normals
+/// turn towards the light, keep a crisp highlight; the flat face stays dark.
 const LENS_KEY: f32 = 0.3;
+/// Internal transmittance of the smoked PMMA through its thickness: a neutral grey smoke.
+const LENS_SMOKE: f32 = 0.82;
 /// Margin round the Blender surround render (local px; the recipe's `MARGIN`).
 const SURROUND_MARGIN: f32 = 4.0;
-/// The lens is polished: a broad satin lobe lit the whole flat face grey; a polished face keeps
-/// the key light's highlight to the rims, whose normals turn towards it.
+/// The lens is polished: the key light's highlight stays on the rims.
 const LENS_ROUGHNESS: f32 = 0.015;
-/// Blend length of the smooth union that joins the lens's strip and its raised part (local px):
-/// the shoulders get a fillet of about 2.4 times this.
+/// Blend length of the smooth union that joins the lens's strip and its raised part (local px;
+/// the recipe's `LENS_BLEND`).
 const LENS_BLEND: f32 = 24.0;
-/// How far the raised part reaches down into the strip (local px).
+/// How far the raised part reaches down into the strip (local px; the recipe's `HUMP_OVERLAP`).
 const HUMP_OVERLAP: f32 = 80.0;
 /// The lens's cross-section: thickness, rounded edge, glass below the rim (local px).
 const LENS_SECTION: (f32, f32, f32) = (7.0, 10.0, 5.0);
-/// How far inside the lens outline the surround's ring reaches (local px): the Blender ring
-/// starts 1 px inside it, and the fallback's inner rim and its anti-aliasing reach about as far.
+/// How far inside the lens outline the surround's ring reaches (local px).
 const RING_INSIDE: f32 = 3.0;
-/// Reach of the ring cover beyond the surround and its image margin (local px): the smooth
-/// union moves the outline by up to a pixel and a half close to a shoulder.
+/// Reach of the ring cover beyond the surround and its image margin (local px).
 const RING_SLACK: f32 = 3.0;
-/// Snapping the ring cover to device pixels moves an edge by up to half a device pixel: one
-/// local px at 1080p. The cover reaches this much further on both sides of the ring.
+/// Snapping the ring cover to device pixels moves an edge by up to one local px at 1080p.
 const SNAP_SLACK: f32 = 1.0;
-/// How far along each edge from a shoulder (the concave corner where the raised part meets the
-/// strip) the smooth union bends the outline by more than half a pixel: five blend lengths.
+/// How far along each edge from a shoulder the smooth union bends the outline by more than half
+/// a pixel: five blend lengths.
 const SHOULDER_REACH: f32 = 5.0 * LENS_BLEND;
 /// Rectangles in the surround's ring cover ([`Geom::ring_cover`]).
 const RING_RECTS: usize = 12;
@@ -228,12 +286,111 @@ const TACH_CHUNKS: usize = 6;
 const MESH_ZONES: usize = TACH_CHUNKS + 5;
 /// Room around the side windows' segments in their mesh zones (local px).
 const SIDE_MARGIN: f32 = 2.0;
-/// Room around the tach band's bars, numerals and pods for their halos (local px).
+/// Room around the tach band and cue for their halos (local px).
 const TACH_MARGIN: f32 = 12.0;
-/// The widest halo lobe of a seven-segment digit (tokens `glow.phosphor`, its outer lobe; the
-/// test `the_halo_reach_matches_the_tokens` keeps the two equal) at seg7's reference height;
-/// [`Seg7Geometry::glow_scale`] scales it with the digit.
+/// The widest halo lobe of a seven-segment digit (tokens `glow.phosphor`, its outer lobe) at
+/// seg7's reference height; [`Seg7Geometry::glow_scale`] scales it with the digit.
 const HALO_SIGMA: f32 = 10.0;
+/// Two-cell gears (10th and up) are this share of the gear's cap.
+const WIDE_GEAR: f32 = 0.8;
+/// The G readout's tenths cell sits this many caps right of its whole cell.
+const G_PITCH: f32 = 0.82;
+
+/// The VFD tube colour set (`config.extra["RetroCyberPhosphor"]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tube {
+    /// The A70's own: yellow-green bars, bluer-green digits, amber gear.
+    #[default]
+    A70,
+    /// A blue-green bar tube.
+    BlueGreen,
+    /// An amber filter, ice-blue gear.
+    Amber,
+    /// An ice-blue filter, amber gear.
+    Ice,
+}
+
+impl Tube {
+    /// Every choice, in the OSD's order, with its `config.extra` value.
+    pub const ALL: [(Tube, &'static str); 4] = [
+        (Tube::A70, "a70"),
+        (Tube::BlueGreen, "bluegreen"),
+        (Tube::Amber, "amber"),
+        (Tube::Ice, "ice"),
+    ];
+
+    /// The choice in `cfg` ([`PHOSPHOR_KEY`]); anything else is the A70's.
+    #[must_use]
+    pub fn from_config(cfg: &AppConfig) -> Self {
+        let value = cfg.extra.get(PHOSPHOR_KEY).and_then(|v| v.as_str()).map(str::trim);
+        value
+            .and_then(|v| Self::ALL.iter().find(|(_, k)| v.eq_ignore_ascii_case(k)))
+            .map_or(Self::A70, |(t, _)| *t)
+    }
+
+    /// The bars', digits' and gear's sRGB colours.
+    #[must_use]
+    pub fn colours(self) -> [u32; 3] {
+        match self {
+            Tube::A70 => [0x8CB838, 0x3CE8B4, 0xFFB84A],
+            Tube::BlueGreen => [0x2EC89A, 0x3CE8B4, 0xFFB84A],
+            Tube::Amber => [0xE89A2E, 0xFFB040, 0x7CE8FF],
+            Tube::Ice => [0x5AB8F0, 0x7CD8FF, 0xFFB84A],
+        }
+    }
+}
+
+/// The colours of one frame: the tube's phosphors and the static print.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Inks {
+    bar: Color,
+    print: Color,
+    scale: Color,
+    red_zone: Color,
+}
+
+impl Inks {
+    fn new(tube: Tube, pal: &Palette) -> Self {
+        let bar = Color::rgb_u32(tube.colours()[0]);
+        Self {
+            bar,
+            print: at_luminance(pal.roles.ink, PRINT_LUMINANCE),
+            scale: at_luminance(bar, SCALE_LUMINANCE),
+            red_zone: Color::rgb_u32(RED_ZONE),
+        }
+    }
+}
+
+/// The palette the seven-segment cells read: `primary` is the digits' tube, `accent` the gear's.
+fn tube_palette(tube: Tube, pal: &Palette) -> Palette {
+    let [_, digits, gear] = tube.colours().map(Color::rgb_u32);
+    Palette {
+        primary: digits,
+        primary_text: digits,
+        accent: gear,
+        accent_text: gear,
+        ..*pal
+    }
+}
+
+/// The tach band of one view (local px).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Tach {
+    /// The scale arc's left and right ends (x).
+    x: (f32, f32),
+    /// The arc's height at its left and right ends.
+    y: (f32, f32),
+    /// How far the arc's middle rises over the chord between its ends.
+    sag: f32,
+    /// The bars' height (all bars are one height: the band is bowed, not wedged).
+    band: f32,
+    /// Black between the arc and the bars' tops.
+    gap: f32,
+    /// Numeral cap.
+    num_cap: f32,
+    /// The cue's reach over and under the arc.
+    cue: (f32, f32),
+}
 
 /// Geometry of one view (local 4K px around the anchor).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -246,33 +403,46 @@ struct Geom {
     strip_top: f32,
     /// The raised part's left and right edges.
     hump: (f32, f32),
+    /// The moulding's width outside the lens (the recipe's `ring`).
     surround: f32,
     pedal: Rect,
     centre: Rect,
     slip: Rect,
     gauges: Rect,
-    /// Tach x span; `y` of the baseline at the left end.
-    tach_x: (f32, f32),
-    tach_base: f32,
-    /// How far the baseline rises from the left end to the right end.
-    tach_rise: f32,
-    /// Bar heights at the left and right ends.
-    bar_h: (f32, f32),
-    numeral_cap: f32,
-    pod_h: f32,
+    tach: Tach,
+    /// The tach legend's left baseline and cap.
+    legend: Vec2,
+    legend_cap: f32,
+    /// The logo zone: printed over the tach legend at the raised part's top left.
+    logo: Rect,
     speed: Vec2,
     speed_cap: f32,
     gear: Vec2,
     gear_cap: f32,
+    /// The G readout's whole cell.
     readout: Vec2,
     readout_cap: f32,
+    /// The printed rule under the windows (it steps up by [`Geom::rule_step`] at the slip
+    /// window) and the labels' baseline under it.
+    rule_y: f32,
     label_y: f32,
     label_cap: f32,
     figure_cap: f32,
-    /// The logo zone: printed under the tach legend at the window's top left.
-    logo: Rect,
-    /// Inset of the bar gauges inside their windows (top, bottom).
-    bar_inset: (f32, f32),
+    /// The pedal columns start this far under the window's top (their pictograms sit there).
+    pedal_top: f32,
+    /// The slants start this far under the gauge window's top (their figures sit there).
+    slant_top: f32,
+    /// Gap between column and slant segments.
+    seg_gap: f32,
+    /// Pictogram size in the pedal window and beside the labels.
+    icon: f32,
+}
+
+impl Geom {
+    /// How far the rule and the labels right of its step rise.
+    fn rule_step(&self) -> f32 {
+        self.label_cap * 0.6
+    }
 }
 
 const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
@@ -283,62 +453,80 @@ const fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
 }
 
 const COCKPIT: Geom = Geom {
-    lens: rect(-700.0, -304.0, 700.0, 210.0),
+    lens: rect(-698.0, -298.0, 698.0, 210.0),
     lens_r: 36.0,
     strip_top: -172.0,
     hump: (-550.0, 340.0),
-    surround: 12.0,
-    pedal: rect(-680.0, -150.0, -548.0, 160.0),
-    centre: rect(-528.0, -294.0, 318.0, 160.0),
-    slip: rect(338.0, -150.0, 418.0, 160.0),
-    gauges: rect(436.0, -150.0, 678.0, 160.0),
-    tach_x: (-490.0, 290.0),
-    tach_base: -96.0,
-    tach_rise: 34.0,
-    bar_h: (12.0, 80.0),
-    numeral_cap: 26.0,
-    pod_h: 30.0,
-    speed: vec2(-150.0, 40.0),
+    surround: 21.0,
+    pedal: rect(-676.0, -140.0, -556.0, 140.0),
+    centre: rect(-540.0, -288.0, 330.0, 140.0),
+    slip: rect(352.0, -140.0, 420.0, 140.0),
+    gauges: rect(446.0, -140.0, 676.0, 140.0),
+    tach: Tach {
+        x: (-470.0, 300.0),
+        y: (-138.0, -150.0),
+        sag: 30.0,
+        band: 54.0,
+        gap: 12.0,
+        num_cap: 26.0,
+        cue: (12.0, 8.0),
+    },
+    legend: vec2(-470.0, -236.0),
+    legend_cap: 18.0,
+    logo: rect(-470.0, -294.0, -290.0, -260.0),
+    speed: vec2(-98.0, 52.0),
     speed_cap: 128.0,
-    gear: vec2(175.0, 20.0),
+    gear: vec2(211.0, 30.0),
     gear_cap: 190.0,
-    readout: vec2(-420.0, 70.0),
+    readout: vec2(-452.0, 85.0),
     readout_cap: 62.0,
-    label_y: 176.0,
+    rule_y: 150.0,
+    label_y: 186.0,
     label_cap: 18.0,
-    figure_cap: 15.0,
-    logo: rect(-490.0, -233.0, -310.0, -197.0),
-    bar_inset: (30.0, 10.0),
+    figure_cap: 18.0,
+    pedal_top: 32.0,
+    slant_top: 26.0,
+    seg_gap: 7.0,
+    icon: 22.0,
 };
 
-/// Hood: the scrim is 0%, so the panel widens and lowers, closer to the A70's own 6:1.
+/// Hood: the scrim is 0 %, so the panel widens and lowers, closer to the A70's own 6:1.
 const HOOD: Geom = Geom {
-    lens: rect(-866.0, -208.0, 866.0, 150.0),
+    lens: rect(-862.0, -202.0, 862.0, 150.0),
     lens_r: 30.0,
     strip_top: -140.0,
     hump: (-722.0, 442.0),
-    surround: 10.0,
-    pedal: rect(-850.0, -120.0, -720.0, 106.0),
-    centre: rect(-700.0, -200.0, 420.0, 106.0),
-    slip: rect(440.0, -120.0, 520.0, 106.0),
-    gauges: rect(540.0, -120.0, 838.0, 106.0),
-    tach_x: (-660.0, 380.0),
-    tach_base: -60.0,
-    tach_rise: 24.0,
-    bar_h: (10.0, 48.0),
-    numeral_cap: 22.0,
-    pod_h: 20.0,
-    speed: vec2(-330.0, 20.0),
+    surround: 17.0,
+    pedal: rect(-850.0, -116.0, -740.0, 92.0),
+    centre: rect(-712.0, -192.0, 432.0, 96.0),
+    slip: rect(462.0, -116.0, 524.0, 92.0),
+    gauges: rect(546.0, -116.0, 840.0, 92.0),
+    tach: Tach {
+        x: (-640.0, 400.0),
+        y: (-82.0, -92.0),
+        sag: 22.0,
+        band: 40.0,
+        gap: 10.0,
+        num_cap: 22.0,
+        cue: (10.0, 6.0),
+    },
+    legend: vec2(-640.0, -170.0),
+    legend_cap: 15.0,
+    logo: rect(-420.0, -196.0, -290.0, -168.0),
+    speed: vec2(-277.0, 24.0),
     speed_cap: 96.0,
-    gear: vec2(250.0, 26.0),
-    gear_cap: 150.0,
-    readout: vec2(-590.0, 40.0),
-    readout_cap: 66.0,
-    label_y: 120.0,
+    gear: vec2(274.0, 33.0),
+    gear_cap: 118.0,
+    readout: vec2(-624.0, 45.0),
+    readout_cap: 54.0,
+    rule_y: 100.0,
+    label_y: 132.0,
     label_cap: 16.0,
-    figure_cap: 13.0,
-    logo: rect(-660.0, -150.0, -510.0, -120.0),
-    bar_inset: (24.0, 8.0),
+    figure_cap: 18.0,
+    pedal_top: 26.0,
+    slant_top: 24.0,
+    seg_gap: 5.0,
+    icon: 18.0,
 };
 
 fn geom(view: View) -> &'static Geom {
@@ -348,57 +536,72 @@ fn geom(view: View) -> &'static Geom {
     }
 }
 
-/// The tach scale for a car: thousands shown and where the red numerals start.
+/// The tach scale for a car: its length, bar step, numerals and the red zone.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Scale {
     /// The top numeral (thousands).
     top: usize,
-    /// The first red numeral (thousands).
-    red_from: usize,
-    /// Where the bracket starts and ends (0..1 along the scale).
-    bracket: (f32, f32),
-    /// The limiter (0..1 along the scale).
-    limit: f32,
+    /// One bar per this many rpm.
+    step: f32,
+    /// A numeral every this many thousands.
+    every: usize,
+    /// Where the red zone and its cue start (rpm, on the bar grid at or under the shift point).
+    red: f32,
+    /// The limiter (rpm): where the cue ends.
+    limiter: f32,
 }
 
 impl Scale {
-    /// The scale for a limiter of `max_rpm`, a shift point of `shift_rpm` and a first shift
-    /// stage at `stage0` of the shift point: the first whole thousand at least 250 rpm above the
-    /// limiter, red from the thousand nearest the shift point.
-    fn new(max_rpm: f32, shift_rpm: f32, stage0: f32) -> Self {
-        let max_rpm = if max_rpm.is_finite() { max_rpm.max(1.0) } else { 8000.0 };
-        let shift_rpm = if shift_rpm.is_finite() {
-            shift_rpm.clamp(1.0, max_rpm)
+    /// The scale for a limiter of `limiter` and a shift point of `shift`: the first whole
+    /// thousand at least 250 rpm above the limiter, red from the bar step at or under the shift
+    /// point (at least one step under the limiter, at most [`MAX_CUE`] steps).
+    fn new(limiter: f32, shift: f32) -> Self {
+        let limiter = if limiter.is_finite() && limiter >= MIN_LIMITER {
+            limiter
         } else {
-            max_rpm
+            DEFAULT_LIMITER
         };
-        let top = (((max_rpm + 250.0) / 1000.0).ceil() as usize).clamp(MIN_THOUSANDS, MAX_THOUSANDS);
-        let span = top as f32 * 1000.0;
-        let red_from = ((shift_rpm / 1000.0).round() as usize).clamp(1, top);
-        let stage0 = if stage0.is_finite() {
-            stage0.clamp(0.3, 0.99)
+        let top = (((limiter + 250.0) / 1000.0).ceil() as usize).clamp(MIN_THOUSANDS, MAX_THOUSANDS);
+        let limiter = limiter.min(top as f32 * 1000.0);
+        let fine = top <= FINE_THOUSANDS;
+        let step = if fine { FINE_STEP } else { WIDE_STEP };
+        let shift = if shift.is_finite() && shift > 0.0 {
+            shift.min(limiter)
         } else {
-            0.75
+            limiter
         };
-        let a = (stage0 * shift_rpm / span).clamp(0.0, 1.0);
-        let b = (shift_rpm / span).clamp(a, 1.0);
+        let red = ((shift / step).floor() * step)
+            .min(limiter - step)
+            .max(limiter - MAX_CUE as f32 * step)
+            .max(0.0);
         Self {
             top,
-            red_from,
-            bracket: (a, b),
-            limit: (max_rpm / span).clamp(0.0, 1.0),
+            step,
+            every: if fine { 1 } else { 2 },
+            red,
+            limiter,
         }
     }
 
+    fn span(&self) -> f32 {
+        self.top as f32 * 1000.0
+    }
+
+    /// `rpm` along the scale (0..1).
+    fn u(&self, rpm: f32) -> f32 {
+        let rpm = if rpm.is_finite() { rpm } else { 0.0 };
+        (rpm / self.span()).clamp(0.0, 1.0)
+    }
+
     fn bars(&self) -> usize {
-        self.top * BARS_PER_K
+        ((self.span() / self.step).round() as usize).min(MAX_BARS)
     }
 
     /// Whole bars lit at `rpm`, and the duty (0..1) of the next bar: a VFD driver dims a
     /// segment by its grid duty, so the rpm between two bars shows on the frame it changes.
     fn lit(&self, rpm: f32) -> (usize, f32) {
         let rpm = if rpm.is_finite() { rpm.max(0.0) } else { 0.0 };
-        let x = rpm / (1000.0 / BARS_PER_K as f32);
+        let x = rpm / self.step;
         let n = self.bars();
         let whole = x.floor();
         if whole >= n as f32 {
@@ -407,13 +610,42 @@ impl Scale {
             (whole as usize, x - whole)
         }
     }
+
+    /// Bars whose whole step lies at or under the idle rpm: they stay at ghost, so an idling
+    /// engine lights no static block.
+    fn idle_bars(&self, idle: f32) -> usize {
+        let idle = if idle.is_finite() { idle.max(0.0) } else { 0.0 };
+        ((idle / self.step).floor() as usize).min(self.bars())
+    }
+
+    /// Segments of the red arc's cue.
+    fn cues(&self) -> usize {
+        (((self.limiter - self.red) / self.step).ceil().max(0.0) as usize).min(MAX_CUE)
+    }
+
+    /// Cue segment `j`'s rpm range.
+    fn cue(&self, j: usize) -> (f32, f32) {
+        let a = self.red + j as f32 * self.step;
+        (a, (a + self.step).min(self.limiter))
+    }
+}
+
+/// How one cue segment shows this frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum CueLook {
+    /// Unlit: only the printed red zone under it.
+    Off,
+    /// Lit hot red, steady.
+    Steady,
+    /// Lit dim red (the segment before the tip on the limiter, and the tip's off phase).
+    Dim,
+    /// The strobing tip: its mix from dim (0) to white (1).
+    Tip(f32),
 }
 
 impl Geom {
     /// The lens outline grown by `grow` (negative shrinks): the low strip and the raised part,
-    /// joined by a smooth union of [`LENS_BLEND`] ([`Shape::Blob`]). The raised part reaches
-    /// [`HUMP_OVERLAP`] into the strip and no further, so the two never share an edge (a smooth
-    /// union bulges where they would).
+    /// joined by a smooth union of [`LENS_BLEND`] ([`Shape::Blob`]), as the recipe's `lens_sdf`.
     fn lens_pieces(&self, grow: f32) -> [Piece; 2] {
         let b = self.lens;
         let r = (self.lens_r + grow).max(0.5);
@@ -423,128 +655,134 @@ impl Geom {
     }
 
     fn x_at(&self, u: f32) -> f32 {
-        self.tach_x.0 + (self.tach_x.1 - self.tach_x.0) * u
+        self.tach.x.0 + (self.tach.x.1 - self.tach.x.0) * u
     }
 
-    /// The baseline at `u` (0 left .. 1 right).
-    fn base_at(&self, u: f32) -> f32 {
-        self.tach_base - self.tach_rise * u * u
+    fn u_at(&self, x: f32) -> f32 {
+        ((x - self.tach.x.0) / (self.tach.x.1 - self.tach.x.0)).clamp(0.0, 1.0)
     }
 
-    /// The bar tops at `u`.
-    fn top_at(&self, u: f32) -> f32 {
-        self.base_at(u) - (self.bar_h.0 + (self.bar_h.1 - self.bar_h.0) * u.max(0.0).powf(1.5))
+    /// The scale arc's height at `u` (0 left .. 1 right): the chord between its ends, risen by
+    /// a parabola of [`Tach::sag`] at its middle.
+    fn arc_y(&self, u: f32) -> f32 {
+        let t = &self.tach;
+        t.y.0 + (t.y.1 - t.y.0) * u - t.sag * 4.0 * u * (1.0 - u)
     }
 
-    /// The numerals' centre line at `u`.
-    fn numeral_at(&self, u: f32) -> f32 {
-        self.top_at(u) - self.numeral_cap * 0.4 - self.numeral_cap * 0.5
+    fn arc_at(&self, u: f32) -> Vec2 {
+        vec2(self.x_at(u), self.arc_y(u))
     }
 
-    /// The bracket's lower edge at `u`.
-    fn pod_base_at(&self, u: f32) -> f32 {
-        self.numeral_at(u) - self.numeral_cap * 0.5 - self.numeral_cap * 0.35
-    }
-
-    /// Bar `i` of `n`: its top edge follows the curve.
-    fn bar(&self, i: usize, n: usize) -> [Vec2; 4] {
-        let n = n.max(1) as f32;
-        let pitch = (self.tach_x.1 - self.tach_x.0) / n;
-        let w = pitch * BAR_FILL;
-        // Bar i covers (i, i + 1] quarter-thousands; it stands at the top of its step.
-        let u = (i as f32 + 1.0) / n;
-        let x1 = self.x_at(u);
-        let x0 = x1 - w;
-        let (u0, u1) = ((x0 - self.tach_x.0) / (pitch * n), u);
-        [
-            vec2(x0, self.base_at(u0)),
-            vec2(x1, self.base_at(u1)),
-            vec2(x1, self.top_at(u1)),
-            vec2(x0, self.top_at(u0)),
-        ]
-    }
-
-    /// Bracket pod `i` of [`PODS`] between `from` and `to` along the scale.
-    fn pod(&self, i: usize, from: f32, to: f32) -> [Vec2; 4] {
-        let pitch = (to - from) / PODS as f32;
-        let u0 = from + pitch * (i as f32 + POD_GAP * 0.5);
-        let u1 = from + pitch * (i as f32 + 1.0 - POD_GAP * 0.5);
-        let (b0, b1) = (self.pod_base_at(u0), self.pod_base_at(u1));
-        [
-            vec2(self.x_at(u0), b0),
-            vec2(self.x_at(u1), b1),
-            vec2(self.x_at(u1), b1 - self.pod_h),
-            vec2(self.x_at(u0), b0 - self.pod_h),
-        ]
-    }
-
-    /// The bar area of a gauge window (between the figure row and the bottom inset).
-    fn bar_area(&self, window: Rect) -> Rect {
-        rect(
-            window.min.x,
-            window.min.y + self.bar_inset.0,
-            window.max.x,
-            window.max.y - self.bar_inset.1,
-        )
-    }
-
-    /// Pedal segment `row` (0 at the bottom) of column `col` (0 throttle, 1 brake).
-    fn pedal_cell(&self, col: usize, row: usize) -> Rect {
-        let a = self.bar_area(self.pedal);
-        let margin = a.width() * 0.1;
-        let gap = a.width() * 0.1;
-        let w = (a.width() - margin * 2.0 - gap) * 0.5;
-        let x = a.min.x + margin + col as f32 * (w + gap);
-        let pitch = a.height() / PEDAL_ROWS as f32;
-        let y = a.max.y - pitch * (row as f32 + 1.0);
-        rect(x, y + pitch * 0.18, x + w, y + pitch * 0.82)
-    }
-
-    /// Slip segment `j` (0 at the bottom); the top one is cut on a slant like the A70's
-    /// temperature bar.
-    fn slip_cell(&self, j: usize) -> [Vec2; 4] {
-        let a = self.bar_area(self.slip);
-        let w = a.width() * 0.56;
-        let x0 = a.center().x - w * 0.5;
-        let pitch = a.height() / SLIP_STEPS as f32;
-        let y1 = a.max.y - pitch * j as f32 - pitch * 0.15;
-        let y0 = a.max.y - pitch * (j as f32 + 1.0) + pitch * 0.15;
-        if j + 1 == SLIP_STEPS {
-            [
-                vec2(x0, y1),
-                vec2(x0 + w, y1),
-                vec2(x0 + w, y0 + pitch * 0.35),
-                vec2(x0, y0),
-            ]
-        } else {
-            [vec2(x0, y1), vec2(x0 + w, y1), vec2(x0 + w, y0), vec2(x0, y0)]
+    /// The arc's highest point (smallest y) over `u0..u1`.
+    fn arc_peak(&self, u0: f32, u1: f32) -> f32 {
+        let t = &self.tach;
+        let mut y = self.arc_y(u0).min(self.arc_y(u1));
+        if t.sag > 0.0 {
+            let u = (4.0 * t.sag - (t.y.1 - t.y.0)) / (8.0 * t.sag);
+            if u > u0 && u < u1 {
+                y = y.min(self.arc_y(u));
+            }
         }
+        y
     }
 
-    /// The two slanted gauges' footprints (power left, boost right): bottom-left x and width.
-    fn slant_base(&self, k: usize) -> (f32, f32) {
-        let a = self.bar_area(self.gauges);
-        let lean = a.height() * SLANT_DEG.to_radians().tan();
-        let w = (a.width() - lean) * 0.2;
-        let gap = (a.width() - lean - w * 2.0) / 3.0;
-        (a.min.x + gap + k as f32 * (w + gap), w)
+    /// The baseline under the band at `u`.
+    fn base_at(&self, u: f32) -> Vec2 {
+        let t = &self.tach;
+        vec2(self.x_at(u), self.arc_y(u) + t.gap + t.band + BASE_DROP)
     }
 
-    /// Segment `j` (0 at the bottom) of slanted gauge `k`: a parallelogram leaning right.
-    fn slant_cell(&self, k: usize, j: usize) -> [Vec2; 4] {
-        let a = self.bar_area(self.gauges);
-        let tan = SLANT_DEG.to_radians().tan();
-        let (x0, w) = self.slant_base(k);
-        let pitch = a.height() / SLANT_STEPS as f32;
-        let y1 = a.max.y - pitch * j as f32 - pitch * 0.15;
-        let y0 = a.max.y - pitch * (j as f32 + 1.0) + pitch * 0.15;
-        let s1 = (a.max.y - y1) * tan;
-        let s0 = (a.max.y - y0) * tan;
+    /// Bar `i` of `n`: one height, hung `gap` under the arc at its centre.
+    fn bar(&self, i: usize, n: usize) -> Rect {
+        let n = n.max(1) as f32;
+        let t = &self.tach;
+        let w = (t.x.1 - t.x.0) / n * BAR_FILL;
+        let u = (i as f32 + 0.5) / n;
+        let top = self.arc_y(u) + t.gap;
+        rect(self.x_at(u) - w * 0.5, top, self.x_at(u) + w * 0.5, top + t.band)
+    }
+
+    /// The numerals' baseline at `u`.
+    fn numeral_at(&self, u: f32) -> Vec2 {
+        vec2(self.x_at(u), self.arc_y(u) - self.tach.cue.0 - NUMERAL_RISE)
+    }
+
+    /// A cue segment over `u0..u1`, `inset` in from its edges.
+    fn cue_poly(&self, u0: f32, u1: f32, inset: f32) -> [Vec2; CUE_POINTS] {
+        let t = &self.tach;
+        let du = (CUE_GAP * 0.5 + inset) / (t.x.1 - t.x.0);
+        let (a, b) = (u0 + du, (u1 - du).max(u0 + du));
+        let (up, down) = (t.cue.0 - inset, t.cue.1 - inset);
+        std::array::from_fn(|k| {
+            if k <= CUE_SUB {
+                let u = a + (b - a) * k as f32 / CUE_SUB as f32;
+                vec2(self.x_at(u), self.arc_y(u) - up)
+            } else {
+                let u = b - (b - a) * (k - CUE_SUB - 1) as f32 / CUE_SUB as f32;
+                vec2(self.x_at(u), self.arc_y(u) + down)
+            }
+        })
+    }
+
+    /// Segment `i` (0 at the bottom) of a column of `n` in `area`, left-aligned.
+    fn column_cell(&self, area: Rect, i: usize, n: usize) -> Rect {
+        let w = COLUMN_W.min(area.width() * 0.55);
+        let gap = self.seg_gap;
+        let h = (area.height() - (n as f32 - 1.0) * gap) / n as f32;
+        let x = area.min.x + 4.0;
+        let y1 = area.max.y - i as f32 * (h + gap);
+        rect(x, y1 - h, x + w, y1)
+    }
+
+    /// The x of a column's printed bracket (right of its segments).
+    fn column_bracket(&self, area: Rect) -> f32 {
+        area.min.x + 4.0 + COLUMN_W.min(area.width() * 0.55) + 8.0
+    }
+
+    /// The pedal window's two column areas (throttle, brake).
+    fn pedal_areas(&self) -> [Rect; 2] {
+        let p = self.pedal;
+        let mid = p.center().x;
+        let (top, foot) = (p.min.y + self.pedal_top, p.max.y - AREA_INSET);
+        [rect(p.min.x, top, mid, foot), rect(mid, top, p.max.x, foot)]
+    }
+
+    /// The slip column's area.
+    fn slip_area(&self) -> Rect {
+        let s = self.slip;
+        rect(s.min.x, s.min.y + AREA_INSET, s.max.x, s.max.y - AREA_INSET)
+    }
+
+    /// The two slanted gauges' areas (power, boost).
+    fn slant_areas(&self) -> [Rect; 2] {
+        let g = self.gauges;
+        let half = g.width() * 0.5;
+        let (top, foot) = (g.min.y + self.slant_top, g.max.y - AREA_INSET);
         [
-            vec2(x0 + s1, y1),
-            vec2(x0 + w + s1, y1),
-            vec2(x0 + w + s0, y0),
-            vec2(x0 + s0, y0),
+            rect(g.min.x + 6.0, top, g.min.x + half - 6.0, foot),
+            rect(g.min.x + half + 6.0, top, g.max.x - 22.0, foot),
+        ]
+    }
+
+    /// The left edge of a slant at height `y` in `area`.
+    fn slant_x(&self, area: Rect, y: f32) -> f32 {
+        area.min.x + area.height() * SLANT_LEAN * (area.max.y - y) / area.height()
+    }
+
+    /// Segment `j` (0 at the bottom) of the slant in `area`: a parallelogram leaning right.
+    fn slant_cell(&self, area: Rect, j: usize) -> [Vec2; 4] {
+        let gap = self.seg_gap.min(6.0);
+        let n = SLANT_STEPS as f32;
+        let h = (area.height() - (n - 1.0) * gap) / n;
+        let sw = area.width() - area.height() * SLANT_LEAN;
+        let yb = area.max.y - j as f32 * (h + gap);
+        let yt = yb - h;
+        let (xb, xt) = (self.slant_x(area, yb), self.slant_x(area, yt));
+        [
+            vec2(xb + 6.0, yb),
+            vec2(xb + sw - 6.0, yb),
+            vec2(xt + sw - 6.0, yt),
+            vec2(xt + 6.0, yt),
         ]
     }
 
@@ -552,65 +790,67 @@ impl Geom {
         [self.pedal, self.centre, self.slip, self.gauges]
     }
 
-    /// Where the mesh, filaments and scanlines go: the three side windows whole, and in the
-    /// centre window only the parts phosphor can light (the tach and bracket band in
-    /// [`TACH_CHUNKS`] steps that follow its rising curve, and the speed and gear cells with
-    /// their halos). Over black they change nothing, and the centre window is mostly black: at
-    /// about 0.12 ms per megapixel for the two passes, this halves their cost there. The
-    /// rectangles never overlap (a multiply drawn twice would darken twice). The print outside
-    /// them (legend, logo, unit) is on the lens, not under the grid.
+    /// The G readout's tenths cell.
+    fn readout_tenths(&self) -> Vec2 {
+        self.readout + vec2(self.readout_cap * G_PITCH, 0.0)
+    }
+
+    /// Where the mesh, filaments and scanlines go: the three side windows' segments, and in the
+    /// centre window only the parts phosphor can light (the tach band and cue in
+    /// [`TACH_CHUNKS`] steps that follow the arc, and the speed and gear cells with their halos).
+    /// Over black they change nothing; the centre window is mostly black. The rectangles never
+    /// overlap (a multiply drawn twice would darken twice). The print (numerals, legend, logo,
+    /// labels) is on the lens, not under the grid; the G readout's strokes are as thin as a mesh
+    /// cell, so it stays out of the grid too.
     fn mesh_zones(&self, scale: &Scale) -> [Rect; MESH_ZONES] {
         let c = self.centre;
-        // Zone tops and feet sit on the scanline grid (4 local px from the centre window's top,
-        // 2 px lines), so neighbouring zones' lines neither double nor leave a gap.
+        let t = &self.tach;
+        // Zone tops and feet sit on the scanline grid from the centre window's top, so
+        // neighbouring zones' lines neither double nor leave a gap.
         let grid = 2.0 * SCANLINE_PX;
         let grid_up = |y: f32| c.min.y + ((y - c.min.y) / grid).floor() * grid;
         let grid_down = |y: f32| c.min.y + ((y - c.min.y) / grid).ceil() * grid;
         let n = scale.bars();
-        let pitch = (self.tach_x.1 - self.tach_x.0) / n.max(1) as f32;
-        // Chunk edges sit in the gaps between bars, so where two chunks' scanlines meet on a
-        // shared pixel column they meet over black.
+        // Chunk edges sit in the gaps between bars, so where two chunks' scanlines meet they
+        // meet over black.
         let edge = |k: usize| match k {
-            0 => self.tach_x.0 - TACH_MARGIN,
-            k if k >= TACH_CHUNKS => self.tach_x.1 + TACH_MARGIN,
-            k => {
-                let bar = (k * n / TACH_CHUNKS).max(1);
-                (self.x_at(bar as f32 / n as f32) + pitch * (1.0 - BAR_FILL) * 0.5).round()
-            }
+            0 => t.x.0 - TACH_MARGIN,
+            k if k >= TACH_CHUNKS => t.x.1 + TACH_MARGIN,
+            k => self.x_at((k * n / TACH_CHUNKS).max(1) as f32 / n.max(1) as f32).round(),
         };
-        let u_of = |x: f32| ((x - self.tach_x.0) / (self.tach_x.1 - self.tach_x.0)).clamp(0.0, 1.0);
-        let (from, to) = scale.bracket;
         let mut zones = [Rect::default(); MESH_ZONES];
         for (k, zone) in zones.iter_mut().take(TACH_CHUNKS).enumerate() {
             let (xa, xb) = (edge(k), edge(k + 1));
-            let (u0, u1) = (u_of(xa), u_of(xb));
-            // The curves fall to the right: the chunk's top is at its right end (or the
-            // bracket's, where the bracket ends inside it), its foot at its left end.
-            let mut top = self.numeral_at(u1) - self.numeral_cap * 0.7;
-            if u1 > from && u0 < to {
-                top = top.min(self.pod_base_at(u1.min(to)) - self.pod_h - TACH_MARGIN);
-            }
-            let foot = grid_down(self.base_at(u0) + RED_LINE_DROP * 3.0 + TACH_MARGIN);
-            *zone = rect(xa, grid_up(top).max(c.min.y), xb, foot.min(c.max.y));
+            let (u0, u1) = (self.u_at(xa), self.u_at(xb));
+            let top = self.arc_peak(u0, u1) - t.cue.0 - TACH_MARGIN;
+            let foot = self.arc_y(u0).max(self.arc_y(u1)) + t.gap + t.band + TACH_MARGIN;
+            *zone = rect(xa, grid_up(top).max(c.min.y), xb, grid_down(foot).min(c.max.y));
         }
         let cell = |at: Vec2, cap: f32, cells: f32| {
             let sg = Seg7Geometry::new(cap);
             let halo = 3.0 * HALO_SIGMA * sg.glow_scale() + 2.0;
-            let half_w = sg.advance() * cells * 0.5 + cap * 0.5 * sg.slant.tan() + halo;
+            let half_w = sg.advance() * (cells - 1.0) * 0.5 + sg.width * 0.5 + cap * 0.5 * sg.slant.tan() + halo;
             let half_h = cap * 0.5 + halo;
             rect(
                 at.x - half_w,
                 grid_up(at.y - half_h),
                 at.x + half_w,
-                grid_down(at.y + half_h).min(c.max.y),
+                grid_down(at.y + half_h),
             )
         };
-        let cells = [
-            cell(self.speed, self.speed_cap, 3.0),
-            cell(self.gear, self.gear_cap, 1.0),
-        ];
-        // Under the tach band the chunks over the digits share one foot, the digits' zones start
-        // there, so the band's feet and the digits' tops meet with no gap.
+        let speed = cell(self.speed, self.speed_cap, 3.0);
+        // The gear's zone covers its one cell and its two cells from 10th, right of the speed's.
+        let one = cell(self.gear, self.gear_cap, 1.0);
+        let two = cell(self.gear, self.gear_cap * WIDE_GEAR, 2.0);
+        let gear = rect(
+            one.min.x.min(two.min.x).max(speed.max.x),
+            one.min.y.min(two.min.y),
+            one.max.x.max(two.max.x),
+            one.max.y.max(two.max.y),
+        );
+        let cells = [speed.intersect(&c), gear.intersect(&c)];
+        // Under the tach band the chunks over the digits share one foot and the digits' zones
+        // start there, so the band's feet and the digits' tops meet with no gap.
         let over = |z: &Rect| cells.iter().any(|d| z.min.x < d.max.x && d.min.x < z.max.x);
         let shared = zones[..TACH_CHUNKS]
             .iter()
@@ -622,8 +862,7 @@ impl Geom {
         for (k, d) in cells.into_iter().enumerate() {
             zones[TACH_CHUNKS + k] = rect(d.min.x, d.min.y.max(shared), d.max.x, d.max.y);
         }
-        // The side windows: the bounds of their segments (rank 4, no glow); the scale figures
-        // over them are print.
+        // The side windows: the bounds of their segments (rank 4, no glow).
         let bounds = |pts: &mut dyn Iterator<Item = Vec2>, window: Rect| {
             let (lo, hi) = pts.fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), q| {
                 (lo.min(q), hi.max(q))
@@ -636,17 +875,30 @@ impl Geom {
             )
             .intersect(&window)
         };
-        let pedal = (0..2).flat_map(|col| (0..PEDAL_ROWS).map(move |row| (col, row)));
+        let pedal = self.pedal_areas();
         zones[TACH_CHUNKS + 2] = bounds(
-            &mut pedal.flat_map(|(col, row)| {
-                let r = self.pedal_cell(col, row);
-                [r.min, r.max]
+            &mut pedal.into_iter().flat_map(|a| {
+                (0..PEDAL_ROWS).flat_map(move |i| {
+                    let r = self.column_cell(a, i, PEDAL_ROWS);
+                    [r.min, r.max]
+                })
             }),
             self.pedal,
         );
-        zones[TACH_CHUNKS + 3] = bounds(&mut (0..SLIP_STEPS).flat_map(|j| self.slip_cell(j)), self.slip);
-        let slants = (0..2).flat_map(|k| (0..SLANT_STEPS).map(move |j| (k, j)));
-        zones[TACH_CHUNKS + 4] = bounds(&mut slants.flat_map(|(k, j)| self.slant_cell(k, j)), self.gauges);
+        zones[TACH_CHUNKS + 3] = bounds(
+            &mut (0..SLIP_STEPS).flat_map(|i| {
+                let r = self.column_cell(self.slip_area(), i, SLIP_STEPS);
+                [r.min, r.max]
+            }),
+            self.slip,
+        );
+        zones[TACH_CHUNKS + 4] = bounds(
+            &mut self
+                .slant_areas()
+                .into_iter()
+                .flat_map(|a| (0..SLANT_STEPS).flat_map(move |j| self.slant_cell(a, j))),
+            self.gauges,
+        );
         zones
     }
 
@@ -707,7 +959,7 @@ fn lens_shape(pieces: &[Piece; 2]) -> Shape<'_> {
     }
 }
 
-/// The opaque 7% ghost of a phosphor (sRGB level, so it reads the same on any black).
+/// The opaque 7 % ghost of a phosphor (sRGB level, so it reads the same on any black).
 fn ghost(phosphor: Color) -> Color {
     let (r, g, b) = phosphor.straight_rgb();
     let dim = |c: f32| srgb_to_linear(GHOST_LEVEL * linear_to_srgb(c.clamp(0.0, 1.0)));
@@ -717,6 +969,16 @@ fn ghost(phosphor: Color) -> Color {
 /// `c` dimmed to `level` of its displayed brightness.
 fn dimmed(c: Color, level: f32) -> Color {
     c.intensity(srgb_to_linear(level))
+}
+
+/// `c`'s hue at relative luminance `y` (no brighter than `c`).
+fn at_luminance(c: Color, y: f32) -> Color {
+    let l = c.luminance();
+    if l > 1e-4 {
+        c.intensity((y / l).min(1.0))
+    } else {
+        c
+    }
 }
 
 /// The phosphor paint for colour `c`: the ComfyUI grain plate tinted by `c` when present, else
@@ -913,6 +1175,117 @@ impl LimiterHold {
     }
 }
 
+/// The printed pictograms (drawn in a 20-unit box, A70 line style).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Icon {
+    /// The accelerator pedal, ribbed.
+    Throttle,
+    /// The brake telltale: a circle in brackets with a `!`.
+    Brake,
+    /// A car over a skid line.
+    Slip,
+    /// An engine block.
+    Power,
+    /// A turbo's snail.
+    Boost,
+}
+
+/// Draws `icon` in the `size` box whose top left is `at`.
+fn draw_icon(p: &mut Painter<'_>, icon: Icon, at: Vec2, size: f32, ink: Color) {
+    let k = size / 20.0;
+    let w = PRINT_STROKE.min(1.8 * k).max(1.2);
+    let q = |x: f32, y: f32| at + vec2(x, y) * k;
+    let polyline = |p: &mut Painter<'_>, pts: &[Vec2], closed: bool| {
+        p.fill(
+            &Shape::Polyline {
+                points: pts,
+                width: w,
+                closed,
+            },
+            ink,
+        );
+    };
+    let line = |p: &mut Painter<'_>, a: Vec2, b: Vec2| p.fill(&Shape::line(a, b, w), ink);
+    let ring = |p: &mut Painter<'_>, c: Vec2, r: f32| p.fill(&Shape::ring(c, r * k, w), ink);
+    match icon {
+        Icon::Throttle => {
+            polyline(p, &[q(5.0, 2.0), q(15.0, 2.0), q(17.0, 18.0), q(3.0, 18.0)], true);
+            for y in [6.0, 10.0, 14.0] {
+                line(p, q(7.0, y), q(13.0, y));
+            }
+        }
+        Icon::Brake => {
+            ring(p, q(10.0, 10.0), 6.0);
+            let deg = |d: f32| d.to_radians();
+            for start in [deg(140.0), deg(-40.0)] {
+                p.fill(
+                    &Shape::arc(q(10.0, 10.0), 9.0 * k, w, start, deg(80.0), Cap::Round),
+                    ink,
+                );
+            }
+            line(p, q(10.0, 7.0), q(10.0, 11.0));
+            line(p, q(10.0, 13.2), q(10.0, 13.4));
+        }
+        Icon::Slip => {
+            polyline(
+                p,
+                &[
+                    q(3.0, 11.0),
+                    q(5.0, 6.0),
+                    q(15.0, 6.0),
+                    q(17.0, 11.0),
+                    q(17.0, 14.0),
+                    q(3.0, 14.0),
+                ],
+                true,
+            );
+            line(p, q(5.0, 14.0), q(5.0, 16.0));
+            line(p, q(15.0, 14.0), q(15.0, 16.0));
+            polyline(
+                p,
+                &[
+                    q(2.0, 18.0),
+                    q(5.0, 16.6),
+                    q(8.0, 18.0),
+                    q(11.0, 19.4),
+                    q(14.0, 18.0),
+                    q(17.0, 16.6),
+                    q(19.0, 18.0),
+                ],
+                false,
+            );
+        }
+        Icon::Power => {
+            polyline(
+                p,
+                &[
+                    q(3.0, 8.0),
+                    q(6.0, 8.0),
+                    q(6.0, 5.0),
+                    q(13.0, 5.0),
+                    q(15.0, 8.0),
+                    q(18.0, 8.0),
+                    q(18.0, 15.0),
+                    q(14.0, 15.0),
+                    q(12.0, 17.0),
+                    q(6.0, 17.0),
+                    q(6.0, 14.0),
+                    q(3.0, 14.0),
+                ],
+                true,
+            );
+            line(p, q(1.0, 10.0), q(3.0, 10.0));
+            line(p, q(1.0, 12.0), q(3.0, 12.0));
+        }
+        Icon::Boost => {
+            ring(p, q(10.0, 10.0), 6.0);
+            ring(p, q(10.0, 10.0), 3.0);
+            polyline(p, &[q(16.0, 10.0), q(19.0, 10.0), q(19.0, 4.0)], false);
+            polyline(p, &[q(4.0, 16.0), q(2.0, 19.0), q(7.0, 19.0)], false);
+        }
+    }
+}
+
 /// The faces this cluster sets (resolved once in `new`; a user display font replaces them).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Faces {
@@ -931,38 +1304,45 @@ pub struct RetroCyber {
     faces: Faces,
     sig: Signals,
     palette: Palette,
+    /// The palette the seven-segment cells read (the tube's digits and gear).
+    tube_pal: Palette,
+    inks: Inks,
     view: View,
     first: bool,
     light: VirtualLight,
     glass: OpticalGlass,
     parallax: Smoothed<Vec2>,
-    shift: ShiftLights,
-    cue: LimiterCue,
     scale: Scale,
     hold: LimiterHold,
-    /// Seconds on the limiter (0 off it), the clock of the bracket's strobe.
-    on_limiter: f32,
-    /// The bracket's strobe phase this frame (`None` in reduced-flash mode).
-    strobe: Option<bool>,
+    /// The rpm the tach and cue show (the held peak of a limiter bounce).
+    shown_rpm: f32,
+    /// The limiter state and its strobe clock.
+    on_limiter: bool,
+    limiter_clock: StrobeClock,
+    /// The tip's mix from dim (0) to white (1) this frame.
+    tip: f32,
     bars_lit: usize,
     tip_duty: f32,
+    idle_bars: usize,
     gear: Seg7Digit,
+    gear_wide: Seg7Number<2>,
     speed_value: SpeedReadout,
     speed: Seg7Number<3>,
     g_value: SlowReadout,
-    g_readout: Seg7Number<2>,
+    g_whole: Seg7Digit,
+    g_tenths: Seg7Digit,
     test_speed: Seg7Number<3>,
     test_gear: Seg7Digit,
-    test_readout: Seg7Number<2>,
+    test_g: Seg7Digit,
     pedals: [usize; 2],
     slip: usize,
     power: usize,
     power_scale: PowerScale,
+    boost: usize,
     /// The mesh zones of the current view and tach scale ([`Geom::mesh_zones`]), rebuilt only
     /// when either changes.
     zones: [Rect; MESH_ZONES],
     zones_key: (View, Scale),
-    boost: usize,
     boot: Boot,
     mesh: Option<ImageId>,
     phosphor: Option<ImageId>,
@@ -977,7 +1357,7 @@ pub struct RetroCyber {
 
 impl RetroCyber {
     /// Builds the cluster: faces, the seven-segment cells, the lens glass and the optional
-    /// phosphor grain and hex mesh.
+    /// phosphor grain, hex mesh and Blender surround.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
         let t: &Tokens = setup.tokens;
@@ -1004,52 +1384,61 @@ impl RetroCyber {
         let surround = [pair("cockpit"), pair("hood")];
         let maker = load("logos/toyota_dial.png");
         let gear = Seg7Digit::new(t, Reveal::Instant)
-            .with_segments(Segments::Diagonal)
-            .with_phosphor(Phosphor::Ink)
-            .with_ghost(Phosphor::Ink);
+            .with_segments(Segments::Seven)
+            .with_phosphor(Phosphor::Accent)
+            .with_ghost(Phosphor::Accent);
+        let gear_wide = Seg7Number::<2>::new(t, Reveal::Instant)
+            .with_phosphor(Phosphor::Accent)
+            .with_ghost(Phosphor::Accent);
         let mut test_gear = gear;
-        test_gear.update(0x7F | DIAGONAL, 0.0);
+        test_gear.update(0x7F, 0.0);
         let mut test_speed = Seg7Number::<3>::new(t, Reveal::Instant);
         test_speed.update(888, 0.0);
-        let g_readout = Seg7Number::<2>::new(t, Reveal::Instant)
-            .with_separator(Separator::Decimal { places: 1 })
-            .with_phosphor(Phosphor::Secondary)
-            .with_ghost(Phosphor::Secondary);
-        let mut test_readout = g_readout;
-        test_readout.update(88, 0.0);
-        let scale = Scale::new(8000.0, 7760.0, palette.stages[0]);
+        let g_cell = Seg7Digit::new(t, Reveal::Instant)
+            .with_segments(Segments::Seven)
+            .with_phosphor(Phosphor::Primary)
+            .with_ghost(Phosphor::Primary);
+        let mut test_g = g_cell;
+        test_g.update(0x7F | u16::from(POINT), 0.0);
+        let scale = Scale::new(DEFAULT_LIMITER, DEFAULT_LIMITER * 0.97);
+        let tube = Tube::default();
         Self {
             faces,
             sig: Signals::default(),
             palette,
+            tube_pal: tube_palette(tube, &palette),
+            inks: Inks::new(tube, &palette),
             view: View::Cockpit,
             first: true,
             light: VirtualLight::new(t),
             glass: t.optical_glass(&palette),
             parallax: Smoothed::new(Vec2::ZERO, 0.08),
-            shift: ShiftLights::new(PODS as u32),
-            cue: LimiterCue::new(),
             scale,
             hold: LimiterHold::default(),
-            on_limiter: 0.0,
-            strobe: Some(false),
+            shown_rpm: 0.0,
+            on_limiter: false,
+            limiter_clock: StrobeClock::default(),
+            tip: 1.0,
             bars_lit: 0,
             tip_duty: 0.0,
+            idle_bars: 0,
             gear,
+            gear_wide,
             speed_value: SpeedReadout::new(),
             speed: Seg7Number::new(t, Reveal::Instant),
             g_value: SlowReadout::new(1.0),
-            g_readout,
+            g_whole: g_cell,
+            g_tenths: g_cell,
             test_speed,
             test_gear,
-            test_readout,
+            test_g,
             pedals: [0; 2],
             slip: 0,
             power: 0,
             power_scale: PowerScale::default(),
+            boost: 0,
             zones: COCKPIT.mesh_zones(&scale),
             zones_key: (View::Cockpit, scale),
-            boost: 0,
             boot: Boot::default(),
             mesh,
             phosphor,
@@ -1064,25 +1453,32 @@ impl RetroCyber {
     fn offset(&self, layer: usize) -> Vec2 {
         self.parallax.value() * PARALLAX[layer]
     }
+}
 
-    /// The bracket pod colours this frame: `None` when unlit or strobed off. Pods fill left to
-    /// right over the bars that light them; at the shift point every pod takes the shift colour
-    /// and follows the strip's strobe.
-    fn pod_color(&self, i: usize, pal: &Palette) -> Option<Color> {
-        if self.shift.over_shift() {
-            // The strobe opens on the limiter with its on phase; reduced-flash mode takes
-            // `ShiftLights`' breath (its outermost pod, always lit).
-            return match self.strobe {
-                Some(on) => on.then_some(pal.shift),
-                None => self.shift.color_of(0, pal),
-            };
-        }
-        let level = self.shift.level();
-        let rank = (i as f32 + 1.0) / PODS as f32;
-        (level > 0.0 && level >= rank - 1e-4).then(|| {
-            let start = pal.stages[0];
-            pal.rev_stage(start + rank * (1.0 - start))
-        })
+/// How cue segment `j` of `scale` shows at `rpm`: on the limiter every segment holds, the one
+/// before the last dims and the last strobes (its mix `tip`); under it the segments light from
+/// the shift point as the rpm passes their start, not with no shift cue (RL17). `all` is the
+/// boot self-test.
+fn cue_look(scale: &Scale, sig: &Signals, rpm: f32, on_limiter: bool, tip: f32, j: usize, all: bool) -> CueLook {
+    let n = scale.cues();
+    if all {
+        return CueLook::Steady;
+    }
+    if on_limiter {
+        return if j + 1 == n {
+            CueLook::Tip(tip)
+        } else if n >= 3 && j + 2 == n {
+            CueLook::Dim
+        } else {
+            CueLook::Steady
+        };
+    }
+    let (start, _) = scale.cue(j);
+    let shifting = !sig.no_shift_cue && rpm >= sig.shift_rpm;
+    if shifting && rpm >= start {
+        CueLook::Steady
+    } else {
+        CueLook::Off
     }
 }
 
@@ -1095,6 +1491,9 @@ impl Cluster for RetroCyber {
         let gear_changed = self.sig.gear != sig.gear;
         self.sig = sig;
         self.palette = *input.palette;
+        let tube = Tube::from_config(input.config);
+        self.tube_pal = tube_palette(tube, &self.palette);
+        self.inks = Inks::new(tube, &self.palette);
         self.view = input.view;
         if input.fonts.display != self.faces.role_display {
             self.faces.label = input.fonts.display;
@@ -1107,10 +1506,12 @@ impl Cluster for RetroCyber {
         }
         self.boot.observe(input.telemetry.is_race_on != 0, dt);
 
-        // Light, lens and parallax follow felt G.
+        // Light, lens and parallax follow felt G. The lens is cast PMMA with a neutral smoke.
         self.light.update(sig.g_lat, dt);
         let op = &input.tokens.optics;
         let mut glass = input.tokens.optical_glass(&self.palette);
+        glass.ior = Dispersion::PMMA.primaries();
+        glass.absorption = [absorption_coefficient(LENS_SMOKE, LENS_SECTION.0); 3];
         glass.aim(self.light.angle(), op.key_elevation, Vec2::ZERO);
         glass.env_gain = glass.env_gain.map(|e| e * LENS_ENV);
         glass.roughness = glass.roughness.min(LENS_ROUGHNESS);
@@ -1125,9 +1526,15 @@ impl Cluster for RetroCyber {
             self.parallax.update(dir, dt);
         }
 
-        // Tach scale, bars, bracket and the limiter cue. The bars show the peak of a bounce off
-        // the limiter, and the rpm itself from the frame the gear changes.
-        self.scale = Scale::new(sig.max_rpm, sig.shift_rpm, self.palette.stages[0]);
+        // Tach scale, bars and the red arc's cue, from the shared rev signals. The bars show
+        // the peak of a bounce off the limiter, and the rpm itself from the frame the gear
+        // changes (the cue resets with them).
+        let limiter = if sig.limiter_rpm >= MIN_LIMITER {
+            sig.limiter_rpm
+        } else {
+            sig.max_rpm
+        };
+        self.scale = Scale::new(limiter, sig.shift_rpm);
         if self.zones_key != (self.view, self.scale) {
             self.zones_key = (self.view, self.scale);
             self.zones = geom(self.view).mesh_zones(&self.scale);
@@ -1135,44 +1542,58 @@ impl Cluster for RetroCyber {
         if gear_changed {
             self.hold.release();
         }
-        (self.bars_lit, self.tip_duty) = self.scale.lit(self.hold.feed(sig.rpm, sig.max_rpm, dt));
-        self.shift.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
-        self.cue.update(self.shift.over_shift(), 0.12, dt);
-        // The bracket's strobe is timed from the moment the limiter is reached, so it always
-        // opens with its on phase (the pods never go dark as the limiter arrives); in
-        // reduced-flash mode the strip's breath is used instead.
-        self.strobe = if input.reduced_flash {
-            None
-        } else {
-            Some(Strobe::LIMITER.on(self.on_limiter))
-        };
-        self.on_limiter = if self.shift.over_shift() {
-            self.on_limiter + dt.max(0.0)
+        self.shown_rpm = self.hold.feed(sig.rpm, self.scale.limiter, dt);
+        (self.bars_lit, self.tip_duty) = self.scale.lit(self.shown_rpm);
+        self.idle_bars = self.scale.idle_bars(sig.idle_rpm);
+        // The limiter strobe opens on its on phase and is timed from the moment the limiter
+        // state comes on; reduced-flash mode breathes at 2 Hz between dim and white instead.
+        self.on_limiter = sig.on_limiter;
+        self.limiter_clock.update(sig.on_limiter, dt);
+        self.tip = if input.reduced_flash {
+            let depth = Strobe::REDUCED_FLASH_DEPTH;
+            ((Strobe::breath(self.limiter_clock.t()) - (1.0 - depth)) / depth).clamp(0.0, 1.0)
+        } else if Strobe::LIMITER.lit(&self.limiter_clock) {
+            1.0
         } else {
             0.0
         };
 
-        // Gear: white phosphor (soft glow while the limiter cue holds, drawn below), warning in
-        // reverse, neutral at 72%. Segments switch on the frame the gear changes (a VFD has no
-        // morph).
-        self.gear.set_phosphor(match sig.gear {
-            Gear::Reverse => Phosphor::Warning,
-            Gear::Neutral | Gear::Forward(_) => Phosphor::Ink,
-        });
-        self.gear.set_brightness(match sig.gear {
-            Gear::Neutral => NEUTRAL_LEVEL,
-            Gear::Reverse | Gear::Forward(_) => 1.0,
-        });
+        // Gear: the tube's gear phosphor (two cells from 10th), warning in reverse, neutral at
+        // 72 %. Segments switch on the frame the gear changes (a VFD has no morph).
+        let (phosphor, level) = match sig.gear {
+            Gear::Reverse => (Phosphor::Warning, 1.0),
+            Gear::Neutral => (Phosphor::Accent, NEUTRAL_LEVEL),
+            Gear::Forward(_) => (Phosphor::Accent, 1.0),
+        };
+        self.gear.set_phosphor(phosphor);
+        self.gear.set_brightness(level);
         self.gear.update_gear(sig.gear, dt);
+        let wide = match sig.gear {
+            Gear::Forward(n) if n >= 10 => i64::from(n),
+            _ => 0,
+        };
+        self.gear_wide.update(wide, dt);
 
         // Speed (0.6 hysteresis), instant segments.
         self.speed_value.update(sig.speed);
         self.speed.update(self.speed_value.value(), dt);
 
-        // Lateral G in tenths, 5 Hz with a one-tenth hysteresis.
+        // Lateral G in tenths, 5 Hz with a one-tenth hysteresis: a whole cell with its point
+        // (held at print level while it reads 0) and a tenths cell.
         let g = if sig.g_lat.is_finite() { sig.g_lat.abs() } else { 0.0 };
         self.g_value.update((g * 10.0).min(99.0), dt, first);
-        self.g_readout.update(self.g_value.value, dt);
+        let v = self.g_value.value.clamp(0, 99) as usize;
+        let (whole, tenths) = (v / 10, v % 10);
+        self.g_whole.update(u16::from(SEVEN_SEG_DIGITS[whole] | POINT), dt);
+        self.g_tenths.update(u16::from(SEVEN_SEG_DIGITS[tenths]), dt);
+        if whole == 0 {
+            self.g_whole.set_phosphor(Phosphor::Ink);
+            self.g_whole.set_brightness(PRINT_LUMINANCE);
+        } else {
+            self.g_whole.set_phosphor(Phosphor::Primary);
+            self.g_whole.set_brightness(SIDE_LEVEL);
+        }
+        self.g_tenths.set_brightness(SIDE_LEVEL);
 
         // Bar gauges switch in whole segments, unsmoothed (a VFD has no needle).
         self.pedals = [
@@ -1196,14 +1617,12 @@ impl Cluster for RetroCyber {
         // 1. The surround and the opaque black panel behind the lens.
         self.draw_surround(p, g, &pal);
 
-        // 2. Phosphor: everything except the live gear and speed.
-        self.draw_windows(p, g, &pal);
-        self.draw_tach(p, g, &pal, false);
-        self.draw_bracket(p, g, &pal, false);
-        self.draw_pedals(p, g, &pal, false);
-        self.draw_slip(p, g, &pal, false);
-        self.draw_slants(p, g, &pal, false);
-        self.draw_print(p, g, &pal);
+        // 2. Print on the lens, then the phosphor except the live gear, speed and G.
+        self.draw_print(p, g);
+        self.draw_tach(p, g, false);
+        self.draw_cue(p, g, false);
+        self.draw_columns(p, g, false);
+        self.draw_slants(p, g, false);
 
         // 3. Boot: sectors not yet ignited are cold glass (black).
         if let Some(t) = boot_t {
@@ -1217,18 +1636,29 @@ impl Cluster for RetroCyber {
             }
         }
 
-        // 4. Live from frame 1: the gear (rank 1) and the speed (rank 2). Their halos are local
-        //    glows with no bloom pass: bloom would grow the whole frame's work rectangle and add
-        //    the bloom pyramid, about 0.09 ms of the 0.5 ms budget, for a wider haze.
-        let emission = if self.cue.level() > 0.5 {
+        // 4. Live from frame 1: the gear (rank 1), the speed (rank 2) and the G readout. Their
+        //    halos are local glows with no bloom pass. The gear takes a soft halo on the limiter.
+        let tp = &self.tube_pal;
+        let emission = if self.on_limiter {
             Emission::SoftHalo
         } else {
             Emission::Matte
         };
-        self.gear
-            .draw(p, g.gear, &Seg7Geometry::new(g.gear_cap), &pal, emission);
+        if self.gear_wide.value() >= 10 {
+            self.gear_wide
+                .draw(p, g.gear, &Seg7Geometry::new(g.gear_cap * WIDE_GEAR), tp, emission);
+        } else {
+            self.gear.draw(p, g.gear, &Seg7Geometry::new(g.gear_cap), tp, emission);
+        }
         self.speed
-            .draw(p, g.speed, &Seg7Geometry::new(g.speed_cap), &pal, Emission::Halo);
+            .draw(p, g.speed, &Seg7Geometry::new(g.speed_cap), tp, Emission::Halo);
+        let g_sector =
+            ((g.readout.x - g.lens.min.x) / g.lens.width() * SECTORS as f32).clamp(0.0, SECTORS as f32 - 1.0) as usize;
+        if boot_t.is_none_or(|t| t >= sector_start(g_sector) + SECTOR_S) {
+            let rg = Seg7Geometry::new(g.readout_cap);
+            self.g_whole.draw(p, g.readout, &rg, tp, Emission::Matte);
+            self.g_tenths.draw(p, g.readout_tenths(), &rg, tp, Emission::Matte);
+        }
 
         // 5. Boot self-test: every segment of the igniting sectors, then the phosphor decay.
         if let Some(t) = boot_t {
@@ -1238,7 +1668,7 @@ impl Cluster for RetroCyber {
                     p.scoped(|p| {
                         p.clip(g.sector(k), 0.0);
                         p.set_opacity(level);
-                        self.draw_test(p, g, &pal);
+                        self.draw_test(p, g);
                     });
                 }
             }
@@ -1304,16 +1734,7 @@ impl Cluster for RetroCyber {
             }
         }
 
-        // The G readout sits in front of the grid mesh: its strokes are as thin as a mesh cell, so
-        // under the mesh they read as outlines. It waits for its boot sector like the rest.
-        let g_sector =
-            ((g.readout.x - g.lens.min.x) / g.lens.width() * SECTORS as f32).clamp(0.0, SECTORS as f32 - 1.0) as usize;
-        if boot_t.is_none_or(|t| t >= sector_start(g_sector) + SECTOR_S) {
-            self.g_readout
-                .draw(p, g.readout, &Seg7Geometry::new(g.readout_cap), &pal, Emission::Matte);
-        }
-
-        // 7. The lens: one piece of optical glass over the whole panel.
+        // 7. The lens: one piece of smoked PMMA over the whole panel.
         let (thick, bevel, base) = LENS_SECTION;
         let lens = g.lens_pieces(0.0).map(|piece| piece.section(thick, bevel, base));
         let glass = self.glass;
@@ -1322,19 +1743,20 @@ impl Cluster for RetroCyber {
 
     fn animating(&self) -> bool {
         self.boot.running()
-            || self.shift.animating()
-            || self.cue.animating()
+            || self.on_limiter
             || self.gear.animating()
+            || self.gear_wide.animating()
             || self.speed.animating()
-            || self.g_readout.animating()
+            || self.g_whole.animating()
+            || self.g_tenths.animating()
     }
 }
 
 impl RetroCyber {
-    /// The slim satin-graphite surround: an opaque black body under the lens, then on the ring
-    /// alone ([`Geom::ring_cover`]) the Blender render (two key lights blended by lateral G) and
-    /// the lens black over its inner edge, or without the render the face shaded along the
-    /// light, a light-driven 1 px outer rim and a polished inner chamfer at the lens.
+    /// The graphite moulding: an opaque black body under the lens, then on the ring alone
+    /// ([`Geom::ring_cover`]) the Blender render (two key lights blended by lateral G) and the
+    /// lens black over its inner edge, or without the render the face shaded along the light,
+    /// a light-driven 1 px outer rim and a polished inner chamfer at the lens.
     fn draw_surround(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
         let roles = pal.roles;
         let ink = roles.ink;
@@ -1421,145 +1843,169 @@ impl RetroCyber {
         });
     }
 
-    /// The printed divider of the A70's lens: one line under the windows, with a short riser in
-    /// each gap between two windows (the windows themselves are bare segments on black).
-    fn draw_windows(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let line = dimmed(pal.roles.ink_label, DIVIDER_LEVEL);
-        let w = p.device_px() * 2.0;
-        let y = g.centre.max.y + (g.label_y - g.centre.max.y) * 0.45;
-        let ws = g.windows();
-        p.fill(&Shape::line(vec2(ws[0].min.x, y), vec2(ws[3].max.x, y), w), line);
-        for pair in ws.windows(2) {
-            let x = (pair[0].max.x + pair[1].min.x) * 0.5;
-            p.fill(&Shape::line(vec2(x, y), vec2(x, y - DIVIDER_RISE), w), line);
-        }
-    }
-
-    /// The horizontal tach: ghost bars, then halos, then lit bodies (one draw call for the plate
-    /// fills).
-    fn draw_tach(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, all: bool) {
+    /// The tach band: ghost bars (bars under idle never light), then halos, then lit bodies
+    /// (one draw call for the plate fills); on the limiter the lit bars step back.
+    fn draw_tach(&self, p: &mut Painter<'_>, g: &Geom, all: bool) {
         let n = self.scale.bars();
-        let lit = if all { n } else { self.bars_lit };
-        let duty = if all { 0.0 } else { self.tip_duty };
-        let c = pal.primary;
-        let off = ghost(c);
-        for i in lit..n {
-            let pts = g.bar(i, n);
-            p.fill(&Shape::Polygon { points: &pts }, off);
+        let (lit, duty, idle) = if all {
+            (n, 0.0, 0)
+        } else {
+            (self.bars_lit, self.tip_duty, self.idle_bars)
+        };
+        let c = self.inks.bar;
+        let level = if self.on_limiter && !all {
+            LIMITER_BAR_LEVEL
+        } else {
+            1.0
+        };
+        let off = phosphor_paint(self.phosphor, ghost(c));
+        let lit_range = idle.min(lit)..lit;
+        for i in (0..n).filter(|i| !lit_range.contains(i)) {
+            if i == lit && duty > 0.0 && i >= idle {
+                continue;
+            }
+            p.fill(&Shape::rect(g.bar(i, n)), off);
         }
-        for i in 0..lit {
-            let pts = g.bar(i, n);
-            p.glow(&Shape::Polygon { points: &pts }, c, BAR_GLOW);
+        for i in lit_range.clone() {
+            p.glow(&Shape::rect(g.bar(i, n)), c.intensity(level), BAR_GLOW);
         }
-        for i in 0..lit {
-            let pts = g.bar(i, n);
+        let on = phosphor_paint(self.phosphor, c.intensity(PLATE_GAIN * level));
+        for i in lit_range {
+            p.fill(&Shape::rect(g.bar(i, n)), on);
+        }
+        // The next bar at its duty (no halo: it is never fully lit).
+        if lit < n && duty > 0.0 && lit >= idle {
+            let r = g.bar(lit, n);
+            p.fill(&Shape::rect(r), off);
             p.fill(
-                &Shape::Polygon { points: &pts },
-                phosphor_paint(self.phosphor, c.intensity(PLATE_GAIN)),
-            );
-        }
-        // The next bar at its duty, over its ghost (no halo: it is never fully lit).
-        if lit < n && duty > 0.0 {
-            let pts = g.bar(lit, n);
-            p.fill(
-                &Shape::Polygon { points: &pts },
-                phosphor_paint(self.phosphor, c.intensity(PLATE_GAIN * duty)),
+                &Shape::rect(r),
+                phosphor_paint(self.phosphor, c.intensity(PLATE_GAIN * level * duty)),
             );
         }
     }
 
-    /// The shift bracket: the printed red rail with its turned-down ends, ghost pods, then the
-    /// lit pods with their halos.
-    fn draw_bracket(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, all: bool) {
-        let (a, b) = self.scale.bracket;
-        let rail = dimmed(pal.roles.warning, RAIL_LEVEL);
-        let px = p.device_px();
-        let (xa, xb) = (g.x_at(a), g.x_at(b));
-        let (ya, yb) = (g.pod_base_at(a) - g.pod_h - 5.0, g.pod_base_at(b) - g.pod_h - 5.0);
-        p.fill(&Shape::line(vec2(xa, ya), vec2(xb, yb), px * 2.0), rail);
-        for (x, y) in [(xa, ya), (xb, yb)] {
-            p.fill(&Shape::line(vec2(x, y), vec2(x, y + g.pod_h * 0.6), px * 2.0), rail);
-        }
-        let stage = |i: usize| {
-            let start = pal.stages[0];
-            pal.rev_stage(start + (i as f32 + 1.0) / PODS as f32 * (1.0 - start))
+    /// The red arc's cue: steady segments with their halos and hot cores, the dim segment and
+    /// the strobing tip (at most [`TIP_MAX`] long; a longer last segment dims its first part).
+    fn draw_cue(&self, p: &mut Painter<'_>, g: &Geom, all: bool) {
+        let s = &self.scale;
+        let n = s.cues();
+        let body = Color::rgb_u32(CUE_BODY);
+        let hot = Color::rgb_u32(CUE_HOT);
+        let dim = Color::rgb_u32(CUE_DIM);
+        let tip_u = TIP_MAX / (g.tach.x.1 - g.tach.x.0);
+        let looks: [CueLook; MAX_CUE] = std::array::from_fn(|j| {
+            if j < n {
+                cue_look(s, &self.sig, self.shown_rpm, self.on_limiter, self.tip, j, all)
+            } else {
+                CueLook::Off
+            }
+        });
+        let span = |j: usize| {
+            let (a, b) = s.cue(j);
+            (s.u(a), s.u(b))
         };
-        let colours: [Option<Color>; PODS] =
-            std::array::from_fn(|i| if all { Some(stage(i)) } else { self.pod_color(i, pal) });
-        let pods: [[Vec2; 4]; PODS] = std::array::from_fn(|i| g.pod(i, a, b));
-        for (i, pts) in pods.iter().enumerate() {
-            if colours[i].is_none() {
-                p.fill(&Shape::Polygon { points: pts }, ghost(stage(i)));
-            }
-        }
-        for (pts, c) in pods.iter().zip(colours) {
-            if let Some(c) = c {
-                p.glow(&Shape::Polygon { points: pts }, c, POD_GLOW);
-            }
-        }
-        for (pts, c) in pods.iter().zip(colours) {
-            if let Some(c) = c {
-                p.fill(
-                    &Shape::Polygon { points: pts },
-                    phosphor_paint(self.phosphor, c.intensity(PLATE_GAIN)),
+        for (j, look) in looks.iter().enumerate().take(n) {
+            if *look == CueLook::Steady {
+                let (u0, u1) = span(j);
+                p.glow(
+                    &Shape::Polygon {
+                        points: &g.cue_poly(u0, u1, 0.0),
+                    },
+                    body,
+                    CUE_GLOW,
                 );
             }
         }
+        for (j, look) in looks.iter().enumerate().take(n) {
+            let (u0, u1) = span(j);
+            match *look {
+                CueLook::Off => {}
+                CueLook::Steady => {
+                    p.fill(
+                        &Shape::Polygon {
+                            points: &g.cue_poly(u0, u1, 0.0),
+                        },
+                        body,
+                    );
+                    p.fill(
+                        &Shape::Polygon {
+                            points: &g.cue_poly(u0, u1, CUE_CORE_INSET),
+                        },
+                        hot.with_alpha(0.7),
+                    );
+                }
+                CueLook::Dim => {
+                    p.fill(
+                        &Shape::Polygon {
+                            points: &g.cue_poly(u0, u1, 0.0),
+                        },
+                        dim,
+                    );
+                }
+                CueLook::Tip(mix) => {
+                    let split = (u1 - tip_u).max(u0);
+                    if split > u0 {
+                        p.fill(
+                            &Shape::Polygon {
+                                points: &g.cue_poly(u0, split, 0.0),
+                            },
+                            dim,
+                        );
+                    }
+                    let tip = g.cue_poly(split, u1, 0.0);
+                    let c = dim.lerp(Color::rgb_u32(TIP), mix);
+                    if mix > 0.0 {
+                        p.glow(
+                            &Shape::Polygon { points: &tip },
+                            c,
+                            Glow {
+                                intensity: TIP_GLOW.intensity * mix,
+                                ..TIP_GLOW
+                            },
+                        );
+                    }
+                    p.fill(&Shape::Polygon { points: &tip }, c);
+                }
+            }
+        }
     }
 
-    /// Throttle and brake columns (rank 4: matte, no glow).
-    fn draw_pedals(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, all: bool) {
-        let colors = [pal.roles.go, pal.roles.warning].map(|c| (dimmed(c, RANK4_LEVEL), ghost(c)));
+    /// The pedal and slip columns (rank 4, matte).
+    fn draw_columns(&self, p: &mut Painter<'_>, g: &Geom, all: bool) {
+        let c = self.inks.bar;
+        let on = phosphor_paint(self.phosphor, dimmed(c, SIDE_LEVEL));
+        let off = phosphor_paint(self.phosphor, ghost(c));
+        let [thr, brk] = g.pedal_areas();
+        let columns = [
+            (thr, PEDAL_ROWS, self.pedals[0]),
+            (brk, PEDAL_ROWS, self.pedals[1]),
+            (g.slip_area(), SLIP_STEPS, self.slip),
+        ];
         for pass_lit in [false, true] {
-            for (col, (on, off)) in colors.into_iter().enumerate() {
-                let lit = if all { PEDAL_ROWS } else { self.pedals[col] };
-                for row in 0..PEDAL_ROWS {
-                    if (row < lit) == pass_lit {
-                        let paint = if pass_lit {
-                            phosphor_paint(self.phosphor, on)
-                        } else {
-                            off.into()
-                        };
-                        p.fill(&Shape::rect(g.pedal_cell(col, row)), paint);
+            for (area, rows, lit) in columns {
+                let lit = if all { rows } else { lit };
+                for i in 0..rows {
+                    if (i < lit) == pass_lit {
+                        let paint = if pass_lit { on } else { off };
+                        p.fill(&Shape::rect(g.column_cell(area, i, rows)), paint);
                     }
                 }
             }
         }
     }
 
-    /// The slip bar (rank 4).
-    fn draw_slip(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, all: bool) {
-        let (on, off) = (dimmed(pal.secondary, RANK4_LEVEL), ghost(pal.secondary));
-        let lit = if all { SLIP_STEPS } else { self.slip };
+    /// Power and boost slants (rank 4, matte).
+    fn draw_slants(&self, p: &mut Painter<'_>, g: &Geom, all: bool) {
+        let c = self.inks.bar;
+        let on = phosphor_paint(self.phosphor, dimmed(c, SIDE_LEVEL));
+        let off = phosphor_paint(self.phosphor, ghost(c));
         for pass_lit in [false, true] {
-            for j in 0..SLIP_STEPS {
-                if (j < lit) == pass_lit {
-                    let pts = g.slip_cell(j);
-                    let paint = if pass_lit {
-                        phosphor_paint(self.phosphor, on)
-                    } else {
-                        off.into()
-                    };
-                    p.fill(&Shape::Polygon { points: &pts }, paint);
-                }
-            }
-        }
-    }
-
-    /// Power and boost slants (rank 4).
-    fn draw_slants(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette, all: bool) {
-        let (on, off) = (dimmed(pal.secondary, RANK4_LEVEL), ghost(pal.secondary));
-        for pass_lit in [false, true] {
-            for (k, &v) in [self.power, self.boost].iter().enumerate() {
+            for (area, &v) in g.slant_areas().into_iter().zip([self.power, self.boost].iter()) {
                 let lit = if all { SLANT_STEPS } else { v };
                 for j in 0..SLANT_STEPS {
                     if (j < lit) == pass_lit {
-                        let pts = g.slant_cell(k, j);
-                        let paint = if pass_lit {
-                            phosphor_paint(self.phosphor, on)
-                        } else {
-                            off.into()
-                        };
+                        let pts = g.slant_cell(area, j);
+                        let paint = if pass_lit { on } else { off };
                         p.fill(&Shape::Polygon { points: &pts }, paint);
                     }
                 }
@@ -1567,137 +2013,217 @@ impl RetroCyber {
         }
     }
 
-    /// Rank-5 print: tach numerals on the curve (red in the red zone), the tach legend, scale
-    /// figures, the speed unit and the labels printed along the lens's lower band.
-    fn draw_print(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let ink = dimmed(pal.roles.ink_label, PRINT_LEVEL);
-        let red = dimmed(pal.roles.warning, RED_PRINT_LEVEL);
-        let numeral = TextStyle::new(self.faces.label, g.numeral_cap)
-            .paint(ink)
-            .align(Align::Center, VAlign::CapMiddle);
-        let top = self.scale.top;
-        for k in 0..=top {
-            let u = k as f32 / top as f32;
-            let style = if k >= self.scale.red_from && k > 0 {
-                numeral.paint(red)
-            } else {
-                numeral
-            };
-            let cells = if k >= 10 { 2 } else { 1 };
-            p.number(vec2(g.x_at(u), g.numeral_at(u)), k as i64, cells, &style, None);
-        }
-        // The red zone on the scale itself: a printed red line under the baseline from the first
-        // red thousand to the scale's end, and a tick at the limiter.
-        let px = p.device_px();
-        let from = self.scale.red_from as f32 / top as f32;
-        let under = |u: f32| vec2(g.x_at(u), g.base_at(u) + RED_LINE_DROP);
-        for k in 0..RED_LINE_PARTS {
-            let u0 = from + (1.0 - from) * k as f32 / RED_LINE_PARTS as f32;
-            let u1 = from + (1.0 - from) * (k + 1) as f32 / RED_LINE_PARTS as f32;
-            p.fill(&Shape::line(under(u0), under(u1), px * RED_LINE_PX), red);
-        }
-        let limit = under(self.scale.limit);
-        p.fill(
-            &Shape::line(limit, vec2(limit.x, limit.y + RED_LINE_DROP * 3.0), px * RED_TICK_PX),
-            red,
-        );
+    /// Rank-5 print on the lens: the scale arc (red over the red zone) with its ticks and
+    /// numerals, the baseline, the tach legend, the logo, the brackets and slant frames with
+    /// their figures, the rule, the labels and their pictograms.
+    fn draw_print(&self, p: &mut Painter<'_>, g: &Geom) {
+        let inks = self.inks;
+        let ink = inks.print;
+        let s = &self.scale;
+        let t = &g.tach;
 
-        let small = TextStyle::new(self.faces.label, g.figure_cap)
+        // The scale arc: yellow-green up to the red zone, printed red from it.
+        let u_red = s.u(s.red);
+        let arc: [Vec2; ARC_POINTS] = std::array::from_fn(|k| g.arc_at(k as f32 / (ARC_POINTS - 1) as f32));
+        let split = ((u_red * (ARC_POINTS - 1) as f32).floor() as usize).min(ARC_POINTS - 2);
+        let mut red_arc = [Vec2::ZERO; ARC_POINTS];
+        red_arc[0] = g.arc_at(u_red);
+        let red_len = ARC_POINTS - 1 - split;
+        red_arc[1..=red_len].copy_from_slice(&arc[split + 1..]);
+        let mut green = arc;
+        green[split + 1] = g.arc_at(u_red);
+        if split >= 1 || u_red > 0.0 {
+            p.fill(
+                &Shape::Polyline {
+                    points: &green[..split + 2],
+                    width: SCALE_STROKE,
+                    closed: false,
+                },
+                inks.scale,
+            );
+        }
+        p.fill(
+            &Shape::Polyline {
+                points: &red_arc[..=red_len],
+                width: SCALE_STROKE,
+                closed: false,
+            },
+            inks.red_zone,
+        );
+        // The baseline.
+        let base: [Vec2; ARC_POINTS] = std::array::from_fn(|k| g.base_at(k as f32 / (ARC_POINTS - 1) as f32));
+        p.fill(
+            &Shape::Polyline {
+                points: &base,
+                width: BASE_STROKE,
+                closed: false,
+            },
+            inks.scale,
+        );
+        // Ticks every half numeral step (majors at the numerals), red in the red zone.
+        let tick_rpm = 500.0 * s.every as f32;
+        let ticks = (s.span() / tick_rpm).round() as usize;
+        for k in 0..=ticks {
+            let rpm = k as f32 * tick_rpm;
+            let u = s.u(rpm);
+            let major = k % 2 == 0;
+            let q = g.arc_at(u);
+            let (up, down, w) = if major { (6.0, 12.0, 3.0) } else { (3.0, 7.0, 2.0) };
+            let c = if rpm >= s.red { inks.red_zone } else { inks.scale };
+            p.fill(&Shape::line(vec2(q.x, q.y - up), vec2(q.x, q.y + down), w), c);
+        }
+        // Numerals, white print, over the cue.
+        let numeral = TextStyle::new(self.faces.label, t.num_cap)
             .paint(ink)
-            .tracking(0.08)
-            .align(Align::Left, VAlign::CapTop);
-        let legend_y = g.centre.min.y + g.figure_cap * 1.4;
-        p.text(vec2(g.tach_x.0, legend_y), "TACH \u{d7}1000r/min", &small);
+            .align(Align::Center, VAlign::Baseline);
+        for k in (0..=s.top).step_by(s.every) {
+            let u = k as f32 / s.top as f32;
+            let cells = if k >= 10 { 2 } else { 1 };
+            p.number(g.numeral_at(u), k as i64, cells, &numeral, None);
+        }
+        let legend = TextStyle::new(self.faces.label, g.legend_cap)
+            .paint(ink)
+            .tracking(0.04)
+            .align(Align::Left, VAlign::Baseline);
+        p.text(g.legend, "TACH \u{d7}1000r/min", &legend);
 
         self.draw_logo(p, g, ink);
 
-        // The speed unit, right of the digits at their foot.
-        let sg = Seg7Geometry::new(g.speed_cap);
-        let unit = TextStyle::new(self.faces.label, g.figure_cap * 1.3)
+        // The speed unit, right of the digits at their foot, and the G readout's unit.
+        let unit = TextStyle::new(self.faces.label, g.label_cap)
             .paint(ink)
             .tracking(0.06)
             .align(Align::Left, VAlign::Baseline);
-        let speed_right = g.speed.x + sg.advance() * 1.5 + 6.0;
+        let sg = Seg7Geometry::new(g.speed_cap);
         p.text(
-            vec2(speed_right, g.speed.y + g.speed_cap * 0.5),
+            vec2(g.speed.x + sg.advance() * 1.5 + 6.0, g.speed.y + g.speed_cap * 0.5),
             self.sig.unit.label(),
             &unit,
         );
         let rg = Seg7Geometry::new(g.readout_cap);
         p.text(
-            vec2(g.readout.x + rg.advance() + 6.0, g.readout.y + g.readout_cap * 0.5),
+            vec2(
+                g.readout_tenths().x + rg.width * 0.5 + 10.0,
+                g.readout.y + g.readout_cap * 0.5,
+            ),
             "G",
             &unit,
         );
 
-        // Scale figures over the bar gauges.
-        let figure = TextStyle::new(self.faces.label, g.figure_cap)
+        // Column brackets (open to the left, with a middle tick) and the slip column's figures.
+        let figure = TextStyle::new(self.faces.label, g.figure_cap - 2.0)
             .paint(ink)
-            .align(Align::Center, VAlign::CapTop);
-        let fy = g.slip.min.y + g.figure_cap * 0.5;
-        p.text(vec2(g.slip.center().x, fy), "45\u{b0}", &figure);
-        let a = g.bar_area(g.gauges);
-        let lean = a.height() * SLANT_DEG.to_radians().tan();
-        let power_unit = self.sig.power_unit.label();
-        let figure_r = TextStyle {
-            align: Align::Right,
-            ..figure
-        };
-        let unit_l = TextStyle {
-            align: Align::Left,
-            ..figure
-        };
-        for (k, value, unit) in [
-            (0usize, self.power_scale.top as i64, power_unit),
-            (1, BOOST_MAX_PSI as i64, "psi"),
-        ] {
-            let (x0, w) = g.slant_base(k);
-            let x = x0 + lean + w * 0.5;
-            p.number(vec2(x + 2.0, fy), value, 4, &figure_r, None);
-            p.text(vec2(x + 6.0, fy), unit, &unit_l);
+            .align(Align::Left, VAlign::Baseline);
+        let [thr, brk] = g.pedal_areas();
+        for area in [thr, brk, g.slip_area()] {
+            let fx = g.column_bracket(area);
+            let (y0, y1) = (area.min.y - 4.0, area.max.y + 4.0);
+            p.fill(
+                &Shape::Polyline {
+                    points: &[vec2(fx - 8.0, y0), vec2(fx, y0), vec2(fx, y1), vec2(fx - 8.0, y1)],
+                    width: PRINT_STROKE,
+                    closed: false,
+                },
+                ink,
+            );
+            let mid = (y0 + y1) * 0.5;
+            p.fill(&Shape::line(vec2(fx, mid), vec2(fx - 6.0, mid), PRINT_STROKE), ink);
         }
-        // Boost's zero: a tick and a 0 left of the bar, at the top of the last vacuum segment.
-        let zero_steps = -BOOST_MIN_PSI / (BOOST_MAX_PSI - BOOST_MIN_PSI) * SLANT_STEPS as f32;
-        let zy = a.max.y - a.height() / SLANT_STEPS as f32 * zero_steps;
-        let zx = g.slant_base(1).0 + (a.max.y - zy) * SLANT_DEG.to_radians().tan();
-        p.fill(&Shape::line(vec2(zx - 10.0, zy), vec2(zx - 3.0, zy), px * 2.0), ink);
-        let zero = TextStyle {
-            align: Align::Right,
-            valign: VAlign::CapMiddle,
-            ..figure
-        };
-        p.text(vec2(zx - 14.0, zy), "0", &zero);
+        let slip = g.slip_area();
+        let fx = g.column_bracket(slip) + 6.0;
+        p.text(vec2(fx, slip.min.y + (g.figure_cap - 2.0) * 0.7), "45\u{b0}", &figure);
+        p.text(vec2(fx, slip.max.y), "0", &figure);
 
-        // Labels along the lens's lower band.
+        // Slant frames, the boost zero tick on the boost slant's own right edge, and the scale
+        // figures over the slants (cap 18).
+        let [power, boost] = g.slant_areas();
+        for area in [power, boost] {
+            let lean = area.height() * SLANT_LEAN;
+            let sw = area.width() - lean;
+            for x in [area.min.x, area.min.x + sw] {
+                p.fill(
+                    &Shape::line(
+                        vec2(x, area.max.y + 4.0),
+                        vec2(x + lean, area.min.y - 4.0),
+                        PRINT_STROKE,
+                    ),
+                    ink,
+                );
+            }
+        }
+        let zero = -BOOST_MIN_PSI / (BOOST_MAX_PSI - BOOST_MIN_PSI);
+        let zy = boost.max.y - zero * boost.height();
+        let zx = g.slant_x(boost, zy) + boost.width() - boost.height() * SLANT_LEAN;
+        p.fill(&Shape::line(vec2(zx - 2.0, zy), vec2(zx + 8.0, zy), PRINT_STROKE), ink);
+        let fig = TextStyle::new(self.faces.label, g.figure_cap)
+            .paint(ink)
+            .align(Align::Left, VAlign::CapMiddle);
+        p.text(vec2(zx + 11.0, zy), "0", &fig);
+        let fig_r = TextStyle {
+            align: Align::Right,
+            valign: VAlign::Baseline,
+            ..fig
+        };
+        let fy = g.gauges.min.y + g.figure_cap * 0.8;
+        let units = p.text(
+            vec2(g.gauges.center().x - 10.0, fy),
+            self.sig.power_unit.label(),
+            &fig_r,
+        );
+        p.number(
+            vec2(units.min.x - 5.0, fy),
+            self.power_scale.top as i64,
+            4,
+            &fig_r,
+            None,
+        );
+        let psi = p.text(vec2(g.gauges.max.x - 4.0, fy), "psi", &fig_r);
+        p.number(vec2(psi.min.x - 5.0, fy), BOOST_MAX_PSI as i64, 2, &fig_r, None);
+
+        // The A70's printed rule under the windows, with its step up at the slip window.
+        let step = g.slip.min.x - 16.0;
+        let (ry, rise) = (g.rule_y, g.rule_step());
+        let (lx0, lx1) = (g.lens.min.x + 24.0, g.lens.max.x - 24.0);
+        p.fill(
+            &Shape::Polyline {
+                points: &[
+                    vec2(lx0, ry),
+                    vec2(step - 14.0, ry),
+                    vec2(step, ry - rise),
+                    vec2(lx1, ry - rise),
+                ],
+                width: 2.0,
+                closed: false,
+            },
+            ink,
+        );
+
+        // Labels under the rule; pictograms in the pedal window's top and beside the right-hand
+        // labels.
         let label = TextStyle::new(self.faces.label, g.label_cap)
             .paint(ink)
-            .tracking(0.08)
-            .align(Align::Center, VAlign::CapTop);
-        let y = g.label_y;
-        let tight = TextStyle::new(self.faces.label, g.label_cap - 2.0)
-            .paint(ink)
-            .tracking(0.04)
-            .align(Align::Center, VAlign::CapTop);
-        for col in 0..2 {
-            let x = g.pedal_cell(col, 0).center().x;
-            p.text(vec2(x, y), ["THR", "BRK"][col], &tight);
+            .tracking(0.06)
+            .align(Align::Left, VAlign::Baseline);
+        let ly = g.label_y;
+        p.text(vec2(thr.min.x + 4.0, ly), "THR", &label);
+        p.text(vec2(brk.min.x + 4.0, ly), "BRK", &label);
+        for (area, icon) in [(thr, Icon::Throttle), (brk, Icon::Brake)] {
+            draw_icon(p, icon, vec2(area.min.x + 8.0, g.pedal.min.y), g.icon, ink);
         }
-        p.text(vec2(g.readout.x, y), "G-LOAD", &label);
-        p.text(vec2(g.speed.x, y), "SPEED", &label);
-        p.text(vec2(g.gear.x, y), "GEAR", &label);
-        p.text(vec2(g.slip.center().x, y), "SLIP", &label);
-        // The gauge window's two names sit at its ends, under their bars' feet, so they never
-        // run into each other.
-        let left = TextStyle {
-            align: Align::Left,
-            ..label
-        };
-        let right = TextStyle {
-            align: Align::Right,
-            ..label
-        };
-        p.text(vec2(g.gauges.min.x + 6.0, y), "POWER", &left);
-        p.text(vec2(g.gauges.max.x - 4.0, y), "BOOST", &right);
+        p.text(vec2(g.readout.x - g.readout_cap * 0.3, ly), "G-LOAD", &label);
+        p.text(vec2(g.speed.x - g.speed_cap * 0.6, ly), "SPEED", &label);
+        p.text(vec2(g.gear.x - g.gear_cap * 0.27, ly), "GEAR", &label);
+        let ic = g.label_cap * 1.25;
+        let half = g.gauges.width() * 0.5;
+        for (x, text, icon) in [
+            (g.slip.min.x + 26.0, "SLIP", Icon::Slip),
+            (g.gauges.min.x + 36.0, "POWER", Icon::Power),
+            (g.gauges.min.x + half + 44.0, "BOOST", Icon::Boost),
+        ] {
+            let y = ly - rise;
+            p.text(vec2(x, y), text, &label);
+            draw_icon(p, icon, vec2(x - ic - 6.0, y - ic * 0.85), ic, ink);
+        }
     }
 
     /// The logo zone, printed like the labels: the host's logo image, else the maker's wordmark
@@ -1728,18 +2254,19 @@ impl RetroCyber {
     }
 
     /// The boot self-test: every segment lit.
-    fn draw_test(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        self.draw_tach(p, g, pal, true);
-        self.draw_bracket(p, g, pal, true);
-        self.draw_pedals(p, g, pal, true);
-        self.draw_slip(p, g, pal, true);
-        self.draw_slants(p, g, pal, true);
-        self.test_readout
-            .draw(p, g.readout, &Seg7Geometry::new(g.readout_cap), pal, Emission::Matte);
+    fn draw_test(&self, p: &mut Painter<'_>, g: &Geom) {
+        self.draw_tach(p, g, true);
+        self.draw_cue(p, g, true);
+        self.draw_columns(p, g, true);
+        self.draw_slants(p, g, true);
+        let tp = &self.tube_pal;
+        let rg = Seg7Geometry::new(g.readout_cap);
+        self.test_g.draw(p, g.readout, &rg, tp, Emission::Matte);
+        self.test_g.draw(p, g.readout_tenths(), &rg, tp, Emission::Matte);
         self.test_gear
-            .draw(p, g.gear, &Seg7Geometry::new(g.gear_cap), pal, Emission::Matte);
+            .draw(p, g.gear, &Seg7Geometry::new(g.gear_cap), tp, Emission::Matte);
         self.test_speed
-            .draw(p, g.speed, &Seg7Geometry::new(g.speed_cap), pal, Emission::Matte);
+            .draw(p, g.speed, &Seg7Geometry::new(g.speed_cap), tp, Emission::Matte);
     }
 
     /// The control-grid mesh over `zone` (multiply, so it only modulates lit phosphor), tiled
@@ -1808,133 +2335,230 @@ mod tests {
                 let home = if i == 1 { hump } else { strip };
                 assert!(inside(home.inset(8.0), *a), "{a:?} inside the lens");
                 for b in &w[i + 1..] {
-                    assert!(!overlaps(a.expand(8.0), *b), "windows {a:?} and {b:?} stay apart");
+                    assert!(
+                        !overlaps(a.expand(6.0), *b),
+                        "windows {a:?} and {b:?} keep 12 px of black"
+                    );
                 }
             }
             // The A70 order, left to right.
             assert!(g.pedal.max.x < g.centre.min.x && g.centre.max.x < g.slip.min.x);
             assert!(g.slip.max.x < g.gauges.min.x);
-            // Labels sit on the lens's lower band, under every window.
+            // The rule sits under every window, the labels under the rule and inside the lens.
             for a in w {
-                assert!(a.max.y < g.label_y && g.label_y + g.label_cap < g.lens.max.y);
+                assert!(a.max.y < g.rule_y);
             }
+            assert!(g.rule_y < g.label_y - g.label_cap && g.label_y < g.lens.max.y - 8.0);
+            // The logo zone sits on the raised part, over the legend.
+            assert!(inside(hump.inset(4.0), g.logo), "logo {:?}", g.logo);
+            assert!(g.logo.min.y > g.lens.min.y + 2.0);
         }
     }
 
     #[test]
-    fn tach_rises_to_the_right_and_stays_in_the_centre_window() {
+    fn the_band_is_bowed_one_height_and_stays_in_the_centre_window() {
         for g in [&COCKPIT, &HOOD] {
-            let n = MAX_THOUSANDS * BARS_PER_K;
+            let n = MAX_BARS;
             let first = g.bar(0, n);
+            let mid = g.bar(n / 2, n);
             let last = g.bar(n - 1, n);
-            let h = |b: [Vec2; 4]| b[0].y - b[3].y;
-            assert!(h(last) >= 3.0 * h(first), "bars grow to the right");
-            assert!(last[0].y < first[0].y, "the baseline rises");
-            // The bracket clears the window's top, and the strobing strip is at most 42 px.
-            for u in [0.0f32, 0.5, 1.0] {
-                assert!(
-                    g.pod_base_at(u) - g.pod_h - 5.0 > g.centre.min.y + 2.0,
-                    "bracket and rail at {u}"
-                );
+            // One height everywhere; the middle hangs higher than both ends (bowed).
+            for b in [first, mid, last] {
+                assert!((b.height() - g.tach.band).abs() < 1e-3);
             }
-            assert!(g.pod_h <= 42.0);
-            // The numerals sit above the bar tops and below the bracket.
-            for u in [0.0f32, 0.5, 1.0] {
-                assert!(g.numeral_at(u) + g.numeral_cap * 0.5 < g.top_at(u));
-                assert!(g.numeral_at(u) - g.numeral_cap * 0.5 > g.pod_base_at(u));
+            assert!(mid.min.y < first.min.y && mid.min.y < last.min.y);
+            // The band, its cue and its numerals stay in the centre window.
+            for u in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+                let top = g.numeral_at(u).y - g.tach.num_cap;
+                assert!(top > g.centre.min.y + 2.0, "numerals at {u}");
+                assert!(g.base_at(u).y < g.centre.max.y, "baseline at {u}");
+                // The numerals clear the cue's top edge.
+                assert!(g.numeral_at(u).y < g.arc_y(u) - g.tach.cue.0);
             }
+            assert!(g.tach.x.0 > g.centre.min.x && g.tach.x.1 < g.centre.max.x);
+            // The cue's height leaves the strobing tip inside the 42 px rule.
+            assert!(g.tach.cue.0 + g.tach.cue.1 <= 24.0);
         }
     }
 
     #[test]
-    fn gear_speed_and_readout_clear_the_tach_and_each_other() {
+    fn gear_speed_and_readout_clear_the_band_and_each_other() {
         for g in [&COCKPIT, &HOOD] {
             let gb = Seg7Geometry::new(g.gear_cap).bounds(g.gear);
+            let wg = Seg7Geometry::new(g.gear_cap * WIDE_GEAR);
+            let wb = Rect::from_center_size(
+                g.gear,
+                vec2(wg.advance() + wg.width + wg.height * wg.slant.tan(), wg.height),
+            );
             let sg = Seg7Geometry::new(g.speed_cap);
-            let sb = Rect::from_center_size(g.speed, vec2(sg.advance() * 3.0, g.speed_cap));
+            let sb = Rect::from_center_size(
+                g.speed,
+                vec2(sg.advance() * 2.0 + sg.width + sg.height * sg.slant.tan(), g.speed_cap),
+            );
             let rg = Seg7Geometry::new(g.readout_cap);
-            let rb = Rect::from_center_size(g.readout, vec2(rg.advance() * 2.0, g.readout_cap));
-            for b in [gb, sb, rb] {
-                assert!(inside(g.centre.inset(4.0), b), "{b:?} in the centre window");
-                // Clear of the tach baseline above it.
-                let u0 = ((b.min.x - g.tach_x.0) / (g.tach_x.1 - g.tach_x.0)).clamp(0.0, 1.0);
-                let u1 = ((b.max.x - g.tach_x.0) / (g.tach_x.1 - g.tach_x.0)).clamp(0.0, 1.0);
+            let rb = Rect::from_points(rg.bounds(g.readout).min, rg.bounds(g.readout_tenths()).max);
+            for b in [gb, wb, sb, rb] {
+                assert!(inside(g.centre.inset(2.0), b), "{b:?} in the centre window");
+                // Clear of the baseline above it.
+                let (u0, u1) = (g.u_at(b.min.x), g.u_at(b.max.x));
                 assert!(
-                    b.min.y > g.base_at(u0).max(g.base_at(u1)) + 20.0,
-                    "{b:?} under the bars"
+                    b.min.y > g.base_at(u0).y.max(g.base_at(u1).y) + 10.0,
+                    "{b:?} under the band"
                 );
             }
             assert!(
-                !overlaps(gb, sb.expand(60.0)),
+                !overlaps(gb, sb.expand(40.0)),
                 "gear and speed apart (unit label between)"
             );
-            assert!(!overlaps(rb.expand(30.0), sb));
+            assert!(!overlaps(wb, sb.expand(20.0)), "a two-cell gear clears the speed");
+            assert!(!overlaps(rb.expand(20.0), sb));
             // Rank: the gear is the largest figure, then the speed.
-            assert!(g.gear_cap > g.speed_cap && g.speed_cap > 2.5 * g.numeral_cap);
-            assert!(g.gear_cap >= 150.0, "tokens: hero gear cap");
-        }
-    }
-
-    #[test]
-    fn the_logo_zone_clears_the_legend_and_the_numerals() {
-        for g in [&COCKPIT, &HOOD] {
-            assert!(inside(g.centre.inset(4.0), g.logo));
-            let legend_bottom = g.centre.min.y + g.figure_cap * 2.4;
-            assert!(g.logo.min.y > legend_bottom + 4.0, "under the legend");
-            let u = (g.logo.max.x - g.tach_x.0) / (g.tach_x.1 - g.tach_x.0);
-            assert!(
-                g.logo.max.y + 12.0 < g.numeral_at(u) - g.numeral_cap * 0.5,
-                "over the numerals"
-            );
+            assert!(g.gear_cap > g.speed_cap && g.speed_cap > 2.5 * g.tach.num_cap);
+            assert!(g.gear_cap >= 118.0, "hero gear cap");
         }
     }
 
     #[test]
     fn gauges_stay_in_their_windows() {
         for g in [&COCKPIT, &HOOD] {
-            for col in 0..2 {
-                for row in 0..PEDAL_ROWS {
-                    assert!(inside(g.pedal.inset(2.0), g.pedal_cell(col, row)));
+            for area in g.pedal_areas() {
+                assert!(inside(g.pedal, area));
+                for i in 0..PEDAL_ROWS {
+                    assert!(inside(g.pedal.inset(2.0), g.column_cell(area, i, PEDAL_ROWS)));
                 }
+                assert!(g.column_bracket(area) < g.pedal.max.x + 2.0, "bracket {area:?}");
             }
-            for j in 0..SLIP_STEPS {
-                for pt in g.slip_cell(j) {
-                    assert!(g.slip.inset(2.0).contains(pt));
-                }
+            for i in 0..SLIP_STEPS {
+                assert!(inside(g.slip.inset(2.0), g.column_cell(g.slip_area(), i, SLIP_STEPS)));
             }
-            for k in 0..2 {
+            for area in g.slant_areas() {
                 for j in 0..SLANT_STEPS {
-                    for pt in g.slant_cell(k, j) {
-                        assert!(g.gauges.inset(2.0).contains(pt), "slant {k} cell {j} {pt:?}");
+                    for pt in g.slant_cell(area, j) {
+                        assert!(g.gauges.inset(2.0).contains(pt), "slant cell {j} {pt:?}");
                     }
                 }
             }
+            // Segments are thick enough to read, and their gaps are black.
+            let cell = g.column_cell(g.pedal_areas()[0], 0, PEDAL_ROWS);
+            assert!(cell.height() >= 8.0 && cell.width() >= 20.0, "{cell:?}");
         }
     }
 
     #[test]
     fn scale_for_common_limiters() {
-        let s = Scale::new(7000.0, 6790.0, 0.75);
-        assert_eq!((s.top, s.red_from), (8, 7));
+        let s = Scale::new(7000.0, 6790.0);
+        assert_eq!(s.top, 8);
+        assert_eq!(s.step, 250.0, "one bar per 250 rpm");
         assert_eq!(s.bars(), 32);
+        assert_eq!(s.red, 6750.0, "red from the bar step under the shift point");
+        assert_eq!(s.cues(), 1);
         assert_eq!(s.lit(0.0), (0, 0.0));
         assert_eq!(s.lit(3000.0), (12, 0.0));
         assert_eq!(s.lit(3125.0), (12, 0.5));
         assert_eq!(s.lit(1e9), (32, 0.0));
         assert_eq!(s.lit(f32::NAN), (0, 0.0));
-        assert!(s.bracket.0 < s.bracket.1 && s.bracket.1 <= 1.0);
-        let hi = Scale::new(9000.0, 8730.0, 0.75);
-        assert_eq!((hi.top, hi.red_from), (10, 9));
-        let silly = Scale::new(f32::NAN, f32::NAN, f32::NAN);
-        assert!(silly.top >= MIN_THOUSANDS && silly.top <= MAX_THOUSANDS);
-        assert_eq!(Scale::new(1e9, 1e9, 0.75).top, MAX_THOUSANDS);
+        assert_eq!(s.idle_bars(850.0), 3);
+        let hi = Scale::new(9000.0, 7500.0);
+        assert_eq!((hi.top, hi.red, hi.cues()), (10, 7500.0, 6));
+        assert_eq!(hi.cue(5), (8750.0, 9000.0));
+        // A shift point on the limiter still leaves one segment to strobe.
+        let tight = Scale::new(8000.0, 8000.0);
+        assert_eq!((tight.red, tight.cues()), (7750.0, 1));
+        // Bad input falls back; a long red zone is capped.
+        let silly = Scale::new(f32::NAN, f32::NAN);
+        assert!(silly.top >= MIN_THOUSANDS && silly.top <= MAX_THOUSANDS && silly.cues() >= 1);
+        assert!(Scale::new(9000.0, 2000.0).cues() <= MAX_CUE);
+        // Past 12,000 rpm the scale goes on in 500 rpm bars and 2,000 rpm numerals (F33).
+        let scream = Scale::new(17_500.0, 16_800.0);
+        assert_eq!((scream.top, scream.step, scream.every), (18, 500.0, 2));
+        assert!(scream.bars() <= MAX_BARS);
+        assert_eq!(Scale::new(1e9, 1e9).top, MAX_THOUSANDS);
+        for top in MIN_THOUSANDS..=MAX_THOUSANDS {
+            assert!(Scale::new(top as f32 * 1000.0 - 300.0, 0.0).bars() <= MAX_BARS);
+        }
+    }
+
+    #[test]
+    fn the_strobing_tip_stays_under_42_px() {
+        for g in [&COCKPIT, &HOOD] {
+            for limiter in [4000.0f32, 7000.0, 9000.0, 12_000.0, 17_500.0] {
+                let s = Scale::new(limiter, limiter * 0.95);
+                let (a, b) = s.cue(s.cues() - 1);
+                let (u0, u1) = (s.u(a), s.u(b));
+                let tip_u = TIP_MAX / (g.tach.x.1 - g.tach.x.0);
+                let tip = g.cue_poly((u1 - tip_u).max(u0), u1, 0.0);
+                let (lo, hi) = tip
+                    .iter()
+                    .fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), q| {
+                        (lo.min(*q), hi.max(*q))
+                    });
+                let side = (hi.x - lo.x).max(hi.y - lo.y);
+                assert!(side + 2.0 * TIP_GLOW.sigma <= 42.0, "tip {side} px at {limiter}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_cue_builds_from_the_shift_point_and_only_the_tip_strobes() {
+        let base = Signals {
+            shift_rpm: 7500.0,
+            ..Signals::default()
+        };
+        let scale = Scale::new(9000.0, 7500.0);
+        let looks = |rpm: f32, on_limiter: bool, no_cue: bool, tip: f32| {
+            let c = Cue {
+                scale,
+                sig: Signals {
+                    no_shift_cue: no_cue,
+                    ..base
+                },
+                rpm,
+                on_limiter,
+                tip,
+            };
+            (0..scale.cues()).map(|j| c.look(j)).collect::<Vec<_>>()
+        };
+        // Under the shift point: dark.
+        assert!(looks(7400.0, false, false, 1.0).iter().all(|l| *l == CueLook::Off));
+        // At the shift point the first segment lights; past it they follow the rpm.
+        let at = looks(7500.0, false, false, 1.0);
+        assert_eq!(at[0], CueLook::Steady);
+        assert!(at[1..].iter().all(|l| *l == CueLook::Off));
+        let up = looks(8300.0, false, false, 1.0);
+        assert_eq!(up.iter().filter(|l| **l == CueLook::Steady).count(), 4);
+        // No shift cue (top gear, RL17): no build-up, but the limiter still shows.
+        assert!(looks(8300.0, false, true, 1.0).iter().all(|l| *l == CueLook::Off));
+        let lim = looks(8950.0, true, true, 0.0);
+        assert_eq!(lim[lim.len() - 1], CueLook::Tip(0.0));
+        assert_eq!(lim[lim.len() - 2], CueLook::Dim);
+        assert!(lim[..lim.len() - 2].iter().all(|l| *l == CueLook::Steady));
+    }
+
+    /// The cue's rules, apart from the cluster (which needs a GPU to build).
+    struct Cue {
+        scale: Scale,
+        sig: Signals,
+        rpm: f32,
+        on_limiter: bool,
+        tip: f32,
+    }
+
+    impl Cue {
+        fn look(&self, j: usize) -> CueLook {
+            cue_look(&self.scale, &self.sig, self.rpm, self.on_limiter, self.tip, j, false)
+        }
     }
 
     #[test]
     fn the_mesh_zones_cover_every_segment_once() {
         for g in [&COCKPIT, &HOOD] {
-            for (max_rpm, shift) in [(7000.0, 6790.0), (8700.0, 8439.0), (12000.0, 11640.0)] {
-                let scale = Scale::new(max_rpm, shift, 0.75);
+            for (limiter, shift) in [
+                (7000.0, 6790.0),
+                (8700.0, 8439.0),
+                (12000.0, 11640.0),
+                (17_500.0, 16_800.0),
+            ] {
+                let scale = Scale::new(limiter, shift);
                 let zones = g.mesh_zones(&scale);
                 for (k, a) in zones.iter().enumerate() {
                     assert!(!a.is_empty(), "zone {k} is empty");
@@ -1946,33 +2570,33 @@ mod tests {
                 let covered = |q: Vec2| zones.iter().any(|z| z.contains(q));
                 let n = scale.bars();
                 for i in 0..n {
-                    for q in g.bar(i, n) {
-                        assert!(covered(q), "bar {i} corner {q:?}");
+                    let b = g.bar(i, n);
+                    assert!(covered(b.min) && covered(b.max), "bar {i}");
+                }
+                for j in 0..scale.cues() {
+                    let (a, b) = scale.cue(j);
+                    for q in g.cue_poly(scale.u(a), scale.u(b), 0.0) {
+                        assert!(covered(q), "cue {j} corner {q:?}");
                     }
                 }
-                for i in 0..PODS {
-                    for q in g.pod(i, scale.bracket.0, scale.bracket.1) {
-                        assert!(covered(q), "pod {i} corner {q:?}");
+                for area in g.pedal_areas() {
+                    for i in 0..PEDAL_ROWS {
+                        let r = g.column_cell(area, i, PEDAL_ROWS);
+                        assert!(covered(r.min) && covered(r.max), "pedal cell {i}");
                     }
                 }
-                for col in 0..2 {
-                    for row in 0..PEDAL_ROWS {
-                        let r = g.pedal_cell(col, row);
-                        assert!(covered(r.min) && covered(r.max), "pedal cell {col} {row}");
+                for i in 0..SLIP_STEPS {
+                    let r = g.column_cell(g.slip_area(), i, SLIP_STEPS);
+                    assert!(covered(r.min) && covered(r.max), "slip cell {i}");
+                }
+                for area in g.slant_areas() {
+                    for q in (0..SLANT_STEPS).flat_map(|j| g.slant_cell(area, j)) {
+                        assert!(covered(q), "slant corner {q:?}");
                     }
                 }
-                for q in (0..SLIP_STEPS).flat_map(|j| g.slip_cell(j)) {
-                    assert!(covered(q), "slip corner {q:?}");
-                }
-                for q in (0..2).flat_map(|k| (0..SLANT_STEPS).flat_map(move |j| g.slant_cell(k, j))) {
-                    assert!(covered(q), "slant corner {q:?}");
-                }
-                for (at, cap, cells) in [(g.speed, g.speed_cap, 3.0), (g.gear, g.gear_cap, 1.0)] {
-                    let sg = Seg7Geometry::new(cap);
-                    let hw = sg.advance() * cells * 0.5 + cap * 0.5 * sg.slant.tan();
-                    for q in [vec2(at.x - hw, at.y - cap * 0.5), vec2(at.x + hw, at.y + cap * 0.5)] {
-                        assert!(covered(q), "digit corner {q:?}");
-                    }
+                for (at, cap) in [(g.speed, g.speed_cap), (g.gear, g.gear_cap)] {
+                    let b = Seg7Geometry::new(cap).bounds(at);
+                    assert!(covered(b.min) && covered(b.max), "digit {b:?}");
                 }
                 // The point: much less than the four windows.
                 let area = |r: &Rect| r.width() * r.height();
@@ -1996,8 +2620,7 @@ mod tests {
                 }
             }
             // Every pixel of the ring is covered, from RING_INSIDE inside the lens outline to the
-            // image margin outside the surround (the Blender ring's contours, and the grown
-            // body of the fallback), with one more pixel each side for snapping to the device.
+            // image margin outside the surround, with one more pixel each side for snapping.
             let lens = g.lens_pieces(0.0);
             let body = g.lens_pieces(g.surround);
             let reach = g.surround + SURROUND_MARGIN + SNAP_SLACK;
@@ -2020,7 +2643,7 @@ mod tests {
             // And the cover is a small share of the panel.
             let area: f32 = cover.iter().map(|c| c.width() * c.height()).sum();
             let panel = image.width() * image.height();
-            assert!(ring > 0 && area < 0.2 * panel, "cover {area} of {panel} px2");
+            assert!(ring > 0 && area < 0.25 * panel, "cover {area} of {panel} px2");
         }
     }
 
@@ -2139,7 +2762,7 @@ mod tests {
     #[test]
     fn the_halo_reach_matches_the_tokens() {
         // The mesh zones leave room for three sigma of the widest digit halo: the phosphor and
-        // soft lobes (speed, G and gear) must never be wider than HALO_SIGMA.
+        // soft lobes (speed and gear) must never be wider than HALO_SIGMA.
         let t = Tokens::default();
         let widest = |l: &[fh6_kit::tokens::GlowLobe]| l.iter().map(|l| l.sigma).fold(0.0, f32::max);
         assert_eq!(widest(t.glow.phosphor.lobes()), HALO_SIGMA);
@@ -2155,8 +2778,41 @@ mod tests {
     }
 
     #[test]
-    fn print_stays_under_the_static_cap() {
-        // V11: static parts at most 20% relative luminance (white ink at PRINT_LEVEL).
-        assert!(srgb_to_linear(PRINT_LEVEL) <= 0.2);
+    fn print_and_scale_are_legible_and_under_the_static_cap() {
+        // F2: print at 4.5:1 on black or better (0.175), static parts at most 0.20.
+        let pal = Palette::family(&Tokens::default(), "sciFi");
+        for (tube, _) in Tube::ALL {
+            let inks = Inks::new(tube, &pal);
+            for (name, c) in [
+                ("print", inks.print),
+                ("scale", inks.scale),
+                ("red zone", inks.red_zone),
+            ] {
+                assert!(c.luminance() <= 0.2, "{name} {}", c.luminance());
+            }
+            assert!(inks.print.luminance() >= 0.175, "print {}", inks.print.luminance());
+            assert!(inks.scale.luminance() >= 0.17, "scale {}", inks.scale.luminance());
+        }
+    }
+
+    #[test]
+    fn every_tube_keeps_the_gear_at_7_to_1_and_parses() {
+        for (tube, key) in Tube::ALL {
+            let [bar, digits, gear] = tube.colours().map(Color::rgb_u32);
+            assert!(gear.contrast_on_black() >= 7.0, "{key} gear");
+            assert!(digits.contrast_on_black() >= 7.0, "{key} digits");
+            assert!(bar.contrast_on_black() >= 3.0, "{key} bars");
+            let mut cfg = AppConfig::default();
+            cfg.extra.insert(
+                PHOSPHOR_KEY.to_owned(),
+                serde_json::Value::String(format!(" {} ", key.to_uppercase())),
+            );
+            assert_eq!(Tube::from_config(&cfg), tube);
+        }
+        let mut cfg = AppConfig::default();
+        assert_eq!(Tube::from_config(&cfg), Tube::A70);
+        cfg.extra
+            .insert(PHOSPHOR_KEY.to_owned(), serde_json::Value::String("plasma".to_owned()));
+        assert_eq!(Tube::from_config(&cfg), Tube::A70);
     }
 }
