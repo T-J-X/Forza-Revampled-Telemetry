@@ -345,11 +345,18 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         blender::run(&ctx.paths, &format!("hakosuka_s20_{stem}"), PART, &params)?;
         for (n, _) in lights {
             let file = format!("{stem}_{n}.png");
-            let im = img::load(&out.join(&file))?.to_channels(4);
+            let mut im = img::load(&out.join(&file))?.to_channels(4);
+            // Static hardware keeps its baked highlights under the soft cap; the lit lamp is
+            // live and the faces are tinted down at run time.
+            let capped = !matches!(stem, "jewel_on" | "face_big" | "face_small");
+            if capped {
+                soft_cap(&mut im);
+            }
             let rel = format!("{DIR}/{file}");
             let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
             rows.push(format!(
-                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:hakosuka_s20::PART kind={kind} size={w}x{h} {extra} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; {grain_note} | MIT (asset-forge); grains CreativeML Open RAIL++-M output (SDXL) | {note}; the two lights blend by lateral G |",
+                "| `{file}` | colour | {iw}x{ih} | {kb} KB | blender:hakosuka_s20::PART kind={kind} size={w}x{h} {extra} margin={MARGIN} scale={SCALE} samples={SAMPLES} seed={BLENDER_SEED}; {grain_note}{cap} | MIT (asset-forge); grains CreativeML Open RAIL++-M output (SDXL) | {note}; the two lights blend by lateral G |",
+                cap = if capped { "; static highlights soft-capped (knee 0.22, ceiling 0.34)" } else { "" },
                 kind = part.kind,
                 w = part.w,
                 h = part.h,
@@ -433,4 +440,30 @@ fn modulation(raw: &Img, n: usize) -> Img {
         let v = hp[y * n + x];
         [v, v, v, 0.0]
     })
+}
+
+/// Where the soft highlight cap starts to bend (relative luminance, linear).
+const CAP_KNEE: f32 = 0.22;
+/// The ceiling the cap approaches and never reaches (Lead · Design's static-highlight rule:
+/// baked highlights of static parts stay under 0.35).
+const CAP_TOP: f32 = 0.34;
+
+/// Rolls the baked highlights of a static part off under [`CAP_TOP`]: each pixel's linear
+/// luminance above [`CAP_KNEE`] follows an exponential knee (no plateau, hue kept).
+fn soft_cap(im: &mut Img) {
+    let span = CAP_TOP - CAP_KNEE;
+    for y in 0..im.h {
+        for x in 0..im.w {
+            let lin = [0, 1, 2].map(|ch| img::srgb_decode(im.get(x, y, ch)));
+            let l = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+            if l <= CAP_KNEE {
+                continue;
+            }
+            let shown = CAP_KNEE + span * (1.0 - (-(l - CAP_KNEE) / span).exp());
+            let k = shown / l;
+            for (ch, v) in lin.iter().enumerate() {
+                im.set(x, y, ch, img::srgb_encode(v * k));
+            }
+        }
+    }
 }
