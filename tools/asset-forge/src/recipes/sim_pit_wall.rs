@@ -3,11 +3,16 @@
 //! screen, built from the reviewed board (`D:\FH6\dashes\sim_pit_wall\boards\`, round 4, Lead ·
 //! Design R0 PASS on 2026-12-16; generator `src\r4\simpitwall_board_r4.mjs.txt`).
 //!
-//! Order (ComfyUI first, Blender last; AGENTS.md rule 14):
-//! - **Etched anti-glare macro (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of
-//!   acid-etched anti-glare cover glass, made neutral (luminance only, a fixed mean and spread)
-//!   before Blender reads it. It varies the panes' roughness and gives them a faint bump, so the
-//!   plot glass reads as etched anti-glare and not as a flat CG fill (Asset check A11).
+//! Order (texture first, Blender last; AGENTS.md rule 14):
+//! - **Anti-glare grain (computed):** the dash's pre-build kit item `antiglare_matte_grain`
+//!   (`prebuild::surf::Surf::Antiglare`, seed 160001: Worley soft bumps over a low swell), its
+//!   height made neutral (a fixed mean and spread) before Blender reads it. It varies the panes'
+//!   roughness and gives them a faint bump, so the plot glass reads as etched anti-glare and not
+//!   as a flat CG fill (Asset check A11). It replaces an SDXL macro: two ComfyUI seeds (650401,
+//!   650402, 2026-12-16) both came back with the seam repaint's 2x2 cross, a dot grid or crack
+//!   streaks, which showed at 8x over the panes as a straight line every repeat, the failure
+//!   `prebuild/surf.rs` was written for (batch 2 review, 2026-11-28). The computed grain tiles
+//!   exactly and has no AI artefact.
 //! - **Plate (Blender, Cycles):** every static part in one plate registered to the cockpit
 //!   envelope (local px round the anchor (1920, 1835)): the two plot panes of etched black glass
 //!   (the rev trace's power plot and the g-g square), each in a 2 px anodised frame edge that
@@ -22,8 +27,8 @@
 //!   (−110°), straight alpha, frame x −720..720, y −320..240.
 //!
 //! `cargo run --release -p asset-forge -- --masters sim_pit_wall build --set sim_pit_wall`
-//! (hold the local lane's GPU lock). The SDXL texture is cached by its fingerprint and the Blender
-//! scene by its own, so a rebuild with nothing changed uses no GPU. The build measures every
+//! (hold the local lane's GPU lock). The neutral grain is cached by its fingerprint and the
+//! Blender scene by its own, so a rebuild with nothing changed uses no GPU. The build measures every
 //! runtime plate before it writes it: a pane brighter than OLED black or a frame edge over the
 //! static cap never reaches the files git keeps.
 //!
@@ -39,10 +44,10 @@ use crate::hero::geom::Outline;
 use crate::hero::mat::{self, Mat};
 use crate::hero::part::Part;
 use crate::hero::rig::{Light, Rig, SWING};
-use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, Img};
 use crate::paths::Paths;
+use crate::prebuild::surf::{self, Surf};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -87,20 +92,21 @@ const _: () = {
 const EDGE_TINT: [f32; 3] = [0.055, 0.058, 0.066];
 
 /// The etched glass: near-black absorbing body, its roughness (anti-glare etch), what one
-/// standard deviation of the neutral macro does to the roughness, its IOR, and the faint bump
+/// standard deviation of the neutral grain does to the roughness, its IOR, and the faint bump
 /// (strength, distance in px).
 const GLASS_COLOR: [f32; 3] = [0.0004, 0.0004, 0.0005];
-const GLASS_ROUGH: f32 = 0.34;
-const GLASS_ROUGH_SD: f32 = 0.05;
+const GLASS_ROUGH: f32 = 0.10;
+const GLASS_ROUGH_SD: f32 = 0.015;
 const GLASS_IOR: f32 = 1.52;
-const GLASS_BUMP: (f32, f32) = (0.06, 0.5);
-/// One repeat of the macro on the glass (local px): the etch's pits come out a fraction of a
-/// pixel to about two px across, as a real anti-glare etch seen at arm's length.
-const GLASS_TILE: f32 = 512.0;
+const GLASS_BUMP: (f32, f32) = (0.02, 0.5);
+/// One repeat of the grain on the glass (local px): its 22 px Worley cells (of 4096) come out
+/// about two px across, as a real anti-glare etch seen at arm's length, and its low swell
+/// about 24 px.
+const GLASS_TILE: f32 = 384.0;
 
 /// The rig's power over the plate: the static plate stays dark (the dash draws the lit parts on
 /// top of it).
-const PLATE_LIGHT: f32 = 0.6;
+const PLATE_LIGHT: f32 = 0.25;
 /// The "wall" softbox that stands in for the hero rig's overhead sky, beside the frame and clear
 /// of the panes at every swing azimuth (as `bosch_ddu`): elevation, distance and size as shares
 /// of the frame's span, and power before [`PLATE_LIGHT`].
@@ -119,28 +125,19 @@ const LIMIT_EDGE_MAX: f32 = 0.35;
 /// anti-aliasing.
 const PANE_INSET: usize = 3;
 
-/// The ComfyUI macro. The prompt names only the surface finish.
-const ETCH: Recipe = Recipe {
-    name: "sim_pit_wall_antiglare_etch",
-    prompt: "extreme macro photograph of acid etched anti-glare cover glass, fine uniform matte \
-             frosted micro texture of tiny shallow etch pits, a completely flat glass surface filling \
-             the whole frame, top-down, even soft diffuse light, seamless tileable texture, \
-             physically based material scan, neutral grey",
-    negative: "scratches, cracks, chips, bubbles, dust, fingerprints, smudges, reflections, specular \
-               highlights, edges, corners, colour tint, rainbow, refraction pattern, sand, concrete, \
-               paper, fabric, leather pores, brushed streaks, gradient",
-    seed: 650_401,
-};
-/// Size of the macro (master and the one Blender reads).
+/// The grain: the kit item's surface model and seed (`prebuild/kits.rs`, `antiglare_matte_grain`).
+const GRAIN: Surf = Surf::Antiglare;
+const GRAIN_SEED: u32 = 160_001;
+/// Size of the grain (master and the one Blender reads).
 const TEXTURE_SIZE: usize = 4096;
-/// One standard deviation of the neutral macro round its mid-grey mean (sRGB-encoded units).
+/// One standard deviation of the neutral grain round its mid-grey mean.
 const TEXTURE_SPREAD: f32 = 0.08;
-/// The window (radius, texture px) over which the macro's mean and spread are evened out, so the
-/// smoother cross that SDXL's seam repaint leaves reads like the rest of the surface.
-const TEXTURE_WINDOW: usize = 48;
-/// Version of the normalisation; it is part of the neutral file's name, so a change here
-/// re-renders the scene that reads it.
-const TEXTURE_NORMALISE: &[u8] = b"sim_pit_wall neutral etch v1 (local spread)";
+/// The window (radius, texture px) over which the grain's mean and spread are evened out: a few
+/// cells wide, so the low swell keeps its share.
+const TEXTURE_WINDOW: usize = 96;
+/// Version of the grain and its normalisation; it is part of the neutral file's name, so a change
+/// here re-renders the scene that reads it.
+const TEXTURE_NORMALISE: &[u8] = b"sim_pit_wall antiglare grain v1 (height, local spread)";
 
 /// bpy added to the hero script before it builds the scene: the etched glass, which the hero
 /// cookbook has no builder for. It uses the hero script's helpers (`principled`, `coords`, `M`,
@@ -148,7 +145,7 @@ const TEXTURE_NORMALISE: &[u8] = b"sim_pit_wall neutral etch v1 (local spread)";
 pub const BPY_MATERIALS: &str = r#"
 def mat_spw_etched(d):
     # Etched anti-glare cover glass over a near-black body: a dielectric whose roughness the
-    # neutral ComfyUI macro (mean 0.5, one deviation = 'spread') varies, with a faint bump, mapped
+    # neutral anti-glare grain (mean 0.5, one deviation = 'spread') varies, with a faint bump, mapped
     # flat in object space (local px), one repeat per 'tile_px'.
     m, nt, bs = principled(d['name'])
     x, y, z, r, th = coords(nt)
@@ -182,7 +179,7 @@ BUILDERS['spw_etched'] = mat_spw_etched
 /// Where [`BPY_MATERIALS`] goes in the hero script: just before it builds the materials.
 const HERO_ANCHOR: &str = "sc = reset()\nfor d in P['materials']:";
 
-/// Builds the macro and the plate, writes the runtime files and the cluster's ledger.
+/// Builds the grain and the plate, writes the runtime files and the cluster's ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -191,25 +188,20 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows: Vec<String> = Vec::new();
     let mut masters: Vec<(PathBuf, String)> = Vec::new();
 
-    // 1. ComfyUI: the etch macro, made neutral so the glass's look comes from the material and
-    //    not from how light SDXL drew it.
-    let sdxl = texture::make_texture(&ctx.paths, &ETCH, TEXTURE_SIZE, &tex_dir)?;
-    let neutral = neutral_texture(&sdxl, &tex_dir)?;
-    masters.push((sdxl.clone(), "anti-glare etch macro (ComfyUI, seamless 4096 px)".into()));
+    // 1. The anti-glare grain: the kit's computed surface, its height made neutral so the glass's
+    //    look comes from the material.
+    let neutral = grain_texture(&tex_dir)?;
     masters.push((
         neutral.clone(),
-        "etch macro made neutral (luminance only, mid-grey mean, fixed spread): the file Blender reads".into(),
+        "anti-glare grain (computed, seamless 4096 px), height made neutral (mid-grey mean, fixed spread): the file Blender reads".into(),
     ));
     if let Some(m) = &ctx.paths.masters {
-        for (path, _) in &masters {
-            copy_master(m, "comfyui", path)?;
-        }
+        copy_master(m, "computed", &neutral)?;
     }
     rows.push(format!(
-        "| (no runtime file: rendered into the plate) | seamless anti-glare etch texture | {s}x{s} | master | comfyui:sim_pit_wall::ETCH (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\", then neutral (luminance, mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the plot panes' roughness variation and faint bump (one repeat per {GLASS_TILE} px). Master `{file}` |",
+        "| (no runtime file: rendered into the plate) | seamless anti-glare grain texture | {s}x{s} | master | computed: prebuild::surf {GRAIN:?} seed={GRAIN_SEED} ({model}), its height made neutral (mean 0.5, deviation {TEXTURE_SPREAD} over a {TEXTURE_WINDOW} px window) | MIT (asset-forge) | the plot panes' roughness variation and faint bump (one repeat per {GLASS_TILE} px). Master `{file}` |",
         s = TEXTURE_SIZE,
-        seed = ETCH.seed,
-        prompt = squash(ETCH.prompt),
+        model = surf::surface(GRAIN, 8, GRAIN_SEED).model,
         file = file_name(&neutral),
     ));
 
@@ -263,7 +255,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\sim_pit_wall\\masters\\`, Drive as fallback)\n\nCopied by `--masters sim_pit_wall`: the Blender outputs into `hero_sim_pit_wall_plate/`, the ComfyUI textures into `comfyui/`.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## 4K masters (`D:\\FH6\\dashes\\sim_pit_wall\\masters\\`, Drive as fallback)\n\nCopied by `--masters sim_pit_wall`: the Blender outputs into `hero_sim_pit_wall_plate/`, the neutral grain into `computed/`.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -315,7 +307,7 @@ fn plate_rig() -> Rig {
     rig.power(PLATE_LIGHT)
 }
 
-/// The etched glass material, reading the neutral macro `texture`.
+/// The etched glass material, reading the neutral grain `texture`.
 fn etched_glass(texture: &Path) -> Mat {
     Mat::new("spw_etched", "spw_etched_glass")
         .color(GLASS_COLOR)
@@ -329,7 +321,7 @@ fn etched_glass(texture: &Path) -> Mat {
         .set("bump_px", GLASS_BUMP.1)
 }
 
-/// The plate scene over [`PLATE`], with the panes' glass textured by the neutral macro `texture`.
+/// The plate scene over [`PLATE`], with the panes' glass textured by the neutral grain `texture`.
 fn plate_scene(texture: &Path) -> Scene {
     let [x, y, w, h] = PLATE;
     let mut s = Scene::new("sim_pit_wall_plate", Frame::rect(x, y, w, h).scaled(MASTER_SCALE));
@@ -509,26 +501,30 @@ fn percentile(v: &mut [f32], q: f32) -> f32 {
     v[i.min(v.len() - 1)]
 }
 
-/// A neutral copy of the SDXL macro in `dir`: luminance only, its mean at mid grey and one
-/// standard deviation at [`TEXTURE_SPREAD`] (clamped at 2.5 deviations), both evened out over
-/// [`TEXTURE_WINDOW`]. It is named by a fingerprint of the source and of these settings, so the
-/// Blender scene re-renders when either changes.
-fn neutral_texture(src: &Path, dir: &Path) -> Result<PathBuf> {
-    let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
+/// The neutral anti-glare grain in `dir`: the kit's computed surface ([`GRAIN`], [`GRAIN_SEED`])
+/// at [`TEXTURE_SIZE`], its height (its colour when it has none) with the mean at mid grey and
+/// one standard deviation at [`TEXTURE_SPREAD`] (clamped at 2.5 deviations), both evened out
+/// over [`TEXTURE_WINDOW`]. It is named by a fingerprint of these settings, so the Blender scene
+/// re-renders when one changes, and computed only when the file is not there yet.
+fn grain_texture(dir: &Path) -> Result<PathBuf> {
+    std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     let fp = crate::ledger::fingerprint(&[
-        &bytes,
         TEXTURE_NORMALISE,
+        format!("{GRAIN:?}").as_bytes(),
+        &GRAIN_SEED.to_le_bytes(),
+        &TEXTURE_SIZE.to_le_bytes(),
         &TEXTURE_SPREAD.to_le_bytes(),
         &TEXTURE_WINDOW.to_le_bytes(),
     ]);
     let out = dir.join(format!(
-        "sim_pit_wall_antiglare_etch_neutral_{}.png",
+        "sim_pit_wall_antiglare_grain_neutral_{}.png",
         &fp[..12.min(fp.len())]
     ));
     if out.is_file() {
         return Ok(out);
     }
-    let flat = neutralise(&img::load(src)?, TEXTURE_WINDOW);
+    let s = surf::surface(GRAIN, TEXTURE_SIZE, GRAIN_SEED);
+    let flat = neutralise(s.height.as_ref().unwrap_or(&s.color), TEXTURE_WINDOW);
     img::save_png(&flat, &out, false, true)?;
     Ok(out)
 }
@@ -589,11 +585,6 @@ fn copy_master(masters: &Path, sub: &str, path: &Path) -> Result<()> {
     let to = dest.join(file_name(path));
     std::fs::copy(path, &to).map_err(|e| io_err(&to, e))?;
     Ok(())
-}
-
-/// A prompt on one line, with runs of spaces collapsed.
-fn squash(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -661,7 +652,7 @@ mod tests {
     }
 
     #[test]
-    fn the_etched_glass_is_near_black_and_reads_the_macro() {
+    fn the_etched_glass_is_near_black_and_reads_the_grain() {
         let m = etched_glass(Path::new("etch.png"));
         assert_eq!(m.v.get("texture").and_then(|v| v.as_str()), Some("etch.png"));
         assert!(GLASS_COLOR.iter().all(|&c| c < 0.001));
@@ -676,7 +667,24 @@ mod tests {
     }
 
     #[test]
-    fn the_neutral_macro_has_a_mid_grey_mean_and_the_fixed_spread() {
+    fn the_grain_tiles_with_no_seam_and_is_the_kit_item() {
+        // The pane shows the grain's edges side by side every repeat: across the wrap the step
+        // between neighbours is no bigger than inside the tile (an SDXL seam repaint fails this).
+        let s = surf::surface(GRAIN, 512, GRAIN_SEED);
+        let g = neutralise(s.height.as_ref().unwrap_or(&s.color), 12);
+        let (w, h) = (g.w, g.h);
+        let step =
+            |x0: usize, x1: usize| (0..h).map(|y| (g.get(x0, y, 0) - g.get(x1, y, 0)).abs()).sum::<f32>() / h as f32;
+        let inside = (1..w).map(|x| step(x - 1, x)).sum::<f32>() / (w - 1) as f32;
+        let across = step(w - 1, 0);
+        assert!(across < inside * 1.5, "seam step {across} vs inside {inside}");
+        // The same model and seed as the pre-build kit's antiglare_matte_grain.
+        assert_eq!(GRAIN, Surf::Antiglare);
+        assert_eq!(GRAIN_SEED, 160_001);
+    }
+
+    #[test]
+    fn the_neutral_grain_has_a_mid_grey_mean_and_the_fixed_spread() {
         let src = Img::from_fn(64, 64, 3, |x, y| {
             let v = 0.2 + 0.1 * ((x * 7 + y * 13) % 5) as f32 / 4.0 + 0.3 * (x as f32 / 63.0);
             [v, v, v, 1.0]
