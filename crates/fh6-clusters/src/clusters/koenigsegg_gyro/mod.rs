@@ -254,7 +254,12 @@ impl Default for Readout {
 
 impl Readout {
     fn update(&mut self, sig: &Signals, watts: f32, psi: f32, dt: f32) {
-        self.rpm_shown = self.rpm.update(finite(sig.rpm).clamp(0.0, 99_999.0));
+        // On the limiter the rpm bounces off the cut every frame: the digits hold, so only the
+        // arrows strobe (DGM, flash isolation).
+        let limiter = sig.on_limiter && finite(sig.limiter_rpm) >= MIN_LIMITER_RPM;
+        if !limiter || self.rpm_shown == 0 {
+            self.rpm_shown = self.rpm.update(finite(sig.rpm).clamp(0.0, 99_999.0));
+        }
         self.speed_shown = self.speed.update(finite(sig.speed).clamp(0.0, 999.0));
         let watts = finite(watts).max(0.0);
         self.peak_w = self.peak_w.max(watts);
@@ -622,10 +627,10 @@ impl KoenigseggGyro {
         let corners = [
             (-70.0, -42.0, [-0.41, -0.37], "THR", self.throttle, false, ["0", "100"]),
             (42.0, 70.0, [0.41, -0.37], "BRK", self.brake, true, ["100", "0"]),
-            (-132.0, -104.0, [-0.41, 0.37], "LAT", lat, false, ["2", "0"]),
+            (-132.0, -104.0, [-0.41, 0.37], "LAT", lat, false, ["0", "2"]),
             (104.0, 132.0, [0.41, 0.37], "LON", lon, true, ["0", "2"]),
         ];
-        for (i, (a0, a1, at, tag, v, reverse, ends)) in corners.into_iter().enumerate() {
+        for (a0, a1, at, tag, v, reverse, ends) in corners {
             let idx = (v * 7.0).round() as usize;
             cells(p, CR * 1.10, CR * 1.27, a0, a1, 8, 1.8, |c| {
                 let from_low = if reverse { 7 - c } else { c };
@@ -638,16 +643,16 @@ impl KoenigseggGyro {
             let icon = C + vec2(at[0] * W, at[1] * H);
             p.stroke(&Shape::circle(icon, 0.045 * W), lime, Stroke::rim_px(2.6));
             p.text(icon, tag, &label(self.faces.label, 14.0, lime));
-            // The scale ends, just outside the cell arc.
+            // The scale ends, just outside the cell arc: the high end lime, as on the board.
             let angles = [a0 - 8.0, a1 + 8.0];
-            let _ = i;
             for (text, ang) in ends.into_iter().zip(angles) {
                 let at = polar(C, CR * 1.2, ang);
-                p.text(
-                    at,
-                    text,
-                    &label(self.faces.label, 13.0, pal.roles.ink.intensity(STATIC_LIME)),
-                );
+                let color = if text == "0" {
+                    pal.roles.ink.intensity(STATIC_LIME)
+                } else {
+                    lime
+                };
+                p.text(at, text, &label(self.faces.label, 13.0, color));
             }
         }
     }
@@ -798,7 +803,8 @@ impl KoenigseggGyro {
 
     /// Each arrow fills from its tail to its tip; lit ones strobe only on the limiter.
     fn draw_arrows(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let (ah, al, tail, head) = (42.0_f32, 52.0_f32, 18.0_f32, 24.0_f32);
+        // 40 px long so the arrow with its edge AA stays within RL's 42 px strobe limit.
+        let (ah, al, tail, head) = (32.0_f32, 40.0_f32, 13.0_f32, 18.0_f32);
         let fill = finite(self.revs.arrows).clamp(0.0, 1.0);
         let level = self.revs.arrow_level(self.calm);
         for side in [-1.0_f32, 1.0] {

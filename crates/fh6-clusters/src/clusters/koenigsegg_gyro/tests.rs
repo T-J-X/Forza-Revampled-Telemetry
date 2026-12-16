@@ -123,3 +123,20 @@ fn padded_digits_keep_the_leading_zeros() {
     assert_eq!(padded(12_345, 4, &mut b), "12345");
     assert_eq!(padded(7, 3, &mut b), "007");
 }
+
+#[test]
+fn the_rpm_digits_hold_on_the_limiter() {
+    let mut out = Readout::default();
+    out.update(&sig(8_300.0, 8_200.0, 8_500.0), 0.0, 0.0, DT);
+    assert_eq!(out.rpm_shown, 8_300);
+    for rpm in [8_500.0, 8_420.0, 8_499.0, 8_380.0] {
+        let s = Signals {
+            on_limiter: true,
+            ..sig(rpm, 8_200.0, 8_500.0)
+        };
+        out.update(&s, 0.0, 0.0, DT);
+        assert_eq!(out.rpm_shown, 8_300, "{rpm}");
+    }
+    out.update(&sig(7_000.0, 8_200.0, 8_500.0), 0.0, 0.0, DT);
+    assert_eq!(out.rpm_shown, 7_000);
+}
