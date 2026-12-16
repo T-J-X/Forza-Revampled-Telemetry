@@ -57,3 +57,13 @@ The chat "Build LfaV10Nurburgring dash" took the dash (TJX 07:47: "thats fine we
   - the limiter strobes ONE white-hot lamp over the real red sector (29 px, worst field 12.6 %); the bath and the 12 slots hold steady;
   - limiter off keeps its own steady element (12 slots against the shift's 5).
 - **Checks:** glance 0 fails over 355 reads; luminance-only and deuteranopia views read. P2b posted; re-check filed.
+
+## 2026-12-16 · B3 tightened; board v3.3; plate recipe written
+- Lead · Design held v3.2 on B3 only. RL13 was tightened at 11:27: the strobe's on/off box must be at most 42 px on its longest side, glow included. v3.2's lamp was 145x112.
+- Board v3.3 (`boards\v3_3\`) changes only the limiter:
+  - the red-sector arc stays steady white-hot through the limiter;
+  - only a 7° keystone at 9,500 rpm strobes, white-hot on and a dark notch off.
+- Results: on/off box 29x29 px; red flash 0 px; worst field 1.7 %; on phase 4.9:1. P2c posted; B3 re-check filed.
+- The plate recipe is in `tools/asset-forge/src/recipes/lfa_v10_nurburgring.rs`, with unit tests and not rendered until Lead · Design passes:
+  - the satin-titanium ring as one mesh with 12 open through-slots;
+  - the neutral paper grain for the white face.
