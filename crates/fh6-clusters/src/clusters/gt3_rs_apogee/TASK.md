@@ -4,7 +4,16 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 ## State on 2026-12-16
 
-Direction: the 992.1 GT3 RS (the car sold with the Manthey Kit; TJX 2026-12-15, RESEARCH.md section 12); `spec.md` rewritten to it. Board v10.4 (`D:\FH6\dashes\gt3_rs_apogee\boards\v10_4\`) answers orch-supercar's R0 of v10.1 (8 items), v10.2 (4 items) and v10.3 (1 item) and is back with orch-supercar for the re-check; Lead · Design passed v10.1. Items 3 to 10 below still describe the superseded spaceflight dash and are re-cut when the board passes; next is step 4, the Blender 992.1 hardware (Racing Yellow ring dial).
+Direction: the 992.1 GT3 RS (the car sold with the Manthey Kit; TJX 2026-12-15, RESEARCH.md section 12); `spec.md` rewritten to it. Board v10.4 (`D:\FH6\dashes\gt3_rs_apogee\boards\v10_4\`) answers orch-supercar's R0 of v10.1 (8 items), v10.2 (4 items) and v10.3 (1 item) and passed orch-supercar's R0 (`D:\FH6\dashes\gt3_rs_apogee\review\R0_v10_4\R0.md`); Lead · Design passed it for plates and code (2026-12-16; their plate terms: the side screens read as angled glass, the counter bezel as machined metal). The Blender recipe `tools/asset-forge/src/recipes/gt3_rs_apogee.rs` is cut to v10.4 (light lacquer numeral ring for the Racing Yellow tint, hub r19, needle tail 22 / tip 246, the window's glossy cover with its straight top at +38, screens 840x456, pillar 568x500; the stroke script is dropped, the cluster draws the OFL wordmark, D12); its render waits in the local GPU lane. Items 3 to 10 below still describe the superseded spaceflight dash and are re-cut when the board passes.
+
+Carried to code from the R0 of v10.1 to v10.4:
+1. The speedometer pointer is clipped to the screen, not shortened (its corner touches the glass edge stroke at 171.6–178.4 km/h).
+2. The tyre degree sign is drawn larger or bolder; if check C finds °F, the conversion ships with the dash.
+3. Majors are about 1 px longer than minors; 1 px does not read, so lengthen them (Lead · Design).
+4. Thinnest static print: ring 7 at 2.62:1 and "1/min × 1000" at 2.69:1; the tyre figures keep a 0.49 live margin; gear 7.23:1 at the shift.
+5. The stage look switches on the stage flag on the crossing frame, not on the next 100-rpm tick (RL8, RL4).
+6. Gear "N" and ring "10" each get a few px more room.
+7. Lap and fuel hide rules as RESEARCH.md 12.1 writes them.
 
 ## State on 2026-12-15
 
