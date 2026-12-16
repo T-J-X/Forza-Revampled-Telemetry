@@ -34,7 +34,7 @@ Page `07 · ChronoEventHorizon`: settle RESEARCH.md §9 items 1 to 5 (78° at 11
 
 ### 4. ComfyUI and Blender assets (steps 3 and 4)
 Vet `accretion_shear_filaments` at 1:1 (KPR8); add its Keplerian flow map or advect per annulus in code; make the bespoke Blender asset the board calls for. Nothing baked draws the figure.
-- Done when: each asset is in `assets/clusters/chrono_event_horizon/` with an ASSETS.md row and its master on D:.
+- Done when: each asset is in `assets/clusters/chrono_event_horizon/` with an ASSETS.md row and its master on D:. (2026-12-16: no runtime asset is needed. The grain is procedural (§12.7), and the Blender step is the lit-disk reference plate, masters on D:, waiting for stage 4 at Asset check and Lead · Design.)
 - Done: no
 
 ### 5. First build and direction check (step 5)

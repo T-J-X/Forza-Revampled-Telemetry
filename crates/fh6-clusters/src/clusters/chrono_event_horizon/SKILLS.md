@@ -34,9 +34,9 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 ## Assets
 
 - Pre-build kit (PREBUILD.md): texture `accretion_shear_filaments` (ComfyUI, seed 190001, 4096², seamless, greyscale), wrapped polar onto the disk and tinted by the dash; the lensing itself is the dash's deflection table, never this texture.
-- Recipe: [chrono_event_horizon.rs](../../../../../tools/asset-forge/src/recipes/chrono_event_horizon.rs), registered and empty (11 lines).
-- Build: `cargo run --release -p asset-forge -- --lane cloud --masters chrono_event_horizon build --set chrono_event_horizon`; kit: `cargo run --release -p asset-forge -- --lane cloud prebuild chrono_event_horizon`; each queued with `gpu-lock run --lane cloud`.
-- ComfyUI: the shear texture (kit). Blender: one bespoke asset, chosen on the board (the brief allows an optional disk render with a flow map). Baked assets dress the surface and never draw the figure.
+- Recipe: [chrono_event_horizon.rs](../../../../../tools/asset-forge/src/recipes/chrono_event_horizon.rs): the two SDXL grain candidates (both rejected at 1:1, RESEARCH.md §12.7) and the Blender lit-disk reference plate (`LIT_DISK`: exact Schwarzschild image meshes, Keplerian-sheared procedural grain, Page-Thorne flux, intensity-only beaming; three 4K frames: a 3x hero, and the cockpit frame at m = 1 lit and at rest).
+- Build (local 3070 only, root AGENTS.md rule 15): `gpu-lock run --lane local --thread ChronoEventHorizon --job <what> -- cargo run --release -p asset-forge -- --masters chrono_event_horizon build --set chrono_event_horizon --only lit_disk` (the plate alone, no ComfyUI; `--only disk_grain` for the grain). The plate's masters go to `D:\FH6\dashes\chrono_event_horizon\masters\chrono_event_horizon_lit_disk\`.
+- ComfyUI: none shipped (grain rejected, procedural instead). Blender: the lit-disk reference plate, the look the code's disk is checked against; it is not a runtime asset and never draws the figure in the dash.
 - Never use `assets/scifi/plate_accretion_disk.png` (RESEARCH.md §8).
 - Masters go to `D:\FH6\dashes\chrono_event_horizon\masters\`; Google Drive `FH6 WheelDash v2 - 4K Masters\chrono_event_horizon\` is the fallback.
 
