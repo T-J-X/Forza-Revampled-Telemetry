@@ -339,9 +339,9 @@ fn carrier_window(x: f32, y: f32) -> f32 {
     let rr = (x - lx).hypot(y - ly);
     let subs = g::SUBS
         .iter()
-        .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 12.0)
+        .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 10.0)
         .fold(f32::MAX, f32::min);
-    smin(smin(0.82 * lr - rr, subs, 5.0), rr - 0.36 * lr, 3.0)
+    smin(smin(0.845 * lr - rr, subs, 4.0), rr - 0.36 * lr, 3.0)
 }
 
 /// The four rounded windows between the arms of an X of half-width `arm` inside radius `r`
@@ -623,8 +623,8 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::brushed([0.29, 0.29, 0.30])
-            .rough(0.36)
+        mat::sunray([0.27, 0.27, 0.28])
+            .rough(0.38)
             .set("grain", 0.5)
             .named("bridge_steel")
     }
@@ -642,7 +642,10 @@ mod m {
     }
     /// The screwed tabs that carry the rings.
     pub fn tab_steel() -> Mat {
-        mat::brushed([0.50, 0.51, 0.53]).rough(0.3).named("tab_steel")
+        mat::machined_alu()
+            .color([0.34, 0.345, 0.355])
+            .rough(0.34)
+            .named("tab_steel")
     }
     /// The left pod's carrier plate.
     pub fn carrier() -> Mat {
@@ -656,10 +659,6 @@ mod m {
     pub fn floor() -> Mat {
         mat::emissive([0.0, 0.0, 0.0], 0.0).named("movement_floor")
     }
-    /// A screw head (the housing's fasteners).
-    pub fn screw() -> Mat {
-        mat::polished(metal::STEEL).rough(0.16).named("screw")
-    }
     /// The hub's polished turned centre (reference 04).
     pub fn hub_turned() -> Mat {
         mat::spun(metal::STEEL).rough(0.2).named("hub_turned")
@@ -671,11 +670,11 @@ mod m {
     }
     /// The ruby of a bearing jewel (the pre-build kit's ruby).
     pub fn ruby() -> Mat {
-        mat::jewel([0.42, 0.012, 0.03], 0.0, 6.0).named("jewel_ruby")
+        mat::jewel([0.30, 0.004, 0.022], 0.0, 6.0).named("jewel_ruby")
     }
-    /// A gold chaton.
+    /// A ruby's seat: dark steel (reference 02 shows no gold).
     pub fn chaton() -> Mat {
-        mat::polished(metal::GOLD).named("chaton_gold")
+        mat::polished([0.16, 0.16, 0.17]).rough(0.25).named("chaton_steel")
     }
     /// Recess black.
     pub fn recess() -> Mat {
@@ -711,26 +710,26 @@ fn bearing(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32) {
     ));
 }
 
-/// A slotted screw head of radius `r` standing on `z`, its slot at `deg`.
-fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
+/// A flush pin head of radius `r` in a dark ring groove, level with the surface at `z`
+/// (reference 02 shows no slots).
+fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, _deg: f32) {
     sc.add(Part::ring(
         &format!("{name}_well"),
         at,
         z - 0.4,
         r,
-        r * 1.25,
-        0.5,
+        r * 1.28,
+        0.55,
         m::recess(),
     ));
-    sc.add(Part::dome(name, at, z, r, 1.2, 0.5, [m::screw(), m::anglage()]));
-    let slot = Outline::rrect(at[0], at[1], r * 1.6, 1.2, 0.4, 2);
-    sc.add(Part::extrude(
-        &format!("{name}_slot"),
-        rotated(slot, deg, at),
-        z + 1.1,
-        0.4,
-        0.0,
-        m::recess(),
+    sc.add(Part::dome(
+        name,
+        at,
+        z - 0.2,
+        r,
+        0.8,
+        0.5,
+        [m::tab_steel(), m::tab_steel()],
     ));
 }
 
@@ -797,10 +796,10 @@ fn plate_scene() -> Scene {
         },
         |x, y, _| {
             let (e, l) = (inner_distance(&shell, x, y), lips(x, y));
-            if l < -3.0 {
+            if l < -4.0 {
                 3
             } else {
-                u8::from(e < 3.0 || (-3.0..3.5).contains(&l) || rim(x, y) < 2.5)
+                u8::from(e < 2.0)
             }
         },
     );
@@ -906,9 +905,9 @@ fn plate_scene() -> Scene {
             &format!("spring{i}"),
             q,
             1.0,
-            rad - 1.9,
+            rad - 2.8,
             *rad,
-            1.4,
+            1.8,
             m::skeleton(),
         );
     }
@@ -1006,7 +1005,7 @@ fn plate_scene() -> Scene {
                 .iter()
                 .map(|q| (x - q[0]).hypot(y - q[1]) - g::SUB_R - 1.5)
                 .fold(f32::MAX, f32::min);
-            (lr - 5.5 - (x - lx).hypot(y - ly))
+            (lr - 1.5 - (x - lx).hypot(y - ly))
                 .min(subs)
                 .min(6.0 - carrier_window(x, y))
         },
@@ -1214,6 +1213,43 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
     v
 }
 
+/// A centre hand (reference 02): a slim steel stem from the hub, a broad white baton from `from`
+/// to the pointed tip at `len`, and a steel arrow for the counterweight.
+fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, white: Mat) -> Vec<Part> {
+    let h = w * 0.5;
+    let stem = outline(vec![[-2.6, 0.0], [-2.2, -from - 4.0], [2.2, -from - 4.0], [2.6, 0.0]]);
+    let baton = outline(vec![
+        [-h, -from],
+        [-h * 0.82, -len + w],
+        [0.0, -len],
+        [h * 0.82, -len + w],
+        [h, -from],
+    ]);
+    let arrow = outline(vec![
+        [-2.6, 0.0],
+        [2.6, 0.0],
+        [2.6, tail - 12.0],
+        [6.0, tail - 12.0],
+        [0.0, tail],
+        [-6.0, tail - 12.0],
+        [-2.6, tail - 12.0],
+    ]);
+    vec![
+        Part::extrude(&format!("{name}_arrow"), arrow, 2.0, 2.0, 0.6, m::tab_steel()),
+        Part::extrude(&format!("{name}_stem"), stem, 2.0, 2.0, 0.6, m::tab_steel()),
+        Part::extrude(name, baton, 2.4, 3.2, 1.1, white),
+        Part::dome(
+            &format!("{name}_cap"),
+            [0.0, 0.0],
+            4.0,
+            9.0,
+            1.5,
+            0.6,
+            [m::hub_turned(), m::anglage()],
+        ),
+    ]
+}
+
 /// The sprites the cluster turns at run time.
 fn sprites() -> Vec<Sprite> {
     let [r, teeth] = g::WHEEL;
@@ -1407,13 +1443,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
             what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: hand("hand_rpm", 0.575 * cr, 0.14 * cr, 11.0, lacquer(), None, true),
+            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.17 * cr, 11.0, lacquer()),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
             what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: hand("hand_speed", SPEED_HAND * cr, 0.13 * cr, 12.0, lacquer(), None, true),
+            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 12.0, lacquer()),
         },
         Sprite {
             file: "hand_sub",
@@ -1495,9 +1531,36 @@ fn keep_plate(
         for (i, im) in ims.iter_mut().enumerate() {
             let az = azimuths.get(i).copied().unwrap_or(rest_az);
             bake_sub_faces(im, &rest, &frost, az - rest_az, az)?;
+            bake_ring_sheen(im, g::C, (0.475, 0.575), az - rest_az);
+            bake_ring_sheen(im, g::RT, (0.495, 0.665), az - rest_az);
         }
     }
     save_keys(ctx, sc, &ims, "plate_cockpit", what, rows)
+}
+
+/// The turned rings' sheen (reference 02): a bright wedge pair at 12 and 6 o'clock and a dark pair
+/// at 3 and 9, moved by half of `moved` degrees, over the ring from `band.0` to `band.1` of the
+/// dial `c`. Mean 1, so the ring keeps its level; the edges are feathered over 1.5 px.
+fn bake_ring_sheen(im: &mut img::Img, c: [f32; 3], band: (f32, f32), moved: f32) {
+    let [ex, ey, _, _] = frame::COCKPIT.envelope;
+    let (w, n) = (im.w, im.c);
+    if n < 3 || w == 0 {
+        return;
+    }
+    for (i, px) in im.data.chunks_exact_mut(n).enumerate() {
+        let x = ex + (i % w) as f32 + 0.5 - c[0];
+        let y = ey + (i / w) as f32 + 0.5 - c[1];
+        let d = x.hypot(y);
+        let k = ((d - band.0 * c[2]) / 1.5).clamp(0.0, 1.0) * ((band.1 * c[2] - d) / 1.5).clamp(0.0, 1.0);
+        if k <= 0.0 {
+            continue;
+        }
+        let a = x.atan2(-y) - (moved * 0.5).to_radians();
+        let gain = 1.0 + 0.34 * (2.0 * a).cos() * k;
+        for v in px.iter_mut().take(3) {
+            *v = img::srgb_encode(img::srgb_decode(*v) * gain);
+        }
+    }
 }
 
 /// Writes the keys `ims` of `file` and their ledger rows.

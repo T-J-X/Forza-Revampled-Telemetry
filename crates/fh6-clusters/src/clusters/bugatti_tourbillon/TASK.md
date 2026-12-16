@@ -9,11 +9,12 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Board v2.9a (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.9a\`, Penpot page `07 · BugattiTourbillon` at y 20560 and 25300) carries Lead · Design's four fixes, with the 13:27 plate at 1:1 beside ref 02. **Its blind read fails** (`review\v2.9a\BLIND_2526.md`): gear and speed 8/8; revs called high 0/6; the rpm hand is lost in the X's bright bevels. R0 has not been asked.
 - The code and recipe of v2.9a are committed as work in progress: the release build compiles and renders. The dash tests, the recipe tests, clippy, `dash_gates` and the goldens have **not** run on it.
 - **TJX at 13:36: "your missing fdepth, materials, cluster accuracy".** Ref 02 was traced (`boards\\v2.9b\\MEASURED.md`). The v2.9a hull, all four openings, the rev ring, the window and the left carrier are wrong; the dial centres and radii are right.
-- **Exact next step, board v2.9b:**
-  1. The recipe's plate is rewritten from the trace (one sculpted casting with real openings, sunk dials, raised rev ring over an open movement, screwed tabs, left carrier). It has not been compiled. Build and test it on the build lane, then render it on the local lane (both queued at 13:38, normal priority).
-  2. Move the board's prints to the traced radii: rev numerals 0.52 R, tick ring 0.705 to 0.77 R, red line 0.47 R, the window's new shape. Wider tapered hands, and the halo only round the lit part of the red line.
-  3. Composite the plate at 1:1 beside ref 02, post it to TJX, then a new blind read (revs high in at least 7/8, the rpm hand 8/8) and Lead · Design's R0.
-  4. Then code, the gates, goldens twice on WSL lavapipe, and R1-READY to orch-hypercar.
+- **TJX at about 14:24 on round 2: "its close but as you see bevels ,issing, inside bevels, depth and complexcity, accuracy".** Round 3 (commit c24c7aef) adds the bevels, rolled rims, milled X and V brackets. Round 4 fixes the X grain, the gold seats, the pod gap, the hands and the ring sheen.
+- **Exact next step, board v2.9b** (TJX: "Bugatti finishes today"; `--priority merge` on every lane, Project Lead 14:03):
+  1. Render round 4, then run `sheet29b.py` (copied to `boards\\v2.9b\\`): it composites the plate with `gen29b.mjs` beside ref 02 and measures it. Compare at 3x, post to TJX.
+  2. Blind read of the board: seed 2916, glances are the full 4K frame at 1430 x 804 (`mockups/blind/2916`, key in `review\\v2.9b\\`; rebuild the packet on the new plate). Revs right in at least 7/8, the rpm hand 8/8. Then Lead · Design's R0, Asset check's row, Penpot.
+  3. Dash code: move mod.rs, draw.rs, train.rs and zone.rs to `MEASURED.md` and `gen29b.mjs` (window, rev ring 0.522 R, zone 0.447 R, sub-dials, wheel 26 px with 30 teeth at 0.283 / 0.337 / 0.263 R, no centre wheel, the new `brackets` sprite over the wheels, new hand sizes). Not started; the code still draws v2.9a on the new plate.
+  4. Dash tests, clippy, dash_gates, goldens twice on WSL lavapipe, HANDOVER, then ring orch-hypercar at each step (its 14:35 row).
 
 ## What is left, in order
 
