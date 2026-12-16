@@ -761,6 +761,10 @@ mod m {
     pub fn carrier() -> Mat {
         mat::spun([0.42, 0.428, 0.445]).rough(0.4).named("left_carrier")
     }
+    /// The hands' white inlay.
+    pub fn lacquer() -> Mat {
+        mat::enamel([0.80, 0.84, 0.90]).named("hand_lacquer")
+    }
     /// The centre hands' stems and counterweights: bright satin steel, so a hand runs unbroken to
     /// the hub (blind read of 2026-12-16: dark stems made the white batons look detached).
     pub fn hand_steel() -> Mat {
@@ -817,7 +821,7 @@ fn bearing(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32) {
 
 /// A flush pin head of radius `r` in a dark ring groove, level with the surface at `z`
 /// (reference 02 shows no slots).
-fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, _deg: f32) {
+fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, deg: f32) {
     sc.add(Part::ring(
         &format!("{name}_well"),
         at,
@@ -835,6 +839,22 @@ fn screw(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r: f32, _deg: f32) {
         0.8,
         0.5,
         [m::tab_steel(), m::tab_steel()],
+    ));
+    // The real screws' star recess (reference 09).
+    let star = (0..24)
+        .map(|k| {
+            let a = k as f32 * core::f32::consts::TAU / 24.0;
+            let q = r * (0.40 + 0.14 * (6.0 * a).cos());
+            [at[0] + q * a.sin(), at[1] - q * a.cos()]
+        })
+        .collect();
+    sc.add(Part::extrude(
+        &format!("{name}_star"),
+        rotated(outline(star), deg, at),
+        z + 0.62,
+        0.12,
+        0.0,
+        m::recess(),
     ));
 }
 
@@ -1348,24 +1368,26 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
     v
 }
 
-/// A centre hand (reference 02): a slim steel stem from the hub, a broad white baton from `from`
-/// to the pointed tip at `len`, and a steel arrow for the counterweight. `hub` is the stem's half
-/// width at the hub: the rev hand's is wider than the speed hand's, so its edges show on both sides
-/// when the two cross (Lead · Design, 2026-12-16).
-fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, white: Mat) -> Vec<Part> {
-    let h = w * 0.5;
+/// A centre hand as the real ones (reference 09): a thin steel frame with a white inlay, an arrow
+/// counterweight and a turned cap. `span` is the hand's tip and the start of its blade, `white` the
+/// start of the inlay (the rev hand is open steel up to it), `w` the blade's width, `hub` the half
+/// width of its stem, `bar` a steel cross bar over the inlay (0 for none).
+fn baton_hand(name: &str, span: [f32; 2], white: f32, tail: f32, w: f32, hub: f32, bar: f32) -> Vec<Part> {
+    let [len, from] = span;
+    let blade = |h: f32, a: f32, tip: f32| {
+        outline(vec![
+            [-h, -a],
+            [-h * 0.86, -tip + w],
+            [0.0, -tip],
+            [h * 0.86, -tip + w],
+            [h, -a],
+        ])
+    };
     let stem = outline(vec![
         [-hub, 0.0],
         [-hub * 0.88, -from - 4.0],
         [hub * 0.88, -from - 4.0],
         [hub, 0.0],
-    ]);
-    let baton = outline(vec![
-        [-h, -from],
-        [-h * 0.82, -len + w],
-        [0.0, -len],
-        [h * 0.82, -len + w],
-        [h, -from],
     ]);
     let (shaft, head) = (hub * 0.76, hub * 1.76);
     let arrow = outline(vec![
@@ -1377,25 +1399,18 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, whit
         [-head, tail - 12.0],
         [-shaft, tail - 12.0],
     ]);
-    vec![
+    let h = w * 0.5;
+    let mut v = vec![
         Part::extrude(&format!("{name}_arrow"), arrow, 2.0, 2.4, 1.0, m::hand_steel()),
         Part::extrude(&format!("{name}_stem"), stem, 2.0, 2.4, 1.4, m::hand_steel()),
-        Part::extrude(name, baton, 2.4, 4.6, 3.0, white),
-        // The fine dark slot down the real hands' white batons (reference 02).
+        Part::extrude(name, blade(h, from, len), 2.4, 3.4, 1.0, m::hand_steel()),
         Part::extrude(
-            &format!("{name}_slot"),
-            Outline::rrect(
-                0.0,
-                -(from + 5.0 + len - 1.9 * w) * 0.5,
-                (w * 0.13).max(1.2),
-                len - 1.9 * w - from - 5.0,
-                0.5,
-                2,
-            ),
-            6.85,
-            0.25,
-            0.0,
-            m::recess(),
+            &format!("{name}_inlay"),
+            blade(h - 1.3, white, len - 2.4),
+            5.6,
+            1.2,
+            0.5,
+            m::lacquer(),
         ),
         Part::dome(
             &format!("{name}_cap"),
@@ -1406,7 +1421,30 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, whit
             0.6,
             [m::hub_turned(), m::anglage()],
         ),
-    ]
+    ];
+    if white - from > 10.0 {
+        let window = Outline::rrect(0.0, -(from + white) * 0.5, w - 5.0, white - from - 6.0, 1.0, 2);
+        v.push(Part::extrude(
+            &format!("{name}_window"),
+            window,
+            5.75,
+            0.2,
+            0.0,
+            m::recess(),
+        ));
+    }
+    if bar > 0.0 {
+        let cross = Outline::rrect(0.0, -bar, w - 1.0, 2.2, 0.4, 2);
+        v.push(Part::extrude(
+            &format!("{name}_bar"),
+            cross,
+            6.6,
+            0.5,
+            0.2,
+            m::hand_steel(),
+        ));
+    }
+    v
 }
 
 /// The sprites the cluster turns at run time.
@@ -1523,7 +1561,7 @@ fn sprites() -> Vec<Sprite> {
     // The real hands are white batons (RESEARCH.md §11.2 item 2): white lacquer over the blade, as
     // PorscheAnalog's hands, so the body stays white in every light key (polished steel mirrored the
     // dark studio in the swing keys and left only the lume lit).
-    let lacquer = || mat::enamel([0.80, 0.84, 0.90]).named("hand_lacquer");
+    let lacquer = m::lacquer;
     // Reference 02: each wheel turns behind a V bracket with its ruby, so the brackets are a still
     // sprite the cluster draws over the wheels (12, 3, 6 and 9 o'clock).
     let mut brackets = Vec::new();
@@ -1601,14 +1639,14 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
-            what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, 17.0, 6.6, lacquer()),
+            what: "the rev hand (0.575 R, open steel with a white tip, reference 09)",
+            parts: baton_hand("hand_rpm", [0.575 * cr, 0.12 * cr], 0.34 * cr, 0.23 * cr, 12.0, 5.0, 0.0),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
-            what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 11.0, 3.4, lacquer()),
+            what: "the speed hand (0.80 R, to the speed scale as the real car's; white inlay in a steel frame)",
+            parts: baton_hand("hand_speed", [SPEED_HAND * cr, 0.17 * cr], 0.18 * cr, 0.15 * cr, 9.0, 3.4, 0.56 * cr),
         },
         Sprite {
             file: "hand_sub",
@@ -1627,14 +1665,14 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
-            what: "the power hand (0.80 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, 8.0, 3.4, lacquer()),
+            what: "the power hand (0.80 of the right dial's radius, white inlay in a steel frame)",
+            parts: baton_hand("hand_power", [0.80 * rr, 0.20 * rr], 0.21 * rr, 0.20 * rr, 7.6, 3.2, 0.0),
         },
         Sprite {
             file: "hand_torque",
             size: 2.0 * (0.50 * rr + 6.0),
-            what: "the torque hand (0.50 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, 8.0, 3.4, lacquer()),
+            what: "the torque hand (0.50 of the right dial's radius, white inlay in a steel frame)",
+            parts: baton_hand("hand_torque", [0.56 * rr, 0.16 * rr], 0.34 * rr, 0.18 * rr, 7.6, 3.2, 0.0),
         },
     ]
 }
