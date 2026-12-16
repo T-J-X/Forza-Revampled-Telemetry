@@ -69,7 +69,44 @@ To fill: the before and after pair, the four states, the sequence, and `docs/han
 
 ## Direction check
 
-To fill at step 5 (the first build on plate v4).
+Run at the R1 fixes (2026-12-16, plate v5.1, sprites v5.2, board v3.3), with the fh6-visual-review method.
+
+### Frozen expectations (written 2026-12-16 01:50 UTC, before this round's cold look; not edited after)
+
+Honest note: while checking the code against board v3.3 I had already seen `02_mid_cruise_crop.png` of this build beside the board (`mockups/PaganiHorologerie/review/v33_vs_render_02.png`), so the cold look below is of the cockpit composite, mirror and luminance view, not a first sight of the build.
+
+- **Rank order:** 1 the gear on the drum; 2 the rev indication in the tach's chapter ring (build-up, shift, limiter tip); 3 the tach needle; 4 the speed needle; 5 the screen figures; 6 the porthole mechanisms; 7 the plate, rims, plaques and labels.
+- **Feature inventory and tolerances** (RESEARCH.md 1.1 plus the logged departures):
+  - F1 two analogue main dials at the edges, the screen between, rev counter LEFT, speed RIGHT (R4, R5): exact.
+  - F2 one porthole low in each dial with a toothed wheel that turns (R2): position within 10 px of 6 o'clock, wheel visibly toothed at the full frame.
+  - F3 dark chapter ring with cream-white numerals and ticks, red sector at the top of the rev range (R5, R6): red sector from the live shift rpm to the limiter (RL15), printed red only from the shift (RL18).
+  - F4 rev scale 270° from 7:30 to 4:30, one step above the live limiter (logged departure from about 240°): needle angle at the limiter within 1° of `Scale::angle`.
+  - F5 slim silver-white needles from a domed hub, resting near 7:30 (R7): needle within 1° of the data at rest.
+  - F6 PAGANI-style plaque on each cone carrying the unit (board v3.3): text inside the oval.
+  - F7 machined-aluminium crescent binnacle with a brow over the screen and a wordmark plaque under it (R3, R12): crescent silhouette as ref_01; satin finish and clous faces are logged departures under Lead · Design's ruling.
+  - F8 the screen: black, sparse cyan and yellow figures, no speed figure (R9, board v3.1): gear drum centred.
+  - F9 night lighting cool white (R11): print cream #D9CDB4 (board), no lavender rim (logged).
+- **Key frames:** data at the limiter from frame 29 or 30; tip strobe 30-41; gear change at 42; the new gear readable on frame 42 or 43 and settled by 48.
+- **Blur levels:** `glance` defaults (960x540, sigma 1.5) and its squint view; the coarse sheet with `--blur 6`.
+- **TJX's rejection patterns to check:** (a) nothing like the real car's display; (b) faint textures on vector shapes, materials only at 2x; (c) one slab with blobs stuck on, or a backing panel the real display lacks; (d) flat modern widgets, not the "2027 future" bar; (e) murky or frosted glass (no glass here: NOT ASSESSED).
+
+### Cold look (`review/cold_cockpit.png`, `cold_mirror.png`, `02_mid_cruise_cockpit_cvd_sheet.png`; written before reopening the notes, spec, board or references)
+
+1. A mid-grey binnacle with a double-lobed outline holds two round dials at its ends and a raised black rectangular screen between them, with a small oval plaque under the screen and a round black button at the lower left.
+2. The eye goes first to the large white 4 in the screen's centre, then the left dial's needle, then the right dial's needle at the top, then the cyan figures.
+3. Readable values: gear 4 with 3 above and 5 below in a dimmer grey; the left needle near 5 on a 0 to 9 scale marked ×1000; the right needle at 120 on a 0 to 240 scale marked mph; BOOST 5.6 psi, TORQUE 105 lb-ft, POWER 104 hp, LAT G 0.18 g, LONG G 0.08 g.
+4. Colours: cream numerals and ticks, cyan figures on the left, yellow on the right, a small red mark at the left dial's 9, a white gear and needles, blue dots on the porthole bridges.
+5. The knurled outer bezels, the domed hubs and the porthole wheels show highlights; the pyramid-patterned chapter faces and the turned cones show shading and fine circular lines.
+6. The plate between the dials is an even mid-grey with a soft lighter top edge; at this size it shows little texture.
+7. In the luminance view the gear is the brightest mass, then the numerals and figures; the red mark merges into the grey.
+8. Mirrored, the layout is nearly symmetric; only the button, the screen's two columns and the dials' scales change sides.
+
+**Failure first.** The likeliest rejection: the binnacle reads as one even grey slab with two dials set in it, not the Utopia's bright machined crescent, and the pyramid dial faces are not the Utopia's plain chapter ring. Checked against the named rejections:
+- (a) nothing like the real display: the arrangement matches ref_01 (tach left, speed right, screen between, portholes at 6 o'clock), and the surface finishes do not (gate crops `r1_gate_182a5b4d/r3_r9_parity/ahp_ref_1to1.png`). The finishes are with Lead · Design (logged).
+- (b) faint textures: the plate's satin and the cones' turning read at 1:1 (`cold_cockpit.png`); the plate reads as flat grey at the full frame (line 6 above). Finding.
+- (c) one slab with blobs: the plate is one part, as the real binnacle is, but its flat even tone is a risk. Finding, the same as (b).
+- (d) flat modern widgets: no; the dials are rendered hardware with turning wheels.
+- (e) glass: NOT ASSESSED, the dash has no glass.
 
 ## Departures (RESEARCH.md, "Board v3 and v3.1 and the build's departures")
 

@@ -1,11 +1,20 @@
 //! The gear drum in the screen's centre (the Utopia's vertical drum, RESEARCH.md "Step 1
 //! completed ahead", answer 9; board v3): the previous gear dim above, the current one bright
 //! in the window, the next dim below. On a change the drum rolls one place, like a date disc at
-//! midnight, on the tokens' `fast` spring: an upshift brings the new gear up from below.
+//! midnight: an upshift brings the new gear up from below. The roll starts a third of a place
+//! out, so the new gear is in the window and large on its first frame, and settles inside six
+//! frames on its own critically damped spring (R1 gate, DGM5: the tokens' `fast` spring left a
+//! shrunken old gear and a half-cut new one on the first frame and rolled for ten).
 
 use fh6_kit::anim::{Spring, SpringSpec};
 use fh6_kit::math::finite_or;
 use fh6_kit::Gear;
+
+/// The roll's spring: T 0.08 s, critically damped (settled to under 2 px of the 112 px pitch
+/// within six 60 Hz frames).
+pub const ROLL_SPRING: SpringSpec = SpringSpec::new(0.08, 1.0);
+/// How far out (in places) a new gear starts its roll.
+pub const ROLL_START: f32 = 0.35;
 
 /// The drum's order: R, N, 1 to 10.
 const ORDER: [Gear; 12] = [
@@ -69,7 +78,7 @@ impl Drum {
             // the drum one place low (positive roll), so the new gear rises into the window.
             let d = index(self.gear) as f32 - index(gear) as f32;
             let from = (self.roll.value() + d).clamp(-1.0, 1.0);
-            self.roll.reset(-from);
+            self.roll.reset((-from).clamp(-ROLL_START, ROLL_START));
             self.gear = gear;
         }
         self.roll.update(0.0, finite_or(dt, 0.0).max(0.0));
@@ -108,10 +117,9 @@ impl Drum {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_kit::tokens::Tokens;
 
     fn drum() -> Drum {
-        Drum::new(Tokens::default().springs.fast)
+        Drum::new(ROLL_SPRING)
     }
 
     #[test]
@@ -131,21 +139,23 @@ mod tests {
     }
 
     #[test]
-    fn an_upshift_rises_from_below_and_settles_within_a_third_of_a_second() {
-        let mut d = drum();
+    fn an_upshift_rises_from_below_readable_at_once_and_settles_within_six_frames() {
+        let mut d = Drum::new(ROLL_SPRING);
         d.update(Gear::Forward(3), 1.0 / 60.0);
         assert_eq!(d.roll(), 0.0, "no roll on the first frame");
         d.update(Gear::Forward(4), 1.0 / 60.0);
-        assert!(d.roll() > 0.5, "the new gear starts one place low: {}", d.roll());
-        for _ in 0..20 {
+        let first = d.roll();
+        assert!(first > 0.05 && first <= ROLL_START, "low but in the window: {first}");
+        for _ in 0..5 {
             d.update(Gear::Forward(4), 1.0 / 60.0);
         }
-        assert!(d.roll().abs() < 0.05 && d.roll() > -0.1, "settled: {}", d.roll());
+        assert!(d.roll().abs() * 112.0 < 2.0, "settled by frame 6: {}", d.roll());
+        assert!(d.roll() >= -1e-4, "no overshoot past the window's centre");
 
-        let mut e = drum();
+        let mut e = Drum::new(ROLL_SPRING);
         e.update(Gear::Forward(4), 1.0 / 60.0);
         e.update(Gear::Forward(3), 1.0 / 60.0);
-        assert!(e.roll() < -0.5, "a downshift comes from above");
+        assert!(e.roll() < -0.05, "a downshift comes from above");
     }
 
     #[test]

@@ -8,6 +8,7 @@
 //! per 1,000 rpm on the Utopia's 0–7 face (a 28-tooth pinion on the 30-tooth wheel), the speed
 //! wheel 1.2° per km/h (48 on 30).
 
+use fh6_kit::anim::Smoothed;
 use fh6_kit::math::{finite_or, smoothstep};
 
 /// The crown wheel's teeth.
@@ -34,6 +35,61 @@ pub fn wheel_angle(needle_travel: f32, ratio: f32) -> f32 {
 #[must_use]
 pub fn teeth(deg_per_s: f32) -> f32 {
     1.0 - smoothstep(FADE_FROM_DEG_S, FADE_TO_DEG_S, finite_or(deg_per_s, 0.0).abs())
+}
+
+/// The wheel speed's smoothing (s). The needle spring's step per frame is uneven, so the raw
+/// speed flicked the teeth between sharp and blurred for single frames (R1 gate, V24); smoothed,
+/// the blur rises and falls over several frames.
+pub const SPIN_TAU_S: f32 = 0.1;
+/// The blur's spread when the teeth are gone: two tooth pitches, so the teeth run together into
+/// a ring and the spokes smear as they would on a camera.
+pub const BLUR_SPREAD_DEG: f32 = 2.0 * 360.0 / TEETH as f32;
+/// Copies drawn across the spread while the wheel blurs.
+pub const BLUR_COPIES: u32 = 6;
+
+/// One porthole wheel's spin: its smoothed speed and how much it blurs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spin {
+    speed: Smoothed<f32>,
+}
+
+impl Default for Spin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Spin {
+    /// At rest.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut speed = Smoothed::new(0.0, SPIN_TAU_S);
+        speed.reset(0.0);
+        Self { speed }
+    }
+
+    /// Feeds the wheel's speed this frame (degrees/s, either sign).
+    pub fn update(&mut self, deg_per_s: f32, dt: f32) {
+        let sample = finite_or(deg_per_s, 0.0).abs();
+        self.speed.update(sample, finite_or(dt, 0.0).max(0.0));
+    }
+
+    /// Back at rest (a resume or the first frame).
+    pub fn reset(&mut self) {
+        self.speed.reset(0.0);
+    }
+
+    /// How sharp the teeth draw (1 sharp, 0 fully blurred).
+    #[must_use]
+    pub fn teeth(&self) -> f32 {
+        teeth(self.speed.value())
+    }
+
+    /// The blur's spread (radians), 0 while the teeth are sharp.
+    #[must_use]
+    pub fn spread(&self) -> f32 {
+        (1.0 - self.teeth()) * BLUR_SPREAD_DEG.to_radians()
+    }
 }
 
 #[cfg(test)]
@@ -78,5 +134,32 @@ mod tests {
         let pitch = 360.0 / TEETH as f32;
         assert!(teeth(pitch * 0.5 * 60.0) <= 1e-6);
         assert_eq!(teeth(f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn an_uneven_needle_step_never_flicks_the_teeth_for_one_frame() {
+        // The gate's case: a wheel at the fade's edge whose per-frame step jumps about.
+        let mut spin = Spin::new();
+        let dt = 1.0 / 60.0;
+        let mut prev = spin.teeth();
+        for f in 0..90 {
+            let step = if f % 3 == 0 {
+                FADE_TO_DEG_S * 1.4
+            } else {
+                FADE_FROM_DEG_S * 0.3
+            };
+            spin.update(step, dt);
+            let t = spin.teeth();
+            assert!((t - prev).abs() < 0.35, "frame {f}: {prev} to {t}");
+            prev = t;
+        }
+        assert_eq!(Spin::new().spread(), 0.0, "a wheel at rest is sharp");
+        let mut fast = Spin::new();
+        for _ in 0..60 {
+            fast.update(FADE_TO_DEG_S * 2.0, dt);
+        }
+        assert!((fast.spread() - BLUR_SPREAD_DEG.to_radians()).abs() < 1e-3);
+        fast.reset();
+        assert_eq!(fast.teeth(), 1.0);
     }
 }

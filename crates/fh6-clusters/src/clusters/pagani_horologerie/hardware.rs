@@ -22,6 +22,9 @@ const DIR: &str = "pagani_horologerie";
 /// File stems; the key's digit and `.png` follow.
 const PLATE: &str = "plate_cockpit_k";
 const NEEDLE: &str = "needle_k";
+const HUB: &str = "hub_k";
+/// The hub sprite's side (px).
+pub const HUB_SIDE: f32 = 66.0;
 const CROWN: &str = "crown_wheel_k";
 const BRIDGE: &str = "port_bridge_k";
 
@@ -34,8 +37,11 @@ pub struct Sprites {
     /// The binnacle plate: crescent, screen recess, logo plaque, both dials' collars, rims,
     /// faces, cones and portholes.
     pub plate: Keys,
-    /// The needle and its hub (to 0.92 R), pivot at the centre.
+    /// The needle's blade and counterweight (to 0.92 R), pivot at the centre; turned.
     pub needle: Keys,
+    /// The needle's hub dome, drawn unturned over the blade so its highlight stays with the
+    /// key light (R1 gate, OOP3: baked into the needle, it turned with the needle).
+    pub hub: Keys,
     /// The porthole's 30-tooth crown wheel, the part that turns.
     pub crown: Keys,
     /// The porthole bridge (screws and jewel), drawn above the wheel.
@@ -65,6 +71,7 @@ impl Sprites {
         for k in 0..KEYS {
             s.plate[k] = load(setup, PLATE, k);
             s.needle[k] = load(setup, NEEDLE, k);
+            s.hub[k] = load(setup, HUB, k);
             s.crown[k] = load(setup, CROWN, k);
             s.bridge[k] = load(setup, BRIDGE, k);
         }
@@ -93,6 +100,12 @@ pub fn needle_frames() -> [Rect; 2] {
         frame(geom::TACH_C, geom::NEEDLE_SIDE),
         frame(geom::SPEED_C, geom::NEEDLE_SIDE),
     ]
+}
+
+/// The hub frames, on the needles' pivots: the tach's, then the speedometer's.
+#[must_use]
+pub fn hub_frames() -> [Rect; 2] {
+    [frame(geom::TACH_C, HUB_SIDE), frame(geom::SPEED_C, HUB_SIDE)]
 }
 
 /// The porthole frames (wheel and bridge share them): the tach's, then the speedometer's.
@@ -159,6 +172,7 @@ mod tests {
         for (stem, w, h) in [
             (PLATE, 1440, 560),
             (NEEDLE, 325, 325),
+            (HUB, 66, 66),
             (CROWN, 110, 110),
             (BRIDGE, 110, 110),
         ] {

@@ -7,8 +7,15 @@
 //! | Left 2 | TORQUE | `power_watts`, `current_engine_rpm`: P × 60 ÷ (2π n) | covered (computed) |
 //! | Left 3 | POWER | `power_watts` (kW or hp, the power unit) | covered |
 //! | Right 1 | FUEL | `fuel` 0..1, hidden when full (≥ 0.995, `OOP10`) or not sent | decoded, unverified |
-//! | Right 2 | TYRES | mean of `tire_temp_*` (Forza sends °F; °C in km/h) | decoded, unverified |
-//! | Right 3 | TRIP | `distance_traveled` (km or mi) | decoded, unverified |
+//! | Right 2 | TYRES | mean of `tire_temp_*` (Forza sends °F; °C in km/h), when any is sent | decoded, unverified |
+//! | Right 3 | TRIP | `distance_traveled` (km or mi), when sent | decoded, unverified |
+//! | Right 2, fallback | LAT G | `acceleration_x` ÷ g | covered by the golden packets |
+//! | Right 3, fallback | LONG G | `acceleration_z` ÷ g | covered by the golden packets |
+//!
+//! Board v3.3 (R1 gate AHP9, OOP10): the tyre and trip offsets are unverified, so a slot whose
+//! value the game does not send (0) shows lateral or longitudinal G from the verified acceleration
+//! instead of a dead "0 °F" or "0.0 mi". The figure and its unit are drawn apart, the unit smaller
+//! (AHP11: a 4-digit torque ends clear of the drum lip).
 //!
 //! Board v3 drew OIL °C in left 2. The packet has no oil temperature, so board v3.1
 //! (orch-hypercar, 2026-12-15) puts TORQUE there (kW × 9549 ÷ rpm, 0 at or below 300 rpm) and
@@ -38,6 +45,8 @@ pub const TORQUE_MIN_RPM: f32 = 300.0;
 pub const FUEL_FULL: f32 = 0.995;
 /// Low fuel: the figure takes the warning role.
 pub const FUEL_LOW: f32 = 0.12;
+/// G in m/s² (the packet's acceleration is in m/s²).
+pub const G: f32 = 9.806_65;
 /// Forza titles have sent tyre temperatures in °F (as `bosch_ddu::race`).
 pub const TYRE_TEMP_IN_F: bool = true;
 /// The figures change at most this often (s), so they read rather than churn.
@@ -58,6 +67,10 @@ pub enum Row {
     Tyres,
     /// Distance this session.
     Trip,
+    /// Lateral acceleration (the TYRES slot's fallback).
+    LatG,
+    /// Longitudinal acceleration (the TRIP slot's fallback).
+    LongG,
 }
 
 /// The rows of the left column, top down.
@@ -76,7 +89,21 @@ impl Row {
             Row::Fuel => "FUEL",
             Row::Tyres => "TYRES",
             Row::Trip => "TRIP",
+            Row::LatG => "LAT G",
+            Row::LongG => "LONG G",
         }
+    }
+}
+
+/// What a slot shows for `v`: its own row, its fallback when the game does not send the value
+/// (tyres, trip), or nothing (fuel full or not sent).
+#[must_use]
+pub fn shown(row: Row, v: &Values) -> Option<Row> {
+    match row {
+        Row::Fuel => v.fuel.map(|_| Row::Fuel),
+        Row::Tyres if v.tyre_c.is_none() => Some(Row::LatG),
+        Row::Trip if v.trip_m.is_none() => Some(Row::LongG),
+        _ => Some(row),
     }
 }
 
@@ -114,10 +141,14 @@ pub struct Values {
     pub power_w: f32,
     /// Fuel 0..1, `None` when hidden.
     pub fuel: Option<f32>,
-    /// Mean tyre temperature, °C.
-    pub tyre_c: f32,
-    /// Distance, m.
-    pub trip_m: f32,
+    /// Mean tyre temperature, °C; `None` when the game sends none.
+    pub tyre_c: Option<f32>,
+    /// Distance, m; `None` when the game sends none.
+    pub trip_m: Option<f32>,
+    /// Lateral acceleration, g.
+    pub lat_g: f32,
+    /// Longitudinal acceleration, g.
+    pub long_g: f32,
 }
 
 impl Values {
@@ -126,47 +157,52 @@ impl Values {
     pub fn from_packet(t: &FH6TelemetryData) -> Self {
         let fuel = finite_or(t.fuel, 0.0);
         let tyres = [t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr];
+        let sent = tyres.iter().any(|&r| finite_or(r, 0.0) > 0.0);
+        let trip = finite_or(t.distance_traveled, 0.0).clamp(0.0, 1.0e8);
+        let g = |a: f32| (finite_or(a, 0.0) / G).clamp(-9.99, 9.99);
         Self {
             boost_bar: finite_or(t.boost_psi, 0.0).clamp(-15.0, 150.0) / PSI_PER_BAR,
             torque_nm: torque_nm(t.power_watts, t.current_engine_rpm).min(1.0e5),
             power_w: finite_or(t.power_watts, 0.0).clamp(0.0, 1.0e8),
             fuel: (fuel > 0.0 && fuel < FUEL_FULL).then_some(fuel),
-            tyre_c: (tyres.iter().map(|&r| tyre_c(r)).sum::<f32>() / 4.0).clamp(-100.0, 1_000.0),
-            trip_m: finite_or(t.distance_traveled, 0.0).clamp(0.0, 1.0e8),
+            tyre_c: sent.then(|| (tyres.iter().map(|&r| tyre_c(r)).sum::<f32>() / 4.0).clamp(-100.0, 1_000.0)),
+            trip_m: (trip > 0.0).then_some(trip),
+            lat_g: g(t.acceleration_x),
+            long_g: g(t.acceleration_z),
         }
     }
 }
 
-/// One row's text: the figure and its unit.
+/// One row's figure, without its unit.
 pub type Figure = StackStr<16>;
 
-/// Writes `row`'s figure for `v` in the given units into `out` (cleared first). Returns false
-/// when the row is hidden (fuel full or not sent).
-pub fn format(row: Row, v: &Values, speed: SpeedUnit, power: PowerUnit, out: &mut Figure) -> bool {
+/// Writes the figure of the shown row `row` (from [`shown`]) for `v` in the given units into
+/// `out` (cleared first) and returns its unit, which the screen draws smaller.
+pub fn format(row: Row, v: &Values, speed: SpeedUnit, power: PowerUnit, out: &mut Figure) -> &'static str {
     out.clear();
     let metric = speed == SpeedUnit::Kmh;
-    // A figure that does not fit keeps what was written; 16 bytes hold every clamped value.
-    let _ = match row {
-        Row::Boost if metric => write!(out, "{:.1} bar", v.boost_bar),
-        Row::Boost => write!(out, "{:.1} psi", v.boost_bar * PSI_PER_BAR),
+    let (x, places, unit) = match row {
+        Row::Boost if metric => (v.boost_bar, 1, "bar"),
+        Row::Boost => (v.boost_bar * PSI_PER_BAR, 1, "psi"),
         Row::Torque => match power {
-            PowerUnit::Kw => write!(out, "{:.0} Nm", v.torque_nm),
-            PowerUnit::Hp => write!(out, "{:.0} lb-ft", v.torque_nm * LBFT_PER_NM),
+            PowerUnit::Kw => (v.torque_nm, 0, "Nm"),
+            PowerUnit::Hp => (v.torque_nm * LBFT_PER_NM, 0, "lb-ft"),
         },
         Row::Power => match power {
-            PowerUnit::Kw => write!(out, "{:.0} kW", v.power_w / 1000.0),
-            PowerUnit::Hp => write!(out, "{:.0} hp", v.power_w / W_PER_HP),
+            PowerUnit::Kw => (v.power_w / 1000.0, 0, "kW"),
+            PowerUnit::Hp => (v.power_w / W_PER_HP, 0, "hp"),
         },
-        Row::Fuel => match v.fuel {
-            Some(f) => write!(out, "{:.0} %", f * 100.0),
-            None => return false,
-        },
-        Row::Tyres if metric => write!(out, "{:.0} °C", v.tyre_c),
-        Row::Tyres => write!(out, "{:.0} °F", v.tyre_c * 1.8 + 32.0),
-        Row::Trip if metric => write!(out, "{:.1} km", v.trip_m / 1000.0),
-        Row::Trip => write!(out, "{:.1} mi", v.trip_m / M_PER_MILE),
+        Row::Fuel => (v.fuel.unwrap_or(0.0) * 100.0, 0, "%"),
+        Row::Tyres if metric => (v.tyre_c.unwrap_or(0.0), 0, "°C"),
+        Row::Tyres => (v.tyre_c.unwrap_or(0.0) * 1.8 + 32.0, 0, "°F"),
+        Row::Trip if metric => (v.trip_m.unwrap_or(0.0) / 1000.0, 1, "km"),
+        Row::Trip => (v.trip_m.unwrap_or(0.0) / M_PER_MILE, 1, "mi"),
+        Row::LatG => (v.lat_g, 2, "g"),
+        Row::LongG => (v.long_g, 2, "g"),
     };
-    true
+    // A figure that does not fit keeps what was written; 16 bytes hold every clamped value.
+    let _ = write!(out, "{x:.places$}");
+    unit
 }
 
 /// True when `row`'s figure takes the warning role (low fuel; colour is never the only cue:
@@ -214,7 +250,9 @@ mod tests {
 
     fn text(row: Row, v: &Values, speed: SpeedUnit, power: PowerUnit) -> Option<String> {
         let mut out = Figure::new();
-        format(row, v, speed, power, &mut out).then(|| out.as_str().to_owned())
+        let row = shown(row, v)?;
+        let unit = format(row, v, speed, power, &mut out);
+        Some(format!("{} {unit}", out.as_str()))
     }
 
     #[test]
@@ -236,8 +274,10 @@ mod tests {
             torque_nm: 568.0,
             power_w: 214_000.0,
             fuel: Some(0.62),
-            tyre_c: 71.0,
-            trip_m: 18_100.0,
+            tyre_c: Some(71.0),
+            trip_m: Some(18_100.0),
+            lat_g: 0.0,
+            long_g: 0.0,
         };
         let (k, m) = (SpeedUnit::Kmh, SpeedUnit::Mph);
         assert_eq!(text(Row::Boost, &v, k, PowerUnit::Kw).as_deref(), Some("0.8 bar"));
@@ -278,7 +318,41 @@ mod tests {
     fn tyres_convert_from_fahrenheit_and_average_the_four() {
         let mut t = FH6TelemetryData::default();
         (t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr) = (176.0, 176.0, 194.0, 194.0);
-        assert!((Values::from_packet(&t).tyre_c - 85.0).abs() < 1e-3);
+        assert!((Values::from_packet(&t).tyre_c.unwrap_or(0.0) - 85.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn unsent_tyres_and_trip_show_lateral_and_longitudinal_g_instead() {
+        let mut t = FH6TelemetryData {
+            acceleration_x: 1.12 * G,
+            acceleration_z: -0.84 * G,
+            ..FH6TelemetryData::default()
+        };
+        let v = Values::from_packet(&t);
+        let (k, kw) = (SpeedUnit::Kmh, PowerUnit::Kw);
+        assert_eq!(shown(Row::Tyres, &v), Some(Row::LatG));
+        assert_eq!(shown(Row::Trip, &v), Some(Row::LongG));
+        assert_eq!(text(Row::Tyres, &v, k, kw).as_deref(), Some("1.12 g"));
+        assert_eq!(text(Row::Trip, &v, k, kw).as_deref(), Some("-0.84 g"));
+        (t.tire_temp_fl, t.distance_traveled) = (176.0, 12_400.0);
+        let v = Values::from_packet(&t);
+        assert_eq!(shown(Row::Tyres, &v), Some(Row::Tyres), "one sent tyre is enough");
+        assert_eq!(shown(Row::Trip, &v), Some(Row::Trip));
+        assert_eq!(text(Row::Trip, &v, k, kw).as_deref(), Some("12.4 km"));
+    }
+
+    #[test]
+    fn a_four_digit_torque_figure_and_its_small_unit_stay_apart() {
+        let v = Values {
+            torque_nm: 1_681.0,
+            ..Values::default()
+        };
+        let mut out = Figure::new();
+        assert_eq!(
+            format(Row::Torque, &v, SpeedUnit::Mph, PowerUnit::Hp, &mut out),
+            "lb-ft"
+        );
+        assert_eq!(out.as_str(), "1240");
     }
 
     #[test]
@@ -293,22 +367,20 @@ mod tests {
                 t.distance_traveled,
             ) = (x, x, x, x, x);
             (t.tire_temp_fl, t.tire_temp_fr, t.tire_temp_rl, t.tire_temp_rr) = (x, x, x, x);
+            (t.acceleration_x, t.acceleration_z) = (x, x);
             let v = Values::from_packet(&t);
             for row in LEFT.into_iter().chain(RIGHT) {
+                let Some(row) = shown(row, &v) else { continue };
                 for speed in [SpeedUnit::Kmh, SpeedUnit::Mph] {
                     for power in [PowerUnit::Kw, PowerUnit::Hp] {
                         let mut out = Figure::new();
-                        if format(row, &v, speed, power, &mut out) {
-                            let s = out.as_str();
-                            assert!(
-                                !s.is_empty() && !s.contains("NaN") && !s.contains("inf"),
-                                "{row:?} {x}: {s}"
-                            );
-                            assert!(
-                                s.ends_with(|c: char| c.is_alphabetic() || c == '%'),
-                                "{row:?} {x}: cut to {s}"
-                            );
-                        }
+                        let unit = format(row, &v, speed, power, &mut out);
+                        let s = out.as_str();
+                        assert!(
+                            !s.is_empty() && !s.contains("NaN") && !s.contains("inf") && !unit.is_empty(),
+                            "{row:?} {x}: {s}"
+                        );
+                        assert!(s.ends_with(|c: char| c.is_ascii_digit()), "{row:?} {x}: cut to {s}");
                     }
                 }
             }

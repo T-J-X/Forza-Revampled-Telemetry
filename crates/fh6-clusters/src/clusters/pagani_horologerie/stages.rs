@@ -20,9 +20,9 @@ use fh6_kit::math::finite_or;
 use fh6_kit::tokens::RevStages;
 use fh6_kit::{Signals, Strobe, StrobeClock};
 
-/// The build-up arc's light, as a share of the shift's (board v3: 0.75 opacity), so the shift
+/// The build-up arc's light, as a share of the shift's (board v3.3: 0.85, so it reads against rest at a squint, R1 gate V7), so the shift
 /// frame is the brightest the ring shows (RL11).
-pub const BUILD_LEVEL: f32 = 0.75;
+pub const BUILD_LEVEL: f32 = 0.85;
 /// The limiter tip's length along the ring, in dial degrees: 11° is a 31 px chord at the ring's radius,
 /// under RL13's 42 px.
 pub const TIP_DEG: f32 = 11.0;
@@ -228,7 +228,7 @@ pub struct Look {
     pub ring: Option<Hue>,
     /// The ring arc's stroke width: 5 in the build-up, 9 from the shift.
     pub ring_width: f32,
-    /// The ring arc's opacity: 0.75 in the build-up ([`BUILD_LEVEL`]), 1 from the shift.
+    /// The ring arc's opacity: 0.85 in the build-up ([`BUILD_LEVEL`], board v3.3), 1 from the shift.
     pub ring_opacity: f32,
     /// The ring's glow (22 px at 0.18) from the shift on; none in the build-up.
     pub glow: bool,
@@ -260,7 +260,7 @@ impl Look {
         };
         Self {
             ring,
-            ring_width: if lit { 9.0 } else { 5.0 },
+            ring_width: 9.0,
             ring_opacity: if lit { 1.0 } else { BUILD_LEVEL },
             glow: lit,
             zone_opacity: if matches!(stage, Stage::Limiter) { 1.0 } else { ZONE_DIM },
@@ -480,7 +480,7 @@ mod tests {
         let build = Look::of(Stage::Build);
         assert_eq!(
             (build.ring, build.ring_width, build.ring_opacity),
-            (Some(Hue::Ink), 5.0, BUILD_LEVEL)
+            (Some(Hue::Ink), 9.0, BUILD_LEVEL)
         );
         assert_eq!(
             (build.lip, build.hub, build.glow),

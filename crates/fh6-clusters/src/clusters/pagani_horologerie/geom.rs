@@ -54,6 +54,15 @@ pub const SCREEN: [f32; 4] = [720.0 - 0.65 * D, 337.0 - R - 0.40 * D, 1.3 * D, 1
 pub const DRUM: [f32; 4] = [720.0 - 75.0, SCREEN[1] + (SCREEN[3] - 240.0) / 2.0 + 6.0, 150.0, 240.0];
 /// The drum's lip (the window round the current gear): 156 × 168 round the drum's middle.
 pub const DRUM_LIP: [f32; 4] = [DRUM[0] - 3.0, DRUM[1] + DRUM[3] / 2.0 - 84.0, DRUM[2] + 6.0, 168.0];
+/// The screen rows' inset from the screen's sides (board v3.1 `SX + 34`).
+pub const ROW_INSET: f32 = 34.0;
+/// The clear space a row keeps from the drum lip: half its 18 px halo plus 5 px (R1 gate AHP11).
+pub const LIP_CLEAR: f32 = 14.0;
+/// The width a screen row may take, from its inset to the lip's clear space (the same both sides).
+pub const ROW_ROOM: f32 = DRUM_LIP[0] - LIP_CLEAR - (SCREEN[0] + ROW_INSET);
+// The room holds a 4-digit figure and its unit (about 4 × 11 px + 5 px + 32 px for "1240 lb-ft")
+// before a row has to shrink.
+const _: () = assert!(ROW_ROOM >= 4.0 * 11.0 + 5.0 + 32.0);
 /// The current gear's cap height in the drum (Saira Condensed 700 at 168 px: cap ≈ 0.7 em).
 pub const GEAR_CAP: f32 = 118.0;
 
@@ -117,6 +126,9 @@ mod tests {
         }
         assert!(inside(SCREEN, DRUM));
         assert!(inside(SCREEN, DRUM_LIP));
+        // Both columns have the same room.
+        let right_room = SCREEN[0] + SCREEN[2] - ROW_INSET - (DRUM_LIP[0] + DRUM_LIP[2] + LIP_CLEAR);
+        assert!((ROW_ROOM - right_room).abs() < 1e-3, "{ROW_ROOM} vs {right_room}");
         for c in [TACH_C, SPEED_C] {
             assert!(inside(BOARD, [c[0] - R, c[1] - R, D, D]));
             let p = port(c);

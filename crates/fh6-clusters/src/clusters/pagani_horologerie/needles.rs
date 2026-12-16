@@ -12,21 +12,31 @@ pub const SWEEP_UP_S: f32 = 0.35;
 /// The sweep's fall back to the live value (s).
 pub const SWEEP_DOWN_S: f32 = 0.30;
 
-/// A needle following a value on a spring with feed-forward.
+/// A needle following a value on a spring with feed-forward, never past the value it follows.
+///
+/// The tokens' `needle` spring (T 0.07, ζ 0.75) rang past the data on the R1 gate's sequence
+/// (+10° on the climb, −15° after the upshift drop, DGM4). The needle keeps the period and the
+/// feed-forward but is critically damped (ζ at least 1), and what it shows only ever moves
+/// toward the data: each frame it takes the spring's value held between where it was and the
+/// target, so a fast drop or a noisy rate never reads past the data. A departure from the
+/// family's ζ 0.75, recorded in the handover.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Needle {
     spring: Spring,
     target: f32,
+    shown: f32,
     primed: bool,
 }
 
 impl Needle {
-    /// At rest at 0 on `spec` (the tokens' `needle` spring).
+    /// At rest at 0 on `spec` (the tokens' `needle` spring), damped to at least critical.
     #[must_use]
     pub fn new(spec: SpringSpec) -> Self {
+        let spec = SpringSpec::new(spec.period, finite_or(spec.zeta, 1.0).max(1.0));
         Self {
             spring: Spring::new(spec, 0.0),
             target: 0.0,
+            shown: 0.0,
             primed: false,
         }
     }
@@ -37,23 +47,26 @@ impl Needle {
         let target = finite_or(target, 0.0).max(0.0);
         if !self.primed {
             self.spring.reset(target);
+            self.shown = target;
             self.primed = true;
         }
         self.target = target;
         self.spring
             .update_tracking(target, finite_or(rate, 0.0), finite_or(dt, 0.0).max(0.0));
+        let (lo, hi) = (self.shown.min(target), self.shown.max(target));
+        self.shown = finite_or(self.spring.value(), target).clamp(lo, hi);
     }
 
     /// The value the needle shows.
     #[must_use]
     pub fn value(&self) -> f32 {
-        self.spring.value()
+        self.shown
     }
 
     /// True while the needle still moves toward its target.
     #[must_use]
     pub fn animating(&self) -> bool {
-        !self.spring.settled(self.target, 0.5)
+        (self.shown - self.target).abs() > 0.5 || !self.spring.settled(self.target, 0.5)
     }
 }
 
@@ -200,5 +213,32 @@ mod tests {
         );
         n.update(f32::NAN, f32::INFINITY, f32::NAN);
         assert!(n.value().is_finite());
+    }
+
+    #[test]
+    fn the_needle_never_reads_past_the_data_on_a_climb_a_hold_or_an_upshift_drop() {
+        // The R1 gate's case (DGM4): a 6,000 rpm/s pull to the limiter, a hold, then the
+        // upshift drop of 2,200 rpm in one frame, the rate taken from the data as the host does.
+        let mut n = Needle::new(Tokens::default().springs.needle);
+        let mut rpm = 3_000.0f32;
+        let mut prev = rpm;
+        n.update(rpm, 0.0, DT);
+        for f in 0..60 {
+            rpm = if f < 40 {
+                (rpm + 6_000.0 * DT).min(8_640.0)
+            } else {
+                8_640.0
+            };
+            n.update(rpm, (rpm - prev) / DT, DT);
+            prev = rpm;
+            assert!(n.value() <= rpm + 1e-3, "frame {f}: {} past {rpm}", n.value());
+        }
+        rpm = 6_420.0;
+        for f in 0..30 {
+            n.update(rpm, (rpm - prev) / DT, DT);
+            prev = rpm;
+            assert!(n.value() >= rpm - 1e-3, "drop frame {f}: {} under {rpm}", n.value());
+        }
+        assert!((n.value() - rpm).abs() < 1.0, "it settles on the data");
     }
 }

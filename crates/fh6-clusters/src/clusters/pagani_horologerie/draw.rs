@@ -4,32 +4,51 @@
 //! here allocates.
 use super::geom::{self, b, br, R, RING_R};
 use super::hardware::{self, Keys, KEYS};
+use super::porthole::{self, Spin};
 use super::readout::{self, Figure};
 use super::scale::{self, Scale};
-use super::stages::{self, Hue, LIP_DARK};
+use super::stages::{self, Hue, Stage, LIP_DARK};
 use super::PaganiHorologerie;
 use crate::common::label::{logo_zone, LogoVariant};
 use core::fmt::Write as _;
+use fh6_kit::math::smoothstep;
 use fh6_kit::{
-    vec2, Align, BlendMode, Cap, Color, FontId, Glow, ImagePaint, Painter, Palette, Rect, Shape, SpeedUnit, StackStr,
-    Stroke, TextStyle, VAlign, Vec2,
+    vec2, Align, BlendMode, Cap, Color, FontId, Glow, Gradient, ImagePaint, Painter, Palette, Rect, Shape, SpeedUnit,
+    StackStr, Stroke, TextStyle, VAlign, Vec2,
 };
 
 /// The screen's readout colours (the Utopia's cyan and yellow, board v3.1 `C.cyan`, `C.yel`;
 /// no token carries them).
 const CYAN: u32 = 0x003F_E0FF;
 const YELLOW: u32 = 0x00FF_D24A;
-/// The drum's face (board `drumG` mid stop).
+/// The drum's face (board `drumG` mid stop) and its stops at 0.28 and 0.72; black at the ends.
 const DRUM_FACE: u32 = 0x001A_1D22;
-/// The drum's pitch between places (board: the neighbours sit about 112 px from the gear).
-const DRUM_PITCH: f32 = 112.0;
+const DRUM_EDGE: u32 = 0x0012_1418;
+/// The neighbour gears' ink (board `C.inkDim`, at 0.55).
+const NEIGHBOUR_INK: u32 = 0x008F_8676;
+/// The drum's pitch between places (board v3.4: 102 px, so a neighbour's whole glyph sits inside
+/// the window and never reads as a cut-off mark; cold reviewer, 2026-12-16).
+const DRUM_PITCH: f32 = 102.0;
+/// The share of the window's height at each end where the cylinder turns away into black.
+const DRUM_RIM_FADE: f32 = 0.08;
+/// The dials' printed ink (board `C.ink`): the Utopia's cream print, not the palette's cool white
+/// (R1 gate). Red prints take the palette's warning role.
+const PRINT_INK: u32 = 0x00E8_DEC8;
 /// Cap heights (board font sizes × 0.7).
-const NUMERAL_CAP_TACH: f32 = R * 0.17 * 0.7;
-const NUMERAL_CAP_SPEED: f32 = R * 0.12 * 0.7;
-const UNIT_CAP: f32 = 11.0;
-const ROW_LABEL_CAP: f32 = 10.5;
+const NUMERAL_CAP_TACH: f32 = R * 0.22 * 0.7;
+const NUMERAL_CAP_SPEED: f32 = R * 0.15 * 0.7;
+/// The unit engraved in the cone's plaque (board v3.3: 13 px at 0.7, centred 43 px above the pivot).
+const UNIT_CAP: f32 = 9.1;
+const UNIT_OPACITY: f32 = 0.7;
+const PLAQUE_RISE: f32 = 43.0;
+/// The screen rows (board v3.3: label 19 px in cream at 0.8, figure 32 px, unit 20 px).
+const ROW_LABEL_CAP: f32 = 15.4;
+const ROW_LABEL_OPACITY: f32 = 1.0;
 const ROW_VALUE_CAP: f32 = 22.0;
-const NEIGHBOUR_CAP: f32 = 38.0;
+const ROW_UNIT_CAP: f32 = 14.0;
+/// The space between a figure and its unit.
+const ROW_UNIT_GAP: f32 = 5.0;
+const NEIGHBOUR_CAP: f32 = 34.0;
 /// The hub lamp (Lead · Design R0): a lume ring round the needle's hub.
 const HUB_LAMP_R: f32 = 13.0;
 const HUB_LAMP_W: f32 = 3.0;
@@ -42,7 +61,7 @@ const FALLBACK_RIM: f32 = 0.16;
 pub(super) struct Faces {
     /// The gear (Saira Condensed 700).
     pub gear: FontId,
-    /// Dial numerals (Saira Semi Condensed 500).
+    /// Dial numerals (Saira Semi Condensed 600, board v3.3: the 4.5:1 blur gate).
     pub numeral: FontId,
     /// The screen's values (Saira Condensed 600, narrower, so a 4-digit torque clears the drum).
     pub value: FontId,
@@ -141,14 +160,15 @@ impl PaganiHorologerie {
             }
             self.draw_screen(p, &pal);
             let [tach_frame, speed_frame] = hardware::needle_frames();
+            let [tach_hub, speed_hub] = hardware::hub_frames();
             let [tach_port, speed_port] = hardware::port_frames();
             self.draw_tach(p, &pal);
-            self.draw_porthole(p, &pal, tach_port, self.tach_wheel, self.tach_teeth, &w);
-            self.draw_needle(p, &pal, tach_frame, self.tach_angle, &w);
+            self.draw_porthole(p, &pal, tach_port, self.tach_wheel, &self.tach_spin, &w);
+            self.draw_needle(p, &pal, tach_frame, tach_hub, self.tach_angle, &w);
             self.draw_hub_lamp(p, tach_frame.center());
-            self.draw_speedo(p, &pal);
-            self.draw_porthole(p, &pal, speed_port, self.speed_wheel, self.speed_teeth, &w);
-            self.draw_needle(p, &pal, speed_frame, self.speed_angle, &w);
+            self.draw_speedo(p);
+            self.draw_porthole(p, &pal, speed_port, self.speed_wheel, &self.speed_spin, &w);
+            self.draw_needle(p, &pal, speed_frame, speed_hub, self.speed_angle, &w);
             logo_zone(p, br(geom::LOGO), &self.logo, self.faces.wide, LogoVariant::Dial, &pal);
         });
     }
@@ -200,13 +220,19 @@ impl PaganiHorologerie {
                 }
             }
         }
-        // Ticks: every minor step; red from the live shift rpm (board line 41).
-        let shift = self.sig.shift_rpm;
+        // Ticks: every minor step; the red zone's print turns red only from the shift (RL18,
+        // board v3.3), in the cream print before.
+        let print = Color::rgb_u32(PRINT_INK);
+        let shift = if self.rev.stage() >= Stage::Shift {
+            self.sig.shift_rpm
+        } else {
+            0.0
+        };
         for i in 0..s.ticks() {
             let (v, major) = s.tick(i);
             let a = s.angle(v);
             let red = shift > 0.0 && v >= shift - 1e-3;
-            let ink = if red { pal.roles.warning } else { pal.roles.ink };
+            let ink = if red { pal.roles.warning } else { print };
             let (out, wdt, op) = if major {
                 (geom::TICK_MAJOR_OUT, 3.2, 0.95)
             } else {
@@ -217,7 +243,7 @@ impl PaganiHorologerie {
                 ink.fade(op),
             );
         }
-        // Numerals in thousands, red from the shift.
+        // Numerals in thousands, red from the shift (RL18).
         let mut text: StackStr<8> = StackStr::default();
         for i in 0..s.numerals() {
             let v = s.numeral(i);
@@ -227,21 +253,18 @@ impl PaganiHorologerie {
             }
             let red = shift > 0.0 && v >= shift - 1e-3;
             let style = TextStyle::new(self.faces.numeral, NUMERAL_CAP_TACH)
-                .paint(if red { pal.roles.warning } else { pal.roles.ink })
+                .paint(if red { pal.roles.warning } else { print })
                 .align(Align::Center, VAlign::CapMiddle);
             p.text(polar(c, geom::NUMERAL_R, s.angle(v)), text.as_str(), &style);
         }
-        let unit = TextStyle::new(self.faces.label, UNIT_CAP)
-            .paint(pal.roles.ink_muted)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tracking(0.12);
-        p.text(c + vec2(0.0, -R * 0.30), "\u{d7}1000 rpm", &unit);
+        plaque(p, &self.faces, c, "\u{d7}1000");
     }
 
     /// The speedometer's ticks, numerals and unit.
-    fn draw_speedo(&self, p: &mut Painter<'_>, pal: &Palette) {
+    fn draw_speedo(&self, p: &mut Painter<'_>) {
         let c = b(geom::SPEED_C);
         let s = Scale::speed(self.sig.unit);
+        let print = Color::rgb_u32(PRINT_INK);
         for i in 0..s.ticks() {
             let (v, major) = s.tick(i);
             let a = s.angle(v);
@@ -252,11 +275,11 @@ impl PaganiHorologerie {
             };
             p.fill(
                 &Shape::line(polar(c, geom::TICK_IN, a), polar(c, out, a), wdt),
-                pal.roles.ink.fade(op),
+                print.fade(op),
             );
         }
         let style = TextStyle::new(self.faces.numeral, NUMERAL_CAP_SPEED)
-            .paint(pal.roles.ink)
+            .paint(print)
             .align(Align::Center, VAlign::CapMiddle);
         let mut text: StackStr<8> = StackStr::default();
         for i in 0..s.numerals() {
@@ -267,25 +290,25 @@ impl PaganiHorologerie {
             }
             p.text(polar(c, geom::NUMERAL_R, s.angle(v)), text.as_str(), &style);
         }
-        let unit = TextStyle::new(self.faces.label, UNIT_CAP)
-            .paint(pal.roles.ink_muted)
-            .align(Align::Center, VAlign::CapMiddle)
-            .tracking(0.12);
         let label = match self.sig.unit {
             SpeedUnit::Kmh => "km/h",
             SpeedUnit::Mph => "mph",
         };
-        p.text(c + vec2(0.0, -R * 0.30), label, &unit);
+        plaque(p, &self.faces, c, label);
     }
 
     /// A needle at `angle` (kit radians): the rendered needle turned from 12 o'clock, or a slim
     /// line and hub.
-    fn draw_needle(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, angle: f32, w: &[f32; KEYS]) {
+    fn draw_needle(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, hub: Rect, angle: f32, w: &[f32; KEYS]) {
         let turn = angle + core::f32::consts::FRAC_PI_2;
-        if !blend_turned(p, &self.sprites.needle, frame, w, turn) {
+        let blade = blend_turned(p, &self.sprites.needle, frame, w, turn);
+        if !blade {
             let c = frame.center();
             p.fill(&Shape::line(c, polar(c, R * 0.92, angle), 3.0), pal.roles.ink);
-            p.fill(&Shape::circle(c, 9.0), hw(pal, 0.5));
+        }
+        // The hub stays put under the key light while the blade turns beneath it.
+        if !blend(p, &self.sprites.hub, hub, w) && !blade {
+            p.fill(&Shape::circle(frame.center(), 9.0), hw(pal, 0.5));
         }
     }
 
@@ -302,21 +325,25 @@ impl PaganiHorologerie {
     }
 
     /// A porthole: the crown wheel turned by `wheel` (radians) under its bridge, or a procedural
-    /// wheel and bridge. As the wheel spins too fast for its teeth (`teeth` under 1) it fades to a
-    /// soft disc, so it never aliases into a backward crawl.
-    fn draw_porthole(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, wheel: f32, teeth: f32, w: &[f32; KEYS]) {
-        let teeth = teeth.clamp(0.0, 1.0);
-        if teeth < 1.0 {
-            p.fill(
-                &Shape::circle(frame.center(), frame.width() * 0.4),
-                hw(pal, 0.08).fade(1.0 - teeth),
-            );
-        }
-        let drawn = teeth <= 0.0
-            || p.scoped(|p| {
-                p.set_opacity(teeth);
-                blend_turned(p, &self.sprites.crown, frame, w, wheel)
-            });
+    /// wheel and bridge. As the wheel spins too fast for its teeth it blurs round its axis
+    /// ([`porthole::Spin::spread`]): copies across the spread, each new one at 1/k so they
+    /// average, so the teeth run into a ring and never alias into a backward crawl.
+    fn draw_porthole(&self, p: &mut Painter<'_>, pal: &Palette, frame: Rect, wheel: f32, spin: &Spin, w: &[f32; KEYS]) {
+        let spread = spin.spread();
+        let drawn = if spread <= 1e-4 {
+            blend_turned(p, &self.sprites.crown, frame, w, wheel)
+        } else {
+            let n = porthole::BLUR_COPIES;
+            let mut drawn = true;
+            for k in 0..n {
+                let a = wheel + spread * (k as f32 / (n - 1) as f32 - 0.5);
+                drawn &= p.scoped(|p| {
+                    p.set_opacity(1.0 / (k + 1) as f32);
+                    blend_turned(p, &self.sprites.crown, frame, w, a)
+                });
+            }
+            drawn
+        };
         if !drawn {
             let c = frame.center();
             let r = frame.width() * 0.36;
@@ -336,28 +363,44 @@ impl PaganiHorologerie {
     fn draw_screen(&self, p: &mut Painter<'_>, pal: &Palette) {
         let drum = br(geom::DRUM);
         let look = self.rev.look();
+        // The drum is a cylinder (board v3.1): its face fades to black above and below.
         let face = Color::rgb_u32(DRUM_FACE);
-        p.fill(&Shape::round_rect(drum, 10.0), face);
+        let edge = Color::rgb_u32(DRUM_EDGE);
+        p.fill(
+            &Shape::round_rect(drum, 10.0),
+            Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
+                .stop(0.0, Color::BLACK)
+                .stop(0.28, edge)
+                .stop(0.5, face)
+                .stop(0.72, edge)
+                .stop(1.0, Color::BLACK),
+        );
         let [prev, cur, next] = self.drum.labels();
-        let roll = self.drum.roll() * DRUM_PITCH;
+        let roll = self.drum.roll();
         let mid = drum.center();
+        let bright = pal.roles.ink;
+        let dim = Color::rgb_u32(NEIGHBOUR_INK).fade(0.55);
         p.scoped(|p| {
             p.clip(drum, 10.0);
-            let neighbour = TextStyle::new(self.faces.gear, NEIGHBOUR_CAP)
-                .paint(pal.roles.ink_muted.fade(0.55))
-                .align(Align::Center, VAlign::CapMiddle);
-            let gear = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
-                .paint(pal.roles.ink)
-                .align(Align::Center, VAlign::CapMiddle);
-            if let Some(t) = prev {
-                p.text(mid + vec2(0.0, roll - DRUM_PITCH), t, &neighbour);
+            for (label, place) in [(prev, roll - 1.0), (cur, roll), (next, roll + 1.0)] {
+                let Some(t) = label else { continue };
+                // Size and ink follow the place on the cylinder: full at the window's centre,
+                // a neighbour's one place out.
+                let k = smoothstep(0.0, 1.0, place.abs());
+                let style = TextStyle::new(self.faces.gear, geom::GEAR_CAP + (NEIGHBOUR_CAP - geom::GEAR_CAP) * k)
+                    .paint(bright.lerp(dim, k))
+                    .align(Align::Center, VAlign::CapMiddle);
+                p.text(mid + vec2(0.0, place * DRUM_PITCH), t, &style);
             }
-            if let Some(t) = cur {
-                p.text(mid + vec2(0.0, roll), t, &gear);
-            }
-            if let Some(t) = next {
-                p.text(mid + vec2(0.0, roll + DRUM_PITCH), t, &neighbour);
-            }
+            // The cylinder turns away at the window's ends: the figures darken into it.
+            p.fill(
+                &Shape::rect(drum),
+                Gradient::linear(vec2(0.0, drum.min.y), vec2(0.0, drum.max.y))
+                    .stop(0.0, Color::BLACK)
+                    .stop(DRUM_RIM_FADE, Color::BLACK.fade(0.0))
+                    .stop(1.0 - DRUM_RIM_FADE, Color::BLACK.fade(0.0))
+                    .stop(1.0, Color::BLACK),
+            );
         });
         // The lip: dark at rest and in the build-up, warm at the shift, red and strobing on the limiter.
         let lip_rect = br(geom::DRUM_LIP);
@@ -376,24 +419,25 @@ impl PaganiHorologerie {
         self.draw_rows(p, pal);
     }
 
-    /// The six figures: BOOST, TORQUE, POWER on the left in cyan; FUEL, TYRES, TRIP on the right
-    /// in yellow (red when low). The first row sits 70 px under the screen's top, 90 px apart.
+    /// The six figures: BOOST, TORQUE, POWER on the left in cyan; FUEL, TYRES (or LAT G), TRIP
+    /// (or LONG G) on the right in yellow (red when low). The first row sits 70 px under the
+    /// screen's top, 90 px apart; each figure carries its unit smaller beside it.
     fn draw_rows(&self, p: &mut Painter<'_>, pal: &Palette) {
         let [sx, sy, sw, _] = geom::SCREEN;
         let v = self.readouts.values();
         let mut fig = Figure::default();
         for (rows, x, colour, align) in [
-            (readout::LEFT, sx + 34.0, CYAN, Align::Left),
-            (readout::RIGHT, sx + sw - 34.0, YELLOW, Align::Right),
+            (readout::LEFT, sx + geom::ROW_INSET, CYAN, Align::Left),
+            (readout::RIGHT, sx + sw - geom::ROW_INSET, YELLOW, Align::Right),
         ] {
             for (i, row) in rows.into_iter().enumerate() {
-                fig.clear();
-                if !readout::format(row, v, self.sig.unit, self.sig.power_unit, &mut fig) {
+                let Some(row) = readout::shown(row, v) else {
                     continue;
-                }
+                };
+                let unit = readout::format(row, v, self.sig.unit, self.sig.power_unit, &mut fig);
                 let y = sy + 70.0 + 90.0 * i as f32;
                 let label = TextStyle::new(self.faces.label, ROW_LABEL_CAP)
-                    .paint(pal.roles.ink_muted)
+                    .paint(Color::rgb_u32(PRINT_INK).fade(ROW_LABEL_OPACITY))
                     .align(align, VAlign::Baseline)
                     .tracking(0.13);
                 p.text(b([x, y]), row.label(), &label);
@@ -402,13 +446,48 @@ impl PaganiHorologerie {
                 } else {
                     Color::rgb_u32(colour)
                 };
-                let value = TextStyle::new(self.faces.value, ROW_VALUE_CAP)
+                // A figure too wide for its column shrinks to fit, so it never reaches the lip.
+                let full = TextStyle::new(self.faces.value, ROW_VALUE_CAP);
+                let full_unit = TextStyle::new(self.faces.value, ROW_UNIT_CAP);
+                let k = fit_scale(
+                    p.measure(fig.as_str(), &full).width + ROW_UNIT_GAP + p.measure(unit, &full_unit).width,
+                    geom::ROW_ROOM,
+                );
+                let value = TextStyle::new(self.faces.value, ROW_VALUE_CAP * k)
                     .paint(ink)
-                    .align(align, VAlign::Baseline);
-                p.text(b([x, y + 34.0]), fig.as_str(), &value);
+                    .align(Align::Left, VAlign::Baseline);
+                let small = TextStyle::new(self.faces.value, ROW_UNIT_CAP * k)
+                    .paint(ink)
+                    .align(Align::Left, VAlign::Baseline);
+                let fig_w = p.measure(fig.as_str(), &value).width;
+                let unit_w = p.measure(unit, &small).width;
+                let left = match align {
+                    Align::Right => x - fig_w - ROW_UNIT_GAP - unit_w,
+                    _ => x,
+                };
+                p.text(b([left, y + 36.0]), fig.as_str(), &value);
+                p.text(b([left + fig_w + ROW_UNIT_GAP, y + 36.0]), unit, &small);
             }
         }
     }
+}
+
+/// The scale that fits a row of `width` px into `room` px: 1 when it fits, never above 1 or below 0.5.
+fn fit_scale(width: f32, room: f32) -> f32 {
+    if width > room && width > 0.0 && room > 0.0 {
+        (room / width).clamp(0.5, 1.0)
+    } else {
+        1.0
+    }
+}
+
+/// The dial's unit, engraved centred in the cone's oval plaque (board v3.3, R1 gate AHP12).
+fn plaque(p: &mut Painter<'_>, faces: &Faces, c: Vec2, text: &str) {
+    let style = TextStyle::new(faces.label, UNIT_CAP)
+        .paint(Color::rgb_u32(PRINT_INK).fade(UNIT_OPACITY))
+        .align(Align::Center, VAlign::CapMiddle)
+        .tracking(0.06);
+    p.text(c + vec2(0.0, -PLAQUE_RISE), text, &style);
 }
 
 /// The procedural plate: both dial faces and the screen recess as dark hardware with thin rims,
@@ -428,4 +507,18 @@ fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
     let screen = br(geom::SCREEN);
     p.fill(&Shape::round_rect(screen, 18.0), hw(pal, 0.015));
     p.stroke(&Shape::round_rect(screen, 18.0), rim, rim_px);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_too_wide_for_its_column_shrinks_and_one_that_fits_does_not() {
+        assert_eq!(fit_scale(80.0, geom::ROW_ROOM), 1.0, "a 4-digit figure and unit fit");
+        let k = fit_scale(2.0 * geom::ROW_ROOM, geom::ROW_ROOM);
+        assert!((k - 0.5).abs() < 1e-6);
+        assert!((fit_scale(1.25 * geom::ROW_ROOM, geom::ROW_ROOM) * 1.25 - 1.0).abs() < 1e-5);
+        assert_eq!(fit_scale(f32::NAN, geom::ROW_ROOM), 1.0);
+    }
 }

@@ -56,9 +56,9 @@ pub struct PaganiHorologerie {
     speed_angle: f32,
     tach_wheel: f32,
     speed_wheel: f32,
-    /// How sharp each crown wheel's teeth draw (1 sharp, 0 a soft disc), from its speed.
-    tach_teeth: f32,
-    speed_teeth: f32,
+    /// Each crown wheel's smoothed spin, which sets its blur.
+    tach_spin: porthole::Spin,
+    speed_spin: porthole::Spin,
     drum: Drum,
     readouts: Readouts,
     light: VirtualLight,
@@ -77,9 +77,9 @@ impl PaganiHorologerie {
         let wide = setup.fonts.role(FontRole::Wide);
         let faces = Faces {
             gear: setup.fonts.find("Saira Condensed", 700, false).unwrap_or(display),
-            numeral: setup.fonts.find("Saira Semi Condensed", 500, false).unwrap_or(display),
+            numeral: setup.fonts.find("Saira Semi Condensed", 700, false).unwrap_or(display),
             value: setup.fonts.find("Saira Condensed", 600, false).unwrap_or(display),
-            label: setup.fonts.find("Titillium Web", 600, false).unwrap_or(text),
+            label: setup.fonts.find("Titillium Web", 700, false).unwrap_or(text),
             wide,
         };
         let rev_scale = Scale::rev(0.0);
@@ -100,9 +100,9 @@ impl PaganiHorologerie {
             speed_angle: rev_scale.angle(0.0),
             tach_wheel: 0.0,
             speed_wheel: 0.0,
-            tach_teeth: 1.0,
-            speed_teeth: 1.0,
-            drum: Drum::new(t.springs.fast),
+            tach_spin: porthole::Spin::new(),
+            speed_spin: porthole::Spin::new(),
+            drum: Drum::new(drum::ROLL_SPRING),
             readouts: Readouts::new(),
             light: VirtualLight::new(t),
             logo: Logo::default(),
@@ -153,8 +153,13 @@ impl Cluster for PaganiHorologerie {
         let tach_wheel = porthole::wheel_angle(self.tach_angle - scale::ZERO, porthole::TACH_RATIO);
         let speed_wheel = porthole::wheel_angle(self.speed_angle - scale::ZERO, porthole::SPEED_RATIO);
         if dt > 0.0 && !fresh {
-            self.tach_teeth = porthole::teeth((tach_wheel - self.tach_wheel).to_degrees() / dt);
-            self.speed_teeth = porthole::teeth((speed_wheel - self.speed_wheel).to_degrees() / dt);
+            self.tach_spin
+                .update((tach_wheel - self.tach_wheel).to_degrees() / dt, dt);
+            self.speed_spin
+                .update((speed_wheel - self.speed_wheel).to_degrees() / dt, dt);
+        } else if fresh {
+            self.tach_spin.reset();
+            self.speed_spin.reset();
         }
         self.tach_wheel = tach_wheel;
         self.speed_wheel = speed_wheel;
