@@ -43,3 +43,11 @@ P1 and P2 posted (`D:\FH6\dashes\gtr_nismo_mfd\POSTS.md`); R0 asked (request 202
 
 ### 2026-12-16 · Board r5 R0 HOLD, r5.1 R0 PASS
 Lead · Design held r5 on the limiter on-phase only: the strobe measured 44x44 px and its on frame was the same picture as shift. It also turned down the flat glint clamp (it wanted a knee to 0.35) and asked for the numerals to light by the live span. r5.1 (`boards\r5_1\`) made the on-phase bars white-hot `#FFE8EC` with a red edge (strobe 38x38 px), lit numerals and ticks by the shift-to-limiter span (6,000-shift car shown), and knee-mapped the rims (static p95 0.195 / 0.195 / 0.173). **R0 PASS** on r5.1. Its condition: plates v2 show no pile at the 0.35 cap, at Asset check and at Lead · Design stage 4. Code starts after the plates pass.
+
+## 2026-12-16 · Plates v3
+
+- Plates v2 failed the thread's own check before Asset check. The rims clipped at linear 1.0 on 1.4 % of their opaque pixels even in a 16-bit PNG two stops under exposure (tach 1,907 px, pod 730 px; the real scene peak is 47), so the knee stacked them at the cap (tach 2,482 px in 0.340-0.345). The SDXL face (seed 3302) drew diagonal knitted cord, not a 2x2 twill (KPR8).
+- v3: the rims render to float EXR. One exposure per part covers its three keys (tach x0.520, pod x0.490, MFM x0.629), setting the opaque p95 to 0.18. A log shoulder from 0.20 carries each part's peak onto 0.34 with slope 1 at the knee.
+- Measured per plate: opaque p95 0.172-0.186, max 0.34, and the top 0.005 bin always holds fewer pixels than the bin below (tach 32-34 vs 48-51, pod 14-15 vs 24-30, MFM none).
+- The face is a 2x2 twill drawn by the recipe: 64 tows per 1024 tile, weft 0.6 of warp, seamless by construction.
+- Sheets: `D:\FH6\dashes\gtr_nismo_mfd\plates_v3\`.
