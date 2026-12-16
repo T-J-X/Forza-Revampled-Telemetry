@@ -132,11 +132,35 @@ const PLATE_STOPS: f32 = -3.0;
 fn skin() -> String {
     std::env::var("BUGATTI_SKIN").unwrap_or_default()
 }
-/// The forged carbon skin's flakes and fibre directions: the scrim's shared v3b tile, as GT7
-/// Cockpit Pro's pod uses it, and the size one tile covers.
-const SKIN_CARBON: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_layout.png";
-const SKIN_DIRECTION: &str = r"D:\FH6\orchestrators\scrim\forged_carbon\forged_carbon_v3b_direction.png";
-const SKIN_CARBON_TILE: f32 = 1100.0;
+/// The forged carbon skin's flakes (TJX, 2026-12-16: "you can use comfy ui for 2d"): cool, clean
+/// and even, after the first tile read as rust.
+const SKIN_FLAKES: Recipe = Recipe {
+    name: "bugatti_tourbillon_forged_flakes",
+    prompt: "top-down macro photograph of a polished forged carbon fibre composite panel, chopped \
+             carbon tow chips pressed flat in random directions, large angular overlapping flakes, \
+             black and cool graphite grey, silky satin sheen that differs from flake to flake, \
+             clean new hypercar part, completely flat surface filling the whole frame, even soft \
+             light, seamless tileable texture, physically based material scan",
+    negative: "rust, brown, orange, warm colours, chipped paint, scratches, dirt, stone, marble, \
+               granite, camouflage, leaves, woven carbon, twill, weave, text, logo, frame, border, \
+               edges, cracks, holes, bright white, glare",
+    seed: 26_061,
+};
+/// The digital skin's light: folded silk of light, warped along the rev ring by the study script.
+const SKIN_SILK: Recipe = Recipe {
+    name: "bugatti_tourbillon_silk_light",
+    prompt: "abstract flowing translucent ribbons of soft light on pure black, thin folded silk \
+             veils, smooth long horizontal waves from left to right, fine luminous edges, gentle \
+             gradients, elegant minimal, white light, monochrome, high detail, long exposure light \
+             painting",
+    negative: "colour, text, logo, people, face, grid, noise, grain, particles, sparkles, stars, \
+               smoke, fire, bright background, grey background, hard edges, lens flare",
+    seed: 26_062,
+};
+/// Where the studies' textures go.
+const SKIN_TEXTURES: &str = r"D:\FH6\dashes\bugatti_tourbillon\skins\textures";
+const SKIN_CARBON: &str = r"D:\FH6\dashes\bugatti_tourbillon\skins\textures\forged_flakes.png";
+const SKIN_CARBON_TILE: f32 = 700.0;
 /// The plate's exposure before the highlight roll-off (linear scale, on the light as it would
 /// be at 0 stops): the brushed aluminium body lands at about 0.30 (board v2.9 R0).
 const PLATE_EXPOSURE: f32 = 0.38;
@@ -676,12 +700,10 @@ mod m {
             "obsidian" => mat::piano_black(),
             "burnt_titanium" => satin([0.40, 0.365, 0.33], 0.33),
             "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
-                .set("coat", 0.35)
-                .set("coat_rough", 0.30)
-                .set("dark", 0.004)
-                .set("light", 0.30)
-                .set("direction", super::SKIN_DIRECTION)
-                .set("aniso", 0.85),
+                .set("coat", 1.0)
+                .set("coat_rough", 0.10)
+                .set("dark", 0.0025)
+                .set("light", 0.20),
             _ => satin([0.84, 0.88, 0.95], 0.3),
         }
         .named("housing_satin")
@@ -891,14 +913,15 @@ fn plate_scene() -> Scene {
         -10.0,
         |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(outside(&holes, x, y)),
         |x, y, _| body(x, y),
-        |_, _, _| 0,
+        // The rolled tubes round the dials take the bezels' metal (a skin may set it apart).
+        |x, y, _| if rim(x, y) < 18.0 { 3 } else { 0 },
     );
     sc.add(Part::mesh(
         "housing",
         [0.0, 0.0],
         0.0,
         housing,
-        vec![m::housing(), m::anglage(), m::wall()],
+        vec![m::housing(), m::anglage(), m::wall(), m::bezel()],
     ));
     // Each opening is a milled pocket (reference 02): the casting rolls over a broad soft edge down
     // to a dark ledge, a fine inner land catches the light, and the hole falls away. The band is
@@ -1326,9 +1349,9 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
 
 /// A centre hand (reference 02): a slim steel stem from the hub, a broad white baton from `from`
 /// to the pointed tip at `len`, and a steel arrow for the counterweight. `hub` is the stem's half
-/// width at the hub and `spear` the half width of a spear head (0 for none): the rev hand's is wider than the speed hand's, so its edges show on both sides
+/// width at the hub: the rev hand's is wider than the speed hand's, so its edges show on both sides
 /// when the two cross (Lead · Design, 2026-12-16).
-fn baton_hand(name: &str, len: f32, from: f32, tail: f32, [w, spear]: [f32; 2], hub: f32, white: Mat) -> Vec<Part> {
+fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, white: Mat) -> Vec<Part> {
     let h = w * 0.5;
     let stem = outline(vec![
         [-hub, 0.0],
@@ -1336,26 +1359,13 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, [w, spear]: [f32; 2], 
         [hub * 0.88, -from - 4.0],
         [hub, 0.0],
     ]);
-    let baton = if spear > 0.0 {
-        let neck = -len + spear * 2.0;
-        outline(vec![
-            [-h, -from],
-            [-h * 0.82, neck + 3.0],
-            [-spear, neck],
-            [0.0, -len],
-            [spear, neck],
-            [h * 0.82, neck + 3.0],
-            [h, -from],
-        ])
-    } else {
-        outline(vec![
-            [-h, -from],
-            [-h * 0.82, -len + w],
-            [0.0, -len],
-            [h * 0.82, -len + w],
-            [h, -from],
-        ])
-    };
+    let baton = outline(vec![
+        [-h, -from],
+        [-h * 0.82, -len + w],
+        [0.0, -len],
+        [h * 0.82, -len + w],
+        [h, -from],
+    ]);
     let (shaft, head) = (hub * 0.76, hub * 1.76);
     let arrow = outline(vec![
         [-shaft, 0.0],
@@ -1575,13 +1585,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
             what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, [13.0, 13.0], 6.6, lacquer()),
+            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, 17.0, 6.6, lacquer()),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
             what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, [11.0, 0.0], 3.4, lacquer()),
+            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 11.0, 3.4, lacquer()),
         },
         Sprite {
             file: "hand_sub",
@@ -1601,13 +1611,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
             what: "the power hand (0.80 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, [8.0, 0.0], 3.4, lacquer()),
+            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, 8.0, 3.4, lacquer()),
         },
         Sprite {
             file: "hand_torque",
             size: 2.0 * (0.50 * rr + 6.0),
             what: "the torque hand (0.50 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, [8.0, 0.0], 3.4, lacquer()),
+            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, 8.0, 3.4, lacquer()),
         },
     ]
 }
@@ -1922,6 +1932,31 @@ fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     Ok(out)
 }
 
+/// `im` as neutral grey, its luminance stretched from the `range` quantiles to black and white.
+fn grey_levels(im: &img::Img, range: (f32, f32)) -> img::Img {
+    let lum = |x: usize, y: usize| {
+        if im.c < 3 {
+            im.get(x, y, 0)
+        } else {
+            0.2126 * im.get(x, y, 0) + 0.7152 * im.get(x, y, 1) + 0.0722 * im.get(x, y, 2)
+        }
+    };
+    let mut all: Vec<f32> = (0..im.h)
+        .flat_map(|y| (0..im.w).map(move |x| (x, y)))
+        .map(|(x, y)| lum(x, y))
+        .collect();
+    all.sort_by(f32::total_cmp);
+    let at = |q: f32| {
+        let i = (q * all.len().saturating_sub(1) as f32) as usize;
+        all.get(i).copied().unwrap_or(0.0)
+    };
+    let (lo, hi) = (at(range.0), at(range.1));
+    img::Img::from_fn(im.w, im.h, 3, |x, y| {
+        let v = ((lum(x, y) - lo) / (hi - lo).max(1.0e-4)).clamp(0.0, 1.0);
+        [v, v, v, 1.0]
+    })
+}
+
 /// Builds the sub-dial frost (ComfyUI), the movement plate and the sprites (Blender), and writes
 /// the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
@@ -1931,6 +1966,21 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let skin = skin();
     if !skin.is_empty() {
         // A study: only the plate, to the dash's folder on the FH6 drive; no asset is touched.
+        let study = match skin.as_str() {
+            "forged_carbon" => Some((&SKIN_FLAKES, "forged_flakes.png", (0.02, 0.98))),
+            "silk_light" => Some((&SKIN_SILK, "silk_light.png", (0.30, 0.998))),
+            _ => None,
+        };
+        if let Some((recipe, file, range)) = study {
+            println!("  comfyui {} ({GRAIN_SIZE} px, seed {})", recipe.name, recipe.seed);
+            let made = texture::make_texture(&ctx.paths, recipe, GRAIN_SIZE, &scratch.join("textures"))?;
+            let dir = Path::new(SKIN_TEXTURES);
+            std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+            img::save_png(&grey_levels(&img::load(&made)?, range), &dir.join(file), true, true)?;
+            if skin == "silk_light" {
+                return Ok(());
+            }
+        }
         let plate = plate_scene();
         println!("  blender movement plate, skin {skin}");
         let out = plate.render(&ctx.paths, &scratch.join(format!("skin_{skin}")))?;
