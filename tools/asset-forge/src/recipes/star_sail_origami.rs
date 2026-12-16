@@ -47,10 +47,30 @@ struct Octave {
 
 /// Coarse buckles to fine crinkle. Weights are per cell, so the fine octaves are shallow.
 const OCTAVES: [Octave; 4] = [
-    Octave { cells: 7, weight: 0.55, warp: 0.35, crease: 0.50 },
-    Octave { cells: 18, weight: 0.60, warp: 0.30, crease: 0.42 },
-    Octave { cells: 44, weight: 0.40, warp: 0.25, crease: 0.36 },
-    Octave { cells: 104, weight: 0.18, warp: 0.20, crease: 0.30 },
+    Octave {
+        cells: 7,
+        weight: 0.55,
+        warp: 0.35,
+        crease: 0.50,
+    },
+    Octave {
+        cells: 18,
+        weight: 0.60,
+        warp: 0.30,
+        crease: 0.42,
+    },
+    Octave {
+        cells: 44,
+        weight: 0.40,
+        warp: 0.25,
+        crease: 0.36,
+    },
+    Octave {
+        cells: 104,
+        weight: 0.18,
+        warp: 0.20,
+        crease: 0.30,
+    },
 ];
 
 /// Builds the set: the film crinkle height map.
@@ -77,7 +97,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             if let Err(e) = img::save_png(&lit, &vdir.join("film_crinkle_lit_master.png"), false, true) {
                 eprintln!("  lit preview not written: {e}");
             }
-            if let Err(e) = img::save_png(&lit.crop(1024, 1024, 1024, 1024), &vdir.join("crop_1to1_centre.png"), false, true) {
+            if let Err(e) = img::save_png(
+                &lit.crop(1024, 1024, 1024, 1024),
+                &vdir.join("crop_1to1_centre.png"),
+                false,
+                true,
+            ) {
                 eprintln!("  crop not written: {e}");
             }
         }
@@ -191,7 +216,10 @@ fn crinkle_height(size: usize, seed: u64) -> img::Img {
         }
         [sum, 0.0, 0.0, 0.0]
     });
-    let (lo, hi) = h.data.iter().fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+    let (lo, hi) = h
+        .data
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
     let span = (hi - lo).max(1e-9);
     for v in &mut h.data {
         *v = (*v - lo) / span;
@@ -226,9 +254,18 @@ mod tests {
         let min = h.data.iter().copied().fold(1.0_f32, f32::min);
         assert!((max - 1.0).abs() < 1e-5 && min.abs() < 1e-5);
         // Across the wrap the step is no bigger than inside the tile.
-        let step = |x0: usize, x1: usize| (0..256).map(|y| (h.get(x0, y, 0) - h.get(x1, y, 0)).abs()).fold(0.0_f32, f32::max);
+        let step = |x0: usize, x1: usize| {
+            (0..256)
+                .map(|y| (h.get(x0, y, 0) - h.get(x1, y, 0)).abs())
+                .fold(0.0_f32, f32::max)
+        };
         let inside = step(127, 128).max(step(63, 64)).max(step(191, 192));
-        assert!(step(255, 0) <= inside * 1.5 + 1e-3, "seam {} vs inside {}", step(255, 0), inside);
+        assert!(
+            step(255, 0) <= inside * 1.5 + 1e-3,
+            "seam {} vs inside {}",
+            step(255, 0),
+            inside
+        );
     }
 
     #[test]
