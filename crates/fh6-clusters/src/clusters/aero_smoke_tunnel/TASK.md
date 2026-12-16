@@ -2,6 +2,12 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+- Current step: 4, Penpot board. Board r2 drawn (local 4K PNGs in `D:\FH6\dashes\aero_smoke_tunnel\boards\r2\`), P1 posted, R0 requested from Lead · Design (20261216-0903).
+- Next: Penpot import when the penpot seat comes up (IDs into README.md); loop the board on R0 findings; then ComfyUI smoke grain and Blender frame, nozzle and clay-car plates.
+- Blockers: none (Penpot seat queued).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
