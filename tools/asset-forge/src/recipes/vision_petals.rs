@@ -49,17 +49,19 @@ const PLATE_PROMPT: &str = "360 degree equirectangular panorama of a calm still 
     low dark hills on the far shore, the last faint warm glow along the horizon, soft high clouds, \
     the water a dark mirror of the sky, very dark and quiet, minimal, long exposure photograph, \
     wide equirectangular panorama";
-const PLATE_NEGATIVE: &str = "people, boat, building, car, text, logo, watermark, sun, moon, stars, bright \
+const PLATE_NEGATIVE: &str = "people, person, hikers, figures, crowd, tree, bush, island, boat, building, car, text, logo, watermark, sun, moon, stars, bright \
     sky, daylight, lens flare, frame, border, vignette, cartoon, illustration, painting, blurry, \
     jpeg artifacts, path, road, trail, track, gravel, rocks, sand, beach, shore in the foreground, \
     grain, noise";
-const PLATE_SEED: u64 = 51_207;
-/// How hard the seam column is repainted: low enough that the repaint keeps the lake and the
-/// sky it joins and invents nothing (0.55 drew a gravel path down the seam, 2026-12-16).
-const SEAM_DENOISE: f32 = 0.40;
+const PLATE_SEED: u64 = 51_203;
+/// How hard the seam column is repainted: enough to join two halves of a different hue (0.40
+/// left a hard cut with seed 51207, 2026-12-16). With 0.55 and no path in the negative, seed
+/// 51203 once drew a gravel path down the seam; the negative now bans it.
+const SEAM_DENOISE: f32 = 0.55;
 /// Half-width of the repainted seam band, as a share of the plate's width.
-const SEAM_HALF_WIDTH: f32 = 0.045;
-const _: () = assert!(SEAM_DENOISE <= 0.45);
+const SEAM_HALF_WIDTH: f32 = 0.07;
+/// Columns either side of the left/right wrap that are mixed with their partner across it.
+const WRAP_BAND: usize = 48;
 /// Plate size (2:1).
 const PLATE_SIZE: (usize, usize) = (4096, 2048);
 /// Radiance of the plate's white on the cyclorama: the dusk horizon shows in the rounded edges
@@ -325,7 +327,7 @@ fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     let graph = serde_json::to_string(&sdxl::build(&job)).map_err(|e| tool_err("comfyui", e.to_string()))?;
     let fp = fingerprint(&[
         graph.as_bytes(),
-        format!("x-seam v2 {SEAM_DENOISE} {SEAM_HALF_WIDTH}").as_bytes(),
+        format!("x-seam v4 {SEAM_DENOISE} {SEAM_HALF_WIDTH} {WRAP_BAND}").as_bytes(),
     ]);
     let fp_path = out.with_extension("fp");
     if out.is_file() && std::fs::read_to_string(&fp_path).is_ok_and(|s| s == fp) {
@@ -370,10 +372,26 @@ fn dusk_plate(ctx: &Ctx, scratch: &Path) -> Result<PathBuf> {
     )?
     .to_channels(3);
     c.free();
-    let plate = big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false);
+    let plate = join_wrap(&big.resize(PLATE_SIZE.0, PLATE_SIZE.1, false), WRAP_BAND);
     img::save_png(&plate, &out, false, true)?;
     img::write_file(&fp_path, fp.as_bytes())?;
     Ok(out)
+}
+
+/// Joins the plate's left and right edges. The 4x upscaler pads the borders, which left a faint
+/// step at the wrap (seed 51203, 2026-12-16). Within `band` columns of the wrap each column is
+/// mixed with the column the same distance across it: half and half at the wrap, its own value
+/// from `band` on.
+fn join_wrap(p: &Img, band: usize) -> Img {
+    let w = p.w;
+    let band = band.min(w / 2).max(1);
+    Img::from_fn(w, p.h, 3, |x, y| {
+        let d = x.min(w - 1 - x) as f32;
+        let k = 0.5 * (1.0 - img::smoothstep(0.0, band as f32, d));
+        let m = w - 1 - x;
+        let mix = |c: usize| p.get(x, y, c) * (1.0 - k) + p.get(m, y, c) * k;
+        [mix(0), mix(1), mix(2), 1.0]
+    })
 }
 
 fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -481,6 +499,21 @@ mod tests {
         for word in ["path", "road", "trail", "grain"] {
             assert!(PLATE_NEGATIVE.contains(word), "{word}");
         }
+    }
+
+    #[test]
+    fn the_wrap_join_makes_the_edges_meet() {
+        let p = Img::from_fn(256, 4, 3, |x, _| {
+            let v = x as f32 / 255.0;
+            [v, 1.0 - v, 0.5, 1.0]
+        });
+        let j = join_wrap(&p, WRAP_BAND);
+        for c in 0..3 {
+            assert!((j.get(0, 1, c) - j.get(255, 1, c)).abs() < 1e-6);
+            // the middle is untouched
+            assert_eq!(j.get(128, 1, c), p.get(128, 1, c));
+        }
+        assert!(PLATE_NEGATIVE.contains("people") && PLATE_NEGATIVE.contains("hikers"));
     }
 
     #[test]
