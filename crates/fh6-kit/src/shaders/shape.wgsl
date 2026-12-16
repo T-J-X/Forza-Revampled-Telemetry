@@ -67,6 +67,11 @@ struct Globals {
     // glass and 256 px round it (renderer.rs `mirror_region`).
     mirror_min: vec2<f32>,
     mirror_max: vec2<f32>,
+    // The black underlay's transmission, decoded (renderer.rs `Globals::world_gain`).
+    world_gain: f32,
+    pad0: f32,
+    pad1: f32,
+    pad2: f32,
 };
 
 struct Paint {
@@ -1194,7 +1199,8 @@ fn optic_glass(in: VsOut, p: vec2<f32>, frag: vec2<f32>, kind: u32, flags: u32) 
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.y), lod).g,
             textureSampleLevel(world_tex, samp, world_uv(wp + n.xy * reach.z), lod).b,
         );
-        under = under + world * srgb_decode(vec3<f32>(1.0 - veil));
+        // Seen through the black underlay, as the game around the piece is.
+        under = under + world * g.world_gain * srgb_decode(vec3<f32>(1.0 - veil));
         veil = 1.0;
     }
 

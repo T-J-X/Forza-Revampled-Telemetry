@@ -66,3 +66,7 @@ Generate `mockups/LfaV10Nurburgring/index.html`; write `HANDOVER.md` with the be
 Walk the closing checklist; run the four quality-bar skills, design critique, accessibility review and `rust-review`; run the six-lead panel and the checker on the final build; fix or report each confirmed finding; merge by AGENTS.md rule 16 and post the `MERGED LfaV10Nurburgring` line with the `origin/main` head in the dash thread and the chain thread.
 - Done when: the Done rule holds on `origin/main` and HISTORY.md records the merge.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

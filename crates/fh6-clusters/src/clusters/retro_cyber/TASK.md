@@ -13,7 +13,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 From `D:\FH6\audit\2026-12-01\findings.md`, section RetroCyber (4K crop, mid cruise): items 1 to 4 below. The audit also notes the VFD look is convincing on the speed and the rev bar.
 
-Design sign-off issue: not opened yet (2026-12-01)
+Design sign-off issue: [#102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102), opened 2026-12-01 by the design sign-off board: `DESIGN SIGN-OFF RetroCyber: no`, 36 confirmed findings on the build of `main` 5fbe5a14.
 
 ## What is left, in order
 
@@ -66,3 +66,50 @@ The SDXL cache fingerprint leaves out steps and cfg; the recipe's geometry is ha
 Steps 2 to 10 of [CLUSTER_PROMPT.md](../../../../../program/phases/07-cluster-factory/CLUSTER_PROMPT.md) on a `claude/rework-*` branch: board first, ComfyUI then Blender, direction check, verify (both views, parked and dimmed bench), product page, handover, closing review, panel, rule 16 merge.
 - Done when: the Done rule holds on `origin/main` with the rework's handover sections and `MERGED RetroCyber` is posted.
 - Done: no
+
+### 11. Fix the design sign-off board's findings (issue #102)
+The board reviewed the dash on 1:1 crops of the 4K review set of `main` 5fbe5a14 and confirmed 36 findings. Each is a checklist item on [issue #102](https://github.com/T-J-X/Forza-Revampled-Telemetry/issues/102), with its evidence and the fix asked; the one-line list below is a pointer, the issue is the record. Do this before the merge item above.
+
+- F1 (design director, HMI/UX, cold reviewer) At the limiter the lit shift pods are dimmer than the tach and the G readout.
+- F2 (HMI/UX, cold reviewer) The printed labels, the scale figures and the rev numerals 0 to 7 are under 4.5:1.
+- F3 (HMI/UX) The lit power and boost slants are under 3:1 at glance size in cruise: 2.7:1 in the cockpit view and 2.9:1 in the hood view (gauges zone in `D:\FH6\dashes\retro_cyber\review\seat_ux\glance_02_mid_cruise\` and `glance_hood_02_mid_cruise\`).
+- F4 (HMI/UX) The power-scale figure re-ranges ("200 HP" in state 02, "500 HP" in state 03), so it is a dynamic readout.
+- F5 (design director, cold reviewer) The G readout is drawn as hollow outline digits and is brighter than the speed: p95 0.765 at 1462,1878 against the speed's 0.524 (`D:\FH6\dashes\retro_cyber\review\seat_director\gload_3x.png`; `mod.rs:1307-1313`).
+- F6 (HMI/UX) Gear 10 draws as "0." in one cell (`crates/fh6-clusters/src/common/seg7.rs:130`; the test at lines 1308 to 1312 asserts "10th gear reads 0.").
+- F7 (cold reviewer; confirmed in part) The lit pods' halo comes within about 1 px of the top of the numeral 7 and about 10 px of the 8 (`D:\FH6\dashes\retro_cyber\review\seat_checker\pods_f40_3x.png`).
+- F8 (cold reviewer; confirmed in part) The boost zero tick and its "0" sit in the gap between the POWER and BOOST slants (about 2470,1895; `mod.rs:1659-1669`).
+- F9 (research scout, cold reviewer) The tach is not the A70's shape, and the change is not logged.
+- F10 (research scout, cold reviewer) The red zone is described wrongly, and the render copies the error.
+- F11 (design director, research scout) The hues depart from the A70 with no logged change.
+- F12 (research scout) The pictograms that `RESEARCH.md` table row 14 promises ("Titillium Web labels (OFL) with drawn pictograms") are not drawn.
+- F13 (research scout) The shift bracket departs from `RESEARCH.md:71`.
+- F14 (cold reviewer; confirmed in part) The gear and the speed use different digit styles, and only the colour is logged.
+- F15 (research scout) The match table in `RESEARCH.md` (lines 53 to 63) marks rows "matched" with no measured render value beside the reference value.
+- F16 (design director) The family spec and the 3C mandate still describe the old pattern-setter.
+- F17 (design director, HMI/UX, research scout, cold reviewer; confirmed in part) What `RESEARCH.md` change F calls the 2027 step does not show at glance scale.
+- F18 (design director, research scout, cold reviewer) The A70's lens cannot be seen as a material and shows no reflections.
+- F19 (design director; the technical artist notes it cannot be tested) No render shows the lens bending anything.
+- F20 (research scout) The lens is palette-tinted sapphire, not the smoked acrylic the research sourced.
+- F21 (technical artist) The ComfyUI phosphor plate is a foam of round domes, 10 to 60 px across, not powdery phosphor (`assets/clusters/retro_cyber/phosphor_grain.png`; `D:\FH6\dashes\retro_cyber\review\seat_artist\asset_phosphor_1to1.png`).
+- F22 (technical artist) The plate tiles through a 20% crossfade (`img::make_seamless(&grey, 0.2)`, recipe line 409).
+- F23 (cold reviewer, technical artist; confirmed in part) The rendered surround is 12 px wide, and 10 px in the hood view, so at glance size it reads as a line.
+- F24 (design director; confirmed in part) Bright strokes stay lit in all 54 pictures of the cockpit static audit (`D:\FH6\dashes\retro_cyber\review\static_cockpit.txt`), above the 0.20 cap: the first tach bars (area 1 at 1420,1691, p95 0.510) and the G readout's "0." (areas 3 and 4 at 1462,1878,…
+- F25 (technical artist) The hood static audit ran on 4 pictures only, so its result (static p95 0.290, "no") is unconfirmed.
+- F26 (HMI/UX) After the upshift the pods show stages the rpm no longer calls for.
+- F27 (HMI/UX) Twelve halo pixels at the bracket's edge flash at 12 to 15 Hz with uneven phases: 8 px at 1 on / 3 off and 4 px at 2 on / 3 off, the fastest at 15.0 Hz (`D:\FH6\dashes\retro_cyber\review\flash.txt`).
+- F28 (cold reviewer; confirmed in part) In the strobe's off phase a single glance shows no shift cue.
+- F29 (design director, HMI/UX, research scout) The family's signature moment, the sector boot, is not in the review sequence.
+- F30 (design director, research scout) The dash has no Retro OSD colour key. A search of `crates/fh6-clusters/src/clusters/retro_cyber/` for "extra" or "config." finds nothing, `spec.md` and `README.md` list no key, and the only colour control is the global palette. `docs/DESIGN_BAR.md` section…
+- F31 (design director, research scout, technical artist) `RESEARCH.md` has no five-golden inspection note, names no reference packet, and has no sibling-uniqueness section and no reuse inventory.
+- F32 (research scout; confirmed in part) Two source attributions in `RESEARCH.md` do not match the cited pages.
+- F33 (research scout; confirmed in part) The tach scale clamps at 12,000 rpm (`MAX_THOUSANDS = 12`, `mod.rs:80` and `mod.rs:375`), so a car whose limiter is above 12,000 rpm saturates the tach before its limiter.
+- F34 (design director; confirmed in part) No render shows a square emblem or the Toyota mark in the logo zone.
+- F35 (technical artist) The asset recipe bypasses the hero library.
+- F36 (technical artist; confirmed in part) The Blender surround is written 8-bit at 2 px per local px (`depth='8'`, recipe line 281; 2864x1092 and 3520x772), and `assets/clusters/retro_cyber/ASSETS.md` has no column that names the masters.
+
+- Done when: every item is ticked on issue #102, or listed there as an open no with its reason, and the board has posted `DESIGN SIGN-OFF RetroCyber: yes` on the issue (or the remaining no's).
+- Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

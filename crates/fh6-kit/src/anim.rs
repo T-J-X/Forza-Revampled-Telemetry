@@ -319,10 +319,24 @@ impl Strobe {
         phase < self.duty
     }
 
-    /// Reduced-flash replacement: a 2 Hz breath between 0.35 and 1.
+    /// Depth of the reduced-flash breath (tokens `motion.limiterStrobe.reducedFlash.depthPct`,
+    /// 40%): the breath runs between `1 - depth` and 1.
+    pub const REDUCED_FLASH_DEPTH: f32 = 0.40;
+    /// Rate of the reduced-flash breath in Hz (tokens `reducedFlash.hz`).
+    pub const REDUCED_FLASH_HZ: f32 = 2.0;
+
+    /// Reduced-flash replacement: a 2 Hz sine breath between 0.6 and 1, the tokens' 40% depth
+    /// ([`Strobe::REDUCED_FLASH_DEPTH`]).
     #[must_use]
     pub fn breath(t: f32) -> f32 {
-        0.675 + 0.325 * (finite_or(t, 0.0) * TAU * 2.0).sin()
+        Self::breath_with_depth(t, Self::REDUCED_FLASH_DEPTH)
+    }
+
+    /// A 2 Hz sine breath between `1 - depth` and 1 (`depth` clamped to 0..1).
+    #[must_use]
+    pub fn breath_with_depth(t: f32, depth: f32) -> f32 {
+        let half = 0.5 * finite_or(depth, Self::REDUCED_FLASH_DEPTH).clamp(0.0, 1.0);
+        1.0 - half + half * (finite_or(t, 0.0) * TAU * Self::REDUCED_FLASH_HZ).sin()
     }
 
     /// True when the strobe is lit for `clock`: never while the clock is idle, and from the
@@ -427,6 +441,25 @@ impl Tween {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reduced_flash_breath_has_the_tokens_depth() {
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for i in 0..=1000 {
+            let b = Strobe::breath(i as f32 * 0.001);
+            lo = lo.min(b);
+            hi = hi.max(b);
+        }
+        assert!((hi - 1.0).abs() < 1e-3, "peaks at full: {hi}");
+        assert!(
+            (lo - (1.0 - Strobe::REDUCED_FLASH_DEPTH)).abs() < 1e-3,
+            "40% depth: {lo}"
+        );
+        // One period lasts half a second (2 Hz).
+        assert!((Strobe::breath(0.1) - Strobe::breath(0.6)).abs() < 1e-5);
+        assert_eq!(Strobe::breath_with_depth(0.3, 0.0), 1.0);
+        assert!(Strobe::breath_with_depth(f32::NAN, f32::NAN).is_finite());
+    }
 
     #[test]
     fn spring_is_frame_rate_independent() {

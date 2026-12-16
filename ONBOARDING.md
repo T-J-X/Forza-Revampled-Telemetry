@@ -1,6 +1,6 @@
 # ONBOARDING: read this first in every chat
 
-You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. A coordinator starts each one, and merges its work into `main` when the job is finished and its checks pass. Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
+You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work runs as threads: one thread per phase, and one per dash. The pinned Project manager chat runs the program with its assistants and orchestrators, and `program/orchestrators/README.md` says who owns what and where a question goes (AGENTS.md rule 18). The coordinator starts each dash thread, and a thread merges its own work into `main` once its closing review and the merge gate pass (AGENTS.md rule 16). Each thread reviews and signs off its own work (AGENTS.md rule 12); TJX's own words win when TJX answers. This page is everything a new chat needs before touching the repo.
 
 ## 1. What we are building
 **The overlay:**
@@ -22,7 +22,7 @@ You are joining **FH6 WheelDash v2**, a Rust overlay for Forza Horizon 6. Work r
 crates/fh6-core      telemetry decoder (golden-tested), UDP engine, config, car/brand data, cockpit fit model
 crates/fh6-gpu       wgpu DX12 device and the premultiplied overlay surface
 crates/fh6-kit       the GPU render kit every v2 dash draws with: shapes, glass, text, springs, tokens, scrim and wash
-crates/fh6-clusters  the catalog (73 rows, 9 categories) and one module per dash, each with its own
+crates/fh6-clusters  the catalog (74 rows, 9 categories) and one module per dash, each with its own
                      AGENTS.md, SKILLS.md, HISTORY.md and TASK.md
 crates/fh6-osd       OSD model and rendering
 crates/fh6-input     XInput (ABXY lock)
@@ -55,7 +55,7 @@ program/             the build program: roadmap, per-phase MASTER_PROMPT / AGENT
    - **ComfyUI:** driven over HTTP from Rust. Workflow JSON is data, not code.
    - **Web pages:** their logic is Rust compiled to WASM. The JS loader that `wasm-bindgen` generates is a build artefact and is never committed.
    - **Dependencies:** a crate that compiles C internally is allowed only with a decision-log entry. Prefer pure-Rust crates.
-9. **Disks (TJX, 2026-12-01).** Big files that git doesn't track (renders, 4K masters, references, board exports, ComfyUI and Blender outputs, backups) go on the external drive `D:\FH6\`, laid out in [docs/storage.md](docs/storage.md). Render with `preview-export --out D:\FH6\dashes\<snake_name>\renders\<YYYY-MM-DD>_<label>\`. Cargo targets go on `D:\fh6-targets\<worktree folder>` since 2026-12-08 (TJX: "Move builds to D: too"; builds are slower there), and git worktrees stay on `C:` or `E:`. Nothing heavy goes on `C:`. Check `Test-Path D:\FH6\LAYOUT.md` before you write; if the drive is missing, stop and say so (masters may still go to the Google Drive folder; nothing falls back to `C:` or `E:`). Nothing is deleted from a source or from `D:` without TJX's yes.
+9. **Disks (TJX, 2026-12-01).** Big files that git doesn't track (renders, 4K masters, references, board exports, ComfyUI and Blender outputs, backups) go on the external drive `D:\FH6\`, laid out in [docs/storage.md](docs/storage.md). Render with `preview-export --out D:\FH6\dashes\<snake_name>\renders\<YYYY-MM-DD>_<label>\`. Cargo targets go on `C:\fh6-targets\<worktree folder>` since 2026-12-09 (TJX: "do it on c for speed"; `D:\fh6-targets` is a junction to it, and a 6-hourly task prunes old caches), and git worktrees stay on `C:` or `E:`. Renders, masters and backups never go on `C:`. Check `Test-Path D:\FH6\LAYOUT.md` before you write; if the drive is missing, stop and say so (masters may still go to the Google Drive folder; nothing falls back to `C:` or `E:`). Nothing is deleted from a source or from `D:` without TJX's yes.
 
 ## 4. Machine and tools
 - Windows 11, rustc and cargo 1.100 (MSVC), GPU RTX 3070 Ti Laptop (8 GB).
@@ -79,6 +79,6 @@ program/             the build program: roadmap, per-phase MASTER_PROMPT / AGENT
 7. **Finish:**
    1. Fill in your `HANDOVER.md` from `program/HANDOVER_TEMPLATE.md`.
    2. Update `docs/PROGRESS.md`. A dash thread only appends decision-log rows there (a new dependency or token); the coordinator keeps the status table.
-   3. Commit, and report the finished job to the coordinator. Once its checks pass, the coordinator merges it into `main` and pushes.
+   3. Commit, and merge your own finished work into `main` by AGENTS.md rule 16: every step of its gate, in order, on the same head. Then post `MERGED` as that rule says. The coordinator does not merge it for you.
    4. Post the result and the completed checklist in your thread. Your self-review stands in for TJX's sign-off (AGENTS.md rule 12); where TJX answers later, apply what TJX asks. The thread is never archived.
-   5. Last, if your thread pushed a branch, once the coordinator has told you your work is in `main` and pushed: make sure your pull request shows as merged (if it still shows open, follow AGENTS.md rule 17 before closing it; never merge it yourself), then check with `git ls-remote origin` whether your thread's branch is still on GitHub. Do not delete it yourself. Say in your closing post and to the coordinator whether it is still there, with its name and head (AGENTS.md rule 17).
+   5. Last, if your thread pushed a branch, once your work is in `main` and pushed: make sure your pull request shows as merged (if it still shows open, follow AGENTS.md rule 17 before closing it), then check with `git ls-remote origin` whether your thread's branch is still on GitHub. Do not delete it yourself. Say in your closing post and to the coordinator whether it is still there, with its name and head (AGENTS.md rule 17).
