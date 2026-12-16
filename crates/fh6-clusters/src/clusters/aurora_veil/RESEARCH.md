@@ -42,9 +42,9 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 
 | # | Fact | Source |
 |---|---|---|
-| T1 | 557.7 and 630.0 nm are forbidden transitions of atomic oxygen; their lifetimes, 0.7 s and 107 s, set "the graduality ... of flaring and fading". Other sources give 120 s and 110 s for the red line. | **Cited**, Wikipedia, "Colours"; Sandahl et al. 2008 §2 ([pdf](https://amisr.com/publications/media/pub-pdfs/2008_Sandahl_10.1016j.jastp.2008.08.016.pdf)); atoptics |
+| T1 | 557.7 and 630.0 nm are forbidden transitions of atomic oxygen; their lifetimes set "the graduality ... of flaring and fading". **Corrected 2026-12-01:** Wikipedia now gives "0.7 seconds" for the green and "up to two minutes" for the red, not 107 s; atoptics gives "an immense 110 seconds" for the red and "roughly one second" for the green. Published values for O(¹S) run 0.7 to 0.84 s and for O(¹D) 110 to 120 s, depending on the transition probabilities used. The dash's 0.74 s is **Our reading**, inside that range. | **Cited**, Wikipedia, "Colours" (read 2026-12-01); atoptics (read 2026-12-01); Sandahl et al. 2008 §2 ([pdf](https://amisr.com/publications/media/pub-pdfs/2008_Sandahl_10.1016j.jastp.2008.08.016.pdf)); 0.84 s and 110 to 120 s from a search of the O(¹D)/O(¹S) literature, e.g. [ACP 20, 2221 (2020)](https://acp.copernicus.org/articles/20/2221/2020/acp-20-2221-2020.html) (abstracts only) |
 | T2 | The green lifetime "will obscure fast temporal variations" in TV frames. Nitrogen transitions are "much faster" (prompt). | **Cited**, Sandahl 2008; Wikipedia |
-| T3 | Curls: typical size 1 to 2 km, preferred spacing 3 km, lifetime 0.25 to 0.75 s (Trondsen and Cogger 1998); Hallinan (1976): spacing about 8 km, lifetimes of a few seconds, drift 10 to 20 km/s. Rays can cross the sky at "one hundred times" jet speed. | **Cited**, Sandahl 2008 §3; gi.alaska.edu |
+| T3 | Curls: typical size 1 to 2 km, preferred spacing 3 km, lifetime 0.25 to 0.75 s (Trondsen and Cogger 1998); Hallinan (1976): spacing about 8 km, lifetimes of a few seconds, drift 10 to 20 km/s. Rays can cross the sky at "one hundred times" jet speed, though from the ground they look slower because they are far away (Davis, 30 March 1981). Measured sideways ray speeds: about 13 km/s east or west from keograms, and 10 to 20 km/s for rays in barium clouds during active aurora; a whole rayed form usually drifts slowly with the E×B drift. | **Cited**, Sandahl 2008 §3; gi.alaska.edu (re-read 2026-12-01). The 13 km/s and 10 to 20 km/s figures are **Cited from search excerpts only** (a Dartmouth rocket-lab poster and an OSTI barium-cloud record, [osti.gov 6873560](https://www.osti.gov/scitech/biblio/6873560)); the full texts were not opened. |
 | T4 | Hallinan and Davis (1970) attributed curls to a Kelvin–Helmholtz instability driven by E×B drift shear; Trondsen and Cogger found arc width against wavelength consistent with it; Vogt et al. (1999) found growth faster than the shear alone explains, which an Alfvén wave could supply. | **Cited**, Sandahl 2008 §3 |
 | T5 | Flickering aurora: typically 3 to 20 Hz. | **Cited**, Sandahl 2008 (Oguti 1981; Sakanoi and Fukunishi 2004) |
 | T6 | Pulsating aurora: periods typically 2 to 20 s, with peak heights about 8 km lower. Measured at 3.3 Hz, patch on and off times are "erratic" and "not regularly periodic". | **Cited**, Wikipedia, "Changes with time"; Humberset et al. 2016, [arXiv 1612.00592](https://arxiv.org/abs/1612.00592) |
@@ -62,7 +62,7 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 | Cruise | Steady rayed band | Ray heights hold; only distance moves the fold drift (brief). |
 | Pull to limiter | Brightening and expansion before breakup | Heights grow from the ends inward; boost raises brightness on a log (IBC-like) scale. |
 | Limiter | Breakup, corona | §7. Only the strip strobes. |
-| Gear change | Energy arriving down the field line (T7) | §7. The reading drops at once; the glow decays with the real 0.74 s green lifetime. |
+| Gear change | Energy arriving down the field line (T7) | §7. The reading drops at once; the glow decays with a 0.74 s time constant, inside the cited 0.7 to 0.84 s green lifetime (T1). |
 | Braking | none specific | Longitudinal G compresses the curtain on the fluidSlosh spring (brief). |
 | Drift, lateral G | Shear makes curls and folds (T3, T4) | Lean up to 12 deg; slip seeds Kelvin–Helmholtz curls along the base (§4.4). |
 | Reverse, neutral | none | §6. |
@@ -75,7 +75,8 @@ Drive `references` folder (with `SOURCES.md`): https://drive.google.com/drive/fo
 Row: q(y) = q_max · exp(1 − y − e^(−y)); tan I = 2 tan λ; colours from 557.7, 630.0 and 427.8 nm through `spectrum_to_linear_srgb`. Tests: the profile peaks at 1 for y = 0 and integrates to e; the dip is 76.88° at 65°.
 
 - **Computed: both test values hold.** ∫ q dy = 2.718281828 = e (scipy quad over −20 to 60; exactly, with u = e^(−y) the integral is e ∫ e^(−u) du = e). tan I = 2 tan 65° = 4.289, I = 76.876°.
-- **The form is the Chapman production function** for one wavelength absorbed in an isothermal exponential atmosphere, at zero zenith angle, with y the height above the peak in scale heights (Our reading from the standard form; step 1 cites a textbook for it, for example chapter 9 of the AFRL Handbook of Geophysics 1985, [ngdc.noaa.gov](https://www.ngdc.noaa.gov/stp/space-weather/online-publications/miscellaneous/afrl_publications/handbook_1985/Chptr09.pdf), not read in this run). Auroral electrons deposit energy with a different profile (Rees 1963; the Fang et al. 2010 parameterisation, [UCAR](https://data.ucar.edu/sq/dataset/electron-impact-ionization-a-new-parameterization-for-100-ev-to-1-mev-electrons)). So the ray profile is labelled MODEL. Its shape is right for the benchmark: a super-exponential fall below the peak (the sharp lower border, B2) and an e^(−y) tail above (the soft top). y must increase **upward**; flipped, the curtain has a soft bottom and a hard top, which no aurora shows.
+- **The form is the Chapman production function** for one wavelength absorbed in an isothermal exponential atmosphere, at zero zenith angle, with y the height above the peak in scale heights. **Cited (2026-12-01):** a NASA technical report gives the "normalized Chapman production function q(z, χ)/q₀ = exp(1 − z − e^(−z) sec χ)" ([NTRS 19650007912](https://ntrs.nasa.gov/api/citations/19650007912/downloads/19650007912.pdf); quoted from a search excerpt, the PDF not opened). At χ = 0, sec χ = 1 and this is the row's q(y) exactly. The AFRL Handbook chapter 9 is still not read; it is not needed.
+- **The dip formula, Cited (2026-12-01):** "tan I = 2 tan λ" ([Wikipedia, Magnetic dip](https://en.wikipedia.org/wiki/Magnetic_dip)). For a centred dipole λ is the magnetic latitude, which is how the row uses it (Our reading; the article says only "latitude"). Auroral electrons deposit energy with a different profile (Rees 1963; the Fang et al. 2010 parameterisation, [UCAR](https://data.ucar.edu/sq/dataset/electron-impact-ionization-a-new-parameterization-for-100-ev-to-1-mev-electrons)). So the ray profile is labelled MODEL. Its shape is right for the benchmark: a super-exponential fall below the peak (the sharp lower border, B2) and an e^(−y) tail above (the soft top). y must increase **upward**; flipped, the curtain has a soft bottom and a hard top, which no aurora shows.
 - **Correction 1 (the catalog row needs fixing):** `spectrum_to_linear_srgb` cannot carry line spectra. It sums the colour matching functions on a 5 nm grid from 380 to 780 nm and balances the result for a reflectance under white light (`crates/fh6-kit/src/optics.rs`, line 302). 557.7 and 427.8 nm fall between samples (nearest 560 and 430), so a narrow line returns black; 630.0 hits a sample only by chance. The dash evaluates `cie_xyz(λ)` at each line, converts with `xyz_to_linear_srgb`, then maps into the sRGB gamut (§4.3). Suggested row text: "Colour of each emission line from `cie_xyz` at its wavelength, mapped into sRGB at constant OKLab hue."
 - **Correction 2 (physics, not a number):** the blue 427.8 nm line is not a lower band. A statistical study of 57,907 simultaneous height pairs found green and blue both peak near 114 km (median 114.0 and 115.0 km; mean 114.84 and 116.55 km), "contrary to a common misconception that blue peaks below green"; blue is the more likely to peak high (above 130 km). **Cited**, Whiter et al., Ann. Geophys. 41, 1 (2023), [angeo](https://angeo.copernicus.org/articles/41/1/2023/angeo-41-1-2023.html). The red-violet lower border of intense displays comes from excited molecular nitrogen (**Cited**, atoptics; Wikipedia says blue and purple at the lower edges at the highest activity). So the violet belongs mixed through the green body, with a pink-violet fringe only at the bottom of bright rays.
 
@@ -93,7 +94,7 @@ Row: q(y) = q_max · exp(1 − y − e^(−y)); tan I = 2 tan λ; colours from 5
 - **Our reading: the lean.** The auroral zone is centred on 67° magnetic latitude (**Cited**, Wikipedia, "Characterisation"), where the field is 11.98° from vertical. That is the brief's "rays lean up to 12 deg" to 0.02°: the brief's maximum lean is the real field-line tilt at the centre of the auroral zone. Recommend latitude 67° as the model constant and the 12° cap as its consequence.
 - **Our reading: why the rays still look vertical.** Arcs run east–west and the field tilts in the north–south plane, so a curtain seen broadside (as in ref. 1 and on the dash) shows its rays nearly upright; the tilt shows when looking along the arc. So rest is upright, and lateral G "turns the viewer" toward the arc's end, revealing up to the 12° tilt. This keeps "settles perfectly still" honest.
 - **Ray profile on screen (Computed, proposal).** Put the arc at the lower 10% point (y = −1.587) and the reading edge (the ray top) at the upper 10% point (y = +3.264): 4.851 scale heights. At a 160 px ray the scale height is 32.98 px, the peak sits 52.3 px above the arc (32.7% of the ray, close to the brief's "lower 30% emissive") and the reading edge is a crisp palette-coloured tip at 160 px. The scale height scales with the rpm fraction, so the shape never changes, only its size.
-- **Spring (Computed from `anim.rs`, period = undamped).** fluidSlosh T 0.62 s, ζ 0.35: ω = 10.134 rad/s, damped period 0.662 s, overshoot 30.9%, envelope τ 0.282 s, 2% settling 1.13 s (1.08 s simulated). Lean 12° over 160 px moves the tip 34.0 px.
+- **Spring (Computed from `anim.rs`, period = undamped).** fluidSlosh T 0.62 s, ζ 0.35: ω = 10.134 rad/s, damped period 0.662 s, overshoot 30.9%, envelope τ 0.282 s, 2% settling 1.13 s (1.08 s simulated). Lean 12° over 160 px moves the tip 34.0 px if the ray is sheared (160 tan 12°, height kept), or 33.3 px if it is rotated (160 sin 12°, height drops to 156.5 px). Shear keeps the rpm reading exact, so shear is the right choice (Computed, re-run 2026-12-01).
 - **Arc (Computed).** 1300 px span, 100 px sagitta: radius 2162.5 px, half-angle 17.49°, arc length 1320.4 px; 64 rays at 20.96 px pitch along the arc. If rays follow arc normals instead of the vertical, the end rays splay 17.5° outward: a corona seen from far off, an option for §7.
 
 ### 4.3 The emission colours (Computed with the kit's own `cie_xyz` fit)
@@ -174,7 +175,7 @@ The benchmark is a natural light, so its "dropped parts" are the space weather a
 **Gear change.**
 1. **(recommended) Alfvén pulse.** An upshift sends one brightening down every ray from tip to base in about 120 ms (energy arriving down the field line, T7), then the green afterglow fades with the real 0.74 s lifetime while the tips drop instantly with the rpm. The brief's 1 px fold then travels along the base from the centre outward. Downshift: the fold travels inward and the pulse runs upward.
 2. **Curl train.** The gear change seeds a Kelvin–Helmholtz wave at 14.1 δ spacing that rolls outward along the base and decays on the spring (§4.4).
-3. **Afterglow only.** Just the 0.74 s decay of the old curtain behind the new, lower tips: the quietest option. It leaves 86.7%, 49.0% and 24.0% of the glow at 0.1, 0.5 and 1.0 s (Computed).
+3. **Afterglow only.** Just the 0.74 s decay of the old curtain behind the new, lower tips: the quietest option. It leaves 87.4%, 50.9% and 25.9% of the glow at 0.1, 0.5 and 1.0 s (Computed with τ = 0.74 s; **corrected 2026-12-01**: the earlier 86.7%, 49.0% and 24.0% were worked out with τ = 0.70 s).
 
 ## 8. What it needs from the 4K library
 
@@ -220,3 +221,71 @@ LIBRARY GAP: computed `aurora_line_colours`, a 16-bit linear table of the three 
 **Images:** the twelve Wikimedia Commons pages in §2.
 
 **Repository:** `program/phases/07-cluster-factory/CATALOG.md` (brief, category note, colour law, maths row); `docs/design/TOKENS.md` (warning, shift, go, strobe, budget); `docs/design/families/sci-fi.md`; `crates/fh6-kit/src/optics.rs` (`cie_xyz`, `spectrum_to_linear_srgb`); `crates/fh6-kit/src/anim.rs` and `tokens.rs` (fluidSlosh); `docs/TELEMETRY_USAGE_MATRIX.md`; PR #18 branch `PREBUILD.md` and `tools/asset-forge/src/prebuild/kits.rs`.
+
+## 11. Pre-build check (orch-psychedelic, 2026-12-01)
+
+Done ahead of the dash thread, without builds or GPU. Reference list: `D:\FH6\dashes\aurora_veil\references\SOURCES.md` (nine links with licences, no files saved).
+
+### 11.1 Facts checked against sources
+
+| Item | Result | Label |
+|---|---|---|
+| q(y) = q_max exp(1 − y − e^(−y)) is the Chapman production function | Holds: NASA gives q/q₀ = exp(1 − z − e^(−z) sec χ); χ = 0 gives the row. | **Cited** (§4.1) |
+| Peak 1 at y = 0, integral e | Holds: q(0) = 1; numeric integral 2.718282. Every value in §4.2 (q at eight points, half-max, 10% and 1% points, Gumbel 30% and 90%) re-run and matches. | **Computed** (re-run with awk, 2026-12-01) |
+| tan I = 2 tan λ; 76.88° at 65° | Holds: 2 tan 65° = 4.289, I = 76.876°. Lean at 67° is 11.983°. | **Cited** (Wikipedia, Magnetic dip) and **Computed** |
+| Auroral zone centred on 67° | Holds: "centred on 67° north and south", about 6° wide. | **Cited** (Wikipedia, Aurora) |
+| 557.7 nm at about 100 to 150 km | Holds. | **Cited** (atoptics) |
+| 630.0 nm above 200 km (the task's wording) | **Corrected:** red spans 150 to 250 km, rarely past 600 km; "above 200 km" is too high for its lower edge. | **Cited** (atoptics) |
+| 427.8 nm altitude | Holds as §4.1 Correction 2: green and blue both peak near 114 km (medians 114.0 and 115.0 km, 57,907 pairs). Wikipedia still says blue sits lower; Whiter 2023 calls that a misconception. | **Cited** (Whiter et al. 2023) |
+| 630.0 nm lifetime ~110 s | Holds (atoptics 110 s; others 110 to 120 s). The note's "107 s" from Wikipedia is **corrected**: Wikipedia now says "up to two minutes". | **Cited** (T1) |
+| 557.7 nm lifetime ~0.7 s | Holds as a range, 0.7 to 0.84 s. The dash's 0.74 s is a choice inside it. | **Cited** range, **Our reading** value |
+| Afterglow at 0.1, 0.5, 1.0 s | **Corrected:** 87.4%, 50.9%, 25.9% at τ 0.74 s (the old figures used 0.70 s). | **Computed** |
+| Spring numbers (fluidSlosh 0.62 s, ζ 0.35) | Hold: ω 10.134, damped period 0.662 s, overshoot 30.9%, τ 0.282 s. Token confirmed in `crates/fh6-kit/src/tokens.rs` line 112. | **Computed** |
+| Arc (1300 span, 100 sagitta) | Holds: R 2162.5 px, half-angle 17.49°, length 1320.4 px; 20.96 px is the centre pitch of 64 rays end to end (63 gaps). | **Computed** |
+| Ray structure | Holds: "pickets in a fence", spirals "a kilometer or two across". | **Cited** (Davis 1981) |
+| Ray speed | Added: ~13 km/s (keograms), 10 to 20 km/s (barium-cloud rays); "a hundred times a jet". From the ground they look slower. | **Cited** (search excerpts; T3) |
+| Emission colours (§4.3) | xy and linear sRGB for all three lines re-run from the kit's `cie_xyz` fit and match to the digits given. | **Computed** |
+| `spectrum_to_linear_srgb` cannot carry a line | Holds: `crates/fh6-kit/src/optics.rs` line 357 sums a 5 nm grid from 380 to 780 nm and normalises to white. Use `cie_xyz` (line 331) and `xyz_to_linear_srgb` (line 345). | **Our reading** of the code |
+| ~3 Hz modulation in pulsating patches (T10) | Still unconfirmed. Wikipedia gives only 2 to 20 s periods. Not used. | unconfirmed |
+
+### 11.2 Five-golden inspection (DESIGN_BAR §1)
+
+Read at the `02_mid_cruise` state with the Read tool on 2026-12-01.
+- **LiquidGlass:** the gear is a real optical object with rim light and true black around it. The aurora's black sky must be as clean: off pixels stay `#000000` between rays, and the gear must read as a lit object, not a flat numeral.
+- **PorscheAnalog:** every readout sits inside an instrument with ticks and a bezel. The curtain needs a scale too: a few fine ticks or numerals on the field arc so the ray tips read as rpm, not decoration.
+- **BoschDdu:** a strict grid and labelled tiles, one hierarchy. The gear, speed and strip need a fixed grid under the arc; nothing floats at random.
+- **Gt7HoodPro:** a dark-until-alert strip and a compact hardware rail. The 16-pod strip should be dark and formed when unlit (caps with their own shape), lit only by rpm.
+- **RetroCyber:** the family pattern-setter: a true-black cavity with emission inside it, a ghosted scale and labels under every zone. The curtain is emission in a cavity in the same way; ghost ray stubs at low alpha can show the full scale at idle.
+
+### 11.3 Kit and prebuild reuse gate (`kit-and-prebuild-reuse-gate`, pre-Penpot lines)
+
+- `KPR1`: yes. No `assets/clusters/aurora_veil/` folder exists on this branch. `PREBUILD.md` line 25 says AuroraVeil "draw[s] its figure from the model"; `tools/asset-forge/src/prebuild/kits.rs` line 13 lists it with nothing to prebuild. `tools/asset-forge/src/recipes/aurora_veil.rs` is an empty stub.
+- `KPR2`: yes. The figure maps to existing kit parts: rays as `Shape::Polyline` or gradient strips with `Paint::Gradient` (route (a) of the maths section), bloom from the kit's bloom pass, the lean and lift on `anim::Spring` with the `fluid_slosh` token (`tokens.rs` 97, 112), shift hysteresis on `anim::Hysteresis`, the strobe on `anim::Strobe`/`StrobeClock`, colour from `optics::cie_xyz` + `xyz_to_linear_srgb` and `color::Oklch` for the gamut map, legibility from `pool.rs` `Pool`. No new shader is needed.
+- `KPR3`: yes. Reuse `common::hero_gear::HeroGear` (gear), `common::speed::TabularSpeed` (speed), `common::shift` (`PodStyle`, `draw_pod`, `LimiterCue`) for the 16-pod strip, `common::label` (`micro_label`, `logo_zone`) for labels and the brand zone, `review.rs` for the states. `housing.rs`: the brief has no housing. `common::tach` and `common::ribbon` do not fit a comb of rays; the comb is the dash's own code.
+- `KPR4`: NOT ASSESSED (pre-cloud). Note for that step: `star_field_tile` (seed 200003) is in `assets/clusters/gt3_rs_apogee/prebuild/manifest.json` with `"runtime": []`, so only its Drive master exists; a runtime copy must be made before this dash can load it. `mat::piano_black()` is at `tools/asset-forge/src/hero/mat.rs` line 221.
+- `KPR5`: yes. The departures are the three LIBRARY GAP lines of §8, each with its reason. No new optical effect: emission colour uses existing `optics.rs` functions, so `docs/specs/optics.md` needs nothing.
+- `KPR8`, `KPR9`: NOT ASSESSED (no asset made yet). `star_field_tile`'s manifest records a seam score of 1.0866 but no 1:1 inspection for this dash's use.
+- **`spectrum_to_linear_srgb` exists:** yes, `crates/fh6-kit/src/optics.rs` line 357. It is the wrong tool for line spectra (11.1).
+
+### 11.4 Siblings and the repeated skeleton
+
+AuroraVeil is the only Psychedelic dash whose figure is light in an empty sky. KineticLiquidMetal is a chrome blob with an oil film, CymaticResonanceField sand on a tilted plate, ChronoMultiverse black ferrofluid spikes on an arc, HarmonographDrive a pendulum figure in a drawing table, IsochromaticLoadPath fringes in a top-down car, AbyssalShearBloom two glowing wake wings, AeroSmokeTunnel smoke lines round a car plan. Its nearest look-alikes are ChronoMultiverse (a row of vertical features along a 1300 px crown arc, growing with rpm) and, in the Sci-Fi family, SolarisWarpCore (rising soft-edged plasma filaments). AmgMbuxSuperscreen's 3D trail curtain is a third. To stay apart: AuroraVeil's rays are soft, light-only, sharp at the bottom and fading at the top, with no solid body and no rim; ChronoMultiverse's spikes are black solids with specular rims, sharp at the top. At thumbnail the comb must read as hanging light, not bars.
+
+**Skeleton flag: yes, partly.** The brief puts the gear at the centre under the apex, speed "beside the gear", a straight bead strip above the gear, and Chakra Petch labels: the audit's repeated skeleton (centre object, plain speed to the side, bead row above), less the wordmark. **Bare-text flag: yes.** Speed (Saira 300, cap 96) is bare type beside the gear, and G has no readout at all, only the sway. The board should give the speed an instrument of its own (for example a short scaled section of the field arc, or a second, smaller curtain read on the same law) and decide whether felt G needs a visible scale.
+
+### 11.5 Open questions
+
+1. Which layer is the figure (rank 3 tach or rank 4 glow) under the colour law: §9.1 still needs a ruling.
+2. Is the 630.0 nm red crown allowed at all, given `warning` is 1.4° of hue away (§4.3)? Recommended off.
+3. How does the board avoid the audit skeleton: does speed move off the gear's side, and does it get an instrument?
+4. Is a runtime copy of `star_field_tile` wanted, or are the stars dropped (pure black)?
+5. The 1.2 g lean scale (§9.7) still needs the felt-G range of the test cars.
+6. The ~3 Hz pulsation (T10) stays unconfirmed; nothing depends on it.
+
+### 11.6 What the build thread can skip
+
+- Re-checking the Chapman form, the dip formula, the test values and every number in §4.2 and §4.3: done above, all hold.
+- Looking for a source for the 630.0 and 557.7 nm altitudes and lifetimes, the 427.8 nm height and the 67° zone: cited above.
+- Finding reference photos: nine are listed with licences in `SOURCES.md`.
+- The five-golden inspection and the pre-Penpot lines of the reuse gate (`KPR1`, `KPR2`, `KPR3`, `KPR5`): done in 11.2 and 11.3. The thread still runs `KPR4`, `KPR8` and `KPR9` before any cloud job.
+- Looking for a prebuild set: there is none, and none is due.
