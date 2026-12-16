@@ -681,7 +681,8 @@ mod m {
     /// The X arms' and hub plate's broad faces: grained steel at 0.10 to 0.12 on the plate, so the
     /// white hands stand off them by 4.5:1 (Lead · Design, 2026-12-16 13:40).
     pub fn bridge_steel() -> Mat {
-        mat::sunray([0.42, 0.425, 0.44])
+        mat::sunray([0.38, 0.385, 0.40])
+            .set("aniso", 0.45)
             .rough(0.38)
             .set("grain", 0.5)
             .named("bridge_steel")
@@ -1633,7 +1634,9 @@ fn bake_ring_sheen(im: &mut img::Img, c: [f32; 3], band: (f32, f32), moved: f32)
         let a = x.atan2(-y) - (moved * 0.5).to_radians();
         let gain = 1.0 + 0.6 * (2.0 * a).cos() * k;
         for v in px.iter_mut().take(3) {
-            *v = img::srgb_encode(img::srgb_decode(*v) * gain);
+            // The sheen never lifts a pixel past the plate's highlight knee (0.72 linear).
+            let lin = img::srgb_decode(*v);
+            *v = img::srgb_encode((lin * gain).min(lin.max(0.72)));
         }
     }
 }
