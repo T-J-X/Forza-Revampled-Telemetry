@@ -243,7 +243,7 @@ The shift-assist arc of ref 07 is the dash's one rev device, outside the tach's 
 | # | The real car | The board | Why |
 |---|---|---|---|
 | D11 | rs26: a closed full-yellow ring at rest | The ring is closed, mustard `#8C7A17` (0.196) at rest and lit RS yellow `#F2D31B` above 1,250 rpm with the revs | Static cap 0.20 on OLED; Lead · Design ruled the dim-at-rest ring yes (2026-12-15) |
-| D12 | The GT3 RS wordmark (GT3 solid, RS outlined, Porsche lettering) | GT3 solid and RS outlined in Titillium Web italic | Porsche Next and the wordmark are not OFL |
+| D12 | The GT3RS script wordmark (italic, GT3 solid, RS outlined), Porsche lettering | "GT3 RS" in upright Titillium Web Black (900), both solid in static grey (board v10.2) | Porsche's lettering is not OFL; the shipped Titillium faces (600, 700, 900) have no italic and no 800; an outlined RS reads 2.0–2.3:1 at the glance, solid Black reads 2.8:1 |
 | D13 | rs26 left dial: Aerodynamics / Low Downforce with the car in profile, on a speed scale | The car page: four tyre temperatures, throttle and brake arcs, no speed scale | The packet has no aero setting; speed is shown once |
 | D14 | std26: the range line ("480 km") under the speed | Dropped | Range is not in the packet; fuel shows once, on the outer left dial |
 | D15 | Side screens (oil, water, tyre pressure) | Fuel %, power kW, G-force with lap time, the car page | Not in the packet (section 5) |
@@ -272,3 +272,15 @@ References: `references\02_gt3rs_992_1_dial_aero_page_evo.jpg` (evo, the RS's re
 | D15 | Gearshift indicators left and right of the counter (Porsche, 2022) | The rev limiter is the counter's own yellow tick track: lit from stage 1, amber from stage 3, white-hot at the shift, the shift→limit sector red with an ink core at the shift, long white-hot ticks (on) and red-dark (off) on the limiter | Lead · Design (board v8.1/v8.2): one rev device built into the dial; no bars beside it (golden rule) |
 | D16 | Yellow needle (standard dial, ref 02) | White needle | TJX's close-up of the yellow-ring car shows a white needle |
 | D17 | PRND letters, tell-tales and the speed-limit sign in the face and screens | The game's gear in the digital window; no tell-tales or signs | Not in the packet |
+| D18 | The speed is the window's hero, with a small vertical PRND column right of it (ref 02) | The gear (96 px) right of the speed (60 px), where the real car stacks PRND | The hero gear comes first for the manual-gearbox driver (root AGENTS.md, Agent 1); the speed stays the window's second figure |
+| D19 | No gear cue: the shift indicators sit left and right of the counter (D15) | At the shift and on the limiter the gear turns bright RS yellow (`#FFE45C`) with a short bar under it | REV-LIMITER-SPEC RL20 gear cue, kept inside the window so the dial still has one rev device |
+| D20 | The 1,000 rpm batons are always white | Grey (`#74777C`) until the revs pass them, then white | Static cap 0.20 on OLED: eleven white batons that never change go over it; the lit batons also follow the revs |
+| D21 | "1/min × 1000" in small light print at the bezel's foot | The same words in Titillium Web Black 34 px in the open foot of the tick track | 2.5:1 at the 960×540 glance (2.6:1 measured glyph-tight) |
+| D22 | The screens' ground is near black with a soft grey glow; no drawn edge | A dark navy gradient (`#04070D`–`#0B1322`) with a 2 px glass edge | Shows the two angled screens as lit LCD glass against the OLED-black pillar; the edge is the screen glass's border, kept under the static cap |
+| D23 | The speedometer's "km/h" runs along the scale past 350, rotated | "km/h" upright inside the dial under the car, between 0 and 350; "Tyres °C" shortened to "°C" over the car | Upright text reads at a glance; "km/h" on the bottom row read as "12 % km/h" with Fuel, and "Tyres °C" read as a scale row (R0 v10.1 item 7, Lead · Design nit) |
+
+Matched to the reference in board v10.2: the digital window's top edge is straight (ref 02), and the hub is r22 on a 268 bezel (0.082; ref about 0.084) with a 22 px tail that stops 15 px above the window.
+
+**Tyre temperature unit (pending check C).** `fh6-core` (`telemetry.rs`, `TireTemp*` at 268–280) leaves the unit open: the page states none, and Forza titles have sent Fahrenheit. The board prints °C and colours the bars at 75 / 100 / 110 °C. The code reads the packet, converts with (t − 32) × 5/9 if check C on the real game finds Fahrenheit, and applies the bands after conversion; until check C the °C label and the bands depend on that check.
+
+**Lap and fuel with nothing to show (board v10.2).** With no lap running (free roam, lap time 0) the lap slot shows "No lap" in static grey. While the game holds fuel at 1 (free roam, fuel ≥ 0.995) the fuel row is hidden. Section 6's fallbacks (mission elapsed time, Δv) belong to the superseded spaceflight direction and do not apply.

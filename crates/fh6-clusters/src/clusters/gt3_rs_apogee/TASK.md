@@ -2,6 +2,10 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+Direction: the 992.1 GT3 RS (the car sold with the Manthey Kit; TJX 2026-12-15, RESEARCH.md section 12); `spec.md` rewritten to it. Board v10.2 (`D:\FH6\dashes\gt3_rs_apogee\boards\v10_2\`) answers orch-supercar's R0 of v10.1 (8 items) and is back with orch-supercar for the re-check; Lead · Design passed v10.1. Items 3 to 10 below still describe the superseded spaceflight dash and are re-cut when the board passes; next is step 4, the Blender 992.1 hardware (Racing Yellow ring dial).
+
 ## State on 2026-12-15
 
 Direction changed 2026-12-10 (HISTORY.md): the 2023 992.1 GT3 RS cluster; items 3 to 5 below are now the board v8 (Penpot, real vs board), the Blender rev counter (turned dial, bezel, needle, hub, dial print), screen glass and pillar. The ball, cage, transfer plot and docking lights are dropped. Board v8 is with Lead · Design. Branch `claude/dash-gt3-rs-apogee`.
