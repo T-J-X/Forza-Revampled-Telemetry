@@ -12,10 +12,11 @@
 //!   `mli_foil_crinkle_height` is a coarser blanket crinkle, so it is not reused. The runtime
 //!   copy is a 2048 px 16-bit grey height map; the 4096 px master and a lit 1:1 vetting crop go
 //!   to the masters folder.
-//! - **Film crinkle shade (the runtime file, `film_crinkle_v3b`):** Tools · Asset check passed v3
+//! - **Film crinkle shade (the runtime file, `film_crinkle_v3c`):** Tools · Asset check passed v3
 //!   on 2026-12-16 with a condition: as a height Multiplied at 0.18 it is +/-1.5% and reads flat,
 //!   and its few outliers repeat as a lattice. The crinkle's character is in its slope, so the
-//!   runtime file is the height shaded by slope: clamped to its p1..p99 band, normals from the
+//!   runtime file is the height shaded by slope: a 3x3 wrapped pre-blur (no 1 px slope spikes), a
+//!   soft knee at its p1..p99 band (tanh, so the outliers are damped and nothing goes flat), normals from the
 //!   wrapped central differences, lit by the dash's rest light (azimuth -135 deg, elevation
 //!   40 deg; `Signals` turns it by +/-25 deg, which the facets follow and the fine film does not)
 //!   as the lit master is (Lambert^1.5 plus a tight lobe), divided by the flat film's value. The
@@ -46,8 +47,9 @@ const RUNTIME: usize = 2048;
 const VERSION: &str = "film_crinkle_v3";
 /// Seed of the crinkle.
 const SEED: u64 = 700_203;
-/// The runtime shade's version (v3's height, shaded by slope).
-const SHADE_VERSION: &str = "film_crinkle_v3b";
+/// The runtime shade's version (v3's height, shaded by slope; v3c replaced v3b's hard p1..p99
+/// clamp, which left flat plateaus with no slope, by a 3x3 pre-blur and a soft knee).
+const SHADE_VERSION: &str = "film_crinkle_v3c";
 /// The shade tile's linear mean (the dash divides the facet tone by it).
 const SHADE_MEAN: f32 = 0.55;
 /// The dash's rest light in screen axes (x right, y down, z toward the viewer): azimuth -135 deg,
@@ -103,7 +105,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
 
     println!("  procedural film crinkle height ({MASTER} px seamless, seed {SEED})");
     let grey = crinkle_height(MASTER, SEED);
-    let runtime = shade(&clamp_band(&grey.resize(RUNTIME, RUNTIME, true), 0.01, 0.99));
+    let runtime = srgb(&shade(&soft_band(&box3(&grey.resize(RUNTIME, RUNTIME, true)))));
     let out = ctx.abs(&format!("{DIR}/film_crinkle_shade.png"));
     img::save_png(&runtime, &out, false, true)?;
     let old = ctx.abs(&format!("{DIR}/film_crinkle_height.png"));
@@ -134,7 +136,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             }
             let sdir = dir.join(SHADE_VERSION);
             std::fs::create_dir_all(&sdir).map_err(|e| io_err(&sdir, e))?;
-            let master_shade = shade(&clamp_band(&grey, 0.01, 0.99));
+            let master_shade = srgb(&shade(&soft_band(&box3(&grey))));
             for (img, name) in [
                 (&master_shade, "film_crinkle_shade_master.png"),
                 (&master_shade.crop(1024, 1024, 1024, 1024), "crop_1to1_centre.png"),
@@ -158,7 +160,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         .join("; ");
     let _ = writeln!(
         md,
-        "| `film_crinkle_shade.png` | slope shade, 8-bit sRGB grey, linear mean {SHADE_MEAN}, ceiling 1.0, seamless | {RUNTIME}x{RUNTIME} | {kb} KB | procedural:star_sail_origami::crinkle_height ({MASTER} px master, toroidal Voronoi facets with tilt fading to the creases, periodic-noise warp; octaves {octs}; seed={SEED}), box-resampled, clamped to p1..p99, shaded by slope from the rest light (star_sail_origami::shade) | MIT (asset-forge, computed) | Multiplied over each Miura facet filled at tone / {SHADE_MEAN} (RESEARCH.md section 8 LIBRARY GAP; Asset check Check 1 condition) |"
+        "| `film_crinkle_shade.png` | slope shade, 8-bit sRGB grey, linear mean {SHADE_MEAN}, ceiling 1.0, seamless | {RUNTIME}x{RUNTIME} | {kb} KB | procedural:star_sail_origami::crinkle_height ({MASTER} px master, toroidal Voronoi facets with tilt fading to the creases, periodic-noise warp; octaves {octs}; seed={SEED}), box-resampled, 3x3 pre-blur, soft knee at p1..p99 (tanh), shaded by slope from the rest light (star_sail_origami::shade) | MIT (asset-forge, computed) | Multiplied over each Miura facet filled at tone / {SHADE_MEAN} (RESEARCH.md section 8 LIBRARY GAP; Asset check Check 1 condition) |"
     );
     let _ = write!(
         md,
@@ -281,17 +283,51 @@ fn lit_preview(h: &img::Img) -> img::Img {
     })
 }
 
-/// `h` clamped to its `lo..hi` quantile band and stretched back to 0..1 (damps the few outlier
-/// wedges and pits that would repeat as a lattice).
-fn clamp_band(h: &img::Img, lo: f32, hi: f32) -> img::Img {
+/// `h` (one channel) averaged over each pixel's wrapped 3x3 neighbourhood: softens the one-pixel
+/// slope spikes of the sharp creases without moving them.
+fn box3(h: &img::Img) -> img::Img {
+    img::Img::from_fn(h.w, h.h, 1, |x, y| {
+        let (xi, yi) = (x as isize, y as isize);
+        let mut sum = 0.0;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                sum += h.get_wrap(xi + dx, yi + dy, 0);
+            }
+        }
+        [sum / 9.0, 0.0, 0.0, 0.0]
+    })
+}
+
+/// `h` through a soft knee at its p1..p99 band (`tanh(1.3 z)` with `z` = -1 at p1 and +1 at p99),
+/// stretched back to 0..1: the outlier wedges and pits that would repeat as a lattice are damped,
+/// and unlike a hard clamp no region loses its slope.
+fn soft_band(h: &img::Img) -> img::Img {
     let mut sorted: Vec<f32> = h.data.iter().step_by(h.c).copied().collect();
     sorted.sort_by(f32::total_cmp);
     let q = |f: f32| sorted[((sorted.len() - 1) as f32 * f) as usize];
-    let (a, b) = (q(lo), q(hi));
-    let span = (b - a).max(1e-9);
+    let (a, b) = (q(0.01), q(0.99));
+    let (mid, half) = (0.5 * (a + b), (0.5 * (b - a)).max(1e-9));
     let mut out = h.clone();
     for v in &mut out.data {
-        *v = ((*v - a) / span).clamp(0.0, 1.0);
+        *v = (1.3 * (*v - mid) / half).tanh();
+    }
+    let (lo, hi) = out
+        .data
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(l, u), v| (l.min(*v), u.max(*v)));
+    let span = (hi - lo).max(1e-9);
+    for v in &mut out.data {
+        *v = (*v - lo) / span;
+    }
+    out
+}
+
+/// `img`'s linear values encoded as sRGB, as the kit decodes every PNG (`save_png`'s `srgb` only
+/// tags the file).
+fn srgb(img: &img::Img) -> img::Img {
+    let mut out = img.clone();
+    for v in &mut out.data {
+        *v = img::srgb_encode(*v);
     }
     out
 }
@@ -363,7 +399,7 @@ mod tests {
 
     #[test]
     fn the_shade_has_its_mean_and_ceiling_and_wraps() {
-        let h = clamp_band(&crinkle_height(256, SEED), 0.01, 0.99);
+        let h = soft_band(&box3(&crinkle_height(256, SEED)));
         let s = shade(&h);
         let n = s.data.len() as f32;
         let mean = s.data.iter().sum::<f32>() / n;
@@ -374,6 +410,20 @@ mod tests {
         // It shows dark and light, not a flat veil.
         let sd = (s.data.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / n).sqrt();
         assert!(sd > 0.08, "sd {sd}");
+        // Stored as sRGB, it decodes to the same linear mean.
+        let back = srgb(&s).data.iter().map(|v| img::srgb_decode(*v)).sum::<f32>() / n;
+        assert!((back - SHADE_MEAN).abs() < 1e-3, "decoded mean {back}");
+        // No plateau: every region keeps some slope (v3b's hard clamp left flat patches).
+        let flat = (0..h.h)
+            .flat_map(|y| (0..h.w).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let (xi, yi) = (x as isize, y as isize);
+                let gx = h.get_wrap(xi + 1, yi, 0) - h.get_wrap(xi - 1, yi, 0);
+                let gy = h.get_wrap(xi, yi + 1, 0) - h.get_wrap(xi, yi - 1, 0);
+                gx.abs() + gy.abs() < 1e-6
+            })
+            .count();
+        assert!(flat * 100 < h.data.len(), "{flat} flat px");
     }
 
     #[test]
