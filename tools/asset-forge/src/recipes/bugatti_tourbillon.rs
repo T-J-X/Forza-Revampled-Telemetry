@@ -85,13 +85,14 @@ const SUB_GRAIN: Recipe = Recipe {
 /// ui and blender").
 const OBSIDIAN: Recipe = Recipe {
     name: "bugatti_tourbillon_obsidian",
-    prompt: "extreme macro photograph of a flat polished slab of natural black obsidian volcanic glass, \
-             deep black stone with faint soft smoky grey flow bands and a few fine silver mineral \
-             specks, completely flat surface filling the whole frame, top-down, even soft diffuse \
+    prompt: "macro photograph of a perfectly smooth polished slab of pure black obsidian glass, very \
+             soft wide smoky charcoal grey flow bands like ink drifting in black water, clean, calm, \
+             elegant, completely flat surface filling the whole frame, top-down, even soft diffuse \
              light, seamless tileable texture, physically based material scan",
-    negative: "marble veins, white veins, cracks, gold, brown, blue, carbon weave, fabric, dust, \
-               scratches, reflections, window reflection, edges, shards, rock pile, gauge, circle, text",
-    seed: 25_071,
+    negative: "particles, specks, pebbles, stones, crystals, bubbles, stars, marble veins, white veins, \
+               cracks, gold, brown, blue, carbon weave, fabric, dust, scratches, reflections, edges, \
+               shards, rock pile, gauge, circle, text",
+    seed: 25_097,
 };
 /// The ice inside the digital skin's light guides.
 const GLACIER: Recipe = Recipe {
@@ -710,8 +711,8 @@ mod m {
             .set("coat", 1.0)
             .set("coat_rough", 0.03)
             .set("dark", 0.002)
-            .set("light", 0.05)
-            .set("sparkle", 0.6),
+            .set("light", 0.022)
+            .set("sparkle", 0.4),
             "burnt_titanium" => satin([0.52, 0.36, 0.21], 0.30),
             "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
                 .set("coat", 1.0)
@@ -805,7 +806,6 @@ mod m {
     pub fn number_ring() -> Mat {
         // Two skins give the dials a deep lacquer in their stones' colour, as dark as the black one.
         let lacquer = match super::skin().as_str() {
-            "white_ceramic" => [0.018, 0.115, 0.066],
             "rose_gold" => [0.040, 0.075, 0.190],
             "burnt_titanium" => [0.105, 0.060, 0.150],
             _ => [0.085, 0.086, 0.092],
@@ -826,6 +826,10 @@ mod m {
     /// The left pod's carrier plate.
     pub fn carrier() -> Mat {
         mat::spun(tone([0.42, 0.428, 0.445])).rough(0.4).named("left_carrier")
+    }
+    /// The floor of the engraved letters: the same metal, oxidised dark.
+    pub fn engraved() -> Mat {
+        mat::matte([0.010, 0.010, 0.012]).set("spec", 0.2).named("engraved")
     }
     /// The hands' white inlay.
     pub fn lacquer() -> Mat {
@@ -881,7 +885,11 @@ mod m {
     }
     /// The digital skin's screens: black glass.
     pub fn screen() -> Mat {
-        mat::piano_black().named("screen_glass")
+        mat::piano_black()
+            .set("coat", 0.0)
+            .set("spec", 0.12)
+            .rough(0.14)
+            .named("screen_glass")
     }
 
     /// Recess black.
@@ -1070,6 +1078,119 @@ fn housing_scene(name: &str) -> Scene {
     sc
 }
 
+/// Lettering as a mask over one pod, so it is cut into the metal or raised from it in the model, not
+/// printed on top (TJX, 2026-12-16: "embossed or woven ... or imprinted instead of ... white text").
+struct Lettering {
+    mask: Option<img::Img>,
+    centre: [f32; 2],
+    radius: f32,
+}
+
+impl Lettering {
+    /// Mask pixels per local px.
+    const K: f32 = 8.0;
+
+    /// Rasterises `body` (SVG, its origin the pod's centre, local px) for the pod `pod`.
+    fn new(pod: [f32; 3], body: &str) -> Self {
+        let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+        let [x, y, radius] = pod;
+        let size = 2.0 * radius;
+        let doc = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{size}" height="{size}" viewBox="{o} {o} {size} {size}"><g fill="#fff" stroke="none" font-family="Barlow Semi Condensed" font-weight="600" text-anchor="middle">{body}</g></svg>"##,
+            o = -radius,
+        );
+        let px = (size * Self::K) as u32;
+        let mask = crate::svg::parse(doc.as_bytes(), &crate::svg::options(&[&fonts]), "lettering")
+            .and_then(|tree| crate::svg::render_into(&tree, px, px, Self::K, "lettering"))
+            .map_err(|e| eprintln!("  lettering not drawn: {e}"))
+            .ok();
+        Self {
+            mask,
+            centre: [x, y],
+            radius,
+        }
+    }
+
+    /// The left plate's engraving: the series number, and the maker's line split round the foot of
+    /// the dial as a watch splits SWISS MADE.
+    fn maker() -> Self {
+        let mut body = String::new();
+        for (text, deg, size, up) in [
+            ("1/250", 0.0_f32, 14.0, true),
+            ("CRAFTED", 236.0, 13.0, false),
+            ("BY TJX", 124.0, 13.0, false),
+        ] {
+            let r = if up { 122.8 } else { 133.0 };
+            let (from, to, sweep) = if up {
+                (deg - 60.0, deg + 60.0, 1)
+            } else {
+                (deg + 60.0, deg - 60.0, 0)
+            };
+            let at = |a: f32| (r * a.to_radians().sin(), -r * a.to_radians().cos());
+            let ((x0, y0), (x1, y1)) = (at(from), at(to));
+            let _ = write!(
+                body,
+                r##"<path id="a{deg}" d="M{x0} {y0}A{r} {r} 0 0 {sweep} {x1} {y1}" fill="none"/><text font-size="{size}" letter-spacing="2.2"><textPath xlink:href="#a{deg}" startOffset="50%">{text}</textPath></text>"##,
+            );
+        }
+        Self::new(g::L, &body)
+    }
+
+    /// The power dial's raised figures: 99 to infinity.
+    fn motto() -> Self {
+        let r = 0.868 * g::RT[2];
+        let mut body = String::new();
+        let mut put = |deg: f32, what: &str| {
+            let (x, y) = (r * deg.to_radians().sin(), -r * deg.to_radians().cos());
+            let _ = write!(
+                body,
+                r#"<g transform="translate({x} {y}) rotate({})">{what}</g>"#,
+                deg - 180.0
+            );
+        };
+        put(191.8, r#"<text y="6" font-size="17">9</text>"#);
+        put(187.0, r#"<text y="6" font-size="17">9</text>"#);
+        put(181.2, r#"<rect x="-3.4" y="-1.1" width="6.8" height="2.2"/>"#);
+        let loops: Vec<String> = (0..=96)
+            .map(|k| {
+                let (s, c) = (k as f32 / 96.0 * core::f32::consts::TAU).sin_cos();
+                let q = 1.0 + s * s;
+                format!("{:.3},{:.3}", 9.6 * c / q, 12.4 * s * c / q)
+            })
+            .collect();
+        put(
+            172.2,
+            &format!(
+                r##"<polyline points="{}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>"##,
+                loops.join(" ")
+            ),
+        );
+        Self::new(g::RT, &body)
+    }
+
+    /// How much of the point `(x, y)` the letters cover (0 to 1), softened over half a px.
+    fn cover(&self, x: f32, y: f32) -> f32 {
+        let Some(im) = &self.mask else { return 0.0 };
+        let tap = |x: f32, y: f32| {
+            let (u, v) = (
+                (x - self.centre[0] + self.radius) * Self::K,
+                (y - self.centre[1] + self.radius) * Self::K,
+            );
+            if u < 0.0 || v < 0.0 || u as usize >= im.w || v as usize >= im.h {
+                return 0.0;
+            }
+            im.get(u as usize, v as usize, im.c - 1)
+        };
+        let mut sum = 0.0;
+        for dx in [-0.375, -0.125, 0.125, 0.375] {
+            for dy in [-0.375, -0.125, 0.125, 0.375] {
+                sum += tap(x + dx, y + dy);
+            }
+        }
+        sum / 16.0
+    }
+}
+
 /// A band of an annulus round `at` from angle `a0` to `a1` (degrees clockwise from 12 o'clock), its
 /// outer side swept on by `lean` degrees.
 fn band(at: [f32; 2], radii: [f32; 2], a0: f32, a1: f32, lean: f32) -> Outline {
@@ -1106,28 +1227,27 @@ fn digital_scene(pass: Option<usize>) -> Scene {
     let ring = |sc: &mut Scene, name: &str, at: [f32; 2], z: f32, a: f32, b: f32, h: f32, mat: Mat| {
         sc.add(Part::ring(name, at, z, a, b, h, mat));
     };
-    // The light line: a guide sunk in the housing's edges, clear of the dials.
+    // The light line: one unbroken guide round the housing's edge and one round each opening.
     let (shell, holes) = (hull(), openings());
-    let clear = |x: f32, y: f32| {
-        [g::C, g::L, g::RT]
-            .iter()
-            .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 26.0)
-            .fold(f32::MAX, f32::min)
-    };
     let line = |x: f32, y: f32| {
-        let d = holes
+        let band = g::C[2] + 2.0 + STRIP - (x - g::C[0]).hypot(y - g::C[1]);
+        let edge = -smin(-inner_distance(&shell, x, y), -band, 10.0);
+        let dial = [g::C, g::L, g::RT]
             .iter()
-            .map(|h| -inner_distance(h, x, y))
-            .fold(inner_distance(&shell, x, y), f32::min);
-        (1.3 - (d - 8.0).abs()).min(clear(x, y))
+            .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0)
+            .fold(f32::MAX, f32::min);
+        let hole = holes.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
+        (1.05 - (edge - 4.0).abs())
+            .max(1.05 - (hole - 4.0).abs())
+            .min(dial - 1.5)
     };
     let (x0, y0, x1, y1) = shell.bounds();
     let strip = cast(
-        [x0, y0, x1, y1],
+        [x0, y0, x1, y1.max(g::C[1] + g::C[2] + STRIP + 4.0)],
         0.5,
-        10.0,
+        38.0,
         line,
-        |x, y, _| HOUSING_Z + 10.8 + 0.8 * ease(0.0, 1.0, line(x, y)),
+        |x, y, _| 39.5 + 0.8 * ease(0.0, 1.0, line(x, y)),
         |_, _, _| 0,
     );
     sc.add(Part::mesh(
@@ -1483,9 +1603,10 @@ fn plate_scene() -> Scene {
     // Left pod: a screwed grey carrier with three curved openings, the sub-dials sunk in it.
     let [lx, ly, lr] = g::L;
     sc.add(Part::face("left_floor", [lx, ly], 0.0, lr, m::floor()));
+    let maker = Lettering::maker();
     let carrier = cast(
         [lx - lr, ly - lr, lx + lr, ly + lr],
-        1.0,
+        0.4,
         0.0,
         |x, y| {
             let subs = g::SUBS
@@ -1501,11 +1622,13 @@ fn plate_scene() -> Scene {
             // A raised pad round each window behind a fine groove, then the window's own bevel.
             // It ends inside the engraving (radius 124 px up), which needs flat metal.
             let pad = 3.0 * ease(-9.0, -7.2, w) - 1.6 * (1.0 - ((w + 9.8) / 1.4).abs()).max(0.0);
-            9.0 + round_over(d, 2.5) + pad - 9.0 * ease(0.0, 6.0, w)
+            9.0 + round_over(d, 2.5) + pad - 9.0 * ease(0.0, 6.0, w) - 2.4 * maker.cover(x, y)
         },
         |x, y, d| {
             if carrier_window(x, y) > 0.8 {
                 3
+            } else if maker.cover(x, y) > 0.55 {
+                4
             } else {
                 u8::from(d < 1.2)
             }
@@ -1516,7 +1639,7 @@ fn plate_scene() -> Scene {
         [0.0, 0.0],
         0.0,
         carrier,
-        vec![m::carrier(), m::anglage(), m::wall(), m::bevel()],
+        vec![m::carrier(), m::anglage(), m::wall(), m::bevel(), m::engraved()],
     ));
     for (i, q) in [
         [-66.0_f32, -102.0],
@@ -1572,6 +1695,23 @@ fn plate_scene() -> Scene {
         5.0,
         m::number_ring(),
     );
+    // The motto stands proud of the lacquer in polished metal.
+    let motto = Lettering::motto();
+    let raised = cast(
+        [rx - 40.0, ry + 0.74 * rr, rx + 40.0, ry + rr],
+        0.2,
+        12.0,
+        |x, y| 1.4 * (motto.cover(x, y) - 0.45),
+        |x, y, _| 13.2 + 1.7 * ease(0.40, 0.95, motto.cover(x, y)),
+        |_, _, _| 0,
+    );
+    sc.add(Part::mesh(
+        "right_letters",
+        [0.0, 0.0],
+        0.0,
+        raised,
+        vec![m::hand_steel()],
+    ));
     ring(
         &mut sc,
         "right_lip",
@@ -2335,7 +2475,15 @@ fn layer_of(name: &str) -> usize {
         0
     } else if is(&["gap_wheel", "spring"]) {
         1
-    } else if is(&["speed_", "tick_", "left_", "sub", "right_numbers", "right_lip"]) {
+    } else if is(&[
+        "speed_",
+        "tick_",
+        "left_",
+        "sub",
+        "right_numbers",
+        "right_lip",
+        "right_letters",
+    ]) {
         2
     } else {
         3
@@ -2623,6 +2771,19 @@ mod tests {
         let (a, b, c) = (px(3.0 * stops), px(6.0 * stops), px(1.0));
         assert!(a < b && b < c && c < 0.75, "{a} {b} {c}");
         assert!(a > 0.6);
+    }
+
+    #[test]
+    fn the_lettering_is_drawn() {
+        // Ink area in square px: every word drawn, none clipped or missing its font.
+        for (letters, pod, least) in [(Lettering::maker(), g::L, 250.0), (Lettering::motto(), g::RT, 90.0)] {
+            let [x, y, r] = pod;
+            let n = (2.0 * r) as i32;
+            let ink: f32 = (0..n * n)
+                .map(|i| letters.cover(x - r + (i % n) as f32, y - r + (i / n) as f32))
+                .sum();
+            assert!(ink > least, "{ink}");
+        }
     }
 
     #[test]
