@@ -69,6 +69,15 @@ const PARKED_MS: f32 = 0.5;
 const TRAIL_PTS: usize = 31;
 /// The drawn trail goes in chunks of at most this many segments (long polylines cost GPU).
 const TRAIL_CHUNK: usize = 8;
+/// Standard gravity (m/s²), for the lateral G.
+const G: f32 = 9.806_65;
+/// The dead reckoning's floor speed for the turn rate (m/s) and its largest turn rate (rad/s).
+const DR_MIN_V: f32 = 3.0;
+const DR_MAX_RATE: f32 = 3.0;
+/// The dead-reckoned position starts again from the origin past this distance (m).
+const DR_REBASE: f32 = 50_000.0;
+/// The ten digits, to measure the speed face's own tabular width.
+const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 /// The menu's items (the real Classic menu's pages).
 const MENU: [&str; 5] = ["Engine data", "Tyres", "G-force", "Trip", "Settings"];
 /// The PRNDS strip.
@@ -192,13 +201,15 @@ impl Inks {
     }
 }
 
-/// What a side arc shows: its own data, or the pedal it falls back to when the game does not send
-/// that data (free roam sends no tyre temperature and a fuel tank that never moves).
+/// What a side arc shows (board v3.3: the hottest tyre on the left, fuel on the right). When the
+/// game does not send that data (free roam sends no tyre temperature and a tank that never
+/// moves) the arc keeps its empty track and a dim label, as the board's rest state draws it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Side {
     label: &'static str,
     fill: f32,
     warn: bool,
+    live: bool,
 }
 
 /// The centre page.
@@ -218,6 +229,9 @@ pub struct AmgMbuxClassic {
     /// Numerals' face this frame (the user's font, else Saira Condensed).
     numeral_face: FontId,
     speed_face: FontId,
+    /// The board face's tabular tracking (em), and this frame's (0 for the user's font).
+    speed_tracking: f32,
+    speed_tracking_now: f32,
     gear_face: FontId,
     plates: Plates,
     own_palette: Palette,
@@ -252,6 +266,9 @@ pub struct AmgMbuxClassic {
     right_fill: Smoothed<f32>,
     /// The trail: the shared buffer, the points drawn (local px, oldest first) and the heading.
     trail: WorldMapTrailBuffer,
+    /// The dead-reckoned path that feeds the trail: heading (rad) and position (m).
+    dr_heading: f32,
+    dr_pos: [f32; 2],
     trail_pts: [Vec2; TRAIL_PTS],
     trail_n: usize,
     trail_scale: Smoothed<f32>,
@@ -283,12 +300,28 @@ impl AmgMbuxClassic {
             wide: setup.fonts.role(FontRole::Wide),
             role_display,
         };
+        // The board sets the speed in the face's own tabular figures (CSS tabular-nums), which are
+        // narrower than the kit's 0.60 em cell: track the cell in to the face's widest digit.
+        let probe = TextStyle::new(faces.speed, 10.0);
+        let em = 10.0 / setup.fonts.cap_ratio(faces.speed).max(0.1);
+        let widest = DIGITS
+            .iter()
+            .map(|d| setup.fonts.measure(d, &probe).width)
+            .fold(0.0_f32, f32::max)
+            / em;
+        let speed_tracking = if widest > 0.0 {
+            widest - fh6_kit::text::TABULAR_CELL_EM
+        } else {
+            0.0
+        };
         let own_palette = Palette::family(t, PALETTE_KEY);
         let (minor, major) = rev_steps(rev_end(8_700.0));
         Self {
             faces,
             numeral_face: faces.numerals,
             speed_face: faces.speed,
+            speed_tracking,
+            speed_tracking_now: speed_tracking,
             gear_face: faces.gear,
             plates: Plates::load(setup),
             own_palette,
@@ -319,15 +352,19 @@ impl AmgMbuxClassic {
                 label: "TYRE",
                 fill: 0.0,
                 warn: false,
+                live: false,
             },
             right: Side {
                 label: "FUEL",
                 fill: 0.0,
                 warn: false,
+                live: false,
             },
             left_fill: Smoothed::new(0.0, 0.25),
             right_fill: Smoothed::new(0.0, 0.25),
             trail: WorldMapTrailBuffer::new(),
+            dr_heading: 0.0,
+            dr_pos: [0.0; 2],
             trail_pts: [Vec2::ZERO; TRAIL_PTS],
             trail_n: 0,
             trail_scale: Smoothed::new(1.0, 0.5),
@@ -351,6 +388,29 @@ impl AmgMbuxClassic {
 
     fn rpm_angle(&self) -> f32 {
         A0 + SWEEP * self.rpm_needle.value().clamp(0.0, 1.0)
+    }
+
+    /// Moves the dead-reckoned car along its path: the heading turns at a_lat / v (the lateral G
+    /// over the speed, both verified fields; positive G is to the right), the position moves at v.
+    /// The packet's world position is not read: its offsets are not checked against the real game
+    /// yet (AGENTS directive 1), and this path needs only what the dash already trusts.
+    fn dead_reckon(&mut self, speed_ms: f32, g_lat: f32, dt: f32) {
+        let v = if speed_ms.is_finite() { speed_ms.max(0.0) } else { 0.0 };
+        if v < PARKED_MS || dt <= 0.0 {
+            return;
+        }
+        let a = if g_lat.is_finite() { g_lat.clamp(-6.0, 6.0) * G } else { 0.0 };
+        // Below walking pace the turn rate a / v blows up; hold it there.
+        let rate = (a / v.max(DR_MIN_V)).clamp(-DR_MAX_RATE, DR_MAX_RATE);
+        self.dr_heading = (self.dr_heading + rate * dt).rem_euclid(std::f32::consts::TAU);
+        let (sin, cos) = self.dr_heading.sin_cos();
+        self.dr_pos[0] += sin * v * dt;
+        self.dr_pos[1] += cos * v * dt;
+        // Keep f32 precise: move the origin back when the path wanders far (the trail is relative).
+        if self.dr_pos[0].abs() > DR_REBASE || self.dr_pos[1].abs() > DR_REBASE {
+            self.dr_pos = [0.0; 2];
+            self.trail.reset();
+        }
     }
 
     /// Rebuilds the trail's drawn points from the shared buffer: heading up, the car at
@@ -429,6 +489,7 @@ impl Cluster for AmgMbuxClassic {
         let user = input.fonts.display != self.faces.role_display;
         self.numeral_face = if user { input.fonts.display } else { self.faces.numerals };
         self.speed_face = if user { input.fonts.display } else { self.faces.speed };
+        self.speed_tracking_now = if user { 0.0 } else { self.speed_tracking };
         self.gear_face = if user { input.fonts.display } else { self.faces.gear };
         self.reduced_flash = input.reduced_flash;
 
@@ -492,31 +553,21 @@ impl Cluster for AmgMbuxClassic {
         }
         self.gear.update(s.gear, dt);
 
-        // Side arcs: the hottest tyre and the fuel, or the pedals when the game sends neither.
+        // Side arcs: the hottest tyre and the fuel; an empty track when the game sends neither.
         let tm = input.telemetry;
-        self.left = match tyre_fraction([tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr]) {
-            Some(f) => Side {
-                label: "TYRE",
-                fill: f,
-                warn: f > TYRE_HOT,
-            },
-            None => Side {
-                label: "THR",
-                fill: s.throttle.clamp(0.0, 1.0),
-                warn: false,
-            },
+        let tyre = tyre_fraction([tm.tire_temp_fl, tm.tire_temp_fr, tm.tire_temp_rl, tm.tire_temp_rr]);
+        self.left = Side {
+            label: "TYRE",
+            fill: tyre.unwrap_or(0.0),
+            warn: tyre.is_some_and(|f| f > TYRE_HOT),
+            live: tyre.is_some(),
         };
-        self.right = match fuel_fraction(tm.fuel) {
-            Some(f) => Side {
-                label: "FUEL",
-                fill: f,
-                warn: f < FUEL_LOW,
-            },
-            None => Side {
-                label: "BRK",
-                fill: s.brake.clamp(0.0, 1.0),
-                warn: false,
-            },
+        let fuel = fuel_fraction(tm.fuel);
+        self.right = Side {
+            label: "FUEL",
+            fill: fuel.unwrap_or(0.0),
+            warn: fuel.is_some_and(|f| f < FUEL_LOW),
+            live: fuel.is_some(),
         };
         if self.first || stale {
             self.left_fill.reset(self.left.fill);
@@ -527,7 +578,8 @@ impl Cluster for AmgMbuxClassic {
         }
 
         // The page: the trail while driving, the menu once parked.
-        self.trail.update(s.position[0], s.position[2]);
+        self.dead_reckon(s.speed_ms, s.g_lat, dt);
+        self.trail.update(self.dr_pos[0], self.dr_pos[1]);
         self.rebuild_trail(dt);
         let parked = s.speed_ms.abs() < PARKED_MS;
         self.parked_for = if parked { self.parked_for + dt } else { 0.0 };
@@ -795,7 +847,8 @@ impl AmgMbuxClassic {
         let speed = TextStyle::new(self.speed_face, 92.0 * CAP)
             .paint(ink.live)
             .align(Align::Center, VAlign::CapMiddle)
-            .tabular();
+            .tabular()
+            .tracking(self.speed_tracking_now);
         p.number(
             SPEEDO + vec2(0.0, -6.0),
             self.speed_shown,
@@ -847,7 +900,13 @@ impl AmgMbuxClassic {
         }
         let at = polar(c, SIDE_R + 2.0, if right { d1 + 12.0 } else { d0 - 12.0 });
         let style = TextStyle::new(self.faces.label, 18.0 * CAP)
-            .paint(if side.warn { ink.amber } else { ink.label })
+            .paint(if side.warn {
+                ink.amber
+            } else if side.live {
+                ink.label
+            } else {
+                ink.minor
+            })
             .align(Align::Center, VAlign::CapMiddle);
         p.text(at, side.label, &style);
     }
