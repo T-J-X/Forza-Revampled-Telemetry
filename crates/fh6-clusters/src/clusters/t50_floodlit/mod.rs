@@ -107,17 +107,17 @@ mod g {
     /// See [`SPEED`].
     pub const SPEED_CAP: f32 = 84.0;
     /// The unit under the speed.
-    pub const UNIT: Vec2 = Vec2::new(-430.0, 96.0);
+    pub const UNIT: Vec2 = Vec2::new(-430.0, 112.0);
     /// The G-ball.
-    pub const GBALL: Vec2 = Vec2::new(440.0, 95.0);
+    pub const GBALL: Vec2 = Vec2::new(420.0, 95.0);
     /// See [`GBALL`].
-    pub const GBALL_R: f32 = 92.0;
+    pub const GBALL_R: f32 = 80.0;
     /// Power: right edge, cap middle; the peak under it.
-    pub const POWER: Vec2 = Vec2::new(660.0, 40.0);
+    pub const POWER: Vec2 = Vec2::new(640.0, 30.0);
     /// See [`POWER`].
     pub const POWER_CAP: f32 = 52.0;
     /// See [`POWER`].
-    pub const PEAK: Vec2 = Vec2::new(660.0, 96.0);
+    pub const PEAK: Vec2 = Vec2::new(640.0, 150.0);
     /// Pedal bars: x of throttle (left pane) and brake (right pane), y range, width.
     pub const PEDAL_X: f32 = 300.0;
     /// See [`PEDAL_X`].
@@ -135,11 +135,11 @@ const BAKED_LIGHTS: [f32; 3] = [-135.0, -160.0, -110.0];
 /// The lamps' build-up starts at this share of the shift rpm (the brief: the last tenth).
 const RAMP_FROM: f32 = 0.9;
 /// The lamps' flood on the face at full strength (linear, at the lamp).
-const FLOOD: f32 = 0.16;
+const FLOOD: f32 = 0.05;
 /// The flood at the shift point and over (the shift frame is the brightest, RL11).
-const FLOOD_SHIFT: f32 = 0.22;
+const FLOOD_SHIFT: f32 = 0.08;
 /// The flood on the limiter: amber, steady, a little under the shift (board v4.1).
-const FLOOD_LIMITER: f32 = 0.18;
+const FLOOD_LIMITER: f32 = 0.065;
 /// The printed scale as seen on screen (the OLED static cap 0.2).
 const PRINT_ALPHA: f32 = 0.48;
 /// The minor ticks.
@@ -482,7 +482,11 @@ impl Cluster for T50Floodlit {
         self.palette = *input.palette;
         self.reduced_flash = input.reduced_flash;
         self.hysteresis_rpm = input.tokens.rev_stages.hysteresis_rpm;
-        self.housing = crate::housing::shown(input.config, ClusterTheme::T50Floodlit);
+        // The pod is the real car's hardware: it draws unless the driver turns it off in the
+        // OSD's Housing row. That row exists only once `housing::default_for` lists this dash
+        // (shared code, requested in the handover); until then the pod always draws.
+        self.housing = !crate::housing::has_housing(ClusterTheme::T50Floodlit)
+            || crate::housing::shown(input.config, ClusterTheme::T50Floodlit);
         if input.fonts.display != self.faces.role_display {
             self.faces = if input.fonts.display == self.own_faces.role_display {
                 self.own_faces
@@ -568,7 +572,8 @@ impl Cluster for T50Floodlit {
                 &Shape::circle(c, g::R),
                 Gradient::radial(at, reach)
                     .stop(0.0, lamp.intensity(k))
-                    .stop(0.35, lamp.intensity(k * 0.35))
+                    .stop(0.25, lamp.intensity(k * 0.3))
+                    .stop(0.6, lamp.intensity(k * 0.06))
                     .stop(1.0, Color::TRANSPARENT),
             );
         }
