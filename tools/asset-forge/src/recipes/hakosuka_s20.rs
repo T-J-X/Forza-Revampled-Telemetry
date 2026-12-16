@@ -1,19 +1,20 @@
 //! HakosukaS20 bespoke assets (`assets/clusters/hakosuka_s20/`), set `hakosuka_s20`: the 1971
-//! binnacle's hardware (board R4, passed by orch-reviewers on 2026-12-09), each part a transparent
-//! PNG in two light swings.
+//! binnacle's hardware (board R5, after Lead · Design's 2026-12-16 ruling), each part a
+//! transparent PNG in two light swings.
 //!
-//! - `cowl_big_<light>.png`: a deep cowl of black padded PVC with a rolled mouth and a thin
-//!   chrome ring deep inside round the face (KPGC10, ref_13), outer diameter 452 (tachometer and speedometer, Blender).
-//! - `cowl_small_<light>.png`: the same for the four small dials, outer diameter 166 (Blender).
+//! - `cowl_big_<light>.png`: a deep tube of black padded PVC (KPGC10, ref_13): a rolled mouth,
+//!   a glossy throat that takes one broad soft reflection, and a thin chrome ring at its bottom
+//!   round the face; outer diameter 496 round a face of 344 (tachometer and speedometer, Blender).
+//! - `cowl_small_<light>.png`: the same for the four small dials, 160 round 110 (Blender).
 //! - `gear_bay_<light>.png`: the satin bezel and sloped black throat of the gear drum window,
-//!   128 x 224 (Blender).
-//! - `odo_bezel_<light>.png`: the bezel of the odometer drum window, 164 x 52 (Blender).
-//! - `hub_cap_<light>.png`: the needle hub, a chrome collar round a black domed cap, 48 (Blender).
-//! - `jewel_off_<light>.png` and `jewel_on_<light>.png`: one jewelled lamp of the row of ten, a
-//!   faceted glass lens in a chrome collar, 32; `on` has a warm-white filament behind the lens
-//!   that the dash tints to the lamp colour (Blender).
+//!   112 x 224 (Blender).
+//! - `odo_bezel_<light>.png`: the bezel of the odometer drum window, 134 x 43 (Blender).
+//! - `hub_cap_<light>.png`: the needle hub, a chrome collar round a black domed cap, 40 (Blender).
+//! - `telltale_off_<light>.png` and `telltale_on_<light>.png`: the REV jewel telltale set in the
+//!   tach face at the red zone, a faceted glass lens in a chrome collar, 36; `on` has a
+//!   bulb-warm filament behind the lens (Blender).
 //!
-//! - `face_big_<light>.png` (420) and `face_small_<light>.png` (150): the printed card-stock dial
+//! - `face_big_<light>.png` (344) and `face_small_<light>.png` (110): the printed card-stock dial
 //!   faces, rendered light grey so the dash tints them to the face colour (Blender).
 //! - `pvc_grain.png` and `stock_grain.png`: the ComfyUI raw-material grains (SDXL), the bump of
 //!   the cowls and of the faces.
@@ -138,6 +139,29 @@ def funnel(name, top, bot, z_top, z_bot, mat):
     ob.data.materials.append(mat)
     return ob
 
+def bowl(name, d_top, d_bot, depth, mat, rings=14, p=0.55, segs=128):
+    # A curved tube wall: vertical under the mouth, easing out flat toward the face, so one band
+    # of it always faces the key and takes one broad soft reflection (a straight cone seen from
+    # straight above only mirrors what lies below the horizon, and reads flat).
+    bm = bmesh.new()
+    loops = []
+    for i in range(rings + 1):
+        t = i / rings
+        r = 0.5 * (d_top + (d_bot - d_top) * t)
+        z = 0.5 - (depth + 0.5) * (t ** p)
+        loops.append([bm.verts.new((x, y, z)) for (x, y) in outline('ellipse', 2.0 * r, 2.0 * r, segs=segs)])
+    for a, b in zip(loops, loops[1:]):
+        n = len(a)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+    ob = mesh_obj(name, bm)
+    ob.data.materials.append(mat)
+    return ob
+
 def rim(name, kind, w, h, r, width, thick, mat, segs=48):
     body = plate_mesh(name, outline(kind, w, h, r, segs=segs), thick, width * 0.45, segs=10)
     body.data.materials.append(mat)
@@ -153,6 +177,8 @@ SATIN = principled('satin', (0.16, 0.16, 0.165), 0.32, metallic=1.0)
 LIPCHROME = principled('lip_chrome', (0.70, 0.70, 0.72), 0.16, metallic=1.0)
 COWL = principled('cowl_black', (0.018, 0.018, 0.017), 0.58, grain=0.35, tex=ARGS.get('pvc', ''), tile=48.0)
 GLOSS = principled('cap_black', (0.012, 0.012, 0.013), 0.22)
+# the tube wall: the same black PVC with a sheen, so the key lays one broad soft arc on it
+THROAT = principled('throat_black', (0.015, 0.015, 0.014), 0.30, grain=0.15, tex=ARGS.get('pvc', ''), tile=48.0)
 
 if KIND == 'face':
     # A printed dial face: flat matt card stock with its fibre grain, rendered light grey so
@@ -170,7 +196,7 @@ elif KIND == 'cowl':
     rim('mouth', 'ellipse', W, H, 0.0, MOUTH, MOUTH * 1.2, COWL)
     top = W - 2.0 * MOUTH
     bot = FACE + 2.0 * RING
-    funnel('throat', outline('ellipse', top, top, segs=48), outline('ellipse', bot, bot, segs=48), 0.5, -DEPTH, COWL)
+    bowl('throat', top, bot, DEPTH, THROAT)
     ring = rim('ring', 'ellipse', bot, bot, 0.0, RING, 2.0, LIPCHROME)
     ring.location = (0.0, 0.0, -DEPTH)
 elif KIND == 'bay':
@@ -237,39 +263,39 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         Part {
             stem: "face_big",
             kind: "face",
-            w: 420.0,
-            h: 420.0,
+            w: 344.0,
+            h: 344.0,
             extra: json!({}),
             note: "tachometer and speedometer faces (printed card stock, tinted to the face colour)",
         },
         Part {
             stem: "face_small",
             kind: "face",
-            w: 150.0,
-            h: 150.0,
+            w: 110.0,
+            h: 110.0,
             extra: json!({}),
             note: "small dial faces (printed card stock, tinted to the face colour)",
         },
         Part {
             stem: "cowl_big",
             kind: "cowl",
-            w: 452.0,
-            h: 452.0,
-            extra: json!({ "mouth": 10.0, "ring": 4.0, "depth": 70.0, "face": 420.0 }),
-            note: "tachometer (1620,1815) and speedometer (2220,1815) cowls",
+            w: 496.0,
+            h: 496.0,
+            extra: json!({ "mouth": 12.0, "ring": 3.0, "depth": 90.0, "face": 344.0 }),
+            note: "tachometer (1612,1815) and speedometer (2228,1815) cowls, a 62 px glossy throat",
         },
         Part {
             stem: "cowl_small",
             kind: "cowl",
-            w: 166.0,
-            h: 166.0,
-            extra: json!({ "mouth": 4.0, "ring": 3.0, "depth": 30.0, "face": 150.0 }),
-            note: "small dial cowls (1307,1729) (1307,1901) (2533,1729) (2533,1901)",
+            w: 160.0,
+            h: 160.0,
+            extra: json!({ "mouth": 4.0, "ring": 2.0, "depth": 32.0, "face": 110.0 }),
+            note: "small dial cowls (1280,1735) (1280,1895) (2560,1735) (2560,1895)",
         },
         Part {
             stem: "gear_bay",
             kind: "bay",
-            w: 128.0,
+            w: 112.0,
             h: 224.0,
             extra: json!({ "r": 6.0, "bezel": 6.0, "depth": 40.0 }),
             note: "gear drum window bezel, centre (1920,1795)",
@@ -277,34 +303,34 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         Part {
             stem: "odo_bezel",
             kind: "bay",
-            w: 164.0,
-            h: 52.0,
-            extra: json!({ "r": 4.0, "bezel": 4.0, "depth": 16.0 }),
-            note: "odometer drum window bezel, centre (2220,1901)",
+            w: 134.0,
+            h: 43.0,
+            extra: json!({ "r": 3.3, "bezel": 3.3, "depth": 13.0 }),
+            note: "odometer drum window bezel, centre (2228,1886)",
         },
         Part {
             stem: "hub_cap",
             kind: "hub",
-            w: 48.0,
-            h: 48.0,
-            extra: json!({ "collar": 4.0 }),
+            w: 40.0,
+            h: 40.0,
+            extra: json!({ "collar": 3.3 }),
             note: "needle hub caps over both big dials (small dials scale it)",
         },
         Part {
-            stem: "jewel_off",
+            stem: "telltale_off",
             kind: "jewel",
-            w: 32.0,
-            h: 32.0,
-            extra: json!({ "collar": 3.0, "lit": false }),
-            note: "lamp row of ten, y 1545, x 1550 to 2290, unlit",
+            w: 36.0,
+            h: 36.0,
+            extra: json!({ "collar": 4.0, "lit": false }),
+            note: "the REV jewel telltale in the tach face at the red zone (70 deg on r80), dark",
         },
         Part {
-            stem: "jewel_on",
+            stem: "telltale_on",
             kind: "jewel",
-            w: 32.0,
-            h: 32.0,
-            extra: json!({ "collar": 3.0, "lit": true, "glow": 40.0 }),
-            note: "lamp row of ten, lit; the dash tints it to the lamp colour",
+            w: 36.0,
+            h: 36.0,
+            extra: json!({ "collar": 4.0, "lit": true, "glow": 40.0 }),
+            note: "the REV jewel telltale lit, bulb-warm (the rev limiter's one strobe)",
         },
     ];
     let mut rows = Vec::new();
@@ -354,7 +380,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let mut im = img::load(&out.join(&file))?.to_channels(4);
             // Static hardware keeps its baked highlights under the soft cap; the lit lamp is
             // live and the faces are tinted down at run time.
-            let capped = !matches!(stem, "jewel_on" | "face_big" | "face_small");
+            let capped = !matches!(stem, "telltale_on" | "face_big" | "face_small");
             if capped {
                 soft_cap(&mut im);
             }
@@ -375,7 +401,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
     let mut md = String::from(
-        "# HakosukaS20 assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20` (recipe `tools/asset-forge/src/recipes/hakosuka_s20.rs`). Each part is centred on its board R4 position (4K canvas). The dash draws a procedural fallback when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# HakosukaS20 assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters hakosuka_s20 build --set hakosuka_s20` (recipe `tools/asset-forge/src/recipes/hakosuka_s20.rs`). Each part is centred on its board R5 position (4K canvas). The dash draws a procedural fallback when a file is missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
