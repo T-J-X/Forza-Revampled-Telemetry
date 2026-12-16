@@ -210,7 +210,7 @@ def mat_carbon(d):
     hx = M(nt, 'SINE', M(nt, 'MULTIPLY', M(nt, 'FRACT', M(nt, 'DIVIDE', x, t)), 3.14159265))
     h = M(nt, 'ADD', M(nt, 'MULTIPLY', o, hy), M(nt, 'MULTIPLY', M(nt, 'SUBTRACT', 1.0, o), hx))
     bump(nt, bs, h, 0.6, t * 0.15)
-    setin(bs, 'Anisotropic', 0.8)
+    setin(bs, 'Anisotropic', d.get('aniso', 0.8))
     lk(nt, vec3(nt, o, M(nt, 'SUBTRACT', 1.0, o), 0.0), bs.inputs['Tangent'])
     setin(bs, 'Coat Weight', 1.0)
     setin(bs, 'Coat Roughness', 0.02)
