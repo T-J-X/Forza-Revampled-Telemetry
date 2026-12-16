@@ -1230,7 +1230,8 @@ pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
             Ok(())
         }
         (RowId::ShiftLights, c) => out.write_str(if c.is_none_or(|c| c.shift_lights) { "On" } else { "Off" }),
-        (RowId::Redline | RowId::CarShift, None) => out.write_str("\u{2013}"),
+        // Words, not a dash: a thin "–" in the quiet ink blurs away at the glance gate (3.5:1).
+        (RowId::Redline | RowId::CarShift, None) => out.write_str("No car"),
         _ => Ok(()),
     };
 }
@@ -2368,7 +2369,7 @@ mod tests {
         assert!(!car_rows(&edit).contains(&RowId::Relearn));
         assert_eq!(kind(RowId::Revs, c), RowKind::Info, "nothing to switch before a car");
         format_value(RowId::Redline, c, &mut line);
-        assert_eq!(line.as_str(), "\u{2013}");
+        assert_eq!(line.as_str(), "No car");
         assert!(help_line(RowId::Revs, c, &mut line));
         let (mut cfg, mut e, mut fit) = (AppConfig::default(), edit.clone(), ConfigOnlyFit);
         assert_eq!(

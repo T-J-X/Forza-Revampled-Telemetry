@@ -697,8 +697,12 @@ pub fn render_all(
         let view = host.edit_view();
         host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
         let charm_override = host.ctl.edit.charm_override;
-        // Before a car the live dash shows no brand.
-        let no_logo = Logo::default();
+        // Before a car the live dash shows no brand: its logo zone falls back to the custom name.
+        let no_logo = Logo {
+            custom_name: logo.custom_name.clone(),
+            zone: logo.zone,
+            ..Logo::default()
+        };
         let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
         let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
         // As the overlay does: the dyno runs on the current car's revs, near the top while a
