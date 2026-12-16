@@ -63,6 +63,7 @@ The answer key is the review telemetry: the states in `docs/design/TOKENS.md` ("
 | `unwrap` | a dial ring unrolled into a strip (angle across, radius down) | V14 |
 | `annotate` | numbered boxes, rings, arrows, a protractor and a caption; labels go in a legend | V14, posts |
 | `probe` | true-black share, luminance spread, the median lit colour and hues of a region | V6, V11, V20 |
+| `render-svg` | an SVG design board drawn to a 3840x2160 PNG on the CPU with the repo's OFL fonts (no browser, no Penpot tab, no GPU lock); `--guide` adds the cockpit and hood envelopes and anchors; `--dash <snake_name>` writes into the dash's `boards\` on the FH6 drive. Draft and iterate a board offline, review its PNG with the commands above, take it to Penpot for the reviewed final ([commands.md](references/commands.md), "Boards drawn offline") | board rounds |
 
 ## 5. Procedure
 

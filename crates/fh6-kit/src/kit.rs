@@ -251,6 +251,14 @@ impl Kit {
         self.renderer.set_underlay(alpha);
     }
 
+    /// Sets the black the captured world (see [`Kit::set_refraction_source`]) is seen through,
+    /// where it differs from the underlay: a caller that dims its own frame as well passes the
+    /// undimmed alpha, so the world behind its glass is dimmed once. [`Kit::set_underlay`] resets
+    /// it to the underlay, so call this after it.
+    pub fn set_world_veil(&mut self, alpha: f32) {
+        self.renderer.set_world_veil(alpha);
+    }
+
     /// Sets the soft black pools under everything the next frames draw (see [`Pool`]): the same
     /// picture as painting them first, written in one pass that blends nothing. They stay set
     /// until the next call; an empty slice clears them. Pools that cannot show (no area, no
