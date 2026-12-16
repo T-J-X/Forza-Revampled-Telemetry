@@ -29,3 +29,4 @@ Page "07 · LfaV10Nurburgring" (`7d82493a-995e-805c-8009-10eb88d6a22b`) in "FH6 
   - Row 3, y 9600: stages 1 `…1ae60923b20d`, 2 `…1ae60bd5abc9`, 3 `…1ae60dee85ea`, 4 shift `…1ae6166750b5`.
   - Row 4, y 11900: stage 5 on `…1ae62890a3a8` and off `…1ae62a91a462`; sheets P1 board `…1ae62cedfd9d`, P1 stages `…1ae62de5b55a`, real vs board `…1ae62e9ae408`.
   - Every v3 id starts `2b9b2896-7e0f-8074-8009-`.
+- v3.1 (2026-12-16, the R0 fixes): 4 boards at y 14400. They are 04 drift braking `59651fc1-7154-80a4-8009-1ae9e168a50c`, stage 4 shift `…1ae9e9f2dbfa`, the P2 sheet `…1ae9eb453559` and the R0 fixes 1–2 sheet `…1ae9ebe3f49b`.

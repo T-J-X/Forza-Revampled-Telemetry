@@ -45,3 +45,15 @@ The chat "Build LfaV10Nurburgring dash" took the dash (TJX 07:47: "thats fine we
   3. static print is bigger and bolder, minimum 2.657.
 - Glance: 0 fails over 208 reads. Static p95 0.197; flash unchanged. P2 posted, re-check row filed.
 - Carried to code: fade the wing fill-bar roots; the AUTO needle goes white or is logged as D8.
+
+## 2026-12-16 · Lead · Design ruling; board v3.2
+- **R0 re-check of v3.1:** fixes 1 to 3 all yes.
+- **Lead · Design ruling:** both exceptions granted as a recreation exception for this dash (RL18 white face, RL11 shift to the bath), on conditions.
+  - Reason, quoted: the golden rule, and TJX on 2026-12-16, "copy the real look over house rules".
+- **Board v3.2 (`boards\v3_2\`) meets the conditions:**
+  - one constant face level, 0.721;
+  - a Face light setting: Real (default) 0.721, Dim 0.360, and Dark 0.012 with house print, slots dark until stage 3, and the full Dark ladder;
+  - at the shift, the slots (0.956) and the disc edge (0.181) are brighter than any build-up frame;
+  - the limiter strobes ONE white-hot lamp over the real red sector (29 px, worst field 12.6 %); the bath and the 12 slots hold steady;
+  - limiter off keeps its own steady element (12 slots against the shift's 5).
+- **Checks:** glance 0 fails over 355 reads; luminance-only and deuteranopia views read. P2b posted; re-check filed.

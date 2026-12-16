@@ -6,9 +6,9 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - Chat "Build LfaV10Nurburgring dash" owns the dash (orchestrator orch-supercar), branch `claude/dash-lfa-v10-nurburgring-e63f20`.
 - Board v3 drawn and measured (`D:\FH6\dashes\lfa_v10_nurburgring\boards\v3\`); P1 posted; on Penpot page `07 · LfaV10Nurburgring` (ids in README).
-- R0 (orch-supercar, 11:14): HOLD, narrow. Board v3.1 (`boards\v3_1\`, CHECK `check\CHECK_v3_1.md`) fixes items 1 to 3; P2 posted; re-check filed. Lead · Design rules on A (RL18, white face) and B (RL11, shift to the bath); the face stays until they rule.
-- Carried to code: fade the wing fill-bar roots; the AUTO needle white or D8.
-- Next: the R0 re-check and Lead · Design; v3.1 onto Penpot; then plates (ring with 12 slots, satin finish) on the 3070, Tools · Asset check, code.
+- R0 (orch-supercar): v3 HOLD; v3.1 fixes 1 to 3 all yes. Lead · Design granted the RL18 and RL11 recreation exception on conditions. Board v3.2 (`boards\v3_2\`, CHECK `check\CHECK_v3_2.md`) meets them: constant face 0.72; Face light Real, Dim and Dark; one limiter lamp. P2b posted; re-check filed.
+- Carried to code: the Face light setting (OSD), fade the wing fill-bar roots, the AUTO needle white or D8, the needle_dial.rs request; OLED orbit and parked idle dim from fh6_core::oled_care.
+- Next: the re-check, then Lead · Design; v3.2 onto Penpot; then plates (ring with 12 slots, satin finish) on the 3070, Tools · Asset check, code.
 
 ## State on 2026-12-01
 
