@@ -195,7 +195,7 @@ packet carries it and its unit is not stated. Its `boost` shows on the `engine` 
 | `LorenzButterfly` | Lorenz Butterfly | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxClassic` | AMG MBUX Classic | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SuminagashiMarble` | Suminagashi Marble | `rpm`, `max_rpm`, `gear`, `speed` |
-| `T50Floodlit` | T.50 Floodlit | `rpm`, `max_rpm`, `gear`, `speed` |
+| `T50Floodlit` | T.50 Floodlit | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `handbrake`, `g_lat`, `g_long`, `car_ordinal`, `power`, `tyre_combined_slip`, `tyre_temp`, `fuel` |
 | `HakosukaS20` | Hakosuka S20 | `rpm`, `max_rpm`, `gear`, `speed` |
 | `SimPitWall` | Sim Pit Wall | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KaleidoscopeMirror` | Kaleidoscope Mirror | `rpm`, `max_rpm`, `gear`, `speed` |
