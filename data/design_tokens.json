@@ -345,6 +345,13 @@
         "accent": "#FFC21A",
         "shift": "#FFFFFF"
       },
+      "t50Floodlit": {
+        "doc": "T50Floodlit's own default palette (board v4.1, D:\\FH6\\dashes\\t50_floodlit\\boards\\v4.1\\gen41.mjs): the hidden rim lamps' cool light (secondary) and the face's deep blue where it falls off (accent), warming to the family's amber (primary) at the shift. Used while the palette is factory or family; Custom and Random override it.",
+        "primary": "#FF7A1A",
+        "secondary": "#9CC4FF",
+        "accent": "#1D57B8",
+        "shift": "#FFFFFF"
+      },
       "amgMbux": {
         "doc": "The AMG MBUX dashes' own default palette (TJX, 2026-11-28: the Sporty dash is red like the real display, past the red budget). Used while the palette is factory or family; Custom and Random override it.",
         "primary": "#E3122E",
