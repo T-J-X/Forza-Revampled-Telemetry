@@ -2,6 +2,12 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## State on 2026-12-16
+
+- Step 2 (Penpot board): board v3 → R0 HOLD (2) → v3.1 R0 PASS (orch-supercar 12:00) → Lead · Design Q1-Q3 yes, HOLD on RL13 (whole cell row strobed) → board v3.2 (only the 34x16 px pill strobes) re-filed with Lead · Design. Waiting for its pass; then render the plates.
+- Next: plates on the 3070 through gpu-lock. The recipe `tools/asset-forge/src/recipes/amg_mbux_track_pace.rs` is written, and its test + clippy are queued on the build lane. Then a 1:1 check that the floor and map read as glass, then Tools · Asset check.
+- Blockers: none. RL17 NOT ASSESSED (no top-gear / EV flag on Signals).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` draws the shared scaffold.
