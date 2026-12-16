@@ -24,3 +24,16 @@ By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\chrono_event_horizon\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\chrono_event_horizon\research\references\`, and everything else to `D:\FH6\dashes\chrono_event_horizon\masters\google-drive\`. On Drive the folder held: `comfyui`, `hero_prebuild_chrono_event_horizon_black_chrome_ring_swatch`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-16 · Lit-disk Blender reference plate (P4)
+The build chat (one chat per dash, TJX 2026-12-16) took the dash from board r9 confirmed and the ComfyUI grain rejected (RESEARCH.md §12.7). The recipe gained `LIT_DISK`. Blender renders the disk as emissive meshes placed at the exact Schwarzschild primary and secondary images. The solver reproduces §4's table to 4 figures: ISCO top 3.3538, bottom 0.6249, secondary top 2.6336; 12 r_s top 6.7527. The plate also shows:
+- the black shadow and the photon ring;
+- procedural lanes sheared by Ω ∝ r^(−3/2);
+- Page-Thorne flux;
+- intensity-only beaming with the left side approaching;
+- a deep-primary → #00F5D4 → white ramp with no hue shift.
+
+Three 4K frames were rendered on the 3070 under gpu-lock: a 3x hero, the cockpit frame at m = 1 lit, and the same frame at rest. The masters are in `D:\FH6\dashes\chrono_event_horizon\masters\chrono_event_horizon_lit_disk\` with params and SHA-256 sums. It is a reference plate only, with no runtime file. Rest frame: p95 0.036, p99 0.074. Filed for stage 4 with Asset check (INBOX row, 09:18 UTC) and Lead · Design (`reviewers\requests\20261216-0918_ChronoEventHorizon_plate_stage4.md`). P4 is posted.
+
+### 2026-12-16 · Stage 4 passed; Lead · Design's (a) applied (P5)
+Asset check passed the plate (Check 1, `tools\asset-checks\chrono_event_horizon.md`): the rest frame's static max is 0.171. Lead · Design passed it as the code's reference with (a) taken, and the mild beaming (b) is kept. At the white-hot inner arch the lanes read "like combed silk or silver". (a) fades the lane contrast as the light goes white: `core_fade` 1.4 makes the grain fully smooth at whiteness ≥ 0.71, and the smooth level `core_level` 0.28 sits near the grain's mean, so the inner ~1.5 r_s and the approaching tip melt into one emissive core while the teal body keeps its lanes. The lit frames get a softer bloom (strength 0.7, threshold 0.8). The rest frame is unchanged because its whiteness is 0. Half-res test: tip mean 0.54 → 0.71, inner arch mean 0.19 → 0.24, background max 0.0000. No new stage 4 is needed because the anatomy did not change.
