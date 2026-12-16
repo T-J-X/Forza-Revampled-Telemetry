@@ -763,6 +763,22 @@ fn the_band_holds_under_the_shift_through_the_stages_and_leads_from_the_shift() 
 }
 
 #[test]
+fn the_ring_lends_the_metal_less_light_through_the_cue() {
+    // The waves step back while the band carries the cue, so their sparkle stays small (v22
+    // render: at full light the held shift flashed over a quarter of a 10-degree field).
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(3000.0), 1.0 / 60.0);
+    assert_eq!(c.metal_level(), 1.0);
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert_eq!(c.metal_level(), METAL_IN_BUILD);
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    assert_eq!(c.metal_level(), METAL_AT_SHIFT);
+    d.step(&mut c, &revs(8650.0), 1.0 / 60.0);
+    assert!(c.on_limiter);
+    assert_eq!(c.metal_level(), METAL_AT_SHIFT);
+}
+
+#[test]
 fn after_a_build_up_the_band_and_the_readouts_return_to_rest() {
     // v17g panel, U1: the shared release stalled at a subnormal, so the stage stayed lit,
     // the band at the build-up level and the speed stepped down for the rest of the session.

@@ -204,6 +204,13 @@ const SHIFT_KEY: f32 = 0.15;
 /// colour's own luminance, so the shift frame is the brightest the band ever shows (RL11). It
 /// replaces v17's `BUILD_BAND` step-down, which made way for the build-up lamps.
 const BUILD_HOLD: f32 = 0.98;
+/// The share of its light the ring lends the metal while the stages fill (build-up) and from the
+/// shift point: the band (rank 3) leads the waves (rank 4) through the cue, and the contours' fast
+/// sparkle stays small (v23's levels, kept when the lamps went: at full light the v22 render's held
+/// shift flashed over 25% of a 10-degree field, `review/r11/flash_held1241`).
+const METAL_IN_BUILD: f32 = 0.7;
+const METAL_AT_SHIFT: f32 = 0.40;
+const _: () = assert!(METAL_AT_SHIFT < METAL_IN_BUILD && METAL_IN_BUILD < 1.0);
 /// Below the shift the band's middle is this many times its body, in its own hue.
 const BUILD_MIDDLE: f32 = 1.3;
 /// v22: the shift band's hot middle, lifted towards the ink to this luminance while its body
@@ -589,6 +596,18 @@ impl FaradayMandala {
         }
     }
 
+    /// The share of `RING_RADIANCE` the ring lends the metal: `METAL_AT_SHIFT` from the shift
+    /// point, `METAL_IN_BUILD` while the stages fill, all of it otherwise.
+    fn metal_level(&self) -> f32 {
+        if self.at_shift() {
+            METAL_AT_SHIFT
+        } else if self.lights.level() > 0.0 {
+            METAL_IN_BUILD
+        } else {
+            1.0
+        }
+    }
+
     /// The strobe at the band's limiter end: its light this frame (0 dark, 1 lit). Only on the
     /// limiter: 10 Hz, lit on its first frame, or the 2 Hz breath under reduced flash (RL13, RL14).
     fn strobe_light(&self) -> f32 {
@@ -658,7 +677,7 @@ impl FaradayMandala {
         // of the diffuser glowing faintly in the same colour.
         let lit = Self::arc_fraction(&self.sig, self.rpm_held);
         let c = self.band_color(&self.palette);
-        let level = RING_RADIANCE;
+        let level = RING_RADIANCE * self.metal_level();
         let [gr, gg, gb] = metal.env_gain.map(|v| level / v.max(1e-3));
         let radiance = [c.r * gr, c.g * gg, c.b * gb];
         metal.ring = RingLight::new(deg(RING_ANGLE_DEG), deg(RING_WIDTH_DEG), radiance)
