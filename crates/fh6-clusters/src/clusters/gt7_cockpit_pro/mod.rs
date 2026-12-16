@@ -210,9 +210,12 @@ impl RevArch {
         let shift = finite(sig.shift_rpm);
         let h = if fresh { 0.0 } else { finite(hyst).max(0.0) };
         self.limiter = known && sig.on_limiter;
-        self.over = known && (self.limiter || rpm >= if self.over { shift - h } else { shift });
+        // RL17: with no gear to shift to (`no_shift_cue`) neither the warning stage nor the shift
+        // state shows; the limiter still does.
+        let cue = !sig.no_shift_cue;
+        self.over = known && (self.limiter || (cue && rpm >= if self.over { shift - h } else { shift }));
         let stage = palette.stages[2] * shift;
-        self.alert = known && (self.over || rpm >= if self.alert { stage - h } else { stage });
+        self.alert = known && (self.over || (cue && rpm >= if self.alert { stage - h } else { stage }));
         self.mark = known.then(|| (shift / max).clamp(0.0, 1.0));
         self.target = if !known {
             0.0
@@ -522,9 +525,12 @@ impl Cluster for Gt7CockpitPro {
             self.gear.snap(sig.gear);
         }
         let shown = self.gear.gear();
-        self.gear.update(sig.gear, 0.0, dt);
+        // The gear counts its own time on the limiter and pulses at 2 Hz after 0.5 s there (S4).
+        self.gear.update_on_limiter(sig.gear, self.rev.limiter, dt);
         let changed = !fresh && self.gear.gear() != shown;
-        self.tile.update(sig.gear, changed, self.rev.over, dt);
+        // No next gear to name in the top gear (RL17), also on the limiter.
+        self.tile
+            .update(sig.gear, changed, self.rev.over && !sig.no_shift_cue, dt);
         if fresh {
             self.tile.pop.reset(0.0);
         }
@@ -862,6 +868,7 @@ impl Gt7CockpitPro {
             Gear::Neutral => pal.roles.ink,
             _ => self.gear.color(pal),
         };
+        let color = self.gear.pulsed(color);
         let mut style = TextStyle::new(self.faces.gear, geom::GEAR_CAP)
             .paint(color)
             .align(Align::Left, VAlign::CapTop);
@@ -1159,6 +1166,31 @@ mod tests {
         assert!(g.at(shift - 50.0).over);
         let r = g.at(shift - 130.0);
         assert!(!r.over && r.alert);
+    }
+
+    #[test]
+    fn rl17_no_shift_cue_shows_no_warning_no_shift_and_no_tile_but_the_limiter() {
+        let pal = palette();
+        let shift = effective_shift_rpm(LIMITER_RPM, 0.97);
+        let sig = |rpm: f32, on_limiter: bool| Signals {
+            rpm,
+            max_rpm: LIMITER_RPM,
+            limiter_rpm: LIMITER_RPM,
+            on_limiter,
+            shift_rpm: shift,
+            shift_fraction: rpm / shift,
+            gear: Gear::Forward(6),
+            top_gear: true,
+            no_shift_cue: true,
+            ..Signals::default()
+        };
+        let mut a = RevArch::default();
+        for rpm in [0.95 * shift, shift + 0.5, LIMITER_IN_PCT * LIMITER_RPM - 1.0] {
+            a.update(&sig(rpm, false), &pal, HYST, 95, DT, false);
+            assert!(!a.alert && !a.over && !a.limiter, "{rpm}");
+        }
+        a.update(&sig(8680.0, true), &pal, HYST, 95, DT, false);
+        assert!(a.limiter && a.over && a.count(95) == 95, "the limiter still shows");
     }
 
     #[test]
