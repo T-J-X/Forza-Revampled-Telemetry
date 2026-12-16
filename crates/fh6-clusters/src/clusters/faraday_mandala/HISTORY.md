@@ -125,3 +125,6 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - v22d (`2dd67095`), with plate v22b: the lip's highlights are rolled off under 0.17 (Asset check Check 7 PASS); the build-up middle is 1.8 and the shift middle 0.66.
 - GF3 was not the frame-rate gap. The control run at 240 Hz packets kept the share at 0.37 ms. The cost was wgpu encoding the mercury's glass layer and mirror mip chain: 7 passes a frame, parked included.
 - v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill. That leaves 3.3 passes on a parked car, renders and goldens byte-identical, and shares under 0.
+
+### 2026-12-16 · Car-aware revs adopted (v23)
+- Merged `origin/main` (`702f7df8`), with TJX's car-aware revs. The arc and its marks now run to the car's own limiter, and top gear (`no_shift_cue`) shows no stage and no shift colour, while the limiter still strobes. The review car renders byte-identically.

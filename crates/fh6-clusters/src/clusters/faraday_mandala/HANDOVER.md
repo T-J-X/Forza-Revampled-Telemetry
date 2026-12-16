@@ -1897,8 +1897,8 @@ The renders were made from preview-export built at `e06a7480`. The render log's 
 
   The one-second count, over held frames 12–71 (one second ending in the hold), is yes: 1,864 px flash more than three times, worst field 1,115 px² (`flash_held1271.log`). Sequence frames 30–41 give the same 617 px at 10 Hz.
 - RL14 yes: in reduced flash the strobe is the 2 Hz breath and never goes dark (test `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, now on `strobe_light`).
-- RL15, RL16 yes: renders at 4,500 and 12,000 rpm limiters (`mockups/max-rpm-4500/`, `max-rpm-12000/`, sequence p50 0.265 ms). The red mark runs from `shift_rpm` to the max.
-- RL17 NOT ASSESSED: `Signals` has no top-gear or EV flag (a host request).
+- RL15, RL16 yes: renders at 4,500 and 12,000 rpm limiters (`mockups/max-rpm-4500/`, `max-rpm-12000/`, sequence p50 0.265 ms). The red mark runs from `shift_rpm` to the car's limiter (`limiter_rpm` since v23, car-aware revs; see "Car-aware revs adopted").
+- RL17 yes since v23 (car-aware revs): `Signals::no_shift_cue` (top gear, or a car whose profile has no shift cue) gives no stage, no stage mark and no shift colour, while the limiter still turns the band white-hot and strobes its end (test `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes`). EVs are flagged through the profile until the packet's EV check (check C).
 - RL18 yes since gate round 11 (v22d): the band at rest and in the cruise is at 0.45 of the band light at most. On v22b this line quoted a `probe` of the amber mark in state 01 alone (0.189), while `static` over the four states marked it over the cap (area 1, p95 0.205): that was a no. The mark is now under `TICK_LUMA`, and `static` over the four states marks no area over the cap (`rm28.log`; see "Gate round 11 fixes").
 - RL19 yes: the cvd panels of 03 and 04 read. Shift and limiter differ by brightness (white-hot at 0.7 against the shift colour's 0.29 luminance), by the flat metal, and by the end strobe.
 - RL20 yes: the gear's `cue.held()` pulse is unchanged, and the band wraps the gear.
@@ -2017,7 +2017,7 @@ Round 10 answered each one in `## Review panel (re-panel on f58ac408 …)`. Roun
 
 ### What the review set could not show
 - A blind read of this build (V3–V5 and V13 are not rerun, rule 2). The panel sees the new build.
-- RL17 (no `Signals` flag).
+- RL17 on a car of its own: since v23 `Signals::no_shift_cue` carries it and a test shows it, but preview-export renders no top-gear or EV state.
 
 ## Gate round 11 fixes (v22c, v22d and v22e, plate v22b; final code `1a07ab67`)
 Orchestrator · Abstract's gate on `b4e2c496` said NO, with four findings, GF1 to GF4 (`D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`, "Gate round 11"). All four are fixed in the dash; no new ruling was asked for. The fixes were noted under board r11 first: Penpot text `d58ddb16-34f3-8024-8009-1adcc2449058`, page `07 · FaradayMandala`, y 18000. Its v22d amendment is in `D:\FH6\dashes\faraday_mandala\boards\r11_notes_gate11.md`. The amendment was added to the same Penpot text at 11:27 UTC. No board r11 picture changes: the shift picture is a still, and the build now holds still there too.
@@ -2072,6 +2072,24 @@ Each "no" in the table, and what it is:
 - **01 and 02:** the band is unlit at that place (`band` 1.1:1, `bandSide` 2.1:1), or it does not reach the top (01 `bandTop` 1.4:1). In 01 at idle the head is at 0 rpm (`head02` 1.9:1).
 - **01, 02 and 04:** the `strobe` zone is the unlit end segment (1.9–2.3:1). It lights only on the limiter (03, h2: 13.1:1).
 - **03, h1 and h2:** the `band` zone measures inside the lit band (2.0–2.1:1). Measured against its surround, the same band reads 9.2:1 (h1) and 13.8:1 (03, h2).
+
+## Car-aware revs adopted (v23, after merging `origin/main` at `702f7df8`)
+TJX, 2026-12-16: "can we please make revs normal on all cars with the option to customise", then "you gotta adopt the ones made already". The Coordinator asked for this before the panel. `origin/main` brought the car-aware revs (`8cf4f0a3`) and the shipped dashes' adoption (`08a41d8d`). The merge (`702f7df8`) had no conflict. The dash now keys every rev mark on the car's own revs (`Signals::limiter_rpm`, `shift_rpm`, `on_limiter`, `no_shift_cue`):
+- **The arc's scale** runs to the car's limiter (`scale_top`: `limiter_rpm`, or `max_rpm` when the car gives none). This covers the band's fill, the half-thousand ticks, the numerals, the redline's end and the decay rate. Before, it ran to `max_rpm`, so on a car whose cut sits below EngineMaxRpm the band never filled.
+- **The stage mark and the redline:** the amber stage mark runs from the first stage to `shift_rpm`, and the redline from `shift_rpm` to the limiter. Under `no_shift_cue` (top gear, or a car with no shift cue; RL17) the stage mark is left out. The redline stays, as a printed redline does in top gear.
+- **The shift and the build-up** come from the shared `ShiftLights::update_split` on `shift_rpm` and its hysteresis (unchanged since v17). Under `no_shift_cue` it gives no stage and no shift, so the band keeps its rest light through the revs.
+- **The limiter:** the white-hot band, the end strobe, the gear's limiter cue, and the cut's hold of the metal all run on `sig.on_limiter` (0.985 of `limiter_rpm`). They never ran on `max_rpm`, and they still show under `no_shift_cue`.
+- **Kept on `max_rpm`:** only the metal's physics zoom (`physics::px_per_mm`), which sizes the cells at the engine's top rpm and marks no rev stage.
+- **Tests:**
+  - `the_arc_tops_out_at_the_cars_own_limiter`;
+  - `with_no_shift_cue_the_band_never_takes_the_shift_yet_the_limiter_strobes` (top gear and `no_shift_cue`: no stage and no shift colour, while the limiter still turns the band white-hot and strobes);
+  - `a_cut_below_the_engines_max_holds_and_strobes_on_the_cars_own_limiter` (cut at 8,000 against an EngineMaxRpm of 8,700: the latch, the cut's hold and the strobe start at the car's own limiter, and the band fills the arc there).
+  - 60 passed, 1 ignored (`build35.log`).
+- **Renders:** the review telemetry's limiter is the engine's max (8,700), and its fallback shift point stays 8,439. So nothing moves: all 161 pictures (the four states, parked and dimmed, 60 sequence and 96 held frames) are byte-identical to v22e (`v23_vs_v22e_identity.log`). Every glance zone and static area of `rm36.log` equals `rm28.log`. The flash verdicts are unchanged: held 12–41 0 px, 30–41 and 45–71 617 px at 10 Hz, 27 px tall. GPU: 0.236, 0.259, 0.253 and 0.340 ms for the states; sequence p50 0.267 ms. preview-export has no option for a limiter below the max, so that case is shown by the tests, not by a render.
+- **Goldens:** on WSL lavapipe at v23: written, checked twice with 0 actual files, and rewritten byte-identical; no golden file changed (`goldens37.out`, `goldens37.log`). The all-dash check (run in parallel) failed only on ValkyrieLmp1, as at round 11. Run alone and single-threaded, ValkyrieLmp1 passes with 0 actual files (`valk38.log`): its red is the parallel run's drift, not a mismatch.
+- **Workspace gate** on v23: fmt, check, clippy (`-D warnings`) and the workspace tests exit 0 (51 ok result lines), `dash_gates` 15 passed, the app builds (`wsgate37.log`, `wstest37.log`).
+- Board r11: the adoption is noted in the same Penpot text as the gate fixes (`d58ddb16…`, penpot-3).
+- The draw path is unchanged (same passes and draws), so the v22e live bench stands.
 
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).

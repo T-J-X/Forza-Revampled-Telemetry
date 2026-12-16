@@ -2,6 +2,12 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Car-aware revs adoption (v23), started 2026-12-16 13:41 UTC on the Coordinator's message (TJX: "make revs normal on all cars")
+1. Merge `origin/main` (`702f7df8`, car-aware revs `8cf4f0a3` and the adoption `08a41d8d`). Done: yes.
+2. Key the arc, ticks, numerals and redline on `limiter_rpm`; no stage mark under `no_shift_cue`; limiter hold, cut and strobe on `on_limiter`; three tests (`eb239314`). Done: yes.
+3. Render and measure (`rm36.log`): 161 pictures byte-identical to v22e. Goldens on WSL lavapipe byte-identical; ValkyrieLmp1 passes alone. Workspace gate green. Done: yes.
+4. HANDOVER `## Car-aware revs adopted`, RL15 and RL17 updated, board r11 note; READY FOR GATE. Done: yes.
+
 ## Gate round 11 (v22c to v22e, plate v22b), started 2026-12-16 10:45 UTC on Orchestrator · Abstract's GATE NO on `b4e2c496`
 1. GF1 (RL5): the metal's wavenumber holds while the shift is held, so nothing in the metal flashes under the held shift (`e9fa613b`; held 12–41: 0 px). Done: yes.
 2. GF2: the amber stage mark under `TICK_LUMA` (`e9fa613b`). Plate v22b rolls the chrome lip's highlights off under 0.17 (`2dd67095`), and passed Tools · Asset check Check 7. `static` over the four states now marks no area over the cap. Done: yes.
