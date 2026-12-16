@@ -12,6 +12,13 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
 - Code: first build on plate v4.2 (2026-12-15, `ae62889a`, R1-ready): the scaffold is replaced. Models with unit tests: `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4 on WSL lavapipe, checked twice, byte-identical. Open: RL13 height (lip and ring strobe taller than 42 px, asked Lead · Design), plate v4.3 drop-in.
 
+## 2026-12-16 (plate v5.1 PASS)
+
+- Plate v5.1 (`b17d3a80`, Asset check PASS Check 4) dropped in at `d63b679b`; the per-dash `ASSETS.md` says "a flat dark floor", not "frosted" (orch-hypercar: no bead-blast texture is visible).
+- Fixed: the start-up sweep ran on the first racing frame, so every still caught it (needles part-way back, crown wheels as soft discs); it now waits for an observed race-on rising edge.
+- RL13 (c) at `fdf982dd`: Lead · Design yes (22:31). Flash audit on v5.1: sequence 30–41 and held limiter 45–72 both yes (tallest 21 px; red 1–2 px from the needle bounce).
+- Next: goldens on WSL lavapipe (write, check twice), the workspace gate, R1-READY to orch-hypercar, which runs R1 and the panel.
+
 ## Resumed 2026-12-15 21:45 UTC (Project Lead unparked)
 
 - RL13 option (c): board v3.2 drawn (Penpot page 07, row y=8400) and coded; flash audit passes (tallest 21 px, tip 0 red px). Waiting for Lead · Design's re-check of the diff.

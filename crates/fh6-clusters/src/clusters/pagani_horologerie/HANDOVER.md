@@ -4,12 +4,12 @@ Thread `Build PaganiHorologerie dash`, branch `claude/laughing-goldwasser-e3ac26
 
 ## State
 
-| Item | State on 2026-12-15 |
+| Item | State on 2026-12-16 |
 |---|---|
 | Board | v3 (R0 PASS, Lead · Design, `D:\FH6\dashes\pagani_horologerie\boards\v3_review_orch-reviewers\FINDINGS.md`), v3.1 (OIL becomes TORQUE, the mode label is removed) |
-| Plate | v3 BACK; v4.2 (`7a9593c0`) PASS at Tools · Asset check (Check 2) and Lead · Design's stage-4 look (`plates_v42_stage4_review_orch-reviewers\FINDINGS.md`); v4.3 (highlight cap 0.35, softer k2 key, recessed porthole well) is orch-hypercar's, a drop-in with the same files |
-| Code | first build on plate v4.2 (`67fa1333`, `4a0bd4fb`): the scaffold is replaced |
-| Goldens | 4, on WSL lavapipe (`a89e094e`): written, checked twice, rewritten byte-identical |
+| Plate | v3 BACK; v4.2 (`7a9593c0`) PASS at Tools · Asset check (Check 2) and Lead · Design's stage-4 look (`plates_v42_stage4_review_orch-reviewers\FINDINGS.md`); v4.3 BACK (Check 3: the disc's grooves crossed the porthole with a hard chord); **v5.1** (`b17d3a80`) PASS at Tools · Asset check (Check 4, 2026-12-16: the porthole bored through the face and cone, a flat dark floor at face level, a polished ring with a key-side shadow; plate static 0.061, max 0.197), in at `d63b679b`. The floor is a flat dark fill: its bead grain is under one 8-bit code, so no bead-blast texture is claimed |
+| Code | first build on plate v4.2 (`67fa1333`, `4a0bd4fb`); RL13 option (c) (`fdf982dd`); plate v5.1 and the sweep fix (`d63b679b`) |
+| Goldens | 4, on WSL lavapipe on plate v5.1 (2026-12-16): written, then checked twice (SHA-256 of all four unchanged); they replace the v4.2 set of `a89e094e` and `ae62889a` |
 
 ## Exit criteria
 
@@ -23,7 +23,7 @@ The Done rule of `CATALOG.md` on `origin/main`; `CLUSTER_PROMPT.md` "Exit criter
 - `drum.rs`: the gear drum (R, N, 1–10), rolling one place on a change.
 - `porthole.rs`: the porthole wheels geared 28:30 (tach) and 48:30 (speed), still when the needle is still, fading before they alias.
 - `readout.rs`: the six screen figures (BOOST, TORQUE, POWER; FUEL, TYRES, TRIP) in both unit systems, refreshed four times a second.
-- `needles.rs`: the needle springs with feed-forward and the first-race-start sweep (350 ms up, 300 ms down).
+- `needles.rs`: the needle springs with feed-forward and the first-race-start sweep (350 ms up, 300 ms down), run only on an observed `race_on` false → true after launch: a dash built while racing (a rebuild, the OSD, a review still) takes the car as it is, as RetroCyber's boot and PorscheAnalog's panel finding 1.
 - `hardware.rs`: the plate and the needle, crown-wheel and bridge sprites, three keys each, loaded once and cross-faded by the virtual light; a test checks every ledger file's PNG size.
 - `draw.rs`: the plate (or the procedural plate), the screen (drum, lip and six figures), the tach (red zone from the live shift, the chapter-ring fill, ticks and numerals per car, the porthole, the needle and the hub lamp), the speedometer, and the logo zone (the car's brand or the custom name). A crown wheel that spins too fast for its teeth fades to a soft disc ([`porthole::teeth`]).
 - `docs/TELEMETRY_USAGE_MATRIX.md`: the row reads `rpm`, `max_rpm`, `gear`, `speed`, `g_lat`, `power`, `boost`, `tyre_temp`, `fuel`, `race_progress` (dash_gates G2/G3).
@@ -31,7 +31,21 @@ The Done rule of `CATALOG.md` on `origin/main`; `CLUSTER_PROMPT.md` "Exit criter
 
 ## Verification output
 
-First build (2026-12-15), on the RTX 3070 Ti through `gpu-lock`:
+Plate v5.1 with RL13 (c) and the sweep fix (2026-12-16), on the RTX 3070 Ti through `gpu-lock`:
+
+```
+01_idle            0.147 ms GPU   11 draws   169 instances
+02_mid_cruise      0.255 ms GPU   18 draws   179 instances
+03_redline_strobe  0.258 ms GPU   18 draws   188 instances
+04_drift_braking   0.255 ms GPU   18 draws   178 instances
+h1_shift_held      0.255 ms GPU   18 draws   184 instances
+h2_limiter_held    0.257 ms GPU   18 draws   188 instances
+sequence: 60 frames, GPU p50 0.256 ms, p99 0.258 ms
+```
+
+Flash audit on v5.1: `visual-review flash mockups/PaganiHorologerie/sequence --frames 30-41` and `held_sequence --frames 45-72` (28-frame limiter hold) both yes: tallest flashing part 21 px (≤ 42), worst 10° field 406 and 443 of 21,526 px², red flash 1 and 2 px at 30 Hz at 4K (1585, 1938), the needle bouncing over the red zone.
+
+First build (2026-12-15), on plate v4.2:
 
 ```
 01_idle            0.146 ms GPU    9 draws   169 instances
@@ -43,7 +57,9 @@ h2_limiter_held    0.257 ms GPU   18 draws   185 instances
 sequence: 60 frames, GPU p50 0.255 ms, p99 0.258 ms
 ```
 
-Goldens: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, then `Check` twice (1 passed each, no `.actual.png`), then a second write whose SHA-256 matched the first for all four PNGs. `cargo test -p fh6-clusters` (Windows): every suite passed, dash_gates 10/10.
+Goldens on plate v5.1 (2026-12-16): the same three steps (Write, Check, Check, each `1 passed`, then `sha256sum -c` OK for all four PNGs). Goldens on plate v4.2: `image goldens: Write on llvmpipe (LLVM 21.1.8, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8))`, then `Check` twice (1 passed each, no `.actual.png`), then a second write whose SHA-256 matched the first for all four PNGs. `cargo test -p fh6-clusters` (Windows): every suite passed, dash_gates 10/10.
+
+Workspace gate on plate v5.1 (2026-12-16, head after `d63b679b` with the new goldens): `cargo check --workspace --all-targets` rc 0; `cargo test --workspace` rc 0, no failure (fh6-clusters lib 461 passed); `cargo clippy --workspace --all-targets -- -D warnings` rc 0; `cargo fmt --all -- --check` rc 0; `cargo test -p fh6-clusters --test dash_gates` 10 passed.
 
 Still to fill at the close: `cargo check --workspace --all-targets`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check`, `cargo test -p fh6-clusters --test dash_gates`, the goldens twice on WSL lavapipe, the `preview-export` GPU lines and the live bench (active, parked and a scaffold dash).
 
@@ -74,6 +90,7 @@ To fill at step 5 (the first build on plate v4).
 
 - RL17 is NOT ASSESSED: `Signals` has no "no shift cue" flag (lesson row in `D:\FH6\orchestrators\SKILL-AGENTS-UPDATES.md`).
 - The review telemetry carries no tyre temperature, so TYRES reads 0 °F in the renders; `tyre_temp`, `fuel` and `distance_traveled` are unverified offsets (root rule 1).
+- Fixed 2026-12-16: the sweep used to start on the first racing frame, and its 650 ms outlasted the review warm-up (30 frames), so every still and the v4.2 goldens showed the needles part-way back from full scale (01_idle at 3,100 rpm and 75 mph) and both crown wheels as the soft "too fast" disc. Now it waits for the rising edge (`a_dash_built_mid_race_never_sweeps`).
 - The drum's neighbours (the gears above and below) are cut by the window as on a date disc; checked at R1 for legibility.
 - Flash audit, RL13 option (c) (Lead · Design 2026-12-15 16:23; board v3.2 on Penpot page 07, files in `D:\FH6\dashes\pagani_horologerie\boards\v3.2\`): on the limiter the ring sector and the drum lip hold steady red; only the tip at the sector's limiter end strobes (11° of dial, a 31 px chord, white-hot `#FFE8EC` lit, red-dark `#3A1612` off, behind a black seam). Board on/off diff: changed box 23 × 33 px, 0 red px. Dash sequence (`visual-review flash mockups/PaganiHorologerie/sequence --frames 30-41`): tallest flashing part 21 px (≤ 42: yes), worst 10° field 407 of 21,526 px² (yes), red flash 1 px at 30 Hz where the needle crosses the red zone as it bounces on the cut (not the tip). Before (c), the lip and ring strobed red over 174 × 185 px (a no).
 
