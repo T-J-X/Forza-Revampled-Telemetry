@@ -163,6 +163,8 @@ pub struct RenderSetup {
     pub on_bench_done: Box<dyn FnOnce() + Send>,
     /// The OSD's saver, key injector and cockpit-fit backend.
     pub osd: OsdSetup,
+    /// The gauge calibration (Scrim v3), ticked once a frame; `None` in tools and tests.
+    pub learner: Option<crate::gauge_learner::GaugeLearner>,
 }
 
 /// What the render thread measured, returned when it ends.
@@ -334,7 +336,7 @@ fn lit_area(layout: &Layout, glow_reach: f32, scrim: Option<&ScrimFit>) -> Rect 
         0.0
     };
     let cluster = layout.envelope.expand(reach);
-    scrim.map_or(cluster, |fit| cluster.union(&scrim::dome(fit).bounds()))
+    scrim.map_or(cluster, |fit| cluster.union(&scrim::bounds(fit)))
 }
 
 /// Whether `dim` (an [`OledCare::dim`](fh6_core::oled_care::OledCare::dim)) dims a frame at
@@ -575,6 +577,14 @@ fn new_kit(ctx: &GpuContext, resources: &KitResources) -> Option<Kit> {
             }
             let bound = kit.bind_font_roles();
             tracing::info!(bound, "font roles bound to the tokens' families");
+            // The dash blocker's carbon plate (the dome stands in for a finish that is missing).
+            let plates =
+                fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, resources.assets.as_deref()));
+            tracing::info!(
+                gloss = plates.gloss.is_some(),
+                frosted = plates.frosted.is_some(),
+                "dash blocker carbon plate"
+            );
             Some(kit)
         }
         Err(err) => {
@@ -783,9 +793,9 @@ impl Loop {
     /// frame (hide). `None` when nothing was presented; otherwise the outcome, the time spent
     /// drawing into the kit's arena (before `render_with`) and the kit's own render time.
     ///
-    /// The OLED idle dim turns down the light of the wash and of the cluster ([`dim_dash`]). The
-    /// scrim is black, so it stays as it is: a faded scrim would uncover the game's own gauges
-    /// behind an idle dash.
+    /// The OLED idle dim turns down the light of the wash, the cluster and the scrim's carbon
+    /// plate ([`dim_dash`] over [`lit_area`], which takes in the plate's bounds), never their
+    /// coverage: a faded scrim would uncover the game's own gauges behind an idle dash.
     fn render(
         &mut self,
         fade: Fade,
@@ -844,7 +854,24 @@ impl Loop {
             Some(o) if draw => o.host.pools(layout, o.frame, o.cfg, blocker.is_none()),
             _ => fh6_osd::draw::Pools::NONE,
         };
-        kit.set_pools(pools.as_slice());
+        // In the game the carbon plate's wheel-void pool backs the cluster (Scrim v3 §2b), softer
+        // behind a dash with its own housing.
+        let void = match (osd, scrim.as_ref()) {
+            (None, Some((fit, _))) if draw => {
+                let housed = self
+                    .active
+                    .as_ref()
+                    .and_then(|a| fh6_clusters::catalog::entry(a.theme))
+                    .is_some_and(|e| e.category == fh6_clusters::catalog::Category::Retro);
+                let cap = if housed { scrim::POOL_HOUSED_CAP } else { 1.0 };
+                scrim::void_pool(fit, layout, cap)
+            }
+            _ => None,
+        };
+        match void {
+            Some(pool) => kit.set_pools(&[pool]),
+            None => kit.set_pools(pools.as_slice()),
+        }
         // No draw can dim bloom (see `dim_dash`), so a dimmed frame has none: the dash's idle
         // dim or the open OSD's.
         let osd_dim = osd.map_or(1.0, |o| o.host.idle_dim(o.now, o.cfg));
@@ -959,6 +986,7 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         game_process,
         on_bench_done,
         osd: osd_setup,
+        learner,
     } = setup;
     // Frame work runs from wake to `present` without being parked behind the game's threads or
     // slowed as background work (known defect 10: "CPU per frame" is wall-clock time here).
@@ -1204,6 +1232,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
                 user_hidden: control.user_hidden(),
                 live_preview,
                 bypass,
+                // The plate shows whole from its first frame: a fade would let the factory
+                // needles through. The OSD draws no plate until a blocker row has focus.
+                covers_dials: !osd_open && ScrimFit::from_config(&cfg, camera_view.fit_view()).visible(),
             },
             dt,
         );
@@ -1317,6 +1348,19 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         }
         // Cockpit: scrim + wash under the cluster. Hood and chase: scrim 0 (`ScrimFit` gives 0).
         let scrim_fit = ScrimFit::from_config(&cfg, view.fit_view());
+        if let Some(learner) = learner.as_ref() {
+            learner.tick(
+                crate::gauge_learner::TickInput {
+                    osd_closed: !osd_open,
+                    cockpit: camera_view == View::Cockpit,
+                    race_on: race_on && fresh,
+                    foreground: game_foreground,
+                    car_ordinal: frame.data.car_ordinal,
+                    target: lp.size,
+                },
+                &cfg,
+            );
+        }
         let scrim = scrim_fit
             .visible()
             .then(|| (scrim_fit, Wash::from_config(&cfg, lp.palette.primary)));
@@ -1612,7 +1656,11 @@ mod tests {
 
     #[test]
     fn the_idle_dim_covers_the_cluster_its_glow_and_the_dome() {
-        let cfg = AppConfig::default();
+        let cfg = AppConfig {
+            oem_dash_style: fh6_core::ScrimStyle::Dome,
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
         let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
         // The envelope spans x -720..720 and y -320..240; glow reaches 96 further.
         let cluster = Rect::from_points(vec2(-816.0, -416.0), vec2(816.0, 336.0));
@@ -1626,6 +1674,31 @@ mod tests {
         for lip in [vec2(0.0, -545.0), vec2(-640.0, -404.0), vec2(640.0, -404.0)] {
             assert!(lit.contains(lip), "the wash at {lip:?} is dimmed with the dash");
         }
+    }
+
+    #[test]
+    fn the_idle_dim_covers_the_carbon_plate() {
+        // The default scrim since Scrim v3 is the carbon plate, which reaches past the cluster's
+        // glow: the dim must take in all of it, or part of the plate would stay at full light
+        // beside a dimmed dash.
+        let cfg = AppConfig {
+            oem_dash_opaque_pct: 100,
+            ..AppConfig::default()
+        };
+        assert_eq!(cfg.oem_dash_style, fh6_core::ScrimStyle::CarbonFrosted);
+        let layout = Layout::centered(vec2(1920.0, 1835.0), 1.0, (3840, 2160));
+        let fit = ScrimFit::from_config(&cfg, View::Cockpit.fit_view());
+        let plate = scrim::bounds(&fit);
+        assert!(
+            plate.max.x > plate.min.x && plate.max.y > plate.min.y,
+            "the plate has an area: {plate:?}"
+        );
+        let lit = lit_area(&layout, 96.0, Some(&fit));
+        assert_eq!(
+            lit.union(&plate),
+            lit,
+            "the dimmed area {lit:?} holds the plate {plate:?}"
+        );
     }
 
     /// A stand-in for the render thread: `body` holds the watch as the render loop does.

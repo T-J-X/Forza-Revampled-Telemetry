@@ -88,6 +88,8 @@ struct Args {
     /// What every logo zone shows (`--logo-zone`; the config's `LogoZone`).
     logo_zone: LogoZone,
     fonts: bool,
+    /// The plate study's cars (`--plate-study FILE`, with `--fit`).
+    plate_study: Option<PathBuf>,
     /// The review car's `EngineMaxRpm` (`--max-rpm`; default 8,700, the golden review car).
     max_rpm: f32,
 }
@@ -117,11 +119,15 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
         no_assets: false,
         logo_zone: LogoZone::Brand,
         fonts: false,
+        plate_study: None,
         max_rpm: REVIEW_MAX_RPM,
     };
     while let Some(a) = it.next() {
         match a.as_str() {
             "--fit" => args.fit = true,
+            "--plate-study" => {
+                args.plate_study = Some(PathBuf::from(it.next().ok_or("--plate-study needs a file")?));
+            }
             "--fonts" => args.fonts = true,
             "--no-assets" => args.no_assets = true,
             "--frames" => args.frames = it.next().ok_or("--frames needs a value")?.parse()?,
@@ -152,7 +158,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--car ORDINAL] [--max-rpm RPM] [--logo-zone Brand|Name|Both] [--no-assets]"
+                    "preview-export [--fit] [--fonts] [--osd] [--osd-state NAME] [--no-timing] [--cluster NAME] [--frames N] [--out DIR] [--backdrop PNG] [--plate-study FILE] [--car ORDINAL] [--max-rpm RPM] [--logo-zone Brand|Name|Both] [--no-assets]"
                 );
                 std::process::exit(0);
             }
@@ -229,6 +235,8 @@ fn run() -> Result<()> {
     }
     // What the dashes and the OSD are built with: the asset folder, or nothing (`--no-assets`).
     let assets = (!args.no_assets).then_some(asset_dir.as_path());
+    // The dash blocker's carbon plate, for the scrim cards and any view that draws it.
+    fh6_kit::scrim::load_plates(&mut kit.setup(&ctx.device, &ctx.queue, assets));
     if args.no_assets {
         println!("assets: none (--no-assets): no pack fonts, no images, no logos");
     } else if asset_dir.join("fonts").is_dir() {
@@ -276,8 +284,23 @@ fn run() -> Result<()> {
             args.max_rpm,
         );
     }
+    if let (true, Some(file)) = (args.fit, &args.plate_study) {
+        for f in fit::plate_study(&ctx, &mut kit, &tokens, assets, file, &out)? {
+            println!("{f}");
+        }
+        println!("Plate study written to {}", out.join("plate-study").display());
+        return Ok(());
+    }
     if args.fit {
         fit::run(&ctx, &mut kit, &tokens, &root, assets, &out, args.frames, &logo)?;
+        fit::scrims(&ctx, &mut kit, &tokens, assets, &out)?;
+        if let Some(p) = &args.backdrop {
+            let (width, height, pixels) = fh6_kit::images::decode_png(&fs::read(p)?)?;
+            let bg = RgbaImage { width, height, pixels };
+            for f in fit::plates_over(&ctx, &mut kit, &tokens, assets, &bg, &out)? {
+                println!("{f}");
+            }
+        }
         println!("Fit review written to {}", out.join("fit").display());
         return Ok(());
     }
