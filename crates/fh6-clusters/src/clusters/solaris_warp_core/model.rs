@@ -40,8 +40,8 @@ pub const BOOST_ADVECT: f32 = 1.5;
 pub const CORE_CAP: f32 = 0.70;
 /// The core's tone-mapped level at rest (no pinch); the Reinhard knee follows from it.
 pub const CORE_REST: f32 = 0.45;
-/// Samples of the field along the column for drawing.
-pub const FIELD_SAMPLES: usize = 96;
+/// Samples of the field along the column for drawing (odd, so the centre is a sample).
+pub const FIELD_SAMPLES: usize = 97;
 /// The smallest shift − idle span (rpm) the height reads, so a bad idle never divides by zero.
 pub const MIN_SPAN_RPM: f32 = 100.0;
 
@@ -231,7 +231,7 @@ mod tests {
     fn mirror_ratio_four_gives_the_catalog_loss_cone_and_trapped_fraction() {
         assert!((loss_cone_deg(4.0) - 30.0).abs() < 1e-4, "{}", loss_cone_deg(4.0));
         assert!((trapped_fraction(4.0) - 0.866_025).abs() < 1e-6);
-        assert!((trapped_fraction(2.0) - 0.707_107).abs() < 1e-6);
+        assert!((trapped_fraction(2.0) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
     }
 
     #[test]
