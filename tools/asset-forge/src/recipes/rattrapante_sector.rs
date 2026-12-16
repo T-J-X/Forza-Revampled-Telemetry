@@ -132,8 +132,9 @@ mod mech {
 }
 
 /// Rose gold (5N): no constant in `mat::metal`; between the library's gold and copper, pinker
-/// (the board's pink-gold batons `#B08672` / hand `#F6CDB0`).
-const ROSE: [f32; 3] = [0.93, 0.68, 0.58];
+/// (the board's pink-gold batons `#B08672` / hand `#F6CDB0`). Plate v1's [0.93, 0.68, 0.58]
+/// read washed-out pink-grey at 1:1; this F0 keeps the copper in the reflection.
+const ROSE: [f32; 3] = [0.80, 0.50, 0.38];
 /// Heat-blued steel (the board's `#2E4C9E`).
 const BLUED: [f32; 3] = [0.10, 0.17, 0.42];
 
@@ -199,7 +200,12 @@ fn sweep(profile: &Profile, a0: f32, a1: f32, steps: usize, cap: u8, bottom: u8)
             faces.push(vec![at(k, c0), at(k + 1, c0), at(k + 1, c1), at(k, c1)]);
             mats.push(pts[i].mat);
         }
-        faces.push(vec![at(k, close_a), at(k + 1, close_a), at(k + 1, close_b), at(k, close_b)]);
+        faces.push(vec![
+            at(k, close_a),
+            at(k + 1, close_a),
+            at(k + 1, close_b),
+            at(k, close_b),
+        ]);
         mats.push(bottom);
     }
     // End faces: their own vertices, flat.
@@ -228,6 +234,20 @@ fn band_profile(rc: f32, w: f32, h: f32) -> Profile {
         .round(ri, 0.55 * h, 0, (0.3 * w).min(1.6))
         .round(rc, h, 0, 0.45 * w)
         .round(ro, 0.55 * h, 0, (0.3 * w).min(1.6))
+        .sharp(ro, -1.0, 2)
+        .build()
+}
+
+/// The lens setting's section: a flat top `w` px wide and `h` px high between two 1.2 px polished
+/// chamfers, centred on radius `rc` (slot 0 top, 1 chamfers, 2 walls).
+fn setting_profile(rc: f32, w: f32, h: f32) -> Profile {
+    let (ri, ro) = (rc - 0.5 * w, rc + 0.5 * w);
+    Profile::new()
+        .sharp(ri, -1.0, 2)
+        .sharp(ri, h - 1.2, 1)
+        .sharp(ri + 1.2, h, 0)
+        .sharp(ro - 1.2, h, 1)
+        .sharp(ro, h - 1.2, 2)
         .sharp(ro, -1.0, 2)
         .build()
 }
@@ -326,7 +346,8 @@ fn joined(parts: Vec<geom::Mesh>) -> geom::Mesh {
     for m in parts {
         let base = out.verts.len() as u32;
         out.verts.extend(m.verts);
-        out.faces.extend(m.faces.into_iter().map(|f| f.into_iter().map(|i| i + base).collect()));
+        out.faces
+            .extend(m.faces.into_iter().map(|f| f.into_iter().map(|i| i + base).collect()));
         out.mats.extend(m.mats);
     }
     out
@@ -405,35 +426,57 @@ fn thick_polyline(pts: &[[f32; 2]; 3], half: f32) -> Outline {
 mod m {
     use super::{mat, metal, Mat, BLUED, ROSE};
 
+    /// `c` scaled by `k`. The studio's softbox mirrored in a bright metal clips the 8-bit master
+    /// (plate v1.2: the rail, the lens setting and the hand clipped at 1.0 on 5–40% of their
+    /// pixels, and the roll-off made one flat plateau of them), so the metals are toned down until
+    /// the raw render stays under the clip and the roll-off keeps the gradation.
+    fn tone(c: [f32; 3], k: f32) -> [f32; 3] {
+        [c[0] * k, c[1] * k, c[2] * k]
+    }
+
     /// The rail: spun grade-5 titanium, the pre-build swatch's finish.
     pub fn rail() -> Mat {
-        mat::spun(metal::TITANIUM).rough(0.28).named("rail_spun_titanium")
+        mat::spun(tone(metal::TITANIUM, 0.25))
+            .rough(0.32)
+            .named("rail_spun_titanium")
     }
-    /// The rail's machined end cuts and the lens setting: polished titanium.
+    /// The rail's machined end cuts: polished titanium.
     pub fn titanium_polished() -> Mat {
-        mat::polished(metal::TITANIUM).rough(0.2).named("titanium_polished")
+        mat::polished(tone(metal::TITANIUM, 0.3))
+            .rough(0.22)
+            .named("titanium_polished")
     }
-    /// The chapter flange: black grand-feu enamel, its coat spread so it does not mirror the
-    /// softbox (the board's flange runs #08080A to #1C1C1F with the key).
+    /// The lens setting's flat top: satin turned titanium, so it reads all round (plate v1's
+    /// polished round crest lit only a 2 px line).
+    pub fn setting() -> Mat {
+        mat::spun(tone(metal::TITANIUM, 0.28))
+            .rough(0.36)
+            .named("lens_setting_satin")
+    }
+    /// The chapter flange: black satin enamel (the board's flange runs #08080A to #1C1C1F with
+    /// the key). Plates v1 (glossy enamel) and v1.1 (satin, specular level 0.3) both read #2B2B2E:
+    /// the sheen of the overhead studio, not the paint, so the specular level is 0.05.
     pub fn flange_black() -> Mat {
-        mat::enamel([0.006, 0.006, 0.007])
-            .set("coat_rough", 0.22)
+        mat::matte([0.002, 0.002, 0.0024])
+            .rough(0.7)
+            .set("spec", 0.05)
             .named("flange_enamel_black")
     }
-    /// The printed red sector from 12 o'clock to the limiter: dark oxblood enamel (board #2C080A
-    /// to #4E1215).
+    /// The printed red sector from 12 o'clock to the limiter: dark oxblood satin enamel (board
+    /// #2C080A to #4E1215).
     pub fn flange_red() -> Mat {
-        mat::enamel([0.03, 0.0028, 0.0034])
-            .set("coat_rough", 0.22)
+        mat::matte([0.03, 0.0026, 0.0032])
+            .rough(0.7)
+            .set("spec", 0.05)
             .named("flange_enamel_red")
     }
     /// Applied batons and the ruby's chaton: satin-polished rose gold.
     pub fn rose_gold() -> Mat {
-        mat::polished(ROSE).rough(0.2).named("rose_gold")
+        mat::polished(tone(ROSE, 0.55)).rough(0.24).named("rose_gold")
     }
     /// The hand: polished rose gold.
     pub fn hand_gold() -> Mat {
-        mat::polished(ROSE).rough(0.16).named("hand_rose_gold")
+        mat::polished(tone(ROSE, 0.3)).rough(0.22).named("hand_rose_gold")
     }
     /// The hand's sunk lume surround.
     pub fn hand_dark() -> Mat {
@@ -441,19 +484,27 @@ mod m {
     }
     /// Day lume (the kit tints it amber at shift and limiter).
     pub fn lume() -> Mat {
-        mat::lume([0.92, 0.89, 0.80], 0.0).named("lume")
+        mat::lume([0.62, 0.60, 0.54], 0.0).named("lume")
     }
     /// Heat-blued steel: the split hand and the screws.
     pub fn blued() -> Mat {
         mat::polished(BLUED).rough(0.24).named("blued_steel")
     }
-    /// Polished steel: the limiter stop, teeth, levers, the column wheel.
+    /// The limiter stop: bright polished steel (board #A29E97).
+    pub fn steel_bright() -> Mat {
+        mat::polished(tone(metal::STEEL, 0.4))
+            .rough(0.24)
+            .named("steel_polished")
+    }
+    /// The movement's steel (teeth, levers, column wheel): dark polished steel, so only the
+    /// chamfers that face the key light up (board body #25282C; plate v1's bright steel capped
+    /// to one flat grey).
     pub fn steel() -> Mat {
-        mat::polished(metal::STEEL).rough(0.22).named("steel_polished")
+        mat::polished([0.15, 0.145, 0.14]).rough(0.26).named("steel_dark")
     }
     /// The split-seconds wheel's face: spun titanium at the board's 0.42 gain.
     pub fn wheel_face() -> Mat {
-        mat::spun([0.23, 0.21, 0.19]).rough(0.3).named("wheel_face_spun")
+        mat::spun([0.16, 0.15, 0.135]).rough(0.32).named("wheel_face_spun")
     }
     /// The inlay channels and screw slots: shading-free black.
     pub fn recess() -> Mat {
@@ -533,7 +584,7 @@ fn plate_scene(v: &View) -> Scene {
         piv,
         1.0,
         turned(baton(ti - 4.0, to + 1.0, 2.6, 0.8), LIMIT),
-        vec![m::steel(), m::wall(), m::wall()],
+        vec![m::steel_bright(), m::wall(), m::wall()],
     ));
     if v.mech {
         // The split-seconds wheel's face, inside its teeth (the teeth are a sprite).
@@ -587,14 +638,14 @@ fn sprites(v: &View) -> Vec<Sprite> {
             "hand",
             o,
             3.0,
-            lance(v.root, v.tip, 4.5, 10.0, 1.6),
+            lance(v.root, v.tip, 4.5, 10.0, 2.6),
             vec![m::hand_gold(), m::lume(), m::wall(), m::hand_dark()],
         ),
         Part::mesh(
             "hand_lume",
             o,
             3.0,
-            lume_insert(v.tip, 1.6),
+            lume_insert(v.tip, 2.6),
             vec![m::hand_gold(), m::lume(), m::wall(), m::hand_dark()],
         ),
     ];
@@ -638,7 +689,7 @@ fn sprites(v: &View) -> Vec<Sprite> {
     });
     // The sapphire lens's polished setting: a 7 px rounded band round the annular sector.
     let [l0, l1, lh] = v.lens;
-    let prof = |rc: f32| band_profile(rc, 7.0, 3.0);
+    let prof = |rc: f32| setting_profile(rc, 7.0, 2.6);
     // The arcs run 0.5 px-wide bars past the sides; the sides run 3.5 px past the arcs.
     let side_extra = (3.5 / l0).to_degrees();
     let mut setting = vec![
@@ -648,7 +699,7 @@ fn sprites(v: &View) -> Vec<Sprite> {
     for sg in [-1.0_f32, 1.0] {
         // A radial side: the band profile swept along the radius, built as a narrow sweep turned
         // to the side's angle (the bar is straight to well under a pixel at these radii).
-        let side = side_bar(l0 - 3.5, l1 + 3.5, 7.0, 3.0);
+        let side = side_bar(l0 - 3.5, l1 + 3.5, 7.0, 2.6);
         setting.push(turned(side, sg * lh));
     }
     let lens_w = 2.0 * (l1 + 8.0) * lh.to_radians().sin() + 24.0;
@@ -660,14 +711,15 @@ fn sprites(v: &View) -> Vec<Sprite> {
             lens_w,
             l1 + 10.0 - (l0 - 10.0) * lh.to_radians().cos() + 6.0,
         ),
-        what: "the polished titanium setting of the sapphire gear lens, all round (pivot-relative; drawn over the hands)",
+        what:
+            "the polished titanium setting of the sapphire gear lens, all round (pivot-relative; drawn over the hands)",
         live: false,
         parts: vec![Part::mesh(
             "lens_setting",
             o,
             8.0,
             joined(setting),
-            vec![m::titanium_polished(), m::wall(), m::wall()],
+            vec![m::setting(), m::titanium_polished(), m::wall()],
         )],
     });
     if v.mech {
@@ -676,16 +728,17 @@ fn sprites(v: &View) -> Vec<Sprite> {
     out
 }
 
-/// A straight radial bar along −y from `r0` to `r1`, `w` wide and `h` high with a rounded top
-/// (the lens setting's sides). Slot 0 top, 2 walls.
+/// A straight radial bar along −y from `r0` to `r1`, `w` wide and `h` high with the setting's
+/// section (the lens setting's sides). Slot 0 top, 1 chamfers, 2 walls.
 fn side_bar(r0: f32, r1: f32, w: f32, h: f32) -> geom::Mesh {
-    // Cross-section across x, as the band profile's (r, z) with r measured from −w/2.
-    let p = band_profile(0.0, w, h);
+    // Cross-section across x: the setting profile built round r = w (a profile clamps r at 0),
+    // then moved back to the centre line.
+    let p = setting_profile(w, w, h);
     let n = p.points.len();
     let mut verts = Vec::new();
     for r in [r0, r1] {
         for q in &p.points {
-            verts.push([q.r, -r, q.z]);
+            verts.push([q.r - w, -r, q.z]);
         }
     }
     let mut faces = Vec::new();
@@ -704,7 +757,7 @@ fn side_bar(r0: f32, r1: f32, w: f32, h: f32) -> geom::Mesh {
         verts,
         faces,
         mats,
-        smooth: true,
+        smooth: false,
     }
 }
 
@@ -742,24 +795,29 @@ fn mech_sprites() -> Vec<Sprite> {
     }];
     // The ruby in its rose-gold chaton with three blued screws at 25 px (centred on the chaton).
     let mut ruby = vec![
-        Part::ring("chaton", o, 1.0, 0.0, 15.0, 2.4, m::rose_gold()),
+        Part::dome("chaton", o, 1.0, 15.0, 2.2, 1.2, [m::rose_gold(), m::wall()]),
         Part::jewel(
             "ruby",
             o,
-            3.4,
+            3.6,
             8.5,
-            2.6,
+            4.2,
             0.8,
-            12,
-            [
-                mat::jewel([0.55, 0.02, 0.06], 0.0, 0.0).named("ruby"),
-                m::wall(),
-            ],
+            8,
+            [mat::jewel([0.55, 0.02, 0.06], 0.0, 0.0).named("ruby"), m::wall()],
         ),
     ];
     for k in 0..3 {
         let p = polar(25.0, 180.0 + 120.0 * k as f32);
-        ruby.push(Part::dome(&format!("ruby_screw{k}"), p, 1.0, 4.5, 1.8, 0.6, [m::blued(), m::wall()]));
+        ruby.push(Part::dome(
+            &format!("ruby_screw{k}"),
+            p,
+            1.0,
+            4.5,
+            1.8,
+            0.6,
+            [m::blued(), m::wall()],
+        ));
         ruby.push(
             Part::extrude(
                 &format!("ruby_screw{k}_slot"),
@@ -798,7 +856,15 @@ fn mech_sprites() -> Vec<Sprite> {
             vec![m::steel(), m::wall(), m::wall()],
         ));
     }
-    col.push(Part::dome("column_screw", o, 3.0, 0.33 * cr, 2.2, 0.6, [m::blued(), m::wall()]));
+    col.push(Part::dome(
+        "column_screw",
+        o,
+        3.0,
+        0.33 * cr,
+        2.2,
+        0.6,
+        [m::blued(), m::wall()],
+    ));
     col.push(Part::extrude(
         "column_screw_slot",
         Outline::rrect(0.0, 0.0, 0.56 * cr, 1.6, 0.7, 2),
@@ -844,13 +910,17 @@ fn clamp_parts(gap: f32) -> Vec<Part> {
         let p0 = [j[0] + 10.0 * u[0], j[1] + 10.0 * u[1]];
         let p1 = [p0[0] + sg * 46.0, p0[1] - 22.0];
         let [cx, cy, cr] = mech::COLUMN;
-        let end = if sg < 0.0 { [cx + 0.95 * cr, cy - 4.0] } else { mech::SCREW };
+        let end = if sg < 0.0 {
+            [cx + 0.95 * cr, cy - 4.0]
+        } else {
+            mech::SCREW
+        };
         parts.push(Part::extrude(
             &format!("lever_{tag}"),
             thick_polyline(&[p0, p1, end], 8.5),
             2.0,
-            3.0,
-            1.5,
+            3.5,
+            2.2,
             m::steel(),
         ));
         let q = |t: f32, w: f32| [j[0] + t * tg[0] + w * u[0], j[1] + t * tg[1] + w * u[1]];
@@ -865,7 +935,15 @@ fn clamp_parts(gap: f32) -> Vec<Part> {
     }
     let s = mech::SCREW;
     parts.push(Part::ring("lever_screw_seat", s, 5.0, 0.0, 13.0, 1.5, m::steel()));
-    parts.push(Part::dome("lever_screw", s, 6.5, 7.0, 1.8, 0.6, [m::blued(), m::wall()]));
+    parts.push(Part::dome(
+        "lever_screw",
+        s,
+        6.5,
+        7.0,
+        1.8,
+        0.6,
+        [m::blued(), m::wall()],
+    ));
     parts.push(
         Part::extrude(
             "lever_screw_slot",
@@ -896,10 +974,7 @@ fn keep(
         .collect();
     let fr = sc.frame;
     for (i, path) in out.beauty.iter().enumerate() {
-        let mut im = img::box_down(
-            &img::load(path)?.to_channels(4),
-            MASTER_SCALE.round().max(1.0) as usize,
-        );
+        let mut im = img::box_down(&img::load(path)?.to_channels(4), MASTER_SCALE.round().max(1.0) as usize);
         // Static parts roll their baked highlights off from 0.1 to under 0.195 (Lead · Design,
         // 2026-12-15); the hands turn every frame and roll off from 0.45 to under 0.8.
         let cap = if live {
@@ -945,10 +1020,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         };
         keep(ctx, &plate, &out, &format!("plate_{}", v.tag), what, false, &mut rows)?;
         for sp in sprites(&v) {
-            let mut sc = Scene::new(
-                &format!("rattrapante_{}", sp.file),
-                sp.frame.scaled(MASTER_SCALE),
-            );
+            let mut sc = Scene::new(&format!("rattrapante_{}", sp.file), sp.frame.scaled(MASTER_SCALE));
             sc.samples = SAMPLES;
             sc.passes = beauty_only();
             for p in sp.parts {
@@ -1077,7 +1149,11 @@ mod tests {
             for p in clamp_parts(gap) {
                 if let crate::hero::part::Shape::Extrude { outline, .. } = &p.shape {
                     let (x0, y0, x1, y1) = outline.bounds();
-                    assert!(x0 > -292.0 && x1 < 320.0 && y0 > -506.0 && y1 < -394.0, "{} {x0} {y0} {x1} {y1}", p.name);
+                    assert!(
+                        x0 > -292.0 && x1 < 320.0 && y0 > -506.0 && y1 < -394.0,
+                        "{} {x0} {y0} {x1} {y1}",
+                        p.name
+                    );
                 }
             }
         }
