@@ -39,11 +39,11 @@ const BLENDER_SEED: u32 = 4801;
 
 /// The black padded PVC of the dash and its cowls: a material only, never an object (SDXL draws
 /// whatever the prompt names; KPR9).
-const PVC_PROMPT: &str = "extreme macro photograph of matte black pebble grain vinyl leatherette surface, fine embossed leather grain, uniform small pebbles, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
+const PVC_PROMPT: &str = "top-down photograph of black automotive vinyl dashboard covering, dense fine pebble grain leatherette, hundreds of tiny irregular embossed cells, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
 /// The card stock the faces are printed on.
 const STOCK_PROMPT: &str = "extreme macro photograph of matte uncoated card stock paper surface, fine cellulose fibre grain, subtle felt texture, flat even lighting, monochrome grey, seamless surface texture, ultra detailed";
 const GRAIN_NEGATIVE: &str = "text, letters, numbers, digits, symbols, grid, stitching, seams, watermark, logo, frame, border, vignette, gradient, shadow, scratches, objects, people, lowres, blurry, jpeg artifacts, color";
-const PVC_SEED: u64 = 4802;
+const PVC_SEED: u64 = 4812;
 const STOCK_SEED: u64 = 4803;
 /// Grain texture size (a Blender input).
 const GRAIN_SIZE: usize = 1024;
@@ -423,8 +423,9 @@ fn sdxl_cached(ctx: &Ctx, scratch: &Path, name: &str, prompt: &str, negative: &s
     Ok(img::load(&raw_path)?.to_channels(3))
 }
 
-/// A grey modulation from an SDXL macro: luma, seamless, high-passed (the 1/32-scale blur
-/// removes lighting gradients), then the 2nd..98th percentile mapped to 0..1 (a bump height).
+/// A grey modulation from an SDXL macro: luma, seamless, high-passed (three wrapping box
+/// blurs of radius n/64 remove lighting gradients), then the 2nd..98th percentile mapped to
+/// 0..1 (a bump height).
 fn modulation(raw: &Img, n: usize) -> Img {
     let small = raw.resize(n, n, false);
     let grey = Img::from_fn(n, n, 1, |x, y| {
@@ -432,8 +433,13 @@ fn modulation(raw: &Img, n: usize) -> Img {
         [v, 0.0, 0.0, 0.0]
     });
     let tile = img::make_seamless(&grey, 0.2);
-    let low = tile.resize(n / 32, n / 32, true).resize(n, n, true);
-    let mut hp: Vec<f32> = (0..n * n).map(|i| tile.data[i] - low.data[i]).collect();
+    // three wrapping box passes (close to a Gaussian): a smooth low-pass with no block seams
+    let r = (n / 64).max(1);
+    let mut low = img::box_blur_wrap(&tile.data, n, n, r);
+    for _ in 0..2 {
+        low = img::box_blur_wrap(&low, n, n, r);
+    }
+    let mut hp: Vec<f32> = (0..n * n).map(|i| tile.data[i] - low[i]).collect();
     let mut sorted = hp.clone();
     sorted.sort_by(f32::total_cmp);
     let lo = sorted[(sorted.len() as f32 * 0.02) as usize];
