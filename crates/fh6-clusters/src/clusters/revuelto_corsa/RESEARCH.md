@@ -218,3 +218,6 @@ Departures:
 - D5. The gear's keyline is a light guide (red body, hot core) at about 6 % of the glyph height, heavier than the real 3 %, so the gear reads at 7:1 at 960×540 on a dark core.
 - D6. Gear face Saira Semi Condensed ExtraBold (static cut: no overlap seams in the outline); the numerals stay Saira wide italic, labels Titillium Web Black at the static cap (#797B80, L 0.198).
 - D7. The red "10" and the active rotor label print at L 0.198 (#F21C24), under the static cap; live red from stage 3 only.
+
+### D8 (2026-12-16, plates): the crown 28 px outside the arc
+The board drew the Corsa crown guide 40 px outside the arc. That put its top edge 2 to 9 px above the cockpit envelope (y 1515). The plate recipe and the code put it 28 px outside, with the light guide's channel 12 px wide. The Strada crown ring (r 279) fits as drawn.

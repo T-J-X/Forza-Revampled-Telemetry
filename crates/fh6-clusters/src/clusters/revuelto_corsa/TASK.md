@@ -78,3 +78,8 @@ Write `HANDOVER.md` with every kept part and departure, walk the closing checkli
 ## Review loop (2026-12-09)
 
 One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+
+### 2026-12-16, after R0
+- Board v3.1 passed R0 (orch-supercar, 11:50) and is with Lead · Design (`reviewers\requests\20261216-1150_RevueltoCorsa_v3.1.md`). It is uploaded to Penpot (ids in README).
+- Plate recipe prepared: `tools/asset-forge/src/recipes/revuelto_corsa.rs`, plan in `D:\FH6\dashes\revuelto_corsa\plates\PLATES.md`. The ComfyUI bead-blast macro feeds two Blender plates (Corsa and Strada) at 3 key azimuths each. Its tests, clippy and fmt pass. **Not rendered until Lead · Design passes the board.**
+- Carried to code: the WCAG >3-flashes-in-1-s count on a sequence of at least 60 frames.
