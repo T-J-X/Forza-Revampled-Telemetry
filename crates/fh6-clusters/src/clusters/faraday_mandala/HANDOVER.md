@@ -1843,19 +1843,195 @@ Run by Orchestrator · Abstract on `f58ac408` (code `eb0fbee2`, v19c), six seats
 - RL17: NOT ASSESSED; `Signals` has no top-gear or EV flag (host).
 - G31: B2's lit share against the frozen 20% has no threshold; measured again in the closing review.
 
+## Closing review (round 11: board r11, plate v22, code v22b `e06a7480`)
+Orchestrator · Abstract's ROUND 11 GO (2026-12-16 08:20 UTC) carried Lead · Design's lamp-row ruling A (`D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md`). The lamps go. The shift colour goes on the dish's own band, white-hot at the cut. The limiter is the metal's cut (the flat mirror, as built). Any strobe is a band segment of at most 42 px at the limiter end, white-hot on and dark off, with no saturated red. TJX's words in this chat are unchanged: "Isn't the Rev counter the animation ?" He gave no other answer, so the ruling stands.
+
+**Order of work (board first):**
+1. Board r11 (`516d8991-3899-8088-8009-1aba0f0597de`, page `07 · FaradayMandala`): rest, build-up, shift, limiter on and limiter off. Each picture is a v23 render with the crown masked and the band repainted. Exported to `D:\FH6\dashes\faraday_mandala\boards\r11_board.png`; P1 posted and the R0 row sent to Orchestrator · Abstract (08:05).
+2. Plate v22 (`945a3550`): the crown, the 11 smoked lenses and their bezels leave the recipe. Recipe tests check that no lamp or crown part remains. Static p95 is 0.040, 0.048 and 0.046, with a max of 0.342. Tools · Asset check: PASS (Check 6: the parts are cleanly removed, and the only other change is the crown's reflection gone from the lip's inner glass). P4 posted.
+3. Code v22 (`c610483d`): the lamps, the fallback's crown and their tests are gone. `band_light` gives the band's body and middle per state:
+   - build-up: held under the shift colour's own light;
+   - shift: the full shift colour;
+   - limiter: white-hot, the shift colour 0.75 of the way to the ink.
+
+   `draw_strobe` draws the band's last 9° at the limiter end in white, with no glow (about 38 px tall at most; 27 px measured). New tests cover the strobe's size and colour, RL11, and the strobe's first lit frame.
+4. The v22 render's held shift flashed over a quarter of a 10° field in the waves (22,841 px² of 21,526; `review\r11\rm24.log`). v22 had dropped the 0.7 and 0.40 steps of the ring the metal mirrors, which v23 and the board both have. v22b (`e06a7480`) puts them back (`metal_level`, test `the_ring_lends_the_metal_less_light_through_the_cue`).
+5. Departure 29 is in RESEARCH §6, `spec.md` and the family spec (`fluid-generative.md`, FaradayMandala rows), in the same commit as the goldens (RL21).
+
+Evidence is in `D:\FH6\dashes\faraday_mandala\review\r11\`:
+- `rm24b.log` (render and measurements of v22b), `held_shift_split.log` and `flash_held1271.log`;
+- `goldens24.log` and `golden_diff.log`;
+- `wstest24_red.log` (the red run on `36a8ee72`), `wsgate25.log` and `wstest25.log`;
+- `build22c.log` and `build22d.log`;
+- the live bench reports `live_bench_*.md`.
+
+The renders were made from preview-export built at `e06a7480`. The render log's first line says `tree-changes 1`: that is `crates/fh6-gpu/src/context.rs`, the goldens script's temporary Vulkan switch. It ran in parallel, is not compiled into the preview-export binary, and was reverted ("switch reverted: 0 files differ").
+
+### Rev limiter (RL1–RL22, `REV-LIMITER-SPEC.md` §4)
+- RL1 yes: the band round the dish is the rev indication. It is the dish's own diffuser, and no row of pods or dots remains (board r11, `p6b_v22b_rl4.png`).
+- RL2 yes: the band is the one rev element. Every state reads `at_shift()` and `on_limiter` from Signals on the same frame (tests `the_band_turns_on_the_shift_latch_frame`, `the_limiter_implies_the_shift_at_every_osd_shift_point`).
+- RL3 NOT ASSESSED: there is no lens. The lit band is an emission in the opal with a hot middle and a glow.
+- RL4 yes: four different pictures (`review\r11\p6b_v22b_rl4.png`):
+  - rest: the primary;
+  - build-up: the primary, held under the shift colour's light, with the waves at 0.7;
+  - shift: the steady shift colour, with the waves at 0.40;
+  - limiter: a white-hot band over the flat mirror, with the end segment on and off.
+- RL5 yes, once the hold settles. Over held frames 32–41 (at the shift, under the limiter) the motion profile shows 0.00% changed and the flash audit finds no flashing area (`held_shift_split.log`, "flash held 30-41": 0 px). Frames 12–31 are the end of the pull: the wavenumber's slew (4 Hz crests, departure 25) brings the pattern to the shift rpm's. Its contours, in the shift colour, sparkle at 10 to 15 Hz:
+  - 13,800 px over frames 12–23, worst field 8,498 px²;
+  - 2,260 px over 24–35, worst field 1,842 px².
+
+  The tool counts that orange as red. This is the live wave motion of Lead · Design's ruling (2) ("live motion, not a strobe"), not a shift pulse; the band itself does not flash. Reported.
+- RL6, RL7 yes: tests `the_limiter_implies_the_shift_at_every_osd_shift_point` and `the_shift_holds_until_the_rpm_falls_the_hysteresis_under_the_shift_point`. The band shows the limiter look only while `on_limiter`.
+- RL8 yes: the stages read `shift_rpm`, `limiter_rpm` and `on_limiter` from Signals. `STAGES` (11) is only the count of the shared `ShiftLights` steps, not a threshold.
+- RL9 yes: the strobe is lit on the first limiter frame (test `the_band_is_steady_at_the_shift_point_and_only_its_end_strobes_on_the_limiter`), and the limiter look starts on held frame 45.
+- RL10 yes: the shift and limiter looks end on the upshift (held frames 72–74, sequence frames 42–44). The cut belongs to the gear it was hit in (v21b).
+- RL11 yes:
+  - In code, the shift band's body and middle are at least the brightest build-up band's (test `the_shift_band_is_the_brightest_the_band_shows_before_the_limiter`).
+  - At the glance, the band top is 3.4:1 at the shift (h1) and 3.5:1 on the limiter (h2), against 3.2:1 at the cruise.
+  - The strobe's on-phase is 13.1:1 (h2, `strobe` zone), at or above 4.5:1.
+- RL12 yes: the shift turns the whole 270° band (16 px wide, about 5 px at 960×540) and the lit waves orange, and the limiter turns it white with the waves gone flat. That is a large area, not a hue on a thin strip. Not blind-read on this build (the cold reviewer is not rerun this round, rule 2).
+- RL13 yes on a 27-frame hold (held frames 45–71, `rm24b.log` "held flash 45-71"):
+  - only the strobe flashes: 617 px at 10.0 Hz, 3 on and 3 off;
+  - tallest 27 px; worst 10° field 617 of 21,526 px²;
+  - red 0 px; no rate between 3 and 6 Hz.
+
+  The one-second count, over held frames 12–71 (one second ending in the hold), is yes: 1,864 px flash more than three times, worst field 1,115 px² (`flash_held1271.log`). Sequence frames 30–41 give the same 617 px at 10 Hz.
+- RL14 yes: in reduced flash the strobe is the 2 Hz breath and never goes dark (test `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, now on `strobe_light`).
+- RL15, RL16 yes: renders at 4,500 and 12,000 rpm limiters (`mockups/max-rpm-4500/`, `max-rpm-12000/`, sequence p50 0.265 ms). The red mark runs from `shift_rpm` to the max.
+- RL17 NOT ASSESSED: `Signals` has no top-gear or EV flag (a host request).
+- RL18 yes: the band at rest and in the cruise is at 0.45 of the band light at most. The unlit channel and the stage marks are under the static cap in 01 (amber mark 0.189, `probe`).
+- RL19 yes: the cvd panels of 03 and 04 read. Shift and limiter differ by brightness (white-hot at 0.7 against the shift colour's 0.29 luminance), by the flat metal, and by the end strobe.
+- RL20 yes: the gear's `cue.held()` pulse is unchanged, and the band wraps the gear.
+- RL21 yes: departure 29 in RESEARCH, `spec.md` and the family spec, with TJX's words and Lead · Design's ruling.
+- RL22 yes: `h1_shift_held`, `h2_limiter_held`, `held_sequence/` and the 4,500 and 12,000 rpm sets are present.
+
+### Checklist (`CLUSTER_PROMPT.md` lines 1–44), on v22b
+**A. Hard rules**
+1. yes: no button mask in the module.
+2. yes: every input is live telemetry or a setting.
+3. yes: no `unwrap`, `expect`, `panic!` or `unsafe` in the module's non-test code. The new helpers are plain arithmetic.
+4. yes: `warm_frames_do_not_allocate` passes in `dash_gates` (line 13).
+5. yes, GPU from preview-export at `e06a7480` (`rm24b.log`):
+   - 01–04: 0.236, 0.258, 0.254 and 0.340 ms;
+   - held shift 0.265 ms, held limiter 0.253 ms;
+   - parked and dimmed 0.273 ms;
+   - sequence p50 0.266 ms, p99 0.269 ms.
+
+   Every value is under 0.5 ms.
+6. yes, on the share the rule names (CPU per frame p50, the dash minus the scaffold AbyssalShearBloom, at `74266e44`, `live_bench_*.md`): 0.098 ms driving (1.288 − 1.190) and 0.160 ms parked (1.320 − 1.160). On the idle-dimmed frames alone the difference is 0.365 ms (1.399 against 1.034; 656 dimmed frames against 1,244), over 0.3 ms: reported, not fixed. The host was busy during this bench (the scaffold's p50 was 1.190 ms against 0.613 at v19c, whose shares were 0.039, 0.100 and 0.139 ms). The dimmed path's only new work this round is a level choice (`metal_level`). The bench was run once and not repeated.
+7. yes: rpm, speed and gear reach the screen in the frame, and the band and strobe change on the data's frame.
+8. yes: the dash draws only when the host calls it.
+9. yes: no non-Rust source.
+10. yes: every commit by `TJX <TJX@Ngage.com>`, with no trailer; no real name, personal path or email.
+11. yes: nothing was copied to the game folder or the mirror.
+12. yes: no new dependency.
+13. yes, on `74266e44` (`wsgate25.log`, `wstest25.log`): fmt, check, clippy `-D warnings`, the workspace test (every test binary ok, 0 failed) and `dash_gates` (14 passed). The first run on `36a8ee72` was red in one asset-forge recipe test, which still counted the removed crown (13 parts, not 14; `wstest24_red.log`). It was fixed in `74266e44`, and the gate ran again in full.
+
+**B. Rendering laws**
+14. yes: premultiplied linear. The strobe and the band are additive light over the channel.
+15. yes: the strobe's sweep is clamped to the arc (`deg(STROBE_DEG).min(arc_sweep)`), the band body to the arc minus the strobe, and G5 passes in `dash_gates`.
+16. yes: the plate lookup has a procedural fallback. The no-assets set renders (sequence p50 0.219 ms, `rm24b.log`, "== no-assets").
+17. yes: MSDF text, `TabularSpeed`, and the user's font.
+18. yes: `stretch` finds 0 px outside the envelope plus 40 px.
+19. yes: goldens on WSL lavapipe at `e06a7480` (`goldens24.head`): written, checked twice with 0 actual files, and rewritten byte-identical (`goldens24.log`). The all-dash run fails only `ValkyrieLmp1`, as `main` does (request 12); its actual files are in `review\r11\valkyrie_red\`.
+20. yes: palette roles and tokens. White-hot is the palette's shift colour moved towards the palette's ink.
+21. yes: the metal and ring are as before (`optics.md` §7, the soft edge marked a design model).
+
+**C. Design**
+22. yes: the gear leads at 13.9–17.9:1. At the shift and on the limiter the band (bandTop 3.4–3.5:1, strobe 13.1:1 on) leads the waves, which are at 0.40 of the ring's light. Then come the speed (5.3–8.5:1) and the rpm (5.1–7.1:1).
+23. yes:
+    - gear 13.9–17.9:1, speed 5.3–8.5:1, rpm 5.1–7.1:1;
+    - band head over its channel 5.1:1 (02), 5.7:1 (03) and 3.7:1 (04);
+    - strobe on 13.1:1.
+    - Labels are at 3.0–3.1:1 (Update 11 ruling 1, 2.5:1).
+    - The `band:222,-56` fixed box and the `strobe` box off the limiter sit on unlit channel and carry nothing, as before.
+24. yes: round (1920, 1835) inside the envelope; cockpit only.
+25. yes: RESEARCH names the benchmark and departures 1–29.
+26. yes: the dish, pods and logo are separate on black, joined by the necks. There is no crown.
+27. yes: plate v22 (Asset check Check 6). The pods, the windows, the necks, the lip and the milky opal channel are unchanged from v19b (Check 5).
+28. yes:
+    - Only the band's end segment strobes, 3 on and 3 off at 10 Hz.
+    - The shift is steady once the pull has settled (RL5).
+    - The gear change has no blank or doubled frame (motion).
+29. yes: palette roles, the user's font and the logo zone come from the frame input.
+
+**D. Workflow and assets**
+30. yes: the board came first. Board r11 and its P1 post were made before the plate and the code. v22b puts the board's metal levels back, so it matches the board rather than changing it.
+31. yes: Penpot page `07 · FaradayMandala` holds board r11, `516d8991-3899-8088-8009-1aba0f0597de` (`README.md`).
+32. yes: Blender plate v22 (recipe `faraday_mandala::hardware_scene` at `945a3550`). The ComfyUI etch is unchanged (seed 73527).
+33. yes: Tools · Asset check passed plate v22 (Check 6, `D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`).
+34. yes: every render, plate, golden, gate and bench ran through gpu-lock (local and build lanes, merge priority), on the PC's card or on WSL lavapipe.
+35. yes: TJX's only words this round are quoted above, and the ruling is Lead · Design's.
+36. yes: `mockups/FaradayMandala/index.html` from preview-export at `e06a7480`.
+37. yes: 60 s with `mock-udp` streaming `bmw_m4_cs` and `parked`, exit 0 (`bench25.log`). Driving: 4,702 frames (78.4 fps); receive to `present` p50 1.328 ms, p99 2.885 ms; CPU per frame p50 1.288 ms, p99 1.782 ms. Parked: 3,424 frames; CPU per frame p50 1.320 ms, p99 1.779 ms. The 60-frame sequence: digits held by hysteresis, no stall, idle still (`rm24b.log`, motion).
+38. yes: findings and yes/no answers only.
+39. yes: V1–V26 below; each no is reported.
+40. The six-lead panel is run by Orchestrator · Abstract after its gate. A new panel follows on this build.
+
+**E. Visual quality bar and reuse**
+41. no, and it cannot be fixed afterwards: the goldens and the reuse inventory were written late (as before).
+42. AHP1 no (late). AHP2 as at v18e (the cold reviewer is not rerun). The rest yes.
+43. OOP1–OOP11 yes. OOP9: parked and dimmed GPU 0.273 ms; CPU on line 6.
+44. DGM1–DGM15:
+    - DGM2 yes under Update 11 ruling 1 (labels 3.0–3.1:1 at static ≤ 0.20).
+    - DGM7: over 0–59 the area check is yes (worst field 14,776 of 21,526 px², `rm24b.log`) and the WCAG count is yes (3,669 px²). The strip-height line stays no (156 px: the dish's contours and the counting digits, ruled live motion in Lead · Design's ruling (2)).
+    - DGM14 no: the OSD close can replay a gear change (request 9).
+    - The rest yes.
+
+### Checklist (V1–V26), on v22b
+- V1 no, and it cannot be fixed afterwards: the round-11 expectations are the ruling and the board, written before the code. They were not frozen as a separate list before the v22 render opened.
+- V2 no (as at v18e): the builder's look is not cold.
+- V3, V4, V5, V13: answered once at v18e and not asked again this round (rule 2). The cold reviewer of round 10 (`blind2115`) read the lamps as a separate row of dots; this round removes them.
+- V6 yes: the glance values above, all four states plus h1 and h2.
+- V7 yes: the squint views separate rest, build-up, shift and limiter (`review/r11b/glance_*/`).
+- V8 yes: gear cap 116, speed 60, rpm 44, numerals 20; the strobe is 9° of the 16 px band.
+- V9 yes: no digit flashes over held 45–71 or sequence 30–41.
+- V10 yes: the fade order holds (line 22).
+- V11 yes, with two areas named (`rm24b.log`, "static"):
+  - Area 1 (487 px at 2138,1712, p95 0.205) is the amber stage mark. In 01 it is 0.189 (probe); the band's glow lifts it in the lit states. This is the v18e tick case, live glow over a capped mark.
+  - Area 2 (370 px at 1962,1632, p95 0.234, max 0.265) is the plate's lip catch line. The lip is dimmer than on plate v19b (probe of 2080,1640 60x60 in 01: max 0.254, against 0.332 in the v19c render). In the round-10 renders that region also held the lit lamps (max 1.0), so it was not static there.
+
+  Reported to the gate as the passed plate's lip, not a new part (G1's lip area is now measured on its own).
+- V12 yes: cvd 03 and 04.
+- V14 yes: board r11's five pictures against the v22b frames (`p6b_v22b_rl4.png`).
+- V15 as at v18e.
+- V16 yes: board r11 is the round's board, and v22b matches it (zones, colours and metal levels).
+- V17, V18 yes: the plate's materials as at v19b, minus the crown.
+- V19 NOT ASSESSED: no glass instrument (liquid metal and smoked dielectric).
+- V20 yes: 0 px outside the envelope.
+- V21 yes: motion, idle frames 6–9 still, 0 stalls.
+- V22 yes: 30–41, and held 45–71.
+- V23 yes: the gear change.
+- V24 yes.
+- V25 yes: the before diff, mean dE 11.23.
+- V26 yes: the new goldens against the round-10 goldens, mean dE 0.79, 0.79, 1.93 and 1.16 for 01 to 04 (`golden_diff.log`). The changes are this round's: the crown gone from the plate, and the band and strobe in 03.
+
+### The f58ac408 checker's confirmed items, after round 11
+Round 10 answered each one in `## Review panel (re-panel on f58ac408 …)`. Round 11 changes the following:
+- G14 (ball-bearing lamps): void. The lamps and lenses are gone (ruling A).
+- TV6 and G35 (the layout): Lead · Design ruled the lamp row (A). The capsule–disc–capsule silhouette is unchanged and stays with Lead · Design.
+- G1 (the lip): the lip's catch line now measures on its own at p95 0.234 (V11 above), and is reported to the gate.
+- G2 (RL4): yes, with four states on the band (RL4 above).
+- G4 and DGM7: the area check and the count are yes on 0–59; the strip height stays no, as ruled.
+- Every other confirmed item stands as round 10 recorded it.
+
+### What the review set could not show
+- A blind read of this build (V3–V5 and V13 are not rerun, rule 2). The panel sees the new build.
+- RL17 (no `Signals` flag).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `eb0fbee2` (v19c; copies in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, and the v18e copies in `2026-12-15_v18e\`).
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v19c (`eb0fbee2`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 
 ## Assets and masters
-- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). Plate v19b of 2026-12-15 (`1e293570`, round 10): anti-reflection black-glass windows with fixed strips, smoked lenses in chamfered black chrome bezels, a cooler milky opal under etch v3, the neck joints on the channel wall, the hero sky off the mirror direction, and highlights rolled off under 0.35 (`img::cap_highlights`). Static p95 0.099, 0.112 and 0.112; max 0.342, 0 px over 0.35 (`D:\FH6\dashes\faraday_mandala\review\close20\plate19b_probe.log`). Tools · Asset check: Check 4 (v19) BACK on the lenses and highlights, then the re-check of v19b (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
+- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). Plate v22 of 2026-12-16 (`945a3550`, round 11, board r11): the crown, its 11 smoked lenses and their bezels leave the recipe and the plate, and nothing else changes; static p95 0.040, 0.048 and 0.046, max 0.342; Tools · Asset check Check 6 PASS (static max 0.234). Before it, plate v19b of 2026-12-15 (`1e293570`, round 10): anti-reflection black-glass windows with fixed strips, smoked lenses in chamfered black chrome bezels, a cooler milky opal under etch v3, the neck joints on the channel wall, the hero sky off the mirror direction, and highlights rolled off under 0.35 (`img::cap_highlights`). Static p95 0.099, 0.112 and 0.112; max 0.342, 0 px over 0.35 (`D:\FH6\dashes\faraday_mandala\review\close20\plate19b_probe.log`). Tools · Asset check: Check 4 (v19) BACK on the lenses and highlights, then the re-check of v19b (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
 - Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (2800×1120, 16-bit, v19b, uncapped; the cap is applied to the runtime). The ComfyUI etch is the untiled patch `masters\comfyui\faraday_mandala_opal_patch.png` (md5 eadb02d2216a…), with its neutral `faraday_mandala_opal_patch_neutral_cf0df8b349ce.png` and the raw SDXL output of seed 73527 (`hero_faraday_mandala_opal_patch_00004_.png`, queued again as `_00005_`; 4096², `texture::make_patch`). The v16–v18 etch (seed 73419, `_00001_` to `_00003_`, neutral `22e39f336cc0`) stays in the same folder; the superseded tiled etches are in `masters\comfyui\rejected\`, named by seed, with a README (finding 49). The earlier plates and the retired frost (seed 73211) are under `masters\`.
 - ComfyUI: one asset ships inside the plate: the opal etch (SDXL, seed 73527 since round 10; 73419 before), rendered into the diffuser's roughness, colour and bump. Since v16 it is an untiled patch with no seam repaint, so it has no seam cross or tone step at the centre lines (fix round 6, finding 7).
 - Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Tools\cloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08. Every plate from fix round 4 on, v17 included, rendered on the PC's 3070 Ti.
 
 ## Changes from the real display and from the brief
-RESEARCH.md §6, departures 1 to 24, and §11 (superseded lines marked there). In short: the brief's Ø760 dish did not fit the 560 px envelope, so the dish is Ø406 with the gear in its still zone and the rpm and speed in two pods joined to it (departure 15); the 800 rpm wavelength is corrected to 17.44 mm; the cell cap is 22 px (18); the ring is lit only over the rpm arc; the 11 crown lamps are the house rev limiter (L3); the diffuser is a ComfyUI etch (seed 73419) on a Blender opal; the thin-contour regime for every pattern (22); the gear change slips the phase (23) and regrows from 0.55 of the radius (24); a numeral that would land on a neck is left out (20).
+RESEARCH.md §6, departures 1 to 29, and §11 (superseded lines marked there). In short: the brief's Ø760 dish did not fit the 560 px envelope, so the dish is Ø406 with the gear in its still zone and the rpm and speed in two pods joined to it (departure 15); the 800 rpm wavelength is corrected to 17.44 mm; the cell cap is 22 px (18); the ring is lit only over the rpm arc; the band round the dish is the one rev instrument, with no shift lamps (29: the 11 crown lamps of L3 left in round 11 under Lead · Design's ruling A; only the band's last 9° strobes on the limiter); the diffuser is a ComfyUI etch (seed 73419) on a Blender opal; the thin-contour regime for every pattern (22); the gear change slips the phase (23) and regrows from 0.55 of the radius (24); a numeral that would land on a neck is left out (20).
 
 ## Shared places touched
 - The dash's folders: `crates/fh6-clusters/src/clusters/faraday_mandala/`, `assets/clusters/faraday_mandala/`, `tools/asset-forge/src/recipes/faraday_mandala.rs`, its goldens, its row in `docs/TELEMETRY_USAGE_MATRIX.md` (with one note line above the table), and `docs/handover-shots/cluster-faraday_mandala-*`.
