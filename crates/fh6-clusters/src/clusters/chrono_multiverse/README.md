@@ -22,3 +22,5 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster ChronoMultiverse --
 
 ## Penpot boards drawn ahead (orch-psychedelic)
 Page `07 · ChronoMultiverse` (id ea1f2d55-c4b9-8054-8009-07e1c4b84bb4), board "02 · mid cruise (cockpit)" id 76c02443-993d-80cc-8009-080962a41c90, round 3 (2026-12-01); exports and orch-reviewers findings in `D:\FH6\dashes\chrono_multiverse\boards\`. The build thread starts from these boards and their findings.
+
+Board r6 (build chat, 2026-12-16), same page, right of r5 (`0b0f2908-51fb-80d7-8009-10e84bc04f5f`): 02 · mid cruise r6 `45fdee5b-8a42-805c-8009-1ad0155e0422`, 03 · shift r6 `45fdee5b-8a42-805c-8009-1ad15fdfe641`, 04 · limiter r6 `45fdee5b-8a42-805c-8009-1ad1645ee41f`; 1:1 export crops at y 2400 below them. Exports in `D:\FH6\dashes\chrono_multiverse\boards\r6_*.png`, sources in `boards\r6\`.

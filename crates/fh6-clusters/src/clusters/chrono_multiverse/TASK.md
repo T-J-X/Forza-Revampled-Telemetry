@@ -15,6 +15,11 @@ No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. Its
 
 Design sign-off issue: not opened yet (2026-12-01)
 
+## State on 2026-12-16
+
+- Current step: board r6 at R0 with Lead · Design (request 20261216-0947). Next: on PASS, Blender crown look-dev broadened to match the board (wider spikes, denser lattice), then ComfyUI/Blender plates for the rail with pole caps, then Asset check. On HOLD: back to the board.
+- Blockers: none. Penpot 1x exports of 4K boards time out; export 1520x640 crop boards instead.
+
 ## What is left, in order
 
 ### 1. Check and extend the research (step 1)
