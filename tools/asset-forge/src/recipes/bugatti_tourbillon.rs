@@ -193,25 +193,69 @@ mod g {
     ];
     /// Photo px of reference 02 to local px (the centre dial's 205 px are 210 here).
     pub const REF: f32 = 1.0244;
-    /// The left pair of openings (photo offsets, traced at 5x on reference 02: the outer edge of
-    /// the bright lip) and their corner radius; the right pair mirrors.
-    pub const UPPER: [[f32; 2]; 7] = [
-        [-224.0, -115.0],
-        [-198.0, -108.0],
-        [-216.0, -55.0],
-        [-220.0, -7.0],
-        [-235.0, 2.0],
-        [-312.0, -33.0],
-        [-310.0, -53.0],
+    /// The left upper opening, traced at 5x on reference 02 (photo offsets; the left and the
+    /// mirrored right one averaged): the edge where the casting starts to roll down.
+    pub const UPPER_OUT: [[f32; 2]; 16] = [
+        [-220.0, -117.0],
+        [-209.0, -114.0],
+        [-196.0, -105.0],
+        [-198.0, -96.0],
+        [-207.0, -75.0],
+        [-215.0, -46.0],
+        [-219.0, -19.0],
+        [-220.0, -4.0],
+        [-227.0, 3.0],
+        [-236.0, 2.0],
+        [-272.0, -14.0],
+        [-310.0, -31.0],
+        [-314.0, -41.0],
+        [-310.0, -59.0],
+        [-300.0, -70.0],
+        [-262.0, -95.0],
     ];
-    /// See [`UPPER`].
-    pub const LOWER: [[f32; 2]; 6] = [
-        [-167.0, 161.0],
-        [-152.0, 160.0],
-        [-95.0, 197.0],
-        [-99.0, 207.0],
-        [-169.0, 247.0],
-        [-194.0, 238.0],
+    /// The upper opening's hole, inside its milled pocket.
+    pub const UPPER_IN: [[f32; 2]; 13] = [
+        [-220.0, -110.0],
+        [-212.0, -108.0],
+        [-202.0, -100.0],
+        [-212.0, -76.0],
+        [-219.0, -50.0],
+        [-223.0, -18.0],
+        [-225.0, -11.0],
+        [-235.0, -5.0],
+        [-272.0, -24.0],
+        [-301.0, -40.0],
+        [-302.0, -47.0],
+        [-298.0, -57.0],
+        [-262.0, -83.0],
+    ];
+    /// The left lower opening's outer edge.
+    pub const LOWER_OUT: [[f32; 2]; 13] = [
+        [-158.0, 157.0],
+        [-150.0, 160.0],
+        [-124.0, 176.0],
+        [-98.0, 195.0],
+        [-95.0, 201.0],
+        [-100.0, 208.0],
+        [-132.0, 227.0],
+        [-167.0, 243.0],
+        [-177.0, 247.0],
+        [-192.0, 239.0],
+        [-196.0, 232.0],
+        [-183.0, 195.0],
+        [-171.0, 162.0],
+    ];
+    /// The lower opening's hole.
+    pub const LOWER_IN: [[f32; 2]; 9] = [
+        [-158.0, 167.0],
+        [-151.0, 171.0],
+        [-117.0, 197.0],
+        [-116.0, 203.0],
+        [-126.0, 213.0],
+        [-171.0, 236.0],
+        [-179.0, 232.0],
+        [-171.0, 200.0],
+        [-164.0, 169.0],
     ];
     /// The fourth ruby at 9 o'clock, as a share of the centre radius (board v2.8, reference 04);
     /// the logo zone sits beside it, between the ruby and the hub plate.
@@ -309,15 +353,26 @@ fn hull() -> Outline {
     outline(pts)
 }
 
-/// The housing's four openings (the outer edge of each lip).
-fn openings() -> Vec<Outline> {
+/// The two traced edges of both pairs of openings: each pocket's outer edge, or its hole.
+fn opening_edges(upper: &[[f32; 2]], lower: &[[f32; 2]]) -> Vec<Outline> {
     let mut v = Vec::new();
     for sx in [1.0_f32, -1.0] {
-        let at = |p: &[f32; 2]| [g::C[0] + sx * p[0] * g::REF, g::C[1] + p[1] * g::REF];
-        v.push(rounded(&g::UPPER.iter().map(at).collect::<Vec<_>>(), 9.0));
-        v.push(rounded(&g::LOWER.iter().map(at).collect::<Vec<_>>(), 6.0));
+        for (edge, r) in [(upper, 4.0), (lower, 3.0)] {
+            let at = |p: &[f32; 2]| [g::C[0] + sx * p[0] * g::REF, g::C[1] + p[1] * g::REF];
+            v.push(rounded(&edge.iter().map(at).collect::<Vec<_>>(), r));
+        }
     }
     v
+}
+
+/// The housing's four openings: the outer edge of each milled pocket.
+fn openings() -> Vec<Outline> {
+    opening_edges(&g::UPPER_OUT, &g::LOWER_OUT)
+}
+
+/// The holes inside the pockets of [`openings`].
+fn opening_holes() -> Vec<Outline> {
+    opening_edges(&g::UPPER_IN, &g::LOWER_IN)
 }
 
 /// Smooth minimum: a fillet of about `k` px where two borders meet.
@@ -766,40 +821,44 @@ fn plate_scene() -> Scene {
             .map(|c| (x - c[0]).hypot(y - c[1]) - c[2] - 2.0)
             .fold(f32::MAX, f32::min)
     };
-    // Distance outside the nearest opening's lip (negative on the inner bevel).
-    let lips = |x: f32, y: f32| holes.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
-    // The inner bevel runs this far in from the lip before the hole falls away.
-    const BEVEL: f32 = 8.0;
+    // Each opening is a milled pocket (reference 02): the casting rolls down from the outer edge to
+    // a dark ledge, a fine inner land catches the light, and the hole falls away. The band is
+    // uneven, about 10 px on the outer side and 4 to 5 px beside the dial, so the profile runs on
+    // the share of the way from the outer edge (0) to the hole (1), not on px.
+    let voids = opening_holes();
+    let outside = |o: &[Outline], x: f32, y: f32| o.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
+    let band = |x: f32, y: f32| {
+        let into = -outside(&holes, x, y);
+        if into <= 0.0 {
+            0.0
+        } else {
+            into / (into + outside(&voids, x, y).max(0.0)).max(1e-3)
+        }
+    };
     let (bx0, by0, bx1, by1) = shell.bounds();
     let housing = cast(
         [bx0 - 3.0, by0 - 3.0, bx1 + 3.0, by1 + 3.0],
-        1.25,
-        -8.0,
-        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(lips(x, y) + BEVEL),
+        1.0,
+        -10.0,
+        |x, y| inner_distance(&shell, x, y).min(rim(x, y)).min(outside(&voids, x, y)),
         |x, y, _| {
-            let (e, q, l) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0), lips(x, y));
+            let (e, q, t) = (inner_distance(&shell, x, y).max(0.0), rim(x, y).max(0.0), band(x, y));
             // The rolled tube round each dial (reference 02: broad, bright, standing proud).
             let tube = (1.0 - ((q - 8.0) / 9.5).powi(2)).max(0.0).sqrt();
             // A fine rail along the outer edge, a groove inside it.
             let clear = ease(16.0, 24.0, q);
             let rail = clear * (2.0 * (1.0 - ease(2.0, 5.0, e)) - 2.2 * (1.0 - ((e - 7.0) / 2.5).abs()).max(0.0));
-            // The lip stands proud of the body, then rounds over into the bevel.
-            let lip = 3.0 * (1.0 - ((l - 2.0) / 4.0).powi(2)).max(0.0);
             let body = HOUSING_Z + round_over(e, 7.0) + 5.0 * ease(0.0, 30.0, e.min(q)) + 10.0 * tube + rail;
-            if l >= 0.0 {
-                body + lip
-            } else {
-                let t = -l / BEVEL;
-                // A rounded shoulder for the first third, then a steep machined bevel.
-                body + lip - 5.0 * ease(0.0, 0.4, t) - 24.0 * ease(0.3, 1.0, t)
-            }
+            // Roll-down, ledge, inner land, then the fall into the hole.
+            body - 6.5 * ease(0.0, 0.42, t) - 1.5 * ease(0.42, 0.60, t) + 2.2 * ease(0.62, 0.76, t)
+                - 11.0 * ease(0.86, 1.0, t)
         },
         |x, y, _| {
-            let (e, l) = (inner_distance(&shell, x, y), lips(x, y));
-            if l < -4.0 {
+            let t = band(x, y);
+            if (0.36..0.66).contains(&t) || t > 0.92 {
                 3
             } else {
-                u8::from(e < 2.0)
+                u8::from(inner_distance(&shell, x, y) < 2.0)
             }
         },
     );
@@ -1850,6 +1909,13 @@ mod tests {
     fn outlines_wind_like_the_library() {
         assert!(hull().area() > 0.0);
         assert!(openings().iter().all(|o| o.area() > 0.0));
+        // Every hole sits inside its own pocket, with a band of metal all the way round.
+        for (pocket, hole) in openings().iter().zip(opening_holes()) {
+            for p in &hole.points {
+                let band = inner_distance(pocket, p[0], p[1]);
+                assert!(band > 2.5, "{p:?}: a band of {band} px");
+            }
+        }
         assert!(window(0.0).area() > 0.0);
         assert!(window(2.0).area() > window(0.0).area());
         assert!(Outline::rrect(0.0, 0.0, 10.0, 10.0, 2.0, 4).area() > 0.0);
