@@ -14,7 +14,9 @@
 //!   280102) drew perspective skies with a horizon, a seam cross, colour speckle and dark borders,
 //!   so round 2 restyles a computed, seamless, top-down cell layout ([`cell_layout`]: two periodic
 //!   Worley layers, bright cells and dark lanes) at two denoise levels ([`DECK`]), and keeps only
-//!   the luminance. Masters only; Tools · Asset check passes one before anything uses it.
+//!   the luminance. Round 2 (`_c`, `_d`) read as cracked mud on a visible grid at 1:1, so
+//!   round 3 (`_e`, `_f`) warps the layout, widens and softens the gaps and rejects ground words.
+//!   Masters only; Tools · Asset check passes one before anything uses it.
 //! - **Blender (Cycles):** the passed tile on a 120 km deck seen from 3.2 km up, the camera level
 //!   with the horizon, emission only with an exponential extinction to a faint horizon glow, so
 //!   the deck has real perspective, cell size falling to the horizon and a soft limb ([`BAND_BPY`]).
@@ -52,7 +54,8 @@ const DECK_PROMPT: &str = "high altitude aerial photograph looking straight down
 /// The deck tile's negative prompt: land, sea, lights, sky and any tint.
 const DECK_NEGATIVE: &str = "horizon, sky, stars, moon, sun, aircraft, wing, contrail, land, \
     mountains, sea, coastline, city lights, roads, map, grid, symbols, colour, green, blue, orange, \
-    tint, storm, lightning, painterly, brush strokes, hatching, cartoon";
+    tint, storm, lightning, painterly, brush strokes, hatching, cartoon, cracked mud, dry earth, \
+    stone, pavement, cobblestones, scales, leather, crackle, cracks, tiles, grid of cells";
 
 /// One tile candidate: the SDXL recipe, the computed layout's seed and the img2img denoise.
 struct Tile {
@@ -66,30 +69,30 @@ struct Tile {
 const DECK: [Tile; 2] = [
     Tile {
         recipe: Recipe {
-            name: "f35_helmet_hmd_cloud_deck_c",
+            name: "f35_helmet_hmd_cloud_deck_e",
             prompt: DECK_PROMPT,
             negative: DECK_NEGATIVE,
-            seed: 280_103,
+            seed: 280_105,
         },
-        layout_seed: 280_301,
-        denoise: 0.45,
+        layout_seed: 280_302,
+        denoise: 0.55,
     },
     Tile {
         recipe: Recipe {
-            name: "f35_helmet_hmd_cloud_deck_d",
+            name: "f35_helmet_hmd_cloud_deck_f",
             prompt: DECK_PROMPT,
             negative: DECK_NEGATIVE,
-            seed: 280_104,
+            seed: 280_106,
         },
-        layout_seed: 280_301,
-        denoise: 0.6,
+        layout_seed: 280_302,
+        denoise: 0.7,
     },
 ];
 
 /// The computed layout's size (px; SDXL works at 1024) and its two cell layers per tile.
 const LAYOUT_SIZE: usize = 1024;
-const CELLS_MAJOR: i64 = 9;
-const CELLS_MINOR: i64 = 23;
+const CELLS_MAJOR: i64 = 7;
+const CELLS_MINOR: i64 = 17;
 
 /// The tile Tools · Asset check passed (a [`DECK`] name), or `None` until one has. The Blender
 /// stage refuses to run without it (the asset gate: no master is used before it passes).
@@ -302,21 +305,26 @@ fn normalise(hdr: &Img) -> Img {
 }
 
 /// A seamless top-down stratocumulus layout (sRGB grey, `size` px square): two periodic Worley
-/// layers ([`CELLS_MAJOR`] and [`CELLS_MINOR`] cells per tile), each cell bright in its middle and
-/// falling to a dark lane at its border (F2 - F1), each with its own brightness, and a little
-/// periodic fBm inside, so SDXL keeps a top-down deck of rounded cells.
+/// layers ([`CELLS_MAJOR`] and [`CELLS_MINOR`] cells per tile) sampled through a periodic fBm
+/// domain warp, so the cells lose the grid's rows and columns and vary in size. Each cell is a
+/// soft dome falling to a broad dark gap at its border (F2 - F1), with its own brightness (the
+/// dimmest are thin cloud or open gaps), and periodic fBm puffs inside, so SDXL keeps a top-down
+/// deck of rounded cloud cells, not cracked ground (round 2's reading).
 fn cell_layout(size: usize, seed: u64) -> Img {
+    use crate::procedural::fbm;
     let major = CellField::new(CELLS_MAJOR, seed);
     let minor = CellField::new(CELLS_MINOR, seed.wrapping_add(17));
     let n = size.max(1) as f32;
     Img::from_fn(size, size, 3, |x, y| {
         let (u, v) = ((x as f32 + 0.5) / n, (y as f32 + 0.5) / n);
-        let (lane_a, tone_a) = major.at(u, v);
-        let (lane_b, tone_b) = minor.at(u, v);
-        let body_a = img::smoothstep(0.02, 0.32, lane_a) * tone_a;
-        let body_b = img::smoothstep(0.02, 0.30, lane_b) * tone_b;
-        let detail = 0.5 + 0.5 * crate::procedural::fbm(u, v, 16, 4, 0.55, seed.wrapping_add(31));
-        let lum = (0.72 * body_a + 0.28 * body_b) * (0.78 + 0.22 * detail);
+        let wu = u + 0.07 * fbm(u, v, 3, 3, 0.5, seed.wrapping_add(41));
+        let wv = v + 0.07 * fbm(u, v, 3, 3, 0.5, seed.wrapping_add(43));
+        let (gap_a, tone_a) = major.at(wu, wv);
+        let (gap_b, tone_b) = minor.at(wu + 0.013, wv - 0.009);
+        let body_a = img::smoothstep(0.0, 0.55, gap_a) * img::smoothstep(0.35, 0.8, tone_a);
+        let body_b = img::smoothstep(0.0, 0.5, gap_b) * img::smoothstep(0.3, 0.9, tone_b);
+        let puffs = 0.5 + 0.5 * fbm(u, v, 24, 5, 0.6, seed.wrapping_add(31));
+        let lum = (0.62 * body_a + 0.38 * body_b) * (0.55 + 0.45 * puffs);
         let s = encode_srgb(lum.clamp(0.0, 1.0));
         [s, s, s, 1.0]
     })
@@ -338,9 +346,9 @@ impl CellField {
         let (wx, wy) = (cx.rem_euclid(self.n), cy.rem_euclid(self.n));
         let key = self.seed ^ ((wx as u64) << 20) ^ (wy as u64).wrapping_mul(0x9E37_79B9);
         let mut rng = crate::procedural::Rng::new(key);
-        let jx = 0.15 + 0.7 * rng.f32();
-        let jy = 0.15 + 0.7 * rng.f32();
-        let tone = 0.55 + 0.45 * rng.f32();
+        let jx = 0.05 + 0.9 * rng.f32();
+        let jy = 0.05 + 0.9 * rng.f32();
+        let tone = 0.3 + 0.7 * rng.f32();
         (cx as f32 + jx, cy as f32 + jy, tone)
     }
 
