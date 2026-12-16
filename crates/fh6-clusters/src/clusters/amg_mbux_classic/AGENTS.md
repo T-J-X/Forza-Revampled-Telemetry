@@ -55,29 +55,25 @@ Design Council hat **3B** (the phase 7 `AGENTS.md` maps Modern Digital 2027 to 3
 ## Done means
 
 - The Done rule ([CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md), "The auto-chain"): on a fresh `origin/main` this folder holds `RESEARCH.md` and `HANDOVER.md`, and `mod.rs` does not contain `Scaffold::new`.
-- Its own bar: an AMG GT owner recognises Classic: speedometer left, rev counter right, about 260° sweeps from −130° to +130°, thin bright cool-white rings with a glare at the upper left round navy-black faces with a fan of radial hairlines, red light needles with no hub that light the ring at the tip, small gauges in the open bottom gap, a red area on the tach, digital speed at the top centre between hairlines, the light slanted numerals; housing off and red by default.
-- Signature moments: the light needles leave an afterglow across the ticks (τ 66.8 ms, 5% left at 200 ms), so an upshift shows the size of the rev drop; at the shift rpm the red area holds a steady `shift` glow and the upshift bar closes on its centre; on the limiter only the bar strobes.
-- Unit tests assert, without a GPU (RESEARCH §4): θ(v) = −130° + 260° × v ÷ v_end; the rev end ceil((max_rpm + 500) ÷ 1000) × 1000 (7,000 gives 8,000 with the red start at +97.5°; 9,000 gives 10,000 and +104.0°; a 4,500 diesel gives 5,000 at 52° per 1,000); 100 mph at −11.8°; the afterglow constant; torque = P × 60 ÷ (2π × rpm) (300 kW at 6,000 rpm is 477.5 N·m); the gear run-out speed (120 km/h at 5,000 rpm with a 7,000 limiter gives 168 km/h).
+- Its own bar (board v3.3, Lead · Design R0 PASS 2026-12-15; it replaces the pre-research bar of 2026-11-28): an AMG GT owner recognises Classic: speedometer left, rev counter right, 270° sweeps from −135° to +135°, smooth navy faces in satin-chrome lips (the Blender plates), a lit scale band up to the value, light-blade needles with no hub, the speed inside the speedometer and the gear inside the rev counter, side arcs outside the lips (hottest tyre left, fuel right; throttle and brake when the game sends neither), a centre page with the car's own driven trail (the menu while parked) and a PRNDS strip; housing off and AMG red by default.
+- Signature moments: the light needles leave an afterglow across the ticks (τ 66.8 ms, 5% left at 200 ms), so an upshift shows the size of the rev drop. The rev device is the rev counter's red sector from the live shift rpm to the live limiter across the tick zone: three build-up steps (0.75, 0.85, 0.93 of the shift rpm), steady and hot at the shift point with a warm pill under the gear, and only on the limiter does it strobe (10 Hz; a 2 Hz breath with reduced flash).
+- Unit tests assert, without a GPU (`geom.rs`): θ(v) = −135° + 270° × v ÷ v_end; the rev end ceil((limiter + 250) ÷ 1000) × 1000 (8,700 gives the board's 9,000 with the red sector from +118.2° to +126.0°; 7,000 gives 8,000; 9,000 gives 10,000; a 4,500 diesel gives 5,000); 100 mph at −38.6° on the 280 mph dial; the afterglow constant; the build-up steps on four shift points (RL15) with their hysteresis and RL17. The torque and gear run-out lines of the pre-research bar went with board v3.3, which has no engine-data page and no run-out tick (`HISTORY.md`, 2026-12-16).
 - Everything else: CLUSTER_PROMPT.md, "Exit criteria".
 
 ## Where things are
 
-| What | Where | State on 2026-12-01 |
+| What | Where | State on 2026-12-16 |
 |---|---|---|
-| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28; frames F1 to F12 not grabbed |
-| Shared AMG notes | [amg_mbux_superscreen/RESEARCH.md](../amg_mbux_superscreen/RESEARCH.md), section `Shared AMG MBUX notes`; the Supersport note is on the branch `claude/project-thread-yw1el9`; [amg_mbux_track_pace/RESEARCH.md](../amg_mbux_track_pace/RESEARCH.md) | on `main` (Superscreen merged at `421334e3`) |
-| Sources and reference photos | Drive `FH6 WheelDash v2 - 4K Masters\amg_mbux_classic\references\` with `SOURCES.md`; R2, R3 and R7 are Drive files in the Supersport `references` folder; `D:\FH6\dashes\amg_mbux_classic\research\` | Drive not mounted on 2026-12-01, so unverified; the D: folder holds copies of `RESEARCH.md`, `README.md` and `spec.md` |
-| Penpot page | `07 · AmgMbuxClassic` in the master file | not created; no IDs recorded |
-| Pre-build kit | none: PREBUILD.md says AmgMbuxTrackPace and AmgMbuxClassic "wait for their frame grabs" | none |
-| Bespoke runtime assets and `ASSETS.md` | `assets/clusters/amg_mbux_classic/` | folder does not exist |
-| Recipe | [amg_mbux_classic.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_classic.rs) | registered, empty (11 lines) |
-| Masters | `D:\FH6\dashes\amg_mbux_classic\masters\` (Google Drive is the fallback) | empty |
-| Ledger rows | `assets/ASSETS.md` | none |
-| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | `rpm`, `max_rpm`, `gear`, `speed` (the scaffold's) |
-| Goldens | `tests/golden/images/AmgMbuxClassic_01_idle.png` to `_04_drift_braking.png`; copies in `D:\FH6\dashes\amg_mbux_classic\renders\goldens-main\` | 4 files, drawing the scaffold |
-| Renders, product page | `mockups/AmgMbuxClassic/` (not in git); `D:\FH6\dashes\amg_mbux_classic\renders\` | no dash render yet |
-| Boards | `D:\FH6\dashes\amg_mbux_classic\boards\` | empty |
-| Handover shots | `docs/handover-shots/cluster-amg_mbux_classic-*.png` | none |
+| Research note | [RESEARCH.md](RESEARCH.md) | pre-research of 2026-11-28 |
+| Board | `D:\FH6\dashes\amg_mbux_classic\boards\v3_3\` (generator `gen_v3_3.mjs.txt`, 9 states, 60-frame sequence, flash and CVD reads) | v3.3, Lead · Design R0 PASS 2026-12-15 (`boards\v3.2_review_orch-reviewers\FINDINGS.md`) |
+| Recipe | [amg_mbux_classic.rs](../../../../../tools/asset-forge/src/recipes/amg_mbux_classic.rs) | Blender plates and blade; highlights rolled off under 0.35, dithered before the quantise |
+| Runtime assets and `ASSETS.md` | [assets/clusters/amg_mbux_classic/](../../../../../assets/clusters/amg_mbux_classic/) | plates v3 (`4724eab7`): speedo, tach, arc_tyre, arc_fuel, page at 3 keys; blade at 8 keys; Tools · Asset check PASS (Check 2) |
+| Masters | `D:\FH6\dashes\amg_mbux_classic\masters\hero_amg_mbux_classic_*\` (v1 in `masters\plates_v1\`) | v3 |
+| Code | [mod.rs](mod.rs), [geom.rs](geom.rs) | board v3.3 build on the branch `claude/dash-amg-mbux-classic` (PR 145) |
+| Telemetry matrix row | [TELEMETRY_USAGE_MATRIX.md](../../../../../docs/TELEMETRY_USAGE_MATRIX.md) | updated with the build |
+| Goldens | `tests/golden/images/AmgMbuxClassic_*.png` | the scaffold's until they are rewritten on WSL lavapipe |
+| Posts and status | `D:\FH6\dashes\amg_mbux_classic\POSTS.md`, `STATUS.md` | P4, P5 posted |
+| Reviews | `D:\FH6\dashes\amg_mbux_classic\review\` | plates v1/v2/v3 sheets |
 
 ## Organisation and gates (2026-12-09)
 

@@ -6,6 +6,7 @@ pub struct Point {
     pub z: f32,
 }
 
+#[derive(Debug, Clone)]
 pub struct WorldMapTrailBuffer {
     nodes: [Point; MAX_NODES],
     head: usize,
@@ -78,6 +79,16 @@ impl WorldMapTrailBuffer {
         }
     }
 
+    /// The `i`-th node from the oldest (0) to the newest (`count() - 1`), without allocating:
+    /// for render paths, which may not build the `Vec` of [`Self::get_history_nodes`].
+    pub fn node(&self, i: usize) -> Option<Point> {
+        if i >= self.count {
+            return None;
+        }
+        let start = if self.count < MAX_NODES { 0 } else { self.head };
+        Some(self.nodes[(start + i) % MAX_NODES])
+    }
+
     pub fn get_history_nodes(&self) -> Vec<Point> {
         let mut out = Vec::with_capacity(self.count);
         let start = if self.count < MAX_NODES { 0 } else { self.head };
@@ -128,6 +139,20 @@ mod tests {
         assert_eq!(b.count(), 1);
         let h = b.get_history_nodes();
         assert_eq!(h[0], Point { x: 1.0, z: 2.0 });
+    }
+
+    #[test]
+    fn node_reads_oldest_first_and_wraps() {
+        let mut b = WorldMapTrailBuffer::new();
+        for k in 0..(MAX_NODES + 5) {
+            b.update(3.0 * k as f32, 0.0);
+        }
+        let all = b.get_history_nodes();
+        assert_eq!(all.len(), MAX_NODES);
+        for (i, p) in all.iter().enumerate() {
+            assert_eq!(b.node(i), Some(*p));
+        }
+        assert_eq!(b.node(MAX_NODES), None);
     }
 
     #[test]

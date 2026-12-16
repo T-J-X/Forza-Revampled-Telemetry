@@ -2,7 +2,14 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-16
+
+- Status: in build in its own chat ("Build AmgMbuxClassic dash"), branch `claude/dash-amg-mbux-classic`, draft PR 145; directed by orch-supercar.
+- Board: v3.3 on D: (`boards\v3_3\`), Lead · Design R0 PASS 2026-12-15. It replaces RESEARCH §9's open choices (no engine-data page, no run-out tick; `HISTORY.md`).
+- Assets: plates v3 at `4724eab7`, Tools · Asset check PASS (Check 2), Lead · Design stage 4 PASS for code (08:37). Carried to the next plate render: the chrome lip is lit almost evenly round the ring in every key (about 5,500 to 5,950 px over 0.20 per dial); make it follow the key, bright toward the light and under 0.20 on the far side (`D:\FH6\dashes\amg_mbux_classic\renders\2026-12-16_plates_v3_stage4_review_orch-reviewers\FINDINGS.md`).
+- Code: the board v3.3 build (`mod.rs`, `geom.rs`) replaces the scaffold; gates next (items 9 to 12).
+
+## State on 2026-12-01 (kept for the record)
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold.
 - Research: the pre-research `RESEARCH.md` of 2026-11-28; frames F1 to F12 are not grabbed.
