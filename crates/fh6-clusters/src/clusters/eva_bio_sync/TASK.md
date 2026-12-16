@@ -26,17 +26,17 @@ Open with `DASH EvaBioSync`, the task, the rule files and what done looks like; 
 ### 2. Check and extend the research (step 1)
 Check every point of RESEARCH.md; fetch the 14 references; read the Biostat B brochure, Hexcel HexWeb, Gillespie or Milliken on K_us, Rajamani on the grip bound; ask the coordinator to fix the catalog's maths row and "Flash and telemetry" bullet on yaw rate. Send the four LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md carries each point confirmed or corrected and the five-golden notes.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 3. Reuse gate (step 1b)
 Run KPR1–KPR5; vet `cell_nucleus_grain` at 1:1; record the reuse (`shift`, `hero_gear`, `speed`, `ribbon`, `VirtualLight`, the shared LED and anti-glare kit pieces) and the hexagon set shared with RevueltoCorsa.
 - Done when: the answers are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11)
 
 ### 4. Penpot board (step 2)
 On `07 · EvaBioSync`: decide what "44 px cells" measures and fit the wings in 1440×560 (corner to corner at a 20° sweep, or 12 columns); 84 lit cells and 6 unlit shoulders; the capsule, strip, speed, scope with erase bar and SYNC with its limit; phase-lock fused and split; braking barrier rims; the upshift ripple with a shift marker; the limiter; four cockpit states. Write the page and board IDs into README.md.
 - Done when: four states and the signature moment are on the board, IDs recorded, exports in `D:\FH6\dashes\eva_bio_sync\boards\`.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: round 1; board drawn, IDs in README.md, exports on D:; orch-reviewers review pending)
 
 ### 5. ComfyUI culture plate (step 3)
 Make `confluent_culture_defocus_4096` (seamless, ≤6% after tint) on the cloud lane, raw material words only; vet at 1:1.
@@ -72,3 +72,7 @@ Generate `mockups/EvaBioSync/index.html`; write `HANDOVER.md` with the departure
 Walk the checklist, run the review skills once each, the six-lead panel (`hmi-design-director` on hat 3C) and the checker; fix confirmed findings; post `REVIEW PANEL EvaBioSync`; merge by AGENTS.md rule 16.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
