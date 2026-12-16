@@ -5,21 +5,28 @@
 //! true free-plate modes (`plate.rs`). The rpm tunes the plate: one of nine modes sounds, (6,0)
 //! at the shift point. A band change re-forms the sand onto the new figure; an upshift or
 //! downshift throws it (one forced hop of the whole plate) and it lands on the new figure. At
-//! idle nothing moves. Fifteen tuning forks are the shift lights.
+//! idle nothing moves.
 //!
-//! Penpot: page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`).
+//! The rev indication is built into the plate (rev-limiter spec RL1): the plate's smoked-glass
+//! sand lip carries 2 × 24 light cells that fill from the front up both sides and meet at the
+//! back rim under the gear; a steady shift lamp from the shift point; only the limiter strobes,
+//! while the sand warms steadily (`lip.rs`).
+//!
+//! Penpot: page `07 · CymaticResonanceField` (`42d77dd3-2dcc-80ca-8009-04e31f0e5578`), board
+//! round r1 (rows y 4800 cockpit and 7200 hood).
 //!
 //! Zones (local 4K px round the view's anchor, y down):
 //!
 //! | Zone | Cockpit | Hood | Rank |
 //! |---|---|---|---|
-//! | Z1 tines (15 forks, outside-in) | 16 × 52 at pitch 56, y −294 | 12 × 40 at pitch 44, y −200 | 1 |
-//! | Z1 gear (Exo 2 800) | cap 150 at (0, −185) | cap 110 at (0, −120) | 1 |
-//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −185) | cap 96 at (840, −10) | 2 |
-//! | Z3 tach ribbon on the near rim, numerals outside | 6 px, R a + 20 | 5 px, R a + 20 | 3 |
+//! | Z1 gear (Exo 2 800) | cap 150 at (0, −205) | cap 110 at (0, −140) | 1 |
+//! | Z1 lip ring (2 × 24 cells, meeting under the gear) | R a + 8, face 16 | R a + 8, face 13 | 1 |
+//! | Z2 speed (Exo 2 300, tabular, right edge) | cap 112 at (570, −205) | cap 96 at (840, −10) | 2 |
+//! | Z3 numerals (left arm, outside the lip) | cap 22 | none | 3 |
 //! | Z4 plate and sand | a 560 at (0, 45), tilt 76° | a 500 at (0, 55), tilt 80° | 4 |
-//! | Logo / custom name | 300 × 110 at (−420, −185) | 260 × 80 at (−700, −10) | 5 |
+//! | Logo / custom name | 300 × 110 at (−420, −205) | 260 × 80 at (−700, −10) | 5 |
 //! | Z5 micro-label (live mode, right edge) | (700, 215) | (860, 150) | 5 |
+mod lip;
 mod plate;
 mod sand;
 
@@ -29,10 +36,10 @@ use crate::common::VirtualLight;
 use fh6_kit::cluster::Setup;
 use fh6_kit::logo::{self, LogoStyle};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint, LayerOptions,
-    Layout, Logo, Painter, Palette, Rect, Shape, Signals, Spring, Strobe, StrobeClock, TextStyle, Tokens, VAlign,
-    Vec2, View,
+    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Gear, ImageId, ImagePaint,
+    LayerOptions, Layout, Logo, Painter, Palette, Rect, Shape, Signals, TextStyle, Tokens, VAlign, Vec2, View,
 };
+use lip::{Lip, RingGeom};
 use plate::MODES;
 
 /// The layout of one view (local 4K px round the anchor, y down).
@@ -43,8 +50,9 @@ struct Geom {
     tilt_cos: f32,
     /// Plate centre.
     plate_c: Vec2,
-    /// Tine width, height, pitch and centre y.
-    tine: [f32; 4],
+    /// The lip ring: its radius past the plate's and its face height.
+    lip_dr: f32,
+    lip_h: f32,
     /// Gear centre and cap height.
     gear: Vec2,
     gear_cap: f32,
@@ -56,11 +64,20 @@ struct Geom {
     logo: Rect,
     /// Micro-label: right edge and cap-middle y.
     micro: Vec2,
-    /// Tach ribbon width, numeral cap, numerals' radius past the plate and their drop.
-    rib: f32,
+    /// Numeral cap height on the lip's left arm (0: no numerals).
     num_cap: f32,
-    num_out: f32,
-    num_dy: f32,
+}
+
+impl Geom {
+    /// The lip ring's placement.
+    fn ring(&self) -> RingGeom {
+        RingGeom {
+            center: self.plate_c,
+            r: self.a + self.lip_dr,
+            tilt_cos: self.tilt_cos,
+            h: self.lip_h,
+        }
+    }
 }
 
 /// The cockpit view.
@@ -68,21 +85,19 @@ const COCKPIT: Geom = Geom {
     a: 560.0,
     tilt_cos: 0.241_922, // cos 76°
     plate_c: vec2(0.0, 45.0),
-    tine: [16.0, 52.0, 56.0, -294.0],
-    gear: vec2(0.0, -185.0),
+    lip_dr: 8.0,
+    lip_h: 16.0,
+    gear: vec2(0.0, -205.0),
     gear_cap: 150.0,
-    speed: vec2(570.0, -185.0),
+    speed: vec2(570.0, -205.0),
     speed_cap: 112.0,
     unit_cap: 22.0,
     logo: Rect {
-        min: vec2(-570.0, -240.0),
-        max: vec2(-270.0, -130.0),
+        min: vec2(-570.0, -260.0),
+        max: vec2(-270.0, -150.0),
     },
     micro: vec2(700.0, 215.0),
-    rib: 6.0,
-    num_cap: 24.0,
-    num_out: 58.0,
-    num_dy: 14.0,
+    num_cap: 22.0,
 };
 
 /// The hood view.
@@ -90,8 +105,9 @@ const HOOD: Geom = Geom {
     a: 500.0,
     tilt_cos: 0.173_648, // cos 80°
     plate_c: vec2(0.0, 55.0),
-    tine: [12.0, 40.0, 44.0, -200.0],
-    gear: vec2(0.0, -120.0),
+    lip_dr: 8.0,
+    lip_h: 13.0,
+    gear: vec2(0.0, -140.0),
     gear_cap: 110.0,
     speed: vec2(840.0, -10.0),
     speed_cap: 96.0,
@@ -101,10 +117,7 @@ const HOOD: Geom = Geom {
         max: vec2(-570.0, 30.0),
     },
     micro: vec2(860.0, 150.0),
-    rib: 5.0,
-    num_cap: 20.0,
-    num_out: 42.0,
-    num_dy: 10.0,
+    num_cap: 0.0,
 };
 
 fn geom(view: View) -> &'static Geom {
@@ -117,11 +130,6 @@ fn geom(view: View) -> &'static Geom {
 /// Plate radius of the rendered plate image (`assets/.../plate_*.png`) and its frame's side.
 const PLATE_IMAGE_R: f32 = 560.0;
 const PLATE_IMAGE_SIDE: f32 = 1160.0;
-/// The tine sprite's frame relative to a 16 × 52 tine.
-const TINE_FRAME: [f32; 4] = [-14.0, -32.0, 28.0, 64.0];
-const TINE_UNIT_W: f32 = 16.0;
-/// Number of tines.
-const TINES: usize = 15;
 /// Key azimuths of each render: rest, then the swing to each side.
 const AZIMUTHS: usize = 3;
 const REST_DEG: f32 = -135.0;
@@ -140,15 +148,10 @@ const THETA_PER_G: f32 = 20.0;
 /// 20% luminance.
 const SAND_HUE: f32 = 0.18;
 const SAND_LUMINANCE: f32 = 0.20;
-/// The tach ribbon's samples round the near half of the rim.
-const ARC_PTS: usize = 64;
-/// Release time constant of the shift lights (tokens: release <= 50 ms).
-const RELEASE_TAU: f32 = 0.025;
-
-/// Digits for the tach numerals.
-const NUMERALS: [&str; 20] = [
-    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
-];
+/// On the limiter the sand warms toward the shift colour (same luminance), steadily: it eases
+/// in and out over this long (s), so it never flashes.
+const WARM_S: f32 = 0.25;
+const WARM_HUE: f32 = 0.8;
 
 /// The faces.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -161,68 +164,19 @@ struct Faces {
     role_display: FontId,
 }
 
-/// The shift-light strip's state (the tokens' sequential lights: outside-in, 0 ms attack,
-/// release within 50 ms, a 10 Hz limiter strobe on the strip only).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-struct Strip {
-    level: f32,
-    over_shift: bool,
-    strobe_on: bool,
-    breath: f32,
-    clock: StrobeClock,
-}
-
-impl Strip {
-    fn update(&mut self, sig: &Signals, palette: &Palette, t: f32, dt: f32, reduced_flash: bool) {
-        let start = palette.stages[0];
-        let target = ((sig.shift_fraction - start) / (1.0 - start).max(1e-3)).clamp(0.0, 1.0);
-        let target = if target.is_finite() { target } else { 0.0 };
-        if target >= self.level {
-            self.level = target;
-        } else {
-            let k = 1.0 - (-dt.max(0.0) / RELEASE_TAU).exp();
-            self.level += (target - self.level) * k;
-        }
-        self.over_shift = sig.shift_fraction >= 1.0;
-        self.clock.update(self.over_shift, dt);
-        self.strobe_on = Strobe::LIMITER.lit(&self.clock);
-        self.breath = Strobe::breath(t);
-        if reduced_flash {
-            self.strobe_on = true;
-        } else {
-            self.breath = 1.0;
-        }
-    }
-
-    /// The colour of tine `i`, or `None` when it is dark.
-    fn light(&self, i: usize, palette: &Palette) -> Option<Color> {
-        let half = (TINES - 1) as f32 * 0.5;
-        let rank = 1.0 - (i as f32 - half).abs() / half;
-        if self.level <= 0.0 || self.level < rank - 1e-4 {
-            return None;
-        }
-        if self.over_shift {
-            return self.strobe_on.then(|| palette.shift.fade(self.breath));
-        }
-        let start = palette.stages[0];
-        Some(palette.rev_stage(start + rank * (1.0 - start)))
-    }
-
-    fn animating(&self) -> bool {
-        self.over_shift || (self.level > 0.0 && self.level < 1.0)
-    }
-}
-
 /// The rendered hardware (`None` where a file is missing; each has a fallback).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Sprites {
     plate: [Option<ImageId>; AZIMUTHS],
-    tine: [Option<ImageId>; AZIMUTHS],
 }
 
 /// Loads `assets/clusters/cymatic_resonance_field/<name>` when it is there.
 fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
-    let path = setup.assets?.join("clusters").join("cymatic_resonance_field").join(name);
+    let path = setup
+        .assets?
+        .join("clusters")
+        .join("cymatic_resonance_field")
+        .join(name);
     if !path.is_file() {
         return None;
     }
@@ -289,9 +243,11 @@ pub struct CymaticResonanceField {
     light: VirtualLight,
     gear: HeroGear,
     speed: TabularSpeed,
-    strip: Strip,
-    rev: Spring,
-    rev_target: f32,
+    lip: Lip,
+    /// The tokens' shift release hysteresis (rpm).
+    hysteresis_rpm: f32,
+    /// The sand's warmth on the limiter, 0..=1.
+    warm: f32,
     logo: Logo,
     sprites: Sprites,
     /// Each mode's settled sand (white coverage maps).
@@ -307,20 +263,19 @@ pub struct CymaticResonanceField {
     /// The figure's angle (radians), latched when it forms, and the previous figure's.
     theta: f32,
     theta_prev: f32,
-    /// The live angle a figure would take now (the rim mark).
+    /// The live angle a figure would take now.
     theta_live: f32,
     /// The gear the sand last formed under.
     last_gear: Gear,
 }
 
 impl CymaticResonanceField {
-    /// Builds the cluster: faces, springs, the rendered hardware and the sand of every mode.
+    /// Builds the cluster: faces, the rendered hardware and the sand of every mode.
     #[must_use]
     pub fn new(setup: &mut Setup<'_>) -> Self {
         let mut sprites = Sprites::default();
-        for k in 0..AZIMUTHS {
-            sprites.plate[k] = load(setup, &format!("plate_{k}.png"));
-            sprites.tine[k] = load(setup, &format!("tine_{k}.png"));
+        for (k, slot) in sprites.plate.iter_mut().enumerate() {
+            *slot = load(setup, &format!("plate_{k}.png"));
         }
         let mut figures = [None; MODES.len()];
         let side = sand::SIDE as u32;
@@ -329,7 +284,11 @@ impl CymaticResonanceField {
             for &c in &fig.coverage {
                 rgba.extend_from_slice(&[255, 255, 255, c]);
             }
-            *slot = Some(setup.images.upload_rgba8(setup.device, setup.queue, side, side, &rgba, "crf_sand"));
+            *slot = Some(
+                setup
+                    .images
+                    .upload_rgba8(setup.device, setup.queue, side, side, &rgba, "crf_sand"),
+            );
         }
         let t: &Tokens = setup.tokens;
         let display = setup.fonts.role(FontRole::Display);
@@ -354,9 +313,9 @@ impl CymaticResonanceField {
             light: VirtualLight::new(t),
             gear: HeroGear::new(t),
             speed: TabularSpeed::new(),
-            strip: Strip::default(),
-            rev: Spring::new(t.springs.ribbon, 0.0),
-            rev_target: 0.0,
+            lip: Lip::default(),
+            hysteresis_rpm: t.rev_stages.hysteresis_rpm,
+            warm: 0.0,
             logo: Logo::default(),
             sprites,
             figures,
@@ -372,15 +331,16 @@ impl CymaticResonanceField {
         }
     }
 
-    /// The sand's colour at the luminance cap.
+    /// The sand's colour at the luminance cap, warmed toward the shift colour on the limiter.
     fn sand_color(&self) -> Color {
-        let c = self.palette.roles.ink.lerp(self.palette.primary, SAND_HUE).with_alpha(1.0);
-        let l = c.luminance();
-        if l > 1e-4 {
-            c.intensity(SAND_LUMINANCE / l)
-        } else {
-            c
-        }
+        let cool = self
+            .palette
+            .roles
+            .ink
+            .lerp(self.palette.primary, SAND_HUE)
+            .with_alpha(1.0);
+        let c = cool.lerp(self.palette.shift.with_alpha(1.0), self.warm.clamp(0.0, 1.0) * WARM_HUE);
+        lip::at_luminance(c, SAND_LUMINANCE)
     }
 
     /// The plate's local transform for a figure at angle `theta`: rotate on the plate, then
@@ -412,30 +372,37 @@ impl Cluster for CymaticResonanceField {
             self.logo.clone_from(input.logo);
         }
 
-        // The tach ribbon: rpm over the limiter on the ribbon spring with feed-forward.
-        let max = sig.max_rpm.max(1.0);
-        let target = (sig.rpm / max).clamp(0.0, 1.0);
-        self.rev_target = if target.is_finite() { target } else { 0.0 };
-        self.rev.update_tracking(self.rev_target, sig.rpm_rate / max, dt);
-        self.strip.update(&sig, &self.palette, input.t, dt, input.reduced_flash);
+        self.lip
+            .update(&sig, self.hysteresis_rpm, input.t, dt, input.reduced_flash);
+        let warm_to = if self.lip.on_limiter() { 1.0 } else { 0.0 };
+        let step = dt / WARM_S;
+        self.warm = if warm_to > self.warm {
+            (self.warm + step).min(warm_to)
+        } else {
+            (self.warm - step).max(warm_to)
+        };
         self.light.update(sig.g_lat, dt);
         self.speed.update(sig.speed);
 
         // The figure's angle a re-form would latch now.
-        let g_lat = if sig.g_lat.is_finite() { sig.g_lat.clamp(-1.0, 1.0) } else { 0.0 };
+        let g_lat = if sig.g_lat.is_finite() {
+            sig.g_lat.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
         self.theta_live = (g_lat * THETA_PER_G).to_radians();
 
         self.tuned = plate::step_mode(self.tuned, sig.rpm, sig.shift_rpm);
         if self.fresh {
             // Built mid-race: the sand already lies on the figure the rpm asks for.
             self.gear.snap(sig.gear);
-            self.rev.reset(self.rev_target);
             self.tuned = plate::mode_for(sig.rpm, sig.shift_rpm);
             self.figure = self.tuned;
             self.prev = self.tuned;
             self.theta = self.theta_live;
             self.theta_prev = self.theta_live;
             self.last_gear = sig.gear;
+            self.warm = warm_to;
             self.fresh = false;
         }
         self.gear.update(sig.gear, 0.0, dt);
@@ -467,17 +434,16 @@ impl Cluster for CymaticResonanceField {
         let pal = self.palette;
         self.draw_plate(p, g, &pal);
         self.draw_sand(p, g);
-        self.draw_tach(p, g, &pal);
-        self.draw_tines(p, g, &pal);
+        self.draw_lip(p, g, &pal);
         self.draw_readouts(p, g, &pal);
     }
 
     fn animating(&self) -> bool {
         self.reform < 1.0
             || self.throw < 1.0
-            || self.strip.animating()
+            || self.lip.animating()
             || self.gear.animating()
-            || !self.rev.settled(self.rev_target, 0.001)
+            || (self.warm > 0.0 && self.warm < 1.0)
     }
 }
 
@@ -491,9 +457,15 @@ impl CymaticResonanceField {
             if !blend(p, &self.sprites.plate, rect, &w) {
                 // Fallback: a dark disc with a lit chamfer and a centre nut.
                 let r = PLATE_IMAGE_R;
-                p.fill(&Shape::circle(Vec2::ZERO, r), pal.roles.ink.intensity(0.035).with_alpha(1.0));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, r),
+                    pal.roles.ink.intensity(0.035).with_alpha(1.0),
+                );
                 p.fill(&Shape::ring(Vec2::ZERO, r - 3.0, 6.0), pal.roles.ink.intensity(0.16));
-                p.fill(&Shape::circle(Vec2::ZERO, 30.0), pal.roles.ink.intensity(0.12).with_alpha(1.0));
+                p.fill(
+                    &Shape::circle(Vec2::ZERO, 30.0),
+                    pal.roles.ink.intensity(0.12).with_alpha(1.0),
+                );
             }
         });
     }
@@ -555,98 +527,17 @@ impl CymaticResonanceField {
         });
     }
 
-    /// Rank 3: the tach ribbon round the near rim (9 o'clock through 6 to 3), its redline
-    /// sector, the tip bead and the numerals outside the rim.
-    fn draw_tach(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let r = g.a + 20.0;
-        let at = |f: f32, rad: f32| {
-            let phi = core::f32::consts::PI * (1.0 + f.clamp(0.0, 1.0));
-            vec2(g.plate_c.x + rad * phi.cos(), g.plate_c.y - rad * g.tilt_cos * phi.sin())
-        };
-        let arc = |p: &mut Painter<'_>, f0: f32, f1: f32, color: Color| {
-            if f1 - f0 <= 1e-4 {
-                return;
-            }
-            let mut pts = [Vec2::ZERO; ARC_PTS + 1];
-            for (i, q) in pts.iter_mut().enumerate() {
-                *q = at(f0 + (f1 - f0) * i as f32 / ARC_PTS as f32, r);
-            }
-            p.fill(
-                &Shape::Polyline {
-                    points: &pts,
-                    width: g.rib,
-                    closed: false,
-                },
-                color,
-            );
-        };
-        let max = self.sig.max_rpm.max(1.0);
-        let shift = (self.sig.shift_rpm / max).clamp(0.0, 1.0);
-        let shift = if shift.is_finite() && shift > 0.0 { shift } else { 1.0 };
-        arc(p, 0.0, 1.0, pal.roles.ink.fade(0.07));
-        arc(p, shift, 1.0, pal.roles.warning.fade(0.35));
-        let f = self.rev.value().clamp(0.0, 1.0);
-        let f = if f.is_finite() { f } else { 0.0 };
-        arc(p, 0.0, f.min(shift), pal.primary);
-        if f > shift {
-            arc(p, shift, f, pal.shift);
+    /// Ranks 1 and 3: the lip ring (glass, printed red, ticks, then its light) and the numerals
+    /// on its left arm.
+    fn draw_lip(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
+        let ring = g.ring();
+        self.lip.draw_body(p, &ring, pal);
+        self.lip.draw_light(p, &ring, pal);
+        if g.num_cap > 0.0 {
+            let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
+            self.lip
+                .draw_numerals(p, &ring, &style, pal.roles.ink_muted, pal.roles.ink_label);
         }
-        p.fill(&Shape::circle(at(f, r), g.rib), pal.roles.ink);
-
-        // Numerals every 1000 rpm, upright, outside the rim.
-        let style = TextStyle::new(self.faces.numeral, g.num_cap).align(Align::Center, VAlign::CapMiddle);
-        let n = ((max / 1000.0).floor() as usize).min(NUMERALS.len() - 1);
-        for (k, label) in NUMERALS.iter().enumerate().take(n + 1) {
-            let fk = k as f32 * 1000.0 / max;
-            let phi = core::f32::consts::PI * (1.0 + fk);
-            let pos = at(fk, g.a + g.num_out) + vec2(0.0, g.num_dy * phi.sin().abs());
-            let lit = (k as f32) * 1000.0 <= self.sig.rpm;
-            let ink = if lit { pal.roles.ink_muted } else { pal.roles.ink_label };
-            p.text(pos, label, &style.paint(ink));
-        }
-    }
-
-    /// Rank 1: the fifteen tuning forks; a lit fork glows in its stage's colour.
-    fn draw_tines(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        let [tw, th, pitch, ty] = g.tine;
-        let k = tw / TINE_UNIT_W;
-        let w = light_weights(self.light.angle());
-        let prong = (tw * 0.26).max(2.0);
-        let fork = |c: Vec2| -> [Rect; 4] {
-            let x0 = c.x - tw * 0.5;
-            let y0 = c.y - th * 0.5;
-            let ph = th * 0.62;
-            [
-                Rect::from_xywh(x0, y0, prong, ph),
-                Rect::from_xywh(x0 + tw - prong, y0, prong, ph),
-                Rect::from_xywh(x0, y0 + ph - prong, tw, prong),
-                Rect::from_xywh(c.x - prong * 0.5, y0 + ph, prong, th - ph),
-            ]
-        };
-        for i in 0..TINES {
-            let c = vec2((i as f32 - (TINES - 1) as f32 * 0.5) * pitch, ty);
-            let frame = Rect::from_xywh(
-                c.x + TINE_FRAME[0] * k,
-                c.y + TINE_FRAME[1] * k,
-                TINE_FRAME[2] * k,
-                TINE_FRAME[3] * k,
-            );
-            if !blend(p, &self.sprites.tine, frame, &w) {
-                for part in fork(c) {
-                    p.fill(&Shape::rect(part), pal.roles.ink.intensity(0.09).with_alpha(1.0));
-                }
-            }
-        }
-        p.layer(LayerOptions::bloom(), |p| {
-            for i in 0..TINES {
-                if let Some(color) = self.strip.light(i, pal) {
-                    let c = vec2((i as f32 - (TINES - 1) as f32 * 0.5) * pitch, ty);
-                    for part in fork(c) {
-                        p.fill(&Shape::rect(part), color);
-                    }
-                }
-            }
-        });
     }
 
     /// Ranks 1, 2 and 5: the gear, the speed and its unit, the logo zone and the live mode.
@@ -702,24 +593,26 @@ mod tests {
             let inside = |q: Vec2, what: &str| {
                 assert!(env.contains(q), "{what} at {q:?} leaves {env:?}");
             };
-            // The plate, its ribbon and the numerals under it.
-            let rib = g.a + 20.0 + g.rib;
-            inside(g.plate_c + vec2(-rib, 0.0), "ribbon left");
-            inside(g.plate_c + vec2(rib, 0.0), "ribbon right");
-            inside(g.plate_c + vec2(0.0, rib * g.tilt_cos), "ribbon bottom");
-            let num = g.a + g.num_out;
-            inside(
-                g.plate_c + vec2(0.0, num * g.tilt_cos + g.num_dy + g.num_cap * 0.5),
-                "bottom numeral",
+            let ring = g.ring();
+            // The lip ring at its sides, its front foot and its back top.
+            inside(ring.foot(core::f32::consts::PI), "lip left");
+            inside(ring.foot(0.0), "lip right");
+            inside(ring.foot(core::f32::consts::FRAC_PI_2), "lip front");
+            let back_top = ring.foot(-core::f32::consts::FRAC_PI_2) - vec2(0.0, g.lip_h + 12.0);
+            inside(back_top, "lip back top");
+            // The numerals outside the left arm.
+            if g.num_cap > 0.0 {
+                let gap = 22.0 + g.num_cap * 0.6 + g.num_cap * 0.5;
+                for phi in [core::f32::consts::FRAC_PI_2, core::f32::consts::PI] {
+                    inside(ring.foot(phi) + ring.normal(phi) * gap, "numeral");
+                }
+            }
+            // The gear clears the lip's back, with air.
+            assert!(
+                g.gear.y + g.gear_cap * 0.5 + 10.0 < back_top.y + 12.0 - 2.0,
+                "gear over the lip"
             );
-            inside(g.plate_c - vec2(0.0, g.a * g.tilt_cos), "plate top");
-            // The tines.
-            let half = (TINES - 1) as f32 * 0.5 * g.tine[2] + g.tine[0] * 0.5;
-            inside(vec2(-half, g.tine[3] - g.tine[1] * 0.5), "tines top left");
-            inside(vec2(half, g.tine[3] + g.tine[1] * 0.5), "tines bottom right");
-            // The gear clears the tines above and the plate below.
-            assert!(g.gear.y - g.gear_cap * 0.5 > g.tine[3] + g.tine[1] * 0.5);
-            assert!(g.gear.y + g.gear_cap * 0.5 < g.plate_c.y - g.a * g.tilt_cos);
+            inside(g.gear - vec2(0.0, g.gear_cap * 0.5), "gear top");
             inside(g.logo.min, "logo");
             inside(g.logo.max, "logo");
             inside(g.micro, "micro-label");
