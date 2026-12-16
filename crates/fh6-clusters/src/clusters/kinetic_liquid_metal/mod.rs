@@ -117,6 +117,57 @@ const WELL_CLEAR: f32 = 114.0;
 const LIP_R: f32 = 100.0;
 /// See [`LIP_R`].
 const LIP_HALF: f32 = 13.0;
+/// Speed: right edge, cap-middle line and cap height. Under the gear's 120 (the gear leads;
+/// v8's 132 led the gear in the squint), and 100 px in from the envelope's edge (board
+/// `Blob · v9 · flank instruments`).
+const SPEED_RIGHT: f32 = 620.0;
+/// See [`SPEED_RIGHT`].
+const SPEED_Y: f32 = -70.0;
+/// See [`SPEED_RIGHT`].
+const SPEED_CAP: f32 = 104.0;
+/// The speed unit's baseline.
+const UNIT_Y: f32 = 34.0;
+/// Slip: cap-middle line and cap.
+const SLIP_Y: f32 = 110.0;
+/// See [`SLIP_Y`].
+const SLIP_CAP: f32 = 44.0;
+/// The slip channel: a bead of the metal rolls along it, 0° at its left end and
+/// [`SLIP_FULL`] at its right.
+const SLIP_CHANNEL: Rect = Rect {
+    min: vec2(400.0, 163.0),
+    max: vec2(620.0, 177.0),
+};
+/// See [`SLIP_CHANNEL`].
+const SLIP_FULL: f32 = 30.0;
+/// The G pool: a dish in which a drop of the same metal is thrown by the felt G.
+const POOL_C: Vec2 = vec2(-480.0, -20.0);
+/// See [`POOL_C`]: the dish's radius, the drop's, and its travel per g.
+const POOL_R: f32 = 86.0;
+/// See [`POOL_C`].
+const POOL_DROP_R: f32 = 30.0;
+/// See [`POOL_C`].
+const POOL_PX_PER_G: f32 = 48.0;
+/// The G figures: left edge, lines and cap (beside the pool).
+const LEFT_X: f32 = -384.0;
+/// See [`LEFT_X`].
+const LAT_Y: f32 = -20.0;
+/// See [`LEFT_X`].
+const LONG_Y: f32 = 60.0;
+/// See [`LEFT_X`].
+const READOUT_CAP: f32 = 28.0;
+/// The brake column.
+const BRAKE_X: f32 = -600.0;
+/// See [`BRAKE_X`].
+const BRAKE_TOP: f32 = -120.0;
+/// See [`BRAKE_X`].
+const BRAKE_BOTTOM: f32 = 100.0;
+/// See [`BRAKE_X`].
+const BRAKE_W: f32 = 16.0;
+/// The logo zone.
+const LOGO_ZONE: Rect = Rect {
+    min: vec2(-560.0, 140.0),
+    max: vec2(-360.0, 190.0),
+};
 
 // ------------------------------------------------------------------------------- behaviour
 
