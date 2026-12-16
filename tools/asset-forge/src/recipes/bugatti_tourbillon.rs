@@ -672,7 +672,7 @@ mod m {
         match super::skin().as_str() {
             "black_titanium" => satin([0.085, 0.086, 0.096], 0.36),
             "rose_gold" => satin([0.80, 0.45, 0.33], 0.30),
-            "white_ceramic" => mat::enamel([0.80, 0.80, 0.785]).rough(0.24),
+            "white_ceramic" => mat::enamel([0.46, 0.46, 0.45]).rough(0.3),
             "obsidian" => mat::piano_black(),
             "burnt_titanium" => satin([0.40, 0.365, 0.33], 0.33),
             "forged_carbon" => mat::forged(super::SKIN_CARBON, super::SKIN_CARBON_TILE)
@@ -686,23 +686,45 @@ mod m {
         }
         .named("housing_satin")
     }
+    /// The three bezels: the housing's metal, except on the forged carbon skin, whose flakes are
+    /// noise on so thin a ring, so it takes a dark satin metal.
+    pub fn bezel() -> Mat {
+        if super::skin() == "forged_carbon" {
+            return mat::machined_alu()
+                .color([0.13, 0.13, 0.14])
+                .rough(0.32)
+                .named("bezel_satin");
+        }
+        if super::skin() == "white_ceramic" {
+            return mat::machined_alu()
+                .color([0.86, 0.62, 0.30])
+                .rough(0.28)
+                .named("bezel_satin");
+        }
+        housing()
+    }
     /// The polished anglage round the housing, the openings and every bezel's edge.
     pub fn anglage() -> Mat {
         let edge = match super::skin().as_str() {
             "black_titanium" => [0.24, 0.24, 0.265],
             "rose_gold" => [0.96, 0.60, 0.45],
-            "white_ceramic" => [0.98, 0.80, 0.50],
+            "white_ceramic" => [0.98, 0.72, 0.36],
             "obsidian" => [0.12, 0.12, 0.135],
             "burnt_titanium" => [0.16, 0.27, 0.86],
             "forged_carbon" => [0.40, 0.40, 0.42],
             _ => metal::ALUMINIUM,
         };
-        mat::polished(edge).rough(0.22).named("anglage_polished")
+        mat::polished(edge).rough(0.15).named("anglage_polished")
     }
     /// The inner bevels of the housing's and the carrier's openings: the same metal, machined and
     /// in shade.
     pub fn bevel() -> Mat {
-        mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("bevel_steel")
+        let shade = if super::skin() == "white_ceramic" {
+            [0.62, 0.43, 0.19]
+        } else {
+            [0.16, 0.165, 0.18]
+        };
+        mat::brushed(shade).rough(0.34).named("bevel_steel")
     }
     /// A bezel's walls.
     pub fn wall() -> Mat {
@@ -776,7 +798,7 @@ mod m {
     }
     /// The gear train's steel (circular graining).
     pub fn train() -> Mat {
-        mat::spun([0.40, 0.415, 0.445]).rough(0.3).named("train_steel")
+        mat::spun([0.30, 0.312, 0.335]).rough(0.27).named("train_steel")
     }
 }
 
@@ -908,7 +930,7 @@ fn plate_scene() -> Scene {
             [0.0, 0.0],
             0.0,
             milled,
-            vec![m::housing(), m::anglage(), m::wall(), m::bevel()],
+            vec![m::bezel(), m::anglage(), m::wall(), m::bevel()],
         ));
     }
 
@@ -1013,7 +1035,7 @@ fn plate_scene() -> Scene {
         );
     }
     let cock = Outline::rrect(cx, cy - r * 0.645, r * 0.17, r * 0.15, 6.0, 5);
-    sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.2, m::tick_ring()));
+    sc.add(Part::extrude("jewel12_cock", cock, 3.0, 4.0, 1.2, m::tab_steel()));
     bearing(&mut sc, "jewel12", [cx, cy - r * 0.644], 7.2, 0.026 * r);
     // The X and its rim are one milled piece with rounded windows (reference 02).
     sc.add(Part::mesh(
@@ -1304,9 +1326,9 @@ fn hand(name: &str, len: f32, tail: f32, w: f32, body: Mat, tip: Option<(f32, Ma
 
 /// A centre hand (reference 02): a slim steel stem from the hub, a broad white baton from `from`
 /// to the pointed tip at `len`, and a steel arrow for the counterweight. `hub` is the stem's half
-/// width at the hub: the rev hand's is wider than the speed hand's, so its edges show on both sides
+/// width at the hub and `spear` the half width of a spear head (0 for none): the rev hand's is wider than the speed hand's, so its edges show on both sides
 /// when the two cross (Lead · Design, 2026-12-16).
-fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, white: Mat) -> Vec<Part> {
+fn baton_hand(name: &str, len: f32, from: f32, tail: f32, [w, spear]: [f32; 2], hub: f32, white: Mat) -> Vec<Part> {
     let h = w * 0.5;
     let stem = outline(vec![
         [-hub, 0.0],
@@ -1314,13 +1336,26 @@ fn baton_hand(name: &str, len: f32, from: f32, tail: f32, w: f32, hub: f32, whit
         [hub * 0.88, -from - 4.0],
         [hub, 0.0],
     ]);
-    let baton = outline(vec![
-        [-h, -from],
-        [-h * 0.82, -len + w],
-        [0.0, -len],
-        [h * 0.82, -len + w],
-        [h, -from],
-    ]);
+    let baton = if spear > 0.0 {
+        let neck = -len + spear * 2.0;
+        outline(vec![
+            [-h, -from],
+            [-h * 0.82, neck + 3.0],
+            [-spear, neck],
+            [0.0, -len],
+            [spear, neck],
+            [h * 0.82, neck + 3.0],
+            [h, -from],
+        ])
+    } else {
+        outline(vec![
+            [-h, -from],
+            [-h * 0.82, -len + w],
+            [0.0, -len],
+            [h * 0.82, -len + w],
+            [h, -from],
+        ])
+    };
     let (shaft, head) = (hub * 0.76, hub * 1.76);
     let arrow = outline(vec![
         [-shaft, 0.0],
@@ -1516,16 +1551,13 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hub_cap",
             size: 30.0,
-            what: "the hands' polished turned hub cap (board v2.8, reference 04)",
-            parts: vec![Part::dome(
-                "hub_cap",
-                [0.0, 0.0],
-                0.0,
-                11.0,
-                2.2,
-                0.8,
-                [m::hub_turned(), m::anglage()],
-            )],
+            what: "the hands' turned hub collar with its bored pin (reference 02)",
+            // Reference 02: a turned collar with a bright chamfer, bored, with its pin in the bore.
+            parts: vec![
+                Part::dome("hub_collar", [0.0, 0.0], 0.0, 11.5, 3.0, 2.2, [m::hub_turned(), m::anglage()]),
+                Part::dome("hub_bore", [0.0, 0.0], 3.0, 5.0, 0.2, 0.1, [m::recess(), m::recess()]),
+                Part::dome("hub_pin", [0.0, 0.0], 3.1, 3.4, 1.2, 0.7, [m::hub_turned(), m::anglage()]),
+            ],
         },
         Sprite {
             file: "pinion10",
@@ -1543,13 +1575,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_rpm",
             size: 2.0 * (0.60 * cr + 6.0),
             what: "the rev hand (0.575 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, 17.0, 6.6, lacquer()),
+            parts: baton_hand("hand_rpm", 0.575 * cr, 0.20 * cr, 0.23 * cr, [13.0, 13.0], 6.6, lacquer()),
         },
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
             what: "the speed hand (0.80 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, 11.0, 3.4, lacquer()),
+            parts: baton_hand("hand_speed", SPEED_HAND * cr, 0.20 * cr, 0.15 * cr, [11.0, 0.0], 3.4, lacquer()),
         },
         Sprite {
             file: "hand_sub",
@@ -1569,13 +1601,13 @@ fn sprites() -> Vec<Sprite> {
             file: "hand_power",
             size: 2.0 * (0.80 * rr + 6.0),
             what: "the power hand (0.80 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, 8.0, 3.4, lacquer()),
+            parts: baton_hand("hand_power", 0.80 * rr, 0.20 * rr, 0.20 * rr, [8.0, 0.0], 3.4, lacquer()),
         },
         Sprite {
             file: "hand_torque",
             size: 2.0 * (0.50 * rr + 6.0),
             what: "the torque hand (0.50 of the right dial's radius, white lacquered baton with a lume insert)",
-            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, 8.0, 3.4, lacquer()),
+            parts: baton_hand("hand_torque", 0.56 * rr, 0.30 * rr, 0.18 * rr, [8.0, 0.0], 3.4, lacquer()),
         },
     ]
 }
