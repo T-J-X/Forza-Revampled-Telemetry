@@ -48,6 +48,13 @@ Add a hexagon primitive to the hero library and render `honeycomb_cell_44`, `hex
 - Done when: the runtime sprites are in `assets/clusters/eva_bio_sync/` with `ASSETS.md` rows, masters on the FH6 drive, and the shared primitive is named in the handover.
 - Done: no
 
+### Steps 5 and 6: where they stand (2026-12-16, paused for Bugatti's 3070 time)
+- Shared primitive (step 6): `hex_normal`, `hex_corners`, `Outline::hexagon` and `hex_sweep` in `tools/asset-forge/src/hero/geom.rs` (commit 48f6b614), tested.
+- Recipe: `tools/asset-forge/src/recipes/eva_bio_sync.rs`. Culture plate: two SDXL candidates, `eva_bio_sync_confluent_culture_defocus_a` (seed 640101) and `_b` (seed 640102), 4096 px, the cookbook's seam pass. Blender sprites at 4× (`MASTER_SCALE`), box-filtered to 1:1: `cell_off`, `cell_lit` (48 px), `capsule` (320 px), `lamp_off`, `lamp_on` (40 px), three light keys each, 192 samples, rig power 0.45.
+- Render 1 (13:49 UTC, masters in `D:\FH6\dashes\eva_bio_sync\masters\`, sheet `review\plates_r1\P3_render1_sheet.png`) failed the 1:1 vet: culture a read as pebbles; culture b tiled with hard seams (seam score 13.4) and cells about 800 px across; the unlit cell walls peaked at 0.29 linear (cap 0.20); the lit gel, the lit lens and the capsule lip clipped to white.
+- Render 2 tuning (in the working tree, compiled once render 2 runs): foil base `FOIL_BASE` 0.42, `GEL_GLOW` 0.6, `LAMP_GLOW` 0.8, capsule lip roughness `CAPSULE_LIP_ROUGH` 0.16, and the culture prompt asks for a 10× field of hundreds of small flat cells, with pebbles and relief in the negative. Same seeds.
+- Re-run (after the 12-22 reset or when the Project Lead rings): in one build-lane slot (`CARGO_TARGET_DIR=C:/fh6-targets/dash-eva-bio-sync`, `CARGO_BUILD_JOBS=4`) run `cargo test -p asset-forge --bin asset-forge -- hero::geom eva_bio_sync`, `cargo clippy -p asset-forge --all-targets -- -D warnings` and `cargo build --release -p asset-forge`; then `gpu-lock run --lane local --thread EvaBioSync --minutes 75 -- C:/fh6-targets/dash-eva-bio-sync/release/asset-forge.exe --masters eva_bio_sync build --set eva_bio_sync` from the repo root. Restore the four shared ledgers it rewrites (`assets/ASSETS.md`, `assets.json`, `contact-sheet.html`, `forge.lock.json`) before committing. Vet at 1:1 (unlit max ≤ 0.20 linear, no clipped white, culture seam score under 3 and cells small), post P3/P4, then the Tools · Asset check row and Lead · Design's 1:1 look.
+
 ### 7. First build and direction check (step 5)
 First build with the rendered cells, capsule and pods at full strength and the data roughed in; post it; run the DC review and post `DIRECTION CHECK EvaBioSync`.
 - Done when: the decision and findings are in the handover draft.
