@@ -26,6 +26,7 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{self, BezelSpec, Mesh, Outline, Profile};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
+use crate::hero::rig::{Light, Rig};
 use crate::hero::{Passes, Scene};
 use crate::img;
 use std::fmt::Write as _;
@@ -623,6 +624,32 @@ struct Sprite {
     size: f32,
     what: &'static str,
     parts: Vec<Part>,
+    /// Lit evenly from all round (`ring_rig`), for a sprite the cluster turns whole: a keyed
+    /// highlight would turn with it.
+    ring_lit: bool,
+}
+
+/// Twelve equal soft lights all round at 50 degrees up, a dim sky and no key: a part lit with
+/// no direction, so the cluster can turn its sprite without its highlight turning too (the
+/// crown wheel, R1 gate OOP3). The swing keys turn the ring by 25 degrees, which leaves it the
+/// same to within its 30-degree pitch.
+fn ring_rig(span: f32) -> Rig {
+    const NAMES: [&str; 12] = [
+        "ring00", "ring01", "ring02", "ring03", "ring04", "ring05", "ring06", "ring07", "ring08", "ring09", "ring10",
+        "ring11",
+    ];
+    let s = span.max(100.0);
+    Rig {
+        lights: NAMES
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| Light::soft(n, 30.0 * k as f32, 50.0, s * 2.2, s * 0.5, 0.22))
+            .collect(),
+        hdri: 0.08,
+        hdri_rot: 0.0,
+        target: [0.0, 0.0, 0.0],
+        exposure: 0.0,
+    }
 }
 
 /// The sprites the cluster turns at run time.
@@ -635,28 +662,30 @@ fn chaton_gold() -> Mat {
 fn sprites() -> Vec<Sprite> {
     let (r, d) = (g::R, g::D);
     let pr = g::PORT[1];
-    let needle = vec![
-        Part::mesh(
-            "needle",
-            [0.0, 0.0],
-            2.0,
-            geom::blade(-0.04 * d, 0.92 * r, 0.06 * d * 0.2, 0.06, 1.4, 0.0),
-            vec![
-                mat::brushed([0.70, 0.78, 0.92]).rough(0.30).named("needle_ice"),
-                mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
-                m::wall(),
-            ],
-        ),
-        Part::dome(
-            "hub",
-            [0.0, 0.0],
-            3.0,
-            0.085 * d,
-            7.0,
-            2.0,
-            [mat::polished(metal::GUNMETAL).named("hub_cap"), m::chrome()],
-        ),
-    ];
+    let needle = vec![Part::mesh(
+        "needle",
+        [0.0, 0.0],
+        2.0,
+        geom::blade(-0.04 * d, 0.92 * r, 0.06 * d * 0.2, 0.06, 1.4, 0.0),
+        vec![
+            // A lit icy blade: brighter and rougher than v4.2's (peak 150-160 sRGB, with
+            // flat white plateaus in k1), rolled off under 0.75 in `keep`.
+            mat::brushed([0.82, 0.88, 0.98]).rough(0.42).named("needle_ice"),
+            mat::lume([0.95, 0.90, 0.78], 0.0).named("lume"),
+            m::wall(),
+        ],
+    )];
+    // The hub is its own sprite, drawn unturned so its key highlight stays with the key (R1
+    // gate OOP3, V18 L4); satin, so the highlight rolls off softly (M7).
+    let hub = vec![Part::dome(
+        "hub",
+        [0.0, 0.0],
+        3.0,
+        0.085 * d,
+        7.0,
+        2.0,
+        [mat::polished(metal::GUNMETAL).rough(0.26).named("hub_cap"), m::chrome()],
+    )];
     let mut wheel = vec![
         Part::mesh(
             "crown_rim",
@@ -736,20 +765,30 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "needle",
             size: 2.0 * (0.92 * r + 6.0),
-            what: "the needle (to 0.92 R, icy polished steel) and its hub",
+            what: "the needle blade and counterweight (to 0.92 R, lit icy brushed steel), turned by the cluster",
             parts: needle,
+            ring_lit: false,
+        },
+        Sprite {
+            file: "hub",
+            size: 2.0 * (0.085 * d + 4.0),
+            what: "the needle hub (satin gunmetal dome, chrome rim), drawn unturned over the needle",
+            parts: hub,
+            ring_lit: false,
         },
         Sprite {
             file: "crown_wheel",
             size: 2.0 * (pr + 4.0),
-            what: "the porthole's 30-tooth crown wheel with five spokes",
+            what: "the porthole's 30-tooth crown wheel with five spokes, lit evenly all round so it can turn",
             parts: wheel,
+            ring_lit: true,
         },
         Sprite {
             file: "port_bridge",
             size: 2.0 * (pr + 4.0),
             what: "the porthole bridge: blued screws and a sapphire jewel in a dark satin gold chaton (v4.2), drawn above the wheel",
             parts: bridge,
+            ring_lit: false,
         }
     ]
 }
@@ -772,12 +811,13 @@ fn keep(
         // Static parts roll their baked highlights off from 0.1 to under 0.195 (0.2 after 8-bit rounding), so every glint's own p95 stays
         // at or under 0.2 and the peak well under 0.35 (Lead · Design, 2026-12-15); the
         // needles are live and exempt.
-        if !file.starts_with("needle") {
-            img::cap_highlights(&mut im, 0.1, 0.195);
-        }
+        // The needle blade is live and exempt from that rule, but rolls off from 0.45 to under
+        // 0.75 so no key bakes a flat white plateau (R1 gate V18 M7).
         let cap = if file.starts_with("needle") {
-            ""
+            img::cap_highlights(&mut im, 0.45, 0.75);
+            ", blade highlights rolled off under 0.75"
         } else {
+            img::cap_highlights(&mut im, 0.1, 0.195);
             ", highlights rolled off under 0.2"
         };
         let name = format!("{file}_k{i}.png");
@@ -814,6 +854,9 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     )?;
     for sp in sprites() {
         let mut sc = Scene::new(&format!("pagani_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
+        if sp.ring_lit {
+            sc.rig = ring_rig(sp.size);
+        }
         sc.samples = SAMPLES;
         sc.passes = Passes {
             beauty: true,
@@ -864,8 +907,20 @@ mod tests {
     fn the_scene_and_sprites_are_complete() {
         assert_eq!(plate_scene().parts.len(), 29);
         let sp = sprites();
-        assert_eq!(sp.len(), 3);
+        assert_eq!(sp.len(), 4);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
+        // Only the crown wheel, which the cluster turns whole, is lit with no direction; the
+        // hub is its own sprite, not part of the turned needle.
+        let ring: Vec<_> = sp.iter().filter(|s| s.ring_lit).map(|s| s.file).collect();
+        assert_eq!(ring, ["crown_wheel"]);
+        assert!(sp.iter().any(|s| s.file == "hub"));
+        let needle = sp.iter().find(|s| s.file == "needle").map(|s| s.parts.len());
+        assert_eq!(needle, Some(1));
+        // The ring rig: twelve equal lights, 30 degrees apart.
+        let rig = ring_rig(80.0);
+        assert_eq!(rig.lights.len(), 12);
+        assert!(rig.lights.iter().all(|l| (l.power - rig.lights[0].power).abs() < 1e-6));
+        assert!((rig.lights[1].az - rig.lights[0].az - 30.0).abs() < 1e-4);
     }
 
     #[test]
