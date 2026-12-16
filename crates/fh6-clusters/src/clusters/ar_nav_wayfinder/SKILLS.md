@@ -23,7 +23,7 @@ Root [SKILLS.md](../../../../../SKILLS.md) says how to call a skill, an agent or
 
 - `fh6_kit::perspective`: the pinhole camera and road-curvature model ported from the v1 Tesla ADAS cluster, allocation-free; the base for the vanishing point, ribbon, gates and rails.
 - `common::adas_road` (`AdasRoad`): the family's 2.5D road scene; reuse its curvature and guards, not its ego car or traffic.
-- `common::shift` (`ShiftLights`, `RevLimiterStrobe`): the ten-chevron strip and its strobe on its own clock.
+- `common::shift` (`RevLimiterStrobe`): the clock of the two limiter beads at the rails' gear ends (board R3.1; the chevron strip is gone).
 - `common::ribbon` (`PathRibbon`): the rails and the driving-line ribbon (long paths in chunks, as the pilot's lessons say).
 - `common::hero_gear`, `common::speed` (`TabularSpeed`), `common::label` (`MicroLabel`, `LogoZone`).
 - `fh6_kit::anim` (the `ribbon`, `fast` and `materialize` motions), `text` (MSDF Saira Condensed 800, Saira Light, Titillium Web 600), `palette` and `tokens` (`inkMuted`, `accent`, `caution`, `warning`), `logo::CarLogo`.
@@ -53,7 +53,7 @@ Run from the repo root. `gpu-lock` is `"$USERPROFILE/Documents/Dash_Tools/bin/gp
 | Command | Lane |
 |---|---|
 | `cargo run --release -p preview-export -- --cluster ArNavWayfinder` (cockpit and hood) | GPU: `gpu-lock run` (local card) |
-| `cargo run --release -p visual-review -- glance` on `*_cockpit.png` and `hood_*.png`, `static` for both views, `flash mockups/ArNavWayfinder/sequence --frames 30-41` (only the chevrons), `motion`, `cvd` (gate states also read as dashed or solid and by weight), `stretch`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
+| `cargo run --release -p visual-review -- glance` on `*_cockpit.png` and `hood_*.png`, `static` for both views, `flash mockups/ArNavWayfinder/sequence --frames 30-41` (only the two limiter beads), `motion`, `cvd` (gate states also read as dashed or solid and by weight), `stretch`, `blind`, `sheet`, `annotate` ([commands.md](../../../../../.claude/skills/fh6-visual-review/references/commands.md)) | no GPU lock; the cargo run takes `--lane build` |
 | `cargo test -p fh6-clusters ar_nav_wayfinder` (goldens on lavapipe in WSL, [goldens.md](../../../../../docs/goldens.md)) | `--lane build`; never a card golden |
 | `cargo test -p fh6-clusters --test dash_gates` | `--lane build`, no GPU |
 | `cargo clippy -p fh6-clusters -p asset-forge --all-targets -- -D warnings`; `rustfmt --edition 2021 --check` on this folder and the recipe | `--lane build` (`rustfmt` needs no lock) |
