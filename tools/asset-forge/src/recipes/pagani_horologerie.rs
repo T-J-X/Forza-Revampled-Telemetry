@@ -809,7 +809,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, and the 6 o'clock porthole: a recessed well with a frosted floor that the live crown wheel turns in)",
+        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, and the 6 o'clock porthole: bored through the face and cone, a flat dark floor at face level under a polished ring, where the live crown wheel turns)",
         &mut rows
     )?;
     for sp in sprites() {
