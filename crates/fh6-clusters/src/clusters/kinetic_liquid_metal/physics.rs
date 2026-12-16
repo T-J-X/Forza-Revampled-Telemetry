@@ -16,8 +16,8 @@
 //!   at 20 s, which shows no colour; `RESEARCH.md`, deliberate changes for the blob).
 //! - **Star modes.** The drop answers the engine at half its firing frequency,
 //!   f = rpm × cylinders ÷ 240 Hz, in the azimuthal mode n whose Rayleigh frequency is nearest:
-//!   n(n² − 1) = 0.1067 f² for a 6.08 mm galinstan puddle ([`star_mode`]); each mode rings down
-//!   with Lamb's τ = a² ÷ ((n − 1)(2n + 1)ν) ([`lamb_tau`]).
+//!   n(n² − 1) = 0.005707 f² for a 2.29 mm galinstan puddle ([`star_mode`]), at most n = 5;
+//!   each mode rings down with Lamb's τ = a² ÷ ((n − 1)(2n + 1)ν) ([`lamb_tau`]).
 //! - **Hydrostatics of a free surface.** In a container that accelerates sideways by `a_lat`
 //!   and upwards by `a_vert`, the free surface is a plane normal to the effective gravity, tilted
 //!   by tan θ = a_lat ÷ (g + a_vert) ([`surface_tilt`]). 1.0 g tilts it 45.00°, 0.5 g 26.57°.
@@ -393,16 +393,20 @@ fn finite(v: f32) -> f32 {
 
 // ------------------------------------------------------------------------------- star modes
 
-/// Radius of the galinstan puddle whose n = 3 mode rings at 15 Hz, a four-cylinder's half drive
-/// at a 900 rpm idle (`RESEARCH.md`, "the numbers for a galinstan drop").
-pub const PUDDLE_RADIUS_M: f32 = 6.08e-3;
+/// Radius of the galinstan puddle whose n = 5 mode rings at 145 Hz, a four-cylinder's half drive
+/// at an 8,700 rpm limiter (`RESEARCH.md`, "the numbers for a galinstan drop"). v14 (2026-12-16)
+/// shrank it from 6.08 mm, whose n = 3 at idle grew to 13 points at the limiter and read as a
+/// cog (orch-psychedelic's v6 finding): this puddle shows Rayleigh's lowest shapes, an oval at
+/// idle, a trefoil in a cruise, four and five lobes towards the limiter.
+pub const PUDDLE_RADIUS_M: f32 = 2.291e-3;
 /// Kinematic viscosity of galinstan (m²/s): 2.4 mPa·s ÷ 6440 kg/m³.
 pub const GALINSTAN_NU: f32 = 3.73e-7;
-/// Rayleigh's 2D relation for that puddle: n(n² − 1) = [`MODE_K`] f² (f in Hz), 0.1067: the
-/// puddle's size is set so that n = 3 rings at exactly 15 Hz, so the constant is 24 ÷ 15².
-pub const MODE_K: f32 = 24.0 / 225.0;
-/// The most star points drawn (a legibility cap: a V12 near its limiter asks for 28).
-pub const MAX_MODE: u32 = 24;
+/// Rayleigh's 2D relation for that puddle: n(n² − 1) = [`MODE_K`] f² (f in Hz), 0.005707: the
+/// puddle's size is set so that n = 5 rings at exactly 145 Hz, so the constant is 120 ÷ 145².
+pub const MODE_K: f32 = 120.0 / (145.0 * 145.0);
+/// The most lobes drawn: a liquid drop, never a cog (orch-psychedelic, 2026-12-16; an eight or
+/// a V12 near its limiter asks for 7 to 11), and clear of ChronoMultiverse's spikes.
+pub const MAX_MODE: u32 = 5;
 /// The fewest star points of a running engine (a slow three-cylinder rocks as an oval).
 pub const MIN_MODE: u32 = 2;
 /// Cylinder counts outside 1..=16 are treated as unknown (`RESEARCH.md`, edge cases).
@@ -429,8 +433,8 @@ fn mode_root(c: f32) -> f32 {
 
 /// The mode a drop driven at `rpm` shows: the integer n whose Rayleigh frequency
 /// √(n(n² − 1)) is nearest the drive's, between [`MIN_MODE`] and [`MAX_MODE`]. With a known
-/// cylinder count c = 0.1067 f²; with none (an EV, or a count outside 1..=16) the virtual-four
-/// ladder c = 24 (rpm ÷ idle)². An engine at rest (rpm under 1) has no drive: 0, a round puddle.
+/// cylinder count c = 0.005707 f²; with none (an EV, or a count outside 1..=16) the virtual-four
+/// ladder c = 1.284 (rpm ÷ idle)². An engine at rest (rpm under 1) has no drive: 0, a round puddle.
 #[must_use]
 pub fn star_mode(rpm: f32, idle_rpm: f32, cylinders: i32) -> u32 {
     let rpm = finite(rpm).max(0.0);
@@ -446,7 +450,8 @@ pub fn star_mode(rpm: f32, idle_rpm: f32, cylinders: i32) -> u32 {
         } else {
             800.0
         };
-        24.0 * (rpm / idle) * (rpm / idle)
+        // A virtual four: its half drive at idle is 15 Hz (900 rpm × 4 ÷ 240).
+        MODE_K * 225.0 * (rpm / idle) * (rpm / idle)
     };
     let x = mode_root(c);
     let (lo, hi) = (x.floor().max(1.0), x.ceil().max(1.0));
@@ -867,15 +872,17 @@ mod tests {
         // RESEARCH.md, "what each engine layout draws".
         for (cyl, rpm, want) in [
             (3, 900.0, 2),
-            (3, 6500.0, 9),
-            (4, 900.0, 3),
-            (4, 8700.0, 13),
-            (6, 950.0, 4),
-            (8, 750.0, 4),
-            (8, 7000.0, 18),
-            (8, 900.0, 5),
-            (10, 1000.0, 6),
-            (12, 900.0, 6),
+            (3, 6500.0, 3),
+            (4, 900.0, 2),
+            (4, 4200.0, 3),
+            (4, 6000.0, 4),
+            (4, 8700.0, 5),
+            (6, 950.0, 2),
+            (8, 750.0, 2),
+            (8, 7000.0, MAX_MODE),
+            (8, 900.0, 2),
+            (10, 1000.0, 2),
+            (12, 900.0, 2),
             (12, 9000.0, MAX_MODE),
         ] {
             assert_eq!(star_mode(rpm, 900.0, cyl), want, "{cyl} cylinders at {rpm}");
@@ -885,10 +892,10 @@ mod tests {
     #[test]
     fn an_unknown_engine_takes_the_virtual_four_and_rest_is_round() {
         // No count (an EV, or check C not yet run): n(n² − 1) = 24 (rpm ÷ idle)².
-        assert_eq!(star_mode(900.0, 900.0, 0), 3);
-        assert_eq!(star_mode(8700.0, 900.0, 0), 13);
+        assert_eq!(star_mode(900.0, 900.0, 0), 2);
+        assert_eq!(star_mode(8700.0, 900.0, 0), 5);
         // Out of range counts are unknown too; a zero or hostile idle does not divide by zero.
-        assert_eq!(star_mode(900.0, 900.0, 40), 3);
+        assert_eq!(star_mode(900.0, 900.0, 40), 2);
         assert!((MIN_MODE..=MAX_MODE).contains(&star_mode(5000.0, 0.0, 0)));
         assert!((MIN_MODE..=MAX_MODE).contains(&star_mode(5000.0, f32::NAN, -3)));
         assert_eq!(star_mode(0.0, 900.0, 4), 0);
@@ -914,8 +921,8 @@ mod tests {
 
     #[test]
     fn lamb_ring_down_matches_the_research_times() {
-        // RESEARCH.md: n 3 7.1 s, n 6 1.5 s, n 8 0.83 s, n 10 0.52 s, n 13 0.31 s, n 24 0.088 s.
-        for (n, want) in [(3, 7.1), (6, 1.5), (8, 0.83), (10, 0.52), (13, 0.31), (24, 0.088)] {
+        // RESEARCH.md (the 2.29 mm puddle): n 2 2.8 s, n 3 1.0 s, n 4 0.52 s, n 5 0.32 s.
+        for (n, want) in [(2, 2.81), (3, 1.005), (4, 0.521), (5, 0.320)] {
             assert!(close(lamb_tau(n), want, want * 0.03), "n {n}: {}", lamb_tau(n));
         }
         assert!(lamb_tau(1).is_infinite());

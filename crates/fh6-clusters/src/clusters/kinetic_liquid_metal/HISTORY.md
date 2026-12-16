@@ -73,3 +73,11 @@ Board `Blob · v11 · thread meniscus` (`230bdf86-f556-80de-8009-1194405e6cd6`, 
 
 ### 2026-12-08 · v12 (RTX): code hygiene
 The film table is computed once in `new()` when the pre-built table is missing (it was computed per call). A two-character gear draws at `TWO_CHAR_GEAR` 0.72 of the cap, measured in Exo 2 800 to stay on the boss's core. The upshift ripple goes through `upshift_kicks`, tested so that a cluster rebuilt after the OSD closes never replays a gear change. 30 tests; clippy (fh6-clusters, asset-forge) and fmt clean; GPU 0.27–0.36 ms per state, p99 0.34 ms.
+
+### 2026-12-16 · v14: orch-psychedelic's GO (no cog, no bezel, no film gain, revs in the metal)
+orch-psychedelic's mailbox row of 2026-12-16 08:20 replaced its hold with a GO on its v6 findings (TJX 07:47: "thats fine we might aswell spank alot out"). Board v14 (`D:\FH6\dashes\kinetic_liquid_metal\boards\2026-12-16_v14_board.png`, offline `render-svg`, 1:1 crops of four held states; POSTS P1, R0 requested) and code on the branch:
+- **Silhouette:** the puddle shrinks to 2.29 mm, so Rayleigh's ladder runs n 2 (idle, an oval), 3 (cruise), 4 and 5 (limiter) on a four; `MAX_MODE` 5; the limiter's fingers beat one mode up (5 and 6) instead of three.
+- **Numeral bay:** the collar plate redrawn round the boss (v13), the lip's dark arc and the boss's rim stroke are removed; a black well, opaque to R 84 and clear by R 114, lets the metal roll down to the gear.
+- **Film:** `FILM_CHROMA_GAIN` (3.5) is removed; the tint is the physics, clamped to 0..1.
+- **Rev limiter in the mercury (REV-LIMITER-SPEC):** the eleven beads are removed. `Revs` runs `ShiftLights::update_split` with one light: stage colours tint the thread from stage 1; the shift lamp (`Palette::shift_lamp`) lights the stretch and the well's lip, steadily, with the tokens' 120 rpm hysteresis; on `Signals::on_limiter` only the drip at the thread's tip strobes (10 Hz, lit on frame 1, 40.4 px box), and `LimiterCue::update_on_limiter`, the satellites, the drips and `HeroGear::update_on_limiter` (2 Hz pulse) all key on the limiter, never on time past the shift (RL7).
+- The branch merged `origin/main` (147 commits, clean) first. The local branch ref had fallen back to `a09b331f` after the restart while the files matched the pushed `790faa68`; the ref was set back to `790faa68`.

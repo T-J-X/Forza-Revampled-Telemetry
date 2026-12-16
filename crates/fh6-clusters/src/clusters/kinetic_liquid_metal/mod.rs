@@ -6,7 +6,8 @@
 //! is the solution of a model in `physics` (the catalog's "Real geometry and maths" row):
 //!
 //! - the drop answers the engine at half its firing frequency in the star mode whose Rayleigh
-//!   frequency is nearest, n(n² − 1) = 0.1067 f², f = rpm × cylinders ÷ 240 Hz, drawn
+//!   frequency is nearest, n(n² − 1) = 0.005707 f², f = rpm × cylinders ÷ 240 Hz (a 2.29 mm
+//!   puddle, at most five lobes: an oval at idle, a trefoil in a cruise), drawn
 //!   stroboscopically (still while the revs are steady); throttle deepens the points (the
 //!   tension falls), an upshift kicks every mode and each rings down with Lamb's τ;
 //! - it leans by tan θ = a_lat ÷ (g + a_vert) through a U-tube column's swing, and the brake
@@ -15,18 +16,20 @@
 //!   its interference colours (the Airy sum on a metal, `docs/specs/optics.md` §9) are banded
 //!   across the drop in Newton's order; a throttle stab renews the film;
 //! - the tach is a thread of the same metal in a machined 240° track, its rounded tip (the
-//!   140° meniscus) the exact rpm; on the limiter the drop's points finger and pinch off
-//!   satellites of 1.89 × the neck (Rayleigh–Plateau), the thread drips into the drop, and
-//!   only the bead row strobes;
-//! - eleven sessile beads are the shift strip; at the shift point they coalesce into one bar.
+//!   140° meniscus) the exact rpm, and the rev limiter is built into the metal (rev-limiter
+//!   spec, v14): from stage 1 the thread's lead stretch takes the stage colour; from the shift
+//!   point (steady, the tokens' hysteresis) the stretch takes the shift lamp and the well's lip
+//!   is lit from inside round the gear; on the limiter (`Signals::on_limiter`) the drop's lobes
+//!   finger and pinch off satellites of 1.89 × the neck (Rayleigh–Plateau), the thread drips
+//!   into the drop, the gear pulses at 2 Hz, and only the drip pinching off the thread's tip
+//!   strobes (10 Hz, under 42 px).
 //!
 //! Zone table (local 4K px round the cockpit anchor; the Penpot page `07 · KineticLiquidMetal`,
 //! boards `Blob · Cockpit · 01..04`):
 //!
 //! | Zone | Element | Centre | Size | Rank |
 //! |---|---|---|---|---|
-//! | Beads | 11 sessile beads (shift strip), outside-in | x −300..300, y −296, 12 px sag | Ø 12 dark, 16–28 lit | 1 |
-//! | Boss | clear glass boss, gear on it | (0, −24) | R 84, collar to R 100 | 1 |
+//! | Well | a black well the metal rolls down into, the gear in it; its lip lit at the shift | (0, −24) | opaque to R 84, clear by R 114; lip R 100 | 1 |
 //! | Gear | Exo 2 800 | (0, −24) | cap 120 ("10" at 0.72 of it) | 1 |
 //! | Speed | Exo 2 300, tabular, right-aligned | right edge x 620, y −70 | cap 104 | 2 |
 //! | Track | machined 240° track (Blender), thread of liquid metal | round (0, −24), 150° → 390° | r 232, track 28, thread 15 | 3 |
@@ -38,10 +41,10 @@
 //! | Slip | body slip, `caution` above 8°; a bead of the metal in a channel (0–30°) | right edge x 620, y 110; channel x 400..620, y 170 | cap 44 | 4 |
 //! | Logo | the car's logo or the custom name | (−560, 150) | 200 × 50 | 5 |
 //!
-//! Draw order: the track and collar plate (dimmed under the static-luminance cap), the etched
-//! scale, then one glass layer with the liquid (drop, thread, drips, satellites) in liquid
-//! mercury mirroring the studio, the oil film multiplied over it, the boss (a black core, its
-//! lip and rim) with the gear, the beads, and the readouts.
+//! Draw order: the track plate (dimmed under the static-luminance cap), the etched scale, then
+//! one glass layer with the liquid (drop, thread, drips, satellites) in liquid mercury
+//! mirroring the studio, the oil film multiplied over it at its physical strength, the rev
+//! stages on the thread, the well (its lip lit at the shift) with the gear, and the readouts.
 //!
 //! Telemetry: rpm (current, idle, limiter), the tokens' shift point, cylinders, gear, speed,
 //! throttle, brake, lateral G, vertical acceleration (packet `acceleration_y`, verified),
@@ -105,76 +108,15 @@ const GEAR_CAP: f32 = 120.0;
 /// A two-character gear ("10") is drawn at this share of [`GEAR_CAP`], so it stays on the
 /// boss's black core (a test measures it in Exo 2 800).
 const TWO_CHAR_GEAR: f32 = 0.72;
-/// Shift beads (catalog brief: eleven), their row and sizes.
-const BEADS: usize = 11;
-/// See [`BEADS`].
-const BEAD_Y: f32 = -296.0;
-/// See [`BEADS`].
-const BEAD_PITCH: f32 = 60.0;
-/// See [`BEADS`].
-const BEAD_SAG: f32 = 12.0;
-/// See [`BEADS`].
-const BEAD_DARK_R: f32 = 6.0;
-/// See [`BEADS`]: a lit bead's radius is this plus [`BEAD_GROW`] per step out from the middle.
-const BEAD_LIT_R: f32 = 8.0;
-/// See [`BEAD_LIT_R`].
-const BEAD_GROW: f32 = 1.2;
-/// The coalesced bar's core and its glow (full widths). The glow plus [`BEAD_SAG`] stays inside
-/// the 42 px strobe strip, since everything the bar lights strobes with it.
-const BAR_CORE: f32 = 20.0;
-/// See [`BAR_CORE`].
-const BAR_GLOW: f32 = 28.0;
-/// Speed: right edge, cap-middle line and cap height. Under the gear's 120 (the gear leads;
-/// v8's 132 led the gear in the squint), and 100 px in from the envelope's edge (board
-/// `Blob · v9 · flank instruments`).
-const SPEED_RIGHT: f32 = 620.0;
-/// See [`SPEED_RIGHT`].
-const SPEED_Y: f32 = -70.0;
-/// See [`SPEED_RIGHT`].
-const SPEED_CAP: f32 = 104.0;
-/// The speed unit's baseline.
-const UNIT_Y: f32 = 34.0;
-/// Slip: cap-middle line and cap.
-const SLIP_Y: f32 = 110.0;
-/// See [`SLIP_Y`].
-const SLIP_CAP: f32 = 44.0;
-/// The slip channel: a bead of the metal rolls along it, 0° at its left end and
-/// [`SLIP_FULL`] at its right.
-const SLIP_CHANNEL: Rect = Rect {
-    min: vec2(400.0, 163.0),
-    max: vec2(620.0, 177.0),
-};
-/// See [`SLIP_CHANNEL`].
-const SLIP_FULL: f32 = 30.0;
-/// The G pool: a dish in which a drop of the same metal is thrown by the felt G.
-const POOL_C: Vec2 = vec2(-480.0, -20.0);
-/// See [`POOL_C`]: the dish's radius, the drop's, and its travel per g.
-const POOL_R: f32 = 86.0;
-/// See [`POOL_C`].
-const POOL_DROP_R: f32 = 30.0;
-/// See [`POOL_C`].
-const POOL_PX_PER_G: f32 = 48.0;
-/// The G figures: left edge, lines and cap (beside the pool).
-const LEFT_X: f32 = -384.0;
-/// See [`LEFT_X`].
-const LAT_Y: f32 = -20.0;
-/// See [`LEFT_X`].
-const LONG_Y: f32 = 60.0;
-/// See [`LEFT_X`].
-const READOUT_CAP: f32 = 28.0;
-/// The brake column.
-const BRAKE_X: f32 = -600.0;
-/// See [`BRAKE_X`].
-const BRAKE_TOP: f32 = -120.0;
-/// See [`BRAKE_X`].
-const BRAKE_BOTTOM: f32 = 100.0;
-/// See [`BRAKE_X`].
-const BRAKE_W: f32 = 16.0;
-/// The logo zone.
-const LOGO_ZONE: Rect = Rect {
-    min: vec2(-560.0, 140.0),
-    max: vec2(-360.0, 190.0),
-};
+/// The well's black is opaque out to [`BOSS_R`] and clear by this radius, so the metal rolls
+/// down into it (v14: the collar plate, the lip's dark arc and the boss's rim stroke read as a
+/// chrome bezel round the numeral, orch-psychedelic's v6 finding).
+const WELL_CLEAR: f32 = 114.0;
+/// The well's lip, lit from inside at the shift: its radius and half width (a soft band on the
+/// metal's inner edge, screened, never a drawn ring).
+const LIP_R: f32 = 100.0;
+/// See [`LIP_R`].
+const LIP_HALF: f32 = 13.0;
 
 // ------------------------------------------------------------------------------- behaviour
 
@@ -225,19 +167,14 @@ const SAT_GAP: f32 = 4.0;
 /// The share of the star's hollows that shed a satellite on the limiter.
 const SAT_SHARE: f32 = 0.55;
 /// On the limiter, the share of the star's amplitude given to a neighbouring mode
-/// ([`FINGER_BEAT`] more points), so the fingers grow unevenly: long ones in three bunches,
-/// stubs between (finger competition, as in Saffman–Taylor fingering: a longer finger shields
-/// its neighbours). The total amplitude is unchanged, so the reach bounds hold. v6 dented every
-/// crest with the doubled harmonic instead, which squared the tips into gear teeth (panel TV6:
-/// "a chrome cog").
+/// ([`FINGER_BEAT`] more points), so the lobes grow unevenly: one long lobe where the two
+/// modes meet in phase, a stub opposite (finger competition, as in Saffman–Taylor fingering: a
+/// longer finger shields its neighbours). The total amplitude is unchanged, so the reach bounds
+/// hold. v6 dented every crest with the doubled harmonic, which squared the tips into gear
+/// teeth (panel TV6: "a chrome cog"); v13's three-up beat still read as a toothed ring.
 const FINGER_SHARE: f32 = 0.4;
-/// See [`FINGER_SHARE`]: the neighbouring mode has this many more points (three bunches).
-const FINGER_BEAT: f32 = 3.0;
-/// The film's display gain on chroma (a labelled departure from the physics, `RESEARCH.md`):
-/// a drained oil film on mercury moves a channel's reflectance by at most about a fifth, which
-/// on the lit mirror reads as a faint cast; the tint's spread about its own luminance is
-/// multiplied by this, so Newton's sequence (gold, magenta, blue, cyan) reads at a glance.
-const FILM_CHROMA_GAIN: f32 = 3.5;
+/// See [`FINGER_SHARE`]: the neighbouring mode has one more lobe.
+const FINGER_BEAT: f32 = 1.0;
 /// How far the film's crown (where it is renewed and thinnest) moves uphill, against the felt
 /// gravity's throw, as a share of the drop's radius at a full push.
 const FILM_CROWN_SHIFT: f32 = 0.25;
@@ -270,10 +207,6 @@ const ENV_WHITE: f32 = 16.0;
 const STATIC_LUMA: f32 = 0.19;
 /// Light of the track plate (a tint on the baked sprite; the sprite itself is lit under 0.20).
 const TRACK_LEVEL: f32 = 0.85;
-/// Light of the collar where it is drawn again round the boss: its polished chamfer faces the
-/// key, so at [`TRACK_LEVEL`] it read p95 0.212 in the static audit (v13), and its polished
-/// inner wall p95 0.247 at 0.7 (v13b), over the cap.
-const COLLAR_LEVEL: f32 = 0.55;
 /// Readout digit level.
 const DATA_LEVEL: f32 = 0.86;
 /// Readout holds: slip in degrees, G in hundredths.
@@ -287,6 +220,20 @@ const G_HOLD: f32 = 5.0;
 const SHIFT_TINT: f32 = 0.55;
 /// See [`SHIFT_TINT`].
 const SHIFT_LIFT: f32 = 0.35;
+/// The thread's lead stretch in a build-up stage (from stage 1 × the shift rpm): a lighter tint
+/// than the shift's, so the shift is the brightest the thread gets (RL11).
+const STAGE_TINT: f32 = 0.72;
+/// See [`STAGE_TINT`].
+const STAGE_LIFT: f32 = 0.18;
+/// While the shift state holds, at least this share of the sweep behind the tip is lit, so the
+/// state shows on its first frame even while the thread's spring is a hair short of the shift
+/// point (RL9).
+const TIP_LIT: f32 = 0.02;
+/// The lip's light at the shift (screened over the metal and the well's edge).
+const LIP_LEVEL: f32 = 0.85;
+/// The lit drip on the limiter: its glow past the drip's own radius (the box it lights, glow
+/// included, stays under 42 px: 2 × (1.89 × 7.5 + 6) = 40.4).
+const DRIP_GLOW: f32 = 6.0;
 /// The thread's meniscus crescent: its width and its level (screened over the metal).
 const MENISCUS_W: f32 = 3.0;
 /// See [`MENISCUS_W`].
@@ -332,60 +279,88 @@ struct DropShape {
     room: f32,
 }
 
-/// The beads' lights: `common::ShiftLights` on the strip's own clock, which starts at the shift
-/// point (the pilot's `Strip`).
+/// The rev states the mercury shows (rev-limiter spec S2, opt-in split): `common::ShiftLights`
+/// with one light is the state machine. The shift state is steady from the shift rpm and
+/// released `hysteresis_rpm` under it; only `Signals::on_limiter` strobes, on a clock that
+/// starts on the limiter's first frame, so the strobe's first frame is lit (RL9).
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Strip {
+struct Revs {
     lights: ShiftLights,
-    clock: StrobeClock,
-    over: bool,
+    since: Option<f32>,
+    limiter: bool,
+    no_cue: bool,
     calm: bool,
 }
 
-impl Strip {
+impl Revs {
     fn new() -> Self {
         Self {
-            lights: ShiftLights::new(BEADS as u32),
-            clock: StrobeClock::default(),
-            over: false,
+            lights: ShiftLights::new(1),
+            since: None,
+            limiter: false,
+            no_cue: false,
             calm: false,
         }
     }
 
-    fn update(&mut self, sig: &Signals, palette: &Palette, dt: f32, reduced_flash: bool) {
-        let over = sig.shift_fraction >= 1.0;
-        self.clock.update(over, dt);
-        self.over = over;
+    fn update(&mut self, sig: &Signals, palette: &Palette, hysteresis_rpm: f32, dt: f32, reduced_flash: bool) {
+        let dt = finite(dt).max(0.0);
+        self.since = match (sig.on_limiter, self.since) {
+            (false, _) => None,
+            (true, None) => Some(0.0),
+            (true, Some(t)) => Some((t + dt).rem_euclid(1.0)),
+        };
+        self.limiter = sig.on_limiter;
+        self.no_cue = sig.no_shift_cue;
         self.calm = reduced_flash;
-        self.lights.update(sig, palette, self.clock(), dt, reduced_flash);
+        self.lights.update_split(
+            sig,
+            sig.on_limiter,
+            hysteresis_rpm,
+            palette,
+            self.clock(),
+            dt,
+            reduced_flash,
+        );
     }
 
     fn clock(&self) -> f32 {
-        if self.over {
-            self.clock.t() + StrobeClock::LEAD
-        } else {
-            0.0
-        }
+        self.since.map_or(0.0, |t| t + StrobeClock::LEAD)
     }
 
-    fn over_shift(&self) -> bool {
-        self.lights.over_shift()
+    /// The steady shift state (never in the top gear or on a car with no shift cue, RL17).
+    fn shift_lit(&self) -> bool {
+        self.lights.over_shift() && !self.no_cue
+    }
+
+    /// The build-up stage's colour below the shift point, from stage 1 × the shift rpm.
+    fn stage(&self, sig: &Signals, pal: &Palette) -> Option<Color> {
+        let shift = finite(sig.shift_rpm);
+        if self.no_cue || self.lights.over_shift() || shift < 1.0 {
+            return None;
+        }
+        let f = finite(sig.rpm) / shift;
+        (f >= pal.stages[0]).then(|| pal.rev_stage(f))
+    }
+
+    /// The lit drip's level on the limiter: the 10 Hz strobe (lit or dark), or the 2 Hz breath in
+    /// reduced-flash mode. `None` off the limiter.
+    fn drip_level(&self, pal: &Palette) -> Option<f32> {
+        if !self.limiter {
+            None
+        } else if self.calm {
+            Some(Strobe::breath(self.clock()))
+        } else {
+            Some(if self.lights.color_of(0, pal).is_some() {
+                1.0
+            } else {
+                0.0
+            })
+        }
     }
 
     fn animating(&self) -> bool {
-        self.lights.animating()
-    }
-
-    /// The light of the coalesced bar past the shift point: the strobe on the strip's own
-    /// clock, or a slow breath in reduced-flash mode.
-    fn bar_level(&self, pal: &Palette) -> f32 {
-        if self.calm {
-            Strobe::breath(self.clock()).max(0.35)
-        } else if self.lights.color_of(BEADS / 2, pal).is_some() {
-            1.0
-        } else {
-            0.25
-        }
+        self.lights.animating() || self.limiter
     }
 }
 
@@ -408,13 +383,11 @@ fn static_ink(ink: Color) -> Color {
     }
 }
 
-/// A film tint (reflectance relative to the bare metal, per channel) with its chroma
-/// multiplied by [`FILM_CHROMA_GAIN`] about its luminance, each channel then held to 0..1 (the
-/// film multiplies the mirror, so it never brightens it).
-fn film_gain(k: [f32; 3]) -> [f32; 3] {
-    let k = k.map(finite);
-    let luma = 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
-    k.map(|c| (luma + FILM_CHROMA_GAIN * (c - luma)).clamp(0.0, 1.0))
+/// A film tint (reflectance relative to the bare metal, per channel) at its physical strength,
+/// each channel held to 0..1 (the film multiplies the mirror, so it never brightens it). v14
+/// dropped the display gain of 3.5 on its chroma (orch-psychedelic's v6 finding).
+fn film_clamp(k: [f32; 3]) -> [f32; 3] {
+    k.map(|c| finite(c).clamp(0.0, 1.0))
 }
 
 fn finite(v: f32) -> f32 {
@@ -510,7 +483,7 @@ pub struct KineticLiquidMetal {
     gear: HeroGear,
     speed: Hysteresis,
     speed_shown: i64,
-    strip: Strip,
+    revs: Revs,
     cue: LimiterCue,
     /// The star: its mode with hysteresis, the mode it is morphing from and how far.
     ladder: ModeLadder,
@@ -596,7 +569,7 @@ impl KineticLiquidMetal {
             gear: HeroGear::new(t),
             speed: Hysteresis::new(0.0, 0.6),
             speed_shown: 0,
-            strip: Strip::new(),
+            revs: Revs::new(),
             cue: LimiterCue::new(),
             ladder: ModeLadder::new(MODE_BAND),
             from_n: 0,
@@ -662,7 +635,7 @@ impl KineticLiquidMetal {
         let i = ((finite(nm) / FILM_NM).clamp(0.0, 1.0) * (FILM_COLS - 1) as f32).round() as usize;
         let r = self.film.get(i).or(self.film.last()).copied().unwrap_or([1.0; 3]);
         let k: [f32; 3] = core::array::from_fn(|c| r[c] / self.bare[c].max(1e-3));
-        let [r, g, b] = film_gain(k);
+        let [r, g, b] = film_clamp(k);
         Color::linear(r, g, b, 1.0)
     }
 
@@ -833,11 +806,7 @@ impl KineticLiquidMetal {
         let a1 = Self::track_angle(frac);
         if (a1 - a0) * TRACK_R >= 1.0 {
             push(Piece::arc(CENTER, TRACK_R, THREAD_W, a0, a1 - a0).dome(THREAD_R, 0.0));
-            if self.strip.over_shift() {
-                let neck = self.drips.neck();
-                let inward = -Vec2::from_angle(a1);
-                let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
-                let at = Vec2::polar(CENTER, TRACK_R, a1) + inward * (rd * (0.4 + 1.2 * neck));
+            if let Some((at, rd)) = self.tip_drip() {
                 push(Piece::circle(at, rd).dome(rd, 0.0));
             }
         }
@@ -847,6 +816,22 @@ impl KineticLiquidMetal {
             push(Piece::circle(Vec2::polar(CENTER, r, a1), rd).dome(rd, 0.0));
         }
         n
+    }
+
+    /// On the limiter, the drip pinching off the thread's tip: its centre and radius.
+    fn tip_drip(&self) -> Option<(Vec2, f32)> {
+        if !self.revs.limiter {
+            return None;
+        }
+        let frac = self.rev.value().clamp(0.0, 1.0);
+        let a1 = Self::track_angle(frac);
+        if (a1 - Self::track_angle(0.0)) * TRACK_R < 1.0 {
+            return None;
+        }
+        let neck = self.drips.neck();
+        let rd = physics::drop_radius(THREAD_R) * (0.4 + 0.6 * neck);
+        let at = Vec2::polar(CENTER, TRACK_R, a1) - Vec2::from_angle(a1) * (rd * (0.4 + 1.2 * neck));
+        Some((at, rd))
     }
 
     /// The figure's bounds (the drop at its largest), for `figure_zone`.
@@ -895,9 +880,15 @@ impl Cluster for KineticLiquidMetal {
         self.rev
             .update_tracking(self.rev_target, rate / sig.max_rpm.max(1.0), dt);
 
-        self.strip.update(&sig, &self.palette, dt, input.reduced_flash);
-        let over = self.strip.over_shift();
-        self.cue.update(over, 0.08, dt);
+        self.revs.update(
+            &sig,
+            &self.palette,
+            input.tokens.rev_stages.hysteresis_rpm,
+            dt,
+            input.reduced_flash,
+        );
+        let limiter = sig.on_limiter;
+        self.cue.update_on_limiter(&sig, 0.08, dt);
 
         // The car's acceleration in g: lateral (smoothed, as every dash reads it) and vertical
         // (raw packet, verified field; gravity is not in it).
@@ -924,7 +915,7 @@ impl Cluster for KineticLiquidMetal {
             (self.from_n, self.morph) = Self::retarget(self.from_n, self.morph, before);
         }
         self.morph = (self.morph + dt / MORPH_S).min(1.0);
-        self.gear.update(sig.gear, self.cue.held(), dt);
+        self.gear.update_on_limiter(sig.gear, limiter, dt);
         if upshift_kicks(&self.gear, self.calm) {
             self.ring = (self.ring + RING_KICK).min(RING_MAX);
         }
@@ -956,13 +947,13 @@ impl Cluster for KineticLiquidMetal {
         }
 
         // The limiter: satellites pinch off after a moment and coalesce back after the shift.
-        self.limiter_s = if over { self.limiter_s + dt } else { 0.0 };
-        self.sat = if over && self.limiter_s >= SAT_AFTER_S {
+        self.limiter_s = if limiter { self.limiter_s + dt } else { 0.0 };
+        self.sat = if limiter && self.limiter_s >= SAT_AFTER_S {
             (self.sat + dt / SAT_AFTER_S).min(1.0)
         } else {
             (self.sat - dt / SAT_BACK_S).max(0.0)
         };
-        self.drips.step(over, dt);
+        self.drips.step(limiter, dt);
 
         self.speed_shown = self.speed.update(finite(sig.speed).max(0.0));
         self.slip_shown = self.slip.update(finite(sig.slip_deg).abs());
@@ -981,13 +972,12 @@ impl Cluster for KineticLiquidMetal {
         self.draw_scale(p, &pal);
         self.draw_flank_static(p, &pal);
         self.draw_liquid(p, &pal);
-        self.draw_boss(p, &pal);
-        self.draw_beads(p, &pal);
+        self.draw_well(p, &pal);
         self.draw_readouts(p, &pal);
     }
 
     fn animating(&self) -> bool {
-        self.strip.animating()
+        self.revs.animating()
             || self.gear.animating()
             || self.cue.animating()
             || self.drips.busy()
@@ -1165,19 +1155,32 @@ impl KineticLiquidMetal {
         // piece's (the numerals start outside TIP_MAX + 2).
         p.set_blend(BlendMode::Multiply);
         p.fill(&Shape::circle(CENTER, TIP_MAX + 2.0), film);
-        // Past the shift point the thread's last stretch takes the shift colour, steadily: its
-        // reflections are tinted (multiply by a light tint) and its dark reflections lifted
-        // into the colour (screen), so it stays metal rather than a flat band (v3 multiplied the
-        // full colour, which read as a dull brown patch).
+        // The rev stages live on the thread itself: in a build-up stage its lead stretch (from
+        // stage 1 × the shift rpm) takes the stage colour, and in the shift state the stretch
+        // from the shift point takes the shift lamp, steadily. Its reflections are tinted
+        // (multiply by a light tint) and its dark reflections lifted into the colour (screen),
+        // so it stays metal rather than a flat band (v3 multiplied the full colour, which read
+        // as a dull brown patch).
         let shift_f = Self::rev_fraction(&self.sig, self.sig.shift_rpm);
         let frac = self.rev.value().clamp(0.0, 1.0);
-        if frac > shift_f {
-            let from = Self::track_angle(shift_f);
+        let lamp = pal.shift_lamp();
+        let stretch = if self.revs.shift_lit() {
+            Some((shift_f.min(frac - TIP_LIT), lamp, SHIFT_TINT, SHIFT_LIFT))
+        } else {
+            self.revs
+                .stage(&self.sig, pal)
+                .map(|c| (shift_f * pal.stages[0], c, STAGE_TINT, STAGE_LIFT))
+        };
+        if let Some((from_f, colour, tint, lift)) = stretch {
+            let from = Self::track_angle(from_f.max(0.0));
             let to = Self::track_angle(frac);
-            let stretch = Shape::arc(CENTER, TRACK_R, THREAD_W, from, to - from, Cap::Round);
-            p.fill(&stretch, pal.shift.lerp(pal.roles.ink, SHIFT_TINT).with_alpha(1.0));
-            p.set_blend(BlendMode::Screen);
-            p.fill(&stretch, pal.shift.intensity(SHIFT_LIFT).with_alpha(1.0));
+            if (to - from) * TRACK_R >= 1.0 {
+                let band = Shape::arc(CENTER, TRACK_R, THREAD_W, from, to - from, Cap::Round);
+                p.fill(&band, colour.lerp(pal.roles.ink, tint).with_alpha(1.0));
+                p.set_blend(BlendMode::Screen);
+                p.fill(&band, colour.intensity(lift).with_alpha(1.0));
+                p.set_blend(BlendMode::Multiply);
+            }
         }
         // The thread's meniscus: the rounded tip catches the studio as a bright crescent, so
         // the reading point stands out from the filled thread and the empty track (TASK 9).
@@ -1197,140 +1200,57 @@ impl KineticLiquidMetal {
                 pal.roles.rim_specular.intensity(MENISCUS_LEVEL).with_alpha(1.0),
             );
         }
+        // The limiter's one strobe: the drip pinching off the tip lights in the shift lamp
+        // (10 Hz, lit on its first frame; a 2 Hz breath in reduced-flash mode), its glow kept
+        // inside a 40 px box (RL13).
+        if let (Some(level), Some((at, rd))) = (self.revs.drip_level(pal), self.tip_drip()) {
+            if level > 0.0 {
+                p.set_blend(BlendMode::Screen);
+                let r = rd + DRIP_GLOW;
+                let c = lamp.intensity(level).with_alpha(1.0);
+                p.fill(
+                    &Shape::circle(at, r),
+                    Gradient::radial(at, r)
+                        .stop(0.0, c.lerp(pal.roles.rim_specular, 0.5))
+                        .stop(0.45, c)
+                        .stop(rd / r, c.intensity(0.6))
+                        .stop(1.0, c.with_alpha(0.0).intensity(0.0)),
+                );
+            }
+        }
         p.set_blend(BlendMode::Normal);
     }
 
-    /// Rank 1: the glass boss: a black core where the metal stands back from the glass, the
-    /// lip's softbox line, the rim's highlight, and the gear on the boss.
-    fn draw_boss(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let to_light = self.light.angle();
-        // The metal stands back from the collar: black out to the collar's edge, then the
-        // collar plate itself over it, so the turned collar shows round the boss (v12 painted
-        // the black core over the collar, out to `COLLAR_R`).
+    /// Rank 1: the well the metal rolls down into (black, opaque to [`BOSS_R`] and clear by
+    /// [`WELL_CLEAR`], so no collar or rim reads as a bezel), its lip lit from inside in the
+    /// shift state (RL20: a steady cue at the gear), and the gear in it, which pulses at 2 Hz on
+    /// the limiter.
+    fn draw_well(&self, p: &mut Painter<'_>, pal: &Palette) {
+        let black = pal.roles.oled_black.with_alpha(1.0);
         p.fill(
-            &Shape::circle(CENTER, COLLAR_R + 2.0),
-            pal.roles.oled_black.with_alpha(1.0),
+            &Shape::circle(CENTER, WELL_CLEAR),
+            Gradient::radial(CENTER, WELL_CLEAR)
+                .stop(0.0, black)
+                .stop(BOSS_R / WELL_CLEAR, black)
+                .stop(1.0, black.with_alpha(0.0)),
         );
-        if let Some(img) = self.track {
-            let rect = Rect::from_center_size(CENTER, Vec2::splat(TRACK_SPRITE));
+        if self.revs.shift_lit() {
+            let lamp = pal.shift_lamp().intensity(LIP_LEVEL).with_alpha(1.0);
+            let out = LIP_R + LIP_HALF;
+            let off = lamp.with_alpha(0.0).intensity(0.0);
+            p.set_blend(BlendMode::Screen);
             p.fill(
-                &Shape::circle(CENTER, COLLAR_R + 2.0),
-                ImagePaint::new(img, rect).tint(pal.roles.rim_specular.intensity(COLLAR_LEVEL)),
+                &Shape::circle(CENTER, out),
+                Gradient::radial(CENTER, out)
+                    .stop(0.0, off)
+                    .stop((LIP_R - LIP_HALF) / out, off)
+                    .stop(LIP_R / out, lamp)
+                    .stop(1.0, off),
             );
+            p.set_blend(BlendMode::Normal);
         }
-        let plate = self.track.is_some();
-        if !plate {
-            p.stroke(
-                &Shape::circle(CENTER, 0.5 * (BOSS_R + COLLAR_R)),
-                static_ink(pal.roles.hairline.intensity(0.6)),
-                Stroke::rim_px(COLLAR_R - BOSS_R),
-            );
-        }
-        // The metal's lip against the boss: a thin dark ring, then the softbox line facing the
-        // light (RESEARCH.md, "what the lip looks like").
-        // Both hold still while the light does (a steady lateral G), so they are static parts
-        // and stay under the burn-in cap.
-        p.fill(
-            &Shape::arc(CENTER, COLLAR_R + 5.0, 3.0, to_light - 1.05, 2.1, Cap::Round),
-            static_ink(pal.roles.ink.intensity(0.72)),
-        );
-        p.fill(
-            &Shape::arc(CENTER, BOSS_R - 1.5, 2.0, to_light - 0.6, 1.2, Cap::Round),
-            static_ink(pal.roles.rim_specular.intensity(0.9)),
-        );
-        p.stroke(
-            &Shape::circle(CENTER, BOSS_R),
-            static_ink(pal.roles.rim_specular.intensity(0.7)),
-            Stroke::rim_px(1.5),
-        );
         self.gear
             .draw(p, CENTER, self.faces.gear, gear_cap(self.gear.gear()), pal);
-    }
-
-    /// Rank 1: the eleven beads. Dark metal at rest; lit, each is a lit sessile bead that grows
-    /// outward from the middle; past the shift point they coalesce into one bar that strobes.
-    fn draw_beads(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let centre = |i: usize| {
-            let u = (i as f32 - 5.0) / 5.0;
-            vec2(u * 5.0 * BEAD_PITCH, BEAD_Y + BEAD_SAG * u * u)
-        };
-        if self.strip.over_shift() {
-            let level = self.strip.bar_level(pal);
-            let colour = pal.shift.intensity(level);
-            let mut pts = [Vec2::ZERO; BEADS];
-            for (i, pt) in pts.iter_mut().enumerate() {
-                *pt = centre(i);
-            }
-            p.fill(
-                &Shape::Polyline {
-                    points: &pts,
-                    width: BAR_GLOW,
-                    closed: false,
-                },
-                colour.intensity(0.18),
-            );
-            p.fill(
-                &Shape::Polyline {
-                    points: &pts,
-                    width: BAR_CORE,
-                    closed: false,
-                },
-                colour,
-            );
-            // The highlight follows the bar's own sag (v3 drew it with three points, so it
-            // kinked at the middle while the bar curved).
-            let line = [
-                pts[0] + vec2(6.0, -4.0),
-                pts[2] + vec2(0.0, -4.0),
-                pts[5] + vec2(0.0, -4.0),
-                pts[8] + vec2(0.0, -4.0),
-                pts[10] + vec2(-6.0, -4.0),
-            ];
-            p.fill(
-                &Shape::Polyline {
-                    points: &line,
-                    width: 3.0,
-                    closed: false,
-                },
-                colour.lerp(pal.roles.rim_specular, 0.7).intensity(level.max(0.4)),
-            );
-            return;
-        }
-        let to_light = Vec2::from_angle(self.light.angle());
-        for i in 0..BEADS {
-            let c = centre(i);
-            match self.strip.lights.color_of(i, pal) {
-                Some(colour) => {
-                    let order = (i as f32 - 5.0).abs();
-                    let r = BEAD_LIT_R + BEAD_GROW * order;
-                    let halo = r * 2.2;
-                    p.fill(
-                        &Shape::circle(c, halo),
-                        Gradient::radial(c, halo)
-                            .stop(0.0, colour.intensity(0.5))
-                            .stop(0.5, colour.intensity(0.12))
-                            .stop(1.0, colour.with_alpha(0.0).intensity(0.0)),
-                    );
-                    p.fill(
-                        &Shape::circle(c, r),
-                        Gradient::radial(c + to_light * (r * 0.35), r * 1.35)
-                            .stop(0.0, colour.lerp(pal.roles.rim_specular, 0.6))
-                            .stop(0.35, colour)
-                            .stop(0.8, colour.intensity(0.35))
-                            .stop(1.0, colour.intensity(0.6)),
-                    );
-                }
-                None => {
-                    p.fill(
-                        &Shape::circle(c, BEAD_DARK_R),
-                        Gradient::radial(c + to_light * (BEAD_DARK_R * 0.4), BEAD_DARK_R * 1.4)
-                            .stop(0.0, static_ink(pal.roles.rim_specular.intensity(0.5)))
-                            .stop(0.6, pal.roles.oled_black.with_alpha(1.0))
-                            .stop(1.0, static_ink(pal.roles.hairline.intensity(0.6))),
-                    );
-                }
-            }
-        }
     }
 
     /// Ranks 2 and 4: the speed and its unit, slip, the G figures, the brake column and the logo.
@@ -1511,15 +1431,13 @@ mod tests {
     fn the_zone_table_stays_inside_the_cockpit_envelope() {
         let track = TRACK_R + 14.0 + 6.0;
         assert!(inside(Rect::from_center_size(CENTER, Vec2::splat(2.0 * track))));
-        for i in 0..BEADS {
-            let u = (i as f32 - 5.0) / 5.0;
-            let c = vec2(u * 5.0 * BEAD_PITCH, BEAD_Y + BEAD_SAG * u * u);
-            let r = BEAD_LIT_R + BEAD_GROW * 5.0;
-            assert!(inside(Rect::from_center_size(c, Vec2::splat(2.0 * r))), "bead {i}");
-        }
-        // The coalesced bar strobes, so everything it lights (its glow and its sag included)
-        // stays inside the 42 px strobe strip (v3 flashed 51 px: the 40 px glow plus the sag).
-        const { assert!(BEAD_SAG + BAR_GLOW <= 42.0) };
+        // The limiter's one strobe, the lit drip at the thread's tip, lights a box under 42 px
+        // on its longest side, glow included (RL13).
+        assert!(2.0 * (physics::drop_radius(THREAD_R) + DRIP_GLOW) <= 42.0);
+        // The well's lip light stays clear of the gear's glyph and inside the drop's body.
+        const { assert!(LIP_R - LIP_HALF > GEAR_CAP * 0.5 + 8.0) };
+        const { assert!(LIP_R + LIP_HALF < VALLEY_R * (1.0 - BODY_GIVE)) };
+        const { assert!(BOSS_R < WELL_CLEAR && WELL_CLEAR < VALLEY_R * (1.0 - BODY_GIVE)) };
         assert!(inside(Rect::from_xywh(
             BRAKE_X - BRAKE_W,
             BRAKE_TOP,
@@ -1559,11 +1477,11 @@ mod tests {
             morph = (morph + dt / MORPH_S).min(1.0);
             leading = if morph >= 0.5 { ladder.n } else { from_n };
             if frame == 20 {
-                assert!(leading >= 6, "frame 20 leads with n {leading}");
+                assert!(leading >= 3, "frame 20 leads with n {leading}");
             }
         }
         assert!(
-            leading + 2 >= ladder.n && leading >= 11,
+            leading + 1 >= ladder.n && leading >= 4,
             "end of pull: leading {leading}, ladder {}",
             ladder.n
         );
@@ -1579,7 +1497,7 @@ mod tests {
         for tilt in [0.0, 0.8, -0.8, 1.2] {
             for flat in [0.0, 0.6] {
                 for (amp, fingers) in [(0.0, 0.0), (0.42, 0.0), (0.42, 1.0)] {
-                    for (from_n, n, morph) in [(3, 3, 1.0), (9, 11, 0.5), (13, 13, 1.0), (24, 24, 1.0), (11, 24, 0.5)] {
+                    for (from_n, n, morph) in [(2, 2, 1.0), (2, 3, 0.5), (3, 4, 0.5), (5, 5, 1.0), (4, 5, 0.5)] {
                         let s = DropShape::of(tilt, flat, amp, fingers, (from_n, n, morph));
                         let pieces = s.pieces();
                         for k in 0..720 {
@@ -1603,8 +1521,6 @@ mod tests {
                 }
             }
         }
-        // The beads clear the track.
-        const { assert!(-(BEAD_Y + BEAD_LIT_R + BEAD_GROW * 5.0) > -CENTER.y + TRACK_R + 14.0) };
         // Speed and slip clear the track on the right.
         const { assert!(SPEED_RIGHT - 3.0 * SPEED_CAP * 0.62 > CENTER.x + TRACK_R + 20.0) };
     }
@@ -1638,42 +1554,110 @@ mod tests {
     }
 
     #[test]
-    fn a_drained_film_reads_as_newtons_colours() {
-        // The drained film (the review states' film) across the drop, through the display gain:
-        // some band moves a channel by at least 0.45 against another (gold, magenta, blue), the
-        // bare metal stays untinted, and no channel brightens the mirror.
+    fn a_drained_film_tints_at_its_physical_strength() {
+        // The drained film (the review states' film) across the drop, with no display gain
+        // (v14): a faint cast that still separates the channels, the bare metal untinted, and no
+        // channel brightening the mirror.
         let bare = physics::film_rgb(0.0, 1.0);
         let mut widest = 0.0_f32;
         for i in 0..8 {
             let nm = physics::film_thickness(i as f32 / 7.0, physics::FILM_T_MAX, 1.0);
             let r = physics::film_rgb(nm, 1.0);
-            let t = film_gain(core::array::from_fn(|c| r[c] / bare[c]));
+            let t = film_clamp(core::array::from_fn(|c| r[c] / bare[c]));
             assert!(t.iter().all(|c| (0.0..=1.0).contains(c)), "{t:?}");
             let spread = t.iter().copied().fold(f32::MIN, f32::max) - t.iter().copied().fold(f32::MAX, f32::min);
             widest = widest.max(spread);
         }
-        assert!(widest >= 0.45, "widest spread {widest}");
-        assert_eq!(film_gain([1.0; 3]), [1.0; 3]);
-        assert!(film_gain([f32::NAN, 2.0, -1.0]).iter().all(|c| c.is_finite()));
+        assert!((0.05..0.45).contains(&widest), "widest spread {widest}");
+        assert_eq!(film_clamp([1.0; 3]), [1.0; 3]);
+        assert!(film_clamp([f32::NAN, 2.0, -1.0]).iter().all(|c| c.is_finite()));
     }
 
     #[test]
     fn the_limiter_fingers_compete_rather_than_repeat() {
-        // On the limiter the crests are not all alike (v6's were, and read as a cog): the
-        // longest and shortest fingers differ by at least 12 px.
-        let s = DropShape::of(0.0, 0.0, AMP_IDLE + AMP_THROTTLE + AMP_LIMITER, 1.0, (13, 13, 1.0));
+        // On the limiter the lobes are not all alike (v6's were, and read as a cog): the
+        // longest and shortest differ by at least 12 px.
+        let n = physics::MAX_MODE;
+        let s = DropShape::of(0.0, 0.0, AMP_IDLE + AMP_THROTTLE + AMP_LIMITER, 1.0, (n, n, 1.0));
         let pieces = [s.pieces()[0]];
         let crest = |k: u32| {
-            let t = -0.5 * PI + TAU * k as f32 / 13.0;
+            let t = -0.5 * PI + TAU * k as f32 / n as f32;
             (0..400)
                 .map(|i| i as f32)
                 .find(|r| fh6_kit::shape::blob_distance(&pieces, 0.0, Vec2::polar(s.center, *r, t)) >= 0.0)
                 .unwrap_or(0.0)
         };
-        let lengths: Vec<f32> = (0..13).map(crest).collect();
+        let lengths: Vec<f32> = (0..n).map(crest).collect();
         let longest = lengths.iter().copied().fold(f32::MIN, f32::max);
         let shortest = lengths.iter().copied().fold(f32::MAX, f32::min);
         assert!(longest - shortest >= 12.0, "{lengths:?}");
+    }
+
+    /// Runs the rev states over `frames` (rpm, frame time) for a car that shifts at 8,439 and is
+    /// on the limiter from 0.985 × 8,700 (a stateless stand-in for the shared latch, outside its
+    /// bounce band), and returns each frame's (shift lit, drip level).
+    fn revs_run(frames: impl IntoIterator<Item = (f32, f32)>, no_cue: bool, calm: bool) -> Vec<(bool, Option<f32>)> {
+        let t = Tokens::default();
+        let pal = Palette::family(&t, "fluidGenerative");
+        let mut revs = Revs::new();
+        frames
+            .into_iter()
+            .map(|(rpm, dt)| {
+                let sig = Signals {
+                    rpm,
+                    max_rpm: 8700.0,
+                    limiter_rpm: 8700.0,
+                    on_limiter: rpm >= fh6_kit::LIMITER_IN_PCT * 8700.0,
+                    shift_rpm: 8439.0,
+                    shift_fraction: rpm / 8439.0,
+                    no_shift_cue: no_cue,
+                    ..Signals::default()
+                };
+                revs.update(&sig, &pal, t.rev_stages.hysteresis_rpm, dt, calm);
+                (revs.shift_lit(), revs.drip_level(&pal))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_shift_is_steady_and_only_the_limiter_strobes_lit_first() {
+        let dt = 1.0 / 60.0;
+        // Two seconds between the shift point and the limiter: the shift lit on every frame, no
+        // limiter look (RL5, RL7).
+        let held = revs_run((0..120).map(|_| (8500.0, dt)), false, false);
+        assert!(held.iter().all(|&(lit, drip)| lit && drip.is_none()), "{held:?}");
+        // The limiter: the drip's first frame is lit, and it strobes at 10 Hz (3 frames on, 3 off
+        // at 60 fps).
+        let lim = revs_run(
+            (0..5).map(|_| (8000.0, dt)).chain((0..24).map(|_| (8680.0, dt))),
+            false,
+            false,
+        );
+        assert_eq!(lim[5].1, Some(1.0), "first limiter frame lit");
+        let lit: Vec<bool> = lim[5..].iter().map(|&(_, d)| d == Some(1.0)).collect();
+        let changes = lit.windows(2).filter(|w| w[0] != w[1]).count();
+        assert!((6..=8).contains(&changes), "{lit:?}");
+        // Released under shift − hysteresis, not before (RL10).
+        let t = Tokens::default();
+        let h = t.rev_stages.hysteresis_rpm;
+        let rel = revs_run(
+            [(8500.0, dt), (8439.0 - 0.5 * h, dt), (8439.0 - h - 1.0, dt)],
+            false,
+            false,
+        );
+        assert_eq!(rel.iter().map(|r| r.0).collect::<Vec<_>>(), [true, true, false]);
+    }
+
+    #[test]
+    fn no_shift_cue_keeps_only_the_limiter_and_reduced_flash_breathes() {
+        let dt = 1.0 / 60.0;
+        // RL17: no shift state at the shift point; the limiter still drips.
+        let top = revs_run([(8500.0, dt), (8680.0, dt)], true, false);
+        assert!(!top[0].0 && top[0].1.is_none());
+        assert_eq!(top[1].1, Some(1.0));
+        // RL14: in reduced-flash mode the drip breathes and never goes dark.
+        let calm = revs_run((0..60).map(|_| (8680.0, dt)), false, true);
+        assert!(calm.iter().all(|&(_, d)| d.is_some_and(|v| v >= 0.55)), "{calm:?}");
     }
 
     #[test]

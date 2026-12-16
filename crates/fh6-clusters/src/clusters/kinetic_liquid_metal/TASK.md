@@ -42,12 +42,12 @@ Apply the film to the lit reflection instead of multiplying the whole dark mirro
 ### 4. Make the drop read as liquid, not a machined knob
 Shade the drop from one polar outline r(θ); keep the bevel no wider than the points' inradius so no radial seam runs along a point; let the point count follow the pull (fix `from_n` staying at idle's 3 through frames 10–28, QA V21); keep the far-side points under the lean.
 - Done when: 1:1 crops show no radial creases, and the counted points match the frozen ladder (3, 9, 13, 11 in states 01–04).
-- Done: no
+- Done: no. v14 (2026-12-16, orch-psychedelic's GO) replaces the ladder: a 2.29 mm puddle and a cap of 5, so 01–04 show n 2, 3, 5, 5 on the virtual four (board v14). The 1:1 crease check runs on the v14 render.
 
 ### 5. Build the limiter as the research and board specify
 Fingering with the D ≈ 1.3 outline and satellites beyond the crests (their own pass, not inside the 26 px union); drive every drop input on the limiter from held values so nothing toggles at 30 Hz; keep the drop inside `TIP_MAX` with a test on the drawn outline so it never covers numerals 2 to 8; reduced-flash mode drops the 5 Hz drip pinch.
 - Done when: `flash --frames 30-41` and `motion` show no drop change from the 50 rpm bounce, and `03_redline_strobe` shows fingers and satellites with every numeral clear.
-- Done: no
+- Done: no. v14 moves every limiter input to `Signals::on_limiter` (cue, satellites, drips, gear pulse) and makes the lit tip drip the one strobe (tests `the_shift_is_steady_and_only_the_limiter_strobes_lit_first`, `no_shift_cue_keeps_only_the_limiter_and_reduced_flash_breathes`); `flash` and `motion` run on the v14 render.
 
 ### 6. Gear leads speed
 Gear cap 120 sits under speed cap 132; the family spec says gear 200, speed 104. Raise the gear (and draw it in a bloom layer as `HeroGear` asks) or log the departure with its reason.
@@ -62,7 +62,7 @@ Make the boss `OpticalGlass` or remove its static ring and lip arc; route every 
 ### 8. Re-make the track, collar and grain
 Re-render the track and collar in Blender with a metal material, lit chamfers, a contact line and G-swing keys; stop the black core painting over the collar (core radius `BOSS_R`); replace or regenerate the SDXL grain as a raw-material prompt and vet it at 1:1; ledger rows that name the models; masters and `ASSETS.md` in step, retired thermometer masters in `retired_thermometer\`.
 - Done when: the track reads as metal at full frame without zoom and the 1:1 vetting note is in `RESEARCH.md`.
-- Done: no. **WIP, unverified** (commit bc4dc54f, pushed 2026-12-09 on the Project Lead's word; paused until the Lead frees a slot). (2026-12-08, v13: board `Blob · v13 · track metal and collar` c434993a; track face now hero `anodised` black, finish spun, SDXL grain retired; Blender re-render on the RTX done, `track.png` and the dash's ASSETS.md updated, masters on D:; the collar is drawn again round the boss. v13b static audit: collar p95 0.191 with the gear masked, but its polished inner wall 0.247 at `COLLAR_LEVEL` 0.7. RESUME: `COLLAR_LEVEL` is now 0.55, untested; run v13c (tests, asset-forge tests, clippy, fmt, preview-export), re-run `visual-review static` with frames 10-59, check the track reads as metal at full frame, write the 1:1 vetting note in RESEARCH, then push. The v13c run was stopped for a PC restart.)
+- Done: no. **WIP, unverified** (commit bc4dc54f, pushed 2026-12-09 on the Project Lead's word; paused until the Lead frees a slot). (2026-12-08, v13: board `Blob · v13 · track metal and collar` c434993a; track face now hero `anodised` black, finish spun, SDXL grain retired; Blender re-render on the RTX done, `track.png` and the dash's ASSETS.md updated, masters on D:; the collar is drawn again round the boss. v13b static audit: collar p95 0.191 with the gear masked, but its polished inner wall 0.247 at `COLLAR_LEVEL` 0.7. RESUME: `COLLAR_LEVEL` is now 0.55, untested; run v13c (tests, asset-forge tests, clippy, fmt, preview-export), re-run `visual-review static` with frames 10-59, check the track reads as metal at full frame, write the 1:1 vetting note in RESEARCH, then push. The v13c run was stopped for a PC restart.) **v14 (2026-12-16):** the collar is no longer drawn round the boss and `COLLAR_LEVEL` is gone (orch-psychedelic: the bay read as a chrome bezel); what is left of this item is the track's 1:1 vetting as metal, on the v14 render.
 
 ### 9. Make the tach thread readable
 Give the thread a lit meniscus tip, set the blend to Normal before the shift stretch (it draws as a dull brown patch under Multiply), and make the filled thread distinct from the empty track (tip at least 3:1 in every state).
@@ -77,7 +77,7 @@ Replace the bare LAT G, LONG G, SLIP and speed text and the empty BRK outline wi
 ### 11. Fix the bead strip
 Coalesced bar no taller than 42 px with its glow (it is 51 px); unlit beads visible as the smallest dark beads; bead colours follow the research (silver, no colour change) or the change is logged; `StrobeClock::update(self.lights.over_shift(), dt)` replaces `Strip`.
 - Done when: `flash` passes with the bar's glowing height asserted in a test.
-- Done: yes (2026-12-08, v10: `Strip` runs on `fh6_kit::anim::StrobeClock`; `flash --frames 30-41` passes, tallest flashing area 35 px; `BEAD_SAG + BAR_GLOW <= 42` asserted; the palette's shift colours are logged as a departure in RESEARCH)
+- Done: yes (2026-12-08, v10: `Strip` runs on `fh6_kit::anim::StrobeClock`; `flash --frames 30-41` passes, tallest flashing area 35 px; `BEAD_SAG + BAR_GLOW <= 42` asserted; the palette's shift colours are logged as a departure in RESEARCH). **Superseded by v14 (2026-12-16):** the bead row is removed; the rev limiter is built into the metal (item 17).
 
 ### 12. Bring GPU under budget
 v3: `03_redline_strobe` 0.675 ms, sequence p50 0.503, p99 0.958 ms. Split the blob (satellites, thread arc, bead bar), time each pass, measure the V12 worst case (33 pieces) and the parked state.
@@ -87,7 +87,8 @@ v3: `03_redline_strobe` 0.675 ms, sequence p50 0.503, p99 0.958 ms. Split the bl
 ### 13. Correct RESEARCH.md
 Add a blob benchmark section with a feature table and a measured-value column; mark the thermometer and crown sections retired (line 47 still says the dash takes the crown); fix the film-law citation and tell the coordinator about `optics.md` [S46]; label the inferences; log the departures from the maths row (film stops at 300 nm after 2.25 s; smooth-union capsules in place of the metaball skin; `SLIDE_MAX` 16 px against 0.5 R); add `FaradayMandala` and `CymaticResonanceField` to the sibling check; copy the five research figures and a `SOURCES.md` to `D:\FH6\dashes\kinetic_liquid_metal\research\`.
 - Done when: the research scout's findings 1–5, 9, 13, 14 and 18 are each fixed or logged.
-- Done: yes (2026-12-08: the blob benchmark table has a measured v12 column; the thermometer and crown sections are marked retired; the film law cites Mysels via Aurégan and Deike, as `optics.md` [S46] does; inferences labelled; the departures (film stops at 2.25 s, smooth union, film gain, competing fingers, shift colours, `SLIDE_MAX`) logged; `FaradayMandala` and `CymaticResonanceField` in the sibling check; five figures remade from the v12 renders and `SOURCES.md` in `D:\FH6\dashes\kinetic_liquid_metalesearch\`). Reference stills stay owed: downloading them needs TJX's approval.
+- Done: yes (2026-12-08: the blob benchmark table has a measured v12 column; the thermometer and crown sections are marked retired; the film law cites Mysels via Aurégan and Deike, as `optics.md` [S46] does; inferences labelled; the departures (film stops at 2.25 s, smooth union, film gain, competing fingers, shift colours, `SLIDE_MAX`) logged; `FaradayMandala` and `CymaticResonanceField` in the sibling check; five figures remade from the v12 renders and `SOURCES.md` in `D:\FH6\dashes\kinetic_liquid_metal
+esearch\`). Reference stills stay owed: downloading them needs TJX's approval.
 
 ### 14. Code hygiene from the Rust and QA seats
 Recipe: `const { assert!(…) }` at line 429 and rustfmt from the repo root; mark `num_cylinders` unverified in the handover and the matrix row (fallback the virtual four); `G_HOLD` about 5 hundredths; fill the film table from `physics::film_rgb` in `new()`; test gear "10" in the boss and that an OSD close never replays a gear change; fix the stale doc comments (zone table, `TRACK_LEVEL`, film and Lamb comments).
@@ -98,6 +99,11 @@ Recipe: `const { assert!(…) }` at line 429 and rustfmt from the repo root; mar
 The Exo 2 MSDF notch in "4" and "9"; the `common::liquid` tilt law (vertical g, not longitudinal); kit support to sample a film table by normal.
 - Done when: each is named in `HANDOVER.md` and sent to the coordinator.
 - Done: yes (2026-12-08: HANDOVER "Shared items reported to the coordinator", and sent)
+
+### 17. orch-psychedelic's GO of 2026-12-16 (v6 findings and the rev-limiter law)
+The lobed silhouette read as a cog and came close to ChronoMultiverse; the numeral bay read as a chrome bezel; drop the oil-film gain; build the rev limiter into the mercury form (REV-LIMITER-SPEC). Then the final build, orch-psychedelic's R1–R12, its six-lead panel, and the merge by rule 16. PNG posts P1–P6 with rows in `D:\FH6\dashes\kinetic_liquid_metal\POSTS.md`.
+- Done when: the v14 render passes the glance, flash, static and cvd checks, R0 and R1–R12 pass, and the panel's confirmed findings are fixed.
+- Done: no. Board v14 posted (P1, 13:51 UTC, R0 requested); code v14 on the branch (Rayleigh n 2–5, the well, the film without gain, revs in the metal: split shift and limiter, `shift_lamp`, `update_on_limiter`); render queued on the RTX.
 
 ### 16. Re-render, then finish steps 6 to 10
 After items 3–14 go on the board and through ComfyUI and Blender, render a new version, then: goldens on lavapipe in WSL written and checked twice; `dash_gates`; the live bench with a scaffold baseline; the OSD live view (carousel, brand logo on car change, custom name); the product page; handover shots and the before and after pair; the closing review V1–V26 and the four audit skills; the six-lead panel and checker; `REVIEW PANEL KineticLiquidMetal`; the merge by AGENTS.md rule 16; cloud spend recorded.

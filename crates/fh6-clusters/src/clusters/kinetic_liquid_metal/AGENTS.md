@@ -24,7 +24,7 @@ Design Council hat **3C** (the phase 7 mapping puts Fluid / Generative with sci-
 ## Rules that bind it
 
 - [DESIGN_BAR](../../../../../docs/DESIGN_BAR.md) §1: inspect the five shipped goldens and this dash's references before any board change, and run the reuse gate.
-- DESIGN_BAR §4: the 11 beads stay dark until their thresholds and fill outside-in; only the beads strobe on the limiter; every static part (track, collar, boss rim, lip arcs, numerals, logo) stays at or under 0.20 relative luminance in `visual-review static`.
+- DESIGN_BAR §4 and the rev-limiter law (REV-LIMITER-SPEC, v14): the rev indication is the metal itself, never a row of beads. Build-up tints the thread from stage 1; the shift is steady (the stretch in the shift lamp and the well's lip lit at the gear); only the drip at the thread's tip strobes, and only on `Signals::on_limiter`, in a box under 42 px. Every static part (track, scale, numerals, logo, flank dishes) stays at or under 0.20 relative luminance in `visual-review static`.
 - DESIGN_BAR §5: primary sources for every constant (`DGM10`), pre-flight charts across 4-cyl, V8, V12, EV and rotary and a sibling check (`DGM11`, `DGM15`), goldens on lavapipe in WSL only (`DGM13`).
 - Family spec: the physics lives under the readouts, comes to rest at idle and never crosses the gear glyph; near-white under 15% of lit pixels; pool luminance inside the gear box capped at 45%.
 - Target rule (`concept`): name one real benchmark in `RESEARCH.md` and review against it. Today the branch's benchmark section still names the retired mercury thermometer; the blob's benchmark (star-shaped drops of Dong et al. and Ma and Burton, liquid metal, an oil film on metal) must replace it.
