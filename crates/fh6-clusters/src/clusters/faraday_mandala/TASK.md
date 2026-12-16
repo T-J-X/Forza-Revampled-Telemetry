@@ -2,6 +2,14 @@
 
 Rule: from 2026-12-01 the dash's own thread (`Build FaradayMandala dash`) keeps this file current; each item has a "Done:" line that is yes or no.
 
+## Gate round 11 (v22c to v22e, plate v22b), started 2026-12-16 10:45 UTC on Orchestrator · Abstract's GATE NO on `b4e2c496`
+1. GF1 (RL5): the metal's wavenumber holds while the shift is held, so nothing in the metal flashes under the held shift (`e9fa613b`; held 12–41: 0 px). Done: yes.
+2. GF2: the amber stage mark under `TICK_LUMA` (`e9fa613b`). Plate v22b rolls the chrome lip's highlights off under 0.17 (`2dd67095`), and passed Tools · Asset check Check 7. `static` over the four states now marks no area over the cap. Done: yes.
+3. GF4: the build-up middle 1.8 and the shift middle 0.66 (`2dd67095`); 04 bandTop 3.0:1; every zone in every state is quoted in HANDOVER. Done: yes.
+4. GF3: the dimmed share. The rerun confirmed it, and so did the same-pacing control. Fixed in v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill, all 161 renders are byte-identical and the goldens unchanged, and the shares are −0.060, −0.117 and −0.050 ms. Done: yes.
+5. Board r11 notes for GF1, GF2 and GF4 under the board (Penpot text `d58ddb16…`, with its v22d amendment). Goldens at `2dd67095` (`19221995`), which v22e leaves byte-identical. Workspace gate green on v22e (`wsgate33.log`). Done: yes.
+6. HANDOVER `## Gate round 11 fixes`, the RL18 line corrected, `## Live bench` and `## Assets and masters` updated; READY FOR GATE. Done: yes.
+
 ## Round 11 (board r11, plate v22, code v22), started 2026-12-16 08:20 UTC on Orchestrator · Abstract's ROUND 11 GO
 
 The order: Lead · Design's lamp-row ruling A (`D:\FH6\dashes\faraday_mandala\review\close21\LEAD-DESIGN-RULINGS.md`): the lamps go; the shift colour on the dish's own ring, white-hot at the cut; the limiter is the metal's cut (the flat mirror, as built); any strobe is a rim segment of at most 42 px at the limiter end, white-hot on, dark off, no saturated red. Then a limiter hold of at least 21 frames (the held sequence, frames 45 to 71), the checklist re-walk and READY FOR GATE with every number pointing at its log. TJX's own words so far: "Isn't the Rev counter the animation ?"; no other answer from TJX in this chat.

@@ -1899,7 +1899,7 @@ The renders were made from preview-export built at `e06a7480`. The render log's 
 - RL14 yes: in reduced flash the strobe is the 2 Hz breath and never goes dark (test `under_reduced_flash_the_limiter_breathes_and_never_goes_dark`, now on `strobe_light`).
 - RL15, RL16 yes: renders at 4,500 and 12,000 rpm limiters (`mockups/max-rpm-4500/`, `max-rpm-12000/`, sequence p50 0.265 ms). The red mark runs from `shift_rpm` to the max.
 - RL17 NOT ASSESSED: `Signals` has no top-gear or EV flag (a host request).
-- RL18 yes: the band at rest and in the cruise is at 0.45 of the band light at most. The unlit channel and the stage marks are under the static cap in 01 (amber mark 0.189, `probe`).
+- RL18 yes since gate round 11 (v22d): the band at rest and in the cruise is at 0.45 of the band light at most. On v22b this line quoted a `probe` of the amber mark in state 01 alone (0.189), while `static` over the four states marked it over the cap (area 1, p95 0.205): that was a no. The mark is now under `TICK_LUMA`, and `static` over the four states marks no area over the cap (`rm28.log`; see "Gate round 11 fixes").
 - RL19 yes: the cvd panels of 03 and 04 read. Shift and limiter differ by brightness (white-hot at 0.7 against the shift colour's 0.29 luminance), by the flat metal, and by the end strobe.
 - RL20 yes: the gear's `cue.held()` pulse is unchanged, and the band wraps the gear.
 - RL21 yes: departure 29 in RESEARCH, `spec.md` and the family spec, with TJX's words and Lead · Design's ruling.
@@ -2019,14 +2019,68 @@ Round 10 answered each one in `## Review panel (re-panel on f58ac408 …)`. Roun
 - A blind read of this build (V3–V5 and V13 are not rerun, rule 2). The panel sees the new build.
 - RL17 (no `Signals` flag).
 
+## Gate round 11 fixes (v22c, v22d and v22e, plate v22b; final code `1a07ab67`)
+Orchestrator · Abstract's gate on `b4e2c496` said NO, with four findings, GF1 to GF4 (`D:\FH6\orchestrators\orch-abstract\reviews\faraday_mandala.md`, "Gate round 11"). All four are fixed in the dash; no new ruling was asked for. The fixes were noted under board r11 first: Penpot text `d58ddb16-34f3-8024-8009-1adcc2449058`, page `07 · FaradayMandala`, y 18000. Its v22d amendment is in `D:\FH6\dashes\faraday_mandala\boards\r11_notes_gate11.md`. The amendment was added to the same Penpot text at 11:27 UTC. No board r11 picture changes: the shift picture is a still, and the build now holds still there too.
+
+The renders and measurements are in `rm28.log` (`D:\FH6\dashes\faraday_mandala\review\r11\`, `mockups/FaradayMandala/review/r11e/`). The render log's first line is `head e9fa613b … tree-changes 2`: the working tree held the v22d edits to `mod.rs` and the recipe. Those edits were committed unchanged as `2dd67095`, and the goldens were written at `2dd67095`. v22e (`1a07ab67`, GF3) renders all 161 of those pictures byte-identically (`v22e_vs_v22d_identity.log`), so `rm28.log` stands for the final code.
+
+**GF1 (RL5): the held shift flashed.** v22b's metal kept slewing its wavenumber toward the shift rpm for 20 frames after the shift point. Its contours, in the shift colour, sparkled at 10 to 15 Hz. Fix (`e9fa613b`): while the shift is held the shown wavenumber stops slewing, and it slews on once the rpm falls back under the shift point (test `the_metal_holds_still_while_the_shift_is_held_and_slews_on_after_it`). The audit verdicts on v22d, quoted from `rm28.log`:
+- held 12–41: "general flashes faster than 3 Hz: 0 px"; "red flashes faster than 3 Hz: 0 px"; "covers at most 25% of any 10-degree field: yes (worst field holds 0 px2 of 21526)"; "no taller than the shift strip (42 px at scale 1.0): yes (tallest 0 px …)"; the WCAG count "NOT ASSESSED (30 frames is under one second at 60 fps; 0 px already flash more than three times within these 30 frames)".
+- held 12–23: 0 px general, 0 px red.
+- held 12–71 (one second ending in the 27-frame limiter hold): "general flashes faster than 3 Hz: 617 px within 4K 2077,1965 36x39 (10.0 Hz in 617 px)"; "red flashes faster than 3 Hz: 0 px"; worst field 617 px2; "tallest 27 px"; WCAG count "yes (617 px flash that often; worst field holds 617 px2)"; "flash audit: yes".
+- held 45–71: only the strobe, 617 px at 10.0 Hz, 27 px tall, 0 px red; "flash audit: yes" apart from the WCAG count, which is NOT ASSESSED on 27 frames and is assessed on 12–71 above.
+
+**GF2: static areas over 0.20.**
+- Area 1 was the amber stage mark lifted by the band's glow. It is now drawn under `TICK_LUMA` (0.16), like the ticks (`e9fa613b`).
+- Area 2 was the chrome lip's catch line, which became a static area of its own once the crown left. Plate v22b (`2dd67095`) does two things: it lowers the lip strip to 0.012, which alone moved it only from 0.234 to 0.230 (`rm26.log`); and it rolls the lip ring's highlights off under 0.17 on the runtime plates (knee 0.12, `cap_lip`, recipe test `the_lip_cap_keeps_the_lip_under_the_static_cap_and_leaves_the_rest`). A 0.19 cap left 0.205 in the render (`rm27.log`).
+- Tools · Asset check Check 7: PASS.
+- Static over the four states, verdict as it stands: "static structure stays at or below 0.2 (p95): yes", with no area marked over the cap. The lip is now area 6 (560 px, p95 0.182, max 0.186), the stage mark area 7 (472 px, p95 0.175), and the big area 1 has p95 0.194.
+- Static over the sequence: areas 1 and 2 are marked over the cap (1,026 and 115 px at 0.927). They are the gear glyph's strokes that "4" shares in the four frames compared (the tool's own note: four pictures where readouts share strokes); the glyph is live data. "static structure stays at or below 0.2 (p95): yes".
+- The round-11 HANDOVER's RL18 line quoted 0.189 from a `probe` of state 01 alone, while the static log said 0.205; that line is corrected below.
+
+**GF3: the dimmed share.** 
+Fixed in the dash, v22e (`1a07ab67`).
+- Rerun first, as the finding asked, without a fix. Two back-to-back runs at 19221995 (dash, scaffold, dash, scaffold; `bench29.log`) put the dimmed share at 0.398 ms (1.494 − 1.096) and 0.350 ms (1.452 − 1.102). The finding stood.
+- The fps gap is not the cause. The dash draws only on a new packet once it is settled (mock-udp sends 60 Hz), so its parked run shows 57 fps. The scaffold animates at every vsync and shows 73–76. A control run sent packets at 240 Hz so that both draw at every vsync (`bench30.log`). The dimmed share stayed at 0.365 and 0.377 ms.
+- The cause, from the reports' stage rows:
+  - The dash's own work (`build` + `draw`, 0.069 ms p50) costs no more than the scaffold's (0.073–0.075 ms).
+  - The extra is in "swapchain view, encoder, kit render, `finish`" outside the kit's own timer (0.645 against 0.45–0.50 ms), i.e. wgpu encoding the frame's render passes in `finish`.
+  - The dash records 7.0 passes a frame against the scaffold's 2.7. The mercury is optical glass under an environment map, so its glass layer takes a backdrop copy and a mirror mip chain every frame, parked included.
+- The fix: with the throttle shut the metal settles flat (the tilt snaps to 0) and its key lamp goes out. A flat, unlit mercury disc renders pure black, so `draw_metal` then draws a black fill instead of the glass layer (`metal_dark`; test `a_flat_unlit_metal_is_a_black_fill_and_waves_bring_the_glass_back`). Under load the waves bring the optical metal back. This is a perf fix with no visible change, so it went straight to code (the dash's AGENTS.md, "Pipeline and review loop"):
+  - all 161 renders are byte-identical to v22d: the four states, parked-dimmed, the 60 sequence frames and the 96 held frames (`v22e_vs_v22d_identity.log`);
+  - the four goldens rewrite byte-identically on WSL lavapipe (`goldens33.log`, no golden file changed).
+- The bench of v22e is under "## Live bench". Parked runs fall from 7.0 to 3.3 render passes. The shares are −0.060 ms driving, −0.117 ms parked and −0.050 ms on dimmed frames (`bench33.log`). Two earlier runs of the same build gave dimmed shares of 0.056 and −0.194 ms (`live_bench_*_x32{a,b}.md`).
+- In CPU per second the parked dash was never the heavier: 1.320 × 57.1 ≈ 75 ms/s against the scaffold's 1.160 × 75.9 ≈ 88 ms/s at `74266e44`.
+
+**GF4: glance zones.**
+- Build-up: the band's body is held at 0.98 of the shift colour's own light, with its middle at 1.8 times the body. The shift band's middle is at 0.66 (from 0.6), so the shift stays the brightest at the glance. Test: `the_build_up_band_stands_out_yet_stays_under_the_shift_band`.
+- The `band` zone (16×64 at 4K 2142,1779) sits inside the 16 px band. At the glance's 960×540 it is 5 px wide, so its "dark" is the band's own blurred edge and glow, not what lies round it. It reads 2.0–2.1:1 whenever the band is lit, and this cannot be raised without widening the band.
+- A `bandSide` zone (60×38 at 4K 2135,1760, straddling the band and the black beyond it) measures the band against its surround.
+
+Every zone in every state, from `rm28.log`:
+
+| State | gear | speed | rpm | strobe | bandTop | legend | mph | rpmunit | band | head02 | bandSide |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 01_idle | 13.9:1 yes | 8.2:1 yes | 7.1:1 yes | 2.0:1 no | 1.4:1 no | 3.0:1 yes | 3.0:1 yes | 3.1:1 yes | 1.1:1 no | 1.9:1 no | 2.1:1 no |
+| 02_mid_cruise | 17.9:1 yes | 8.5:1 yes | 7.1:1 yes | 2.3:1 no | 3.2:1 yes | 3.0:1 yes | 3.0:1 yes | 3.1:1 yes | 1.1:1 no | 5.1:1 yes | 2.1:1 no |
+| 03_redline_strobe | 17.9:1 yes | 5.3:1 yes | 5.2:1 yes | 13.1:1 yes | 3.5:1 yes | 3.0:1 yes | 3.0:1 yes | 3.1:1 yes | 2.0:1 no | 5.6:1 yes | 13.8:1 yes |
+| 04_drift_braking | 17.7:1 yes | 8.2:1 yes | 6.8:1 yes | 1.9:1 no | 3.0:1 yes | 3.0:1 yes | 3.0:1 yes | 3.0:1 yes | 4.2:1 yes | 4.8:1 yes | 7.8:1 yes |
+| h1_shift_held | 17.9:1 yes | 5.5:1 yes | 5.1:1 yes | 7.7:1 yes | 3.6:1 yes | 3.0:1 yes | 3.0:1 yes | 3.1:1 yes | 2.1:1 no | 5.3:1 yes | 9.2:1 yes |
+| h2_limiter_held | 17.9:1 yes | 5.3:1 yes | 5.2:1 yes | 13.1:1 yes | 3.5:1 yes | 3.0:1 yes | 3.0:1 yes | 3.1:1 yes | 2.0:1 no | 5.6:1 yes | 13.8:1 yes |
+
+Each "no" in the table, and what it is:
+- **01 and 02:** the band is unlit at that place (`band` 1.1:1, `bandSide` 2.1:1), or it does not reach the top (01 `bandTop` 1.4:1). In 01 at idle the head is at 0 rpm (`head02` 1.9:1).
+- **01, 02 and 04:** the `strobe` zone is the unlit end segment (1.9–2.3:1). It lights only on the limiter (03, h2: 13.1:1).
+- **03, h1 and h2:** the `band` zone measures inside the lit band (2.0–2.1:1). Measured against its surround, the same band reads 9.2:1 (h1) and 13.8:1 (03, h2).
+
 ## Before and after pair
 - Before: `mockups/_before/FaradayMandala/02_mid_cruise.png` (the scaffold, kept at the start).
 - After: `mockups/FaradayMandala/02_mid_cruise.png` at `eb0fbee2` (v19c; copies in `D:\FH6\dashes\faraday_mandala\renders\2026-12-15_v19c\`, and the v18e copies in `2026-12-15_v18e\`).
 - Sheet: `docs/handover-shots/cluster-faraday_mandala-before_after.png`. Crops of the four states, from v19c (`eb0fbee2`): `docs/handover-shots/cluster-faraday_mandala-0{1..4}_*.png`.
 
 ## Assets and masters
-- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). Plate v22 of 2026-12-16 (`945a3550`, round 11, board r11): the crown, its 11 smoked lenses and their bezels leave the recipe and the plate, and nothing else changes; static p95 0.040, 0.048 and 0.046, max 0.342; Tools · Asset check Check 6 PASS (static max 0.234). Before it, plate v19b of 2026-12-15 (`1e293570`, round 10): anti-reflection black-glass windows with fixed strips, smoked lenses in chamfered black chrome bezels, a cooler milky opal under etch v3, the neck joints on the channel wall, the hero sky off the mirror direction, and highlights rolled off under 0.35 (`img::cap_highlights`). Static p95 0.099, 0.112 and 0.112; max 0.342, 0 px over 0.35 (`D:\FH6\dashes\faraday_mandala\review\close20\plate19b_probe.log`). Tools · Asset check: Check 4 (v19) BACK on the lenses and highlights, then the re-check of v19b (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
-- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (2800×1120, 16-bit, v19b, uncapped; the cap is applied to the runtime). The ComfyUI etch is the untiled patch `masters\comfyui\faraday_mandala_opal_patch.png` (md5 eadb02d2216a…), with its neutral `faraday_mandala_opal_patch_neutral_cf0df8b349ce.png` and the raw SDXL output of seed 73527 (`hero_faraday_mandala_opal_patch_00004_.png`, queued again as `_00005_`; 4096², `texture::make_patch`). The v16–v18 etch (seed 73419, `_00001_` to `_00003_`, neutral `22e39f336cc0`) stays in the same folder; the superseded tiled etches are in `masters\comfyui\rejected\`, named by seed, with a README (finding 49). The earlier plates and the retired frost (seed 73211) are under `masters\`.
+- Runtime (git): `assets/clusters/faraday_mandala/hardware_0.png`, `hardware_1.png`, `hardware_2.png` (1400×560 at 1:1, the plate for three key azimuths). Plate v22b of 2026-12-16 (`2dd67095`, gate round 11, GF2): the overhead lip strip at 0.012 (from 0.016), and the lip ring R 201..218 rolls its highlights off under 0.17 (knee 0.12, `cap_lip`; recipe test `the_lip_cap_keeps_the_lip_under_the_static_cap_and_leaves_the_rest`); probe p95 0.037, 0.047 and 0.044, max 0.339; Tools · Asset check Check 7 PASS (changed-region max 0.342 to 0.17–0.22, static max 0.234 to 0.165; the left pod and neck moved by up to 6–9/255, near black). Before it, plate v22 of 2026-12-16 (`945a3550`, round 11, board r11): the crown, its 11 smoked lenses and their bezels leave the recipe and the plate, and nothing else changes; static p95 0.040, 0.048 and 0.046, max 0.342; Tools · Asset check Check 6 PASS (static max 0.234). Before it, plate v19b of 2026-12-15 (`1e293570`, round 10): anti-reflection black-glass windows with fixed strips, smoked lenses in chamfered black chrome bezels, a cooler milky opal under etch v3, the neck joints on the channel wall, the hero sky off the mirror direction, and highlights rolled off under 0.35 (`img::cap_highlights`). Static p95 0.099, 0.112 and 0.112; max 0.342, 0 px over 0.35 (`D:\FH6\dashes\faraday_mandala\review\close20\plate19b_probe.log`). Tools · Asset check: Check 4 (v19) BACK on the lenses and highlights, then the re-check of v19b (`D:\FH6\orchestrators\tools\asset-checks\faraday_mandala.md`). Each has its `ASSETS.md` row (recipe `faraday_mandala::hardware_scene`, Cycles, seed 0, MIT). The pre-built studio set in `prebuild/` (shared, `manifest.json`).
+- Masters: `D:\FH6\dashes\faraday_mandala\masters\hero_faraday_mandala_hardware\beauty_0.png`–`beauty_2.png` (2800×1120, 16-bit, v22b, uncapped; the caps are applied to the runtime). The ComfyUI etch is the untiled patch `masters\comfyui\faraday_mandala_opal_patch.png` (md5 eadb02d2216a…), with its neutral `faraday_mandala_opal_patch_neutral_cf0df8b349ce.png` and the raw SDXL output of seed 73527 (`hero_faraday_mandala_opal_patch_00004_.png`, queued again as `_00005_`; 4096², `texture::make_patch`). The v16–v18 etch (seed 73419, `_00001_` to `_00003_`, neutral `22e39f336cc0`) stays in the same folder; the superseded tiled etches are in `masters\comfyui\rejected\`, named by seed, with a README (finding 49). The earlier plates and the retired frost (seed 73211) are under `masters\`.
 - ComfyUI: one asset ships inside the plate: the opal etch (SDXL, seed 73527 since round 10; 73419 before), rendered into the diffuser's roughness, colour and bump. Since v16 it is an untiled patch with no seam repaint, so it has no seam cross or tone step at the centre lines (fix round 6, finding 7).
 - Cloud spend: the Blender plates ran on the cloud lane on 2026-11-29 and 2026-12-01: $1.379 over four runs in the pool's spend log (`Dash_Tools\cloud`), two of them stopped by the pod's watchdog. Runpod is closed since 2026-12-08. Every plate from fix round 4 on, v17 included, rendered on the PC's 3070 Ti.
 
@@ -2067,7 +2121,46 @@ RESEARCH.md §6, departures 1 to 29, and §11 (superseded lines marked there). I
 - Before a golden run in WSL, check `cargo` is on the path of the user the script runs as.
 
 ## Live bench
-The bench of the final code (v19c) is in `## Gate round 1 fixes (v19 …)`: shares of 0.039, 0.100 and 0.139 ms. The v18e bench below is kept as the record of that build.
+### v22e (final code `1a07ab67`, gate round 11)
+The bench ran on 2026-12-16 from 13:27 UTC, on the RTX 3070 Ti under gpu-lock's local lane, with the dash and the scaffold back to back (`bench33.log`).
+- Binaries: built from `19221995` plus the v22e change to `mod.rs` and `tests.rs`, which was then committed unchanged as `1a07ab67`. The build was the step before the workspace gate (`wsgate33.log`).
+- Command: `FH6_WheelDash --demo --cluster <Name> --stats --bench-seconds 60`, with `mock-udp` at 60 Hz.
+- The scaffold is AbyssalShearBloom.
+- Reports: `mockups/FaradayMandala/live_bench_{dash,scaffold}_x33.md` and `live_bench_{dash,scaffold}_parked_x33.md`, copied to `D:\FH6\dashes\faraday_mandala\review\r11\`.
+
+| Run | Frames | Kit passes / draws | CPU per frame p50 / p99 (ms) | `draw` p50 | `present` p50 | Receive → present p50 / p99 (ms) |
+|---|---|---|---|---|---|---|
+| FaradayMandala, `bmw_m4_cs` | 5037 | 6.9 / 14.9 | 1.144 / 1.651 | 0.043 | 0.356 | 1.168 / 4.214 |
+| Scaffold, `bmw_m4_cs` | 4929 | 3.0 / 11.0 | 1.204 / 1.660 | 0.059 | 0.414 | 1.273 / 3.736 |
+| FaradayMandala, `parked` | 3562 | 3.3 / 11.6 | 0.853 / 1.453 (dimmed 0.745 / 1.183) | 0.033 | 0.298 | 0.804 / 1.242 |
+| Scaffold, `parked` | 4673 | 2.7 / 8.9 | 0.970 / 1.378 (dimmed 0.795 / 1.213) | 0.053 | 0.331 | 0.939 / 3.399 |
+
+**The dash's own share** (p50, the dash minus the scaffold), each under 0.3 ms:
+- driving: −0.060 ms;
+- parked: −0.117 ms;
+- dimmed frames: −0.050 ms.
+
+On a parked car the dash now records 3.3 passes against the scaffold's 2.7 (it was 7.0, see "Gate round 11 fixes", GF3). The host ran about as fast as at `74266e44` (the scaffold's driving p50 1.204 ms against 1.190 ms). The negative shares are within the host's run-to-run spread: they show only that the dash costs the host no more than the scaffold does.
+
+**The app's p99** is over 1 ms in all four runs, the scaffold's included (1.660 ms driving): a host matter, reported to the coordinator as before.
+
+**Receive → present p99** is under one display frame (8.33 ms) in every run.
+
+**Gate round 11's benches of the same code before v22e** (`D:\FH6\dashes\faraday_mandala\review\r11\`):
+- `bench25` at `74266e44`: shares of 0.098, 0.160 and 0.365 ms (dimmed).
+- `bench29` at `19221995`, back to back: dimmed shares of 0.398 and 0.350 ms.
+- `bench30`, packets at 240 Hz: 0.365 and 0.377 ms.
+
+**GPU per state** (preview-export, `rm28.log`; v22e renders the same pictures):
+- 01, 02, 03 and 04: 0.236, 0.257, 0.254 and 0.338 ms;
+- held shift and limiter: 0.265 and 0.254 ms;
+- parked and dimmed: 0.273 ms;
+- sequence: p50 0.266 ms, p99 0.269 ms;
+- no-assets sequence: p50 0.220 ms.
+
+### Earlier builds
+
+- v19c (`eb0fbee2`): shares of 0.039, 0.100 and 0.139 ms, in "Gate round 1 fixes (v19 …)".
 
 The v18e bench ran on 2026-12-15 from about 16:00 to 16:05 UTC, at head `1f9a75f1` (code `0c406184`, merged with `origin/main` at `b8008173`, plus the goldens). The binaries were built at that head by the merge gate's last step (`close18\wsgate18.log`).
 - The runs were on the RTX 3070 Ti, under gpu-lock's local lane.

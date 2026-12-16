@@ -118,3 +118,10 @@ Orchestrator · Abstract's ROUND 11 GO (08:20 UTC) on Lead · Design's ruling A.
 - Code v22 (`c610483d`): the band is the one rev instrument: held under the shift colour's light in the build-up, the steady shift colour from the shift point, white-hot on the limiter, and only its last 9° at the limiter end strobes, white with no glow (departure 29).
 - The v22 render's held shift flashed over a quarter of a 10° field in the waves: the ring the metal mirrors had lost its 0.7 and 0.40 steps. v22b (`e06a7480`) put them back, as the board shows.
 - The 27-frame limiter hold (held frames 45 to 71): only the strobe segment flashes, 617 px at 10 Hz, 3 on and 3 off, 27 px tall, no red, nothing between 3 and 6 Hz. Over the one second of held frames 12 to 71 the WCAG count is yes (worst field 1,115 px²).
+
+### 2026-12-16 · Gate round 11 (v22c, v22d, v22e; plate v22b)
+- The gate on `b4e2c496` said NO with four findings: the held shift flashed in the metal (GF1); the amber mark and the chrome lip stood over the static cap (GF2); the dimmed CPU share was 0.365 ms (GF3); and the band's glance zones were short at the build-up and at 04 (GF4).
+- v22c (`e9fa613b`): the metal's wavenumber holds while the shift is held, and the stage mark sits under the tick cap.
+- v22d (`2dd67095`), with plate v22b: the lip's highlights are rolled off under 0.17 (Asset check Check 7 PASS); the build-up middle is 1.8 and the shift middle 0.66.
+- GF3 was not the frame-rate gap. The control run at 240 Hz packets kept the share at 0.37 ms. The cost was wgpu encoding the mercury's glass layer and mirror mip chain: 7 passes a frame, parked included.
+- v22e (`1a07ab67`): a flat, unlit metal is drawn as a black fill. That leaves 3.3 passes on a parked car, renders and goldens byte-identical, and shares under 0.
