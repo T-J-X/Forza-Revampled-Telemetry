@@ -301,6 +301,23 @@ Known values (all tested):
 
 **The colour of a coated sapphire.** One quarter-wave layer of magnesium fluoride tuned to 550 nm suppresses green most and leaves 0.1% in green, 0.4% in red and 1.2% in blue. Under white light that is a faint violet, hue `#9E51FF`, about a tenth as bright as the uncoated reflection. This replaces the guessed rim tint `#7B6CFF`.
 
+### A film on a metal
+
+For an oil slick on liquid metal (KineticLiquidMetal). The Airy sum above holds unchanged when the substrate absorbs, provided the substrate's index is the complex $\tilde n_2 = n_2 + i k_2$ of [§3](#conductors-mercury) and the amplitude coefficients are kept complex [S45]:
+
+$$r = \frac{r_{01} + r_{12}\,e^{2i\beta}}{1 + r_{01} r_{12}\,e^{2i\beta}}, \qquad r_{12} = \frac{n_1 - \tilde n_2}{n_1 + \tilde n_2}\ \text{(normal incidence)}, \qquad R = |r|^2$$
+
+Off normal, $r_{01}$ and $r_{12}$ are the s and p Fresnel coefficients with $\tilde n_2\cos\tilde\theta_2$ complex, averaged for unpolarised light. Because $r_{12}$ is complex, the metal adds a phase to the second reflection, so the minima do not fall at the dielectric quarter-wave thicknesses: for oil ($n_1$ = 1.47) on liquid mercury the photopic minima sit at 76, 264, 455 and 645 nm head-on (KineticLiquidMetal's `RESEARCH.md`, figure 02).
+
+Known values (tested in the cluster's `physics.rs`):
+- No film gives the bare metal: mercury at the channel wavelengths reflects 0.781, 0.779 and 0.779 face-on, as §3 states.
+- A metal this reflective is only tinted by a film of oil: from 0 to 1200 nm the reflectance of each channel stays between 0.59 and 0.79, a pastel sheen. A saturated rainbow on a metal needs a film of higher index (an oxide), not oil.
+- Over a lower-index dielectric substrate (water, 1.333) the same formula puts the first reflection peak of a 1.47 film at the quarter wave, $d = 550 / (4 \times 1.47)$ = 93.54 nm at 550 nm, the catalog's check of its row.
+
+**The film drains.** A film left on a vertical surface thins under gravity; with no surface flow its thickness a distance $s$ down from where it was renewed, a time $t$ later, is $h = 2\sqrt{\mu s / (\rho g t)}$ [S46]. Under an acceleration the felt gravity $g_\text{eff}$ replaces $g$ and $s$ runs along it. So $h$ halves when $t$ is four times as long and grows by $\sqrt 2$ when $s$ doubles: the colour bands slide down the felt gravity and climb down the orders with time.
+
+The kit evaluates no film in its shader: a dash reads the pre-built table `assets/clusters/kinetic_liquid_metal/prebuild/computed/oil_on_mercury_film.png` (thickness 0 to 1200 nm by $\cos\theta$, integrated over 380 to 780 nm with the CIE 1931 functions, computed by `tools/asset-forge/src/prebuild/` from this formula), or the three-channel form above, on the CPU.
+
 ### Multilayer stacks
 
 For a dichroic filter or a multicoated lens (DichroicLouvre, ApertureNine). A stack of lossless layers $j$ of index $n_j$ and thickness $d_j$ between an incident medium $n_0$ and a substrate $n_s$ is solved by the characteristic (transfer) matrix [S15][S37]. In each layer Snell's law gives $\cos\theta_j$ (complex where the layer carries a decaying wave), the phase is $\delta_j = 2\pi n_j d_j \cos\theta_j / \lambda$, and the tilted admittance is $\eta_j = n_j\cos\theta_j$ for s light and $n_j / \cos\theta_j$ for p light. Then
@@ -463,5 +480,7 @@ Read on 2026-11-27. Where a page's text extraction dropped Greek letters or frac
 - **[S42]** M. McLamb et al., arXiv 1909.12955 (2019), the light-guide extraction rule (each region takes a growing share of what is left; their printed Eq. 5 drops a sign), and US patent 6,481,131, "LED illuminated plaque" (2002), for the edge-lit engraved slab; both as read by the LumenEtch research.
 - **[S43]** Wikipedia, "Numerical aperture", fibre-optics section, https://en.wikipedia.org/wiki/Numerical_aperture (citing the RP Photonics entry), and the Fiber Optic Association's guide (light leaves the tip in the NA cone; side-glow fibre scatters on purpose); as read by the FibreOpticCorona research, `crates/fh6-clusters/src/clusters/fibre_optic_corona/RESEARCH.md` §4 (2026-11-28).
 - **[S44]** R. Paschotta, "Bend losses", RP Photonics Encyclopedia, https://www.rp-photonics.com/bend_losses.html, and C. P. Achenbach and J. H. Cobb, arXiv nucl-ex/0606024 (ray-traced loss in curved multimode fibres, under 10% beyond 65 fibre radii); the 2D meridional model and its table are the FibreOpticCorona research's (§4.3), reproduced here by exact integration.
+- **[S45]** M. Born and E. Wolf, *Principles of Optics*, 7th edition, Cambridge University Press (1999), the reflection of a thin film on an absorbing substrate (the Airy sum with a complex substrate index); O. S. Heavens, *Optical Properties of Thin Solid Films*, Butterworths (1955), for the same form. Cited for the form; the section numbers were not checked. Read by the KineticLiquidMetal research (2026-11-28), whose figure 02 evaluates it.
+- **[S46]** Mysels (1959), the rigid-surface drainage law $\partial h/\partial t = -(\rho g/4\mu)\,h^2\,\partial h/\partial z$, whose solution is $h = 2\sqrt{\mu z/(\rho g t)}$, as quoted by Aurégan and Deike, "Drainage and lifetime of thin liquid films", arXiv 2411.03908, §4, read by the KineticLiquidMetal research.
 
 [S24] to [S28] are cited for the form of a function, not for a number. Their bibliographic records were checked on 2026-11-27 (for [S27], its chapter and pages, not its text).

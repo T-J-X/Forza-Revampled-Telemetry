@@ -455,7 +455,82 @@ fn median3(v: vec3<f32>) -> f32 {
 // ---------------------------------------------------------------- liquid groups (K_BLOB)
 //
 // A blob's pieces live in `points`, six records each (shape.rs `encode_piece`): (kind, radius),
-// three outline vectors, (thickness, bevel), (base, 0).
+// three outline vectors, (thickness, bevel), (base, 0); a polar outline keeps its phase in that
+// last 0.
+
+// A smooth star r(t) = r0 (1 + aa cos(na t) + ab cos(nb t)), t = theta - phase (shape.rs
+// `Outline::Polar`, `polar_distance`): the distance to the nearest point of the curve found within
+// one lobe pitch either side of the point's angle: exact distances to POLAR_SAMPLES chords of the curve,
+// then two Newton steps.
+const POLAR_SAMPLES: u32 = 24u;
+
+// (r, r', r'') at t.
+fn polar_r(r0: f32, ma: vec2<f32>, mb: vec2<f32>, t: f32) -> vec3<f32> {
+    let ca = cos(ma.x * t);
+    let cb = cos(mb.x * t);
+    let r = r0 * (1.0 + ma.y * ca + mb.y * cb);
+    let dr = -r0 * (ma.y * ma.x * sin(ma.x * t) + mb.y * mb.x * sin(mb.x * t));
+    let ddr = -r0 * (ma.y * ma.x * ma.x * ca + mb.y * mb.x * mb.x * cb);
+    return vec3<f32>(r, dr, ddr);
+}
+
+fn polar_point(r0: f32, ma: vec2<f32>, mb: vec2<f32>, t: f32) -> vec2<f32> {
+    return vec2<f32>(cos(t), sin(t)) * polar_r(r0, ma, mb, t).x;
+}
+
+fn sd_polar(p: vec2<f32>, c: vec2<f32>, r0: f32, ma: vec2<f32>, mb: vec2<f32>, phase: f32) -> f32 {
+    // Rotate the point by -phase, so angles are measured from the crests.
+    let d = p - c;
+    let cp = cos(-phase);
+    let sp = sin(-phase);
+    let q = vec2<f32>(d.x * cp - d.y * sp, d.x * sp + d.y * cp);
+    let rho = length(q);
+    let tp = atan2(q.y, q.x);
+    let r_here = polar_r(r0, ma, mb, tp).x;
+    let n = max(ma.x, mb.x);
+    if (n < 1.0) {
+        return rho - r_here;
+    }
+    let w = 6.2831853 / n;
+    var best_t = tp;
+    let e0 = q - polar_point(r0, ma, mb, tp);
+    var best = dot(e0, e0);
+    let seg = 2.0 * w / f32(POLAR_SAMPLES);
+    var prev = polar_point(r0, ma, mb, tp - w);
+    for (var i = 1u; i <= POLAR_SAMPLES; i = i + 1u) {
+        let t1 = tp - w + seg * f32(i);
+        let cur = polar_point(r0, ma, mb, t1);
+        let ab = cur - prev;
+        let h = clamp(dot(q - prev, ab) / max(dot(ab, ab), 1e-12), 0.0, 1.0);
+        let e = q - prev - ab * h;
+        let d2 = dot(e, e);
+        if (d2 < best) {
+            best = d2;
+            best_t = t1 - seg * (1.0 - h);
+        }
+        prev = cur;
+    }
+    let step_max = seg;
+    var t = best_t;
+    for (var k = 0u; k < 2u; k = k + 1u) {
+        let rr = polar_r(r0, ma, mb, t);
+        let u = vec2<f32>(cos(t), sin(t));
+        let v = vec2<f32>(-u.y, u.x);
+        let cc = u * rr.x;
+        let c1 = u * rr.y + v * rr.x;
+        let c2 = u * (rr.z - rr.x) + v * (2.0 * rr.y);
+        let e = q - cc;
+        let g = -dot(e, c1);
+        let h = dot(c1, c1) - dot(e, c2);
+        if (h > 1e-6) {
+            t = t - clamp(g / h, -step_max, step_max);
+        }
+        let e2 = q - polar_point(r0, ma, mb, t);
+        best = min(best, dot(e2, e2));
+    }
+    let dist = sqrt(best);
+    return select(dist, -dist, rho < r_here);
+}
 
 fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     let head = points[i];
@@ -471,6 +546,9 @@ fn sd_piece(p: vec2<f32>, i: u32) -> f32 {
     }
     if (k == 2u) {
         return sd_uneven_capsule(p, v1, v2, v3.x, v3.y);
+    }
+    if (k == 4u) {
+        return sd_polar(p, v1, head.y, v2, v3, points[i + 5u].y);
     }
     return sd_arc(p, v1, v2.x, v2.y, v3.x, v3.y, true);
 }
