@@ -1146,7 +1146,8 @@ fn plate_scene() -> Scene {
         |x, y, d| {
             let w = carrier_window(x, y);
             // A raised pad round each window behind a fine groove, then the window's own bevel.
-            let pad = 3.0 * ease(-13.0, -11.0, w) - 1.6 * (1.0 - ((w + 14.0) / 1.6).abs()).max(0.0);
+            // It ends inside the engraving (radius 124 px up), which needs flat metal.
+            let pad = 3.0 * ease(-9.0, -7.2, w) - 1.6 * (1.0 - ((w + 9.8) / 1.4).abs()).max(0.0);
             9.0 + round_over(d, 2.5) + pad - 9.0 * ease(0.0, 6.0, w)
         },
         |x, y, d| {
