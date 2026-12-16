@@ -48,3 +48,21 @@ Also measured (closing-review lines, recorded now): `static` p95 at most 0.198 (
 4. The unlit lamp lenses darker; the speed's ghost digits faint.
 5. The panes as the board: left, tyre status, speed in its unit, fuel and coolant bars; right, the plain G meter, power with a peak bar.
 6. The strobe kept within 42 px tall (the crescent's strobing span shortened); the needle held still on the limiter.
+
+### Round 4 (2026-12-16): what the changes did
+Renders `D:\FH6\dashes\t50_floodlit\renders\2026-12-16_round4\T50Floodlit\` (built at `1bbbfa1c`; the face's sunburst then moved from an upload to `assets/clusters/t50_floodlit/sunburst.png`, the same pixels from the same generator, so that two fresh builds draw the same frame in `dash_gates`), reviews under `review\`. GPU 0.244–0.369 ms per state, sequence p50 0.348 ms, p99 0.369 ms.
+
+| Change | Result | Evidence |
+|---|---|---|
+| 1. Sunburst face | Fixed: board v4.1's ray table and circular grain as a 512² multiply mask over two radial floods from the lamps (the palette's `secondary` warming to `primary`; own palette `t50Floodlit`, the board's #9CC4FF and #1D57B8), so the rays show only where light falls | `02_mid_cruise_crop.png`, `h1_shift_held_crop.png` |
+| 2. Numerals, ticks, labels, red zone | Fixed: block ticks per quarter thousand outside upright Oxanium numerals (0.80 R), `RPM x1000`, `OIL TEMP` lens, the red zone as an arc from the live shift rpm to the limiter (8 px, 0.95 on the limiter) | same |
+| 3. Needle shadows | Fixed: two blurred shadows per lamp (core σ 1.5, penumbra σ 5), projected by the maths row | `02_mid_cruise_crop.png` |
+| 4. Lamp lenses, ghost digits | Fixed: the lenses' off phase #2A2320; the speed's leading zeros at 12% (no ghost 8s) | `03_redline_strobe_crop.png`, sequence |
+| 5. Panes | Fixed: left, tell-tales, tyre map (pads by heat step, temperatures when the game sends them), speed, fuel and tyre-heat bars, brake bar; right, plain G meter, power with unit, peak bar and peak figure, throttle bar | crops |
+| 6. Strobe height, needle on the limiter | Fixed: `flash --frames 30-41` and the 27-frame held limiter 45–71 flag only the two crescents, 10 Hz, 3 on / 3 off, tallest 39 px (≤ 42), worst field 1,651 of 21,526 px²; the needle and the G dot no longer flash | `review\flash\`, `review\flash_held\` |
+
+Glance (`glance`, six states): gear 13.5–16.3:1 yes; speed 5.9–7.0:1 yes; power 5.0–6.4:1 yes; right crescent 3.1–10.2:1 (graphic, 3:1) yes; numeral 5 2.2–4.1:1 **no**; the MPH unit label 2.4–3.1:1 **no**. The numerals and unit labels are static print, held under the 0.2 relative-luminance static cap (V11, the board's #777A7F); at the blur gate's 960×540 a 26 px numeral in that grey cannot reach 4.5:1 (it would need about 0.18 after the blur, the glyph's own peak is 0.19). The numerals are the scale's reference, not a readout (the needle's position and the gear carry the rank order); kept, reported as a conflict between V6 and V11.
+
+Static (`static`, five states): p95 0.075, dimmer than the live data, yes. Areas over the cap in round 4: the pane labels (MPH, °F, HP, PEAK, 0.57–0.60), the lights tell-tale (0.206) and the RPM label (0.201): fixed after the render (the pane labels and icons in the board's label grey #75787D, the unit labels' cap 9.4 → 12, the tell-tale at 45%); re-checked on the next render. The logo zone (0.66) is the shared `label::logo_zone` (Dial variant, ink at 215/255), drawn the same on every dash: explained, not changed here. The 0.888 specks are strokes the live digits share across frames.
+
+Stretch: nothing lit outside the elements, corners off, yes. The shift hold's 30 Hz at the needle tip (711 px) is the needle following the review data's ±30 rpm wobble at 8,500 every frame (data, V24).

@@ -53,9 +53,9 @@ use fh6_core::config::SpeedUnit;
 use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::{
-    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient,
-    Hysteresis, ImageId, ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect,
-    Shadow, Shape, Signals, Spring, Strobe, StrobeClock, TextStyle, TickRing, Tokens, VAlign, Vec2,
+    deg, vec2, Align, BlendMode, Cap, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
+    ImageId, ImagePaint, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shadow, Shape, Signals,
+    Spring, Strobe, StrobeClock, TextStyle, TickRing, Tokens, VAlign, Vec2,
 };
 
 /// The geometry (local 4K px, y down, round the cockpit anchor).
@@ -173,7 +173,10 @@ mod g {
     /// See [`BRAKE_X`].
     pub const PEDAL_W: f32 = 4.0;
     /// The logo zone (56 × 56 at 92°, 140 px from the dial centre).
-    pub const LOGO: Rect = Rect { min: Vec2::new(112.0, -73.0), max: Vec2::new(168.0, -17.0) };
+    pub const LOGO: Rect = Rect {
+        min: Vec2::new(112.0, -73.0),
+        max: Vec2::new(168.0, -17.0),
+    };
 }
 
 /// The tokens' family key of this dash's own default palette (board v4.1's lamp blue and face
@@ -183,17 +186,25 @@ const PALETTE_KEY: &str = "t50Floodlit";
 const BAKED_LIGHTS: [f32; 3] = [-135.0, -160.0, -110.0];
 /// The lamps' build-up starts at this share of the shift rpm (the brief: the last tenth).
 const RAMP_FROM: f32 = 0.9;
+/// The sunburst texture (under `assets/`), written from [`sunburst_rgba`] by the test
+/// `the_sunburst_asset_matches_its_generator` (`T50_WRITE_SUNBURST=1` rewrites it).
+const RAYS_FILE: &str = "clusters/t50_floodlit/sunburst.png";
 /// The sunburst texture's side (texels) and its light between the rays and on them (a multiply:
 /// 1 keeps the flood, lower darkens it).
+#[cfg(test)]
 const RAYS_SIZE: u32 = 512;
 /// See [`RAYS_SIZE`].
+#[cfg(test)]
 const RAYS_BETWEEN: f32 = 0.42;
 /// The print: ticks, numerals and labels (sRGB; the static cap 0.2 relative luminance).
 const PRINT: [u8; 3] = [0x76, 0x79, 0x7E];
 /// The labels' grey.
-const LABEL: [u8; 3] = [0x77, 0x7A, 0x7F];
-/// The panes' small labels.
-const PANE_LABEL: [u8; 3] = [0xC8, 0xCC, 0xD0];
+const LABEL: [u8; 3] = [0x75, 0x78, 0x7D];
+/// The panes' small labels and icons: static print, so the board's label grey (under the 0.2
+/// static cap).
+const PANE_LABEL: [u8; 3] = LABEL;
+/// The peak power figure (live, a step under the main figures).
+const PEAK_INK: [u8; 3] = [0xC8, 0xCC, 0xD0];
 /// The panes' unlit segments and bar tracks.
 const TRACK: [u8; 3] = [0x2A, 0x2D, 0x31];
 /// The panes' figures and lit segments.
@@ -235,8 +246,8 @@ const FUEL_FULL: f32 = 0.995;
 const TC_SLIP: f32 = 1.0;
 /// The numerals and digits as text, so drawing them allocates nothing.
 const NUMERALS: [&str; 31] = [
-    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
-    "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
 ];
 
 /// The scale's top numeral: the next whole thousand at or above the limiter (12,100 rpm reads 0 to
@@ -313,6 +324,7 @@ pub(crate) fn tyre_c(raw: f32) -> f32 {
 
 /// The board's pseudo-random table (`rnd` in gen41.mjs): the fractional part of
 /// sin(k · 12.9898) · 43758.5453.
+#[cfg(test)]
 #[must_use]
 fn board_rnd(k: f32) -> f32 {
     let x = (k * 12.9898).sin() * 43_758.547;
@@ -321,6 +333,7 @@ fn board_rnd(k: f32) -> f32 {
 
 /// The board's sunburst rays (gen41.mjs): (start angle, width, brightness), angles in degrees
 /// clockwise from 12, covering the turn with gaps.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn sunburst_rays() -> Vec<(f32, f32, f32)> {
     let mut rays = Vec::with_capacity(160);
@@ -338,6 +351,7 @@ pub(crate) fn sunburst_rays() -> Vec<(f32, f32, f32)> {
 
 /// The linear multiply factor of the sunburst at a texel `(u, v)` in −1..1 of the face: the rays
 /// and the face's fine circular grain.
+#[cfg(test)]
 #[must_use]
 fn sunburst_at(rays: &[(f32, f32, f32)], u: f32, v: f32, texel: f32) -> f32 {
     let r = (u * u + v * v).sqrt();
@@ -363,6 +377,7 @@ fn sunburst_at(rays: &[(f32, f32, f32)], u: f32, v: f32, texel: f32) -> f32 {
 }
 
 /// The sunburst texture: straight-alpha sRGB RGBA8, `size` × `size`, the face's disc opaque.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn sunburst_rgba(size: u32) -> Vec<u8> {
     let rays = sunburst_rays();
@@ -377,7 +392,11 @@ pub(crate) fn sunburst_rgba(size: u32) -> Vec<u8> {
         let r = (u * u + v * v).sqrt();
         let cover = ((1.0 - r) / texel + 0.5).clamp(0.0, 1.0);
         let m = sunburst_at(&rays, u, v, texel);
-        let s = if m <= 0.003_130_8 { 12.92 * m } else { 1.055 * m.powf(1.0 / 2.4) - 0.055 };
+        let s = if m <= 0.003_130_8 {
+            12.92 * m
+        } else {
+            1.055 * m.powf(1.0 / 2.4) - 0.055
+        };
         // Rounded to 0..=255 before the cast.
         let s8 = (s.clamp(0.0, 1.0) * 255.0).round() as u8;
         px.copy_from_slice(&[s8, s8, s8, (cover * 255.0).round() as u8]);
@@ -414,7 +433,11 @@ impl RevLatch {
             self.limiter = false;
         } else {
             let hyst = hysteresis_rpm.max(0.0);
-            self.shift = if self.shift { sig.rpm >= sig.shift_rpm - hyst } else { sig.rpm >= sig.shift_rpm };
+            self.shift = if self.shift {
+                sig.rpm >= sig.shift_rpm - hyst
+            } else {
+                sig.rpm >= sig.shift_rpm
+            };
             self.limiter = sig.on_limiter;
             if self.limiter {
                 self.shift = true;
@@ -555,7 +578,7 @@ pub struct T50Floodlit {
     plate: Option<[ImageId; 3]>,
     needle_img: Option<[ImageId; 3]>,
     cap_img: Option<[ImageId; 3]>,
-    rays: ImageId,
+    rays: Option<ImageId>,
     envelope: Rect,
     housing: bool,
     fresh: bool,
@@ -596,6 +619,7 @@ impl T50Floodlit {
                     .flatten()
             })
         };
+        let rays = load(RAYS_FILE);
         let mut keys = |name: &str| match (
             load(&format!("clusters/t50_floodlit/{name}_k0.png")),
             load(&format!("clusters/t50_floodlit/{name}_k1.png")),
@@ -607,14 +631,6 @@ impl T50Floodlit {
         let plate = keys("plate_cockpit");
         let needle_img = keys("needle");
         let cap_img = keys("gear_cap");
-        let rays = setup.images.upload_rgba8(
-            setup.device,
-            setup.queue,
-            RAYS_SIZE,
-            RAYS_SIZE,
-            &sunburst_rgba(RAYS_SIZE),
-            "t50_floodlit sunburst",
-        );
         let own_palette = Palette::family(t, PALETTE_KEY);
         Self {
             faces,
@@ -707,7 +723,11 @@ impl T50Floodlit {
     /// engine's bounce there moves nothing (only the crescents strobe, RL13).
     fn needle_target(&self) -> f32 {
         let top_rpm = (self.top() as f32) * 1000.0;
-        let rpm = if self.stage == Stage::Limiter { self.sig.rpm.max(self.limiter()) } else { self.sig.rpm };
+        let rpm = if self.stage == Stage::Limiter {
+            self.sig.rpm.max(self.limiter())
+        } else {
+            self.sig.rpm
+        };
         (rpm / top_rpm).clamp(0.0, 1.0)
     }
 
@@ -715,9 +735,15 @@ impl T50Floodlit {
     fn key_mix(&self, keys: [ImageId; 3]) -> (ImageId, ImageId, f32) {
         let light = self.light.angle();
         let (other, t) = if light < deg(BAKED_LIGHTS[0]) {
-            (keys[1], (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[1] - BAKED_LIGHTS[0]))
+            (
+                keys[1],
+                (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[1] - BAKED_LIGHTS[0]),
+            )
         } else {
-            (keys[2], (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[2] - BAKED_LIGHTS[0]))
+            (
+                keys[2],
+                (light - deg(BAKED_LIGHTS[0])) / deg(BAKED_LIGHTS[2] - BAKED_LIGHTS[0]),
+            )
         };
         (keys[0], other, t.clamp(0.0, 1.0))
     }
@@ -728,7 +754,10 @@ impl T50Floodlit {
         let shape = Shape::rect(rect);
         p.fill(&shape, ImagePaint::new(rest, rect));
         if t > 1e-3 {
-            p.fill(&shape, ImagePaint::new(other, rect).tint(Color::linear(1.0, 1.0, 1.0, t)));
+            p.fill(
+                &shape,
+                ImagePaint::new(other, rect).tint(Color::linear(1.0, 1.0, 1.0, t)),
+            );
         }
     }
 }
@@ -784,12 +813,17 @@ impl Cluster for T50Floodlit {
         // the scale (none on the limiter, where it rests).
         let top_rpm = (self.top() as f32) * 1000.0;
         let target = self.needle_target();
-        let rate = if self.stage == Stage::Limiter { 0.0 } else { sig.rpm_rate / top_rpm };
+        let rate = if self.stage == Stage::Limiter {
+            0.0
+        } else {
+            sig.rpm_rate / top_rpm
+        };
         if snap {
             self.needle.reset(target);
             self.gear.snap(sig.gear);
         } else {
-            self.needle.update_tracking(target, if rate.is_finite() { rate } else { 0.0 }, dt);
+            self.needle
+                .update_tracking(target, if rate.is_finite() { rate } else { 0.0 }, dt);
             self.gear.update_on_limiter(sig.gear, self.stage == Stage::Limiter, dt);
         }
         self.speed_value = self.speed.update(sig.speed).clamp(0, 999);
@@ -922,11 +956,14 @@ impl T50Floodlit {
                     .stop(1.0, deep.with_alpha(0.0)),
             );
         }
-        // The sunburst: its rays show only where the light falls.
-        let rect = Rect::from_center_size(c, vec2(2.0 * g::R, 2.0 * g::R));
-        p.set_blend(BlendMode::Multiply);
-        p.fill(&face, ImagePaint::new(self.rays, rect));
-        p.set_blend(BlendMode::Normal);
+        // The sunburst: its rays show only where the light falls (without the file the face stays
+        // plain, like the procedural pod).
+        if let Some(rays) = self.rays {
+            let rect = Rect::from_center_size(c, vec2(2.0 * g::R, 2.0 * g::R));
+            p.set_blend(BlendMode::Multiply);
+            p.fill(&face, ImagePaint::new(rays, rect));
+            p.set_blend(BlendMode::Normal);
+        }
         // The outer chapter track: a satin band the lamps graze.
         p.fill(
             &Shape::ring(c, g::TRACK_R, g::TRACK_W),
@@ -942,7 +979,11 @@ impl T50Floodlit {
         let shift = self.stage == Stage::Shift;
         p.shadow(
             &Shape::ring(c, g::NUMERAL_R, if shift { g::SHADE_W + 6.0 } else { g::SHADE_W }),
-            Shadow::new(Vec2::ZERO, 7.0, Color::BLACK.with_alpha(if shift { 0.95 } else { 0.86 })),
+            Shadow::new(
+                Vec2::ZERO,
+                7.0,
+                Color::BLACK.with_alpha(if shift { 0.95 } else { 0.86 }),
+            ),
         );
         let start = deg(g::START - 90.0);
         let sweep = deg(g::SWEEP);
@@ -967,7 +1008,14 @@ impl T50Floodlit {
             let on = self.stage == Stage::Limiter;
             let red = pal.roles.warning;
             p.fill(
-                &Shape::arc(c, g::RED_R, if on { 8.0 } else { 5.0 }, deg(a0 - 90.0), deg(a1 - a0), Cap::Butt),
+                &Shape::arc(
+                    c,
+                    g::RED_R,
+                    if on { 8.0 } else { 5.0 },
+                    deg(a0 - 90.0),
+                    deg(a1 - a0),
+                    Cap::Butt,
+                ),
                 red.with_alpha(on_screen(if on { RED_ALPHA_LIMITER } else { RED_ALPHA })),
             );
             p.fill(
@@ -1006,7 +1054,11 @@ impl T50Floodlit {
         // until the mean tyre temperature passes the cold step.
         if self.tyres_cold() {
             let lens = Shape::circle(g::OIL, 7.0);
-            p.glow(&lens, Color::srgb8(0xFF, 0x8A, 0x3A, 255).with_alpha(0.28), Glow::new(7.0, 1.0));
+            p.glow(
+                &lens,
+                Color::srgb8(0xFF, 0x8A, 0x3A, 255).with_alpha(0.28),
+                Glow::new(7.0, 1.0),
+            );
             p.fill(&lens, Color::srgb8(0xFF, 0x4A, 0x1C, 255));
         }
     }
@@ -1035,7 +1087,10 @@ impl T50Floodlit {
                 width_b: 3.0,
                 cap: Cap::Round,
             };
-            p.shadow(&core, Shadow::new(Vec2::ZERO, 1.5, Color::BLACK.with_alpha(0.6 * weight + 0.35)));
+            p.shadow(
+                &core,
+                Shadow::new(Vec2::ZERO, 1.5, Color::BLACK.with_alpha(0.6 * weight + 0.35)),
+            );
             let penumbra = Shape::Line {
                 a: sb,
                 b: st,
@@ -1043,7 +1098,10 @@ impl T50Floodlit {
                 width_b: 14.0,
                 cap: Cap::Round,
             };
-            p.shadow(&penumbra, Shadow::new(Vec2::ZERO, 5.0, Color::BLACK.with_alpha(0.3 * weight + 0.1)));
+            p.shadow(
+                &penumbra,
+                Shadow::new(Vec2::ZERO, 5.0, Color::BLACK.with_alpha(0.3 * weight + 0.1)),
+            );
         }
         match self.needle_img {
             Some(keys) => p.scoped(|p| {
@@ -1075,7 +1133,14 @@ impl T50Floodlit {
             p.fill(&ring, lamp);
         } else {
             p.fill(
-                &Shape::arc(c, g::GEAR_RING_R, 4.5, deg(-90.0), deg((359.9 * t).max(1.0)), Cap::Round),
+                &Shape::arc(
+                    c,
+                    g::GEAR_RING_R,
+                    4.5,
+                    deg(-90.0),
+                    deg((359.9 * t).max(1.0)),
+                    Cap::Round,
+                ),
                 lamp,
             );
         }
@@ -1102,9 +1167,20 @@ impl T50Floodlit {
                     Cap::Round,
                 );
                 if level > 0.0 {
-                    let halo = Shape::arc(c, g::STROBE_R, 6.0, deg(angle - half - 90.0), deg(2.0 * half), Cap::Round);
+                    let halo = Shape::arc(
+                        c,
+                        g::STROBE_R,
+                        6.0,
+                        deg(angle - half - 90.0),
+                        deg(2.0 * half),
+                        Cap::Round,
+                    );
                     let a = (0.55 + 0.5 * weight).min(1.0) * level;
-                    p.glow(&halo, Color::srgb8(0xFF, 0xE4, 0xC4, 255).with_alpha(a), Glow::new(2.0, 1.0));
+                    p.glow(
+                        &halo,
+                        Color::srgb8(0xFF, 0xE4, 0xC4, 255).with_alpha(a),
+                        Glow::new(2.0, 1.0),
+                    );
                     p.fill(&halo, Color::srgb8(0xFF, 0xE4, 0xC4, 255).with_alpha(a));
                     p.fill(&core, Color::srgb8(0xFF, 0xF6, 0xE8, 255).with_alpha(level));
                 } else {
@@ -1138,9 +1214,16 @@ impl T50Floodlit {
         let off = Color::srgb8(0x2E, 0x32, 0x36, 255);
         let panes = &self.panes;
         // The handbrake lamp, the lights lamp and the TC lamp.
-        let tri = [vec2(x0 + 60.0, y0 + 38.0), vec2(x0 + 69.0, y0 + 22.0), vec2(x0 + 78.0, y0 + 38.0)];
-        p.fill(&Shape::Polygon { points: &tri }, if self.sig.handbrake > 0.5 { red } else { off });
-        let lights = Color::srgb8(0x3C, 0xC4, 0x6A, 255).with_alpha(0.5);
+        let tri = [
+            vec2(x0 + 60.0, y0 + 38.0),
+            vec2(x0 + 69.0, y0 + 22.0),
+            vec2(x0 + 78.0, y0 + 38.0),
+        ];
+        p.fill(
+            &Shape::Polygon { points: &tri },
+            if self.sig.handbrake > 0.5 { red } else { off },
+        );
+        let lights = Color::srgb8(0x3C, 0xC4, 0x6A, 255).with_alpha(0.45);
         let lc = vec2(x0 + 140.0, y0 + 30.0);
         p.fill(&Shape::ring(lc, 6.0, 2.5), lights);
         for (dx, sign) in [(-12.0, -1.0), (12.0, 1.0)] {
@@ -1151,7 +1234,11 @@ impl T50Floodlit {
         }
         p.fill(
             &Shape::ring(vec2(x0 + 222.0, y0 + 30.0), 10.0, 3.0),
-            if panes.tc { red } else { Color::srgb8(0x3A, 0x3E, 0x42, 255) },
+            if panes.tc {
+                red
+            } else {
+                Color::srgb8(0x3A, 0x3E, 0x42, 255)
+            },
         );
         // The tyre map: the car's outline and a pad per wheel coloured by its heat step.
         let car = g::CAR;
@@ -1165,7 +1252,10 @@ impl T50Floodlit {
             .paint(figure)
             .align(Align::Center, VAlign::CapMiddle)
             .tabular();
-        for (i, (dx, dy)) in [(-30.0, -36.0), (30.0, -36.0), (-30.0, 36.0), (30.0, 36.0)].into_iter().enumerate() {
+        for (i, (dx, dy)) in [(-30.0, -36.0), (30.0, -36.0), (-30.0, 36.0), (30.0, 36.0)]
+            .into_iter()
+            .enumerate()
+        {
             let pad = if !panes.tyres_sent {
                 Color::srgb8(0x3A, 0x3E, 0x42, 255)
             } else if panes.tyre_c[i] < TYRE_COLD_C {
@@ -1184,7 +1274,7 @@ impl T50Floodlit {
             }
         }
         let pane_label = rgb(PANE_LABEL);
-        let unit_temp = TextStyle::new(self.faces.pane, 8.6)
+        let unit_temp = TextStyle::new(self.faces.pane, 11.0)
             .paint(pane_label)
             .align(Align::Center, VAlign::CapMiddle);
         let degrees = if self.sig.unit == SpeedUnit::Mph { "°F" } else { "°C" };
@@ -1197,13 +1287,19 @@ impl T50Floodlit {
         let faint = digits.paint(figure.with_alpha(LEAD_ALPHA));
         let v = self.speed_value.clamp(0, 999);
         let cells = [v / 100, (v / 10) % 10, v % 10];
-        let lead = if v < 10 { 2 } else if v < 100 { 1 } else { 0 };
+        let lead = if v < 10 {
+            2
+        } else if v < 100 {
+            1
+        } else {
+            0
+        };
         for (i, d) in cells.into_iter().enumerate() {
             let pos = g::SPEED + vec2((i as f32 - 1.0) * g::SPEED_PITCH, 0.0);
             let s = NUMERALS.get(d as usize).copied().unwrap_or("0");
             p.text(pos, s, if i < lead { &faint } else { &digits });
         }
-        let unit = TextStyle::new(self.faces.pane, 9.4)
+        let unit = TextStyle::new(self.faces.pane, 12.0)
             .paint(pane_label)
             .align(Align::Center, VAlign::CapMiddle)
             .tracking(0.15);
@@ -1223,10 +1319,19 @@ impl T50Floodlit {
             for q in 0..10 {
                 let y = y0 + 238.0 - (q as f32) * 10.0;
                 let lit = sent && (q as f32) < value * 10.0;
-                let col = if lit { figure } else if sent { track } else { unsent };
+                let col = if lit {
+                    figure
+                } else if sent {
+                    track
+                } else {
+                    unsent
+                };
                 p.fill(&Shape::rect(Rect::from_xywh(bx, y, 12.0, 7.0)), col);
             }
-            p.fill(&Shape::rect(Rect::from_xywh(bx, y0 + 138.0, 12.0, 3.0)), red.with_alpha(on_screen(0.6)));
+            p.fill(
+                &Shape::rect(Rect::from_xywh(bx, y0 + 138.0, 12.0, 3.0)),
+                red.with_alpha(on_screen(0.6)),
+            );
         }
         let icon = pane_label;
         let fx = g::SPEED.x - 22.0;
@@ -1248,12 +1353,18 @@ impl T50Floodlit {
         let figure = rgb(FIGURE);
         p.fill(&Shape::ring(gc, g::GBALL_R, 2.0), figure.with_alpha(on_screen(0.22)));
         p.fill(&Shape::ring(gc, 48.0, 1.0), figure.with_alpha(on_screen(0.12)));
-        p.fill(&Shape::line(gc - vec2(g::GBALL_R, 0.0), gc + vec2(g::GBALL_R, 0.0), 1.0), figure.with_alpha(on_screen(0.08)));
-        p.fill(&Shape::line(gc - vec2(0.0, g::GBALL_R), gc + vec2(0.0, g::GBALL_R), 1.0), figure.with_alpha(on_screen(0.08)));
+        p.fill(
+            &Shape::line(gc - vec2(g::GBALL_R, 0.0), gc + vec2(g::GBALL_R, 0.0), 1.0),
+            figure.with_alpha(on_screen(0.08)),
+        );
+        p.fill(
+            &Shape::line(gc - vec2(0.0, g::GBALL_R), gc + vec2(0.0, g::GBALL_R), 1.0),
+            figure.with_alpha(on_screen(0.08)),
+        );
         let dot = vec2(self.g_dot.x.clamp(-1.5, 1.5), self.g_dot.y.clamp(-1.5, 1.5)) * g::G_PX;
         p.fill(&Shape::circle(gc + dot, 11.0), figure);
         let pane_label = rgb(PANE_LABEL);
-        let g_label = TextStyle::new(self.faces.pane, 9.4)
+        let g_label = TextStyle::new(self.faces.pane, 12.0)
             .paint(pane_label)
             .align(Align::Center, VAlign::CapMiddle)
             .tracking(0.15);
@@ -1265,10 +1376,14 @@ impl T50Floodlit {
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         p.number(g::POWER, panes.power_value, 4, &power, None);
-        let unit = TextStyle::new(self.faces.pane, 10.0)
+        let unit = TextStyle::new(self.faces.pane, 12.0)
             .paint(pane_label)
             .align(Align::Left, VAlign::Baseline);
-        p.text(g::POWER + vec2(6.0, g::POWER_CAP / 2.0), self.sig.power_unit.label(), &unit);
+        p.text(
+            g::POWER + vec2(6.0, g::POWER_CAP / 2.0),
+            self.sig.power_unit.label(),
+            &unit,
+        );
         // The peak bar: the power now, the peak of the pull as a tick, over the car's best.
         let scale = panes.scale_w();
         let x0 = g::PEAK_BAR.x;
@@ -1277,7 +1392,10 @@ impl T50Floodlit {
         p.fill(&Shape::rect(Rect::from_xywh(x0, y, w, 4.0)), rgb(TRACK));
         let now = (panes.power_w / scale).clamp(0.0, 1.0);
         if now > 0.0 {
-            p.fill(&Shape::rect(Rect::from_xywh(x0, y, w * now, 4.0)), Color::srgb8(0xE8, 0xEC, 0xEF, 255));
+            p.fill(
+                &Shape::rect(Rect::from_xywh(x0, y, w * now, 4.0)),
+                Color::srgb8(0xE8, 0xEC, 0xEF, 255),
+            );
         }
         let peak = (panes.peak_w / scale).clamp(0.0, 1.0);
         if peak > 0.0 {
@@ -1287,11 +1405,11 @@ impl T50Floodlit {
             );
         }
         let peak_value = TextStyle::new(self.faces.pane, 18.0)
-            .paint(pane_label)
+            .paint(rgb(PEAK_INK))
             .align(Align::Right, VAlign::CapMiddle)
             .tabular();
         p.number(vec2(g::POWER.x, y + 30.0), panes.peak_value, 4, &peak_value, None);
-        let peak_label = TextStyle::new(self.faces.pane, 9.4)
+        let peak_label = TextStyle::new(self.faces.pane, 12.0)
             .paint(pane_label)
             .align(Align::Right, VAlign::CapMiddle)
             .tracking(0.15);
@@ -1515,7 +1633,9 @@ mod tests {
         for w in rays.windows(2) {
             assert!(w[1].0 > w[0].0 + w[0].1, "rays never overlap");
         }
-        assert!(rays.iter().all(|&(_, w, b)| (0.5..=1.9).contains(&w) && (0.25..=1.0).contains(&b)));
+        assert!(rays
+            .iter()
+            .all(|&(_, w, b)| (0.5..=1.9).contains(&w) && (0.25..=1.0).contains(&b)));
         let tex = sunburst_rgba(64);
         assert_eq!(tex.len(), 64 * 64 * 4);
         // The corners are outside the face: clear.
@@ -1523,6 +1643,36 @@ mod tests {
         // The middle of the face is opaque and never brighter than the flood (a multiply ≤ 1).
         let mid = (32 * 64 + 32) * 4;
         assert_eq!(tex[mid + 3], 255);
+    }
+
+    #[test]
+    fn the_sunburst_asset_matches_its_generator() {
+        use fh6_kit::testing::RgbaImage;
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets")
+            .join(RAYS_FILE);
+        let want = RgbaImage {
+            width: RAYS_SIZE,
+            height: RAYS_SIZE,
+            pixels: sunburst_rgba(RAYS_SIZE),
+        };
+        if std::env::var_os("T50_WRITE_SUNBURST").is_some() {
+            want.save_png(&path).unwrap();
+        }
+        let got = RgbaImage::load_png(&path).unwrap();
+        assert_eq!((got.width, got.height), (RAYS_SIZE, RAYS_SIZE));
+        let worst = got
+            .pixels
+            .iter()
+            .zip(&want.pixels)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap_or(0);
+        assert!(
+            worst <= 1,
+            "{} differs from the generator by {worst}: rerun with T50_WRITE_SUNBURST=1",
+            path.display()
+        );
     }
 
     #[test]

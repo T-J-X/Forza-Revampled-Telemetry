@@ -798,6 +798,13 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let out = sc.render(&ctx.paths, &scratch.join(sp.file))?;
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
+    // The face's sunburst is not a render: the cluster's own test writes it from board v4.1's
+    // ray table, so the build only lists it.
+    let sun = ctx.abs(&format!("{DIR}/sunburst.png"));
+    let sun_kb = std::fs::metadata(&sun).map_or(0, |m| m.len() / 1024);
+    rows.push(format!(
+        "| `sunburst.png` | grey multiply mask, straight alpha | 512x512 | {sun_kb} KB | `T50_WRITE_SUNBURST=1 cargo test -p fh6-clusters --lib the_sunburst_asset_matches_its_generator` (board v4.1's gen41.mjs ray table and circular grain, no seed) | MIT (fh6-clusters) | the face's sunburst rays, multiplied over the lamps' flood |"
+    ));
     let mut md = String::from(
         "# T50Floodlit assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters t50_floodlit build --set t50_floodlit` (recipe `tools/asset-forge/src/recipes/t50_floodlit.rs`, plate v2 from board v4.1). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n"
     );
