@@ -1,6 +1,7 @@
 //! Keeps `data/shift_points.json` (car-aware revs, `fh6_core::shift_learn`): a thread of its own
 //! looks at the receive thread's learned table every 2 s and, when its revision has moved, stores
 //! it, writes the file (UTF-8 without a BOM, atomically) and publishes it to the learner's store.
+//! It also carries out the OSD's "relearn this car" ([`ShiftPointsHandle::request_forget`]).
 //! Nothing here runs on the render thread or under the receive lock.
 use std::io;
 use std::path::PathBuf;
@@ -42,8 +43,24 @@ pub fn spawn(reader: TelemetryReader, store: ShiftPointsHandle, path: Option<Pat
         .name("fh6-shift-save".into())
         .spawn(move || {
             let mut saved: Option<(i32, BuildSignature, u32)> = None;
+            let mut forgot = store.forget_request().0;
             loop {
                 thread::sleep(EVERY);
+                // An OSD "relearn this car": the learner has dropped it; drop it from the file.
+                let (generation, ordinal) = store.forget_request();
+                if generation != forgot {
+                    forgot = generation;
+                    let mut file = (*store.current()).clone();
+                    if file.forget(ordinal) {
+                        match file.save(&path) {
+                            Ok(()) => {
+                                tracing::info!(car_ordinal = ordinal, "shift points forgotten (relearn)");
+                                store.publish(file);
+                            }
+                            Err(err) => tracing::warn!(error = %err, path = %path.display(), "shift points not saved"),
+                        }
+                    }
+                }
                 let learned = reader.latest().learned;
                 let key = (learned.car_ordinal, learned.build, learned.revision);
                 if !learned.is_worth_saving() || saved == Some(key) {

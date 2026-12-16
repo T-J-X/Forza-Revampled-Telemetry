@@ -189,6 +189,17 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             None
         }
     };
+    // The OSD's per-car revs rows: car-aware revs, edits saved to the car's profile.
+    let revs: Box<dyn fh6_osd::RevsBackend> = match crate::osd_revs::ProfileRevsStore::spawn(
+        fh6_core::profiles::profiles_path_for(&config_path),
+        shift_store.clone(),
+    ) {
+        Ok(store) => Box::new(fh6_osd::LiveRevs::new(store)),
+        Err(err) => {
+            tracing::warn!(error = %err, "OSD revs saver not started; the car's revs rows are not shown");
+            Box::new(fh6_osd::NoRevs)
+        }
+    };
 
     let rect = monitor::primary_monitor_rect().ok_or(AppError::NoMonitor)?;
     let overlay = Rc::new(OverlayWindow::create(rect)?);
@@ -250,6 +261,7 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             injector: Box::new(WinKeyboard(fh6_win::keyboard::SendInputKeyboard::new())),
             // Camera rows report the Phase 8 camera sync status; Resync drives the camera ring.
             fit: Box::new(crate::osd_fit::PatcherFit::new(camera.clone(), Arc::clone(&input))),
+            revs,
         },
     };
     // A dead render thread can neither draw the dash nor hide it: it closes the app at once.

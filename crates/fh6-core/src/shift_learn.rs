@@ -39,6 +39,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -434,6 +435,8 @@ pub struct ShiftLearner {
     gear: u8,
     gear_since_ms: u32,
     recompute_at_ms: Option<u32>,
+    /// The store's forget generation last acted on ([`ShiftPointsHandle::request_forget`]).
+    forget_seen: u32,
 }
 
 impl Default for ShiftLearner {
@@ -462,6 +465,7 @@ impl ShiftLearner {
             gear: 0,
             gear_since_ms: 0,
             recompute_at_ms: None,
+            forget_seen: 0,
         }
     }
 
@@ -469,7 +473,12 @@ impl ShiftLearner {
     /// lock-free on a car or build change only).
     #[must_use]
     pub fn with_store(store: Option<ShiftPointsHandle>) -> Self {
-        Self { store, ..Self::new() }
+        let forget_seen = store.as_ref().map_or(0, |s| s.forget_request().0);
+        Self {
+            store,
+            forget_seen,
+            ..Self::new()
+        }
     }
 
     /// The table as of the last packet.
@@ -480,6 +489,7 @@ impl ShiftLearner {
 
     /// Learns from one packet and returns the current table. No heap allocation.
     pub fn update(&mut self, data: &FH6TelemetryData) -> LearnedRevs {
+        self.take_forget_request();
         let max_rpm = data.engine_max_rpm;
         if data.car_ordinal <= 0 || !max_rpm.is_finite() || max_rpm < MIN_ENGINE_RPM {
             // A menu or an unknown car: keep the table, restart the rates.
@@ -572,6 +582,39 @@ impl ShiftLearner {
         self.out
     }
 
+    /// An OSD "relearn this car" ([`ShiftPointsHandle::request_forget`]): when it names the
+    /// current car, everything learned of it is dropped and it learns again from the next
+    /// packet. One atomic load per packet; no allocation.
+    fn take_forget_request(&mut self) {
+        let Some((generation, ordinal)) = self.store.as_ref().map(ShiftPointsHandle::forget_request) else {
+            return;
+        };
+        if generation == self.forget_seen {
+            return;
+        }
+        self.forget_seen = generation;
+        if ordinal > 0 && ordinal == self.out.car_ordinal {
+            let (build, bin_width, revision) = (self.out.build, self.bin_width, self.out.revision.wrapping_add(1));
+            self.reset();
+            self.bin_width = bin_width;
+            self.out = LearnedRevs {
+                car_ordinal: ordinal,
+                build,
+                revision,
+                ..LearnedRevs::default()
+            };
+        }
+    }
+
+    /// Clears everything learned, keeping the store and the forget generation.
+    fn reset(&mut self) {
+        let store = self.store.take();
+        let forget_seen = self.forget_seen;
+        *self = Self::new();
+        self.store = store;
+        self.forget_seen = forget_seen;
+    }
+
     /// Starts a new car or build: everything learned is cleared, then its stored table (if any)
     /// is loaded.
     fn start_car(&mut self, ordinal: i32, build: BuildSignature, max_rpm: f32) {
@@ -580,9 +623,7 @@ impl ShiftLearner {
             .store
             .as_ref()
             .and_then(|s| s.current_ref().learned(ordinal, build));
-        let store = self.store.take();
-        *self = Self::new();
-        self.store = store;
+        self.reset();
         self.bin_width = (max_rpm * BIN_SPAN / BINS as f32).max(1.0);
         self.out = LearnedRevs {
             car_ordinal: ordinal,
@@ -962,10 +1003,20 @@ impl ShiftPointsFile {
     }
 }
 
-/// Shared, lock-free handle to the stored tables: the saver publishes, the learner reads.
+/// Shared, lock-free handle to the stored tables: the saver publishes, the learner reads. It
+/// also carries the OSD's "relearn this car" ([`Self::request_forget`]) to the learner and the
+/// saver.
 #[derive(Clone, Debug, Default)]
 pub struct ShiftPointsHandle {
     live: Arc<arc_swap::ArcSwap<ShiftPointsFile>>,
+    forget: Arc<ForgetRequest>,
+}
+
+/// The latest "relearn this car": the car, and a generation bumped by each request.
+#[derive(Debug, Default)]
+struct ForgetRequest {
+    generation: AtomicU32,
+    ordinal: AtomicI32,
 }
 
 impl ShiftPointsHandle {
@@ -974,6 +1025,7 @@ impl ShiftPointsHandle {
     pub fn new(file: ShiftPointsFile) -> Self {
         Self {
             live: Arc::new(arc_swap::ArcSwap::from_pointee(file)),
+            forget: Arc::default(),
         }
     }
 
@@ -991,6 +1043,21 @@ impl ShiftPointsHandle {
     /// Replaces the tables.
     pub fn publish(&self, file: ShiftPointsFile) {
         self.live.store(Arc::new(file));
+    }
+
+    /// Asks for everything learned of `ordinal` to be forgotten (an OSD "relearn this car"):
+    /// the learner drops what it holds of that car on its next packet, and the saver removes it
+    /// from the file ([`ShiftPointsFile::forget`]). Lock-free; any thread.
+    pub fn request_forget(&self, ordinal: i32) {
+        self.forget.ordinal.store(ordinal, Ordering::Release);
+        self.forget.generation.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// The latest forget request: its generation (0 = none yet) and its car.
+    #[must_use]
+    pub fn forget_request(&self) -> (u32, i32) {
+        let generation = self.forget.generation.load(Ordering::Acquire);
+        (generation, self.forget.ordinal.load(Ordering::Acquire))
     }
 }
 

@@ -12,6 +12,7 @@ pub mod latency;
 pub mod launcher;
 pub mod logging;
 pub mod osd_fit;
+pub mod osd_revs;
 pub mod perf_report;
 pub mod process_watcher;
 #[cfg(windows)]

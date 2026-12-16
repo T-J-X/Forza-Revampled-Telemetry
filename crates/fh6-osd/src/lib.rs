@@ -39,5 +39,7 @@ pub use host::OsdHost;
 pub use model::{theme_for_view, Tab};
 pub use nav::{Mode, NavInput, NavOutput, OsdController};
 pub use pause::{AutoPause, KeyboardInjector, MockInjector, NullInjector, PauseInputs, VK_ESCAPE};
-pub use revs::{CarRevsView, FixedRevs, NoRevs, RevsBackend, RevsEdit, RevsMode, RevsView};
+pub use revs::{
+    CarRevsView, FixedRevs, LiveRevs, NoRevs, RevsBackend, RevsEdit, RevsMode, RevsNow, RevsStore, RevsView,
+};
 pub use saver::ConfigSaver;

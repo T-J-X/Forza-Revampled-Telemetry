@@ -18,10 +18,10 @@ use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
 use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
-use crate::revs::{NoRevs, RevsBackend, RevsView};
+use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme};
-use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
@@ -107,6 +107,20 @@ impl OsdHost {
     #[must_use]
     pub fn revs(&self) -> RevsView {
         self.ctl.edit.revs
+    }
+
+    /// Tells the revs backend what the host knows of the current car this frame, and reads the
+    /// rows again ([`RevsBackend::sync`]).
+    pub fn sync_revs(&mut self, now: &RevsNow<'_>) {
+        self.revs.sync(now);
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs for the live dyno's frames, edits not yet saved included
+    /// ([`RevsBackend::car_revs`]).
+    #[must_use]
+    pub fn car_revs(&self) -> Option<CarRevs> {
+        self.revs.car_revs()
     }
 
     /// The engine the live dyno should sweep, (idle, redline) in rpm, while the OSD shows a

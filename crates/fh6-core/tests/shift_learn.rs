@@ -234,6 +234,33 @@ fn the_file_has_no_bom_and_round_trips() {
 }
 
 #[test]
+fn a_relearn_request_drops_the_current_cars_table_and_it_learns_again() {
+    // The OSD's "relearn this car": the learner forgets the car it is on at its next packet.
+    let store = ShiftPointsHandle::new(ShiftPointsFile::default());
+    let mut learner = ShiftLearner::with_store(Some(store.clone()));
+    let first = drive(
+        &mut learner,
+        SimDrive::new(SimCar::NA_SCREAMER, SimScript::Sweeps { repeats: 6 }),
+    );
+    assert!(first.cut().is_some(), "learned before the request");
+    // Another car's request changes nothing.
+    store.request_forget(first.car_ordinal + 1);
+    let mut d = SimDrive::new(SimCar::NA_SCREAMER, SimScript::Sweeps { repeats: 6 });
+    let packet = d.step(DT).expect("a packet");
+    let kept = learner.update(&packet);
+    assert_eq!(kept.cut(), first.cut(), "another car's relearn leaves this one");
+    store.request_forget(first.car_ordinal);
+    let forgotten = learner.update(&packet);
+    assert_eq!(forgotten.car_ordinal, first.car_ordinal);
+    assert_eq!(forgotten.build, first.build);
+    assert!(forgotten.cut().is_none() && forgotten.top_gear == 0, "{forgotten:?}");
+    assert!(forgotten.shift_rpm.iter().all(|s| *s == 0.0));
+    assert_ne!(forgotten.revision, kept.revision, "a saver sees the change");
+    let again = drive(&mut learner, d);
+    assert_eq!(again.cut(), first.cut(), "and it learns the same cut again");
+}
+
+#[test]
 fn a_car_keeps_at_most_four_builds_dropping_the_oldest() {
     let base = sweeps(SimCar::NA_SCREAMER);
     let mut file = ShiftPointsFile::default();
