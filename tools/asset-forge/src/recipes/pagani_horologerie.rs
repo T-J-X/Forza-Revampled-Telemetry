@@ -321,20 +321,35 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
             m::chrome(),
         ],
     ));
-    sc.add(Part::face(&format!("{tag}_face"), [cx, cy], z, r, m::face()).rotated(45.0));
-    // Cone: turned, rising 9 px to the hub.
+    // The porthole at 6 o'clock (v4.7, pre-check of v4.6): a bore through the face and the cone,
+    // so its floor sits under the turned cone and nothing of the dial runs on inside it.
+    let [dy, pr] = g::PORT;
+    // The face is turned 45 degrees (clous), so its bore sits at the porthole turned back.
+    let face_bore = unturned([0.0, dy], 45.0);
+    sc.add(
+        Part::mesh(
+            &format!("{tag}_face"),
+            [cx, cy],
+            z,
+            bored(&|_| 0.0, r, face_bore, pr + 4.0, None, 1536, 2),
+            vec![m::face(), m::face()],
+        )
+        .rotated(45.0),
+    );
+    // Cone: turned, rising 9 px to the hub, with the porthole's bore and its turned wall.
     let cone = Profile::new()
         .sharp(0.0, 9.0, 0)
         .round(0.33 * g::D * 0.4, 7.0, 0, 6.0)
         .sharp(0.33 * g::D, 0.8, 0)
         .sharp(0.33 * g::D, 0.0, 0)
         .build();
-    sc.add(Part::lathe(
+    let height = |q: f32| profile_z(&cone, q);
+    sc.add(Part::mesh(
         &format!("{tag}_cone"),
         [cx, cy],
         z + 0.2,
-        cone,
-        vec![m::cone()],
+        bored(&height, 0.33 * g::D, [0.0, dy], pr + 5.0, Some(-0.2), 2048, 28),
+        vec![m::cone(), m::cone()],
     ));
     // The engraved oval plaque above the hub.
     let (py, rx, ry) = (cy - r * 0.25, r * 0.2, r * 0.06);
@@ -354,27 +369,143 @@ fn dial(sc: &mut Scene, tag: &str, cx: f32, cy: f32, z: f32) {
         0.0,
         mat::spun([0.04, 0.042, 0.046]).named("plaque"),
     ));
-    // The porthole at 6 o'clock: a recessed sub-register (v4.3, stage-4 "hoop" question): a dark
-    // frosted floor the crown wheel turns on, under a polished ring tall enough to throw an inner
-    // shadow onto it, so it reads as a well in the face rather than a loose hoop.
-    let [dy, pr] = g::PORT;
+    // In the bore: a polished ring set into the face (3.6 px proud, under two thirds of the dial rim, its
+    // outer side chamfered down so it throws no ring of shadow on the clous), a dark turned wall
+    // inside it, and a bead-blast near-black floor at face level (about 0.005), darker than the cone and the clous.
+    // From above, the cone's turned wall drops into the bore on the hub side and the ring's wall
+    // shades the floor on the key side: a well, not a cap (v4.6 stood 6.6 px over the face).
     let at = [cx, cy + dy];
     sc.add(Part::face(
         &format!("{tag}_port_well"),
         at,
-        z + 0.3,
+        z + 0.05,
         pr + 2.0,
-        mat::spun([0.026, 0.027, 0.03]).rough(0.55).named("port_floor"),
+        Mat::new("metal", "port_floor")
+            .color([0.006, 0.0062, 0.0068])
+            .rough(0.6)
+            .set("finish", "bead")
+            .set("grain", 1.0)
+            .named("port_floor_frosted"),
     ));
-    sc.add(Part::ring(
+    let ring = Profile::new()
+        .sharp(pr + 1.0, -0.6, 0)
+        .round(pr + 1.0, 3.6, 1, 0.7)
+        .round(pr + 2.6, 3.6, 1, 0.8)
+        .sharp(pr + 6.5, 0.0, 1)
+        .sharp(pr + 6.5, -0.6, 1)
+        .build();
+    sc.add(Part::lathe(
         &format!("{tag}_port_ring"),
         at,
-        z + 0.3,
-        pr + 1.0,
-        pr + 5.0,
-        6.0,
-        m::chrome(),
+        z,
+        ring,
+        vec![
+            // A vertical inner wall that throws the key-side shadow onto the floor. Plates v4.9
+            // (a 1.8 px flare) and v5.0 (a 4 px matte chamfer) tried to show the wall from
+            // above: the flare stayed invisible and lost the shadow, and the chamfer read as
+            // one wide flat bright ring at 1:1.
+            mat::spun([0.012, 0.0125, 0.014]).rough(0.45).named("port_wall"),
+            m::chrome(),
+        ],
     ));
+}
+
+/// `p` turned `deg` degrees counter-clockwise on screen round the origin: where a point has to sit
+/// on a part turned `deg` clockwise ([`Part::rotated`]) to land at `p`.
+fn unturned(p: [f32; 2], deg: f32) -> [f32; 2] {
+    let (s, c) = deg.to_radians().sin_cos();
+    [p[0] * c + p[1] * s, -p[0] * s + p[1] * c]
+}
+
+/// The height of a built lathe profile at radius `r` (its outward walk; walls are skipped).
+fn profile_z(p: &Profile, r: f32) -> f32 {
+    for w in p.points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b.r > a.r && r >= a.r && r <= b.r {
+            return a.z + (r - a.r) / (b.r - a.r) * (b.z - a.z);
+        }
+    }
+    p.points.last().map_or(0.0, |q| q.z)
+}
+
+/// A turned surface round the origin, `height(r)` px high out to `r_out`, with a round hole of
+/// radius `hr` at `hole` (local px) bored through it. Built ray by ray from the axis (`rays`
+/// rays, `steps` points along each run): a ray through the hole stops at the hole's near edge and
+/// starts again at its far edge, so both circles are exact. `wall_to` adds the bore's wall from
+/// the near edge down to that height. Every polygon is slot 1, which Blender turns to face up.
+fn bored(
+    height: &dyn Fn(f32) -> f32,
+    r_out: f32,
+    hole: [f32; 2],
+    hr: f32,
+    wall_to: Option<f32>,
+    rays: usize,
+    steps: usize,
+) -> Mesh {
+    let d = hole[0].hypot(hole[1]);
+    let ah = hole[1].atan2(hole[0]);
+    let tangent = (d * d - hr * hr).max(0.0).sqrt();
+    let block = 2 * steps + 2;
+    let mut verts = vec![[0.0, 0.0, height(0.0)]];
+    let mut ends = Vec::with_capacity(rays);
+    for k in 0..rays {
+        let phi = std::f32::consts::TAU * k as f32 / rays as f32;
+        let (s, c) = phi.sin_cos();
+        let (q, p) = (phi - ah).sin_cos();
+        let (q, p) = (d * q, d * p);
+        let hit = p > 0.0 && q.abs() < hr;
+        let (r1, r2) = if hit {
+            let w = (hr * hr - q * q).sqrt();
+            (p - w, p + w)
+        } else {
+            (tangent, tangent)
+        };
+        let (a_end, b0) = (r1.min(r_out), r2.min(r_out));
+        for i in 1..=steps {
+            let r = a_end * i as f32 / steps as f32;
+            verts.push([r * c, r * s, height(r)]);
+        }
+        // A ray whose far run is empty (the hole reaches past `r_out`) parks that run on the near
+        // edge, unused, so no vertex sits in the hole.
+        let far = b0 < r_out - 1e-4;
+        for i in 0..=steps {
+            let r = if far {
+                b0 + (r_out - b0) * i as f32 / steps as f32
+            } else {
+                a_end
+            };
+            verts.push([r * c, r * s, height(r)]);
+        }
+        verts.push([a_end * c, a_end * s, wall_to.unwrap_or(0.0)]);
+        ends.push((hit && a_end < r_out, far));
+    }
+    let at = |k: usize, j: usize| (1 + k * block + j) as u32;
+    let mut faces = Vec::new();
+    for k in 0..rays {
+        let k1 = (k + 1) % rays;
+        faces.push(vec![0, at(k, 0), at(k1, 0)]);
+        for i in 0..steps - 1 {
+            faces.push(vec![at(k, i), at(k, i + 1), at(k1, i + 1), at(k1, i)]);
+        }
+        // The far run joins its neighbour only where both have one: where the hole crosses `r_out`
+        // that leaves a wedge under one ray's spacing, over the face.
+        if ends[k].1 && ends[k1].1 {
+            for i in steps..2 * steps {
+                faces.push(vec![at(k, i), at(k, i + 1), at(k1, i + 1), at(k1, i)]);
+            }
+        }
+        if wall_to.is_some() && ends[k].0 && ends[k1].0 {
+            let (e, w) = (steps - 1, 2 * steps + 1);
+            faces.push(vec![at(k, e), at(k, w), at(k1, w), at(k1, e)]);
+        }
+    }
+    let mats = vec![1; faces.len()];
+    Mesh {
+        verts,
+        faces,
+        mats,
+        smooth: true,
+    }
 }
 
 /// The cockpit binnacle plate.
@@ -619,7 +750,7 @@ fn sprites() -> Vec<Sprite> {
             size: 2.0 * (pr + 4.0),
             what: "the porthole bridge: blued screws and a sapphire jewel in a dark satin gold chaton (v4.2), drawn above the wheel",
             parts: bridge,
-        },
+        }
     ]
 }
 
@@ -638,15 +769,16 @@ fn keep(
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::load(path)?.to_channels(4);
-        // Static parts keep their baked highlights under 0.35 (Lead · Design, 2026-12-15); the
+        // Static parts roll their baked highlights off from 0.1 to under 0.195 (0.2 after 8-bit rounding), so every glint's own p95 stays
+        // at or under 0.2 and the peak well under 0.35 (Lead · Design, 2026-12-15); the
         // needles are live and exempt.
         if !file.starts_with("needle") {
-            img::cap_highlights(&mut im, 0.2, 0.34);
+            img::cap_highlights(&mut im, 0.1, 0.195);
         }
         let cap = if file.starts_with("needle") {
             ""
         } else {
-            ", highlights soft-capped under 0.35"
+            ", highlights rolled off under 0.2"
         };
         let name = format!("{file}_k{i}.png");
         let rel = format!("{DIR}/{name}");
@@ -657,7 +789,7 @@ fn keep(
             im.h,
             bytes / 1024,
             sc.name,
-            keys.get(i).copied().unwrap_or(0.0),
+            keys.get(i).copied().unwrap_or(0.0)
         ));
     }
     Ok(())
@@ -677,8 +809,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, porthole)",
-        &mut rows,
+        "the cockpit binnacle plate: satin crescent with a polished edge, screen recess, shoulder slots, logo plaque, LIFTER button, two dials (ribbed collar, polished rim, clous face, turned cone, plaque, and the 6 o'clock porthole: a recessed well with a frosted floor that the live crown wheel turns in)",
+        &mut rows
     )?;
     for sp in sprites() {
         let mut sc = Scene::new(&format!("pagani_{}", sp.file), Frame::square(0.0, 0.0, sp.size));
@@ -699,7 +831,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         keep(ctx, &sc, &out, sp.file, sp.what, &mut rows)?;
     }
     let mut md = String::from(
-        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# PaganiHorologerie assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters pagani_horologerie build --set pagani_horologerie` (recipe `tools/asset-forge/src/recipes/pagani_horologerie.rs`, from board v3). The plate covers the cockpit envelope at 1:1 (1440x560 from (-720, -320), local 4K px); each sprite is a square frame with the pivot at its centre. `_k0` is the rest key, `_k1` and `_k2` the G-swing keys. The cluster draws its procedural hardware when the files are missing.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n"
     );
     for r in rows {
         let _ = writeln!(md, "{r}");
@@ -734,5 +866,38 @@ mod tests {
         let sp = sprites();
         assert_eq!(sp.len(), 3);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
+    }
+
+    #[test]
+    fn the_porthole_is_bored_through_the_face_and_the_cone() {
+        let [dy, pr] = g::PORT;
+        // Turned back by the face's 45 degrees, the bore lands on the porthole.
+        let b = unturned([0.0, dy], 45.0);
+        let (s, c) = 45.0_f32.to_radians().sin_cos();
+        let on_screen = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
+        assert!(on_screen[0].abs() < 1e-3 && (on_screen[1] - dy).abs() < 1e-3);
+        let r = g::R;
+        let face = bored(&|_| 0.0, r, b, pr + 4.0, None, 1536, 2);
+        let cone = bored(
+            &|q| 9.0 - q * 0.07,
+            0.33 * g::D,
+            [0.0, dy],
+            pr + 5.0,
+            Some(-0.2),
+            2048,
+            28,
+        );
+        for (m, hole, hr, r_out) in [(&face, b, pr + 4.0, r), (&cone, [0.0, dy], pr + 5.0, 0.33 * g::D)] {
+            // Nothing of the surface sits inside the bore or past its rim, and the bore's edge is round.
+            let dist = |v: &[f32; 3]| (v[0] - hole[0]).hypot(v[1] - hole[1]);
+            assert!(m.verts.iter().all(|v| dist(v) > hr - 0.01));
+            assert!(m.verts.iter().all(|v| v[0].hypot(v[1]) < r_out + 0.01));
+            assert!(m.verts.iter().filter(|v| (dist(v) - hr).abs() < 0.01).count() > 100);
+            assert_eq!(m.faces.len(), m.mats.len());
+            let n = m.verts.len() as u32;
+            assert!(m.faces.iter().flatten().all(|&i| i < n));
+        }
+        // The cone's bore has its wall down to the face.
+        assert!(cone.verts.iter().any(|v| (v[2] + 0.2).abs() < 1e-6));
     }
 }
