@@ -25,22 +25,22 @@ Search the web first. Fetch the GP-B concept art and logo and check B1 to B6 at 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over `fh6_kit::perspective`, the shapes and springs, `blue_noise_128.png` and `common/`; name the bespoke ComfyUI and Blender assets the exit criteria need, or record why none fits.
 - Done when: RESEARCH.md has the five-golden notes, the KPR1 to KPR5 inventory and the asset decision.
-- Done: no
+- Done: yes (2026-12-09, orch-apple-vision: RESEARCH.md 11.3 five-golden notes, 11.4 KPR1 to KPR5). 2026-12-16 board R2 adds one asset: the steel ball puck (Blender hero sprite) and a ComfyUI studio panorama for its reflection, pending R0.
 
 ### 3. Penpot board (step 2)
 Create `07 · GeodesicWell` and draw both views on the 3840 × 2160 board: the lattice floor (24 px near pitch, 2 px hairlines at alpha 46, 120 px dissolve), the well, the 28 px puck with its β notch, the κ_g path 1.5 s long, the ring at ρ = s, twelve 20 px pods at y −292, the gear at (0, −160), speed left, boost and lap right; idle, cruise, pull, limiter, braking and drift with the rim tear; the four review states per view and the motion notes. Decide RESEARCH.md §9 items 1 to 10 (well direction, puck fixed and well sliding, depth law, camera pitch per view, cell LOD, comfort switch default). Check AHP11 in both envelopes. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with both views, the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\geodesic_well\boards\`.
-- Done: no
+- Done: yes. R1 (2026-12-09) did not pass (two planes, rpm ring, readouts on the well, the tear). R2 drawn 2026-12-16 by this dash chat: D:\FH6\dashes\geodesic_well\boards\R2_round2\ (full 4K frames, both views, the four rev states with the rim as the one instrument per REV-LIMITER-SPEC section 7, the tear, the parallax pair); R0 request reviewers\requests\20261216-0915_GeodesicWell_board_R2_R0.md; R0 PASSED 2026-12-16 09:12 with one condition (the tear covered LAP), fixed in R2.1 (`R2_round2\R2.1\`, LAP 9.1:1). Imported to Penpot page `07 · GeodesicWell` (19 image boards; ids in README.md).
 
 ### 4. ComfyUI asset (step 3)
 Make the asset named at item 2 on the cloud lane with a raw-material prompt (KPR9) and vet it at 1:1 (KPR8), or carry the "no" and its reason to the handover.
 - Done when: the asset is in `assets/clusters/geodesic_well/` with its ledger row and master on D:, or the handover records the reason.
-- Done: no
+- Done: in progress. Recipe written (`recipes/geodesic_well.rs`): a studio panorama (SDXL + 4x-UltraSharp, seed 145201) as the world the steel ball mirrors; runs on the local lane (rule 15, the cloud lane is closed).
 
 ### 5. Blender asset (step 4)
 Render the asset named at item 2 through the hero library, or carry the "no" and its reason to the handover.
 - Done when: the asset is in `assets/clusters/geodesic_well/` with its ledger row and master on D:, or the handover records the reason.
-- Done: no
+- Done: in progress. The steel ball: three key swings (-135, -160, -110 degrees) and a rim-reflection pass, knee 0.13 to 0.35 on linear luminance; then Asset check and Lead · Design stage 4.
 
 ### 6. First build and direction check (step 5)
 Replace the scaffold with a first build: the projected lattice and well from live G, the pods and the readouts roughed in. Render `02_mid_cruise` in both views, post the first-build update, run the DC checklist with the `cold-reviewer` and the DC lines of the audit skills, compare with the GP-B image and the Apple Vision sibling sheet, and post `DIRECTION CHECK GeodesicWell`.
