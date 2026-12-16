@@ -19,11 +19,22 @@
 //!   outer edge from the car's live shift rpm to its limiter, drawn smaller on a narrow band). The
 //!   cluster turns them at run time, so none of them is baked into the plate.
 //!
+//! - **Sub-dial grain (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of frosted
+//!   black dial paint, made neutral (luminance only) and read by the left dial's three sub-dial
+//!   faces as their colour and fine relief. It replaces the procedural clous de Paris, whose
+//!   pyramids read in one key and vanished in another (Lead · Design's stage-4 look,
+//!   2026-12-15: "keep the face texture constant; the key should move only the light"): a grain
+//!   in the albedo stays the same in every key.
+//!
+//! The plate's light balance (Lead · Design, stage 4, 2026-12-15): the body is taken down to a
+//! p95 of about 0.08 linear and only the brightest mirror glints of the anglage, the bridges and
+//! the hub (the sharp streaks) rise towards 0.34; everything else rolls off under 0.2, so the
+//! glint p95 stays at or under 0.20 ([`balance_plate`]).
+//!
 //! Not here: the printed marks, numerals and the red sector (the kit draws them), the sapphire
 //! crystal (the kit's `OpticalGlass`), the engraved TOURS MINUTE X1000 (the kit's
 //! three-pass recess, board v2.5), the Côtes de Genève stripes and the housing's
 //! true through-holes (library gaps, RESEARCH.md §11), and the hood view (no hood board yet).
-//! Every surface is machined metal or a jewel, so no ComfyUI texture is needed.
 //!
 //! `cargo run --release -p asset-forge -- --masters bugatti_tourbillon build --set bugatti_tourbillon`
 //! (local card, under the local GPU lock). The cluster draws its procedural hardware when the
@@ -34,14 +45,55 @@ use crate::hero::frame::{self, Frame};
 use crate::hero::geom::{self, BezelSpec, Mesh, Outline};
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
+use crate::hero::texture::{self, Recipe};
 use crate::hero::{Passes, Scene};
 use crate::img;
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
 /// Output folder (repo-relative).
 const DIR: &str = "assets/clusters/bugatti_tourbillon";
 /// Cycles samples.
 const SAMPLES: u32 = 256;
+
+/// The ComfyUI sub-dial texture. The prompt names only the surface (a prompt that names a dial
+/// makes SDXL draw whole gauges into the grain).
+const SUB_GRAIN: Recipe = Recipe {
+    name: "bugatti_tourbillon_sub_grain",
+    prompt: "extreme macro photograph of frosted black anodised metal, fine uniform sandblasted \
+             matte grain with tiny soft sparkle flecks, a completely flat surface filling the \
+             whole frame, top-down, even soft diffuse light, seamless tileable texture, \
+             physically based material scan",
+    negative: "dial, gauge, instrument, clock, watch, speedometer, circle, ring, numerals, numbers, \
+               letters, ticks, needle, chrome, metal rim, bezel, scratches, dust, fingerprints, \
+               fabric, leather pores, carbon weave, glossy reflections, stripes, brushed lines",
+    seed: 25_025,
+};
+/// Size of the sub-dial texture (master and the one Blender reads).
+const GRAIN_SIZE: usize = 4096;
+/// One repeat of the grain on the sub-dials (local px).
+const GRAIN_TILE: f32 = 768.0;
+/// One standard deviation of the neutral grain round its mid-grey mean (sRGB-encoded units).
+const GRAIN_SPREAD: f32 = 0.08;
+/// The window (texture px) over which the grain's mean and spread are evened out.
+const GRAIN_WINDOW: usize = 48;
+/// The faces' relief (the leather material's grain parameter).
+const GRAIN_RELIEF: f32 = 2.0;
+/// Version of the grain normalisation, part of the neutral grain's file name.
+const GRAIN_NORMALISE: &[u8] = b"bugatti_tourbillon neutral sub grain v1";
+/// The sub-dial albedo is this tint over the neutral grain (mean 0.214 linear): about 0.01,
+/// frosted black.
+const SUB_TINT: [f32; 3] = [0.045, 0.048, 0.055];
+/// The plate's exposure before the highlight roll-off (linear scale): the body's p95 lands at
+/// about 0.08 (Lead · Design, stage 4: 0.06 to 0.10).
+const PLATE_EXPOSURE: f32 = 0.5;
+/// Raw linear luminance from which a mirror glint becomes a streak (full at [`STREAK_TO`]).
+const STREAK_FROM: f32 = 0.8;
+/// See [`STREAK_FROM`].
+const STREAK_TO: f32 = 1.0;
+/// The body's highlight roll-off (knee, cap) and the streaks' (knee, cap), linear.
+const BODY_CAP: (f32, f32) = (0.1, 0.2);
+const STREAK_CAP: (f32, f32) = (0.2, 0.345);
 
 /// The board's layout in local 4K px round the cockpit anchor (1920, 1835), y down. Board v2.4
 /// (the layout of v2.3) builds it from a 1000 px design width `W` with its top at 1539: the centre dial at
@@ -298,7 +350,7 @@ fn dial_bezel(sc: &mut Scene, name: &str, at: [f32; 2], z: f32, r_in: f32, w: f3
 }
 
 /// The cockpit movement plate.
-fn plate_scene() -> Scene {
+fn plate_scene(grain: &Path) -> Scene {
     let fr = Frame::envelope(&frame::COCKPIT);
     let mut sc = Scene::new("bugatti_plate_cockpit", fr);
     sc.samples = SAMPLES;
@@ -415,7 +467,7 @@ fn plate_scene() -> Scene {
     ));
     sc.add(Part::extrude("window", window(0.0), z + 4.8, 0.3, 0.0, m::recess()));
     dial_bezel(&mut sc, "centre_bezel", [cx, cy], top, r, 12.0);
-    // Left dial: plate, three clous-de-Paris sub-dials in steel rings, bezel.
+    // Left dial: plate, three frosted sub-dials (the ComfyUI grain) in steel rings, bezel.
     let [lx, ly, lr] = g::L;
     sc.add(Part::face(
         "left_plate",
@@ -430,7 +482,13 @@ fn plate_scene() -> Scene {
             *s,
             z + 0.3,
             g::SUB_R,
-            mat::guilloche([0.011, 0.012, 0.014], "clous", 4.0).named("sub_clous"),
+            mat::leather([0.01, 0.01, 0.011], GRAIN_RELIEF)
+                .named("sub_frosted")
+                .set("texture", grain.to_string_lossy().to_string())
+                .set("tile_px", GRAIN_TILE)
+                .set("tint", serde_json::json!(SUB_TINT))
+                .set("sheen", 0.0)
+                .rough(0.55),
         ));
         sc.add(Part::ring(
             &format!("sub{i}_ring"),
@@ -747,11 +805,14 @@ fn keep(
         .collect();
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::load(path)?.to_channels(4);
-        // Lead · Design's static-highlight rule (2026-12-15): the static plate's baked highlights
-        // roll off under 0.195 linear (knee 0.1). The live parts (hands, train, chatons) move or
-        // change state, so they keep their glints.
-        // The smoked chaton is a static state too (asset check A10, 2026-12-15).
-        if file == "plate_cockpit" || file == "shift_chaton_off" {
+        // Lead · Design's static-highlight rule (2026-12-15): a static part's peak stays under
+        // 0.35 and its glint p95 at or under 0.20. The plate keeps a dark body with sparse sharp
+        // streaks (stage 4); the smoked chaton is a static state too (asset check A10) and rolls
+        // off under 0.195. The live parts (hands, train, lit chatons) move or change state, so
+        // they keep their glints.
+        if file == "plate_cockpit" {
+            balance_plate(&mut im);
+        } else if file == "shift_chaton_off" {
             img::cap_highlights(&mut im, 0.1, 0.195);
         }
         let name = format!("{file}_k{i}.png");
@@ -769,13 +830,82 @@ fn keep(
     Ok(())
 }
 
-/// Builds the movement plate and the sprites, and writes the ledger.
+/// The plate's light balance (straight alpha, sRGB-encoded): exposure [`PLATE_EXPOSURE`], then
+/// every pixel rolls off under [`BODY_CAP`], except the brightest raw glints (from
+/// [`STREAK_FROM`], fully at [`STREAK_TO`]), which roll off under [`STREAK_CAP`] instead. The hue
+/// is kept (the linear RGB is scaled); alpha is untouched.
+fn balance_plate(im: &mut img::Img) {
+    let c = im.c;
+    if c < 3 {
+        return;
+    }
+    let roll = |y: f32, (knee, cap): (f32, f32)| {
+        if y <= knee {
+            y
+        } else {
+            let span = cap - knee;
+            knee + span * (1.0 - (-(y - knee) / span).exp())
+        }
+    };
+    for px in im.data.chunks_exact_mut(c) {
+        let lin = [img::srgb_decode(px[0]), img::srgb_decode(px[1]), img::srgb_decode(px[2])];
+        let y = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        if y <= 0.0 {
+            continue;
+        }
+        let z = y * PLATE_EXPOSURE;
+        let s = ((y - STREAK_FROM) / (STREAK_TO - STREAK_FROM)).clamp(0.0, 1.0);
+        let s = s * s * (3.0 - 2.0 * s);
+        let base = roll(z, BODY_CAP);
+        let out = base + (roll(z, STREAK_CAP) - base) * s;
+        let k = out / y;
+        for (v, l) in px.iter_mut().zip(lin) {
+            *v = img::srgb_encode(l * k);
+        }
+    }
+}
+
+/// A neutral copy of the SDXL grain in `dir` ([`img::neutral_luma`]): luminance only, its mean
+/// at mid grey and one standard deviation at [`GRAIN_SPREAD`], so the faces' brightness comes
+/// from [`SUB_TINT`] and not from how dark SDXL drew the surface. Named by a fingerprint of the
+/// source and of these settings, so the plate re-renders when either changes.
+fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
+    let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
+    let fp = crate::ledger::fingerprint(&[
+        &bytes,
+        GRAIN_NORMALISE,
+        &GRAIN_SPREAD.to_le_bytes(),
+        &GRAIN_WINDOW.to_le_bytes(),
+    ]);
+    let out = dir.join(format!("bugatti_tourbillon_sub_grain_neutral_{}.png", &fp[..12]));
+    if out.is_file() {
+        return Ok(out);
+    }
+    let flat = img::neutral_luma(&img::load(src)?, GRAIN_WINDOW, GRAIN_SPREAD);
+    img::save_png(&flat, &out, false, true)?;
+    Ok(out)
+}
+
+/// Builds the sub-dial grain (ComfyUI), the movement plate and the sprites (Blender), and writes
+/// the ledger.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("bugatti_tourbillon")?;
     let mut rows = Vec::new();
-    let plate = plate_scene();
+    // 1. ComfyUI: the sub-dial grain, made neutral so the faces' brightness is the material's.
+    println!("  comfyui sub-dial grain ({GRAIN_SIZE} px, seed {})", SUB_GRAIN.seed);
+    let sdxl = texture::make_texture(&ctx.paths, &SUB_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
+    let grain = neutral_grain(&sdxl, &scratch.join("textures"))?;
+    rows.push(format!(
+        "| (no runtime file: rendered into the plate's sub-dial faces) | seamless sub-dial texture | {s}x{s} | master | comfyui:bugatti_tourbillon::SUB_GRAIN (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed}, made neutral (`{neutral}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the colour and fine relief of the left dial's three sub-dial faces (one repeat per {GRAIN_TILE} px). Master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\comfyui\\{name}.png` |",
+        s = GRAIN_SIZE,
+        seed = SUB_GRAIN.seed,
+        neutral = grain.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        name = SUB_GRAIN.name,
+    ));
+    // 2. Blender: the plate and the sprites.
+    let plate = plate_scene(&grain);
     println!("  blender movement plate (cockpit, {} parts)", plate.parts.len());
     let out = plate.render(&ctx.paths, &scratch.join("plate_cockpit"))?;
     keep(
@@ -783,7 +913,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         "plate_cockpit",
-        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, titanium X bridges, ruby bearings, logo recess, window, clous sub-dials",
+        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, titanium X bridges, ruby bearings, logo recess, window, frosted sub-dials (ComfyUI grain); dark body with sparse streaks",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -859,7 +989,7 @@ mod tests {
 
     #[test]
     fn the_scene_and_sprites_are_complete() {
-        let sc = plate_scene();
+        let sc = plate_scene(Path::new("grain.png"));
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
         assert_eq!(sp.len(), 11);
