@@ -95,8 +95,8 @@ impl Art {
             brackets: sprite("brackets", 197.0),
             hub_cap: sprite("hub_cap", 30.0),
             hand_rpm: sprite("hand_rpm", 264.0),
-            hand_speed: sprite("hand_speed", 348.0),
-            hand_power: sprite("hand_power", 228.0),
+            hand_speed: sprite("hand_speed", 364.8),
+            hand_power: sprite("hand_power", 260.4),
             hand_torque: sprite("hand_torque", 147.0),
             plate: set(setup, "plate_cockpit"),
         }

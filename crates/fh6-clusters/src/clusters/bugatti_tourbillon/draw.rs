@@ -764,23 +764,13 @@ impl BugattiTourbillon {
             &Shape::round_rect(Rect::from_center_size(s, vec2(1.72 * SUB_R, 5.0)), 1.5),
             Color::rgb_u32(0x4A_4E54),
         );
-        let up = s + vec2(1.0, -15.0);
-        icon(p, up, &[(-7.0, -2.0), (-4.0, 2.0), (2.0, 2.0), (7.0, -3.0)], 1.2, white);
-        icon(p, up, &[(-3.0, -1.0), (2.0, -1.0), (2.0, -4.0)], 1.2, white);
-        let down = s + vec2(1.0, 17.0);
-        icon(p, down, &[(0.0, -6.0), (0.0, 1.0)], 1.2, white);
-        icon(p, down, &[(0.0, -5.0), (3.0, -5.0)], 1.2, white);
-        icon(p, down, &[(0.0, -2.5), (3.0, -2.5)], 1.2, white);
-        let wave = [
-            (-7.0, 3.0),
-            (-4.7, 2.0),
-            (-2.4, 3.0),
-            (-0.1, 4.0),
-            (2.2, 3.0),
-            (4.5, 2.0),
-            (6.8, 3.0),
-        ];
-        icon(p, down, &wave, 1.2, white);
+        // A tyre and its axle: the front pair reads up, the rear pair down.
+        for (y, axle) in [(-16.0, "F"), (16.0, "R")] {
+            let tyre = s + vec2(-5.5, y);
+            p.stroke(&Shape::circle(tyre, 4.6), white, Stroke::new(2.4));
+            p.fill(&Shape::circle(tyre, 1.1), white);
+            label(p, s + vec2(6.0, y), axle, font, cap, white);
+        }
         let reach = 0.82 * SUB_R;
         baton(p, s, half(self.sat[2].value()), reach, 4.0, 1.0);
         baton(p, s, 180.0 - half(self.sat[3].value()), reach, 4.0, 1.0);
@@ -904,7 +894,7 @@ impl BugattiTourbillon {
         for deg in RUBY_AT {
             ruby(p, at(RT, 0.28 * RTR, deg), RUBY_RIGHT_PX, 0.0, false);
         }
-        self.draw_hand(p, &self.art.hand_power, (RT, p_deg(self.sat[0].value())), 0.82 * RTR, w);
+        self.draw_hand(p, &self.art.hand_power, (RT, p_deg(self.sat[0].value())), 0.92 * RTR, w);
         self.draw_hand(
             p,
             &self.art.hand_torque,
@@ -945,7 +935,7 @@ impl BugattiTourbillon {
         let v = finite_or(self.speed_hand.value(), 0.0).clamp(0.0, top);
         let speed = SPEED_START_DEG + SPEED_SWEEP_DEG * v / top;
         self.draw_hand(p, &self.art.hand_rpm, (C, rev), 0.575 * R, w);
-        self.draw_hand(p, &self.art.hand_speed, (C, speed), 0.80 * R, w);
+        self.draw_hand(p, &self.art.hand_speed, (C, speed), 0.84 * R, w);
         if !art::turned(p, &self.art.hub_cap, C, 0.0, Color::WHITE, w) {
             p.fill(&Shape::circle(C, 13.0), steel(C, 13.0));
             p.fill(&Shape::circle(C, 4.0), pal.roles.oled_black);

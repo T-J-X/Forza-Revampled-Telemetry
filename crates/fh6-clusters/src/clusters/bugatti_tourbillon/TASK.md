@@ -108,3 +108,10 @@ Next, in this order:
 5. After the merge: the Skin row in the OSD. Every other skin needs its own Asset check PASS first.
 
 The film: `D:\FH6\dashes\bugatti_tourbillon\video\making_of.mp4`, its edit in `film\edit\cut.py`. The menu chapter shows the Skin row as planned; the OSD does not have it yet.
+
+### After the save (17:25 UTC)
+
+- Lead - Design stage 4 on b7c9eb07: PASS, one must-fix (tyre icons instead of oil and coolant): done in code.
+- Gate items 1 and 2: the speed hand is 0.84 R and the power hand 0.92 of its dial, in the recipe and the code. The render is `D:\FH6\dashes\bugatti_tourbillon\renders\code_hands`; Lead - Design still has to re-check it.
+- Item 4: the outer lip of the lower openings already meets the photo; the inner hole (`LOWER_IN`) stops short at the window-side corner. Retrace it at 5x, board first.
+- Open: items 3 (racks and levers), 4, 5 (hull over the pods), 6 (square emblem demo), the RESEARCH rows (8, 9), the clamp-tab fold line and the hand contrast at idle.

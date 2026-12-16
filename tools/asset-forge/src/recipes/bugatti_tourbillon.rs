@@ -130,7 +130,7 @@ const FACE_MEAN: f32 = 0.03;
 const FACE_GAIN_MAX: f32 = 4.0;
 /// The speed hand's length as a share of the centre radius (board v2.8: reference 02 measured
 /// with a protractor, the real tip reaches the speed scale).
-const SPEED_HAND: f32 = 0.80;
+const SPEED_HAND: f32 = 0.84;
 /// The centre wheel's pitch radius: its tips at the cluster's `CENTRE_WHEEL_R` (0.30 R less a
 /// wheel's pitch radius less 1 px).
 const CENTRE_PITCH_R: f32 = 0.30 * g::C[2] - g::WHEEL[0] - 1.0 - 2.5;
@@ -2128,7 +2128,7 @@ fn sprites() -> Vec<Sprite> {
         Sprite {
             file: "hand_speed",
             size: 2.0 * (SPEED_HAND * cr + 6.0),
-            what: "the speed hand (0.80 R, to the speed scale as the real car's; white inlay in a steel frame)",
+            what: "the speed hand (0.84 R, to the speed scale as the real car's; white inlay in a steel frame)",
             parts: baton_hand("hand_speed", [SPEED_HAND * cr, 0.17 * cr], 0.18 * cr, 0.15 * cr, 9.0, 3.4, 0.56 * cr),
         },
         Sprite {
@@ -2147,9 +2147,9 @@ fn sprites() -> Vec<Sprite> {
         },
         Sprite {
             file: "hand_power",
-            size: 2.0 * (0.80 * rr + 6.0),
-            what: "the power hand (0.80 of the right dial's radius, white inlay in a steel frame)",
-            parts: baton_hand("hand_power", [0.80 * rr, 0.20 * rr], 0.21 * rr, 0.20 * rr, 7.6, 3.2, 0.0),
+            size: 2.0 * (0.92 * rr + 6.0),
+            what: "the power hand (0.92 of the right dial's radius, white inlay in a steel frame)",
+            parts: baton_hand("hand_power", [0.92 * rr, 0.20 * rr], 0.21 * rr, 0.20 * rr, 7.6, 3.2, 0.0),
         },
         Sprite {
             file: "hand_torque",
