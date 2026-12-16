@@ -19,3 +19,13 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters aurora_veil
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster AuroraVeil --stats
 ```
 `preview-export --cluster` writes `mockups/AuroraVeil/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Penpot
+Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · AuroraVeil` `9d73f38e-fe6d-80be-8009-10e27a5fa825`.
+
+| Board | ID | Export on the FH6 drive |
+|---|---|---|
+| r1 · 02 mid cruise (orchestrator board, 2026-12-09; did not pass) | `9d73f38e-fe6d-80be-8009-10e2bcc78c50` | `D:\FH6\dashes\aurora_veil\boards\r1_02_mid_cruise.png` |
+| r2 · 02 · mid cruise (cockpit) | `e6f68f9c-9d7e-8081-8009-1aca9300404b` | `boards\r2\penpot_r2_02_mid_cruise.png` |
+| r2 · 03 · at shift, held under limiter (cockpit) | `e6f68f9c-9d7e-8081-8009-1aca930ee452` | `boards\r2\penpot_r2_03_shift_held.png` |
+| r2 · states, motion, r1 findings | `e6f68f9c-9d7e-8081-8009-1aca931c51e7` | `boards\r2\penpot_r2_states_board.png` |
