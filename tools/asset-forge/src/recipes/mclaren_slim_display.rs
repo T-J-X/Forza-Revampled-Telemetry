@@ -198,6 +198,14 @@ const FACE_KEYS: [(&str, f32); 4] = [("f1", 0.2), ("f2", 0.45), ("f3", 0.7), ("f
 /// asked of plates v3 (its corners had 4 to 6 px above 0.35), and its dark ramp is dithered before
 /// the 8-bit quantise (plates v3's f4 showed one-level steps at stretch).
 const FACE_GLINT_CAP: f32 = 0.35;
+/// The static plates' soft knee (Lead · Design, stage 4 on plates v3.1): relative luminance
+/// (linear) up to [`KNEE_START`] is kept, and above it rolls off smoothly toward
+/// [`FACE_GLINT_CAP`], so only a glint's tip nears 0.35 (v3.1: the hinge knuckles ran to 0.83 and
+/// the ring lips to 0.61).
+const KNEE_START: f32 = 0.20;
+/// The strip scene's light under the plate rig: v3.1's key 2 lit the hinge rail to a static p95
+/// of 0.339 (cap 0.20), so the strip runs at this share of the plate rig.
+const STRIP_POWER: f32 = 0.6;
 /// The fold line (hood-local y; 4K y 1650, the board's FOLD_Y): the hinge's axis.
 const FOLD_Y: f32 = -110.0;
 /// The piano hinge on the strip's lower rail: x span (inside the rail's straight run, which
@@ -283,6 +291,8 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             let mut small = img::box_down(&img::load(beauty)?, job.down());
             if job.fold_k.is_some() {
                 finish_face(&mut small);
+            } else if job.stem != "needle" {
+                knee_static(&mut small);
             }
             let bytes = img::save_png(&small, &out_dir.join(&name), false, true)?;
             rows.push(blender_row(&job, i, &name, beauty, bytes));
@@ -436,6 +446,42 @@ fn finish_face(im: &mut img::Img) {
     }
 }
 
+/// The knee of a relative luminance `l` (linear): kept up to [`KNEE_START`], then
+/// `start + (cap - start) (1 - e^(-(l - start) / (cap - start)))`, which leaves the slope 1 at the
+/// start and stays under [`FACE_GLINT_CAP`].
+fn knee(l: f32) -> f32 {
+    if l <= KNEE_START {
+        return l;
+    }
+    let room = FACE_GLINT_CAP - KNEE_START;
+    KNEE_START + room * (1.0 - (-(l - KNEE_START) / room).exp())
+}
+
+/// Passes a static plate through [`knee`]: each pixel's colour is scaled in linear light so its
+/// luminance is the knee's, keeping its hue, and floored to an 8-bit level when it was scaled, so
+/// the quantise cannot lift it back. Transparent pixels are left alone.
+fn knee_static(im: &mut img::Img) {
+    if im.c < 3 {
+        return;
+    }
+    for y in 0..im.h {
+        for x in 0..im.w {
+            if im.c == 4 && im.get(x, y, 3) <= 0.0 {
+                continue;
+            }
+            let l = img::luma(im.get(x, y, 0), im.get(x, y, 1), im.get(x, y, 2));
+            if l <= KNEE_START {
+                continue;
+            }
+            let k = knee(l) / l;
+            for ch in 0..3 {
+                let enc = img::srgb_encode(img::srgb_decode(im.get(x, y, ch)) * k);
+                im.set(x, y, ch, (enc * 255.0).floor() / 255.0);
+            }
+        }
+    }
+}
+
 /// The runtime stem of the face at unfold key frame `key`.
 fn face_stem(key: &str) -> &'static str {
     match key {
@@ -574,9 +620,10 @@ fn track_floor() -> Mat {
     mat::anodised([0.010, 0.010, 0.011]).rough(0.5).named("msd_track_floor")
 }
 
-/// The hinge knuckles: brushed gunmetal, grain along the barrel (x).
+/// The hinge knuckles: satin brushed gunmetal, grain along the barrel (x); satin (0.55, v3.1 was
+/// 0.34) so the barrels' highlight spreads soft instead of glinting to 0.83.
 fn hinge_metal() -> Mat {
-    mat::brushed(metal::GUNMETAL).rough(0.34).named("msd_hinge")
+    mat::brushed(metal::GUNMETAL).rough(0.55).named("msd_hinge")
 }
 
 /// The needle: slightly rough polished chrome facets and a black underside.
@@ -854,6 +901,7 @@ fn knuckle_spans() -> Vec<(f32, f32)> {
 /// rail.
 fn strip_scene() -> Scene {
     let mut s = plate("mclaren_slim_display_strip", STRIP_FRAME, true);
+    s.rig = s.rig.clone().power(STRIP_POWER);
     let [cx, cy, w, h] = STRIP_WINDOW;
     s.add(Part::mesh(
         "strip_rim",
@@ -1320,6 +1368,39 @@ mod tests {
     }
 
     #[test]
+    fn the_static_knee_keeps_the_body_and_rolls_glints_off_under_the_cap() {
+        // Below the knee nothing moves; above it the curve rises, stays continuous and under 0.35.
+        assert_eq!(knee(0.1), 0.1);
+        assert!((knee(KNEE_START + 1e-4) - KNEE_START).abs() < 2e-4);
+        let mut last = KNEE_START;
+        for i in 1..=100 {
+            let v = knee(KNEE_START + i as f32 * 0.01);
+            assert!(v > last && v < FACE_GLINT_CAP, "{v}");
+            last = v;
+        }
+        // A plate from black to white, opaque: after the knee and the 8-bit quantise every pixel
+        // is under the cap, and the dark body is untouched.
+        let mut a = img::Img::from_fn(256, 1, 4, |x, _| {
+            let v = x as f32 / 255.0;
+            [v, v, v, 1.0]
+        });
+        let before = a.clone();
+        knee_static(&mut a);
+        for x in 0..a.w {
+            let q = |ch: usize| (a.get(x, 0, ch) * 255.0).round() / 255.0;
+            let l = img::luma(q(0), q(1), q(2));
+            assert!(l < FACE_GLINT_CAP, "x {x}: {l}");
+            let l0 = img::luma(before.get(x, 0, 0), before.get(x, 0, 1), before.get(x, 0, 2));
+            if l0 <= KNEE_START {
+                assert_eq!(a.get(x, 0, 0), before.get(x, 0, 0));
+            }
+        }
+        // Only the static plates take the knee: the live needle keeps its chrome, the faces their
+        // own finish.
+        assert!(jobs().iter().any(|j| j.stem == "needle" && j.fold_k.is_none()));
+    }
+
+    #[test]
     fn the_face_finish_caps_glints_and_dithers_the_ramp_the_same_every_run() {
         // A ramp from black to past the cap, opaque, with one transparent pixel.
         let mut a = img::Img::from_fn(64, 4, 4, |x, _| {
@@ -1628,7 +1709,12 @@ mod tests {
             if j.stem == "needle" {
                 assert!((key - 1.6 * NEEDLE_POWER).abs() < 1e-4);
             } else {
-                assert!((key - 1.6 * RIG_POWER).abs() < 1e-4, "{} key {key}", j.stem);
+                let k = if j.stem == "strip" {
+                    RIG_POWER * STRIP_POWER
+                } else {
+                    RIG_POWER
+                };
+                assert!((key - 1.6 * k).abs() < 1e-4, "{} key {key}", j.stem);
                 let sky = j
                     .scene
                     .rig
@@ -1636,7 +1722,7 @@ mod tests {
                     .iter()
                     .find(|l| l.name == "sky")
                     .map_or(1.0, |l| l.power);
-                assert!((sky - 0.14 * SKY_SHARE * RIG_POWER).abs() < 1e-4);
+                assert!((sky - 0.14 * SKY_SHARE * k).abs() < 1e-4);
             }
         }
     }
