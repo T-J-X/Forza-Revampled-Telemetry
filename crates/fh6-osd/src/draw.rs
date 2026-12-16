@@ -369,12 +369,13 @@ struct Ink {
     /// never so grey that the field reads as a slate or navy box.
     field: Color,
     text: FontId,
-    /// The text family at [`STRONG_WEIGHT`] (the Cluster card's centre name), or the text face.
+    /// The text family at [`STRONG_WEIGHT`] (the focused row's help line, the tags, the keycap letters), or the
+    /// text face.
     strong: FontId,
     display: FontId,
 }
 
-/// The weight of the Cluster card's centre name (Titillium Web SemiBold, as on the board).
+/// The weight of [`Ink::strong`] (Titillium Web SemiBold, as on the board).
 const STRONG_WEIGHT: u16 = 600;
 
 impl Ink {
@@ -2717,7 +2718,7 @@ mod tests {
     }
 
     /// The shipped text face and its SemiBold, which the OSD sets keycap letters, the face
-    /// buttons' letters and the Cluster card's centre name in.
+    /// buttons' letters and the focused row's help line in.
     fn shipped_fonts_and_strong() -> (Fonts, FontId, FontId) {
         let (mut fonts, text) = shipped_fonts();
         let path = concat!(
