@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters gt7_modular_tripod
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster Gt7ModularTripod --stats
 ```
 `preview-export --cluster` writes `mockups/Gt7ModularTripod/`: the 4 review states at 4K (cockpit and hood), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (drawn ahead by orch-motorsport, 2026-12-08)
+Penpot page `07 · Gt7ModularTripod` `489cb0aa-4cff-80d3-8009-10e47fa37a57`, round 1: 02 mid cruise (cockpit) `489cb0aa-4cff-80d3-8009-10e47fdd35b7`, drawn to `RESEARCH.md` §11.4 and §11.7 (GT7's Normal View meter at scale 0.79, tyre block left out; MFD page G-G). Exports and the side-by-side with GT7: `D:\FH6\dashes\gt7_modular_tripod\boards\`. Sent to orch-reviewers (`board`). Still to draw: the other three states, the other MFD pages and the hood layout.

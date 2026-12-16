@@ -19,3 +19,6 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters sim_pit_wall
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster SimPitWall --stats
 ```
 `preview-export --cluster` writes `mockups/SimPitWall/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (drawn ahead by orch-motorsport, 2026-12-08)
+Penpot page `07 · SimPitWall` `716abfcb-648b-80e7-8009-10e854822edd`, round 1: 04 drift braking (cockpit) `716abfcb-648b-80e7-8009-10e854aa5bfe`, drawn to `RESEARCH.md` §11.6 (three columns: g-g square, gear and speed stack, LIVE / MAX table; LED row and learned power-curve rev bar across the top). Exports: `D:\FH6\dashes\sim_pit_wall\boards\`. Sent to orch-reviewers (`board`). Still to draw: the other three states.
