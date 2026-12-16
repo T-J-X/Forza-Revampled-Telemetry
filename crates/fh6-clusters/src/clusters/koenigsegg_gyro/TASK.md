@@ -2,7 +2,11 @@
 
 The dash's thread keeps this file current; each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-01
+## State on 2026-12-16
+
+- GO from Orchestrator · Hypercar; branch `claude/dash-koenigsegg_gyro`, draft PR #147. Plates in (`assets/clusters/koenigsegg_gyro/`), board v3 R0 PASS. Module written; build, board v4 for the corner changes, renders, goldens, gates, handover and closing review remain. GPU work is local only (the cloud lane is closed).
+
+## Earlier state, 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
 - Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Jesko SmartCluster inventory); not yet checked by a dash thread.
