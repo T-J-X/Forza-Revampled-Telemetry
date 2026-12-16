@@ -20,7 +20,15 @@ cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster SkylineR34Mfd --sta
 ```
 `preview-export --cluster` writes `mockups/SkylineR34Mfd/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
 
-## Design board plan (Penpot page `07 · SkylineR34Mfd`)
+## Board v4.1 (2026-12-16): the current design
+
+Drawn offline (`D:\FH6\dashes\skyline_r34_mfd\boards\v4\gen4.mjs`, `visual-review render-svg`); its README there has the zone table, every answer and the departures. It replaces the floating-tile layout below, on orch-retro's findings of 2026-12-01, the design sign-off board (issue #105) and REV-LIMITER-SPEC section 4:
+- The R34's two dials on one satin aluminium binnacle with an arch per dial: tachometer (20,-40) R 240 with the gear window in the oil-pressure slot (cap 136), speedometer (478,-40) R 200, 0-320 km/h, speed digits in its odometer LCD window.
+- The real MFD housing on the centre-console side (x -720..-250): screen (bars by default; history + F-TORQUE and G pages by OSD key), REV. LED, PUSH ENTER/RESET, joystick, button row, and the logo zone on its lower bezel.
+- No lamp row: the revs ride on the needle, a red zone from the live shift rpm to the limiter with a limiter mark, the REV. LED (steady at the shift; on the limiter only its 22 px lens strobes, white-hot on, dark off) and a steady amber gear-window rim at the shift.
+- Dropped: the 12-lamp row, the digital speed box, the mini speedometer, the floating tiles, the fuel dial.
+
+## Design board plan, v1 to v3 (superseded by v4.1; kept for the history)
 
 Written 2026-11-28 after LIBRARY DONE, from `RESEARCH.md` and TJX's direction (sections 17: realistic period hardware, customisable colours). The board is the design; this is the brief it is built from, in 4K frame px. Cockpit envelope 1440 × 560 from (1200, 1515), anchor (1920, 1835). Detached parts on true black, no slab; the two MFD tiles keep a thin charcoal pod bezel because the real MFD is physical hardware (8.9).
 

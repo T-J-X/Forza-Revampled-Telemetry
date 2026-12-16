@@ -254,3 +254,22 @@ Sibling check (`DGM11`): `PorscheAnalog` is the other rendered-dial Retro dash (
 - `KPR3`: yes. `common::needle_dial` (`DialScale` for the rpm → angle map, `NeedleDial` for the needle spring), `common::shift` (`ShiftLights`, `PodStyle`, `draw_pod`, `LimiterCue`), `common::bezel`, `common::label` (`logo_zone`, `micro_label`), `common::VirtualLight`, `housing::shown` (this dash has no housing slab: `default_for` stays as the registry sets it), `review::STATES` and `sequence_frame`. The MFD tile, the PEAK-quadrant dial and the F-TORQUE non-linear scale are new and private to this module (nothing in `common/` draws them).
 - `KPR4`: planned for steps 3 and 4: the recipe uses `hero::Scene` over `Frame::envelope(&frame::COCKPIT)` with `Part::ring`/`face`/`bezel`/`extrude` and `mat::` plastics; `tach_ring_440` is reused, not re-rendered.
 - `KPR5`: departures to justify: the MFD pod housing (rounded-rect charcoal plastic bezel with the deep screen step, 8.9) and the gear/speed LCD window frames are new Blender parts built from `Part::extrude` and `Part::bezel` (no existing part has the R34 pod's step); no new optical effect.
+
+## 20. As built and board v4.1 (2026-12-16)
+
+**Inputs the dash reads** (all in the synthetic golden packets, so cleared by the 97% rule): rpm, max rpm, gear, speed, throttle, brake, acceleration (G), velocity (body slip for the F-TORQUE model), drivetrain type, power (engine torque = P ÷ ω) and boost. Shift and limiter come from the shared Signals (`shift_rpm`, the limiter state).
+
+**Not read** (each was a real readout; the replacement in brackets): fuel (the stock fuel dial is dropped in v4; fuel is in the full packet but not in the golden packets, so it is not cleared), injector duty (torque load, % of this car's peak torque), oil, water, cabin, intake and exhaust temperatures and oil pressure (not shown; the oil-pressure slot holds the gear window), the real front-axle torque (F-TORQUE is a labelled MODEL, section 9 and 11; its body-slip input comes from velocity, a verified field, and the review states must set `drivetrain_type` 2 to show it), tyre temperatures (not cleared), the lap timer (not shown).
+
+**Departures** (replacing section 6 where they differ):
+- No lamp row: the R34's own REV. LED (M9) in the MFD housing is the shift light (REV-LIMITER-SPEC section 4); at the shift it is joined by a steady amber rim on the gear window (RL20), and on the limiter it is overdriven white-hot.
+- The gear window in the oil-pressure slot (the real car has no gear readout).
+- The odometer LCD window shows the speed (the odometer is not sent).
+- The MFD sits beside the binnacle in its own housing, not on the centre console; the bar page shows 3 rows (BOOST, THROTTLE, TORQUE) without the pictograms (no room at this screen width).
+- F-TORQUE prints 0, 4, 10, 20 and 40 of the real 12 labels.
+- The tachometer's scale follows the car (end a thousand past the limiter's thousand) and its red print follows the live zone, shift rpm to limiter.
+- Printed ink is held at or under 0.20 relative luminance (the OLED static cap), so the stock cool-white numerals read grey; live data stays brighter.
+
+**Correction to section 9 (source A5):** the handbrake rule (front share forced to 0 with the handbrake) comes from an aftermarket controller, not the R34's own ATTESA E-TS Pro; the model does not use it.
+
+**Texture vetting (2026-11-29, recorded here):** the SDXL dial print and pod plastic failed 1:1 twice (v1: reptile scales and dune ridges; v2: fabric folds, sand patches, seam crosses); v3 (paint-macro wording) passed on the sprites. The v3 dial-print master came back orange (the "orange peel" wording); only its luminance reaches Blender. Both are re-vetted by Tools · Asset check with the v4 plates.
