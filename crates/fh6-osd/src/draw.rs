@@ -83,8 +83,14 @@ const DRIVE_MIN_SCALE: f32 = 0.6;
 const DEFAULT_SEAT_MM: f32 = -45.0;
 /// Black pool behind the live cluster.
 const LIVE_SCRIM: f32 = 0.35;
-/// Cluster envelope width the thumbnails are fitted to (tokens cockpit envelope).
-const ENVELOPE_W: f32 = 1440.0;
+/// The envelope a thumbnail is fitted to, as in the tokens' `layout` (4K px, local to the
+/// anchor, x y w h): the cockpit's, or the hood's for a dash made for the hood alone
+/// ([`thumb_envelope`]).
+const COCKPIT_ENVELOPE: [f32; 4] = [-720.0, -320.0, 1440.0, 560.0];
+const HOOD_ENVELOPE: [f32; 4] = [-880.0, -220.0, 1760.0, 400.0];
+/// The share of a card the envelope fills, so a dash drawn to its envelope's edge (Bonnet Line)
+/// keeps clear of the card's rim.
+const THUMB_FILL: f32 = 0.96;
 
 /// Screen geometry for a target size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1466,6 +1472,8 @@ struct CardLook {
     face: f32,
     rim_px: f32,
     bright_rim: bool,
+    /// Text under this cap height (target px) is left out of the card's dash.
+    min_text_px: f32,
 }
 
 /// The centre card: an opaque face and a 3 px muted rim that marks the selected dash.
@@ -1474,6 +1482,7 @@ const CENTRE_LOOK: CardLook = CardLook {
     face: 1.0,
     rim_px: 3.0,
     bright_rim: true,
+    min_text_px: CENTRE_MIN_TEXT_PX,
 };
 /// A side card: a 62% face and a 2 px hairline rim.
 const SIDE_LOOK: CardLook = CardLook {
@@ -1481,6 +1490,7 @@ const SIDE_LOOK: CardLook = CardLook {
     face: 0.62,
     rim_px: 2.0,
     bright_rim: false,
+    min_text_px: THUMB_MIN_TEXT_PX,
 };
 /// How far a side card's centre sits from the column's middle.
 const SIDE_DX: f32 = CENTRE_W * 0.5 + SIDE_GAP + SIDE_W * 0.5;
@@ -1506,6 +1516,10 @@ const CENTRE_NAME_MIN_CAP: f32 = 40.0;
 /// Text under this size in a thumbnail draws as a grey bar: thumbnails keep the gear, the speed
 /// and the shapes.
 const THUMB_MIN_TEXT_PX: f32 = 12.0;
+/// The centre card's text floor: it shows the chosen dash at 0.42x, where a 12 px floor left
+/// its labels and pods empty (audit W6); at 7 px they draw, as on the board, while the live view
+/// beside the panel shows the dash at full size.
+const CENTRE_MIN_TEXT_PX: f32 = 7.0;
 
 /// The largest cap from `start` down to `floor`, in 1 px steps, at which `width(cap)` is within
 /// `max_w`; `floor` when none is.
@@ -1612,18 +1626,37 @@ fn thumb_card(
         p.save();
         p.clip(rect, radius);
         let world = p.current_transform();
-        let s = world.scale_factor() * size.x / ENVELOPE_W;
-        let c = world.apply(centre + vec2(0.0, size.y * 0.06));
+        // The dash's own envelope fills the card (a hood dash's is wider than the cockpit's), its
+        // centre on the card's centre.
+        let (view, env) = thumb_envelope(t.theme);
+        let local = THUMB_FILL * (size.x / env.width()).min(size.y / env.height());
+        let s = world.scale_factor() * local;
+        let c = world.apply(centre - env.center() * local);
         // Thumbnails skip their glass backdrops: each would copy and blur the whole frame.
         p.set_backdrops(false);
-        p.set_min_text_px(THUMB_MIN_TEXT_PX * world.scale_factor());
+        p.set_min_text_px(look.min_text_px * world.scale_factor());
         p.set_transform(Affine::scale(s).then(&Affine::translate(c)));
-        let layout = Layout::centered(c, s, inp.frame.size);
+        let mut layout = Layout::centered(c, s, inp.frame.size);
+        layout.view = view;
+        layout.envelope = env;
         t.cluster.draw(p, &layout);
         p.restore();
     }
     let rim = if look.bright_rim { ink.muted() } else { ink.hair() };
     p.stroke(&Shape::round_rect(rect, radius), rim, Stroke::rim_px(look.rim_px));
+}
+
+/// The view and envelope a thumbnail of `theme` draws in: the hood's for a dash whose catalog row
+/// offers the hood alone (Bonnet Line), else the cockpit's.
+fn thumb_envelope(theme: ClusterTheme) -> (View, Rect) {
+    let hood_only =
+        fh6_clusters::catalog::entry(theme).is_some_and(|e| e.views.hood && !e.views.cockpit && !e.views.raised_hud);
+    let ([x, y, w, h], view) = if hood_only {
+        (HOOD_ENVELOPE, View::Hood)
+    } else {
+        (COCKPIT_ENVELOPE, View::Cockpit)
+    };
+    (view, Rect::from_xywh(x, y, w, h))
 }
 
 fn keyboard_card(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
@@ -1895,6 +1928,16 @@ fn field_colour(acc: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thumbnails_fit_the_envelope_their_dash_draws_in() {
+        let (view, env) = thumb_envelope(ClusterTheme::Gt7HoodPro);
+        assert_eq!(view, View::Hood);
+        assert_eq!(env.width(), 1760.0);
+        let (view, env) = thumb_envelope(ClusterTheme::LiquidGlass);
+        assert_eq!(view, View::Cockpit);
+        assert_eq!(env.width(), 1440.0);
+    }
 
     #[test]
     fn accent_avoids_the_warning_red() {
