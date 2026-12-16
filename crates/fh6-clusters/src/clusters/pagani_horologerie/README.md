@@ -34,3 +34,9 @@ Page `07 · PaganiHorologerie` (`aafb1b1d-d2ca-802d-8009-07f01e2754ec`) in the m
 The board's vector source (`gen.mjs`), its 4K renders and 1:1 envelope crops are in `D:\FH6\dashes\pagani_horologerie\boards\v1\`.
 
 Board v2 (2026-12-08, after a pre-review of v1): `0b0f2908-51fb-80d7-8009-10e7a78ff7b3` (01 idle), `…10e7b378def0` (02 mid cruise), `…10e7b4d07ce1` (03 redline strobe), `…10e7b6357b93` (04 drift braking), notes `…10e7b6584c7d`; renders and source in `D:\FH6\dashes\pagani_horologerie\boards\v2\`.
+
+Page `07 · PaganiHorologerie` is `aafb1b1d-d2ca-802d-8009-07f01e2754ec`. The boards the code follows (2026-12-16, each 3840x2160, eight states: 01 idle, 02 mid cruise, 03 build-up, 04 shift, 05 limiter tip on, 05b tip off, 06 drift braking with the LAT G / LONG G fallback, 07 a four-digit torque):
+
+- Board v3.4 (blur-gate type, cream print #E8DEC8, whole drum neighbours), rows y 16200 and 18600: `44c4c06d-a570-8063-8009-1a68c045809d` (01), `…1a68c056833a` (02), `…1a68c0668f2c` (03), `…1a68c076b739` (04), `…1a68c0851798` (05), `…1a68c092cb5c` (05b), `…1a68c0a0cd73` (06), `…1a68c0af1f9f` (07), notes `…1a68c0bd4527`; source `D:\FH6\dashes\pagani_horologerie\boards\v3.4\` (`gen44.mjs`).
+- Board v3.3 (plaque units, small row units, the G fallback, build-up 9 px at 0.85), rows y 21200 and 23600: `d59a49ac-ae0a-8079-8009-1a6499b91d6c` (01), `…1a6499c778e9` (02), `…1a6499d45da2` (03), `…1a6499e11943` (04), `…1a6499edd8cd` (05), `…1a6499f8e68d` (05b), `…1a649a0516d8` (06), `…1a649a1253ca` (07), notes `…1a649a1de5fa`; source `boards\v3.3\` (`gen43.mjs`).
+- Board v3.1 (orch-hypercar), rows y 11200 and 13600, six states.

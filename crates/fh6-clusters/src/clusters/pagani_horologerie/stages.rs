@@ -198,7 +198,7 @@ impl RevState {
 /// Which of the board's three lights a part shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hue {
-    /// The printed ink, `#D9CDB4` (the build-up arc); the lip's unlit edge is [`LIP_DARK`].
+    /// The printed ink, `#D9CDB4` (the build-up arc; drawn in the palette's ink role); the lip's unlit edge is [`LIP_DARK`].
     Ink,
     /// The shift's warm, `#FFE9C2`, steady.
     Warm,

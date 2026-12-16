@@ -65,7 +65,7 @@ pub(super) struct Faces {
     pub numeral: FontId,
     /// The screen's values (Saira Condensed 600, narrower, so a 4-digit torque clears the drum).
     pub value: FontId,
-    /// Labels and units (Titillium Web 600).
+    /// Labels and units (Titillium Web 700).
     pub label: FontId,
     /// The logo zone's wordmark.
     pub wide: FontId,

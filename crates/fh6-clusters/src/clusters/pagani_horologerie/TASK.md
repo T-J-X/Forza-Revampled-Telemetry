@@ -12,6 +12,18 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Plate v3: **BACK** from Tools · Asset check (2026-12-15: A11/A4, the same 6 px diagonal grooves on the crescent and both faces; A10, port bridge p95 0.50). Plate v4 is orch-hypercar's (recipe on PR #88; this branch does not touch `tools/asset-forge/src/recipes/pagani_horologerie.rs`). Pipeline stage 4 binds: no visual code until plate v4 passes Asset check and Lead · Design's 1:1 look.
 - Code: first build on plate v4.2 (2026-12-15, `ae62889a`, R1-ready): the scaffold is replaced. Models with unit tests: `geom.rs` (zone table from board v3), `scale.rs` (270° per-car rev scale, speed scale, live red zone), `stages.rs` (the four rev stages, ring level, drum lip, hub lamp), `drum.rs` (gear drum roll), `porthole.rs` (28:30 and 48:30 gearing), `readout.rs` (the six screen figures in both unit systems), `needles.rs` (needle springs and the first-race-start sweep). Goldens: 4 on WSL lavapipe, checked twice, byte-identical. Open: RL13 height (lip and ring strobe taller than 42 px, asked Lead · Design), plate v4.3 drop-in.
 
+## 2026-12-16 (R1 gate fixes, after NOT READY at 182a5b4d)
+
+- Gate report: `D:\FH6\dashes\pagani_horologerie\review\r1_gate_182a5b4d\GATE-R1-R12.md` (yes: R1, R12, RL13 (c)).
+- Sprites v5.2 (`cdf3c1f0`, Asset check PASS Check 5) dropped in at `68e9eb50`: hub sprite unturned over a blade-only needle, ring-lit crown wheel. Done: yes.
+- Motion: needles critically damped, never past the data; drum readable on its first frame; crown-wheel blur round the axis. Done: yes (unit tests).
+- Boards v3.3 and v3.4 (Penpot page 07, rows y 11200 to 18600), then code: cream print, RL18, plaque units, small row units with fit, LAT G / LONG G fallbacks, build-up, blur-gate type, drum neighbours. Done: yes.
+- Direction check (cold reviewer, blind read, glance, static, stretch): recorded in HANDOVER. Decision: go with changes; V13 and V17 noes are the plate finishes with Lead · Design. Done: yes.
+- Docs: RESEARCH departures and reuse reasons, AGENTS Done-means. Done: yes.
+- Goldens (two writes byte-identical, two checks), live bench (active, parked, scaffold), workspace gate (dash_gates G2 needed `g_long` in the matrix row), `## Closing review` lines 1 to 67 with the noes reported (27, 30, 32, 34, 35, 44 cadence, RL12), R1-READY. Done: yes.
+- Next: orch-hypercar runs R1 and the six-lead panel; Lead · Design rules on the plate's recreation gaps.
+- Not on this branch: the plate's recreation gaps (clous faces, plain crescent, lit rim) wait for Lead · Design.
+
 ## 2026-12-16 (plate v5.1 PASS)
 
 - Plate v5.1 (`b17d3a80`, Asset check PASS Check 4) dropped in at `d63b679b`; the per-dash `ASSETS.md` says "a flat dark floor", not "frosted" (orch-hypercar: no bead-blast texture is visible).
