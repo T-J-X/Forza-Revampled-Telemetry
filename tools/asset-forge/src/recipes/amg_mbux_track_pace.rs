@@ -16,7 +16,7 @@
 //! - **Map glass (ComfyUI, SDXL):** dark smoked glass with a faint polish haze, grey, seamless:
 //!   the face under the lap map.
 //!
-//! `cargo run --release -p asset-forge -- --masters D:\FH6\dashes\amg_mbux_track_pace\masters build
+//! `cargo run --release -p asset-forge -- --masters amg_mbux_track_pace build
 //! --set amg_mbux_track_pace` on the local 3070 lane, holding `gpu.lock` through `gpu-lock`
 //! (`--only textures` or `--only blender` runs one half). Geometry is in 4K px relative to the
 //! cockpit anchor (1920, 1835); keep it in step with the board generator
@@ -465,7 +465,7 @@ fn write_ledger(ctx: &Ctx, rows: &[String]) -> Result<()> {
         .filter(|l| name(l).is_some_and(|n| !made.contains(&n) && ctx.abs(&format!("{DIR}/{n}")).is_file()))
         .map(str::to_string);
     let mut md = String::from(
-        "# AmgMbuxTrackPace assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters D:\\FH6\\dashes\\amg_mbux_track_pace\\masters build --set amg_mbux_track_pace` on the local 3070 lane (recipe `tools/asset-forge/src/recipes/amg_mbux_track_pace.rs`; `--only textures` or `--only blender` runs one half). Board v3.1 (2026-12-16). The dash has no housing: every plate floats on black, and the glass is clear. The cluster draws procedural parts when files are missing. No maker's mark is in any file.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgMbuxTrackPace assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_track_pace build --set amg_mbux_track_pace` on the local 3070 lane (recipe `tools/asset-forge/src/recipes/amg_mbux_track_pace.rs`; `--only textures` or `--only blender` runs one half). Board v3.1 (2026-12-16). The dash has no housing: every plate floats on black, and the glass is clear. The cluster draws procedural parts when files are missing. No maker's mark is in any file.\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in rows.iter().cloned().chain(kept) {
         let _ = writeln!(md, "{r}");
