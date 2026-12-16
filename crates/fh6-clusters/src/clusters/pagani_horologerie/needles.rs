@@ -57,11 +57,15 @@ impl Needle {
     }
 }
 
-/// The first-race-start sweep: idle until the first frame racing is on, then up and down once.
+/// The first-race-start sweep: up and down once on the first observed `race_on` false → true
+/// after launch. A dash built while racing (a rebuild, the OSD, a review still) never saw the
+/// false, so it takes the car as it is and never sweeps (RetroCyber's boot, PorscheAnalog's
+/// panel finding 1).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Sweep {
     t: f32,
     started: bool,
+    seen_off: bool,
 }
 
 impl Sweep {
@@ -71,13 +75,16 @@ impl Sweep {
         Self::default()
     }
 
-    /// Advances: starts on the first frame `race_on` is true, never again.
+    /// Advances: starts on the first `race_on` rising edge, never again; a first frame that is
+    /// already racing spends the sweep without running it.
     pub fn update(&mut self, race_on: bool, dt: f32) {
-        if !self.started && race_on {
-            self.started = true;
-            self.t = 0.0;
-        } else if self.started {
+        if self.started {
             self.t += finite_or(dt, 0.0).max(0.0);
+        } else if !race_on {
+            self.seen_off = true;
+        } else {
+            self.started = true;
+            self.t = if self.seen_off { 0.0 } else { SWEEP_UP_S + SWEEP_DOWN_S };
         }
     }
 
@@ -147,9 +154,22 @@ mod tests {
     }
 
     #[test]
-    fn the_sweep_never_pulls_a_needle_below_its_live_value() {
+    fn a_dash_built_mid_race_never_sweeps() {
         let mut s = Sweep::new();
         s.update(true, DT);
+        assert!(!s.animating(), "the first frame is already racing");
+        assert_eq!(s.apply(800.0, 7_000.0), 800.0);
+        s.update(false, DT);
+        s.update(true, DT);
+        assert!(!s.animating(), "and a later race start does not replay it");
+    }
+
+    #[test]
+    fn the_sweep_never_pulls_a_needle_below_its_live_value() {
+        let mut s = Sweep::new();
+        s.update(false, DT);
+        s.update(true, DT);
+        assert!(s.animating());
         for _ in 0..45 {
             assert!(s.apply(5_000.0, 7_000.0) >= 5_000.0 - 1e-3);
             s.update(true, DT);

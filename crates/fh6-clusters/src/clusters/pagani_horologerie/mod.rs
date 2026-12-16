@@ -2,8 +2,8 @@
 //! Hypercar category, Classic Analog family, cockpit. A recreation of the Pagani Utopia cluster
 //! (`RESEARCH.md`): two bright-metal dials in a satin crescent (rev counter left, speedometer
 //! right), a porthole at 6 o'clock in each whose crown wheel turns with its needle, and the
-//! central screen holding the gear drum and six figures (board v3.1, R0 PASS; plate v4.2,
-//! Tools · Asset check PASS and Lead · Design's stage-4 look, 2026-12-15).
+//! central screen holding the gear drum and six figures (board v3.1, R0 PASS; plate v5.1,
+//! Tools · Asset check PASS and Lead · Design's stage-4 look, 2026-12-16).
 //!
 //! The rev indication is built into the tach's own chapter ring (TJX's golden rule): it fills from
 //! `stage2` × the live shift rpm, turns warm and steady at the shift, and red and strobing only on

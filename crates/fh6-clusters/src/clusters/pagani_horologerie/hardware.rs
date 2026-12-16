@@ -1,6 +1,6 @@
-//! The rendered hardware: plate v4.2 from `assets/clusters/pagani_horologerie/` (recipe
-//! `tools/asset-forge/src/recipes/pagani_horologerie.rs`, Tools · Asset check PASS 2026-12-15,
-//! Check 2), loaded once at startup. Each part has three keys: `_k0` at the virtual light's rest
+//! The rendered hardware: plate v5.1 from `assets/clusters/pagani_horologerie/` (recipe
+//! `tools/asset-forge/src/recipes/pagani_horologerie.rs`, Tools · Asset check PASS 2026-12-16,
+//! Check 4), loaded once at startup. Each part has three keys: `_k0` at the virtual light's rest
 //! azimuth (−135°) and `_k1` / `_k2` at its swing (−160°, −110°), cross-faded by
 //! [`light_weights`]. The plate covers the cockpit envelope at 1:1 (1440 × 560 from
 //! [`geom::ORIGIN`]); each sprite is a square frame with its pivot at the centre. Every part has a
