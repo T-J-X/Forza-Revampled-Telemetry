@@ -2,6 +2,18 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
+## Paused 2026-12-16 (usage hold until the 12-22 reset or the Project Lead's ring)
+
+Done so far: board v3 (R0 PASS 09:37), plate v2 (Asset check PASS, Lead · Design stage 4 PASS for code 13:20), committed 35d94017 and 0c57b2e3 (draft PR 167).
+
+Next steps, in order, on resume:
+1. Stage 4 condition (before goldens): the recipe already has `cap_highlights(KNEE 0.12, CEILING 0.30)` (committed WIP, not built). Run the asset-forge clippy, tests and release build on the build lane. Re-render the plate on the local lane, then `git checkout` the four shared ledgers. Check that p95 ≤0.20 and max <0.30, post the top luminance bins to Lead · Design (a mail row plus a `send_message` ring), then commit the plate files.
+2. Dash code: `mod.rs` is the first full draft (WIP, **never compiled yet**). Run `cargo clippy -p fh6-clusters --all-targets -- -D warnings` and `cargo test -p fh6-clusters --lib bionic` through gpu-lock, then fix the API errors. Run rustfmt.
+3. Add the Done-line maths tests: θ_p 45° at the five points, 48 struts, crossings and arc length (the RESEARCH values use r₀ 150; board v3 uses r₀ 176, so state which applies).
+4. `dash_gates`: copy the observed row into TELEMETRY_USAGE_MATRIX after checking each input.
+5. Run preview-export, the visual review, the ≥21-frame flash audit (WCAG 2.3.1) and RL17. Post P5 and P6.
+6. Goldens on WSL lavapipe (twice). Run the perf bench, write HANDOVER.md, then R1-READY to orch-hypercar, the six-lead panel and the merge (rule 16).
+
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the shared scaffold (`Scaffold::new`).

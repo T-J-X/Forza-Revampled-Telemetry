@@ -16,8 +16,10 @@
 //!   bond groove where it meets its node. The skin is dark satin bead-blast (the Spyder's
 //!   NeuralNode, `ref_26`); the spot faces are turned discs under hex flange bolts; the ten beam
 //!   windows are recessed smoked glass (gloss black) that the kit lights from inside.
-//! - Three keys (`_k0` rest, `_k1`, `_k2` the G-swing keys), highlights rolled off from 0.1 to
-//!   under 0.195 (Lead · Design's static-highlight rule, 2026-12-15).
+//! - Three keys (`_k0` rest, `_k1`, `_k2` the G-swing keys), highlights rolled off from
+//!   [`KNEE`] to under [`CEILING`]: Lead · Design's stage 4 (2026-12-16) moved the plate v2 knee
+//!   (0.1 to 0.195, which piled the crests against the cap) to 0.12 to 0.30, inside the
+//!   static-highlight rule's 0.35, with the plate's p95 kept at or under 0.2.
 //!
 //! Not here: the window light (build-up, shift, the limiter strobe), the gear and its double
 //! hexagon, speed, tiles, tyre rings, lamps and labels, the hub's limiter reflection and the
@@ -881,6 +883,11 @@ fn satin_rig(base: &crate::hero::rig::Rig) -> crate::hero::rig::Rig {
     }
     r
 }
+/// Highlight roll-off: linear luminance above `KNEE` rolls towards `CEILING` (stage 4).
+const KNEE: f32 = 0.12;
+const CEILING: f32 = 0.30;
+// The static-highlight rule's ceiling for a plate's glints is 0.35 (Lead · Design).
+const _: () = assert!(KNEE < CEILING && CEILING <= 0.35);
 const RIG_POWER: f32 = 0.4;
 const SKY_POWER: f32 = 0.35;
 
@@ -910,12 +917,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     let mut rows = Vec::new();
     for (i, path) in out.beauty.iter().enumerate() {
         let mut im = img::box_down(&img::load(path)?.to_channels(4), MASTER_SCALE.round().max(1.0) as usize);
-        img::cap_highlights(&mut im, 0.1, 0.195);
+        img::cap_highlights(&mut im, KNEE, CEILING);
         let name = format!("plate_cockpit_k{i}.png");
         let rel = format!("{DIR}/{name}");
         let bytes = img::save_png(&im, &ctx.abs(&rel), false, true)?;
         rows.push(format!(
-            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\bionic_spaceframe\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1 at 2x then box-filtered, frame ({:.0}, {:.0}) {:.0}x{:.0} px, highlights rolled off under 0.2); key azimuth {:.0}° | MIT (asset-forge) | the printed frame (board v3): Michell spiral members smooth-unioned into webbed nodes, Warren-truss beam with ten smoked window lenses, hub ring, hexagon module frames, lamp bars, column-mount pads; dark satin bead-blast skin, turned spot faces, hex flange bolts, bond grooves |",
+            "| `{name}` | colour, straight alpha | {}x{} | {} KB | blender:hero (Cycles {SAMPLES} samples, seed 0, master `D:\\FH6\\dashes\\bionic_spaceframe\\masters\\hero_{}\\beauty_{i}.png`, ortho 1:1 at 2x then box-filtered, frame ({:.0}, {:.0}) {:.0}x{:.0} px, highlights rolled off from {KNEE} to under {CEILING}); key azimuth {:.0}° | MIT (asset-forge) | the printed frame (board v3): Michell spiral members smooth-unioned into webbed nodes, Warren-truss beam with ten smoked window lenses, hub ring, hexagon module frames, lamp bars, column-mount pads; dark satin bead-blast skin, turned spot faces, hex flange bolts, bond grooves |",
             im.w, im.h, bytes / 1024, sc.name, fr.x, fr.y, fr.w, fr.h, keys.get(i).copied().unwrap_or(0.0)
         ));
     }
