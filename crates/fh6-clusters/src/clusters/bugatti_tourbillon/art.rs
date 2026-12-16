@@ -41,6 +41,12 @@ impl Sprite {
 pub struct Art {
     pub plate: Set,
     pub wheel: Sprite,
+    /// The 40-tooth centre wheel (board v2.8).
+    pub centre_wheel: Sprite,
+    /// The right dial's 18-tooth wheel under each of its rubies (board v2.8).
+    pub wheel_right: Sprite,
+    /// The hands' turned hub cap (board v2.8).
+    pub hub_cap: Sprite,
     pub pinion: Sprite,
     pub rack: Sprite,
     pub hand_rpm: Sprite,
@@ -90,10 +96,13 @@ impl Art {
         };
         Self {
             wheel: sprite("wheel24", 52.0),
+            centre_wheel: sprite("wheel40", 91.0),
+            wheel_right: sprite("wheel18", 35.0),
+            hub_cap: sprite("hub_cap", 30.0),
             pinion: sprite("pinion10", 32.0),
             rack: sprite("rack", 71.0),
             hand_rpm: sprite("hand_rpm", 264.0),
-            hand_speed: sprite("hand_speed", 323.0),
+            hand_speed: sprite("hand_speed", 365.0),
             hand_sub: sprite("hand_sub", 103.0),
             hand_power: sprite("hand_power", 228.0),
             hand_torque: sprite("hand_torque", 147.0),

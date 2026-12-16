@@ -47,3 +47,34 @@ This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at
 - Board v2.7 is on Penpot page `07 · BugattiTourbillon` (README.md lists the board IDs).
 - orch-hypercar's gate pre-walk at b40389d2 (8 NO, 4 PENDING; `D:\FH6\dashes\bugatti_tourbillon\review\gate_prewalk_b40389d2\GATE-PREWALK.md`) is worked next: board v2.8, then code.
 
+## 2026-12-16 11:45 UTC: boards v2.8 and v2.8a, and the code for the gate pre-walk
+- Board v2.8 (orch-hypercar's pre-walk at b40389d2). Changes:
+  - plain frosted sub-dial faces;
+  - a brushed-steel X bridge and a square hub plate with a turned centre;
+  - the fourth ruby at 9 o'clock with the 44 px logo zone beside it;
+  - speed hand 0.84 R;
+  - every static print at or under 0.19;
+  - speed ticks clear of the rubies;
+  - the inlay steady on the limiter and the gear pulse;
+  - the satellite type fixes;
+  - the right dial's wheels and numerals 2 to 10;
+  - the fuel hand dimmed at a full tank.
+  Lead · Design's R0: everything yes except RL13 (the flashing box was 27x61 px).
+- Board v2.8a: only the last stones flash (four at the board car; diff box 21x35 px). In Name mode the driver's name goes on the 1 / 250 plate. Re-check asked at 11:39.
+- Code that follows the boards (uncommitted until the re-check):
+  - `printed()` caps every static colour;
+  - `jewels::inlay_level` and `RowGeometry::strobe_from`;
+  - `HeroGear::update_on_limiter`;
+  - the logo zone always draws through the shared `logo_zone` (brand) at the static cap, and Name mode uses the plate;
+  - `has_band` (`MIN_LIMITER_RPM`);
+  - `REV_TOP_MAX` 40 with saturating maths and numerals every 5 thousand past 24;
+  - named constants, `pub(crate)`, `#[expect]`, and `arc_text` measures each glyph once;
+  - new tests: RL14 breath, the 120 rpm hysteresis to the rpm, the steady inlay, the strobe window, the band floor, and the numeral steps.
+- Recipe (Blender after the re-check):
+  - plain sub-dial faces;
+  - `bridge_steel` and `hub_turned`;
+  - the hub plate and the 9 o'clock jewel, with no logo recess;
+  - sprites `wheel40`, `wheel18` and `hub_cap`;
+  - `hand_speed` at 0.84 R;
+  - `bake_sub_faces` returns an error on a size mismatch instead of doing nothing.
+- RESEARCH.md §11.5 now matches the code, and §11.v has the v2.8 rows and the corrected inlay row. spec.md has the current design.

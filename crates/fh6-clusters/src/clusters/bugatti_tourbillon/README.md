@@ -45,3 +45,15 @@ Image boards at y 11000 on the same page, from `D:\FH6\dashes\bugatti_tourbillon
 | `02_mid_cruise` | `59651fc1-7154-80a4-8009-1ae81d8c1ca4` |
 | `04_shift` (at shift, under limiter) | `59651fc1-7154-80a4-8009-1ae81dad5ece` |
 | `05_limiter` | `59651fc1-7154-80a4-8009-1ae81dcc757e` |
+
+### Board v2.8 / v2.8a (orch-hypercar's gate pre-walk; Lead · Design R0 on v2.8 all yes but RL13, v2.8a for the re-check, 2026-12-16)
+Image boards at y 13500 and 15800 on the same page, from `D:\FH6\dashes\bugatti_tourbillon\boards\v2.8\` (`gen28.mjs`) and `v2.8a\` (`gen28a.mjs`):
+
+| Board | ID |
+|---|---|
+| v2.8a `05_limiter` (last 4 rubies white-hot, first 3 lit) | `59651fc1-7154-80a4-8009-1aee7beeebe5` |
+| v2.8a `05b_limiter_off` (diff box 21x35 px) | `59651fc1-7154-80a4-8009-1aee7c1705cc` |
+| v2.8a `07_name_mode` (name on the 1 / 250 plate) | `59651fc1-7154-80a4-8009-1aee7c44f4b6` |
+| v2.8 `01_rest` | `59651fc1-7154-80a4-8009-1aee7c71688a` |
+| v2.8a `04_shift` | `59651fc1-7154-80a4-8009-1aee7c98d8c7` |
+| v2.8 `06_drift_braking` (fuel full, hand dimmed) | `59651fc1-7154-80a4-8009-1aee7cc4cf96` |

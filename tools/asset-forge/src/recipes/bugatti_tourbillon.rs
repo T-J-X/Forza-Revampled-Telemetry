@@ -8,12 +8,14 @@
 //!   1:1 over the whole envelope: the machined housing (one smooth union of the three dials, a
 //!   polished anglage round its edge, dark brushed flats) with its four triangular openings; the
 //!   stepped polished bezels of the three dials; the dial plates; the raised rev ring; the brushed
-//!   titanium X bridge and its hub; the logo-zone recess; the gear/speed window; the left dial's
-//!   three clous-de-Paris sub-dials in their rings; the right dial's titanium X and its four ruby
+//!   steel X bridge and its square hub plate with a turned centre; the fourth ruby at 9 o'clock in
+//!   its setting, beside the logo zone (board v2.8, reference 04); the gear/speed window; the left
+//!   dial's three plain black sub-dials in their rings; the right dial's titanium X and its four ruby
 //!   bearing jewels in gold chatons. Rendered at the rest key and the two G-swing keys; the
 //!   cluster blends them with lateral G.
 //! - **Sprites (same studio, square ortho frames, pivot at the centre):** the 24-tooth wheel of the
-//!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 10-leaf
+//!   gear train (a toothed rim, crossed spokes, a ruby bearing in a gold chaton), the 40-tooth
+//!   centre wheel, the hands' turned hub cap, the 10-leaf
 //!   pinion, the rack, the hands (rev, speed, the three sub-dial hands, power and torque), and the
 //!   shift rubies' gold chaton, smoked and lit (board v2.5b: seven in one row on the chapter ring's
 //!   outer edge from the car's live shift rpm to its limiter, drawn smaller on a narrow band). The
@@ -21,13 +23,13 @@
 //!
 //! - **Sub-dial frost (ComfyUI, SDXL + 4x-UltraSharp):** a seamless 4096 px macro of frosted
 //!   black dial paint, made neutral (luminance only, evened over 16 texture px so no blotch
-//!   survives) and laid as a fine frost under the clous de Paris of the left dial's three
+//!   survives) and laid as an even fine frost on the plain black faces of the left dial's three
 //!   sub-dials: each face reads its own untiled window of the master ([`FROST_WINDOWS`], inside a
 //!   quadrant, clear of the corners and the seam-repaint cross; Asset check, 2026-12-16) at
 //!   [`FROST_SCALE`] master px per 4K px, so its grain is 1 to 2 px and no repeat shows.
 //! - **The sub-dial faces are baked constant across the keys** (Lead · Design, stage 4,
-//!   2026-12-15 and 2026-12-16: the clous pyramids read in one key and vanished in another;
-//!   "bake the clous so its pattern is constant across keys and only a gentle sheen moves"): the
+//!   2026-12-15 and 2026-12-16: the faces' pattern read in one key and vanished in another;
+//!   "bake ... so its pattern is constant across keys and only a gentle sheen moves"): the
 //!   rest key's faces, with the frost, go into all three keys, and the swing keys add only a
 //!   sheen across each face towards their light ([`bake_sub_faces`]).
 //!
@@ -91,6 +93,15 @@ const FROST_SCALE: f32 = 8.0;
 /// about 0.03"): the three faces are the same dial on the real car, so each is brought to this
 /// mean from the rest key, whatever the light did to it (the lower face rendered at 0.017).
 const FACE_MEAN: f32 = 0.03;
+/// The speed hand's length as a share of the centre radius (board v2.8: reference 02 measured
+/// with a protractor, the real tip reaches the speed scale).
+const SPEED_HAND: f32 = 0.84;
+/// The centre wheel's pitch radius: its tips at the cluster's `CENTRE_WHEEL_R` (0.30 R less a
+/// wheel's pitch radius less 1 px).
+const CENTRE_PITCH_R: f32 = 0.30 * g::C[2] - g::WHEEL[0] - 1.0 - 2.5;
+/// The right dial's four wheels under its rubies (board v2.8): pitch radius and the ruby's.
+const RIGHT_WHEEL_R: f32 = 0.085 * g::RT[2];
+const RIGHT_JEWEL_R: f32 = 0.04 * g::RT[2];
 /// Each master px of the frost is held within this many standard deviations of the neutral
 /// mean before the 8:1 average.
 const FROST_CLAMP: f32 = 2.0;
@@ -153,8 +164,9 @@ mod g {
     ];
     /// The window (gear and speed): top y, bottom y, top width, side inset, bottom sag.
     pub const WIN: [f32; 5] = [43.7, 127.7, 243.6, 18.0, 14.0];
-    /// The logo zone's centre (0.30 R at 270°) and its outer and inner square sizes.
-    pub const LOGO: [f32; 4] = [-63.0, -76.0, 56.0, 48.0];
+    /// The fourth ruby at 9 o'clock, as a share of the centre radius (board v2.8, reference 04);
+    /// the logo zone sits beside it, between the ruby and the hub plate.
+    pub const JEWEL9_R: f32 = 0.42;
     /// Sub-dial radius and centres (left dial).
     pub const SUB_R: f32 = 57.0;
     /// See [`SUB_R`].
@@ -310,6 +322,15 @@ mod m {
     pub fn plate(c: [f32; 3], name: &str) -> Mat {
         mat::spun(c).rough(0.45).named(name)
     }
+    /// The centre X bridge and hub plate: brushed steel (board v2.8; reference 02 shows bright
+    /// brushed bridges), darker than bare steel so the plate's roll-off keeps its body static-safe.
+    pub fn bridge_steel() -> Mat {
+        mat::brushed([0.40, 0.39, 0.37]).rough(0.32).named("bridge_steel")
+    }
+    /// The hub's polished turned centre (reference 04).
+    pub fn hub_turned() -> Mat {
+        mat::spun(metal::STEEL).rough(0.2).named("hub_turned")
+    }
     /// Brushed titanium, darkened to the board's #5E646B.
     pub fn titanium() -> Mat {
         mat::brushed([0.24, 0.22, 0.20]).rough(0.3).named("titanium_brushed")
@@ -430,7 +451,7 @@ fn plate_scene() -> Scene {
         }
     }
     let z = top + 0.5;
-    // Centre dial: plate, raised rev ring, the X bridge and hub, logo recess, window, bezel.
+    // Centre dial: plate, raised rev ring, the X bridge and hub plate, the 9 o'clock jewel, window, bezel.
     let [cx, cy, r] = g::C;
     sc.add(Part::face(
         "centre_plate",
@@ -457,35 +478,39 @@ fn plate_scene() -> Scene {
             z + 1.0,
             3.0,
             1.2,
-            m::titanium(),
+            m::bridge_steel(),
         ));
     }
+    // Board v2.8 (reference 04): a square hub plate with a polished turned centre, and the fourth
+    // ruby at 9 o'clock in its own setting (0.42 R), the logo zone beside it with no recess or rim.
+    sc.add(Part::extrude(
+        "hub_plate",
+        Outline::rrect(cx, cy, 44.0, 44.0, 6.0, 4),
+        z + 1.0,
+        3.4,
+        1.0,
+        m::bridge_steel(),
+    ));
     sc.add(Part::dome(
         "hub",
         [cx, cy],
-        z + 4.0,
-        17.0,
-        3.5,
-        1.5,
-        [mat::polished(metal::GUNMETAL).named("hub_cap"), m::anglage()],
+        z + 4.4,
+        15.0,
+        2.5,
+        1.0,
+        [m::hub_turned(), m::anglage()],
     ));
-    let [lx, ly, lo, li] = g::LOGO;
-    sc.add(Part::extrude(
-        "logo_rim",
-        Outline::rrect(lx, ly, lo, lo, 4.0, 4),
-        z,
+    let jewel9 = polar(cx, cy, r * g::JEWEL9_R, 270.0);
+    sc.add(Part::ring(
+        "jewel9_setting",
+        jewel9,
+        z + 0.6,
+        r * 0.03,
+        r * 0.045,
         1.6,
-        0.8,
-        mat::polished(metal::GUNMETAL).named("logo_rim"),
+        m::bridge_steel(),
     ));
-    sc.add(Part::extrude(
-        "logo_recess",
-        Outline::rrect(lx, ly, li, li, 3.0, 4),
-        z + 1.6,
-        0.2,
-        0.0,
-        m::recess(),
-    ));
+    bearing(&mut sc, "jewel9", jewel9, z + 1.2, 0.028 * r);
     sc.add(Part::extrude(
         "window_rim",
         window(2.0),
@@ -496,8 +521,9 @@ fn plate_scene() -> Scene {
     ));
     sc.add(Part::extrude("window", window(0.0), z + 4.8, 0.3, 0.0, m::recess()));
     dial_bezel(&mut sc, "centre_bezel", [cx, cy], top, r, 12.0);
-    // Left dial: plate, three clous-de-Paris sub-dials in satin steel rings, bezel (the faces are
-    // baked constant across the keys afterwards, with the ComfyUI frost: `bake_sub_faces`).
+    // Left dial: plate, three plain black sub-dials in satin steel rings, bezel (board v2.8,
+    // references 02 and 07: the real faces are plain; they are baked constant across the keys
+    // afterwards, with the ComfyUI frost: `bake_sub_faces`).
     let [lx, ly, lr] = g::L;
     sc.add(Part::face(
         "left_plate",
@@ -512,7 +538,7 @@ fn plate_scene() -> Scene {
             *s,
             z + 0.3,
             g::SUB_R,
-            mat::guilloche([0.011, 0.012, 0.014], "clous", 4.0).named("sub_clous"),
+            m::plate([0.011, 0.012, 0.014], "sub_face"),
         ));
         sc.add(Part::ring(
             &format!("sub{i}_ring"),
@@ -563,7 +589,7 @@ fn plate_scene() -> Scene {
             &format!("right_jewel{i}"),
             polar(rx, ry, rr * 0.28, *a),
             z + 0.6,
-            rr * 0.04,
+            RIGHT_JEWEL_R,
         );
     }
     sc.add(Part::dome(
@@ -647,6 +673,61 @@ fn sprites() -> Vec<Sprite> {
     let mut wsc = Scene::new("tmp", Frame::square(0.0, 0.0, 8.0));
     bearing(&mut wsc, "wheel_jewel", [0.0, 0.0], 1.8, 0.028 * g::C[2]);
     wheel.extend(wsc.parts);
+    // The centre wheel: 40 teeth, its tips 1 px inside the three wheels' pitch circles (the
+    // cluster's CENTRE_WHEEL_R), four spokes; its arbor sits under the hub.
+    let mut centre_wheel = vec![Part::mesh(
+        "centre_wheel_rim",
+        [0.0, 0.0],
+        0.0,
+        toothed_rim(
+            CENTRE_PITCH_R - 4.5,
+            CENTRE_PITCH_R - 1.5,
+            CENTRE_PITCH_R + 2.5,
+            40,
+            2.0,
+        ),
+        vec![m::train()],
+    )];
+    for a in [0.0_f32, 90.0] {
+        centre_wheel.push(Part::extrude(
+            &format!("centre_wheel_spoke_{a:.0}"),
+            rotated(
+                Outline::rrect(0.0, 0.0, 3.2, 2.0 * (CENTRE_PITCH_R - 4.0), 1.2, 2),
+                a,
+                [0.0, 0.0],
+            ),
+            0.2,
+            1.6,
+            0.4,
+            m::train(),
+        ));
+    }
+    // The right dial's wheel: 18 teeth, two spokes, the plate's ruby in its gold chaton on top
+    // (the sprite covers the baked jewel exactly, so the wheel turns under a still stone).
+    let mut right_wheel = vec![Part::mesh(
+        "right_wheel_rim",
+        [0.0, 0.0],
+        0.0,
+        toothed_rim(RIGHT_WHEEL_R - 3.0, RIGHT_WHEEL_R - 1.2, RIGHT_WHEEL_R + 1.8, 18, 1.6),
+        vec![m::train()],
+    )];
+    for a in [45.0_f32, 135.0] {
+        right_wheel.push(Part::extrude(
+            &format!("right_wheel_spoke_{a:.0}"),
+            rotated(
+                Outline::rrect(0.0, 0.0, 2.0, 2.0 * (RIGHT_WHEEL_R - 2.5), 0.8, 2),
+                a,
+                [0.0, 0.0],
+            ),
+            0.2,
+            1.2,
+            0.3,
+            m::train(),
+        ));
+    }
+    let mut rsc = Scene::new("tmp", Frame::square(0.0, 0.0, 8.0));
+    bearing(&mut rsc, "right_wheel_jewel", [0.0, 0.0], 1.6, RIGHT_JEWEL_R);
+    right_wheel.extend(rsc.parts);
     let pinion = vec![
         Part::mesh(
             "pinion",
@@ -741,6 +822,32 @@ fn sprites() -> Vec<Sprite> {
             parts: wheel,
         },
         Sprite {
+            file: "wheel40",
+            size: 2.0 * (CENTRE_PITCH_R + 6.0),
+            what: "the 40-tooth centre wheel on the hub, meshing the three wheels (board v2.8: a sprite, not a printed ring)",
+            parts: centre_wheel,
+        },
+        Sprite {
+            file: "wheel18",
+            size: 2.0 * (RIGHT_WHEEL_R + 6.0),
+            what: "the right dial's 18-tooth wheel, one under each of its four rubies, its ruby in a gold chaton as the plate's (board v2.8)",
+            parts: right_wheel,
+        },
+        Sprite {
+            file: "hub_cap",
+            size: 30.0,
+            what: "the hands' polished turned hub cap (board v2.8, reference 04)",
+            parts: vec![Part::dome(
+                "hub_cap",
+                [0.0, 0.0],
+                0.0,
+                11.0,
+                2.2,
+                0.8,
+                [m::hub_turned(), m::anglage()],
+            )],
+        },
+        Sprite {
             file: "pinion10",
             size: 32.0,
             what: "the 10-leaf pinion meshing the 12 o'clock wheel",
@@ -760,9 +867,9 @@ fn sprites() -> Vec<Sprite> {
         },
         Sprite {
             file: "hand_speed",
-            size: 2.0 * (0.74 * cr + 6.0),
-            what: "the speed hand (0.74 R, white lacquered baton with a lume insert, as the real car's)",
-            parts: hand("hand_speed", 0.74 * cr, 0.12 * cr, 7.0, lacquer(), None, true),
+            size: 2.0 * (SPEED_HAND * cr + 6.0),
+            what: "the speed hand (0.84 R, to the speed scale as the real car's; white lacquered baton with a lume insert)",
+            parts: hand("hand_speed", SPEED_HAND * cr, 0.12 * cr, 7.0, lacquer(), None, true),
         },
         Sprite {
             file: "hand_sub",
@@ -840,7 +947,7 @@ fn keep_plate(
         let azimuths: Vec<f32> = core::iter::once(rest_az).chain(sc.swing.iter().copied()).collect();
         for (i, im) in ims.iter_mut().enumerate() {
             let az = azimuths.get(i).copied().unwrap_or(rest_az);
-            bake_sub_faces(im, &rest, &frost, az - rest_az, az);
+            bake_sub_faces(im, &rest, &frost, az - rest_az, az)?;
         }
     }
     save_keys(ctx, sc, &ims, "plate_cockpit", what, rows)
@@ -918,15 +1025,21 @@ fn balance_plate(im: &mut img::Img) {
     }
 }
 
-/// Bakes the left dial's three sub-dial faces of `im` from the rest key `rest`, so their clous
+/// Bakes the left dial's three sub-dial faces of `im` from the rest key `rest`, so their finish
 /// and frost are the same in every key: inside [`FACE_R`] (a 1 px feathered edge) each pixel is
 /// the rest key's brought to [`FACE_MEAN`], times the frost (the face's own window of the neutral grain `frost`,
 /// [`FROST_WINDOWS`] at [`FROST_SCALE`], [`FROST`] per standard deviation), times a sheen of [`SHEEN`] across the face towards
 /// the key at screen azimuth `az` that has moved `moved` degrees from the rest key (none at
 /// rest). The result rolls off under [`BODY_CAP`]: a face is static.
-fn bake_sub_faces(im: &mut img::Img, rest: &img::Img, frost: &img::Img, moved: f32, az: f32) {
+fn bake_sub_faces(im: &mut img::Img, rest: &img::Img, frost: &img::Img, moved: f32, az: f32) -> Result<()> {
     if im.c < 3 || rest.w != im.w || rest.h != im.h || frost.w == 0 || frost.h == 0 {
-        return;
+        return Err(crate::error::ForgeError::Check {
+            asset: "bugatti_tourbillon plate_cockpit".into(),
+            message: format!(
+                "sub-dial bake: key {}x{}x{}, rest key {}x{}, frost {}x{}",
+                im.w, im.h, im.c, rest.w, rest.h, frost.w, frost.h
+            ),
+        });
     }
     let [ex, ey, _, _] = frame::COCKPIT.envelope;
     let (a0, a1) = ((az - moved).to_radians(), az.to_radians());
@@ -1002,11 +1115,12 @@ fn bake_sub_faces(im: &mut img::Img, rest: &img::Img, frost: &img::Img, moved: f
             }
         }
     }
+    Ok(())
 }
 
 /// A neutral copy of the SDXL grain in `dir` ([`img::neutral_luma`]): luminance only, its mean
 /// at mid grey and one standard deviation at [`GRAIN_SPREAD`], so the frost only modulates the
-/// clous and never sets how bright the faces are. Named by a fingerprint of the
+/// faces and never sets how bright the faces are. Named by a fingerprint of the
 /// source and of these settings, so the plate re-renders when either changes.
 fn neutral_grain(src: &Path, dir: &Path) -> Result<PathBuf> {
     let bytes = std::fs::read(src).map_err(|e| io_err(src, e))?;
@@ -1032,12 +1146,12 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
     let scratch = ctx.scratch("bugatti_tourbillon")?;
     let mut rows = Vec::new();
-    // 1. ComfyUI: the sub-dial frost, made neutral so it only modulates the clous.
+    // 1. ComfyUI: the sub-dial frost, made neutral so it only modulates the faces.
     println!("  comfyui sub-dial frost ({GRAIN_SIZE} px, seed {})", SUB_GRAIN.seed);
     let sdxl = texture::make_texture(&ctx.paths, &SUB_GRAIN, GRAIN_SIZE, &scratch.join("textures"))?;
     let grain = neutral_grain(&sdxl, &scratch.join("textures"))?;
     rows.push(format!(
-        "| (no runtime file: baked into the plate's sub-dial faces) | seamless sub-dial frost | {s}x{s} | master | comfyui:bugatti_tourbillon::SUB_GRAIN (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed}, made neutral over {GRAIN_WINDOW} px (`{neutral}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | a fine frost under the clous de Paris of the left dial's three sub-dial faces (each its own untiled window, centred at {FROST_WINDOWS:?} of the master, {FROST_SCALE} master px per 4K px, {FROST} per standard deviation), the same in every key. Master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\comfyui\\{name}.png` |",
+        "| (no runtime file: baked into the plate's sub-dial faces) | seamless sub-dial frost | {s}x{s} | master | comfyui:bugatti_tourbillon::SUB_GRAIN (SDXL base 1.0 + refiner when installed, 1024², half-offset seam repaint, 4x-UltraSharp) seed={seed}, made neutral over {GRAIN_WINDOW} px (`{neutral}`) | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | an even fine frost on the plain black faces of the left dial's three sub-dials (each its own untiled window, centred at {FROST_WINDOWS:?} of the master, {FROST_SCALE} master px per 4K px, {FROST} per standard deviation), the same in every key. Master `D:\\FH6\\dashes\\bugatti_tourbillon\\masters\\comfyui\\{name}.png` |",
         s = GRAIN_SIZE,
         seed = SUB_GRAIN.seed,
         neutral = grain.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
@@ -1052,7 +1166,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         &plate,
         &out,
         &grain,
-        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, titanium X bridges, ruby bearings, logo recess, window, clous sub-dials with a ComfyUI frost, baked constant across keys; dark body with soft-kneed streaks",
+        "the cockpit movement plate: housing with anglage and four openings, three stepped bezels, dial plates, rev ring, a brushed steel X bridge and a square hub plate with a turned centre, ruby bearings with the fourth at 9 o'clock, window, plain black sub-dials with a ComfyUI frost, baked constant across keys; dark body with soft-kneed streaks",
         &mut rows,
     )?;
     for sp in sprites() {
@@ -1156,7 +1270,7 @@ mod tests {
                 }
             }
         }
-        bake_sub_faces(&mut swing, &rest, &frost, 0.0, -135.0);
+        bake_sub_faces(&mut swing, &rest, &frost, 0.0, -135.0).expect("same sizes");
         let s = g::SUBS[0];
         let (cx, cy) = ((s[0] - ex) as usize, (s[1] - ey) as usize);
         // The face's centre is the rest key's at FACE_MEAN; outside the face (on its outer side,
@@ -1166,7 +1280,7 @@ mod tests {
         assert!((swing.get(cx - g::SUB_R as usize - 3, cy, 0) - 0.6).abs() < 1e-6);
         // A swing key adds a sheen: one side of the face brighter than the other.
         let mut moved = flat(0.6);
-        bake_sub_faces(&mut moved, &rest, &frost, 25.0, -110.0);
+        bake_sub_faces(&mut moved, &rest, &frost, 25.0, -110.0).expect("same sizes");
         let r = (FACE_R * 0.8) as usize;
         assert!((moved.get(cx + r, cy, 0) - moved.get(cx - r, cy, 0)).abs() > 1e-3);
     }
@@ -1199,7 +1313,7 @@ mod tests {
         let sc = plate_scene();
         assert!(sc.parts.len() > 40, "{}", sc.parts.len());
         let sp = sprites();
-        assert_eq!(sp.len(), 11);
+        assert_eq!(sp.len(), 14);
         assert!(sp.iter().all(|s| !s.parts.is_empty() && s.size > 20.0));
         let rim = toothed_rim(15.0, 18.0, 22.0, 24, 2.0);
         assert_eq!(rim.verts.len(), 4 * 24 * 7);

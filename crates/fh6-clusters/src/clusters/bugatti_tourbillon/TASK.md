@@ -2,13 +2,19 @@
 
 The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
 
-## State on 2026-12-16 (11:30 UTC)
+## State on 2026-12-16 (11:45 UTC)
 
-- Status on `main`: ☐ (the scaffold). On branch `claude/admiring-cray-fd889f` (draft PR #135) the dash is built: `b40389d2` replaced the scaffold with board v2.7 (1:1 with the real cluster in mph, TJX 2026-12-16).
-- Board: v2.7 passed Lead · Design's R0 on 2026-12-16 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.7\`).
-- Assets: plate v3 (clous and an even ComfyUI frost on the sub-dials, glints on a soft knee) and white lacquered hands, rendered on the 3070; Asset check and Lead · Design's stage 4 on plate v3 and every sprite are filed in one row.
-- Gates: recipe tests, clippy and `dash_gates` (15/15) green on 2026-12-16; goldens on WSL lavapipe, the live bench and the closing review are in progress (HANDOVER.md).
-- The six-lead panel is orch-hypercar's to run, planned for about 13:30 UTC (Project Lead).
+- Status on `main`: ☐ (the scaffold). On branch `claude/admiring-cray-fd889f` (draft PR #135), `07720e40` holds the dash at board v2.7 with plate v3 and the lacquer hands.
+- Board: v2.8 (orch-hypercar's gate pre-walk) got Lead · Design's R0 at 11:27, all yes except RL13. v2.8a fixes RL13 and Name mode; the re-check was asked at 11:39 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.8a\`).
+- Code and recipe for v2.8a are written and checked on the build lane. They are not committed until the re-check passes.
+- Then, in order:
+  1. plate v3.1 and the new sprites on the 3070 (behind merge jobs);
+  2. preview-export with logo zones Name, Both and a Toyota (car 247), and the live bench;
+  3. one commit;
+  4. one Asset check row for plate v3.1 and all the sprites;
+  5. Lead · Design's stage 4;
+  6. goldens twice on WSL lavapipe, `dash_gates`, the closing review and R1-READY to orch-hypercar.
+- The six-lead panel is orch-hypercar's to run after R1-READY.
 
 ## What is left, in order
 
@@ -19,7 +25,7 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 - Done: yes (RESEARCH.md §11.5).
 
 ### 3. Draw the board (step 2)
-- Done: yes (boards v1.1 to v2.7; Penpot page `07 · BugattiTourbillon`; v2.7 R0 PASS).
+- Done: yes (boards v1.1 to v2.8a; Penpot page `07 · BugattiTourbillon`; v2.8a R0 PASS, Lead · Design 2026-12-16 11:39).
 
 ### 4. Blender and ComfyUI assets (steps 3 and 4)
 - Done: no, until Asset check passes plate v3 and the sprites, and Lead · Design passes stage 4.

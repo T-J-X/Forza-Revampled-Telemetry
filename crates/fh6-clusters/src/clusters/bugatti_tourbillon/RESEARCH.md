@@ -280,27 +280,27 @@ The videos were not watched (no tool here plays video). See 11.6.
 
 ### 11.5 Reuse gate (kit-and-prebuild-reuse-gate), findings yes/no
 
-| Item | Reuse? | Note |
+Rewritten on 2026-12-16 (board v2.8a) to say what the code and the recipe actually use; the 2026-12-01 table planned some reuse that the build replaced, and each such line now says why.
+
+| Item | Used? | Where, or why not |
 |---|---|---|
-| `fh6-kit` Painter SDF shapes, gradients, MSDF text | yes | dials, ticks, numerals, window |
-| `fh6-kit` mesh pass (glTF) | yes | only if the skeleton and wheels are meshed |
-| `fh6-kit` optics (`OpticalGlass`, sapphire) | yes | crystal over each dial and the window lens |
-| `fh6-kit` logo (`CarLogo`) | yes | logo zone; the real dial's EB sits in the skeleton at 9 o'clock |
-| `fh6-kit` fluid, particles, perspective | no | not on this car |
-| `common/needle_dial.rs` `DialScale` angle maths | yes | rpm scale; its face drawing no |
-| `common/bezel.rs` (`BezelForm::circle`, `lit_rim`, `chamfer_level`) | yes | the three polished bezels |
-| `common/label.rs`, `common/type_sets.rs` | yes | engraved labels and the Classic Analog type set |
-| `common/seg7.rs`, `hero_gear.rs`, `scaffold.rs`, `adas_road.rs`, `gball.rs`, `liquid.rs` | no | no segment digits, no hero gear numeral, no G ball on the real car |
-| `common/shift.rs` | yes, if the house jewel strip is kept | dark until alert, strip strobes only |
-| Own prebuild `brushed_steel_linear` | yes | X bridges and skeleton plates |
-| Own prebuild `jewel_lens_30` | yes | the ruby jewel bearings (8 visible: 4 centre, 4 right) and the strip |
-| `koenigsegg_gyro` `brushed_titanium` | yes | the X bridge reads titanium in 01 and 04 |
-| `pagani_horologerie` `polished_steel_matcap` | yes | hands, hub caps, polished case edges |
-| `pagani_horologerie` `black_anodised_alu` | yes | the dark charcoal speed chapter ring |
-| `pagani_horologerie` `clous_de_paris_p12`, `rose_guilloche_p24` | no | the target car's faces are plain black; these are order options only |
-| `lfa_v10` `spun_titanium`, `t50_floodlit` `dial_ring_480`, `rattrapante_sector` `spun_titanium_arc_rail` | no | no spun rings on the real dials |
-| hero `Part::bezel`, `ring`, `face`, `crystal`, `jewel`, `extrude`, `Outline::circle_union`, `blade` | yes | bezels, crystals, jewels, housing outline (three circles in a smooth union), hands |
-| hero `machined_alu`, `polished`, `brushed` materials | yes | the housing: polished edges, brushed flats |
+| `fh6-kit` Painter SDF shapes, `TickRing`, MSDF text | yes | every printed scale, numeral and engraving (`draw.rs`), all held at or under 0.19 static luminance by `printed()` |
+| `fh6-kit` `cluster::MIN_LIMITER_RPM` | yes | `has_band`: under it there is no red zone and no ruby row (RL16) |
+| `fh6-kit` mesh pass (glTF) | no | the train is Blender sprites turned at run time (wheels, pinion, rack, hands), cheaper than a mesh pass and lit by the same studio as the plate |
+| `fh6-kit` optics (`OpticalGlass`, sapphire) | no | not drawn: over a still dial a crystal adds only static reflections, which the plate's static cap would have to absorb; the real cluster's crystal is clear and reads as no glass in references 02, 04 and 07. Reported as a departure in HANDOVER.md |
+| `fh6-kit` logo (`CarLogo`, host side) and `common::label::logo_zone` | yes | the 44 px zone beside the 9 o'clock ruby always draws through the shared `logo_zone` (dial variant), at the static cap; Name mode puts the driver's name on the 1 / 250 plate (board v2.8a) |
+| `common::shift::ShiftLights` | yes | inside `jewels.rs`: the strobe clock, the tokens' hysteresis and the reduced-flash breath (RL8, RL14); the row's own pictures sit on top |
+| `common::hero_gear::HeroGear` | yes | the window's gear letter and its 2 Hz limiter pulse (`update_on_limiter`, RL20) |
+| `common::speed::TabularSpeed`, `common::VirtualLight` | yes | the window's speed digits; the one light swung by lateral G that picks the plate's keys |
+| `common/needle_dial.rs` `DialScale` | no | the rev scale must end at the next thousand above the car's live limiter and keep numerals apart at any limiter up to 40,000 rpm (`RevScale`, steps of 1, 2 or 5 thousand); `DialScale` has a fixed top |
+| `common/bezel.rs`, `common/housing.rs` | no | the bezels and housing are in the Blender plate; without assets the fallback draws flat discs (no `bezel.rs` look is needed for a fallback) |
+| `common/type_sets.rs` | no | the faces are found once in `new` with `fonts.find` (Saira Condensed 700, Barlow Semi Condensed 600, the user's display font for the dial numerals) |
+| `common/seg7.rs`, `scaffold.rs`, `adas_road.rs`, `gball.rs`, `liquid.rs` | no | not on the real car |
+| Own prebuild `brushed_steel_linear`, `jewel_lens_30` | no | superseded by the Blender plate's brushed steel and by the shift chaton sprites (smoked, lit, white-hot); the prebuild files stay unreferenced and can be dropped at the next asset pass |
+| `koenigsegg_gyro` `brushed_titanium`, `pagani_horologerie` matcaps and anodised swatches | no | the hero library's materials (`mat::brushed`, `mat::spun`, `mat::polished`) render the same looks inside one Blender scene |
+| `pagani_horologerie` `clous_de_paris_p12`, `rose_guilloche_p24` | no | the real sub-dial faces are plain black (board v2.8: plain with an even fine frost) |
+| hero `Part::bezel`, `ring`, `face`, `dome`, `jewel`, `extrude`, `mesh`, `Outline::circle_union`, `blade` | yes | the plate, the sprites and the gear teeth (`toothed_rim`) |
+| hero `machined_alu`, `polished`, `brushed`, `spun` materials | yes | housing, anglage, the steel X bridge and hub plate, the turned hub |
 
 Section 8 LIBRARY GAP lines, checked:
 - Côtes de Genève stripes: **not needed.** No stripes are visible on the target car. Drop the gap.
@@ -381,9 +381,14 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 | Departure or choice | Why | Check |
 |---|---|---|
 | Seven shift rubies on the chapter ring, from the car's live shift rpm to its limiter rpm (v2.5); one row, smoked at rest, 2, 4 and 6 lit at the tokens' stages, all seven steady at the shift, white-hot on the limiter's on phase (v2.5b, v2.6) | The golden rule and RL1, RL4 and RL15: the cue is a part of the dial, placed by the car's own numbers | Lead · Design R0 PASS on v2.6 (2026-12-15); `jewels.rs` tests |
-| The red inlay of the rev ring runs from the shift rpm to the limiter, lit steady from stage 3, never flashing | The family's steady red; RL15 and RL18 (no live red below stage 3) | `jewels.rs` and `draw.rs` tests |
+| The red inlay of the rev ring runs from the live shift rpm to the limiter: printed at its rest level below the limiter (0.55 of the warning red, about 0.13 luminance, under the static cap), full and steady through both phases of the limiter, never flashing (corrected 2026-12-16: the v2.6 code lit it on the on phase only) | The family's steady red; RL15 and RL18 (the only live red is on the limiter, and it does not flash) | `jewels::inlay_level` and its test |
 | On a narrow shift band (a 97 % shift point) the row keeps the board car's finest pitch (8.9 px) and starts below the shift, while the inlay still runs from shift to limiter | A first-build finding: at 97 % the seven stones collapsed into a 12 px stripe, which fails RL12 | `MIN_PITCH` test; Lead · Design R0 PASS on v2.7 ("Ruby MIN_PITCH row: yes") |
 | Board v2.7, 1:1 with the real cluster in mph: the MPH dial 0 to 360 by 30 with ticks every 10 (Bugatti's VP1 MPH plate, reference 12); the unit printed small between 0 and the first numeral; the real window (speed centred with its leading zeros dimmed, a small gear letter at the left, cap 15, the unit under the speed); every hand a white baton with lume (white lacquer in the recipe, so the body stays white in every light key; polished steel mirrored the dark studio in the swing keys) | TJX, 2026-12-16, on the first code render: "yoo nice dont drift from the real one needs 1:1 we do mph". It reverses v2.1's gear at cap ≥ 58 leading the window and the rev hand's accent tip | Lead · Design R0 PASS on v2.7 (2026-12-16): "Gear: no floor; pure white"; "Hands by length and ring, all white: yes" |
 | The real cluster's speed hand sits on top of the rev hand (its boss over the rev hand's) | The straight-on reference photos; Lead · Design had asked for the rev hand on top, then accepted the real order ("my 'rev on top' was wrong, and the real car wins") | `check\hand_order_real.png` in `boards\v2.7\` |
 | The glance cost of the small gear: the real window's gear letter (cap 15) is under the family's gear-first rule | TJX's 1:1 direction wins; the gear stays pure white on black in the window, and the rubies carry the shift | reported in HANDOVER.md, line 22 |
-| The plate's sub-dial faces: Clous de Paris baked constant across the light keys, under an even ComfyUI SDXL frost (seed 25025, three untiled windows of the neutral 4096 px master, box-averaged 8:1 and clamped at 2 sd), each face brought to a mean of 0.03 | Lead · Design and Asset check sent plate v2's frost back (mottled stone, quadrant clustering); the clous are the board's identity | plate v3 crops in `D:\FH6\dashes\bugatti_tourbillon\renders\2026-12-16_plate_v3\` |
+| Board v2.8 (the gate pre-walk of 2026-12-16, references 02, 04 and 07): the sub-dial faces plain black with the frost (no clous); a brushed-steel X bridge and a square hub plate with a turned centre; the fourth ruby at 9 o'clock with the logo zone (44 px) beside it, no recess; the 40-tooth centre wheel, the right dial's four wheels and the hub cap as sprites; the speed hand 0.84 R (to the speed scale, protractor on reference 02); every static print at or under 0.19 luminance, the speed numerals included; the speed ticks clear of the rubies; the temperature dial's two white batons and coolant icon; the right dial's inner numerals 2 to 10 | The real car, measured; OLED care for the print (Lead · Design: "not a departure") | Lead · Design R0 on v2.8 (2026-12-16): all yes but RL13 |
+| The red inlay is full and steady through the limiter (it no longer follows the strobe); only the rubies flash | The family's steady red and RL13's small flashing area. This replaces the v2.6 line above, where the inlay lit full on the on phase only | `jewels::inlay_level`; test `the_inlay_is_full_and_steady_through_the_limiter` |
+| Board v2.8a: on the limiter only the last stones flash, as many as fit in 40 px centre to centre plus one chaton (four at the board car); the others hold lit | RL13 (WCAG 2.3.1 small area, Lead · Design's 42 px limit): the 05/05b diff box is 21x35 px (was 27x61) | `RowGeometry::strobe_from`; test `only_the_last_stones_flash_within_the_small_area` |
+| The gear letter pulses at 2 Hz on the limiter (HeroGear) | RL20: the gear's own cue, away from the ruby strobe | Lead · Design R0 on v2.8: "RL20 yes" |
+| Static print (RL18): every printed scale, numeral, label and hub is drawn through `printed()`, which sets its luminance to its board level and never over 0.19; the logo zone draws at the same cap; a full tank dims the fuel hand to the cap | RL18 and DESIGN_BAR §4 (OLED care) | static-parts check in the closing review |
+| (Plate v3, replaced by the plain faces of board v2.8 above; the bake and the frost are kept) The plate's sub-dial faces: Clous de Paris baked constant across the light keys, under an even ComfyUI SDXL frost (seed 25025, three untiled windows of the neutral 4096 px master, box-averaged 8:1 and clamped at 2 sd), each face brought to a mean of 0.03 | Lead · Design and Asset check sent plate v2's frost back (mottled stone, quadrant clustering); the clous are the board's identity | plate v3 crops in `D:\FH6\dashes\bugatti_tourbillon\renders\2026-12-16_plate_v3\` |

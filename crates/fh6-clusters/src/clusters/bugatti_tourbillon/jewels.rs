@@ -45,9 +45,9 @@ pub enum Phase {
     BuildUp(usize),
     /// All seven steady.
     Shift,
-    /// On the limiter, the strobe's on phase (white-hot).
+    /// On the limiter, the strobe's on phase: the last stones white-hot, the others lit.
     LimiterOn,
-    /// On the limiter, the strobe's off phase (smoked).
+    /// On the limiter, the strobe's off phase: the last stones smoked, the others lit.
     LimiterOff,
 }
 
@@ -149,15 +149,18 @@ impl JewelRow {
         self.phase
     }
 
-    /// What stone `i` (0 at the shift rpm, 6 at the limiter) shows this frame.
+    /// What stone `i` (0 at the shift rpm, 6 at the limiter) shows this frame. On the limiter only
+    /// the stones from `strobe_from` on flash ([`RowGeometry::strobe_from`]); the others hold lit.
     #[must_use]
-    pub fn stone(&self, i: usize) -> Stone {
+    pub fn stone(&self, i: usize, strobe_from: usize) -> Stone {
         match self.phase {
-            Phase::Rest | Phase::LimiterOff => Stone::Smoked,
+            Phase::Rest => Stone::Smoked,
             Phase::BuildUp(n) if i < n => Stone::Lit,
             Phase::BuildUp(_) => Stone::Smoked,
             Phase::Shift => Stone::Lit,
+            Phase::LimiterOn | Phase::LimiterOff if i < strobe_from => Stone::Lit,
             Phase::LimiterOn => Stone::Hot,
+            Phase::LimiterOff => Stone::Smoked,
         }
     }
 
@@ -189,6 +192,19 @@ pub struct RowGeometry {
     pub stone_r: f32,
     /// The chaton's outer radius, px.
     pub chaton_r: f32,
+    /// The first stone that flashes on the limiter (board v2.8a): the stones before it hold lit,
+    /// so the flashing box stays within [`STROBE_MAX_PX`].
+    pub strobe_from: usize,
+}
+
+/// The red inlay's level (0 at rest, 1 full): full and steady through both phases of the limiter,
+/// so only the rubies flash (board v2.8; RL13, RL15).
+#[must_use]
+pub fn inlay_level(phase: Phase) -> f32 {
+    match phase {
+        Phase::LimiterOn | Phase::LimiterOff => 1.0,
+        Phase::Rest | Phase::BuildUp(_) | Phase::Shift => 0.0,
+    }
 }
 
 /// True when the window's rim holds its steady accent: from the shift and through the limiter's
@@ -201,6 +217,10 @@ pub fn rim_lit(phase: Phase) -> bool {
 /// The smallest stone pitch (px at 4K): the board car's (shift 8,600, limiter 9,400 on a 10k
 /// scale), the finest row Lead · Design passed at R0.
 pub const MIN_PITCH_PX: f32 = 8.9;
+
+/// The longest side of the box the flashing stones fill, in px at 4K (WCAG 2.3.1's small area:
+/// Lead · Design, board v2.8 R0, at most 42 px; 2 px of margin).
+pub const STROBE_MAX_PX: f32 = 40.0;
 
 /// The row for a car: seven stones on a ring of radius `ring_px`, the last at `limiter_rpm`,
 /// where `deg_per_krpm` is the rev scale's sweep per 1,000 rpm. They run evenly from
@@ -224,10 +244,18 @@ pub fn row_geometry(shift_rpm: f32, limiter_rpm: f32, ring_px: f32, deg_per_krpm
     let first = lim - gaps * step;
     let rpm = core::array::from_fn(|i| first + step * i as f32);
     let pitch = px_per_rpm * step;
+    let chaton_r = (0.48 * pitch).min(7.0);
+    // The last stones flash: as many as fit, centre to centre plus one chaton, in the small area.
+    let strobing = if pitch > 0.0 {
+        (((STROBE_MAX_PX - 2.0 * chaton_r) / pitch).floor().max(0.0) as usize + 1).min(STONES)
+    } else {
+        1
+    };
     RowGeometry {
         rpm,
         stone_r: (0.32 * pitch).min(4.4),
-        chaton_r: (0.48 * pitch).min(7.0),
+        chaton_r,
+        strobe_from: STONES - strobing,
     }
 }
 
@@ -255,7 +283,7 @@ mod tests {
     }
 
     fn lit(row: &JewelRow) -> [Stone; STONES] {
-        core::array::from_fn(|i| row.stone(i))
+        core::array::from_fn(|i| row.stone(i, 0))
     }
 
     #[test]
@@ -299,6 +327,97 @@ mod tests {
         assert_eq!(run(&mut row, &pal, 7900.0, false), Phase::BuildUp(6));
         assert_eq!(run(&mut row, &pal, 7800.0, false), Phase::BuildUp(4));
         assert_eq!(run(&mut row, &pal, 0.0, false), Phase::Rest);
+    }
+
+    #[test]
+    fn the_hysteresis_is_pinned_to_the_tokens_120_rpm() {
+        // RL8: the tokens' 120 rpm, to the rpm: the shift holds to 8,480 and drops at 8,479; the
+        // third step (0.93 x 8,600 = 7,998) holds to 7,878 and drops at 7,877.
+        assert!((RevStages::default().hysteresis_rpm - 120.0).abs() < 1e-3);
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        assert_eq!(run(&mut row, &pal, 8650.0, false), Phase::Shift);
+        assert_eq!(run(&mut row, &pal, 8480.0, false), Phase::Shift);
+        assert_eq!(run(&mut row, &pal, 8479.0, false), Phase::BuildUp(6));
+        assert_eq!(run(&mut row, &pal, 7878.0, false), Phase::BuildUp(6));
+        assert_eq!(run(&mut row, &pal, 7877.0, false), Phase::BuildUp(4));
+    }
+
+    #[test]
+    fn rl14_reduced_flash_breathes_at_2_hz_and_never_goes_dark() {
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for k in 0..120 {
+            row.update(&sig(9400.0, true), &pal, k as f32 * DT, DT, true);
+            assert_ne!(
+                row.phase(),
+                Phase::LimiterOff,
+                "frame {k}: reduced flash has no off phase"
+            );
+            let level = row.limiter_level(&pal);
+            lo = lo.min(level);
+            hi = hi.max(level);
+        }
+        // The shared breath: 40 % deep, so between 0.6 and 1 over one second at 2 Hz.
+        assert!((0.6 - 1e-3..=0.62).contains(&lo), "lowest level {lo}");
+        assert!(hi >= 0.98, "highest level {hi}");
+    }
+
+    #[test]
+    fn the_inlay_is_full_and_steady_through_the_limiter() {
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        assert_eq!(inlay_level(run(&mut row, &pal, 8650.0, false)), 0.0);
+        let mut phases = [false; 2];
+        for _ in 0..60 {
+            let phase = run(&mut row, &pal, 9400.0, true);
+            assert_eq!(inlay_level(phase), 1.0, "{phase:?}");
+            phases[usize::from(phase == Phase::LimiterOff)] = true;
+        }
+        assert_eq!(phases, [true, true], "both strobe phases were seen");
+    }
+
+    #[test]
+    fn only_the_last_stones_flash_within_the_small_area() {
+        // The board car: ring 0.68 x 210 px, 27 deg per 1,000 rpm, pitch 8.97 px, chaton 4.3 px.
+        let g = row_geometry(8600.0, 9400.0, 0.68 * 210.0, 27.0);
+        assert_eq!(g.strobe_from, 3, "the last four stones flash");
+        let pitch = 0.68 * 210.0 * (27.0 * (g.rpm[1] - g.rpm[0]) / 1000.0_f32).to_radians();
+        let flashing = (STONES - 1 - g.strobe_from) as f32 * pitch + 2.0 * g.chaton_r;
+        assert!(
+            flashing <= STROBE_MAX_PX && flashing + pitch > STROBE_MAX_PX,
+            "{flashing} px"
+        );
+        // A wide band gives big stones far apart: fewer flash, and never none.
+        let wide = row_geometry(6000.0, 9400.0, 0.68 * 210.0, 27.0);
+        assert!(
+            wide.strobe_from >= 4 && wide.strobe_from < STONES,
+            "{}",
+            wide.strobe_from
+        );
+        let pal = Palette::family(&Tokens::default(), "classicAnalog");
+        let mut row = JewelRow::new(&Tokens::default().rev_stages);
+        let mut seen = [false; 2];
+        for _ in 0..60 {
+            let phase = run(&mut row, &pal, 9400.0, true);
+            for i in 0..g.strobe_from {
+                assert_eq!(row.stone(i, g.strobe_from), Stone::Lit, "{phase:?} stone {i}");
+            }
+            let last = row.stone(STONES - 1, g.strobe_from);
+            match phase {
+                Phase::LimiterOn => {
+                    assert_eq!(last, Stone::Hot);
+                    seen[0] = true;
+                }
+                Phase::LimiterOff => {
+                    assert_eq!(last, Stone::Smoked);
+                    seen[1] = true;
+                }
+                other => panic!("{other:?} on the limiter"),
+            }
+        }
+        assert_eq!(seen, [true, true]);
     }
 
     #[test]
