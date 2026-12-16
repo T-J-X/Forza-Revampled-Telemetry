@@ -13,6 +13,8 @@
 //! - [`pause`]: auto-pause (ESC on open mid-race) behind a [`pause::KeyboardInjector`].
 //! - [`saver`]: debounced background saves.
 //! - [`fit`]: the seam to the cockpit-fit backend (camera files, scrim rows).
+//! - [`revs`]: the seam to the car-aware revs backend (the current car's redline and shift
+//!   point, learned or the driver's own).
 #![forbid(unsafe_code)]
 
 pub mod anim;
@@ -27,6 +29,7 @@ pub mod nav;
 pub mod palette_edit;
 pub mod pause;
 pub mod remap;
+pub mod revs;
 pub mod saver;
 
 pub use draw::{Frame, LiveStatus};
@@ -36,4 +39,5 @@ pub use host::OsdHost;
 pub use model::{theme_for_view, Tab};
 pub use nav::{Mode, NavInput, NavOutput, OsdController};
 pub use pause::{AutoPause, KeyboardInjector, MockInjector, NullInjector, PauseInputs, VK_ESCAPE};
+pub use revs::{CarRevsView, FixedRevs, NoRevs, RevsBackend, RevsEdit, RevsMode, RevsView};
 pub use saver::ConfigSaver;

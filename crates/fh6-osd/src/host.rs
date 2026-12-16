@@ -18,6 +18,7 @@ use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
 use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
+use crate::revs::{NoRevs, RevsBackend, RevsView};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme};
 use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
@@ -36,6 +37,10 @@ pub struct OsdHost {
     /// Motion.
     pub anim: OsdAnim,
     fit: Box<dyn CockpitFit>,
+    /// The car-aware revs backend behind the current car's rows ([`NoRevs`] hides them).
+    revs: Box<dyn RevsBackend>,
+    /// The live cluster's engine speed in the last frame (the rev map's fill).
+    live_rpm: f32,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
     order: [Option<ClusterTheme>; THUMBS],
     last_tab: Tab,
@@ -72,6 +77,8 @@ impl OsdHost {
             ctl: OsdController::new(),
             anim: OsdAnim::new(tokens),
             fit,
+            revs: Box::new(NoRevs),
+            live_rpm: 0.0,
             thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
             order: [None; THUMBS],
             last_tab: Tab::Cluster,
@@ -87,6 +94,39 @@ impl OsdHost {
     #[must_use]
     pub fn fit(&self) -> &dyn CockpitFit {
         &*self.fit
+    }
+
+    /// Uses `revs` for the current car's rows (the overlay's car-aware revs, or a preview's
+    /// fixed car), and reads it at once.
+    pub fn set_revs(&mut self, revs: Box<dyn RevsBackend>) {
+        self.revs = revs;
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs as the rows show them.
+    #[must_use]
+    pub fn revs(&self) -> RevsView {
+        self.ctl.edit.revs
+    }
+
+    /// The engine the live dyno should sweep, (idle, redline) in rpm, while the OSD shows a
+    /// current car: its idle and the redline it uses now, so the live view runs on the car's
+    /// revs. `None` keeps the dyno's sample engine.
+    #[must_use]
+    pub fn dyno_engine(&self) -> Option<(f32, f32)> {
+        self.ctl
+            .edit
+            .revs
+            .car()
+            .filter(|c| c.idle_rpm.is_finite() && c.redline_rpm.is_finite() && c.redline_rpm > c.idle_rpm + 500.0)
+            .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
+    }
+
+    /// True while one of the current car's rows has focus (the live dyno then dwells near the
+    /// top, so the shift lights and the limiter show).
+    #[must_use]
+    pub fn revs_focused(&self, cfg: &AppConfig) -> bool {
+        self.ctl.mode() == Mode::Browse && self.ctl.focused_row(cfg, &*self.fit).is_some_and(model::is_revs_row)
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests); false when the tab does not
@@ -135,6 +175,7 @@ impl OsdHost {
     /// The OSD opened: browse mode, editing `view`; the cluster glides from `anchor_x_4k`.
     pub fn open(&mut self, cfg: &AppConfig, view: View, anchor_x_4k: f32) {
         self.ctl.open(cfg, view);
+        self.ctl.edit.revs = self.revs.view();
         // The camera rows say from the start whether the camera patch will write them.
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
@@ -153,8 +194,10 @@ impl OsdHost {
         if self.last_input.is_none() || oled_care::wakes_osd(input.held | input.pressed) {
             self.last_input = Some(input.now);
         }
-        let out = self.ctl.step(input, cfg, &mut *self.fit);
-        if out.changed {
+        // The car can change while the menu is open (a car profile loads, a cut is learned).
+        self.ctl.edit.revs = self.revs.view();
+        let out = self.ctl.step(input, cfg, &mut *self.fit, &mut *self.revs);
+        if out.changed || out.revs {
             self.anim.energise();
         }
         if self.ctl.tab() != self.last_tab {
@@ -241,6 +284,7 @@ impl OsdHost {
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+        self.live_rpm = input.telemetry.current_engine_rpm;
         let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.update(&to, input.dt);
         if self.carousel_visible(cfg) {
@@ -254,6 +298,7 @@ impl OsdHost {
 
     /// Snaps motion to its targets and warms the thumbnails (previews).
     pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+        self.live_rpm = input.telemetry.current_engine_rpm;
         let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.settle(&to);
         for (_, cluster) in &mut self.thumbs {
@@ -313,6 +358,7 @@ impl OsdHost {
         draw::ui(
             p,
             &DrawInput {
+                live_rpm: self.live_rpm,
                 ctl: &self.ctl,
                 cfg,
                 fit: &*self.fit,

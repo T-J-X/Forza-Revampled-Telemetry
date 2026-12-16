@@ -14,7 +14,10 @@ use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
-use fh6_osd::{draw, ConfigOnlyFit, Frame, LiveDynoGenerator, LiveStatus, OsdHost};
+use fh6_osd::{
+    draw, ConfigOnlyFit, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit,
+    RevsMode, RevsView,
+};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
@@ -87,6 +90,25 @@ fn custom_accent(host: &mut OsdHost, cfg: &mut AppConfig, hex: &str) -> Duration
     // Opened again, as the overlay would with this config, so the colour rows read it.
     host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
     focus(host, cfg, Tab::Colour, RowId::ColourMode);
+    Duration::ZERO
+}
+
+/// The revs review states' car: the preview's default (`--car 3667`, whose logo the live dash
+/// shows), learned at a 9,000 rpm redline with its shift point at 8,900; or not learned yet, on
+/// the game's 9,000.
+fn review_car(learned: bool) -> FixedRevs {
+    FixedRevs::car(
+        "2021 Porsche 911 GT3",
+        950.0,
+        9000.0,
+        learned.then_some((9000.0, 8900.0)),
+    )
+}
+
+/// Gives the OSD `revs` for the current car and focuses `row` on the Cluster tab.
+fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) -> Duration {
+    host.set_revs(Box::new(revs));
+    focus(host, cfg, Tab::Cluster, row);
     Duration::ZERO
 }
 
@@ -389,6 +411,47 @@ const STATES: &[OsdState] = &[
             Duration::ZERO
         },
     },
+    OsdState {
+        name: "29_revs_auto_learned",
+        caption: "Cluster tab · This car: Revs in Auto, the car's redline and shift point learned; the echo maps them",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::Revs),
+    },
+    OsdState {
+        name: "30_revs_manual_shift",
+        caption: "Cluster tab · This car in Manual: the Shift point slider focused at 8,700 rpm (learned 8,900)",
+        drive: false,
+        setup: |h, c| {
+            let mut revs = review_car(true);
+            revs.apply(RevsEdit::Mode(RevsMode::Manual));
+            revs.apply(RevsEdit::Shift(8700.0));
+            revs_state(h, c, revs, RowId::CarShift)
+        },
+    },
+    OsdState {
+        name: "31_revs_auto_redline_focus",
+        caption: "Cluster tab · This car in Auto: the learned Redline focused, its help says how to change it",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::Redline),
+    },
+    OsdState {
+        name: "32_revs_auto_learning",
+        caption: "Cluster tab · This car in Auto, not learned yet: the game's redline and the default shift point",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(false), RowId::Revs),
+    },
+    OsdState {
+        name: "33_revs_no_car",
+        caption: "Cluster tab · This car before a car is driven: quiet rows, the dyno's sample engine, no logo",
+        drive: false,
+        setup: |h, c| revs_state(h, c, FixedRevs::no_car(), RowId::Revs),
+    },
+    OsdState {
+        name: "34_revs_every_car",
+        caption: "Cluster tab · Every car: the Shift point slider at Auto, its stop below 80%",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::ShiftPoint),
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -634,7 +697,13 @@ pub fn render_all(
         let view = host.edit_view();
         host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
         let charm_override = host.ctl.edit.charm_override;
-        let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view, charm_override);
+        // Before a car the live dash shows no brand.
+        let no_logo = Logo::default();
+        let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
+        let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
+        // As the overlay does: the dyno runs on the current car's revs, near the top while a
+        // revs row has focus.
+        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
         let palette = live.palette;
         let base = Layout::from_config(&cfg, tokens, view, (W, H));
         for i in 0..45 {

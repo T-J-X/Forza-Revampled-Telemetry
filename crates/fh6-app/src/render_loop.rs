@@ -1146,6 +1146,9 @@ fn run(setup: RenderSetup, watch: PanicWatch) -> RenderSummary {
         let synthetic = uses_dyno(bypass, live_preview, fresh, race_on);
         let synth_data;
         let data = if synthetic {
+            // The dyno runs on the current car's revs when the OSD knows them (its sample
+            // engine otherwise), and near the top while one of the car's revs rows has focus.
+            dyno.set_engine(osd.host.dyno_engine(), osd_open && osd.host.revs_focused(&base_cfg));
             synth_data = dyno_frame(&mut dyno, dt.as_secs_f32(), last_car_ordinal);
             &synth_data
         } else {

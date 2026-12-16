@@ -5,6 +5,7 @@
 //! [`Line`], so nothing here allocates per frame.
 use crate::fit::{CameraApply, CockpitFit};
 use crate::palette_edit::{ColourTarget, Hsv, PRESETS};
+use crate::revs::{self, RevsBackend, RevsEdit, RevsMode, RevsView};
 use fh6_clusters::catalog::{self, Category, CAROUSEL_CATEGORIES};
 use fh6_clusters::common::charm::{self, CharmDecl, CharmFit, CharmLane};
 use fh6_core::config::FOV_RANGE;
@@ -12,8 +13,12 @@ use fh6_core::{AppConfig, CharmId, ClusterTheme, ColorMode, LogoZone, PowerUnit,
 use fh6_kit::View;
 use std::fmt::{self, Write as _};
 
-/// The shift point shown when `ShiftPointPct` is absent (tokens `revStages.shiftPct`).
+/// The share of the redline the shift point sits at when `ShiftPointPct` is absent and a car's
+/// revs are not known (tokens `revStages.shiftPct`).
 pub const DEFAULT_SHIFT_PCT: f32 = 0.97;
+/// The Every car shift point slider's stop below 80%: Auto (`ShiftPointPct` absent, each car's
+/// own shift point).
+pub const SHIFT_AUTO: f32 = 79.0;
 
 // ----- a stack string ----------------------------------------------------------------------
 
@@ -42,11 +47,30 @@ impl Line {
     pub fn clear(&mut self) {
         self.len = 0;
     }
+
+    /// Keeps the first `chars` characters.
+    pub fn truncate_chars(&mut self, chars: usize) {
+        if let Some((at, _)) = self.as_str().char_indices().nth(chars) {
+            self.len = at as u8;
+        }
+    }
+
+    /// The number of characters.
+    #[must_use]
+    pub fn char_count(&self) -> usize {
+        self.as_str().chars().count()
+    }
 }
 
 impl Default for Line {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl PartialEq for Line {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
     }
 }
 
@@ -144,7 +168,17 @@ pub enum RowId {
     SpeedUnit,
     /// kW / hp.
     PowerUnit,
-    /// Shift point (% of redline).
+    /// The current car's revs: Auto (learned) or Manual (shown with a car-aware revs backend).
+    Revs,
+    /// The current car's redline: information in Auto, a slider in Manual.
+    Redline,
+    /// The current car's shift point: information in Auto, a slider in Manual.
+    CarShift,
+    /// The current car's shift lights.
+    ShiftLights,
+    /// Forget what was learned on the current car (shown in Auto once learned).
+    Relearn,
+    /// The Every car shift point: Auto, or a share of each car's redline.
     ShiftPoint,
     /// 10 Hz strobe or gentle pulse.
     LimiterStyle,
@@ -225,7 +259,7 @@ pub struct SliderSpec {
 }
 
 impl SliderSpec {
-    const fn new(min: f32, max: f32, step: f32, decimals: u8, unit: &'static str) -> Self {
+    pub(crate) const fn new(min: f32, max: f32, step: f32, decimals: u8, unit: &'static str) -> Self {
         Self {
             min,
             max,
@@ -268,7 +302,7 @@ pub enum RowKind {
 }
 
 const FOV: SliderSpec = SliderSpec::new(FOV_RANGE.0, FOV_RANGE.1, 1.0, 0, "°");
-const SHIFT: SliderSpec = SliderSpec::new(80.0, 100.0, 1.0, 0, "%");
+const SHIFT: SliderSpec = SliderSpec::new(SHIFT_AUTO, 100.0, 1.0, 0, "%");
 const HUE: SliderSpec = SliderSpec::new(0.0, 358.0, 2.0, 0, "°");
 const SAT: SliderSpec = SliderSpec::new(0.0, 100.0, 2.0, 0, "%");
 const VAL: SliderSpec = SliderSpec::new(10.0, 100.0, 2.0, 0, "%");
@@ -398,6 +432,8 @@ pub struct EditState {
     /// A charm declaration that replaces one dash's own ([`charm::declaration`]) for previews and
     /// tests only (`preview-export`'s charm review states): the overlay never sets it.
     pub charm_override: Option<(ClusterTheme, CharmDecl)>,
+    /// The current car's revs (the host reads its [`RevsBackend`] every frame).
+    pub revs: RevsView,
 }
 
 impl Default for EditState {
@@ -412,6 +448,7 @@ impl Default for EditState {
             profile_override: false,
             live_anchor_y: None,
             charm_override: None,
+            revs: RevsView::Hidden,
         }
     }
 }
@@ -504,13 +541,25 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
             if fh6_clusters::weather::supported(theme) {
                 r.push(RowId::Weather);
             }
-            for id in [
-                RowId::SpeedUnit,
-                RowId::PowerUnit,
-                RowId::ShiftPoint,
-                RowId::LimiterStyle,
-            ] {
-                r.push(id);
+            r.push(RowId::SpeedUnit);
+            r.push(RowId::PowerUnit);
+            if ctx.edit.revs.shown() {
+                for id in [RowId::Revs, RowId::Redline, RowId::CarShift, RowId::ShiftLights] {
+                    r.push(id);
+                }
+                if ctx
+                    .edit
+                    .revs
+                    .car()
+                    .is_some_and(|c| c.mode == RevsMode::Auto && c.learned())
+                {
+                    r.push(RowId::Relearn);
+                }
+                r.push(RowId::LimiterStyle);
+                r.push(RowId::ShiftPoint);
+            } else {
+                r.push(RowId::ShiftPoint);
+                r.push(RowId::LimiterStyle);
             }
         }
         Tab::Colour => {
@@ -580,10 +629,30 @@ pub fn rows(tab: Tab, ctx: Ctx<'_>) -> RowList {
     r
 }
 
-/// How `row` behaves.
+/// How `row` behaves. The current car's Redline and Shift point are sliders only in Manual
+/// (their range follows the car); in Auto, and before a car, they are information.
 #[must_use]
-pub fn kind(row: RowId, fit: &dyn CockpitFit) -> RowKind {
+pub fn kind(row: RowId, ctx: Ctx<'_>) -> RowKind {
+    let fit = ctx.fit;
+    let car = ctx.edit.revs.car();
     match row {
+        RowId::Revs => match car {
+            Some(_) => RowKind::Choice,
+            None => RowKind::Info,
+        },
+        RowId::Redline => match car {
+            Some(c) if c.mode == RevsMode::Manual => RowKind::Slider(revs::redline_spec(c)),
+            _ => RowKind::Info,
+        },
+        RowId::CarShift => match car {
+            Some(c) if c.mode == RevsMode::Manual => RowKind::Slider(revs::shift_spec(c)),
+            _ => RowKind::Info,
+        },
+        RowId::ShiftLights => match car {
+            Some(_) => RowKind::Toggle,
+            None => RowKind::Info,
+        },
+        RowId::Relearn => RowKind::Action,
         RowId::EditView
         | RowId::Category
         | RowId::Weather
@@ -639,7 +708,11 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
         RowId::Weather => "Weather",
         RowId::SpeedUnit => "Speed units",
         RowId::PowerUnit => "Power units",
-        RowId::ShiftPoint => "Shift point",
+        RowId::Revs => "Revs",
+        RowId::Redline => "Redline",
+        RowId::CarShift | RowId::ShiftPoint => "Shift point",
+        RowId::ShiftLights => "Shift lights",
+        RowId::Relearn => "Relearn this car",
         RowId::LimiterStyle => "Limiter light",
         RowId::ColourMode => "Colour mode",
         RowId::FactorySwatches => "Brand colours",
@@ -676,11 +749,15 @@ pub fn label(row: RowId, fit: &dyn CockpitFit) -> &'static str {
     }
 }
 
-/// The section heading a row starts, if any (drawn above it, in sentence case as shown).
+/// The section heading a row starts, if any (drawn above it, in sentence case as shown). The
+/// current car's rows start "This car", which [`section_text`] completes with the car's name;
+/// the limiter light then starts "Every car".
 #[must_use]
-pub fn section(row: RowId) -> Option<&'static str> {
+pub fn section(row: RowId, edit: &EditState) -> Option<&'static str> {
     Some(match row {
         RowId::SpeedUnit => "Readouts",
+        RowId::Revs => "This car",
+        RowId::LimiterStyle if edit.revs.shown() => "Every car",
         RowId::ColourMode => "Palette",
         RowId::GlassRefraction => "Material",
         RowId::Font => "Type",
@@ -693,6 +770,31 @@ pub fn section(row: RowId) -> Option<&'static str> {
         RowId::FaceButtons => "Gearbox",
         _ => return None,
     })
+}
+
+/// Writes the section heading `row` starts into `out` (empty when it starts none): "This car ·
+/// 2023 Porsche 911 GT3 RS" for the current car's rows, "This car · none yet" before a car.
+pub fn section_text(row: RowId, edit: &EditState, out: &mut Line) {
+    out.clear();
+    let Some(sec) = section(row, edit) else {
+        return;
+    };
+    let _ = out.write_str(sec);
+    if row == RowId::Revs {
+        let _ = match edit.revs.car() {
+            Some(c) => write!(out, " \u{b7} {}", c.name.as_str()),
+            None => out.write_str(" \u{b7} none yet"),
+        };
+    }
+}
+
+/// True for the current car's revs rows (the live view's echo shows the car's rev map).
+#[must_use]
+pub fn is_revs_row(row: RowId) -> bool {
+    matches!(
+        row,
+        RowId::Revs | RowId::Redline | RowId::CarShift | RowId::ShiftLights | RowId::Relearn
+    )
 }
 
 /// True for rows that change the game's camera files.
@@ -730,7 +832,7 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::CharmStyle => "Left and right pick this dash's charm",
         RowId::CharmSwing => "One choice for every charm; Still parks it",
         RowId::Weather => "Auto follows the game; one choice for all dashes",
-        RowId::ShiftPoint => "Where the shift lights reach the last stage",
+        RowId::ShiftPoint => "Auto: each car's own \u{b7} a share replaces the learned ones",
         RowId::LimiterStyle => "Gentle pulse avoids the 10 Hz flash",
         RowId::FactorySwatches => "From the car's brand colours",
         RowId::Reroll => "Right rolls a new palette and keeps it",
@@ -746,6 +848,77 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
         RowId::AutoPause => "Sends Esc when the OSD opens mid-race",
         _ => return None,
     })
+}
+
+/// Writes the help line under the focused `row` into `out`; false when it has none. The
+/// current car's rows say where their values come from and how to change them.
+pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
+    out.clear();
+    if !is_revs_row(row) {
+        return help(row, ctx.edit).is_some_and(|h| out.write_str(h).is_ok());
+    }
+    let Some(car) = ctx.edit.revs.car() else {
+        return row == RowId::Revs && out.write_str("Drive a car and its revs show here").is_ok();
+    };
+    let manual = car.mode == RevsMode::Manual;
+    let _ = match row {
+        RowId::Revs if manual => out.write_str("Your numbers for this car \u{b7} Auto learns them"),
+        RowId::Revs => match car.learned_redline_rpm {
+            Some(r) => {
+                let _ = out.write_str("Learned on this car: redline ");
+                revs::write_rpm(r, out);
+                out.write_str(" rpm")
+            }
+            None => out.write_str("Learning: full throttle to the redline in two gears"),
+        },
+        RowId::Redline if manual => {
+            let _ = out.write_str("Where the limiter light starts");
+            match car.learned_redline_rpm {
+                Some(r) => {
+                    let _ = out.write_str(" \u{b7} learned ");
+                    revs::write_rpm(r, out);
+                    Ok(())
+                }
+                None => {
+                    let _ = out.write_str(" \u{b7} game ");
+                    revs::write_rpm(car.game_redline_rpm, out);
+                    Ok(())
+                }
+            }
+        }
+        RowId::CarShift if manual => {
+            let _ = out.write_str("Where the shift lights reach the last stage");
+            if let Some(s) = car.learned_shift_rpm {
+                let _ = out.write_str(" \u{b7} learned ");
+                revs::write_rpm(s, out);
+            }
+            Ok(())
+        }
+        RowId::Redline => out.write_str(match car.redline_from {
+            revs::RedlineFrom::Learned => "Learned \u{b7} set Revs to Manual to change it",
+            _ => "The game's figure until learned \u{b7} Manual changes it",
+        }),
+        RowId::CarShift => out.write_str(match car.shift_from {
+            revs::ShiftFrom::Learned => "Learned \u{b7} set Revs to Manual to change it",
+            revs::ShiftFrom::EveryCar => "The Every car shift point \u{b7} Manual changes it",
+            _ => "97% of the redline until learned \u{b7} Manual changes it",
+        }),
+        RowId::ShiftLights => out.write_str("Off: no shift lights on this car; the redline stays"),
+        RowId::Relearn => out.write_str("Right forgets this car's revs; it learns them again"),
+        _ => Ok(()),
+    };
+    !out.as_str().is_empty()
+}
+
+/// The source tag shown left of a value (the current car's Redline and Shift point).
+#[must_use]
+pub fn tag(row: RowId, ctx: Ctx<'_>) -> Option<&'static str> {
+    let car = ctx.edit.revs.car()?;
+    match row {
+        RowId::Redline => Some(car.redline_from.tag()),
+        RowId::CarShift => Some(car.shift_from.tag()),
+        _ => None,
+    }
 }
 
 // ----- clusters per view ---------------------------------------------------------------------
@@ -884,7 +1057,9 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
     let cfg = ctx.cfg;
     let hsv = ctx.edit.hsv[ctx.edit.target_index()];
     match row {
-        RowId::ShiftPoint => cfg.shift_point_pct.unwrap_or(DEFAULT_SHIFT_PCT) * 100.0,
+        RowId::ShiftPoint => cfg.shift_point_pct.map_or(SHIFT_AUTO, |p| p * 100.0),
+        RowId::Redline => ctx.edit.revs.car().map_or(0.0, |c| c.redline_rpm),
+        RowId::CarShift => ctx.edit.revs.car().map_or(0.0, |c| c.shift_rpm),
         RowId::Hue => hsv.h,
         RowId::Saturation => hsv.s * 100.0,
         RowId::Brightness => hsv.v * 100.0,
@@ -909,7 +1084,9 @@ pub fn slider_value(row: RowId, ctx: Ctx<'_>) -> f32 {
 fn set_slider(row: RowId, v: f32, cfg: &mut AppConfig, edit: &mut EditState, fit: &dyn CockpitFit) {
     let ti = edit.target_index();
     match row {
-        RowId::ShiftPoint => cfg.shift_point_pct = Some((v / 100.0 * 1000.0).round() / 1000.0),
+        RowId::ShiftPoint => {
+            cfg.shift_point_pct = (v >= SHIFT_AUTO + 0.5).then(|| (v / 100.0 * 1000.0).round() / 1000.0);
+        }
         RowId::Hue | RowId::Saturation | RowId::Brightness => {
             let hsv = &mut edit.hsv[ti];
             match row {
@@ -956,7 +1133,15 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
     out.clear();
     let cfg = ctx.cfg;
     let edit = ctx.edit;
-    let _ = match kind(row, ctx.fit) {
+    if row == RowId::ShiftPoint && cfg.shift_point_pct.is_none() {
+        let _ = out.write_str("Auto");
+        return;
+    }
+    if is_revs_row(row) {
+        revs_value(row, edit, out, true);
+        return;
+    }
+    let _ = match kind(row, ctx) {
         RowKind::Slider(spec) => {
             let v = slider_value(row, ctx);
             let signed = matches!(row, RowId::SeatHeight | RowId::WheelOffset | RowId::ClusterHeight) && v > 0.0;
@@ -969,7 +1154,7 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
                 spec.unit
             )
         }
-        RowKind::Toggle => out.write_str(if toggle_value(row, cfg, edit.view) { "On" } else { "Off" }),
+        RowKind::Toggle => out.write_str(if toggle_on(row, ctx) { "On" } else { "Off" }),
         _ => match row {
             RowId::EditView => out.write_str(view_label(edit.view)),
             RowId::Weather => out.write_str(cfg.weather().name()),
@@ -1024,6 +1209,41 @@ pub fn format_value(row: RowId, ctx: Ctx<'_>, out: &mut Line) {
     };
 }
 
+/// Writes the current car's revs row value into `out`: "Auto", "9,000 rpm", "8,900 rpm · 99% of
+/// redline" (`share` false drops the share, for the echo), "On", or a dash before a car.
+pub fn revs_value(row: RowId, edit: &EditState, out: &mut Line, share: bool) {
+    out.clear();
+    let car = edit.revs.car();
+    let _ = match (row, car) {
+        (RowId::Revs, Some(c)) => out.write_str(c.mode.label()),
+        (RowId::Revs, None) => out.write_str(RevsMode::Auto.label()),
+        (RowId::Redline, Some(c)) => {
+            revs::write_rpm(c.redline_rpm, out);
+            out.write_str(" rpm")
+        }
+        (RowId::CarShift, Some(c)) => {
+            revs::write_rpm(c.shift_rpm, out);
+            let _ = out.write_str(" rpm");
+            if share {
+                let _ = write!(out, " \u{b7} {:.0}% of redline", c.shift_share() * 100.0);
+            }
+            Ok(())
+        }
+        (RowId::ShiftLights, c) => out.write_str(if c.is_none_or(|c| c.shift_lights) { "On" } else { "Off" }),
+        (RowId::Redline | RowId::CarShift, None) => out.write_str("\u{2013}"),
+        _ => Ok(()),
+    };
+}
+
+/// The on/off state of a toggle row, the current car's shift lights included.
+#[must_use]
+pub fn toggle_on(row: RowId, ctx: Ctx<'_>) -> bool {
+    match row {
+        RowId::ShiftLights => ctx.edit.revs.car().is_none_or(|c| c.shift_lights),
+        _ => toggle_value(row, ctx.cfg, ctx.edit.view),
+    }
+}
+
 /// The label of a logo zone option (the Logo shows row).
 #[must_use]
 pub fn logo_zone_label(zone: LogoZone) -> &'static str {
@@ -1065,6 +1285,8 @@ pub struct Effect {
     pub remap: bool,
     /// The tab's row list may have changed.
     pub rows: bool,
+    /// The current car's revs changed (the backend saves them).
+    pub revs: bool,
 }
 
 impl Effect {
@@ -1074,6 +1296,7 @@ impl Effect {
         keyboard: false,
         remap: false,
         rows: false,
+        revs: false,
     };
 }
 
@@ -1088,7 +1311,8 @@ fn new_seed(old: u64) -> u64 {
     (z ^ (z >> 31)) & 0x001F_FFFF_FFFF_FFFF
 }
 
-/// Adjusts `row` by `dir` (−1 left, +1 right) times `mult` steps (sliders only).
+/// Adjusts `row` by `dir` (−1 left, +1 right) times `mult` steps (sliders only), with no
+/// car-aware revs backend (the current car's rows do nothing).
 pub fn adjust(
     row: RowId,
     dir: i32,
@@ -1097,11 +1321,31 @@ pub fn adjust(
     edit: &mut EditState,
     fit: &mut dyn CockpitFit,
 ) -> Effect {
+    adjust_with(row, dir, mult, cfg, edit, fit, &mut revs::NoRevs)
+}
+
+/// Adjusts `row` by `dir` (−1 left, +1 right) times `mult` steps (sliders only). The current
+/// car's rows go to `revs`, and `edit.revs` is read back from it at once.
+pub fn adjust_with(
+    row: RowId,
+    dir: i32,
+    mult: i32,
+    cfg: &mut AppConfig,
+    edit: &mut EditState,
+    fit: &mut dyn CockpitFit,
+    revs: &mut dyn RevsBackend,
+) -> Effect {
     if dir == 0 {
         return Effect::default();
     }
     let d = dir.signum();
-    match kind(row, fit) {
+    if is_revs_row(row) {
+        return adjust_revs(row, d, mult, Ctx { cfg, edit, fit }, revs).map_or(Effect::default(), |e| {
+            edit.revs = revs.view();
+            e
+        });
+    }
+    match kind(row, Ctx { cfg, edit, fit }) {
         RowKind::Slider(spec) => {
             let before = slider_value(row, Ctx { cfg, edit, fit });
             let after = spec.snap(before + spec.step * (d * mult.max(1)) as f32);
@@ -1163,6 +1407,40 @@ pub fn adjust(
         RowKind::Choice | RowKind::Carousel => adjust_choice(row, d, cfg, edit),
         RowKind::Info => Effect::default(),
     }
+}
+
+/// The current car's rows: what `row` asks `revs` to change, and the effect. `None` when
+/// nothing changes (Auto's information rows, a slider at its end, no car).
+fn adjust_revs(row: RowId, d: i32, mult: i32, ctx: Ctx<'_>, revs: &mut dyn RevsBackend) -> Option<Effect> {
+    let car = ctx.edit.revs.car()?;
+    let edit = match (row, kind(row, ctx)) {
+        (RowId::Revs, _) => RevsEdit::Mode(match car.mode {
+            RevsMode::Auto => RevsMode::Manual,
+            RevsMode::Manual => RevsMode::Auto,
+        }),
+        (RowId::Redline | RowId::CarShift, RowKind::Slider(spec)) => {
+            let before = slider_value(row, ctx);
+            let after = spec.snap(before + spec.step * (d * mult.max(1)) as f32);
+            if (after - before).abs() < 0.5 {
+                return None;
+            }
+            if row == RowId::Redline {
+                RevsEdit::Redline(after)
+            } else {
+                RevsEdit::Shift(after)
+            }
+        }
+        (RowId::ShiftLights, _) => RevsEdit::ShiftLights(!car.shift_lights),
+        (RowId::Relearn, _) if d > 0 => RevsEdit::Relearn,
+        _ => return None,
+    };
+    revs.apply(edit);
+    // Auto and Manual swap information rows for sliders, and Relearn comes and goes.
+    Some(Effect {
+        rows: matches!(edit, RevsEdit::Mode(_) | RevsEdit::Relearn),
+        revs: true,
+        ..Effect::default()
+    })
 }
 
 fn adjust_choice(row: RowId, d: i32, cfg: &mut AppConfig, edit: &mut EditState) -> Effect {
@@ -1390,7 +1668,10 @@ mod tests {
         adjust(RowId::Weather, -1, 1, &mut cfg, &mut edit, &mut fit);
         assert_eq!(cfg.weather(), WeatherMode::Rain, "left steps back");
         assert_eq!(label(RowId::Weather, &fit), "Weather");
-        assert_eq!(kind(RowId::Weather, &fit), RowKind::Choice);
+        assert_eq!(
+            kind(RowId::Weather, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Choice
+        );
         assert!(help(RowId::Weather, &edit).is_some());
     }
 
@@ -1521,9 +1802,18 @@ mod tests {
             assert!(!label(row, &fit).is_empty());
             assert!(help(row, &edit).is_some());
         }
-        assert_eq!(kind(RowId::Charm, &fit), RowKind::Toggle);
-        assert_eq!(kind(RowId::CharmStyle, &fit), RowKind::Choice);
-        assert_eq!(kind(RowId::CharmSwing, &fit), RowKind::Choice);
+        assert_eq!(
+            kind(RowId::Charm, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Toggle
+        );
+        assert_eq!(
+            kind(RowId::CharmStyle, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Choice
+        );
+        assert_eq!(
+            kind(RowId::CharmSwing, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Choice
+        );
     }
 
     #[test]
@@ -1580,7 +1870,10 @@ mod tests {
         assert_eq!(cfg.housing(ClusterTheme::ValkyrieLmp1), Some(false));
         assert_eq!(cfg.housing(ClusterTheme::AmgMbuxSuperscreen), Some(true), "per dash");
         assert_eq!(label(RowId::Housing, &fit), "Housing");
-        assert_eq!(kind(RowId::Housing, &fit), RowKind::Toggle);
+        assert_eq!(
+            kind(RowId::Housing, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Toggle
+        );
     }
 
     #[test]
@@ -1740,7 +2033,10 @@ mod tests {
             &list.as_slice()[..3],
             [RowId::EditView, RowId::Category, RowId::Cluster]
         );
-        assert_eq!(kind(RowId::Category, &fit), RowKind::Choice);
+        assert_eq!(
+            kind(RowId::Category, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Choice
+        );
         assert_eq!(label(RowId::Category, &fit), "Category");
         assert_eq!(help(RowId::Category, &edit), Some("Left and right pick a category"));
 
@@ -1912,7 +2208,10 @@ mod tests {
             [RowId::Font, RowId::ShowLogo, RowId::LogoZone, RowId::CustomName],
             "next to Custom name, under the Logo switch"
         );
-        assert_eq!(kind(RowId::LogoZone, &fit), RowKind::Choice);
+        assert_eq!(
+            kind(RowId::LogoZone, ctx(&AppConfig::default(), &EditState::default())),
+            RowKind::Choice
+        );
         assert_eq!(label(RowId::LogoZone, &fit), "Logo shows");
         assert!(help(RowId::LogoZone, &edit).is_some());
         for (dir, zone, shown) in [
@@ -1958,10 +2257,20 @@ mod tests {
         adjust(RowId::LimiterStyle, 1, 1, &mut cfg, &mut edit, &mut fit);
         assert!(cfg.reduced_flash);
 
+        // The Every car shift point starts at Auto (each car's own), its stop below 80%.
         assert_eq!(cfg.shift_point_pct, None);
-        assert!((slider_value(RowId::ShiftPoint, ctx(&cfg, &edit)) - 97.0).abs() < 1e-3);
+        format_value(RowId::ShiftPoint, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "Auto");
+        assert_eq!(slider_value(RowId::ShiftPoint, ctx(&cfg, &edit)), SHIFT_AUTO);
+        assert!(!adjust(RowId::ShiftPoint, -1, 1, &mut cfg, &mut edit, &mut fit).changed);
+        adjust(RowId::ShiftPoint, 1, 1, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.shift_point_pct, Some(0.80), "one step up from Auto");
+        format_value(RowId::ShiftPoint, ctx(&cfg, &edit), &mut line);
+        assert_eq!(line.as_str(), "80%");
         adjust(RowId::ShiftPoint, -1, 1, &mut cfg, &mut edit, &mut fit);
-        assert_eq!(cfg.shift_point_pct, Some(0.96), "one step down from 97%");
+        assert_eq!(cfg.shift_point_pct, None, "back to Auto");
+        adjust(RowId::ShiftPoint, 1, 18, &mut cfg, &mut edit, &mut fit);
+        assert_eq!(cfg.shift_point_pct, Some(0.97));
         assert!(
             cfg.extra.is_empty(),
             "nothing lands in the untyped keys: {:?}",
@@ -1984,5 +2293,133 @@ mod tests {
             let _ = line.write_str("死");
         }
         assert_eq!(line.as_str().chars().count(), 32);
+    }
+
+    fn car_rows(edit: &EditState) -> Vec<RowId> {
+        rows(Tab::Cluster, ctx(&AppConfig::default(), edit)).as_slice().to_vec()
+    }
+
+    fn revs_edit(revs: &dyn RevsBackend) -> EditState {
+        EditState {
+            revs: revs.view(),
+            ..EditState::default()
+        }
+    }
+
+    #[test]
+    fn without_a_revs_backend_the_cluster_tab_keeps_its_rows() {
+        let rows = car_rows(&EditState::default());
+        let tail = &rows[rows.len() - 4..];
+        assert_eq!(
+            tail,
+            [
+                RowId::SpeedUnit,
+                RowId::PowerUnit,
+                RowId::ShiftPoint,
+                RowId::LimiterStyle
+            ]
+        );
+        assert_eq!(section(RowId::LimiterStyle, &EditState::default()), None);
+    }
+
+    #[test]
+    fn the_current_cars_rows_follow_auto_and_manual() {
+        let base = AppConfig::default();
+        let gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        let edit = revs_edit(&gt3);
+        let rows = car_rows(&edit);
+        let tail = &rows[rows.len() - 7..];
+        assert_eq!(
+            tail,
+            [
+                RowId::Revs,
+                RowId::Redline,
+                RowId::CarShift,
+                RowId::ShiftLights,
+                RowId::Relearn,
+                RowId::LimiterStyle,
+                RowId::ShiftPoint
+            ]
+        );
+        let mut line = Line::new();
+        section_text(RowId::Revs, &edit, &mut line);
+        assert_eq!(line.as_str(), "This car \u{b7} 2021 Porsche 911 GT3");
+        assert_eq!(section(RowId::LimiterStyle, &edit), Some("Every car"));
+        let c = ctx(&base, &edit);
+        assert_eq!(kind(RowId::Redline, c), RowKind::Info, "Auto: information");
+        assert_eq!(tag(RowId::Redline, c), Some("Learned"));
+        format_value(RowId::CarShift, c, &mut line);
+        assert_eq!(line.as_str(), "8,900 rpm \u{b7} 99% of redline");
+        for row in [
+            RowId::Revs,
+            RowId::Redline,
+            RowId::CarShift,
+            RowId::ShiftLights,
+            RowId::Relearn,
+        ] {
+            assert!(help_line(row, c, &mut line), "{row:?} has help");
+        }
+
+        let mut no_car = revs::FixedRevs::no_car();
+        let edit = revs_edit(&no_car);
+        let c = ctx(&base, &edit);
+        section_text(RowId::Revs, &edit, &mut line);
+        assert_eq!(line.as_str(), "This car \u{b7} none yet");
+        assert!(!car_rows(&edit).contains(&RowId::Relearn));
+        assert_eq!(kind(RowId::Revs, c), RowKind::Info, "nothing to switch before a car");
+        format_value(RowId::Redline, c, &mut line);
+        assert_eq!(line.as_str(), "\u{2013}");
+        assert!(help_line(RowId::Revs, c, &mut line));
+        let (mut cfg, mut e, mut fit) = (AppConfig::default(), edit.clone(), ConfigOnlyFit);
+        assert_eq!(
+            adjust_with(RowId::Revs, 1, 1, &mut cfg, &mut e, &mut fit, &mut no_car),
+            Effect::default()
+        );
+    }
+
+    #[test]
+    fn the_current_cars_rows_edit_through_the_backend() {
+        let mut gt3 = revs::FixedRevs::car("2021 Porsche 911 GT3", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        let mut edit = revs_edit(&gt3);
+        let mut cfg = AppConfig::default();
+        let mut fit = ConfigOnlyFit;
+        let before = cfg.clone();
+        // Auto: the information rows take no change.
+        assert_eq!(
+            adjust_with(RowId::Redline, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3),
+            Effect::default()
+        );
+        let e = adjust_with(RowId::Revs, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert!(e.revs && e.rows && !e.changed, "{e:?}");
+        assert_eq!(edit.revs.car().map(|c| c.mode), Some(RevsMode::Manual));
+        let c = ctx(&cfg, &edit);
+        assert!(matches!(kind(RowId::Redline, c), RowKind::Slider(_)));
+        assert!(!car_rows(&edit).contains(&RowId::Relearn), "Relearn shows in Auto only");
+        adjust_with(RowId::Redline, -1, 4, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert_eq!(
+            edit.revs.car().map(|c| c.redline_rpm),
+            Some(8800.0),
+            "4 steps of 50 rpm"
+        );
+        adjust_with(RowId::CarShift, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert_eq!(
+            edit.revs.car().map(|c| c.shift_rpm),
+            Some(8600.0),
+            "the lower redline pulled it to 8,650, then one step down"
+        );
+        let mut line = Line::new();
+        assert!(help_line(RowId::CarShift, ctx(&cfg, &edit), &mut line));
+        assert!(line.as_str().ends_with("learned 8,900"), "{}", line.as_str());
+        adjust_with(RowId::ShiftLights, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert!(!toggle_on(RowId::ShiftLights, ctx(&cfg, &edit)));
+        adjust_with(RowId::Revs, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert_eq!(
+            edit.revs.car().map(|c| (c.redline_rpm, c.shift_rpm)),
+            Some((9000.0, 8900.0))
+        );
+        assert!(!adjust_with(RowId::Relearn, -1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3).revs);
+        adjust_with(RowId::Relearn, 1, 1, &mut cfg, &mut edit, &mut fit, &mut gt3);
+        assert_eq!(edit.revs.car().map(|c| c.learned()), Some(false));
+        assert_eq!(cfg, before, "the car's revs never land in config.json");
     }
 }

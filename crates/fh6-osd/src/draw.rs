@@ -7,9 +7,10 @@ use crate::anim::{AnimTargets, OsdAnim};
 use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
 use crate::keyboard::{self, Key};
-use crate::model::{self, EditState, Line, RowId, RowKind, RowList, Tab, MAX_ROWS};
+use crate::model::{self, Ctx, Line, RowId, RowKind, RowList, Tab, MAX_ROWS};
 use crate::nav::{Mode, OsdController};
 use crate::remap;
+use crate::revs;
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{AppConfig, ClusterTheme, ScrimFit};
 use fh6_kit::optics::absorption_coefficient;
@@ -141,6 +142,8 @@ pub struct Thumb<'a> {
 /// Everything the OSD draw reads.
 #[derive(Clone, Copy)]
 pub struct DrawInput<'a> {
+    /// The live cluster's engine speed (rpm): the rev map's fill.
+    pub live_rpm: f32,
     /// Navigation state.
     pub ctl: &'a OsdController,
     /// The working config.
@@ -242,20 +245,21 @@ fn row_place(row: RowId, kind: RowKind, focused: bool, help_shown: bool) -> RowP
 /// The layout of `rows` (row `focus` focused) and the content height. The focused row keeps
 /// [`FOCUS_GAP`] clear above and below its platter; a section heading sits above that space.
 #[must_use]
-pub fn geometry(rows: &RowList, fit: &dyn CockpitFit, edit: &EditState, focus: usize) -> ([RowGeom; MAX_ROWS], f32) {
+pub fn geometry(rows: &RowList, ctx: Ctx<'_>, focus: usize) -> ([RowGeom; MAX_ROWS], f32) {
     let mut out = [RowGeom::default(); MAX_ROWS];
+    let mut help = Line::new();
     // The content starts below the viewport's fade, so nothing is faded before it scrolls.
     let mut y = EDGE_FADE;
     for (i, row) in rows.as_slice().iter().enumerate() {
-        let section = model::section(*row).is_some();
+        let section = model::section(*row, ctx.edit).is_some();
         if section {
             y += SECTION_GAP;
         }
         let focused = i == focus;
         let gap = if focused { FOCUS_GAP } else { 0.0 };
         y += gap;
-        let help_shown = focused && model::help(*row, edit).is_some();
-        let h = row_height(*row, model::kind(*row, fit), focused, help_shown);
+        let help_shown = focused && model::help_line(*row, ctx, &mut help);
+        let h = row_height(*row, model::kind(*row, ctx), focused, help_shown);
         out[i] = RowGeom {
             top: y,
             h,
@@ -330,7 +334,7 @@ pub fn tab_slots(fonts: &Fonts) -> ([f32; 5], [f32; 5], f32) {
 pub fn targets(ctl: &OsdController, cfg: &AppConfig, fit: &dyn CockpitFit, fonts: &Fonts, frame: Frame) -> AnimTargets {
     let rows = model::rows(ctl.tab(), ctl.ctx(cfg, fit));
     let fi = ctl.focus_index().min(rows.len().saturating_sub(1));
-    let (geo, total) = geometry(&rows, fit, &ctl.edit, fi);
+    let (geo, total) = geometry(&rows, ctl.ctx(cfg, fit), fi);
     let g = geo[fi];
     let scroll = scroll_target(&geo[..rows.len()], fi, total);
     let (centres, widths, _) = tab_slots(fonts);
@@ -653,7 +657,15 @@ fn live_zone(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
         &ink.style(ink.display, 54.0, ink.ink(), Align::Left),
     );
     let (dot, status) = match inp.status {
-        LiveStatus::Dyno => (ink.accent(), "Game paused · live dyno"),
+        // The dyno runs on the current car's revs when there is one (the host sets its engine).
+        LiveStatus::Dyno => (
+            ink.accent(),
+            match inp.ctl.edit.revs {
+                revs::RevsView::Car(_) => "Game paused \u{b7} live dyno on this car's revs",
+                revs::RevsView::NoCar => "Game paused \u{b7} live dyno (sample engine)",
+                revs::RevsView::Hidden => "Game paused \u{b7} live dyno",
+            },
+        ),
         LiveStatus::Telemetry => (ink.pal.roles.go, "Live telemetry"),
     };
     p.fill(&Shape::circle(vec2(x + 8.0, 342.0), 8.0), dot);
@@ -704,19 +716,32 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
     };
     // The Cluster row's value is the dash's name, which the live zone's header already shows
     // larger: no second copy (orch-osd OSD+1, "show the name once").
-    if model::kind(row, inp.fit) == RowKind::Carousel {
+    let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
+    let kind = model::kind(row, ctx);
+    if kind == RowKind::Carousel {
         return;
     }
     let up = ECHO_LIFT * lift;
-    let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
     p.text(
         vec2(cx, 740.0 - up),
         model::label(row, inp.fit),
         &centered(ink.echo_label()),
     );
     let mut value = Line::new();
+    if model::is_revs_row(row) {
+        // The value without its share of the redline (the rev map under it shows that), and
+        // before a car what is missing.
+        match inp.ctl.edit.revs.car() {
+            Some(car) => {
+                model::revs_value(row, &inp.ctl.edit, &mut value, false);
+                echo_value(p, ink, vec2(cx, 860.0 - up), value.as_str(), "rpm", ink.ink());
+                rev_map(p, inp, ink, row, car, cx, REV_MAP_Y - up);
+            }
+            None => echo_value(p, ink, vec2(cx, 860.0 - up), "No car yet", "", ink.ink()),
+        }
+        return;
+    }
     model::format_value(row, ctx, &mut value);
-    let kind = model::kind(row, inp.fit);
     let unit = if let RowKind::Slider(spec) = kind {
         spec.unit
     } else {
@@ -746,6 +771,102 @@ fn focus_echo(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, cx: f32) {
     if row == RowId::ClusterHeight {
         default_height_line(p, inp, ink);
     }
+}
+
+/// The rev map's line (4K px below the top), its half width, the shift-light stages' rise
+/// above it and their radii, the marks' reach, and the labels' distance from the line.
+const REV_MAP_Y: f32 = 1060.0;
+const REV_MAP_HALF: f32 = 480.0;
+const REV_MAP_STAGE_RISE: f32 = 31.0;
+const REV_MAP_STAGE_R: [f32; 3] = [6.0, 8.0, 10.0];
+const REV_MAP_MARK: f32 = 46.0;
+const REV_MAP_LABEL: f32 = 84.0;
+const REV_MAP_SOURCE: f32 = 180.0;
+
+/// The current car's revs on one line under the echo (board OSD revs round 1b), from its idle
+/// to its redline: the dyno's rpm as the fill (no knob, so it never reads as a slider), the
+/// three shift-light stages (filled, growing), the shift point in the accent above the line,
+/// the redline in the warning red below it (hollow while it is the game's figure), the idle at
+/// the left end, and where the numbers come from under it all. The focused row's own number is
+/// in the echo above, so its mark is named without it.
+fn rev_map(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, car: &revs::CarRevsView, cx: f32, y: f32) {
+    let idle = car.idle_rpm.max(0.0);
+    let red = car.redline_rpm.max(idle + 1.0);
+    let (x0, x1) = (cx - REV_MAP_HALF, cx + REV_MAP_HALF);
+    let x = |rpm: f32| x0 + (x1 - x0) * ((rpm - idle) / (red - idle)).clamp(0.0, 1.0);
+    let tag = |paint: Color, align: Align| ink.style(ink.strong, TAG_CAP, paint, align);
+    p.fill(
+        &Shape::round_rect(Rect::from_points(vec2(x0, y - 4.0), vec2(x1, y + 4.0)), 4.0),
+        ink.quiet(),
+    );
+    if inp.live_rpm.is_finite() && inp.live_rpm > idle {
+        p.fill(
+            &Shape::round_rect(
+                Rect::from_points(vec2(x0, y - 4.0), vec2(x(inp.live_rpm), y + 4.0)),
+                4.0,
+            ),
+            ink.muted(),
+        );
+    }
+    if car.shift_lights {
+        for (k, r) in revs::LIGHT_STAGES.iter().zip(REV_MAP_STAGE_R) {
+            p.fill(
+                &Shape::circle(vec2(x(car.shift_rpm * k), y - REV_MAP_STAGE_RISE), r),
+                ink.label(),
+            );
+        }
+        let first = x(car.shift_rpm * revs::LIGHT_STAGES[0]);
+        p.text(
+            vec2(first - 24.0, y - REV_MAP_STAGE_RISE),
+            "Lights",
+            &tag(ink.tag(), Align::Right),
+        );
+        let sx = x(car.shift_rpm);
+        p.fill(
+            &Shape::rect(Rect::from_points(
+                vec2(sx - 3.0, y - REV_MAP_MARK),
+                vec2(sx + 3.0, y + 4.0),
+            )),
+            ink.acc,
+        );
+        let mut l = Line::new();
+        let _ = l.write_str("Shift");
+        if row != RowId::CarShift {
+            let _ = l.write_str(" ");
+            revs::write_rpm(car.shift_rpm, &mut l);
+        }
+        p.text(
+            vec2(sx, y - REV_MAP_LABEL),
+            l.as_str(),
+            &tag(ink.accent(), Align::Right),
+        );
+    }
+    let mark = Rect::from_points(vec2(x1 - 3.0, y - 4.0), vec2(x1 + 3.0, y + REV_MAP_MARK));
+    let warning = ink.pal.roles.warning;
+    if car.redline_from == revs::RedlineFrom::Game {
+        p.stroke(&Shape::rect(mark.expand(1.0)), warning, Stroke::inner(2.0));
+    } else {
+        p.fill(&Shape::rect(mark), warning);
+    }
+    let mut l = Line::new();
+    let _ = l.write_str("Redline");
+    if row != RowId::Redline {
+        let _ = l.write_str(" ");
+        revs::write_rpm(car.redline_rpm, &mut l);
+        if car.redline_from == revs::RedlineFrom::Game {
+            let _ = l.write_str(" (game)");
+        }
+    }
+    p.text(vec2(x1, y + REV_MAP_LABEL), l.as_str(), &tag(ink.tag(), Align::Right));
+    let mut l = Line::new();
+    revs::write_rpm(idle, &mut l);
+    p.text(vec2(x0, y + REV_MAP_LABEL), l.as_str(), &tag(ink.tag(), Align::Left));
+    let source = match (car.mode, car.redline_from) {
+        (revs::RevsMode::Manual, _) => "Your numbers for this car",
+        (_, revs::RedlineFrom::Learned) => "Learned on this car",
+        _ => "The game's redline until learned",
+    };
+    p.text(vec2(cx, y + REV_MAP_SOURCE), source, &tag(ink.label(), Align::Center));
 }
 
 /// The echo's value, its cap middle at `centre`: digits at 110 px, a unit made of letters
@@ -1176,7 +1297,8 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     let ctx = inp.ctl.ctx(inp.cfg, fit);
     let list = model::rows(inp.ctl.tab(), ctx);
     let fi = inp.ctl.focus_index().min(list.len().saturating_sub(1));
-    let (geo, total) = geometry(&list, fit, &inp.ctl.edit, fi);
+    let (geo, total) = geometry(&list, ctx, fi);
+    let mut heading = Line::new();
     let scroll = inp.anim.scroll.value();
     let visible = ROWS_Y1 - ROWS_Y0;
 
@@ -1200,7 +1322,8 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
         // While the platter travels, a row its rim passes over hides, so no text is ever seen
         // squeezed in the rim; at rest every row clears it.
         let k = edge_fade(top, top + g.h) * rim_clear(top + ROW_INSET, top + g.h - ROW_INSET, platter);
-        if let Some(sec) = model::section(*row) {
+        model::section_text(*row, &inp.ctl.edit, &mut heading);
+        if !heading.as_str().is_empty() {
             // Above the clear space a focused row keeps, so it stays 64 px from the platter. A
             // heading shows only with its row, so a list never ends on a heading.
             let y = top - g.gap - 30.0;
@@ -1208,7 +1331,8 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
             if kh > 0.01 {
                 p.save();
                 p.set_opacity(kh);
-                p.text(vec2(TX, y), sec, &ink.section());
+                fit_width(p, &mut heading, &ink.section(), VX - TX);
+                p.text(vec2(TX, y), heading.as_str(), &ink.section());
                 p.restore();
             }
         }
@@ -1238,6 +1362,33 @@ fn rows(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink) {
     p.restore();
 }
 
+/// Shortens `line` with an ellipsis until it is at most `width` wide in `style` (a long car
+/// name in the "This car" heading). Allocation-free; measures only a line that is too wide.
+fn fit_width(p: &Painter<'_>, line: &mut Line, style: &TextStyle, width: f32) {
+    if p.measure(line.as_str(), style).width <= width {
+        return;
+    }
+    let full = *line;
+    let (mut lo, mut hi) = (0, full.char_count());
+    // The longest prefix that fits with the ellipsis.
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        *line = full;
+        line.truncate_chars(mid);
+        let _ = line.write_str("\u{2026}");
+        if p.measure(line.as_str(), style).width <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    *line = full;
+    line.truncate_chars(lo);
+    let trimmed = line.as_str().trim_end().chars().count();
+    line.truncate_chars(trimmed);
+    let _ = line.write_str("\u{2026}");
+}
+
 /// The hue track: the colour wheel at full saturation, so the position reads from the couch.
 fn hue_track(rect: Rect) -> Gradient {
     let mut g = Gradient::linear(vec2(rect.min.x, 0.0), vec2(rect.max.x, 0.0));
@@ -1265,11 +1416,47 @@ fn defaults() -> &'static AppConfig {
     DEFAULTS.get_or_init(AppConfig::default)
 }
 
+/// Where a slider's track marks its default: the fresh config's value, or for the current
+/// car's Redline and Shift point what Auto would use (learned, else the game's figure); none for
+/// the colour rows.
+fn slider_default(row: RowId, inp: &DrawInput<'_>) -> Option<f32> {
+    match (row, inp.ctl.edit.revs.car()) {
+        (RowId::Hue | RowId::Saturation | RowId::Brightness, _) => None,
+        (RowId::Redline, Some(c)) => Some(c.learned_redline_rpm.unwrap_or(c.game_redline_rpm)),
+        (RowId::CarShift, Some(c)) => Some(c.learned_shift_rpm.unwrap_or(c.redline_rpm * revs::DEFAULT_SHIFT_SHARE)),
+        _ => Some(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit))),
+    }
+}
+
+/// A source tag ("Learned", "Yours") left of a value that starts at `value_left`, kept
+/// [`LABEL_GAP`] clear of the label that ends at `label_right`. A tag that would come closer
+/// is left out: that happens only on the focused row, whose larger value is longer and whose
+/// help line names the source.
+fn value_tag(p: &mut Painter<'_>, ink: &Ink, ctx: Ctx<'_>, row: RowId, label_right: f32, value_left: f32, ly: f32) {
+    let Some(t) = model::tag(row, ctx) else {
+        return;
+    };
+    let style = ink.style(ink.strong, TAG_CAP, ink.tag(), Align::Right);
+    if value_left - TAG_GAP - p.measure(t, &style).width >= label_right + LABEL_GAP {
+        p.text(vec2(value_left - TAG_GAP, ly), t, &style);
+    }
+}
+
+/// The least clear space between a row's label and what sits right of it.
+const LABEL_GAP: f32 = 48.0;
+
+/// A source tag's cap (the heading's size, SemiBold) and its gap to the value.
+const TAG_CAP: f32 = 34.0;
+const TAG_GAP: f32 = 28.0;
+
 fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top: f32, focused: bool) {
     let ctx = inp.ctl.ctx(inp.cfg, inp.fit);
-    let kind = model::kind(row, inp.fit);
-    let help = if focused { model::help(row, &inp.ctl.edit) } else { None };
+    let kind = model::kind(row, ctx);
+    let mut help_buf = Line::new();
+    let help = (focused && model::help_line(row, ctx, &mut help_buf)).then(|| help_buf.as_str());
     let place = row_place(row, kind, focused, help.is_some());
+    // Before a car the current car's rows have nothing to show: their label and dash are quiet.
+    let quiet = !focused && model::is_revs_row(row) && row != RowId::Revs && inp.ctl.edit.revs.car().is_none();
     let ly = top + place.label;
     // Focus reads by size as well as by the platter: the focused label and value are a step up.
     let (label_cap, value_cap) = if focused {
@@ -1277,8 +1464,14 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     } else {
         (LABEL_CAP, VALUE_CAP)
     };
-    let label_paint = if focused { ink.ink() } else { ink.label() };
-    p.text(
+    let label_paint = if focused {
+        ink.ink()
+    } else if quiet {
+        ink.tag()
+    } else {
+        ink.label()
+    };
+    let label_rect = p.text(
         vec2(TX, ly),
         model::label(row, inp.fit),
         &ink.style(ink.text, label_cap, label_paint, Align::Left),
@@ -1291,6 +1484,8 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     // measured 4.4:1 at the blur gate.
     let value_paint = if focused {
         ink.accent().lerp(ink.ink(), FOCUS_VALUE_LIFT)
+    } else if quiet {
+        ink.tag()
     } else {
         ink.label()
     };
@@ -1299,13 +1494,13 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
     let chevron_tip = CX1 - 28.0;
     match kind {
         RowKind::Slider(spec) => {
-            p.text(vec2(VX, ly), value.as_str(), &vstyle);
+            let r = p.text(vec2(VX, ly), value.as_str(), &vstyle);
+            value_tag(p, ink, ctx, row, label_rect.max.x, r.min.x, ly);
             let ty = top + place.track;
             let track = Rect::from_xywh(TX, ty - 5.0, VX - TX, 10.0);
             // The knob travels inside the track, so at either end it stays within the column.
             let x_at = |v: f32| TX + KNOB_R + (VX - TX - 2.0 * KNOB_R) * spec.fraction(v);
             let thumb = vec2(x_at(model::slider_value(row, ctx)), ty);
-            let colour_row = matches!(row, RowId::Hue | RowId::Saturation | RowId::Brightness);
             if row == RowId::Hue {
                 // On a dark bed, so its blue-to-magenta half keeps a body over the platter's light.
                 let bed = track.expand(4.0);
@@ -1330,8 +1525,8 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
                     if focused { ink.acc } else { ink.quiet() },
                 );
             }
-            if !colour_row {
-                let at = x_at(model::slider_value(row, inp.ctl.ctx(defaults(), inp.fit)));
+            if let Some(default) = slider_default(row, inp) {
+                let at = x_at(default);
                 p.fill(
                     &Shape::round_rect(Rect::from_xywh(at - 1.0, ty - 14.0, 2.0, 28.0), 1.0),
                     ink.muted(),
@@ -1361,7 +1556,7 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
             return;
         }
         RowKind::Toggle => {
-            let on = model::toggle_value(row, inp.cfg, inp.ctl.edit.view);
+            let on = model::toggle_on(row, ctx);
             let pill = Rect::from_xywh(VX - 96.0, ly - 24.0, 96.0, 48.0);
             // On and focused: a dark knob on the lit pill. On and unfocused: an ink knob on a
             // dimmed pill. Off: an outlined pill with the knob at the left. Each over 3:1.
@@ -1399,6 +1594,10 @@ fn draw_row(p: &mut Painter<'_>, inp: &DrawInput<'_>, ink: &Ink, row: RowId, top
         RowKind::Info if row == RowId::FaceButtons => {
             p.text(vec2(VX, ly), value.as_str(), &vstyle);
             face_buttons(p, ink, top + place.track);
+        }
+        RowKind::Info if row != RowId::FactorySwatches => {
+            let r = p.text(vec2(VX, ly), value.as_str(), &vstyle);
+            value_tag(p, ink, ctx, row, label_rect.max.x, r.min.x, ly);
         }
         RowKind::Info => {
             let pal = ink.pal;
@@ -2154,6 +2353,7 @@ fn field_colour(acc: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::revs::RevsBackend as _;
 
     #[test]
     fn thumbnails_fit_the_envelope_their_dash_draws_in() {
@@ -2203,7 +2403,7 @@ mod tests {
         let ctl = OsdController::new();
         let fit = crate::fit::ConfigOnlyFit;
         let rows = model::rows(Tab::Fit, ctl.ctx(&cfg, &fit));
-        let (geo, total) = geometry(&rows, &fit, &ctl.edit, 0);
+        let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), 0);
         assert!(geo[0].section && geo[0].top > 0.0);
         for w in geo[..rows.len()].windows(2) {
             assert!(w[1].top >= w[0].top + w[0].h);
@@ -2225,7 +2425,7 @@ mod tests {
         let n = rows.len();
         let visible = ROWS_Y1 - ROWS_Y0;
         for fi in 0..n {
-            let (geo, total) = geometry(&rows, &fit, &ctl.edit, fi);
+            let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), fi);
             let s = scroll_target(&geo[..n], fi, total);
             let g = geo[fi];
             let top = ROWS_Y0 + g.top - s;
@@ -2557,7 +2757,7 @@ mod tests {
         let rows = model::rows(Tab::Controls, ctl.ctx(&cfg, &fit));
         assert_eq!(rows.as_slice().last(), Some(&RowId::FaceButtons));
         for fi in 0..rows.len() {
-            let (geo, total) = geometry(&rows, &fit, &ctl.edit, fi);
+            let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), fi);
             let s = scroll_target(&geo[..rows.len()], fi, total);
             let top = ROWS_Y0 + geo[fi].top - s;
             assert!(
@@ -2575,28 +2775,60 @@ mod tests {
         let fit = crate::fit::ConfigOnlyFit;
         let focus = TextStyle::new(text, FOCUS_CAP);
         let help = TextStyle::new(text, HELP_CAP);
+        // SemiBold is a little wider than the regular face the test measures with.
+        let tag_style = TextStyle::new(text, TAG_CAP);
+        let unfocused = TextStyle::new(text, LABEL_CAP);
         let mut overridden = ctl.edit.clone();
         overridden.profile_override = true;
-        for tab in Tab::ALL {
-            for row in model::rows(tab, ctl.ctx(&cfg, &fit)).as_slice() {
-                let label = fonts.measure(model::label(*row, &fit), &focus).width;
-                let mut value = Line::new();
-                model::format_value(*row, ctl.ctx(&cfg, &fit), &mut value);
-                let value = fonts.measure(value.as_str(), &focus).width;
-                // What sits right of the value: both chevrons or a switch. Unfocused, the Cluster
-                // row reads as a choice; focused it is its card.
-                let extra = match model::kind(*row, &fit) {
-                    RowKind::Choice | RowKind::Carousel => 2.0 * 36.0 + 18.0,
-                    RowKind::Toggle => 96.0 + 24.0,
-                    RowKind::Action => 36.0,
-                    _ => 0.0,
-                };
-                let room = (VX - TX) - (label + 48.0 + value + extra);
-                assert!(room >= 0.0, "{tab:?} {row:?}: {} px short", -room);
-                for edit in [&ctl.edit, &overridden] {
-                    if let Some(line) = model::help(*row, edit) {
-                        let w = fonts.measure(line, &help).width;
-                        assert!(w <= VX - TX, "{row:?} help \"{line}\" is {w} px");
+        // The current car's rows in each state: learned in Auto, Manual, not yet learned (the
+        // longest values), and before a car.
+        let mut learned = crate::revs::FixedRevs::car("2023 Porsche 911 GT3 RS", 950.0, 9000.0, Some((9000.0, 8900.0)));
+        let mut manual = learned;
+        manual.apply(crate::revs::RevsEdit::Mode(crate::revs::RevsMode::Manual));
+        let unlearned = crate::revs::FixedRevs::car("2025 BMW M4 CS", 800.0, 17_600.0, None);
+        learned.apply(crate::revs::RevsEdit::ShiftLights(false));
+        let mut edits = vec![ctl.edit.clone(), overridden];
+        for revs in [learned, manual, unlearned, crate::revs::FixedRevs::no_car()] {
+            let mut e = ctl.edit.clone();
+            e.revs = revs.view;
+            edits.push(e);
+        }
+        let mut help_line = Line::new();
+        for edit in &edits {
+            let ctx = Ctx {
+                cfg: &cfg,
+                edit,
+                fit: &fit,
+            };
+            for tab in Tab::ALL {
+                for row in model::rows(tab, ctx).as_slice() {
+                    let label = fonts.measure(model::label(*row, &fit), &focus).width;
+                    let mut text_value = Line::new();
+                    model::format_value(*row, ctx, &mut text_value);
+                    let value = fonts.measure(text_value.as_str(), &focus).width;
+                    // A source tag always fits beside the unfocused value; focused, the larger
+                    // value may leave it out (its help line names the source).
+                    if let Some(t) = model::tag(*row, ctx) {
+                        let tag = fonts.measure(t, &tag_style).width * 1.05 + TAG_GAP;
+                        let quiet_label = fonts.measure(model::label(*row, &fit), &unfocused).width;
+                        let quiet_value = fonts.measure(text_value.as_str(), &unfocused).width;
+                        let room = (VX - TX) - (quiet_label + LABEL_GAP + tag + quiet_value);
+                        assert!(room >= 0.0, "{row:?} with its tag: {} px short", -room);
+                    }
+                    let tag = 0.0;
+                    // What sits right of the value: both chevrons or a switch. Unfocused, the
+                    // Cluster row reads as a choice; focused it is its card.
+                    let extra = match model::kind(*row, ctx) {
+                        RowKind::Choice | RowKind::Carousel => 2.0 * 36.0 + 18.0,
+                        RowKind::Toggle => 96.0 + 24.0,
+                        RowKind::Action => 36.0,
+                        _ => 0.0,
+                    };
+                    let room = (VX - TX) - (label + 48.0 + tag + value + extra);
+                    assert!(room >= 0.0, "{tab:?} {row:?} ({:?}): {} px short", edit.revs, -room);
+                    if model::help_line(*row, ctx, &mut help_line) {
+                        let w = fonts.measure(help_line.as_str(), &help).width;
+                        assert!(w <= VX - TX, "{row:?} help \"{}\" is {w} px", help_line.as_str());
                     }
                 }
             }
@@ -2636,7 +2868,7 @@ mod tests {
             .iter()
             .position(|r| *r == RowId::Cluster)
             .expect("a Cluster row");
-        let (geo, total) = geometry(&rows, &fit, &ctl.edit, at);
+        let (geo, total) = geometry(&rows, ctl.ctx(&cfg, &fit), at);
         assert_eq!(geo[at].h, CARD_H);
         assert_eq!(geo[at].gap, FOCUS_GAP);
         // The card, with the clear space it keeps, fits the viewport and scrolls into full view.
@@ -2645,7 +2877,7 @@ mod tests {
         let top = ROWS_Y0 + geo[at].top - s;
         assert!((edge_fade(top, top + CARD_H) - 1.0).abs() < 1e-3);
         // Unfocused it is an ordinary one-line row.
-        let (geo, _) = geometry(&rows, &fit, &ctl.edit, 0);
+        let (geo, _) = geometry(&rows, ctl.ctx(&cfg, &fit), 0);
         assert_eq!(geo[at].h, 140.0);
         assert_eq!(row_place(RowId::Cluster, RowKind::Carousel, false, false).label, 70.0);
     }
