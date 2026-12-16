@@ -5,8 +5,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the scaffold (`Scaffold::new`).
-- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; not yet checked by a dash thread.
-- Board, assets, code: none. Recipe registered, empty. No pre-build kit.
+- Research: the pre-research [RESEARCH.md](RESEARCH.md) of 2026-11-28; step 1 completed ahead on 2026-12-01 by orch-liquid-glass (section 0; on PR 93 until it merges).
+- Board: Penpot page `07 · LumenEtch`, round 2, drawn ahead by orch-liquid-glass on 2026-12-01 (IDs in README.md); review parked under the pace rule. Assets, code: none. Recipe registered, empty. No pre-build kit.
 - Goldens: 4 scaffold goldens (cockpit).
 - Thread, branch, pull request: none.
 
@@ -26,22 +26,22 @@ Open with `DASH LumenEtch`, the task, the rule files and what done looks like; d
 ### 2. Check and extend the research (step 1)
 Check every point of RESEARCH.md; fetch the 12 references; open the cast-acrylic data sheets and US 5,901,266; decide PMMA or N-BK7 ("crystal"). Send the five LIBRARY GAP lines to the coordinator.
 - Done when: RESEARCH.md carries each point confirmed or corrected, the material choice and the five-golden notes.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): RESEARCH.md section 0 "Step 1 completed ahead" records what was checked, corrected (marked "corrected 2026-12-01") and still open, with sources; the reference photos and SOURCES.md are in `D:\FH6\dashes\lumen_etch\references\`; PMMA recommended (critical angle 42.14°); the five-golden notes in section 0
 
 ### 3. Reuse gate (step 1b)
 Run KPR1–KPR5; record the reuse (`OpticalGlass`, `VirtualLight`, `shift`, `speed`, `tyre_slip`, blue-noise tile, `liquid_glass` studio); compare the `etched_glass_grain` candidate.
 - Done when: the answers are in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): the KPR1 to KPR5 inventory and the five-golden notes are in RESEARCH.md section 0
 
 ### 4. Penpot board (step 2)
-On `07 · LumenEtch`: the 1200×500 slab seen only by its two face edges, the etched gear with cut line, speed, 40-line arch, 17-dot strip, tyre plan, hot spots at the base and the bright top edge; the light-pour show, the gear change, the limiter; four cockpit states. Record the rulings on frost, slab and assets (RESEARCH.md §9 items 1, 2, 7). Write the page and board IDs into README.md.
+On `07 · LumenEtch` (drawn ahead on 2026-12-01; skeleton changed by RESEARCH.md section 0, "lightguide stacks on a lit sill": the catalog's 40-line arch was the skeleton four Liquid Glass dashes shared). A PMMA sill 1200 × 52 at y +176..+228 lit by 40 LEDs from below, its 40 etched lines rising as the rpm band; the gear as the lit sheet of a 12-sheet stack in a 340 × 250 window; the speed as three 10-sheet stacks (cells on a 100 px pitch); the 17-dot strip at the top fed from its own edge; the tyre-plan stack and the name plate on the right. No outlines: polished side edges stay dark. Show the light-pour show, the gear change and the limiter; four cockpit states. Record the rulings on frost, slab and assets (RESEARCH.md §9 items 1, 2, 7). Write the page and board IDs into README.md.
 - Done when: four states and the signature moment are on the board, the rulings are written, IDs recorded, exports in `D:\FH6\dashes\lumen_etch\boards\`.
-- Done: no
+- Done: no (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93: page and board IDs in README.md ("Design board"); four cockpit states and a notes board (zones, optics, motion, open questions), round 2; exports in `D:\FH6\dashes\lumen_etch\boards\`. Left for the thread: the zone table in `mod.rs` (code step); the rulings on frost and the engraving as the light source wait for the family lead)
 
 ### 5. Add the optics first
 Add PMMA and the light-guide section to `docs/specs/optics.md` with sources, and ask the coordinator to schedule `Dispersion::PMMA` and the light-guide functions in `fh6_kit::optics` with their tests.
 - Done when: optics.md holds both sections and the kit work is merged or scheduled.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): PMMA and the light-guide functions are already in `docs/specs/optics.md` and `fh6_kit::optics` with tests (RESEARCH.md section 0); one new gap, the light-fan function, goes into optics.md first
 
 ### 6. ComfyUI frost (step 3)
 Make the cast-acrylic frost micro-texture (4096² seamless, height plus scatter weight, ≤4%) on the cloud lane; vet at 1:1.

@@ -5,8 +5,8 @@ The dash's thread keeps this file current; each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started. `mod.rs` draws the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (Canon RF15-35mm benchmark); not yet checked by a dash thread.
-- Assets: the pre-build swatch `brushed_black_titanium_blade`. Board and code: none. Goldens: four scaffold goldens only.
+- Research: `RESEARCH.md` written by pre-research on 2026-11-28; step 1 completed ahead on 2026-12-01 by orch-liquid-glass (section 0, 26 points corrected; on PR 93 until it merges).
+- Assets: the pre-build swatch `brushed_black_titanium_blade` (rejected for the blades in RESEARCH.md section 0). Board: Penpot page `07 · ApertureNine`, round 3, drawn ahead by orch-liquid-glass on 2026-12-01 (IDs in README.md); review parked under the pace rule. Code: none. Goldens: four scaffold goldens only.
 - No thread, no branch, no pull request.
 
 ## Audit 2026-12-01
@@ -20,7 +20,7 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research
 Read `RESEARCH.md` in full and check each point against its source. Time photo 5 (the Hasselblad iris video) frame by frame; check the blade edge is a circular arc on photo 3; re-read the Zeiss ghost formula; look for a maker's figure on how far a rounded iris stays round. Re-run the §4.1 table. Fetch the 13 direct-URL photos to `D:\FH6\dashes\aperture_nine\research\`. Add the five-golden notes.
 - Done when: `RESEARCH.md` has a dated step-1 section marking each point kept or corrected, and the photos are on the FH6 drive.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): RESEARCH.md section 0 "Step 1 completed ahead" records what was checked, corrected (marked "corrected 2026-12-01") and still open, with sources; the reference photos and SOURCES.md are in `D:\FH6\dashes\aperture_nine\references\`; 15 photos; the blades are matte and the pre-built blade swatch is rejected (flat maps)
 
 ### 2. Report the catalog wording
 Send the coordinator the two fixes from RESEARCH.md §9 items 1 and 7: the Signature line and maths row say "nine edges touch the r 128 ring at shift" instead of "one perfect circle", and the References line names the Canon RF15-35mm F2.8 L (or the NIKKOR Z 85mm f/1.8 S) instead of the 11-blade Summilux.
@@ -30,12 +30,12 @@ Send the coordinator the two fixes from RESEARCH.md §9 items 1 and 7: the Signa
 ### 3. Reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1`–`KPR5` and write the inventory into `RESEARCH.md`: the blade swatch, the studio plate, `OpticalGlass`, `Profile::magnifier`, `VirtualLight`, `optics::multilayer`, `ShiftLights`, `HeroGear`, `TabularSpeed`, `LogoZone`, `Hysteresis`, the fonts.
 - Done when: the inventory has a yes or no per KPR line.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): the KPR1 to KPR5 inventory and the five-golden notes are in RESEARCH.md section 0 (KPR1–5 yes, KPR8 yes for the swatch, KPR6, 7, 9 not assessed)
 
 ### 4. Penpot board
-Take a Penpot copy and draw page `07 · ApertureNine`: 3840×2160 board, cockpit envelope 1440×560 from (1200, 1515), four states. Show the iris round at idle (r 200), the nonagon at shift with the etched r 128 ring and nine lit touch points, the front element, the 300° ring with Barlow numerals, the 15-pill crown, the gear inside the aperture, speed at +420, the light-meter ladder under the speed, and the boost exposure readout. Decide the spin or a lit index, the coating, the element power and the housing size on the board. Check that a 4-digit power value and a square emblem fit (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\aperture_nine\boards\`, write the zone table in `mod.rs`.
+Page `07 · ApertureNine` (drawn ahead on 2026-12-01; skeleton changed by RESEARCH.md section 0.7, "a lens on a horizon line": the brief's numbered 300° ring and blade-tip pointer made the arc-round-the-gear skeleton the siblings shared). The nine-blade iris is the tach: the opening closes from r 200 at idle to r 128 at the shift rpm, its seams unfurling into a pinwheel; at shift the flats touch an etched r 128 ring that lights in nine places. Light under the iris shows through the opening; the gear (cap 200, 160 for "10") sits on a black core; matte blades, a turned retaining ring carries the brushed highlight. Speed at (+420, −20) with the light-meter ladder under it, boost at (−420, −20), logo or name at (−420, +100), the 15-pill strip on top. Check that a 4-digit power value and a square emblem fit (`AHP11`). Write IDs into `README.md`, export to `D:\FH6\dashes\aperture_nine\boards\`, write the zone table in `mod.rs`.
 - Done when: the page holds the four states, IDs are in `README.md`, exports are on the FH6 drive.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): page and board IDs in README.md ("Design board"); four cockpit states and a notes board (zones, optics, motion, open questions), round 3; exports in `D:\FH6\dashes\aperture_nine\boards\`. Left for the thread: the zone table in `mod.rs` (code step)
 
 ### 5. ComfyUI asset
 Make one bespoke visible surface for the hardware (the housing finish the board picks), 4096² seamless, raw-material prompt, through `--lane cloud`; vet at 1:1 (`KPR8`, `KPR9`). Nothing goes inside the glass.

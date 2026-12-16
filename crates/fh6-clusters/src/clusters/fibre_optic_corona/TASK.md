@@ -5,8 +5,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on `main`: ☐ not started; `mod.rs` is the shared scaffold (`Scaffold::new`).
-- Research: `RESEARCH.md` written by pre-research on 2026-11-28 (benchmark lamp, fibre optics, fan geometry, five LIBRARY GAP lines).
-- Board: none. Assets: none, no pre-build kit; the recipe is an empty stub.
+- Research: `RESEARCH.md` written by pre-research on 2026-11-28; step 1 completed ahead on 2026-12-01 by orch-liquid-glass (section 0 and a new section 4.8; on PR 93 until it merges).
+- Board: Penpot page `07 · FibreOpticCorona`, round 2, drawn ahead by orch-liquid-glass on 2026-12-01 (IDs in README.md); review parked under the pace rule. Assets: none, no pre-build kit; the recipe is an empty stub.
 - Goldens: four scaffold goldens, which the real dash replaces.
 - Thread, branch, pull request: none.
 
@@ -21,17 +21,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Step 1: check and extend the pre-research
 Read [RESEARCH.md](RESEARCH.md), `spec.md` and the Drive `references\SOURCES.md` first (TJX, 2026-11-28 10:40, CLUSTER_PROMPT.md step 1: "Make sure it links to each one and when it launches it knows to access that Info"). View the lamp photos of entries 1 and 3 to 6 and confirm what each listing says; tie the fibre equations to Hecht and Senior (DGM10); read the SCHOTT faceplate page and patents US 6,487,351 and US 3,536,908. Add the five-golden notes (the `LiquidGlass` goldens first) and confirm the sibling check against `LumenEtch`.
 - Done when: `RESEARCH.md` has the confirmed benchmark, textbook ties, golden notes and sibling check with sources.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): RESEARCH.md section 0 "Step 1 completed ahead" records what was checked, corrected (marked "corrected 2026-12-01") and still open, with sources; the reference photos and SOURCES.md are in `D:\FH6\dashes\fibre_optic_corona\references\`; 31 corrections; 29 photos; the sibling table in section 0
 
 ### 2. Step 1b: reuse gate
 KPR1 to KPR5 in `RESEARCH.md`: `OpticalGlass`, the `liquid_glass` studio plate, `chrome_matcap` and `chrome_fresnel`, `VirtualLight`, `ShiftLights`, `TabularSpeed`, the blue-noise tile. Ask the coordinator for the two kit-code gaps: a fibre-optic section in `optics.md` with `optics.rs` functions and tests, and the fibre materials in `Dispersion`.
 - Done when: the inventory is recorded and the kit request is sent.
-- Done: no
+- Done: no (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93: the KPR1 to KPR5 inventory and the five-golden notes are in RESEARCH.md section 0 (KPR1–5 yes); the kit request (a swept tube `geom::tube` in the hero library) is not yet sent)
 
 ### 3. Step 2: Penpot board
-Create `07 · FibreOpticCorona`: 96 fibres as cubic Béziers from the ferrule rim to bead tips on a 210° arc with 600×260 as semi-axes (16.3 px tip pitch); the 240 px sapphire ferrule face with the gear (Saira Condensed 700, cap 200); the 15-pod strip (40 px) above the arc apex; speed left of the ferrule (Saira 300, cap 112, ghost 8s); the 37-cell faceplate under the ferrule. Four states and motion notes for the packet, the limiter tips and the faceplate spread. Decide RESEARCH.md §9: index pair (PMMA recommended), side-glow level, scattering bead or sparkle tilt, rim crowding. Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\fibre_optic_corona\boards\`.
+Page `07 · FibreOpticCorona` (drawn ahead on 2026-12-01; skeleton changed by RESEARCH.md section 0, "the slit lamp": the catalog's 210° arc round the gear was the skeleton four Liquid Glass dashes shared). A chrome collar low at X 1920 (r 64 at (0, +172)) feeds 96 PMMA fibres that fan left and right into a straight sapphire tip bar (1360 × 24 at y −52..−28, tip pitch 14), lit centre-out by rpm; the gear (cap 160) on a flat sapphire disc at (0, −166); speed at (−400, −166) (cells on a 100 px pitch); the 15-pod strip at the crown; the 37-cell faceplate as the collar's face. Four states and motion notes for the upshift wave along the bar, the limiter tips and the faceplate spread. Decide RESEARCH.md §9 (PMMA confirmed in section 0). Zone table in `mod.rs`; IDs in `README.md`; exports to `D:\FH6\dashes\fibre_optic_corona\boards\`.
 - Done when: the board fits the 1440×560 envelope, keeps tip spacing at least 14 px, passes AHP11 and the board checks of `driver-glance-and-motion-audit`, and its IDs are in `README.md`.
-- Done: no
+- Done: no (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93: page and board IDs in README.md ("Design board"); four cockpit states and a notes board (zones, optics, motion, open questions), round 2; exports in `D:\FH6\dashes\fibre_optic_corona\boards\`. Left for the thread: the zone table in `mod.rs` (code step); the board fits the envelope with a 14 px tip pitch, but the driver-glance-and-motion-audit board checks wait for its review)
 
 ### 4. Step 3: ComfyUI faceplate texture
 Build the 4096² seamless fused-faceplate micro texture (hexagonal multifibre blocks, chicken-wire boundaries, about 6% black absorber fibres) on the cloud lane; raw-material prompt; vet at 1:1; compute it instead if SDXL draws the hexagons badly.

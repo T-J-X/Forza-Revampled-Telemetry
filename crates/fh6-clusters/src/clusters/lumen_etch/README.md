@@ -19,3 +19,16 @@ FH6_UPDATE_GOLDEN=1 cargo test -p fh6-clusters lumen_etch
 cargo run -p fh6-app --bin FH6_WheelDash -- --demo --cluster LumenEtch --stats
 ```
 `preview-export --cluster` writes `mockups/LumenEtch/`: the 4 review states at 4K (cockpit), 1:1 crops, thumbnails, a 60-frame sequence (idle → redline strobe → gear change) and an `index.html` with GPU and colour-budget badges.
+
+## Design board (Penpot, drawn ahead by orch-liquid-glass, 2026-12-01)
+Master file `e7ca6b81-c0d3-8029-8008-fd87488aab8f`, page `07 · LumenEtch` (`aa81ad5d-008b-80e5-8009-07f988ce2105`). Drawn from section 0 of [RESEARCH.md](RESEARCH.md) before this dash's thread starts, refined in rounds with the `fh6-visual-review` checklist and sent to the reviewers' orchestrator; the build thread takes it over at its board step.
+
+| Board | ID |
+|---|---|
+| v1 · Cockpit · 01 Idle | `aa81ad5d-008b-80e5-8009-07f9890b3ad6` |
+| v1 · Cockpit · 02 Mid cruise | `aa81ad5d-008b-80e5-8009-07f98927ce48` |
+| v1 · Cockpit · 03 Redline strobe | `aa81ad5d-008b-80e5-8009-07f989479404` |
+| v1 · Cockpit · 04 Drift braking | `aa81ad5d-008b-80e5-8009-07f9895ab83d` |
+| v1 · Notes · zones, optics, motion | `aa81ad5d-008b-80e5-8009-07faeafcddfa` |
+
+Board exports (4K frames and 1:1 envelope crops, round v1r2) are on the external drive under `D:\FH6\dashes\lumen_etch\boards\`.

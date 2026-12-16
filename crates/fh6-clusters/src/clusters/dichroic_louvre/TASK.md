@@ -5,9 +5,9 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 ## State on 2026-12-01
 
 - Status on main: ☐ not started. [mod.rs](mod.rs) is the shared scaffold; no thread, branch or pull request exists.
-- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28. The kit gained the multilayer stack it asked for on 2026-11-28 (`f20d1e56`, optics.md §9).
+- Research: [RESEARCH.md](RESEARCH.md) pre-research of 2026-11-28; step 1 completed ahead on 2026-12-01 by orch-liquid-glass (section 0; on PR 93 until it merges). The kit gained the multilayer stack it asked for on 2026-11-28 (`f20d1e56`, optics.md §9).
 - Assets: no pre-build kit (procedural only by its brief), no bespoke asset, no masters.
-- Board: none. Goldens: four of the scaffold frame.
+- Board: Penpot page `07 · DichroicLouvre`, round 2, drawn ahead by orch-liquid-glass on 2026-12-01 (IDs in README.md); review parked under the pace rule. Goldens: four of the scaffold frame.
 
 ## Audit 2026-12-01
 
@@ -20,17 +20,17 @@ Design sign-off issue: not opened yet (2026-12-01)
 ### 1. Check and extend the research (step 1)
 Search the web first. Confirm B1 to B5 on the Sundberg photographs; look for Carpenter's dichroic louvre window and night photos of the Light Field as a second benchmark; re-read the Dielectric mirror angle formula on its page; re-run the stack numbers with the kit's `optics::multilayer` and replace RESEARCH.md §4.3's third-order band (510.5 to 596.0 nm) with optics.md's main band (519.2 to 584.7 nm); add the sibling check against `ShibuyaChromaticPrisma` and `KineticLiquidMetal`; save the fetched photos to `D:\FH6\dashes\dichroic_louvre\research\`.
 - Done when: RESEARCH.md holds the confirmed benchmark features, the corrected band and the sibling check, each with its source.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): RESEARCH.md section 0 "Step 1 completed ahead" records what was checked, corrected (marked "corrected 2026-12-01") and still open, with sources; the reference photos and SOURCES.md are in `D:\FH6\dashes\dichroic_louvre\references\`; the thin-film maths re-run by transfer matrix; the third-order band corrected to 519.2–584.7 nm; the sibling check in section 0.6
 
 ### 2. Benchmark and reuse gate (step 1b and DESIGN_BAR §1)
 Inspect the five shipped goldens at 1:1, with `LiquidGlass` as the family's finish; run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 over `fh6_kit::optics`, `OpticalGlass`, the `liquid_glass` studio map and `common/`; write the inventory into RESEARCH.md.
 - Done when: RESEARCH.md has the five-golden notes and the KPR1 to KPR5 inventory.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): the KPR1 to KPR5 inventory and the five-golden notes are in RESEARCH.md section 0 (KPR1, 2, 3, 5 yes; 4, 8, 9 not assessed: no recipe or texture yet)
 
 ### 3. Penpot board (step 2)
-Create `07 · DichroicLouvre` and draw on the 3840 × 2160 board: the arch of 28 fins (18 × 96 px, equal arc spacing of about 49.4 px) with the end-fin overlap resolved (RESEARCH.md §9 item 1); the gear on its dimming pad at the arch's centre; speed left of the gear with ghost 8s; the 760 × 40 strip of 15 pods above the apex; four tyre fins in a car footprint under the gear and speed; Titillium labels. Show idle (28 hairlines), cruise, the pull, the shift state (the complement flip or the brief's step, one chosen), drift with the glint moved, the four review states and motion notes for the falling-rpm wave. Decide the stack order, backlighting, glint and throttle mapping of §9. Check AHP11 and the gear's 7:1 with every fin face-on. Write the zone table into `mod.rs` and the IDs into README.md.
+Page `07 · DichroicLouvre` (drawn ahead on 2026-12-01; skeleton changed by RESEARCH.md section 0.6, because the catalog's arch of fins round the gear was the skeleton four Liquid Glass dashes shared): two louvre towers at x −700..−480 and +480..+700, 14 horizontal slats each (220 × 18 face-on, 26 px pitch), closing bottom-up with rpm, mirrored; the gear (cap 200) at (0, −10); speed left (−300, −10) with ghost 8s in code; the 15-pod strip at (0, −290); the tyre-fin car footprint under the gear; logo or name at (+300, −10). Show idle (edge-on rims), cruise (the T(θ) walk and the R(θ) glint), the redline complement flip, and drift with the glint moved. Decide the stack (first order on the transmitted side recommended, section 0.1), the complement flip, the throttle mapping and the staggered option. Write the zone table into `mod.rs` and the IDs into README.md.
 - Done when: the page exists with the states and the signature moment, IDs are in README.md, and exports are in `D:\FH6\dashes\dichroic_louvre\boards\`.
-- Done: no
+- Done: yes (2026-12-01, orch-liquid-glass, branch `claude/orch-liquid-glass-d0376d`, PR 93): page and board IDs in README.md ("Design board"); four cockpit states and a notes board (zones, optics, motion, open questions), round 2; exports in `D:\FH6\dashes\dichroic_louvre\boards\`. Left for the thread: the zone table in `mod.rs` (code step); the signature moment (the complement flip at the limiter) is on board 03
 
 ### 4. ComfyUI asset (step 3)
 Decide with the reuse gate whether the pilot's studio panorama serves; if not, make this dash's own panorama for the studio's cyclorama on the cloud lane (raw-material prompt, KPR9) and vet it at 1:1 (KPR8). No texture goes inside the glass.
