@@ -24,3 +24,131 @@ By the thread "Dash docs + FH6 drive", after TJX's "im saying make a thread for 
 
 ### 2026-12-01 · Google Drive masters folder checked and copied to the FH6 drive
 The Google Drive desktop app was mounted later the same day (TJX, 2026-12-01, in the thread "Dash docs + FH6 drive": "open google drive if needed", "for copy"). That thread began copying the Drive folder `FH6 WheelDash v2 - 4K Masters\bugatti_tourbillon\` to the FH6 drive at 16:25 UTC: its `references\` folder to `D:\FH6\dashes\bugatti_tourbillon\research\references\`, and everything else to `D:\FH6\dashes\bugatti_tourbillon\masters\google-drive\`. On Drive the folder held: `hero_prebuild_bugatti_tourbillon_brushed_steel_linear`, `hero_prebuild_bugatti_tourbillon_jewel_lens_30`, `prebuild`, `references`. Each file is checked by SHA-256, and no source is moved or deleted; the result is in `D:\FH6\INDEX.md` and `D:\FH6\shared\copy-manifest-drive-*.tsv`. This entry replaces the "Drive not mounted" and "unverified" notes about Google Drive in this dash's four files: look in those two `D:` folders before treating a Drive master or reference photo as missing.
+
+### 2026-12-15 · Dash thread started, board v2.6 passed R0
+The dash thread (branch `claude/admiring-cray-fd889f`, draft PR #135) started from orch-hypercar's brief #25 and merged `origin/claude/orch-hypercar-aefcbe`, which carried the research, boards v1.1 to v2.4 and the first Blender plate (`e46cb722`, `84e64a27`, `abfba8b5`). Board v2.5 put the seven shift rubies in gold chatons on the chapter ring from the live shift rpm to the limiter (RL15). v2.5b drew them as one row, and v2.6 made the limiter's on phase white-hot with the red inlay lit full (RL4). Lead · Design passed v2.6 at R0 on 2026-12-15, with the flash audit of the live limiter sequence carried into the code. Code: `4b3e7948` (the rubies' state machine). Assets: `c0c487a2` (chatons smoked, lit and white-hot) and `83f84e08` (plate and smoked chaton capped under 0.195 for the static-highlight rule; Asset check PASS, round 2; Lead · Design stage 4 "PASS for draw code").
+
+### 2026-12-16 · Plate v2, the draw code, and plate v3
+`4238df16` plate v2 (Lead · Design's stage-4 notes): body p95 0.065 to 0.087, sparse streaks, hub catchlight, and a ComfyUI SDXL frost on the sub-dials (seed 25025). Lead · Design and Asset check both sent it BACK: the glints were clamped, not kneed; the frost read as mottled stone and dropped the board's clous; and the sub-dial rims had speckles. Plate v3 renders 3 stops down so the 16-bit master keeps the glints and rolls them off on a soft knee; it brings back the clous, baked constant across keys with the ComfyUI frost evened over 16 px under it, and satins the sub-dial rings. The draw code (`mod.rs`, `draw.rs`, `art.rs`, `train.rs`) replaced the scaffold: concentric speed and rev hands, the retrograde gear train (centre ratio 0.178, alias blur), the window, the two satellites, the rubies, the inlay and the rim. GPU p99 is 0.266 ms. One finding from my own direction check: on a 97 % shift band the rubies collapsed into a 12 px stripe, so the row now keeps the board car's finest pitch (8.9 px) and starts below the shift when the band is narrower, while the inlay still runs from the shift to the limiter. The rubies stage off the tokens' `revStages` (stages 1 to 3, 120 rpm hysteresis).
+
+### 2026-12-16 · Board v2.7: 1:1 with the real car, in mph
+TJX on the first code render: "yoo nice dont drift from the real one needs 1:1 we do mph". Board v2.7 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.7\`, gen27 from gen26) and the code changed to match the real cluster, measured on the straight-on reference 02 and scaled by the speed numerals' radius:
+- the MPH dial runs 0 to 360, with numerals every 30 and ticks every 10, as on Bugatti's VP1 MPH plate (reference 12); the 350-by-50 scale converted from km/h is gone;
+- the unit is printed small between 0 and the first numeral;
+- the window is the real one: the speed centred with its leading zeros dimmed, the gear a small letter at the left (cap 15), the unit under the speed;
+- every hand is white polished steel with a lume insert.
+This reverses two of Lead · Design's v2.1 fixes: the gear leading the window at cap 58 or more, and the rev hand's accent tip. A ruling on each was asked in `reviewers\requests\20261216-0848_BugattiTourbillon_board_v2.7_R0.md`.
+
+## 2026-12-16 11:40 UTC: plate v3 and the lacquer hands committed with what the render uses
+
+- Plate v3 (Lead · Design stage 4 and Asset check BACK on v2): each sub-dial face is set to one mean linear luminance, `FACE_MEAN` 0.03 (the lower face had rendered at 0.017); measured after the re-bake 0.0294 to 0.0297 on all three faces; body p95 0.075 to 0.090, max 0.328, glint p95 0.188 to 0.192.
+- Every hand is white lacquer (`mat::enamel`) instead of polished steel, which mirrored the dark studio in the swing keys and left only the lume lit; the real batons are white (RESEARCH.md §11.2 item 2).
+- RESEARCH.md §11.v (boards v2.5 to v2.7 and the build, with TJX's words) and the Classic Analog family line on the rubies (RL21) land in this commit with the recipe, the assets and HANDOVER.md's frozen expectations.
+- Board v2.7 is on Penpot page `07 · BugattiTourbillon` (README.md lists the board IDs).
+- orch-hypercar's gate pre-walk at b40389d2 (8 NO, 4 PENDING; `D:\FH6\dashes\bugatti_tourbillon\review\gate_prewalk_b40389d2\GATE-PREWALK.md`) is worked next: board v2.8, then code.
+
+## 2026-12-16 11:45 UTC: boards v2.8 and v2.8a, and the code for the gate pre-walk
+- Board v2.8 (orch-hypercar's pre-walk at b40389d2). Changes:
+  - plain frosted sub-dial faces;
+  - a brushed-steel X bridge and a square hub plate with a turned centre;
+  - the fourth ruby at 9 o'clock with the 44 px logo zone beside it (28 x 44 since board v2.8b r3);
+  - speed hand 0.84 R;
+  - every static print at or under 0.19;
+  - speed ticks clear of the rubies;
+  - the inlay steady on the limiter and the gear pulse;
+  - the satellite type fixes;
+  - the right dial's wheels and numerals 2 to 10;
+  - the fuel hand dimmed at a full tank.
+  Lead · Design's R0: everything yes except RL13 (the flashing box was 27x61 px).
+- Board v2.8a: only the last stones flash (four at the board car; diff box 21x35 px). In Name mode the driver's name goes on the 1 / 250 plate. Re-check asked at 11:39.
+- Code that follows the boards (uncommitted until the re-check):
+  - `printed()` caps every static colour;
+  - `jewels::inlay_level` and `RowGeometry::strobe_from`;
+  - `HeroGear::update_on_limiter`;
+  - the logo zone always draws through the shared `logo_zone` (brand) at the static cap, and Name mode uses the plate;
+  - `has_band` (`MIN_LIMITER_RPM`);
+  - `REV_TOP_MAX` 40 with saturating maths and numerals every 5 thousand past 24;
+  - named constants, `pub(crate)`, `#[expect]`, and `arc_text` measures each glyph once;
+  - new tests: RL14 breath, the 120 rpm hysteresis to the rpm, the steady inlay, the strobe window, the band floor, and the numeral steps.
+- Recipe (Blender after the re-check):
+  - plain sub-dial faces;
+  - `bridge_steel` and `hub_turned`;
+  - the hub plate and the 9 o'clock jewel, with no logo recess;
+  - sprites `wheel40`, `wheel18` and `hub_cap`;
+  - `hand_speed` at 0.84 R;
+  - `bake_sub_faces` returns an error on a size mismatch instead of doing nothing.
+- RESEARCH.md §11.5 now matches the code, and §11.v has the v2.8 rows and the corrected inlay row. spec.md has the current design.
+
+## 2026-12-16 12:20 · board v2.8b (wordmark brands on the plate), plate v3.2
+
+- The 12:01 code render showed the default car's logo (Porsche, car 3667) as a 44 x 5 px bar in the zone, because the shared library's Porsche "dial" art is an 8:1 wordmark. 60 of the 91 brands' dial art is wider than 2.5:1.
+- Board v2.8b: art wider than 2.5:1, or a brand with no art, is engraved on the 1 / 250 plate at 90 px wide, and the 9 o'clock ruby stands alone. In Both mode the wordmark and the driver's name share the plate on two lines. Square emblems stay in the zone.
+  - Lead · Design 12:14: yes, with one fix: the board's Toyota example must be the real emblem, not clipped text.
+  - Board r2 shows the shipped Toyota dial art fitted whole (`boards\v2.8b\`).
+- Code:
+  - `is_wordmark()` reads the loaded art's own size;
+  - `draw_plaque()` covers 1 / 250, the name, the wordmark, or both;
+  - test `every_brand_logo_lands_whole_and_legible` walks all 91 `assets/logos/*_dial.png`;
+  - test `the_wordmark_rule_reads_the_art_or_the_name`.
+- Plate v3.2: the 12:01 plate v3.1 measured sub-dial face means of 0.013 to 0.014, against a target of 0.03.
+  - Cause: the plain `m::plate` metal faces rendered at about 0.006 before the bake, and the bake's lift was capped at 2.5 (0.0139 / 2.5).
+  - Fix: the faces are now plain frosted black paint (`mat::matte`, roughness 0.6), and the lift cap is 4.0.
+
+## 2026-12-16 12:40 · board v2.8b r3 (logo zone clear of the train, static prints at the board level)
+
+- Measured on the 12:20 code render:
+  - with car 247 (Toyota), the centre wheel's teeth (out to x -47) covered the zone's right 15 px and clipped "TOYOTA";
+  - `visual-review static` put the window's "mph" at 0.575, because board v2.8a drew it at #D0D4DA;
+  - the movement sprites drew at full white (p95 0.48 to 0.86), while the board paints the train at #7E848B.
+- Board r3 (`boards\v2.8b\`, Penpot page `07 · BugattiTourbillon` at y 18200):
+  - the logo zone is 28 x 44 at (-63, -76), clear of the 9 o'clock ruby's setting (x -80) and the teeth;
+  - art wider than 1.75:1 goes to the plate, so every emblem keeps at least 16 px on its short side;
+  - "mph" is at the labels' level;
+  - the train is #767C83 (Y 0.199).
+- Lead · Design 12:30:
+  - (1) yes, with a nit: the dial art's 4 px "TOYOTA" line cannot be read. That art is the shared logo library's, and no emblem-only Toyota dial art exists, so this is reported as a shared-code request;
+  - (2) yes;
+  - (3) yes, on condition that the train is at or under 0.20 and its glints at or under 0.35, measured on the code render.
+- Code:
+  - `LOGO_SIZE` 28 x 44 and `WORDMARK_ASPECT` 1.75;
+  - const asserts keep the zone clear of the wheel's teeth and the ruby;
+  - the movement sprites are tinted `ink.intensity(0.22)` and the hub cap 0.27;
+  - the unit is printed at `Y_LABEL`.
+- Measured on the 12:36 render (`01_idle`, centre train annulus with the hands masked):
+  - p50 0.069, p95 0.181; no pixel above 0.35 except the live hands;
+  - `static`: p95 0.170, yes; static dimmer than live, yes;
+  - GPU p50 0.213 ms, p99 0.217 ms.
+
+## 2026-12-16 12:44 to 13:15 · board v2.9 and v2.9a, the realism rework TJX asked for
+
+- TJX looked at the states sheet and asked "do you think realistic ?". The answer was "No, not yet". The cold reviewer's blind read 2518 found a dull charcoal housing, flat openings, flat cogs under a flat X, grey numerals, a ruby column that read as "a separate stack of beads", a pasted-on yellow window frame, and a cluster that read as a dim grey mass.
+- TJX then said: "if you pause everything until this is finished ... then you will render and do it". So on this dash the real car's bright aluminium and white numerals win over the 0.20 static cap; OLED care is the app's pixel orbit and idle dim.
+- Board v2.9 (`D:\FH6\dashes\bugatti_tourbillon\boards\v2.9\`):
+  - the housing and bezels are bright aluminium, and the speed ring is black with white numerals;
+  - the rev ring is brushed grey with a polished inner ring;
+  - the window is the real D-shaped lens, and the amber rim is gone;
+  - the sub-dials are sunk in polished bezels, and the right dial has the blue CHARGE arc;
+  - **the rev instrument is the real dial's red zone** (golden rule: the device the reference has), and the ruby row is gone.
+- Lead · Design R0 at 12:54 held on three fixes, with direction yes. In the Lead · Design chat TJX added "it looks like it misses alot of materials also", which became fix 4: the board must show the Blender materials, composited at 1:1 beside ref 02.
+- Board v2.9a (`boards\v2.9a\`) and code:
+  - (1) the strobing tip is 28 px with a 2 px glow and white on its on phase: measured 19 x 32 px, 2 red px;
+  - (2) the numerals are a constant 0.74, under the 0.75 print cap. Static lit pixels measure median 0.17, p95 0.73, p99 0.76;
+  - (3) the X bridge and hub plate have dark faces (≤ 0.12) over bright bevels, the hands have a 2 px dark outline, and the right dial's X is dark titanium;
+  - (4) recipe materials:
+    - brushed aluminium housing, polished anglage, four slotted screws, machined dark walls in the openings;
+    - black lacquer speed ring, sunray rev ring, glossy black D lens;
+    - plate balance body about 0.30, highlights soft-kneed to 0.75;
+    - the Asset check nit: the train sprites roll off under white (`cap_highlights` 0.7 / 0.95).
+- Code: `jewels.rs` became `zone.rs` (`RedZone`: the same latch, hysteresis and stages):
+  - rest is the printed line, and the build-up has three brighter steps;
+  - at the shift the zone is full with a glow and the gear turns red (RL20);
+  - on the limiter only the last 28 px strobe white-hot.
+  - The chaton sprites and `shift_chaton_*` assets are removed.
+
+## 2026-12-16 13:35 · v2.9a rendered; its blind read fails
+
+- Plate v3.3 and the sprites rendered at 13:25, and the kit render at 13:27. Static lit p99 0.742, X faces 0.013, housing top 0.27.
+- Blind read 2526 (cold reviewer): gear 8/8 and speed 8/8; frames at 82 % and over called high outright 0/6; the rpm hand never read with confidence. "I could not tell the hands from the four grey X bars of the movement."
+- Cause: the X's dark faces leave two thin bright bevel lines per arm, the same form as a hand.
+- Defects found on the render: the limiter's off phase leaves a black bar in a red halo; the lower triangles' edges run through the centre dial; the speed ring and the window lens have the same grey.
+- TJX at 13:20, in Lead · Design's chat: "it does wowrk biy biulding a board first is usually better when this complex". Code waits for the board.
