@@ -1028,3 +1028,23 @@ fn the_build_up_band_stands_out_yet_stays_under_the_shift_band() {
     );
     assert!(build.luminance() < shift.luminance() && build_hot.luminance() < shift_hot.luminance());
 }
+
+#[test]
+fn a_flat_unlit_metal_is_a_black_fill_and_waves_bring_the_glass_back() {
+    // Gate round 11, GF3: with the throttle shut the metal settles flat and its key lamp goes out,
+    // and then it is drawn as a black fill (no glass layer, no mirror mip chain); under load the
+    // waves bring the optical metal back.
+    let (mut c, d) = (bare(), Drive::new());
+    let parked = Signals {
+        throttle: 0.0,
+        ..revs(800.0)
+    };
+    for _ in 0..600 {
+        d.step(&mut c, &parked, 1.0 / 60.0);
+    }
+    assert!(c.metal_dark, "a settled, parked metal is drawn as a black fill");
+    for _ in 0..60 {
+        d.step(&mut c, &revs(5000.0), 1.0 / 60.0);
+    }
+    assert!(!c.metal_dark, "waves under load draw the optical metal");
+}

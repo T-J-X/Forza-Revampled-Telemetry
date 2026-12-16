@@ -407,6 +407,8 @@ pub struct FaradayMandala {
     hardware: Hardware,
     environment: Option<ImageId>,
     metal: OpticalGlass,
+    /// Flat and unlit this frame (no waves drawn, the key lamp out): drawn as a black fill.
+    metal_dark: bool,
     /// The still zone's radius and ease width (px) this frame, for the veil over the ease.
     veil: (f32, f32),
     light: VirtualLight,
@@ -498,6 +500,7 @@ impl FaradayMandala {
             hardware,
             environment,
             metal: OpticalGlass::metal(Conductor::mercury()),
+            metal_dark: false,
             veil: (0.0, 0.0),
             light: VirtualLight::new(t),
             lean: Spring::new(t.springs.fluid_slosh, 0.0),
@@ -696,6 +699,11 @@ impl FaradayMandala {
             .arc(g.arc_start, g.arc_start + g.arc_sweep * lit)
             .soft(deg(RING_SOFT_DEG))
             .base(radiance.map(|v| v * RING_BASE));
+        // Gate round 11, GF3: flat and unlit (no waves drawn, the key lamp out), the mercury is a
+        // black mirror, so `draw_metal` draws it as a black fill: no glass layer, no backdrop
+        // copy and no mirror mip chain on a parked car, whose idle-dimmed frames cost the dash
+        // its CPU share.
+        self.metal_dark = amp == 0.0 && armed == 0.0;
         self.metal = metal;
     }
 }
@@ -1103,9 +1111,13 @@ impl FaradayMandala {
 
     /// Rank 4: the liquid metal, its standing waves lit by the ring of lamps.
     fn draw_metal(&self, p: &mut Painter<'_>, g: &Geom, pal: &Palette) {
-        p.layer(LayerOptions::glass(0.0), |p| {
-            p.fill(&Shape::circle(g.dish, g.metal_r), self.metal);
-        });
+        if self.metal_dark {
+            p.fill(&Shape::circle(g.dish, g.metal_r), Color::BLACK);
+        } else {
+            p.layer(LayerOptions::glass(0.0), |p| {
+                p.fill(&Shape::circle(g.dish, g.metal_r), self.metal);
+            });
+        }
         // The veil: the ring lights the slopes over a threshold, so as the ease lowers the waves
         // it cuts the cells' contours into fragments and, where every slope passes the threshold,
         // a closed ring (v17g panel, V-6). Black fading out over the ease turns that cut into a
