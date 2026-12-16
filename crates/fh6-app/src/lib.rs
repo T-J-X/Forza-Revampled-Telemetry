@@ -13,10 +13,12 @@ pub mod latency;
 pub mod launcher;
 pub mod logging;
 pub mod osd_fit;
+pub mod osd_revs;
 pub mod perf_report;
 pub mod process_watcher;
 #[cfg(windows)]
 pub mod refraction;
 pub mod render_loop;
 pub mod resources;
+pub mod shift_save;
 pub mod widget_server;

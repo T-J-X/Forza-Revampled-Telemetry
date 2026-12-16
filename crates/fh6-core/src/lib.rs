@@ -12,6 +12,8 @@ pub mod gauge_learn;
 pub mod oled_care;
 pub mod profiles;
 mod serde_str;
+pub mod shift_learn;
+pub mod shift_sim;
 pub mod stencil;
 pub mod telemetry;
 pub mod theme;
@@ -29,6 +31,9 @@ pub use config::{
 pub use config_watch::{ConfigHandle, ConfigWatcher};
 pub use fit::{FitView, ScrimFit, ViewPlacement};
 pub use profiles::{CarProfile, CarProfilesFile, ProfilesHandle};
+pub use shift_learn::{
+    BuildSignature, CarRevs, LearnedRevs, RevOverrides, ShiftLearner, ShiftPointsFile, ShiftPointsHandle, ShiftSource,
+};
 pub use stencil::{GaugeShape, Stencil};
 pub use telemetry::FH6TelemetryData;
 pub use theme::{ClusterTheme, ParseClusterThemeError};

@@ -456,6 +456,7 @@ dependencies = [
 name = "fh6-core"
 version = "0.1.0"
 dependencies = [
+ "allocation-counter",
  "arc-swap",
  "serde",
  "serde_json",
@@ -1195,6 +1196,9 @@ dependencies = [
 [[package]]
 name = "mock-udp"
 version = "0.1.0"
+dependencies = [
+ "fh6-core",
+]
 
 [[package]]
 name = "moxcms"

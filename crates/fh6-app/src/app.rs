@@ -8,7 +8,7 @@ use crate::process_watcher::ProcessWatcher;
 use crate::render_loop::{self, RenderControl, RenderOptions, RenderSetup, RenderSummary};
 use crate::{camera_sync, perf_report, widget_server};
 use fh6_core::config::resolve_config_path;
-use fh6_core::{ConfigWatcher, PacketTap, TelemetryEngine, TelemetryPorts, TelemetryReader};
+use fh6_core::{ConfigWatcher, PacketTap, ShiftPointsHandle, TelemetryEngine, TelemetryPorts, TelemetryReader};
 use fh6_gpu::OverlaySurface;
 use fh6_input::{InputPoller, InputShared};
 use fh6_win::app_window::{AppEvent, AppWindow, Flow, TrayCommand};
@@ -81,10 +81,12 @@ fn start_engine(
     reader: TelemetryReader,
     waker: &Waker,
     tap: Option<&PacketTap>,
+    shift_store: &ShiftPointsHandle,
 ) -> TelemetryEngine {
     let mut engine = TelemetryEngine::with_reader(ports, reader)
         .with_notify(waker.notify())
-        .with_tap(tap.cloned());
+        .with_tap(tap.cloned())
+        .with_shift_store(Some(shift_store.clone()));
     if let Err(err) = engine.start() {
         tracing::error!(error = %err, "telemetry engine not started (is another app using the port?)");
     }
@@ -129,7 +131,21 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             .ok()
     });
     let tap = capture.map(|c| c.tap);
-    let engine = start_engine(cfg.telemetry_ports(), reader.clone(), &waker, tap.as_ref());
+    // Car-aware revs: each car's learned cut and shift points, kept next to the config.
+    let (shift_store, shift_path) = crate::shift_save::load(
+        fh6_core::shift_learn::shift_points_path_for(&config_path),
+        fh6_core::shift_learn::shift_points_seed_path_for(&config_path),
+    );
+    let engine = start_engine(
+        cfg.telemetry_ports(),
+        reader.clone(),
+        &waker,
+        tap.as_ref(),
+        &shift_store,
+    );
+    if let Err(err) = crate::shift_save::spawn(reader.clone(), shift_store.clone(), shift_path) {
+        tracing::warn!(error = %err, "shift-point saver not started; learned shift points will not be saved");
+    }
     let camera = fh6_core::CameraPatchHandle::new();
     if let Err(err) = camera_sync::spawn(
         watcher.handle(),
@@ -173,6 +189,17 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             None
         }
     };
+    // The OSD's per-car revs rows: car-aware revs, edits saved to the car's profile.
+    let revs: Box<dyn fh6_osd::RevsBackend> = match crate::osd_revs::ProfileRevsStore::spawn(
+        fh6_core::profiles::profiles_path_for(&config_path),
+        shift_store.clone(),
+    ) {
+        Ok(store) => Box::new(fh6_osd::LiveRevs::new(store)),
+        Err(err) => {
+            tracing::warn!(error = %err, "OSD revs saver not started; the car's revs rows are not shown");
+            Box::new(fh6_osd::NoRevs)
+        }
+    };
 
     let rect = monitor::primary_monitor_rect().ok_or(AppError::NoMonitor)?;
     let overlay = Rc::new(OverlayWindow::create(rect)?);
@@ -190,6 +217,7 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
         reader: reader.clone(),
         engine,
         tap,
+        shift_store,
         waker: waker.clone(),
         game: ProcessWatcher::new(&args.game_process),
         game_process: args.game_process.clone(),
@@ -240,6 +268,7 @@ pub fn run(args: AppArgs) -> Result<i32, AppError> {
             fit: Box::new(
                 crate::osd_fit::PatcherFit::new(camera.clone(), Arc::clone(&input)).with_learner(learner.clone()),
             ),
+            revs,
         },
         learner: Some(learner),
     };
@@ -401,6 +430,8 @@ struct Handler {
     engine: TelemetryEngine,
     /// The packet recording's tap, kept so an engine restarted for new ports keeps recording.
     tap: Option<PacketTap>,
+    /// The learned shift points, kept so a restarted engine learns on from them.
+    shift_store: ShiftPointsHandle,
     waker: Waker,
     game: ProcessWatcher,
     game_process: String,
@@ -484,7 +515,13 @@ impl Handler {
         if wanted != self.engine.ports() {
             tracing::info!(?wanted, "telemetry ports changed; restarting the engine");
             self.engine.shutdown();
-            self.engine = start_engine(wanted, self.reader.clone(), &self.waker, self.tap.as_ref());
+            self.engine = start_engine(
+                wanted,
+                self.reader.clone(),
+                &self.waker,
+                self.tap.as_ref(),
+                &self.shift_store,
+            );
         } else if self.engine.bound_ports().is_empty() {
             // The port was busy at start (a previous instance still exiting, another tool):
             // keep retrying once a second.

@@ -122,6 +122,30 @@ pub struct CarProfile {
     /// files at start, so a per-car seat cannot change while driving.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cockpit_offset_y: Option<f32>,
+
+    // Car-aware revs (rev-limiter spec 5.5 item 5). These are not config settings: the signal
+    // smoother reads them through `shift_learn::CarRevs`, ahead of the learned table. A value
+    // out of range is ignored (`shift_learn::RevOverrides::from_profile`).
+    /// The car's real cut (rpm, 1,000..=30,000): where the limiter state and mark sit. Absent:
+    /// the learned cut, else `EngineMaxRpm`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limiter_rpm: Option<f32>,
+    /// One shift point for every gear (rpm). `ShiftRpmByGear` wins for a gear it lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift_rpm: Option<f32>,
+    /// This car's shift point as a fraction of its limiter (0.80..=1.00), in place of the
+    /// global `ShiftPointPct`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift_point_pct: Option<f32>,
+    /// A shift point per gear (rpm; first entry = 1st gear, 0 = none for that gear).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift_rpm_by_gear: Option<Vec<f32>>,
+    /// The car's forward gears: in that gear there is no shift cue (RL17).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gear_count: Option<u8>,
+    /// Never show a shift cue on this car (an EV or a single-speed car).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_shift_cue: Option<bool>,
 }
 
 impl CarProfile {

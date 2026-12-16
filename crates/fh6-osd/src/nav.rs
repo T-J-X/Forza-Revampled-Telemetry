@@ -15,6 +15,7 @@ use crate::fit::CockpitFit;
 use crate::keyboard::{KeyOutcome, Keyboard};
 use crate::model::{self, Ctx, EditState, RowId, RowKind, Tab};
 use crate::remap::{RemapCapture, RemapOutcome};
+use crate::revs::RevsBackend;
 use fh6_core::config::MASK_MANUAL_LOCK;
 use fh6_core::AppConfig;
 use fh6_kit::View;
@@ -75,6 +76,8 @@ pub struct NavOutput {
     pub settings_focus: bool,
     /// Anything visible changed (focus, tab, mode).
     pub moved: bool,
+    /// The current car's revs changed (the revs backend saves them, not `config.json`).
+    pub revs: bool,
 }
 
 /// What the D-pad did this frame.
@@ -326,15 +329,22 @@ impl OsdController {
         });
     }
 
-    /// Feeds one frame of input. `cfg` is the working config; edits land in it directly.
-    pub fn step(&mut self, input: &NavInput, cfg: &mut AppConfig, fit: &mut dyn CockpitFit) -> NavOutput {
+    /// Feeds one frame of input. `cfg` is the working config; edits land in it directly. The
+    /// current car's rows edit through `revs`.
+    pub fn step(
+        &mut self,
+        input: &NavInput,
+        cfg: &mut AppConfig,
+        fit: &mut dyn CockpitFit,
+        revs: &mut dyn RevsBackend,
+    ) -> NavOutput {
         let held = input.held & !MASK_MANUAL_LOCK;
         let pressed = input.pressed & !MASK_MANUAL_LOCK;
         let released = input.released & !MASK_MANUAL_LOCK;
         let now = input.now;
         let mut out = NavOutput::default();
         match self.mode {
-            Mode::Browse => self.browse(input, held, pressed, released, cfg, fit, &mut out),
+            Mode::Browse => self.browse(input, held, pressed, released, cfg, fit, revs, &mut out),
             Mode::Keyboard => self.type_name(held, pressed, now, cfg, &mut out),
             Mode::Remap => match self.remap.update(held, now) {
                 RemapOutcome::Pending => {}
@@ -376,6 +386,7 @@ impl OsdController {
         released: u16,
         cfg: &mut AppConfig,
         fit: &mut dyn CockpitFit,
+        revs: &mut dyn RevsBackend,
         out: &mut NavOutput,
     ) {
         let now = input.now;
@@ -433,7 +444,7 @@ impl OsdController {
             LEFT | RIGHT => {
                 let Some(row) = rows.get(cur) else { return };
                 let dir = if fire.dir == LEFT { -1 } else { 1 };
-                let kind = model::kind(row, &*fit);
+                let kind = model::kind(row, self.ctx(cfg, &*fit));
                 let (times, mult) = match kind {
                     RowKind::Slider(_) => (1, fire.count as i32 * accel(fire.held_for)),
                     RowKind::Carousel => (fire.count, 1),
@@ -441,8 +452,9 @@ impl OsdController {
                     _ => (0, 1),
                 };
                 for _ in 0..times {
-                    let e = model::adjust(row, dir, mult, cfg, &mut self.edit, fit);
+                    let e = model::adjust_with(row, dir, mult, cfg, &mut self.edit, fit, revs);
                     out.changed |= e.changed;
+                    out.revs |= e.revs;
                     out.moved = true;
                     if e.keyboard {
                         self.start_keyboard(cfg);
@@ -535,7 +547,8 @@ mod tests {
                 toggle_mask: self.cfg.osd_toggle_mask,
                 hold_ms: self.cfg.osd_hold_ms,
             };
-            self.ctl.step(&input, &mut self.cfg, &mut self.fit)
+            self.ctl
+                .step(&input, &mut self.cfg, &mut self.fit, &mut crate::revs::NoRevs)
         }
 
         fn tap(&mut self, t: u64, b: u16) -> NavOutput {
@@ -648,8 +661,11 @@ mod tests {
             Some(&RowId::FaceButtons),
             "the Controls tab ends on it"
         );
-        assert_eq!(model::kind(RowId::FaceButtons, &r.fit), RowKind::Info);
-        assert_eq!(model::section(RowId::FaceButtons), Some("Gearbox"));
+        assert_eq!(
+            model::kind(RowId::FaceButtons, r.ctl.ctx(&r.cfg, &r.fit)),
+            RowKind::Info
+        );
+        assert_eq!(model::section(RowId::FaceButtons, &r.ctl.edit), Some("Gearbox"));
         // Focused, nothing on the pad changes anything: left and right have nothing to adjust,
         // and A, B, X and Y are stripped before any input is read.
         assert!(r.ctl.focus_row(Tab::Controls, RowId::FaceButtons, &r.cfg, &r.fit));

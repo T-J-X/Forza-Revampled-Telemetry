@@ -18,9 +18,10 @@ use crate::drive::{self, DriveImages};
 use crate::fit::CockpitFit;
 use crate::model::{self, RowId, Tab};
 use crate::nav::{Mode, NavInput, NavOutput, OsdController};
+use crate::revs::{NoRevs, RevsBackend, RevsNow, RevsView};
 use fh6_clusters::clusters::liquid_glass;
 use fh6_core::{oled_care, AppConfig, ClusterTheme};
-use fh6_kit::{wgpu, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
+use fh6_kit::{wgpu, CarRevs, Cluster, Color, FrameInput, ImageId, Kit, Layout, Painter, Tokens, View};
 use std::path::Path;
 use std::time::Duration;
 
@@ -36,6 +37,10 @@ pub struct OsdHost {
     /// Motion.
     pub anim: OsdAnim,
     fit: Box<dyn CockpitFit>,
+    /// The car-aware revs backend behind the current car's rows ([`NoRevs`] hides them).
+    revs: Box<dyn RevsBackend>,
+    /// The live cluster's engine speed in the last frame (the rev map's fill).
+    live_rpm: f32,
     thumbs: Vec<(ClusterTheme, Box<dyn Cluster>)>,
     order: [Option<ClusterTheme>; THUMBS],
     last_tab: Tab,
@@ -72,6 +77,8 @@ impl OsdHost {
             ctl: OsdController::new(),
             anim: OsdAnim::new(tokens),
             fit,
+            revs: Box::new(NoRevs),
+            live_rpm: 0.0,
             thumbs: Vec::with_capacity(THUMB_CACHE + THUMBS),
             order: [None; THUMBS],
             last_tab: Tab::Cluster,
@@ -87,6 +94,53 @@ impl OsdHost {
     #[must_use]
     pub fn fit(&self) -> &dyn CockpitFit {
         &*self.fit
+    }
+
+    /// Uses `revs` for the current car's rows (the overlay's car-aware revs, or a preview's
+    /// fixed car), and reads it at once.
+    pub fn set_revs(&mut self, revs: Box<dyn RevsBackend>) {
+        self.revs = revs;
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs as the rows show them.
+    #[must_use]
+    pub fn revs(&self) -> RevsView {
+        self.ctl.edit.revs
+    }
+
+    /// Tells the revs backend what the host knows of the current car this frame, and reads the
+    /// rows again ([`RevsBackend::sync`]).
+    pub fn sync_revs(&mut self, now: &RevsNow<'_>) {
+        self.revs.sync(now);
+        self.ctl.edit.revs = self.revs.view();
+    }
+
+    /// The current car's revs for the live dyno's frames, edits not yet saved included
+    /// ([`RevsBackend::car_revs`]).
+    #[must_use]
+    pub fn car_revs(&self) -> Option<CarRevs> {
+        self.revs.car_revs()
+    }
+
+    /// The engine the live dyno should sweep, (idle, redline) in rpm, while the OSD shows a
+    /// current car: its idle and the redline it uses now, so the live view runs on the car's
+    /// revs. `None` keeps the dyno's sample engine.
+    #[must_use]
+    pub fn dyno_engine(&self) -> Option<(f32, f32)> {
+        self.ctl
+            .edit
+            .revs
+            .car()
+            .filter(|c| c.idle_rpm.is_finite() && c.redline_rpm.is_finite() && c.redline_rpm > c.idle_rpm + 500.0)
+            .map(|c| (c.idle_rpm.max(0.0), c.redline_rpm))
+    }
+
+    /// True while one of the current car's rows has focus (the live dyno then dwells near the
+    /// top, so the shift lights and the limiter show).
+    #[must_use]
+    pub fn revs_focused(&self, cfg: &AppConfig) -> bool {
+        self.ctl.mode() == Mode::Browse && self.ctl.focused_row(cfg, &*self.fit).is_some_and(model::is_revs_row)
     }
 
     /// Jumps to `tab` and focuses `row` there (previews, tests); false when the tab does not
@@ -135,6 +189,7 @@ impl OsdHost {
     /// The OSD opened: browse mode, editing `view`; the cluster glides from `anchor_x_4k`.
     pub fn open(&mut self, cfg: &AppConfig, view: View, anchor_x_4k: f32) {
         self.ctl.open(cfg, view);
+        self.ctl.edit.revs = self.revs.view();
         // The camera rows say from the start whether the camera patch will write them.
         self.ctl.edit.camera = self.fit.camera_changed(cfg);
         self.anim.reset(anchor_x_4k);
@@ -153,8 +208,10 @@ impl OsdHost {
         if self.last_input.is_none() || oled_care::wakes_osd(input.held | input.pressed) {
             self.last_input = Some(input.now);
         }
-        let out = self.ctl.step(input, cfg, &mut *self.fit);
-        if out.changed {
+        // The car can change while the menu is open (a car profile loads, a cut is learned).
+        self.ctl.edit.revs = self.revs.view();
+        let out = self.ctl.step(input, cfg, &mut *self.fit, &mut *self.revs);
+        if out.changed || out.revs {
             self.anim.energise();
         }
         if self.ctl.tab() != self.last_tab {
@@ -241,6 +298,7 @@ impl OsdHost {
 
     /// Advances motion and the thumbnail clusters with the frame the live cluster got.
     pub fn update(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+        self.live_rpm = input.telemetry.current_engine_rpm;
         let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.update(&to, input.dt);
         if self.carousel_visible(cfg) {
@@ -254,6 +312,7 @@ impl OsdHost {
 
     /// Snaps motion to its targets and warms the thumbnails (previews).
     pub fn settle(&mut self, input: &FrameInput<'_>, kit: &Kit, frame: Frame, cfg: &AppConfig) {
+        self.live_rpm = input.telemetry.current_engine_rpm;
         let to = Self::with_revs(draw::targets(&self.ctl, cfg, &*self.fit, kit.fonts(), frame), input);
         self.anim.settle(&to);
         for (_, cluster) in &mut self.thumbs {
@@ -313,6 +372,7 @@ impl OsdHost {
         draw::ui(
             p,
             &DrawInput {
+                live_rpm: self.live_rpm,
                 ctl: &self.ctl,
                 cfg,
                 fit: &*self.fit,
@@ -531,6 +591,65 @@ mod gates {
             image.save_png(&path).expect("stand-in image");
         }
         dir
+    }
+
+    /// Counts what a live revs backend saves.
+    #[derive(Debug, Clone, Default)]
+    struct Saves(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl crate::revs::RevsStore for Saves {
+        fn save(&self, _ordinal: i32, _revs: fh6_core::shift_learn::RevOverrides) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        fn relearn(&self, _ordinal: i32) {}
+    }
+
+    #[test]
+    fn the_live_revs_rows_are_reached_from_the_top_and_save_an_edit() {
+        // As the overlay does: a live backend synced to a learned car, the OSD opened, D-pad up
+        // from the first row (it wraps to the last) to Revs, and right for Manual.
+        let saves = Saves::default();
+        let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
+        host.set_revs(Box::new(crate::revs::LiveRevs::new(saves.clone())));
+        let learned = fh6_core::shift_learn::LearnedRevs {
+            car_ordinal: 3781,
+            cut_rpm: 9050.0,
+            ..Default::default()
+        };
+        let mut cfg = AppConfig::default();
+        let now = RevsNow {
+            car_ordinal: 3781,
+            car_name: "2023 Porsche 911 GT3 RS",
+            engine_max_rpm: 9000.0,
+            engine_idle_rpm: 950.0,
+            learned: &learned,
+            profile: None,
+            profiles_enabled: true,
+            every_car_pct: None,
+        };
+        host.sync_revs(&now);
+        host.open(&cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+        host.sync_revs(&now);
+        let rows = model::rows(Tab::Cluster, host.ctl.ctx(&cfg, host.fit()));
+        let revs_at = rows
+            .as_slice()
+            .iter()
+            .position(|r| *r == RowId::Revs)
+            .expect("a Revs row");
+        let ups = rows.as_slice().len() - revs_at;
+        let mut t = 1000;
+        for _ in 0..ups {
+            press(&mut host, &mut cfg, t, crate::nav::UP, crate::nav::UP);
+            press(&mut host, &mut cfg, t + 100, 0, 0);
+            host.sync_revs(&now);
+            t += 400;
+        }
+        assert_eq!(host.ctl.focused_row(&cfg, host.fit()), Some(RowId::Revs), "{ups} ups");
+        press(&mut host, &mut cfg, t, crate::nav::RIGHT, crate::nav::RIGHT);
+        press(&mut host, &mut cfg, t + 100, 0, 0);
+        assert_eq!(saves.0.load(std::sync::atomic::Ordering::Relaxed), 1, "Manual saved");
+        assert_eq!(host.revs().car().map(|c| c.mode), Some(crate::revs::RevsMode::Manual));
     }
 
     fn press(host: &mut OsdHost, cfg: &mut AppConfig, t_ms: u64, held: u16, pressed: u16) {
