@@ -43,3 +43,8 @@ Build chat `Build AbyssalShearBloom dash` started by orch-psychedelic (TJX 2026-
 - **Rev limiter** is the form. Tentacle 0 → 0.75·shift; membrane 0.75·shift → shift (145°) → limiter (the pole). Shift: steady, brightest, and the gear takes the hot tint. Limiter: two collision eddies, and only the pole photophore strobes 10 Hz.
 - **Departures D1–D5** are in the R0 request: no lens, no lozenges, a piecewise scale, an off-centre cell, ports instead of paddles.
 - **Files:** 4K frames of states 01, 02, 03a–d and 04 in `D:\FH6\dashes\abyssal_shear_bloom\boards\r2\`, and the sheet `AbyssalShearBloom_board_r2_P1.png` (P1, POSTS.md). The R0 request is `D:\FH6\orchestrators\reviewers\requests\20261216-0945_AbyssalShearBloom_board_r2_R0.md`. The Penpot import is queued on the penpot lane.
+
+### 2026-12-16 · R0 HOLD, then r2.1 and R0 PASS (Lead · Design)
+- **HOLD:** the pole photophore's glow pulsed with the strobe (03c against 03d: 7,514 px in 99×115). Everything else was yes: Q1–Q4, and D1–D5 accepted, with the "7" at the mouth at ≥2.5:1. Nit: a faint deep-blue scatter inside the tentacle.
+- **r2.1:** the glow is steady per state and only the 24×30 lens body blinks. The diff is 611 px in 25×31, with 0 red. The tentacle scatter is added; the "7" is at ≥4.21:1. Diff box: `boards\r2\r2_1_strobe_diff.png` (P2).
+- **PASS:** "Go to plates: Asset check, then my stage 4, with rims on a knee to ≤0.35." Carried to code: the ≥21-frame flash audit, RL17, and the fit on a cockpit backdrop.
