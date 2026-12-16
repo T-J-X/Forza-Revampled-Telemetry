@@ -981,3 +981,50 @@ fn the_scale_numerals_clear_the_ticks_and_the_plate_frame() {
     assert!(g.scale_r - g.scale_cap * 0.5 > TICK_R.1);
     assert!(g.dish.y - g.scale_r - g.scale_cap > hardware::FRAME.min.y);
 }
+
+#[test]
+fn the_metal_holds_still_while_the_shift_is_held_and_slews_on_after_it() {
+    // Gate round 11, GF1 (RL5): a fast pull reaches the shift point before the shown wavenumber
+    // has caught up; from the shift point it holds, so no contour sweeps the dish under the held
+    // shift, and it slews on once the rpm falls back under the shift point.
+    let (mut c, d) = (bare(), Drive::new());
+    d.step(&mut c, &revs(6500.0), 1.0 / 60.0);
+    for i in 0..12 {
+        d.step(&mut c, &revs(6500.0 + 2000.0 * (i + 1) as f32 / 12.0), 1.0 / 60.0);
+    }
+    assert!(c.at_shift());
+    let held = c.k;
+    for (i, rpm) in [8470.0_f32, 8530.0].into_iter().cycle().take(30).enumerate() {
+        d.step(&mut c, &revs(rpm), 1.0 / 60.0);
+        assert!(c.at_shift(), "frame {i}");
+        assert_eq!(
+            c.k.to_bits(),
+            held.to_bits(),
+            "frame {i}: the metal moved under the held shift"
+        );
+    }
+    for _ in 0..3 {
+        d.step(&mut c, &revs(7000.0), 1.0 / 60.0);
+    }
+    assert!(!c.at_shift());
+    assert_ne!(c.k.to_bits(), held.to_bits(), "off the shift the wavenumber slews on");
+}
+
+#[test]
+fn the_build_up_band_stands_out_yet_stays_under_the_shift_band() {
+    // Gate round 11, GF4: through the stages the band's middle is bright enough to stand 3:1 at
+    // the glance, and both its body and its middle stay under the shift band's (RL11).
+    let (mut c, d) = (bare(), Drive::new());
+    let pal = c.palette;
+    d.step(&mut c, &revs(7800.0), 1.0 / 60.0);
+    assert!(c.lights.level() > 0.0 && !c.at_shift());
+    let (build, build_hot) = c.band_light(&pal);
+    d.step(&mut c, &revs(8500.0), 1.0 / 60.0);
+    let (shift, shift_hot) = c.band_light(&pal);
+    assert!(
+        build_hot.luminance() >= 0.4,
+        "build-up middle {}",
+        build_hot.luminance()
+    );
+    assert!(build.luminance() < shift.luminance() && build_hot.luminance() < shift_hot.luminance());
+}

@@ -247,7 +247,9 @@ const PLATE_LIGHT: f32 = 0.35;
 /// over the static cap (v17g panel, D1 and S7).
 /// v19 plate: 0.016, since the catch line still measured p95 0.248 over 1175 px in the cluster's
 /// static check (re-panel on f58ac408, G1). The windows keep their own strips at 0.017, under the cap with both swing bands on a window.
-const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.016);
+/// v22b plate (gate round 11, GF2): 0.012. With the crown gone the lip's upper-right catch line
+/// is a static area of its own at p95 0.234 (`review/r11b`, rm24b.log), over the 0.20 cap.
+const LIP_STRIP: (f32, f32, f32, f32) = (84.0, 1.2, 0.02, 0.012);
 const WINDOW_STRIP_POWER: f32 = 0.017;
 
 /// A low, broad softbox across the grain of the spun parts (closing panel, 2026-12-08: the spun

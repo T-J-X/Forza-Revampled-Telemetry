@@ -211,8 +211,14 @@ const BUILD_HOLD: f32 = 0.98;
 const METAL_IN_BUILD: f32 = 0.7;
 const METAL_AT_SHIFT: f32 = 0.40;
 const _: () = assert!(METAL_AT_SHIFT < METAL_IN_BUILD && METAL_IN_BUILD < 1.0);
-/// Below the shift the band's middle is this many times its body, in its own hue.
-const BUILD_MIDDLE: f32 = 1.3;
+/// Below the first stage the band's middle is this many times its body, in its own hue.
+const REST_MIDDLE: f32 = 1.3;
+/// Through the stages the band's middle is this many times its body, in its own hue.
+/// v22c (gate round 11, GF4): 1.65 (from 1.3), and through the stages the body is held at
+/// `BUILD_HOLD` of the shift colour's light (no longer divided by this), so the build-up band
+/// stands 3:1 at the glance while its body stays under the shift band's and its middle under the
+/// shift band's middle (RL11).
+const BUILD_MIDDLE: f32 = 1.65;
 /// v22: the shift band's hot middle, lifted towards the ink to this luminance while its body
 /// keeps the saturated shift colour, as an LED's core runs white inside its colour.
 const SHIFT_CORE_LUMA: f32 = 0.6;
@@ -237,6 +243,9 @@ const CHANNEL_SMOKE: f32 = 0.25;
 const SCATTER_DEG: f32 = 9.0;
 const SCATTER: f32 = 0.15;
 const _: () = assert!(BUILD_HOLD < 1.0 && LIMIT_LUMA > SHIFT_CORE_LUMA && LIMIT_CORE_LUMA > LIMIT_LUMA);
+// The build-up's middle (at most `BUILD_HOLD` of the saturated shift colour, #FF5A1F at 0.287,
+// times `BUILD_MIDDLE`) stays under the shift band's middle.
+const _: () = assert!(0.29 * BUILD_HOLD * BUILD_MIDDLE < SHIFT_CORE_LUMA);
 /// From the shift point (v22: while the band leads; until v21 while a lamp was lit), the speed and
 /// rpm digits step down to this share of their light, as the key already does, so the rev cue
 /// (rank 1) leads them at the glance; at 0.5 the speed
@@ -572,15 +581,16 @@ impl FaradayMandala {
             let c = at_luminance(pal.shift, 1.0);
             (c, lift(c, ink, SHIFT_CORE_LUMA))
         } else {
-            // Through the stages the band's middle (1.3 times its body, in its hue) reaches at most
-            // the shift colour's own light (RL11).
-            let body = if self.lights.level() > 0.0 {
-                BAND_LUMA.min(pal.shift.luminance() * BUILD_HOLD / BUILD_MIDDLE)
+            // Through the stages the band's body is held at `BUILD_HOLD` of the shift colour's own
+            // light and its middle at `BUILD_MIDDLE` times that, under the shift band's body and
+            // middle (RL11). Below the stages the middle is `REST_MIDDLE` times the body.
+            let (body, middle) = if self.lights.level() > 0.0 {
+                (BAND_LUMA.min(pal.shift.luminance() * BUILD_HOLD), BUILD_MIDDLE)
             } else {
-                BAND_LUMA
+                (BAND_LUMA, REST_MIDDLE)
             };
             let c = at_luminance(pal.primary, body);
-            (c, c.intensity(BUILD_MIDDLE))
+            (c, c.intensity(middle))
         }
     }
 
@@ -797,8 +807,14 @@ impl Cluster for FaradayMandala {
         // crests pass faster than `CREST_RATE_HZ` (half that under reduced flash). A resume, a
         // flat surface or a first wave snaps. v20: no snap at the shift point (G3): on the limiter
         // the surface lies flat (`cut`), so nothing there can flicker.
+        // v22c (gate round 11, GF1, RL5): from the shift point the metal holds still: the shown
+        // wavenumber stops slewing while the shift is held, so no contour sweeps the dish under the
+        // held shift (the v22b held shift's contours sparkled at 10 to 15 Hz while they caught up
+        // with the shift rpm). It slews on once the rpm falls back under the shift point.
         self.k = if resume || k <= 0.0 || self.k.is_nan() || self.k <= 0.0 {
             k
+        } else if self.at_shift() {
+            self.k
         } else {
             let rate = if self.calm { 0.5 } else { 1.0 };
             let step = K_SLEW * rate * dt.max(0.0);
@@ -945,7 +961,8 @@ impl FaradayMandala {
         let onset = Self::arc_fraction(&self.sig, self.sig.shift_rpm * pal.stages[0]);
         if red > onset && REDLINE_R * g.arc_sweep * (red - onset) >= 1.0 {
             let start = pal.stages[0];
-            let zone = static_ink(pal.rev_stage(start + 0.5 * (1.0 - start)));
+            // v22c (gate round 11, GF2): the stage mark under `TICK_LUMA`, with room for the band's glow.
+            let zone = ink_at_most(pal.rev_stage(start + 0.5 * (1.0 - start)), TICK_LUMA);
             for (a, sweep) in clear_of_necks(
                 g.arc_start + g.arc_sweep * onset,
                 g.arc_sweep * (red - onset),
