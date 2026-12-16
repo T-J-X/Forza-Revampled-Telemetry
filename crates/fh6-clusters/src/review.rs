@@ -8,7 +8,7 @@
 //! 3.2 km circuit after a whole lap 2 that the dash can take as its reference.
 use fh6_core::theme::ClusterTheme;
 use fh6_core::{AppConfig, FH6TelemetryData};
-use fh6_kit::{Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
+use fh6_kit::{CarRevs, Cluster, FontChoice, FrameInput, Logo, Palette, SignalSmoother, Tokens, View};
 
 /// One review state.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -486,6 +486,7 @@ pub struct DriveContext<'a> {
 pub struct Driver {
     smoother: SignalSmoother,
     t: f32,
+    revs: CarRevs,
 }
 
 impl Driver {
@@ -493,6 +494,17 @@ impl Driver {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A driver at t = 0 that feeds a car's revs (car-aware revs: its profile and learned
+    /// table), as the overlay does for the car being driven. [`Driver::new`] feeds none (today's
+    /// values).
+    #[must_use]
+    pub fn with_revs(revs: CarRevs) -> Self {
+        Self {
+            revs,
+            ..Self::default()
+        }
     }
 
     /// Seconds fed so far.
@@ -503,7 +515,9 @@ impl Driver {
 
     /// One `update` with `data`, then advances the clock by `dt`.
     pub fn step(&mut self, cluster: &mut dyn Cluster, data: &FH6TelemetryData, ctx: &DriveContext<'_>, dt: f32) {
-        let signals = self.smoother.update(data, ctx.config, ctx.tokens, dt);
+        let signals = self
+            .smoother
+            .update_with_revs(data, ctx.config, ctx.tokens, &self.revs, dt);
         cluster.update(&FrameInput {
             telemetry: data,
             signals: &signals,
