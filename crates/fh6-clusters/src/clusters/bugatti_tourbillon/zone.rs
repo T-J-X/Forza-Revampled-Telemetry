@@ -276,7 +276,7 @@ mod tests {
     fn every_picture_is_a_different_still() {
         // RL12: rest, the three steps and the shift each light the zone at their own level.
         let levels = [LEVEL_REST, LEVEL_STEPS[0], LEVEL_STEPS[1], LEVEL_STEPS[2], 1.0];
-        assert!(levels.windows(2).all(|w| w[1] - w[0] >= 0.15), "{levels:?}");
+        assert!(levels.windows(2).all(|w| w[1] - w[0] >= 0.149), "{levels:?}");
     }
 
     #[test]

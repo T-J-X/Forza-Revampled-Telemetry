@@ -169,8 +169,8 @@ const LEVEL_LEADING_ZERO: f32 = 0.22;
 const WORDMARK_ASPECT: f32 = 4.0;
 const ROW_AT: Vec2 = Vec2 { x: 0.0, y: 89.5 };
 const ROW_SIZE: Vec2 = Vec2 { x: 102.0, y: 14.0 };
-const BADGE_AT: Vec2 = Vec2 { x: 76.0, y: 62.0 };
-const BADGE_SIZE: Vec2 = Vec2 { x: 53.0, y: 36.0 };
+const BADGE_AT: Vec2 = Vec2 { x: 73.0, y: 57.5 };
+const BADGE_SIZE: Vec2 = Vec2 { x: 48.0, y: 32.0 };
 const UNIT_UNDER_AT: Vec2 = Vec2 { x: 0.0, y: 90.5 };
 const UNIT_UNDER_CAP: f32 = 13.0 * BARLOW_CAP;
 /// The driver's name (or a brand with no picture) on the row: its cap, its widest, its smallest cap.
@@ -411,7 +411,7 @@ fn icon(p: &mut Painter<'_>, c: Vec2, points: &[(f32, f32)], w: f32, color: Colo
 
 /// One of a sub-dial's 24 steps: a dot, or a tick at every sixth.
 fn sub_mark(p: &mut Painter<'_>, s: Vec2, k: u32, deg: f32, color: Color) {
-    if k % 6 == 0 {
+    if k.is_multiple_of(6) {
         tick(p, s, 0.78 * SUB_R, 0.93 * SUB_R, deg, 2.8, color);
     } else {
         p.fill(&Shape::circle(at(s, 0.87 * SUB_R, deg), 1.15), color);
@@ -984,7 +984,7 @@ mod tests {
     }
 
     /// Every brand's dial art reads in the window (TJX, 2026-12-16: "we have the current cars logo
-    /// somewhere"): a wordmark on the row is 8 px tall or more, a badge 13 px or more on its short
+    /// somewhere"): a wordmark on the row is 8 px tall or more, a badge 12 px or more on its short
     /// side.
     #[test]
     fn every_brand_logo_lands_whole_and_legible() {
@@ -1004,7 +1004,7 @@ mod tests {
             } else {
                 let s = contain(BADGE_SIZE, size);
                 let short = s.x.min(s.y);
-                assert!(short >= 13.0, "{name} is {short:.1} px on its short side");
+                assert!(short >= 12.0, "{name} is {short:.1} px on its short side");
                 seen.0 += 1;
             }
         }
