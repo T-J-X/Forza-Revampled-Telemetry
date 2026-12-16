@@ -54,34 +54,47 @@ const FOIL: f32 = 1.0;
 const NODE_DOUBLE: f32 = 2.0;
 /// Foil wall height (px): enough for the cavity to fall into shadow at the walls.
 const WALL_H: f32 = 9.0;
-/// Culture-gel pillow: rim and crown height (px) and its glow when lit.
+/// The foil's base colour (linear).
+const FOIL_BASE: [f32; 3] = [0.42, 0.425, 0.43];
+/// Culture-gel pillow: rim and crown height (px) and its glow when lit (low enough that the hot
+/// centre stays under white: render 1 at 1.6 clipped 924 of 1348 px).
 const GEL_RIM_Z: f32 = 1.0;
 const GEL_CROWN_Z: f32 = 5.5;
-const GEL_GLOW: f32 = 1.6;
+const GEL_GLOW: f32 = 0.6;
 
 /// Gear capsule circumradius (px): 300 corner to corner, pointy-top.
 const CAPSULE_R: f32 = 150.0;
 /// Inset of the inner lip (px), as the board.
 const LIP_INSET: f32 = 8.0;
+/// Roughness of the polished chamfer and lip (a mirror at 0.05 clipped a white line).
+const CAPSULE_LIP_ROUGH: f32 = 0.16;
 
 /// Shift lamp: lens radius and the rim's outer radius (px), 36 px across the rim.
 const LAMP_LENS_R: f32 = 14.5;
 const LAMP_RIM_R: f32 = 18.0;
-const LAMP_GLOW: f32 = 2.2;
+/// The lit lens's glow, under white for the same reason (render 1 at 2.2 clipped 632 of 1068 px).
+const LAMP_GLOW: f32 = 0.8;
 
 /// Size of each culture-plate candidate (px).
 const CULTURE_SIZE: usize = 4096;
 
 /// The culture plate's prompt: material only, a cobblestone monolayer, greyscale, no figure.
-const CULTURE_PROMPT: &str = "phase contrast microscope photograph of a confluent monolayer of \
-    epithelial cells, tightly packed cobblestone polygonal cells of similar size, each outlined by a \
-    soft bright phase halo, faint round nuclei, slightly out of focus, monochrome greyscale, flat \
-    even illumination filling the whole frame, orthographic top-down, seamless tileable texture";
+/// Render 1: at the default magnification the cells came out about 800 px across in the 4096
+/// master, too large for the seam repaint to blend (seam score 13.4), or as raised pebbles; so
+/// the prompt asks for a low-power field of hundreds of small, flat cells.
+const CULTURE_PROMPT: &str = "low magnification 10x phase contrast microscope photograph of a \
+    confluent monolayer of hundreds of small epithelial cells, tightly packed cobblestone polygonal \
+    cells of similar size, each outlined by a soft bright phase halo, faint round nuclei, flat thin \
+    cell layer on glass, slightly out of focus, monochrome greyscale, flat even illumination filling \
+    the whole frame, orthographic top-down, seamless tileable texture";
 
-/// What the culture plate rejects: NeuralCyberSynapse's neuropil, stains and any figure.
+/// What the culture plate rejects: NeuralCyberSynapse's neuropil, stains, any figure, and the
+/// pebble relief of render 1's seed a.
 const CULTURE_NEGATIVE: &str = "neurons, dendrites, axons, fibres, filaments, branches, network, \
     tree, threads, strands, fluorescent stain, colour, green, red, blue, purple, magenta, petri dish \
-    rim, well edge, circle, vignette, scale bar, hexagon, honeycomb, grid, painterly, cartoon";
+    rim, well edge, circle, vignette, scale bar, hexagon, honeycomb, grid, painterly, cartoon, \
+    pebbles, stones, rocks, gravel, beads, droplets, bubbles, embossed, relief, 3d render, \
+    large cells, close-up";
 
 /// The candidates: one prompt, two seeds, so the 1:1 vet has a choice.
 const CULTURE: [Recipe; 2] = [
@@ -155,9 +168,10 @@ fn capsule_mesh() -> Mesh {
     hex_sweep(a, false, [1.0; 6], &profile, false)
 }
 
-/// The foil: bright aluminium with a fine bead finish.
+/// The foil: aluminium with a fine bead finish, dulled to a graphite alloy so the unlit cell's
+/// brightest pixel stays under the 0.20 static cap (bright aluminium peaked at 0.29).
 fn foil() -> Mat {
-    mat::machined_alu().named("eva_foil")
+    mat::machined_alu().color(FOIL_BASE).named("eva_foil")
 }
 
 /// The cavity: near-black matte resin that takes no key.
@@ -186,7 +200,10 @@ fn capsule() -> Scene {
     let frame = Frame::square(0.0, 0.0, 320.0).scaled(MASTER_SCALE);
     let mut s = scene("eva_capsule", frame);
     let body = mat::anodised([0.035, 0.038, 0.042]).named("eva_capsule_body");
-    let polished = mat::polished(metal::CHROME).named("eva_capsule_polished");
+    // Satin-polished, so the lip's glint rolls off instead of clipping to a white line.
+    let polished = mat::polished(metal::CHROME)
+        .rough(CAPSULE_LIP_ROUGH)
+        .named("eva_capsule_polished");
     let face = mat::piano_black().rough(0.22).named("eva_capsule_face");
     s.add(Part::mesh(
         "capsule",
@@ -431,7 +448,15 @@ mod tests {
     fn the_culture_prompt_is_a_monolayer_and_rejects_the_neuropil() {
         assert_ne!(CULTURE[0].seed, CULTURE[1].seed);
         assert!(CULTURE_PROMPT.contains("monolayer") && CULTURE_PROMPT.contains("greyscale"));
-        for word in ["neurons", "dendrites", "axons", "fibres", "branches", "colour"] {
+        for word in [
+            "neurons",
+            "dendrites",
+            "axons",
+            "fibres",
+            "branches",
+            "colour",
+            "pebbles",
+        ] {
             assert!(CULTURE_NEGATIVE.contains(word), "{word}");
         }
     }
