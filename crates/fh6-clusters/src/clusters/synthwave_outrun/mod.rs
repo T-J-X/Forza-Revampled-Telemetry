@@ -71,9 +71,9 @@ use fh6_core::theme::ClusterTheme;
 use fh6_kit::cluster::Setup;
 use fh6_kit::math::{finite_or, smoothstep};
 use fh6_kit::{
-    vec2, Affine, Align, BlendMode, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis, ImageId,
-    ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals, Smoothed,
-    SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
+    vec2, Affine, Align, BlendMode, Bloom, Cluster, Color, FontId, FontRole, FrameInput, Glow, Gradient, Hysteresis,
+    ImageId, ImagePaint, LayerOptions, Layout, Logo, Painter, Palette, PaletteSource, PowerUnit, Rect, Shape, Signals,
+    Smoothed, SpeedUnit, Spread, StackStr, Strobe, StrobeClock, Stroke, TextStyle, Tokens, VAlign, Vec2, View,
 };
 use scene::{
     cross_lines, curve_shift, halo_diameter, kappa, line_offset, spot_width, Bezel, ElevationTrail, FaceGlass, Finish,
@@ -100,6 +100,16 @@ const GHOST_SLAT: f32 = 0.07;
 const SLAT_ALPHA: f32 = 0.7;
 /// See [`SLAT_ALPHA`].
 const SLAT_REST: f32 = 0.55;
+/// A lit slat's drive once the build-up starts: full, because the slot mask (median 0.57) and the
+/// dark glass sit on top, so the board's 70% on a bare screen measures about 0.25 relative
+/// luminance only when the beam is driven at full under the mask (fix1: 0.06 at 70%).
+const SLAT_LIT: f32 = 1.0;
+/// The bloom of the bright layer: the tokens' threshold, a third of their strength, so the gear
+/// keeps the board's tight glow (at the tokens' 0.8 the white gear wore a halo twice its width).
+const BLOOM: Bloom = Bloom {
+    threshold: 0.7,
+    intensity: 0.3,
+};
 /// The grid's cross lines and lane lines (board R3), and the ridge's wireframe.
 const GRID_ALPHA: f32 = 0.32;
 /// See [`GRID_ALPHA`].
@@ -726,16 +736,22 @@ impl Cluster for SynthwaveOutrun {
             self.draw_crown_unlit(p, g);
             self.draw_hud(p, g);
             self.draw_pad(p, g);
-            p.layer(LayerOptions::bloom(), |p| {
-                p.scoped(|p| {
-                    p.set_opacity(standby_level(self.parked));
-                    self.draw_sun_lit(p, g);
-                    self.draw_horizon(p, g);
-                });
-                self.draw_crown_lit(p, g);
-                self.draw_speed(p, g);
-                self.draw_gear(p, g);
-            });
+            p.layer(
+                LayerOptions {
+                    bloom: Some(BLOOM),
+                    ..LayerOptions::default()
+                },
+                |p| {
+                    p.scoped(|p| {
+                        p.set_opacity(standby_level(self.parked));
+                        self.draw_sun_lit(p, g);
+                        self.draw_horizon(p, g);
+                    });
+                    self.draw_crown_lit(p, g);
+                    self.draw_speed(p, g);
+                    self.draw_gear(p, g);
+                },
+            );
             self.draw_tube(p, g);
         });
     }
@@ -864,8 +880,13 @@ impl SynthwaveOutrun {
         self.ph(self.pal.accent.lerp(self.pal.secondary, t))
     }
 
-    /// The unlit slats: the phosphor's faint ghost of the whole sun.
+    /// The unlit slats: the phosphor's faint ghost of the whole sun, over the sun's dark body
+    /// (board R3: the gaps between the slats are black, not the sky).
     fn draw_sun_ghost(&self, p: &mut Painter<'_>, g: &Geo) {
+        p.scoped(|p| {
+            p.clip(rect(-g.sun_r, g.horizon - g.sun_r, 2.0 * g.sun_r, g.sun_r), 0.0);
+            p.fill(&Shape::circle(vec2(0.0, g.horizon), g.sun_r), self.night(NIGHT_GROUND));
+        });
         for k in 0..boot_slats(self.boot) {
             let pts = Self::slat(g, k);
             p.fill(
@@ -879,8 +900,9 @@ impl SynthwaveOutrun {
     /// shift point.
     fn draw_sun_lit(&self, p: &mut Painter<'_>, g: &Geo) {
         let build = self.staging.build;
-        // The rest level at idle only; any build-up shows the board's full 70% (the glow grows on).
-        let level = on_screen(SLAT_ALPHA * (SLAT_REST + (1.0 - SLAT_REST) * (build * 4.0).min(1.0)));
+        // The rest level at idle only; any build-up drives the beam to full (the glow grows on).
+        let rest = on_screen(SLAT_ALPHA * SLAT_REST);
+        let level = rest + (SLAT_LIT - rest) * (build * 4.0).min(1.0);
         for k in 0..boot_slats(self.boot) {
             if !self.staging.slats[k] {
                 continue;
@@ -890,7 +912,7 @@ impl SynthwaveOutrun {
             let c = self.slat_color(k);
             p.fill(&shape, c.fade(level));
             if build > 0.0 {
-                p.glow(&shape, c.fade(level), Glow::new(6.0, 0.5 * build));
+                p.glow(&shape, c.fade(level), Glow::new(6.0, 0.8 * build));
             }
         }
     }
