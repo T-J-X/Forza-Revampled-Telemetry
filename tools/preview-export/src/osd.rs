@@ -5,15 +5,19 @@
 //! uses, with the live dyno feeding the live cluster and the carousel.
 use crate::cluster::{inline_html, PAGE_CSS};
 use crate::{rel, Result, DT, H, THUMB_FACTOR, W};
+use fh6_clusters::common::charm::{CharmDecl, CharmLane, Pendant};
 use fh6_clusters::registry;
-use fh6_core::{AppConfig, CarDatabase, ClusterTheme, ColorMode, LogoZone, ScrimFit};
+use fh6_core::{AppConfig, CarDatabase, CharmId, ClusterTheme, ColorMode, LogoZone, ScrimFit};
 use fh6_gpu::GpuContext;
 use fh6_kit::scrim::Wash;
 use fh6_kit::testing::{Offscreen, RgbaImage, OFFSCREEN_FORMAT};
 use fh6_kit::{Cluster, FontChoice, FrameInput, Kit, Layout, Logo, Palette, SignalSmoother, Tokens, View};
 use fh6_osd::model::{self, RowId, Tab};
 use fh6_osd::nav::{NavInput, DOWN, LB, RB, RIGHT, VIEW};
-use fh6_osd::{draw, ConfigOnlyFit, Frame, LiveDynoGenerator, LiveStatus, OsdHost};
+use fh6_osd::{
+    draw, ConfigOnlyFit, FixedRevs, Frame, LiveDynoGenerator, LiveStatus, OsdHost, RevsBackend as _, RevsEdit,
+    RevsMode, RevsView,
+};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
@@ -89,10 +93,57 @@ fn custom_accent(host: &mut OsdHost, cfg: &mut AppConfig, hex: &str) -> Duration
     Duration::ZERO
 }
 
+/// The revs review states' car: the preview's default (`--car 3667`, whose logo the live dash
+/// shows), learned at a 9,000 rpm redline with its shift point at 8,900; or not learned yet, on
+/// the game's 9,000.
+fn review_car(learned: bool) -> FixedRevs {
+    FixedRevs::car(
+        "2021 Porsche 911 GT3",
+        950.0,
+        9000.0,
+        learned.then_some((9000.0, 8900.0)),
+    )
+}
+
+/// Gives the OSD `revs` for the current car and focuses `row` on the Cluster tab.
+fn revs_state(host: &mut OsdHost, cfg: &AppConfig, revs: FixedRevs, row: RowId) -> Duration {
+    host.set_revs(Box::new(revs));
+    focus(host, cfg, Tab::Cluster, row);
+    Duration::ZERO
+}
+
+/// The charm review states' stand-in declaration: the outboard-left cockpit lane, over OLED
+/// black. No dash declares a lane yet (`charm::declaration` gives none for all 74), so the Charm
+/// rows would never show; the review states hand this to one dash through the preview-only
+/// override (`EditState::charm_override`, `Pendant::with_declaration`). It is not a CH2-checked
+/// placement and declares no glance zones.
+const REVIEW_CHARM: CharmDecl = CharmDecl {
+    cockpit: Some(CharmLane::CockpitLeft),
+    ..CharmDecl::NONE
+};
+
+/// Makes `theme` the cockpit dash, opens the OSD again with it (as the overlay would) and focuses
+/// the Cluster row, so its card shows `theme` with its neighbours.
+fn cluster_card_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme) -> Duration {
+    cfg.cockpit_hud_style = theme;
+    host.open(cfg, View::Cockpit, cfg.cockpit_anchor_x as f32);
+    focus(host, cfg, Tab::Cluster, RowId::Cluster);
+    Duration::ZERO
+}
+
+/// Gives `theme` the review lane, turns its charm on with `style`, and focuses `row`.
+fn charm_state(host: &mut OsdHost, cfg: &mut AppConfig, theme: ClusterTheme, style: CharmId, row: RowId) {
+    cfg.cockpit_hud_style = theme;
+    cfg.set_charm(theme, true);
+    cfg.set_charm_style(theme, style);
+    host.ctl.edit.charm_override = Some((theme, REVIEW_CHARM));
+    focus(host, cfg, Tab::Cluster, row);
+}
+
 const STATES: &[OsdState] = &[
     OsdState {
         name: "01_cluster_carousel",
-        caption: "Cluster tab · carousel focused (live thumbnails)",
+        caption: "Cluster tab · the Cluster card focused (three live thumbnails, the count within the category)",
         drive: false,
         setup: |h, c| {
             focus(h, c, Tab::Cluster, RowId::Cluster);
@@ -281,6 +332,154 @@ const STATES: &[OsdState] = &[
             Duration::ZERO
         },
     },
+    OsdState {
+        name: "21_idle_dimmed",
+        caption: "OLED care · the open OSD after 200 s with no button: dimmed to the idle floor, live cluster and paused game included",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Cluster, RowId::EditView);
+            // The last allowed button at 0 s; the frame is drawn 200 s later, 20 s into the dim.
+            press(h, c, 0, 0, 0);
+            Duration::from_secs(200)
+        },
+    },
+    OsdState {
+        name: "21_charm_on",
+        caption: "Cluster tab · Charm on for Liquid Glass (preview-only lane: no dash declares one yet), Sapphire drop on the live cluster, swing Calm",
+        drive: false,
+        setup: |h, c| {
+            charm_state(h, c, ClusterTheme::LiquidGlass, CharmId::SapphireDrop, RowId::Charm);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "22_charm_picker",
+        caption: "Cluster tab · Charm style focused on AMG MBUX Superscreen (preview-only lane): its two charms only, the brand fob chosen and showing the car's brand",
+        drive: false,
+        setup: |h, c| {
+            charm_state(h, c, ClusterTheme::AmgMbuxSuperscreen, CharmId::BrandFob, RowId::CharmStyle);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "23_cluster_category",
+        caption: "Cluster tab · the Category row focused: left and right pick a category with a shipped dash, the Cluster row under it one line",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Cluster, RowId::Category);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "24_cluster_card_same_category",
+        caption: "Cluster tab · Bosch DDU: its neighbours in the same category, the count within the category",
+        drive: false,
+        setup: |h, c| cluster_card_state(h, c, ClusterTheme::BoschDdu),
+    },
+    OsdState {
+        name: "25_cluster_card_wrap",
+        caption: "Cluster tab · the first shipped dash: its left neighbour wraps round to the last category, named over a divider",
+        drive: false,
+        setup: |h, c| {
+            let first = fh6_clusters::catalog::shipped()
+                .first()
+                .map_or(ClusterTheme::LiquidGlass, |e| e.theme);
+            cluster_card_state(h, c, first)
+        },
+    },
+    OsdState {
+        name: "26_cluster_card_long_names",
+        caption: "Cluster tab · AMG MBUX Supersport: the longest names, the centre name stepped down and the side names on two lines",
+        drive: false,
+        setup: |h, c| cluster_card_state(h, c, ClusterTheme::AmgMbuxSupersport),
+    },
+    OsdState {
+        name: "27_controls_gearbox",
+        caption: "Controls tab · the Gearbox row focused: what each face button does in the car (pictures only; the OSD never reads A, B, X or Y)",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Controls, RowId::FaceButtons);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "28_controls_stats",
+        caption: "Controls tab · Stats overlay focused: the Gearbox row unfocused under it",
+        drive: false,
+        setup: |h, c| {
+            focus(h, c, Tab::Controls, RowId::Stats);
+            Duration::ZERO
+        },
+    },
+    OsdState {
+        name: "29_revs_auto_learned",
+        caption: "Cluster tab · This car: Revs in Auto, the car's redline and shift point learned; the echo maps them",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::Revs),
+    },
+    OsdState {
+        name: "30_revs_manual_shift",
+        caption: "Cluster tab · This car in Manual: the Shift point slider focused at 8,700 rpm (learned 8,900)",
+        drive: false,
+        setup: |h, c| {
+            let mut revs = review_car(true);
+            revs.apply(RevsEdit::Mode(RevsMode::Manual));
+            revs.apply(RevsEdit::Shift(8700.0));
+            revs_state(h, c, revs, RowId::CarShift)
+        },
+    },
+    OsdState {
+        name: "31_revs_auto_redline_focus",
+        caption: "Cluster tab · This car in Auto: the learned Redline focused, its help says how to change it",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::Redline),
+    },
+    OsdState {
+        name: "32_revs_auto_learning",
+        caption: "Cluster tab · This car in Auto, not learned yet: the game's redline and the default shift point",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(false), RowId::Revs),
+    },
+    OsdState {
+        name: "33_revs_no_car",
+        caption: "Cluster tab · This car before a car is driven: quiet rows, the dyno's sample engine, no logo",
+        drive: false,
+        setup: |h, c| revs_state(h, c, FixedRevs::no_car(), RowId::Revs),
+    },
+    OsdState {
+        name: "34_revs_every_car",
+        caption: "Cluster tab · Every car: the Shift point slider at Auto, its stop below 80%",
+        drive: false,
+        setup: |h, c| revs_state(h, c, review_car(true), RowId::ShiftPoint),
+    },
+    OsdState {
+        name: "35_revs_ev_no_shift_cue",
+        caption: "Cluster tab · an EV: the Shift point row says No shift cue (EV), the rev map has no shift stage",
+        drive: false,
+        setup: |h, c| {
+            let ev = FixedRevs::car("2020 Porsche Taycan Turbo S", 0.0, 16000.0, None).ev();
+            revs_state(h, c, ev, RowId::CarShift)
+        },
+    },
+    OsdState {
+        name: "36_revs_shift_lights_off",
+        caption: "Cluster tab · Shift lights Off on this car: no shift cue, the limiter still shows",
+        drive: false,
+        setup: |h, c| {
+            let mut gt3 = review_car(true);
+            gt3.apply(RevsEdit::ShiftLights(false));
+            revs_state(h, c, gt3, RowId::ShiftLights)
+        },
+    },
+    OsdState {
+        name: "37_limiter_light_breath",
+        caption: "Cluster tab · Limiter light at 2 Hz breath (reduced flash); never off",
+        drive: false,
+        setup: |h, c| {
+            c.reduced_flash = true;
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.
@@ -335,6 +534,50 @@ fn fit_backdrop(bg: &RgbaImage) -> RgbaImage {
     }
 }
 
+/// Attaches `bg` (already the render size) to the kit as the captured game frame, as the
+/// overlay's refraction capture does with `"GlassRefraction": true`: the OSD's glass then bends it.
+/// The texture must outlive the renders; [`clear_backing`] detaches it.
+fn attach_world(ctx: &GpuContext, kit: &mut Kit, bg: &RgbaImage) -> fh6_kit::wgpu::Texture {
+    use fh6_kit::wgpu;
+    let size = wgpu::Extent3d {
+        width: bg.width,
+        height: bg.height,
+        depth_or_array_layers: 1,
+    };
+    let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("preview-export world (backdrop)"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        // As the overlay's capture: encoded sRGB, decoded to light when sampled.
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    ctx.queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: &texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &bg.pixels,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(bg.width * 4),
+            rows_per_image: Some(bg.height),
+        },
+        size,
+    );
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    kit.set_refraction_source(Some((
+        view,
+        fh6_kit::Rect::from_xywh(0.0, 0.0, bg.width as f32, bg.height as f32),
+    )));
+    texture
+}
+
 /// The overlay frame composited over an opaque backdrop (premultiplied over).
 fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
     let mut pixels = bg.pixels.clone();
@@ -356,6 +599,8 @@ fn over_image(fg: &RgbaImage, bg: &RgbaImage) -> RgbaImage {
 /// The live cluster under the OSD and what drives it, as the overlay's render loop holds them.
 struct Live {
     cluster: Box<dyn Cluster>,
+    /// The charm pendant, as the overlay's render loop holds it next to the cluster.
+    charm: Pendant,
     palette: Palette,
     logo: Logo,
     fonts: FontChoice,
@@ -368,7 +613,9 @@ struct Live {
 }
 
 impl Live {
-    /// The cluster `cfg` selects for `view`, with its palette set on the kit.
+    /// The cluster `cfg` selects for `view`, with its palette set on the kit, and its charm
+    /// pendant (with the review states' preview-only declaration when `charm_override` names it).
+    #[allow(clippy::too_many_arguments)]
     fn new(
         ctx: &GpuContext,
         kit: &mut Kit,
@@ -378,11 +625,17 @@ impl Live {
         logo: &Logo,
         cfg: &AppConfig,
         view: View,
+        charm_override: Option<(ClusterTheme, CharmDecl)>,
     ) -> Self {
         let theme = model::theme_for_view(cfg, view);
         let entry = registry::resolve(theme);
+        let mut charm = Pendant::new(theme);
+        if let Some((_, decl)) = charm_override.filter(|(t, _)| *t == theme) {
+            charm = charm.with_declaration(decl);
+        }
         let cluster = {
             let mut setup = kit.setup(&ctx.device, &ctx.queue, assets);
+            charm.load_sprites(&mut setup);
             (entry.make)(&mut setup)
         };
         let palette = Palette::from_config(tokens, cfg, cars, 0, entry.family.key());
@@ -391,6 +644,7 @@ impl Live {
         dyno.phase = 2.6;
         Self {
             cluster,
+            charm,
             palette,
             // As the app hands it to the dashes for the config's `LogoZone` (`CarLogo::show`).
             logo: logo.clone().with_zone(cfg.logo_zone),
@@ -422,6 +676,7 @@ impl Live {
             reduced_flash: cfg.reduced_flash,
         };
         self.cluster.update(&input);
+        self.charm.update(&input);
         then(&input);
         self.t += DT;
     }
@@ -454,6 +709,9 @@ pub fn render_all(
     let target = Offscreen::new(&ctx.device, W, H);
     let frame = Frame::new((W, H));
     let backdrop = backdrop.map(fit_backdrop);
+    // With a backdrop the glass bends it, as it bends the captured game in the overlay; the
+    // over-black renders then show the backdrop inside the glass too.
+    let _world = backdrop.as_ref().map(|bg| attach_world(ctx, kit, bg));
     let mut renders = Vec::new();
     // The first timed state also brings the GPU up from idle (about a second of frames), so every
     // state is timed at the clocks it runs at while the menu is open.
@@ -466,7 +724,18 @@ pub fn render_all(
         let now = (state.setup)(&mut host, &mut cfg);
         let view = host.edit_view();
         host.prepare(kit, &ctx.device, &ctx.queue, assets, &cfg);
-        let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view);
+        let charm_override = host.ctl.edit.charm_override;
+        // Before a car the live dash shows no brand: its logo zone falls back to the custom name.
+        let no_logo = Logo {
+            custom_name: logo.custom_name.clone(),
+            zone: logo.zone,
+            ..Logo::default()
+        };
+        let live_logo = if host.revs() == RevsView::NoCar { &no_logo } else { logo };
+        let mut live = Live::new(ctx, kit, tokens, assets, cars, live_logo, &cfg, view, charm_override);
+        // As the overlay does: the dyno runs on the current car's revs, near the top while a
+        // revs row has focus.
+        live.dyno.set_engine(host.dyno_engine(), host.revs_focused(&cfg));
         let palette = live.palette;
         let base = Layout::from_config(&cfg, tokens, view, (W, H));
         for i in 0..45 {
@@ -503,9 +772,12 @@ pub fn render_all(
                 let backing = blocker.as_ref().map(|(fit, wash)| (fit, *wash));
                 draw::live_backing(&mut p, backing);
                 live.cluster.draw(&mut p, &layout);
+                live.charm.draw(&mut p, &live.logo);
                 host.draw(&mut p, &layout, &cfg, frame, now, name, LiveStatus::Dyno);
             }
-            kit.set_underlay(draw::underlay(host.anim.open.progress()));
+            kit.set_underlay(host.underlay(now, &cfg));
+            kit.set_world_veil(host.world_veil());
+            kit.set_bloom(host.idle_dim(now, &cfg) >= 1.0);
             kit.set_pools(host.pools(&layout, frame, &cfg, blocker.is_none()).as_slice());
             let mut encoder = ctx.device.create_command_encoder(&Default::default());
             let stats = kit.render(
@@ -595,6 +867,7 @@ pub fn render_all(
 fn clear_backing(kit: &mut Kit) {
     kit.set_underlay(0.0);
     kit.set_pools(&[]);
+    kit.set_refraction_source(None);
 }
 
 /// Renders the motion sequence ([`SEQUENCE`]) over OLED black into `out/osd/sequence/`, every
@@ -615,7 +888,7 @@ pub fn render_sequence(
     let frame = Frame::new((W, H));
     let mut cfg = review_config();
     let view = View::Cockpit;
-    let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view);
+    let mut live = Live::new(ctx, kit, tokens, assets, cars, logo, &cfg, view, None);
     // The dash is already running when the menu opens.
     for _ in 0..45 {
         live.tick(tokens, &cfg, |_| {});
@@ -650,9 +923,11 @@ pub fn render_sequence(
         {
             let mut p = kit.begin_frame(&layout);
             live.cluster.draw(&mut p, &layout);
+            live.charm.draw(&mut p, &live.logo);
             host.draw(&mut p, &layout, &cfg, frame, now, live.name, LiveStatus::Dyno);
         }
-        kit.set_underlay(draw::underlay(host.anim.open.progress()));
+        kit.set_underlay(host.underlay(now, &cfg));
+        kit.set_world_veil(host.world_veil());
         kit.set_pools(host.pools(&layout, frame, &cfg, true).as_slice());
         let mut encoder = ctx.device.create_command_encoder(&Default::default());
         kit.render(

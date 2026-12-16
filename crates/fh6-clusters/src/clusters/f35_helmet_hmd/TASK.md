@@ -36,7 +36,7 @@ Decide, with reasons in RESEARCH.md: D1 boxes before tapes (boxed speed left, bo
 ### 4. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` KPR1 to KPR5 and write the inventory into RESEARCH.md: kit shapes and text, `anim`, `Hysteresis`, `hero_gear`, `speed`, `shift`, `label`, the `horizon_haze` band; check the provenance of the `hmd_stroke_glow` master on D:.
 - Done when: the inventory is in RESEARCH.md.
-- Done: no
+- Done: yes (2026-12-09, orch-sci-fi: RESEARCH.md section 11 (KPR1 to KPR5))
 
 ### 5. Step 2: Penpot board
 On page `07 · F35HelmetHmd`, draw both views at 3840 × 2160 with their guides: the lock line of twelve 52 × 6 px dashes, the gear in four corner brackets, the boxes, the attitude window with ±2 rungs, boresight and flight-path marker, in four states per view, plus the bracket snap and the drift leash as motion notes. Check the hood's 760 × 150 window holds ±1 rung and that five-digit rpm fits its box. Write the page and board IDs into README.md; add the `Geom` tables (cockpit and hood) to `mod.rs`. Export to `D:\FH6\dashes\f35_helmet_hmd\boards\`.
@@ -72,3 +72,7 @@ Generate `mockups/F35HelmetHmd/index.html`; check the OSD carousel, the car-bran
 Walk the closing checklist (lines 1 to 44), run the review skills once each, run the six-lead panel and its checker, fix what they confirm, then merge by AGENTS.md rule 16 and post the `MERGED F35HelmetHmd` line with the `origin/main` head.
 - Done when: the Done rule holds on `origin/main`.
 - Done: no
+
+## Review loop (2026-12-09)
+
+One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".

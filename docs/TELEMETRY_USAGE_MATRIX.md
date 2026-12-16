@@ -28,14 +28,20 @@ snapshot of 2026-11-19, which covered the v1 tiny-skia clusters.
   prints the observed row; copy it only after checking that each change is one the dash means
   to make (the module docs list the telemetry a dash claims).
 - An input the dash reads only together with another (a lamp with two conditions, a rate) needs
-  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test. No dash needs
-  one today (the earlier Bosch DDU's four alarm lamps were the first).
+  a scenario where the other conditions hold: add it to `DASH_SCENARIOS` in the test (`BoschDdu`
+  has one because its race-page TC column reads the drivetrain only while the wheels spin, and
+  `TeslaAdas` has one to exercise its full race-lap path together).
 - `car_ordinal` reaches every dash through the palette and the logo's brand name, which the host
   picks (`fh6-app` `render_loop.rs`, `ensure_palette` and `Logo.brand_name`); the gate gives each
   dash a fixed palette and the default logo, so a row lists `car_ordinal` only when the dash reads
   it itself. `race_on` and a stale stream hide the dash
   in the host (AGENTS.md directive 9); a row lists `race_on` only when the dash draws differently
   for it.
+- The charm pendant (`docs/specs/charm.md`) is drawn by the host next to the dash, not by the
+  dash: it reads `acceleration_x` and `acceleration_z` (lateral and longitudinal G) only while
+  the driver has turned it on for a dash that declares a lane, and no dash declares one yet. The
+  gate probes the dash alone, so no row lists the charm's inputs; the charm has its own gates in
+  the same test (`charm_lane_*`, `charm_pendant_warm_frames_do_not_allocate`).
 
 ## Inputs
 
@@ -104,6 +110,7 @@ Dash scenarios (`DASH_SCENARIOS`):
 
 | Dash | Scenario | Makes reachable |
 |---|---|---|
+| Bosch DDU | race lap, rear wheelspin | `drivetrain` (the TC column: the driven wheels' slip ratio), `tyre_combined_slip` (a tyre's grip pip past 1.0) |
 | Tesla ADAS | wet race on the kerb | No new input (each is reachable in the common scenarios). It draws the lap timer, the departure line, the wet patches, the grip glow and the braking cue together, so the warm-frame allocation gate runs those paths. |
 | Valkyrie LMP1 | threshold braking, brake off | `brake` (ABS: brake over 30% at 0.85 g deceleration) |
 | Valkyrie LMP1 | power oversteer, front drive | `drivetrain` (TC: throttle and growing body slip, not front drive) |
@@ -115,8 +122,8 @@ Every other dash's inputs are reachable in the common scenarios.
 ## Dashes
 
 Ten dashes have their own code today (Liquid Glass, Bonnet Line, Porsche Analog, Bosch DDU,
-Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 63 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28
-and the liquid-metal dash added later that day, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
+Tesla ADAS, Retro Cyber, Valkyrie LMP1, Vision Spatial Glass, AMG MBUX Superscreen, AMG MBUX Supersport). The other 64 (39 from the first catalog, the 23 still to build of the 24 added on 2026-11-28,
+the liquid-metal dash added later that day and the Retro dash added on 2026-12-09, at the end of the table) draw the shared scaffold (`common::scaffold`), which reads rpm, the
 limiter, gear and speed.
 
 AMG MBUX Supersport shows torque derived from `power`, `rpm` and `idle_rpm` (τ = P·60 / (2π·n), the
@@ -139,7 +146,7 @@ Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: n
 | `BugattiTourbillon` | Bugatti Tourbillon | `rpm`, `max_rpm`, `gear`, `speed` |
 | `LfaV10Nurburgring` | LFA V10 Nürburgring | `rpm`, `max_rpm`, `gear`, `speed` |
 | `KoenigseggGyro` | Koenigsegg Gyro | `rpm`, `max_rpm`, `gear`, `speed` |
-| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `boost` |
+| `BoschDdu` | Bosch DDU | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `power`, `boost`, `tyre_slip_ratio`, `tyre_combined_slip`, `tyre_temp`, `fuel`, `race_progress` |
 | `ValkyrieLmp1` | Valkyrie LMP1 | `race_on`, `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `drivetrain`, `car_ordinal`, `power` |
 | `Gt7ModularTripod` | GT7 Modular Tripod | `rpm`, `max_rpm`, `gear`, `speed` |
 | `TeslaAdas` | Tesla ADAS | `rpm`, `max_rpm`, `idle_rpm`, `gear`, `speed`, `brake`, `g_lat`, `g_long`, `velocity`, `power`, `rumble_strip`, `puddle`, `tyre_combined_slip`, `race_progress`, `driving_line` |
@@ -182,7 +189,7 @@ Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: n
 | `AmgOneF1` | AMG ONE F1 | `rpm`, `max_rpm`, `gear`, `speed` |
 | `CarplayIsland` | CarPlay Island | `rpm`, `max_rpm`, `gear`, `speed` |
 | `Gt3RsApogee` | GT3 RS Apogee | `rpm`, `max_rpm`, `gear`, `speed` |
-| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed` |
+| `Gt7CockpitPro` | GT7 Cockpit Pro | `rpm`, `max_rpm`, `gear`, `speed`, `throttle`, `brake`, `steer`, `g_lat`, `g_long`, `velocity`, `power` |
 | `LiquidMorph` | Liquid Morph | `rpm`, `max_rpm`, `gear`, `speed` |
 | `AmgMbuxTrackPace` | AMG MBUX Track Pace | `rpm`, `max_rpm`, `gear`, `speed` |
 | `GtrNismoMfd` | GT-R Nismo MFD | `rpm`, `max_rpm`, `gear`, `speed` |
@@ -201,3 +208,4 @@ Kinetic Liquid Metal reads `cylinders` (`num_cylinders`), which is unverified: n
 | `HopfFibration` | Hopf Fibration | `rpm`, `max_rpm`, `gear`, `speed` |
 | `HyperbolicTiles` | Hyperbolic Tiles | `rpm`, `max_rpm`, `gear`, `speed` |
 | `FaradayMandala` | Faraday Mandala | `rpm`, `max_rpm`, `gear`, `speed` |
+| `TwinDialCharm` | Twin Dial Charm | `rpm`, `max_rpm`, `gear`, `speed` |

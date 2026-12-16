@@ -41,6 +41,7 @@ fn run_local(paths: &Paths, name: &str, source: &str, params: &serde_json::Value
     std::fs::write(&script, source).map_err(|e| io_err(&script, e))?;
     let text = serde_json::to_string_pretty(params).unwrap_or_default();
     std::fs::write(&args, text).map_err(|e| io_err(&args, e))?;
+    crate::comfy::free_local_vram(paths);
     let out = Command::new(&paths.blender)
         .arg("-b")
         .arg("--factory-startup")

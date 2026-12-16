@@ -1,9 +1,9 @@
 # FH6 WheelDash v2: build program
 
-Every phase runs in its own chat and git worktree, started from `program/phases/<phase>/MASTER_PROMPT.md`. A conductor chat (TJX's main chat) runs the chain:
+Every phase runs in its own chat and git worktree, started from `program/phases/<phase>/MASTER_PROMPT.md`. A conductor chat (the coordinator of `CATALOG.md`, which since 2026-12-01 takes TJX's updates from the pinned Project manager: AGENTS.md rule 18 and [`orchestrators/README.md`](orchestrators/README.md)) runs the chain:
 1. It starts phases once their dependencies are merged.
 2. It verifies each handover.
-3. It merges the phase branch into `main` and pushes to `origin` as TJX.
+3. Each chat merges its own finished branch into `main` and pushes to `origin` as TJX (AGENTS.md rule 16).
 4. It starts whatever is unblocked.
 
 ## Roadmap
@@ -24,7 +24,7 @@ Every phase runs in its own chat and git worktree, started from `program/phases/
 
 ```
 2 ─┬─> 3 ──────────┬─> 6 ─┐
-   └─> 4 ─> 5 ─────┼──────┼─> 7 (setup, then cluster chats ×N, 6 at a time) ─┐
+   └─> 4 ─> 5 ─────┼──────┼─> 7 (setup, then cluster chats ×N, 3 running) ───┐
                    ├──────┴─> 9 ───────────────────────────────────────────────┼─> 10 ─> 11
                    └─> 8 ──────────────────────────────────────────────────────┘
 ```
@@ -35,9 +35,9 @@ Every phase runs in its own chat and git worktree, started from `program/phases/
    - `cargo check --workspace` and `cargo test --workspace` (known reds only, as listed in `docs/PROGRESS.md`)
    - the required artefacts exist
    - screenshots or golden renders are present for visual work
-3. **If it passes:** merge the branch into `main` (fast-forward or a merge commit as TJX, no co-author trailer), push to `origin`, tick the roadmap above, and tell the chat that its work is in `main`. When the chat has done its last step and reports that its branch is still on GitHub, run the checks in `docs/branch-cleanup.md` and pass TJX the delete link (AGENTS.md rule 17). At every merge, also run `git ls-remote --heads origin` and ask the chat of each other branch that has no commit `main` lacks whether it has closed; a chat that does not answer counts as closed only when TJX says so.
+3. **If it passes:** the chat merges its own branch into `main` by AGENTS.md rule 16 (as TJX, no co-author trailer) and posts `MERGED`; tick the roadmap above. When the chat has done its last step and reports that its branch is still on GitHub, run the checks in `docs/branch-cleanup.md` and pass TJX the delete link (AGENTS.md rule 17). At every merge, also run `git ls-remote --heads origin` and ask the chat of each other branch that has no commit `main` lacks whether it has closed; a chat that does not answer counts as closed only when TJX says so.
 4. **If it fails:** send the chat its concrete gaps and have it continue. After 2 failed rounds, triage like an incident (the `superpowers:systematic-debugging` skill; the `engineering` plugin is not enabled): record the cause in the handover, then re-scope or split the phase.
-5. **Next:** start every phase whose dependencies are now merged. The cluster factory runs at most 6 dash threads at once (TJX, 2026-11-28, raised from 4), and the dash chain of `CATALOG.md` ("The auto-chain") decides which dash starts next. They share the local GPU and one rented pod, so their ComfyUI, Blender and render jobs take turns on each lane's lock (`SKILLS.md` section 5).
+5. **Next:** start every phase whose dependencies are now merged. In the cluster factory up to 12 dashes hold a slot and 3 dash chats run at once (TJX, 2026-11-29: "Pace, 3 at once"), and the dash chain of `CATALOG.md` ("The auto-chain") decides which dash starts next. They share the PC's card, the build lane and the Penpot writers, so their ComfyUI, Blender, render and build jobs take turns on each lane's lock (`SKILLS.md` section 5); the cloud lane closed on 2026-12-08 (TJX).
 6. **If the chain stops by itself,** TJX types `continue` in the conductor chat.
 
 ## Pre-approved (TJX, 2026-11-20)
@@ -61,4 +61,4 @@ Every phase runs in its own chat and git worktree, started from `program/phases/
 - **Fonts:** a motorsport type default; users can add their own fonts.
 
 ## Reasoning effort (Opus)
-The conductor sets each chat's effort when it starts it (see the roadmap's Effort column). The rule: **xhigh** where a wrong call is expensive or the work sets the pattern for everything after it (design language, GPU engine, render kit, pattern-setter clusters); **high** for substantial work that follows an established pattern; **medium** for mostly mechanical or low-risk work (showcase site, simple fix-up rounds). A chat that is clearly struggling at its level gets raised one step on its retry round.
+The conductor sets each chat's effort when it starts it (see the roadmap's Effort column). The rule: **xhigh** where a wrong call is expensive or the work sets the pattern for everything after it (design language, GPU engine, render kit, pattern-setter clusters); **high** for substantial work that follows an established pattern; **medium** for mostly mechanical or low-risk work (showcase site, simple fix-up rounds). A chat that is clearly struggling at its level gets raised one step on its retry round. Since 2026-12-01 `pm-models` watches every chat for that and raises it.
