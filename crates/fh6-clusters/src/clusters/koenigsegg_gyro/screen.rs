@@ -166,26 +166,28 @@ impl KoenigseggGyro {
         let c = Colors::new(&self.palette, self.face, g);
         let glass = Shape::round_rect(g.glass, g.corner_r);
         p.scoped(|p| {
-            // In the car's own opening the glass stands still, and cuts off what turns on it.
+            // In the car's own opening the glass stands still, and nothing reaches past its edge.
             if g.size == Size::Compact {
                 p.fill(&glass, c.ground);
                 p.clip(g.glass, g.corner_r);
             }
-            p.rotate_about(self.motion.frame.angle(), Vec2::ZERO);
-            if g.size == Size::Full {
-                p.fill(&glass, c.ground);
-            }
-            self.draw_surround(p, g, &c);
+            p.scoped(|p| {
+                p.rotate_about(self.motion.frame.angle(), Vec2::ZERO);
+                if g.size == Size::Full {
+                    p.fill(&glass, c.ground);
+                }
+                self.draw_surround(p, g, &c);
+            });
+            let figure = self.figure_fit(p);
+            self.draw_revs(p, g, &c);
+            self.draw_fans(p, g, &c);
+            self.draw_gear(p, g, &c, figure);
+            self.draw_panel(p, g, &c);
+            self.draw_speed(p, g, &c, figure);
+            self.draw_chevrons(p, g, &c);
+            self.draw_band(p, g, &c, figure);
+            self.draw_arrows(p, g, &c);
         });
-        let figure = self.figure_fit(p);
-        self.draw_revs(p, g, &c);
-        self.draw_fans(p, g, &c);
-        self.draw_gear(p, g, &c, figure);
-        self.draw_panel(p, g, &c);
-        self.draw_speed(p, g, &c, figure);
-        self.draw_chevrons(p, g, &c);
-        self.draw_band(p, g, &c, figure);
-        self.draw_arrows(p, g, &c);
     }
 
     /// How much smaller the driver's own display face is set, so that a wider one than Russo One keeps

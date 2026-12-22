@@ -119,9 +119,21 @@ mod g {
 
 /// Tows are 8 px wide on screen, as the weave steps in ref_02 measure.
 const TOW_PX: f32 = 8.0;
-/// Tows along one texture tile (a whole number of the 2x2 twill's 4-tow repeat, so the half-tile
-/// roll of the seam pass keeps the weave's phase).
-const TWILL_TOWS: usize = 16;
+/// Tows along one texture tile: a whole number of the 2x2 twill's 4-tow repeat, and so is half of
+/// it, because the seam pass files the tile rolled by half. Wide enough (192 px on screen) that a
+/// light or dark tow does not come back at a glance.
+const TWILL_TOWS: usize = 24;
+/// How much darker than full one stretch of a tow between two crossings may be: every one has its
+/// own tone, as in a real panel, so the tile is not one stamp repeated every 4 tows.
+const TWILL_TONE: f32 = 0.35;
+/// The same for a whole tow.
+const TWILL_TOW_TONE: f32 = 0.12;
+/// The same for one filament.
+const TWILL_FILAMENT: f32 = 0.35;
+/// How far a stretch's brightest line may stand off its middle, as a share of the tow's width.
+const TWILL_LEAN: f32 = 0.08;
+/// How far a stretch may lie off its tow's direction (degrees).
+const TWILL_TWIST: f32 = 4.0;
 /// One texture tile in local px.
 const TWILL_TILE: f32 = TOW_PX * TWILL_TOWS as f32;
 /// The ComfyUI master's side (4K).
@@ -1281,51 +1293,83 @@ fn keep(
     ))
 }
 
+/// A repeatable value in 0..1 for `i`.
+fn chance(i: usize) -> f32 {
+    let mut h = (i as u32).wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f32 / 65535.0
+}
+
+/// One point of the computed weave: the tow that lies on top there.
+struct Tow {
+    /// It runs across (x), not down.
+    across: bool,
+    /// Where the point stands on its width, 0 to 1.
+    cross: f32,
+    /// Its filament, tow and stretch between two crossings, each counted over the tile.
+    filament: usize,
+    tow: usize,
+    stretch: usize,
+}
+
+impl Tow {
+    /// The tow on top at (x, y) of an `n` px tile, on the phase of the library's `mat_carbon`.
+    fn at(x: usize, y: usize, n: usize) -> Self {
+        let t = n as f32 / TWILL_TOWS as f32;
+        // A filament every 2 px of the 1024 px source.
+        let fine = (n / 512).max(1);
+        let (fx, fy) = (x as f32 / t, y as f32 / t);
+        let (u, v) = (fx as usize, fy as usize);
+        let step = (u + v) % TWILL_TOWS;
+        let across = step % 4 < 2;
+        let (cross, along, tow) = if across {
+            (fy.fract(), y, v)
+        } else {
+            (fx.fract(), x, u + TWILL_TOWS)
+        };
+        Self {
+            across,
+            cross,
+            filament: along / fine,
+            tow,
+            stretch: tow * TWILL_TOWS + step / 4,
+        }
+    }
+}
+
 /// The computed 2x2 twill on an `n` px tile ([`TWILL_TOWS`] tows a side): the tows' relief as
 /// grey (the restyle's source) and, in the same layout, their direction (R = cos·0.5+0.5,
 /// G = sin·0.5+0.5, y down; the resin gaps 0.5, 0.5), which `mat::forged` reads.
 fn twill(n: usize) -> (img::Img, img::Img) {
-    let t = n as f32 / TWILL_TOWS as f32;
-    // A filament every 2 px of the 1024 px source.
-    let fil = (n as f32 / 512.0).max(1.0);
-    let hash = |i: u32| -> f32 {
-        let mut h = i.wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
-        h ^= h >> 15;
-        h = h.wrapping_mul(0x2C1B_3C6D);
-        h ^= h >> 12;
-        (h & 0xFFFF) as f32 / 65535.0
-    };
-    let smooth = |e0: f32, e1: f32, v: f32| {
-        let k = ((v - e0) / (e1 - e0)).clamp(0.0, 1.0);
-        k * k * (3.0 - 2.0 * k)
-    };
-    let cell = |x: usize, y: usize| {
-        let (fx, fy) = (x as f32 / t, y as f32 / t);
-        let (u, v) = (fx.floor() as i64, fy.floor() as i64);
-        // Matches the procedural twill (`mat_carbon`): 1 = a tow running across, x.
-        let across = (u + v).rem_euclid(4) < 2;
-        let cross = if across { fy.fract() } else { fx.fract() };
-        let line = if across { y } else { x } as f32 / fil;
-        (across, cross, line)
-    };
     let grey = img::Img::from_fn(n, n, 3, |x, y| {
-        let (across, cross, line) = cell(x, y);
-        let bulge = (std::f32::consts::PI * cross).sin().powf(0.8);
-        let gap = smooth(0.0, 0.1, cross) * smooth(1.0, 0.9, cross);
-        let streak = 0.8 + 0.2 * hash(line as u32);
-        let dim = if across { 1.0 } else { 0.62 };
-        let k = gap * (0.3 + 0.7 * bulge) * streak * dim;
+        let c = Tow::at(x, y, n);
+        let crest = 0.5 + TWILL_LEAN * (2.0 * chance(c.stretch * 7 + 1) - 1.0);
+        let leaning = if c.cross < crest {
+            0.5 * c.cross / crest
+        } else {
+            0.5 + 0.5 * (c.cross - crest) / (1.0 - crest)
+        };
+        let bulge = (std::f32::consts::PI * leaning).sin().max(0.0).powf(0.8);
+        let gap = img::smoothstep(0.0, 0.1, c.cross) * (1.0 - img::smoothstep(0.9, 1.0, c.cross));
+        // Half of a filament's tone is its own all along the tow, half changes at each crossing.
+        let filament = 0.5 * (chance(c.filament) + chance(c.filament * 131 + c.stretch * 17 + 5));
+        let tone = (1.0 - TWILL_FILAMENT * filament)
+            * (1.0 - TWILL_TONE * chance(c.stretch * 3 + 2))
+            * (1.0 - TWILL_TOW_TONE * chance(c.tow * 11 + 3));
+        let dim = if c.across { 1.0 } else { 0.75 };
+        let k = gap * (0.3 + 0.7 * bulge) * tone * dim;
         let v = TWILL_LEVELS[0] + (TWILL_LEVELS[1] - TWILL_LEVELS[0]) * k;
         [v, v, v, 1.0]
     });
     let dir = img::Img::from_fn(n, n, 3, |x, y| {
-        let (across, cross, _) = cell(x, y);
-        let len = smooth(0.0, 0.12, cross) * smooth(1.0, 0.88, cross);
-        if across {
-            [0.5 + 0.5 * len, 0.5, 0.5, 1.0]
-        } else {
-            [0.5, 0.5 + 0.5 * len, 0.5, 1.0]
-        }
+        let c = Tow::at(x, y, n);
+        let len = img::smoothstep(0.0, 0.12, c.cross) * (1.0 - img::smoothstep(0.88, 1.0, c.cross));
+        let straight: f32 = if c.across { 0.0 } else { 90.0 };
+        let twist = TWILL_TWIST * (2.0 * chance(c.stretch * 5 + 4) - 1.0);
+        let (sin, cos) = (straight + twist).to_radians().sin_cos();
+        [0.5 + 0.5 * len * cos, 0.5 + 0.5 * len * sin, 0.5, 1.0]
     });
     (grey, dir)
 }
@@ -1411,7 +1455,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         let cloth = if sprite.file == "frame" {
             let (w, master) = weave(ctx, &scratch.join("textures"))?;
             rows.push(format!(
-                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side with ControlNet canny 0.55, half-offset seam repaint, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile |",
+                "| (no runtime file: rendered into `frame_*.png`) | seamless 2x2 twill, colour | {TWILL_SIZE}x{TWILL_SIZE} | master | comfyui:hero::texture::restyle_texture (SDXL base 1.0 + refiner, img2img denoise {TWILL_DENOISE} over a computed 2x2 twill of {TWILL_TOWS} tows a side, each stretch of a tow with its own tone, with ControlNet canny 0.55, seam repainted over the rolled tile, 4x-UltraSharp) seed={seed} prompt=\"{prompt}\"; master `D:\\FH6\\dashes\\koenigsegg_gyro\\masters\\comfyui\\{file}` | CreativeML Open RAIL++-M output (SDXL); MIT (asset-forge) | the gloss carbon in the open recess under the screen (ref_02, ref_03): levels stretched (1st to 99th percentile), tiled at {TWILL_TILE} px ({TOW_PX} px tows), with a computed tow-direction map on the same tile |",
                 seed = TWILL.seed,
                 prompt = TWILL.prompt.split_whitespace().collect::<Vec<_>>().join(" "),
                 file = master.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(),
@@ -1690,32 +1734,54 @@ mod tests {
 
     #[test]
     fn the_twill_repeats_on_its_tile_and_its_half_roll() {
-        let n = 256;
+        let n = 384;
         let (grey, dir) = twill(n);
-        // 2x2 twill: the weave repeats every 4 tows, so the seam pass's half-tile roll of the
-        // restyled tile keeps the weave on the direction map's phase (only the grey's random
-        // filament streaks differ, and the seam pass repaints those).
+        // Which way the tow on top runs, or `None` in a resin gap.
+        let way = |x: usize, y: usize| {
+            let (c, s) = (dir.get(x, y, 0) - 0.5, dir.get(x, y, 1) - 0.5);
+            (c.hypot(s) > 0.25).then(|| c.abs() > s.abs())
+        };
+        // 2x2 twill: the weave repeats every 4 tows, so the tile the seam pass files, rolled by
+        // half, keeps the weave on the direction map's phase.
         for y in (0..n).step_by(7) {
             for x in (0..n).step_by(5) {
-                let (hx, hy) = ((x + n / 2) % n, (y + n / 2) % n);
-                assert!((dir.get(x, y, 0) - dir.get(hx, hy, 0)).abs() < 1e-6);
-                assert!((dir.get(x, y, 1) - dir.get(hx, hy, 1)).abs() < 1e-6);
+                assert_eq!(way(x, y), way((x + n / 2) % n, (y + n / 2) % n), "{x} {y}");
             }
         }
         // The across tows are brighter than the tows that run down (the diagonal reads).
-        let mean = |ch_across: bool| {
+        let mean = |across: bool| {
             let v: Vec<f32> = (0..n)
                 .flat_map(|y| (0..n).map(move |x| (x, y)))
-                .filter(|&(x, y)| (dir.get(x, y, 0) > 0.9) == ch_across && dir.get(x, y, 0).max(dir.get(x, y, 1)) > 0.9)
+                .filter(|&(x, y)| way(x, y) == Some(across))
                 .map(|(x, y)| grey.get(x, y, 0))
                 .collect();
             v.iter().sum::<f32>() / v.len().max(1) as f32
         };
-        assert!(mean(true) > mean(false) * 1.3, "{} {}", mean(true), mean(false));
+        assert!(mean(true) > mean(false) * 1.2, "{} {}", mean(true), mean(false));
         // Both tow directions are present, and every tow keeps a resin gap at its edges.
-        let across = (0..n).filter(|&x| dir.get(x, 3, 0) > 0.75).count();
-        let down = (0..n).filter(|&x| dir.get(x, 3, 1) > 0.75).count();
+        let across = (0..n).filter(|&x| way(x, 3) == Some(true)).count();
+        let down = (0..n).filter(|&x| way(x, 3) == Some(false)).count();
         assert!(across > n / 4 && down > n / 4, "{across} {down}");
-        assert!(dir.get(5, 0, 0) <= 0.51 && dir.get(5, 0, 1) <= 0.51);
+        assert!(way(5, 0).is_none() && dir.get(5, 0, 0) <= 0.51 && dir.get(5, 0, 1) <= 0.51);
+    }
+
+    #[test]
+    fn no_stretch_of_the_twill_is_a_stamp_of_the_next() {
+        let n = 384;
+        let (grey, _) = twill(n);
+        let lit = |x: usize, y: usize| img::srgb_encode(grey.get(x % n, y % n, 0));
+        // How far the weave is from itself `by` px on, right and down.
+        let apart = |by: usize| {
+            let at = (0..n).step_by(3).flat_map(|y| (0..n).step_by(3).map(move |x| (x, y)));
+            at.map(|(x, y)| [lit(x + by, y), lit(x, y + by)].map(|v| (v - lit(x, y)).abs()))
+                .fold([0.0_f32; 2], |s, d| [s[0] + d[0], s[1] + d[1]])
+        };
+        // A 4-tow shift lays every tow on another of its kind, a 2-tow shift on one that runs
+        // the other way. A stamp repeated would give 0 for the first.
+        let four = apart(n * 4 / TWILL_TOWS);
+        let two = apart(n * 2 / TWILL_TOWS);
+        for (a, b) in four.into_iter().zip(two) {
+            assert!(a > 0.2 * b, "{four:?} {two:?}");
+        }
     }
 }

@@ -2,11 +2,17 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact. The motion code is in; the Blender plates of the frame, the airbag ring and the G-meter are being remade, and the drawing follows them. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact. Everything on the glass is in code, in both layouts. The metal (frame, airbag ring, G-meter) is being rendered again; until it has passed, `hardware.rs` draws board v3's. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
-- `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: `mod.rs` (the `Cluster` impl and `make`), `spec.md` (the brief), this README, `HANDOVER.md`, and any private submodules.
-- `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (registered, empty until the dash needs bespoke assets).
+- `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
+  - `mod.rs`: the `Cluster` impl, `make`, `draw_compact`, and the zone table of the full layout
+  - `geom.rs`: where everything stands, one table per layout, taken from the boards' generators
+  - `motion.rs`: everything that moves or lights, one value per part (motion plan in [SKILLS.md](SKILLS.md))
+  - `screen.rs`: what stands on the glass, for both layouts, and the colours at the board's levels
+  - `hardware.rs`: the metal
+  - `tests.rs`: both layouts recorded on wgpu's no-op device
+- `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (four sprites: `frame`, `ring`, `meter`, `pendulum`).
 - `tests/golden/images/KoenigseggGyro_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
 
 Everything else (catalog, registry, theme enum, `common/`, the golden harness, the tools) is shared: ask the coordinator in your handover.
@@ -27,6 +33,12 @@ The code follows **board v5 final (2026-12-22)**, on Penpot page `07 · Koenigse
 - Compact layout: v5c, R0 PASS (08:26 UTC, `boards\v5c_review_orch-reviewers\FINDINGS.md`).
 - Both with that review's three changes: on the limiter and for 0.5 s after it no lit ring cell is above 0.50, the band's rim stands still at 0.6 of the lime, and the compact ground is true black. No new R0 was asked for.
 - Sources: `gen_full.mjs` and `gen_compact.mjs` in `D:\FH6\dashes\koenigsegg_gyro\boards\v5_final\`; their geometry tables (`geom.json`, `geom_compact.json`) are the code's.
+
+**Where the code departs from the board**, each time in a detail the boards do not show:
+- The white is the kit's ink (`#F4F7FB`); the boards were drawn with `#F2EEF8`.
+- The gear is white in every gear, as on the car. The kit's red R and grey N would be hard to read on violet.
+- In km/h the compact layout sets `KM/H` 0.86 wide, so that it stands on the tile's foot as `MPH` does. In hp the full layout reads `(hp)`, spaced on the ring as closely as `(kW)`.
+- Above 9,999 rpm the full layout sets five figures closer together; no full board shows a fifth.
 
 | Board v5 final | ID |
 |---|---|

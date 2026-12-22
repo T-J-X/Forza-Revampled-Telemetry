@@ -126,6 +126,8 @@ fn states() -> impl Iterator<Item = &'static ReviewState> {
 /// The cars: a slow van, an ordinary one, the review car, a five-figure tachometer and an F1 car.
 #[test]
 fn both_layouts_draw_every_state_of_every_car_inside_their_box() {
+    // A fill's soft edge stands 1.5 px outside its shape.
+    const EDGE: f32 = 1.5;
     let mut bench = Bench::new();
     let boxes = [
         Rect::from_xywh(1200.0, 1515.0, 1440.0, 560.0),
@@ -137,11 +139,11 @@ fn both_layouts_draw_every_state_of_every_car_inside_their_box() {
             for ((drawn, _), to) in bench.both(&dash).into_iter().zip(boxes) {
                 let name = state.name;
                 assert!(
-                    drawn.min.x >= to.min.x - 1.0 && drawn.min.y >= to.min.y - 1.0,
+                    drawn.min.x >= to.min.x - EDGE && drawn.min.y >= to.min.y - EDGE,
                     "{name} at {limiter}: {drawn:?} leaves {to:?}"
                 );
                 assert!(
-                    drawn.max.x <= to.max.x + 1.0 && drawn.max.y <= to.max.y + 1.0,
+                    drawn.max.x <= to.max.x + EDGE && drawn.max.y <= to.max.y + EDGE,
                     "{name} at {limiter}: {drawn:?} leaves {to:?}"
                 );
             }
