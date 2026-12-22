@@ -12,8 +12,8 @@
 /// Options of [`HERO`] that came after dashes had rendered their plates, by JSON key. An
 /// option's code is an `if` that names its key in quotes, or a function called `<key>_...`: that
 /// code stays out of the fingerprint of every scene that does not use the option
-/// ([`script_for`]). (`eye` comes with BugattiTourbillon.)
-const OPTIONS: &[&str] = &["across", "eye"];
+/// ([`script_for`]).
+const OPTIONS: &[&str] = &["across", "eye", "fan", "polar", "rays"];
 
 /// The part of [`HERO`] that the scene `params` can run: the text without the options it does
 /// not use. A render's fingerprint covers this, so a new option renders no finished plate again,
@@ -146,7 +146,6 @@ def mat_metal(d):
     # they survive the render scale and the denoiser, plus wider streak bands (8x) that carry
     # the visible brushing; both stretched far along the grain.
     fine = max(grain, 2.0)
-    out = None
     if fin == 'linear':
         a, b = y, x
         tang = vec3(nt, 1.0, 0.0, 0.0)
@@ -179,12 +178,11 @@ def mat_metal(d):
         lk(nt, h, mx.inputs[0])
         mx.inputs[6].default_value = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
         mx.inputs[7].default_value = (min(base[0] * 1.12, 1.0), min(base[1] * 1.12, 1.0), min(base[2] * 1.12, 1.0), 1.0)
-        out = mx.outputs[2]
-        lk(nt, out, bs.inputs['Base Color'])
-        fan = d.get('fan')
-        if fan:
+        lk(nt, mx.outputs[2], bs.inputs['Base Color'])
+        if d.get('fan'):
             # The metal's share by place, in equal steps clockwise from 12 o'clock: a turned ring that
             # carries figures needs dark metal under them and may shine between them.
+            fan, out = d['fan'], bs.inputs['Base Color'].links[0].from_socket
             im = bpy.data.images.new(d['name'] + '_fan', len(fan), 1, float_buffer=True)
             im.colorspace_settings.name = 'Non-Color'
             im.pixels.foreach_set([v for f in fan for v in (f, f, f, 1.0)])
@@ -197,15 +195,14 @@ def mat_metal(d):
             mu.inputs[0].default_value = 1.0
             lk(nt, out, mu.inputs[6])
             lk(nt, tx.outputs[0], mu.inputs[7])
-            out = mu.outputs[2]
-            lk(nt, out, bs.inputs['Base Color'])
+            lk(nt, mu.outputs[2], bs.inputs['Base Color'])
     else:
         h = noise(nt, vec3(nt, x, y, z), 1.0 / grain, 6.0)
-    polar = d.get('polar')
-    if polar:
+    if d.get('polar'):
         # The metal's share by place round a point, on any finish: each row runs clockwise from 12 o'clock in equal
         # steps, and the rows lie in equal steps from one radius to another. `polar_at` holds that point (px, y down)
         # and the two radii; inside the first and beyond the last their own rows go on.
+        polar, base = d['polar'], bs.inputs['Base Color']
         cx, cy, r0, r1 = d['polar_at']
         rows, cols = len(polar), len(polar[0])
         im = bpy.data.images.new(d['name'] + '_polar', cols, rows, float_buffer=True)
@@ -222,16 +219,16 @@ def mat_metal(d):
         lk(nt, vec3(nt, turn, M(nt, 'MULTIPLY_ADD', way, (rows - 1.0) / rows, 0.5 / rows), 0.0), tx.inputs[0])
         mu = node(nt, 'ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
         mu.inputs[0].default_value = 1.0
-        if out is None:
-            mu.inputs[6].default_value = (*d.get('color', (0.9, 0.9, 0.9))[:3], 1.0)
+        if base.is_linked:
+            lk(nt, base.links[0].from_socket, mu.inputs[6])
         else:
-            lk(nt, out, mu.inputs[6])
+            mu.inputs[6].default_value = (*d.get('color', (0.9, 0.9, 0.9))[:3], 1.0)
         lk(nt, tx.outputs[0], mu.inputs[7])
-        out = mu.outputs[2]
-        lk(nt, out, bs.inputs['Base Color'])
+        lk(nt, mu.outputs[2], base)
     if d.get('rays'):
         # A straight-brushed picture bent round the part's own origin, so its upright lines run from there outwards,
         # with its join at 12 o'clock. Its grey, even round 0.5, makes the metal lighter and darker by the strength.
+        base = bs.inputs['Base Color']
         far, tall, by = d['rays_at']
         tx = node(nt, 'ShaderNodeTexImage', interpolation='Cubic', extension='REPEAT')
         tx.image = bpy.data.images.load(d['rays'], check_existing=True)
@@ -240,12 +237,12 @@ def mat_metal(d):
         lk(nt, vec3(nt, turn, M(nt, 'MULTIPLY_ADD', r, tall / far, 0.5 - 0.5 * tall), 0.0), tx.inputs[0])
         share = M(nt, 'MULTIPLY_ADD', M(nt, 'SUBTRACT', tx.outputs[0], 0.5), by, 1.0)
         sc = node(nt, 'ShaderNodeVectorMath', operation='SCALE')
-        if out is None:
-            sc.inputs[0].default_value = d.get('color', (0.9, 0.9, 0.9))[:3]
+        if base.is_linked:
+            lk(nt, base.links[0].from_socket, sc.inputs[0])
         else:
-            lk(nt, out, sc.inputs[0])
+            sc.inputs[0].default_value = d.get('color', (0.9, 0.9, 0.9))[:3]
         lk(nt, share, sc.inputs['Scale'])
-        lk(nt, sc.outputs[0], bs.inputs['Base Color'])
+        lk(nt, sc.outputs[0], base)
     if tang is not None and aniso > 0:
         setin(bs, 'Anisotropic', aniso)
         if d.get('across', False):
