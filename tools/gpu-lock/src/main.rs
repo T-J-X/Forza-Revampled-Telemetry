@@ -8,12 +8,15 @@
 //! merge gate) is in line ahead of every normal one, but never stops the holder (TJX,
 //! 2026-12-09, after a tool job took the card ahead of a merge render that had waited an hour:
 //! "never let this happen again"). Jobs that hardly use the card have a lane of their own beside
-//! it, `light`, and a measurement gets the card to itself with `--alone`. A holder whose process dies frees the lock at once, and every hold has
-//! a time limit, so a crashed or forgotten holder cannot block the others. The same queue also
+//! it, `light`, and a measurement gets the card to itself with `--alone`. A holder whose process dies
+//! frees the lock at once, and every hold has a time limit, so a crashed or forgotten holder cannot
+//! block the others. A `run` has a memory limit too, so a job that loops without end cannot take
+//! the PC's memory from everybody else. The same queue also
 //! hands out the Penpot copies and the threads' cargo builds: two at a time, and a third while
 //! enough RAM is free.
 
 mod clock;
+mod memory;
 mod queue;
 mod ram;
 
@@ -24,13 +27,14 @@ use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Duration;
 
-use queue::{Hold, Home, Kind, Lane, Pause, Place, Priority, Slot, Tick, View, Wait, Who};
+use memory::Memory;
+use queue::{Alone, Held, Home, Kind, Lane, Pause, Place, Priority, Slot, Tick, View, Wait, Who};
 
 const USAGE: &str = "\
 gpu-lock: the queue for the GPU, Penpot and build lock files (SKILLS.md section 5): first come,
 first served, with merge waiters ahead of normal ones
 
-  gpu-lock run --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--alone] [--priority normal|merge] [--minutes N] [--wait-minutes N] -- <command> [args...]
+  gpu-lock run --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--alone] [--priority normal|merge] [--minutes N] [--wait-minutes N] [--memory-gb N] -- <command> [args...]
       Waits its turn, holds the lane's lock file for exactly as long as the command runs, and
       exits with the command's exit code. Start it in the background: the wait can be long.
       A command without a folder is looked up in your PATH first. From PowerShell or cmd, write
@@ -38,6 +42,9 @@ first served, with merge waiters ahead of normal ones
       --minutes is the time limit (default 15, or 30 on the build lane; at most 240): at the limit the command and
       everything it started are stopped, and the lock is released. A run of a thread that holds
       the lane with `take` runs at once.
+      --memory-gb is the memory limit (default 24, or 40 on the local lane; at most 64): the
+      command and everything it started may have that much in use at once, RAM and pagefile
+      together, and Windows refuses them more. The log has the most that each job had in use.
 
   gpu-lock take --thread <name> --job <what> [--lane local|light|cloud|penpot|build] [--priority normal|merge] [--minutes N] [--wait-minutes N]
       Waits its turn, prints LOCKED, and holds the lock until `release` or the time limit
@@ -64,16 +71,18 @@ log records the class of every queue, take and release, with the thread and the 
 The local lane is the PC's card (gpu.lock), one job at a time: ComfyUI, Blender, and every
 measurement. The light lane (light-1.lock, light-2.lock) is for jobs that hardly use the card, two
 at a time beside the local one: preview-export, sequences, before and after frames.
---alone is for a run on the local lane that measures (the live bench, bench-render): once it holds
-the card it also takes both light slots, ahead of the light jobs in line, and only then starts its
-command. It gives up when a light job does not end within 20 minutes.
+--alone is for a run on the local lane that measures (the live bench, bench-render): it needs the
+card and both light slots. While it is the first in line for the card it takes both light slots,
+ahead of every light job in line, and then the card. Until it has both, the next job in line for
+the card goes first, so the card never stands idle for it. It gives the light slots back when a
+merge job goes ahead of it, and when one job keeps the card for 20 minutes after it had both.
 The cloud lane is the pool of up to five pods with
 two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
 local Penpot MCP copies (penpot-1.lock to penpot-10.lock: slot n is the MCP server penpot-n;
 docs/design/PENPOT.md); the build lane is the cargo builds (build-1.lock to build-3.lock), so
 that the threads' compiles do not run the PC out of memory:
   gpu-lock run --lane build --thread <name> --job <what> -- cargo test -p <crate>
-Two builds run at a time, and a third starts only with 8 GB of RAM free. A normal build starts
+Two builds run at a time, and a third starts only with 5 GB of RAM free. A normal build starts
 beside another one only with 3 GB free. At most two golden runs go at once (a job that names
 goldens or lavapipe); the next other build in line goes first. So a build slot can be free while
 builds wait; the waiting run says why.
@@ -100,16 +109,19 @@ const TAKE_MINUTES: f64 = 15.0;
 const BUILD_MINUTES: f64 = 30.0;
 const MAX_MINUTES: f64 = 240.0;
 
+/// The memory limit of a job in GB. A test on 2026-12-22 took 47 GB; a workspace gate needs about 6.
+const MEMORY_GB: f64 = 24.0;
+/// The same for the PC's card: ComfyUI alone had 22 GB in use at the most (2026-12-22), and a
+/// server that a job starts counts to that job.
+const CARD_MEMORY_GB: f64 = 40.0;
+const MAX_MEMORY_GB: f64 = 64.0;
+
 /// The time limit of a hold in seconds: `--minutes`, or the lane's default (`other` for every
 /// lane but the build lane).
 fn limit_secs(opts: &Opts, lane: Lane, other: f64) -> u64 {
     let default = if lane == Lane::Build { BUILD_MINUTES } else { other };
     secs(opts.minutes.unwrap_or(default))
 }
-
-/// How long a run that is `--alone` waits for each light slot: longer than a light job of the
-/// default length runs.
-const LIGHT_WAIT_SECS: u64 = 20 * 60;
 
 /// How long `release` and `cancel` wait for the runs they asked to go. A run far back in line looks
 /// every 6 s at the slowest ([`queue::pace`]), and `taskkill` needed up to 20 s to stop a job's
@@ -158,6 +170,7 @@ struct Opts {
     wait_minutes: Option<f64>,
     priority: Option<Priority>,
     alone: bool,
+    memory_gb: Option<f64>,
     command: Vec<String>,
 }
 
@@ -200,6 +213,16 @@ impl Opts {
         Ok(Who::new(&thread, job))
     }
 
+    /// The memory limit of a run's job, in bytes: `--memory-gb`, or the lane's default.
+    fn memory(&self) -> u64 {
+        let default = if self.lane() == Lane::Local {
+            CARD_MEMORY_GB
+        } else {
+            MEMORY_GB
+        };
+        memory::bytes(self.memory_gb.unwrap_or(default))
+    }
+
     /// The time `--wait-minutes` runs out, in seconds since the epoch.
     fn give_up_at(&self) -> Option<u64> {
         self.wait_minutes
@@ -233,6 +256,9 @@ fn dispatch(args: &[String]) -> Result<i32, Fail> {
         return Err(Fail::usage(
             "--priority is for `run` and `take` (it sets their place in line); `wait` follows the take's own",
         ));
+    }
+    if opts.memory_gb.is_some() && command != "run" {
+        return Err(Fail::usage("--memory-gb is for a `run`: only it starts a job"));
     }
     if opts.alone && (command != "run" || opts.lane() != Lane::Local) {
         return Err(Fail::usage(
@@ -278,8 +304,9 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
             "--alone" => opts.alone = true,
             "--thread" => opts.thread = Some(value()?),
             "--job" => opts.job = Some(value()?),
-            "--minutes" => opts.minutes = Some(minutes(&value()?, "--minutes")?),
-            "--wait-minutes" => opts.wait_minutes = Some(minutes(&value()?, "--wait-minutes")?),
+            "--minutes" => opts.minutes = Some(up_to(MAX_MINUTES, "minutes", &value()?, arg)?),
+            "--wait-minutes" => opts.wait_minutes = Some(up_to(MAX_MINUTES, "minutes", &value()?, arg)?),
+            "--memory-gb" => opts.memory_gb = Some(up_to(MAX_MEMORY_GB, "GB", &value()?, arg)?),
             "--priority" => {
                 let text = value()?;
                 opts.priority = Some(
@@ -293,15 +320,16 @@ fn parse(args: &[String], takes_command: bool) -> Result<Opts, Fail> {
     Ok(opts)
 }
 
-fn minutes(text: &str, flag: &str) -> Result<f64, Fail> {
-    let minutes: f64 = text
+/// The value of a `flag` that takes a number of `unit`, more than 0 and at most `most`.
+fn up_to(most: f64, unit: &str, text: &str, flag: &str) -> Result<f64, Fail> {
+    let number: f64 = text
         .trim()
         .parse()
-        .map_err(|_| Fail::usage(format!("{flag} takes a number of minutes, not `{text}`")))?;
-    if minutes.is_nan() || minutes <= 0.0 || minutes > MAX_MINUTES {
-        return Err(Fail::usage(format!("{flag} is more than 0 and at most {MAX_MINUTES}")));
+        .map_err(|_| Fail::usage(format!("{flag} takes a number of {unit}, not `{text}`")))?;
+    if number.is_nan() || number <= 0.0 || number > most {
+        return Err(Fail::usage(format!("{flag} is more than 0 and at most {most}")));
     }
-    Ok(minutes)
+    Ok(number)
 }
 
 /// Whole seconds, at least one.
@@ -317,7 +345,8 @@ struct Progress {
 }
 
 impl Progress {
-    fn show(&mut self, view: &View, id: &str, pause: Option<Pause>) {
+    /// `more` is what else there is to say, or nothing.
+    fn show(&mut self, view: &View, id: &str, pause: Option<Pause>, more: &str) {
         let Some(place) = view.place_of(id) else {
             return;
         };
@@ -332,7 +361,7 @@ impl Progress {
         // The kind of pause, without its number, so that not every reading is a new line.
         let paused = pause.map(|why| std::mem::discriminant(&why));
         let key = format!(
-            "{place} {paused:?} {}",
+            "{place} {paused:?} {more} {}",
             holders
                 .iter()
                 .map(|(name, lock)| format!("{name}={}", lock.who.thread))
@@ -363,6 +392,7 @@ impl Progress {
         if let Some(why) = pause {
             line.push_str(&format!("; a slot is free, but {why}"));
         }
+        line.push_str(more);
         let separator = if held.is_empty() { "" } else { "; " };
         let class = if view.tickets.iter().any(|t| t.id == id && t.priority == Priority::Merge) {
             " with merge priority"
@@ -394,8 +424,9 @@ fn join(home: &Home, opts: &Opts, who: Who, kind: Kind, limit: u64) -> Result<Pl
         "queued",
         &place.who,
         &format!(
-            "{}, limit {}; priority {}{again}",
+            "{}{}, limit {}; priority {}{again}",
             kind.name(),
+            if opts.alone { " --alone" } else { "" },
             clock::span(limit),
             priority.name()
         ),
@@ -405,89 +436,78 @@ fn join(home: &Home, opts: &Opts, who: Who, kind: Kind, limit: u64) -> Result<Pl
 
 /// Waits in line for `place`, showing progress. A wait that ends without the lock is an error
 /// with its own exit code.
-fn wait_in_line(home: &Home, place: &mut Place, limit: u64, give_up_at: Option<u64>) -> Result<Hold, Fail> {
+fn wait_in_line(home: &Home, mut place: Place, limit: u64, give_up_at: Option<u64>) -> Result<Held, Fail> {
     let id = place.id().to_owned();
-    let lane = place.lane;
     let mut progress = Progress::default();
-    let waited = queue::wait_turn(home, place, limit, give_up_at, &mut |view, pause| {
-        progress.show(view, &id, pause);
+    let waited = queue::wait_turn(home, &mut place, limit, give_up_at, &mut |view, pause| {
+        progress.show(view, &id, pause, "");
     })
     .map_err(|error| Fail::io("taking the lock", &error))?;
     match waited {
-        Wait::Took(hold) => Ok(hold),
-        Wait::Asked => {
-            home.log(lane, "-", "left", &place.who, "cancelled or released before its turn");
-            Err(Fail {
-                code: EXIT_CANCELLED,
-                message: "cancelled before its turn; nothing ran".to_owned(),
-            })
-        }
+        Wait::Took(hold) => Ok(Held { place, hold }),
+        Wait::Asked => Err(asked_to_leave(home, place.lane, &place.who)),
         Wait::GaveUp => {
             place.keep();
-            home.log(lane, "-", "left", &place.who, "gave up waiting (--wait-minutes)");
-            Err(Fail {
-                code: EXIT_GAVE_UP,
-                message: format!(
-                    "gave up waiting (--wait-minutes); nothing ran. Start it again within {} and it has its old place in line",
-                    clock::span(queue::KEPT_SECS)
-                ),
-            })
+            Err(gave_up(home, place.lane, &place.who))
         }
     }
 }
 
-/// The command line and time limit of a job that has the whole card: `job` inside a `run` on the
-/// light lane for each of its slots. Each run around another has [`LIGHT_WAIT_SECS`] more, so that
-/// waiting for the light jobs is not taken from the job's own `limit`. The `local` slot is always
-/// taken first and no light job ever waits for it, so nobody waits in a circle.
-fn alone(gpu_lock: &str, who: &Who, limit: u64, job: &[String]) -> (Vec<String>, u64) {
-    let minutes = |secs: u64| {
-        (Duration::from_secs(secs).as_secs_f64() / 60.0)
-            .min(MAX_MINUTES)
-            .to_string()
-    };
-    Lane::Light
-        .slots()
-        .iter()
-        .fold((job.to_vec(), limit), |(inside, limit), _| {
-            let (most, wait) = (minutes(limit), minutes(LIGHT_WAIT_SECS));
-            let run = [
-                gpu_lock,
-                "run",
-                "--lane",
-                Lane::Light.name(),
-                "--priority",
-                Priority::Merge.name(),
-                "--thread",
-                &who.thread,
-                "--job",
-                &who.job,
-                "--minutes",
-                &most,
-                "--wait-minutes",
-                &wait,
-                "--",
-            ];
-            let command = run.into_iter().map(str::to_owned).chain(inside).collect();
-            (command, limit.saturating_add(LIGHT_WAIT_SECS))
-        })
+/// Waits until a run that is `--alone` has the whole card: both light slots, then the card's own slot, which comes
+/// first in the answer. `card` is its place in the card's line, or `None` when its thread has the card already.
+fn wait_for_the_whole_card(
+    home: &Home,
+    who: &Who,
+    card: Option<Place>,
+    limit: u64,
+    give_up_at: Option<u64>,
+) -> Result<Vec<Held>, Fail> {
+    let mut progress = Progress::default();
+    let both = Lane::Light.slots().len();
+    let waited = queue::wait_alone(home, who, card, limit, give_up_at, &mut |view, id, has| {
+        progress.show(view, id, None, &format!("; it has {has} of the {both} light slots"));
+    })
+    .map_err(|error| Fail::io("taking the card and both light slots", &error))?;
+    match waited {
+        Alone::Ready(held) => Ok(held),
+        Alone::Asked => Err(asked_to_leave(home, Lane::Local, who)),
+        Alone::GaveUp => Err(gave_up(home, Lane::Local, who)),
+    }
+}
+
+fn asked_to_leave(home: &Home, lane: Lane, who: &Who) -> Fail {
+    home.log(lane, "-", "left", who, "cancelled or released before its turn");
+    Fail {
+        code: EXIT_CANCELLED,
+        message: "cancelled before its turn; nothing ran".to_owned(),
+    }
+}
+
+fn gave_up(home: &Home, lane: Lane, who: &Who) -> Fail {
+    home.log(lane, "-", "left", who, "gave up waiting (--wait-minutes)");
+    Fail {
+        code: EXIT_GAVE_UP,
+        message: format!(
+            "gave up waiting (--wait-minutes); nothing ran. Start it again within {} and it has its old place in line",
+            clock::span(queue::KEPT_SECS)
+        ),
+    }
 }
 
 fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     refuse_wsls_bash(&opts.command, std::env::var_os("PATH").as_deref())?;
     let who = opts.who()?;
     let lane = opts.lane();
-    let (mut command, mut limit) = (opts.command.clone(), limit_secs(opts, lane, RUN_MINUTES));
-    if opts.alone && !command.is_empty() {
-        let me = std::env::current_exe().map_err(|error| Fail::io("finding gpu-lock's own exe", &error))?;
-        (command, limit) = alone(&me.display().to_string(), &who, limit, &command);
-    }
-    let Some((program, args)) = command.split_first() else {
+    let limit = limit_secs(opts, lane, RUN_MINUTES);
+    let give_up_at = opts.give_up_at();
+    let Some((program, args)) = opts.command.split_first() else {
         return Err(Fail::usage("run needs the command after `--`"));
     };
-    if let Some(slot) = queue::scan(home, lane, None).held_by_hand_or_take(&who.thread) {
+    let view = queue::scan(home, lane, None);
+    // The thread's own `take`, or its hand-made lock file: the run goes under it, and ends with it.
+    let own = view.held_by_hand_or_take(&who.thread).map(|slot| {
         println!("gpu-lock: \"{}\" already holds {slot}; running at once", who.thread);
-        let until = queue::scan(home, lane, None)
+        let until = view
             .slots
             .iter()
             .find(|(name, _)| *name == slot)
@@ -495,72 +515,134 @@ fn run(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                 Slot::Held(lock) => lock.until,
                 Slot::Stale(..) | Slot::Free => None,
             });
-        let mut child = spawn(program, args, slot)?;
-        return under_own_hold(&mut child, until);
+        (slot, until)
+    });
+    let held = if opts.alone {
+        let card = match own {
+            Some(_) => None,
+            None => Some(join(home, opts, who.clone(), Kind::Run, limit)?),
+        };
+        wait_for_the_whole_card(home, &who, card, limit, give_up_at)?
+    } else if own.is_some() {
+        Vec::new()
+    } else {
+        let place = join(home, opts, who, Kind::Run, limit)?;
+        vec![wait_in_line(home, place, limit, give_up_at)?]
+    };
+    if let Some(first) = held.first() {
+        let slots: Vec<&str> = held.iter().map(|held| held.hold.slot).collect();
+        println!(
+            "LOCKED {} for \"{}\": {} (limit {}, until {}; released when the command ends)",
+            slots.join(", "),
+            first.place.who.thread,
+            first.place.who.job,
+            clock::span(limit),
+            clock::hhmm(first.hold.until())
+        );
     }
-    let mut place = join(home, opts, who, Kind::Run, limit)?;
-    let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
-    println!(
-        "LOCKED {} for \"{}\": {} (limit {}, until {}; released when the command ends)",
-        hold.slot,
-        place.who.thread,
-        place.who.job,
-        clock::span(limit),
-        clock::hhmm(hold.until())
-    );
-    let mut child = match spawn(program, args, hold.slot) {
+    let slot = own
+        .map(|(slot, _)| slot)
+        .or(held.first().map(|held| held.hold.slot))
+        .unwrap_or_default();
+    let until = own.and_then(|(_, until)| until);
+    // From here on everything this run starts is in its group, so nothing that waits is.
+    let memory = Memory::limit(opts.memory());
+    let child = match spawn(program, args, slot) {
         Ok(child) => child,
         Err(fail) => {
-            hold.release(home, &place, "the command did not start");
+            release_all(home, &held, "the command did not start");
             return Err(fail);
         }
     };
-    hold.set_job(home, &place, child.id());
-    supervise(home, &mut place, &hold, &mut child, limit)
+    for held in &held {
+        held.hold.set_job(home, &held.place, child.id());
+    }
+    supervise(home, held, child, limit, until, &memory)
 }
 
-/// Runs the job to its end, its time limit, or a `cancel`, and releases the lock.
-fn supervise(home: &Home, place: &mut Place, hold: &Hold, child: &mut Child, limit: u64) -> Result<i32, Fail> {
+/// Lets go of the slots of a run, the light ones of an `--alone` run first: the next of its kind needs those before
+/// the card.
+fn release_all(home: &Home, held: &[Held], why: &str) {
+    for Held { place, hold } in held.iter().rev() {
+        hold.release(home, place, why);
+    }
+}
+
+/// Runs the job to its end, its time limit, or a `cancel`, and releases what it holds. A run under its own thread's
+/// `take` (or hand-made lock file) also ends at that hold's time limit, `until`.
+fn supervise(
+    home: &Home,
+    mut held: Vec<Held>,
+    mut child: Child,
+    limit: u64,
+    until: Option<u64>,
+    memory: &Memory,
+) -> Result<i32, Fail> {
+    let slots: Vec<&str> = held.iter().map(|held| held.hold.slot).collect();
+    let slots = slots.join(", ");
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                hold.release(home, place, &format!("the job ended ({})", describe(status)));
-                return Ok(code_of(status));
+                let code = code_of(status);
+                release_all(
+                    home,
+                    &held,
+                    &format!("the job ended ({}){}", describe(status), memory.note()),
+                );
+                if let Some(hint) = memory.hint().filter(|_| code != 0) {
+                    eprintln!("gpu-lock: {hint}");
+                }
+                return Ok(code);
             }
             Ok(None) => {}
             Err(error) => {
-                stop_tree(child);
-                hold.release(home, place, "lost track of the job");
+                stop_tree(&mut child);
+                release_all(home, &held, "lost track of the job");
                 return Err(Fail::io("watching the job", &error));
             }
         }
-        match hold.tick(home, place) {
-            Tick::Keep => std::thread::sleep(queue::POLL),
+        let tick = held
+            .iter_mut()
+            .map(|held| held.hold.tick(home, &mut held.place))
+            .find(|tick| *tick != Tick::Keep)
+            .unwrap_or(Tick::Keep);
+        match tick {
+            Tick::Keep => {}
             Tick::Asked => {
-                stop_tree(child);
-                hold.release(home, place, "cancelled; the job was stopped");
-                eprintln!("gpu-lock: cancelled; the job was stopped and {} released", hold.slot);
+                stop_tree(&mut child);
+                release_all(home, &held, "cancelled; the job was stopped");
+                eprintln!("gpu-lock: cancelled; the job was stopped and {slots} released");
                 return Ok(EXIT_CANCELLED);
             }
             Tick::Limit => {
-                stop_tree(child);
-                hold.release(home, place, "time limit; the job was stopped");
+                stop_tree(&mut child);
+                release_all(home, &held, "time limit; the job was stopped");
                 eprintln!(
-                    "gpu-lock: the {} time limit was reached; the job was stopped and {} released (raise it with --minutes)",
-                    clock::span(limit),
-                    hold.slot
+                    "gpu-lock: the {} time limit was reached; the job was stopped and {slots} released (raise it with --minutes)",
+                    clock::span(limit)
                 );
                 return Ok(EXIT_LIMIT);
             }
             Tick::Lost => {
-                stop_tree(child);
+                stop_tree(&mut child);
+                release_all(
+                    home,
+                    &held,
+                    "another lock file is in one of its slots; the job was stopped",
+                );
                 eprintln!(
-                    "gpu-lock: another run's lock file is in {}; the job was stopped so only one job uses it",
-                    hold.slot
+                    "gpu-lock: another run's lock file is in one of {slots}; the job was stopped so only one job uses it"
                 );
                 return Ok(EXIT_LOST);
             }
         }
+        if until.is_some_and(|until| clock::now_secs() >= until) {
+            stop_tree(&mut child);
+            release_all(home, &held, "its take reached its time limit; the job was stopped");
+            eprintln!("gpu-lock: the take this run went under reached its time limit; the job was stopped");
+            return Ok(EXIT_LIMIT);
+        }
+        std::thread::sleep(queue::POLL);
     }
 }
 
@@ -574,8 +656,8 @@ fn take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
         println!("LOCKED {slot} (\"{}\" already holds it)", who.thread);
         return Ok(0);
     }
-    let mut place = join(home, opts, who, Kind::Take, limit)?;
-    let hold = wait_in_line(home, &mut place, limit, opts.give_up_at())?;
+    let place = join(home, opts, who, Kind::Take, limit)?;
+    let Held { mut place, hold } = wait_in_line(home, place, limit, opts.give_up_at())?;
     println!(
         "LOCKED {} for \"{}\": {} (until {}); held until `gpu-lock release --thread \"{}\"`",
         hold.slot,
@@ -612,26 +694,6 @@ fn take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     }
 }
 
-/// A `run` under its own thread's `take` (or hand-made lock): it ends at that hold's time limit.
-fn under_own_hold(child: &mut Child, until: Option<u64>) -> Result<i32, Fail> {
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Ok(code_of(status)),
-            Ok(None) => {}
-            Err(error) => {
-                stop_tree(child);
-                return Err(Fail::io("watching the job", &error));
-            }
-        }
-        if until.is_some_and(|until| clock::now_secs() >= until) {
-            stop_tree(child);
-            eprintln!("gpu-lock: the take this run went under reached its time limit; the job was stopped");
-            return Ok(EXIT_LIMIT);
-        }
-        std::thread::sleep(queue::POLL);
-    }
-}
-
 /// Returns as soon as the thread's `take` holds a lock file.
 fn wait_for_take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
     let thread = opts.thread()?;
@@ -660,7 +722,7 @@ fn wait_for_take(home: &Home, opts: &Opts) -> Result<i32, Fail> {
                 in_line = true;
                 behind = behind.min(view.behind(&id));
                 // The take itself follows the free RAM; here it is only said what it waits for.
-                progress.show(&view, &id, view.pause(&id, 0, &mut || None));
+                progress.show(&view, &id, view.pause(&id, 0, &mut || None), "");
             }
         }
         if !in_line && started.elapsed() > WAIT_FOR_TAKE_TO_JOIN {
@@ -1053,28 +1115,22 @@ mod tests {
     }
 
     #[test]
-    fn a_run_alone_puts_its_job_inside_a_run_for_each_light_slot() {
-        let who = Who::new("T", "live bench");
-        let (command, limit) = alone("gpu-lock.exe", &who, 120, &args(&["app", "--bench-seconds", "30"]));
-        assert_eq!(
-            limit,
-            120 + 2 * LIGHT_WAIT_SECS,
-            "waiting for the light jobs is not taken from the job"
-        );
-        let mut inside = command.as_slice();
-        for limit in [120 + LIGHT_WAIT_SECS, 120] {
-            assert_eq!(inside[..2], args(&["gpu-lock.exe", "run"]));
-            let opts = parse(&inside[2..], true).unwrap();
-            assert_eq!(opts.who().unwrap(), who);
-            assert_eq!((opts.lane(), opts.priority()), (Lane::Light, Priority::Merge));
-            assert_eq!(limit_secs(&opts, Lane::Light, RUN_MINUTES), limit);
-            assert_eq!(opts.wait_minutes.map(secs), Some(LIGHT_WAIT_SECS));
-            inside = &inside[inside.len() - opts.command.len()..];
+    fn a_job_may_have_24_gb_or_40_on_the_card_unless_told() {
+        let gb = |line: &[&str]| parse(&args(line), true).unwrap().memory() as f64 / f64::from(1 << 30);
+        assert_eq!(gb(&["--lane", "build", "--", "cargo"]), MEMORY_GB);
+        assert_eq!(gb(&["--lane", "light", "--", "preview-export"]), MEMORY_GB);
+        assert_eq!(gb(&["--alone", "--", "bench"]), CARD_MEMORY_GB, "the local lane");
+        assert_eq!(gb(&["--lane", "build", "--memory-gb", "2.5", "--", "cargo"]), 2.5);
+        for line in [
+            &["--memory-gb", "0", "--", "x"] as &[&str],
+            &["--memory-gb", "65", "--", "x"],
+            &["--memory-gb", "all", "--", "x"],
+        ] {
+            assert_eq!(parse(&args(line), true).unwrap_err().code, EXIT_USAGE, "{line:?}");
         }
-        assert_eq!(inside, args(&["app", "--bench-seconds", "30"]));
-        // A limit near the longest one there is still makes a command line that parses.
-        let (command, _) = alone("gpu-lock.exe", &who, secs(MAX_MINUTES), &args(&["app"]));
-        assert!(parse(&command[2..], true).is_ok());
+        let take = ["take", "--thread", "T", "--job", "j", "--memory-gb", "2"];
+        assert_eq!(dispatch(&args(&take)).unwrap_err().code, EXIT_USAGE, "it has no job");
+        assert!(USAGE.contains("--memory-gb"));
     }
 
     #[test]
