@@ -1,32 +1,33 @@
 //! AmgMbuxClassic's bespoke assets, plates v4 (`assets/clusters/amg_mbux_classic/`, ledger
-//! `assets/clusters/amg_mbux_classic/ASSETS.md`), for board v3.5
-//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_5\`, generator `gen5.mjs.txt`). The AMG MBUX
-//! "Classic" style is a picture on a screen, so the plates are the still parts of that picture,
-//! measured off photos 01, 02 and 05 of `research\references\`:
+//! `assets/clusters/amg_mbux_classic/ASSETS.md`), for board v3.7
+//! (`D:\FH6\dashes\amg_mbux_classic\boards\v3_7\`). The AMG MBUX "Classic" style is a picture on
+//! a screen, so the plates are the still parts of that picture, measured off photos 01, 02 and 05
+//! of `research\references\` with the ticks' circle as the ruler:
 //!
-//! - **The ring (`ring_*`, Blender):** the thin polished ring round each dial, one plate for
-//!   both. It is 5 px wide across the top, 1.5 px at the sides, and open at the bottom, where the
-//!   small gauge sits ([`ring_width`], [`RING_END`]). One swept piece of polished chrome with a
-//!   crowned face and a bevel at each edge ([`ring_slope`]), lit by a run of soft lights at the
-//!   kit's key azimuth ([`ring_rig`]), so its light falls away from the top left as in the photos.
+//! - **The ring (`ring.png`, Blender):** the thin polished ring round each dial, one plate for
+//!   both, open at the bottom where the small gauge sits ([`RING_END`]). Its inner edge is one
+//!   circle. A narrow land runs along that edge and is lit all the way round; the chamfer outside
+//!   it is lit across the top only ([`land_light`], [`chamfer_light`]). So the ring reads 5 px
+//!   wide at the top and 1.5 px at the sides, as in the photos. It is one swept piece of polished
+//!   chrome ([`ring_mesh`]) in a jeweller's tent ([`tent`]). The bright outer line of the glass
+//!   over the dial, a black gap inside the ring, is in the same file ([`glass_line`]).
 //! - **The dial faces (`face_speedo.png`, `face_tach.png`):** the board's navy gradient, the
 //!   landscape behind it, the dark middle the figures stand on, and the clear glass over the
 //!   upper half ([`face_plate`]).
-//! - **The page's picture (`page_land.png`):** the same landscape in the window between the dials.
+//! - **The page's picture (`page_land.png`):** the same landscape between the dials, open and
+//!   soft at its ends ([`page_plate`]).
 //! - **The landscape (ComfyUI):** still sand dunes in the last blue light, no cloud and no road,
 //!   so it is another place than Superscreen's and Supersport's. SDXL paints over a sketch that
 //!   this recipe draws ([`sketch`]), `4x-UltraSharp` enlarges it, and [`grade`] sets its light and
-//!   lets it fall to black above and below. One picture runs behind all three windows.
-//! - **The page's frame (`page_*`, Blender):** the rounded glass frame of the centre page, as in
-//!   plates v3.
+//!   lets it fall to black above and below. One picture runs on behind the page and both dials.
 //!
 //! Nothing live is baked: no numeral, tick, hairline, needle, red zone, gauge, label or glow.
 //!
 //! Brightness: every file is measured after it is box-filtered, and the build refuses to write one
-//! over its [`Level`]. The faces, the picture and the frame stay under the 0.20 cap for still
-//! parts. The ring is drawn at the car's own brightness (Lead · Design, 2026-12-22 07:48: "ring
-//! 0.68, constant, with Face light"): its highlights stay under 0.75, and the Face light setting
-//! dims the plate as a whole.
+//! over its [`Level`]. The faces and the picture stay under the 0.20 cap for still parts. The ring
+//! is drawn at the car's own brightness (Lead · Design, 2026-12-22 07:48: "ring 0.68, constant,
+//! with Face light"): its highlights stay under 0.75, and the Face light setting dims the file as a
+//! whole. It is a picture on a screen, so its light stands still and one render is enough.
 //!
 //! `cargo run --release -p asset-forge -- --masters amg_mbux_classic build --set amg_mbux_classic`
 //! (on the PC's card, holding the local lane through `gpu-lock`). The landscape is cached by its
@@ -42,17 +43,15 @@ use crate::comfy::Comfy;
 use crate::ctx::Ctx;
 use crate::error::{io_err, tool_err, Result};
 use crate::hero::frame::{self, Frame};
-use crate::hero::geom::{Mesh, Outline};
+use crate::hero::geom::Mesh;
 use crate::hero::mat::{self, metal, Mat};
 use crate::hero::part::Part;
-use crate::hero::rig::{Light, Rig, SWING};
+use crate::hero::rig::Rig;
 use crate::hero::sdxl::{self, Job};
 use crate::hero::{Passes, Scene};
 use crate::img::{self, smoothstep, Img};
 use crate::ledger::fingerprint;
-use crate::recipes::porsche_analog::{
-    file_name, key_azimuth, note_data_masters, MASTER_SCALE, SPRITE_SAMPLES, TUBE_SAMPLES,
-};
+use crate::recipes::porsche_analog::{file_name, MASTER_SCALE, SPRITE_SAMPLES};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -67,60 +66,62 @@ const MASTERS_SUB: &str = "amg_mbux_classic";
 const ANCHOR: [f32; 2] = frame::COCKPIT.screen;
 const ENVELOPE: [f32; 4] = frame::COCKPIT.envelope;
 
-/// The dials' centres (board v3.5: (1486, 1790) and (2354, 1790)), in local px.
+/// The dials' centres (board: (1486, 1790) and (2354, 1790)), in local px.
 const SPEEDO_AT: [f32; 2] = [1486.0 - ANCHOR[0], 1790.0 - ANCHOR[1]];
 const TACH_AT: [f32; 2] = [2354.0 - ANCHOR[0], 1790.0 - ANCHOR[1]];
 /// The board draws a dial in the car's own units, where the ring's outer edge is 211; a dial of
 /// 225 px is that drawing times this.
 const UNIT: f32 = RING_OUT / 211.0;
 
-/// The ring's outer edge (px).
+/// The ring's outer edge (px), and its inner edge and the width of the land along that edge (the
+/// car's units; photo 01 has the inner edge at 206.1 and photo 02 at 207.3).
 const RING_OUT: f32 = 225.0;
+const RING_IN: f32 = 206.2;
+const RING_LAND: f32 = 1.35;
 /// The ring is open at the bottom: it ends this many degrees either side of 12 o'clock.
 const RING_END: f32 = 146.4;
-/// Degrees between two stations along the ring, points across it, and how high it stands over the
-/// dial plane (px).
+/// How the ring falls outwards (degrees): the land, and the chamfer from its inner to its outer
+/// edge. A part that falls by `s` degrees mirrors what stands `90 - 2 s` degrees high.
+const LAND_FALL: f32 = 11.5;
+const CHAMFER_FALL: [f32; 2] = [20.0, 34.0];
+/// The land and the chamfer meet over this share of the ring's width.
+const RING_BEND: [f32; 2] = [-0.02, 0.04];
+/// Degrees between two stations along the ring, how high it stands over the dial plane (px), and
+/// the roughness of its two bands: polished, but soft enough that no edge of the light shows.
 const RING_STEP: f32 = 0.5;
-const RING_ROWS: usize = 26;
 const RING_LIFT: f32 = 10.0;
-/// The ring's roughness: polished, but soft enough that its highlight is a gradient and no line.
-const RING_ROUGH: f32 = 0.16;
+const LAND_ROUGH: f32 = 0.10;
+const CHAMFER_ROUGH: f32 = 0.18;
 /// The ring's sprite side: the ring plus a margin each side (px).
 const RING_SPRITE: f32 = 2.0 * (RING_OUT + MARGIN);
 /// Empty margin round the hardware in its sprite (px).
 const MARGIN: f32 = 8.0;
 
-/// The centre of the ring's run of lights (degrees clockwise from 3 o'clock on screen), their
-/// elevation and distance. [`Scene::rigs`] turns every light by the first one's azimuth, so the
-/// light at the kit's rest azimuth (-135) comes first.
-const RING_KEY_AZ: f32 = -115.0;
-const RING_KEY_EL: f32 = 38.0;
-const RING_LIGHT_DIST: f32 = 2.2 * ENVELOPE[2];
-/// The run: degrees from its centre, and power. Two neighbours are 20 degrees apart.
-const RING_KEYS: [(&str, f32, f32); 6] = [
-    ("key0", -20.0, 0.052),
-    ("key1", -40.0, 0.020),
-    ("key2", 0.0, 0.074),
-    ("key3", 20.0, 0.074),
-    ("key4", 40.0, 0.060),
-    ("key5", 60.0, 0.028),
+/// The ring's brightest light (linear luminance).
+const RING_TOP: f32 = 0.70;
+/// The jeweller's tent round the ring: how far it stands (px), the degrees between two of its
+/// panels along the ring, the elevations of its rows, how many steps its brightness has and the
+/// brightest of them, and its colour.
+const TENT_DIST: f32 = 2.2 * ENVELOPE[2];
+const TENT_STEP: f32 = 3.0;
+const TENT_ROWS: [f32; 17] = [
+    8.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0, 64.0, 68.0, 72.0, 76.0, 80.0,
 ];
-/// Low lights that lift the ring's dark sides and its two ends: azimuth, width (share of the
-/// distance) and power.
-const RING_LOWS: [(&str, f32, f32, f32); 5] = [
-    ("low0", 60.0, 1.3, 0.010),
-    ("low1", 120.0, 1.3, 0.010),
-    ("low2", RING_KEY_AZ, 1.2, 0.050),
-    ("low3", 0.0, 1.2, 0.008),
-    ("low4", 180.0, 1.2, 0.008),
-];
-/// The ring's studio world.
-const RING_WORLD: f32 = 0.012;
+const TENT_LEVELS: usize = 48;
+const TENT_MOST: f32 = 1.35;
+const TENT_TINT: [f32; 3] = [0.985, 0.995, 1.03];
+/// Under this elevation the tent is dim, so the ring's outermost edge falls into the dark.
+const TENT_FOOT: f32 = 20.0;
+const TENT_FLOOR: f32 = 0.004;
+/// The chamfer's light where it is black in the photos.
+const CHAMFER_DARK: f32 = 0.003;
+/// How much of the light on it polished chrome hands on (`metal::CHROME`).
+const CHROME_LUMA: f32 = 0.553;
 
 /// The dial faces, in the car's units: the disc the picture is clipped to, the gradient's own
-/// radius, and the black ground that reaches under the ring's thinnest part, so nothing behind the
-/// cluster shows between the face and the ring.
-const FACE_CLIP: f32 = 205.0;
+/// radius, and the black ground that reaches under the ring, so nothing behind the cluster shows
+/// in the gap between the face and the ring.
+const FACE_CLIP: f32 = 204.2;
 const FACE_R: f32 = 205.5;
 const FACE_GROUND: f32 = 210.3;
 /// The faces' sprite side (px).
@@ -140,11 +141,9 @@ const FACE_WASH: ([f32; 3], f32) = (hex(0x01_0306), 0.45);
 const FACE_LAND: f32 = 0.66;
 /// The dark middle under the gear and the speed: black's strength by radius.
 const FACE_MIDDLE: [(f32, [f32; 1]); 4] = [(0.0, [0.82]), (0.38, [0.74]), (0.78, [0.12]), (1.0, [0.0])];
-/// The glass over the face: its inner radius, its wall's outer radius, how far the wall's ends are
-/// rounded, and the reflection (colour and strength by radius) with its soft lower edge.
-const GLASS_IN: f32 = 196.2;
-const GLASS_OUT: f32 = 203.4;
-const GLASS_END: [f32; 2] = [6.0, 7.0];
+/// The clear glass over the upper half (photos 01 and 02): the reflection on it (colour and
+/// strength by radius) with its soft lower edge, the wall that stands round it, and how far the
+/// wall's two ends are rounded.
 const REFLECTION: [(f32, [f32; 4]); 3] = [
     (0.25, rgba(0x9D_B8D6, 0.0)),
     (0.7, rgba(0x9D_B8D6, 0.030)),
@@ -154,22 +153,30 @@ const REFLECTION_AT: f32 = 8.0;
 const REFLECTION_R: f32 = 196.0;
 const REFLECTION_EDGE: [(f32, [f32; 1]); 4] = [(0.0, [1.0]), (0.35, [0.7686]), (0.7, [0.2902]), (1.0, [0.0])];
 const REFLECTION_EDGE_Y: [f32; 2] = [-46.0, 24.0];
-const GLASS_WALL: ([f32; 3], f32) = (hex(0xA9_C2DC), 0.12);
-/// The bright line on the wall's inner edge: radius, width, colour, strength.
-const GLASS_LINE: (f32, f32, [f32; 3], f32) = (196.7, 1.2, hex(0xC6_D8EA), 0.13);
+const WALL_IN: f32 = 197.6;
+const WALL_OUT: f32 = 203.1;
+const WALL_END: [f32; 2] = [5.5, 6.5];
+const WALL_COLOUR: [f32; 3] = [0.80, 0.88, 1.0];
+/// The wall's bright outer line: its radius, its width and its colour.
+const LINE_AT: f32 = 203.65;
+const LINE_WIDTH: f32 = 1.1;
+const LINE_COLOUR: [f32; 3] = [0.92, 0.96, 1.0];
+/// What the line's light lies on: the face at the rim, about (encoded).
+const LINE_GROUND: [f32; 3] = hex(0x0A_1220);
 
-/// The centre page (board: x 1730..2110, y 1640..1900, corner R 20) in local px `(x, y, w, h)`,
-/// and its glass edge: the edge's width and height, the width of its flat land, and the segments
-/// per corner.
-const PAGE: [f32; 4] = [1730.0 - ANCHOR[0], 1640.0 - ANCHOR[1], 380.0, 260.0];
-const PAGE_R: f32 = 20.0;
-const PAGE_EDGE_W: f32 = 6.0;
-const PAGE_EDGE_H: f32 = 3.0;
-const PAGE_LAND_W: f32 = 2.4;
-const PAGE_SEGS: usize = 8;
-/// The window inside the frame that shows the landscape, and its corner radius.
-const WINDOW: [f32; 4] = [PAGE[0] + 3.0, PAGE[1] + 3.0, 374.0, 254.0];
-const WINDOW_R: f32 = 18.0;
+/// The picture between the dials (local px: x, y, width, height), and how it softens to nothing at
+/// its ends (the board's masks: encoded strength by the share of its height and width). It passes
+/// under both dials, so it only ends where they cover it or where it is black.
+const PAGE: [f32; 4] = [1580.0 - ANCHOR[0], 1570.0 - ANCHOR[1], 680.0, 355.0];
+const PAGE_DOWN: [(f32, [f32; 1]); 6] = [
+    (0.0, [0.0]),
+    (0.16, [0.4157]),
+    (0.32, [1.0]),
+    (0.62, [1.0]),
+    (0.82, [0.4784]),
+    (1.0, [0.0]),
+];
+const PAGE_ACROSS: [(f32, [f32; 1]); 4] = [(0.0, [0.0]), (0.22, [1.0]), (0.78, [1.0]), (1.0, [0.0])];
 
 /// The landscape covers the envelope at [`MASTER_SCALE`]; its horizon is this many px below the
 /// envelope's top edge (screen y 1702).
@@ -189,8 +196,8 @@ const LAND_DENOISE: f32 = 0.72;
 const LAND_SIZE: (u32, u32) = (1536, 600);
 /// Where the horizon lies in the finished picture (share of its height), and the share of its
 /// width that is used.
-const LAND_HORIZON: f32 = 0.339;
-const LAND_USED: f32 = 1.0;
+const LAND_HORIZON: f32 = 0.365;
+const LAND_USED: f32 = 0.95;
 /// The picture's light on the screen: the brightest half per cent of it lands on this luminance,
 /// and nothing passes the cap.
 const LAND_TOP: f32 = 0.082;
@@ -275,13 +282,6 @@ struct Level {
     cap: f32,
 }
 
-/// The cap for still parts (Tools · Asset check A10).
-const STILL: Level = Level {
-    p95: 0.2,
-    peak: 0.35,
-    knee: 0.2,
-    cap: 0.34,
-};
 /// The landscape and the faces: they are a ground, so they stay under 0.195 everywhere, which is
 /// also the Face light setting's darkest level.
 const GROUND: Level = Level {
@@ -290,11 +290,11 @@ const GROUND: Level = Level {
     knee: LAND_KNEE,
     cap: LAND_CAP,
 };
-/// The ring, at the car's own brightness (Lead · Design, 2026-12-22 07:48).
+/// The ring and the glass's line, at the car's own brightness (Lead · Design, 2026-12-22 07:48).
 const RING: Level = Level {
     p95: 0.75,
     peak: 0.75,
-    knee: 0.45,
+    knee: 0.62,
     cap: 0.74,
 };
 /// The ring must be bright too: its 95th percentile is at least this.
@@ -302,27 +302,18 @@ const RING_P95_MIN: f32 = 0.45;
 /// Seed of the ±0.5 LSB dither every runtime file gets before its 8-bit quantise.
 const DITHER_SEED: u32 = 0x00A3_C1A5;
 
-/// The page frame's studio: the hero rig sized to the cockpit envelope and aimed at its centre,
-/// with its overhead skies at [`SKY_SHARE`], its world at [`HDRI_SHARE`] and every light then at
-/// [`PLATE_POWER`].
-const STUDIO_SPAN: f32 = ENVELOPE[2];
-const STUDIO_AT: [f32; 2] = [ENVELOPE[0] + ENVELOPE[2] * 0.5, ENVELOPE[1] + ENVELOPE[3] * 0.5];
-const PLATE_POWER: f32 = 0.3;
-const SKY_SHARE: f32 = 0.35;
-const HDRI_SHARE: f32 = 0.5;
-
-// The dials clear the page's frame, the ring ends short of the small gauge (147.2 degrees), the
-// face fits its sprite and reaches under the ring, and the window sits inside the frame (checked
-// when the crate compiles).
+// The dials clear each other, the ring ends short of the small gauge (147.2 degrees), the glass
+// ends on the face, a black gap parts it from the ring, the ground reaches under the ring, and the
+// page's picture runs on under both dials (checked when the crate compiles).
 const _: () = {
-    assert!(SPEEDO_AT[0] + RING_OUT < PAGE[0] - PAGE_EDGE_W * 0.5);
-    assert!(TACH_AT[0] - RING_OUT > PAGE[0] + PAGE[2] + PAGE_EDGE_W * 0.5);
+    assert!(SPEEDO_AT[0] + RING_OUT < 0.0 && TACH_AT[0] - RING_OUT > 0.0);
     assert!(RING_END < 147.2);
-    assert!(FACE_CLIP < FACE_R && FACE_R < FACE_GROUND && FACE_GROUND * UNIT < FACE_SPRITE * 0.5);
-    assert!(GLASS_IN < GLASS_OUT && GLASS_OUT < FACE_CLIP);
-    assert!(PAGE_LAND_W < PAGE_EDGE_W);
-    assert!(WINDOW[2] <= PAGE[2] - PAGE_EDGE_W && WINDOW[3] <= PAGE[3] - PAGE_EDGE_W);
-    assert!(GROUND.cap < GROUND.peak && STILL.cap < STILL.peak && RING.cap < RING.peak);
+    assert!(WALL_IN < WALL_OUT && LINE_AT + LINE_WIDTH * 0.5 <= FACE_CLIP + 1e-3);
+    assert!(FACE_CLIP + 1.5 < RING_IN && RING_IN + RING_LAND < FACE_GROUND);
+    assert!(FACE_CLIP < FACE_R && FACE_GROUND * UNIT < FACE_SPRITE * 0.5);
+    assert!(PAGE[0] < SPEEDO_AT[0] + RING_OUT && PAGE[0] + PAGE[2] > TACH_AT[0] - RING_OUT);
+    assert!(TENT_LEVELS > 1 && TENT_LEVELS <= 254);
+    assert!(GROUND.cap < GROUND.peak && RING.cap < RING.peak && RING_TOP < RING.cap);
 };
 
 /// An sRGB colour from its hex number (encoded, 0 to 1).
@@ -340,17 +331,6 @@ const fn rgba(v: u32, a: f32) -> [f32; 4] {
     [c[0], c[1], c[2], a]
 }
 
-/// One Blender job: the file stem, the scene, what it is, how the cluster uses it, how bright it
-/// may be, and the least its 95th percentile may be.
-struct Plate {
-    stem: &'static str,
-    scene: Scene,
-    what: String,
-    used: &'static str,
-    level: Level,
-    at_least: f32,
-}
-
 /// One still picture composed from the landscape, at [`MASTER_SCALE`].
 struct Picture {
     stem: &'static str,
@@ -360,17 +340,14 @@ struct Picture {
 }
 
 /// How the cluster draws the ring.
-const RING_USE: &str = "drawn over each dial at its centre; the cluster cross-fades the azimuths with the virtual light and scales the plate with the Face light setting";
-/// How the cluster draws the page's frame.
-const FRAME_USE: &str = "drawn at full strength over the page's picture at its frame's rect; the cluster cross-fades the azimuths with the virtual light";
+const RING_USE: &str = "drawn over each dial's face at its centre, and dimmed as a whole by the Face light setting";
 /// How the cluster draws a dial face.
 const FACE_USE: &str = "the ground of the dial, under the live hairlines, ticks, numerals, needle and figures";
 /// How the cluster draws the page's picture.
-const PAGE_USE: &str = "the ground of the centre page, under its live menu or trip figures";
+const PAGE_USE: &str = "the ground of the open centre page, under the dials and its live menu or trip figures";
 
-/// Builds the landscape and the pictures made from it, then the ring and the page's frame,
-/// measures every runtime file against its [`Level`], and writes the runtime files, the cluster's
-/// ledger and the previews.
+/// Builds the landscape and the pictures made from it, then the ring, measures every runtime file
+/// against its [`Level`], and writes the runtime files, the cluster's ledger and the previews.
 pub fn build(ctx: &mut Ctx) -> Result<()> {
     let out_dir = ctx.abs(DIR);
     std::fs::create_dir_all(&out_dir).map_err(|e| io_err(&out_dir, e))?;
@@ -423,50 +400,46 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
         }
     }
 
-    // Blender: the ring and the page's frame, three key azimuths each.
-    for plate in plates() {
-        let scene = &plate.scene;
-        let out = scene.render(&ctx.paths, &scratch.join(plate.stem))?;
-        for (i, beauty) in out.beauty.iter().enumerate() {
-            let name = format!("{}_{i}.png", plate.stem);
-            let small = img::box_down(&img::load(beauty)?, master_scale());
-            let m = write_runtime(
-                &out_dir,
-                &name,
-                small,
-                &plate.level,
-                plate.at_least,
-                DITHER_SEED + i as u32,
-            )?;
-            let az = key_azimuth(scene, i);
-            rows.push(format!(
-                "| `{name}` | {what}; key at {az}° (sRGB, straight alpha) | {size} | {kb} KB | blender:hero (amg_mbux_classic::{stem}, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, box-filtered to 1:1) seed=0 (Cycles seed fixed, not animated); {light} | MIT (asset-forge) | {used}. Master `hero_{scene_name}/{file}` |",
-                what = plate.what,
-                size = m.size(),
-                kb = m.bytes / 1024,
-                stem = plate.stem,
-                samples = scene.samples,
-                light = m.light(&plate.level),
-                used = plate.used,
-                scene_name = scene.name,
-                file = file_name(beauty),
-            ));
-            masters.push((beauty.clone(), format!("{}, key {az}°", plate.stem)));
-        }
-        note_data_masters(plate.stem, &out, &mut masters);
+    // Blender: the ring, then the glass's line laid beside it.
+    let scene = ring_scene();
+    let out = scene.render(&ctx.paths, &scratch.join("ring"))?;
+    let beauty = out
+        .beauty
+        .first()
+        .ok_or_else(|| tool_err("blender", "the ring has no picture".to_owned()))?;
+    let mut ring = img::load(beauty)?.to_channels(4);
+    add_glass_line(&mut ring);
+    let master = scratch.join("ring_master.png");
+    img::save_png(&ring, &master, true, true)?;
+    let small = img::box_down(&ring, master_scale());
+    let m = write_runtime(&out_dir, "ring.png", small, &RING, RING_P95_MIN, DITHER_SEED)?;
+    rows.push(format!(
+        "| `ring.png` | the dials' ring: one swept piece of polished chrome from R {RING_IN} to 211 (the car's units, {UNIT:.3} px each), a land {RING_LAND} wide lit all the way round and a chamfer lit across the top, open below {RING_END}° either side of 12 o'clock; and the glass's bright outer line at R {LINE_AT}, over the upper half; {RING_SPRITE} px square centred on the dial (sRGB, straight alpha) | {size} | {kb} KB | blender:hero (amg_mbux_classic::ring_scene, Cycles {samples} samples, ortho at {MASTER_SCALE} px per 4K px, one light, box-filtered to 1:1) seed=0 (Cycles seed fixed, not animated); the line asset-forge:amg_mbux_classic::add_glass_line; {light} | MIT (asset-forge) | {RING_USE}. Masters `hero_{scene_name}/{render}`, `comfyui/{file}` |",
+        size = m.size(),
+        kb = m.bytes / 1024,
+        samples = scene.samples,
+        light = m.light(&RING),
+        scene_name = scene.name,
+        render = file_name(beauty),
+        file = file_name(&master),
+    ));
+    if let Some(dir) = &ctx.paths.masters {
+        copy_master(dir, "comfyui", &master)?;
     }
+    masters.push((beauty.clone(), "the ring as Cycles rendered it".into()));
+    masters.push((master, "the ring with the glass's line (16-bit, 2 px per 4K px)".into()));
 
     // Previews beside the masters (the Blender masters themselves are copied by `--masters`).
     let previews = crate::lane::write_previews(&masters, &scratch.join("previews"), MASTERS_SUB)?;
 
     // The cluster's own ledger.
     let mut md = String::from(
-        "# AmgMbuxClassic assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_classic build --set amg_mbux_classic` (recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs`, hero library `tools/asset-forge/src/hero/`), plates v4 for board v3.5 (`D:\\FH6\\dashes\\amg_mbux_classic\\boards\\v3_5\\`). Every file is a still part of the picture: the hairlines, ticks, numerals, needles, red zone, limiter block, small gauges, page figures and every other readout are the cluster's live vectors. Every file was measured after box-filtering (linear luminance over the pixels with alpha of a half or more), and the build refuses to write one over its limit; highlights roll off under the peak (`img::cap_highlights`), and every file is dithered by up to half an 8-bit step before it is quantised (`img::dither_8bit`). The ring is drawn at the car's own brightness, with Lead · Design's yes of 2026-12-22 07:48, and follows the Face light setting. The cluster draws a fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
+        "# AmgMbuxClassic assets\n\nBuilt by `cargo run --release -p asset-forge -- --masters amg_mbux_classic build --set amg_mbux_classic` (recipe `tools/asset-forge/src/recipes/amg_mbux_classic.rs`, hero library `tools/asset-forge/src/hero/`), plates v4 for board v3.7 (`D:\\FH6\\dashes\\amg_mbux_classic\\boards\\v3_7\\`). Every file is a still part of the picture: the hairlines, ticks, numerals, needles, red zone, limiter block, small gauges, page figures and every other readout are the cluster's live vectors. Every file was measured after box-filtering (linear luminance over the pixels with alpha of a half or more), and the build refuses to write one over its limit; highlights roll off under the peak (`img::cap_highlights`), and every file is dithered by up to half an 8-bit step before it is quantised (`img::dither_8bit`). The ring and the glass's line are drawn at the car's own brightness, with Lead · Design's yes of 2026-12-22 07:48, and follow the Face light setting. The cluster draws a fallback for every file that is missing.\n\n## Runtime files (in git)\n\n| File | Kind | Size | Bytes | Generator (recipe + seed) | Licence | Used for |\n|---|---|---|---|---|---|---|\n",
     );
     for r in &rows {
         let _ = writeln!(md, "{r}");
     }
-    md.push_str("\n## Masters (`D:\\FH6\\dashes\\amg_mbux_classic\\masters\\` on the FH6 drive, else Google Drive `FH6 WheelDash v2 - 4K Masters/amg_mbux_classic/`)\n\nCopied by `--masters amg_mbux_classic`: the landscape and the composed pictures into `comfyui/`, the Blender outputs into one sub-folder per job (`hero_amg_mbux_classic_<stem>`), and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
+    md.push_str("\n## Masters (`D:\\FH6\\dashes\\amg_mbux_classic\\masters\\` on the FH6 drive, else Google Drive `FH6 WheelDash v2 - 4K Masters/amg_mbux_classic/`)\n\nCopied by `--masters amg_mbux_classic`: the landscape and the composed pictures into `comfyui/`, the Blender render into `hero_amg_mbux_classic_ring/`, and a `*_preview.png` beside each for the tracker.\n\n| Master | What it is |\n|---|---|\n");
     for (path, what) in &masters {
         let _ = writeln!(md, "| `{}` | {what} |", file_name(path));
     }
@@ -809,33 +782,78 @@ fn face_colour(land: [f32; 3], x: f32, y: f32) -> [f32; 3] {
         *v += FACE_LAND * l * (1.0 - *v);
     }
     over(&mut c, [0.0; 3], ramp(&FACE_MIDDLE, r / FACE_R)[0]);
-    // The glass, over the upper half only: a reflection that fades out at its lower edge, the
-    // wall that stands round it, and the thin bright line where the two meet.
+    let shown = edge(FACE_CLIP - r);
+    for v in &mut c {
+        *v *= shown;
+    }
+    // The glass, over the upper half only: a reflection that fades out at its lower edge, and the
+    // wall that stands round it.
     let [y0, y1] = REFLECTION_EDGE_Y;
     let soft = ramp(&REFLECTION_EDGE, (y - y0) / (y1 - y0))[0];
     let shine = ramp(&REFLECTION, x.hypot(y - REFLECTION_AT) / REFLECTION_R);
     over(
         &mut c,
         [shine[0], shine[1], shine[2]],
-        shine[3] * soft * edge(GLASS_IN - r),
+        shine[3] * soft * edge(WALL_IN - r),
     );
-    let half = edge(-y);
-    let [ex, ey] = GLASS_END;
-    let (u, v) = ((x.abs() - (GLASS_OUT - ex)) / ex, (y + ey) / ey);
-    let end = if u > 0.0 && v > 0.0 {
+    let wall = edge(r - WALL_IN).min(edge(WALL_OUT - r)) * glass_end(x, y);
+    over(&mut c, WALL_COLOUR, wall_light(from_noon(x, y)) * wall);
+    c
+}
+
+/// Degrees from 12 o'clock, to either side, of the point `(x, y)` from a dial's centre.
+fn from_noon(x: f32, y: f32) -> f32 {
+    x.atan2(-y).to_degrees().abs()
+}
+
+/// How much of the glass's wall there is at `(x, y)`: all of it above the middle, with its two
+/// ends rounded, and nothing below.
+fn glass_end(x: f32, y: f32) -> f32 {
+    let [ex, ey] = WALL_END;
+    let (u, v) = ((x.abs() - (FACE_CLIP - ex)) / ex, (y + ey) / ey);
+    let round = if u > 0.0 && v > 0.0 {
         edge((1.0 - u.hypot(v)) * ex)
     } else {
         1.0
     };
-    let wall = edge(r - GLASS_IN).min(edge(GLASS_OUT - r)).min(end).min(half);
-    over(&mut c, GLASS_WALL.0, GLASS_WALL.1 * wall);
-    let (line_r, line_w, line, strength) = GLASS_LINE;
-    over(
-        &mut c,
-        line,
-        strength * edge(line_w * 0.5 - (r - line_r).abs()).min(half),
-    );
-    c
+    round * edge(-y)
+}
+
+/// The strength of the wall's light and of its outer line, `a` degrees from 12 o'clock (encoded).
+fn wall_light(a: f32) -> f32 {
+    0.115 + 0.175 * smoothstep(80.0, 12.0, a)
+}
+
+fn line_light(a: f32) -> f32 {
+    0.19 + 0.47 * smoothstep(84.0, 0.0, a).powf(1.35)
+}
+
+/// The bright outer line of the glass's wall at `(x, y)` from a dial's centre (the car's units):
+/// its colour, already mixed over the wall and the face, and its cover.
+fn glass_line(x: f32, y: f32) -> [f32; 4] {
+    let r = x.hypot(y);
+    let cover = edge(LINE_WIDTH * 0.5 - (r - LINE_AT).abs()) * glass_end(x, y);
+    let a = from_noon(x, y);
+    let mut c = LINE_GROUND;
+    over(&mut c, WALL_COLOUR, wall_light(a));
+    over(&mut c, LINE_COLOUR, line_light(a));
+    [c[0], c[1], c[2], cover]
+}
+
+/// Adds the glass's line to the ring's render, where the ring is not.
+fn add_glass_line(ring: &mut Img) {
+    let half = RING_SPRITE * 0.5;
+    let (w, h) = (ring.w, ring.h);
+    for j in 0..h {
+        for i in 0..w {
+            let at = |v: usize| ((v as f32 + 0.5) / MASTER_SCALE - half) / UNIT;
+            let line = glass_line(at(i), at(j));
+            let k = (j * w + i) * ring.c;
+            if line[3] > ring.data[k + 3] {
+                ring.data[k..k + 4].copy_from_slice(&line);
+            }
+        }
+    }
 }
 
 /// The picture of the dial whose centre is `at` (local px): the face over its black ground, with
@@ -860,27 +878,22 @@ fn face_plate(land: &Img, at: [f32; 2]) -> Img {
             (at[1] + py - ENVELOPE[1]) * MASTER_SCALE,
         );
         let c = face_colour([0, 1, 2].map(|ch| land.sample(lx, ly, ch, false)), x, y);
-        let shown = edge(FACE_CLIP - r);
-        [c[0] * shown, c[1] * shown, c[2] * shown, ground]
+        [c[0], c[1], c[2], ground]
     })
 }
 
-/// The page's picture: the graded landscape in the window between the dials, its corners rounded.
-/// At [`MASTER_SCALE`].
-fn window_plate(land: &Img) -> Img {
-    let [x0, y0, w, h] = WINDOW;
+/// The page's picture: the graded landscape between the dials, soft at its ends. At
+/// [`MASTER_SCALE`]. The board fades it in encoded sRGB and the kit blends in linear light, so the
+/// alpha is the fade's own light.
+fn page_plate(land: &Img) -> Img {
+    let [x0, y0, w, h] = PAGE;
     let (left, top) = (x0 - ENVELOPE[0], y0 - ENVELOPE[1]);
     Img::from_fn((w * MASTER_SCALE) as usize, (h * MASTER_SCALE) as usize, 4, |i, j| {
         let (px, py) = ((i as f32 + 0.5) / MASTER_SCALE, (j as f32 + 0.5) / MASTER_SCALE);
-        let (qx, qy) = (
-            (px - w * 0.5).abs() - (w * 0.5 - WINDOW_R),
-            (py - h * 0.5).abs() - (h * 0.5 - WINDOW_R),
-        );
-        let outside = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - WINDOW_R;
-        let a = (0.5 - outside * MASTER_SCALE).clamp(0.0, 1.0);
+        let shown = ramp(&PAGE_ACROSS, px / w)[0] * ramp(&PAGE_DOWN, py / h)[0];
         let (lx, ly) = ((left + px) * MASTER_SCALE, (top + py) * MASTER_SCALE);
         let c = [0, 1, 2].map(|ch| land.sample(lx, ly, ch, false));
-        [c[0], c[1], c[2], a]
+        [c[0], c[1], c[2], img::srgb_decode(shown)]
     })
 }
 
@@ -888,7 +901,7 @@ fn window_plate(land: &Img) -> Img {
 fn pictures(land: &Img) -> Vec<Picture> {
     let face = |gauge: &str, at: [f32; 2]| {
         format!(
-            "{gauge} face: navy gradient, the landscape behind it, the dark middle and the clear glass over the upper half, on a black ground to R {ground:.0}; {FACE_SPRITE} px square centred on local ({x}, {y})",
+            "{gauge} face: navy gradient, the landscape behind it, the dark middle and the clear glass with its wall over the upper half, on a black ground to R {ground:.0}; {FACE_SPRITE} px square centred on local ({x}, {y})",
             ground = FACE_GROUND * UNIT,
             x = at[0],
             y = at[1],
@@ -909,13 +922,13 @@ fn pictures(land: &Img) -> Vec<Picture> {
         },
         Picture {
             stem: "page_land",
-            master: window_plate(land),
+            master: page_plate(land),
             what: format!(
-                "the landscape in the page's window, corner R {WINDOW_R}; local x {x0}..{x1}, y {y0}..{y1}",
-                x0 = WINDOW[0],
-                x1 = WINDOW[0] + WINDOW[2],
-                y0 = WINDOW[1],
-                y1 = WINDOW[1] + WINDOW[3],
+                "the landscape between the dials, open and soft at its ends; local x {x0}..{x1}, y {y0}..{y1}",
+                x0 = PAGE[0],
+                x1 = PAGE[0] + PAGE[2],
+                y0 = PAGE[1],
+                y1 = PAGE[1] + PAGE[3],
             ),
             used: PAGE_USE,
         },
@@ -924,311 +937,176 @@ fn pictures(land: &Img) -> Vec<Picture> {
 
 // ---- The hardware ----------------------------------------------------------------------------
 
-/// Every Blender plate, in build order.
-fn plates() -> Vec<Plate> {
-    let page = page_scene();
-    let f = page.frame;
-    vec![
-        Plate {
-            stem: "ring",
-            scene: ring_scene(),
-            what: format!(
-                "the dials' ring: one swept piece of polished chrome, outer edge R {RING_OUT}, {w0:.1} px wide at the top and {w1:.1} px at the sides, open below {RING_END}° either side of 12 o'clock; {RING_SPRITE} px square centred on the dial",
-                w0 = ring_width(-6.0),
-                w1 = ring_width(120.0),
-            ),
-            used: RING_USE,
-            level: RING,
-            at_least: RING_P95_MIN,
-        },
-        Plate {
-            stem: "page",
-            what: format!(
-                "centre page glass edge: rounded frame (corner R {PAGE_R}) round local x {x0}..{x1}, y {y0}..{y1}, gloss black-glass chamfers each side of a bead-blasted black-anodised land, each face with a crisp edge, {PAGE_EDGE_W} px wide; frame x {fx0}..{fx1}, y {fy0}..{fy1}",
-                x0 = PAGE[0],
-                x1 = PAGE[0] + PAGE[2],
-                y0 = PAGE[1],
-                y1 = PAGE[1] + PAGE[3],
-                fx0 = f.x,
-                fx1 = f.x + f.w,
-                fy0 = f.y,
-                fy1 = f.y + f.h,
-            ),
-            scene: page,
-            used: FRAME_USE,
-            level: STILL,
-            at_least: 0.0,
-        },
-    ]
+/// How much of the light at 12 o'clock is left `a` degrees from it while both bands are lit
+/// (photo 02: 0.93 at 10 degrees, 0.85 at 30, 0.81 at 50).
+fn crown(a: f32) -> f32 {
+    0.80 + 0.20 * (-a / 18.0).exp()
 }
 
-/// The ring's width (px) at `d` degrees from 12 o'clock, clockwise: widest at the top, as photos
-/// 01 and 02 measure it.
-fn ring_width(d: f32) -> f32 {
-    (1.4 + 3.4 * smoothstep(92.0, 52.0, (d + 6.0).abs())) * UNIT
+/// The light on the ring's land `a` degrees from 12 o'clock (linear luminance): bright across the
+/// top, a crisp line at 0.27 down the sides, dim at the two ends.
+fn land_light(a: f32) -> f32 {
+    RING_TOP * (0.15 + 0.24 * smoothstep(146.0, 128.0, a) + 0.61 * smoothstep(88.0, 60.0, a) * crown(a))
 }
 
-/// The slope (degrees, falling outwards is positive) across the ring's section at `t`, 0 at its
-/// inner edge and 1 at its outer edge: a narrow inner bevel, a broad crown, an outer bevel.
-fn ring_slope(t: f32) -> f32 {
-    -20.0 + 46.0 * smoothstep(0.06, 0.16, t) + 14.0 * smoothstep(0.80, 0.88, t)
+/// The light on the ring's chamfer: across the top only, black from 85 degrees on (Lead · Design,
+/// 2026-12-22 14:34).
+fn chamfer_light(a: f32) -> f32 {
+    CHAMFER_DARK + 0.65 * smoothstep(84.0, 56.0, a) * crown(a)
 }
 
-/// The ring's section as `(t, height)` points for a ring one px wide, closer together at its
-/// edges.
+/// How far the ring falls outwards (degrees) at `t`, 0 at its inner edge and 1 at its outer one:
+/// the flat land, then the chamfer, which gets steeper.
+fn ring_fall(t: f32) -> f32 {
+    let land = RING_LAND / (211.0 - RING_IN);
+    let [from, to] = CHAMFER_FALL;
+    LAND_FALL
+        + (from - LAND_FALL) * smoothstep(land + RING_BEND[0], land + RING_BEND[1], t)
+        + (to - from) * ((t - land) / (1.0 - land)).clamp(0.0, 1.0)
+}
+
+/// The ring's section as `(t, height)` points for a ring one px wide, closest together where the
+/// land meets the chamfer.
 fn ring_section() -> Vec<(f32, f32)> {
-    const FINE: usize = 800;
-    let mut fall = Vec::with_capacity(FINE + 1);
-    fall.push(0.0_f32);
+    const FINE: usize = 1600;
+    let mut height = Vec::with_capacity(FINE + 1);
+    height.push(0.0_f32);
     for k in 0..FINE {
         let t = (k as f32 + 0.5) / FINE as f32;
-        fall.push(fall[k] - ring_slope(t).to_radians().tan() / FINE as f32);
+        height.push(height[k] - ring_fall(t).to_radians().tan() / FINE as f32);
     }
-    (0..RING_ROWS)
-        .map(|k| {
-            let t = (1.0 - (std::f32::consts::PI * k as f32 / (RING_ROWS - 1) as f32).cos()) * 0.5;
-            let at = (t * FINE as f32).round() as usize;
-            (t, fall[at.min(FINE)])
+    let land = RING_LAND / (211.0 - RING_IN);
+    let stops = [(0.0, 6), (land - 0.03, 8), (land + 0.05, 17), (1.0, 0)];
+    let mut section: Vec<f32> = stops
+        .windows(2)
+        .flat_map(|pair| {
+            let ((a, n), (b, _)) = (pair[0], pair[1]);
+            (0..n).map(move |i| a + (b - a) * i as f32 / n as f32)
         })
+        .collect();
+    section.push(1.0);
+    section
+        .into_iter()
+        .map(|t| (t, height[((t * FINE as f32).round() as usize).min(FINE)]))
         .collect()
 }
 
-/// The ring's top surface, swept along its arc: absolute local px round the dial's centre.
+/// The ring's top surface, swept along its arc: absolute local px round the dial's centre. Slot 0
+/// is the land, slot 1 the chamfer.
 fn ring_mesh() -> Mesh {
     let section = ring_section();
+    let width = RING_OUT - RING_IN * UNIT;
+    let land = RING_LAND / (211.0 - RING_IN);
     let stations = (2.0 * RING_END / RING_STEP).round().max(1.0) as usize;
     let mut mesh = Mesh {
         smooth: true,
         ..Mesh::default()
     };
     for i in 0..=stations {
-        let d = -RING_END + 2.0 * RING_END * i as f32 / stations as f32;
-        let (w, a) = (ring_width(d), d.to_radians());
+        let a = (-RING_END + 2.0 * RING_END * i as f32 / stations as f32).to_radians();
         for &(t, z) in &section {
-            let r = RING_OUT - w * (1.0 - t);
-            mesh.verts.push([r * a.sin(), -r * a.cos(), RING_LIFT + z * w]);
+            let r = RING_OUT - width * (1.0 - t);
+            mesh.verts.push([r * a.sin(), -r * a.cos(), RING_LIFT + z * width]);
         }
     }
     let row = section.len() as u32;
     for i in 0..stations as u32 {
-        for j in 0..row - 1 {
+        for (j, pair) in (0u32..).zip(section.windows(2)) {
             let p = i * row + j;
             mesh.faces.push(vec![p, p + row, p + row + 1, p + 1]);
-            mesh.mats.push(0);
+            mesh.mats.push(u8::from((pair[0].0 + pair[1].0) * 0.5 >= land + 0.01));
         }
     }
     mesh
 }
 
-/// The ring's light: a run of six soft lights that overlap, so the chrome shows one long gradient
-/// from bright at the top left to dark at the sides, and low lights that keep the dark sides from
-/// going out.
-fn ring_rig() -> Rig {
-    let d = RING_LIGHT_DIST;
-    let el = RING_KEY_EL.to_radians();
-    // Wide enough that two neighbours, 20 degrees apart, overlap by a quarter.
-    let width = 2.0 * d * el.cos() * 10.0_f32.to_radians().tan() * 1.25;
-    let mut lights: Vec<Light> = RING_KEYS
-        .iter()
-        .map(|&(name, off, power)| Light {
-            size: [width, d * 0.42],
-            ..Light::soft(name, RING_KEY_AZ + off, RING_KEY_EL, d, width, power).tint([1.0, 0.985, 0.965])
-        })
-        .collect();
-    lights.extend(RING_LOWS.iter().map(|&(name, az, wide, power)| Light {
-        size: [d * wide, d * 0.16],
-        ..Light::soft(name, az, 10.0, d, d * wide, power).tint([0.82, 0.90, 1.0])
-    }));
-    Rig {
-        lights,
-        hdri: RING_WORLD,
-        hdri_rot: SWING[0],
-        target: [0.0, 0.0, 0.0],
-        exposure: 0.0,
-    }
+/// The light the tent shows `d` degrees from 12 o'clock at elevation `el`, before the ring takes
+/// its share of it. The land mirrors the upper rows and the chamfer the lower ones, and the
+/// chamfer's light sinks towards its outer edge.
+fn tent_light(d: f32, el: f32) -> f32 {
+    let [inner, outer] = CHAMFER_FALL.map(|s| 90.0 - 2.0 * s);
+    let between = (inner + 90.0 - 2.0 * LAND_FALL) * 0.5 + 2.0;
+    let wanted = if el >= between {
+        land_light(d.abs())
+    } else if el >= TENT_FOOT {
+        let k = ((el - outer + 3.0) / (inner - outer + 3.0)).clamp(0.0, 1.0);
+        chamfer_light(d.abs()) * (0.60 + 0.43 * k)
+    } else {
+        TENT_FLOOR
+    };
+    wanted / CHROME_LUMA
 }
 
-/// The ring, centred on its sprite: one plate serves both dials.
+/// The tent: a band of small panels round the ring, far outside the picture, each as bright as the
+/// part of the ring that mirrors it should be. A lamp would show its edges in the polish; this has
+/// none. One material per brightness step.
+fn tent() -> (Mesh, Vec<Mat>) {
+    let around = (360.0 / TENT_STEP).round() as u32;
+    let mut mesh = Mesh::default();
+    for el in TENT_ROWS {
+        let (sin, cos) = el.to_radians().sin_cos();
+        let r = RING_OUT + TENT_DIST * cos;
+        for i in 0..around {
+            let a = (i as f32 * TENT_STEP).to_radians();
+            mesh.verts.push([r * a.sin(), -r * a.cos(), TENT_DIST * sin]);
+        }
+    }
+    let steps = (TENT_LEVELS - 1) as f32;
+    for (k, pair) in (0u32..).zip(TENT_ROWS.windows(2)) {
+        let el = (pair[0] + pair[1]) * 0.5;
+        for i in 0..around {
+            let d = (i as f32 + 0.5) * TENT_STEP;
+            let light = tent_light(if d > 180.0 { d - 360.0 } else { d }, el);
+            let next = (i + 1) % around;
+            mesh.faces.push(vec![
+                k * around + i,
+                k * around + next,
+                (k + 1) * around + next,
+                (k + 1) * around + i,
+            ]);
+            mesh.mats
+                .push(((light / TENT_MOST).clamp(0.0, 1.0).sqrt() * steps).round() as u8);
+        }
+    }
+    let mats = (0..TENT_LEVELS)
+        .map(|q| {
+            let level = (q as f32 / steps).powi(2) * TENT_MOST;
+            mat::emissive(TENT_TINT, level).named(&format!("amc_tent_{q:02}"))
+        })
+        .collect();
+    (mesh, mats)
+}
+
+/// The ring in its tent, centred on its sprite: one plate serves both dials, and nothing but the
+/// tent lights it.
 fn ring_scene() -> Scene {
     let mut s = Scene::new(
         "amg_mbux_classic_ring",
         Frame::square(0.0, 0.0, RING_SPRITE).scaled(MASTER_SCALE),
     );
-    s.rig = ring_rig();
+    s.rig = Rig {
+        lights: Vec::new(),
+        hdri: 0.0,
+        hdri_rot: 0.0,
+        target: [0.0, 0.0, 0.0],
+        exposure: 0.0,
+    };
+    s.swing.clear();
     s.samples = SPRITE_SAMPLES;
-    s.passes = Passes {
-        beauty: true,
-        swing: true,
-        data: true,
-        ao: false,
-        rmh: false,
-        emission: false,
-    };
-    let chrome = mat::polished(metal::CHROME).rough(RING_ROUGH).named("amc_ring_chrome");
-    s.add(Part::mesh("ring", [0.0, 0.0], 0.0, ring_mesh(), vec![chrome]));
-    s
-}
-
-/// The page frame's rig: the hero rig over the cockpit envelope, dimmed.
-fn studio() -> Rig {
-    let mut r = Rig::hero(STUDIO_SPAN, SWING[0]).at(STUDIO_AT[0], STUDIO_AT[1], 0.0);
-    for l in &mut r.lights {
-        if l.name.starts_with("sky") {
-            l.power *= SKY_SHARE;
-        }
-    }
-    r.hdri *= HDRI_SHARE;
-    r.power(PLATE_POWER)
-}
-
-/// One cross-section point of a swept part: offset (px, outwards), height (px), and the material
-/// slot of the band from this point to the next. Every point is a hard edge.
-type SectionPoint = (f32, f32, u8);
-
-/// The centre page's path (its rounded rectangle, clockwise on screen).
-fn page_path() -> Vec<[f32; 2]> {
-    let o = Outline::rrect(
-        PAGE[0] + PAGE[2] * 0.5,
-        PAGE[1] + PAGE[3] * 0.5,
-        PAGE[2],
-        PAGE[3],
-        PAGE_R,
-        PAGE_SEGS,
-    );
-    let mut pts = o.points.clone();
-    if o.area() < 0.0 {
-        pts.reverse();
-    }
-    pts
-}
-
-/// The page edge's cross-section: inner chamfer (slot 1, glass), flat land (slot 2), outer
-/// chamfer (slot 1); the floor is slot 0.
-fn page_section() -> [SectionPoint; 4] {
-    let (hw, hl) = (PAGE_EDGE_W * 0.5, PAGE_LAND_W * 0.5);
-    [(-hw, 0.0, 1), (-hl, PAGE_EDGE_H, 2), (hl, PAGE_EDGE_H, 1), (hw, 0.0, 0)]
-}
-
-/// Sweeps the closed `section` round the closed `path` (clockwise on screen, so the offset runs
-/// outwards); the band from each section point to the next takes that point's slot. Every section
-/// point gets two vertex columns at the same place, joined by a zero-width band, so the smooth
-/// shading runs only along the path and never across a hard edge, while the solid stays closed.
-/// The result is a closed solid whose faces point outwards in Blender's y-up, in absolute local
-/// px.
-fn sweep(path: &[[f32; 2]], section: &[SectionPoint]) -> Mesh {
-    let n = path.len();
-    let mut mesh = Mesh {
-        smooth: true,
-        ..Mesh::default()
-    };
-    if n < 3 || section.len() < 3 {
-        return mesh;
-    }
-    let cols: Vec<SectionPoint> = section
-        .iter()
-        .flat_map(|&(d, z, slot)| [(d, z, 0), (d, z, slot)])
-        .collect();
-    let unit = |v: [f32; 2]| {
-        let l = v[0].hypot(v[1]).max(1e-6);
-        [v[0] / l, v[1] / l]
-    };
-    for i in 0..n {
-        let (prev, at, next) = (path[(i + n - 1) % n], path[i], path[(i + 1) % n]);
-        let (a, b) = (
-            unit([at[0] - prev[0], at[1] - prev[1]]),
-            unit([next[0] - at[0], next[1] - at[1]]),
-        );
-        let t = unit([a[0] + b[0], a[1] + b[1]]);
-        // Clockwise on screen (y down), the outward normal is (t.y, -t.x).
-        for &(d, z, _) in &cols {
-            mesh.verts.push([at[0] + t[1] * d, at[1] - t[0] * d, z]);
-        }
-    }
-    let m = cols.len();
-    let v = |i: usize, j: usize| ((i % n) * m + j % m) as u32;
-    for i in 0..n {
-        for (j, &(_, _, slot)) in cols.iter().enumerate() {
-            mesh.faces
-                .push(vec![v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)]);
-            mesh.mats.push(slot);
-        }
-    }
-    if signed_volume(&mesh) < 0.0 {
-        for f in &mut mesh.faces {
-            f.reverse();
-        }
-    }
-    mesh
-}
-
-/// The signed volume of a mesh in Blender's y-up (positive when its faces point outwards).
-fn signed_volume(m: &Mesh) -> f32 {
-    let p = |i: u32| {
-        let q = m.verts.get(i as usize).copied().unwrap_or([0.0; 3]);
-        [q[0], -q[1], q[2]]
-    };
-    let mut vol = 0.0;
-    for f in &m.faces {
-        for k in 1..f.len().saturating_sub(1) {
-            let (a, b, c) = (p(f[0]), p(f[k]), p(f[k + 1]));
-            let cross = [
-                b[1] * c[2] - b[2] * c[1],
-                b[2] * c[0] - b[0] * c[2],
-                b[0] * c[1] - b[1] * c[0],
-            ];
-            vol += (a[0] * cross[0] + a[1] * cross[1] + a[2] * cross[2]) / 6.0;
-        }
-    }
-    vol
-}
-
-/// A frame round a mesh's footprint plus [`MARGIN`], on whole px, with an even width and height.
-fn frame_round(m: &Mesh) -> Frame {
-    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for v in &m.verts {
-        x0 = x0.min(v[0]);
-        y0 = y0.min(v[1]);
-        x1 = x1.max(v[0]);
-        y1 = y1.max(v[1]);
-    }
-    let (x, y) = ((x0 - MARGIN).floor(), (y0 - MARGIN).floor());
-    let even = |s: f32| if s % 2.0 == 0.0 { s } else { s + 1.0 };
-    let (w, h) = (even((x1 + MARGIN).ceil() - x), even((y1 + MARGIN).ceil() - y));
-    Frame::rect(x, y, w, h)
-}
-
-/// The page edge's chamfers: black glass under a gloss coat that is not a mirror.
-fn page_glass() -> Mat {
-    Mat::new("dielectric", "amc_page_glass")
-        .color([0.004, 0.004, 0.005])
-        .rough(0.3)
-        .set("coat", 1.0)
-        .set("coat_rough", 0.18)
-}
-
-/// The centre page's glass edge.
-fn page_scene() -> Scene {
-    let mesh = sweep(&page_path(), &page_section());
-    let mut s = Scene::new("amg_mbux_classic_page", frame_round(&mesh).scaled(MASTER_SCALE));
-    s.rig = studio();
-    s.samples = TUBE_SAMPLES;
-    s.passes = Passes {
-        beauty: true,
-        swing: true,
-        data: true,
-        ao: true,
-        rmh: false,
-        emission: false,
-    };
-    let floor = mat::matte([0.006, 0.006, 0.007]).named("amc_floor");
-    let land = mat::anodised([0.012, 0.013, 0.016]).named("amc_page_land");
+    s.passes = Passes::BEAUTY;
+    let chrome = |rough: f32, name: &str| mat::polished(metal::CHROME).rough(rough).named(name);
     s.add(Part::mesh(
-        "page_edge",
+        "ring",
         [0.0, 0.0],
         0.0,
-        mesh,
-        vec![floor, page_glass(), land],
+        ring_mesh(),
+        vec![
+            chrome(LAND_ROUGH, "amc_ring_land"),
+            chrome(CHAMFER_ROUGH, "amc_ring_chamfer"),
+        ],
     ));
+    let (panels, mats) = tent();
+    s.add(Part::mesh("tent", [0.0, 0.0], 0.0, panels, mats));
     s
 }
 
@@ -1236,26 +1114,12 @@ fn page_scene() -> Scene {
 mod tests {
     use super::*;
     use crate::hero::part::Shape;
-    use std::collections::HashMap;
 
     fn mesh_of(p: &Part) -> &Mesh {
         let Shape::Mesh(m) = &p.shape else {
             panic!("{} is a mesh, not {:?}", p.name, p.shape);
         };
         m
-    }
-
-    /// Every edge is shared by exactly two faces running opposite ways (a closed solid).
-    fn closed(m: &Mesh) -> bool {
-        let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
-        for f in &m.faces {
-            for k in 0..f.len() {
-                *edges.entry((f[k], f[(k + 1) % f.len()])).or_default() += 1;
-            }
-        }
-        edges
-            .iter()
-            .all(|(&(a, b), &n)| n == 1 && edges.get(&(b, a)) == Some(&1))
     }
 
     /// The z of a face's normal in Blender's y-up (Newell's method, not normalised).
@@ -1280,116 +1144,164 @@ mod tests {
 
     #[test]
     fn the_part_list_is_the_boards_still_parts() {
-        let plates = plates();
-        let stems: Vec<&str> = plates.iter().map(|p| p.stem).collect();
-        assert_eq!(stems, ["ring", "page"]);
-        assert_eq!(plates[0].scene.parts.len(), 1);
-        assert_eq!(plates[1].scene.parts.len(), 1);
-        assert_ne!(plates[0].scene.name, plates[1].scene.name);
-        for p in &plates {
-            assert!(p.at_least < p.level.p95 && p.level.cap < p.level.peak, "{}", p.stem);
-            assert!(!p.scene.passes.emission && !p.scene.passes.rmh, "{}", p.stem);
-            // Three key azimuths, the rest first, and nothing in the scene emits light or is red.
-            assert_eq!(p.scene.rigs().len(), SWING.len(), "{}", p.stem);
-            for (i, az) in SWING.iter().enumerate() {
-                assert_eq!(key_azimuth(&p.scene, i), *az, "{}", p.stem);
-            }
-            for m in p.scene.materials() {
-                let kind = m.v.get("kind").and_then(|k| k.as_str()).unwrap_or("");
-                assert!(matches!(kind, "metal" | "dielectric"), "{}: {kind}", m.name());
-                assert!(m.v.get("emit_strength").is_none(), "{} glows", m.name());
-            }
-        }
         let names: Vec<&str> = pictures(&flat_land(0.0)).iter().map(|p| p.stem).collect();
         assert_eq!(names, ["face_speedo", "face_tach", "page_land"]);
+        // One light and one picture: a ring on a screen does not move its shine.
+        let s = ring_scene();
+        assert_eq!(s.rigs().len(), 1);
+        assert_eq!(s.passes, Passes::BEAUTY);
+        let parts: Vec<&str> = s.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(parts, ["ring", "tent"]);
+        // The ring is polished metal, and only the tent gives light, with no colour in it.
+        for m in &s.parts[0].mats {
+            assert_eq!(m.v.get("finish").and_then(|f| f.as_str()), Some("polished"));
+            assert!(m.v.get("emit_strength").is_none(), "{} glows", m.name());
+        }
+        assert_eq!(s.materials().len(), 2 + TENT_LEVELS);
+        let [r, g, b] = TENT_TINT;
+        assert!((r - g).abs() < 0.05 && (b - g).abs() < 0.05);
     }
 
     #[test]
     fn everything_sits_where_the_board_draws_it() {
         assert_eq!(SPEEDO_AT, [-434.0, -45.0]);
         assert_eq!(TACH_AT, [434.0, -45.0]);
-        assert_eq!(PAGE, [-190.0, -195.0, 380.0, 260.0]);
-        assert_eq!(WINDOW, [-187.0, -192.0, 374.0, 254.0]);
+        assert_eq!(PAGE, [-340.0, -265.0, 680.0, 355.0]);
         assert_eq!(RING_SPRITE, 466.0);
         let [ex, ey, ew, eh] = ENVELOPE;
-        for p in plates() {
-            let f = p.scene.frame;
-            let (w, h) = f.resolution();
-            assert_eq!((w % 2, h % 2), (0, 0), "{}: {w}x{h}", p.stem);
-            assert_eq!(f.scale, MASTER_SCALE, "{}", p.stem);
-            assert!(f.w.fract() == 0.0 && f.h.fract() == 0.0 && f.x.fract() == 0.0 && f.y.fract() == 0.0);
-        }
+        let f = ring_scene().frame;
+        assert_eq!(f.resolution(), (932, 932));
+        assert_eq!(f.scale, MASTER_SCALE);
         // The ring's sprite is centred on its dial, and on both dials it stays in the envelope.
         for at in [SPEEDO_AT, TACH_AT] {
             assert!(at[0] - RING_OUT >= ex && at[0] + RING_OUT <= ex + ew);
             assert!(at[1] - RING_OUT >= ey && at[1] + RING_OUT <= ey + eh);
         }
-        let f = page_scene().frame;
-        assert_eq!((f.x, f.y, f.w, f.h), (-201.0, -206.0, 402.0, 282.0));
+        assert!(PAGE[1] >= ey && PAGE[1] + PAGE[3] <= ey + eh);
     }
 
     #[test]
-    fn the_ring_is_five_px_at_the_top_and_open_at_the_bottom() {
-        // Photos 01 and 02: broad across the top, a third of that at the sides and below.
-        assert!((ring_width(0.0) - 4.8 * UNIT).abs() < 1e-3);
-        assert!((ring_width(-46.0) - 4.8 * UNIT).abs() < 0.02);
-        for d in [-RING_END, -110.0, 100.0, RING_END] {
-            assert!((ring_width(d) - 1.4 * UNIT).abs() < 1e-3, "{d}: {}", ring_width(d));
-        }
+    fn the_ring_has_one_inner_edge_and_is_open_at_the_bottom() {
         let scene = ring_scene();
         let m = mesh_of(&scene.parts[0]);
         let mut end = 0.0_f32;
+        let (mut least, mut most) = (f32::MAX, 0.0_f32);
         for v in &m.verts {
-            let (r, d) = (v[0].hypot(v[1]), v[0].atan2(-v[1]).to_degrees());
+            let (r, d) = (v[0].hypot(v[1]) / UNIT, v[0].atan2(-v[1]).to_degrees());
             end = end.max(d.abs());
-            let w = ring_width(d);
-            assert!(r <= RING_OUT + 1e-2 && r >= RING_OUT - w - 1e-2, "r {r} at {d}");
+            (least, most) = (least.min(r), most.max(r));
             assert!((v[2] - RING_LIFT).abs() < 5.0, "z {} at {d}", v[2]);
         }
+        assert!((least - RING_IN).abs() < 1e-2 && (most - 211.0).abs() < 1e-2);
         assert!((end - RING_END).abs() < 0.01, "ends at {end}");
-        // It is one smooth sheet, a face per material slot, and every face looks at the viewer.
+        // It is one smooth sheet of two bands, and every face looks at the viewer.
         assert!(m.smooth && m.faces.len() == m.mats.len());
-        for f in &m.faces {
+        let mut land_out = 0.0_f32;
+        for (f, &slot) in m.faces.iter().zip(&m.mats) {
             assert!(normal_z(m, f) > 0.0, "a face looks away");
-        }
-    }
-
-    #[test]
-    fn the_rings_section_is_a_bevel_a_crown_and_a_bevel() {
-        let s = ring_section();
-        assert_eq!(s.len(), RING_ROWS);
-        assert_eq!((s[0].0, s[RING_ROWS - 1].0), (0.0, 1.0));
-        assert!(s.windows(2).all(|p| p[1].0 > p[0].0));
-        // It rises from the inner edge, then falls to the outer one.
-        let top = s.iter().map(|p| p.1).fold(f32::MIN, f32::max);
-        assert!(top > 0.0 && s[RING_ROWS - 1].1 < -0.3, "{s:?}");
-        assert!((ring_slope(0.0) + 20.0).abs() < 1e-4);
-        assert!((ring_slope(0.5) - 26.0).abs() < 1e-4);
-        assert!((ring_slope(1.0) - 40.0).abs() < 1e-4);
-    }
-
-    #[test]
-    fn the_rings_light_starts_at_the_kits_azimuth_and_swings() {
-        let r = ring_rig();
-        assert_eq!(r.lights[0].az, SWING[0]);
-        assert_eq!(r.hdri_rot, SWING[0]);
-        // The run is brightest at its middle and dies away at both ends.
-        let power = |name: &str| r.lights.iter().find(|l| l.name == name).map_or(0.0, |l| l.power);
-        assert!(power("key1") < power("key0") && power("key0") < power("key2"));
-        assert!(power("key5") < power("key4") && power("key4") < power("key3"));
-        let rigs = ring_scene().rigs();
-        for (rig, az) in rigs.iter().zip(SWING) {
-            assert_eq!(rig.lights.len(), r.lights.len());
-            for (l, rest) in rig.lights.iter().zip(&r.lights) {
-                assert!((l.az - rest.az - (az - SWING[0])).abs() < 1e-4, "{}", l.name);
-                assert_eq!(l.power, rest.power);
+            if slot == 0 {
+                for &v in f {
+                    let v = m.verts[v as usize];
+                    land_out = land_out.max(v[0].hypot(v[1]) / UNIT - RING_IN);
+                }
             }
         }
-        // The ring is polished chrome, but its highlight is wide enough to be a gradient.
-        let ring = ring_scene();
-        let m = ring.materials();
-        assert_eq!(m[0].v.get("finish").and_then(|f| f.as_str()), Some("polished"));
-        assert!(m[0].v.get("rough").and_then(serde_json::Value::as_f64).unwrap_or(0.0) >= 0.1);
+        assert!((land_out - RING_LAND).abs() < 0.25, "the land is {land_out} wide");
+    }
+
+    #[test]
+    fn the_rings_section_is_a_flat_land_and_a_chamfer() {
+        let s = ring_section();
+        assert_eq!((s[0].0, s[s.len() - 1].0), (0.0, 1.0));
+        // It falls outwards all the way, ever steeper.
+        assert!(s.windows(2).all(|p| p[1].0 > p[0].0 && p[1].1 < p[0].1));
+        assert!((ring_fall(0.0) - LAND_FALL).abs() < 1e-4);
+        assert!((ring_fall(0.1) - LAND_FALL).abs() < 1e-4);
+        assert!((ring_fall(1.0) - CHAMFER_FALL[1]).abs() < 1e-4);
+        assert!((0..100).all(|i| ring_fall(i as f32 / 100.0) <= ring_fall((i + 1) as f32 / 100.0) + 1e-5));
+    }
+
+    /// Photos 01 and 02: the light of each degree of the ring, as a share of that at 12 o'clock.
+    #[test]
+    fn the_rings_light_is_the_photos() {
+        let chamfer = 211.0 - RING_IN - RING_LAND;
+        let all = |a: f32| land_light(a) * RING_LAND + chamfer_light(a) * 0.82 * chamfer;
+        for (a, share) in [
+            (10.0, 0.93),
+            (30.0, 0.85),
+            (50.0, 0.81),
+            (60.0, 0.77),
+            (70.0, 0.56),
+            (90.0, 0.16),
+            (110.0, 0.14),
+            (120.0, 0.14),
+        ] {
+            assert!((all(a) / all(0.0) - share).abs() < 0.05, "{a}: {}", all(a) / all(0.0));
+        }
+        // Down the sides only the land is left, a line at 0.25 to 0.30 with black outside it.
+        for a in 85..=125 {
+            assert!(
+                (0.25..=0.30).contains(&land_light(a as f32)),
+                "{a}: {}",
+                land_light(a as f32)
+            );
+            assert!(chamfer_light(a as f32) <= CHAMFER_DARK + 1e-6, "{a}");
+        }
+        assert!((0..=140).all(|a| land_light(a as f32) > 0.12) && land_light(0.0) <= RING_TOP + 1e-6);
+    }
+
+    #[test]
+    fn the_tent_stands_outside_the_picture_and_lights_both_bands() {
+        let scene = ring_scene();
+        let m = mesh_of(&scene.parts[1]);
+        assert_eq!(m.faces.len(), m.mats.len());
+        assert!(m.mats.iter().all(|&q| usize::from(q) < TENT_LEVELS));
+        let half = RING_SPRITE * 0.5;
+        for v in &m.verts {
+            assert!(v[0].abs().max(v[1].abs()) > half || v[0].hypot(v[1]) > half * 1.5);
+        }
+        // What each band mirrors is the light it should show.
+        for d in [0.0, 40.0, 75.0, 110.0] {
+            let land = tent_light(d, 90.0 - 2.0 * LAND_FALL) * CHROME_LUMA;
+            assert!((land - land_light(d)).abs() < 1e-4, "{d}");
+            let chamfer = tent_light(d, 90.0 - 2.0 * CHAMFER_FALL[0]) * CHROME_LUMA;
+            assert!((chamfer - chamfer_light(d) * 1.03).abs() < 1e-4, "{d}");
+        }
+        // The same to both sides.
+        for (d, el) in [(20.0, 66.0), (70.0, 40.0), (130.0, 66.0)] {
+            assert_eq!(tent_light(d, el), tent_light(-d, el));
+        }
+        // Its brightest step holds the brightest light the ring is to show.
+        assert!(tent_light(0.0, 66.0) <= TENT_MOST && tent_light(0.0, 50.0) <= TENT_MOST);
+    }
+
+    #[test]
+    fn the_glass_line_stands_inside_the_ring_over_the_upper_half() {
+        let at = |r: f32, d: f32| {
+            let (sin, cos) = d.to_radians().sin_cos();
+            glass_line(r * sin, -r * cos)
+        };
+        assert_eq!(at(LINE_AT, 0.0)[3], 1.0);
+        assert_eq!(at(LINE_AT, 60.0)[3], 1.0);
+        for (r, d) in [(LINE_AT, 100.0), (LINE_AT, 180.0), (205.2, 0.0), (201.0, 0.0)] {
+            assert_eq!(at(r, d)[3], 0.0, "{r} at {d}");
+        }
+        // At the top it is dimmer than the ring (0.5 to 0.6 of it in the photos, once the lens has
+        // softened a line this thin), and it fades to the sides.
+        let light = |d: f32| {
+            let c = at(LINE_AT, d);
+            img::luma(c[0], c[1], c[2])
+        };
+        let share = light(0.0) / RING_TOP;
+        assert!((0.6..0.8).contains(&share), "{share}");
+        assert!(light(0.0) > light(45.0) && light(45.0) > light(80.0));
+        // It never lies on the ring.
+        let mut ring = Img::from_fn(932, 932, 4, |_, _| [0.0, 0.0, 0.0, 1.0]);
+        add_glass_line(&mut ring);
+        assert!(ring.data.chunks_exact(4).all(|p| p == [0.0, 0.0, 0.0, 1.0]));
+        let mut empty = Img::new(932, 932, 4);
+        add_glass_line(&mut empty);
+        assert!(empty.data.chunks_exact(4).any(|p| p[3] == 1.0));
     }
 
     #[test]
@@ -1420,13 +1332,12 @@ mod tests {
             let x = n as f32 * 0.5 + r * UNIT * MASTER_SCALE;
             im.get(x as usize, n / 2, 3)
         };
-        // Opaque from the middle to past the ring's thinnest inner edge, then nothing.
-        let thin = RING_OUT / UNIT - 1.4;
+        // Opaque from the middle to under the ring, then nothing.
         assert_eq!(alpha(0.0), 1.0);
-        assert_eq!(alpha(thin), 1.0);
+        assert_eq!(alpha(RING_IN + RING_LAND), 1.0);
         assert_eq!(alpha(FACE_GROUND + 1.0), 0.0);
         // Between the picture's edge and the ring the ground is black.
-        let x = (n as f32 * 0.5 + (FACE_CLIP + 2.5) * UNIT * MASTER_SCALE) as usize;
+        let x = (n as f32 * 0.5 + (FACE_CLIP + 1.0) * UNIT * MASTER_SCALE) as usize;
         assert_eq!(
             [im.get(x, n / 2, 0), im.get(x, n / 2, 1), im.get(x, n / 2, 2)],
             [0.0; 3]
@@ -1434,14 +1345,22 @@ mod tests {
     }
 
     #[test]
-    fn the_window_is_the_landscape_with_round_corners() {
-        let im = window_plate(&flat_land(0.4));
-        assert_eq!((im.w, im.h), (748, 508));
-        assert_eq!(im.get(0, 0, 3), 0.0);
-        assert_eq!(im.get(im.w - 1, im.h - 1, 3), 0.0);
-        assert_eq!(im.get(im.w / 2, 0, 3), 1.0);
-        assert_eq!(im.get(im.w / 2, im.h / 2, 3), 1.0);
+    fn the_pages_picture_is_open_and_soft_at_its_ends() {
+        let im = page_plate(&flat_land(0.4));
+        assert_eq!((im.w, im.h), (1360, 710));
+        let alpha = |x: f32, y: f32| im.get((x * (im.w - 1) as f32) as usize, (y * (im.h - 1) as f32) as usize, 3);
+        for (x, y) in [(0.0, 0.5), (1.0, 0.5), (0.5, 0.0), (0.5, 1.0)] {
+            assert!(alpha(x, y) < 0.003, "an edge at {x}, {y}");
+        }
+        assert_eq!(alpha(0.5, 0.5), 1.0);
         assert!((im.get(im.w / 2, im.h / 2, 0) - 0.4).abs() < 1e-3);
+        // No step anywhere along its middle row and column.
+        for i in 1..im.w {
+            assert!((im.get(i, im.h / 2, 3) - im.get(i - 1, im.h / 2, 3)).abs() < 0.02);
+        }
+        for j in 1..im.h {
+            assert!((im.get(im.w / 2, j, 3) - im.get(im.w / 2, j - 1, 3)).abs() < 0.03);
+        }
     }
 
     #[test]
@@ -1500,8 +1419,15 @@ mod tests {
         let dir = std::env::temp_dir().join("fh6-forge-amc-gate");
         std::fs::create_dir_all(&dir).expect("a folder for the test");
         let grey = |v: f32| Img::from_fn(8, 8, 4, |_, _| [v, v, v, 1.0]);
-        // Mid grey is luminance 0.214: over the still parts' p95, and too dull for the ring.
-        assert!(write_runtime(&dir, "a.png", grey(0.5), &STILL, 0.0, 1).is_err());
+        // Mid grey is luminance 0.214: rolled off under the ground's limit, and too dull for the
+        // ring. A level whose roll-off lies over its own limit refuses it.
+        let loose = Level {
+            knee: 0.3,
+            cap: 0.4,
+            ..GROUND
+        };
+        assert!(write_runtime(&dir, "a.png", grey(0.5), &loose, 0.0, 1).is_err());
+        assert!(write_runtime(&dir, "a.png", grey(0.5), &GROUND, 0.0, 1).is_ok());
         assert!(write_runtime(&dir, "b.png", grey(0.5), &RING, RING_P95_MIN, 1).is_err());
         let ok = write_runtime(&dir, "c.png", grey(0.75), &RING, RING_P95_MIN, 1).expect("in range");
         assert!(ok.p95 > RING_P95_MIN && ok.peak < RING.peak && ok.size() == "8x8");
@@ -1524,25 +1450,5 @@ mod tests {
         assert!((luminance_peak(&im) - img::srgb_decode(0.5)).abs() < 1e-3);
         assert_eq!(quantile(&mut [3.0, 1.0, 2.0], 0.5), 2.0);
         assert_eq!(quantile(&mut [], 0.95), 0.0);
-    }
-
-    #[test]
-    fn the_pages_edge_is_a_closed_frame_round_the_boards_rectangle() {
-        let page = page_scene();
-        let m = mesh_of(&page.parts[0]);
-        assert!(m.smooth && !m.faces.is_empty() && m.faces.len() == m.mats.len());
-        assert!(closed(m) && signed_volume(m) > 0.0);
-        for (f, &slot) in m.faces.iter().zip(&m.mats) {
-            // The library flips slot 1's downward faces (needle lume); none of ours points down.
-            assert!(slot != 1 || normal_z(m, f) >= -1e-3, "a slot-1 face points down");
-        }
-        assert!(Outline { points: page_path() }.area() > 0.0);
-        let x = m.verts.iter().map(|v| v[0]);
-        let (x0, x1) = (x.clone().fold(f32::MAX, f32::min), x.fold(f32::MIN, f32::max));
-        assert!((x0 - (PAGE[0] - PAGE_EDGE_W * 0.5)).abs() < 0.05);
-        assert!((x1 - (PAGE[0] + PAGE[2] + PAGE_EDGE_W * 0.5)).abs() < 0.05);
-        // Its glass is no mirror, and its studio is the hero rig turned down.
-        assert!(page_glass().v.get("coat_rough").and_then(serde_json::Value::as_f64) >= Some(0.15));
-        assert!((studio().lights[0].power - 1.6 * PLATE_POWER).abs() < 1e-4);
     }
 }
