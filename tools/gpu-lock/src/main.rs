@@ -75,7 +75,8 @@ at a time beside the local one: preview-export, sequences, before and after fram
 card and both light slots. While it is the first in line for the card it takes both light slots,
 ahead of every light job in line, and then the card. Until it has both, the next job in line for
 the card goes first, so the card never stands idle for it. It gives the light slots back when a
-merge job goes ahead of it, and when one job keeps the card for 20 minutes after it had both.
+merge job goes ahead of it, when the job on the card needs one itself (a light job started by the
+same thread), and when one job keeps the card for 20 minutes after it had both.
 The cloud lane is the pool of up to five pods with
 two jobs each (gpu-cloud.lock, gpu-cloud-2.lock to gpu-cloud-10.lock); the penpot lane is the ten
 local Penpot MCP copies (penpot-1.lock to penpot-10.lock: slot n is the MCP server penpot-n;

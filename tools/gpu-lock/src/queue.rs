@@ -27,8 +27,8 @@
 //! more, and only when it has both light slots does it take the card. Until then the next card job
 //! goes first. So the card never stands idle for it while somebody else could use it: on 2026-12-22
 //! measurements took the card first and then held it idle for up to 13 minutes, waiting for light
-//! jobs. It gives the light slots back when a merge job goes ahead of it, and when one job keeps
-//! the card for [`LIGHT_HELD`] after it had both.
+//! jobs. It gives the light slots back when a merge job goes ahead of it, when the job on the card
+//! needs one itself, and when one job keeps the card for [`LIGHT_HELD`] after it had both.
 //!
 //! An id is the time the run joined in nanoseconds, then its process id, both zero-padded, so
 //! the names sort in the order the runs joined. Each place has a class ([`Priority`], the
@@ -1596,6 +1596,18 @@ impl Lights {
         self.slots.iter().any(|(place, _)| place.asked_to_let_go())
     }
 
+    /// Whether the thread that has the card waits for a light slot since: its script has started a light
+    /// job, or a run that is `--alone` goes under its own `take`. Who kept the light slots from it and
+    /// waited for the card would wait for ever, and so would the other.
+    fn needed_by(&self, home: &Home, holder: &SlotLock) -> bool {
+        let now = clock::now_secs();
+        scan(home, Lane::Light, None).waiting().any(|ticket| {
+            ticket.who.thread == holder.who.thread
+                && now.saturating_sub(ticket.joined) <= holder.held + 1
+                && !self.slots.iter().any(|(place, _)| place.id() == ticket.id)
+        })
+    }
+
     /// Beats for the slots it holds. The run still waits, so their time limit moves on before it could
     /// stop anything. `false` when it was asked to let go.
     fn keep_up(&mut self, home: &Home) -> bool {
@@ -1712,6 +1724,13 @@ pub fn wait_alone(
             .map(|lock| (lock.who.clone(), lock.started.clone()));
         if !first {
             lights.let_go(home, "given back: another run goes first");
+        } else if view
+            .holders()
+            .next()
+            .is_some_and(|holder| lights.needed_by(home, holder))
+        {
+            lights.let_go(home, "given back: the job on the card needs one");
+            given_back_for.clone_from(&on_the_card);
         } else if given_back_for.is_none() || given_back_for != on_the_card {
             given_back_for = None;
             lights.gather(home, who, trust_beats)?;

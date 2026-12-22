@@ -734,6 +734,28 @@ fn a_run_alone_gives_the_light_slots_back_while_a_long_job_keeps_the_card() {
 }
 
 #[test]
+fn a_run_alone_gives_way_to_the_light_jobs_of_the_run_that_has_the_card() {
+    // Each would wait for the other otherwise: a script that holds the card starts a light job, and a
+    // thread that took the card starts a run of its own that is `--alone`.
+    for (name, lane, extra) in [
+        ("alone-nested", "light", &[] as &[&str]),
+        ("alone-both", "local", &["--alone"]),
+    ] {
+        let folder = Folder::new(name);
+        let mut take = folder.hold("Script", "local", "gpu.lock", &[]);
+        let mut bench = folder.run("Bench", "local", 100, &["--alone"]);
+        wait_until("the bench to have both light slots", LONG, || {
+            folder.has_both_light_slots("Bench")
+        });
+        let mut inside = folder.run("Script", lane, 100, extra);
+        assert_eq!(finish(&mut inside, LONG), 0, "the bench gives the slots back");
+        assert!(!folder.started("Bench"), "the card is still the script's");
+        folder.let_go("Script", "local", &mut take);
+        assert_eq!(finish(&mut bench, LONG), 0);
+    }
+}
+
+#[test]
 fn a_run_alone_under_its_threads_own_take_gets_both_light_slots() {
     let folder = Folder::new("alone-take");
     let mut take = folder.hold("Bench", "local", "gpu.lock", &[]);
