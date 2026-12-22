@@ -46,3 +46,6 @@ Known misses, stated in the request: at the GT-R's size the compact MPH reads 2.
 
 ### 2026-12-22 · Board r3.1: R0 PASS, cockpit and compact
 Lead · Design, 09:32 UTC (`D:\FH6\dashes\harmonograph_drive\boards\r3_1_review_orch-reviewers\FINDINGS.md`): yes to the cockpit layout, the compact layout (MPH and wordmark as they are), the weight at 1 ÷ ratio, the studio panorama as the one ComfyUI asset, and the Blender plates. To change without a new board: the pen point's glow must fade out inside the card, the dark half of the flash must be the lens's own dark, plain dark glass instead of the soot edge until a photo of a smoked plate backs it. For the plates: polished brass like the Newton & Co. photo, no streaks.
+
+### 2026-12-22 · Board r3.3: Lead · Design's changes, and a trail the kit can draw
+Posted and in Penpot (09:43 UTC). Plain dark glass, brass without grain, the pen point's glow ends inside the card, the dark half of the flash is the lens as it was before the limiter (0.009 against 0.009). My own two: throttle opens the eye of the drawing, and the slip trail has five short ghosts instead of eight full ones, because nine full copies of the line do not fit the kit's 16,384 points. Every limit of r3.1 still holds; the two compact misses stand (MPH 2.2 to 2.4 in place, wordmark 2.2).

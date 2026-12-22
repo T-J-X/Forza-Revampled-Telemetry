@@ -19,7 +19,8 @@ The dash's thread keeps this file current. Each item has a "Done:" line that is 
 
 - Board r3.1: **R0 PASS**, cockpit and compact (09:32 UTC). Its three small changes, the throttle rule and a trail that fits the kit go into r3.3 (`D:\FH6\dashes\harmonograph_drive\boards\r3\r3.3\`). The formulas are in [RESEARCH.md](RESEARCH.md) section 9.1.
 - Next: the Blender plates (rail, rods, bobs, weights, channels, maker's plate, in polished brass) and the ComfyUI studio panorama that they mirror, as recipe `tools/asset-forge/src/recipes/harmonograph_drive.rs`; then Asset check, then Lead · Design lays them beside the Newton & Co. photo and the film stills. No kit code before the plates pass.
-- Still open from step 1: the research checks, the reuse-gate notes, and a section "Housing in the wheel delete" in RESEARCH.md.
+- Board r3.3 is posted and in Penpot (09:43 UTC). First look test (light passes for polished brass, six panorama trials) waits on the local GPU lane; an asset-forge build waits on the build lane. Generators: `D:\FH6\dashes\harmonograph_drive\boards\gen\hd_parts.py` (the meshes) and `make_look.py`; output in `...\renders\2026-12-22_look-brass\`.
+- Still open from step 1: the research checks, and a section "Housing in the wheel delete" in RESEARCH.md.
 
 ## Audit 2026-12-01
 
@@ -42,7 +43,7 @@ Confirm each Cited point of [RESEARCH.md](RESEARCH.md); get a direct image of RS
 ### 3. Step 1b: reuse gate
 Run `kit-and-prebuild-reuse-gate` `KPR1` to `KPR5` (no kit; other kits' matcaps and brushed steel, the blue-noise tile, `common/`, the hero library) and write it into `RESEARCH.md`. Send the `LIBRARY GAP` lines (brass bob, smoked-glass card, steel U-channel, optional pen nib) to the pre-build thread through the coordinator.
 - Done when: the inventory is in `RESEARCH.md` and the coordinator has the gap lines.
-- Done: no
+- Done: yes (RESEARCH.md 8.1, 2026-12-22); the gap lines are superseded by the approved plates, so none were sent
 
 ### 4. Step 2: Penpot board
 On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precession from tyre slip with clutch slip as the smear, k = r_gear ÷ 3.0, a taller card (at least about 165 px, 3:2), a white line on smoked glass, the interval caption, the ink-density model kept or dropped. Draw the 4 cockpit states as separate pieces with grip-is-stillness, the new card and the limiter in the motion notes; check the envelope, gear 10 and a square emblem (`AHP11`). Write the zone table at the top of `mod.rs` and the IDs in `README.md`; export to `D:\FH6\dashes\harmonograph_drive\boards\`.
@@ -50,8 +51,8 @@ On page `07 · HarmonographDrive`, decide RESEARCH §9: the rotary form, precess
 - Done: yes (board r3.1, R0 PASS 2026-12-22)
 
 ### 5. Step 3: ComfyUI
-The smoked-glass card texture (4096² seamless, soot on glass, 3% luminance modulation or less), raw-material prompt only, vetted at 1:1 (`KPR8`, `KPR9`).
-- Done when: it has an `ASSETS.md` row, is visible under the figure, and its master is in `D:\FH6\dashes\harmonograph_drive\masters\`.
+The studio panorama that the brass, steel and glass mirror (Lead · Design, 2026-12-22, instead of the soot texture): a dark workshop with tall windows, 4096 px.
+- Done when: it has an `ASSETS.md` row, its windows can be named in the polished brass, and its master is in `D:\FH6\dashes\harmonograph_drive\masters\`.
 - Done: no
 
 ### 6. Step 4: Blender

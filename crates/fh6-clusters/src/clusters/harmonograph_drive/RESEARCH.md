@@ -117,7 +117,21 @@ Toyota UK lists 3.626, 2.189, 1.541, 1.213, 1.000, 0.767, reverse 3.438, final d
 
 ### 4.6 Drawing size and vertex budget (Computed)
 
-With 24 base turns and e^(−dT) = e^(−1.5) over the card, neighbouring turns are R (1 − e^(−1.5/24)) apart: 2.2 px at R = 36 px (the brief's 80 px table), 6.7 px at R = 110 px. A 2 px stroke needs at least 5 px spacing to read as separate lines, so **R ≥ 82.5 px, a card at least about 165 px tall**: the 640 × 80 table merges the figure into a smudge. 4,096 vertices are enough: worst chord error 0.22 px at R 110 and k 4.73 (mean segment 5.0 px).
+With 24 base turns and e^(−dT) = e^(−1.5) over the card, neighbouring turns are R (1 − e^(−1.5/24)) apart: 2.2 px at R = 36 px (the brief's 80 px table), 6.7 px at R = 110 px. A 2 px stroke needs at least 5 px spacing to read as separate lines, so **R ≥ 82.5 px, a card at least about 165 px tall**: the 640 × 80 table merges the figure into a smudge. The brief's 4,096 vertices were worked out for R 110 px and do not hold for the board's drawing.
+
+**Line budget for the board's drawing (Computed 2026-12-22, R 178 px, 0.15 px largest chord error).** The kit takes 16,384 polyline points a frame (`MAX_POINTS`) and drops a shape past that; each draw brings its own copy of its points. Its line shader tests every segment of a shape at every pixel of that shape's box.
+
+| Gear (GR86) | Turns | Points | One shape: tests a frame | In pieces of 8 segments | In pieces of 4 |
+|---|---|---|---|---|---|
+| 1st | 32 | 4,942 | 640 M | 618 draws, 6.7 M | 1,236 draws, 2.1 M |
+| 2nd | 23 | 1,878 | 243 M | 235, 4.5 M | 470, 1.4 M |
+| 3rd | 32 | 1,239 | 160 M | 155, 6.3 M | 310, 2.0 M |
+| 4th | 32 | 1,210 | 157 M | 152, 6.5 M | 303, 2.0 M |
+| 5th | 32 | 1,291 | 167 M | 162, 5.9 M | 323, 1.8 M |
+| 6th | 32 | 1,435 | 186 M | 180, 5.0 M | 359, 1.5 M |
+| R | 32 | 4,793 | 621 M | 599, 6.3 M | 1,198, 1.9 M |
+
+So the line is drawn in short pieces, never as one shape. For the slip trail, the live line plus five ghosts of its newest 35% (ghosts at 0.40 px error) take at most 13,050 points, in 1st at full throttle; nine full copies do not fit in 1st, 2nd or reverse. Not measured yet: the GPU time, and whether joints between half-transparent pieces show. First idea: draw from the oldest piece to the newest, opaque, with the colour carrying the age. Scripts: `line_budget.py` and `trail_budget.py` in `D:\FH6\dashes\harmonograph_drive\research\calc\`.
 
 ## 5. Telemetry mapping
 
@@ -185,9 +199,17 @@ The pre-build (PR #18) made **no kit** for this dash: PREBUILD.md lists Harmonog
 Shared parts it can reuse: `assets/glass/blue_noise_128.png` (on main) for dithering the faint stroke ends; `polished_steel_matcap` (PaganiHorologerie kit) or `chrome_matcap` (KineticLiquidMetal kit) for the steel channels; `brushed_steel_linear` (BugattiTourbillon kit) for the arcs' channel floor; MSDF atlases for Exo 2, Barlow Semi Condensed and Michroma (step 1 checks they exist).
 
 LIBRARY GAP: pendulum bob sprite, Ø22 per the brief (30 px runtime with margin, 60 px master), polished brass spherical bob with a small domed lamp lens on its face, off and on, rest and two G-swing keys; the shift strip (Blender, hero library), with a steel variant for the bob-finish option.
-LIBRARY GAP: smoked-glass card texture, 4096² seamless, lamp-black soot on glass with faint grain at 3% luminance modulation or less, the drawing table's surface after Tisley's projection plate (ComfyUI SDXL); the dash's bespoke ComfyUI asset.
+Dropped on 2026-12-22 (Lead · Design: plain dark glass until a photo of a smoked plate backs the soot; the ComfyUI asset is the studio panorama instead). Was: LIBRARY GAP: smoked-glass card texture, 4096² seamless, lamp-black soot on glass with faint grain at 3% luminance modulation or less, the drawing table's surface after Tisley's projection plate (ComfyUI SDXL); the dash's bespoke ComfyUI asset.
 LIBRARY GAP: machined steel U-channel profile strip for the arcs, 4096 × 64 normal and roughness, width 24 px proposed, at the rest key and two light angles (Blender); arc radius 300 is given, the width is a proposal step 1 confirms.
 LIBRARY GAP (optional): glass writing pen nib sprite, about 40 px, resting at the figure's inner end (Blender), after the Newton & Co. glass pen.
+
+### 8.1 Kit and prebuild reuse gate (2026-12-22, read on `origin/main`)
+
+- `KPR1`: yes. No kit: `program/phases/07-cluster-factory/PREBUILD.md` lists the dash as procedural only, there is no `prebuild/` folder, and its masters folder is empty.
+- `KPR2`: yes. `Shape::Polyline` with `Stroke` for the drawing, `RingLight` and bloom for the lamp rings and arcs, `anim::{Spring, Hysteresis, StrobeClock}` for slip, release and the 10 Hz pieces, `logo::CarLogo` for the maker's plate.
+- `KPR3`: yes. `HeroGear` (no pulse beside a strobe), `TabularSpeed` with its unit, `label::logo_zone`, `tach::TachArc` with its sweep and limiter cue. To check when building: the logo zone's comment caps a wordmark at 220 x 44 px, and the board's is 348 x 25 (compact 584 x 42).
+- `KPR4`: yes. The hero library's `polished`, `brushed` and `machined_alu` take the brass colour as an argument (linear 0.90, 0.515, 0.150, sampled on the Newton & Co. photo), and `Part::mesh` carries the shapes it has no builder for. Existing studio plates (`liquid_glass`, `kinetic_liquid_metal`) were made for neutral glass and mercury; they are the fallback if the panorama below fails.
+- `KPR5`: yes, two departures. (1) Four small mesh builders in the recipe (inset loft, also bent round a centre; a lathe lying in the plane; a toothed ring; a slotted head), because `Part::extrude` has one round bevel and one material, and `Part::lathe` only turns round the viewing axis. (2) One bespoke studio panorama, a dark workshop with tall windows, so that the polished brass shows one clean window reflection with dark edges, as in the Newton & Co. photo.
 
 ## 9. Departures and open questions for the board
 
@@ -202,15 +224,17 @@ LIBRARY GAP (optional): glass writing pen nib sprite, about 40 px, resting at th
 9. **Tell it apart:** LorenzButterfly (Abstract) is the other curve dash; this one is a damped, symmetric, single-stroke rosette on a small card, never two lobes in free space. Among the Psychedelic siblings it is the only one made of a single line.
 10. **Catalog text that is out of date:** the Telemetry and Risk lines say wheel speeds need a decoder extension; they are decoded now (offsets confirmed at check C).
 
-### 9.1 Drawn on board r3.1 (2026-12-22, R0 requested, not passed yet)
+### 9.1 Drawn on board r3.1 (R0 PASS 2026-12-22 09:32 UTC), with the changes of r3.3
 
-- Points 1, 2, 3, 5 and 7 are drawn as proposed. Point 4: the card is 640 × 404 and the figure 356 px across. Point 8 is dropped: the line fades with its age instead.
-- **Decay (MODEL, shares chosen by eye):** with u the share of the drawing done, e(u) = 0.2 · e^(−1.6u) + 0.8 · (1 − 0.7u). The large linear part is the pen's dry friction; it keeps the turns evenly spaced and the centre open. Amplitudes 0.70 and 0.30.
+- Points 1, 2, 3, 5 and 7 are drawn as proposed. Point 4: the card is 640 × 404 and the figure 344 px across (328 px in the compact layout), so that the glow of the pen point ends inside the card. Point 8 is dropped: the line fades with its age instead.
+- **Decay (MODEL, shares chosen by eye):** with u the share of the drawing done, e(u) = 0.2 · e^(−1.6u) + 0.8 · (1 − (1 − ε)u), with ε = 0.30 in the middle. The large linear part is the pen's dry friction; it keeps the turns evenly spaced and the centre open. Amplitudes 0.70 and 0.30.
 - **Turns (MODEL):** N · (0.62 + 0.38 · min(1, |k − round(k)| · N)), with N = 32 in the cockpit layout and 19 in the compact one. Near a whole ratio the turns lie side by side, so fewer are kept.
+- **Throttle (display rule):** ε = 0.15 at lift to 0.45 at full throttle, on the `slow` spring. The ink runs further into the centre at lift, and the eye opens under throttle.
+- **Slip trail:** the live line plus five fading ghosts of its newest 35%, spread over 16% of one lobe. That fits the kit in every gear (section 4.6).
 - **Pen point:** a lit dot on the newest end of the line; an open ring while the pen is lifted.
-- **Sliding weight (display rule, not physics):** the left weight hangs max(30, 113 ÷ max(k, 1)) px under the rail, the right one at 113 px. A real pendulum's length goes with 1 ÷ k², which would leave 1st to 3rd looking the same. Lead · Design is asked which of the two.
+- **Sliding weight (display rule, not physics):** the left weight hangs max(30, 113 ÷ max(k, 1)) px under the rail, the right one at 113 px. A real pendulum's length goes with 1 ÷ k², which would leave 1st to 3rd looking the same. Lead · Design took 1 ÷ k.
 - **Rev limiter:** the arcs' last piece before the limiter mark is the only part that strobes. Its length is the arc from the shift point to the limiter, held between 14 and 24 px. Rings, arcs and drawing are steady: 0 to 40% over the last fifth below the shift point (rings only), 100% at the shift, 60% on the limiter. In code the piece reads `sig.on_limiter` and everything else `sig.limiter_held` (PR 183, not on `main` at 09:20 UTC), with no timer of the dash's own.
-- **Open:** the card's soot edge has a written source (point 5) but no reference photo. By Lead · Design's ruling B of 2026-12-22 it stays only if a photo shows it.
+- **Card:** plain dark glass (Lead · Design). The soot edge has a written source (point 5) but no photo; if one is found, it goes to Lead · Design with the plates.
 
 ## 10. Sources
 

@@ -42,7 +42,7 @@ Master file "FH6 WheelDash v2 — Design System", page `07 · HarmonographDrive`
 | r3 · 03b limiter, strobe on | `b4640cf0-2f6a-807d-8009-2281425cd837` |
 | r3 · 03c limiter, strobe off | `b4640cf0-2f6a-807d-8009-2281427e95a7` |
 | r3 · 04 wheelspin +14% | `b4640cf0-2f6a-807d-8009-228142a25653` |
-| r3 · sheet (r3.1) | `b4640cf0-2f6a-807d-8009-228142c23ea5` |
+| r3 · sheet (r3.3) | `b4640cf0-2f6a-807d-8009-228142c23ea5` |
 | r3 · compact 01 idle | `b4640cf0-2f6a-807d-8009-22816bed7257` |
 | r3 · compact 02 cruise | `b4640cf0-2f6a-807d-8009-22816c15e92b` |
 | r3 · compact 05 build-up | `b4640cf0-2f6a-807d-8009-22816c376f8e` |
