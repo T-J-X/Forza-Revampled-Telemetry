@@ -15,6 +15,8 @@ use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 mod quarter_car;
 #[cfg(test)]
 mod record;
+#[cfg(test)]
+mod road;
 
 /// Tread Seismograph (scaffold).
 #[derive(Debug, Clone)]
