@@ -1,47 +1,89 @@
-//! The metal round the glass. **For now it is board v3's**, frame and G-meter, set to the size of the
-//! new glass: a part out of Blender waits until its render has passed (Lead · Design, 2026-12-22).
-//! Then board v5 final's frame, hub ring, G-meter and pendulum replace this file.
+//! The metal round the glass, rendered in Blender (`tools/asset-forge/src/recipes/koenigsegg_gyro.rs`):
+//! the G-meter, which hangs level left of the frame with its pendulum in it; the frame, which turns with
+//! the wheel; and the hub's ring in front of the open recess. Each is rendered in several lights, and the
+//! drive chooses between them: [`VirtualLight`](crate::common::VirtualLight) swings the lamps, and what
+//! turns under them (the frame, the pendulum) shows them from its own side.
+//!
+//! On black glass the legs run out over the last 27 px above the floor; the frame's own sprite goes on
+//! below it, because that line stays level while the frame turns.
+use fh6_core::config::LogoZone;
 use fh6_kit::cluster::Setup;
-use fh6_kit::{vec2, BlendMode, Color, ImageId, ImagePaint, Painter, Palette, Rect, Shape, Stroke, TextStyle, Vec2};
+use fh6_kit::{
+    vec2, BlendMode, Cap, Color, Gradient, ImageId, ImagePaint, Logo, Painter, Palette, Rect, Shadow, Shape, Stroke,
+    TextStyle, Vec2,
+};
 
 use super::geom::{Geom, SIDES};
+use super::screen::Colors;
 use super::KoenigseggGyro;
+use crate::common::face_light;
 
-/// Board v3's screen and its middle, in that board's px.
-const W: f32 = 660.0;
-const H: f32 = 0.6 * W;
-const C: Vec2 = Vec2 { x: 0.0, y: -23.0 };
-/// The frame sprite's side, and the G-meter's place and radius.
-const FRAME_SIDE: f32 = 930.7;
-const GC: Vec2 = Vec2 { x: -488.0, y: -23.0 };
-const GR: f32 = 88.0;
-/// The hub under the post, round the pivot: its arc's top, the chord it ends at, and half of that.
-const HUB_TOP: f32 = 0.5 * H + 8.0;
-const HUB_BOT: f32 = 248.0;
-const HUB_HALF: f32 = 140.0;
-/// Relative light of the G-meter's print.
-const STATIC_LIME: f32 = 0.27;
+/// Where the sprites lie, in local px round the frame's pivot (the recipe's `sprites`).
+const METER: [f32; 4] = [-608.0, -108.0, 266.0, 216.0];
+const FRAME: [f32; 4] = [-388.0, -274.0, 776.0, 604.0];
+const RING: [f32; 4] = [-256.0, 205.0, 512.0, 80.0];
+/// The G-meter's middle, where the pendulum hangs, and the side of the pendulum's sprite.
+const HANG: Vec2 = Vec2 { x: -500.0, y: 0.0 };
+const PENDULUM: f32 = 144.0;
+/// The pendulum's bar.
+const BAR: Vec2 = Vec2 { x: 16.0, y: 132.0 };
 
-/// The key azimuths' swing (degrees) round the rest key (the recipe's renders).
+/// The level line the metal ends on, and where it begins to run out.
+const FLOOR: f32 = 285.0;
+const FADE: f32 = 258.0;
+/// Half the frame's width, with its edge pixel.
+const HALF: f32 = 380.0;
+/// How far the frame's picture reaches under the glass, where nothing of it shows.
+const UNDER: f32 = 3.0;
+
+/// The hub's ring: its middle, and the line on its polished shoulder that is steep enough (47 to 60
+/// degrees) to look down on the screen, 9.5 to 10.7 px inside the ring's outline.
+const RING_AT: Vec2 = Vec2 { x: 0.0, y: 669.0 };
+const RING_R: f32 = 448.0;
+const SHOULDER: f32 = RING_R - 10.1;
+const SHOULDER_WIDE: f32 = 1.2;
+/// The share of the light that chrome mirrors.
+const CHROME: f32 = 0.55;
+
+/// The light's rest key and the swing to the outer ones (degrees).
 const REST_DEG: f32 = -135.0;
 const SWING_DEG: f32 = 25.0;
+/// How far the room turns with the light between two pictures of the frame (the recipe's `SLIDE`,
+/// degrees).
+const SLIDE_DEG: f32 = 3.0;
+/// The pendulum's first picture and the step to the next (the recipe's `TURNS`, degrees).
+const TURN_DEG: [f32; 2] = [-70.0, 35.0];
 
-/// The frame sprite and the G-meter plate at the light's three keys.
+/// 95th percentile and brightest light of each part as rendered: the highest reading over its three
+/// pictures, by the plate gate (this dash's `ASSETS.md`) and by the pre-check, whichever is stricter.
+const METER_LIGHT: [f32; 2] = [0.414, 0.638];
+const FRAME_LIGHT: [f32; 2] = [0.477, 0.631];
+const RING_LIGHT: [f32; 2] = [0.583, 0.638];
+
+/// The renders of each part. A set counts only when it is whole.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Art {
-    plate: [Option<ImageId>; 3],
-    frame: [Option<ImageId>; 3],
+    meter: Option<[ImageId; 3]>,
+    pendulum: Option<[ImageId; 5]>,
+    frame: Option<[ImageId; 3]>,
+    ring: Option<[ImageId; 3]>,
 }
 
 impl Art {
     pub fn load(setup: &mut Setup<'_>) -> Self {
-        let mut art = Self::default();
-        for k in 0..3 {
-            art.plate[k] = load(setup, &format!("plate_cockpit_k{k}.png"));
-            art.frame[k] = load(setup, &format!("frame_k{k}.png"));
+        Self {
+            meter: load_set(setup, "meter"),
+            pendulum: load_set(setup, "pendulum"),
+            frame: load_set(setup, "frame"),
+            ring: load_set(setup, "ring"),
         }
-        art
     }
+}
+
+/// `<name>_0.png` and on, if all of them are there.
+fn load_set<const N: usize>(setup: &mut Setup<'_>, name: &str) -> Option<[ImageId; N]> {
+    let ids: Vec<ImageId> = (0..N).map_while(|i| load(setup, &format!("{name}_{i}.png"))).collect();
+    ids.try_into().ok()
 }
 
 fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
@@ -58,158 +100,396 @@ fn load(setup: &mut Setup<'_>, name: &str) -> Option<ImageId> {
     }
 }
 
-/// Cross-fades the three keys over `rect` with the light's azimuth; false without the rest key.
-fn blend(p: &mut Painter<'_>, set: &[Option<ImageId>; 3], rect: Rect, weights: [f32; 2]) -> bool {
-    let Some(base) = set[0] else {
-        return false;
-    };
-    let swing = (weights[0] + weights[1]).min(1.0);
-    if swing < 1.0 {
-        p.scoped(|p| {
-            p.set_opacity(1.0 - swing);
-            p.fill(&Shape::rect(rect), ImagePaint::new(base, rect));
-        });
+/// Two pictures of a set, and how far the light has gone from the first to the second.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Mix {
+    pair: [usize; 2],
+    share: f32,
+}
+
+impl Mix {
+    /// Between the rest key (picture 0) and an outer one: 1 at a `swing` of -1, 2 at a swing of 1.
+    fn key(swing: f32) -> Self {
+        let swing = super::finite(swing).clamp(-1.0, 1.0);
+        Self {
+            pair: [0, if swing < 0.0 { 1 } else { 2 }],
+            share: swing.abs(),
+        }
     }
-    for (image, weight) in set.iter().skip(1).zip(weights) {
-        if let Some(image) = image {
-            if weight > 0.003 {
-                p.scoped(|p| {
-                    p.set_blend(BlendMode::Add);
-                    p.set_opacity(weight.min(1.0));
-                    p.fill(&Shape::rect(rect), ImagePaint::new(*image, rect));
-                });
+
+    /// The frame's pictures while the light has `turned` from its rest key and the frame leans by
+    /// `lean` (degrees). A part turned one way under a still light is the light turned the other way,
+    /// so the room stays where it is.
+    fn leaning(turned: f32, lean: f32) -> Self {
+        Self::key(turned / SWING_DEG - lean / SLIDE_DEG)
+    }
+
+    /// Between the two pictures on either side of the pendulum's turn.
+    fn turn(deg: f32) -> Self {
+        let at = ((super::finite(deg) - TURN_DEG[0]) / TURN_DEG[1]).clamp(0.0, 4.0);
+        let first = (at as usize).min(3);
+        Self {
+            pair: [first, first + 1],
+            share: at - first as f32,
+        }
+    }
+
+    /// Lays the two pictures over `rect`, each cut to its own `parts`, at `level` of their light. The
+    /// first covers what lies below and the second only adds its light, so nothing shines through while
+    /// one turns into the other.
+    fn lay<const N: usize>(self, p: &mut Painter<'_>, set: &[ImageId; N], rect: Rect, parts: [&[Rect]; 2], level: f32) {
+        for (i, share, cover) in [(0, 1.0 - self.share, 1.0), (1, self.share, 0.0)] {
+            let light = level * share;
+            let Some(image) = set.get(self.pair[i]) else { continue };
+            if cover == 0.0 && light < 0.002 {
+                continue;
+            }
+            let tint = Color {
+                r: light,
+                g: light,
+                b: light,
+                a: cover,
+            };
+            let paint = ImagePaint::new(*image, rect).tint(tint);
+            for part in parts[i] {
+                p.fill(&Shape::rect(*part), paint);
             }
         }
     }
-    true
 }
 
-/// The weights of the two swing keys (−25°, +25°) for the light's `angle` (radians).
-fn swing_weights(angle: f32) -> [f32; 2] {
-    let d = (angle.to_degrees() - REST_DEG) / SWING_DEG;
-    if !d.is_finite() {
-        return [0.0, 0.0];
-    }
-    let d = d.clamp(-1.0, 1.0);
-    [(-d).max(0.0), d.max(0.0)]
+/// The frame's picture round the glass: above it, below it, left and right. The two pictures of a mix
+/// meet differently: the first covers, so its parts overlap by a pixel and leave no seam when the
+/// frame turns; the second adds light, so its parts only touch.
+fn round_the_glass(glass: Rect) -> [[Rect; 4]; 2] {
+    let all = rect(FRAME);
+    let (hole, end) = (glass.expand(-UNDER), all.max);
+    [1.0, 0.0].map(|lap| {
+        [
+            Rect::from_points(all.min, vec2(end.x, hole.min.y)),
+            Rect::from_points(vec2(all.min.x, hole.max.y), end),
+            Rect::from_points(vec2(all.min.x, hole.min.y - lap), vec2(hole.min.x, hole.max.y + lap)),
+            Rect::from_points(vec2(hole.max.x, hole.min.y - lap), vec2(end.x, hole.max.y + lap)),
+        ]
+    })
+}
+
+/// The feet of the legs between the fade's first line and the floor, for a frame turned by `angle`:
+/// level lines between the frame's two outer edges.
+fn feet(angle: f32) -> [Vec2; 4] {
+    let (s, c) = angle.sin_cos();
+    let at = |side: f32, y: f32| {
+        let down = (y - side * HALF * s) / c;
+        vec2(side * HALF * c - down * s, y)
+    };
+    [at(-1.0, FADE), at(1.0, FADE), at(1.0, FLOOR), at(-1.0, FLOOR)]
+}
+
+/// The driver's own name for the crown, where the car carries the model's: not while the panel under
+/// the band shows it already.
+fn crown_name(logo: &Logo) -> Option<&str> {
+    let name = logo.custom_name.trim();
+    let brand = logo.image.is_some() || !logo.brand_name.trim().is_empty();
+    (logo.zone == LogoZone::Brand && brand && !name.is_empty()).then_some(name)
+}
+
+/// Where the ring's shoulder shows what stands `x` px beside the middle of the screen (radians from the
+/// top of the ring).
+fn on_shoulder(x: f32) -> f32 {
+    (x / SHOULDER).clamp(-1.0, 1.0).asin()
+}
+
+fn rect([x, y, w, h]: [f32; 4]) -> Rect {
+    Rect::from_xywh(x, y, w, h)
 }
 
 impl KoenigseggGyro {
-    /// The G-meter, which hangs level, and the frame, which turns with the wheel, behind the glass and
-    /// round the pivot.
+    /// The metal behind the glass and round it, on the frame's pivot.
     pub(super) fn draw_hardware(&self, p: &mut Painter<'_>, g: &Geom) {
-        let (pal, weights) = (&self.palette, swing_weights(self.light.angle()));
+        let light = self.light.angle();
+        let turned = light.to_degrees() - REST_DEG;
+        let still = Mix::key(turned / SWING_DEG);
+        self.draw_meter(p, still, light);
+        self.draw_frame(p, g, turned);
+        let level = face_light::metal(self.face, RING_LIGHT[0], RING_LIGHT[1]);
+        match &self.art.ring {
+            Some(set) => still.lay(p, set, rect(RING), [&[rect(RING)]; 2], level),
+            None => fallback_ring(p, &self.palette),
+        }
+        self.mirror_screen(p, g);
+    }
+
+    /// The ring's shoulder looks down on the screen over it: the speed's tile and the POWER and BOOST
+    /// cells, lit ones included, drawn together into a line (photo 02).
+    fn mirror_screen(&self, p: &mut Painter<'_>, g: &Geom) {
+        let c = Colors::new(&self.palette, self.face, g);
+        let Some(fan) = g.fans[0] else { return };
         p.scoped(|p| {
-            p.scale(g.glass.width() / W);
-            p.translate(-C);
-            let plate = Rect::from_xywh(-720.0, -320.0, 1440.0, 560.0);
-            if !blend(p, &self.art.plate, plate, weights) {
-                fallback_plate(p, pal);
-            }
-            self.draw_gmeter(p, pal);
-            p.rotate_about(self.motion.frame.angle(), C);
-            let frame = Rect::from_center_size(C, Vec2::splat(FRAME_SIDE));
-            if !blend(p, &self.art.frame, frame, weights) {
-                fallback_frame(p, pal);
+            p.set_blend(BlendMode::Add);
+            let mut line = |from: f32, to: f32, color: Color| {
+                if to > from {
+                    let start = from - core::f32::consts::FRAC_PI_2;
+                    let arc = Shape::arc(RING_AT, SHOULDER, SHOULDER_WIDE, start, to - from, Cap::Butt);
+                    p.fill(&arc, color.intensity(CHROME));
+                }
+            };
+            let tile = on_shoulder(g.speed_tile.outer);
+            line(-tile, tile, c.tile);
+            let light = self.cell_light(c.ink);
+            let across = |deg: f32| on_shoulder(fan.r[1] * deg.to_radians().sin());
+            let (foot, top) = (across(fan.foot), across(g.fan_top));
+            for (side, share) in SIDES
+                .into_iter()
+                .zip([self.motion.power.share(), self.motion.boost.share()])
+            {
+                let head = across(fan.foot - share * (fan.foot - g.fan_top));
+                for (from, to, color) in [(foot, head, light), (head, top, c.fan)] {
+                    if side > 0.0 {
+                        line(from, to, color);
+                    } else {
+                        line(-to, -from, color);
+                    }
+                }
             }
         });
     }
 
-    /// The G-meter's ticks, "G" and pendulum, level over its rendered housing.
-    fn draw_gmeter(&self, p: &mut Painter<'_>, pal: &Palette) {
-        let pivot = GC + vec2(0.0, -GR * 0.28);
-        let lime = pal.accent.intensity(STATIC_LIME);
-        for g in [0.0_f32, 0.25, 0.5, 0.75, 1.0, 1.5] {
-            let long = g == 0.0 || g == 1.0;
-            let (reach, width) = if long { (0.74, 2.6) } else { (0.69, 1.6) };
-            for side in SIDES {
-                let (s, c) = g.atan().sin_cos();
-                let dir = vec2(side * s, c);
-                let tick = Shape::line(pivot + dir * (GR * 0.60), pivot + dir * (GR * reach), width);
-                if g > 0.0 || side > 0.0 {
-                    p.fill(&tick, lime);
-                }
-            }
+    /// The G-meter: its housing, and the pendulum over the shadow it throws on the face.
+    fn draw_meter(&self, p: &mut Painter<'_>, still: Mix, light: f32) {
+        let level = face_light::metal(self.face, METER_LIGHT[0], METER_LIGHT[1]);
+        match &self.art.meter {
+            Some(set) => still.lay(p, set, rect(METER), [&[rect(METER)]; 2], level),
+            None => fallback_meter(p, &self.palette),
         }
-        let print = TextStyle::new(self.faces.print, 12.0).paint(lime);
-        p.text(GC + vec2(0.0, -GR * 0.5), "G", &print);
-        let (s, c) = self.motion.pendulum.angle().sin_cos();
-        let bob = pivot + vec2(-s, c) * (GR * 0.52);
-        let steel: Color = pal.roles.ink.intensity(0.75);
-        p.fill(&Shape::line(pivot, bob, 2.4), steel);
-        p.fill(&Shape::circle(bob, 7.0), pal.accent);
-        p.fill(&Shape::circle(pivot, 4.5), steel);
+        let angle = self.motion.pendulum.angle();
+        p.scoped(|p| {
+            p.translate(HANG);
+            p.rotate_about(angle, Vec2::ZERO);
+            // Away from the key light, seen from the turned bar.
+            let (s, c) = (light - angle).sin_cos();
+            let bar = Shape::round_rect(Rect::from_center_size(Vec2::ZERO, BAR), 2.0);
+            p.shadow(&bar, Shadow::new(vec2(-c, -s) * 3.0, 2.5, Color::BLACK.fade(0.5)));
+            let all = Rect::from_center_size(Vec2::ZERO, Vec2::splat(PENDULUM));
+            match &self.art.pendulum {
+                Some(set) => Mix::turn(angle.to_degrees()).lay(p, set, all, [&[all]; 2], level),
+                None => fallback_pendulum(p, &self.palette),
+            }
+        });
+    }
+
+    /// The frame at its turn, cut level at the floor, with the driver's name in its crown.
+    fn draw_frame(&self, p: &mut Painter<'_>, g: &Geom, turned: f32) {
+        let angle = self.motion.frame.angle();
+        p.scoped(|p| {
+            p.clip(
+                Rect::from_points(vec2(g.bounds.min.x, g.bounds.min.y), vec2(g.bounds.max.x, FLOOR)),
+                0.0,
+            );
+            p.scoped(|p| {
+                p.rotate_about(angle, Vec2::ZERO);
+                match &self.art.frame {
+                    Some(set) => {
+                        let parts = round_the_glass(g.glass);
+                        let level = face_light::metal(self.face, FRAME_LIGHT[0], FRAME_LIGHT[1]);
+                        let mix = Mix::leaning(turned, angle.to_degrees());
+                        mix.lay(p, set, rect(FRAME), [&parts[0], &parts[1]], level);
+                    }
+                    None => fallback_frame(p, &self.palette, g),
+                }
+                if let Some(name) = crown_name(&self.logo) {
+                    self.engrave(p, name);
+                }
+            });
+            let out = [0.0, 0.156, 0.5, 0.844, 1.0];
+            let ramp = out
+                .iter()
+                .enumerate()
+                .fold(Gradient::linear(vec2(0.0, FADE), vec2(0.0, FLOOR)), |ramp, (i, k)| {
+                    ramp.stop(i as f32 * 0.25, Color::BLACK.fade(*k))
+                });
+            p.fill(&Shape::Polygon { points: &feet(angle) }, ramp);
+        });
+    }
+
+    /// `name` cut into the crown: dark in the cut, its lower edge catching the light.
+    fn engrave(&self, p: &mut Painter<'_>, name: &str) {
+        const WIDEST: f32 = 440.0;
+        const CAP: f32 = 20.0;
+        let mut style = TextStyle::new(self.faces.wide, CAP);
+        style.tracking = 0.065;
+        let wide = p.measure(name, &style).width;
+        if wide > WIDEST {
+            style.cap = CAP * WIDEST / wide;
+        }
+        for (dy, color) in [
+            (-1.2, Color::BLACK),
+            (1.3, self.palette.roles.ink.intensity(0.22)),
+            (0.0, self.palette.roles.ink.intensity(0.003)),
+        ] {
+            p.text(vec2(0.0, -228.0 + dy), name, &style.paint(color));
+        }
     }
 }
 
-/// The G-meter's hardware without its render.
-fn fallback_plate(p: &mut Painter<'_>, pal: &Palette) {
-    let rim = pal.roles.ink.intensity(0.12);
-    p.fill(&Shape::circle(GC, GR + 7.0), pal.roles.ink.intensity(0.01));
-    p.stroke(&Shape::circle(GC, GR + 7.0), rim, Stroke::rim_px(2.0));
-    p.stroke(&Shape::circle(GC, GR * 0.86), rim, Stroke::rim_px(1.5));
-}
-
-/// The frame without its render: a dark body with a thin bright edge, its post, and the hub's
-/// top in front of the body's lower border.
-fn fallback_frame(p: &mut Painter<'_>, pal: &Palette) {
+/// The G-meter's housing without its render.
+fn fallback_meter(p: &mut Painter<'_>, pal: &Palette) {
     let ink = pal.roles.ink;
-    let body = Rect::from_xywh(C.x - W * 0.56, C.y - H * 0.5 - 0.09 * W, W * 1.12, H + 0.13 * W);
-    let post = Rect::from_xywh(C.x - W * 0.125, body.max.y - 8.0, W * 0.25, 0.03 * W + 8.0);
-    for (r, radius) in [(post, 5.0), (body, 0.05 * W)] {
-        let shape = Shape::round_rect(r, radius);
-        p.fill(&shape, ink.intensity(0.006));
-        p.stroke(&shape, ink.intensity(0.15), Stroke::rim_px(2.0));
-    }
-    let hub = hub_outline();
-    let shape = Shape::Polygon { points: &hub };
-    p.fill(&shape, ink.intensity(0.012));
-    p.stroke(&shape, ink.intensity(0.15), Stroke::rim_px(2.0));
+    p.fill(&Shape::circle(HANG, 100.0), ink.intensity(0.02));
+    p.stroke(&Shape::circle(HANG, 100.0), ink.intensity(0.15), Stroke::rim_px(2.0));
+    p.fill(&Shape::circle(HANG, 66.0), pal.accent.intensity(0.15));
 }
 
-/// The hub's segment as a closed polygon, on the stack.
-fn hub_outline() -> [Vec2; 17] {
-    let s = HUB_BOT - HUB_TOP;
-    let r = (HUB_HALF * HUB_HALF + s * s) / (2.0 * s);
-    let cy = HUB_TOP + r;
-    let t0 = (HUB_HALF / r).clamp(-1.0, 1.0).asin();
-    let mut pts = [C; 17];
-    for (i, q) in pts.iter_mut().enumerate() {
-        let t = -t0 + 2.0 * t0 * i as f32 / 16.0;
-        *q = C + vec2(r * t.sin(), cy - r * t.cos());
-    }
-    pts
+/// The pendulum without its render, hanging straight from the origin.
+fn fallback_pendulum(p: &mut Painter<'_>, pal: &Palette) {
+    let ink = pal.roles.ink;
+    p.fill(
+        &Shape::round_rect(Rect::from_center_size(Vec2::ZERO, BAR), 2.0),
+        ink.intensity(0.22),
+    );
+    p.fill(&Shape::line(vec2(-64.0, 0.0), vec2(64.0, 0.0), 2.0), Color::BLACK);
+    p.fill(&Shape::circle(Vec2::ZERO, 7.0), ink.intensity(0.06));
+}
+
+/// The frame without its render: a dark body with a thin bright edge, its legs run on under the floor.
+fn fallback_frame(p: &mut Painter<'_>, pal: &Palette, g: &Geom) {
+    let ink = pal.roles.ink;
+    let body = Shape::round_rect(
+        Rect::from_points(vec2(1.0 - HALF, -266.0), vec2(HALF - 1.0, 340.0)),
+        34.0,
+    );
+    p.fill(&body, ink.intensity(0.006));
+    p.stroke(&body, ink.intensity(0.15), Stroke::rim_px(2.0));
+    let lip = Shape::round_rect(g.glass.expand(11.0), g.corner_r + 8.0);
+    p.stroke(&lip, ink.intensity(0.10), Stroke::rim_px(1.5));
+}
+
+/// The top of the hub's ring without its render.
+fn fallback_ring(p: &mut Painter<'_>, pal: &Palette) {
+    p.scoped(|p| {
+        p.clip(rect(RING), 0.0);
+        let ring = Shape::circle(RING_AT, RING_R);
+        p.fill(&ring, pal.roles.ink.intensity(0.012));
+        p.stroke(&ring, pal.roles.ink.intensity(0.15), Stroke::rim_px(2.0));
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clusters::koenigsegg_gyro::geom::FULL;
 
     #[test]
-    fn the_fallback_hub_runs_from_its_arc_top_to_its_chord() {
-        let hub = hub_outline();
-        let top = hub.iter().map(|q| q.y - C.y).fold(f32::MAX, f32::min);
-        assert!((top - HUB_TOP).abs() < 0.5, "{top}");
-        for q in [hub[0], hub[16]] {
-            assert!((q.y - C.y - HUB_BOT).abs() < 0.5, "{q:?}");
-            assert!(((q.x - C.x).abs() - HUB_HALF).abs() < 0.5, "{q:?}");
+    fn a_light_between_two_keys_mixes_them_and_no_third() {
+        for (swing, pair, share) in [
+            (0.0, [0, 2], 0.0),
+            (-1.0, [0, 1], 1.0),
+            (0.5, [0, 2], 0.5),
+            (7.0, [0, 2], 1.0),
+        ] {
+            assert_eq!(Mix::key(swing), Mix { pair, share }, "{swing}");
+        }
+        assert_eq!(Mix::key(f32::NAN).share, 0.0);
+    }
+
+    /// The room turns by [`SLIDE_DEG`] between the frame's pictures. Drawn at the frame's lean it must
+    /// stand still for the eye while the light does, and swing no further than the pictures do.
+    #[test]
+    fn the_room_stands_still_while_the_frame_leans() {
+        let seen = |turned: f32, lean: f32| {
+            let room = [0.0, -SLIDE_DEG, SLIDE_DEG];
+            let mix = Mix::leaning(turned, lean);
+            room[mix.pair[0]] * (1.0 - mix.share) + room[mix.pair[1]] * mix.share + lean
+        };
+        for lean in [-3.0_f32, -1.0, 0.0, 2.0, 3.0] {
+            assert!(seen(0.0, lean).abs() < 1e-5, "{lean}");
+        }
+        // The pictures end a degree before the frame's stops.
+        for lean in [-4.0_f32, 4.0] {
+            assert!((seen(0.0, lean) - lean.signum()).abs() < 1e-5, "{lean}");
+        }
+        for (turned, lean, room) in [
+            (25.0, 0.0, 3.0),
+            (-25.0, 0.0, -3.0),
+            (12.5, 1.0, 1.5),
+            (-12.5, -1.0, -1.5),
+        ] {
+            assert!((seen(turned, lean) - room).abs() < 1e-5, "{turned}, {lean}");
         }
     }
 
     #[test]
-    fn the_light_cross_fades_two_keys_at_most() {
-        for (deg, want) in [
-            (-135.0_f32, [0.0, 0.0]),
-            (-160.0, [1.0, 0.0]),
-            (-122.5, [0.0, 0.5]),
-            (0.0, [0.0, 1.0]),
+    fn the_pendulum_always_lies_between_two_of_its_pictures() {
+        for (deg, pair, share) in [
+            (0.0, [2, 3], 0.0),
+            (-70.0, [0, 1], 0.0),
+            (-52.5, [0, 1], 0.5),
+            (70.0, [3, 4], 1.0),
+            (200.0, [3, 4], 1.0),
         ] {
-            let got = swing_weights(deg.to_radians());
-            assert!(
-                got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3),
-                "{deg}: {got:?}"
-            );
+            let mix = Mix::turn(deg);
+            assert_eq!(mix.pair, pair, "{deg}");
+            assert!((mix.share - share).abs() < 1e-5, "{deg}: {mix:?}");
         }
-        assert_eq!(swing_weights(f32::NAN), [0.0, 0.0]);
+        // No jump where one pair hands over to the next.
+        for i in 0..1400 {
+            let at = |deg: f32| {
+                let m = Mix::turn(deg);
+                m.pair[0] as f32 + m.share
+            };
+            let deg = -70.0 + i as f32 * 0.1;
+            assert!((at(deg + 0.1) - at(deg)).abs() < 0.004, "{deg}");
+        }
+    }
+
+    #[test]
+    fn the_frames_parts_leave_no_gap_and_only_the_glass_out() {
+        let [cover, add] = round_the_glass(FULL.glass);
+        let inside = |r: &Rect, q: Vec2| q.x > r.min.x && q.x < r.max.x && q.y > r.min.y && q.y < r.max.y;
+        let all = rect(FRAME);
+        for y in 0..604 {
+            for x in (0..776).step_by(5) {
+                let q = all.min + vec2(x as f32 + 0.5, y as f32 + 0.5);
+                let hole = q.x.abs() < 317.0 && q.y.abs() < 189.0;
+                let count = |parts: &[Rect; 4]| parts.iter().filter(|r| inside(r, q)).count();
+                assert_eq!(count(&add), usize::from(!hole), "{q:?}");
+                assert!(count(&cover) >= usize::from(!hole), "{q:?}");
+            }
+        }
+        // What the hole leaves out lies under the glass, its rounded corners included.
+        let corner = UNDER.hypot(UNDER) - FULL.corner_r * (core::f32::consts::SQRT_2 - 1.0);
+        assert!(corner > 0.5, "{corner}");
+    }
+
+    #[test]
+    fn the_feet_end_level_and_as_wide_as_the_legs() {
+        for deg in [-4.0_f32, 0.0, 4.0] {
+            let a = deg.to_radians();
+            let [l0, r0, r1, l1] = feet(a);
+            assert_eq!([l0.y, r0.y, r1.y, l1.y], [FADE, FADE, FLOOR, FLOOR]);
+            // Turned back, all four lie on the frame's outer edges.
+            for (q, side) in [(l0, -1.0), (r0, 1.0), (r1, 1.0), (l1, -1.0)] {
+                let x = q.x * a.cos() + q.y * a.sin();
+                assert!((x - side * HALF).abs() < 1e-2, "{deg}: {q:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_crown_carries_the_name_only_while_the_panel_does_not() {
+        let logo = |zone, brand: &str, name: &str| Logo {
+            zone,
+            brand_name: brand.to_owned(),
+            custom_name: name.to_owned(),
+            ..Logo::default()
+        };
+        assert_eq!(crown_name(&logo(LogoZone::Brand, "Koenigsegg", " TJX ")), Some("TJX"));
+        for (zone, brand, name) in [
+            (LogoZone::Name, "Koenigsegg", "TJX"),
+            (LogoZone::Both, "Koenigsegg", "TJX"),
+            (LogoZone::Brand, "", "TJX"),
+            (LogoZone::Brand, "Koenigsegg", "  "),
+        ] {
+            assert_eq!(crown_name(&logo(zone, brand, name)), None, "{zone:?} {brand} {name}");
+        }
     }
 }

@@ -39,15 +39,15 @@ Deepest part first. "Rendered" means: in the final plates of 2026-12-22, measure
 
 ## Motion plan
 
-As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs): one value per part and frame, no clock of its own, no `Painter`; its tests step 60, 120 and 144 Hz. Positions are px round the pivot, the middle of the band. "Built" means built and tested on board v5's geometry; what says "with the plates" waits for `hardware.rs`.
+As the skill `instrument-motion` asks (IM1). The code is [motion.rs](motion.rs): one value per part and frame, no clock of its own, no `Painter`; its tests step 60, 120 and 144 Hz. Positions are px round the pivot, the middle of the band. "Built" means built and tested on board v5's geometry.
 
 | Part | Fixed to | Driven by | Model and constants | Drawn | Status |
 |---|---|---|---|---|---|
 | Frame, screen, lime circle, shields, four corner gauges | one piece, turning round the pivot | `steer` | `4 x tanh(steer / 40)` degrees (orch-hypercar, 2026-12-22), critically damped at 12 rad/s (`FRAME_SPRING`) | frame sprite in three light keys, the rest live, all by one angle | built; no review state steers |
-| Core: rev ring, POWER and BOOST, gear, band, logo, trip, speed; the hub ring below | the car's body | nothing | no spring and no correction: never inside the frame's rotation | live; the hub ring a sprite over the frame | built, the ring with the plates |
-| Light on the frame | the room | lateral G, less the tilt | the windows turn 3 degrees (`SLIDE`) for 25 of light: blend at `0.12 x light angle - tilt`, held at 3 degrees; a test at -4 and +4 settles the sign | three renders cross-faded | with the plates |
-| Light on ring, G-meter and glass | the room | lateral G | `VirtualLight`: -135 degrees, up to 25 either way, 0.150 s | three renders cross-faded | with the plates |
-| G-meter's bar, needle and cap with their shadow | the G-meter's axis at (-500, 0) | lateral G | minus atan of the G, 70 degrees at most; 0.5 s, damping 0.6 (`PENDULUM_SPRING`), so one overshoot of 9.5%. **A guess**: no source gives the damping (`RESEARCH.md` 4.3) | five renders at -70, -35, 0, 35 and 70 degrees, the two nearest cross-faded; the shadow live | built; drawn as shapes until the plates |
+| Core: rev ring, POWER and BOOST, gear, band, logo, trip, speed; the hub ring below | the car's body | nothing | no spring and no correction: never inside the frame's rotation | live; the hub ring a sprite over the frame | built |
+| Light on the frame | the room | lateral G, less the tilt | the windows turn 3 degrees (`SLIDE`) for 25 of light: blend at `0.12 x light angle - tilt`, held at 3 degrees; tested at -4 and +4 | three renders cross-faded | built |
+| Light on ring and G-meter | the room | lateral G | `VirtualLight`: -135 degrees, up to 25 either way, 0.150 s | three renders cross-faded | built |
+| G-meter's bar, needle and cap with their shadow | the G-meter's axis at (-500, 0) | lateral G | minus atan of the G, 70 degrees at most; 0.5 s, damping 0.6 (`PENDULUM_SPRING`), so one overshoot of 9.5%. **A guess**: no source gives the damping (`RESEARCH.md` 4.3) | five renders at -70, -35, 0, 35 and 70 degrees, the two nearest cross-faded; the shadow live | built |
 | Rev cells | the ring | rpm, `limiter_held` | none, light has no inertia; the leading cell fills in part; at the peak through a limiter bounce (`light_rpm`); lit cells at 0.50 while the limiter holds, so the shift stays the brightest moment | live | built |
 | Shift arrows | the band | rpm, shift point | fill from the tail over the last 8% before the shift point, whole at it, no attack | live | built |
 | Arrow heads | the arrows | `on_limiter`, limiter style | Strobe 10 Hz, its first frame a change: heads the shift has lit go dark first, dark ones (top gear) light up first; the dark half keeps a fifth; Breath 2 Hz, 40% deep, from its top; Steady. The only parts that strobe | live | built |
@@ -66,8 +66,8 @@ Start-up: none. The first frame, a race start and a gap of 0.09 s or more snap e
 - `porsche_analog/hardware.rs` for the fade between renders of a turning part; `valkyrie_lmp1/mod.rs` for `POWER_TAU` and the reset on a new car.
 - The first twill master in `D:\FH6\dashes\koenigsegg_gyro\masters\comfyui\` is damaged (noise from the old seam pass): do not use it.
 - `img::cap_highlights`, then `img::box_down`, for the light's roll-off and the size (`tools/asset-forge/src/img.rs`).
-- **The fade at the floor** is level also when the frame leans, so it cannot be baked into the frame's sprite: at 4 degrees it would sit 26 px off at the flanks. Set the upright `Painter::clip` before the rotation. No blend mode of the kit fades to clear, so draw the last 27 px above y 285 in strips of 3 px, each with less opacity.
-- **GPU.** Build 1 used 0.473 of the 0.5 ms, with 1.67 million px of sprites for each light and without ring, recess and glass. The four new sprites have 0.59 million. Measure again before you add the glass.
+- **The fade at the floor** is level also when the frame leans, so it cannot be baked into the frame's sprite: at 4 degrees it would sit 26 px off at the flanks. `draw_frame` sets the upright `Painter::clip` before the rotation and lays a black gradient over the feet from y 258 to 285, level as well.
+- **GPU.** p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees (2026-12-22, budget 0.5). Build 1 took 0.473 with 1.67 million px of sprites for each light; today's four have 0.59 million.
 
 ## Commands
 

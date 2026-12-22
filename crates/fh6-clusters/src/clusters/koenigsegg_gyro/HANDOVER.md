@@ -2,7 +2,7 @@
 
 Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog family · cockpit, full and compact layout. Branch `claude/dash-koenigsegg_gyro`, draft PR T-J-X/Forza-Revampled-Telemetry#147.
 
-**Result: in build (2026-12-22).** Everything on the glass is in code and tested in both layouts. The metal (frame, airbag ring, G-meter) is being rendered again and is not in the build yet, so this page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
+**Result: in build (2026-12-22).** The glass and the metal are in code and tested in both layouts; the frame's picture gets one more render. This page answers only what the code, the boards and GitHub's run already prove. "Open" means not answered yet; nothing is answered in advance.
 
 ## Exit criteria
 
@@ -12,9 +12,9 @@ Build #52, catalog row 11 · Hypercar · target `recreation` · Classic Analog f
 | `RESEARCH.md` with sources, five-golden notes, reuse inventory | yes | sections 1 to 12; section 12 (benchmarks, KPR1 to KPR5) was written after the board, not before it |
 | Penpot page with its states, IDs in README and here | yes | "Penpot" below |
 | A bespoke ComfyUI and a bespoke Blender asset in use | open | the four sprites wait for the look test, Asset check and stage 4 |
-| Module complete, goldens pass | open | the glass is complete; `hardware.rs` still draws board v3's metal |
+| Module complete, goldens pass | open | the module is complete; the goldens are next |
 | 4K renders, 60-frame sequence, product page | open | after stage 4 |
-| Live bench, GPU under 0.5 ms | open | after stage 4 (the withdrawn plates measured 0.762 ms p99) |
+| Live bench, GPU under 0.5 ms | GPU yes, live bench open | p99 over the sequence: full 0.190 ms, compact 0.181, frame at its stop 0.196 (`renders\gpu_2026-12-22.txt`); the withdrawn plates took 0.762 |
 | Direction check | open | after stage 4 |
 | Closing review, V1 to V26, the three audits | open | what the code and the boards already answer is below |
 | Six-lead review panel | open | run by Orchestrator · Hypercar |
@@ -55,10 +55,10 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 **A. Hard rules**
 
 1. Yes. No button is read anywhere in the module.
-2. Yes for the glass (see "Telemetry"); open for `hardware.rs`, which is replaced whole.
+2. Yes (see "Telemetry"); the metal reads the lateral G, the steering and what the gauges show.
 3. Yes. No `unwrap`, `expect`, `panic!` or `unsafe` outside tests; clippy denies them (`lint`).
 4. Yes. `format!`, `Box::new` and `tracing::warn!` stand only in `Art::load` and `make`; `warm_frames_do_not_allocate` passes.
-5. Open (GPU).
+5. Yes, 2026-12-22 16:48 UTC on the RTX 3070 Ti with the card to itself: p99 0.190 ms in the full layout, 0.181 in the compact one, 0.196 with the frame at 4 degrees; again on the last head.
 6. Open (live bench).
 7. Yes. Gear, shift and limiter take their raw signal on the frame itself, the ring takes raw rpm, the digits only hold (60 rpm, 0.6 of a unit). `the_review_sequences_never_read_past_the_data`.
 8. Yes. The dash draws only when the host calls it.
@@ -70,9 +70,9 @@ Run 51091873040 is GitHub's green check on 2d5cad5d (lint, test-dashes, test-res
 
 **B. Rendering laws**
 
-14. Yes for the glass: kit colours only; dimming is `Color::intensity`, never alpha.
+14. Yes: kit colours only; dimming is `Color::intensity`, never alpha.
 15. Yes. `hostile_values_leave_every_part_finite`, `an_unknown_limiter_lights_nothing`, and `g5_hostile_telemetry_and_odd_targets_stay_finite` in `dash_gates`.
-16. Yes for the withdrawn sprites (`dashes_build_and_draw_without_assets`); again for the new ones.
+16. Yes (`dashes_build_and_draw_without_assets`): each part has its plain shape for a missing set.
 17. Yes. `a_wider_display_face_is_set_smaller`, `every_figure_holds_its_size_and_its_place`: the live figures take the driver's face, in cells that do not move.
 18. Yes for the compact layout (true black ground). The full layout's glass has the car's dark violet ground, `#08071A`, inside the frame only; nothing fills the canvas.
 19. Open (goldens).
@@ -135,10 +135,12 @@ Golden rule: yes. The device is the screen's own ring, band and arrows; no light
 ## Instrument motion (IM1 to IM12)
 
 - IM1 yes. The motion plan is in `SKILLS.md`, one row a part; the pendulum's spring is marked there as a guess.
-- IM2 yes for the glass: frame, screen, corners and pointers take one tilt. Again with the sprites.
+- IM2 yes: frame, screen, corners, pointers and the name in the crown take one tilt.
 - IM3 yes. `a_bounce_off_the_limiter_moves_nothing_but_the_strobe_and_the_figures` (3, 5 and 8 % at 8 Hz), `a_lift_ends_the_limiter_look_at_once_and_a_smaller_drop_with_its_hold`, and the shared `assert_holds_through_a_bounce` and `assert_rev_light_stays_through_a_bounce`.
 - IM4 and IM5 not applicable: nothing meshes and nothing turns freely.
-- IM6, IM7 and IM8 open (sprites).
+- IM6 yes. The pendulum's shape is centred on its pivot to 0.001 px in all five pictures (`renders\stage4_2026-12-22\10_pendulum_pivot_and_light.txt`); the frame turns about the ring's own middle (`the_glass_turns_over_the_gears_tile_at_one_distance`).
+- IM7 yes. The light on the pendulum's cap stays on the room's upper side at all five turns (same file), and the frame's room stands still while it leans (`the_room_stands_still_while_the_frame_leans`; its pictures end at 3 degrees of the 4).
+- IM8 yes for the pendulum: a live shadow away from the key light, none baked in. The frame lies on black glass, where a shadow cannot show.
 - IM9 yes. `the_frame_follows_the_wheel_without_passing_it_and_comes_to_rest_on_it`, `the_pendulum_hangs_at_45_degrees_at_one_g_and_comes_to_rest` (its small swing past is asked for).
 - IM10 yes: there is no start-up show; every part stands on its value on the first frame and after a gap of 0.09 s (`every_part_is_in_place_on_the_first_frame_and_after_a_gap`).
 - IM11 open (flash audit).

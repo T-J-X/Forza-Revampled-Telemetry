@@ -2,7 +2,7 @@
 
 Catalog row 11 · `ClusterTheme::KoenigseggGyro` (config value `"KoenigseggGyro"`) · Hypercar category · target `recreation` · Classic Analog family · cockpit.
 
-Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact. Everything on the glass is in code, in both layouts. The metal (frame, airbag ring, G-meter) is being rendered again; until it has passed, `hardware.rs` draws board v3's. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
+Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5, full and compact, all of it in code: the glass in both layouts, and the metal (frame, airbag ring, G-meter with its pendulum) from Blender renders; the frame's gets one more render. Goldens, measurements and the closing review are next. Its place in the build queue is in [CATALOG.md](../../../../../program/phases/07-cluster-factory/CATALOG.md#build-order), the only place that records it.
 
 ## Files this dash owns
 - `crates/fh6-clusters/src/clusters/koenigsegg_gyro/`: the code below, `spec.md` (the catalog's brief), this README, and the dash's own rule pages.
@@ -10,7 +10,7 @@ Status: **in build** (2026-12-22): the Jesko SmartCluster recreation of board v5
   - `geom.rs`: where everything stands, one table per layout, taken from the boards' generators
   - `motion.rs`: everything that moves or lights, one value per part (motion plan in [SKILLS.md](SKILLS.md))
   - `screen.rs`: what stands on the glass, for both layouts, and the colours at the board's levels
-  - `hardware.rs`: the metal
+  - `hardware.rs`: the metal round the glass: which two of a part's renders the light asks for, the frame's lean, the pendulum with its shadow, the driver's name in the crown, the fade at the feet and the screen's light on the airbag's ring
   - `tests.rs`: both layouts recorded on wgpu's no-op device
 - `assets/clusters/koenigsegg_gyro/` (with its own `ASSETS.md`) and `tools/asset-forge/src/recipes/koenigsegg_gyro.rs` (four sprites: `frame`, `ring`, `meter`, `pendulum`).
 - `tests/golden/images/KoenigseggGyro_*.png` (its goldens) and its row in `docs/TELEMETRY_USAGE_MATRIX.md`.
