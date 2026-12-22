@@ -211,7 +211,13 @@ impl Scene {
     /// retried once (another chat may have been holding the 8 GB card).
     pub fn render(&self, paths: &Paths, out: &Path) -> Result<Rendered> {
         std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
-        let params = self.to_json(out);
+        let mut params = self.to_json(out);
+        if let Some(picture) = &self.rig.env {
+            // Without the picture Blender would light the plate with an even grey and not say so. A
+            // new picture under the old name is a new scene, so its contents count for the stamp.
+            let bytes = std::fs::read(picture).map_err(|e| io_err(picture, e))?;
+            params["env_print"] = crate::ledger::fingerprint(&[&bytes]).into();
+        }
         let text = serde_json::to_string(&params).unwrap_or_default();
         let fp = crate::ledger::fingerprint(&[
             bpy::script_for(&text).as_bytes(),
