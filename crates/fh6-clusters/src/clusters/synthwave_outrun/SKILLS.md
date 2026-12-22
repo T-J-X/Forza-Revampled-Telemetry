@@ -18,7 +18,7 @@ What to load at each step, and what to build with it. The steps are in [CLUSTER_
 
 The recipe `synthwave_outrun.rs` on the branch renders a flat plate whose walls go straight down, under one key, and a faceplate of a shape no tube has. A camera that looks straight down sees only a wall that leans. Asset check has no verdict on these plates on file.
 
-Write it again as one `hero::Scene` on `Frame::envelope(&frame::COCKPIT).scaled(2.0)`, 256 samples, each part at its height in px over the middle of the glass. Light: `Rig::hero` with four `Light::soft` at 30 degrees, and the two keys (`l160`, `l110`) as now. Start at exposure 0, not at the film's -3 stops: black plastic returns about 4% of the light, bright metal over 50%. Then a soft knee from 0.12 to 0.35. The 60 px of depth and the 20 degrees are our choice, not a measurement: board R4 judges them. The rim band, lugs, coil and yoke of a real tube sit behind the shroud, so do not model them.
+Write it again as one `hero::Scene` on `Frame::envelope(&frame::COCKPIT).scaled(2.0)`, 256 samples, each part at its height in px over the middle of the glass. Light: `Rig::hero` with four `Light::soft` at 30 degrees, and the two keys (`l160`, `l110`) as now. Start at exposure 0, not at the film's -3 stops: black plastic returns about 4% of the light, bright metal over 50%. Then a soft knee from 0.12 to 0.35. Test light at 1:1 beside the film before approving a look. R4f uses a 60 px recess, walls at 20 degrees and an 8 px face. The 24 px top arch at the ends is a layout measurement. The rim band, lugs, coil and yoke of a real tube sit behind the shroud, so do not model them.
 
 | Part, from the back to the front | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
@@ -28,7 +28,7 @@ Write it again as one `hero::Scene` on `Frame::envelope(&frame::COCKPIT).scaled(
 | 4. Shroud, from the glass up to +60 | smooth black ABS, `mat::matte([0.012, 0.012, 0.014]).rough(0.22)`; four walls that lean in 20 degrees, one `Part::mesh`, 25 px wide in the middle of the top, 47 at the sides, 50 in the corners | black by itself; it mirrors the picture (part 5) | none | built as a 20 px rounded bar | front edge, slope and seam on all four sides; the picture's edge bows 25 px |
 | 5. The picture's light on the shroud | three `mat::emissive` panels in place of the picture: red for the sun, green for the ends of the horizon, blue for the foot of the gear | the `emission` pass, all lamps off; one mask per colour channel, with the panels themselves cut out | none | missing | each wall shows what stands next to it, upside down, softer with distance |
 | 6. Front lip, at +60 | the same ABS rolled over 4 px, `rough(0.15)` | one thin highlight that dies out at the corners | none | built, one line all round | no even outline |
-| 7. Front face, out to 1440 x 560, radius 28 | moulded ABS, `mat::matte([0.016, 0.017, 0.020]).rough(0.5)`; 20 px wide today, 8 as the other choice on board R4 | a broad sheen from the soft lights | fine stipple (ComfyUI), strongest at the lip | built without a texture you can see | the stipple breaks up the sheen; the finish differs from the smooth walls |
+| 7. Front face, out to 1440 x 560, radius 28 | moulded ABS, `mat::matte([0.016, 0.017, 0.020]).rough(0.5)`; 8 px wide in R4f, 20 px in the trial | a broad sheen from the soft lights | fine stipple (ComfyUI), strongest at the lip | built without a texture you can see | the stipple breaks up the sheen; the finish differs from the smooth walls |
 | 8. Hood bezel | flat black frame, 8 px at the top, no shroud | a thin lit top edge | none | drawn in code | reads as a frame in daylight |
 
 The sun, grid, ridge and type are light from the tube: they are drawn in code and need no render. Draw the shroud over the picture, so that its bowed edge cuts it: `Painter::clip` takes only a rounded rectangle.
@@ -39,8 +39,8 @@ From `mod.rs` and `scene.rs` on the branch, unless marked "proposal". A beam has
 
 | What moves | Driven by | Model and constants | Drawn how | Status |
 |---|---|---|---|---|
-| Sun's slats | rpm between idle and `shift_rpm` | on at each slat's own rpm on that frame, off 120 rpm under (token `hysteresisRpm`) | proposal, whole lines: 14 slats of 3 in the cockpit, 1 line lit in the lower half of the sun, 2 in the upper; on the hood 4 of 3, then 10 of 2. Bloom 0.3 | built at free heights; the drive level is changed in the open files |
-| Crown cells | rpm from the first rev stage to `shift_rpm` | the same latch | rectangles | built, 34 px high; they go with board R4, their stages move into the slats (Lead · Design, 2026-12-22) |
+| Sun's slats | rpm between idle and `shift_rpm` | on at each slat's own rpm on that frame, off 120 rpm under (token `hysteresisRpm`) | R4f uses 14 pitches of 3 in the cockpit, 1 line lit in the lower half and 2 in the upper. On the hood use 4 pitches of 3, then 10 of 2, all 1 line lit. At shift the last three flare white gold. | built at free heights; the drive level is changed in the open files |
+| Crown cells | rpm from the first rev stage to `shift_rpm` | the same latch | R4f moves the white, green and red stages to the slat ends in a 7, 3, 4 split | previous crown in code until R0 |
 | Limiter | `on_limiter` | 10 Hz, 3 frames on, 3 off (token `limiterStrobe`); a 2 Hz breath with reduced flash | one part of 38 px, no glow | today all 16 cells, item 1 |
 | Horizon | limiter | one scan line whose dark rows fill as its drive goes 0.35, 0.7, 1 (C7); steady, no halo | a bar from y -40 to -36 | built centred on y -40, half of it in a dark row; fog on the limiter |
 | Grid scroll | `velocity_z`, integrated | a line every 4 m; a parked car's grid is still. Proposal: each line shared between its two nearest scan lines, the shares adding up to 1 | up to 32 lines, two rows each | built at free heights, so a line fades as it crosses the dark rows |
@@ -80,5 +80,5 @@ cargo run --release -p visual-review -- flash <render folder>\SynthwaveOutrun\se
 
 - The kit has no phosphor screen: no colour-stripe slot mask and no beam whose width grows with brightness (the library-gap lines are in RESEARCH.md; nobody has built them). Without it: draw the dim layer, then its mask, then the bright layer, then its own mask inside the boxes of the gear, the speed and the sun.
 - The hero library has no cap of a ball, and its `emission` pass does not split its lamps: give each panel one pure colour and read the channels (`film-grade-hardware`, step 6).
-- `main` has no knee: take `img::cap_highlights` from commit `2e3b1a14`.
+- Use the cap in the recipe for the actual runtime copy. Check p95 at 0.20 and highlights at 0.35. Keep the material and its falloff in the master.
 - The OSD has no rows for a dash's own `config.extra` keys, so the six options are set in `config.json` only.

@@ -13,7 +13,7 @@ Read next: [the rules every dash shares](../AGENTS.md), [SKILLS.md](SKILLS.md), 
 | Target | `concept`; benchmark Out Run (Sega, 1986), hardware Toyota Electro Multivision (1985) |
 | Views | cockpit: screen 1400 x 520 in a 1440 x 560 housing. Hood: screen 1700 x 384 in a 1760 x 400 bezel |
 | Design hat | 3C |
-| Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; the board IDs of round 3 are not recorded |
+| Penpot page | `07 · SynthwaveOutrun`, `30cd9ce6-ec0a-8053-8009-07f2fc103565`; R4f IDs in `boards/r4_codex/penpot4f/verified.json` |
 | Branch and PR | `claude/dash-synthwave-outrun-0958a3`, PR 157 (draft) |
 
 ## Who you are
@@ -41,6 +41,8 @@ You send it back when:
 - the horizon lights anything but its own line.
 
 ## Settled decisions
+
+- **R4f is under review.** Use the final 30 boards on page 07. For the 8 px face the cockpit aperture at centre measures 1328 × 492. The top recedes by 24 px at the ends. Use the measured drawing in `boards/r4_codex/r4f`, with shift brighter than either limiter frame. The top three slats change value at shift. Only the middle 38 px of the last slat flash. The tips carry 7 white, 3 green and 4 red stages for every brand. The base can stay magenta (Lead Design, 22 December).
 
 - **Board R3 is the board in force** (Lead · Design, 2026-12-09, spec `490420ef`). The gear stands below the horizon, so that the whole sun shows the revs.
 - **The sun alone shows the revs** (Lead · Design, 2026-12-22 07:40 UTC). Out Run shows them once, in its cells; here the sun does it. So the row of cells along the top, the crown, folds into the sun.
@@ -90,6 +92,7 @@ A sun cut into 14 horizontal slats whose gaps narrow upward; one bright horizon 
 | What | Where |
 |---|---|
 | Photos | `D:\FH6\dashes\synthwave_outrun\references\`: 01 is Out Run's lit tube in its black shroud, 06 and 08 the mask, 15 and 19 Out Run's screen; 16 is a recess in black plastic round a liquid crystal, not round a tube |
+| R4f for review | `D:\FH6\dashes\synthwave_outrun\boards\r4_codex\proof4f\`, with all three views and the reference crops |
 | Board in force | `D:\FH6\dashes\synthwave_outrun\boards\r3\`, hood in `hood\` |
 | Lead · Design's findings | `D:\FH6\dashes\synthwave_outrun\boards\r3_review_orch-reviewers\FINDINGS.md` |
 | Masters | `D:\FH6\dashes\synthwave_outrun\masters\` |

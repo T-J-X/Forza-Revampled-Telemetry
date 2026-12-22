@@ -368,3 +368,11 @@ Every choice keeps gear, speed and crown cells above the blur gate; the P22 tria
 - The sibling-separation paragraph (11.5).
 
 Still open for the thread: the family dialect line in `sci-fi.md` (9.1), the sun's colour role (9.2), the crown cells' fill order (left to right as Out Run, against the family's outside-in; 11.6), the speed panel technology of the 1985 EMV, a lit colour photo of the 1985 meter page, and C13.
+
+## 22 December 2026 · Correction to the reference set and the R4f measurements
+
+Use reference 16, the Crown, for the black plastic recess only. The screen there appears to be a flat liquid crystal. Its exact panel is unconfirmed. The measured bow and the inverted image on the upper wall come from 01, the upright arcade tube. Its 2.8% arch informs the shallower 24 px over 1328 px in the cockpit study. A slice of a sphere of radius 3092 px falls approximately 80 px at 700 px from the centre, and 11 px at 260 px. These are dimensions behind the mask. The opening itself is narrower.
+
+Reference 19 has ten white, four green and six red cells. On fourteen slats the same shares give seven, three and four pairs of tips. These colours stay the same across brands. The lit tips count upward as the disc rises. The top three become bright at shift, then dim on hold. Only the centre of the top slat switches at the limiter. The mask and brightness still need a check in motion. See proof4f/stages19.png and proof4f/recess16.png in boards/r4_codex.
+
+The larger live figures in the corners improved the worst readings. In R4f the compact layout uses a 52 px cap for these figures, with 36 px in the cockpit and 40 px on the hood. The bright bonnet is a simulated test surface. It provides no evidence about actual tinting in the car.
