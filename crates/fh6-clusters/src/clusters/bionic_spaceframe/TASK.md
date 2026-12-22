@@ -8,7 +8,7 @@ The hold ended on 2026-12-22. Done: board v3 (R0 PASS), plate v2 (Asset check an
 
 Next, in order:
 1. **Build gate** on the build lane: `asset-forge` clippy, tests and release, then `fh6-clusters` clippy and the dash's tests.
-2. **Plate v3** on the local lane (ComfyUI skin, then Blender in three keys). `git checkout` the four shared ledgers after every run. Measure it with `D:\FH6\dashes\bionic_spaceframe\masters\measure_plate.mjs`: base at most 0.30, highlights at most 0.75 through a knee, bond line at most 0.05 with no red-check pixel, and the frame still fades before the gear and speed in the squint view (Lead · Design's terms of 06:53). FG1 to FG12, a sheet beside `ref_25` at the same size, then Asset check and stage 4.
+2. **Plate v3** on the local lane (ComfyUI skin, then Blender in three keys). Its finish and light were chosen in a CPU preview (`renders\2026-12-22_look-cast\cpu_look.mjs`, `e_crop.png`): skin roughness 0.58, relief 0.02 px, soft light from above and left only, webs that thin away in their members. A Blender look test of the same scene (`renders\2026-12-22_look-light\`) waits on the local lane; put what it shows into the recipe first. `git checkout` the four shared ledgers after every run. Measure it with `D:\FH6\dashes\bionic_spaceframe\masters\measure_plate.mjs`: base at most 0.30, highlights at most 0.75 through a knee, bond line at most 0.05 with no red-check pixel, and the frame still fades before the gear and speed in the squint view (Lead · Design's terms of 06:53). FG1 to FG12, a sheet beside `ref_25` at the same size, then Asset check and stage 4.
 3. `dash_gates`; correct the matrix row to what it prints.
 4. `preview-export` with the Porsche logo and with the name TJX; visual review, flash audit over at least 21 frames, RL1 to RL22, IM1 to IM12.
 5. Goldens on lavapipe in WSL, twice (four states and four race states); the live bench (tell TJX first).
@@ -17,7 +17,7 @@ Next, in order:
 8. `R1-READY` to orch-hypercar, the six-lead panel and its checker, the merge by rule 16.
 9. After the merge: the compact 1200 x 540 layout, as its own round.
 
-Watch for: **the Limiter light setting** (Strobe, Breath or Steady; pull request 177, not on `main` yet). In Steady the hub's lens stays lit on the limiter. When it lands, `Rev::update` takes the style. **The trip computer** (`Signals::trip`, pull request 178): when it lands, the TRIP tile reads it and stops counting for itself.
+Watch for: **BugattiTourbillon's hero-library additions** (on its branch): `Scene.eye` (flat faces run from light to dark, as from a driver's seat) and `.set("across", true)` on a spun metal (two bright wedges). Try both on the hub's land, the spot faces and the beam once they are on `main`. **The Limiter light setting** (Strobe, Breath or Steady; pull request 177, not on `main` yet). In Steady the hub's lens stays lit on the limiter. When it lands, `Rev::update` takes the style. **The trip computer** (`Signals::trip`, pull request 178): when it lands, the TRIP tile reads it and stops counting for itself.
 
 ## State on 2026-12-01
 
