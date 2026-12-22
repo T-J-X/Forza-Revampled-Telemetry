@@ -134,6 +134,7 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   renders extra beauties with every light turned; the cluster crossfades `beauty_0/1/2` by
   `VirtualLight` azimuth (RetroCyber's pattern). Normal/rmh passes are rendered for the day the
   kit gets a lit-sprite pass.
+- **Lights that stand still** in the swing (a lamp of the car, a window): name them in `Scene::still`.
 - Lights are invisible to camera; nothing but the hardware ever lands in the alpha.
 
 ## Material cookbook (`hero/mat.rs`)
@@ -200,6 +201,32 @@ s.rig.exposure = -4.5; // -3 only for a named real part whose highlights may rea
   says which one.
 - `geom::cast` sculpts any other body from a distance field and a height; it is not for cut edges.
 - Proof: `asset-forge hero-proof machined_edge <dir>`.
+
+### Lenses and the light they throw (`hero/lens.rs`)
+
+```rust
+let lamp = LensSpec::new(Form::Round(20.0), Glass::Smoked); // or Rect, Hex, Drop; Clear, Stone(rgb)
+plate = plate.opening(lamp.hole(at), lamp.seat);
+for p in lamp.parts("lamp_0", at, 20.0, OFF) { s.add(p); }  // 20.0: the height of the plate's face
+```
+
+- **Light adds up.** Render the plate once with every lamp `OFF` (three keys), then the same scene with
+  its lamps lit as `scene.light_pass()`: studio off, exposure 0, neutral white. The kit adds that layer
+  in the lamp's colour, and it is right at every light angle.
+- **Lamps that switch on their own** are groups, three to a pass: `channel(group, pass)` as their
+  light, then `img::split_groups` gives one neutral picture per group.
+- Unlit glass is clearly darker than its metal (about 0.016), with one highlight and a thin catch at
+  the rim that moves with the key. A disc in the metal's own tone reads as a sticker.
+- A lamp that is not in a plate: `lens_set` renders it in a collar of its own.
+- Proof: `asset-forge hero-proof lens_set <dir>`.
+
+### Hands and needles (`hero/hand.rs`)
+
+`hand_set(paths, out, name, &HandSpec { .. }, &all_round(8))` gives a sprite per light azimuth and
+`shadow.png` for the contact shadow. Take the two sprites on either side of (the light's azimuth - the
+hand's angle) and mix them. `HandSpec::new(tip, width, metal)` is a plain needle; `from` gives it a
+stem, `slot` an opening, `inlay` fills it, `tip_colour` paints the tip. For a hand inside a plate:
+`HandSpec::parts`. Proof: `asset-forge hero-proof hand_set <dir>`.
 
 Stack heights in px above the dial plane: hood top ≈ −14, faces 0, wells/bearings 0.6, bezels
 0..10, crystals 10–14. Keep crystals in a **separate glass scene** (reflections only, drawn by

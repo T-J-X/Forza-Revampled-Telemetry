@@ -262,18 +262,23 @@ fn advance(sides: &[Side], left: &[usize], d: f64, into: f64) -> Option<Front> {
 }
 
 /// Sweeps `edge` along `o` and adds it to `mesh`, its face at height `top` and its wall down to
-/// `floor`. `hole` says on which side of the outline the metal lies. `false` when the edge is too wide
-/// for the outline.
-fn sweep(mesh: &mut Mesh, o: &Outline, hole: bool, edge: &EdgeSpec, top: f32, floor: f32) -> bool {
+/// `floor`. `hole` says on which side of the outline the metal lies. Gives back the line where the face
+/// begins, or `None` when the edge is too wide for the outline.
+pub(super) fn sweep(
+    mesh: &mut Mesh,
+    o: &Outline,
+    hole: bool,
+    edge: &EdgeSpec,
+    top: f32,
+    floor: f32,
+) -> Option<Outline> {
     let all = sides(o);
     let stations = edge.stations();
     let into = if hole { -1.0 } else { 1.0 };
     let mut fronts: Vec<Front> = Vec::with_capacity(stations.len());
     let mut left: Vec<usize> = (0..all.len()).collect();
     for s in &stations {
-        let Some(f) = advance(&all, &left, f64::from(s.d), into) else {
-            return false;
-        };
+        let f = advance(&all, &left, f64::from(s.d), into)?;
         left.clone_from(&f.sides);
         fronts.push(f);
     }
@@ -305,9 +310,7 @@ fn sweep(mesh: &mut Mesh, o: &Outline, hole: bool, edge: &EdgeSpec, top: f32, fl
         mesh.faces.push(f);
         mesh.mats.push(slot);
     };
-    let Some((first, front)) = stations.first().zip(fronts.first()) else {
-        return false;
-    };
+    let (first, front) = stations.first().zip(fronts.first())?;
     let foot = line(mesh, front, floor.min(top + first.z));
     let rim = line(mesh, front, top + first.z);
     let m = front.sides.len();
@@ -342,12 +345,12 @@ fn sweep(mesh: &mut Mesh, o: &Outline, hole: bool, edge: &EdgeSpec, top: f32, fl
         low = if s.sharp { line(mesh, b, top + s.z) } else { high };
     }
     // Where two borders of the same outline are closer than the edge is wide, the sides cross.
-    fronts.last().is_some_and(|f| {
-        f.corners.iter().all(|c| {
-            let d = o.inner(c[0] as f32, c[1] as f32);
-            (if hole { -d } else { d }) > edge.width - 0.05
-        })
-    })
+    let points: Vec<[f32; 2]> = fronts.last()?.corners.iter().map(|c| c.map(|v| v as f32)).collect();
+    let clear = points.iter().all(|c| {
+        let d = o.inner(c[0], c[1]);
+        (if hole { -d } else { d }) > edge.width - 0.05
+    });
+    clear.then_some(Outline { points })
 }
 
 /// A plate cut the way a machine leaves it: a crowned face, a rolled border, and openings with an
@@ -461,7 +464,7 @@ impl Plate {
             if self.thick < e.roll + e.wall - e.land {
                 return fault("its edge is deeper than the plate is thick");
             }
-            if !sweep(&mut mesh, o, hole, e, self.thick, 0.0) {
+            if sweep(&mut mesh, o, hole, e, self.thick, 0.0).is_none() {
                 return fault("its edge is too wide for the shape: two sides run into each other");
             }
             if sides(o).iter().any(|s| self.crowds(o, s.p.map(|v| v as f32), e.width)) {
@@ -637,7 +640,7 @@ mod tests {
         let hole = opening();
         let e = EdgeSpec::opening(10.0);
         let mut m = Mesh::default();
-        assert!(sweep(&mut m, &hole, true, &e, 20.0, 0.0));
+        assert!(sweep(&mut m, &hole, true, &e, 20.0, 0.0).is_some());
         let (mut n, mut slots) = (0, [0; 5]);
         for i in 0..70 {
             for j in 0..70 {
@@ -669,7 +672,8 @@ mod tests {
         let o = Outline::rrect(0.0, 0.0, 120.0, 70.0, 3.0, 8);
         let e = EdgeSpec::rolled(9.0);
         let mut m = Mesh::default();
-        assert!(sweep(&mut m, &o, false, &e, 12.0, 0.0));
+        let face = sweep(&mut m, &o, false, &e, 12.0, 0.0).unwrap();
+        assert!((face.area() - 102.0 * 52.0).abs() < 1.0, "{}", face.area());
         for (f, slot) in m.faces.iter().zip(&m.mats) {
             if *slot == WALL {
                 continue;
@@ -688,14 +692,7 @@ mod tests {
             assert!((z - want).abs() < 0.12, "{d}: {z}, not {want}");
         }
         // An edge wider than half the shape has nowhere to go.
-        assert!(!sweep(
-            &mut Mesh::default(),
-            &o,
-            false,
-            &EdgeSpec::rolled(40.0),
-            60.0,
-            0.0
-        ));
+        assert!(sweep(&mut Mesh::default(), &o, false, &EdgeSpec::rolled(40.0), 60.0, 0.0).is_none());
     }
 
     #[test]

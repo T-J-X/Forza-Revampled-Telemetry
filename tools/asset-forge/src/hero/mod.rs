@@ -14,6 +14,8 @@
 //! - [`mat`]: the PBR cookbook as data (metals by measured F0, finishes, glass, leather …).
 //! - [`geom`]: lathe profiles with fillets, outlines, needle blades, all in px.
 //! - [`edge`]: the machined edge (lip, ledge, land, wall), cut into a plate or turned as a rim.
+//! - [`hand`]: hands and needles, lit from all round.
+//! - [`lens`]: lenses, lamp caps and stones, unlit and as a light layer.
 //! - [`part`]: bezels, faces, rings, crystals, domes, housings, needles, stitches.
 //! - [`bpy`]: the Blender side, a Rust string constant.
 //! - [`ship`]: a render's light keys to runtime files, finished and measured; [`gate`]: the
@@ -28,6 +30,8 @@ pub mod edge;
 pub mod frame;
 pub mod gate;
 pub mod geom;
+pub mod hand;
+pub mod lens;
 pub mod look;
 pub mod mat;
 pub mod part;
@@ -106,6 +110,8 @@ pub struct Scene {
     pub passes: Passes,
     /// AO distance (px).
     pub ao_px: f32,
+    /// Lights that stand still while the swing turns the rest, by name: a lamp of the car, a window.
+    pub still: Vec<&'static str>,
 }
 
 /// Where a render's passes landed.
@@ -143,12 +149,33 @@ impl Scene {
             samples: 256,
             passes: Passes::ALL,
             ao_px: 30.0,
+            still: Vec::new(),
         }
     }
 
     /// Adds a part.
     pub fn add(&mut self, p: Part) -> &mut Self {
         self.parts.push(p);
+        self
+    }
+
+    /// This scene as a light pass: the studio off, and only what the lit parts give and throw on the
+    /// rest, for a layer to add. The exposure is 0, so a lamp of strength 1 is white. The unlit
+    /// materials lose their tint, so a lamp in the red channel lights them as much as one in the blue
+    /// (see [`img::split_groups`]).
+    #[must_use]
+    pub fn light_pass(mut self) -> Self {
+        self.name.push_str("_light");
+        self.passes = Passes {
+            beauty: false,
+            emission: true,
+            ..Passes::BEAUTY
+        };
+        self.swing.clear();
+        self.rig.exposure = 0.0;
+        for m in self.parts.iter_mut().flat_map(|p| &mut p.mats) {
+            m.neutral();
+        }
         self
     }
 
@@ -166,7 +193,8 @@ impl Scene {
         out
     }
 
-    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it).
+    /// The rest rig plus one rig per swing azimuth (the key, sky and rims all turn with it, except
+    /// the lights named in [`Scene::still`]).
     #[must_use]
     pub fn rigs(&self) -> Vec<Rig> {
         let rest = self.rig.clone();
@@ -174,7 +202,7 @@ impl Scene {
         let mut v = vec![rest.clone()];
         for &az in &self.swing {
             let mut r = rest.clone();
-            for l in &mut r.lights {
+            for l in r.lights.iter_mut().filter(|l| !self.still.contains(&l.name)) {
                 l.az += az - base;
             }
             r.hdri_rot += az - base;
@@ -229,10 +257,15 @@ impl Scene {
             text.as_bytes(),
         ]);
         let fp_path = out.join(".fp");
-        let n_beauty = if self.passes.swing { 1 + self.swing.len() } else { 1 };
+        let n_beauty = match (self.passes.beauty, self.passes.swing) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 1 + self.swing.len(),
+        };
         let beauty: Vec<PathBuf> = (0..n_beauty).map(|i| out.join(format!("beauty_{i}.png"))).collect();
-        let fresh =
-            std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) && beauty.iter().all(|p| p.is_file());
+        let light = self.passes.emission.then(|| out.join("emission.png"));
+        let fresh = std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp)
+            && beauty.iter().chain(&light).all(|p| p.is_file());
         if !fresh {
             let name = format!("hero_{}", self.name);
             if let Err(first) = crate::blender::run(paths, &name, bpy::HERO, &params) {
@@ -412,6 +445,17 @@ mod tests {
         for r in &rigs {
             assert!(((r.lights[3].az - r.lights[0].az) - 180.0).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn a_named_light_stands_still_while_the_key_swings() {
+        let mut s = Scene::new("t", Frame::square(0.0, 0.0, 600.0));
+        s.rig = s.rig.surround(600.0);
+        s.still = vec!["cyc_n"];
+        let rigs = s.rigs();
+        let az = |r: &Rig, name: &str| r.lights.iter().find(|l| l.name == name).map(|l| l.az);
+        assert!(rigs.iter().all(|r| az(r, "cyc_n") == Some(-90.0)));
+        assert_eq!(az(&rigs[1], "cyc_e"), Some(rig::SWING[1] - rig::SWING[0]));
     }
 
     #[test]

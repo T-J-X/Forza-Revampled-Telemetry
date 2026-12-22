@@ -614,6 +614,16 @@ pub fn round_over(d: f32, r: f32) -> f32 {
     (r * r - u * u).max(0.0).sqrt()
 }
 
+/// A grid point that lies on a border (within a thousandth of a cell) counts as on it. Rounding puts
+/// it on either side otherwise, and the slivers of cells it leaves have no usable normal.
+pub(super) fn on_border(d: f32, step: f32) -> f32 {
+    if d.abs() < step * 1e-3 {
+        0.0
+    } else {
+        d
+    }
+}
+
 /// A sculpted body: the area of `bounds` (`x0, y0, x1, y1`) where `field` (px to the nearest border)
 /// is positive, its top at `height(x, y, d)`. `slot(x, y, d)` picks the material and `wall` drops the
 /// borders to a height, in a slot. Cells on a border are cut along it, so outlines are smooth and
@@ -638,7 +648,7 @@ pub fn cast(
     let id = |(i, j): (usize, usize)| j * (nx + 1) + i;
     let d: Vec<f32> = (0..=ny)
         .flat_map(|j| (0..=nx).map(move |i| at(i, j)))
-        .map(|[x, y]| field(x, y))
+        .map(|[x, y]| on_border(field(x, y), step))
         .collect();
     let mut mesh = Mesh {
         smooth: true,

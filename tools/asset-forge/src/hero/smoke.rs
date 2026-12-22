@@ -61,18 +61,28 @@ pub fn run(paths: &Paths, cpu_ok: bool) -> Result<()> {
 
 /// The proof renders (`asset-forge hero-proof <name> <out_dir>`), 256 samples, the hero rig: five
 /// cookbook materials, each on the part it is made for, 4096 × 4096, rest key; and the machined edge,
-/// 512 px of a dash at 4x under all three light keys ([`SWUNG`]).
-pub const PROOFS: [&str; 6] = [
+/// 512 px of a dash at 4x under all three light keys ([`SWUNG`]); and the lens set, unlit under the
+/// three keys and as a light pass ([`LENSES`]); and three hands with the light from three sides
+/// ([`HANDS`]).
+pub const PROOFS: [&str; 8] = [
     "polished_bezel",
     "sunray_dial",
     "knurled_crown",
     "sapphire_crystal",
     "led_cap",
     SWUNG,
+    LENSES,
+    HANDS,
 ];
 
 /// The proof that is also rendered at both swing keys: an edge has to be judged as the light moves.
 const SWUNG: &str = "machined_edge";
+
+/// The proof with a light pass: one lamp group for each kind of glass.
+const LENSES: &str = "lens_set";
+
+/// The proof whose light goes round: a hand's flanks have to swap.
+const HANDS: &str = "hand_set";
 
 /// Local px across the proof frame; the output is 4096 px, so 4 output px per local px.
 const PROOF_SPAN: f32 = 1024.0;
@@ -218,6 +228,8 @@ fn proof_scene(name: &str) -> Option<(super::Scene, &'static str)> {
             (s, "mat::led_cap([0.9, 0.06, 0.02], glow 3.0) (PMMA IOR 1.49) on Part::dome r 300, h 130, chrome collar, machined aluminium housing, piano-black well")
         }
         SWUNG => (machined_edge().ok()?, "Part::machined with a traced opening (EdgeSpec::opening 10 px), a rolled border and a 4 px crown in satin aluminium [0.84, 0.88, 0.95] at 0.30 (ledge brushed at 0.34, walls matte black); Part::rim r 74-98 with a polished lip at 0.15 round a dark dial; a 5 px screen frame with EdgeSpec::lip at 0.20; Rig::hero with Rig::surround at -3 stops"),
+        LENSES => (lens_proof(false).ok()?, "LensSpec::new in one Plate, a row each of smoked (r 20, 84x22 bar, hexagon 24), clear over a reflector (r 24, 76x28 pill, hexagon 24) and stone lenses (ruby r 16, sapphire drop, emerald r 9), domes 0.3 of the half width, seats 0.4 of it (10 px at most), in satin aluminium at 0.30; Rig::hero with Rig::surround at -4.5 stops; light/ is the light pass, a channel per row"),
+        HANDS => (hand_proof().ok()?, "HandSpec three times on a dark spun dial: a needle 180 px long and 9 wide with a painted tip, an open baton 200 px long and 14 wide with a lume inlay, and a dauphine 170 px long and 18 wide in polished steel; hand::studio at -3 stops, the light at -135, -45 and 45 deg (beauty_0 to beauty_2)"),
         _ => return None,
     };
     Some((s, recipe))
@@ -304,6 +316,115 @@ fn machined_edge() -> Result<super::Scene> {
     Ok(s)
 }
 
+/// Three shapes of each kind of glass in one plate, at their real size on a dash (384 px of it).
+/// Each kind is a lamp group, lit when `lit`.
+fn lens_proof(lit: bool) -> Result<super::Scene> {
+    use super::edge::Plate;
+    use super::frame::Frame;
+    use super::geom::Outline;
+    use super::lens::{channel, Form, Glass, LensSpec, OFF};
+    use super::mat;
+    use super::part::Part;
+    use super::rig::{Rig, SWING};
+    const SPAN: f32 = 384.0;
+    let bar = |w, h, corner| Form::Rect { w, h, corner };
+    let rows = [
+        [
+            (Form::Round(20.0), Glass::Smoked),
+            (bar(84.0, 22.0, 8.0), Glass::Smoked),
+            (Form::Hex(24.0), Glass::Smoked),
+        ],
+        [
+            (Form::Round(24.0), Glass::Clear),
+            (bar(76.0, 28.0, 14.0), Glass::Clear),
+            (Form::Hex(24.0), Glass::Clear),
+        ],
+        [
+            (Form::Round(16.0), Glass::Stone([0.42, 0.012, 0.02])),
+            (Form::Drop { r: 16.0, len: 36.0 }, Glass::Stone([0.02, 0.06, 0.42])),
+            (Form::Round(9.0), Glass::Stone([0.02, 0.3, 0.08])),
+        ],
+    ];
+    let mut s = super::Scene::new(LENSES, Frame::square(0.0, 0.0, SPAN).scaled(4.0));
+    s.rig = Rig::hero(SPAN, SWING[0]).surround(SPAN);
+    s.rig.exposure = -4.5;
+    let satin = mat::machined_alu()
+        .color([0.84, 0.88, 0.95])
+        .rough(0.3)
+        .named("lens_satin");
+    let ledge = mat::brushed([0.16, 0.165, 0.18]).rough(0.34).named("lens_ledge");
+    let wall = mat::matte([0.012, 0.012, 0.014]).named("lens_wall");
+    let mut plate = Plate::new(Outline::rrect(0.0, 0.0, 360.0, 336.0, 30.0, 16), 20.0);
+    let mut glass = Vec::new();
+    for (group, row) in rows.iter().enumerate() {
+        for (k, &(form, kind)) in row.iter().enumerate() {
+            let at = [(k as f32 - 1.0) * 116.0, (group as f32 - 1.0) * 104.0];
+            let l = LensSpec::new(form, kind);
+            plate = plate.opening(l.hole(at), l.seat);
+            let light = if lit { channel(group, 0) } else { OFF };
+            glass.extend(l.parts(&format!("lens_{group}{k}"), at, 20.0, light));
+        }
+    }
+    s.add(Part::machined(
+        "plate",
+        0.0,
+        &plate,
+        [satin.clone(), ledge, satin.clone(), wall, satin],
+    )?);
+    for p in glass {
+        s.add(p);
+    }
+    Ok(s)
+}
+
+/// Three hands side by side on a dark dial, at their real size (272 px of it).
+fn hand_proof() -> Result<super::Scene> {
+    use super::frame::Frame;
+    use super::geom::Outline;
+    use super::hand::{studio, HandSpec};
+    use super::mat::{self, metal};
+    use super::part::Part;
+    use super::rig::SWING;
+    let satin = mat::machined_alu().rough(0.2).named("hand_satin");
+    let steel = mat::polished(metal::STEEL).rough(0.12).named("hand_steel");
+    let dark = mat::spun([0.05, 0.05, 0.055]).rough(0.3).named("hand_cap");
+    let needle = HandSpec {
+        tip_colour: Some((150.0, [0.62, 0.02, 0.01])),
+        cap: dark.clone(),
+        ..HandSpec::new(180.0, 9.0, satin.clone())
+    };
+    let baton = HandSpec {
+        from: 60.0,
+        slot: Some([90.0, 150.0, 4.0]),
+        inlay: Some(mat::lume([0.9, 0.88, 0.78], 0.0)),
+        cap: dark,
+        ..HandSpec::new(200.0, 14.0, satin)
+    };
+    let dauphine = HandSpec::new(170.0, 18.0, steel);
+    let frame = Frame::rect(-136.0, -220.0, 272.0, 272.0);
+    let mut s = super::Scene::new(HANDS, frame.scaled(4.0));
+    s.rig = studio(272.0, SWING[0]).at(0.0, -84.0, 0.0);
+    s.swing = vec![SWING[0] + 90.0, SWING[0] + 180.0];
+    s.add(Part::extrude(
+        "dial",
+        Outline::rrect(0.0, -84.0, 268.0, 268.0, 12.0, 8),
+        -2.0,
+        2.0,
+        0.0,
+        mat::matte([0.02, 0.02, 0.022]),
+    ));
+    for (k, (name, h)) in [("needle", needle), ("baton", baton), ("dauphine", dauphine)]
+        .iter()
+        .enumerate()
+    {
+        for mut p in h.parts(name, 5.0)? {
+            p.at[0] += (k as f32 - 1.0) * 84.0;
+            s.add(p);
+        }
+    }
+    Ok(s)
+}
+
 /// Renders proof `name` into `<out_dir>/<name>/`, copies the plate to `<out_dir>/<name>.png`
 /// and writes `<out_dir>/<name>.txt` with recipe, seed, device, time and plate stats.
 pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()> {
@@ -315,7 +436,7 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
     })?;
     s.samples = 256;
     s.passes = Passes {
-        swing: name == SWUNG,
+        swing: [SWUNG, LENSES, HANDS].contains(&name),
         ..Passes::BEAUTY
     };
     if !s.passes.swing {
@@ -330,6 +451,14 @@ pub fn proof(paths: &Paths, name: &str, out_dir: &std::path::Path) -> Result<()>
     let t0 = Instant::now();
     let r = s.render(paths, &dir)?;
     let secs = t0.elapsed().as_secs_f32();
+    if name == LENSES {
+        let light = lens_proof(true)?.light_pass().render(paths, &dir.join("light"))?;
+        if let Some(path) = &light.emission {
+            for (group, im) in img::split_groups(&img::load(path)?).iter().enumerate() {
+                img::save_png(im, &dir.join(format!("light_{group}.png")), true, true)?;
+            }
+        }
+    }
     let log = paths.scratch.join("blender").join(format!("hero_{name}.log"));
     let text = std::fs::read_to_string(&log).map_err(|e| io_err(&log, e))?;
     let device = text
@@ -383,5 +512,20 @@ fn dark_studio(s: &mut super::Scene) {
             l.strip = true;
             l.power = 0.05;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_proof_builds_its_scene() {
+        for name in PROOFS {
+            assert!(proof_scene(name).is_some(), "{name}");
+        }
+        assert!(proof_scene("no_such_proof").is_none());
+        let light = lens_proof(true).unwrap().light_pass();
+        assert_eq!(light.parts.len(), lens_proof(false).unwrap().parts.len());
     }
 }
