@@ -132,7 +132,8 @@ pub struct Rev {
     /// How far the cup has turned red: 1 while the limiter's look holds, then the afterglow. An
     /// engine that bounces off its limiter does not make the cup flash (RL13).
     pub red: f32,
-    /// The jewel's light, the dash's only strobe: it alone follows the limiter itself.
+    /// The jewel's light, the dash's only strobe: it alone follows the limiter itself. As a breath
+    /// or a steady light it holds with [`Rev::red`].
     pub jewel: f32,
     clock: StrobeClock,
 }
@@ -167,8 +168,11 @@ impl Rev {
         let held = known && sig.limiter_held;
         self.closed = lamp(self.closed, held || self.stage >= Stage::Shift, dt);
         self.red = lamp(self.red, held, dt);
-        self.clock.update(limiter, dt);
-        self.jewel = if limiter {
+        // A light that does not strobe holds with the red: an engine that bounces off its limiter
+        // must not make it flash.
+        let lens = if rules.style.reduced_flash() { held } else { limiter };
+        self.clock.update(lens, dt);
+        self.jewel = if lens {
             Strobe::LIMITER
                 .limiter_light(&self.clock, self.clock.t(), rules.style)
                 .max(JEWEL_DARK)
@@ -683,6 +687,22 @@ mod tests {
                 }
                 let held = held as f32 / hz;
                 assert!((0.3..=0.52).contains(&held), "{what}: held {held} s");
+            }
+        }
+    }
+
+    #[test]
+    fn a_bouncing_engine_never_flashes_the_jewel_with_reduced_flash() {
+        for (style, least) in [(LimiterStyle::Breath, 0.59), (LimiterStyle::Steady, 1.0)] {
+            for drop in [0.03, 0.05, 0.08] {
+                let mut rig = Rig::new();
+                rig.rules.style = style;
+                for i in 0..120 {
+                    let cut = (i as f32 * DT * 8.0).fract() >= 0.4;
+                    let rpm = 8990.0 * if cut { 1.0 - drop } else { 1.0 };
+                    let jewel = rig.step(&at_rpm(rpm, 9000.0), DT).rev.jewel;
+                    assert!(jewel >= least, "{style}, {drop}, frame {i}: {jewel}");
+                }
             }
         }
     }
