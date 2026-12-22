@@ -205,14 +205,28 @@ const METAL_TONE: Tone = Tone {
 };
 /// How far a master is softened before it is reduced, in pixels of the small picture.
 const SOFTEN_PX: f32 = 0.4;
-/// The car's roll-off. Its gain follows from [`CAR_P95`] in [`car_tone`].
+/// The car's roll-off. Its gain follows from [`CAR_P95`] in [`car_curve`].
 const CAR_TONE: Tone = Tone {
     gain: 1.0,
     knee: 0.0,
     top: 0.35,
 };
+/// The car's grade: its mid tones come up by `amount` round luminance `at`, over `width` in the
+/// logarithm. The lit half of roof and bonnet stands there; the dark side and the thin strips stay
+/// where they are. More would bring the roof to one even grey.
+const CAR_LIFT: Lift = Lift {
+    amount: 0.40,
+    at: 0.08,
+    width: 0.5,
+};
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Lift {
+    amount: f32,
+    at: f32,
+    width: f32,
+}
 /// Where 95 % of the car's lit pixels end under every light key: a little under [`STATIC_P95`].
-const CAR_P95: f32 = 0.185;
+const CAR_P95: f32 = 0.192;
 /// The brake lamps' picture, and how much brighter red must be than green wherever it gives light:
 /// a white lamp or a veil of the room would tint the whole car whenever the driver brakes.
 const BRAKE: &str = "car_brake.png";
@@ -430,7 +444,7 @@ pub fn build(ctx: &mut Ctx) -> Result<()> {
             )
         } else {
             (
-                tone(&down, car_tone(level)),
+                graded(&down, car_curve(level)),
                 "plan-view car under one light key (rest, left, right), cross-faded by the virtual light",
             )
         };
@@ -543,9 +557,15 @@ fn luminance(im: &Img, x: usize, y: usize) -> f32 {
 
 /// Exposes a straight-alpha, sRGB-encoded picture through `t`, keeping its hues.
 fn tone(im: &Img, t: Tone) -> Img {
+    graded(im, |y| shoulder(y, t))
+}
+
+/// Takes a straight-alpha, sRGB-encoded picture through `curve`, which maps linear luminance to
+/// linear luminance and is close to a line at 0, keeping its hues.
+fn graded(im: &Img, curve: impl Fn(f32) -> f32) -> Img {
     Img::from_fn(im.w, im.h, 4, |x, y| {
-        let l = luminance(im, x, y);
-        let k = if l > 1e-6 { shoulder(l, t) / l } else { t.gain };
+        let l = luminance(im, x, y).max(1e-6);
+        let k = curve(l) / l;
         let [r, g, b] = [0, 1, 2].map(|c| img::srgb_encode((img::srgb_decode(im.get(x, y, c)) * k).min(1.0)));
         [r, g, b, im.get(x, y, 3)]
     })
@@ -570,15 +590,28 @@ fn reduced(master: &Img, k: usize) -> Img {
     img::box_down(&soft, k)
 }
 
-/// The car's exposure for a light key: `level`, which 95 % of its lit pixels stay under, comes out
-/// at [`CAR_P95`].
-fn car_tone(level: f32) -> Tone {
-    let room = CAR_TONE.top - CAR_TONE.knee;
-    let wanted = CAR_TONE.knee - room * (1.0 - (CAR_P95 - CAR_TONE.knee) / room).ln();
-    Tone {
-        gain: wanted / level.max(1e-4),
-        ..CAR_TONE
+/// `y` with the mid tones brought up by `lift`.
+fn lifted(y: f32, lift: Lift) -> f32 {
+    let u = (y.max(1e-6) / lift.at).ln() / lift.width;
+    y * (1.0 + lift.amount * (-0.5 * u * u).exp())
+}
+
+/// The car's exposure and grade for a light key: `level`, which 95 % of its lit pixels stay under,
+/// comes out at [`CAR_P95`].
+fn car_curve(level: f32) -> impl Fn(f32) -> f32 {
+    let curve = |y: f32| shoulder(lifted(y, CAR_LIFT), CAR_TONE);
+    // The curve only rises, so halving finds the exposure.
+    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        if curve(mid) < CAR_P95 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
+    let gain = hi / level.max(1e-4);
+    move |y: f32| curve(y * gain)
 }
 
 /// The scale's light as a neutral picture at 1:1, normalised to the median of the lit floor
@@ -922,6 +955,22 @@ mod tests {
     }
 
     #[test]
+    fn the_cars_grade_rises_and_lifts_only_the_mid_tones() {
+        let plain = |y: f32| shoulder(y, CAR_TONE);
+        let mut before = 0.0;
+        for i in 1..=600 {
+            let y = 0.001 * i as f32;
+            let graded = shoulder(lifted(y, CAR_LIFT), CAR_TONE);
+            assert!(graded > before, "falls at {y}");
+            before = graded;
+        }
+        for (y, least, most) in [(0.012, 1.0, 1.02), (0.08, 1.3, 1.4), (0.35, 1.0, 1.03)] {
+            let gain = shoulder(lifted(y, CAR_LIFT), CAR_TONE) / plain(y);
+            assert!(gain >= least && gain <= most, "{y}: {gain}");
+        }
+    }
+
+    #[test]
     fn every_light_key_of_the_car_comes_out_equally_bright() {
         let car = |bright: f32| {
             Img::from_fn(64, 4, 4, |x, _| {
@@ -931,7 +980,7 @@ mod tests {
         };
         for bright in [0.05, 0.3, 0.6, 0.9] {
             let key = car(bright);
-            let got = light_of(&tone(&key, car_tone(light_of(&key).0))).0;
+            let got = light_of(&graded(&key, car_curve(light_of(&key).0))).0;
             assert!((got - CAR_P95).abs() < 0.002, "{bright}: {got}");
         }
         const { assert!(CAR_P95 < STATIC_P95) };
