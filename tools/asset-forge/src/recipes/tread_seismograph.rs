@@ -744,28 +744,37 @@ fn script() -> Result<String> {
     Ok(format!("{library}\n{}", scene::SCENE))
 }
 
-/// Renders the masters into `out`, unless the same scene is already there; retried once, as another
-/// job may have held the card.
+/// Renders the masters into `out`. Those the same scene has rendered already stay, so a run that the
+/// card's time limit cut short goes on where it stopped; retried once, as another job may have held
+/// the card.
 fn render(ctx: &Ctx, out: &Path, plates: &[Plate]) -> Result<()> {
     std::fs::create_dir_all(out).map_err(|e| io_err(out, e))?;
     let (source, params) = (script()?, params(out, plates));
     let text = params.to_string();
     let fp = crate::ledger::fingerprint(&[source.as_bytes(), crate::recipes::PRELUDE.as_bytes(), text.as_bytes()]);
     let fp_path = out.join(".fp");
-    let there = plates
+    let files: Vec<PathBuf> = plates
         .iter()
-        .all(|p| (0..p.keys.len()).all(|k| out.join(master_file(p, k)).is_file()));
-    if there && std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
+        .flat_map(|p| (0..p.keys.len()).map(|k| out.join(master_file(p, k))))
+        .collect();
+    let left = || files.iter().filter(|f| !f.is_file()).count();
+    if !std::fs::read_to_string(&fp_path).is_ok_and(|s| s.trim() == fp) {
+        for f in files.iter().filter(|f| f.is_file()) {
+            std::fs::remove_file(f).map_err(|e| io_err(f, e))?;
+        }
+        std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))?;
+    }
+    if left() == 0 {
         println!("  plates: cached");
         return Ok(());
     }
-    println!("  blender: {} plates, {SAMPLES} samples", plates.len());
+    println!("  blender: {} of {} masters, {SAMPLES} samples", left(), files.len());
     if let Err(first) = crate::blender::run(&ctx.paths, NAME, &source, &params) {
-        eprintln!("  retrying once after: {first}");
+        eprintln!("  {} left; going on after: {first}", left());
         std::thread::sleep(std::time::Duration::from_secs(20));
         crate::blender::run(&ctx.paths, NAME, &source, &params)?;
     }
-    std::fs::write(&fp_path, &fp).map_err(|e| io_err(&fp_path, e))
+    Ok(())
 }
 
 /// Renders the hardware, keeps the graded masters, and packs each view's atlas and the table.

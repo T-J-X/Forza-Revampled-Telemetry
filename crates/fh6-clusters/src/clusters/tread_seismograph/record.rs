@@ -406,7 +406,7 @@ impl Record {
     /// Teeth swing to one side in even bins and to the other in odd ones, so they stand still on
     /// the paper. The pitch is the chart's, not the kerb's: the game sends no pitch.
     fn tooth(&self) -> f32 {
-        if self.opened.is_multiple_of(2) {
+        if self.even(0) {
             1.0
         } else {
             -1.0
@@ -421,7 +421,26 @@ impl Record {
             return None;
         }
         let b = self.bins.get(w)?.get((self.open + BINS - age) % BINS)?;
-        b.written.then(|| (self.phase + age as f32 * BIN_M - b.at, b))
+        b.written.then_some((self.phase + age as f32 * BIN_M - b.at, b))
+    }
+
+    /// The road bin `age` covers, its near end first (m behind the pens).
+    #[must_use]
+    pub fn road(&self, age: usize) -> (f32, f32) {
+        let far = self.phase + age as f32 * BIN_M;
+        ((far - BIN_M).max(0.0), far)
+    }
+
+    /// The bin that covers the road `d` metres behind the pens.
+    #[must_use]
+    pub fn age_at(&self, d: f32) -> usize {
+        ((d - self.phase) / BIN_M).ceil().clamp(0.0, BINS as f32) as usize
+    }
+
+    /// True for every other bin of the sheet; a bin keeps its answer for as long as it lasts.
+    #[must_use]
+    pub fn even(&self, age: usize) -> bool {
+        self.opened.wrapping_sub(age as u32).is_multiple_of(2)
     }
 
     /// Where wheel `w`'s pen stands without the teeth, and the teeth it shakes with (both a share

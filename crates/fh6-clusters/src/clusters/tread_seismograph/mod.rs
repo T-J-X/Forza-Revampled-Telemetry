@@ -12,6 +12,8 @@ use fh6_kit::{Cluster, FrameInput, Layout, Painter};
 // The records and the movers come ahead of the dash: compiled for their tests only until the plates
 // have passed Tools · Asset check and the drawing code lands.
 #[cfg(test)]
+mod ground;
+#[cfg(test)]
 mod motion;
 #[cfg(test)]
 mod quarter_car;

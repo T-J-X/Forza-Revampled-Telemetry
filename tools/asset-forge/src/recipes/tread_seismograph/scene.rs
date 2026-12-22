@@ -620,6 +620,12 @@ for job in P['jobs']:
                 ob.hide_render = True
             sc.world = None
             sc.view_settings.exposure = job.get('exposure', -3.0)
-        save(sc, os.path.join(OUT, '%s_%d.png' % (job['name'], i)), depth='16')
+        path = os.path.join(OUT, '%s_%d.png' % (job['name'], i))
+        if os.path.isfile(path):
+            continue
+        # Moved into place once it is whole: a run that is cut short goes on from here.
+        part = path[:-4] + '.part.png'
+        save(sc, part, depth='16')
+        os.replace(part, path)
 done()
 "#;

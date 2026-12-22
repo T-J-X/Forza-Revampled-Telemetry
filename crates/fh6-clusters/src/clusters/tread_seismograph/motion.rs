@@ -396,8 +396,11 @@ mod tests {
         }
     }
 
+    /// The stage, the head's place, its light and the line.
+    type Picture = (Stage, f32, f32, Vec<Option<(f32, f32, Stage)>>);
+
     /// Everything the rev part draws except the stop's light.
-    fn picture(m: &Motion) -> (Stage, f32, f32, Vec<Option<(f32, f32, Stage)>>) {
+    fn picture(m: &Motion) -> Picture {
         let line = (0..=LINE_POINTS).map(|i| m.line(i).map(|p| (0.0, p.1, p.2)));
         (m.stage(), m.head_rpm(), m.lens(), line.collect())
     }

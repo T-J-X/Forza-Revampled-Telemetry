@@ -63,7 +63,7 @@ First build with the soot ground, ribbons, pods and readouts roughed in; post it
 Implement the 0.5 m bins with peak hold per packet and fill between sparse packets, ribbon height from normalised suspension travel minus a 3 s per-wheel baseline frozen when stopped, the 40 px clip, teeth from surface rumble and the rumble flag, puddle segments by distance in water, lateral smear from normalised slip angle, spin bands and lock dashes from slip ratio with throttle or brake, the learned thermal window, the airborne gap, the gear-change lift, the quarter-car `MODEL` fallback after 2 s of stuck suspension fields.
 - Done when: unit tests assert the quarter-car values and the bin logic listed in AGENTS.md "Done means".
 - Done: no
-2026-12-22: records, quarter-car model, movers and the review road are written with 35 tests; the drawing waits for the plates.
+2026-12-22: records, quarter-car model, movers, the ground's geometry and the review road are written with 44 tests; the drawing waits for the plates.
 
 ### 9. Verify (step 7)
 `preview-export` for both views (GPU under 0.5 ms; brief estimate under 0.05 ms), goldens on WSL lavapipe twice, parked/dimmed cost, `dash_gates` with the matrix row grown to the per-wheel fields, clippy, rustfmt, the live bench against a scaffold baseline.

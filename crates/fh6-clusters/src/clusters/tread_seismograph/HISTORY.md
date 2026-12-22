@@ -48,3 +48,9 @@ Yes to the uprights, spoked drums and ground rod; to pen carriages that slide wi
 
 ### 2026-12-22 · Round 3 recipe
 The recipe renders 31 plates a view (belts, two rows in three lights, four spun wheels, twelve pens, the rail, nine stylus places, two lamps) as one lit scene in the dash's own pinhole, rolls the highlights off, measures every plate at 1:1 against the caps and packs one atlas a view with a table. The hood's front row stands 3.15 m away instead of the board's 2.89, because the modelled drums would have crossed the envelope's lower edge.
+
+### 2026-12-22 · Light balance, the binnacle box's rail, resumable masters
+The nine lights were balanced on the CPU from one render's light passes (`KNEE` 0.04, `TOP` 0.30, `RAIL_TOP` 0.195): in look-dev every plate measures p95 0.197 or less and 0.30 at most, with 83 to 100 % of it lit. The needle bars became satin aluminium, as polished they reflected black and vanished on the paper. A third view renders the larger rpm rail, stylus and stop of the binnacle box; its recorders are the cockpit's at 0.88. A master is moved into place once it is whole, so a run that the card's time limit cuts short goes on where it stopped.
+
+### 2026-12-22 · The ground, ahead of the drawing
+`ground.rs` (9 tests): the kit's `Camera25` as the board's pinhole, the shear and shifts of a sideways step, the traces as tapered pieces, smears and notches. Near the pens a trace runs through the record's bins; where a bin is lower than 3 px, it is read at rows that stand still on the screen, each the mean of the road under it, so nothing flickers or pops while the paper runs (under 1.2 px a frame at a crawl). GitHub's first run of this branch: every test green, two clippy findings, both fixed.
