@@ -735,7 +735,7 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/tesla_adas/underglow_pool_cockpit.png` | mask | linear / straight | 2880x1080 | 95 KB | blender:tesla_adas::POOL cockpit chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 | `assets/clusters/tesla_adas/underglow_pool_hood.png` | mask | linear / straight | 2880x1080 | 70 KB | blender:tesla_adas::POOL hood chase camera at yaw -50..50 step 10 (Cycles 192 spp, OptiX denoise; ego_coupe.glb camera-invisible, area light 1.9 x 4.0 m at 0.16 m, 520 W) seed=151 | MIT (asset-forge) | TeslaAdas | 4 x 3 atlas of 720 x 360 cells (yaw -50..50 step 10, row-major); white RGB, alpha = ground light: softened 10x, 99.7th percentile = 1, black point 4% (true 0 below), gamma 0.7, edges feathered; each cell 480 x 240 local px centred on the ego's ground centre |
 
-## Files without a record in this ledger (304 files)
+## Files without a record in this ledger (323 files)
 
 | Path | Size | Origin | Licence |
 |---|---|---|---|
@@ -826,6 +826,15 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/gt3_rs_apogee/prebuild/sprites/rev_counter_ring_500_0.png` | 88 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/gt3_rs_apogee/prebuild/sprites/rev_counter_ring_500_1.png` | 88 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/gt3_rs_apogee/prebuild/sprites/rev_counter_ring_500_2.png` | 88 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/ASSETS.md` | 5 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/gt7_cockpit_pro/plate_0.png` | 309 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/plate_1.png` | 320 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/plate_2.png` | 306 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/prebuild/README.md` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/prebuild/manifest.json` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_0.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_1.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/gt7_cockpit_pro/prebuild/sprites/arch_lens_9x30_2.png` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/gt7_hood_pro/ASSETS.md` | 7 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
 | `assets/clusters/gt7_hood_pro/plate_0.png` | 99 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/gt7_hood_pro/plate_1.png` | 113 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
@@ -937,6 +946,12 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/porsche_analog/window_0.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/porsche_analog/window_1.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/porsche_analog/window_2.png` | 12 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/README.md` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/manifest.json` | 5 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_0.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_1.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_off_2.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/rack_focus/prebuild/sprites/slim_pod_34_on_0.png` | 4 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/rattrapante_sector/prebuild/README.md` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/rattrapante_sector/prebuild/manifest.json` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/rattrapante_sector/prebuild/sheet.png` | 172 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
@@ -972,6 +987,10 @@ Licences: assets made by asset-forge are MIT like the repo; fonts are SIL OFL 1.
 | `assets/clusters/skyline_r34_mfd/prebuild/sprites/tach_ring_440_0.png` | 44 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/skyline_r34_mfd/prebuild/sprites/tach_ring_440_1.png` | 44 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/skyline_r34_mfd/prebuild/sprites/tach_ring_440_2.png` | 44 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/solaris_warp_core/ASSETS.md` | 1 KB | The per-cluster ledger: generator, seed and licence of each file in its folder | MIT (repo) |
+| `assets/clusters/solaris_warp_core/end_winding_0.png` | 8 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/solaris_warp_core/hoop_back_0.png` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
+| `assets/clusters/solaris_warp_core/hoop_front_0.png` | 3 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/star_sail_origami/prebuild/README.md` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/star_sail_origami/prebuild/manifest.json` | 2 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |
 | `assets/clusters/star_sail_origami/prebuild/sheet.png` | 94 KB | Per-cluster set built by that cluster's asset-forge recipe; generator and seed in the folder's `ASSETS.md` | As listed in the folder's `ASSETS.md` |

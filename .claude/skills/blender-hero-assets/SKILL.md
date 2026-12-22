@@ -14,10 +14,12 @@ Code lives in `tools/asset-forge/src/hero/` (Rust; bpy is a Rust string constant
 `hero/bpy.rs`). Never write `.py` files into the repo. Run Blender through `asset-forge` with
 the **Bash** tool, never PowerShell. One 8 GB RTX 3070 Ti is shared with every thread: one GPU
 job at a time, holding `%USERPROFILE%\Documents\Dash_Tools\gpu.lock` for the job through `gpu-lock` (root
-`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Renders go to the
-rented 24 GB pod by default (TJX, 2026-11-27: cloud first): put `--lane cloud` before the
-asset-forge command and queue with `gpu-lock run --lane cloud`, which holds one of the ten cloud lock files (same section;
-`docs/cloud-gpu.md`). The 8 GB rules here apply when a render has to run on this PC.
+`SKILLS.md`, section 5), and `Scene::render` already retries once on failure. Every render runs on
+this card, through `gpu-lock run` on the local lane: the rented cloud lane closed on 2026-12-08 (root
+`AGENTS.md` rule 15), so never put `--lane cloud` before an asset-forge command. The 8 GB rules here
+apply to every render.
+
+The realism bar, the steps that reach it and checklist FG1 to FG12 are in `film-grade-hardware`: read it before you light a plate.
 
 Where it sits (TJX, 2026-11-27): the order for every dash is R&D on the web → Penpot → ComfyUI →
 **final 3D in Blender**. Blender is the last image step. The ComfyUI textures are made first and
@@ -41,16 +43,30 @@ about 15 s on this card and peaks near 4 GB (measured 2026-11-27).
 
 ```rust
 use crate::hero::{frame::{self, Frame}, geom::BezelSpec, mat::{self, metal}, part::Part, Scene};
-let mut s = Scene::new("my_cluster_hw", Frame::envelope(&frame::COCKPIT));
+let mut s = Scene::new("my_cluster_hw", Frame::envelope(&frame::COCKPIT).scaled(2.0));
 s.add(Part::face("tach_face", [0.0, -14.0], 0.0, 228.0, mat::sunray([0.30, 0.31, 0.33])));
 s.add(Part::bezel("tach_bezel", [0.0, -14.0], 0.0, BezelSpec::ring(226.0, 18.0), [
     mat::polished(metal::TITANIUM), mat::spun(metal::TITANIUM),
     mat::brushed(metal::GUNMETAL), mat::knurled(metal::TITANIUM, 5.0, false)]));
 let out = s.render(&ctx.paths, &dir)?; // beauty_0..2.png, normal/height/depth/ao/rmh/emission
+let rows = ship::ship(ctx, &s, &out, &Ship::new("my_dash", "plate_cockpit", "the cockpit plate"))?;
 ```
 
-Then save the PNGs through `ctx.image(...)` so the ledger records them, and draw them in the
-cluster with `ImagePaint { rect }` where `rect` = the frame's rect in local px.
+`ship` is the export: it stores the masters on the FH6 drive, brings each light key to 1:1, rolls
+its highlights off (0.20 towards 0.34), dithers it, holds it to the limits Tools · Asset check
+reads, writes `assets/clusters/my_dash/plate_cockpit_k0.png` to `_k2.png` and a `_1to1.png` sheet
+beside the masters, and returns the rows for the dash's `ASSETS.md`. When a key would come back it
+writes nothing and gives the numbers. Don't write your own roll-off or export.
+
+- A part that moves (needle, hand, lit lamp): `.level(Level::Live)`. It is measured, not capped.
+- Metal measured off the real car, once Lead · Design's yes stands in the dash's `FINDINGS.md`:
+  `.level(Level::Recreation)` (metal up to 0.30, highlights up to 0.75).
+- Files that already exist: `asset-forge gate <png or folder>... [--level normal|recreation|live]`
+  (no GPU, a second per file). Run it before you file the plate in `INBOX.md`. An "ok" is not Asset
+  check's PASS: it cannot see the material, the shape or the real photo.
+
+Draw the files in the cluster with `ImagePaint { rect }` where `rect` = the frame's rect in local
+px. A shared asset outside a dash folder goes through `ctx.image(...)` instead.
 
 Reference implementation: `hero/demo.rs` (PorscheAnalog proof:
 `cargo run --release -p asset-forge -- hero-demo [--preview]`). The demo rewrites three tracked
@@ -78,7 +94,7 @@ their paths. Don't restore the whole folder: other threads keep their shots ther
   −135° = upper-left = the kit's rest key. Elevation in degrees above the dial plane.
 - Power is calibrated: power 1.0 straight above a white diffuse plane ≈ 0.8 linear, at any
   distance (energy = power × 10 × d²). Think in stops, not watts.
-- `Rig::hero(span, key_az)`: hard key (el 38°, power 2.6), overhead sky softbox (el 76°, 1.6 ×
+- `Rig::hero(span, key_az)`: hard key (el 38°, power 1.6), overhead sky softbox (el 76°, power 0.14, 2.0 ×
   span), second smaller sky opposite (sheen gradient), cool low rim strip opposite the key, warm
   low kicker at +95°, dim `studio.exr` HDRI (camera-invisible) for curved reflections.
 - `Rig::surround(span)`, on top of `hero`: four big soft lights round the plate. Rolled edges, rims
@@ -102,7 +118,7 @@ procedural in object space round the part's own centre — no UVs.
 | `machined_alu()` | housings, bead-blasted parts | rough 0.28, isotropic grain bump |
 | `anodised(tint)` | coloured alloy (red calipers, blue trims) | metal + tinted coat (Coat Tint), coat rough 0.18 |
 | `brushed(base)` | linear grain plates | anisotropic 0.85, tangent +x, streak noise |
-| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.22 — **full strength, it is the dial** |
+| `sunray(base)` | dial faces | radial tangent, aniso 0.95, rough 0.17 — **full strength, it is the dial** |
 | `spun(base)` | lathe-turned bezel tops | concentric tangent, aniso 0.9 |
 | `polished(base)` | chamfers, needles, hubs | rough 0.05 + 0.02 variation |
 | `knurled(base, pitch, reeded)` | bezel outer chamfer, knobs | diamond / reeded bump round the axis |
@@ -205,8 +221,8 @@ the kit after the needle), as `hero-demo` does.
 ## Cycles and colour
 
 - `gpu_cycles`: OptiX → CUDA → CPU, OptiX denoise, 16 bounces, caustics on, indirect clamp 20.
-- Samples: 384 for 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
-- View transform **Standard**, look None, exposure 0; never AgX for plates that must hit exact
+- Samples: 256 is a scene's default, 384 for a final 4K beauty, 64 for `--preview`, 16 for data passes (no denoise).
+- View transform **Standard**, look None, exposure 0 (the swatch rig sits at −0.8 stops); never AgX for plates that must hit exact
   colours. Display sRGB.
 - Film transparent + `film_transparent_glass` (roughness ≤ 0.1): glass over nothing stays clear,
   so crystals contribute only their reflections.
@@ -241,8 +257,9 @@ the kit after the needle), as `hero-demo` does.
 
 - The hardware reads at arm's length on the full-frame shot, with no zoom.
 - Before/after and Penpot-vs-render images in `docs/handover-shots/`.
-- Every output goes through `ctx.image` so `assets/ASSETS.md` records recipe, seed and licence.
-  In a dash recipe, write the dash's own `assets/clusters/<snake_name>/ASSETS.md` instead, as
-  `recipes/bosch_ddu.rs` does. A dash thread never commits the shared ledger files that
+- Every output goes through `ship::ship` (a dash's plates and sprites) or `ctx.image` (shared
+  assets), so a ledger records recipe, seed and licence. A dash recipe writes the rows `ship`
+  returns into its own `assets/clusters/<snake_name>/ASSETS.md`, as `recipes/bosch_ddu.rs` does.
+  A dash thread never commits the shared ledger files that
   `asset-forge build` rewrites (`assets/ASSETS.md`, `assets.json`, `forge.lock.json`,
   `contact-sheet.html`, `assets/_thumbs/`).

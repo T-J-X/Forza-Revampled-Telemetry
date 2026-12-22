@@ -1,68 +1,95 @@
 # BugattiTourbillon: task
 
-The dash's thread keeps this file current. Each item has a "Done:" line that is yes or no.
+## Now
 
-## State on 2026-12-01
+- Stage: first build
+- On the branch, not on `main`, at 2026-12-22 11:30 UTC: head `1efde71a`. It draws board v2.9c round 20 in code and also holds the retraced casting, openings and racks, the light fitted lamp by lamp to reference 02, the rev ring's heat under its tabs, the rev hand held on the limiter, 30 teeth in `train.rs`, the departures log and one hook for the Face light. GitHub's check is green on this head (run 51028360594: fmt, clippy, the dash tests, `dash_gates`); it does not run the goldens.
+- In the chat's working copy at 11:15 UTC, not committed: most of item 1, with one hub wheel, 32 teeth on the centre wheels, 44 on the right ones, and their turns slowed to 0.297 and 0.2. The new frost had its first round at 11:22 (`P3_frost_old_new.png`); its pale dots still have to go.
+- Board v2.9d has six states and a sheet of four badges, and has not been to R0. Newest in `D:\FH6\dashes\bugatti_tourbillon\renders\`: `P4_light_fit2_test.png` (the casting under its new light, still without prints, wheels and hands), `P1_new_metal_preview.png` (the board over it), `P4_ring_metals_test.png` (steel B1 goes into the plate) and `P4_gears_traced.png` (the wheels laid over reference 02).
+- Lead · Design passed board v2.9c (R0), its code render (stage 4), the hand lengths and the Face light levels. Asset check passed plate round 20, and on 2026-12-22 took the PASS back for the sub-dial frost alone: asset-forge's seam step left shards in it.
+- The hardware gate of 2026-12-16 said no on AHP3 (five measured gaps), AHP5 and AHP11. The hand lengths are settled since; items 1 to 3 hold the rest.
+- First claim on every line, right behind the merge that is next (BRIEFING section 3): TJX made this dash the priority on 2026-12-16.
+- Needs: the 3070, then Penpot, then a build slot.
+- These pages were rewritten on 2026-12-21 from `ec65a6fa`, and the list below on 2026-12-22 after a check against references 02, 09 and 11. The old ones are in `D:\FH6\dashes\bugatti_tourbillon\archive\pages_2026-12-21\`.
 
-- Status on `main`: ☐ not started. `mod.rs` is the scaffold (`Scaffold::new`), so the dash is not done.
-- Exists: `RESEARCH.md` (pre-research of 2026-11-28, written without viewing a photo), `spec.md`, `README.md`, the pre-build kit (`brushed_steel_linear`, `jewel_lens_30`), four scaffold goldens, an empty recipe.
-- Does not exist: reference photos on D:, a Penpot board, the cage or gear-train geometry, bespoke assets, `HANDOVER.md`.
-- The brief describes one dial with a cage; the research shows the real car has three dials and no cage. The board settles it.
-- No thread, branch or pull request.
+## Next action
 
-## Audit 2026-12-01
+Finish the movement in the recipe and the new sub-dial frost (item 3), both before the next full render, so that one render settles items 1 to 3: no wheel at 3 o'clock, the hub's two wheels in mesh with those at 12 and 6, about 50 teeth on the right dial's wheels, flat-ended windows on both crosses, and the cover sprites ([SKILLS.md](SKILLS.md), "Cover sprites"). Then draw board v2.9d on that render.
 
-No findings recorded for this dash in `D:\FH6\audit\2026-12-01\findings.md`. The audit's findings on `PorscheAnalog` (family) and `ValkyrieLmp1` and `AmgOneF1` (Hypercar) are the patterns to avoid (AGENTS.md).
+## Left, in order
 
-Design sign-off issue: not opened yet (2026-12-01)
-
-## What is left, in order
-
-### 1. Look at the real cluster (step 1)
-Fetch the 15 images of RESEARCH.md §2 to `D:\FH6\dashes\bugatti_tourbillon\references\` and view them; find Bugatti's 'A New Era' cluster episode and the 2024 gear-train video and take frame grabs of the hands moving; settle what the centre dial's second hand shows, where the digital window is and what it shows, the right dial's contents, the colours, numerals, typeface and red zone, and whether the hands sweep at start-up; check the `wheel_rotation_speed_*` unit by r_eff; record the five-golden notes and the sibling check against `PaganiHorologerie`, `KoenigseggGyro` and `RattrapanteSector`.
-- Done when: RESEARCH.md §1.2 and §9 items 4 and 5 are settled from photos and video, with the frame grabs on D:.
+### 1. The movement, as the car has it
+Lane: the 3070, Penpot.
+Two side wheels in mesh with the hub's own, none at 3 o'clock; both crosses with flat-ended windows; cocks in the cross's steel, on the right dial too; the right dial's wheels with about 50 teeth; five arms, each one outline; the hub's collet and bore; the open part of the speed hand.
+Done when: board v2.9d shows each of them beside references 02, 09 and 11 at one scale, and every traced part sits within 4 px of reference 02.
 - Done: no
 
-### 2. Run the reuse gate (step 1b)
-KPR1 to KPR5 in RESEARCH.md: the kit, the shared finishes (Clous de Paris, rose guilloché, polished steel, brushed and spun titanium, the arc rail, the dial ring), the D: Fresnel LUTs, `common::needle_dial` and `ShiftLights`.
-- Done when: the KPR answers are in RESEARCH.md.
+### 2. Openings, pods, badge slot and figures
+Lane: Penpot.
+Retraced and drawn already: the openings, the pod edges and the badge slot. Left to draw: 1001 at the end of the power scale, and the tyre icons, F, R and the lower 90 clear of the hands, which cover them at working temperature.
+Done when: an overlay shows `LOWER_IN` and the pod tops within 4 px of reference 02 or explains the rest by the photo's perspective (the pod tops on reference 01 too), the Toyota badge and the Bugatti oval read at 1:1 and 3x (AHP11), CHARGE measures 2.5:1 or is dropped, and no print lies under a resting hand.
 - Done: no
 
-### 3. Draw the Penpot board (step 2)
-Page `07 · BugattiTourbillon`: three dials as the real car (centre speed and rpm with the window, right power pair, left three-element satellite), or one dial with every departure listed; the jewel strip (11 jewels, 30 × 740 px); the visible trains and racks; the movement at ≤ 20% luminance and ≤ 12% of lit area; the cage only if kept, small and behind the window; the four states and the retrograde drop.
-- Done when: the page exists with four states and both signature moments, and its IDs are in README.md.
+### 3. Metal and depth against the film
+Lane: the 3070.
+First the sub-dial frost: one plain SDXL job and the 4x upscale, without the seam step, its 1024 px base beside it (Project Lead, 2026-12-22). Then compare the plate with the film's aluminium still at the same size: gear depth, the arms' bevel, cover glass, deep walls in the openings, the ring's join between 0 and 4, the stones' second hue.
+Done when: the frost shows the grain of its base at 1:1 (A12), and each of the six is changed on the board, or kept with its reason in `HISTORY.md`.
 - Done: no
 
-### 4. Blender and ComfyUI assets (steps 3 and 4)
-Add the hero library's guilloché 'stripes' mode, then render the Côtes de Genève, tapisserie and engine-turned tiles and the milled aluminium swatch; build the parametric wheel, pinion and rack recipe and render the trains the board shows; the cage glTF (≤ 15k triangles) only if kept; the aventurine stone in ComfyUI only if the board offers it. Vet the kit's swatch and jewel at 1:1.
-- Done when: each asset is in `assets/clusters/bugatti_tourbillon/` with an ASSETS.md row and its master on D:, with at least one ComfyUI and one Blender asset visibly used.
+### 4. One R0 for the whole round
+Lane: a review.
+One row to Lead · Design with the sheets of items 1 to 3 and the open questions below. orch-hypercar walks AHP3, AHP5 and AHP11 again on the same sheets.
+Done when: both say yes to board v2.9d.
 - Done: no
 
-### 5. First build and direction check (step 5)
-Replace the scaffold with the dial plate and hands roughed in; render `02_mid_cruise` in the cockpit composite; real-vs-render sheets in both orders; post `DIRECTION CHECK BugattiTourbillon`.
-- Done when: the decision and findings are in HANDOVER.md and the post is made.
+### 5. Final plate and sprites
+Lane: the 3070, a review.
+One full-size render with all that R0 changed, and one row to Asset check with the FG1 to FG12 answers and the frost's 1024 px base.
+Done when: the plate, the covers and every sprite have PASS on A1 to A12, and Lead · Design passes them at 1:1 (stage 4). No drawing code uses them before that.
 - Done: no
 
-### 6. Build the dash (step 6)
-Speed and rpm hands on a near-critical spring; the rpm scale to the next thousand above the car's max rpm; the window with speed and gear (R in `warning`, N at 72% ink, two digits above 9); power and torque on the right pair (torque decoded, fallback from power); fuel power reserve and tyre temperature hands on the left, boost or lateral G on the third element; every wheel and rack driven by its hand's ratio, with teeth faded to a blur ring above their aliasing limit; the jewel strip with 150 rpm hysteresis, jewels in the palette accent; the light on the anglage from lateral G and parallax; logo zone with the driven car's logo or custom name; OSD carousel entry.
-- Done when: `mod.rs` has no `Scaffold::new`, and update and draw allocate nothing after warm-up.
+### 6. Code
+Lane: a build slot.
+Two trains in `train.rs`, each side wheel with its own hand at -32/30, and the right dial's wheels at -38/50; both centre hands held to the data; the covers over the wheels; 1001.
+Done when: the code draws board v2.9d, and GitHub's check (dash tests, `dash_gates`, clippy) is green on the pushed head.
 - Done: no
 
-### 7. Test the maths (step 7)
-The values of AGENTS.md "Done means", asserted without a GPU.
-- Done when: `cargo test -p fh6-clusters bugatti_tourbillon` passes with them.
+### 7. The look check on the code render
+Lane: a build slot, a review.
+Done when: Lead · Design says yes, and the hands read at 4.5:1 against the cross at idle, cruise and shift (4.23, 4.65 and 4.49 on 2026-12-16).
 - Done: no
 
-### 8. Verify (step 7)
-`preview-export` under 0.5 ms GPU p99 (est. 0.3 ms); goldens on WSL lavapipe twice; `dash_gates` with the matrix row updated; live bench with a scaffold baseline and `parked`; 3× macro crops; flash, motion and static; the sibling sheet.
-- Done when: every number is in HANDOVER.md with its output.
+### 8. Verify
+Lane: a build slot, the 3070, WSL goldens.
+Merge `main` first and read two shared things from it: the Face light setting (branch `claude/face-light`, PR 180) and `limiter_held` for the ring and the gear (branch `claude/limiter-hold`, PR 183).
+Done when: the blind read passes on the code render, the flash audit passes on at least 21 held-limiter frames, the live bench is inside the budget active, parked and dimmed, and the goldens match twice on WSL lavapipe.
 - Done: no
 
-### 9. Product page, handover, closing review and panel (steps 8 to 10)
-`mockups/BugattiTourbillon/index.html`; HANDOVER.md with every departure from the real cluster and from the brief; the closing checklist; the six-lead panel and checker; merge by root AGENTS.md rule 16 and post `MERGED BugattiTourbillon · <sha>`.
-- Done when: the Done rule holds on `origin/main`.
+### 9. Handover, closing review, panel, merge
+Lane: a review, a panel seat, WSL goldens.
+Done when: every closing line is answered, orch-hypercar has run the six-lead panel, each confirmed finding is fixed, or reported if it is no gap in hardware or recreation, and `MERGED BugattiTourbillon` is posted.
 - Done: no
 
-## Review loop (2026-12-09)
+### 10. Skins in the OSD, after the merge
+Lane: the 3070, a review, a build slot.
+Done when: each skin has its Asset check pass and the OSD's Skin row switches them live (with Orchestrator · OSD).
+- Done: no
 
-One chat per dash from research onwards. When any review is not happy (a no at the step-1, 2, 4 or 6 gate, a confirmed panel finding, an Asset check BACK that changes the design, or TJX's no in Forza), the fix starts on the Penpot board, never in code (TJX, 2026-12-09: "always going back to the penpot board if the review is not happy and tweaking things etc"). Only a fix with no visible change (perf, allocation, tests, unsafe, lint) goes straight to code. The full pipeline and loop are in `CLUSTER_PROMPT.md`, "The dash pipeline and the review loop".
+## While you wait
+
+- Write `train.rs` for the two trains and the right dial, with its tests: the mesh phase stays 0.5 over a full pull, touching wheels turn opposite ways, the blur starts before half a tooth.
+- Hold both centre hands to the data after their spring, and let the ring and the gear read `limiter_held` (branch `claude/limiter-hold`). Tests: a climb, a limiter hold, the drop of an upshift, and revs that bounce 3, 5 and 8% at 8 Hz, which orch-hypercar's gate asks for.
+- Trace the five arms as whole outlines from references 03 and 10, each round its own pivot, and write them into the recipe.
+- Correct the record on the branch: 1001 in `RESEARCH.md` 11.2 and in F10 of `HANDOVER.md`; and in `RESEARCH.md` 11.w, that the real ring does show the revs in light, and that the right dial's wheels have about 50 teeth, not the 75 of the working copy (fits on references 02 and 11).
+- Watch Bugatti's film on the cluster (episode 13; the channel is in `references\SOURCES.md`) frame by frame: which side wheel and which arm follow which hand. The answer closes the first open question.
+- Prepare the evidence for AHP1 to AHP12: references 02, 09 and 11 beside the board at one scale and one exposure, and the eight blind-read frames.
+
+## Open questions
+
+| Question | Who answers | Since |
+|---|---|---|
+| Which hand drives which side wheel and which long arm? Our reading: speed, the upper hand, has the deeper hub wheel and so the wheel at 6 o'clock and the left arm; the revs have the others. | the film, else Lead · Design at R0 | 2026-12-22 |
+| Do the wheels turn at the car's ratios (-32/30, and -38/50 as computed) with blurred teeth, or slower, as in the working copy? At 0.297 the centre wheels still pass half a tooth in the review's upshift, so they need the blur either way. | Lead · Design at R0 | 2026-12-22 |
+| Do the two long arms swing with their hands in this build, or stand still as on v2.9d? | Lead · Design at R0 | 2026-12-22 |
+| Do the real ring's white line up to the hand and its lit figures join the heated ring? | Lead · Design at R0 | 2026-12-22 |
+| Sub-dial faces: brushed in a sunray, as on references 04, 07 and 11, or plain, as ruled on 2026-12-16? | Lead · Design at R0 | 2026-12-22 |
