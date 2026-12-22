@@ -1109,16 +1109,30 @@ const SUB_DISC: f32 = 0.765;
 /// How wide a long arm's polished edge is (px).
 const ARM_EDGE: f32 = 1.2;
 
-/// A screwed tab at 12 o'clock: straight sides `w` px either way from `r0` out to `r1`, where it
-/// flares into the tick ring with fillets of `q` px, as the open ring's rounded corners show.
-fn tab(cx: f32, cy: f32, w: f32, r0: f32, r1: f32, q: f32) -> Outline {
-    let mut right = vec![[w - 1.6, -r0], [w, -r0 - 1.6]];
-    for k in 0..=6 {
-        let (s, c) = (k as f32 * std::f32::consts::FRAC_PI_2 / 6.0).sin_cos();
-        right.push([w + q - q * c, -(r1 - q) - q * s]);
-    }
-    let left: Vec<[f32; 2]> = right.iter().rev().map(|p| [-p[0], p[1]]).collect();
-    outline(right.into_iter().chain(left).map(|p| [cx + p[0], cy + p[1]]).collect())
+/// A screwed tab at 12 o'clock: straight sides `w` px either way from `r0` out to `r1`, where each side (left, right)
+/// flares into the tick ring with a fillet of `q` px, as the open ring's rounded corners show, or with none (0) ends
+/// straight.
+fn tab(cx: f32, cy: f32, w: f32, r0: f32, r1: f32, q: [f32; 2]) -> Outline {
+    let side = |q: f32| {
+        let mut side = vec![[w - 1.6, -r0], [w, -r0 - 1.6]];
+        if q > 0.0 {
+            for k in 0..=6 {
+                let (s, c) = (k as f32 * std::f32::consts::FRAC_PI_2 / 6.0).sin_cos();
+                side.push([w + q - q * c, -(r1 - q) - q * s]);
+            }
+        } else {
+            side.push([w, -r1]);
+        }
+        side
+    };
+    let left = side(q[0]).into_iter().rev().map(|p| [-p[0], p[1]]);
+    outline(
+        side(q[1])
+            .into_iter()
+            .chain(left)
+            .map(|p| [cx + p[0], cy + p[1]])
+            .collect(),
+    )
 }
 
 /// `o` rotated `deg` degrees clockwise on screen round `about`.
@@ -1410,19 +1424,99 @@ fn inner_distance(o: &Outline, x: f32, y: f32) -> f32 {
     }
 }
 
-/// A distance field with its folds rounded: its mean round the point, out to `r` px. Beside a straight edge nothing
-/// changes; where two edges meet, the sharp fold between their slopes becomes a bend, as a milling cutter leaves it.
-fn softened(field: impl Fn(f32, f32) -> f32, x: f32, y: f32, r: f32) -> f32 {
-    let ring = |r: f32, turn: f32| -> f32 {
-        (0..6)
-            .map(|k| {
-                let (s, c) = (core::f32::consts::FRAC_PI_3 * k as f32 + turn).sin_cos();
-                field(x + r * c, y + r * s)
-            })
-            .sum::<f32>()
-            / 6.0
-    };
-    0.2 * field(x, y) + 0.4 * ring(0.5 * r, 0.0) + 0.4 * ring(r, core::f32::consts::FRAC_PI_6)
+/// The milled band between an opening's pocket and its hole, on a grid: how far across it a point lies, from the
+/// pocket's edge (0) to the hole's (1), as heat would spread between the two, and how wide the band is there (px).
+/// Both are smooth everywhere, so a polished edge turns evenly where two sides meet, as a milling cutter leaves it.
+struct Band {
+    from: [f32; 2],
+    step: f32,
+    row: usize,
+    across: Vec<f32>,
+    width: Vec<f32>,
+}
+
+impl Band {
+    /// The grid reaches this far round the pocket (px): 7 steps more than the band's mesh, so the two line up.
+    const PAD: f32 = 4.45;
+    /// How far the width is evened out (px, one standard deviation).
+    const EVEN: f32 = 2.5;
+
+    fn new(pocket: &Outline, hole: &Outline) -> Self {
+        // The unit tests never read this surface ([`cast`]).
+        let step = if cfg!(test) { 1.4 } else { MILLED_STEP };
+        let (x0, y0, x1, y1) = pocket.bounds();
+        let from = [x0 - Self::PAD, y0 - Self::PAD];
+        let count = |span: f32| ((span + 2.0 * Self::PAD) / step).ceil() as usize + 1;
+        let (row, rows) = (count(x1 - x0), count(y1 - y0));
+        let (mut across, mut width, mut free) = (Vec::new(), Vec::new(), Vec::new());
+        for j in 0..rows {
+            for i in 0..row {
+                let (x, y) = (from[0] + i as f32 * step, from[1] + j as f32 * step);
+                let (into, left) = (inner_distance(pocket, x, y), -inner_distance(hole, x, y));
+                let w = (into + left).max(0.5);
+                across.push(into / w);
+                width.push(w);
+                free.push(into > 0.0 && left > 0.0 && i > 0 && j > 0 && i + 1 < row && j + 1 < rows);
+            }
+        }
+        // Inside the band each point settles at the mean of its four neighbours. The points beside it keep the
+        // straight way across, so both edges stay on their outlines.
+        for _ in 0..160 {
+            for k in (0..across.len()).filter(|&k| free[k]) {
+                let mean = 0.25 * (across[k - 1] + across[k + 1] + across[k - row] + across[k + row]);
+                across[k] += 1.8 * (mean - across[k]);
+            }
+        }
+        let reach = (3.0 * Self::EVEN / step).ceil() as isize;
+        let kernel: Vec<f32> = (-reach..=reach)
+            .map(|d| (-0.5 * (d as f32 * step / Self::EVEN).powi(2)).exp())
+            .collect();
+        let total: f32 = kernel.iter().sum();
+        for (next, len) in [(1, row), (row, rows)] {
+            let old = width.clone();
+            for (k, to) in width.iter_mut().enumerate() {
+                let here = (k / next % len) as isize;
+                let line = k as isize - here * next as isize;
+                let sum: f32 = kernel
+                    .iter()
+                    .zip(here - reach..)
+                    .map(|(share, at)| share * old[(line + at.clamp(0, len as isize - 1) * next as isize) as usize])
+                    .sum();
+                *to = sum / total;
+            }
+        }
+        Self {
+            from,
+            step,
+            row,
+            across,
+            width,
+        }
+    }
+
+    /// One of the grid's fields at a point.
+    fn read(&self, field: &[f32], x: f32, y: f32) -> f32 {
+        let place = |at: f32, from: f32, n: usize| {
+            let at = ((at - from) / self.step).max(0.0);
+            let cell = (at as usize).min(n.saturating_sub(2));
+            (cell, (at - cell as f32).clamp(0.0, 1.0))
+        };
+        let (i, u) = place(x, self.from[0], self.row);
+        let (j, v) = place(y, self.from[1], field.len() / self.row.max(1));
+        let get = |i: usize, j: usize| field.get(j * self.row + i).copied().unwrap_or(0.0);
+        (get(i, j) * (1.0 - u) + get(i + 1, j) * u) * (1.0 - v)
+            + (get(i, j + 1) * (1.0 - u) + get(i + 1, j + 1) * u) * v
+    }
+
+    /// How far across the band a point lies (0 to 1), the band's width there (px), and the way into the opening.
+    fn at(&self, x: f32, y: f32) -> (f32, f32, [f32; 2]) {
+        let across = |x: f32, y: f32| self.read(&self.across, x, y);
+        let into = [
+            across(x + 1.0, y) - across(x - 1.0, y),
+            across(x, y + 1.0) - across(x, y - 1.0),
+        ];
+        (across(x, y).clamp(0.0, 1.0), self.read(&self.width, x, y), into)
+    }
 }
 
 /// How high a rounded edge of radius `r` stands `d` px in from its border (0 at the border).
@@ -1659,14 +1753,15 @@ fn even_ramp(q: f32) -> f32 {
 
 /// The width of a pod's cone where the casting is `w` px wide.
 fn cone_width(cone: f32, w: f32) -> f32 {
-    cone.min(0.52 * w)
+    smin(cone, 0.52 * w, 5.0)
 }
 
 /// A pod's rolled rim over the face (px), `p` px from its hole, where the casting is `w` px wide: a
 /// polished cone rises from the dial to a rounded crest, then an even flank runs out into the face.
 fn pod_rim(p: f32, cone: f32, w: f32) -> f32 {
     let cone = cone_width(cone, w).max(1e-3);
-    let fit = (w / 21.0).min(1.0);
+    // It narrows evenly where the casting does: at a hard limit its light was cut off.
+    let fit = smin(w / 21.0, 1.0, 0.5);
     let crest = 4.5 * fit;
     let rise = if p < cone {
         crest - 11.0 * fit * (1.0 - p / cone).max(0.0).powf(1.12)
@@ -1732,8 +1827,8 @@ fn milled_edge(t: f32, w: f32, deg: f32, far: f32) -> f32 {
     -fall(t * w, &nodes) - 3.0 * ease(0.955, 1.0, t)
 }
 
-/// How far the corners of the openings' milled edges are rounded (px, [`softened`]).
-const CORNER: f32 = 3.2;
+/// The step of the openings' milled edges (px): at the housing's own step they came out beaded.
+const MILLED_STEP: f32 = 0.35;
 
 /// The polished chamfer round a lower opening (px), and the slope of the wall below it (degrees): it mirrors the
 /// lamps low in the cabin, so one wall is bright and the next dark.
@@ -1900,7 +1995,7 @@ fn window_bounds() -> [f32; 4] {
     let [cx, cy, r] = g::C;
     [
         cx - 0.58 * r - 17.0,
-        cy + WINDOW_TOP * r - 6.0,
+        cy + 0.4 * r,
         cx + 0.58 * r + 17.0,
         cy + 0.86 * r + 17.0,
     ]
@@ -1922,12 +2017,36 @@ fn window_sides(x: f32, y: f32) -> f32 {
 
 /// The window: [`window_sides`] under a flat top that the rev ring overlaps.
 fn window_field(x: f32, y: f32) -> f32 {
-    smin(window_sides(x, y), y - g::C[1] - WINDOW_TOP * g::C[2], 3.0)
+    smin(window_sides(x, y), y - g::C[1] - WINDOW_TOP * g::C[2], 6.0)
 }
 
-/// How far below the frame's upper end a point lies: it stops under the lower tabs, 5 px over the window's top.
-fn frame_end(y: f32) -> f32 {
-    y - g::C[1] - WINDOW_TOP * g::C[2] + 5.0
+/// The tabs over the rev ring: half their width and where they end (shares of the main dial's radius).
+const TAB_HALF: f32 = 0.0445;
+/// See [`TAB_HALF`].
+const TAB_END: f32 = 0.7125;
+
+/// A point beside the nearer lower tab: px out along it from the main dial's centre, and px across from its middle
+/// towards the window.
+fn beside_tab(x: f32, y: f32) -> [f32; 2] {
+    use core::f32::consts::FRAC_1_SQRT_2;
+    let (x, y) = ((x - g::C[0]).abs(), y - g::C[1]);
+    [(y + x) * FRAC_1_SQRT_2, (y - x) * FRAC_1_SQRT_2]
+}
+
+/// The black joint between a lower tab and the steel plate over the window (px to its edge, positive inside): from
+/// the rev ring down to the end of the tab (reference 02).
+fn tab_joint(x: f32, y: f32) -> f32 {
+    let ([along, across], half) = (beside_tab(x, y), TAB_HALF * g::C[2]);
+    (across - half + 1.0)
+        .min(half + 1.3 - across)
+        .min(along - 0.55 * g::C[2])
+        .min(TAB_END * g::C[2] - along)
+}
+
+/// How far past the frame's upper end a point lies (px): the frame starts under the ends of the lower tabs.
+fn frame_end(x: f32, y: f32) -> f32 {
+    let below = y - g::C[1] - WINDOW_TOP * g::C[2] - 12.0;
+    (beside_tab(x, y)[0] - TAB_END * g::C[2] + 1.0).max(below)
 }
 
 /// One tooth of a watch wheel, as the car's (reference 11 at 3x): a filleted root, straight flanks and a round tip,
@@ -2320,8 +2439,9 @@ mod m {
             .set("polar", share.to_vec())
             .set("polar_at", vec![0.0, 0.0, 0.0, 72.0])
             .set("rays", format!(r"{}\{}", super::DIGITAL_MASTERS, super::BRUSHING_FLAT))
-            // The radius (px) the picture is laid out to, how much of its height that takes, and how strong it is.
-            .set("rays_at", vec![64.0, 0.32, 0.62])
+            // The radius (px) the picture is laid out to, how much of its height that takes, and how strong it is: at
+            // 1:1 its lines stand 10 to 15 % lighter and darker than the metal between them, as fine as the px allow.
+            .set("rays_at", vec![64.0, 0.32, 1.25])
             .named("titanium_blue")
     }
 
@@ -2551,9 +2671,13 @@ fn housing_scene(name: &str) -> Scene {
     let main = |x: f32, y: f32| (x - g::C[0]).hypot(y - g::C[1]) - g::C[2] - DIAL_GAP;
     let outside = |o: &[Outline], x: f32, y: f32| o.iter().map(|h| -inner_distance(h, x, y)).fold(f32::MAX, f32::min);
     // How far the groove behind the rail is cut: it dies out before the pods, the main dial and the
-    // top of the arch.
+    // top of the arch. The underside has none: there the car's face runs straight into its polished edge.
     let clear = |x: f32, y: f32, p: f32, c: f32| {
-        let arch = if y < -150.0 { ease(118.0, 138.0, x.abs()) } else { 1.0 };
+        let arch = if y < -150.0 {
+            ease(118.0, 138.0, x.abs())
+        } else {
+            ease(60.0, 0.0, y)
+        };
         ease(10.0, 70.0, p) * ease(2.0, 9.0, c) * arch
     };
     let body = |x: f32, y: f32| {
@@ -2633,59 +2757,32 @@ fn housing_scene(name: &str) -> Scene {
     // edge (0) to the hole (1). It is a mesh of its own on a finer grid: at the housing's step these
     // edges came out beaded.
     for (k, (pocket, hole)) in holes.iter().zip(&voids).enumerate() {
-        // How far a point lies inside the pocket and outside the hole, with the corners' folds rounded.
-        let within = |x: f32, y: f32| softened(|x, y| inner_distance(pocket, x, y), x, y, CORNER);
-        let before = |x: f32, y: f32| softened(|x, y| -inner_distance(hole, x, y), x, y, CORNER);
-        // The share of the way across the band, and the band's width.
-        let across = |x: f32, y: f32| {
-            let into = within(x, y).max(0.0);
-            let w = (into + before(x, y).max(0.0)).max(1e-3);
-            (into / w, w)
-        };
+        let band = Band::new(pocket, hole);
         let (x0, y0, x1, y1) = pocket.bounds();
         // The lower pair is cut another way than the upper: one wide chamfer and a sloping wall. The car has a steel
         // pin in one of their corners and a small block in the other; at this size both read as errors, so the
         // openings are simply black (Lead · Design, 2026-12-22).
         let lower = k % 2 == 1;
         let sx = if k < 2 { 1.0 } else { -1.0 };
-        let into = |x: f32, y: f32| within(x, y).max(0.0);
-        // The same share just outside the band too, so that the way across it is even at both of its edges.
-        let share = |x: f32, y: f32| {
-            let into = inner_distance(pocket, x, y).max(-6.0);
-            into / (into - inner_distance(hole, x, y).min(0.0)).max(0.5)
-        };
         let milled = cast(
             [x0 - 2.0, y0 - 2.0, x1 + 2.0, y1 + 2.0],
-            0.35,
+            MILLED_STEP,
             -10.0,
             // Half a pixel under the housing, so no gap can open between the two.
             |x, y| (inner_distance(pocket, x, y) + 0.5).min(-inner_distance(hole, x, y)),
             |x, y, _| {
+                let (t, w, [gx, gy]) = band.at(x, y);
                 let under = if lower {
-                    walled_edge(into(x, y))
+                    walled_edge(t * w)
                 } else {
-                    let (t, w) = across(x, y);
-                    // The way into the opening is the way the share grows, so it turns evenly from one edge of the
-                    // band to the other round the corners.
-                    let (gx, gy) = (
-                        softened(|x, y| share(x + 1.5, y) - share(x - 1.5, y), x, y, CORNER),
-                        softened(|x, y| share(x, y + 1.5) - share(x, y - 1.5), x, y, CORNER),
-                    );
                     let far = ease(LIP_RUN[0], LIP_RUN[1], (x - g::C[0]).abs());
                     milled_edge(t, w, gy.atan2(sx * gx).to_degrees(), far)
                 };
                 body(x, y) - 0.02 + under
             },
             |x, y, _| {
-                if lower {
-                    if into(x, y) > LOWER_CHAMFER {
-                        0
-                    } else {
-                        1
-                    }
-                } else {
-                    1
-                }
+                let (t, w, _) = band.at(x, y);
+                u8::from(!lower || t * w <= LOWER_CHAMFER)
             },
         );
         sc.add(Part::mesh(
@@ -3181,7 +3278,13 @@ fn plate_scene() -> Scene {
     }
     for a in [45.0_f32, 135.0, 225.0, 315.0] {
         // A screwed tab lies over the rev ring, from the rim's bezel out to the tick ring.
-        let tab = tab(cx, cy, r * 0.0445, r * 0.489, r * 0.7125, 6.0);
+        // The lower two end straight on the window's side.
+        let flare = match a as i32 {
+            135 => [6.0, 0.0],
+            225 => [0.0, 6.0],
+            _ => [6.0, 6.0],
+        };
+        let tab = tab(cx, cy, r * TAB_HALF, r * 0.489, r * TAB_END, flare);
         sc.add(Part::extrude(
             &format!("x_tab_{a:.0}"),
             rotated(tab, a, [cx, cy]),
@@ -3241,10 +3344,11 @@ fn plate_scene() -> Scene {
         m::panel(),
     ));
     let bounds = window_bounds();
-    // Black, with the groove between the lip and the softer ring.
+    // Black, with the groove between the lip and the softer ring, and the joints beside the tabs.
     let black = |x: f32, y: f32| {
         let out = -window_sides(x, y);
-        window_field(x, y).max((WINDOW_RING[0] - out).min(out + 0.5).min(frame_end(y)))
+        let groove = (WINDOW_RING[0] - out).min(out + 0.5).min(frame_end(x, y));
+        window_field(x, y).max(groove).max(tab_joint(x, y))
     };
     sc.add(Part::mesh(
         "window",
@@ -3267,7 +3371,7 @@ fn plate_scene() -> Scene {
             } else {
                 0.0
             };
-            (out - from).min(to - out).min(frame_end(y)) - thin
+            (out - from).min(to - out).min(frame_end(x, y)) - thin
         };
         let part = cast(
             bounds,

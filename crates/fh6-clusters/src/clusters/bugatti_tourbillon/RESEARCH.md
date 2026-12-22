@@ -400,6 +400,7 @@ The rev indication is the rev-limiter law's golden rule applied to a bespoke das
 | The steel rev ring takes the colours of tempered steel (straw to blue) behind the rev hand and holds one steady red on the limiter | The rev indication built into the dial's own metal; nothing is added beside the dial. It comes on top of the car's own cue, which the dash has too: a white line on the ring's inner bezel from 0 up to the hand (0.74 to 0.83 linear on the car, at most 0.50 here), and only the figures the hand has passed are bright (references 01, 02 and 07; Lead · Design, 2026-12-22: passed 0.75, the others 0.45) |
 | The rubies light one by one at 80, 86, 92 and 97 % of the shift point | The real bearings, used as the build-up cue |
 | The gear stays white at the shift and on the limiter, where it pulses at 2 Hz. RL20 asks for a red one | As on the car. In red it fell from 4.9:1 to 2.0:1 at the glance size (Lead · Design, 2026-12-22: "The figure stays white at the shift and on the limiter, as on the car"); the ring, the rubies and the red line carry the shift |
+| The red line starts at the live shift point and runs on past the limiter to the end of the scale. RL15 ends it at the limiter | As on the car, whose line goes on to its last figure (photo 02; the golden rule). The limiter's own mark is the flash, 28 px that end at the live limiter |
 | CHARGE is 1.5 times the car's size | At the car's size its letters are 5 px high and cannot be read (orch-hypercar, 2026-12-22: it stays) |
 | The two lower openings are black down to their hole; the car has a steel pin in one of their corners and a small block in the other | At this size both read as errors (Lead · Design, 2026-12-22) |
 | CRAFTED and BY TJX are cut into the left carrier, 99 – ∞ stands on the power ring | TJX, 2026-12-16: imprinted or embossed, never white text laid on the metal; credit TJX |
@@ -459,4 +460,5 @@ had 2.2 times, so the casting's steel has its share by place (`DIAL_SHARE` in th
 
 **The brushing of the right dial's cross** (2026-12-22, references 01 and 07): fine lines from the hub outwards on the arms and on
 the rim. It is the dash's own ComfyUI picture (`bugatti_tourbillon_brushing`): a straight brushed sheet, bent round the hub in
-Blender, its join at 12 o'clock.
+Blender, its join at 12 o'clock. At 1:1 its lines are as fine as the px allow (about 3 px from one to the next) and 10 to 15 %
+lighter and darker than the metal between them.
