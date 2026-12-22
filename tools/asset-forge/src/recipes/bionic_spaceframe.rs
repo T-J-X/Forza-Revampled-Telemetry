@@ -1167,7 +1167,7 @@ struct Joint {
 
 /// Where the struts plug into the castings: the member, the distance from its start (or, if
 /// negative, from its end) and the side the collar is on.
-const JOINTS: [(&str, &str, f32, f32); 13] = [
+const JOINTS: [(&str, &str, f32, f32); 14] = [
     ("TF1", "BFR", 70.0, 1.0),
     ("TF1", "BFR", -62.0, -1.0),
     ("TF2", "BFL", 70.0, 1.0),
@@ -1178,7 +1178,9 @@ const JOINTS: [(&str, &str, f32, f32); 13] = [
     ("RR", "PADR", 118.0, 1.0),
     ("BL", "PADL", 73.0, 1.0),
     ("BR", "PADR", 73.0, 1.0),
-    ("BL", "BR", 150.0, 1.0),
+    // The tie plugs into both lamp bars, each side of the hub's lowest boss.
+    ("BL", "BR", 134.0, 1.0),
+    ("BL", "BR", -134.0, -1.0),
     ("H1", "TF1", 45.0, -1.0),
     ("H3", "TF2", 45.0, -1.0),
 ];
