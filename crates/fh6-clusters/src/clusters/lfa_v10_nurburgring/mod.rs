@@ -5,8 +5,8 @@
 //! dash thread replaces this module with the dash described in `spec.md`
 //! (`program/phases/07-cluster-factory/CLUSTER_PROMPT.md`).
 //!
-//! `scale`, `revs`, `motion` and `readouts` hold the dash's finished logic. Until the dash draws with them they
-//! are compiled for their tests only.
+//! `scale`, `revs`, `motion` and `readouts` hold the dash's finished logic. Until the dash draws
+//! with them they are compiled for their tests only.
 #[cfg(test)]
 mod motion;
 #[cfg(test)]
