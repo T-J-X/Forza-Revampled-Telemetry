@@ -18,7 +18,7 @@ use crate::painter::Painter;
 use crate::palette::Palette;
 use crate::text::{FontId, Fonts};
 use crate::tokens::Tokens;
-use fh6_core::binnacle::{DashFace, CARBON_PX};
+use fh6_core::binnacle::DashFace;
 use fh6_core::config::{SafeZone, SHIFT_POINT_MAX, SHIFT_POINT_MIN};
 use fh6_core::fit::{clamp_anchor, FitView, ViewPlacement, COCKPIT_ANCHOR};
 use fh6_core::shift_learn::LIMITER_ONLY_PCT;
@@ -173,14 +173,14 @@ impl Layout {
         })
     }
 
-    /// The least plate that holds `face` drawn through this layout, with [`CARBON_PX`] of it
+    /// The least plate that holds `face` drawn through this layout, with `carbon` px of it
     /// showing all round: `(x0, y0, x1, y1)` in 4K reference px, for `ScrimFit::holding`.
     #[must_use]
-    pub fn plate_box(&self, face: &DashFace) -> (f32, f32, f32, f32) {
+    pub fn plate_box(&self, face: &DashFace, carbon: f32) -> (f32, f32, f32, f32) {
         let (k, dx) = ref_to_target(self.target);
         let (x0, y0, x1, y1) = face.marks;
         let (lo, hi) = (self.to_target(vec2(x0, y0)), self.to_target(vec2(x1, y1)));
-        let edge = face.clear_px() + CARBON_PX;
+        let edge = face.clear_px() + carbon;
         (
             (lo.x - dx) / k - edge,
             lo.y / k - edge,
@@ -919,6 +919,7 @@ pub fn find_entry(table: &'static [ClusterEntry], theme: ClusterTheme) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fh6_core::binnacle::CARBON_PX;
 
     #[test]
     fn layout_from_config_scales_from_4k() {
@@ -970,7 +971,7 @@ mod tests {
             assert!((m.width() - 1196.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.center().x - 1920.0).abs() < 0.1, "{target:?}: {m:?}");
             assert!((m.min.y - (1577.0 + 32.0)).abs() < 0.1, "{target:?}: {m:?}");
-            let (x0, y0, x1, y1) = l.plate_box(&FACE);
+            let (x0, y0, x1, y1) = l.plate_box(&FACE, CARBON_PX);
             for (got, want) in [(x0, 1290.0), (y0, 1577.0), (x1, 2550.0), (y1, m.max.y + 32.0)] {
                 assert!((got - want).abs() < 0.1, "{target:?}: {got}, not {want}");
             }
@@ -981,7 +982,7 @@ mod tests {
         let wide = wide.in_binnacle(&cfg, &FACE).expect("room for the dash");
         let m = marks_4k(&wide);
         assert!((m.center().x - 2560.0).abs() < 0.1, "{m:?}");
-        let (x0, _, x1, _) = wide.plate_box(&FACE);
+        let (x0, _, x1, _) = wide.plate_box(&FACE, CARBON_PX);
         assert!((0.5 * (x0 + x1) - 1920.0).abs() < 0.1, "{x0} to {x1}");
     }
 

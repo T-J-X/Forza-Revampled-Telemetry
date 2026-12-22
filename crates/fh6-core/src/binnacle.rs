@@ -9,8 +9,11 @@ use crate::fit::{opening, SCREEN_CENTRE};
 
 /// Black glass past a dash's outermost mark (4K px on the screen, at any scale).
 pub const GLASS_CLEAR_PX: f32 = 12.0;
-/// The least carbon shown round a dash's glass or its own case (4K px).
+/// The least carbon shown round the glass or the own case of a dash in the binnacle (4K px).
 pub const CARBON_PX: f32 = 20.0;
+/// The carbon a plate that grows round a dash shows past its glass or case (4K px): enough for a
+/// fastener in each corner.
+pub const CARBON_ROUND_PX: f32 = 24.0;
 /// A scale this close to the least one still counts: 1% is under the glance gate's own spread.
 const NEAR_ENOUGH: f32 = 0.99;
 

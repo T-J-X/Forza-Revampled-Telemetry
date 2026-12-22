@@ -24,7 +24,7 @@
 //! against the dash's committed goldens.
 
 use crate::{catalog, housing};
-use fh6_core::binnacle::{dials_covered, DashFace};
+use fh6_core::binnacle::{dials_covered, DashFace, CARBON_PX, CARBON_ROUND_PX};
 use fh6_core::config::AppConfig;
 use fh6_core::theme::ClusterTheme;
 use fh6_core::ScrimFit;
@@ -309,25 +309,27 @@ pub fn place(theme: ClusterTheme, cfg: &AppConfig, own: Layout) -> Placed {
 
 /// [`place`] for a dash that stands on the plate, in the cockpit with the factory dials covered.
 fn place_row(row: &Row, cfg: &AppConfig, own: Layout) -> Placed {
-    let on = |layout: Layout, face: &DashFace, stand: Stand| Placed {
+    let on = |layout: Layout, face: &DashFace, stand: Stand, carbon: f32| Placed {
         layout,
         seat: cfg.oem_dash_style.is_carbon().then(|| Seat::new(stand, &layout)),
-        behind: Behind::Plate(layout.plate_box(face)),
+        behind: Behind::Plate(layout.plate_box(face, carbon)),
     };
     let set_in = |face: &DashFace, stand: Stand, compact: bool| {
         let layout = own.in_binnacle(cfg, face)?;
-        Some(on(Layout { compact, ..layout }, face, stand))
+        Some(on(Layout { compact, ..layout }, face, stand, CARBON_PX))
     };
     set_in(&row.face, row.stand, false)
         .or_else(|| row.compact.and_then(|(face, stand)| set_in(&face, stand, true)))
-        .unwrap_or_else(|| on(own, &row.face, row.stand))
+        .unwrap_or_else(|| on(own, &row.face, row.stand, CARBON_ROUND_PX))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fh6_core::binnacle::{CARBON_PX, GLASS_CLEAR_PX};
+    use fh6_core::binnacle::GLASS_CLEAR_PX;
+    use fh6_core::stencil::{fill_half, MEASURED_CARS};
     use fh6_core::{FitView, GaugeShape, ScrimStyle, Stencil};
+    use fh6_kit::scrim::{fastener_centres, plate_fuse, plate_pieces, FASTENER, FASTENER_CLEAR};
     use fh6_kit::shape::blob_distance;
     use fh6_kit::Tokens;
     use std::path::Path;
@@ -548,10 +550,15 @@ mod tests {
                     let stand = on_stand(&placed.seat.expect("a seat"), face.marks);
                     assert!(stand.len() >= 42, "{theme}: {} points", stand.len());
                     let scale = placed.layout.scale * 2160.0 / target.1 as f32;
+                    let carbon = if placed.layout == own {
+                        CARBON_ROUND_PX
+                    } else {
+                        CARBON_PX
+                    };
                     for (q, depth) in stand {
                         let at = to_4k(placed.layout.to_target(q));
                         let round = -plate.distance(at.0, at.1) - depth * scale;
-                        assert!(round > CARBON_PX - 0.1, "{theme}: {round} px of plate past {q:?}");
+                        assert!(round > carbon - 0.1, "{theme}: {round} px of plate past {q:?}");
                     }
                 }
             }
@@ -563,6 +570,44 @@ mod tests {
         assert_eq!(layout(ClusterTheme::LiquidGlass, &alpine()), own);
         for theme in ROWS {
             assert_eq!(layout(theme, &AppConfig::default()), own, "{theme}");
+        }
+    }
+
+    #[test]
+    fn a_plates_fasteners_stand_clear_of_the_dash_and_of_its_edge() {
+        let tokens = Tokens::default();
+        let learned = MEASURED_CARS.iter().map(|(car, dials)| {
+            let dials = Stencil::from_shapes(dials);
+            (*car, dials.binnacle_fill(fill_half(car)).unwrap_or(dials))
+        });
+        for (car, stencil) in learned.chain([("a car with no fit", Stencil::EMPTY)]) {
+            let cfg = AppConfig {
+                oem_gauge_shapes: stencil,
+                ..AppConfig::default()
+            };
+            let own = Layout::from_config(&cfg, &tokens, View::Cockpit, (3840, 2160));
+            for theme in ROWS {
+                let placed = place(theme, &cfg, own);
+                let (seat, plate) = (placed.seat.expect("a seat"), plate(&placed, &cfg));
+                let (pieces, n) = plate_pieces(&plate);
+                let to_local = placed.layout.transform().inverse().expect("a size");
+                let dash = |q: Vec2| seat.distance(to_local.apply(q)) / seat.px;
+                let places = fastener_centres(&pieces[..n], plate_fuse(&plate), dash);
+                for (i, (c, shown)) in places.into_iter().enumerate() {
+                    assert_eq!(shown, places[i ^ 1].1, "{theme} in {car}: one of a pair");
+                    let edge = -blob_distance(&pieces[..n], plate_fuse(&plate), c);
+                    let room = dash(c).min(edge) - 0.5 * FASTENER;
+                    assert!(
+                        shown == 0.0 || room > FASTENER_CLEAR - 0.05,
+                        "{theme} in {car}: {room} px at {c:?}"
+                    );
+                    // A plate that grows round a dash has the room for all four.
+                    assert!(
+                        shown == 1.0 || placed.layout != own,
+                        "{theme} in {car}: no fastener at {c:?}, {room} px"
+                    );
+                }
+            }
         }
     }
 

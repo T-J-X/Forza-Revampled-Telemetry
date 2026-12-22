@@ -304,9 +304,11 @@ pub(crate) struct FastenerPlate {
     dash: Option<(Seat, (f32, f32), f32)>,
 }
 
-/// The fasteners of a plate, one in each of its corners: found by walking from the corner of the
-/// plate's bounds towards its centre until [`FASTENER_INSET`] of carbon lies between the fastener
-/// and the plate's edge. `dash` is the distance (4K px) from a point to what the dash stands on,
+/// The fasteners of a plate, one in each corner of its body, the piece under the lip that is about as
+/// wide as the plate: found by walking into the corner at 45 degrees until [`FASTENER_INSET`] of carbon
+/// lies between the fastener and the plate's edge, so all four sit alike. In a plate of separate
+/// dials the walk goes from the corner of its bounds towards its centre.
+/// `dash` is the distance (4K px) from a point to what the dash stands on,
 /// `f32::MAX` for a plate with none. A fastener closer to that than to the plate's edge moves to the
 /// middle of the carbon between the two; where less than [`FASTENER_CLEAR`] is left on either side,
 /// the dash hides it, and with it its neighbour across the plate, so both sides match.
@@ -316,11 +318,24 @@ pub fn fastener_centres(pieces: &[Piece], smooth: f32, dash: impl Fn(Vec2) -> f3
         return [(Vec2::ZERO, 0.0); 4];
     };
     let centre = (lo + hi) * 0.5;
+    let body = pieces
+        .iter()
+        .filter_map(|piece| match piece.outline {
+            Outline::RoundRect { rect, .. } => Some(rect),
+            _ => None,
+        })
+        .max_by(|a, b| a.width().total_cmp(&b.width()))
+        .filter(|rect| rect.width() > 0.9 * (hi.x - lo.x));
+    let (lo, hi) = body.map_or((lo, hi), |body| (body.min, body.max));
     // The carbon between a fastener at `q` and the plate's edge, and between it and the dash.
     let to_edge = |q: Vec2| -blob_distance(pieces, smooth, q) - 0.5 * FASTENER;
     let to_dash = |q: Vec2| dash(q) - 0.5 * FASTENER;
     let place = |corner: Vec2| {
-        let span = centre - corner;
+        let mut span = centre - corner;
+        if body.is_some() {
+            let side = span.x.abs().min(span.y.abs());
+            span = vec2(side.copysign(span.x), side.copysign(span.y));
+        }
         let length = span.length().max(1e-3);
         let at = |s: f32| corner + span * (s / length);
         // No distance grows faster than one walks, so a step of what is still missing never passes
@@ -959,7 +974,7 @@ pub fn draw_wash(p: &mut Painter<'_>, fit: &ScrimFit, wash: Wash) {
 mod tests {
     use super::*;
     use crate::cluster::View;
-    use fh6_core::binnacle::DashFace;
+    use fh6_core::binnacle::{DashFace, CARBON_ROUND_PX};
     use fh6_core::fit::{speed_zoom, FitView, SCREEN_CENTRE};
     use fh6_core::stencil::{fill_half, MEASURED_CARS};
 
@@ -1149,6 +1164,12 @@ mod tests {
         let (pieces, n) = plate_pieces(&fit.stencil);
         let (pieces, smooth) = (&pieces[..n], plate_fuse(&fit.stencil));
         let alone = fastener_centres(pieces, smooth, |_| f32::MAX);
+        // All four sit alike, as deep in the corners under the lip as in the ones at the foot.
+        let (bx0, by0, bx1, by1) = fit.stencil.body().unwrap();
+        let depths = alone.map(|(c, _)| ((c.x - bx0).min(bx1 - c.x), (c.y - by0).min(by1 - c.y)));
+        for (dx, dy) in depths {
+            assert!((dx - dy).abs() < 0.05 && (dx - depths[0].0).abs() < 2.0, "{depths:?}");
+        }
         let (x0, y0, x1, y1) = fit.stencil.bounds().unwrap();
         let (mut moved, mut hidden) = (0, 0);
         // A pane that leaves `band` px of the plate round it, a little off the middle.
@@ -1282,7 +1303,7 @@ mod tests {
                     for mph in [0.0, 60.0, 130.0, 261.0] {
                         let points = dial_points(dials, speed_zoom(mph, solid.wheel_less_cockpit_fov));
                         let (bare, faded) = (fit(&solid, mph), fit(&soft, mph));
-                        let around = base.plate_box(&LARGEST);
+                        let around = base.plate_box(&LARGEST, CARBON_ROUND_PX);
                         for (plate, black) in [(bare, faded), (bare.holding(around), faded.holding(around))] {
                             assert_eq!(plate.stencil, black.stencil, "one outline for every style");
                             let black = soft_plate(&black, &base);
@@ -1348,7 +1369,7 @@ mod tests {
             ..AppConfig::default()
         };
         let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
-        let around = base.plate_box(&LARGEST);
+        let around = base.plate_box(&LARGEST, CARBON_ROUND_PX);
         let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base).holding(around);
         let black = soft_plate(&fit, &base);
         let covered = |x: f32, y: f32| Pool::combined_alpha(black.as_slice(), vec2(x, y));
@@ -1374,7 +1395,7 @@ mod tests {
             };
             let base = Layout::from_config(&cfg, &Tokens::default(), View::Cockpit, (3840, 2160));
             let fit = pinned(ScrimFit::from_config(&cfg, FitView::Cockpit), &base);
-            for fit in [fit, fit.holding(base.plate_box(&LARGEST))] {
+            for fit in [fit, fit.holding(base.plate_box(&LARGEST, CARBON_ROUND_PX))] {
                 let black = soft_plate(&fit, &base).expect("a pool");
                 let (x0, y0, x1, y1) = fit.stencil.bounds().expect("a plate");
                 let middle = vec2(0.5 * (x0 + x1), 0.5 * (y0 + y1));
