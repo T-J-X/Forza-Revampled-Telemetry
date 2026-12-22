@@ -486,6 +486,16 @@ const STATES: &[OsdState] = &[
         drive: false,
         setup: |h, c| revs_state(h, c, review_car(true), RowId::LimiterStyle),
     },
+    OsdState {
+        name: "39_limiter_light_none",
+        caption: "Cluster tab · Limiter light on a dash whose limiter never flashes: its help line says so",
+        drive: false,
+        setup: |h, c| {
+            c.cockpit_hud_style = ClusterTheme::AmgMbuxSupersport;
+            h.open(c, View::Cockpit, c.cockpit_anchor_x as f32);
+            revs_state(h, c, review_car(true), RowId::LimiterStyle)
+        },
+    },
 ];
 
 /// One OSD render for the gallery and the perf report.

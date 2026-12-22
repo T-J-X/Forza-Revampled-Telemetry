@@ -856,8 +856,10 @@ pub fn help(row: RowId, edit: &EditState) -> Option<&'static str> {
 pub fn help_line(row: RowId, ctx: Ctx<'_>, out: &mut Line) -> bool {
     out.clear();
     if row == RowId::LimiterStyle && !ctx.edit.profile_override {
-        // What the chosen light does; the live view shows it on the limiter meanwhile.
+        // What the chosen light does on the dash in the live view, which is on its limiter now.
+        let dash = catalog::entry(theme_for_view(ctx.cfg, ctx.edit.view));
         let light = match ctx.cfg.limiter_style {
+            _ if dash.is_some_and(|d| !d.limiter_light) => "Nothing flashes on this dash's limiter",
             LimiterStyle::Strobe => "Flashes ten times a second on the limiter",
             LimiterStyle::Breath => "Swells twice a second on the limiter, never dark",
             LimiterStyle::Steady => "Stays fully lit on the limiter; nothing flashes",
