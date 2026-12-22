@@ -2,13 +2,17 @@
 
 ## Now
 
-- 2026-12-22, 19:28 UTC. Lead Design passed the Track page, slim display, opening and fold in v4.2. The revised strip has a continuous 9 px sweep to the blade. Use 60% linear light for **all three** blocks during the hold. Check the red block on the first render. The last board picture still has it at 95%. The printed white copied from the car is capped at 0.75 with Face light. The fan stays at 0.20. Only the 26 px warm-white lamp flashes.
+- 2026-12-22, 19:28 UTC. Lead Design passed the Track page, slim display, opening and fold in v4.2. The revised strip has a continuous 9 px sweep to the blade. Use 60% linear light for **all three** blocks during the hold. Check the red block on the first render. The follow-up board under revision60 measures 0.602, 0.601 and 0.602. The printed white copied from the car is capped at 0.75 with Face light. The fan stays at 0.20. Only the 26 px warm-white lamp flashes.
 - Source of truth after R0 is the post_r0 sheet under boards/v4_2_codex/review and the two findings there and under review/R0_v4_1_review_orch-reviewers. The main merge at c85185e2 includes the fixed tile path, batch Blender, and five optional features in the scene builder. See the shared approvals in HISTORY.md.
 
 - 2026-12-22. Cockpit and compact passed R0 with Supercar at 11:01 and Lead Design at 11:55. See D:\FH6\dashes\mclaren_slim_display\review\R0_v4_1_review_orch-reviewers\FINDINGS.md. The five minor terms apply without resubmission. Preserve the 12 px needle clearance, 16.5 px labels, TRIP, fixed orange and 24 px figures down to 0.74 scale.
 - Board v4.2 is in boards\v4_2_codex. The first 32 boards are on Penpot page 07 with exports under penpot\export. The one-piece fold carries gear and speed on the main face through 59 degrees and on the strip from 60. Check review\handoff.png. The film comparison is review\film.png.
 - First blind storyboard reading recovered gear, speed and shift state on all eight frames, rev band on five. The reader could not name the make. The follow-up in work\candidate.py enlarges the pointer, makes the blocks nearly contiguous, moves speed and HP inward and quiets the folded cowl. See review\feedback.png and review\candidate2.log. This is still a board. The live motion read and final gates remain open.
 - Use the later hood ruling in AGENTS.md. In code preserve the per-car boost latch, change to or from torque only at closed throttle and reset on car change. Register the measured cockpit opening with the scrim owner, minimum 0.74, compact for smaller openings. Use y 1540 to 1940 for the hood. Check the old 30 Hz flicker in both needle and digits.
+
+- Board #159 applies the film comparison at 1:1, before all other checks. No higher hardware cap for a recreation. The five new hardware scenes live in the McLaren recipe. Nine geometry and material tests passed, as did Clippy on asset-forge. The corrected cowl is in masters/v42/cowl-check.png. The checked tile and plate proofs are still due.
+- Readout logic now follows one peak for the pointer and all three shift blocks. Pressure latches on a positive reading and only replaces torque with the pedal shut. The display in this checkpoint is still the old layout while the hardware is in review. Recheck the final appearance on the new plates.
+- Board #152 permits the McLaren name in both lists in common/face_light.rs. Board #153 asks for a cased row in binnacle.rs in the same commit as the first verified goldens. Measure the lit bounds and prove 0.74 before adding it.
 
 ## Next action
 

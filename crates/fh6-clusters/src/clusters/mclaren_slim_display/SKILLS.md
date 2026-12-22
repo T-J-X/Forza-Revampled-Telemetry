@@ -35,7 +35,11 @@ Plates v3.2 (`33e18007`) passed Asset check and stage 4 on 2026-12-16. The direc
 | 10. Fold face | anti-glare glass at four fold angles | broad soft sheen | none | built, shown only while folding. Board v4 proposes the shell's move as a flipbook instead: its free edge has to narrow as in the motion plan | no banding at 12x stretch |
 | 11. Drift fan, left panel | nine blades on one pivot, like a hand fan (RESEARCH.md 11.12 on the branch); material to choose at R0 | dimmer than the ring | none | new in v4.1, in place of the G dish that Lead · Design refused | the ring stays the first thing seen |
 
-**Light.** The v3.2 recipe darkened the metals themselves (0.010 to 0.075), so their glints went dark too. Give each part its real metal's colour, lower the exposure (`sc.rig.exposure = -3.0`), push four `Light::soft` at 30 degrees round the plate, and hold the caps with the recipe's `knee_static`: since 2026-12-22 this dash has 0.30 for metal and 0.75 for highlights, with Face light. The target is photo 05's brow, where the p95 is 6 times the median (0.162 and 0.027).
+**Light.** The v3.2 recipe darkened the metals themselves (0.010 to 0.075), so their glints went dark too. Give each part its real metal's colour, lower the exposure (`sc.rig.exposure = -4.5`), push four `Light::soft` at 30 degrees round the plate, and hold the caps with the recipe's `KNEE`: the 20:09 film ruling supersedes the earlier hardware exception. Keep still hardware at p95 0.20 and peak 0.35, with the first trials at -4.5 stops, knee 0.12 and ceiling 0.34. Printed light retains its R0 limit of 0.75 with Face light. The target is photo 05's brow, where the p95 is 6 times the median (0.162 and 0.027).
+
+## Implementation at 22 December 2026
+
+The current recipe supersedes the v3.2 sizes above. The folded carbon uses a 4.75 px pitch and a 76 px glass height. Left and right each carry three 24 px barrels on the Track face. The turned Sport channel extends from radius 211 to 251.1 px. The tab and channel stay in the hardware. Wedges, their red ends and the drift fan are live graphics because the scale follows the engine and the fan follows slip. A separate white spear takes eight light keys. The other four pieces take three each. For the coupe the wheelbase and channels informed a loft with four separate tyres. Check it against the board before accepting it. Material approval is still due.
 
 ## Motion plan
 
@@ -46,16 +50,16 @@ From the code at `a9ff648f` and the direction check. Rows marked "proposal" are 
 | Unfold | first race start, or a mode change | motor: `trapezoid` with 15% ramps over 0.6 s, 4% overshoot, settles in 0.3 s (board v3.3); the 0.6 s is a placeholder | one `Affine::scale_xy` for the whole body, so it squashes. Proposal: place each group at its own height with `fold::project`; the free edge is then 0.93 of the hinge's width at 30 degrees, 0.91 at 45, 0.89 at 60 (RESEARCH.md section 4) | built; v4.1 draws it anew: the head with the strip sinks while the glass tips away behind it |
 | Handover of gear and speed to the strip | the fold angle | exact frame at 60 degrees, where the display has half its height; never both, never neither | text on the strip | drawn on v4.2, verify in code |
 | Hinge glow, ghost sweep of the ring | the same move | only while it moves | kit | built |
-| Pointer | `rpm`, `rpm_rate` | today raw, so it alternates at 30 Hz on the limiter. Proposal: token `needle` (0.070 s, ζ 0.75) with `Spring::update_tracking`; it rests on the peak within 200 rpm of the limiter and never passes the data | sprite, `Painter::rotate_about` | to correct |
+| Pointer | `rpm`, `rpm_rate` | token `needle` (0.070 s, ζ 0.75) with `Spring::update_tracking`; it rests at the kit peak while held. On a shift it moves straight to the reading | sprite, `Painter::rotate_about` | to correct |
 | Wake | the pointer's one value | 30 degrees behind it, fading to nothing (photo 09, at idle) | `Shape::arc` with `Gradient::conic` | proposal |
 | Ring band | the pointer's one value, `sig.limiter_held` | whole at every rpm: 0.20 ahead of the pointer, 0.45 behind it, full at the shift, about 60% on the limiter and for 0.5 s after it (the kit's hold, PR 183: no timer of our own) | kit | v4.1; the code still fills it up to the pointer |
 | Rim's end, gear, lamp, cockpit only | `shift_rpm`, `limiter_light_on(limiter_style)` | at the shift the rim's end goes red and the gear white on the frame; the lamp stays dark until the limiter, then strobes in 21 x 36 px | kit | v4.1 |
 | Strip fill, cursor, marks | `rpm` against `shift_rpm` | marks on the exact frame; the cursor takes the pointer's value | kit | the cursor alternates at 30 Hz |
 | Sector | `shift_rpm`, `limiter_light_on(limiter_style)` | steps on the frame; `Strobe::LIMITER` with a `StrobeClock` on the limiter only | kit | built |
-| Three blocks, if Lead · Design takes them | `rpm` against `shift_rpm` | green at 0.85, red at 0.93, blue at the shift, each whole on its frame; on the limiter the last 42 px of blue strobe | kit | proposal |
+| Three blocks, approved | `rpm` against `shift_rpm` | green grows from 0.75 to 0.93, red from 0.93 to 1.00, blue comes on at shift. During a hold all three stay at 60% linear light. The separate end lamp measures 26 × 22 on Track and 26 × 18 folded | kit | proposal |
 | Gear | `gear` | changes on the frame. Proposal: `HeroGear`, 24 px out at 1.12 scale, then `fast` (0.168 s) | text | built without the entry |
 | Speed | `speed` | `TabularSpeed` | text | built |
-| Power, boost digits | `power`, `boost`; torque on a car that has shown no boost (RESEARCH.md 11.13 on the branch) | today raw: the last digit alternates at 30 Hz on the limiter. Proposal: `Hysteresis`, power 3 hp or 1% | text | to correct |
+| Power, boost digits | `power`, `boost`; torque on a car that has shown no boost (RESEARCH.md 11.13 on the branch) |  `Hysteresis`, power 3 hp or 1% | text | to correct |
 | Drift fan | `Signals::slip_deg` | the blades spread to the side the car slides to; held at 0 under about 10 mph, where the angle is noise; a mark keeps the best angle of the run | kit over the blades | v4.1; today a G dot is built |
 | Light on the hardware | `g_lat` | `VirtualLight`, cross-fade of three keys; the pointer between its two nearest of 8 | sprites | built |
 

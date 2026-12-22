@@ -28,6 +28,9 @@
 //! the cockpit (mail row 2026-12-16 14:12).
 mod fold;
 mod hardware;
+mod readout;
+
+use readout::{Left, Readout};
 
 use crate::common::speed::TabularSpeed;
 use crate::common::VirtualLight;
@@ -141,8 +144,6 @@ const KEY_W: f32 = 3.0;
 const KEY_COPIES: usize = 8;
 /// Tyre temperature that turns a pad amber (°C); Forza sends °F (BoschDdu's `TYRE_TEMP_IN_F`).
 const TYRE_HOT_C: f32 = 100.0;
-const W_PER_HP: f32 = 745.7;
-const PSI_TO_BAR: f32 = 0.068_947_6;
 const M_PER_MILE: f64 = 1609.344;
 /// The cap height of a face per px of the board's font size (Saira and Titillium caps).
 const CAP_PER_SIZE: f32 = 0.7;
@@ -215,9 +216,7 @@ pub struct MclarenSlimDisplay {
     lap_shown: bool,
     tyre_c: [f32; 4],
     tyres_sent: bool,
-    power: f32,
-    power_unit: PowerUnit,
-    boost_bar: f32,
+    readout: Readout,
     drive: &'static str,
 }
 
@@ -253,9 +252,7 @@ impl MclarenSlimDisplay {
             lap_shown: false,
             tyre_c: [0.0; 4],
             tyres_sent: false,
-            power: 0.0,
-            power_unit: PowerUnit::Hp,
-            boost_bar: 0.0,
+            readout: Readout::new(setup.tokens.springs.needle),
             drive: "",
         }
     }
@@ -378,14 +375,7 @@ impl Cluster for MclarenSlimDisplay {
         for (c, r) in self.tyre_c.iter_mut().zip(raw) {
             *c = ((finite(r) - 32.0) * (5.0 / 9.0)).clamp(-99.0, 999.0);
         }
-        self.power_unit = sig.power_unit;
-        let w = finite(tm.power_watts).max(0.0);
-        self.power = match sig.power_unit {
-            PowerUnit::Hp => w / W_PER_HP,
-            PowerUnit::Kw => w / 1000.0,
-        }
-        .min(9999.0);
-        self.boost_bar = (finite(tm.boost_psi) * PSI_TO_BAR).clamp(-9.9, 9.9);
+        self.readout.update(&sig, tm, dt);
         self.drive = match tm.drivetrain_type {
             0 => "FWD",
             1 => "RWD",
@@ -498,7 +488,7 @@ impl MclarenSlimDisplay {
         pool(p, POOL_STRIP);
         self.sprites.draw_strip(p, w);
         let s = &self.sig;
-        let rpm = finite(s.rpm).max(0.0);
+        let rpm = self.readout.rpm();
         let light_rpm = finite(s.light_rpm()).max(0.0);
         let shift = if s.shift_rpm > 0.0 {
             s.shift_rpm
@@ -709,7 +699,7 @@ impl MclarenSlimDisplay {
             &Shape::arc(RING_C, RING_R, ARC_W, a0, self.ring_angle(lim) - a0, Cap::Butt),
             rgb(RED).with_alpha(0.35),
         );
-        let rpm = finite(s.rpm).max(0.0);
+        let rpm = self.readout.rpm();
         let light_rpm = finite(s.light_rpm()).max(0.0);
         if light_rpm > 50.0 {
             let live = self.ring_angle(light_rpm) - start;
@@ -912,13 +902,13 @@ impl MclarenSlimDisplay {
         );
         let figures = self.style(self.faces.figures, 66.0, RD, Align::Right).tabular();
         let key = figures.paint(Color::BLACK.with_alpha(0.9));
-        let power = self.power.round() as i64;
+        let power = self.readout.power;
         for i in 0..KEY_COPIES {
             let a = i as f32 * core::f32::consts::TAU / KEY_COPIES as f32;
             p.number(POWER_AT + Vec2::polar(Vec2::ZERO, KEY_W, a), power, 4, &key, None);
         }
         p.number(POWER_AT, power, 4, &figures, None);
-        let unit = match self.power_unit {
+        let unit = match self.sig.power_unit {
             PowerUnit::Hp => "hp",
             PowerUnit::Kw => "kW",
         };
@@ -928,14 +918,23 @@ impl MclarenSlimDisplay {
             unit,
             &self.style(self.faces.label, 22.0, STAT, Align::Left),
         );
+        buf.clear();
+        let (gauge, units) = match self.readout.left {
+            Left::Bar(tenths) => {
+                let _ = write!(buf, "{}.{}", tenths / 10, tenths % 10);
+                ("BOOST", "bar")
+            }
+            Left::Torque(torque, units) => {
+                let _ = write!(buf, "{torque}");
+                ("TORQUE", units)
+            }
+        };
         key_text(
             p,
             BOOST_LABEL,
-            "BOOST",
+            gauge,
             &self.style(self.faces.label, 18.0, STAT, Align::Center),
         );
-        buf.clear();
-        let _ = write!(buf, "{:.1}", self.boost_bar);
         key_text(
             p,
             BOOST_AT,
@@ -945,7 +944,7 @@ impl MclarenSlimDisplay {
         key_text(
             p,
             BOOST_AT + vec2(8.0, 8.0),
-            "bar",
+            units,
             &self.style(self.faces.label, 20.0, STAT, Align::Left),
         );
         if !self.drive.is_empty() {

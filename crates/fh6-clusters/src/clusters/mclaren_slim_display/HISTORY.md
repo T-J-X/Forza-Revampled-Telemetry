@@ -51,3 +51,11 @@ The film answers what the photos could not ([RESEARCH.md](RESEARCH.md) 11.14): t
 The cockpit and compact passed at 11:55 UTC. The Track band, slim face, folding sequence and opening passed at 19:12. The revised scale and blade passed at 19:28 with one change at implementation, the red block must dim to the same 0.60 linear light as green and blue. New look checks start with the first render from code.
 
 The coordinator cleared the visibility-only change for the shared recipe helpers (#102). Tools approved the optional carbon floats (#104) after measuring the original shared shader fingerprint f56a9099db9e3f45 for all existing variants. The five-name option list from #103 was retained on merge. The closed speed box of v3 is gone from the design, because the apparent box in photo 09 is the digit zero. In the full and folded views the screens select the speed and gear together at 60 degrees.
+
+### 2026-12-22 · McLaren 4.2 geometry and readouts
+
+The aperture and outside of the narrow cowl do not turn at the same rate. Matching equal arc lengths reversed 96 spans. Matching the curved shoulders removed all reversals. Tests check each corner of every band on both panels. Nine hardware tests and asset-forge Clippy passed before rendering. The previous generator remains in Git at 7528aae8.
+
+The limiter now has one source of peak rpm. A tracking spring guides the pointer between samples. The three blocks hold at 60% and the lamp keeps the kit clock. The two panels share the same gauge readings. Power and pressure use hysteresis. Torque uses power divided by angular velocity until the current car has shown positive boost and the driver lifts. Drift ignores speeds below 10 mph. This was a code checkpoint before the plate review. The live picture, performance and closing reviews are still due.
+
+Board #159 superseded the metal exception before the first render. Use the film at the actual size, with the standard 0.20 and 0.35 hardware limits. A separate close-up compares nine pairs of key size and exposure on the actual folded shoulder. No post-render exposure lift. The 0.75 maximum remains for the static print from the car.
