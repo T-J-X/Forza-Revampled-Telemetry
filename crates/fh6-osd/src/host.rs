@@ -569,8 +569,6 @@ mod tests {
     #[test]
     fn the_limiter_light_row_speaks_of_the_dash_in_the_live_view() {
         // A car's profile can have its own dash, which the live view shows and the row does not.
-        const NONE: &str = "Nothing flashes on this dash's limiter";
-        const STROBE: &str = "Flashes ten times a second on the limiter";
         let global = AppConfig::default();
         let own = AppConfig {
             cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
@@ -579,17 +577,11 @@ mod tests {
         let mut host = OsdHost::new(&Tokens::default(), Box::new(ConfigOnlyFit));
         host.open(&global, View::Cockpit, 1920.0);
         assert!(host.focus_row(Tab::Cluster, RowId::LimiterStyle, &global));
-        for (rows, live, help) in [
-            (&global, &own, NONE),
-            (&own, &global, STROBE),
-            (&global, &global, STROBE),
-            (&own, &own, NONE),
-        ] {
+        assert_ne!(own.cockpit_hud_style, global.cockpit_hud_style);
+        for (rows, live) in [(&global, &own), (&own, &global), (&global, &global), (&own, &own)] {
             host.note_profile(rows, live);
-            let mut line = model::Line::new();
             let row = host.ctl.ctx(rows, host.fit());
-            assert!(model::help_line(RowId::LimiterStyle, row, &mut line));
-            assert_eq!(line.as_str(), help, "the live view shows {:?}", live.cockpit_hud_style);
+            assert_eq!(model::shown_dash(row), live.cockpit_hud_style);
         }
     }
 

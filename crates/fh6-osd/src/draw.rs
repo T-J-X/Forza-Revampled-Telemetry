@@ -2844,14 +2844,14 @@ mod tests {
             edits.push(e);
         }
         // The Limiter light's value and help line follow its style, and the help line the dash.
-        let mut configs = vec![AppConfig {
-            cockpit_hud_style: ClusterTheme::AmgMbuxSupersport,
-            ..AppConfig::default()
-        }];
-        configs.extend(fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
+        for style in fh6_core::LimiterStyle::ALL {
+            let line = model::limiter_help(false, style);
+            assert!(fonts.measure(line, &help).width <= VX - TX, "\"{line}\" is too wide");
+        }
+        let configs = fh6_core::LimiterStyle::ALL.map(|limiter_style| AppConfig {
             limiter_style,
             ..AppConfig::default()
-        }));
+        });
         let mut help_line = Line::new();
         for (cfg, edit) in configs.iter().flat_map(|c| edits.iter().map(move |e| (c, e))) {
             let ctx = Ctx { cfg, edit, fit: &fit };
