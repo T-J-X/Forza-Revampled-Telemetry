@@ -26,9 +26,10 @@ use fh6_clusters::binnacle;
 use fh6_clusters::catalog::{self, CatalogEntry};
 use fh6_clusters::registry;
 use fh6_clusters::review::{
-    self, held_sequence_frame, revs_bounce_frame, revs_sequence_frame, sequence_frame, DriveContext, Driver, RevsPhase,
-    HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES, REVS_BOUNCE_PHASES,
-    REVS_CUT_RPM, REVS_PHASES, REVS_SEQUENCE_FRAMES, SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
+    self, held_sequence_frame, revs_bounce_frame, revs_pull_frame, revs_sequence_frame, sequence_frame, DriveContext,
+    Driver, RevsPhase, HELD_SEQUENCE_FRAMES, HELD_SETTLE_FRAMES, HELD_STATES, RACE_PAGE, REVS_BOUNCE_FRAMES,
+    REVS_BOUNCE_PHASES, REVS_CUT_RPM, REVS_PHASES, REVS_PULL_FRAMES, REVS_PULL_PHASES, REVS_SEQUENCE_FRAMES,
+    SEQUENCE_DT, SEQUENCE_FRAMES, STATES, WET_SETTLE_FRAMES,
 };
 use fh6_core::{AppConfig, FH6TelemetryData, FaceLight, FitView, LimiterStyle, ScrimFit};
 use fh6_gpu::GpuContext;
@@ -455,7 +456,7 @@ struct RevsRun {
 }
 
 /// The runs of `--revs-motion`, in the order they are written.
-const REVS_RUNS: [RevsRun; 3] = [
+const REVS_RUNS: [RevsRun; 4] = [
     RevsRun {
         name: "exact",
         frames: REVS_SEQUENCE_FRAMES,
@@ -477,12 +478,20 @@ const REVS_RUNS: [RevsRun; 3] = [
         phases: &REVS_BOUNCE_PHASES,
         every_frame: true,
     },
+    RevsRun {
+        name: "pull",
+        frames: REVS_PULL_FRAMES,
+        packet: revs_pull_frame,
+        phases: &REVS_PULL_PHASES,
+        every_frame: true,
+    },
 ];
 
 /// Writes the car-aware revs sequences of `name` (`--revs-motion`) to `<out>/<Theme>/revs_motion/`:
 /// `exact/` (every frame; the packet's `EngineMaxRpm` is the car's real limiter), `high/` (the
 /// middle of each hold; the packet says 8% more), `bounce/` (every frame of an engine that bounces
-/// off its limiter, then falls in the same gear) and `key.csv` (the rev signals of each frame).
+/// off its limiter, then falls in the same gear), `pull/` (every frame of a two-second pull in first
+/// gear) and `key.csv` (the rev signals of each frame).
 /// The hood view's folders start with `hood_`; it has no `high/` of its own. Breath and Steady go
 /// to `revs_motion_breath/` and `revs_motion_steady/`.
 #[allow(clippy::too_many_arguments)]
