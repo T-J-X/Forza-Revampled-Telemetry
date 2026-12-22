@@ -7,7 +7,7 @@ Working draft of the build chat, started on 2026-12-22. Measured values, the dir
 
 ## Penpot
 
-Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). The import to page `07 · BionicSpaceframe` is scripted (`penpot_import.mjs` beside them); the page and board IDs go here and in `README.md`.
+Board v3 passed R0 at Lead · Design on 2026-12-16 (09:37 UTC). It was drawn offline because every Penpot seat was held, and its files are in `D:\FH6\dashes\bionic_spaceframe\boards\v3\` (nine 4K states, `gen3.mjs`). It was imported on 2026-12-22 to page `07 · BionicSpaceframe` (`aafb1b1d-d2ca-802d-8009-07f572d0ae3d`): nine state boards and a spec board, whose IDs are in `README.md`.
 
 ## What was built
 

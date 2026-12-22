@@ -12,12 +12,12 @@ Next, in order:
 3. `dash_gates`; correct the matrix row to what it prints.
 4. `preview-export` with the Porsche logo and with the name TJX; visual review, flash audit over at least 21 frames, RL1 to RL22, IM1 to IM12.
 5. Goldens on lavapipe in WSL, twice (four states and four race states); the live bench (tell TJX first).
-6. `RESEARCH.md` section 10: the frame's outer outline in local units, at most eight circles, rounded rectangles and thick arcs, for the black glass panel behind it (Orchestrator · Scrim & dash fit, 2026-12-22 07:18).
-7. The Penpot page: `boards\v3\penpot_import.mjs` with a seat held.
+6. `RESEARCH.md` section 10: the frame's outer outline in local units, at most eight circles, rounded rectangles and thick arcs, for the black glass panel behind it (Orchestrator · Scrim & dash fit, 2026-12-22 07:18). Written from the recipe's own geometry; confirm it on the final plate, then tell orch-scrim.
+7. ~~The Penpot page~~: imported on 2026-12-22 (IDs in `README.md`).
 8. `R1-READY` to orch-hypercar, the six-lead panel and its checker, the merge by rule 16.
 9. After the merge: the compact 1200 x 540 layout, as its own round.
 
-Watch for: **the Limiter light setting** (Strobe, Breath or Steady; branch `claude/limiter-style`, not on `main` yet). In Steady the hub's lens stays lit on the limiter. When it lands, `Rev::strobe` takes it.
+Watch for: **the Limiter light setting** (Strobe, Breath or Steady; pull request 177, not on `main` yet). In Steady the hub's lens stays lit on the limiter. When it lands, `Rev::update` takes the style. **The trip computer** (`Signals::trip`, pull request 178): when it lands, the TRIP tile reads it and stops counting for itself.
 
 ## State on 2026-12-01
 

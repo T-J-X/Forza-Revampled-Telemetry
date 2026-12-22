@@ -191,21 +191,28 @@ Layout-dependent (not gaps): the seeded lattice glTF and its baked 1440 × 560 R
 
 ## 10. Housing in the wheel delete
 
-TJX drives in the cockpit view with the wheel deleted, and the factory dials are always covered (2026-12-16: "i dont wanna see oem but our beatiful clustersw"; "each scrim and dash fit is custom for each dash we make"). This is our proposal; orch-scrim owns the housing and its fit, and builds it.
+TJX drives in the cockpit view with the wheel deleted, and the factory dials are always covered (2026-12-16: "i dont wanna see oem but our beatiful clustersw"; "each scrim and dash fit is custom for each dash we make"). Orchestrator · Scrim & dash fit owns the housing and builds it; it accepted this one on 2026-12-22 (07:18 UTC), with the panel as Lead · Design ruled it (07:12).
 
-**What it is.** The casting is the housing. The Spyder's NeuralNode is an exoskeleton that encases the instrument panel and reaches toward the driver on two arms (1.3), so nothing goes round our frame: no case, no bezel, no glass. It stands on its two column pads in front of a closing panel that fills the car's binnacle under the hood lip and covers the factory dials completely, on every car.
+**What it is.** The casting is the housing. The Spyder's NeuralNode is an exoskeleton that encases the instrument panel and reaches toward the driver on two arms (1.3), so nothing goes round our frame: no case and no bezel.
 
 **Hardware**
-- **Closing panel:** the scrim's forged-carbon blanking plate, as the 21C's nodes stand against a black carbon tub (S7, photos 1 to 5). Inside the hub ring and the two hexagon modules the panel is open to `#000000`, so the gear, the speed and the tiles stand on true black.
-- **Joint:** the two column pads bolt to the panel with the plate's own zinc flange bolts. Nothing else touches it; the frame stands about 30 px proud, and the light between the two is what gives it depth.
-- **Shadow:** the frame's contact shadow falls on the carbon only, never on a reading (Lead · Design ruling 4 in `FIT-RECORD-SPEC.md`).
+- **Panel:** black glass behind the whole open frame, frameless, with a lit chamfer 1 to 2 px wide. It reaches at least 12 px past every mark the dash draws, so every reading stands on true black. The scrim's carbon is the surround outside it.
+- **Joint:** the two column pads bolt to the panel at (±470, 196) with the plate's own zinc flange bolts. Nothing else touches it; the frame stands about 30 px proud, and the light between the two is what gives it depth.
+- **Shadow:** the frame's contact shadow never falls on a reading (Lead · Design ruling 4 in `FIT-RECORD-SPEC.md`).
 
-**Sources.** The exoskeleton and its two arms: the Spyder press release and Jalopnik (1.3). The black carbon behind pale nodes: photos 1 to 5 (S7). The blanking plate, the open wells and the bolted pads are **our design**; no source shows how Czinger closes the space behind the NeuralNode.
+**The frame's outline** (local px; three rounded rectangles, joined). Every mark lies inside it by at least 1 px: the casting, the beam's end arcs and the MODEL labels. The panel is this outline grown by 12 px. It is measured on the plate v3 recipe's own geometry and is confirmed here once the plate has passed.
 
-**Departures.** The NeuralNode carries a screen and air vents; ours carries the readings in the frame itself. The real frame joins the car's structure; ours stands on a panel, because it has to cover a road car's dials.
+| Piece | x | y | Corner radius |
+|---|---|---|---|
+| The beam with its end arcs | −645 to 645 | −319 to −227 | 34 |
+| The hub, both modules, the tyres, the legs and the lamps | −548 to 548 | −319 to 241 | 70 |
+| The lamp bar and the column pads | −596 to 596 | 164 to 241 | 31 |
+
+**Sources.** The exoskeleton and its two arms: the Spyder press release and Jalopnik (1.3). The black carbon behind pale nodes: photos 1 to 5 (S7). The black glass panel and the bolted pads are **our design**; no source shows how Czinger closes the space behind the NeuralNode.
+
+**Departures.** The NeuralNode carries a screen and air vents; ours carries the readings in the frame itself. The real frame joins the car's structure; ours stands on a panel, because it has to cover a road car's dials. The real nodes stand against carbon; ours stand on black glass, and the carbon starts outside it.
 
 **Conditions**
-- The carbon behind the open bays stays under the static cap (p95 at most 0.20) and well under the frame, or the lattice stops reading as a silhouette: the struts are the lighter of the two everywhere.
 - The housing draws only where `housing::shown` says so. The hood view has none: there the frame floats, as on the board.
 - The compact layout (1200 x 540) is laid out again for the binnacle, not shrunk.
 
