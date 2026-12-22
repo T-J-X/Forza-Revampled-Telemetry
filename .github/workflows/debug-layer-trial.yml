@@ -1,4 +1,4 @@
-# A trial, not for main: where does the kit's test program crash in its first seconds, and which test draws the layer's error?
+# A trial, not for main: does Microsoft's newer software graphics card (WARP, from its NuGet package) end the crashes?
 name: debug-layer-trial
 
 on:
@@ -14,66 +14,68 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  # The first 20 s of render_gpu, again and again for 5 minutes, with 16 tests at once: more setups beside each other.
-  start:
-    name: start (layer ${{ matrix.layer }}, machine ${{ matrix.machine }})
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
+      - run: cargo test -p fh6-kit --locked --no-run --test render_gpu
+      - run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item (Get-ChildItem target/debug -Recurse -Filter 'render_gpu-*.exe')[0].FullName out/render_gpu.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: trial, path: out, retention-days: 1 }
+
+  # Every combination on the same machine, three starts each. A start is fine once three tests have passed.
+  probe:
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        layer: ["1", "0"]
-        machine: [1, 2, 3]
-    env:
-      WGPU_VALIDATION: ${{ matrix.layer }}
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
-      - run: cargo test -p fh6-kit --locked --no-run --test render_gpu
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: windows }
+      - run: |
+          $zip = "$env:RUNNER_TEMP\warp.zip"
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.warp/1.0.23/microsoft.direct3d.warp.1.0.23.nupkg -OutFile $zip
+          $sum = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($zip)))
+          if ($sum -ne 'zK+1ZzJmcNq70OkQiEO94/10V9hcNfgI+WMK3C+mKkJ7OFBFtvYkvqHYRlO+Wh/l+TA9Qxq+Js/f9UfIzvAM1g==') { throw 'not the package we chose' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\warp"
+          Copy-Item windows nuget -Recurse
+          Copy-Item "$env:RUNNER_TEMP\warp\build\native\bin\x64\d3d10warp.dll" nuget
+          $sign = Get-AuthenticodeSignature nuget/d3d10warp.dll
+          "TRIAL package: signature $($sign.Status), $($sign.SignerCertificate.Subject)"
       - run: |
           Add-Type -Namespace Crash -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           [void][Crash.Win]::SetErrorMode(0x8001)
           New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps' | Out-Null
-          $exe = (Get-ChildItem target/debug -Recurse -Filter 'render_gpu-*.exe')[0].FullName
-          $clock = [Diagnostics.Stopwatch]::StartNew(); $starts = 0; $ends = @()
-          while ($clock.Elapsed.TotalSeconds -lt 300) {
-            $info = [Diagnostics.ProcessStartInfo]::new($exe, '-q --test-threads=16')
-            $info.UseShellExecute = $false; $info.WorkingDirectory = "$PWD/crates/fh6-kit"
-            $p = [Diagnostics.Process]::Start($info); $starts++
-            if ($p.WaitForExit(20000)) { $ends += '0x{0:x8} after {1:n1} s' -f $p.ExitCode, ($p.ExitTime - $p.StartTime).TotalSeconds }
-            else { $p.Kill(); $p.WaitForExit() }
+          $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
+          "TRIAL machine: $cpu, AVX-512 $([System.Runtime.Intrinsics.X86.Avx512F]::IsSupported)"
+          function Start-Once($warp, $layer) {
+            $env:WGPU_VALIDATION = $layer
+            $out = "$env:RUNNER_TEMP\out.txt"
+            $p = Start-Process "$PWD\$warp\render_gpu.exe" '--test-threads=4' -WorkingDirectory "$PWD\crates\fh6-kit" -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow -PassThru
+            $null = $p.Handle
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            do {
+              $ended = $p.WaitForExit(500)
+              $ok = @(Select-String ' \.\.\. ok' $out -ErrorAction SilentlyContinue).Count
+            } until ($ended -or $ok -ge 3 -or $clock.Elapsed.TotalSeconds -gt 90)
+            $s = [int]$clock.Elapsed.TotalSeconds
+            if ($ended) { return "CRASH 0x$('{0:x8}' -f $p.ExitCode) after $s s, $ok tests done" }
+            $dll = $p.Modules | Where-Object ModuleName -eq 'd3d10warp.dll'
+            $p.Kill(); $p.WaitForExit()
+            "fine, $ok tests in $s s, $($dll.FileVersionInfo.ProductVersion) from $(Split-Path -Leaf (Split-Path $dll.FileName))"
           }
-          ""
-          "TRIAL starts: $starts, ended by themselves within 20 s: $($ends.Count)"
-          $ends | ForEach-Object { "TRIAL   $_" }
-      - run: |
-          $dumps = Get-ChildItem "$env:LOCALAPPDATA\CrashDumps" -ErrorAction SilentlyContinue
-          "TRIAL dumps: $(@($dumps).Count)"
-          foreach ($dump in $dumps | Select-Object -First 6) {
-            "TRIAL --- $($dump.Name)"
-            & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -y 'srv*' -z $dump.FullName -c '.ecxr; k 14; q' |
-              Select-String ' - code |\+0x' | ForEach-Object { "TRIAL $($_.Line)" }
+          foreach ($n in 1..3) {
+            foreach ($v in 'windows 0', 'windows 1', 'nuget 0', 'nuget 1') {
+              $warp, $layer = $v -split ' '
+              "TRIAL WARP $warp, layer ${layer}: $(Start-Once $warp $layer)"
+            }
           }
-
-  # Each test of render_gpu alone, with one device: which ones draw the layer's barrier error?
-  alone:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    env:
-      WGPU_VALIDATION: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.100 --profile minimal; rustup default 1.100
-      - run: cargo test -p fh6-kit --locked --no-run --test render_gpu
-      - run: |
-          $exe = (Get-ChildItem target/debug -Recurse -Filter 'render_gpu-*.exe')[0].FullName
-          Set-Location crates/fh6-kit
-          $names = & $exe --list | Select-String '^(.+): test$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
-          $found = $names | ForEach-Object -ThrottleLimit 4 -Parallel {
-            $log = & 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -g -G -c 'k 20; q' $using:exe --exact $_ --test-threads=1 2>&1 | ForEach-Object { "$_" }
-            $errors = @($log | Select-String 'D3D12 (CORRUPTION|ERROR)')
-            "TRIAL $($errors.Count) errors · $_ · $(($log | Select-String 'test result: \w+').Matches.Value)"
-            $errors | ForEach-Object { $_.Line -replace '0x0000[0-9A-F]+', 'x' -replace '^.*?(D3D12 )', '$1' } | Group-Object | ForEach-Object { "TRIAL     $($_.Count) x $($_.Name)" }
-          }
-          $found
           exit 0
