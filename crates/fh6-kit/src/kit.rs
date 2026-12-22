@@ -324,6 +324,10 @@ impl Kit {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
+    // `allow-unwrap-in-tests` covers the tests here, but not their helpers: it knows a test module
+    // by a plain `cfg(test)`.
+    #![allow(clippy::unwrap_used)]
+
     use super::*;
     use crate::math::vec2;
     use crate::testing::Offscreen;
