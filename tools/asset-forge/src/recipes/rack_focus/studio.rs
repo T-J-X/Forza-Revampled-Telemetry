@@ -16,7 +16,7 @@ const CRESCENT: f64 = 0.0085;
 /// The cells' steps: `FLOOR * STEP^n`, too fine to see.
 const FLOOR: f64 = 0.012;
 const STEP: f64 = 1.16;
-const LEVELS: usize = 49;
+const LEVELS: usize = 50;
 const WARM: [f32; 3] = [1.0, 0.975, 0.94];
 const COOL: [f32; 3] = [0.86, 0.93, 1.0];
 
@@ -49,12 +49,12 @@ const BOXES: [Soft; 13] = [
     soft([-90.0, 79.0], [40.0, 3.0], [60.0, 6.0], 6.2, true),
     soft([-90.0, 118.0], [40.0, 6.0], [40.0, 16.0], 3.8, true),
     // Left, right and below: these light the shells, whose hollows face every way.
-    soft([170.0, 40.0], [2.0, 1.0], [30.0, 17.0], 13.5, false),
-    soft([214.0, 60.0], [2.0, 1.0], [22.0, 14.0], 8.0, false),
-    soft([146.0, 70.0], [2.0, 1.0], [22.0, 12.0], 9.0, false),
-    soft([10.0, 42.0], [2.0, 1.0], [24.0, 16.0], 7.0, true),
-    soft([-24.0, 62.0], [2.0, 1.0], [22.0, 14.0], 4.2, true),
-    soft([34.0, 72.0], [2.0, 1.0], [20.0, 12.0], 5.2, true),
+    soft([170.0, 40.0], [2.0, 1.0], [30.0, 17.0], 17.0, false),
+    soft([214.0, 60.0], [2.0, 1.0], [22.0, 14.0], 10.0, false),
+    soft([146.0, 70.0], [2.0, 1.0], [22.0, 12.0], 11.0, false),
+    soft([10.0, 42.0], [2.0, 1.0], [24.0, 16.0], 9.0, true),
+    soft([-24.0, 62.0], [2.0, 1.0], [22.0, 14.0], 5.4, true),
+    soft([34.0, 72.0], [2.0, 1.0], [20.0, 12.0], 6.6, true),
     soft([116.0, 42.0], [2.0, 1.0], [30.0, 16.0], 9.6, false),
     soft([66.0, 54.0], [2.0, 1.0], [22.0, 14.0], 3.4, true),
     soft([92.0, 74.0], [8.0, 1.0], [34.0, 12.0], 3.8, false),
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn turning_the_studio_moves_the_boxes_and_leaves_the_crescent() {
         let (rest, _) = light(170.0, 40.0, 0.0, 1.0);
-        assert!((rest - 13.5).abs() < 1e-9);
+        assert!((rest - BOXES[4].light).abs() < 1e-9);
         assert!((light(195.0, 40.0, 25.0, 1.0).0 - rest).abs() < 1e-9);
         assert_eq!(light(-100.0, 12.0, 0.0, 1.0), light(-100.0, 12.0, 25.0, 1.0));
         let d = dome(0.0, 1.0);

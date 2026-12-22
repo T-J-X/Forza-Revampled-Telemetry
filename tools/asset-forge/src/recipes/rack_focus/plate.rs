@@ -182,9 +182,9 @@ fn metal(name: &str, color: [f32; 3], rough: f32, finish: &str) -> Mat {
         .set("grain", 0.8)
 }
 
-/// Black anodised body: bead blasted.
+/// Black anodised body: fine bead blasted, so the key leaves one clear streak along it.
 fn body() -> Mat {
-    metal("rack_body", [0.085, 0.086, 0.096], 0.36, "bead").set("grain", 1.2)
+    metal("rack_body", [0.071, 0.072, 0.080], 0.29, "bead")
 }
 
 /// A cut edge, polished through the anodising.
@@ -260,13 +260,21 @@ pub(super) fn obsidian(relief: Option<String>) -> Mat {
     }
 }
 
+/// Obsidian where a blow crushed it: flakes full of cracks, which scatter some light and look pale.
+fn crushed() -> Mat {
+    Mat::new("dielectric", "rack_crushed")
+        .color([0.105, 0.112, 0.125])
+        .rough(0.16)
+        .set("spec", 0.5)
+}
+
 // ----- plane 1: the stone and the rev bar ---------------------------------------------------------
 
 /// Px of milled lip round the rev bar's slot.
 const SLOT_LIP: f64 = 3.6;
 
 pub(super) fn stone(l: &Layout, relief: Option<String>) -> Vec<Part> {
-    let rock = [obsidian(relief)];
+    let rock = [obsidian(relief), crushed()];
     let mut out = Vec::new();
     for (n, s) in l.slabs.iter().enumerate() {
         let field = |x: f64, y: f64| s.outline(x, y).min(-l.hole(x, y));
@@ -281,7 +289,7 @@ pub(super) fn stone(l: &Layout, relief: Option<String>) -> Vec<Part> {
             ("right", fine(b - 64.0, b), fine(RAIL_Y, cut)),
             ("foot", fine(a, b), fine(cut, s.foot + 4.0)),
         ] {
-            let mesh = cast(&xs, &ys, None, &field, &height, &|_, _, _| 0);
+            let mesh = cast(&xs, &ys, None, &field, &height, &|x, y, _| u8::from(s.crushed(x, y)));
             out.push(part(&format!("stone_{name}_{n}"), mesh, &rock));
         }
         // Nothing shows through the openings but black. Its upper corners stay behind the broken

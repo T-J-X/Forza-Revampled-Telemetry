@@ -18,6 +18,28 @@ pub(super) const FALL_R: f64 = 980.0;
 const LINES: f64 = 0.16;
 /// The clean edge's rolled lip (px).
 const ROLL: f64 = 1.8;
+/// The flakes of crushed glass: how far apart (px), and how steeply they lean.
+const FLAKE: f64 = 5.2;
+const LEAN: f64 = 0.46;
+
+/// Height of the crushed glass over the shell it lies in: flat flakes, each leaning its own way.
+fn flakes(x: f64, y: f64) -> f64 {
+    let (i, j) = ((x / FLAKE).floor(), (y / FLAKE).floor());
+    let mut nearest = (f64::MAX, 0.0);
+    for (di, dj) in (0..9).map(|k| (f64::from(k % 3 - 1), f64::from(k / 3 - 1))) {
+        let (ci, cj) = (i + di, j + dj);
+        let seed = (ci as i64 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (cj as i64 as u64).rotate_left(32);
+        let mut rng = Rng::new(seed);
+        let mut pick = || f64::from(rng.f32());
+        let (dx, dy) = (x - (ci + pick()) * FLAKE, y - (cj + pick()) * FLAKE);
+        let far = dx.hypot(dy);
+        if far < nearest.0 {
+            let lean = [pick() * 2.0 - 1.0, pick() * 2.0 - 1.0];
+            nearest = (far, LEAN * (lean[0] * dx + lean[1] * dy) + 0.5 * pick());
+        }
+    }
+    nearest.1
+}
 
 /// Knots of a curve: `[position, value]`, linear between them and level outside.
 type Knots = &'static [[f64; 2]];
@@ -83,8 +105,8 @@ impl Edge {
         let reach = |u: f64| reach(u.clamp(0.0, len));
         let mut shells = Vec::new();
         for (runs, aspect, keep, step, ripple, wave) in [
-            ([0.60, 1.0], [1.6, 3.0], 1.0, 0.66, 0.05, 9.0),
-            ([0.28, 0.62], [1.3, 2.4], 0.6, 0.95, 0.03, 5.0),
+            ([0.60, 1.0], [1.6, 3.0], 1.0, 0.66, 0.10, 8.0),
+            ([0.28, 0.62], [1.3, 2.4], 0.6, 0.95, 0.05, 5.0),
         ] {
             let mut u = -30.0;
             while u < len + 30.0 {
@@ -190,6 +212,17 @@ impl Edge {
         (((u + MARGIN) / BUCKET).max(0.0) as usize).min(self.near.len() - 1)
     }
 
+    /// True where a blow crushed the glass instead of cleaving it: a patch at the point of impact
+    /// of each shell on the lip.
+    fn crushed(&self, u: f64, v: f64) -> bool {
+        let d = v - self.nick(u);
+        self.near[self.bucket(u)].iter().any(|&i| {
+            let s = &self.shells[i];
+            let deep = s.run * 0.42;
+            i >= self.lip && s.run > 4.5 && ((u - s.at) / (s.half * 0.7)).powi(2) + (d / deep).powi(2) < 1.0
+        })
+    }
+
     /// How far the break has eaten into the outline at `u`.
     fn nick(&self, u: f64) -> f64 {
         self.near[self.bucket(u)]
@@ -282,6 +315,14 @@ impl Slab {
             .min((r[1] + b[1] - self.corners[1]) / SQRT_2)
     }
 
+    /// True on the crushed glass along the break.
+    pub(super) fn crushed(&self, x: f64, y: f64) -> bool {
+        self.from_edges(x, y)
+            .iter()
+            .zip(&self.edges)
+            .any(|(p, e)| e.crushed(p[0], p[1]))
+    }
+
     pub(super) fn height(&self, x: f64, y: f64) -> f64 {
         let q = (1.0 - self.outline(x, y) / ROLL).clamp(0.0, 1.0);
         let broken = self
@@ -290,7 +331,8 @@ impl Slab {
             .zip(&self.edges)
             .map(|(p, e)| e.depth(p[0], p[1]))
             .fold(0.0, f64::min);
-        crown(y) + broken - ROLL * (1.0 - (1.0 - 0.97 * q * q).sqrt())
+        let grit = if self.crushed(x, y) { flakes(x, y) } else { 0.0 };
+        crown(y) + broken + grit - ROLL * (1.0 - (1.0 - 0.97 * q * q).sqrt())
     }
 }
 

@@ -394,3 +394,38 @@ Checks: the pods are at least 114 px from the wing tiles (356 to 470); the bar e
 Two shared traits are intended and named: the family's outside-in pod fill (also `BoschDdu`'s) and `GBall` (also in the GT7 dashes). Outside-in at the limiter makes RackFocus resemble `BoschDdu` there; the difference is the slim pods on plane 0 and no housing, and the board should keep the pod row visibly unlike Bosch's brow (one straight row, 72 px pitch, no centre group). **Open for the direction check:** whether to keep outside-in (the family rule) or follow the left-to-right choice that `SimPitWall` records as a risk of two dashes looking alike (`SimPitWall` §9, L-B); this note keeps the family rule.
 
 **Open for the board:** the pod size (11.7: 34 against 32 px); the lit pod's swing keys; the sign of the plane 2 offset; whether the 2 × 2 tile block's right-hand placement and the left-hand gear leave the dash too weighted to one side at 4K (the board's balance check against the cockpit's centre line at x 0).
+
+## 12. The hardware of board r7 (2026-12-22)
+
+TJX drives in the no-wheel cockpit, where the dash is the only instrument and nothing of the car's own shows round it, and he raised the bar to film-grade hardware on 2026-12-21. So the slab and its row of pods became two real objects. This replaces sections 11.6 to 11.8 wherever they differ.
+
+### 12.1 The two objects and their references
+
+| Object | Real reference (viewed 2026-12-22 in the built-in browser, not downloaded) | What the plate takes from it |
+|---|---|---|
+| The lens barrel (plane 0) | Cooke S4/i 50 mm T2, black anodised with turned steel ends: [Visual Impact, S4/i 50 mm PL](https://www.visuals.co.uk/s4i-50mm-t2-lens-pl-mount.html) | Black anodised bands of different radius with bright cut edges, polished steel at the ends, a gear ring, white engraved figures that stand upright along the barrel, a fixed index line |
+| The slab (plane 1) | Struck obsidian from Lipari: [Wikimedia Commons, Lipari-Obsidienne (5)](https://commons.wikimedia.org/wiki/File:Lipari-Obsidienne_(5).jpg) | A mirror-black face that shows nothing, and shells with ripples and fine radial lines where the edge was struck; the light is in the shells, never in the face |
+
+Numbers used (**Cited**, [Cooke lens specifications brochure, 2021](https://cookeoptics.com/wp-content/uploads/2021/11/Cooke-Lens-Specs-Brochure.pdf) and [AbelCine, S4/i 50 mm](https://www.abelcine.com/buy/lighting/led/cooke-s4-i-50mm-prime-t20-pl-mount)): T2 to T22, an iris scale of 93 degrees, eight iris leaves, 0.8 module gears.
+
+### 12.2 What each part reads
+
+Nothing on the barrel is there for its looks alone.
+
+- **Ten lamp windows and the jewel:** the shift lights and the limiter's one strobe (rev-limiter law).
+- **The iris ring:** the T-stop of the rack, 2 divided by the blur amount. T22 at the index line means every plane is sharp, T2 means the rack is full out. Its scale is linear in stops, 13.44 degrees each (93 degrees over 6.92 stops, **Computed**), so it is the "lens metadata" of section 5 made real.
+- **The gear ring** turns with the iris ring, as it is cut in it on the real lens. At 60 Hz a pull moves it several teeth a frame, so it smears from a quarter of a tooth and is all smear from half a tooth.
+- **The name band** at the right end: the car's brand, or the driver's name.
+- **The slab's black face** is the ground every label stands on. In the hood view that ground is solid, so nothing printed ever lies on a white bonnet.
+
+### 12.3 Hood and compact box
+
+- **Hood:** the slab is broken twice. The road shows through the two cracks, whose sides still match, and the wings stay the third plane.
+- **Compact box (1200 x 540, orch-scrim, frozen 2026-12-16):** the short barrel has the lamps, the iris ring and the gear ring; the slab has the gear, the speed, the G dish, the pedals and the bar. The four warnings are words and not lamps, because a lamp's label under 42 px would not be read in the smallest car. The rack is the signature that stays.
+
+### 12.4 Departures to name in the handover
+
+- Plane 1 blurs by 2.2 px at full rack where the lens would give 4 (**Computed**, section 4): the rev bar and the tiles' figures must stay readable under load.
+- Parallax keeps the brief's 4 px on plane 2 and 0.5 px on plane 1.
+- The brief's drawn rim and crescent are now the barrel and the light on the struck edge.
+- A lit warning lamp stays sharp while its plane is soft: a warning is never out of focus.
