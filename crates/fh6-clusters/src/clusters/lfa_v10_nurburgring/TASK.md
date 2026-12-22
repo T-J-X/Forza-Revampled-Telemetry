@@ -22,7 +22,7 @@ Lane: the 3070, Penpot, a review
 The rev limiter stays as on v3.3, but with a steady gear (general rule D of 2026-12-22). Drawn already: the long needle, black numerals in the bath, dots at 100 rpm, the full red sector, the car's own side gauges, the logo zone, the trip and race pages, Dim and Dark, the compact layout.
 Ruled for this board:
 - the ring of v4 stands: 540 px across with 43 px of metal, its centre 40 px higher. It still fits the envelope and is the real ring's share (Lead · Design, 2026-12-22, no. 159);
-- one mark of the ring stands for one step of the scale on every car: 30 degrees for 500, 1,000 or 2,000 rpm, with the knee four steps below the top numeral. The numbers then always stand at the metal marks, as on the real meter. The 10,000 rpm scale stays as it is (Lead · Design, 2026-12-22, no. 160);
+- one mark of the ring stands for one step of the scale on every car: 30 degrees for 500, 1,000 or 2,000 rpm, with the top numeral two steps below the scale's end and the knee four steps below that. The numbers then always stand at the metal marks, as on the real meter. The 10,000 rpm scale stays as it is (Lead · Design, 2026-12-22, no. 160);
 - in the bath the numerals are black with the white outline, as on `ref_14`. At the shift point the red face is the message and nobody reads the scale; gear and speed stay white (Lead · Design, 2026-12-22, no. 161);
 - the numerals of the white face keep the car's own weight, version A of v4 (Saira 500, 30 px high). Needle and marks carry the glance; the heavy face is no longer an LFA (Lead · Design, 2026-12-22, no. 162);
 - in the menu the side gauges go out first, then the ring moves, as on the real meter (Lead · Design, 2026-12-22, no. 164).
@@ -70,7 +70,7 @@ Done when: every closing line is answered, the panel's confirmed findings are fi
 
 - Give `scale.rs` the scale law of item 1 and one test: with every top numeral from 4 to 16, each printed number stands within 1 degree of a mark on the ring. By today's formula only 4, 8 and 16 pass.
 - Ask the coordinator for this dash in `review::RACE_PAGE`, so that its review states also run in a race. It has to be there before the goldens.
-- Write the learner for the peak-power rpm, which `scale.rs` takes as an input: no `Painter`, with tests at 60, 120 and 144 Hz. The trip computer (PR 178) keeps only the peak power, not its rpm.
+- Take the learned peak-power rpm out of `scale.rs`: the top numeral is the scale's end minus two steps (Lead · Design, 2026-12-22, no. 275), so this dash needs no learner.
 - Correct RESEARCH.md 4.2: the needle's lag is 16.7 ms, not 105. The kit's `T` is a full period, so the lag is 2 x 0.75 x 0.07 / (2 pi).
 - Prepare the sheet for Asset check: `ref_13`, `ref_15` and the film's aluminium still at one ring size, with a place for `ring_0`.
 

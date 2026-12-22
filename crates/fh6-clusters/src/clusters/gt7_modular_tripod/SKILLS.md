@@ -19,7 +19,7 @@ Recipe `gt7_modular_tripod.rs` with its `room.rs` (the garage) and `trim.rs` (ri
 
 | Part | Material and finish | Light and edge | Texture | Status | Check at 1:1 |
 |---|---|---|---|---|---|
-| Pit garage over the camera | rows of LED tubes, seen only in the glass | every glass mirrors it | ComfyUI, seed 400402, since look 3 | v3, look tests; to be made again (item 2 of [TASK.md](TASK.md)) | no strip behind a digit, a numeral or a page's figure |
+| Pit garage over the camera | rows of LED tubes, seen only in the glass | every glass mirrors it | ComfyUI, seed 400402, since look 3 | v3, look tests; it stays (Lead · Design, 2026-12-22, no. 276) | no strip behind a digit, a numeral or a page's figure |
 | Pedal slots: floor 0.7, frame 3.6 | black glass; rolled black chrome, dark ledge, polished land | wall 2.1, so a shadow of 2.7 px | none | v3, look tests | a slot, not a line |
 | Page window: glass 2.7, frame 5.4 | crowned smoked glass; the same frame | wall 1.9, shadow 2.4 px | micro-matrix | v3, look tests; a strip in both upper corners | the glass lies below its frame |
 | Dial glasses 2.0 | smoked glass, crown 5.5, haze 0.055 | GT7's shade is darkest at the band (63 to 48 of 255 over 22 px, ref_04) | micro-matrix, 4 px cells, seed 400401 | v3, look tests; a strip by 80 to 100 and one by the 5 | the face changes across it; no mesh pattern |

@@ -15,7 +15,7 @@ What to load at each step still ahead, and what to build with it. The steps are 
 
 ## Blender plan
 
-The dash has no metal hardware. Its glass is drawn live by `fh6_kit::OpticalGlass`; Blender makes the studio that the glass mirrors. Recipe `tools/asset-forge/src/recipes/vernier_loupe.rs` on the branch: Cycles, six cube faces of 4096 px, 256 samples, seed 31301. The map passed Asset check on 2026-12-15 and can stay: its lamps cross the digits because the loupe is half a ball, not because they stand wrong.
+The dash has no metal hardware. Its glass is drawn live by `fh6_kit::OpticalGlass`; Blender makes the studio that the glass mirrors. Recipe `tools/asset-forge/src/recipes/vernier_loupe.rs` on the branch: Cycles, six cube faces of 4096 px, 256 samples, seed 31301. The map passed Asset check on 2026-12-15 and lost that PASS on 2026-12-22 at 10:45 UTC, together with the bench plate: asset-forge's seam step had damaged the plate. Make both again with the seam fix, which is on `main` (`c8eb8d7b`), before the goldens, and file them with the plate's 1024 px base. The plate is only a soft reflection, so code can go on with the current map. The lamps stay as they are: they cross the digits because the loupe is half a ball, not because they stand wrong.
 
 On a ball of radius B, a lamp at e degrees up shows at B x sin((90 - e) / 2) from the centre. Work that out before you move a lamp. Rows run from the top glass down to the print, then the studio. "Proposal" means never rendered.
 
@@ -30,7 +30,7 @@ On a ball of radius B, a lamp at e degrees up shows at B x sin((90 - e) / 2) fro
 | Far strip | emissive card, radiance up to 5.2, 25 degrees up | off the cap; bevels that lean about 32 degrees still see it | none | passed; on the ball it crosses the last digits and the tape | no trace on the loupe |
 | Ring lamp | 48 panels, 14 degrees up, 1.5 degrees wide, falling with cos squared from the key | off the cap | none | passed; on the ball a thin circle at 0.62 of the radius | no trace on the loupe |
 | Horizon ring | emissive ring, 0 to 4 degrees up, brightest on the key's side (5.0) and opposite it (2.46) | off the cap; it lights faces that lean 43 to 45 degrees, so the step and the bevels | none | passed; on the ball this is the ring that looks painted, at 0.70 of the radius | only in the step and the bevels, brighter on the key's side |
-| Bench plate | the dark room on the studio's wall, radiance 0.30, below 22 degrees up | off the cap; ceiling and floor faded to black | ComfyUI panorama, seed 31019, 4096 x 2048 | passed; on the ball the panel saw faint room shapes behind the print | a soft room in the bevels, nothing behind the digits |
+| Bench plate | the dark room on the studio's wall, radiance 0.30, below 22 degrees up | off the cap; ceiling and floor faded to black | ComfyUI panorama, seed 31019, 4096 x 2048 | PASS withdrawn on 2026-12-22, to be made again; on the ball the panel saw faint room shapes behind the print | a soft room in the bevels, nothing behind the digits |
 
 ## Motion plan
 

@@ -45,7 +45,7 @@ All live constants here are a proposal until the code has them.
 | Mirror angle | gear | both mirrors turn about the junction and the middle of the direct wedge stays at 6 o'clock. Constant speed between two short ramps, about 250 ms, ending on exactly 180° / n; fallback a 150 ms fade. The first seam moves 45° from first to second, 3° from fifth to sixth | the copies follow the live angle; a new pair enters at 12 o'clock | R0 chooses |
 | Quick shifts through neutral | gear | 80 ms wait before neutral opens the mirrors | none | to build |
 | Light behind the glass | throttle | smoothed over 0.10 s, inside the caps of the glass (AGENTS.md, settled decisions) | disc and chips | to build |
-| Light round the circle | mirror angle | R^k for a copy that has met k mirrors, so the light steps at each seam, by 15 to 27% (TASK.md, item 1) | copy by copy, by `Multiply`: one smooth `Gradient::conic` has no step | to build |
+| Light round the circle | mirror angle | R^k for a copy that has met k mirrors, with R = 0.40^(1/gear), never less than 0.73: the light steps at each seam (TASK.md, item 1) | copy by copy, by `Multiply`: one smooth `Gradient::conic` has no step | to build |
 | Bubble of an ampoule | `g_lat` | against the pieces, to the inside of the corner; critically damped, 0.6 s, a guess | its own sprite | with the ampoules |
 | Index ring, both halves from one value | rpm to `limiter_rpm` | the token ribbon spring, 0.070 s, damping 0.9, with feed-forward and the three rules of `instrument-motion` section 3 | kit over the plate | to build |
 | Shift | `shift_rpm`, `no_shift_cue` | on and off on the exact frame, raw rpm | lit pass | to build |

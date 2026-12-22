@@ -37,7 +37,7 @@ Done when: the recipe is on GitHub, and the `check` workflow is green on that he
 ### 3. Plates, in one GPU session
 Lane: the 3070, a review
 
-Two ComfyUI tiles (asphalt, guard stone), then in Blender the lit road strips, the viewfinder of all three views and the gear numerals, by the plan in [SKILLS.md](SKILLS.md). File them with the computed star, lamp and grain tables in one row of `asset-check\INBOX.md`, with the FG1 sheet and the one picture of the new shift and limiter that Lead · Design asked for. The tiles wait until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC). Keep the place in the line for the Blender parts that need no tile.
+Two ComfyUI tiles (asphalt, guard stone), then in Blender the lit road strips, the viewfinder of all three views and the gear numerals, by the plan in [SKILLS.md](SKILLS.md). File them with the computed star, lamp and grain tables in one row of `asset-check\INBOX.md`, with the FG1 sheet and the one picture of the new shift and limiter that Lead · Design asked for. The seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise.
 Done when: Asset check says PASS on every file, Lead · Design passes the three views at 1:1 in one look, and P3 and P4 are posted.
 - Done: no
 

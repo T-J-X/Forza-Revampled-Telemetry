@@ -7,14 +7,14 @@
 - Plate v3: five look tests are posted. Look 5 (08:48 UTC) has the final light and the garage made in ComfyUI, and the chat chose masters at 3x. A soft streak still runs between 80 and 100, one beside the 5, and one in both upper corners of the page window. No full render is posted.
 - Pushed (PR 149, `ba7730af`, 09:12 UTC): the code of both views and the six pages, its tests, and the recipe of plate v3. GitHub's check is green on that head (run 51019285839): fmt, clippy, all tests, `dash_gates`. No render of this code is posted, and goldens and live bench are still to do.
 - The runtime plates on the branch are still v2 (`4d28de08`). At 09:34 UTC the chat committed its own README, HISTORY, RESEARCH and three pages there (`872a7309`): whoever merges second joins them with these by hand.
-- The compact layout is drawn: six states inside the GT-R's own binnacle at real size, posted at 09:50 UTC (`D:\FH6\dashes\gt7_modular_tripod\boards\compact\sheet_gtr_1to1.png`). Its R0 was asked at 10:03; no answer was on file at 10:06.
+- The compact layout is drawn: six states inside the GT-R's own binnacle at real size, posted at 09:50 UTC (`D:\FH6\dashes\gt7_modular_tripod\boards\compact\sheet_gtr_1to1.png`). It passed R0 at 10:20 UTC, all four answers yes, with the name TJX one weight heavier. The plate may render cockpit, hood and compact in one batch.
 - Measured on GT7's own stills on 2026-12-22: ten details in which r5.1 differs from GT7 ([AGENTS.md](AGENTS.md), "Who you are"). Lead · Design ruled on five of them the same day, and on the steering dot, the tyre block and the garage (items 1 and 2). Two of the five change the plate: the dials' sweep and the red tile. The other five details are still to ask (item 1).
 - Needs: the 3070 and a review, then Penpot, then WSL goldens, then a panel seat. Tests and release tools come from GitHub; only the live bench needs a build slot here.
 - These pages were rewritten on 2026-12-21 and again on 2026-12-22. The older ones are in `D:\FH6\dashes\gt7_modular_tripod\archive\pages_2026-12-21\`.
 
 ## Next action
 
-Put the answers that change plate v3 into its recipe before the full render: the dials' sweep of 270 degrees, the red tile for a black digit, and the garage that has to be made again (item 2). It needs no lane: GitHub compiles the recipe and runs its tests at every push. Beside it, draw the one picture of the pod for Lead · Design (item 1). Proof: a green run on the pushed head with the three answers in the recipe.
+Put the answers that change plate v3 into its recipe before the full render: the dials' sweep of 270 degrees and the red tile for a black digit (item 2). It needs no lane: GitHub compiles the recipe and runs its tests at every push. Beside it, draw the one picture of the pod for Lead · Design (item 1). Proof: a green run on the pushed head with both answers in the recipe.
 
 ## Left, in order
 
@@ -37,7 +37,7 @@ Lane: the 3070, a review
 One job for both views, the box and the red tile. Three answers go into the recipe first:
 - the sweep is 270 degrees from 225 instead of 276 from 222: `SWEEP` in the recipe, `START_DEG` and `SWEEP_DEG` in `geom.rs`. It comes with the next render of the plate, which is this one, and not for its own sake: three degrees at each end are not worth a render (Lead · Design, 2026-12-22, no. 102);
 - the red tile is GT7's red, bright enough for the black digit of item 1;
-- the pit garage that the metal mirrors is the ComfyUI asset, so the rule of one own ComfyUI asset per dash is met. It has to be made again after the seam fix, or at 1024 px without it (Lead · Design, 2026-12-22, no. 107). The fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first.
+- the pit garage that the metal mirrors is the ComfyUI asset, so the rule of one own ComfyUI asset per dash is met. It stays: it was made without the seam repaint, so it is not damaged. Its 1024 px base lies beside it at stage 4, as for every picture (Lead · Design, 2026-12-22, nos. 107 and 276).
 
 Cure first what the Blender plan lists: strips behind the numerals, and dial windows without depth. Take in Lead · Design's two fixes of 2026-12-16: a turned streak along the lip, and a roll-off that starts early enough that no pixels pile up under the cap.
 Done when: a sheet with the film still, a photo of turned steel and our crop at one scale is posted, and Asset check and Lead · Design pass the plates.

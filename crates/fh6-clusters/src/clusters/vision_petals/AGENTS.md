@@ -51,7 +51,7 @@ Board v3.1 is in force for the flower (R0 yes from Orchestrator · Abstract, 202
 - **Speed** sits under its own low dome at (450, -18), r 112; Saira 500, cap 45. It ranks below the gear: 6.3:1 against 11.6:1 on the board.
 - **G is a level with a ball,** not a bubble, at (-420, -44), r 78, with rings at 0.5 g and 1 g and the value under it.
 - **Logo zone** at (-420, 124), 240 x 64.
-- **The studio is this dash's own:** a warm key strip upper left, a cool strip lower right, a horizon ring, and a lake at dusk far below them. It is only ever a reflection, never drawn as a picture. Lead · Design's look check, 2026-12-22: yes, with one change: soften the ends of both strips (in the recipe since `3b630388`). Asset check withdrew its PASS the same day, because asset-forge's seam step damaged the sky: plate and map are made again once PR 194 is on `main`. The petals' rims are judged on the first runtime render.
+- **The studio is this dash's own:** a warm key strip upper left, a cool strip lower right, a horizon ring, and a lake at dusk far below them. It is only ever a reflection, never drawn as a picture. Lead · Design's look check, 2026-12-22: yes, with one change: soften the ends of both strips (in the recipe since `3b630388`). Asset check withdrew its PASS the same day, because asset-forge's seam step damaged the sky: plate and map are made again, now that the seam fix is on `main` (`c8eb8d7b`). The petals' rims are judged on the first runtime render.
 - **Departures kept with a reason in `RESEARCH.md` on the branch:** overlaps get darker (each face of clear glass sends 7.7% back; the animation adds light); no depth cap; no ghost petal; no labels on the G rings (13 px, too small to read).
 
 ## TJX's words on this dash

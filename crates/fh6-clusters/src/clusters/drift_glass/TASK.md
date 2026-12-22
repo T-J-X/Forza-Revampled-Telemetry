@@ -21,13 +21,13 @@ Draw the next pass of board v8 in Penpot, with everything of item 1 in one round
 ### 1. Board v8, next pass: one round with everything left in it
 Lane: Penpot, a review
 v8.3 has the sculpted car, the rev ring in its four pictures, the gap in metres in every view, the chase place, the hood over a light bonnet, a compact layout and a logo that reads. What Lead · Design's answer and this list still ask goes into one more pass:
-- the gap to a kerb, measured from the outer rear tyre and not from the end of the wing, as Lead · Design also answered for v8.4: the line starts at that tyre, and the figure reads 0.0 on the very frame on which a tyre touches (Lead · Design, 2026-12-22, no. 96);
+- the gap to a kerb, measured from the tyre nearest to it and not from the end of the wing: the outer rear tyre on an outside kerb, the front one on an inside kerb. The line starts at that tyre, and the figure reads 0.0 on the very frame on which it touches (Lead · Design, 2026-12-22, nos. 96 and 279);
 - no tyre marks: they do not come back. The ring under the car carries the revs, and the smoke and the drift path tell the slide (Lead · Design, 2026-12-22, no. 97);
 - the kerb at 63 to 78 mph as one smooth streak ([AGENTS.md](AGENTS.md)), beside the sharp blocks of v8.3, so that R0 can choose;
 - a contact shadow that parts the car from the road: bonnet against road is 1.11:1 on v8.3's cruise frame;
 - the frames still missing: a touched kerb with its red on the road and not on the paint, an inside kerb, a change of side, a spin;
 - the ring's last stage: it lights at the tail, where the smoke lies over it, so show that it reads there;
-- the difference of the limiter's lit and dark frame: only the two pops change, each at most 42 px with its glow, and it shows against the smoke at 960x540;
+- the difference of the limiter's lit and dark frame: only the two pops change, each at most 42 px along its own axis with its glow (46 local px in the compact layout; v8.4 has 46 and 50), and it shows against the smoke at 960x540;
 - the logo at a luminance of 0.20 at most: its bright pixels measure 0.36 in the cockpit and 0.82 on the hood.
 Done when: `D:\FH6\dashes\drift_glass\POSTS.md` has the P2 row, each contrast is measured on the board, and Orchestrator · Motorsport and Lead · Design have passed v8 (R0).
 - Done: no
@@ -47,7 +47,7 @@ Done when: Asset check (A1 to A12) and Lead · Design (stage 4) pass every sprit
 ### 4. Code the new dash
 Lane: the 3070
 Keep `drift.rs` and `kerb.rs`, replace the v3 drawing in `mod.rs`, and draw the compact layout too. One size and one pivot for car and gap. Take the v3 assets out of the module and the ledger.
-Done when: the dash's tests and `dash_gates` pass, one test finds the start of the gap's line at the outer rear tyre within 2 px at 0, 38 and 60 degrees, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.
+Done when: the dash's tests and `dash_gates` pass, one test finds the start of the gap's line at the tyre nearest to the kerb within 2 px at 0, 38 and 60 degrees, on an outside and on an inside kerb, another finds a gap of zero on the frame of a wheel's flag, and the first render lies beside v8 at 1:1.
 - Done: no
 
 ### 5. Verify
@@ -66,7 +66,7 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 
 - Bring the branch's motion plan (`10fc2ef4`) in line with [AGENTS.md](AGENTS.md): it holds the angle figure by 1 degree, where the judged runs need 2, and it starts the gap at the rear corner.
 - Give car and gap one pivot, the roof, and write the test for 0, 38 and 60 degrees.
-- Let `kerb.rs` measure from the outer rear tyre (item 1), and correct its comment: 1.02 x 2.3 m are the ends of the wing, not the body's corners. Correct section 16.1 of RESEARCH.md too: it names the rear bumper for every zone, and rule 3.1 takes the body only where something solid borders one.
+- Let `kerb.rs` measure from the tyre nearest to the kerb (item 1), and correct its comment: 1.02 x 2.3 m are the ends of the wing, not the body's corners. Correct section 16.1 of RESEARCH.md too: it names the rear bumper for every zone, and rule 3.1 takes the body only where something solid borders one.
 - Put the two judged angle traces (references 28 and 29) into the tests of `drift.rs` as fixed points, and write what the figure, the over-rotation rule and the swing mark must do on them.
 - Write the blurred kerb into the recipe beside the blurred road, with a test that no red-white step is left along it.
 - Lay out the sheet for item 3: references 26 and 13, the film still, and places for our crops with FG1 to FG12 under them.
@@ -77,5 +77,4 @@ Done when: every closing line is answered, each confirmed panel finding is fixed
 |---|---|---|
 | Does the drifting car of the newest board go into code? | TJX | 2026-12-15 |
 | Is the hold of 2026-12-09 (no dash code, no cargo, no 3070) still on? A build of this chat waits in the queue | Project Lead | 2026-12-22 |
-| On an inside kerb the front tyre touches first. Does the gap start at that tyre there? Until the answer the outer rear tyre counts on every kerb. | Lead · Design, with the inside kerb's frame of item 1 | 2026-12-22 |
 | Do the four rumble flags and the world position read right in the game, and which point of the car do velocity and position belong to? | a check against the real game | 2026-12-09 |

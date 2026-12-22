@@ -21,7 +21,7 @@ Lane: the 3070, Penpot, a build slot, a review
 R3.2 passed R0 on 2026-12-22 at 11:54 UTC. Its four changes stand in `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2_review_orch-reviewers\FINDINGS.md`; one picture of the four goes to Lead · Design with the plates.
 - Lead · Design's five points: the bare kerb face, the fade at gear and sill, one picture in a slide, feet with mph, hood and compact. Drawn on R3.2.
 - The gate at its true size, so that it grows as it comes. The mark of constant size is the amber light on the road at its foot, never under 64 px wide. Nothing above the gate, where the gear stands. Its lines stay 3 px thick or more (Lead · Design, 2026-12-22, no. 138).
-- Plain kerbs that leave the picture at both bottom corners, on every layout: picture B of `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\R32_ruling139.png`. They fade out before the envelope ends, so no cut edge shows (Lead · Design, 2026-12-22, no. 139).
+- In the cockpit and the compact layout, plain kerbs that leave the picture at both bottom corners: picture B of `D:\FH6\dashes\ar_nav_wayfinder\boards\R3.2\R32_ruling139.png`. They fade out before the envelope ends, so no cut edge shows. The hood keeps its end plates (Lead · Design, 2026-12-22, nos. 139 and 274).
 - The gate at 110, 74, 48 and 20 m, one of them seen once (dashed) and one passed.
 - UNCHARTED: one line, no gate, no target gear, and no lap delta, because no road is matched (RESEARCH 10.2 item 3).
 - The colour-vision sheet again: R3.1 passed RL19 with an outer hairline at the shift, and the look test shows none. Drawn on R3.2.
@@ -32,7 +32,7 @@ Done when: the points not yet drawn are drawn, Lead · Design has the picture of
 
 ### 2. Plates v4, one job on the 3070
 Lane: the 3070, a review
-The look test's parts in the recipe, for both views: road standing and running, the kerbs of item 1, beads and gate, and the ComfyUI photo for the road's seams and patches. One build, one contact sheet (P3, P4), one row for Asset check with every master in it and a named photo of a real light kerb. Write the verdict on v3 into `HISTORY.md` first. A new ComfyUI photo waits until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC).
+The look test's parts in the recipe, for both views: road standing and running, the kerbs of item 1, beads and gate, and the ComfyUI photo for the road's seams and patches. One build, one contact sheet (P3, P4), one row for Asset check with every master in it and a named photo of a real light kerb. Write the verdict on v3 into `HISTORY.md` first. Before a new ComfyUI photo: the seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise.
 Done when: Asset check says PASS to every master, and Lead · Design's 1:1 look is a yes: kerb and gate beside `03-black-titanium-G04621.png`, the road beside `ref_01`.
 - Done: no
 

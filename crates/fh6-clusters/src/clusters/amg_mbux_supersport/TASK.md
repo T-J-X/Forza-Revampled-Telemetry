@@ -24,7 +24,7 @@ Lane: Penpot, a review
 One request for R0 holds all of it, so that no part goes twice:
 
 - the cockpit page in four states (rest, build-up, shift, limiter), on a low-rev and a high-rev car, as "The rev limiter" in [AGENTS.md](AGENTS.md) asks: ring, rim and gear light at the shift; on the limiter the walls fuse with the red ends, which flare;
-- the red as on the photo, from the live shift point to the last tick. The scale then ends no more than 500 rpm past the limiter, so nobody reads spare revs there. Section 6.4 of the rev-limiter spec gives way on this dash (Lead · Design, 2026-12-22, no. 149);
+- the red as on the photo, from the live shift point to the last tick. The scale then ends no more than 500 rpm past the limiter, so nobody reads spare revs there. The rev-limiter spec has this as an exception under RL15; the limiter mark stays at the limiter (Lead · Design, 2026-12-22, nos. 149 and 281);
 - walls, lines, dots, ribs, numbers, rim and floor as under "Who you are". The walls are no brighter than the gear (today 1.0 against 0.9). The Porsche wordmark stands in the logo zone, readable at 1:1 (v5 has an empty box);
 - the rim over the 0.20 cap, with the GT 63 photo named in the request: base 0.30, highlights 0.75 through a knee. Lead · Design confirms it with the R0 of v6 (Lead · Design, 2026-12-22, no. 150);
 - fixed print, labels and scale figures, at 2.5:1 at the blur gate, which closes F2 and F8 (today mph 2.1, M 2.2, lb ft 1.9, MODEL 1.6, x1000/min 1.5, scale figures 1.7 to 3.4). Live figures keep 4.5:1. The figures the fire has passed all stand at one level (Lead · Design, 2026-12-22, no. 151);

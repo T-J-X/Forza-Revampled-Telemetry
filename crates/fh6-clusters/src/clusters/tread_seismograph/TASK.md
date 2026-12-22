@@ -5,7 +5,7 @@
 - Stage: plates
 - Lead · Design passed the board (R0) on 2026-12-16 at 09:13, and the hardware of round 3 on 2026-12-22 at 07:12 UTC; the answers are under "Settled decisions" in AGENTS.md.
 - Plates: round 1 was turned down by the build chat and round 2 was never rendered. Look-dev 3 of round 3 (2026-12-22 09:05 UTC) has nine lights balanced: every plate at p95 0.20 or less and 0.30 at most at 1:1, the hood view, and a first compact layout. The recipe follows it since `8004d4fc`, with satin needle bars. No master is rendered, and nothing has gone to Asset check.
-- The paper of round 3 has no ComfyUI master yet. The recipe has two new seeds, 630103 and 630104, never rendered; the look-dev takes its grain from `tread_seismograph_soot_a.png`, which was rejected for smoke clouds and hatching. The Project Lead stopped all ComfyUI tiles on 2026-12-22 at 10:17 UTC until the fix of `claude/tools-comfy-tile-seam` is on `main`.
+- The paper of round 3 has no ComfyUI master yet. The recipe has two new seeds, 630103 and 630104, never rendered; the look-dev takes its grain from `tread_seismograph_soot_a.png`, which was rejected for smoke clouds and hatching. ComfyUI tiles may run again: the seam fix is on `main` since 2026-12-22 (`c8eb8d7b`).
 - On the branch, not on `main` (`9f8976e4`, 2026-12-22 10:08 UTC, pushed): research section 11, the records of board R2.1, the recipe of round 3, and the logic, compiled for its tests only: `record.rs`, `quarter_car.rs`, `road.rs`, `motion.rs`, `ground.rs`. `main` has only the scaffold and its eight goldens. Nothing is drawn yet.
 - Do not clean up the worktree `%USERPROFILE%\Documents\FOV and Dash digtal clusters\.claude\worktrees\dash-tread-seismograph-82d52e`: its `assets/clusters/tread_seismograph/` (round 1) is not committed. The four files directly under `assets/` that a forge run rewrites are shared ledgers: never commit them.
 - Needs: the 3070 now and Penpot beside it, then a review, a build slot, WSL goldens and a panel seat. Tests and clippy run on GitHub.
@@ -15,7 +15,7 @@
 
 Render the plates half of the recipe in the local lane: the forge command of SKILLS.md with `--only plates`. Look at one key first, at 1:1, for the points of item 1. The plates do not wait for the soot, because the dash lays the paper's grain over them itself (`mat_smoked` in `scene.rs`). It is proved when that key stands beside the crops of references 02, 04 and 06 at one scale.
 
-The soot half (`--only soot`, seeds 630103 and 630104) waits until the fix of `claude/tools-comfy-tile-seam` is on `main`. Then vet both tiles at 1:1 for clouds, hatching and the seam, and name the better one in `GRAIN_FROM` of the recipe.
+The soot half (`--only soot`, seeds 630103 and 630104) needs the seam fix, which is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. Then vet both tiles at 1:1 for clouds, hatching and the seam, and name the better one in `GRAIN_FROM` of the recipe.
 
 ## Left, in order
 

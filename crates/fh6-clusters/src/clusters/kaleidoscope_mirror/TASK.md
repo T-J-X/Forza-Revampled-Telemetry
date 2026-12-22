@@ -23,7 +23,7 @@ Lane: none
 First bring `RESEARCH.md` over from `origin/claude/orch-abstract-685073` and correct `spec.md` by it: chips from 0.36 m, R^k per mirror, the round layout.
 Correct the core in both. RESEARCH.md counts a "10" at cap 130 as about 156 px wide and three speed digits at cap 50 as 93 px, in Exo 2. In Jost at weight 600 their ink is 190 and up to 134 px wide, and with side bearings, as `Painter::measure` counts, about 211 and 140. The far corner of the "10" then lies 128 px from the middle of the core, so R 125 cuts it; R 147 leaves 19 px of black round it. The lamps are gone, so the whole instrument can grow by 22 px and stay in its envelope: glass to R 232, eyepiece to 242, ring at 256, its numbers at 284 and none within 21° of the crown.
 Correct in the copied generator: the pieces' rest (`dir = pa + lean` hangs them along the radius; vertical is 90° + lean); the 0.25 m chip; `glong`, which moves the pivot by its sign and is not clamped, where the model shortens the arm; the eight chips within 26° of 6 o'clock; the light, drawn only under each chip; the seams, drawn as dark lines.
-Then draw gears 1, 2, 3, 6 and 10: 35 pieces of eight shapes over the whole ring, cut at the mirrors, on lit ground glass, with the narrowing view down the tube. At rest the light steps at a seam by 15 to 27%, as on reference 10, and no line is drawn there. Only the crown's two seams get a line, at the shift (Lead · Design, 2026-12-22, no. 265).
+Then draw gears 1, 2, 3, 6 and 10: 35 pieces of eight shapes over the whole ring, cut at the mirrors, on lit ground glass, with the narrowing view down the tube. At rest the light steps at each seam and no line is drawn there: a mirror keeps 0.40^(1/gear), never less than 0.73, the same for all seams of a figure and with no gradient on top. That is 27% a seam in first and second, 26% in third and 9% in tenth. Only the crown's two seams get a line, at the shift (Lead · Design, 2026-12-22, nos. 265 and 284).
 Done when: the "10" stands clear in the core, at most a third of the glass ring is black in every gear, the seam at 12 o'clock closes, and a blind reader says "kaleidoscope" and counts six points or twelve sectors in sixth.
 - Done: no
 
@@ -37,7 +37,7 @@ Done when: the four pass Asset check in one request with their FG1 to FG12 answe
 Lane: Penpot, a review
 One board answers every finding of round 1 and every open question below, so that R0 is asked once. Page `07 · KaleidoscopeMirror` holds gears 1, 2, 3, 6 and 10, 1 g to each side, braking, a frame in the middle of fifth to sixth, and rest, build-up, shift and limiter.
 - Revs: no lamps; the index ring in two mirrored halves, in the four states of AGENTS.md.
-- Glass colours: the car's primary alone, in shades, with clear glass, which Brewster puts above two colours (p. 74). On a red brand the shades stay dark, 0.12 at most, so that nothing there looks like an alarm (Lead · Design, 2026-12-22, no. 264). Draw it for the Porsche (primary red `#D5001C`) and for one other brand. No glass, alone or overlapped, may read as the shift colour on the colour-vision sheet: that is the family's own `#FF5A1F` on every car (shared rules, section 4).
+- Glass colours: the car's primary alone, in shades, with clear glass, which Brewster puts above two colours (p. 74). On a brand less than 60 degrees of hue from the orange shift light (the 16 near red and orange, and Chevrolet) the shades stay dark, 0.12 at most, so that nothing there looks like an alarm (Lead · Design, 2026-12-22, nos. 264 and 285). Draw it for the Porsche (primary red `#D5001C`) and for one other brand. No glass, alone or overlapped, may read as the shift colour on the colour-vision sheet: that is the family's own `#FF5A1F` on every car (shared rules, section 4).
 - Figures: Jost. Round 1's "6" has a notch and its "0" a cut, so check the outlines. The only logo is the word PORSCHE in small grey type at the lower right: use the Porsche logo from `assets/logos/` or the name TJX. Show mph.
 - Sheets: blurred beside VisionPetals and FaradayMandala; colour vision for build-up, shift and limiter; the test pieces at 1:1 beside film still 07 and a photo of the real part.
 Done when: the gear passes 7:1 and the speed 4.5:1 on every state, the four rev states differ at 960x540 and in grey, every numeral and the logo are clean at 1:1, the figure is told apart from both siblings, and orch-abstract and then Lead · Design say yes.
@@ -77,13 +77,12 @@ Done when: its board has passed R0 and the layout is in code.
 - Write `swing.rs` with its tests at 60, 120 and 144 Hz: 0.831 Hz at rest and 0.988 Hz at 1 g for 0.36 m, 45° at 1 g to the outside of the corner, arm 0.707 at 1 g of braking, and 35.26° with arm 0.866 when both axes ask for 1 g (RESEARCH.md 4.4).
 - Write the meshes in the recipe, without a render: the stone with its 45° back facets, the swept and twisted canes, the ampoule, the lit card, the thickness maps.
 - Prepare the evidence sheet for item 2 at one scale: film still 07, the Bush cell (reference 14, photo 05), the blue bead and a stone of reference 10, and empty places for ours.
-- Compute every overlap of the primary's shades for all 37 brands, at 0.12 at most on a red one, and its distance from the family's shift colour `#FF5A1F`, also for the three kinds of colour blindness.
+- Compute every overlap of the primary's shades for all 37 brands, at 0.12 at most on the 17 near the orange, and its distance from the family's shift colour `#FF5A1F`, also for the three kinds of colour blindness.
 - Put Brewster's pages 37 to 58, 67 to 75 and 92 into RESEARCH.md. Its open point that the 3rd edition is unread closes with that.
 
 ## Open questions
 
 | Question | Who answers | Since |
 |---|---|---|
-| How much light does a mirror keep: 0.92 (catalog), 0.86 (bare aluminium) or 0.97 (the two-mirror photo as it stands, tone curve unknown)? Proposal: 0.92, so the top of tenth gear keeps 0.43, not 0.22. But ruling no. 265 (item 1) wants a step of 15 to 27% at a seam, and that is 0.73 to 0.85 | orch-abstract, at R0 | 2026-12-22 |
 | Do the mirrors turn as a hinge in about 250 ms, or fade in 150 ms? | orch-abstract, at R0 | 2026-11-28 |
 | What does an electric car with one gear show: sectors by speed band, or six? | orch-abstract, at R0 | 2026-11-28 |

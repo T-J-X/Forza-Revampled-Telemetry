@@ -4,7 +4,7 @@
 
 - Stage: paused
 - `main` holds only the scaffold. The built dash is on `claude/dash-vernier_loupe`, head `ff0b7a3c` (2026-12-15), pull request 55, open. It was 37 commits behind `main` on 2026-12-22.
-- Passed on that head: orch-liquid-glass's gate (2026-12-15 17:25 UTC); Asset check on the plate and the studio map; goldens twice on WSL lavapipe; GPU 0.28 to 0.42 ms per state, 0.254 ms parked, 0.319 ms dimmed.
+- Passed on that head: orch-liquid-glass's gate (2026-12-15 17:25 UTC); Asset check on the plate and the studio map (withdrawn on 2026-12-22, see below); goldens twice on WSL lavapipe; GPU 0.28 to 0.42 ms per state, 0.254 ms parked, 0.319 ms dimmed.
 - Failed: the six-lead panel said no at 18:45 the same day, with 63 findings, 62 of them confirmed: 3 on the rev limiter, 7 on hardware, 18 on design and optics, 9 on code, 26 on documents.
 - The design sign-off board's issue 107 (40 findings on v1, 2026-12-01) is still open on GitHub.
 - It last resumed on 2026-12-15, after the usage reset (TJX via the TJX desk: "reset is in 4 hours lets do a little").
@@ -12,7 +12,7 @@
 - New since the panel: Lead · Design's rule of 2026-12-22 on the strobing piece. The coded ring does not meet it (AGENTS.md, The rev limiter).
 - On hold since 2026-12-15 19:30, stopped in the panel stage: the Project Lead put "fix now or hold" to TJX. No answer was on file on 2026-12-22. If TJX starts this chat on the list, that is the answer.
 - Needs: TJX, then a review, then Penpot, then a build slot, then the 3070, then WSL goldens, then a panel seat.
-- No new plate is planned. With the loupe drawn as a cap, the studio map that passed can stay (SKILLS.md, Blender plan).
+- The bench plate and `loupe_studio_env.png` are made again before the goldens, with the same lamps: Asset check withdrew both on 2026-12-22, because the seam step of asset-forge had damaged the plate (SKILLS.md, Blender plan). Code does not wait for them.
 - These pages were rewritten on 2026-12-21 from `ff0b7a3c` on the branch and extended on 2026-12-22. The old ones are in `D:\FH6\dashes\vernier_loupe\archive\pages_2026-12-21\`. When `main` is merged into the branch, keep these three.
 
 ## Next action
@@ -50,7 +50,7 @@ Done when: each finding has its commit, and a test fails if the echo is drawn tw
 
 ### 3. One render that settles the glass
 Lane: the 3070, a review
-One `preview-export` run for both views and both held stages, then `unwrap` and 1:1 crops. The plate gate stands while the studio map is untouched. Change the studio only if a bevel of the speed or gear piece still reads as a flat hairline (taper the strips), or the loupe as an empty black disc (add one smooth gradient, as on the faces of `ref_04` and `ref_05`). Then the new map goes to Asset check before any code uses it.
+One `preview-export` run for both views and both held stages, then `unwrap` and 1:1 crops. The new studio map passes Asset check first. Change the studio only if a bevel of the speed or gear piece still reads as a flat hairline (taper the strips), or the loupe as an empty black disc (add one smooth gradient, as on the faces of `ref_04` and `ref_05`). Then the new map goes to Asset check before any code uses it.
 Done when: the loupe and the gear piece at 1:1 beside film still `06-white-ceramic-G05692.png` and `ref_04_cyclops_close_up_over.jpg` have Lead · Design's yes, no line of "You send it back when" (AGENTS.md) is true, and the held shift and held limiter differ in a grey still by more than hue.
 - Done: no
 

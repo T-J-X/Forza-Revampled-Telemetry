@@ -35,7 +35,7 @@ Done when: one R0 request holds all five sheets, and Lead · Design says yes to 
 
 ### 2. Cabin plate, then the studio
 Lane: the 3070, a review
-The plate waits until the fix of `claude/tools-comfy-tile-seam` is on `main`: the tiles and panoramas that asset-forge made since 2026-11-27 are damaged, with shards where the upscaler met leftover noise (Project Lead, 2026-12-22 10:17 UTC). Then it goes first and alone: a plate that has not passed Asset check is not used in a recipe. Then one bake of `cabin_env.png` takes the passed plate and the lower horizon ring together. The rims are judged in item 4, on the pane that sheet D chose: on today's straight sides no studio can pass.
+The seam fix is on `main` since 2026-12-22 (`c8eb8d7b`): merge `main` first. The tiles and panoramas made between 2026-11-27 and that fix are damaged, with shards where the upscaler met leftover noise. The plate goes first and alone: a plate that has not passed Asset check is not used in a recipe. Then one bake of `cabin_env.png` takes the passed plate and the lower horizon ring together. The rims are judged in item 4, on the pane that sheet D chose: on today's straight sides no studio can pass.
 Done when: the plate has no lettering, emblem or screen at 3x, and the plate and the new map have passed Asset check.
 - Done: no
 

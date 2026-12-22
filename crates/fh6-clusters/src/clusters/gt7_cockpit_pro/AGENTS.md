@@ -68,7 +68,7 @@ The arch itself, with the tile in the pod. Nothing is added beside them.
 | Rest and cruise | a dim ink run from 0 rpm up to the revs, with a brighter head; the rest of the lenses dark |
 | Build-up | from 0.86 of the shift point (built: 0.93) the whole run turns red with a warm core |
 | Shift | the run steady red with hot cores; the tile rises with the next gear |
-| Limiter, as ruled | the whole arch pale and steady while the limiter holds; lenses 94 and 95, at its end, flash white-hot, 4.5:1 or more, with no red in them; no gear pulse |
+| Limiter, as ruled | the whole arch pale and steady while the limiter holds, at 60% of the shift frame's level; lenses 94 and 95, at its end, flash white-hot, 4.5:1 or more, with no red in them; no gear pulse |
 | Limiter, as built | the whole arch strobes red at 10 Hz and the gear pulses at 2 Hz after 0.5 s: far over the 42 px box |
 
 The rev-limiter spec (section 7, 2026-12-09) asked for red and flash only from the shift point to the arch's end; the rulings of 2026-12-22 in the table are newer and win. In the top gear the shift look stays off.

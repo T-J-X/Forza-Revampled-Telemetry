@@ -36,7 +36,7 @@ Lane: Penpot, a review
 The board carries the look at 1:1, so that R0 and TJX judge the real picture. On it:
 - idle, cruise, build-up, shift, limiter in both strobe phases, drift with braking, cruise with the housing off, and the compact layout in its 1200 x 540 box;
 - reference 13 and rejected v7 at the same scale, with one line and one crop for each of the five reasons of 2026-12-10;
-- the logo zone with the Porsche logo or the name TJX, readable at 1:1;
+- the logo zone with the Porsche logo or the name TJX, readable at 1:1: on its plinth with the housing, and without it in the same place on the glass, at most 0.20. Both stand on the board that goes to TJX (Lead · Design, 2026-12-22, no. 278);
 - the blur gate, measured: gear 7 to 1, live readouts 4.5 to 1, rev light 3 to 1, printed scale 2.5 to 1;
 - orch-hypercar's numbers measured again, with the GPU time at 4K, which is still open, and the questions below.
 

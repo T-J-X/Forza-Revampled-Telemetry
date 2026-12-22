@@ -62,7 +62,6 @@ Nothing draws yet. `scale.rs`, `revs.rs`, `motion.rs` and `readouts.rs` are on t
 
 - `titanium_ring_480` and the `spun_titanium` swatch in the prebuild folder: 480 across where v4 needs 540, three keys, no marks. Good for grain, not for shape.
 - `common::HeroGear`, `common::TabularSpeed`, `common::VirtualLight`, `common::lap`; `fh6_core::oled_care` for orbit and idle dim.
-- The peak-power rpm has no shared learner (`shift_learn` never reads power): learn it in the dash from `power` against `rpm`. The trip computer (PR 178) keeps the peak power, not the rpm it came at.
 - [bugatti_tourbillon](../bugatti_tourbillon/SKILLS.md)'s recipe has the knee and the lip, ledge and wall of a cut opening. `Part::lathe` takes one material per band of a round profile.
 - `common::needle_dial` has a hub, one linear scale and four ghosts: take its spring, not its look.
 

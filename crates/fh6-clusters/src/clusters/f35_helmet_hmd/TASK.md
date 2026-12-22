@@ -16,7 +16,7 @@
 
 Answer the open rows in `D:\FH6\orchestrators\mail\F35HelmetHmd.md`; none of them needs a lane. 10:17 UTC: take the tile step out of the job that waits for the 3070, so that only its Blender part runs, and hold the older tiles against their 1024 px bases at 1:1. 09:33 and 11:47 UTC: work Lead · Design's two rulings into the plan of board r4, `RESEARCH.md` 11.13. The rev line runs on round the gear's box, and its last piece, in the middle of the lower edge, at most 42 px with its glow, is the one that flashes, not two carets and not a pair at the box (Lead · Design, 2026-12-22, no. 230; [AGENTS.md](AGENTS.md), "The rev limiter").
 
-When the fix is on `main`: merge it, push, fetch the new exe from the GitHub run and queue tiles `_g` to `_j` again. Put them on one sheet at one scale: each beside its 1024 px base at 1:1 (check A12), 2 x 2, the MODIS day photo for the form, NASA's moonlit deck of 2012-09-27 for the tone. File the best as a new row in the Asset check inbox. The 2 x 2 must show no lattice, and column 0 must differ from column 2048.
+Merge `main` with the seam fix, push, fetch the new exe from the GitHub run and queue tiles `_g` to `_j` again. Put them on one sheet at one scale: each beside its 1024 px base at 1:1 (check A12), 2 x 2, the MODIS day photo for the form, NASA's moonlit deck of 2012-09-27 for the tone. File the best as a new row in the Asset check inbox. The 2 x 2 must show no lattice, and column 0 must differ from column 2048.
 
 ## Left, in order
 
