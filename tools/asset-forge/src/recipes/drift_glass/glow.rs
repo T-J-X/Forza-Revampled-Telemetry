@@ -8,8 +8,8 @@
 
 /// The underglow plate's frame: x, y, width, height.
 pub const GLOW_FRAME: [f64; 4] = [-192.0, -288.0, 384.0, 576.0];
-/// The beams' frame, from behind the lamps to 4 m ahead of them.
-pub const BEAM_FRAME: [f64; 4] = [-240.0, -480.0, 480.0, 340.0];
+/// The beams' frame, from behind the lamps to past the beams' end.
+pub const BEAM_FRAME: [f64; 4] = [-240.0, -400.0, 480.0, 260.0];
 /// The brake pool's frame.
 pub const BRAKE_FRAME: [f64; 4] = [-192.0, 120.0, 384.0, 256.0];
 /// The underglow's stages, nose to tail. The last closes the ring at the exhaust.
@@ -150,7 +150,8 @@ pub fn underglow(from: usize, to: usize) -> Light {
 }
 
 /// Both headlamps on the road ahead: a fan with a bright, flat core and a soft spill, evenly lit
-/// from the bumper on as a dipped beam is, and fading over the last metre and a half.
+/// from the bumper on as a dipped beam is, and fading to nothing by 2.7 m from the lamp, the same
+/// at every angle: whichever way the car points, its beams end in the dark and never at a line.
 #[must_use]
 pub fn beams() -> Light {
     let fan = |x: f64, y: f64, lamp: [f64; 2], toe: f64| {
@@ -161,7 +162,7 @@ pub fn beams() -> Light {
         let (r, off) = (dx.hypot(dy), dx.atan2(dy).to_degrees() - toe);
         let core = (-(off / 13.5).powi(4)).exp();
         let spill = (-0.5 * (off / 27.0).powi(2)).exp();
-        (0.68 * core + 0.32 * spill) * ease(0.0, 46.0, r) * (1.0 - 0.8 * ease(150.0, 300.0, r))
+        (0.68 * core + 0.32 * spill) * ease(0.0, 46.0, r) * (1.0 - ease(70.0, 215.0, r))
     };
     let [x0, y0] = HEADLAMP;
     normal(Light::over(BEAM_FRAME, |x, y| {

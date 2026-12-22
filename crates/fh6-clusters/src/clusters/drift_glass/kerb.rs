@@ -478,6 +478,16 @@ mod tests {
     }
 
     #[test]
+    fn a_wheel_on_a_kerb_shows_on_its_own_frame() {
+        let mut m = KerbMap::new();
+        let (mut p, mut h) = ([0.0, 0.0], 0.0);
+        drive(&mut m, &mut p, &mut h, (0.0, 0.5, 0.0, 1.0), RIGHT);
+        assert_eq!(m.contact(), RIGHT);
+        drive(&mut m, &mut p, &mut h, (0.0, 0.5, 0.0, 1.0), NONE);
+        assert_eq!(m.contact(), NONE);
+    }
+
+    #[test]
     fn a_kerb_ridden_once_is_measured_on_the_next_pass() {
         for mirror in [1.0, -1.0] {
             let mut m = KerbMap::new();

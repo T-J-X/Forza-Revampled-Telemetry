@@ -121,10 +121,11 @@ pub struct Cast {
     pub mats: Vec<u8>,
 }
 
+/// What a part is at one point, for the tests: a render reads it from the mesh.
+#[cfg(test)]
 impl Panel {
     /// Signed distance to the nearest border, positive inside.
-    #[must_use]
-    pub fn inside(&self, x: f64, y: f64) -> f64 {
+    fn inside(&self, x: f64, y: f64) -> f64 {
         let [x0, y0, x1, y1] = self.bounds;
         if x < x0 || y < y0 || x > x1 || y > y1 {
             return -1.0;
@@ -133,18 +134,18 @@ impl Panel {
     }
 
     /// Height of the top at a point `d` px in from the border.
-    #[must_use]
-    pub fn top(&self, x: f64, y: f64, d: f64) -> f64 {
+    fn top(&self, x: f64, y: f64, d: f64) -> f64 {
         (self.height)(x, y, d)
     }
 
     /// The finish at a point `d` px in from the border.
-    #[must_use]
-    pub fn finish_at(&self, x: f64, y: f64, d: f64) -> Finish {
+    fn finish_at(&self, x: f64, y: f64, d: f64) -> Finish {
         let i = usize::from((self.slot)(x, y, d));
         self.finish.get(i).copied().unwrap_or(Finish::Void)
     }
+}
 
+impl Panel {
     /// The part as a mesh: a grid over the bounds, cells on the border clipped to it, and walls
     /// from the border down to [`Panel::floor`].
     #[must_use]
